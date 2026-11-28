@@ -2,16 +2,15 @@ import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { DiscoverySearchResponse } from '@shared/catalog';
-import {
-  useDiscoverLogic,
-  setSearchState,
-  DiscoverPortProvider,
-  httpDiscoverPort,
-} from '@features/discovery';
+import { useDiscoverLogic } from '@features/discovery/view/useDiscoverLogic';
+import { TestDiscovery, memorySearchState } from '@features/discovery/__tests__/fakes';
+import { httpDiscoverPort } from '@features/discovery/adapters/http/discoveryHttp';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
 import { signInTestUser } from '@testing/signInTestUser';
 import { discoverEnv, type TestEnv } from '@features/discovery/__tests__/discoverEnv';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
+
+const searchState = memorySearchState();
 const { __http } = require('@testing/doubles/fetch.js');
 
 let fake: TestEnv;
@@ -26,7 +25,9 @@ let queryClient: QueryClient;
 function wrapper({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
-      <DiscoverPortProvider port={httpDiscoverPort}>{children}</DiscoverPortProvider>
+      <TestDiscovery discover={httpDiscoverPort} searchState={searchState}>
+        {children}
+      </TestDiscovery>
     </QueryClientProvider>
   );
 }
@@ -75,13 +76,13 @@ beforeEach(async () => {
   __http.reply(SUGGEST, { json: { suggestions: [] } });
   __http.reply(HISTORY_LIST, { json: { items: [] } });
   __http.reply(EVENTS, { status: 204 });
-  setSearchState('radiohead', 'radiohead');
+  searchState.set('radiohead', 'radiohead');
 });
 
 afterEach(() => {
   __http.reset();
   queryClient.clear();
-  setSearchState('', '');
+  searchState.set('', '');
 });
 
 describe('useDiscoverLogic surfaces a partial (degraded) search to the UI and telemetry', () => {

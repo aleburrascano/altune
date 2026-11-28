@@ -1,4 +1,4 @@
-import { kindLabel, resultKey, resultSecondaryLine } from '@features/discovery';
+import { kindLabel, resultKey, resultSecondaryLine } from '@features/discovery/core/resultDisplay';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
 import type { DiscoveryKind, DiscoveryResult } from '@shared/catalog';
 

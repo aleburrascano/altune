@@ -1,5 +1,5 @@
 import type { Navigator } from '@shared/navigation';
-import type { DiscoverEnv, FocusEffect } from '@features/discovery';
+import type { DiscoverEnv, FocusEffect } from '@features/discovery/view/screenEnv';
 
 export type RecordingNavigator = Navigator & { push: jest.Mock };
 

@@ -12,6 +12,7 @@ import { DetailProvider } from '@features/detail';
 import { recordWarnings } from '@testing/fakes/detail/inMemoryDetailPort';
 import type { DetailPort } from '@features/detail';
 import type { RecordingDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
+import { createSearchStateStore } from '@features/discovery';
 import { FeaturePorts, httpFeaturePorts, type FeaturePortSet } from '@/mobile';
 
 interface WrapperProps {
@@ -42,10 +43,13 @@ export function createRecordingPorts(): RecordingFeaturePorts {
 }
 
 export function createWrapper(client: QueryClient, ports: FeaturePortSet = httpFeaturePorts) {
+  const searchState = createSearchStateStore(() => () => undefined);
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return (
       <QueryClientProvider client={client}>
-        <FeaturePorts ports={ports}>{children}</FeaturePorts>
+        <FeaturePorts ports={ports} searchState={searchState}>
+          {children}
+        </FeaturePorts>
       </QueryClientProvider>
     );
   };

@@ -1,10 +1,11 @@
 import React from 'react';
 import { render as renderBare, screen } from '@testing-library/react-native';
 
-import { FilteredResults } from '@features/discovery';
+import { FilteredResults } from '@features/discovery/view/FilteredResults';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
 import type { DiscoveryResult } from '@shared/catalog';
-import type { SearchCorrection, ResultsCommonProps } from '@features/discovery';
+import type { SearchCorrection } from '@features/discovery/core/discoverView';
+import type { ResultsCommonProps } from '@features/discovery/view/ResultsList';
 import { PlaybackContext } from '@shared/playback';
 import { idlePlayback } from '@testing/queryHarness';
 

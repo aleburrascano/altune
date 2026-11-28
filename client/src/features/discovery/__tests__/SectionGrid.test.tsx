@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import { SectionGrid } from '@features/discovery';
+import { SectionGrid } from '@features/discovery/view/SectionGrid';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
 import { darkTheme } from '@shared/ui';
 

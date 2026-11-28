@@ -41,7 +41,7 @@ const failureShownIsAnImpressionLogSyncedInEffect = {
     'src/features/detail/view/TrackStatusBanners.tsx',
     'src/features/library/view/LibraryRowFailure.tsx',
     'src/shared/ui/view/primitives/Banner.tsx',
-    'src/features/discovery/view/search/useReportQueryFailure.ts',
+    'src/features/discovery/view/useReportQueryFailure.ts',
   ],
   rules: ['react-doctor/no-event-handler'],
 };
@@ -77,7 +77,7 @@ const remainingPlaylistsLoadFollowsLoadedPages = {
 };
 
 const slateExpiryArrivesAsServerData = {
-  files: ['src/features/discovery/view/search/useSearchRefresh.ts'],
+  files: ['src/features/discovery/view/useSearchRefresh.ts'],
   rules: ['react-doctor/no-event-handler'],
 };
 
@@ -102,7 +102,7 @@ const passwordHintIsFormTextNotACredential = {
 };
 
 const resultSignatureIsASearchResultIdentityNotACryptoSignature = {
-  files: ['src/features/discovery/view/results/useResultTap.ts'],
+  files: ['src/features/discovery/view/useResultTap.ts'],
   rules: ['react-doctor/insecure-crypto-risk'],
 };
 

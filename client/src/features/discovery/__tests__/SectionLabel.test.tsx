@@ -3,9 +3,11 @@ import { StyleSheet, type TextStyle } from 'react-native';
 import { render as renderBare, screen } from '@testing-library/react-native';
 
 import { darkTheme, spacing } from '@shared/ui';
-import { BlendedSection, DiscoverBody, TopResultCard } from '@features/discovery';
+import { BlendedSection } from '@features/discovery/view/BlendedSection';
+import { DiscoverBody } from '@features/discovery/view/DiscoverBody';
+import { TopResultCard } from '@features/discovery/view/TopResultCard';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
-import type { ResultsCommonProps } from '@features/discovery';
+import type { ResultsCommonProps } from '@features/discovery/view/ResultsList';
 import { PlaybackContext } from '@shared/playback';
 import { idlePlayback } from '@testing/queryHarness';
 

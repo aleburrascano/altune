@@ -2,16 +2,16 @@ import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { DiscoverySearchResponse } from '@shared/catalog';
-import {
-  useDiscoverSearch,
-  useRefreshFromFirstPage,
-  DiscoverPortProvider,
-  httpDiscoverPort,
-} from '@features/discovery';
+import { useDiscoverSearch } from '@features/discovery/view/useDiscoverSearch';
+import { useRefreshFromFirstPage } from '@features/discovery/view/useSearchRefresh';
+import { TestDiscovery, memorySearchState } from '@features/discovery/__tests__/fakes';
+import { httpDiscoverPort } from '@features/discovery/adapters/http/discoveryHttp';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
 import { signInTestUser } from '@testing/signInTestUser';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
+
+const searchState = memorySearchState();
 const { __http } = require('@testing/doubles/fetch.js');
 
 const SEARCH = 'GET /v1/discovery/search';
@@ -37,7 +37,9 @@ let queryClient: QueryClient;
 function wrapper({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
-      <DiscoverPortProvider port={httpDiscoverPort}>{children}</DiscoverPortProvider>
+      <TestDiscovery discover={httpDiscoverPort} searchState={searchState}>
+        {children}
+      </TestDiscovery>
     </QueryClientProvider>
   );
 }
@@ -141,7 +143,9 @@ describe('useRefreshFromFirstPage', () => {
     queryClient.setQueryData(queryKey, pagesOf('old-row'));
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <QueryClientProvider client={queryClient}>
-        <DiscoverPortProvider port={httpDiscoverPort}>{children}</DiscoverPortProvider>
+        <TestDiscovery discover={httpDiscoverPort} searchState={searchState}>
+          {children}
+        </TestDiscovery>
       </QueryClientProvider>
     );
     const refetch = jest.fn().mockRejectedValue(new Error('offline'));

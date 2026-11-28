@@ -23,7 +23,7 @@ import { detailHref, readDetailHandoff } from '@shared/navigation';
 import type * as OfflineDoor from '@shared/offline';
 import type * as AuthDoor from '@shared/auth';
 import type * as SessionDoor from '@shared/session';
-import { runSignOutCleanups } from '@shared/session';
+import { onSignOut, runSignOutCleanups } from '@shared/session';
 import {
   createAppTelemetry,
   enqueueCritical,
@@ -32,11 +32,7 @@ import {
   getSessionId,
   installTelemetry,
 } from '@shared/telemetry';
-import {
-  getSearchState,
-  registerSearchStateSignOutReset,
-  setSearchState,
-} from '@features/discovery';
+import { createSearchStateStore } from '@features/discovery';
 import { appAuthParts, createAuthClient } from '@/mobile/authClient';
 import { appAuthConfig } from '@testing/appAuthConfig';
 import { scriptedAuth, type ScriptedAuth, type SignOutOutcome } from '@testing/scriptedAuth';
@@ -479,15 +475,7 @@ describe('acquisition and telemetry state across an account switch', () => {
 });
 
 describe('search state across an identity change', () => {
-  let unregisterSearchStateReset: (() => void) | undefined;
-
-  beforeAll(() => {
-    unregisterSearchStateReset = registerSearchStateSignOutReset();
-  });
-
-  afterAll(() => {
-    unregisterSearchStateReset?.();
-  });
+  const searchState = createSearchStateStore(onSignOut);
 
   const TAPPED: DiscoveryResult = {
     kind: 'track',
@@ -503,17 +491,17 @@ describe('search state across an identity change', () => {
   let tappedHandoffId = '';
 
   function userASearchedAndTapped(): void {
-    setSearchState('taylor swift', 'taylor swift');
+    searchState.set('taylor swift', 'taylor swift');
     tappedHandoffId = detailHref('/discover/detail', TAPPED, 'search-of-user-a').params.handoff;
   }
 
   function expectNothingOfUserALeft(): void {
-    expect(getSearchState()).toEqual({ query: '', inputValue: '' });
+    expect(searchState.get()).toEqual({ query: '', inputValue: '' });
     expect(readDetailHandoff(tappedHandoffId)).toBeNull();
   }
 
   beforeEach(() => {
-    setSearchState('', '');
+    searchState.set('', '');
     runSignOutCleanups();
   });
 
@@ -547,7 +535,7 @@ describe('search state across an identity change', () => {
       userASearchedAndTapped();
       auth.emit('TOKEN_REFRESHED', sessionFor(USER_A));
 
-      expect(getSearchState()).toEqual({ query: 'taylor swift', inputValue: 'taylor swift' });
+      expect(searchState.get()).toEqual({ query: 'taylor swift', inputValue: 'taylor swift' });
       expect(readDetailHandoff(tappedHandoffId)).toEqual({
         result: TAPPED,
         searchId: 'search-of-user-a',

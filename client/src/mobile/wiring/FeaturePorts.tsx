@@ -3,34 +3,35 @@ import type { ReactElement, ReactNode } from 'react';
 import { AcquisitionPortProvider } from '@shared/acquisition';
 import { PlaylistsPortProvider } from '@shared/playlists';
 import { DetailProvider, UnreleasedSearchHits } from '@features/detail';
-import {
-  DiscoverPortProvider,
-  FavoritesPortProvider,
-  UnreleasedHitsSlotProvider,
-} from '@features/discovery';
+import { DiscoveryProvider, type SearchStateStore } from '@features/discovery';
 import { LibraryProvider } from '@features/library';
 import { SettingsProvider } from '@features/settings';
 
 import type { FeaturePortSet } from '@/mobile/wiring/httpFeaturePorts';
 
-interface FeaturePortsProps {
+interface PortsProps {
   ports: FeaturePortSet;
   children: ReactNode;
 }
 
-function DiscoveryPorts({ ports, children }: FeaturePortsProps): ReactElement {
+interface FeaturePortsProps extends PortsProps {
+  searchState: SearchStateStore;
+}
+
+function DiscoveryPorts({ ports, searchState, children }: FeaturePortsProps): ReactElement {
   return (
-    <DiscoverPortProvider port={ports.discover}>
-      <FavoritesPortProvider port={ports.favorites}>
-        <UnreleasedHitsSlotProvider view={UnreleasedSearchHits}>
-          {children}
-        </UnreleasedHitsSlotProvider>
-      </FavoritesPortProvider>
-    </DiscoverPortProvider>
+    <DiscoveryProvider
+      discover={ports.discover}
+      favorites={ports.favorites}
+      searchState={searchState}
+      unreleasedHits={UnreleasedSearchHits}
+    >
+      {children}
+    </DiscoveryProvider>
   );
 }
 
-function CatalogPorts({ ports, children }: FeaturePortsProps): ReactElement {
+function CatalogPorts({ ports, children }: PortsProps): ReactElement {
   return (
     <DetailProvider port={ports.detail}>
       <LibraryProvider port={ports.library}>{children}</LibraryProvider>
@@ -38,7 +39,7 @@ function CatalogPorts({ ports, children }: FeaturePortsProps): ReactElement {
   );
 }
 
-function SharedPorts({ ports, children }: FeaturePortsProps): ReactElement {
+function SharedPorts({ ports, children }: PortsProps): ReactElement {
   return (
     <AcquisitionPortProvider port={ports.acquisition}>
       <PlaylistsPortProvider port={ports.playlists}>{children}</PlaylistsPortProvider>
@@ -46,12 +47,14 @@ function SharedPorts({ ports, children }: FeaturePortsProps): ReactElement {
   );
 }
 
-export function FeaturePorts({ ports, children }: FeaturePortsProps): ReactElement {
+export function FeaturePorts({ ports, searchState, children }: FeaturePortsProps): ReactElement {
   return (
     <SharedPorts ports={ports}>
       <SettingsProvider port={ports.settings}>
         <CatalogPorts ports={ports}>
-          <DiscoveryPorts ports={ports}>{children}</DiscoveryPorts>
+          <DiscoveryPorts ports={ports} searchState={searchState}>
+            {children}
+          </DiscoveryPorts>
         </CatalogPorts>
       </SettingsProvider>
     </SharedPorts>

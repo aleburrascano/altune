@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Dimensions, Platform, Text } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
-import { ResultsList, type ResultsCommonProps } from '@features/discovery';
+import { ResultsList, type ResultsCommonProps } from '@features/discovery/view/ResultsList';
 import { setPlatformOS } from '@testing/setPlatformOS';
 
 const NATIVE_OS = Platform.OS;

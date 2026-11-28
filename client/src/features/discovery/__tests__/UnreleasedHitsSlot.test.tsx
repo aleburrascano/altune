@@ -1,7 +1,7 @@
 import { MotionPreferenceProvider } from '@shared/ui';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { DiscoverySearchResponse } from '@shared/catalog';
-import { resetSearchState, DiscoverScreen } from '@features/discovery';
+import { DiscoverScreen } from '@features/discovery/view/DiscoverScreen';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 import { fixedMotion } from '@testing/fixedMotionPreference';
@@ -102,7 +102,6 @@ function typeQuery(text: string): void {
 beforeEach(() => {
   jest.useFakeTimers();
   fake = discoverEnv();
-  resetSearchState();
   startQueue.mockClear();
   signInTestUser();
 });
