@@ -20,7 +20,7 @@ import {
   libraryTrackId,
   statusFlagsOf,
 } from '@features/player/core/playerStatus';
-import { usePlayerNavigation } from '@features/player/view/PlayerNavigationProvider';
+import { usePlayerNavigation } from '@features/player/view/PlayerProvider';
 
 export function MiniPlayer() {
   const { status, track, positionMs, durationMs, pause, resume, retry, errorMessage, errorKind } =

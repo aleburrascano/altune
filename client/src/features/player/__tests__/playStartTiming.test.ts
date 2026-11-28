@@ -2,13 +2,12 @@ import { State } from 'react-native-track-player';
 
 import { signInTestUser } from '@testing/signInTestUser';
 
+import { resetPlaybackHealth, flushPlaybackHealth } from '@features/player/__tests__/fakes';
 import {
-  _resetPlaybackHealthForTest,
-  flushPlaybackHealth,
   markPlayRequested,
   notePlaybackState,
   resetPlayStartTiming,
-} from '@features/player';
+} from '@features/player/adapters/native/playStartTiming';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
 const { __http } = require('@testing/doubles/fetch.js');
@@ -52,7 +51,7 @@ beforeEach(async () => {
   await signInTestUser();
   __http.reply(EVENTS, { status: 202 });
   resetPlayStartTiming();
-  _resetPlaybackHealthForTest();
+  resetPlaybackHealth();
   jest.useFakeTimers();
 });
 

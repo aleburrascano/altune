@@ -2,19 +2,18 @@ import TrackPlayer from 'react-native-track-player';
 import { asTrackId, type TrackId } from '@shared/catalog';
 import { apiBase } from '@shared/apiConfig';
 import { ContractError } from '@shared/failure';
+import { activeNativeTrackId, toNativeTrack } from '@features/player/adapters/native/nativeTrack';
+import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
 import {
-  activeNativeTrackId,
-  toNativeTrack,
-  httpPlaybackPort,
   installArtworkPlaceholder,
   installPlaybackPort,
-} from '@features/player';
+} from '@features/player/core/playerRuntime';
 import { libraryTrack, previewTrack } from '@features/player/__tests__/fixtures';
 
 const PLACEHOLDER_URI = 'file:///assets/artwork-placeholder.png';
 
 beforeAll(() => {
-  installPlaybackPort(httpPlaybackPort);
+  installPlaybackPort(playbackHttp);
 });
 
 const player = TrackPlayer as unknown as Record<string, jest.Mock>;

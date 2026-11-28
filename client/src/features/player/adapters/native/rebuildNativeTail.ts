@@ -1,13 +1,13 @@
 import TrackPlayer, { type AddTrack } from 'react-native-track-player';
 
-import { ensurePlayerSetup } from '@features/player/adapters/native/initPlayer';
+import { ensurePlayerSetup } from '@features/player/adapters/native/ensurePlayerSetup';
 import { withNativeQueue, type Fence } from '@features/player/adapters/native/nativeQueueLock';
 import {
   activeNativeTrackId,
   nativeTrackBuilder,
 } from '@features/player/adapters/native/nativeTrack';
 import { currentLoadToken, isStale, type LoadToken } from '@features/player/core/loadToken';
-import { warnPlayback } from '@features/player/core/playbackError';
+import { warnPlayback } from '@features/player/core/errors';
 import { NATIVE_QUEUE_WINDOW } from '@features/player/core/presignWindow';
 import {
   identityOrder,

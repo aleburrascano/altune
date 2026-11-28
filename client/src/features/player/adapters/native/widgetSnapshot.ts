@@ -6,8 +6,7 @@ import { hasSignedInUser, onIdentityChange, onSignOut } from '@shared/session';
 import { warn } from '@shared/log';
 import { withDeadline } from '@shared/timing';
 
-import { altuneWidgetBridge } from '@features/player/adapters/native/altuneWidgetBridge';
-import type { WidgetBridge } from '@features/player/ports/widgetBridge';
+import type { WidgetBridge } from '@features/player/ports/ports';
 
 const COVER_FILE_NAME = 'cover.jpg';
 
@@ -37,8 +36,6 @@ export function createWidgetSnapshotPublisher(widget: WidgetBridge): () => () =>
     };
   };
 }
-
-export const startWidgetSnapshotPublisher = createWidgetSnapshotPublisher(altuneWidgetBridge);
 
 class SnapshotPublisher {
   constructor(private readonly widget: WidgetBridge) {}

@@ -15,9 +15,9 @@ import {
 } from '@shared/playback';
 import { registerAudioCacheInvalidator } from '@shared/acquisition';
 import { parseTrackId } from '@shared/catalog';
-import { playbackPort } from '@features/player/ports/activePlaybackPort';
+import { playbackPort } from '@features/player/core/playerRuntime';
 import { primeSignedInUser } from '@shared/auth';
-import { hasSignedInUser, onSignOut } from '@shared/session';
+import { hasSignedInUser } from '@shared/session';
 import {
   discardPrefetchedAudio,
   evictCached,
@@ -35,9 +35,8 @@ import {
   resetPlayStartTiming,
 } from '@features/player/adapters/native/playStartTiming';
 import { startWidgetCommands } from '@features/player/adapters/native/widgetCommands';
-import { altuneWidgetBridge } from '@features/player/adapters/native/altuneWidgetBridge';
 import { createWidgetSnapshotPublisher } from '@features/player/adapters/native/widgetSnapshot';
-import type { WidgetBridge } from '@features/player/ports/widgetBridge';
+import type { WidgetBridge } from '@features/player/ports/ports';
 import { withNativeQueue } from '@features/player/adapters/native/nativeQueueLock';
 import { shouldApplyActiveIndex } from '@features/player/adapters/native/nativeSyncGuard';
 import { activeNativeTrackId } from '@features/player/adapters/native/nativeTrack';
@@ -50,7 +49,7 @@ import {
   classifyNativePlaybackError,
   redactedPlaybackFailure,
   redactPlaybackErrorMessage,
-} from '@features/player/core/playbackError';
+} from '@features/player/core/errors';
 import { clearPlaybackError, reportPlaybackError } from '@features/player/core/playbackErrorStore';
 import {
   recordAudioRecoveryFailure,
@@ -194,15 +193,13 @@ function evictCachedIfParsable(trackId: string): void {
   if (parsed.ok) evictCached(parsed.value);
 }
 
-export interface PlaybackServiceDeps {
+interface PlaybackServiceDeps {
   widget: WidgetBridge;
 }
 
 export function createPlaybackService(deps: PlaybackServiceDeps): () => Promise<void> {
   return () => bootPlaybackService(createWidgetSnapshotPublisher(deps.widget));
 }
-
-export const playbackService = createPlaybackService({ widget: altuneWidgetBridge });
 
 async function bootPlaybackService(startSnapshotPublisher: () => () => void): Promise<void> {
   registerAudioCacheInvalidator(evictCachedIfParsable);
@@ -260,9 +257,4 @@ async function bootPlaybackService(startSnapshotPublisher: () => () => void): Pr
     void prefetchNext(idx);
     void slidePresignWindow(idx);
   });
-}
-
-export function registerPlaybackService(): void {
-  TrackPlayer.registerPlaybackService(() => playbackService);
-  onSignOut(resetPlaybackForSignOut);
 }

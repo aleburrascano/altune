@@ -1,0 +1,79 @@
+import type { ContractError, Result } from '@shared/failure';
+import type { TrackId, TrackResponse } from '@shared/catalog';
+import type { PlaybackControls, PlaybackTrack, QueueStore, RepeatMode } from '@shared/playback';
+
+import type { PlayerPhase } from '@features/player/core/derivePlaybackState';
+import type { Lyrics, LyricsQuery, ResolvedAudio } from '@features/player/core/media';
+import type { QueueToSave, SavedQueue } from '@features/player/core/savedQueue';
+
+export interface AllTracks {
+  items: TrackResponse[];
+  truncated: boolean;
+}
+
+export interface PlaybackPort {
+  audioStreamUrl(trackId: TrackId): string;
+  audioRequestHeaders(): Promise<Record<string, string>>;
+  recoverAudio(trackId: TrackId): Promise<void>;
+  fetchAudioUrls(trackIds: string[]): Promise<ResolvedAudio[]>;
+  getQueueState(): Promise<Result<SavedQueue, ContractError>>;
+  saveQueueState(queue: QueueToSave): Promise<void>;
+  getLyrics(query: LyricsQuery, signal?: AbortSignal): Promise<Lyrics>;
+  getAllTracks(): Promise<AllTracks>;
+}
+
+export interface NativePlaybackActions {
+  controls: PlaybackControls;
+  syncIsPlaying: (isPlaying: boolean) => void;
+  rememberTrack: (track: PlaybackTrack) => void;
+}
+
+export interface PlaybackProgress {
+  readonly position: number;
+  readonly duration: number;
+}
+
+export interface TrackChanged {
+  readonly kind: 'trackChanged';
+  readonly lastIndex: number | undefined;
+  readonly lastPositionSeconds: number | undefined;
+  readonly lastTrackDurationSeconds: number | undefined;
+}
+
+export interface QueueEnded {
+  readonly kind: 'queueEnded';
+  readonly index: number;
+  readonly positionSeconds: number | undefined;
+}
+
+export type PlaybackTransition = TrackChanged | QueueEnded;
+
+export type SetDisplayedTrack = (track: PlaybackTrack | null) => void;
+
+export type MarkPlaceholder = (generation: number) => void;
+
+export type IsSkippable = (state: QueueStore) => boolean;
+
+export interface NativePlayback {
+  useProgress(updateIntervalMs: number): PlaybackProgress;
+  usePhase(): PlayerPhase;
+  useTransitions(onTransition: (transition: PlaybackTransition) => void): void;
+  ensureSetup(): Promise<void>;
+  applyRepeatMode(mode: RepeatMode): Promise<void>;
+  createActions(setTrack: SetDisplayedTrack, initialIsPlaying: boolean): NativePlaybackActions;
+  restoreSavedQueue(markPlaceholder: MarkPlaceholder): Promise<void>;
+  createQueueSaver(isSkippable: IsSkippable): () => Promise<void>;
+}
+
+export interface WidgetBridge {
+  writeSnapshot(json: string): void;
+  writeCoverFromUrl(url: string, fileName: string): Promise<void>;
+  reloadWidget(): void;
+}
+
+export interface PlayerNavigation {
+  openPlayer: () => void;
+  openLyrics: () => void;
+  openQueue: () => void;
+  close: () => void;
+}

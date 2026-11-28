@@ -3,7 +3,7 @@ import { File } from 'expo-file-system';
 import { orderedQueueTracks, useQueueStore } from '@shared/playback';
 import type { PlaybackTrack } from '@shared/playback';
 
-import { playbackPort } from '@features/player/ports/activePlaybackPort';
+import { playbackPort } from '@features/player/core/playerRuntime';
 import { parseTrackId, type TrackId } from '@shared/catalog';
 import { extFromUrl } from '@shared/files';
 import {
@@ -21,7 +21,7 @@ import {
   swapUpcomingToLocal,
   type SwapOutcome,
 } from '@features/player/adapters/native/nativeTrackSwap';
-import { warnPlayback } from '@features/player/core/playbackError';
+import { warnPlayback } from '@features/player/core/errors';
 import {
   recordPrefetchOutcome,
   type PrefetchFailureStage as PrefetchStage,

@@ -1,9 +1,9 @@
 import TrackPlayer, { type AddTrack } from 'react-native-track-player';
 
-import { warnPlayback } from '@features/player/core/playbackError';
+import { warnPlayback } from '@features/player/core/errors';
 import { clamp } from '@shared/math';
 import { msToSeconds } from '@features/player/core/time';
-import { ensurePlayerSetup } from '@features/player/adapters/native/initPlayer';
+import { ensurePlayerSetup } from '@features/player/adapters/native/ensurePlayerSetup';
 import {
   onNativeQueueTimeout,
   withNativeQueue,

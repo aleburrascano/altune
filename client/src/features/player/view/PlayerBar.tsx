@@ -21,11 +21,11 @@ import {
 } from '@features/player/core/playerStatus';
 import { PlayerOptionsSheets } from '@features/player/view/PlayerOptionsSheets';
 import { Scrubber } from '@features/player/view/Scrubber';
-import { VolumeSlider } from '@features/player/view/web/VolumeSlider';
+import { VolumeSlider } from '@features/player/view/VolumeSlider';
 import { TransportControls } from '@features/player/view/TransportControls';
 import { usePlaybackTransport } from '@features/player/view/usePlaybackTransport';
-import { usePlayerNavigation } from '@features/player/view/PlayerNavigationProvider';
-import type { PlayerNavigation } from '@features/player/ports/playerNavigation';
+import { usePlayerNavigation } from '@features/player/view/PlayerProvider';
+import type { PlayerNavigation } from '@features/player/ports/ports';
 
 type Transport = ReturnType<typeof usePlaybackTransport>;
 type Theme = ReturnType<typeof useTheme>;

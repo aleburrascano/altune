@@ -1,17 +1,26 @@
+import { testStores, playerContext } from '@features/player/__tests__/fakes';
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { PlaybackContext } from '@shared/playback';
 import type { PlaybackContextValue } from '@shared/playback';
 
-import { usePlaybackRateStore, useSleepTimerStore, PlayerOptionsSheets } from '@features/player';
+import { PlayerOptionsSheets } from '@features/player/view/PlayerOptionsSheets';
+
+const SLOW_RATE = 1.25;
+const FAST_RATE = 1.5;
+const SLEEP_MINUTES = 30;
+
+const WithPlayer = playerContext();
 
 function renderSheets(setRate = jest.fn(), onClose = jest.fn()): void {
   const value = { setRate } as unknown as PlaybackContextValue;
   render(
-    <PlaybackContext.Provider value={value}>
-      <PlayerOptionsSheets open onClose={onClose} />
-    </PlaybackContext.Provider>,
+    <WithPlayer>
+      <PlaybackContext.Provider value={value}>
+        <PlayerOptionsSheets open onClose={onClose} />
+      </PlaybackContext.Provider>
+    </WithPlayer>,
   );
 }
 
@@ -20,14 +29,14 @@ function openSubmenu(testID: string): void {
 }
 
 afterEach(() => {
-  useSleepTimerStore.getState().cancel();
-  usePlaybackRateStore.getState().setRate(1);
+  testStores().sleep.getState().cancel();
+  testStores().rate.getState().setRate(1);
   jest.useRealTimers();
 });
 
 describe('PlayerOptionsSheets', () => {
   it('shows current speed and sleep state on the root menu', () => {
-    usePlaybackRateStore.getState().setRate(1.5);
+    testStores().rate.getState().setRate(FAST_RATE);
     renderSheets();
 
     expect(screen.getByLabelText('Playback speed · 1.5×')).toBeTruthy();
@@ -50,7 +59,7 @@ describe('PlayerOptionsSheets', () => {
 
     fireEvent.press(screen.getByTestId('player-rate-1.25'));
 
-    expect(usePlaybackRateStore.getState().rate).toBe(1.25);
+    expect(testStores().rate.getState().rate).toBe(SLOW_RATE);
     expect(setRate).toHaveBeenCalledWith(1.25);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -68,7 +77,7 @@ describe('PlayerOptionsSheets', () => {
     }
 
     fireEvent.press(screen.getByTestId('player-sleep-30'));
-    expect(useSleepTimerStore.getState().minutes).toBe(30);
+    expect(testStores().sleep.getState().minutes).toBe(SLEEP_MINUTES);
 
     act(() => {
       jest.advanceTimersByTime(10 * 60_000);
@@ -79,6 +88,6 @@ describe('PlayerOptionsSheets', () => {
     expect(screen.getByText('Pausing in 20 min')).toBeTruthy();
 
     fireEvent.press(screen.getByTestId('player-sleep-off'));
-    expect(useSleepTimerStore.getState().endsAt).toBeNull();
+    expect(testStores().sleep.getState().endsAt).toBeNull();
   });
 });

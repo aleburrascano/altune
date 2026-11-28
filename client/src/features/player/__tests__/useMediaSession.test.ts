@@ -1,9 +1,24 @@
-import { act, renderHook } from '@testing-library/react-native';
+import { act, renderHook as renderHookBare } from '@testing-library/react-native';
 
-import { usePlaybackRateStore, useMediaSession } from '@features/player';
-import { libraryTrack } from '@features/player/__tests__/fixtures';
 import type { PlaybackContextValue } from '@shared/playback';
 import { makeIdlePlayback } from '@testing/factories';
+
+import { useMediaSession } from '@features/player/view/useMediaSession';
+import { libraryTrack } from '@features/player/__tests__/fixtures';
+import { testStores, withNativePlayback } from '@features/player/__tests__/fakes';
+
+const FAST_RATE = 1.5;
+
+interface HookOptions<Props> {
+  initialProps?: Props;
+}
+
+function renderHook<Result, Props>(
+  callback: (props: Props) => Result,
+  options: HookOptions<Props> = {},
+) {
+  return renderHookBare(callback, { ...options, wrapper: withNativePlayback });
+}
 
 class FakeMediaSession {
   metadata: MediaMetadata | null = null;
@@ -34,7 +49,7 @@ function playbackFixture(overrides: Partial<PlaybackContextValue> = {}): Playbac
 }
 
 beforeEach(() => {
-  usePlaybackRateStore.getState().setRate(1);
+  testStores().rate.getState().setRate(1);
   (global as unknown as { MediaMetadata: unknown }).MediaMetadata = fakeMetadataInit;
 });
 
@@ -103,7 +118,7 @@ describe('useMediaSession', () => {
 
   it('sets the position state from position, duration and playback rate', () => {
     const session = new FakeMediaSession();
-    usePlaybackRateStore.getState().setRate(1.5);
+    testStores().rate.getState().setRate(FAST_RATE);
 
     renderHook(() =>
       useMediaSession(

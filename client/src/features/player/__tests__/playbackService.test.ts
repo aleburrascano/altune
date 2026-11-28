@@ -6,24 +6,26 @@ import { asTrackId, type TrackId } from '@shared/catalog';
 import { useQueueStore, trackKey, type PlaybackTrack } from '@shared/playback';
 import { notifyIdentityChange } from '@shared/session';
 
+import { redactPlaybackErrorMessage } from '@features/player/core/errors';
 import {
-  usePlaybackErrorStore,
-  redactPlaybackErrorMessage,
-  playbackService,
   resetPlaybackForSignOut,
-  httpPlaybackPort,
-  installPlaybackPort,
   createPlaybackService,
-  prefetchNext,
-  wasSwappedToLocal,
-  type WidgetBridge,
-} from '@features/player';
+} from '@features/player/adapters/native/playbackService';
+import {
+  playbackService,
+  createMemoryPlaybackPort,
+  testStores,
+} from '@features/player/__tests__/fakes';
+import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
+import { installPlaybackPort } from '@features/player/core/playerRuntime';
+import { prefetchNext } from '@features/player/adapters/native/audioPrefetch';
+import { wasSwappedToLocal } from '@features/player/adapters/native/nativeTrackSwap';
+import type { WidgetBridge } from '@features/player/ports/ports';
 import {
   previewTrack,
   libraryTrackWithId,
   cdnAudioUrls,
 } from '@features/player/__tests__/fixtures';
-import { createMemoryPlaybackPort } from '@features/player/__tests__/memoryPlaybackPort';
 import { signInTestUser } from '@testing/signInTestUser';
 import { freezeDate, type FrozenDate } from '@testing/freezeDate';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
@@ -37,7 +39,7 @@ const SIGNED_URL_PATTERN = /deadbeef|X-Amz-Signature/;
 const RECOVERY_COOLDOWN_BASE_MS = 30_000;
 
 beforeAll(() => {
-  installPlaybackPort(httpPlaybackPort);
+  installPlaybackPort(playbackHttp);
 });
 
 beforeEach(async () => {
@@ -99,7 +101,7 @@ describe('native PlaybackError handling', () => {
   }
 
   afterEach(() => {
-    usePlaybackErrorStore.getState().clear();
+    testStores().error.getState().clear();
     useQueueStore.getState().clearQueue();
   });
 
@@ -117,7 +119,7 @@ describe('native PlaybackError handling', () => {
       });
 
       await flushPromises();
-      const stored = usePlaybackErrorStore.getState();
+      const stored = testStores().error.getState();
       expect(stored.key).toBe('preview:https://cdn.example/p.mp3');
       expect(stored.message).not.toMatch(/s3cr3t-token|deadbeef|audio\.altune\.example/);
       expect(stored.message).toBe('Response code: 403 url=[redacted url]');
@@ -133,8 +135,8 @@ describe('native PlaybackError handling', () => {
       handler({ code, message });
 
       await flushPromises();
-      expect(usePlaybackErrorStore.getState().key).toBe('preview:https://cdn.example/p.mp3');
-      return usePlaybackErrorStore.getState().kind;
+      expect(testStores().error.getState().key).toBe('preview:https://cdn.example/p.mp3');
+      return testStores().error.getState().kind;
     }
 
     it('tells a lost connection apart from an undecodable file', async () => {
@@ -154,7 +156,7 @@ describe('native PlaybackError handling', () => {
       const kind = await kindFor(undefined as unknown as string, undefined as unknown as string);
 
       expect(kind).toBe('unknown');
-      expect(usePlaybackErrorStore.getState().message).toBe('Playback failed');
+      expect(testStores().error.getState().message).toBe('Playback failed');
     });
   });
 
@@ -188,7 +190,7 @@ describe('native PlaybackError handling', () => {
         trackKey: redactPlaybackErrorMessage(trackKey(track)),
         error: 'AudioTrack init failed',
       });
-      expect(usePlaybackErrorStore.getState().kind).toBe('unknown');
+      expect(testStores().error.getState().kind).toBe('unknown');
     });
 
     it('warns for the unmapped code only and leaves a mapped code on its kind', async () => {
@@ -200,7 +202,7 @@ describe('native PlaybackError handling', () => {
       );
       expect(warnedCodes).toContain('android-audio-track-init-failed');
       expect(warnedCodes).not.toContain('android-io-network-connection-failed');
-      expect(usePlaybackErrorStore.getState().kind).toBe('network');
+      expect(testStores().error.getState().kind).toBe('network');
     });
   });
 
@@ -251,7 +253,7 @@ describe('native PlaybackError handling', () => {
       onError({ code: 'android-decoding-failed', message: 'Source error' });
 
       await flushPromises();
-      expect(usePlaybackErrorStore.getState().kind).toBe('decode');
+      expect(testStores().error.getState().kind).toBe('decode');
     });
 
     it('keeps refusing while the track is still cooling down', async () => {
@@ -423,7 +425,7 @@ describe('remote skip commands', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
-    usePlaybackErrorStore.getState().clear();
+    testStores().error.getState().clear();
     useQueueStore.getState().clearQueue();
   });
 
@@ -438,7 +440,7 @@ describe('remote skip commands', () => {
       skipNext();
       await settled();
 
-      expect(usePlaybackErrorStore.getState()).toMatchObject({
+      expect(testStores().error.getState()).toMatchObject({
         key: trackKey(numberedPreviewTrack(1)),
         kind: 'queue_update_failed',
         message: QUEUE_UPDATE_FAILED_MESSAGE,
@@ -460,7 +462,7 @@ describe('remote skip commands', () => {
       skipPrevious();
       await settled();
 
-      expect(usePlaybackErrorStore.getState()).toMatchObject({
+      expect(testStores().error.getState()).toMatchObject({
         key: trackKey(numberedPreviewTrack(1)),
         kind: 'queue_out_of_sync',
         message: QUEUE_OUT_OF_SYNC_MESSAGE,
@@ -488,7 +490,7 @@ describe('remote skip commands', () => {
       skipPrevious();
       await settled();
 
-      expect(usePlaybackErrorStore.getState().key).toBe('preview:https://cdn.example/1.mp3');
+      expect(testStores().error.getState().key).toBe('preview:https://cdn.example/1.mp3');
       expect(recorded.warnings).toContainEqual([
         '[playback] native queue mutation failed',
         expect.objectContaining({ op: 'remoteSkipPrevious', kind: 'transient' }),
@@ -546,7 +548,7 @@ describe('playbackService — handler rejections are reported, not left unhandle
   afterEach(async () => {
     process.off('unhandledRejection', onUnhandled);
     jest.restoreAllMocks();
-    usePlaybackErrorStore.getState().clear();
+    testStores().error.getState().clear();
     await resetPlaybackForSignOut();
   });
 

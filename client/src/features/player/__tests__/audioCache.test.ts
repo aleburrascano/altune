@@ -7,7 +7,7 @@ import {
   evictAllCached,
   evictCachedFile,
   findCached,
-} from '@features/player';
+} from '@features/player/adapters/native/audioCache';
 import { previewTrack, libraryTrackWithId } from '@features/player/__tests__/fixtures';
 const { __fs } = FileSystem as unknown as {
   __fs: {

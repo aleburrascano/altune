@@ -4,7 +4,7 @@ import type { JsonObject } from '@shared/files';
 import { recordEvent } from '@shared/telemetry';
 
 import { recordPlayAttempt, recordPlayStarted } from '@features/player/core/playbackHealth';
-import { warnPlayback } from '@features/player/core/playbackError';
+import { warnPlayback } from '@features/player/core/errors';
 
 export type PlayTrigger = 'play' | 'queue' | 'resume' | 'remote';
 

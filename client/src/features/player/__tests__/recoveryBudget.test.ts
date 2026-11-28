@@ -1,6 +1,9 @@
 import type { TrackKey } from '@shared/playback';
 
-import { claimRecoveryAttempt, resetRecoveryBudget } from '@features/player';
+import {
+  claimRecoveryAttempt,
+  resetRecoveryBudget,
+} from '@features/player/adapters/native/recoveryBudget';
 
 const MAX_TRACKED_RECOVERIES = 64;
 const RECOVERY_ATTEMPTS_PER_TRACK = 2;

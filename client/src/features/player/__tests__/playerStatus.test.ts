@@ -1,6 +1,11 @@
 import type { PlaybackTrack } from '@shared/playback';
 import type { TrackId } from '@shared/catalog';
-import { canRetryPlaybackError, endedLabel, libraryTrackId, statusFlagsOf } from '@features/player';
+import {
+  canRetryPlaybackError,
+  endedLabel,
+  libraryTrackId,
+  statusFlagsOf,
+} from '@features/player/core/playerStatus';
 
 describe('playerStatus', () => {
   it('labels an ended preview and an ended full track differently', () => {

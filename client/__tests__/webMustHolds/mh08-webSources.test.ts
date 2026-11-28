@@ -1,16 +1,25 @@
 import React from 'react';
 import { act, renderHook } from '@testing-library/react-native';
-import type { Session } from '@supabase/supabase-js';
 
-import { supabase } from '@shared/auth';
+import { signInTestUser } from '@testing/signInTestUser';
 import { asTrackId } from '@shared/catalog';
 import { usePlayback } from '@shared/playback/view/usePlayback';
-import { WebPlaybackProvider } from '@features/player/view/web/WebPlaybackProvider';
-import { httpPlaybackPort } from '@features/player/adapters/http/httpPlaybackPort';
-import { installPlaybackPort } from '@features/player';
+import { WebPlaybackProvider } from '@features/player/view/WebPlaybackProvider';
+import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
+import { installPlaybackPort, installPlayerStores } from '@features/player/core/playerRuntime';
+import { PlayerProvider, createPlayerStores, trackPlayerPlayback } from '@features/player';
+
+const stores = createPlayerStores();
+const navigation = {
+  openPlayer: () => undefined,
+  openLyrics: () => undefined,
+  openQueue: () => undefined,
+  close: () => undefined,
+};
 
 beforeAll(() => {
-  installPlaybackPort(httpPlaybackPort);
+  installPlaybackPort(playbackHttp);
+  installPlayerStores(stores);
 });
 
 const { __http } = require('@testing/doubles/fetch.js');
@@ -38,17 +47,18 @@ function fakeAudioElement(): HTMLAudioElement {
 
 describe('mh08: the web provider presigns every library source', () => {
   it('plays a library track without ever requesting GET /v1/tracks/{id}/audio', async () => {
-    jest.spyOn(supabase.auth, 'getSession').mockResolvedValue({
-      data: { session: { access_token: 'tok' } as Session },
-      error: null,
-    });
+    await signInTestUser();
     __http.reply('POST /v1/audio-urls', {
       status: 200,
       json: { urls: [{ track_id: 'track-1', url: PRESIGNED_URL, version: '1' }] },
     });
     const audio = fakeAudioElement();
     const wrapper = ({ children }: { children: React.ReactNode }) =>
-      React.createElement(WebPlaybackProvider, { createAudio: () => audio }, children);
+      React.createElement(
+        PlayerProvider,
+        { native: trackPlayerPlayback, navigation, stores },
+        React.createElement(WebPlaybackProvider, { createAudio: () => audio }, children),
+      );
     const { result } = renderHook(() => usePlayback(), { wrapper });
 
     await act(() =>

@@ -1,4 +1,8 @@
-import { NativeQueueTimeoutError, onNativeQueueTimeout, withNativeQueue } from '@features/player';
+import {
+  NativeQueueTimeoutError,
+  onNativeQueueTimeout,
+  withNativeQueue,
+} from '@features/player/adapters/native/nativeQueueLock';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { resolveAfter } from '@testing/delays';
 import { flushPromises } from '@testing/flushPromises';

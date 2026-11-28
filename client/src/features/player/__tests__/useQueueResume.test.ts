@@ -5,34 +5,40 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { asTrackId } from '@shared/catalog';
 import type {
   ResolvedAudioUrl,
+  QueueSourceRequestWire,
+  QueueSourceWire,
   QueueStateResponse,
   SaveQueueStateRequest,
 } from '@shared/apiClient';
 import type { AcquisitionStatus, TrackResponse } from '@shared/catalog';
+import type { QueueToSave } from '@features/player/core/savedQueue';
+import {
+  parseQueueState,
+  queueRejection,
+  toSavedQueue,
+  toWireQueue,
+} from '@features/player/adapters/http/mapping';
 import { orderedQueueTracks, useQueueStore, trackKey, type PlaybackTrack } from '@shared/playback';
 import { runSignOutCleanups } from '@shared/session';
 import { ApiError, NetworkError } from '@shared/failure';
 
+import { useQueueResume } from '@features/player/view/useQueueResume';
+import { loadNativeQueue } from '@features/player/adapters/native/loadNativeTrack';
 import {
-  useQueueResume,
-  loadNativeQueue,
-  _resetPlaybackHealthForTest,
+  resetPlaybackHealth,
   flushPlaybackHealth,
-  usePlaybackErrorStore,
-  installPlaybackPort,
-  httpPlaybackPort,
-} from '@features/player';
-import { libraryTrack, previewTrack } from '@features/player/__tests__/fixtures';
-import {
+  testStores,
   createMemoryPlaybackPort,
-  queueStateAsServed,
-} from '@features/player/__tests__/memoryPlaybackPort';
+  withNativePlayback,
+} from '@features/player/__tests__/fakes';
+import { installPlaybackPort } from '@features/player/core/playerRuntime';
+import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
+import { libraryTrack, previewTrack } from '@features/player/__tests__/fixtures';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import {
   driveAppState,
   type AppStateDriver,
 } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
-import { withNativePlayback } from '@features/player/__tests__/withNativePlayback';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
@@ -41,7 +47,7 @@ function renderHook<T>(callback: () => T) {
 }
 
 beforeAll(() => {
-  installPlaybackPort(httpPlaybackPort);
+  installPlaybackPort(playbackHttp);
 });
 
 const { __http } = require('@testing/doubles/fetch.js');
@@ -69,12 +75,45 @@ const getAllTracks = jest.fn();
 const getTracks = jest.fn();
 const fetchAudioUrls = jest.fn(async (): Promise<ResolvedAudioUrl[]> => []);
 
+function sourceAsServed(source: QueueSourceRequestWire | null): QueueSourceWire | null {
+  if (source === null) return null;
+  switch (source.kind) {
+    case 'library':
+      return { kind: 'library' };
+    case 'playlist': {
+      const playlist = { kind: 'playlist', playlist_id: source.playlist_id ?? '' } as const;
+      return source.name === undefined ? playlist : { ...playlist, name: source.name };
+    }
+    case 'search': {
+      const search = { kind: 'search' } as const;
+      return source.query === undefined ? search : { ...search, query: source.query };
+    }
+    default: {
+      const unrecognized: never = source.kind;
+      return unrecognized;
+    }
+  }
+}
+
+function queueStateAsServed(body: SaveQueueStateRequest): QueueStateResponse {
+  return { ...body, source: sourceAsServed(body.source) };
+}
+
 let restorePort: () => void;
 beforeAll(() => {
   restorePort = installPlaybackPort({
     ...createMemoryPlaybackPort(),
-    getQueueState,
-    saveQueueState,
+    getQueueState: async () => {
+      const parsed = parseQueueState(await getQueueState());
+      return parsed.ok ? { ok: true, value: toSavedQueue(parsed.value) } : parsed;
+    },
+    saveQueueState: async (queue) => {
+      try {
+        await saveQueueState(toWireQueue(queue));
+      } catch (err: unknown) {
+        throw queueRejection(err) ?? err;
+      }
+    },
     getAllTracks,
     fetchAudioUrls,
   });
@@ -103,7 +142,7 @@ beforeEach(async () => {
   await signInTestUser();
   __http.reset();
   __http.reply(EVENTS_ROUTE, { status: HTTP_ACCEPTED });
-  _resetPlaybackHealthForTest();
+  resetPlaybackHealth();
   for (const name of STUBBED_PLAYER_METHODS) {
     nativePlayer[name]!.mockReset().mockImplementation(defaultPlayerImpls.get(name));
   }
@@ -462,7 +501,7 @@ describe('a restore whose native load fails', () => {
 
   beforeEach(() => {
     useQueueStore.getState().clearQueue();
-    usePlaybackErrorStore.getState().clear();
+    testStores().error.getState().clear();
     (getAllTracks as jest.Mock)
       .mockReset()
       .mockResolvedValue({ items: ['x', 'y'].map(trackResponse), truncated: false });
@@ -511,7 +550,7 @@ describe('a restore whose native load fails', () => {
 
       const current = useQueueStore.getState().currentTrack();
       expect(current).not.toBeNull();
-      const error = usePlaybackErrorStore.getState();
+      const error = testStores().error.getState();
       expect(error.key).toBe(trackKey(current!));
       expect(error.message).toBe('native add rejected');
     });
@@ -519,7 +558,7 @@ describe('a restore whose native load fails', () => {
     it('reports nothing when the native load succeeds', async () => {
       await restore();
 
-      expect(usePlaybackErrorStore.getState().key).toBeNull();
+      expect(testStores().error.getState().key).toBeNull();
     });
 
     it('reports nothing when the queue is replaced during the native load that then rejects', async () => {
@@ -531,7 +570,7 @@ describe('a restore whose native load fails', () => {
       await restore();
 
       expect(useQueueStore.getState().currentTrack()).not.toBeNull();
-      expect(usePlaybackErrorStore.getState().key).toBeNull();
+      expect(testStores().error.getState().key).toBeNull();
     });
   });
 });
@@ -1383,16 +1422,16 @@ describe('resuming through a memory playback port', () => {
     } as TrackResponse;
   }
 
-  function queueState(ids: string[]): QueueStateResponse {
+  function queueState(ids: string[]): QueueToSave {
     return {
-      track_ids: ids,
-      natural_order: ids,
-      current_index: 0,
-      position_ms: 1000,
+      trackIds: ids,
+      naturalOrder: ids,
+      currentIndex: 0,
+      positionMs: 1000,
       shuffled: false,
-      repeat_mode: 'off',
+      repeatMode: 'off',
       source: null,
-    } as unknown as QueueStateResponse;
+    };
   }
 
   let restoreMemory: () => void;
@@ -1442,7 +1481,7 @@ describe('resuming through a memory playback port', () => {
     const port = useMemoryPort({ tracks: [libraryRow('a')], queueState: queueState([]) });
     const saved = queueState(['a']);
     await port.saveQueueState(saved);
-    expect(await port.getQueueState()).toEqual(saved);
+    expect(await port.getQueueState()).toEqual({ ok: true, value: saved });
   });
 
   it('does not restore a saved track the library no longer has', async () => {

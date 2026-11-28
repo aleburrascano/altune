@@ -1,10 +1,10 @@
 import type { PlaybackTrack } from '@shared/playback';
 
+import type { RedactedPlaybackFailure } from '@features/player/core/errors';
 import {
-  type RedactedPlaybackFailure,
   derivePlaybackState,
   type DerivePlaybackStateInput,
-} from '@features/player';
+} from '@features/player/core/derivePlaybackState';
 
 const TRACK: PlaybackTrack = {
   source: { kind: 'preview', previewUrl: 'https://cdn.example/p.mp3' },

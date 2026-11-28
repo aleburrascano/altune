@@ -1,6 +1,11 @@
 import type { PropsWithChildren, ReactElement } from 'react';
 
-import { PlayerNavigationProvider, type PlayerNavigation } from '@features/player';
+import {
+  PlayerProvider,
+  createPlayerStores,
+  trackPlayerPlayback,
+  type PlayerNavigation,
+} from '@features/player';
 
 type NavigationStep = 'player' | 'lyrics' | 'queue' | 'close';
 
@@ -12,6 +17,7 @@ export type RecordingPlayerNavigation = {
 
 export function createRecordingPlayerNavigation(): RecordingPlayerNavigation {
   const steps: NavigationStep[] = [];
+  const stores = createPlayerStores();
   const navigation: PlayerNavigation = {
     openPlayer: () => {
       steps.push('player');
@@ -27,7 +33,11 @@ export function createRecordingPlayerNavigation(): RecordingPlayerNavigation {
     },
   };
   function wrapper({ children }: PropsWithChildren): ReactElement {
-    return <PlayerNavigationProvider navigation={navigation}>{children}</PlayerNavigationProvider>;
+    return (
+      <PlayerProvider native={trackPlayerPlayback} navigation={navigation} stores={stores}>
+        {children}
+      </PlayerProvider>
+    );
   }
   return { navigation, steps, wrapper };
 }

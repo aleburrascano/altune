@@ -1,6 +1,6 @@
 import { ApiError, NetworkError } from '@shared/failure';
 
-import { classifyNativePlaybackError, classifyPlaybackFailure } from '@features/player';
+import { classifyNativePlaybackError, classifyPlaybackFailure } from '@features/player/core/errors';
 
 describe('classifyNativePlaybackError — native PlaybackError codes map to a typed kind', () => {
   it.each([

@@ -6,7 +6,7 @@ import type { PlaybackTrack } from '@shared/playback';
 import { useIsForeground } from '@shared/lifecycle';
 
 import { progressSecondsToMs } from '@features/player/core/time';
-import { useNativePlayback } from '@features/player/view/NativePlaybackProvider';
+import { useNativePlayback } from '@features/player/view/PlayerProvider';
 
 const PROGRESS_INTERVAL_MS = 500;
 

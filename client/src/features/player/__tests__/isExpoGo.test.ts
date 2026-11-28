@@ -1,5 +1,5 @@
 import type * as Device from '@shared/device';
-import type * as Player from '@features/player';
+import type * as Player from '@features/player/core/isExpoGo';
 
 function runtimeIn(executionEnvironment: string): Device.AppRuntime {
   return {
@@ -15,7 +15,7 @@ function loadIsExpoGo(executionEnvironment: string): boolean {
   jest.isolateModules(() => {
     const { installAppRuntime } = require('@shared/device') as typeof Device;
     installAppRuntime(runtimeIn(executionEnvironment));
-    ({ isExpoGo } = require('@features/player') as typeof Player);
+    ({ isExpoGo } = require('@features/player/core/isExpoGo') as typeof Player);
   });
   return isExpoGo as boolean;
 }

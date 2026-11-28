@@ -2,7 +2,7 @@ import { asTrackId } from '@shared/catalog';
 import type { PlaybackTrack } from '@shared/playback';
 import { useQueueStore } from '@shared/playback';
 
-import { savedQueueLists } from '@features/player';
+import { savedQueueLists } from '@features/player/core/queueSaveWindow';
 import { libraryTrack, previewTrack } from '@features/player/__tests__/fixtures';
 const MAX_SAVED_QUEUE_IDS = 10_000;
 
@@ -35,9 +35,9 @@ describe('savedQueueLists', () => {
 
   it('returns empty lists for an empty queue', () => {
     expect(savedQueueLists(useQueueStore.getState())).toEqual({
-      track_ids: [],
-      natural_order: [],
-      current_index: 0,
+      trackIds: [],
+      naturalOrder: [],
+      currentIndex: 0,
     });
   });
 
@@ -45,9 +45,9 @@ describe('savedQueueLists', () => {
     load(queueOf('a'), 0);
 
     expect(savedQueueLists(useQueueStore.getState())).toEqual({
-      track_ids: ['a'],
-      natural_order: ['a'],
-      current_index: 0,
+      trackIds: ['a'],
+      naturalOrder: ['a'],
+      currentIndex: 0,
     });
   });
 
@@ -56,9 +56,9 @@ describe('savedQueueLists', () => {
     load([a!, previewTrack(), c!], AFTER_PREVIEW);
 
     expect(savedQueueLists(useQueueStore.getState())).toEqual({
-      track_ids: ['a', 'c'],
-      natural_order: ['a', 'c'],
-      current_index: 1,
+      trackIds: ['a', 'c'],
+      naturalOrder: ['a', 'c'],
+      currentIndex: 1,
     });
   });
 
@@ -70,10 +70,10 @@ describe('savedQueueLists', () => {
 
       const lists = savedQueueLists(useQueueStore.getState());
 
-      expect(lists.track_ids.length).toBeLessThanOrEqual(MAX_SAVED_QUEUE_IDS);
-      expect(lists.natural_order.length).toBeLessThanOrEqual(MAX_SAVED_QUEUE_IDS);
-      expect(lists.track_ids[lists.current_index]).toBe(`t${index}`);
-      expect(sorted(lists.natural_order)).toEqual(sorted(lists.track_ids));
+      expect(lists.trackIds.length).toBeLessThanOrEqual(MAX_SAVED_QUEUE_IDS);
+      expect(lists.naturalOrder.length).toBeLessThanOrEqual(MAX_SAVED_QUEUE_IDS);
+      expect(lists.trackIds[lists.currentIndex]).toBe(`t${index}`);
+      expect(sorted(lists.naturalOrder)).toEqual(sorted(lists.trackIds));
     },
   );
 
@@ -85,18 +85,18 @@ describe('savedQueueLists', () => {
     useQueueStore.setState({ currentIndex: LAST_INDEX });
     const second = savedQueueLists(useQueueStore.getState());
 
-    expect(first.track_ids[0]).toBe('t0');
-    expect(second.track_ids[0]).toBe(`t${SHIFTED_START}`);
-    expect(second.track_ids[second.current_index]).toBe(`t${LAST_INDEX}`);
+    expect(first.trackIds[0]).toBe('t0');
+    expect(second.trackIds[0]).toBe(`t${SHIFTED_START}`);
+    expect(second.trackIds[second.currentIndex]).toBe(`t${LAST_INDEX}`);
   });
 
-  it('keeps a duplicated id in natural_order as many times as it appears in the window', () => {
+  it('keeps a duplicated id in naturalOrder as many times as it appears in the window', () => {
     const ids = ['d', 'x', 'd', 'y', 'd'];
     load(queueOf(...ids), 0);
 
     const lists = savedQueueLists(useQueueStore.getState());
 
-    expect(lists.natural_order.filter((id) => id === 'd')).toHaveLength(DUPLICATE_COUNT);
-    expect(lists.natural_order).toEqual(ids);
+    expect(lists.naturalOrder.filter((id) => id === 'd')).toHaveLength(DUPLICATE_COUNT);
+    expect(lists.naturalOrder).toEqual(ids);
   });
 });

@@ -2,8 +2,37 @@ import { ContractError } from '@shared/failure';
 import { asPlaylistId } from '@shared/catalog';
 import { canPlay } from '@shared/playback';
 
-import { asRepeatMode, fromWireSource, parseQueueState, toWireSource } from '@features/player';
+import type { QueueSourceWire, QueueStateResponse } from '@shared/apiClient';
+import type { QueueSource } from '@shared/playback';
+import { parseQueueState, toSavedQueue, toWireQueue } from '@features/player/adapters/http/mapping';
+import { asRepeatMode, type QueueToSave } from '@features/player/core/savedQueue';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
+
+const NO_QUEUE: Omit<QueueToSave, 'source'> = {
+  trackIds: [],
+  naturalOrder: [],
+  currentIndex: 0,
+  positionMs: 0,
+  shuffled: false,
+  repeatMode: 'off',
+};
+
+function toWireSource(source: QueueSource | null) {
+  return toWireQueue({ ...NO_QUEUE, source }).source;
+}
+
+function fromWireSource(source: QueueSourceWire | null | undefined): QueueSource | null {
+  const wire = {
+    track_ids: [],
+    natural_order: [],
+    current_index: 0,
+    position_ms: 0,
+    shuffled: false,
+    repeat_mode: 'off',
+    source,
+  } as unknown as QueueStateResponse;
+  return toSavedQueue(wire).source;
+}
 
 describe('toWireSource — store source to snake_case wire shape', () => {
   it('maps null to null', () => {

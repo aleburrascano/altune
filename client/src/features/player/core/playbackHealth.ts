@@ -1,8 +1,9 @@
 import type { PlaybackErrorKind } from '@shared/playback';
-import { HEALTH_BATCH, createHealthTally } from '@shared/telemetry';
+import { createHealthTally } from '@shared/telemetry';
 
 import { playStartSpeed } from '@features/player/core/playStartSpeed';
-import { warnPlayback } from '@features/player/core/playbackError';
+import { playerStores } from '@features/player/core/playerRuntime';
+import { warnPlayback } from '@features/player/core/errors';
 
 export type PrefetchFailureStage = 'resolve' | 'download' | 'swap';
 
@@ -43,17 +44,21 @@ const HEALTH_KEYS = [
 
 type HealthKey = (typeof HEALTH_KEYS)[number];
 
-const health = createHealthTally<HealthKey>({
-  eventType: 'playback_health',
-  keys: HEALTH_KEYS,
-  onFlushFailure: (err: unknown) => {
-    warnPlayback('failed to record playback health', {}, err);
-  },
-});
+export function createPlaybackHealth() {
+  return createHealthTally<HealthKey>({
+    eventType: 'playback_health',
+    keys: HEALTH_KEYS,
+    onFlushFailure: (err: unknown) => {
+      warnPlayback('failed to record playback health', {}, err);
+    },
+  });
+}
 
-export const PLAYBACK_HEALTH_BATCH = HEALTH_BATCH;
+export type PlaybackHealth = ReturnType<typeof createPlaybackHealth>;
 
-const { count } = health;
+function count(key: HealthKey): void {
+  playerStores().health.count(key);
+}
 
 export function recordPrefetchOutcome(outcome: 'ok' | PrefetchFailureStage): void {
   count(outcome === 'ok' ? 'prefetch_ok' : `prefetch_failed_${outcome}`);
@@ -99,7 +104,3 @@ export function recordQueueRestoreFailure(stage: QueueRestoreStage): void {
 export function recordQueueStateRejected(): void {
   count('queue_state_rejected');
 }
-
-export const flushPlaybackHealth = health.flush;
-
-export const _resetPlaybackHealthForTest = health.reset;

@@ -1,4 +1,4 @@
-import { create } from 'zustand';
+import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import {
   type PlaybackErrorKind,
@@ -11,7 +11,8 @@ import {
   classifyPlaybackFailure,
   redactPlaybackErrorMessage,
   warnPlayback,
-} from '@features/player/core/playbackError';
+} from '@features/player/core/errors';
+import { playerStores } from '@features/player/core/playerRuntime';
 import { recordPlaybackFailure } from '@features/player/core/playbackHealth';
 
 interface PlaybackErrorState {
@@ -22,16 +23,21 @@ interface PlaybackErrorState {
   clear: () => void;
 }
 
-export const usePlaybackErrorStore = create<PlaybackErrorState>((set) => ({
-  key: null,
-  kind: null,
-  message: null,
-  report: (key, kind, message) => set({ key, kind, message: redactPlaybackErrorMessage(message) }),
-  clear: () => set({ key: null, kind: null, message: null }),
-}));
+export type PlaybackErrorStore = StoreApi<PlaybackErrorState>;
+
+export function createPlaybackErrorStore(): PlaybackErrorStore {
+  return createStore<PlaybackErrorState>((set) => ({
+    key: null,
+    kind: null,
+    message: null,
+    report: (key, kind, message) =>
+      set({ key, kind, message: redactPlaybackErrorMessage(message) }),
+    clear: () => set({ key: null, kind: null, message: null }),
+  }));
+}
 
 export function reportPlaybackError(key: TrackKey, kind: PlaybackErrorKind, message: string): void {
-  usePlaybackErrorStore.getState().report(key, kind, message);
+  playerStores().error.getState().report(key, kind, message);
 }
 
 function loadFailureMessage(err: unknown): string {
@@ -50,5 +56,5 @@ export function reportLoadFailure(
 }
 
 export function clearPlaybackError(): void {
-  usePlaybackErrorStore.getState().clear();
+  playerStores().error.getState().clear();
 }

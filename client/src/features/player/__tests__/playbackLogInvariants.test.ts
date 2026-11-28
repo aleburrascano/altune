@@ -4,18 +4,17 @@ import { inspect } from 'util';
 
 import { Event } from 'react-native-track-player';
 import { asTrackId } from '@shared/catalog';
+import { ignoringNativeRejection } from '@features/player/adapters/native/createNativePlaybackActions';
 import {
-  ignoringNativeRejection,
   playbackService,
-  repairActiveToStreaming,
-  _resetPlaybackHealthForTest,
-  reportingQueueFailure,
-  redactPlaybackErrorMessage,
-  warnPlayback,
-  installPlaybackPort,
-} from '@features/player';
+  resetPlaybackHealth,
+  createMemoryPlaybackPort,
+} from '@features/player/__tests__/fakes';
+import { repairActiveToStreaming } from '@features/player/adapters/native/nativeTrackSwap';
+import { reportingQueueFailure } from '@features/player/adapters/native/queueFailureReport';
+import { redactPlaybackErrorMessage, warnPlayback } from '@features/player/core/errors';
+import { installPlaybackPort } from '@features/player/core/playerRuntime';
 import { libraryTrack } from '@features/player/__tests__/fixtures';
-import { createMemoryPlaybackPort } from '@features/player/__tests__/memoryPlaybackPort';
 import { signInTestUser } from '@testing/signInTestUser';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
@@ -54,7 +53,7 @@ beforeEach(async () => {
   await signInTestUser();
   __http.reply(HEALTH_ROUTE, { status: HTTP_ACCEPTED });
   logs = recordLogs();
-  _resetPlaybackHealthForTest();
+  resetPlaybackHealth();
 });
 
 afterEach(() => {

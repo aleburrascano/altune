@@ -1,19 +1,10 @@
-import { create } from 'zustand';
+import { useStore } from 'zustand';
 
 import { usePlayback } from '@shared/playback';
 import type { ActionSheetOption } from '@shared/ui';
 
-export const PLAYBACK_RATES = [0.75, 1, 1.25, 1.5, 1.75, 2] as const;
-
-type PlaybackRateState = {
-  rate: number;
-  setRate: (rate: number) => void;
-};
-
-export const usePlaybackRateStore = create<PlaybackRateState>((set) => ({
-  rate: 1,
-  setRate: (rate) => set({ rate }),
-}));
+import { PLAYBACK_RATES } from '@features/player/core/playbackRateStore';
+import { usePlayerStores } from '@features/player/view/PlayerProvider';
 
 function rateLabel(rate: number): string {
   return `${String(rate)}×`;
@@ -26,8 +17,9 @@ export type SpeedOptions = {
 
 export function useSpeedOptions(): SpeedOptions {
   const { setRate: applyRate } = usePlayback();
-  const rate = usePlaybackRateStore((s) => s.rate);
-  const setStoredRate = usePlaybackRateStore((s) => s.setRate);
+  const rateStore = usePlayerStores().rate;
+  const rate = useStore(rateStore, (s) => s.rate);
+  const setStoredRate = useStore(rateStore, (s) => s.setRate);
 
   const options: ActionSheetOption[] = PLAYBACK_RATES.map((r) => ({
     label: r === rate ? `${rateLabel(r)}  ✓` : rateLabel(r),

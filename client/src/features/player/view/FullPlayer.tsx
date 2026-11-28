@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ListMusic, Mic2, MoreHorizontal, Pause, Play, RotateCcw } from 'lucide-react-native';
 import { withFeaturing } from '@shared/catalog';
-import { usePlayerNavigation } from '@features/player/view/PlayerNavigationProvider';
+import { usePlayerNavigation } from '@features/player/view/PlayerProvider';
 import { shouldRestartOnPrevious } from '@features/player/core/restartOnPrevious';
 import { useQueueStore } from '@shared/playback';
 import type { PlaybackErrorKind, PlaybackStatus } from '@shared/playback';
@@ -14,7 +14,7 @@ import {
 } from '@features/player/core/playerStatus';
 import { PlayerOptionsSheets } from '@features/player/view/PlayerOptionsSheets';
 import { Scrubber } from '@features/player/view/Scrubber';
-import { VolumeSlider } from '@features/player/view/web/VolumeSlider';
+import { VolumeSlider } from '@features/player/view/VolumeSlider';
 import {
   SheetHeader,
   SheetHeaderCenter,

@@ -16,10 +16,7 @@ import {
   loadNativeQueue,
   loadNativeTrack,
 } from '@features/player/adapters/native/loadNativeTrack';
-import type {
-  NativePlaybackActions,
-  SetDisplayedTrack,
-} from '@features/player/ports/nativePlayback';
+import type { NativePlaybackActions, SetDisplayedTrack } from '@features/player/ports/ports';
 import { reorderUpcomingNative } from '@features/player/adapters/native/rebuildNativeTail';
 import { claimSessionReset } from '@features/player/core/loadToken';
 import { withNativeQueue } from '@features/player/adapters/native/nativeQueueLock';
@@ -29,7 +26,7 @@ import {
   isIndexOutOfBounds,
   reportingQueueFailure,
 } from '@features/player/adapters/native/queueFailureReport';
-import { redactedPlaybackFailure, warnPlayback } from '@features/player/core/playbackError';
+import { redactedPlaybackFailure, warnPlayback } from '@features/player/core/errors';
 import { markPlayRequested } from '@features/player/adapters/native/playStartTiming';
 import { warn } from '@shared/log';
 

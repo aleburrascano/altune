@@ -4,29 +4,30 @@ import TrackPlayer from 'react-native-track-player';
 
 import { asTrackId, parseTrackId, type TrackId } from '@shared/catalog';
 import { useQueueStore, trackKey, type PlaybackTrack } from '@shared/playback';
+import type { PlaybackPort } from '@features/player/ports/ports';
+import { installPlaybackPort } from '@features/player/core/playerRuntime';
 import {
-  type PlaybackPort,
-  installPlaybackPort,
   MAX_PREFETCH_FILE_BYTES,
   cacheDir,
   findCached,
-  evictCached,
-  prefetchNext,
+} from '@features/player/adapters/native/audioCache';
+import { evictCached, prefetchNext } from '@features/player/adapters/native/audioPrefetch';
+import {
   forgetAllSwaps,
   wasSwappedToLocal,
-  _resetPlaybackHealthForTest,
+} from '@features/player/adapters/native/nativeTrackSwap';
+import {
+  resetPlaybackHealth,
   flushPlaybackHealth,
-  httpPlaybackPort,
-} from '@features/player';
+  createMemoryPlaybackPort,
+  type MemoryPlaybackSeed,
+} from '@features/player/__tests__/fakes';
+import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
 import {
   libraryTrack,
   libraryTrackWithId,
   cdnAudioUrls,
 } from '@features/player/__tests__/fixtures';
-import {
-  createMemoryPlaybackPort,
-  type MemoryPlaybackSeed,
-} from '@features/player/__tests__/memoryPlaybackPort';
 import { signInTestUser } from '@testing/signInTestUser';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import {
@@ -44,7 +45,7 @@ const PREFETCH_STALL_TIMEOUT_MS = 15_000;
 const DOWNLOAD_ATTEMPTS_AFTER_A_TIMEOUT = 2;
 
 beforeAll(() => {
-  installPlaybackPort(httpPlaybackPort);
+  installPlaybackPort(playbackHttp);
 });
 
 beforeEach(async () => {
@@ -845,7 +846,7 @@ describe('prefetch health tally', () => {
 
   beforeEach(() => {
     forgetAllSwaps();
-    _resetPlaybackHealthForTest();
+    resetPlaybackHealth();
     useQueueStore.getState().clearQueue();
     __http.reply(HEALTH_ROUTE, { status: HTTP_ACCEPTED });
     installMemoryPort();

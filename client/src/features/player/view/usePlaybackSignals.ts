@@ -5,7 +5,7 @@ import { useRecordEvent } from '@shared/telemetry';
 
 import { buildTrackPayload, hasCrossedListenThreshold } from '@features/player/core/signals';
 import { progressSecondsToMs, progressSecondsToRoundedMs } from '@features/player/core/time';
-import { useNativePlayback } from '@features/player/view/NativePlaybackProvider';
+import { useNativePlayback } from '@features/player/view/PlayerProvider';
 
 const COMPLETION_EPSILON_MS = 2000;
 

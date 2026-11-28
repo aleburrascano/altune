@@ -4,33 +4,33 @@ import TrackPlayer, { Event } from 'react-native-track-player';
 import { useQueueStore, trackKey } from '@shared/playback';
 import { signInTestUser } from '@testing/signInTestUser';
 
+import type { PlaybackPort } from '@features/player/ports/ports';
+import { prefetchNext } from '@features/player/adapters/native/audioPrefetch';
+import { reportQueueFailure } from '@features/player/adapters/native/queueFailureReport';
+import { loadNativeQueue } from '@features/player/adapters/native/loadNativeTrack';
+import { forgetAllSwaps } from '@features/player/adapters/native/nativeTrackSwap';
 import {
-  type PlaybackPort,
-  prefetchNext,
-  reportQueueFailure,
-  loadNativeQueue,
-  forgetAllSwaps,
-  PLAYBACK_HEALTH_BATCH,
-  _resetPlaybackHealthForTest,
-  flushPlaybackHealth,
   recordPresignFailed,
   recordPresignOk,
   recordQueueRestoreFailure,
   recordQueueSaveFailure,
   recordQueueStateRejected,
   type QueueRestoreStage,
+} from '@features/player/core/playbackHealth';
+import {
+  PLAYBACK_HEALTH_BATCH,
+  resetPlaybackHealth,
+  flushPlaybackHealth,
   playbackService,
-  installPlaybackPort,
-} from '@features/player';
+  createMemoryPlaybackPort,
+  type MemoryPlaybackSeed,
+} from '@features/player/__tests__/fakes';
+import { installPlaybackPort } from '@features/player/core/playerRuntime';
 import {
   previewTrack,
   libraryTrackWithId,
   cdnAudioUrls,
 } from '@features/player/__tests__/fixtures';
-import {
-  createMemoryPlaybackPort,
-  type MemoryPlaybackSeed,
-} from '@features/player/__tests__/memoryPlaybackPort';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import {
   driveAppState,
@@ -93,7 +93,7 @@ async function sentPayloads(expected = 1): Promise<Record<string, unknown>[]> {
 
 beforeEach(async () => {
   await signInTestUser();
-  _resetPlaybackHealthForTest();
+  resetPlaybackHealth();
   forgetAllSwaps();
   useQueueStore.getState().clearQueue();
   __http.reply(HEALTH_ROUTE, { status: HTTP_ACCEPTED });

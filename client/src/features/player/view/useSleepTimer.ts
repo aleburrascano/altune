@@ -1,25 +1,8 @@
 import { useEffect, useState } from 'react';
-import { create } from 'zustand';
+import { useStore } from 'zustand';
 
 import type { ActionSheetOption } from '@shared/ui';
-import { monotonicNow } from '@shared/timing';
-
-type SleepTimerState = {
-  endsAt: number | null;
-  monoDeadline: number | null;
-  minutes: number | null;
-  start: (minutes: number, now?: number, mono?: number) => void;
-  cancel: () => void;
-};
-
-export const useSleepTimerStore = create<SleepTimerState>((set) => ({
-  endsAt: null,
-  monoDeadline: null,
-  minutes: null,
-  start: (minutes, now = Date.now(), mono = monotonicNow()) =>
-    set({ endsAt: now + minutes * 60_000, monoDeadline: mono + minutes * 60_000, minutes }),
-  cancel: () => set({ endsAt: null, monoDeadline: null, minutes: null }),
-}));
+import { usePlayerStores } from '@features/player/view/PlayerProvider';
 
 function minutesRemaining(endsAt: number | null, now: number): number {
   if (endsAt === null) return 0;
@@ -50,9 +33,10 @@ function useNow(endsAt: number | null): number {
 }
 
 export function useSleepOptions(): SleepOptions {
-  const endsAt = useSleepTimerStore((s) => s.endsAt);
-  const startSleep = useSleepTimerStore((s) => s.start);
-  const cancelSleep = useSleepTimerStore((s) => s.cancel);
+  const sleep = usePlayerStores().sleep;
+  const endsAt = useStore(sleep, (s) => s.endsAt);
+  const startSleep = useStore(sleep, (s) => s.start);
+  const cancelSleep = useStore(sleep, (s) => s.cancel);
   const now = useNow(endsAt);
 
   const remaining = minutesRemaining(endsAt, now);

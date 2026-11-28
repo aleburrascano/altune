@@ -1,10 +1,10 @@
 import { asTrackId } from '@shared/catalog';
-import type { QueueStateResponse } from '@shared/apiClient';
+import type { QueueToSave } from '@features/player/core/savedQueue';
 import { ContractError } from '@shared/failure';
 
-import { createMemoryPlaybackPort } from '@features/player/__tests__/memoryPlaybackPort';
-import { httpPlaybackPort } from '@features/player/adapters/http/httpPlaybackPort';
-import type { PlaybackPort } from '@features/player';
+import { createMemoryPlaybackPort } from '@features/player/__tests__/fakes';
+import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
+import type { PlaybackPort } from '@features/player/ports/ports';
 import { signInTestUser } from '@testing/signInTestUser';
 
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
@@ -17,15 +17,15 @@ const T1 = asTrackId('t1');
 const T1_AUDIO = { url: 'https://cdn.test/t1.mp3', version: 'v1' };
 const LYRICS = { plain: 'la la', synced_lines: [], writers: [], copyright: 'c' };
 
-function queueState(trackIds: string[]): QueueStateResponse {
+function queueState(trackIds: string[]): QueueToSave {
   return {
-    track_ids: trackIds,
-    current_index: 0,
-    position_ms: 0,
+    trackIds: trackIds,
+    currentIndex: 0,
+    positionMs: 0,
     shuffled: false,
-    repeat_mode: 'off',
+    repeatMode: 'off',
     source: null,
-    natural_order: trackIds,
+    naturalOrder: trackIds,
   };
 }
 
@@ -51,7 +51,7 @@ function servePlaybackOverHttp(): PlaybackPort {
     }
     return fakeFetch(url, init);
   }) as typeof fetch;
-  return httpPlaybackPort;
+  return playbackHttp;
 }
 
 beforeEach(async () => {
@@ -73,7 +73,7 @@ describe.each<[string, () => PlaybackPort, boolean]>([
       }),
     false,
   ],
-  ['httpPlaybackPort over HTTP', servePlaybackOverHttp, true],
+  ['playbackHttp over HTTP', servePlaybackOverHttp, true],
 ])('%s satisfies the PlaybackPort contract', (_name, portFor, overHttp) => {
   it('serves no urls and sends no request for an empty list', async () => {
     const port = portFor();
@@ -95,10 +95,10 @@ describe.each<[string, () => PlaybackPort, boolean]>([
     const b = queueState(['t2', 't3']);
 
     await port.saveQueueState(a);
-    await expect(port.getQueueState()).resolves.toEqual(a);
+    await expect(port.getQueueState()).resolves.toEqual({ ok: true, value: a });
 
     await port.saveQueueState(b);
-    await expect(port.getQueueState()).resolves.toEqual(b);
+    await expect(port.getQueueState()).resolves.toEqual({ ok: true, value: b });
   });
 
   it('rejects lyrics for an unknown title', async () => {
@@ -120,21 +120,21 @@ describe.each<[string, () => PlaybackPort, boolean]>([
   });
 });
 
-describe('httpPlaybackPort wire', () => {
+describe('playbackHttp wire', () => {
   it('refuses an http audio url with a ContractError', async () => {
     global.fetch = fakeFetch;
     __http.replyOnce(`POST ${AUDIO_URLS_PATH}`, {
       json: { urls: [{ track_id: 't1', url: 'http://cdn.test/t1.mp3', version: 'v1' }] },
     });
 
-    await expect(httpPlaybackPort.fetchAudioUrls(['t1'])).rejects.toBeInstanceOf(ContractError);
+    await expect(playbackHttp.fetchAudioUrls(['t1'])).rejects.toBeInstanceOf(ContractError);
   });
 
   it('sends no subtitle param for an empty subtitle', async () => {
     global.fetch = fakeFetch;
     __http.replyOnce('GET /v1/discovery/lyrics', { json: LYRICS });
 
-    await httpPlaybackPort.getLyrics({ title: 'Known', subtitle: '' });
+    await playbackHttp.getLyrics({ title: 'Known', subtitle: '' });
 
     expect(new URLSearchParams(__http.last().query).has('subtitle')).toBe(false);
     expect(__http.last().query).toContain('title=Known');
@@ -144,7 +144,7 @@ describe('httpPlaybackPort wire', () => {
     global.fetch = fakeFetch;
     __http.replyOnce('POST /v1/tracks/t1/audio/recover', { status: NO_CONTENT_STATUS });
 
-    await httpPlaybackPort.recoverAudio(T1);
+    await playbackHttp.recoverAudio(T1);
 
     expect(__http.last()).toMatchObject({ method: 'POST', path: '/v1/tracks/t1/audio/recover' });
   });

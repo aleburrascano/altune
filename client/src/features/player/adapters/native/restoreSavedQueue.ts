@@ -1,8 +1,8 @@
-import type { QueueStateResponse } from '@shared/apiClient';
+import { asRepeatMode, type SavedQueue } from '@features/player/core/savedQueue';
 import type { TrackResponse } from '@shared/catalog';
 import { canPlay, orderedQueueTracks, useQueueStore } from '@shared/playback';
 import { loadNativeQueue } from '@features/player/adapters/native/loadNativeTrack';
-import { playbackPort } from '@features/player/ports/activePlaybackPort';
+import { playbackPort } from '@features/player/core/playerRuntime';
 import { reportLoadFailure } from '@features/player/core/playbackErrorStore';
 import {
   rebuildOnFirstWorkingRungReportingCurrent,
@@ -10,35 +10,27 @@ import {
   type RungOutcome,
 } from '@features/player/core/queueResume';
 import {
-  asRepeatMode,
-  fromWireSource,
-  parseQueueState,
-} from '@features/player/core/queueStateWire';
-import {
   recordQueueRestoreFailure,
   recordQueueStateRejected,
   type QueueRestoreStage,
 } from '@features/player/core/playbackHealth';
-import { warnPlayback } from '@features/player/core/playbackError';
+import { warnPlayback } from '@features/player/core/errors';
 import { warn } from '@shared/log';
 
 function userTookOver(owned: number): boolean {
   return useQueueStore.getState().generation !== owned;
 }
 
-function savedTracksMissingFrom(
-  saved: QueueStateResponse,
-  home: readonly TrackResponse[],
-): boolean {
+function savedTracksMissingFrom(saved: SavedQueue, home: readonly TrackResponse[]): boolean {
   const present = new Set<string>(home.map((t) => t.id));
-  return [...saved.natural_order, ...saved.track_ids].some((id) => !present.has(id));
+  return [...saved.naturalOrder, ...saved.trackIds].some((id) => !present.has(id));
 }
 
 function warnOnSavedTracksMissingFromLibrary(
-  saved: QueueStateResponse,
+  saved: SavedQueue,
   trackMap: ReadonlyMap<string, TrackResponse>,
 ): void {
-  const savedIds = new Set([...saved.natural_order, ...saved.track_ids]);
+  const savedIds = new Set([...saved.naturalOrder, ...saved.trackIds]);
   const missing = [...savedIds].filter((id) => !trackMap.has(id));
   if (!missing.length) return;
   warn('[playback] saved queue tracks missing from the library read; restoring without', {
@@ -47,10 +39,10 @@ function warnOnSavedTracksMissingFromLibrary(
   });
 }
 
-function rebuildSavedQueue(saved: QueueStateResponse, home: readonly TrackResponse[]): RungOutcome {
+function rebuildSavedQueue(saved: SavedQueue, home: readonly TrackResponse[]): RungOutcome {
   const trackMap = new Map<string, TrackResponse>(home.map((t) => [t.id, t]));
   const isReady = (id: string): boolean => canPlay(trackMap.get(id)?.acquisition_status);
-  const source = fromWireSource(saved.source);
+  const source = saved.source;
   warnOnSavedTracksMissingFromLibrary(saved, trackMap);
 
   return rebuildOnFirstWorkingRungReportingCurrent(saved, trackMap, isReady, source);
@@ -106,18 +98,18 @@ function startRun(): RestoreRun {
   return { stage: 'fetch', owned, placeholderGeneration: null, rebuiltGeneration: null };
 }
 
-async function readSavedQueue(owned: number): Promise<QueueStateResponse | null> {
-  const parsed = parseQueueState(await playbackPort().getQueueState());
+async function readSavedQueue(owned: number): Promise<SavedQueue | null> {
+  const parsed = await playbackPort().getQueueState();
   if (!parsed.ok) {
     warn(`[playback] rejected a malformed saved queue state: ${parsed.error.message}`);
     recordQueueStateRejected();
     return null;
   }
-  if (!parsed.value.track_ids.length || userTookOver(owned)) return null;
+  if (!parsed.value.trackIds.length || userTookOver(owned)) return null;
   return parsed.value;
 }
 
-function showPlaceholder(saved: QueueStateResponse, run: RestoreRun, mark: MarkPlaceholder): void {
+function showPlaceholder(saved: SavedQueue, run: RestoreRun, mark: MarkPlaceholder): void {
   run.stage = 'placeholder';
   const generation = showSavedTrackWhileRehydrating(saved);
   run.placeholderGeneration = generation;
@@ -126,39 +118,35 @@ function showPlaceholder(saved: QueueStateResponse, run: RestoreRun, mark: MarkP
   mark(generation);
 }
 
-function capLosesSavedTracks(saved: QueueStateResponse, home: Home, truncated: boolean): boolean {
+function capLosesSavedTracks(saved: SavedQueue, home: Home, truncated: boolean): boolean {
   if (!truncated || !savedTracksMissingFrom(saved, home)) return false;
   warn('[playback] library read hit its cap and lacks saved tracks; not restoring');
   return true;
 }
 
-async function readLibrary(saved: QueueStateResponse, run: RestoreRun): Promise<Home | null> {
+async function readLibrary(saved: SavedQueue, run: RestoreRun): Promise<Home | null> {
   run.stage = 'tracks';
-  const { items, truncated } = await playbackPort().getAllTracks({});
+  const { items, truncated } = await playbackPort().getAllTracks();
   if (!items.length || userTookOver(run.owned)) return null;
   return capLosesSavedTracks(saved, items, truncated) ? null : items;
 }
 
-function applyRebuilt(saved: QueueStateResponse, resumeMs: number): void {
+function applyRebuilt(saved: SavedQueue, resumeMs: number): void {
   useQueueStore.getState().setResumePosition(resumeMs);
-  applyRepeatMode(saved.repeat_mode);
+  applyRepeatMode(saved.repeatMode);
 }
 
-function rebuildAndApply(saved: QueueStateResponse, home: Home, run: RestoreRun): number | null {
+function rebuildAndApply(saved: SavedQueue, home: Home, run: RestoreRun): number | null {
   run.stage = 'rebuild';
   const rebuilt = rebuildSavedQueue(saved, home);
   if (rebuilt.rung === 'exhausted') return null;
-  const resumeMs = rebuilt.currentFound ? saved.position_ms : 0;
+  const resumeMs = rebuilt.currentFound ? saved.positionMs : 0;
   applyRebuilt(saved, resumeMs);
   run.rebuiltGeneration = useQueueStore.getState().generation;
   return resumeMs;
 }
 
-async function rebuildAndResume(
-  saved: QueueStateResponse,
-  home: Home,
-  run: RestoreRun,
-): Promise<void> {
+async function rebuildAndResume(saved: SavedQueue, home: Home, run: RestoreRun): Promise<void> {
   const resumeMs = rebuildAndApply(saved, home, run);
   if (resumeMs == null) return;
   run.stage = 'native';

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 
 import type { PlaybackContextValue, PlaybackTrack } from '@shared/playback';
-import { usePlaybackRateStore } from '@features/player/view/usePlaybackRate';
+import { useStore } from 'zustand';
+import { usePlayerStores } from '@features/player/view/PlayerProvider';
 import { msToSeconds, progressSecondsToMs } from '@features/player/core/time';
 
 const SEEK_STEP_SECONDS = 10;
@@ -164,7 +165,7 @@ function isDueForSync(lastSyncRef: { current: number }, now: number): boolean {
 type MaybeSession = MediaSession | undefined;
 
 function useMediaSessionPosition(session: MaybeSession, playback: PlaybackContextValue): void {
-  const rate = usePlaybackRateStore((s) => s.rate);
+  const rate = useStore(usePlayerStores().rate, (s) => s.rate);
   const { positionMs, durationMs } = playback;
   const lastSyncRef = useRef(0);
   useEffect(() => {
