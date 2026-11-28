@@ -51,9 +51,12 @@ func loadEnums(wanted map[typeKey]bool) (map[typeKey][]any, error) {
 		slices.SortFunc(consts, func(a, b enumConst) int {
 			return cmp.Or(cmp.Compare(a.file, b.file), cmp.Compare(a.line, b.line))
 		})
-		consts = slices.CompactFunc(consts, func(a, b enumConst) bool { return a.value == b.value })
+		seen := map[string]bool{}
 		for _, c := range consts {
-			enums[key] = append(enums[key], c.value)
+			if !seen[c.value] {
+				seen[c.value] = true
+				enums[key] = append(enums[key], c.value)
+			}
 		}
 	}
 	return enums, nil
@@ -78,6 +81,9 @@ func collectConsts(pkg *packages.Package, fset *token.FileSet, wanted map[typeKe
 			continue
 		}
 		pos := fset.Position(c.Pos())
+		if strings.HasSuffix(pos.Filename, "_test.go") && !strings.HasSuffix(key.pkg, externalTestSuffix) {
+			continue
+		}
 		found[key] = append(found[key], enumConst{file: pos.Filename, line: pos.Line, value: constant.StringVal(c.Val())})
 	}
 }

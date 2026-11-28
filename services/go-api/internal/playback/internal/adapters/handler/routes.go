@@ -64,7 +64,7 @@ func (h *QueueHandler) Routes() chi.Router {
 	apispec.Put(r.With(h.limiter), "/queue-state", h.handleSave,
 		apispec.Body[saveQueueRequest](), apispec.Status(http.StatusNoContent), writeErrors())
 	apispec.Put(r.With(h.limiter), "/queue-state/position", h.handleSavePosition,
-		apispec.Body[saveQueuePositionRequest](), apispec.Status(http.StatusNoContent), writeErrors())
+		apispec.Body[saveQueuePositionRequest](), apispec.Status(http.StatusNoContent), positionErrors())
 	apispec.Get(r.With(h.limiter), "/queue-state", h.handleGet,
 		apispec.Returns[queueStateResponse](http.StatusOK), readErrors())
 	apispec.Delete(r, "/queue-state", h.handleForget,
@@ -74,6 +74,21 @@ func (h *QueueHandler) Routes() chi.Router {
 
 func readErrors() apispec.Option {
 	return apispec.Errors(apierror.CodeInternal, apierror.CodePlaybackRateLimited, apierror.CodePlaybackUnavailable)
+}
+
+func positionErrors() apispec.Option {
+	return apispec.Errors(
+		apierror.CodeInternal,
+		apierror.CodeRequestInvalid,
+		apierror.CodeRequestTooLarge,
+		apierror.CodePlaybackRateLimited,
+		apierror.CodePlaybackUnavailable,
+		apierror.CodePlaybackStaleQueueWrite,
+		apierror.CodePlaybackQueuePositionMismatch,
+		apierror.CodePlaybackPositionMsNegative,
+		apierror.CodePlaybackCurrentIdxOutOfRange,
+		apierror.CodePlaybackCurrentTrackIDMissing,
+	)
 }
 
 func writeErrors() apispec.Option {

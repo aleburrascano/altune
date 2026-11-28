@@ -3,6 +3,7 @@ package handler_test
 import (
 	"altune/go-api/internal/playback/internal/adapters/handler"
 	"altune/go-api/internal/playback/internal/domain"
+	"altune/go-api/internal/playback/internal/service"
 	"altune/go-api/internal/shared/apispec"
 	"altune/go-api/internal/shared/apispec/apispectest"
 	"altune/go-api/internal/shared/ids"
@@ -10,7 +11,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -169,18 +172,59 @@ func (r *failureRecorder) Errorf(format string, args ...any) {
 
 func (r *failureRecorder) Fatalf(format string, args ...any) { panic(format) }
 
-func TestOpenAPI_TheRealHandlerNeverSendsANilArray(t *testing.T) {
-	spec := playbackSpec(t)
-	repo := &recordingRepo{saved: &domain.QueueState{CurrentIdx: 0, SourceId: ""}}
-	h := newHandler(repo)
-	req := httptest.NewRequest(http.MethodGet, "/queue-state", nil)
-	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(uuid.New())))
-	rec := httptest.NewRecorder()
-
-	h.Routes().ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d body %q, want 200", rec.Code, rec.Body.String())
+func maybeNil(t *rapid.T, label string) []string {
+	if rapid.Bool().Draw(t, label+"_nil") {
+		return nil
 	}
-	apispectest.ResponseConforms(t, spec, http.MethodGet, queueStatePath, http.StatusOK, rec.Body.Bytes())
+	return drawStrings(t, label)
+}
+
+func TestOpenAPI_TheRealHandlerNeverSendsANilArrayWhateverIsStored(t *testing.T) {
+	spec := playbackSpec(t)
+	lookups := []nowPlayingReader{absentNowPlaying{}, artworkNowPlaying{}, bareNowPlaying{}, failingNowPlaying{}}
+	sources := []string{"", "library", "search", "search:radiohead", "playlist:5d1c3f0e-6f4e-4f55-9a4e-0d6a2c0c9b11:Road+trip", "mixtape:7"}
+
+	rapid.Check(t, func(rt *rapid.T) {
+		repo := &recordingRepo{saved: &domain.QueueState{
+			TrackIds:     maybeNil(rt, "track_ids"),
+			CurrentIdx:   rapid.IntRange(0, 3).Draw(rt, "current_index"),
+			PositionMs:   rapid.Int64Range(0, 1e9).Draw(rt, "position_ms"),
+			Shuffled:     rapid.Bool().Draw(rt, "shuffled"),
+			RepeatMode:   rapid.SampledFrom([]domain.RepeatMode{domain.RepeatOff, domain.RepeatAll, domain.RepeatOne}).Draw(rt, "repeat"),
+			SourceId:     rapid.SampledFrom(sources).Draw(rt, "source_id"),
+			NaturalOrder: maybeNil(rt, "natural_order"),
+		}}
+		lookup := rapid.SampledFrom(lookups).Draw(rt, "lookup")
+		h := handler.MustNewQueueHandler(service.MustNewQueueService(repo, lookup, time.Now), handler.DefaultQueueSaveLimit(), time.Now, noopRateLimitMetrics{})
+		req := httptest.NewRequest(http.MethodGet, "/queue-state", nil)
+		req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(uuid.New())))
+		rec := httptest.NewRecorder()
+
+		h.Routes().ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			rt.Fatalf("status = %d body %q, want 200", rec.Code, rec.Body.String())
+		}
+		apispectest.ResponseConforms(rt, spec, http.MethodGet, queueStatePath, http.StatusOK, rec.Body.Bytes())
+	})
+}
+
+func TestOpenAPI_TheSourceKindEnumIsTheConstBlockAlone(t *testing.T) {
+	var doc struct {
+		Components struct {
+			Schemas map[string]struct {
+				Enum []string `json:"enum"`
+			} `json:"schemas"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(playbackSpec(t), &doc); err != nil {
+		t.Fatal(err)
+	}
+
+	got := doc.Components.Schemas["QueueSourceKind"].Enum
+
+	want := []string{domain.SourceKindLibrary, domain.SourceKindPlaylist, domain.SourceKindSearch}
+	if !slices.Equal(got, want) {
+		t.Errorf("QueueSourceKind enum = %v, want %v", got, want)
+	}
 }

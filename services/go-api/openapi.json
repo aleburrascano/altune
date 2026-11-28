@@ -1040,16 +1040,8 @@
                           "enum": [
                             "request.invalid_body",
                             "playback.position_ms_negative",
-                            "playback.queue_too_long",
-                            "playback.string_too_long",
-                            "playback.string_contains_nul",
                             "playback.current_idx_out_of_range",
-                            "playback.current_track_id_missing",
-                            "playback.unknown_repeat_mode",
-                            "playback.unknown_source_kind",
-                            "playback.unrecognized_source_id",
-                            "playback.malformed_track_id",
-                            "playback.natural_order_mismatch"
+                            "playback.current_track_id_missing"
                           ],
                           "type": "string"
                         }
@@ -1438,6 +1430,14 @@
       "post": {
         "parameters": [
           {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
             "name": "offset",
             "in": "query",
             "required": false,
@@ -1813,9 +1813,6 @@
       },
       "QueueSourceKind": {
         "enum": [
-          "library",
-          "playlist",
-          "search",
           "library",
           "playlist",
           "search"

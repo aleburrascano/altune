@@ -22,6 +22,7 @@ type featuringQuery struct {
 }
 
 type backfillQuery struct {
+	Limit  int `query:"limit"`
 	Offset int `query:"offset"`
 }
 

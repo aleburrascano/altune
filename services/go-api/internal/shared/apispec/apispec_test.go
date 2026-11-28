@@ -20,7 +20,9 @@ const (
 	shadeMixed shade = "mixed"
 )
 
-var _ = []shade{shadeDark, shadeLight, shadeMixed}
+const shadeSame shade = "dark"
+
+var _ = []shade{shadeDark, shadeLight, shadeMixed, shadeSame}
 
 type paint struct {
 	Name   string   `json:"name"`
