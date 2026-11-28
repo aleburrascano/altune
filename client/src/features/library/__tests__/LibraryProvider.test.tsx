@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 import { LibraryProvider, useLibraryPort } from '@features/library/view/LibraryProvider';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
-import { libraryPlaylists } from '@testing/fakes/playlists/bridges';
+import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 
 describe('useLibraryPort', () => {
   it('throws when no provider is mounted', () => {

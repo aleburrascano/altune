@@ -25,7 +25,7 @@ import { PlaybackContext } from '@shared/playback';
 import { idlePlayback } from '@testing/queryHarness';
 import { apiClientAcquisitionPort } from '@testing/apiClientPorts';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
-import { libraryPlaylists } from '@testing/fakes/playlists/bridges';
+import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 
 const { __http } = require('@testing/doubles/fetch.js');
 

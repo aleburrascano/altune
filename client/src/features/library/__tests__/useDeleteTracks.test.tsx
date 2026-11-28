@@ -34,7 +34,7 @@ import { libraryKeys } from '@shared/query';
 import { signInTestUser } from '@testing/signInTestUser';
 import { rejectAfter } from '@testing/delays';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
-import { libraryPlaylists } from '@testing/fakes/playlists/bridges';
+import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 
 const realUnpin = usePinnedStore.getState().unpin;
 

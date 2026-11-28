@@ -3,7 +3,7 @@ import { AcquisitionPortProvider } from '@shared/acquisition';
 import { apiClientAcquisitionPort, apiClientPlaylistsPort } from '@testing/apiClientPorts';
 import { httpLibraryPort } from '@features/library/adapters/http/libraryHttp';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
-import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/bridges';
+import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 
 type HttpLibraryPortsProps = { children: ReactNode };
 

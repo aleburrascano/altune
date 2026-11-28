@@ -21,7 +21,7 @@ import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemory
 import { usePinnedStore } from '@shared/offline';
 import { signInTestUser } from '@testing/signInTestUser';
 import { acceptTelemetry, shownFailureSurfaces } from '@features/library/__tests__/failureShown';
-import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/bridges';
+import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 
 const acquisitionPort = createMemoryAcquisitionPort().port;
 

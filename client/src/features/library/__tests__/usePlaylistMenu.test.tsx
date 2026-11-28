@@ -21,7 +21,7 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
-import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/bridges';
+import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 
 const { __http } = require('@testing/doubles/fetch.js');
 

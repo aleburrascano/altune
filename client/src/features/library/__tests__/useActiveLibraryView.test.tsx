@@ -25,7 +25,7 @@ import { track } from '@features/library/__tests__/trackMutationFixtures';
 import type { Navigator } from '@shared/navigation';
 import { signInTestUser } from '@testing/signInTestUser';
 import { acceptTelemetry, shownFailureSurfaces } from '@features/library/__tests__/failureShown';
-import { libraryPlaylists } from '@testing/fakes/playlists/bridges';
+import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 
 type ActiveLibraryView = ReturnType<typeof useActiveLibraryView>;
 type Deps = Parameters<typeof useActiveLibraryView>[3];

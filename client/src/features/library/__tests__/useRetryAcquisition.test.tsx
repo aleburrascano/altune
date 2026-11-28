@@ -34,7 +34,7 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
-import { libraryPlaylists } from '@testing/fakes/playlists/bridges';
+import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 
 const { __http } = require('@testing/doubles/fetch.js');
 

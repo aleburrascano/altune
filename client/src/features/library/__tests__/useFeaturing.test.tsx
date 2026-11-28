@@ -9,7 +9,7 @@ import {
   useTracksFeaturing,
 } from '@features/library/view/useFeaturing';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
-import { libraryPlaylists } from '@testing/fakes/playlists/bridges';
+import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 
 const memory = createMemoryLibraryPort();
 const mockListTracksFeaturing = jest.fn(memory.listTracksFeaturing);

@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, renderHook, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 
 import { useAcquisitionPort } from '@shared/acquisition';
 import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
-import { usePlaylistsPort } from '@testing/fakes/playlists/bridges';
+import { useCreatePlaylist, useRenamePlaylist } from '@features/playlists';
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
 import { DetailScreen } from '@features/detail';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
@@ -24,7 +24,7 @@ import { FeaturePorts, httpFeaturePorts, type FeaturePortSet } from '@/mobile';
 
 type HookPorts = Omit<
   FeaturePortSet,
-  'settings' | 'library' | 'detail' | 'discover' | 'favorites' | 'searchHistory'
+  'settings' | 'library' | 'detail' | 'discover' | 'favorites' | 'searchHistory' | 'playlists'
 >;
 
 const navigator: Navigator = {
@@ -37,7 +37,6 @@ const navigator: Navigator = {
 function useEveryPort(): HookPorts {
   return {
     acquisition: useAcquisitionPort(),
-    playlists: usePlaylistsPort(),
   };
 }
 
@@ -59,6 +58,7 @@ function withoutScreenPorts({
   discover: _discover,
   favorites: _favorites,
   searchHistory: _searchHistory,
+  playlists: _playlists,
   ...hookPorts
 }: FeaturePortSet): HookPorts {
   return hookPorts;
@@ -245,11 +245,32 @@ describe('FeaturePorts', () => {
     ).toThrow('no library port provided');
   });
 
-  it.each([
-    ['acquisition', useAcquisitionPort],
-    ['playlists', usePlaylistsPort],
-  ])('throws for the %s port when nothing provides it', (name, usePort) => {
-    expect(() => renderHook(() => usePort())).toThrow(`no ${name} port provided`);
+  it('throws for the acquisition port when nothing provides it', () => {
+    expect(() => renderHook(() => useAcquisitionPort())).toThrow('no acquisition port provided');
+  });
+
+  it('throws for the playlists port when nothing provides it', () => {
+    expect(() => renderHook(() => useRenamePlaylist(asPlaylistId('p1')))).toThrow(
+      'no playlists port provided',
+    );
+  });
+
+  it('hands the playlist hooks the playlists port it was given', async () => {
+    await signInTestUser();
+    const playlists = createMemoryPlaylistsPort();
+    const Ports = providing({ ...httpFeaturePorts, playlists });
+
+    const { result } = renderHook(() => useCreatePlaylist(), {
+      wrapper: ({ children }: PropsWithChildren) => (
+        <QueryClientProvider client={new QueryClient()}>
+          <Ports>{children}</Ports>
+        </QueryClientProvider>
+      ),
+    });
+    act(() => result.current.mutate('Road Trip'));
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect((await playlists.getPlaylists()).items.map((p) => p.name)).toEqual(['Road Trip']);
   });
 
   it('throws for the settings port when nothing provides it', () => {

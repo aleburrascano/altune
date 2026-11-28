@@ -19,7 +19,7 @@ import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryP
 import { recordingDialogs } from '@features/library/__tests__/recordingDialogs';
 import type { LibraryPort } from '@features/library/ports/ports';
 import { trackResponseFactory } from '@testing/factories';
-import { libraryPlaylists } from '@testing/fakes/playlists/bridges';
+import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 
 export function track(id: string, overrides: Partial<TrackResponse> = {}): TrackResponse {
   return trackResponseFactory.build({

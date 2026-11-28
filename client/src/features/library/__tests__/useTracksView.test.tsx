@@ -18,7 +18,7 @@ import { useTracksView } from '@features/library/view/useTracksView';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { track } from '@features/library/__tests__/trackMutationFixtures';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
-import { libraryPlaylists } from '@testing/fakes/playlists/bridges';
+import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 
 const noop = () => undefined;
 const showFailure = jest.fn();

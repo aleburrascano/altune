@@ -14,7 +14,7 @@ import type { DetailPort } from '@features/detail';
 import type { RecordingDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
 import { createSearchStateStore } from '@features/discovery';
 import { FeaturePorts, httpFeaturePorts, type FeaturePortSet } from '@/mobile';
-import { detailPlaylistSheet } from '@testing/fakes/playlists/bridges';
+import { detailPlaylistSheet } from '@testing/fakes/playlists/testPlaylists';
 
 interface WrapperProps {
   children: React.ReactNode;

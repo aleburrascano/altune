@@ -19,7 +19,7 @@ import {
 } from '@testing/fakes/library/inMemoryLibraryPort';
 import { SortControl } from '@shared/ui';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
-import { libraryPlaylists } from '@testing/fakes/playlists/bridges';
+import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 
 describe('useAlbumsView', () => {
   const noop = () => undefined;

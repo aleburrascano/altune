@@ -12,7 +12,7 @@ import type { LibraryPort } from '@features/library/ports/ports';
 import { SortControl } from '@shared/ui';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
-import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/bridges';
+import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 
 const playlistsPort = createMemoryPlaylistsPort();
 

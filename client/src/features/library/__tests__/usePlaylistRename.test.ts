@@ -9,7 +9,7 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { usePlaylistRename } from '@features/library/view/usePlaylistRename';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
-import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/bridges';
+import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 
@@ -48,9 +48,10 @@ function renamed(name: string): PlaylistResponse {
 }
 
 let queryClient: QueryClient;
+const libraryPort = createMemoryLibraryPort();
 
 function wrapper({ children }: WrapperProps) {
-  const libraryProps = { port: createMemoryLibraryPort(), playlists: libraryPlaylists, children };
+  const libraryProps = { port: libraryPort, playlists: libraryPlaylists, children };
   const portProps = {
     port: apiClientPlaylistsPort,
     children: createElement(LibraryProvider, libraryProps),

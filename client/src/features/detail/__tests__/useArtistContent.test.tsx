@@ -13,7 +13,7 @@ import { createTestQueryClient, createWrapper, signInTestUser } from '@testing/q
 import { freezeDate } from '@testing/freezeDate';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
-import { detailPlaylistSheet } from '@testing/fakes/playlists/bridges';
+import { detailPlaylistSheet } from '@testing/fakes/playlists/testPlaylists';
 
 const CLOCK_START = 1_700_000_000_000;
 

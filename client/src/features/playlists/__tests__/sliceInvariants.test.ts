@@ -7,7 +7,7 @@ if (!fs.existsSync(SLICE_DIR)) {
   throw new Error(`expected ${SRC_ROOT} to be client/src — anchor is __dirname, not the cwd`);
 }
 const FEATURES_PATH = /(^|\/)features(\/|$)/;
-const SHARED_PLAYLISTS_DEEP_PATH = /(^|\/)shared\/playlists\/[^'"]+$/;
+const FEATURE_PLAYLISTS_DEEP_PATH = /(^|\/)features\/playlists\/[^'"]+$/;
 const FEATURES_ROOT = path.join(SRC_ROOT, 'features');
 const APP_ROOT = path.join(SRC_ROOT, 'app');
 
@@ -255,7 +255,7 @@ describe('rule 5 — the barrel is the public surface', () => {
 
   function deepImportViolations(source: string): string[] {
     return importSpecifiers(source, true).filter(
-      (spec) => spec.startsWith('@features/playlists/') || SHARED_PLAYLISTS_DEEP_PATH.test(spec),
+      (spec) => spec.startsWith('@features/playlists/') || FEATURE_PLAYLISTS_DEEP_PATH.test(spec),
     );
   }
 
@@ -288,9 +288,9 @@ describe('rule 5 — the barrel is the public surface', () => {
     ).toEqual(['@features/playlists/view/usePlaylistMutations']);
     expect(
       deepImportViolations(
-        "import { useCreatePlaylist } from '../../../shared/playlists/view/playlist/mutations';",
+        "import { useCreatePlaylist } from '../../../features/playlists/view/usePlaylistMutations';",
       ),
-    ).toEqual(['../../../shared/playlists/view/playlist/mutations']);
+    ).toEqual(['../../../features/playlists/view/usePlaylistMutations']);
     expect(
       deepImportViolations("import { AddToPlaylistSheet } from '@features/playlists';"),
     ).toEqual([]);
