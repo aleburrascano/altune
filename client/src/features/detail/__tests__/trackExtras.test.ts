@@ -4,7 +4,7 @@ import {
   trackExtras,
   extractFeaturedFromText,
   resolveFeatured,
-} from '@features/detail';
+} from '@features/detail/core/trackExtras';
 
 describe('extras accessors', () => {
   describe('trackExtras', () => {

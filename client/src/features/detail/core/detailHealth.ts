@@ -1,6 +1,4 @@
 import { isAbort } from '@shared/failure';
-import { warn } from '@shared/log';
-import { createHealthTally } from '@shared/telemetry';
 import type { DiscoveryProviderStatus } from '@shared/catalog';
 import { hasDegradedStatus } from '@features/detail/core/contentStatus';
 
@@ -8,7 +6,7 @@ export type EnrichmentProvider = 'musicbrainz' | 'deezer';
 
 export type ContentFetch = 'album_tracks' | 'artist_content' | 'related_tracks';
 
-const HEALTH_KEYS = [
+export const HEALTH_KEYS = [
   'enrichment_musicbrainz_ok',
   'enrichment_musicbrainz_failed',
   'enrichment_deezer_ok',
@@ -23,38 +21,45 @@ const HEALTH_KEYS = [
 
 type HealthKey = (typeof HEALTH_KEYS)[number];
 
-const health = createHealthTally<HealthKey>({
-  eventType: 'detail_health',
-  keys: HEALTH_KEYS,
-  onFlushFailure: (error: unknown) => {
-    warn('[detail] health flush failed', { error });
-  },
-});
-
-const { count } = health;
-
-export function recordEnrichmentOutcome(provider: EnrichmentProvider, ok: boolean): void {
-  count(`enrichment_${provider}_${ok ? 'ok' : 'failed'}`);
+export interface DetailHealth {
+  count: (key: HealthKey) => void;
+  flush: () => void;
+  reset: () => void;
 }
 
-export function recordContentFetchOutcome(fetch: ContentFetch, ok: boolean): void {
-  count(`content_${fetch}_${ok ? 'ok' : 'failed'}`);
+export type FetchOutcome = 'ok' | 'failed';
+
+export function outcomeOf(served: boolean): FetchOutcome {
+  return served ? 'ok' : 'failed';
+}
+
+export function recordEnrichmentOutcome(
+  health: DetailHealth,
+  provider: EnrichmentProvider,
+  outcome: FetchOutcome,
+): void {
+  health.count(`enrichment_${provider}_${outcome}`);
+}
+
+export function recordContentFetchOutcome(
+  health: DetailHealth,
+  fetch: ContentFetch,
+  outcome: FetchOutcome,
+): void {
+  health.count(`content_${fetch}_${outcome}`);
 }
 
 export async function fetchTallyingOutcome<T extends { status: DiscoveryProviderStatus }>(
+  health: DetailHealth,
   fetch: ContentFetch,
   run: () => Promise<T>,
 ): Promise<T> {
   try {
     const response = await run();
-    recordContentFetchOutcome(fetch, !hasDegradedStatus(response));
+    recordContentFetchOutcome(health, fetch, outcomeOf(!hasDegradedStatus(response)));
     return response;
   } catch (error) {
-    if (!isAbort(error)) recordContentFetchOutcome(fetch, false);
+    if (!isAbort(error)) recordContentFetchOutcome(health, fetch, 'failed');
     throw error;
   }
 }
-
-export const flushDetailHealth = health.flush;
-
-export const _resetDetailHealthForTest = health.reset;

@@ -3,7 +3,7 @@ import { asTrackId } from '@shared/catalog';
 import { useTrackStatusStore } from '@shared/acquisition';
 import { runSignOutCleanups } from '@shared/session';
 
-import { useRetryTrack } from '@features/detail';
+import { useRetryTrack } from '@features/detail/view/useRetryTrack';
 import {
   createMemoryDetailPort,
   type RecordingDetailPort,

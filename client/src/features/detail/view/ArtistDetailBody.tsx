@@ -21,7 +21,7 @@ import { ArtistTopTracks } from '@features/detail/view/ArtistTopTracks';
 import { DetailActions } from '@features/detail/view/DetailActions';
 import { DetailScaffold, type DetailChrome } from '@features/detail/view/DetailScaffold';
 import { DiscographySections } from '@features/detail/view/DiscographySections';
-import { ArtistUnreleased } from '@features/detail/view/unreleased/ArtistUnreleased';
+import { ArtistUnreleased } from '@features/detail/view/ArtistUnreleased';
 
 type ArtistDetailBodyProps = {
   chrome: DetailChrome;

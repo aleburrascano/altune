@@ -1,5 +1,5 @@
 import type { DiscoveryResult } from '@shared/catalog';
-import { buildAlbumFacts } from '@features/detail';
+import { buildAlbumFacts } from '@features/detail/core/buildDetailFacts';
 
 function track(title: string, durationSeconds?: number): DiscoveryResult {
   return {

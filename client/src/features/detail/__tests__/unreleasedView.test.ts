@@ -1,6 +1,6 @@
-import type { UnreleasedAudioLink, UnreleasedTrack } from '@shared/apiClient';
+import type { UnreleasedAudioLink, UnreleasedTrack } from '@features/detail/core/unreleased';
 
-import { unreleasedView } from '@features/detail';
+import { unreleasedView } from '@features/detail/core/unreleasedView';
 
 function track(key: string, over: Partial<UnreleasedTrack> = {}): UnreleasedTrack {
   return {

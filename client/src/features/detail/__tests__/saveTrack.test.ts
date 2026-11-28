@@ -14,9 +14,8 @@ import {
   saveControlInteractive,
   saveDisplayState,
   saveFailureBanner,
-  ownedTrack,
-  type OwnedTrack,
-} from '@features/detail';
+} from '@features/detail/core/saveTrack';
+import { ownedTrack, type OwnedTrack } from '@features/detail/core/ownedTrack';
 const MAX_PINNED_SOURCES = 16;
 
 describe('save cache', () => {

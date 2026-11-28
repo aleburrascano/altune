@@ -41,8 +41,8 @@ import {
   toCreateTrackRequest,
 } from '@features/detail/core/saveTrack';
 import { useDetailHandoff } from '@features/detail/view/useDetailHandoff';
-import type { DetailPort } from '@features/detail/ports/detailPort';
-import { useDetailPort } from '@features/detail/view/DetailPortProvider';
+import type { DetailPort } from '@features/detail/ports/ports';
+import { useDetailPort } from '@features/detail/view/DetailProvider';
 import type { OwnedTrack } from '@features/detail/core/ownedTrack';
 import { useRetryTrack, type RetryTrack } from '@features/detail/view/useRetryTrack';
 

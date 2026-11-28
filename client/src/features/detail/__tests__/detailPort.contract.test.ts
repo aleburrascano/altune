@@ -1,7 +1,8 @@
 import { asTrackId } from '@shared/catalog';
 import type { CreateTrackRequest, ListTracksResponse, TrackResponse } from '@shared/catalog';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
-import { httpDetailPort, type DetailPort } from '@features/detail';
+import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
+import type { DetailPort } from '@features/detail/ports/ports';
 import { signInTestUser } from '@testing/queryHarness';
 
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');

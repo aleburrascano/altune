@@ -4,7 +4,7 @@ import type { Navigator } from '@shared/navigation';
 import type { PlaybackContextValue } from '@shared/playback';
 import { runSignOutCleanups } from '@shared/session';
 
-import { DetailScreen } from '@features/detail';
+import { DetailScreen } from '@features/detail/view/DetailScreen';
 import {
   createRecordingPorts,
   createTestQueryClient,

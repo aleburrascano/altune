@@ -4,14 +4,12 @@ import { act, renderHook } from '@testing-library/react-native';
 import { isRetryable } from '@shared/failure';
 import type { DiscoverySource } from '@shared/catalog';
 
-import {
-  httpDetailPort,
-  useAlbumTracks,
-  useArtistContent,
-  useRelatedTracks,
-} from '@features/detail';
+import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
+import { useAlbumTracks } from '@features/detail/view/useAlbumTracks';
+import { useArtistContent } from '@features/detail/view/useArtistContent';
+import { useRelatedTracks } from '@features/detail/view/useRelatedTracks';
 import { createPortWrapper, signInTestUser } from '@testing/queryHarness';
-import type { DetailPort } from '@features/detail';
+import type { DetailPort } from '@features/detail/ports/ports';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 
 beforeEach(() => {

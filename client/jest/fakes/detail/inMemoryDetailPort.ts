@@ -1,11 +1,4 @@
 import type {
-  ArtistContentResponse,
-  ContentFetchResponse,
-  DeezerEnrichmentResponse,
-  EnrichmentResponse,
-  AlbumGroup,
-} from '@shared/apiClient';
-import type {
   DiscoveryResult,
   DiscoverySearchResponse,
   CreateTrackRequest,
@@ -14,6 +7,12 @@ import type {
 } from '@shared/catalog';
 import { asTrackId } from '@shared/catalog';
 import type { DetailPort } from '@features/detail';
+
+type ArtistContentResponse = Awaited<ReturnType<DetailPort['getArtistContent']>>;
+type ContentFetchResponse = Awaited<ReturnType<DetailPort['getAlbumTracks']>>;
+type DeezerEnrichmentResponse = Awaited<ReturnType<DetailPort['getDeezerEnrichment']>>;
+type EnrichmentResponse = Awaited<ReturnType<DetailPort['getEnrichment']>>;
+type AlbumGroup = Awaited<ReturnType<DetailPort['getLibraryAlbums']>>['items'][number];
 
 export interface MemoryDetailSeed {
   tracks?: TrackResponse[];
@@ -167,6 +166,7 @@ export function createMemoryDetailPort(seed: MemoryDetailSeed = {}): RecordingDe
   let created = 0;
 
   return recordWarnings({
+    health: { count: () => undefined, flush: () => undefined, reset: () => undefined },
     searchDiscovery: (params, signal) =>
       resolveOnLaterTick(signal, () => discoveryPage(discovery, params)),
     getEnrichment: ({ title = '', signal }) =>

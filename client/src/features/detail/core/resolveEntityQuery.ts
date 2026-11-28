@@ -1,12 +1,10 @@
 import type { UseQueryOptions } from '@tanstack/react-query';
 
-import type { searchDiscovery } from '@shared/apiClient';
 import type { DiscoveryKind, DiscoveryResult } from '@shared/catalog';
 import { detailKeys, STALE } from '@shared/query';
+import type { DetailPort } from '@features/detail/ports/ports';
 
-export interface DiscoverySearchPort {
-  searchDiscovery: typeof searchDiscovery;
-}
+export type DiscoverySearchPort = Pick<DetailPort, 'searchDiscovery'>;
 
 export function resolveEntityQuery(
   kind: DiscoveryKind,

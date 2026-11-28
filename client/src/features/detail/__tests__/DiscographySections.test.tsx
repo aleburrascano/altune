@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
-import { DiscographySections } from '@features/detail';
+import { DiscographySections } from '@features/detail/view/DiscographySections';
 
 import { StyleSheet } from 'react-native';
 import { setPlatformOS } from '@testing/setPlatformOS';

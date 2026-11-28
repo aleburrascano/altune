@@ -1,12 +1,14 @@
-import { useQuery, type QueryFunctionContext } from '@tanstack/react-query';
+import { skipToken, useQuery, type QueryFunctionContext } from '@tanstack/react-query';
 import type { DiscoveryResult, DiscoverySource } from '@shared/catalog';
 import { detailKeys, STALE } from '@shared/query';
 
 import { contentFailure, type ContentFailure } from '@features/detail/core/contentStatus';
 import { fetchTallyingOutcome } from '@features/detail/core/detailHealth';
-import type { DetailPort } from '@features/detail/ports/detailPort';
-import { useDetailPort } from '@features/detail/view/DetailPortProvider';
+import type { DetailPort } from '@features/detail/ports/ports';
+import { useDetailPort } from '@features/detail/view/DetailProvider';
 import { useContentFetchRetry } from '@features/detail/view/useContentFetchRetry';
+
+const RELATED_LIMIT = 20;
 
 type UseRelatedTracksParams = {
   sources: DiscoverySource[];
@@ -21,21 +23,23 @@ type UseRelatedTracksReturn = {
 
 function fetchRelated(
   port: DetailPort,
-  scSource: DiscoverySource | null,
+  scSource: DiscoverySource,
   signal: AbortSignal | undefined,
 ) {
-  return fetchTallyingOutcome('related_tracks', () =>
-    port.getRelatedTracks('soundcloud', scSource!.external_id, 20, signal),
+  return fetchTallyingOutcome(port.health, 'related_tracks', () =>
+    port.getRelatedTracks('soundcloud', scSource.external_id, RELATED_LIMIT, signal),
   );
 }
 
 function relatedTracksOptions(port: DetailPort, scSource: DiscoverySource | null) {
   return {
     queryKey: detailKeys.relatedTracks(scSource?.external_id ?? ''),
-    queryFn: ({ signal }: QueryFunctionContext) => fetchRelated(port, scSource, signal),
-    enabled: scSource !== null,
+    queryFn:
+      scSource === null
+        ? skipToken
+        : ({ signal }: QueryFunctionContext) => fetchRelated(port, scSource, signal),
     staleTime: STALE.halfHour,
-  };
+  } as const;
 }
 
 function useRelatedTracksQuery(scSource: DiscoverySource | null) {

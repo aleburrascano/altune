@@ -2,7 +2,9 @@ import { Text } from 'react-native';
 
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
-import { DetailScaffold, DetailBodyLayout, DiscographySections } from '@features/detail';
+import { DetailBodyLayout } from '@features/detail/view/DetailBodyLayout';
+import { DetailScaffold } from '@features/detail/view/DetailScaffold';
+import { DiscographySections } from '@features/detail/view/DiscographySections';
 import { setPlatformOS } from '@testing/setPlatformOS';
 import { WINDOW_WIDTH, setWindowWidth } from '@testing/setWindowWidth';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';

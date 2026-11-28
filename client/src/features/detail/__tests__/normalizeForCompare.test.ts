@@ -1,4 +1,4 @@
-import { normalizeForCompare } from '@features/detail';
+import { normalizeForCompare } from '@features/detail/core/normalizeForCompare';
 
 describe('normalizeForCompare', () => {
   it('matches two titles differing only in case and surrounding whitespace', () => {

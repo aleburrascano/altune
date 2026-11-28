@@ -10,8 +10,8 @@ import {
 } from '@features/detail/core/detailNavigation';
 import type { UnreleasedWhere } from '@features/detail/core/unreleasedView';
 import { resolveEntityQuery } from '@features/detail/core/resolveEntityQuery';
-import type { DetailPort } from '@features/detail/ports/detailPort';
-import { useDetailPort } from '@features/detail/view/DetailPortProvider';
+import type { DetailPort } from '@features/detail/ports/ports';
+import { useDetailPort } from '@features/detail/view/DetailProvider';
 import { useProvidedNavigator } from '@features/detail/view/DetailNavigatorProvider';
 
 export function useDetailNavigator(): Navigator {

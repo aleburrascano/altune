@@ -1,20 +1,20 @@
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 
 import { isAbort } from '@shared/failure';
-import type { ArtistContentOptions, ArtistContentResponse } from '@shared/apiClient';
 import type { DiscoveryResult, DiscoverySource } from '@shared/catalog';
 import { sourceIdList } from '@shared/catalog';
 import { detailKeys, STALE } from '@shared/query';
 
+import type { ArtistContentOptions, ArtistContentResponse } from '@features/detail/core/content';
 import {
   contentFailure,
   DETAIL_LIST_CAP,
   hasDegradedStatus,
   type ContentFailure,
 } from '@features/detail/core/contentStatus';
-import { recordContentFetchOutcome } from '@features/detail/core/detailHealth';
-import type { DetailPort } from '@features/detail/ports/detailPort';
-import { useDetailPort } from '@features/detail/view/DetailPortProvider';
+import { outcomeOf, recordContentFetchOutcome } from '@features/detail/core/detailHealth';
+import type { DetailPort } from '@features/detail/ports/ports';
+import { useDetailPort } from '@features/detail/view/DetailProvider';
 import { useContentFetchRetry } from '@features/detail/view/useContentFetchRetry';
 
 type ContentFetchContext = {
@@ -69,7 +69,7 @@ const TOP_TRACKS_LIMIT = 5;
 
 function reportContentFailure(port: DetailPort, error: unknown, ctx: ContentFetchContext): void {
   if (isAbort(error)) return;
-  recordContentFetchOutcome('artist_content', false);
+  recordContentFetchOutcome(port.health, 'artist_content', 'failed');
   port.warn('[detail] artist content fetch failed', {
     ...logContext(ctx),
     error: error instanceof Error ? error.message : String(error),
@@ -86,7 +86,8 @@ function contentParams(ctx: ContentFetchContext): ArtistContentOptions {
 
 function recordContent(report: ContentReport): void {
   logContentStatuses(report);
-  recordContentFetchOutcome('artist_content', isFullyServed(report.content));
+  const outcome = outcomeOf(isFullyServed(report.content));
+  recordContentFetchOutcome(report.port.health, 'artist_content', outcome);
 }
 
 async function fetchContent(port: DetailPort, ctx: ContentFetchContext, signal: AbortSignal) {
@@ -138,8 +139,11 @@ export function useArtistContent({
       source?.external_id ?? '',
       sourceIdList(sources),
     ),
-    queryFn: ({ signal }) => loadArtistContent(port, [source!, ...sources.slice(1)], signal),
-    enabled: enabled && source !== null,
+    queryFn:
+      source === null
+        ? skipToken
+        : ({ signal }) => loadArtistContent(port, [source, ...sources.slice(1)], signal),
+    enabled,
     staleTime: STALE.halfHour,
     retry,
   });

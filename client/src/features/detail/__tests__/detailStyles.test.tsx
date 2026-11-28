@@ -2,13 +2,11 @@ import { StyleSheet, Text } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 import type { ReactTestRendererJSON } from 'react-test-renderer';
 import type { DiscoveryResult } from '@shared/catalog';
-import {
-  AlbumCardsSkeleton,
-  DetailScaffold,
-  DiscographySections,
-  RelatedTracksSection,
-  gridCellWidthFor,
-} from '@features/detail';
+import { AlbumCardsSkeleton } from '@features/detail/view/DetailSkeleton';
+import { DetailScaffold } from '@features/detail/view/DetailScaffold';
+import { DiscographySections } from '@features/detail/view/DiscographySections';
+import { RelatedTracksSection } from '@features/detail/view/RelatedTracksSection';
+import { gridCellWidthFor } from '@features/detail/view/detailStyles';
 import { createTestQueryClient, createWrapper, signInTestUser } from '@testing/queryHarness';
 import {
   navigatorWrapper,

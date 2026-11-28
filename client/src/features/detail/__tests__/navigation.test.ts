@@ -4,13 +4,8 @@ import type { DiscoveryResult } from '@shared/catalog';
 import { readDetailHandoff } from '@shared/navigation';
 import { runSignOutCleanups } from '@shared/session';
 
-import {
-  detailRouteFor,
-  featuringHref,
-  openDetail,
-  useOpenDetail,
-  useOpenFeaturing,
-} from '@features/detail';
+import { detailRouteFor, featuringHref, openDetail } from '@features/detail/core/detailNavigation';
+import { useOpenDetail, useOpenFeaturing } from '@features/detail/view/useDetailNavigation';
 import {
   navigatorWrapper,
   recordingNavigator,

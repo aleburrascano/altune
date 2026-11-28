@@ -3,7 +3,7 @@ import { FlatList, StyleSheet, View } from 'react-native';
 
 import { SortControl, type SortOption, Text, spacing } from '@shared/ui';
 import { recordUserAction } from '@shared/telemetry';
-import type { UnreleasedTrack } from '@shared/apiClient';
+import type { UnreleasedTrack } from '@features/detail/core/unreleased';
 import type { DiscoveryResult } from '@shared/catalog';
 import type { DetailHandoff, Navigator } from '@shared/navigation';
 
@@ -23,7 +23,7 @@ import { DETAIL_GUTTER } from '@features/detail/view/detailStyles';
 import { FilterChips, type ChipGroup } from '@features/detail/view/DiscographySections';
 import { AlbumCardsSkeleton } from '@features/detail/view/DetailSkeleton';
 import { SectionError } from '@features/detail/view/Section';
-import { UnreleasedRow } from '@features/detail/view/unreleased/ArtistUnreleased';
+import { UnreleasedRow } from '@features/detail/view/ArtistUnreleased';
 
 type ArtistProps = { artist: DiscoveryResult };
 type ListProps = ArtistProps & { tracks: UnreleasedTrack[] };

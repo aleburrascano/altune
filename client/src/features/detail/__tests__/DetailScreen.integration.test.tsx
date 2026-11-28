@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
 import { runSignOutCleanups } from '@shared/session';
 
-import { DetailScreen } from '@features/detail';
+import { DetailScreen } from '@features/detail/view/DetailScreen';
 import {
   createRecordingPorts,
   createTestQueryClient,

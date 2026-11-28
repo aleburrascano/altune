@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from 'react';
 
 import { AcquisitionPortProvider } from '@shared/acquisition';
 import { PlaylistsPortProvider } from '@shared/playlists';
-import { DetailPortProvider, UnreleasedSearchHits } from '@features/detail';
+import { DetailProvider, UnreleasedSearchHits } from '@features/detail';
 import {
   DiscoverPortProvider,
   FavoritesPortProvider,
@@ -32,9 +32,9 @@ function DiscoveryPorts({ ports, children }: FeaturePortsProps): ReactElement {
 
 function CatalogPorts({ ports, children }: FeaturePortsProps): ReactElement {
   return (
-    <DetailPortProvider port={ports.detail}>
+    <DetailProvider port={ports.detail}>
       <LibraryProvider port={ports.library}>{children}</LibraryProvider>
-    </DetailPortProvider>
+    </DetailProvider>
   );
 }
 

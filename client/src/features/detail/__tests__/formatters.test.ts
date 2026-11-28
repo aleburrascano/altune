@@ -1,5 +1,9 @@
 import type { DiscoveryResult } from '@shared/catalog';
-import { albumYear, formatRuntime, trackSubtitleWithFeaturing } from '@features/detail';
+import {
+  albumYear,
+  formatRuntime,
+  trackSubtitleWithFeaturing,
+} from '@features/detail/core/formatters';
 
 function album(extras: Record<string, unknown>): DiscoveryResult {
   return {

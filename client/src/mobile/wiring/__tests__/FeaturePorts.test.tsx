@@ -6,22 +6,23 @@ import { useAcquisitionPort } from '@shared/acquisition';
 import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
 import { usePlaylistsPort } from '@shared/playlists';
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
-import { useDetailPort } from '@features/detail';
+import { DetailScreen } from '@features/detail';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
 import { useDiscoverPort, useFavoritesPort } from '@features/discovery';
 import { createMemoryDiscoverPort } from '@testing/fakes/discovery/inMemoryDiscoverPort';
 import { createMemoryFavoritesPort } from '@testing/fakes/discovery/inMemoryFavoritesPort';
 import { SidebarPlaylists } from '@features/library';
-import { asPlaylistId } from '@shared/catalog';
-import type { Navigator } from '@shared/navigation';
+import { asPlaylistId, type DiscoveryResult } from '@shared/catalog';
+import { detailHref, readDetailHandoff, type Navigator } from '@shared/navigation';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { SettingsScreen } from '@features/settings';
 import { createMemorySettingsPort } from '@testing/fakes/settings/inMemorySettingsPort';
 import { signInTestUser } from '@testing/signInTestUser';
 import { retryOptionsWithJitter } from '@testing/retryOptions';
+import { createPlaybackWrapper, idlePlayback } from '@testing/queryHarness';
 import { FeaturePorts, httpFeaturePorts, type FeaturePortSet } from '@/mobile';
 
-type HookPorts = Omit<FeaturePortSet, 'settings' | 'library'>;
+type HookPorts = Omit<FeaturePortSet, 'settings' | 'library' | 'detail'>;
 
 const navigator: Navigator = {
   push: jest.fn(),
@@ -33,7 +34,6 @@ const navigator: Navigator = {
 function useEveryPort(): HookPorts {
   return {
     acquisition: useAcquisitionPort(),
-    detail: useDetailPort(),
     discover: useDiscoverPort(),
     favorites: useFavoritesPort(),
     playlists: usePlaylistsPort(),
@@ -49,6 +49,7 @@ function providing(ports: FeaturePortSet) {
 function withoutScreenPorts({
   settings: _settings,
   library: _library,
+  detail: _detail,
   ...hookPorts
 }: FeaturePortSet): HookPorts {
   return hookPorts;
@@ -129,6 +130,57 @@ describe('FeaturePorts', () => {
     expect(await screen.findByText('Late Night')).toBeTruthy();
   });
 
+  it('hands the detail screen the detail port it was given', async () => {
+    const album: DiscoveryResult = {
+      kind: 'album',
+      title: 'Kid A',
+      subtitle: 'Radiohead',
+      image_url: null,
+      confidence: 'high',
+      sources: [{ provider: 'deezer', external_id: '9', url: 'https://example.test/9' }],
+      extras: {},
+    };
+    const tracks = {
+      items: [{ ...album, kind: 'track' as const, title: 'Everything In Its Right Place' }],
+      provider_name: 'memory',
+      status: 'ok' as const,
+    };
+    const memory = {
+      ...httpFeaturePorts,
+      detail: createMemoryDetailPort({ albumTracks: { 'Kid A': tracks } }),
+    };
+    const handoff = readDetailHandoff(detailHref('/discover/detail', album).params.handoff);
+    if (handoff === null) throw new Error('the handoff just stored was not found');
+
+    render(<DetailScreen handoff={handoff} tabRoot="discover" navigator={navigator} />, {
+      wrapper: createPlaybackWrapper(new QueryClient(), idlePlayback, memory),
+    });
+
+    expect(await screen.findByText('Everything In Its Right Place')).toBeTruthy();
+  });
+
+  it('throws for the detail port when nothing provides it', () => {
+    const album: DiscoveryResult = {
+      kind: 'album',
+      title: 'Kid A',
+      subtitle: 'Radiohead',
+      image_url: null,
+      confidence: 'high',
+      sources: [],
+      extras: {},
+    };
+    const handoff = readDetailHandoff(detailHref('/discover/detail', album).params.handoff);
+    if (handoff === null) throw new Error('the handoff just stored was not found');
+
+    expect(() =>
+      render(<DetailScreen handoff={handoff} tabRoot="discover" navigator={navigator} />, {
+        wrapper: ({ children }: PropsWithChildren) => (
+          <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+        ),
+      }),
+    ).toThrow('no detail port provided');
+  });
+
   it('throws for the library port when nothing provides it', () => {
     expect(() =>
       render(<SidebarPlaylists navigator={navigator} />, {
@@ -141,7 +193,6 @@ describe('FeaturePorts', () => {
 
   it.each([
     ['acquisition', useAcquisitionPort],
-    ['detail', useDetailPort],
     ['discover', useDiscoverPort],
     ['favorites', useFavoritesPort],
     ['playlists', usePlaylistsPort],

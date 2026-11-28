@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
-import { AlbumMoreTracks } from '@features/detail';
+import { AlbumMoreTracks } from '@features/detail/view/AlbumMoreTracks';
 
 function track(title: string): DiscoveryResult {
   return {

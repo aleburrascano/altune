@@ -1,17 +1,14 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
-import type { ArtistContentResponse } from '@shared/apiClient';
+import type { ArtistContentResponse } from '@features/detail/core/content';
 import type { DiscoverySource } from '@shared/catalog';
 import { detailKeys } from '@shared/query';
-import {
-  useArtistContent,
-  _resetDetailHealthForTest,
-  DetailPortProvider,
-  flushDetailHealth,
-} from '@features/detail';
+import { useArtistContent } from '@features/detail/view/useArtistContent';
+import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
+import { DetailProvider } from '@features/detail/view/DetailProvider';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
-import type { DetailPort } from '@features/detail';
+import type { DetailPort } from '@features/detail/ports/ports';
 import { createTestQueryClient, createWrapper, signInTestUser } from '@testing/queryHarness';
 import { freezeDate } from '@testing/freezeDate';
 import { flushPromises } from '@testing/flushPromises';
@@ -30,7 +27,7 @@ function createPortWrapper(port: DetailPort) {
   return function PortWrapper({ children }: { children: React.ReactNode }) {
     return (
       <Base>
-        <DetailPortProvider port={port}>{children}</DetailPortProvider>
+        <DetailProvider port={port}>{children}</DetailProvider>
       </Base>
     );
   };
@@ -199,7 +196,7 @@ describe('aborting on unmount', () => {
 
   beforeEach(async () => {
     await signInTestUser();
-    _resetDetailHealthForTest();
+    httpDetailPort.health.reset();
     client = createTestQueryClient();
     wrapper = createWrapper(client);
   });
@@ -331,11 +328,11 @@ describe('useArtistContent tallies each fetch for the detail health metric', () 
       wrapper: createWrapper(createTestQueryClient()),
     });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
-    flushDetailHealth();
+    httpDetailPort.health.flush();
   }
 
   beforeEach(() => {
-    _resetDetailHealthForTest();
+    httpDetailPort.health.reset();
     __http.reply(EVENTS, { status: 204 });
   });
 

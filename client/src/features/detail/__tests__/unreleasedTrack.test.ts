@@ -1,6 +1,6 @@
-import type { UnreleasedTrack } from '@shared/apiClient';
+import type { UnreleasedTrack } from '@features/detail/core/unreleased';
 import type { DiscoveryResult } from '@shared/catalog';
-import { isAcquirable, unreleasedAsResult } from '@features/detail';
+import { isAcquirable, unreleasedAsResult } from '@features/detail/core/unreleasedTrack';
 
 const ARTIST: DiscoveryResult = {
   kind: 'artist',

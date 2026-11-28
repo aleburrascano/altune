@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
-import { DetailPortProvider, useDetailPort } from '@features/detail';
+import { DetailProvider, useDetailPort } from '@features/detail/view/DetailProvider';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
 describe('useDetailPort', () => {
   it('throws when no provider is mounted', () => {
@@ -11,7 +11,7 @@ describe('useDetailPort', () => {
   it('hands back the port the provider was given', () => {
     const port = createMemoryDetailPort();
     function wrapper({ children }: { children: ReactNode }) {
-      return <DetailPortProvider port={port}>{children}</DetailPortProvider>;
+      return <DetailProvider port={port}>{children}</DetailProvider>;
     }
 
     const { result } = renderHook(() => useDetailPort(), { wrapper });

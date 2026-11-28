@@ -9,7 +9,7 @@ import {
   type ContentFailure,
 } from '@features/detail/core/contentStatus';
 import { fetchTallyingOutcome } from '@features/detail/core/detailHealth';
-import { useDetailPort } from '@features/detail/view/DetailPortProvider';
+import { useDetailPort } from '@features/detail/view/DetailProvider';
 import { useContentFetchRetry } from '@features/detail/view/useContentFetchRetry';
 
 type UseAlbumTracksParams = {
@@ -49,7 +49,7 @@ export function useAlbumTracks({
       allSources ? sourceIdList(allSources) : undefined,
     ),
     queryFn: ({ signal }) =>
-      fetchTallyingOutcome('album_tracks', () =>
+      fetchTallyingOutcome(port.health, 'album_tracks', () =>
         port.getAlbumTracks({
           provider,
           externalId,
