@@ -7,18 +7,20 @@ import (
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 )
 
 type fakeVerdicts struct {
 	recorded bool
 	err      error
+	gotID    ids.TrackId
 	gotRef   string
 	got      library.InPlaceVerdict
 }
 
-func (f *fakeVerdicts) RecordInPlaceVerdict(_ context.Context, _ ids.TrackId, audioRef string, v library.InPlaceVerdict) (bool, error) {
-	f.gotRef, f.got = audioRef, v
+func (f *fakeVerdicts) RecordInPlaceVerdict(_ context.Context, id ids.TrackId, audioRef string, v library.InPlaceVerdict) (bool, error) {
+	f.gotID, f.gotRef, f.got = id, audioRef, v
 	return f.recorded, f.err
 }
 
@@ -46,8 +48,13 @@ func TestInPlaceVerdicts_CarriesEveryFactTheLibraryStores(t *testing.T) {
 	})
 
 	want := library.InPlaceVerdict{Verdict: "hard", Score: 0.97, Grade: "B", UserUploadMismatch: true, MayLower: true}
-	if err != nil || verdicts.gotRef != "ref" || verdicts.got != want {
-		t.Errorf("library got ref %q and %+v, err %v; want ref and %+v", verdicts.gotRef, verdicts.got, err, want)
+	if err != nil || verdicts.gotID != trackID || verdicts.gotRef != "ref" || verdicts.got != want {
+		t.Errorf("library got track %v, ref %q and %+v, err %v; want %v, ref and %+v", verdicts.gotID, verdicts.gotRef, verdicts.got, err, trackID, want)
+	}
+	for i := 0; i < reflect.TypeOf(want).NumField(); i++ {
+		if name := reflect.TypeOf(want).Field(i).Name; name != "DropScore" && reflect.ValueOf(want).Field(i).IsZero() {
+			t.Errorf("the test leaves %s empty, so it cannot show the field arrives", name)
+		}
 	}
 }
 

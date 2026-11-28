@@ -182,9 +182,9 @@ func TestGet_CarriesEveryFactOfTheTrackThatTheSnapshotHolds(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("snapshot =\n  %+v\nwant\n  %+v", got, want)
 	}
-	for i, field := range reflect.VisibleFields(reflect.TypeOf(*want)) {
-		if field.Name != "RejectedSourceKeys" && reflect.ValueOf(*want).Field(i).IsZero() {
-			t.Errorf("the test leaves %s empty, so it cannot show the field arrives", field.Name)
+	for i := 0; i < reflect.TypeOf(*want).NumField(); i++ {
+		if name := reflect.TypeOf(*want).Field(i).Name; name != "RejectedSourceKeys" && reflect.ValueOf(*want).Field(i).IsZero() {
+			t.Errorf("the test leaves %s empty, so it cannot show the field arrives", name)
 		}
 	}
 }
