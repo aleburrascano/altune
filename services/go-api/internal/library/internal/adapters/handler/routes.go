@@ -1,6 +1,13 @@
 package handler
 
-import "github.com/go-chi/chi/v5"
+import (
+	"altune/go-api/internal/shared/apispec"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+)
+
+const audioMedia = "audio/*"
 
 type Routes struct {
 	tracks    *TrackHandler
@@ -30,24 +37,24 @@ func (rt Routes) LongLived(r chi.Router) {
 
 func (h *TrackHandler) Routes() chi.Router {
 	r := chi.NewRouter()
-	r.Get("/", h.handleListTracks)
-	r.With(h.writeLimiter).Post("/", h.handleCreateTrack)
-	r.Get("/{trackId}/status", h.handleGetTrackStatus)
-	r.Patch("/{trackId}/track-number", h.handleSetTrackNumber)
-	r.Delete("/{trackId}", h.handleDeleteTrack)
+	apispec.Get(r, "/", h.handleListTracks, apispec.Query[libraryPageQuery](), apispec.Status(http.StatusOK))
+	apispec.Post(r.With(h.writeLimiter), "/", h.handleCreateTrack, apispec.Status(http.StatusCreated), apispec.Status(http.StatusOK))
+	apispec.Get(r, "/{trackId}/status", h.handleGetTrackStatus, apispec.Status(http.StatusOK))
+	apispec.Patch(r, "/{trackId}/track-number", h.handleSetTrackNumber, apispec.Status(http.StatusNoContent))
+	apispec.Delete(r, "/{trackId}", h.handleDeleteTrack, apispec.Status(http.StatusNoContent))
 	h.featuredArtist.Routes(r)
 	return r
 }
 
 func (h *FeaturedArtistHandler) Routes(r chi.Router) {
-	r.Get("/featuring", h.handleListFeaturing)
-	r.Post("/featured-backfill", h.handleBackfillFeatured)
+	apispec.Get(r, "/featuring", h.handleListFeaturing, apispec.Query[featuringQuery](), apispec.Status(http.StatusOK))
+	apispec.Post(r, "/featured-backfill", h.handleBackfillFeatured, apispec.Query[backfillQuery](), apispec.Status(http.StatusOK))
 }
 
 func (h *LibraryHandler) Routes() chi.Router {
 	r := chi.NewRouter()
-	r.Get("/albums", h.handleAlbums)
-	r.Get("/artists", h.handleArtists)
+	apispec.Get(r, "/albums", h.handleAlbums, apispec.Query[libraryPageQuery](), apispec.Status(http.StatusOK))
+	apispec.Get(r, "/artists", h.handleArtists, apispec.Query[libraryPageQuery](), apispec.Status(http.StatusOK))
 	return r
 }
 
@@ -55,22 +62,22 @@ func (h *PlaylistHandler) Routes() chi.Router {
 	r := chi.NewRouter()
 	r.Group(func(r chi.Router) {
 		r.Use(h.writeLimiter)
-		r.Post("/", h.handleCreate)
-		r.Post("/{playlistId}/tracks", h.handleAddTrack)
-		r.Post("/{playlistId}/tracks/batch", h.handleAddTracks)
+		apispec.Post(r, "/", h.handleCreate, apispec.Status(http.StatusCreated), apispec.Status(http.StatusOK))
+		apispec.Post(r, "/{playlistId}/tracks", h.handleAddTrack, apispec.Status(http.StatusNoContent))
+		apispec.Post(r, "/{playlistId}/tracks/batch", h.handleAddTracks, apispec.Status(http.StatusOK))
 	})
-	r.Get("/", h.handleList)
-	r.Get("/{playlistId}", h.handleGet)
-	r.Patch("/{playlistId}", h.handleRename)
-	r.Delete("/{playlistId}", h.handleDelete)
-	r.Delete("/{playlistId}/tracks/{trackId}", h.handleRemoveTrack)
-	r.Delete("/{playlistId}/tracks", h.handleRemoveTracks)
-	r.Patch("/{playlistId}/tracks/reorder", h.handleReorder)
+	apispec.Get(r, "/", h.handleList, apispec.Status(http.StatusOK))
+	apispec.Get(r, "/{playlistId}", h.handleGet, apispec.Status(http.StatusOK))
+	apispec.Patch(r, "/{playlistId}", h.handleRename, apispec.Status(http.StatusOK))
+	apispec.Delete(r, "/{playlistId}", h.handleDelete, apispec.Status(http.StatusNoContent))
+	apispec.Delete(r, "/{playlistId}/tracks/{trackId}", h.handleRemoveTrack, apispec.Status(http.StatusNoContent))
+	apispec.Delete(r, "/{playlistId}/tracks", h.handleRemoveTracks, apispec.Status(http.StatusOK))
+	apispec.Patch(r, "/{playlistId}/tracks/reorder", h.handleReorder, apispec.Status(http.StatusNoContent))
 	return r
 }
 
 func (h *AudioURLHandler) Routes(r chi.Router) {
-	r.With(h.limiter).Post("/audio-urls", h.HandleResolve)
+	apispec.Post(r.With(h.limiter), "/audio-urls", h.HandleResolve, apispec.Status(http.StatusOK))
 }
 
 func (h *StreamHandler) Routes(r chi.Router) {
@@ -79,9 +86,10 @@ func (h *StreamHandler) Routes(r chi.Router) {
 }
 
 func (h *StreamHandler) StreamRoute(r chi.Router) {
-	r.With(h.limiter).Get("/tracks/{trackId}/audio", h.HandleStreamAudio)
+	apispec.Stream(r.With(h.limiter), "/tracks/{trackId}/audio", h.HandleStreamAudio, audioMedia,
+		apispec.Status(http.StatusPartialContent))
 }
 
 func (h *StreamHandler) RecoverRoute(r chi.Router) {
-	r.With(h.limiter).Post("/tracks/{trackId}/audio/recover", h.HandleRecover)
+	apispec.Post(r.With(h.limiter), "/tracks/{trackId}/audio/recover", h.HandleRecover, apispec.Status(http.StatusAccepted))
 }

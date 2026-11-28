@@ -22,7 +22,7 @@ A Go test must be named `TestWire_*` for the script to rewrite its fixture. Afte
 
 ## Who reads it
 
-Go side, through `jsoncontract.AssertWire` (every key and JSON kind must match, and an unexpected key fails) and `AssertWireExact` (the whole content must match, for lists such as error codes, routes and stages):
+Go side, through `jsoncontract.AssertWire` (every key and JSON kind must match, and an unexpected key fails) and `AssertWireExact` (the whole content must match, for lists such as error codes and stages):
 
 - the `*wire*contract_test.go` files under `services/go-api/internal`, one set per module that has a wire shape. List them with `git grep -l AssertWire services/go-api`.
 - two tests that read one fixture directly with `os.ReadFile`, so `AssertWire` does not find them: `services/go-api/internal/search/internal/adapters/handler/endpoint_limits_contract_test.go` (`endpoint_limits.json`) and `TestEveryDeclaredEventTypeHasAWireFixture` in `services/go-api/internal/shared/events/event_type_test.go` (`events_types.json`).

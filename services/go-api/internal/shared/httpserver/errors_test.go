@@ -16,6 +16,19 @@ import (
 	"time"
 )
 
+func TestStatusForCode_IsTheStatusTheErrorWriterSends(t *testing.T) {
+	for _, code := range apierror.Catalog() {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+
+		httpserver.HandleServiceError(rec, req, apierror.NewError(code, "x"))
+
+		if got := httpserver.StatusForCode(code); got != rec.Code {
+			t.Errorf("StatusForCode(%s) = %d, the writer sent %d", code, got, rec.Code)
+		}
+	}
+}
+
 func TestRetryAfterSeconds_RoundsUpToAtLeastOne(t *testing.T) {
 	for wait, want := range map[time.Duration]string{
 		0:                       "1",

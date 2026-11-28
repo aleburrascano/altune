@@ -1,6 +1,11 @@
 package handler
 
-import "github.com/go-chi/chi/v5"
+import (
+	"altune/go-api/internal/shared/apispec"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+)
 
 type Routes struct {
 	retry     *RetryHandler
@@ -15,8 +20,8 @@ func (rt Routes) Bounded(r chi.Router) {
 	if rt.retry == nil || rt.reacquire == nil {
 		return
 	}
-	r.Post("/tracks/{trackId}/reacquire", rt.reacquire.HandleReacquire)
-	r.Post("/tracks/{trackId}/retry", rt.retry.HandleRetryAcquisition)
+	apispec.Post(r, "/tracks/{trackId}/reacquire", rt.reacquire.HandleReacquire, apispec.Status(http.StatusAccepted))
+	apispec.Post(r, "/tracks/{trackId}/retry", rt.retry.HandleRetryAcquisition, apispec.Status(http.StatusAccepted))
 }
 
 func (Routes) LongLived(chi.Router) {}

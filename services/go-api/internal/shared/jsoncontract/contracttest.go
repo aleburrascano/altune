@@ -149,6 +149,11 @@ func AssertWireExact(t testing.TB, name string, body []byte) {
 	assertFixture(t, wirePath(name), body, exactDrift)
 }
 
+func AssertExactFile(t testing.TB, path string, body []byte) {
+	t.Helper()
+	assertFixture(t, path, body, exactDrift)
+}
+
 func wirePath(name string) string {
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {

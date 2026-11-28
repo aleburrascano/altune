@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"altune/go-api/internal/shared/apispec"
 	"altune/go-api/internal/shared/httpserver"
+	"net/http"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -26,6 +28,7 @@ func (h *Handler) registerStreams(r chi.Router) {
 
 func (h *ClientEventHandler) Routes() chi.Router {
 	r := chi.NewRouter()
-	r.With(h.limiter, httpserver.MaxBodySize(maxClientEventBodyBytes)).Post("/events", h.handleRecord)
+	apispec.Post(r.With(h.limiter, httpserver.MaxBodySize(maxClientEventBodyBytes)), "/events", h.handleRecord,
+		apispec.Status(http.StatusNoContent))
 	return r
 }

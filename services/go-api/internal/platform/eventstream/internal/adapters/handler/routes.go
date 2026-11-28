@@ -1,6 +1,12 @@
 package handler
 
-import "github.com/go-chi/chi/v5"
+import (
+	"altune/go-api/internal/shared/apispec"
+
+	"github.com/go-chi/chi/v5"
+)
+
+const eventStreamMedia = "text/event-stream"
 
 type Routes struct {
 	stream *EventStreamHandler
@@ -11,5 +17,5 @@ func NewRoutes(stream *EventStreamHandler) Routes {
 }
 
 func (rt Routes) LongLived(r chi.Router) {
-	r.Handle("/events", rt.stream)
+	apispec.Stream(r, "/events", rt.stream.ServeHTTP, eventStreamMedia)
 }
