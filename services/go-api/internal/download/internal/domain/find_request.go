@@ -6,7 +6,7 @@ type FindRequest struct {
 	Album    string
 	ISRC     string
 	Duration float64
-	Identity RecordingIdentity
+	Identity ResolvedRecording
 
 	CatalogSources  []CatalogSource
 	CatalogExplicit *bool

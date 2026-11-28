@@ -317,8 +317,8 @@ func judgeStored(kase Case, out Outcome) (bool, string) {
 	return true, "stored the right recording"
 }
 
-func identityFor(kase Case) domain.RecordingIdentity {
-	return domain.RecordingIdentity{
+func identityFor(kase Case) domain.ResolvedRecording {
+	return domain.ResolvedRecording{
 		ISRC:     kase.Track.ISRC,
 		MBID:     kase.Track.MBID,
 		Duration: kase.Track.AuthoritativeDuration,

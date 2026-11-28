@@ -250,7 +250,7 @@ func rollback(ctx context.Context, completed []undoable, ac *AcquisitionContext)
 type AcquisitionContext struct {
 	Job               domain.AcquisitionJob
 	Track             TrackRef
-	Identity          domain.RecordingIdentity
+	Identity          domain.ResolvedRecording
 	Candidates        []domain.AudioCandidate
 	SearchUnavailable error
 	Ranked            []domain.AudioCandidate
@@ -314,7 +314,7 @@ func (ac *AcquisitionContext) clearCandidates() {
 func (ac *AcquisitionContext) retargetTo(label domain.TrackLabel) {
 	ac.clearCandidates()
 	ac.Pass = PassAllTiers
-	ac.Identity = domain.RecordingIdentity{}
+	ac.Identity = domain.ResolvedRecording{}
 	ac.Track.Title, ac.Track.Album, ac.Track.Year = label.Title, label.Album, label.Year
 	ac.Track.ISRC, ac.Track.CatalogMBID, ac.Track.CatalogDuration = label.ISRC, label.MBID, label.DurationSeconds
 	ac.Track.CatalogSources, ac.Track.AudioSourceURL = nil, ""

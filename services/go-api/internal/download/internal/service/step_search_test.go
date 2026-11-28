@@ -244,10 +244,10 @@ func TestSearchStep_TheRequestCarriesTheCatalogPins(t *testing.T) {
 }
 
 func TestSearchStep_TheRequestHintsTheResolvedISRCWhenTheTrackHasNone(t *testing.T) {
-	guessed := &service.AcquisitionContext{Identity: domain.RecordingIdentity{ISRC: "CAA509814003"}}
+	guessed := &service.AcquisitionContext{Identity: domain.ResolvedRecording{ISRC: "CAA509814003"}}
 	owned := &service.AcquisitionContext{
 		Track:    service.TrackRef{ISRC: "USWB19901214"},
-		Identity: domain.RecordingIdentity{ISRC: "DEUM71724939"},
+		Identity: domain.ResolvedRecording{ISRC: "DEUM71724939"},
 	}
 
 	if got := searchedWith(t, guessed).ISRC; got != "CAA509814003" {

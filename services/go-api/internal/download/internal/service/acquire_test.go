@@ -342,12 +342,12 @@ func inPlaceMatch(recordings ...domain.LinkedRecording) domain.RecordingMatch {
 }
 
 type stubResolver struct {
-	identity domain.RecordingIdentity
+	identity domain.ResolvedRecording
 	err      error
 	queries  []music.RecordingIdentity
 }
 
-func (r *stubResolver) Resolve(_ context.Context, q music.RecordingIdentity) (domain.RecordingIdentity, error) {
+func (r *stubResolver) Resolve(_ context.Context, q music.RecordingIdentity) (domain.ResolvedRecording, error) {
 	r.queries = append(r.queries, q)
 	return r.identity, r.err
 }
@@ -355,11 +355,11 @@ func (r *stubResolver) Resolve(_ context.Context, q music.RecordingIdentity) (do
 func TestResolveIdentity_NeverWritesTheMBLengthIntoTheTrack(t *testing.T) {
 	tests := []struct {
 		name     string
-		identity domain.RecordingIdentity
+		identity domain.ResolvedRecording
 		want     float64
 	}{
-		{"a trusted MB length is the expected length", domain.RecordingIdentity{Duration: 181, ISRC: "USUM71922973"}, 181},
-		{"a doubted MB length is never the expected length", domain.RecordingIdentity{Duration: 181, ISRC: "USUM71922973", ReferenceDoubted: true}, 0},
+		{"a trusted MB length is the expected length", domain.ResolvedRecording{Duration: 181, ISRC: "USUM71922973"}, 181},
+		{"a doubted MB length is never the expected length", domain.ResolvedRecording{Duration: 181, ISRC: "USUM71922973", ReferenceDoubted: true}, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -382,7 +382,7 @@ func TestResolveIdentity_NeverWritesTheMBLengthIntoTheTrack(t *testing.T) {
 }
 
 func TestResolveIdentity_NeverOverwritesSavedDuration(t *testing.T) {
-	resolver := &stubResolver{identity: domain.RecordingIdentity{Duration: 999}}
+	resolver := &stubResolver{identity: domain.ResolvedRecording{Duration: 999}}
 	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "T", Artist: "A", CatalogDuration: 200}}
 
 	service.ResolveIdentity(context.Background(), resolver, ac)
@@ -920,7 +920,7 @@ func retryOnALength(t *testing.T, prior []domain.PriorRejection, urls ...string)
 	store := memory.NewRejectionRepo(time.Now)
 	store.Seed(track.ID, prior...)
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), newFakeAudioStore(),
-		withServiceRejections(store), withServiceResolver(&stubResolver{identity: domain.RecordingIdentity{MBID: runMBID}}))
+		withServiceRejections(store), withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: runMBID}}))
 	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 	return searcher, store
 }
@@ -979,7 +979,7 @@ func TestExecute_RecordsTheBasisWithEachLastingRejection(t *testing.T) {
 	searcher := &fakeAudioSearcher{searchResults: []domain.AudioCandidate{namedCandidate(otherURL)}, downloadPath: audio}
 	store := memory.NewRejectionRepo(time.Now)
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), newFakeAudioStore(),
-		withServiceRejections(store), withServiceProber(&queueProber{durations: []float64{30}}), withServiceResolver(&stubResolver{identity: domain.RecordingIdentity{MBID: runMBID}}))
+		withServiceRejections(store), withServiceProber(&queueProber{durations: []float64{30}}), withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: runMBID}}))
 
 	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
@@ -1140,7 +1140,7 @@ func acquireUnknownTopicIn(t *testing.T, ctx context.Context, opts ...any) (ledg
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(unknownTopicSource{}),
 		&bytesAudioStore{objects: map[string]string{}},
 		append([]any{
-			withServiceResolver(&stubResolver{identity: domain.RecordingIdentity{MBID: "mb-blinding"}}),
+			withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: "mb-blinding"}}),
 			withServiceIdentifier(&stubIdentifier{}),
 		}, opts...)...)
 	err := svc.Execute(ctx, domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
@@ -1287,7 +1287,7 @@ func TestExecuteReplace_TheStoredLengthIsNotTheTarget(t *testing.T) {
 	wrongVersion := 112.0
 	row.StoredDurationSeconds = &wrongVersion
 	ledger.Seed(row)
-	resolver := &stubResolver{identity: domain.RecordingIdentity{MBID: "e7ca1ccd-65cf-43e3-9964-ffb5a0479077", Duration: 128}}
+	resolver := &stubResolver{identity: domain.ResolvedRecording{MBID: "e7ca1ccd-65cf-43e3-9964-ffb5a0479077", Duration: 128}}
 	source := &lengthRecordingSource{}
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(source), store, withServiceResolver(resolver))
 
@@ -1517,7 +1517,7 @@ func replaceOfAnUnknownSource(t *testing.T, source *uploadsByBytesSource, identi
 	t.Helper()
 	ledger, store, userId, trackId, _ := seedReadyTrackWith(t)
 	seedUnknownSourceTrack(t, ledger, userId, trackId)
-	resolver := &stubResolver{identity: domain.RecordingIdentity{MBID: recordingMBID, Duration: 112}}
+	resolver := &stubResolver{identity: domain.ResolvedRecording{MBID: recordingMBID, Duration: 112}}
 	options := []any{withServiceResolver(resolver), withServiceIdentifier(identifier)}
 	if readerFor != nil {
 		options = append(options, withServiceStoredAudio(readerFor(store)))
@@ -1624,7 +1624,7 @@ func TestExecuteReplace_AnOutageWithOnlyTheCurrentFileLeftIsSourceUnavailableAnd
 		"the current file again": {AcoustID: "acoustid-of-the-stored-file", MBIDs: []string{recordingMBID}},
 	}}
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(outageSource(), healthy), store,
-		withServiceResolver(&stubResolver{identity: domain.RecordingIdentity{MBID: recordingMBID, Duration: 112}}),
+		withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: recordingMBID, Duration: 112}}),
 		withServiceIdentifier(identifier), withServiceStoredAudio(storedBytesReader{store: store}), withServiceRejections(rejections))
 
 	err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId})
@@ -1895,7 +1895,7 @@ func acquireLowConfidence(t *testing.T, opts ...any) (ledgerTrack, error) {
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(lowConfidenceSource{}),
 		&bytesAudioStore{objects: map[string]string{}},
 		append([]any{
-			withServiceResolver(&stubResolver{identity: domain.RecordingIdentity{MBID: "mb-blinding"}}),
+			withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: "mb-blinding"}}),
 			withServiceIdentifier(&stubIdentifier{}),
 		}, opts...)...)
 	err := svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
@@ -1917,7 +1917,7 @@ func TestExecute_AConfiguredZeroFloorIsHonoured(t *testing.T) {
 	}
 }
 
-func retryWithBasis(t *testing.T, catalogLength float64, identity domain.RecordingIdentity, prior []domain.PriorRejection, urls ...string) *fakeAudioSearcher {
+func retryWithBasis(t *testing.T, catalogLength float64, identity domain.ResolvedRecording, prior []domain.PriorRejection, urls ...string) *fakeAudioSearcher {
 	t.Helper()
 	userId := ids.NewUserId(uuid.New())
 	ledger := memory.NewLedger()
@@ -1940,7 +1940,7 @@ func retryWithBasis(t *testing.T, catalogLength float64, identity domain.Recordi
 func TestExecute_APriorRejectionJudgedOnTheResolvedLengthIsSkippedWhenTheTrackHasNoCatalogLength(t *testing.T) {
 	prior := priorRejectionOn(drmURL, &domain.RejectionBasis{ExpectedSeconds: 200, ReferenceMBID: runMBID})
 
-	searcher := retryWithBasis(t, 0, domain.RecordingIdentity{MBID: runMBID, Duration: 200}, prior, drmURL, otherURL)
+	searcher := retryWithBasis(t, 0, domain.ResolvedRecording{MBID: runMBID, Duration: 200}, prior, drmURL, otherURL)
 
 	if len(searcher.downloadURLs) != 1 || searcher.downloadURLs[0] != otherURL {
 		t.Errorf("download attempts = %v, want only %q: the run resolved 200s and %s, the same basis the rejection was judged on", searcher.downloadURLs, otherURL, runMBID)
@@ -1950,7 +1950,7 @@ func TestExecute_APriorRejectionJudgedOnTheResolvedLengthIsSkippedWhenTheTrackHa
 func TestExecute_APriorRejectionJudgedWithNoLengthIsRetriedOnceTheCatalogLengthIsKnown(t *testing.T) {
 	prior := priorRejectionOn(drmURL, &domain.RejectionBasis{ExpectedSeconds: 0, ReferenceMBID: runMBID})
 
-	searcher := retryWithBasis(t, 200, domain.RecordingIdentity{MBID: runMBID}, prior, drmURL, otherURL)
+	searcher := retryWithBasis(t, 200, domain.ResolvedRecording{MBID: runMBID}, prior, drmURL, otherURL)
 
 	if !slices.Contains(searcher.downloadURLs, drmURL) {
 		t.Errorf("download attempts = %v, want %q retried: it was judged with no expected length, the run now expects 200s", searcher.downloadURLs, drmURL)
@@ -1960,7 +1960,7 @@ func TestExecute_APriorRejectionJudgedWithNoLengthIsRetriedOnceTheCatalogLengthI
 func TestExecute_APriorRejectionJudgedOnALengthIsRetriedWhenTheRunHasNoLength(t *testing.T) {
 	prior := priorRejectionOn(drmURL, &domain.RejectionBasis{ExpectedSeconds: 200, ReferenceMBID: runMBID})
 
-	searcher := retryWithBasis(t, 0, domain.RecordingIdentity{MBID: runMBID}, prior, drmURL, otherURL)
+	searcher := retryWithBasis(t, 0, domain.ResolvedRecording{MBID: runMBID}, prior, drmURL, otherURL)
 
 	if !slices.Contains(searcher.downloadURLs, drmURL) {
 		t.Errorf("download attempts = %v, want %q retried: it was judged on 200s, the run knows no length", searcher.downloadURLs, drmURL)
@@ -1970,7 +1970,7 @@ func TestExecute_APriorRejectionJudgedOnALengthIsRetriedWhenTheRunHasNoLength(t 
 func TestExecute_APriorRejectionJudgedWithNoMBIDIsRetriedOnceTheMBIDIsKnown(t *testing.T) {
 	prior := priorRejectionOn(drmURL, &domain.RejectionBasis{ExpectedSeconds: 200, ReferenceMBID: ""})
 
-	searcher := retryWithBasis(t, 200, domain.RecordingIdentity{MBID: runMBID}, prior, drmURL, otherURL)
+	searcher := retryWithBasis(t, 200, domain.ResolvedRecording{MBID: runMBID}, prior, drmURL, otherURL)
 
 	if !slices.Contains(searcher.downloadURLs, drmURL) {
 		t.Errorf("download attempts = %v, want %q retried: it was judged with no reference MBID, the run now has %s", searcher.downloadURLs, drmURL, runMBID)
@@ -1980,7 +1980,7 @@ func TestExecute_APriorRejectionJudgedWithNoMBIDIsRetriedOnceTheMBIDIsKnown(t *t
 func TestExecute_APriorRejectionJudgedOnAnMBIDIsRetriedWhenTheRunResolvesNone(t *testing.T) {
 	prior := priorRejectionOn(drmURL, &domain.RejectionBasis{ExpectedSeconds: 200, ReferenceMBID: runMBID})
 
-	searcher := retryWithBasis(t, 200, domain.RecordingIdentity{}, prior, drmURL, otherURL)
+	searcher := retryWithBasis(t, 200, domain.ResolvedRecording{}, prior, drmURL, otherURL)
 
 	if !slices.Contains(searcher.downloadURLs, drmURL) {
 		t.Errorf("download attempts = %v, want %q retried: it was judged against %s, the run resolved no MBID", searcher.downloadURLs, drmURL, runMBID)
@@ -2002,7 +2002,7 @@ func TestExecute_APriorRejectionAppliesOnlyWhileTheLengthIsWithinTheAuthoritativ
 		t.Run(tc.name, func(t *testing.T) {
 			prior := priorRejectionOn(drmURL, &domain.RejectionBasis{ExpectedSeconds: tc.recorded, ReferenceMBID: runMBID})
 
-			searcher := retryWithBasis(t, 200, domain.RecordingIdentity{MBID: runMBID}, prior, drmURL, otherURL)
+			searcher := retryWithBasis(t, 200, domain.ResolvedRecording{MBID: runMBID}, prior, drmURL, otherURL)
 
 			if got := slices.Contains(searcher.downloadURLs, drmURL); got == tc.skipped {
 				t.Errorf("recorded %vs vs run 200s: %q downloaded = %v, want %v (attempts %v)", tc.recorded, drmURL, got, !tc.skipped, searcher.downloadURLs)
@@ -2017,7 +2017,7 @@ func TestExecute_AStaleRejectionDoesNotReviveASourceRejectedOnTheSameBasis(t *te
 		{SourceKey: domain.SourceKey(otherURL), Basis: &domain.RejectionBasis{ExpectedSeconds: 150, ReferenceMBID: runMBID}},
 	}
 
-	searcher := retryWithBasis(t, 200, domain.RecordingIdentity{MBID: runMBID}, prior, drmURL, otherURL)
+	searcher := retryWithBasis(t, 200, domain.ResolvedRecording{MBID: runMBID}, prior, drmURL, otherURL)
 
 	if len(searcher.downloadURLs) != 1 || searcher.downloadURLs[0] != otherURL {
 		t.Errorf("download attempts = %v, want only %q: its rejection is stale so not every candidate was skipped", searcher.downloadURLs, otherURL)
@@ -2043,7 +2043,7 @@ func TestExecuteReplace_RetriesAPriorRejectionJudgedOnAnotherLength(t *testing.T
 	rejections := memory.NewRejectionRepo(time.Now)
 	rejections.Seed(track.ID, priorRejectionOn(drmURL, &domain.RejectionBasis{ExpectedSeconds: 150, ReferenceMBID: runMBID})...)
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), store,
-		withServiceRejections(rejections), withServiceResolver(&stubResolver{identity: domain.RecordingIdentity{MBID: runMBID}}))
+		withServiceRejections(rejections), withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: runMBID}}))
 
 	_ = svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
@@ -2355,7 +2355,7 @@ func TestReplaceGated_AMuxedFallbackIsSwappedForTheAudioOnlyStreamOfTheSameSourc
 	book, store, userId, trackId, originalRef := seedReadyTrackWith(t)
 	ledger := &completionRecordingLedger{LibraryTracks: book}
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(audioOnlyOfTheStoredSource{}), store,
-		withServiceResolver(&stubResolver{identity: domain.RecordingIdentity{MBID: "mb-blinding", MBIDs: []string{"mb-blinding"}}}),
+		withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: "mb-blinding", MBIDs: []string{"mb-blinding"}}}),
 		withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(domain.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}),
 	)
 	track, err := ledger.Get(context.Background(), trackId, userId)
@@ -2409,7 +2409,7 @@ func TestReplaceGated_AFileThatFitsTheCatalogLengthReplacesAStoredEditAtTheSameG
 	ledger := &completionRecordingLedger{LibraryTracks: book}
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(fullLengthAlbumCut{}), store,
 		withServiceProber(&queueProber{durations: []float64{285, 285, 285}}),
-		withServiceResolver(&stubResolver{identity: domain.RecordingIdentity{MBID: "mb-blinding", MBIDs: []string{"mb-blinding"}}}),
+		withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: "mb-blinding", MBIDs: []string{"mb-blinding"}}}),
 		withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(domain.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}),
 	)
 	track, err := ledger.Get(context.Background(), trackId, userId)
@@ -2445,7 +2445,7 @@ func TestReplaceGated_ASameGradeFileIsRefusedWhenTheLengthRescueDoesNotHold(t *t
 			book, store, userId, trackId, originalRef := seedReadyTrackWith(t)
 			ledger := &completionRecordingLedger{LibraryTracks: book}
 			svc := newTestAcquireService(ledger, service.NewSourceRegistry(fullLengthAlbumCut{}), store,
-				withServiceResolver(&stubResolver{identity: domain.RecordingIdentity{MBID: "mb-blinding", MBIDs: []string{"mb-blinding"}}}),
+				withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: "mb-blinding", MBIDs: []string{"mb-blinding"}}}),
 				withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(domain.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}),
 				withServiceProber(&queueProber{durations: []float64{285, 285, 285}}),
 			)
@@ -2504,8 +2504,8 @@ func findsGoldenRerecording() *stubRerecordingFinder {
 
 type pinnedRecordingResolver struct{}
 
-func (pinnedRecordingResolver) Resolve(_ context.Context, q music.RecordingIdentity) (domain.RecordingIdentity, error) {
-	return domain.RecordingIdentity{MBID: q.RecordingMBID, MBIDs: []string{q.RecordingMBID}}, nil
+func (pinnedRecordingResolver) Resolve(_ context.Context, q music.RecordingIdentity) (domain.ResolvedRecording, error) {
+	return domain.ResolvedRecording{MBID: q.RecordingMBID, MBIDs: []string{q.RecordingMBID}}, nil
 }
 
 type itsOnlyLoveSources struct {

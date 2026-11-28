@@ -149,6 +149,46 @@ func TestGetMapsFieldsAndReportsAMissingTrackAsErrTrackNotFound(t *testing.T) {
 	}
 }
 
+func TestGet_CarriesEveryFactOfTheTrackThatTheSnapshotHolds(t *testing.T) {
+	id := librarytest.NewTrackId()
+	userId := ids.NewUserId(uuid.New())
+	mbid, explicit := "5b11f4ce-a62d-471e-81fc-a69a8278c7da", true
+	catalogLength, storedLength := 226.0, 224.5
+	isrc, year, number := "USRC17607839", 1997, 7
+	albumArtist, genre, audioRef, sourceURL := "Bran Van 3000", "Trip hop", "ref-1", "https://example.test/a"
+	evidence := json.RawMessage(`{"k":1}`)
+	sources := []librarydoor.CatalogSource{{Provider: "deezer", ExternalID: "42", URL: "https://deezer.example/42"}}
+	track := librarytest.RestoreTrack(librarytest.TrackSnapshot{
+		ID: id, UserId: userId, Title: "Drinking in L.A.", Artist: "Bran Van 3000", Album: "Glee",
+		DurationSeconds: &storedLength, CatalogDurationSeconds: &catalogLength, CatalogMBID: &mbid, CatalogExplicit: &explicit,
+		CatalogSources: sources, ISRC: &isrc, Year: &year, TrackNumber: &number, AlbumArtist: &albumArtist, Genre: &genre,
+		AudioRef: &audioRef, AudioSourceURL: &sourceURL, EvidenceJSON: evidence,
+		DownloadStatus: librarydoor.AcquisitionReady, Version: 9,
+	})
+
+	got, err := downloadfromlibrary.NewLibraryTracks(newFakeStore(track), time.Now, ids.Real).Get(context.Background(), id, userId)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+
+	want := &download.TrackSnapshot{
+		ID: id, UserId: userId, Title: "Drinking in L.A.", Artist: "Bran Van 3000", Album: "Glee",
+		CatalogDurationSeconds: &catalogLength, CatalogMBID: &mbid, CatalogExplicit: &explicit,
+		CatalogSources: []download.CatalogSource{{Provider: "deezer", ExternalID: "42", URL: "https://deezer.example/42"}},
+		ISRC:           &isrc, Year: &year, TrackNumber: &number, AlbumArtist: &albumArtist, Genre: &genre,
+		AudioRef: &audioRef, AudioSourceURL: &sourceURL, StoredDurationSeconds: &storedLength, Evidence: evidence,
+		Status: download.TrackReady, Streamable: true, Version: 9,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("snapshot =\n  %+v\nwant\n  %+v", got, want)
+	}
+	for i := 0; i < reflect.TypeOf(*want).NumField(); i++ {
+		if name := reflect.TypeOf(*want).Field(i).Name; name != "RejectedSourceKeys" && reflect.ValueOf(*want).Field(i).IsZero() {
+			t.Errorf("the test leaves %s empty, so it cannot show the field arrives", name)
+		}
+	}
+}
+
 func TestGetMapsEveryLibraryDownloadStatus(t *testing.T) {
 	want := map[librarydoor.DownloadStatus]download.TrackStatus{
 		librarydoor.AcquisitionPending: download.TrackPending,

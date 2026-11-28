@@ -28,7 +28,7 @@ func ResolveIdentity(ctx context.Context, recordings ports.RecordingResolver, ac
 	ac.Identity = identity
 }
 
-func withCatalogPin(identity domain.RecordingIdentity, pin string) domain.RecordingIdentity {
+func withCatalogPin(identity domain.ResolvedRecording, pin string) domain.ResolvedRecording {
 	if pin == "" || identity.MBID != "" {
 		return identity
 	}

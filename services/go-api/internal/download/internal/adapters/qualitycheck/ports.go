@@ -292,10 +292,10 @@ func (p *casePorts) CopyStored(_ context.Context, _, dir string) (string, error)
 	return path, nil
 }
 
-type copiedIdentity domain.RecordingIdentity
+type copiedIdentity domain.ResolvedRecording
 
-func (c copiedIdentity) Resolve(context.Context, music.RecordingIdentity) (domain.RecordingIdentity, error) {
-	return domain.RecordingIdentity(c), nil
+func (c copiedIdentity) Resolve(context.Context, music.RecordingIdentity) (domain.ResolvedRecording, error) {
+	return domain.ResolvedRecording(c), nil
 }
 
 func (p *casePorts) Exists(_ context.Context, _ string) (bool, error) { return false, nil }

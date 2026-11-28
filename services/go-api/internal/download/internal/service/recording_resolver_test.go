@@ -612,7 +612,7 @@ func TestResolve_AnotherVersionIsNotTheSavedSong(t *testing.T) {
 	acoustic := music.RecordingIdentity{Title: "Take On Me (2017 Acoustic)", Artist: "a-ha", ISRC: "DEUM71724939", RecordingMBID: "acoustic-mbid"}
 	studio := music.RecordingIdentity{Title: "Take on Me", Artist: "a-ha", ISRC: "USWB19901214", RecordingMBID: "studio-mbid"}
 	takeOnMe := music.RecordingIdentity{Title: "Take on Me", Artist: "a-ha"}
-	resolve := func(results ...music.RecordingIdentity) domain.RecordingIdentity {
+	resolve := func(results ...music.RecordingIdentity) domain.ResolvedRecording {
 		t.Helper()
 		identity, err := newResolver(t, stubSearcher{results: results}, lookups{}).Resolve(context.Background(), takeOnMe)
 		if err != nil {

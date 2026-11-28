@@ -8,7 +8,7 @@ import (
 type ProofFacts struct {
 	CatalogISRC string
 	CatalogMBID string
-	Identity    domain.RecordingIdentity
+	Identity    domain.ResolvedRecording
 	HardVerdict bool
 	Surviving   []domain.LinkedRecording
 }

@@ -67,19 +67,19 @@ func (r *MusicBrainzResolver) RecordingByMBID(ctx context.Context, mbid string) 
 	return r.lookup.RecordingByMBID(ctx, mbid)
 }
 
-func (r *MusicBrainzResolver) Resolve(ctx context.Context, q music.RecordingIdentity) (domain.RecordingIdentity, error) {
+func (r *MusicBrainzResolver) Resolve(ctx context.Context, q music.RecordingIdentity) (domain.ResolvedRecording, error) {
 	if q.RecordingMBID != "" {
 		return r.resolvePinned(ctx, q), nil
 	}
 	identity, err := r.resolveFromSearch(ctx, q)
 	anchored := r.anchorToISRC(ctx, q, identity)
 	if err != nil && anchored.MBID == "" {
-		return domain.RecordingIdentity{}, err
+		return domain.ResolvedRecording{}, err
 	}
 	return anchored, nil
 }
 
-func (r *MusicBrainzResolver) resolvePinned(ctx context.Context, q music.RecordingIdentity) domain.RecordingIdentity {
+func (r *MusicBrainzResolver) resolvePinned(ctx context.Context, q music.RecordingIdentity) domain.ResolvedRecording {
 	identity := r.pinnedIdentity(ctx, q.RecordingMBID)
 	searched, err := r.resolveFromSearch(ctx, q)
 	if err != nil {
@@ -96,8 +96,8 @@ func (r *MusicBrainzResolver) resolvePinned(ctx context.Context, q music.Recordi
 	return identity
 }
 
-func (r *MusicBrainzResolver) pinnedIdentity(ctx context.Context, pin string) domain.RecordingIdentity {
-	identity := domain.RecordingIdentity{MBID: pin, MBIDs: []string{pin}}
+func (r *MusicBrainzResolver) pinnedIdentity(ctx context.Context, pin string) domain.ResolvedRecording {
+	identity := domain.ResolvedRecording{MBID: pin, MBIDs: []string{pin}}
 	facts, found := r.pinnedFacts(ctx, pin)
 	if !found {
 		return identity
@@ -122,7 +122,7 @@ func (r *MusicBrainzResolver) pinnedFacts(ctx context.Context, pin string) (doma
 	return facts, found
 }
 
-func (r *MusicBrainzResolver) anchorToISRC(ctx context.Context, q music.RecordingIdentity, identity domain.RecordingIdentity) domain.RecordingIdentity {
+func (r *MusicBrainzResolver) anchorToISRC(ctx context.Context, q music.RecordingIdentity, identity domain.ResolvedRecording) domain.ResolvedRecording {
 	lengthDisagrees := durationDisagrees(q.DurationSeconds, identity.Duration)
 	identity.ReferenceDoubted = lengthDisagrees
 	recordings := r.isrcRecordings(ctx, q.ISRC)
@@ -141,7 +141,7 @@ func (r *MusicBrainzResolver) anchorToISRC(ctx context.Context, q music.Recordin
 	return withReferenceSet(identity, identity.MBID, recordings)
 }
 
-func (r *MusicBrainzResolver) anchorToMismatchedISRC(ctx context.Context, q music.RecordingIdentity, identity domain.RecordingIdentity, recordings []domain.ISRCRecording) domain.RecordingIdentity {
+func (r *MusicBrainzResolver) anchorToMismatchedISRC(ctx context.Context, q music.RecordingIdentity, identity domain.ResolvedRecording, recordings []domain.ISRCRecording) domain.ResolvedRecording {
 	identity.ReferenceDoubted = identity.ReferenceDoubted || identity.MBID != ""
 
 	chosen, ok := closestRecording(recordings, expectedLength(q.DurationSeconds, identity.Duration))
@@ -173,7 +173,7 @@ func logAnchoredToISRC(ctx context.Context, isrc, searchMBID, isrcMBID string) {
 	}
 }
 
-func withReferenceSet(identity domain.RecordingIdentity, mbid string, recordings []domain.ISRCRecording) domain.RecordingIdentity {
+func withReferenceSet(identity domain.ResolvedRecording, mbid string, recordings []domain.ISRCRecording) domain.ResolvedRecording {
 	identity.MBIDs = referenceSet(mbid, recordings)
 	return identity
 }
@@ -221,7 +221,7 @@ func (r *MusicBrainzResolver) isrcRecordings(ctx context.Context, isrc string) [
 	return recordings
 }
 
-func adoptRecording(identity domain.RecordingIdentity, isrc string, chosen domain.ISRCRecording) domain.RecordingIdentity {
+func adoptRecording(identity domain.ResolvedRecording, isrc string, chosen domain.ISRCRecording) domain.ResolvedRecording {
 	identity.MBID = chosen.MBID
 	if identity.ISRC == "" {
 		identity.ISRC = isrc
@@ -252,17 +252,17 @@ func closestRecording(recordings []domain.ISRCRecording, want float64) (domain.I
 	return best, best.MBID != ""
 }
 
-func (r *MusicBrainzResolver) resolveFromSearch(ctx context.Context, q music.RecordingIdentity) (domain.RecordingIdentity, error) {
+func (r *MusicBrainzResolver) resolveFromSearch(ctx context.Context, q music.RecordingIdentity) (domain.ResolvedRecording, error) {
 	if q.Title == "" || q.Artist == "" {
-		return domain.RecordingIdentity{}, nil
+		return domain.ResolvedRecording{}, nil
 	}
 	results, err := r.searchTracks(ctx, q)
 	if err != nil || len(results) == 0 {
-		return domain.RecordingIdentity{}, err
+		return domain.ResolvedRecording{}, err
 	}
 	best, ok := pickRecording(results, q)
 	if !ok {
-		return domain.RecordingIdentity{}, nil
+		return domain.ResolvedRecording{}, nil
 	}
 	return toIdentity(best), nil
 }
@@ -327,8 +327,8 @@ func agreement(res, q music.RecordingIdentity) int {
 	return score
 }
 
-func toIdentity(res music.RecordingIdentity) domain.RecordingIdentity {
-	identity := domain.RecordingIdentity{
+func toIdentity(res music.RecordingIdentity) domain.ResolvedRecording {
+	identity := domain.ResolvedRecording{
 		ISRC:     res.ISRC,
 		MBID:     res.RecordingMBID,
 		Duration: res.DurationSeconds,

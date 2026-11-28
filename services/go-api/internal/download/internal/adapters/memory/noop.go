@@ -99,6 +99,6 @@ type noopRecordingResolver struct{}
 
 func NoopRecordingResolver() ports.RecordingResolver { return noopRecordingResolver{} }
 
-func (noopRecordingResolver) Resolve(context.Context, music.RecordingIdentity) (domain.RecordingIdentity, error) {
-	return domain.RecordingIdentity{}, nil
+func (noopRecordingResolver) Resolve(context.Context, music.RecordingIdentity) (domain.ResolvedRecording, error) {
+	return domain.ResolvedRecording{}, nil
 }

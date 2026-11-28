@@ -10,18 +10,18 @@ import (
 )
 
 type resolver struct {
-	identity domain.RecordingIdentity
+	identity domain.ResolvedRecording
 	err      error
 	queries  []music.RecordingIdentity
 }
 
-func (r *resolver) Resolve(_ context.Context, q music.RecordingIdentity) (domain.RecordingIdentity, error) {
+func (r *resolver) Resolve(_ context.Context, q music.RecordingIdentity) (domain.ResolvedRecording, error) {
 	r.queries = append(r.queries, q)
 	return r.identity, r.err
 }
 
 func resolvedTo(mbid string) *resolver {
-	return &resolver{identity: domain.RecordingIdentity{MBID: mbid, MBIDs: []string{mbid}}}
+	return &resolver{identity: domain.ResolvedRecording{MBID: mbid, MBIDs: []string{mbid}}}
 }
 
 type identifier struct {
