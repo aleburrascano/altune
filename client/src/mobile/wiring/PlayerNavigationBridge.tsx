@@ -38,7 +38,7 @@ export function PlayerNavigationBridge({
   const navigation = useMemo(() => playerNavigationOver(router), [router]);
   return (
     <PlayerProvider native={trackPlayerPlayback} navigation={navigation} stores={stores}>
-      {children}{' '}
+      {children}
     </PlayerProvider>
   );
 }
