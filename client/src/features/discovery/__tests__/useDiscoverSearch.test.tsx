@@ -9,16 +9,17 @@ import {
   MAX_SEARCH_OFFSET,
   MAX_SEARCH_PAGES,
   SEARCH_PAGE_SIZE,
-  setSearchState,
-  useDebouncedSearch,
-  useDiscoverSearch,
-  DiscoverPortProvider,
-  httpDiscoverPort,
-} from '@features/discovery';
+} from '@features/discovery/core/searchPaging';
+import { useDebouncedSearch } from '@features/discovery/view/useDebouncedSearch';
+import { useDiscoverSearch } from '@features/discovery/view/useDiscoverSearch';
+import { TestDiscovery, memorySearchState } from '@features/discovery/__tests__/fakes';
+import { httpDiscoverPort } from '@features/discovery/adapters/http/discoveryHttp';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
 import { signInTestUser } from '@testing/signInTestUser';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
+
+const searchState = memorySearchState();
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 
 const SEARCH = 'GET /v1/discovery/search';
@@ -69,7 +70,9 @@ let queryClient: QueryClient;
 function wrapper({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
-      <DiscoverPortProvider port={httpDiscoverPort}>{children}</DiscoverPortProvider>
+      <TestDiscovery discover={httpDiscoverPort} searchState={searchState}>
+        {children}
+      </TestDiscovery>
     </QueryClientProvider>
   );
 }
@@ -525,7 +528,7 @@ describe('re-typing the submitted query does not re-send the search', () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
-    setSearchState('', '');
+    searchState.set('', '');
     __http.reset();
     __http.reply(SEARCH, { json: page() });
   });

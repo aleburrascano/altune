@@ -4,7 +4,7 @@ import {
   isSearchableQuery,
   normalizeQuery,
   sliceCodePoints,
-} from '@features/discovery';
+} from '@features/discovery/core/searchPaging';
 
 const MIN_QUERY_LENGTH = 2;
 

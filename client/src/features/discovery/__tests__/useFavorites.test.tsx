@@ -2,11 +2,12 @@ import React from 'react';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
 
-import { useFavorites, FavoritesPortProvider } from '@features/discovery';
+import { useFavorites } from '@features/discovery/view/useFavorites';
+import { TestDiscovery } from '@features/discovery/__tests__/fakes';
 import { createMemoryFavoritesPort } from '@testing/fakes/discovery/inMemoryFavoritesPort';
-import type { FavoritesResponse, FavoriteTarget } from '@shared/apiClient';
+import type { FavoritesResponse, FavoriteTarget } from '@features/discovery/core/favorites';
 import { asFavoriteKey } from '@shared/catalog';
-import type { FavoritesPort } from '@features/discovery';
+import type { FavoritesPort } from '@features/discovery/ports/ports';
 import { discoveryKeys } from '@shared/query';
 import { runSignOutCleanups } from '@shared/session';
 import { ObservedQueryClient } from '@testing/observedQueryClient';
@@ -55,7 +56,7 @@ function wrapperFor(queryClient: QueryClient) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>
-        <FavoritesPortProvider port={port}>{children}</FavoritesPortProvider>
+        <TestDiscovery favorites={port}>{children}</TestDiscovery>
       </QueryClientProvider>
     );
   };

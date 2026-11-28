@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import { TopResultCard } from '@features/discovery';
+import { TopResultCard } from '@features/discovery/view/TopResultCard';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
 import { darkTheme } from '@shared/ui';
 

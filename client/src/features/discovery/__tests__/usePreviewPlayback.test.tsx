@@ -7,7 +7,7 @@ import { PlaybackContext } from '@shared/playback';
 import type { PlaybackContextValue } from '@shared/playback';
 import { makeIdlePlayback } from '@testing/factories';
 
-import { usePreviewPlayback } from '@features/discovery';
+import { usePreviewPlayback } from '@features/discovery/view/usePreviewPlayback';
 
 const PREVIEW_URL = 'https://cdn.example/preview.mp3';
 

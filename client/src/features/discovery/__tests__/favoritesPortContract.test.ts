@@ -1,9 +1,9 @@
-import type { Favorite, FavoriteRef } from '@shared/apiClient';
+import type { Favorite, FavoriteRef } from '@features/discovery/core/favorites';
 import { asFavoriteKey } from '@shared/catalog';
 import { signInTestUser } from '@testing/signInTestUser';
-import { httpFavoritesPort } from '@features/discovery';
+import { httpFavoritesPort } from '@features/discovery/adapters/http/discoveryHttp';
 import { createMemoryFavoritesPort } from '@testing/fakes/discovery/inMemoryFavoritesPort';
-import type { FavoritesPort } from '@features/discovery';
+import type { FavoritesPort } from '@features/discovery/ports/ports';
 
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 

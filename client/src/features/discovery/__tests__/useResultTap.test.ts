@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
-import { useResultTap } from '@features/discovery';
+import { useResultTap } from '@features/discovery/view/useResultTap';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
 import { discoverEnv, type TestEnv } from '@features/discovery/__tests__/discoverEnv';
 import { readDetailHandoff } from '@shared/navigation';

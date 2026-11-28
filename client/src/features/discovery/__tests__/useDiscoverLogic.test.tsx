@@ -4,20 +4,18 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-li
 
 import { ApiError, NetworkError } from '@shared/failure';
 import { runSignOutCleanups } from '@shared/session';
-import {
-  useDiscoverLogic,
-  MAX_QUERY_LENGTH,
-  SEARCH_PAGE_SIZE,
-  setSearchState,
-  DiscoverBody,
-  DiscoverPortProvider,
-} from '@features/discovery';
+import { useDiscoverLogic } from '@features/discovery/view/useDiscoverLogic';
+import { MAX_QUERY_LENGTH, SEARCH_PAGE_SIZE } from '@features/discovery/core/searchPaging';
+import { DiscoverBody } from '@features/discovery/view/DiscoverBody';
+import { TestDiscovery, memorySearchState } from '@features/discovery/__tests__/fakes';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
 import { signInTestUser } from '@testing/signInTestUser';
-import type { DiscoverPort } from '@features/discovery';
+import type { DiscoverPort } from '@features/discovery/ports/ports';
 import type { DiscoverySearchResponse } from '@shared/catalog';
 import { discoverEnv, type TestEnv } from '@features/discovery/__tests__/discoverEnv';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
+
+const searchState = memorySearchState();
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -76,7 +74,9 @@ interface WrapperProps {
 function wrapper({ children }: WrapperProps) {
   return (
     <QueryClientProvider client={queryClient}>
-      <DiscoverPortProvider port={port}>{children}</DiscoverPortProvider>
+      <TestDiscovery discover={port} searchState={searchState}>
+        {children}
+      </TestDiscovery>
     </QueryClientProvider>
   );
 }
@@ -100,12 +100,12 @@ beforeEach(async () => {
   portSuggest.mockReset();
   portHistory.mockReset();
   portRecordHistory.mockReset().mockResolvedValue(undefined);
-  setSearchState('', 'rad');
+  searchState.set('', 'rad');
 });
 
 afterEach(() => {
   queryClient.clear();
-  setSearchState('', '');
+  searchState.set('', '');
   jest.useRealTimers();
 });
 
@@ -114,7 +114,7 @@ describe('useDiscoverLogic opens every query gate at the same minimum length', (
   const atMinimum = 'a'.repeat(MIN_QUERY_LENGTH);
 
   beforeEach(() => {
-    setSearchState('', '');
+    searchState.set('', '');
     portSearch.mockResolvedValue(searchResponseFixture(atMinimum));
     portSuggest.mockResolvedValue({
       suggestions: [{ text: 'radiohead', kind: 'artist', popularity: 1 }],
@@ -280,12 +280,12 @@ describe('useDiscoverLogic recovers from failures', () => {
     });
     [portSearch, portSuggest, portHistory].forEach((mock) => mock.mockReset());
     portSuggest.mockResolvedValue({ suggestions: [] });
-    setSearchState('', '');
+    searchState.set('', '');
   });
 
   afterEach(() => {
     queryClient.clear();
-    setSearchState('', '');
+    searchState.set('', '');
   });
 
   it('renders the clear-history error and records a clear_history failure when a clear is rejected', async () => {
@@ -301,7 +301,7 @@ describe('useDiscoverLogic recovers from failures', () => {
   });
 
   it('retries the next page through fetchNextPage after a failed page 2', async () => {
-    setSearchState('radiohead', 'radiohead');
+    searchState.set('radiohead', 'radiohead');
     portHistory.mockResolvedValue({ items: [] });
     portSearch
       .mockResolvedValueOnce(page(0))
@@ -345,7 +345,7 @@ describe('useDiscoverLogic history invalidation', () => {
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    setSearchState('radiohead', 'radiohead');
+    searchState.set('radiohead', 'radiohead');
     portSearch
       .mockReset()
       .mockImplementation(({ offset }: PageRequest) => Promise.resolve(page(offset)));
@@ -380,7 +380,7 @@ describe('useDiscoverLogic history tap', () => {
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    setSearchState('', '');
+    searchState.set('', '');
     portSearch.mockReset().mockResolvedValue({
       query: 'ab',
       query_norm: 'ab',
@@ -468,12 +468,12 @@ describe('useDiscoverLogic refresh failure', () => {
     });
     portSuggest.mockReset().mockResolvedValue({ suggestions: [] });
     portHistory.mockReset().mockResolvedValue({ items: [] });
-    setSearchState('radiohead', 'radiohead');
+    searchState.set('radiohead', 'radiohead');
   });
 
   afterEach(() => {
     queryClient.clear();
-    setSearchState('', '');
+    searchState.set('', '');
   });
 
   it('keeps loaded pages and flags refreshFailed when a refresh is rejected', async () => {
@@ -548,7 +548,7 @@ describe('a direct account switch with Discover still mounted', () => {
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    setSearchState('', '');
+    searchState.set('', '');
     portSearch.mockReset().mockResolvedValue(page());
     portSuggest.mockReset().mockResolvedValue({ suggestions: [] });
     portHistory.mockReset().mockResolvedValue({ items: [] });
@@ -637,7 +637,7 @@ describe('useDiscoverLogic submit and history', () => {
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    setSearchState('', '');
+    searchState.set('', '');
     portSearch
       .mockReset()
       .mockImplementation(({ q }: SearchParams) => Promise.resolve(submitPage(q)));
@@ -787,7 +787,7 @@ describe('useDiscoverLogic keeps the previous results while the next search load
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false, retryDelay: 0 }, mutations: { retry: false } },
     });
-    setSearchState('', '');
+    searchState.set('', '');
     portSearch
       .mockReset()
       .mockImplementation(({ q }: SearchParams) => Promise.resolve(submitPage(q)));
@@ -891,7 +891,7 @@ describe('useDiscoverLogic asks for suggestions only while they can be shown', (
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    setSearchState('', '');
+    searchState.set('', '');
     portSearch
       .mockReset()
       .mockImplementation(({ q }: SearchParams) => Promise.resolve(submitPage(q)));

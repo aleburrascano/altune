@@ -7,12 +7,14 @@ import { transientRetryOptions } from '@shared/query';
 import {
   useAutocompleteSuggestions,
   useSuggestionVisibility,
-  DiscoverPortProvider,
-  httpDiscoverPort,
-} from '@features/discovery';
+} from '@features/discovery/view/useSuggestions';
+import { TestDiscovery, memorySearchState } from '@features/discovery/__tests__/fakes';
+import { httpDiscoverPort } from '@features/discovery/adapters/http/discoveryHttp';
 import { signInTestUser } from '@testing/signInTestUser';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
+
+const searchState = memorySearchState();
 const { __http } = require('@testing/doubles/fetch.js');
 
 const SUGGEST = 'GET /v1/discovery/suggest';
@@ -44,7 +46,9 @@ let queryClient: QueryClient;
 function wrapper({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
-      <DiscoverPortProvider port={httpDiscoverPort}>{children}</DiscoverPortProvider>
+      <TestDiscovery discover={httpDiscoverPort} searchState={searchState}>
+        {children}
+      </TestDiscovery>
     </QueryClientProvider>
   );
 }

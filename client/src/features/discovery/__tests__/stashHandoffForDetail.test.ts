@@ -1,7 +1,7 @@
 import { readDetailHandoff } from '@shared/navigation';
 import { runSignOutCleanups } from '@shared/session';
 
-import { stashHandoffForDetail } from '@features/discovery';
+import { stashHandoffForDetail } from '@features/discovery/core/stashHandoffForDetail';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
 beforeEach(() => {
   runSignOutCleanups();

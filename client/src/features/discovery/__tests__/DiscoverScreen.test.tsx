@@ -5,8 +5,9 @@ import { asTrackId } from '@shared/catalog';
 import { PlaybackContext } from '@shared/playback';
 import type { PlaybackContextValue } from '@shared/playback';
 import { makeIdlePlayback } from '@testing/factories';
-import { DiscoverPortProvider, DiscoverScreen } from '@features/discovery';
-import type { DiscoverPort } from '@features/discovery';
+import { TestDiscovery } from '@features/discovery/__tests__/fakes';
+import { DiscoverScreen } from '@features/discovery/view/DiscoverScreen';
+import type { DiscoverPort } from '@features/discovery/ports/ports';
 import { discoverEnv } from '@features/discovery/__tests__/discoverEnv';
 
 const port: DiscoverPort = {
@@ -35,9 +36,9 @@ function renderDiscover(env: ReturnType<typeof discoverEnv>['env']): ReactElemen
   return (
     <QueryClientProvider client={queryClient}>
       <PlaybackContext.Provider value={playbackFixture()}>
-        <DiscoverPortProvider port={port}>
+        <TestDiscovery discover={port}>
           <DiscoverScreen {...env} />
-        </DiscoverPortProvider>
+        </TestDiscovery>
       </PlaybackContext.Provider>
     </QueryClientProvider>
   );

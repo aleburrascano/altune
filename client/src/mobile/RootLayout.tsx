@@ -36,7 +36,7 @@ import {
   nativeLinkEvents,
   startAppAuthDeepLinks,
 } from '@features/signIn';
-import { registerSearchStateSignOutReset } from '@features/discovery';
+import { createSearchStateStore } from '@features/discovery';
 import {
   createAppTelemetry,
   followSignedInUser,
@@ -90,6 +90,7 @@ provideOfflinePort(httpOfflinePort);
 
 const attemptLockout = createAttemptLockoutStore();
 const recoveryUnlock = createRecoveryUnlockStore(onSignOut);
+const searchState = createSearchStateStore(onSignOut);
 const signInHealth = createSignInHealth();
 const authIntents = createAuthIntents({
   recovery: recoveryUnlock,
@@ -104,8 +105,6 @@ function artworkPlaceholderUri(): string {
 
 installArtworkPlaceholder(artworkPlaceholderUri);
 startPlaybackService();
-
-registerSearchStateSignOutReset();
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -194,7 +193,7 @@ export default function RootLayout() {
           intents={authIntents}
           health={signInHealth}
         >
-          <FeaturePorts ports={httpFeaturePorts}>
+          <FeaturePorts ports={httpFeaturePorts} searchState={searchState}>
             <TapFeedbackProvider feedback={tapFeedback}>
               <ThemeProvider>
                 <SafeAreaProvider>

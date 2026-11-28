@@ -8,7 +8,7 @@ import { usePlaylistsPort } from '@shared/playlists';
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
 import { DetailScreen } from '@features/detail';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
-import { useDiscoverPort, useFavoritesPort } from '@features/discovery';
+import { DiscoverScreen, createSearchStateStore } from '@features/discovery';
 import { createMemoryDiscoverPort } from '@testing/fakes/discovery/inMemoryDiscoverPort';
 import { createMemoryFavoritesPort } from '@testing/fakes/discovery/inMemoryFavoritesPort';
 import { SidebarPlaylists } from '@features/library';
@@ -22,7 +22,7 @@ import { retryOptionsWithJitter } from '@testing/retryOptions';
 import { createPlaybackWrapper, idlePlayback } from '@testing/queryHarness';
 import { FeaturePorts, httpFeaturePorts, type FeaturePortSet } from '@/mobile';
 
-type HookPorts = Omit<FeaturePortSet, 'settings' | 'library' | 'detail'>;
+type HookPorts = Omit<FeaturePortSet, 'settings' | 'library' | 'detail' | 'discover' | 'favorites'>;
 
 const navigator: Navigator = {
   push: jest.fn(),
@@ -34,15 +34,18 @@ const navigator: Navigator = {
 function useEveryPort(): HookPorts {
   return {
     acquisition: useAcquisitionPort(),
-    discover: useDiscoverPort(),
-    favorites: useFavoritesPort(),
     playlists: usePlaylistsPort(),
   };
 }
 
 function providing(ports: FeaturePortSet) {
+  const searchState = createSearchStateStore(() => () => undefined);
   return function Wrapper({ children }: PropsWithChildren) {
-    return <FeaturePorts ports={ports}>{children}</FeaturePorts>;
+    return (
+      <FeaturePorts ports={ports} searchState={searchState}>
+        {children}
+      </FeaturePorts>
+    );
   };
 }
 
@@ -50,6 +53,8 @@ function withoutScreenPorts({
   settings: _settings,
   library: _library,
   detail: _detail,
+  discover: _discover,
+  favorites: _favorites,
   ...hookPorts
 }: FeaturePortSet): HookPorts {
   return hookPorts;
@@ -99,6 +104,50 @@ describe('FeaturePorts', () => {
     fireEvent.press(screen.getByTestId('settings-backfill-featured'));
 
     expect(await screen.findByText('Updated 2 of 9 tracks')).toBeTruthy();
+  });
+
+  it('hands the discover screen the discover port it was given', async () => {
+    await signInTestUser();
+    const memory = {
+      ...httpFeaturePorts,
+      discover: createMemoryDiscoverPort({ history: ['kid a'] }),
+      favorites: createMemoryFavoritesPort(),
+    };
+
+    const Ports = providing(memory);
+    render(
+      <DiscoverScreen
+        navigator={navigator}
+        useFocus={() => undefined}
+        dismissKeyboard={jest.fn()}
+      />,
+      {
+        wrapper: ({ children }: PropsWithChildren) => (
+          <QueryClientProvider client={new QueryClient()}>
+            <Ports>{children}</Ports>
+          </QueryClientProvider>
+        ),
+      },
+    );
+
+    expect(await screen.findByTestId('discover-history-row-0')).toBeTruthy();
+  });
+
+  it.each(['discover', 'favorites'])('throws for the %s port when nothing provides it', (_name) => {
+    expect(() =>
+      render(
+        <DiscoverScreen
+          navigator={navigator}
+          useFocus={() => undefined}
+          dismissKeyboard={jest.fn()}
+        />,
+        {
+          wrapper: ({ children }: PropsWithChildren) => (
+            <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+          ),
+        },
+      ),
+    ).toThrow('no discovery deps provided');
   });
 
   it('hands the library sidebar the library port it was given', async () => {
@@ -193,8 +242,6 @@ describe('FeaturePorts', () => {
 
   it.each([
     ['acquisition', useAcquisitionPort],
-    ['discover', useDiscoverPort],
-    ['favorites', useFavoritesPort],
     ['playlists', usePlaylistsPort],
   ])('throws for the %s port when nothing provides it', (name, usePort) => {
     expect(() => renderHook(() => usePort())).toThrow(`no ${name} port provided`);

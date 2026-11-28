@@ -6,17 +6,15 @@ import type { DiscoveryResult } from '@shared/catalog';
 import { ApiError } from '@shared/failure';
 
 import { signInTestUser } from '@testing/signInTestUser';
-import {
-  httpDiscoverPort,
-  useAutocompleteSuggestions,
-  useDiscoverSearch,
-  useSearchHistory,
-  DiscoverPortProvider,
-  useDiscoverPort,
-} from '@features/discovery';
+import { httpDiscoverPort } from '@features/discovery/adapters/http/discoveryHttp';
+import { useAutocompleteSuggestions } from '@features/discovery/view/useSuggestions';
+import { useDiscoverSearch } from '@features/discovery/view/useDiscoverSearch';
+import { useSearchHistory } from '@features/discovery/view/useSearchHistory';
+import { useDiscoverPort } from '@features/discovery/view/DiscoveryProvider';
+import { TestDiscovery } from '@features/discovery/__tests__/fakes';
 import { createMemoryDiscoverPort } from '@testing/fakes/discovery/inMemoryDiscoverPort';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
-import type { DiscoverPort } from '@features/discovery';
+import type { DiscoverPort } from '@features/discovery/ports/ports';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
@@ -173,7 +171,7 @@ describe('useAutocompleteSuggestions on the memory fake', () => {
       return React.createElement(
         QueryClientProvider,
         { client: queryClient },
-        DiscoverPortProvider({ port, children }),
+        React.createElement(TestDiscovery, { discover: port }, children),
       );
     }
 
@@ -197,20 +195,20 @@ function wrapperWith(port: DiscoverPort) {
     return React.createElement(
       QueryClientProvider,
       { client: queryClient },
-      DiscoverPortProvider({ port, children }),
+      React.createElement(TestDiscovery, { discover: port }, children),
     );
   };
 }
 
 describe('useDiscoverPort', () => {
   it('throws when no provider is mounted', () => {
-    expect(() => renderHook(() => useDiscoverPort())).toThrow('no discover port provided');
+    expect(() => renderHook(() => useDiscoverPort())).toThrow('no discovery deps provided');
   });
 
   it('hands back the port the provider was given', () => {
     const port = createMemoryDiscoverPort();
     function wrapper({ children }: { children: React.ReactNode }) {
-      return DiscoverPortProvider({ port, children });
+      return React.createElement(TestDiscovery, { discover: port }, children);
     }
 
     const { result } = renderHook(() => useDiscoverPort(), { wrapper });
@@ -222,10 +220,11 @@ describe('useDiscoverPort', () => {
     const outer = createMemoryDiscoverPort();
     const inner = createMemoryDiscoverPort();
     function wrapper({ children }: { children: React.ReactNode }) {
-      return DiscoverPortProvider({
-        port: outer,
-        children: DiscoverPortProvider({ port: inner, children }),
-      });
+      return React.createElement(
+        TestDiscovery,
+        { discover: outer },
+        React.createElement(TestDiscovery, { discover: inner }, children),
+      );
     }
 
     const { result } = renderHook(() => useDiscoverPort(), { wrapper });

@@ -8,10 +8,10 @@ import { runSignOutCleanups } from '@shared/session';
 import {
   useDiscoverClearSearchHistory,
   useSearchHistory,
-  DiscoverPortProvider,
-} from '@features/discovery';
+} from '@features/discovery/view/useSearchHistory';
+import { TestDiscovery } from '@features/discovery/__tests__/fakes';
 import { createMemoryDiscoverPort } from '@testing/fakes/discovery/inMemoryDiscoverPort';
-import type { DiscoverPort } from '@features/discovery';
+import type { DiscoverPort } from '@features/discovery/ports/ports';
 import { signInTestUser } from '@testing/signInTestUser';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
@@ -35,7 +35,7 @@ interface WrapperProps {
 function wrapper({ children }: WrapperProps) {
   return (
     <QueryClientProvider client={queryClient}>
-      <DiscoverPortProvider port={port}>{children}</DiscoverPortProvider>
+      <TestDiscovery discover={port}>{children}</TestDiscovery>
     </QueryClientProvider>
   );
 }
