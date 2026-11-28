@@ -4,6 +4,10 @@ import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { createMemoryDiscoverPort } from '@testing/fakes/discovery/inMemoryDiscoverPort';
 import { createMemoryFavoritesPort } from '@testing/fakes/discovery/inMemoryFavoritesPort';
 import {
+  SearchHistoryOverHttp,
+  useDiscoverClearHistoryOverHttp,
+} from '@testing/fakes/searchHistory/overHttp';
+import {
   createSearchStateStore,
   type SearchStateStore,
 } from '@features/discovery/core/searchStateStore';
@@ -26,6 +30,7 @@ export function TestDiscovery({
   favorites,
   searchState,
   unreleasedHits,
+  clearHistory,
   children,
 }: TestDiscoveryProps): ReactElement {
   const deps = useMemo<Deps>(
@@ -34,8 +39,13 @@ export function TestDiscovery({
       favorites: favorites ?? createMemoryFavoritesPort(),
       searchState: searchState ?? memorySearchState(),
       unreleasedHits: unreleasedHits ?? rendersNothing,
+      clearHistory: clearHistory ?? useDiscoverClearHistoryOverHttp,
     }),
-    [discover, favorites, searchState, unreleasedHits],
+    [discover, favorites, searchState, unreleasedHits, clearHistory],
   );
-  return <DiscoveryProvider {...deps}>{children}</DiscoveryProvider>;
+  return (
+    <SearchHistoryOverHttp>
+      <DiscoveryProvider {...deps}>{children}</DiscoveryProvider>
+    </SearchHistoryOverHttp>
+  );
 }

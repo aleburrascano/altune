@@ -5,8 +5,11 @@ import { PlaylistsPortProvider } from '@shared/playlists';
 import { DetailProvider, UnreleasedSearchHits } from '@features/detail';
 import { DiscoveryProvider, type SearchStateStore } from '@features/discovery';
 import { LibraryProvider } from '@features/library';
+import { SearchHistoryProvider } from '@features/searchHistory';
 import { SettingsProvider } from '@features/settings';
 
+import { useDiscoveryClearHistory } from '@/mobile/wiring/bridges/discoveryToSearchHistory';
+import { useSettingsClearHistory } from '@/mobile/wiring/bridges/settingsToSearchHistory';
 import type { FeaturePortSet } from '@/mobile/wiring/httpFeaturePorts';
 
 interface PortsProps {
@@ -25,6 +28,7 @@ function DiscoveryPorts({ ports, searchState, children }: FeaturePortsProps): Re
       favorites={ports.favorites}
       searchState={searchState}
       unreleasedHits={UnreleasedSearchHits}
+      clearHistory={useDiscoveryClearHistory}
     >
       {children}
     </DiscoveryProvider>
@@ -42,7 +46,9 @@ function CatalogPorts({ ports, children }: PortsProps): ReactElement {
 function SharedPorts({ ports, children }: PortsProps): ReactElement {
   return (
     <AcquisitionPortProvider port={ports.acquisition}>
-      <PlaylistsPortProvider port={ports.playlists}>{children}</PlaylistsPortProvider>
+      <PlaylistsPortProvider port={ports.playlists}>
+        <SearchHistoryProvider port={ports.searchHistory}>{children}</SearchHistoryProvider>
+      </PlaylistsPortProvider>
     </AcquisitionPortProvider>
   );
 }
@@ -50,7 +56,7 @@ function SharedPorts({ ports, children }: PortsProps): ReactElement {
 export function FeaturePorts({ ports, searchState, children }: FeaturePortsProps): ReactElement {
   return (
     <SharedPorts ports={ports}>
-      <SettingsProvider port={ports.settings}>
+      <SettingsProvider port={ports.settings} clearHistory={useSettingsClearHistory}>
         <CatalogPorts ports={ports}>
           <DiscoveryPorts ports={ports} searchState={searchState}>
             {children}

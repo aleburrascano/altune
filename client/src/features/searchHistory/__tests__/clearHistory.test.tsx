@@ -6,7 +6,9 @@ import { discoveryKeys } from '@shared/query';
 import { runSignOutCleanups } from '@shared/session';
 import { signInTestUser } from '@testing/signInTestUser';
 
-import { useClearSearchHistory } from '@shared/searchHistory';
+import { httpSearchHistoryPort } from '@features/searchHistory/adapters/http/searchHistoryHttp';
+import { SearchHistoryProvider } from '@features/searchHistory/view/SearchHistoryProvider';
+import { useClearSearchHistory } from '@features/searchHistory/view/useClearSearchHistory';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 
@@ -38,7 +40,11 @@ afterEach(() => {
 type WrapperProps = { children: React.ReactNode };
 
 function WithQueryClient({ children }: WrapperProps) {
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <SearchHistoryProvider port={httpSearchHistoryPort}>{children}</SearchHistoryProvider>
+    </QueryClientProvider>
+  );
 }
 
 function renderClear(retryOptions: Retry = { retry: false, retryDelay: 0 }) {

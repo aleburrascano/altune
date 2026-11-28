@@ -2,9 +2,8 @@ import { useQuery, useQueryClient, type UseMutationResult } from '@tanstack/reac
 import type { DiscoverySearchHistoryResponse } from '@shared/catalog';
 import { isRetryable } from '@shared/failure';
 import { discoveryKeys, refetchWithoutEvent, useAppMutation } from '@shared/query';
-import { useClearSearchHistory as useSharedClearSearchHistory } from '@shared/searchHistory';
 import { useReportQueryFailure } from '@features/discovery/view/useReportQueryFailure';
-import { useDiscoverPort } from '@features/discovery/view/DiscoveryProvider';
+import { useClearHistoryPort, useDiscoverPort } from '@features/discovery/view/DiscoveryProvider';
 
 export function useSearchHistory() {
   const port = useDiscoverPort();
@@ -39,17 +38,18 @@ function useRecordHistoryMutation(): UseMutationResult<void, Error, string, unde
   });
 }
 
+const CLEAR_RETRY_LIMIT = 5;
+
 type ClearSearchHistory = {
   clear: () => void;
   error: Error | null;
 };
 
 export function useDiscoverClearSearchHistory(): ClearSearchHistory {
-  const clearHistoryMutation = useSharedClearSearchHistory({
-    action: 'discover.clear_search_history',
-    retryOptions: { retry: (failureCount, error) => isRetryable(error) && failureCount < 5 },
+  const useClearHistory = useClearHistoryPort();
+  const { mutate, error } = useClearHistory({
+    retry: (failureCount, error) => isRetryable(error) && failureCount < CLEAR_RETRY_LIMIT,
   });
-  const { mutate, error } = clearHistoryMutation;
   useReportQueryFailure(error, 'clear_history');
 
   return { clear: () => mutate(), error: error ?? null };

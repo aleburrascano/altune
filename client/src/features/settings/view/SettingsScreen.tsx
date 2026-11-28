@@ -8,7 +8,7 @@ import { useSignOut } from '@shared/auth';
 import { offlineDownloadsSupported } from '@shared/offline';
 import type { RetryOptions } from '@features/settings/core/retryOptions';
 import { useAccountEmail } from '@features/settings/view/useAccountEmail';
-import { useSettingsClearSearchHistory } from '@features/settings/view/useSettingsClearSearchHistory';
+import { useClearHistoryPort } from '@features/settings/view/SettingsProvider';
 import { useDownloadStats, useRemoveDownloads } from '@features/settings/view/useDownloads';
 import { AppearanceCard } from '@features/settings/view/AppearanceCard';
 import { DangerZoneCard } from '@features/settings/view/DangerZoneCard';
@@ -22,7 +22,8 @@ export function SettingsScreen({ retryOptions }: SettingsScreenProps): ReactElem
   const theme = useTheme();
   const email = useAccountEmail();
   const { state: signOutState, signOut } = useSignOut();
-  const clearHistory = useSettingsClearSearchHistory(retryOptions);
+  const useClearHistory = useClearHistoryPort();
+  const clearHistory = useClearHistory(retryOptions);
   const stats = useDownloadStats();
   const downloads = useRemoveDownloads(stats);
 

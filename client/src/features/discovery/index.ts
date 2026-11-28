@@ -6,4 +6,4 @@ export {
   httpFavoritesPort,
 } from '@features/discovery/adapters/http/discoveryHttp';
 export type { SearchStateStore } from '@features/discovery/core/searchStateStore';
-export type { DiscoverPort, FavoritesPort } from '@features/discovery/ports/ports';
+export type { DiscoverPort, FavoritesPort, UseClearHistory } from '@features/discovery/ports/ports';
