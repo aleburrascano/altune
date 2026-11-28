@@ -1,5 +1,12 @@
 import { ApiError } from '@shared/failure';
-import type { ResolvedAudioUrl, LyricsResponse, QueueStateResponse } from '@shared/apiClient';
+import type {
+  ResolvedAudioUrl,
+  LyricsResponse,
+  QueueSourceRequestWire,
+  QueueSourceWire,
+  QueueStateResponse,
+  SaveQueueStateRequest,
+} from '@shared/apiClient';
 import type { TrackResponse } from '@shared/catalog';
 import type { PlaybackPort } from '@features/player';
 
@@ -12,6 +19,30 @@ export interface MemoryPlaybackSeed {
   tracks?: TrackResponse[];
   lyrics?: Record<string, LyricsResponse>;
   queueState?: QueueStateResponse;
+}
+
+function sourceAsServed(source: QueueSourceRequestWire | null): QueueSourceWire | null {
+  if (source === null) return null;
+  switch (source.kind) {
+    case 'library':
+      return { kind: 'library' };
+    case 'playlist': {
+      const playlist = { kind: 'playlist', playlist_id: source.playlist_id ?? '' } as const;
+      return source.name === undefined ? playlist : { ...playlist, name: source.name };
+    }
+    case 'search': {
+      const search = { kind: 'search' } as const;
+      return source.query === undefined ? search : { ...search, query: source.query };
+    }
+    default: {
+      const unrecognized: never = source.kind;
+      return unrecognized;
+    }
+  }
+}
+
+export function queueStateAsServed(body: SaveQueueStateRequest): QueueStateResponse {
+  return { ...body, source: sourceAsServed(body.source) };
 }
 
 function notFound(what: string): ApiError {
@@ -46,7 +77,7 @@ export function createMemoryPlaybackPort(seed: MemoryPlaybackSeed = {}): Playbac
     },
     saveQueueState: async (body) => {
       await Promise.resolve();
-      queueState = { ...body };
+      queueState = queueStateAsServed(body);
     },
     getLyrics: async ({ title }) => {
       await Promise.resolve();

@@ -10,6 +10,7 @@ import {
 } from '@shared/apiClient';
 import { NO_PLAYLIST_ID, parsePlaylistId, parseTrackId } from '@shared/catalog';
 import type {
+  QueueSourceRequestWire,
   QueueSourceWire,
   QueueStateCurrentTrack,
   QueueStateResponse,
@@ -18,9 +19,7 @@ import type { AcquisitionStatus } from '@shared/catalog';
 import type { QueueSource, RepeatMode } from '@shared/playback';
 import { warn } from '@shared/log';
 
-const SOURCE_KINDS = ['library', 'playlist', 'search'] as const;
-
-export function toWireSource(source: QueueSource | null): QueueSourceWire | null {
+export function toWireSource(source: QueueSource | null): QueueSourceRequestWire | null {
   if (!source) return null;
   if (source.kind === 'playlist') {
     return { kind: 'playlist', playlist_id: source.playlistId, name: source.name };
@@ -31,17 +30,26 @@ export function toWireSource(source: QueueSource | null): QueueSourceWire | null
 
 export function fromWireSource(source: QueueSourceWire | null | undefined): QueueSource | null {
   if (!source) return null;
-  if (source.kind === 'playlist') {
-    const parsed = parsePlaylistId(source.playlist_id ?? '');
-    return {
-      kind: 'playlist',
-      playlistId: parsed.ok ? parsed.value : NO_PLAYLIST_ID,
-      name: source.name ?? '',
-    };
+  switch (source.kind) {
+    case 'playlist': {
+      const parsed = parsePlaylistId(source.playlist_id);
+      return {
+        kind: 'playlist',
+        playlistId: parsed.ok ? parsed.value : NO_PLAYLIST_ID,
+        name: source.name ?? '',
+      };
+    }
+    case 'search':
+      return { kind: 'search', query: source.query ?? '' };
+    case 'library':
+      return { kind: 'library' };
+    default:
+      return dropUnrecognizedSource(source);
   }
-  if (source.kind === 'search') return { kind: 'search', query: source.query ?? '' };
-  if (source.kind === 'library') return { kind: 'library' };
-  warn('[playback] ignored a queue source with an unrecognized kind');
+}
+
+function dropUnrecognizedSource(source: never): null {
+  warn(`[playback] ignored a queue source with an unrecognized kind: ${JSON.stringify(source)}`);
   return null;
 }
 
@@ -70,27 +78,29 @@ function optionalString(value: unknown, at: string): string | undefined {
   return value === undefined ? undefined : asString(value, at);
 }
 
-function asSourceKind(value: unknown): QueueSourceWire['kind'] | null {
-  return SOURCE_KINDS.find((kind) => kind === value) ?? null;
-}
-
 function parseSource(value: unknown, at: string): QueueSourceWire | null {
   if (value == null) return null;
   const r = asRecord(value, at);
-  const kind = asSourceKind(r.kind);
-  if (!kind) {
-    warn(`[playback] dropped ${at}: an unrecognized kind`);
-    return null;
+  switch (r.kind) {
+    case 'library':
+      return { kind: 'library' };
+    case 'playlist': {
+      const name = optionalString(r.name, `${at}.name`);
+      const playlist = {
+        kind: 'playlist',
+        playlist_id: asString(r.playlist_id, `${at}.playlist_id`),
+      } as const;
+      return name === undefined ? playlist : { ...playlist, name };
+    }
+    case 'search': {
+      const query = optionalString(r.query, `${at}.query`);
+      const search = { kind: 'search' } as const;
+      return query === undefined ? search : { ...search, query };
+    }
+    default:
+      warn(`[playback] dropped ${at}: an unrecognized kind`);
+      return null;
   }
-  const playlistId = optionalString(r.playlist_id, `${at}.playlist_id`);
-  const name = optionalString(r.name, `${at}.name`);
-  const query = optionalString(r.query, `${at}.query`);
-  return {
-    kind,
-    ...(playlistId !== undefined ? { playlist_id: playlistId } : {}),
-    ...(name !== undefined ? { name } : {}),
-    ...(query !== undefined ? { query } : {}),
-  };
 }
 
 function safeId(value: unknown, at: string): string {

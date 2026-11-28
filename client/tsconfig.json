@@ -56,6 +56,7 @@
   "include": [
     "src/**/*",
     "modules/**/*",
+    "scripts/genWireTypes.ts",
     "jest/*.ts",
     "jest/__tests__/**/*.ts",
     "jest/fakes/**/*.ts",

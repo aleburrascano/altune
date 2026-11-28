@@ -1795,6 +1795,66 @@
         "type": "object"
       },
       "QueueSourceDTO": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/QueueSourceLibraryDTO"
+          },
+          {
+            "$ref": "#/components/schemas/QueueSourcePlaylistDTO"
+          },
+          {
+            "$ref": "#/components/schemas/QueueSourceSearchDTO"
+          }
+        ],
+        "discriminator": {
+          "mapping": {
+            "library": "#/components/schemas/QueueSourceLibraryDTO",
+            "playlist": "#/components/schemas/QueueSourcePlaylistDTO",
+            "search": "#/components/schemas/QueueSourceSearchDTO"
+          },
+          "propertyName": "kind"
+        }
+      },
+      "QueueSourceKind": {
+        "enum": [
+          "library",
+          "playlist",
+          "search"
+        ],
+        "type": "string"
+      },
+      "QueueSourceLibraryDTO": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "library",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "QueueSourcePlaylistDTO": {
+        "required": [
+          "kind",
+          "playlist_id"
+        ],
+        "properties": {
+          "kind": {
+            "const": "playlist",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "playlist_id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "QueueSourceRequest": {
         "required": [
           "kind"
         ],
@@ -1814,23 +1874,13 @@
         },
         "type": "object"
       },
-      "QueueSourceKind": {
-        "enum": [
-          "library",
-          "playlist",
-          "search"
+      "QueueSourceSearchDTO": {
+        "required": [
+          "kind"
         ],
-        "type": "string"
-      },
-      "QueueSourceRequest": {
         "properties": {
           "kind": {
-            "$ref": "#/components/schemas/QueueSourceKind"
-          },
-          "name": {
-            "type": "string"
-          },
-          "playlist_id": {
+            "const": "search",
             "type": "string"
           },
           "query": {

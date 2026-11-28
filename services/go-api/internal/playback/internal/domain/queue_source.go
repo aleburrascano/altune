@@ -104,9 +104,13 @@ func FormatQueueSource(source QueueSource, fallback string) (string, error) {
 		return validatedFallback(fallback)
 	}
 	if !named.hasKnownKind() {
-		return "", newValidationError(KindUnknownSourceKind, fmt.Sprintf("unknown queue source kind: %q", named.Kind))
+		return "", UnknownSourceKindError(named.Kind)
 	}
 	return named.String(), nil
+}
+
+func UnknownSourceKindError(kind string) error {
+	return newValidationError(KindUnknownSourceKind, fmt.Sprintf("unknown queue source kind: %q", kind))
 }
 
 func validatedFallback(fallback string) (string, error) {

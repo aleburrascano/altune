@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"altune/go-api/internal/playback/internal/domain"
 	"altune/go-api/internal/playback/internal/ports"
 	"altune/go-api/internal/playback/internal/service"
 	"altune/go-api/internal/shared/apierror"
@@ -122,6 +123,11 @@ func (h *QueueHandler) handleSave(w http.ResponseWriter, r *http.Request) {
 
 	var body saveQueueRequest
 	if !httpserver.DecodeJSON(w, r, &body) {
+		return
+	}
+
+	if body.Source != nil && body.Source.Kind == "" {
+		writeQueueError(w, r, domain.UnknownSourceKindError(""))
 		return
 	}
 

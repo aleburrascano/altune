@@ -6,7 +6,7 @@ It owns the table `playback_queue_state`. Only `playback` writes it.
 
 - Own the catalog. It shows the current track on resume through the `TrackSource` port; `app/bridges/playbackfromlibrary` serves that port from `library`, and playback never imports `library`.
 - Read config or the environment. `app` hands it timeouts and the save rate limit through `Deps`.
-- Put a domain type on the wire. Wire shapes live only in `internal/adapters/handler/dto.go`, and only `internal/adapters/handler/errors.go` maps domain errors to `apierror` codes.
+- Put a domain type on the wire. Wire shapes live only in `internal/adapters/handler/dto.go` (the `source` of a queue state is a tagged union on `kind`; its marshalling and schema methods are in `queue_source_union.go`), and only `internal/adapters/handler/errors.go` maps domain errors to `apierror` codes.
 
 ## Who reads our tables
 

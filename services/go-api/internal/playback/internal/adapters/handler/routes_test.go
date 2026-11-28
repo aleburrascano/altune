@@ -117,6 +117,41 @@ func TestHandleSave_UnknownKindRejectedNotEmpty204(t *testing.T) {
 	}
 }
 
+func TestHandleSave_ASourceWithAnEmptyOrMissingKindIsRejectedWithTheUnknownKindCode(t *testing.T) {
+	for name, source := range map[string]string{
+		"empty kind":   `{"kind":""}`,
+		"missing kind": `{"playlist_id":"xyz"}`,
+		"empty object": `{}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := &recordingRepo{}
+			h := newHandler(repo)
+			rec := httptest.NewRecorder()
+
+			h.Routes().ServeHTTP(rec, savePut(`{"track_ids":[],"repeat_mode":"off","source":`+source+`,"source_id":"library"}`))
+
+			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "playback.unknown_source_kind") {
+				t.Fatalf("status %d body %q, want 400 with playback.unknown_source_kind", rec.Code, rec.Body.String())
+			}
+			if repo.saved != nil {
+				t.Fatalf("nothing should be persisted, got %+v", repo.saved)
+			}
+		})
+	}
+}
+
+func TestHandleSave_ANullSourceFallsBackToTheLegacySourceId(t *testing.T) {
+	repo := &recordingRepo{}
+	h := newHandler(repo)
+	rec := httptest.NewRecorder()
+
+	h.Routes().ServeHTTP(rec, savePut(`{"track_ids":[],"repeat_mode":"off","source":null,"source_id":"library"}`))
+
+	if rec.Code != http.StatusNoContent || repo.saved == nil || repo.saved.SourceId != "library" {
+		t.Fatalf("status %d saved %+v, want 204 and source_id library", rec.Code, repo.saved)
+	}
+}
+
 func TestHandleSave_KnownSourcePersists(t *testing.T) {
 	repo := &recordingRepo{}
 	h := newHandler(repo)

@@ -253,6 +253,88 @@ func TestBuild_IgnoresRoutesOutsideV1(t *testing.T) {
 	}
 }
 
+type roundPaint struct {
+	Shape string  `json:"shape" const:"round"`
+	Width float64 `json:"width"`
+}
+
+type squarePaint struct {
+	Shape string `json:"shape" const:"square"`
+}
+
+type untaggedPaint struct {
+	Shape string `json:"shape"`
+}
+
+type shapedPaint struct{}
+
+func (shapedPaint) MarshalJSON() ([]byte, error) { return []byte(`{}`), nil }
+func (shapedPaint) UnionTag() string             { return "shape" }
+func (shapedPaint) JSONSchemaOneOf() []any       { return []any{roundPaint{}, squarePaint{}} }
+
+type looseShapedPaint struct{}
+
+func (looseShapedPaint) MarshalJSON() ([]byte, error) { return []byte(`{}`), nil }
+func (looseShapedPaint) UnionTag() string             { return "shape" }
+func (looseShapedPaint) JSONSchemaOneOf() []any       { return []any{roundPaint{}, untaggedPaint{}} }
+
+type twinShapedPaint struct{}
+
+func (twinShapedPaint) MarshalJSON() ([]byte, error) { return []byte(`{}`), nil }
+func (twinShapedPaint) UnionTag() string             { return "shape" }
+func (twinShapedPaint) JSONSchemaOneOf() []any       { return []any{roundPaint{}, roundPaint{}} }
+
+type holdsShapes struct {
+	Shape *shapedPaint `json:"shape"`
+}
+
+type holdsLooseShapes struct {
+	Shape looseShapedPaint `json:"shape"`
+}
+
+type holdsTwinShapes struct {
+	Shape twinShapedPaint `json:"shape"`
+}
+
+func TestBuild_DescribesATaggedUnionAsOneOfWithADiscriminatorMapping(t *testing.T) {
+	r := v1(t, func(r chi.Router) { apispec.Get(r, "/shapes", noop, apispec.Returns[holdsShapes](http.StatusOK)) })
+
+	doc := build(t, r)
+
+	union := at(t, doc, "components", "schemas", "ShapedPaint").(map[string]any)
+	if _, typed := union["type"]; typed {
+		t.Errorf("union = %v, want no sibling type next to oneOf", union)
+	}
+	if got := len(union["oneOf"].([]any)); got != 2 {
+		t.Errorf("oneOf has %d members, want 2", got)
+	}
+	discriminator := union["discriminator"].(map[string]any)
+	mapping := discriminator["mapping"].(map[string]any)
+	if discriminator["propertyName"] != "shape" || mapping["round"] != "#/components/schemas/RoundPaint" || mapping["square"] != "#/components/schemas/SquarePaint" {
+		t.Errorf("discriminator = %v, want property shape mapped to both members", discriminator)
+	}
+	round := at(t, doc, "components", "schemas", "RoundPaint", "properties", "shape").(map[string]any)
+	if round["const"] != "round" {
+		t.Errorf("round member shape = %v, want const round", round)
+	}
+}
+
+func TestBuild_FailsOnAUnionWhoseMemberHasNoConstTagValue(t *testing.T) {
+	r := v1(t, func(r chi.Router) { apispec.Get(r, "/shapes", noop, apispec.Returns[holdsLooseShapes](http.StatusOK)) })
+
+	if msg := buildErr(t, r); !strings.Contains(msg, "apispec_test.untaggedPaint has no const tag") {
+		t.Errorf("error = %q, want it to name the member without a const tag", msg)
+	}
+}
+
+func TestBuild_FailsOnAUnionWhoseMembersShareATagValue(t *testing.T) {
+	r := v1(t, func(r chi.Router) { apispec.Get(r, "/shapes", noop, apispec.Returns[holdsTwinShapes](http.StatusOK)) })
+
+	if msg := buildErr(t, r); !strings.Contains(msg, `share the tag value "round"`) {
+		t.Errorf("error = %q, want it to name the shared tag value", msg)
+	}
+}
+
 func TestBuild_FailsOnAV1RouteNotRegisteredThroughTheHelpers(t *testing.T) {
 	r := v1(t, func(r chi.Router) {
 		apispec.Get(r, "/paints", noop, apispec.Status(http.StatusOK))

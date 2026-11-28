@@ -100,7 +100,9 @@ func drawResponse(t *rapid.T) handler.QueueStateResponse {
 	}
 	if rapid.Bool().Draw(t, "has_source") {
 		source := drawSource(t)
-		resp.Source = &handler.QueueSourceDTO{Kind: source.Kind, PlaylistId: source.PlaylistId, Name: source.Name, Query: source.Query}
+		resp.Source = handler.NewQueueSourceDTO(domain.QueueSource{
+			Kind: string(source.Kind), PlaylistId: source.PlaylistId, Name: source.Name, Query: source.Query,
+		})
 	}
 	if rapid.Bool().Draw(t, "has_track") {
 		resp.CurrentTrack = drawCurrentTrack(t)

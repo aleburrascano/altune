@@ -9,6 +9,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "tsc": "tsc --noEmit",
+    "gen:wire": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/genWireTypes.ts",
+    "gen:wire:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/genWireTypes.ts --check",
     "lint": "eslint .",
     "lint:areas": "node scripts/lint-by-area.mjs",
     "test": "jest",
@@ -108,6 +110,7 @@
     "glob": "^14.0.2",
     "jest": "~29.7.0",
     "jest-expo": "~57.0.5",
+    "openapi-typescript": "7.13.0",
     "prettier": "^3.9.6",
     "react-doctor": "^0.5.1",
     "typescript": "~6.0.3"

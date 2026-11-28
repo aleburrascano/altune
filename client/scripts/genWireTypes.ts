@@ -1,0 +1,201 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import openapiTS, { astToString, type OpenAPI3 } from 'openapi-typescript';
+import { format, resolveConfig } from 'prettier';
+import ts from 'typescript';
+
+const SPEC_URL = new URL('../../services/go-api/openapi.json', import.meta.url);
+const OUTPUT_URL = new URL('../src/shared/apiClient/core/wire.generated.ts', import.meta.url);
+const OUTPUT_PATH = fileURLToPath(OUTPUT_URL);
+const REGENERATE = 'npm run gen:wire';
+const EMPTY_TABLES = new Set(['webhooks', '$defs', 'operations']);
+const PROBLEM_CODE_LIST_MIN = 20;
+const API_ERROR_CODE = 'ApiErrorCode';
+const API_ERROR_CODE_IMPORT = `import type { ${API_ERROR_CODE} } from '@shared/failure';`;
+const HOIST_MIN_CHARS = 100;
+const SHARED_SHAPE = 'SharedShape';
+
+function isEmptyTable(node: ts.Node): boolean {
+  return ts.isTypeAliasDeclaration(node) && EMPTY_TABLES.has(node.name.text);
+}
+
+function quoteStatusKey(node: ts.PropertySignature): ts.PropertySignature {
+  if (!ts.isNumericLiteral(node.name)) return node;
+  return ts.factory.updatePropertySignature(
+    node,
+    node.modifiers,
+    ts.factory.createStringLiteral(node.name.text),
+    node.questionToken,
+    node.type,
+  );
+}
+
+function isAbsentMember(member: ts.TypeElement): boolean {
+  return (
+    ts.isPropertySignature(member) &&
+    member.questionToken !== undefined &&
+    member.type?.kind === ts.SyntaxKind.NeverKeyword
+  );
+}
+
+function withoutAbsentMembers(node: ts.InterfaceDeclaration | ts.TypeLiteralNode): ts.Node {
+  const present = node.members.filter((member) => !isAbsentMember(member));
+  if (present.length === node.members.length) return node;
+  if (ts.isInterfaceDeclaration(node)) {
+    return ts.factory.updateInterfaceDeclaration(
+      node,
+      node.modifiers,
+      node.name,
+      node.typeParameters,
+      node.heritageClauses,
+      present,
+    );
+  }
+  return ts.factory.updateTypeLiteralNode(node, ts.factory.createNodeArray(present));
+}
+
+function soleIndexSignatureAsRecord(node: ts.TypeLiteralNode): ts.TypeNode {
+  const [only] = node.members;
+  if (node.members.length !== 1 || !only || !ts.isIndexSignatureDeclaration(only)) return node;
+  return ts.factory.createTypeReferenceNode('Record', [
+    ts.factory.createKeywordTypeNode(ts.SyntaxKind.StringKeyword),
+    only.type,
+  ]);
+}
+
+function isProblemCodeList(node: ts.PropertySignature): boolean {
+  return (
+    ts.isIdentifier(node.name) &&
+    node.name.text === 'code' &&
+    node.type !== undefined &&
+    ts.isUnionTypeNode(node.type) &&
+    node.type.types.length >= PROBLEM_CODE_LIST_MIN
+  );
+}
+
+function problemCodeAsApiErrorCode(node: ts.PropertySignature): ts.PropertySignature {
+  return ts.factory.updatePropertySignature(
+    node,
+    node.modifiers,
+    node.name,
+    node.questionToken,
+    ts.factory.createTypeReferenceNode(API_ERROR_CODE),
+  );
+}
+
+function isEmptyParameters(node: ts.PropertySignature): boolean {
+  return (
+    ts.isIdentifier(node.name) &&
+    node.name.text === 'parameters' &&
+    node.type !== undefined &&
+    ts.isTypeLiteralNode(node.type) &&
+    node.type.members.length === 0
+  );
+}
+
+function lintClean(node: ts.Node, context: ts.TransformationContext): ts.Node | undefined {
+  const visited = ts.visitEachChild(node, (child) => lintClean(child, context), context);
+  if (ts.isPropertySignature(visited) && isEmptyParameters(visited)) return undefined;
+  if (ts.isPropertySignature(visited) && isProblemCodeList(visited)) {
+    return problemCodeAsApiErrorCode(visited);
+  }
+  if (ts.isPropertySignature(visited)) return quoteStatusKey(visited);
+  if (ts.isInterfaceDeclaration(visited)) return withoutAbsentMembers(visited);
+  if (ts.isTypeLiteralNode(visited)) {
+    const present = withoutAbsentMembers(visited);
+    return ts.isTypeLiteralNode(present) ? soleIndexSignatureAsRecord(present) : present;
+  }
+  return visited;
+}
+
+function lintCleanNodes(nodes: ts.Node[]): ts.Node[] {
+  return ts.transform(nodes, [(context) => (node) => lintClean(node, context) ?? node]).transformed;
+}
+
+function isRepeatable(node: ts.Node): boolean {
+  return ts.isTypeLiteralNode(node) || ts.isUnionTypeNode(node);
+}
+
+function hoistRepeatedShapes(nodes: ts.Node[]): ts.Node[] {
+  const sourceFile = ts.createSourceFile('wire.ts', '', ts.ScriptTarget.Latest);
+  const printer = ts.createPrinter({ removeComments: true });
+  const textOf = (node: ts.Node): string =>
+    printer.printNode(ts.EmitHint.Unspecified, node, sourceFile);
+  const isLarge = (node: ts.Node): boolean =>
+    isRepeatable(node) && textOf(node).length >= HOIST_MIN_CHARS;
+
+  const counts = new Map<string, number>();
+  const count = (node: ts.Node): void => {
+    if (isLarge(node)) {
+      const text = textOf(node);
+      const seen = counts.get(text) ?? 0;
+      counts.set(text, seen + 1);
+      if (seen > 0) return;
+    }
+    ts.forEachChild(node, count);
+  };
+  nodes.forEach(count);
+
+  const aliases = new Map<string, string>();
+  const declarations: ts.Node[] = [];
+  const hoist = (node: ts.Node, context: ts.TransformationContext): ts.Node => {
+    if (isLarge(node) && (counts.get(textOf(node)) ?? 0) > 1) {
+      const text = textOf(node);
+      const known = aliases.get(text);
+      if (known !== undefined) return ts.factory.createTypeReferenceNode(known);
+      const name = `${SHARED_SHAPE}${aliases.size + 1}`;
+      aliases.set(text, name);
+      const body = ts.visitEachChild(node, (child) => hoist(child, context), context);
+      declarations.push(
+        ts.factory.createTypeAliasDeclaration(undefined, name, undefined, body as ts.TypeNode),
+      );
+      return ts.factory.createTypeReferenceNode(name);
+    }
+    return ts.visitEachChild(node, (child) => hoist(child, context), context);
+  };
+  const rewritten = ts.transform(nodes, [(context) => (node) => hoist(node, context)]).transformed;
+  return [...rewritten, ...declarations];
+}
+
+function usesApiErrorCode(source: string): boolean {
+  return new RegExp(`\\b${API_ERROR_CODE}\\b`).test(source);
+}
+
+async function generate(): Promise<string> {
+  const spec = JSON.parse(readFileSync(SPEC_URL, 'utf8')) as OpenAPI3;
+  const generated = (await openapiTS(spec)).filter((node) => !isEmptyTable(node));
+  const ast = hoistRepeatedShapes(lintCleanNodes(generated));
+  const printed = astToString(ast, { formatOptions: { removeComments: true } });
+  const source = usesApiErrorCode(printed) ? `${API_ERROR_CODE_IMPORT}\n${printed}` : printed;
+  const options = await resolveConfig(OUTPUT_PATH);
+  return format(source, { ...options, parser: 'typescript' });
+}
+
+function readCurrent(): string | null {
+  try {
+    return readFileSync(OUTPUT_URL, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+async function main(args: readonly string[]): Promise<number> {
+  const unknown = args.filter((arg) => arg !== '--check');
+  if (unknown.length > 0) {
+    console.error(`genWireTypes: unknown argument ${unknown.join(' ')}; the only flag is --check`);
+    return 2;
+  }
+  const generated = await generate();
+  if (args.includes('--check')) {
+    if (readCurrent() === generated) return 0;
+    console.error(
+      `genWireTypes: ${OUTPUT_PATH} is stale against services/go-api/openapi.json. Run ${REGENERATE} in client/ and commit the result.`,
+    );
+    return 1;
+  }
+  writeFileSync(OUTPUT_URL, generated);
+  console.log(`genWireTypes: wrote ${OUTPUT_PATH}`);
+  return 0;
+}
+
+process.exitCode = await main(process.argv.slice(2));
