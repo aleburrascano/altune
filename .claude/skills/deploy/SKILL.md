@@ -52,7 +52,7 @@ Done when: `curl -s https://<tier-host>/health` reports the sha you meant to shi
 - Prod go-api: `bash deploy/rollback.sh` flips Caddy to the previous colour, health-gates it and stops the bad one. `blue-green.sh` already reverts on a post-flip health failure.
 - Overseer, either tier: release the prior sha. It holds no schema.
 - Staging: `bash deploy/release.sh staging <prior-sha>`.
-- A migration: no automatic schema rollback. Restore the pre-migration snapshot with `bash deploy/restore-snapshot.sh <staging|prod> <dump file>`, or undo it by hand with `psql`.
+- A migration: no automatic schema rollback. Restore the pre-migration snapshot with `bash deploy/ops/restore-snapshot.sh <staging|prod> <dump file>`, or undo it by hand with `psql`.
 
 Done when: `/health` reports the prior sha and `bash deploy/smoke.sh` passes for that tier.
 
@@ -80,11 +80,11 @@ The database is hosted Supabase, so two logins reach it:
 Migration `052_app_role_grants.sql` gives the app role its rights and default privileges for future tables, turns RLS on, and takes every right from `anon` and `authenticated`. A migration that creates a table needs nothing extra: default privileges cover the app role, and RLS has no policy for the web roles.
 
 ```bash
-bash deploy/db-role.sh create <staging|production>    # once per tier: role, password from openssl rand, URL stored in .env.migrate.<tier>
-bash deploy/db-role.sh switch <staging|production>    # DATABASE_URL -> app role; backup .env.<tier>.bak-approle-<stamp> keeps the old line commented out; then release the running sha
-bash deploy/db-role.sh check <staging|production>     # after every deploy: app URL is not the migrator, DDL and TRUNCATE are refused, no web role holds a table privilege
-bash deploy/db-role.sh unswitch <staging|production>  # roll back: restore the old DATABASE_URL from the newest backup, then release
-bash deploy/db-role.sh drop <staging|production>      # roll back further: revoke and drop the role (refused while the app env uses it)
+bash deploy/ops/db-role.sh create <staging|production>    # once per tier: role, password from openssl rand, URL stored in .env.migrate.<tier>
+bash deploy/ops/db-role.sh switch <staging|production>    # DATABASE_URL -> app role; backup .env.<tier>.bak-approle-<stamp> keeps the old line commented out; then release the running sha
+bash deploy/ops/db-role.sh check <staging|production>     # after every deploy: app URL is not the migrator, DDL and TRUNCATE are refused, no web role holds a table privilege
+bash deploy/ops/db-role.sh unswitch <staging|production>  # roll back: restore the old DATABASE_URL from the newest backup, then release
+bash deploy/ops/db-role.sh drop <staging|production>      # roll back further: revoke and drop the role (refused while the app env uses it)
 ```
 
 Order on a tier: `create` first (it also applies the grants file, which turns RLS on and revokes the web roles, so it changes the tier's security state as well as adding the role, and is safe before or after the deploy that records 052), then release; `switch` only after a release that carries the `auth_user_ids` queries, then release again. `staging.sh` and `prod-migrate.sh` stop with "not found" until `.env.migrate.<tier>` exists, so run `create` on both tiers before the first deploy that carries them. A snapshot restore brings back the grants and RLS state of its day: run `db-role.sh create <tier>` and `check <tier>` after it.
@@ -103,13 +103,13 @@ Set in the tier's env file, then release the running sha again so go-api picks i
 go-api and staging bind-mount the folder `~/altune/cookies`, not a file, so yt-dlp's renewed cookies can replace `cookies.txt` in place. The mount has `create_host_path: false`, so a missing folder fails `compose up` and the deploy script stops there under `set -e`. Run this once on the VM before the first deploy that mounts it, and again if the folder's modes drift:
 
 ```bash
-cd ~/altune/services/go-api && bash deploy/cookie-jar-dir.sh
+cd ~/altune/services/go-api && bash deploy/ops/cookie-jar-dir.sh
 ```
 
-It moves an old `~/altune/cookies.txt` into the folder. The VM user (uid 1001) is not in go-api's group (gid 1000), so it hands the folder over as root in a go-api image already on the VM (`--pull never --network none -u 0`, no sudo): the folder becomes yours with go-api's group at 2770, so setgid keeps every file go-api writes in that group, and the jar becomes 0660. It then checks as go-api's own user that it can read the jar and replace files in the folder. With no go-api image on the VM it fails rather than pull one. It never prints the jar. Every check runs before anything is touched. `bash deploy/cookie-jar-dir.sh <export>` also drops in a new jar and `--rollback` undoes it; the acquisition-debug skill says how, and why that is the only way to do it.
+It moves an old `~/altune/cookies.txt` into the folder. The VM user (uid 1001) is not in go-api's group (gid 1000), so it hands the folder over as root in a go-api image already on the VM (`--pull never --network none -u 0`, no sudo): the folder becomes yours with go-api's group at 2770, so setgid keeps every file go-api writes in that group, and the jar becomes 0660. It then checks as go-api's own user that it can read the jar and replace files in the folder. With no go-api image on the VM it fails rather than pull one. It never prints the jar. Every check runs before anything is touched. `bash deploy/ops/cookie-jar-dir.sh <export>` also drops in a new jar and `--rollback` undoes it; the acquisition-debug skill says how, and why that is the only way to do it.
 
 ## VM tools
 
 - `supabase`: logged in, for staging Supabase project ops.
-- `deploy/duckdns`: A and TXT records for `*.duckdns.org`; `duckdns help` lists commands. New subdomains are made on the duckdns.org site.
-- Script self-tests: `bash deploy/__tests__/<script>.test.sh`.
+- `deploy/ops/duckdns`: A and TXT records for `*.duckdns.org`; `duckdns help` lists commands. New subdomains are made on the duckdns.org site.
+- Script self-tests: `bash deploy/__tests__/<script>.test.sh` or `bash deploy/ops/__tests__/<script>.test.sh` from `services/go-api`, or `bash client/deploy/__tests__/<script>.test.sh` for the web and OTA releases.

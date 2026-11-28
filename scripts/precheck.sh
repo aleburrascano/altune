@@ -504,12 +504,20 @@ elif [ -n "$script_tests" ]; then
   test_check "repo script self-tests" . bash -c 'for t in "$@"; do [ -f "$t" ] || continue; bash "$t" || exit 1; done' _ $script_tests
 fi
 
-if touches '^services/go-api/deploy/|^scripts/ci/test-backend-shellcheck\.sh$' && need shellcheck "go-api deploy shellcheck"; then
+if touches '^(services/go-api/deploy/|services/go-api/scripts/migration-safety\.sh$|client/deploy/|scripts/ci/test-backend-shellcheck\.sh$)' && need shellcheck "go-api deploy shellcheck"; then
   check "go-api deploy shellcheck" services/go-api bash "$root/scripts/ci/test-backend-shellcheck.sh"
 fi
 
-if touches '^services/go-api/(deploy|migrations)/' && need docker "go-api deploy self-tests"; then
-  test_check "go-api deploy self-tests" services/go-api bash -c 'for t in deploy/__tests__/*.test.sh; do bash "$t" || exit 1; done; bash deploy/migration-safety.sh'
+if touches '^services/go-api/deploy/' && need docker "go-api deploy self-tests"; then
+  test_check "go-api deploy self-tests" services/go-api bash -c 'for t in deploy/__tests__/*.test.sh deploy/ops/__tests__/*.test.sh; do bash "$t" || exit 1; done'
+fi
+
+if touches '^services/go-api/(migrations/|scripts/migration-safety\.sh$)'; then
+  check "go-api migration safety" services/go-api bash scripts/migration-safety.sh
+fi
+
+if touches '^client/deploy/'; then
+  test_check "client deploy self-tests" client bash -c 'for t in deploy/__tests__/*.test.sh; do bash "$t" || exit 1; done'
 fi
 
 if touches '^services/go-api/scripts/|^scripts/ci/go-tools\.sh$'; then

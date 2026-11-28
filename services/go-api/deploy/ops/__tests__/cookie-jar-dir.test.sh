@@ -15,8 +15,8 @@ setup_checkout() {
     WORK=$(mktemp -d -p "$parent")
     CHECKOUT="$WORK/altune"
     DIR="$CHECKOUT/cookies"
-    mkdir -p "$WORK/bin" "$CHECKOUT/services/go-api/deploy"
-    cp "$HERE/cookie-jar-dir.sh" "$CHECKOUT/services/go-api/deploy/"
+    mkdir -p "$WORK/bin" "$CHECKOUT/services/go-api/deploy/ops"
+    cp "$HERE/cookie-jar-dir.sh" "$CHECKOUT/services/go-api/deploy/ops/"
     cat >"$WORK/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 echo "docker $*" >>"$STUB_LOG"
@@ -67,7 +67,7 @@ EOF
 }
 
 run_script() {
-    (cd "$CHECKOUT/services/go-api" && umask "${UMASK:-$(umask)}" && STUB_LOG="$WORK/actions.log" PATH="$WORK/bin:$PATH" bash deploy/cookie-jar-dir.sh "$@" >"$WORK/out.log" 2>&1)
+    (cd "$CHECKOUT/services/go-api" && umask "${UMASK:-$(umask)}" && STUB_LOG="$WORK/actions.log" PATH="$WORK/bin:$PATH" bash deploy/ops/cookie-jar-dir.sh "$@" >"$WORK/out.log" 2>&1)
     RC=$?
 }
 
@@ -140,7 +140,7 @@ expect_secret_never_printed() {
 }
 
 expect_done() {
-    expect_out "done: to drop in a new jar, run bash deploy/cookie-jar-dir.sh <export>, then delete the export; to undo the last one, run bash deploy/cookie-jar-dir.sh --rollback"
+    expect_out "done: to drop in a new jar, run bash deploy/ops/cookie-jar-dir.sh <export>, then delete the export; to undo the last one, run bash deploy/ops/cookie-jar-dir.sh --rollback"
 }
 
 expect_not_done() {
@@ -210,7 +210,7 @@ live_jar
 printf 'other' >"$CHECKOUT/cookies.txt"
 run_script
 expect_rc 1
-expect_out "both $CHECKOUT/cookies.txt and $DIR/cookies.txt exist; if $CHECKOUT/cookies.txt is the newer export, install it with: bash deploy/cookie-jar-dir.sh $CHECKOUT/cookies.txt; otherwise delete $CHECKOUT/cookies.txt"
+expect_out "both $CHECKOUT/cookies.txt and $DIR/cookies.txt exist; if $CHECKOUT/cookies.txt is the newer export, install it with: bash deploy/ops/cookie-jar-dir.sh $CHECKOUT/cookies.txt; otherwise delete $CHECKOUT/cookies.txt"
 [ "$(cat "$CHECKOUT/cookies.txt")" = other ] || fail "expected the old file left in place"
 expect_untouched
 expect_no_docker_call
@@ -243,7 +243,7 @@ CASE="no jar anywhere fails and says how to install one"
 setup_checkout
 run_script
 expect_rc 1
-expect_out "no cookie jar at $DIR/cookies.txt; install the browser export with: bash deploy/cookie-jar-dir.sh <export>"
+expect_out "no cookie jar at $DIR/cookies.txt; install the browser export with: bash deploy/ops/cookie-jar-dir.sh <export>"
 expect_no_docker_call
 
 CASE="an empty folder fails without its modes being touched"
@@ -421,7 +421,7 @@ expect_out "giving $DIR to uid $(id -u) and go-api's gid 4242 at 2770"
 CASE="a relative export path is read from where the script was run"
 setup_checkout
 export_at "$WORK/export.txt"
-RC=$(cd "$WORK" && STUB_LOG="$WORK/actions.log" PATH="$WORK/bin:$PATH" bash altune/services/go-api/deploy/cookie-jar-dir.sh export.txt >"$WORK/out.log" 2>&1; echo $?)
+RC=$(cd "$WORK" && STUB_LOG="$WORK/actions.log" PATH="$WORK/bin:$PATH" bash altune/services/go-api/deploy/ops/cookie-jar-dir.sh export.txt >"$WORK/out.log" 2>&1; echo $?)
 expect_rc 0
 expect_jar "$FRESH" new
 expect_shared_with_goapi
@@ -440,13 +440,13 @@ setup_checkout
 export_at "$WORK/export.txt"
 run_script "$WORK/export.txt" "$WORK/export.txt"
 expect_rc 2
-expect_out "usage: bash deploy/cookie-jar-dir.sh [<new cookies export> | --rollback]"
+expect_out "usage: bash deploy/ops/cookie-jar-dir.sh [<new cookies export> | --rollback]"
 
 CASE="an unknown flag is a usage error"
 setup_checkout
 run_script --roll-back
 expect_rc 2
-expect_out "usage: bash deploy/cookie-jar-dir.sh"
+expect_out "usage: bash deploy/ops/cookie-jar-dir.sh"
 
 CASE="with only staging's image on the host the handover and check run in it"
 setup_checkout

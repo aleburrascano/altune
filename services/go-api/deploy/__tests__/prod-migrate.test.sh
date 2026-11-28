@@ -225,7 +225,7 @@ expect_out "FAILED: cannot read schema_migrations"
 grep -qF "prod migrations up to date" "$WORK/out.log" && fail "reported success despite an unreadable tracker"
 
 CASE="restore-snapshot.sh with no arguments prints usage and exits 2"
-OUT=$(bash "$HERE/restore-snapshot.sh" 2>&1); RC=$?
+OUT=$(bash "$HERE/ops/restore-snapshot.sh" 2>&1); RC=$?
 [ "$RC" = 2 ] || fail "expected exit 2, got $RC"
 [ "$OUT" = "usage: restore-snapshot.sh <staging|prod> <dump file>" ] || fail "unexpected usage line: $OUT"
 

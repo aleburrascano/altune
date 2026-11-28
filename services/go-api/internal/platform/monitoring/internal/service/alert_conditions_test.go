@@ -356,7 +356,7 @@ func TestYouTubeCookiesCondition(t *testing.T) {
 		}
 		want := "YouTube has asked yt-dlp to sign in since 2026-11-20T14:30:00Z, so YouTube downloads fail. " +
 			"Export cookies.txt from a browser signed in to YouTube, copy it to the VM and run: " +
-			"cd ~/altune/services/go-api && bash deploy/cookie-jar-dir.sh <export>"
+			"cd ~/altune/services/go-api && bash deploy/ops/cookie-jar-dir.sh <export>"
 		if alert.Title != "altune YouTube cookies expired" || alert.Message != want || alert.Severity != domain.SeverityWatch {
 			t.Errorf("alert = %+v, want the cookies-expired signal with message %q", alert, want)
 		}

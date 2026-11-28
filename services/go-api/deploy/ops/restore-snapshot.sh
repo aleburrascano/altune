@@ -6,7 +6,7 @@ if [ $# -ne 2 ]; then
 fi
 
 DUMP_FILE=$(realpath -- "$2")
-cd "$(dirname "$0")/.." || exit
+cd "$(dirname "$0")/../.." || exit
 . deploy/prod_host.sh
 
 case "$1" in

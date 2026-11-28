@@ -83,7 +83,7 @@ jobs:
           set -euo pipefail
           prev=${{ steps.previous.outputs.sha }}
           ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$VM" \
-            "bash ~/altune/services/go-api/deploy/web-release.sh prod $prev"
+            "bash ~/altune/client/deploy/web-release.sh prod $prev"
           live=$(ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$VM" 'readlink ~/altune-web/prod/current')
           [ "${live##*/}" = "$prev" ] || { echo "::error::rollback left prod on ${live##*/}, not $prev"; exit 1; }
           entry=$(ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$VM" \
