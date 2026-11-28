@@ -2,8 +2,9 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
 import { asTrackId } from '@shared/catalog';
-import type { AlbumDetailState } from '@features/detail';
-import { ownedTrack, AlbumTrackList } from '@features/detail';
+import type { AlbumDetailState } from '@features/detail/view/useAlbumDetailState';
+import { ownedTrack } from '@features/detail/core/ownedTrack';
+import { AlbumTrackList } from '@features/detail/view/AlbumTrackList';
 
 function track(title: string): DiscoveryResult {
   return {

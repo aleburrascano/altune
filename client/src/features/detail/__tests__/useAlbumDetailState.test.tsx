@@ -7,12 +7,10 @@ import { PlaybackContext } from '@shared/playback';
 import { libraryKeys } from '@shared/query';
 import { readDetailHandoff } from '@shared/navigation';
 
-import {
-  DetailNavigatorProvider,
-  type DetailPort,
-  useAlbumDetailState,
-  SAVE_ALL_CONCURRENCY,
-} from '@features/detail';
+import { DetailNavigatorProvider } from '@features/detail/view/DetailNavigatorProvider';
+import type { DetailPort } from '@features/detail/ports/ports';
+import { useAlbumDetailState } from '@features/detail/view/useAlbumDetailState';
+import { SAVE_ALL_CONCURRENCY } from '@features/detail/core/saveTrack';
 import {
   createMemoryDetailPort,
   type MemoryDetailSeed,

@@ -6,7 +6,7 @@ import { useOpenUnreleased } from '@features/detail/view/useDetailNavigation';
 import type { DetailRoute } from '@features/detail/core/detailNavigation';
 import type { UnreleasedWhere } from '@features/detail/core/unreleasedView';
 import { hasManyVersions } from '@features/detail/core/unreleasedTrack';
-import type { UnreleasedTrack } from '@shared/apiClient';
+import type { UnreleasedTrack } from '@features/detail/core/unreleased';
 import type { DiscoveryResult } from '@shared/catalog';
 import { warn } from '@shared/log';
 import { useUnreleasedCard, useUnreleasedTracks } from '@features/detail/view/useUnreleasedTracks';
@@ -14,8 +14,8 @@ import { FilterChips, type ChipGroup } from '@features/detail/view/DiscographySe
 import { DETAIL_GUTTER } from '@features/detail/view/detailStyles';
 import { AlbumCardsSkeleton } from '@features/detail/view/DetailSkeleton';
 import { Section, SectionError } from '@features/detail/view/Section';
-import { UnreleasedCard } from '@features/detail/view/unreleased/UnreleasedCard';
-import { UnreleasedVersionsSheet } from '@features/detail/view/unreleased/UnreleasedVersionsSheet';
+import { UnreleasedCard } from '@features/detail/view/UnreleasedCard';
+import { UnreleasedVersionsSheet } from '@features/detail/view/UnreleasedVersionsSheet';
 
 type UnreleasedArtistRowProps = { artist: DiscoveryResult; track: UnreleasedTrack };
 type UnreleasedListProps = { artist: DiscoveryResult; tracks: UnreleasedTrack[] };

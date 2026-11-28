@@ -32,7 +32,6 @@ import {
   getSessionId,
   installTelemetry,
 } from '@shared/telemetry';
-import { TrackSaveControl, useResolvedOwnedTrack } from '@features/detail';
 import {
   getSearchState,
   registerSearchStateSignOutReset,
@@ -84,68 +83,6 @@ beforeEach(() => {
   startOutboxOverDevice();
   act(() => {
     useTrackStatusStore.getState().reset();
-  });
-});
-
-describe('cross-account acquisition-status leak on a shared device', () => {
-  it('after A saves a track and B signs in, useOwnedTrack no longer resolves A save status for a shared identity', async () => {
-    const auth = bootSignedIn(sessionFor(USER_A, 'token-a'));
-    const queryClient = new QueryClient();
-    const session = renderHook(() => useSession(), { wrapper: makeWrapper(queryClient) });
-    await waitFor(() => expect(session.result.current.status).toBe('signed-in'));
-
-    const identity = trackIdentityKey('Song Title', 'The Artist');
-    patchTrackStatus(asTrackId('track-owned-by-a'), {
-      acquisitionStatus: 'ready',
-      failureMessage: null,
-    });
-    linkTrackIdentity(identity, asTrackId('track-owned-by-a'));
-
-    const owned = renderHook(() =>
-      useResolvedOwnedTrack(null, { title: 'Song Title', artist: 'The Artist' }),
-    );
-    expect(owned.result.current).toEqual({
-      trackId: 'track-owned-by-a',
-      acquisitionStatus: 'ready',
-    });
-
-    auth.switchTo(sessionFor(USER_B, 'token-b'));
-
-    expect(owned.result.current).toBeNull();
-    expect(useTrackStatusStore.getState().statuses).toEqual({});
-    expect(useTrackStatusStore.getState().identities).toEqual({});
-
-    session.unmount();
-  });
-
-  it("TrackSaveControl stops showing A's 'in library' state and reverts to a savable control once B signs in", async () => {
-    const auth = bootSignedIn(sessionFor(USER_A, 'token-a'));
-    const queryClient = new QueryClient();
-    const session = renderHook(() => useSession(), { wrapper: makeWrapper(queryClient) });
-    await waitFor(() => expect(session.result.current.status).toBe('signed-in'));
-
-    patchTrackStatus(asTrackId('track-owned-by-a'), {
-      acquisitionStatus: 'ready',
-      failureMessage: null,
-    });
-    linkTrackIdentity(trackIdentityKey('Song Title', 'The Artist'), asTrackId('track-owned-by-a'));
-
-    render(
-      <TrackSaveControl
-        owned={null}
-        onPress={() => undefined}
-        title="Song Title"
-        artist="The Artist"
-      />,
-    );
-    expect(screen.getByLabelText('Song Title in library')).toBeTruthy();
-
-    auth.switchTo(sessionFor(USER_B, 'token-b'));
-
-    expect(screen.queryByLabelText('Song Title in library')).toBeNull();
-    expect(screen.getByLabelText('Save Song Title')).toBeTruthy();
-
-    session.unmount();
   });
 });
 

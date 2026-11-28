@@ -2,9 +2,9 @@ import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Text, spacing } from '@shared/ui';
-import type { UnreleasedSearchHit } from '@shared/apiClient';
+import type { UnreleasedSearchHit } from '@features/detail/core/unreleased';
 import type { DiscoveryResult } from '@shared/catalog';
-import { UnreleasedRow } from '@features/detail/view/unreleased/ArtistUnreleased';
+import { UnreleasedRow } from '@features/detail/view/ArtistUnreleased';
 
 interface UnreleasedSearchHitsProps {
   hits: UnreleasedSearchHit[];

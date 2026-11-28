@@ -6,12 +6,10 @@ import type { DiscoveryResult } from '@shared/catalog';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { readDetailHandoff } from '@shared/navigation';
 
-import {
-  httpDetailPort,
-  DetailNavigatorProvider,
-  DetailPortProvider,
-  ArtistUnreleased,
-} from '@features/detail';
+import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
+import { DetailNavigatorProvider } from '@features/detail/view/DetailNavigatorProvider';
+import { DetailProvider } from '@features/detail/view/DetailProvider';
+import { ArtistUnreleased } from '@features/detail/view/ArtistUnreleased';
 import {
   recordingNavigator,
   type RecordingNavigator,
@@ -80,11 +78,11 @@ function renderSectionFor(artist: DiscoveryResult) {
   return render(
     <Base>
       <MotionPreferenceProvider preference={fixedMotion(true)}>
-        <DetailPortProvider port={httpDetailPort}>
+        <DetailProvider port={httpDetailPort}>
           <DetailNavigatorProvider navigator={navigator}>
             <ArtistUnreleased artist={artist} detailRoute="/discover/detail" />
           </DetailNavigatorProvider>
-        </DetailPortProvider>
+        </DetailProvider>
       </MotionPreferenceProvider>
     </Base>,
   );

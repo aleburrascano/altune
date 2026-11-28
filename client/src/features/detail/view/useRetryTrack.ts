@@ -7,8 +7,8 @@ import {
   patchTrackStatus,
   useSharedRetryAcquisition,
 } from '@shared/acquisition';
-import type { DetailPort } from '@features/detail/ports/detailPort';
-import { useDetailPort } from '@features/detail/view/DetailPortProvider';
+import type { DetailPort } from '@features/detail/ports/ports';
+import { useDetailPort } from '@features/detail/view/DetailProvider';
 
 export type RetryTrack = Pick<UseMutationResult<void, Error, TrackId>, 'mutate' | 'isPending'>;
 

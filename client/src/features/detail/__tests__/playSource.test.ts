@@ -1,7 +1,8 @@
 import { asTrackId } from '@shared/catalog';
 import type { PlaybackContextValue, PlaybackStatus, PlaybackSource } from '@shared/playback';
-import { trackExtras, isResultPlaying, resolvePlaySource } from '@features/detail';
-import type { OwnedTrack } from '@features/detail';
+import { trackExtras } from '@features/detail/core/trackExtras';
+import { isResultPlaying, resolvePlaySource } from '@features/detail/core/playSource';
+import type { OwnedTrack } from '@features/detail/core/ownedTrack';
 type Playback = Pick<PlaybackContextValue, 'status' | 'track'>;
 
 function playbackWith(status: PlaybackStatus, source: PlaybackSource | null): Playback {

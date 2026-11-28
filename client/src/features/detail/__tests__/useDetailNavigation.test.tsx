@@ -2,9 +2,9 @@ import { act, renderHook } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
 import { readDetailHandoff } from '@shared/navigation';
 
-import { useLateralNav } from '@features/detail';
+import { useLateralNav } from '@features/detail/view/useDetailNavigation';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
-import type { DetailPort } from '@features/detail';
+import type { DetailPort } from '@features/detail/ports/ports';
 import type { DetailWarning, RecordingDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
 import { createPortWrapper, createTestQueryClient } from '@testing/queryHarness';
 

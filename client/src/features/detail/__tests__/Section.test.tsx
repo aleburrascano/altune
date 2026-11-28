@@ -3,7 +3,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { darkTheme } from '@shared/ui';
 
-import { SectionError } from '@features/detail';
+import { SectionError } from '@features/detail/view/Section';
 
 describe('SectionError', () => {
   describe('SectionError', () => {

@@ -1,4 +1,5 @@
 import {
+  skipToken,
   useQuery,
   useQueryClient,
   type NotifyOnChangeProps,
@@ -6,8 +7,7 @@ import {
   type QueryFunctionContext,
 } from '@tanstack/react-query';
 
-import type { UnreleasedTrack, UnreleasedTracksResponse } from '@shared/apiClient';
-import type { DiscoveryResult } from '@shared/catalog';
+import type { DiscoveryResult, DiscoverySource } from '@shared/catalog';
 import { isReady, sourceIdList } from '@shared/catalog';
 import { useQueuePlayback } from '@shared/playback';
 import { detailKeys, STALE } from '@shared/query';
@@ -18,10 +18,11 @@ import {
   type OwnedTrack,
 } from '@features/detail/core/ownedTrack';
 import type { SaveState } from '@features/detail/core/saveTrack';
+import type { UnreleasedTrack, UnreleasedTracksResponse } from '@features/detail/core/unreleased';
 import { trackExtras } from '@features/detail/core/trackExtras';
 import { isAcquirable, unreleasedAsResult } from '@features/detail/core/unreleasedTrack';
-import type { DetailPort } from '@features/detail/ports/detailPort';
-import { useDetailPort } from '@features/detail/view/DetailPortProvider';
+import type { DetailPort } from '@features/detail/ports/ports';
+import { useDetailPort } from '@features/detail/view/DetailProvider';
 import { useResolvedOwnedTrack } from '@features/detail/view/useOwnedTrack';
 import { useTrackSave } from '@features/detail/view/useSaveTrack';
 
@@ -40,10 +41,14 @@ function pendingPollInterval(query: Query<UnreleasedTracksResponse>): number | f
   return isComputing ? PENDING_POLL_MS : false;
 }
 
-function fetchUnreleased(port: DetailPort, artist: DiscoveryResult, signal: AbortSignal) {
-  const [seed] = artist.sources;
+function fetchUnreleased(
+  port: DetailPort,
+  artist: DiscoveryResult,
+  seed: DiscoverySource,
+  signal: AbortSignal,
+) {
   const request = { name: artist.title, knownIds: artist.sources };
-  return port.getUnreleasedTracks(seed!.provider, seed!.external_id, request, signal);
+  return port.getUnreleasedTracks(seed.provider, seed.external_id, request, signal);
 }
 
 const UNRELEASED_POLLING = {
@@ -54,12 +59,15 @@ const UNRELEASED_POLLING = {
 };
 
 function unreleasedQueryOptions(artist: DiscoveryResult, port: DetailPort) {
+  const [seed] = artist.sources;
   return {
     queryKey: detailKeys.unreleasedTracks(sourceIdList(artist.sources)),
-    queryFn: ({ signal }: QueryFunctionContext) => fetchUnreleased(port, artist, signal),
-    enabled: artist.sources.length > 0,
+    queryFn:
+      seed === undefined
+        ? skipToken
+        : ({ signal }: QueryFunctionContext) => fetchUnreleased(port, artist, seed, signal),
     ...UNRELEASED_POLLING,
-  };
+  } as const;
 }
 
 type UnreleasedOptions = ReturnType<typeof unreleasedQueryOptions>;

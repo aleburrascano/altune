@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { skipToken, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import type { DiscoveryKind, DiscoveryResult } from '@shared/catalog';
 import { detailKeys, STALE } from '@shared/query';
 
@@ -11,8 +11,8 @@ import {
 import { fetchTallyingOutcome } from '@features/detail/core/detailHealth';
 import { resolveEntityQuery } from '@features/detail/core/resolveEntityQuery';
 import { realPhotoUrl } from '@features/detail/core/artistPhoto';
-import type { DetailPort } from '@features/detail/ports/detailPort';
-import { useDetailPort } from '@features/detail/view/DetailPortProvider';
+import type { DetailPort } from '@features/detail/ports/ports';
+import { useDetailPort } from '@features/detail/view/DetailProvider';
 import { useContentFetchRetry } from '@features/detail/view/useContentFetchRetry';
 
 type ReadQueryFields<T> = Pick<
@@ -113,10 +113,10 @@ function albumTracksRequest({ searchResult, source, signal }: AlbumTracksRequest
   };
 }
 
-function albumTracksQueryFn({ searchResult, source, port }: AlbumTracksQueryInput) {
+function albumTracksQueryFn({ searchResult, port }: AlbumTracksQueryInput, source: AlbumSource) {
   return ({ signal }: QuerySignal) =>
-    fetchTallyingOutcome('album_tracks', () =>
-      port.getAlbumTracks(albumTracksRequest({ searchResult, source: source!, signal })),
+    fetchTallyingOutcome(port.health, 'album_tracks', () =>
+      port.getAlbumTracks(albumTracksRequest({ searchResult, source, signal })),
     );
 }
 
@@ -124,10 +124,10 @@ function albumTracksQuery(input: AlbumTracksQueryInput) {
   const { source } = input;
   return {
     queryKey: detailKeys.albumDiscoveryTracks(source?.provider, source?.external_id),
-    queryFn: albumTracksQueryFn(input),
-    enabled: input.canFetch && source != null,
+    queryFn: source == null ? skipToken : albumTracksQueryFn(input, source),
+    enabled: input.canFetch,
     staleTime: STALE.halfHour,
-  };
+  } as const;
 }
 
 function discoveredTracksOf(query: ReadQueryFields<AlbumTracksPage>): DiscoveredTracks {

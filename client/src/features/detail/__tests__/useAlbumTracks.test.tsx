@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
-import { useAlbumTracks } from '@features/detail';
+import { useAlbumTracks } from '@features/detail/view/useAlbumTracks';
 import { createTestQueryClient, createWrapper, signInTestUser } from '@testing/queryHarness';
 import { freezeDate } from '@testing/freezeDate';
 import { flushPromises } from '@testing/flushPromises';

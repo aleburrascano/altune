@@ -2,7 +2,7 @@ import { asTrackId } from '@shared/catalog';
 import type { AcquisitionStatus, DiscoveryResult } from '@shared/catalog';
 import { canPlay } from '@shared/playback';
 
-import { playButtonState, splitOwned, toPlaybackQueue } from '@features/detail';
+import { playButtonState, splitOwned, toPlaybackQueue } from '@features/detail/core/ownedTrack';
 
 describe('owned playback', () => {
   type ResultOverrides = {

@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
 import { useTrackStatusStore } from '@shared/acquisition';
 
-import { useAlbumDetailState } from '@features/detail';
+import { useAlbumDetailState } from '@features/detail/view/useAlbumDetailState';
 import { createTestQueryClient, signInTestUser } from '@testing/queryHarness';
 import { playbackWithNavigator } from '@features/detail/__tests__/recordingNavigator';
 import { EVENT_ROUTES } from '@testing/eventRoutes';

@@ -2,27 +2,33 @@ import React from 'react';
 import { Text, StyleSheet } from 'react-native';
 
 import { fireEvent, render, screen, waitFor, act, within } from '@testing-library/react-native';
-import type { CreateTrackRequest, TrackId, DiscoveryResult } from '@shared/catalog';
+import {
+  asTrackId,
+  type CreateTrackRequest,
+  type TrackId,
+  type DiscoveryResult,
+} from '@shared/catalog';
 import {
   linkTrackIdentity,
   patchTrackStatus,
   trackIdentityKey,
   useTrackStatusStore,
 } from '@shared/acquisition';
+import type { OwnedTrack } from '@features/detail/core/ownedTrack';
+import { SaveAllPill, TrackSaveControl, TrackSavePill } from '@features/detail/view/SaveControls';
+import { createAppTelemetry, followSignedInUser, installTelemetry } from '@shared/telemetry';
+import { signInAsA } from '@features/detail/__tests__/switchableSession';
 import {
-  type OwnedTrack,
-  SaveAllPill,
-  TrackSaveControl,
-  TrackSavePill,
   useOwnedPlayback,
   type OwnedPlaybackContext,
-  useSaveTrack,
-  useResolvedOwnedTrack,
-  type TrackIdentity,
+} from '@features/detail/view/useOwnedPlayback';
+import { useSaveTrack } from '@features/detail/view/useSaveTrack';
+import { useResolvedOwnedTrack, type TrackIdentity } from '@features/detail/view/useOwnedTrack';
+import {
   saveControlLabel,
   saveControlState,
   type SaveState,
-} from '@features/detail';
+} from '@features/detail/core/saveTrack';
 import {
   createTestQueryClient,
   createPlaybackWrapper,
@@ -621,5 +627,39 @@ describe('TrackSavePill', () => {
         expect(onSave).not.toHaveBeenCalled();
       },
     );
+  });
+});
+
+describe('cross-account acquisition-status leak on a shared device', () => {
+  beforeEach(() => {
+    installTelemetry(createAppTelemetry());
+    followSignedInUser();
+    act(() => {
+      useTrackStatusStore.getState().reset();
+    });
+  });
+
+  it("TrackSaveControl stops showing A's 'in library' state and reverts to a savable control once B signs in", async () => {
+    const account = await signInAsA();
+    const savedId = asTrackId('track-owned-by-a');
+    patchTrackStatus(savedId, { acquisitionStatus: 'ready', failureMessage: null });
+    linkTrackIdentity(trackIdentityKey('Song Title', 'The Artist'), savedId);
+
+    render(
+      <TrackSaveControl
+        owned={null}
+        onPress={() => undefined}
+        title="Song Title"
+        artist="The Artist"
+      />,
+    );
+    expect(screen.getByLabelText('Song Title in library')).toBeTruthy();
+
+    account.switchToB();
+
+    expect(screen.queryByLabelText('Song Title in library')).toBeNull();
+    expect(screen.getByLabelText('Save Song Title')).toBeTruthy();
+
+    account.unmount();
   });
 });

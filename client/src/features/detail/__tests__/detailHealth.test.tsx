@@ -8,19 +8,21 @@ import {
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { HEALTH_BATCH } from '@shared/telemetry';
 
+import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
 import {
-  _resetDetailHealthForTest,
   fetchTallyingOutcome,
-  flushDetailHealth,
+  outcomeOf,
   recordContentFetchOutcome,
-  useAlbumTracks,
-  useDetailEnrichments,
-  useArtistContent,
-} from '@features/detail';
+} from '@features/detail/core/detailHealth';
+import { useAlbumTracks } from '@features/detail/view/useAlbumTracks';
+import { useDetailEnrichments } from '@features/detail/view/useDetailEnrichments';
+import { useArtistContent } from '@features/detail/view/useArtistContent';
 import { createTestQueryClient, createWrapper, signInTestUser } from '@testing/queryHarness';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
+const { health } = httpDetailPort;
+const FAIL_EVERY = 5;
 const { __http } = require('@testing/doubles/fetch.js');
 
 const EVENTS = EVENT_ROUTES;
@@ -101,7 +103,7 @@ async function settle(): Promise<void> {
 }
 
 beforeEach(async () => {
-  _resetDetailHealthForTest();
+  health.reset();
   __http.reply(EVENTS, { status: 204 });
   await signInTestUser();
   logs = recordLogs();
@@ -121,7 +123,7 @@ describe('detail health metric', () => {
     });
     await waitFor(() => expect(result.current.errors.deezer).toBe(true));
     await waitFor(() => expect(__http.countFor('GET /v1/discovery/enrichment')).toBe(1));
-    flushDetailHealth();
+    health.flush();
 
     await waitFor(() =>
       expect(sentPayloads()).toEqual([
@@ -138,7 +140,7 @@ describe('detail health metric', () => {
       { wrapper: createWrapper(createTestQueryClient()) },
     );
     await waitFor(() => expect(result.current.isLoading).toBe(false));
-    flushDetailHealth();
+    health.flush();
 
     await waitFor(() =>
       expect(sentPayloads()).toEqual([
@@ -155,7 +157,7 @@ describe('detail health metric', () => {
       { wrapper: createWrapper(createTestQueryClient()) },
     );
     await waitFor(() => expect(result.current.isError).toBe(true));
-    flushDetailHealth();
+    health.flush();
 
     await waitFor(() =>
       expect(sentPayloads()).toEqual([
@@ -166,9 +168,9 @@ describe('detail health metric', () => {
 
   it('tallies neither outcome for a fetch the screen aborted', async () => {
     await expect(
-      fetchTallyingOutcome('related_tracks', () => Promise.reject(__http.abortError())),
+      fetchTallyingOutcome(health, 'related_tracks', () => Promise.reject(__http.abortError())),
     ).rejects.toThrow();
-    flushDetailHealth();
+    health.flush();
 
     await settle();
     expect(sentPayloads()).toEqual([]);
@@ -176,7 +178,7 @@ describe('detail health metric', () => {
 
   it('sends one aggregate event per batch, not one per fetch', async () => {
     for (let i = 0; i < HEALTH_BATCH * BATCHES_SENT + PARTIAL_BATCH; i++) {
-      recordContentFetchOutcome('related_tracks', i % 5 !== 0);
+      recordContentFetchOutcome(health, 'related_tracks', outcomeOf(i % FAIL_EVERY !== 0));
     }
 
     await waitFor(() => expect(sentPayloads()).toHaveLength(BATCHES_SENT));
@@ -187,7 +189,7 @@ describe('detail health metric', () => {
   });
 
   it('flushes the partial batch when the app goes to the background', async () => {
-    recordContentFetchOutcome('artist_content', false);
+    recordContentFetchOutcome(health, 'artist_content', 'failed');
     await settle();
     expect(sentPayloads()).toEqual([]);
 
@@ -201,16 +203,16 @@ describe('detail health metric', () => {
   });
 
   it('sends nothing when there is nothing to report, and swallows a failed send', async () => {
-    flushDetailHealth();
+    health.flush();
     await settle();
     expect(sentPayloads()).toEqual([]);
 
     __http.reset();
     __http.fail(EVENTS);
-    recordContentFetchOutcome('album_tracks', true);
-    expect(() => flushDetailHealth()).not.toThrow();
+    recordContentFetchOutcome(health, 'album_tracks', 'ok');
+    expect(() => health.flush()).not.toThrow();
     await flushPromises();
-    flushDetailHealth();
+    health.flush();
 
     await waitFor(() => expect(sentPayloads()).toHaveLength(1));
     await waitFor(() =>
@@ -230,7 +232,7 @@ describe('an aborted fetch', () => {
   let wrapper: ReturnType<typeof createWrapper>;
 
   beforeEach(async () => {
-    _resetDetailHealthForTest();
+    health.reset();
     __http.reply(EVENTS, { status: 204 });
     await signInTestUser();
     client = createTestQueryClient();
@@ -261,7 +263,7 @@ describe('an aborted fetch', () => {
           true,
         ),
       );
-      flushDetailHealth();
+      health.flush();
 
       await settle();
       expect(sentPayloads()).toEqual([]);

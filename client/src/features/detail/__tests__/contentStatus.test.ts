@@ -1,6 +1,9 @@
 import { ApiError, NetworkError, type ApiErrorCode } from '@shared/failure';
 
-import { contentFailure, failFastOnSettledContentFailure } from '@features/detail';
+import {
+  contentFailure,
+  failFastOnSettledContentFailure,
+} from '@features/detail/core/contentStatus';
 
 describe('isSettledContentFailure', () => {
   it.each<[number, ApiErrorCode]>([

@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react-native';
 
-import { useOpenFeaturing } from '@features/detail';
+import { useOpenFeaturing } from '@features/detail/view/useDetailNavigation';
 import {
   navigatorWrapper,
   recordingNavigator,

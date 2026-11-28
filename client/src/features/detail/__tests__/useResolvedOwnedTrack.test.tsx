@@ -7,8 +7,12 @@ import {
 } from '@shared/acquisition';
 import { asTrackId } from '@shared/catalog';
 
-import { ownedTrack, useResolvedOwnedTrack } from '@features/detail';
-import type { OwnedTrack, TrackIdentity } from '@features/detail';
+import { ownedTrack } from '@features/detail/core/ownedTrack';
+import { useResolvedOwnedTrack } from '@features/detail/view/useOwnedTrack';
+import type { OwnedTrack } from '@features/detail/core/ownedTrack';
+import type { TrackIdentity } from '@features/detail/view/useOwnedTrack';
+import { createAppTelemetry, followSignedInUser, installTelemetry } from '@shared/telemetry';
+import { signInAsA } from '@features/detail/__tests__/switchableSession';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 
 beforeEach(() => {
@@ -74,5 +78,29 @@ describe('useResolvedOwnedTrack', () => {
       failureMessage: 'timeout',
       retryable: true,
     });
+  });
+});
+
+describe('cross-account acquisition-status leak on a shared device', () => {
+  beforeEach(() => {
+    installTelemetry(createAppTelemetry());
+    followSignedInUser();
+  });
+
+  it('after A saves a track and B signs in, useOwnedTrack no longer resolves A save status for a shared identity', async () => {
+    const account = await signInAsA();
+    patchTrackStatus(SAVED_ID, { acquisitionStatus: 'ready', failureMessage: null });
+    linkTrackIdentity(trackIdentityKey(IDENTITY.title, 'Radiohead'), SAVED_ID);
+
+    const owned = renderHook(() => useResolvedOwnedTrack(null, IDENTITY));
+    expect(owned.result.current).toEqual({ trackId: SAVED_ID, acquisitionStatus: 'ready' });
+
+    account.switchToB();
+
+    expect(owned.result.current).toBeNull();
+    expect(useTrackStatusStore.getState().statuses).toEqual({});
+    expect(useTrackStatusStore.getState().identities).toEqual({});
+
+    account.unmount();
   });
 });

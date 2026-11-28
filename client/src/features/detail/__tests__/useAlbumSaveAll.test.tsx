@@ -2,7 +2,8 @@ import { act, renderHook } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
 import { runSignOutCleanups } from '@shared/session';
 
-import { useAlbumSaveAll, SAVE_ALL_CONCURRENCY } from '@features/detail';
+import { useAlbumSaveAll } from '@features/detail/view/useAlbumSaveAll';
+import { SAVE_ALL_CONCURRENCY } from '@features/detail/core/saveTrack';
 const SENT_TWICE = 2;
 
 const album: DiscoveryResult = {

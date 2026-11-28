@@ -147,6 +147,10 @@ export type SaveControlState = 'add' | 'saving' | 'ready' | 'failed' | 'rejected
 
 export type SaveState = SaveControlState | 'disabled';
 
+function unhandled(state: never): never {
+  throw new Error(`unhandled save control state ${String(state)}`);
+}
+
 export function saveControlInteractive(state: SaveState): boolean {
   return state === 'add' || state === 'failed';
 }
@@ -178,8 +182,10 @@ export function saveControlLabel(state: SaveControlState, title: string): string
       return `Retry saving ${title}`;
     case 'rejected':
       return `Couldn't save ${title}`;
-    default:
+    case 'add':
       return `Save ${title}`;
+    default:
+      return unhandled(state);
   }
 }
 
@@ -193,8 +199,10 @@ export function saveControlText(state: SaveControlState): string {
       return 'Retry';
     case 'rejected':
       return "Can't save";
-    default:
+    case 'add':
       return 'Save';
+    default:
+      return unhandled(state);
   }
 }
 

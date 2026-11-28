@@ -1,7 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import type { DiscoverySource } from '@shared/catalog';
-import { _resetDetailHealthForTest, useRelatedTracks } from '@features/detail';
+import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
+import { useRelatedTracks } from '@features/detail/view/useRelatedTracks';
 import { createTestQueryClient, createWrapper, signInTestUser } from '@testing/queryHarness';
 import { freezeDate } from '@testing/freezeDate';
 import { flushPromises } from '@testing/flushPromises';
@@ -22,7 +23,7 @@ describe('aborting on unmount', () => {
   beforeEach(async () => {
     await signInTestUser();
     __http.replyAll({ status: 204 });
-    _resetDetailHealthForTest();
+    httpDetailPort.health.reset();
     client = createTestQueryClient();
     wrapper = createWrapper(client);
   });
@@ -61,7 +62,7 @@ describe('reopening related tracks against the 30-minute content cache window', 
   beforeEach(async () => {
     await signInTestUser();
     __http.replyAll({ status: 204 });
-    _resetDetailHealthForTest();
+    httpDetailPort.health.reset();
   });
 
   it.each([

@@ -7,9 +7,8 @@ import { trackIdentityKey, useTrackStatusStore } from '@shared/acquisition';
 import {
   useOwnedPlayback,
   type OwnedPlaybackContext,
-  useSaveTrack,
-  type SaveTrack,
-} from '@features/detail';
+} from '@features/detail/view/useOwnedPlayback';
+import { useSaveTrack, type SaveTrack } from '@features/detail/view/useSaveTrack';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
 import {
   createPortWrapper,

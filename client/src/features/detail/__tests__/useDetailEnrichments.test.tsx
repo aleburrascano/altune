@@ -2,8 +2,9 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { renderHook, waitFor } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
-import { _resetDetailHealthForTest, httpDetailPort, useDetailEnrichments } from '@features/detail';
-import type { DetailPort } from '@features/detail';
+import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
+import { useDetailEnrichments } from '@features/detail/view/useDetailEnrichments';
+import type { DetailPort } from '@features/detail/ports/ports';
 import type { DetailWarning } from '@testing/fakes/detail/inMemoryDetailPort';
 import {
   createPortWrapper,
@@ -38,7 +39,7 @@ describe('useEnrichment', () => {
 
     beforeEach(async () => {
       await signInTestUser();
-      _resetDetailHealthForTest();
+      httpDetailPort.health.reset();
       client = createTestQueryClient();
       wrapper = createWrapper(client);
     });
@@ -77,7 +78,7 @@ describe('useDeezerEnrichment', () => {
 
     beforeEach(async () => {
       await signInTestUser();
-      _resetDetailHealthForTest();
+      httpDetailPort.health.reset();
       client = createTestQueryClient();
       wrapper = createWrapper(client);
     });

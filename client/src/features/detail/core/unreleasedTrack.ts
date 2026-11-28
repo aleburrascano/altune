@@ -1,5 +1,5 @@
-import type { UnreleasedAudioLink, UnreleasedTrack } from '@shared/apiClient';
 import type { DiscoveryResult, DiscoverySource } from '@shared/catalog';
+import type { UnreleasedAudioLink, UnreleasedTrack } from '@features/detail/core/unreleased';
 
 const UNRELEASED_ALBUM = 'UNRELEASED';
 const MIN_GROUPED_VERSIONS = 2;

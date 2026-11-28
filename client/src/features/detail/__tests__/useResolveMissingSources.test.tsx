@@ -1,9 +1,9 @@
 import { renderHook, waitFor } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
 
-import { useResolveMissingSources } from '@features/detail';
+import { useResolveMissingSources } from '@features/detail/view/useResolveMissingSources';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
-import type { DetailPort } from '@features/detail';
+import type { DetailPort } from '@features/detail/ports/ports';
 import type { DetailWarning, RecordingDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
 import { createPortWrapper, createTestQueryClient } from '@testing/queryHarness';
 

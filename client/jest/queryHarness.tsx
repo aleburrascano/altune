@@ -8,7 +8,7 @@ import type { PlaybackContextValue } from '@shared/playback';
 import { makeIdlePlayback } from '@testing/factories';
 import { PlaybackContext } from '@shared/playback';
 
-import { DetailPortProvider } from '@features/detail';
+import { DetailProvider } from '@features/detail';
 import { recordWarnings } from '@testing/fakes/detail/inMemoryDetailPort';
 import type { DetailPort } from '@features/detail';
 import type { RecordingDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
@@ -71,7 +71,7 @@ export function createPortWrapper(
   ports: { detail: DetailPort; acquisition?: AcquisitionPort },
 ) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
-    const detail = <DetailPortProvider port={ports.detail}>{children}</DetailPortProvider>;
+    const detail = <DetailProvider port={ports.detail}>{children}</DetailProvider>;
     return (
       <QueryClientProvider client={client}>
         <AcquisitionPortProvider port={ports.acquisition ?? httpFeaturePorts.acquisition}>

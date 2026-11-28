@@ -2,7 +2,8 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { createElement, type ReactElement, type ReactNode } from 'react';
 
-import { DetailHandoffProvider, useReportWrongAlbum } from '@features/detail';
+import { DetailHandoffProvider } from '@features/detail/view/useDetailHandoff';
+import { useReportWrongAlbum } from '@features/detail/view/useReportWrongAlbum';
 import type { DiscoveryResult } from '@shared/catalog';
 import { signInTestUser } from '@testing/queryHarness';
 import { flushPromises } from '@testing/flushPromises';

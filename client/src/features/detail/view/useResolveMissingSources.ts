@@ -4,8 +4,8 @@ import type { DiscoveryResult } from '@shared/catalog';
 import { resolveEntityQuery } from '@features/detail/core/resolveEntityQuery';
 import { normalizeForCompare } from '@features/detail/core/normalizeForCompare';
 import { realPhotoUrl } from '@features/detail/core/artistPhoto';
-import type { DetailPort } from '@features/detail/ports/detailPort';
-import { useDetailPort } from '@features/detail/view/DetailPortProvider';
+import type { DetailPort } from '@features/detail/ports/ports';
+import { useDetailPort } from '@features/detail/view/DetailProvider';
 
 type ResolveTarget = Pick<DiscoveryResult, 'kind' | 'title' | 'subtitle'>;
 

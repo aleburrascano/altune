@@ -7,7 +7,7 @@ import {
   useLibraryTracksForAlbum,
   useLibraryTracksForArtist,
   useLibraryAlbumsForArtist,
-} from '@features/detail';
+} from '@features/detail/view/useLibraryMatches';
 import { createTestQueryClient, createWrapper, signInTestUser } from '@testing/queryHarness';
 
 const { __http } = require('@testing/doubles/fetch.js');

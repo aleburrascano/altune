@@ -9,13 +9,10 @@ import {
   useTrackStatusStore,
 } from '@shared/acquisition';
 
-import {
-  optimisticTrackId,
-  toCreateTrackRequest,
-  RelatedTracksSection,
-  TrackDetailBody,
-} from '@features/detail';
-import type { LateralNavHandle } from '@features/detail';
+import { optimisticTrackId, toCreateTrackRequest } from '@features/detail/core/saveTrack';
+import { RelatedTracksSection } from '@features/detail/view/RelatedTracksSection';
+import { TrackDetailBody } from '@features/detail/view/TrackDetailBody';
+import type { LateralNavHandle } from '@features/detail/view/useTrackDetailActions';
 import { readDetailHandoff } from '@shared/navigation';
 import {
   createRecordingPorts,

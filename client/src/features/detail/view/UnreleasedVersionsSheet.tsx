@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ModalFrame, Text, spacing, useTheme, sheetGrabber, sheetTopRadius } from '@shared/ui';
-import type { UnreleasedTrack, UnreleasedVersion } from '@shared/apiClient';
+import type { UnreleasedTrack, UnreleasedVersion } from '@features/detail/core/unreleased';
 
 type UnreleasedVersionsSheetProps = {
   track: UnreleasedTrack;

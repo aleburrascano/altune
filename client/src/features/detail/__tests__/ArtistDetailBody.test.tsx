@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react-native';
 
 import type { DiscoveryResult } from '@shared/catalog';
-import { ArtistDetailBody } from '@features/detail';
+import { ArtistDetailBody } from '@features/detail/view/ArtistDetailBody';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 import { readDetailHandoff } from '@shared/navigation';
 import {

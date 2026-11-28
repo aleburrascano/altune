@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
-import { useDiscographyFilter } from '@features/detail';
+import { useDiscographyFilter } from '@features/detail/view/useDiscographyFilter';
 
 function album(title: string, recordType: string): DiscoveryResult {
   return {

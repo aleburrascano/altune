@@ -14,7 +14,8 @@ import {
   Text,
 } from '@shared/ui';
 import { DetailTopBar, type DetailTopBarProps } from '@features/detail/view/DetailTopBar';
-import { DETAIL_GUTTER, WIDE_LEFT_COLUMN_WIDTH } from '@features/detail/view/detailStyles';
+import { DetailBodyLayout } from '@features/detail/view/DetailBodyLayout';
+import { DETAIL_GUTTER } from '@features/detail/view/detailStyles';
 
 const BANNER_HEIGHT = 318;
 const BAR_HEIGHT = 52;
@@ -174,78 +175,6 @@ const styles = StyleSheet.create({
     right: 0,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-});
-
-export type DetailBodyLayoutProps = {
-  hero?: ReactNode;
-  actions: ReactNode;
-  facts?: ReactNode;
-  children: ReactNode;
-};
-
-type CompactBodyProps = Omit<DetailBodyLayoutProps, 'hero'>;
-
-function CompactBody(props: CompactBodyProps): ReactElement {
-  return (
-    <View testID="detail-body" style={bodyLayoutStyles.body}>
-      {props.actions}
-      {props.facts}
-      {props.children}
-    </View>
-  );
-}
-
-type WideLeftColumnProps = Pick<DetailBodyLayoutProps, 'hero' | 'actions'>;
-
-function WideLeftColumn({ hero, actions }: WideLeftColumnProps): ReactElement {
-  return (
-    <View testID="detail-body-left" style={bodyLayoutStyles.left}>
-      {hero}
-      {actions}
-    </View>
-  );
-}
-
-type WideRightColumnProps = { facts: ReactNode; children: ReactNode };
-
-function WideRightColumn({ facts, children }: WideRightColumnProps): ReactElement {
-  return (
-    <View testID="detail-body-right" style={bodyLayoutStyles.right}>
-      {facts}
-      {children}
-    </View>
-  );
-}
-
-function WideBody(props: DetailBodyLayoutProps): ReactElement {
-  return (
-    <View testID="detail-body-wide" style={bodyLayoutStyles.wideBody}>
-      <WideLeftColumn hero={props.hero} actions={props.actions} />
-      <WideRightColumn facts={props.facts}>{props.children}</WideRightColumn>
-    </View>
-  );
-}
-
-export function DetailBodyLayout(props: DetailBodyLayoutProps): ReactElement {
-  const wide = useWideWebLayout();
-  if (wide && props.hero != null) return <WideBody {...props} />;
-  return (
-    <CompactBody actions={props.actions} facts={props.facts}>
-      {props.children}
-    </CompactBody>
-  );
-}
-
-const bodyLayoutStyles = StyleSheet.create({
-  body: { paddingHorizontal: DETAIL_GUTTER },
-  wideBody: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.xl,
-    paddingHorizontal: DETAIL_GUTTER,
-  },
-  left: { width: WIDE_LEFT_COLUMN_WIDTH, flexShrink: 0 },
-  right: { flex: 1, minWidth: 0 },
 });
 
 const GRADIENT_LOCATIONS = [0, 0.24, 0.54, 0.86, 1] as const;

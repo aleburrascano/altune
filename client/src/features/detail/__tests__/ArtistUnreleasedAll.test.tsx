@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
 
-import { httpDetailPort, DetailPortProvider, UnreleasedAllScreen } from '@features/detail';
+import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
+import { DetailProvider } from '@features/detail/view/DetailProvider';
+import { UnreleasedAllScreen } from '@features/detail/view/ArtistUnreleasedAll';
 import {
   createPlaybackWrapper,
   createTestQueryClient,
@@ -84,13 +86,13 @@ function renderScreen(where?: string) {
   const Base = createPlaybackWrapper(createTestQueryClient({ mutations: true }), idlePlayback);
   return render(
     <Base>
-      <DetailPortProvider port={httpDetailPort}>
+      <DetailProvider port={httpDetailPort}>
         <UnreleasedAllScreen
           handoff={handoffFor(ARTIST, '/discover/unreleased')}
           navigator={recordingNavigator()}
           where={where}
         />
-      </DetailPortProvider>
+      </DetailProvider>
     </Base>,
   );
 }

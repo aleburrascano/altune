@@ -1,15 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 
-import type { DeezerEnrichmentResponse, EnrichmentResponse } from '@shared/apiClient';
 import type { DiscoveryKind, DiscoveryResult } from '@shared/catalog';
 import { detailKeys, STALE } from '@shared/query';
+import type { DeezerEnrichmentResponse, EnrichmentResponse } from '@features/detail/core/content';
 import { isAbort } from '@shared/failure';
 import {
   recordEnrichmentOutcome,
   type EnrichmentProvider,
 } from '@features/detail/core/detailHealth';
-import type { DetailPort } from '@features/detail/ports/detailPort';
-import { useDetailPort } from '@features/detail/view/DetailPortProvider';
+import type { DetailPort } from '@features/detail/ports/ports';
+import { useDetailPort } from '@features/detail/view/DetailProvider';
 import { trackExtras } from '@features/detail/core/trackExtras';
 
 type EnrichmentParams = {
@@ -61,14 +61,14 @@ function errorMessage(error: unknown): string {
 
 function reportEnrichmentFailure({ port, ctx }: EnrichmentReporter, error: unknown): void {
   if (isAbort(error)) return;
-  recordEnrichmentOutcome(ctx.provider, false);
+  recordEnrichmentOutcome(port.health, ctx.provider, 'failed');
   port.warn('[detail] enrichment fetch failed', { ...ctx, error: errorMessage(error) });
 }
 
 async function fetchReportingOutcome<T>(reporter: EnrichmentReporter, load: () => Promise<T>) {
   try {
     const enrichment = await load();
-    recordEnrichmentOutcome(reporter.ctx.provider, true);
+    recordEnrichmentOutcome(reporter.port.health, reporter.ctx.provider, 'ok');
     return enrichment;
   } catch (error) {
     reportEnrichmentFailure(reporter, error);

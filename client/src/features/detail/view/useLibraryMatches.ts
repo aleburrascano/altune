@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 
-import type { AlbumGroup } from '@shared/apiClient';
 import type { TrackResponse, DiscoveryResult } from '@shared/catalog';
 import { libraryKeys, STALE } from '@shared/query';
-import type { DetailPort } from '@features/detail/ports/detailPort';
-import { useDetailPort } from '@features/detail/view/DetailPortProvider';
+import type { LibraryAlbum } from '@features/detail/core/content';
+import type { DetailPort } from '@features/detail/ports/ports';
+import { useDetailPort } from '@features/detail/view/DetailProvider';
 import { normalizeForCompare } from '@features/detail/core/normalizeForCompare';
 import { DETAIL_LIST_CAP } from '@features/detail/core/contentStatus';
 
@@ -63,15 +63,15 @@ export function useLibraryTracksForArtist(artistName: string): LibraryMatches {
   return withCompleteness(matches, complete);
 }
 
-function albumExtrasFor(group: AlbumGroup) {
+function albumExtrasFor(group: LibraryAlbum) {
   return { track_count: group.track_count, ...(group.year != null ? { year: group.year } : {}) };
 }
 
-function albumIdentity(group: AlbumGroup) {
+function albumIdentity(group: LibraryAlbum) {
   return { title: group.album, subtitle: group.artist, image_url: group.artwork_url };
 }
 
-function albumFromLibraryGroup(group: AlbumGroup): DiscoveryResult {
+function albumFromLibraryGroup(group: LibraryAlbum): DiscoveryResult {
   return {
     kind: 'album',
     ...albumIdentity(group),
