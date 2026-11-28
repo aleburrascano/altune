@@ -205,16 +205,16 @@ grep -q "Node 22 (.nvmrc) not found" "$wt/err.log" || { echo "FAIL the fallback 
 unset STUB_NODE_MAJOR STUB_NPM_CI_EXIT
 rm -rf "$HOME/.nvm"
 
-mkdir -p "$wt/sub/dir" "$wt/client" "$wt/services/overseer/web" "$main/client/node_modules" "$main/services/overseer/web/node_modules"
+mkdir -p "$wt/sub/dir" "$wt/client" "$wt/apps/dashboard" "$main/client/node_modules" "$main/apps/dashboard/node_modules"
 : >"$wt/client/package-lock.json"; : >"$main/client/package-lock.json"
-: >"$wt/services/overseer/web/package-lock.json"; : >"$main/services/overseer/web/package-lock.json"
-: >"$main/client/node_modules/.complete"; : >"$main/services/overseer/web/node_modules/.complete"
+: >"$wt/apps/dashboard/package-lock.json"; : >"$main/apps/dashboard/package-lock.json"
+: >"$main/client/node_modules/.complete"; : >"$main/apps/dashboard/node_modules/.complete"
 rm -rf "$wt/node_modules"
 mkdir -p "$wt/node_modules" && : >"$wt/node_modules/.complete"
 OUT=$(cd "$wt/sub/dir" && bash "$wd" 2>"$wt/err.log"); CODE=$?
 check 0 "runs from a subdirectory of the worktree"
 [ -L "$wt/client/node_modules" ] || { echo "FAIL client node_modules should be linked from a subdirectory run"; fail=1; }
-[ -L "$wt/services/overseer/web/node_modules" ] || { echo "FAIL the default set should link services/overseer/web too"; fail=1; }
+[ -L "$wt/apps/dashboard/node_modules" ] || { echo "FAIL the default set should link apps/dashboard too"; fail=1; }
 [ -e "$wt/sub/dir/node_modules" ] && { echo "FAIL nothing should be linked into the current directory"; fail=1; }
 
 rm -rf "$wt/client/node_modules"

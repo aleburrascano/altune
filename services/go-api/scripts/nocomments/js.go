@@ -20,7 +20,7 @@ var jsKind = kind{
 	same:     jsCommentFreeTokensEqual,
 }
 
-var jsOwnedByOtherTools = []string{"/services/overseer/web/", "/node_modules/"}
+var jsOwnedByOtherTools = []string{"/apps/dashboard/", "/node_modules/"}
 
 const jsClientRoot = "client/"
 

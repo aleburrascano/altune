@@ -40,31 +40,27 @@ do_strict() {
 do_fmt() {
   echo "== gofumpt via bundled formatter (only .go files changed vs the base branch) =="
   have golangci-lint || go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_VERSION}"
-  local root base_ref base f goapi=() overseer=()
+  local root base_ref base f goapi=()
   root="$(git rev-parse --show-toplevel)"
   base_ref="$(default_base_ref)"
   base="$(git merge-base "${base_ref}" HEAD)"
   while IFS= read -r f; do
     [ -f "${root}/${f}" ] || continue
     case "${f}" in
-      services/go-api/*)   goapi+=("${f#services/go-api/}") ;;
-      services/overseer/*) overseer+=("${f#services/overseer/}") ;;
+      services/go-api/*) goapi+=("${f#services/go-api/}") ;;
     esac
   done < <(git -C "${root}" diff --name-only "${base}" -- '*.go')
-  if [ "${#goapi[@]}" -eq 0 ] && [ "${#overseer[@]}" -eq 0 ]; then
+  if [ "${#goapi[@]}" -eq 0 ]; then
     echo "no changed .go files vs ${base_ref}; nothing to format"
     return
   fi
-  [ "${#goapi[@]}" -eq 0 ] || golangci-lint fmt --config .golangci.strict.yml "${goapi[@]}" || rc=1
-  [ "${#overseer[@]}" -eq 0 ] || ( cd ../overseer && golangci-lint fmt --config ../go-api/.golangci.strict.yml "${overseer[@]}" ) || rc=1
+  golangci-lint fmt --config .golangci.strict.yml "${goapi[@]}" || rc=1
 }
 
 do_fmt_all() {
   echo "== gofumpt via bundled formatter over the WHOLE go-api module =="
   have golangci-lint || go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_VERSION}"
   golangci-lint fmt --config .golangci.strict.yml || rc=1
-  echo "== same formatter over the WHOLE overseer module (shares the strict config) =="
-  ( cd ../overseer && golangci-lint fmt --config ../go-api/.golangci.strict.yml ) || rc=1
 }
 
 do_vuln() {

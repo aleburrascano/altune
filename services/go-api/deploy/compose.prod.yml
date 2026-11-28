@@ -38,8 +38,8 @@ services:
 
   overseer:
     build:
-      context: ../../overseer
-      dockerfile: Dockerfile
+      context: ../../..
+      dockerfile: services/go-api/deploy/Dockerfile.overseer
     image: altune-overseer:latest
     container_name: altune-overseer
     restart: unless-stopped

@@ -7,7 +7,7 @@ func TestCssMatchByExtension(t *testing.T) {
 		path string
 		want bool
 	}{
-		{"services/overseer/web/src/styles.css", true},
+		{"apps/dashboard/src/styles.css", true},
 		{"a.css", true},
 		{"a.CSS", false},
 		{"a.scss", false},

@@ -26,8 +26,8 @@ cd client && npm start
 ```
 .
 ├── client/              # Expo app; vertical slices under src/features/
-├── services/go-api/     # Go API; hexagonal, deploy/ holds everything Docker
-├── services/overseer/   # read-only ops dashboard over go-api's /observe/*, shipped with go-api
+├── apps/dashboard/      # overseer web UI (Vite and React), built into the overseer binary
+├── services/go-api/     # Go API; hexagonal, deploy/ holds everything Docker; internal/overseer is the read-only ops dashboard over /observe/*, cmd/overseer its binary
 ├── services/supabase/   # Supabase auth config per tier and the script that checks it for drift
 ├── docs/                # durable docs: conventions, features, providers, diagrams, glossary (see docs/README.md)
 ├── scripts/             # repo tooling: precheck, AltStore source update

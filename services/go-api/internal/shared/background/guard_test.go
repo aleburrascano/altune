@@ -80,3 +80,20 @@ func TestTry_RedactsSecretsInThePanicValue(t *testing.T) {
 		}
 	}
 }
+
+func TestTryReturnsThePanicWithoutLoggingIt(t *testing.T) {
+	ring := captureDetachedLogs(t)
+
+	err := background.Try("test.quiet_panic", func() { panic("quiet") })
+
+	var panicked *background.PanicError
+	if !errors.As(err, &panicked) || panicked.Value != "quiet" || panicked.Event != "test.quiet_panic" {
+		t.Fatalf("Try() = %v, want a PanicError carrying the event and the value", err)
+	}
+	if got := len(ring.Snapshot()); got != 0 {
+		t.Errorf("Try logged %d records, want none: the caller decides what to log", got)
+	}
+	if err := background.Try("test.fine", func() {}); err != nil {
+		t.Errorf("Try() = %v, want nil when fn returns", err)
+	}
+}

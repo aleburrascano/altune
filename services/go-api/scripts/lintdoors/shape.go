@@ -153,6 +153,24 @@ func listDir(dir string) ([]fs.DirEntry, error) {
 	return entries, nil
 }
 
+func holdsGo(dir string) bool {
+	found := false
+	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && d.Name() == "testdata" {
+			return filepath.SkipDir
+		}
+		if !d.IsDir() && strings.HasSuffix(d.Name(), ".go") {
+			found = true
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return found
+}
+
 func isDir(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.IsDir()
@@ -288,7 +306,7 @@ func (s *shapeScan) checkNoNesting(pkg string) error {
 		return err
 	}
 	for _, e := range entries {
-		if e.IsDir() && e.Name() != "testdata" {
+		if e.IsDir() && e.Name() != "testdata" && holdsGo(filepath.Join(pkg, e.Name())) {
 			s.add(filepath.Join(pkg, e.Name()), 0, sectionLayers, "package folder nested below %s; a new concept is a new file in %s, not a new package", filepath.Base(pkg), filepath.Base(pkg))
 		}
 	}

@@ -2,6 +2,8 @@
 
 `deploy/overseer.sh` ships overseer with go-api: it recreates the one container (a short `/overseer` blip), fixes a root-owned data volume, and fails the release on a missing `OVERSEER_*` var, an unhealthy container or a token failure in its logs. Caddy routes `/overseer/*` to it.
 
+The image is `services/go-api/deploy/Dockerfile.overseer`, built from the repo root: it builds `apps/dashboard`, embeds it in `cmd/overseer` of the go-api module and ships the one binary. A dashboard-only change redeploys through the same script.
+
 ## The read-only principal
 
 Overseer reads go-api's `/observe/*` as one Supabase user. go-api answers 403 to every other subject, and to everyone while `OVERSEER_PRINCIPAL_ID` is unset. Once per Supabase project:

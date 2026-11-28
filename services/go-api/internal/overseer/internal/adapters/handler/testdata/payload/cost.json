@@ -1,0 +1,1 @@
+{"spend":{"amount":1.5,"currency":"s2","periodStart":"2026-01-01T00:00:03Z","periodEnd":"2026-01-01T00:00:04Z","lines":[{"service":"s5","amount":6.5},{"service":"s7","amount":8.5}]},"spendStale":true,"spendUpdatedAt":"2026-01-01T00:00:09Z","usage":{"s10":{"ok":11,"quota":12,"error":13},"s14":{"ok":15,"quota":16,"error":17}},"usageStale":true}

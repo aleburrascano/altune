@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-usage="usage: vuln-scan.sh [--osv|--govuln]   run anywhere in the repo; fails when govulncheck finds a reachable vulnerability in go-api or overseer, or osv-scanner finds a known vulnerability in a Go module file or a JavaScript lockfile; with no flag runs both, and exits 2 when a scanner could not run"
+usage="usage: vuln-scan.sh [--osv|--govuln]   run anywhere in the repo; fails when govulncheck finds a reachable vulnerability in go-api, or osv-scanner finds a known vulnerability in a Go module file or a JavaScript lockfile; with no flag runs both, and exits 2 when a scanner could not run"
 mode=${1:-all}
 case "$mode" in all | --osv | --govuln) ;; *) echo "$usage" >&2; exit 2 ;; esac
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
@@ -28,7 +28,7 @@ scan_modules() {
     broken=1
     return
   }
-  for module in services/go-api services/overseer; do
+  for module in services/go-api; do
     rc=0
     (cd "$module" && "$bin" ./...) || rc=$?
     case $rc in
@@ -50,10 +50,9 @@ scan_lockfiles() {
     rc=0
     "$bin" scan source \
       --lockfile services/go-api/go.mod \
-      --lockfile services/overseer/go.mod \
       --lockfile pnpm-lock.yaml \
       --lockfile client/package-lock.json \
-      --lockfile services/overseer/web/package-lock.json || rc=$?
+      --lockfile apps/dashboard/package-lock.json || rc=$?
     [ "$rc" != 127 ] && break
     echo "vuln-scan: osv-scanner failed on attempt $attempt (exit 127, usually the network)" >&2
   done
