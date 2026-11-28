@@ -225,7 +225,7 @@ func storedISRCAndEvidence(t *testing.T, ledger *memory.Ledger, id ids.TrackId) 
 func TestExecute_WritesBackOnlyAProvenISRCAndStoresWhereItCameFrom(t *testing.T) {
 	const resolvedISRC, recording, catalogLength = "USUG11904206", "blinding-lights-single", 200.0
 	catalogISRC, pin := "USUG11904999", recording
-	identity := domain.RecordingIdentity{ISRC: resolvedISRC, MBID: recording, MBIDs: []string{recording}}
+	identity := domain.ResolvedRecording{ISRC: resolvedISRC, MBID: recording, MBIDs: []string{recording}}
 	doubtedIdentity := identity
 	doubtedIdentity.ReferenceDoubted = true
 	fingerprinted := func() *identifier {
@@ -237,7 +237,7 @@ func TestExecute_WritesBackOnlyAProvenISRCAndStoresWhereItCameFrom(t *testing.T)
 		name        string
 		catalogISRC *string
 		catalogMBID *string
-		identity    domain.RecordingIdentity
+		identity    domain.ResolvedRecording
 		identifier  *identifier
 		probed      float64
 		wantVerdict string
@@ -298,7 +298,7 @@ func TestExecute_DrinkingInLAWritesNoGuessedISRC(t *testing.T) {
 		downloadtest.WithChannel("Bran Van 3000 - Topic"),
 		downloadtest.WithCategories([]string{"Music"}),
 	)}}
-	var resolved domain.RecordingIdentity
+	var resolved domain.ResolvedRecording
 	stages := noStages()
 	stages.Observer = func(ac *service.AcquisitionContext) { resolved = ac.Identity }
 

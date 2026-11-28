@@ -46,8 +46,8 @@ func NewFfprobeProber(ffmpegLocation string, skips ports.VerifySkipRecorder, opt
 		return nil, ErrSkipRecorderRequired
 	}
 	p := &FfprobeProber{
-		ffprobe:       ResolveBinary("ffprobe", ffmpegLocation),
-		ffmpeg:        ResolveBinary("ffmpeg", ffmpegLocation),
+		ffprobe:       childprocess.ResolveBinary("ffprobe", ffmpegLocation),
+		ffmpeg:        childprocess.ResolveBinary("ffmpeg", ffmpegLocation),
 		decodeTimeout: defaultDecodeTimeout,
 		skips:         skips,
 	}
@@ -70,7 +70,7 @@ func (p *FfprobeProber) recordSkip(gate string) {
 }
 
 func (p *FfprobeProber) Available() (ffprobe, ffmpeg bool) {
-	return BinaryRunnable(p.ffprobe), BinaryRunnable(p.ffmpeg)
+	return childprocess.BinaryRunnable(p.ffprobe), childprocess.BinaryRunnable(p.ffmpeg)
 }
 
 func (p *FfprobeProber) ProbeDuration(ctx context.Context, filePath string) (float64, error) {

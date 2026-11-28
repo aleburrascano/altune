@@ -36,6 +36,32 @@ func TestInPlaceVerdicts_HandsTheRecordToTheLibraryAndReturnsWhetherItWasRecorde
 	}
 }
 
+func TestInPlaceVerdicts_CarriesEveryFactTheLibraryStores(t *testing.T) {
+	verdicts := &fakeVerdicts{recorded: true}
+	trackID := ids.NewTrackId()
+
+	_, err := downloadfromlibrary.NewInPlaceVerdicts(verdicts).RecordInPlaceVerdict(context.Background(), trackID, download.InPlaceRecord{
+		AudioRef: "ref", Generation: 4, Verdict: "hard", Basis: "acoustid", Score: 0.97, BitErrorRate: 0.12,
+		Grade: "B", UserUploadMismatch: true, MayLower: true,
+	})
+
+	want := library.InPlaceVerdict{Verdict: "hard", Score: 0.97, Grade: "B", UserUploadMismatch: true, MayLower: true}
+	if err != nil || verdicts.gotRef != "ref" || verdicts.got != want {
+		t.Errorf("library got ref %q and %+v, err %v; want ref and %+v", verdicts.gotRef, verdicts.got, err, want)
+	}
+}
+
+func TestInPlaceVerdicts_APreviewVerdictDropsTheScore(t *testing.T) {
+	verdicts := &fakeVerdicts{recorded: true}
+
+	_, err := downloadfromlibrary.NewInPlaceVerdicts(verdicts).RecordInPlaceVerdict(context.Background(), ids.NewTrackId(),
+		download.InPlaceRecord{AudioRef: "ref", Verdict: "preview", Score: 0.4})
+
+	if err != nil || !verdicts.got.DropScore {
+		t.Errorf("library got %+v, err %v; want DropScore for a preview", verdicts.got, err)
+	}
+}
+
 func TestInPlaceVerdicts_AFileThatChangedMeanwhileIsReportedNotRecorded(t *testing.T) {
 	recorded, err := downloadfromlibrary.NewInPlaceVerdicts(&fakeVerdicts{recorded: false}).
 		RecordInPlaceVerdict(context.Background(), ids.NewTrackId(), download.InPlaceRecord{AudioRef: "old"})

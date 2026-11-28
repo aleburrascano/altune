@@ -1,7 +1,6 @@
 package chromaprint
 
 import (
-	"altune/go-api/internal/download/internal/adapters/ytdlp"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/platform/outbound"
@@ -58,7 +57,7 @@ func NewIdentifier(ctx context.Context, binDir, apiKey string, client *http.Clie
 	bounded := *client
 	bounded.Timeout = lookupTimeout
 	id := &Identifier{
-		fpcalc:   ytdlp.ResolveBinary("fpcalc", binDir),
+		fpcalc:   childprocess.ResolveBinary("fpcalc", binDir),
 		apiKey:   key,
 		endpoint: defaultEndpoint,
 		client:   &bounded,
@@ -81,7 +80,7 @@ func (i *Identifier) Available() bool {
 	if i.apiKey == "" {
 		return false
 	}
-	return ytdlp.BinaryRunnable(i.fpcalc)
+	return childprocess.BinaryRunnable(i.fpcalc)
 }
 
 type fingerprint struct {

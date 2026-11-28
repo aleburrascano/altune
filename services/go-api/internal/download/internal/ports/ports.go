@@ -119,7 +119,7 @@ type RecordingLookup interface {
 }
 
 type RecordingResolver interface {
-	Resolve(ctx context.Context, q music.RecordingIdentity) (domain.RecordingIdentity, error)
+	Resolve(ctx context.Context, q music.RecordingIdentity) (domain.ResolvedRecording, error)
 }
 
 type RerecordingFinder interface {

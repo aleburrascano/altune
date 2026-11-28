@@ -38,7 +38,7 @@ func pinnedTo(title, videoID string) domain.FindRequest {
 	return domain.FindRequest{
 		Title:    title,
 		Artist:   "slayr",
-		Identity: domain.RecordingIdentity{Duration: 151, Sources: []domain.ProviderRef{{Provider: "youtube", ExternalID: videoID}}},
+		Identity: domain.ResolvedRecording{Duration: 151, Sources: []domain.ProviderRef{{Provider: "youtube", ExternalID: videoID}}},
 	}
 }
 
@@ -102,7 +102,7 @@ func TestFind_ResolvesFromTheIdentityVideoID(t *testing.T) {
 	req := domain.FindRequest{
 		Title:  "Blinding Lights",
 		Artist: "The Weeknd",
-		Identity: domain.RecordingIdentity{
+		Identity: domain.ResolvedRecording{
 			Duration: 200,
 			Sources:  []domain.ProviderRef{{Provider: "youtube", ExternalID: "dQw4w9WgXcQ"}},
 		},
@@ -142,7 +142,7 @@ func TestFind_RejectsAVideoIDThatIsNotAWatchID(t *testing.T) {
 			src := youtubemusic.NewSource(&recordingFetcher{}, stubLookup{})
 			got, err := src.Find(context.Background(), domain.FindRequest{
 				Title: "Song",
-				Identity: domain.RecordingIdentity{
+				Identity: domain.ResolvedRecording{
 					Sources: []domain.ProviderRef{{Provider: "youtube", ExternalID: videoID}},
 				},
 			})
@@ -173,7 +173,7 @@ func TestFind_IgnoresNonYouTubeSources(t *testing.T) {
 	req := domain.FindRequest{
 		Title:  "T",
 		Artist: "A",
-		Identity: domain.RecordingIdentity{
+		Identity: domain.ResolvedRecording{
 			Sources: []domain.ProviderRef{{Provider: "deezer", ExternalID: "999"}},
 		},
 	}
@@ -222,8 +222,8 @@ func TestFind_TheCatalogLinkIsThePinnedVideo(t *testing.T) {
 	}
 }
 
-func resolverVideoOnly(videoID string) domain.RecordingIdentity {
-	return domain.RecordingIdentity{Sources: []domain.ProviderRef{{Provider: "youtube", ExternalID: videoID}}}
+func resolverVideoOnly(videoID string) domain.ResolvedRecording {
+	return domain.ResolvedRecording{Sources: []domain.ProviderRef{{Provider: "youtube", ExternalID: videoID}}}
 }
 
 func findURLs(t *testing.T, req domain.FindRequest) []string {

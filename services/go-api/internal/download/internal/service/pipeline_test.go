@@ -159,7 +159,7 @@ func TestProvenance(t *testing.T) {
 			ac: service.AcquisitionContext{
 				IdentityVerified: true,
 				DurationVerified: true,
-				Identity:         domain.RecordingIdentity{Duration: 181},
+				Identity:         domain.ResolvedRecording{Duration: 181},
 			},
 			want: music.ProvenanceVerified,
 		},
@@ -168,7 +168,7 @@ func TestProvenance(t *testing.T) {
 			ac: service.AcquisitionContext{
 				DurationVerified: true,
 				Track:            service.TrackRef{CatalogDuration: 181},
-				Identity:         domain.RecordingIdentity{Duration: 181},
+				Identity:         domain.ResolvedRecording{Duration: 181},
 			},
 			want: music.ProvenanceCorroborated,
 		},
@@ -644,7 +644,7 @@ func TestAcquisitionContext_ASnapshotSharesNoSliceOrPointerWithTheOriginal(t *te
 	delta := 1.5
 	original := &service.AcquisitionContext{
 		Track:           service.TrackRef{CatalogSources: withSpareCapacity(domain.CatalogSource{ExternalID: "catalog"})},
-		Identity:        domain.RecordingIdentity{MBIDs: withSpareCapacity("mb-1", "mb-2"), Sources: withSpareCapacity(domain.ProviderRef{ExternalID: "ref"})},
+		Identity:        domain.ResolvedRecording{MBIDs: withSpareCapacity("mb-1", "mb-2"), Sources: withSpareCapacity(domain.ProviderRef{ExternalID: "ref"})},
 		Candidates:      withSpareCapacity(downloadtest.Candidate("https://example.test/a")),
 		Ranked:          withSpareCapacity(downloadtest.Candidate("https://example.test/b")),
 		Selected:        downloadtest.CandidatePtr("https://example.test/c"),

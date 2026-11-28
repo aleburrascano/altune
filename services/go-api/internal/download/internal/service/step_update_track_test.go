@@ -130,7 +130,7 @@ func TestReplaceGated_AnUnprobedFileGetsNoLengthRescue(t *testing.T) {
 		downloadtest.WithCategories([]string{"Music"}),
 	)}}
 	svc := mustAcquisitionServices(served.ledger, service.NewSourceRegistry(source), served.store,
-		scratchfiles.New(), resolving(&resolver{identity: domain.RecordingIdentity{MBID: recording, MBIDs: []string{recording}}},
+		scratchfiles.New(), resolving(&resolver{identity: domain.ResolvedRecording{MBID: recording, MBIDs: []string{recording}}},
 			verifiedBy(&identifier{match: domain.RecordingMatch{AcoustID: "ac-1", Results: []domain.AcoustIDResult{
 				{Score: 0.97, Recordings: []domain.LinkedRecording{{MBID: recording}}},
 			}}})), noStages(deletingFrom(served.store)))
@@ -256,7 +256,7 @@ func TestExecute_StoresTheSourceKindGenerationAndGradePerKind(t *testing.T) {
 }
 
 func TestExecute_ADoubtedReferenceNeverGradesA(t *testing.T) {
-	identity := domain.RecordingIdentity{MBID: blindingLightsRecording, MBIDs: []string{blindingLightsRecording}, ReferenceDoubted: true}
+	identity := domain.ResolvedRecording{MBID: blindingLightsRecording, MBIDs: []string{blindingLightsRecording}, ReferenceDoubted: true}
 
 	e := acquireStoringVerified(t, blindingLightsBy("The Weeknd - Topic", domain.KindArtTrack),
 		resolving(&resolver{identity: identity}, verifiedBy(hardFingerprintOn(blindingLightsRecording)))).evidence

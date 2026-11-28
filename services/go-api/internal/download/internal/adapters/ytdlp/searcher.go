@@ -151,7 +151,7 @@ func embeddedStderr(stderr string) string {
 }
 
 func (s *YouTubeAudioSearcher) Available() bool {
-	return BinaryRunnable(ytDlpBinary)
+	return childprocess.BinaryRunnable(ytDlpBinary)
 }
 
 func (s *YouTubeAudioSearcher) classifiedFailure(err error, stderr string, parent, run context.Context) error {

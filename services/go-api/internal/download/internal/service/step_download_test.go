@@ -952,7 +952,7 @@ func TestCandidateLogs_StampTrackIDAndSource(t *testing.T) {
 	identityCtx := func() *service.AcquisitionContext {
 		ac := logTestDownloadContext()
 		ac.Track.CatalogDuration = 0
-		ac.Identity = domain.RecordingIdentity{MBID: "mb-want"}
+		ac.Identity = domain.ResolvedRecording{MBID: "mb-want"}
 		return ac
 	}
 
@@ -1016,7 +1016,7 @@ func TestCandidateLogs_StampTrackIDAndSource(t *testing.T) {
 			attrs: map[string]any{"track_id": logTestTrackID, "source": logTestSource, "authoritative": true},
 			run: func(ctx context.Context, t *testing.T) {
 				ac := logTestDownloadContext()
-				ac.Identity = domain.RecordingIdentity{Duration: 200}
+				ac.Identity = domain.ResolvedRecording{Duration: 200}
 				runDownloadForLog(ctx, t, ac, withTestProber(scriptedProber{duration: 30}))
 			},
 		},
@@ -1112,7 +1112,7 @@ func (s *stubIdentifier) Identify(context.Context, string, float64) (domain.Reco
 func downloadContext(mbid string) *service.AcquisitionContext {
 	return &service.AcquisitionContext{
 		Track:    service.TrackRef{Title: "Sunglasses at Night", Artist: "Corey Hart"},
-		Identity: domain.RecordingIdentity{MBID: mbid},
+		Identity: domain.ResolvedRecording{MBID: mbid},
 		Ranked: []domain.AudioCandidate{
 			downloadtest.Candidate("https://youtube.com/watch?v=first000000"),
 			downloadtest.Candidate("https://youtube.com/watch?v=second00000"),
@@ -1651,7 +1651,7 @@ func TestDownloadStep_ThrottledIdentifyLogsThrottledAndLeavesIdentityUnverified(
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 	ac := logTestDownloadContext()
 	ac.Track.CatalogDuration = 0
-	ac.Identity = domain.RecordingIdentity{MBID: "mb-want"}
+	ac.Identity = domain.ResolvedRecording{MBID: "mb-want"}
 	throttled := fmt.Errorf("acoustid lookup: %w", domain.ErrIdentifyThrottled)
 
 	runDownloadForLog(context.Background(), t, ac,
@@ -1798,7 +1798,7 @@ func hardMatch() domain.RecordingMatch {
 func heldTrackContext(ranked ...domain.AudioCandidate) *service.AcquisitionContext {
 	return &service.AcquisitionContext{
 		Track:    service.TrackRef{Title: "Sunglasses at Night", Artist: "Corey Hart", CatalogDuration: 236},
-		Identity: domain.RecordingIdentity{MBID: "mb-master"},
+		Identity: domain.ResolvedRecording{MBID: "mb-master"},
 		Ranked:   ranked,
 	}
 }

@@ -132,7 +132,7 @@ func checkInPlace(t *testing.T, w inPlaceWiring, track *domain.TrackSnapshot) se
 }
 
 func TestRecordingIdentity_SourceFor(t *testing.T) {
-	id := domain.RecordingIdentity{Sources: []domain.ProviderRef{
+	id := domain.ResolvedRecording{Sources: []domain.ProviderRef{
 		{Provider: "deezer", ExternalID: "123"},
 		{Provider: "youtube", ExternalID: "abc"},
 	}}
@@ -172,7 +172,7 @@ func TestCheckInPlace_APinSurvivesAResolverFailure(t *testing.T) {
 }
 
 func TestCheckInPlace_AResolvedPinnedIdentityIsAdoptedWithItsSiblings(t *testing.T) {
-	resolved := domain.RecordingIdentity{MBID: pinnedBoysDontCry, MBIDs: []string{pinnedBoysDontCry, "isrc-sibling"}, Duration: 157.306}
+	resolved := domain.ResolvedRecording{MBID: pinnedBoysDontCry, MBIDs: []string{pinnedBoysDontCry, "isrc-sibling"}, Duration: 157.306}
 	wiring := inPlaceWiring{identifier: identifiedAs(boysDontCry("isrc-sibling")), resolver: &resolver{identity: resolved}}
 
 	finding := checkInPlace(t, wiring, pinnedInPlaceTrack())
@@ -275,7 +275,7 @@ func TestCheckInPlace_APreviewMatchAboveTheOfficialCutOnlyApproximates(t *testin
 }
 
 func TestCheckInPlace_APreviewMatchOnADoubtedReferenceOnlyApproximates(t *testing.T) {
-	doubted := domain.RecordingIdentity{MBID: pinnedBoysDontCry, MBIDs: []string{pinnedBoysDontCry}, ReferenceDoubted: true}
+	doubted := domain.ResolvedRecording{MBID: pinnedBoysDontCry, MBIDs: []string{pinnedBoysDontCry}, ReferenceDoubted: true}
 	wiring := inPlaceWiring{identifier: &identifier{}, resolver: &resolver{identity: doubted}, previews: previewAt(0.05)}
 
 	finding := checkInPlace(t, wiring, inPlaceTrack())
