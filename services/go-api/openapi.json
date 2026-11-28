@@ -1041,7 +1041,10 @@
                             "request.invalid_body",
                             "playback.position_ms_negative",
                             "playback.current_idx_out_of_range",
-                            "playback.current_track_id_missing"
+                            "playback.current_track_id_missing",
+                            "playback.string_too_long",
+                            "playback.string_contains_nul",
+                            "playback.malformed_track_id"
                           ],
                           "type": "string"
                         }

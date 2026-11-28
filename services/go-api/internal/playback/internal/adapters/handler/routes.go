@@ -88,6 +88,9 @@ func positionErrors() apispec.Option {
 		apierror.CodePlaybackPositionMsNegative,
 		apierror.CodePlaybackCurrentIdxOutOfRange,
 		apierror.CodePlaybackCurrentTrackIDMissing,
+		apierror.CodePlaybackStringTooLong,
+		apierror.CodePlaybackStringContainsNul,
+		apierror.CodePlaybackMalformedTrackID,
 	)
 }
 
