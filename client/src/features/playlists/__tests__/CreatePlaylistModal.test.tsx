@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react-native';
 
-import { CreatePlaylistModal } from '@shared/playlists';
+import { CreatePlaylistModal } from '@features/playlists';
 
 type RenderOptions = {
   visible?: boolean;

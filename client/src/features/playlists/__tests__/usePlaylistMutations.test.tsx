@@ -10,11 +10,11 @@ import {
   useRenamePlaylist,
   useCreatePlaylist,
   useCreatePlaylistWithTracks,
-  PlaylistsPortProvider,
-} from '@shared/playlists';
+} from '@features/playlists/view/usePlaylistMutations';
+import { PlaylistsProvider } from '@features/playlists/view/PlaylistsProvider';
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
 import { ApiError, ContractError, NetworkError } from '@shared/failure';
-import type { PlaylistsPort } from '@shared/playlists';
+import type { PlaylistsPort } from '@features/playlists';
 import {
   type ListPlaylistsResponse,
   type PlaylistDetailResponse,
@@ -124,7 +124,7 @@ function createWrapper(queryClient: QueryClient) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>
-        <PlaylistsPortProvider port={apiClientPlaylistsPort}>{children}</PlaylistsPortProvider>
+        <PlaylistsProvider port={apiClientPlaylistsPort}>{children}</PlaylistsProvider>
       </QueryClientProvider>
     );
   };
@@ -1839,7 +1839,7 @@ describe('after sign-out', () => {
     function Wrapper({ children }: { children: React.ReactNode }) {
       return (
         <QueryClientProvider client={queryClient}>
-          <PlaylistsPortProvider port={port}>{children}</PlaylistsPortProvider>
+          <PlaylistsProvider port={port}>{children}</PlaylistsProvider>
         </QueryClientProvider>
       );
     }
@@ -2072,7 +2072,7 @@ describe('useCreatePlaylistWithTracks: an add that failed without a definite ref
     function Wrapper({ children }: WrapperProps) {
       return (
         <QueryClientProvider client={queryClient}>
-          <PlaylistsPortProvider port={port}>{children}</PlaylistsPortProvider>
+          <PlaylistsProvider port={port}>{children}</PlaylistsProvider>
         </QueryClientProvider>
       );
     }

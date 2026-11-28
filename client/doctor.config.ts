@@ -67,7 +67,7 @@ const progressValueFollowsPlaybackPosition = {
 };
 
 const closeGuardsClearOnlyOnceTheParentHasClosedTheSurface = {
-  files: ['src/shared/playlists/view/playlist/useSingleFlightAction.ts'],
+  files: ['src/features/playlists/view/useSingleFlightAction.ts'],
   rules: ['react-doctor/no-event-handler'],
 };
 

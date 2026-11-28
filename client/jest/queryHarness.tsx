@@ -14,6 +14,7 @@ import type { DetailPort } from '@features/detail';
 import type { RecordingDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
 import { createSearchStateStore } from '@features/discovery';
 import { FeaturePorts, httpFeaturePorts, type FeaturePortSet } from '@/mobile';
+import { detailPlaylistSheet } from '@testing/fakes/playlists/testPlaylists';
 
 interface WrapperProps {
   children: React.ReactNode;
@@ -75,7 +76,11 @@ export function createPortWrapper(
   ports: { detail: DetailPort; acquisition?: AcquisitionPort },
 ) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
-    const detail = <DetailProvider port={ports.detail}>{children}</DetailProvider>;
+    const detail = (
+      <DetailProvider playlistSheet={detailPlaylistSheet} port={ports.detail}>
+        {children}
+      </DetailProvider>
+    );
     return (
       <QueryClientProvider client={client}>
         <AcquisitionPortProvider port={ports.acquisition ?? httpFeaturePorts.acquisition}>

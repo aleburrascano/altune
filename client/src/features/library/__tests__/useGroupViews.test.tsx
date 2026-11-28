@@ -19,6 +19,7 @@ import {
 } from '@testing/fakes/library/inMemoryLibraryPort';
 import { SortControl } from '@shared/ui';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
+import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 
 describe('useAlbumsView', () => {
   const noop = () => undefined;
@@ -38,7 +39,7 @@ describe('useAlbumsView', () => {
     const port = spiedPort({});
     render(
       <QueryClientProvider client={client}>
-        <LibraryProvider port={port}>
+        <LibraryProvider playlists={libraryPlaylists} port={port}>
           <WarmUpAlbumsScreen />
         </LibraryProvider>
       </QueryClientProvider>,
@@ -83,7 +84,9 @@ describe('useAlbumsView', () => {
     function wrapper({ children }: { children: ReactNode }) {
       return (
         <QueryClientProvider client={client}>
-          <LibraryProvider port={port}>{children}</LibraryProvider>
+          <LibraryProvider playlists={libraryPlaylists} port={port}>
+            {children}
+          </LibraryProvider>
         </QueryClientProvider>
       );
     }
@@ -154,7 +157,9 @@ describe('useAlbumsView', () => {
     function wrapper({ children }: { children: ReactNode }) {
       return (
         <QueryClientProvider client={client}>
-          <LibraryProvider port={port}>{children}</LibraryProvider>
+          <LibraryProvider playlists={libraryPlaylists} port={port}>
+            {children}
+          </LibraryProvider>
         </QueryClientProvider>
       );
     }
@@ -227,7 +232,7 @@ describe('useArtistsView', () => {
     const port = spiedPort({});
     render(
       <QueryClientProvider client={client}>
-        <LibraryProvider port={port}>
+        <LibraryProvider playlists={libraryPlaylists} port={port}>
           <WarmUpArtistsScreen />
         </LibraryProvider>
       </QueryClientProvider>,
@@ -270,7 +275,9 @@ describe('useArtistsView', () => {
     function wrapper({ children }: { children: ReactNode }) {
       return (
         <QueryClientProvider client={client}>
-          <LibraryProvider port={port}>{children}</LibraryProvider>
+          <LibraryProvider playlists={libraryPlaylists} port={port}>
+            {children}
+          </LibraryProvider>
         </QueryClientProvider>
       );
     }
@@ -327,7 +334,9 @@ describe('useArtistsView', () => {
     function wrapper({ children }: { children: ReactNode }) {
       return (
         <QueryClientProvider client={client}>
-          <LibraryProvider port={port}>{children}</LibraryProvider>
+          <LibraryProvider playlists={libraryPlaylists} port={port}>
+            {children}
+          </LibraryProvider>
         </QueryClientProvider>
       );
     }

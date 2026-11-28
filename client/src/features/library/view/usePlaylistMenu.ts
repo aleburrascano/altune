@@ -1,6 +1,5 @@
 import type { PlaylistId, TrackResponse } from '@shared/catalog';
 import type { Navigator } from '@shared/navigation';
-import { useDeletePlaylist } from '@shared/playlists';
 import { goBackOrToLibrary } from '@features/library/core/libraryRoutes';
 import type { ContextMenuItem } from '@shared/ui';
 import {
@@ -9,7 +8,7 @@ import {
   reportUnpinBatch,
   useLibraryOffline,
 } from '@features/library/view/useLibraryOffline';
-import { useLibraryPort } from '@features/library/view/LibraryProvider';
+import { useLibraryPlaylists, useLibraryPort } from '@features/library/view/LibraryProvider';
 
 const DELETE_PROMPT = {
   title: 'Delete Playlist',
@@ -18,6 +17,7 @@ const DELETE_PROMPT = {
 };
 
 export function usePlaylistDelete(playlistId: PlaylistId, navigator: Navigator): () => void {
+  const { useDeletePlaylist } = useLibraryPlaylists();
   const deleteMut = useDeletePlaylist(playlistId);
   const { confirmDestructive } = useLibraryPort();
   const onSuccess = () => goBackOrToLibrary(navigator);

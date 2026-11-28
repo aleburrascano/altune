@@ -15,13 +15,13 @@ import { playlist, track } from '@features/library/__tests__/trackMutationFixtur
 import { idlePlayback } from '@testing/queryHarness';
 import type { LibraryPort } from '@features/library/ports/ports';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
-import { PlaylistsPortProvider } from '@shared/playlists';
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
 import { AcquisitionPortProvider } from '@shared/acquisition';
 import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
 import { usePinnedStore } from '@shared/offline';
 import { signInTestUser } from '@testing/signInTestUser';
 import { acceptTelemetry, shownFailureSurfaces } from '@features/library/__tests__/failureShown';
+import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 
 const acquisitionPort = createMemoryAcquisitionPort().port;
 
@@ -45,11 +45,13 @@ function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <AcquisitionPortProvider port={acquisitionPort}>
-        <PlaylistsPortProvider port={playlistsPort}>
+        <PlaylistsProvider port={playlistsPort}>
           <PlaybackContext.Provider value={idlePlayback}>
-            <LibraryProvider port={port}>{children}</LibraryProvider>
+            <LibraryProvider playlists={libraryPlaylists} port={port}>
+              {children}
+            </LibraryProvider>
           </PlaybackContext.Provider>
-        </PlaylistsPortProvider>
+        </PlaylistsProvider>
       </AcquisitionPortProvider>
     </QueryClientProvider>
   );
@@ -68,13 +70,13 @@ warmUpFirstRender(async () => {
   render(
     <QueryClientProvider client={warmUpClient}>
       <AcquisitionPortProvider port={acquisitionPort}>
-        <PlaylistsPortProvider port={playlistsPort}>
+        <PlaylistsProvider port={playlistsPort}>
           <PlaybackContext.Provider value={idlePlayback}>
-            <LibraryProvider port={createMemoryLibraryPort()}>
+            <LibraryProvider playlists={libraryPlaylists} port={createMemoryLibraryPort()}>
               <LibraryScreen navigator={navigator} />
             </LibraryProvider>
           </PlaybackContext.Provider>
-        </PlaylistsPortProvider>
+        </PlaylistsProvider>
       </AcquisitionPortProvider>
     </QueryClientProvider>,
   );

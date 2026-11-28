@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
-import { AddToPlaylistSheet, PlaylistsPortProvider } from '@shared/playlists';
+import { AddToPlaylistSheet, PlaylistsProvider } from '@features/playlists';
 import { playlistKeys } from '@shared/query';
 import { type PlaylistResponse, asPlaylistId, asTrackId, type TrackId } from '@shared/catalog';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
@@ -44,14 +44,14 @@ function renderSheet(options: RenderOptions = {}) {
   const resolveTrackIds = options.resolveTrackIds ?? (() => Promise.resolve([asTrackId('t1')]));
   const utils = render(
     <QueryClientProvider client={queryClient}>
-      <PlaylistsPortProvider port={apiClientPlaylistsPort}>
+      <PlaylistsProvider port={apiClientPlaylistsPort}>
         <AddToPlaylistSheet
           visible={options.visible ?? true}
           label={options.label ?? '1 track'}
           resolveTrackIds={resolveTrackIds}
           onClose={onClose}
         />
-      </PlaylistsPortProvider>
+      </PlaylistsProvider>
     </QueryClientProvider>,
   );
   return { ...utils, onClose, queryClient };
@@ -369,14 +369,14 @@ describe('AddToPlaylistSheet(): the playlist query is enabled only while visible
       const queryClient = freshClient();
       const { rerender } = render(
         <QueryClientProvider client={queryClient}>
-          <PlaylistsPortProvider port={apiClientPlaylistsPort}>
+          <PlaylistsProvider port={apiClientPlaylistsPort}>
             <AddToPlaylistSheet
               visible={false}
               label="1 track"
               resolveTrackIds={() => Promise.resolve([asTrackId('t1')])}
               onClose={jest.fn()}
             />
-          </PlaylistsPortProvider>
+          </PlaylistsProvider>
         </QueryClientProvider>,
       );
 
@@ -392,14 +392,14 @@ describe('AddToPlaylistSheet(): the playlist query is enabled only while visible
 
       rerender(
         <QueryClientProvider client={queryClient}>
-          <PlaylistsPortProvider port={apiClientPlaylistsPort}>
+          <PlaylistsProvider port={apiClientPlaylistsPort}>
             <AddToPlaylistSheet
               visible
               label="1 track"
               resolveTrackIds={() => Promise.resolve([asTrackId('t1')])}
               onClose={jest.fn()}
             />
-          </PlaylistsPortProvider>
+          </PlaylistsProvider>
         </QueryClientProvider>,
       );
 

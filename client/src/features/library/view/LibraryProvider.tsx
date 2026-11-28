@@ -1,21 +1,74 @@
-import { createContext, use } from 'react';
-import type { ReactElement, ReactNode } from 'react';
+import { createContext, use, useMemo } from 'react';
+import type { ComponentType, ReactElement, ReactNode } from 'react';
 
+import type { PlaylistId, TrackId } from '@shared/catalog';
 import type { LibraryPort } from '@features/library/ports/ports';
 
-const LibraryPortContext = createContext<LibraryPort | null>(null);
+interface MutateOptions {
+  onSuccess?: () => void;
+  onSettled?: () => void;
+}
 
-interface LibraryPortProviderProps {
+interface PlaylistMutation<Variables> {
+  mutate: (variables: Variables, options?: MutateOptions) => void;
+  isPending: boolean;
+}
+
+interface AddTracksVariables {
+  playlistId: PlaylistId;
+  trackIds: TrackId[];
+}
+
+interface CreatePlaylistModalProps {
+  visible: boolean;
+  onClose: () => void;
+  onCreate: (name: string) => void;
+  loading?: boolean;
+}
+
+interface AddToPlaylistSheetProps {
+  visible: boolean;
+  label: string;
+  resolveTrackIds: () => Promise<TrackId[]>;
+  onClose: () => void;
+}
+
+export interface LibraryPlaylists {
+  useCreatePlaylist: () => PlaylistMutation<string>;
+  useRenamePlaylist: (playlistId: PlaylistId) => PlaylistMutation<string>;
+  useDeletePlaylist: (playlistId: PlaylistId) => PlaylistMutation<void>;
+  useAddTracksToPlaylist: () => PlaylistMutation<AddTracksVariables>;
+  useRemoveTracksFromPlaylist: (playlistId: PlaylistId) => PlaylistMutation<TrackId[]>;
+  CreatePlaylistModal: ComponentType<CreatePlaylistModalProps>;
+  AddToPlaylistSheet: ComponentType<AddToPlaylistSheetProps>;
+}
+
+type LibraryDeps = {
   port: LibraryPort;
+  playlists: LibraryPlaylists;
+};
+
+const LibraryContext = createContext<LibraryDeps | null>(null);
+
+interface LibraryProviderProps extends LibraryDeps {
   children: ReactNode;
 }
 
-export function LibraryProvider({ port, children }: LibraryPortProviderProps): ReactElement {
-  return <LibraryPortContext.Provider value={port}>{children}</LibraryPortContext.Provider>;
+export function LibraryProvider({ port, playlists, children }: LibraryProviderProps): ReactElement {
+  const deps = useMemo(() => ({ port, playlists }), [port, playlists]);
+  return <LibraryContext.Provider value={deps}>{children}</LibraryContext.Provider>;
+}
+
+function useLibraryDeps(): LibraryDeps {
+  const deps = use(LibraryContext);
+  if (deps === null) throw new Error('no library port provided: mount LibraryProvider');
+  return deps;
 }
 
 export function useLibraryPort(): LibraryPort {
-  const port = use(LibraryPortContext);
-  if (port === null) throw new Error('no library port provided: mount LibraryProvider');
-  return port;
+  return useLibraryDeps().port;
+}
+
+export function useLibraryPlaylists(): LibraryPlaylists {
+  return useLibraryDeps().playlists;
 }

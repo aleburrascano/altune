@@ -34,6 +34,7 @@ import { libraryKeys } from '@shared/query';
 import { signInTestUser } from '@testing/signInTestUser';
 import { rejectAfter } from '@testing/delays';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
+import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 
 const realUnpin = usePinnedStore.getState().unpin;
 
@@ -553,7 +554,9 @@ describe('useDeleteTracks', () => {
       return function Wrapper({ children }: { children: ReactNode }) {
         return (
           <QueryClientProvider client={queryClient}>
-            <LibraryProvider port={port}>{children}</LibraryProvider>
+            <LibraryProvider playlists={libraryPlaylists} port={port}>
+              {children}
+            </LibraryProvider>
           </QueryClientProvider>
         );
       };
@@ -930,7 +933,9 @@ describe('useDeleteTrack', () => {
       return function Wrapper({ children }: { children: ReactNode }) {
         return (
           <QueryClientProvider client={queryClient}>
-            <LibraryProvider port={port}>{children}</LibraryProvider>
+            <LibraryProvider playlists={libraryPlaylists} port={port}>
+              {children}
+            </LibraryProvider>
           </QueryClientProvider>
         );
       };

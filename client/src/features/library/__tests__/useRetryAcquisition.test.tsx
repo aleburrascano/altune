@@ -34,6 +34,7 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
+import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -370,7 +371,9 @@ describe('useReacquireTrack', () => {
       return function Wrapper({ children }: { children: ReactNode }) {
         return (
           <QueryClientProvider client={queryClient}>
-            <LibraryProvider port={port}>{children}</LibraryProvider>
+            <LibraryProvider playlists={libraryPlaylists} port={port}>
+              {children}
+            </LibraryProvider>
           </QueryClientProvider>
         );
       };

@@ -18,10 +18,10 @@ import type { TrackResponse } from '@shared/catalog';
 import { usePinnedStore } from '@shared/offline';
 import { trackResponseFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/signInTestUser';
-import { PlaylistsPortProvider } from '@shared/playlists';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
+import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -41,7 +41,11 @@ function libraryPortAround(dialogs: RecordingDialogs, children: ReactNode) {
     showFailure: dialogs.showFailure,
     confirmDestructive: dialogs.confirmDestructive,
   });
-  return <LibraryProvider port={port}>{children}</LibraryProvider>;
+  return (
+    <LibraryProvider playlists={libraryPlaylists} port={port}>
+      {children}
+    </LibraryProvider>
+  );
 }
 
 beforeEach(async () => {
@@ -57,9 +61,9 @@ describe('usePlaylistDelete', () => {
   function wrapper({ children }: WrapperProps) {
     return (
       <QueryClientProvider client={queryClient}>
-        <PlaylistsPortProvider port={apiClientPlaylistsPort}>
+        <PlaylistsProvider port={apiClientPlaylistsPort}>
           {libraryPortAround(dialogs, children)}
-        </PlaylistsPortProvider>
+        </PlaylistsProvider>
       </QueryClientProvider>
     );
   }

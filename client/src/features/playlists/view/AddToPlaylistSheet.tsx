@@ -21,13 +21,13 @@ import {
   sheetTopRadius,
 } from '@shared/ui';
 import { playlistKeys, STALE } from '@shared/query';
-import { CreatePlaylistModal } from '@shared/playlists/view/CreatePlaylistModal';
-import { usePlaylistsPort } from '@shared/playlists/view/PlaylistsPortProvider';
+import { CreatePlaylistModal } from '@features/playlists/view/CreatePlaylistModal';
+import { usePlaylistsPort } from '@features/playlists/view/PlaylistsProvider';
 import {
   useAddTracksToPlaylist,
   useCreatePlaylistWithTracks,
-} from '@shared/playlists/view/playlist/mutations';
-import { useSingleFlightAction } from '@shared/playlists/view/playlist/useSingleFlightAction';
+} from '@features/playlists/view/usePlaylistMutations';
+import { useSingleFlightAction } from '@features/playlists/view/useSingleFlightAction';
 import { warn } from '@shared/log';
 const SHEET_PLAYLIST_CAP = 2000;
 

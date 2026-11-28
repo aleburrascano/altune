@@ -23,8 +23,8 @@ import {
   useOptimisticMutation,
 } from '@shared/query';
 import { currentSessionEpoch, isSameSession, guardedMutationOptions } from '@shared/session';
-import { usePlaylistsPort } from '@shared/playlists/view/PlaylistsPortProvider';
-import type { PlaylistsPort } from '@shared/playlists/ports/playlistsPort';
+import { usePlaylistsPort } from '@features/playlists/view/PlaylistsProvider';
+import type { PlaylistsPort } from '@features/playlists/ports/ports';
 
 type AddTracksVariables = { playlistId: PlaylistId; trackIds: TrackId[] };
 type CreateWithTracksVariables = { name: string; trackIds: TrackId[] };

@@ -11,8 +11,8 @@ import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryP
 import type { LibraryPort } from '@features/library/ports/ports';
 import { SortControl } from '@shared/ui';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
-import { PlaylistsPortProvider } from '@shared/playlists';
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
+import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 
 const playlistsPort = createMemoryPlaylistsPort();
 
@@ -76,9 +76,11 @@ let client: QueryClient;
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
-      <PlaylistsPortProvider port={playlistsPort}>
-        <LibraryProvider port={port}>{children}</LibraryProvider>
-      </PlaylistsPortProvider>
+      <PlaylistsProvider port={playlistsPort}>
+        <LibraryProvider playlists={libraryPlaylists} port={port}>
+          {children}
+        </LibraryProvider>
+      </PlaylistsProvider>
     </QueryClientProvider>
   );
 }
@@ -102,11 +104,11 @@ warmUpFirstRender(async () => {
   const warmUpPort = recordingPort(playlists);
   render(
     <QueryClientProvider client={warmUpClient}>
-      <PlaylistsPortProvider port={playlistsPort}>
-        <LibraryProvider port={warmUpPort}>
+      <PlaylistsProvider port={playlistsPort}>
+        <LibraryProvider playlists={libraryPlaylists} port={warmUpPort}>
           <WarmUpPlaylistsScreen />
         </LibraryProvider>
-      </PlaylistsPortProvider>
+      </PlaylistsProvider>
     </QueryClientProvider>,
   );
   await waitFor(() => expect(warmUpPort.getPlaylists).toHaveBeenCalledTimes(1));

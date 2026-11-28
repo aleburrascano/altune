@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 
-import { useSingleFlightAction } from '@shared/playlists';
+import { useSingleFlightAction } from '@features/playlists/view/useSingleFlightAction';
 
 type Props = {
   open: boolean;

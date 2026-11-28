@@ -13,7 +13,7 @@ import {
   useTheme,
   opacity,
 } from '@shared/ui';
-import { AddToPlaylistSheet } from '@shared/playlists';
+import { useLibraryPlaylists } from '@features/library/view/LibraryProvider';
 import { useReconcileSelection } from '@features/library/view/useSelection';
 import type { TrackSelectionController } from '@features/library/view/useTrackSelection';
 import type { SelectionAction } from '@features/library/view/selectionActions';
@@ -29,6 +29,7 @@ export function TrackSelectionOverlay({
   tracks,
   barVisible,
 }: TrackSelectionOverlayProps): ReactElement {
+  const { AddToPlaylistSheet } = useLibraryPlaylists();
   const { selection, trackAction } = controller;
   useReconcileSelection(selection, tracks);
   const selectedIds = controller.selectedIds(tracks);

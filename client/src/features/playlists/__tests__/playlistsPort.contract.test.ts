@@ -5,7 +5,7 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { ApiError } from '@shared/failure';
 
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
-import type { PlaylistsPort } from '@shared/playlists';
+import type { PlaylistsPort } from '@features/playlists';
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 
 const NO_CONTENT_STATUS = 204;

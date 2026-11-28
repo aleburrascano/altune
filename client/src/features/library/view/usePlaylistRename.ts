@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { PlaylistId } from '@shared/catalog';
-import { useRenamePlaylist } from '@shared/playlists';
+import { useLibraryPlaylists } from '@features/library/view/LibraryProvider';
 
 type PlaylistRenameState = {
   isEditing: boolean;
@@ -16,6 +16,7 @@ export function usePlaylistRename(
 ): PlaylistRenameState {
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState('');
+  const { useRenamePlaylist } = useLibraryPlaylists();
   const renameMut = useRenamePlaylist(playlistId);
   const inFlight = useRef(false);
 

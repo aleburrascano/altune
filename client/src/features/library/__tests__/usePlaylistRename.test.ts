@@ -7,9 +7,11 @@ import { playlistKeys } from '@shared/query';
 import { signInTestUser } from '@testing/signInTestUser';
 
 import { usePlaylistRename } from '@features/library/view/usePlaylistRename';
-import { PlaylistsPortProvider } from '@shared/playlists';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
+import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
+import { LibraryProvider } from '@features/library/view/LibraryProvider';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -46,13 +48,18 @@ function renamed(name: string): PlaylistResponse {
 }
 
 let queryClient: QueryClient;
+const libraryPort = createMemoryLibraryPort();
 
 function wrapper({ children }: WrapperProps) {
-  const portProps = { port: apiClientPlaylistsPort, children };
+  const libraryProps = { port: libraryPort, playlists: libraryPlaylists, children };
+  const portProps = {
+    port: apiClientPlaylistsPort,
+    children: createElement(LibraryProvider, libraryProps),
+  };
   return createElement(
     QueryClientProvider,
     { client: queryClient },
-    createElement(PlaylistsPortProvider, portProps),
+    createElement(PlaylistsProvider, portProps),
   );
 }
 
