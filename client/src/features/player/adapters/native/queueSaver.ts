@@ -1,18 +1,16 @@
 import TrackPlayer from 'react-native-track-player';
 
 import { useQueueStore, type QueueStore, trackKey } from '@shared/playback';
-import { ApiError } from '@shared/failure';
 import { reportClientError } from '@shared/telemetry';
 import { currentSessionEpoch, isSameSession } from '@shared/session';
 
 import { withNativeQueue } from '@features/player/adapters/native/nativeQueueLock';
 import { activeNativeTrackId } from '@features/player/adapters/native/nativeTrack';
-import { playbackPort } from '@features/player/ports/activePlaybackPort';
-import type { IsSkippable } from '@features/player/ports/nativePlayback';
-import { toWireSource } from '@features/player/core/queueStateWire';
+import { playbackPort } from '@features/player/core/playerRuntime';
+import type { IsSkippable } from '@features/player/ports/ports';
 import { recordQueueSaveFailure } from '@features/player/core/playbackHealth';
 import { savedQueueLists } from '@features/player/core/queueSaveWindow';
-import { warnPlayback } from '@features/player/core/playbackError';
+import { QueueRejectedError, warnPlayback } from '@features/player/core/errors';
 import { progressSecondsToRoundedMs } from '@features/player/core/time';
 
 async function currentPositionMsOrZero(): Promise<number> {
@@ -66,10 +64,10 @@ function sameFingerprint(a: SaveFingerprint | null, b: SaveFingerprint): boolean
 async function sendSave(s: QueueStore, positionMs: number): Promise<void> {
   await playbackPort().saveQueueState({
     ...savedQueueLists(s),
-    position_ms: positionMs,
+    positionMs,
     shuffled: s.shuffled,
-    repeat_mode: s.repeatMode,
-    source: toWireSource(s.source),
+    repeatMode: s.repeatMode,
+    source: s.source,
   });
 }
 
@@ -79,14 +77,6 @@ async function readSaveSnapshot(isSkippable: IsSkippable): Promise<ConsistentSna
   const snapshot = await readConsistentSnapshot();
   if (!snapshot || isSkippable(snapshot.state) || !isSameSession(epoch)) return null;
   return snapshot;
-}
-
-const HTTP_BAD_REQUEST = 400;
-const HTTP_UNPROCESSABLE = 422;
-const VALIDATION_STATUSES: ReadonlySet<number> = new Set([HTTP_BAD_REQUEST, HTTP_UNPROCESSABLE]);
-
-function isValidationRejection(err: unknown): err is ApiError {
-  return err instanceof ApiError && err.code !== undefined && VALIDATION_STATUSES.has(err.status);
 }
 
 interface FingerprintRef {
@@ -100,7 +90,7 @@ function isNewSighting(seen: FingerprintRef, queue: SaveFingerprint): boolean {
 }
 
 function reportRejectedQueueOnce(err: unknown, state: QueueStore, reported: FingerprintRef): void {
-  if (!isValidationRejection(err)) return;
+  if (!(err instanceof QueueRejectedError)) return;
   if (!isNewSighting(reported, fingerprintOf(state, 0))) return;
   reportClientError(new Error(`queue save rejected: ${err.code}`), 'playback');
 }

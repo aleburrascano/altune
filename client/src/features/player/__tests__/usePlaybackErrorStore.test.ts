@@ -1,4 +1,4 @@
-import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook as renderHookBare, waitFor } from '@testing-library/react-native';
 
 import { NetworkError } from '@shared/failure';
 import { asTrackId } from '@shared/catalog';
@@ -11,14 +11,21 @@ import {
   clearPlaybackError,
   reportLoadFailure,
   reportPlaybackError,
-  usePlaybackErrorFor,
-  usePlaybackErrorStore,
-  _resetPlaybackHealthForTest,
+} from '@features/player/core/playbackErrorStore';
+import { usePlaybackErrorFor } from '@features/player/view/usePlaybackErrorFor';
+import {
+  resetPlaybackHealth,
   flushPlaybackHealth,
-} from '@features/player';
+  testStores,
+  withNativePlayback,
+} from '@features/player/__tests__/fakes';
 import { libraryTrack } from '@features/player/__tests__/fixtures';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
+function renderHook<Result>(callback: () => Result) {
+  return renderHookBare(callback, { wrapper: withNativePlayback });
+}
+
 const { __http } = require('@testing/doubles/fetch.js');
 const HEALTH_ROUTE = EVENT_ROUTES;
 const HTTP_ACCEPTED = 202;
@@ -29,16 +36,16 @@ const OTHER_KEY = trackKey(
 );
 
 afterEach(() => {
-  usePlaybackErrorStore.getState().clear();
+  testStores().error.getState().clear();
 });
 
 describe('playbackErrorStore — recording and clearing a track error', () => {
   it('records the failing key, its kind and its message', () => {
     reportPlaybackError(FAILED_KEY, 'network', 'Could not load this track');
 
-    expect(usePlaybackErrorStore.getState().key).toBe(FAILED_KEY);
-    expect(usePlaybackErrorStore.getState().kind).toBe('network');
-    expect(usePlaybackErrorStore.getState().message).toBe('Could not load this track');
+    expect(testStores().error.getState().key).toBe(FAILED_KEY);
+    expect(testStores().error.getState().kind).toBe('network');
+    expect(testStores().error.getState().message).toBe('Could not load this track');
   });
 
   it('clears the key, the kind and the message', () => {
@@ -46,9 +53,9 @@ describe('playbackErrorStore — recording and clearing a track error', () => {
 
     clearPlaybackError();
 
-    expect(usePlaybackErrorStore.getState().key).toBeNull();
-    expect(usePlaybackErrorStore.getState().kind).toBeNull();
-    expect(usePlaybackErrorStore.getState().message).toBeNull();
+    expect(testStores().error.getState().key).toBeNull();
+    expect(testStores().error.getState().kind).toBeNull();
+    expect(testStores().error.getState().message).toBeNull();
   });
 });
 
@@ -107,7 +114,7 @@ describe('reportPlaybackError — secrets in a native error message are redacted
 
   function storedMessage(message: string): string | null {
     reportPlaybackError(FAILED_KEY, 'unknown', message);
-    return usePlaybackErrorStore.getState().message;
+    return testStores().error.getState().message;
   }
 
   it('redacts a whole signed URL, including its query-string token, in what the UI reads', () => {
@@ -141,9 +148,9 @@ describe('reportPlaybackError — secrets in a native error message are redacted
   });
 
   it('redacts through the store action itself, not only the helper', () => {
-    usePlaybackErrorStore.getState().report(FAILED_KEY, 'unknown', `failed ${SIGNED_URL}`);
+    testStores().error.getState().report(FAILED_KEY, 'unknown', `failed ${SIGNED_URL}`);
 
-    expect(usePlaybackErrorStore.getState().message).toBe('failed [redacted url]');
+    expect(testStores().error.getState().message).toBe('failed [redacted url]');
   });
 
   it('leaves an ordinary message untouched', () => {
@@ -169,7 +176,7 @@ describe('reportLoadFailure — one log line and one health count per load failu
   let logged: RecordedLogs;
 
   beforeEach(() => {
-    _resetPlaybackHealthForTest();
+    resetPlaybackHealth();
     __http.reply(HEALTH_ROUTE, { status: HTTP_ACCEPTED });
     logged = recordLogs();
   });
@@ -185,9 +192,9 @@ describe('reportLoadFailure — one log line and one health count per load failu
         error: { kind: 'unknown', message: expect.not.stringMatching(/abc\.def/) },
       },
     ]);
-    expect(usePlaybackErrorStore.getState().key).toBe(FAILED_KEY);
-    expect(usePlaybackErrorStore.getState().kind).toBe('unknown');
-    expect(usePlaybackErrorStore.getState().message).toBe('Custom');
+    expect(testStores().error.getState().key).toBe(FAILED_KEY);
+    expect(testStores().error.getState().kind).toBe('unknown');
+    expect(testStores().error.getState().message).toBe('Custom');
   });
 
   it('counts the classified kind once in the playback health tally', async () => {

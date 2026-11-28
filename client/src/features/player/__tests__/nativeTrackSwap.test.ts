@@ -4,30 +4,30 @@ import TrackPlayer from 'react-native-track-player';
 import type { ResolvedAudioUrl } from '@shared/apiClient';
 import { asTrackId } from '@shared/catalog';
 import { orderedQueueTracks, useQueueStore, trackKey, type PlaybackTrack } from '@shared/playback';
+import type { PlaybackPort } from '@features/player/ports/ports';
 import {
-  type PlaybackPort,
   forgetAllSwaps,
   repairActiveToStreaming,
   swapUpcomingToLocal,
   wasSwappedToLocal,
-  usePlaybackErrorStore,
-  _resetPlaybackHealthForTest,
+} from '@features/player/adapters/native/nativeTrackSwap';
+import {
+  resetPlaybackHealth,
   flushPlaybackHealth,
-  resetPlaybackForSignOut,
-  withNativeQueue,
-  installPlaybackPort,
-  httpPlaybackPort,
-} from '@features/player';
+  testStores,
+  createMemoryPlaybackPort,
+  type MemoryPlaybackSeed,
+} from '@features/player/__tests__/fakes';
+import { resetPlaybackForSignOut } from '@features/player/adapters/native/playbackService';
+import { withNativeQueue } from '@features/player/adapters/native/nativeQueueLock';
+import { installPlaybackPort } from '@features/player/core/playerRuntime';
+import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
 import {
   libraryTrack,
   previewTrack,
   libraryTrackWithId,
   cdnAudioUrls,
 } from '@features/player/__tests__/fixtures';
-import {
-  createMemoryPlaybackPort,
-  type MemoryPlaybackSeed,
-} from '@features/player/__tests__/memoryPlaybackPort';
 import { signInTestUser } from '@testing/signInTestUser';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
@@ -35,7 +35,7 @@ import { EVENT_ROUTES } from '@testing/eventRoutes';
 const NATIVE_QUEUE_OP_TIMEOUT_MS = 15_000;
 
 beforeAll(() => {
-  installPlaybackPort(httpPlaybackPort);
+  installPlaybackPort(playbackHttp);
 });
 
 beforeEach(async () => {
@@ -88,7 +88,7 @@ describe('a native load failure surfaces a PlaybackError', () => {
   const { __player } = jest.requireMock('react-native-track-player');
 
   beforeEach(() => {
-    usePlaybackErrorStore.getState().clear();
+    testStores().error.getState().clear();
   });
 
   describe('repairActiveToStreaming — a native load failure surfaces a PlaybackError', () => {
@@ -100,8 +100,8 @@ describe('a native load failure surfaces a PlaybackError', () => {
 
       await repairActiveToStreaming(track);
 
-      expect(usePlaybackErrorStore.getState().key).toBe(trackKey(track));
-      expect(usePlaybackErrorStore.getState().message).toBe('Could not load this track');
+      expect(testStores().error.getState().key).toBe(trackKey(track));
+      expect(testStores().error.getState().message).toBe('Could not load this track');
     });
 
     it('reports the failing track when TrackPlayer.play throws after a successful load', async () => {
@@ -112,8 +112,8 @@ describe('a native load failure surfaces a PlaybackError', () => {
 
       await repairActiveToStreaming(track);
 
-      expect(usePlaybackErrorStore.getState().key).toBe(trackKey(track));
-      expect(usePlaybackErrorStore.getState().message).toBe('Could not load this track');
+      expect(testStores().error.getState().key).toBe(trackKey(track));
+      expect(testStores().error.getState().message).toBe('Could not load this track');
     });
 
     it('leaves the error store clean when load and play both succeed', async () => {
@@ -123,8 +123,8 @@ describe('a native load failure surfaces a PlaybackError', () => {
 
       await repairActiveToStreaming(track);
 
-      expect(usePlaybackErrorStore.getState().key).toBeNull();
-      expect(usePlaybackErrorStore.getState().message).toBeNull();
+      expect(testStores().error.getState().key).toBeNull();
+      expect(testStores().error.getState().message).toBeNull();
     });
   });
 });
@@ -161,7 +161,7 @@ describe('swapping an upcoming slot to a cached file', () => {
 
   beforeEach(() => {
     forgetAllSwaps();
-    usePlaybackErrorStore.getState().clear();
+    testStores().error.getState().clear();
     useQueueStore.getState().clearQueue();
     logged = recordLogs();
   });
@@ -212,7 +212,7 @@ describe('swapping an upcoming slot to a cached file', () => {
       await swapUpcomingToLocal(track, 'file:///cache/p.mp3');
 
       expect(player.add).toHaveBeenCalledTimes(2);
-      expect(usePlaybackErrorStore.getState().key).toBeNull();
+      expect(testStores().error.getState().key).toBeNull();
     });
 
     it('surfaces a PlaybackError only when the streaming re-add also fails', async () => {
@@ -223,8 +223,8 @@ describe('swapping an upcoming slot to a cached file', () => {
 
       await swapUpcomingToLocal(track, 'file:///cache/p.mp3');
 
-      expect(usePlaybackErrorStore.getState().key).toBe(trackKey(track));
-      expect(usePlaybackErrorStore.getState().message).toBe('Could not load this track');
+      expect(testStores().error.getState().key).toBe(trackKey(track));
+      expect(testStores().error.getState().message).toBe('Could not load this track');
     });
   });
 
@@ -385,7 +385,7 @@ describe('sign-out racing a streaming repair', () => {
 describe('swap-path presign health tally', () => {
   beforeEach(() => {
     recordLogs();
-    _resetPlaybackHealthForTest();
+    resetPlaybackHealth();
     __http.reply(HEALTH_ROUTE, { status: HTTP_ACCEPTED });
   });
 
@@ -510,7 +510,7 @@ describe('native slot ops that outlived the lock deadline', () => {
 
   describe('repairActiveToStreaming — a load that resolves after the lock deadline', () => {
     it('reports a PlaybackError for the track instead of leaving it loaded and paused', async () => {
-      usePlaybackErrorStore.getState().clear();
+      testStores().error.getState().clear();
       const track = previewTrack({
         source: { kind: 'preview', previewUrl: 'https://cdn.example/preview.mp3' },
       });
@@ -527,7 +527,7 @@ describe('native slot ops that outlived the lock deadline', () => {
       await repairOutcome;
 
       const played = __player.calls('play').length > 0;
-      const reported = usePlaybackErrorStore.getState().key === trackKey(track);
+      const reported = testStores().error.getState().key === trackKey(track);
       expect(played || reported).toBe(true);
     });
   });

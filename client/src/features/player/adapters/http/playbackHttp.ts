@@ -1,0 +1,38 @@
+import {
+  audioRequestHeaders,
+  audioStreamUrl,
+  fetchAudioUrls,
+  getAllTracks,
+  getLyrics,
+  getQueueState,
+  recoverAudio,
+  saveQueueState,
+} from '@shared/apiClient';
+
+import {
+  parseQueueState,
+  queueRejection,
+  toSavedQueue,
+  toWireQueue,
+} from '@features/player/adapters/http/mapping';
+import type { PlaybackPort } from '@features/player/ports/ports';
+
+export const playbackHttp: PlaybackPort = {
+  audioStreamUrl: (trackId) => audioStreamUrl(trackId),
+  audioRequestHeaders: () => audioRequestHeaders(),
+  recoverAudio: (trackId) => recoverAudio(trackId),
+  fetchAudioUrls: (trackIds) => fetchAudioUrls(trackIds),
+  getQueueState: async () => {
+    const parsed = parseQueueState(await getQueueState());
+    return parsed.ok ? { ok: true, value: toSavedQueue(parsed.value) } : parsed;
+  },
+  saveQueueState: async (queue) => {
+    try {
+      await saveQueueState(toWireQueue(queue));
+    } catch (err: unknown) {
+      throw queueRejection(err) ?? err;
+    }
+  },
+  getLyrics: (query, signal) => getLyrics(query, signal),
+  getAllTracks: () => getAllTracks({}),
+};

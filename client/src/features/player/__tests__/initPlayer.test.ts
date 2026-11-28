@@ -1,5 +1,7 @@
-import { createEnsurePlayerSetup, type SetupPlayer } from '@features/player';
+import { createEnsurePlayerSetup } from '@features/player/adapters/native/initPlayer';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
+
+type SetupPlayer = Parameters<typeof createEnsurePlayerSetup>[0];
 
 const PLAYER_SETUP_TIMEOUT_MS = 15_000;
 const ATTEMPTS_AFTER_A_FAILURE = 2;

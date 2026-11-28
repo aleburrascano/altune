@@ -7,9 +7,9 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { useQueueStore } from '@shared/playback';
 import type { PlaybackTrack } from '@shared/playback';
 
-import { usePlaybackSignals } from '@features/player';
+import { usePlaybackSignals } from '@features/player/view/usePlaybackSignals';
 import { previewTrack } from '@features/player/__tests__/fixtures';
-import { withNativePlayback } from '@features/player/__tests__/withNativePlayback';
+import { withNativePlayback } from '@features/player/__tests__/fakes';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 const { __http } = require('@testing/doubles/fetch.js');

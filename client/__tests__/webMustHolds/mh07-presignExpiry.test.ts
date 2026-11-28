@@ -1,19 +1,27 @@
 import { createElement, type ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 
-import type { Session } from '@supabase/supabase-js';
-
-import { supabase } from '@shared/auth';
+import { signInTestUser } from '@testing/signInTestUser';
 import { asTrackId } from '@shared/catalog';
 import { usePlayback } from '@shared/playback/view/usePlayback';
 
 import { libraryTrack } from '@features/player/__tests__/fixtures';
-import { WebPlaybackProvider } from '@features/player/view/web/WebPlaybackProvider';
-import { httpPlaybackPort } from '@features/player/adapters/http/httpPlaybackPort';
-import { installPlaybackPort } from '@features/player';
+import { WebPlaybackProvider } from '@features/player/view/WebPlaybackProvider';
+import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
+import { installPlaybackPort, installPlayerStores } from '@features/player/core/playerRuntime';
+import { PlayerProvider, createPlayerStores, trackPlayerPlayback } from '@features/player';
+
+const stores = createPlayerStores();
+const navigation = {
+  openPlayer: () => undefined,
+  openLyrics: () => undefined,
+  openQueue: () => undefined,
+  close: () => undefined,
+};
 
 beforeAll(() => {
-  installPlaybackPort(httpPlaybackPort);
+  installPlaybackPort(playbackHttp);
+  installPlayerStores(stores);
 });
 
 const { __http } = require('@testing/doubles/fetch.js');
@@ -97,19 +105,20 @@ function renderWebPlayback(now: () => number) {
   const audio = new FakeAudio();
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(
-      WebPlaybackProvider,
-      { createAudio: () => audio as unknown as HTMLAudioElement, now },
-      children,
+      PlayerProvider,
+      { native: trackPlayerPlayback, navigation, stores },
+      createElement(
+        WebPlaybackProvider,
+        { createAudio: () => audio as unknown as HTMLAudioElement, now },
+        children,
+      ),
     );
   const rendered = renderHook(() => usePlayback(), { wrapper });
   return { audio, playback: () => rendered.result.current };
 }
 
-beforeEach(() => {
-  jest.spyOn(supabase.auth, 'getSession').mockResolvedValue({
-    data: { session: { access_token: 'tok' } as Session },
-    error: null,
-  });
+beforeEach(async () => {
+  await signInTestUser();
   replyWithPresign(1);
 });
 

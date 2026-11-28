@@ -1,7 +1,7 @@
 import { asPlaylistId } from '@shared/catalog';
 import type { QueueSource } from '@shared/playback';
 
-import { buildTrackPayload, hasCrossedListenThreshold } from '@features/player';
+import { buildTrackPayload, hasCrossedListenThreshold } from '@features/player/core/signals';
 import {
   libraryTrack as buildLibraryTrack,
   previewTrack as buildPreviewTrack,

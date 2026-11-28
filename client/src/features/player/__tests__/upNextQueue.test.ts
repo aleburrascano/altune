@@ -6,7 +6,7 @@ import {
   queueMenuOptions,
   queueSourceLabel,
   type QueueMenuContext,
-} from '@features/player';
+} from '@features/player/core/upNextQueue';
 import { libraryTrack } from '@features/player/__tests__/fixtures';
 describe('queueSourceLabel', () => {
   it.each<[string, QueueSource | null, string]>([

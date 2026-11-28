@@ -1,0 +1,129 @@
+import type { PropsWithChildren, ReactElement } from 'react';
+
+import { HEALTH_BATCH } from '@shared/telemetry';
+import { ApiError } from '@shared/failure';
+import type { TrackResponse } from '@shared/catalog';
+
+import type { Lyrics, ResolvedAudio } from '@features/player/core/media';
+import { installPlayerStores } from '@features/player/core/playerRuntime';
+import { createPlayerStores, type PlayerStores } from '@features/player/core/playerStores';
+import type { SavedQueue } from '@features/player/core/savedQueue';
+import { trackPlayerPlayback } from '@features/player/adapters/native/trackPlayerPlayback';
+import type { NativePlayback, PlaybackPort, PlayerNavigation } from '@features/player/ports/ports';
+import { PlayerProvider } from '@features/player/view/PlayerProvider';
+import { createPlaybackService } from '@features/player/adapters/native/playbackService';
+import { altuneWidgetBridge } from '@features/player/adapters/native/altuneWidgetBridge';
+
+let current: PlayerStores | null = null;
+let restoreStores: (() => void) | null = null;
+
+beforeEach(() => {
+  current?.health.reset();
+  current = createPlayerStores();
+  restoreStores = installPlayerStores(current);
+});
+
+afterEach(() => {
+  restoreStores?.();
+  restoreStores = null;
+});
+
+export function testStores(): PlayerStores {
+  if (current === null) throw new Error('testStores is only available inside a test');
+  return current;
+}
+
+export const PLAYBACK_HEALTH_BATCH = HEALTH_BATCH;
+
+export function flushPlaybackHealth(): void {
+  testStores().health.flush();
+}
+
+export function resetPlaybackHealth(): void {
+  testStores().health.reset();
+}
+
+const silentNavigation: PlayerNavigation = {
+  openPlayer: () => undefined,
+  openLyrics: () => undefined,
+  openQueue: () => undefined,
+  close: () => undefined,
+};
+
+export function playerContext(
+  native: NativePlayback = trackPlayerPlayback,
+  navigation: PlayerNavigation = silentNavigation,
+): (props: PropsWithChildren) => ReactElement {
+  return function PlayerContextWrapper({ children }: PropsWithChildren): ReactElement {
+    return (
+      <PlayerProvider native={native} navigation={navigation} stores={testStores()}>
+        {children}
+      </PlayerProvider>
+    );
+  };
+}
+
+export const withNativePlayback = playerContext();
+
+export const playbackService = createPlaybackService({ widget: altuneWidgetBridge });
+
+const MAX_ALL_TRACKS = 10_000;
+const NOT_FOUND_STATUS = 404;
+const MEMORY_API_BASE = 'https://memory.test';
+
+export interface MemoryPlaybackSeed {
+  audioUrls?: Record<string, { url: string; version: string }>;
+  tracks?: TrackResponse[];
+  lyrics?: Record<string, Lyrics>;
+  queueState?: SavedQueue;
+}
+
+function notFound(what: string): ApiError {
+  return new ApiError(NOT_FOUND_STATUS, `${what} not found`);
+}
+
+export function createMemoryPlaybackPort(seed: MemoryPlaybackSeed = {}): PlaybackPort {
+  const audioUrls = seed.audioUrls ?? {};
+  const tracks = [...(seed.tracks ?? [])];
+  const lyrics = seed.lyrics ?? {};
+  let queueState = seed.queueState;
+
+  return {
+    audioStreamUrl: (trackId) => `${MEMORY_API_BASE}/v1/tracks/${trackId}/audio`,
+    audioRequestHeaders: async () => ({}),
+    recoverAudio: async (trackId) => {
+      await Promise.resolve();
+      if (audioUrls[trackId] === undefined) throw notFound(`track ${trackId}`);
+    },
+    fetchAudioUrls: async (trackIds) => {
+      if (trackIds.length === 0) return [];
+      await Promise.resolve();
+      return trackIds.flatMap((trackId): ResolvedAudio[] => {
+        const found = audioUrls[trackId];
+        return found === undefined ? [] : [{ trackId, ...found }];
+      });
+    },
+    getQueueState: async () => {
+      await Promise.resolve();
+      if (queueState === undefined) throw notFound('queue state');
+      return { ok: true, value: queueState };
+    },
+    saveQueueState: async (body) => {
+      await Promise.resolve();
+      queueState = body;
+    },
+    getLyrics: async ({ title }) => {
+      await Promise.resolve();
+      const found = lyrics[title];
+      if (found === undefined) throw notFound(`lyrics for ${title}`);
+      return found;
+    },
+    getAllTracks: async () => {
+      await Promise.resolve();
+      return {
+        items: tracks.slice(0, MAX_ALL_TRACKS),
+        truncated: tracks.length > MAX_ALL_TRACKS,
+      };
+    },
+  };
+}

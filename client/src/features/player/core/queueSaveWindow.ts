@@ -1,7 +1,7 @@
-import type { SaveQueueStateRequest } from '@shared/apiClient';
 import { type PlaybackTrack, orderedQueueTracks, type QueueStore } from '@shared/playback';
 
 import { libraryTrackId } from '@features/player/core/playerStatus';
+import type { QueueToSave } from '@features/player/core/savedQueue';
 
 const MAX_SAVED_QUEUE_IDS = 10_000;
 
@@ -43,14 +43,14 @@ function windowOf(ordered: readonly string[], currentIndex: number) {
   return { ids: ordered.slice(start, start + MAX_SAVED_QUEUE_IDS), start };
 }
 
-type SavedLists = Pick<SaveQueueStateRequest, 'track_ids' | 'natural_order' | 'current_index'>;
+type SavedLists = Pick<QueueToSave, 'trackIds' | 'naturalOrder' | 'currentIndex'>;
 
 export function savedQueueLists(s: SaveSource): SavedLists {
   const currentIndex = savedCurrentIndex(s);
   const { ids, start } = windowOf(libraryIds(orderedQueueTracks(s)), currentIndex);
   return {
-    track_ids: ids,
-    natural_order: naturalWithin(libraryIds(s.tracks), ids),
-    current_index: currentIndex - start,
+    trackIds: ids,
+    naturalOrder: naturalWithin(libraryIds(s.tracks), ids),
+    currentIndex: currentIndex - start,
   };
 }

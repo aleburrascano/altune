@@ -3,13 +3,13 @@ import { act, renderHook as renderHookBare } from '@testing-library/react-native
 import { useQueueStore } from '@shared/playback';
 import type { PlaybackTrack } from '@shared/playback';
 
-import { usePlaybackPosition } from '@features/player';
+import { usePlaybackPosition } from '@features/player/view/usePlaybackPosition';
 import {
   driveAppState,
   type AppStateDriver,
 } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 
-import { withNativePlayback } from '@features/player/__tests__/withNativePlayback';
+import { withNativePlayback } from '@features/player/__tests__/fakes';
 
 const { __player } = jest.requireMock('react-native-track-player');
 

@@ -14,10 +14,10 @@ import {
   createNativePlaybackActions,
   ignoringNativeRejection,
 } from '@features/player/adapters/native/createNativePlaybackActions';
-import { ensurePlayerSetup } from '@features/player/adapters/native/initPlayer';
+import { ensurePlayerSetup } from '@features/player/adapters/native/ensurePlayerSetup';
 import { createQueueSaver } from '@features/player/adapters/native/queueSaver';
 import { restoreSavedQueue } from '@features/player/adapters/native/restoreSavedQueue';
-import type { NativePlayback, PlaybackTransition } from '@features/player/ports/nativePlayback';
+import type { NativePlayback, PlaybackTransition } from '@features/player/ports/ports';
 
 const NATIVE_REPEAT: Record<QueueRepeatMode, RepeatMode> = {
   off: RepeatMode.Off,

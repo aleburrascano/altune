@@ -44,12 +44,11 @@ import {
   installTelemetry,
 } from '@shared/telemetry';
 import {
+  createPlayerStores,
   installArtworkPlaceholder,
-  NativePlaybackProvider,
   PlaybackProvider,
   SleepTimerBridge,
   startPlaybackService,
-  trackPlayerPlayback,
 } from '@features/player';
 import { OfflineReconcileBridge, provideOfflinePort, usePinnedStore } from '@shared/offline';
 import {
@@ -91,6 +90,7 @@ provideOfflinePort(httpOfflinePort);
 const attemptLockout = createAttemptLockoutStore();
 const recoveryUnlock = createRecoveryUnlockStore(onSignOut);
 const searchState = createSearchStateStore(onSignOut);
+const playerStores = createPlayerStores();
 const signInHealth = createSignInHealth();
 const authIntents = createAuthIntents({
   recovery: recoveryUnlock,
@@ -104,7 +104,7 @@ function artworkPlaceholderUri(): string {
 }
 
 installArtworkPlaceholder(artworkPlaceholderUri);
-startPlaybackService();
+startPlaybackService(playerStores);
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -149,10 +149,8 @@ interface PlayerProvidersProps {
 
 function PlayerProviders({ children }: PlayerProvidersProps) {
   return (
-    <PlayerNavigationBridge>
-      <NativePlaybackProvider port={trackPlayerPlayback}>
-        <PlaybackProvider>{children}</PlaybackProvider>
-      </NativePlaybackProvider>
+    <PlayerNavigationBridge stores={playerStores}>
+      <PlaybackProvider>{children}</PlaybackProvider>
     </PlayerNavigationBridge>
   );
 }

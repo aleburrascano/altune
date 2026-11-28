@@ -1,6 +1,6 @@
 import TrackPlayer, { type AddTrack } from 'react-native-track-player';
 
-import type { ResolvedAudioUrl } from '@shared/apiClient';
+import type { ResolvedAudio } from '@features/player/core/media';
 import { resolvePinnedUri } from '@shared/offline';
 import {
   type PlaybackTrack,
@@ -8,9 +8,8 @@ import {
   type TrackKey,
   isPlayablePreviewUrl,
 } from '@shared/playback';
-import { playbackPort } from '@features/player/ports/activePlaybackPort';
-import { artworkPlaceholderUri } from '@features/player/ports/artworkPlaceholder';
-import { classifyPlaybackFailure, warnPlayback } from '@features/player/core/playbackError';
+import { playbackPort, artworkPlaceholderUri } from '@features/player/core/playerRuntime';
+import { classifyPlaybackFailure, warnPlayback } from '@features/player/core/errors';
 import { recordPresignFailed, recordPresignOk } from '@features/player/core/playbackHealth';
 import { libraryTrackId } from '@features/player/core/playerStatus';
 import { MAX_PRESIGN } from '@features/player/core/presignWindow';
@@ -55,7 +54,7 @@ function headersFor(tracks: readonly PlaybackTrack[]): Promise<Record<string, st
 }
 
 interface ResolvedUrls {
-  urls: Map<string, ResolvedAudioUrl>;
+  urls: Map<string, ResolvedAudio>;
   denied: boolean;
   presigned: boolean;
 }

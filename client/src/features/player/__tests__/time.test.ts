@@ -3,7 +3,7 @@ import {
   progressSecondsToMs,
   progressSecondsToRoundedMs,
   secondsToMs,
-} from '@features/player';
+} from '@features/player/core/time';
 
 describe('progressSecondsToMs — native TrackPlayer seconds to milliseconds', () => {
   it('keeps sub-millisecond precision', () => {

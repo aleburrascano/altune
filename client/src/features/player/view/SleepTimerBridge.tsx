@@ -1,9 +1,10 @@
 import { useEffect, useEffectEvent, type ReactElement } from 'react';
+import { useStore } from 'zustand';
 
 import { usePlayback } from '@shared/playback';
 
 import { useAppStateChange } from '@shared/lifecycle';
-import { useSleepTimerStore } from '@features/player/view/useSleepTimer';
+import { usePlayerStores } from '@features/player/view/PlayerProvider';
 import { monotonicNow as defaultMonotonicNow } from '@shared/timing';
 
 const MAX_SLEEP_CHECK_MS = 60_000;
@@ -13,8 +14,9 @@ export function SleepTimerBridge({
 }: {
   monotonicNow?: () => number;
 } = {}): ReactElement | null {
-  const monoDeadline = useSleepTimerStore((s) => s.monoDeadline);
-  const cancel = useSleepTimerStore((s) => s.cancel);
+  const sleep = usePlayerStores().sleep;
+  const monoDeadline = useStore(sleep, (s) => s.monoDeadline);
+  const cancel = useStore(sleep, (s) => s.cancel);
   const { pause } = usePlayback();
 
   function fire(): void {

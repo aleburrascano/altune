@@ -1,4 +1,4 @@
-import type { SyncedLine } from '@shared/apiClient';
+import type { SyncedLine } from '@features/player/core/media';
 
 export function activeLineIndex(lines: SyncedLine[], positionMs: number): number {
   let active = -1;

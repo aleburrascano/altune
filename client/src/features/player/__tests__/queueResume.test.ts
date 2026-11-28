@@ -1,22 +1,23 @@
 import { waitFor } from '@testing-library/react-native';
 import { asTrackId, isReady } from '@shared/catalog';
-import type { QueueStateResponse } from '@shared/apiClient';
+import type { SavedQueue } from '@features/player/core/savedQueue';
 import type { AcquisitionStatus, TrackResponse } from '@shared/catalog';
 import { orderedQueueTracks, useQueueStore } from '@shared/playback';
 
 import { signInTestUser } from '@testing/signInTestUser';
 
+import { resetPlaybackHealth, flushPlaybackHealth } from '@features/player/__tests__/fakes';
 import {
-  _resetPlaybackHealthForTest,
-  flushPlaybackHealth,
   currentOccurrence,
   currentTrackId,
   isSavedCurrentResumable,
-  rebuildOnFirstWorkingRungReportingCurrent,
   reconstructPlayOrder,
   resolveResumeStartIndex,
+} from '@features/player/core/queueOrder';
+import {
+  rebuildOnFirstWorkingRungReportingCurrent,
   showSavedTrackWhileRehydrating,
-} from '@features/player';
+} from '@features/player/core/queueResume';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 describe('currentTrackId — resolving the saved cursor to an id', () => {
   it('returns the id at the saved index when it is in range', () => {
@@ -226,15 +227,15 @@ function track(id: string, status: AcquisitionStatus = 'ready'): TrackResponse {
   };
 }
 
-function saved(overrides: Partial<QueueStateResponse> = {}): QueueStateResponse {
+function saved(overrides: Partial<SavedQueue> = {}): SavedQueue {
   return {
-    track_ids: [],
-    current_index: 0,
-    position_ms: 0,
+    trackIds: [],
+    currentIndex: 0,
+    positionMs: 0,
     shuffled: false,
-    repeat_mode: 'off',
+    repeatMode: 'off',
     source: null,
-    natural_order: [],
+    naturalOrder: [],
     ...overrides,
   };
 }
@@ -252,7 +253,7 @@ function orderedIds(): string[] {
 beforeEach(async () => {
   await signInTestUser();
   useQueueStore.setState(INITIAL_STATE, true);
-  _resetPlaybackHealthForTest();
+  resetPlaybackHealth();
   __http.reply(HEALTH_ROUTE, { status: HTTP_ACCEPTED });
 });
 
@@ -260,13 +261,13 @@ describe('showSavedTrackWhileRehydrating', () => {
   it('does nothing and returns null when there is no ready current track', () => {
     expect(showSavedTrackWhileRehydrating(saved())).toBeNull();
     const pending = saved({
-      current_track: {
+      currentTrack: {
         id: 'a',
         title: 'A',
         artist: 'X',
-        artwork_url: null,
-        duration_seconds: null,
-        acquisition_status: 'pending',
+        artworkUrl: null,
+        durationSeconds: null,
+        acquisitionStatus: 'pending',
       },
     });
     expect(showSavedTrackWhileRehydrating(pending)).toBeNull();
@@ -276,15 +277,15 @@ describe('showSavedTrackWhileRehydrating', () => {
   it('loads the saved track alone with its position and returns the new generation', () => {
     const generation = showSavedTrackWhileRehydrating(
       saved({
-        position_ms: 4200,
+        positionMs: 4200,
         source: { kind: 'search', query: 'q' },
-        current_track: {
+        currentTrack: {
           id: 'a',
           title: 'A',
           artist: 'X',
-          artwork_url: null,
-          duration_seconds: 10,
-          acquisition_status: 'ready',
+          artworkUrl: null,
+          durationSeconds: 10,
+          acquisitionStatus: 'ready',
         },
       }),
     );
@@ -302,7 +303,7 @@ describe('natural-order rung', () => {
 
   it('skips the natural rung without a saved natural order', () => {
     const m = mapOf(track('a'));
-    const s = saved({ track_ids: ['a'] });
+    const s = saved({ trackIds: ['a'] });
     expect(rebuildOnFirstWorkingRungReportingCurrent(s, m, isReadyIn(m), null).rung).toBe(
       'play_order',
     );
@@ -310,7 +311,7 @@ describe('natural-order rung', () => {
 
   it('exhausts when no natural-order track is still ready', () => {
     const m = mapOf(track('a', 'failed'));
-    const s = saved({ track_ids: ['a'], natural_order: ['a'] });
+    const s = saved({ trackIds: ['a'], naturalOrder: ['a'] });
     expect(rebuildOnFirstWorkingRungReportingCurrent(s, m, isReadyIn(m), null).rung).toBe(
       'exhausted',
     );
@@ -319,9 +320,9 @@ describe('natural-order rung', () => {
   it('restores the shuffled play order over the natural order, skipping unready tracks', () => {
     const m = mapOf(track('a'), track('b', 'pending'), track('c'), track('d'));
     const s = saved({
-      natural_order: ['a', 'b', 'c', 'd'],
-      track_ids: ['d', 'b', 'a', 'c'],
-      current_index: 2,
+      naturalOrder: ['a', 'b', 'c', 'd'],
+      trackIds: ['d', 'b', 'a', 'c'],
+      currentIndex: 2,
       shuffled: true,
     });
     const outcome = rebuildOnFirstWorkingRungReportingCurrent(s, m, isReadyIn(m), {
@@ -346,7 +347,7 @@ describe('play-order rung', () => {
 
   it('exhausts when no saved track is ready', () => {
     const m = mapOf(track('a', 'pending'));
-    const s = saved({ track_ids: ['a', 'zz'] });
+    const s = saved({ trackIds: ['a', 'zz'] });
     expect(rebuildOnFirstWorkingRungReportingCurrent(s, m, neverReady, null).rung).toBe(
       'exhausted',
     );
@@ -354,7 +355,7 @@ describe('play-order rung', () => {
 
   it('loads the ready tracks in saved order and follows the current track by identity', () => {
     const m = mapOf(track('a'), track('b', 'failed'), track('c'));
-    const s = saved({ track_ids: ['a', 'b', 'c'], current_index: 2 });
+    const s = saved({ trackIds: ['a', 'b', 'c'], currentIndex: 2 });
     expect(rebuildOnFirstWorkingRungReportingCurrent(s, m, neverReady, null).rung).toBe(
       'play_order',
     );
@@ -366,7 +367,7 @@ describe('play-order rung', () => {
 
   it('marks the queue shuffled when the saved state was shuffled', () => {
     const m = mapOf(track('a'), track('b'));
-    const s = saved({ track_ids: ['b', 'a'], shuffled: true });
+    const s = saved({ trackIds: ['b', 'a'], shuffled: true });
     expect(rebuildOnFirstWorkingRungReportingCurrent(s, m, neverReady, null).rung).toBe(
       'play_order',
     );
@@ -388,7 +389,7 @@ describe('rebuildOnFirstWorkingRungReportingCurrent', () => {
 
   it('records the natural-order rung when the saved natural order rebuilds', async () => {
     const m = mapOf(track('a'), track('b'));
-    const s = saved({ natural_order: ['a', 'b'], track_ids: ['b', 'a'], shuffled: true });
+    const s = saved({ naturalOrder: ['a', 'b'], trackIds: ['b', 'a'], shuffled: true });
 
     expect(rebuildOnFirstWorkingRungReportingCurrent(s, m, isReadyIn(m), null).rung).toBe(
       'natural',
@@ -404,7 +405,7 @@ describe('rebuildOnFirstWorkingRungReportingCurrent', () => {
 
   it('records the degraded rung when only the play order is left to rebuild from', async () => {
     const m = mapOf(track('a'), track('b'));
-    const s = saved({ natural_order: [], track_ids: ['b', 'a'] });
+    const s = saved({ naturalOrder: [], trackIds: ['b', 'a'] });
 
     expect(rebuildOnFirstWorkingRungReportingCurrent(s, m, isReadyIn(m), null).rung).toBe(
       'play_order',
@@ -420,7 +421,7 @@ describe('rebuildOnFirstWorkingRungReportingCurrent', () => {
 
   it('records an exhausted ladder when no rung can rebuild anything', async () => {
     const m = mapOf(track('a', 'pending'));
-    const s = saved({ natural_order: ['a'], track_ids: ['a'] });
+    const s = saved({ naturalOrder: ['a'], trackIds: ['a'] });
 
     expect(rebuildOnFirstWorkingRungReportingCurrent(s, m, isReadyIn(m), null).rung).toBe(
       'exhausted',

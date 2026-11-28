@@ -1,24 +1,34 @@
+import { testStores, playerContext } from '@features/player/__tests__/fakes';
 import { renderHook } from '@testing-library/react-native';
 import React from 'react';
 
 import { PlaybackContext } from '@shared/playback';
 import { makeIdlePlayback } from '@testing/factories';
 
-import { PLAYBACK_RATES, usePlaybackRateStore, useSpeedOptions } from '@features/player';
+import { PLAYBACK_RATES } from '@features/player/core/playbackRateStore';
+import { useSpeedOptions } from '@features/player/view/usePlaybackRate';
+
+const FAST_RATE = 1.5;
+
+const WithPlayer = playerContext();
 
 type ProviderProps = { children: React.ReactNode };
 
 function chipLabelAt(rate: number): string {
-  usePlaybackRateStore.setState({ rate });
+  testStores().rate.setState({ rate });
   const playback = makeIdlePlayback();
   function Wrapper({ children }: ProviderProps): React.ReactElement {
-    return React.createElement(PlaybackContext.Provider, { value: playback }, children);
+    return React.createElement(
+      WithPlayer,
+      null,
+      React.createElement(PlaybackContext.Provider, { value: playback }, children),
+    );
   }
   return renderHook(() => useSpeedOptions(), { wrapper: Wrapper }).result.current.valueLabel;
 }
 
 afterEach(() => {
-  usePlaybackRateStore.setState({ rate: 1 });
+  testStores().rate.setState({ rate: 1 });
 });
 
 describe('rateLabel — the chip label for a playback rate', () => {
@@ -36,12 +46,12 @@ describe('rateLabel — the chip label for a playback rate', () => {
 
 describe('usePlaybackRateStore — the selected rate', () => {
   it('defaults to normal speed', () => {
-    expect(usePlaybackRateStore.getState().rate).toBe(1);
+    expect(testStores().rate.getState().rate).toBe(1);
   });
 
   it('replaces the rate when a new one is set', () => {
-    usePlaybackRateStore.getState().setRate(1.5);
+    testStores().rate.getState().setRate(FAST_RATE);
 
-    expect(usePlaybackRateStore.getState().rate).toBe(1.5);
+    expect(testStores().rate.getState().rate).toBe(FAST_RATE);
   });
 });

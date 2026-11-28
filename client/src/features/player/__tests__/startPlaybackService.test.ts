@@ -1,10 +1,7 @@
-import {
-  createStartPlaybackService,
-  installPlaybackPort,
-  playbackPort,
-  type PlaybackPort,
-} from '@features/player';
-import { createMemoryPlaybackPort } from '@features/player/__tests__/memoryPlaybackPort';
+import { createStartPlaybackService } from '@features/player/adapters/native/startPlaybackService';
+import { installPlaybackPort, playbackPort } from '@features/player/core/playerRuntime';
+import type { PlaybackPort } from '@features/player/ports/ports';
+import { createMemoryPlaybackPort, testStores } from '@features/player/__tests__/fakes';
 
 const STARTS = 2;
 
@@ -17,6 +14,7 @@ function start(playsThroughTrackPlayer: boolean) {
   const port = memoryPort();
   createStartPlaybackService({
     port,
+    stores: testStores(),
     playsThroughTrackPlayer,
     registerPlaybackService: register,
   })();
@@ -52,6 +50,7 @@ describe('startPlaybackService', () => {
     const register = jest.fn();
     const startIt = createStartPlaybackService({
       port: memoryPort(),
+      stores: testStores(),
       playsThroughTrackPlayer: true,
       registerPlaybackService: register,
     });

@@ -3,23 +3,26 @@ import TrackPlayer from 'react-native-track-player';
 import { audioStreamUrl } from '@shared/apiClient';
 import { asTrackId } from '@shared/catalog';
 import { useQueueStore, type TrackKey, trackKey, type PlaybackTrack } from '@shared/playback';
+import { createNativePlaybackActions } from '@features/player/adapters/native/createNativePlaybackActions';
+import { ensurePlayerSetup } from '@features/player/adapters/native/ensurePlayerSetup';
+import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
+import { installPlaybackPort } from '@features/player/core/playerRuntime';
 import {
-  createNativePlaybackActions,
-  ensurePlayerSetup,
-  httpPlaybackPort,
-  installPlaybackPort,
   forgetAllSwaps,
   swapUpcomingToLocal,
   wasSwappedToLocal,
+} from '@features/player/adapters/native/nativeTrackSwap';
+import {
   NativeQueueTimeoutError,
   withNativeQueue,
-  usePlaybackErrorStore,
+} from '@features/player/adapters/native/nativeQueueLock';
+import {
   isIndexOutOfBounds,
   reportingQueueFailure,
   reportQueueFailure,
-} from '@features/player';
+} from '@features/player/adapters/native/queueFailureReport';
 import { libraryTrack, previewTrack } from '@features/player/__tests__/fixtures';
-import { createMemoryPlaybackPort } from '@features/player/__tests__/memoryPlaybackPort';
+import { createMemoryPlaybackPort, testStores } from '@features/player/__tests__/fakes';
 import { signInTestUser } from '@testing/signInTestUser';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { resolveAfter } from '@testing/delays';
@@ -44,7 +47,7 @@ function numberedPreviewTrack(n: number): PlaybackTrack {
 
 beforeEach(() => {
   useQueueStore.getState().clearQueue();
-  usePlaybackErrorStore.getState().clear();
+  testStores().error.getState().clear();
 });
 
 describe('createNativePlaybackActions', () => {
@@ -67,7 +70,7 @@ describe('createNativePlaybackActions', () => {
 
     await controls.play(numberedPreviewTrack(1));
 
-    expect(usePlaybackErrorStore.getState()).toMatchObject({
+    expect(testStores().error.getState()).toMatchObject({
       key: trackKey(numberedPreviewTrack(1)),
       kind: 'unknown',
       message: 'native add failed',
@@ -83,7 +86,7 @@ describe('createNativePlaybackActions', () => {
 
     await controls.play(numberedPreviewTrack(1));
 
-    expect(usePlaybackErrorStore.getState().kind).toBe('auth');
+    expect(testStores().error.getState().kind).toBe('auth');
   });
 
   it('seekTo resumes playback only when it was last synced as playing', async () => {
@@ -153,7 +156,7 @@ describe('createNativePlaybackActions', () => {
 
       await controls.skipNext();
 
-      expect(usePlaybackErrorStore.getState()).toMatchObject({
+      expect(testStores().error.getState()).toMatchObject({
         key: trackKey(numberedPreviewTrack(1)),
         kind: 'queue_update_failed',
         message: QUEUE_UPDATE_FAILED_MESSAGE,
@@ -174,7 +177,7 @@ describe('createNativePlaybackActions', () => {
 
       await expect(controls.skipPrevious()).resolves.toBeUndefined();
 
-      expect(usePlaybackErrorStore.getState()).toMatchObject({
+      expect(testStores().error.getState()).toMatchObject({
         key: trackKey(numberedPreviewTrack(1)),
         kind: 'queue_out_of_sync',
         message: QUEUE_OUT_OF_SYNC_MESSAGE,
@@ -196,7 +199,7 @@ describe('createNativePlaybackActions', () => {
 
       await controls.removeQueueIndex(500);
 
-      expect(usePlaybackErrorStore.getState().key).toBeNull();
+      expect(testStores().error.getState().key).toBeNull();
     });
 
     it('skipToQueueIndex rebuilds the native queue at a target past the native window', async () => {
@@ -208,7 +211,7 @@ describe('createNativePlaybackActions', () => {
 
       await controls.skipToQueueIndex(1);
 
-      expect(usePlaybackErrorStore.getState().key).toBeNull();
+      expect(testStores().error.getState().key).toBeNull();
       expect(__player.calls('add')[0]?.[0]).toMatchObject([
         { title: 'Track 1' },
         { title: 'Track 2' },
@@ -224,7 +227,7 @@ describe('createNativePlaybackActions', () => {
 
       await controls.skipToQueueIndex(1);
 
-      expect(usePlaybackErrorStore.getState()).toMatchObject({
+      expect(testStores().error.getState()).toMatchObject({
         key: trackKey(numberedPreviewTrack(1)),
         kind: 'queue_update_failed',
       });
@@ -238,7 +241,7 @@ describe('createNativePlaybackActions', () => {
 
       await native.controls.appendToQueue(numberedPreviewTrack(10));
 
-      expect(usePlaybackErrorStore.getState()).toMatchObject({
+      expect(testStores().error.getState()).toMatchObject({
         key: trackKey(numberedPreviewTrack(9)),
         kind: 'queue_out_of_sync',
         message: QUEUE_OUT_OF_SYNC_MESSAGE,
@@ -260,7 +263,7 @@ describe('createNativePlaybackActions', () => {
       useQueueStore.getState().loadQueue([numberedPreviewTrack(2)], 0, null);
       await pending;
 
-      expect(usePlaybackErrorStore.getState().key).toBeNull();
+      expect(testStores().error.getState().key).toBeNull();
       expect(logged.warnings).toHaveLength(1);
     });
 
@@ -270,7 +273,7 @@ describe('createNativePlaybackActions', () => {
 
       await controls.skipNext();
 
-      expect(usePlaybackErrorStore.getState().key).toBeNull();
+      expect(testStores().error.getState().key).toBeNull();
       expect(logged.warnings).toHaveLength(1);
     });
   });
@@ -319,7 +322,7 @@ describe('createNativePlaybackActions', () => {
       controls.seekTo(1500);
       await flushPromises();
 
-      expect(usePlaybackErrorStore.getState()).toMatchObject({
+      expect(testStores().error.getState()).toMatchObject({
         key: trackKey(numberedPreviewTrack(1)),
         kind: 'queue_out_of_sync',
         message: QUEUE_OUT_OF_SYNC_MESSAGE,
@@ -473,7 +476,7 @@ describe('reportingQueueFailure — the still-current policy lives once', () => 
       () => Promise.reject(new Error('boom')),
     );
 
-    expect(usePlaybackErrorStore.getState().key).toBe(key);
+    expect(testStores().error.getState().key).toBe(key);
   });
 
   it('reports nothing when the getter key changed between the call and the rejection', async () => {
@@ -488,7 +491,7 @@ describe('reportingQueueFailure — the still-current policy lives once', () => 
       },
     );
 
-    expect(usePlaybackErrorStore.getState().key).toBeNull();
+    expect(testStores().error.getState().key).toBeNull();
   });
 });
 
@@ -567,7 +570,7 @@ describe('time from tapping play to TrackPlayer.play, with simulated network lat
   });
 
   it('a stalled presign on a weak signal holds play only until the audio-urls deadline, then streams', async () => {
-    restorePort = installPlaybackPort(httpPlaybackPort);
+    restorePort = installPlaybackPort(playbackHttp);
     __http.hang('POST /v1/audio-urls');
     const track = libraryTrack({ source: { kind: 'library', trackId: asTrackId('trk-1') } });
 

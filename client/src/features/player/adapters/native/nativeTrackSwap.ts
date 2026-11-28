@@ -2,7 +2,7 @@ import TrackPlayer, { type AddTrack, type Track } from 'react-native-track-playe
 
 import { trackKey, type PlaybackTrack } from '@shared/playback';
 
-import { playbackPort } from '@features/player/ports/activePlaybackPort';
+import { playbackPort } from '@features/player/core/playerRuntime';
 import type { TrackId } from '@shared/catalog';
 import { currentLoadToken, isStale } from '@features/player/core/loadToken';
 import {
@@ -13,7 +13,7 @@ import {
 import { activeNativeTrackId, toNativeTrack } from '@features/player/adapters/native/nativeTrack';
 import { reportLoadFailure } from '@features/player/core/playbackErrorStore';
 import { recordPresignFailed, recordPresignOk } from '@features/player/core/playbackHealth';
-import { warnPlayback } from '@features/player/core/playbackError';
+import { warnPlayback } from '@features/player/core/errors';
 
 const LOAD_FAILED_MESSAGE = 'Could not load this track';
 

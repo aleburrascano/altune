@@ -4,26 +4,29 @@ import { ApiError } from '@shared/failure';
 import { usePinnedStore, provideOfflinePort } from '@shared/offline';
 import { apiClientOfflinePort } from '@testing/apiClientPorts';
 import { orderedQueueTracks, useQueueStore, trackKey, type PlaybackTrack } from '@shared/playback';
+import type { PlaybackPort } from '@features/player/ports/ports';
 import {
-  type PlaybackPort,
   appendNativeTrack,
   insertNativeTrackNext,
   loadNativeQueue,
   loadNativeTrack,
   refreshUpcomingPresign,
-  reorderUpcomingNative,
-  claimLoad,
-  withNativeQueue,
-  forgetAllSwaps,
-  toNativeTrack,
-  usePlaybackErrorStore,
-  markPresignedFrom,
-  NATIVE_QUEUE_WINDOW,
+} from '@features/player/adapters/native/loadNativeTrack';
+import { reorderUpcomingNative } from '@features/player/adapters/native/rebuildNativeTail';
+import { claimLoad } from '@features/player/core/loadToken';
+import { withNativeQueue } from '@features/player/adapters/native/nativeQueueLock';
+import { forgetAllSwaps } from '@features/player/adapters/native/nativeTrackSwap';
+import { toNativeTrack } from '@features/player/adapters/native/nativeTrack';
+import { markPresignedFrom, NATIVE_QUEUE_WINDOW } from '@features/player/core/presignWindow';
+import { resetPlaybackForSignOut } from '@features/player/adapters/native/playbackService';
+import {
   playbackService,
-  resetPlaybackForSignOut,
-  installPlaybackPort,
-  httpPlaybackPort,
-} from '@features/player';
+  createMemoryPlaybackPort,
+  type MemoryPlaybackSeed,
+  testStores,
+} from '@features/player/__tests__/fakes';
+import { installPlaybackPort } from '@features/player/core/playerRuntime';
+import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
 import {
   libraryTrack,
   previewTrack,
@@ -32,10 +35,6 @@ import {
   previewTrackList,
   cdnAudioUrls,
 } from '@features/player/__tests__/fixtures';
-import {
-  createMemoryPlaybackPort,
-  type MemoryPlaybackSeed,
-} from '@features/player/__tests__/memoryPlaybackPort';
 import { signInTestUser } from '@testing/signInTestUser';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
@@ -50,7 +49,7 @@ function loadImageAndArtworkBeforeAnyTestStartsItsClock(): void {
 }
 
 beforeAll(() => {
-  installPlaybackPort(httpPlaybackPort);
+  installPlaybackPort(playbackHttp);
   loadImageAndArtworkBeforeAnyTestStartsItsClock();
 }, FIRST_TRACK_BUILD_LOADS_IMAGE_AND_ARTWORK_TIMEOUT_MS);
 
@@ -589,7 +588,7 @@ describe('the presign window', () => {
     }
 
     afterEach(() => {
-      usePlaybackErrorStore.getState().clear();
+      testStores().error.getState().clear();
     });
 
     it('reports the failure against the playing track instead of dropping it', async () => {
@@ -600,7 +599,7 @@ describe('the presign window', () => {
       onActiveTrackChanged()({ index: 20, track: { id: 'library:t20' } });
       await settled();
 
-      expect(usePlaybackErrorStore.getState()).toMatchObject({
+      expect(testStores().error.getState()).toMatchObject({
         key: 'library:t20',
         kind: 'queue_update_failed',
       });

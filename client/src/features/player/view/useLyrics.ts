@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { playbackPort } from '@features/player/ports/activePlaybackPort';
+import { playbackPort } from '@features/player/core/playerRuntime';
 import { discoveryKeys, STALE } from '@shared/query';
 
 export function useLyrics(track: { title: string; artist: string } | null) {

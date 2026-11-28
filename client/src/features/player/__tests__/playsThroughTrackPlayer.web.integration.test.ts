@@ -1,4 +1,4 @@
-import { playsThroughTrackPlayer } from '@features/player';
+import { playsThroughTrackPlayer } from '@features/player/core/playsThroughTrackPlayer';
 
 describe('playsThroughTrackPlayer on web', () => {
   it('is false', () => {

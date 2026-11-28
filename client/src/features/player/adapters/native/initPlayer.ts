@@ -1,6 +1,7 @@
-import TrackPlayer, { Capability } from 'react-native-track-player';
+import type TrackPlayer from 'react-native-track-player';
+import { Capability } from 'react-native-track-player';
 
-import { warnPlayback } from '@features/player/core/playbackError';
+import { warnPlayback } from '@features/player/core/errors';
 import { withDeadline } from '@shared/timing';
 
 const PLAYER_SETUP_TIMEOUT_MS = 15_000;
@@ -12,7 +13,7 @@ class PlayerSetupTimeoutError extends Error {
   }
 }
 
-export type SetupPlayer = Pick<typeof TrackPlayer, 'setupPlayer' | 'updateOptions'>;
+type SetupPlayer = Pick<typeof TrackPlayer, 'setupPlayer' | 'updateOptions'>;
 
 export function createEnsurePlayerSetup(player: SetupPlayer): () => Promise<void> {
   let setupPromise: Promise<void> | null = null;
@@ -24,8 +25,6 @@ export function createEnsurePlayerSetup(player: SetupPlayer): () => Promise<void
     return setupPromise;
   };
 }
-
-export const ensurePlayerSetup = createEnsurePlayerSetup(TrackPlayer);
 
 function setupWithinBudget(player: SetupPlayer): Promise<void> {
   return withDeadline(setup(player), PLAYER_SETUP_TIMEOUT_MS, {

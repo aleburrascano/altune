@@ -11,6 +11,7 @@ import { authClientOver } from '@testing/fakeAuthClient';
 import { makeIdlePlayback } from '@testing/factories';
 import { setWindowWidth } from '@testing/setWindowWidth';
 
+import { createPlayerStores } from '@features/player';
 import { AppChrome, FeaturePorts, PlayerNavigationBridge, httpFeaturePorts } from '@/mobile';
 import TabsLayout from '@/app/(tabs)/_layout';
 import DiscoverLayout from '@/app/(tabs)/discover/_layout';
@@ -54,6 +55,8 @@ const PLAYING = {
   stop: jest.fn(),
   retry: jest.fn(),
 } as unknown as PlaybackContextValue;
+
+const playerStores = createPlayerStores();
 
 let client: QueryClient;
 
@@ -103,7 +106,7 @@ function WebPlaybackShortcutsBridgeStandIn() {
 function RootTestLayout() {
   const isWideWeb = useWideWebLayout();
   return (
-    <PlayerNavigationBridge>
+    <PlayerNavigationBridge stores={playerStores}>
       {RN.Platform.OS === 'web' && <WebPlaybackShortcutsBridgeStandIn />}
       <AppChrome isWideWeb={isWideWeb}>
         <Stack screenOptions={{ headerShown: false }}>

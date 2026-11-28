@@ -1,10 +1,10 @@
 import { orderedQueueTracks, useQueueStore, trackKey, type PlaybackTrack } from '@shared/playback';
+import { loadNativeQueue } from '@features/player/adapters/native/loadNativeTrack';
 import {
-  loadNativeQueue,
   beginNativeLoad,
   endNativeLoad,
   shouldApplyActiveIndex,
-} from '@features/player';
+} from '@features/player/adapters/native/nativeSyncGuard';
 import { previewTrackList } from '@features/player/__tests__/fixtures';
 beforeEach(() => {
   endNativeLoad();

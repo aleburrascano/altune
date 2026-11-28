@@ -6,17 +6,16 @@ import TrackPlayer, { Event } from 'react-native-track-player';
 import { asTrackId } from '@shared/catalog';
 import { installAuthClient, useSession } from '@shared/auth';
 import { useQueueStore, usePlayback } from '@shared/playback';
+import { prefetchNext } from '@features/player/adapters/native/audioPrefetch';
+import { TrackPlayerPlaybackProvider } from '@features/player/view/TrackPlayerPlaybackProvider';
+import { registerPlaybackService } from '@features/player/adapters/native/registerPlaybackService';
 import {
-  prefetchNext,
-  NativePlaybackProvider,
-  TrackPlayerPlaybackProvider,
-  trackPlayerPlayback,
-  registerPlaybackService,
   playbackService,
-  installPlaybackPort,
-} from '@features/player';
+  createMemoryPlaybackPort,
+  withNativePlayback as Player,
+} from '@features/player/__tests__/fakes';
+import { installPlaybackPort } from '@features/player/core/playerRuntime';
 import { libraryTrack } from '@features/player/__tests__/fixtures';
-import { createMemoryPlaybackPort } from '@features/player/__tests__/memoryPlaybackPort';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
 import { scriptedAuth, type ScriptedAuth } from '@testing/scriptedAuth';
@@ -122,9 +121,9 @@ describe('sign-out resets the previous user playback (#827)', () => {
     const player = renderHook(() => usePlayback().track, {
       wrapper: ({ children }: { children: React.ReactNode }) => (
         <QueryClientProvider client={new QueryClient()}>
-          <NativePlaybackProvider port={trackPlayerPlayback}>
+          <Player>
             <TrackPlayerPlaybackProvider>{children}</TrackPlayerPlaybackProvider>
-          </NativePlaybackProvider>
+          </Player>
         </QueryClientProvider>
       ),
     });
