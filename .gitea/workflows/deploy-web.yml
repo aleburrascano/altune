@@ -82,8 +82,11 @@ jobs:
         run: |
           set -euo pipefail
           prev=${{ steps.previous.outputs.sha }}
+          incoming="altune-web-incoming/$prev-rollback"
+          ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$VM" "mkdir -p ~/$incoming"
+          scp -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$WT/web-release/web-release.sh" "$VM:$incoming/"
           ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$VM" \
-            "bash ~/altune/client/deploy/web-release.sh prod $prev"
+            "bash ~/$incoming/web-release.sh prod $prev; rc=\$?; rm -rf ~/$incoming; exit \$rc"
           live=$(ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$VM" 'readlink ~/altune-web/prod/current')
           [ "${live##*/}" = "$prev" ] || { echo "::error::rollback left prod on ${live##*/}, not $prev"; exit 1; }
           entry=$(ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$VM" \

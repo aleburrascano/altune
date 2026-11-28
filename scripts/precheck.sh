@@ -508,7 +508,7 @@ if touches '^(services/go-api/deploy/|services/go-api/scripts/migration-safety\.
   check "go-api deploy shellcheck" services/go-api bash "$root/scripts/ci/test-backend-shellcheck.sh"
 fi
 
-if touches '^services/go-api/deploy/' && need docker "go-api deploy self-tests"; then
+if touches '^services/go-api/(deploy|migrations)/' && need docker "go-api deploy self-tests"; then
   test_check "go-api deploy self-tests" services/go-api bash -c 'for t in deploy/__tests__/*.test.sh deploy/ops/__tests__/*.test.sh; do bash "$t" || exit 1; done'
 fi
 
