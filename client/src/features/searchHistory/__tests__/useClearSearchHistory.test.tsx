@@ -4,21 +4,23 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { ApiError } from '@shared/apiClient';
 import { installAuthClient, useSession, useSignOut } from '@shared/auth';
-import { discoveryKeys, libraryKeys } from '@shared/query';
+import { discoveryKeys } from '@shared/query';
 
 import { makeWrapper } from '@testing/makeWrapper';
 import { ObservedQueryClient } from '@testing/observedQueryClient';
 import { scriptedAuth, type ScriptedAuth } from '@testing/scriptedAuth';
 import { retryOptionsWithJitter } from '@testing/retryOptions';
-import { useBackfillFeatured } from '@features/settings/view/useBackfillFeatured';
-import { useSettingsClearSearchHistory } from '@features/settings/view/useSettingsClearSearchHistory';
+import { useClearSearchHistory } from '@features/searchHistory/view/useClearSearchHistory';
 import { flushPromises } from '@testing/flushPromises';
+
+function useClear(retryOptions: Parameters<typeof useClearSearchHistory>[0]['retryOptions']) {
+  return useClearSearchHistory({ action: 'settings.clear_search_history', retryOptions });
+}
 const RETRY_BACKOFF_BASE_MS = 1_000;
 
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 
 const CLEAR = 'DELETE /v1/discovery/search-history';
-const BACKFILL = 'POST /v1/tracks/featured-backfill';
 const CLEARED = { status: 204 };
 const ATTEMPT_AND_ONE_RETRY = 2;
 const BAD_GATEWAY = {
@@ -62,7 +64,7 @@ afterEach(() => {
   global.fetch = fakeFetch;
 });
 
-describe('useSettingsClearSearchHistory racing an in-flight history fetch', () => {
+describe('useClearSearchHistory racing an in-flight history fetch', () => {
   beforeEach(() => {
     signedIn();
   });
@@ -77,7 +79,7 @@ describe('useSettingsClearSearchHistory racing an in-flight history fetch', () =
       .catch(() => undefined);
     __http.replyOnce(CLEAR, CLEARED);
 
-    const hook = renderHook(() => useSettingsClearSearchHistory(retryOptions), {
+    const hook = renderHook(() => useClear(retryOptions), {
       wrapper: makeWrapper(queryClient),
     });
     act(() => {
@@ -97,7 +99,7 @@ describe('useSettingsClearSearchHistory racing an in-flight history fetch', () =
   });
 });
 
-describe('useSettingsClearSearchHistory when the clear fails', () => {
+describe('useClearSearchHistory when the clear fails', () => {
   beforeEach(() => {
     signedIn();
   });
@@ -111,7 +113,7 @@ describe('useSettingsClearSearchHistory when the clear fails', () => {
     });
     __http.reply(CLEAR, BAD_REQUEST);
 
-    const hook = renderHook(() => useSettingsClearSearchHistory(retryOptions), {
+    const hook = renderHook(() => useClear(retryOptions), {
       wrapper: makeWrapper(queryClient),
     });
     act(() => {
@@ -130,7 +132,7 @@ describe('useSettingsClearSearchHistory when the clear fails', () => {
 
 describe('settings mutations retry transient failures', () => {
   function renderClear() {
-    const hook = renderHook(() => useSettingsClearSearchHistory(retryOptions), {
+    const hook = renderHook(() => useClear(retryOptions), {
       wrapper: makeWrapper(new QueryClient()),
     });
     act(() => {
@@ -202,12 +204,9 @@ describe('the jittered retry backoff', () => {
       'reattempts at $dueMs ms when the jitter sample is $sample',
       async ({ sample, dueMs }) => {
         const queryClient = new QueryClient();
-        const hook = renderHook(
-          () => useSettingsClearSearchHistory(retryOptionsWithJitter(sample)),
-          {
-            wrapper: makeWrapper(queryClient),
-          },
-        );
+        const hook = renderHook(() => useClear(retryOptionsWithJitter(sample)), {
+          wrapper: makeWrapper(queryClient),
+        });
         act(() => {
           hook.result.current.mutate();
         });
@@ -275,7 +274,7 @@ describe('settings mutations racing a sign-out', () => {
     __http.replyOnce(CLEAR, BAD_REQUEST);
     const release = holdResponses();
 
-    const clear = renderHook(() => useSettingsClearSearchHistory(retryOptions), {
+    const clear = renderHook(() => useClear(retryOptions), {
       wrapper: makeWrapper(queryClient),
     });
     act(() => {
@@ -310,7 +309,7 @@ describe('settings mutations racing a sign-out', () => {
     const session = await bootAsUserA(queryClient);
     __http.reply(CLEAR, BAD_GATEWAY);
 
-    const clear = renderHook(() => useSettingsClearSearchHistory(retryOptions), {
+    const clear = renderHook(() => useClear(retryOptions), {
       wrapper: makeWrapper(queryClient),
     });
     act(() => {
@@ -329,30 +328,19 @@ describe('settings mutations racing a sign-out', () => {
     session.unmount();
   });
 
-  it('within one session the backfill and clear-history cache effects still apply', async () => {
+  it('within one session the clear-history cache effects still apply', async () => {
     const queryClient = new QueryClient();
     const session = await bootAsUserA(queryClient);
-    __http.reply(BACKFILL, {
-      json: { scanned: 1, updated: 1, truncated: false, next_offset: 1 },
-    });
     __http.reply(CLEAR, BAD_REQUEST);
-    const tracksKey = [...libraryKeys.tracksPrefix, 'a'];
-    queryClient.setQueryData(tracksKey, ['track-of-a']);
     queryClient.setQueryData(discoveryKeys.history, { items: [{ query: 'a' }] });
 
-    const hooks = renderHook(
-      () => ({
-        backfill: useBackfillFeatured(retryOptions),
-        clear: useSettingsClearSearchHistory(retryOptions),
-      }),
-      { wrapper: makeWrapper(queryClient) },
-    );
+    const hooks = renderHook(() => ({ clear: useClear(retryOptions) }), {
+      wrapper: makeWrapper(queryClient),
+    });
     act(() => {
-      hooks.result.current.backfill.mutate();
       hooks.result.current.clear.mutate();
     });
 
-    await waitFor(() => expect(isInvalidated(queryClient, tracksKey)).toBe(true));
     await waitFor(() => expect(isInvalidated(queryClient, discoveryKeys.history)).toBe(true));
     expect(hooks.result.current.clear.isError).toBe(true);
 

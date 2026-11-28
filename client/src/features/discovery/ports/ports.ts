@@ -42,6 +42,17 @@ export interface DiscoverPort {
   ) => Promise<UnreleasedSearchResponse>;
 }
 
+interface ClearHistoryRetry {
+  retry: (failureCount: number, error: Error) => boolean;
+}
+
+interface ClearHistoryState {
+  mutate: () => void;
+  error: Error | null;
+}
+
+export type UseClearHistory = (options: ClearHistoryRetry) => ClearHistoryState;
+
 export interface FavoritesPort {
   listFavorites: (signal?: AbortSignal) => Promise<FavoritesResponse>;
   addFavorite: (ref: FavoriteRef) => Promise<Favorite>;

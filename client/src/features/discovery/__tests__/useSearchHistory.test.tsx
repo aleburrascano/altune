@@ -163,7 +163,9 @@ describe('useClearSearchHistory empties the cache at once and rolls it back on f
     queryClient.setQueryData(discoveryKeys.history, { items: [{ query: 'old' }] });
     const historyInvalidations = countHistoryInvalidations(queryClient);
     const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <TestDiscovery>{children}</TestDiscovery>
+      </QueryClientProvider>
     );
     const { result } = renderHook(() => useDiscoverClearSearchHistory(), { wrapper });
     return { queryClient, historyInvalidations, result, clear: result.current.clear };

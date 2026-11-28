@@ -3,7 +3,7 @@ import type { ComponentType, ReactElement, ReactNode } from 'react';
 
 import type { SearchStateStore } from '@features/discovery/core/searchStateStore';
 import type { UnreleasedSearchHit } from '@features/discovery/core/unreleased';
-import type { DiscoverPort, FavoritesPort } from '@features/discovery/ports/ports';
+import type { DiscoverPort, FavoritesPort, UseClearHistory } from '@features/discovery/ports/ports';
 
 export interface UnreleasedHitsViewProps {
   hits: UnreleasedSearchHit[];
@@ -17,6 +17,7 @@ type DiscoveryDeps = {
   favorites: FavoritesPort;
   searchState: SearchStateStore;
   unreleasedHits: UnreleasedHitsView;
+  clearHistory: UseClearHistory;
 };
 
 const DiscoveryContext = createContext<DiscoveryDeps | null>(null);
@@ -30,11 +31,12 @@ export function DiscoveryProvider({
   favorites,
   searchState,
   unreleasedHits,
+  clearHistory,
   children,
 }: DiscoveryProviderProps): ReactElement {
   const deps = useMemo(
-    () => ({ discover, favorites, searchState, unreleasedHits }),
-    [discover, favorites, searchState, unreleasedHits],
+    () => ({ discover, favorites, searchState, unreleasedHits, clearHistory }),
+    [discover, favorites, searchState, unreleasedHits, clearHistory],
   );
   return <DiscoveryContext.Provider value={deps}>{children}</DiscoveryContext.Provider>;
 }
@@ -55,6 +57,10 @@ export function useFavoritesPort(): FavoritesPort {
 
 export function useSearchState(): SearchStateStore {
   return useDiscoveryDeps().searchState;
+}
+
+export function useClearHistoryPort(): UseClearHistory {
+  return useDiscoveryDeps().clearHistory;
 }
 
 export function UnreleasedHitsSlot(props: UnreleasedHitsViewProps): ReactElement {

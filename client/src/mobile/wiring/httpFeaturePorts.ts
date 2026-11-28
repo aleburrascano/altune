@@ -20,6 +20,7 @@ import {
   type FavoritesPort,
 } from '@features/discovery';
 import { httpLibraryPort, type LibraryPort } from '@features/library';
+import { httpSearchHistoryPort, type SearchHistoryPort } from '@features/searchHistory';
 import { httpSettingsPort, type SettingsPort } from '@features/settings';
 
 export interface FeaturePortSet {
@@ -29,6 +30,7 @@ export interface FeaturePortSet {
   favorites: FavoritesPort;
   library: LibraryPort;
   playlists: PlaylistsPort;
+  searchHistory: SearchHistoryPort;
   settings: SettingsPort;
 }
 
@@ -49,6 +51,7 @@ export const httpFeaturePorts: FeaturePortSet = {
     addTracksToPlaylist: (...args) => addTracksToPlaylist(...args),
     removeTracksFromPlaylist: (...args) => removeTracksFromPlaylist(...args),
   },
+  searchHistory: httpSearchHistoryPort,
   settings: httpSettingsPort,
 };
 

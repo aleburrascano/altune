@@ -225,6 +225,29 @@ describe('settings mutations racing a sign-out', () => {
   });
 });
 
+describe('a finished backfill', () => {
+  beforeEach(() => {
+    signedIn();
+  });
+
+  it('marks the cached library tracks stale within the same session', async () => {
+    const queryClient = new QueryClient();
+    __http.reply(BACKFILL, { json: page({ scanned: 1, updated: 1 }) });
+    const tracksKey = [...libraryKeys.tracksPrefix, 'a'];
+    queryClient.setQueryData(tracksKey, ['track-of-a']);
+
+    const hook = renderHook(() => useBackfillFeatured(retryOptions), {
+      wrapper: makeWrapper(queryClient),
+    });
+    act(() => {
+      hook.result.current.mutate();
+    });
+
+    await waitFor(() => expect(queryClient.getQueryState(tracksKey)?.isInvalidated).toBe(true));
+    hook.unmount();
+  });
+});
+
 describe('backfill over a library larger than one server call', () => {
   beforeEach(() => {
     signedIn();

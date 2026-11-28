@@ -22,7 +22,10 @@ import { retryOptionsWithJitter } from '@testing/retryOptions';
 import { createPlaybackWrapper, idlePlayback } from '@testing/queryHarness';
 import { FeaturePorts, httpFeaturePorts, type FeaturePortSet } from '@/mobile';
 
-type HookPorts = Omit<FeaturePortSet, 'settings' | 'library' | 'detail' | 'discover' | 'favorites'>;
+type HookPorts = Omit<
+  FeaturePortSet,
+  'settings' | 'library' | 'detail' | 'discover' | 'favorites' | 'searchHistory'
+>;
 
 const navigator: Navigator = {
   push: jest.fn(),
@@ -55,6 +58,7 @@ function withoutScreenPorts({
   detail: _detail,
   discover: _discover,
   favorites: _favorites,
+  searchHistory: _searchHistory,
   ...hookPorts
 }: FeaturePortSet): HookPorts {
   return hookPorts;
@@ -78,6 +82,7 @@ describe('FeaturePorts', () => {
       favorites: createMemoryFavoritesPort(),
       library: createMemoryLibraryPort(),
       playlists: createMemoryPlaylistsPort(),
+      searchHistory: httpFeaturePorts.searchHistory,
       settings: createMemorySettingsPort(),
     };
 

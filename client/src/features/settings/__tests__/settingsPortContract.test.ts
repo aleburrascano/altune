@@ -11,6 +11,7 @@ import { useBackfillFeatured } from '@features/settings/view/useBackfillFeatured
 import { SettingsProvider, useSettingsPort } from '@features/settings/view/SettingsProvider';
 import { createMemorySettingsPort } from '@testing/fakes/settings/inMemorySettingsPort';
 import type { SettingsPort } from '@features/settings/ports/ports';
+import { idleClearHistory } from '@features/settings/__tests__/fakes';
 import { ApiError, NetworkError } from '@shared/apiClient';
 import { LONG_REQUEST_TIMEOUT_MS, REQUEST_TIMEOUT_MS } from '@shared/apiConfig';
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
@@ -90,7 +91,11 @@ describe('useBackfillFeatured on the memory fake', () => {
     const port = createMemorySettingsPort({ pages: [firstPage, donePage] });
     const Query = makeWrapper(queryClient);
     function wrapper({ children }: { children: React.ReactNode }) {
-      return React.createElement(Query, null, SettingsProvider({ port, children }));
+      return React.createElement(
+        Query,
+        null,
+        SettingsProvider({ port, clearHistory: idleClearHistory, children }),
+      );
     }
 
     const { result } = renderHook(() => useBackfillFeatured(retryOptionsWithJitter()), { wrapper });
@@ -196,7 +201,7 @@ describe('useBackfillFeatured on the HTTP port the composition root provides', (
 describe('useSettingsPort', () => {
   function providing(port: SettingsPort) {
     return function Wrapper({ children }: { children: React.ReactNode }) {
-      return SettingsProvider({ port, children });
+      return SettingsProvider({ port, clearHistory: idleClearHistory, children });
     };
   }
 
@@ -218,7 +223,8 @@ describe('useSettingsPort', () => {
     function Nested({ children }: { children: React.ReactNode }) {
       return SettingsProvider({
         port: outer,
-        children: SettingsProvider({ port: inner, children }),
+        clearHistory: idleClearHistory,
+        children: SettingsProvider({ port: inner, clearHistory: idleClearHistory, children }),
       });
     }
 
