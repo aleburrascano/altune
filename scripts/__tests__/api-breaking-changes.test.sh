@@ -57,6 +57,18 @@ check 1 "an allow line the output no longer needs fails"
 expect_out "oasdiff-allow.txt line 1 matches no breaking change"
 expect_out "fix: delete that line"
 
+spec_with '"a","b","c"' "$delete_op" >"$repo/$dir/openapi.json"
+printf '%s\n' "$enum_added_line" >"$repo/$dir/oasdiff-allow.txt"
+git -C "$repo" checkout -q -b landed
+git -C "$repo" add -A && git -C "$repo" commit -qm "the break and its allow line land"
+OUT=$(cd "$repo" && bash "$script" landed 2>&1); CODE=$?
+check 0 "an allow line already on the base that matches nothing is a note, so a landed break does not fail other branches"
+expect_out "is already on landed and matches no breaking change"
+printf '%s\nGET /v1/x some other break\n' "$enum_added_line" >"$repo/$dir/oasdiff-allow.txt"
+OUT=$(cd "$repo" && bash "$script" landed 2>&1); CODE=$?
+check 1 "a new allow line that matches nothing still fails when the base holds other lines"
+expect_out "oasdiff-allow.txt line 2 matches no breaking change"
+
 : >"$repo/$dir/oasdiff-allow.txt"
 git -C "$repo" checkout -q -b empty
 git -C "$repo" rm -q -r --cached "$dir/openapi.json" >/dev/null

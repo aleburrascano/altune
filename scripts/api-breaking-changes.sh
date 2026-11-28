@@ -59,6 +59,8 @@ matching() {
     | $change.fingerprint' <<<"$all"
 }
 
+git show "$base_ref:$allow" >"$tmp/base-allow.txt" 2>/dev/null || : >"$tmp/base-allow.txt"
+
 declare -A allowed=()
 number=0
 while IFS= read -r line || [ -n "$line" ]; do
@@ -66,6 +68,10 @@ while IFS= read -r line || [ -n "$line" ]; do
   [ -n "${line//[[:space:]]/}" ] || continue
   hits=$(matching "$line")
   if [ -z "$hits" ]; then
+    if grep -qFx -- "$line" "$tmp/base-allow.txt"; then
+      echo "api-breaking-changes: note: $allow line $number is already on $base_ref and matches no breaking change now, so delete it when you next touch the file: $line"
+      continue
+    fi
     echo "api-breaking-changes: FAIL $allow line $number matches no breaking change: $line"
     echo "    fix: delete that line; the break it allowed is gone or was reworded"
     status=1
