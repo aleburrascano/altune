@@ -1,0 +1,20 @@
+import {
+  addTracksToPlaylist,
+  createPlaylist,
+  deletePlaylist,
+  getPlaylist,
+  getPlaylists,
+  removeTracksFromPlaylist,
+  renamePlaylist,
+} from '@shared/apiClient';
+import type { PlaylistsPort } from '@features/playlists/ports/ports';
+
+export const httpPlaylistsPort: PlaylistsPort = {
+  getPlaylists: (...args) => getPlaylists(...args),
+  getPlaylist: (...args) => getPlaylist(...args),
+  createPlaylist: (...args) => createPlaylist(...args),
+  renamePlaylist: (...args) => renamePlaylist(...args),
+  deletePlaylist: (...args) => deletePlaylist(...args),
+  addTracksToPlaylist: (...args) => addTracksToPlaylist(...args),
+  removeTracksFromPlaylist: (...args) => removeTracksFromPlaylist(...args),
+};

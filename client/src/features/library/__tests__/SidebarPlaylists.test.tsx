@@ -11,8 +11,8 @@ import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { SidebarPlaylists } from '@features/library/view/SidebarPlaylists';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import type { LibraryPort } from '@features/library/ports/ports';
-import { PlaylistsPortProvider } from '@shared/playlists';
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
+import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/bridges';
 
 const playlistsPort = createMemoryPlaylistsPort();
 const navigator: Navigator = {
@@ -60,9 +60,11 @@ let port: LibraryPort;
 function wrapper({ children }: WrapperProps) {
   return (
     <QueryClientProvider client={client}>
-      <PlaylistsPortProvider port={playlistsPort}>
-        <LibraryProvider port={port}>{children}</LibraryProvider>
-      </PlaylistsPortProvider>
+      <PlaylistsProvider port={playlistsPort}>
+        <LibraryProvider playlists={libraryPlaylists} port={port}>
+          {children}
+        </LibraryProvider>
+      </PlaylistsProvider>
     </QueryClientProvider>
   );
 }

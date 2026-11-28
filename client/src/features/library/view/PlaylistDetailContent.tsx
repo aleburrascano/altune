@@ -8,7 +8,7 @@ import type {
 } from '@features/library/view/playlistDetailTypes';
 import { PlaylistTopBar } from '@features/library/view/PlaylistTopBar';
 import { PlaylistTrackList as PlaylistTracks } from '@features/library/view/PlaylistTrackList';
-import { useAddTracksToPlaylist } from '@shared/playlists';
+import { useLibraryPlaylists } from '@features/library/view/LibraryProvider';
 import { AddTracksToPlaylistModal } from '@features/library/view/AddTracksToPlaylistModal';
 
 export type { ContentProps } from '@features/library/view/playlistDetailTypes';
@@ -37,6 +37,7 @@ export function PlaylistDetailContent(props: ContentProps): ReactElement {
 type ModalProps = ComponentProps<typeof AddTracksToPlaylistModal>;
 
 function useAddTracks(props: DetailProps): Pick<ModalProps, 'adding' | 'onAdd'> {
+  const { useAddTracksToPlaylist } = useLibraryPlaylists();
   const addMut = useAddTracksToPlaylist();
   const { playlistId, onCloseAdd } = props;
   const onAdd: ModalProps['onAdd'] = (trackIds) => {

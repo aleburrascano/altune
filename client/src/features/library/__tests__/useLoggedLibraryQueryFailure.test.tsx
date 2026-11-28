@@ -9,8 +9,8 @@ import { usePlaylistActions } from '@features/library/view/usePlaylistActions';
 import { usePlaylistsView } from '@features/library/view/usePlaylistsView';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import type { LibraryPort } from '@features/library/ports/ports';
-import { PlaylistsPortProvider } from '@shared/playlists';
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
+import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/bridges';
 
 const playlistsPort = createMemoryPlaylistsPort();
 const SECRET = 'daft punk discovery bootleg';
@@ -25,9 +25,11 @@ function wrapperFor(port: LibraryPort) {
   return function Wrapper({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={client}>
-        <PlaylistsPortProvider port={playlistsPort}>
-          <LibraryProvider port={port}>{children}</LibraryProvider>
-        </PlaylistsPortProvider>
+        <PlaylistsProvider port={playlistsPort}>
+          <LibraryProvider playlists={libraryPlaylists} port={port}>
+            {children}
+          </LibraryProvider>
+        </PlaylistsProvider>
       </QueryClientProvider>
     );
   };

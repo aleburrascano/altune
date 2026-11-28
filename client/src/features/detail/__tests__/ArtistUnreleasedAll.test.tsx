@@ -14,6 +14,7 @@ import {
 import { handoffFor } from '@features/detail/__tests__/screenHandoff';
 import { recordingNavigator } from '@features/detail/__tests__/recordingNavigator';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
+import { detailPlaylistSheet } from '@testing/fakes/playlists/bridges';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -86,7 +87,7 @@ function renderScreen(where?: string) {
   const Base = createPlaybackWrapper(createTestQueryClient({ mutations: true }), idlePlayback);
   return render(
     <Base>
-      <DetailProvider port={httpDetailPort}>
+      <DetailProvider playlistSheet={detailPlaylistSheet} port={httpDetailPort}>
         <UnreleasedAllScreen
           handoff={handoffFor(ARTIST, '/discover/unreleased')}
           navigator={recordingNavigator()}

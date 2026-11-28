@@ -19,6 +19,7 @@ import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryP
 import { recordingDialogs } from '@features/library/__tests__/recordingDialogs';
 import type { LibraryPort } from '@features/library/ports/ports';
 import { trackResponseFactory } from '@testing/factories';
+import { libraryPlaylists } from '@testing/fakes/playlists/bridges';
 
 export function track(id: string, overrides: Partial<TrackResponse> = {}): TrackResponse {
   return trackResponseFactory.build({
@@ -97,7 +98,7 @@ export function setup({ library, acquisition }: PortOverrides = {}) {
   function Wrapper({ children }: { children: React.ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>
-        <LibraryProvider port={libraryPort}>
+        <LibraryProvider playlists={libraryPlaylists} port={libraryPort}>
           <AcquisitionPortProvider port={acquisitionPort}>{children}</AcquisitionPortProvider>
         </LibraryProvider>
       </QueryClientProvider>

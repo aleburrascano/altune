@@ -11,7 +11,7 @@ import {
 } from '@shared/ui';
 import type { Navigator } from '@shared/navigation';
 import { usePlayback, useQueuePlayback } from '@shared/playback';
-import { AddToPlaylistSheet, CreatePlaylistModal } from '@shared/playlists';
+import { useLibraryPlaylists } from '@features/library/view/LibraryProvider';
 import { useActiveLibraryView } from '@features/library/view/useActiveLibraryView';
 import { useLibraryIsEmpty } from '@features/library/view/useLibraryIsEmpty';
 import { useLibrarySearch } from '@features/library/view/useLibrarySearch';
@@ -42,6 +42,7 @@ type LibraryScreenProps = { navigator: Navigator };
 export function LibraryScreen({ navigator }: LibraryScreenProps): ReactElement {
   const theme = useTheme();
   const pl = usePlaylistActions();
+  const { AddToPlaylistSheet, CreatePlaylistModal } = useLibraryPlaylists();
   const search = useLibrarySearch();
   const navigation = useLibraryNavigation(navigator);
   const retryMutation = useRetryAcquisition('library_row');

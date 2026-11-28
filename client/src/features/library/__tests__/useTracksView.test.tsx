@@ -18,6 +18,7 @@ import { useTracksView } from '@features/library/view/useTracksView';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { track } from '@features/library/__tests__/trackMutationFixtures';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
+import { libraryPlaylists } from '@testing/fakes/playlists/bridges';
 
 const noop = () => undefined;
 const showFailure = jest.fn();
@@ -73,7 +74,9 @@ function renderTracks(port: LibraryPort, queue: unknown = {}) {
   function wrapper({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={client}>
-        <LibraryProvider port={port}>{children}</LibraryProvider>
+        <LibraryProvider playlists={libraryPlaylists} port={port}>
+          {children}
+        </LibraryProvider>
       </QueryClientProvider>
     );
   }

@@ -4,7 +4,7 @@ import type { PropsWithChildren } from 'react';
 
 import { useAcquisitionPort } from '@shared/acquisition';
 import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
-import { usePlaylistsPort } from '@shared/playlists';
+import { usePlaylistsPort } from '@testing/fakes/playlists/bridges';
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
 import { DetailScreen } from '@features/detail';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';

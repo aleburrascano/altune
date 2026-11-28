@@ -2,7 +2,6 @@ import { type ComponentProps, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { ListPlus, Pause, Play } from 'lucide-react-native';
 
-import { AddToPlaylistSheet } from '@shared/playlists';
 import type { DiscoveryResult, FeaturedArtist } from '@shared/catalog';
 import {
   useTrackDetailActions,
@@ -16,6 +15,7 @@ import {
   SecondaryAction,
   type PrimaryAction,
 } from '@features/detail/view/DetailActions';
+import { PlaylistSheetSlot } from '@features/detail/view/DetailProvider';
 import { DetailFacts } from '@features/detail/view/DetailFacts';
 import { buildTrackFacts } from '@features/detail/core/buildDetailFacts';
 import { DetailScaffold, type DetailChrome } from '@features/detail/view/DetailScaffold';
@@ -102,7 +102,7 @@ function TrackInfoBlock({ props, actions }: ContentProps): ReactElement {
 
 function TrackPlaylistSheet({ props, actions }: ContentProps): ReactElement {
   return (
-    <AddToPlaylistSheet
+    <PlaylistSheetSlot
       visible={actions.playlistSheetVisible}
       label={playlistLabel(props.result)}
       resolveTrackIds={actions.resolveTrackIds}

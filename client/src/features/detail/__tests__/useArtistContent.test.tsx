@@ -13,6 +13,7 @@ import { createTestQueryClient, createWrapper, signInTestUser } from '@testing/q
 import { freezeDate } from '@testing/freezeDate';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
+import { detailPlaylistSheet } from '@testing/fakes/playlists/bridges';
 
 const CLOCK_START = 1_700_000_000_000;
 
@@ -27,7 +28,9 @@ function createPortWrapper(port: DetailPort) {
   return function PortWrapper({ children }: { children: React.ReactNode }) {
     return (
       <Base>
-        <DetailProvider port={port}>{children}</DetailProvider>
+        <DetailProvider playlistSheet={detailPlaylistSheet} port={port}>
+          {children}
+        </DetailProvider>
       </Base>
     );
   };

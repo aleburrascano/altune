@@ -21,6 +21,7 @@ import {
   signInTestUser,
 } from '@testing/queryHarness';
 import { flushPromises } from '@testing/flushPromises';
+import { detailPlaylistSheet } from '@testing/fakes/playlists/bridges';
 
 beforeEach(() => {
   recordLogs();
@@ -78,7 +79,7 @@ function renderSectionFor(artist: DiscoveryResult) {
   return render(
     <Base>
       <MotionPreferenceProvider preference={fixedMotion(true)}>
-        <DetailProvider port={httpDetailPort}>
+        <DetailProvider playlistSheet={detailPlaylistSheet} port={httpDetailPort}>
           <DetailNavigatorProvider navigator={navigator}>
             <ArtistUnreleased artist={artist} detailRoute="/discover/detail" />
           </DetailNavigatorProvider>

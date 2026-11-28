@@ -16,6 +16,7 @@ import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { track as seededTrack } from '@features/library/__tests__/trackMutationFixtures';
 import type { LibraryPort } from '@features/library/ports/ports';
+import { libraryPlaylists } from '@testing/fakes/playlists/bridges';
 
 const SERVICE_UNAVAILABLE = 503;
 const MAX_PENDING_POLLS = 10;
@@ -48,7 +49,9 @@ let port: LibraryPort;
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
-      <LibraryProvider port={port}>{children}</LibraryProvider>
+      <LibraryProvider playlists={libraryPlaylists} port={port}>
+        {children}
+      </LibraryProvider>
     </QueryClientProvider>
   );
 }

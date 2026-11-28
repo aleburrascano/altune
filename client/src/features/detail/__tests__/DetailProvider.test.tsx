@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { DetailProvider, useDetailPort } from '@features/detail/view/DetailProvider';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
+import { detailPlaylistSheet } from '@testing/fakes/playlists/bridges';
 describe('useDetailPort', () => {
   it('throws when no provider is mounted', () => {
     expect(() => renderHook(() => useDetailPort())).toThrow('no detail port provided');
@@ -11,7 +12,11 @@ describe('useDetailPort', () => {
   it('hands back the port the provider was given', () => {
     const port = createMemoryDetailPort();
     function wrapper({ children }: { children: ReactNode }) {
-      return <DetailProvider port={port}>{children}</DetailProvider>;
+      return (
+        <DetailProvider playlistSheet={detailPlaylistSheet} port={port}>
+          {children}
+        </DetailProvider>
+      );
     }
 
     const { result } = renderHook(() => useDetailPort(), { wrapper });

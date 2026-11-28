@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { LibraryProvider, useLibraryPort } from '@features/library/view/LibraryProvider';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
+import { libraryPlaylists } from '@testing/fakes/playlists/bridges';
 
 describe('useLibraryPort', () => {
   it('throws when no provider is mounted', () => {
@@ -12,7 +13,11 @@ describe('useLibraryPort', () => {
   it('hands back the port the provider was given', () => {
     const port = createMemoryLibraryPort();
     function wrapper({ children }: { children: ReactNode }) {
-      return <LibraryProvider port={port}>{children}</LibraryProvider>;
+      return (
+        <LibraryProvider playlists={libraryPlaylists} port={port}>
+          {children}
+        </LibraryProvider>
+      );
     }
 
     const { result } = renderHook(() => useLibraryPort(), { wrapper });
@@ -25,8 +30,10 @@ describe('useLibraryPort', () => {
     const inner = createMemoryLibraryPort();
     function wrapper({ children }: { children: ReactNode }) {
       return (
-        <LibraryProvider port={outer}>
-          <LibraryProvider port={inner}>{children}</LibraryProvider>
+        <LibraryProvider playlists={libraryPlaylists} port={outer}>
+          <LibraryProvider playlists={libraryPlaylists} port={inner}>
+            {children}
+          </LibraryProvider>
         </LibraryProvider>
       );
     }

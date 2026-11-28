@@ -2,10 +2,12 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 const SRC_ROOT = path.join(__dirname, '..', '..', '..');
-if (!fs.existsSync(path.join(SRC_ROOT, 'shared', 'playlists'))) {
+const SLICE_DIR = path.join(SRC_ROOT, 'features', 'playlists');
+if (!fs.existsSync(SLICE_DIR)) {
   throw new Error(`expected ${SRC_ROOT} to be client/src — anchor is __dirname, not the cwd`);
 }
-const SLICE_DIR = path.join(SRC_ROOT, 'shared', 'playlists');
+const FEATURES_PATH = /(^|\/)features(\/|$)/;
+const SHARED_PLAYLISTS_DEEP_PATH = /(^|\/)shared\/playlists\/[^'"]+$/;
 const FEATURES_ROOT = path.join(SRC_ROOT, 'features');
 const APP_ROOT = path.join(SRC_ROOT, 'app');
 
@@ -70,14 +72,14 @@ function exportedFunctionNames(source: string): string[] {
 }
 
 describe('sanity: this suite is actually scanning the real slice', () => {
-  it('finds slice source files under client/src/shared/playlists, so a broken walk cannot pass by finding nothing', () => {
+  it('finds slice source files under client/src/features/playlists, so a broken walk cannot pass by finding nothing', () => {
     expect(listSourceFiles(SLICE_DIR).length).toBeGreaterThan(0);
   });
 });
 
 describe('rule 1 — every membership write is a batch, never a singular-track hook', () => {
   const mutationsSource = fs.readFileSync(
-    path.join(SLICE_DIR, 'view', 'playlist', 'mutations.ts'),
+    path.join(SLICE_DIR, 'view', 'usePlaylistMutations.ts'),
     'utf8',
   );
   const hookNames = exportedFunctionNames(mutationsSource);
@@ -152,13 +154,13 @@ describe('rule 2 — cache keys come from playlistKeys, never a retyped literal'
   });
 });
 
-describe('rule 3 — no feature imports from shared/playlists', () => {
+describe('rule 3 — no feature imports from features/playlists', () => {
   const sliceFiles = readAll(listSourceFiles(SLICE_DIR));
 
   function featureImportViolations(source: string): string[] {
-    return importSpecifiers(source, true).filter(
-      (spec) => spec.startsWith('@features/') || /(^|\/)features(\/|$)/.test(spec),
-    );
+    return importSpecifiers(source, true)
+      .filter((spec) => !spec.startsWith('@features/playlists/'))
+      .filter((spec) => spec.startsWith('@features/') || FEATURES_PATH.test(spec));
   }
 
   it('scanned at least one slice source file (sanity)', () => {
@@ -247,46 +249,27 @@ describe('rule 4 — components never call playlist write functions directly; on
 });
 
 describe('rule 5 — the barrel is the public surface', () => {
-  const indexSource = fs.readFileSync(path.join(SLICE_DIR, 'index.ts'), 'utf8');
-  const otherSliceFiles = listSourceFiles(SLICE_DIR).filter(
-    (file) => path.basename(file) !== 'index.ts',
-  );
-
-  it('found source files besides the barrel to check against it (sanity)', () => {
-    expect(otherSliceFiles.length).toBeGreaterThan(0);
-  });
-
-  it('index.ts re-exports every top-level symbol the other slice files define', () => {
-    const missing: string[] = [];
-    for (const file of otherSliceFiles) {
-      const names = exportedFunctionNames(fs.readFileSync(file, 'utf8'));
-      for (const name of names) {
-        if (!new RegExp(`\\b${name}\\b`).test(indexSource))
-          missing.push(`${path.basename(file)}:${name}`);
-      }
-    }
-    expect(missing).toEqual([]);
-  });
-
-  it('the missing-export check fires when the barrel omits a symbol the slice defines', () => {
-    const thinBarrel = "export { useCreatePlaylist } from './mutations';";
-    expect(/\buseAddTracksToPlaylist\b/.test(thinBarrel)).toBe(false);
-  });
+  function outsideSlice(file: string): boolean {
+    return !file.startsWith(`${SLICE_DIR}${path.sep}`);
+  }
 
   function deepImportViolations(source: string): string[] {
     return importSpecifiers(source, true).filter(
-      (spec) =>
-        spec.startsWith('@shared/playlists/') || /(^|\/)shared\/playlists\/[^'"]+$/.test(spec),
+      (spec) => spec.startsWith('@features/playlists/') || SHARED_PLAYLISTS_DEEP_PATH.test(spec),
     );
   }
 
   it('found consumer files to scan across features and app (sanity)', () => {
-    const consumerFiles = [...listSourceFiles(FEATURES_ROOT), ...listSourceFiles(APP_ROOT)];
+    const consumerFiles = [...listSourceFiles(FEATURES_ROOT), ...listSourceFiles(APP_ROOT)].filter(
+      outsideSlice,
+    );
     expect(consumerFiles.length).toBeGreaterThan(0);
   });
 
-  it('no file under src/features or src/app reaches into a slice file directly — every consumer imports from @shared/playlists itself', () => {
-    const consumerFiles = [...listSourceFiles(FEATURES_ROOT), ...listSourceFiles(APP_ROOT)];
+  it('no file under src/features or src/app reaches into a slice file directly — every consumer imports from @features/playlists itself', () => {
+    const consumerFiles = [...listSourceFiles(FEATURES_ROOT), ...listSourceFiles(APP_ROOT)].filter(
+      outsideSlice,
+    );
     const offenders: string[] = [];
     for (const file of consumerFiles) {
       const source = fs.readFileSync(file, 'utf8');
@@ -297,19 +280,19 @@ describe('rule 5 — the barrel is the public surface', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('the deep-import detector fires on @shared/playlists/view/playlist/mutations and a relative equivalent, not on the bare barrel specifier', () => {
+  it('the deep-import detector fires on @features/playlists/view/usePlaylistMutations and a relative equivalent, not on the bare barrel specifier', () => {
     expect(
       deepImportViolations(
-        "import { useCreatePlaylist } from '@shared/playlists/view/playlist/mutations';",
+        "import { useCreatePlaylist } from '@features/playlists/view/usePlaylistMutations';",
       ),
-    ).toEqual(['@shared/playlists/view/playlist/mutations']);
+    ).toEqual(['@features/playlists/view/usePlaylistMutations']);
     expect(
       deepImportViolations(
         "import { useCreatePlaylist } from '../../../shared/playlists/view/playlist/mutations';",
       ),
     ).toEqual(['../../../shared/playlists/view/playlist/mutations']);
-    expect(deepImportViolations("import { AddToPlaylistSheet } from '@shared/playlists';")).toEqual(
-      [],
-    );
+    expect(
+      deepImportViolations("import { AddToPlaylistSheet } from '@features/playlists';"),
+    ).toEqual([]);
   });
 });

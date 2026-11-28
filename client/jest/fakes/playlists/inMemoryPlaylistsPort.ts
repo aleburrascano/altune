@@ -8,7 +8,7 @@ import type {
 import { asPlaylistId } from '@shared/catalog';
 import { ApiError } from '@shared/failure';
 
-import type { PlaylistsPort } from '@shared/playlists';
+import type { PlaylistsPort } from '@features/playlists';
 
 const NOT_FOUND_STATUS = 404;
 

@@ -8,6 +8,7 @@ import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { usePlaylistDetail } from '@features/library/view/usePlaylistDetail';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import type { LibraryPort } from '@features/library/ports/ports';
+import { libraryPlaylists } from '@testing/fakes/playlists/bridges';
 const detail: PlaylistDetailResponse = {
   id: asPlaylistId('p1'),
   name: 'Mix',
@@ -25,7 +26,9 @@ let port: LibraryPort & { getPlaylist: jest.Mock };
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
-      <LibraryProvider port={port}>{children}</LibraryProvider>
+      <LibraryProvider playlists={libraryPlaylists} port={port}>
+        {children}
+      </LibraryProvider>
     </QueryClientProvider>
   );
 }

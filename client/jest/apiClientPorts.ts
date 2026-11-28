@@ -11,7 +11,7 @@ import {
 } from '@shared/apiClient';
 import type { AcquisitionPort } from '@shared/acquisition';
 import type { OfflinePort } from '@shared/offline';
-import type { PlaylistsPort } from '@shared/playlists';
+import type { PlaylistsPort } from '@features/playlists';
 
 export const apiClientAcquisitionPort: AcquisitionPort = {
   retryAcquisition: (...args) => retryAcquisition(...args),
