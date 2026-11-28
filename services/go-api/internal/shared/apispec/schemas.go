@@ -91,16 +91,36 @@ func (g *generator) schema(t reflect.Type, mode tagMode) (jsonschema.Schema, err
 }
 
 func (g *generator) defName(t reflect.Type, def string) string {
-	name := def
-	if !strings.Contains(t.Name(), "[") {
-		name = strings.ToUpper(t.Name()[:1]) + t.Name()[1:]
-	}
+	name := schemaName(t, def)
 	if prev, taken := g.owners[name]; taken && prev != t {
 		g.clashes = append(g.clashes, fmt.Errorf("types %s and %s would share the schema name %s", describe(prev), describe(t), name))
 	} else {
 		g.owners[name] = t
 	}
 	return name
+}
+
+func schemaName(t reflect.Type, def string) string {
+	if strings.Contains(t.Name(), "[") {
+		return def
+	}
+	return strings.ToUpper(t.Name()[:1]) + t.Name()[1:]
+}
+
+func tagUnion(s *jsonschema.Schema, t reflect.Type) error {
+	u := unionOf(t)
+	mapping := map[string]string{}
+	for _, m := range unionMembers(u) {
+		value, err := memberTag(m, u.UnionTag())
+		if err != nil {
+			return err
+		}
+		mapping[value] = componentsPrefix + schemaName(m, "")
+	}
+	s.Type = nil
+	s.Properties = nil
+	s.WithExtraPropertiesItem("discriminator", map[string]any{"propertyName": u.UnionTag(), "mapping": mapping})
+	return nil
 }
 
 func (g *generator) enumHook(p jsonschema.InterceptSchemaParams) (bool, error) {
@@ -110,6 +130,9 @@ func (g *generator) enumHook(p jsonschema.InterceptSchemaParams) (bool, error) {
 	t := p.Value.Type()
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
+	}
+	if t.Kind() == reflect.Struct && implements(t, typeOfUnion) && len(p.Schema.OneOf) > 0 {
+		return false, tagUnion(p.Schema, t)
 	}
 	if values, ok := g.enums[typeKey{pkg: t.PkgPath(), name: t.Name()}]; ok && t.Kind() == reflect.String {
 		p.Schema.Enum = slices.Clone(values)

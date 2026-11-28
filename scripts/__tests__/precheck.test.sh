@@ -1187,6 +1187,23 @@ GO_GENCLIENTCODES_STUB_RC=1 run_push_scoped
 expect_rc 1
 expect_out "FAIL  client error codes match the go-api catalog"
 
+CASE="an edit to only the OpenAPI spec runs the breaking-change check, and a break turns a push red"
+new_repo
+add_go_fixture
+mkdir -p "$WORK/repo/scripts"
+printf '#!/usr/bin/env bash\nexit "${API_BREAKING_STUB_RC:-0}"\n' >"$WORK/repo/scripts/api-breaking-changes.sh"
+(
+    cd "$WORK/repo" || exit 1
+    printf '{}\n' >services/go-api/openapi.json
+    git add -A
+    git commit -qm "edit the spec"
+)
+run_push_scoped
+expect_out "ok    go-api spec breaks nothing the base promised"
+API_BREAKING_STUB_RC=1 run_push_scoped
+expect_rc 1
+expect_out "FAIL  go-api spec breaks nothing the base promised"
+
 CASE="a change to go.sum is checked for tidiness and a dirty go.sum turns a push red"
 new_repo
 add_go_fixture

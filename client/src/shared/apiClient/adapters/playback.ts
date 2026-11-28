@@ -1,42 +1,20 @@
 import { apiFetch, apiSend } from '@shared/apiClient/adapters/http';
+import type { components, paths } from '@shared/apiClient/core/wire.generated';
 
-export interface QueueStateCurrentTrack {
-  id: string;
-  title: string;
-  artist: string;
-  artwork_url: string | null;
-  duration_seconds: number | null;
-  acquisition_status: string;
-}
+type Schemas = components['schemas'];
+type QueueStatePath = paths['/v1/playback/queue-state'];
+type JsonBody<Content> = Content[keyof Content];
 
-export interface QueueSourceWire {
-  kind: 'library' | 'playlist' | 'search';
-  playlist_id?: string;
-  name?: string;
-  query?: string;
-}
-
-export interface QueueStateResponse {
-  track_ids: string[];
-  current_index: number;
-  position_ms: number;
-  shuffled: boolean;
-  repeat_mode: string;
-  source: QueueSourceWire | null;
-  natural_order: string[];
-  current_track?: QueueStateCurrentTrack;
-  current_track_unavailable?: boolean;
-}
-
-export interface SaveQueueStateRequest {
-  track_ids: string[];
-  current_index: number;
-  position_ms: number;
-  shuffled: boolean;
-  repeat_mode: string;
-  source: QueueSourceWire | null;
-  natural_order: string[];
-}
+export type QueueStateCurrentTrack = Schemas['CurrentTrackResponse'];
+export type QueueSourceWire = Schemas['QueueSourceDTO'];
+export type QueueSourceRequestWire = Schemas['QueueSourceRequest'];
+export type QueueStateResponse = Omit<
+  JsonBody<QueueStatePath['get']['responses']['200']['content']>,
+  'source_id' | 'current_track_unavailable'
+>;
+export type SaveQueueStateRequest = Required<
+  Omit<JsonBody<QueueStatePath['put']['requestBody']['content']>, 'source_id'>
+>;
 
 export async function getQueueState(): Promise<unknown> {
   return apiFetch('/v1/playback/queue-state');

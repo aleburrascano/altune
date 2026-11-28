@@ -32,17 +32,31 @@ const (
 )
 
 type queueSourceRequest struct {
-	Kind       queueSourceKind `json:"kind"`
+	Kind       queueSourceKind `json:"kind" required:"true"`
 	PlaylistId string          `json:"playlist_id"`
 	Name       string          `json:"name"`
 	Query      string          `json:"query"`
 }
 
+type queueSourceLibraryDTO struct {
+	Kind string `json:"kind" const:"library"`
+}
+
+type queueSourcePlaylistDTO struct {
+	Kind       string `json:"kind" const:"playlist"`
+	PlaylistId string `json:"playlist_id"`
+	Name       string `json:"name,omitempty"`
+}
+
+type queueSourceSearchDTO struct {
+	Kind  string `json:"kind" const:"search"`
+	Query string `json:"query,omitempty"`
+}
+
 type queueSourceDTO struct {
-	Kind       queueSourceKind `json:"kind"`
-	PlaylistId string          `json:"playlist_id,omitempty"`
-	Name       string          `json:"name,omitempty"`
-	Query      string          `json:"query,omitempty"`
+	library  *queueSourceLibraryDTO
+	playlist *queueSourcePlaylistDTO
+	search   *queueSourceSearchDTO
 }
 
 type queueStateResponse struct {
@@ -118,13 +132,5 @@ func sourceFromDTO(dto *queueSourceRequest) domain.QueueSource {
 }
 
 func sourceToDTO(source domain.QueueSource) *queueSourceDTO {
-	if source.IsZero() {
-		return nil
-	}
-	return &queueSourceDTO{
-		Kind:       queueSourceKind(source.Kind),
-		PlaylistId: source.PlaylistId,
-		Name:       source.Name,
-		Query:      source.Query,
-	}
+	return newQueueSourceDTO(source)
 }

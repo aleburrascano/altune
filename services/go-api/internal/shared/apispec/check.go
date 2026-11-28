@@ -24,7 +24,7 @@ const (
 )
 
 var (
-	jsonTagKeys  = []string{"json", "default", "minimum", "maximum"}
+	jsonTagKeys  = []string{"json", "const", "default", "minimum", "maximum"}
 	bodyTagKeys  = []string{"json", "required", "default", "minimum", "maximum"}
 	queryTagKeys = []string{"query", "required", "default", "minimum", "maximum"}
 	jsonOptions  = []string{"omitempty", "omitzero"}
@@ -37,6 +37,7 @@ var (
 	typeOfTextBack = reflect.TypeFor[encoding.TextUnmarshaler]()
 	typeOfExposer  = reflect.TypeFor[jsonschema.Exposer]()
 	typeOfRaw      = reflect.TypeFor[jsonschema.RawExposer]()
+	typeOfUnion    = reflect.TypeFor[Union]()
 )
 
 type typeKey struct {
@@ -76,6 +77,9 @@ func (c *checker) check(t reflect.Type, where string) {
 	}
 	c.seen[t] = true
 	switch {
+	case implements(t, typeOfUnion):
+		c.checkUnion(t, where)
+		return
 	case implements(t, typeOfExposer), implements(t, typeOfRaw):
 		return
 	case t == typeOfTime, t == typeOfUUID, t == typeOfBytes:
@@ -90,6 +94,65 @@ func (c *checker) check(t reflect.Type, where string) {
 		return
 	}
 	c.checkKind(t, where)
+}
+
+func (c *checker) checkUnion(t reflect.Type, where string) {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	u := unionOf(t)
+	members := unionMembers(u)
+	if len(members) < minUnionMembers {
+		c.fail("%s: union %s lists %d members, and a union needs at least %d", where, describe(t), len(members), minUnionMembers)
+	}
+	seen := map[string]reflect.Type{}
+	for _, m := range members {
+		c.check(m, where)
+		value, err := memberTag(m, u.UnionTag())
+		if err != nil {
+			c.fail("%s: union %s: %w", where, describe(t), err)
+			continue
+		}
+		if prev, dup := seen[value]; dup {
+			c.fail("%s: union %s: members %s and %s share the tag value %q", where, describe(t), describe(prev), describe(m), value)
+		}
+		seen[value] = m
+	}
+}
+
+func unionOf(t reflect.Type) Union {
+	return reflect.New(t).Interface().(Union)
+}
+
+func unionMembers(u Union) []reflect.Type {
+	var out []reflect.Type
+	for _, m := range u.JSONSchemaOneOf() {
+		t := reflect.TypeOf(m)
+		for t != nil && t.Kind() == reflect.Pointer {
+			t = t.Elem()
+		}
+		out = append(out, t)
+	}
+	return out
+}
+
+func memberTag(t reflect.Type, property string) (string, error) {
+	if t == nil || t.Kind() != reflect.Struct {
+		return "", errors.New("a member is not a struct")
+	}
+	for i := range t.NumField() {
+		f := t.Field(i)
+		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		if name != property {
+			continue
+		}
+		value, ok := f.Tag.Lookup("const")
+		if !ok || value == "" {
+			return "", fmt.Errorf("member %s has no const tag on its %q field", describe(t), property)
+		}
+		return value, nil
+	}
+	return "", fmt.Errorf("member %s has no %q field", describe(t), property)
 }
 
 func (c *checker) checkKind(t reflect.Type, where string) {

@@ -40,7 +40,7 @@ describe('fromWireSource — wire shape back to a store source', () => {
   });
 
   it('defaults missing optional fields to empty strings', () => {
-    expect(fromWireSource({ kind: 'playlist' })).toEqual({
+    expect(fromWireSource({ kind: 'playlist', playlist_id: '' })).toEqual({
       kind: 'playlist',
       playlistId: '',
       name: '',

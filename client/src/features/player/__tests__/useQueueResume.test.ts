@@ -23,7 +23,10 @@ import {
   httpPlaybackPort,
 } from '@features/player';
 import { libraryTrack, previewTrack } from '@features/player/__tests__/fixtures';
-import { createMemoryPlaybackPort } from '@features/player/__tests__/memoryPlaybackPort';
+import {
+  createMemoryPlaybackPort,
+  queueStateAsServed,
+} from '@features/player/__tests__/memoryPlaybackPort';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import {
   driveAppState,
@@ -968,7 +971,7 @@ describe('saving the queue state', () => {
         expect(body.current_index).toBe(startIndex);
         expect(body.track_ids[body.current_index]).toBe('x');
 
-        await restore(wire(body));
+        await restore(queueStateAsServed(wire(body)));
 
         const restored = playingCopy();
         expect(restored.ids).toEqual(body.track_ids);

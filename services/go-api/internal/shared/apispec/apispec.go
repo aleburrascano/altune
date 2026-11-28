@@ -8,6 +8,13 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
+const minUnionMembers = 2
+
+type Union interface {
+	UnionTag() string
+	JSONSchemaOneOf() []any
+}
+
 type Option func(*operation)
 
 type operation struct {

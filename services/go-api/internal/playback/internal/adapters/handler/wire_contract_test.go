@@ -5,8 +5,8 @@ import (
 	"altune/go-api/internal/playback/internal/domain"
 	"altune/go-api/internal/playback/internal/ports"
 	"altune/go-api/internal/playback/internal/service"
+	"altune/go-api/internal/shared/apispec/apispectest"
 	"altune/go-api/internal/shared/ids"
-	"altune/go-api/internal/shared/jsoncontract"
 	"altune/go-api/internal/shared/requestuser"
 	"context"
 	"encoding/json"
@@ -62,20 +62,50 @@ func wireGet(t *testing.T, sourceId string, nowPlaying nowPlayingReader) []byte 
 	return rec.Body.Bytes()
 }
 
-func TestWire_QueueStateResponses(t *testing.T) {
-	cases := []struct {
-		fixture  string
-		sourceId string
-	}{
-		{"playback_queue_state_playlist", "playlist:5d1c3f0e-6f4e-4f55-9a4e-0d6a2c0c9b11:Road+trip"},
-		{"playback_queue_state_library", "library"},
-		{"playback_queue_state_search", "search:radiohead"},
-		{"playback_queue_state_nosource", ""},
+func sourceOf(t *testing.T, body []byte) string {
+	t.Helper()
+	var state struct {
+		Source json.RawMessage `json:"source"`
 	}
+	if err := json.Unmarshal(body, &state); err != nil {
+		t.Fatalf("decode %q: %v", body, err)
+	}
+	return string(state.Source)
+}
+
+func TestWire_QueueStateSourceIsTheVariantTheStoredSourceNames(t *testing.T) {
+	const playlistId = "5d1c3f0e-6f4e-4f55-9a4e-0d6a2c0c9b11"
+	cases := []struct {
+		name     string
+		sourceId string
+		want     string
+	}{
+		{"playlist", "playlist:" + playlistId + ":Road+trip", `{"kind":"playlist","playlist_id":"` + playlistId + `","name":"Road trip"}`},
+		{"nameless playlist", "playlist:" + playlistId + ":", `{"kind":"playlist","playlist_id":"` + playlistId + `"}`},
+		{"library", "library", `{"kind":"library"}`},
+		{"search", "search:radiohead", `{"kind":"search","query":"radiohead"}`},
+		{"search without a query", "search", `{"kind":"search"}`},
+		{"no source", "", `null`},
+	}
+	spec := playbackSpec(t)
 	for _, tc := range cases {
-		t.Run(tc.fixture, func(t *testing.T) {
-			jsoncontract.AssertWire(t, tc.fixture, wireGet(t, tc.sourceId, artworkNowPlaying{}))
+		t.Run(tc.name, func(t *testing.T) {
+			body := wireGet(t, tc.sourceId, artworkNowPlaying{})
+
+			if got := sourceOf(t, body); got != tc.want {
+				t.Errorf("source = %s, want %s", got, tc.want)
+			}
+			apispectest.ResponseConforms(t, spec, http.MethodGet, queueStatePath, http.StatusOK, body)
 		})
+	}
+}
+
+func TestWire_QueueStateWithACurrentTrackConformsToTheSchema(t *testing.T) {
+	body := wireGet(t, "library", artworkNowPlaying{})
+
+	apispectest.ResponseConforms(t, playbackSpec(t), http.MethodGet, queueStatePath, http.StatusOK, body)
+	if !strings.Contains(string(body), `"current_track":{"id":"`+wireTrackB+`","title":"Paranoid Android"`) {
+		t.Errorf("body = %s, want the current track under current_track", body)
 	}
 }
 
@@ -86,20 +116,21 @@ func (bareNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId string) (*
 }
 
 func TestWire_QueueStateWithACurrentTrackWithoutArtworkOrDuration(t *testing.T) {
-	jsoncontract.AssertWire(t, "playback_queue_state_track_bare", wireGet(t, "library", bareNowPlaying{}))
+	body := wireGet(t, "library", bareNowPlaying{})
+
+	apispectest.ResponseConforms(t, playbackSpec(t), http.MethodGet, queueStatePath, http.StatusOK, body)
+	if !strings.Contains(string(body), `"artwork_url":null,"duration_seconds":null`) {
+		t.Errorf("body = %s, want null artwork and duration kept as null", body)
+	}
 }
 
 func TestWire_QueueStateWithAnUnavailableCurrentTrack(t *testing.T) {
-	jsoncontract.AssertWire(t, "playback_queue_state_track_unavailable", wireGet(t, "library", failingNowPlaying{}))
-}
+	body := wireGet(t, "library", failingNowPlaying{})
 
-func TestWire_QueueSourceKinds(t *testing.T) {
-	kinds, err := json.Marshal([]string{domain.SourceKindLibrary, domain.SourceKindPlaylist, domain.SourceKindSearch})
-	if err != nil {
-		t.Fatal(err)
+	apispectest.ResponseConforms(t, playbackSpec(t), http.MethodGet, queueStatePath, http.StatusOK, body)
+	if !strings.Contains(string(body), `"current_track_unavailable":true`) || strings.Contains(string(body), `"current_track":`) {
+		t.Errorf("body = %s, want current_track_unavailable and no current_track", body)
 	}
-
-	jsoncontract.AssertWireExact(t, "playback_queue_source_kinds", kinds)
 }
 
 func TestWire_SaveQueueStateRequestIsAccepted(t *testing.T) {
@@ -126,5 +157,5 @@ func TestWire_SaveQueueStateRequestIsAccepted(t *testing.T) {
 	if repo.saved == nil || repo.saved.CurrentIdx != 1 || !repo.saved.Shuffled {
 		t.Fatalf("saved = %+v, want the request fields persisted", repo.saved)
 	}
-	jsoncontract.AssertWire(t, "req_playback_queue_state", []byte(body))
+	apispectest.RequestConforms(t, playbackSpec(t), http.MethodPut, queueStatePath, []byte(body))
 }

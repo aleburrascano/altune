@@ -352,6 +352,23 @@ if touches '^services/go-api/internal/shared/apierror/|^services/go-api/scripts/
   fi
 fi
 
+if [ -f client/scripts/genWireTypes.ts ] && { touches '^services/go-api/openapi\.json$|^client/scripts/genWireTypes\.ts$|^client/src/shared/apiClient/core/wire\.generated\.ts$|^client/package(-lock)?\.json$' || [ $full = 1 ]; }; then
+  if need node "client wire types"; then
+    if link_deps client; then
+      check "client wire types match the go-api spec (genWireTypes --check)" client npm run --silent gen:wire:check
+    else
+      echo "SKIP  client wire types: no node_modules here or in $main_tree"; missing=1
+    fi
+  fi
+fi
+
+if [ -f scripts/api-breaking-changes.sh ] && { touches '^services/go-api/(openapi\.json|oasdiff-(levels|allow)\.txt)$|^scripts/api-breaking-changes\.sh$' || [ $full = 1 ]; }; then
+  go_pin services/go-api
+  if need go "api breaking changes" && need jq "api breaking changes"; then
+    test_check "go-api spec breaks nothing the base promised (api-breaking-changes.sh)" . bash scripts/api-breaking-changes.sh "$base"
+  fi
+fi
+
 if touches '^services/go-api/'; then
   m=services/go-api
   go_pin $m

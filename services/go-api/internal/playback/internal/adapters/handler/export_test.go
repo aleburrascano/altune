@@ -5,10 +5,11 @@ type (
 	SaveQueuePositionRequest = saveQueuePositionRequest
 	QueueSourceKind          = queueSourceKind
 	QueueSourceRequest       = queueSourceRequest
-	QueueSourceDTO           = queueSourceDTO
 	QueueStateResponse       = queueStateResponse
 	CurrentTrackResponse     = currentTrackResponse
 )
+
+var NewQueueSourceDTO = newQueueSourceDTO
 
 const (
 	QueueSourceKindLibrary  = queueSourceKindLibrary

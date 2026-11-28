@@ -16,6 +16,7 @@ export {
 } from '@shared/apiClient/adapters/tracks';
 export { CORRELATION_HEADER, newCorrelationId } from '@shared/apiClient/adapters/correlationId';
 export type {
+  QueueSourceRequestWire,
   QueueSourceWire,
   QueueStateCurrentTrack,
   QueueStateResponse,
