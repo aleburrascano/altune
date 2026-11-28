@@ -1,0 +1,67 @@
+package goapi
+
+import (
+	"altune/go-api/internal/overseer/internal/domain"
+	"context"
+	"net/http"
+)
+
+const (
+	observeHealthPath             = "/observe/health"
+	observeMetricsLivePath        = "/observe/metrics/live"
+	observeEvalPath               = "/observe/eval"
+	observeAcquisitionPath        = "/observe/acquisition"
+	observeDiscographyQualityPath = "/observe/quality/discography"
+)
+
+func (c *Client) AdminHealth(ctx context.Context) (domain.OperatorHealth, error) {
+	var out operatorHealthDTO
+	if err := c.get(ctx, observeHealthPath, &out, http.StatusServiceUnavailable); err != nil {
+		return domain.OperatorHealth{}, err
+	}
+	return fromOperatorHealthDTO(out), nil
+}
+
+func (c *Client) AdminMetricsLive(ctx context.Context) (domain.LiveMetrics, error) {
+	var out liveMetricsDTO
+	if err := c.get(ctx, observeMetricsLivePath, &out); err != nil {
+		return domain.LiveMetrics{}, err
+	}
+	return fromLiveMetricsDTO(out), nil
+}
+
+type providerUsageEnvelope struct {
+	Providers map[string]providerOutcomesDTO `json:"providers"`
+}
+
+func (c *Client) AdminProviderUsage(ctx context.Context) (domain.ProviderUsage, error) {
+	var out providerUsageEnvelope
+	if err := c.get(ctx, observeMetricsLivePath, &out); err != nil {
+		return nil, err
+	}
+	return domain.ProviderUsage(mapMap(out.Providers, fromProviderOutcomesDTO)), nil
+}
+
+func (c *Client) AdminEval(ctx context.Context) (domain.EvalStatus, error) {
+	var out evalStatusDTO
+	if err := c.get(ctx, observeEvalPath, &out); err != nil {
+		return domain.EvalStatus{}, err
+	}
+	return fromEvalStatusDTO(out), nil
+}
+
+func (c *Client) AdminAcquisition(ctx context.Context) (domain.AcquisitionStatus, error) {
+	var out acquisitionStatusDTO
+	if err := c.get(ctx, observeAcquisitionPath, &out); err != nil {
+		return domain.AcquisitionStatus{}, err
+	}
+	return fromAcquisitionStatusDTO(out), nil
+}
+
+func (c *Client) AdminDiscographyQuality(ctx context.Context) (domain.DiscographyQuality, error) {
+	var out discographyQualityDTO
+	if err := c.get(ctx, observeDiscographyQualityPath, &out); err != nil {
+		return domain.DiscographyQuality{}, err
+	}
+	return fromDiscographyQualityDTO(out), nil
+}

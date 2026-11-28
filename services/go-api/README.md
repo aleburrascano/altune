@@ -20,7 +20,7 @@ The root holds only the door, `README.md`, `CLAUDE.md`, `internal/`, an optional
 The owner of a table is the module whose `adapters/persistence/*_repo.go` writes it. A write by another module, a written table no repo file writes, or one two modules' repos write fails. A direct read of a library table is listed in `scripts/library-table-readers.tsv`. Enforced by `lintarch` and `scripts/library-table-readers.sh`.
 
 ### Rule 7: one package per layer
-`internal/` holds only `domain`, `service`, `ports`, `contracttest` and one `adapters/<outside system>` folder each; nothing nests deeper except `testdata`. Enforced by `lintdoors --shape`.
+`internal/` holds only `domain`, `service`, `ports`, `contracttest` and one `adapters/<outside system>` folder each; nothing nests deeper except `testdata` and folders with no Go file (built assets). Enforced by `lintdoors --shape`.
 
 ### Rule 10: one file map
 `domain/errors.go`, `ports/ports.go`, `adapters/handler/{routes,dto,errors}.go`, and `adapters/persistence/<table>_repo.go` with a memory fake beside it. A `json:` tag lives only in an adapter (in the handler only in `dto.go`), so a domain type never goes on the wire, and `apierror` is imported only in the handler, so only `errors.go` maps errors to HTTP. Enforced by `lintdoors --shape`; what a file holds is review.

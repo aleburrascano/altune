@@ -36,6 +36,16 @@ func SafeRun(ctx context.Context, event string, fn func(), attrs ...any) (err er
 	return nil
 }
 
+func Try(event string, fn func()) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = newPanicError(event, r)
+		}
+	}()
+	fn()
+	return nil
+}
+
 func RecoverContext(ctx context.Context, event string, attrs ...any) {
 	if r := recover(); r != nil {
 		logPanic(ctx, newPanicError(event, r), attrs)

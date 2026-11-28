@@ -4,7 +4,7 @@ script=$PWD/vuln-scan.sh
 fail=0
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 
-mkdir -p "$work/scripts/ci" "$work/services/go-api" "$work/services/overseer" "$work/bin"
+mkdir -p "$work/scripts/ci" "$work/services/go-api" "$work/bin"
 cp "$script" "$work/scripts/ci/"
 git -C "$work" init -q
 cat >"$work/bin/go" <<'SH'
@@ -50,10 +50,9 @@ ARGS=()
 t 0 "clean scans pass" ""
 not_logged "--config" "no ignore list is passed to osv-scanner"
 logged "/services/go-api govulncheck ./..." "go-api is scanned from its own module"
-logged "/services/overseer govulncheck ./..." "overseer is scanned from its own module"
 logged "--lockfile pnpm-lock.yaml" "the pnpm lockfile is scanned"
 logged "--lockfile services/go-api/go.mod" "the go-api module file is scanned"
-logged "--lockfile services/overseer/web/package-lock.json" "the overseer web lockfile is scanned"
+logged "--lockfile apps/dashboard/package-lock.json" "the dashboard lockfile is scanned"
 
 t 0 "tools build with their own toolchain when the job pins one" "" GOTOOLCHAIN=go1.26.11
 logged "go install golang.org/x/vuln/cmd/govulncheck@v1.8.0 toolchain=auto" "govulncheck builds under GOTOOLCHAIN=auto"

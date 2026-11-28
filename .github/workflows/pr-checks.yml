@@ -164,7 +164,6 @@ jobs:
           go-version-file: services/go-api/go.mod
           cache-dependency-path: |
             services/go-api/go.sum
-            services/overseer/go.sum
       - uses: actions/setup-node@v4
         with:
           node-version-file: client/.nvmrc
@@ -172,7 +171,7 @@ jobs:
           cache-dependency-path: |
             pnpm-lock.yaml
             client/package-lock.json
-            services/overseer/web/package-lock.json
+            apps/dashboard/package-lock.json
       - name: go tools
         run: bash scripts/ci/go-tools.sh
       - name: node dependencies
@@ -180,7 +179,7 @@ jobs:
           corepack enable
           pnpm install --frozen-lockfile
           npm ci --prefix client
-          npm ci --prefix services/overseer/web
+          npm ci --prefix apps/dashboard
       - name: precheck, as push runs it
         env:
           BEFORE: ${{ github.event.before }}

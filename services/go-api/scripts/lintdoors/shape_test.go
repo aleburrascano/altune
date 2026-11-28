@@ -365,6 +365,9 @@ func TestShapeRefusesWhatTheTemplateForbids(t *testing.T) {
 func TestShapeAcceptsWhatTheTemplateAllows(t *testing.T) {
 	cases := map[string]func(t *testing.T, dir string){
 		"a door test at the root": func(t *testing.T, dir string) { writeFile(t, dir, "internal/lib/lib_test.go", "package lib_test\n") },
+		"a folder of built assets inside an adapter": func(t *testing.T, dir string) {
+			writeFile(t, dir, "internal/lib/internal/adapters/cache/dist/assets/app.js", "x")
+		},
 		"a testdata folder inside an adapter": func(t *testing.T, dir string) {
 			writeFile(t, dir, "internal/lib/internal/adapters/cache/testdata/a/b.json", "{}")
 		},

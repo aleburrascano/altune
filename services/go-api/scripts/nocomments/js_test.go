@@ -17,8 +17,8 @@ func TestJsMatchExtensionsAndExcludedTrees(t *testing.T) {
 		{"../../client/scripts/module-shape.mjs", false},
 		{"services/go-api/client/build.js", true},
 		{"../../tools/client/index.mjs", true},
-		{"/repo/services/overseer/web/vite.config.js", false},
-		{"services/overseer/other.js", true},
+		{"/repo/apps/dashboard/vite.config.js", false},
+		{"apps/other/other.js", true},
 		{"tools/node_modules/x/index.js", false},
 	}
 	for _, tc := range cases {

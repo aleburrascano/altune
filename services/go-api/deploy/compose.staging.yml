@@ -44,8 +44,8 @@ services:
 
   overseer:
     build:
-      context: ../../overseer
-      dockerfile: Dockerfile
+      context: ../../..
+      dockerfile: services/go-api/deploy/Dockerfile.overseer
     image: altune-staging-overseer:latest
     container_name: altune-staging-overseer
     restart: unless-stopped

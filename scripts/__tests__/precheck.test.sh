@@ -1312,7 +1312,7 @@ run_push_scoped
 expect_rc 0
 expect_out "ok    test files live with their unit"
 
-CASE="--full checks every go-api and overseer test file against its unit, even when the change touches no test file, and a push does not"
+CASE="--full checks every go-api test file against its unit, even when the change touches no test file, and a push does not"
 new_repo
 add_go_fixture
 add_test_home_stub 0
@@ -1327,8 +1327,8 @@ add_test_home_stub 0
 edit_go_file internal/shared/s/s.go
 run_with_tools
 expect_rc 1
-expect_out "FAIL  go-api and overseer test files live with their unit (whole tree)"
-expect_out "tree stub: services/go-api services/overseer"
+expect_out "FAIL  go-api test files live with their unit (whole tree)"
+expect_out "tree stub: services/go-api"
 run_push_scoped
 forbid_out "whole tree)"
 
@@ -1517,9 +1517,8 @@ new_repo
 add_go_fixture
 (
     cd "$WORK/repo" || exit 1
-    mkdir -p services/overseer client/src
-    printf 'module altune/overseer\n\ngo %s\n' "$GO_VERSION" >services/overseer/go.mod
-    printf 'package main\n\nfunc main() {}\n' >services/overseer/main.go
+    mkdir -p apps/dashboard/src client/src
+    printf 'export const z = 1;\n' >apps/dashboard/src/z.ts
     printf 'export const x = 1;\n' >client/src/x.ts
 )
 commit_as_base
@@ -1530,7 +1529,7 @@ commit_as_base
     git add -A
     git commit -qm "branch edit"
     git checkout -q main
-    printf '\nvar edited = 1\n' >>services/overseer/main.go
+    printf 'export const w = 1;\n' >>apps/dashboard/src/z.ts
     printf 'export const y = 2;\n' >>client/src/x.ts
     git add -A
     git commit -qm "main moved on"
@@ -1541,35 +1540,8 @@ commit_as_base
 run_with_tools --lint
 expect_rc 0
 expect_out "go-api"
-forbid_out "overseer"
+forbid_out "dashboard"
 forbid_out "mobile"
-
-CASE="an overseer change skips its govulncheck unless go.mod or go.sum changed"
-new_repo
-add_go_fixture
-(
-    cd "$WORK/repo" || exit 1
-    mkdir -p services/overseer
-    printf 'module altune/overseer\n\ngo %s\n' "$GO_VERSION" >services/overseer/go.mod
-    printf 'package main\n\nfunc main() {}\n' >services/overseer/main.go
-)
-commit_as_base
-(
-    cd "$WORK/repo" || exit 1
-    printf '\nvar edited = 1\n' >>services/overseer/main.go
-    git add -A
-    git commit -qm "edit overseer"
-)
-run_with_tools
-forbid_log "govulncheck"
-(
-    cd "$WORK/repo" || exit 1
-    : >services/overseer/go.sum
-    git add -A
-    git commit -qm "overseer go.sum"
-)
-run_with_tools
-expect_log "govulncheck ./..."
 
 add_npm_stub() {
     printf '#!/usr/bin/env bash\nprintf "npm %%s\\n" "$*" >>"%s/tools.log"\n' "$WORK" >"$WORK/bin/npm"

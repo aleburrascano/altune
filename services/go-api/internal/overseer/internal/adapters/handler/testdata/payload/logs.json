@@ -1,0 +1,1 @@
+{"records":[{"time":"2026-01-01T00:00:01Z","level":"s2","msg":"s3","attrs":{"s4":"s5","s6":"s7"}},{"time":"2026-01-01T00:00:08Z","level":"s9","msg":"s10","attrs":{"s11":"s12","s13":"s14"}}],"minLevel":"s15","dropped":16}

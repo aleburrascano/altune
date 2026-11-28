@@ -38,6 +38,7 @@ coverage.out
 .venv/
 venv/
 env/
+!services/go-api/internal/overseer/internal/adapters/env/
 ENV/
 build/
 .python-version

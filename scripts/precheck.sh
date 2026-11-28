@@ -529,37 +529,16 @@ if touches '^(docs/features/[^/]+/notes\.md|services/go-api/internal/app/)' && n
   par go_test_check "capability notes name mounted routes" services/go-api "${heavy[@]}" go test -count=1 ./internal/app -run TestCapabilityNotes_NameMountedRoutes
 fi
 
-if touches '^services/overseer/'; then
-  m=services/overseer
-  go_pin $m
-  if need go "overseer" && need golangci-lint "overseer lint"; then
-    if [ $stage = commit ] || [ $full = 0 ]; then
-      mapfile -t staged_overseer < <(grep -E "^$m/.*\.go\$" <<<"$changed" | sed "s#^$m/##")
-      if [ ${#staged_overseer[@]} -gt 0 ]; then
-        mapfile -t staged_overseer_pkgs < <(printf '%s\n' "${staged_overseer[@]}" | xargs -r -d '\n' -n1 dirname | sort -u | sed 's#^#./#')
-        check "overseer fast linters and format (changed packages)" $m env GOLANGCI_LINT_CACHE="$lint_cache" golangci-lint run --config .golangci.strict.yml --fast-only --allow-parallel-runners "${staged_overseer_pkgs[@]}"
-        check "overseer no comments (changed files)" services/go-api go run ./scripts/lintcomments --all "${staged_overseer[@]/#/../overseer/}"
-      fi
-      if [ $stage = push ]; then
-        go_test_check "overseer tests (race)" $m "${heavy[@]}" env CGO_ENABLED=1 go test -race -shuffle=on -count=1 ./...
-      fi
+if touches '^apps/dashboard/'; then
+  m=apps/dashboard
+  if need npm "dashboard"; then
+    if link_deps $m; then
+      check "dashboard typecheck" $m "${heavy[@]}" npm run --silent typecheck
+      check "dashboard lint" $m "${heavy[@]}" npm run --silent lint
+      test_check "dashboard test" $m "${heavy[@]}" npm run --silent test
+      check "dashboard build and bundle budget" $m "${heavy[@]}" sh -c 'out=$(mktemp -d) && npx tsc --noEmit && npx vite build --outDir "$out" --emptyOutDir >/dev/null && node scripts/size.mjs "$out"; rc=$?; rm -rf "$out"; exit $rc'
     else
-      check "overseer build" $m "${heavy[@]}" go build ./...
-      check "overseer vet" $m "${heavy[@]}" go vet ./...
-      check "overseer strict linters" $m "${heavy[@]}" env GOLANGCI_LINT_CACHE="$lint_cache" golangci-lint run --config .golangci.strict.yml --allow-serial-runners
-      check "overseer no comments (whole tree)" services/go-api go run ./scripts/lintcomments --all ../overseer
-      go_test_check "overseer tests (race)" $m "${heavy[@]}" env CGO_ENABLED=1 go test -race -shuffle=on -count=1 ./...
-      touches '^services/overseer/go\.(mod|sum)$' && need govulncheck "overseer govulncheck" && check "overseer govulncheck" $m "${heavy[@]}" govulncheck ./...
-    fi
-  fi
-  if touches '^services/overseer/web/' && need npm "overseer web"; then
-    if link_deps $m/web; then
-      check "overseer web typecheck" $m/web "${heavy[@]}" npm run --silent typecheck
-      check "overseer web lint" $m/web "${heavy[@]}" npm run --silent lint
-      test_check "overseer web test" $m/web "${heavy[@]}" npm run --silent test
-      check "overseer web build and bundle budget" $m/web "${heavy[@]}" sh -c 'out=$(mktemp -d) && npx tsc --noEmit && npx vite build --outDir "$out" --emptyOutDir >/dev/null && node scripts/size.mjs "$out"; rc=$?; rm -rf "$out"; exit $rc'
-    else
-      echo "SKIP  overseer web: no node_modules here or in $main_tree"; missing=1
+      echo "SKIP  dashboard: no node_modules here or in $main_tree"; missing=1
     fi
   fi
 fi
@@ -621,7 +600,7 @@ if touches '(_test\.go|\.(test|spec)\.[cm]?[jt]sx?)$|^scripts/test-home' && need
 fi
 
 if [ "$full" = 1 ] && [ $stage != commit ] && need node "test-home whole tree"; then
-  check "go-api and overseer test files live with their unit (whole tree)" . bash scripts/test-home-tree.sh services/go-api services/overseer
+  check "go-api test files live with their unit (whole tree)" . bash scripts/test-home-tree.sh services/go-api
 fi
 
 if touches '^scripts/(__tests__/)?precheck(\.test)?\.sh$'; then
