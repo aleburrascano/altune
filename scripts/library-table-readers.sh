@@ -1,26 +1,27 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-readme=services/go-api/internal/library/README.md
+readers=${1:-scripts/library-table-readers.tsv}
 src=services/go-api
 
-[ -f "$readme" ] || { echo "library-table-readers: $readme: no such file" >&2; exit 2; }
+[ -f "$readers" ] || { echo "library-table-readers: $readers: no such file" >&2; exit 2; }
 
-tables=$(grep -m1 '^It owns the tables' "$readme" | grep -oE '`[a-z_]+`' | tr -d '`' | paste -sd'|' -)
-[ -n "$tables" ] || { echo "library-table-readers: no 'It owns the tables' line in $readme" >&2; exit 2; }
+owned=$(cd "$src" && go run ./scripts/lintarch --owned library) || { echo "library-table-readers: lintarch could not list the tables library owns" >&2; exit 2; }
+tables=$(paste -sd'|' - <<<"$owned")
+[ -n "$tables" ] || { echo "library-table-readers: lintarch found no table owned by library" >&2; exit 2; }
 
-listed=$(awk '/^## Who reads our tables/{on=1; next} /^## /{on=0} on' "$readme" | grep -oE '^- `[^`]+\.go`' | sed -E 's/^- `//; s/`$//' | LC_ALL=C sort -u)
-[ -n "$listed" ] || { echo "library-table-readers: no readers listed under 'Who reads our tables' in $readme" >&2; exit 2; }
+listed=$(cut -f1 "$readers" | grep -v '^$' | LC_ALL=C sort -u)
+[ -n "$listed" ] || { echo "library-table-readers: no readers listed in $readers" >&2; exit 2; }
 
 found=$(git grep -liE "(FROM|JOIN)[[:space:]]+(public\.)?($tables)([^a-z_]|\$)" -- "$src/*.go" ":(exclude)$src/internal/library" ":(exclude)*_test.go" | LC_ALL=C sort -u)
 
 status=0
 for f in $(comm -13 <(echo "$listed") <(echo "$found")); do
-  echo "library-table-readers: $f reads a library table but is not listed under 'Who reads our tables' in $readme" >&2
+  echo "library-table-readers: $f reads a library table but is not listed in $readers; add it with the columns it reads" >&2
   status=1
 done
 for f in $(comm -23 <(echo "$listed") <(echo "$found")); do
-  echo "library-table-readers: $f is listed in $readme but no longer reads a library table; remove it" >&2
+  echo "library-table-readers: $f is listed in $readers but no longer reads a library table; remove it" >&2
   status=1
 done
 exit $status

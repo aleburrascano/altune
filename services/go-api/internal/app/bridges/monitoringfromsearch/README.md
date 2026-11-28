@@ -1,1 +1,1 @@
-`monitoringfromsearch` implements monitoring's ports from the search feature, translating types only: the discography quality reader, the eval meter's runner, the coverage events the alert conditions read, and the provider call snapshot.
+`monitoringfromsearch` serves monitoring's discography quality reader, eval meter runner, coverage events and provider call snapshot from `search`.

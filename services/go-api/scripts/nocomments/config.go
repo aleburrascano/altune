@@ -33,11 +33,12 @@ var npmrcKind = kind{
 var envExampleName = regexp.MustCompile(`^\.env.*\.example$`)
 
 func matchGitPatternFile(path string, _ []byte) bool {
-	switch filepath.Base(path) {
-	case ".gitignore", ".ignore", ".gitattributes", ".dockerignore":
+	base := filepath.Base(path)
+	switch base {
+	case ".gitignore", ".ignore", ".gitattributes":
 		return true
 	}
-	return false
+	return strings.HasSuffix(base, ".dockerignore")
 }
 
 func matchLineConfigFile(path string, _ []byte) bool {

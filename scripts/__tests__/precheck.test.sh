@@ -714,8 +714,7 @@ exec "$REAL_GO" "\$@"
 STUB
     printf '#!/usr/bin/env bash\nprintf "golangci-lint %%s\\n" "$*" >>"%s/tools.log"\nprintf "golangci-lint-cache %%s %%s\\n" "$1" "$GOLANGCI_LINT_CACHE" >>"%s/tools.log"\nprintf "golangci-lint-goflags %%s\\n" "${GOFLAGS:-}" >>"%s/tools.log"\n' "$WORK" "$WORK" "$WORK" >"$WORK/bin/golangci-lint"
     printf '#!/usr/bin/env bash\nprintf "govulncheck %%s\\n" "$*" >>"%s/tools.log"\n' "$WORK" >"$WORK/bin/govulncheck"
-    printf '#!/usr/bin/env bash\nprintf "go-arch-lint %%s\\n" "$*" >>"%s/tools.log"\nexit "${GO_ARCH_LINT_STUB_RC:-0}"\n' "$WORK" >"$WORK/bin/go-arch-lint"
-    chmod +x "$WORK/bin/go" "$WORK/bin/golangci-lint" "$WORK/bin/govulncheck" "$WORK/bin/go-arch-lint"
+    chmod +x "$WORK/bin/go" "$WORK/bin/golangci-lint" "$WORK/bin/govulncheck"
     mkdir -p "$WORK/repo/scripts/ci"
     cp "$HERE/ci/go-deadcode.sh" "$WORK/repo/scripts/ci/"
     (
@@ -1046,7 +1045,6 @@ expect_log "golangci-lint run --config .golangci.strict.yml --allow-serial-runne
 forbid_log "--allow-serial-runners ./..."
 forbid_log "--new-from-rev"
 expect_log "go run ./scripts/lintnames $(git -C "$WORK/repo" rev-list --max-parents=0 HEAD | tail -n 1)"
-expect_log_line "go-arch-lint check"
 
 CASE="a push (no --full) lints only the changed package, with the fast linters and then every linter, against the merge base"
 new_repo
@@ -1061,15 +1059,6 @@ forbid_log "--allow-serial-runners"
 forbid_log "--new-from-rev=HEAD"
 expect_log "go run ./scripts/lintcomments --all internal/shared/s/s.go"
 expect_log "go run ./scripts/lintnames"
-expect_log_line "go-arch-lint check"
-
-CASE="a failing go-arch-lint check turns a push red"
-new_repo
-add_go_fixture
-edit_go_file internal/shared/s/s.go
-GO_ARCH_LINT_STUB_RC=1 run_push_scoped
-expect_rc 1
-expect_out "FAIL  go-api architecture"
 
 CASE="a failing lintdoors --exports turns a push red, and --full runs it on the whole tree"
 new_repo

@@ -15,7 +15,7 @@ Self-hosted music manager: discover music across providers, build a library you 
 pnpm install                    # repo tooling: husky
 pnpm dev:up                     # Postgres + Redis for local work
 cd services/go-api
-cp .env.example .env.development
+cp .env.example .env.development   # fill the blanks; every other setting has a default in config.go
 go build -o ./tmp/api.exe ./cmd/api && ./tmp/api.exe
 
 cd client && npm start

@@ -17,6 +17,7 @@ func TestGitPatternMatchByBasename(t *testing.T) {
 		{".ignore", true},
 		{".gitattributes", true},
 		{".dockerignore", true},
+		{"services/go-api/deploy/Dockerfile.dockerignore", true},
 		{".github/CODEOWNERS", false},
 		{"client/.npmrc", false},
 		{".gitmessage", false},
@@ -45,7 +46,7 @@ func TestLineConfigMatchByBasenameAndPattern(t *testing.T) {
 		{".gitattributes", false},
 		{"client/.npmrc", false},
 		{"README.md", false},
-		{"services/go-api/.air.toml", false},
+		{"services/go-api/deploy/Dockerfile.dockerignore", false},
 		{".envrc", false},
 	}
 	for _, tc := range cases {

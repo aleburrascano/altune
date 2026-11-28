@@ -154,6 +154,26 @@ func AssertExactFile(t testing.TB, path string, body []byte) {
 	assertFixture(t, path, body, exactDrift)
 }
 
+func AssertExactText(t testing.TB, path string, body []byte) {
+	t.Helper()
+	current, err := os.ReadFile(path)
+	if *updateContract {
+		if err == nil && bytes.Equal(current, body) {
+			return
+		}
+		if err := os.WriteFile(path, body, 0o644); err != nil {
+			t.Fatalf("write %s: %v", path, err)
+		}
+		return
+	}
+	if err != nil {
+		t.Fatalf("read %s: %v (run with -update-contract to create it)", path, err)
+	}
+	if !bytes.Equal(current, body) {
+		t.Errorf("%s drifted: content changed (run -update-contract to accept it)", filepath.Base(path))
+	}
+}
+
 func wirePath(name string) string {
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {

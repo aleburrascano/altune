@@ -1,1 +1,1 @@
-`monitoringfromrequestmetrics` implements the monitoring module's request latency reader from the requestmetrics module, translating types only.
+`monitoringfromrequestmetrics` serves monitoring's request latency reader from `platform/requestmetrics`.

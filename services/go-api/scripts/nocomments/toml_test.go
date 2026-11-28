@@ -15,7 +15,6 @@ func TestTomlMatchByExtension(t *testing.T) {
 		path string
 		want bool
 	}{
-		{"services/go-api/.air.toml", true},
 		{"config.toml", true},
 		{"config.TOML", false},
 		{"config.yaml", false},
@@ -120,25 +119,6 @@ func TestTomlDecodesEqualRejectsAChangedValueTree(t *testing.T) {
 	after := []byte("k = 2\n")
 	if err := tomlDecodesEqual(before, after); err == nil {
 		t.Fatal("tomlDecodesEqual: want error for a changed value tree, got nil")
-	}
-}
-
-func TestAirTomlHasNoComments(t *testing.T) {
-	rootOut, err := exec.Command("git", "rev-parse", "--show-toplevel").Output()
-	if err != nil {
-		t.Skip("git rev-parse --show-toplevel unavailable")
-	}
-	root := strings.TrimSpace(string(rootOut))
-	src, err := os.ReadFile(root + "/services/go-api/.air.toml")
-	if err != nil {
-		t.Skip(".air.toml not present")
-	}
-	spans, err := tomlComments(src)
-	if err != nil {
-		t.Fatalf("tomlComments .air.toml: %v", err)
-	}
-	if len(spans) != 0 {
-		t.Fatalf(".air.toml has %d comments, want 0", len(spans))
 	}
 }
 

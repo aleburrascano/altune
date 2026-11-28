@@ -35,7 +35,6 @@ install_golangci() {
 
 retry golangci-lint install_golangci
 retry govulncheck go install "golang.org/x/vuln/cmd/govulncheck@${govulncheck_version}"
-retry go-arch-lint go install github.com/fe3dback/go-arch-lint@v1.19.1
 
 if [ -n "${GITHUB_PATH:-}" ]; then
   echo "$bin" >> "$GITHUB_PATH"

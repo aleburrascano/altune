@@ -1,1 +1,1 @@
-`playbackfromlibrary` implements playback's now-playing track source from the catalog feature, translating types only.
+`playbackfromlibrary` serves playback's now-playing track source from `library`.

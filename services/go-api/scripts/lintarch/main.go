@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -16,12 +15,9 @@ import (
 	"strings"
 )
 
-const usage = "usage: go run ./scripts/lintarch [--summary] [<go-api dir>]\n  checks that only the module that owns a table writes it, and that every written table has an owner, as declared in <go-api dir>/architecture.json (table_owners), and exits 1 on any violation; --summary prints the count per module"
+const usage = "usage: go run ./scripts/lintarch [--summary] [--owned <module>] [<go-api dir>]\n  checks that only the module that owns a table writes it, and that every written table has exactly one owner, and exits 1 on any violation; the owner is the module whose adapters/persistence/*_repo.go files write the table, read from the folders with no config file; --summary prints the count per module; --owned <module> prints the tables that module owns, one per line"
 
-type config struct {
-	Groups      []string          `json:"groups"`
-	TableOwners map[string]string `json:"table_owners"`
-}
+const repoDir = "internal/adapters/persistence"
 
 type violation struct {
 	file   string
@@ -31,12 +27,22 @@ type violation struct {
 	msg    string
 }
 
+type write struct {
+	file   string
+	line   int
+	module string
+	label  string
+	table  string
+	inRepo bool
+}
+
 type linter struct {
-	cfg        config
-	modulePath string
-	root       string
-	tables     map[string]bool
-	found      []violation
+	root   string
+	groups map[string]bool
+	tables map[string]bool
+	writes []write
+	owners map[string]map[string]bool
+	found  []violation
 }
 
 func main() {
@@ -49,11 +55,16 @@ func say(w io.Writer, format string, a ...any) {
 
 func run(args []string, stdout, stderr io.Writer) int {
 	summary := false
+	owned := ""
 	root := "."
-	for _, arg := range args {
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
 		switch {
 		case arg == "--summary":
 			summary = true
+		case arg == "--owned" && i+1 < len(args):
+			i++
+			owned = args[i]
 		case strings.HasPrefix(arg, "-"):
 			say(stderr, "%s\n", usage)
 			return 2
@@ -70,6 +81,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 		say(stderr, "lintarch: %v\n", err)
 		return 2
 	}
+	l.collectOwners()
+	if owned != "" {
+		for _, table := range l.ownedBy(owned) {
+			say(stdout, "%s\n", table)
+		}
+		return 0
+	}
+	l.check()
 	shown := l.found
 	sort.SliceStable(shown, func(i, j int) bool {
 		if shown[i].file != shown[j].file {
@@ -91,15 +110,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func contains(list []string, want string) bool {
-	for _, s := range list {
-		if s == want {
-			return true
-		}
-	}
-	return false
-}
-
 func printSummary(w io.Writer, shown []violation) {
 	counts := map[string]int{}
 	for _, v := range shown {
@@ -116,37 +126,43 @@ func printSummary(w io.Writer, shown []violation) {
 }
 
 func newLinter(root string) (*linter, error) {
-	l := &linter{root: root, tables: map[string]bool{}}
-	raw, err := os.ReadFile(filepath.Join(root, "architecture.json"))
-	if err != nil {
-		return nil, fmt.Errorf("read file: %w", err)
-	}
-	dec := json.NewDecoder(strings.NewReader(string(raw)))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&l.cfg); err != nil {
-		return nil, fmt.Errorf("architecture.json: %w", err)
-	}
-	l.modulePath, err = modulePathOf(root)
+	l := &linter{root: root, tables: map[string]bool{}, owners: map[string]map[string]bool{}}
+	groups, err := discoverGroups(root)
 	if err != nil {
 		return nil, err
 	}
+	l.groups = groups
 	if err := l.loadTables(); err != nil {
 		return nil, err
 	}
 	return l, nil
 }
 
-func modulePathOf(root string) (string, error) {
-	goMod, err := os.ReadFile(filepath.Join(root, "go.mod"))
+func discoverGroups(root string) (map[string]bool, error) {
+	top, err := os.ReadDir(filepath.Join(root, "internal"))
 	if err != nil {
-		return "", fmt.Errorf("read file: %w", err)
+		return nil, fmt.Errorf("read dir: %w", err)
 	}
-	for _, line := range strings.Split(string(goMod), "\n") {
-		if rest, ok := strings.CutPrefix(strings.TrimSpace(line), "module "); ok {
-			return strings.TrimSpace(rest), nil
+	groups := map[string]bool{}
+	for _, e := range top {
+		if e.IsDir() && isGroup(filepath.Join(root, "internal", e.Name())) {
+			groups[e.Name()] = true
 		}
 	}
-	return "", fmt.Errorf("no module line in %s", filepath.Join(root, "go.mod"))
+	return groups, nil
+}
+
+func isGroup(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		if e.IsDir() && e.Name() == "internal" || !e.IsDir() && strings.HasSuffix(e.Name(), ".go") {
+			return false
+		}
+	}
+	return true
 }
 
 var tableDDL = regexp.MustCompile(`(?i)\b(CREATE|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?(?:[a-z_]+\.)?"?([a-z_][a-z0-9_]*)"?`)
@@ -176,7 +192,7 @@ func (l *linter) loadTables() error {
 func (l *linter) splitModule(rest string) (module, sub string) {
 	parts := strings.Split(rest, "/")
 	n := 1
-	if contains(l.cfg.Groups, parts[0]) {
+	if l.groups[parts[0]] {
 		n = 2
 	}
 	if len(parts) < n {
@@ -223,13 +239,14 @@ func (l *linter) scanFile(file string) error {
 		return fmt.Errorf("rel: %w", err)
 	}
 	dir := filepath.ToSlash(rel)
-	ownModule := ""
+	ownModule, sub := "", ""
 	if rest, ok := strings.CutPrefix(dir, "internal/"); ok {
-		ownModule, _ = l.splitModule(rest)
+		ownModule, sub = l.splitModule(rest)
 	} else if !strings.HasPrefix(dir, "cmd/") && dir != "cmd" {
 		return nil
 	}
-	l.checkWrites(fset, file, f, moduleLabel(ownModule, dir), ownModule)
+	inRepo := ownModule != "" && sub == repoDir && strings.HasSuffix(file, "_repo.go")
+	l.collectWrites(fset, file, f, write{module: ownModule, label: moduleLabel(ownModule, dir), inRepo: inRepo})
 	return nil
 }
 
@@ -240,11 +257,7 @@ func moduleLabel(module, dir string) string {
 	return dir
 }
 
-func (l *linter) add(file string, line int, rule, module, msg string) {
-	l.found = append(l.found, violation{file: file, line: line, rule: rule, module: module, msg: msg})
-}
-
-func (l *linter) checkWrites(fset *token.FileSet, file string, f *ast.File, label, ownModule string) {
+func (l *linter) collectWrites(fset *token.FileSet, file string, f *ast.File, base write) {
 	ast.Inspect(f, func(n ast.Node) bool {
 		lit, ok := n.(*ast.BasicLit)
 		if !ok || lit.Kind != token.STRING {
@@ -259,15 +272,66 @@ func (l *linter) checkWrites(fset *token.FileSet, file string, f *ast.File, labe
 			if !l.tables[table] {
 				continue
 			}
-			line := fset.Position(lit.Pos()).Line
-			owner, owned := l.cfg.TableOwners[table]
-			switch {
-			case !owned:
-				l.add(file, line, "table", label, fmt.Sprintf("%s writes table %s, which has no owner in architecture.json; add it to table_owners there and to the README of the module that writes it", label, table))
-			case owner != ownModule:
-				l.add(file, line, "table", label, fmt.Sprintf("%s writes table %s, which module %s owns; ask %s through its door", label, table, owner, owner))
-			}
+			w := base
+			w.file = file
+			w.line = fset.Position(lit.Pos()).Line
+			w.table = table
+			l.writes = append(l.writes, w)
 		}
 		return true
 	})
+}
+
+func (l *linter) collectOwners() {
+	for _, w := range l.writes {
+		if !w.inRepo {
+			continue
+		}
+		if l.owners[w.table] == nil {
+			l.owners[w.table] = map[string]bool{}
+		}
+		l.owners[w.table][w.module] = true
+	}
+}
+
+func (l *linter) ownedBy(module string) []string {
+	var tables []string
+	for table, owners := range l.owners {
+		if len(owners) == 1 && owners[module] {
+			tables = append(tables, table)
+		}
+	}
+	sort.Strings(tables)
+	return tables
+}
+
+func (l *linter) add(file string, line int, rule, module, msg string) {
+	l.found = append(l.found, violation{file: file, line: line, rule: rule, module: module, msg: msg})
+}
+
+func (l *linter) check() {
+	reported := map[string]bool{}
+	for _, w := range l.writes {
+		owners := sortedKeys(l.owners[w.table])
+		switch {
+		case len(owners) == 0:
+			l.add(w.file, w.line, "table", w.label, fmt.Sprintf("%s writes table %s, but no module has an adapters/persistence/*_repo.go that writes it; give the module that owns the table a repo file there and move the write into it", w.label, w.table))
+		case len(owners) > 1:
+			if !reported[w.table] && w.inRepo {
+				reported[w.table] = true
+				l.add(w.file, w.line, "table", w.label, fmt.Sprintf("table %s is written by the repo files of %d modules (%s); one module owns a table, so move the write into one repo file and have the others ask its door", w.table, len(owners), strings.Join(owners, ", ")))
+			}
+		case owners[0] != w.module:
+			l.add(w.file, w.line, "table", w.label, fmt.Sprintf("%s writes table %s, which module %s owns; ask %s through its door", w.label, w.table, owners[0], owners[0]))
+		}
+	}
+}
+
+func sortedKeys(set map[string]bool) []string {
+	keys := make([]string, 0, len(set))
+	for k := range set {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }

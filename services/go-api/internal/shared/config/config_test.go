@@ -2,13 +2,53 @@ package config_test
 
 import (
 	"altune/go-api/internal/shared/config"
+	"altune/go-api/internal/shared/jsoncontract"
 	"fmt"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 )
+
+const envExamplePath = "../../../.env.example"
+
+func requiredEnvExample() []byte {
+	var b strings.Builder
+	typ := reflect.TypeFor[config.Config]()
+	for i := range typ.NumField() {
+		field := typ.Field(i)
+		name, ok := field.Tag.Lookup("env")
+		if !ok {
+			continue
+		}
+		if _, hasDefault := field.Tag.Lookup("envDefault"); hasDefault {
+			continue
+		}
+		b.WriteString(name + "=\n")
+	}
+	return []byte(b.String())
+}
+
+func TestWire_EnvExample(t *testing.T) {
+	jsoncontract.AssertExactText(t, envExamplePath, requiredEnvExample())
+}
+
+func TestWire_EnvExampleListsOnlyTagsWithoutADefault(t *testing.T) {
+	got := string(requiredEnvExample())
+
+	for _, want := range []string{"DATABASE_URL=\n", "SUPABASE_PROJECT_URL=\n"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("example lacks %q:\n%s", want, got)
+		}
+	}
+	for _, banned := range []string{"PORT=", "LOG_LEVEL=", "LASTFM_SHARED_SECRET", "YOUTUBE_API_KEY", "OTEL_EXPORTER_OTLP_HEADERS"} {
+		if strings.Contains(got, banned) {
+			t.Errorf("example lists %q, which has a default or is not read:\n%s", banned, got)
+		}
+	}
+}
 
 func TestLoad_MinimalValid(t *testing.T) {
 	setEnv(t, validConfigEnv(nil))

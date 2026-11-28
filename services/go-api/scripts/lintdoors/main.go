@@ -14,15 +14,18 @@ import (
 	"strings"
 )
 
-const usage = "usage: go run ./scripts/lintdoors [--summary] [--exports] [--shape] [<go-api dir>]\n  --shape checks the shape of every feature and platform module against the template (README.md of go-api, rules 1, 2, 5, 7, 10, 13, 18, 20 and 21) and prints each violation with the README section to read; every module (internal/<module>, or internal/<group>/<module> for a grouping directory) has one door, its root package, and may have a second, <module>test; test support is any package whose name ends in test, and only _test.go files or other test-support packages import it; lists each import of a test-support package from production code, and exits 1 when there are any; --exports also lists each root identifier that no file outside the module uses (a name used only by its own module's root-package tests is unexported, a name its own subpackages or test door use must stay and those tests go through the real door; used means pkg.Name through a plain or aliased import, a dot import is not followed); a flattened module is a feature module (internal/<module>) or a platform module (internal/platform/<module>), never one under shared, whose root holds exactly one non-test .go file, named after the module (library.go for library, outbound.go for platform/outbound): for it only a use by production code of another module counts, so a name used only by _test.go files, by test-support packages or by the module's own test door is listed too and moves to <module>test or is unexported; a module on the older layout, with more root files, keeps the broader rule above; --summary prints, per module, its door size and how much of it is used outside; side doors are checked by go-arch-lint (.go-arch-lint.doors.yml)"
+const usage = "usage: go run ./scripts/lintdoors [--summary] [--exports] [--shape] [<go-api dir>]\n  --shape checks the shape of every feature and platform module against the template (README.md of go-api, rules 1, 2, 5, 7, 10, 13, 18, 20, 21, 23 and 24; it also fails a README of more than 15 lines (more than 60 for the go-api README), a README that names a module folder that does not exist, and a shared package whose README line 1 does not open with its kind) and prints each violation with the README section to read; every module (internal/<module>, or internal/<group>/<module> for a grouping directory) has one door, its root package, and may have a second, <module>test; test support is any package whose name ends in test, and only _test.go files or other test-support packages import it; lists each import of a test-support package from production code, and exits 1 when there are any; --exports also lists each root identifier that no file outside the module uses (a name used only by its own module's root-package tests is unexported, a name its own subpackages or test door use must stay and those tests go through the real door; used means pkg.Name through a plain or aliased import, a dot import is not followed); a flattened module is a feature module (internal/<module>) or a platform module (internal/platform/<module>), never one under shared, whose root holds exactly one non-test .go file, named after the module (library.go for library, outbound.go for platform/outbound): for it only a use by production code of another module counts, so a name used only by _test.go files, by test-support packages or by the module's own test door is listed too and moves to <module>test or is unexported; a module on the older layout, with more root files, keeps the broader rule above; --summary prints, per module, its door size and how much of it is used outside; the import rules are always checked and are read from the folders, with no config: a module is a folder under internal/ (or under a grouping folder such as internal/platform) with a door file; a module imports only itself and shared (platform/outbound is open to every module); app and the code outside internal/ may import any module; a shared package imports no module; and nothing outside a module imports its inner packages, only its door and its <module>test package"
 
 const sharedGroup = "shared"
 
-var groups = map[string]bool{"platform": true, sharedGroup: true}
+const outboundModule = "platform/outbound"
 
 const (
 	kindTestSupport = iota
 	kindUnusedExport
+	kindCrossModule
+	kindSharedImport
+	kindInner
 )
 
 type violation struct {
@@ -46,6 +49,7 @@ type scan struct {
 	modulePath string
 	root       string
 	violations []violation
+	groups     map[string]bool
 	modules    map[string]bool
 	pkgNames   map[string]string
 	used       map[string]map[string]int
@@ -100,18 +104,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	} else {
 		for _, v := range s.violations {
-			if v.kind == kindUnusedExport && v.flat {
-				say(stdout, "%s:%d:%d: %s is exported by module %s but no production code outside it uses it; move it to the module's test door or unexport it\n", v.file, v.line, v.col, v.pkg, v.module)
-				continue
-			}
-			if v.kind == kindUnusedExport {
-				say(stdout, "%s:%d:%d: %s is exported by module %s but no file outside it uses it; unexport it and let the module's own tests go through the real door\n", v.file, v.line, v.col, v.pkg, v.module)
-				continue
-			}
-			say(stdout, "%s:%d: non-test code imports the test-support package %s; only _test.go files and other test-support packages may\n", v.file, v.line, v.pkg)
+			say(stdout, "%s\n", describe(v))
 		}
 	}
-	say(stdout, "test-support imports from production code and unused root exports: %d\n", len(s.violations))
+	say(stdout, "module imports, test-support imports from production code and unused root exports: %d\n", len(s.violations))
 	if len(s.violations) > 0 {
 		return 1
 	}
@@ -131,7 +127,54 @@ func modulePathOf(root string) (string, error) {
 	return "", fmt.Errorf("no module line in %s", filepath.Join(root, "go.mod"))
 }
 
-func splitModule(rest string) (module, sub string) {
+func describe(v violation) string {
+	switch v.kind {
+	case kindUnusedExport:
+		if v.flat {
+			return fmt.Sprintf("%s:%d:%d: %s is exported by module %s but no production code outside it uses it; move it to the module's test door or unexport it", v.file, v.line, v.col, v.pkg, v.module)
+		}
+		return fmt.Sprintf("%s:%d:%d: %s is exported by module %s but no file outside it uses it; unexport it and let the module's own tests go through the real door", v.file, v.line, v.col, v.pkg, v.module)
+	case kindCrossModule:
+		return fmt.Sprintf("%s:%d: %s imports module %s (%s); a module imports only itself and shared, so adapt its door in internal/app/bridges", v.file, v.line, v.importer, v.module, v.pkg)
+	case kindSharedImport:
+		return fmt.Sprintf("%s:%d: shared package %s imports module %s (%s); a shared package imports no module, so move the code that needs it out of shared", v.file, v.line, v.importer, v.module, v.pkg)
+	case kindInner:
+		return fmt.Sprintf("%s:%d: %s imports %s, an inner package of module %s; only the door %s and %stest are importable from outside", v.file, v.line, v.importer, v.pkg, v.module, v.module, lastSegment(v.module))
+	default:
+		return fmt.Sprintf("%s:%d: non-test code imports the test-support package %s; only _test.go files and other test-support packages may", v.file, v.line, v.pkg)
+	}
+}
+
+func (s *scan) importRule(own, module, sub string) (kind int, bad bool) {
+	if own == module {
+		return 0, false
+	}
+	free := strings.HasPrefix(module, sharedGroup+"/") || module == outboundModule || own == "" || own == appModule
+	switch {
+	case !free && strings.HasPrefix(own, sharedGroup+"/"):
+		return kindSharedImport, true
+	case !free:
+		return kindCrossModule, true
+	case sub != "" && sub != lastSegment(module)+"test":
+		return kindInner, true
+	}
+	return 0, false
+}
+
+func isGroup(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		if e.IsDir() && e.Name() == "internal" || !e.IsDir() && strings.HasSuffix(e.Name(), ".go") {
+			return false
+		}
+	}
+	return true
+}
+
+func splitModule(groups map[string]bool, rest string) (module, sub string) {
 	parts := strings.Split(rest, "/")
 	n := 1
 	if groups[parts[0]] {
@@ -151,23 +194,25 @@ func isTestSupport(dir string) bool {
 	return strings.HasSuffix(lastSegment(dir), "test")
 }
 
-func discoverModules(root string) (map[string]bool, error) {
-	modules := map[string]bool{}
+func discoverModules(root string) (modules, groups map[string]bool, err error) {
+	modules = map[string]bool{}
+	groups = map[string]bool{}
 	top, err := os.ReadDir(filepath.Join(root, "internal"))
 	if err != nil {
-		return nil, fmt.Errorf("read dir: %w", err)
+		return nil, nil, fmt.Errorf("read dir: %w", err)
 	}
 	for _, e := range top {
 		if !e.IsDir() {
 			continue
 		}
-		if !groups[e.Name()] {
+		if !isGroup(filepath.Join(root, "internal", e.Name())) {
 			modules[e.Name()] = true
 			continue
 		}
+		groups[e.Name()] = true
 		members, err := os.ReadDir(filepath.Join(root, "internal", e.Name()))
 		if err != nil {
-			return nil, fmt.Errorf("read dir: %w", err)
+			return nil, nil, fmt.Errorf("read dir: %w", err)
 		}
 		for _, m := range members {
 			if m.IsDir() {
@@ -175,7 +220,7 @@ func discoverModules(root string) (map[string]bool, error) {
 			}
 		}
 	}
-	return modules, nil
+	return modules, groups, nil
 }
 
 func packageName(dir string) string {
@@ -201,11 +246,11 @@ func scanTree(root string) (*scan, error) {
 	if err != nil {
 		return nil, err
 	}
-	modules, err := discoverModules(root)
+	modules, groups, err := discoverModules(root)
 	if err != nil {
 		return nil, err
 	}
-	s := &scan{modulePath: modulePath, root: root, modules: modules, pkgNames: map[string]string{}, used: map[string]map[string]int{}}
+	s := &scan{modulePath: modulePath, root: root, groups: groups, modules: modules, pkgNames: map[string]string{}, used: map[string]map[string]int{}}
 	for m := range modules {
 		s.pkgNames[m] = packageName(filepath.Join(root, "internal", filepath.FromSlash(m)))
 		s.used[m] = map[string]int{}
@@ -252,7 +297,7 @@ func (s *scan) scanFile(file string) error {
 	importer := filepath.ToSlash(rel)
 	ownModule := ""
 	if rest, ok := strings.CutPrefix(importer, "internal/"); ok {
-		ownModule, _ = splitModule(rest)
+		ownModule, _ = splitModule(s.groups, rest)
 	}
 	isTest := strings.HasSuffix(file, "_test.go")
 	prefix := s.modulePath + "/internal/"
@@ -265,11 +310,16 @@ func (s *scan) scanFile(file string) error {
 		if !ok {
 			continue
 		}
-		module, sub := splitModule(rest)
+		module, sub := splitModule(s.groups, rest)
 		if !s.modules[module] {
 			continue
 		}
 		v := violation{file: file, line: fset.Position(imp.Pos()).Line, pkg: target, module: module, importer: importer}
+		if kind, bad := s.importRule(ownModule, module, sub); bad {
+			v.kind = kind
+			s.violations = append(s.violations, v)
+			continue
+		}
 		switch {
 		case isTestSupport(target) && !isTest && !isTestSupport(importer):
 			v.kind = kindTestSupport

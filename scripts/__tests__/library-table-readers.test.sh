@@ -9,7 +9,7 @@ lib=services/go-api/internal/library
 other=services/go-api/internal/search/internal/adapters/persistence
 
 OUT=""; CODE=0
-run() { OUT=$(cd "$repo" && git add -A && bash "$script" 2>&1); CODE=$?; }
+run() { OUT=$(cd "$repo" && git add -A && PATH="$scratch/bin:$PATH" bash "$script" 2>&1); CODE=$?; }
 check() {
   [ "$CODE" = "$1" ] || { echo "FAIL want $1 got $CODE: $2"; sed 's/^/    /' <<<"$OUT"; fail=1; }
 }
@@ -18,14 +18,10 @@ expect_out() {
 }
 
 git init -q "$repo" && git -C "$repo" config user.email t@t && git -C "$repo" config user.name t
-mkdir -p "$repo/$lib" "$repo/$other"
-cat >"$repo/$lib/README.md" <<EOF
-It owns the tables \`playlists\`, \`tracks\`.
-
-## Who reads our tables
-
-- \`$other/reader.go\` reads \`tracks.id\`.
-EOF
+mkdir -p "$repo/$lib" "$repo/$other" "$repo/scripts" "$scratch/bin"
+printf '#!/usr/bin/env bash\ncase "$*" in\n"run ./scripts/lintarch --owned library") printf "playlists\\ntracks\\n" ;;\n*) exit 1 ;;\nesac\n' >"$scratch/bin/go"
+chmod +x "$scratch/bin/go"
+printf '%s/reader.go\ttracks.id\n' "$other" >"$repo/scripts/library-table-readers.tsv"
 printf 'package p\nconst q = `SELECT id FROM tracks`\n' >"$repo/$other/reader.go"
 printf 'package p\nconst q = `SELECT id FROM tracks`\n' >"$repo/$lib/own.go"
 printf 'package p\nconst q = `SELECT id FROM tracks_other`\n' >"$repo/$other/similar.go"
@@ -48,6 +44,11 @@ printf 'package p\n' >"$repo/$other/reader.go"
 run
 check 1 "a listed file that no longer reads fails"
 expect_out "no longer reads a library table"
+
+printf 'package p\nconst q = `SELECT id FROM tracks`\n' >"$repo/$other/reader.go"
+printf '#!/usr/bin/env bash\nexit 1\n' >"$scratch/bin/go"
+run
+check 2 "a lintarch that cannot list the tables is an error, not a pass"
 
 [ "$fail" = 0 ] && echo "library-table-readers: ok"
 exit "$fail"

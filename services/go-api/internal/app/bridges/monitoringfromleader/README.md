@@ -1,1 +1,1 @@
-`monitoringfromleader` implements the monitoring module's leader reader from the leader module, translating types only.
+`monitoringfromleader` serves monitoring's leader reader from `platform/leader`.

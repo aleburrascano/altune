@@ -1,1 +1,1 @@
-`downloadfromsearch` implements the ports acquisition owns from the discovery feature, translating types only, and builds the recording options the acquisition scheduler takes from what discovery can answer.
+`downloadfromsearch` serves download's ports from `search`, and builds the recording options the scheduler takes from what `search` can answer.
