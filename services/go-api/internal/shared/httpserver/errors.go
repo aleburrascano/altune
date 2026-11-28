@@ -94,6 +94,10 @@ func newProblem(r *http.Request, code apierror.Code, detail string) Problem {
 	}
 }
 
+func StatusForCode(code apierror.Code) int {
+	return statusOf(code.Kind())
+}
+
 func statusOf(kind apierror.Kind) int {
 	if status, ok := kindStatus[kind]; ok {
 		return status

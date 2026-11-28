@@ -255,6 +255,31 @@ func TestAssertWireExact_ReportsAChangedValue(t *testing.T) {
 	}
 }
 
+func TestAssertExactFile_ComparesTheWholeFileAtAnyPath(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "spec.json")
+	if err := os.WriteFile(path, []byte("{\n  \"a\": 1\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run := func(body string) *recordingTB {
+		rec := &recordingTB{}
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			jsoncontract.AssertExactFile(rec, path, []byte(body))
+		}()
+		<-done
+		return rec
+	}
+
+	if rec := run(`{"a":1}`); len(rec.errors) != 0 || rec.fatal != "" {
+		t.Fatalf("same content: errors %q fatal %q, want a pass", rec.errors, rec.fatal)
+	}
+	rec := run(`{"a":2}`)
+	if len(rec.errors) != 1 || !strings.Contains(rec.errors[0], "content changed") {
+		t.Fatalf("errors = %q, want one content-changed report", rec.errors)
+	}
+}
+
 func TestAssertWire_UpdateLeavesAFixtureAloneWhenTheShapeStillMatches(t *testing.T) {
 	name := "zz_jsoncontract_update_probe"
 	path := jsoncontract.WirePath(name)

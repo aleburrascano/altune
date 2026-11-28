@@ -8,6 +8,23 @@ import (
 	"github.com/google/uuid"
 )
 
+type libraryPageQuery struct {
+	Sort   string `query:"sort"`
+	Search string `query:"q"`
+	Limit  int    `query:"limit"`
+	Offset int    `query:"offset"`
+}
+
+type featuringQuery struct {
+	Name     string `query:"name"`
+	MBID     string `query:"mbid"`
+	DeezerID int64  `query:"deezer_id"`
+}
+
+type backfillQuery struct {
+	Offset int `query:"offset"`
+}
+
 type resolveAudioURLsRequest struct {
 	TrackIDs []string `json:"track_ids"`
 }

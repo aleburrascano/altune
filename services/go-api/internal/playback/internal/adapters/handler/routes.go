@@ -3,6 +3,8 @@ package handler
 import (
 	"altune/go-api/internal/playback/internal/ports"
 	"altune/go-api/internal/playback/internal/service"
+	"altune/go-api/internal/shared/apierror"
+	"altune/go-api/internal/shared/apispec"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/requestuser"
 	"errors"
@@ -59,11 +61,42 @@ func (rt Routes) LongLived(chi.Router) {}
 
 func (h *QueueHandler) Routes() chi.Router {
 	r := chi.NewRouter()
-	r.With(h.limiter).Put("/queue-state", h.handleSave)
-	r.With(h.limiter).Put("/queue-state/position", h.handleSavePosition)
-	r.With(h.limiter).Get("/queue-state", h.handleGet)
-	r.Delete("/queue-state", h.handleForget)
+	apispec.Put(r.With(h.limiter), "/queue-state", h.handleSave,
+		apispec.Body[saveQueueRequest](), apispec.Status(http.StatusNoContent), writeErrors())
+	apispec.Put(r.With(h.limiter), "/queue-state/position", h.handleSavePosition,
+		apispec.Body[saveQueuePositionRequest](), apispec.Status(http.StatusNoContent), writeErrors())
+	apispec.Get(r.With(h.limiter), "/queue-state", h.handleGet,
+		apispec.Returns[queueStateResponse](http.StatusOK), readErrors())
+	apispec.Delete(r, "/queue-state", h.handleForget,
+		apispec.Status(http.StatusNoContent), apispec.Errors(apierror.CodeInternal, apierror.CodePlaybackUnavailable))
 	return r
+}
+
+func readErrors() apispec.Option {
+	return apispec.Errors(apierror.CodeInternal, apierror.CodePlaybackRateLimited, apierror.CodePlaybackUnavailable)
+}
+
+func writeErrors() apispec.Option {
+	return apispec.Errors(
+		apierror.CodeInternal,
+		apierror.CodeRequestInvalid,
+		apierror.CodeRequestTooLarge,
+		apierror.CodePlaybackRateLimited,
+		apierror.CodePlaybackUnavailable,
+		apierror.CodePlaybackStaleQueueWrite,
+		apierror.CodePlaybackQueuePositionMismatch,
+		apierror.CodePlaybackPositionMsNegative,
+		apierror.CodePlaybackQueueTooLong,
+		apierror.CodePlaybackStringTooLong,
+		apierror.CodePlaybackStringContainsNul,
+		apierror.CodePlaybackCurrentIdxOutOfRange,
+		apierror.CodePlaybackCurrentTrackIDMissing,
+		apierror.CodePlaybackUnknownRepeatMode,
+		apierror.CodePlaybackUnknownSourceKind,
+		apierror.CodePlaybackUnrecognizedSourceID,
+		apierror.CodePlaybackMalformedTrackID,
+		apierror.CodePlaybackNaturalOrderMismatch,
+	)
 }
 
 func (h *QueueHandler) handleSave(w http.ResponseWriter, r *http.Request) {

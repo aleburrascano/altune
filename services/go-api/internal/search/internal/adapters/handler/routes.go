@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"altune/go-api/internal/shared/apispec"
 	"altune/go-api/internal/shared/httpserver"
+	"net/http"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -26,34 +28,39 @@ const maxHistoryBodyBytes = 4 << 10
 
 func (h *DiscoveryHandler) Routes() chi.Router {
 	r := chi.NewRouter()
-	r.With(h.searchLimiter).Get("/search", h.handleSearch)
-	r.With(h.suggestLimiter).Get("/suggest", h.handleSuggest)
-	r.With(h.historyLimiter).Get("/search-history", h.handleSearchHistory)
-	r.With(h.historyLimiter, httpserver.MaxBodySize(maxHistoryBodyBytes)).Post("/search-history", h.handleRecordSearchHistory)
-	r.With(h.historyLimiter).Delete("/search-history", h.handleClearSearchHistory)
-	r.With(h.eventLimiter, httpserver.MaxBodySize(maxEventBodyBytes)).Post("/events", h.handleRecordEvent)
-	r.With(h.favoritesLimiter).Get("/favorites", h.handleListFavorites)
-	r.With(h.favoritesLimiter, httpserver.MaxBodySize(maxFavoriteBodyBytes)).Put("/favorites", h.handleAddFavorite)
-	r.With(h.favoritesLimiter, httpserver.MaxBodySize(maxFavoriteBodyBytes)).Delete("/favorites", h.handleRemoveFavorite)
+	apispec.Get(r.With(h.searchLimiter), "/search", h.handleSearch, apispec.Query[searchQuery](), apispec.Status(http.StatusOK))
+	apispec.Get(r.With(h.suggestLimiter), "/suggest", h.handleSuggest, apispec.Query[suggestQuery](), apispec.Status(http.StatusOK))
+	apispec.Get(r.With(h.historyLimiter), "/search-history", h.handleSearchHistory, apispec.Query[limitQuery](), apispec.Status(http.StatusOK))
+	apispec.Post(r.With(h.historyLimiter, httpserver.MaxBodySize(maxHistoryBodyBytes)), "/search-history", h.handleRecordSearchHistory,
+		apispec.Status(http.StatusNoContent))
+	apispec.Delete(r.With(h.historyLimiter), "/search-history", h.handleClearSearchHistory, apispec.Status(http.StatusNoContent))
+	apispec.Post(r.With(h.eventLimiter, httpserver.MaxBodySize(maxEventBodyBytes)), "/events", h.handleRecordEvent,
+		apispec.Status(http.StatusNoContent))
+	apispec.Get(r.With(h.favoritesLimiter), "/favorites", h.handleListFavorites, apispec.Status(http.StatusOK))
+	apispec.Put(r.With(h.favoritesLimiter, httpserver.MaxBodySize(maxFavoriteBodyBytes)), "/favorites", h.handleAddFavorite,
+		apispec.Status(http.StatusOK))
+	apispec.Delete(r.With(h.favoritesLimiter, httpserver.MaxBodySize(maxFavoriteBodyBytes)), "/favorites", h.handleRemoveFavorite,
+		apispec.Status(http.StatusNoContent))
 	r.Group(h.contentRoutes)
 	return r
 }
 
 func (h *DiscoveryHandler) contentRoutes(r chi.Router) {
 	r.Use(h.contentLimiter)
-	r.Get("/albums/{provider}/{externalId}/tracks", h.handleAlbumTracks)
-	r.Get("/artists/{provider}/{externalId}/content", h.handleArtistContent)
-	r.Get("/artists/{provider}/{externalId}/top-tracks", h.handleArtistTopTracks)
-	r.Get("/artists/{provider}/{externalId}/albums", h.handleArtistAlbums)
-	r.Get("/artists/{provider}/{externalId}/unreleased", h.handleArtistUnreleased)
-	r.Get("/unreleased/search", h.handleUnreleasedSearch)
-	r.Get("/tracks/{provider}/{externalId}/related", h.handleRelatedTracks)
-	r.Get("/enrichment", h.handleEnrichment)
-	r.Get("/enrichment/deezer", h.handleDeezerEnrichment)
-	r.Get("/lyrics", h.handleLyrics)
+	ok := apispec.Status(http.StatusOK)
+	apispec.Get(r, "/albums/{provider}/{externalId}/tracks", h.handleAlbumTracks, apispec.Query[albumTracksQuery](), ok)
+	apispec.Get(r, "/artists/{provider}/{externalId}/content", h.handleArtistContent, apispec.Query[artistContentQuery](), ok)
+	apispec.Get(r, "/artists/{provider}/{externalId}/top-tracks", h.handleArtistTopTracks, apispec.Query[artistListQuery](), ok)
+	apispec.Get(r, "/artists/{provider}/{externalId}/albums", h.handleArtistAlbums, apispec.Query[artistListQuery](), ok)
+	apispec.Get(r, "/artists/{provider}/{externalId}/unreleased", h.handleArtistUnreleased, apispec.Query[artistUnreleasedQuery](), ok)
+	apispec.Get(r, "/unreleased/search", h.handleUnreleasedSearch, apispec.Query[textQuery](), ok)
+	apispec.Get(r, "/tracks/{provider}/{externalId}/related", h.handleRelatedTracks, apispec.Query[limitQuery](), ok)
+	apispec.Get(r, "/enrichment", h.handleEnrichment, apispec.Query[enrichmentQuery](), ok)
+	apispec.Get(r, "/enrichment/deezer", h.handleDeezerEnrichment, apispec.Query[namedEnrichmentQuery](), ok)
+	apispec.Get(r, "/lyrics", h.handleLyrics, apispec.Query[namedEnrichmentQuery](), ok)
 }
 
 func (h *DiscoveryHandler) PublicRoutes(r chi.Router, limit RequestLimit) {
-	r.With(newClientRateLimiter(limit, h.now), httpserver.MaxBodySize(maxAuthFailureBodyBytes)).
-		Post("/public/auth-failures", h.handleAuthFailure)
+	apispec.Post(r.With(newClientRateLimiter(limit, h.now), httpserver.MaxBodySize(maxAuthFailureBodyBytes)),
+		"/public/auth-failures", h.handleAuthFailure, apispec.Status(http.StatusNoContent))
 }

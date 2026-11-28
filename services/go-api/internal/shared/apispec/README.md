@@ -1,0 +1,11 @@
+Contracts: `apispec` owns how a `/v1` route declares what it accepts and returns, and the OpenAPI 3.1 document built from those declarations.
+
+A route is mounted through `Get`, `Post`, `Put`, `Patch`, `Delete` or `Stream` instead of the chi method. The helper mounts the handler and records the operation. Options say what the operation carries: `Body[T]()`, `Query[T]()`, `Returns[T](status)`, `Status(status)` for a response with no body schema (204, or a body no DTO describes yet), and `Errors(codes...)`. Path parameters come from the pattern. A body type marks a field required with `required:"true"`, because the server accepts a request that leaves a field out; a response type needs no tag, since every field without `omitempty` is always sent. `Deprecated()` joins this list with the first route it marks, because `lintdoors --exports` fails an exported name no production code uses.
+
+`Build(router)` walks the router with `chi.Walk` and returns the document. It fails on any `/v1` route not mounted through a helper, and it ignores every other route. `internal/app` writes it to `services/go-api/openapi.json` (`TestWire_OpenAPISpec`; regenerate with `scripts/update-wire-contracts.sh`).
+
+- Schemas come from `github.com/swaggest/jsonschema-go`. A response or body type is a struct whose exported fields all carry a `json` tag; a query type is a struct whose fields all carry a `query` tag. A field is required unless it has `omitempty` or `omitzero`. A nil-able slice is `T[]`, never `T[] | null`, so a mapper must never let a nil slice reach the wire.
+- A named string type with a `const` block in its package gets an `enum` of those values in declared order, read with `go/packages`.
+- Errors are one `Problem` schema whose `code` enum is `apierror.Catalog()`. Each response status of an operation narrows `code` to the codes `Errors` lists for that status.
+- `Build` fails and names the type or field for an unsupported Go kind (interface, chan, func), an unknown struct tag key, an unknown json option, an untagged field, a type with a custom `MarshalJSON` and no `JSONSchema` method, and two types that would share one schema name.
+- `apispectest` checks a JSON body against a schema of the document.

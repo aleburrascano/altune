@@ -4,6 +4,65 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 )
 
+type searchQuery struct {
+	Q           string `query:"q" required:"true"`
+	Limit       int    `query:"limit"`
+	Offset      int    `query:"offset"`
+	Kinds       string `query:"kinds"`
+	SaveHistory string `query:"save_history"`
+	SearchID    string `query:"search_id"`
+}
+
+type suggestQuery struct {
+	Q     string `query:"q" required:"true"`
+	Limit int    `query:"limit"`
+}
+
+type limitQuery struct {
+	Limit int `query:"limit"`
+}
+
+type textQuery struct {
+	Q string `query:"q"`
+}
+
+type albumTracksQuery struct {
+	Limit  int    `query:"limit"`
+	Title  string `query:"title"`
+	Artist string `query:"artist"`
+	MBID   string `query:"mbid"`
+	IDs    string `query:"ids"`
+}
+
+type artistContentQuery struct {
+	IDs         string `query:"ids"`
+	TracksLimit int    `query:"tracks_limit"`
+	AlbumsLimit int    `query:"albums_limit"`
+}
+
+type artistListQuery struct {
+	Limit int    `query:"limit"`
+	IDs   string `query:"ids"`
+}
+
+type artistUnreleasedQuery struct {
+	Name string `query:"name"`
+	IDs  string `query:"ids"`
+}
+
+type enrichmentQuery struct {
+	Kind     string `query:"kind" required:"true"`
+	Title    string `query:"title"`
+	Subtitle string `query:"subtitle"`
+	MBID     string `query:"mbid"`
+}
+
+type namedEnrichmentQuery struct {
+	Kind     string `query:"kind" required:"true"`
+	Title    string `query:"title" required:"true"`
+	Subtitle string `query:"subtitle"`
+}
+
 type SearchResultDTO struct {
 	Kind            string         `json:"kind"`
 	Title           string         `json:"title"`

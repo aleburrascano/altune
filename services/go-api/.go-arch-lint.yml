@@ -15,6 +15,7 @@ components:
   playback: { in: playback/** }
   search: { in: search/** }
   shared_apierror: { in: shared/apierror/** }
+  shared_apispec: { in: shared/apispec/** }
   shared_background: { in: shared/background/** }
   shared_resilience: { in: shared/resilience/** }
   shared_childprocess: { in: shared/childprocess/** }
@@ -40,6 +41,7 @@ components:
 commonComponents:
   - platform_outbound
   - shared_apierror
+  - shared_apispec
   - shared_background
   - shared_resilience
   - shared_childprocess
@@ -75,6 +77,7 @@ deps:
   playback: { anyVendorDeps: true, mayDependOn: [playback] }
   search: { anyVendorDeps: true, mayDependOn: [search] }
   shared_apierror: { anyVendorDeps: true, mayDependOn: [] }
+  shared_apispec: { anyVendorDeps: true, mayDependOn: [] }
   shared_background: { anyVendorDeps: true, mayDependOn: [] }
   shared_resilience: { anyVendorDeps: true, mayDependOn: [] }
   shared_childprocess: { anyVendorDeps: true, mayDependOn: [] }

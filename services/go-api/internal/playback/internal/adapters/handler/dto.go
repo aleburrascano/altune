@@ -7,14 +7,14 @@ import (
 )
 
 type saveQueueRequest struct {
-	TrackIds     []string        `json:"track_ids"`
-	CurrentIdx   int             `json:"current_index"`
-	PositionMs   int64           `json:"position_ms"`
-	Shuffled     bool            `json:"shuffled"`
-	RepeatMode   string          `json:"repeat_mode"`
-	SourceId     string          `json:"source_id"`
-	Source       *queueSourceDTO `json:"source"`
-	NaturalOrder []string        `json:"natural_order"`
+	TrackIds     []string            `json:"track_ids"`
+	CurrentIdx   int                 `json:"current_index"`
+	PositionMs   int64               `json:"position_ms"`
+	Shuffled     bool                `json:"shuffled"`
+	RepeatMode   string              `json:"repeat_mode"`
+	SourceId     string              `json:"source_id"`
+	Source       *queueSourceRequest `json:"source"`
+	NaturalOrder []string            `json:"natural_order"`
 }
 
 type saveQueuePositionRequest struct {
@@ -23,11 +23,26 @@ type saveQueuePositionRequest struct {
 	PositionMs     int64  `json:"position_ms"`
 }
 
+type queueSourceKind string
+
+const (
+	queueSourceKindLibrary  queueSourceKind = domain.SourceKindLibrary
+	queueSourceKindPlaylist queueSourceKind = domain.SourceKindPlaylist
+	queueSourceKindSearch   queueSourceKind = domain.SourceKindSearch
+)
+
+type queueSourceRequest struct {
+	Kind       queueSourceKind `json:"kind"`
+	PlaylistId string          `json:"playlist_id"`
+	Name       string          `json:"name"`
+	Query      string          `json:"query"`
+}
+
 type queueSourceDTO struct {
-	Kind       string `json:"kind"`
-	PlaylistId string `json:"playlist_id,omitempty"`
-	Name       string `json:"name,omitempty"`
-	Query      string `json:"query,omitempty"`
+	Kind       queueSourceKind `json:"kind"`
+	PlaylistId string          `json:"playlist_id,omitempty"`
+	Name       string          `json:"name,omitempty"`
+	Query      string          `json:"query,omitempty"`
 }
 
 type queueStateResponse struct {
@@ -55,14 +70,14 @@ type currentTrackResponse struct {
 func toResponse(view *service.ResumeView) queueStateResponse {
 	state := view.State
 	resp := queueStateResponse{
-		TrackIds:     state.TrackIds,
+		TrackIds:     nonNil(state.TrackIds),
 		CurrentIdx:   state.CurrentIdx,
 		PositionMs:   state.PositionMs,
 		Shuffled:     state.Shuffled,
 		RepeatMode:   state.RepeatMode.String(),
 		SourceId:     state.SourceId,
 		Source:       sourceToDTO(domain.ParseQueueSource(state.SourceId)),
-		NaturalOrder: state.NaturalOrder,
+		NaturalOrder: nonNil(state.NaturalOrder),
 
 		CurrentTrackUnavailable: view.CurrentTrackUnavailable,
 	}
@@ -70,6 +85,13 @@ func toResponse(view *service.ResumeView) queueStateResponse {
 		resp.CurrentTrack = toCurrentTrackResponse(c)
 	}
 	return resp
+}
+
+func nonNil(values []string) []string {
+	if values == nil {
+		return []string{}
+	}
+	return values
 }
 
 func toCurrentTrackResponse(c *ports.NowPlayingTrack) *currentTrackResponse {
@@ -83,12 +105,12 @@ func toCurrentTrackResponse(c *ports.NowPlayingTrack) *currentTrackResponse {
 	}
 }
 
-func sourceFromDTO(dto *queueSourceDTO) domain.QueueSource {
+func sourceFromDTO(dto *queueSourceRequest) domain.QueueSource {
 	if dto == nil {
 		return domain.QueueSource{}
 	}
 	return domain.QueueSource{
-		Kind:       dto.Kind,
+		Kind:       string(dto.Kind),
 		PlaylistId: dto.PlaylistId,
 		Name:       dto.Name,
 		Query:      dto.Query,
@@ -100,7 +122,7 @@ func sourceToDTO(source domain.QueueSource) *queueSourceDTO {
 		return nil
 	}
 	return &queueSourceDTO{
-		Kind:       source.Kind,
+		Kind:       queueSourceKind(source.Kind),
 		PlaylistId: source.PlaylistId,
 		Name:       source.Name,
 		Query:      source.Query,
