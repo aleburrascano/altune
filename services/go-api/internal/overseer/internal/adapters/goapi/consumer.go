@@ -44,14 +44,6 @@ func WithConsumerHTTPClient(h *http.Client) ConsumerOption {
 	}
 }
 
-func WithEventBuffer(n int) ConsumerOption {
-	return func(c *Consumer) {
-		if n > 0 {
-			c.bufSize = n
-		}
-	}
-}
-
 func WithStreamPath(p string) ConsumerOption {
 	return func(c *Consumer) {
 		if strings.TrimSpace(p) != "" {

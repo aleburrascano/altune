@@ -103,14 +103,6 @@ func WithLogsHTTPClient(h *http.Client) LogsConsumerOption {
 	}
 }
 
-func WithLogsBuffer(n int) LogsConsumerOption {
-	return func(c *LogsConsumer) {
-		if n > 0 {
-			c.bufSize = n
-		}
-	}
-}
-
 func WithLogsStreamPath(p string) LogsConsumerOption {
 	return func(c *LogsConsumer) {
 		if strings.TrimSpace(p) != "" {

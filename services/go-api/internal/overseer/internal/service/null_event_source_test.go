@@ -1,4 +1,4 @@
-package goapi_test
+package service_test
 
 import (
 	"altune/go-api/internal/overseer/internal/domain"

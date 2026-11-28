@@ -2,6 +2,7 @@ package contracttest_test
 
 import (
 	"altune/go-api/internal/overseer/internal/domain"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"sync"
 	"testing"
@@ -40,7 +41,7 @@ func (r *recordingSeries) seriesNames(bucket string) map[string]bool {
 	return names
 }
 
-func runBucketOnce(b domain.Bucket) (cleanCollect bool) {
+func runBucketOnce(b domain.Bucket, wrote func() bool) (cleanCollect bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
 	b.Start(ctx)
@@ -51,6 +52,7 @@ func runBucketOnce(b domain.Bucket) (cleanCollect bool) {
 		}
 		b.Store(context.Background(), signals)
 	}
+	timingtest.Within(150*time.Millisecond, wrote)
 	cancel()
 	b.Wait()
 	return cleanCollect
@@ -77,7 +79,7 @@ func TestRealBucketsWriteUnderTheirDeclaredKeySeries(t *testing.T) {
 			series := &recordingSeries{}
 			b.UseSeries(series)
 
-			cleanCollect := runBucketOnce(b)
+			cleanCollect := runBucketOnce(b, func() bool { return series.seriesNames(id)[name] })
 
 			names := series.seriesNames(id)
 			if names[name] {

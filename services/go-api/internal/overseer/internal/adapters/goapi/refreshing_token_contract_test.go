@@ -89,6 +89,7 @@ type rtsStub struct {
 	clock     *rtsFakeClock
 	lifetime  time.Duration
 	calls     atomic.Int64
+	arrived   atomic.Int64
 	release   chan struct{}
 	mu        sync.Mutex
 	gotAPIKey []string
@@ -99,6 +100,7 @@ type rtsStub struct {
 }
 
 func (s *rtsStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s.arrived.Add(1)
 	if s.release != nil {
 		<-s.release
 	}
@@ -245,7 +247,7 @@ func TestRefreshingSingleFlightUnderConcurrency(t *testing.T) {
 		}(i)
 	}
 	close(start)
-	timingtest.Until(t, 5*time.Second, "one exchange in flight", func() bool { return stub.calls.Load() >= 1 })
+	timingtest.Until(t, 5*time.Second, "one exchange in flight", func() bool { return stub.arrived.Load() >= 1 })
 	for range 200 {
 		runtime.Gosched()
 	}

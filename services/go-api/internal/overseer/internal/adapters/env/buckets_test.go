@@ -42,12 +42,6 @@ func (l *tickerLog) newTicker(d time.Duration) (<-chan time.Time, func()) {
 	return clock.NewTicker(d)
 }
 
-func (l *tickerLog) all() []time.Duration {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return slices.Clone(l.intervals)
-}
-
 func (l *tickerLog) requested(d time.Duration) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -238,9 +232,7 @@ func TestAnUnsetReliabilityPollIntervalKeepsTheDefaultCadence(t *testing.T) {
 	started(t, b)
 	waitFor(t, "the first probe", func() bool { return srv.hits.Load() == 1 })
 
-	if !tickers.requested(30 * time.Second) {
-		t.Fatalf("with no OVERSEER_RELIABILITY_POLL_INTERVAL the poller asked for tickers of %v, want the 30s default", tickers.all())
-	}
+	waitFor(t, "the 30s default ticker", func() bool { return tickers.requested(30 * time.Second) })
 	if strings.Contains(logs.String(), "OVERSEER_RELIABILITY_POLL_INTERVAL") {
 		t.Fatalf("an unset interval logged %s, want no warning", logs.String())
 	}
@@ -474,9 +466,7 @@ func TestAnInvalidSecurityIntervalWarnsAndRunsHourly(t *testing.T) {
 				t.Fatalf("warnings = %v, want one naming value %q", got, raw)
 			}
 			waitForSelfTestPass(t, b)
-			if !tickers.requested(time.Hour) {
-				t.Fatalf("security asked for tickers of %v, want the hourly default", tickers.all())
-			}
+			waitFor(t, "the hourly default ticker", func() bool { return tickers.requested(time.Hour) })
 		})
 	}
 }

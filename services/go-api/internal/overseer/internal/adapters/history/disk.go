@@ -114,14 +114,6 @@ func WithCap(rows int) Option {
 	}
 }
 
-func WithRetention(age time.Duration) Option {
-	return func(d *Disk) {
-		if age > 0 {
-			d.retention = age
-		}
-	}
-}
-
 func WithSchemaTimeout(timeout time.Duration) Option {
 	return func(d *Disk) {
 		if timeout > 0 {

@@ -56,14 +56,6 @@ type Client struct {
 
 type Option func(*Client)
 
-func WithHTTPClient(h *http.Client) Option {
-	return func(c *Client) {
-		if h != nil {
-			c.http = h
-		}
-	}
-}
-
 func WithTimeout(d time.Duration) Option {
 	return func(c *Client) {
 		if d > 0 {
