@@ -30,9 +30,25 @@ const (
 	sectionNames   = "Rule 20: package names are one plain word"
 	sectionReadme  = "Rule 21: every module README opens with its one job"
 	sectionApp     = "Rule 23: app is the composition root and nothing else"
+	sectionShared  = "Rule 24: shared holds three kinds of package"
 )
 
-var allSections = []string{sectionRoot, sectionDoor, sectionCore, sectionLayers, sectionFileMap, sectionSetters, sectionGlobals, sectionNames, sectionReadme, sectionApp}
+const (
+	maxModuleReadmeLines = 15
+	maxRootReadmeLines   = 60
+)
+
+var allSections = []string{sectionRoot, sectionDoor, sectionCore, sectionLayers, sectionFileMap, sectionSetters, sectionGlobals, sectionNames, sectionReadme, sectionApp, sectionShared}
+
+var sharedKind = regexp.MustCompile(`^(Infrastructure|Shared kernel|Contracts)( \([a-z ]+\))?: `)
+
+var (
+	bridgeName       = regexp.MustCompile("`([a-z]+from[a-z]+)`")
+	bridgePath       = regexp.MustCompile(`\bapp/bridges/([a-z][a-z0-9]*)`)
+	internalPath     = regexp.MustCompile(`(?:services/go-api/)?\binternal/([a-z][a-z0-9_]*)`)
+	moduleBeforeWord = regexp.MustCompile("`([a-z][a-z0-9]*)` (?:modules?|features?)\\b")
+	moduleAfterWord  = regexp.MustCompile("\\b(?:modules?|features?) `([a-z][a-z0-9]*)`")
+)
 
 var appFiles = map[string]bool{
 	"app.go": true, "config.go": true, "jobs.go": true, "shutdown.go": true, "server.go": true,
@@ -71,6 +87,8 @@ func (v shapeViolation) String() string {
 type shapeScan struct {
 	root       string
 	modulePath string
+	modules    map[string]bool
+	groups     map[string]bool
 	found      []shapeViolation
 }
 
@@ -83,24 +101,35 @@ func checkShape(root string) ([]shapeViolation, error) {
 	if err != nil {
 		return nil, err
 	}
-	modules, err := discoverModules(root)
+	modules, groups, err := discoverModules(root)
 	if err != nil {
 		return nil, err
 	}
 	names := make([]string, 0, len(modules))
+	shared := make([]string, 0, len(modules))
 	for m := range modules {
-		if m != appModule && !strings.HasPrefix(m, sharedGroup+"/") {
+		switch {
+		case strings.HasPrefix(m, sharedGroup+"/"):
+			shared = append(shared, m)
+		case m != appModule:
 			names = append(names, m)
 		}
 	}
 	sort.Strings(names)
-	s := &shapeScan{root: root, modulePath: modulePath}
+	sort.Strings(shared)
+	s := &shapeScan{root: root, modulePath: modulePath, modules: modules, groups: groups}
 	for _, m := range names {
 		if err := s.checkModule(m); err != nil {
 			return nil, err
 		}
 	}
+	for _, m := range shared {
+		s.checkSharedKind(m)
+	}
 	if err := s.checkApp(); err != nil {
+		return nil, err
+	}
+	if err := s.checkReadmes(); err != nil {
 		return nil, err
 	}
 	if err := s.checkPackageNames(); err != nil {
@@ -338,6 +367,125 @@ func (s *shapeScan) checkReadme(dir, name string) {
 	first = strings.TrimSpace(first)
 	if !isSentence(first) {
 		s.add(path, 1, sectionReadme, "line 1 is not a sentence stating the module's one job (%q)", first)
+	}
+}
+
+func (s *shapeScan) checkSharedKind(module string) {
+	path := filepath.Join(s.root, "internal", filepath.FromSlash(module), "README.md")
+	body, err := os.ReadFile(path)
+	if err != nil {
+		s.add(path, 0, sectionShared, "shared package %s has no README.md", module)
+		return
+	}
+	first, _, _ := strings.Cut(string(body), "\n")
+	if !sharedKind.MatchString(first) {
+		s.add(path, 1, sectionShared, "line 1 does not open with the package's kind, one of Infrastructure, Shared kernel or Contracts, then a colon (%q)", first)
+	}
+}
+
+func lineCount(body string) int {
+	return strings.Count(strings.TrimRight(body, "\n"), "\n") + 1
+}
+
+func (s *shapeScan) checkReadmes() error {
+	err := filepath.WalkDir(s.root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			switch d.Name() {
+			case "vendor", "testdata", "node_modules", ".git":
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.Name() != "README.md" {
+			return nil
+		}
+		body, err := os.ReadFile(p)
+		if err != nil {
+			return fmt.Errorf("read file: %w", err)
+		}
+		s.checkReadmeSize(p, string(body))
+		s.checkReadmeNames(p, string(body))
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("walk dir: %w", err)
+	}
+	return nil
+}
+
+func (s *shapeScan) checkReadmeSize(path, body string) {
+	limit := maxModuleReadmeLines
+	if filepath.Clean(path) == filepath.Join(filepath.Clean(s.root), "README.md") {
+		limit = maxRootReadmeLines
+	}
+	if n := lineCount(body); n > limit {
+		s.add(path, 0, sectionReadme, "README has %d lines, over the limit of %d; keep line 1 and the rules only this module has, and move a rule every module has to services/go-api/README.md", n, limit)
+	}
+}
+
+func (s *shapeScan) leafNames() map[string]bool {
+	leaves := map[string]bool{"cmd": true}
+	for g := range s.groups {
+		leaves[g] = true
+	}
+	for m := range s.modules {
+		leaves[lastSegment(m)] = true
+	}
+	return leaves
+}
+
+func (s *shapeScan) groupPath() *regexp.Regexp {
+	names := make([]string, 0, len(s.groups))
+	for g := range s.groups {
+		names = append(names, regexp.QuoteMeta(g))
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	sort.Strings(names)
+	return regexp.MustCompile(`\b(` + strings.Join(names, "|") + `)/([a-z][a-z0-9_]*)`)
+}
+
+func (s *shapeScan) checkReadmeNames(path, body string) {
+	dir := filepath.Dir(path)
+	leaves := s.leafNames()
+	groupPath := s.groupPath()
+	for i, line := range strings.Split(body, "\n") {
+		var missing []string
+		if groupPath != nil {
+			for _, m := range groupPath.FindAllStringSubmatch(line, -1) {
+				if !isDir(filepath.Join(s.root, "internal", m[1], m[2])) {
+					missing = append(missing, m[1]+"/"+m[2])
+				}
+			}
+		}
+		for _, m := range internalPath.FindAllStringSubmatch(line, -1) {
+			name := m[1]
+			if s.groups[name] || layerDirs[name] || name == "internal" || isDir(filepath.Join(s.root, "internal", name)) || isDir(filepath.Join(dir, "internal", name)) {
+				continue
+			}
+			missing = append(missing, "internal/"+name)
+		}
+		for _, re := range []*regexp.Regexp{bridgePath, bridgeName} {
+			for _, m := range re.FindAllStringSubmatch(line, -1) {
+				if !isDir(filepath.Join(s.root, "internal", appModule, "bridges", m[1])) {
+					missing = append(missing, "app/bridges/"+m[1])
+				}
+			}
+		}
+		for _, re := range []*regexp.Regexp{moduleBeforeWord, moduleAfterWord} {
+			for _, m := range re.FindAllStringSubmatch(line, -1) {
+				if !leaves[m[1]] {
+					missing = append(missing, m[1])
+				}
+			}
+		}
+		for _, name := range missing {
+			s.add(path, i+1, sectionReadme, "names %q as a module folder, but no such folder exists; name a module that is there, or drop the name", name)
+		}
 	}
 }
 

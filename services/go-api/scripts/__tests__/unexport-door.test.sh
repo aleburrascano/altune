@@ -16,13 +16,13 @@ assert() {
   fi
 }
 
-mkdir -p "$work/api/scripts" "$work/api/internal/lib" "$work/api/internal/other" "$work/api/internal/shared/clock" "$work/bin"
+mkdir -p "$work/api/scripts" "$work/api/internal/lib" "$work/api/internal/app" "$work/api/internal/shared/clock" "$work/bin"
 printf 'package clock\n' >"$work/api/internal/shared/clock/c.go"
 cp -r "$here/lintdoors" "$work/api/scripts/lintdoors"
 cp "$here/unexport-door.sh" "$work/api/scripts/unexport-door.sh"
 printf 'module example/api\n\ngo 1.26\n' >"$work/api/go.mod"
 printf 'package lib\n\nfunc Open() {}\n\nfunc HTTPClient() {}\n\nfunc New() {}\n\nfunc Used() {}\n' >"$work/api/internal/lib/lib.go"
-printf 'package other\n\nimport "example/api/internal/lib"\n\nvar _ = lib.Used\n' >"$work/api/internal/other/o.go"
+printf 'package app\n\nimport "example/api/internal/lib"\n\nvar _ = lib.Used\n' >"$work/api/internal/app/app.go"
 
 cat >"$work/bin/gopls" <<'S'
 #!/usr/bin/env bash

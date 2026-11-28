@@ -13,6 +13,7 @@ func shapeTree(t *testing.T) string {
 	writeFile(t, dir, "go.mod", "module example/api\n\ngo 1.26\n")
 	writeFile(t, dir, "internal/app/app.go", "package app\n")
 	writeFile(t, dir, "internal/shared/clock/clock.go", "package clock\n")
+	writeFile(t, dir, "internal/shared/clock/README.md", "Infrastructure: `clock` owns how code reads the time.\n")
 	writeFile(t, dir, "internal/lib/lib.go", "package lib\n\nfunc New() {}\n")
 	writeFile(t, dir, "internal/lib/README.md", "`lib` owns the one thing it does for its callers.\n\n## Must not\n")
 	writeFile(t, dir, "internal/lib/CLAUDE.md", "@README.md\n")
@@ -292,6 +293,56 @@ func TestShapeRefusesWhatTheTemplateForbids(t *testing.T) {
 		"rule 21: line 1 is too short to say a job": {
 			sectionReadme, func(t *testing.T, dir string) { writeFile(t, dir, "internal/lib/README.md", "Library.\n") },
 			"line 1 is not a sentence",
+		},
+		"rule 21: a module README over 15 lines": {
+			sectionReadme, func(t *testing.T, dir string) {
+				writeFile(t, dir, "internal/lib/README.md", "`lib` owns the one thing it does for its callers.\n"+strings.Repeat("a rule\n", 15))
+			},
+			"README has 16 lines, over the limit of 15",
+		},
+		"rule 21: a shared README over 15 lines": {
+			sectionReadme, func(t *testing.T, dir string) {
+				writeFile(t, dir, "internal/shared/clock/README.md", "Infrastructure: `clock` owns how code reads the time.\n"+strings.Repeat("a rule\n", 15))
+			},
+			"README has 16 lines, over the limit of 15",
+		},
+		"rule 21: the go-api README over 60 lines": {
+			sectionReadme, func(t *testing.T, dir string) { writeFile(t, dir, "README.md", strings.Repeat("a rule\n", 61)) },
+			"README has 61 lines, over the limit of 60",
+		},
+		"rule 21: a path to a platform module that is gone": {
+			sectionReadme, func(t *testing.T, dir string) {
+				writeFile(t, dir, "internal/lib/README.md", "`lib` owns the one thing it does for its callers.\n\n- Import `platform/gone`.\n")
+			},
+			`names "platform/gone" as a module folder`,
+		},
+		"rule 21: a path to a top-level folder that is gone": {
+			sectionReadme, func(t *testing.T, dir string) {
+				writeFile(t, dir, "internal/lib/README.md", "`lib` owns the one thing it does for its callers.\n\nSee services/go-api/internal/catalog/README.md.\n")
+			},
+			`names "internal/catalog" as a module folder`,
+		},
+		"rule 21: a module named next to the word module": {
+			sectionReadme, func(t *testing.T, dir string) {
+				writeFile(t, dir, "internal/lib/README.md", "`lib` owns the one thing it does for its callers.\n\nServes the `acquisition` module.\n")
+			},
+			`names "acquisition" as a module folder`,
+		},
+		"rule 21: a bridge that is gone": {
+			sectionReadme, func(t *testing.T, dir string) {
+				writeFile(t, dir, "internal/lib/README.md", "`lib` owns the one thing it does for its callers.\n\nIt is served by `libfromgone`.\n")
+			},
+			`names "app/bridges/libfromgone" as a module folder`,
+		},
+		"rule 24: a shared package with no README": {
+			sectionShared, func(t *testing.T, dir string) { removeAll(t, dir, "internal/shared/clock/README.md") },
+			"shared package shared/clock has no README.md",
+		},
+		"rule 24: a shared README that opens with no kind": {
+			sectionShared, func(t *testing.T, dir string) {
+				writeFile(t, dir, "internal/shared/clock/README.md", "`clock` owns how code reads the time.\n")
+			},
+			"line 1 does not open with the package's kind",
 		},
 	}
 	for name, tc := range cases {

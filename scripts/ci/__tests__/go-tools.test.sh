@@ -54,8 +54,8 @@ t() {
 }
 count() { grep -c -- "$1" "$work/log" || true; }
 
-t 0 "a clean run installs all three tools" "" STUB_CURL_FAILS=0
-[ "$(count '^go install')" = 2 ] || { echo "FAIL a clean run did not run both go installs: $(cat "$work/log")"; fail=1; }
+t 0 "a clean run installs both tools" "" STUB_CURL_FAILS=0
+[ "$(count '^go install')" = 1 ] || { echo "FAIL a clean run did not run the go install: $(cat "$work/log")"; fail=1; }
 [ "$(count '^sleep')" = 0 ] || { echo "FAIL a clean run slept: $(cat "$work/log")"; fail=1; }
 
 t 0 "an install that fails twice then succeeds passes" "attempt 2 of 4" STUB_CURL_FAILS=2 STUB_GO_FAILS=2

@@ -1,1 +1,1 @@
-`monitoringfromlibrary` implements the monitoring module's live snapshot reader for the catalog counters from the library feature.
+`monitoringfromlibrary` serves monitoring's live snapshot reader for the library counters from `library`.

@@ -2,6 +2,8 @@ module altune/go-api
 
 go 1.26.11
 
+tool github.com/quasilyte/go-ruleguard/dsl
+
 require (
 	github.com/alicebob/miniredis/v2 v2.39.0
 	github.com/bogem/id3v2/v2 v2.1.4
@@ -17,7 +19,6 @@ require (
 	github.com/mozillazg/go-unidecode v0.2.0
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/pganalyze/pg_query_go/v6 v6.2.2
-	github.com/quasilyte/go-ruleguard/dsl v0.3.23
 	github.com/redis/go-redis/v9 v9.22.0
 	github.com/swaggest/jsonschema-go v0.3.79
 	github.com/tdewolff/parse/v2 v2.8.16
@@ -41,6 +42,7 @@ require (
 )
 
 require (
+	github.com/quasilyte/go-ruleguard/dsl v0.3.23 // indirect
 	github.com/swaggest/refl v1.4.0 // indirect
 	github.com/yuin/gopher-lua v1.1.1 // indirect
 	golang.org/x/mod v0.41.0 // indirect

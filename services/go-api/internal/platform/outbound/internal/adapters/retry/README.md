@@ -1,3 +1,6 @@
-`retry` owns when an outbound request is tried again and how long it waits first, and it paces every attempt through `pacing`, so no retry transport can skip a provider's rate limit.
+`retry` owns when an outbound request is tried again and how long it waits first.
 
-Only a request that is safe to send twice is retried: GET, HEAD, OPTIONS, TRACE, PUT and DELETE, or any request whose context went through `resilience.MarkRetrySafe`. Every other request is sent once, so a retry can never send an email or a webhook twice. Mark a POST only when it is a read, such as a search or lookup.
+## Must not
+
+- Retry a request that is unsafe to send twice (anything but GET, HEAD, OPTIONS, TRACE, PUT, DELETE or a context marked with `resilience.MarkRetrySafe`), or a retry could send an email or a webhook twice.
+- Skip `pacing` on an attempt, or a retry could break a provider's rate limit.

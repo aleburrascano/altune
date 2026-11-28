@@ -34,14 +34,14 @@ func newTree(t *testing.T) string {
 	writeFile(t, dir, "internal/lib/second_door.go", "package lib\n")
 	writeFile(t, dir, "internal/lib/service/track/track.go", "package track\n")
 	writeFile(t, dir, "internal/lib/internal/core/core.go", "package core\n")
-	writeFile(t, dir, "internal/other/other.go", "package other\n")
+	writeFile(t, dir, "internal/app/app.go", "package app\n")
 	return dir
 }
 
 func TestSummaryListsEachModulesDoorAndHowMuchOfItIsUsed(t *testing.T) {
 	dir := newTree(t)
 	writeFile(t, dir, "internal/platform/clock/clock.go", "package clock\n\nfunc Now() {}\n")
-	writeFile(t, dir, "internal/platform/ids/ids.go", "package ids\n\nimport _ \"example/api/internal/platform/clock\"\n")
+	writeFile(t, dir, "internal/platform/ids/ids.go", "package ids\n")
 
 	code, out, _ := lint(t, "--summary", dir)
 
@@ -52,7 +52,7 @@ func TestSummaryListsEachModulesDoorAndHowMuchOfItIsUsed(t *testing.T) {
 		"lib: 3 exported at the root, 0 used outside by production code, 0 used outside only by tests, 3 unused outside; 0 production imports of test support",
 		"platform/clock: 1 exported at the root",
 		"platform/ids: 0 exported at the root",
-		"other: 0 exported at the root",
+		"app: 0 exported at the root",
 	} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("summary missing %q:\n%s", want, out)
@@ -68,16 +68,16 @@ func TestTheTestDoorIsOnlyForTestFiles(t *testing.T) {
 		name, body string
 		want       int
 	}{
-		"another module's test file":             {"internal/other/o_test.go", "package other\n\nimport _ \"example/api/internal/lib/libtest\"\n", 0},
-		"another module's production":            {"internal/other/o.go", "package other\n\nimport _ \"example/api/internal/lib/libtest\"\n", 1},
+		"app's test file":                        {"internal/app/o_test.go", "package app\n\nimport _ \"example/api/internal/lib/libtest\"\n", 0},
+		"app's production":                       {"internal/app/o.go", "package app\n\nimport _ \"example/api/internal/lib/libtest\"\n", 1},
 		"its own production code":                {"internal/lib/l2.go", "package lib\n\nimport _ \"example/api/internal/lib/libtest\"\n", 1},
 		"its own test file":                      {"internal/lib/l2_test.go", "package lib\n\nimport _ \"example/api/internal/lib/libtest\"\n", 0},
-		"a test-prefixed module in product":      {"internal/other/o.go", "package other\n\nimport _ \"example/api/internal/shared/testdb\"\n", 0},
+		"a test-prefixed module in product":      {"internal/app/o.go", "package app\n\nimport _ \"example/api/internal/shared/testdb\"\n", 0},
 		"a nested test package in a test":        {"internal/lib/l2_test.go", "package lib\n\nimport _ \"example/api/internal/lib/internal/adapters/contracttest\"\n", 0},
 		"a nested test package in product":       {"internal/lib/l2.go", "package lib\n\nimport _ \"example/api/internal/lib/internal/adapters/contracttest\"\n", 1},
 		"a nested one from another test package": {"internal/lib/libtest/t2.go", "package libtest\n\nimport _ \"example/api/internal/lib/internal/adapters/contracttest\"\n", 0},
-		"a test-suffixed module in a test":       {"internal/other/o_test.go", "package other\n\nimport _ \"example/api/internal/shared/slowclienttest\"\n", 0},
-		"a test-suffixed module in product":      {"internal/other/o.go", "package other\n\nimport _ \"example/api/internal/shared/slowclienttest\"\n", 1},
+		"a test-suffixed module in a test":       {"internal/app/o_test.go", "package app\n\nimport _ \"example/api/internal/shared/slowclienttest\"\n", 0},
+		"a test-suffixed module in product":      {"internal/app/o.go", "package app\n\nimport _ \"example/api/internal/shared/slowclienttest\"\n", 1},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -97,10 +97,88 @@ func TestTheTestDoorIsOnlyForTestFiles(t *testing.T) {
 	}
 }
 
+func importTree(t *testing.T) string {
+	t.Helper()
+	dir := newTree(t)
+	writeFile(t, dir, "internal/search/search.go", "package search\n")
+	writeFile(t, dir, "internal/search/internal/domain/d.go", "package domain\n")
+	writeFile(t, dir, "internal/platform/auth/auth.go", "package auth\n")
+	writeFile(t, dir, "internal/platform/leader/leader.go", "package leader\n")
+	writeFile(t, dir, "internal/platform/outbound/outbound.go", "package outbound\n")
+	writeFile(t, dir, "internal/platform/outbound/internal/egress/e.go", "package egress\n")
+	writeFile(t, dir, "internal/shared/clock/clock.go", "package clock\n")
+	writeFile(t, dir, "internal/shared/clock/clocktest/clocktest.go", "package clocktest\n")
+	writeFile(t, dir, "internal/shared/clock/sub/sub.go", "package sub\n")
+	writeFile(t, dir, "internal/shared/ids/ids.go", "package ids\n")
+	writeFile(t, dir, "cmd/api/main.go", "package main\n")
+	return dir
+}
+
+func TestModulesImportOnlyThemselvesAndShared(t *testing.T) {
+	const pre = "example/api/internal/"
+	cases := map[string]struct {
+		file, imports string
+		want          string
+	}{
+		"a feature imports another feature's door":        {"internal/lib/l2.go", pre + "search", "lib imports module search"},
+		"a feature imports a platform module":             {"internal/lib/l2.go", pre + "platform/auth", "lib imports module platform/auth"},
+		"a platform module imports a feature":             {"internal/platform/auth/a2.go", pre + "lib", "platform/auth imports module lib"},
+		"a platform module imports another platform one":  {"internal/platform/auth/a2.go", pre + "platform/leader", "platform/auth imports module platform/leader"},
+		"a test file of a feature imports another":        {"internal/lib/l2_test.go", pre + "search", "lib imports module search"},
+		"a test door imports another module":              {"internal/lib/libtest/t2.go", pre + "search", "internal/lib/libtest imports module search"},
+		"a feature imports shared":                        {"internal/lib/l2.go", pre + "shared/ids", ""},
+		"a feature imports outbound":                      {"internal/lib/l2.go", pre + "platform/outbound", ""},
+		"a platform module imports outbound":              {"internal/platform/auth/a2.go", pre + "platform/outbound", ""},
+		"a module imports its own inner package":          {"internal/lib/l2.go", pre + "lib/internal/core", ""},
+		"app imports a feature":                           {"internal/app/a2.go", pre + "lib", ""},
+		"app imports a platform module":                   {"internal/app/a2.go", pre + "platform/auth", ""},
+		"a bridge imports two features":                   {"internal/app/bridges/libfromsearch/b.go", pre + "search", ""},
+		"cmd imports a door":                              {"cmd/api/m2.go", pre + "lib", ""},
+		"a shared package imports a feature":              {"internal/shared/ids/i2.go", pre + "lib", "shared package internal/shared/ids imports module lib"},
+		"a shared package imports a platform module":      {"internal/shared/ids/i2.go", pre + "platform/auth", "shared package internal/shared/ids imports module platform/auth"},
+		"a shared package imports another shared package": {"internal/shared/ids/i2.go", pre + "shared/clock", ""},
+		"app imports an inner package":                    {"internal/app/a2.go", pre + "lib/internal/core", "an inner package of module lib"},
+		"cmd imports an inner package":                    {"cmd/api/m2.go", pre + "search/internal/domain", "an inner package of module search"},
+		"anyone imports a shared sub-package":             {"internal/app/a2.go", pre + "shared/clock/sub", "an inner package of module shared/clock"},
+		"anyone imports the test door":                    {"internal/app/a2_test.go", pre + "shared/clock/clocktest", ""},
+		"anyone imports an inner package of outbound":     {"internal/app/a2.go", pre + "platform/outbound/internal/egress", "an inner package of module platform/outbound"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := importTree(t)
+			writeFile(t, dir, tc.file, "package x\n\nimport _ \""+tc.imports+"\"\n")
+
+			code, out, _ := lint(t, dir)
+
+			if tc.want == "" {
+				if code != 0 {
+					t.Fatalf("exit = %d, want 0; output:\n%s", code, out)
+				}
+				return
+			}
+			if code != 1 || !strings.Contains(out, tc.want) || !strings.Contains(out, "unused root exports: 1") {
+				t.Fatalf("exit = %d, want 1 with %q; output:\n%s", code, tc.want, out)
+			}
+		})
+	}
+}
+
+func TestAGroupIsAFolderWithNoDoorAndNoInternal(t *testing.T) {
+	dir := importTree(t)
+	writeFile(t, dir, "internal/infra/db/db.go", "package db\n")
+	writeFile(t, dir, "internal/lib/l2.go", "package lib\n\nimport _ \"example/api/internal/infra/db\"\n")
+
+	code, out, _ := lint(t, dir)
+
+	if code != 1 || !strings.Contains(out, "lib imports module infra/db") {
+		t.Fatalf("exit = %d, want a violation naming the module infra/db:\n%s", code, out)
+	}
+}
+
 func TestSummaryCountsRootIdentifiersUsedOutsideTheModule(t *testing.T) {
 	dir := newTree(t)
-	writeFile(t, dir, "internal/other/o.go", "package other\n\nimport \"example/api/internal/lib\"\n\nvar _ = lib.Open\n")
-	writeFile(t, dir, "internal/other/o_test.go", "package other\n\nimport l \"example/api/internal/lib\"\n\nvar _ = l.Thing{}\n")
+	writeFile(t, dir, "internal/app/o.go", "package app\n\nimport \"example/api/internal/lib\"\n\nvar _ = lib.Open\n")
+	writeFile(t, dir, "internal/app/o_test.go", "package app\n\nimport l \"example/api/internal/lib\"\n\nvar _ = l.Thing{}\n")
 	writeFile(t, dir, "internal/lib/lib2.go", "package lib\n\nvar _ = Door\n")
 
 	code, out, _ := lint(t, "--summary", dir)
@@ -130,7 +208,7 @@ func TestBadInputExitsTwo(t *testing.T) {
 
 func TestAShadowedPackageNameIsNotAUse(t *testing.T) {
 	dir := newTree(t)
-	writeFile(t, dir, "internal/other/o.go", "package other\n\nimport \"example/api/internal/lib\"\n\nvar _ = lib.Open\n\nfunc f() {\n\tlib := struct{ Door int }{}\n\t_ = lib.Door\n}\n")
+	writeFile(t, dir, "internal/app/o.go", "package app\n\nimport \"example/api/internal/lib\"\n\nvar _ = lib.Open\n\nfunc f() {\n\tlib := struct{ Door int }{}\n\t_ = lib.Door\n}\n")
 
 	_, out, _ := lint(t, "--summary", dir)
 
@@ -143,7 +221,7 @@ func TestAShadowedPackageNameIsNotAUse(t *testing.T) {
 func TestExportsListsRootNamesNoFileOutsideTheModuleUses(t *testing.T) {
 	dir := newTree(t)
 	writeFile(t, dir, "internal/lib/lib_test.go", "package lib_test\n\nimport \"example/api/internal/lib\"\n\nvar _ = lib.Thing{}\n")
-	writeFile(t, dir, "internal/other/o_test.go", "package other\n\nimport \"example/api/internal/lib\"\n\nvar _ = lib.Open\n")
+	writeFile(t, dir, "internal/app/o_test.go", "package app\n\nimport \"example/api/internal/lib\"\n\nvar _ = lib.Open\n")
 
 	code, out, _ := lint(t, "--exports", dir)
 
@@ -192,10 +270,10 @@ func flatTree(t *testing.T) string {
 
 func TestExportsOnAFlattenedModuleCountOnlyProductionCallersOutsideIt(t *testing.T) {
 	dir := flatTree(t)
-	writeFile(t, dir, "internal/other/o_test.go", "package other\n\nimport \"example/api/internal/lib\"\n\nvar _ = lib.Open\n")
+	writeFile(t, dir, "internal/app/o_test.go", "package app\n\nimport \"example/api/internal/lib\"\n\nvar _ = lib.Open\n")
 	writeFile(t, dir, "internal/lib/lib_test.go", "package lib_test\n\nimport \"example/api/internal/lib\"\n\nvar _ = lib.Thing{}\n")
 	writeFile(t, dir, "internal/lib/libtest/libtest.go", "package libtest\n\nimport \"example/api/internal/lib\"\n\nvar _ = lib.Door\n")
-	writeFile(t, dir, "internal/other/othertest/othertest.go", "package othertest\n\nimport \"example/api/internal/lib\"\n\nvar _ = lib.Thing{}\n")
+	writeFile(t, dir, "internal/app/apptest/apptest.go", "package apptest\n\nimport \"example/api/internal/lib\"\n\nvar _ = lib.Thing{}\n")
 
 	code, out, _ := lint(t, "--exports", dir)
 
@@ -214,7 +292,7 @@ func TestExportsOnAFlattenedModuleCountOnlyProductionCallersOutsideIt(t *testing
 
 func TestExportsOnAFlattenedModuleKeepANameAProductionCallerUses(t *testing.T) {
 	dir := flatTree(t)
-	writeFile(t, dir, "internal/other/other.go", "package other\n\nimport \"example/api/internal/lib\"\n\nvar _ = lib.Open\n\nvar _ = lib.Door\n\nvar _ lib.Thing\n")
+	writeFile(t, dir, "internal/app/app.go", "package app\n\nimport \"example/api/internal/lib\"\n\nvar _ = lib.Open\n\nvar _ = lib.Door\n\nvar _ lib.Thing\n")
 
 	code, out, _ := lint(t, "--exports", dir)
 
@@ -225,7 +303,7 @@ func TestExportsOnAFlattenedModuleKeepANameAProductionCallerUses(t *testing.T) {
 
 func TestExportsKeepTestOnlyNamesOnAModuleWithMoreThanItsDoorFile(t *testing.T) {
 	dir := newTree(t)
-	writeFile(t, dir, "internal/other/o_test.go", "package other\n\nimport \"example/api/internal/lib\"\n\nvar _ = lib.Open\n")
+	writeFile(t, dir, "internal/app/o_test.go", "package app\n\nimport \"example/api/internal/lib\"\n\nvar _ = lib.Open\n")
 
 	_, out, _ := lint(t, "--exports", dir)
 
@@ -237,8 +315,8 @@ func TestExportsKeepTestOnlyNamesOnAModuleWithMoreThanItsDoorFile(t *testing.T) 
 func TestExportsOnAFlattenedPlatformModuleCountOnlyProductionCallersOutsideIt(t *testing.T) {
 	dir := flatTree(t)
 	writeFile(t, dir, "internal/platform/clock/clock.go", "package clock\n\nfunc Now() {}\n\nfunc Sleep() {}\n")
-	writeFile(t, dir, "internal/other/o_test.go", "package other\n\nimport \"example/api/internal/platform/clock\"\n\nvar _ = clock.Now\n")
-	writeFile(t, dir, "internal/other/other.go", "package other\n\nimport \"example/api/internal/platform/clock\"\n\nvar _ = clock.Sleep\n")
+	writeFile(t, dir, "internal/app/o_test.go", "package app\n\nimport \"example/api/internal/platform/clock\"\n\nvar _ = clock.Now\n")
+	writeFile(t, dir, "internal/app/app.go", "package app\n\nimport \"example/api/internal/platform/clock\"\n\nvar _ = clock.Sleep\n")
 
 	code, out, _ := lint(t, "--exports", dir)
 
@@ -257,7 +335,7 @@ func TestExportsKeepTestOnlyNamesOnAPlatformModuleWithMoreThanItsDoorFile(t *tes
 	dir := flatTree(t)
 	writeFile(t, dir, "internal/platform/clock/clock.go", "package clock\n\nfunc Now() {}\n")
 	writeFile(t, dir, "internal/platform/clock/second.go", "package clock\n")
-	writeFile(t, dir, "internal/other/o_test.go", "package other\n\nimport \"example/api/internal/platform/clock\"\n\nvar _ = clock.Now\n")
+	writeFile(t, dir, "internal/app/o_test.go", "package app\n\nimport \"example/api/internal/platform/clock\"\n\nvar _ = clock.Now\n")
 
 	_, out, _ := lint(t, "--exports", dir)
 
@@ -269,7 +347,7 @@ func TestExportsKeepTestOnlyNamesOnAPlatformModuleWithMoreThanItsDoorFile(t *tes
 func TestExportsKeepTestOnlyNamesOnAOneFileModuleUnderShared(t *testing.T) {
 	dir := flatTree(t)
 	writeFile(t, dir, "internal/shared/clock/clock.go", "package clock\n\nfunc Now() {}\n")
-	writeFile(t, dir, "internal/other/o_test.go", "package other\n\nimport \"example/api/internal/shared/clock\"\n\nvar _ = clock.Now\n")
+	writeFile(t, dir, "internal/app/o_test.go", "package app\n\nimport \"example/api/internal/shared/clock\"\n\nvar _ = clock.Now\n")
 
 	_, out, _ := lint(t, "--exports", dir)
 

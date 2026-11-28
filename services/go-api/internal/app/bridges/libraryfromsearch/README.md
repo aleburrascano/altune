@@ -1,1 +1,1 @@
-`libraryfromsearch` implements the ports catalog owns from the discovery feature, translating types only.
+`libraryfromsearch` serves library's ports from `search`.

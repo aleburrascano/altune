@@ -383,19 +383,16 @@ if touches '^services/go-api/'; then
         check "go-api no new vague names" $m go run ./scripts/lintnames "$base"
       fi
       if [ $stage = push ]; then
-        if touches "^$m/.*\.go\$|^$m/\.go-arch-lint\.yml\$" && need go-arch-lint "go-api architecture"; then
-          check "go-api architecture: every module imports only what its role may (go-arch-lint)" $m go-arch-lint check
-        fi
         if touches "^$m/.*\.go\$"; then
-          check "go-api module doors: test support imported only from tests, no unused root export (lintdoors --exports)" $m go run ./scripts/lintdoors --exports .
+          check "go-api module doors and imports: a module imports only itself and shared, nothing outside a module imports its inner packages, test support only from tests, no unused root export (lintdoors --exports)" $m go run ./scripts/lintdoors --exports .
           check "go-api no inline duration literals: name each as a const or take it from config (lintdurations)" $m go run ./scripts/lintdurations internal
           check "go-api no sleeping to wait in a test: wait on the event, a condition or a synctest bubble (lintsleeps)" $m go run ./scripts/lintsleeps .
         fi
-        if touches "^$m/(.*\.go|architecture\.json|migrations/.*\.sql)\$"; then
-          check "go-api table owners: only the owning module writes a table, every written table has an owner (lintarch)" $m go run ./scripts/lintarch .
+        if touches "^$m/(.*\.go|migrations/.*\.sql)\$"; then
+          check "go-api table owners: only the module whose adapters/persistence repo files write a table writes it, every written table has one owner (lintarch)" $m go run ./scripts/lintarch .
         fi
         if touches "^$m/(.*\.go\$|README\.md\$|internal/)"; then
-          check "go-api module shape: root, door, layers, file map, setters, globals, names and README line 1 (lintdoors --shape)" $m go run ./scripts/lintdoors --shape .
+          check "go-api module shape: root, door, layers, file map, setters, globals, names, README line 1, README size and names (lintdoors --shape)" $m go run ./scripts/lintdoors --shape .
         fi
         if touches "^$m/go\.(mod|sum)\$"; then
           check "go-api go.mod and go.sum are tidy" $m go mod tidy -diff
@@ -442,12 +439,11 @@ if touches '^services/go-api/'; then
       check "go-api no comments (whole tree)" $m go run ./scripts/lintcomments --all .
       check "history is whole, so the whole-tree checks see every file" . bash scripts/history-complete.sh
       check "go-api no vague names (whole tree)" $m go run ./scripts/lintnames "$(git rev-list --max-parents=0 HEAD | tail -n 1)"
-      need go-arch-lint "go-api architecture" && check "go-api architecture: every module imports only what its role may (go-arch-lint, whole tree)" $m go-arch-lint check
-      check "go-api module doors: test support imported only from tests, no unused root export (lintdoors --exports, whole tree)" $m go run ./scripts/lintdoors --exports .
-      check "go-api module shape: root, door, layers, file map, setters, globals, names and README line 1 (lintdoors --shape, whole tree)" $m go run ./scripts/lintdoors --shape .
+      check "go-api module doors and imports: a module imports only itself and shared, nothing outside a module imports its inner packages, test support only from tests, no unused root export (lintdoors --exports, whole tree)" $m go run ./scripts/lintdoors --exports .
+      check "go-api module shape: root, door, layers, file map, setters, globals, names, README line 1, README size and names (lintdoors --shape, whole tree)" $m go run ./scripts/lintdoors --shape .
       check "go-api no inline duration literals: name each as a const or take it from config (lintdurations, whole tree)" $m go run ./scripts/lintdurations internal
       check "go-api no sleeping to wait in a test: wait on the event, a condition or a synctest bubble (lintsleeps, whole tree)" $m go run ./scripts/lintsleeps .
-      check "go-api table owners: only the owning module writes a table, every written table has an owner (lintarch, whole tree)" $m go run ./scripts/lintarch .
+      check "go-api table owners: only the module whose adapters/persistence repo files write a table writes it, every written table has one owner (lintarch, whole tree)" $m go run ./scripts/lintarch .
       mapfile -t pkgs < <(go_pkgs $m)
       if [ $whole_module = 1 ]; then test_pkgs=(./...); else test_pkgs=("${affected[@]}"); fi
       [ ${#pkgs[@]} -gt 0 ] && [ ${#test_pkgs[@]} -gt 0 ] && par go_test_check "go-api tests (race, changed packages and their importers)" $m "${heavy[@]}" "${db_env[@]}" go test -race -shuffle=on -count=1 "${test_pkgs[@]}"
@@ -471,8 +467,8 @@ if touches '^services/go-api/migrations/|^scripts/migration-prefixes\.sh$'; then
   check "go-api migration numbers are unique" . bash scripts/migration-prefixes.sh services/go-api/migrations "$base_ref"
 fi
 
-if touches '^services/go-api/.*\.go$|^services/go-api/internal/library/README\.md$|^scripts/library-table-readers\.sh$'; then
-  check "go-api every reader of a library table is listed in the library README" . bash scripts/library-table-readers.sh
+if touches '^services/go-api/.*\.go$|^scripts/library-table-readers\.(sh|tsv)$'; then
+  check "go-api every reader of a library table is listed in scripts/library-table-readers.tsv" . bash scripts/library-table-readers.sh
 fi
 
 if touches '^services/go-api/.*\.go$|^scripts/capability-probes\.sh$'; then

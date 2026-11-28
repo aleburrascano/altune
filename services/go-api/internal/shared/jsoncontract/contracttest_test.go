@@ -280,6 +280,58 @@ func TestAssertExactFile_ComparesTheWholeFileAtAnyPath(t *testing.T) {
 	}
 }
 
+func assertText(path, body string) *recordingTB {
+	rec := &recordingTB{}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		jsoncontract.AssertExactText(rec, path, []byte(body))
+	}()
+	<-done
+	return rec
+}
+
+func TestAssertExactText_ComparesEveryByte(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".env.example")
+	if err := os.WriteFile(path, []byte("A=\nB=\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if rec := assertText(path, "A=\nB=\n"); len(rec.errors) != 0 || rec.fatal != "" {
+		t.Fatalf("same content: errors %q fatal %q, want a pass", rec.errors, rec.fatal)
+	}
+	rec := assertText(path, "A=\nB=\nC=\n")
+	if len(rec.errors) != 1 || !strings.Contains(rec.errors[0], ".env.example drifted") || !strings.Contains(rec.errors[0], "-update-contract") {
+		t.Fatalf("errors = %q, want one drift report that names the file and the flag", rec.errors)
+	}
+}
+
+func TestAssertExactText_AMissingFileFailsAndSaysHowToCreateIt(t *testing.T) {
+	rec := assertText(filepath.Join(t.TempDir(), "absent"), "A=\n")
+
+	if !strings.Contains(rec.fatal, "absent") || !strings.Contains(rec.fatal, "-update-contract") {
+		t.Fatalf("fatal = %q, want it to name the file and the -update-contract flag", rec.fatal)
+	}
+}
+
+func TestAssertExactText_UpdateRewritesTheFileAsGiven(t *testing.T) {
+	if err := flag.Set("update-contract", "true"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = flag.Set("update-contract", "false") })
+	path := filepath.Join(t.TempDir(), ".env.example")
+	if err := os.WriteFile(path, []byte("OLD=\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	rec := assertText(path, "A=\nB=\n")
+
+	got, err := os.ReadFile(path)
+	if err != nil || string(got) != "A=\nB=\n" || rec.fatal != "" || len(rec.errors) != 0 {
+		t.Fatalf("file = %q err %v fatal %q errors %q, want it rewritten as given", got, err, rec.fatal, rec.errors)
+	}
+}
+
 func TestAssertWire_UpdateLeavesAFixtureAloneWhenTheShapeStillMatches(t *testing.T) {
 	name := "zz_jsoncontract_update_probe"
 	path := jsoncontract.WirePath(name)

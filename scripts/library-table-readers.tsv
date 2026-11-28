@@ -1,0 +1,5 @@
+services/go-api/internal/download/internal/adapters/persistence/job_repo.go	tracks.id, user_id, acquisition_status; FOR UPDATE row locks serialize job claims with ledger writes
+services/go-api/internal/download/internal/adapters/persistence/upgrade_state_repo.go	tracks.id, user_id, acquisition_status, acquisition_evidence, audio_ref, audio_source_url; FOR NO KEY UPDATE locks
+services/go-api/internal/download/internal/adapters/persistence/outcome_repo.go	tracks.id, to find outcomes whose track is gone
+services/go-api/internal/download/internal/adapters/persistence/rejection_repo.go	tracks.id, to find rejections whose track is gone
+services/go-api/internal/search/internal/adapters/persistence/related_tracks_repo.go	tracks.user_id, title, artist, album, album_artist, artwork_url, added_at

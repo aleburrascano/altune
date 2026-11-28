@@ -5,7 +5,7 @@ description: Operate altune's backend and web deploys on the shared VM - unstick
 
 # Deploy
 
-Prod and staging share one VM. The deploy workflows run on the self-hosted `host` runner and ssh in as `ubuntu@altune.duckdns.org` with a key file on the runner, so they need no SSH or `DEPLOY_*` Actions secrets; by hand, reach it with the same login. The checkout is `~/altune`; every command below runs from `~/altune/services/go-api` unless it says otherwise. Env files live only on the VM: `.env.production` and `.env.staging`, templated by `../.env.example` and `deploy/.env.staging.example`.
+Prod and staging share one VM. The deploy workflows run on the self-hosted `host` runner and ssh in as `ubuntu@altune.duckdns.org` with a key file on the runner, so they need no SSH or `DEPLOY_*` Actions secrets; by hand, reach it with the same login. The checkout is `~/altune`; every command below runs from `~/altune/services/go-api` unless it says otherwise. Env files live only on the VM: `.env.production` and `.env.staging`, templated by `../.env.example` (the settings a person must set, generated from `config.go`) and `deploy/.env.staging.example`; `PUBLIC_HEALTH_URL` is read by the deploy scripts and is listed only in the latter, so add it to `.env.production` by hand.
 
 | Tier | URL | Containers |
 |---|---|---|
