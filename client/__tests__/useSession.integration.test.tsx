@@ -235,6 +235,7 @@ describe('server event stream across an account switch', () => {
           getToken: async () => null,
           foreground: { isActive: () => true, subscribe: () => () => undefined },
           warn: () => undefined,
+          effects: { audioReplaced: () => undefined },
         }),
       [cache],
     );

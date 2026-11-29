@@ -5,8 +5,8 @@ import { asTrackId } from '@shared/catalog';
 import { transientRetryOptions } from '@shared/query';
 import { applyServerEvent } from '@shared/events';
 import { notifyIdentityChange } from '@shared/session';
-import { defaultFileStore } from '@shared/files';
 import { OfflineReconcileBridge } from '@features/offline';
+import { readPinnedOwner } from '@testing/fakes/offline/pinnedOwner';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import { eventEffects } from '@/mobile/wiring/bridges/eventsToOffline';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
@@ -16,11 +16,6 @@ import { SettingsScreen } from '@features/settings';
 const INDEX_URI = 'file:///document/offline/pinned.json';
 
 const { usePinnedStore } = testOffline;
-
-function readOwner(): string | null {
-  const file = defaultFileStore.openDirectory('offline').openFile('pinned-owner');
-  return file.exists ? file.textSync() : null;
-}
 
 function newQueryClient(): QueryClient {
   return new QueryClient({
@@ -60,7 +55,7 @@ describe('mh09: an identity change never claims pinned downloads on web', () => 
   it('does not claim pinned downloads for a signed-in user on web', () => {
     notifyIdentityChange('user-a');
 
-    expect(readOwner()).toBeNull();
+    expect(readPinnedOwner()).toBeNull();
   });
 });
 

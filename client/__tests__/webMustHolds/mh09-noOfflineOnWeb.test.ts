@@ -2,7 +2,6 @@ import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
-import { defaultFileStore } from '@shared/files';
 import { OfflineReconcileBridge } from '@features/offline';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import { transientRetryOptions } from '@shared/query';
@@ -30,11 +29,6 @@ function freshOffline() {
     onSignOut,
     onIdentityChange,
   });
-}
-
-function readOwnerOf(files: { defaultFileStore: typeof defaultFileStore }): string | null {
-  const file = files.defaultFileStore.openDirectory('offline').openFile('pinned-owner');
-  return file.exists ? file.textSync() : null;
 }
 
 function loadFresh<T>(load: () => T): T {
@@ -77,7 +71,7 @@ describe('mh09: an identity change never claims pinned downloads on web', () => 
     return loadFresh(() => {
       freshOffline();
       require('@shared/session').notifyIdentityChange('user-a');
-      return readOwnerOf(require('@shared/files'));
+      return require('@testing/fakes/offline/pinnedOwner').readPinnedOwner();
     });
   }
 

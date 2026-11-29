@@ -5,7 +5,6 @@ import type { Session } from '@supabase/supabase-js';
 
 import { getSessionExpired, installAuthClient, markSessionExpired, useSession } from '@shared/auth';
 import { warn } from '@shared/log';
-import { defaultFileStore } from '@shared/files';
 import { hasSignedInUser, onIdentityChange, onSignOut } from '@shared/session';
 import {
   createAppTelemetry,
@@ -17,11 +16,7 @@ import {
 import { authClientOver } from '@testing/fakeAuthClient';
 import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
 import '@testing/fakes/offline/testOffline';
-
-function readOwner(): string | null {
-  const file = defaultFileStore.openDirectory('offline').openFile('pinned-owner');
-  return file.exists ? file.textSync() : null;
-}
+import { readPinnedOwner } from '@testing/fakes/offline/pinnedOwner';
 
 type AuthListener = (event: string, session: Session | null) => void;
 
@@ -89,7 +84,7 @@ describe('identity change wiring on the real modules', () => {
 
     expect(events).toEqual(['identity:null:false', 'forget', `identity:${USER_ID}:false`]);
     expect(hasSignedInUser()).toBe(true);
-    expect(readOwner()).toBe(USER_ID);
+    expect(readPinnedOwner()).toBe(USER_ID);
     await enqueueCritical({ type: 'library_add' });
     expect(outbox.load().map((entry) => entry.owner_user_id)).toEqual([USER_ID]);
   });

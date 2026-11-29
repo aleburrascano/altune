@@ -27,7 +27,7 @@ export interface ServerEventsDeps {
   readonly getToken: () => Promise<string | null>;
   readonly foreground: AppForeground;
   readonly warn: (message: string, detail: unknown) => void;
-  readonly effects?: EventEffects;
+  readonly effects: EventEffects;
 }
 
 function warnUnhandled(deps: ServerEventsDeps, event: ServerEvent): void {

@@ -33,8 +33,6 @@ export interface EventEffects {
   audioReplaced: (trackId: TrackId) => void;
 }
 
-export const NO_EFFECTS: EventEffects = { audioReplaced: () => undefined };
-
 export type ServerEventHandler = (cache: EventCache, event: ServerEvent) => void;
 
 export type ServerEventHandlers<K extends ServerEventType> = Record<K, ServerEventHandler>;

@@ -10,7 +10,8 @@ beforeEach(() => {
 
 describe('the library bridge to offline', () => {
   it('reports whether downloads are supported on this platform', () => {
-    expect(libraryOffline(testOffline).supported).toBe(testOffline.supported);
+    expect(libraryOffline(testOffline).supported).toBe(true);
+    expect(libraryOffline({ ...testOffline, supported: false }).supported).toBe(false);
   });
 
   it('hands library the pinned entries of the offline store', () => {

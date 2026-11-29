@@ -1,6 +1,5 @@
 import type { EventCache } from '@shared/events/core/eventCache';
 import {
-  NO_EFFECTS,
   type EventEffects,
   type ServerEventHandlers,
   isServerEventType,
@@ -14,7 +13,7 @@ import { RESYNC_HANDLERS } from '@shared/events/shell/resyncEvents';
 export function applyServerEvent(
   cache: EventCache,
   event: ServerEvent,
-  effects: EventEffects = NO_EFFECTS,
+  effects: EventEffects,
 ): boolean {
   if (!isServerEventType(event.type)) return false;
   const handlers: ServerEventHandlers<ServerEventType> = {

@@ -4,6 +4,8 @@ import { asTrackId } from '@shared/catalog';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import { settingsDownloads } from '@/mobile/wiring/bridges/settingsToOffline';
 
+const MEASURED_BYTES = 4096;
+
 beforeEach(() => {
   testOffline.usePinnedStore.setState({
     entries: {},
@@ -15,11 +17,14 @@ beforeEach(() => {
 
 describe('the settings bridge to offline', () => {
   it('reports whether downloads are supported on this platform', () => {
-    expect(settingsDownloads(testOffline).supported).toBe(testOffline.supported);
+    expect(settingsDownloads(testOffline).supported).toBe(true);
+    expect(settingsDownloads({ ...testOffline, supported: false }).supported).toBe(false);
   });
 
   it('measures the bytes the offline store holds on disk', () => {
-    expect(settingsDownloads(testOffline).bytes()).toBe(testOffline.pinnedBytes());
+    const downloads = settingsDownloads({ ...testOffline, pinnedBytes: () => MEASURED_BYTES });
+
+    expect(downloads.bytes()).toBe(MEASURED_BYTES);
   });
 
   it('lets settings remove every download through the offline store and read the outcome', () => {
