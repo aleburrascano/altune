@@ -24,12 +24,12 @@ func (f *scriptedFinder) FindUnqueued(_ context.Context, startedBefore time.Time
 	return f.found, f.err
 }
 
-type recordingScheduler struct {
+type requeueScheduler struct {
 	scheduled []ids.TrackId
 	refuse    map[ids.TrackId]error
 }
 
-func (s *recordingScheduler) Schedule(_ context.Context, _ ids.UserId, trackID ids.TrackId, _ string) error {
+func (s *requeueScheduler) Schedule(_ context.Context, _ ids.UserId, trackID ids.TrackId, _ string) error {
 	if err := s.refuse[trackID]; err != nil {
 		return err
 	}
@@ -45,7 +45,7 @@ func TestRequeueUnqueuedTracks_AsksForTracksStartedBeforeTheGraceAndSchedulesEac
 	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 	first, second := unqueuedTrack(), unqueuedTrack()
 	finder := &scriptedFinder{found: []domain.UnqueuedTrack{first, second}}
-	scheduler := &recordingScheduler{}
+	scheduler := &requeueScheduler{}
 
 	err := service.RequeueUnqueuedTracks(finder, scheduler, func() time.Time { return now })(context.Background())
 	if err != nil {
@@ -63,7 +63,7 @@ func TestRequeueUnqueuedTracks_AFailedScheduleDoesNotStopTheRestAndIsReported(t 
 	refused, accepted := unqueuedTrack(), unqueuedTrack()
 	boom := errors.New("queue unavailable")
 	finder := &scriptedFinder{found: []domain.UnqueuedTrack{refused, accepted}}
-	scheduler := &recordingScheduler{refuse: map[ids.TrackId]error{refused.TrackID: boom}}
+	scheduler := &requeueScheduler{refuse: map[ids.TrackId]error{refused.TrackID: boom}}
 
 	err := service.RequeueUnqueuedTracks(finder, scheduler, time.Now)(context.Background())
 
@@ -77,7 +77,7 @@ func TestRequeueUnqueuedTracks_AFailedScheduleDoesNotStopTheRestAndIsReported(t 
 
 func TestRequeueUnqueuedTracks_AFindFailureIsReportedAndSchedulesNothing(t *testing.T) {
 	boom := errors.New("database down")
-	scheduler := &recordingScheduler{}
+	scheduler := &requeueScheduler{}
 
 	err := service.RequeueUnqueuedTracks(&scriptedFinder{err: boom}, scheduler, time.Now)(context.Background())
 

@@ -183,13 +183,13 @@ type Module struct {
 	unqueued       ports.UnqueuedTrackFinder
 }
 
-const RequeueUnqueuedEvery = time.Minute
+const requeueUnqueuedEvery = time.Minute
 
 func (m *Module) RequeueUnqueued() (run func(context.Context) error, every time.Duration) {
 	if m.scheduler == nil {
 		return nil, 0
 	}
-	return service.RequeueUnqueuedTracks(m.unqueued, m.scheduler, clock.Now), RequeueUnqueuedEvery
+	return service.RequeueUnqueuedTracks(m.unqueued, m.scheduler, clock.Now), requeueUnqueuedEvery
 }
 
 func (m *Module) Routes() handler.Routes { return m.routes }
