@@ -74,7 +74,7 @@ func dependencyDownMessage(h domain.DependencyHealth) string {
 	return msg
 }
 
-const cookieDropInCommand = "cd ~/altune/services/go-api && bash deploy/cookie-jar-dir.sh <export>"
+const cookieDropInCommand = "cd ~/altune/services/go-api && bash deploy/ops/cookie-jar-dir.sh <export>"
 
 func youTubeCookiesCondition(sessions ports.SourceSessions) domain.Condition {
 	return domain.Condition{

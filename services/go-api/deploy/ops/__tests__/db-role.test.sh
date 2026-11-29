@@ -2,7 +2,7 @@
 
 set -uo pipefail
 
-HERE=$(cd "$(dirname "$0")/.." && pwd)
+HERE=$(cd "$(dirname "$0")/../.." && pwd)
 FAILURES=0
 RUN_ID="db-role-test-$$"
 IMAGE=postgres:17
@@ -22,7 +22,7 @@ as_migrator() {
 }
 
 in_vm() {
-    docker exec -u "$(id -u)" -w /api "$RUN_ID" bash deploy/db-role.sh "$@" >"$WORK/out" 2>&1
+    docker exec -u "$(id -u)" -w /api "$RUN_ID" bash deploy/ops/db-role.sh "$@" >"$WORK/out" 2>&1
 }
 
 check() {
@@ -57,8 +57,9 @@ as_app() {
 }
 
 start_postgres() {
-    mkdir -p "$WORK/api/deploy"
-    cp "$HERE/prod_host.sh" "$HERE/db-role.sh" "$WORK/api/deploy/"
+    mkdir -p "$WORK/api/deploy/ops"
+    cp "$HERE/prod_host.sh" "$WORK/api/deploy/"
+    cp "$HERE/ops/db-role.sh" "$WORK/api/deploy/ops/"
     cp -r "$HERE/../migrations" "$WORK/api/migrations"
     docker run -d --label altune-ci=1 --name "$RUN_ID" -e POSTGRES_PASSWORD=pw \
         -v "$WORK/api:/api" "$IMAGE" >/dev/null || exit 1

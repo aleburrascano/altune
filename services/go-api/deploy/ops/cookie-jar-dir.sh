@@ -15,7 +15,7 @@ fail() {
 }
 
 usage() {
-    log "usage: bash deploy/cookie-jar-dir.sh [<new cookies export> | --rollback]"
+    log "usage: bash deploy/ops/cookie-jar-dir.sh [<new cookies export> | --rollback]"
     exit 2
 }
 
@@ -47,7 +47,7 @@ case "${1-}" in
         ;;
 esac
 
-cd "$(dirname "$0")/.." || exit 1
+cd "$(dirname "$0")/../.." || exit 1
 
 CHECKOUT=$(cd ../.. && pwd -P)
 OLD="$CHECKOUT/cookies.txt"
@@ -70,12 +70,12 @@ if [ -L "$OLD" ]; then
     log "$OLD is a symlink to $(readlink "$OLD"), not a jar; nothing to move. go-api never reads that path, so stop dropping jars there"
 elif [ -f "$OLD" ] && [ $export_is_old = 0 ]; then
     [ ! -e "$JAR" ] ||
-        fail "both $OLD and $JAR exist; if $OLD is the newer export, install it with: bash deploy/cookie-jar-dir.sh $OLD; otherwise delete $OLD"
+        fail "both $OLD and $JAR exist; if $OLD is the newer export, install it with: bash deploy/ops/cookie-jar-dir.sh $OLD; otherwise delete $OLD"
     migrate=1
 fi
 
 if [ "$MODE" = setup ] && [ $migrate = 0 ] && [ ! -f "$JAR" ]; then
-    fail "no cookie jar at $JAR; install the browser export with: bash deploy/cookie-jar-dir.sh <export>"
+    fail "no cookie jar at $JAR; install the browser export with: bash deploy/ops/cookie-jar-dir.sh <export>"
 fi
 if [ "$MODE" = rollback ] && [ ! -e "$PREV" ]; then
     fail "no previous jar at $PREV to roll back to"
@@ -141,4 +141,4 @@ log "checking that go-api's user in $image can read the jar and replace files in
 in_image --entrypoint sh -v "$DIR:/c" "$image" -c 'test -r /c/cookies.txt && test -w /c && test -x /c' ||
     fail "go-api's user in $image cannot read $JAR or replace files in $DIR; $DIR is uid $(stat -c %u "$DIR") gid $(stat -c %g "$DIR") mode $(stat -c %a "$DIR"), want gid $gid mode 2770"
 
-log "done: to drop in a new jar, run bash deploy/cookie-jar-dir.sh <export>, then delete the export; to undo the last one, run bash deploy/cookie-jar-dir.sh --rollback"
+log "done: to drop in a new jar, run bash deploy/ops/cookie-jar-dir.sh <export>, then delete the export; to undo the last one, run bash deploy/ops/cookie-jar-dir.sh --rollback"
