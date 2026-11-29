@@ -280,6 +280,7 @@ func (q *Queue) Settle(_ context.Context, trackID ids.TrackId, fence domain.Clai
 type pendingTrack struct {
 	track     domain.UnqueuedTrack
 	startedAt time.Time
+	failed    bool
 }
 
 type UnqueuedTracks struct {
@@ -300,6 +301,12 @@ func (u *UnqueuedTracks) AddPending(trackID ids.TrackId, userID ids.UserId, star
 	u.pending = append(u.pending, pendingTrack{track: domain.UnqueuedTrack{TrackID: trackID, UserID: userID}, startedAt: startedAt})
 }
 
+func (u *UnqueuedTracks) AddFailed(trackID ids.TrackId, userID ids.UserId, startedAt time.Time) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.pending = append(u.pending, pendingTrack{track: domain.UnqueuedTrack{TrackID: trackID, UserID: userID}, startedAt: startedAt, failed: true})
+}
+
 func (u *UnqueuedTracks) FindUnqueued(_ context.Context, startedBefore time.Time, limit int) ([]domain.UnqueuedTrack, error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -308,7 +315,7 @@ func (u *UnqueuedTracks) FindUnqueued(_ context.Context, startedBefore time.Time
 		if len(found) == limit {
 			break
 		}
-		if p.startedAt.Before(startedBefore) && !u.queue.holds(p.track.TrackID) {
+		if !p.failed && p.startedAt.Before(startedBefore) && !u.queue.holds(p.track.TrackID) {
 			found = append(found, p.track)
 		}
 	}

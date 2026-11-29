@@ -75,6 +75,18 @@ func TestRequeueUnqueuedTracks_AFailedScheduleDoesNotStopTheRestAndIsReported(t 
 	}
 }
 
+func TestRequeueUnqueuedTracks_APausedSchedulerEndsTheTickWithoutAnError(t *testing.T) {
+	first, second := unqueuedTrack(), unqueuedTrack()
+	finder := &scriptedFinder{found: []domain.UnqueuedTrack{first, second}}
+	scheduler := &requeueScheduler{refuse: map[ids.TrackId]error{first.TrackID: domain.ErrAcquisitionPaused, second.TrackID: domain.ErrAcquisitionPaused}}
+
+	err := service.RequeueUnqueuedTracks(finder, scheduler, time.Now)(context.Background())
+
+	if err != nil || len(scheduler.scheduled) != 0 {
+		t.Errorf("run = %v, scheduled = %v, want no error and nothing scheduled while paused", err, scheduler.scheduled)
+	}
+}
+
 func TestRequeueUnqueuedTracks_AFindFailureIsReportedAndSchedulesNothing(t *testing.T) {
 	boom := errors.New("database down")
 	scheduler := &requeueScheduler{}

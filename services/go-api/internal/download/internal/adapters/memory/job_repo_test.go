@@ -563,8 +563,10 @@ func (u contractUnqueued) AddPendingWithoutJob(_ *testing.T, userID ids.UserId, 
 	return trackID
 }
 
-func (u contractUnqueued) AddFailedWithoutJob(*testing.T, ids.UserId, time.Duration) ids.TrackId {
-	return ids.NewTrackId()
+func (u contractUnqueued) AddFailedWithoutJob(_ *testing.T, userID ids.UserId, age time.Duration) ids.TrackId {
+	trackID := ids.NewTrackId()
+	u.AddFailed(trackID, userID, u.clock.now.Add(-age))
+	return trackID
 }
 
 func TestUnqueuedTracks_Contract(t *testing.T) {
