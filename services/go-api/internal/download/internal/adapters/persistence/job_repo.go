@@ -454,6 +454,46 @@ func (n *PostgresJobNotifier) Listen(ctx context.Context, wake chan<- struct{}) 
 	}
 }
 
+type PostgresUnqueuedTracks struct{ pool *pgxpool.Pool }
+
+var _ ports.UnqueuedTrackFinder = (*PostgresUnqueuedTracks)(nil)
+
+func NewPostgresUnqueuedTracks(pool *pgxpool.Pool) *PostgresUnqueuedTracks {
+	return &PostgresUnqueuedTracks{pool: pool}
+}
+
+const findUnqueuedSQL = `
+SELECT t.id, t.user_id
+FROM tracks t
+WHERE t.acquisition_status = $1
+	AND t.acquisition_started_at < $2
+	AND NOT EXISTS (SELECT 1 FROM acquisition_jobs j WHERE j.track_id = t.id)
+ORDER BY t.acquisition_started_at
+LIMIT $3`
+
+func (u *PostgresUnqueuedTracks) FindUnqueued(ctx context.Context, startedBefore time.Time, limit int) ([]domain.UnqueuedTrack, error) {
+	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
+	defer cancel()
+
+	rows, err := u.pool.Query(ctx, findUnqueuedSQL, domain.TrackPending.Wire(), startedBefore, limit)
+	if err != nil {
+		return nil, fmt.Errorf("find pending tracks with no job: %w", err)
+	}
+	defer rows.Close()
+	var found []domain.UnqueuedTrack
+	for rows.Next() {
+		var trackID, userID uuid.UUID
+		if err := rows.Scan(&trackID, &userID); err != nil {
+			return nil, fmt.Errorf("scan pending track with no job: %w", err)
+		}
+		found = append(found, domain.UnqueuedTrack{TrackID: ids.TrackIdFromUUID(trackID), UserID: ids.NewUserId(userID)})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read pending tracks with no job: %w", err)
+	}
+	return found, nil
+}
+
 func warnNotifierCannotListen(ctx context.Context, err error) {
 	if ctx.Err() == nil {
 		slog.WarnContext(ctx, "acquisition.notifier_listen_failed", logging.KeyError, err)

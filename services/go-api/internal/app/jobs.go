@@ -32,6 +32,7 @@ const (
 	jobAcquisitionPrune         jobName = "acquisition prune"
 	jobAcquisitionUpgrade       jobName = "acquisition upgrade"
 	jobUnreleasedRefresh        jobName = "unreleased refresh"
+	jobAcquisitionRequeue       jobName = "acquisition requeue"
 )
 
 type jobSpec struct {
@@ -52,6 +53,7 @@ var jobTable = []jobSpec{
 	{name: jobAcquisitionPrune, alertable: true, switchable: true},
 	{name: jobAcquisitionUpgrade, alertable: true, switchable: true},
 	{name: jobUnreleasedRefresh, alertable: true, switchable: true},
+	{name: jobAcquisitionRequeue, alertable: true, switchable: true},
 }
 
 func alertableJobs() []jobName { return namesWhere(func(s jobSpec) bool { return s.alertable }) }
@@ -267,6 +269,7 @@ func (a *application) startCatalogJobs(ctx context.Context, cat catalogWiring, p
 	a.startSourceCanary(ctx, cat.download)
 	a.startAcquisitionPrune(ctx, cat.download)
 	a.startAcquisitionUpgrade(ctx, cat.download)
+	a.startAcquisitionRequeue(ctx, cat.download)
 }
 
 const orphanedAudioReconcileInterval = 10 * time.Minute
@@ -341,6 +344,15 @@ func (a *application) startSourceCanary(ctx context.Context, module *download.Mo
 	}
 	a.startSimpleJob(ctx, jobAcquisitionSourceCanary, sourceCanaryInterval, module.CheckSources,
 		"interval", sourceCanaryInterval.String())
+}
+
+func (a *application) startAcquisitionRequeue(ctx context.Context, module *download.Module) {
+	requeue, interval := module.RequeueUnqueued()
+	if requeue == nil {
+		return
+	}
+	a.jobs.StartTicker(ctx, jobAcquisitionRequeue, interval, requeue,
+		"interval", interval.String())
 }
 
 func (a *application) startAcquisitionUpgrade(ctx context.Context, module *download.Module) {

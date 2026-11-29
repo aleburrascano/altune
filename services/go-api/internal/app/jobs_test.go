@@ -37,10 +37,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var everyName = []app.JobName{app.JobOrphanedAudioReconcile, app.JobDiscographyEventPrune, app.JobSpellingHintsRefresh, app.JobBehavioralRankingRefresh, app.JobDeletedUserDataErasure, app.JobAcquisitionSourceCanary, app.JobStreamRecovery, app.JobAcquisitionPrune, app.JobAcquisitionUpgrade, app.JobUnreleasedRefresh}
+var everyName = []app.JobName{app.JobOrphanedAudioReconcile, app.JobDiscographyEventPrune, app.JobSpellingHintsRefresh, app.JobBehavioralRankingRefresh, app.JobDeletedUserDataErasure, app.JobAcquisitionSourceCanary, app.JobStreamRecovery, app.JobAcquisitionPrune, app.JobAcquisitionUpgrade, app.JobUnreleasedRefresh, app.JobAcquisitionRequeue}
 
 func TestNames_WireIdentifiersUnchanged(t *testing.T) {
-	want := map[app.JobName]string{app.JobEvalMeter: "eval meter", app.JobAlertMonitor: "alert monitor", app.JobOrphanedAudioReconcile: "orphaned audio reconcile", app.JobDiscographyEventPrune: "discography event prune", app.JobSpellingHintsRefresh: "vocabulary refresh", app.JobBehavioralRankingRefresh: "behavioral ranking refresh", app.JobDeletedUserDataErasure: "deleted identity erasure", app.JobAcquisitionSourceCanary: "acquisition source canary", app.JobStreamRecovery: "stream recovery", app.JobAcquisitionPrune: "acquisition prune", app.JobAcquisitionUpgrade: "acquisition upgrade", app.JobUnreleasedRefresh: "unreleased refresh"}
+	want := map[app.JobName]string{app.JobEvalMeter: "eval meter", app.JobAlertMonitor: "alert monitor", app.JobOrphanedAudioReconcile: "orphaned audio reconcile", app.JobDiscographyEventPrune: "discography event prune", app.JobSpellingHintsRefresh: "vocabulary refresh", app.JobBehavioralRankingRefresh: "behavioral ranking refresh", app.JobDeletedUserDataErasure: "deleted identity erasure", app.JobAcquisitionSourceCanary: "acquisition source canary", app.JobStreamRecovery: "stream recovery", app.JobAcquisitionPrune: "acquisition prune", app.JobAcquisitionUpgrade: "acquisition upgrade", app.JobUnreleasedRefresh: "unreleased refresh", app.JobAcquisitionRequeue: "acquisition requeue"}
 	for name, wire := range want {
 		if string(name) != wire {
 			t.Errorf("job %q goes on the wire as %q, want %q", wire, name, wire)
@@ -65,7 +65,7 @@ func TestDisableAtStartup_AcceptsEveryJobButTheAlwaysOnErasure(t *testing.T) {
 }
 
 func TestAlertable_PinnedInOrder(t *testing.T) {
-	want := []app.JobName{app.JobOrphanedAudioReconcile, app.JobDiscographyEventPrune, app.JobSpellingHintsRefresh, app.JobBehavioralRankingRefresh, app.JobDeletedUserDataErasure, app.JobAcquisitionSourceCanary, app.JobAcquisitionPrune, app.JobAcquisitionUpgrade, app.JobUnreleasedRefresh}
+	want := []app.JobName{app.JobOrphanedAudioReconcile, app.JobDiscographyEventPrune, app.JobSpellingHintsRefresh, app.JobBehavioralRankingRefresh, app.JobDeletedUserDataErasure, app.JobAcquisitionSourceCanary, app.JobAcquisitionPrune, app.JobAcquisitionUpgrade, app.JobUnreleasedRefresh, app.JobAcquisitionRequeue}
 	if got := app.AlertableJobs(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("Alertable() = %v, want %v", got, want)
 	}
@@ -842,7 +842,7 @@ func TestRunner_RefusesToRegisterAJobWithoutATicker(t *testing.T) {
 }
 
 func TestEveryInstance_RefusesEveryLeaderOnlyJob(t *testing.T) {
-	leaderOnly := []app.JobName{app.JobOrphanedAudioReconcile, app.JobDiscographyEventPrune, app.JobSpellingHintsRefresh, app.JobDeletedUserDataErasure, app.JobAcquisitionSourceCanary, app.JobStreamRecovery, app.JobAcquisitionPrune, app.JobAcquisitionUpgrade, app.JobUnreleasedRefresh, app.JobEvalMeter, app.JobAlertMonitor}
+	leaderOnly := []app.JobName{app.JobOrphanedAudioReconcile, app.JobDiscographyEventPrune, app.JobSpellingHintsRefresh, app.JobDeletedUserDataErasure, app.JobAcquisitionSourceCanary, app.JobStreamRecovery, app.JobAcquisitionPrune, app.JobAcquisitionUpgrade, app.JobUnreleasedRefresh, app.JobAcquisitionRequeue, app.JobEvalMeter, app.JobAlertMonitor}
 	for _, name := range leaderOnly {
 		t.Run(string(name), func(t *testing.T) {
 			r := app.JobRunner{Now: clock.Now, NewTicker: clock.NewTicker}

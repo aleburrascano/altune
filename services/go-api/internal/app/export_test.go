@@ -24,6 +24,7 @@ type (
 
 const (
 	JobAcquisitionPrune         = jobAcquisitionPrune
+	JobAcquisitionRequeue       = jobAcquisitionRequeue
 	JobAcquisitionSourceCanary  = jobAcquisitionSourceCanary
 	JobAcquisitionUpgrade       = jobAcquisitionUpgrade
 	JobAlertMonitor             = jobAlertMonitor

@@ -277,6 +277,51 @@ func (q *Queue) Settle(_ context.Context, trackID ids.TrackId, fence domain.Clai
 	return nil
 }
 
+type pendingTrack struct {
+	track     domain.UnqueuedTrack
+	startedAt time.Time
+}
+
+type UnqueuedTracks struct {
+	queue   *Queue
+	mu      sync.Mutex
+	pending []pendingTrack
+}
+
+var _ ports.UnqueuedTrackFinder = (*UnqueuedTracks)(nil)
+
+func NewUnqueuedTracks(queue *Queue) *UnqueuedTracks {
+	return &UnqueuedTracks{queue: queue}
+}
+
+func (u *UnqueuedTracks) AddPending(trackID ids.TrackId, userID ids.UserId, startedAt time.Time) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.pending = append(u.pending, pendingTrack{track: domain.UnqueuedTrack{TrackID: trackID, UserID: userID}, startedAt: startedAt})
+}
+
+func (u *UnqueuedTracks) FindUnqueued(_ context.Context, startedBefore time.Time, limit int) ([]domain.UnqueuedTrack, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	var found []domain.UnqueuedTrack
+	for _, p := range u.pending {
+		if len(found) == limit {
+			break
+		}
+		if p.startedAt.Before(startedBefore) && !u.queue.holds(p.track.TrackID) {
+			found = append(found, p.track)
+		}
+	}
+	return found, nil
+}
+
+func (q *Queue) holds(trackID ids.TrackId) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	_, ok := q.jobs[trackID]
+	return ok
+}
+
 func notifyWake(wake chan<- struct{}) {
 	select {
 	case wake <- struct{}{}:
