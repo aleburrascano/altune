@@ -1,7 +1,9 @@
 import { QueryClient } from '@tanstack/react-query';
 import { asTrackId } from '@shared/catalog';
 import { applyServerEvent } from '@shared/events';
-import { usePinnedStore } from '@shared/offline';
+import { testOffline } from '@testing/fakes/offline/testOffline';
+
+const { usePinnedStore } = testOffline;
 
 describe('track_acquisition_completed on web', () => {
   it('leaves a pinned download as it was, since web keeps no offline copies', () => {

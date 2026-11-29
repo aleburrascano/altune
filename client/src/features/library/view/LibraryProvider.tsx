@@ -2,6 +2,7 @@ import { createContext, use, useMemo } from 'react';
 import type { ComponentType, ReactElement, ReactNode } from 'react';
 
 import type { PlaylistId, TrackId } from '@shared/catalog';
+import type { LibraryOfflineSlot } from '@features/library/core/offlineTypes';
 import type { LibraryPort } from '@features/library/ports/ports';
 
 interface MutateOptions {
@@ -46,6 +47,7 @@ export interface LibraryPlaylists {
 type LibraryDeps = {
   port: LibraryPort;
   playlists: LibraryPlaylists;
+  offline: LibraryOfflineSlot;
 };
 
 const LibraryContext = createContext<LibraryDeps | null>(null);
@@ -54,8 +56,13 @@ interface LibraryProviderProps extends LibraryDeps {
   children: ReactNode;
 }
 
-export function LibraryProvider({ port, playlists, children }: LibraryProviderProps): ReactElement {
-  const deps = useMemo(() => ({ port, playlists }), [port, playlists]);
+export function LibraryProvider({
+  port,
+  playlists,
+  offline,
+  children,
+}: LibraryProviderProps): ReactElement {
+  const deps = useMemo(() => ({ port, playlists, offline }), [port, playlists, offline]);
   return <LibraryContext.Provider value={deps}>{children}</LibraryContext.Provider>;
 }
 
@@ -71,4 +78,8 @@ export function useLibraryPort(): LibraryPort {
 
 export function useLibraryPlaylists(): LibraryPlaylists {
   return useLibraryDeps().playlists;
+}
+
+export function useLibraryOfflineSlot(): LibraryOfflineSlot {
+  return useLibraryDeps().offline;
 }

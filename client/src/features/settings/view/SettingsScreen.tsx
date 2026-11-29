@@ -5,10 +5,12 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { appVersionLabel } from '@shared/device';
 import { Screen, Text, spacing, useTheme } from '@shared/ui';
 import { useSignOut } from '@shared/auth';
-import { offlineDownloadsSupported } from '@shared/offline';
 import type { RetryOptions } from '@features/settings/core/retryOptions';
 import { useAccountEmail } from '@features/settings/view/useAccountEmail';
-import { useClearHistoryPort } from '@features/settings/view/SettingsProvider';
+import {
+  useClearHistoryPort,
+  useSettingsDownloads,
+} from '@features/settings/view/SettingsProvider';
 import { useDownloadStats, useRemoveDownloads } from '@features/settings/view/useDownloads';
 import { AppearanceCard } from '@features/settings/view/AppearanceCard';
 import { DangerZoneCard } from '@features/settings/view/DangerZoneCard';
@@ -24,6 +26,7 @@ export function SettingsScreen({ retryOptions }: SettingsScreenProps): ReactElem
   const { state: signOutState, signOut } = useSignOut();
   const useClearHistory = useClearHistoryPort();
   const clearHistory = useClearHistory(retryOptions);
+  const { supported } = useSettingsDownloads();
   const stats = useDownloadStats();
   const downloads = useRemoveDownloads(stats);
 
@@ -48,7 +51,7 @@ export function SettingsScreen({ retryOptions }: SettingsScreenProps): ReactElem
 
         <AppearanceCard />
 
-        {offlineDownloadsSupported && <OfflineDownloadsCard stats={stats} />}
+        {supported && <OfflineDownloadsCard stats={stats} />}
 
         <LibraryCard retryOptions={retryOptions} />
 

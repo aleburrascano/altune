@@ -1,14 +1,14 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
+import { makeWrapper } from '@testing/makeWrapper';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { signInTestUser } from '@testing/signInTestUser';
 
 import { ApiError } from '@shared/apiClient';
 import { asTrackId } from '@shared/catalog';
 import { installAuthClient, useSignOut, type SignOutResult } from '@shared/auth';
-import { usePinnedStore, provideOfflinePort } from '@shared/offline';
-import { apiClientOfflinePort } from '@testing/apiClientPorts';
+import { testOffline } from '@testing/fakes/offline/testOffline';
 
 import { useRemoveDownloads } from '@features/settings/view/useDownloads';
 import { downloadStats } from '@features/settings/core/downloadStatsModel';
@@ -17,7 +17,8 @@ import type { ClearHistoryState } from '@features/settings/core/dangerZoneAction
 import { scriptedAuth, type SignOutOutcome } from '@testing/scriptedAuth';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 
-provideOfflinePort(apiClientOfflinePort);
+const { usePinnedStore } = testOffline;
+
 const { __http } = require('@testing/doubles/fetch.js');
 
 beforeEach(async () => {
@@ -512,7 +513,7 @@ describe('DangerZoneCard downloads row after a stale partial removal', () => {
       return <DangerZoneCard {...props} downloads={downloads} />;
     }
     usePinnedStore.setState({ lastUnpinAll: 'partial' });
-    render(<Connected />);
+    render(<Connected />, { wrapper: makeWrapper(new QueryClient()) });
     expect(screen.getByText('Failed')).toBeTruthy();
 
     act(() => {

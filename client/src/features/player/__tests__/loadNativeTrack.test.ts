@@ -1,8 +1,7 @@
 import TrackPlayer, { Event } from 'react-native-track-player';
 import { asTrackId } from '@shared/catalog';
 import { ApiError } from '@shared/failure';
-import { usePinnedStore, provideOfflinePort } from '@shared/offline';
-import { apiClientOfflinePort } from '@testing/apiClientPorts';
+import { testOffline } from '@testing/fakes/offline/testOffline';
 import { orderedQueueTracks, useQueueStore, trackKey, type PlaybackTrack } from '@shared/playback';
 import type { PlaybackPort } from '@features/player/ports/ports';
 import {
@@ -39,7 +38,8 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
 
-provideOfflinePort(apiClientOfflinePort);
+const { usePinnedStore } = testOffline;
+
 const NATIVE_QUEUE_OP_TIMEOUT_MS = 15_000;
 
 const FIRST_TRACK_BUILD_LOADS_IMAGE_AND_ARTWORK_TIMEOUT_MS = 30_000;
@@ -49,7 +49,7 @@ function loadImageAndArtworkBeforeAnyTestStartsItsClock(): void {
 }
 
 beforeAll(() => {
-  installPlaybackPort(playbackHttp);
+  installPlaybackPort({ ...playbackHttp, pinnedUri: testOffline.resolvePinnedUri });
   loadImageAndArtworkBeforeAnyTestStartsItsClock();
 }, FIRST_TRACK_BUILD_LOADS_IMAGE_AND_ARTWORK_TIMEOUT_MS);
 
@@ -63,7 +63,11 @@ function installMemoryPort(
   override: Partial<PlaybackPort> = {},
 ): PlaybackPort {
   restorePort?.();
-  const fake = { ...createMemoryPlaybackPort(seed), ...override };
+  const fake = {
+    ...createMemoryPlaybackPort(seed),
+    pinnedUri: testOffline.resolvePinnedUri,
+    ...override,
+  };
   restorePort = installPlaybackPort(fake);
   return fake;
 }

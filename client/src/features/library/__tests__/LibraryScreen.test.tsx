@@ -18,10 +18,12 @@ import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
 import { AcquisitionPortProvider } from '@shared/acquisition';
 import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
-import { usePinnedStore } from '@shared/offline';
+import { testOffline, libraryPinned } from '@testing/fakes/offline/testOffline';
 import { signInTestUser } from '@testing/signInTestUser';
 import { acceptTelemetry, shownFailureSurfaces } from '@features/library/__tests__/failureShown';
 import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+
+const { usePinnedStore } = testOffline;
 
 const acquisitionPort = createMemoryAcquisitionPort().port;
 
@@ -47,7 +49,7 @@ function wrapper({ children }: { children: ReactNode }) {
       <AcquisitionPortProvider port={acquisitionPort}>
         <PlaylistsProvider port={playlistsPort}>
           <PlaybackContext.Provider value={idlePlayback}>
-            <LibraryProvider playlists={libraryPlaylists} port={port}>
+            <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
               {children}
             </LibraryProvider>
           </PlaybackContext.Provider>
@@ -72,7 +74,11 @@ warmUpFirstRender(async () => {
       <AcquisitionPortProvider port={acquisitionPort}>
         <PlaylistsProvider port={playlistsPort}>
           <PlaybackContext.Provider value={idlePlayback}>
-            <LibraryProvider playlists={libraryPlaylists} port={createMemoryLibraryPort()}>
+            <LibraryProvider
+              playlists={libraryPlaylists}
+              offline={libraryPinned}
+              port={createMemoryLibraryPort()}
+            >
               <LibraryScreen navigator={navigator} />
             </LibraryProvider>
           </PlaybackContext.Provider>

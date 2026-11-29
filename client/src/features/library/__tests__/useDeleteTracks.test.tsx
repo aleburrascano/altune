@@ -8,7 +8,7 @@ import {
   type TrackId,
 } from '@shared/catalog';
 import { useTrackStatusStore } from '@shared/acquisition';
-import { usePinnedStore } from '@shared/offline';
+import { testOffline, libraryPinned } from '@testing/fakes/offline/testOffline';
 import { TRACK_CACHE_FAMILIES } from '@shared/events';
 import type { ReactNode } from 'react';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
@@ -35,6 +35,8 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { rejectAfter } from '@testing/delays';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+
+const { usePinnedStore } = testOffline;
 
 const realUnpin = usePinnedStore.getState().unpin;
 
@@ -554,7 +556,7 @@ describe('useDeleteTracks', () => {
       return function Wrapper({ children }: { children: ReactNode }) {
         return (
           <QueryClientProvider client={queryClient}>
-            <LibraryProvider playlists={libraryPlaylists} port={port}>
+            <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
               {children}
             </LibraryProvider>
           </QueryClientProvider>
@@ -933,7 +935,7 @@ describe('useDeleteTrack', () => {
       return function Wrapper({ children }: { children: ReactNode }) {
         return (
           <QueryClientProvider client={queryClient}>
-            <LibraryProvider playlists={libraryPlaylists} port={port}>
+            <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
               {children}
             </LibraryProvider>
           </QueryClientProvider>

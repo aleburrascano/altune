@@ -1,7 +1,6 @@
 import TrackPlayer, { type AddTrack } from 'react-native-track-player';
 
 import type { ResolvedAudio } from '@features/player/core/media';
-import { resolvePinnedUri } from '@shared/offline';
 import {
   type PlaybackTrack,
   trackKey,
@@ -94,7 +93,7 @@ async function resolveLibraryUrls(tracks: readonly PlaybackTrack[]): Promise<Res
 function signedUrl(track: PlaybackTrack, resolved: ResolvedUrls): string | undefined {
   if (track.source.kind !== 'library' || resolved.denied) return undefined;
   const match = resolved.urls.get(track.source.trackId);
-  return resolvePinnedUri(track.source.trackId, match?.version) ?? match?.url;
+  return playbackPort().pinnedUri(track.source.trackId, match?.version) ?? match?.url;
 }
 
 interface NativeTrackBuild {

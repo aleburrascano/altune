@@ -3,7 +3,7 @@ import * as FileSystem from 'expo-file-system';
 import { NetworkError } from '@shared/apiClient';
 import { asTrackId } from '@shared/catalog';
 import type { SignOutResult } from '@shared/auth';
-import { usePinnedStore } from '@shared/offline';
+import { testOffline } from '@testing/fakes/offline/testOffline';
 
 import { expectType, type IsAssignable, type Not } from '@testing/typeAssertions';
 
@@ -15,6 +15,8 @@ import {
   type DangerZoneActionKey,
 } from '@features/settings/core/dangerZoneActions';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
+
+const { usePinnedStore } = testOffline;
 type Opts = Parameters<typeof buildDangerZoneActions>[0];
 
 function usageOf(count: number, bytes: number) {

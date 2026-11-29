@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { LibraryProvider, useLibraryPort } from '@features/library/view/LibraryProvider';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
 describe('useLibraryPort', () => {
   it('throws when no provider is mounted', () => {
@@ -14,7 +15,7 @@ describe('useLibraryPort', () => {
     const port = createMemoryLibraryPort();
     function wrapper({ children }: { children: ReactNode }) {
       return (
-        <LibraryProvider playlists={libraryPlaylists} port={port}>
+        <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
           {children}
         </LibraryProvider>
       );
@@ -30,8 +31,8 @@ describe('useLibraryPort', () => {
     const inner = createMemoryLibraryPort();
     function wrapper({ children }: { children: ReactNode }) {
       return (
-        <LibraryProvider playlists={libraryPlaylists} port={outer}>
-          <LibraryProvider playlists={libraryPlaylists} port={inner}>
+        <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={outer}>
+          <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={inner}>
             {children}
           </LibraryProvider>
         </LibraryProvider>

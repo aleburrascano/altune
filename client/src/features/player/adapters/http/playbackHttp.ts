@@ -18,6 +18,7 @@ import {
 import type { PlaybackPort } from '@features/player/ports/ports';
 
 export const playbackHttp: PlaybackPort = {
+  pinnedUri: () => undefined,
   audioStreamUrl: (trackId) => audioStreamUrl(trackId),
   audioRequestHeaders: () => audioRequestHeaders(),
   recoverAudio: (trackId) => recoverAudio(trackId),

@@ -1,9 +1,14 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render as baseRender, screen } from '@testing-library/react-native';
+import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
 import { trackResponseFactory } from '@testing/factories';
 import type { ListRefresh } from '@features/library/core/libraryView';
 import { TracksList } from '@features/library/view/TracksList';
 import { setPlatformOS } from '@testing/setPlatformOS';
 import { WINDOW_WIDTH, setWindowWidth } from '@features/library/__tests__/setWindowWidth';
+
+function render(...[ui, options]: Parameters<typeof baseRender>): ReturnType<typeof baseRender> {
+  return baseRender(ui, { wrapper: HttpLibraryPorts, ...options });
+}
 
 function idleRefresh(): ListRefresh {
   return { onRefresh: jest.fn(), refreshing: false };

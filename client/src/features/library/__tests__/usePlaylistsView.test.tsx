@@ -13,6 +13,7 @@ import { SortControl } from '@shared/ui';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
 import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
 const playlistsPort = createMemoryPlaylistsPort();
 
@@ -77,7 +78,7 @@ function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <PlaylistsProvider port={playlistsPort}>
-        <LibraryProvider playlists={libraryPlaylists} port={port}>
+        <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
           {children}
         </LibraryProvider>
       </PlaylistsProvider>
@@ -105,7 +106,7 @@ warmUpFirstRender(async () => {
   render(
     <QueryClientProvider client={warmUpClient}>
       <PlaylistsProvider port={playlistsPort}>
-        <LibraryProvider playlists={libraryPlaylists} port={warmUpPort}>
+        <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={warmUpPort}>
           <WarmUpPlaylistsScreen />
         </LibraryProvider>
       </PlaylistsProvider>

@@ -1,7 +1,12 @@
-import { renderHook } from '@testing-library/react-native';
+import {
+  renderHook as baseRenderHook,
+  type RenderHookOptions,
+  type RenderHookResult,
+} from '@testing-library/react-native';
+import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
 import { asTrackId } from '@shared/catalog';
 import type { TrackResponse } from '@shared/catalog';
-import { usePinnedStore } from '@shared/offline';
+import { testOffline } from '@testing/fakes/offline/testOffline';
 import { trackResponseFactory } from '@testing/factories';
 
 import {
@@ -9,6 +14,15 @@ import {
   useLibraryOffline,
   usePinnedStatus,
 } from '@features/library/view/useLibraryOffline';
+
+function renderHook<Result, Props>(
+  callback: (props: Props) => Result,
+  options?: RenderHookOptions<Props>,
+): RenderHookResult<Result, Props> {
+  return baseRenderHook(callback, { wrapper: HttpLibraryPorts, ...options });
+}
+
+const { usePinnedStore } = testOffline;
 
 function makeTrack(over: Partial<TrackResponse> = {}): TrackResponse {
   return trackResponseFactory.build({

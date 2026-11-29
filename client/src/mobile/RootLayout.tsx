@@ -17,7 +17,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { installApiBase } from '@shared/apiConfig';
 import { authIntentClient, installAuthClient } from '@shared/auth';
-import { onSignOut } from '@shared/session';
+import { onIdentityChange, onSignOut } from '@shared/session';
 import { installBuild } from '@shared/device';
 import { warn } from '@shared/log';
 import { createQueryClient } from '@shared/query';
@@ -50,7 +50,12 @@ import {
   SleepTimerBridge,
   startPlaybackService,
 } from '@features/player';
-import { OfflineReconcileBridge, provideOfflinePort, usePinnedStore } from '@shared/offline';
+import {
+  OfflineReconcileBridge,
+  createOffline,
+  httpOfflinePort,
+  useOffline,
+} from '@features/offline';
 import {
   useWideWebLayout,
   ScreenBoundary,
@@ -63,7 +68,8 @@ import {
 import { AppChrome } from '@/mobile/frame/AppChrome';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
 import { PlayerNavigationBridge } from '@/mobile/wiring/PlayerNavigationBridge';
-import { httpFeaturePorts, httpOfflinePort } from '@/mobile/wiring/httpFeaturePorts';
+import { playerPinnedAudio } from '@/mobile/wiring/bridges/playerToOffline';
+import { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
 import { PlaybackShortcuts, SystemNavigationBar } from '@/mobile/frame/platformExtras';
 import { reportOtaLaunchFailures } from '@/mobile/otaLaunchReport';
 import { ScreenViewsBridge, ServerEventsBridge } from '@/mobile/serverEvents';
@@ -85,8 +91,14 @@ installAuthClient(
     appAuthParts(),
   ),
 );
-provideOfflinePort(httpOfflinePort);
 
+const offline = createOffline({
+  port: httpOfflinePort,
+  now: () => performance.now(),
+  random: () => Math.random(),
+  onSignOut,
+  onIdentityChange,
+});
 const attemptLockout = createAttemptLockoutStore();
 const recoveryUnlock = createRecoveryUnlockStore(onSignOut);
 const searchState = createSearchStateStore(onSignOut);
@@ -104,7 +116,7 @@ function artworkPlaceholderUri(): string {
 }
 
 installArtworkPlaceholder(artworkPlaceholderUri);
-startPlaybackService(playerStores);
+startPlaybackService(playerStores, playerPinnedAudio(offline));
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -122,6 +134,7 @@ reportOtaLaunchFailures().catch((error: unknown) => {
 });
 
 function ConnectedOfflineReconcile() {
+  const { usePinnedStore } = useOffline();
   const reconcile = usePinnedStore((state) => state.reconcile);
   return <OfflineReconcileBridge reconcile={reconcile} />;
 }
@@ -191,7 +204,7 @@ export default function RootLayout() {
           intents={authIntents}
           health={signInHealth}
         >
-          <FeaturePorts ports={httpFeaturePorts} searchState={searchState}>
+          <FeaturePorts ports={httpFeaturePorts} searchState={searchState} offline={offline}>
             <TapFeedbackProvider feedback={tapFeedback}>
               <ThemeProvider>
                 <SafeAreaProvider>

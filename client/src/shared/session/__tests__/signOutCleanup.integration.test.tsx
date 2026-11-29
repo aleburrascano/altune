@@ -5,7 +5,7 @@ import type { Session } from '@supabase/supabase-js';
 
 import { getSessionExpired, installAuthClient, markSessionExpired, useSession } from '@shared/auth';
 import { warn } from '@shared/log';
-import { readOwner } from '@shared/offline';
+import { defaultFileStore } from '@shared/files';
 import { hasSignedInUser, onIdentityChange, onSignOut } from '@shared/session';
 import {
   createAppTelemetry,
@@ -16,6 +16,12 @@ import {
 } from '@shared/telemetry';
 import { authClientOver } from '@testing/fakeAuthClient';
 import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
+import '@testing/fakes/offline/testOffline';
+
+function readOwner(): string | null {
+  const file = defaultFileStore.openDirectory('offline').openFile('pinned-owner');
+  return file.exists ? file.textSync() : null;
+}
 
 type AuthListener = (event: string, session: Session | null) => void;
 

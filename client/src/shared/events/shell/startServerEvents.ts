@@ -3,6 +3,7 @@ import { onSignOut } from '@shared/session';
 
 import type { EventCache } from '@shared/events/core/eventCache';
 import type { ServerEvent } from '@shared/events/core/sseFrames';
+import type { EventEffects } from '@shared/events/core/serverEventTypes';
 import { applyServerEvent } from '@shared/events/shell/applyServerEvent';
 import type { SSEClient } from '@shared/events/shell/sseClient';
 
@@ -26,10 +27,11 @@ export interface ServerEventsDeps {
   readonly getToken: () => Promise<string | null>;
   readonly foreground: AppForeground;
   readonly warn: (message: string, detail: unknown) => void;
+  readonly effects?: EventEffects;
 }
 
 function warnUnhandled(deps: ServerEventsDeps, event: ServerEvent): void {
-  if (!applyServerEvent(deps.cache, event)) {
+  if (!applyServerEvent(deps.cache, event, deps.effects)) {
     deps.warn('[sse] unrecognized event type', { type: event.type });
   }
 }

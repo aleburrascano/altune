@@ -9,15 +9,15 @@ const pagingLoopsAwaitInOrder = {
 
 const sequentialByDesignAwaitInLoop = {
   files: [
-    'src/shared/offline/shell/pinnedDownloadWorker.ts',
-    'src/shared/offline/shell/pinnedStore.ts',
+    'src/features/offline/shell/pinnedDownloadWorker.ts',
+    'src/features/offline/shell/pinnedStore.ts',
     'src/shared/telemetry/shell/outbox.ts',
   ],
   rules: ['react-doctor/async-await-in-loop'],
 };
 
 const downloadAwaitedBeforeCancelCheck = {
-  files: ['src/shared/offline/shell/pinnedDownloadWorker.ts'],
+  files: ['src/features/offline/shell/pinnedDownloadWorker.ts'],
   rules: ['react-doctor/async-defer-await'],
 };
 

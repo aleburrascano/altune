@@ -20,7 +20,6 @@ import {
   type ServerEventsClientFactory,
 } from '@shared/events';
 import { detailHref, readDetailHandoff } from '@shared/navigation';
-import type * as OfflineDoor from '@shared/offline';
 import type * as AuthDoor from '@shared/auth';
 import type * as SessionDoor from '@shared/session';
 import { onSignOut, runSignOutCleanups } from '@shared/session';

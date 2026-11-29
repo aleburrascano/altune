@@ -10,6 +10,7 @@ import {
 } from '@features/library/view/useFeaturing';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
 const memory = createMemoryLibraryPort();
 const mockListTracksFeaturing = jest.fn(memory.listTracksFeaturing);
@@ -19,7 +20,7 @@ function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={client}>
-      <LibraryProvider playlists={libraryPlaylists} port={port}>
+      <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
         {children}
       </LibraryProvider>
     </QueryClientProvider>

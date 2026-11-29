@@ -1,7 +1,7 @@
 import { Download, XCircle } from 'lucide-react-native';
 import { asTrackId } from '@shared/catalog';
 import type { TrackResponse } from '@shared/catalog';
-import type { PinnedEntry, UnpinBatchResult } from '@shared/offline';
+import type { PinnedEntry, UnpinBatchResult } from '@testing/fakes/offline/testOffline';
 import type { PlaybackTrack } from '@shared/playback';
 import type { FailureAlert } from '@shared/ui';
 import { trackResponseFactory } from '@testing/factories';

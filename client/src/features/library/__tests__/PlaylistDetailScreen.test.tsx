@@ -11,10 +11,12 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { idlePlayback } from '@testing/queryHarness';
 import { PlaylistDetailScreen } from '@features/library/view/PlaylistDetailScreen';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
-import { usePinnedStore } from '@shared/offline';
+import { testOffline } from '@testing/fakes/offline/testOffline';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
 import { acceptTelemetry, shownFailureSurfaces } from '@features/library/__tests__/failureShown';
+
+const { usePinnedStore } = testOffline;
 const { __http } = require('@testing/doubles/fetch.js');
 
 const PLAYLIST_ID = asPlaylistId('p1');

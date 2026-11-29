@@ -5,12 +5,22 @@ import { asTrackId } from '@shared/catalog';
 import { transientRetryOptions } from '@shared/query';
 import { applyServerEvent } from '@shared/events';
 import { notifyIdentityChange } from '@shared/session';
-import { OfflineReconcileBridge, readOwner, usePinnedStore } from '@shared/offline';
+import { defaultFileStore } from '@shared/files';
+import { OfflineReconcileBridge } from '@features/offline';
+import { testOffline } from '@testing/fakes/offline/testOffline';
+import { eventEffects } from '@/mobile/wiring/bridges/eventsToOffline';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
 import { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
 import { SettingsScreen } from '@features/settings';
 
 const INDEX_URI = 'file:///document/offline/pinned.json';
+
+const { usePinnedStore } = testOffline;
+
+function readOwner(): string | null {
+  const file = defaultFileStore.openDirectory('offline').openFile('pinned-owner');
+  return file.exists ? file.textSync() : null;
+}
 
 function newQueryClient(): QueryClient {
   return new QueryClient({
@@ -27,7 +37,15 @@ describe('mh09: the pinned-store machinery never starts on web', () => {
         INDEX_URI,
         JSON.stringify({ old: { trackId: 'old', status: 'failed' } }),
       );
-      const store = require('@shared/offline').usePinnedStore;
+      const { createOffline } = require('@features/offline');
+      const { onIdentityChange, onSignOut } = require('@shared/session');
+      const store = createOffline({
+        port: { fetchAudioUrls: () => new Promise<never>(() => undefined) },
+        now: () => 0,
+        random: () => 0.5,
+        onSignOut,
+        onIdentityChange,
+      }).usePinnedStore;
       loaded = { ...store.getState().entries };
       store.getState().pin(asTrackId('t1'));
       working = store.getState().isWorking;
@@ -54,11 +72,15 @@ describe('mh09: an acquisition completing never restarts a stale pin on web', ()
       isWorking: false,
     });
 
-    applyServerEvent(newQueryClient(), {
-      id: '1',
-      type: 'track_acquisition_completed',
-      data: { track_id: 't1', audio_ref: 'ref-1' },
-    });
+    applyServerEvent(
+      newQueryClient(),
+      {
+        id: '1',
+        type: 'track_acquisition_completed',
+        data: { track_id: 't1', audio_ref: 'ref-1' },
+      },
+      eventEffects(testOffline),
+    );
 
     expect(usePinnedStore.getState().entries.t1?.status).toBe('ready');
   });
@@ -91,7 +113,7 @@ describe('mh09: the settings screen omits the offline downloads card on web', ()
         { client: newQueryClient() },
         React.createElement(
           FeaturePorts,
-          { ports: httpFeaturePorts },
+          { ports: httpFeaturePorts, offline: testOffline },
           React.createElement(SettingsScreen, { retryOptions: transientRetryOptions }),
         ),
       ),

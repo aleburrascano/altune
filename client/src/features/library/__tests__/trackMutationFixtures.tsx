@@ -20,6 +20,7 @@ import { recordingDialogs } from '@features/library/__tests__/recordingDialogs';
 import type { LibraryPort } from '@features/library/ports/ports';
 import { trackResponseFactory } from '@testing/factories';
 import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
 export function track(id: string, overrides: Partial<TrackResponse> = {}): TrackResponse {
   return trackResponseFactory.build({
@@ -98,7 +99,7 @@ export function setup({ library, acquisition }: PortOverrides = {}) {
   function Wrapper({ children }: { children: React.ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>
-        <LibraryProvider playlists={libraryPlaylists} port={libraryPort}>
+        <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={libraryPort}>
           <AcquisitionPortProvider port={acquisitionPort}>{children}</AcquisitionPortProvider>
         </LibraryProvider>
       </QueryClientProvider>

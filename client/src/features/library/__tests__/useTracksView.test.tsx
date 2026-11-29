@@ -19,6 +19,7 @@ import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryP
 import { track } from '@features/library/__tests__/trackMutationFixtures';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
 const noop = () => undefined;
 const showFailure = jest.fn();
@@ -74,7 +75,7 @@ function renderTracks(port: LibraryPort, queue: unknown = {}) {
   function wrapper({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={client}>
-        <LibraryProvider playlists={libraryPlaylists} port={port}>
+        <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
           {children}
         </LibraryProvider>
       </QueryClientProvider>

@@ -9,6 +9,6 @@ export { QueueSheet } from '@features/player/view/QueueSheet';
 export { createPlayerStores } from '@features/player/core/playerStores';
 export type { PlayerStores } from '@features/player/core/playerStores';
 export { installArtworkPlaceholder } from '@features/player/core/playerRuntime';
-export type { PlayerNavigation } from '@features/player/ports/ports';
+export type { PlayerNavigation, PinnedAudio } from '@features/player/ports/ports';
 export { startPlaybackService } from '@features/player/adapters/native/startOnDevice';
 export { trackPlayerPlayback } from '@features/player/adapters/native/trackPlayerPlayback';

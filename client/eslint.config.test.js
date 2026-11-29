@@ -455,7 +455,7 @@ describe('module rules point at client/src/README.md', () => {
     ],
     [
       'no-restricted-syntax',
-      'src/shared/offline/shell/x.ts',
+      'src/features/offline/shell/x.ts',
       'export const f = (a: Promise<void>, b: Promise<void>) => Promise.race([a, b]);\n',
       1,
     ],

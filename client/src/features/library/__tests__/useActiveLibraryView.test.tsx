@@ -26,6 +26,7 @@ import type { Navigator } from '@shared/navigation';
 import { signInTestUser } from '@testing/signInTestUser';
 import { acceptTelemetry, shownFailureSurfaces } from '@features/library/__tests__/failureShown';
 import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
 type ActiveLibraryView = ReturnType<typeof useActiveLibraryView>;
 type Deps = Parameters<typeof useActiveLibraryView>[3];
@@ -131,7 +132,7 @@ function renderActive(
   }
   render(
     <QueryClientProvider client={client}>
-      <LibraryProvider playlists={libraryPlaylists} port={port}>
+      <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
         <Library />
       </LibraryProvider>
     </QueryClientProvider>,
@@ -344,7 +345,11 @@ describe('useActiveLibraryView — playlist press', () => {
     function wrapper({ children }: { children: ReactNode }) {
       return (
         <QueryClientProvider client={client}>
-          <LibraryProvider playlists={libraryPlaylists} port={createMemoryLibraryPort()}>
+          <LibraryProvider
+            playlists={libraryPlaylists}
+            offline={libraryPinned}
+            port={createMemoryLibraryPort()}
+          >
             {children}
           </LibraryProvider>
         </QueryClientProvider>

@@ -1,13 +1,12 @@
 import { useCallback } from 'react';
 import type { TrackId, TrackResponse } from '@shared/catalog';
-import {
-  offlineDownloadsSupported,
-  usePinnedStore,
-  type PinAdmission,
-  type PinBatchResult,
-  type PinnedStatus,
-  type UnpinBatchResult,
-} from '@shared/offline';
+import type {
+  PinAdmission,
+  PinBatchResult,
+  PinnedStatus,
+  UnpinBatchResult,
+} from '@features/library/core/offlineTypes';
+import { useLibraryOfflineSlot } from '@features/library/view/LibraryProvider';
 import type { FailureAlert } from '@shared/ui';
 import type { ShowFailure } from '@features/library/core/errors';
 import { isReady } from '@shared/catalog';
@@ -22,21 +21,23 @@ export type LibraryOffline = {
 };
 
 export function useLibraryOffline(): LibraryOffline {
+  const { supported, store: usePinnedStore } = useLibraryOfflineSlot();
   const entries = usePinnedStore((s) => s.entries);
   const pin = usePinnedStore((s) => s.pin);
   const unpin = usePinnedStore((s) => s.unpin);
   const pinMany = usePinnedStore((s) => s.pinMany);
   const unpinMany = usePinnedStore((s) => s.unpinMany);
   const statusOf = useCallback(
-    (trackId: TrackId) => (offlineDownloadsSupported ? entries[trackId]?.status : undefined),
-    [entries],
+    (trackId: TrackId) => (supported ? entries[trackId]?.status : undefined),
+    [entries, supported],
   );
-  return { supported: offlineDownloadsSupported, statusOf, pin, unpin, pinMany, unpinMany };
+  return { supported, statusOf, pin, unpin, pinMany, unpinMany };
 }
 
 export function usePinnedStatus(trackId: TrackId): PinnedStatus | undefined {
+  const { supported, store: usePinnedStore } = useLibraryOfflineSlot();
   const status = usePinnedStore((s) => s.entries[trackId]?.status);
-  return offlineDownloadsSupported ? status : undefined;
+  return supported ? status : undefined;
 }
 
 export function offlineEligibility(

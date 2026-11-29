@@ -13,7 +13,6 @@ import {
   invalidateAudioCaches,
   stageToPhase,
 } from '@shared/acquisition';
-import { offlineDownloadsSupported, repinIfPinned } from '@shared/offline';
 import { parseTrackResponseLenient } from '@shared/apiClient';
 import { acquisitionOf, toFailed, toPending, toReady, toTrackStatus } from '@shared/catalog';
 import type { TrackId, TrackResponse } from '@shared/catalog';
@@ -21,7 +20,11 @@ import type { JsonObject } from '@shared/files';
 import { libraryKeys } from '@shared/query';
 
 import type { EventCache } from '@shared/events/core/eventCache';
-import { asString, type ServerEventHandlers } from '@shared/events/core/serverEventTypes';
+import {
+  asString,
+  type EventEffects,
+  type ServerEventHandlers,
+} from '@shared/events/core/serverEventTypes';
 import type { ServerEvent } from '@shared/events/core/sseFrames';
 import { asTrackIdOrNull } from '@shared/events/shell/eventIds';
 import { invalidateForEvent } from '@shared/events/shell/invalidateOnEvent';
@@ -127,14 +130,18 @@ function readyPatch(audioRef: string | null): TrackPatch {
   return audioRef === null ? ready : { ...ready, audio_ref: audioRef };
 }
 
-function handleTrackAcquisitionCompleted(cache: EventCache, event: ServerEvent): void {
+function handleTrackAcquisitionCompleted(
+  cache: EventCache,
+  event: ServerEvent,
+  effects: EventEffects,
+): void {
   const trackId = asTrackIdOrNull(event.data.track_id);
   if (!trackId) return;
   scheduleTrackPatch(cache, trackId, readyPatch(asString(event.data.audio_ref)));
   patchTrackStatus(trackId, toTrackStatus(toReady()), 'sse');
   completeDownload(trackId);
   invalidateAudioCaches(trackId);
-  if (offlineDownloadsSupported) repinIfPinned(trackId);
+  effects.audioReplaced(trackId);
 }
 
 function handleTrackReplaceFailed(cache: EventCache, event: ServerEvent): void {
@@ -166,12 +173,17 @@ function handleTrackAcquisitionFailed(cache: EventCache, event: ServerEvent): vo
   failDownload(trackId);
 }
 
-export const ACQUISITION_HANDLERS: ServerEventHandlers<AcquisitionEventType> = {
-  track_added_to_library: handleTrackAddedToLibrary,
-  track_deleted: handleTrackDeleted,
-  track_acquisition_started: handleTrackAcquisitionStarted,
-  track_acquisition_progress: handleTrackAcquisitionProgress,
-  track_acquisition_completed: handleTrackAcquisitionCompleted,
-  track_acquisition_failed: handleTrackAcquisitionFailed,
-  track_replace_failed: handleTrackReplaceFailed,
-};
+export function acquisitionHandlers(
+  effects: EventEffects,
+): ServerEventHandlers<AcquisitionEventType> {
+  return {
+    track_added_to_library: handleTrackAddedToLibrary,
+    track_deleted: handleTrackDeleted,
+    track_acquisition_started: handleTrackAcquisitionStarted,
+    track_acquisition_progress: handleTrackAcquisitionProgress,
+    track_acquisition_completed: (cache, event) =>
+      handleTrackAcquisitionCompleted(cache, event, effects),
+    track_acquisition_failed: handleTrackAcquisitionFailed,
+    track_replace_failed: handleTrackReplaceFailed,
+  };
+}

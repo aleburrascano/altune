@@ -26,7 +26,7 @@ import {
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { ApiError, NetworkError, RETRY_TAIL } from '@shared/failure';
 import { useTrackStatusStore } from '@shared/acquisition';
-import { usePinnedStore } from '@shared/offline';
+import { testOffline, libraryPinned } from '@testing/fakes/offline/testOffline';
 import type { ReactNode } from 'react';
 import { QueryClientProvider, type InfiniteData } from '@tanstack/react-query';
 import type { LibraryPort } from '@features/library/ports/ports';
@@ -35,6 +35,8 @@ import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+
+const { usePinnedStore } = testOffline;
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -371,7 +373,7 @@ describe('useReacquireTrack', () => {
       return function Wrapper({ children }: { children: ReactNode }) {
         return (
           <QueryClientProvider client={queryClient}>
-            <LibraryProvider playlists={libraryPlaylists} port={port}>
+            <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
               {children}
             </LibraryProvider>
           </QueryClientProvider>

@@ -4,7 +4,7 @@ import { MoreVertical } from 'lucide-react-native';
 import type { TrackId } from '@shared/catalog';
 import { useTheme, Tappable, touchTarget } from '@shared/ui';
 import type { MenuAnchor } from '@shared/ui';
-import type { PinnedStatus } from '@shared/offline';
+import type { PinnedStatus } from '@features/library/core/offlineTypes';
 import { PINNED_GLYPH, PINNED_GLYPH_LABEL } from '@features/library/view/pinnedGlyphs';
 import { pinnedStatusDisplay } from '@features/library/core/pinnedStatusDisplay';
 

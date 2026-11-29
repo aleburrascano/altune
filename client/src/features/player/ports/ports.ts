@@ -11,7 +11,11 @@ export interface AllTracks {
   truncated: boolean;
 }
 
-export interface PlaybackPort {
+export interface PinnedAudio {
+  pinnedUri(trackId: TrackId, expectedVersion?: string): string | undefined;
+}
+
+export interface PlaybackPort extends PinnedAudio {
   audioStreamUrl(trackId: TrackId): string;
   audioRequestHeaders(): Promise<Record<string, string>>;
   recoverAudio(trackId: TrackId): Promise<void>;

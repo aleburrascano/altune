@@ -11,9 +11,9 @@ import {
   type TrackCachePlacement,
   TRACK_CACHE_FAMILIES,
 } from '@shared/events';
-import { usePinnedStore } from '@shared/offline';
 import { currentSessionEpoch, isSameSession, guardedMutationOptions } from '@shared/session';
-import { useLibraryPort } from '@features/library/view/LibraryProvider';
+import { useLibraryOfflineSlot, useLibraryPort } from '@features/library/view/LibraryProvider';
+import type { PinnedStore } from '@features/library/core/offlineTypes';
 import type { LibraryPort } from '@features/library/ports/ports';
 import {
   logTrackMutationFailure,
@@ -89,19 +89,25 @@ function guardCleanup(state: CleanupState, trackId: TrackId, step: () => void): 
   }
 }
 
-function cleanupTrack(queryClient: QueryClient, state: CleanupState, trackId: TrackId): void {
+function cleanupTrack(
+  queryClient: QueryClient,
+  pinned: PinnedStore,
+  state: CleanupState,
+  trackId: TrackId,
+): void {
   guardCleanup(state, trackId, () => forgetTrack(queryClient, trackId));
-  guardCleanup(state, trackId, () => usePinnedStore.getState().unpin(trackId));
+  guardCleanup(state, trackId, () => pinned.getState().unpin(trackId));
 }
 
 function removeTrackEverywhere(
   queryClient: QueryClient,
+  pinned: PinnedStore,
   handle: RunHandle,
   state: CleanupState,
 ): OnDeleted {
   return (trackId) => {
     if (!handle.inStartingSession()) return;
-    cleanupTrack(queryClient, state, trackId);
+    cleanupTrack(queryClient, pinned, state, trackId);
   };
 }
 
@@ -135,13 +141,14 @@ function openTimedRun(handle: RunHandle): { run: BatchRun; done: () => void } {
 
 async function runBulkDelete(
   queryClient: QueryClient,
+  pinned: PinnedStore,
   handle: RunHandle,
   trackIds: TrackId[],
   port: LibraryPort,
 ): Promise<DeleteTracksResult> {
   const { run, done } = openTimedRun(handle);
   const cleanup: CleanupState = { failed: false, warn: port.warn };
-  const onDeleted = removeTrackEverywhere(queryClient, handle, cleanup);
+  const onDeleted = removeTrackEverywhere(queryClient, pinned, handle, cleanup);
   const failures: DeleteTrackFailure[] = [];
   const items = trackIds.map((trackId, index) => ({ trackId, index }));
   const worker = bulkWorker((id) => deleteOne(port, id), onDeleted, failures);
@@ -233,9 +240,11 @@ export function useDeleteTracks() {
   const queryClient = useQueryClient();
   const startRun = useUnmountStop();
   const port = useLibraryPort();
+  const { store: pinned } = useLibraryOfflineSlot();
   return useAppMutation({
     ...guardedMutationOptions({
-      mutationFn: (trackIds: TrackId[]) => runBulkDelete(queryClient, startRun(), trackIds, port),
+      mutationFn: (trackIds: TrackId[]) =>
+        runBulkDelete(queryClient, pinned, startRun(), trackIds, port),
       onSuccess: (summary: DeleteTracksResult) => reportBulkOutcome(port, summary),
       onError: recoverFailedBulkRun(queryClient, port),
     }),
@@ -244,10 +253,6 @@ export function useDeleteTracks() {
 }
 
 type RemovedTrack = { placements: TrackCachePlacement[]; status: TrackStatus | undefined };
-
-function unpin(trackId: TrackId): void {
-  usePinnedStore.getState().unpin(trackId);
-}
 
 function removeOptimistically(queryClient: QueryClient) {
   return (trackId: TrackId): RemovedTrack => {
@@ -258,8 +263,10 @@ function removeOptimistically(queryClient: QueryClient) {
   };
 }
 
-function confirmRemoval(_deleted: unknown, trackId: TrackId): void {
-  unpin(trackId);
+function confirmRemoval(pinned: PinnedStore) {
+  return (_deleted: unknown, trackId: TrackId): void => {
+    pinned.getState().unpin(trackId);
+  };
 }
 
 function putTrackBack(queryClient: QueryClient, trackId: TrackId, removed: RemovedTrack): void {
@@ -267,29 +274,30 @@ function putTrackBack(queryClient: QueryClient, trackId: TrackId, removed: Remov
   if (removed.status) patchTrackStatus(trackId, removed.status);
 }
 
-function undoFailedRemoval(queryClient: QueryClient, port: LibraryPort) {
+function undoFailedRemoval(queryClient: QueryClient, pinned: PinnedStore, port: LibraryPort) {
   return (error: Error, trackId: TrackId, removed: RemovedTrack): void => {
-    if (isTrackGoneAfterDelete(error)) return unpin(trackId);
+    if (isTrackGoneAfterDelete(error)) return pinned.getState().unpin(trackId);
     logTrackMutationFailure(port.warn, 'delete track', deleteEndpoint, trackId, error);
     putTrackBack(queryClient, trackId, removed);
     port.showFailure(deleteFailedAlert('library.delete_track', TRACK_DELETE_FAILED, error));
   };
 }
 
-function deleteTrackOptions(queryClient: QueryClient, port: LibraryPort) {
+function deleteTrackOptions(queryClient: QueryClient, pinned: PinnedStore, port: LibraryPort) {
   return guardedMutationOptions({
     mutationFn: (trackId: TrackId) => deleteOne(port, trackId),
     onMutate: removeOptimistically(queryClient),
-    onSuccess: confirmRemoval,
-    onError: undoFailedRemoval(queryClient, port),
+    onSuccess: confirmRemoval(pinned),
+    onError: undoFailedRemoval(queryClient, pinned, port),
   });
 }
 
 export function useDeleteTrack() {
   const queryClient = useQueryClient();
   const port = useLibraryPort();
+  const { store: pinned } = useLibraryOfflineSlot();
   return useAppMutation({
-    ...deleteTrackOptions(queryClient, port),
+    ...deleteTrackOptions(queryClient, pinned, port),
     action: 'library.delete_track',
     trackIdOf: (trackId: TrackId) => trackId,
   });

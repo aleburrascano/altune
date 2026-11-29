@@ -16,8 +16,7 @@ import type {
   TrackResponse,
 } from '@shared/catalog';
 import { libraryKeys, playlistKeys } from '@shared/query';
-import { usePinnedStore, provideOfflinePort } from '@shared/offline';
-import { apiClientOfflinePort } from '@testing/apiClientPorts';
+import { testOffline } from '@testing/fakes/offline/testOffline';
 import { flushOutbox } from '@shared/telemetry';
 import { signInTestUser } from '@testing/signInTestUser';
 
@@ -30,12 +29,13 @@ import { recordingCache } from '@shared/events/__tests__/recordingCache';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
+const { usePinnedStore } = testOffline;
+
 const { __http } = require('@testing/doubles/fetch.js');
 
 const ACCEPTED = 202;
 const NUMERIC_ID = 42;
 
-provideOfflinePort(apiClientOfflinePort);
 type TrackPages = InfiniteData<ListTracksResponse>;
 
 function makeClient(): QueryClient {
@@ -622,6 +622,7 @@ describe('track_acquisition_completed', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_completed', { track_id: 't1', audio_ref: 'ref-123' }),
+      { audioReplaced: testOffline.repinIfPinned },
     );
     await settleTrackPatches();
 
@@ -649,6 +650,7 @@ describe('track_acquisition_completed', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_completed', { track_id: 't1', audio_ref: 'ref-123' }),
+      { audioReplaced: testOffline.repinIfPinned },
     );
     await settleTrackPatches();
 
@@ -681,6 +683,7 @@ describe('track_acquisition_completed', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_completed', { track_id: 't1', audio_ref: 'ref-123' }),
+      { audioReplaced: testOffline.repinIfPinned },
     );
     unregister();
 
@@ -711,6 +714,7 @@ describe('track_acquisition_completed', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_completed', { track_id: 't1', audio_ref: 'ref-123' }),
+      { audioReplaced: testOffline.repinIfPinned },
     );
 
     expect(usePinnedStore.getState().entries.t1?.status).toBe('downloading');
@@ -724,6 +728,7 @@ describe('track_acquisition_completed', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_completed', { track_id: 't1', audio_ref: 'ref-123' }),
+      { audioReplaced: testOffline.repinIfPinned },
     );
 
     expect(usePinnedStore.getState().entries).toEqual({});

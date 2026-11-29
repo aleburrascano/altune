@@ -4,10 +4,12 @@ import { renderHook, act } from '@testing-library/react-native';
 import fc from 'fast-check';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 
-import { usePinnedStore } from '@shared/offline';
+import { testOffline } from '@testing/fakes/offline/testOffline';
 
 import { installAuthClient, useSession } from '@shared/auth';
 import { authClientOver } from '@testing/fakeAuthClient';
+
+const { usePinnedStore } = testOffline;
 
 type Listener = (event: AuthChangeEvent, session: Session | null) => void;
 
