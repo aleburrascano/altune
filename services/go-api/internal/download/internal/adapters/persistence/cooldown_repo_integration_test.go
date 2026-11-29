@@ -30,6 +30,9 @@ func insertFailedTrack(t *testing.T, pool *pgxpool.Pool) *domain.TrackSnapshot {
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE id = $1`, track.ID.UUID())
 	})
+	if _, err := pool.Exec(context.Background(), `INSERT INTO acquisition_jobs (track_id) VALUES ($1) ON CONFLICT (track_id) DO NOTHING`, track.ID.UUID()); err != nil {
+		t.Fatalf("insert job row: %v", err)
+	}
 	return track
 }
 

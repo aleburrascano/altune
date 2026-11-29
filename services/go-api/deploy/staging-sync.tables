@@ -13,8 +13,8 @@ acquisition_cooldowns child tracks track_id
 acquisition_rejections child tracks track_id
 entity_identity global
 orphaned_audio reset
-acquisition_jobs skip mirrored from tracks by trigger; rows return when tracks is synced
-acquisition_upgrade_state skip mirrored from tracks by trigger; rows return when tracks is synced
+acquisition_jobs skip queue rows belong to the tier that runs them; a synced track gets its row at its next enqueue
+acquisition_upgrade_state skip upgrade bookkeeping starts fresh on staging; a synced track gets its row at its first upgrade step
 acquisition_outcomes skip staging-local telemetry, bigserial id
 schema_migrations skip owned by the migration runner
 unreleased_artists skip derived from Genius and tracker sheets, staging rebuilds it on visit
