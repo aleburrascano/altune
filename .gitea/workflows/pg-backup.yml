@@ -1,0 +1,34 @@
+name: pg-backup
+
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: pg-backup
+  cancel-in-progress: false
+
+env:
+  VM: ubuntu@altune.duckdns.org
+  VM_KEY: /home/ubuntu/.ssh/altune-prod.key
+
+jobs:
+  backup:
+    runs-on: host
+    timeout-minutes: 30
+    steps:
+      - name: nightly dump, keeping 2
+        run: |
+          ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 "$VM" \
+            "flock -w 600 ~/.altune-staging.lock bash ~/altune/services/go-api/deploy/ops/pg-backup.sh dump staging"
+      - name: Sunday base backup
+        run: |
+          [ "$(date -u +%u)" = 7 ] || [ "${{ github.event_name }}" = workflow_dispatch ] || { echo "not Sunday, skipping"; exit 0; }
+          ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 "$VM" \
+            "flock -w 600 ~/.altune-staging.lock bash ~/altune/services/go-api/deploy/ops/pg-backup.sh base"
+      - name: Sunday restore drill
+        run: |
+          [ "$(date -u +%u)" = 7 ] || [ "${{ github.event_name }}" = workflow_dispatch ] || { echo "not Sunday, skipping"; exit 0; }
+          ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 "$VM" \
+            "flock -w 600 ~/.altune-staging.lock bash ~/altune/services/go-api/deploy/ops/pg-restore-drill.sh staging"

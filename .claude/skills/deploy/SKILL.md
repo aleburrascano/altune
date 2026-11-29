@@ -10,7 +10,8 @@ Prod and staging share one VM. The deploy workflows run on the self-hosted `host
 | Tier | URL | Containers |
 |---|---|---|
 | prod | `https://altune.duckdns.org` | `altune-go-api-{blue,green}`, `altune-overseer`, `altune-redis`, `altune-caddy` |
-| staging | `https://altune-staging.duckdns.org` | `altune-staging-go-api-{blue,green}`, `altune-staging-overseer`, `altune-staging-redis` |
+| staging | `https://altune-staging.duckdns.org` | `altune-staging-go-api-{blue,green}`, `altune-staging-overseer`, `altune-staging-redis`; its database is in `altune-pg` (below) |
+| in-house Postgres | none (no host port) | `altune-pg`, project `pg`, own network `altune-pg` at 172.30.0.2 |
 
 Prod acts (a prod `release.sh`, `rollback.sh`) run without a human yes (operator decision, 2026-09-27): release to prod only after the same sha is green on staging, and roll back on a failed prod smoke.
 
@@ -90,6 +91,35 @@ bash deploy/ops/db-role.sh drop <staging|production>      # roll back further: r
 Order on a tier: `create` first (it also applies the grants file, which turns RLS on and revokes the web roles, so it changes the tier's security state as well as adding the role, and is safe before or after the deploy that records 052), then release; `switch` only after a release that carries the `auth_user_ids` queries, then release again. `staging.sh` and `prod-migrate.sh` stop with "not found" until `.env.migrate.<tier>` exists, so run `create` on both tiers before the first deploy that carries them. A snapshot restore brings back the grants and RLS state of its day: run `db-role.sh create <tier>` and `check <tier>` after it.
 
 Rotate the app password with `ALTER ROLE` as the migrator, then update `APP_DATABASE_URL` and the app env together and release. Delete stale `.env.*.bak-*` copies once the new role has run a day.
+
+## In-house Postgres (staging only, #4088 phase 1)
+
+One Postgres 17 container, `altune-pg`, in its own compose project (`deploy/compose.postgres.yml`, image built from `deploy/postgres/`: a pinned `postgres:17.6` plus a pinned WAL-G). A release never recreates it. It publishes no port: only containers on the docker network `altune-pg` and the VM itself (the bridge address 172.30.0.2) reach it, and `pg_hba.conf` lets only the tier roles in, each into its own database. The superuser has no TCP login; it works through `docker exec` only. Memory is capped at 512 MB, 0.5 CPU.
+
+One database and owner/app role pair per tier: `altune_staging`, `altune_staging_owner` (the migrator, in `.env.migrate.staging`), `altune_staging_app` (go-api, `db-role.sh` makes it from `APP_ROLE=` in the migrator file). Secrets live in `~/altune-pg/` (mode 700): `pg.env` (superuser) and `oci.env` (the bucket key of the IAM user `altune-pg-backups`, whose policy reaches only the bucket `altune-pg-backups`).
+
+| Tool (`bash deploy/ops/<tool>` from `~/altune/services/go-api`) | Does |
+|---|---|
+| `pg-up.sh staging` | builds and starts the cluster, creates the tier's owner role and database, writes `.env.migrate.staging.pg`; safe to rerun |
+| `pg-move.sh move staging` | one time: copies `public` and `auth` from the old Supabase staging database (read-only dump in a mode-600 temp file, deleted after), checks row counts, swaps the env files (old ones kept as `*.bak-pg-<stamp>`), then `db-role.sh create/switch/check`. `pg-move.sh rollback staging` puts the old env files back; release afterwards. The source must not be a newer Postgres minor than the cluster image (a 17.12 source failed to restore into 17.6 with `unrecognized parameter "pg_attver"`); the move then stops loudly and leaves the env files alone |
+| `pg-backup.sh dump staging` / `pg-backup.sh base` | nightly `pg_dump` with a row-count manifest (2 kept) / weekly WAL-G base backup (2 kept). WAL is archived continuously by the server itself |
+| `pg-restore-drill.sh staging` | restores the newest dump and the newest base backup plus WAL into throwaway containers (archiving off) and compares row counts; fails by name on a missing dump, base backup or WAL segment |
+| `pg-monitor.sh check staging` | disk free, `pg_wal` size, WAL archive backlog and failure, base backup age, dump age; exit 1 names each |
+
+`pg-backup.yml` (03:30 UTC nightly, plus the base backup and the drill on Sundays) and `pg-monitor.yml` (hourly) run them over ssh. **They only go red: nobody is emailed or paged.** A red `pg-monitor` run is the alert, so look at the Actions tab or follow the follow-up issue for an overseer bucket.
+
+When `pg-monitor` goes red:
+- `WAL archive lag` or `pg_wal holds`: archiving is stuck, and WAL piles up on the VM disk. `docker logs altune-pg --tail 50` shows the failing `wal-g wal-push`. Fix the cause (bucket key, network), and the backlog drains. Do not delete anything in `pg_wal`.
+- `disk`: free space is under 3 GB; find out why before the cluster stops.
+- `base backup` or `dump` too old: run the tool by hand and read its error.
+
+Things the move and the image handle that are easy to forget: `pg_dump` of two schemas carries no extensions, so `pg-move.sh` installs `pg_trgm`, `uuid-ossp` and `pgcrypto` in the schema each has on the old database before restoring; the dump's `CREATE SCHEMA public` fails once on a new database, which is expected and filtered out; the roles are cluster-wide, so each tier names its own app role with `APP_ROLE=` in its migrator env file (`pg-up.sh` writes it), and `db-role.sh` falls back to `altune_app` without that line; the stock postgres image has no CA bundle, so the Dockerfile copies one in (without it WAL-G retries every S3 call silently and hangs); the WAL-G build needs `WALG_S3_ENABLE_VERSIONING=disabled` because OCI answers its bucket-versioning probe with an error it retries on.
+
+Backup layout in the bucket `altune-pg-backups` (OCI Object Storage, ca-montreal-1, S3 compatibility API, path style): `wal-g/cluster/{wal_005,basebackups_005}` and `wal-g/cluster/dumps/<tier>/<stamp>.{dump,counts}`. The key never needs a prod path, and the prod tier does not use this cluster yet.
+
+Restoring by hand: `pg-restore-drill.sh` shows the steps, and the one-liner for a dump is `docker exec -u postgres altune-pg bash -c 'wal-g st cat dumps/staging/<stamp>.dump | pg_restore --no-owner -d <db>'`.
+
+Roll staging back to Supabase: `bash deploy/ops/pg-move.sh rollback staging`, then `bash deploy/release.sh staging <sha>`. Leave `altune-pg` running: `compose.staging.yml` still joins its network, and `staging.sh` fails with "docker network altune-pg is missing" when it is gone.
 
 ## Switches
 

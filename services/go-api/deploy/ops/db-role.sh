@@ -21,6 +21,12 @@ APP_ENV_FILE=".env.$TIER"
 MIGRATE_ENV_FILE=".env.migrate.$TIER"
 BACKUP_GLOB="$APP_ENV_FILE.bak-approle-*"
 
+if [ -f "$MIGRATE_ENV_FILE" ]; then
+    configured_role=$(ENV_FILE=$MIGRATE_ENV_FILE read_env_var APP_ROLE || true)
+    APP_ROLE=${configured_role:-$APP_ROLE}
+fi
+[[ $APP_ROLE =~ ^[a-z_][a-z0-9_]*$ ]] || { echo "db-role.sh: bad APP_ROLE '$APP_ROLE'" >&2; exit 2; }
+
 url_user() {
     local rest=${1#*://}
     printf '%s' "${rest%%[:@]*}"
@@ -90,7 +96,7 @@ do_create() {
     else
         create_role
     fi
-    migrator_psql -f "$GRANTS_FILE" >/dev/null
+    sed "s/\\<altune_app\\>/$APP_ROLE/g" "$GRANTS_FILE" | migrator_psql >/dev/null
     log "applied $GRANTS_FILE (idempotent); the deploy applies it again when it records the migration"
 }
 

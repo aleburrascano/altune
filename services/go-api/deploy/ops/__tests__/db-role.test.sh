@@ -242,6 +242,29 @@ test_pooler_suffix_follows_the_migrator_user() {
     check "the role itself has no suffix" t "$(as_migrator -c "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'altune_app')")"
 }
 
+test_a_tier_can_name_its_own_app_role() {
+    local role=altune_prod_app
+    printf 'DATABASE_URL=postgresql://%s:pw@127.0.0.1:5432/app\n' "$MIGRATOR" >"$WORK/api/.env.production"
+    printf 'MIGRATE_DATABASE_URL=postgresql://%s:pw@127.0.0.1:5432/app\nAPP_ROLE=%s\n' "$MIGRATOR" "$role" >"$WORK/api/.env.migrate.production"
+    chmod 600 "$WORK/api/.env.production" "$WORK/api/.env.migrate.production"
+    in_vm create production
+    check "create with a named app role succeeds" 0 "$?"
+    check_out "create names the role it made" "created role $role"
+    check "the stored URL logs in as the named role" 1 "$(grep -c "^APP_DATABASE_URL=postgresql://$role:" "$WORK/api/.env.migrate.production")"
+    check "the named role holds the table rights" t "$(as_migrator -c "SELECT has_table_privilege('$role', 'public.tracks', 'INSERT')")"
+    check "the named role is kept off the migration tracker" f "$(as_migrator -c "SELECT has_table_privilege('$role', 'public.schema_migrations', 'SELECT')")"
+    in_vm switch production
+    check "switch uses the named role" 0 "$?"
+    in_vm check production
+    check "check passes for the named role" 0 "$?"
+    check_out "check names the named role" "the connection runs as the app role"
+
+    printf 'MIGRATE_DATABASE_URL=postgresql://%s:pw@127.0.0.1:5432/app\nAPP_ROLE=bad-role;drop\n' "$MIGRATOR" >"$WORK/api/.env.migrate.production"
+    in_vm check production
+    check "a malformed APP_ROLE is refused" 2 "$?"
+    check_out "the refusal names the value" "bad APP_ROLE"
+}
+
 test_usage_errors() {
     in_vm create nowhere
     check "an unknown tier is refused" 2 "$?"
@@ -260,6 +283,7 @@ test_app_rights
 test_check_catches_a_broken_grant
 test_unswitch_and_drop
 test_pooler_suffix_follows_the_migrator_user
+test_a_tier_can_name_its_own_app_role
 test_usage_errors
 
 if [ "$FAILURES" -gt 0 ]; then

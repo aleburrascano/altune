@@ -131,7 +131,15 @@ remember_deployed_build_as_previous() {
     fi
 }
 
+require_pg_network() {
+    if ! docker network inspect altune-pg >/dev/null 2>&1; then
+        log "FAILED: docker network altune-pg is missing; the in-house Postgres cluster owns it, so run: bash deploy/ops/pg-up.sh staging"
+        exit 1
+    fi
+}
+
 require_staging_env
+require_pg_network
 resolve_public_health_url "$ENV_FILE"
 keep_running_build_as_previous_on_first_drill
 

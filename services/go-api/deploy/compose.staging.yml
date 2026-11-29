@@ -27,6 +27,7 @@ x-go-api: &go-api
   networks:
     - staging
     - edge
+    - pg
   depends_on:
     redis:
       condition: service_healthy
@@ -102,6 +103,9 @@ networks:
   edge:
     external: true
     name: go-api_default
+  pg:
+    external: true
+    name: altune-pg
 
 volumes:
   overseer-data:
