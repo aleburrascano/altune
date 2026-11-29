@@ -91,7 +91,12 @@ type UpgradeRecords interface {
 	InPlaceState
 }
 
+type UnqueuedTrackFinder interface {
+	FindUnqueued(ctx context.Context, startedBefore time.Time, limit int) ([]domain.UnqueuedTrack, error)
+}
+
 type Database interface {
+	UnqueuedTracks() UnqueuedTrackFinder
 	Rejections() RejectionStore
 	Outcomes() OutcomeRecorder
 	Upgrades() UpgradeRecords

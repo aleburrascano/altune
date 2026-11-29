@@ -24,6 +24,8 @@ func NewDatabase(now clock.Func) *Database {
 	}
 }
 
+func (db *Database) UnqueuedTracks() ports.UnqueuedTrackFinder { return holdsNoTracks{} }
+
 func (db *Database) Rejections() ports.RejectionStore { return db.rejections }
 
 func (db *Database) Outcomes() ports.OutcomeRecorder { return forgetsOutcomes{} }
@@ -38,6 +40,12 @@ func (db *Database) JobNotifier(clock.Sleeper) ports.JobNotifier { return neverW
 
 func (db *Database) Retention() (outcomes, rejections ports.RetentionPruner) {
 	return keepsEverything{}, keepsEverything{}
+}
+
+type holdsNoTracks struct{}
+
+func (holdsNoTracks) FindUnqueued(context.Context, time.Time, int) ([]domain.UnqueuedTrack, error) {
+	return nil, nil
 }
 
 type forgetsOutcomes struct{}

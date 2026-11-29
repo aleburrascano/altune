@@ -549,6 +549,34 @@ func (q contractQueue) ExpireLease(*testing.T, ids.TrackId) {
 	q.clock.now = q.clock.now.Add(2 * time.Hour)
 }
 
+type contractUnqueued struct {
+	*memory.Queue
+	*memory.UnqueuedTracks
+	clock *tickingClock
+}
+
+func (u contractUnqueued) Now() time.Time { return u.clock.now }
+
+func (u contractUnqueued) AddPendingWithoutJob(_ *testing.T, userID ids.UserId, age time.Duration) ids.TrackId {
+	trackID := ids.NewTrackId()
+	u.AddPending(trackID, userID, u.clock.now.Add(-age))
+	return trackID
+}
+
+func (u contractUnqueued) AddFailedWithoutJob(_ *testing.T, userID ids.UserId, age time.Duration) ids.TrackId {
+	trackID := ids.NewTrackId()
+	u.AddFailed(trackID, userID, u.clock.now.Add(-age))
+	return trackID
+}
+
+func TestUnqueuedTracks_Contract(t *testing.T) {
+	contracttest.UnqueuedTracksContract(t, func(*testing.T) contracttest.UnqueuedTracksUnderTest {
+		c := &tickingClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+		queue := memory.New(nil, c.Now)
+		return contractUnqueued{Queue: queue, UnqueuedTracks: memory.NewUnqueuedTracks(queue), clock: c}
+	})
+}
+
 func TestQueue_Contract(t *testing.T) {
 	contracttest.JobQueueContract(t, func(*testing.T) contracttest.JobQueueUnderTest {
 		c := &tickingClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}

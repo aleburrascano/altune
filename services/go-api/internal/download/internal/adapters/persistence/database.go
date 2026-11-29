@@ -18,6 +18,10 @@ func NewDatabase(pool *pgxpool.Pool) ports.Database {
 	return &Database{pool: pool}
 }
 
+func (db *Database) UnqueuedTracks() ports.UnqueuedTrackFinder {
+	return NewPostgresUnqueuedTracks(db.pool)
+}
+
 func (db *Database) Rejections() ports.RejectionStore {
 	return NewPostgresRejectionStore(db.pool)
 }
