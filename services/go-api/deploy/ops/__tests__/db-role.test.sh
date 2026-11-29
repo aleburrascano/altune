@@ -76,6 +76,7 @@ build_supabase_like_schema() {
     docker exec -i "$RUN_ID" psql -X -q -At -v ON_ERROR_STOP=1 -U postgres <<SQL || exit 1
 CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN;
 CREATE ROLE "$MIGRATOR" LOGIN CREATEROLE CREATEDB BYPASSRLS PASSWORD 'pw';
 CREATE DATABASE app OWNER "$MIGRATOR";
 SQL
@@ -90,7 +91,7 @@ GRANT SELECT ON auth.users TO "$MIGRATOR";
 SQL
     local file
     as_migrator -c "CREATE TABLE schema_migrations (version text PRIMARY KEY)" || exit 1
-    as_migrator -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated" || exit 1
+    as_migrator -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role"|| exit 1
     for file in $(cd "$WORK/api" && printf '%s\n' migrations/*.sql | sort -V); do
         docker exec -i -e PGPASSWORD=pw "$RUN_ID" psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -U "$MIGRATOR" -d app -f "/api/$file" >/dev/null ||
             { printf 'FAIL: %s did not apply\n' "$file"; exit 1; }

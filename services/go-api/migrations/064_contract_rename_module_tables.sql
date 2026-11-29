@@ -75,7 +75,17 @@ CREATE VIEW discovery_search_history WITH (security_invoker = true) AS SELECT * 
 CREATE VIEW discovery_search_history_cleared WITH (security_invoker = true) AS SELECT * FROM search_history_cleared;
 
 DO $$
+DECLARE
+    web_role text;
 BEGIN
+    FOREACH web_role IN ARRAY ARRAY['anon', 'authenticated', 'service_role'] LOOP
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = web_role) THEN
+            EXECUTE format(
+                'REVOKE ALL ON acquisition_cooldowns, acquisition_outcomes, acquisition_rejections, acquisition_jobs, '
+                'acquisition_upgrade_state, discovery_events, discovery_favorites, '
+                'discovery_search_history, discovery_search_history_cleared FROM %I', web_role);
+        END IF;
+    END LOOP;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'altune_app') THEN
         GRANT SELECT, INSERT, UPDATE, DELETE ON
             acquisition_cooldowns, acquisition_outcomes, acquisition_rejections, acquisition_jobs,

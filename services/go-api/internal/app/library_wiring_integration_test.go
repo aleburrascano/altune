@@ -196,7 +196,7 @@ func TestCatalogAcquisition_RecordsTheOutcomeThroughThePostgresStore(t *testing.
 		t.Fatalf("schedule: %v", err)
 	}
 
-	timingtest.Until(t, 5*time.Second, fmt.Sprintf("an download_outcomes row for track %s (download.New must record outcomes in the Postgres store)", track.ID()), func() bool {
+	timingtest.Until(t, 5*time.Second, fmt.Sprintf("a download_outcomes row for track %s (download.New must record outcomes in the Postgres store)", track.ID()), func() bool {
 		return countAcquisitionOutcomeRows(t, pool, track.ID().String()) == 1
 	})
 }
