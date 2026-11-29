@@ -31,7 +31,7 @@ type favoritesUnderContract struct {
 }
 
 func (f favoritesUnderContract) NewUser(t *testing.T) ids.UserId {
-	return contractUser(t, f.pool, "discovery_favorites")
+	return contractUser(t, f.pool, "search_favorites")
 }
 
 func (f favoritesUnderContract) SeedFavorites(t *testing.T, user ids.UserId, count int) {
@@ -52,7 +52,7 @@ type historyUnderContract struct {
 }
 
 func (h historyUnderContract) NewUser(t *testing.T) ids.UserId {
-	return contractUser(t, h.pool, "discovery_search_history", "discovery_search_history_cleared")
+	return contractUser(t, h.pool, "search_history", "search_history_cleared")
 }
 
 func TestPostgresSearchHistoryRepository_KeepsTheRepoContract(t *testing.T) {
@@ -68,7 +68,7 @@ type eventsUnderContract struct {
 }
 
 func (e eventsUnderContract) NewUser(t *testing.T) ids.UserId {
-	return contractUser(t, e.pool, "discovery_events")
+	return contractUser(t, e.pool, "search_events")
 }
 
 func TestPostgresEventStore_KeepsTheRepoContract(t *testing.T) {

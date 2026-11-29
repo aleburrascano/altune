@@ -76,6 +76,7 @@ build_supabase_like_schema() {
     docker exec -i "$RUN_ID" psql -X -q -At -v ON_ERROR_STOP=1 -U postgres <<SQL || exit 1
 CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN;
 CREATE ROLE "$MIGRATOR" LOGIN CREATEROLE CREATEDB BYPASSRLS PASSWORD 'pw';
 CREATE DATABASE app OWNER "$MIGRATOR";
 SQL
@@ -90,7 +91,7 @@ GRANT SELECT ON auth.users TO "$MIGRATOR";
 SQL
     local file
     as_migrator -c "CREATE TABLE schema_migrations (version text PRIMARY KEY)" || exit 1
-    as_migrator -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated" || exit 1
+    as_migrator -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role" || exit 1
     for file in $(cd "$WORK/api" && printf '%s\n' migrations/*.sql | sort -V); do
         docker exec -i -e PGPASSWORD=pw "$RUN_ID" psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -U "$MIGRATOR" -d app -f "/api/$file" >/dev/null ||
             { printf 'FAIL: %s did not apply\n' "$file"; exit 1; }
@@ -158,9 +159,9 @@ test_app_rights() {
     check "a table created after the grants is writable by the app role" "1" \
         "$(as_app -c 'INSERT INTO later_table VALUES (1); SELECT count(*) FROM later_table' | tail -1)"
     check "a track the app role writes has no job row until the queue writes one" "0" \
-        "$(as_app -c "INSERT INTO tracks (user_id, title, artist, dedup_key) VALUES (gen_random_uuid(), 't', 'a', 'job-probe'); SELECT count(*) FROM acquisition_jobs WHERE track_id = (SELECT id FROM tracks WHERE dedup_key = 'job-probe')" | tail -1)"
+        "$(as_app -c "INSERT INTO tracks (user_id, title, artist, dedup_key) VALUES (gen_random_uuid(), 't', 'a', 'job-probe'); SELECT count(*) FROM download_jobs WHERE track_id = (SELECT id FROM tracks WHERE dedup_key = 'job-probe')" | tail -1)"
     check "the app role writes the job table" "1" \
-        "$(as_app -c "INSERT INTO acquisition_jobs (track_id) SELECT id FROM tracks WHERE dedup_key = 'job-probe'; SELECT count(*) FROM acquisition_jobs WHERE track_id = (SELECT id FROM tracks WHERE dedup_key = 'job-probe')" | tail -1)"
+        "$(as_app -c "INSERT INTO download_jobs (track_id) SELECT id FROM tracks WHERE dedup_key = 'job-probe'; SELECT count(*) FROM download_jobs WHERE track_id = (SELECT id FROM tracks WHERE dedup_key = 'job-probe')" | tail -1)"
     check "the app role reads user ids through the view" "11111111-1111-1111-1111-111111111111" \
         "$(as_app -c 'SELECT id FROM public.auth_user_ids')"
     check "the view exposes no email column" "ERROR" "$(as_app -c 'SELECT email FROM public.auth_user_ids' | cut -d: -f1 | head -1)"

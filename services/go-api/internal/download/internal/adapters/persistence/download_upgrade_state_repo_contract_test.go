@@ -26,7 +26,7 @@ func (s trackedUpgradeState) AddTrack(t *testing.T) ids.TrackId {
 func (s trackedUpgradeState) SeedEvidence(t *testing.T, trackID ids.TrackId, evidence json.RawMessage) {
 	t.Helper()
 	_, err := s.pool.Exec(context.Background(),
-		`INSERT INTO acquisition_upgrade_state AS s (track_id, evidence) VALUES ($1, $2)
+		`INSERT INTO download_upgrade_state AS s (track_id, evidence) VALUES ($1, $2)
 		 ON CONFLICT (track_id) DO UPDATE SET evidence = EXCLUDED.evidence`,
 		trackID.UUID(), []byte(evidence))
 	if err != nil {

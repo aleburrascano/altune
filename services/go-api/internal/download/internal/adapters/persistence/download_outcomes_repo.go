@@ -21,7 +21,7 @@ func NewPostgresOutcomeStore(pool *pgxpool.Pool) *PostgresOutcomeStore {
 }
 
 const recordOutcomeSQL = `
-INSERT INTO acquisition_outcomes (
+INSERT INTO download_outcomes (
 	track_id, outcome, reason, elapsed_ms, stage_ms,
 	source_host, source_format_id, source_codec, source_kbps, stored_bytes, stored_codec,
 	job_kind, run, provenance, confidence, source_key, target_seconds, measured_seconds)
@@ -48,16 +48,16 @@ func (s *PostgresOutcomeStore) Record(ctx context.Context, o domain.AcquisitionO
 const OutcomeRetention = 90 * 24 * time.Hour
 
 const pruneOutcomesSQL = `
-DELETE FROM acquisition_outcomes
+DELETE FROM download_outcomes
 WHERE id IN (
-	SELECT id FROM acquisition_outcomes
+	SELECT id FROM download_outcomes
 	WHERE completed_at < $1
 	LIMIT $2)`
 
 const pruneOrphanOutcomesSQL = `
-DELETE FROM acquisition_outcomes
+DELETE FROM download_outcomes
 WHERE id IN (
-	SELECT o.id FROM acquisition_outcomes o
+	SELECT o.id FROM download_outcomes o
 	WHERE o.track_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 	AND NOT EXISTS (SELECT 1 FROM tracks t WHERE t.id = o.track_id::uuid)
 	LIMIT $1)`

@@ -42,7 +42,7 @@ func insertPendingTrackForUser(t *testing.T, pool *pgxpool.Pool, userID ids.User
 		t.Fatalf("insert track: %v", err)
 	}
 	if _, err := pool.Exec(context.Background(),
-		`INSERT INTO acquisition_jobs (track_id, available_at) VALUES ($1, $2)
+		`INSERT INTO download_jobs (track_id, available_at) VALUES ($1, $2)
 		 ON CONFLICT (track_id) DO UPDATE SET available_at = EXCLUDED.available_at`, track.ID.UUID(), availableAt); err != nil {
 		t.Fatalf("schedule job: %v", err)
 	}
@@ -64,7 +64,7 @@ func insertFailedTrackForUser(t *testing.T, pool *pgxpool.Pool, userID ids.UserI
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE id = $1`, track.ID.UUID())
 	})
-	if _, err := pool.Exec(context.Background(), `INSERT INTO acquisition_jobs (track_id) VALUES ($1) ON CONFLICT (track_id) DO NOTHING`, track.ID.UUID()); err != nil {
+	if _, err := pool.Exec(context.Background(), `INSERT INTO download_jobs (track_id) VALUES ($1) ON CONFLICT (track_id) DO NOTHING`, track.ID.UUID()); err != nil {
 		t.Fatalf("insert job row: %v", err)
 	}
 	return track.ID
@@ -78,7 +78,7 @@ func insertPendingTrack(t *testing.T, pool *pgxpool.Pool, availableAt time.Time)
 func expireLease(t *testing.T, pool *pgxpool.Pool, trackID ids.TrackId) {
 	t.Helper()
 	if _, err := pool.Exec(context.Background(),
-		`UPDATE acquisition_jobs SET lease_until = now() - interval '1 second' WHERE track_id = $1`, trackID.UUID()); err != nil {
+		`UPDATE download_jobs SET lease_until = now() - interval '1 second' WHERE track_id = $1`, trackID.UUID()); err != nil {
 		t.Fatalf("expire lease: %v", err)
 	}
 }
@@ -87,7 +87,7 @@ func leaseUntil(t *testing.T, pool *pgxpool.Pool, trackID ids.TrackId) time.Time
 	t.Helper()
 	var until time.Time
 	if err := pool.QueryRow(context.Background(),
-		`SELECT lease_until FROM acquisition_jobs WHERE track_id = $1`, trackID.UUID()).Scan(&until); err != nil {
+		`SELECT lease_until FROM download_jobs WHERE track_id = $1`, trackID.UUID()).Scan(&until); err != nil {
 		t.Fatalf("select lease: %v", err)
 	}
 	return until
@@ -428,7 +428,7 @@ func TestPostgresJobQueue_SettleOfAFinishedJobClearsItsSchedule(t *testing.T) {
 	}
 
 	var availableAt, leaseUntil *time.Time
-	if err := pool.QueryRow(ctx, `SELECT available_at, lease_until FROM acquisition_jobs WHERE track_id = $1`, track.ID.UUID()).
+	if err := pool.QueryRow(ctx, `SELECT available_at, lease_until FROM download_jobs WHERE track_id = $1`, track.ID.UUID()).
 		Scan(&availableAt, &leaseUntil); err != nil {
 		t.Fatalf("select track: %v", err)
 	}
@@ -683,7 +683,7 @@ FROM generate_series(1, 3000) AS n`); err != nil {
 		t.Fatalf("seed tracks: %v", err)
 	}
 	scheduled, err := tx.Exec(ctx, `
-INSERT INTO acquisition_jobs (track_id, available_at)
+INSERT INTO download_jobs (track_id, available_at)
 SELECT id, now() + interval '1 hour' FROM tracks WHERE title = 'plan seed'`)
 	if err != nil {
 		t.Fatalf("schedule seeded jobs: %v", err)
@@ -691,8 +691,8 @@ SELECT id, now() + interval '1 hour' FROM tracks WHERE title = 'plan seed'`)
 	if scheduled.RowsAffected() != 3000 {
 		t.Fatalf("scheduled %d seeded jobs, want 3000", scheduled.RowsAffected())
 	}
-	if _, err := tx.Exec(ctx, `ANALYZE acquisition_jobs`); err != nil {
-		t.Fatalf("analyze acquisition_jobs: %v", err)
+	if _, err := tx.Exec(ctx, `ANALYZE download_jobs`); err != nil {
+		t.Fatalf("analyze download_jobs: %v", err)
 	}
 	if _, err := tx.Exec(ctx, `ANALYZE tracks`); err != nil {
 		t.Fatalf("analyze tracks: %v", err)
@@ -716,7 +716,7 @@ SELECT id, now() + interval '1 hour' FROM tracks WHERE title = 'plan seed'`)
 	if err := rows.Err(); err != nil {
 		t.Fatalf("read plan: %v", err)
 	}
-	if !strings.Contains(plan.String(), "idx_acquisition_jobs_available_at") {
+	if !strings.Contains(plan.String(), "idx_download_jobs_available_at") {
 		t.Errorf("claim plan does not use the scheduled available_at index:\n%s", plan.String())
 	}
 }
@@ -737,7 +737,7 @@ func TestPostgresJobQueue_PendingDepthCountsUnleasedJobsAndReportsOldestAge(t *t
 	insertPendingTrack(t, pool, time.Now().Add(time.Hour))
 	leased := insertPendingTrack(t, pool, time.Now().Add(-time.Minute))
 	if _, err := pool.Exec(ctx,
-		`UPDATE acquisition_jobs SET lease_until = now() + interval '2 minutes' WHERE track_id = $1`, leased.ID.UUID()); err != nil {
+		`UPDATE download_jobs SET lease_until = now() + interval '2 minutes' WHERE track_id = $1`, leased.ID.UUID()); err != nil {
 		t.Fatalf("lease track: %v", err)
 	}
 
@@ -800,7 +800,7 @@ func availableAt(t *testing.T, pool *pgxpool.Pool, trackID ids.TrackId) time.Tim
 	t.Helper()
 	var at time.Time
 	if err := pool.QueryRow(context.Background(),
-		`SELECT available_at FROM acquisition_jobs WHERE track_id = $1`, trackID.UUID()).Scan(&at); err != nil {
+		`SELECT available_at FROM download_jobs WHERE track_id = $1`, trackID.UUID()).Scan(&at); err != nil {
 		t.Fatalf("select available_at: %v", err)
 	}
 	return at
@@ -815,7 +815,7 @@ func TestPostgresJobQueue_ReleaseDelayIsMeasuredOnTheDatabaseClock(t *testing.T)
 
 	track := insertPendingTrack(t, pool, time.Now())
 	if _, err := pool.Exec(ctx,
-		`UPDATE acquisition_jobs SET available_at = now() - interval '1 minute' WHERE track_id = $1`, track.ID.UUID()); err != nil {
+		`UPDATE download_jobs SET available_at = now() - interval '1 minute' WHERE track_id = $1`, track.ID.UUID()); err != nil {
 		t.Fatalf("backdate on the database clock: %v", err)
 	}
 	job, err := queue.Claim(ctx, time.Minute)
@@ -961,7 +961,7 @@ func TestPostgresJobQueue_AnUpgradeIsNeverQueuedForATrackWithoutAPlayableFile(t 
 		t.Fatal("Enqueue upgrade on a pending track = nil, want it refused")
 	}
 	var kind string
-	if err := pool.QueryRow(context.Background(), `SELECT job_kind FROM acquisition_jobs WHERE track_id = $1`, track.ID.UUID()).Scan(&kind); err != nil {
+	if err := pool.QueryRow(context.Background(), `SELECT job_kind FROM download_jobs WHERE track_id = $1`, track.ID.UUID()).Scan(&kind); err != nil {
 		t.Fatalf("read kind: %v", err)
 	}
 	if kind == string(domain.JobKindUpgrade) {
@@ -1028,7 +1028,7 @@ func TestPostgresJobQueue_AnUpgradeNeverOverwritesAQueuedUserReplace(t *testing.
 	}
 	var kind string
 	var queued bool
-	if err := pool.QueryRow(ctx, `SELECT job_kind, available_at > now() + interval '30 minutes' FROM acquisition_jobs WHERE track_id = $1`, id.UUID()).Scan(&kind, &queued); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT job_kind, available_at > now() + interval '30 minutes' FROM download_jobs WHERE track_id = $1`, id.UUID()).Scan(&kind, &queued); err != nil {
 		t.Fatalf("read job: %v", err)
 	}
 	if kind != string(domain.JobKindReplace) || !queued {
@@ -1095,7 +1095,7 @@ func scheduledAvailableAt(t *testing.T, pool *pgxpool.Pool, trackID ids.TrackId)
 	t.Helper()
 	var at *time.Time
 	if err := pool.QueryRow(context.Background(),
-		`SELECT available_at FROM acquisition_jobs WHERE track_id = $1`, trackID.UUID()).Scan(&at); err != nil {
+		`SELECT available_at FROM download_jobs WHERE track_id = $1`, trackID.UUID()).Scan(&at); err != nil {
 		t.Fatalf("select available_at: %v", err)
 	}
 	return at
@@ -1111,7 +1111,7 @@ func TestPostgresJobQueue_APanickingReplaceAtTheRunCapIsNotClaimedAgain(t *testi
 	if err := queue.Enqueue(ctx, track.ID, domain.JobKindReplace, 0); err != nil {
 		t.Fatalf("Enqueue = %v", err)
 	}
-	if _, err := pool.Exec(ctx, `UPDATE acquisition_jobs SET run_attempts = 2 WHERE track_id = $1`, track.ID.UUID()); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE download_jobs SET run_attempts = 2 WHERE track_id = $1`, track.ID.UUID()); err != nil {
 		t.Fatalf("set run attempts: %v", err)
 	}
 	acq := &panickingAcquirer{}
@@ -1222,7 +1222,7 @@ func TestPostgresJobQueue_SettledReplaceLeavesNoJobKindBehind(t *testing.T) {
 	}
 
 	var kind string
-	if err := pool.QueryRow(ctx, `SELECT job_kind FROM acquisition_jobs WHERE track_id = $1`, track.ID.UUID()).Scan(&kind); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT job_kind FROM download_jobs WHERE track_id = $1`, track.ID.UUID()).Scan(&kind); err != nil {
 		t.Fatalf("read kind: %v", err)
 	}
 	if kind != string(domain.JobKindAcquire) {

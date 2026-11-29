@@ -23,7 +23,7 @@ func TestPostgresEventStore_AppendAndRead(t *testing.T) {
 
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.Background(),
-			`DELETE FROM discovery_events WHERE user_id = $1`, userId.UUID())
+			`DELETE FROM search_events WHERE user_id = $1`, userId.UUID())
 	})
 
 	event := domain.InteractionEvent{
@@ -46,7 +46,7 @@ func TestPostgresEventStore_AppendAndRead(t *testing.T) {
 		payload   []byte
 	)
 	err := pool.QueryRow(ctx,
-		`SELECT event_type, query_norm, payload FROM discovery_events WHERE user_id = $1`,
+		`SELECT event_type, query_norm, payload FROM search_events WHERE user_id = $1`,
 		userId.UUID(),
 	).Scan(&eventType, &queryNorm, &payload)
 	if err != nil {
@@ -75,7 +75,7 @@ func TestPostgresEventStore_Append_StoresTheCorrelationIdOnlyWhenGiven(t *testin
 	ctx := context.Background()
 	userId := ids.NewUserId(uuid.New())
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM discovery_events WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(context.Background(), `DELETE FROM search_events WHERE user_id = $1`, userId.UUID())
 	})
 
 	for _, event := range []domain.InteractionEvent{
@@ -88,10 +88,10 @@ func TestPostgresEventStore_Append_StoresTheCorrelationIdOnlyWhenGiven(t *testin
 	}
 
 	var withID, withoutID *string
-	if err := pool.QueryRow(ctx, `SELECT correlation_id FROM discovery_events WHERE user_id = $1 AND event_type = 'skip'`, userId.UUID()).Scan(&withID); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT correlation_id FROM search_events WHERE user_id = $1 AND event_type = 'skip'`, userId.UUID()).Scan(&withID); err != nil {
 		t.Fatalf("read skip: %v", err)
 	}
-	if err := pool.QueryRow(ctx, `SELECT correlation_id FROM discovery_events WHERE user_id = $1 AND event_type = 'play'`, userId.UUID()).Scan(&withoutID); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT correlation_id FROM search_events WHERE user_id = $1 AND event_type = 'play'`, userId.UUID()).Scan(&withoutID); err != nil {
 		t.Fatalf("read play: %v", err)
 	}
 	if withID == nil || *withID != "corr-1" {
@@ -110,7 +110,7 @@ func TestPostgresEventStore_NilPayloadAndQuery(t *testing.T) {
 
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.Background(),
-			`DELETE FROM discovery_events WHERE user_id = $1`, userId.UUID())
+			`DELETE FROM search_events WHERE user_id = $1`, userId.UUID())
 	})
 
 	event := domain.InteractionEvent{
@@ -128,7 +128,7 @@ func TestPostgresEventStore_NilPayloadAndQuery(t *testing.T) {
 		payload   []byte
 	)
 	err := pool.QueryRow(ctx,
-		`SELECT event_type, query_norm, payload FROM discovery_events WHERE user_id = $1`,
+		`SELECT event_type, query_norm, payload FROM search_events WHERE user_id = $1`,
 		userId.UUID(),
 	).Scan(&eventType, &queryNorm, &payload)
 	if err != nil {
@@ -153,7 +153,7 @@ func TestPostgresEventStore_Append_StampsAnEventWithoutATimeFromTheInjectedClock
 	store := persistence.NewPostgresEventStore(pool, manual.Func())
 	userId := ids.NewUserId(uuid.New())
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.WithoutCancel(t.Context()), `DELETE FROM discovery_events WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(context.WithoutCancel(t.Context()), `DELETE FROM search_events WHERE user_id = $1`, userId.UUID())
 	})
 
 	if err := store.Append(t.Context(), domain.InteractionEvent{UserId: userId, Type: domain.InteractionTypePlay}); err != nil {
@@ -161,7 +161,7 @@ func TestPostgresEventStore_Append_StampsAnEventWithoutATimeFromTheInjectedClock
 	}
 
 	var occurredAt time.Time
-	if err := pool.QueryRow(t.Context(), `SELECT occurred_at FROM discovery_events WHERE user_id = $1`, userId.UUID()).Scan(&occurredAt); err != nil {
+	if err := pool.QueryRow(t.Context(), `SELECT occurred_at FROM search_events WHERE user_id = $1`, userId.UUID()).Scan(&occurredAt); err != nil {
 		t.Fatalf("read occurred_at: %v", err)
 	}
 	if want := manual.Now(); !occurredAt.Equal(want) {

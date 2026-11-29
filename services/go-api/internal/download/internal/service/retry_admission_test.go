@@ -188,7 +188,7 @@ func TestRetryAdmission_AStoreErrorRefusesWithoutSchedulingAndKeepsTheCause(t *t
 	store := memory.MustNewCooldownStore(time.Now)
 	reserveErr := fmt.Errorf("reserve cooldown: %w", &pgconn.PgError{
 		Code:    "42P01",
-		Message: `relation "acquisition_cooldowns" does not exist`,
+		Message: `relation "download_cooldowns" does not exist`,
 	})
 	store.FailReserve(reserveErr)
 	spy := &scheduleSpy{}

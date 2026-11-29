@@ -48,7 +48,7 @@ func newEventOwner(t *testing.T, pool *pgxpool.Pool) ids.UserId {
 	t.Helper()
 	owner := ids.NewUserId(uuid.New())
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM discovery_events WHERE user_id = $1`, owner.UUID())
+		_, _ = pool.Exec(context.Background(), `DELETE FROM search_events WHERE user_id = $1`, owner.UUID())
 	})
 	return owner
 }
@@ -69,7 +69,7 @@ func countEventsOfType(t *testing.T, pool *pgxpool.Pool, owner ids.UserId, event
 	t.Helper()
 	var n int
 	if err := pool.QueryRow(context.Background(),
-		`SELECT COUNT(*) FROM discovery_events WHERE user_id = $1 AND event_type = $2`,
+		`SELECT COUNT(*) FROM search_events WHERE user_id = $1 AND event_type = $2`,
 		owner.UUID(), eventType.String()).Scan(&n); err != nil {
 		t.Fatalf("count %s: %v", eventType, err)
 	}
@@ -79,7 +79,7 @@ func countEventsOfType(t *testing.T, pool *pgxpool.Pool, owner ids.UserId, event
 func deleteOwnEvents(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) {
 	t.Helper()
 	if _, err := pool.Exec(context.Background(),
-		`DELETE FROM discovery_events WHERE user_id = $1`, owner.UUID()); err != nil {
+		`DELETE FROM search_events WHERE user_id = $1`, owner.UUID()); err != nil {
 		t.Fatalf("clean own events: %v", err)
 	}
 }

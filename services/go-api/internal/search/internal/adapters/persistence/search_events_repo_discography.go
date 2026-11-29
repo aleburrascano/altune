@@ -24,7 +24,7 @@ var discographyLatestSQL = fmt.Sprintf(`SELECT artist_ref, releases, single_prov
 			CASE WHEN jsonb_typeof(payload->'%[5]s') = 'object'
 				THEN payload->'%[5]s' ELSE '{}'::jsonb END AS provider_counts,
 			occurred_at
-		FROM discovery_events
+		FROM search_events
 		WHERE event_type = $1
 			AND occurred_at >= $2
 		ORDER BY payload->>'%[1]s', occurred_at DESC
@@ -78,7 +78,7 @@ var discographySuspectRateSQL = fmt.Sprintf(`SELECT
 				THEN (payload->>'%[1]s')::int > 0 ELSE false END
 		) AS suspect_opens,
 		MAX(occurred_at) AS last_sample
-	FROM discovery_events
+	FROM search_events
 	WHERE event_type = $1
 		AND occurred_at >= $2`, domain.PayloadKeySingleProviderNoId)
 

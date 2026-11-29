@@ -30,7 +30,7 @@ func TestPostgresJobQueue_ADeletedTrackTakesItsJobRowWithIt(t *testing.T) {
 	}
 
 	var rows int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM acquisition_jobs WHERE track_id = $1`, track.ID.UUID()).Scan(&rows); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM download_jobs WHERE track_id = $1`, track.ID.UUID()).Scan(&rows); err != nil {
 		t.Fatalf("count job rows: %v", err)
 	}
 	if rows != 0 {
@@ -43,7 +43,7 @@ func upgradeStateOf(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) (map
 	var raw []byte
 	var keys []string
 	if err := pool.QueryRow(context.Background(),
-		`SELECT evidence, rejected_source_keys FROM acquisition_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&raw, &keys); err != nil {
+		`SELECT evidence, rejected_source_keys FROM download_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&raw, &keys); err != nil {
 		t.Fatalf("read the upgrade state: %v", err)
 	}
 	var evidence map[string]any

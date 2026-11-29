@@ -45,7 +45,7 @@ func TestPostgresSearchHistoryRepo_InsertAndListDistinctRecent(t *testing.T) {
 	for i, e := range entries {
 		t.Cleanup(func() {
 			_, _ = pool.Exec(context.Background(),
-				`DELETE FROM discovery_search_history WHERE id = $1`, e.ID.UUID())
+				`DELETE FROM search_history WHERE id = $1`, e.ID.UUID())
 		})
 		if err := repo.Insert(ctx, e); err != nil {
 			t.Fatalf("Insert entry %d: %v", i, err)
@@ -97,7 +97,7 @@ func TestPostgresSearchHistoryRepo_TrimToN(t *testing.T) {
 		}
 		t.Cleanup(func() {
 			_, _ = pool.Exec(context.Background(),
-				`DELETE FROM discovery_search_history WHERE id = $1`, entry.ID.UUID())
+				`DELETE FROM search_history WHERE id = $1`, entry.ID.UUID())
 		})
 		if err := repo.Insert(ctx, entry); err != nil {
 			t.Fatalf("Insert entry %d: %v", i, err)

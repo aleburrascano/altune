@@ -23,7 +23,7 @@ func NewPostgresRejectionStore(pool *pgxpool.Pool) *PostgresRejectionStore {
 }
 
 const recordRejectionsSQL = `
-INSERT INTO acquisition_rejections (track_id, source_key, reason, detail, expected_seconds, reference_mbid, rejected_at)
+INSERT INTO download_rejections (track_id, source_key, reason, detail, expected_seconds, reference_mbid, rejected_at)
 SELECT track_id, source_key, reason, detail, expected_seconds, reference_mbid, now()
 FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::double precision[], $6::text[])
 	AS u(track_id, source_key, reason, detail, expected_seconds, reference_mbid)
@@ -103,7 +103,7 @@ func (s *PostgresRejectionStore) Record(ctx context.Context, recs []domain.Candi
 }
 
 const activeRejectionsSQL = `
-SELECT source_key, expected_seconds, reference_mbid FROM acquisition_rejections
+SELECT source_key, expected_seconds, reference_mbid FROM download_rejections
 WHERE track_id = $1 AND rejected_at >= $2
 ORDER BY source_key`
 
@@ -146,16 +146,16 @@ const RejectionRetention = 60 * 24 * time.Hour
 const pruneBatchSize = 1000
 
 const pruneRejectionsSQL = `
-DELETE FROM acquisition_rejections
+DELETE FROM download_rejections
 WHERE (track_id, source_key) IN (
-	SELECT track_id, source_key FROM acquisition_rejections
+	SELECT track_id, source_key FROM download_rejections
 	WHERE rejected_at < $1
 	LIMIT $2)`
 
 const pruneOrphanRejectionsSQL = `
-DELETE FROM acquisition_rejections
+DELETE FROM download_rejections
 WHERE (track_id, source_key) IN (
-	SELECT r.track_id, r.source_key FROM acquisition_rejections r
+	SELECT r.track_id, r.source_key FROM download_rejections r
 	WHERE r.track_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 	AND NOT EXISTS (SELECT 1 FROM tracks t WHERE t.id = r.track_id::uuid)
 	LIMIT $1)`

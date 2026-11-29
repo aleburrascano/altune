@@ -101,7 +101,7 @@ func TestStage_NamesStoredInAcquisitionRejectionsStayStable(t *testing.T) {
 	for stage, reason := range stored {
 		recs := service.LastingRejections([]service.RejectionEntry{{URL: rejectedURL, Stage: stage}}, "t1", domain.RejectionBasis{})
 		if len(recs) != 1 || recs[0].Reason != reason {
-			t.Errorf("stage %q stored as %+v, want one acquisition_rejections row with reason %q", stage, recs, reason)
+			t.Errorf("stage %q stored as %+v, want one download_rejections row with reason %q", stage, recs, reason)
 		}
 	}
 

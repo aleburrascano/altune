@@ -28,7 +28,7 @@ func storedQueryNorm(t *testing.T, pool *pgxpool.Pool, userId ids.UserId, eventI
 	t.Helper()
 	var queryNorm *string
 	if err := pool.QueryRow(context.Background(),
-		`SELECT query_norm FROM discovery_events WHERE user_id = $1 AND event_id = $2`,
+		`SELECT query_norm FROM search_events WHERE user_id = $1 AND event_id = $2`,
 		userId.UUID(), uuid.MustParse(eventID),
 	).Scan(&queryNorm); err != nil {
 		t.Fatalf("read stored query_norm: %v", err)
@@ -140,7 +140,7 @@ func newEventTestUser(ctx context.Context, t *testing.T, pool *pgxpool.Pool) ids
 	userId := ids.NewUserId(uuid.New())
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.WithoutCancel(ctx),
-			`DELETE FROM discovery_events WHERE user_id = $1`, userId.UUID())
+			`DELETE FROM search_events WHERE user_id = $1`, userId.UUID())
 	})
 	return userId
 }
@@ -535,7 +535,7 @@ func TestPostgresEventStore_Append_EventIDDedupAndMalformedIDs(t *testing.T) {
 		t.Helper()
 		var n int
 		if err := pool.QueryRow(ctx,
-			`SELECT COUNT(*) FROM discovery_events WHERE user_id = $1`, userId.UUID(),
+			`SELECT COUNT(*) FROM search_events WHERE user_id = $1`, userId.UUID(),
 		).Scan(&n); err != nil {
 			t.Fatalf("count rows: %v", err)
 		}
@@ -587,7 +587,7 @@ func TestPostgresEventStore_Append_EventIDDedupAndMalformedIDs(t *testing.T) {
 		}
 		var nullIDs int
 		if err := pool.QueryRow(ctx,
-			`SELECT COUNT(*) FROM discovery_events WHERE user_id = $1 AND event_id IS NULL`,
+			`SELECT COUNT(*) FROM search_events WHERE user_id = $1 AND event_id IS NULL`,
 			userId.UUID(),
 		).Scan(&nullIDs); err != nil {
 			t.Fatalf("count null event_ids: %v", err)
@@ -604,7 +604,7 @@ func TestPostgresEventStore_Append_EventIDDedupAndMalformedIDs(t *testing.T) {
 		})
 		var searchID *uuid.UUID
 		if err := pool.QueryRow(ctx,
-			`SELECT search_id FROM discovery_events WHERE user_id = $1`, userId.UUID(),
+			`SELECT search_id FROM search_events WHERE user_id = $1`, userId.UUID(),
 		).Scan(&searchID); err != nil {
 			t.Fatalf("read back: %v", err)
 		}

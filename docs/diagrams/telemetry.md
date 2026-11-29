@@ -17,7 +17,7 @@ flowchart LR
     subgraph api [go-api · discovery]
         ingest["POST /v1/discovery/events<br/>300/min · 8 KiB payload · type allowlist"]
         server_emit["search_performed<br/>discography_observed<br/>emitted server-side"]
-        events[("discovery_events<br/>dedup on user_id + event_id<br/>pruned at 30 / 90 / 400 days")]
+        events[("search_events<br/>dedup on user_id + event_id<br/>pruned at 30 / 90 / 400 days")]
         sat["SatisfactionConsumer<br/>every 30 min"]
         rollup["Metrics rollup<br/>every 6h, leader only"]
         alert["Alert monitor<br/>every 30s, leader only"]

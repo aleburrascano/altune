@@ -811,7 +811,7 @@ func TestPostgresTrackRepo_Add_LeavesTheJobRowToDownloadsEnqueue(t *testing.T) {
 
 	var jobRows int
 	if err := pool.QueryRow(ctx,
-		`SELECT count(*) FROM acquisition_jobs WHERE track_id = $1`, track.ID().UUID()).Scan(&jobRows); err != nil {
+		`SELECT count(*) FROM download_jobs WHERE track_id = $1`, track.ID().UUID()).Scan(&jobRows); err != nil {
 		t.Fatalf("count job rows: %v", err)
 	}
 	if jobRows != 0 {
@@ -1067,7 +1067,7 @@ func TestPostgresTrackRepo_GetByIDCarriesTheAcquisitionLeaseGeneration(t *testin
 		t.Fatalf("Add: %v", err)
 	}
 	if _, err := pool.Exec(ctx,
-		`INSERT INTO acquisition_jobs (track_id, attempts) VALUES ($1, 3)
+		`INSERT INTO download_jobs (track_id, attempts) VALUES ($1, 3)
 		 ON CONFLICT (track_id) DO UPDATE SET attempts = EXCLUDED.attempts`, track.ID().UUID()); err != nil {
 		t.Fatalf("simulate queue claims: %v", err)
 	}
@@ -1089,7 +1089,7 @@ func TestPostgresTrackRepo_GetByIDCarriesTheAcquisitionLeaseGeneration(t *testin
 	}
 	var stored int
 	if err := pool.QueryRow(ctx,
-		`SELECT attempts FROM acquisition_jobs WHERE track_id = $1`, track.ID().UUID()).Scan(&stored); err != nil {
+		`SELECT attempts FROM download_jobs WHERE track_id = $1`, track.ID().UUID()).Scan(&stored); err != nil {
 		t.Fatalf("read acquisition_attempts: %v", err)
 	}
 	if stored != 3 {
