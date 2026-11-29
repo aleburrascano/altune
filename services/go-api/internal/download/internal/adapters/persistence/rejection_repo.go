@@ -147,15 +147,15 @@ const pruneBatchSize = 1000
 
 const pruneRejectionsSQL = `
 DELETE FROM acquisition_rejections
-WHERE ctid IN (
-	SELECT ctid FROM acquisition_rejections
+WHERE (track_id, source_key) IN (
+	SELECT track_id, source_key FROM acquisition_rejections
 	WHERE rejected_at < $1
 	LIMIT $2)`
 
 const pruneOrphanRejectionsSQL = `
 DELETE FROM acquisition_rejections
-WHERE ctid IN (
-	SELECT r.ctid FROM acquisition_rejections r
+WHERE (track_id, source_key) IN (
+	SELECT r.track_id, r.source_key FROM acquisition_rejections r
 	WHERE r.track_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 	AND NOT EXISTS (SELECT 1 FROM tracks t WHERE t.id = r.track_id::uuid)
 	LIMIT $1)`
