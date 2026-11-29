@@ -1,18 +1,24 @@
+import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import type { ReactElement, ReactNode } from 'react';
-import { AcquisitionPortProvider } from '@shared/acquisition';
-import { apiClientAcquisitionPort, apiClientPlaylistsPort } from '@testing/apiClientPorts';
+import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
 import { httpLibraryPort } from '@features/library/adapters/http/libraryHttp';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import type { LibraryAcquisition } from '@features/library';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
-type HttpLibraryPortsProps = { children: ReactNode };
+type HttpLibraryPortsProps = { acquisition?: LibraryAcquisition; children: ReactNode };
 
-export function HttpLibraryPorts({ children }: HttpLibraryPortsProps): ReactElement {
+export function HttpLibraryPorts({
+  acquisition = testLibraryAcquisition,
+  children,
+}: HttpLibraryPortsProps): ReactElement {
   return (
-    <AcquisitionPortProvider port={apiClientAcquisitionPort}>
+    <TestAcquisitionProvider>
       <PlaylistsProvider port={apiClientPlaylistsPort}>
         <LibraryProvider
+          acquisition={acquisition}
           playlists={libraryPlaylists}
           offline={libraryPinned}
           port={httpLibraryPort}
@@ -20,6 +26,6 @@ export function HttpLibraryPorts({ children }: HttpLibraryPortsProps): ReactElem
           {children}
         </LibraryProvider>
       </PlaylistsProvider>
-    </AcquisitionPortProvider>
+    </TestAcquisitionProvider>
   );
 }

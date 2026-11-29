@@ -1,44 +1,49 @@
-import { type UseMutationResult } from '@tanstack/react-query';
 import type { TrackId } from '@shared/catalog';
-import {
-  recordRetryTapped,
-  type RetryEntryPoint,
-  failedTrackStatus,
-  patchTrackStatus,
-  useSharedRetryAcquisition,
-} from '@shared/acquisition';
+import type {
+  RetryEntryPoint,
+  RetryFailure,
+  RetryMutateOptions,
+  RetryRun,
+} from '@features/detail/core/acquisitionSlot';
+import { failedStatus } from '@features/detail/core/failedStatus';
 import type { DetailPort } from '@features/detail/ports/ports';
-import { useDetailPort } from '@features/detail/view/DetailProvider';
+import { useDetailAcquisition, useDetailPort } from '@features/detail/view/DetailProvider';
 
-export type RetryTrack = Pick<UseMutationResult<void, Error, TrackId>, 'mutate' | 'isPending'>;
+export type RetryTrack = RetryRun;
 
-type RetryMutateOptions = Parameters<RetryTrack['mutate']>[1];
-
-function markPending(trackId: TrackId): Record<string, never> {
-  patchTrackStatus(trackId, { acquisitionStatus: 'pending', failureMessage: null }, 'optimistic');
-  return {};
-}
-
-function markFailed(port: DetailPort, error: Error, trackId: TrackId): void {
-  port.warn('[detail] retry track failed', { trackId, error: error.message });
-  patchTrackStatus(trackId, failedTrackStatus(error));
-}
-
-function useRetryMutation(entryPoint: RetryEntryPoint) {
+function useRetryMutation(entryPoint: RetryEntryPoint): RetryRun {
   const port = useDetailPort();
-  return useSharedRetryAcquisition({
+  const acquisition = useDetailAcquisition();
+  function markPending(trackId: TrackId): Record<string, never> {
+    acquisition.patchStatus(
+      trackId,
+      { acquisitionStatus: 'pending', failureMessage: null },
+      'optimistic',
+    );
+    return {};
+  }
+  function markFailed(failure: RetryFailure, trackId: TrackId): void {
+    warnRetryFailed(port, failure, trackId);
+    acquisition.patchStatus(trackId, failedStatus(failure.message, failure.retryable));
+  }
+  return acquisition.useRetry({
     action: 'detail.retry',
     entryPoint,
     onMutate: markPending,
-    onError: (error, trackId) => markFailed(port, error, trackId),
+    onError: markFailed,
   });
 }
 
+function warnRetryFailed(port: DetailPort, failure: RetryFailure, trackId: TrackId): void {
+  port.warn('[detail] retry track failed', { trackId, error: failure.message });
+}
+
 export function useRetryTrack(entryPoint: RetryEntryPoint): RetryTrack {
+  const acquisition = useDetailAcquisition();
   const mutation = useRetryMutation(entryPoint);
-  const mutate = (trackId: TrackId, options?: RetryMutateOptions): void => {
-    recordRetryTapped(trackId, entryPoint);
+  function mutate(trackId: TrackId, options?: RetryMutateOptions): void {
+    acquisition.recordRetryTapped(trackId, entryPoint);
     mutation.mutate(trackId, options);
-  };
+  }
   return { mutate, isPending: mutation.isPending };
 }

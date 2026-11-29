@@ -6,6 +6,7 @@ import { act, renderRouter, screen } from 'expo-router/testing-library';
 import { PlaybackContext, type PlaybackContextValue } from '@shared/playback';
 import { makeIdlePlayback } from '@testing/factories';
 import { setWindowWidth } from '@testing/setWindowWidth';
+import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 
 import PlayerLayout from '@/app/player/_layout';
 import { createRecordingPlayerNavigation } from '@testing/fakes/player/recordingPlayerNavigation';
@@ -193,9 +194,11 @@ describe('player layout: does not mount keyboard shortcuts on its own', () => {
         initialUrl,
         wrapper: ({ children }: { children: ReactNode }) => (
           <QueryClientProvider client={client}>
-            <PlaybackContext.Provider value={playback}>
-              <PlayerNavigation>{children}</PlayerNavigation>
-            </PlaybackContext.Provider>
+            <TestAcquisitionProvider>
+              <PlaybackContext.Provider value={playback}>
+                <PlayerNavigation>{children}</PlayerNavigation>
+              </PlaybackContext.Provider>
+            </TestAcquisitionProvider>
           </QueryClientProvider>
         ),
       },

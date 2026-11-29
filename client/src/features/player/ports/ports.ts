@@ -11,6 +11,10 @@ export interface AllTracks {
   truncated: boolean;
 }
 
+export interface AudioReplacements {
+  subscribe(listener: (trackId: TrackId) => void): () => void;
+}
+
 export interface PinnedAudio {
   pinnedUri(trackId: TrackId, expectedVersion?: string): string | undefined;
 }

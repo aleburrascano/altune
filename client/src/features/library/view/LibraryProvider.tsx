@@ -2,6 +2,7 @@ import { createContext, use, useMemo } from 'react';
 import type { ComponentType, ReactElement, ReactNode } from 'react';
 
 import type { PlaylistId, TrackId } from '@shared/catalog';
+import type { LibraryAcquisition } from '@features/library/core/acquisitionSlot';
 import type { LibraryOfflineSlot } from '@features/library/core/offlineTypes';
 import type { LibraryPort } from '@features/library/ports/ports';
 
@@ -48,6 +49,7 @@ type LibraryDeps = {
   port: LibraryPort;
   playlists: LibraryPlaylists;
   offline: LibraryOfflineSlot;
+  acquisition: LibraryAcquisition;
 };
 
 const LibraryContext = createContext<LibraryDeps | null>(null);
@@ -60,9 +62,13 @@ export function LibraryProvider({
   port,
   playlists,
   offline,
+  acquisition,
   children,
 }: LibraryProviderProps): ReactElement {
-  const deps = useMemo(() => ({ port, playlists, offline }), [port, playlists, offline]);
+  const deps = useMemo(
+    () => ({ port, playlists, offline, acquisition }),
+    [port, playlists, offline, acquisition],
+  );
   return <LibraryContext.Provider value={deps}>{children}</LibraryContext.Provider>;
 }
 
@@ -78,6 +84,10 @@ export function useLibraryPort(): LibraryPort {
 
 export function useLibraryPlaylists(): LibraryPlaylists {
   return useLibraryDeps().playlists;
+}
+
+export function useLibraryAcquisition(): LibraryAcquisition {
+  return useLibraryDeps().acquisition;
 }
 
 export function useLibraryOfflineSlot(): LibraryOfflineSlot {

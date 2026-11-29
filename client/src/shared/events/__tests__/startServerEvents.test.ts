@@ -1,3 +1,4 @@
+import { noEventEffects } from '@testing/fakes/events/noEventEffects';
 import { QueryClient } from '@tanstack/react-query';
 
 import {
@@ -8,7 +9,6 @@ import {
   type ServerEventsClientFactory,
 } from '@shared/events';
 import { runSignOutCleanups } from '@shared/session';
-import { noEventEffects } from '@testing/fakes/events/noEventEffects';
 import { playlistKeys } from '@shared/query';
 
 const EVENTS_ENDPOINT = /\/v1\/events$/;
@@ -109,7 +109,7 @@ afterEach(() => {
 describe('startServerEvents', () => {
   it('hands the effects it was given to the handler of a completed acquisition', () => {
     const audioReplaced = jest.fn();
-    const { client } = start({ effects: { audioReplaced } });
+    const { client } = start({ effects: { ...noEventEffects, audioReplaced } });
 
     client(0).onEvent({
       id: '1',

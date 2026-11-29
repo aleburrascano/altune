@@ -1,3 +1,5 @@
+import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   fireEvent,
@@ -75,9 +77,16 @@ function renderTracks(port: LibraryPort, queue: unknown = {}) {
   function wrapper({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={client}>
-        <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
-          {children}
-        </LibraryProvider>
+        <TestAcquisitionProvider>
+          <LibraryProvider
+            acquisition={testLibraryAcquisition}
+            playlists={libraryPlaylists}
+            offline={libraryPinned}
+            port={port}
+          >
+            {children}
+          </LibraryProvider>
+        </TestAcquisitionProvider>
       </QueryClientProvider>
     );
   }

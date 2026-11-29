@@ -1,3 +1,4 @@
+import { TestDetailProvider } from '@testing/fakes/detail/TestDetailProvider';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
@@ -65,14 +66,14 @@ describe('AlbumTrackList: the Tracks header', () => {
     ['failed', { isError: true, failure: 'transient', tracks: [] }],
     ['listed', {}],
   ])('titles the list "Tracks" exactly once while %s', (_state, overrides) => {
-    render(<AlbumTrackList album={albumState(overrides)} />);
+    render(<AlbumTrackList album={albumState(overrides)} />, { wrapper: TestDetailProvider });
 
     expect(screen.getAllByText(/^tracks$/i)).toHaveLength(1);
   });
 
   it('re-asks for the tracklist when Retry is tapped after a transient failure', () => {
     const album = albumState({ isError: true, failure: 'transient', tracks: [] });
-    render(<AlbumTrackList album={album} />);
+    render(<AlbumTrackList album={album} />, { wrapper: TestDetailProvider });
 
     fireEvent.press(screen.getByTestId('detail-tracklist-retry'));
 
@@ -83,7 +84,7 @@ describe('AlbumTrackList: the Tracks header', () => {
 describe('AlbumTrackList: row actions', () => {
   it('opens the pressed album track, not saves it', () => {
     const album = albumState();
-    render(<AlbumTrackList album={album} />);
+    render(<AlbumTrackList album={album} />, { wrapper: TestDetailProvider });
 
     fireEvent.press(screen.getByLabelText('Track 1: Dreams'));
 
@@ -93,7 +94,7 @@ describe('AlbumTrackList: row actions', () => {
 
   it('saves the album track whose save pill is tapped, not opens it', () => {
     const album = albumState();
-    render(<AlbumTrackList album={album} />);
+    render(<AlbumTrackList album={album} />, { wrapper: TestDetailProvider });
 
     fireEvent.press(screen.getByLabelText('Save Dreams'), pressEvent);
 
@@ -103,7 +104,7 @@ describe('AlbumTrackList: row actions', () => {
 
   it('opens the pressed "More from this album" track, not saves it', () => {
     const album = libraryAlbumWithMore();
-    render(<AlbumTrackList album={album} />);
+    render(<AlbumTrackList album={album} />, { wrapper: TestDetailProvider });
 
     fireEvent.press(screen.getByText('Songbird'));
 
@@ -113,7 +114,7 @@ describe('AlbumTrackList: row actions', () => {
 
   it('saves the "More from this album" track whose save pill is tapped, not opens it', () => {
     const album = libraryAlbumWithMore();
-    render(<AlbumTrackList album={album} />);
+    render(<AlbumTrackList album={album} />, { wrapper: TestDetailProvider });
 
     fireEvent.press(screen.getByLabelText('Save Songbird'), pressEvent);
 
@@ -126,6 +127,7 @@ describe('AlbumTrackList: row actions', () => {
       <AlbumTrackList
         album={libraryAlbumWithMore({ isSavingInBatch: (t) => t.title === 'Songbird' })}
       />,
+      { wrapper: TestDetailProvider },
     );
 
     expect(screen.getByLabelText('Songbird downloading')).toBeTruthy();
@@ -137,6 +139,7 @@ describe('AlbumTrackList: row actions', () => {
       <AlbumTrackList
         album={libraryAlbumWithMore({ ownedFor: (t) => (t.title === 'Songbird' ? owned : null) })}
       />,
+      { wrapper: TestDetailProvider },
     );
 
     expect(screen.getByLabelText('Songbird in library')).toBeTruthy();

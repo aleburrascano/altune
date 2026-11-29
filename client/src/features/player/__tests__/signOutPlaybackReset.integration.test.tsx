@@ -13,6 +13,7 @@ import {
   playbackService,
   createMemoryPlaybackPort,
   withNativePlayback as Player,
+  audioReplacements,
 } from '@features/player/__tests__/fakes';
 import { installPlaybackPort } from '@features/player/core/playerRuntime';
 import { libraryTrack } from '@features/player/__tests__/fixtures';
@@ -78,7 +79,7 @@ beforeEach(() => {
 
 describe('sign-out resets the previous user playback (#827)', () => {
   it("after A signs out mid-playback and B signs in, neither the queue store nor the native player keep A's track", async () => {
-    registerPlaybackService();
+    registerPlaybackService(audioReplacements);
     const session = await bootSession(sessionFor(USER_A));
 
     act(() => {
@@ -100,7 +101,7 @@ describe('sign-out resets the previous user playback (#827)', () => {
   });
 
   it("a direct account switch (A to B with no signed-out step) also drops A's queue", async () => {
-    registerPlaybackService();
+    registerPlaybackService(audioReplacements);
     const session = await bootSession(sessionFor(USER_A));
     act(() => {
       useQueueStore.getState().loadQueue([A_TRACK], 0, null);
@@ -116,7 +117,7 @@ describe('sign-out resets the previous user playback (#827)', () => {
   });
 
   it("a mounted player stops displaying A's track once B signs in directly", async () => {
-    registerPlaybackService();
+    registerPlaybackService(audioReplacements);
     const session = await bootSession(sessionFor(USER_A));
     const player = renderHook(() => usePlayback().track, {
       wrapper: ({ children }: { children: React.ReactNode }) => (
@@ -142,7 +143,7 @@ describe('sign-out resets the previous user playback (#827)', () => {
   });
 
   it('a token refresh for the same user keeps the queue and the native player untouched', async () => {
-    registerPlaybackService();
+    registerPlaybackService(audioReplacements);
     const session = await bootSession(sessionFor(USER_A));
     act(() => {
       useQueueStore.getState().loadQueue([A_TRACK], 0, null);
@@ -170,7 +171,7 @@ describe('a native reset that fails during sign-out (#1728)', () => {
   }
 
   async function signOutOfA(): Promise<{ unmount: () => void }> {
-    registerPlaybackService();
+    registerPlaybackService(audioReplacements);
     const session = await bootSession(sessionFor(USER_A));
     act(() => {
       useQueueStore.getState().loadQueue([A_TRACK], 0, null);
@@ -251,7 +252,7 @@ describe("A's prefetched audio leaves the device with A (#1722)", () => {
   });
 
   it('wipes the audio-prefetch directory when A signs out', async () => {
-    registerPlaybackService();
+    registerPlaybackService(audioReplacements);
     const session = await bootSession(sessionFor(USER_A));
     __fs.seedFile(`${CACHE_DIR_URI}/trk-of-a.v1.mp3`, "A's audio");
 
@@ -264,7 +265,7 @@ describe("A's prefetched audio leaves the device with A (#1722)", () => {
   });
 
   it('wipes it on a direct switch from A to B, with no signed-out step', async () => {
-    registerPlaybackService();
+    registerPlaybackService(audioReplacements);
     const session = await bootSession(sessionFor(USER_A));
     __fs.seedFile(`${CACHE_DIR_URI}/trk-of-a.v1.mp3`, "A's audio");
 
@@ -277,7 +278,7 @@ describe("A's prefetched audio leaves the device with A (#1722)", () => {
   });
 
   it('leaves nothing behind when a download that outlives its abort finally lands', async () => {
-    registerPlaybackService();
+    registerPlaybackService(audioReplacements);
     const session = await bootSession(sessionFor(USER_A));
     act(() => {
       useQueueStore

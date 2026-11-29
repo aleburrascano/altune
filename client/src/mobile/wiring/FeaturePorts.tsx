@@ -1,6 +1,6 @@
 import { useMemo, type ReactElement, type ReactNode } from 'react';
 
-import { AcquisitionPortProvider } from '@shared/acquisition';
+import { AcquisitionProvider, type Acquisition } from '@features/acquisition';
 import { DetailProvider, UnreleasedSearchHits } from '@features/detail';
 import { DiscoveryProvider, type SearchStateStore } from '@features/discovery';
 import { LibraryProvider } from '@features/library';
@@ -11,6 +11,8 @@ import { SettingsProvider } from '@features/settings';
 
 import { detailPlaylistSheet } from '@/mobile/wiring/bridges/detailToPlaylists';
 import { useDiscoveryClearHistory } from '@/mobile/wiring/bridges/discoveryToSearchHistory';
+import { detailAcquisition } from '@/mobile/wiring/bridges/detailToAcquisition';
+import { libraryAcquisition } from '@/mobile/wiring/bridges/libraryToAcquisition';
 import { libraryOffline } from '@/mobile/wiring/bridges/libraryToOffline';
 import { libraryPlaylists } from '@/mobile/wiring/bridges/libraryToPlaylists';
 import { settingsDownloads } from '@/mobile/wiring/bridges/settingsToOffline';
@@ -29,10 +31,12 @@ interface DiscoveryPortsProps extends PortsProps {
 interface FeaturePortsProps extends PortsProps {
   searchState: SearchStateStore;
   offline: Offline;
+  acquisition: Acquisition;
 }
 
 interface OfflinePortsProps {
   offline: Offline;
+  acquisition: Acquisition;
   children: ReactNode;
 }
 
@@ -50,11 +54,27 @@ function DiscoveryPorts({ ports, searchState, children }: DiscoveryPortsProps): 
   );
 }
 
-function CatalogPorts({ ports, offline, children }: PortsProps & OfflinePortsProps): ReactElement {
+function CatalogPorts({
+  ports,
+  offline,
+  acquisition,
+  children,
+}: PortsProps & OfflinePortsProps): ReactElement {
   const libraryPinned = useMemo(() => libraryOffline(offline), [offline]);
+  const detailTracks = useMemo(() => detailAcquisition(acquisition), [acquisition]);
+  const libraryTracks = useMemo(() => libraryAcquisition(acquisition), [acquisition]);
   return (
-    <DetailProvider port={ports.detail} playlistSheet={detailPlaylistSheet}>
-      <LibraryProvider port={ports.library} playlists={libraryPlaylists} offline={libraryPinned}>
+    <DetailProvider
+      port={ports.detail}
+      playlistSheet={detailPlaylistSheet}
+      acquisition={detailTracks}
+    >
+      <LibraryProvider
+        port={ports.library}
+        playlists={libraryPlaylists}
+        offline={libraryPinned}
+        acquisition={libraryTracks}
+      >
         {children}
       </LibraryProvider>
     </DetailProvider>
@@ -63,11 +83,9 @@ function CatalogPorts({ ports, offline, children }: PortsProps & OfflinePortsPro
 
 function SharedPorts({ ports, children }: PortsProps): ReactElement {
   return (
-    <AcquisitionPortProvider port={ports.acquisition}>
-      <PlaylistsProvider port={ports.playlists}>
-        <SearchHistoryProvider port={ports.searchHistory}>{children}</SearchHistoryProvider>
-      </PlaylistsProvider>
-    </AcquisitionPortProvider>
+    <PlaylistsProvider port={ports.playlists}>
+      <SearchHistoryProvider port={ports.searchHistory}>{children}</SearchHistoryProvider>
+    </PlaylistsProvider>
   );
 }
 
@@ -75,24 +93,27 @@ export function FeaturePorts({
   ports,
   searchState,
   offline,
+  acquisition,
   children,
 }: FeaturePortsProps): ReactElement {
   const downloads = useMemo(() => settingsDownloads(offline), [offline]);
   return (
     <OfflineProvider offline={offline}>
-      <SharedPorts ports={ports}>
-        <SettingsProvider
-          port={ports.settings}
-          clearHistory={useSettingsClearHistory}
-          downloads={downloads}
-        >
-          <CatalogPorts ports={ports} offline={offline}>
-            <DiscoveryPorts ports={ports} searchState={searchState}>
-              {children}
-            </DiscoveryPorts>
-          </CatalogPorts>
-        </SettingsProvider>
-      </SharedPorts>
+      <AcquisitionProvider port={ports.acquisition} acquisition={acquisition}>
+        <SharedPorts ports={ports}>
+          <SettingsProvider
+            port={ports.settings}
+            clearHistory={useSettingsClearHistory}
+            downloads={downloads}
+          >
+            <CatalogPorts ports={ports} offline={offline} acquisition={acquisition}>
+              <DiscoveryPorts ports={ports} searchState={searchState}>
+                {children}
+              </DiscoveryPorts>
+            </CatalogPorts>
+          </SettingsProvider>
+        </SharedPorts>
+      </AcquisitionProvider>
     </OfflineProvider>
   );
 }

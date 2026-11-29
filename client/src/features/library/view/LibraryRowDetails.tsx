@@ -1,11 +1,11 @@
 import type { ReactElement } from 'react';
 import { StyleSheet } from 'react-native';
-import { useDownloadPhase } from '@shared/acquisition';
 import { isFailedTrack, withFeaturing } from '@shared/catalog';
 import { Text, spacing } from '@shared/ui';
 import { LibraryRowFailure } from '@features/library/view/LibraryRowFailure';
 import { acquisitionProgressLabel, albumSuffix } from '@features/library/core/libraryRowLabels';
 import type { TrackResponse } from '@shared/catalog';
+import { useLibraryAcquisition } from '@features/library/view/LibraryProvider';
 
 export function LibraryRowDetails({
   track,
@@ -18,8 +18,8 @@ export function LibraryRowDetails({
   retrying: boolean;
   onRetry: (() => void) | undefined;
 }): ReactElement {
-  const phase = useDownloadPhase(track.id);
-  const progress = acquisitionProgressLabel(phase, track.acquisition_status);
+  const phaseLabel = useLibraryAcquisition().useDownloadPhaseLabel(track.id);
+  const progress = acquisitionProgressLabel(phaseLabel, track.acquisition_status);
   return (
     <>
       <Text

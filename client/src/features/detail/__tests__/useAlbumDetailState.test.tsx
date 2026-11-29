@@ -1,8 +1,8 @@
+import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { QueryClient } from '@tanstack/react-query';
 import type { DiscoveryResult, CreateTrackRequest, TrackResponse } from '@shared/catalog';
 import { asTrackId } from '@shared/catalog';
-import { useTrackStatusStore } from '@shared/acquisition';
 import { PlaybackContext } from '@shared/playback';
 import { libraryKeys } from '@shared/query';
 import { readDetailHandoff } from '@shared/navigation';
@@ -154,11 +154,11 @@ async function renderAlbum(port: DetailPort, album: DiscoveryResult = albumResul
 }
 
 beforeEach(() => {
-  useTrackStatusStore.getState().reset();
+  testAcquisition.trackStatus.getState().reset();
 });
 
 afterEach(() => {
-  useTrackStatusStore.getState().reset();
+  testAcquisition.trackStatus.getState().reset();
 });
 
 describe('useAlbumDetailState — onSaveAll', () => {

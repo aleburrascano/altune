@@ -2,8 +2,9 @@ import React from 'react';
 import { QueryClient, QueryClientProvider, notifyManager } from '@tanstack/react-query';
 import { act } from '@testing-library/react-native';
 
-import { AcquisitionPortProvider } from '@shared/acquisition';
-import type { AcquisitionPort } from '@shared/acquisition';
+import type { AcquisitionPort } from '@features/acquisition';
+import { testAcquisition, testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import type { PlaybackContextValue } from '@shared/playback';
 import { makeIdlePlayback } from '@testing/factories';
 import { PlaybackContext } from '@shared/playback';
@@ -49,7 +50,12 @@ export function createWrapper(client: QueryClient, ports: FeaturePortSet = httpF
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return (
       <QueryClientProvider client={client}>
-        <FeaturePorts ports={ports} searchState={searchState} offline={testOffline}>
+        <FeaturePorts
+          ports={ports}
+          searchState={searchState}
+          offline={testOffline}
+          acquisition={testAcquisition}
+        >
           {children}
         </FeaturePorts>
       </QueryClientProvider>
@@ -78,15 +84,19 @@ export function createPortWrapper(
 ) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
     const detail = (
-      <DetailProvider playlistSheet={detailPlaylistSheet} port={ports.detail}>
+      <DetailProvider
+        playlistSheet={detailPlaylistSheet}
+        port={ports.detail}
+        acquisition={testDetailAcquisition}
+      >
         {children}
       </DetailProvider>
     );
     return (
       <QueryClientProvider client={client}>
-        <AcquisitionPortProvider port={ports.acquisition ?? httpFeaturePorts.acquisition}>
+        <TestAcquisitionProvider port={ports.acquisition ?? httpFeaturePorts.acquisition}>
           {detail}
-        </AcquisitionPortProvider>
+        </TestAcquisitionProvider>
       </QueryClientProvider>
     );
   };

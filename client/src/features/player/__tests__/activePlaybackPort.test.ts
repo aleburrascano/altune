@@ -1,7 +1,11 @@
 import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
 import { startPlaybackService } from '@features/player/adapters/native/startOnDevice';
 import { installPlaybackPort, playbackPort } from '@features/player/core/playerRuntime';
-import { createMemoryPlaybackPort, testStores } from '@features/player/__tests__/fakes';
+import {
+  audioReplacements,
+  createMemoryPlaybackPort,
+  testStores,
+} from '@features/player/__tests__/fakes';
 import type * as PlayerDoor from '@features/player/core/playerRuntime';
 
 const pinnedAudio = { pinnedUri: () => 'file:///pinned.mp3' };
@@ -16,13 +20,13 @@ describe('activePlaybackPort', () => {
   });
 
   it('is the http adapter once the playback service starts', () => {
-    startPlaybackService(testStores(), pinnedAudio);
+    startPlaybackService(testStores(), pinnedAudio, audioReplacements);
 
     expect(playbackPort()).toEqual({ ...playbackHttp, ...pinnedAudio });
   });
 
   it('is the installed port until it is restored', () => {
-    startPlaybackService(testStores(), pinnedAudio);
+    startPlaybackService(testStores(), pinnedAudio, audioReplacements);
     const fake = createMemoryPlaybackPort();
 
     const restore = installPlaybackPort(fake);

@@ -1,3 +1,5 @@
+import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -16,7 +18,6 @@ import { idlePlayback } from '@testing/queryHarness';
 import type { LibraryPort } from '@features/library/ports/ports';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
-import { AcquisitionPortProvider } from '@shared/acquisition';
 import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
 import { testOffline, libraryPinned } from '@testing/fakes/offline/testOffline';
 import { signInTestUser } from '@testing/signInTestUser';
@@ -46,15 +47,20 @@ let port: LibraryPort;
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
-      <AcquisitionPortProvider port={acquisitionPort}>
+      <TestAcquisitionProvider port={acquisitionPort}>
         <PlaylistsProvider port={playlistsPort}>
           <PlaybackContext.Provider value={idlePlayback}>
-            <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
+            <LibraryProvider
+              acquisition={testLibraryAcquisition}
+              playlists={libraryPlaylists}
+              offline={libraryPinned}
+              port={port}
+            >
               {children}
             </LibraryProvider>
           </PlaybackContext.Provider>
         </PlaylistsProvider>
-      </AcquisitionPortProvider>
+      </TestAcquisitionProvider>
     </QueryClientProvider>
   );
 }
@@ -71,10 +77,11 @@ warmUpFirstRender(async () => {
   const warmUpClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={warmUpClient}>
-      <AcquisitionPortProvider port={acquisitionPort}>
+      <TestAcquisitionProvider port={acquisitionPort}>
         <PlaylistsProvider port={playlistsPort}>
           <PlaybackContext.Provider value={idlePlayback}>
             <LibraryProvider
+              acquisition={testLibraryAcquisition}
               playlists={libraryPlaylists}
               offline={libraryPinned}
               port={createMemoryLibraryPort()}
@@ -83,7 +90,7 @@ warmUpFirstRender(async () => {
             </LibraryProvider>
           </PlaybackContext.Provider>
         </PlaylistsProvider>
-      </AcquisitionPortProvider>
+      </TestAcquisitionProvider>
     </QueryClientProvider>,
   );
   await waitFor(() => expect(screen.getByTestId('library-empty')).toBeTruthy());

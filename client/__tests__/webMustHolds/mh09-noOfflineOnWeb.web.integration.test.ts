@@ -7,7 +7,9 @@ import { applyServerEvent } from '@shared/events';
 import { notifyIdentityChange } from '@shared/session';
 import { OfflineReconcileBridge } from '@features/offline';
 import { readPinnedOwner } from '@testing/fakes/offline/pinnedOwner';
+import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { testOffline } from '@testing/fakes/offline/testOffline';
+import { noEventEffects } from '@testing/fakes/events/noEventEffects';
 import { eventEffects } from '@/mobile/wiring/bridges/eventsToOffline';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
 import { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
@@ -74,7 +76,7 @@ describe('mh09: an acquisition completing never restarts a stale pin on web', ()
         type: 'track_acquisition_completed',
         data: { track_id: 't1', audio_ref: 'ref-1' },
       },
-      eventEffects(testOffline),
+      { ...noEventEffects, ...eventEffects(testOffline) },
     );
 
     expect(usePinnedStore.getState().entries.t1?.status).toBe('ready');
@@ -108,7 +110,7 @@ describe('mh09: the settings screen omits the offline downloads card on web', ()
         { client: newQueryClient() },
         React.createElement(
           FeaturePorts,
-          { ports: httpFeaturePorts, offline: testOffline },
+          { ports: httpFeaturePorts, offline: testOffline, acquisition: testAcquisition },
           React.createElement(SettingsScreen, { retryOptions: transientRetryOptions }),
         ),
       ),

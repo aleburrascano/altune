@@ -17,10 +17,10 @@ import {
   toPending,
 } from '@shared/catalog';
 import { useAppMutation } from '@shared/query';
-import { forgetTrack, getTrackFromCaches, patchTrackInCaches } from '@shared/events';
+import { getTrackFromCaches, patchTrackInCaches, removeTrackFromCaches } from '@shared/events';
 import type { FailureAlert } from '@shared/ui';
 import { guardedMutationOptions } from '@shared/session';
-import { useLibraryPort } from '@features/library/view/LibraryProvider';
+import { useLibraryAcquisition, useLibraryPort } from '@features/library/view/LibraryProvider';
 import type { LibraryPort } from '@features/library/ports/ports';
 import {
   trackNotFoundAlert,
@@ -28,14 +28,14 @@ import {
   libraryFailureAlert,
   classifyLibraryError,
   type LibraryFailure,
+  type LibraryWarn,
 } from '@features/library/core/errors';
-import {
-  recordRetryRequest,
-  recordRetryTapped,
-  type RetryEntryPoint,
-  type RetrySkipReason,
-  useSharedRetryAcquisition,
-} from '@shared/acquisition';
+import type {
+  LibraryAcquisition,
+  RetryEntryPoint,
+  RetryFailure,
+  RetrySkipReason,
+} from '@features/library/core/acquisitionSlot';
 import { trackMutationKeys, type TrackMutationKey } from '@features/library/core/queryKeys';
 
 export type TrackMutation<TData, TContext> = Omit<
@@ -105,8 +105,14 @@ function markReacquirePending(queryClient: QueryClient) {
   };
 }
 
-function forgetMissingTrack(queryClient: QueryClient, port: LibraryPort, trackId: TrackId): void {
-  forgetTrack(queryClient, trackId);
+function forgetMissingTrack(
+  queryClient: QueryClient,
+  acquisition: LibraryAcquisition,
+  port: LibraryPort,
+  trackId: TrackId,
+): void {
+  removeTrackFromCaches(queryClient, trackId);
+  acquisition.removeStatus(trackId);
   port.showFailure(trackNotFoundAlert(trackId));
 }
 
@@ -114,31 +120,40 @@ function reacquireFailedAlert(failure: LibraryFailure): FailureAlert {
   return libraryFailureAlert('library.reacquire', 'Re-acquire failed', REACQUIRE_FAILED, failure);
 }
 
-function reportFailedReacquire(queryClient: QueryClient, port: LibraryPort) {
+function reportFailedReacquire(
+  queryClient: QueryClient,
+  acquisition: LibraryAcquisition,
+  port: LibraryPort,
+) {
   return (error: Error, trackId: TrackId): void => {
     const failure = classifyLibraryError(error);
-    if (failure === 'not-found') return forgetMissingTrack(queryClient, port, trackId);
+    if (failure === 'not-found') return forgetMissingTrack(queryClient, acquisition, port, trackId);
     logTrackMutationFailure(port.warn, 're-acquire track', reacquireEndpoint, trackId, error);
     port.showFailure(reacquireFailedAlert(failure));
   };
 }
 
-function reacquireOptions(queryClient: QueryClient, port: LibraryPort) {
+function reacquireOptions(
+  queryClient: QueryClient,
+  acquisition: LibraryAcquisition,
+  port: LibraryPort,
+) {
   return guardedMutationOptions({
     mutationFn: (trackId: TrackId) => port.reacquireTrack(trackId),
     onSuccess: markReacquirePending(queryClient),
-    onError: reportFailedReacquire(queryClient, port),
+    onError: reportFailedReacquire(queryClient, acquisition, port),
   });
 }
 
 function useReacquireMutation() {
   const queryClient = useQueryClient();
   const port = useLibraryPort();
+  const acquisition = useLibraryAcquisition();
   return useAppMutation({
     action: 'library.reacquire',
     trackIdOf: (trackId: TrackId) => trackId,
     mutationKey: trackMutationKeys.reacquire,
-    ...reacquireOptions(queryClient, port),
+    ...reacquireOptions(queryClient, acquisition, port),
   });
 }
 
@@ -174,13 +189,29 @@ function restorePrior(queryClient: QueryClient, trackId: TrackId, { prior }: Pri
   }
 }
 
-function recoverFailedRetry(queryClient: QueryClient, port: LibraryPort) {
-  return (error: Error, trackId: TrackId, context: PriorAcquisition): void => {
-    const failure = classifyLibraryError(error);
-    if (failure === 'not-found') return forgetMissingTrack(queryClient, port, trackId);
-    logTrackMutationFailure(port.warn, 'retry acquisition', retryEndpoint, trackId, error);
+function logRetryFailure(warn: LibraryWarn, trackId: TrackId, failure: RetryFailure): void {
+  const fields: Record<string, unknown> = {
+    trackId,
+    endpoint: retryEndpoint(trackId).split('?')[0],
+    failure: failure.kind,
+  };
+  if (failure.status !== undefined) fields['status'] = failure.status;
+  if (failure.code !== undefined) fields['code'] = failure.code;
+  if (failure.correlationId !== undefined) fields['corr_id'] = failure.correlationId;
+  warn('[library] retry acquisition failed', fields);
+}
+
+function recoverFailedRetry(
+  queryClient: QueryClient,
+  acquisition: LibraryAcquisition,
+  port: LibraryPort,
+) {
+  return (failure: RetryFailure, trackId: TrackId, context: PriorAcquisition): void => {
+    if (failure.kind === 'not-found')
+      return forgetMissingTrack(queryClient, acquisition, port, trackId);
+    logRetryFailure(port.warn, trackId, failure);
     restorePrior(queryClient, trackId, context);
-    port.showFailure(retryFailedAlert(failure));
+    port.showFailure(retryFailedAlert(failure.kind));
   };
 }
 
@@ -200,33 +231,51 @@ function skipReason(trackId: TrackId, isInFlight: InFlightCheck): RetrySkipReaso
 }
 
 type GuardedTapArgs = {
+  acquisition: LibraryAcquisition;
   trackId: TrackId;
   entryPoint: EntryPoint;
   isInFlight: InFlightCheck;
   mutate: MutateFn;
 };
 
-function guardedTap({ trackId, entryPoint, isInFlight, mutate }: GuardedTapArgs): void {
-  recordRetryTapped(trackId, entryPoint);
+function guardedTap({
+  acquisition,
+  trackId,
+  entryPoint,
+  isInFlight,
+  mutate,
+}: GuardedTapArgs): void {
+  acquisition.recordRetryTapped(trackId, entryPoint);
   const reason = skipReason(trackId, isInFlight);
-  if (reason) return recordRetryRequest(trackId, entryPoint, { kind: 'skipped', reason });
+  if (reason) return acquisition.recordRetrySkipped(trackId, entryPoint, reason);
   mutate(trackId);
 }
 
-function guardedMutate(entryPoint: EntryPoint, run: TrackMutation<void, RetryContext>) {
+function guardedMutate(
+  acquisition: LibraryAcquisition,
+  entryPoint: EntryPoint,
+  run: TrackMutation<void, RetryContext>,
+) {
   return (trackId: TrackId) =>
-    guardedTap({ trackId, entryPoint, isInFlight: run.isInFlight, mutate: run.mutate });
+    guardedTap({
+      acquisition,
+      trackId,
+      entryPoint,
+      isInFlight: run.isInFlight,
+      mutate: run.mutate,
+    });
 }
 
 function useRetryRun(entryPoint: EntryPoint) {
   const queryClient = useQueryClient();
   const port = useLibraryPort();
-  const mutation = useSharedRetryAcquisition({
+  const acquisition = useLibraryAcquisition();
+  const mutation = acquisition.useRetry({
     action: 'library.retry',
     entryPoint,
     mutationKey: trackMutationKeys.retryAcquisition,
     onMutate: markPending(queryClient),
-    onError: recoverFailedRetry(queryClient, port),
+    onError: recoverFailedRetry(queryClient, acquisition, port),
   });
   return useOneRunPerTrack(mutation, trackMutationKeys.retryAcquisition);
 }
@@ -234,6 +283,7 @@ function useRetryRun(entryPoint: EntryPoint) {
 export function useRetryAcquisition(
   entryPoint?: RetryEntryPoint,
 ): TrackMutation<void, RetryContext> {
+  const acquisition = useLibraryAcquisition();
   const run = useRetryRun(entryPoint);
-  return { ...run, mutate: guardedMutate(entryPoint, run) };
+  return { ...run, mutate: guardedMutate(acquisition, entryPoint, run) };
 }

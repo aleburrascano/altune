@@ -1,3 +1,4 @@
+import { testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
 
@@ -87,7 +88,11 @@ function renderScreen(where?: string) {
   const Base = createPlaybackWrapper(createTestQueryClient({ mutations: true }), idlePlayback);
   return render(
     <Base>
-      <DetailProvider playlistSheet={detailPlaylistSheet} port={httpDetailPort}>
+      <DetailProvider
+        acquisition={testDetailAcquisition}
+        playlistSheet={detailPlaylistSheet}
+        port={httpDetailPort}
+      >
         <UnreleasedAllScreen
           handoff={handoffFor(ARTIST, '/discover/unreleased')}
           navigator={recordingNavigator()}

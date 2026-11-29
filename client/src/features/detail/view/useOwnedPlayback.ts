@@ -1,6 +1,7 @@
 import type { DiscoveryResult } from '@shared/catalog';
-import type { RetryEntryPoint } from '@shared/acquisition';
 import { useQueuePlayback } from '@shared/playback';
+import type { RetryEntryPoint } from '@features/detail/core/acquisitionSlot';
+import { useDetailAcquisition } from '@features/detail/view/DetailProvider';
 
 import { trackExtras } from '@features/detail/core/trackExtras';
 import {
@@ -47,6 +48,7 @@ export function useOwnedPlayback(
 ): OwnedPlayback {
   const queue = useQueuePlayback();
   const retry = useRetryTrack(context.retryEntryPoint);
+  const acquisition = useDetailAcquisition();
 
   const owned = splitOwned(tracks);
 
@@ -58,7 +60,7 @@ export function useOwnedPlayback(
 
   const onQuickSave = (track: DiscoveryResult): void => {
     const enriched = context.enrich(track);
-    const resolved = resolveOwnedTrackAtActionTime(ownedFor(track), {
+    const resolved = resolveOwnedTrackAtActionTime(acquisition, ownedFor(track), {
       title: enriched.title,
       artist: enriched.subtitle,
     });

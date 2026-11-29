@@ -2,8 +2,8 @@ import { useEffect, type ReactElement } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { Banner, Text, spacing } from '@shared/ui';
-import { recordFailureShownOnce } from '@shared/acquisition';
 
+import { useDetailAcquisition } from '@features/detail/view/DetailProvider';
 import type { LateralNavHandle } from '@features/detail/view/useDetailNavigation';
 import { saveFailureBanner, type SaveFailure } from '@features/detail/core/saveTrack';
 
@@ -34,9 +34,10 @@ const dangerBannerProps = { tone: 'danger' as const, style: styles.banner };
 function SaveFailureBanner({ saveFailure }: { saveFailure: SaveFailure }): ReactElement {
   const { trackId, copy } = saveFailure;
   const message = copy.body;
+  const { recordFailureShownOnce } = useDetailAcquisition();
   useEffect(() => {
     if (trackId !== undefined) recordFailureShownOnce(trackId, message);
-  }, [trackId, message]);
+  }, [recordFailureShownOnce, trackId, message]);
   return (
     <Banner testID="detail-save-error" surface="detail.save" {...dangerBannerProps}>
       {saveFailureBanner(saveFailure)}

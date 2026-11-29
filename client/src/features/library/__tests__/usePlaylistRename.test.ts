@@ -13,6 +13,7 @@ import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/te
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
+import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -56,6 +57,7 @@ function wrapper({ children }: WrapperProps) {
     port: libraryPort,
     playlists: libraryPlaylists,
     offline: libraryPinned,
+    acquisition: testLibraryAcquisition,
     children,
   };
   const portProps = {

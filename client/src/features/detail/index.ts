@@ -4,3 +4,8 @@ export { UnreleasedSearchHits } from '@features/detail/view/UnreleasedSearchHits
 export { DetailProvider } from '@features/detail/view/DetailProvider';
 export { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
 export type { DetailPort } from '@features/detail/ports/ports';
+export type {
+  DetailAcquisition,
+  RetryOptions as DetailRetryOptions,
+  RetryRun as DetailRetryRun,
+} from '@features/detail/core/acquisitionSlot';

@@ -1,3 +1,9 @@
+import { failureFromWire } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
+import {
+  testLibraryAcquisition,
+  testAcquisition,
+} from '@testing/fakes/acquisition/testAcquisition';
+import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import {
   type TrackResponse,
@@ -24,8 +30,13 @@ import {
   pagedIds,
 } from '@features/library/__tests__/trackMutationFixtures';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
-import { ApiError, NetworkError, RETRY_TAIL } from '@shared/failure';
-import { useTrackStatusStore } from '@shared/acquisition';
+import {
+  ApiError,
+  HTTP_SERVER_ERROR_STATUS,
+  HTTP_UNAUTHORIZED,
+  NetworkError,
+  RETRY_TAIL,
+} from '@shared/failure';
 import { testOffline, libraryPinned } from '@testing/fakes/offline/testOffline';
 import type { ReactNode } from 'react';
 import { QueryClientProvider, type InfiniteData } from '@tanstack/react-query';
@@ -37,6 +48,8 @@ import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 
 const { usePinnedStore } = testOffline;
+
+const NOT_FOUND_STATUS = 404;
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -218,7 +231,7 @@ describe('useReacquireTrack', () => {
     mockDeleteTrack.mockReset();
     mockRetryAcquisition.mockReset();
     mockReacquireTrack.mockReset();
-    useTrackStatusStore.getState().reset();
+    testAcquisition.trackStatus.getState().reset();
     usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
     warn.mockReset();
   });
@@ -373,9 +386,16 @@ describe('useReacquireTrack', () => {
       return function Wrapper({ children }: { children: ReactNode }) {
         return (
           <QueryClientProvider client={queryClient}>
-            <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
-              {children}
-            </LibraryProvider>
+            <TestAcquisitionProvider>
+              <LibraryProvider
+                acquisition={testLibraryAcquisition}
+                playlists={libraryPlaylists}
+                offline={libraryPinned}
+                port={port}
+              >
+                {children}
+              </LibraryProvider>
+            </TestAcquisitionProvider>
           </QueryClientProvider>
         );
       };
@@ -473,7 +493,7 @@ describe('useRetryAcquisition', () => {
     mockDeleteTrack.mockReset();
     mockRetryAcquisition.mockReset();
     mockReacquireTrack.mockReset();
-    useTrackStatusStore.getState().reset();
+    testAcquisition.trackStatus.getState().reset();
     usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
     warn.mockReset();
   });
@@ -565,7 +585,7 @@ describe('useRetryAcquisition', () => {
     it('logs the failure with the track id and endpoint, and alerts with the shared tail', async () => {
       const { wrapper, dialogs } = setup(ports);
       const error = new ApiError(500, 'internal');
-      mockRetryAcquisition.mockRejectedValue(error);
+      mockRetryAcquisition.mockRejectedValue(failureFromWire(error));
 
       const { result } = renderHook(() => useRetryAcquisition(), { wrapper });
       act(() => result.current.mutate(asTrackId('t1')));
@@ -592,23 +612,27 @@ describe('useRetryAcquisition', () => {
         pages: [page([track('t1', { acquisition_status: 'failed' }), track('t2')])],
         pageParams: [0],
       });
-      useTrackStatusStore
+      testAcquisition.trackStatus
         .getState()
         .patch(asTrackId('t1'), { acquisitionStatus: 'failed', failureMessage: 'no source' });
-      mockRetryAcquisition.mockRejectedValue(new ApiError(404, 'not found'));
+      mockRetryAcquisition.mockRejectedValue(
+        failureFromWire(new ApiError(NOT_FOUND_STATUS, 'not found')),
+      );
 
       const { result } = renderHook(() => useRetryAcquisition(), { wrapper });
       act(() => result.current.mutate(asTrackId('t1')));
       await waitFor(() => expect(result.current.isError).toBe(true));
 
       expect(pagedIds(queryClient)).toEqual(['t2']);
-      expect(useTrackStatusStore.getState().statuses['t1']).toBeUndefined();
+      expect(testAcquisition.trackStatus.getState().statuses['t1']).toBeUndefined();
       expect(dialogs.shown()).toEqual([vanished]);
     });
 
     it('a retry refused for auth asks to sign in instead of a plain retry', async () => {
       const { wrapper, dialogs } = setup(ports);
-      mockRetryAcquisition.mockRejectedValue(new ApiError(401, 'unauthorized'));
+      mockRetryAcquisition.mockRejectedValue(
+        failureFromWire(new ApiError(HTTP_UNAUTHORIZED, 'unauthorized')),
+      );
 
       const { result } = renderHook(() => useRetryAcquisition(), { wrapper });
       act(() => result.current.mutate(asTrackId('t1')));
@@ -652,23 +676,23 @@ describe('useRetryAcquisition', () => {
     it('records retry_tapped with the given entry point, then a sent and succeeded retry_request', async () => {
       const { wrapper } = setup(ports);
       mockRetryAcquisition.mockResolvedValue(undefined);
-      const { result } = renderHook(() => useRetryAcquisition('album_row'), { wrapper });
+      const { result } = renderHook(() => useRetryAcquisition('playlist'), { wrapper });
 
       act(() => result.current.mutate(asTrackId('a')));
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
       await waitFor(() =>
         expect(payloadsFor('retry_tapped')).toEqual([
-          { track_id: 'a', action: 'retry_tapped', entry_point: 'album_row' },
+          { track_id: 'a', action: 'retry_tapped', entry_point: 'playlist' },
         ]),
       );
       await waitFor(() =>
         expect(payloadsFor('retry_request')).toEqual([
-          { track_id: 'a', action: 'retry_request', entry_point: 'album_row', outcome: 'sent' },
+          { track_id: 'a', action: 'retry_request', entry_point: 'playlist', outcome: 'sent' },
           {
             track_id: 'a',
             action: 'retry_request',
-            entry_point: 'album_row',
+            entry_point: 'playlist',
             outcome: 'succeeded',
           },
         ]),
@@ -690,19 +714,21 @@ describe('useRetryAcquisition', () => {
 
     it('records a failed retry_request with the status once the request rejects', async () => {
       const { wrapper } = setup(ports);
-      mockRetryAcquisition.mockRejectedValue(new ApiError(500, 'internal'));
-      const { result } = renderHook(() => useRetryAcquisition('detail'), { wrapper });
+      mockRetryAcquisition.mockRejectedValue(
+        failureFromWire(new ApiError(HTTP_SERVER_ERROR_STATUS, 'internal')),
+      );
+      const { result } = renderHook(() => useRetryAcquisition('featuring'), { wrapper });
 
       act(() => result.current.mutate(asTrackId('a')));
       await waitFor(() => expect(result.current.isError).toBe(true));
 
       await waitFor(() =>
         expect(payloadsFor('retry_request')).toEqual([
-          { track_id: 'a', action: 'retry_request', entry_point: 'detail', outcome: 'sent' },
+          { track_id: 'a', action: 'retry_request', entry_point: 'featuring', outcome: 'sent' },
           {
             track_id: 'a',
             action: 'retry_request',
-            entry_point: 'detail',
+            entry_point: 'featuring',
             outcome: 'failed',
             status: 500,
           },

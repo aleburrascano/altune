@@ -4,7 +4,7 @@ import { usePathname } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { useActiveDownloadItems, DownloadsBar, DownloadsSheet } from '@shared/acquisition';
+import { useActiveDownloadItems, DownloadsBar, DownloadsSheet } from '@features/acquisition';
 import { MiniPlayer } from '@features/player';
 import { useWideWebLayout, TabBar } from '@shared/ui';
 import { TabsTitle } from '@/mobile';

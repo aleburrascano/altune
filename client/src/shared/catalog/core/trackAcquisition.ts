@@ -42,6 +42,10 @@ type TrackStatusOf<T extends AcquisitionTransition> = T extends unknown
 
 export type WireTrackStatus = TrackStatusOf<AcquisitionTransition>;
 
+export type TrackStatus =
+  | Exclude<WireTrackStatus, { acquisitionStatus: 'failed' }>
+  | (Extract<WireTrackStatus, { acquisitionStatus: 'failed' }> & { retryable?: boolean });
+
 export function toPending(): Required<PendingAcquisition> {
   return { acquisition_status: 'pending', failure_reason: null, failure_message: null };
 }

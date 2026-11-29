@@ -1,3 +1,4 @@
+import { TestDetailProvider } from '@testing/fakes/detail/TestDetailProvider';
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { render, screen, fireEvent } from '@testing-library/react-native';
@@ -45,7 +46,7 @@ function renderMore(
     onRetry: jest.fn(),
     ...rest,
   };
-  render(<AlbumMoreTracks {...props} />);
+  render(<AlbumMoreTracks {...props} />, { wrapper: TestDetailProvider });
   return props;
 }
 

@@ -1,3 +1,4 @@
+import { testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { Linking } from 'react-native';
 import { MotionPreferenceProvider } from '@shared/ui';
 import { fixedMotion } from '@testing/fixedMotionPreference';
@@ -79,7 +80,11 @@ function renderSectionFor(artist: DiscoveryResult) {
   return render(
     <Base>
       <MotionPreferenceProvider preference={fixedMotion(true)}>
-        <DetailProvider playlistSheet={detailPlaylistSheet} port={httpDetailPort}>
+        <DetailProvider
+          acquisition={testDetailAcquisition}
+          playlistSheet={detailPlaylistSheet}
+          port={httpDetailPort}
+        >
           <DetailNavigatorProvider navigator={navigator}>
             <ArtistUnreleased artist={artist} detailRoute="/discover/detail" />
           </DetailNavigatorProvider>

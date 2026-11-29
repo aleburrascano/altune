@@ -1,8 +1,8 @@
+import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { ApiError } from '@shared/failure';
 import { asTrackId, isFailed, isPending } from '@shared/catalog';
 import type { TrackResponse, DiscoveryResult } from '@shared/catalog';
-import { useDownloadStore, useTrackStatusStore } from '@shared/acquisition';
 import { discoveryKeys, libraryKeys } from '@shared/query';
 import { runSignOutCleanups } from '@shared/session';
 import { useSaveTrack, useTrackSave } from '@features/detail/view/useSaveTrack';
@@ -75,12 +75,12 @@ describe('useSaveTrack', () => {
 
     beforeEach(() => {
       mockCreateTrack.mockReset();
-      useTrackStatusStore.getState().reset();
-      useDownloadStore.getState().reset();
+      testAcquisition.trackStatus.getState().reset();
+      testAcquisition.downloads.getState().reset();
     });
 
     afterEach(() => {
-      useDownloadStore.getState().reset();
+      testAcquisition.downloads.getState().reset();
     });
 
     describe('useSaveTrack — download meta', () => {
@@ -93,9 +93,9 @@ describe('useSaveTrack', () => {
           await result.current.mutateAsync({ title: 'Idioteque', artist: 'Radiohead' } as never);
         });
 
-        useDownloadStore.getState().start(asTrackId('server-1'));
+        testAcquisition.downloads.getState().start(asTrackId('server-1'));
 
-        expect(useDownloadStore.getState().entries['server-1']).toEqual({
+        expect(testAcquisition.downloads.getState().entries['server-1']).toEqual({
           trackId: 'server-1',
           phase: 'finding',
           title: 'Idioteque',
@@ -115,7 +115,7 @@ describe('useSaveTrack', () => {
             .catch(() => undefined);
         });
 
-        expect(useDownloadStore.getState().remembered).toEqual({});
+        expect(testAcquisition.downloads.getState().remembered).toEqual({});
       });
     });
   });
@@ -170,7 +170,7 @@ describe('useSaveTrack', () => {
 
     beforeEach(() => {
       mockCreateTrack.mockReset();
-      useTrackStatusStore.getState().reset();
+      testAcquisition.trackStatus.getState().reset();
     });
 
     describe('useSaveTrack — derived caches', () => {
@@ -244,7 +244,7 @@ describe('useSaveTrack', () => {
           resolveSave = resolve;
         }),
       );
-      useTrackStatusStore.getState().reset();
+      testAcquisition.trackStatus.getState().reset();
 
       const { result } = renderHook(() => useSaveTrack(), {
         wrapper: createWrapper(queryClient),
@@ -258,7 +258,7 @@ describe('useSaveTrack', () => {
       act(() => {
         runSignOutCleanups();
       });
-      const statusesAfterSignOut = useTrackStatusStore.getState().statuses;
+      const statusesAfterSignOut = testAcquisition.trackStatus.getState().statuses;
       await act(async () => {
         resolveSave({
           id: asTrackId('server-1'),
@@ -270,7 +270,7 @@ describe('useSaveTrack', () => {
         await flushPromises();
       });
 
-      expect(useTrackStatusStore.getState().statuses).toBe(statusesAfterSignOut);
+      expect(testAcquisition.trackStatus.getState().statuses).toBe(statusesAfterSignOut);
       expect(postedEventTypes()).not.toContain('library_add');
     });
   });
@@ -287,7 +287,7 @@ describe('useSaveTrack', () => {
           settles[album] = { resolve, reject };
         });
       });
-      useTrackStatusStore.getState().reset();
+      testAcquisition.trackStatus.getState().reset();
       const queryClient = createTestQueryClient({ mutations: true });
       const { result } = renderHook(() => useSaveTrack(), { wrapper: createWrapper(queryClient) });
       await act(async () => {
@@ -308,7 +308,7 @@ describe('useSaveTrack', () => {
     }
 
     function failedIds(): string[] {
-      const { statuses } = useTrackStatusStore.getState();
+      const { statuses } = testAcquisition.trackStatus.getState();
       return Object.keys(statuses).filter((id) =>
         isFailed(statuses[id as keyof typeof statuses]?.acquisitionStatus),
       );
@@ -329,12 +329,14 @@ describe('useSaveTrack', () => {
       });
 
       expect(failedIds()).toHaveLength(1);
-      expect(useTrackStatusStore.getState().statuses[asTrackId(`server-${second}`)]).toBeDefined();
+      expect(
+        testAcquisition.trackStatus.getState().statuses[asTrackId(`server-${second}`)],
+      ).toBeDefined();
     });
 
     it('keeps the survivor placeholder status while the other save fails', async () => {
       const settles = await startBoth();
-      const pendingBefore = Object.keys(useTrackStatusStore.getState().statuses);
+      const pendingBefore = Object.keys(testAcquisition.trackStatus.getState().statuses);
 
       await act(async () => {
         settles['Album']!.reject(new Error('boom'));
@@ -342,7 +344,7 @@ describe('useSaveTrack', () => {
 
       expect(pendingBefore).toHaveLength(2);
       expect(failedIds()).toHaveLength(1);
-      const statuses = useTrackStatusStore.getState().statuses;
+      const statuses = testAcquisition.trackStatus.getState().statuses;
       const survivors = Object.keys(statuses).filter((id) =>
         isPending(statuses[id as keyof typeof statuses]?.acquisitionStatus),
       );
@@ -365,7 +367,7 @@ describe('useSaveTrack', () => {
     }
 
     beforeEach(() => {
-      useTrackStatusStore.getState().reset();
+      testAcquisition.trackStatus.getState().reset();
     });
 
     it('puts the new track into the fake, which held none before', async () => {
@@ -441,7 +443,7 @@ describe('useSaveTrack', () => {
 
     beforeEach(() => {
       mockCreateTrack.mockReset();
-      useTrackStatusStore.getState().reset();
+      testAcquisition.trackStatus.getState().reset();
     });
 
     it.each([
@@ -450,7 +452,7 @@ describe('useSaveTrack', () => {
     ] as const)('keeps %s when the event beat a pending response', async (status, message) => {
       const queryClient = createTestQueryClient({ mutations: true });
       mockCreateTrack.mockImplementation(() => {
-        useTrackStatusStore
+        testAcquisition.trackStatus
           .getState()
           .patch(serverId, { acquisitionStatus: status, failureMessage: message } as never);
         return Promise.resolve(pendingResponse());
@@ -461,7 +463,7 @@ describe('useSaveTrack', () => {
         await result.current.mutateAsync({ title: 'Idioteque', artist: 'Radiohead' } as never);
       });
 
-      expect(useTrackStatusStore.getState().statuses[serverId]).toEqual({
+      expect(testAcquisition.trackStatus.getState().statuses[serverId]).toEqual({
         acquisitionStatus: status,
         failureMessage: message,
       });
@@ -494,7 +496,7 @@ describe('useTrackSave', () => {
   beforeEach(() => {
     mockCreateTrack.mockReset();
     mockRetryAcquisition.mockReset();
-    useTrackStatusStore.getState().reset();
+    testAcquisition.trackStatus.getState().reset();
   });
 
   describe('useTrackSave state derivation', () => {
@@ -825,7 +827,7 @@ describe('useTrackSave', () => {
       });
 
       await waitFor(() =>
-        expect(useTrackStatusStore.getState().statuses[trackId]).toMatchObject({
+        expect(testAcquisition.trackStatus.getState().statuses[trackId]).toMatchObject({
           acquisitionStatus: 'failed',
           retryable: false,
         }),

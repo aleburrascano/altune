@@ -1,8 +1,8 @@
+import { trackIdentityKey, asTrackId } from '@shared/catalog';
+import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
-import { asTrackId } from '@shared/catalog';
 import { PlaybackContext } from '@shared/playback';
-import { trackIdentityKey, useTrackStatusStore } from '@shared/acquisition';
 
 import {
   useOwnedPlayback,
@@ -67,7 +67,7 @@ beforeEach(() => {
   mockRetryAcquisition.mockReset();
   mockCreateTrack.mockReset();
   mockCreateTrack.mockRejectedValue(new Error('500 server error'));
-  useTrackStatusStore.getState().reset();
+  testAcquisition.trackStatus.getState().reset();
 });
 
 describe('useOwnedPlayback — onQuickSave', () => {
@@ -106,8 +106,8 @@ describe('useOwnedPlayback — onQuickSave', () => {
 
     act(() => {
       const identity = trackIdentityKey(track.title, track.subtitle ?? '')!;
-      useTrackStatusStore.getState().link(identity, asTrackId('optimistic-abc'));
-      useTrackStatusStore.getState().patch(asTrackId('optimistic-abc'), {
+      testAcquisition.trackStatus.getState().link(identity, asTrackId('optimistic-abc'));
+      testAcquisition.trackStatus.getState().patch(asTrackId('optimistic-abc'), {
         acquisitionStatus: 'failed',
         failureMessage: 'boom',
       });

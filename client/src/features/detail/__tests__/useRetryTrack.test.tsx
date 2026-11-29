@@ -1,6 +1,6 @@
+import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
-import { useTrackStatusStore } from '@shared/acquisition';
 import { runSignOutCleanups } from '@shared/session';
 
 import { useRetryTrack } from '@features/detail/view/useRetryTrack';
@@ -44,7 +44,7 @@ beforeEach(async () => {
   await signInTestUser();
   __http.replyAll({ status: 204 });
   mockRetryAcquisition.mockReset();
-  useTrackStatusStore.getState().reset();
+  testAcquisition.trackStatus.getState().reset();
 });
 
 describe('useRetryTrack', () => {
@@ -67,7 +67,7 @@ describe('useRetryTrack', () => {
       result.current.mutate(TRACK_ID);
     });
 
-    expect(useTrackStatusStore.getState().statuses[TRACK_ID]).toEqual({
+    expect(testAcquisition.trackStatus.getState().statuses[TRACK_ID]).toEqual({
       acquisitionStatus: 'pending',
       failureMessage: null,
     });
@@ -82,7 +82,7 @@ describe('useRetryTrack', () => {
       await waitFor(() => expect(result.current.isPending).toBe(false));
     });
 
-    expect(useTrackStatusStore.getState().statuses[TRACK_ID]).toEqual({
+    expect(testAcquisition.trackStatus.getState().statuses[TRACK_ID]).toEqual({
       acquisitionStatus: 'failed',
       failureMessage: '502 bad gateway',
       retryable: false,
@@ -109,7 +109,7 @@ describe('useRetryTrack', () => {
     await act(async () => rejectRetry(new Error('502 bad gateway')));
     await waitFor(() => expect(result.current.isPending).toBe(false));
 
-    expect(useTrackStatusStore.getState().statuses[TRACK_ID]).toBeUndefined();
+    expect(testAcquisition.trackStatus.getState().statuses[TRACK_ID]).toBeUndefined();
   });
 
   it('records the tap, the sent request and its success, all tagged with the entry point', async () => {

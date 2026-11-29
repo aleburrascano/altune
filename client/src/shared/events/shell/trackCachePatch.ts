@@ -1,5 +1,4 @@
 import type { TrackId, TrackResponse } from '@shared/catalog';
-import { removeTrackStatus } from '@shared/acquisition';
 
 import type { CacheKey, EventCache } from '@shared/events/core/eventCache';
 import {
@@ -65,11 +64,6 @@ export function removeTrackFromCaches(cache: EventCache, trackId: TrackId): void
   for (const family of TRACK_CACHE_FAMILY_LIST) {
     writeFamily(cache, family, { queryKey: family.prefix }, drop, RESIZE_POLICY);
   }
-}
-
-export function forgetTrack(cache: EventCache, trackId: TrackId): void {
-  removeTrackFromCaches(cache, trackId);
-  removeTrackStatus(trackId);
 }
 
 export interface TrackCachePlacement {

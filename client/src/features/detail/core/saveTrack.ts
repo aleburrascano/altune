@@ -1,4 +1,3 @@
-import { trackIdentityKey } from '@shared/acquisition';
 import type { ErrorCopy } from '@shared/failure';
 import {
   type CatalogSourceRef,
@@ -7,6 +6,7 @@ import {
   type TrackId,
   type TrackResponse,
   asTrackId,
+  trackIdentityKey,
   canRetry,
   isFailed,
   isPending,

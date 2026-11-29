@@ -44,7 +44,12 @@ export {
   toReady,
   toTrackStatus,
 } from '@shared/catalog/core/trackAcquisition';
-export type { AcquisitionTransition, WireTrackStatus } from '@shared/catalog/core/trackAcquisition';
+export type {
+  AcquisitionTransition,
+  TrackStatus,
+  WireTrackStatus,
+} from '@shared/catalog/core/trackAcquisition';
+export { trackIdentityKey } from '@shared/catalog/core/trackIdentity';
 export { featuredArtistsFromExtras, withFeaturing } from '@shared/catalog/core/featuredArtists';
 export { trackToDiscoveryResult } from '@shared/catalog/core/trackToDiscoveryResult';
 export {
