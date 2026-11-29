@@ -25,10 +25,10 @@ type outcomeRow struct {
 func queryOutcomeRows(t *testing.T, pool *pgxpool.Pool, trackID string) []outcomeRow {
 	t.Helper()
 	rows, err := pool.Query(context.Background(),
-		`SELECT outcome, reason, elapsed_ms, completed_at FROM acquisition_outcomes WHERE track_id = $1 ORDER BY id`,
+		`SELECT outcome, reason, elapsed_ms, completed_at FROM download_outcomes WHERE track_id = $1 ORDER BY id`,
 		trackID)
 	if err != nil {
-		t.Fatalf("query acquisition_outcomes: %v", err)
+		t.Fatalf("query download_outcomes: %v", err)
 	}
 	defer rows.Close()
 
@@ -36,12 +36,12 @@ func queryOutcomeRows(t *testing.T, pool *pgxpool.Pool, trackID string) []outcom
 	for rows.Next() {
 		var r outcomeRow
 		if err := rows.Scan(&r.outcome, &r.reason, &r.elapsedMs, &r.completedAt); err != nil {
-			t.Fatalf("scan acquisition_outcomes row: %v", err)
+			t.Fatalf("scan download_outcomes row: %v", err)
 		}
 		got = append(got, r)
 	}
 	if err := rows.Err(); err != nil {
-		t.Fatalf("iterate acquisition_outcomes rows: %v", err)
+		t.Fatalf("iterate download_outcomes rows: %v", err)
 	}
 	return got
 }
@@ -147,7 +147,7 @@ func TestPostgresOutcomeStore_StoresLongAndHostileReasonVerbatim(t *testing.T) {
 	ctx := context.Background()
 
 	long := strings.Repeat("no_match_found; ", 8192)
-	hostile := "it's \"quoted\"'); DROP TABLE acquisition_outcomes; -- 曲 🎵 \\n\t"
+	hostile := "it's \"quoted\"'); DROP TABLE download_outcomes; -- 曲 🎵 \\n\t"
 	for _, reason := range []string{long, hostile} {
 		trackID := uuid.NewString()
 		if err := store.Record(ctx, domain.AcquisitionOutcome{TrackID: trackID, Outcome: "failed", Reason: reason, ElapsedMs: 7}); err != nil {
@@ -293,7 +293,7 @@ func TestPostgresOutcomeStore_PruneDeletesOutcomesOlderThanRetentionAndKeepsNewe
 		age     string
 	}{{oldTrack, "91 days"}, {newTrack, "89 days"}} {
 		if _, err := pool.Exec(ctx,
-			`INSERT INTO acquisition_outcomes (track_id, outcome, reason, elapsed_ms, completed_at) VALUES ($1, 'failed', 'no_match', 10, now() - $2::interval)`,
+			`INSERT INTO download_outcomes (track_id, outcome, reason, elapsed_ms, completed_at) VALUES ($1, 'failed', 'no_match', 10, now() - $2::interval)`,
 			seed.trackID, seed.age); err != nil {
 			t.Fatalf("seed outcome: %v", err)
 		}
@@ -335,7 +335,7 @@ func TestPostgresOutcomeStore_RecordsStageTimesAndFileFacts(t *testing.T) {
 	var bytes int64
 	err = pool.QueryRow(context.Background(), `
 		SELECT stage_ms, source_host, source_format_id, source_codec, source_kbps, stored_bytes, stored_codec
-		FROM acquisition_outcomes WHERE track_id = $1`, trackID).
+		FROM download_outcomes WHERE track_id = $1`, trackID).
 		Scan(&stageMs, &host, &formatID, &sourceCodec, &kbps, &bytes, &storedCodec)
 	if err != nil {
 		t.Fatal(err)
@@ -372,7 +372,7 @@ func TestPostgresOutcomeStore_RecordsJobKindRunProvenanceAndLengths(t *testing.T
 	}
 
 	const q = `SELECT job_kind, run, provenance, confidence, source_key, target_seconds, measured_seconds
-		FROM acquisition_outcomes WHERE track_id = $1`
+		FROM download_outcomes WHERE track_id = $1`
 	var kind, provenance, sourceKey string
 	var run *int
 	var confidence, target, measured *float64
@@ -435,7 +435,7 @@ func TestPostgresOutcomeStore_PruneKeepsAnOutcomeStoredUnderTheUppercaseIDOfALiv
 	live := insertFailedTrack(t, pool).ID.UUID().String()
 	upper := strings.ToUpper(live)
 	if _, err := pool.Exec(ctx,
-		`INSERT INTO acquisition_outcomes (track_id, outcome, reason, elapsed_ms, completed_at) VALUES ($1, 'failed', 'no_match', 10, now())`,
+		`INSERT INTO download_outcomes (track_id, outcome, reason, elapsed_ms, completed_at) VALUES ($1, 'failed', 'no_match', 10, now())`,
 		upper); err != nil {
 		t.Fatalf("seed outcome: %v", err)
 	}
@@ -511,7 +511,7 @@ func TestPostgresOutcomeStore_PruneRemovesOrphansFillingExactlyTwoBatchesAndKeep
 	deletedID := deleted.ID.UUID().String()
 	for _, trackID := range []string{live, deletedID} {
 		if _, err := pool.Exec(ctx,
-			`INSERT INTO acquisition_outcomes (track_id, outcome, reason, elapsed_ms, completed_at)
+			`INSERT INTO download_outcomes (track_id, outcome, reason, elapsed_ms, completed_at)
 			 SELECT $1, 'failed', 'no_match', 10, now() FROM generate_series(1, $2) g`,
 			trackID, 2*storePruneBatch); err != nil {
 			t.Fatalf("seed outcomes: %v", err)
@@ -556,7 +556,7 @@ func TestPostgresOutcomeStore_PruneCountsAnOrphanOlderThanRetentionOnce(t *testi
 		{orphan, "91 days"},
 	} {
 		if _, err := pool.Exec(ctx,
-			`INSERT INTO acquisition_outcomes (track_id, outcome, reason, elapsed_ms, completed_at) VALUES ($1, 'failed', 'no_match', 10, now() - $2::interval)`,
+			`INSERT INTO download_outcomes (track_id, outcome, reason, elapsed_ms, completed_at) VALUES ($1, 'failed', 'no_match', 10, now() - $2::interval)`,
 			seed.trackID, seed.age); err != nil {
 			t.Fatalf("seed outcome: %v", err)
 		}

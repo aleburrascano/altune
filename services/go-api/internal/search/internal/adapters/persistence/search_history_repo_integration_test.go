@@ -46,7 +46,7 @@ func TestPostgresSearchHistoryRepo_EraseSearchTextForUser(t *testing.T) {
 	t.Cleanup(func() {
 		for _, u := range []ids.UserId{userA, userB} {
 			_, _ = pool.Exec(context.Background(),
-				`DELETE FROM discovery_search_history WHERE user_id = $1`, u.UUID())
+				`DELETE FROM search_history WHERE user_id = $1`, u.UUID())
 		}
 	})
 
@@ -91,7 +91,7 @@ func TestPostgresSearchHistoryRepo_ListDistinctRecent_LimitBoundary(t *testing.T
 
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.Background(),
-			`DELETE FROM discovery_search_history WHERE user_id = $1`, userId.UUID())
+			`DELETE FROM search_history WHERE user_id = $1`, userId.UUID())
 	})
 
 	suffix := uuid.New().String()[:8]
@@ -119,7 +119,7 @@ func newClearHistoryTestUser(t *testing.T, pool *pgxpool.Pool) ids.UserId {
 	owner := newEventTestUser(t.Context(), t, pool)
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.Background(),
-			`DELETE FROM discovery_search_history WHERE user_id = $1`, owner.UUID())
+			`DELETE FROM search_history WHERE user_id = $1`, owner.UUID())
 	})
 	return owner
 }
@@ -140,7 +140,7 @@ func seedSearchTextOf(t *testing.T, pool *pgxpool.Pool, owner ids.UserId, queryN
 func storedSearchTextsOf(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) []string {
 	t.Helper()
 	rows, err := pool.Query(context.Background(),
-		`SELECT query_norm FROM discovery_events WHERE user_id = $1 AND query_norm IS NOT NULL`,
+		`SELECT query_norm FROM search_events WHERE user_id = $1 AND query_norm IS NOT NULL`,
 		owner.UUID())
 	if err != nil {
 		t.Fatalf("read stored search text: %v", err)
@@ -176,14 +176,14 @@ func TestClearSearchHistory_ErasesTheSearchTextTelemetryKept(t *testing.T) {
 		t.Errorf("telemetry still names %v for the account that cleared its history, want none", got)
 	}
 	if got := countOwnedRows(t, pool,
-		`SELECT COUNT(*) FROM discovery_search_history WHERE user_id = $1`, clearing); got != 0 {
+		`SELECT COUNT(*) FROM search_history WHERE user_id = $1`, clearing); got != 0 {
 		t.Errorf("history rows after the clear = %d, want 0", got)
 	}
 	if got := storedSearchTextsOf(t, pool, keeping); len(got) != 2 {
 		t.Errorf("another account's stored search text = %v, want its 2 rows untouched", got)
 	}
 	if got := countOwnedRows(t, pool,
-		`SELECT COUNT(*) FROM discovery_events WHERE user_id = $1`, clearing); got != 2 {
+		`SELECT COUNT(*) FROM search_events WHERE user_id = $1`, clearing); got != 2 {
 		t.Errorf("events after the clear = %d, want 2 (blanked, not deleted)", got)
 	}
 }
@@ -218,7 +218,7 @@ func TestClearSearchHistory_ALateInsertOfASearchBegunBeforeTheClearLeavesNoRow(t
 	seedHistoryEntry(t, persistence.NewPostgresSearchHistoryRepository(pool), owner, "late insert "+uuid.New().String()[:8], began)
 
 	if got := countOwnedRows(t, pool,
-		`SELECT COUNT(*) FROM discovery_search_history WHERE user_id = $1`, owner); got != 0 {
+		`SELECT COUNT(*) FROM search_history WHERE user_id = $1`, owner); got != 0 {
 		t.Errorf("history rows after a late insert = %d, want 0", got)
 	}
 }
@@ -263,7 +263,7 @@ func TestClearSearchHistory_ASearchBeginningAfterTheEraseStillRecords(t *testing
 	})
 
 	if got := countOwnedRows(t, pool,
-		`SELECT COUNT(*) FROM discovery_search_history WHERE user_id = $1`, owner); got != 1 {
+		`SELECT COUNT(*) FROM search_history WHERE user_id = $1`, owner); got != 1 {
 		t.Errorf("history rows for a search begun after the clear = %d, want 1", got)
 	}
 	if got := storedSearchTextsOf(t, pool, owner); len(got) != 1 {
@@ -353,7 +353,7 @@ func TestClearSearchHistory_AnInsertRacingAnOpenEraseLeavesNoSearchText(t *testi
 	}
 
 	if got := countOwnedRows(t, pool,
-		`SELECT COUNT(*) FROM discovery_search_history WHERE user_id = $1`, owner); got != 0 {
+		`SELECT COUNT(*) FROM search_history WHERE user_id = $1`, owner); got != 0 {
 		t.Errorf("history rows after an insert raced the open erase = %d, want 0", got)
 	}
 	if got := storedSearchTextsOf(t, pool, owner); len(got) != 0 {
@@ -373,7 +373,7 @@ func newResendTestUser(t *testing.T, pool *pgxpool.Pool) ids.UserId {
 	owner := ids.NewUserId(uuid.New())
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.Background(),
-			`DELETE FROM discovery_search_history WHERE user_id = $1`, owner.UUID())
+			`DELETE FROM search_history WHERE user_id = $1`, owner.UUID())
 	})
 	return owner
 }
@@ -382,7 +382,7 @@ func historyRowCountOf(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) int {
 	t.Helper()
 	var count int
 	if err := pool.QueryRow(context.Background(),
-		`SELECT count(*) FROM discovery_search_history WHERE user_id = $1`, owner.UUID(),
+		`SELECT count(*) FROM search_history WHERE user_id = $1`, owner.UUID(),
 	).Scan(&count); err != nil {
 		t.Fatalf("count history rows: %v", err)
 	}

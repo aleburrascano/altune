@@ -36,16 +36,16 @@ func NewPostgresEventStore(pool *pgxpool.Pool, now clock.Func) *PostgresEventSto
 	return &PostgresEventStore{pool: pool, now: now}
 }
 
-const appendEventSQL = `INSERT INTO discovery_events
+const appendEventSQL = `INSERT INTO search_events
 		(user_id, event_type, query_norm, search_id, event_id, client_occurred_at, payload, occurred_at, correlation_id)
 	VALUES ($1, $2::text,
 		CASE WHEN $2::text = $9::text THEN (
 			CASE WHEN EXISTS (
-				SELECT 1 FROM discovery_search_history_cleared c
+				SELECT 1 FROM search_history_cleared c
 				WHERE c.user_id = $1 AND c.cleared_at > $8
 			) THEN NULL ELSE $3::text END
 		) ELSE (
-			SELECT sp.query_norm FROM discovery_events sp
+			SELECT sp.query_norm FROM search_events sp
 			WHERE sp.search_id = $4::uuid
 				AND sp.user_id = $1
 				AND sp.event_type = $9::text
@@ -114,7 +114,7 @@ func (r *PostgresEventStore) Append(ctx context.Context, event domain.Interactio
 }
 
 var zeroResultQueriesSQL = fmt.Sprintf(`SELECT query_norm, COUNT(*) AS cnt
-	FROM discovery_events
+	FROM search_events
 	WHERE event_type = $1
 		AND occurred_at >= $2
 		AND query_norm IS NOT NULL
@@ -135,7 +135,7 @@ func (r *PostgresEventStore) NoResultSearches(ctx context.Context, since time.Ti
 }
 
 var zeroResultTotalSQL = fmt.Sprintf(`SELECT COUNT(*)
-	FROM discovery_events
+	FROM search_events
 	WHERE event_type = $1
 		AND occurred_at >= $2
 		AND query_norm IS NOT NULL
@@ -154,15 +154,15 @@ func (r *PostgresEventStore) ZeroResultTotal(ctx context.Context, since time.Tim
 }
 
 var nonZeroNoClickQueriesSQL = fmt.Sprintf(`SELECT e.query_norm, COUNT(*) AS cnt
-	FROM discovery_events e
+	FROM search_events e
 	WHERE e.event_type = $1
 		AND e.occurred_at >= $2
 		AND e.query_norm IS NOT NULL
 		AND CASE WHEN jsonb_typeof(e.payload->'%[1]s') = 'boolean'
 			THEN NOT (e.payload->>'%[1]s')::boolean ELSE false END
 		AND NOT EXISTS (
-			SELECT 1 FROM discovery_events c
-			JOIN discovery_events s
+			SELECT 1 FROM search_events c
+			JOIN search_events s
 				ON s.search_id = c.search_id
 				AND s.user_id = c.user_id
 				AND s.event_type = $1
@@ -199,12 +199,12 @@ var satisfactionSignalsSQL = fmt.Sprintf(`SELECT sig, SUM(user_score)::float8 AS
 			- LEAST(COUNT(*) FILTER (WHERE ev.event_type = $6
 				AND CASE WHEN jsonb_typeof(ev.payload->'%[2]s') = 'number'
 					THEN (ev.payload->>'%[2]s')::numeric < $2 ELSE false END), $3) AS user_score
-		FROM discovery_events ev
+		FROM search_events ev
 		WHERE ev.occurred_at >= $1
 			AND ev.event_type IN ($5, $6, $7)
 			AND COALESCE(ev.payload->>'%[1]s', '') <> ''
 			AND EXISTS (
-				SELECT 1 FROM discovery_events sp
+				SELECT 1 FROM search_events sp
 				WHERE sp.user_id = ev.user_id
 					AND sp.event_type = $8
 					AND sp.occurred_at <= ev.occurred_at + interval '1 minute'
@@ -242,17 +242,17 @@ func (r *PostgresEventStore) SatisfactionSignals(ctx context.Context, since time
 }
 
 const abandonedSearchesSQL = `SELECT sp.query_norm, COUNT(*) AS cnt
-	FROM discovery_events sp
+	FROM search_events sp
 	WHERE sp.event_type = $3
 		AND sp.occurred_at >= $1
 		AND sp.query_norm IS NOT NULL
 		AND NOT EXISTS (
-			SELECT 1 FROM discovery_events c
+			SELECT 1 FROM search_events c
 			WHERE c.event_type = $4
 				AND c.search_id = sp.search_id
 		)
 		AND EXISTS (
-			SELECT 1 FROM discovery_events nxt
+			SELECT 1 FROM search_events nxt
 			WHERE nxt.event_type = $3
 				AND nxt.user_id = sp.user_id
 				AND NOT starts_with(nxt.query_norm, sp.query_norm)
@@ -277,7 +277,7 @@ func (r *PostgresEventStore) AbandonedSearches(ctx context.Context, since time.T
 }
 
 const eraseEventsOfDeletedIdentitiesSQL = `
-	DELETE FROM discovery_events e
+	DELETE FROM search_events e
 	WHERE EXISTS (SELECT 1 FROM auth_user_ids)
 	  AND e.user_id <> $1
 	  AND NOT EXISTS (SELECT 1 FROM auth_user_ids u WHERE u.id = e.user_id)`
@@ -288,7 +288,7 @@ func (r *PostgresEventStore) EraseRowsOfDeletedIdentities(ctx context.Context) (
 }
 
 const eraseEventSearchTextOfUserSQL = `
-	UPDATE discovery_events
+	UPDATE search_events
 	SET query_norm = NULL
 	WHERE user_id = $1 AND query_norm IS NOT NULL`
 

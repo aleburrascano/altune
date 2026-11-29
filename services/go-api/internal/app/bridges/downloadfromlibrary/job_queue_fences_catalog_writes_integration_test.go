@@ -35,7 +35,7 @@ func insertTrack(t *testing.T, pool *pgxpool.Pool, status, audioRef string, avai
 		t.Fatalf("insert %s track: %v", status, err)
 	}
 	if _, err := pool.Exec(context.Background(),
-		`INSERT INTO acquisition_jobs (track_id, available_at) VALUES ($1, $2)
+		`INSERT INTO download_jobs (track_id, available_at) VALUES ($1, $2)
 		 ON CONFLICT (track_id) DO UPDATE SET available_at = EXCLUDED.available_at`, track.ID.UUID(), availableAt); err != nil {
 		t.Fatalf("schedule job: %v", err)
 	}
@@ -63,7 +63,7 @@ func insertReadyTrack(t *testing.T, pool *pgxpool.Pool) trackRow {
 func expireLease(t *testing.T, pool *pgxpool.Pool, trackID ids.TrackId) {
 	t.Helper()
 	if _, err := pool.Exec(context.Background(),
-		`UPDATE acquisition_jobs SET lease_until = now() - interval '1 second' WHERE track_id = $1`, trackID.UUID()); err != nil {
+		`UPDATE download_jobs SET lease_until = now() - interval '1 second' WHERE track_id = $1`, trackID.UUID()); err != nil {
 		t.Fatalf("expire lease: %v", err)
 	}
 }
@@ -455,7 +455,7 @@ func TestPostgresJobQueue_ARefusedTrackMarkedFailedByTheCatalogIsNotClaimed(t *t
 func jobRowExists(t *testing.T, pool *pgxpool.Pool, id ids.TrackId) bool {
 	t.Helper()
 	var n int
-	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM acquisition_jobs WHERE track_id = $1`, id.UUID()).Scan(&n); err != nil {
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM download_jobs WHERE track_id = $1`, id.UUID()).Scan(&n); err != nil {
 		t.Fatalf("count job rows: %v", err)
 	}
 	return n == 1
@@ -509,7 +509,7 @@ func TestPostgresJobQueue_ClaimWhoseStatusFlipFailsReleasesTheJob(t *testing.T) 
 		t.Fatalf("Claim with a failing status flip = %v, want the flip error", err)
 	}
 	var leased bool
-	if err := pool.QueryRow(ctx, `SELECT lease_until IS NOT NULL FROM acquisition_jobs WHERE track_id = $1`, snap.ID.UUID()).Scan(&leased); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT lease_until IS NOT NULL FROM download_jobs WHERE track_id = $1`, snap.ID.UUID()).Scan(&leased); err != nil {
 		t.Fatalf("read lease: %v", err)
 	}
 	if leased {
@@ -517,7 +517,7 @@ func TestPostgresJobQueue_ClaimWhoseStatusFlipFailsReleasesTheJob(t *testing.T) 
 	}
 
 	requeuer.fail.Store(false)
-	if _, err := pool.Exec(ctx, `UPDATE acquisition_jobs SET available_at = now() - interval '1 second' WHERE track_id = $1`, snap.ID.UUID()); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE download_jobs SET available_at = now() - interval '1 second' WHERE track_id = $1`, snap.ID.UUID()); err != nil {
 		t.Fatalf("make the job due: %v", err)
 	}
 	job, err := queue.Claim(ctx, time.Minute)

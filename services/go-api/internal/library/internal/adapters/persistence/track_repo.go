@@ -28,7 +28,7 @@ var (
 )
 
 func fenceColumn(alias string) string {
-	return "COALESCE((SELECT j.attempts FROM acquisition_jobs j WHERE j.track_id = " + alias + ".id), 0)"
+	return "COALESCE((SELECT j.attempts FROM download_jobs j WHERE j.track_id = " + alias + ".id), 0)"
 }
 
 func prefixColumns(columns, prefix string) string {
@@ -311,7 +311,7 @@ func (r *PostgresTrackRepository) update(ctx context.Context, track *domain.Trac
 
 const (
 	lockTrackForFenceSQL = `SELECT 1 FROM tracks WHERE id = $1 AND user_id = $2 FOR NO KEY UPDATE`
-	readJobFenceSQL      = `SELECT attempts FROM acquisition_jobs WHERE track_id = $1 FOR SHARE`
+	readJobFenceSQL      = `SELECT attempts FROM download_jobs WHERE track_id = $1 FOR SHARE`
 )
 
 func checkFence(ctx context.Context, q rowQuerier, track *domain.Track, fence int) error {

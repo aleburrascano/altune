@@ -44,7 +44,7 @@ func insertUpgradableTrack(t *testing.T, pool *pgxpool.Pool, spec readyTrackSpec
 	}
 	if state != nil {
 		if _, err := pool.Exec(context.Background(),
-			`INSERT INTO acquisition_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)
+			`INSERT INTO download_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)
 			 ON CONFLICT (track_id) DO UPDATE SET evidence = EXCLUDED.evidence`, id.UUID(), state); err != nil {
 			t.Fatalf("insert upgrade state: %v", err)
 		}
@@ -259,7 +259,7 @@ func TestPostgresUpgradeStore_ATrackGivenUpOnWaitsForTheNextGeneration(t *testin
 	}
 	var reason string
 	if err := pool.QueryRow(context.Background(),
-		`SELECT evidence->>'best_available_reason' FROM acquisition_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&reason); err != nil {
+		`SELECT evidence->>'best_available_reason' FROM download_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&reason); err != nil {
 		t.Fatalf("read reason: %v", err)
 	}
 	if reason != "the extended mix exists only on a promo channel" {
@@ -328,7 +328,7 @@ func TestPostgresUpgradeStore_NoteAttemptCountsTriesAndRemembersTheRejectedSourc
 	}
 	var keys []string
 	var grade string
-	if err := pool.QueryRow(ctx, `SELECT s.rejected_source_keys, t.acquisition_evidence->>'grade' FROM tracks t JOIN acquisition_upgrade_state s ON s.track_id = t.id WHERE t.id = $1`, id.UUID()).Scan(&keys, &grade); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT s.rejected_source_keys, t.acquisition_evidence->>'grade' FROM tracks t JOIN download_upgrade_state s ON s.track_id = t.id WHERE t.id = $1`, id.UUID()).Scan(&keys, &grade); err != nil {
 		t.Fatalf("read track: %v", err)
 	}
 	if !slices.Equal(keys, []string{"youtube:aaa", "youtube:bbb"}) {
@@ -354,7 +354,7 @@ func TestPostgresUpgradeStore_RejectedSourceKeysKeepTheNewestTwentyFive(t *testi
 	}
 
 	var keys []string
-	if err := pool.QueryRow(context.Background(), `SELECT rejected_source_keys FROM acquisition_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&keys); err != nil {
+	if err := pool.QueryRow(context.Background(), `SELECT rejected_source_keys FROM download_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&keys); err != nil {
 		t.Fatalf("read keys: %v", err)
 	}
 	if len(keys) != 25 || keys[0] != "youtube:02" || keys[24] != "youtube:26" {
@@ -521,7 +521,7 @@ func TestPostgresUpgradeStore_ABookkeepingWriteForATrackThatIsGoneChangesNothing
 		t.Errorf("GiveUp for a missing track = %v, want nil as before", err)
 	}
 	var rows int
-	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM acquisition_upgrade_state WHERE track_id = $1`, gone.UUID()).Scan(&rows); err != nil || rows != 0 {
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM download_upgrade_state WHERE track_id = $1`, gone.UUID()).Scan(&rows); err != nil || rows != 0 {
 		t.Errorf("state rows = %d, %v, want none", rows, err)
 	}
 }
@@ -591,7 +591,7 @@ func TestPostgresUpgradeStore_SettleAcquisitionRefusesAStaleFenceAndWritesNothin
 	ctx := context.Background()
 
 	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: `{"grade":"C"}`, sourceURL: sourceURL("fence")})
-	if _, err := pool.Exec(ctx, `INSERT INTO acquisition_jobs (track_id, attempts) VALUES ($1, 5) ON CONFLICT (track_id) DO UPDATE SET attempts = EXCLUDED.attempts`, id.UUID()); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO download_jobs (track_id, attempts) VALUES ($1, 5) ON CONFLICT (track_id) DO UPDATE SET attempts = EXCLUDED.attempts`, id.UUID()); err != nil {
 		t.Fatalf("hold the job at attempt 5: %v", err)
 	}
 
@@ -661,12 +661,12 @@ func insertRow(t *testing.T, pool *pgxpool.Pool, row domain.UpgradeRow) sharedid
 	}
 	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE id = $1`, id.UUID()) })
 	if _, err := pool.Exec(ctx,
-		`INSERT INTO acquisition_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)`, id.UUID(), string(stateJSON)); err != nil {
+		`INSERT INTO download_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)`, id.UUID(), string(stateJSON)); err != nil {
 		t.Fatalf("insert upgrade state: %v", err)
 	}
 	if row.JobQueued {
 		if _, err := pool.Exec(ctx,
-			`INSERT INTO acquisition_jobs (track_id, job_kind, available_at) VALUES ($1, 'acquire', now())
+			`INSERT INTO download_jobs (track_id, job_kind, available_at) VALUES ($1, 'acquire', now())
 			 ON CONFLICT (track_id) DO UPDATE SET available_at = now()`, id.UUID()); err != nil {
 			t.Fatalf("insert queued job: %v", err)
 		}

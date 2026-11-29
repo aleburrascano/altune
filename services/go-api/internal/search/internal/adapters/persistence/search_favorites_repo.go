@@ -39,18 +39,18 @@ func (r *PostgresFavoritesRepository) Add(ctx context.Context, userId ids.UserId
 }
 
 const addFavoriteBelowCapSQL = `
-	INSERT INTO discovery_favorites (user_id, kind, entity_key, title, subtitle, image_url)
+	INSERT INTO search_favorites (user_id, kind, entity_key, title, subtitle, image_url)
 	SELECT $1::uuid, $2::text, $3::text, $4::text, $5::text, $6::text
-	WHERE (SELECT count(*) FROM discovery_favorites WHERE user_id = $1::uuid) < $7::int
+	WHERE (SELECT count(*) FROM search_favorites WHERE user_id = $1::uuid) < $7::int
 	   OR EXISTS (
-		SELECT 1 FROM discovery_favorites
+		SELECT 1 FROM search_favorites
 		WHERE user_id = $1::uuid AND kind = $2::text AND entity_key = $3::text)
 	ON CONFLICT (user_id, kind, entity_key) DO UPDATE
 	SET title = EXCLUDED.title, subtitle = EXCLUDED.subtitle, image_url = EXCLUDED.image_url`
 
 func (r *PostgresFavoritesRepository) Remove(ctx context.Context, userId ids.UserId, kind domain.ResultKind, key string) error {
 	_, err := r.pool.Exec(ctx,
-		`DELETE FROM discovery_favorites WHERE user_id = $1 AND kind = $2 AND entity_key = $3`,
+		`DELETE FROM search_favorites WHERE user_id = $1 AND kind = $2 AND entity_key = $3`,
 		userId.UUID(), kind.String(), key,
 	)
 	if err != nil {
@@ -60,7 +60,7 @@ func (r *PostgresFavoritesRepository) Remove(ctx context.Context, userId ids.Use
 }
 
 const eraseFavoritesOfDeletedIdentitiesSQL = `
-	DELETE FROM discovery_favorites f
+	DELETE FROM search_favorites f
 	WHERE EXISTS (SELECT 1 FROM auth_user_ids)
 	  AND f.user_id <> $1
 	  AND NOT EXISTS (SELECT 1 FROM auth_user_ids u WHERE u.id = f.user_id)`
@@ -73,7 +73,7 @@ func (r *PostgresFavoritesRepository) EraseRowsOfDeletedIdentities(ctx context.C
 func (r *PostgresFavoritesRepository) ListForUser(ctx context.Context, userId ids.UserId) ([]domain.Favorite, error) {
 	rows, err := r.pool.Query(ctx,
 		`SELECT kind, entity_key, title, subtitle, image_url, created_at
-		FROM discovery_favorites WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2`,
+		FROM search_favorites WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2`,
 		userId.UUID(), ports.MaxFavoritesPerUser,
 	)
 	if err != nil {

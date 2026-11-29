@@ -52,7 +52,7 @@ func insertUpgradableTrack(t *testing.T, pool *pgxpool.Pool, spec readyTrackSpec
 	}
 	if state != nil {
 		if _, err := pool.Exec(context.Background(),
-			`INSERT INTO acquisition_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)
+			`INSERT INTO download_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)
 			 ON CONFLICT (track_id) DO UPDATE SET evidence = EXCLUDED.evidence`, id.UUID(), state); err != nil {
 			t.Fatalf("insert upgrade state: %v", err)
 		}
@@ -91,7 +91,7 @@ func readEvidence(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) record
 			COALESCE((s.evidence->>'in_place_generation')::int, 0),
 			COALESCE((t.acquisition_evidence->>'user_upload_mismatch')::boolean, false),
 			COALESCE(t.acquisition_evidence->>'channel', '')
-		FROM tracks t LEFT JOIN acquisition_upgrade_state s ON s.track_id = t.id WHERE t.id = $1`, id.UUID()).
+		FROM tracks t LEFT JOIN download_upgrade_state s ON s.track_id = t.id WHERE t.id = $1`, id.UUID()).
 		Scan(&evidence.Grade, &evidence.Verdict, &evidence.Basis, &evidence.Score, &evidence.Generation, &evidence.Mismatch, &evidence.Channel)
 	if err != nil {
 		t.Fatalf("read evidence: %v", err)
@@ -176,7 +176,7 @@ func TestInPlaceRecorder_RecordInPlaceNeverLowersTheStoredGrade(t *testing.T) {
 		t.Fatalf("RecordInPlace A: %v", err)
 	}
 	var rate float64
-	if err := pool.QueryRow(ctx, `SELECT (evidence->>'in_place_bit_error_rate')::float8 FROM acquisition_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&rate); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT (evidence->>'in_place_bit_error_rate')::float8 FROM download_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&rate); err != nil {
 		t.Fatalf("read bit error rate: %v", err)
 	}
 	if got := readEvidence(t, pool, id); got.Grade != "A" || got.Verdict != "preview" || rate != 0.06 {

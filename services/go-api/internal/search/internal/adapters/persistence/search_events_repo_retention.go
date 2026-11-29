@@ -9,7 +9,7 @@ import (
 
 const discographyRetentionWindow = 400 * 24 * time.Hour
 
-const pruneEventsByTypeSQL = `DELETE FROM discovery_events
+const pruneEventsByTypeSQL = `DELETE FROM search_events
 	WHERE event_type = $1 AND occurred_at < $2`
 
 const aggregateEventRetention = 90 * 24 * time.Hour

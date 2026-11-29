@@ -79,8 +79,8 @@ test_unlisted_table_is_named() {
 
 test_stale_line_is_named() {
     migrate_fresh_database
-    sql fresh -c "DROP TABLE acquisition_outcomes"
-    check "a line with no table is named" "staging-sync.tables line names acquisition_outcomes, which no migration creates" "$(manifest_gaps)"
+    sql fresh -c "DROP TABLE download_outcomes"
+    check "a line with no table is named" "staging-sync.tables line names download_outcomes, which no migration creates" "$(manifest_gaps)"
 }
 
 [ -f "$MANIFEST" ] || { printf 'FAIL: %s not found\n' "$MANIFEST"; exit 1; }

@@ -30,7 +30,7 @@ func insertFailedTrack(t *testing.T, pool *pgxpool.Pool) *domain.TrackSnapshot {
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE id = $1`, track.ID.UUID())
 	})
-	if _, err := pool.Exec(context.Background(), `INSERT INTO acquisition_jobs (track_id) VALUES ($1) ON CONFLICT (track_id) DO NOTHING`, track.ID.UUID()); err != nil {
+	if _, err := pool.Exec(context.Background(), `INSERT INTO download_jobs (track_id) VALUES ($1) ON CONFLICT (track_id) DO NOTHING`, track.ID.UUID()); err != nil {
 		t.Fatalf("insert job row: %v", err)
 	}
 	return track
@@ -54,7 +54,7 @@ func (c contractPgxCooldowns) PassCooldown(t *testing.T, d time.Duration) {
 
 func passCooldown(t *testing.T, pool *pgxpool.Pool, d time.Duration) {
 	t.Helper()
-	if _, err := pool.Exec(context.Background(), `UPDATE acquisition_cooldowns SET admitted_at = admitted_at - make_interval(secs => $1)`, d.Seconds()); err != nil {
+	if _, err := pool.Exec(context.Background(), `UPDATE download_cooldowns SET admitted_at = admitted_at - make_interval(secs => $1)`, d.Seconds()); err != nil {
 		t.Fatalf("age the admissions by %v: %v", d, err)
 	}
 }

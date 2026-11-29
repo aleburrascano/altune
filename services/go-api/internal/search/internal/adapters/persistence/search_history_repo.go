@@ -39,15 +39,15 @@ func NewPostgresSearchHistoryRepository(pool *pgxpool.Pool) *PostgresSearchHisto
 	return &PostgresSearchHistoryRepository{pool: pool}
 }
 
-const insertHistoryUnlessResentSQL = `INSERT INTO discovery_search_history (id, user_id, query, query_norm, executed_at, result_clicked_signature)
+const insertHistoryUnlessResentSQL = `INSERT INTO search_history (id, user_id, query, query_norm, executed_at, result_clicked_signature)
 	SELECT $1, $2, $3, $4, $5, $6
 	WHERE NOT EXISTS (
-		SELECT 1 FROM discovery_search_history_cleared c
+		SELECT 1 FROM search_history_cleared c
 		WHERE c.user_id = $2 AND c.cleared_at > $5
 	)
 	AND NOT EXISTS (
 		SELECT 1 FROM (
-			SELECT h.query_norm, h.executed_at FROM discovery_search_history h
+			SELECT h.query_norm, h.executed_at FROM search_history h
 			WHERE h.user_id = $2
 			ORDER BY h.executed_at DESC, h.id DESC
 			LIMIT 1
@@ -68,10 +68,10 @@ func (r *PostgresSearchHistoryRepository) Insert(ctx context.Context, entry *dom
 
 func (r *PostgresSearchHistoryRepository) TrimToN(ctx context.Context, userId ids.UserId, n int) error {
 	_, err := r.pool.Exec(ctx,
-		`DELETE FROM discovery_search_history
+		`DELETE FROM search_history
 		WHERE user_id = $1
 		AND id NOT IN (
-			SELECT id FROM discovery_search_history
+			SELECT id FROM search_history
 			WHERE user_id = $1
 			ORDER BY executed_at DESC, id DESC
 			LIMIT $2
@@ -114,14 +114,14 @@ func execUnderLocks(ctx context.Context, pool *pgxpool.Pool, userId uuid.UUID, l
 	return nil
 }
 
-const stampHistoryClearedSQL = `INSERT INTO discovery_search_history_cleared (user_id, cleared_at)
+const stampHistoryClearedSQL = `INSERT INTO search_history_cleared (user_id, cleared_at)
 	VALUES ($1, clock_timestamp())
 	ON CONFLICT (user_id) DO UPDATE SET cleared_at = EXCLUDED.cleared_at`
 
 var eraseSearchTextOfUserSQL = []string{
 	lockSearchTextOfUserSQL,
 	stampHistoryClearedSQL,
-	`DELETE FROM discovery_search_history WHERE user_id = $1`,
+	`DELETE FROM search_history WHERE user_id = $1`,
 	eraseEventSearchTextOfUserSQL,
 }
 
@@ -141,7 +141,7 @@ func (r *PostgresSearchHistoryRepository) EraseSearchTextForUser(ctx context.Con
 }
 
 const eraseHistoryOfDeletedIdentitiesSQL = `
-	DELETE FROM discovery_search_history h
+	DELETE FROM search_history h
 	WHERE EXISTS (SELECT 1 FROM auth_user_ids)
 	  AND h.user_id <> $1
 	  AND NOT EXISTS (SELECT 1 FROM auth_user_ids u WHERE u.id = h.user_id)`
@@ -154,10 +154,10 @@ func (r *PostgresSearchHistoryRepository) EraseRowsOfDeletedIdentities(ctx conte
 func (r *PostgresSearchHistoryRepository) ListDistinctRecent(ctx context.Context, userId ids.UserId, limit int) ([]*domain.SearchHistoryEntry, error) {
 	rows, err := r.pool.Query(ctx,
 		`SELECT h.id, h.user_id, h.query, h.query_norm, h.executed_at, h.result_clicked_signature
-		FROM discovery_search_history h
+		FROM search_history h
 		INNER JOIN (
 			SELECT query_norm, MAX(executed_at) AS max_executed_at
-			FROM discovery_search_history
+			FROM search_history
 			WHERE user_id = $1
 			GROUP BY query_norm
 			ORDER BY MAX(executed_at) DESC

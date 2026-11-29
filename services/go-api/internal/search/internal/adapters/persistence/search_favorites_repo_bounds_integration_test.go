@@ -19,7 +19,7 @@ func favoritesRepoForUser(t *testing.T) (*pgxpool.Pool, *persistence.PostgresFav
 	pool := dbtest.Pool(t)
 	userId := ids.NewUserId(uuid.New())
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM discovery_favorites WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(context.Background(), `DELETE FROM search_favorites WHERE user_id = $1`, userId.UUID())
 	})
 	return pool, persistence.NewPostgresFavoritesRepository(pool), userId
 }
@@ -27,7 +27,7 @@ func favoritesRepoForUser(t *testing.T) (*pgxpool.Pool, *persistence.PostgresFav
 func seedFavorites(t *testing.T, pool *pgxpool.Pool, userId ids.UserId, count int) {
 	t.Helper()
 	_, err := pool.Exec(context.Background(),
-		`INSERT INTO discovery_favorites (user_id, kind, entity_key, title)
+		`INSERT INTO search_favorites (user_id, kind, entity_key, title)
 		SELECT $1, 'album', 'seed|' || n, 'seed ' || n FROM generate_series(1, $2::int) AS n`,
 		userId.UUID(), count,
 	)
@@ -40,7 +40,7 @@ func countFavorites(t *testing.T, pool *pgxpool.Pool, userId ids.UserId) int {
 	t.Helper()
 	var n int
 	if err := pool.QueryRow(context.Background(),
-		`SELECT count(*) FROM discovery_favorites WHERE user_id = $1`, userId.UUID()).Scan(&n); err != nil {
+		`SELECT count(*) FROM search_favorites WHERE user_id = $1`, userId.UUID()).Scan(&n); err != nil {
 		t.Fatalf("count favorites: %v", err)
 	}
 	return n
@@ -85,7 +85,7 @@ func TestPostgresFavoritesRepo_AddUpdatesAnExistingRowAtTheCap(t *testing.T) {
 	}
 	var imageURL string
 	if err := pool.QueryRow(ctx,
-		`SELECT image_url FROM discovery_favorites WHERE user_id = $1 AND entity_key = $2`,
+		`SELECT image_url FROM search_favorites WHERE user_id = $1 AND entity_key = $2`,
 		userId.UUID(), fav.Key).Scan(&imageURL); err != nil {
 		t.Fatalf("read back: %v", err)
 	}
@@ -127,7 +127,7 @@ func TestPostgresFavoritesRepo_ListForUserSkipsAKindItDoesNotKnowAndKeepsNewestF
 	if got, err := repo.ListForUser(ctx, userId); err != nil || got == nil || len(got) != 0 {
 		t.Fatalf("ListForUser with no favorites = %#v, %v; want an empty, non-nil list", got, err)
 	}
-	if _, err := pool.Exec(ctx, `INSERT INTO discovery_favorites (user_id, kind, entity_key, title, created_at) VALUES
+	if _, err := pool.Exec(ctx, `INSERT INTO search_favorites (user_id, kind, entity_key, title, created_at) VALUES
 		($1, 'album', 'a', 'A', now()),
 		($1, 'bogus', 'b', 'B', now() - interval '1 minute'),
 		($1, 'artist', 'c', 'C', now() - interval '2 minute')`, userId.UUID()); err != nil {

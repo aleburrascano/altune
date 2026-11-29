@@ -40,9 +40,9 @@ func adoptStoredOwners(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	if _, err := pool.Exec(context.Background(), `
 		INSERT INTO auth.users (id)
-		SELECT user_id FROM discovery_search_history
-		UNION SELECT user_id FROM discovery_favorites
-		UNION SELECT user_id FROM discovery_events
+		SELECT user_id FROM search_history
+		UNION SELECT user_id FROM search_favorites
+		UNION SELECT user_id FROM search_events
 		ON CONFLICT DO NOTHING`); err != nil {
 		t.Fatalf("adopt stored owners: %v", err)
 	}
@@ -67,9 +67,9 @@ type storedRowsOf struct {
 func countStoredRows(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) storedRowsOf {
 	t.Helper()
 	return storedRowsOf{
-		history:   countSeededRows(t, pool, `SELECT COUNT(*) FROM discovery_search_history WHERE user_id = $1 AND query_norm = $2`, owner),
-		favorites: countSeededRows(t, pool, `SELECT COUNT(*) FROM discovery_favorites WHERE user_id = $1 AND entity_key = $2`, owner),
-		events:    countSeededRows(t, pool, `SELECT COUNT(*) FROM discovery_events WHERE user_id = $1 AND query_norm = $2`, owner),
+		history:   countSeededRows(t, pool, `SELECT COUNT(*) FROM search_history WHERE user_id = $1 AND query_norm = $2`, owner),
+		favorites: countSeededRows(t, pool, `SELECT COUNT(*) FROM search_favorites WHERE user_id = $1 AND entity_key = $2`, owner),
+		events:    countSeededRows(t, pool, `SELECT COUNT(*) FROM search_events WHERE user_id = $1 AND query_norm = $2`, owner),
 	}
 }
 
@@ -131,9 +131,9 @@ func seedEveryDiscoveryTableFor(t *testing.T, pool *pgxpool.Pool, owner ids.User
 func deleteStoredRowsOf(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) {
 	t.Helper()
 	for _, deleteSQL := range []string{
-		`DELETE FROM discovery_search_history WHERE user_id = $1 AND query_norm = $2`,
-		`DELETE FROM discovery_favorites WHERE user_id = $1 AND entity_key = $2`,
-		`DELETE FROM discovery_events WHERE user_id = $1 AND query_norm = $2`,
+		`DELETE FROM search_history WHERE user_id = $1 AND query_norm = $2`,
+		`DELETE FROM search_favorites WHERE user_id = $1 AND entity_key = $2`,
+		`DELETE FROM search_events WHERE user_id = $1 AND query_norm = $2`,
 	} {
 		if _, err := pool.Exec(context.Background(), deleteSQL, owner.UUID(), seededQuery); err != nil {
 			t.Fatalf("clean up rows of %s: %v", owner.UUID(), err)

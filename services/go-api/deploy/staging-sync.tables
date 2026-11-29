@@ -1,21 +1,21 @@
 tracks user
 playlists user
-discovery_search_history user
-discovery_search_history_cleared user
+search_history user
+search_history_cleared user
 playback_queue_state user
-discovery_events user
+search_events user
 client_events user
 featured_artists user
-discovery_favorites user
+search_favorites user
 playlist_tracks child playlists playlist_id
 track_featured_artists child tracks track_id
-acquisition_cooldowns child tracks track_id
-acquisition_rejections child tracks track_id
+download_cooldowns child tracks track_id
+download_rejections child tracks track_id
 entity_identity global
 orphaned_audio reset
-acquisition_jobs skip queue rows belong to the tier that runs them; a synced track gets its row at its next enqueue
-acquisition_upgrade_state skip upgrade bookkeeping starts fresh on staging; a synced track gets its row at its first upgrade step
-acquisition_outcomes skip staging-local telemetry, bigserial id
+download_jobs skip queue rows belong to the tier that runs them; a synced track gets its row at its next enqueue
+download_upgrade_state skip upgrade bookkeeping starts fresh on staging; a synced track gets its row at its first upgrade step
+download_outcomes skip staging-local telemetry, bigserial id
 schema_migrations skip owned by the migration runner
 unreleased_artists skip derived from Genius and tracker sheets, staging rebuilds it on visit
 unreleased_songs skip derived from Genius and tracker sheets, staging rebuilds it on visit

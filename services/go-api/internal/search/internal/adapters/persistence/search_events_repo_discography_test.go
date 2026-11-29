@@ -120,7 +120,7 @@ func claimDiscographyObservations(t *testing.T, pool *pgxpool.Pool) {
 	dbtest.ExclusiveDiscographyObservations(t, pool)
 	clearDiscographyObserved := func() {
 		_, _ = pool.Exec(context.Background(),
-			`DELETE FROM discovery_events WHERE event_type = 'discography_observed'`)
+			`DELETE FROM search_events WHERE event_type = 'discography_observed'`)
 	}
 	clearDiscographyObserved()
 	t.Cleanup(clearDiscographyObserved)
@@ -152,7 +152,7 @@ func TestPostgresEventStore_SuspectRate_WindowedRealOpens(t *testing.T) {
 func clearSystemNonDiscographyEvents(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	_, _ = pool.Exec(context.Background(),
-		`DELETE FROM discovery_events WHERE user_id = $1 AND event_type IN ('search_performed', 'play')`,
+		`DELETE FROM search_events WHERE user_id = $1 AND event_type IN ('search_performed', 'play')`,
 		ids.SystemUserId())
 }
 
@@ -162,7 +162,7 @@ func TestPostgresEventStore_SuspectRate_EvalRunLeavesNoSystemEvents(t *testing.T
 
 	var left int
 	if err := pool.QueryRow(context.Background(),
-		`SELECT count(*) FROM discovery_events WHERE user_id = $1 AND event_type IN ('search_performed', 'play')`,
+		`SELECT count(*) FROM search_events WHERE user_id = $1 AND event_type IN ('search_performed', 'play')`,
 		ids.SystemUserId()).Scan(&left); err != nil {
 		t.Fatalf("count leftovers: %v", err)
 	}
@@ -247,7 +247,7 @@ func sameOrder(a, b []string) bool {
 func remainingDiscographyRefs(t *testing.T, pool *pgxpool.Pool) map[string]bool {
 	t.Helper()
 	rows, err := pool.Query(context.Background(),
-		`SELECT payload->>'artist_ref' FROM discovery_events WHERE event_type = 'discography_observed'`)
+		`SELECT payload->>'artist_ref' FROM search_events WHERE event_type = 'discography_observed'`)
 	if err != nil {
 		t.Fatalf("list remaining rows: %v", err)
 	}
