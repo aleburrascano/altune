@@ -1,4 +1,4 @@
-import type { PinnedStatus } from '@shared/offline';
+import type { PinnedStatus } from '@features/library/core/offlineTypes';
 
 type PinnedStatusDisplay = {
   a11ySuffix: string;

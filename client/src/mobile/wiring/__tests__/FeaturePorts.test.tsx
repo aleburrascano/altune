@@ -18,6 +18,7 @@ import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryP
 import { SettingsScreen } from '@features/settings';
 import { createMemorySettingsPort } from '@testing/fakes/settings/inMemorySettingsPort';
 import { signInTestUser } from '@testing/signInTestUser';
+import { testOffline } from '@testing/fakes/offline/testOffline';
 import { retryOptionsWithJitter } from '@testing/retryOptions';
 import { createPlaybackWrapper, idlePlayback } from '@testing/queryHarness';
 import { FeaturePorts, httpFeaturePorts, type FeaturePortSet } from '@/mobile';
@@ -44,7 +45,7 @@ function providing(ports: FeaturePortSet) {
   const searchState = createSearchStateStore(() => () => undefined);
   return function Wrapper({ children }: PropsWithChildren) {
     return (
-      <FeaturePorts ports={ports} searchState={searchState}>
+      <FeaturePorts ports={ports} searchState={searchState} offline={testOffline}>
         {children}
       </FeaturePorts>
     );

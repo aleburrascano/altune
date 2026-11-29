@@ -25,6 +25,7 @@ export type {
   ServerEventsClientFactory,
 } from '@shared/events/shell/startServerEvents';
 export { applyServerEvent } from '@shared/events/shell/applyServerEvent';
+export type { EventEffects } from '@shared/events/core/serverEventTypes';
 export type { EventCache } from '@shared/events/core/eventCache';
 export type { ParsedBlock, ServerEvent } from '@shared/events/core/sseFrames';
 export { SERVER_EVENT_TYPES, isServerEventType } from '@shared/events/core/serverEventTypes';

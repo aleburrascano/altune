@@ -6,7 +6,7 @@ import type * as RenderTesting from '@testing-library/react-native/pure';
 
 import type * as AuthDoor from '@shared/auth';
 import { asTrackId } from '@shared/catalog';
-import type * as OfflineDoor from '@shared/offline';
+import type { Offline } from '@features/offline';
 import { scriptedAuth } from '@testing/scriptedAuth';
 
 const { __http } = require('@testing/doubles/fetch.js');
@@ -23,7 +23,7 @@ describe('pinned downloads across a killed sign-out', () => {
     query: typeof ReactQuery;
     testing: typeof RenderTesting;
     auth: typeof AuthDoor;
-    pinned: typeof OfflineDoor;
+    pinned: Offline;
   };
 
   const USER_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -45,15 +45,26 @@ describe('pinned downloads across a killed sign-out', () => {
     } as unknown as Session;
   }
 
+  function createOfflineOver(): Offline {
+    const { createOffline, httpOfflinePort } = require('@features/offline');
+    const { onIdentityChange, onSignOut } = require('@shared/session');
+    return createOffline({
+      port: httpOfflinePort,
+      now: () => performance.now(),
+      random: () => Math.random(),
+      onSignOut,
+      onIdentityChange,
+    });
+  }
+
   function bootApp(): App {
     const app: App = {
       react: require('react'),
       query: require('@tanstack/react-query'),
       testing: require('@testing-library/react-native/pure'),
       auth: require('@shared/auth'),
-      pinned: require('@shared/offline'),
+      pinned: createOfflineOver(),
     };
-    app.pinned.provideOfflinePort(require('@testing/apiClientPorts').apiClientOfflinePort);
     return app;
   }
 

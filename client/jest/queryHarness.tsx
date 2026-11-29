@@ -14,6 +14,7 @@ import type { DetailPort } from '@features/detail';
 import type { RecordingDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
 import { createSearchStateStore } from '@features/discovery';
 import { FeaturePorts, httpFeaturePorts, type FeaturePortSet } from '@/mobile';
+import { testOffline } from '@testing/fakes/offline/testOffline';
 import { detailPlaylistSheet } from '@testing/fakes/playlists/testPlaylists';
 
 interface WrapperProps {
@@ -48,7 +49,7 @@ export function createWrapper(client: QueryClient, ports: FeaturePortSet = httpF
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return (
       <QueryClientProvider client={client}>
-        <FeaturePorts ports={ports} searchState={searchState}>
+        <FeaturePorts ports={ports} searchState={searchState} offline={testOffline}>
           {children}
         </FeaturePorts>
       </QueryClientProvider>

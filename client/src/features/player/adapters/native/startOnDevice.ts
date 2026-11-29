@@ -3,10 +3,11 @@ import { registerPlaybackService } from '@features/player/adapters/native/regist
 import { createStartPlaybackService } from '@features/player/adapters/native/startPlaybackService';
 import { playsThroughTrackPlayer } from '@features/player/core/playsThroughTrackPlayer';
 import type { PlayerStores } from '@features/player/core/playerStores';
+import type { PinnedAudio } from '@features/player/ports/ports';
 
-export function startPlaybackService(stores: PlayerStores): void {
+export function startPlaybackService(stores: PlayerStores, pinned: PinnedAudio): void {
   createStartPlaybackService({
-    port: playbackHttp,
+    port: { ...playbackHttp, ...pinned },
     stores,
     playsThroughTrackPlayer,
     registerPlaybackService,

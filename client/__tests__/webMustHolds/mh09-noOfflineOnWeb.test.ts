@@ -2,7 +2,8 @@ import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
-import { OfflineReconcileBridge, usePinnedStore } from '@shared/offline';
+import { OfflineReconcileBridge } from '@features/offline';
+import { testOffline } from '@testing/fakes/offline/testOffline';
 import { transientRetryOptions } from '@shared/query';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
 import { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
@@ -17,6 +18,18 @@ const INDEX_URI = 'file:///document/offline/pinned.json';
 const hangingOfflinePort = {
   fetchAudioUrls: () => new Promise<never>(() => undefined),
 };
+
+function freshOffline() {
+  const { createOffline } = require('@features/offline');
+  const { onIdentityChange, onSignOut } = require('@shared/session');
+  return createOffline({
+    port: hangingOfflinePort,
+    now: () => 0,
+    random: () => 0.5,
+    onSignOut,
+    onIdentityChange,
+  });
+}
 
 function loadFresh<T>(load: () => T): T {
   let loaded!: T;
@@ -38,8 +51,7 @@ describe('mh09: the pinned-store machinery never starts on web', () => {
         INDEX_URI,
         JSON.stringify({ old: { trackId: 'old', status: 'failed' } }),
       );
-      const { usePinnedStore } = require('@shared/offline');
-      require('@shared/offline').provideOfflinePort(hangingOfflinePort);
+      const { usePinnedStore } = freshOffline();
       const loaded = { ...usePinnedStore.getState().entries };
       usePinnedStore.getState().pin(asTrackId('t1'));
       return { loaded, afterPin: usePinnedStore.getState().entries.t1?.status };
@@ -57,9 +69,9 @@ describe('mh09: the pinned-store machinery never starts on web', () => {
 describe('mh09: an identity change never claims pinned downloads on web', () => {
   function ownerAfterSignIn(): string | null {
     return loadFresh(() => {
-      require('@shared/offline');
+      freshOffline();
       require('@shared/session').notifyIdentityChange('user-a');
-      return require('@shared/offline').readOwner();
+      return require('@testing/fakes/offline/pinnedOwner').readPinnedOwner();
     });
   }
 
@@ -71,9 +83,10 @@ describe('mh09: an identity change never claims pinned downloads on web', () => 
 describe('mh09: an acquisition completing never restarts a stale pin on web', () => {
   function statusAfterCompletion(): string | undefined {
     return loadFresh(() => {
-      const { usePinnedStore } = require('@shared/offline');
+      const offline = freshOffline();
+      const { usePinnedStore } = offline;
       const { applyServerEvent } = require('@shared/events/shell/applyServerEvent');
-      require('@shared/offline').provideOfflinePort(hangingOfflinePort);
+      const { eventEffects: freshEffects } = require('@/mobile/wiring/bridges/eventsToOffline');
       const { QueryClient } = require('@tanstack/react-query');
       usePinnedStore.setState({
         entries: { t1: { trackId: asTrackId('t1'), status: 'ready', uri: 'file:///stale.mp3' } },
@@ -83,11 +96,15 @@ describe('mh09: an acquisition completing never restarts a stale pin on web', ()
       const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
       });
-      applyServerEvent(queryClient, {
-        id: '1',
-        type: 'track_acquisition_completed',
-        data: { track_id: 't1', audio_ref: 'ref-1' },
-      });
+      applyServerEvent(
+        queryClient,
+        {
+          id: '1',
+          type: 'track_acquisition_completed',
+          data: { track_id: 't1', audio_ref: 'ref-1' },
+        },
+        freshEffects(offline),
+      );
       return usePinnedStore.getState().entries.t1?.status;
     });
   }
@@ -98,6 +115,8 @@ describe('mh09: an acquisition completing never restarts a stale pin on web', ()
 });
 
 describe('mh09: the reconcile bridge does nothing on web', () => {
+  const { usePinnedStore } = testOffline;
+
   function ConnectedBridge() {
     const reconcile = usePinnedStore((state) => state.reconcile);
     return React.createElement(OfflineReconcileBridge, { reconcile });
@@ -129,7 +148,7 @@ describe('mh09: the settings screen omits the offline downloads card on web', ()
         { client },
         React.createElement(
           FeaturePorts,
-          { ports: httpFeaturePorts },
+          { ports: httpFeaturePorts, offline: testOffline },
           React.createElement(SettingsScreen, { retryOptions: transientRetryOptions }),
         ),
       ),

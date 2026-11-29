@@ -2,7 +2,6 @@ import {
   addTracksToPlaylist,
   createPlaylist,
   deletePlaylist,
-  fetchAudioUrls,
   getPlaylist,
   getPlaylists,
   removeTracksFromPlaylist,
@@ -10,7 +9,6 @@ import {
   retryAcquisition,
 } from '@shared/apiClient';
 import type { AcquisitionPort } from '@shared/acquisition';
-import type { OfflinePort } from '@shared/offline';
 import type { PlaylistsPort } from '@features/playlists';
 
 export const apiClientAcquisitionPort: AcquisitionPort = {
@@ -25,8 +23,4 @@ export const apiClientPlaylistsPort: PlaylistsPort = {
   deletePlaylist: (...args) => deletePlaylist(...args),
   addTracksToPlaylist: (...args) => addTracksToPlaylist(...args),
   removeTracksFromPlaylist: (...args) => removeTracksFromPlaylist(...args),
-};
-
-export const apiClientOfflinePort: OfflinePort = {
-  fetchAudioUrls: (...args) => fetchAudioUrls(...args),
 };

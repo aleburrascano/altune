@@ -1,13 +1,20 @@
 import { Platform } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render as baseRender, screen } from '@testing-library/react-native';
+import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
 import { asTrackId } from '@shared/catalog';
 import type { TrackResponse } from '@shared/catalog';
-import { usePinnedStore, type PinnedEntry } from '@shared/offline';
+import { testOffline, type PinnedEntry } from '@testing/fakes/offline/testOffline';
 import { trackResponseFactory } from '@testing/factories';
 
 import { LibraryRow } from '@features/library/view/LibraryRow';
 import { setPlatformOS } from '@testing/setPlatformOS';
 import { WINDOW_WIDTH, setWindowWidth } from '@features/library/__tests__/setWindowWidth';
+
+function render(...[ui, options]: Parameters<typeof baseRender>): ReturnType<typeof baseRender> {
+  return baseRender(ui, { wrapper: HttpLibraryPorts, ...options });
+}
+
+const { usePinnedStore } = testOffline;
 
 beforeEach(() => {
   setWindowWidth(WINDOW_WIDTH.phone);

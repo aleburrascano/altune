@@ -7,6 +7,7 @@ import {
   startServerEvents,
   useScreenViews,
   type AppForeground,
+  type EventEffects,
   type ServerEvent,
   type StreamIO,
 } from '@shared/events';
@@ -14,6 +15,8 @@ import { isAppActive, subscribeAppState } from '@shared/lifecycle';
 import { warn } from '@shared/log';
 import { useRouteSegments } from '@shared/navigation';
 import { recordEvent } from '@shared/telemetry';
+import { useOffline } from '@features/offline';
+import { eventEffects } from '@/mobile/wiring/bridges/eventsToOffline';
 
 async function getAccessToken(): Promise<string | null> {
   const { data: stored } = await withinAuthDeadline(
@@ -40,19 +43,21 @@ function createSSEClient(
 
 const foreground: AppForeground = { isActive: isAppActive, subscribe: subscribeAppState };
 
-function startAppServerEvents(cache: QueryClient): () => void {
+function startAppServerEvents(cache: QueryClient, effects: EventEffects): () => void {
   return startServerEvents({
     cache,
     createClient: createSSEClient,
     getToken: getAccessToken,
     foreground,
     warn,
+    effects,
   });
 }
 
 export function ServerEventsBridge(): null {
   const queryClient = useQueryClient();
-  useEffect(() => startAppServerEvents(queryClient), [queryClient]);
+  const offline = useOffline();
+  useEffect(() => startAppServerEvents(queryClient, eventEffects(offline)), [queryClient, offline]);
   return null;
 }
 

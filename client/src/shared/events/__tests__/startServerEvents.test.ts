@@ -2,11 +2,13 @@ import { QueryClient } from '@tanstack/react-query';
 
 import {
   startServerEvents,
+  type EventEffects,
   type AppForeground,
   type ServerEvent,
   type ServerEventsClientFactory,
 } from '@shared/events';
 import { runSignOutCleanups } from '@shared/session';
+import { noEventEffects } from '@testing/fakes/events/noEventEffects';
 import { playlistKeys } from '@shared/query';
 
 const EVENTS_ENDPOINT = /\/v1\/events$/;
@@ -55,9 +57,11 @@ let running: (() => void) | null = null;
 function start({
   cache = new QueryClient(),
   getToken = async () => 'token-1',
+  effects = noEventEffects,
 }: {
   cache?: QueryClient;
   getToken?: () => Promise<string | null>;
+  effects?: EventEffects;
 } = {}): Started {
   const clients: FakeClient[] = [];
   const warnings: [string, unknown][] = [];
@@ -81,6 +85,7 @@ function start({
     getToken,
     foreground,
     warn: (message, detail) => warnings.push([message, detail]),
+    effects,
   });
   running = stop;
   function client(index: number): FakeClient {
@@ -102,6 +107,19 @@ afterEach(() => {
 });
 
 describe('startServerEvents', () => {
+  it('hands the effects it was given to the handler of a completed acquisition', () => {
+    const audioReplaced = jest.fn();
+    const { client } = start({ effects: { audioReplaced } });
+
+    client(0).onEvent({
+      id: '1',
+      type: 'track_acquisition_completed',
+      data: { track_id: 't1', audio_ref: 'ref-1' },
+    });
+
+    expect(audioReplaced).toHaveBeenCalledWith('t1');
+  });
+
   it('connects a single client to the events endpoint', () => {
     const { clients, client } = start();
 

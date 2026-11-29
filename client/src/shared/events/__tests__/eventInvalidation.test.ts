@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 
+import { noEventEffects } from '@testing/fakes/events/noEventEffects';
 import { libraryKeys, playlistKeys } from '@shared/query';
 import {
   applyServerEvent,
@@ -16,7 +17,7 @@ function serverEvent(type: string, data: ServerEvent['data'] = {}): ServerEvent 
 
 function invalidatedBy(event: ServerEvent): unknown[] {
   const cache = recordingCache(new QueryClient());
-  applyServerEvent(cache, event);
+  applyServerEvent(cache, event, noEventEffects);
   return cache.invalidated;
 }
 

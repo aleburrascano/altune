@@ -6,4 +6,5 @@ export { SidebarPlaylists } from '@features/library/view/SidebarPlaylists';
 export { LibraryProvider } from '@features/library/view/LibraryProvider';
 export { httpLibraryPort } from '@features/library/adapters/http/libraryHttp';
 export type { LibraryPlaylists } from '@features/library/view/LibraryProvider';
+export type { LibraryOfflineSlot } from '@features/library/core/offlineTypes';
 export type { LibraryPort } from '@features/library/ports/ports';

@@ -1,7 +1,14 @@
-import { act, renderHook } from '@testing-library/react-native';
+import {
+  act,
+  renderHook as baseRenderHook,
+  type RenderHookOptions,
+  type RenderHookResult,
+} from '@testing-library/react-native';
+import { QueryClient } from '@tanstack/react-query';
+import { makeWrapper } from '@testing/makeWrapper';
 import * as FileSystem from 'expo-file-system';
 
-import { pinnedBytes, usePinnedStore, type PinnedEntry } from '@shared/offline';
+import { testOffline, type PinnedEntry } from '@testing/fakes/offline/testOffline';
 import { useDownloadStats, useRemoveDownloads } from '@features/settings/view/useDownloads';
 import { downloadStats } from '@features/settings/core/downloadStatsModel';
 import {
@@ -10,6 +17,17 @@ import {
 } from '@features/settings/core/dangerZoneActions';
 import { asTrackId } from '@shared/catalog';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
+
+const settingsWrapper = makeWrapper(new QueryClient());
+
+function renderHook<Result, Props>(
+  callback: (props: Props) => Result,
+  options?: RenderHookOptions<Props>,
+): RenderHookResult<Result, Props> {
+  return baseRenderHook(callback, { wrapper: settingsWrapper, ...options });
+}
+
+const { pinnedBytes, usePinnedStore } = testOffline;
 
 const { __fs } = FileSystem as unknown as {
   __fs: {

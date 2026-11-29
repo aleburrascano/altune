@@ -1,3 +1,4 @@
+import type { TrackId } from '@shared/catalog';
 import type { EventCache } from '@shared/events/core/eventCache';
 import type { ServerEvent } from '@shared/events/core/sseFrames';
 
@@ -26,6 +27,10 @@ const KNOWN = new Set<string>(SERVER_EVENT_TYPES);
 
 export function isServerEventType(value: string): value is ServerEventType {
   return KNOWN.has(value);
+}
+
+export interface EventEffects {
+  audioReplaced: (trackId: TrackId) => void;
 }
 
 export type ServerEventHandler = (cache: EventCache, event: ServerEvent) => void;

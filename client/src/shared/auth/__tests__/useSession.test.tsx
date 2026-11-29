@@ -4,7 +4,8 @@ import { renderHook, act } from '@testing-library/react-native';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import * as FileSystem from 'expo-file-system';
 
-import { asTrackId, readyEntry, usePinnedStore } from '@shared/offline';
+import { asTrackId } from '@shared/catalog';
+import { testOffline, readyEntry } from '@testing/fakes/offline/testOffline';
 
 import { authClientOver } from '@testing/fakeAuthClient';
 import { captureWarnings } from '@testing/fakes/log/inMemoryLogger';
@@ -17,6 +18,8 @@ import {
   markSessionExpired,
   stampCredentials,
 } from '@shared/auth';
+
+const { usePinnedStore } = testOffline;
 
 const { __fs } = FileSystem as unknown as {
   __fs: { seedFile(uri: string, contents: string): void; allFiles(): Record<string, string> };

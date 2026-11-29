@@ -1,22 +1,26 @@
 import type { EventCache } from '@shared/events/core/eventCache';
 import {
+  type EventEffects,
   type ServerEventHandlers,
   isServerEventType,
   type ServerEventType,
 } from '@shared/events/core/serverEventTypes';
 import type { ServerEvent } from '@shared/events/core/sseFrames';
-import { ACQUISITION_HANDLERS } from '@shared/events/shell/acquisitionEvents';
+import { acquisitionHandlers } from '@shared/events/shell/acquisitionEvents';
 import { PLAYLIST_HANDLERS } from '@shared/events/shell/playlistEvents';
 import { RESYNC_HANDLERS } from '@shared/events/shell/resyncEvents';
 
-const HANDLERS: ServerEventHandlers<ServerEventType> = {
-  ...RESYNC_HANDLERS,
-  ...ACQUISITION_HANDLERS,
-  ...PLAYLIST_HANDLERS,
-};
-
-export function applyServerEvent(cache: EventCache, event: ServerEvent): boolean {
+export function applyServerEvent(
+  cache: EventCache,
+  event: ServerEvent,
+  effects: EventEffects,
+): boolean {
   if (!isServerEventType(event.type)) return false;
-  HANDLERS[event.type](cache, event);
+  const handlers: ServerEventHandlers<ServerEventType> = {
+    ...RESYNC_HANDLERS,
+    ...acquisitionHandlers(effects),
+    ...PLAYLIST_HANDLERS,
+  };
+  handlers[event.type](cache, event);
   return true;
 }

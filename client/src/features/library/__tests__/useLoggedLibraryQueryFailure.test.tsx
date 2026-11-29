@@ -11,6 +11,7 @@ import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryP
 import type { LibraryPort } from '@features/library/ports/ports';
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
 import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
 const playlistsPort = createMemoryPlaylistsPort();
 const SECRET = 'daft punk discovery bootleg';
@@ -26,7 +27,7 @@ function wrapperFor(port: LibraryPort) {
     return (
       <QueryClientProvider client={client}>
         <PlaylistsProvider port={playlistsPort}>
-          <LibraryProvider playlists={libraryPlaylists} port={port}>
+          <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
             {children}
           </LibraryProvider>
         </PlaylistsProvider>

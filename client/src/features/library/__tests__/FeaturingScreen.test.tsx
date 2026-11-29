@@ -26,6 +26,7 @@ import { idlePlayback } from '@testing/queryHarness';
 import { apiClientAcquisitionPort } from '@testing/apiClientPorts';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -72,7 +73,7 @@ function wrapper({ children }: { children: ReactNode }) {
     <QueryClientProvider client={client}>
       <PlaybackContext.Provider value={idlePlayback}>
         <AcquisitionPortProvider port={apiClientAcquisitionPort}>
-          <LibraryProvider playlists={libraryPlaylists} port={port}>
+          <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
             {children}
           </LibraryProvider>
         </AcquisitionPortProvider>

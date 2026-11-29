@@ -4,6 +4,7 @@ import { apiClientAcquisitionPort, apiClientPlaylistsPort } from '@testing/apiCl
 import { httpLibraryPort } from '@features/library/adapters/http/libraryHttp';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
 type HttpLibraryPortsProps = { children: ReactNode };
 
@@ -11,7 +12,11 @@ export function HttpLibraryPorts({ children }: HttpLibraryPortsProps): ReactElem
   return (
     <AcquisitionPortProvider port={apiClientAcquisitionPort}>
       <PlaylistsProvider port={apiClientPlaylistsPort}>
-        <LibraryProvider playlists={libraryPlaylists} port={httpLibraryPort}>
+        <LibraryProvider
+          playlists={libraryPlaylists}
+          offline={libraryPinned}
+          port={httpLibraryPort}
+        >
           {children}
         </LibraryProvider>
       </PlaylistsProvider>

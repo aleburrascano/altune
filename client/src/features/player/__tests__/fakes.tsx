@@ -90,6 +90,7 @@ export function createMemoryPlaybackPort(seed: MemoryPlaybackSeed = {}): Playbac
 
   return {
     audioStreamUrl: (trackId) => `${MEMORY_API_BASE}/v1/tracks/${trackId}/audio`,
+    pinnedUri: () => undefined,
     audioRequestHeaders: async () => ({}),
     recoverAudio: async (trackId) => {
       await Promise.resolve();

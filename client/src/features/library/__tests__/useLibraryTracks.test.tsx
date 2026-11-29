@@ -17,6 +17,7 @@ import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryP
 import { track as seededTrack } from '@features/library/__tests__/trackMutationFixtures';
 import type { LibraryPort } from '@features/library/ports/ports';
 import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
 const SERVICE_UNAVAILABLE = 503;
 const MAX_PENDING_POLLS = 10;
@@ -49,7 +50,7 @@ let port: LibraryPort;
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
-      <LibraryProvider playlists={libraryPlaylists} port={port}>
+      <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
         {children}
       </LibraryProvider>
     </QueryClientProvider>

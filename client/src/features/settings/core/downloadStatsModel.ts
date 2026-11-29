@@ -1,5 +1,5 @@
-import { formatBytes } from '@shared/offline';
-import type { PinnedEntry } from '@shared/offline';
+import type { DownloadEntry } from '@features/settings/core/downloadsStore';
+import { formatBytes } from '@features/settings/core/formatBytes';
 import { countLabel } from '@shared/ui';
 
 export type DownloadUsage = 'none' | 'leftover' | 'tracks';
@@ -35,7 +35,7 @@ function usageLabelFor(usage: DownloadUsage, count: number): string {
   }
 }
 
-function readyCount(entries: Record<string, PinnedEntry>): number {
+function readyCount(entries: Record<string, DownloadEntry>): number {
   return Object.values(entries).filter((e) => e.status === 'ready').length;
 }
 
@@ -49,7 +49,10 @@ function usageFields(usage: DownloadUsage, count: number, size: string): UsageFi
   };
 }
 
-export function downloadStats(entries: Record<string, PinnedEntry>, bytes: number): DownloadStats {
+export function downloadStats(
+  entries: Record<string, DownloadEntry>,
+  bytes: number,
+): DownloadStats {
   const downloadCount = readyCount(entries);
   const downloadSize = formatBytes(bytes);
   const usage = downloadUsage(downloadCount, bytes);

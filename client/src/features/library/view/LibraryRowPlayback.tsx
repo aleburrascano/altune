@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Tappable, formatDuration, Row, Text, spacing, useTheme, Artwork } from '@shared/ui';
-import type { PinnedStatus } from '@shared/offline';
+import type { PinnedStatus } from '@features/library/core/offlineTypes';
 import type { MenuAnchor } from '@shared/ui';
 import {
   LibraryRowMoreButton,

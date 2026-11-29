@@ -12,6 +12,7 @@ import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
+import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -51,7 +52,12 @@ let queryClient: QueryClient;
 const libraryPort = createMemoryLibraryPort();
 
 function wrapper({ children }: WrapperProps) {
-  const libraryProps = { port: libraryPort, playlists: libraryPlaylists, children };
+  const libraryProps = {
+    port: libraryPort,
+    playlists: libraryPlaylists,
+    offline: libraryPinned,
+    children,
+  };
   const portProps = {
     port: apiClientPlaylistsPort,
     children: createElement(LibraryProvider, libraryProps),

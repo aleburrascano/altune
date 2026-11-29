@@ -1,8 +1,22 @@
-import { renderHook } from '@testing-library/react-native';
+import {
+  renderHook as baseRenderHook,
+  type RenderHookOptions,
+  type RenderHookResult,
+} from '@testing-library/react-native';
+import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
 import { asTrackId } from '@shared/catalog';
-import { usePinnedStore } from '@shared/offline';
+import { testOffline } from '@testing/fakes/offline/testOffline';
 
 import { useLibraryOffline, usePinnedStatus } from '@features/library/view/useLibraryOffline';
+
+function renderHook<Result, Props>(
+  callback: (props: Props) => Result,
+  options?: RenderHookOptions<Props>,
+): RenderHookResult<Result, Props> {
+  return baseRenderHook(callback, { wrapper: HttpLibraryPorts, ...options });
+}
+
+const { usePinnedStore } = testOffline;
 
 describe('useLibraryOffline on web — offline downloads do not exist here', () => {
   it('reports offline downloads unsupported on web', () => {

@@ -15,13 +15,15 @@ import {
   type RecordingDialogs,
 } from '@features/library/__tests__/recordingDialogs';
 import type { TrackResponse } from '@shared/catalog';
-import { usePinnedStore } from '@shared/offline';
+import { testOffline, libraryPinned } from '@testing/fakes/offline/testOffline';
 import { trackResponseFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/signInTestUser';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+
+const { usePinnedStore } = testOffline;
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -42,7 +44,7 @@ function libraryPortAround(dialogs: RecordingDialogs, children: ReactNode) {
     confirmDestructive: dialogs.confirmDestructive,
   });
   return (
-    <LibraryProvider playlists={libraryPlaylists} port={port}>
+    <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
       {children}
     </LibraryProvider>
   );

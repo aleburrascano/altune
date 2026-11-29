@@ -1,9 +1,11 @@
 import { asTrackId } from '@shared/catalog';
 import type { TrackResponse } from '@shared/catalog';
-import { usePinnedStore, type PinnedEntry } from '@shared/offline';
+import { testOffline, type PinnedEntry } from '@testing/fakes/offline/testOffline';
 import { trackResponseFactory } from '@testing/factories';
 
 import { buildTrackMenuItems } from '@features/library/view/trackMenuItems';
+
+const { usePinnedStore } = testOffline;
 
 function readyPin(trackId: string): PinnedEntry {
   return {

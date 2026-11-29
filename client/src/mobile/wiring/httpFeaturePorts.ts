@@ -1,6 +1,5 @@
-import { fetchAudioUrls, retryAcquisition } from '@shared/apiClient';
+import { retryAcquisition } from '@shared/apiClient';
 import type { AcquisitionPort } from '@shared/acquisition';
-import type { OfflinePort } from '@shared/offline';
 import { httpDetailPort, type DetailPort } from '@features/detail';
 import {
   httpDiscoverPort,
@@ -35,8 +34,4 @@ export const httpFeaturePorts: FeaturePortSet = {
   playlists: httpPlaylistsPort,
   searchHistory: httpSearchHistoryPort,
   settings: httpSettingsPort,
-};
-
-export const httpOfflinePort: OfflinePort = {
-  fetchAudioUrls: (...args) => fetchAudioUrls(...args),
 };
