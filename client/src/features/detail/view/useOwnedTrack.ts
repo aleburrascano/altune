@@ -1,12 +1,6 @@
-import type { TrackId } from '@shared/catalog';
-import {
-  trackIdentityKey,
-  trackIdForIdentityAtCallTime,
-  trackStatusAtCallTime,
-  useTrackIdForIdentity,
-  useTrackStatus,
-  type TrackStatus,
-} from '@shared/acquisition';
+import { trackIdentityKey, type TrackId, type TrackStatus } from '@shared/catalog';
+import type { DetailAcquisition } from '@features/detail/core/acquisitionSlot';
+import { useDetailAcquisition } from '@features/detail/view/DetailProvider';
 
 import { ownedFromTrackInfo, ownedTrack, type OwnedTrack } from '@features/detail/core/ownedTrack';
 import type { TrackExtras } from '@features/detail/core/trackExtras';
@@ -46,18 +40,20 @@ export function useResolvedOwnedTrack(
   stamped: OwnedTrack | null,
   identity?: TrackIdentity,
 ): OwnedTrack | null {
-  const linkedId = useTrackIdForIdentity(identityKeyOf(identity));
+  const acquisition = useDetailAcquisition();
+  const linkedId = acquisition.useTrackIdForIdentity(identityKeyOf(identity));
   const trackId = stamped?.trackId ?? linkedId ?? null;
-  const live = useTrackStatus(trackId);
+  const live = acquisition.useTrackStatus(trackId);
   return ownedFromLiveStatus(stamped, trackId, live);
 }
 
 export function resolveOwnedTrackAtActionTime(
+  acquisition: DetailAcquisition,
   stamped: OwnedTrack | null,
   identity?: TrackIdentity,
 ): OwnedTrack | null {
-  const linkedId = trackIdForIdentityAtCallTime(identityKeyOf(identity));
+  const linkedId = acquisition.trackIdAtCallTime(identityKeyOf(identity));
   const trackId = stamped?.trackId ?? linkedId ?? null;
-  const live = trackStatusAtCallTime(trackId);
+  const live = acquisition.statusAtCallTime(trackId);
   return ownedFromLiveStatus(stamped, trackId, live);
 }

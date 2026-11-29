@@ -1,5 +1,3 @@
-import type { DownloadPhase } from '@shared/acquisition';
-import { phaseLabel } from '@shared/acquisition';
 import type { PinnedStatus } from '@features/library/core/offlineTypes';
 
 import { pinnedStatusDisplay } from '@features/library/core/pinnedStatusDisplay';
@@ -29,10 +27,10 @@ export function libraryRowAccessibilityLabel({
 }
 
 export function acquisitionProgressLabel(
-  phase: DownloadPhase | undefined,
+  phaseLabel: string | undefined,
   status: AcquisitionStatus,
 ): string | null {
-  if (phase != null && phase !== 'failed') return phaseLabel(phase);
+  if (phaseLabel !== undefined) return phaseLabel;
   if (isPending(status)) return 'Pending';
   return null;
 }

@@ -1,3 +1,4 @@
+import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
@@ -78,7 +79,12 @@ function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <PlaylistsProvider port={playlistsPort}>
-        <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
+        <LibraryProvider
+          acquisition={testLibraryAcquisition}
+          playlists={libraryPlaylists}
+          offline={libraryPinned}
+          port={port}
+        >
           {children}
         </LibraryProvider>
       </PlaylistsProvider>
@@ -106,7 +112,12 @@ warmUpFirstRender(async () => {
   render(
     <QueryClientProvider client={warmUpClient}>
       <PlaylistsProvider port={playlistsPort}>
-        <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={warmUpPort}>
+        <LibraryProvider
+          acquisition={testLibraryAcquisition}
+          playlists={libraryPlaylists}
+          offline={libraryPinned}
+          port={warmUpPort}
+        >
           <WarmUpPlaylistsScreen />
         </LibraryProvider>
       </PlaylistsProvider>

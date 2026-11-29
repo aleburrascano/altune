@@ -1,3 +1,4 @@
+import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   fireEvent,
@@ -40,7 +41,12 @@ describe('useAlbumsView', () => {
     const port = spiedPort({});
     render(
       <QueryClientProvider client={client}>
-        <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
+        <LibraryProvider
+          acquisition={testLibraryAcquisition}
+          playlists={libraryPlaylists}
+          offline={libraryPinned}
+          port={port}
+        >
           <WarmUpAlbumsScreen />
         </LibraryProvider>
       </QueryClientProvider>,
@@ -85,7 +91,12 @@ describe('useAlbumsView', () => {
     function wrapper({ children }: { children: ReactNode }) {
       return (
         <QueryClientProvider client={client}>
-          <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
+          <LibraryProvider
+            acquisition={testLibraryAcquisition}
+            playlists={libraryPlaylists}
+            offline={libraryPinned}
+            port={port}
+          >
             {children}
           </LibraryProvider>
         </QueryClientProvider>
@@ -158,7 +169,12 @@ describe('useAlbumsView', () => {
     function wrapper({ children }: { children: ReactNode }) {
       return (
         <QueryClientProvider client={client}>
-          <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
+          <LibraryProvider
+            acquisition={testLibraryAcquisition}
+            playlists={libraryPlaylists}
+            offline={libraryPinned}
+            port={port}
+          >
             {children}
           </LibraryProvider>
         </QueryClientProvider>
@@ -233,7 +249,12 @@ describe('useArtistsView', () => {
     const port = spiedPort({});
     render(
       <QueryClientProvider client={client}>
-        <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
+        <LibraryProvider
+          acquisition={testLibraryAcquisition}
+          playlists={libraryPlaylists}
+          offline={libraryPinned}
+          port={port}
+        >
           <WarmUpArtistsScreen />
         </LibraryProvider>
       </QueryClientProvider>,
@@ -276,7 +297,12 @@ describe('useArtistsView', () => {
     function wrapper({ children }: { children: ReactNode }) {
       return (
         <QueryClientProvider client={client}>
-          <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
+          <LibraryProvider
+            acquisition={testLibraryAcquisition}
+            playlists={libraryPlaylists}
+            offline={libraryPinned}
+            port={port}
+          >
             {children}
           </LibraryProvider>
         </QueryClientProvider>
@@ -335,7 +361,12 @@ describe('useArtistsView', () => {
     function wrapper({ children }: { children: ReactNode }) {
       return (
         <QueryClientProvider client={client}>
-          <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
+          <LibraryProvider
+            acquisition={testLibraryAcquisition}
+            playlists={libraryPlaylists}
+            offline={libraryPinned}
+            port={port}
+          >
             {children}
           </LibraryProvider>
         </QueryClientProvider>

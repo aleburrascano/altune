@@ -6,14 +6,8 @@ import {
   getPlaylists,
   removeTracksFromPlaylist,
   renamePlaylist,
-  retryAcquisition,
 } from '@shared/apiClient';
-import type { AcquisitionPort } from '@shared/acquisition';
 import type { PlaylistsPort } from '@features/playlists';
-
-export const apiClientAcquisitionPort: AcquisitionPort = {
-  retryAcquisition: (...args) => retryAcquisition(...args),
-};
 
 export const apiClientPlaylistsPort: PlaylistsPort = {
   getPlaylists: (...args) => getPlaylists(...args),

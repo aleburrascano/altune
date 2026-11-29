@@ -110,15 +110,16 @@ function scanFireAndForgetCallSites(files: string[]): CallSite[] {
 }
 
 const LABEL_CRITICAL_TYPES = new Set(['library_add', 'wrong_album']);
+const CRITICAL_QUEUE_TYPES = new Set([...LABEL_CRITICAL_TYPES, 'acquisition_ui']);
 
 describe('two-tier reliability: label-critical event types go through enqueueCritical, never the fire-and-forget hook', () => {
   const featureAndAppFiles = [...listSourceFiles(FEATURES_DIR), ...listSourceFiles(APP_DIR)];
 
-  it('every enqueueCritical call site sends only library_add or wrong_album', () => {
+  it('every enqueueCritical call site sends only library_add, wrong_album or acquisition_ui', () => {
     const sites = scanEnqueueCriticalCallSites(featureAndAppFiles);
     expect(sites.length).toBeGreaterThan(0);
 
-    const offenders = sites.flatMap((s) => s.types.filter((t) => !LABEL_CRITICAL_TYPES.has(t)));
+    const offenders = sites.flatMap((s) => s.types.filter((t) => !CRITICAL_QUEUE_TYPES.has(t)));
     expect(offenders).toEqual([]);
   });
 

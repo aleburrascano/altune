@@ -19,6 +19,7 @@ import LibraryLayout from '@/app/(tabs)/library/_layout';
 import SettingsLayout from '@/app/(tabs)/settings/_layout';
 import PlayerLayout from '@/app/player/_layout';
 import { setPlatformOS } from '@testing/setPlatformOS';
+import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 
 const { __http } = require('@testing/doubles/fetch.js');
@@ -81,7 +82,7 @@ afterEach(() => {
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
-      <FeaturePorts ports={httpFeaturePorts} offline={testOffline}>
+      <FeaturePorts ports={httpFeaturePorts} offline={testOffline} acquisition={testAcquisition}>
         <PlaybackContext.Provider value={PLAYING}>{children}</PlaybackContext.Provider>
       </FeaturePorts>
     </QueryClientProvider>
@@ -91,7 +92,7 @@ function wrapper({ children }: { children: ReactNode }) {
 function idleWrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
-      <FeaturePorts ports={httpFeaturePorts} offline={testOffline}>
+      <FeaturePorts ports={httpFeaturePorts} offline={testOffline} acquisition={testAcquisition}>
         <PlaybackContext.Provider value={IDLE}>{children}</PlaybackContext.Provider>
       </FeaturePorts>
     </QueryClientProvider>
@@ -429,7 +430,11 @@ describe('app chrome: the web keyboard shortcuts bridge mounts once at the root'
       initialUrl,
       wrapper: ({ children }: { children: ReactNode }) => (
         <QueryClientProvider client={client}>
-          <FeaturePorts ports={httpFeaturePorts} offline={testOffline}>
+          <FeaturePorts
+            ports={httpFeaturePorts}
+            offline={testOffline}
+            acquisition={testAcquisition}
+          >
             <PlaybackContext.Provider value={playback}>{children}</PlaybackContext.Provider>
           </FeaturePorts>
         </QueryClientProvider>

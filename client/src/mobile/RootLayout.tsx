@@ -50,6 +50,7 @@ import {
   SleepTimerBridge,
   startPlaybackService,
 } from '@features/player';
+import { createAcquisition } from '@features/acquisition';
 import {
   OfflineReconcileBridge,
   createOffline,
@@ -68,6 +69,7 @@ import {
 import { AppChrome } from '@/mobile/frame/AppChrome';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
 import { PlayerNavigationBridge } from '@/mobile/wiring/PlayerNavigationBridge';
+import { playerAudioReplacements } from '@/mobile/wiring/bridges/playerToAcquisition';
 import { playerPinnedAudio } from '@/mobile/wiring/bridges/playerToOffline';
 import { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
 import { PlaybackShortcuts, SystemNavigationBar } from '@/mobile/frame/platformExtras';
@@ -92,6 +94,7 @@ installAuthClient(
   ),
 );
 
+const acquisition = createAcquisition({ onSignOut });
 const offline = createOffline({
   port: httpOfflinePort,
   now: () => performance.now(),
@@ -116,7 +119,11 @@ function artworkPlaceholderUri(): string {
 }
 
 installArtworkPlaceholder(artworkPlaceholderUri);
-startPlaybackService(playerStores, playerPinnedAudio(offline));
+startPlaybackService(
+  playerStores,
+  playerPinnedAudio(offline),
+  playerAudioReplacements(acquisition),
+);
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -204,7 +211,12 @@ export default function RootLayout() {
           intents={authIntents}
           health={signInHealth}
         >
-          <FeaturePorts ports={httpFeaturePorts} searchState={searchState} offline={offline}>
+          <FeaturePorts
+            ports={httpFeaturePorts}
+            searchState={searchState}
+            offline={offline}
+            acquisition={acquisition}
+          >
             <TapFeedbackProvider feedback={tapFeedback}>
               <ThemeProvider>
                 <SafeAreaProvider>

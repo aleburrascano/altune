@@ -1,7 +1,6 @@
 import * as FileSystem from 'expo-file-system';
 import TrackPlayer, { Event, type RemoteDuckEvent } from 'react-native-track-player';
 
-import { _resetAudioCacheInvalidatorsForTest, invalidateAudioCaches } from '@shared/acquisition';
 import { asTrackId, type TrackId } from '@shared/catalog';
 import { useQueueStore, trackKey, type PlaybackTrack } from '@shared/playback';
 import { notifyIdentityChange } from '@shared/session';
@@ -12,6 +11,8 @@ import {
   createPlaybackService,
 } from '@features/player/adapters/native/playbackService';
 import {
+  audioReplacements,
+  createAudioReplacements,
   playbackService,
   createMemoryPlaybackPort,
   testStores,
@@ -63,7 +64,6 @@ describe('the audio cache invalidator the service registers', () => {
   }
 
   beforeEach(async () => {
-    _resetAudioCacheInvalidatorsForTest();
     await playbackService();
   });
 
@@ -73,7 +73,7 @@ describe('the audio cache invalidator the service registers', () => {
       __fs.seedFile(`${CACHE_DIR_URI}/t1.v2.mp3`, 'b');
       __fs.seedFile(`${CACHE_DIR_URI}/t2.v1.mp3`, 'c');
 
-      invalidateAudioCaches(asTrackId('t1'));
+      audioReplacements.replaced(asTrackId('t1'));
 
       expect(cachedNames()).toEqual(['t2.v1.mp3']);
     });
@@ -81,7 +81,7 @@ describe('the audio cache invalidator the service registers', () => {
     it('leaves the cache untouched for an id the brand rejects', () => {
       __fs.seedFile(`${CACHE_DIR_URI}/t1.v1.mp3`, 'a');
 
-      invalidateAudioCaches('../../t1' as TrackId);
+      audioReplacements.replaced('../../t1' as TrackId);
 
       expect(cachedNames()).toEqual(['t1.v1.mp3']);
     });
@@ -648,7 +648,7 @@ describe('the widget snapshot publisher the service starts at boot', () => {
       reloadWidget: () => undefined,
     };
     notifyIdentityChange('user-1');
-    await createPlaybackService({ widget })();
+    await createPlaybackService({ widget, audioReplaced: createAudioReplacements() })();
 
     useQueueStore
       .getState()

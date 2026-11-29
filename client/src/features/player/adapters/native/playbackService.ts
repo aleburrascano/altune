@@ -13,7 +13,6 @@ import {
   trackKey,
   type PlaybackTrack,
 } from '@shared/playback';
-import { registerAudioCacheInvalidator } from '@shared/acquisition';
 import { parseTrackId } from '@shared/catalog';
 import { playbackPort } from '@features/player/core/playerRuntime';
 import { primeSignedInUser } from '@shared/auth';
@@ -36,7 +35,7 @@ import {
 } from '@features/player/adapters/native/playStartTiming';
 import { startWidgetCommands } from '@features/player/adapters/native/widgetCommands';
 import { createWidgetSnapshotPublisher } from '@features/player/adapters/native/widgetSnapshot';
-import type { WidgetBridge } from '@features/player/ports/ports';
+import type { AudioReplacements, WidgetBridge } from '@features/player/ports/ports';
 import { withNativeQueue } from '@features/player/adapters/native/nativeQueueLock';
 import { shouldApplyActiveIndex } from '@features/player/adapters/native/nativeSyncGuard';
 import { activeNativeTrackId } from '@features/player/adapters/native/nativeTrack';
@@ -195,14 +194,18 @@ function evictCachedIfParsable(trackId: string): void {
 
 interface PlaybackServiceDeps {
   widget: WidgetBridge;
+  audioReplaced: AudioReplacements;
 }
 
 export function createPlaybackService(deps: PlaybackServiceDeps): () => Promise<void> {
-  return () => bootPlaybackService(createWidgetSnapshotPublisher(deps.widget));
+  return () => bootPlaybackService(createWidgetSnapshotPublisher(deps.widget), deps.audioReplaced);
 }
 
-async function bootPlaybackService(startSnapshotPublisher: () => () => void): Promise<void> {
-  registerAudioCacheInvalidator(evictCachedIfParsable);
+async function bootPlaybackService(
+  startSnapshotPublisher: () => () => void,
+  audioReplaced: AudioReplacements,
+): Promise<void> {
+  audioReplaced.subscribe(evictCachedIfParsable);
   void primeSignedInUser();
   startWidgetCommands({ playPrevious: playPreviousRemotely });
   startSnapshotPublisher();

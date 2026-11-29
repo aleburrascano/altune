@@ -2,14 +2,19 @@ import type { PropsWithChildren, ReactElement } from 'react';
 
 import { HEALTH_BATCH } from '@shared/telemetry';
 import { ApiError } from '@shared/failure';
-import type { TrackResponse } from '@shared/catalog';
+import type { TrackId, TrackResponse } from '@shared/catalog';
 
 import type { Lyrics, ResolvedAudio } from '@features/player/core/media';
 import { installPlayerStores } from '@features/player/core/playerRuntime';
 import { createPlayerStores, type PlayerStores } from '@features/player/core/playerStores';
 import type { SavedQueue } from '@features/player/core/savedQueue';
 import { trackPlayerPlayback } from '@features/player/adapters/native/trackPlayerPlayback';
-import type { NativePlayback, PlaybackPort, PlayerNavigation } from '@features/player/ports/ports';
+import type {
+  AudioReplacements,
+  NativePlayback,
+  PlaybackPort,
+  PlayerNavigation,
+} from '@features/player/ports/ports';
 import { PlayerProvider } from '@features/player/view/PlayerProvider';
 import { createPlaybackService } from '@features/player/adapters/native/playbackService';
 import { altuneWidgetBridge } from '@features/player/adapters/native/altuneWidgetBridge';
@@ -65,7 +70,29 @@ export function playerContext(
 
 export const withNativePlayback = playerContext();
 
-export const playbackService = createPlaybackService({ widget: altuneWidgetBridge });
+export interface RecordingAudioReplacements extends AudioReplacements {
+  replaced: (trackId: TrackId) => void;
+}
+
+export function createAudioReplacements(): RecordingAudioReplacements {
+  const listeners = new Set<(trackId: TrackId) => void>();
+  return {
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    replaced: (trackId) => listeners.forEach((listener) => listener(trackId)),
+  };
+}
+
+export const audioReplacements = createAudioReplacements();
+
+export const playbackService = createPlaybackService({
+  widget: altuneWidgetBridge,
+  audioReplaced: audioReplacements,
+});
 
 const MAX_ALL_TRACKS = 10_000;
 const NOT_FOUND_STATUS = 404;

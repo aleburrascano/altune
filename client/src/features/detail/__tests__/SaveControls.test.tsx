@@ -1,3 +1,6 @@
+import { TestDetailProvider } from '@testing/fakes/detail/TestDetailProvider';
+import { trackIdentityKey } from '@shared/catalog';
+import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import React from 'react';
 import { Text, StyleSheet } from 'react-native';
 
@@ -8,12 +11,6 @@ import {
   type TrackId,
   type DiscoveryResult,
 } from '@shared/catalog';
-import {
-  linkTrackIdentity,
-  patchTrackStatus,
-  trackIdentityKey,
-  useTrackStatusStore,
-} from '@shared/acquisition';
 import type { OwnedTrack } from '@features/detail/core/ownedTrack';
 import { SaveAllPill, TrackSaveControl, TrackSavePill } from '@features/detail/view/SaveControls';
 import { createAppTelemetry, followSignedInUser, installTelemetry } from '@shared/telemetry';
@@ -198,11 +195,11 @@ describe('TrackSaveControl', () => {
   beforeEach(async () => {
     await signInTestUser();
     __http.replyAll({ status: 204 });
-    useTrackStatusStore.getState().reset();
+    testAcquisition.trackStatus.getState().reset();
   });
 
   afterEach(() => {
-    useTrackStatusStore.getState().reset();
+    testAcquisition.trackStatus.getState().reset();
   });
 
   describe('TrackSaveControl propagation', () => {
@@ -359,8 +356,12 @@ describe('TrackSaveControl', () => {
     }
 
     it("shows the row's own stamped status, not a foreign identity link, and matches the detail-row rule", () => {
-      linkTrackIdentity(trackIdentityKey(OWNED_TITLE, OWNED_ARTIST), FOREIGN_ID);
-      patchTrackStatus(FOREIGN_ID, { acquisitionStatus: 'pending', failureMessage: null });
+      testAcquisition.trackStatus
+        .getState()
+        .link(trackIdentityKey(OWNED_TITLE, OWNED_ARTIST), FOREIGN_ID);
+      testAcquisition.trackStatus
+        .getState()
+        .patch(FOREIGN_ID, { acquisitionStatus: 'pending', failureMessage: null });
 
       render(
         <>
@@ -373,6 +374,7 @@ describe('TrackSaveControl', () => {
           />
           <DetailRowProbe />
         </>,
+        { wrapper: TestDetailProvider },
       );
 
       expect(screen.getByLabelText(`${OWNED_TITLE} in library`)).toBeTruthy();
@@ -423,6 +425,7 @@ describe('TrackSaveControl', () => {
           artist={DIM_ARTIST}
           onPress={() => {}}
         />,
+        { wrapper: TestDetailProvider },
       );
 
       expect(opacityWhileHeld('dim-probe')).toBe(0.6);
@@ -437,6 +440,7 @@ describe('TrackSaveControl', () => {
           artist={DIM_ARTIST}
           onPress={() => {}}
         />,
+        { wrapper: TestDetailProvider },
       );
 
       expect(opacityWhileHeld('dim-probe')).toBeUndefined();
@@ -457,6 +461,7 @@ describe('TrackSaveControl', () => {
           artist={ROW_ARTIST}
           onPress={onPress}
         />,
+        { wrapper: TestDetailProvider },
       );
       fireEvent.press(screen.getByTestId('guard-row'), pressEvent);
       return onPress;
@@ -508,7 +513,7 @@ describe('TrackSaveControl', () => {
         failureMessage: 'boom',
         retryable: true,
       };
-      patchTrackStatus(trackId, failed);
+      testAcquisition.trackStatus.getState().patch(trackId, failed);
       const onPress = jest.fn();
       render(
         <TrackSaveControl
@@ -518,12 +523,15 @@ describe('TrackSaveControl', () => {
           artist={ARTIST}
           onPress={onPress}
         />,
+        { wrapper: TestDetailProvider },
       );
 
       fireEvent.press(screen.getByTestId('retry-row'), pressEvent);
       act(() => {
-        patchTrackStatus(trackId, { acquisitionStatus: 'pending', failureMessage: null });
-        patchTrackStatus(trackId, failed);
+        testAcquisition.trackStatus
+          .getState()
+          .patch(trackId, { acquisitionStatus: 'pending', failureMessage: null });
+        testAcquisition.trackStatus.getState().patch(trackId, failed);
       });
       fireEvent.press(screen.getByTestId('retry-row'), pressEvent);
 
@@ -635,15 +643,19 @@ describe('cross-account acquisition-status leak on a shared device', () => {
     installTelemetry(createAppTelemetry());
     followSignedInUser();
     act(() => {
-      useTrackStatusStore.getState().reset();
+      testAcquisition.trackStatus.getState().reset();
     });
   });
 
   it("TrackSaveControl stops showing A's 'in library' state and reverts to a savable control once B signs in", async () => {
     const account = await signInAsA();
     const savedId = asTrackId('track-owned-by-a');
-    patchTrackStatus(savedId, { acquisitionStatus: 'ready', failureMessage: null });
-    linkTrackIdentity(trackIdentityKey('Song Title', 'The Artist'), savedId);
+    testAcquisition.trackStatus
+      .getState()
+      .patch(savedId, { acquisitionStatus: 'ready', failureMessage: null });
+    testAcquisition.trackStatus
+      .getState()
+      .link(trackIdentityKey('Song Title', 'The Artist'), savedId);
 
     render(
       <TrackSaveControl
@@ -652,6 +664,7 @@ describe('cross-account acquisition-status leak on a shared device', () => {
         title="Song Title"
         artist="The Artist"
       />,
+      { wrapper: TestDetailProvider },
     );
     expect(screen.getByLabelText('Song Title in library')).toBeTruthy();
 

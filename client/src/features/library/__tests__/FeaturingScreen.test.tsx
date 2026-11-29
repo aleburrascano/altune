@@ -1,10 +1,13 @@
+import {
+  testLibraryAcquisition,
+  TestAcquisitionProvider,
+} from '@testing/fakes/acquisition/testAcquisition';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ComponentProps, ReactNode } from 'react';
 
 import type { Navigator } from '@shared/navigation';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
-import { AcquisitionPortProvider } from '@shared/acquisition';
 import { asTrackId } from '@shared/catalog';
 import { ApiError, NetworkError } from '@shared/failure';
 import { warn } from '@shared/log';
@@ -23,7 +26,6 @@ import { trackResponseFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/signInTestUser';
 import { PlaybackContext } from '@shared/playback';
 import { idlePlayback } from '@testing/queryHarness';
-import { apiClientAcquisitionPort } from '@testing/apiClientPorts';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
@@ -72,11 +74,16 @@ function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <PlaybackContext.Provider value={idlePlayback}>
-        <AcquisitionPortProvider port={apiClientAcquisitionPort}>
-          <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
+        <TestAcquisitionProvider>
+          <LibraryProvider
+            acquisition={testLibraryAcquisition}
+            playlists={libraryPlaylists}
+            offline={libraryPinned}
+            port={port}
+          >
             {children}
           </LibraryProvider>
-        </AcquisitionPortProvider>
+        </TestAcquisitionProvider>
       </PlaybackContext.Provider>
     </QueryClientProvider>
   );

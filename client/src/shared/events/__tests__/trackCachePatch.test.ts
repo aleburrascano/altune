@@ -1,6 +1,6 @@
 import { expectType, type IsAssignable, type Not } from '@testing/typeAssertions';
 import { QueryClient, type InfiniteData } from '@tanstack/react-query';
-import { asPlaylistId, asTrackId, toReady, toTrackStatus } from '@shared/catalog';
+import { asPlaylistId, asTrackId } from '@shared/catalog';
 import type { PlaylistDetailResponse, ListTracksResponse, TrackResponse } from '@shared/catalog';
 import { libraryKeys, playlistKeys } from '@shared/query';
 import {
@@ -10,7 +10,6 @@ import {
   upsertTrackInCaches,
   captureTrackPlacements,
   restoreTrackPlacements,
-  forgetTrack,
   patchTrackInCaches,
   scheduleTrackPatch,
 } from '@shared/events';
@@ -23,7 +22,6 @@ import {
   registerUnfetchedQuery,
   seedTracksPrefix,
 } from '@shared/events/__tests__/trackCacheFixtures';
-import { patchTrackStatus, useTrackStatusStore } from '@shared/acquisition';
 
 function other(): TrackResponse {
   return makeTrack({ id: asTrackId('other'), title: 'Other' });
@@ -676,8 +674,8 @@ describe('captureTrackPlacements + restoreTrackPlacements — undo an optimistic
   });
 });
 
-describe('forgetTrack', () => {
-  it('clears the track from the query caches and the status store', () => {
+describe('removeTrackFromCaches', () => {
+  it('clears the track from every query cache', () => {
     const client = new QueryClient();
     const id = asTrackId('target');
     client.setQueryData<ListTracksResponse>(libraryKeys.lookup('q'), {
@@ -688,11 +686,8 @@ describe('forgetTrack', () => {
       pages: [{ items: [{ id }], total: 1 } as unknown as ListTracksResponse],
       pageParams: [0],
     });
-    patchTrackStatus(id, toTrackStatus(toReady()));
-
-    forgetTrack(client, id);
+    removeTrackFromCaches(client, id);
 
     expect(client.getQueryData<ListTracksResponse>(libraryKeys.lookup('q'))!.items).toEqual([]);
-    expect(useTrackStatusStore.getState().statuses[id]).toBeUndefined();
   });
 });

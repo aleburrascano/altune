@@ -1,3 +1,14 @@
+import type {
+  ListTracksResponse,
+  TrackResponse,
+  PlaylistDetailResponse,
+  TrackStatus,
+} from '@shared/catalog';
+import {
+  testLibraryAcquisition,
+  testAcquisition,
+  TestAcquisitionProvider,
+} from '@testing/fakes/acquisition/testAcquisition';
 import React from 'react';
 import {
   QueryClient,
@@ -8,10 +19,10 @@ import {
   type QueryKey,
 } from '@tanstack/react-query';
 import { asPlaylistId, asTrackId } from '@shared/catalog';
-import type { ListTracksResponse, TrackResponse, PlaylistDetailResponse } from '@shared/catalog';
-import { useTrackStatusStore, AcquisitionPortProvider } from '@shared/acquisition';
-import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
-import type { TrackStatus, AcquisitionPort } from '@shared/acquisition';
+import {
+  createMemoryAcquisitionPort,
+  type MemoryAcquisitionPort,
+} from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
 import { libraryKeys, playlistKeys } from '@shared/query';
 import { runSignOutCleanups } from '@shared/session';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
@@ -21,6 +32,8 @@ import type { LibraryPort } from '@features/library/ports/ports';
 import { trackResponseFactory } from '@testing/factories';
 import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
+
+type AcquisitionPort = MemoryAcquisitionPort['port'];
 
 export function track(id: string, overrides: Partial<TrackResponse> = {}): TrackResponse {
   return trackResponseFactory.build({
@@ -99,8 +112,13 @@ export function setup({ library, acquisition }: PortOverrides = {}) {
   function Wrapper({ children }: { children: React.ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>
-        <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={libraryPort}>
-          <AcquisitionPortProvider port={acquisitionPort}>{children}</AcquisitionPortProvider>
+        <LibraryProvider
+          acquisition={testLibraryAcquisition}
+          playlists={libraryPlaylists}
+          offline={libraryPinned}
+          port={libraryPort}
+        >
+          <TestAcquisitionProvider port={acquisitionPort}>{children}</TestAcquisitionProvider>
         </LibraryProvider>
       </QueryClientProvider>
     );
@@ -137,9 +155,9 @@ export function libraryOf(tracks: TrackResponse[]): InfiniteData<ListTracksRespo
 export function signOutThenLoadUserB(queryClient: QueryClient, userBTracks: TrackResponse[]): void {
   runSignOutCleanups();
   queryClient.clear();
-  useTrackStatusStore.getState().reset();
+  testAcquisition.trackStatus.getState().reset();
   queryClient.setQueryData(TRACKS_KEY, libraryOf(userBTracks));
-  useTrackStatusStore.getState().patch(asTrackId('b1'), READY);
+  testAcquisition.trackStatus.getState().patch(asTrackId('b1'), READY);
 }
 
 export function userBLibrary(

@@ -1,14 +1,11 @@
+import { trackIdentityKey, asPlaylistId, asTrackId } from '@shared/catalog';
+import {
+  testAcquisition,
+  testAcquisitionEffects,
+} from '@testing/fakes/acquisition/testAcquisition';
 import { QueryClient, type InfiniteData } from '@tanstack/react-query';
 
 import { noEventEffects } from '@testing/fakes/events/noEventEffects';
-import {
-  registerAudioCacheInvalidator,
-  _resetAudioCacheInvalidatorsForTest,
-  useDownloadStore,
-  trackIdentityKey,
-  useTrackStatusStore,
-} from '@shared/acquisition';
-import { asPlaylistId, asTrackId } from '@shared/catalog';
 import type {
   ListPlaylistsResponse,
   PlaylistDetailResponse,
@@ -116,14 +113,15 @@ function playlistSummaryFixture(overrides: Partial<PlaylistResponse> = {}): Play
   };
 }
 
+const effects = { ...noEventEffects, ...testAcquisitionEffects };
+
 beforeEach(() => {
-  useTrackStatusStore.getState().reset();
-  useDownloadStore.getState().reset();
-  _resetAudioCacheInvalidatorsForTest();
+  testAcquisition.trackStatus.getState().reset();
+  testAcquisition.downloads.getState().reset();
 });
 
 afterEach(() => {
-  useDownloadStore.getState().reset();
+  testAcquisition.downloads.getState().reset();
 });
 
 describe('unrecognized event type', () => {
@@ -132,7 +130,7 @@ describe('unrecognized event type', () => {
     const spy = recordingCache(queryClient);
 
     expect(
-      applyServerEvent(spy, serverEvent('track_favourited', { track_id: 't1' }), noEventEffects),
+      applyServerEvent(spy, serverEvent('track_favourited', { track_id: 't1' }), effects),
     ).toBe(false);
 
     expect(spy.invalidated).toEqual([]);
@@ -140,7 +138,7 @@ describe('unrecognized event type', () => {
   });
 
   it('reports a known type handled', () => {
-    expect(applyServerEvent(makeClient(), serverEvent('resync'), noEventEffects)).toBe(true);
+    expect(applyServerEvent(makeClient(), serverEvent('resync'), effects)).toBe(true);
   });
 });
 
@@ -149,7 +147,7 @@ describe('resync', () => {
     const queryClient = makeClient();
     const spy = recordingCache(queryClient);
 
-    applyServerEvent(spy, serverEvent('resync'), noEventEffects);
+    applyServerEvent(spy, serverEvent('resync'), effects);
 
     expect(spy.invalidated).toEqual([
       libraryKeys.tracksPrefix,
@@ -186,7 +184,7 @@ describe('track_added_to_library', () => {
         album_artist: 'Album Artist',
         isrc: 'ISRC1',
       }),
-      noEventEffects,
+      effects,
     );
 
     const page = readTrackPages(queryClient, key);
@@ -207,12 +205,12 @@ describe('track_added_to_library', () => {
     );
     expect(page.total).toBe(1);
 
-    expect(useTrackStatusStore.getState().statuses.t1).toEqual({
+    expect(testAcquisition.trackStatus.getState().statuses.t1).toEqual({
       acquisitionStatus: 'pending',
       failureMessage: null,
     });
     const identity = trackIdentityKey('Song Title', 'The Artist')!;
-    expect(useTrackStatusStore.getState().identities[identity]).toBe('t1');
+    expect(testAcquisition.trackStatus.getState().identities[identity]).toBe('t1');
   });
 
   it('defaults every optional field to null when the thin payload omits it', () => {
@@ -228,7 +226,7 @@ describe('track_added_to_library', () => {
         added_at: '2026-01-01T00:00:00Z',
         acquisition_status: 'pending',
       }),
-      noEventEffects,
+      effects,
     );
 
     const page = readTrackPages(queryClient, key);
@@ -250,7 +248,7 @@ describe('track_added_to_library', () => {
         added_at: '2026-01-01T00:00:00Z',
         acquisition_status: 'pending',
       }),
-      noEventEffects,
+      effects,
     );
 
     expect(readTrackPages(queryClient, key).items[0]!.id).toBe('t2');
@@ -270,7 +268,7 @@ describe('track_added_to_library', () => {
         acquisition_status: 'pending',
         duration_seconds: '210',
       }),
-      noEventEffects,
+      effects,
     );
 
     expect(readTrackPages(queryClient, key).items[0]!.duration_seconds).toBeNull();
@@ -289,7 +287,7 @@ describe('track_added_to_library', () => {
     const queryClient = makeClient();
     const spy = recordingCache(queryClient);
 
-    applyServerEvent(spy, serverEvent('track_added_to_library', payload), noEventEffects);
+    applyServerEvent(spy, serverEvent('track_added_to_library', payload), effects);
 
     expect(spy.invalidated).toEqual([
       libraryKeys.albumsPrefix,
@@ -315,11 +313,11 @@ describe('track_added_to_library', () => {
         added_at: '2026-01-01T00:00:00Z',
         acquisition_status: 'queued',
       }),
-      noEventEffects,
+      effects,
     );
 
     expect(readTrackPages(queryClient, key).items).toHaveLength(0);
-    expect(useTrackStatusStore.getState().statuses.t1).toBeUndefined();
+    expect(testAcquisition.trackStatus.getState().statuses.t1).toBeUndefined();
     expect(spy.invalidated).toEqual([
       libraryKeys.albumsPrefix,
       libraryKeys.artistsPrefix,
@@ -343,7 +341,7 @@ describe('track_added_to_library', () => {
         added_at: '2026-01-01T00:00:00Z',
         acquisition_status: 'pending',
       }),
-      noEventEffects,
+      effects,
     );
 
     expect(readTrackPages(queryClient, key).items).toHaveLength(0);
@@ -360,8 +358,8 @@ describe('track_added_to_library', () => {
       acquisition_status: 'pending',
     };
 
-    applyServerEvent(queryClient, serverEvent('track_added_to_library', payload), noEventEffects);
-    applyServerEvent(queryClient, serverEvent('track_added_to_library', payload), noEventEffects);
+    applyServerEvent(queryClient, serverEvent('track_added_to_library', payload), effects);
+    applyServerEvent(queryClient, serverEvent('track_added_to_library', payload), effects);
 
     const page = readTrackPages(queryClient, key);
     expect(page.items).toHaveLength(1);
@@ -377,12 +375,12 @@ describe('track_deleted', () => {
       playlistKeys.detail(asPlaylistId('p1')),
       playlistDetailFixture({ tracks: [trackFixture({ id: asTrackId('t1') })], track_count: 1 }),
     );
-    useTrackStatusStore
+    testAcquisition.trackStatus
       .getState()
       .patch(asTrackId('t1'), { acquisitionStatus: 'ready', failureMessage: null });
 
     const spy = recordingCache(queryClient);
-    applyServerEvent(spy, serverEvent('track_deleted', { track_id: 't1' }), noEventEffects);
+    applyServerEvent(spy, serverEvent('track_deleted', { track_id: 't1' }), effects);
 
     const page = readTrackPages(queryClient, key);
     expect(page.items).toHaveLength(0);
@@ -391,7 +389,7 @@ describe('track_deleted', () => {
       queryClient.getQueryData<PlaylistDetailResponse>(playlistKeys.detail(asPlaylistId('p1')))!
         .tracks,
     ).toHaveLength(0);
-    expect(useTrackStatusStore.getState().statuses.t1).toBeUndefined();
+    expect(testAcquisition.trackStatus.getState().statuses.t1).toBeUndefined();
     expect(spy.invalidated).toEqual([
       libraryKeys.albumsPrefix,
       libraryKeys.artistsPrefix,
@@ -405,7 +403,7 @@ describe('track_deleted', () => {
     const queryClient = makeClient();
     const spy = recordingCache(queryClient);
 
-    applyServerEvent(spy, serverEvent('track_deleted', {}), noEventEffects);
+    applyServerEvent(spy, serverEvent('track_deleted', {}), effects);
 
     expect(spy.invalidated).toEqual([
       libraryKeys.albumsPrefix,
@@ -420,8 +418,8 @@ describe('track_deleted', () => {
     const queryClient = makeClient();
     const key = seedTrackPages(queryClient, [trackFixture({ id: asTrackId('t1') })], 1);
 
-    applyServerEvent(queryClient, serverEvent('track_deleted', { track_id: 't1' }), noEventEffects);
-    applyServerEvent(queryClient, serverEvent('track_deleted', { track_id: 't1' }), noEventEffects);
+    applyServerEvent(queryClient, serverEvent('track_deleted', { track_id: 't1' }), effects);
+    applyServerEvent(queryClient, serverEvent('track_deleted', { track_id: 't1' }), effects);
 
     const page = readTrackPages(queryClient, key);
     expect(page.items).toHaveLength(0);
@@ -436,11 +434,11 @@ describe('track_acquisition_started', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_started', { track_id: '../escape' }),
-      noEventEffects,
+      effects,
     );
 
-    expect(useDownloadStore.getState().entries).toEqual({});
-    expect(useTrackStatusStore.getState().statuses).toEqual({});
+    expect(testAcquisition.downloads.getState().entries).toEqual({});
+    expect(testAcquisition.trackStatus.getState().statuses).toEqual({});
   });
 
   it('starts the download entry blank and marks the track pending when nothing is cached', () => {
@@ -449,17 +447,17 @@ describe('track_acquisition_started', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_started', { track_id: 't1' }),
-      noEventEffects,
+      effects,
     );
 
-    expect(useDownloadStore.getState().entries.t1).toEqual({
+    expect(testAcquisition.downloads.getState().entries.t1).toEqual({
       trackId: 't1',
       phase: 'finding',
       title: null,
       artist: null,
       artworkUrl: null,
     });
-    expect(useTrackStatusStore.getState().statuses.t1).toEqual({
+    expect(testAcquisition.trackStatus.getState().statuses.t1).toEqual({
       acquisitionStatus: 'pending',
       failureMessage: null,
     });
@@ -481,10 +479,10 @@ describe('track_acquisition_started', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_started', { track_id: 't1' }),
-      noEventEffects,
+      effects,
     );
 
-    expect(useDownloadStore.getState().entries.t1).toEqual({
+    expect(testAcquisition.downloads.getState().entries.t1).toEqual({
       trackId: 't1',
       phase: 'finding',
       title: 'Known Title',
@@ -506,7 +504,7 @@ describe('track_acquisition_started', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_started', { track_id: 't1' }),
-      noEventEffects,
+      effects,
     );
     await settleTrackPatches();
 
@@ -518,10 +516,10 @@ describe('track_acquisition_started', () => {
   it('is a no-op when track_id is missing from the payload', () => {
     const queryClient = makeClient();
 
-    applyServerEvent(queryClient, serverEvent('track_acquisition_started', {}), noEventEffects);
+    applyServerEvent(queryClient, serverEvent('track_acquisition_started', {}), effects);
 
-    expect(useDownloadStore.getState().entries).toEqual({});
-    expect(useTrackStatusStore.getState().statuses).toEqual({});
+    expect(testAcquisition.downloads.getState().entries).toEqual({});
+    expect(testAcquisition.trackStatus.getState().statuses).toEqual({});
   });
 
   it('leaves the track ready when a started event is replayed after its completion', async () => {
@@ -532,19 +530,19 @@ describe('track_acquisition_started', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_completed', { track_id: 't1', audio_ref: 'ref-1' }),
-      noEventEffects,
+      effects,
     );
     await settleTrackPatches();
 
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_started', { track_id: 't1' }),
-      noEventEffects,
+      effects,
     );
     await settleTrackPatches();
 
     expect(readTrackPages(queryClient, key).items[0]!.acquisition_status).toBe('ready');
-    expect(useTrackStatusStore.getState().statuses.t1?.acquisitionStatus).toBe('ready');
+    expect(testAcquisition.trackStatus.getState().statuses.t1?.acquisitionStatus).toBe('ready');
   });
 
   it('ignores a started event once the status store holds the track at ready, long after the download entry is gone', async () => {
@@ -552,19 +550,19 @@ describe('track_acquisition_started', () => {
     const key = seedTrackPages(queryClient, [
       trackFixture({ id: asTrackId('t1'), acquisition_status: 'ready' }),
     ]);
-    useTrackStatusStore
+    testAcquisition.trackStatus
       .getState()
       .patch(asTrackId('t1'), { acquisitionStatus: 'ready', failureMessage: null });
 
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_started', { track_id: 't1' }),
-      noEventEffects,
+      effects,
     );
     await settleTrackPatches();
 
     expect(readTrackPages(queryClient, key).items[0]!.acquisition_status).toBe('ready');
-    expect(useDownloadStore.getState().entries.t1).toBeUndefined();
+    expect(testAcquisition.downloads.getState().entries.t1).toBeUndefined();
   });
 
   it('keeps the download at the phase it reached when a started event arrives out of order', () => {
@@ -572,16 +570,16 @@ describe('track_acquisition_started', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_progress', { track_id: 't1', stage: 'download' }),
-      noEventEffects,
+      effects,
     );
 
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_started', { track_id: 't1' }),
-      noEventEffects,
+      effects,
     );
 
-    expect(useDownloadStore.getState().entries.t1?.phase).toBe('downloading');
+    expect(testAcquisition.downloads.getState().entries.t1?.phase).toBe('downloading');
   });
 });
 
@@ -599,12 +597,12 @@ describe('track_acquisition_progress', () => {
     const queryClient = makeClient();
     const data: JsonObject = stage === undefined ? { track_id: 't1' } : { track_id: 't1', stage };
 
-    applyServerEvent(queryClient, serverEvent('track_acquisition_progress', data), noEventEffects);
+    applyServerEvent(queryClient, serverEvent('track_acquisition_progress', data), effects);
 
     if (expectedPhase === undefined) {
-      expect(useDownloadStore.getState().entries.t1).toBeUndefined();
+      expect(testAcquisition.downloads.getState().entries.t1).toBeUndefined();
     } else {
-      expect(useDownloadStore.getState().entries.t1?.phase).toBe(expectedPhase);
+      expect(testAcquisition.downloads.getState().entries.t1?.phase).toBe(expectedPhase);
     }
   });
 
@@ -619,10 +617,13 @@ describe('track_acquisition_progress', () => {
         title: 'Song',
         artist: 'Band',
       }),
-      noEventEffects,
+      effects,
     );
 
-    expect(useDownloadStore.getState().entries.t1).toMatchObject({ title: 'Song', artist: 'Band' });
+    expect(testAcquisition.downloads.getState().entries.t1).toMatchObject({
+      title: 'Song',
+      artist: 'Band',
+    });
   });
 
   it('is a no-op when track_id is missing from the payload', () => {
@@ -631,10 +632,10 @@ describe('track_acquisition_progress', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_progress', { stage: 'download' }),
-      noEventEffects,
+      effects,
     );
 
-    expect(useDownloadStore.getState().entries).toEqual({});
+    expect(testAcquisition.downloads.getState().entries).toEqual({});
   });
 
   it('does not regress the phase when a stale progress event arrives after a later one', () => {
@@ -643,15 +644,15 @@ describe('track_acquisition_progress', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_progress', { track_id: 't1', stage: 'tag' }),
-      noEventEffects,
+      effects,
     );
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_progress', { track_id: 't1', stage: 'download' }),
-      noEventEffects,
+      effects,
     );
 
-    expect(useDownloadStore.getState().entries.t1?.phase).toBe('finishing');
+    expect(testAcquisition.downloads.getState().entries.t1?.phase).toBe('finishing');
   });
 });
 
@@ -665,18 +666,18 @@ describe('track_acquisition_completed', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_completed', { track_id: 't1', audio_ref: 'ref-123' }),
-      { audioReplaced: testOffline.repinIfPinned },
+      { ...effects, audioReplaced: testOffline.repinIfPinned },
     );
     await settleTrackPatches();
 
     const patched = readTrackPages(queryClient, key).items[0]!;
     expect(patched.acquisition_status).toBe('ready');
     expect(patched.audio_ref).toBe('ref-123');
-    expect(useTrackStatusStore.getState().statuses.t1).toEqual({
+    expect(testAcquisition.trackStatus.getState().statuses.t1).toEqual({
       acquisitionStatus: 'ready',
       failureMessage: null,
     });
-    expect(useDownloadStore.getState().entries.t1?.phase).toBe('finishing');
+    expect(testAcquisition.downloads.getState().entries.t1?.phase).toBe('finishing');
   });
 
   it('clears the failure text of a track that completes without a started event first', async () => {
@@ -693,7 +694,7 @@ describe('track_acquisition_completed', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_completed', { track_id: 't1', audio_ref: 'ref-123' }),
-      { audioReplaced: testOffline.repinIfPinned },
+      { ...effects, audioReplaced: testOffline.repinIfPinned },
     );
     await settleTrackPatches();
 
@@ -712,7 +713,7 @@ describe('track_acquisition_completed', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_completed', { track_id: 't1' }),
-      noEventEffects,
+      effects,
     );
     await settleTrackPatches();
 
@@ -725,12 +726,12 @@ describe('track_acquisition_completed', () => {
     const queryClient = makeClient();
     seedTrackPages(queryClient, [trackFixture({ id: asTrackId('t1') })]);
     const notified: string[] = [];
-    const unregister = registerAudioCacheInvalidator((trackId) => notified.push(trackId));
+    const unregister = testAcquisition.audioReplaced.subscribe((trackId) => notified.push(trackId));
 
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_completed', { track_id: 't1', audio_ref: 'ref-123' }),
-      { audioReplaced: testOffline.repinIfPinned },
+      { ...effects, audioReplaced: testOffline.repinIfPinned },
     );
     unregister();
 
@@ -746,7 +747,7 @@ describe('track_acquisition_completed', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_completed', { audio_ref: 'r' }),
-      noEventEffects,
+      effects,
     );
     await settleTrackPatches();
 
@@ -765,7 +766,7 @@ describe('track_acquisition_completed', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_completed', { track_id: 't1', audio_ref: 'ref-123' }),
-      { audioReplaced: testOffline.repinIfPinned },
+      { ...effects, audioReplaced: testOffline.repinIfPinned },
     );
 
     expect(usePinnedStore.getState().entries.t1?.status).toBe('downloading');
@@ -779,7 +780,7 @@ describe('track_acquisition_completed', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_completed', { track_id: 't1', audio_ref: 'ref-123' }),
-      { audioReplaced: testOffline.repinIfPinned },
+      { ...effects, audioReplaced: testOffline.repinIfPinned },
     );
 
     expect(usePinnedStore.getState().entries).toEqual({});
@@ -797,14 +798,14 @@ describe('track_replace_failed', () => {
         audio_ref: 'preserved-ref',
       }),
     ]);
-    useTrackStatusStore
+    testAcquisition.trackStatus
       .getState()
       .patch(asTrackId('t1'), { acquisitionStatus: 'failed', failureMessage: 'No source found' });
 
     applyServerEvent(
       queryClient,
       serverEvent('track_replace_failed', { track_id: 't1', reason: 'no_source' }),
-      noEventEffects,
+      effects,
     );
     await settleTrackPatches();
 
@@ -812,11 +813,11 @@ describe('track_replace_failed', () => {
     expect(patched.acquisition_status).toBe('ready');
     expect(patched.failure_reason).toBeNull();
     expect(patched.audio_ref).toBe('preserved-ref');
-    expect(useTrackStatusStore.getState().statuses.t1).toEqual({
+    expect(testAcquisition.trackStatus.getState().statuses.t1).toEqual({
       acquisitionStatus: 'ready',
       failureMessage: null,
     });
-    expect(useDownloadStore.getState().entries.t1?.phase).toBe('failed');
+    expect(testAcquisition.downloads.getState().entries.t1?.phase).toBe('failed');
   });
 
   it('is a no-op when track_id is missing from the payload', async () => {
@@ -828,7 +829,7 @@ describe('track_replace_failed', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_replace_failed', { reason: 'no_source' }),
-      noEventEffects,
+      effects,
     );
     await settleTrackPatches();
 
@@ -846,7 +847,7 @@ describe('track_acquisition_failed', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_failed', { track_id: 't1', reason: 'no_candidates' }),
-      noEventEffects,
+      effects,
     );
     await settleTrackPatches();
 
@@ -854,11 +855,11 @@ describe('track_acquisition_failed', () => {
     expect(patched.acquisition_status).toBe('failed');
     expect(patched.failure_reason).toBe('no_candidates');
     expect(patched.audio_ref).toBeNull();
-    expect(useTrackStatusStore.getState().statuses.t1).toEqual({
+    expect(testAcquisition.trackStatus.getState().statuses.t1).toEqual({
       acquisitionStatus: 'failed',
       failureMessage: null,
     });
-    expect(useDownloadStore.getState().entries.t1?.phase).toBe('failed');
+    expect(testAcquisition.downloads.getState().entries.t1?.phase).toBe('failed');
   });
 
   it('preserves an existing failure_message when the event omits one', async () => {
@@ -875,7 +876,7 @@ describe('track_acquisition_failed', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_failed', { track_id: 't1', reason: 'no_candidates' }),
-      noEventEffects,
+      effects,
     );
     await settleTrackPatches();
 
@@ -898,11 +899,11 @@ describe('track_acquisition_failed', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_failed', { track_id: 't1', reason: 'no_candidates' }),
-      noEventEffects,
+      effects,
     );
     await settleTrackPatches();
 
-    expect(useTrackStatusStore.getState().statuses.t1).toEqual({
+    expect(testAcquisition.trackStatus.getState().statuses.t1).toEqual({
       acquisitionStatus: 'failed',
       failureMessage: null,
     });
@@ -917,7 +918,7 @@ describe('track_acquisition_failed', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_acquisition_failed', { reason: 'x' }),
-      noEventEffects,
+      effects,
     );
     await settleTrackPatches();
 
@@ -937,7 +938,7 @@ describe('playlist_renamed', () => {
     applyServerEvent(
       queryClient,
       serverEvent('playlist_renamed', { playlist_id: 'p1', name: 'New Name' }),
-      noEventEffects,
+      effects,
     );
 
     expect(
@@ -956,7 +957,7 @@ describe('playlist_renamed', () => {
     applyServerEvent(
       queryClient,
       serverEvent('playlist_renamed', { playlist_id: 'p1', name: '' }),
-      noEventEffects,
+      effects,
     );
 
     expect(
@@ -972,7 +973,7 @@ describe('playlist_renamed', () => {
     const queryClient = makeClient();
     queryClient.setQueryData(playlistKeys.detail(asPlaylistId('p1')), playlistDetailFixture());
 
-    applyServerEvent(queryClient, serverEvent('playlist_renamed', payload), noEventEffects);
+    applyServerEvent(queryClient, serverEvent('playlist_renamed', payload), effects);
 
     expect(
       queryClient.getQueryData<PlaylistDetailResponse>(playlistKeys.detail(asPlaylistId('p1')))!
@@ -999,7 +1000,7 @@ describe('track_removed_from_playlist', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_removed_from_playlist', { playlist_id: 'p1', track_id: 't1' }),
-      noEventEffects,
+      effects,
     );
 
     const detail = queryClient.getQueryData<PlaylistDetailResponse>(
@@ -1027,8 +1028,8 @@ describe('track_removed_from_playlist', () => {
       track_id: 't1',
     });
 
-    applyServerEvent(queryClient, removal, noEventEffects);
-    applyServerEvent(queryClient, removal, noEventEffects);
+    applyServerEvent(queryClient, removal, effects);
+    applyServerEvent(queryClient, removal, effects);
 
     const detail = queryClient.getQueryData<PlaylistDetailResponse>(
       playlistKeys.detail(asPlaylistId('p1')),
@@ -1049,11 +1050,7 @@ describe('track_removed_from_playlist', () => {
       playlistDetailFixture({ tracks: [trackFixture({ id: asTrackId('t1') })], track_count: 1 }),
     );
 
-    applyServerEvent(
-      queryClient,
-      serverEvent('track_removed_from_playlist', payload),
-      noEventEffects,
-    );
+    applyServerEvent(queryClient, serverEvent('track_removed_from_playlist', payload), effects);
 
     expect(
       queryClient.getQueryData<PlaylistDetailResponse>(playlistKeys.detail(asPlaylistId('p1')))!
@@ -1087,7 +1084,7 @@ describe('tracks_removed_from_playlist', () => {
         playlist_id: 'p1',
         track_ids: ['t1', 't3'],
       }),
-      noEventEffects,
+      effects,
     );
 
     const detail = queryClient.getQueryData<PlaylistDetailResponse>(
@@ -1118,8 +1115,8 @@ describe('tracks_removed_from_playlist', () => {
       track_ids: ['t1', 't2'],
     });
 
-    applyServerEvent(queryClient, removal, noEventEffects);
-    applyServerEvent(queryClient, removal, noEventEffects);
+    applyServerEvent(queryClient, removal, effects);
+    applyServerEvent(queryClient, removal, effects);
 
     const detail = queryClient.getQueryData<PlaylistDetailResponse>(
       playlistKeys.detail(asPlaylistId('p1')),
@@ -1141,11 +1138,7 @@ describe('tracks_removed_from_playlist', () => {
       playlistDetailFixture({ tracks: [trackFixture({ id: asTrackId('t1') })], track_count: 1 }),
     );
 
-    applyServerEvent(
-      queryClient,
-      serverEvent('tracks_removed_from_playlist', payload),
-      noEventEffects,
-    );
+    applyServerEvent(queryClient, serverEvent('tracks_removed_from_playlist', payload), effects);
 
     expect(
       queryClient.getQueryData<PlaylistDetailResponse>(playlistKeys.detail(asPlaylistId('p1')))!
@@ -1169,7 +1162,7 @@ describe('tracks_removed_from_playlist', () => {
         playlist_id: 'p1',
         track_ids: ['t1', 42, null],
       }),
-      noEventEffects,
+      effects,
     );
 
     const detail = queryClient.getQueryData<PlaylistDetailResponse>(
@@ -1196,7 +1189,7 @@ describe('playlist_reordered', () => {
     applyServerEvent(
       queryClient,
       serverEvent('playlist_reordered', { playlist_id: 'p1', track_ids: ['t3', 't1'] }),
-      noEventEffects,
+      effects,
     );
 
     const detail = queryClient.getQueryData<PlaylistDetailResponse>(
@@ -1217,7 +1210,7 @@ describe('playlist_reordered', () => {
     applyServerEvent(
       queryClient,
       serverEvent('playlist_reordered', { playlist_id: 'p1', track_ids: ['t2', 123, null, 't1'] }),
-      noEventEffects,
+      effects,
     );
 
     const detail = queryClient.getQueryData<PlaylistDetailResponse>(
@@ -1238,7 +1231,7 @@ describe('playlist_reordered', () => {
     applyServerEvent(
       queryClient,
       serverEvent('playlist_reordered', { playlist_id: 'p1', track_ids: 'not-an-array' }),
-      noEventEffects,
+      effects,
     );
 
     const detail = queryClient.getQueryData<PlaylistDetailResponse>(
@@ -1259,7 +1252,7 @@ describe('playlist_reordered', () => {
     applyServerEvent(
       queryClient,
       serverEvent('playlist_reordered', { track_ids: ['t2', 't1'] }),
-      noEventEffects,
+      effects,
     );
 
     const detail = queryClient.getQueryData<PlaylistDetailResponse>(
@@ -1279,7 +1272,7 @@ describe('invalidate-only events', () => {
     const queryClient = makeClient();
     const spy = recordingCache(queryClient);
 
-    applyServerEvent(spy, serverEvent(type, { playlist_id: 'p1' }), noEventEffects);
+    applyServerEvent(spy, serverEvent(type, { playlist_id: 'p1' }), effects);
 
     expect(spy.invalidated).toEqual(expectedKeys);
   });
@@ -1306,26 +1299,26 @@ describe('downloads bar title', () => {
   }
 
   beforeEach(() => {
-    useTrackStatusStore.getState().reset();
-    useDownloadStore.getState().reset();
+    testAcquisition.trackStatus.getState().reset();
+    testAcquisition.downloads.getState().reset();
   });
 
   afterEach(() => {
-    useDownloadStore.getState().reset();
+    testAcquisition.downloads.getState().reset();
   });
 
   describe('added -> started with no library query ever cached', () => {
     it('gives the started entry the real title instead of falling back to null', () => {
       const queryClient = makeClient();
 
-      applyServerEvent(queryClient, addedToLibraryEvent(), noEventEffects);
+      applyServerEvent(queryClient, addedToLibraryEvent(), effects);
       applyServerEvent(
         queryClient,
         serverEvent('track_acquisition_started', { track_id: 't1' }),
-        noEventEffects,
+        effects,
       );
 
-      const entry = useDownloadStore.getState().entries[asTrackId('t1')];
+      const entry = testAcquisition.downloads.getState().entries[asTrackId('t1')];
       expect(entry?.title).toBe('Song Title');
       expect(entry?.artist).toBe('The Artist');
       expect(entry?.artworkUrl).toBe('https://cdn/art.png');
@@ -1336,14 +1329,14 @@ describe('downloads bar title', () => {
     it('gives the failed entry the real title', () => {
       const queryClient = makeClient();
 
-      applyServerEvent(queryClient, addedToLibraryEvent(), noEventEffects);
+      applyServerEvent(queryClient, addedToLibraryEvent(), effects);
       applyServerEvent(
         queryClient,
         serverEvent('track_acquisition_failed', { track_id: 't1', reason: 'no_candidates' }),
-        noEventEffects,
+        effects,
       );
 
-      const entry = useDownloadStore.getState().entries[asTrackId('t1')];
+      const entry = testAcquisition.downloads.getState().entries[asTrackId('t1')];
       expect(entry?.phase).toBe('failed');
       expect(entry?.title).toBe('Song Title');
     });
@@ -1353,9 +1346,9 @@ describe('downloads bar title', () => {
     it('does not create a visible download entry', () => {
       const queryClient = makeClient();
 
-      applyServerEvent(queryClient, addedToLibraryEvent(), noEventEffects);
+      applyServerEvent(queryClient, addedToLibraryEvent(), effects);
 
-      expect(useDownloadStore.getState().entries[asTrackId('t1')]).toBeUndefined();
+      expect(testAcquisition.downloads.getState().entries[asTrackId('t1')]).toBeUndefined();
     });
   });
 
@@ -1363,15 +1356,15 @@ describe('downloads bar title', () => {
     it('clears remembered metadata along with active entries', () => {
       const queryClient = makeClient();
 
-      applyServerEvent(queryClient, addedToLibraryEvent(), noEventEffects);
-      useDownloadStore.getState().reset();
+      applyServerEvent(queryClient, addedToLibraryEvent(), effects);
+      testAcquisition.downloads.getState().reset();
       applyServerEvent(
         queryClient,
         serverEvent('track_acquisition_started', { track_id: 't1' }),
-        noEventEffects,
+        effects,
       );
 
-      expect(useDownloadStore.getState().entries[asTrackId('t1')]?.title).toBeNull();
+      expect(testAcquisition.downloads.getState().entries[asTrackId('t1')]?.title).toBeNull();
     });
   });
 });
@@ -1482,8 +1475,8 @@ describe('acquisition event bursts at scale', () => {
   }
 
   beforeEach(() => {
-    useTrackStatusStore.getState().reset();
-    useDownloadStore.getState().reset();
+    testAcquisition.trackStatus.getState().reset();
+    testAcquisition.downloads.getState().reset();
   });
 
   describe('a bulk import arriving as one burst of acquisition events', () => {
@@ -1495,12 +1488,10 @@ describe('acquisition event bursts at scale', () => {
       seedCaches(batched, batchedReads);
       seedCaches(perEvent, perEventReads);
 
-      importedIds.forEach((id, i) =>
-        applyServerEvent(batched, completedEvent(id, i), noEventEffects),
-      );
+      importedIds.forEach((id, i) => applyServerEvent(batched, completedEvent(id, i), effects));
       await settleTrackPatches();
       for (const [i, id] of importedIds.entries()) {
-        applyServerEvent(perEvent, completedEvent(id, i), noEventEffects);
+        applyServerEvent(perEvent, completedEvent(id, i), effects);
         await settleTrackPatches();
       }
 
@@ -1521,9 +1512,7 @@ describe('acquisition event bursts at scale', () => {
         if (event.action.type === 'success') libraryWrites += 1;
       });
 
-      importedIds.forEach((id, i) =>
-        applyServerEvent(client, completedEvent(id, i), noEventEffects),
-      );
+      importedIds.forEach((id, i) => applyServerEvent(client, completedEvent(id, i), effects));
       await settleTrackPatches();
       unsubscribe();
 
@@ -1586,10 +1575,10 @@ describe('acquisition event bursts at scale', () => {
       seedSmallCaches(batched);
       seedSmallCaches(perEvent);
 
-      mixedEvents().forEach((event) => applyServerEvent(batched, event, noEventEffects));
+      mixedEvents().forEach((event) => applyServerEvent(batched, event, effects));
       await settleTrackPatches();
       for (const event of mixedEvents()) {
-        applyServerEvent(perEvent, event, noEventEffects);
+        applyServerEvent(perEvent, event, effects);
         await settleTrackPatches();
       }
 
@@ -1612,7 +1601,7 @@ describe('events that name no usable id', () => {
   it('forgets nothing for a track_deleted without a track id, but still refreshes', () => {
     const spy = recordingCache(makeClient());
 
-    applyServerEvent(spy, serverEvent('track_deleted', {}), noEventEffects);
+    applyServerEvent(spy, serverEvent('track_deleted', {}), effects);
 
     expect(spy.bulkWrites).toEqual([]);
     expect(spy.invalidated).not.toEqual([]);
@@ -1626,10 +1615,10 @@ describe('events that name no usable id', () => {
   ])('patches no status or cache for %s with %j', async (type, data) => {
     const spy = recordingCache(makeClient());
 
-    applyServerEvent(spy, serverEvent(type, data), noEventEffects);
+    applyServerEvent(spy, serverEvent(type, data), effects);
     await settleTrackPatches();
 
-    expect(useTrackStatusStore.getState().statuses).toEqual({});
+    expect(testAcquisition.trackStatus.getState().statuses).toEqual({});
     expect(spy.bulkWrites).toEqual([]);
   });
 
@@ -1639,7 +1628,7 @@ describe('events that name no usable id', () => {
     applyServerEvent(
       spy,
       serverEvent('playlist_renamed', { playlist_id: NUMERIC_ID, name: 'x' }),
-      noEventEffects,
+      effects,
     );
 
     expect(spy.writes).toEqual([]);
@@ -1651,10 +1640,10 @@ describe('download entry from the event fields alone', () => {
     applyServerEvent(
       makeClient(),
       serverEvent('track_acquisition_started', { track_id: 't1', title: '', artist: 'The Artist' }),
-      noEventEffects,
+      effects,
     );
 
-    const entry = useDownloadStore.getState().entries[asTrackId('t1')];
+    const entry = testAcquisition.downloads.getState().entries[asTrackId('t1')];
     expect(entry?.title).toBeNull();
     expect(entry?.artist).toBe('The Artist');
   });
@@ -1663,10 +1652,10 @@ describe('download entry from the event fields alone', () => {
     applyServerEvent(
       makeClient(),
       serverEvent('track_acquisition_started', { track_id: 't1', title: 'Song', artist: '' }),
-      noEventEffects,
+      effects,
     );
 
-    const entry = useDownloadStore.getState().entries[asTrackId('t1')];
+    const entry = testAcquisition.downloads.getState().entries[asTrackId('t1')];
     expect(entry?.title).toBe('Song');
     expect(entry?.artist).toBeNull();
   });
@@ -1699,7 +1688,7 @@ describe('status_changed telemetry', () => {
     ['track_replace_failed', { track_id: 't1' }],
     ['track_acquisition_failed', { track_id: 't1', reason: 'no_candidates' }],
   ])('names the event stream as the source of the %s status change', async (type, data) => {
-    applyServerEvent(makeClient(), serverEvent(type, data as JsonObject), noEventEffects);
+    applyServerEvent(makeClient(), serverEvent(type, data as JsonObject), effects);
 
     expect(await sourcesSent()).toEqual(['sse']);
   });

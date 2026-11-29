@@ -1,20 +1,12 @@
-import {
-  linkTrackIdentity,
-  patchTrackStatus,
-  trackIdentityKey,
-  isStaleStart,
-  startDownload,
-  progressDownload,
-  completeDownload,
-  failDownload,
-  rememberDownloadMeta,
-  type DownloadMeta,
-  type DownloadPhase,
-  invalidateAudioCaches,
-  stageToPhase,
-} from '@shared/acquisition';
 import { parseTrackResponseLenient } from '@shared/apiClient';
-import { acquisitionOf, toFailed, toPending, toReady, toTrackStatus } from '@shared/catalog';
+import {
+  acquisitionOf,
+  trackIdentityKey,
+  toFailed,
+  toPending,
+  toReady,
+  toTrackStatus,
+} from '@shared/catalog';
 import type { TrackId, TrackResponse } from '@shared/catalog';
 import type { JsonObject } from '@shared/files';
 import { libraryKeys } from '@shared/query';
@@ -22,6 +14,7 @@ import { libraryKeys } from '@shared/query';
 import type { EventCache } from '@shared/events/core/eventCache';
 import {
   asString,
+  type DownloadEventMeta,
   type EventEffects,
   type ServerEventHandlers,
 } from '@shared/events/core/serverEventTypes';
@@ -29,8 +22,8 @@ import type { ServerEvent } from '@shared/events/core/sseFrames';
 import { asTrackIdOrNull } from '@shared/events/shell/eventIds';
 import { invalidateForEvent } from '@shared/events/shell/invalidateOnEvent';
 import {
-  forgetTrack,
   getTrackFromCaches,
+  removeTrackFromCaches,
   upsertTrackInCaches,
 } from '@shared/events/shell/trackCachePatch';
 import { scheduleTrackPatch, type TrackPatch } from '@shared/events/shell/trackPatchBatch';
@@ -50,7 +43,7 @@ function parseAddedTrack(eventData: Record<string, unknown>) {
   return parseTrackResponseLenient(payload);
 }
 
-function trackMeta(track: TrackResponse): DownloadMeta {
+function trackMeta(track: TrackResponse): DownloadEventMeta {
   return { title: track.title, artist: track.artist, artworkUrl: track.artwork_url };
 }
 
@@ -58,26 +51,13 @@ function nonEmpty(text: string | null): string | null {
   return text === '' ? null : text;
 }
 
-function eventMeta(payload: JsonObject): DownloadMeta {
+function eventMeta(payload: JsonObject): DownloadEventMeta {
   return { title: nonEmpty(asString(payload.title)), artist: nonEmpty(asString(payload.artist)) };
 }
 
-function downloadMeta(cache: EventCache, trackId: TrackId, payload: JsonObject): DownloadMeta {
+function downloadMeta(cache: EventCache, trackId: TrackId, payload: JsonObject): DownloadEventMeta {
   const cached = getTrackFromCaches(cache, trackId);
   return cached ? trackMeta(cached) : eventMeta(payload);
-}
-
-const PROGRESS_PHASE: Record<ReturnType<typeof stageToPhase>, DownloadPhase | null> = {
-  finding: 'finding',
-  downloading: 'downloading',
-  finishing: 'finishing',
-  done: null,
-  failed: null,
-  working: null,
-};
-
-function progressPhase(stage: string | null): DownloadPhase | null {
-  return PROGRESS_PHASE[stageToPhase(stage)];
 }
 
 function refetchTrackLists(cache: EventCache): void {
@@ -85,43 +65,59 @@ function refetchTrackLists(cache: EventCache): void {
   void cache.invalidateQueries({ queryKey: libraryKeys.featuringPrefix });
 }
 
-function addTrack(cache: EventCache, track: TrackResponse): void {
+function addTrack(cache: EventCache, track: TrackResponse, effects: EventEffects): void {
   upsertTrackInCaches(cache, track);
-  patchTrackStatus(track.id, toTrackStatus(acquisitionOf(track)), 'sse');
-  linkTrackIdentity(trackIdentityKey(track.title, track.artist), track.id);
-  rememberDownloadMeta(track.id, trackMeta(track));
+  effects.statusReported(track.id, toTrackStatus(acquisitionOf(track)));
+  effects.trackIdentified(track.id, trackIdentityKey(track.title, track.artist));
+  effects.downloadMetaKnown(track.id, trackMeta(track));
 }
 
-function handleTrackAddedToLibrary(cache: EventCache, event: ServerEvent): void {
+function handleTrackAddedToLibrary(
+  cache: EventCache,
+  event: ServerEvent,
+  effects: EventEffects,
+): void {
   const parsed = parseAddedTrack(event.data);
   invalidateForEvent(cache, 'track_added_to_library');
-  if (parsed.ok) addTrack(cache, parsed.value);
+  if (parsed.ok) addTrack(cache, parsed.value, effects);
   else refetchTrackLists(cache);
 }
 
-function handleTrackDeleted(cache: EventCache, event: ServerEvent): void {
+function handleTrackDeleted(cache: EventCache, event: ServerEvent, effects: EventEffects): void {
   const trackId = asTrackIdOrNull(event.data.track_id);
   if (trackId) {
-    forgetTrack(cache, trackId);
+    removeTrackFromCaches(cache, trackId);
+    effects.trackForgotten(trackId);
   }
   invalidateForEvent(cache, 'track_deleted');
 }
 
-function handleTrackAcquisitionStarted(cache: EventCache, event: ServerEvent): void {
+function handleTrackAcquisitionStarted(
+  cache: EventCache,
+  event: ServerEvent,
+  effects: EventEffects,
+): void {
   const trackId = asTrackIdOrNull(event.data.track_id);
   if (!trackId) return;
-  if (isStaleStart(trackId)) return;
+  if (effects.isStaleStart(trackId)) return;
   const pending = toPending();
-  startDownload(trackId, downloadMeta(cache, trackId, event.data));
+  effects.downloadStarted(trackId, downloadMeta(cache, trackId, event.data));
   scheduleTrackPatch(cache, trackId, pending);
-  patchTrackStatus(trackId, toTrackStatus(pending), 'sse');
+  effects.statusReported(trackId, toTrackStatus(pending));
 }
 
-function handleTrackAcquisitionProgress(cache: EventCache, event: ServerEvent): void {
+function handleTrackAcquisitionProgress(
+  cache: EventCache,
+  event: ServerEvent,
+  effects: EventEffects,
+): void {
   const trackId = asTrackIdOrNull(event.data.track_id);
-  const phase = progressPhase(asString(event.data.stage));
-  if (trackId && phase) {
-    progressDownload(trackId, phase, downloadMeta(cache, trackId, event.data));
+  if (trackId) {
+    effects.downloadProgressed(
+      trackId,
+      asString(event.data.stage),
+      downloadMeta(cache, trackId, event.data),
+    );
   }
 }
 
@@ -138,19 +134,23 @@ function handleTrackAcquisitionCompleted(
   const trackId = asTrackIdOrNull(event.data.track_id);
   if (!trackId) return;
   scheduleTrackPatch(cache, trackId, readyPatch(asString(event.data.audio_ref)));
-  patchTrackStatus(trackId, toTrackStatus(toReady()), 'sse');
-  completeDownload(trackId);
-  invalidateAudioCaches(trackId);
+  effects.statusReported(trackId, toTrackStatus(toReady()));
+  effects.downloadCompleted(trackId);
+  effects.audioInvalidated(trackId);
   effects.audioReplaced(trackId);
 }
 
-function handleTrackReplaceFailed(cache: EventCache, event: ServerEvent): void {
+function handleTrackReplaceFailed(
+  cache: EventCache,
+  event: ServerEvent,
+  effects: EventEffects,
+): void {
   const trackId = asTrackIdOrNull(event.data.track_id);
   if (!trackId) return;
   const ready = toReady();
   scheduleTrackPatch(cache, trackId, ready);
-  patchTrackStatus(trackId, toTrackStatus(ready), 'sse');
-  failDownload(trackId);
+  effects.statusReported(trackId, toTrackStatus(ready));
+  effects.downloadFailed(trackId);
 }
 
 function failedPatch(
@@ -163,27 +163,33 @@ function failedPatch(
   };
 }
 
-function handleTrackAcquisitionFailed(cache: EventCache, event: ServerEvent): void {
+function handleTrackAcquisitionFailed(
+  cache: EventCache,
+  event: ServerEvent,
+  effects: EventEffects,
+): void {
   const trackId = asTrackIdOrNull(event.data.track_id);
   if (!trackId) return;
   const failure = toFailed(asString(event.data.reason), asString(event.data.failure_message));
   const cachedMessage = getTrackFromCaches(cache, trackId)?.failure_message ?? null;
   scheduleTrackPatch(cache, trackId, failedPatch(failure, cachedMessage));
-  patchTrackStatus(trackId, toTrackStatus(failure), 'sse');
-  failDownload(trackId);
+  effects.statusReported(trackId, toTrackStatus(failure));
+  effects.downloadFailed(trackId);
 }
 
 export function acquisitionHandlers(
   effects: EventEffects,
 ): ServerEventHandlers<AcquisitionEventType> {
   return {
-    track_added_to_library: handleTrackAddedToLibrary,
-    track_deleted: handleTrackDeleted,
-    track_acquisition_started: handleTrackAcquisitionStarted,
-    track_acquisition_progress: handleTrackAcquisitionProgress,
+    track_added_to_library: (cache, event) => handleTrackAddedToLibrary(cache, event, effects),
+    track_deleted: (cache, event) => handleTrackDeleted(cache, event, effects),
+    track_acquisition_started: (cache, event) =>
+      handleTrackAcquisitionStarted(cache, event, effects),
+    track_acquisition_progress: (cache, event) =>
+      handleTrackAcquisitionProgress(cache, event, effects),
     track_acquisition_completed: (cache, event) =>
       handleTrackAcquisitionCompleted(cache, event, effects),
-    track_acquisition_failed: handleTrackAcquisitionFailed,
-    track_replace_failed: handleTrackReplaceFailed,
+    track_acquisition_failed: (cache, event) => handleTrackAcquisitionFailed(cache, event, effects),
+    track_replace_failed: (cache, event) => handleTrackReplaceFailed(cache, event, effects),
   };
 }

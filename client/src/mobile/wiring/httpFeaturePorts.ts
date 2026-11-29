@@ -1,5 +1,4 @@
-import { retryAcquisition } from '@shared/apiClient';
-import type { AcquisitionPort } from '@shared/acquisition';
+import { httpAcquisitionPort, type AcquisitionPort } from '@features/acquisition';
 import { httpDetailPort, type DetailPort } from '@features/detail';
 import {
   httpDiscoverPort,
@@ -24,9 +23,7 @@ export interface FeaturePortSet {
 }
 
 export const httpFeaturePorts: FeaturePortSet = {
-  acquisition: {
-    retryAcquisition: (...args) => retryAcquisition(...args),
-  },
+  acquisition: httpAcquisitionPort,
   detail: httpDetailPort,
   discover: httpDiscoverPort,
   favorites: httpFavoritesPort,

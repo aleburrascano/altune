@@ -662,7 +662,7 @@ async function clockWaitErrors(code, filePath) {
 }
 
 describe('mobile eslint config requires a locale when case folding', () => {
-  const PATH = 'src/shared/acquisition/view/trackStatusStore.ts';
+  const PATH = 'src/features/acquisition/core/trackStatusStore.ts';
   const foldErrors = async (code) => {
     const [result] = await lintExisting(eslint, code, { filePath: PATH });
     return result.messages.filter(

@@ -1,6 +1,6 @@
+import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
-import { useTrackStatusStore } from '@shared/acquisition';
 
 import { useAlbumDetailState } from '@features/detail/view/useAlbumDetailState';
 import { createTestQueryClient, signInTestUser } from '@testing/queryHarness';
@@ -90,11 +90,11 @@ beforeEach(async () => {
   });
   __http.reply('POST /v1/tracks', { status: 201, json: savedTrack() });
   __http.reply(EVENT_ROUTES, { status: 202 });
-  useTrackStatusStore.getState().reset();
+  testAcquisition.trackStatus.getState().reset();
 });
 
 afterEach(() => {
-  useTrackStatusStore.getState().reset();
+  testAcquisition.trackStatus.getState().reset();
 });
 
 describe('a track written by its own row and by "Save all" at once', () => {

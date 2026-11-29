@@ -1,7 +1,9 @@
 import React from 'react';
 import { act, render, waitFor } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
-import { _resetAcquisitionTelemetryForTest } from '@shared/acquisition';
+import { freshLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import type { LibraryAcquisition } from '@features/library';
+import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
 import type { FailedAcquisition, TrackFields } from '@shared/catalog';
 import { trackResponseFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/signInTestUser';
@@ -59,15 +61,25 @@ async function settleTelemetry(): Promise<void> {
   });
 }
 
+let acquisition: LibraryAcquisition;
+
+function renderRow(ui: React.ReactElement) {
+  return render(ui, {
+    wrapper: ({ children }: React.PropsWithChildren) => (
+      <HttpLibraryPorts acquisition={acquisition}>{children}</HttpLibraryPorts>
+    ),
+  });
+}
+
 beforeEach(async () => {
   await signInTestUser();
   __http.reply(TELEMETRY_ROUTE, { status: HTTP_ACCEPTED });
-  _resetAcquisitionTelemetryForTest();
+  acquisition = freshLibraryAcquisition();
 });
 
 describe('LibraryRowFailure — failure_shown telemetry', () => {
   it('records failure_shown with the displayed message once rendered', async () => {
-    render(<LibraryRowFailure track={failedTrack()} retrying={false} onRetry={jest.fn()} />);
+    renderRow(<LibraryRowFailure track={failedTrack()} retrying={false} onRetry={jest.fn()} />);
 
     await waitFor(() =>
       expect(sentEvents()).toEqual([
@@ -80,14 +92,14 @@ describe('LibraryRowFailure — failure_shown telemetry', () => {
   });
 
   it('does not record while the row shows its retrying state', async () => {
-    render(<LibraryRowFailure track={failedTrack()} retrying onRetry={jest.fn()} />);
+    renderRow(<LibraryRowFailure track={failedTrack()} retrying onRetry={jest.fn()} />);
     await settleTelemetry();
 
     expect(sentEvents()).toEqual([]);
   });
 
   it('does not repeat the same message on a re-render', async () => {
-    const { rerender } = render(
+    const { rerender } = renderRow(
       <LibraryRowFailure track={failedTrack()} retrying={false} onRetry={jest.fn()} />,
     );
     rerender(<LibraryRowFailure track={failedTrack()} retrying={false} onRetry={jest.fn()} />);

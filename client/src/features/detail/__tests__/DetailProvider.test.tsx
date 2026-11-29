@@ -1,3 +1,4 @@
+import { testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { renderHook } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
@@ -13,7 +14,11 @@ describe('useDetailPort', () => {
     const port = createMemoryDetailPort();
     function wrapper({ children }: { children: ReactNode }) {
       return (
-        <DetailProvider playlistSheet={detailPlaylistSheet} port={port}>
+        <DetailProvider
+          acquisition={testDetailAcquisition}
+          playlistSheet={detailPlaylistSheet}
+          port={port}
+        >
           {children}
         </DetailProvider>
       );

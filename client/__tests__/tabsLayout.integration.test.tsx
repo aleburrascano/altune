@@ -14,6 +14,7 @@ import LibraryLayout from '@/app/(tabs)/library/_layout';
 import SettingsLayout from '@/app/(tabs)/settings/_layout';
 import { authClientOver } from '@testing/fakeAuthClient';
 import { setPlatformOS } from '@testing/setPlatformOS';
+import { TestAcquisitionProvider } from '@testing/fakes/acquisition/testAcquisition';
 import { createRecordingPlayerNavigation } from '@testing/fakes/player/recordingPlayerNavigation';
 
 const { wrapper: PlayerNavigation } = createRecordingPlayerNavigation();
@@ -45,9 +46,11 @@ afterEach(() => {
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
-      <PlaybackContext.Provider value={IDLE}>
-        <PlayerNavigation>{children}</PlayerNavigation>
-      </PlaybackContext.Provider>
+      <TestAcquisitionProvider>
+        <PlaybackContext.Provider value={IDLE}>
+          <PlayerNavigation>{children}</PlayerNavigation>
+        </PlaybackContext.Provider>
+      </TestAcquisitionProvider>
     </QueryClientProvider>
   );
 }
@@ -185,9 +188,11 @@ async function openTabsPlaying(
     initialUrl,
     wrapper: ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>
-        <PlaybackContext.Provider value={playback}>
-          <PlayerNavigation>{children}</PlayerNavigation>
-        </PlaybackContext.Provider>
+        <TestAcquisitionProvider>
+          <PlaybackContext.Provider value={playback}>
+            <PlayerNavigation>{children}</PlayerNavigation>
+          </PlaybackContext.Provider>
+        </TestAcquisitionProvider>
       </QueryClientProvider>
     ),
   });

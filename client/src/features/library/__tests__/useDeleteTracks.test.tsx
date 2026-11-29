@@ -1,3 +1,7 @@
+import {
+  testLibraryAcquisition,
+  testAcquisition,
+} from '@testing/fakes/acquisition/testAcquisition';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider, type InfiniteData } from '@tanstack/react-query';
 import { ApiError, RETRY_TAIL } from '@shared/failure';
@@ -7,7 +11,6 @@ import {
   asTrackId,
   type TrackId,
 } from '@shared/catalog';
-import { useTrackStatusStore } from '@shared/acquisition';
 import { testOffline, libraryPinned } from '@testing/fakes/offline/testOffline';
 import { TRACK_CACHE_FAMILIES } from '@shared/events';
 import type { ReactNode } from 'react';
@@ -95,7 +98,7 @@ describe('useDeleteTracks', () => {
     mockDeleteTrack.mockReset();
     mockRetryAcquisition.mockReset();
     mockReacquireTrack.mockReset();
-    useTrackStatusStore.getState().reset();
+    testAcquisition.trackStatus.getState().reset();
     usePinnedStore.setState({ entries: {}, queue: [], isWorking: false, unpin: realUnpin });
     warn.mockReset();
   });
@@ -556,7 +559,12 @@ describe('useDeleteTracks', () => {
       return function Wrapper({ children }: { children: ReactNode }) {
         return (
           <QueryClientProvider client={queryClient}>
-            <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
+            <LibraryProvider
+              acquisition={testLibraryAcquisition}
+              playlists={libraryPlaylists}
+              offline={libraryPinned}
+              port={port}
+            >
               {children}
             </LibraryProvider>
           </QueryClientProvider>
@@ -690,7 +698,7 @@ describe('useDeleteTrack', () => {
     mockDeleteTrack.mockReset();
     mockRetryAcquisition.mockReset();
     mockReacquireTrack.mockReset();
-    useTrackStatusStore.getState().reset();
+    testAcquisition.trackStatus.getState().reset();
     usePinnedStore.setState({ entries: {}, queue: [], isWorking: false, unpin: realUnpin });
     warn.mockReset();
   });
@@ -705,7 +713,7 @@ describe('useDeleteTrack', () => {
       });
       queryClient.setQueryData(libraryKeys.featuring('who'), page([target], 1));
       queryClient.setQueryData(PLAYLIST_KEY, playlist([track('t9'), target]));
-      useTrackStatusStore
+      testAcquisition.trackStatus
         .getState()
         .patch(asTrackId('t2'), { acquisitionStatus: 'ready', failureMessage: null });
       let reject!: (e: Error) => void;
@@ -728,7 +736,7 @@ describe('useDeleteTrack', () => {
       const detail = queryClient.getQueryData<PlaylistDetailResponse>(PLAYLIST_KEY)!;
       expect(detail.tracks.map((t) => t.id)).toEqual(['t9', 't2']);
       expect(detail.track_count).toBe(2);
-      expect(useTrackStatusStore.getState().statuses['t2']).toEqual({
+      expect(testAcquisition.trackStatus.getState().statuses['t2']).toEqual({
         acquisitionStatus: 'ready',
         failureMessage: null,
       });
@@ -913,7 +921,7 @@ describe('useDeleteTrack', () => {
     it("useDeleteTrack: a delete failing after sign-out restores nothing into user B's library, status store or alerts", async () => {
       const { queryClient, wrapper, dialogs } = setup(ports);
       queryClient.setQueryData(TRACKS_KEY, libraryOf([track('a1'), track('a2')]));
-      useTrackStatusStore.getState().patch(asTrackId('a1'), READY);
+      testAcquisition.trackStatus.getState().patch(asTrackId('a1'), READY);
       const request = deferred();
       mockDeleteTrack.mockReturnValue(request.promise);
       const { result } = renderHook(() => useDeleteTrack(), { wrapper });
@@ -925,7 +933,7 @@ describe('useDeleteTrack', () => {
       await waitFor(() => expect(result.current.isError).toBe(true));
 
       expect(userBLibrary(queryClient)).toEqual(libraryOf([track('b1')]));
-      expect(useTrackStatusStore.getState().statuses).toEqual({ b1: READY });
+      expect(testAcquisition.trackStatus.getState().statuses).toEqual({ b1: READY });
       expect(dialogs.alerts).toEqual([]);
     });
   });
@@ -935,7 +943,12 @@ describe('useDeleteTrack', () => {
       return function Wrapper({ children }: { children: ReactNode }) {
         return (
           <QueryClientProvider client={queryClient}>
-            <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
+            <LibraryProvider
+              acquisition={testLibraryAcquisition}
+              playlists={libraryPlaylists}
+              offline={libraryPinned}
+              port={port}
+            >
               {children}
             </LibraryProvider>
           </QueryClientProvider>

@@ -1,3 +1,4 @@
+import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, act, waitFor } from '@testing-library/react-native';
@@ -44,7 +45,12 @@ function libraryPortAround(dialogs: RecordingDialogs, children: ReactNode) {
     confirmDestructive: dialogs.confirmDestructive,
   });
   return (
-    <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
+    <LibraryProvider
+      acquisition={testLibraryAcquisition}
+      playlists={libraryPlaylists}
+      offline={libraryPinned}
+      port={port}
+    >
       {children}
     </LibraryProvider>
   );

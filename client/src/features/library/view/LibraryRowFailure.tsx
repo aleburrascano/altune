@@ -1,8 +1,8 @@
 import { useEffect, type ReactElement } from 'react';
 import { StyleSheet, View, ActivityIndicator, type GestureResponderEvent } from 'react-native';
 import { Text, spacing, useTheme, Tappable, type TappableProps } from '@shared/ui';
-import { recordFailureShownOnce } from '@shared/acquisition';
 import type { FailedAcquisition, TrackFields, TrackId } from '@shared/catalog';
+import { useLibraryAcquisition } from '@features/library/view/LibraryProvider';
 
 type FailedTrack = TrackFields & FailedAcquisition;
 
@@ -16,9 +16,10 @@ export function LibraryRowFailure({
   onRetry: (() => void) | undefined;
 }): ReactElement {
   const message = track.failure_message ?? 'Acquisition failed';
+  const { recordFailureShownOnce } = useLibraryAcquisition();
   useEffect(() => {
     if (!retrying) recordFailureShownOnce(track.id, message);
-  }, [track.id, message, retrying]);
+  }, [recordFailureShownOnce, track.id, message, retrying]);
   return (
     <View style={styles.failedRow}>
       <Text

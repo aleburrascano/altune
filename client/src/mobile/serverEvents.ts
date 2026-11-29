@@ -15,7 +15,9 @@ import { isAppActive, subscribeAppState } from '@shared/lifecycle';
 import { warn } from '@shared/log';
 import { useRouteSegments } from '@shared/navigation';
 import { recordEvent } from '@shared/telemetry';
+import { useAcquisition } from '@features/acquisition';
 import { useOffline } from '@features/offline';
+import { acquisitionEffects } from '@/mobile/wiring/bridges/eventsToAcquisition';
 import { eventEffects } from '@/mobile/wiring/bridges/eventsToOffline';
 
 async function getAccessToken(): Promise<string | null> {
@@ -57,7 +59,15 @@ function startAppServerEvents(cache: QueryClient, effects: EventEffects): () => 
 export function ServerEventsBridge(): null {
   const queryClient = useQueryClient();
   const offline = useOffline();
-  useEffect(() => startAppServerEvents(queryClient, eventEffects(offline)), [queryClient, offline]);
+  const acquisition = useAcquisition();
+  useEffect(
+    () =>
+      startAppServerEvents(queryClient, {
+        ...acquisitionEffects(acquisition),
+        ...eventEffects(offline),
+      }),
+    [queryClient, offline, acquisition],
+  );
   return null;
 }
 

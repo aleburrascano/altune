@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
 import { OfflineReconcileBridge } from '@features/offline';
+import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import { transientRetryOptions } from '@shared/query';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
@@ -87,6 +88,7 @@ describe('mh09: an acquisition completing never restarts a stale pin on web', ()
       const { usePinnedStore } = offline;
       const { applyServerEvent } = require('@shared/events/shell/applyServerEvent');
       const { eventEffects: freshEffects } = require('@/mobile/wiring/bridges/eventsToOffline');
+      const { noEventEffects } = require('@testing/fakes/events/noEventEffects');
       const { QueryClient } = require('@tanstack/react-query');
       usePinnedStore.setState({
         entries: { t1: { trackId: asTrackId('t1'), status: 'ready', uri: 'file:///stale.mp3' } },
@@ -103,7 +105,7 @@ describe('mh09: an acquisition completing never restarts a stale pin on web', ()
           type: 'track_acquisition_completed',
           data: { track_id: 't1', audio_ref: 'ref-1' },
         },
-        freshEffects(offline),
+        { ...noEventEffects, ...freshEffects(offline) },
       );
       return usePinnedStore.getState().entries.t1?.status;
     });
@@ -148,7 +150,7 @@ describe('mh09: the settings screen omits the offline downloads card on web', ()
         { client },
         React.createElement(
           FeaturePorts,
-          { ports: httpFeaturePorts, offline: testOffline },
+          { ports: httpFeaturePorts, offline: testOffline, acquisition: testAcquisition },
           React.createElement(SettingsScreen, { retryOptions: transientRetryOptions }),
         ),
       ),

@@ -1,16 +1,14 @@
+import { trackIdentityKey } from '@shared/catalog';
+import { noEventEffects } from '@testing/fakes/events/noEventEffects';
+import {
+  testAcquisition,
+  testAcquisitionEffects,
+} from '@testing/fakes/acquisition/testAcquisition';
 import React, { useEffect } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { renderHook, render, act, waitFor, screen } from '@testing-library/react-native';
 
-import {
-  linkTrackIdentity,
-  patchTrackStatus,
-  startDownload,
-  trackIdentityKey,
-  useDownloadStore,
-  useTrackStatusStore,
-} from '@shared/acquisition';
 import { installAuthClient, useSession, useSignOut } from '@shared/auth';
 import type { DiscoveryResult } from '@shared/catalog';
 import { asTrackId } from '@shared/catalog';
@@ -77,7 +75,7 @@ function startOutboxOverDevice(): void {
 beforeEach(() => {
   startOutboxOverDevice();
   act(() => {
-    useTrackStatusStore.getState().reset();
+    testAcquisition.trackStatus.getState().reset();
   });
 });
 
@@ -235,7 +233,7 @@ describe('server event stream across an account switch', () => {
           getToken: async () => null,
           foreground: { isActive: () => true, subscribe: () => () => undefined },
           warn: () => undefined,
-          effects: { audioReplaced: () => undefined },
+          effects: { ...noEventEffects, ...testAcquisitionEffects },
         }),
       [cache],
     );
@@ -256,7 +254,7 @@ describe('server event stream across an account switch', () => {
   let auth: ScriptedAuth;
 
   function statusesInCache(): Record<string, unknown> {
-    return useTrackStatusStore.getState().statuses;
+    return testAcquisition.trackStatus.getState().statuses;
   }
 
   async function renderAppSignedInAs(user: Session['user']) {
@@ -275,7 +273,7 @@ describe('server event stream across an account switch', () => {
   beforeEach(() => {
     streams = [];
     act(() => {
-      useTrackStatusStore.getState().reset();
+      testAcquisition.trackStatus.getState().reset();
     });
   });
 
@@ -359,7 +357,7 @@ describe('acquisition and telemetry state across an account switch', () => {
 
   beforeEach(() => {
     act(() => {
-      useDownloadStore.getState().reset();
+      testAcquisition.downloads.getState().reset();
     });
   });
 
@@ -369,13 +367,13 @@ describe('acquisition and telemetry state across an account switch', () => {
       await waitFor(() => expect(session.result.current.status).toBe('signed-in'));
 
       act(() => {
-        startDownload(asTrackId('track-a'), {
+        testAcquisition.downloads.getState().start(asTrackId('track-a'), {
           title: 'A Song',
           artist: 'A Artist',
           artworkUrl: 'https://a/art',
         });
       });
-      expect(useDownloadStore.getState().entries['track-a']).toBeDefined();
+      expect(testAcquisition.downloads.getState().entries['track-a']).toBeDefined();
 
       __http.fail(EVENTS);
       await act(async () => {
@@ -399,7 +397,7 @@ describe('acquisition and telemetry state across an account switch', () => {
         await flushOutbox();
       });
 
-      expect(useDownloadStore.getState().entries).toEqual({});
+      expect(testAcquisition.downloads.getState().entries).toEqual({});
       expect(sentEvents().filter((e) => e.token === 'token-b')).toEqual([]);
       expect(fsDouble().readFile(OUTBOX_URI)).toBeUndefined();
 

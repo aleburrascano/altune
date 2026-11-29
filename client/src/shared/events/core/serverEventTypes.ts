@@ -1,4 +1,4 @@
-import type { TrackId } from '@shared/catalog';
+import type { TrackId, WireTrackStatus } from '@shared/catalog';
 import type { EventCache } from '@shared/events/core/eventCache';
 import type { ServerEvent } from '@shared/events/core/sseFrames';
 
@@ -29,8 +29,24 @@ export function isServerEventType(value: string): value is ServerEventType {
   return KNOWN.has(value);
 }
 
+export interface DownloadEventMeta {
+  title?: string | null;
+  artist?: string | null;
+  artworkUrl?: string | null;
+}
+
 export interface EventEffects {
   audioReplaced: (trackId: TrackId) => void;
+  audioInvalidated: (trackId: TrackId) => void;
+  isStaleStart: (trackId: TrackId) => boolean;
+  statusReported: (trackId: TrackId, status: WireTrackStatus) => void;
+  trackIdentified: (trackId: TrackId, identity: string | null) => void;
+  trackForgotten: (trackId: TrackId) => void;
+  downloadMetaKnown: (trackId: TrackId, meta: DownloadEventMeta) => void;
+  downloadStarted: (trackId: TrackId, meta: DownloadEventMeta) => void;
+  downloadProgressed: (trackId: TrackId, stage: string | null, meta: DownloadEventMeta) => void;
+  downloadCompleted: (trackId: TrackId) => void;
+  downloadFailed: (trackId: TrackId) => void;
 }
 
 export type ServerEventHandler = (cache: EventCache, event: ServerEvent) => void;

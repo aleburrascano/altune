@@ -1,13 +1,8 @@
+import { trackIdentityKey, asTrackId } from '@shared/catalog';
+import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
-import { asTrackId } from '@shared/catalog';
-import {
-  linkTrackIdentity,
-  patchTrackStatus,
-  trackIdentityKey,
-  useTrackStatusStore,
-} from '@shared/acquisition';
 
 import { optimisticTrackId, toCreateTrackRequest } from '@features/detail/core/saveTrack';
 import { RelatedTracksSection } from '@features/detail/view/RelatedTracksSection';
@@ -94,11 +89,11 @@ function saveIsInteractive(): boolean {
 beforeEach(async () => {
   await signInTestUser();
   __http.replyAll({ status: 204 });
-  useTrackStatusStore.getState().reset();
+  testAcquisition.trackStatus.getState().reset();
 });
 
 afterEach(() => {
-  useTrackStatusStore.getState().reset();
+  testAcquisition.trackStatus.getState().reset();
 });
 
 const CORRELATION_ID_SHAPE = /^[0-9a-f]{16}$/;
@@ -411,12 +406,10 @@ describe('TrackDetailBody pins its router calls', () => {
 describe('TrackDetailBody add to playlist during a pending save', () => {
   it('resolves to the server-issued id, never the optimistic placeholder', async () => {
     const placeholderId = optimisticTrackId(toCreateTrackRequest(trackResult()));
-    patchTrackStatus(
-      placeholderId,
-      { acquisitionStatus: 'pending', failureMessage: null },
-      'optimistic',
-    );
-    linkTrackIdentity(trackIdentityKey(TITLE, ARTIST), placeholderId);
+    testAcquisition.trackStatus
+      .getState()
+      .patch(placeholderId, { acquisitionStatus: 'pending', failureMessage: null }, 'optimistic');
+    testAcquisition.trackStatus.getState().link(trackIdentityKey(TITLE, ARTIST), placeholderId);
     __http.reply('POST /v1/tracks', { status: 201, json: savedTrackResponse('pending') });
     __http.reply('GET /v1/playlists', {
       status: 200,

@@ -1,3 +1,7 @@
+import {
+  testLibraryAcquisition,
+  TestAcquisitionProvider,
+} from '@testing/fakes/acquisition/testAcquisition';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
@@ -132,9 +136,16 @@ function renderActive(
   }
   render(
     <QueryClientProvider client={client}>
-      <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
-        <Library />
-      </LibraryProvider>
+      <TestAcquisitionProvider>
+        <LibraryProvider
+          acquisition={testLibraryAcquisition}
+          playlists={libraryPlaylists}
+          offline={libraryPinned}
+          port={port}
+        >
+          <Library />
+        </LibraryProvider>
+      </TestAcquisitionProvider>
     </QueryClientProvider>,
   );
   return () => seen.current!;
@@ -345,13 +356,16 @@ describe('useActiveLibraryView — playlist press', () => {
     function wrapper({ children }: { children: ReactNode }) {
       return (
         <QueryClientProvider client={client}>
-          <LibraryProvider
-            playlists={libraryPlaylists}
-            offline={libraryPinned}
-            port={createMemoryLibraryPort()}
-          >
-            {children}
-          </LibraryProvider>
+          <TestAcquisitionProvider>
+            <LibraryProvider
+              acquisition={testLibraryAcquisition}
+              playlists={libraryPlaylists}
+              offline={libraryPinned}
+              port={createMemoryLibraryPort()}
+            >
+              {children}
+            </LibraryProvider>
+          </TestAcquisitionProvider>
         </QueryClientProvider>
       );
     }

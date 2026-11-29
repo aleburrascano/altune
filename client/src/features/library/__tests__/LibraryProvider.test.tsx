@@ -1,3 +1,4 @@
+import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { renderHook } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
@@ -15,7 +16,12 @@ describe('useLibraryPort', () => {
     const port = createMemoryLibraryPort();
     function wrapper({ children }: { children: ReactNode }) {
       return (
-        <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
+        <LibraryProvider
+          acquisition={testLibraryAcquisition}
+          playlists={libraryPlaylists}
+          offline={libraryPinned}
+          port={port}
+        >
           {children}
         </LibraryProvider>
       );
@@ -31,8 +37,18 @@ describe('useLibraryPort', () => {
     const inner = createMemoryLibraryPort();
     function wrapper({ children }: { children: ReactNode }) {
       return (
-        <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={outer}>
-          <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={inner}>
+        <LibraryProvider
+          acquisition={testLibraryAcquisition}
+          playlists={libraryPlaylists}
+          offline={libraryPinned}
+          port={outer}
+        >
+          <LibraryProvider
+            acquisition={testLibraryAcquisition}
+            playlists={libraryPlaylists}
+            offline={libraryPinned}
+            port={inner}
+          >
             {children}
           </LibraryProvider>
         </LibraryProvider>

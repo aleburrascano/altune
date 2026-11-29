@@ -1,3 +1,4 @@
+import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
@@ -27,7 +28,12 @@ function wrapperFor(port: LibraryPort) {
     return (
       <QueryClientProvider client={client}>
         <PlaylistsProvider port={playlistsPort}>
-          <LibraryProvider playlists={libraryPlaylists} offline={libraryPinned} port={port}>
+          <LibraryProvider
+            acquisition={testLibraryAcquisition}
+            playlists={libraryPlaylists}
+            offline={libraryPinned}
+            port={port}
+          >
             {children}
           </LibraryProvider>
         </PlaylistsProvider>
