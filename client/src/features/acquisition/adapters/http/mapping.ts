@@ -31,11 +31,20 @@ function kindOf(error: unknown): AcquisitionFailureKind {
 
 export function toAcquisitionFailure(error: unknown): AcquisitionFailure {
   const correlationId = correlationIdOf(error);
-  const details: AcquisitionFailureDetails = { kind: kindOf(error), retryable: isRetryable(error) };
+  const details: AcquisitionFailureDetails = {
+    kind: kindOf(error),
+    retryable: isRetryable(error),
+    cause: error,
+  };
   if (error instanceof ApiError) {
     details.status = error.status;
     if (error.code !== undefined) details.code = error.code;
   }
   if (correlationId !== undefined) details.correlationId = correlationId;
-  return new AcquisitionFailure(error instanceof Error ? error.message : String(error), details);
+  const failure = new AcquisitionFailure(
+    error instanceof Error ? error.message : String(error),
+    details,
+  );
+  if (error instanceof Error && error.stack !== undefined) failure.stack = error.stack;
+  return failure;
 }

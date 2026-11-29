@@ -6,6 +6,7 @@ export interface AcquisitionFailureDetails {
   status?: number;
   code?: string;
   correlationId?: string;
+  cause?: unknown;
 }
 
 export class AcquisitionFailure extends Error {
@@ -16,7 +17,7 @@ export class AcquisitionFailure extends Error {
   readonly correlationId?: string;
 
   constructor(message: string, details: AcquisitionFailureDetails) {
-    super(message);
+    super(message, details.cause === undefined ? undefined : { cause: details.cause });
     this.name = 'AcquisitionFailure';
     this.kind = details.kind;
     this.retryable = details.retryable;

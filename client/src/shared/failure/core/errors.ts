@@ -64,9 +64,19 @@ export class NetworkError extends Error {
   }
 }
 
+function rootCauseOf(error: unknown): unknown {
+  return error instanceof Error && error.cause !== undefined ? rootCauseOf(error.cause) : error;
+}
+
 export function correlationIdOf(error: unknown): string | undefined {
-  if (error instanceof ApiError || error instanceof NetworkError) return error.correlationId;
+  const root = rootCauseOf(error);
+  if (root instanceof ApiError || root instanceof NetworkError) return root.correlationId;
   return undefined;
+}
+
+export function httpStatusOf(error: unknown): number | undefined {
+  const root = rootCauseOf(error);
+  return root instanceof ApiError ? root.status : undefined;
 }
 
 export function isSessionRefusal(error: unknown): boolean {

@@ -65,5 +65,11 @@ export function nextLifecycle(state: LifecycleState, event: LifecycleEvent): Lif
       return { status: 'ready', phase: 'failed' };
     case 'response':
       return responded(state, event.status);
+    default:
+      return unhandled(event);
   }
+}
+
+function unhandled(event: never): never {
+  throw new Error(`unhandled lifecycle event: ${JSON.stringify(event)}`);
 }

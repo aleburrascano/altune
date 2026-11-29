@@ -11,7 +11,7 @@ import {
   type UseMutationResult,
 } from '@tanstack/react-query';
 
-import { correlationIdOf, ApiError } from '@shared/failure';
+import { correlationIdOf, httpStatusOf } from '@shared/failure';
 import {
   onlyWhileTheStartingSessionLasts,
   pinStartingSession,
@@ -41,7 +41,7 @@ type UserActionFieldsBeforeJson = {
 
 function failureFields(failure: Error): UserActionFieldsBeforeJson {
   return {
-    status: failure instanceof ApiError ? failure.status : undefined,
+    status: httpStatusOf(failure),
     correlation_id: correlationIdOf(failure),
     error: failure.message,
   };

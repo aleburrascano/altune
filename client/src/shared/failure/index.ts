@@ -7,6 +7,7 @@ export {
   ContractError,
   NetworkError,
   correlationIdOf,
+  httpStatusOf,
   isAbort,
   isContractError,
   isNetworkError,
