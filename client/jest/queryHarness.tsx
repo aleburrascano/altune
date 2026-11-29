@@ -3,11 +3,8 @@ import { QueryClient, QueryClientProvider, notifyManager } from '@tanstack/react
 import { act } from '@testing-library/react-native';
 
 import type { AcquisitionPort } from '@features/acquisition';
-import {
-  TestAcquisitionProvider,
-  testAcquisition,
-  testDetailAcquisition,
-} from '@testing/fakes/acquisition/testAcquisition';
+import { testAcquisition, testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import type { PlaybackContextValue } from '@shared/playback';
 import { makeIdlePlayback } from '@testing/factories';
 import { PlaybackContext } from '@shared/playback';

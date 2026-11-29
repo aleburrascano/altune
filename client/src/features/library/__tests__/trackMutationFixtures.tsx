@@ -7,8 +7,8 @@ import type {
 import {
   testLibraryAcquisition,
   testAcquisition,
-  TestAcquisitionProvider,
 } from '@testing/fakes/acquisition/testAcquisition';
+import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import React from 'react';
 import {
   QueryClient,

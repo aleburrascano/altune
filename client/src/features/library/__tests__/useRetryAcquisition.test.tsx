@@ -2,8 +2,8 @@ import { failureFromWire } from '@testing/fakes/acquisition/inMemoryAcquisitionP
 import {
   testLibraryAcquisition,
   testAcquisition,
-  TestAcquisitionProvider,
 } from '@testing/fakes/acquisition/testAcquisition';
+import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import {
   type TrackResponse,

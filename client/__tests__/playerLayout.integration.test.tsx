@@ -6,7 +6,7 @@ import { act, renderRouter, screen } from 'expo-router/testing-library';
 import { PlaybackContext, type PlaybackContextValue } from '@shared/playback';
 import { makeIdlePlayback } from '@testing/factories';
 import { setWindowWidth } from '@testing/setWindowWidth';
-import { TestAcquisitionProvider } from '@testing/fakes/acquisition/testAcquisition';
+import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 
 import PlayerLayout from '@/app/player/_layout';
 import { createRecordingPlayerNavigation } from '@testing/fakes/player/recordingPlayerNavigation';

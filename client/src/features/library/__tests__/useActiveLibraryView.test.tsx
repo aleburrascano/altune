@@ -1,7 +1,5 @@
-import {
-  testLibraryAcquisition,
-  TestAcquisitionProvider,
-} from '@testing/fakes/acquisition/testAcquisition';
+import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';

@@ -14,7 +14,7 @@ import LibraryLayout from '@/app/(tabs)/library/_layout';
 import SettingsLayout from '@/app/(tabs)/settings/_layout';
 import { authClientOver } from '@testing/fakeAuthClient';
 import { setPlatformOS } from '@testing/setPlatformOS';
-import { TestAcquisitionProvider } from '@testing/fakes/acquisition/testAcquisition';
+import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { createRecordingPlayerNavigation } from '@testing/fakes/player/recordingPlayerNavigation';
 
 const { wrapper: PlayerNavigation } = createRecordingPlayerNavigation();

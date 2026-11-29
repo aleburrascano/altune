@@ -1,10 +1,8 @@
 import type { ReactElement, ReactNode } from 'react';
 
 import { DetailProvider, type DetailPort } from '@features/detail';
-import {
-  TestAcquisitionProvider,
-  testDetailAcquisition,
-} from '@testing/fakes/acquisition/testAcquisition';
+import { testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
 import { detailPlaylistSheet } from '@testing/fakes/playlists/testPlaylists';
 

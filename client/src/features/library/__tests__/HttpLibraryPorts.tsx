@@ -1,7 +1,5 @@
-import {
-  testLibraryAcquisition,
-  TestAcquisitionProvider,
-} from '@testing/fakes/acquisition/testAcquisition';
+import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import type { ReactElement, ReactNode } from 'react';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
 import { httpLibraryPort } from '@features/library/adapters/http/libraryHttp';
