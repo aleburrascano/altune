@@ -797,7 +797,7 @@ func countTracksForUser(ctx context.Context, t *testing.T, pool *pgxpool.Pool, u
 	return n
 }
 
-func TestPostgresTrackRepo_Add_PendingRowIsClaimableWithoutEnqueue(t *testing.T) {
+func TestPostgresTrackRepo_Add_LeavesTheJobRowToDownloadsEnqueue(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	ctx := context.Background()
@@ -809,14 +809,13 @@ func TestPostgresTrackRepo_Add_PendingRowIsClaimableWithoutEnqueue(t *testing.T)
 		t.Fatalf("Add: %v", err)
 	}
 
-	var claimable bool
+	var jobRows int
 	if err := pool.QueryRow(ctx,
-		`SELECT available_at <= now() FROM acquisition_jobs WHERE track_id = $1`,
-		track.ID().UUID()).Scan(&claimable); err != nil {
-		t.Fatalf("read job available_at: %v", err)
+		`SELECT count(*) FROM acquisition_jobs WHERE track_id = $1`, track.ID().UUID()).Scan(&jobRows); err != nil {
+		t.Fatalf("count job rows: %v", err)
 	}
-	if !claimable {
-		t.Fatal("pending row has no job available_at, so no worker can ever claim it")
+	if jobRows != 0 {
+		t.Fatalf("job rows after Add = %d, want 0: library writes no queue state, download's Schedule creates the row and its requeue job recovers a lost one", jobRows)
 	}
 }
 
@@ -1068,7 +1067,8 @@ func TestPostgresTrackRepo_GetByIDCarriesTheAcquisitionLeaseGeneration(t *testin
 		t.Fatalf("Add: %v", err)
 	}
 	if _, err := pool.Exec(ctx,
-		`UPDATE acquisition_jobs SET attempts = 3 WHERE track_id = $1`, track.ID().UUID()); err != nil {
+		`INSERT INTO acquisition_jobs (track_id, attempts) VALUES ($1, 3)
+		 ON CONFLICT (track_id) DO UPDATE SET attempts = EXCLUDED.attempts`, track.ID().UUID()); err != nil {
 		t.Fatalf("simulate queue claims: %v", err)
 	}
 

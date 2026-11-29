@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-func TestPostgresJobQueue_QueueWritesRacingACatalogWriteThatChangesAMirroredColumnNeverDeadlock(t *testing.T) {
+func TestPostgresJobQueue_QueueWritesRacingACatalogWriteNeverDeadlock(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)

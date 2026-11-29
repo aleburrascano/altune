@@ -40,7 +40,8 @@ func reclaimTrack(t *testing.T, pool *pgxpool.Pool, trackID library.TrackId) dow
 	t.Helper()
 	var attempts int
 	if err := pool.QueryRow(context.Background(),
-		`UPDATE acquisition_jobs SET attempts = attempts + 1 WHERE track_id = $1 RETURNING attempts`,
+		`INSERT INTO acquisition_jobs (track_id, attempts) VALUES ($1, 1)
+		 ON CONFLICT (track_id) DO UPDATE SET attempts = acquisition_jobs.attempts + 1 RETURNING attempts`,
 		trackID.UUID()).Scan(&attempts); err != nil {
 		t.Fatalf("reclaim: %v", err)
 	}

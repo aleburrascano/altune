@@ -35,7 +35,8 @@ func insertTrack(t *testing.T, pool *pgxpool.Pool, status, audioRef string, avai
 		t.Fatalf("insert %s track: %v", status, err)
 	}
 	if _, err := pool.Exec(context.Background(),
-		`UPDATE acquisition_jobs SET available_at = $2 WHERE track_id = $1`, track.ID.UUID(), availableAt); err != nil {
+		`INSERT INTO acquisition_jobs (track_id, available_at) VALUES ($1, $2)
+		 ON CONFLICT (track_id) DO UPDATE SET available_at = EXCLUDED.available_at`, track.ID.UUID(), availableAt); err != nil {
 		t.Fatalf("schedule job: %v", err)
 	}
 	t.Cleanup(func() {

@@ -591,7 +591,7 @@ func TestPostgresUpgradeStore_SettleAcquisitionRefusesAStaleFenceAndWritesNothin
 	ctx := context.Background()
 
 	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: `{"grade":"C"}`, sourceURL: sourceURL("fence")})
-	if _, err := pool.Exec(ctx, `UPDATE acquisition_jobs SET attempts = 5 WHERE track_id = $1`, id.UUID()); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO acquisition_jobs (track_id, attempts) VALUES ($1, 5) ON CONFLICT (track_id) DO UPDATE SET attempts = EXCLUDED.attempts`, id.UUID()); err != nil {
 		t.Fatalf("hold the job at attempt 5: %v", err)
 	}
 

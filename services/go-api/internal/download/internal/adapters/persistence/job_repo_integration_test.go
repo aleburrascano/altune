@@ -42,7 +42,8 @@ func insertPendingTrackForUser(t *testing.T, pool *pgxpool.Pool, userID ids.User
 		t.Fatalf("insert track: %v", err)
 	}
 	if _, err := pool.Exec(context.Background(),
-		`UPDATE acquisition_jobs SET available_at = $2 WHERE track_id = $1`, track.ID.UUID(), availableAt); err != nil {
+		`INSERT INTO acquisition_jobs (track_id, available_at) VALUES ($1, $2)
+		 ON CONFLICT (track_id) DO UPDATE SET available_at = EXCLUDED.available_at`, track.ID.UUID(), availableAt); err != nil {
 		t.Fatalf("schedule job: %v", err)
 	}
 	t.Cleanup(func() {
@@ -63,6 +64,9 @@ func insertFailedTrackForUser(t *testing.T, pool *pgxpool.Pool, userID ids.UserI
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE id = $1`, track.ID.UUID())
 	})
+	if _, err := pool.Exec(context.Background(), `INSERT INTO acquisition_jobs (track_id) VALUES ($1) ON CONFLICT (track_id) DO NOTHING`, track.ID.UUID()); err != nil {
+		t.Fatalf("insert job row: %v", err)
+	}
 	return track.ID
 }
 
@@ -679,13 +683,13 @@ FROM generate_series(1, 3000) AS n`); err != nil {
 		t.Fatalf("seed tracks: %v", err)
 	}
 	scheduled, err := tx.Exec(ctx, `
-UPDATE acquisition_jobs SET available_at = now() + interval '1 hour'
-WHERE track_id IN (SELECT id FROM tracks WHERE title = 'plan seed')`)
+INSERT INTO acquisition_jobs (track_id, available_at)
+SELECT id, now() + interval '1 hour' FROM tracks WHERE title = 'plan seed'`)
 	if err != nil {
 		t.Fatalf("schedule seeded jobs: %v", err)
 	}
 	if scheduled.RowsAffected() != 3000 {
-		t.Fatalf("scheduled %d seeded jobs, want 3000: the insert no longer creates a job row per track", scheduled.RowsAffected())
+		t.Fatalf("scheduled %d seeded jobs, want 3000", scheduled.RowsAffected())
 	}
 	if _, err := tx.Exec(ctx, `ANALYZE acquisition_jobs`); err != nil {
 		t.Fatalf("analyze acquisition_jobs: %v", err)

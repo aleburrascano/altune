@@ -224,7 +224,7 @@ WHERE id = $1`, track.ID().UUID()); err != nil {
 		t.Fatalf("mark ready graded C: %v", err)
 	}
 	if _, err := pool.Exec(context.Background(),
-		`UPDATE acquisition_jobs SET available_at = NULL WHERE track_id = $1`, track.ID().UUID()); err != nil {
+		`INSERT INTO acquisition_jobs (track_id) VALUES ($1) ON CONFLICT (track_id) DO UPDATE SET available_at = NULL`, track.ID().UUID()); err != nil {
 		t.Fatalf("unschedule the finished job: %v", err)
 	}
 	if _, err := pool.Exec(context.Background(), `
