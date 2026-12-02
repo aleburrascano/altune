@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 cd "$(dirname "$0")/.." || exit 1
 script=$PWD/api-breaking-changes.sh
-levels_file=$PWD/../services/go-api/oasdiff-levels.txt
 fail=0
 
 scratch=$(mktemp -d); trap 'rm -rf "$scratch"' EXIT
@@ -13,6 +12,7 @@ spec_with() {
 }
 delete_op=',"delete":{"responses":{"204":{"description":"No Content"}}}'
 enum_added_line='GET /v1/x added the new `c` enum value to the `k` response property for the response status `200`'
+delete_line='DELETE /v1/x API removed without deprecation'
 
 OUT=""; CODE=0
 run() { OUT=$(cd "$repo" && bash "$script" main 2>&1); CODE=$?; }
@@ -22,58 +22,103 @@ check() {
 expect_out() {
   grep -qF -- "$1" <<<"$OUT" || { echo "FAIL output should mention '$1'"; sed 's/^/    /' <<<"$OUT"; fail=1; }
 }
+commit_change() {
+  git -C "$repo" add -A
+  if [ $# -gt 1 ]; then git -C "$repo" commit -q -m "$1" -m "$2"; else git -C "$repo" commit -q -m "$1"; fi
+}
+fresh_branch() {
+  git -C "$repo" checkout -q main
+  git -C "$repo" branch -q -D "$1" 2>/dev/null
+  git -C "$repo" checkout -q -b "$1"
+}
 
 git init -q -b main "$repo" && git -C "$repo" config user.email t@t && git -C "$repo" config user.name t
 mkdir -p "$repo/$dir"
-cp "$levels_file" "$repo/$dir/oasdiff-levels.txt"
-: >"$repo/$dir/oasdiff-allow.txt"
 spec_with '"a","b"' "$delete_op" >"$repo/$dir/openapi.json"
-git -C "$repo" add -A && git -C "$repo" commit -qm base
+commit_change base
 
+fresh_branch no-break
 run
-check 0 "an unchanged spec passes"
+check 0 "no break: an unchanged spec passes"
 expect_out "ok"
+expect_out "0 declared"
 
-spec_with '"a","b","c"' "" >"$repo/$dir/openapi.json"
+fresh_branch undeclared
+spec_with '"a","b","c"' "$delete_op" >"$repo/$dir/openapi.json"
+commit_change "add an enum value"
 run
-check 1 "a removed operation and a response enum value added are breaking"
+check 1 "an undeclared break fails, with oasdiff's default level and no levels file, so a response enum value added is an error"
 expect_out "FAIL GET /v1/x: added the new \`c\` enum value"
+expect_out "API-Break: $enum_added_line"
+
+fresh_branch declared
+spec_with '"a","b","c"' "$delete_op" >"$repo/$dir/openapi.json"
+commit_change "add an enum value" "API-Break: $enum_added_line"
+run
+check 0 "a break declared by a trailer on a commit of the branch passes"
+expect_out "1 declared"
+
+fresh_branch declared-by-id
+spec_with '"a","b","c"' "$delete_op" >"$repo/$dir/openapi.json"
+commit_change "add an enum value" "API-Break: response-property-enum-value-added"
+run
+check 0 "a break declared by its oasdiff id passes"
+
+fresh_branch declared-late
+spec_with '"a","b","c"' "$delete_op" >"$repo/$dir/openapi.json"
+commit_change "add an enum value"
+git -C "$repo" commit -q --allow-empty -m "explain" -m "API-Break: $enum_added_line"
+run
+check 0 "the trailer may sit on any commit of the branch"
+
+fresh_branch half-declared
+spec_with '"a","b","c"' "" >"$repo/$dir/openapi.json"
+commit_change "two breaks" "API-Break: $enum_added_line"
+run
+check 1 "a trailer declares only the break it names"
 expect_out "FAIL DELETE /v1/x: API removed without deprecation"
-expect_out "add this exact line to services/go-api/oasdiff-allow.txt"
+expect_out "API-Break: $delete_line"
 
-spec_with '"a","b","c"' "$delete_op" >"$repo/$dir/openapi.json"
+fresh_branch both-declared
+spec_with '"a","b","c"' "" >"$repo/$dir/openapi.json"
+commit_change "two breaks" "$(printf 'API-Break: %s\nAPI-Break: %s' "$enum_added_line" "$delete_line")"
 run
-check 1 "a response enum value added alone fails, the level raised by the levels file"
-expect_out "FAIL GET /v1/x"
+check 0 "two trailers declare two breaks"
+expect_out "2 declared"
 
-printf '%s\n' "$enum_added_line" >"$repo/$dir/oasdiff-allow.txt"
-run
-check 0 "an allowed break passes"
-expect_out "1 allowed"
-
+fresh_branch stale-trailer
 spec_with '"a","b"' "$delete_op" >"$repo/$dir/openapi.json"
+git -C "$repo" commit -q --allow-empty -m "no break here" -m "API-Break: $enum_added_line"
 run
-check 1 "an allow line the output no longer needs fails"
-expect_out "oasdiff-allow.txt line 1 matches no breaking change"
-expect_out "fix: delete that line"
+check 1 "a trailer that names nothing fails, so trailers cannot go stale"
+expect_out "API-Break trailer matches no breaking change: $enum_added_line"
+expect_out "fix: remove that trailer"
 
+fresh_branch reworded-trailer
 spec_with '"a","b","c"' "$delete_op" >"$repo/$dir/openapi.json"
-printf '%s\n' "$enum_added_line" >"$repo/$dir/oasdiff-allow.txt"
-git -C "$repo" checkout -q -b landed
-git -C "$repo" add -A && git -C "$repo" commit -qm "the break and its allow line land"
-OUT=$(cd "$repo" && bash "$script" landed 2>&1); CODE=$?
-check 0 "an allow line already on the base that matches nothing is a note, so a landed break does not fail other branches"
-expect_out "is already on landed and matches no breaking change"
-printf '%s\nGET /v1/x some other break\n' "$enum_added_line" >"$repo/$dir/oasdiff-allow.txt"
-OUT=$(cd "$repo" && bash "$script" landed 2>&1); CODE=$?
-check 1 "a new allow line that matches nothing still fails when the base holds other lines"
-expect_out "oasdiff-allow.txt line 2 matches no breaking change"
+commit_change "add an enum value" "API-Break: GET /v1/x added the new \`z\` enum value to the \`k\` response property for the response status \`200\`"
+run
+check 1 "a trailer for another break fails and leaves the real break undeclared"
+expect_out "matches no breaking change"
+expect_out "FAIL GET /v1/x: added the new \`c\` enum value"
 
-: >"$repo/$dir/oasdiff-allow.txt"
-git -C "$repo" checkout -q -b empty
-git -C "$repo" rm -q -r --cached "$dir/openapi.json" >/dev/null
-git -C "$repo" commit -qm "no spec"
-OUT=$(cd "$repo" && bash "$script" empty 2>&1); CODE=$?
+fresh_branch landed
+spec_with '"a","b","c"' "$delete_op" >"$repo/$dir/openapi.json"
+commit_change "the break lands" "API-Break: $enum_added_line"
+git -C "$repo" checkout -q main
+git -C "$repo" merge -q --ff-only landed
+fresh_branch after-merge
+run
+check 0 "a trailer already on the base is out of range, so a landed break does not fail the next branch"
+expect_out "0 declared"
+
+fresh_branch no-spec
+git -C "$repo" rm -q -f "$dir/openapi.json"
+commit_change "no spec"
+git -C "$repo" checkout -q main
+git -C "$repo" merge -q --ff-only no-spec
+fresh_branch next
+run
 check 0 "a base with no spec has nothing to compare"
 expect_out "nothing to compare against"
 

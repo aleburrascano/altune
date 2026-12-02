@@ -1,2 +1,0 @@
-GET /v1/playback/queue-state added `#/components/schemas/QueueSourceLibraryDTO, #/components/schemas/QueueSourcePlaylistDTO, #/components/schemas/QueueSourceSearchDTO` to the `source/anyOf[#/components/schemas/QueueSourceDTO]` response property `oneOf` list for the response status `200`
-PUT /v1/playback/queue-state the request property `source/anyOf[#/components/schemas/QueueSourceRequest]/kind` became required

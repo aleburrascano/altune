@@ -1016,7 +1016,7 @@ func TestPostgresTrackRepo_RoundTripsTheCatalogIdentity(t *testing.T) {
 
 	pinned := newTestTrackForDB(t, userId)
 	cleanupTrack(t, pool, pinned.ID(), userId)
-	mbid := "5b11f4ce-a62d-471e-81fc-a69a8278c7da"
+	mbid := domain.MBID("5b11f4ce-a62d-471e-81fc-a69a8278c7da")
 	explicit := true
 	sources := []domain.CatalogSource{{Provider: "deezer", ExternalID: "42"}, {Provider: "soundcloud", ExternalID: "abc", URL: "https://soundcloud.com/artist/track"}}
 	if err := pinned.SetCatalogIdentity(&mbid, &explicit, sources); err != nil {
@@ -1389,7 +1389,7 @@ func TestPostgresTrackRepo_TrackListsStopAtTheirCeilingInLibraryPages(t *testing
 		if err != nil {
 			t.Fatalf("ListOwnedTrackRefs: %v", err)
 		}
-		distinct := map[string]bool{}
+		distinct := map[domain.TrackId]bool{}
 		for _, ref := range refs {
 			distinct[ref.ID] = true
 		}

@@ -31,7 +31,7 @@ func (r creditResolver) Resolve(ctx context.Context, artist, title string) ([]do
 }
 
 func storableFeaturedArtist(ctx context.Context, credit ports.FeaturedArtistCredit) (domain.FeaturedArtist, bool) {
-	fa, ok := domain.NewFeaturedArtist(credit.Name, credit.MBID, credit.DeezerID)
+	fa, ok := domain.NewFeaturedArtist(credit.Name, domain.MBID(credit.MBID), domain.DeezerID(credit.DeezerID))
 	if !ok {
 		return domain.FeaturedArtist{}, false
 	}

@@ -153,6 +153,7 @@ func TestGet_CarriesEveryFactOfTheTrackThatTheSnapshotHolds(t *testing.T) {
 	id := librarytest.NewTrackId()
 	userId := ids.NewUserId(uuid.New())
 	mbid, explicit := "5b11f4ce-a62d-471e-81fc-a69a8278c7da", true
+	libraryMBID := librarydoor.MBID(mbid)
 	catalogLength, storedLength := 226.0, 224.5
 	isrc, year, number := "USRC17607839", 1997, 7
 	albumArtist, genre, audioRef, sourceURL := "Bran Van 3000", "Trip hop", "ref-1", "https://example.test/a"
@@ -160,7 +161,7 @@ func TestGet_CarriesEveryFactOfTheTrackThatTheSnapshotHolds(t *testing.T) {
 	sources := []librarydoor.CatalogSource{{Provider: "deezer", ExternalID: "42", URL: "https://deezer.example/42"}}
 	track := librarytest.RestoreTrack(librarytest.TrackSnapshot{
 		ID: id, UserId: userId, Title: "Drinking in L.A.", Artist: "Bran Van 3000", Album: "Glee",
-		DurationSeconds: &storedLength, CatalogDurationSeconds: &catalogLength, CatalogMBID: &mbid, CatalogExplicit: &explicit,
+		DurationSeconds: &storedLength, CatalogDurationSeconds: &catalogLength, CatalogMBID: &libraryMBID, CatalogExplicit: &explicit,
 		CatalogSources: sources, ISRC: &isrc, Year: &year, TrackNumber: &number, AlbumArtist: &albumArtist, Genre: &genre,
 		AudioRef: &audioRef, AudioSourceURL: &sourceURL, EvidenceJSON: evidence,
 		DownloadStatus: librarydoor.AcquisitionReady, Version: 9,
@@ -617,7 +618,7 @@ func TestCompletePersistsTheResolvedISRCOnlyWhenTheTrackHasNone(t *testing.T) {
 
 func TestGetExposesTheCatalogIdentity(t *testing.T) {
 	track, userId := newTrack(t, 1)
-	mbid := "5b11f4ce-a62d-471e-81fc-a69a8278c7da"
+	mbid := librarydoor.MBID("5b11f4ce-a62d-471e-81fc-a69a8278c7da")
 	explicit := true
 	sources := []librarydoor.CatalogSource{{Provider: "deezer", ExternalID: "42"}}
 	if err := track.SetCatalogIdentity(&mbid, &explicit, sources); err != nil {
@@ -631,7 +632,7 @@ func TestGetExposesTheCatalogIdentity(t *testing.T) {
 	if err != nil || snap == nil {
 		t.Fatalf("Get = %v, %v", snap, err)
 	}
-	if snap.CatalogMBID == nil || *snap.CatalogMBID != mbid {
+	if snap.CatalogMBID == nil || *snap.CatalogMBID != string(mbid) {
 		t.Errorf("CatalogMBID = %v, want %q", snap.CatalogMBID, mbid)
 	}
 	if snap.CatalogExplicit == nil || !*snap.CatalogExplicit {
@@ -933,7 +934,7 @@ func studioLabelledTrack(t *testing.T) (*librarydoor.Track, ids.UserId) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mbid, isrc, year, length := "7933a65c-2c66-4ec1-9880-e46b5d2f05de", "USAM18490008", 1984, 195.0
+	mbid, isrc, year, length := librarydoor.MBID("7933a65c-2c66-4ec1-9880-e46b5d2f05de"), "USAM18490008", 1984, 195.0
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
 		s.CatalogMBID, s.ISRC, s.Year, s.CatalogDurationSeconds = &mbid, &isrc, &year, &length
 		s.Version = 1

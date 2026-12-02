@@ -1,9 +1,4 @@
-import type {
-  AlbumGroup as WireAlbumGroup,
-  ArtistGroup as WireArtistGroup,
-  ListAlbumsResponse,
-  ListArtistsResponse,
-} from '@shared/apiClient';
+import type { WireComponents } from '@shared/apiClient';
 
 import type {
   AlbumGroup,
@@ -11,6 +6,12 @@ import type {
   ArtistGroup,
   ArtistsPage,
 } from '@features/library/core/libraryGroups';
+
+type Schemas = WireComponents['schemas'];
+type WireAlbumGroup = Schemas['AlbumGroupDTO'];
+type WireArtistGroup = Schemas['ArtistGroupDTO'];
+type WireAlbumsPage = Schemas['ListAlbumsResponse'];
+type WireArtistsPage = Schemas['ListArtistsResponse'];
 
 function toAlbumGroup(wire: WireAlbumGroup): AlbumGroup {
   return {
@@ -34,10 +35,10 @@ function toArtistGroup(wire: WireArtistGroup): ArtistGroup {
   };
 }
 
-export function toAlbumsPage(wire: ListAlbumsResponse): AlbumsPage {
+export function toAlbumsPage(wire: WireAlbumsPage): AlbumsPage {
   return { items: wire.items.map(toAlbumGroup), total: wire.total };
 }
 
-export function toArtistsPage(wire: ListArtistsResponse): ArtistsPage {
+export function toArtistsPage(wire: WireArtistsPage): ArtistsPage {
   return { items: wire.items.map(toArtistGroup), total: wire.total };
 }

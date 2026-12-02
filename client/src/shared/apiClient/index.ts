@@ -42,13 +42,12 @@ export type {
   UnreleasedVersion,
 } from '@shared/apiClient/adapters/enrichment';
 export type {
-  AlbumGroup,
-  ArtistGroup,
   LibraryQuery,
   LibrarySort,
   ListAlbumsResponse,
   ListArtistsResponse,
 } from '@shared/apiClient/adapters/library';
+export type { components as WireComponents } from '@shared/apiClient/core/wire.generated';
 export type {
   Favorite,
   FavoriteRef,

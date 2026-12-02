@@ -29,17 +29,18 @@ func testUser() ids.UserId {
 
 func TestListOwnedTracks_CarriesEveryFieldOfEachRefInOrder(t *testing.T) {
 	num := 4
+	first, second := ids.NewTrackId(), ids.NewTrackId()
 	tracks, err := searchfromlibrary.NewOwnedTracks(fakeRefs{refs: []library.OwnedTrackRef{
-		{ID: "t-1", Title: "Black", Artist: "Pearl Jam", DownloadStatus: "ready", TrackNumber: &num, ISRC: "us-sm1-91-00002", Album: "Ten"},
-		{ID: "t-2", Title: "Alive", Artist: "Pearl Jam"},
+		{ID: first, Title: "Black", Artist: "Pearl Jam", DownloadStatus: "ready", TrackNumber: &num, ISRC: "us-sm1-91-00002", Album: "Ten"},
+		{ID: second, Title: "Alive", Artist: "Pearl Jam"},
 	}}).ListOwnedTracks(context.Background(), testUser())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
 	want := []search.OwnedTrack{
-		{TrackID: "t-1", Title: "Black", Artist: "Pearl Jam", AcquisitionStatus: "ready", TrackNumber: &num, ISRC: "us-sm1-91-00002", Album: "Ten"},
-		{TrackID: "t-2", Title: "Alive", Artist: "Pearl Jam"},
+		{TrackID: first.String(), Title: "Black", Artist: "Pearl Jam", AcquisitionStatus: "ready", TrackNumber: &num, ISRC: "us-sm1-91-00002", Album: "Ten"},
+		{TrackID: second.String(), Title: "Alive", Artist: "Pearl Jam"},
 	}
 	if !reflect.DeepEqual(tracks, want) || tracks[0].TrackNumber != &num {
 		t.Errorf("tracks = %+v, want %+v", tracks, want)

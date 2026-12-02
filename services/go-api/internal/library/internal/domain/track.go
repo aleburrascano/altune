@@ -87,7 +87,7 @@ type Track struct {
 	evidenceJSON    json.RawMessage
 
 	catalogDurationSeconds *float64
-	catalogMBID            *string
+	catalogMBID            *MBID
 	catalogExplicit        *bool
 	catalogSources         []CatalogSource
 	audioLengthMismatch    bool
@@ -346,7 +346,7 @@ func (t *Track) SetCatalogDuration(seconds float64) error {
 	return nil
 }
 
-func (t *Track) setCatalogMBID(mbid *string) error {
+func (t *Track) setCatalogMBID(mbid *MBID) error {
 	if mbid == nil {
 		return nil
 	}
@@ -358,7 +358,7 @@ func (t *Track) setCatalogMBID(mbid *string) error {
 	return nil
 }
 
-func (t *Track) SetCatalogIdentity(mbid *string, explicit *bool, sources []CatalogSource) error {
+func (t *Track) SetCatalogIdentity(mbid *MBID, explicit *bool, sources []CatalogSource) error {
 	if err := t.setCatalogMBID(mbid); err != nil {
 		return err
 	}
@@ -399,13 +399,13 @@ func (t *Track) AdoptISRC(isrc string) {
 }
 
 type recordingLabel struct {
-	mbid     string
+	mbid     MBID
 	title    string
 	album    string
 	duration float64
 }
 
-func validateRecordingLabel(mbid, title, album string, durationSeconds float64) (recordingLabel, error) {
+func validateRecordingLabel(mbid MBID, title, album string, durationSeconds float64) (recordingLabel, error) {
 	normalizedMBID, err := NormalizeCatalogMBID(mbid)
 	if err != nil {
 		return recordingLabel{}, err
@@ -424,7 +424,7 @@ func validateRecordingLabel(mbid, title, album string, durationSeconds float64) 
 	return recordingLabel{mbid: normalizedMBID, title: title, album: resolved, duration: durationSeconds}, nil
 }
 
-func (t *Track) RelabelAsRecording(mbid, title, album string, year int, isrc string, durationSeconds float64, wallClock func() time.Time) error {
+func (t *Track) RelabelAsRecording(mbid MBID, title, album string, year int, isrc string, durationSeconds float64, wallClock func() time.Time) error {
 	if wallClock == nil {
 		return ErrTrackTimestampClockRequired
 	}

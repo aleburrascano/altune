@@ -64,7 +64,7 @@ func upsertFeaturedArtist(ctx context.Context, tx pgx.Tx, userID uuid.UUID, fa d
 		VALUES ($1,$2,$3,$4,$5)
 		ON CONFLICT (user_id, identity_key) DO UPDATE SET name = EXCLUDED.name
 		RETURNING id`,
-		userID, nullString(fa.MBID), nullInt64(fa.DeezerID), fa.Name, fa.NormalizedName(),
+		userID, nullString(string(fa.MBID)), nullInt64(int64(fa.DeezerID)), fa.Name, fa.NormalizedName(),
 	).Scan(&faID)
 	if err != nil {
 		return faID, fmt.Errorf("insert featured artist %q: %w", fa.Name, err)
@@ -155,7 +155,7 @@ type featuredArtistLink struct {
 }
 
 func (l featuredArtistLink) featuredArtist() domain.FeaturedArtist {
-	return domain.FeaturedArtist{Name: l.Name, Role: domain.RoleFeatured, MBID: l.MBID, DeezerID: l.DeezerID}
+	return domain.FeaturedArtist{Name: l.Name, Role: domain.RoleFeatured, MBID: domain.MBID(l.MBID), DeezerID: domain.DeezerID(l.DeezerID)}
 }
 
 func (r *PostgresFeaturedArtistRepository) ReplaceFeaturedArtists(

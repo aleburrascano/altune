@@ -634,7 +634,7 @@ func TestAddTrackService_Execute_KeepsTheClientDurationAsCatalogLength(t *testin
 
 func TestAddTrackService_PinsTheCatalogIdentity(t *testing.T) {
 	explicit := false
-	mbid := "5B11F4CE-A62D-471E-81FC-A69A8278C7DA"
+	mbid := domain.MBID("5B11F4CE-A62D-471E-81FC-A69A8278C7DA")
 	input := service.AddTrackInput{
 		Title: "Diamonds", Artist: "Rihanna", Album: "Unapologetic",
 		CatalogMBID: &mbid, CatalogExplicit: &explicit,
@@ -662,10 +662,10 @@ func TestAddTrackService_PinsTheCatalogIdentity(t *testing.T) {
 }
 
 func TestAddTrackService_RejectsInvalidCatalogIdentity(t *testing.T) {
-	badMBID := "not-a-uuid"
+	badMBID := domain.MBID("not-a-uuid")
 	tooMany := make([]domain.CatalogSource, domain.MaxCatalogSources+1)
 	for i := range tooMany {
-		tooMany[i] = domain.CatalogSource{Provider: "deezer", ExternalID: fmt.Sprint(i)}
+		tooMany[i] = domain.CatalogSource{Provider: "deezer", ExternalID: domain.ExternalID(fmt.Sprint(i))}
 	}
 	tests := []struct {
 		name   string
@@ -716,7 +716,7 @@ func TestAddTrackService_KeepsThePickedSoundCloudURLOnItsCatalogSource(t *testin
 	}
 	want := []domain.CatalogSource{
 		{Provider: "deezer", ExternalID: "1"},
-		{Provider: "soundcloud", ExternalID: pick, URL: pick},
+		{Provider: "soundcloud", ExternalID: domain.ExternalID(pick), URL: pick},
 	}
 	if !reflect.DeepEqual(stored.CatalogSources(), want) {
 		t.Errorf("CatalogSources = %+v, want %+v", stored.CatalogSources(), want)
@@ -729,7 +729,7 @@ func TestAddTrackService_FullCatalogSourcesWithPickedSoundCloudURLStillAdds(t *t
 	pick := "https://soundcloud.com/artist/track"
 	sources := make([]domain.CatalogSource, domain.MaxCatalogSources)
 	for i := range sources {
-		sources[i] = domain.CatalogSource{Provider: "deezer", ExternalID: strconv.Itoa(i + 1)}
+		sources[i] = domain.CatalogSource{Provider: "deezer", ExternalID: domain.ExternalID(strconv.Itoa(i + 1))}
 	}
 	input := service.AddTrackInput{Title: "Track", Artist: "Artist", Album: "Album", CatalogSources: sources, SourceURL: &pick}
 

@@ -370,7 +370,7 @@ if [ -f client/scripts/genWireTypes.ts ] && { touches '^services/go-api/openapi\
   fi
 fi
 
-if [ -f scripts/api-breaking-changes.sh ] && { touches '^services/go-api/(openapi\.json|oasdiff-(levels|allow)\.txt)$|^scripts/api-breaking-changes\.sh$' || [ $full = 1 ]; }; then
+if [ -f scripts/api-breaking-changes.sh ] && { touches '^services/go-api/openapi\.json$|^scripts/api-breaking-changes\.sh$' || [ $full = 1 ]; }; then
   go_pin services/go-api
   if need go "api breaking changes" && need jq "api breaking changes"; then
     test_check "go-api spec breaks nothing the base promised (api-breaking-changes.sh)" . bash scripts/api-breaking-changes.sh "$base"

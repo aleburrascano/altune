@@ -104,7 +104,7 @@ func (h *LibraryHandler) handleAlbums(w http.ResponseWriter, r *http.Request) {
 			MostRecentAddedAt: formatAddedAt(a.MostRecentAddedAt),
 		}
 	})
-	httpserver.WriteJSON(w, http.StatusOK, httpserver.NewList(items))
+	httpserver.WriteJSON(w, http.StatusOK, ListAlbumsResponse(httpserver.NewList(items)))
 }
 
 func (h *LibraryHandler) handleArtists(w http.ResponseWriter, r *http.Request) {
@@ -130,5 +130,5 @@ func (h *LibraryHandler) handleArtists(w http.ResponseWriter, r *http.Request) {
 			MostRecentAddedAt: formatAddedAt(a.MostRecentAddedAt),
 		}
 	})
-	httpserver.WriteJSON(w, http.StatusOK, httpserver.NewList(items))
+	httpserver.WriteJSON(w, http.StatusOK, ListArtistsResponse(httpserver.NewList(items)))
 }

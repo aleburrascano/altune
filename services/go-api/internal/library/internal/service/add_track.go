@@ -29,7 +29,7 @@ type AddTrackInput struct {
 	FeaturedArtists []domain.FeaturedArtist
 	SourceURL       *string
 	IdempotencyKey  *string
-	CatalogMBID     *string
+	CatalogMBID     *domain.MBID
 	CatalogExplicit *bool
 	CatalogSources  []domain.CatalogSource
 }
@@ -211,7 +211,7 @@ func validateAddTrackInput(input AddTrackInput, now time.Time) error {
 }
 
 func validateCatalogIdentity(input AddTrackInput) error {
-	if err := whenGiven(input.CatalogMBID, func(mbid string) error {
+	if err := whenGiven(input.CatalogMBID, func(mbid domain.MBID) error {
 		if _, err := domain.NormalizeCatalogMBID(mbid); err != nil {
 			return fmt.Errorf("normalize catalog mbid: %w", err)
 		}

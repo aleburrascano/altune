@@ -43,7 +43,7 @@ func (t *Track) ConfidenceScore() *float64     { return clonePtr(t.confidenceSco
 func (t *Track) EvidenceJSON() json.RawMessage { return slices.Clone(t.evidenceJSON) }
 
 func (t *Track) CatalogDurationSeconds() *float64 { return clonePtr(t.catalogDurationSeconds) }
-func (t *Track) CatalogMBID() *string             { return clonePtr(t.catalogMBID) }
+func (t *Track) CatalogMBID() *MBID               { return clonePtr(t.catalogMBID) }
 func (t *Track) CatalogExplicit() *bool           { return clonePtr(t.catalogExplicit) }
 func (t *Track) CatalogSources() []CatalogSource  { return slices.Clone(t.catalogSources) }
 func (t *Track) AudioLengthMismatch() bool        { return t.audioLengthMismatch }

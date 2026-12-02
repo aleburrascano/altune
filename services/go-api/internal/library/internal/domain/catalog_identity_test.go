@@ -27,11 +27,11 @@ func TestNormalizeCatalogMBID(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := domain.NormalizeCatalogMBID(tt.raw)
+			got, err := domain.NormalizeCatalogMBID(domain.MBID(tt.raw))
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
 			}
-			if got != tt.want {
+			if string(got) != tt.want {
 				t.Errorf("got %q, want %q", got, tt.want)
 			}
 		})
@@ -41,7 +41,7 @@ func TestNormalizeCatalogMBID(t *testing.T) {
 func TestNormalizeCatalogSources_RejectsInvalid(t *testing.T) {
 	tooMany := make([]domain.CatalogSource, domain.MaxCatalogSources+1)
 	for i := range tooMany {
-		tooMany[i] = domain.CatalogSource{Provider: "deezer", ExternalID: strings.Repeat("a", i+1)}
+		tooMany[i] = domain.CatalogSource{Provider: "deezer", ExternalID: domain.ExternalID(strings.Repeat("a", i+1))}
 	}
 	tests := []struct {
 		name    string
@@ -52,7 +52,7 @@ func TestNormalizeCatalogSources_RejectsInvalid(t *testing.T) {
 		{"empty provider", []domain.CatalogSource{{Provider: "", ExternalID: "1"}}, "provider"},
 		{"empty external id", []domain.CatalogSource{{Provider: "deezer", ExternalID: ""}}, "external_id"},
 		{"NUL in external id", []domain.CatalogSource{{Provider: "deezer", ExternalID: "a\x00b"}}, "NUL"},
-		{"external id over 200", []domain.CatalogSource{{Provider: "deezer", ExternalID: strings.Repeat("x", 201)}}, "external_id"},
+		{"external id over 200", []domain.CatalogSource{{Provider: "deezer", ExternalID: domain.ExternalID(strings.Repeat("x", 201))}}, "external_id"},
 		{"too many sources", tooMany, "sources exceeds"},
 		{"pixeldrain id with a path", []domain.CatalogSource{{Provider: "pixeldrain", ExternalID: "../x"}}, "pixeldrain id"},
 		{"pixeldrain id too short", []domain.CatalogSource{{Provider: "pixeldrain", ExternalID: "ab"}}, "pixeldrain id"},
@@ -69,7 +69,7 @@ func TestNormalizeCatalogSources_RejectsInvalid(t *testing.T) {
 
 func TestNormalizeCatalogSources_AcceptsBoundaryAndDropsExactDuplicates(t *testing.T) {
 	in := []domain.CatalogSource{
-		{Provider: "deezer", ExternalID: strings.Repeat("x", 200)},
+		{Provider: "deezer", ExternalID: domain.ExternalID(strings.Repeat("x", 200))},
 		{Provider: "deezer", ExternalID: "1"},
 		{Provider: "spotify", ExternalID: "1"},
 		{Provider: "deezer", ExternalID: "1"},
@@ -86,7 +86,7 @@ func TestNormalizeCatalogSources_AcceptsBoundaryAndDropsExactDuplicates(t *testi
 
 func TestTrack_SetCatalogIdentity_StoresNormalizedFacts(t *testing.T) {
 	track := &domain.Track{}
-	mbid := strings.ToUpper(validMBID)
+	mbid := domain.MBID(strings.ToUpper(validMBID))
 	explicit := true
 	sources := []domain.CatalogSource{{Provider: "itunes", ExternalID: "9"}, {Provider: "itunes", ExternalID: "9"}}
 
@@ -105,7 +105,7 @@ func TestTrack_SetCatalogIdentity_StoresNormalizedFacts(t *testing.T) {
 }
 
 func TestTrack_SetCatalogIdentity_RejectsBadMBID(t *testing.T) {
-	bad := "nope"
+	bad := domain.MBID("nope")
 	if err := (&domain.Track{}).SetCatalogIdentity(&bad, nil, nil); err == nil {
 		t.Fatal("want a validation error for a non-UUID mbid")
 	}
@@ -172,7 +172,7 @@ func TestNormalizeCatalogSources_KeepsTheURL(t *testing.T) {
 func fullCatalogSources() []domain.CatalogSource {
 	out := make([]domain.CatalogSource, domain.MaxCatalogSources)
 	for i := range out {
-		out[i] = domain.CatalogSource{Provider: "deezer", ExternalID: strconv.Itoa(i + 1)}
+		out[i] = domain.CatalogSource{Provider: "deezer", ExternalID: domain.ExternalID(strconv.Itoa(i + 1))}
 	}
 	return out
 }

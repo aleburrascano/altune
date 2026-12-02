@@ -1,5 +1,6 @@
 import { apiFetch, apiSend, signalInit, withQuery } from '@shared/apiClient/adapters/http';
 import { clampLimit } from '@shared/apiClient/core/endpointLimits';
+import type { components } from '@shared/apiClient/core/wire.generated';
 import {
   asPlaylistId,
   idPathSegment,
@@ -23,6 +24,8 @@ import {
   parseListEnvelope,
 } from '@shared/apiClient/core/wireDecoders';
 
+type Schemas = components['schemas'];
+
 function buildPlaylistResponse(r: Record<string, unknown>, at: string): PlaylistResponse {
   return {
     id: asPlaylistId(asString(r.id, `${at}.id`)),
@@ -35,7 +38,7 @@ function buildPlaylistResponse(r: Record<string, unknown>, at: string): Playlist
     ),
     created_at: asString(r.created_at, `${at}.created_at`),
     updated_at: asString(r.updated_at, `${at}.updated_at`),
-  };
+  } satisfies Schemas['PlaylistResponse'];
 }
 
 function parsePlaylistResponse(value: unknown, at = 'PlaylistResponse'): PlaylistResponse {
@@ -59,7 +62,7 @@ function parsePlaylistDetailResponse(
     ...buildPlaylistResponse(r, at),
     total_duration_seconds: asNumber(r.total_duration_seconds, `${at}.total_duration_seconds`),
     tracks: parseArray(r.tracks, `${at}.tracks`, parseTrackResponse),
-  };
+  } satisfies Schemas['PlaylistDetailResponse'];
 }
 
 function parseAddTracksToPlaylistResponse(
@@ -70,7 +73,7 @@ function parseAddTracksToPlaylistResponse(
   return {
     added: asCount(r.added, `${at}.added`),
     skipped: asCount(r.skipped, `${at}.skipped`),
-  };
+  } satisfies Schemas['AddTracksToPlaylistResponse'];
 }
 
 function parseRemoveTracksFromPlaylistResponse(
@@ -78,7 +81,9 @@ function parseRemoveTracksFromPlaylistResponse(
   at = 'RemoveTracksFromPlaylistResponse',
 ): RemoveTracksFromPlaylistResponse {
   const r = asRecord(value, at);
-  return { removed: asCount(r.removed, `${at}.removed`) };
+  return {
+    removed: asCount(r.removed, `${at}.removed`),
+  } satisfies Schemas['RemoveTracksFromPlaylistResponse'];
 }
 
 export type PlaylistPage = {
@@ -118,7 +123,7 @@ export async function createPlaylist(
   idempotencyKey: string,
 ): Promise<PlaylistResponse> {
   return parsePlaylistResponse(
-    await apiSend('/v1/playlists', 'POST', body, {
+    await apiSend('/v1/playlists', 'POST', body satisfies Schemas['CreatePlaylistRequest'], {
       headers: { [IDEMPOTENCY_HEADER]: idempotencyKey },
     }),
   );
@@ -126,7 +131,9 @@ export async function createPlaylist(
 
 export async function renamePlaylist(id: PlaylistId, name: string): Promise<PlaylistResponse> {
   return parsePlaylistResponse(
-    await apiSend(`/v1/playlists/${idPathSegment(id)}`, 'PATCH', { name }),
+    await apiSend(`/v1/playlists/${idPathSegment(id)}`, 'PATCH', {
+      name,
+    } satisfies Schemas['RenamePlaylistRequest']),
   );
 }
 
@@ -139,7 +146,11 @@ export async function addTracksToPlaylist(
   body: AddTracksToPlaylistRequest,
 ): Promise<AddTracksToPlaylistResponse> {
   return parseAddTracksToPlaylistResponse(
-    await apiSend(`/v1/playlists/${idPathSegment(playlistId)}/tracks/batch`, 'POST', body),
+    await apiSend(
+      `/v1/playlists/${idPathSegment(playlistId)}/tracks/batch`,
+      'POST',
+      body satisfies Schemas['AddTracksToPlaylistRequest'],
+    ),
   );
 }
 
@@ -148,6 +159,10 @@ export async function removeTracksFromPlaylist(
   body: RemoveTracksFromPlaylistRequest,
 ): Promise<RemoveTracksFromPlaylistResponse> {
   return parseRemoveTracksFromPlaylistResponse(
-    await apiSend(`/v1/playlists/${idPathSegment(playlistId)}/tracks`, 'DELETE', body),
+    await apiSend(
+      `/v1/playlists/${idPathSegment(playlistId)}/tracks`,
+      'DELETE',
+      body satisfies Schemas['RemoveTracksFromPlaylistRequest'],
+    ),
   );
 }

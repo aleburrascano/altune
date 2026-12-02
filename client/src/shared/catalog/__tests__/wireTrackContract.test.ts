@@ -1,11 +1,21 @@
-import { parseTrackResponse } from '@shared/apiClient';
+import { parseTrackResponse, type WireComponents } from '@shared/apiClient';
 import { toPlaybackTrack } from '@shared/catalog';
-import { wireFixture } from '@testing/wireFixtures';
+
+const wireTrack: WireComponents['schemas']['TrackDTO'] = {
+  id: '0a0b0c0d-0000-4000-8000-000000000001',
+  title: 'Song',
+  artist: 'Artist',
+  album: 'Album',
+  duration_seconds: 215.5,
+  added_at: '2026-01-01T00:00:00Z',
+  acquisition_status: 'pending',
+  artwork_url: 'https://example.com/art.jpg',
+  featured_artists: [{ name: 'Guest' }],
+};
 
 describe('a track from go-api becomes a playable track', () => {
-  it('carries everything the player reads from the wire fixture of the track listing', () => {
-    const items = (wireFixture('tracks_list') as { items: unknown[] }).items;
-    const track = parseTrackResponse(items[0]);
+  it('carries everything the player reads from the wire track', () => {
+    const track = parseTrackResponse(wireTrack);
 
     const playable = toPlaybackTrack(track);
 
