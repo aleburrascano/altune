@@ -506,7 +506,7 @@ fi
 if touches '^scripts/(__tests__/(precheck|acq-debug|temp-cleanup)\.test\.sh|ci/deploy-web-smoke\.sh)$'; then
   script_tests=$(printf '%s\n' $script_tests scripts/__tests__/temp-cleanup.test.sh | sort -u)
 fi
-if [ -n "$script_tests" ] && [ $lint_only = 0 ] && ! link_deps .; then
+if [ -n "$script_tests" ] && [ $lint_only = 0 ] && [ $fast = 0 ] && ! link_deps .; then
   echo "SKIP  repo script self-tests: no root node_modules here or in $main_tree"; missing=1
 elif [ -n "$script_tests" ]; then
   ci_test_check "repo script self-tests" . bash -c 'for t in "$@"; do [ -f "$t" ] || continue; bash "$t" || exit 1; done' _ $script_tests
