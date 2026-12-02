@@ -143,6 +143,7 @@ do_move() {
     fi
     install_new_env
     if ! switch_app_role; then
+        (umask 077 && cp -- "$MIGRATE_ENV" "$STAGED_ENV")
         restore_env_files "$STAMP"
         log "FAILED: the app role could not be set up; the old env files are back in place (the new database keeps its data)"
         exit 1

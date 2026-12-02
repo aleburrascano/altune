@@ -48,7 +48,7 @@ setup_tree() {
     chmod 700 "$WORK/secrets"
     cp "$HERE/deploy/prod_host.sh" "$WORK/api/deploy/"
     cp "$HERE/deploy/ops/pg-move.sh" "$HERE/deploy/ops/pg-lib.sh" "$WORK/api/deploy/ops/"
-    printf '#!/usr/bin/env bash\necho "db-role $*" >>"%s/calls.log"\n[ "$1" = "$(cat "%s/fail-on" 2>/dev/null)" ] && exit 1\nexit 0\n' "$WORK" "$WORK" \
+    printf '#!/usr/bin/env bash\necho "db-role $*" >>"%s/calls.log"\n[ "$1" = create ] && ! grep -q ^APP_DATABASE_URL ".env.migrate.$2" && echo "APP_DATABASE_URL=stub-$2" >>".env.migrate.$2"\n[ "$1" = "$(cat "%s/fail-on" 2>/dev/null)" ] && exit 1\nexit 0\n' "$WORK" "$WORK" \
         >"$WORK/api/deploy/ops/db-role.sh"
     chmod +x "$WORK/api/deploy/ops/db-role.sh"
 }
@@ -143,6 +143,8 @@ test_db_role_failure_restores_the_env() {
     check_out "the failure says the env is back" "the old env files are back in place"
     check "the migrator env is restored" "$before_migrate" "$(cat "$WORK/api/.env.migrate.staging")"
     check "the app env is restored" "$before_app" "$(cat "$WORK/api/.env.staging")"
+    check "the generated app URL is kept for the retry" 1 "$(grep -c '^APP_DATABASE_URL=stub-staging$' "$WORK/api/.env.migrate.staging.pg")"
+    check "the kept env stays mode 600" 600 "$(mode "$WORK/api/.env.migrate.staging.pg")"
 }
 
 test_rerun_after_a_late_failure_resumes() {
@@ -154,6 +156,7 @@ test_rerun_after_a_late_failure_resumes() {
     check_out "the counts are verified" "row counts match across 3 tables"
     check "the migrator env now holds the new URL" 1 "$(grep -c '^MIGRATE_DATABASE_URL=postgresql://altune_staging_owner:' "$WORK/api/.env.migrate.staging")"
     check "the role setup ran in order" "db-role create staging|db-role switch staging|db-role check staging" "$(paste -sd'|' "$WORK/calls.log")"
+    check "the app URL from the failed attempt is in the live env" 1 "$(grep -c '^APP_DATABASE_URL=stub-staging$' "$WORK/api/.env.migrate.staging")"
     check "no dump file was made" 0 "$(ls -A "$WORK/secrets" | wc -l | tr -d ' ')"
 }
 
