@@ -11,6 +11,7 @@ flowchart TD
 
     subgraph gate [PR gate · precheck.yml]
         shape["scripts/ci/pr-shape.sh"]
+        reviewed["scripts/ci/pr-reviewed-head.sh · the ## Review covers the head"]
     end
 
     subgraph ghgate [PR gate · GitHub pr-checks]
@@ -19,6 +20,7 @@ flowchart TD
     end
 
     precheck --> shape
+    precheck --> reviewed
     pr --> ghtests
     pr --> ghprecheck
     ghtests -->|green| main

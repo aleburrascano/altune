@@ -2,6 +2,7 @@ name: precheck
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
 
 defaults:
   run:
@@ -33,3 +34,4 @@ jobs:
           . /dev/stdin "gitea/$BASE" "$merged" . apps/dashboard <<<"$setup"
           bash scripts/ci/secret-scan.sh "gitea/$BASE"
           GITEA_URL="$SERVER_URL" GITEA_TOKEN="$PR_SHAPE_TOKEN" bash scripts/ci/pr-shape.sh "$PR"
+          GITEA_URL="$SERVER_URL" GITEA_TOKEN="$PR_SHAPE_TOKEN" bash scripts/ci/pr-reviewed-head.sh "$PR"
