@@ -1,8 +1,9 @@
+import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, act, waitFor } from '@testing-library/react-native';
-import { asPlaylistId, asTrackId } from '@shared/catalog';
+import { asPlaylistId, asTrackId, type TrackResponse } from '@shared/catalog';
 import type { Navigator } from '@shared/navigation';
 import { createMemoryNavigator } from '@testing/fakes/navigation/inMemoryNavigator';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
@@ -15,7 +16,6 @@ import {
   recordingDialogs,
   type RecordingDialogs,
 } from '@features/library/__tests__/recordingDialogs';
-import type { TrackResponse } from '@shared/catalog';
 import { testOffline, libraryPinned } from '@testing/fakes/offline/testOffline';
 import { trackResponseFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/signInTestUser';
@@ -46,6 +46,7 @@ function libraryPortAround(dialogs: RecordingDialogs, children: ReactNode) {
   });
   return (
     <LibraryProvider
+      player={testLibraryPlayer()}
       acquisition={testLibraryAcquisition}
       playlists={libraryPlaylists}
       offline={libraryPinned}

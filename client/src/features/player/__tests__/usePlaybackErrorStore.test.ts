@@ -1,8 +1,7 @@
 import { act, renderHook as renderHookBare, waitFor } from '@testing-library/react-native';
 
 import { NetworkError } from '@shared/failure';
-import { asTrackId } from '@shared/catalog';
-import { trackKey } from '@shared/playback';
+import { asTrackId, trackKey } from '@shared/catalog';
 
 import { signInTestUser } from '@testing/signInTestUser';
 import { expectType, type IsAssignable, type Not } from '@testing/typeAssertions';

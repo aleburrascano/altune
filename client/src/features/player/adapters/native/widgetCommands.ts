@@ -10,12 +10,8 @@ import { withNativeQueue } from '@features/player/adapters/native/nativeQueueLoc
 import { reorderUpcomingNative } from '@features/player/adapters/native/rebuildNativeTail';
 import { reportingQueueFailure } from '@features/player/adapters/native/queueFailureReport';
 import { primeSignedInUser } from '@shared/auth';
-import {
-  type RepeatMode as QueueRepeatMode,
-  useQueueStore,
-  trackKey,
-  type TrackKey,
-} from '@shared/playback';
+import { type RepeatMode as QueueRepeatMode, useQueueStore } from '@shared/playback';
+import { trackKey, type TrackKey } from '@shared/catalog';
 import { hasSignedInUser } from '@shared/session';
 
 const NATIVE_REPEAT: Record<QueueRepeatMode, RepeatMode> = {

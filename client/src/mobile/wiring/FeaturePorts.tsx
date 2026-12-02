@@ -1,9 +1,13 @@
 import { useMemo, type ReactElement, type ReactNode } from 'react';
 
 import { AcquisitionProvider, type Acquisition } from '@features/acquisition';
-import { DetailProvider, UnreleasedSearchHits } from '@features/detail';
-import { DiscoveryProvider, type SearchStateStore } from '@features/discovery';
-import { LibraryProvider } from '@features/library';
+import { DetailProvider, UnreleasedSearchHits, type DetailPlayer } from '@features/detail';
+import {
+  DiscoveryProvider,
+  type DiscoveryPlayer,
+  type SearchStateStore,
+} from '@features/discovery';
+import { LibraryProvider, type LibraryPlayer } from '@features/library';
 import { OfflineProvider, type Offline } from '@features/offline';
 import { PlaylistsProvider } from '@features/playlists';
 import { SearchHistoryProvider } from '@features/searchHistory';
@@ -24,23 +28,37 @@ interface PortsProps {
   children: ReactNode;
 }
 
+export interface FeaturePlayers {
+  library: LibraryPlayer;
+  detail: DetailPlayer;
+  discovery: DiscoveryPlayer;
+}
+
 interface DiscoveryPortsProps extends PortsProps {
   searchState: SearchStateStore;
+  player: DiscoveryPlayer;
 }
 
 interface FeaturePortsProps extends PortsProps {
   searchState: SearchStateStore;
   offline: Offline;
   acquisition: Acquisition;
+  players: FeaturePlayers;
 }
 
 interface OfflinePortsProps {
   offline: Offline;
   acquisition: Acquisition;
+  players: Pick<FeaturePlayers, 'library' | 'detail'>;
   children: ReactNode;
 }
 
-function DiscoveryPorts({ ports, searchState, children }: DiscoveryPortsProps): ReactElement {
+function DiscoveryPorts({
+  ports,
+  searchState,
+  player,
+  children,
+}: DiscoveryPortsProps): ReactElement {
   return (
     <DiscoveryProvider
       discover={ports.discover}
@@ -48,6 +66,7 @@ function DiscoveryPorts({ ports, searchState, children }: DiscoveryPortsProps): 
       searchState={searchState}
       unreleasedHits={UnreleasedSearchHits}
       clearHistory={useDiscoveryClearHistory}
+      player={player}
     >
       {children}
     </DiscoveryProvider>
@@ -58,6 +77,7 @@ function CatalogPorts({
   ports,
   offline,
   acquisition,
+  players,
   children,
 }: PortsProps & OfflinePortsProps): ReactElement {
   const libraryPinned = useMemo(() => libraryOffline(offline), [offline]);
@@ -68,12 +88,14 @@ function CatalogPorts({
       port={ports.detail}
       playlistSheet={detailPlaylistSheet}
       acquisition={detailTracks}
+      player={players.detail}
     >
       <LibraryProvider
         port={ports.library}
         playlists={libraryPlaylists}
         offline={libraryPinned}
         acquisition={libraryTracks}
+        player={players.library}
       >
         {children}
       </LibraryProvider>
@@ -94,6 +116,7 @@ export function FeaturePorts({
   searchState,
   offline,
   acquisition,
+  players,
   children,
 }: FeaturePortsProps): ReactElement {
   const downloads = useMemo(() => settingsDownloads(offline), [offline]);
@@ -106,8 +129,13 @@ export function FeaturePorts({
             clearHistory={useSettingsClearHistory}
             downloads={downloads}
           >
-            <CatalogPorts ports={ports} offline={offline} acquisition={acquisition}>
-              <DiscoveryPorts ports={ports} searchState={searchState}>
+            <CatalogPorts
+              ports={ports}
+              offline={offline}
+              acquisition={acquisition}
+              players={players}
+            >
+              <DiscoveryPorts ports={ports} searchState={searchState} player={players.discovery}>
                 {children}
               </DiscoveryPorts>
             </CatalogPorts>

@@ -1,4 +1,4 @@
-import { type PlaybackErrorKind, type TrackKey } from '@shared/playback';
+import type { PlaybackErrorKind, TrackKey } from '@shared/catalog';
 
 import { NativeQueueTimeoutError } from '@features/player/adapters/native/nativeQueueLock';
 import { reportPlaybackError } from '@features/player/core/playbackErrorStore';

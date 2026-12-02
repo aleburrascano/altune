@@ -1,6 +1,6 @@
 import { createContext, use } from 'react';
 
-import type { PlaybackContextValue } from '@shared/playback/playbackContextValue';
+import type { PlaybackContextValue } from '@features/player/ports/ports';
 
 export const PlaybackContext = createContext<PlaybackContextValue | null>(null);
 

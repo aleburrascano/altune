@@ -1,9 +1,8 @@
 import TrackPlayer, { type AddTrack, type Track } from 'react-native-track-player';
 
-import { trackKey, type PlaybackTrack } from '@shared/playback';
+import { type TrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
 
 import { playbackPort } from '@features/player/core/playerRuntime';
-import type { TrackId } from '@shared/catalog';
 import { currentLoadToken, isStale } from '@features/player/core/loadToken';
 import {
   NativeQueueTimeoutError,

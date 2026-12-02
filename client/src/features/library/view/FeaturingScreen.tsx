@@ -1,9 +1,18 @@
+import {
+  useLibraryPlayback,
+  useLibraryQueuePlayback,
+} from '@features/library/view/LibraryProvider';
 import { useMemo, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
-import type { FeaturedArtist, TrackResponse } from '@shared/catalog';
+import {
+  type FeaturedArtist,
+  type TrackResponse,
+  trackToDiscoveryResult,
+  isCurrentlyPlaying,
+  buildPlayableQueue,
+} from '@shared/catalog';
 import { detailHref, type Navigator } from '@shared/navigation';
-import { trackToDiscoveryResult } from '@shared/catalog';
 import {
   asyncView,
   Button,
@@ -16,12 +25,6 @@ import {
   IconButton,
   showFailureAlert,
 } from '@shared/ui';
-import {
-  isCurrentlyPlaying,
-  buildPlayableQueue,
-  usePlayback,
-  useQueuePlayback,
-} from '@shared/playback';
 import { featuringDetailRoute, goBackOrToLibrary } from '@features/library/core/libraryRoutes';
 import { useDeleteTrack } from '@features/library/view/useDeleteTracks';
 import {
@@ -74,8 +77,8 @@ export function FeaturingScreen({
   } = useTracksFeaturing(fa);
   const deleteMutation = useDeleteTrack();
   const retryMutation = useRetryAcquisition('featuring');
-  const playback = usePlayback();
-  const queue = useQueuePlayback();
+  const playback = useLibraryPlayback();
+  const queue = useLibraryQueuePlayback();
   const { explore, exploring } = useExploreArtist(router);
 
   const goBack = () => goBackOrToLibrary(router);

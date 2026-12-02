@@ -1,4 +1,5 @@
-import type { PlaybackSource, PlaybackTrack } from '@shared/playback/playbackTrack';
+import type { PlaylistId } from '@shared/catalog/core/ids';
+import type { PlaybackSource, PlaybackTrack } from '@shared/catalog/core/playbackTrack';
 
 export type PlaybackStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
 
@@ -20,8 +21,7 @@ export interface PlaybackState {
   readonly errorKind: PlaybackErrorKind | null;
 }
 
-export interface PlaybackControls {
-  play(track: PlaybackTrack): Promise<void>;
+export interface QueueTransport {
   startQueue(
     orderedTracks: readonly PlaybackTrack[],
     startIndex: number,
@@ -34,18 +34,41 @@ export interface PlaybackControls {
   skipNext(): Promise<void>;
   skipPrevious(): Promise<void>;
   removeQueueIndex(index: number): Promise<void>;
-  pause(): void;
-  resume(): void;
-  seekTo(positionMs: number): void;
-  setRate(rate: number): void;
-  stop(): void;
-  retry(): void;
 }
 
-export type PlaybackContextValue = PlaybackState & PlaybackControls;
+export interface TrackPlayback extends PlaybackState {
+  play(track: PlaybackTrack): Promise<void>;
+  pause(): void;
+}
+
+export type QueueSource =
+  | { readonly kind: 'playlist'; readonly playlistId: PlaylistId; readonly name: string }
+  | { readonly kind: 'library' }
+  | { readonly kind: 'search'; readonly query: string };
+
+export interface QueuePlaybackControls {
+  playFromList: (
+    tracks: readonly PlaybackTrack[],
+    startIndex: number,
+    source: QueueSource | null,
+  ) => void;
+  shuffleFromList: (tracks: readonly PlaybackTrack[], source: QueueSource | null) => void;
+  playTrack: (track: PlaybackTrack) => void;
+  addToQueue: (track: PlaybackTrack) => void;
+  addToQueueMany: (tracks: readonly PlaybackTrack[]) => void;
+  playNext: (track: PlaybackTrack) => void;
+  skipToNext: () => void;
+  skipToPrevious: () => void;
+  skipToIndex: (index: number) => void;
+  removeFromQueue: (index: number) => void;
+  moveQueueItem: (fromIndex: number, toIndex: number) => void;
+  clearUpcoming: () => void;
+  toggleShuffle: () => void;
+  cycleRepeatMode: () => void;
+}
 
 export function isCurrentlyPlaying(
-  playback: Pick<PlaybackContextValue, 'status' | 'track'>,
+  playback: Pick<PlaybackState, 'status' | 'track'>,
   source: PlaybackSource,
 ): boolean {
   const isActive = playback.status === 'playing' || playback.status === 'loading';

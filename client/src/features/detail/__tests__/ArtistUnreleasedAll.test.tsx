@@ -1,3 +1,4 @@
+import { testDetailPlayer } from '@testing/fakes/player/testPlayers';
 import { testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
@@ -89,6 +90,7 @@ function renderScreen(where?: string) {
   return render(
     <Base>
       <DetailProvider
+        player={testDetailPlayer(idlePlayback)}
         acquisition={testDetailAcquisition}
         playlistSheet={detailPlaylistSheet}
         port={httpDetailPort}

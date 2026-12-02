@@ -95,7 +95,7 @@ describe('useQueueStore is reached only through the useQueuePlayback facade', ()
       (dir) => {
         fs.writeFileSync(
           path.join(dir, 'RogueScreen.tsx'),
-          "import { useQueueStore } from '@shared/playback/queueStore';\n" +
+          "import { useQueueStore } from '@shared/playback/core/queueStore';\n" +
             'export const RogueScreen = () => useQueueStore.getState().currentIndex;\n',
         );
       },

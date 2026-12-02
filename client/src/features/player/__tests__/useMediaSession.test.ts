@@ -1,6 +1,6 @@
 import { act, renderHook as renderHookBare } from '@testing-library/react-native';
 
-import type { PlaybackContextValue } from '@shared/playback';
+import type { PlaybackContextValue } from '@features/player/ports/ports';
 import { makeIdlePlayback } from '@testing/factories';
 
 import { useMediaSession } from '@features/player/view/useMediaSession';

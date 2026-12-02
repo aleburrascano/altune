@@ -1,6 +1,12 @@
 import type { ContractError, Result } from '@shared/failure';
-import type { TrackId, TrackResponse } from '@shared/catalog';
-import type { PlaybackControls, PlaybackTrack, QueueStore, RepeatMode } from '@shared/playback';
+import type {
+  PlaybackState,
+  PlaybackTrack,
+  QueueTransport,
+  TrackId,
+  TrackResponse,
+} from '@shared/catalog';
+import type { QueueStore, RepeatMode } from '@shared/playback';
 
 import type { PlayerPhase } from '@features/player/core/derivePlaybackState';
 import type { Lyrics, LyricsQuery, ResolvedAudio } from '@features/player/core/media';
@@ -29,6 +35,18 @@ export interface PlaybackPort extends PinnedAudio {
   getLyrics(query: LyricsQuery, signal?: AbortSignal): Promise<Lyrics>;
   getAllTracks(): Promise<AllTracks>;
 }
+
+export interface PlaybackControls extends QueueTransport {
+  play(track: PlaybackTrack): Promise<void>;
+  pause(): void;
+  resume(): void;
+  seekTo(positionMs: number): void;
+  setRate(rate: number): void;
+  stop(): void;
+  retry(): void;
+}
+
+export type PlaybackContextValue = PlaybackState & PlaybackControls;
 
 export interface NativePlaybackActions {
   controls: PlaybackControls;

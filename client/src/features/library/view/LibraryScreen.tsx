@@ -10,8 +10,11 @@ import {
   SortControl,
 } from '@shared/ui';
 import type { Navigator } from '@shared/navigation';
-import { usePlayback, useQueuePlayback } from '@shared/playback';
-import { useLibraryPlaylists } from '@features/library/view/LibraryProvider';
+import {
+  useLibraryPlaylists,
+  useLibraryPlayback,
+  useLibraryQueuePlayback,
+} from '@features/library/view/LibraryProvider';
 import { useActiveLibraryView } from '@features/library/view/useActiveLibraryView';
 import { useLibraryIsEmpty } from '@features/library/view/useLibraryIsEmpty';
 import { useLibrarySearch } from '@features/library/view/useLibrarySearch';
@@ -46,8 +49,8 @@ export function LibraryScreen({ navigator }: LibraryScreenProps): ReactElement {
   const search = useLibrarySearch();
   const navigation = useLibraryNavigation(navigator);
   const retryMutation = useRetryAcquisition('library_row');
-  const playback = usePlayback();
-  const queue = useQueuePlayback();
+  const playback = useLibraryPlayback();
+  const queue = useLibraryQueuePlayback();
 
   const [chip, setChip] = useState<LibraryChip>('playlists');
   const [sortByChip, setSortByChip] = useState<Record<LibraryChip, SortKey>>(DEFAULT_SORTS);

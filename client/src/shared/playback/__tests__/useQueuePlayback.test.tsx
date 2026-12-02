@@ -1,10 +1,13 @@
-import type { ReactNode } from 'react';
-
 import { act, renderHook } from '@testing-library/react-native';
-import { asTrackId } from '@shared/catalog';
-import { useQueuePlayback, useQueueStore, PlaybackContext } from '@shared/playback';
-import type { PlaybackContextValue, PlaybackTrack } from '@shared/playback';
+import { asTrackId, type PlaybackTrack } from '@shared/catalog';
+import { useQueuePlaybackOn } from '@shared/playback/view/useQueuePlayback';
+import { createQueueStore } from '@shared/playback/core/queueStore';
 import { makeIdlePlayback } from '@testing/factories';
+
+type PlaybackContextValue = ReturnType<typeof makeIdlePlayback>;
+
+const useQueueStore = createQueueStore({ random: () => 0 });
+
 const INITIAL_STATE = useQueueStore.getState();
 
 beforeEach(() => {
@@ -31,14 +34,8 @@ function makeControls(overrides: Partial<PlaybackContextValue> = {}): PlaybackCo
   return makeIdlePlayback(overrides);
 }
 
-function wrapperFor(controls: PlaybackContextValue) {
-  return function Wrapper({ children }: { children: ReactNode }) {
-    return <PlaybackContext.Provider value={controls}>{children}</PlaybackContext.Provider>;
-  };
-}
-
 function setup(controls: PlaybackContextValue) {
-  return renderHook(() => useQueuePlayback(), { wrapper: wrapperFor(controls) });
+  return renderHook(() => useQueuePlaybackOn(controls, useQueueStore));
 }
 
 describe('playFromList / playTrack', () => {
@@ -111,7 +108,6 @@ describe('playFromList / playTrack', () => {
 
 describe('shuffleFromList', () => {
   it('loads a shuffled full-library queue and starts native at index 0 with the shuffled order', () => {
-    const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0);
     const capturedAtCall: { tracks?: readonly PlaybackTrack[]; currentIndex?: number } = {};
     const controls = makeControls({
       startQueue: jest.fn((tracks: readonly PlaybackTrack[], index: number) => {
@@ -135,7 +131,6 @@ describe('shuffleFromList', () => {
     expect(capturedAtCall.currentIndex).toBe(0);
     expect(capturedAtCall.tracks).not.toEqual(library);
     expect(capturedAtCall.tracks).toEqual(state.playOrder.map((i) => state.tracks[i]));
-    randomSpy.mockRestore();
   });
 
   it('does nothing native when handed an empty library', () => {
@@ -556,7 +551,6 @@ describe('clearUpcoming', () => {
 
 describe('toggleShuffle / cycleRepeatMode', () => {
   it('hands native every other track shuffled behind the playing one, never restarting it', () => {
-    const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0);
     act(() => {
       useQueueStore.getState().loadQueue([track('a'), track('b'), track('c'), track('d')], 1, null);
     });
@@ -571,11 +565,9 @@ describe('toggleShuffle / cycleRepeatMode', () => {
     const state = useQueueStore.getState();
     expect(state.shuffled).toBe(true);
     expect(state.currentTrack()).toEqual(track('b'));
-    randomSpy.mockRestore();
   });
 
   it('leaves the shuffle committed in the store even when native reorderUpcoming rejects', () => {
-    const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0);
     act(() => {
       useQueueStore.getState().loadQueue([track('a'), track('b'), track('c'), track('d')], 1, null);
     });
@@ -587,7 +579,6 @@ describe('toggleShuffle / cycleRepeatMode', () => {
     });
 
     expect(useQueueStore.getState().shuffled).toBe(true);
-    randomSpy.mockRestore();
   });
 
   it('cycleRepeatMode advances off -> all -> one -> off without any native call', () => {

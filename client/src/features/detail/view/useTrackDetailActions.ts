@@ -1,8 +1,6 @@
+import { useDetailPlayback } from '@features/detail/view/DetailProvider';
 import { useCallback, useState, type Dispatch, type SetStateAction } from 'react';
-import type { DiscoveryResult, TrackId, FeaturedArtist } from '@shared/catalog';
-import type { PlaybackSource } from '@shared/playback';
-
-import { usePlayback } from '@shared/playback';
+import type { DiscoveryResult, TrackId, FeaturedArtist, PlaybackSource } from '@shared/catalog';
 
 import { resolveFeatured, trackExtras } from '@features/detail/core/trackExtras';
 import { useDetailHandoff } from '@features/detail/view/useDetailHandoff';
@@ -82,7 +80,7 @@ export function useTrackDetailActions({
   const searchId = useDetailHandoff()?.searchId;
   const [playlistSheetVisible, setPlaylistSheetVisible] = useState(false);
   const wrongAlbum = useReportWrongAlbum(track);
-  const playback = usePlayback();
+  const playback = useDetailPlayback();
   const te = trackExtras(track.extras);
   const owned = useOwnedTrack(te, { title: track.title, artist: track.subtitle });
   const trackSave = useTrackSave(track, owned);

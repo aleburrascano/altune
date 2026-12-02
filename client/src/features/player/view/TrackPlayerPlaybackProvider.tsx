@@ -1,14 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { onSignOut } from '@shared/session';
-import {
-  type PlaybackContextValue,
-  type PlaybackState,
-  PlaybackContext,
-  useQueueStore,
-  trackKey,
-  type PlaybackTrack,
-} from '@shared/playback';
+import { useQueueStore } from '@shared/playback';
+import type { PlaybackContextValue } from '@features/player/ports/ports';
+import { type PlaybackState, trackKey, type PlaybackTrack } from '@shared/catalog';
+import { PlaybackContext } from '@features/player/view/usePlayback';
 import { derivePlaybackState } from '@features/player/core/derivePlaybackState';
 import { useNativePlayback } from '@features/player/view/PlayerProvider';
 import { usePlaybackErrorFor } from '@features/player/view/usePlaybackErrorFor';

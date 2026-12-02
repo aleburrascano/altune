@@ -1,8 +1,8 @@
 import TrackPlayer, { Event } from 'react-native-track-player';
-import { asTrackId } from '@shared/catalog';
+import { asTrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
 import { ApiError } from '@shared/failure';
 import { testOffline } from '@testing/fakes/offline/testOffline';
-import { orderedQueueTracks, useQueueStore, trackKey, type PlaybackTrack } from '@shared/playback';
+import { orderedQueueTracks, useQueueStore } from '@shared/playback';
 import type { PlaybackPort } from '@features/player/ports/ports';
 import {
   appendNativeTrack,

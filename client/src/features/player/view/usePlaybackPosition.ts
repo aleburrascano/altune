@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { useQueueStore } from '@shared/playback';
-import type { PlaybackTrack } from '@shared/playback';
+import type { PlaybackTrack } from '@shared/catalog';
 
 import { useIsForeground } from '@shared/lifecycle';
 

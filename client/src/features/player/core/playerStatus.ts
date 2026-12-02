@@ -1,4 +1,4 @@
-import type { PlaybackErrorKind, PlaybackStatus, PlaybackTrack } from '@shared/playback';
+import type { PlaybackErrorKind, PlaybackStatus, PlaybackTrack } from '@shared/catalog';
 const UNPLAYABLE_KINDS: ReadonlySet<PlaybackErrorKind> = new Set<PlaybackErrorKind>([
   'not_found',
   'decode',

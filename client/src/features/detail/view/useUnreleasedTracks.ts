@@ -7,9 +7,7 @@ import {
   type QueryFunctionContext,
 } from '@tanstack/react-query';
 
-import type { DiscoveryResult, DiscoverySource } from '@shared/catalog';
-import { isReady, sourceIdList } from '@shared/catalog';
-import { useQueuePlayback } from '@shared/playback';
+import { type DiscoveryResult, type DiscoverySource, isReady, sourceIdList } from '@shared/catalog';
 import { detailKeys, STALE } from '@shared/query';
 
 import {
@@ -22,7 +20,7 @@ import type { UnreleasedTrack, UnreleasedTracksResponse } from '@features/detail
 import { trackExtras } from '@features/detail/core/trackExtras';
 import { isAcquirable, unreleasedAsResult } from '@features/detail/core/unreleasedTrack';
 import type { DetailPort } from '@features/detail/ports/ports';
-import { useDetailPort } from '@features/detail/view/DetailProvider';
+import { useDetailPort, useDetailQueuePlayback } from '@features/detail/view/DetailProvider';
 import { useResolvedOwnedTrack } from '@features/detail/view/useOwnedTrack';
 import { useTrackSave } from '@features/detail/view/useSaveTrack';
 
@@ -137,7 +135,7 @@ function useOwnedUnreleased(asTrack: DiscoveryResult): OwnedTrack | null {
 }
 
 function usePlayOwned(asTrack: DiscoveryResult, owned: OwnedTrack | null): () => void {
-  const queue = useQueuePlayback();
+  const queue = useDetailQueuePlayback();
   return () => {
     if (owned === null) return;
     const playable = toPlaybackQueue([{ owned, discovery: asTrack }], asTrack.subtitle, null);

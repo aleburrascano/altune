@@ -1,3 +1,4 @@
+import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -10,8 +11,7 @@ import {
 } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
 import { View } from 'react-native';
-import { asTrackId } from '@shared/catalog';
-import type { TrackResponse } from '@shared/catalog';
+import { asTrackId, type TrackResponse } from '@shared/catalog';
 import type { ActiveView } from '@features/library/view/LibraryListParts';
 import type { LibraryPort } from '@features/library/ports/ports';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
@@ -79,6 +79,7 @@ function renderTracks(port: LibraryPort, queue: unknown = {}) {
       <QueryClientProvider client={client}>
         <TestAcquisitionProvider>
           <LibraryProvider
+            player={testLibraryPlayer()}
             acquisition={testLibraryAcquisition}
             playlists={libraryPlaylists}
             offline={libraryPinned}

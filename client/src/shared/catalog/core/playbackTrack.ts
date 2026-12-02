@@ -1,5 +1,6 @@
-import { type QueueStateCurrentTrack } from '@shared/apiClient';
-import { type FeaturedArtist, type TrackResponse, asTrackId, type TrackId } from '@shared/catalog';
+import type { TrackId } from '@shared/catalog/core/ids';
+import { isReady } from '@shared/catalog/core/trackAcquisition';
+import type { FeaturedArtist, TrackResponse } from '@shared/catalog/core/trackResponse';
 
 export type PlaybackSource =
   | { readonly kind: 'library'; readonly trackId: TrackId }
@@ -38,12 +39,20 @@ export function toPlaybackTrack(t: TrackResponse): PlaybackTrack {
   };
 }
 
-export function currentTrackToPlaybackTrack(t: QueueStateCurrentTrack): PlaybackTrack {
-  return {
-    source: { kind: 'library', trackId: asTrackId(t.id) },
-    title: t.title,
-    artist: t.artist,
-    artworkUrl: t.artwork_url ?? null,
-    durationSeconds: t.duration_seconds ?? undefined,
-  };
+export function canPlay(acquisitionStatus: string | undefined | null): boolean {
+  return isReady(acquisitionStatus);
+}
+
+export function buildPlayableQueue(
+  tracks: readonly TrackResponse[],
+  targetTrackId: string,
+): { playable: PlaybackTrack[]; startIndex: number } {
+  const playable: PlaybackTrack[] = [];
+  for (const t of tracks) {
+    if (canPlay(t.acquisition_status)) playable.push(toPlaybackTrack(t));
+  }
+  const startIndex = playable.findIndex(
+    (t) => t.source.kind === 'library' && t.source.trackId === targetTrackId,
+  );
+  return { playable, startIndex: Math.max(0, startIndex) };
 }

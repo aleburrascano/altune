@@ -5,7 +5,7 @@ import {
   type TrackKey,
   trackKey,
   type PlaybackTrack,
-} from '@shared/playback';
+} from '@shared/catalog';
 
 import {
   classifyPlaybackFailure,

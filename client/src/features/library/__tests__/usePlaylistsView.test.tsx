@@ -1,9 +1,9 @@
+import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
-import { asPlaylistId } from '@shared/catalog';
-import type { PlaylistDetailResponse } from '@shared/catalog';
+import { asPlaylistId, type PlaylistDetailResponse } from '@shared/catalog';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { GROUP_PAGE_SIZE } from '@features/library/core/listPaging';
 import { usePlaylistActions } from '@features/library/view/usePlaylistActions';
@@ -80,6 +80,7 @@ function wrapper({ children }: { children: ReactNode }) {
     <QueryClientProvider client={client}>
       <PlaylistsProvider port={playlistsPort}>
         <LibraryProvider
+          player={testLibraryPlayer()}
           acquisition={testLibraryAcquisition}
           playlists={libraryPlaylists}
           offline={libraryPinned}
@@ -113,6 +114,7 @@ warmUpFirstRender(async () => {
     <QueryClientProvider client={warmUpClient}>
       <PlaylistsProvider port={playlistsPort}>
         <LibraryProvider
+          player={testLibraryPlayer()}
           acquisition={testLibraryAcquisition}
           playlists={libraryPlaylists}
           offline={libraryPinned}

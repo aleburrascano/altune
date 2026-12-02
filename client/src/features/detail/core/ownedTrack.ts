@@ -1,8 +1,13 @@
-import type { TrackId, AcquisitionStatus, DiscoveryResult } from '@shared/catalog';
-import type { PlaybackTrack } from '@shared/playback';
+import {
+  type TrackId,
+  type AcquisitionStatus,
+  type DiscoveryResult,
+  type PlaybackTrack,
+  isFailed,
+  isReady,
+} from '@shared/catalog';
 
 import { trackExtras, type TrackExtras } from '@features/detail/core/trackExtras';
-import { isFailed, isReady } from '@shared/catalog';
 
 export type OwnedTrack = { trackId: TrackId } & (
   | { acquisitionStatus: 'failed'; failureMessage: string | null; retryable: boolean }

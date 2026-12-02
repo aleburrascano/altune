@@ -1,9 +1,10 @@
+import { TestPlaybackProvider } from '@testing/fakes/player/TestPlaybackProvider';
+import type { usePlayback as usePlaybackHook } from '@features/player';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Text } from 'react-native';
 import type { ReactNode } from 'react';
 import { act, renderRouter, screen, within } from 'expo-router/testing-library';
 
-import { PlaybackContext, type PlaybackContextValue } from '@shared/playback';
 import { makeIdlePlayback } from '@testing/factories';
 import { setWindowWidth } from '@testing/setWindowWidth';
 import { installAuthClient } from '@shared/auth';
@@ -47,9 +48,9 @@ function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <TestAcquisitionProvider>
-        <PlaybackContext.Provider value={IDLE}>
+        <TestPlaybackProvider value={IDLE}>
           <PlayerNavigation>{children}</PlayerNavigation>
-        </PlaybackContext.Provider>
+        </TestPlaybackProvider>
       </TestAcquisitionProvider>
     </QueryClientProvider>
   );
@@ -146,7 +147,7 @@ describe('tabs layout: the sidebar is web-only, whatever the native width', () =
   });
 });
 
-function playingFixture(): PlaybackContextValue {
+function playingFixture(): ReturnType<typeof usePlaybackHook> {
   return {
     status: 'playing',
     track: {
@@ -174,12 +175,16 @@ function playingFixture(): PlaybackContextValue {
     setRate: jest.fn(),
     stop: jest.fn(),
     retry: jest.fn(),
-  } as unknown as PlaybackContextValue;
+  } as unknown as ReturnType<typeof usePlaybackHook>;
 }
 
 async function openTabsPlaying(
   initialUrl: string,
-  { os, width, playback }: { os: string; width: number; playback: PlaybackContextValue },
+  {
+    os,
+    width,
+    playback,
+  }: { os: string; width: number; playback: ReturnType<typeof usePlaybackHook> },
 ) {
   __http.reply('GET /v1/playlists', { status: 200, json: { items: [], total: 0 } });
   setPlatformOS(os);
@@ -189,9 +194,9 @@ async function openTabsPlaying(
     wrapper: ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>
         <TestAcquisitionProvider>
-          <PlaybackContext.Provider value={playback}>
+          <TestPlaybackProvider value={playback}>
             <PlayerNavigation>{children}</PlayerNavigation>
-          </PlaybackContext.Provider>
+          </TestPlaybackProvider>
         </TestAcquisitionProvider>
       </QueryClientProvider>
     ),

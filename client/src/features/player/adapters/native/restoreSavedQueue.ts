@@ -1,6 +1,6 @@
 import { asRepeatMode, type SavedQueue } from '@features/player/core/savedQueue';
-import type { TrackResponse } from '@shared/catalog';
-import { canPlay, orderedQueueTracks, useQueueStore } from '@shared/playback';
+import { type TrackResponse, canPlay } from '@shared/catalog';
+import { orderedQueueTracks, useQueueStore } from '@shared/playback';
 import { loadNativeQueue } from '@features/player/adapters/native/loadNativeTrack';
 import { playbackPort } from '@features/player/core/playerRuntime';
 import { reportLoadFailure } from '@features/player/core/playbackErrorStore';

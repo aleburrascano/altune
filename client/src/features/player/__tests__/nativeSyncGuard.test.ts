@@ -1,4 +1,5 @@
-import { orderedQueueTracks, useQueueStore, trackKey, type PlaybackTrack } from '@shared/playback';
+import { orderedQueueTracks, useQueueStore } from '@shared/playback';
+import { trackKey, type PlaybackTrack } from '@shared/catalog';
 import { loadNativeQueue } from '@features/player/adapters/native/loadNativeTrack';
 import {
   beginNativeLoad,

@@ -1,13 +1,12 @@
 import TrackPlayer from 'react-native-track-player';
 
-import {
-  type PlaybackControls,
-  orderedQueueTracks,
-  useQueueStore,
-  type TrackKey,
-  trackKey,
-  type PlaybackTrack,
-} from '@shared/playback';
+import { orderedQueueTracks, useQueueStore } from '@shared/playback';
+import type {
+  PlaybackControls,
+  NativePlaybackActions,
+  SetDisplayedTrack,
+} from '@features/player/ports/ports';
+import { type TrackKey, trackKey, type PlaybackTrack } from '@shared/catalog';
 
 import {
   appendNativeTrack,
@@ -16,7 +15,6 @@ import {
   loadNativeQueue,
   loadNativeTrack,
 } from '@features/player/adapters/native/loadNativeTrack';
-import type { NativePlaybackActions, SetDisplayedTrack } from '@features/player/ports/ports';
 import { reorderUpcomingNative } from '@features/player/adapters/native/rebuildNativeTail';
 import { claimSessionReset } from '@features/player/core/loadToken';
 import { withNativeQueue } from '@features/player/adapters/native/nativeQueueLock';

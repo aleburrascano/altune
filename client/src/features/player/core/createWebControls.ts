@@ -1,6 +1,7 @@
 import { shouldRestartOnPrevious } from '@features/player/core/restartOnPrevious';
 import { useQueueStore } from '@shared/playback';
-import type { PlaybackControls, PlaybackTrack } from '@shared/playback';
+import type { PlaybackControls } from '@features/player/ports/ports';
+import type { PlaybackTrack } from '@shared/catalog';
 import {
   loadIfPresent,
   loadTrack,

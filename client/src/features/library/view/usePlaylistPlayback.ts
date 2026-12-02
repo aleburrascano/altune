@@ -1,7 +1,11 @@
-import type { PlaylistId, PlaylistDetailResponse } from '@shared/catalog';
-import { buildPlayableQueue } from '@shared/playback';
-import type { QueueSource, useQueuePlayback } from '@shared/playback';
-type QueueControls = Pick<ReturnType<typeof useQueuePlayback>, 'playFromList' | 'shuffleFromList'>;
+import {
+  type PlaylistId,
+  type PlaylistDetailResponse,
+  type QueuePlaybackControls,
+  buildPlayableQueue,
+  type QueueSource,
+} from '@shared/catalog';
+type QueueControls = Pick<QueuePlaybackControls, 'playFromList' | 'shuffleFromList'>;
 
 type PlaylistPlayback = {
   play: () => void;

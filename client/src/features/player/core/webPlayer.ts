@@ -1,4 +1,4 @@
-import type { TrackKey, PlaybackTrack } from '@shared/playback';
+import type { TrackKey, PlaybackTrack } from '@shared/catalog';
 
 import type { PlayerPhase } from '@features/player/core/derivePlaybackState';
 import type { RedactedPlaybackFailure } from '@features/player/core/errors';

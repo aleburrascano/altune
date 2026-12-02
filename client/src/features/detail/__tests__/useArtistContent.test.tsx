@@ -1,3 +1,4 @@
+import { testDetailPlayer } from '@testing/fakes/player/testPlayers';
 import { testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import type { QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
@@ -30,6 +31,7 @@ function createPortWrapper(port: DetailPort) {
     return (
       <Base>
         <DetailProvider
+          player={testDetailPlayer()}
           acquisition={testDetailAcquisition}
           playlistSheet={detailPlaylistSheet}
           port={port}

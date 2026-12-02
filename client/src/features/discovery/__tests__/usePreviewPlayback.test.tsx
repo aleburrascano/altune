@@ -1,13 +1,14 @@
+import { testDiscoveryPlayer } from '@testing/fakes/player/testPlayers';
+import { TestDiscovery } from '@features/discovery/__tests__/fakes';
 import type { ReactNode } from 'react';
 
 import { act, renderHook } from '@testing-library/react-native';
-import { asTrackId } from '@shared/catalog';
-import type { DiscoveryResult } from '@shared/catalog';
-import { PlaybackContext } from '@shared/playback';
-import type { PlaybackContextValue } from '@shared/playback';
+import { asTrackId, type DiscoveryResult } from '@shared/catalog';
 import { makeIdlePlayback } from '@testing/factories';
 
 import { usePreviewPlayback } from '@features/discovery/view/usePreviewPlayback';
+
+type PlaybackContextValue = ReturnType<typeof makeIdlePlayback>;
 
 const PREVIEW_URL = 'https://cdn.example/preview.mp3';
 
@@ -39,7 +40,7 @@ let feedback: jest.Mock;
 
 function setup(result: DiscoveryResult, playback: PlaybackContextValue) {
   function Wrapper({ children }: { children: ReactNode }) {
-    return <PlaybackContext.Provider value={playback}>{children}</PlaybackContext.Provider>;
+    return <TestDiscovery player={testDiscoveryPlayer(playback)}>{children}</TestDiscovery>;
   }
   return renderHook(() => usePreviewPlayback(result, feedback), { wrapper: Wrapper });
 }

@@ -1,5 +1,4 @@
-import type { DiscoveryResult } from '@shared/catalog';
-import type { PlaybackSource } from '@shared/playback';
+import type { DiscoveryResult, PlaybackSource } from '@shared/catalog';
 import { formatDuration, type TextTone } from '@shared/ui';
 
 import { trackExtras } from '@features/detail/core/trackExtras';

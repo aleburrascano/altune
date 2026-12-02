@@ -1,11 +1,16 @@
+import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
-import { asPlaylistId, asTrackId } from '@shared/catalog';
+import {
+  asPlaylistId,
+  asTrackId,
+  type PlaylistResponse,
+  type TrackResponse,
+} from '@shared/catalog';
 import type { AlbumGroup, ArtistGroup } from '@features/library/core/libraryGroups';
-import type { PlaylistResponse, TrackResponse } from '@shared/catalog';
 import type { LibraryPort } from '@features/library/ports/ports';
 import { useActiveLibraryView } from '@features/library/view/useActiveLibraryView';
 import { useSelection } from '@features/library/view/useSelection';
@@ -136,6 +141,7 @@ function renderActive(
     <QueryClientProvider client={client}>
       <TestAcquisitionProvider>
         <LibraryProvider
+          player={testLibraryPlayer()}
           acquisition={testLibraryAcquisition}
           playlists={libraryPlaylists}
           offline={libraryPinned}
@@ -356,6 +362,7 @@ describe('useActiveLibraryView — playlist press', () => {
         <QueryClientProvider client={client}>
           <TestAcquisitionProvider>
             <LibraryProvider
+              player={testLibraryPlayer()}
               acquisition={testLibraryAcquisition}
               playlists={libraryPlaylists}
               offline={libraryPinned}

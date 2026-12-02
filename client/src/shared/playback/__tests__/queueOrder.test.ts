@@ -1,4 +1,4 @@
-import { asTrackId } from '@shared/catalog';
+import { asTrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
 import {
   currentAfterMove,
   currentAfterRemoval,
@@ -14,9 +14,7 @@ import {
   withWholeQueueShuffled,
   type QueueState,
   type RepeatMode,
-  trackKey,
-  type PlaybackTrack,
-} from '@shared/playback';
+} from '@shared/playback/core/queueOrder';
 import { expectType, type IsAssignable, type Not } from '@testing/typeAssertions';
 
 function track(id: string): PlaybackTrack {
@@ -228,7 +226,7 @@ describe('withWholeQueueShuffled', () => {
       generation: 1,
     };
 
-    const shuffled = withWholeQueueShuffled(state);
+    const shuffled = withWholeQueueShuffled(state, () => 0);
 
     expect(shuffled.shuffled).toBe(true);
     expect(shuffled.currentIndex).toBeUndefined();

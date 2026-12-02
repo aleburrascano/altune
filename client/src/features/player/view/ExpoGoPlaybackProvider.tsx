@@ -1,7 +1,8 @@
 import { useMemo, type ReactNode } from 'react';
 
-import { PlaybackContext, useQueueStore } from '@shared/playback';
-import type { PlaybackContextValue } from '@shared/playback';
+import { useQueueStore } from '@shared/playback';
+import { PlaybackContext } from '@features/player/view/usePlayback';
+import type { PlaybackContextValue } from '@features/player/ports/ports';
 import { warn } from '@shared/log';
 
 function warnControlSkipped(control: string): void {

@@ -17,6 +17,7 @@ import {
 } from '@shared/ui';
 import { withFeaturing } from '@shared/catalog';
 import { useQueueStore, useQueuePlayback } from '@shared/playback';
+import { usePlayback } from '@features/player/view/usePlayback';
 import {
   buildUpNextItems,
   formatSeconds,
@@ -43,7 +44,8 @@ export function QueueSheet(): ReactElement {
   const playOrder = useQueueStore((s) => s.playOrder);
   const currentIndex = useQueueStore((s) => s.currentIndex);
   const source = useQueueStore((s) => s.source);
-  const { skipToIndex, removeFromQueue, moveQueueItem, clearUpcoming } = useQueuePlayback();
+  const { skipToIndex, removeFromQueue, moveQueueItem, clearUpcoming } =
+    useQueuePlayback(usePlayback());
   const [menuItem, setMenuItem] = useState<QueueItem | null>(null);
 
   const sourceLabel = queueSourceLabel(source);

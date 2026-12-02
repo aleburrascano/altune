@@ -1,6 +1,4 @@
-import { asTrackId } from '@shared/catalog';
-import type { AcquisitionStatus, DiscoveryResult } from '@shared/catalog';
-import { canPlay } from '@shared/playback';
+import { asTrackId, canPlay, type AcquisitionStatus, type DiscoveryResult } from '@shared/catalog';
 
 import { playButtonState, splitOwned, toPlaybackQueue } from '@features/detail/core/ownedTrack';
 

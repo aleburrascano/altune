@@ -1,5 +1,5 @@
 import { parseTrackResponse } from '@shared/apiClient';
-import { toPlaybackTrack } from '@shared/playback';
+import { toPlaybackTrack } from '@shared/catalog';
 import { wireFixture } from '@testing/wireFixtures';
 
 describe('a track from go-api becomes a playable track', () => {

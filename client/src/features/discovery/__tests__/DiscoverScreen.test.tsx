@@ -2,9 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { asTrackId } from '@shared/catalog';
-import { PlaybackContext } from '@shared/playback';
-import type { PlaybackContextValue } from '@shared/playback';
 import { makeIdlePlayback } from '@testing/factories';
+import { testDiscoveryPlayer } from '@testing/fakes/player/testPlayers';
 import { TestDiscovery } from '@features/discovery/__tests__/fakes';
 import { DiscoverScreen } from '@features/discovery/view/DiscoverScreen';
 import type { DiscoverPort } from '@features/discovery/ports/ports';
@@ -18,7 +17,7 @@ const port: DiscoverPort = {
   searchUnreleasedTracks: jest.fn().mockResolvedValue({ items: [] }),
 };
 
-function playbackFixture(): PlaybackContextValue {
+function playbackFixture(): ReturnType<typeof makeIdlePlayback> {
   return makeIdlePlayback({
     status: 'paused',
     track: {
@@ -35,11 +34,9 @@ function renderDiscover(env: ReturnType<typeof discoverEnv>['env']): ReactElemen
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={queryClient}>
-      <PlaybackContext.Provider value={playbackFixture()}>
-        <TestDiscovery discover={port}>
-          <DiscoverScreen {...env} />
-        </TestDiscovery>
-      </PlaybackContext.Provider>
+      <TestDiscovery discover={port} player={testDiscoveryPlayer(playbackFixture())}>
+        <DiscoverScreen {...env} />
+      </TestDiscovery>
     </QueryClientProvider>
   );
 }

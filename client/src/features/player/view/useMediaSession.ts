@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 
-import type { PlaybackContextValue, PlaybackTrack } from '@shared/playback';
+import type { PlaybackContextValue } from '@features/player/ports/ports';
+import type { PlaybackTrack } from '@shared/catalog';
 import { useStore } from 'zustand';
 import { usePlayerStores } from '@features/player/view/PlayerProvider';
 import { msToSeconds, progressSecondsToMs } from '@features/player/core/time';

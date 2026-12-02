@@ -1,12 +1,7 @@
 import TrackPlayer, { type AddTrack } from 'react-native-track-player';
 
 import type { ResolvedAudio } from '@features/player/core/media';
-import {
-  type PlaybackTrack,
-  trackKey,
-  type TrackKey,
-  isPlayablePreviewUrl,
-} from '@shared/playback';
+import { type PlaybackTrack, trackKey, type TrackKey, isPlayablePreviewUrl } from '@shared/catalog';
 import { playbackPort, artworkPlaceholderUri } from '@features/player/core/playerRuntime';
 import { classifyPlaybackFailure, warnPlayback } from '@features/player/core/errors';
 import { recordPresignFailed, recordPresignOk } from '@features/player/core/playbackHealth';

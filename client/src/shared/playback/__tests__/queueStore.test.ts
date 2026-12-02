@@ -1,14 +1,31 @@
 import fc from 'fast-check';
-import { asTrackId, asPlaylistId } from '@shared/catalog';
 import {
+  asTrackId,
+  asPlaylistId,
   type QueueSource,
-  type RepeatMode,
-  orderedQueueTracks,
-  useQueueStore,
   trackKey,
   type PlaybackTrack,
-} from '@shared/playback';
+} from '@shared/catalog';
+import type { Random } from '@shared/id';
+import { type RepeatMode, orderedQueueTracks } from '@shared/playback';
+import { createQueueStore } from '@shared/playback/core/queueStore';
 
+function firstDraw(): number {
+  return 0;
+}
+
+let nextDraw: Random = firstDraw;
+
+function drawAlways(value: number): void {
+  nextDraw = () => value;
+}
+
+function drawSequence(values: readonly number[]): void {
+  let i = 0;
+  nextDraw = () => values[i++ % values.length]!;
+}
+
+const useQueueStore = createQueueStore({ random: () => nextDraw() });
 const INITIAL_STATE = useQueueStore.getState();
 
 function track(id: string): PlaybackTrack {
@@ -34,6 +51,7 @@ function loadFive() {
 }
 
 beforeEach(() => {
+  drawAlways(0);
   useQueueStore.setState(INITIAL_STATE, true);
   useQueueStore.getState().setRepeatMode('off');
 });
@@ -211,7 +229,7 @@ describe('removeFromQueue', () => {
 
   it('keeps shuffled true when more than one Track remains after removal', () => {
     loadFive();
-    jest.spyOn(Math, 'random').mockReturnValue(0);
+    drawAlways(0);
     useQueueStore.getState().toggleShuffle();
 
     useQueueStore.getState().removeFromQueue(4);
@@ -221,7 +239,7 @@ describe('removeFromQueue', () => {
 
   it('clears shuffled once a removal leaves only one Track', () => {
     useQueueStore.getState().loadQueue([track('a'), track('b')], 0, null);
-    jest.spyOn(Math, 'random').mockReturnValue(0);
+    drawAlways(0);
     useQueueStore.getState().toggleShuffle();
 
     useQueueStore.getState().removeFromQueue(1);
@@ -246,7 +264,7 @@ describe('clearUpcoming', () => {
   it('renumbers a shuffled queue against the order it was playing, not the load order', () => {
     loadFive();
     useQueueStore.getState().skipToIndex(1);
-    jest.spyOn(Math, 'random').mockReturnValue(NO_SWAP_DRAW);
+    drawAlways(NO_SWAP_DRAW);
     useQueueStore.getState().toggleShuffle();
     useQueueStore.getState().skipToIndex(PLAYED_TWO);
 
@@ -280,7 +298,7 @@ describe('clearUpcoming', () => {
 
   it('clears shuffled once only the playing Track is left', () => {
     useQueueStore.getState().loadQueue([track('a'), track('b')], 0, null);
-    jest.spyOn(Math, 'random').mockReturnValue(0);
+    drawAlways(0);
     useQueueStore.getState().toggleShuffle();
 
     useQueueStore.getState().clearUpcoming();
@@ -290,7 +308,7 @@ describe('clearUpcoming', () => {
 
   it('keeps shuffled on while more than one played Track remains', () => {
     loadFive();
-    jest.spyOn(Math, 'random').mockReturnValue(0);
+    drawAlways(0);
     useQueueStore.getState().toggleShuffle();
     useQueueStore.getState().skipToIndex(PLAYED_TWO);
 
@@ -322,7 +340,7 @@ describe('toggleShuffle', () => {
   it('shuffles every other Track, played ones too, behind the playing one, following the exact Fisher-Yates draws', () => {
     loadFive();
     useQueueStore.getState().skipToIndex(1);
-    jest.spyOn(Math, 'random').mockReturnValue(0);
+    drawAlways(0);
 
     useQueueStore.getState().toggleShuffle();
 
@@ -335,7 +353,7 @@ describe('toggleShuffle', () => {
   it('un-shuffling puts the list back in order after the playing Track, wrapping to the start', () => {
     loadFive();
     useQueueStore.getState().skipToIndex(1);
-    jest.spyOn(Math, 'random').mockReturnValue(NO_SWAP_DRAW);
+    drawAlways(NO_SWAP_DRAW);
     useQueueStore.getState().toggleShuffle();
     expect(orderTitles()).toEqual(['Track b', 'Track a', 'Track c', 'Track d', 'Track e']);
 
@@ -356,8 +374,7 @@ describe('toggleShuffle', () => {
         (draws) => {
           useQueueStore.setState(INITIAL_STATE, true);
           useQueueStore.getState().loadQueue(tracks, PLAYED_TWO, null);
-          let i = 0;
-          jest.spyOn(Math, 'random').mockImplementation(() => draws[i++ % draws.length]!);
+          drawSequence(draws);
 
           useQueueStore.getState().toggleShuffle();
 
@@ -384,7 +401,7 @@ describe('enqueue', () => {
 
   it('appends to the end of a shuffled queue without disturbing its order', () => {
     useQueueStore.getState().loadQueue([track('a'), track('b'), track('c')], 0, null);
-    jest.spyOn(Math, 'random').mockReturnValueOnce(0);
+    drawAlways(0);
     useQueueStore.getState().toggleShuffle();
     const orderBefore = useQueueStore.getState().playOrder;
 
@@ -418,7 +435,7 @@ describe('playNext', () => {
 
   it('inserts right after the current position in a shuffled queue', () => {
     useQueueStore.getState().loadQueue([track('a'), track('b'), track('c')], 0, null);
-    jest.spyOn(Math, 'random').mockReturnValueOnce(0);
+    drawAlways(0);
     useQueueStore.getState().toggleShuffle();
 
     useQueueStore.getState().playNext(track('d'));
@@ -519,7 +536,7 @@ describe('functional: playing Track survives queue edits', () => {
 
   it('shuffling keeps the playing Track current and queues every other Track behind it', () => {
     loadFive();
-    jest.spyOn(Math, 'random').mockReturnValue(0);
+    drawAlways(0);
     const before = orderedQueueTracks(useQueueStore.getState());
     const playing = useQueueStore.getState().currentTrack();
 
@@ -538,7 +555,7 @@ describe('functional: playing Track survives queue edits', () => {
 
   it('un-shuffling puts every Track back in list order, continuing after the playing Track', () => {
     loadFive();
-    jest.spyOn(Math, 'random').mockReturnValue(0);
+    drawAlways(0);
     useQueueStore.getState().toggleShuffle();
 
     useQueueStore.getState().toggleShuffle();
@@ -605,7 +622,7 @@ describe('mutators return the post-mutation slice the native player needs', () =
 
   it('toggleShuffle returns the upcoming Tracks after reshuffling', () => {
     loadFive();
-    jest.spyOn(Math, 'random').mockReturnValue(0);
+    drawAlways(0);
 
     const upcoming = useQueueStore.getState().toggleShuffle();
 
@@ -699,18 +716,17 @@ describe('lifecycle', () => {
     });
 
     it('actually reorders rather than leaving identity order', () => {
-      const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0);
+      drawAlways(0);
       const tracks = [track('a'), track('b'), track('c'), track('d')];
 
       useQueueStore.getState().loadShuffled(tracks, PLAYLIST_SOURCE);
 
       expect(useQueueStore.getState().playOrder).not.toEqual([0, 1, 2, 3]);
       expect(useQueueStore.getState().source).toEqual(PLAYLIST_SOURCE);
-      randomSpy.mockRestore();
     });
 
     it('un-shuffling via toggleShuffle puts the library back in order after the playing Track', () => {
-      const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0);
+      drawAlways(0);
       const tracks = [track('a'), track('b'), track('c'), track('d'), track('e')];
       useQueueStore.getState().loadShuffled(tracks, null);
 
@@ -719,7 +735,6 @@ describe('lifecycle', () => {
       const state = useQueueStore.getState();
       expect(state.shuffled).toBe(false);
       expect(orderTitles()).toEqual(['Track b', 'Track c', 'Track d', 'Track e', 'Track a']);
-      randomSpy.mockRestore();
     });
 
     it('lands currentIndex at -1 for an empty library and bumps generation', () => {
@@ -1450,8 +1465,7 @@ describe('user-queued tracks', () => {
 
   function withDraws(draws: readonly number[], run: () => void) {
     useQueueStore.setState(INITIAL_STATE, true);
-    let i = 0;
-    jest.spyOn(Math, 'random').mockImplementation(() => draws[i++ % draws.length]!);
+    drawSequence(draws);
     run();
     jest.restoreAllMocks();
   }
@@ -1522,7 +1536,7 @@ describe('user-queued tracks', () => {
     it('stays next when shuffle is turned back off', () => {
       loadList(['a', 'b', 'c', 'd', 'e'], 0);
       useQueueStore.getState().playNext(track('queued'));
-      jest.spyOn(Math, 'random').mockReturnValue(0);
+      drawAlways(0);
       useQueueStore.getState().toggleShuffle();
 
       useQueueStore.getState().toggleShuffle();
@@ -1572,7 +1586,7 @@ describe('user-queued tracks', () => {
     it('an appended Track is never pulled forward to play next on shuffle', () => {
       loadList(['a', 'b', 'c', 'd'], 0);
       useQueueStore.getState().enqueue(track('appended'));
-      jest.spyOn(Math, 'random').mockReturnValue(0);
+      drawAlways(0);
 
       useQueueStore.getState().toggleShuffle();
 
@@ -1582,7 +1596,7 @@ describe('user-queued tracks', () => {
     it('an appended Track is still last after shuffling back off', () => {
       loadList(['a', 'b', 'c', 'd'], 0);
       useQueueStore.getState().enqueue(track('appended'));
-      jest.spyOn(Math, 'random').mockReturnValue(0);
+      drawAlways(0);
       useQueueStore.getState().toggleShuffle();
 
       useQueueStore.getState().toggleShuffle();
@@ -1594,7 +1608,7 @@ describe('user-queued tracks', () => {
       loadList(['a', 'b', 'c'], 0);
       useQueueStore.getState().playNext(track('next'));
       useQueueStore.getState().enqueueMany([track('bulk1'), track('bulk2'), track('bulk3')]);
-      jest.spyOn(Math, 'random').mockReturnValue(0);
+      drawAlways(0);
 
       useQueueStore.getState().toggleShuffle();
 

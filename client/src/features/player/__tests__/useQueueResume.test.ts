@@ -2,7 +2,13 @@ import { act, renderHook as renderHookBare } from '@testing-library/react-native
 import TrackPlayer from 'react-native-track-player';
 
 import { signInTestUser } from '@testing/signInTestUser';
-import { asTrackId } from '@shared/catalog';
+import {
+  type AcquisitionStatus,
+  type TrackResponse,
+  asTrackId,
+  trackKey,
+  type PlaybackTrack,
+} from '@shared/catalog';
 import type {
   ResolvedAudioUrl,
   QueueSourceRequestWire,
@@ -10,7 +16,6 @@ import type {
   QueueStateResponse,
   SaveQueueStateRequest,
 } from '@shared/apiClient';
-import type { AcquisitionStatus, TrackResponse } from '@shared/catalog';
 import type { QueueToSave } from '@features/player/core/savedQueue';
 import {
   parseQueueState,
@@ -18,7 +23,7 @@ import {
   toSavedQueue,
   toWireQueue,
 } from '@features/player/adapters/http/mapping';
-import { orderedQueueTracks, useQueueStore, trackKey, type PlaybackTrack } from '@shared/playback';
+import { orderedQueueTracks, useQueueStore } from '@shared/playback';
 import { runSignOutCleanups } from '@shared/session';
 import { ApiError, NetworkError } from '@shared/failure';
 

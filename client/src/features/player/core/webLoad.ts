@@ -1,5 +1,5 @@
 import { useQueueStore } from '@shared/playback';
-import type { PlaybackErrorKind, PlaybackTrack } from '@shared/playback';
+import type { PlaybackErrorKind, PlaybackTrack } from '@shared/catalog';
 import { recordPlaybackFailure } from '@features/player/core/playbackHealth';
 import { msToSeconds, secondsToMs } from '@features/player/core/time';
 import {

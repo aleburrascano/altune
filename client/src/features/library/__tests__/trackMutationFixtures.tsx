@@ -1,8 +1,11 @@
-import type {
-  ListTracksResponse,
-  TrackResponse,
-  PlaylistDetailResponse,
-  TrackStatus,
+import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
+import {
+  type ListTracksResponse,
+  type TrackResponse,
+  type PlaylistDetailResponse,
+  type TrackStatus,
+  asPlaylistId,
+  asTrackId,
 } from '@shared/catalog';
 import {
   testLibraryAcquisition,
@@ -18,7 +21,6 @@ import {
   type InvalidateQueryFilters,
   type QueryKey,
 } from '@tanstack/react-query';
-import { asPlaylistId, asTrackId } from '@shared/catalog';
 import {
   createMemoryAcquisitionPort,
   type MemoryAcquisitionPort,
@@ -113,6 +115,7 @@ export function setup({ library, acquisition }: PortOverrides = {}) {
     return (
       <QueryClientProvider client={queryClient}>
         <LibraryProvider
+          player={testLibraryPlayer()}
           acquisition={testLibraryAcquisition}
           playlists={libraryPlaylists}
           offline={libraryPinned}

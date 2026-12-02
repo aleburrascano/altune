@@ -2,8 +2,9 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
 import { asTrackId } from '@shared/catalog';
-import { PlaybackContext, useQueueStore } from '@shared/playback';
-import type { PlaybackContextValue } from '@shared/playback';
+import { useQueueStore } from '@shared/playback';
+import { PlaybackContext } from '@features/player/view/usePlayback';
+import type { PlaybackContextValue } from '@features/player/ports/ports';
 import { makeIdlePlayback } from '@testing/factories';
 
 import { PlayerBar } from '@features/player/view/PlayerBar';

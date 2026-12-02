@@ -1,9 +1,10 @@
+import { TestPlaybackProvider } from '@testing/fakes/player/TestPlaybackProvider';
+import type { usePlayback as usePlaybackHook } from '@features/player';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Text } from 'react-native';
 import type { ReactNode } from 'react';
 import { act, renderRouter, screen } from 'expo-router/testing-library';
 
-import { PlaybackContext, type PlaybackContextValue } from '@shared/playback';
 import { makeIdlePlayback } from '@testing/factories';
 import { setWindowWidth } from '@testing/setWindowWidth';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
@@ -35,9 +36,9 @@ afterEach(() => {
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
-      <PlaybackContext.Provider value={IDLE}>
+      <TestPlaybackProvider value={IDLE}>
         <PlayerNavigation>{children}</PlayerNavigation>
-      </PlaybackContext.Provider>
+      </TestPlaybackProvider>
     </QueryClientProvider>
   );
 }
@@ -158,7 +159,7 @@ describe('player layout: does not mount keyboard shortcuts on its own', () => {
     });
   }
 
-  function playingControls(): PlaybackContextValue {
+  function playingControls(): ReturnType<typeof usePlaybackHook> {
     return {
       ...IDLE,
       status: 'playing',
@@ -175,7 +176,7 @@ describe('player layout: does not mount keyboard shortcuts on its own', () => {
       seekTo: jest.fn(),
       skipNext: jest.fn(),
       skipPrevious: jest.fn(),
-    } as unknown as PlaybackContextValue;
+    } as unknown as ReturnType<typeof usePlaybackHook>;
   }
 
   async function openApp(initialUrl: string, { os, width }: { os: string; width: number }) {
@@ -195,9 +196,9 @@ describe('player layout: does not mount keyboard shortcuts on its own', () => {
         wrapper: ({ children }: { children: ReactNode }) => (
           <QueryClientProvider client={client}>
             <TestAcquisitionProvider>
-              <PlaybackContext.Provider value={playback}>
+              <TestPlaybackProvider value={playback}>
                 <PlayerNavigation>{children}</PlayerNavigation>
-              </PlaybackContext.Provider>
+              </TestPlaybackProvider>
             </TestAcquisitionProvider>
           </QueryClientProvider>
         ),

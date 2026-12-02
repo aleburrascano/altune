@@ -1,3 +1,5 @@
+import { testDiscoveryPlayer } from '@testing/fakes/player/testPlayers';
+import { TestDiscovery } from '@features/discovery/__tests__/fakes';
 import React from 'react';
 import { Dimensions, Platform } from 'react-native';
 import { act, fireEvent, render as renderBare, screen } from '@testing-library/react-native';
@@ -6,7 +8,6 @@ import { DiscoverBody } from '@features/discovery/view/DiscoverBody';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
 import type { DiscoverView } from '@features/discovery/core/discoverView';
 import type { ResultSection } from '@shared/catalog';
-import { PlaybackContext } from '@shared/playback';
 import { idlePlayback } from '@testing/queryHarness';
 import { setPlatformOS } from '@testing/setPlatformOS';
 
@@ -25,7 +26,7 @@ function useWebPlatform() {
 function render(ui: React.ReactElement): ReturnType<typeof renderBare> {
   return renderBare(ui, {
     wrapper: ({ children }) => (
-      <PlaybackContext.Provider value={idlePlayback}>{children}</PlaybackContext.Provider>
+      <TestDiscovery player={testDiscoveryPlayer(idlePlayback)}>{children}</TestDiscovery>
     ),
   });
 }

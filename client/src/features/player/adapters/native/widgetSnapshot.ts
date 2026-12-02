@@ -1,6 +1,6 @@
 import TrackPlayer, { Event, State, type Progress } from 'react-native-track-player';
 
-import type { PlaybackTrack, QueueSource } from '@shared/playback';
+import type { PlaybackTrack, QueueSource } from '@shared/catalog';
 import { useQueueStore } from '@shared/playback';
 import { hasSignedInUser, onIdentityChange, onSignOut } from '@shared/session';
 import { warn } from '@shared/log';

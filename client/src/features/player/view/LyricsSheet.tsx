@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { useNavigator } from '@shared/navigation';
 import { withFeaturing } from '@shared/catalog';
-import { usePlayback } from '@shared/playback';
+import { usePlayback } from '@features/player/view/usePlayback';
 import { Text, Tappable, Skeleton, useReduceMotion, spacing, doubled } from '@shared/ui';
 import { useLyrics } from '@features/player/view/useLyrics';
 import { activeLineIndex, _lyricsView } from '@features/player/core/lyricsSync';

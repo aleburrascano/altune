@@ -5,22 +5,15 @@ import { act } from '@testing-library/react-native';
 import type { AcquisitionPort } from '@features/acquisition';
 import { testAcquisition, testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
-import type { PlaybackContextValue } from '@shared/playback';
 import { makeIdlePlayback } from '@testing/factories';
-import { PlaybackContext } from '@shared/playback';
+import { testDetailPlayer, testPlayers } from '@testing/fakes/player/testPlayers';
 
-import { DetailProvider } from '@features/detail';
-import { recordWarnings } from '@testing/fakes/detail/inMemoryDetailPort';
-import type { DetailPort } from '@features/detail';
-import type { RecordingDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
+import { DetailProvider, type DetailPort } from '@features/detail';
+import { recordWarnings, type RecordingDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
 import { createSearchStateStore } from '@features/discovery';
 import { FeaturePorts, httpFeaturePorts, type FeaturePortSet } from '@/mobile';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import { detailPlaylistSheet } from '@testing/fakes/playlists/testPlaylists';
-
-interface WrapperProps {
-  children: React.ReactNode;
-}
 
 function deliverInsideAct(callback: () => void): void {
   act(callback);
@@ -45,8 +38,13 @@ export function createRecordingPorts(): RecordingFeaturePorts {
   return { ...httpFeaturePorts, detail: recordWarnings(httpFeaturePorts.detail) };
 }
 
-export function createWrapper(client: QueryClient, ports: FeaturePortSet = httpFeaturePorts) {
+export function createWrapper(
+  client: QueryClient,
+  ports: FeaturePortSet = httpFeaturePorts,
+  playback: typeof idlePlayback = idlePlayback,
+) {
   const searchState = createSearchStateStore(() => () => undefined);
+  const players = testPlayers(playback);
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return (
       <QueryClientProvider client={client}>
@@ -55,6 +53,7 @@ export function createWrapper(client: QueryClient, ports: FeaturePortSet = httpF
           searchState={searchState}
           offline={testOffline}
           acquisition={testAcquisition}
+          players={players}
         >
           {children}
         </FeaturePorts>
@@ -65,17 +64,10 @@ export function createWrapper(client: QueryClient, ports: FeaturePortSet = httpF
 
 export function createPlaybackWrapper(
   client: QueryClient,
-  playback: PlaybackContextValue = idlePlayback,
+  playback: typeof idlePlayback = idlePlayback,
   ports: FeaturePortSet = httpFeaturePorts,
 ) {
-  const Base = createWrapper(client, ports);
-  return function Wrapper({ children }: WrapperProps) {
-    return (
-      <PlaybackContext.Provider value={playback}>
-        <Base>{children}</Base>
-      </PlaybackContext.Provider>
-    );
-  };
+  return createWrapper(client, ports, playback);
 }
 
 export function createPortWrapper(
@@ -88,6 +80,7 @@ export function createPortWrapper(
         playlistSheet={detailPlaylistSheet}
         port={ports.detail}
         acquisition={testDetailAcquisition}
+        player={testDetailPlayer(idlePlayback)}
       >
         {children}
       </DetailProvider>

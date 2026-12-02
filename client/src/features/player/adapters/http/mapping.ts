@@ -7,17 +7,19 @@ import {
   asString,
   nullableNumber,
   nullableString,
+  type QueueSourceRequestWire,
+  type QueueSourceWire,
+  type QueueStateCurrentTrack,
+  type QueueStateResponse,
+  type SaveQueueStateRequest,
 } from '@shared/apiClient';
-import { NO_PLAYLIST_ID, parsePlaylistId, parseTrackId } from '@shared/catalog';
-import type {
-  QueueSourceRequestWire,
-  QueueSourceWire,
-  QueueStateCurrentTrack,
-  QueueStateResponse,
-  SaveQueueStateRequest,
-} from '@shared/apiClient';
-import type { AcquisitionStatus } from '@shared/catalog';
-import type { QueueSource } from '@shared/playback';
+import {
+  type AcquisitionStatus,
+  NO_PLAYLIST_ID,
+  parsePlaylistId,
+  parseTrackId,
+  type QueueSource,
+} from '@shared/catalog';
 import { warn } from '@shared/log';
 
 import { QueueRejectedError } from '@features/player/core/errors';

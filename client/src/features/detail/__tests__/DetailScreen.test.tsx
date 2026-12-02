@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
 import type { Navigator } from '@shared/navigation';
-import type { PlaybackContextValue } from '@shared/playback';
 import { runSignOutCleanups } from '@shared/session';
 
 import { DetailScreen } from '@features/detail/view/DetailScreen';
@@ -40,7 +39,7 @@ function track(title: string, extras: DiscoveryResult['extras'] = {}): Discovery
 }
 
 interface ScreenOptions {
-  playback?: PlaybackContextValue;
+  playback?: typeof idlePlayback;
   navigator?: Navigator;
   searchId?: string;
 }

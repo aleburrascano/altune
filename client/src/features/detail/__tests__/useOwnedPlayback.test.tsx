@@ -1,8 +1,6 @@
-import { trackIdentityKey, asTrackId } from '@shared/catalog';
+import { trackIdentityKey, asTrackId, type DiscoveryResult } from '@shared/catalog';
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import type { DiscoveryResult } from '@shared/catalog';
-import { PlaybackContext } from '@shared/playback';
 
 import {
   useOwnedPlayback,
@@ -10,12 +8,7 @@ import {
 } from '@features/detail/view/useOwnedPlayback';
 import { useSaveTrack, type SaveTrack } from '@features/detail/view/useSaveTrack';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
-import {
-  createPortWrapper,
-  createTestQueryClient,
-  idlePlayback,
-  signInTestUser,
-} from '@testing/queryHarness';
+import { createPortWrapper, createTestQueryClient, signInTestUser } from '@testing/queryHarness';
 
 const mockRetryAcquisition = jest.fn<Promise<void>, [unknown]>();
 const mockCreateTrack = jest.fn<Promise<never>, []>();
@@ -32,11 +25,7 @@ beforeEach(async () => {
     acquisition: { retryAcquisition: (trackId) => mockRetryAcquisition(trackId) },
   });
   wrapper = function Wrapper({ children }) {
-    return (
-      <PlaybackContext.Provider value={idlePlayback}>
-        <PortWrapper>{children}</PortWrapper>
-      </PlaybackContext.Provider>
-    );
+    return <PortWrapper>{children}</PortWrapper>;
   };
 });
 

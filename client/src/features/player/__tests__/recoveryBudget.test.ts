@@ -1,4 +1,4 @@
-import type { TrackKey } from '@shared/playback';
+import type { TrackKey } from '@shared/catalog';
 
 import {
   claimRecoveryAttempt,

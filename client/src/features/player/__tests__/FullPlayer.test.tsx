@@ -1,9 +1,10 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
-import { asTrackId } from '@shared/catalog';
-import { PlaybackContext, useQueueStore } from '@shared/playback';
-import type { PlaybackContextValue, PlaybackErrorKind } from '@shared/playback';
+import { asTrackId, type PlaybackErrorKind } from '@shared/catalog';
+import { useQueueStore } from '@shared/playback';
+import { PlaybackContext } from '@features/player/view/usePlayback';
+import type { PlaybackContextValue } from '@features/player/ports/ports';
 
 import { FullPlayer } from '@features/player/view/FullPlayer';
 import { libraryTrack } from '@features/player/__tests__/fixtures';

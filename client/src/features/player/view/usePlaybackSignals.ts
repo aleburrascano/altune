@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
 
-import { useQueueStore, trackKey, type TrackKey, type PlaybackTrack } from '@shared/playback';
+import { useQueueStore } from '@shared/playback';
+import { trackKey, type TrackKey, type PlaybackTrack } from '@shared/catalog';
 import { useRecordEvent } from '@shared/telemetry';
 
 import { buildTrackPayload, hasCrossedListenThreshold } from '@features/player/core/signals';

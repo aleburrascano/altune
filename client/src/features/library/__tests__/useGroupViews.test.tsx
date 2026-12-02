@@ -1,3 +1,4 @@
+import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -42,6 +43,7 @@ describe('useAlbumsView', () => {
     render(
       <QueryClientProvider client={client}>
         <LibraryProvider
+          player={testLibraryPlayer()}
           acquisition={testLibraryAcquisition}
           playlists={libraryPlaylists}
           offline={libraryPinned}
@@ -92,6 +94,7 @@ describe('useAlbumsView', () => {
       return (
         <QueryClientProvider client={client}>
           <LibraryProvider
+            player={testLibraryPlayer()}
             acquisition={testLibraryAcquisition}
             playlists={libraryPlaylists}
             offline={libraryPinned}
@@ -170,6 +173,7 @@ describe('useAlbumsView', () => {
       return (
         <QueryClientProvider client={client}>
           <LibraryProvider
+            player={testLibraryPlayer()}
             acquisition={testLibraryAcquisition}
             playlists={libraryPlaylists}
             offline={libraryPinned}
@@ -250,6 +254,7 @@ describe('useArtistsView', () => {
     render(
       <QueryClientProvider client={client}>
         <LibraryProvider
+          player={testLibraryPlayer()}
           acquisition={testLibraryAcquisition}
           playlists={libraryPlaylists}
           offline={libraryPinned}
@@ -298,6 +303,7 @@ describe('useArtistsView', () => {
       return (
         <QueryClientProvider client={client}>
           <LibraryProvider
+            player={testLibraryPlayer()}
             acquisition={testLibraryAcquisition}
             playlists={libraryPlaylists}
             offline={libraryPinned}
@@ -362,6 +368,7 @@ describe('useArtistsView', () => {
       return (
         <QueryClientProvider client={client}>
           <LibraryProvider
+            player={testLibraryPlayer()}
             acquisition={testLibraryAcquisition}
             playlists={libraryPlaylists}
             offline={libraryPinned}

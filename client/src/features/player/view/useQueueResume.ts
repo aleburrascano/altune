@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 
-import type { QueueStore } from '@shared/playback';
+import { type QueueStore } from '@shared/playback';
 import { useAppStateChange } from '@shared/lifecycle';
 
 import { useNativePlayback } from '@features/player/view/PlayerProvider';

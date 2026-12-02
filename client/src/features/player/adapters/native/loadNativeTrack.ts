@@ -30,7 +30,8 @@ import {
   markPresignedFrom,
   extendPresignWindow,
 } from '@features/player/core/presignWindow';
-import { orderedQueueTracks, useQueueStore, trackKey, type PlaybackTrack } from '@shared/playback';
+import { orderedQueueTracks, useQueueStore } from '@shared/playback';
+import { trackKey, type PlaybackTrack } from '@shared/catalog';
 
 export interface LoadNativeTrackOptions {
   autoplay?: boolean;

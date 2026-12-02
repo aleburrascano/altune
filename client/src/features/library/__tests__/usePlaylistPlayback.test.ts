@@ -1,7 +1,11 @@
 import { renderHook } from '@testing-library/react-native';
-import { asPlaylistId, asTrackId } from '@shared/catalog';
-import type { PlaylistDetailResponse, TrackResponse } from '@shared/catalog';
-import type { PlaybackTrack } from '@shared/playback';
+import {
+  type PlaylistDetailResponse,
+  type TrackResponse,
+  asPlaylistId,
+  asTrackId,
+  type PlaybackTrack,
+} from '@shared/catalog';
 import { trackResponseFactory } from '@testing/factories';
 
 import { usePlaylistPlayback } from '@features/library/view/usePlaylistPlayback';

@@ -1,7 +1,6 @@
 import type { DiscoveryResult } from '@shared/catalog';
-import { useQueuePlayback } from '@shared/playback';
 import type { RetryEntryPoint } from '@features/detail/core/acquisitionSlot';
-import { useDetailAcquisition } from '@features/detail/view/DetailProvider';
+import { useDetailAcquisition, useDetailQueuePlayback } from '@features/detail/view/DetailProvider';
 
 import { trackExtras } from '@features/detail/core/trackExtras';
 import {
@@ -46,7 +45,7 @@ export function useOwnedPlayback(
   context: OwnedPlaybackContext,
   save: SaveTrack,
 ): OwnedPlayback {
-  const queue = useQueuePlayback();
+  const queue = useDetailQueuePlayback();
   const retry = useRetryTrack(context.retryEntryPoint);
   const acquisition = useDetailAcquisition();
 
