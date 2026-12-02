@@ -22,6 +22,7 @@ func shapeTree(t *testing.T) string {
 	writeFile(t, dir, "internal/lib/internal/service/use.go", "package service\n")
 	writeFile(t, dir, "internal/lib/internal/ports/ports.go", "package ports\n")
 	writeFile(t, dir, "internal/lib/internal/contracttest/c.go", "package contracttest\n")
+	writeFile(t, dir, "internal/lib/internal/wiring/wiring.go", "package wiring\n")
 	writeFile(t, dir, "internal/lib/internal/adapters/handler/routes.go", "package handler\n\nimport _ \"github.com/go-chi/chi/v5\"\n")
 	writeFile(t, dir, "internal/lib/internal/adapters/handler/dto.go", "package handler\n\ntype trackDTO struct {\n\tID string `json:\"id\"`\n}\n")
 	writeFile(t, dir, "internal/lib/internal/adapters/handler/errors.go", "package handler\n\nimport _ \"example/api/internal/shared/apierror\"\n")
