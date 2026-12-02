@@ -188,10 +188,10 @@ func TestStrictDrift(t *testing.T) {
 }
 
 func TestWirePath_NamesAJSONFileUnderTheRepoContractsFolder(t *testing.T) {
-	path := jsoncontract.WirePath("tracks_list")
+	path := jsoncontract.WirePath("search_search")
 
-	if !strings.HasSuffix(filepath.ToSlash(path), "/contracts/wire/tracks_list.json") {
-		t.Fatalf("path = %q, want it to end in /contracts/wire/tracks_list.json", path)
+	if !strings.HasSuffix(filepath.ToSlash(path), "/contracts/wire/search_search.json") {
+		t.Fatalf("path = %q, want it to end in /contracts/wire/search_search.json", path)
 	}
 	root := filepath.Dir(filepath.Dir(filepath.Dir(path)))
 	if _, err := os.Stat(filepath.Join(root, "services", "go-api", "go.mod")); err != nil {

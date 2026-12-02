@@ -35,9 +35,11 @@ func KnownCatalogProviders() []string {
 	return names
 }
 
+type ExternalID string
+
 type CatalogSource struct {
 	Provider   string
-	ExternalID string
+	ExternalID ExternalID
 	URL        string
 }
 
@@ -56,7 +58,7 @@ func AttachSoundCloudURL(sources []CatalogSource, rawURL string) []CatalogSource
 	if len(rawURL) > maxCatalogExternalIDSize || len(out) >= MaxCatalogSources {
 		return sources
 	}
-	return append(out, CatalogSource{Provider: "soundcloud", ExternalID: rawURL, URL: rawURL})
+	return append(out, CatalogSource{Provider: "soundcloud", ExternalID: ExternalID(rawURL), URL: rawURL})
 }
 
 func isSoundCloudURL(raw string) bool {
@@ -89,11 +91,11 @@ func isHexDigit(r rune) bool {
 	return (r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F')
 }
 
-func NormalizeCatalogMBID(raw string) (string, error) {
-	if !isCanonicalUUID(raw) {
+func NormalizeCatalogMBID(raw MBID) (MBID, error) {
+	if !isCanonicalUUID(string(raw)) {
 		return "", NewValidationError("mbid must be a UUID")
 	}
-	return strings.ToLower(raw), nil
+	return MBID(strings.ToLower(string(raw))), nil
 }
 
 func validateCatalogProvider(s CatalogSource) error {
@@ -103,7 +105,7 @@ func validateCatalogProvider(s CatalogSource) error {
 	if !music.IsFileHost(s.Provider) {
 		return NewValidationError("sources provider is unknown: " + s.Provider)
 	}
-	if !music.ValidFileHostID(s.Provider, s.ExternalID) {
+	if !music.ValidFileHostID(s.Provider, string(s.ExternalID)) {
 		return NewValidationError("sources external_id is not a valid " + s.Provider + " id")
 	}
 	return nil
@@ -116,7 +118,7 @@ func validateCatalogSource(s CatalogSource) error {
 	if s.ExternalID == "" {
 		return NewValidationError("sources external_id must not be empty")
 	}
-	if strings.ContainsRune(s.ExternalID, '\x00') {
+	if strings.ContainsRune(string(s.ExternalID), '\x00') {
 		return NewValidationError("sources external_id must not contain a NUL byte")
 	}
 	if len(s.ExternalID) > maxCatalogExternalIDSize {

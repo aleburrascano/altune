@@ -182,7 +182,7 @@ func TestHandleCreateTrack(t *testing.T) {
 				if resp.Title != tt.wantField {
 					t.Errorf("Title = %q, want %q", resp.Title, tt.wantField)
 				}
-				if resp.ID == "" || resp.ID == uuid.Nil.String() {
+				if resp.ID == uuid.Nil {
 					t.Error("expected non-nil track ID in response")
 				}
 				if resp.DownloadStatus == "" {
@@ -252,7 +252,7 @@ func TestHandleCreateTrack_NulByteRejected(t *testing.T) {
 			handler.CreateTrackRequest{
 				Title:           "Title",
 				Artist:          "Artist",
-				FeaturedArtists: []handler.FeaturedArtistDTO{{Name: withNul}},
+				FeaturedArtists: []handler.FeaturedArtistRequest{{Name: withNul}},
 			},
 		},
 		{
@@ -421,10 +421,10 @@ func TestHandleSetTrackNumber_NotFound(t *testing.T) {
 	}
 }
 
-func featuredDTOs(n int) []handler.FeaturedArtistDTO {
-	out := make([]handler.FeaturedArtistDTO, n)
+func featuredDTOs(n int) []handler.FeaturedArtistRequest {
+	out := make([]handler.FeaturedArtistRequest, n)
 	for i := range out {
-		out[i] = handler.FeaturedArtistDTO{Name: fmt.Sprintf("Guest %d", i)}
+		out[i] = handler.FeaturedArtistRequest{Name: fmt.Sprintf("Guest %d", i)}
 	}
 	return out
 }
@@ -462,8 +462,8 @@ func TestHandleCreateTrack_AcceptsFeaturedArtistsAtCap(t *testing.T) {
 }
 
 func TestHandleCreateTrack_RejectsOversizedFeaturedArtistFields(t *testing.T) {
-	longMBID := strings.Repeat("a", 37)
-	cases := map[string]handler.FeaturedArtistDTO{
+	longMBID := domain.MBID(strings.Repeat("a", 37))
+	cases := map[string]handler.FeaturedArtistRequest{
 		"name": {Name: strings.Repeat("n", 301)},
 		"mbid": {Name: "Guest", MBID: &longMBID},
 	}
@@ -472,7 +472,7 @@ func TestHandleCreateTrack_RejectsOversizedFeaturedArtistFields(t *testing.T) {
 			repo := memory.NewTrackRepo()
 			sched := &memory.Scheduler{}
 			router := trackRoutesWith(repo, trackDeps{scheduler: sched})
-			body := handler.CreateTrackRequest{Title: "Song", Artist: "Artist", FeaturedArtists: []handler.FeaturedArtistDTO{dto}}
+			body := handler.CreateTrackRequest{Title: "Song", Artist: "Artist", FeaturedArtists: []handler.FeaturedArtistRequest{dto}}
 
 			rec := request(t, router, http.MethodPost, "/tracks", jsonBody(t, body))
 
@@ -513,9 +513,9 @@ func TestHandleCreateTrack_AcceptsAlbumAtCap(t *testing.T) {
 func TestHandleCreateTrack_AcceptsFeaturedArtistFieldsAtCap(t *testing.T) {
 	repo := memory.NewTrackRepo()
 	router := trackRoutesWith(repo, trackDeps{scheduler: &memory.Scheduler{}})
-	mbid := "f27ec8db-af05-4f36-916e-3d57f91ecf5e"
+	mbid := domain.MBID("f27ec8db-af05-4f36-916e-3d57f91ecf5e")
 	name := strings.Repeat("n", 300)
-	body := handler.CreateTrackRequest{Title: "Song", Artist: "Artist", FeaturedArtists: []handler.FeaturedArtistDTO{{Name: name, MBID: &mbid}}}
+	body := handler.CreateTrackRequest{Title: "Song", Artist: "Artist", FeaturedArtists: []handler.FeaturedArtistRequest{{Name: name, MBID: &mbid}}}
 
 	rec := request(t, router, http.MethodPost, "/tracks", jsonBody(t, body))
 

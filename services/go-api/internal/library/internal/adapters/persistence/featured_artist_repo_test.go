@@ -268,7 +268,7 @@ func TestPostgresFeaturedArtistRepo_ListTracksFeaturing_LeavesOutAnotherUsersTra
 	owner, other := sharedids.NewUserId(uuid.New()), sharedids.NewUserId(uuid.New())
 	cleanupFeaturedArtists(t, pool, owner)
 	cleanupFeaturedArtists(t, pool, other)
-	fa := domain.FeaturedArtist{Name: "Shared Guest", MBID: "mb-shared-guest-" + uuid.NewString(), Role: domain.RoleFeatured}
+	fa := domain.FeaturedArtist{Name: "Shared Guest", MBID: domain.MBID("mb-shared-guest-" + uuid.NewString()), Role: domain.RoleFeatured}
 	ids := ascendingTrackIds(2)
 	addedAt := time.Now().UTC().Truncate(time.Second)
 	addFeaturedTrackAt(ctx, t, pool, owner, ids[0], addedAt, fa)
@@ -286,7 +286,7 @@ func TestPostgresFeaturedArtistRepo_ListTracksFeaturing_NewestAddedComesFirst(t 
 	pool := dbtest.Pool(t)
 	userId := sharedids.NewUserId(uuid.New())
 	cleanupFeaturedArtists(t, pool, userId)
-	fa := domain.FeaturedArtist{Name: "Ordered Guest", MBID: "mb-ordered-guest-" + uuid.NewString(), Role: domain.RoleFeatured}
+	fa := domain.FeaturedArtist{Name: "Ordered Guest", MBID: domain.MBID("mb-ordered-guest-" + uuid.NewString()), Role: domain.RoleFeatured}
 	ids := ascendingTrackIds(2)
 	addedAt := time.Now().UTC().Truncate(time.Second)
 	addFeaturedTrackAt(ctx, t, pool, userId, ids[0], addedAt, fa)

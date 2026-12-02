@@ -537,6 +537,9 @@ func (s *shapeScan) checkSources(dir, name string) error {
 		}
 		segs := strings.Split(filepath.ToSlash(rel), "/")
 		s.checkFile(p, segs, fset, f, apierrorPath)
+		if typedModules[name] && isTypedFile(segs) {
+			s.checkTyped(p, fset, f)
+		}
 		return nil
 	})
 	if err != nil {

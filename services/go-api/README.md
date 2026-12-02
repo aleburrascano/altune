@@ -23,7 +23,7 @@ The owner of a table is the module whose `adapters/persistence/*_repo.go` writes
 `internal/` holds only `domain`, `service`, `ports`, `contracttest` and one `adapters/<outside system>` folder each; nothing nests deeper except `testdata` and folders with no Go file (built assets). Enforced by `lintdoors --shape`.
 
 ### Rule 10: one file map
-`domain/errors.go`, `ports/ports.go`, `adapters/handler/{routes,dto,errors}.go`, and `adapters/persistence/<table>_repo.go` with a memory fake beside it. A `json:` tag lives only in an adapter (in the handler only in `dto.go`), so a domain type never goes on the wire, and `apierror` is imported only in the handler, so only `errors.go` maps errors to HTTP. Enforced by `lintdoors --shape`; what a file holds is review.
+`domain/errors.go`, `ports/ports.go`, `adapters/handler/{routes,dto,errors}.go`, and `adapters/persistence/<table>_repo.go` with a memory fake beside it. A `json:` tag lives only in an adapter (in the handler only in `dto.go`), so a domain type never goes on the wire, and `apierror` is imported only in the handler, so only `errors.go` maps errors to HTTP. In a module on the typed list (`typedModules` in `scripts/lintdoors/typed.go`, so far `library`), `domain/` and `dto.go` hold no `any` or `interface{}` value (a generic bound is not a value) and no id field (`...ID`, `...Id`) of a bare `string` or `int`, so every value has a named type. Enforced by `lintdoors --shape`; what a file holds is review.
 
 ### Rule 13: complete at construction
 `New(Deps)` takes every dependency and setting, and a module reads no environment (`forbidigo`). A pointer-receiver `With...` method fails. Enforced by `lintdoors --shape`.

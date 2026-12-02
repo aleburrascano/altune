@@ -33,7 +33,7 @@ type TrackSnapshot struct {
 	ConfidenceScore        *float64
 	EvidenceJSON           json.RawMessage
 	CatalogDurationSeconds *float64
-	CatalogMBID            *string
+	CatalogMBID            *MBID
 	CatalogExplicit        *bool
 	CatalogSources         []CatalogSource
 	AudioLengthMismatch    bool

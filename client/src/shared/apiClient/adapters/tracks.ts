@@ -10,6 +10,7 @@ import {
   withQuery,
 } from '@shared/apiClient/adapters/http';
 import { LONG_REQUEST_TIMEOUT_MS } from '@shared/apiConfig';
+import type { components } from '@shared/apiClient/core/wire.generated';
 import {
   asTrackId,
   idPathSegment,
@@ -37,6 +38,8 @@ import {
   nullableString,
 } from '@shared/apiClient/core/wireDecoders';
 import { warn } from '@shared/log';
+
+type OmitsUndefined<Wire> = { [Key in keyof Wire]?: Wire[Key] | undefined };
 
 function parseFeaturedArtist(value: unknown, at: string): FeaturedArtist {
   const r = asRecord(value, at);
@@ -189,9 +192,14 @@ export async function createTrack(
   idempotencyKey: string = makeIdempotencyKey(),
 ): Promise<TrackResponse> {
   return parseTrackResponse(
-    await apiSend('/v1/tracks', 'POST', body, {
-      headers: { 'Idempotency-Key': idempotencyKey },
-    }),
+    await apiSend(
+      '/v1/tracks',
+      'POST',
+      body satisfies OmitsUndefined<components['schemas']['CreateTrackRequest']>,
+      {
+        headers: { 'Idempotency-Key': idempotencyKey },
+      },
+    ),
   );
 }
 

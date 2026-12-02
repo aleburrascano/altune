@@ -3,6 +3,7 @@ package handler
 import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/internal/service"
+	"altune/go-api/internal/shared/httpserver"
 	"time"
 
 	"github.com/google/uuid"
@@ -16,9 +17,9 @@ type libraryPageQuery struct {
 }
 
 type featuringQuery struct {
-	Name     string `query:"name"`
-	MBID     string `query:"mbid"`
-	DeezerID int64  `query:"deezer_id"`
+	Name     string          `query:"name"`
+	MBID     domain.MBID     `query:"mbid"`
+	DeezerID domain.DeezerID `query:"deezer_id"`
 }
 
 type backfillQuery struct {
@@ -26,15 +27,22 @@ type backfillQuery struct {
 	Offset int `query:"offset"`
 }
 
+type rawTrackID string
+
+type playlistPageQuery struct {
+	Limit  int `query:"limit"`
+	Offset int `query:"offset"`
+}
+
 type resolveAudioURLsRequest struct {
-	TrackIDs []string `json:"track_ids"`
+	TrackIDs []rawTrackID `json:"track_ids"`
 }
 
 type audioURLDTO struct {
-	TrackID   string `json:"track_id"`
-	URL       string `json:"url"`
-	Version   string `json:"version"`
-	ExpiresAt string `json:"expires_at"`
+	TrackID   uuid.UUID `json:"track_id"`
+	URL       string    `json:"url"`
+	Version   string    `json:"version"`
+	ExpiresAt string    `json:"expires_at"`
 }
 
 type resolveAudioURLsResponse struct {
@@ -59,6 +67,14 @@ type ArtistGroupDTO struct {
 	TrackCount        int     `json:"track_count"`
 	MostRecentAddedAt string  `json:"most_recent_added_at"`
 }
+
+type ListAlbumsResponse httpserver.List[AlbumGroupDTO]
+
+type ListArtistsResponse httpserver.List[ArtistGroupDTO]
+
+type ListPlaylistsResponse httpserver.List[PlaylistResponse]
+
+type ListFeaturingResponse httpserver.List[TrackResponse]
 
 type CreatePlaylistRequest struct {
 	Name string `json:"name"`
@@ -127,26 +143,26 @@ type SetTrackNumberRequest struct {
 }
 
 type CreateTrackRequest struct {
-	Title           string                 `json:"title"`
-	Artist          string                 `json:"artist"`
-	Album           *string                `json:"album,omitempty"`
-	DurationSeconds *float64               `json:"duration_seconds,omitempty"`
-	ArtworkURL      *string                `json:"artwork_url,omitempty"`
-	ISRC            *string                `json:"isrc,omitempty"`
-	Year            *int                   `json:"year,omitempty"`
-	Genre           *string                `json:"genre,omitempty"`
-	AlbumArtist     *string                `json:"album_artist,omitempty"`
-	TrackNumber     *int                   `json:"track_number,omitempty"`
-	FeaturedArtists []FeaturedArtistDTO    `json:"featured_artists,omitempty"`
-	SourceURL       *string                `json:"source_url,omitempty"`
-	MBID            *string                `json:"mbid,omitempty"`
-	Explicit        *bool                  `json:"explicit,omitempty"`
-	Sources         []CatalogSourceRequest `json:"sources,omitempty"`
+	Title           string                  `json:"title"`
+	Artist          string                  `json:"artist"`
+	Album           *string                 `json:"album,omitempty"`
+	DurationSeconds *float64                `json:"duration_seconds,omitempty"`
+	ArtworkURL      *string                 `json:"artwork_url,omitempty"`
+	ISRC            *string                 `json:"isrc,omitempty"`
+	Year            *int                    `json:"year,omitempty"`
+	Genre           *string                 `json:"genre,omitempty"`
+	AlbumArtist     *string                 `json:"album_artist,omitempty"`
+	TrackNumber     *int                    `json:"track_number,omitempty"`
+	FeaturedArtists []FeaturedArtistRequest `json:"featured_artists,omitempty"`
+	SourceURL       *string                 `json:"source_url,omitempty"`
+	MBID            *domain.MBID            `json:"mbid,omitempty"`
+	Explicit        *bool                   `json:"explicit,omitempty"`
+	Sources         []CatalogSourceRequest  `json:"sources,omitempty"`
 }
 
 type CatalogSourceRequest struct {
-	Provider   string `json:"provider"`
-	ExternalID string `json:"external_id"`
+	Provider   string            `json:"provider"`
+	ExternalID domain.ExternalID `json:"external_id"`
 }
 
 type TrackResponse = TrackDTO
@@ -173,17 +189,23 @@ type TrackStatusResponse struct {
 	FailureReason  *string   `json:"failure_reason,omitempty"`
 }
 
-func domainFeaturedFromDTOs(dtos []FeaturedArtistDTO) []domain.FeaturedArtist {
+type FeaturedArtistRequest struct {
+	Name     string           `json:"name"`
+	MBID     *domain.MBID     `json:"mbid,omitempty"`
+	DeezerID *domain.DeezerID `json:"deezer_id,omitempty"`
+}
+
+func domainFeaturedFromDTOs(dtos []FeaturedArtistRequest) []domain.FeaturedArtist {
 	if len(dtos) == 0 {
 		return nil
 	}
 	out := make([]domain.FeaturedArtist, 0, len(dtos))
 	for _, d := range dtos {
-		mbid := ""
+		mbid := domain.MBID("")
 		if d.MBID != nil {
 			mbid = *d.MBID
 		}
-		deezerID := int64(0)
+		deezerID := domain.DeezerID(0)
 		if d.DeezerID != nil {
 			deezerID = *d.DeezerID
 		}
@@ -195,7 +217,7 @@ func domainFeaturedFromDTOs(dtos []FeaturedArtistDTO) []domain.FeaturedArtist {
 }
 
 type TrackDTO struct {
-	ID              string              `json:"id"`
+	ID              uuid.UUID           `json:"id"`
 	Title           string              `json:"title"`
 	Artist          string              `json:"artist"`
 	Album           *string             `json:"album"`
@@ -216,9 +238,9 @@ type TrackDTO struct {
 }
 
 type FeaturedArtistDTO struct {
-	Name     string  `json:"name"`
-	MBID     *string `json:"mbid,omitempty"`
-	DeezerID *int64  `json:"deezer_id,omitempty"`
+	Name     string           `json:"name"`
+	MBID     *domain.MBID     `json:"mbid,omitempty"`
+	DeezerID *domain.DeezerID `json:"deezer_id,omitempty"`
 }
 
 func TrackToDTO(t *domain.Track) TrackDTO {
@@ -232,7 +254,7 @@ func TrackToDTO(t *domain.Track) TrackDTO {
 		failureMessage = &msg
 	}
 	return TrackDTO{
-		ID:              t.ID().String(),
+		ID:              t.ID().UUID(),
 		Title:           t.Title(),
 		Artist:          t.Artist(),
 		Album:           album,

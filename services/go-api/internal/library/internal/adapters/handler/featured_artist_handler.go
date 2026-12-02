@@ -63,7 +63,7 @@ func (h *FeaturedArtistHandler) handleListFeaturing(w http.ResponseWriter, r *ht
 		return
 	}
 
-	httpserver.WriteJSON(w, http.StatusOK, httpserver.NewList(tracksToDTO(tracks)))
+	httpserver.WriteJSON(w, http.StatusOK, ListFeaturingResponse(httpserver.NewList(tracksToDTO(tracks))))
 }
 
 func featuredArtistFromQuery(q url.Values) (domain.FeaturedArtist, error) {
@@ -76,10 +76,10 @@ func featuredArtistFromQuery(q url.Values) (domain.FeaturedArtist, error) {
 	if name == "" && mbid == "" && deezerID == 0 {
 		return domain.FeaturedArtist{}, domain.ErrFeaturedArtistKeyRequired
 	}
-	return domain.FeaturedArtistForQuery(name, mbid, deezerID), nil
+	return domain.FeaturedArtistForQuery(name, domain.MBID(mbid), deezerID), nil
 }
 
-func parseDeezerID(raw string) (int64, error) {
+func parseDeezerID(raw string) (domain.DeezerID, error) {
 	if raw == "" {
 		return 0, nil
 	}
@@ -87,5 +87,5 @@ func parseDeezerID(raw string) (int64, error) {
 	if err != nil || deezerID <= 0 {
 		return 0, domain.ErrInvalidDeezerID
 	}
-	return deezerID, nil
+	return domain.DeezerID(deezerID), nil
 }

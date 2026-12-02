@@ -28,7 +28,7 @@ func (o ownedTracks) ListOwnedTracks(ctx context.Context, userId ids.UserId) ([]
 	tracks := make([]search.OwnedTrack, len(refs))
 	for i, ref := range refs {
 		tracks[i] = search.OwnedTrack{
-			TrackID:           ref.ID,
+			TrackID:           ref.ID.String(),
 			Title:             ref.Title,
 			Artist:            ref.Artist,
 			AcquisitionStatus: ref.DownloadStatus,

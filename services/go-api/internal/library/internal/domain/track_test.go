@@ -674,7 +674,9 @@ func TestNulByteRefusedByEveryTextEntryPoint(t *testing.T) {
 		},
 		{
 			"featured artist mbid",
-			func(s string) error { return domain.ValidateFeaturedArtist(domain.FeaturedArtist{MBID: s}) },
+			func(s string) error {
+				return domain.ValidateFeaturedArtist(domain.FeaturedArtist{MBID: domain.MBID(s)})
+			},
 			"track featured_artists mbid must not contain a NUL byte",
 		},
 		{
@@ -982,7 +984,7 @@ func studioLabelledTrack(t *testing.T) *domain.Track {
 	if err != nil {
 		t.Fatal(err)
 	}
-	studioMBID, studioISRC, studioYear, studioLength := "7933a65c-2c66-4ec1-9880-e46b5d2f05de", "USAM18490008", 1984, 195.0
+	studioMBID, studioISRC, studioYear, studioLength := domain.MBID("7933a65c-2c66-4ec1-9880-e46b5d2f05de"), "USAM18490008", 1984, 195.0
 	return librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
 		s.CatalogMBID, s.ISRC, s.Year, s.CatalogDurationSeconds = &studioMBID, &studioISRC, &studioYear, &studioLength
 	})
@@ -1057,7 +1059,7 @@ func TestTrack_RelabelAsRecordingRefusesAndChangesNothing(t *testing.T) {
 			track := studioLabelledTrack(t)
 			before := *track
 
-			if err := track.RelabelAsRecording(tt.mbid, tt.title, "Album", 2025, "IETLH2500023", tt.duration, clock.Now); err == nil {
+			if err := track.RelabelAsRecording(domain.MBID(tt.mbid), tt.title, "Album", 2025, "IETLH2500023", tt.duration, clock.Now); err == nil {
 				t.Fatal("expected an error")
 			}
 

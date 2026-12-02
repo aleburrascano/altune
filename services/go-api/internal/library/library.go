@@ -21,6 +21,7 @@ type (
 	DownloadStatus                  = domain.DownloadStatus
 	AcquisitionEvent                = domain.AcquisitionEvent
 	CatalogSource                   = domain.CatalogSource
+	MBID                            = domain.MBID
 	OwnedTrackRef                   = domain.OwnedTrackRef
 	ReadyAudioTrack                 = ports.ReadyAudioTrack
 	AudioStore                      = ports.AudioStore

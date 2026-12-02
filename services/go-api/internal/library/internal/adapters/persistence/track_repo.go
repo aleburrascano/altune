@@ -528,9 +528,7 @@ func (r *PostgresTrackRepository) ListOwnedTrackRefs(
 		if len(page) < ownedTrackRefsPageSize {
 			return refs, nil
 		}
-		if after, err = uuid.Parse(page[len(page)-1].ID); err != nil {
-			return nil, fmt.Errorf("parse owned track ref id: %w", err)
-		}
+		after = page[len(page)-1].ID.UUID()
 	}
 	slog.WarnContext(ctx, "owned track refs truncated at ceiling", "ceiling", maxOwnedTrackRefs)
 	return refs, nil
@@ -649,9 +647,11 @@ func scanAudioRefSet(rows pgx.Rows) (map[string]bool, error) {
 func scanOwnedTrackRefs(rows pgx.Rows) ([]domain.OwnedTrackRef, error) {
 	refs, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.OwnedTrackRef, error) {
 		var ref domain.OwnedTrackRef
-		if err := row.Scan(&ref.ID, &ref.Title, &ref.Artist, &ref.DownloadStatus, &ref.TrackNumber, &ref.ISRC, &ref.Album); err != nil {
+		var id uuid.UUID
+		if err := row.Scan(&id, &ref.Title, &ref.Artist, &ref.DownloadStatus, &ref.TrackNumber, &ref.ISRC, &ref.Album); err != nil {
 			return domain.OwnedTrackRef{}, fmt.Errorf("scan owned track ref: %w", err)
 		}
+		ref.ID = domain.TrackIdFromUUID(id)
 		return ref, nil
 	})
 	if err != nil {
@@ -689,7 +689,7 @@ func trackScanDest() (dest []any, build func() (*domain.Track, error)) {
 		confidence      *float64
 		evidence        json.RawMessage
 		catalogDurSecs  *float64
-		catalogMBID     *string
+		catalogMBID     *domain.MBID
 		catalogExplicit *bool
 		catalogSources  []byte
 		lengthMismatch  bool
@@ -817,9 +817,9 @@ func catalogSourcesJSON(sources []domain.CatalogSource) ([]byte, error) {
 }
 
 type catalogSourceRecord struct {
-	Provider   string `json:"provider"`
-	ExternalID string `json:"external_id"`
-	URL        string `json:"url,omitempty"`
+	Provider   string            `json:"provider"`
+	ExternalID domain.ExternalID `json:"external_id"`
+	URL        string            `json:"url,omitempty"`
 }
 
 func decodeCatalogSources(raw []byte) ([]domain.CatalogSource, error) {

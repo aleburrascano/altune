@@ -4,6 +4,7 @@ import { ContractError, isSessionRefusal } from '@shared/failure';
 import { idPathSegment, parseTrackId, type TrackId } from '@shared/catalog';
 import { apiFetch, apiSend, authorization, logFailure } from '@shared/apiClient/adapters/http';
 import { apiBase } from '@shared/apiConfig';
+import type { components } from '@shared/apiClient/core/wire.generated';
 import {
   asArray,
   asHttpsUrl,
@@ -77,7 +78,8 @@ function decodeAudioUrls(value: unknown, at: string): ResolvedAudioUrl[] {
 }
 
 function postAudioUrls(trackIds: string[], signal: AbortSignal): Promise<unknown> {
-  return apiSend('/v1/audio-urls', 'POST', { track_ids: trackIds }, { signal });
+  const body = { track_ids: trackIds } satisfies components['schemas']['ResolveAudioURLsRequest'];
+  return apiSend('/v1/audio-urls', 'POST', body, { signal });
 }
 
 export async function fetchAudioUrls(trackIds: string[]): Promise<ResolvedAudioUrl[]> {

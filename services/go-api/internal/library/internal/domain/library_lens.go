@@ -95,7 +95,7 @@ type ArtistGroup struct {
 }
 
 type OwnedTrackRef struct {
-	ID             string
+	ID             TrackId
 	Title          string
 	Artist         string
 	DownloadStatus string

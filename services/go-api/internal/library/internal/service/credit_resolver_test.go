@@ -22,7 +22,7 @@ func (f fakeCredits) FeaturedArtistCredits(context.Context, string, string) ([]p
 func resolverOverCredits(_ *testing.T, feats []domain.FeaturedArtist, err error) ports.FeaturedArtistResolver {
 	credits := make([]ports.FeaturedArtistCredit, 0, len(feats))
 	for _, f := range feats {
-		credits = append(credits, ports.FeaturedArtistCredit{Name: f.Name, MBID: f.MBID, DeezerID: f.DeezerID})
+		credits = append(credits, ports.FeaturedArtistCredit{Name: f.Name, MBID: string(f.MBID), DeezerID: int64(f.DeezerID)})
 	}
 	return service.NewFeaturedArtistResolver(fakeCredits{credits: credits, err: err})
 }

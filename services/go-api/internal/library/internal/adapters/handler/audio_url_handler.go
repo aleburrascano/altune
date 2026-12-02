@@ -63,7 +63,7 @@ func (h *AudioURLHandler) HandleResolve(w http.ResponseWriter, r *http.Request) 
 
 	ids := make([]domain.TrackId, 0, len(body.TrackIDs))
 	for _, raw := range body.TrackIDs {
-		id, err := domain.ParseTrackId(raw)
+		id, err := domain.ParseTrackId(string(raw))
 		if err != nil {
 			HandleError(w, r, domain.ErrInvalidTrackID)
 			return
@@ -80,7 +80,7 @@ func (h *AudioURLHandler) HandleResolve(w http.ResponseWriter, r *http.Request) 
 	urls := make([]audioURLDTO, 0, len(resolved))
 	for _, ru := range resolved {
 		urls = append(urls, audioURLDTO{
-			TrackID:   ru.TrackID.String(),
+			TrackID:   ru.TrackID.UUID(),
 			URL:       ru.URL,
 			Version:   ru.Version,
 			ExpiresAt: ru.ExpiresAt.Format(time.RFC3339),

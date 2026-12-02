@@ -1,5 +1,6 @@
 import { apiFetch, setQueryParam, signalInit, withQuery } from '@shared/apiClient/adapters/http';
 import { clampLimit } from '@shared/apiClient/core/endpointLimits';
+import type { components } from '@shared/apiClient/core/wire.generated';
 import {
   parseListEnvelope,
   asNumber,
@@ -18,33 +19,15 @@ export type LibraryQuery = {
   offset?: number;
 };
 
-export type AlbumGroup = {
-  key: string;
-  album: string;
-  artist: string;
-  artwork_url: string | null;
-  year: number | null;
-  track_count: number;
-  most_recent_added_at: string;
-};
+type Schemas = components['schemas'];
 
-export type ArtistGroup = {
-  key: string;
-  artist: string;
-  artwork_url: string | null;
-  track_count: number;
-  most_recent_added_at: string;
-};
+export type AlbumGroup = Schemas['AlbumGroupDTO'];
 
-export type ListAlbumsResponse = {
-  items: AlbumGroup[];
-  total: number;
-};
+export type ArtistGroup = Schemas['ArtistGroupDTO'];
 
-export type ListArtistsResponse = {
-  items: ArtistGroup[];
-  total: number;
-};
+export type ListAlbumsResponse = Schemas['ListAlbumsResponse'];
+
+export type ListArtistsResponse = Schemas['ListArtistsResponse'];
 
 function parseAlbumGroup(value: unknown, at: string): AlbumGroup {
   const r = asRecord(value, at);

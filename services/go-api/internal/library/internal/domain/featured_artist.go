@@ -7,10 +7,14 @@ import (
 	"strings"
 )
 
+type MBID string
+
+type DeezerID int64
+
 type FeaturedArtist struct {
 	Name     string
-	MBID     string
-	DeezerID int64
+	MBID     MBID
+	DeezerID DeezerID
 	Role     string
 }
 
@@ -35,8 +39,8 @@ func validateFeaturedArtistName(name string) error {
 	return nil
 }
 
-func validateFeaturedArtistMBID(mbid string) error {
-	if err := ValidateText(mbid, "track featured_artists mbid"); err != nil {
+func validateFeaturedArtistMBID(mbid MBID) error {
+	if err := ValidateText(string(mbid), "track featured_artists mbid"); err != nil {
 		return err
 	}
 	if len(mbid) > MaxFeaturedArtistMBIDLength {
@@ -57,29 +61,29 @@ func ValidateFeaturedArtists(feats []FeaturedArtist) error {
 	return nil
 }
 
-func NewFeaturedArtist(name, mbid string, deezerID int64) (FeaturedArtist, bool) {
+func NewFeaturedArtist(name string, mbid MBID, deezerID DeezerID) (FeaturedArtist, bool) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return FeaturedArtist{}, false
 	}
 	return FeaturedArtist{
 		Name:     name,
-		MBID:     strings.TrimSpace(mbid),
+		MBID:     MBID(strings.TrimSpace(string(mbid))),
 		DeezerID: deezerID,
 		Role:     RoleFeatured,
 	}, true
 }
 
-func NewFeaturedArtistIdentityOnly(name, mbid string, deezerID int64) FeaturedArtist {
+func NewFeaturedArtistIdentityOnly(name string, mbid MBID, deezerID DeezerID) FeaturedArtist {
 	return FeaturedArtist{
 		Name:     strings.TrimSpace(name),
-		MBID:     strings.TrimSpace(mbid),
+		MBID:     MBID(strings.TrimSpace(string(mbid))),
 		DeezerID: deezerID,
 		Role:     RoleFeatured,
 	}
 }
 
-func FeaturedArtistForQuery(name, mbid string, deezerID int64) FeaturedArtist {
+func FeaturedArtistForQuery(name string, mbid MBID, deezerID DeezerID) FeaturedArtist {
 	if fa, ok := NewFeaturedArtist(name, mbid, deezerID); ok {
 		return fa
 	}
@@ -99,10 +103,10 @@ func (f FeaturedArtist) LegacyIdentityKey() string {
 
 func (f FeaturedArtist) IdentityKey() string {
 	if f.MBID != "" {
-		return f.MBID
+		return string(f.MBID)
 	}
 	if f.DeezerID != 0 {
-		return "dz:" + strconv.FormatInt(f.DeezerID, 10)
+		return "dz:" + strconv.FormatInt(int64(f.DeezerID), 10)
 	}
 	return "name:" + f.NormalizedName()
 }

@@ -91,7 +91,7 @@ func (h *PlaylistHandler) handleList(w http.ResponseWriter, r *http.Request) {
 		return playlistToResponse(ps.Playlist, ps.Summary.TrackCount, ps.Summary.PreviewArtworkURLs)
 	})
 
-	httpserver.WriteJSON(w, http.StatusOK, httpserver.NewList(items))
+	httpserver.WriteJSON(w, http.StatusOK, ListPlaylistsResponse(httpserver.NewList(items)))
 }
 
 func (h *PlaylistHandler) handleGet(w http.ResponseWriter, r *http.Request) {
