@@ -1,19 +1,21 @@
+import {
+  type TrackResponse,
+  type PlaybackState,
+  isCurrentlyPlaying,
+  canRetry,
+  isReady,
+} from '@shared/catalog';
 import type { ComponentProps, ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
-import type { TrackResponse } from '@shared/catalog';
-import { isCurrentlyPlaying } from '@shared/playback';
-import type { usePlayback } from '@shared/playback';
-import { spacing } from '@shared/ui';
-import type { MenuAnchor } from '@shared/ui';
+import { spacing, type MenuAnchor } from '@shared/ui';
 import type { Selection } from '@features/library/view/useSelection';
 import type { useRetryAcquisition } from '@features/library/view/useRetryAcquisition';
 import { LibraryRow } from '@features/library/view/LibraryRow';
-import { canRetry, isReady } from '@shared/catalog';
 
 export type PlaylistTrackRowProps = {
   track: TrackResponse;
   selection: Selection;
-  playback: ReturnType<typeof usePlayback>;
+  playback: PlaybackState;
   retry: ReturnType<typeof useRetryAcquisition>;
   onPlay: () => void;
   onOpen: () => void;

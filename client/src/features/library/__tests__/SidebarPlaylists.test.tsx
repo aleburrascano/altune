@@ -1,3 +1,4 @@
+import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react-native';
@@ -5,8 +6,7 @@ import type { ReactNode } from 'react';
 
 import type { Navigator } from '@shared/navigation';
 import { StyleSheet } from 'react-native';
-import { asPlaylistId } from '@shared/catalog';
-import type { PlaylistDetailResponse } from '@shared/catalog';
+import { asPlaylistId, type PlaylistDetailResponse } from '@shared/catalog';
 import { Sidebar, darkTheme } from '@shared/ui';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { SidebarPlaylists } from '@features/library/view/SidebarPlaylists';
@@ -64,6 +64,7 @@ function wrapper({ children }: WrapperProps) {
     <QueryClientProvider client={client}>
       <PlaylistsProvider port={playlistsPort}>
         <LibraryProvider
+          player={testLibraryPlayer()}
           acquisition={testLibraryAcquisition}
           playlists={libraryPlaylists}
           offline={libraryPinned}

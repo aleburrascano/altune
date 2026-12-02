@@ -1,5 +1,4 @@
-import type { AcquisitionStatus } from '@shared/catalog';
-import { canPlay } from '@shared/playback';
+import { type AcquisitionStatus, canPlay } from '@shared/catalog';
 
 describe('canPlay', () => {
   it.each([

@@ -1,10 +1,12 @@
 import { shouldRestartOnPrevious } from '@features/player/core/restartOnPrevious';
-import { useQueueStore, usePlayback, useQueuePlayback } from '@shared/playback';
-import type { PlaybackContextValue } from '@shared/playback';
+import { useQueueStore, useQueuePlayback } from '@shared/playback';
+import { usePlayback } from '@features/player/view/usePlayback';
+import type { PlaybackContextValue } from '@features/player/ports/ports';
 import { statusFlagsOf } from '@features/player/core/playerStatus';
 
 function useQueueTransportState() {
-  const { skipToNext, skipToPrevious, toggleShuffle, cycleRepeatMode } = useQueuePlayback();
+  const { skipToNext, skipToPrevious, toggleShuffle, cycleRepeatMode } =
+    useQueuePlayback(usePlayback());
   const shuffled = useQueueStore((s) => s.shuffled);
   const repeatMode = useQueueStore((s) => s.repeatMode);
   const hasNext = useQueueStore((s) => s.hasNext());

@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, type ReactElement } from 'react';
 import { useStore } from 'zustand';
 
-import { usePlayback } from '@shared/playback';
+import { usePlayback } from '@features/player/view/usePlayback';
 
 import { useAppStateChange } from '@shared/lifecycle';
 import { usePlayerStores } from '@features/player/view/PlayerProvider';

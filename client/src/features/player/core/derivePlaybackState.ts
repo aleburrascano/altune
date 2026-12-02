@@ -1,4 +1,4 @@
-import type { PlaybackState, PlaybackTrack } from '@shared/playback';
+import type { PlaybackState, PlaybackTrack } from '@shared/catalog';
 import type { RedactedPlaybackFailure } from '@features/player/core/errors';
 
 export type PlayerPhase = 'loading' | 'playing' | 'paused' | 'ended';

@@ -3,11 +3,15 @@ import { act, renderHook } from '@testing-library/react-native';
 
 import { signInTestUser } from '@testing/signInTestUser';
 import { asTrackId } from '@shared/catalog';
-import { usePlayback } from '@shared/playback/view/usePlayback';
+import {
+  usePlayback,
+  PlayerProvider,
+  createPlayerStores,
+  trackPlayerPlayback,
+} from '@features/player';
 import { WebPlaybackProvider } from '@features/player/view/WebPlaybackProvider';
 import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
 import { installPlaybackPort, installPlayerStores } from '@features/player/core/playerRuntime';
-import { PlayerProvider, createPlayerStores, trackPlayerPlayback } from '@features/player';
 
 const stores = createPlayerStores();
 const navigation = {

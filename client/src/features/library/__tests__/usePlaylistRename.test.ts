@@ -1,8 +1,7 @@
 import { createElement, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import { asPlaylistId } from '@shared/catalog';
-import type { PlaylistResponse } from '@shared/catalog';
+import { asPlaylistId, type PlaylistResponse } from '@shared/catalog';
 import { playlistKeys } from '@shared/query';
 import { signInTestUser } from '@testing/signInTestUser';
 
@@ -13,6 +12,7 @@ import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/te
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
+import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 
 const { __http } = require('@testing/doubles/fetch.js');
@@ -58,6 +58,7 @@ function wrapper({ children }: WrapperProps) {
     playlists: libraryPlaylists,
     offline: libraryPinned,
     acquisition: testLibraryAcquisition,
+    player: testLibraryPlayer(),
     children,
   };
   const portProps = {

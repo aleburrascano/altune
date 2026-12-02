@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { PlaybackContext } from '@shared/playback';
-import type { PlaybackContextValue, PlaybackState } from '@shared/playback';
+import { PlaybackContext } from '@features/player/view/usePlayback';
+import type { PlaybackContextValue } from '@features/player/ports/ports';
+import type { PlaybackState } from '@shared/catalog';
 import { onSignOut } from '@shared/session';
 
 import { derivePlaybackState } from '@features/player/core/derivePlaybackState';

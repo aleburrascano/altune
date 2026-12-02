@@ -3,6 +3,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { createSearchStateStore } from '@features/discovery';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import { testPlayers } from '@testing/fakes/player/testPlayers';
 import { FeaturePorts, httpFeaturePorts } from '@/mobile';
 
 export function makeWrapper(queryClient: QueryClient) {
@@ -15,6 +16,7 @@ export function makeWrapper(queryClient: QueryClient) {
           searchState={searchState}
           offline={testOffline}
           acquisition={testAcquisition}
+          players={testPlayers()}
         >
           {children}
         </FeaturePorts>

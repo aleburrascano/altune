@@ -1,3 +1,4 @@
+import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -7,7 +8,6 @@ import type { Navigator } from '@shared/navigation';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { ApiError } from '@shared/failure';
-import { PlaybackContext } from '@shared/playback';
 import { libraryKeys } from '@shared/query';
 
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
@@ -49,16 +49,15 @@ function wrapper({ children }: { children: ReactNode }) {
     <QueryClientProvider client={client}>
       <TestAcquisitionProvider port={acquisitionPort}>
         <PlaylistsProvider port={playlistsPort}>
-          <PlaybackContext.Provider value={idlePlayback}>
-            <LibraryProvider
-              acquisition={testLibraryAcquisition}
-              playlists={libraryPlaylists}
-              offline={libraryPinned}
-              port={port}
-            >
-              {children}
-            </LibraryProvider>
-          </PlaybackContext.Provider>
+          <LibraryProvider
+            player={testLibraryPlayer(idlePlayback)}
+            acquisition={testLibraryAcquisition}
+            playlists={libraryPlaylists}
+            offline={libraryPinned}
+            port={port}
+          >
+            {children}
+          </LibraryProvider>
         </PlaylistsProvider>
       </TestAcquisitionProvider>
     </QueryClientProvider>
@@ -79,16 +78,15 @@ warmUpFirstRender(async () => {
     <QueryClientProvider client={warmUpClient}>
       <TestAcquisitionProvider port={acquisitionPort}>
         <PlaylistsProvider port={playlistsPort}>
-          <PlaybackContext.Provider value={idlePlayback}>
-            <LibraryProvider
-              acquisition={testLibraryAcquisition}
-              playlists={libraryPlaylists}
-              offline={libraryPinned}
-              port={createMemoryLibraryPort()}
-            >
-              <LibraryScreen navigator={navigator} />
-            </LibraryProvider>
-          </PlaybackContext.Provider>
+          <LibraryProvider
+            player={testLibraryPlayer(idlePlayback)}
+            acquisition={testLibraryAcquisition}
+            playlists={libraryPlaylists}
+            offline={libraryPinned}
+            port={createMemoryLibraryPort()}
+          >
+            <LibraryScreen navigator={navigator} />
+          </LibraryProvider>
         </PlaylistsProvider>
       </TestAcquisitionProvider>
     </QueryClientProvider>,

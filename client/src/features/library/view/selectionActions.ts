@@ -1,6 +1,11 @@
 import { Download, ListEnd, ListPlus, Trash2, XCircle, type LucideIcon } from 'lucide-react-native';
-import type { TrackId, TrackResponse } from '@shared/catalog';
-import { toPlaybackTrack, type PlaybackTrack } from '@shared/playback';
+import {
+  type TrackId,
+  type TrackResponse,
+  toPlaybackTrack,
+  type PlaybackTrack,
+  isReady,
+} from '@shared/catalog';
 import {
   offlineEligibility,
   reportPinBatch,
@@ -9,7 +14,6 @@ import {
 } from '@features/library/view/useLibraryOffline';
 import type { DangerAction } from '@features/library/view/trackMenuItems';
 import type { ShowFailure } from '@features/library/core/errors';
-import { isReady } from '@shared/catalog';
 
 export type SelectionAction = {
   key: string;

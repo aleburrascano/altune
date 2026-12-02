@@ -1,6 +1,5 @@
 import { act, render } from '@testing-library/react-native';
 
-import { PlaybackContext } from '@shared/playback';
 import { makeIdlePlayback } from '@testing/factories';
 import { PlaybackShortcuts, SystemNavigationBar } from '@/mobile';
 
@@ -8,9 +7,7 @@ describe('platformExtras on web', () => {
   it('drives the playback context from keyboard shortcuts on the window', () => {
     const pause = jest.fn();
     render(
-      <PlaybackContext.Provider value={makeIdlePlayback({ status: 'playing', pause })}>
-        <PlaybackShortcuts />
-      </PlaybackContext.Provider>,
+      <PlaybackShortcuts usePlayback={() => makeIdlePlayback({ status: 'playing', pause })} />,
     );
 
     act(() => {

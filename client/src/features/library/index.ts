@@ -5,7 +5,7 @@ export { usePlaylistActions } from '@features/library/view/usePlaylistActions';
 export { SidebarPlaylists } from '@features/library/view/SidebarPlaylists';
 export { LibraryProvider } from '@features/library/view/LibraryProvider';
 export { httpLibraryPort } from '@features/library/adapters/http/libraryHttp';
-export type { LibraryPlaylists } from '@features/library/view/LibraryProvider';
+export type { LibraryPlayer, LibraryPlaylists } from '@features/library/view/LibraryProvider';
 export type {
   LibraryAcquisition,
   RetryOptions as LibraryRetryOptions,

@@ -1,6 +1,7 @@
 import TrackPlayer from 'react-native-track-player';
 
-import { useQueueStore, type QueueStore, trackKey } from '@shared/playback';
+import { useQueueStore, type QueueStore } from '@shared/playback';
+import { trackKey } from '@shared/catalog';
 import { reportClientError } from '@shared/telemetry';
 import { currentSessionEpoch, isSameSession } from '@shared/session';
 

@@ -1,32 +1,21 @@
 import { useCallback } from 'react';
 
-import { usePlayback } from '@shared/playback/view/usePlayback';
-import { orderedQueueTracks, useQueueStore } from '@shared/playback/queueStore';
-import type { PlaybackTrack } from '@shared/playback/playbackTrack';
-import type { QueueSource } from '@shared/playback/queueOrder';
+import type {
+  PlaybackTrack,
+  QueuePlaybackControls,
+  QueueSource,
+  QueueTransport,
+} from '@shared/catalog';
+import {
+  orderedQueueTracks,
+  useQueueStore,
+  type QueueStoreHandle,
+} from '@shared/playback/core/queueStore';
 
-interface QueuePlaybackControls {
-  playFromList: (
-    tracks: readonly PlaybackTrack[],
-    startIndex: number,
-    source: QueueSource | null,
-  ) => void;
-  shuffleFromList: (tracks: readonly PlaybackTrack[], source: QueueSource | null) => void;
-  playTrack: (track: PlaybackTrack) => void;
-  addToQueue: (track: PlaybackTrack) => void;
-  addToQueueMany: (tracks: readonly PlaybackTrack[]) => void;
-  playNext: (track: PlaybackTrack) => void;
-  skipToNext: () => void;
-  skipToPrevious: () => void;
-  skipToIndex: (index: number) => void;
-  removeFromQueue: (index: number) => void;
-  moveQueueItem: (fromIndex: number, toIndex: number) => void;
-  clearUpcoming: () => void;
-  toggleShuffle: () => void;
-  cycleRepeatMode: () => void;
-}
-
-export function useQueuePlayback(): QueuePlaybackControls {
+export function useQueuePlayback(
+  transport: QueueTransport,
+  store: QueueStoreHandle = useQueueStore,
+): QueuePlaybackControls {
   const {
     startQueue,
     skipNext,
@@ -36,38 +25,36 @@ export function useQueuePlayback(): QueuePlaybackControls {
     reorderUpcoming,
     appendToQueue,
     insertNext,
-  } = usePlayback();
+  } = transport;
 
   const playFromList = useCallback(
     (tracks: readonly PlaybackTrack[], startIndex: number, source: QueueSource | null) => {
-      const { ordered, currentIndex } = useQueueStore
-        .getState()
-        .loadQueue(tracks, startIndex, source);
+      const { ordered, currentIndex } = store.getState().loadQueue(tracks, startIndex, source);
       void startQueue(ordered, currentIndex);
     },
-    [startQueue],
+    [store, startQueue],
   );
 
   const shuffleFromList = useCallback(
     (tracks: readonly PlaybackTrack[], source: QueueSource | null) => {
-      const { ordered, currentIndex } = useQueueStore.getState().loadShuffled(tracks, source);
+      const { ordered, currentIndex } = store.getState().loadShuffled(tracks, source);
       if (ordered.length === 0) return;
       void startQueue(ordered, currentIndex);
     },
-    [startQueue],
+    [store, startQueue],
   );
 
   const playTrack = useCallback(
     (track: PlaybackTrack) => {
-      useQueueStore.getState().loadQueue([track], 0, null);
+      store.getState().loadQueue([track], 0, null);
       void startQueue([track], 0);
     },
-    [startQueue],
+    [store, startQueue],
   );
 
   const addToQueue = useCallback(
     (track: PlaybackTrack) => {
-      const s = useQueueStore.getState();
+      const s = store.getState();
       if (orderedQueueTracks(s).length === 0) {
         playTrack(track);
         return;
@@ -75,25 +62,25 @@ export function useQueuePlayback(): QueuePlaybackControls {
       s.enqueue(track);
       void appendToQueue(track);
     },
-    [playTrack, appendToQueue],
+    [store, playTrack, appendToQueue],
   );
 
   const addToQueueMany = useCallback(
     (tracks: readonly PlaybackTrack[]) => {
       if (tracks.length === 0) return;
-      const s = useQueueStore.getState();
+      const s = store.getState();
       if (orderedQueueTracks(s).length === 0) {
         playFromList(tracks, 0, null);
         return;
       }
       void reorderUpcoming(s.enqueueMany(tracks));
     },
-    [playFromList, reorderUpcoming],
+    [store, playFromList, reorderUpcoming],
   );
 
   const playNext = useCallback(
     (track: PlaybackTrack) => {
-      const s = useQueueStore.getState();
+      const s = store.getState();
       const queueLength = orderedQueueTracks(s).length;
       if (queueLength === 0) {
         playTrack(track);
@@ -107,7 +94,7 @@ export function useQueuePlayback(): QueuePlaybackControls {
         void insertNext(track, insertPos);
       }
     },
-    [playTrack, appendToQueue, insertNext],
+    [store, playTrack, appendToQueue, insertNext],
   );
 
   const skipToNext = useCallback(() => {
@@ -120,39 +107,39 @@ export function useQueuePlayback(): QueuePlaybackControls {
 
   const skipToIndex = useCallback(
     (index: number) => {
-      useQueueStore.getState().skipToIndex(index);
+      store.getState().skipToIndex(index);
       void skipToQueueIndex(index);
     },
-    [skipToQueueIndex],
+    [store, skipToQueueIndex],
   );
 
   const removeFromQueue = useCallback(
     (index: number) => {
-      useQueueStore.getState().removeFromQueue(index);
+      store.getState().removeFromQueue(index);
       void removeQueueIndex(index);
     },
-    [removeQueueIndex],
+    [store, removeQueueIndex],
   );
 
   const moveQueueItem = useCallback(
     (fromIndex: number, toIndex: number) => {
-      void reorderUpcoming(useQueueStore.getState().reorderQueue(fromIndex, toIndex));
+      void reorderUpcoming(store.getState().reorderQueue(fromIndex, toIndex));
     },
-    [reorderUpcoming],
+    [store, reorderUpcoming],
   );
 
   const clearUpcoming = useCallback(() => {
-    useQueueStore.getState().clearUpcoming();
+    store.getState().clearUpcoming();
     void reorderUpcoming([]);
-  }, [reorderUpcoming]);
+  }, [store, reorderUpcoming]);
 
   const toggleShuffle = useCallback(() => {
-    void reorderUpcoming(useQueueStore.getState().toggleShuffle());
-  }, [reorderUpcoming]);
+    void reorderUpcoming(store.getState().toggleShuffle());
+  }, [store, reorderUpcoming]);
 
   const cycleRepeatMode = useCallback(() => {
-    useQueueStore.getState().cycleRepeatMode();
-  }, []);
+    store.getState().cycleRepeatMode();
+  }, [store]);
 
   return {
     playFromList,

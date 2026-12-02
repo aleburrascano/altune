@@ -1,8 +1,8 @@
 import React from 'react';
 import { act, renderHook } from '@testing-library/react-native';
-import { asTrackId } from '@shared/catalog';
-import { usePlayback } from '@shared/playback';
-import type { PlaybackContextValue, PlaybackTrack } from '@shared/playback';
+import { asTrackId, type PlaybackTrack } from '@shared/catalog';
+import { usePlayback } from '@features/player/view/usePlayback';
+import type { PlaybackContextValue } from '@features/player/ports/ports';
 import { ExpoGoPlaybackProvider } from '@features/player/view/ExpoGoPlaybackProvider';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 

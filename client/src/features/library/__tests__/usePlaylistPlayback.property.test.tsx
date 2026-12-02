@@ -1,11 +1,14 @@
-import type { ReactNode } from 'react';
-
 import { act, renderHook } from '@testing-library/react-native';
 import fc from 'fast-check';
-import { asPlaylistId, asTrackId } from '@shared/catalog';
-import type { PlaylistDetailResponse, TrackResponse } from '@shared/catalog';
-import { canPlay, useQueueStore, PlaybackContext, useQueuePlayback } from '@shared/playback';
-import type { PlaybackTrack } from '@shared/playback';
+import {
+  type PlaylistDetailResponse,
+  type TrackResponse,
+  asPlaylistId,
+  asTrackId,
+  canPlay,
+  type PlaybackTrack,
+} from '@shared/catalog';
+import { useQueueStore, useQueuePlayback } from '@shared/playback';
 import { makeIdlePlayback, trackResponseFactory } from '@testing/factories';
 
 import { usePlaylistPlayback } from '@features/library/view/usePlaylistPlayback';
@@ -44,18 +47,9 @@ function idOf(track: PlaybackTrack | null): string | null {
   return track?.source.kind === 'library' ? track.source.trackId : null;
 }
 
-interface WrapperProps {
-  children: ReactNode;
-}
-
-function IdlePlayback({ children }: WrapperProps) {
-  return <PlaybackContext.Provider value={makeIdlePlayback()}>{children}</PlaybackContext.Provider>;
-}
-
 function shufflePlaylist(playlist: PlaylistDetailResponse): void {
-  const { result } = renderHook(
-    () => usePlaylistPlayback(PLAYLIST_ID, playlist, useQueuePlayback()),
-    { wrapper: IdlePlayback },
+  const { result } = renderHook(() =>
+    usePlaylistPlayback(PLAYLIST_ID, playlist, useQueuePlayback(makeIdlePlayback())),
   );
   act(() => {
     result.current.shuffle();

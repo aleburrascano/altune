@@ -1,11 +1,10 @@
 import React from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 
-import type { ResolvedAudioUrl } from '@shared/apiClient';
-import { ApiError } from '@shared/apiClient';
-import { asTrackId } from '@shared/catalog';
-import { useQueueStore, usePlayback, orderedQueueTracks, useQueuePlayback } from '@shared/playback';
-import type { PlaybackTrack } from '@shared/playback';
+import { type ResolvedAudioUrl, ApiError } from '@shared/apiClient';
+import { asTrackId, type PlaybackTrack } from '@shared/catalog';
+import { useQueueStore, orderedQueueTracks, useQueuePlayback } from '@shared/playback';
+import { usePlayback } from '@features/player/view/usePlayback';
 import { runSignOutCleanups } from '@shared/session';
 
 import { signInTestUser } from '@testing/signInTestUser';
@@ -156,6 +155,11 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
     resolve = settle;
   });
   return { promise, resolve };
+}
+
+function usePlaybackAndQueue() {
+  const playback = usePlayback();
+  return { playback, queue: useQueuePlayback(playback) };
 }
 
 function trackNamed(id: string): PlaybackTrack {
@@ -930,7 +934,7 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
         </WebPlaybackProvider>
       </WithPlayer>
     );
-    const rendered = renderHook(() => ({ playback: usePlayback(), queue: useQueuePlayback() }), {
+    const rendered = renderHook(usePlaybackAndQueue, {
       wrapper,
     });
     return {
@@ -1259,7 +1263,7 @@ describe('WebPlaybackProvider queue re-presign fixes for PR #2923', () => {
         </WebPlaybackProvider>
       </WithPlayer>
     );
-    const rendered = renderHook(() => ({ playback: usePlayback(), queue: useQueuePlayback() }), {
+    const rendered = renderHook(usePlaybackAndQueue, {
       wrapper,
     });
     return {
@@ -1337,7 +1341,7 @@ describe('WebPlaybackProvider repeat-one prefetch suppression for PR #2923', () 
         </WebPlaybackProvider>
       </WithPlayer>
     );
-    const rendered = renderHook(() => ({ playback: usePlayback(), queue: useQueuePlayback() }), {
+    const rendered = renderHook(usePlaybackAndQueue, {
       wrapper,
     });
     return {
@@ -1374,7 +1378,7 @@ function renderWebQueueForHealth() {
       </WebPlaybackProvider>
     </WithPlayer>
   );
-  const rendered = renderHook(() => useQueuePlayback(), { wrapper });
+  const rendered = renderHook(() => useQueuePlayback(usePlayback()), { wrapper });
   return { audio, queue: () => rendered.result.current };
 }
 

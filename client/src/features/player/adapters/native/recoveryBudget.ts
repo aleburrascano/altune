@@ -1,4 +1,4 @@
-import type { TrackKey } from '@shared/playback';
+import type { TrackKey } from '@shared/catalog';
 
 const RECOVERY_ATTEMPTS_PER_TRACK = 2;
 

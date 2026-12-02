@@ -1,9 +1,9 @@
 import {
   type PlaybackSource,
+  type PlaybackState,
   canPlay,
   isCurrentlyPlaying,
-  type PlaybackContextValue,
-} from '@shared/playback';
+} from '@shared/catalog';
 
 import type { TrackExtras } from '@features/detail/core/trackExtras';
 import type { OwnedTrack } from '@features/detail/core/ownedTrack';
@@ -32,7 +32,7 @@ function playSourceCandidates(te: TrackExtras, owned: OwnedTrack | null): Playba
 }
 
 export function isResultPlaying(
-  playback: Pick<PlaybackContextValue, 'status' | 'track'>,
+  playback: Pick<PlaybackState, 'status' | 'track'>,
   te: TrackExtras,
   owned: OwnedTrack | null,
 ): boolean {

@@ -1,13 +1,12 @@
 import { playbackPort } from '@features/player/core/playerRuntime';
+import { orderedQueueTracks, useQueueStore } from '@shared/playback';
 import {
   isPlayablePreviewUrl,
-  orderedQueueTracks,
-  useQueueStore,
   trackKey,
   type TrackKey,
   type PlaybackSource,
   type PlaybackTrack,
-} from '@shared/playback';
+} from '@shared/catalog';
 import {
   redactedPlaybackFailure,
   type RedactedPlaybackFailure,

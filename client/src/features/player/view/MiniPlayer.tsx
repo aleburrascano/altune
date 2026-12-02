@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { Pause, Play, RotateCcw, SkipForward } from 'lucide-react-native';
 import { withFeaturing } from '@shared/catalog';
-import { useQueueStore, useQueuePlayback, usePlayback } from '@shared/playback';
+import { useQueueStore, useQueuePlayback } from '@shared/playback';
+import { usePlayback } from '@features/player/view/usePlayback';
 import {
   useWideWebLayout,
   Artwork,
@@ -25,7 +26,7 @@ import { usePlayerNavigation } from '@features/player/view/PlayerProvider';
 export function MiniPlayer() {
   const { status, track, positionMs, durationMs, pause, resume, retry, errorMessage, errorKind } =
     usePlayback();
-  const { skipToNext } = useQueuePlayback();
+  const { skipToNext } = useQueuePlayback(usePlayback());
   const showSkipNext = useQueueStore((s) => s.hasNext());
   const theme = useTheme();
   const navigation = usePlayerNavigation();

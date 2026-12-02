@@ -1,6 +1,5 @@
 import { Directory, File, Paths } from 'expo-file-system';
-import type { TrackId } from '@shared/catalog';
-import type { PlaybackTrack } from '@shared/playback';
+import type { TrackId, PlaybackTrack } from '@shared/catalog';
 
 import { warnPlayback } from '@features/player/core/errors';
 import { libraryTrackId } from '@features/player/core/playerStatus';

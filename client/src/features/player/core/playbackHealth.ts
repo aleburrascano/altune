@@ -1,4 +1,4 @@
-import type { PlaybackErrorKind } from '@shared/playback';
+import type { PlaybackErrorKind } from '@shared/catalog';
 import { createHealthTally } from '@shared/telemetry';
 
 import { playStartSpeed } from '@features/player/core/playStartSpeed';

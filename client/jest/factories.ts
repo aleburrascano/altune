@@ -1,8 +1,9 @@
 import { faker } from '@faker-js/faker';
 import { Factory } from 'fishery';
-import { asTrackId } from '@shared/catalog';
-import type { TrackResponse } from '@shared/catalog';
-import type { PlaybackContextValue } from '@shared/playback';
+import { asTrackId, type TrackResponse } from '@shared/catalog';
+import type { usePlayback } from '@features/player';
+
+type PlaybackContextValue = ReturnType<typeof usePlayback>;
 
 const REFERENCE_DATE = new Date('2026-01-01T00:00:00Z');
 

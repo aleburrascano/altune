@@ -1,7 +1,13 @@
-import { createContext, use, useMemo } from 'react';
-import type { ComponentType, ReactElement, ReactNode } from 'react';
+import {
+  createContext,
+  use,
+  useMemo,
+  type ComponentType,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
-import type { PlaylistId, TrackId } from '@shared/catalog';
+import type { PlaybackState, PlaylistId, QueuePlaybackControls, TrackId } from '@shared/catalog';
 import type { LibraryAcquisition } from '@features/library/core/acquisitionSlot';
 import type { LibraryOfflineSlot } from '@features/library/core/offlineTypes';
 import type { LibraryPort } from '@features/library/ports/ports';
@@ -45,11 +51,17 @@ export interface LibraryPlaylists {
   AddToPlaylistSheet: ComponentType<AddToPlaylistSheetProps>;
 }
 
+export interface LibraryPlayer {
+  usePlayback: () => PlaybackState;
+  useQueuePlayback: () => QueuePlaybackControls;
+}
+
 type LibraryDeps = {
   port: LibraryPort;
   playlists: LibraryPlaylists;
   offline: LibraryOfflineSlot;
   acquisition: LibraryAcquisition;
+  player: LibraryPlayer;
 };
 
 const LibraryContext = createContext<LibraryDeps | null>(null);
@@ -63,11 +75,12 @@ export function LibraryProvider({
   playlists,
   offline,
   acquisition,
+  player,
   children,
 }: LibraryProviderProps): ReactElement {
   const deps = useMemo(
-    () => ({ port, playlists, offline, acquisition }),
-    [port, playlists, offline, acquisition],
+    () => ({ port, playlists, offline, acquisition, player }),
+    [port, playlists, offline, acquisition, player],
   );
   return <LibraryContext.Provider value={deps}>{children}</LibraryContext.Provider>;
 }
@@ -88,6 +101,14 @@ export function useLibraryPlaylists(): LibraryPlaylists {
 
 export function useLibraryAcquisition(): LibraryAcquisition {
   return useLibraryDeps().acquisition;
+}
+
+export function useLibraryPlayback(): PlaybackState {
+  return useLibraryDeps().player.usePlayback();
+}
+
+export function useLibraryQueuePlayback(): QueuePlaybackControls {
+  return useLibraryDeps().player.useQueuePlayback();
 }
 
 export function useLibraryOfflineSlot(): LibraryOfflineSlot {

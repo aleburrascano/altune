@@ -1,4 +1,4 @@
-import type { PlaybackTrack } from '@shared/playback';
+import type { PlaybackTrack } from '@shared/catalog';
 
 import type { RedactedPlaybackFailure } from '@features/player/core/errors';
 import {

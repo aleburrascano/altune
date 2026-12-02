@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useStore } from 'zustand';
 
-import type { TrackKey } from '@shared/playback';
+import type { TrackKey } from '@shared/catalog';
 
 import type { RedactedPlaybackFailure } from '@features/player/core/errors';
 import { usePlayerStores } from '@features/player/view/PlayerProvider';

@@ -1,3 +1,4 @@
+import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
 import { failureFromWire } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
 import {
   testLibraryAcquisition,
@@ -388,6 +389,7 @@ describe('useReacquireTrack', () => {
           <QueryClientProvider client={queryClient}>
             <TestAcquisitionProvider>
               <LibraryProvider
+                player={testLibraryPlayer()}
                 acquisition={testLibraryAcquisition}
                 playlists={libraryPlaylists}
                 offline={libraryPinned}

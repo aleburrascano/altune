@@ -1,12 +1,12 @@
-import { asTrackId } from '@shared/catalog';
 import {
+  asTrackId,
   type PlaybackSource,
-  type PlaybackContextValue,
+  type PlaybackState,
   type PlaybackStatus,
   isCurrentlyPlaying,
-} from '@shared/playback';
+} from '@shared/catalog';
 
-type Playback = Pick<PlaybackContextValue, 'status' | 'track'>;
+type Playback = Pick<PlaybackState, 'status' | 'track'>;
 
 function playbackWith(status: PlaybackStatus, source: PlaybackSource | null): Playback {
   return {

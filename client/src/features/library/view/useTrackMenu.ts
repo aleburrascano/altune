@@ -1,6 +1,5 @@
+import type { TrackResponse, QueuePlaybackControls } from '@shared/catalog';
 import { useCallback, useState } from 'react';
-import type { TrackResponse } from '@shared/catalog';
-import type { useQueuePlayback } from '@shared/playback';
 import type { ContextMenuItem, MenuAnchor } from '@shared/ui';
 import { useLibraryOffline } from '@features/library/view/useLibraryOffline';
 import type { ShowFailure } from '@features/library/core/errors';
@@ -10,7 +9,7 @@ import { buildTrackMenuItems, type DangerAction } from '@features/library/view/t
 type TrackAction = { track: TrackResponse; anchor: MenuAnchor };
 
 export type TrackMenuOptions = {
-  queue: ReturnType<typeof useQueuePlayback>;
+  queue: QueuePlaybackControls;
   onViewDetails: (track: TrackResponse) => void;
   onAddTrackToPlaylist?: (track: TrackResponse) => void;
   trackDanger: (track: TrackResponse) => DangerAction;

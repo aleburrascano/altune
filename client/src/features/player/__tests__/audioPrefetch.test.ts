@@ -2,8 +2,14 @@ import { posix } from 'path';
 import { act, waitFor } from '@testing-library/react-native';
 import TrackPlayer from 'react-native-track-player';
 
-import { asTrackId, parseTrackId, type TrackId } from '@shared/catalog';
-import { useQueueStore, trackKey, type PlaybackTrack } from '@shared/playback';
+import {
+  asTrackId,
+  parseTrackId,
+  type TrackId,
+  trackKey,
+  type PlaybackTrack,
+} from '@shared/catalog';
+import { useQueueStore } from '@shared/playback';
 import type { PlaybackPort } from '@features/player/ports/ports';
 import { installPlaybackPort } from '@features/player/core/playerRuntime';
 import {

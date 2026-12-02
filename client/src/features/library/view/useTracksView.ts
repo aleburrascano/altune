@@ -1,7 +1,11 @@
+import {
+  type TrackResponse,
+  type PlaybackState,
+  type QueuePlaybackControls,
+  isCurrentlyPlaying,
+  buildPlayableQueue,
+} from '@shared/catalog';
 import { createElement, useRef, useState } from 'react';
-import type { TrackResponse } from '@shared/catalog';
-import { isCurrentlyPlaying, buildPlayableQueue } from '@shared/playback';
-import type { usePlayback, useQueuePlayback } from '@shared/playback';
 import type { MenuAnchor } from '@shared/ui';
 import { libraryFailureAlert, type ShowFailure } from '@features/library/core/errors';
 import { useLibraryTracks } from '@features/library/view/useLibraryTracks';
@@ -21,8 +25,8 @@ type TracksViewDeps = {
   sort: SortKey;
   isActive: boolean;
   selection: Selection;
-  queue: ReturnType<typeof useQueuePlayback>;
-  playback: ReturnType<typeof usePlayback>;
+  queue: QueuePlaybackControls;
+  playback: PlaybackState;
   retryMutation: ReturnType<typeof useRetryAcquisition>;
   onTrackPress: (track: TrackResponse) => void;
   onTrackMore: (track: TrackResponse, anchor: MenuAnchor) => void;

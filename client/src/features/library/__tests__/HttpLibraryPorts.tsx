@@ -1,3 +1,4 @@
+import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import type { ReactElement, ReactNode } from 'react';
@@ -18,6 +19,7 @@ export function HttpLibraryPorts({
     <TestAcquisitionProvider>
       <PlaylistsProvider port={apiClientPlaylistsPort}>
         <LibraryProvider
+          player={testLibraryPlayer()}
           acquisition={acquisition}
           playlists={libraryPlaylists}
           offline={libraryPinned}

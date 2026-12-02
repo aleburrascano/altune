@@ -1,5 +1,4 @@
-import type { PlaybackTrack } from '@shared/playback';
-import type { TrackId } from '@shared/catalog';
+import type { PlaybackTrack, TrackId } from '@shared/catalog';
 import {
   canRetryPlaybackError,
   endedLabel,

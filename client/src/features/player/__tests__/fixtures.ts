@@ -1,6 +1,5 @@
-import { asTrackId } from '@shared/catalog';
+import { asTrackId, type PlaybackTrack } from '@shared/catalog';
 import type { ResolvedAudioUrl } from '@shared/apiClient';
-import type { PlaybackTrack } from '@shared/playback';
 
 export function libraryTrack(overrides: Partial<PlaybackTrack> = {}): PlaybackTrack {
   return {

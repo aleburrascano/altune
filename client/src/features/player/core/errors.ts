@@ -5,7 +5,7 @@ import {
   kindOfStatus,
   type FailureKind,
 } from '@shared/failure';
-import type { PlaybackErrorKind } from '@shared/playback';
+import type { PlaybackErrorKind } from '@shared/catalog';
 import { warn } from '@shared/log';
 
 function playbackKindOfFailure(kind: FailureKind): PlaybackErrorKind {

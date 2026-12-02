@@ -1,6 +1,10 @@
-import type { DiscoveryResult } from '@shared/catalog';
-import { usePlayback, getPreviewUrl } from '@shared/playback';
-import type { PlaybackState } from '@shared/playback';
+import { useDiscoveryPlayback } from '@features/discovery/view/DiscoveryProvider';
+import {
+  type DiscoveryResult,
+  type TrackPlayback,
+  getPreviewUrl,
+  type PlaybackState,
+} from '@shared/catalog';
 import { tapFeedback } from '@shared/ui';
 
 export type PreviewPlayback =
@@ -11,7 +15,7 @@ export type PreviewPlayback =
       readonly togglePreview: () => void;
     };
 
-type Playback = ReturnType<typeof usePlayback>;
+type Playback = TrackPlayback;
 
 type PreviewToggle = {
   playback: Pick<Playback, 'play' | 'pause'>;
@@ -59,7 +63,7 @@ function previewToggle(toggle: PreviewToggle): () => void {
 }
 
 export function usePreviewPlayback(item: DiscoveryResult, feedback = tapFeedback): PreviewPlayback {
-  const playback = usePlayback();
+  const playback = useDiscoveryPlayback();
   const { track, status } = playback;
   const previewUrl = previewUrlOf(item);
   if (previewUrl === null) return { hasPreview: false };

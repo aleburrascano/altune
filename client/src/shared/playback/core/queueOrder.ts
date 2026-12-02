@@ -1,12 +1,7 @@
-import type { PlaylistId } from '@shared/catalog';
-import { trackKey, type PlaybackTrack } from '@shared/playback/playbackTrack';
+import { trackKey, type PlaybackTrack, type QueueSource } from '@shared/catalog';
+import type { Random } from '@shared/id';
 
 export type RepeatMode = 'off' | 'all' | 'one';
-
-export type QueueSource =
-  | { readonly kind: 'playlist'; readonly playlistId: PlaylistId; readonly name: string }
-  | { readonly kind: 'library' }
-  | { readonly kind: 'search'; readonly query: string };
 
 type TrackList = readonly PlaybackTrack[];
 
@@ -59,20 +54,28 @@ function unplayedQueued(state: QueueState, played: ReadonlySet<number>): UserQue
   };
 }
 
-function playingFirst(order: readonly number[], currentIndex: number, queued: UserQueued) {
+function playingFirst(
+  order: readonly number[],
+  currentIndex: number,
+  queued: UserQueued,
+  random: Random,
+) {
   const { next, rest, last } = partitionTail(order.slice(currentIndex + 1), queued);
   const pool = [...order.slice(0, currentIndex), ...rest];
-  fisherYates(pool);
+  fisherYates(random)(pool);
   return [order[currentIndex]!, ...next, ...pool, ...last];
 }
 
-export function withWholeQueueShuffled(state: QueueState): Partial<QueueState> {
+export function withWholeQueueShuffled(state: QueueState, random: Random): Partial<QueueState> {
   const { playOrder, currentIndex } = state;
   if (currentIndex < 0) {
-    return { playOrder: reorderTail(playOrder, currentIndex, state, fisherYates), shuffled: true };
+    return {
+      playOrder: reorderTail(playOrder, currentIndex, state, fisherYates(random)),
+      shuffled: true,
+    };
   }
   const queued = unplayedQueued(state, new Set(playOrder.slice(0, currentIndex)));
-  const shuffledOrder = playingFirst(playOrder, currentIndex, queued);
+  const shuffledOrder = playingFirst(playOrder, currentIndex, queued, random);
   return { playOrder: shuffledOrder, currentIndex: 0, ...queued, shuffled: true };
 }
 
@@ -85,13 +88,15 @@ export function listOrderAfter(current: number | undefined): (items: number[]) =
   };
 }
 
-export function fisherYates(items: number[]): void {
-  for (let i = items.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const tmp = items[i]!;
-    items[i] = items[j]!;
-    items[j] = tmp;
-  }
+export function fisherYates(random: Random): (items: number[]) => void {
+  return (items) => {
+    for (let i = items.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      const tmp = items[i]!;
+      items[i] = items[j]!;
+      items[j] = tmp;
+    }
+  };
 }
 
 function ascending(items: number[]): void {

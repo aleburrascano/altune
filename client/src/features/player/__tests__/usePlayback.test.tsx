@@ -1,8 +1,8 @@
 import React from 'react';
 import { renderHook } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
-import { usePlayback, PlaybackContext } from '@shared/playback';
-import type { PlaybackContextValue } from '@shared/playback';
+import { usePlayback, PlaybackContext } from '@features/player/view/usePlayback';
+import type { PlaybackContextValue } from '@features/player/ports/ports';
 import { makeIdlePlayback } from '@testing/factories';
 
 function buildContextValue(): PlaybackContextValue {

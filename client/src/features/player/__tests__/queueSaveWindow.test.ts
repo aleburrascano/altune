@@ -1,5 +1,4 @@
-import { asTrackId } from '@shared/catalog';
-import type { PlaybackTrack } from '@shared/playback';
+import { asTrackId, type PlaybackTrack } from '@shared/catalog';
 import { useQueueStore } from '@shared/playback';
 
 import { savedQueueLists } from '@features/player/core/queueSaveWindow';

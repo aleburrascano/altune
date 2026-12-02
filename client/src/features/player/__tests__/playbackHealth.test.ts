@@ -1,7 +1,8 @@
 import { act, waitFor } from '@testing-library/react-native';
 import TrackPlayer, { Event } from 'react-native-track-player';
 
-import { useQueueStore, trackKey } from '@shared/playback';
+import { useQueueStore } from '@shared/playback';
+import { trackKey } from '@shared/catalog';
 import { signInTestUser } from '@testing/signInTestUser';
 
 import type { PlaybackPort } from '@features/player/ports/ports';

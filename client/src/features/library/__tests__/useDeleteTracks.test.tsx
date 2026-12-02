@@ -1,3 +1,4 @@
+import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
 import {
   testLibraryAcquisition,
   testAcquisition,
@@ -560,6 +561,7 @@ describe('useDeleteTracks', () => {
         return (
           <QueryClientProvider client={queryClient}>
             <LibraryProvider
+              player={testLibraryPlayer()}
               acquisition={testLibraryAcquisition}
               playlists={libraryPlaylists}
               offline={libraryPinned}
@@ -944,6 +946,7 @@ describe('useDeleteTrack', () => {
         return (
           <QueryClientProvider client={queryClient}>
             <LibraryProvider
+              player={testLibraryPlayer()}
               acquisition={testLibraryAcquisition}
               playlists={libraryPlaylists}
               offline={libraryPinned}

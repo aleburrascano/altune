@@ -1,11 +1,10 @@
 import { renderHook } from '@testing-library/react-native';
-import { createElement, type ReactElement, type ReactNode } from 'react';
 import { asTrackId } from '@shared/catalog';
-import { PlaybackContext } from '@shared/playback';
-import type { PlaybackContextValue } from '@shared/playback';
 import { makeIdlePlayback } from '@testing/factories';
 
 import { useShortcutBindings } from '@shared/ui';
+
+type PlaybackContextValue = ReturnType<typeof makeIdlePlayback>;
 
 interface FakeWindow {
   readonly addEventListener: jest.Mock;
@@ -66,12 +65,6 @@ function controlsFixture(overrides: Partial<PlaybackContextValue> = {}): Playbac
   });
 }
 
-function wrapperFor(controls: PlaybackContextValue) {
-  return function Wrapper({ children }: { children: ReactNode }): ReactElement {
-    return createElement(PlaybackContext.Provider, { value: controls }, children);
-  };
-}
-
 const focusSearch = jest.fn();
 
 beforeEach(() => {
@@ -79,9 +72,7 @@ beforeEach(() => {
 });
 
 function setup(win: FakeWindow, controls: PlaybackContextValue) {
-  return renderHook(() => useShortcutBindings(controls, win, focusSearch), {
-    wrapper: wrapperFor(controls),
-  });
+  return renderHook(() => useShortcutBindings(controls, win, focusSearch));
 }
 
 describe('useShortcutBindings', () => {
@@ -248,9 +239,7 @@ describe('useShortcutBindings caller edges', () => {
     const second = jest.fn();
     let current = first;
     const controls = controlsFixture();
-    const { rerender } = renderHook(() => useShortcutBindings(controls, win, current), {
-      wrapper: wrapperFor(controls),
-    });
+    const { rerender } = renderHook(() => useShortcutBindings(controls, win, current));
 
     current = second;
     rerender({});
@@ -317,10 +306,7 @@ describe('useShortcutBindings caller edges', () => {
   it('toggles with the latest playback status after it changes', () => {
     const win = createFakeWindow();
     let current = controlsFixture({ status: 'paused' });
-    const { rerender } = renderHook(() => useShortcutBindings(current, win, focusSearch), {
-      wrapper: ({ children }: { children: ReactNode }) =>
-        createElement(PlaybackContext.Provider, { value: current }, children),
-    });
+    const { rerender } = renderHook(() => useShortcutBindings(current, win, focusSearch));
 
     current = controlsFixture({ status: 'playing' });
     rerender({});
@@ -333,10 +319,7 @@ describe('useShortcutBindings caller edges', () => {
   it('seeks from the latest position after playback advances', () => {
     const win = createFakeWindow();
     let current = controlsFixture({ positionMs: 30_000 });
-    const { rerender } = renderHook(() => useShortcutBindings(current, win, focusSearch), {
-      wrapper: ({ children }: { children: ReactNode }) =>
-        createElement(PlaybackContext.Provider, { value: current }, children),
-    });
+    const { rerender } = renderHook(() => useShortcutBindings(current, win, focusSearch));
 
     current = controlsFixture({ positionMs: 90_000 });
     rerender({});
@@ -348,10 +331,7 @@ describe('useShortcutBindings caller edges', () => {
   it('keeps a single listener across rerenders', () => {
     const win = createFakeWindow();
     let current = controlsFixture({ positionMs: 30_000 });
-    const { rerender } = renderHook(() => useShortcutBindings(current, win, focusSearch), {
-      wrapper: ({ children }: { children: ReactNode }) =>
-        createElement(PlaybackContext.Provider, { value: current }, children),
-    });
+    const { rerender } = renderHook(() => useShortcutBindings(current, win, focusSearch));
     for (const positionMs of [31_000, 32_000, 33_000]) {
       current = controlsFixture({ positionMs });
       rerender({});
@@ -367,9 +347,7 @@ describe('useShortcutBindings caller edges', () => {
     const removeEventListener = jest.fn();
     const target = { removeEventListener };
     expect(() =>
-      renderHook(() => useShortcutBindings(controls, target, focusSearch), {
-        wrapper: wrapperFor(controls),
-      }).unmount(),
+      renderHook(() => useShortcutBindings(controls, target, focusSearch)).unmount(),
     ).not.toThrow();
     expect(removeEventListener).toHaveBeenCalledTimes(0);
   });
@@ -378,9 +356,7 @@ describe('useShortcutBindings caller edges', () => {
     const controls = controlsFixture({ status: 'playing' });
     const target = {} as Window;
     expect(() =>
-      renderHook(() => useShortcutBindings(controls, target, focusSearch), {
-        wrapper: wrapperFor(controls),
-      }).unmount(),
+      renderHook(() => useShortcutBindings(controls, target, focusSearch)).unmount(),
     ).not.toThrow();
   });
 
@@ -399,10 +375,7 @@ describe('useShortcutBindings caller edges', () => {
     const a = controlsFixture({ status: 'paused' });
     const b = controlsFixture({ status: 'paused' });
     let current = a;
-    const { rerender } = renderHook(() => useShortcutBindings(current, win, focusSearch), {
-      wrapper: ({ children }: { children: ReactNode }) =>
-        createElement(PlaybackContext.Provider, { value: current }, children),
-    });
+    const { rerender } = renderHook(() => useShortcutBindings(current, win, focusSearch));
 
     current = b;
     rerender({});

@@ -1,10 +1,9 @@
 import { File } from 'expo-file-system';
 
 import { orderedQueueTracks, useQueueStore } from '@shared/playback';
-import type { PlaybackTrack } from '@shared/playback';
 
 import { playbackPort } from '@features/player/core/playerRuntime';
-import { parseTrackId, type TrackId } from '@shared/catalog';
+import { parseTrackId, type TrackId, type PlaybackTrack } from '@shared/catalog';
 import { extFromUrl } from '@shared/files';
 import {
   MAX_PREFETCH_FILE_BYTES,

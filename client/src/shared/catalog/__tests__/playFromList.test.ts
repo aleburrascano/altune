@@ -1,6 +1,4 @@
-import type { TrackResponse } from '@shared/catalog';
-import { asTrackId } from '@shared/catalog';
-import { buildPlayableQueue } from '@shared/playback';
+import { type TrackResponse, asTrackId, buildPlayableQueue } from '@shared/catalog';
 
 function trackResponse(overrides: Partial<TrackResponse> = {}): TrackResponse {
   return {

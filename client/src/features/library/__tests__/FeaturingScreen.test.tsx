@@ -1,9 +1,10 @@
+import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ComponentProps, ReactNode } from 'react';
 
-import type { Navigator } from '@shared/navigation';
+import { type Navigator, readDetailHandoff } from '@shared/navigation';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { asTrackId } from '@shared/catalog';
@@ -19,10 +20,8 @@ import {
   type RecordingDialogs,
 } from '@features/library/__tests__/recordingDialogs';
 import type { LibraryPort } from '@features/library/ports/ports';
-import { readDetailHandoff } from '@shared/navigation';
 import { trackResponseFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/signInTestUser';
-import { PlaybackContext } from '@shared/playback';
 import { idlePlayback } from '@testing/queryHarness';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
@@ -71,18 +70,17 @@ let port: LibraryPort;
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
-      <PlaybackContext.Provider value={idlePlayback}>
-        <TestAcquisitionProvider>
-          <LibraryProvider
-            acquisition={testLibraryAcquisition}
-            playlists={libraryPlaylists}
-            offline={libraryPinned}
-            port={port}
-          >
-            {children}
-          </LibraryProvider>
-        </TestAcquisitionProvider>
-      </PlaybackContext.Provider>
+      <TestAcquisitionProvider>
+        <LibraryProvider
+          player={testLibraryPlayer(idlePlayback)}
+          acquisition={testLibraryAcquisition}
+          playlists={libraryPlaylists}
+          offline={libraryPinned}
+          port={port}
+        >
+          {children}
+        </LibraryProvider>
+      </TestAcquisitionProvider>
     </QueryClientProvider>
   );
 }

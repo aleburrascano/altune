@@ -2,7 +2,7 @@ import { testStores, playerContext } from '@features/player/__tests__/fakes';
 import { renderHook } from '@testing-library/react-native';
 import React from 'react';
 
-import { PlaybackContext } from '@shared/playback';
+import { PlaybackContext } from '@features/player/view/usePlayback';
 import { makeIdlePlayback } from '@testing/factories';
 
 import { PLAYBACK_RATES } from '@features/player/core/playbackRateStore';

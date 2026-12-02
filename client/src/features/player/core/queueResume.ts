@@ -1,7 +1,13 @@
 import type { SavedQueue, SavedQueueTrack } from '@features/player/core/savedQueue';
-import { asTrackId, type TrackResponse } from '@shared/catalog';
-import { canPlay, useQueueStore, toPlaybackTrack } from '@shared/playback';
-import type { PlaybackTrack, QueueSource } from '@shared/playback';
+import {
+  asTrackId,
+  type TrackResponse,
+  canPlay,
+  toPlaybackTrack,
+  type PlaybackTrack,
+  type QueueSource,
+} from '@shared/catalog';
+import { useQueueStore } from '@shared/playback';
 
 import {
   recordQueueRebuildOutcome,

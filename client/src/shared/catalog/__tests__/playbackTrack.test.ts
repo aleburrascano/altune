@@ -1,12 +1,10 @@
-import { asTrackId } from '@shared/catalog';
 import {
+  type TrackResponse,
+  asTrackId,
   type PlaybackTrack,
   trackKey,
-  currentTrackToPlaybackTrack,
   toPlaybackTrack,
-} from '@shared/playback';
-import type { QueueStateCurrentTrack } from '@shared/apiClient';
-import type { TrackResponse } from '@shared/catalog';
+} from '@shared/catalog';
 
 function track(source: PlaybackTrack['source']): PlaybackTrack {
   return { source, title: 'Title', artist: 'Artist', artworkUrl: null };
@@ -55,18 +53,6 @@ function trackResponse(overrides: Partial<TrackResponse> = {}): TrackResponse {
   } as TrackResponse;
 }
 
-function currentTrack(overrides: Partial<QueueStateCurrentTrack> = {}): QueueStateCurrentTrack {
-  return {
-    id: 'track-1',
-    title: 'Title',
-    artist: 'Artist',
-    artwork_url: 'https://cdn.example.com/art.jpg',
-    duration_seconds: 210,
-    acquisition_status: 'ready',
-    ...overrides,
-  };
-}
-
 describe('toPlaybackTrack', () => {
   it('maps a fully populated library Track into a playback Track', () => {
     expect(toPlaybackTrack(trackResponse())).toEqual({
@@ -94,34 +80,5 @@ describe('toPlaybackTrack', () => {
       kind: 'library',
       trackId: 'track-42',
     });
-  });
-});
-
-describe('currentTrackToPlaybackTrack', () => {
-  it('maps a fully populated now-playing snapshot into a playback Track', () => {
-    expect(currentTrackToPlaybackTrack(currentTrack())).toEqual({
-      source: { kind: 'library', trackId: 'track-1' },
-      title: 'Title',
-      artist: 'Artist',
-      artworkUrl: 'https://cdn.example.com/art.jpg',
-      durationSeconds: 210,
-    });
-  });
-
-  it('falls back to null artwork when artwork_url is missing', () => {
-    expect(currentTrackToPlaybackTrack(currentTrack({ artwork_url: null })).artworkUrl).toBeNull();
-  });
-
-  it('falls back to undefined duration when duration_seconds is missing', () => {
-    expect(
-      currentTrackToPlaybackTrack(currentTrack({ duration_seconds: null })).durationSeconds,
-    ).toBeUndefined();
-  });
-
-  it('agrees with toPlaybackTrack on identity for the same Track id', () => {
-    const fromLibraryRebuild = toPlaybackTrack(trackResponse({ id: asTrackId('shared-id') }));
-    const fromResumePlaceholder = currentTrackToPlaybackTrack(currentTrack({ id: 'shared-id' }));
-
-    expect(fromResumePlaceholder.source).toEqual(fromLibraryRebuild.source);
   });
 });

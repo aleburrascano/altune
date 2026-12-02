@@ -5,10 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { asPlaylistId, asTrackId } from '@shared/catalog';
 import type { Navigator } from '@shared/navigation';
-import { PlaybackContext } from '@shared/playback';
 import { trackResponseFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/signInTestUser';
-import { idlePlayback } from '@testing/queryHarness';
 import { PlaylistDetailScreen } from '@features/library/view/PlaylistDetailScreen';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 import { testOffline } from '@testing/fakes/offline/testOffline';
@@ -37,9 +35,7 @@ function wrapper({ children }: { children: ReactNode }) {
   });
   return (
     <QueryClientProvider client={client}>
-      <PlaybackContext.Provider value={idlePlayback}>
-        <HttpLibraryPorts>{children}</HttpLibraryPorts>
-      </PlaybackContext.Provider>
+      <HttpLibraryPorts>{children}</HttpLibraryPorts>
     </QueryClientProvider>
   );
 }

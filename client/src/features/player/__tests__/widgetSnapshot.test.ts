@@ -3,8 +3,7 @@ import TrackPlayer, { Event, State } from 'react-native-track-player';
 
 import { createWidgetSnapshotPublisher } from '@features/player/adapters/native/widgetSnapshot';
 import { altuneWidgetBridge } from '@features/player/adapters/native/altuneWidgetBridge';
-import { asTrackId } from '@shared/catalog';
-import type { PlaybackTrack } from '@shared/playback';
+import { asTrackId, type PlaybackTrack } from '@shared/catalog';
 import { useQueueStore } from '@shared/playback';
 import { notifyIdentityChange, runSignOutCleanups } from '@shared/session';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';

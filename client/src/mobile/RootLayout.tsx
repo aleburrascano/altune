@@ -45,6 +45,7 @@ import {
 } from '@shared/telemetry';
 import {
   createPlayerStores,
+  usePlayback,
   installArtworkPlaceholder,
   PlaybackProvider,
   SleepTimerBridge,
@@ -68,6 +69,7 @@ import {
 } from '@shared/ui';
 import { AppChrome } from '@/mobile/frame/AppChrome';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
+import { featurePlayers } from '@/mobile/wiring/featurePlayers';
 import { PlayerNavigationBridge } from '@/mobile/wiring/PlayerNavigationBridge';
 import { playerAudioReplacements } from '@/mobile/wiring/bridges/playerToAcquisition';
 import { playerPinnedAudio } from '@/mobile/wiring/bridges/playerToOffline';
@@ -216,6 +218,7 @@ export default function RootLayout() {
             searchState={searchState}
             offline={offline}
             acquisition={acquisition}
+            players={featurePlayers}
           >
             <TapFeedbackProvider feedback={tapFeedback}>
               <ThemeProvider>
@@ -230,7 +233,7 @@ export default function RootLayout() {
                     <PlayerProviders>
                       <SleepTimerBridge />
                       <ConnectedOfflineReconcile />
-                      <PlaybackShortcuts />
+                      <PlaybackShortcuts usePlayback={usePlayback} />
                       <ScreenBoundary>
                         <AppChrome isWideWeb={isWideWeb}>
                           <Stack

@@ -1,3 +1,5 @@
+import { testDiscoveryPlayer } from '@testing/fakes/player/testPlayers';
+import { TestDiscovery } from '@features/discovery/__tests__/fakes';
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { fireEvent, render as renderBare, screen } from '@testing-library/react-native';
@@ -7,13 +9,12 @@ import { darkTheme } from '@shared/ui';
 import { CorrectionBanner } from '@features/discovery/view/CorrectionBanner';
 import { DiscoverRow } from '@features/discovery/view/DiscoverRow';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
-import { PlaybackContext } from '@shared/playback';
 import { idlePlayback } from '@testing/queryHarness';
 
 function render(ui: React.ReactElement): ReturnType<typeof renderBare> {
   return renderBare(ui, {
     wrapper: ({ children }) => (
-      <PlaybackContext.Provider value={idlePlayback}>{children}</PlaybackContext.Provider>
+      <TestDiscovery player={testDiscoveryPlayer(idlePlayback)}>{children}</TestDiscovery>
     ),
   });
 }

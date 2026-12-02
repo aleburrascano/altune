@@ -1,3 +1,5 @@
+import { testDiscoveryPlayer } from '@testing/fakes/player/testPlayers';
+import { TestDiscovery } from '@features/discovery/__tests__/fakes';
 import React from 'react';
 import { fireEvent, render as renderBare, screen } from '@testing-library/react-native';
 
@@ -5,7 +7,6 @@ import { BlendedSection } from '@features/discovery/view/BlendedSection';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
 import type { DiscoveryResult, ResultSection } from '@shared/catalog';
 import type { ResultsCommonProps } from '@features/discovery/view/ResultsList';
-import { PlaybackContext } from '@shared/playback';
 import { idlePlayback } from '@testing/queryHarness';
 
 const SECTION_ITEM_CAP = 20;
@@ -13,7 +14,7 @@ const SECTION_ITEM_CAP = 20;
 function render(ui: React.ReactElement): ReturnType<typeof renderBare> {
   return renderBare(ui, {
     wrapper: ({ children }) => (
-      <PlaybackContext.Provider value={idlePlayback}>{children}</PlaybackContext.Provider>
+      <TestDiscovery player={testDiscoveryPlayer(idlePlayback)}>{children}</TestDiscovery>
     ),
   });
 }

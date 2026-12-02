@@ -1,5 +1,6 @@
 export { DiscoverScreen } from '@features/discovery/view/DiscoverScreen';
 export { DiscoveryProvider } from '@features/discovery/view/DiscoveryProvider';
+export type { DiscoveryPlayer } from '@features/discovery/view/DiscoveryProvider';
 export { createSearchStateStore } from '@features/discovery/core/searchStateStore';
 export {
   httpDiscoverPort,

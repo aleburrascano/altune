@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import type { ComponentProps, ReactElement, ReactNode } from 'react';
+import { testDiscoveryPlayer } from '@testing/fakes/player/testPlayers';
+import { useMemo, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 
 import { createMemoryDiscoverPort } from '@testing/fakes/discovery/inMemoryDiscoverPort';
 import { createMemoryFavoritesPort } from '@testing/fakes/discovery/inMemoryFavoritesPort';
@@ -31,6 +31,7 @@ export function TestDiscovery({
   searchState,
   unreleasedHits,
   clearHistory,
+  player,
   children,
 }: TestDiscoveryProps): ReactElement {
   const deps = useMemo<Deps>(
@@ -40,8 +41,9 @@ export function TestDiscovery({
       searchState: searchState ?? memorySearchState(),
       unreleasedHits: unreleasedHits ?? rendersNothing,
       clearHistory: clearHistory ?? useDiscoverClearHistoryOverHttp,
+      player: player ?? testDiscoveryPlayer(),
     }),
-    [discover, favorites, searchState, unreleasedHits, clearHistory],
+    [discover, favorites, searchState, unreleasedHits, clearHistory, player],
   );
   return (
     <SearchHistoryOverHttp>

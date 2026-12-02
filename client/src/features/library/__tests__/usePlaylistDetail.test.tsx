@@ -1,9 +1,9 @@
+import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { asPlaylistId, NO_PLAYLIST_ID } from '@shared/catalog';
-import type { PlaylistDetailResponse } from '@shared/catalog';
+import { asPlaylistId, NO_PLAYLIST_ID, type PlaylistDetailResponse } from '@shared/catalog';
 import { playlistKeys } from '@shared/query';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { usePlaylistDetail } from '@features/library/view/usePlaylistDetail';
@@ -29,6 +29,7 @@ function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <LibraryProvider
+        player={testLibraryPlayer()}
         acquisition={testLibraryAcquisition}
         playlists={libraryPlaylists}
         offline={libraryPinned}

@@ -9,13 +9,8 @@ import {
 import { currentLoadToken, isStale, type LoadToken } from '@features/player/core/loadToken';
 import { warnPlayback } from '@features/player/core/errors';
 import { NATIVE_QUEUE_WINDOW } from '@features/player/core/presignWindow';
-import {
-  identityOrder,
-  orderedQueueTracks,
-  useQueueStore,
-  trackKey,
-  type PlaybackTrack,
-} from '@shared/playback';
+import { identityOrder, orderedQueueTracks, useQueueStore } from '@shared/playback';
+import { trackKey, type PlaybackTrack } from '@shared/catalog';
 
 function stillUpcoming(
   upcoming: readonly PlaybackTrack[],

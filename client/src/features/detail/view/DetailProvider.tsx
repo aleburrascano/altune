@@ -1,7 +1,14 @@
-import { createContext, createElement, use, useMemo } from 'react';
-import type { ComponentType, ReactElement, ReactNode } from 'react';
+import {
+  createContext,
+  createElement,
+  use,
+  useMemo,
+  type ComponentType,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
-import type { TrackId } from '@shared/catalog';
+import type { QueuePlaybackControls, TrackId, TrackPlayback } from '@shared/catalog';
 import type { DetailAcquisition } from '@features/detail/core/acquisitionSlot';
 import type { DetailPort } from '@features/detail/ports/ports';
 
@@ -14,10 +21,16 @@ export interface PlaylistSheetViewProps {
 
 type PlaylistSheetView = ComponentType<PlaylistSheetViewProps>;
 
+export interface DetailPlayer {
+  usePlayback: () => TrackPlayback;
+  useQueuePlayback: () => QueuePlaybackControls;
+}
+
 type DetailDeps = {
   port: DetailPort;
   playlistSheet: PlaylistSheetView;
   acquisition: DetailAcquisition;
+  player: DetailPlayer;
 };
 
 const DetailContext = createContext<DetailDeps | null>(null);
@@ -30,11 +43,12 @@ export function DetailProvider({
   port,
   playlistSheet,
   acquisition,
+  player,
   children,
 }: DetailProviderProps): ReactElement {
   const deps = useMemo(
-    () => ({ port, playlistSheet, acquisition }),
-    [port, playlistSheet, acquisition],
+    () => ({ port, playlistSheet, acquisition, player }),
+    [port, playlistSheet, acquisition, player],
   );
   return <DetailContext.Provider value={deps}>{children}</DetailContext.Provider>;
 }
@@ -51,6 +65,14 @@ export function useDetailPort(): DetailPort {
 
 export function useDetailAcquisition(): DetailAcquisition {
   return useDetailDeps().acquisition;
+}
+
+export function useDetailPlayback(): TrackPlayback {
+  return useDetailDeps().player.usePlayback();
+}
+
+export function useDetailQueuePlayback(): QueuePlaybackControls {
+  return useDetailDeps().player.useQueuePlayback();
 }
 
 export function PlaylistSheetSlot(props: PlaylistSheetViewProps): ReactElement {

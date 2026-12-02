@@ -6,14 +6,8 @@ import TrackPlayer, {
 } from 'react-native-track-player';
 
 import { shouldRestartOnPrevious } from '@features/player/core/restartOnPrevious';
-import {
-  orderedQueueTracks,
-  useQueueStore,
-  type TrackKey,
-  trackKey,
-  type PlaybackTrack,
-} from '@shared/playback';
-import { parseTrackId } from '@shared/catalog';
+import { orderedQueueTracks, useQueueStore } from '@shared/playback';
+import { parseTrackId, type TrackKey, trackKey, type PlaybackTrack } from '@shared/catalog';
 import { playbackPort } from '@features/player/core/playerRuntime';
 import { primeSignedInUser } from '@shared/auth';
 import { hasSignedInUser } from '@shared/session';

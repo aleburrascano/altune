@@ -9,9 +9,8 @@ import {
   RotateCcw,
   SkipForward,
 } from 'lucide-react-native';
-import { withFeaturing } from '@shared/catalog';
+import { withFeaturing, type PlaybackTrack } from '@shared/catalog';
 import { shouldRestartOnPrevious } from '@features/player/core/restartOnPrevious';
-import type { PlaybackTrack } from '@shared/playback';
 import { Artwork, Text, IconButton, Tappable, useTheme, radius, spacing } from '@shared/ui';
 import {
   canRetryPlaybackError,

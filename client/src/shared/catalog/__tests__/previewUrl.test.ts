@@ -1,4 +1,4 @@
-import { getPreviewUrl } from '@shared/playback';
+import { getPreviewUrl } from '@shared/catalog';
 
 describe('getPreviewUrl', () => {
   it.each([

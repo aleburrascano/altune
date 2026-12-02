@@ -2,8 +2,8 @@ import { testStores, playerContext } from '@features/player/__tests__/fakes';
 import React from 'react';
 import { act, render } from '@testing-library/react-native';
 
-import { PlaybackContext } from '@shared/playback';
-import type { PlaybackContextValue } from '@shared/playback';
+import { PlaybackContext } from '@features/player/view/usePlayback';
+import type { PlaybackContextValue } from '@features/player/ports/ports';
 
 import {
   driveAppState,

@@ -1,3 +1,10 @@
+import { testPlayers } from '@testing/fakes/player/testPlayers';
+import { TestPlaybackProvider } from '@testing/fakes/player/TestPlaybackProvider';
+import {
+  type usePlayback as usePlaybackHook,
+  usePlayback,
+  createPlayerStores,
+} from '@features/player';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { Text } from 'react-native';
@@ -6,12 +13,10 @@ import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-rout
 
 import { installAuthClient } from '@shared/auth';
 import { useKeyboardShortcuts, useWideWebLayout } from '@shared/ui';
-import { PlaybackContext, usePlayback, type PlaybackContextValue } from '@shared/playback';
 import { authClientOver } from '@testing/fakeAuthClient';
 import { makeIdlePlayback } from '@testing/factories';
 import { setWindowWidth } from '@testing/setWindowWidth';
 
-import { createPlayerStores } from '@features/player';
 import { AppChrome, FeaturePorts, PlayerNavigationBridge, httpFeaturePorts } from '@/mobile';
 import TabsLayout from '@/app/(tabs)/_layout';
 import DiscoverLayout from '@/app/(tabs)/discover/_layout';
@@ -56,7 +61,7 @@ const PLAYING = {
   setRate: jest.fn(),
   stop: jest.fn(),
   retry: jest.fn(),
-} as unknown as PlaybackContextValue;
+} as unknown as ReturnType<typeof usePlaybackHook>;
 
 const playerStores = createPlayerStores();
 
@@ -82,8 +87,13 @@ afterEach(() => {
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
-      <FeaturePorts ports={httpFeaturePorts} offline={testOffline} acquisition={testAcquisition}>
-        <PlaybackContext.Provider value={PLAYING}>{children}</PlaybackContext.Provider>
+      <FeaturePorts
+        ports={httpFeaturePorts}
+        offline={testOffline}
+        acquisition={testAcquisition}
+        players={testPlayers(PLAYING)}
+      >
+        <TestPlaybackProvider value={PLAYING}>{children}</TestPlaybackProvider>
       </FeaturePorts>
     </QueryClientProvider>
   );
@@ -92,8 +102,13 @@ function wrapper({ children }: { children: ReactNode }) {
 function idleWrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
-      <FeaturePorts ports={httpFeaturePorts} offline={testOffline} acquisition={testAcquisition}>
-        <PlaybackContext.Provider value={IDLE}>{children}</PlaybackContext.Provider>
+      <FeaturePorts
+        ports={httpFeaturePorts}
+        offline={testOffline}
+        acquisition={testAcquisition}
+        players={testPlayers(IDLE)}
+      >
+        <TestPlaybackProvider value={IDLE}>{children}</TestPlaybackProvider>
       </FeaturePorts>
     </QueryClientProvider>
   );
@@ -402,7 +417,7 @@ describe('app chrome: the web keyboard shortcuts bridge mounts once at the root'
     });
   }
 
-  function playingControls(): PlaybackContextValue {
+  function playingControls(): ReturnType<typeof usePlaybackHook> {
     return {
       ...IDLE,
       status: 'playing',
@@ -419,7 +434,7 @@ describe('app chrome: the web keyboard shortcuts bridge mounts once at the root'
       seekTo: jest.fn(),
       skipNext: jest.fn(),
       skipPrevious: jest.fn(),
-    } as unknown as PlaybackContextValue;
+    } as unknown as ReturnType<typeof usePlaybackHook>;
   }
 
   async function openApp(initialUrl: string, { os, width }: { os: string; width: number }) {
@@ -434,8 +449,9 @@ describe('app chrome: the web keyboard shortcuts bridge mounts once at the root'
             ports={httpFeaturePorts}
             offline={testOffline}
             acquisition={testAcquisition}
+            players={testPlayers(playback)}
           >
-            <PlaybackContext.Provider value={playback}>{children}</PlaybackContext.Provider>
+            <TestPlaybackProvider value={playback}>{children}</TestPlaybackProvider>
           </FeaturePorts>
         </QueryClientProvider>
       ),

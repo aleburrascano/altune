@@ -1,6 +1,6 @@
 import { useStore } from 'zustand';
 
-import { usePlayback } from '@shared/playback';
+import { usePlayback } from '@features/player/view/usePlayback';
 import type { ActionSheetOption } from '@shared/ui';
 
 import { PLAYBACK_RATES } from '@features/player/core/playbackRateStore';
