@@ -6,6 +6,7 @@
     "doctor.config.ts",
     "fingerprint.config.js",
     "jest.mutate.config.js",
+    "__mocks__/*.js",
     "scripts/**/*.mjs",
     "eslint/rules/**/*.js",
     "targets/*/expo-target.config.js",
