@@ -5,7 +5,7 @@ import type { WireComponents } from '@shared/apiClient';
 import { getSessionId, recordEvent } from '@shared/telemetry';
 import type { ClientEventType } from '@shared/telemetry';
 import { signInTestUser } from '@testing/signInTestUser';
-import { wireFixture } from '@testing/wireFixtures';
+import { schemaEnum, schemaPropertyTypes } from '@testing/wireSpec';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 
 const { __http } = require('@testing/doubles/fetch.js');
@@ -34,9 +34,8 @@ const CLIENT_EVENT_TYPES: Record<ClientEventType, true> = {
 };
 
 const clientTypes = Object.keys(CLIENT_EVENT_TYPES).sort();
-const knownTypes = wireFixture('search_event_types') as string[];
-const submittableTypes = wireFixture('search_event_types_client_submittable') as string[];
-const payloadTypes = wireFixture('search_event_payload_types') as Record<string, string[]>;
+const submittableTypes = schemaEnum('EventTypeName');
+const payloadTypes = schemaPropertyTypes('EventPayloadDTO');
 
 const CLIENT_SRC = path.join(__dirname, '..', '..', '..');
 
@@ -60,23 +59,13 @@ beforeEach(async () => {
   await signInTestUser();
 });
 
-describe('event types: the server fixtures against the ClientEventType the client declares', () => {
-  it('every type the client declares is a name the server knows', () => {
-    expect(clientTypes.filter((name) => !knownTypes.includes(name))).toEqual([]);
-  });
-
+describe('event types: the spec enum against the ClientEventType the client declares', () => {
   it('every type the client declares is one the server accepts at POST /v1/discovery/events', () => {
     expect(clientTypes.filter((name) => !submittableTypes.includes(name))).toEqual([]);
   });
 
   it('every type the server accepts from a client is one the client declares', () => {
     expect(submittableTypes.filter((name) => !clientTypes.includes(name))).toEqual([]);
-  });
-
-  it('results_shown is client-submittable and search_performed is server-only', () => {
-    expect(submittableTypes).toContain('results_shown');
-    expect(knownTypes).toContain('search_performed');
-    expect(submittableTypes).not.toContain('search_performed');
   });
 });
 

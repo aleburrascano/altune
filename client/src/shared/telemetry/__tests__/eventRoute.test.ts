@@ -3,7 +3,7 @@ import type { DiscoveryEventType } from '@shared/telemetry';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { flushPromises } from '@testing/flushPromises';
 import { signInTestUser } from '@testing/signInTestUser';
-import { wireFixture } from '@testing/wireFixtures';
+import { schemaEnum } from '@testing/wireSpec';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -24,7 +24,7 @@ const SEARCH_TYPES: DiscoveryEventType[] = [
   'search_degraded',
 ];
 
-const OPERATIONAL_TYPES = wireFixture('telemetry_event_types') as DiscoveryEventType[];
+const OPERATIONAL_TYPES = schemaEnum('ClientEventType') as DiscoveryEventType[];
 
 beforeEach(async () => {
   await signInTestUser();
@@ -48,7 +48,7 @@ describe('which route an event type goes to', () => {
   );
 
   it('knows no type outside the two lists, so a new type must pick a route', () => {
-    const submittable = wireFixture('search_event_types_client_submittable') as string[];
+    const submittable = schemaEnum('EventTypeName');
 
     expect([...SEARCH_TYPES, ...OPERATIONAL_TYPES].sort()).toEqual([...submittable].sort());
   });

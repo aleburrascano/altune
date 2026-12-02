@@ -6,12 +6,9 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"testing"
 )
-
-const wireRoot = "contracts/wire"
 
 var updateContract = flag.Bool("update-contract", false, "rewrite contract fixtures")
 
@@ -106,11 +103,6 @@ func AssertMatchesFixture(t testing.TB, path string, body []byte) {
 	assertFixture(t, path, body, looseDrift)
 }
 
-func AssertWireExact(t testing.TB, name string, body []byte) {
-	t.Helper()
-	assertFixture(t, wirePath(name), body, exactDrift)
-}
-
 func AssertExactFile(t testing.TB, path string, body []byte) {
 	t.Helper()
 	assertFixture(t, path, body, exactDrift)
@@ -134,14 +126,6 @@ func AssertExactText(t testing.TB, path string, body []byte) {
 	if !bytes.Equal(current, body) {
 		t.Errorf("%s drifted: content changed (run -update-contract to accept it)", filepath.Base(path))
 	}
-}
-
-func wirePath(name string) string {
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		return filepath.Join(wireRoot, name+".json")
-	}
-	return filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "..", wireRoot, name+".json")
 }
 
 func exactDrift(fixture, body json.RawMessage) []string {

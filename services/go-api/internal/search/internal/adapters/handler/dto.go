@@ -3,6 +3,8 @@ package handler
 import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/shared/httpserver"
+	"encoding/json"
+	"fmt"
 
 	"github.com/swaggest/jsonschema-go"
 )
@@ -219,7 +221,21 @@ type SearchHistoryItemDTO struct {
 type EventPayloadDTO domain.EventPayload
 
 func (EventPayloadDTO) JSONSchemaBytes() ([]byte, error) {
-	return []byte(`{"type":"object","additionalProperties":true}`), nil
+	raw, err := json.Marshal(map[string]any{
+		"type":                 "object",
+		"additionalProperties": true,
+		"properties": map[string]any{
+			domain.PayloadKeySessionId:       map[string]string{"type": "string"},
+			domain.PayloadKeyResultSignature: map[string]string{"type": "string"},
+			domain.PayloadKeyDwellMs:         map[string]string{"type": "number"},
+			domain.PayloadKeyTailNoiseTop5:   map[string]string{"type": "number"},
+			domain.PayloadKeyZeroResult:      map[string]string{"type": "boolean"},
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("encode the event payload schema: %w", err)
+	}
+	return raw, nil
 }
 
 type EventTypeName string

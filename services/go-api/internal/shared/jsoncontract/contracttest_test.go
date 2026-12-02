@@ -160,49 +160,6 @@ func TestAssertMatchesFixture_UpdateRefusesABodyThatIsNotJSON(t *testing.T) {
 	}
 }
 
-func TestWirePath_NamesAJSONFileUnderTheRepoContractsFolder(t *testing.T) {
-	path := jsoncontract.WirePath("search_search")
-
-	if !strings.HasSuffix(filepath.ToSlash(path), "/contracts/wire/search_search.json") {
-		t.Fatalf("path = %q, want it to end in /contracts/wire/search_search.json", path)
-	}
-	root := filepath.Dir(filepath.Dir(filepath.Dir(path)))
-	if _, err := os.Stat(filepath.Join(root, "services", "go-api", "go.mod")); err != nil {
-		t.Fatalf("repo root %q does not hold services/go-api: %v", root, err)
-	}
-}
-
-func TestAssertWireExact_ReportsAChangedValue(t *testing.T) {
-	name := "zz_jsoncontract_exact_probe"
-	path := jsoncontract.WirePath(name)
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte("[\n  \"a\",\n  \"b\"\n]\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Remove(path) })
-
-	run := func(body string) *recordingTB {
-		rec := &recordingTB{}
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			jsoncontract.AssertWireExact(rec, name, []byte(body))
-		}()
-		<-done
-		return rec
-	}
-
-	if rec := run(`["a", "b"]`); len(rec.errors) != 0 || rec.fatal != "" {
-		t.Fatalf("same content reformatted: errors %q fatal %q, want a pass", rec.errors, rec.fatal)
-	}
-	rec := run(`["a","c"]`)
-	if len(rec.errors) != 1 || !strings.Contains(rec.errors[0], "content changed") {
-		t.Fatalf("errors = %q, want one content-changed report", rec.errors)
-	}
-}
-
 func TestAssertExactFile_ComparesTheWholeFileAtAnyPath(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "spec.json")
 	if err := os.WriteFile(path, []byte("{\n  \"a\": 1\n}\n"), 0o644); err != nil {

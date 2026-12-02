@@ -1568,7 +1568,13 @@ export interface components {
       score?: null | number;
       state: string;
     };
-    EventPayloadDTO: Record<string, unknown>;
+    EventPayloadDTO: {
+      dwell_ms?: number;
+      result_signature?: string;
+      session_id?: string;
+      tail_noise_top5?: number;
+      zero_result?: boolean;
+    } & Record<string, unknown>;
     EventTypeName:
       | 'acquisition_ui'
       | 'client_error'

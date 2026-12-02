@@ -12428,6 +12428,23 @@
       },
       "EventPayloadDTO": {
         "additionalProperties": true,
+        "properties": {
+          "dwell_ms": {
+            "type": "number"
+          },
+          "result_signature": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "tail_noise_top5": {
+            "type": "number"
+          },
+          "zero_result": {
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "EventTypeName": {

@@ -10,7 +10,7 @@ import {
   suggestDiscovery,
 } from '@shared/apiClient';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
-import { wireFixture } from '@testing/wireFixtures';
+import { queryParameterSchema } from '@testing/wireSpec';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -80,9 +80,44 @@ const CALLS = [
   },
 ];
 
-describe('the limits the client may send match the server contract', () => {
-  it('has the same numbers as contracts/wire/endpoint_limits.json, which the go-api checks too', () => {
-    expect(ENDPOINT_LIMITS).toEqual(wireFixture('endpoint_limits'));
+const DISCOVERY = '/v1/discovery';
+const ARTIST = DISCOVERY + '/artists/{provider}/{externalId}';
+
+function limitOf(route: string, param: string) {
+  const schema = queryParameterSchema(route, param);
+  return { default: schema.default, max: schema.maximum };
+}
+
+function withoutUndefined(limits: Record<string, unknown>) {
+  return Object.fromEntries(Object.entries(limits).filter(([, value]) => value !== undefined));
+}
+
+describe('the limits the client may send match the server spec', () => {
+  it('has the same numbers as the query parameters of services/go-api/openapi.json', () => {
+    const search = DISCOVERY + '/search';
+    const fromSpec = {
+      album_tracks: limitOf(DISCOVERY + '/albums/{provider}/{externalId}/tracks', 'limit'),
+      artist_albums: limitOf(ARTIST + '/albums', 'limit'),
+      artist_content_albums: limitOf(ARTIST + '/content', 'albums_limit'),
+      artist_content_tracks: limitOf(ARTIST + '/content', 'tracks_limit'),
+      library_page: { max: limitOf('/v1/tracks', 'limit').max },
+      related_tracks: limitOf(DISCOVERY + '/tracks/{provider}/{externalId}/related', 'limit'),
+      search: {
+        ...limitOf(search, 'limit'),
+        max_offset: queryParameterSchema(search, 'offset').maximum,
+        max_query_runes: queryParameterSchema(search, 'q').maxLength,
+        max_query_words: queryParameterSchema(search, 'q')['x-max-words'],
+      },
+      search_history: limitOf(DISCOVERY + '/search-history', 'limit'),
+      suggest: limitOf(DISCOVERY + '/suggest', 'limit'),
+      top_tracks: limitOf(ARTIST + '/top-tracks', 'limit'),
+    };
+
+    expect(ENDPOINT_LIMITS).toEqual(
+      Object.fromEntries(
+        Object.entries(fromSpec).map(([name, limits]) => [name, withoutUndefined(limits)]),
+      ),
+    );
   });
 });
 

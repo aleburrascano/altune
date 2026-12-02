@@ -1667,23 +1667,8 @@ add_contract_tests
 add_go_fixture
 edit_go_file internal/search/adapters/x/x.go
 run_with_tools
-expect_out "ok    mobile contract tests (go-api or contracts changed)"
+expect_out "ok    mobile contract tests (go-api changed)"
 expect_npx "(\\.contract|Contract)\\.test\\.tsx?\$"
-
-CASE="a change to a wire fixture alone runs the client contract tests"
-new_repo
-add_mobile_stubs
-add_jest_stub
-add_contract_tests
-(
-    cd "$WORK/repo" || exit 1
-    mkdir -p contracts/wire
-    printf '{}\n' >contracts/wire/x.json
-    git add -A
-    git commit -qm "wire fixture"
-)
-run_with_tools
-expect_out "ok    mobile contract tests (go-api or contracts changed)"
 
 CASE="a go-api change that breaks a client contract test fails precheck"
 new_repo
@@ -1694,7 +1679,7 @@ add_go_fixture
 edit_go_file internal/search/adapters/x/x.go
 STUB_JEST=fail run_with_tools
 expect_rc 1
-expect_out "FAIL  mobile contract tests (go-api or contracts changed)"
+expect_out "FAIL  mobile contract tests (go-api changed)"
 
 CASE="a client-only change does not run the contract tests"
 new_repo

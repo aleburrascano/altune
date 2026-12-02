@@ -551,9 +551,9 @@ if touches '^apps/dashboard/'; then
   fi
 fi
 
-if [ $lint_only = 0 ] && { touches '^(services/go-api/internal/(shared/events/|search/internal/domain/events\.go)|contracts/wire/)' || { touches '^services/go-api/' && [ -d client/src ]; }; } && need npx "mobile contract tests"; then
+if [ $lint_only = 0 ] && { touches '^(services/go-api/internal/(shared/events/|search/internal/domain/events\.go))' || { touches '^services/go-api/' && [ -d client/src ]; }; } && need npx "mobile contract tests"; then
   if link_deps client; then
-    par jest_check "mobile contract tests (go-api or contracts changed)" client npx jest --ci --forceExit --watchman=false --testTimeout=30000 --cacheDirectory "$jest_cache" '(\.contract|Contract)\.test\.tsx?$'
+    par jest_check "mobile contract tests (go-api changed)" client npx jest --ci --forceExit --watchman=false --testTimeout=30000 --cacheDirectory "$jest_cache" '(\.contract|Contract)\.test\.tsx?$'
   else
     echo "SKIP  mobile contract tests: no node_modules here or in $main_tree"; missing=1
   fi
