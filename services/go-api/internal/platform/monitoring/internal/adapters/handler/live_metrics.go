@@ -31,18 +31,19 @@ type LiveSources struct {
 func NewLiveMetrics(s LiveSources) LiveMetricsSource {
 	return func() LiveMetrics {
 		return LiveMetrics{
-			"auth":                     s.Auth.Snapshot(),
-			"catalog":                  s.Catalog.Snapshot(),
-			"playback":                 s.Playback.Snapshot(),
-			"providers":                s.Providers.Snapshot(),
-			"latency":                  latencyWire(s.Latency.RequestLatency()),
-			"db_pool":                  poolStats(s.PoolStats),
-			"redis_pool":               redis.ReadPoolStats(s.Redis),
-			"leader":                   leaderWire(s.Leader.LeaderCounters()),
-			"event_bus":                eventBusStats{Dropped: s.EventBus.Dropped()},
-			"alert_monitor":            alertMonitorWire(s.AlertMonitor.Status()),
-			"event_tap":                eventTapStats{TapDropped: s.EventTap.Dropped(), FeedDropped: s.EventFeed.Dropped()},
-			"background_tasks_dropped": s.Background.Dropped(),
+			"auth":                      s.Auth.Snapshot(),
+			"catalog":                   s.Catalog.Snapshot(),
+			"playback":                  s.Playback.Snapshot(),
+			"providers":                 s.Providers.Snapshot(),
+			"latency":                   latencyWire(s.Latency.RequestLatency()),
+			"db_pool":                   poolStats(s.PoolStats),
+			"redis_pool":                redis.ReadPoolStats(s.Redis),
+			"leader":                    leaderWire(s.Leader.LeaderCounters()),
+			"event_bus":                 eventBusStats{Dropped: s.EventBus.Dropped()},
+			"alert_monitor":             alertMonitorWire(s.AlertMonitor.Status()),
+			"event_tap":                 eventTapStats{TapDropped: s.EventTap.Dropped(), FeedDropped: s.EventFeed.Dropped()},
+			"background_tasks_dropped":  s.Background.Dropped(),
+			"background_tasks_panicked": s.Background.Panicked(),
 		}
 	}
 }

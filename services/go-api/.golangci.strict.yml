@@ -181,13 +181,13 @@ linters:
         - pattern: ^slog\.SetDefault$
           msg: install or swap the default logger through logging.Setup or logging.Swap (internal/shared/logging), the one home for logger configuration
         - pattern: ^recover$
-          msg: recover a panic through background.SafeRun or background.RecoverContext (internal/shared/background), the one panic guard
+          msg: recover a panic through background.SafeRun, background.Try or background.RecoverContext; read internal/shared/background/README.md, the one home for goroutines and panic guards
         - pattern: ^sync\.WaitGroup$
-          msg: run a bounded fan-out through parallel.Limited (internal/shared/parallel), fire-and-forget work through background.Tracker, and wait with a deadline through background.WaitWithin (internal/shared/background)
+          msg: run a bounded fan-out through parallel.Limited, fire-and-forget work through background.Tracker, and wait with a deadline through background.WaitWithin; read internal/shared/background/README.md, the one home for goroutines
         - pattern: ^http\.(Get|Head|Post|PostForm|DefaultClient|DefaultTransport)$
           msg: build a client with outbound.NewClient and take the shared transport from outbound.DefaultTransport (internal/platform/outbound), the one home for outbound HTTP
         - pattern: ^context\.WithoutCancel$
-          msg: outlive a request through background.Detach(ctx, budget) (internal/shared/background), which keeps the request's values and sets its own deadline
+          msg: outlive a request through background.Detach(ctx, budget) (internal/shared/background), which keeps the request's values and sets its own deadline; read internal/shared/background/README.md, the one home for goroutines and detached contexts
         - pattern: ^context\.(Background|TODO)$
           msg: take the caller's ctx; a context root belongs to a main package (cmd, scripts), and work that outlives the request goes through background.Detach (internal/shared/background)
         - pattern: ^time\.(Now|Since|Until|After|AfterFunc|NewTimer|NewTicker|Tick)$
@@ -243,7 +243,7 @@ linters:
       - path: internal/shared/httpserver/
         linters:
           - forbidigo
-        text: 'use of `(http\.\w+|recover)`'
+        text: 'use of `http\.\w+`'
       - path: internal/shared/telemetry/stage\.go
         linters:
           - spancheck

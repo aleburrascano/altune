@@ -28,7 +28,7 @@ func SafeRun(ctx context.Context, event string, fn func(), attrs ...any) (err er
 	defer func() {
 		if r := recover(); r != nil {
 			panicked := newPanicError(event, r)
-			logPanic(ctx, panicked, attrs)
+			LogPanic(ctx, panicked, attrs...)
 			err = panicked
 		}
 	}()
@@ -48,7 +48,7 @@ func Try(event string, fn func()) (err error) {
 
 func RecoverContext(ctx context.Context, event string, attrs ...any) {
 	if r := recover(); r != nil {
-		logPanic(ctx, newPanicError(event, r), attrs)
+		LogPanic(ctx, newPanicError(event, r), attrs...)
 	}
 }
 
@@ -56,7 +56,7 @@ func newPanicError(event string, value any) *PanicError {
 	return &PanicError{Event: event, Value: value, Stack: debug.Stack()}
 }
 
-func logPanic(ctx context.Context, panicked *PanicError, attrs []any) {
+func LogPanic(ctx context.Context, panicked *PanicError, attrs ...any) {
 	slog.ErrorContext(ctx, panicked.Event,
 		append(slices.Clip(attrs), logging.KeyPanic, panicked.loggable(), logging.KeyStack, string(panicked.Stack))...)
 }

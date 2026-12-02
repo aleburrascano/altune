@@ -28,6 +28,7 @@ type Tracker struct {
 	inflight int
 	limit    int
 	dropped  atomic.Uint64
+	panicked atomic.Uint64
 }
 
 func NewTracker(limits TrackerLimits) (*Tracker, error) {
@@ -57,13 +58,16 @@ func (r *Tracker) LaunchWithin(parent context.Context, label string, budget time
 		defer r.release()
 		ctx, cancel := Detach(parent, budget)
 		defer cancel()
-		defer RecoverContext(ctx, backgroundTaskPanic, "label", label)
-		fn(ctx)
+		if SafeRun(ctx, backgroundTaskPanic, func() { fn(ctx) }, "label", label) != nil {
+			r.panicked.Add(1)
+		}
 	}()
 	return true
 }
 
 func (r *Tracker) Dropped() uint64 { return r.dropped.Load() }
+
+func (r *Tracker) Panicked() uint64 { return r.panicked.Load() }
 
 func (r *Tracker) Drain(ctx context.Context) bool {
 	r.mu.Lock()

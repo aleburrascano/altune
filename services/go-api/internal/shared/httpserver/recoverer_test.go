@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -124,6 +125,23 @@ func TestRequestLogger_OutsideRecovererLogsAPanicOnceAtError(t *testing.T) {
 	}
 	if errs := recordsAtLevel(ring, slog.LevelError); len(errs) != 1 || errs[0].Message != "panic.recovered" {
 		t.Errorf("ERROR records = %+v, want only panic.recovered", errs)
+	}
+}
+
+func TestRecoverer_LogsThePanicInTheSharedFormatWithSecretsRedacted(t *testing.T) {
+	ring := captureLogs(t)
+	handler := httpserver.Recoverer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		panic("GET https://api.example.test/v1?token=s3cr3t-value failed")
+	}))
+
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/boom", nil))
+
+	rec := onlyRecord(t, ring, "panic.recovered")
+	if got := rec.Attrs["panic"]; strings.Contains(got, "s3cr3t-value") || !strings.Contains(got, "REDACTED") {
+		t.Errorf("panic = %q, want the token masked", got)
+	}
+	if rec.Attrs["stack"] == "" || rec.Attrs["method"] != http.MethodGet || rec.Attrs["path"] != "/boom" {
+		t.Errorf("attrs = %v, want stack, method and path", rec.Attrs)
 	}
 }
 

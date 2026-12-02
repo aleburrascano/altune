@@ -144,6 +144,22 @@ func TestLaunchWithin_APanicIsLoggedWithItsLabelAndTheTaskStillEnds(t *testing.T
 	}
 }
 
+func TestLaunchWithin_APanicIsCountedAndFreesItsSlot(t *testing.T) {
+	captureDetachedLogs(t)
+	bg := newTracker(t, 1)
+	mustLaunch(t, bg, context.Background(), "boom", time.Minute, func(context.Context) { panic("store exploded") })
+	bg.Wait()
+
+	if got := bg.Panicked(); got != 1 {
+		t.Errorf("Panicked() = %d, want 1", got)
+	}
+	mustLaunch(t, bg, context.Background(), "after", time.Minute, func(context.Context) {})
+	bg.Wait()
+	if got := bg.Panicked(); got != 1 {
+		t.Errorf("Panicked() = %d after a clean task, want still 1", got)
+	}
+}
+
 func TestDrain_IsFalseWhileATaskRunsPastTheDeadline(t *testing.T) {
 	bg := newTracker(t, 2)
 	release := make(chan struct{})
