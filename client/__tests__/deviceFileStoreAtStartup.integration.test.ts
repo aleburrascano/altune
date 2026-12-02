@@ -1,5 +1,3 @@
-jest.unmock('@shared/files');
-
 const THEME_URI = 'file:///document/preferences/theme.json';
 
 type FsDouble = {
@@ -16,7 +14,7 @@ function freshApp<T>(start: (fs: FsDouble) => T): T {
 }
 
 const storedThroughTheDefault = freshApp((fs) => {
-  require('@/mobile/installDeviceFileStore');
+  require('@/mobile/wiring/installDeviceFileStore');
   const { defaultFileStore } = require('@shared/files');
   const dir = defaultFileStore.openDirectory('preferences');
   dir.create();

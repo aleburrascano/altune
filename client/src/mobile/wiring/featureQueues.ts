@@ -1,5 +1,5 @@
-import { detailQueue } from '@/mobile/wiring/bridges/detailToQueue';
-import { libraryQueue } from '@/mobile/wiring/bridges/libraryToQueue';
+import { detailQueue } from '@/mobile/bridges/detailToQueue';
+import { libraryQueue } from '@/mobile/bridges/libraryToQueue';
 import type { FeatureQueues } from '@/mobile/wiring/FeaturePorts';
 
 export const featureQueues: FeatureQueues = {

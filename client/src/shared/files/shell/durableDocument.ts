@@ -1,4 +1,4 @@
-import type { StoredDirectory, StoredFile } from '@shared/files/shell/fileStore';
+import type { StoredDirectory, StoredFile } from '@shared/files/ports/fileStore';
 import { warn } from '@shared/log';
 
 type DocumentValue =

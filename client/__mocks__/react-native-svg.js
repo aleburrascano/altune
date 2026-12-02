@@ -1,0 +1,28 @@
+const { nativeViewStub } = require('../jest/doubles/nativeViewStub.js');
+
+module.exports = nativeViewStub([
+  'Svg',
+  'Circle',
+  'Ellipse',
+  'G',
+  'Text',
+  'TSpan',
+  'TextPath',
+  'Path',
+  'Polygon',
+  'Polyline',
+  'Line',
+  'Rect',
+  'Use',
+  'Image',
+  'Symbol',
+  'Defs',
+  'LinearGradient',
+  'RadialGradient',
+  'Stop',
+  'ClipPath',
+  'Pattern',
+  'Mask',
+  'Marker',
+  'ForeignObject',
+]);

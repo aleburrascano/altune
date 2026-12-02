@@ -15,4 +15,7 @@ if (testRoots.length === 0) {
   );
 }
 
-module.exports = { ...project, roots: testRoots.map((root) => `<rootDir>/${root}`) };
+module.exports = {
+  ...project,
+  roots: ['<rootDir>/__mocks__', ...testRoots.map((root) => `<rootDir>/${root}`)],
+};

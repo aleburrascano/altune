@@ -1,6 +1,6 @@
-import { detailPlayer } from '@/mobile/wiring/bridges/detailToPlayer';
-import { discoveryPlayer } from '@/mobile/wiring/bridges/discoveryToPlayer';
-import { libraryPlayer } from '@/mobile/wiring/bridges/libraryToPlayer';
+import { detailPlayer } from '@/mobile/bridges/detailToPlayer';
+import { discoveryPlayer } from '@/mobile/bridges/discoveryToPlayer';
+import { libraryPlayer } from '@/mobile/bridges/libraryToPlayer';
 import type { FeaturePlayers } from '@/mobile/wiring/FeaturePorts';
 
 export const featurePlayers: FeaturePlayers = {

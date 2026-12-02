@@ -10,7 +10,7 @@ import { readPinnedOwner } from '@testing/fakes/offline/pinnedOwner';
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import { noEventEffects } from '@testing/fakes/events/noEventEffects';
-import { eventEffects } from '@/mobile/wiring/bridges/eventsToOffline';
+import { eventEffects } from '@/mobile/bridges/eventsToOffline';
 import { testPlayers } from '@testing/fakes/player/testPlayers';
 import { testQueue } from '@testing/fakes/queue/testQueue';
 import { testQueues } from '@testing/fakes/queue/testQueues';

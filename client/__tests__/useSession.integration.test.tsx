@@ -9,7 +9,13 @@ import type { Session } from '@supabase/supabase-js';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { renderHook, render, act, waitFor, screen } from '@testing-library/react-native';
 
-import { installAuthClient, useSession, useSignOut } from '@shared/auth';
+import {
+  appAuthParts,
+  createAuthClient,
+  installAuthClient,
+  useSession,
+  useSignOut,
+} from '@shared/auth';
 import type { DiscoveryResult } from '@shared/catalog';
 import { asTrackId } from '@shared/catalog';
 import {
@@ -30,7 +36,6 @@ import {
   installTelemetry,
 } from '@shared/telemetry';
 import { createSearchStateStore } from '@features/discovery';
-import { appAuthParts, createAuthClient } from '@/mobile/authClient';
 import { appAuthConfig } from '@testing/appAuthConfig';
 import { scriptedAuth, type ScriptedAuth, type SignOutOutcome } from '@testing/scriptedAuth';
 import { EVENT_ROUTES } from '@testing/eventRoutes';

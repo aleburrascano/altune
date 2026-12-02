@@ -37,7 +37,7 @@ describe('mh10: the playback provider and session store each platform selects', 
 
   it.each(['ios', 'android'])('persists the native session in secure-store on %s', async (os) => {
     const { storage, secureStore } = onPlatform(os, () => ({
-      storage: require('@/mobile/authClient').appAuthParts().storage,
+      storage: require('@shared/auth').appAuthParts().storage,
       secureStore: require('expo-secure-store').__secureStore,
     }));
 

@@ -1,8 +1,8 @@
 import { onSignOut } from '@shared/session';
 import { createAcquisition } from '@features/acquisition';
-import { detailAcquisition } from '@/mobile/wiring/bridges/detailToAcquisition';
-import { acquisitionEffects } from '@/mobile/wiring/bridges/eventsToAcquisition';
-import { libraryAcquisition } from '@/mobile/wiring/bridges/libraryToAcquisition';
+import { detailAcquisition } from '@/mobile/bridges/detailToAcquisition';
+import { acquisitionEffects } from '@/mobile/bridges/eventsToAcquisition';
+import { libraryAcquisition } from '@/mobile/bridges/libraryToAcquisition';
 
 export const testAcquisition = createAcquisition({ onSignOut });
 

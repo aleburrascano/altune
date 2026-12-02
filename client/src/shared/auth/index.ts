@@ -8,8 +8,9 @@ export {
   startOAuth,
   supabase,
   updatePassword,
-} from '@shared/auth/adapters/authActions';
-export type { AuthClient } from '@shared/auth/adapters/authActions';
+} from '@shared/auth/adapters/supabase/authActions';
+export type { AuthClient } from '@shared/auth/adapters/supabase/authActions';
+export { appAuthParts, createAuthClient } from '@shared/auth/adapters/supabase/authClient';
 export { withAuthDeadline, withinAuthDeadline } from '@shared/auth/core/authDeadline';
 export { primeSignedInUser } from '@shared/auth/shell/primeSignedInUser';
 export {

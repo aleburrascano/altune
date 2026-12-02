@@ -16,6 +16,7 @@ write() { mkdir -p "$(dirname "$client/$1")" && cat >"$client/$1"; }
 
 ln -s "$real_client/node_modules" "$client/node_modules"
 cp "$real_client/jest.mutate.config.js" "$real_client/stryker.config.json" "$client/"
+write __mocks__/.gitkeep </dev/null
 printf 'node_modules\n' >"$repo/.gitignore"
 write babel.config.js <<'JS'
 module.exports = { presets: ['@babel/preset-typescript'], plugins: ['@babel/plugin-transform-modules-commonjs'] };
