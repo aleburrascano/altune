@@ -328,10 +328,7 @@ func TestUpsert_SaveBlockedOnTheErasureLockDoesNotResurrectIt(t *testing.T) {
 	}
 	inFlight := stateAt(userId, 65000, time.Now())
 
-	erasure, err := pool.Begin(ctx)
-	if err != nil {
-		t.Fatalf("begin: %v", err)
-	}
+	erasure := dbtest.TxOn(t, pool)
 	erasingRepo := persistence.NewPostgresQueueStateRepository(erasure, silentQueueStateMetrics{}, time.Now)
 	if err := erasingRepo.DeleteForUser(ctx, userId); err != nil {
 		t.Fatalf("DeleteForUser(holding the row): %v", err)
@@ -769,11 +766,7 @@ func TestUpdatePosition_DoesNotLandOnADifferentQueue(t *testing.T) {
 
 func uncommittedFullSave(t *testing.T, ctx context.Context, pool *pgxpool.Pool, state *domain.QueueState) (commit func()) {
 	t.Helper()
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		t.Fatalf("begin: %v", err)
-	}
-	t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
+	tx := dbtest.TxOn(t, pool)
 	if err := persistence.NewPostgresQueueStateRepository(tx, silentQueueStateMetrics{}, time.Now).Upsert(ctx, state); err != nil {
 		t.Fatalf("Upsert(concurrent full save): %v", err)
 	}

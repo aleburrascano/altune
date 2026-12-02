@@ -18,27 +18,36 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+type neverSentError struct{ safe bool }
+
+func (e neverSentError) Error() string     { return "request never reached the server" }
+func (e neverSentError) SafeToRetry() bool { return e.safe }
+
 func TestIsTransient_ErrorShapes(t *testing.T) {
 	cases := map[string]struct {
 		err  error
 		want bool
 	}{
-		"no error":                          {nil, false},
-		"plain failure":                     {errors.New("boom"), false},
-		"no rows":                           {pgx.ErrNoRows, false},
-		"closed transaction":                {pgx.ErrTxClosed, false},
-		"connection closed mid-read":        {fmt.Errorf("read: %w", io.EOF), true},
-		"connection cut mid-message":        {fmt.Errorf("read: %w", io.ErrUnexpectedEOF), true},
-		"socket reset":                      {&net.OpError{Op: "read", Net: "tcp", Err: syscall.ECONNRESET}, true},
-		"deadline":                          {fmt.Errorf("query: %w", context.DeadlineExceeded), true},
-		"connection already closed":         {fmt.Errorf("query: %w", pgconn.ErrConnClosed), true},
-		"caller cancelled":                  {fmt.Errorf("query: %w", context.Canceled), false},
-		"caller cancelled on a closed conn": {fmt.Errorf("%w: %w", context.Canceled, pgconn.ErrConnClosed), false},
-		"caller cancelled as the conn cut":  {fmt.Errorf("%w: %w", context.Canceled, io.EOF), false},
-		"serialization failure":             {&pgconn.PgError{Code: "40001"}, true},
-		"too many connections":              {fmt.Errorf("x: %w", &pgconn.PgError{Code: "53300"}), true},
-		"unique violation":                  {&pgconn.PgError{Code: "23505"}, false},
-		"server error beats a deadline":     {fmt.Errorf("%w: %w", &pgconn.PgError{Code: "23505"}, context.DeadlineExceeded), false},
+		"no error":                            {nil, false},
+		"plain failure":                       {errors.New("boom"), false},
+		"no rows":                             {pgx.ErrNoRows, false},
+		"closed transaction":                  {pgx.ErrTxClosed, false},
+		"connection closed mid-read":          {fmt.Errorf("read: %w", io.EOF), true},
+		"connection cut mid-message":          {fmt.Errorf("read: %w", io.ErrUnexpectedEOF), true},
+		"socket reset":                        {&net.OpError{Op: "read", Net: "tcp", Err: syscall.ECONNRESET}, true},
+		"deadline":                            {fmt.Errorf("query: %w", context.DeadlineExceeded), true},
+		"connection already closed":           {fmt.Errorf("query: %w", pgconn.ErrConnClosed), true},
+		"safe to retry alone is a caller bug": {fmt.Errorf("query: %w", neverSentError{safe: true}), false},
+		"not safe to retry":                   {fmt.Errorf("query: %w", neverSentError{safe: false}), false},
+		"safe to retry over a cut connection": {fmt.Errorf("receive: %w: %w", neverSentError{safe: true}, io.EOF), true},
+		"server error beats a safe retry":     {fmt.Errorf("%w: %w", &pgconn.PgError{Code: "23505"}, neverSentError{safe: true}), false},
+		"caller cancelled":                    {fmt.Errorf("query: %w", context.Canceled), false},
+		"caller cancelled on a closed conn":   {fmt.Errorf("%w: %w", context.Canceled, pgconn.ErrConnClosed), false},
+		"caller cancelled as the conn cut":    {fmt.Errorf("%w: %w", context.Canceled, io.EOF), false},
+		"serialization failure":               {&pgconn.PgError{Code: "40001"}, true},
+		"too many connections":                {fmt.Errorf("x: %w", &pgconn.PgError{Code: "53300"}), true},
+		"unique violation":                    {&pgconn.PgError{Code: "23505"}, false},
+		"server error beats a deadline":       {fmt.Errorf("%w: %w", &pgconn.PgError{Code: "23505"}, context.DeadlineExceeded), false},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

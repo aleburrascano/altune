@@ -43,7 +43,7 @@ func (a *MusicBrainzAdapter) ResolveArtistIdentity(ctx context.Context, name str
 			"picked_disambiguation", first.Disambiguation,
 		)
 	}
-	birthYear := parseBirthYear(first.LifeSpan.Begin)
+	birthYear := parseBirthYear(first.LifeSpan.BeginDate)
 	area := ""
 	if first.Area != nil {
 		area = first.Area.Name

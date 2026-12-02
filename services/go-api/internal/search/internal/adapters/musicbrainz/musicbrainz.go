@@ -259,7 +259,7 @@ type mbTag struct {
 }
 
 type mbLifeSpan struct {
-	Begin string `json:"begin"`
+	BeginDate string `json:"begin"`
 }
 
 type mbReleaseGroupResponse struct {

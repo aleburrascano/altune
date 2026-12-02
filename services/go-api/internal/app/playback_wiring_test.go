@@ -4,8 +4,8 @@ import (
 	"altune/go-api/internal/playback"
 	"altune/go-api/internal/playback/playbacktest"
 	"altune/go-api/internal/shared/config"
+	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/timingtest"
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -110,11 +110,7 @@ func livePlaybackMetrics(t *testing.T, h http.Handler, token string) playbacktes
 
 func holdTracksLocked(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	tx, err := pool.Begin(t.Context())
-	if err != nil {
-		t.Fatalf("begin: %v", err)
-	}
-	t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
+	tx := dbtest.TxOn(t, pool)
 	if _, err := tx.Exec(t.Context(), "LOCK TABLE tracks IN ACCESS EXCLUSIVE MODE"); err != nil {
 		t.Fatalf("lock tracks: %v", err)
 	}

@@ -480,18 +480,19 @@ func (u *PostgresUnqueuedTracks) FindUnqueued(ctx context.Context, startedBefore
 		return nil, fmt.Errorf("find pending tracks with no job: %w", err)
 	}
 	defer rows.Close()
-	var found []domain.UnqueuedTrack
-	for rows.Next() {
-		var trackID, userID uuid.UUID
-		if err := rows.Scan(&trackID, &userID); err != nil {
-			return nil, fmt.Errorf("scan pending track with no job: %w", err)
-		}
-		found = append(found, domain.UnqueuedTrack{TrackID: ids.TrackIdFromUUID(trackID), UserID: ids.NewUserId(userID)})
-	}
-	if err := rows.Err(); err != nil {
+	found, err := pgx.CollectRows(rows, scanUnqueuedTrack)
+	if err != nil {
 		return nil, fmt.Errorf("read pending tracks with no job: %w", err)
 	}
 	return found, nil
+}
+
+func scanUnqueuedTrack(row pgx.CollectableRow) (domain.UnqueuedTrack, error) {
+	var trackID, userID uuid.UUID
+	if err := row.Scan(&trackID, &userID); err != nil {
+		return domain.UnqueuedTrack{}, fmt.Errorf("scan pending track with no job: %w", err)
+	}
+	return domain.UnqueuedTrack{TrackID: ids.TrackIdFromUUID(trackID), UserID: ids.NewUserId(userID)}, nil
 }
 
 func warnNotifierCannotListen(ctx context.Context, err error) {

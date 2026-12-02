@@ -194,6 +194,10 @@ linters:
           msg: take the clock as a clock.Func parameter and read it through clock.Now at the composition root (internal/shared/clock), the one home for time
         - pattern: ^uuid\.New\w*$
           msg: take an ids.Source parameter and mint through it (internal/shared/ids), the one home for UUIDs, so tests can predict them with idstest.Sequence
+        - pattern: ^\w+(\.\w+)*\.Begin(Tx)?$
+          msg: run a transaction through database.InTx (internal/shared/database), which rolls back on error and on panic, and in a test take one from dbtest.TxOn; read internal/shared/database/README.md
+        - pattern: ^pgx\.(BeginTxFunc|BeginFunc)$
+          msg: run a transaction through database.InTx (internal/shared/database), the one home for transactions; read internal/shared/database/README.md
         - pattern: ^expvar\.(NewInt|NewFloat|NewString|NewMap|Publish)$
           msg: count through the telemetry.Registry that internal/app creates and passes in (internal/shared/telemetry), the one metrics home
     revive:
@@ -225,10 +229,13 @@ linters:
           - contextcheck
           - dupl
           - errcheck
-          - gocritic
           - revive
           - noctx
           - wrapcheck
+      - path: _test\.go
+        linters:
+          - gocritic
+        text: '^(?:[^r]|r[^u]|ruleguard: [^D])'
       - path: _test\.go
         linters:
           - forbidigo
@@ -279,6 +286,14 @@ linters:
       - linters:
           - sloglint
         text: DiscardHandler
+      - path: ^internal/shared/(database|dbtest)/
+        linters:
+          - forbidigo
+        text: 'use of `[^`]*\.?(Begin|BeginTx|BeginTxFunc|BeginFunc)`'
+      - path: ^internal/overseer/internal/adapters/history/
+        linters:
+          - forbidigo
+        text: 'use of `[^`]*\.Begin(Tx)?`'
       - path: (cmd/api/main\.go|/qualitycheck/|/librarytest/)
         linters:
           - dupl

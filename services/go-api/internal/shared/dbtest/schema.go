@@ -114,22 +114,14 @@ func dropStaleSchemas(ctx context.Context, conn *pgx.Conn) error {
 	if err != nil {
 		return fmt.Errorf("list test schemas: %w", err)
 	}
-	var stale []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			rows.Close()
-			return fmt.Errorf("scan test schema: %w", err)
-		}
-		if schemaIsStale(name, time.Now()) {
-			stale = append(stale, name)
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
+	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
 		return fmt.Errorf("list test schemas: %w", err)
 	}
-	for _, name := range stale {
+	for _, name := range names {
+		if !schemaIsStale(name, time.Now()) {
+			continue
+		}
 		if _, err := conn.Exec(ctx, "DROP SCHEMA IF EXISTS "+pgx.Identifier{name}.Sanitize()+" CASCADE"); err != nil {
 			return fmt.Errorf("drop stale schema %s: %w", name, err)
 		}
