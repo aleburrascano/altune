@@ -1,0 +1,43 @@
+name: pg
+
+services:
+  postgres:
+    build:
+      context: postgres
+    image: altune-postgres:17.6-walg3.0.10
+    container_name: altune-pg
+    restart: unless-stopped
+    stop_grace_period: 60s
+    env_file:
+      - ${PG_SECRETS_DIR:?set by deploy/ops/pg-up.sh}/pg.env
+      - ${PG_SECRETS_DIR:?set by deploy/ops/pg-up.sh}/oci.env
+    environment:
+      - WALG_S3_PREFIX=s3://altune-pg-backups/wal-g/cluster
+      - AWS_ENDPOINT=https://axcspkmwns0n.compat.objectstorage.ca-montreal-1.oci.customer-oci.com
+      - AWS_REGION=ca-montreal-1
+      - AWS_S3_FORCE_PATH_STYLE=true
+      - WALG_S3_ENABLE_VERSIONING=disabled
+      - WALG_COMPRESSION_METHOD=zstd
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    mem_limit: 512m
+    cpus: 0.5
+    networks:
+      altune-pg:
+        ipv4_address: 172.30.0.2
+    healthcheck:
+      test: ["CMD", "pg_isready", "-q", "-U", "postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+networks:
+  altune-pg:
+    name: altune-pg
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  pgdata:

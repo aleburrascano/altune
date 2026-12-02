@@ -1,0 +1,68 @@
+IMAGE=altune-postgres:test
+FAILURES=${FAILURES:-0}
+
+build_image() {
+    docker build -q -t "$IMAGE" "$HERE/deploy/postgres" >/dev/null ||
+        { printf 'FAIL: the cluster image did not build\n'; exit 1; }
+}
+
+start_cluster() {
+    local name=$1 store=$2 attempt
+    mkdir -p "$store"
+    chmod 777 "$store"
+    docker run -d --label altune-ci=1 --name "$name" -m 512m -e POSTGRES_PASSWORD=pw \
+        -e WALG_FILE_PREFIX=/store -e WALG_COMPRESSION_METHOD=zstd \
+        --health-cmd 'pg_isready -q -h 127.0.0.1 -U postgres' --health-interval 1s \
+        -v "$store:/store" "$IMAGE" >/dev/null || exit 1
+    for attempt in $(seq 1 120); do
+        [ "$(docker inspect -f '{{.State.Health.Status}}' "$name")" = healthy ] && return 0
+        sleep 0.5
+    done
+    printf 'FAIL: %s never became ready\n' "$name"
+    exit 1
+}
+
+remove_cluster() {
+    docker rm -fv "$1" >/dev/null 2>&1
+    [ ! -d "$2/store" ] || docker run --rm -v "$2/store:/store" "$IMAGE" sh -c 'rm -rf /store/*' >/dev/null 2>&1
+    rm -rf "$2"
+}
+
+sql() {
+    docker exec -i "$CLUSTER" psql -X -q -At -v ON_ERROR_STOP=1 -U postgres "$@"
+}
+
+seed_tier_database() {
+    sql -c "CREATE DATABASE altune_staging"
+    sql -d altune_staging <<'SQL'
+CREATE SCHEMA auth;
+CREATE TABLE auth.users (id uuid PRIMARY KEY, email text);
+CREATE TABLE public.tracks (id serial PRIMARY KEY, title text);
+CREATE TABLE public.playlists (id serial PRIMARY KEY, name text);
+INSERT INTO auth.users VALUES ('11111111-1111-1111-1111-111111111111', 'a@example.com');
+INSERT INTO public.tracks (title) SELECT 'track ' || g FROM generate_series(1, 250) g;
+INSERT INTO public.playlists (name) SELECT 'list ' || g FROM generate_series(1, 7) g;
+SQL
+}
+
+check() {
+    local label=$1 want=$2 got=$3
+    if [ "$got" != "$want" ]; then
+        printf 'FAIL: %s\n      want [%s], got [%s]\n' "$label" "$want" "$got"
+        FAILURES=$((FAILURES + 1))
+    fi
+}
+
+check_out() {
+    grep -qF -- "$2" "$WORK/out" || {
+        printf 'FAIL: %s\n      expected output to mention [%s]; output:\n' "$1" "$2"
+        sed 's/^/        /' "$WORK/out"
+        FAILURES=$((FAILURES + 1))
+    }
+}
+
+run_tool() {
+    local script=$1
+    shift
+    (cd "$HERE" && PG_CONTAINER="$CLUSTER" bash "deploy/ops/$script" "$@") >"$WORK/out" 2>&1
+}

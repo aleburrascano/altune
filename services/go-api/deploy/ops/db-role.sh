@@ -21,6 +21,12 @@ APP_ENV_FILE=".env.$TIER"
 MIGRATE_ENV_FILE=".env.migrate.$TIER"
 BACKUP_GLOB="$APP_ENV_FILE.bak-approle-*"
 
+if [ -f "$MIGRATE_ENV_FILE" ]; then
+    configured_role=$(ENV_FILE=$MIGRATE_ENV_FILE read_env_var APP_ROLE || true)
+    APP_ROLE=${configured_role:-$APP_ROLE}
+fi
+[[ $APP_ROLE =~ ^[a-z_][a-z0-9_]*$ ]] || { echo "db-role.sh: bad APP_ROLE '$APP_ROLE'" >&2; exit 2; }
+
 url_user() {
     local rest=${1#*://}
     printf '%s' "${rest%%[:@]*}"
@@ -90,7 +96,7 @@ do_create() {
     else
         create_role
     fi
-    migrator_psql -f "$GRANTS_FILE" >/dev/null
+    sed "s/\\<altune_app\\>/$APP_ROLE/g" "$GRANTS_FILE" | migrator_psql >/dev/null
     log "applied $GRANTS_FILE (idempotent); the deploy applies it again when it records the migration"
 }
 
@@ -212,13 +218,13 @@ do_check() {
     expect_value "the app role bypasses row level security" t \
         "$(migrator_psql -c "SELECT rolbypassrls FROM pg_roles WHERE rolname = '$APP_ROLE'")"
     expect_value "no web role or service role can write through any view in public" 0 \
-        "$(migrator_psql -c "SELECT count(*) FROM pg_class c, unnest(ARRAY['anon', 'authenticated', 'service_role']) w WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'v' AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = w) AND (has_table_privilege(w, c.oid, 'INSERT') OR has_table_privilege(w, c.oid, 'UPDATE') OR has_table_privilege(w, c.oid, 'DELETE'))")"
+        "$(migrator_psql -c "SELECT count(*) FROM pg_class c, (SELECT rolname AS w FROM pg_roles WHERE rolname IN ('anon', 'authenticated', 'service_role')) r WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'v' AND (has_table_privilege(w, c.oid, 'INSERT') OR has_table_privilege(w, c.oid, 'UPDATE') OR has_table_privilege(w, c.oid, 'DELETE'))")"
     expect_value "the app role has no superuser, createrole, createdb" "f|f|f" \
         "$(migrator_psql -c "SELECT rolsuper, rolcreaterole, rolcreatedb FROM pg_roles WHERE rolname = '$APP_ROLE'")"
     expect_value "the app role owns no table, sequence or function" 0 \
         "$(migrator_psql -c "SELECT (SELECT count(*) FROM pg_class WHERE relowner = r.oid) + (SELECT count(*) FROM pg_proc WHERE proowner = r.oid) FROM pg_roles r WHERE r.rolname = '$APP_ROLE'")"
     expect_value "anon and authenticated hold no table or sequence privilege in public" 0 \
-        "$(migrator_psql -c "SELECT count(*) FROM pg_class c, unnest(ARRAY['anon', 'authenticated']) w WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'v', 'S') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = w) AND (CASE c.relkind WHEN 'S' THEN has_sequence_privilege(w, c.oid, 'USAGE, SELECT, UPDATE') ELSE has_any_column_privilege(w, c.oid, 'SELECT, INSERT, UPDATE, REFERENCES') OR has_table_privilege(w, c.oid, 'DELETE, TRUNCATE, TRIGGER') END)")"
+        "$(migrator_psql -c "SELECT count(*) FROM pg_class c, (SELECT rolname AS w FROM pg_roles WHERE rolname IN ('anon', 'authenticated')) r WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'v', 'S') AND (CASE c.relkind WHEN 'S' THEN has_sequence_privilege(w, c.oid, 'USAGE, SELECT, UPDATE') ELSE has_any_column_privilege(w, c.oid, 'SELECT, INSERT, UPDATE, REFERENCES') OR has_table_privilege(w, c.oid, 'DELETE, TRUNCATE, TRIGGER') END)")"
     expect_value "row level security is on for every public table" 0 \
         "$(migrator_psql -c "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND NOT rowsecurity")"
     [ "$FAILED" = 0 ] || { log "FAILED: db role check on $TIER"; exit 1; }

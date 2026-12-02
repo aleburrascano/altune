@@ -1,6 +1,6 @@
 # Staging
 
-Staging is its own Compose project (`staging`, `deploy/compose.staging.yml`) on the prod VM, with no host ports and CPU and memory caps so it can't starve prod. It reaches the world through a second site block on the prod Caddy, with its own upstream file (`deploy/caddy/staging-upstream.conf`), so prod's flips never touch it. It uses a separate Supabase project, so it has its own users and refresh-token chain.
+Staging is its own Compose project (`staging`, `deploy/compose.staging.yml`) on the prod VM, with no host ports and CPU and memory caps so it can't starve prod. It reaches the world through a second site block on the prod Caddy, with its own upstream file (`deploy/caddy/staging-upstream.conf`), so prod's flips never touch it. Its sign-in is still a separate Supabase project (own users and refresh-token chain), but its database is the in-house Postgres `altune-pg` (see SKILL.md, "In-house Postgres"). `staging-sync.sh` and every other tool reach it through `.env.migrate.staging` and `.env.staging` and need nothing else.
 
 ## A fresh staging Supabase project
 
@@ -61,5 +61,7 @@ services/supabase/supabase-auth.sh apply staging
 The nightly job runs `diff` for both tiers after the sync and goes red on drift or a `NEW KEY` (a live setting the JSON doesn't name). Add the key to the JSON, or to `$ignore` in `base.json`, to turn it green.
 
 ## Rollback
+
+To point staging's database back at Supabase, use `pg-move.sh rollback staging` (SKILL.md, "In-house Postgres"); the Supabase staging project is only ever read by the move, so it is as it was.
 
 Rolling staging back alone to a script version that still runs the staging-to-prod copy step turns the sync red with "unknown command". No data is lost.

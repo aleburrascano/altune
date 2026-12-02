@@ -14,6 +14,7 @@ setup_case() {
     local stub_green_healthy=${STUB_GREEN_HEALTHY:-yes} stub_green_stops=${STUB_GREEN_STOPS:-yes}
     local stub_running_blue_healthy=${STUB_RUNNING_BLUE_HEALTHY:-yes}
     local stub_tag_fails=${STUB_TAG_FAILS:-no} stub_signal=${STUB_SIGNAL_DURING_DRILL:-}
+    local stub_pg_network=${STUB_PG_NETWORK:-yes}
     WORK=$(mktemp -d -p "$parent")
     mkdir -p "$WORK/bin" "$WORK/api/deploy" "$WORK/api/migrations"
     cp "$HERE/prod_host.sh" "$HERE/staging.sh" "$HERE/compose.staging.yml" "$WORK/api/deploy/"
@@ -74,6 +75,7 @@ echo "docker \$*" >> "$WORK/actions.log"
 case "\$1 \$2" in
     "image inspect") grep -qxF "\$3" "$WORK/images"; exit ;;
     "tag "*) printf '%s\n' "\$3" >> "$WORK/images" ;;
+    "network inspect") exit $([ "$stub_pg_network" = yes ] && echo 0 || echo 1) ;;
     "exec altune-staging-go-api-green") exit $([ "$stub_green_healthy" = yes ] && echo 0 || echo 1) ;;
     "exec altune-staging-go-api-blue") exit $([ "$stub_running_blue_healthy" = yes ] && echo 0 || echo 1) ;;
 esac
@@ -99,7 +101,7 @@ EOF
     unset STUB_TRACKS STUB_HEALTHY
     unset STUB_IMAGES STUB_GREEN_HEALTHY STUB_GREEN_STOPS
     unset STUB_RUNNING_BLUE_HEALTHY
-    unset STUB_TAG_FAILS STUB_SIGNAL_DURING_DRILL STUB_MIGRATE_ENV
+    unset STUB_TAG_FAILS STUB_SIGNAL_DURING_DRILL STUB_MIGRATE_ENV STUB_PG_NETWORK
 }
 
 fail() {
@@ -172,6 +174,14 @@ STUB_MIGRATE_ENV=no STUB_TRACKS=f setup_case "$FULL_ENV"
 expect_rc 1
 expect_out ".env.migrate.staging not found"
 grep -q . "$WORK/applies.log" && fail "applied a migration without the migrator URL"
+expect_no_action "up"
+
+CASE="a missing in-house Postgres network fails before any migration or build"
+STUB_PG_NETWORK=no STUB_TRACKS=f setup_case "$FULL_ENV"
+expect_rc 1
+expect_out "docker network altune-pg is missing"
+expect_out "pg-up.sh staging"
+grep -q . "$WORK/applies.log" && fail "applied a migration without the Postgres network"
 expect_no_action "up"
 
 CASE="no staging health URL fails before migrations or any build"

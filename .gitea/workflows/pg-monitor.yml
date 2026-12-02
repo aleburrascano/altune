@@ -1,0 +1,24 @@
+name: pg-monitor
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: pg-monitor
+  cancel-in-progress: false
+
+env:
+  VM: ubuntu@altune.duckdns.org
+  VM_KEY: /home/ubuntu/.ssh/altune-prod.key
+
+jobs:
+  monitor:
+    runs-on: host
+    timeout-minutes: 15
+    steps:
+      - name: disk, WAL archive lag, backup age
+        run: |
+          ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 "$VM" \
+            "flock -w 600 ~/.altune-staging.lock bash ~/altune/services/go-api/deploy/ops/pg-monitor.sh check staging"
