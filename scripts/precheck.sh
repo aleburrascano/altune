@@ -3,15 +3,19 @@ set -uo pipefail
 
 stage=push
 full=0
+fast=0
+usage="usage: precheck.sh [--lint] [--full] [--fast] [BASE_REF]"
 while [ $# -gt 0 ]; do
   case "$1" in
     --lint) stage=commit; shift ;;
     --full) full=1; shift ;;
-    -*) echo "usage: precheck.sh [--lint] [--full] [BASE_REF]" >&2; exit 2 ;;
+    --fast) full=1; fast=1; shift ;;
+    -*) echo "$usage" >&2; exit 2 ;;
     *) break ;;
   esac
 done
-[ $# -le 1 ] || { echo "usage: precheck.sh [--lint] [--full] [BASE_REF]" >&2; exit 2; }
+[ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
+[ $fast = 0 ] || [ $stage = push ] || { echo "precheck: --fast and --lint are different stages; pick one" >&2; exit 2; }
 lint_only=0
 [ $stage = commit ] && lint_only=1
 
@@ -40,7 +44,7 @@ if [ $stage = push ] && [ "${PRECHECK_NO_CACHE:-}" != 1 ] && [ -z "$(git status 
       jq --version 2>/dev/null
       shellcheck --version 2>/dev/null
       date -u +%Y-%m-%d
-      echo "integration=${INTEGRATION:-} client_mutate_elsewhere=${CLIENT_MUTATE_RUNS_ELSEWHERE:-} full=$full"
+      echo "integration=${INTEGRATION:-} client_mutate_elsewhere=${CLIENT_MUTATE_RUNS_ELSEWHERE:-} full=$full fast=$fast"
     } | sha256sum | cut -d' ' -f1
   )
   if [ -f "$result_dir/$result_key" ]; then
@@ -230,6 +234,10 @@ go_test_failures() {
   fi
 }
 
+ci_test_check() {
+  [ $fast = 1 ] || test_check "$@"
+}
+
 go_test_check() {
   [ $lint_only = 1 ] || run_check go_test_failures "$@"
 }
@@ -296,7 +304,7 @@ jest_failures() {
 }
 
 jest_check() {
-  [ $lint_only = 1 ] && return 0
+  [ $lint_only = 1 ] || [ $fast = 1 ] && return 0
   local name=$1 dir=$2; shift 2
   run_check jest_failures "$name" "$dir" "${heavy[@]}" timeout --kill-after=30 "$jest_limit" "$@"
 }
@@ -501,7 +509,7 @@ fi
 if [ -n "$script_tests" ] && [ $lint_only = 0 ] && ! link_deps .; then
   echo "SKIP  repo script self-tests: no root node_modules here or in $main_tree"; missing=1
 elif [ -n "$script_tests" ]; then
-  test_check "repo script self-tests" . bash -c 'for t in "$@"; do [ -f "$t" ] || continue; bash "$t" || exit 1; done' _ $script_tests
+  ci_test_check "repo script self-tests" . bash -c 'for t in "$@"; do [ -f "$t" ] || continue; bash "$t" || exit 1; done' _ $script_tests
 fi
 
 if touches '^(services/go-api/deploy/|services/go-api/scripts/migration-safety\.sh$|client/deploy/|scripts/ci/test-backend-shellcheck\.sh$)' && need shellcheck "go-api deploy shellcheck"; then
@@ -543,7 +551,7 @@ if touches '^apps/dashboard/'; then
     if link_deps $m; then
       check "dashboard typecheck" $m "${heavy[@]}" npm run --silent typecheck
       check "dashboard lint" $m "${heavy[@]}" npm run --silent lint
-      test_check "dashboard test" $m "${heavy[@]}" npm run --silent test
+      ci_test_check "dashboard test" $m "${heavy[@]}" npm run --silent test
       check "dashboard build and bundle budget" $m "${heavy[@]}" sh -c 'out=$(mktemp -d) && npx tsc --noEmit && npx vite build --outDir "$out" --emptyOutDir >/dev/null && node scripts/size.mjs "$out"; rc=$?; rm -rf "$out"; exit $rc'
     else
       echo "SKIP  dashboard: no node_modules here or in $main_tree"; missing=1
@@ -568,24 +576,24 @@ if touches '^client/'; then
       [ -n "$linted" ] && check "mobile lint (pending files, no type info)" $m env ESLINT_WITHOUT_TYPES=1 npx eslint $linted
       check "mobile mechanical style (pending lines, no type info)" $m env ESLINT_WITHOUT_TYPES=1 node scripts/lint-changed-lines.mjs "$base"
     else
-      check "mobile typecheck" $m "${heavy[@]}" npx tsc --noEmit
-      [ -n "$linted" ] && check "mobile lint (changed files)" $m "${heavy[@]}" npx eslint $linted
+      par check "mobile typecheck" $m "${heavy[@]}" npx tsc --noEmit
+      [ -n "$linted" ] && par check "mobile lint (changed files)" $m "${heavy[@]}" npx eslint $linted
       check "mobile mechanical style (changed lines)" $m node scripts/lint-changed-lines.mjs "$base"
     fi
     check "mobile prettier (changed files)" $m node scripts/prettier-changed.mjs "$base"
-    test_check "mobile script and rule tests" $m bash -c 'files=$(git ls-files "scripts/__tests__/*.test.mjs" "eslint/rules/__tests__/*.test.js"); [ -z "$files" ] || node --test $files'
-    touches '^client/eslint' && test_check "mobile eslint config tests" $m "${heavy[@]}" node --test eslint.config.test.js
-    touches '^client/jest\.config' && test_check "mobile jest config tests" $m "${heavy[@]}" node --test jest.config.test.js
+    ci_test_check "mobile script and rule tests" $m bash -c 'files=$(git ls-files "scripts/__tests__/*.test.mjs" "eslint/rules/__tests__/*.test.js"); [ -z "$files" ] || node --test $files'
+    touches '^client/eslint' && ci_test_check "mobile eslint config tests" $m "${heavy[@]}" node --test eslint.config.test.js
+    touches '^client/jest\.config' && ci_test_check "mobile jest config tests" $m "${heavy[@]}" node --test jest.config.test.js
     jest_check "mobile doctor config test (reads the whole client tree)" $m npx jest --ci --forceExit --watchman=false --testTimeout=30000 --cacheDirectory "$jest_cache" __tests__/doctor.config.test.ts
     [ -n "$src" ] && jest_check "mobile tests (related)" $m npx jest --ci --passWithNoTests --forceExit --watchman=false --testTimeout=30000 --cacheDirectory "$jest_cache" --findRelatedTests $src
     test_check "mobile fallow" $m npm run --silent fallow
     test_check "mobile boundaries and duplication (changed files)" $m "${heavy[@]}" node scripts/fallow-changed.mjs "$base"
-    if [ -n "$src" ] && [ "${CLIENT_MUTATE_RUNS_ELSEWHERE:-}" = 1 ]; then
+    if [ -n "$src" ] && { [ "${CLIENT_MUTATE_RUNS_ELSEWHERE:-}" = 1 ] || [ $fast = 1 ]; }; then
       echo "SKIP  mobile mutation (changed lines): the mobile-mutation CI job runs it"
     elif [ -n "$src" ] && need jq "mobile mutation"; then
       test_check "mobile mutation (changed lines)" . "${heavy[@]}" bash scripts/ci/client-mutate.sh "$base"
     fi
-    test_check "mobile react-doctor" $m npm run --silent react-doctor
+    ci_test_check "mobile react-doctor" $m "${heavy[@]}" npm run --silent react-doctor
   elif [ -n "$(command -v npx)" ]; then
     echo "SKIP  mobile: no node_modules here or in $main_tree"; missing=1
   fi
@@ -607,12 +615,12 @@ if touches '(_test\.go|\.(test|spec)\.[cm]?[jt]sx?)$|^scripts/test-home' && need
   fi
 fi
 
-if [ "$full" = 1 ] && [ $stage != commit ] && need node "test-home whole tree"; then
+if [ "$full" = 1 ] && [ $fast = 0 ] && [ $stage != commit ] && need node "test-home whole tree"; then
   check "go-api test files live with their unit (whole tree)" . bash scripts/test-home-tree.sh services/go-api
 fi
 
 if touches '^scripts/(__tests__/)?precheck(\.test)?\.sh$'; then
-  test_check "precheck self-tests" . bash scripts/__tests__/precheck.test.sh
+  ci_test_check "precheck self-tests" . bash scripts/__tests__/precheck.test.sh
 fi
 
 workflow_files='^(\.github|\.gitea)/|^scripts/(ci/|gate-parity\.mjs|precheck\.sh$)'
@@ -637,14 +645,16 @@ fi
 par_wait
 finished=1
 if [ $failed = 1 ]; then
-  echo "precheck: red. Fix the FAIL lines, then rerun: bash scripts/precheck.sh $([ $full = 1 ] && echo '--full ')$base_ref"
+  echo "precheck: red. Fix the FAIL lines, then rerun: bash scripts/precheck.sh $([ $fast = 1 ] && echo '--fast ' || { [ $full = 1 ] && echo '--full '; })$base_ref"
   printf '%s\n' "${fail_summaries[@]}"
   exit 1
 fi
 [ $missing = 1 ] && { echo "precheck: incomplete, see SKIP lines"; exit 3; }
 [ $lint_only = 1 ] && { echo "precheck: lint green, tests left to CI"; exit 0; }
+fast_note=
+[ $fast = 1 ] && fast_note=" (fast: test suites left to CI)"
 if [ -n "$result_key" ]; then
   { mkdir -p "$result_dir" && date -u +"green at %Y-%m-%dT%H:%M:%SZ" >"$result_dir/$result_key"; } \
     || echo "precheck: could not record this green run in $result_dir, so the next push will rerun it"
 fi
-echo "precheck: green"
+echo "precheck: green$fast_note"

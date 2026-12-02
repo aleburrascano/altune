@@ -75,7 +75,7 @@ run_git_hook() {
 
 run_git_hook
 [ "$RC" = 0 ] || fail "a branch that already holds main passes (exit $RC)"
-grep -qF "precheck in $G args --full gitea/main main-file no" "$WORK/calls.log" || fail "a branch that holds main is checked in place, against main: $(cat "$WORK/calls.log")"
+grep -qF "precheck in $G args --fast gitea/main main-file no" "$WORK/calls.log" || fail "a branch that holds main is checked in place, against main: $(cat "$WORK/calls.log")"
 
 git -C "$G" checkout -q main
 printf 'new\n' >"$G/from-main.txt"
@@ -84,7 +84,7 @@ git -C "$G" update-ref refs/remotes/gitea/main HEAD
 git -C "$G" checkout -q feature
 run_git_hook
 [ "$RC" = 0 ] || fail "a branch behind main that merges cleanly passes (exit $RC): $(cat "$WORK/out.log")"
-grep -qE "precheck in $WORK/cache/altune/prepush-merge/[0-9]+ args --full gitea/main main-file yes" "$WORK/calls.log" || fail "a branch behind main is checked as merged with main, the tree CI checks, in a cache directory: $(cat "$WORK/calls.log")"
+grep -qE "precheck in $WORK/cache/altune/prepush-merge/[0-9]+ args --fast gitea/main main-file yes" "$WORK/calls.log" || fail "a branch behind main is checked as merged with main, the tree CI checks, in a cache directory: $(cat "$WORK/calls.log")"
 case $(cat "$WORK/calls.log") in */.git/*) fail "the merge check must not run under a .git folder, which jest ignores: $(cat "$WORK/calls.log")" ;; esac
 grep -qF "the merge result" "$WORK/out.log" || fail "the hook must say it checks the merge result: $(cat "$WORK/out.log")"
 [ "$(git -C "$G" rev-parse HEAD)" = "$(git -C "$G" rev-parse feature)" ] || fail "checking the merge result must not move the branch"
