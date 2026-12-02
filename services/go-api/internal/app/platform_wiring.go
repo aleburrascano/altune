@@ -26,17 +26,16 @@ import (
 )
 
 func newAuthVerifier(ctx context.Context, cfg *config.Config, metrics *telemetry.Registry) (*auth.SupabaseJWTVerifier, error) {
-	r0, err := auth.New(
-		ctx,
-		cfg.SupabaseJWTJWKSURL,
-		cfg.SupabaseProjectURL,
-		cfg.SupabaseJWTAud,
-		clock.Now,
-		random.Real,
-		auth.NewAuthMetrics(metrics),
-		auth.NoopTokenRevoker(),
-		auth.DefaultJWKSSchedule(),
-	)
+	r0, err := auth.New(ctx, auth.Deps{
+		JWKSURL:    cfg.SupabaseJWTJWKSURL,
+		ProjectURL: cfg.SupabaseProjectURL,
+		Audience:   cfg.SupabaseJWTAud,
+		Now:        clock.Now,
+		Jitter:     random.Real,
+		Metrics:    auth.NewAuthMetrics(metrics),
+		Revoker:    auth.NoopTokenRevoker(),
+		Schedule:   auth.DefaultJWKSSchedule(),
+	})
 	if err != nil {
 		return r0, fmt.Errorf("call failed: %w", err)
 	}
@@ -115,6 +114,8 @@ func (a *application) wireObserve(ctx context.Context, r *chi.Mux, verifier auth
 		return err
 	}
 	deps := monitoring.Deps{
+		Now:         clock.Now,
+		NewTicker:   clock.NewTicker,
 		Health:      a.dependencyHealth,
 		Logs:        a.logRing,
 		Events:      a.eventFeed,
@@ -124,7 +125,7 @@ func (a *application) wireObserve(ctx context.Context, r *chi.Mux, verifier auth
 		Discography: monitoringfromsearch.NewDiscographyQualityReader(search.NewPostgresEventStore(a.pool, clock.Now)),
 		Shutdown:    a.lifecycleDone,
 	}
-	mountObserve(r, verifier, a.metrics, a.cfg.OverseerPrincipalID, monitoring.New(clock.Now, clock.NewTicker, deps))
+	mountObserve(r, verifier, a.metrics, a.cfg.OverseerPrincipalID, monitoring.New(deps))
 	return nil
 }
 

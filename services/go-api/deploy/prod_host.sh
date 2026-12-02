@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 set -euo pipefail
 
 COMPOSE_FILE=deploy/compose.prod.yml

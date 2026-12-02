@@ -512,7 +512,7 @@ elif [ -n "$script_tests" ]; then
   ci_test_check "repo script self-tests" . bash -c 'for t in "$@"; do [ -f "$t" ] || continue; bash "$t" || exit 1; done' _ $script_tests
 fi
 
-if touches '^(services/go-api/deploy/|services/go-api/scripts/migration-safety\.sh$|client/deploy/|scripts/ci/test-backend-shellcheck\.sh$)' && need shellcheck "go-api deploy shellcheck"; then
+if touches '^(services/go-api/deploy/|services/go-api/scripts/migration-safety\.sh$|client/deploy/|scripts/duckdns$|scripts/ci/test-backend-shellcheck\.sh$)' && need shellcheck "go-api deploy shellcheck"; then
   check "go-api deploy shellcheck" services/go-api bash "$root/scripts/ci/test-backend-shellcheck.sh"
 fi
 

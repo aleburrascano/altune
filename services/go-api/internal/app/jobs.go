@@ -100,7 +100,14 @@ type jobElection interface {
 }
 
 func newJobElection(locks leader.LockStore) (*leader.Election, error) {
-	r0, err := leader.New(locks, backgroundLockKey, backgroundLockInterval, clock.Now, clock.NewTimer, clock.NewTicker)
+	r0, err := leader.New(leader.Deps{
+		Locks:     locks,
+		Key:       backgroundLockKey,
+		Interval:  backgroundLockInterval,
+		Now:       clock.Now,
+		NewTimer:  clock.NewTimer,
+		NewTicker: clock.NewTicker,
+	})
 	if err != nil {
 		return r0, fmt.Errorf("new election: %w", err)
 	}

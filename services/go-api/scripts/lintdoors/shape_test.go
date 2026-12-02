@@ -97,6 +97,18 @@ func TestShapeRefusesWhatTheTemplateForbids(t *testing.T) {
 			},
 			"declares no func New",
 		},
+		"rule 2: New with loose arguments": {
+			sectionDoor, func(t *testing.T, dir string) {
+				writeFile(t, dir, "internal/lib/lib.go", "package lib\n\nfunc New(key int64, name string) {}\n")
+			},
+			"must take one Deps value",
+		},
+		"rule 2: New with a context that is not first": {
+			sectionDoor, func(t *testing.T, dir string) {
+				writeFile(t, dir, "internal/lib/lib.go", "package lib\n\nimport \"context\"\n\ntype Deps struct{}\n\nfunc New(d Deps, ctx context.Context) {}\n")
+			},
+			"must take one Deps value",
+		},
 		"rule 5: the service imports an adapter": {
 			sectionCore, func(t *testing.T, dir string) {
 				writeFile(t, dir, "internal/lib/internal/service/wired.go", "package service\n\nimport _ \"example/api/internal/lib/internal/adapters/memory\"\n")

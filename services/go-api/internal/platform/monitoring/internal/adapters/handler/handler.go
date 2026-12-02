@@ -13,6 +13,8 @@ type LiveMetrics map[string]any
 type LiveMetricsSource func() LiveMetrics
 
 type Deps struct {
+	Now         clock.Func
+	NewTicker   clock.TickerFunc
 	Health      HealthProbe
 	Logs        *logging.RingBuffer
 	Events      *service.EventFeed
@@ -32,11 +34,11 @@ type Handler struct {
 	streams      StreamBounds
 }
 
-func NewObserveHandler(now clock.Func, newTicker clock.TickerFunc, d Deps) *Handler {
-	if now == nil {
+func NewObserveHandler(d Deps) *Handler {
+	if d.Now == nil {
 		panic("handler.NewObserveHandler: a nil clock")
 	}
-	if newTicker == nil {
+	if d.NewTicker == nil {
 		panic("handler.NewObserveHandler: a nil ticker")
 	}
 	defaults := DefaultStreamBounds()
@@ -45,7 +47,7 @@ func NewObserveHandler(now clock.Func, newTicker clock.TickerFunc, d Deps) *Hand
 		Heartbeat:   positiveOr(d.Streams.Heartbeat, defaults.Heartbeat),
 		MaxLifetime: positiveOr(d.Streams.MaxLifetime, defaults.MaxLifetime),
 	}
-	return &Handler{now: now, newTicker: newTicker, deps: d, probeTimeout: defaultProbeTimeout, streams: streams}
+	return &Handler{now: d.Now, newTicker: d.NewTicker, deps: d, probeTimeout: defaultProbeTimeout, streams: streams}
 }
 
 func positiveOr(d, fallback time.Duration) time.Duration {

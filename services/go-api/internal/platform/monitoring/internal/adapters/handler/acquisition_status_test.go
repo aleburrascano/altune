@@ -3,7 +3,6 @@ package handler_test
 import (
 	"altune/go-api/internal/platform/monitoring/internal/adapters/handler"
 	"altune/go-api/internal/platform/monitoring/internal/ports"
-	"altune/go-api/internal/shared/clock"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -26,7 +25,7 @@ func (s *stubAcquisitionReader) Status(_ context.Context) ports.DownloadStatusRe
 func serveAcquisition(t *testing.T, reader ports.AcquisitionReader) map[string]json.RawMessage {
 	t.Helper()
 	r := chi.NewRouter()
-	handler.NewObserveHandler(clock.Now, clock.NewTicker, handler.Deps{Acquisition: reader}).Register(r)
+	observe(handler.Deps{Acquisition: reader}).Register(r)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/acquisition", nil))
 	if rec.Code != http.StatusOK {

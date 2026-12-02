@@ -61,11 +61,11 @@ func newStreamFixture(t *testing.T) streamFixture {
 }
 
 func streamRouter(deps handler.Deps, middlewares ...func(http.Handler) http.Handler) *chi.Mux {
-	return routerFor(handler.NewObserveHandler(clock.Now, clock.NewTicker, deps), middlewares...)
+	return routerFor(observe(deps), middlewares...)
 }
 
 func boundedRouter(deps handler.Deps, bounds handler.StreamBounds, middlewares ...func(http.Handler) http.Handler) *chi.Mux {
-	return routerFor(handler.NewObserveHandler(clock.Now, clock.NewTicker, withStreams(deps, bounds)), middlewares...)
+	return routerFor(observe(withStreams(deps, bounds)), middlewares...)
 }
 
 func routerFor(h *handler.Handler, middlewares ...func(http.Handler) http.Handler) *chi.Mux {

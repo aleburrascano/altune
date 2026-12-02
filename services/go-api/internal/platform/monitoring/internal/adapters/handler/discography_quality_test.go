@@ -3,7 +3,6 @@ package handler_test
 import (
 	"altune/go-api/internal/platform/monitoring/internal/adapters/handler"
 	"altune/go-api/internal/platform/monitoring/internal/ports"
-	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/logging"
 	"context"
 	"encoding/json"
@@ -33,7 +32,7 @@ func (s stubQualityReader) SuspectRate(context.Context, time.Time) (ports.Discog
 
 func query(r stubQualityReader) *httptest.ResponseRecorder {
 	router := chi.NewRouter()
-	handler.NewObserveHandler(clock.Now, clock.NewTicker, handler.Deps{Discography: r}).Register(router)
+	observe(handler.Deps{Discography: r}).Register(router)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/quality/discography", nil))
 	return rec

@@ -705,7 +705,7 @@ func liveSources(t *testing.T) monitoring.LiveSources {
 func servedLive(t *testing.T, s monitoring.LiveSources) []byte {
 	t.Helper()
 	r := chi.NewRouter()
-	monitoring.New(clock.Now, clock.NewTicker, monitoring.Deps{LiveMetrics: monitoring.NewLiveMetrics(s)}).Register(r)
+	monitoring.New(monitoring.Deps{Now: clock.Now, NewTicker: clock.NewTicker, LiveMetrics: monitoring.NewLiveMetrics(s)}).Register(r)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics/live", nil))
 	if rec.Code != http.StatusOK {
