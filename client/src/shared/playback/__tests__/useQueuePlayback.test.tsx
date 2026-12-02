@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { asTrackId, type PlaybackTrack } from '@shared/catalog';
-import { useQueuePlayback } from '@shared/playback';
+import { useQueuePlaybackOn } from '@shared/playback/view/useQueuePlayback';
 import { createQueueStore } from '@shared/playback/core/queueStore';
 import { makeIdlePlayback } from '@testing/factories';
 
@@ -35,7 +35,7 @@ function makeControls(overrides: Partial<PlaybackContextValue> = {}): PlaybackCo
 }
 
 function setup(controls: PlaybackContextValue) {
-  return renderHook(() => useQueuePlayback(controls, useQueueStore));
+  return renderHook(() => useQueuePlaybackOn(controls, useQueueStore));
 }
 
 describe('playFromList / playTrack', () => {

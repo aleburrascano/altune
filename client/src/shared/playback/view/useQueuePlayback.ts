@@ -6,15 +6,11 @@ import type {
   QueueSource,
   QueueTransport,
 } from '@shared/catalog';
-import {
-  orderedQueueTracks,
-  useQueueStore,
-  type QueueStoreHandle,
-} from '@shared/playback/core/queueStore';
+import { orderedQueueTracks, type QueueStoreHandle } from '@shared/playback/core/queueStore';
 
-export function useQueuePlayback(
+export function useQueuePlaybackOn(
   transport: QueueTransport,
-  store: QueueStoreHandle = useQueueStore,
+  store: QueueStoreHandle,
 ): QueuePlaybackControls {
   const {
     startQueue,

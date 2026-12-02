@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { systemRandom, type Random } from '@shared/id';
+import type { Random } from '@shared/id';
 import { clamp } from '@shared/math';
 
 import {
@@ -82,7 +82,7 @@ const INITIAL: QueueState = {
   generation: 0,
 };
 
-export interface QueueStoreDeps {
+interface QueueStoreDeps {
   random: Random;
 }
 
@@ -91,8 +91,6 @@ export function createQueueStore({ random }: QueueStoreDeps) {
 }
 
 export type QueueStoreHandle = Pick<ReturnType<typeof createQueueStore>, 'getState'>;
-
-export const useQueueStore = createQueueStore({ random: systemRandom });
 
 type Setter = (partial: Partial<QueueStore> | ((s: QueueStore) => Partial<QueueStore>)) => void;
 
