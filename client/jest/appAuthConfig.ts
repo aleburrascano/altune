@@ -1,4 +1,6 @@
-import type { AuthClientConfig } from '@/mobile';
+import type { createAuthClient } from '@shared/auth';
+
+type AuthClientConfig = Parameters<typeof createAuthClient>[0];
 
 export function appAuthConfig(): AuthClientConfig {
   return {

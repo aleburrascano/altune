@@ -6,6 +6,7 @@ import { OfflineReconcileBridge } from '@features/offline';
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import { transientRetryOptions } from '@shared/query';
+import { setDeviceFileStoreIn } from '@testing/deviceFileStore';
 import { testPlayers } from '@testing/fakes/player/testPlayers';
 import { testQueue } from '@testing/fakes/queue/testQueue';
 import { testQueues } from '@testing/fakes/queue/testQueues';
@@ -24,6 +25,7 @@ const hangingOfflinePort = {
 };
 
 function freshOffline() {
+  setDeviceFileStoreIn(require('@shared/files'));
   const { createOffline } = require('@features/offline');
   const { onIdentityChange, onSignOut } = require('@shared/session');
   return createOffline({
@@ -90,7 +92,7 @@ describe('mh09: an acquisition completing never restarts a stale pin on web', ()
       const offline = freshOffline();
       const { usePinnedStore } = offline;
       const { applyServerEvent } = require('@shared/events/shell/applyServerEvent');
-      const { eventEffects: freshEffects } = require('@/mobile/wiring/bridges/eventsToOffline');
+      const { eventEffects: freshEffects } = require('@/mobile/bridges/eventsToOffline');
       const { noEventEffects } = require('@testing/fakes/events/noEventEffects');
       const { QueryClient } = require('@tanstack/react-query');
       usePinnedStore.setState({

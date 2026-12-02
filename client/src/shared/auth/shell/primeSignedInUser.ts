@@ -1,4 +1,4 @@
-import { supabase } from '@shared/auth/adapters/authActions';
+import { supabase } from '@shared/auth/adapters/supabase/authActions';
 import { primeSignedInState } from '@shared/session';
 import { warn } from '@shared/log';
 

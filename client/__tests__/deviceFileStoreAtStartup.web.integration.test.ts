@@ -1,12 +1,10 @@
-jest.unmock('@shared/files');
-
 afterEach(() => {
   localStorage.clear();
 });
 
 describe('the device file store the app sets at startup on web', () => {
   it('keeps every file in localStorage', () => {
-    require('@/mobile/installDeviceFileStore');
+    require('@/mobile/wiring/installDeviceFileStore');
     const { defaultFileStore } = require('@shared/files');
 
     const dir = defaultFileStore.openDirectory('preferences');

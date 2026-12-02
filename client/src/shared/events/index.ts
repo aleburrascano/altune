@@ -17,6 +17,7 @@ export {
 export type { TrackCacheShape } from '@shared/events/core/trackCacheShapes';
 export { writeFamily } from '@shared/events/shell/writeFamily';
 export { patchTrackInCaches, scheduleTrackPatch } from '@shared/events/shell/trackPatchBatch';
+export { sendScreenView, startAppServerEvents } from '@shared/events/shell/appServerEvents';
 export { useScreenViews } from '@shared/events/view/useScreenViews';
 export { startServerEvents } from '@shared/events/shell/startServerEvents';
 export type {

@@ -4,7 +4,12 @@ import { type ResolvedAudioUrl } from '@shared/apiClient';
 import { asTrackId, type TrackId } from '@shared/catalog';
 import { ApiError } from '@shared/failure';
 import { signInTestUser } from '@testing/signInTestUser';
-import { type StoredDirectory, type StoredFile } from '@shared/files';
+import {
+  deviceFileStore,
+  type FileStore,
+  type StoredDirectory,
+  type StoredFile,
+} from '@shared/files';
 import {
   createMemoryFileStore,
   type MemoryFileStore,
@@ -13,6 +18,7 @@ import { notifyIdentityChange, runSignOutCleanups } from '@shared/session';
 import type { PinnedEntry } from '@features/offline/core/pinnedEntry';
 import { createTestOffline } from '@features/offline/__tests__/fakes';
 import { captureWarnings } from '@testing/fakes/log/inMemoryLogger';
+import { setDeviceFileStoreIn } from '@testing/deviceFileStore';
 import { flushPromises } from '@testing/flushPromises';
 
 type PinnedStatus = PinnedEntry['status'];
@@ -22,7 +28,8 @@ type UnpinBatchResult = Awaited<
 
 type TestOffline = ReturnType<typeof createTestOffline>['offline'];
 
-function freshOffline(): TestOffline {
+function freshOffline(store: FileStore = deviceFileStore): TestOffline {
+  setDeviceFileStoreIn(require('@shared/files'), store);
   const { createTestOffline: createFresh } = require('@features/offline/__tests__/fakes') as {
     createTestOffline: typeof createTestOffline;
   };
@@ -1360,7 +1367,7 @@ describe('reconcile squares the index with the files on disk', () => {
             },
           }),
         );
-        freshStoreModule = freshOffline();
+        freshStoreModule = freshOffline(require('@shared/files').deviceFileStore);
       });
 
       const freshFs = freshFsModule!.__fs;

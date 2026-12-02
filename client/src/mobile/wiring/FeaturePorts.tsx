@@ -19,14 +19,14 @@ import { QueueProvider, type QueueStore } from '@features/queue';
 import { SearchHistoryProvider } from '@features/searchHistory';
 import { SettingsProvider } from '@features/settings';
 
-import { detailPlaylistSheet } from '@/mobile/wiring/bridges/detailToPlaylists';
-import { useDiscoveryClearHistory } from '@/mobile/wiring/bridges/discoveryToSearchHistory';
-import { detailAcquisition } from '@/mobile/wiring/bridges/detailToAcquisition';
-import { libraryAcquisition } from '@/mobile/wiring/bridges/libraryToAcquisition';
-import { libraryOffline } from '@/mobile/wiring/bridges/libraryToOffline';
-import { libraryPlaylists } from '@/mobile/wiring/bridges/libraryToPlaylists';
-import { settingsDownloads } from '@/mobile/wiring/bridges/settingsToOffline';
-import { useSettingsClearHistory } from '@/mobile/wiring/bridges/settingsToSearchHistory';
+import { detailPlaylistSheet } from '@/mobile/bridges/detailToPlaylists';
+import { useDiscoveryClearHistory } from '@/mobile/bridges/discoveryToSearchHistory';
+import { detailAcquisition } from '@/mobile/bridges/detailToAcquisition';
+import { libraryAcquisition } from '@/mobile/bridges/libraryToAcquisition';
+import { libraryOffline } from '@/mobile/bridges/libraryToOffline';
+import { libraryPlaylists } from '@/mobile/bridges/libraryToPlaylists';
+import { settingsDownloads } from '@/mobile/bridges/settingsToOffline';
+import { useSettingsClearHistory } from '@/mobile/bridges/settingsToSearchHistory';
 import type { FeaturePortSet } from '@/mobile/wiring/httpFeaturePorts';
 
 interface PortsProps {
