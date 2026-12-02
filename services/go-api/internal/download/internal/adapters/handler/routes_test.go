@@ -63,6 +63,9 @@ func declaredErrorCodes(t *testing.T, operation map[string]any) map[string]bool 
 		}
 		schema, _ := problem["schema"].(map[string]any)
 		allOf, _ := schema["allOf"].([]any)
+		if len(allOf) != 2 {
+			t.Fatalf("problem schema = %v, want allOf of the Problem ref and the narrowed code", schema)
+		}
 		narrowed, _ := allOf[1].(map[string]any)
 		properties, _ := narrowed["properties"].(map[string]any)
 		code, _ := properties["code"].(map[string]any)
