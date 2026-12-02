@@ -57,9 +57,9 @@ comment_hint="Comments are banned; say it in a name, a type or a test."
 strict_lint() {
   local module=$1 pkg=$2 with_tests=$3
   shift 3
-  cd "$module" && GOLANGCI_LINT_CACHE="$root/.cache/golangci-lint" golangci-lint run \
+  (cd "$module" && GOLANGCI_LINT_CACHE="$root/.cache/golangci-lint" golangci-lint run \
     --config .golangci.strict.yml --new-from-rev=HEAD --tests="$with_tests" "$@" \
-    --allow-parallel-runners --show-stats=false --path-prefix "$module" "./$pkg/"
+    --allow-parallel-runners --show-stats=false --path-prefix "$module" "./$pkg/")
 }
 
 go_lint() {
