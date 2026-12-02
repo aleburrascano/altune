@@ -244,17 +244,48 @@ func (s *shapeScan) checkRootShape(dir, name string) error {
 		s.add(door, 0, sectionDoor, "module %s has no door file %s.go", name, name)
 		return nil
 	}
-	f, err := parser.ParseFile(token.NewFileSet(), door, nil, parser.SkipObjectResolution)
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, door, nil, parser.SkipObjectResolution)
 	if err != nil {
 		return fmt.Errorf("parse %s: %w", door, err)
 	}
 	for _, d := range f.Decls {
 		if fn, ok := d.(*ast.FuncDecl); ok && fn.Recv == nil && fn.Name.Name == "New" {
+			if !takesDeps(fn.Type.Params) {
+				s.add(door, fset.Position(fn.Pos()).Line, sectionDoor, "func New in %s.go must take one Deps value (after an optional context), so a new setting is a field in Deps and not another argument", name)
+			}
 			return nil
 		}
 	}
 	s.add(door, 0, sectionDoor, "the door %s.go declares no func New", name)
 	return nil
+}
+
+func takesDeps(params *ast.FieldList) bool {
+	var types []ast.Expr
+	for _, p := range params.List {
+		for range max(1, len(p.Names)) {
+			types = append(types, p.Type)
+		}
+	}
+	if len(types) == 0 {
+		return true
+	}
+	if id, ok := types[len(types)-1].(*ast.Ident); !ok || id.Name != "Deps" {
+		return false
+	}
+	switch len(types) {
+	case 1:
+		return true
+	case 2:
+		sel, ok := types[0].(*ast.SelectorExpr)
+		if !ok {
+			return false
+		}
+		pkg, isIdent := sel.X.(*ast.Ident)
+		return isIdent && pkg.Name == "context" && sel.Sel.Name == "Context"
+	}
+	return false
 }
 
 func (s *shapeScan) checkLayers(internal string) error {

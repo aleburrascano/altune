@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 PG_CONTAINER="${PG_CONTAINER:-altune-pg}"
 PG_SECRETS_DIR="${PG_SECRETS_DIR:-$HOME/altune-pg}"
 PG_HOST=172.30.0.2

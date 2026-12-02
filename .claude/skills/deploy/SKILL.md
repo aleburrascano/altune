@@ -148,5 +148,5 @@ It moves an old `~/altune/cookies.txt` into the folder. The VM user (uid 1001) i
 ## VM tools
 
 - `supabase`: logged in, for staging Supabase project ops.
-- `deploy/ops/duckdns`: A and TXT records for `*.duckdns.org`; `duckdns help` lists commands. New subdomains are made on the duckdns.org site.
+- `scripts/duckdns` (from the repo root, `~/altune`): A and TXT records for `*.duckdns.org`, which serve the whole VM, not go-api; `scripts/duckdns help` lists commands. New subdomains are made on the duckdns.org site.
 - Script self-tests: `bash deploy/__tests__/<script>.test.sh` or `bash deploy/ops/__tests__/<script>.test.sh` from `services/go-api`, or `bash client/deploy/__tests__/<script>.test.sh` for the web and OTA releases.

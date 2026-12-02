@@ -77,8 +77,8 @@ func NewAlertNotifier(ctx context.Context, s NotifierSettings) AlertNotifier {
 	return notifier.Select(ctx, s)
 }
 
-func New(now clock.Func, newTicker clock.TickerFunc, d Deps) *Handler {
-	return handler.NewObserveHandler(now, newTicker, d)
+func New(d Deps) *Handler {
+	return handler.NewObserveHandler(d)
 }
 
 func NewClientEventRoutes(store ClientEventStore, sink handler.ClientEventSink, now clock.Func) (http.Handler, error) {

@@ -46,7 +46,7 @@ func NewEvalDiscovery(ctx context.Context, cfg *config.Config, h EvalHandles) (*
 }
 
 func NewProviderTransport(metrics *telemetry.Registry) (http.RoundTripper, error) {
-	live, err := outbound.New(search.ProviderRetryRecorder(metrics))
+	live, err := outbound.New(outbound.Deps{OnRetry: search.ProviderRetryRecorder(metrics)})
 	if err != nil {
 		return nil, fmt.Errorf("provider transport: %w", err)
 	}

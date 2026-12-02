@@ -26,7 +26,7 @@ The owner of a table is the module whose `adapters/persistence/*_repo.go` writes
 `domain/errors.go`, `ports/ports.go`, `adapters/handler/{routes,dto,errors}.go`, and `adapters/persistence/<table>_repo.go` with a memory fake beside it. A `json:` tag lives only in an adapter (in the handler only in `dto.go`), so a domain type never goes on the wire, and `apierror` is imported only in the handler, so only `errors.go` maps errors to HTTP. In a module on the typed list (`typedModules` in `scripts/lintdoors/typed.go`, so far `library`), `domain/` and `dto.go` hold no `any` or `interface{}` value (a generic bound is not a value) and no id field (`...ID`, `...Id`) of a bare `string` or `int`, so every value has a named type. Enforced by `lintdoors --shape`; what a file holds is review.
 
 ### Rule 13: complete at construction
-`New(Deps)` takes every dependency and setting, and a module reads no environment (`forbidigo`). A pointer-receiver `With...` method fails. Enforced by `lintdoors --shape`.
+`New(Deps)` takes every dependency and setting, and a module reads no environment (`forbidigo`). A pointer-receiver `With...` method fails, and so does a door `New` with inputs that takes anything but one `Deps` value after an optional context. Platform modules are held to the same rule. Enforced by `lintdoors --shape`.
 
 ### Rule 14: modules meet only in app/bridges
 A module imports only itself and `shared` (`platform/outbound` is open to all). `app` and `cmd` import any door, a shared package imports no module, and outside a module only its door and `<module>test` are importable. A bridge `app/bridges/<to>from<from>` serves the ports of `<to>` from `<from>`, translates types only, and passes a shared type whole. Enforced by `lintdoors`.

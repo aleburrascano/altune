@@ -4,14 +4,14 @@ script=$PWD/test-backend-shellcheck.sh
 fail=0
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 
-mkdir -p "$work/scripts/ci" "$work/services/go-api/deploy/ops" "$work/services/go-api/scripts" "$work/client/deploy" "$work/bin" "$work/elsewhere"
+mkdir -p "$work/scripts/ci" "$work/scripts" "$work/services/go-api/deploy/ops" "$work/services/go-api/scripts" "$work/client/deploy" "$work/bin" "$work/elsewhere"
 cp "$script" "$work/scripts/ci/"
 : >"$work/services/go-api/deploy/a.sh"
 : >"$work/services/go-api/deploy/ops/c.sh"
-: >"$work/services/go-api/deploy/ops/duckdns"
+: >"$work/scripts/duckdns"
 : >"$work/services/go-api/scripts/migration-safety.sh"
 : >"$work/client/deploy/b.sh"
-want="-x --exclude=SC2148 deploy/a.sh deploy/ops/c.sh deploy/ops/duckdns scripts/migration-safety.sh ../../client/deploy/b.sh"
+want="-x deploy/a.sh deploy/ops/c.sh ../../scripts/duckdns scripts/migration-safety.sh ../../client/deploy/b.sh"
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >>"$STUB_LOG"\n' >"$work/bin/shellcheck"
 chmod +x "$work/bin/shellcheck"
 

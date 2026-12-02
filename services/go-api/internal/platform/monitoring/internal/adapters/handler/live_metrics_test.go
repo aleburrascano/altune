@@ -6,7 +6,6 @@ import (
 	"altune/go-api/internal/platform/monitoring/internal/domain"
 	"altune/go-api/internal/platform/monitoring/internal/service"
 	"altune/go-api/internal/shared/background"
-	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/database"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/events/eventstest"
@@ -71,7 +70,7 @@ func newLiveSources(t *testing.T) liveSources {
 func servedLive(t *testing.T, s handler.LiveSources) []byte {
 	t.Helper()
 	r := chi.NewRouter()
-	handler.NewObserveHandler(clock.Now, clock.NewTicker, handler.Deps{LiveMetrics: handler.NewLiveMetrics(s)}).Register(r)
+	observe(handler.Deps{LiveMetrics: handler.NewLiveMetrics(s)}).Register(r)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics/live", nil))
 	if rec.Code != http.StatusOK {

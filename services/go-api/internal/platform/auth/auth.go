@@ -29,16 +29,19 @@ var (
 	ReadSnapshot         = authtelemetry.ReadSnapshot
 )
 
-func New(
-	ctx context.Context,
-	jwksURL, projectURL, audience string,
-	now clock.Func,
-	jitter random.Unit,
-	metrics authMetrics,
-	revoker tokenRevoker,
-	schedule jwksSchedule,
-) (*SupabaseJWTVerifier, error) {
-	verifier, err := supabase.NewSupabaseJWTVerifier(ctx, jwksURL, projectURL, audience, now, jitter, metrics, revoker, schedule)
+type Deps struct {
+	JWKSURL    string
+	ProjectURL string
+	Audience   string
+	Now        clock.Func
+	Jitter     random.Unit
+	Metrics    authMetrics
+	Revoker    tokenRevoker
+	Schedule   jwksSchedule
+}
+
+func New(ctx context.Context, d Deps) (*SupabaseJWTVerifier, error) {
+	verifier, err := supabase.NewSupabaseJWTVerifier(ctx, d.JWKSURL, d.ProjectURL, d.Audience, d.Now, d.Jitter, d.Metrics, d.Revoker, d.Schedule)
 	if err != nil {
 		return nil, fmt.Errorf("auth: %w", err)
 	}

@@ -31,7 +31,7 @@ func everyDependencyDown(context.Context) handler.DependencyHealth {
 func serveObserveHealth(t *testing.T, probe func(context.Context) handler.DependencyHealth) *httptest.ResponseRecorder {
 	t.Helper()
 	r := chi.NewRouter()
-	handler.NewObserveHandler(clock.Now, clock.NewTicker, handler.Deps{Health: probe}).Register(r)
+	observe(handler.Deps{Health: probe}).Register(r)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
 	return rec
@@ -57,7 +57,13 @@ func TestNewObserveHandler_RefusesAMissingClock(t *testing.T) {
 			t.Errorf("panic = %q, want a refusal naming NewObserveHandler", msg)
 		}
 	}()
-	handler.NewObserveHandler(nil, clock.NewTicker, handler.Deps{})
+	handler.NewObserveHandler(handler.Deps{NewTicker: clock.NewTicker})
+}
+
+func observe(d handler.Deps) *handler.Handler {
+	d.Now = clock.Now
+	d.NewTicker = clock.NewTicker
+	return handler.NewObserveHandler(d)
 }
 
 func TestNewObserveHandler_RefusesAMissingTicker(t *testing.T) {
@@ -66,5 +72,5 @@ func TestNewObserveHandler_RefusesAMissingTicker(t *testing.T) {
 			t.Errorf("panic = %q, want a refusal naming the ticker", msg)
 		}
 	}()
-	handler.NewObserveHandler(clock.Now, nil, handler.Deps{})
+	handler.NewObserveHandler(handler.Deps{Now: clock.Now})
 }

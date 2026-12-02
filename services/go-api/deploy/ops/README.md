@@ -1,4 +1,4 @@
-Tools an operator runs by hand on the VM, outside a release: the app database role, the cookie jar folder, snapshot restore and DuckDNS records.
+Tools an operator runs by hand on the VM, outside a release: the app database role, the cookie jar folder, and snapshot restore.
 
 ## Must not
 

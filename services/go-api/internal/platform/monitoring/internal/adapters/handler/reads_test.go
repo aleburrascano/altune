@@ -87,7 +87,7 @@ type evalStatus struct {
 func serveRead(t *testing.T, deps handler.Deps, path string) *httptest.ResponseRecorder {
 	t.Helper()
 	r := chi.NewRouter()
-	handler.NewObserveHandler(clock.Now, clock.NewTicker, deps).Register(r)
+	observe(deps).Register(r)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
 	return rec
@@ -424,7 +424,7 @@ func TestReadsQuality_WindowDaysWithinTheBoundsIsUsed(t *testing.T) {
 
 func TestReadsRoutes_NoPostRoute(t *testing.T) {
 	r := chi.NewRouter()
-	handler.NewObserveHandler(clock.Now, clock.NewTicker, handler.Deps{}).Register(r)
+	observe(handler.Deps{}).Register(r)
 
 	for _, path := range []string{"/metrics/live", "/eval", "/acquisition", "/quality/discography"} {
 		rec := httptest.NewRecorder()

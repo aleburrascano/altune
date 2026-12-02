@@ -2,7 +2,6 @@ package handler_test
 
 import (
 	"altune/go-api/internal/platform/monitoring/internal/adapters/handler"
-	"altune/go-api/internal/shared/clock"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -57,7 +56,7 @@ func TestHealth_ProbeRunsUnderADeadline(t *testing.T) {
 
 func TestHealth_StalledProbeIsReleasedWhenTheRequestEnds(t *testing.T) {
 	r := chi.NewRouter()
-	handler.NewObserveHandler(clock.Now, clock.NewTicker, handler.Deps{Health: func(ctx context.Context) handler.DependencyHealth {
+	observe(handler.Deps{Health: func(ctx context.Context) handler.DependencyHealth {
 		<-ctx.Done()
 		return handler.DependencyHealth{DB: handler.DepDown}
 	}}).Register(r)

@@ -8,8 +8,12 @@ import (
 	"net/http"
 )
 
-func New(onRetry func(host string)) (http.RoundTripper, error) {
-	live, err := egress.NewLiveTransport(onRetry)
+type Deps struct {
+	OnRetry func(host string)
+}
+
+func New(d Deps) (http.RoundTripper, error) {
+	live, err := egress.NewLiveTransport(d.OnRetry)
 	if err != nil {
 		return nil, fmt.Errorf("outbound: %w", err)
 	}
