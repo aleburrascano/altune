@@ -73,7 +73,7 @@ func projectTapEvent(ev service.TapEvent) tapEventDTO {
 		Timestamp: ev.Timestamp,
 		User:      userDigest(ev.User),
 		Subject:   ev.Subject,
-		CorrID:    correlationID(ev.CorrID),
+		CorrID:    tapCorrelationID(ev.CorrID),
 	}
 }
 

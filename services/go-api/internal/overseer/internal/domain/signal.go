@@ -8,5 +8,5 @@ type Signal struct {
 	At     time.Time
 	Kind   string
 	Text   string
-	CorrID string
+	CorrID CorrelationID
 }

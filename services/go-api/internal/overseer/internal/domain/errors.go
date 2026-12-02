@@ -7,10 +7,12 @@ import (
 
 var ErrNoToken = errors.New("goapi: no read-only token available")
 
+type CorrelationID string
+
 type SourceDownError struct {
 	Op     string
 	Err    error
-	CorrID string
+	CorrID CorrelationID
 }
 
 func (e *SourceDownError) Error() string {
@@ -22,7 +24,7 @@ func (e *SourceDownError) Unwrap() error { return e.Err }
 type APIError struct {
 	Op         string
 	StatusCode int
-	CorrID     string
+	CorrID     CorrelationID
 	Body       string
 }
 
@@ -41,9 +43,9 @@ func (e *TokenError) Error() string {
 
 func (e *TokenError) Unwrap() error { return e.Err }
 
-func corrSuffix(id string) string {
+func corrSuffix(id CorrelationID) string {
 	if id == "" {
 		return ""
 	}
-	return " (corr_id=" + id + ")"
+	return " (corr_id=" + string(id) + ")"
 }

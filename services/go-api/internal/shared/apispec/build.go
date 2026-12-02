@@ -20,6 +20,7 @@ import (
 
 const (
 	v1Prefix       = "/v1/"
+	observePrefix  = "/observe/"
 	openAPIVersion = "3.1.0"
 	infoTitle      = "altune go-api"
 	infoVersion    = "v1"
@@ -28,6 +29,10 @@ const (
 	minStatus      = 200
 	maxStatus      = 599
 )
+
+var statusesWithABody = []int{http.StatusOK, http.StatusCreated, http.StatusPartialContent}
+
+var writeMethods = []string{http.MethodPost, http.MethodPut, http.MethodPatch}
 
 var pathParam = regexp.MustCompile(`\{([^}/:]+)(?::[^}]*)?\}`)
 
@@ -130,7 +135,7 @@ func collect(router chi.Routes) ([]route, error) {
 	seen := map[string]bool{}
 	err := chi.Walk(router, func(method, pattern string, h http.Handler, _ ...func(http.Handler) http.Handler) error {
 		path := normalizePath(pattern)
-		if !strings.HasPrefix(path, v1Prefix) {
+		if !documented(path) {
 			return nil
 		}
 		key := method + " " + path
@@ -151,9 +156,13 @@ func collect(router chi.Routes) ([]route, error) {
 	}
 	if len(missing) > 0 {
 		slices.Sort(missing)
-		return nil, fmt.Errorf("these /v1 routes are not registered through apispec: %s", strings.Join(missing, ", "))
+		return nil, fmt.Errorf("these /v1 and /observe routes are not registered through apispec: %s", strings.Join(missing, ", "))
 	}
 	return routes, nil
+}
+
+func documented(path string) bool {
+	return strings.HasPrefix(path, v1Prefix) || strings.HasPrefix(path, observePrefix)
 }
 
 func endpoint(h http.Handler) http.Handler {
@@ -209,6 +218,9 @@ func buildOperation(g *generator, rt route) (operationObject, error) {
 			return obj, err
 		}
 		obj.Parameters = append(obj.Parameters, params...)
+	}
+	if op.body == nil && !op.noBody && slices.Contains(writeMethods, op.method) {
+		return obj, errors.New("declares no request body, so add Body or NoBody")
 	}
 	if op.body != nil {
 		s, err := g.schema(op.body, bodyMode)
@@ -275,11 +287,13 @@ func addResponses(g *generator, obj *operationObject, op operation) error {
 				return err
 			}
 			out.Content = map[string]mediaType{op.media: {Schema: s}}
-		case op.media != "" && resp.status == http.StatusOK:
+		case op.media != "" && (resp.status == http.StatusOK || resp.status == http.StatusPartialContent):
 			var s jsonschema.Schema
 			s.AddType(jsonschema.String)
 			s.WithFormat("binary")
 			out.Content = map[string]mediaType{op.media: {Schema: s}}
+		case slices.Contains(statusesWithABody, resp.status):
+			return fmt.Errorf("status %d has no schema, so add Returns", resp.status)
 		}
 		obj.Responses[key] = out
 	}

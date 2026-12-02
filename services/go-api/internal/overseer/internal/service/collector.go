@@ -190,7 +190,7 @@ func (a *Collector) collectAll(ctx context.Context) {
 	slog.DebugContext(ctx, "overseer.collect.cycle", "ok", ok, "failed", failed)
 }
 
-func (a *Collector) noteDown(ctx context.Context, id string, err error) {
+func (a *Collector) noteDown(ctx context.Context, id domain.BucketID, err error) {
 	if a.down[id] {
 		return
 	}
@@ -204,7 +204,7 @@ func (a *Collector) noteDown(ctx context.Context, id string, err error) {
 	slog.WarnContext(ctx, "overseer.collect.source_down", "bucket", id, logging.KeyError, err)
 }
 
-func (a *Collector) noteUp(ctx context.Context, id string) {
+func (a *Collector) noteUp(ctx context.Context, id domain.BucketID) {
 	if !a.down[id] {
 		return
 	}

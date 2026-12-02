@@ -35,15 +35,19 @@ func severityRank(s Severity) int {
 	}
 }
 
+type BucketData interface {
+	IsBucketData()
+}
+
 type Snapshot struct {
-	ID        string
+	ID        BucketID
 	Title     string
 	State     State
 	Severity  Severity
 	Headline  string
 	Reason    string
 	UpdatedAt time.Time
-	Data      any
+	Data      BucketData
 	Spark     []SparkPoint
 }
 

@@ -82,7 +82,7 @@ func (c *checker) check(t reflect.Type, where string) {
 		return
 	case implements(t, typeOfExposer), implements(t, typeOfRaw):
 		return
-	case t == typeOfTime, t == typeOfUUID, t == typeOfBytes:
+	case t == typeOfTime, t == typeOfUUID, t == typeOfBytes, t == reflect.PointerTo(typeOfTime):
 		return
 	case implements(t, typeOfJSON):
 		c.fail("%s: type %s has a custom MarshalJSON and no JSONSchema method, so give it an explicit schema", where, describe(t))

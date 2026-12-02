@@ -17,7 +17,7 @@ type DiscographyCase struct {
 	ArtistRef          string
 	Releases           int
 	SingleProvider     int
-	SingleProviderNoID int
+	SingleProviderUnidentified int
 	ProviderCounts     map[string]int
 	LastSeen           time.Time
 }

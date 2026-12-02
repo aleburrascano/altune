@@ -5,8 +5,10 @@ import (
 	"time"
 )
 
+type BucketID string
+
 type Meta struct {
-	ID    string
+	ID    BucketID
 	Title string
 }
 

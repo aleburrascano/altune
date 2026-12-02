@@ -68,17 +68,17 @@ func (t ClientEventType) RequiresEventID() bool {
 	return false
 }
 
-type EventID string
+type ClientEventID string
 
-type CorrelationID string
+type ClientCorrelationID string
 
 type Payload map[string]json.RawMessage
 
 type ClientEvent struct {
 	UserId           ids.UserId
 	Type             ClientEventType
-	EventId          EventID
-	CorrelationId    CorrelationID
+	EventId          ClientEventID
+	CorrelationId    ClientCorrelationID
 	ClientOccurredAt time.Time
 	OccurredAt       time.Time
 	Payload          Payload

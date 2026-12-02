@@ -14,7 +14,7 @@ import (
 const restoreBudget = 5 * time.Second
 
 type trackedRing struct {
-	bucket string
+	bucket domain.BucketID
 	name   string
 	ring   *domain.RingStore
 	saved  int
@@ -50,7 +50,7 @@ func (j *ringJournal) restoreBucket(ctx context.Context, b domain.Bucket) []trac
 	return tracked
 }
 
-func (j *ringJournal) restoreRing(ctx context.Context, bucket, name string, ring *domain.RingStore) int {
+func (j *ringJournal) restoreRing(ctx context.Context, bucket domain.BucketID, name string, ring *domain.RingStore) int {
 	saved, err := j.log.LoadSignals(ctx, bucket, name, ring.Cap())
 	if err != nil {
 		slog.WarnContext(ctx, "overseer.restore.ring_failed", "bucket", bucket, "ring", name, logging.KeyError, err)
@@ -60,7 +60,7 @@ func (j *ringJournal) restoreRing(ctx context.Context, bucket, name string, ring
 	return ring.Cursor()
 }
 
-func safeRings(ctx context.Context, bucket string, b domain.Bucket) map[string]*domain.RingStore {
+func safeRings(ctx context.Context, bucket domain.BucketID, b domain.Bucket) map[string]*domain.RingStore {
 	var rings map[string]*domain.RingStore
 	_ = background.SafeRun(ctx, "overseer.start.bucket_panic", func() { rings = b.Rings() }, "bucket", bucket, "stage", "Rings")
 	return rings

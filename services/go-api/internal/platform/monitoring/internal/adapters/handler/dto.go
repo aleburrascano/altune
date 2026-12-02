@@ -2,6 +2,7 @@ package handler
 
 import (
 	"altune/go-api/internal/platform/monitoring/internal/domain"
+	"altune/go-api/internal/platform/monitoring/internal/ports"
 	"time"
 )
 
@@ -22,12 +23,17 @@ type clientSLIResponse struct {
 	AuthFailed  uint64 `json:"auth_failed"`
 }
 
+type clientSLIQuery struct {
+	SinceMs int64 `query:"since_ms" required:"true" minimum:"1" maximum:"9007199254740992"`
+	UntilMs int64 `query:"until_ms" minimum:"1" maximum:"9007199254740992"`
+}
+
 type tapEventDTO struct {
-	Type      string    `json:"type"`
-	Timestamp time.Time `json:"timestamp"`
-	User      string    `json:"user,omitempty"`
-	Subject   string    `json:"subject,omitempty"`
-	CorrID    correlationID `json:"corr_id,omitempty"`
+	Type      string           `json:"type"`
+	Timestamp time.Time        `json:"timestamp"`
+	User      string           `json:"user,omitempty"`
+	Subject   string           `json:"subject,omitempty"`
+	CorrID    tapCorrelationID `json:"corr_id,omitempty"`
 }
 
 type evalQueryDTO struct {
@@ -57,18 +63,18 @@ type acquisitionToolsDTO struct {
 }
 
 type acquisitionJobDTO struct {
-	TrackID        trackID   `json:"track_id"`
-	Title          string    `json:"title,omitempty"`
-	Artist         string    `json:"artist,omitempty"`
-	Album          string    `json:"album,omitempty"`
-	SourceURL      string    `json:"source_url,omitempty"`
-	ResolvedSource string    `json:"source,omitempty"`
-	State          string    `json:"state"`
-	Stage          string    `json:"stage,omitempty"`
-	ScheduledAt    time.Time `json:"scheduled_at"`
-	ElapsedMs      int64     `json:"elapsed_ms"`
-	Reason         string    `json:"reason,omitempty"`
-	Provenance     string    `json:"provenance,omitempty"`
+	TrackID        acquisitionTrackID `json:"track_id"`
+	Title          string             `json:"title,omitempty"`
+	Artist         string             `json:"artist,omitempty"`
+	Album          string             `json:"album,omitempty"`
+	SourceURL      string             `json:"source_url,omitempty"`
+	ResolvedSource string             `json:"source,omitempty"`
+	State          string             `json:"state"`
+	Stage          string             `json:"stage,omitempty"`
+	ScheduledAt    time.Time          `json:"scheduled_at"`
+	ElapsedMs      int64              `json:"elapsed_ms"`
+	Reason         string             `json:"reason,omitempty"`
+	Provenance     string             `json:"provenance,omitempty"`
 }
 
 type acquisitionStatusDTO struct {
@@ -172,13 +178,13 @@ type healthResponse struct {
 }
 
 type discographyCaseDTO struct {
-	Artist             string         `json:"artist"`
-	ArtistRef          string         `json:"artist_ref"`
-	Releases           int            `json:"releases"`
-	SingleProvider     int            `json:"single_provider"`
+	Artist                     string         `json:"artist"`
+	ArtistRef                  string         `json:"artist_ref"`
+	Releases                   int            `json:"releases"`
+	SingleProvider             int            `json:"single_provider"`
 	SingleProviderUnidentified int            `json:"single_provider_no_id"`
-	ProviderCounts     map[string]int `json:"provider_counts"`
-	LastSeen           time.Time      `json:"last_seen"`
+	ProviderCounts             map[string]int `json:"provider_counts"`
+	LastSeen                   time.Time      `json:"last_seen"`
 }
 
 type discographyQualityResult struct {
@@ -187,9 +193,27 @@ type discographyQualityResult struct {
 	lastSample  time.Time
 }
 
-type correlationID string
+const eventStreamMedia = "text/event-stream"
 
-type trackID string
+type discographyQualityQuery struct {
+	WindowDays int                      `query:"window_days" default:"30" maximum:"365"`
+	By         ports.DiscographyGroupBy `query:"by"`
+}
+
+type providerOutcomesDTO struct {
+	OK    int64 `json:"ok"`
+	Quota int64 `json:"quota"`
+	Error int64 `json:"error"`
+}
+
+type liveMetricsResponse struct {
+	Latency   latencyStats                   `json:"latency"`
+	Providers map[string]providerOutcomesDTO `json:"providers"`
+}
+
+type tapCorrelationID string
+
+type acquisitionTrackID string
 
 type ignoredID string
 
@@ -200,11 +224,11 @@ func (clientEventPayload) JSONSchemaBytes() ([]byte, error) {
 }
 
 type clientEventRequest struct {
-	Type             domain.ClientEventType `json:"type"`
-	EventID          domain.EventID         `json:"event_id"`
-	CorrelationID    domain.CorrelationID   `json:"correlation_id"`
-	ClientOccurredAt string                 `json:"client_occurred_at"`
-	Payload          clientEventPayload     `json:"payload"`
-	IgnoredSearchID  ignoredID              `json:"search_id"`
-	IgnoredQueryNorm string                 `json:"query_norm"`
+	Type             domain.ClientEventType     `json:"type"`
+	EventID          domain.ClientEventID       `json:"event_id"`
+	CorrelationID    domain.ClientCorrelationID `json:"correlation_id"`
+	ClientOccurredAt string                     `json:"client_occurred_at"`
+	Payload          clientEventPayload         `json:"payload"`
+	IgnoredSearchID  ignoredID                  `json:"search_id"`
+	IgnoredQueryNorm string                     `json:"query_norm"`
 }

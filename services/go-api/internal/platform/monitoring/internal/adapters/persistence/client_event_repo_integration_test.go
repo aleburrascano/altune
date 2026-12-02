@@ -33,7 +33,7 @@ func TestPostgresClientEventStore_AppendStoresTheEventAndIgnoresARepeatedEventId
 	event := domain.ClientEvent{
 		UserId:           owner,
 		Type:             domain.ClientEventClientError,
-		EventId:          domain.EventID(uuid.NewString()),
+		EventId:          domain.ClientEventID(uuid.NewString()),
 		CorrelationId:    "corr-1",
 		ClientOccurredAt: time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC),
 		OccurredAt:       time.Date(2026, 11, 27, 10, 0, 1, 0, time.UTC),

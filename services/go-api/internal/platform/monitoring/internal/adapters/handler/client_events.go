@@ -93,7 +93,7 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func boundedCorrelationID(raw domain.CorrelationID) domain.CorrelationID {
+func boundedCorrelationID(raw domain.ClientCorrelationID) domain.ClientCorrelationID {
 	if len(raw) > maxCorrelationIDLength || strings.ContainsRune(string(raw), 0) {
 		return ""
 	}
