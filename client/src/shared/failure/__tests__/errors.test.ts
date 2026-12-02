@@ -2,6 +2,8 @@ import fc from 'fast-check';
 import {
   ApiError,
   NetworkError,
+  correlationIdOf,
+  httpStatusOf,
   isAbort,
   isRetryable,
   isSessionFetchFailure,
@@ -10,6 +12,11 @@ import {
 } from '@shared/failure';
 
 const SERVER_FAULT = 500;
+const BAD_GATEWAY = 502;
+const UNAUTHORIZED = 401;
+const SHORT_CHAIN = 3;
+const CHAIN_WITHIN_CAP = 7;
+const CHAIN_BEYOND_CAP = 20;
 
 describe('isRetryable — consumed by the QueryClient predicate (retry: (n, error) => isRetryable(error) && n < 5)', () => {
   it('ApiError carries the "ApiError" discriminator alongside its status, the same way NetworkError carries "NetworkError"', () => {
@@ -69,6 +76,53 @@ describe('isRetryable — consumed by the QueryClient predicate (retry: (n, erro
         }),
       );
     });
+  });
+});
+
+function chainOf(depth: number, tail: unknown): Error {
+  let error = new Error('level 0', { cause: tail });
+  for (let level = 1; level < depth; level += 1) {
+    error = new Error(`level ${level}`, { cause: error });
+  }
+  return error;
+}
+
+describe('correlationIdOf and httpStatusOf — follow the cause chain to the first transport error', () => {
+  it('reads the transport error a wrapper carries as its cause', () => {
+    const wrapped = new Error('wrapped', {
+      cause: new ApiError(BAD_GATEWAY, 'x', undefined, 'corr-1'),
+    });
+    expect(correlationIdOf(wrapped)).toBe('corr-1');
+    expect(httpStatusOf(wrapped)).toBe(BAD_GATEWAY);
+  });
+
+  it('stops at the first transport error, never reaching the one it was caused by', () => {
+    const deeper = new ApiError(UNAUTHORIZED, 'deeper', undefined, 'corr-deep');
+    const first = new NetworkError('transport', 'first', 'corr-first');
+    first.cause = deeper;
+    const wrapped = new Error('wrapped', { cause: first });
+
+    expect(correlationIdOf(wrapped)).toBe('corr-first');
+    expect(httpStatusOf(wrapped)).toBeUndefined();
+  });
+
+  it('gives nothing for an error with no transport error in its chain', () => {
+    expect(correlationIdOf(chainOf(SHORT_CHAIN, new Error('plain')))).toBeUndefined();
+    expect(httpStatusOf(chainOf(SHORT_CHAIN, 'not an error'))).toBeUndefined();
+    expect(httpStatusOf(null)).toBeUndefined();
+  });
+
+  it('gives up on a chain deeper than the cap', () => {
+    const apiError = new ApiError(SERVER_FAULT, 'x', undefined, 'corr-far');
+    expect(correlationIdOf(chainOf(CHAIN_WITHIN_CAP, apiError))).toBe('corr-far');
+    expect(correlationIdOf(chainOf(CHAIN_BEYOND_CAP, apiError))).toBeUndefined();
+    expect(httpStatusOf(chainOf(CHAIN_BEYOND_CAP, apiError))).toBeUndefined();
+  });
+
+  it('ends on a chain that loops back on itself', () => {
+    const loop = new Error('loop');
+    loop.cause = new Error('inner', { cause: loop });
+    expect(correlationIdOf(loop)).toBeUndefined();
   });
 });
 

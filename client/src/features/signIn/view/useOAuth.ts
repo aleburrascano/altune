@@ -4,7 +4,6 @@ import { useNavigator } from '@shared/navigation';
 import { authRedirectUrl } from '@features/signIn/core/authRedirect';
 import type { AuthBrowser, AuthIntents, AuthPort, AuthRouter } from '@features/signIn/ports/ports';
 import {
-  failureReason,
   OAUTH_BROWSER_TIMEOUT_MS,
   thrownFailure,
   type OAuthFailure,
@@ -19,14 +18,17 @@ import { isPresent } from '@features/signIn/core/isPresent';
 
 type AuthorizationRequest = { kind: 'authorization_url'; url: string } | OAuthFailure;
 
-async function requestAuthorizationUrl(provider: OAuthProvider): Promise<AuthorizationRequest> {
+async function requestAuthorizationUrl(
+  authPort: AuthPort,
+  provider: OAuthProvider,
+): Promise<AuthorizationRequest> {
   const { data, error } = await withAuthDeadline(
     startOAuth({
       provider,
       options: { redirectTo: authRedirectUrl('callback'), skipBrowserRedirect: true },
     }),
   );
-  if (error) return { kind: 'error', reason: failureReason(error) };
+  if (error) return { kind: 'error', reason: authPort.transientReason(error) };
   if (!isPresent(data.url)) return { kind: 'error', reason: 'unknown' };
   return { kind: 'authorization_url', url: data.url };
 }
@@ -52,6 +54,7 @@ async function redirectFromBrowser(
 }
 
 async function exchangeRedirect(
+  authPort: AuthPort,
   intents: AuthIntents,
   redirectUrl: string,
   router: AuthRouter,
@@ -60,31 +63,35 @@ async function exchangeRedirect(
   const exchanged = outcome.kind === 'success' || outcome.kind === 'deduped';
   if (exchanged) return { kind: 'ok' };
   const reason =
-    outcome.kind === 'failure' && outcome.error ? failureReason(outcome.error) : 'unknown';
+    outcome.kind === 'failure' && outcome.error
+      ? authPort.transientReason(outcome.error)
+      : 'unknown';
   return { kind: 'error', reason };
 }
 
 async function authorizeAndExchange(
+  authPort: AuthPort,
   browser: AuthBrowser,
   intents: AuthIntents,
   provider: OAuthProvider,
   router: AuthRouter,
 ): Promise<OAuthOutcome> {
-  const authorization = await requestAuthorizationUrl(provider);
+  const authorization = await requestAuthorizationUrl(authPort, provider);
   if (authorization.kind !== 'authorization_url') return authorization;
   const redirectUrl = await redirectFromBrowser(browser, authorization.url);
   if (!isPresent(redirectUrl)) return { kind: 'cancelled' };
-  return exchangeRedirect(intents, redirectUrl, router);
+  return exchangeRedirect(authPort, intents, redirectUrl, router);
 }
 
 async function attemptSignIn(
+  authPort: AuthPort,
   browser: AuthBrowser,
   intents: AuthIntents,
   provider: OAuthProvider,
   router: AuthRouter,
 ): Promise<OAuthOutcome> {
   try {
-    return await authorizeAndExchange(browser, intents, provider, router);
+    return await authorizeAndExchange(authPort, browser, intents, provider, router);
   } catch (err) {
     return thrownFailure(err);
   }
@@ -97,7 +104,7 @@ async function signInOutcome(
   provider: OAuthProvider,
   router: AuthRouter,
 ): Promise<OAuthOutcome> {
-  const outcome = await attemptSignIn(browser, intents, provider, router);
+  const outcome = await attemptSignIn(authPort, browser, intents, provider, router);
   if (outcome.kind === 'error') authPort.reportSignInFailure(outcome.reason);
   return outcome;
 }

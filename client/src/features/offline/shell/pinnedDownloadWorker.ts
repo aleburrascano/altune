@@ -1,4 +1,5 @@
 import type { TrackId } from '@shared/catalog';
+import type { Random } from '@shared/id';
 import { equalJitterMs } from '@shared/timing';
 import { fail, isRetryable, ok, type Result } from '@shared/failure';
 import { recordEvent } from '@shared/telemetry';
@@ -12,20 +13,20 @@ import {
   downloadingEntry,
   failedEntry,
   readyEntry,
-  tagChangedEntries,
+  changeOf,
+  type EntriesChange,
 } from '@features/offline/core/pinnedEntry';
 import { warn } from '@shared/log';
 
 type QueueState = {
   entries: Record<string, PinnedEntry>;
+  lastChange?: EntriesChange | undefined;
   queue: TrackId[];
   isWorking: boolean;
 };
 
 type Setter = (partial: Partial<QueueState> | ((s: QueueState) => Partial<QueueState>)) => void;
 type Getter = () => QueueState;
-
-export type Random = () => number;
 
 export type PinnedStorage = { files: PinnedFiles; index: PinnedIndex };
 
@@ -71,9 +72,8 @@ function markEntry(set: Setter, index: PinnedIndex, trackId: TrackId, entry: Pin
   set((s) => {
     if (s.entries[trackId] === undefined) return {};
     const entries = { ...s.entries, [trackId]: entry };
-    tagChangedEntries(entries, [trackId]);
     index.scheduleSaveIndex(entries);
-    return { entries };
+    return { entries, lastChange: changeOf(entries, [trackId]) };
   });
 }
 

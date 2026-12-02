@@ -6,7 +6,7 @@ import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { testPlayers } from '@testing/fakes/player/testPlayers';
 import { testQueue } from '@testing/fakes/queue/testQueue';
 import { testQueues } from '@testing/fakes/queue/testQueues';
-import { FeaturePorts, httpFeaturePorts } from '@/mobile';
+import { FeaturePorts, httpFeaturePorts } from '@testing/fakes/mobile/featurePorts';
 
 export function makeWrapper(queryClient: QueryClient) {
   const searchState = createSearchStateStore(() => () => undefined);

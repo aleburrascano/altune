@@ -15,7 +15,7 @@ import { SidebarPlaylists } from '@features/library/view/SidebarPlaylists';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import type { LibraryPort } from '@features/library/ports/ports';
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
-import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
 const playlistsPort = createMemoryPlaylistsPort();

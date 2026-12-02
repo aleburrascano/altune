@@ -1,3 +1,4 @@
+import type { UnreleasedAudioLink, UnreleasedTrack, UnreleasedVersion } from '@shared/catalog';
 import type {
   ArtistContentResponse as WireArtistContent,
   ContentFetchResponse as WireContentFetch,
@@ -17,12 +18,7 @@ import type {
   EnrichmentResponse,
   LibraryAlbumsPage,
 } from '@features/detail/core/content';
-import type {
-  UnreleasedAudioLink,
-  UnreleasedTrack,
-  UnreleasedTracksResponse,
-  UnreleasedVersion,
-} from '@features/detail/core/unreleased';
+import type { UnreleasedTracksResponse } from '@features/detail/core/unreleased';
 
 export function toContentFetch(wire: WireContentFetch): ContentFetchResponse {
   return { items: wire.items, provider_name: wire.provider_name, status: wire.status };

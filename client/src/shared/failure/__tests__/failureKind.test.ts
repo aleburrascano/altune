@@ -3,6 +3,7 @@ import {
   ApiError,
   ContractError,
   NetworkError,
+  apiFailureClassOf,
   failureKindOf,
   kindOfCode,
   kindOfStatus,
@@ -75,5 +76,33 @@ describe('failureKindOf', () => {
     expect(failureKindOf(new ContractError('a', 'b'))).toBe('contract');
     expect(failureKindOf(new Error('x'))).toBe('unknown');
     expect(failureKindOf('boom')).toBe('unknown');
+  });
+});
+
+describe('apiFailureClassOf — the one table every adapter maps to its own union', () => {
+  it.each([
+    [new NetworkError('timeout', 'timed out'), 'network'],
+    [new NetworkError('transport', 'unreachable'), 'network'],
+    [Object.assign(new Error('fetch failed'), { name: 'AuthRetryableFetchError' }), 'network'],
+    [new ApiError(STATUS.unauthorized, 'unauthorized'), 'auth'],
+    [new ApiError(STATUS.forbidden, 'forbidden'), 'auth'],
+    [new ApiError(STATUS.notFound, 'not found'), 'not-found'],
+    [new ApiError(STATUS.gone, 'gone'), 'not-found'],
+    [new ApiError(STATUS.timeout, 'timeout'), 'server'],
+    [new ApiError(STATUS.tooManyRequests, 'slow down'), 'server'],
+    [new ApiError(STATUS.internal, 'internal'), 'server'],
+    [new ApiError(STATUS.unavailable, 'unavailable'), 'server'],
+    [new ContractError('GET /v1/tracks', 'bad shape'), 'server'],
+    [new ApiError(STATUS.conflict, 'conflict'), 'unknown'],
+    [new ApiError(STATUS.badRequest, 'bad request'), 'unknown'],
+    [null, 'unknown'],
+    ['boom', 'unknown'],
+  ])('%p is classified as %s', (error, failureClass) => {
+    expect(apiFailureClassOf(error)).toBe(failureClass);
+  });
+
+  it('never classifies by message text: a plain Error that mentions the network is unknown', () => {
+    expect(apiFailureClassOf(new Error('Network request failed'))).toBe('unknown');
+    expect(apiFailureClassOf(new Error('404 not found'))).toBe('unknown');
   });
 });

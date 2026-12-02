@@ -1,6 +1,6 @@
+import type { UnreleasedSearchHit } from '@shared/catalog';
 import { useQuery, type QueryFunctionContext } from '@tanstack/react-query';
 
-import type { UnreleasedSearchHit } from '@features/discovery/core/unreleased';
 import { discoveryKeys, STALE } from '@shared/query';
 
 import { isSearchableQuery, normalizeQuery } from '@features/discovery/core/searchPaging';

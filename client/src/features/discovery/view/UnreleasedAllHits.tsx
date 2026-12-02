@@ -1,8 +1,8 @@
+import type { UnreleasedSearchHit } from '@shared/catalog';
 import type { ReactElement } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { spacing } from '@shared/ui';
-import type { UnreleasedSearchHit } from '@features/discovery/core/unreleased';
 
 import { UnreleasedHitsSlot } from '@features/discovery/view/DiscoveryProvider';
 

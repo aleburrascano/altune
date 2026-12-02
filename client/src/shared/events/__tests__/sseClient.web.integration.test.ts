@@ -1,4 +1,4 @@
-import { SSEClient, type StreamRequest } from '@shared/events';
+import { SSEClient, type StreamRequest } from '@shared/events/shell/sseClient';
 
 const BAD_GATEWAY = 502;
 

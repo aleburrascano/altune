@@ -48,7 +48,7 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
-import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 
 const { usePinnedStore } = testOffline;
 

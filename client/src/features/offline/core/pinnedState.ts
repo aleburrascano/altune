@@ -1,7 +1,7 @@
 import type { StoreApi, UseBoundStore } from 'zustand';
 import type { TrackId } from '@shared/catalog';
 
-import type { PinnedEntry } from '@features/offline/core/pinnedEntry';
+import type { EntriesChange, PinnedEntry } from '@features/offline/core/pinnedEntry';
 
 type PinAdmission = 'accepted' | 'storage-full';
 
@@ -13,6 +13,7 @@ type UnpinAllOutcome = 'all-removed' | 'partial';
 
 export type PinnedState = {
   entries: Record<string, PinnedEntry>;
+  lastChange: EntriesChange | undefined;
   queue: TrackId[];
   isWorking: boolean;
   lastUnpinAll: UnpinAllOutcome | undefined;

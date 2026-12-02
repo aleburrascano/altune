@@ -1,0 +1,73 @@
+import type { ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+
+import { PlaylistsProvider, type PlaylistsPort } from '@features/playlists';
+import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
+import { signInTestUser } from '@testing/signInTestUser';
+import { libraryPlaylists } from '@/mobile/bridges/libraryToPlaylists';
+
+let port: PlaylistsPort;
+
+beforeEach(async () => {
+  await signInTestUser();
+  port = createMemoryPlaylistsPort();
+});
+
+interface WrapperProps {
+  children: ReactNode;
+}
+
+function wrapper({ children }: WrapperProps) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return (
+    <QueryClientProvider client={queryClient}>
+      <PlaylistsProvider port={port}>{children}</PlaylistsProvider>
+    </QueryClientProvider>
+  );
+}
+
+async function playlistNames(): Promise<string[]> {
+  const { items } = await port.getPlaylists();
+  return items.map((playlist) => playlist.name);
+}
+
+describe('the library bridge to playlists', () => {
+  it('lets library create a playlist on the playlists port', async () => {
+    const { result } = renderHook(() => libraryPlaylists.useCreatePlaylist(), { wrapper });
+
+    act(() => {
+      result.current.mutate('Focus');
+    });
+
+    await waitFor(async () => expect(await playlistNames()).toEqual(['Focus']));
+  });
+
+  it('lets library rename a playlist on the playlists port', async () => {
+    const created = await port.createPlaylist({ name: 'Focus' }, 'key-1');
+    const { result } = renderHook(() => libraryPlaylists.useRenamePlaylist(created.id), {
+      wrapper,
+    });
+
+    act(() => {
+      result.current.mutate('Deep work');
+    });
+
+    await waitFor(async () => expect(await playlistNames()).toEqual(['Deep work']));
+  });
+
+  it('lets library delete a playlist on the playlists port', async () => {
+    const created = await port.createPlaylist({ name: 'Focus' }, 'key-1');
+    const { result } = renderHook(() => libraryPlaylists.useDeletePlaylist(created.id), {
+      wrapper,
+    });
+
+    act(() => {
+      result.current.mutate();
+    });
+
+    await waitFor(async () => expect(await playlistNames()).toEqual([]));
+  });
+});

@@ -34,7 +34,7 @@ import { track } from '@features/library/__tests__/trackMutationFixtures';
 import type { Navigator } from '@shared/navigation';
 import { signInTestUser } from '@testing/signInTestUser';
 import { acceptTelemetry, shownFailureSurfaces } from '@features/library/__tests__/failureShown';
-import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
 type ActiveLibraryView = ReturnType<typeof useActiveLibraryView>;

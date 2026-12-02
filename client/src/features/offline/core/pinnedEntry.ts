@@ -10,19 +10,23 @@ type PinnedStatus = PinnedEntry['status'];
 
 export type NarrowedIndex = { entries: Record<string, PinnedEntry>; dropped: number };
 
-const changedIdsByEntries = new WeakMap<Record<string, PinnedEntry>, readonly string[]>();
+export type EntriesChange = {
+  entries: Record<string, PinnedEntry>;
+  ids: readonly string[];
+};
 
-export function tagChangedEntries(
+export function changeOf(
   entries: Record<string, PinnedEntry>,
   ids: readonly string[],
-): void {
-  changedIdsByEntries.set(entries, ids);
+): EntriesChange {
+  return { entries, ids };
 }
 
 export function changedEntryIds(
   entries: Record<string, PinnedEntry>,
+  lastChange: EntriesChange | undefined,
 ): readonly string[] | undefined {
-  return changedIdsByEntries.get(entries);
+  return lastChange?.entries === entries ? lastChange.ids : undefined;
 }
 
 export function readyEntry(trackId: TrackId, uri: string, version?: string): PinnedEntry {

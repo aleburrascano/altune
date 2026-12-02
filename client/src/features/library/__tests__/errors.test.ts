@@ -1,6 +1,5 @@
-import { ApiError, ContractError, NetworkError, RETRY_TAIL } from '@shared/failure';
+import { ApiError, NetworkError, RETRY_TAIL } from '@shared/failure';
 import {
-  classifyLibraryError,
   failureTail,
   libraryFailureAlert,
   logTrackMutationFailure,
@@ -9,33 +8,6 @@ import {
 import { asTrackId, type TrackId } from '@shared/catalog';
 
 const CONFLICT = 409;
-
-describe('classifyLibraryError — one boundary, typed errors only', () => {
-  it.each([
-    [new NetworkError('timeout', 'timed out'), 'network'],
-    [new NetworkError('transport', 'unreachable'), 'network'],
-    [Object.assign(new Error('fetch failed'), { name: 'AuthRetryableFetchError' }), 'network'],
-    [new ApiError(401, 'unauthorized'), 'auth'],
-    [new ApiError(403, 'forbidden'), 'auth'],
-    [new ApiError(404, 'not found'), 'not-found'],
-    [new ApiError(410, 'gone'), 'not-found'],
-    [new ApiError(429, 'slow down'), 'server'],
-    [new ApiError(500, 'internal'), 'server'],
-    [new ApiError(503, 'unavailable'), 'server'],
-    [new ContractError('GET /v1/tracks', 'bad shape'), 'server'],
-    [new ApiError(CONFLICT, 'conflict'), 'unknown'],
-    [new ApiError(400, 'bad request'), 'unknown'],
-    [null, 'unknown'],
-    ['boom', 'unknown'],
-  ])('%p is classified as %s', (error, failure) => {
-    expect(classifyLibraryError(error)).toBe(failure);
-  });
-
-  it('never classifies by message text: a plain Error that mentions the network is unknown', () => {
-    expect(classifyLibraryError(new Error('Network request failed'))).toBe('unknown');
-    expect(classifyLibraryError(new Error('404 not found'))).toBe('unknown');
-  });
-});
 
 describe('failureTail — the closing ask of a failure Alert', () => {
   it('asks to sign in for an auth failure and to try again for everything else', () => {

@@ -1,12 +1,6 @@
 import { signInWithPassword } from '@shared/auth';
 
-import {
-  classifyAuthError,
-  isInvalidCredentialsError,
-  isUnconfirmedEmailError,
-  type SignInFailureReason,
-  type SupabaseAuthErrorLike,
-} from '@features/signIn/core/errors';
+import type { SignInFailureReason } from '@features/signIn/core/errors';
 import {
   useAttemptLockout,
   useAuthPort,
@@ -21,13 +15,6 @@ type SignInResult =
   | { kind: 'ok' }
   | { kind: 'error'; reason: SignInFailureReason };
 
-function signInErrorReason(error: SupabaseAuthErrorLike): SignInFailureReason {
-  return classifyAuthError(error, [
-    [isUnconfirmedEmailError, 'email_not_confirmed'],
-    [isInvalidCredentialsError, 'invalid_credentials'],
-  ]);
-}
-
 export function useSignIn() {
   const authPort = useAuthPort();
   const lockout = useAttemptLockout();
@@ -41,7 +28,7 @@ export function useSignIn() {
           health.recordSignInOk();
           return { kind: 'ok' } as const;
         }
-        const reason = signInErrorReason(error);
+        const reason = authPort.signInReason(error);
         authPort.reportSignInFailure(reason);
         return { kind: 'error', reason } as const;
       },

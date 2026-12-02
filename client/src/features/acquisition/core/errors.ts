@@ -1,4 +1,6 @@
-export type AcquisitionFailureKind = 'network' | 'auth' | 'not-found' | 'server' | 'unknown';
+import type { ApiFailureClass } from '@shared/failure';
+
+export type AcquisitionFailureKind = ApiFailureClass;
 
 export interface AcquisitionFailureDetails {
   kind: AcquisitionFailureKind;

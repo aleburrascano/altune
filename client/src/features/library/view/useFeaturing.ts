@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react';
+import { apiFailureClassOf } from '@shared/failure';
 import { useQuery } from '@tanstack/react-query';
 import type { FeaturedArtist, DiscoveryKind, DiscoveryResult } from '@shared/catalog';
 import { libraryKeys, STALE } from '@shared/query';
 import { useLibraryPort } from '@features/library/view/LibraryProvider';
-import {
-  failureLogFields,
-  libraryFailureAlert,
-  classifyLibraryError,
-} from '@features/library/core/errors';
+import { failureLogFields, libraryFailureAlert } from '@features/library/core/errors';
 import type { FailureAlert } from '@shared/ui';
 import { detailHref, type Navigator } from '@shared/navigation';
 import type { LibraryPort } from '@features/library/ports/ports';
@@ -71,7 +68,7 @@ function exploreFailureAlert(artist: string, error: unknown): FailureAlert {
     'library.explore_artist',
     'Search failed',
     lead,
-    classifyLibraryError(error),
+    apiFailureClassOf(error),
   );
 }
 

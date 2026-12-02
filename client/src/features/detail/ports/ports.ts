@@ -1,10 +1,5 @@
-import type {
-  CreateTrackRequest,
-  DiscoveryKind,
-  DiscoverySearchResponse,
-  ListTracksResponse,
-  TrackResponse,
-} from '@shared/catalog';
+import type { CreateTrackRequest, ListTracksResponse, TrackResponse } from '@shared/catalog';
+import type { DiscoverySearchPort } from '@features/detail/core/resolveEntityQuery';
 import type {
   AlbumTracksRequest,
   ArtistContentOptions,
@@ -23,26 +18,13 @@ import type {
   UnreleasedTracksResponse,
 } from '@features/detail/core/unreleased';
 
-interface DiscoverySearchParams {
-  q: string;
-  kinds?: DiscoveryKind[];
-  limit?: number;
-  offset?: number;
-  saveHistory?: boolean;
-  searchId?: string;
-}
-
 interface TracksPageParams {
   limit: number;
   offset: number;
   q?: string;
 }
 
-export interface DetailPort {
-  searchDiscovery: (
-    params: DiscoverySearchParams,
-    signal?: AbortSignal,
-  ) => Promise<DiscoverySearchResponse>;
+export interface DetailPort extends DiscoverySearchPort {
   getEnrichment: (params: EnrichmentLookup) => Promise<EnrichmentResponse>;
   getDeezerEnrichment: (params: DeezerLookup) => Promise<DeezerEnrichmentResponse>;
   getAlbumTracks: (request: AlbumTracksRequest) => Promise<ContentFetchResponse>;

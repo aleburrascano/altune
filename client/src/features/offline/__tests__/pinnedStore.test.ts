@@ -503,6 +503,24 @@ describe('pinMany reports a per-batch result', () => {
       await expect(batch).resolves.toEqual({ requested: 1, failed: 0 });
     });
 
+    it('settles a batch whose tracks change in an entries object no store action recorded', async () => {
+      let finish!: (urls: ResolvedAudioUrl[]) => void;
+      serveAudioUrls(() => new Promise<ResolvedAudioUrl[]>((res) => (finish = res)));
+
+      const batch = usePinnedStore.getState().pinMany([asTrackId('A')]);
+      await act(async () => {
+        await flushMicrotasks();
+        usePinnedStore.setState({
+          entries: { A: { trackId: asTrackId('A'), status: 'failed' } },
+          lastChange: { entries: {}, ids: ['unrelated'] },
+        });
+        await flush();
+      });
+
+      await expect(batch).resolves.toEqual({ requested: 1, failed: 1 });
+      finish([resolved('A')]);
+    });
+
     it('resolves an empty result straight away when nothing needs downloading', async () => {
       await expect(usePinnedStore.getState().pinMany([])).resolves.toEqual({
         requested: 0,

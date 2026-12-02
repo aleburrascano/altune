@@ -1,5 +1,4 @@
-import type { UnreleasedTrack } from '@features/detail/core/unreleased';
-import type { DiscoveryResult } from '@shared/catalog';
+import type { DiscoveryResult, UnreleasedTrack } from '@shared/catalog';
 import { isAcquirable, unreleasedAsResult } from '@features/detail/core/unreleasedTrack';
 
 const ARTIST: DiscoveryResult = {

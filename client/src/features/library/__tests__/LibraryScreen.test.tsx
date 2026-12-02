@@ -24,7 +24,7 @@ import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemory
 import { testOffline, libraryPinned } from '@testing/fakes/offline/testOffline';
 import { signInTestUser } from '@testing/signInTestUser';
 import { acceptTelemetry, shownFailureSurfaces } from '@features/library/__tests__/failureShown';
-import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 
 const { usePinnedStore } = testOffline;
 

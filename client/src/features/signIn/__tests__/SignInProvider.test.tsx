@@ -3,11 +3,13 @@ import type { ReactNode } from 'react';
 
 import { SignInProvider, useAuthPort } from '@features/signIn/view/SignInProvider';
 import type { AuthBrowser, AuthPort } from '@features/signIn/ports/ports';
+import { supabaseAuthReasons } from '@features/signIn/adapters/supabase/authErrors';
 import { intents, recovery } from '@features/signIn/__tests__/authTestUtils';
 import { createSignInHealth } from '@features/signIn/core/signInHealth';
 import { createAttemptLockoutStore } from '@features/signIn/core/attemptLockoutStore';
 
 const port: AuthPort = {
+  ...supabaseAuthReasons,
   reportSignInFailure: () => undefined,
 };
 

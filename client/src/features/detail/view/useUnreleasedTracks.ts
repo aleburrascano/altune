@@ -7,7 +7,13 @@ import {
   type QueryFunctionContext,
 } from '@tanstack/react-query';
 
-import { type DiscoveryResult, type DiscoverySource, isReady, sourceIdList } from '@shared/catalog';
+import {
+  type DiscoveryResult,
+  type DiscoverySource,
+  isReady,
+  sourceIdList,
+  type UnreleasedTrack,
+} from '@shared/catalog';
 import { detailKeys, STALE } from '@shared/query';
 
 import {
@@ -16,7 +22,7 @@ import {
   type OwnedTrack,
 } from '@features/detail/core/ownedTrack';
 import type { SaveState } from '@features/detail/core/saveTrack';
-import type { UnreleasedTrack, UnreleasedTracksResponse } from '@features/detail/core/unreleased';
+import type { UnreleasedTracksResponse } from '@features/detail/core/unreleased';
 import { trackExtras } from '@features/detail/core/trackExtras';
 import { isAcquirable, unreleasedAsResult } from '@features/detail/core/unreleasedTrack';
 import type { DetailPort } from '@features/detail/ports/ports';

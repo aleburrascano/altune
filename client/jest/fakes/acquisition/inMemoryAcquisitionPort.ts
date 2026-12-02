@@ -1,42 +1,18 @@
 import type { TrackId } from '@shared/catalog';
-import {
-  ApiError,
-  ContractError,
-  NetworkError,
-  type FailureKind,
-  correlationIdOf,
-  failureKindOf,
-  isRetryable,
-} from '@shared/failure';
+import { ApiError, apiFailureClassOf, correlationIdOf, isRetryable } from '@shared/failure';
 
 import type { AcquisitionPort } from '@features/acquisition';
 import {
   AcquisitionFailure,
   type AcquisitionFailureDetails,
-  type AcquisitionFailureKind,
 } from '@features/acquisition/core/errors';
 
 const NOT_FOUND_STATUS = 404;
 
-const KIND_OF_API_FAILURE: Partial<Record<FailureKind, AcquisitionFailureKind>> = {
-  unauthorized: 'auth',
-  'not-found': 'not-found',
-  'rate-limited': 'server',
-  server: 'server',
-  timeout: 'server',
-};
-
-function kindOf(error: unknown): AcquisitionFailureKind {
-  if (error instanceof ApiError) return KIND_OF_API_FAILURE[failureKindOf(error)] ?? 'unknown';
-  if (error instanceof ContractError) return 'server';
-  if (error instanceof NetworkError) return 'network';
-  return 'unknown';
-}
-
 export function failureFromWire(error: unknown): AcquisitionFailure {
   const correlationId = correlationIdOf(error);
   const details: AcquisitionFailureDetails = {
-    kind: kindOf(error),
+    kind: apiFailureClassOf(error),
     retryable: isRetryable(error),
     cause: error,
   };

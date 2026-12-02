@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { apiFailureClassOf } from '@shared/failure';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useAppMutation, libraryKeys, refetchWithoutEvent } from '@shared/query';
 import type { FailureAlert } from '@shared/ui';
@@ -23,7 +24,6 @@ import {
   logTrackMutationFailure,
   failureLogFields,
   libraryFailureAlert,
-  classifyLibraryError,
   isTrackGoneAfterDelete,
   failureTail,
   type LibraryFailure,
@@ -187,7 +187,7 @@ function logBulkFailure(warn: LibraryWarn) {
 }
 
 function dominantFailure(failures: DeleteTrackFailure[]): LibraryFailure {
-  const kinds = failures.map(({ error }) => classifyLibraryError(error));
+  const kinds = failures.map(({ error }) => apiFailureClassOf(error));
   return kinds.includes('auth') ? 'auth' : (kinds[0] ?? 'unknown');
 }
 
@@ -240,7 +240,7 @@ const BULK_RUN_FAILED = 'Could not remove these tracks.';
 const TRACK_DELETE_FAILED = 'Could not remove the track.';
 
 function deleteFailedAlert(surface: string, lead: string, error: unknown): FailureAlert {
-  return libraryFailureAlert(surface, 'Delete failed', lead, classifyLibraryError(error));
+  return libraryFailureAlert(surface, 'Delete failed', lead, apiFailureClassOf(error));
 }
 
 export function useDeleteTracks() {

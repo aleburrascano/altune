@@ -14,9 +14,13 @@ import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 import { DetailProvider, type DetailPort } from '@features/detail';
 import { recordWarnings, type RecordingDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
 import { createSearchStateStore } from '@features/discovery';
-import { FeaturePorts, httpFeaturePorts, type FeaturePortSet } from '@/mobile';
+import {
+  FeaturePorts,
+  httpFeaturePorts,
+  type FeaturePortSet,
+} from '@testing/fakes/mobile/featurePorts';
 import { testOffline } from '@testing/fakes/offline/testOffline';
-import { detailPlaylistSheet } from '@testing/fakes/playlists/testPlaylists';
+import { detailPlaylistSheet } from '@testing/fakes/mobile/playlistBridges';
 
 function deliverInsideAct(callback: () => void): void {
   act(callback);

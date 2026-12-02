@@ -18,11 +18,8 @@ import {
 } from '@shared/auth';
 import type { DiscoveryResult } from '@shared/catalog';
 import { asTrackId } from '@shared/catalog';
-import {
-  startServerEvents,
-  type ServerEvent,
-  type ServerEventsClientFactory,
-} from '@shared/events';
+import { startAppServerEvents } from '@shared/events';
+import { driveAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { detailHref, readDetailHandoff } from '@shared/navigation';
 import type * as AuthDoor from '@shared/auth';
 import type * as SessionDoor from '@shared/session';
@@ -196,63 +193,62 @@ describe('session restore across process death', () => {
 });
 
 describe('server event stream across an account switch', () => {
-  function acquisitionStartedFor(trackId: string): ServerEvent {
-    return { id: `evt-${trackId}`, type: 'track_acquisition_started', data: { track_id: trackId } };
+  function acquisitionStartedFor(trackId: string): string {
+    return `id: evt-${trackId}\nevent: track_acquisition_started\ndata: {"track_id":"${trackId}"}\n\n`;
   }
 
-  type FakeStream = ReturnType<ServerEventsClientFactory> & {
-    deliver: (event: ServerEvent) => void;
-  };
+  class FakeStreamRequest {
+    responseText = '';
+    status = 200;
+    onprogress: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    onloadend: (() => void) | null = null;
+    isOpen = true;
 
-  let streams: FakeStream[] = [];
+    open(): void {}
+    setRequestHeader(): void {}
+    getResponseHeader(): string | null {
+      return null;
+    }
+    send(): void {}
+    abort(): void {
+      this.isOpen = false;
+    }
 
-  const openFakeStream: ServerEventsClientFactory = (_url, _getToken, onEvent) => {
-    let isOpen = false;
-    let isDisposed = false;
-    const stream: FakeStream = {
-      deliver: (event) => {
-        if (isOpen) onEvent(event);
-      },
-      connect: async () => {
-        isOpen = !isDisposed;
-      },
-      disconnect: () => {
-        isOpen = false;
-      },
-      dispose: () => {
-        isOpen = false;
-        isDisposed = true;
-      },
-    };
-    streams.push(stream);
-    return stream;
-  };
+    deliver(frames: string): void {
+      if (!this.isOpen) return;
+      this.responseText += frames;
+      this.onprogress?.();
+    }
+  }
 
-  function useFakeServerEvents(): void {
+  let streams: FakeStreamRequest[] = [];
+  const RealXMLHttpRequest = global.XMLHttpRequest;
+
+  class RecordedStreamRequest extends FakeStreamRequest {
+    constructor() {
+      super();
+      streams.push(this);
+    }
+  }
+
+  function useServerEvents(): void {
     const cache = useQueryClient();
     useEffect(
-      () =>
-        startServerEvents({
-          cache,
-          createClient: openFakeStream,
-          getToken: async () => null,
-          foreground: { isActive: () => true, subscribe: () => () => undefined },
-          warn: () => undefined,
-          effects: { ...noEventEffects, ...testAcquisitionEffects },
-        }),
+      () => startAppServerEvents(cache, { ...noEventEffects, ...testAcquisitionEffects }),
       [cache],
     );
   }
 
-  function streamAt(index: number): FakeStream {
+  function streamAt(index: number): FakeStreamRequest {
     const stream = streams[index];
     if (!stream) throw new Error(`no SSE stream was opened at index ${index}`);
     return stream;
   }
 
-  function deliverOn(index: number, event: ServerEvent): void {
+  function deliverOn(index: number, frames: string): void {
     act(() => {
-      streamAt(index).deliver(event);
+      streamAt(index).deliver(frames);
     });
   }
 
@@ -267,7 +263,7 @@ describe('server event stream across an account switch', () => {
     const rendered = renderHook(
       () => {
         useSession();
-        useFakeServerEvents();
+        useServerEvents();
       },
       { wrapper: makeWrapper(new QueryClient()) },
     );
@@ -277,9 +273,15 @@ describe('server event stream across an account switch', () => {
 
   beforeEach(() => {
     streams = [];
+    driveAppState();
+    global.XMLHttpRequest = RecordedStreamRequest as unknown as typeof XMLHttpRequest;
     act(() => {
       testAcquisition.trackStatus.getState().reset();
     });
+  });
+
+  afterEach(() => {
+    global.XMLHttpRequest = RealXMLHttpRequest;
   });
 
   describe("a server event on the previous account's stream does not reach the next one", () => {
@@ -304,9 +306,9 @@ describe('server event stream across an account switch', () => {
     it('opens a fresh stream for the next account, so B still receives their own events', async () => {
       const rendered = await renderAppSignedInAs(USER_A);
 
-      auth.emit('SIGNED_IN', sessionFor(USER_B));
+      auth.switchTo(sessionFor(USER_B));
 
-      expect(streams).toHaveLength(2);
+      await waitFor(() => expect(streams).toHaveLength(2));
       deliverOn(1, acquisitionStartedFor('track-of-user-b'));
       expect(statusesInCache()).toHaveProperty('track-of-user-b');
       rendered.unmount();

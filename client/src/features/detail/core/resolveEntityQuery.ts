@@ -1,10 +1,23 @@
 import type { UseQueryOptions } from '@tanstack/react-query';
 
-import type { DiscoveryKind, DiscoveryResult } from '@shared/catalog';
+import type { DiscoveryKind, DiscoveryResult, DiscoverySearchResponse } from '@shared/catalog';
 import { detailKeys, STALE } from '@shared/query';
-import type { DetailPort } from '@features/detail/ports/ports';
 
-export type DiscoverySearchPort = Pick<DetailPort, 'searchDiscovery'>;
+export interface DiscoverySearchParams {
+  q: string;
+  kinds?: DiscoveryKind[];
+  limit?: number;
+  offset?: number;
+  saveHistory?: boolean;
+  searchId?: string;
+}
+
+export interface DiscoverySearchPort {
+  searchDiscovery: (
+    params: DiscoverySearchParams,
+    signal?: AbortSignal,
+  ) => Promise<DiscoverySearchResponse>;
+}
 
 export function resolveEntityQuery(
   kind: DiscoveryKind,

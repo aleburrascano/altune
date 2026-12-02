@@ -25,7 +25,8 @@ import { createPlaybackWrapper, idlePlayback } from '@testing/queryHarness';
 import { testPlayers } from '@testing/fakes/player/testPlayers';
 import { testQueue } from '@testing/fakes/queue/testQueue';
 import { testQueues } from '@testing/fakes/queue/testQueues';
-import { FeaturePorts, httpFeaturePorts, type FeaturePortSet } from '@/mobile';
+import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
+import { httpFeaturePorts, type FeaturePortSet } from '@/mobile/wiring/httpFeaturePorts';
 
 const { __http } = require('@testing/doubles/fetch.js');
 

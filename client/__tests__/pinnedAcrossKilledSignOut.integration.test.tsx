@@ -50,10 +50,12 @@ describe('pinned downloads across a killed sign-out', () => {
     setDeviceFileStoreIn(require('@shared/files'));
     const { createOffline, httpOfflinePort } = require('@features/offline');
     const { onIdentityChange, onSignOut } = require('@shared/session');
+    const { systemRandom } = require('@shared/id');
+    const { monotonicNow } = require('@shared/timing');
     return createOffline({
       port: httpOfflinePort,
-      now: () => performance.now(),
-      random: () => Math.random(),
+      now: monotonicNow,
+      random: systemRandom,
       onSignOut,
       onIdentityChange,
     });

@@ -1,15 +1,9 @@
 import { warn } from '@shared/log';
 import { signUp } from '@shared/auth';
 
-import {
-  classifyAuthError,
-  isAlreadyRegisteredError,
-  isSignupDisabledError,
-  isWeakPasswordError,
-  supabaseErrorDetail,
-  type TransientAuthReason,
-} from '@features/signIn/core/errors';
+import { supabaseErrorDetail, type SignUpFailureReason } from '@features/signIn/core/errors';
 import { authRedirectUrl } from '@features/signIn/core/authRedirect';
+import { useAuthPort } from '@features/signIn/view/SignInProvider';
 
 import { useAsyncAuthAction } from '@features/signIn/view/useAsyncAuthAction';
 
@@ -18,10 +12,7 @@ type SignUpResult =
   | { kind: 'pending' }
   | { kind: 'ok' }
   | { kind: 'awaiting-confirmation' }
-  | {
-      kind: 'error';
-      reason: TransientAuthReason | 'weak_password' | 'already_registered' | 'signup_disabled';
-    };
+  | { kind: 'error'; reason: SignUpFailureReason };
 
 type SettledSignUp = Exclude<SignUpResult, { kind: 'idle' | 'pending' }>;
 
@@ -42,6 +33,7 @@ function signUpOutcome(data: SignUpResponseData): SettledSignUp {
 }
 
 export function useSignUp() {
+  const authPort = useAuthPort();
   const { state, run } = useAsyncAuthAction<SignUpResult, [string, string]>(
     async (email, password) => {
       const { data: response, error } = await signUp({
@@ -51,14 +43,7 @@ export function useSignUp() {
       });
       if (error) {
         warn('[auth] sign-up failed', supabaseErrorDetail(error));
-        return {
-          kind: 'error',
-          reason: classifyAuthError(error, [
-            [isWeakPasswordError, 'weak_password'],
-            [isAlreadyRegisteredError, 'already_registered'],
-            [isSignupDisabledError, 'signup_disabled'],
-          ]),
-        };
+        return { kind: 'error', reason: authPort.signUpReason(error) };
       }
       return signUpOutcome(response);
     },

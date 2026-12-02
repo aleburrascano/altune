@@ -54,6 +54,7 @@ import {
 import { createAcquisition } from '@features/acquisition';
 import { createQueueStore } from '@features/queue';
 import { systemRandom } from '@shared/id';
+import { monotonicNow } from '@shared/timing';
 import {
   OfflineReconcileBridge,
   createOffline,
@@ -96,8 +97,8 @@ installAuthClient(
 const acquisition = createAcquisition({ onSignOut });
 const offline = createOffline({
   port: httpOfflinePort,
-  now: () => performance.now(),
-  random: () => Math.random(),
+  now: monotonicNow,
+  random: systemRandom,
   onSignOut,
   onIdentityChange,
 });

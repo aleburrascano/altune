@@ -11,16 +11,18 @@ import {
 } from '@features/offline/adapters/storage/pinnedFiles';
 import {
   type PinnedEntry,
+  changeOf,
   changedEntryIds,
   queuedEntry,
   readyEntry,
-  tagChangedEntries,
 } from '@features/offline/core/pinnedEntry';
 import {
   createPinnedIndex,
   type PinnedIndex,
 } from '@features/offline/adapters/storage/pinnedIndex';
+import type { Random } from '@shared/id';
 import { warn } from '@shared/log';
+import type { Clock } from '@shared/timing';
 
 function noEntries(): Record<string, PinnedEntry> {
   return {};
@@ -79,7 +81,7 @@ function awaitBatchSettled(
     if (settleIfDone()) return;
     const unsubscribe = store.subscribe((state, previous) => {
       if (state.entries === previous.entries) return;
-      const changed = changedEntryIds(state.entries);
+      const changed = changedEntryIds(state.entries, state.lastChange);
       for (const id of changed ?? batch) {
         if (batch.has(id)) classify(state.entries, id);
       }
@@ -117,8 +119,11 @@ function removeChunk(
   const stillOnDisk = storage.files.deletePinnedMany(chunk);
   const entries = withoutRemoved(get().entries, chunk, stillOnDisk);
   storage.index.scheduleSaveIndex(entries);
-  tagChangedEntries(entries, chunk);
-  set((s) => ({ entries, queue: s.queue.filter((trackId) => entries[trackId] !== undefined) }));
+  set((s) => ({
+    entries,
+    lastChange: changeOf(entries, chunk),
+    queue: s.queue.filter((trackId) => entries[trackId] !== undefined),
+  }));
   return chunk.filter((trackId) => entries[trackId] !== undefined);
 }
 
@@ -131,7 +136,7 @@ async function removeInChunks(
   get: () => PinnedState,
   storage: PinnedStorage,
   trackIds: readonly TrackId[],
-  now: () => number,
+  now: Clock,
 ): Promise<UnpinRun> {
   const startedAt = now();
   const deleteFailed: TrackId[] = [];
@@ -173,8 +178,8 @@ type SubscribeIdentity = (listener: (userId: string | null) => void) => () => vo
 
 export type OfflineDeps = {
   port: OfflinePort;
-  now: () => number;
-  random: () => number;
+  now: Clock;
+  random: Random;
   onSignOut: SubscribeSignOut;
   onIdentityChange: SubscribeIdentity;
   files?: PinnedFiles;
@@ -211,6 +216,7 @@ export function createOffline({
 
   const usePinnedStore: PinnedStore = create<PinnedState>((set, get) => ({
     entries: offlineDownloadsSupported ? index.loadIndex() : noEntries(),
+    lastChange: undefined,
     queue: [],
     isWorking: false,
     lastUnpinAll: undefined,
@@ -223,9 +229,13 @@ export function createOffline({
       }
       set((s) => {
         const entries = { ...s.entries, [trackId]: queuedEntry(trackId) };
-        tagChangedEntries(entries, [trackId]);
         index.saveIndex(entries);
-        return { entries, queue: [...s.queue, trackId], lastUnpinAll: undefined };
+        return {
+          entries,
+          lastChange: changeOf(entries, [trackId]),
+          queue: [...s.queue, trackId],
+          lastUnpinAll: undefined,
+        };
       });
       startQueue(set, get);
       return 'accepted';
@@ -242,9 +252,13 @@ export function createOffline({
       set((s) => {
         const next = { ...s.entries };
         for (const id of fresh) next[id] = queuedEntry(id);
-        tagChangedEntries(next, fresh);
         index.saveIndex(next);
-        return { entries: next, queue: [...s.queue, ...fresh], lastUnpinAll: undefined };
+        return {
+          entries: next,
+          lastChange: changeOf(next, fresh),
+          queue: [...s.queue, ...fresh],
+          lastUnpinAll: undefined,
+        };
       });
       const settled = awaitBatchSettled(usePinnedStore, [...new Set(fresh)]);
       startQueue(set, get);
@@ -259,9 +273,12 @@ export function createOffline({
       set((s) => {
         const entries = { ...s.entries };
         delete entries[trackId];
-        tagChangedEntries(entries, [trackId]);
         index.saveIndex(entries);
-        return { entries, queue: s.queue.filter((id) => id !== trackId) };
+        return {
+          entries,
+          lastChange: changeOf(entries, [trackId]),
+          queue: s.queue.filter((id) => id !== trackId),
+        };
       });
     },
 

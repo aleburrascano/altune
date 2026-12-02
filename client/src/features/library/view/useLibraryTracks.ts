@@ -5,6 +5,7 @@ import {
   type QueryClient,
   type InfiniteData,
 } from '@tanstack/react-query';
+import { apiFailureClassOf } from '@shared/failure';
 import { useEffect } from 'react';
 import type { LibrarySort } from '@features/library/core/libraryGroups';
 import type { ListTracksResponse, TrackResponse } from '@shared/catalog';
@@ -13,7 +14,6 @@ import type { LibraryPort } from '@features/library/ports/ports';
 import { useLibraryPort } from '@features/library/view/LibraryProvider';
 import {
   failureLogFields,
-  classifyLibraryError,
   type LibraryFailure,
   type LibraryWarn,
 } from '@features/library/core/errors';
@@ -55,7 +55,7 @@ function loadedPagesOnFailure({ warn, tracks, onFallback }: LoadedPagesFallback)
       loaded: tracks.length,
       ...failureLogFields(error),
     });
-    onFallback?.(classifyLibraryError(error), tracks.length);
+    onFallback?.(apiFailureClassOf(error), tracks.length);
     return tracks;
   };
 }

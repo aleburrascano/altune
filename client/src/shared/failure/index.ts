@@ -16,8 +16,13 @@ export {
   isSessionFetchFailure,
   isSessionRefusal,
 } from '@shared/failure/core/errors';
-export { failureKindOf, kindOfCode, kindOfStatus } from '@shared/failure/core/failureKind';
-export type { FailureKind } from '@shared/failure/core/failureKind';
+export {
+  apiFailureClassOf,
+  failureKindOf,
+  kindOfCode,
+  kindOfStatus,
+} from '@shared/failure/core/failureKind';
+export type { ApiFailureClass, FailureKind } from '@shared/failure/core/failureKind';
 export { unhandled } from '@shared/failure/core/unhandled';
 export { fail, ok } from '@shared/failure/core/result';
 export type { Result } from '@shared/failure/core/result';
