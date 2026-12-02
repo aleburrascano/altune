@@ -6,7 +6,7 @@ import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisit
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
 import { testDetailPlayer } from '@testing/fakes/player/testPlayers';
 import { testDetailQueue } from '@testing/fakes/queue/testQueues';
-import { TestQueueProvider } from '@testing/fakes/queue/testQueueStore';
+import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 import { detailPlaylistSheet } from '@testing/fakes/playlists/testPlaylists';
 
 interface TestDetailProviderProps {

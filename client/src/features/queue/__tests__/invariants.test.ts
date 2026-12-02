@@ -4,14 +4,15 @@ import * as path from 'path';
 
 const SRC_DIR = path.resolve(__dirname, '..', '..', '..');
 const QUEUE_DIR = path.resolve(__dirname, '..');
-const ALLOWED_QUEUE_STORE_IMPORTERS = [
+const ALLOWED_QUEUE_STORE_BUILDERS = [
   path.join(SRC_DIR, 'features', 'queue'),
-  path.join(SRC_DIR, 'features', 'player'),
   path.join(SRC_DIR, 'mobile'),
 ];
 
 const ACQUISITION_READY_LITERAL = /['"]ready['"]/;
-const QUEUE_STORE_REFERENCE = /\buseQueueStore\b/;
+const QUEUE_STORE_BUILD = /\bcreateQueueStore\(/;
+const MODULE_LEVEL_QUEUE_STORE =
+  /^(?:export\s+)?(?:const|let|var)\s+\w+\s*(?::[^=]+)?=\s*createQueueStore\(/m;
 
 function listSourceFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -29,9 +30,15 @@ function findAcquisitionReadyCheckers(dir: string): string[] {
   );
 }
 
-function findQueueStoreImporters(dir: string): string[] {
+function findQueueStoreBuilders(dir: string): string[] {
   return listSourceFiles(dir).filter((file) =>
-    QUEUE_STORE_REFERENCE.test(fs.readFileSync(file, 'utf8')),
+    QUEUE_STORE_BUILD.test(fs.readFileSync(file, 'utf8')),
+  );
+}
+
+function findModuleLevelQueueStores(dir: string): string[] {
+  return listSourceFiles(dir).filter((file) =>
+    MODULE_LEVEL_QUEUE_STORE.test(fs.readFileSync(file, 'utf8')),
   );
 }
 
@@ -82,30 +89,49 @@ describe('the queue never checks playability itself', () => {
   });
 });
 
-describe('useQueueStore is reached only through the useQueuePlayback facade', () => {
-  it('finds no importer of useQueueStore outside features/queue, features/player and mobile', () => {
-    const offenders = findQueueStoreImporters(SRC_DIR).filter(
-      (file) => !isUnderAnAllowedDir(file, ALLOWED_QUEUE_STORE_IMPORTERS),
+describe('the queue store is built once, by mobile', () => {
+  it('finds no createQueueStore call outside features/queue and mobile', () => {
+    const offenders = findQueueStoreBuilders(SRC_DIR).filter(
+      (file) => !isUnderAnAllowedDir(file, ALLOWED_QUEUE_STORE_BUILDERS),
     );
 
     expect(offenders).toEqual([]);
   });
 
-  it('flags a fixture file outside the facade that reaches the store directly, proving the scan is not vacuous', () => {
+  it('flags a fixture file outside mobile that builds its own store, proving the scan is not vacuous', () => {
     withTempFixtureDir(
       (dir) => {
         fs.writeFileSync(
           path.join(dir, 'RogueScreen.tsx'),
-          "import { useQueueStore } from '@features/queue/shell/queueStore';\n" +
-            'export const RogueScreen = () => useQueueStore.getState().currentIndex;\n',
+          "import { createQueueStore } from '@features/queue';\n" +
+            'export const RogueScreen = () => createQueueStore({ random: Math.random });\n',
         );
       },
       (dir) => {
-        const offenders = findQueueStoreImporters(dir).filter(
-          (file) => !isUnderAnAllowedDir(file, ALLOWED_QUEUE_STORE_IMPORTERS),
+        const offenders = findQueueStoreBuilders(dir).filter(
+          (file) => !isUnderAnAllowedDir(file, ALLOWED_QUEUE_STORE_BUILDERS),
         );
 
         expect(offenders).toEqual([path.join(dir, 'RogueScreen.tsx')]);
+      },
+    );
+  });
+
+  it('finds no module-level queue store in any feature', () => {
+    expect(findModuleLevelQueueStores(path.join(SRC_DIR, 'features'))).toEqual([]);
+  });
+
+  it('flags a fixture file that holds a queue store at module level, proving the scan is not vacuous', () => {
+    withTempFixtureDir(
+      (dir) => {
+        fs.writeFileSync(
+          path.join(dir, 'singleton.ts'),
+          "import { createQueueStore } from '@features/queue';\n" +
+            'export const queueSingleton = createQueueStore({ random: () => 0 });\n',
+        );
+      },
+      (dir) => {
+        expect(findModuleLevelQueueStores(dir)).toEqual([path.join(dir, 'singleton.ts')]);
       },
     );
   });

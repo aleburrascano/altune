@@ -1,4 +1,4 @@
-import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
+import { testQueue as useQueueStore } from '@testing/fakes/queue/testQueue';
 import TrackPlayer from 'react-native-track-player';
 
 import { audioStreamUrl } from '@shared/apiClient';
@@ -53,7 +53,7 @@ beforeEach(() => {
 describe('createNativePlaybackActions', () => {
   it('play shows the track, clears the queue, and loads it natively', async () => {
     const setTrack = jest.fn();
-    const { controls } = createNativePlaybackActions(setTrack);
+    const { controls } = createNativePlaybackActions(useQueueStore, setTrack);
     useQueueStore.getState().loadQueue([numberedPreviewTrack(1), numberedPreviewTrack(2)], 0, null);
 
     await controls.play(numberedPreviewTrack(3));
@@ -65,7 +65,7 @@ describe('createNativePlaybackActions', () => {
   });
 
   it('play reports a native load failure against the track', async () => {
-    const { controls } = createNativePlaybackActions(jest.fn());
+    const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
     __player.failNext('add', new Error('native add failed'));
 
     await controls.play(numberedPreviewTrack(1));
@@ -78,7 +78,7 @@ describe('createNativePlaybackActions', () => {
   });
 
   it('play reports a refused stream load with the auth kind', async () => {
-    const { controls } = createNativePlaybackActions(jest.fn());
+    const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
     __player.failNext(
       'add',
       Object.assign(new Error('Response code: 403'), { code: 'android-io-bad-http-status' }),
@@ -90,7 +90,7 @@ describe('createNativePlaybackActions', () => {
   });
 
   it('seekTo resumes playback only when it was last synced as playing', async () => {
-    const native = createNativePlaybackActions(jest.fn());
+    const native = createNativePlaybackActions(useQueueStore, jest.fn());
 
     native.controls.seekTo(1500);
     await flushPromises();
@@ -104,7 +104,7 @@ describe('createNativePlaybackActions', () => {
   });
 
   it('seekTo honours the initial playing state before the first sync', async () => {
-    const native = createNativePlaybackActions(jest.fn(), true);
+    const native = createNativePlaybackActions(useQueueStore, jest.fn(), true);
 
     native.controls.seekTo(2000);
     await flushPromises();
@@ -113,7 +113,7 @@ describe('createNativePlaybackActions', () => {
   });
 
   it('retry replays the remembered track when no queue is active', async () => {
-    const native = createNativePlaybackActions(jest.fn());
+    const native = createNativePlaybackActions(useQueueStore, jest.fn());
     native.rememberTrack(numberedPreviewTrack(7));
 
     native.controls.retry();
@@ -130,7 +130,7 @@ describe('createNativePlaybackActions', () => {
     });
 
     it('skip commands never reject to the UI handler', async () => {
-      const { controls } = createNativePlaybackActions(jest.fn());
+      const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
       __player.failNext('skipToNext');
 
       await expect(controls.skipNext()).resolves.toBeUndefined();
@@ -148,7 +148,7 @@ describe('createNativePlaybackActions', () => {
     }
 
     it('reports a rejected skip against the current queue track instead of swallowing it', async () => {
-      const { controls } = createNativePlaybackActions(jest.fn());
+      const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
       useQueueStore
         .getState()
         .loadQueue([numberedPreviewTrack(1), numberedPreviewTrack(2)], 0, null);
@@ -168,7 +168,7 @@ describe('createNativePlaybackActions', () => {
     });
 
     it('skipPrevious classifies a stale-index rejection as permanent queue drift', async () => {
-      const { controls } = createNativePlaybackActions(jest.fn());
+      const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
       useQueueStore.getState().loadQueue([numberedPreviewTrack(1)], 0, null);
       __player.failNext(
         'skipToPrevious',
@@ -193,7 +193,7 @@ describe('createNativePlaybackActions', () => {
     });
 
     it('removeQueueIndex reports nothing when the position is past the native window', async () => {
-      const { controls } = createNativePlaybackActions(jest.fn());
+      const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
       useQueueStore.getState().loadQueue([numberedPreviewTrack(1)], 0, null);
       __player.failNext('remove', nativeError('index_out_of_bounds', 'The index is out of bounds'));
 
@@ -203,7 +203,7 @@ describe('createNativePlaybackActions', () => {
     });
 
     it('skipToQueueIndex rebuilds the native queue at a target past the native window', async () => {
-      const { controls } = createNativePlaybackActions(jest.fn());
+      const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
       useQueueStore
         .getState()
         .loadQueue([numberedPreviewTrack(1), numberedPreviewTrack(2)], 0, null);
@@ -219,7 +219,7 @@ describe('createNativePlaybackActions', () => {
     });
 
     it('skipToQueueIndex reports a skip timeout without rebuilding the native queue', async () => {
-      const { controls } = createNativePlaybackActions(jest.fn());
+      const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
       useQueueStore
         .getState()
         .loadQueue([numberedPreviewTrack(1), numberedPreviewTrack(2)], 0, null);
@@ -235,7 +235,7 @@ describe('createNativePlaybackActions', () => {
     });
 
     it('reports a failed append against the remembered track when no queue is active', async () => {
-      const native = createNativePlaybackActions(jest.fn());
+      const native = createNativePlaybackActions(useQueueStore, jest.fn());
       native.rememberTrack(numberedPreviewTrack(9));
       __player.failNext('add', nativeError('player_not_initialized', 'not initialized'));
 
@@ -255,7 +255,7 @@ describe('createNativePlaybackActions', () => {
     });
 
     it('does not pin a stale failure on a track loaded after the op was issued', async () => {
-      const { controls } = createNativePlaybackActions(jest.fn());
+      const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
       useQueueStore.getState().loadQueue([numberedPreviewTrack(1)], 0, null);
       __player.failNext('skipToNext');
 
@@ -268,7 +268,7 @@ describe('createNativePlaybackActions', () => {
     });
 
     it('logs but reports nothing when no track is displayed', async () => {
-      const { controls } = createNativePlaybackActions(jest.fn());
+      const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
       __player.failNext('skipToNext');
 
       await controls.skipNext();
@@ -286,7 +286,7 @@ describe('createNativePlaybackActions', () => {
     });
 
     it('logs a rejected pause rather than leaving the rejection unhandled', async () => {
-      const { controls } = createNativePlaybackActions(jest.fn());
+      const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
       __player.failNext('pause', new Error('no current item'));
 
       controls.pause();
@@ -299,7 +299,7 @@ describe('createNativePlaybackActions', () => {
     });
 
     it('logs a rejected resume rather than leaving the rejection unhandled', async () => {
-      const { controls } = createNativePlaybackActions(jest.fn());
+      const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
       __player.failNext('play', new Error('player not ready'));
 
       controls.resume();
@@ -312,7 +312,7 @@ describe('createNativePlaybackActions', () => {
     });
 
     it('reports a rejected seek against the current queue track', async () => {
-      const { controls } = createNativePlaybackActions(jest.fn());
+      const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
       useQueueStore.getState().loadQueue([numberedPreviewTrack(1)], 0, null);
       __player.failNext(
         'seekTo',
@@ -334,7 +334,7 @@ describe('createNativePlaybackActions', () => {
     });
 
     it('leaves the player paused when a pause lands during a seek in flight', async () => {
-      const native = createNativePlaybackActions(jest.fn(), true);
+      const native = createNativePlaybackActions(useQueueStore, jest.fn(), true);
       let releaseSeek = (): void => undefined;
       (TrackPlayer.seekTo as jest.Mock).mockImplementationOnce(
         () =>
@@ -356,7 +356,7 @@ describe('createNativePlaybackActions', () => {
     });
 
     it('holds a resume until a seek in flight has settled natively', async () => {
-      const native = createNativePlaybackActions(jest.fn());
+      const native = createNativePlaybackActions(useQueueStore, jest.fn());
       let releaseSeek = (): void => undefined;
       (TrackPlayer.seekTo as jest.Mock).mockImplementationOnce(
         () =>
@@ -379,7 +379,7 @@ describe('createNativePlaybackActions', () => {
     });
 
     it('holds a second seek until the first has settled natively', async () => {
-      const native = createNativePlaybackActions(jest.fn());
+      const native = createNativePlaybackActions(useQueueStore, jest.fn());
       let releaseFirstSeek = (): void => undefined;
       (TrackPlayer.seekTo as jest.Mock).mockImplementationOnce(
         () =>
@@ -404,7 +404,7 @@ describe('createNativePlaybackActions', () => {
   describe('stop', () => {
     it('resets the player and clears the displayed track', async () => {
       const setTrack = jest.fn();
-      const { controls } = createNativePlaybackActions(setTrack);
+      const { controls } = createNativePlaybackActions(useQueueStore, setTrack);
 
       controls.stop();
       await flushPromises();
@@ -418,7 +418,7 @@ describe('createNativePlaybackActions', () => {
       (TrackPlayer.getQueue as jest.Mock).mockResolvedValueOnce([{ id: trackKey(track) }]);
       await swapUpcomingToLocal(track, 'file:///cache/trk-1.mp3');
       expect(wasSwappedToLocal(asTrackId('trk-1'))).toBe(true);
-      const { controls } = createNativePlaybackActions(jest.fn());
+      const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
 
       controls.stop();
       await flushPromises();
@@ -427,7 +427,7 @@ describe('createNativePlaybackActions', () => {
     });
 
     it('leaves the native queue empty when a queue load is still mid-flight', async () => {
-      const { controls } = createNativePlaybackActions(jest.fn());
+      const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
 
       const loading = controls.startQueue([numberedPreviewTrack(1), numberedPreviewTrack(2)], 0);
       controls.stop();
@@ -440,7 +440,7 @@ describe('createNativePlaybackActions', () => {
     });
 
     it('waits for an in-flight native queue op instead of resetting underneath it', async () => {
-      const { controls } = createNativePlaybackActions(jest.fn());
+      const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
       let releaseHeldOp = (): void => undefined;
       const heldOp = withNativeQueue(
         () =>
@@ -533,7 +533,7 @@ async function msUntilNativePlay(start: () => Promise<void>): Promise<number> {
 }
 
 function playThroughControls(track: PlaybackTrack): () => Promise<void> {
-  const { controls } = createNativePlaybackActions(() => undefined);
+  const { controls } = createNativePlaybackActions(useQueueStore, () => undefined);
   return () => controls.play(track);
 }
 

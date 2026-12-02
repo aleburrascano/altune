@@ -1,4 +1,5 @@
 import { testPlayers } from '@testing/fakes/player/testPlayers';
+import { testPlayerQueue, testQueue } from '@testing/fakes/queue/testQueue';
 import { testQueues } from '@testing/fakes/queue/testQueues';
 import { TestPlaybackProvider } from '@testing/fakes/player/TestPlaybackProvider';
 import {
@@ -94,6 +95,7 @@ function wrapper({ children }: { children: ReactNode }) {
         acquisition={testAcquisition}
         players={testPlayers(PLAYING)}
         queues={testQueues(PLAYING)}
+        queueStore={testQueue}
       >
         <TestPlaybackProvider value={PLAYING}>{children}</TestPlaybackProvider>
       </FeaturePorts>
@@ -110,6 +112,7 @@ function idleWrapper({ children }: { children: ReactNode }) {
         acquisition={testAcquisition}
         players={testPlayers(IDLE)}
         queues={testQueues(IDLE)}
+        queueStore={testQueue}
       >
         <TestPlaybackProvider value={IDLE}>{children}</TestPlaybackProvider>
       </FeaturePorts>
@@ -126,7 +129,7 @@ function WebPlaybackShortcutsBridgeStandIn() {
 function RootTestLayout() {
   const isWideWeb = useWideWebLayout();
   return (
-    <PlayerNavigationBridge stores={playerStores}>
+    <PlayerNavigationBridge stores={playerStores} queue={testPlayerQueue}>
       {RN.Platform.OS === 'web' && <WebPlaybackShortcutsBridgeStandIn />}
       <AppChrome isWideWeb={isWideWeb}>
         <Stack screenOptions={{ headerShown: false }}>
@@ -327,8 +330,7 @@ describe('app chrome: the player bar reflects the live queue', () => {
   it('offers a next-track control once a second track is queued', async () => {
     setPlatformOS('web');
     setWindowWidth(1440);
-    const { useQueueStore } = require('@features/queue');
-    useQueueStore.getState().loadQueue(
+    testQueue.getState().loadQueue(
       [
         {
           source: { kind: 'library', trackId: 'trk-1' as never },
@@ -352,7 +354,7 @@ describe('app chrome: the player bar reflects the live queue', () => {
 
     expect(within(screen.getByTestId('player-bar')).getByLabelText('Next track')).toBeTruthy();
 
-    useQueueStore.getState().clearQueue();
+    testQueue.getState().clearQueue();
   });
 });
 
@@ -454,6 +456,7 @@ describe('app chrome: the web keyboard shortcuts bridge mounts once at the root'
             acquisition={testAcquisition}
             players={testPlayers(playback)}
             queues={testQueues(playback)}
+            queueStore={testQueue}
           >
             <TestPlaybackProvider value={playback}>{children}</TestPlaybackProvider>
           </FeaturePorts>

@@ -3,8 +3,9 @@ import { useMemo, type ReactElement, type ReactNode } from 'react';
 import { useNavigator, type Navigator } from '@shared/navigation';
 import {
   PlayerProvider,
-  trackPlayerPlayback,
+  createTrackPlayerPlayback,
   type PlayerNavigation,
+  type PlayerQueue,
   type PlayerStores,
 } from '@features/player';
 
@@ -27,17 +28,20 @@ function playerNavigationOver(router: Navigator): PlayerNavigation {
 
 interface PlayerNavigationBridgeProps {
   stores: PlayerStores;
+  queue: PlayerQueue;
   children: ReactNode;
 }
 
 export function PlayerNavigationBridge({
   stores,
+  queue,
   children,
 }: PlayerNavigationBridgeProps): ReactElement {
   const router = useNavigator();
   const navigation = useMemo(() => playerNavigationOver(router), [router]);
+  const native = useMemo(() => createTrackPlayerPlayback(queue.store), [queue]);
   return (
-    <PlayerProvider native={trackPlayerPlayback} navigation={navigation} stores={stores}>
+    <PlayerProvider native={native} navigation={navigation} stores={stores} queue={queue}>
       {children}
     </PlayerProvider>
   );

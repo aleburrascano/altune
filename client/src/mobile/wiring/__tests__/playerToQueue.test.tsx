@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 
 import { asTrackId, type PlaybackTrack } from '@shared/catalog';
-import { QueueProvider, useQueueStore } from '@features/queue';
+import { QueueProvider } from '@features/queue';
+import { testQueue } from '@testing/fakes/queue/testQueue';
 import { makeIdlePlayback } from '@testing/factories';
 import { playerQueue } from '@/mobile/wiring/bridges/playerToQueue';
 
@@ -16,7 +17,7 @@ const FIRST: PlaybackTrack = {
 const SECOND: PlaybackTrack = { ...FIRST, source: { kind: 'library', trackId: asTrackId('t2') } };
 
 beforeEach(() => {
-  useQueueStore.getState().clearQueue();
+  testQueue.getState().clearQueue();
 });
 
 interface WrapperProps {
@@ -24,20 +25,20 @@ interface WrapperProps {
 }
 
 function Wrapper({ children }: WrapperProps) {
-  return <QueueProvider store={useQueueStore}>{children}</QueueProvider>;
+  return <QueueProvider store={testQueue}>{children}</QueueProvider>;
 }
 
 describe('the player bridge to the queue', () => {
-  it('hands the player the queue store the queue module holds', () => {
-    useQueueStore.getState().loadQueue([FIRST, SECOND], 1, null);
+  it('hands the player the queue store the app built', () => {
+    testQueue.getState().loadQueue([FIRST, SECOND], 1, null);
 
-    expect(playerQueue.store.getState().currentTrack()).toEqual(SECOND);
+    expect(playerQueue(testQueue).store.getState().currentTrack()).toEqual(SECOND);
   });
 
   it('lets the player skip to the next queued track through the player transport', () => {
     const playback = makeIdlePlayback();
 
-    const { result } = renderHook(() => playerQueue.useQueuePlayback(playback), {
+    const { result } = renderHook(() => playerQueue(testQueue).useQueuePlayback(playback), {
       wrapper: Wrapper,
     });
     act(() => {

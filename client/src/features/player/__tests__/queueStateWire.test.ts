@@ -1,5 +1,6 @@
 import { ContractError } from '@shared/failure';
-import { asPlaylistId, canPlay, type QueueSource } from '@shared/catalog';
+import { asPlaylistId, canPlay } from '@shared/catalog';
+import { type QueueSource } from '@features/player/core/queueTypes';
 
 import type { QueueSourceWire, QueueStateResponse } from '@shared/apiClient';
 import { parseQueueState, toSavedQueue, toWireQueue } from '@features/player/adapters/http/mapping';

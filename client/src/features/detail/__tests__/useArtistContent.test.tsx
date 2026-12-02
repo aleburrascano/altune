@@ -1,6 +1,6 @@
 import { testDetailPlayer } from '@testing/fakes/player/testPlayers';
 import { testDetailQueue } from '@testing/fakes/queue/testQueues';
-import { TestQueueProvider } from '@testing/fakes/queue/testQueueStore';
+import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 import { testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import type { QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';

@@ -1,8 +1,9 @@
-import { useQueueStore } from '@features/queue';
+import { testQueue } from '@testing/fakes/queue/testQueue';
 import fc from 'fast-check';
-import { asTrackId, type PlaybackTrack, orderedQueueTracks } from '@shared/catalog';
+import { asTrackId, type PlaybackTrack } from '@shared/catalog';
+import { orderedQueueTracks } from '@features/queue/core/queueState';
 
-const INITIAL_STATE = useQueueStore.getState();
+const INITIAL_STATE = testQueue.getState();
 
 function track(id: string): PlaybackTrack {
   return {
@@ -43,7 +44,7 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
 );
 
 function runAction(action: Action, nextIdRef: { id: number }) {
-  const s = useQueueStore.getState();
+  const s = testQueue.getState();
   switch (action.type) {
     case 'enqueue':
       s.enqueue(track(`n${nextIdRef.id++}`));
@@ -82,15 +83,15 @@ describe('law: playOrder is always an index permutation over tracks', () => {
         fc.integer({ min: 0, max: 6 }),
         fc.array(actionArb, { maxLength: 40 }),
         (initialCount, actions) => {
-          useQueueStore.setState(INITIAL_STATE, true);
+          testQueue.setState(INITIAL_STATE, true);
           const seed = Array.from({ length: initialCount }, (_, i) => track(`seed${i}`));
-          useQueueStore.getState().loadQueue(seed, initialCount > 0 ? 0 : -1, null);
+          testQueue.getState().loadQueue(seed, initialCount > 0 ? 0 : -1, null);
           const nextIdRef = { id: 0 };
 
           for (const action of actions) {
             runAction(action, nextIdRef);
 
-            const state = useQueueStore.getState();
+            const state = testQueue.getState();
             expect([...state.playOrder].sort((a, b) => a - b)).toEqual(
               identity(state.tracks.length),
             );
@@ -130,15 +131,15 @@ describe('law: playOrder is always an index permutation over tracks', () => {
       [{ type: 'toggleShuffle' }, { type: 'remove', index: 0 }, { type: 'playNext' }],
     ],
   ])('worked example: %s', (_label, initialCount, actions) => {
-    useQueueStore.setState(INITIAL_STATE, true);
+    testQueue.setState(INITIAL_STATE, true);
     const seed = Array.from({ length: initialCount }, (_, i) => track(`seed${i}`));
-    useQueueStore.getState().loadQueue(seed, initialCount > 0 ? 0 : -1, null);
+    testQueue.getState().loadQueue(seed, initialCount > 0 ? 0 : -1, null);
     const nextIdRef = { id: 0 };
 
     for (const action of actions) {
       runAction(action, nextIdRef);
 
-      const state = useQueueStore.getState();
+      const state = testQueue.getState();
       expect([...state.playOrder].sort((a, b) => a - b)).toEqual(identity(state.tracks.length));
       expect(state.currentIndex).toBeGreaterThanOrEqual(-1);
       expect(state.currentIndex).toBeLessThanOrEqual(state.playOrder.length - 1);

@@ -1,3 +1,4 @@
+import { testQueue } from '@testing/fakes/queue/testQueue';
 import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
 import { startPlaybackService } from '@features/player/adapters/native/startOnDevice';
 import { installPlaybackPort, playbackPort } from '@features/player/core/playerRuntime';
@@ -20,13 +21,13 @@ describe('activePlaybackPort', () => {
   });
 
   it('is the http adapter once the playback service starts', () => {
-    startPlaybackService(testStores(), pinnedAudio, audioReplacements);
+    startPlaybackService(testStores(), pinnedAudio, audioReplacements, testQueue);
 
     expect(playbackPort()).toEqual({ ...playbackHttp, ...pinnedAudio });
   });
 
   it('is the installed port until it is restored', () => {
-    startPlaybackService(testStores(), pinnedAudio, audioReplacements);
+    startPlaybackService(testStores(), pinnedAudio, audioReplacements, testQueue);
     const fake = createMemoryPlaybackPort();
 
     const restore = installPlaybackPort(fake);

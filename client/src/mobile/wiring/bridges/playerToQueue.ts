@@ -1,4 +1,6 @@
 import type { PlayerQueue } from '@features/player';
-import { useQueuePlayback, useQueueStore } from '@features/queue';
+import { useQueuePlayback, type QueueStore } from '@features/queue';
 
-export const playerQueue: PlayerQueue = { store: useQueueStore, useQueuePlayback };
+export function playerQueue(store: QueueStore): PlayerQueue {
+  return { store, useQueuePlayback };
+}

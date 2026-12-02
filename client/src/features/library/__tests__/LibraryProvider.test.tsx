@@ -1,6 +1,6 @@
 import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
 import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
-import { TestQueueProvider } from '@testing/fakes/queue/testQueueStore';
+import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { renderHook } from '@testing-library/react-native';
 import type { ReactNode } from 'react';

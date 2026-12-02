@@ -1,6 +1,6 @@
 import type { DetailQueue } from '@features/detail';
 import type { LibraryQueue } from '@features/library';
-import { useQueuePlayback } from '@testing/fakes/queue/testQueueStore';
+import { useQueuePlayback } from '@features/queue';
 import { makeIdlePlayback } from '@testing/factories';
 
 type Playback = ReturnType<typeof makeIdlePlayback>;

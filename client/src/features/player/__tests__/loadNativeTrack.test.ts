@@ -1,6 +1,7 @@
-import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
+import { testQueue as useQueueStore } from '@testing/fakes/queue/testQueue';
 import TrackPlayer, { Event } from 'react-native-track-player';
-import { asTrackId, trackKey, type PlaybackTrack, orderedQueueTracks } from '@shared/catalog';
+import { asTrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
+import { orderedQueueTracks } from '@features/player/core/queueTypes';
 import { ApiError } from '@shared/failure';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import type { PlaybackPort } from '@features/player/ports/ports';
@@ -9,9 +10,10 @@ import {
   insertNativeTrackNext,
   loadNativeQueue,
   loadNativeTrack,
-  refreshUpcomingPresign,
+  reconcileAfterQueueTimeouts,
+  refreshUpcomingPresign as refreshUpcomingPresignOn,
 } from '@features/player/adapters/native/loadNativeTrack';
-import { reorderUpcomingNative } from '@features/player/adapters/native/rebuildNativeTail';
+import { reorderUpcomingNative as reorderUpcomingNativeOn } from '@features/player/adapters/native/rebuildNativeTail';
 import { claimLoad } from '@features/player/core/loadToken';
 import { withNativeQueue } from '@features/player/adapters/native/nativeQueueLock';
 import { forgetAllSwaps } from '@features/player/adapters/native/nativeTrackSwap';
@@ -38,6 +40,8 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
 
+reconcileAfterQueueTimeouts(useQueueStore);
+
 const { usePinnedStore } = testOffline;
 
 const NATIVE_QUEUE_OP_TIMEOUT_MS = 15_000;
@@ -46,6 +50,14 @@ const FIRST_TRACK_BUILD_LOADS_IMAGE_AND_ARTWORK_TIMEOUT_MS = 30_000;
 
 function loadImageAndArtworkBeforeAnyTestStartsItsClock(): void {
   toNativeTrack(previewTrack());
+}
+
+function refreshUpcomingPresign(currentIndex: number): Promise<void> {
+  return refreshUpcomingPresignOn(useQueueStore, currentIndex);
+}
+
+function reorderUpcomingNative(upcoming: readonly PlaybackTrack[]): Promise<void> {
+  return reorderUpcomingNativeOn(useQueueStore, upcoming);
 }
 
 beforeAll(() => {
@@ -292,7 +304,7 @@ describe('presign failure and pinned audio', () => {
       __http.reply('POST /v1/audio-urls', { status: 403 });
 
       await loadNativeQueue([TRACK], 0, { autoplay: false });
-      await appendNativeTrack(TRACK);
+      await appendNativeTrack(useQueueStore, TRACK);
 
       expect(addedUrls()).toHaveLength(2);
       expect(addedUrls()).not.toContain(PINNED_URI);
@@ -348,8 +360,8 @@ describe('native queue ops superseded by a sign-out or queue switch', () => {
 
   describe('native queue ops in flight at sign-out (#827)', () => {
     it('an append started before sign-out does not add the track after the reset', async () => {
-      const append = appendNativeTrack(A_TRACK);
-      await resetPlaybackForSignOut();
+      const append = appendNativeTrack(useQueueStore, A_TRACK);
+      await resetPlaybackForSignOut(useQueueStore);
       await append;
 
       expect(__player.calls('reset')).toHaveLength(1);
@@ -357,8 +369,8 @@ describe('native queue ops superseded by a sign-out or queue switch', () => {
     });
 
     it('an insert-next started before sign-out does not add the track after the reset', async () => {
-      const insert = insertNativeTrackNext(A_TRACK, 1);
-      await resetPlaybackForSignOut();
+      const insert = insertNativeTrackNext(useQueueStore, A_TRACK, 1);
+      await resetPlaybackForSignOut(useQueueStore);
       await insert;
 
       expect(__player.calls('add')).toHaveLength(0);
@@ -366,7 +378,7 @@ describe('native queue ops superseded by a sign-out or queue switch', () => {
 
     it('an upcoming reorder started before sign-out leaves the reset queue alone', async () => {
       const reorder = reorderUpcomingNative([A_TRACK]);
-      await resetPlaybackForSignOut();
+      await resetPlaybackForSignOut(useQueueStore);
       await reorder;
 
       expect(__player.calls('removeUpcomingTracks')).toHaveLength(0);
@@ -374,8 +386,8 @@ describe('native queue ops superseded by a sign-out or queue switch', () => {
     });
 
     it('an append started after sign-out still reaches the native queue', async () => {
-      await resetPlaybackForSignOut();
-      await appendNativeTrack(A_TRACK);
+      await resetPlaybackForSignOut(useQueueStore);
+      await appendNativeTrack(useQueueStore, A_TRACK);
 
       expect(__player.calls('add')).toHaveLength(1);
     });
@@ -385,7 +397,7 @@ describe('native queue ops superseded by a sign-out or queue switch', () => {
     const loadQueueB = () => loadNativeQueue([B_TRACK], 0, { autoplay: false });
 
     it('an append started against the old queue does not add its track to the new one', async () => {
-      const append = appendNativeTrack(A_TRACK);
+      const append = appendNativeTrack(useQueueStore, A_TRACK);
       await loadQueueB();
       await append;
 
@@ -393,7 +405,7 @@ describe('native queue ops superseded by a sign-out or queue switch', () => {
     });
 
     it('an insert-next started against the old queue does not add its track to the new one', async () => {
-      const insert = insertNativeTrackNext(A_TRACK, 1);
+      const insert = insertNativeTrackNext(useQueueStore, A_TRACK, 1);
       await loadQueueB();
       await insert;
 
@@ -411,7 +423,7 @@ describe('native queue ops superseded by a sign-out or queue switch', () => {
 
     it('an append started after the switch reaches the new queue', async () => {
       await loadQueueB();
-      await appendNativeTrack(A_TRACK);
+      await appendNativeTrack(useQueueStore, A_TRACK);
 
       expect(nativeAddedIds()).toEqual([trackKey(B_TRACK), trackKey(A_TRACK)]);
     });
@@ -529,7 +541,7 @@ describe('the presign window', () => {
       const addsAtLoad = addedTrackKeys().length;
 
       useQueueStore.getState().enqueue(appendedTrack());
-      await appendNativeTrack(appendedTrack());
+      await appendNativeTrack(useQueueStore, appendedTrack());
 
       expect(addedTrackKeys()).toHaveLength(addsAtLoad);
     });
@@ -538,7 +550,7 @@ describe('the presign window', () => {
       await loadedQueue(3, 0);
 
       useQueueStore.getState().enqueue(appendedTrack());
-      await appendNativeTrack(appendedTrack());
+      await appendNativeTrack(useQueueStore, appendedTrack());
 
       expect(addedTrackKeys().at(-1)).toEqual(['library:t-appended']);
     });
@@ -709,7 +721,7 @@ describe('insertNativeTrackNext', () => {
       });
 
       useQueueStore.getState().playNext(B);
-      await insertNativeTrackNext(B, 1);
+      await insertNativeTrackNext(useQueueStore, B, 1);
 
       expect(native.map((n) => n.id)).toEqual([A, B, B, C].map(trackKey));
     });
@@ -970,7 +982,7 @@ describe('reorderUpcomingNative against the live store queue', () => {
       const slide = reorderUpcomingNative([B, C, D]);
       await flush();
       useQueueStore.getState().playNext(E);
-      const insert = insertNativeTrackNext(E, 1);
+      const insert = insertNativeTrackNext(useQueueStore, E, 1);
       release();
       await Promise.all([slide, insert]);
 
@@ -1193,7 +1205,7 @@ describe('a tail rebuild that outlived the lock deadline', () => {
       });
       player.getQueue!.mockImplementationOnce(() => stalled);
 
-      const insert = insertNativeTrackNext(A, 1);
+      const insert = insertNativeTrackNext(useQueueStore, A, 1);
       const insertOutcome = insert.catch((err: unknown) => err);
       await jest.advanceTimersByTimeAsync(1);
       const next = withNativeQueue(async () => undefined);

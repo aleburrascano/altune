@@ -8,7 +8,8 @@ import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisit
 import { makeIdlePlayback } from '@testing/factories';
 import { testDetailPlayer, testPlayers } from '@testing/fakes/player/testPlayers';
 import { testDetailQueue, testQueues } from '@testing/fakes/queue/testQueues';
-import { TestQueueProvider } from '@testing/fakes/queue/testQueueStore';
+import { testQueue } from '@testing/fakes/queue/testQueue';
+import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 
 import { DetailProvider, type DetailPort } from '@features/detail';
 import { recordWarnings, type RecordingDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
@@ -58,6 +59,7 @@ export function createWrapper(
           acquisition={testAcquisition}
           players={players}
           queues={queues}
+          queueStore={testQueue}
         >
           {children}
         </FeaturePorts>

@@ -1,4 +1,7 @@
-import { type RepeatMode as QueueRepeatMode } from '@shared/catalog';
+import type {
+  QueueStoreAccess,
+  RepeatMode as QueueRepeatMode,
+} from '@features/player/core/queueTypes';
 import TrackPlayer, {
   Event,
   RepeatMode,
@@ -49,17 +52,20 @@ function useTransitions(onTransition: (transition: PlaybackTransition) => void):
   });
 }
 
-export const trackPlayerPlayback: NativePlayback = {
-  useProgress,
-  usePhase,
-  useTransitions,
-  ensureSetup: () => ignoringNativeRejection(ensurePlayerSetup),
-  applyRepeatMode: (mode) =>
-    ignoringNativeRejection(async () => {
-      await ensurePlayerSetup();
-      await TrackPlayer.setRepeatMode(NATIVE_REPEAT[mode]);
-    }),
-  createActions: createNativePlaybackActions,
-  restoreSavedQueue,
-  createQueueSaver,
-};
+export function createTrackPlayerPlayback(queue: QueueStoreAccess): NativePlayback {
+  return {
+    useProgress,
+    usePhase,
+    useTransitions,
+    ensureSetup: () => ignoringNativeRejection(ensurePlayerSetup),
+    applyRepeatMode: (mode) =>
+      ignoringNativeRejection(async () => {
+        await ensurePlayerSetup();
+        await TrackPlayer.setRepeatMode(NATIVE_REPEAT[mode]);
+      }),
+    createActions: (setTrack, initialIsPlaying) =>
+      createNativePlaybackActions(queue, setTrack, initialIsPlaying),
+    restoreSavedQueue: (markPlaceholder) => restoreSavedQueue(queue, markPlaceholder),
+    createQueueSaver: (isSkippable) => createQueueSaver(queue, isSkippable),
+  };
+}

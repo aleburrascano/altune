@@ -1,5 +1,6 @@
 import { TestPlaybackProvider } from '@testing/fakes/player/TestPlaybackProvider';
-import { QueueProvider, useQueueStore } from '@testing/fakes/queue/playerQueueStore';
+import { QueueProvider } from '@features/queue';
+import { testQueue } from '@testing/fakes/queue/testQueue';
 import type { usePlayback as usePlaybackHook } from '@features/player';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Text } from 'react-native';
@@ -49,7 +50,7 @@ function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <TestAcquisitionProvider>
-        <QueueProvider store={useQueueStore}>
+        <QueueProvider store={testQueue}>
           <TestPlaybackProvider value={IDLE}>
             <PlayerNavigation>{children}</PlayerNavigation>
           </TestPlaybackProvider>
@@ -197,7 +198,7 @@ async function openTabsPlaying(
     wrapper: ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>
         <TestAcquisitionProvider>
-          <QueueProvider store={useQueueStore}>
+          <QueueProvider store={testQueue}>
             <TestPlaybackProvider value={playback}>
               <PlayerNavigation>{children}</PlayerNavigation>
             </TestPlaybackProvider>
@@ -264,7 +265,7 @@ describe('tabs layout: does not mount the web keyboard shortcuts on its own', ()
 
 describe('tabs layout: renders no player bar of its own even with a queued second track', () => {
   it('renders no player bar on a 1440px web window', async () => {
-    useQueueStore.getState().loadQueue(
+    testQueue.getState().loadQueue(
       [
         {
           source: { kind: 'library', trackId: asTrackId('trk-1') },
@@ -287,7 +288,7 @@ describe('tabs layout: renders no player bar of its own even with a queued secon
 
     expect(screen.queryByTestId('player-bar')).toBeNull();
 
-    useQueueStore.getState().clearQueue();
+    testQueue.getState().clearQueue();
   });
 });
 

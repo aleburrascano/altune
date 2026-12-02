@@ -1,17 +1,13 @@
 import { useCallback } from 'react';
 
-import {
-  orderedQueueTracks,
-  type PlaybackTrack,
-  type QueueSource,
-  type QueueTransport,
-} from '@shared/catalog';
-import type { QueueStoreHandle } from '@features/queue/core/queueStore';
-import type { QueuePlaybackControls } from '@features/queue/ports/ports';
+import type { PlaybackTrack } from '@shared/catalog';
+import type { QueueStore } from '@features/queue/core/queueStore';
+import { orderedQueueTracks, type QueueSource } from '@features/queue/core/queueState';
+import type { QueuePlaybackControls, QueueTransport } from '@features/queue/ports/ports';
 
 export function useQueuePlaybackOn(
   transport: QueueTransport,
-  store: QueueStoreHandle,
+  store: QueueStore,
 ): QueuePlaybackControls {
   const {
     startQueue,

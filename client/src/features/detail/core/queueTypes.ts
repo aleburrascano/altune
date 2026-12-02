@@ -1,10 +1,15 @@
-import type { PlaybackTrack, QueueSource } from '@shared/catalog';
+import type { PlaybackTrack, PlaylistId } from '@shared/catalog';
+
+export type DetailQueueSource =
+  | { readonly kind: 'playlist'; readonly playlistId: PlaylistId; readonly name: string }
+  | { readonly kind: 'library' }
+  | { readonly kind: 'search'; readonly query: string };
 
 export interface DetailQueueControls {
   playFromList: (
     tracks: readonly PlaybackTrack[],
     startIndex: number,
-    source: QueueSource | null,
+    source: DetailQueueSource | null,
   ) => void;
 }
 

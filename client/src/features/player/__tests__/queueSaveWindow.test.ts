@@ -1,4 +1,4 @@
-import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
+import { testQueue } from '@testing/fakes/queue/testQueue';
 import { asTrackId, type PlaybackTrack } from '@shared/catalog';
 
 import { savedQueueLists } from '@features/player/core/queueSaveWindow';
@@ -19,8 +19,8 @@ function queueOf(...ids: string[]): PlaybackTrack[] {
 }
 
 function load(queue: PlaybackTrack[], index: number): void {
-  useQueueStore.getState().clearQueue();
-  useQueueStore.getState().loadQueue(queue, index, null);
+  testQueue.getState().clearQueue();
+  testQueue.getState().loadQueue(queue, index, null);
 }
 
 function sorted(ids: string[]): string[] {
@@ -29,11 +29,11 @@ function sorted(ids: string[]): string[] {
 
 describe('savedQueueLists', () => {
   beforeEach(() => {
-    useQueueStore.getState().clearQueue();
+    testQueue.getState().clearQueue();
   });
 
   it('returns empty lists for an empty queue', () => {
-    expect(savedQueueLists(useQueueStore.getState())).toEqual({
+    expect(savedQueueLists(testQueue.getState())).toEqual({
       trackIds: [],
       naturalOrder: [],
       currentIndex: 0,
@@ -43,7 +43,7 @@ describe('savedQueueLists', () => {
   it('returns the one id of a one-track library queue', () => {
     load(queueOf('a'), 0);
 
-    expect(savedQueueLists(useQueueStore.getState())).toEqual({
+    expect(savedQueueLists(testQueue.getState())).toEqual({
       trackIds: ['a'],
       naturalOrder: ['a'],
       currentIndex: 0,
@@ -54,7 +54,7 @@ describe('savedQueueLists', () => {
     const [a, c] = queueOf('a', 'c');
     load([a!, previewTrack(), c!], AFTER_PREVIEW);
 
-    expect(savedQueueLists(useQueueStore.getState())).toEqual({
+    expect(savedQueueLists(testQueue.getState())).toEqual({
       trackIds: ['a', 'c'],
       naturalOrder: ['a', 'c'],
       currentIndex: 1,
@@ -67,7 +67,7 @@ describe('savedQueueLists', () => {
       const ids = Array.from({ length: BIG_QUEUE_SIZE }, (_, i) => `t${i}`);
       load(queueOf(...ids), index);
 
-      const lists = savedQueueLists(useQueueStore.getState());
+      const lists = savedQueueLists(testQueue.getState());
 
       expect(lists.trackIds.length).toBeLessThanOrEqual(MAX_SAVED_QUEUE_IDS);
       expect(lists.naturalOrder.length).toBeLessThanOrEqual(MAX_SAVED_QUEUE_IDS);
@@ -80,9 +80,9 @@ describe('savedQueueLists', () => {
     const ids = Array.from({ length: BIG_QUEUE_SIZE }, (_, i) => `t${i}`);
     load(queueOf(...ids), 0);
 
-    const first = savedQueueLists(useQueueStore.getState());
-    useQueueStore.setState({ currentIndex: LAST_INDEX });
-    const second = savedQueueLists(useQueueStore.getState());
+    const first = savedQueueLists(testQueue.getState());
+    testQueue.setState({ currentIndex: LAST_INDEX });
+    const second = savedQueueLists(testQueue.getState());
 
     expect(first.trackIds[0]).toBe('t0');
     expect(second.trackIds[0]).toBe(`t${SHIFTED_START}`);
@@ -93,7 +93,7 @@ describe('savedQueueLists', () => {
     const ids = ['d', 'x', 'd', 'y', 'd'];
     load(queueOf(...ids), 0);
 
-    const lists = savedQueueLists(useQueueStore.getState());
+    const lists = savedQueueLists(testQueue.getState());
 
     expect(lists.naturalOrder.filter((id) => id === 'd')).toHaveLength(DUPLICATE_COUNT);
     expect(lists.naturalOrder).toEqual(ids);

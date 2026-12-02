@@ -1,4 +1,3 @@
-import { playerQueue } from '@features/player/core/playerRuntime';
 import TrackPlayer, { type AddTrack } from 'react-native-track-player';
 
 import { ensurePlayerSetup } from '@features/player/adapters/native/ensurePlayerSetup';
@@ -10,7 +9,8 @@ import {
 import { currentLoadToken, isStale, type LoadToken } from '@features/player/core/loadToken';
 import { warnPlayback } from '@features/player/core/errors';
 import { NATIVE_QUEUE_WINDOW } from '@features/player/core/presignWindow';
-import { trackKey, type PlaybackTrack, identityOrder, orderedQueueTracks } from '@shared/catalog';
+import { trackKey, type PlaybackTrack } from '@shared/catalog';
+import { orderedQueueTracks, type QueueStoreAccess } from '@features/player/core/queueTypes';
 
 function stillUpcoming(
   upcoming: readonly PlaybackTrack[],
@@ -28,29 +28,37 @@ function livePositionOf(ordered: readonly PlaybackTrack[], cursor: number, key: 
   return ordered.findIndex((t) => trackKey(t) === key);
 }
 
-function livePosition(keyNow: string | undefined): number {
+function livePosition(queue: QueueStoreAccess, keyNow: string | undefined): number {
   if (keyNow === undefined) return -1;
-  const state = playerQueue().store.getState();
+  const state = queue.getState();
   return livePositionOf(orderedQueueTracks(state), state.currentIndex, keyNow);
 }
 
-function liveTailAfter(keyNow: string | undefined): readonly PlaybackTrack[] | null {
-  const position = livePosition(keyNow);
+function liveTailAfter(
+  queue: QueueStoreAccess,
+  keyNow: string | undefined,
+): readonly PlaybackTrack[] | null {
+  const position = livePosition(queue, keyNow);
   if (position === -1) return null;
-  return orderedQueueTracks(playerQueue().store.getState()).slice(position + 1);
+  return orderedQueueTracks(queue.getState()).slice(position + 1);
 }
 
-async function trimHistoryToStore(keyNow: string | undefined, fence: Fence): Promise<void> {
-  const position = livePosition(keyNow);
+async function trimHistoryToStore(
+  queue: QueueStoreAccess,
+  keyNow: string | undefined,
+  fence: Fence,
+): Promise<void> {
+  const position = livePosition(queue, keyNow);
   if (position === -1) return;
   fence();
   const activeIndex = await TrackPlayer.getActiveTrackIndex();
   if (activeIndex === undefined || activeIndex <= position) return;
   fence();
-  await TrackPlayer.remove(identityOrder(activeIndex - position));
+  await TrackPlayer.remove(Array.from({ length: activeIndex - position }, (_, i) => i));
 }
 
 interface RequestedTail {
+  queue: QueueStoreAccess;
   upcoming: readonly PlaybackTrack[];
   token: LoadToken;
 }
@@ -64,20 +72,26 @@ function takeRequestedTail(): RequestedTail | null {
 
 let rebuildInFlight: Promise<boolean> | null = null;
 
-export function reorderUpcomingPresigned(upcoming: readonly PlaybackTrack[]): Promise<boolean> {
-  requestedTail = { upcoming, token: currentLoadToken() };
+export function reorderUpcomingPresigned(
+  queue: QueueStoreAccess,
+  upcoming: readonly PlaybackTrack[],
+): Promise<boolean> {
+  requestedTail = { queue, upcoming, token: currentLoadToken() };
   rebuildInFlight ??= Promise.resolve().then(rebuildRequestedTails);
   return rebuildInFlight;
 }
 
-export async function reorderUpcomingNative(upcoming: readonly PlaybackTrack[]): Promise<void> {
-  await reorderUpcomingPresigned(upcoming);
+export async function reorderUpcomingNative(
+  queue: QueueStoreAccess,
+  upcoming: readonly PlaybackTrack[],
+): Promise<void> {
+  await reorderUpcomingPresigned(queue, upcoming);
 }
 
 async function drainRequestedTails(): Promise<boolean> {
   let applied = false;
   for (let tail = takeRequestedTail(); tail !== null; tail = takeRequestedTail()) {
-    applied = await rebuildNativeTail(tail.upcoming, tail.token);
+    applied = await rebuildNativeTail(tail.queue, tail.upcoming, tail.token);
   }
   return applied;
 }
@@ -152,12 +166,18 @@ async function tailInputs(upcoming: readonly PlaybackTrack[]): Promise<TailInput
   return { upcoming, keyAtCall, build, presigned };
 }
 
-function windowFor(inputs: TailInputs, keyNow: string | undefined): AddTrack[] {
-  const tail = liveTailAfter(keyNow) ?? stillUpcoming(inputs.upcoming, inputs.keyAtCall, keyNow);
+function windowFor(
+  queue: QueueStoreAccess,
+  inputs: TailInputs,
+  keyNow: string | undefined,
+): AddTrack[] {
+  const tail =
+    liveTailAfter(queue, keyNow) ?? stillUpcoming(inputs.upcoming, inputs.keyAtCall, keyNow);
   return tail.slice(0, NATIVE_QUEUE_WINDOW).map(inputs.build);
 }
 
 async function applyTailLocked(
+  queue: QueueStoreAccess,
   inputs: TailInputs,
   token: LoadToken,
   fence: Fence,
@@ -165,17 +185,18 @@ async function applyTailLocked(
   if (isStale(token)) return false;
   const keyNow = await activeNativeTrackId();
   if (isStale(token)) return false;
-  await trimHistoryToStore(keyNow, fence);
+  await trimHistoryToStore(queue, keyNow, fence);
   if (isStale(token)) return false;
-  return replaceUpcomingOrRestore(windowFor(inputs, keyNow), token, fence);
+  return replaceUpcomingOrRestore(windowFor(queue, inputs, keyNow), token, fence);
 }
 
 export async function rebuildNativeTail(
+  queue: QueueStoreAccess,
   upcoming: readonly PlaybackTrack[],
   token: LoadToken,
 ): Promise<boolean> {
   await ensurePlayerSetup();
   const inputs = await tailInputs(upcoming);
-  const applied = await withNativeQueue((fence) => applyTailLocked(inputs, token, fence));
+  const applied = await withNativeQueue((fence) => applyTailLocked(queue, inputs, token, fence));
   return applied && inputs.presigned;
 }

@@ -1,4 +1,4 @@
-import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
+import { testQueue } from '@testing/fakes/queue/testQueue';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
@@ -42,7 +42,7 @@ const second = previewTrack({
 });
 
 function listenTo(tracks: readonly PlaybackTrack[]): void {
-  useQueueStore.setState({ tracks, playOrder: tracks.map((_, i) => i), source: null });
+  testQueue.setState({ tracks, playOrder: tracks.map((_, i) => i), source: null });
   renderHook(() => usePlaybackSignals({ track: null, positionMs: 0, durationMs: 0 }), { wrapper });
 }
 
@@ -98,7 +98,7 @@ describe('usePlaybackSignals — one telemetry event per track that stops playin
   });
 
   it('does not emit play for a new track from the previous track position', async () => {
-    useQueueStore.setState({ tracks: [first, second], playOrder: [0, 1], source: null });
+    testQueue.setState({ tracks: [first, second], playOrder: [0, 1], source: null });
     const { rerender } = renderHook(
       (props: { track: PlaybackTrack; positionMs: number }) =>
         usePlaybackSignals({ ...props, durationMs: 200000 }),
@@ -111,7 +111,7 @@ describe('usePlaybackSignals — one telemetry event per track that stops playin
   });
 
   it('emits play once when the new track own position crosses the threshold', async () => {
-    useQueueStore.setState({ tracks: [first, second], playOrder: [0, 1], source: null });
+    testQueue.setState({ tracks: [first, second], playOrder: [0, 1], source: null });
     const { rerender } = renderHook(
       (props: { track: PlaybackTrack; positionMs: number }) =>
         usePlaybackSignals({ ...props, durationMs: 200000 }),

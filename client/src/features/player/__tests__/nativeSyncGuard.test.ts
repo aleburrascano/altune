@@ -1,5 +1,6 @@
-import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
-import { trackKey, type PlaybackTrack, orderedQueueTracks } from '@shared/catalog';
+import { testQueue as useQueueStore } from '@testing/fakes/queue/testQueue';
+import { trackKey, type PlaybackTrack } from '@shared/catalog';
+import { orderedQueueTracks } from '@features/player/core/queueTypes';
 import { loadNativeQueue } from '@features/player/adapters/native/loadNativeTrack';
 import {
   beginNativeLoad,

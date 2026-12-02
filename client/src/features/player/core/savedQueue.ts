@@ -1,4 +1,4 @@
-import type { QueueSource, RepeatMode } from '@shared/catalog';
+import type { QueueSource, RepeatMode } from '@features/player/core/queueTypes';
 
 export interface SavedQueueTrack {
   id: string;

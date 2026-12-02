@@ -1,4 +1,3 @@
-import { playerQueue } from '@features/player/core/playerRuntime';
 import TrackPlayer from 'react-native-track-player';
 
 import type {
@@ -6,7 +5,8 @@ import type {
   NativePlaybackActions,
   SetDisplayedTrack,
 } from '@features/player/ports/ports';
-import { type TrackKey, trackKey, type PlaybackTrack, orderedQueueTracks } from '@shared/catalog';
+import { type TrackKey, trackKey, type PlaybackTrack } from '@shared/catalog';
+import { orderedQueueTracks, type QueueStoreAccess } from '@features/player/core/queueTypes';
 
 import {
   appendNativeTrack,
@@ -55,13 +55,17 @@ async function startQueue(...args: Parameters<PlaybackControls['startQueue']>): 
   }
 }
 
-function createLoadCommands(setTrack: SetDisplayedTrack, memory: PlaybackMemory): LoadCommands {
+function createLoadCommands(
+  queue: QueueStoreAccess,
+  setTrack: SetDisplayedTrack,
+  memory: PlaybackMemory,
+): LoadCommands {
   const play: PlaybackControls['play'] = async (newTrack) => {
     markPlayRequested('play');
     clearPlaybackError();
     setTrack(newTrack);
     memory.lastPlayedTrack = newTrack;
-    playerQueue().store.getState().clearQueue();
+    queue.getState().clearQueue();
 
     try {
       await loadNativeTrack(newTrack);
@@ -72,9 +76,9 @@ function createLoadCommands(setTrack: SetDisplayedTrack, memory: PlaybackMemory)
 
   const retry: PlaybackControls['retry'] = () => {
     clearPlaybackError();
-    const queue = playerQueue().store.getState();
-    if (queue.currentTrack()) {
-      void startQueue(orderedQueueTracks(queue), queue.currentIndex);
+    const state = queue.getState();
+    if (state.currentTrack()) {
+      void startQueue(orderedQueueTracks(state), state.currentIndex);
       return;
     }
     const trackToRetry = memory.lastPlayedTrack;
@@ -95,8 +99,8 @@ type QueueCommands = Pick<
   | 'removeQueueIndex'
 >;
 
-function displayedKey(memory: PlaybackMemory): TrackKey | null {
-  const displayed = playerQueue().store.getState().currentTrack() ?? memory.lastPlayedTrack;
+function displayedKey(queue: QueueStoreAccess, memory: PlaybackMemory): TrackKey | null {
+  const displayed = queue.getState().currentTrack() ?? memory.lastPlayedTrack;
   return displayed ? trackKey(displayed) : null;
 }
 
@@ -107,14 +111,13 @@ function skipToIndexAndPlay(index: number): Promise<void> {
   });
 }
 
-async function playQueueIndex(index: number): Promise<void> {
+async function playQueueIndex(queue: QueueStoreAccess, index: number): Promise<void> {
   try {
     await skipToIndexAndPlay(index);
   } catch (err) {
     if (!isIndexOutOfBounds(err)) throw err;
     warnPlayback('skip target outside the native queue window; rebuilding', { index }, err);
-    const queue = playerQueue().store.getState();
-    await loadNativeQueue(orderedQueueTracks(queue), index);
+    await loadNativeQueue(orderedQueueTracks(queue.getState()), index);
   }
 }
 
@@ -124,17 +127,23 @@ function removeQueuedIndex(index: number): Promise<void> {
   });
 }
 
-function createQueueCommands(memory: PlaybackMemory): QueueCommands {
-  const currentKey = () => displayedKey(memory);
+function createQueueCommands(queue: QueueStoreAccess, memory: PlaybackMemory): QueueCommands {
+  function currentKey(): TrackKey | null {
+    return displayedKey(queue, memory);
+  }
   return {
     reorderUpcoming: (upcoming) =>
-      reportingQueueFailure(currentKey, 'reorderUpcoming', () => reorderUpcomingNative(upcoming)),
+      reportingQueueFailure(currentKey, 'reorderUpcoming', () =>
+        reorderUpcomingNative(queue, upcoming),
+      ),
     appendToQueue: (track) =>
-      reportingQueueFailure(currentKey, 'appendToQueue', () => appendNativeTrack(track)),
+      reportingQueueFailure(currentKey, 'appendToQueue', () => appendNativeTrack(queue, track)),
     insertNext: (track, position) =>
-      reportingQueueFailure(currentKey, 'insertNext', () => insertNativeTrackNext(track, position)),
+      reportingQueueFailure(currentKey, 'insertNext', () =>
+        insertNativeTrackNext(queue, track, position),
+      ),
     skipToQueueIndex: (index) =>
-      reportingQueueFailure(currentKey, 'skipToQueueIndex', () => playQueueIndex(index)),
+      reportingQueueFailure(currentKey, 'skipToQueueIndex', () => playQueueIndex(queue, index)),
     skipNext: () =>
       reportingQueueFailure(currentKey, 'skipNext', () =>
         withNativeQueue(() => TrackPlayer.skipToNext()),
@@ -163,6 +172,7 @@ function movePlaybackTo(positionMs: number, memory: PlaybackMemory): Promise<voi
 }
 
 function createTransportCommands(
+  queue: QueueStoreAccess,
   setTrack: SetDisplayedTrack,
   memory: PlaybackMemory,
 ): TransportCommands {
@@ -176,7 +186,7 @@ function createTransportCommands(
     },
     seekTo: (ms) => {
       void reportingQueueFailure(
-        () => displayedKey(memory),
+        () => displayedKey(queue, memory),
         'seekTo',
         () => movePlaybackTo(ms, memory),
       );
@@ -193,6 +203,7 @@ function createTransportCommands(
 }
 
 export function createNativePlaybackActions(
+  queue: QueueStoreAccess,
   setTrack: SetDisplayedTrack,
   initialIsPlaying = false,
 ): NativePlaybackActions {
@@ -200,9 +211,9 @@ export function createNativePlaybackActions(
 
   return {
     controls: {
-      ...createLoadCommands(setTrack, memory),
-      ...createQueueCommands(memory),
-      ...createTransportCommands(setTrack, memory),
+      ...createLoadCommands(queue, setTrack, memory),
+      ...createQueueCommands(queue, memory),
+      ...createTransportCommands(queue, setTrack, memory),
     },
     syncIsPlaying: (isPlaying) => {
       memory.isPlaying = isPlaying;

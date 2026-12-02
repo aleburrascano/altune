@@ -7,6 +7,7 @@ import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import { transientRetryOptions } from '@shared/query';
 import { testPlayers } from '@testing/fakes/player/testPlayers';
+import { testQueue } from '@testing/fakes/queue/testQueue';
 import { testQueues } from '@testing/fakes/queue/testQueues';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
 import { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
@@ -158,6 +159,7 @@ describe('mh09: the settings screen omits the offline downloads card on web', ()
             acquisition: testAcquisition,
             players: testPlayers(),
             queues: testQueues(),
+            queueStore: testQueue,
           },
           React.createElement(SettingsScreen, { retryOptions: transientRetryOptions }),
         ),

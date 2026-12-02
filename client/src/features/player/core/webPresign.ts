@@ -1,12 +1,12 @@
-import { playerQueue, playbackPort } from '@features/player/core/playerRuntime';
+import { playbackPort } from '@features/player/core/playerRuntime';
 import {
   isPlayablePreviewUrl,
   trackKey,
   type TrackKey,
   type PlaybackSource,
   type PlaybackTrack,
-  orderedQueueTracks,
 } from '@shared/catalog';
+import { orderedQueueTracks } from '@features/player/core/queueTypes';
 import {
   redactedPlaybackFailure,
   type RedactedPlaybackFailure,
@@ -23,8 +23,8 @@ const NO_AUDIO_URL: RedactedPlaybackFailure = {
   message: 'No audio is available for this track',
 };
 
-function peekNextQueueTrack(): PlaybackTrack | null {
-  const state = playerQueue().store.getState();
+function peekNextQueueTrack(player: WebAudioPlayer): PlaybackTrack | null {
+  const state = player.queue.getState();
   if (state.repeatMode === 'one') return null;
   const ordered = orderedQueueTracks(state);
   const next = ordered[state.currentIndex + 1];
@@ -38,7 +38,7 @@ function isNextPresignFresh(player: WebAudioPlayer, key: TrackKey): boolean {
 }
 
 export async function prefetchNextTrack(player: WebAudioPlayer): Promise<void> {
-  const next = peekNextQueueTrack();
+  const next = peekNextQueueTrack(player);
   if (!next || next.source.kind === 'preview') return;
   if (isNextPresignFresh(player, trackKey(next))) return;
   const issuedAt = player.now();

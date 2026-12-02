@@ -1,4 +1,4 @@
-import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
+import { testQueue as useQueueStore } from '@testing/fakes/queue/testQueue';
 import { posix } from 'path';
 import { act, waitFor } from '@testing-library/react-native';
 import TrackPlayer from 'react-native-track-player';
@@ -17,7 +17,10 @@ import {
   cacheDir,
   findCached,
 } from '@features/player/adapters/native/audioCache';
-import { evictCached, prefetchNext } from '@features/player/adapters/native/audioPrefetch';
+import {
+  evictCached,
+  prefetchNext as prefetchNextOn,
+} from '@features/player/adapters/native/audioPrefetch';
 import {
   forgetAllSwaps,
   wasSwappedToLocal,
@@ -49,6 +52,10 @@ const __fs = fileSystemDouble;
 
 const PREFETCH_STALL_TIMEOUT_MS = 15_000;
 const DOWNLOAD_ATTEMPTS_AFTER_A_TIMEOUT = 2;
+
+function prefetchNext(activeIndex: number): Promise<void> {
+  return prefetchNextOn(useQueueStore, activeIndex);
+}
 
 beforeAll(() => {
   installPlaybackPort(playbackHttp);

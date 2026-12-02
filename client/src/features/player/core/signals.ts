@@ -1,4 +1,5 @@
-import type { PlaybackTrack, QueueSource } from '@shared/catalog';
+import type { PlaybackTrack } from '@shared/catalog';
+import type { QueueSource } from '@features/player/core/queueTypes';
 import { libraryTrackId } from '@features/player/core/playerStatus';
 
 const LISTEN_THRESHOLD_MS = 30000;

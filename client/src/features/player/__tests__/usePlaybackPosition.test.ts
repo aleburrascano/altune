@@ -1,4 +1,4 @@
-import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
+import { testQueue as useQueueStore } from '@testing/fakes/queue/testQueue';
 import { act, renderHook as renderHookBare } from '@testing-library/react-native';
 
 import type { PlaybackTrack } from '@shared/catalog';

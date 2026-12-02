@@ -1,10 +1,5 @@
-import type { LibraryQueueControls } from '@features/library/core/queueTypes';
-import {
-  type PlaylistId,
-  type PlaylistDetailResponse,
-  buildPlayableQueue,
-  type QueueSource,
-} from '@shared/catalog';
+import type { LibraryQueueControls, LibraryQueueSource } from '@features/library/core/queueTypes';
+import { type PlaylistId, type PlaylistDetailResponse, buildPlayableQueue } from '@shared/catalog';
 type QueueControls = Pick<LibraryQueueControls, 'playFromList' | 'shuffleFromList'>;
 
 type PlaylistPlayback = {
@@ -18,7 +13,7 @@ export function usePlaylistPlayback(
   playlist: PlaylistDetailResponse | undefined,
   queue: QueueControls,
 ): PlaylistPlayback {
-  function source(name: string): QueueSource {
+  function source(name: string): LibraryQueueSource {
     return { kind: 'playlist', playlistId, name };
   }
 

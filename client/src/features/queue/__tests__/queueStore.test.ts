@@ -1,13 +1,10 @@
 import fc from 'fast-check';
+import { asTrackId, asPlaylistId, trackKey, type PlaybackTrack } from '@shared/catalog';
 import {
-  asTrackId,
-  asPlaylistId,
   type QueueSource,
-  trackKey,
-  type PlaybackTrack,
   type RepeatMode,
   orderedQueueTracks,
-} from '@shared/catalog';
+} from '@features/queue/core/queueState';
 import type { Random } from '@shared/id';
 import { createQueueStore } from '@features/queue/core/queueStore';
 

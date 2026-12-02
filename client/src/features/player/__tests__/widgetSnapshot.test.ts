@@ -7,9 +7,9 @@ import { asTrackId, type PlaybackTrack } from '@shared/catalog';
 import { notifyIdentityChange, runSignOutCleanups } from '@shared/session';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
-import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
+import { testQueue } from '@testing/fakes/queue/testQueue';
 
-const startWidgetSnapshotPublisher = createWidgetSnapshotPublisher(altuneWidgetBridge);
+const startWidgetSnapshotPublisher = createWidgetSnapshotPublisher(altuneWidgetBridge, testQueue);
 
 const player = require('react-native-track-player').__player;
 
@@ -49,7 +49,7 @@ describe('startWidgetSnapshotPublisher', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     nativeWidget.reset();
-    useQueueStore.getState().clearQueue();
+    testQueue.getState().clearQueue();
     player.reset();
     jest.mocked(TrackPlayer.getPlaybackState).mockResolvedValue({ state: State.Paused });
     jest
@@ -71,7 +71,7 @@ describe('startWidgetSnapshotPublisher', () => {
   });
 
   it('publishes the now-playing snapshot with source read from the store, and reloads the widget', async () => {
-    useQueueStore.getState().loadQueue([track('1', 'https://art/1.jpg')], 0, {
+    testQueue.getState().loadQueue([track('1', 'https://art/1.jpg')], 0, {
       kind: 'playlist',
       playlistId: 'p1' as never,
       name: 'Road',
@@ -97,7 +97,7 @@ describe('startWidgetSnapshotPublisher', () => {
   });
 
   it('republishes with isPlaying when the player state changes', async () => {
-    useQueueStore.getState().loadQueue([track('1', null)], 0, { kind: 'library' });
+    testQueue.getState().loadQueue([track('1', null)], 0, { kind: 'library' });
     await settle();
     jest.mocked(TrackPlayer.getPlaybackState).mockResolvedValue({ state: State.Playing });
 
@@ -108,11 +108,11 @@ describe('startWidgetSnapshotPublisher', () => {
   });
 
   it('writes nothing when nothing changed, and downloads a cover once per artwork url', async () => {
-    useQueueStore.getState().loadQueue([track('1', 'https://art/1.jpg')], 0, { kind: 'library' });
+    testQueue.getState().loadQueue([track('1', 'https://art/1.jpg')], 0, { kind: 'library' });
     await settle();
     const writes = writtenSnapshots().length;
 
-    useQueueStore.getState().setResumePosition(RESUME_POSITION_MS);
+    testQueue.getState().setResumePosition(RESUME_POSITION_MS);
     await settle();
 
     expect(writtenSnapshots()).toHaveLength(writes);
@@ -120,7 +120,7 @@ describe('startWidgetSnapshotPublisher', () => {
   });
 
   it('publishes a null cover for a track without artwork and skips the download', async () => {
-    useQueueStore.getState().loadQueue([track('1', null)], 0, null);
+    testQueue.getState().loadQueue([track('1', null)], 0, null);
     await settle();
 
     expect(lastSnapshot()).toMatchObject({ nowPlaying: { source: null, coverFileName: null } });
@@ -131,23 +131,23 @@ describe('startWidgetSnapshotPublisher', () => {
     recordLogs();
     nativeWidget.coverWriterOnce(() => Promise.reject(new Error('encode failed')));
 
-    useQueueStore.getState().loadQueue([track('1', 'https://art/1.jpg')], 0, { kind: 'library' });
+    testQueue.getState().loadQueue([track('1', 'https://art/1.jpg')], 0, { kind: 'library' });
     await settle();
 
     expect(lastSnapshot()).toMatchObject({ signedIn: true, nowPlaying: { coverFileName: null } });
   });
 
   it('publishes signed-in with nothing playing for an empty queue', async () => {
-    useQueueStore.getState().loadQueue([track('1', null)], 0, null);
+    testQueue.getState().loadQueue([track('1', null)], 0, null);
     await settle();
-    useQueueStore.getState().clearQueue();
+    testQueue.getState().clearQueue();
     await settle();
 
     expect(lastSnapshot()).toEqual({ signedIn: true, nowPlaying: null });
   });
 
   it('clears the snapshot to signed-out on sign-out', async () => {
-    useQueueStore.getState().loadQueue([track('1', null)], 0, null);
+    testQueue.getState().loadQueue([track('1', null)], 0, null);
     await settle();
 
     runSignOutCleanups();
@@ -192,9 +192,9 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     nativeWidget.reset();
-    useQueueStore.getState().clearQueue();
-    useQueueStore.getState().setRepeatMode('off');
-    useQueueStore.getState().setShuffled(false);
+    testQueue.getState().clearQueue();
+    testQueue.getState().setRepeatMode('off');
+    testQueue.getState().setShuffled(false);
     player.reset();
     jest.mocked(TrackPlayer.getPlaybackState).mockResolvedValue({ state: State.Playing });
     jest
@@ -228,13 +228,13 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
   ] as const)(
     'publishes exactly the pinned now-playing keys for repeat %s, shuffle %s',
     async (repeat, shuffle) => {
-      useQueueStore.getState().loadQueue([track('1', ART_1)], 0, {
+      testQueue.getState().loadQueue([track('1', ART_1)], 0, {
         kind: 'playlist',
         playlistId: 'p1' as never,
         name: 'Road',
       });
-      useQueueStore.getState().setRepeatMode(repeat);
-      useQueueStore.getState().setShuffled(shuffle);
+      testQueue.getState().setRepeatMode(repeat);
+      testQueue.getState().setShuffled(shuffle);
       await settle();
 
       expect(lastSnapshot()).toStrictEqual({
@@ -255,7 +255,7 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
   );
 
   it('keeps the final state of a burst of store updates', async () => {
-    const store = useQueueStore.getState();
+    const store = testQueue.getState();
     store.loadQueue([track('1', null), track('2', null), track('3', null)], 0, null);
     store.cycleRepeatMode();
     store.setShuffled(true);
@@ -284,9 +284,9 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
       });
     });
 
-    useQueueStore.getState().loadQueue([track('1', ART_1), track('2', ART_2)], 0, null);
+    testQueue.getState().loadQueue([track('1', ART_1), track('2', ART_2)], 0, null);
     await settle();
-    useQueueStore.getState().skipToNext();
+    testQueue.getState().skipToNext();
     await settle();
     slowFirst.resolve();
     await settle();
@@ -299,22 +299,22 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
   });
 
   it('downloads the cover again when a track returns after another track replaced it', async () => {
-    useQueueStore
+    testQueue
       .getState()
       .loadQueue([track('1', ART_1), track('2', ART_2), track('3', ART_1)], 0, null);
     await settle();
-    useQueueStore.getState().skipToNext();
+    testQueue.getState().skipToNext();
     await settle();
-    useQueueStore.getState().skipToNext();
+    testQueue.getState().skipToNext();
     await settle();
 
     expect(coverUrlsWritten()).toEqual([ART_1, ART_2, ART_1]);
   });
 
   it('does not download a cover again for the next track sharing the same artwork', async () => {
-    useQueueStore.getState().loadQueue([track('1', ART_1), track('2', ART_1)], 0, null);
+    testQueue.getState().loadQueue([track('1', ART_1), track('2', ART_1)], 0, null);
     await settle();
-    useQueueStore.getState().skipToNext();
+    testQueue.getState().skipToNext();
     await settle();
 
     expect(nativeWidget.coverWrites()).toHaveLength(1);
@@ -324,9 +324,9 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
   });
 
   it('drops the previous cover when the next track has no artwork', async () => {
-    useQueueStore.getState().loadQueue([track('1', ART_1), track('2', null)], 0, null);
+    testQueue.getState().loadQueue([track('1', ART_1), track('2', null)], 0, null);
     await settle();
-    useQueueStore.getState().skipToNext();
+    testQueue.getState().skipToNext();
     await settle();
 
     expect(lastSnapshot()).toMatchObject({
@@ -338,9 +338,9 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
     recordLogs();
     nativeWidget.coverWriterOnce(() => Promise.reject(new Error('encode failed')));
 
-    useQueueStore.getState().loadQueue([track('1', ART_1), track('2', ART_2)], 0, null);
+    testQueue.getState().loadQueue([track('1', ART_1), track('2', ART_2)], 0, null);
     await settle();
-    useQueueStore.getState().skipToNext();
+    testQueue.getState().skipToNext();
     await settle();
 
     expect(lastSnapshot()).toMatchObject({
@@ -349,9 +349,9 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
   });
 
   it('publishes signed-in with nothing playing for a queue loaded empty', async () => {
-    useQueueStore.getState().loadQueue([track('1', null)], 0, null);
+    testQueue.getState().loadQueue([track('1', null)], 0, null);
     await settle();
-    useQueueStore.getState().loadQueue([], 0, null);
+    testQueue.getState().loadQueue([], 0, null);
     await settle();
 
     expect(lastSnapshot()).toStrictEqual({ signedIn: true, nowPlaying: null });
@@ -361,7 +361,7 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
     const slowCover = deferred();
     nativeWidget.coverWriter(() => slowCover.promise);
 
-    useQueueStore.getState().loadQueue([track('1', ART_1)], 0, null);
+    testQueue.getState().loadQueue([track('1', ART_1)], 0, null);
     await settle();
     signOut();
     await settle();
@@ -380,7 +380,7 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
         slowProgress.promise.then(() => ({ position: 42, duration: 200, buffered: 0 })),
       );
 
-    useQueueStore.getState().loadQueue([track('1', null)], 0, null);
+    testQueue.getState().loadQueue([track('1', null)], 0, null);
     signOut();
     await settle();
     slowProgress.resolve();
@@ -391,12 +391,12 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
   });
 
   it('keeps the signed-out snapshot when the queue and player change after sign-out', async () => {
-    useQueueStore.getState().loadQueue([track('1', null), track('2', null)], 0, null);
+    testQueue.getState().loadQueue([track('1', null), track('2', null)], 0, null);
     await settle();
     signOut();
     await settle();
 
-    useQueueStore.getState().skipToNext();
+    testQueue.getState().skipToNext();
     playbackStateEvent({ state: State.Stopped });
     await settle();
 
@@ -404,25 +404,25 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
   });
 
   it('publishes now playing again after signing back in', async () => {
-    useQueueStore.getState().loadQueue([track('1', null)], 0, null);
+    testQueue.getState().loadQueue([track('1', null)], 0, null);
     await settle();
     signOut();
     await settle();
 
     notifyIdentityChange('user-2');
-    useQueueStore.getState().loadQueue([track('2', null)], 0, null);
+    testQueue.getState().loadQueue([track('2', null)], 0, null);
     await settle();
 
     expect(lastSnapshot()).toMatchObject({ signedIn: true, nowPlaying: { title: 'Track 2' } });
   });
 
   it('writes nothing for a queue change once unsubscribed', async () => {
-    useQueueStore.getState().loadQueue([track('1', null), track('2', ART_2)], 0, null);
+    testQueue.getState().loadQueue([track('1', null), track('2', ART_2)], 0, null);
     await settle();
     nativeWidget.forgetWrites();
 
     stopPublisher();
-    useQueueStore.getState().skipToNext();
+    testQueue.getState().skipToNext();
     await settle();
 
     expect(writtenSnapshots()).toEqual([]);
@@ -432,9 +432,9 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
 
   it('keeps publishing the next track while a cover write never settles', async () => {
     nativeWidget.coverWriterOnce(() => new Promise<void>(() => undefined));
-    useQueueStore.getState().loadQueue([track('1', ART_1), track('2', null)], 0, null);
+    testQueue.getState().loadQueue([track('1', ART_1), track('2', null)], 0, null);
     await settle();
-    useQueueStore.getState().skipToNext();
+    testQueue.getState().skipToNext();
     await settle();
 
     expect(lastSnapshot()).toMatchObject({ nowPlaying: { title: 'Track 2', coverFileName: null } });
@@ -445,7 +445,7 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
     jest.useFakeTimers({ doNotFake: ['setImmediate'] });
     try {
       nativeWidget.coverWriterOnce(() => new Promise<void>(() => undefined));
-      useQueueStore.getState().loadQueue([track('1', ART_1)], 0, null);
+      testQueue.getState().loadQueue([track('1', ART_1)], 0, null);
       await settle();
       expect(logged.text()).not.toContain('CoverWriteTimeoutError');
 
@@ -461,7 +461,7 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
     jest.useFakeTimers({ doNotFake: ['setImmediate'] });
     try {
       nativeWidget.coverWriterOnce(() => new Promise<void>(() => undefined));
-      useQueueStore.getState().loadQueue([track('1', ART_1)], 0, null);
+      testQueue.getState().loadQueue([track('1', ART_1)], 0, null);
       await settle();
       stopPublisher();
 
@@ -474,7 +474,7 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
   it('writes nothing once unsubscribed, even for a publish still waiting on its cover', async () => {
     const slowCover = deferred();
     nativeWidget.coverWriterOnce(() => slowCover.promise);
-    useQueueStore.getState().loadQueue([track('1', ART_1)], 0, null);
+    testQueue.getState().loadQueue([track('1', ART_1)], 0, null);
     await settle();
     nativeWidget.forgetWrites();
 
@@ -508,7 +508,7 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
       .mockResolvedValue({ position: 0, duration: 0, buffered: 0 });
     const noLength = { ...track('1', null), durationSeconds: undefined };
 
-    useQueueStore.getState().loadQueue([noLength], 0, null);
+    testQueue.getState().loadQueue([noLength], 0, null);
     await settle();
 
     const snapshot = lastSnapshot() as {
@@ -525,7 +525,7 @@ describe('startWidgetSnapshotPublisher while signed out', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     nativeWidget.reset();
-    useQueueStore.getState().clearQueue();
+    testQueue.getState().clearQueue();
     player.reset();
     jest.mocked(TrackPlayer.getPlaybackState).mockResolvedValue({ state: State.Paused });
     jest
@@ -542,7 +542,7 @@ describe('startWidgetSnapshotPublisher while signed out', () => {
   });
 
   it('never publishes now playing for a queue change before anyone signs in', async () => {
-    useQueueStore.getState().loadQueue([track('1', null)], 0, null);
+    testQueue.getState().loadQueue([track('1', null)], 0, null);
     await settle();
 
     expect(writtenSnapshots()).not.toContainEqual(expect.objectContaining({ signedIn: true }));

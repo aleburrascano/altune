@@ -1,7 +1,7 @@
-import { playerQueue } from '@features/player/core/playerRuntime';
 import { useMemo, type ReactNode } from 'react';
 
 import { PlaybackContext } from '@features/player/view/usePlayback';
+import { usePlayerQueue } from '@features/player/view/PlayerProvider';
 import type { PlaybackContextValue } from '@features/player/ports/ports';
 import { warn } from '@shared/log';
 
@@ -13,6 +13,7 @@ function warnControlSkipped(control: string): void {
 }
 
 export function ExpoGoPlaybackProvider({ children }: { children: ReactNode }) {
+  const queue = usePlayerQueue().store;
   const value: PlaybackContextValue = useMemo(
     () => ({
       status: 'idle',
@@ -28,10 +29,10 @@ export function ExpoGoPlaybackProvider({ children }: { children: ReactNode }) {
       insertNext: async () => warnControlSkipped('insertNext'),
       skipToQueueIndex: async () => warnControlSkipped('skipToQueueIndex'),
       skipNext: async () => {
-        playerQueue().store.getState().skipToNext();
+        queue.getState().skipToNext();
       },
       skipPrevious: async () => {
-        playerQueue().store.getState().skipToPrevious();
+        queue.getState().skipToPrevious();
       },
       removeQueueIndex: async () => warnControlSkipped('removeQueueIndex'),
       pause: () => warnControlSkipped('pause'),
@@ -41,7 +42,7 @@ export function ExpoGoPlaybackProvider({ children }: { children: ReactNode }) {
       stop: () => warnControlSkipped('stop'),
       retry: () => warnControlSkipped('retry'),
     }),
-    [],
+    [queue],
   );
 
   return <PlaybackContext.Provider value={value}>{children}</PlaybackContext.Provider>;

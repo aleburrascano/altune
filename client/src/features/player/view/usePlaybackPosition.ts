@@ -1,4 +1,3 @@
-import { playerQueue } from '@features/player/core/playerRuntime';
 import { useQueueStore } from '@features/player/view/usePlayerQueue';
 import { useEffect, useState } from 'react';
 
@@ -7,7 +6,7 @@ import type { PlaybackTrack } from '@shared/catalog';
 import { useIsForeground } from '@shared/lifecycle';
 
 import { progressSecondsToMs } from '@features/player/core/time';
-import { useNativePlayback } from '@features/player/view/PlayerProvider';
+import { useNativePlayback, usePlayerQueue } from '@features/player/view/PlayerProvider';
 
 const PROGRESS_INTERVAL_MS = 500;
 
@@ -22,13 +21,14 @@ export function usePlaybackPosition(track: PlaybackTrack | null): PlaybackPositi
   const isForeground = useIsForeground();
 
   const livePositionMs = progressSecondsToMs(progress.position);
+  const queue = usePlayerQueue().store;
   const resumePositionMs = useQueueStore((s) => s.resumePositionMs);
   const displayPositionMs = livePositionMs > 0 ? livePositionMs : resumePositionMs;
   useEffect(() => {
     if (livePositionMs > 0 && resumePositionMs > 0) {
-      playerQueue().store.getState().setResumePosition(0);
+      queue.getState().setResumePosition(0);
     }
-  }, [livePositionMs, resumePositionMs]);
+  }, [livePositionMs, resumePositionMs, queue]);
   const [frozenPositionMs, setFrozenPositionMs] = useState(0);
   const [wasForeground, setWasForeground] = useState(isForeground);
   if (wasForeground !== isForeground) {

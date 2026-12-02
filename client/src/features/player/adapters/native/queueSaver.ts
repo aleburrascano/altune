@@ -1,7 +1,8 @@
-import { playerQueue, playbackPort } from '@features/player/core/playerRuntime';
+import { playbackPort } from '@features/player/core/playerRuntime';
 import TrackPlayer from 'react-native-track-player';
 
-import { trackKey, type QueueStore } from '@shared/catalog';
+import { trackKey } from '@shared/catalog';
+import type { PlayerQueueStore, QueueStoreAccess } from '@features/player/core/queueTypes';
 import { reportClientError } from '@shared/telemetry';
 import { currentSessionEpoch, isSameSession } from '@shared/session';
 
@@ -23,17 +24,17 @@ async function currentPositionMsOrZero(): Promise<number> {
 }
 
 interface ConsistentSnapshot {
-  state: QueueStore;
+  state: PlayerQueueStore;
   positionMs: number;
 }
 
-function readConsistentSnapshot(): Promise<ConsistentSnapshot | null> {
+function readConsistentSnapshot(queue: QueueStoreAccess): Promise<ConsistentSnapshot | null> {
   return withNativeQueue(async () => {
     const [activeKey, positionMs] = await Promise.all([
       activeNativeTrackId(),
       currentPositionMsOrZero(),
     ]);
-    const state = playerQueue().store.getState();
+    const state = queue.getState();
     const current = state.currentTrack();
     if (!current || activeKey !== trackKey(current)) return null;
     return { state, positionMs };
@@ -44,16 +45,16 @@ function readConsistentSnapshot(): Promise<ConsistentSnapshot | null> {
 }
 
 type SaveFingerprint = readonly [
-  QueueStore['tracks'],
-  QueueStore['playOrder'],
-  QueueStore['source'],
-  QueueStore['currentIndex'],
-  QueueStore['shuffled'],
-  QueueStore['repeatMode'],
+  PlayerQueueStore['tracks'],
+  PlayerQueueStore['playOrder'],
+  PlayerQueueStore['source'],
+  PlayerQueueStore['currentIndex'],
+  PlayerQueueStore['shuffled'],
+  PlayerQueueStore['repeatMode'],
   number,
 ];
 
-function fingerprintOf(s: QueueStore, positionMs: number): SaveFingerprint {
+function fingerprintOf(s: PlayerQueueStore, positionMs: number): SaveFingerprint {
   return [s.tracks, s.playOrder, s.source, s.currentIndex, s.shuffled, s.repeatMode, positionMs];
 }
 
@@ -61,7 +62,7 @@ function sameFingerprint(a: SaveFingerprint | null, b: SaveFingerprint): boolean
   return a !== null && a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
 }
 
-async function sendSave(s: QueueStore, positionMs: number): Promise<void> {
+async function sendSave(s: PlayerQueueStore, positionMs: number): Promise<void> {
   await playbackPort().saveQueueState({
     ...savedQueueLists(s),
     positionMs,
@@ -71,10 +72,13 @@ async function sendSave(s: QueueStore, positionMs: number): Promise<void> {
   });
 }
 
-async function readSaveSnapshot(isSkippable: IsSkippable): Promise<ConsistentSnapshot | null> {
-  if (isSkippable(playerQueue().store.getState())) return null;
+async function readSaveSnapshot(
+  queue: QueueStoreAccess,
+  isSkippable: IsSkippable,
+): Promise<ConsistentSnapshot | null> {
+  if (isSkippable(queue.getState())) return null;
   const epoch = currentSessionEpoch();
-  const snapshot = await readConsistentSnapshot();
+  const snapshot = await readConsistentSnapshot(queue);
   if (!snapshot || isSkippable(snapshot.state) || !isSameSession(epoch)) return null;
   return snapshot;
 }
@@ -89,13 +93,17 @@ function isNewSighting(seen: FingerprintRef, queue: SaveFingerprint): boolean {
   return true;
 }
 
-function reportRejectedQueueOnce(err: unknown, state: QueueStore, reported: FingerprintRef): void {
+function reportRejectedQueueOnce(
+  err: unknown,
+  state: PlayerQueueStore,
+  reported: FingerprintRef,
+): void {
   if (!(err instanceof QueueRejectedError)) return;
   if (!isNewSighting(reported, fingerprintOf(state, 0))) return;
   reportClientError(new Error(`queue save rejected: ${err.code}`), 'playback');
 }
 
-function handleSaveFailure(err: unknown, state: QueueStore, reported: FingerprintRef): false {
+function handleSaveFailure(err: unknown, state: PlayerQueueStore, reported: FingerprintRef): false {
   warnPlayback('failed to save queue state', {}, err);
   recordQueueSaveFailure();
   reportRejectedQueueOnce(err, state, reported);
@@ -110,11 +118,12 @@ function sendSaveReportingFailure(s: ConsistentSnapshot, seen: FingerprintRef): 
 }
 
 async function saveOnce(
+  queue: QueueStoreAccess,
   isSkippable: IsSkippable,
   lastSaved: { current: SaveFingerprint | null },
   lastReported: FingerprintRef,
 ): Promise<void> {
-  const snapshot = await readSaveSnapshot(isSkippable);
+  const snapshot = await readSaveSnapshot(queue, isSkippable);
   if (!snapshot) return;
   const fingerprint = fingerprintOf(snapshot.state, snapshot.positionMs);
   if (sameFingerprint(lastSaved.current, fingerprint)) return;
@@ -158,8 +167,11 @@ function createSingleFlight(work: () => Promise<void>): () => Promise<void> {
   return () => requestSingleFlight(flight, work);
 }
 
-export function createQueueSaver(isSkippable: IsSkippable): () => Promise<void> {
+export function createQueueSaver(
+  queue: QueueStoreAccess,
+  isSkippable: IsSkippable,
+): () => Promise<void> {
   const lastSaved: FingerprintRef = { current: null };
   const lastReported: FingerprintRef = { current: null };
-  return createSingleFlight(() => saveOnce(isSkippable, lastSaved, lastReported));
+  return createSingleFlight(() => saveOnce(queue, isSkippable, lastSaved, lastReported));
 }

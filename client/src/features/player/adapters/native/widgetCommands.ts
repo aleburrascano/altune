@@ -1,4 +1,3 @@
-import { playerQueue } from '@features/player/core/playerRuntime';
 import TrackPlayer, { RepeatMode, State } from 'react-native-track-player';
 
 import {
@@ -11,7 +10,11 @@ import { withNativeQueue } from '@features/player/adapters/native/nativeQueueLoc
 import { reorderUpcomingNative } from '@features/player/adapters/native/rebuildNativeTail';
 import { reportingQueueFailure } from '@features/player/adapters/native/queueFailureReport';
 import { primeSignedInUser } from '@shared/auth';
-import { trackKey, type TrackKey, type RepeatMode as QueueRepeatMode } from '@shared/catalog';
+import { trackKey, type TrackKey } from '@shared/catalog';
+import type {
+  QueueStoreAccess,
+  RepeatMode as QueueRepeatMode,
+} from '@features/player/core/queueTypes';
 import { hasSignedInUser } from '@shared/session';
 
 const NATIVE_REPEAT: Record<QueueRepeatMode, RepeatMode> = {
@@ -24,31 +27,42 @@ type WidgetAction = () => Promise<void>;
 
 export type WidgetCommandActions = { playPrevious: WidgetAction };
 
-export function startWidgetCommands(actions: WidgetCommandActions): () => void {
-  const widgetActions = widgetActionsFor(actions);
-  const subscription = addWidgetCommandListener((event) => runWidgetCommand(widgetActions, event));
+export function startWidgetCommands(
+  queue: QueueStoreAccess,
+  actions: WidgetCommandActions,
+): () => void {
+  const widgetActions = widgetActionsFor(queue, actions);
+  const subscription = addWidgetCommandListener((event) =>
+    runWidgetCommand(queue, widgetActions, event),
+  );
   drainPendingCommands();
   return () => subscription.remove();
 }
 
-function widgetActionsFor(actions: WidgetCommandActions): ReadonlyMap<string, WidgetAction> {
+function widgetActionsFor(
+  queue: QueueStoreAccess,
+  actions: WidgetCommandActions,
+): ReadonlyMap<string, WidgetAction> {
   return new Map([
     ['play-pause', togglePlayPause],
     ['next', skipToNext],
     ['previous', actions.playPrevious],
-    ['shuffle', shuffleUpcoming],
-    ['repeat', cycleRepeat],
+    ['shuffle', () => shuffleUpcoming(queue)],
+    ['repeat', () => cycleRepeat(queue)],
   ]);
 }
 
 function runWidgetCommand(
+  queue: QueueStoreAccess,
   widgetActions: ReadonlyMap<string, WidgetAction>,
   { command }: WidgetCommandEvent,
 ): void {
   const action = widgetActions.get(command);
   if (action === undefined) return;
-  void reportingQueueFailure(currentQueueTrackKey, `widget:${command}`, () =>
-    runSignedInAction(action),
+  void reportingQueueFailure(
+    () => currentQueueTrackKey(queue),
+    `widget:${command}`,
+    () => runSignedInAction(action),
   );
 }
 
@@ -64,8 +78,8 @@ async function isSignedIn(): Promise<boolean> {
   return hasSignedInUser();
 }
 
-function currentQueueTrackKey(): TrackKey | null {
-  const current = playerQueue().store.getState().currentTrack();
+function currentQueueTrackKey(queue: QueueStoreAccess): TrackKey | null {
+  const current = queue.getState().currentTrack();
   return current === null ? null : trackKey(current);
 }
 
@@ -79,11 +93,11 @@ function skipToNext(): Promise<void> {
   return withNativeQueue(() => TrackPlayer.skipToNext());
 }
 
-function shuffleUpcoming(): Promise<void> {
-  return reorderUpcomingNative(playerQueue().store.getState().toggleShuffle());
+function shuffleUpcoming(queue: QueueStoreAccess): Promise<void> {
+  return reorderUpcomingNative(queue, queue.getState().toggleShuffle());
 }
 
-async function cycleRepeat(): Promise<void> {
-  playerQueue().store.getState().cycleRepeatMode();
-  await TrackPlayer.setRepeatMode(NATIVE_REPEAT[playerQueue().store.getState().repeatMode]);
+async function cycleRepeat(queue: QueueStoreAccess): Promise<void> {
+  queue.getState().cycleRepeatMode();
+  await TrackPlayer.setRepeatMode(NATIVE_REPEAT[queue.getState().repeatMode]);
 }

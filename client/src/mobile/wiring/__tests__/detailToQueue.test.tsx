@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 
 import { asTrackId, type PlaybackTrack } from '@shared/catalog';
-import { QueueProvider, useQueueStore } from '@features/queue';
+import { QueueProvider } from '@features/queue';
+import { testQueue } from '@testing/fakes/queue/testQueue';
 import { makeIdlePlayback } from '@testing/factories';
 import { TestPlaybackProvider } from '@testing/fakes/player/TestPlaybackProvider';
 import { detailQueue } from '@/mobile/wiring/bridges/detailToQueue';
@@ -15,14 +16,14 @@ const TRACK: PlaybackTrack = {
 };
 
 beforeEach(() => {
-  useQueueStore.getState().clearQueue();
+  testQueue.getState().clearQueue();
 });
 
 function wrapperFor(playback: ReturnType<typeof makeIdlePlayback>) {
   return function Wrapper({ children }: { children: ReactNode }) {
     return (
       <TestPlaybackProvider value={playback}>
-        <QueueProvider store={useQueueStore}>{children}</QueueProvider>
+        <QueueProvider store={testQueue}>{children}</QueueProvider>
       </TestPlaybackProvider>
     );
   };
@@ -52,6 +53,6 @@ describe('the detail bridge to the queue', () => {
       result.current.playFromList([TRACK], 0, { kind: 'library' });
     });
 
-    expect(useQueueStore.getState().currentTrack()).toEqual(TRACK);
+    expect(testQueue.getState().currentTrack()).toEqual(TRACK);
   });
 });

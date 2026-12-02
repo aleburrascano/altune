@@ -1,4 +1,4 @@
-import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
+import { testQueue as useQueueStore } from '@testing/fakes/queue/testQueue';
 import { act, renderHook as renderHookBare } from '@testing-library/react-native';
 import TrackPlayer from 'react-native-track-player';
 
@@ -9,8 +9,8 @@ import {
   asTrackId,
   trackKey,
   type PlaybackTrack,
-  orderedQueueTracks,
 } from '@shared/catalog';
+import { orderedQueueTracks } from '@features/player/core/queueTypes';
 import type {
   ResolvedAudioUrl,
   QueueSourceRequestWire,

@@ -1,10 +1,10 @@
 import React from 'react';
-import '@testing/fakes/queue/playerQueueStore';
 import { act, renderHook } from '@testing-library/react-native';
 import { asTrackId, type PlaybackTrack } from '@shared/catalog';
 import { usePlayback } from '@features/player/view/usePlayback';
 import type { PlaybackContextValue } from '@features/player/ports/ports';
 import { ExpoGoPlaybackProvider } from '@features/player/view/ExpoGoPlaybackProvider';
+import { playerContext } from '@features/player/__tests__/fakes';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 
 const devFlag = globalThis as unknown as { __DEV__: boolean };
@@ -19,8 +19,11 @@ function buildTrack(): PlaybackTrack {
 }
 
 function renderControls(): PlaybackContextValue {
+  const Context = playerContext();
   const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <ExpoGoPlaybackProvider>{children}</ExpoGoPlaybackProvider>
+    <Context>
+      <ExpoGoPlaybackProvider>{children}</ExpoGoPlaybackProvider>
+    </Context>
   );
   return renderHook(() => usePlayback(), { wrapper }).result.current;
 }

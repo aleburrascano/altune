@@ -23,6 +23,7 @@ import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { retryOptionsWithJitter } from '@testing/retryOptions';
 import { createPlaybackWrapper, idlePlayback } from '@testing/queryHarness';
 import { testPlayers } from '@testing/fakes/player/testPlayers';
+import { testQueue } from '@testing/fakes/queue/testQueue';
 import { testQueues } from '@testing/fakes/queue/testQueues';
 import { FeaturePorts, httpFeaturePorts, type FeaturePortSet } from '@/mobile';
 
@@ -57,6 +58,7 @@ function providing(ports: FeaturePortSet) {
           acquisition={testAcquisition}
           players={testPlayers()}
           queues={testQueues()}
+          queueStore={testQueue}
         >
           {children}
         </FeaturePorts>

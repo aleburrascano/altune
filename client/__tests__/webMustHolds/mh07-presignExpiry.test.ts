@@ -1,5 +1,4 @@
 import { createElement, type ReactNode } from 'react';
-import '@testing/fakes/queue/playerQueueStore';
 import { act, renderHook } from '@testing-library/react-native';
 
 import { signInTestUser } from '@testing/signInTestUser';
@@ -8,8 +7,9 @@ import {
   usePlayback,
   PlayerProvider,
   createPlayerStores,
-  trackPlayerPlayback,
+  createTrackPlayerPlayback,
 } from '@features/player';
+import { testPlayerQueue, testQueue } from '@testing/fakes/queue/testQueue';
 
 import { libraryTrack } from '@features/player/__tests__/fixtures';
 import { WebPlaybackProvider } from '@features/player/view/WebPlaybackProvider';
@@ -111,7 +111,7 @@ function renderWebPlayback(now: () => number) {
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(
       PlayerProvider,
-      { native: trackPlayerPlayback, navigation, stores },
+      { native: createTrackPlayerPlayback(testQueue), navigation, stores, queue: testPlayerQueue },
       createElement(
         WebPlaybackProvider,
         { createAudio: () => audio as unknown as HTMLAudioElement, now },

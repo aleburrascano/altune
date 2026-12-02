@@ -1,9 +1,10 @@
-import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
+import { testQueue } from '@testing/fakes/queue/testQueue';
 import { waitFor } from '@testing-library/react-native';
 import TrackPlayer from 'react-native-track-player';
 
 import type { ResolvedAudioUrl } from '@shared/apiClient';
-import { asTrackId, trackKey, type PlaybackTrack, orderedQueueTracks } from '@shared/catalog';
+import { asTrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
+import { orderedQueueTracks } from '@features/player/core/queueTypes';
 import type { PlaybackPort } from '@features/player/ports/ports';
 import {
   forgetAllSwaps,
@@ -18,6 +19,7 @@ import {
   createMemoryPlaybackPort,
   type MemoryPlaybackSeed,
 } from '@features/player/__tests__/fakes';
+import { reconcileAfterQueueTimeouts } from '@features/player/adapters/native/loadNativeTrack';
 import { resetPlaybackForSignOut } from '@features/player/adapters/native/playbackService';
 import { withNativeQueue } from '@features/player/adapters/native/nativeQueueLock';
 import { installPlaybackPort } from '@features/player/core/playerRuntime';
@@ -33,6 +35,8 @@ import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 
 const NATIVE_QUEUE_OP_TIMEOUT_MS = 15_000;
+
+reconcileAfterQueueTimeouts(testQueue);
 
 beforeAll(() => {
   installPlaybackPort(playbackHttp);
@@ -162,7 +166,7 @@ describe('swapping an upcoming slot to a cached file', () => {
   beforeEach(() => {
     forgetAllSwaps();
     testStores().error.getState().clear();
-    useQueueStore.getState().clearQueue();
+    testQueue.getState().clearQueue();
     logged = recordLogs();
   });
 
@@ -271,7 +275,7 @@ describe('swapping an upcoming slot to a cached file', () => {
     it('holds the original entry again, leaving native aligned with the queue store', async () => {
       const active = libraryTrack({ title: 'Now Playing' });
       const track = previewTrack({ title: 'A Preview' });
-      useQueueStore.getState().loadQueue([active, track], 0, null);
+      testQueue.getState().loadQueue([active, track], 0, null);
       const nativeQueue = modelNativeQueue([active, track]);
       const beforeSwap = [...nativeQueue];
       player.add.mockRejectedValueOnce(new Error('local add failed'));
@@ -281,7 +285,7 @@ describe('swapping an upcoming slot to a cached file', () => {
 
       expect(nativeQueue).toEqual(beforeSwap);
       expect(nativeQueue.map((entry) => entry.id)).toEqual(
-        orderedQueueTracks(useQueueStore.getState()).map(trackKey),
+        orderedQueueTracks(testQueue.getState()).map(trackKey),
       );
     });
 
@@ -310,7 +314,7 @@ describe('presign failure trace', () => {
 
   beforeEach(() => {
     forgetAllSwaps();
-    useQueueStore.getState().clearQueue();
+    testQueue.getState().clearQueue();
     installMemoryPort({ audioUrls: cdnAudioUrls(['t1']) });
     player.getQueue.mockResolvedValue([]);
     logged = recordLogs();
@@ -363,7 +367,7 @@ describe('sign-out racing a streaming repair', () => {
     it('does not load or play the previous user track after the reset', async () => {
       const resolvePresign = heldPresign();
       const repair = repairActiveToStreaming(A_TRACK);
-      await resetPlaybackForSignOut();
+      await resetPlaybackForSignOut(testQueue);
       resolvePresign('https://cdn.example/a.mp3');
       await repair;
 
@@ -372,7 +376,7 @@ describe('sign-out racing a streaming repair', () => {
     });
 
     it('a repair started after sign-out still loads and plays', async () => {
-      await resetPlaybackForSignOut();
+      await resetPlaybackForSignOut(testQueue);
       heldPresign()('https://cdn.example/a.mp3');
       await repairActiveToStreaming(A_TRACK);
 
@@ -426,7 +430,7 @@ describe('native slot ops that outlived the lock deadline', () => {
     ] as const) {
       restorePlayerDefault(name);
     }
-    useQueueStore.getState().clearQueue();
+    testQueue.getState().clearQueue();
   });
 
   function holdOpenPastDeadline(): { release: () => void; stalled: Promise<void> } {
@@ -444,7 +448,7 @@ describe('native slot ops that outlived the lock deadline', () => {
         title: 'Upcoming',
         source: { kind: 'library', trackId: asTrackId('trk-2') },
       });
-      useQueueStore.getState().loadQueue([active, upcoming], 0, null);
+      testQueue.getState().loadQueue([active, upcoming], 0, null);
       const native: { id: string; url: string }[] = [active, upcoming].map((t) => ({
         id: trackKey(t),
         url: 'https://s/x',

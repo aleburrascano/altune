@@ -15,7 +15,7 @@ import {
 import { LibraryProvider, type LibraryPlayer, type LibraryQueue } from '@features/library';
 import { OfflineProvider, type Offline } from '@features/offline';
 import { PlaylistsProvider } from '@features/playlists';
-import { QueueProvider, useQueueStore } from '@features/queue';
+import { QueueProvider, type QueueStore } from '@features/queue';
 import { SearchHistoryProvider } from '@features/searchHistory';
 import { SettingsProvider } from '@features/settings';
 
@@ -56,6 +56,7 @@ interface FeaturePortsProps extends PortsProps {
   acquisition: Acquisition;
   players: FeaturePlayers;
   queues: FeatureQueues;
+  queueStore: QueueStore;
 }
 
 interface OfflinePortsProps {
@@ -134,11 +135,12 @@ export function FeaturePorts({
   acquisition,
   players,
   queues,
+  queueStore,
   children,
 }: FeaturePortsProps): ReactElement {
   const downloads = useMemo(() => settingsDownloads(offline), [offline]);
   return (
-    <QueueProvider store={useQueueStore}>
+    <QueueProvider store={queueStore}>
       <OfflineProvider offline={offline}>
         <AcquisitionProvider port={ports.acquisition} acquisition={acquisition}>
           <SharedPorts ports={ports}>

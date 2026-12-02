@@ -1,4 +1,4 @@
-import { type RepeatMode } from '@shared/catalog';
+import type { RepeatMode } from '@features/player/core/queueTypes';
 import type { ReactNode } from 'react';
 import { Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from 'lucide-react-native';
 

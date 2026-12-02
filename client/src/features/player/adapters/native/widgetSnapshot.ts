@@ -1,7 +1,7 @@
-import { playerQueue } from '@features/player/core/playerRuntime';
 import TrackPlayer, { Event, State, type Progress } from 'react-native-track-player';
 
-import type { PlaybackTrack, QueueSource } from '@shared/catalog';
+import type { PlaybackTrack } from '@shared/catalog';
+import type { QueueSource, QueueStoreAccess } from '@features/player/core/queueTypes';
 import { hasSignedInUser, onIdentityChange, onSignOut } from '@shared/session';
 import { warn } from '@shared/log';
 import { withDeadline } from '@shared/timing';
@@ -25,9 +25,12 @@ class CoverWriteTimeoutError extends Error {
   override readonly name = 'CoverWriteTimeoutError';
 }
 
-export function createWidgetSnapshotPublisher(widget: WidgetBridge): () => () => void {
+export function createWidgetSnapshotPublisher(
+  widget: WidgetBridge,
+  queue: QueueStoreAccess,
+): () => () => void {
   return () => {
-    const publisher = new SnapshotPublisher(widget);
+    const publisher = new SnapshotPublisher(widget, queue);
     const unsubscribes = publisher.subscribe();
     publisher.request();
     return () => {
@@ -38,7 +41,10 @@ export function createWidgetSnapshotPublisher(widget: WidgetBridge): () => () =>
 }
 
 class SnapshotPublisher {
-  constructor(private readonly widget: WidgetBridge) {}
+  constructor(
+    private readonly widget: WidgetBridge,
+    private readonly queue: QueueStoreAccess,
+  ) {}
 
   private stopped = false;
   private lastWrittenJson: string | null = null;
@@ -63,7 +69,7 @@ class SnapshotPublisher {
 
   subscribe(): (() => void)[] {
     return [
-      playerQueue().store.subscribe(this.request),
+      this.queue.subscribe(this.request),
       TrackPlayer.addEventListener(Event.PlaybackState, this.request).remove,
       onIdentityChange(() => queueMicrotask(this.request)),
       onSignOut(this.clear),
@@ -88,7 +94,7 @@ class SnapshotPublisher {
   }
 
   private async publishCurrent(): Promise<void> {
-    const track = hasSignedInUser() ? playerQueue().store.getState().currentTrack() : null;
+    const track = hasSignedInUser() ? this.queue.getState().currentTrack() : null;
     this.writeIfChanged(JSON.stringify(await this.snapshotOf(track)));
     if (track !== null) this.downloadCoverOnce(track.artworkUrl);
   }
@@ -97,7 +103,10 @@ class SnapshotPublisher {
     if (!hasSignedInUser()) return SIGNED_OUT;
     if (track === null) return { signedIn: true, nowPlaying: null };
     const player = await playerStatus();
-    return { signedIn: true, nowPlaying: nowPlaying(track, player, this.writtenCoverFor(track)) };
+    return {
+      signedIn: true,
+      nowPlaying: nowPlaying(this.queue, track, player, this.writtenCoverFor(track)),
+    };
   }
 
   private writtenCoverFor({ artworkUrl }: PlaybackTrack): string | null {
@@ -131,7 +140,7 @@ class SnapshotPublisher {
 
   private republishWhenWritten(attempt: CoverState): void {
     if (this.isSuperseded(attempt) || !attempt.written) return;
-    if (isStillCurrent(attempt.artworkUrl)) this.request();
+    if (isStillCurrent(this.queue, attempt.artworkUrl)) this.request();
   }
 
   private isSuperseded(attempt: CoverState): boolean {
@@ -146,10 +155,8 @@ class SnapshotPublisher {
   }
 }
 
-function isStillCurrent(artworkUrl: string): boolean {
-  return (
-    hasSignedInUser() && playerQueue().store.getState().currentTrack()?.artworkUrl === artworkUrl
-  );
+function isStillCurrent(queue: QueueStoreAccess, artworkUrl: string): boolean {
+  return hasSignedInUser() && queue.getState().currentTrack()?.artworkUrl === artworkUrl;
 }
 
 function writeCover(
@@ -169,11 +176,16 @@ function writeCover(
   );
 }
 
-function nowPlaying(track: PlaybackTrack, player: PlayerStatus, coverFileName: string | null) {
+function nowPlaying(
+  queue: QueueStoreAccess,
+  track: PlaybackTrack,
+  player: PlayerStatus,
+  coverFileName: string | null,
+) {
   const { durationSec, ...playing } = player;
   return {
     ...titleAndArtist(track),
-    ...queueFields(),
+    ...queueFields(queue),
     ...playing,
     durationSec: durationSec > 0 ? durationSec : (track.durationSeconds ?? 0),
     coverFileName,
@@ -184,8 +196,8 @@ function titleAndArtist({ title, artist }: PlaybackTrack) {
   return { title, artist };
 }
 
-function queueFields() {
-  const { repeatMode, shuffled, source } = playerQueue().store.getState();
+function queueFields(queue: QueueStoreAccess) {
+  const { repeatMode, shuffled, source } = queue.getState();
   return { source: sourceLabel(source), shuffle: shuffled, repeat: repeatMode };
 }
 

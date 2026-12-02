@@ -1,5 +1,4 @@
 import React from 'react';
-import '@testing/fakes/queue/playerQueueStore';
 import { act, renderHook } from '@testing-library/react-native';
 
 import { signInTestUser } from '@testing/signInTestUser';
@@ -8,8 +7,9 @@ import {
   usePlayback,
   PlayerProvider,
   createPlayerStores,
-  trackPlayerPlayback,
+  createTrackPlayerPlayback,
 } from '@features/player';
+import { testPlayerQueue, testQueue } from '@testing/fakes/queue/testQueue';
 import { WebPlaybackProvider } from '@features/player/view/WebPlaybackProvider';
 import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
 import { installPlaybackPort, installPlayerStores } from '@features/player/core/playerRuntime';
@@ -61,7 +61,12 @@ describe('mh08: the web provider presigns every library source', () => {
     const wrapper = ({ children }: { children: React.ReactNode }) =>
       React.createElement(
         PlayerProvider,
-        { native: trackPlayerPlayback, navigation, stores },
+        {
+          native: createTrackPlayerPlayback(testQueue),
+          navigation,
+          stores,
+          queue: testPlayerQueue,
+        },
         React.createElement(WebPlaybackProvider, { createAudio: () => audio }, children),
       );
     const { result } = renderHook(() => usePlayback(), { wrapper });

@@ -1,4 +1,4 @@
-import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
+import { testQueue as useQueueStore } from '@testing/fakes/queue/testQueue';
 import * as FileSystem from 'expo-file-system';
 import TrackPlayer, { Event, type RemoteDuckEvent } from 'react-native-track-player';
 
@@ -232,7 +232,7 @@ describe('native PlaybackError handling', () => {
 
     afterEach(async () => {
       jest.useRealTimers();
-      await resetPlaybackForSignOut();
+      await resetPlaybackForSignOut(useQueueStore);
     });
 
     it('asks the server to recover the track the first time it fails', async () => {
@@ -310,7 +310,7 @@ describe('native PlaybackError handling', () => {
     it('gives the next user a fresh budget after a sign-out', async () => {
       await failPlayback(MANY_ERRORS);
 
-      await resetPlaybackForSignOut();
+      await resetPlaybackForSignOut(useQueueStore);
       useQueueStore.getState().loadQueue([libraryTrackWithId('trk-1')], 0, null);
       await failPlayback(1);
 
@@ -549,7 +549,7 @@ describe('playbackService — handler rejections are reported, not left unhandle
     process.off('unhandledRejection', onUnhandled);
     jest.restoreAllMocks();
     testStores().error.getState().clear();
-    await resetPlaybackForSignOut();
+    await resetPlaybackForSignOut(useQueueStore);
   });
 
   it('reports a failed repair to streaming from a PlaybackError', async () => {
@@ -572,7 +572,7 @@ describe('playbackService — handler rejections are reported, not left unhandle
       { id: trackKey(first) },
       { id: trackKey(failing) },
     ]);
-    await prefetchNext(0);
+    await prefetchNext(useQueueStore, 0);
     expect(wasSwappedToLocal(asTrackId('trk-1'))).toBe(true);
     streamingUnavailable = true;
     useQueueStore.getState().skipToIndex(1);
@@ -648,7 +648,11 @@ describe('the widget snapshot publisher the service starts at boot', () => {
       reloadWidget: () => undefined,
     };
     notifyIdentityChange('user-1');
-    await createPlaybackService({ widget, audioReplaced: createAudioReplacements() })();
+    await createPlaybackService({
+      widget,
+      audioReplaced: createAudioReplacements(),
+      queue: useQueueStore,
+    })();
 
     useQueueStore
       .getState()

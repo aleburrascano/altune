@@ -1,4 +1,3 @@
-import { playerQueue } from '@features/player/core/playerRuntime';
 import { useQueueStore } from '@features/player/view/usePlayerQueue';
 import { useEffect, useEffectEvent, useRef } from 'react';
 
@@ -7,7 +6,7 @@ import { useRecordEvent } from '@shared/telemetry';
 
 import { buildTrackPayload, hasCrossedListenThreshold } from '@features/player/core/signals';
 import { progressSecondsToMs, progressSecondsToRoundedMs } from '@features/player/core/time';
-import { useNativePlayback } from '@features/player/view/PlayerProvider';
+import { useNativePlayback, usePlayerQueue } from '@features/player/view/PlayerProvider';
 
 const COMPLETION_EPSILON_MS = 2000;
 
@@ -32,6 +31,7 @@ export function usePlaybackSignals(args: {
   durationMs: number;
 }): void {
   const recordEvent = useRecordEvent();
+  const queue = usePlayerQueue().store;
   const queueSource = useQueueStore((s) => s.source);
 
   const emit = (
@@ -65,7 +65,7 @@ export function usePlaybackSignals(args: {
 
   const handledKeyRef = useRef<TrackKey | null>(null);
   useNativePlayback().useTransitions((event) => {
-    const s = playerQueue().store.getState();
+    const s = queue.getState();
     if (event.kind === 'trackChanged') {
       if (event.lastIndex == null) return;
       const trackIdx = s.playOrder[event.lastIndex];

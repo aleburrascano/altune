@@ -3,9 +3,10 @@ import type { PropsWithChildren, ReactElement } from 'react';
 import {
   PlayerProvider,
   createPlayerStores,
-  trackPlayerPlayback,
+  createTrackPlayerPlayback,
   type PlayerNavigation,
 } from '@features/player';
+import { testPlayerQueue, testQueue } from '@testing/fakes/queue/testQueue';
 
 type NavigationStep = 'player' | 'lyrics' | 'queue' | 'close';
 
@@ -34,7 +35,12 @@ export function createRecordingPlayerNavigation(): RecordingPlayerNavigation {
   };
   function wrapper({ children }: PropsWithChildren): ReactElement {
     return (
-      <PlayerProvider native={trackPlayerPlayback} navigation={navigation} stores={stores}>
+      <PlayerProvider
+        native={createTrackPlayerPlayback(testQueue)}
+        navigation={navigation}
+        stores={stores}
+        queue={testPlayerQueue}
+      >
         {children}
       </PlayerProvider>
     );

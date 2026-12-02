@@ -9,21 +9,18 @@ import {
   type PlaybackTrack,
 } from '@shared/catalog';
 import { makeIdlePlayback, trackResponseFactory } from '@testing/factories';
-import {
-  QueueProvider,
-  useQueuePlayback,
-  useQueueStore,
-} from '@testing/fakes/queue/testQueueStore';
+import { useQueuePlayback, testQueue } from '@testing/fakes/queue/testQueue';
+import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 
 import { usePlaylistPlayback } from '@features/library/view/usePlaylistPlayback';
 
-const INITIAL_STATE = useQueueStore.getState();
+const INITIAL_STATE = testQueue.getState();
 const PLAYLIST_ID = asPlaylistId('pl1');
 const STATUSES: TrackResponse['acquisition_status'][] = ['ready', 'pending', 'failed'];
 const MAX_TRACKS = 30;
 
 beforeEach(() => {
-  useQueueStore.setState(INITIAL_STATE, true);
+  testQueue.setState(INITIAL_STATE, true);
 });
 
 function playlistOf(statuses: readonly TrackResponse['acquisition_status'][]) {
@@ -55,7 +52,7 @@ function shufflePlaylist(playlist: PlaylistDetailResponse): void {
   const { result } = renderHook(
     () => usePlaylistPlayback(PLAYLIST_ID, playlist, useQueuePlayback(makeIdlePlayback())),
     {
-      wrapper: ({ children }) => <QueueProvider store={useQueueStore}>{children}</QueueProvider>,
+      wrapper: ({ children }) => <TestQueueProvider>{children}</TestQueueProvider>,
     },
   );
   act(() => {
@@ -64,7 +61,7 @@ function shufflePlaylist(playlist: PlaylistDetailResponse): void {
 }
 
 function idsHeardInOnePass(): (string | null)[] {
-  const queue = useQueueStore.getState();
+  const queue = testQueue.getState();
   const heard = [idOf(queue.currentTrack())];
   for (let step = 1; step < queue.playOrder.length; step++) heard.push(idOf(queue.skipToNext()));
   return heard;
@@ -76,14 +73,14 @@ describe('playlist Shuffle, through the real queue', () => {
       fc.property(
         fc.array(fc.constantFrom(...STATUSES), { minLength: 1, maxLength: MAX_TRACKS }),
         (statuses) => {
-          useQueueStore.setState(INITIAL_STATE, true);
+          testQueue.setState(INITIAL_STATE, true);
           const playlist = playlistOf(statuses);
           const expected = playableIds(playlist);
           fc.pre(expected.length > 0);
 
           shufflePlaylist(playlist);
 
-          expect(useQueueStore.getState().currentIndex).toBe(0);
+          expect(testQueue.getState().currentIndex).toBe(0);
           expect(idsHeardInOnePass().sort()).toEqual([...expected].sort());
         },
       ),

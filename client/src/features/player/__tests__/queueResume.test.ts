@@ -1,6 +1,7 @@
-import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
+import { testQueue } from '@testing/fakes/queue/testQueue';
 import { waitFor } from '@testing-library/react-native';
-import { asTrackId, isReady, orderedQueueTracks } from '@shared/catalog';
+import { asTrackId, isReady } from '@shared/catalog';
+import { orderedQueueTracks } from '@features/player/core/queueTypes';
 import type { SavedQueue } from '@features/player/core/savedQueue';
 import type { AcquisitionStatus, TrackResponse } from '@shared/catalog';
 
@@ -205,7 +206,7 @@ const { __http } = require('@testing/doubles/fetch.js');
 const HEALTH_ROUTE = EVENT_ROUTES;
 const HTTP_ACCEPTED = 202;
 
-const INITIAL_STATE = useQueueStore.getState();
+const INITIAL_STATE = testQueue.getState();
 
 function track(id: string, status: AcquisitionStatus = 'ready'): TrackResponse {
   return {
@@ -245,21 +246,21 @@ function mapOf(...tracks: TrackResponse[]): Map<string, TrackResponse> {
 }
 
 function orderedIds(): string[] {
-  return orderedQueueTracks(useQueueStore.getState()).map((t) =>
+  return orderedQueueTracks(testQueue.getState()).map((t) =>
     t.source.kind === 'library' ? t.source.trackId : '',
   );
 }
 
 beforeEach(async () => {
   await signInTestUser();
-  useQueueStore.setState(INITIAL_STATE, true);
+  testQueue.setState(INITIAL_STATE, true);
   resetPlaybackHealth();
   __http.reply(HEALTH_ROUTE, { status: HTTP_ACCEPTED });
 });
 
 describe('showSavedTrackWhileRehydrating', () => {
   it('does nothing and returns null when there is no ready current track', () => {
-    expect(showSavedTrackWhileRehydrating(saved())).toBeNull();
+    expect(showSavedTrackWhileRehydrating(testQueue, saved())).toBeNull();
     const pending = saved({
       currentTrack: {
         id: 'a',
@@ -270,12 +271,13 @@ describe('showSavedTrackWhileRehydrating', () => {
         acquisitionStatus: 'pending',
       },
     });
-    expect(showSavedTrackWhileRehydrating(pending)).toBeNull();
-    expect(useQueueStore.getState().tracks).toHaveLength(0);
+    expect(showSavedTrackWhileRehydrating(testQueue, pending)).toBeNull();
+    expect(testQueue.getState().tracks).toHaveLength(0);
   });
 
   it('loads the saved track alone with its position and returns the new generation', () => {
     const generation = showSavedTrackWhileRehydrating(
+      testQueue,
       saved({
         positionMs: 4200,
         source: { kind: 'search', query: 'q' },
@@ -289,7 +291,7 @@ describe('showSavedTrackWhileRehydrating', () => {
         },
       }),
     );
-    const s = useQueueStore.getState();
+    const s = testQueue.getState();
     expect(generation).toBe(s.generation);
     expect(orderedIds()).toEqual(['a']);
     expect(s.resumePositionMs).toBe(4200);
@@ -304,17 +306,17 @@ describe('natural-order rung', () => {
   it('skips the natural rung without a saved natural order', () => {
     const m = mapOf(track('a'));
     const s = saved({ trackIds: ['a'] });
-    expect(rebuildOnFirstWorkingRungReportingCurrent(s, m, isReadyIn(m), null).rung).toBe(
-      'play_order',
-    );
+    expect(
+      rebuildOnFirstWorkingRungReportingCurrent(testQueue, s, m, isReadyIn(m), null).rung,
+    ).toBe('play_order');
   });
 
   it('exhausts when no natural-order track is still ready', () => {
     const m = mapOf(track('a', 'failed'));
     const s = saved({ trackIds: ['a'], naturalOrder: ['a'] });
-    expect(rebuildOnFirstWorkingRungReportingCurrent(s, m, isReadyIn(m), null).rung).toBe(
-      'exhausted',
-    );
+    expect(
+      rebuildOnFirstWorkingRungReportingCurrent(testQueue, s, m, isReadyIn(m), null).rung,
+    ).toBe('exhausted');
   });
 
   it('restores the shuffled play order over the natural order, skipping unready tracks', () => {
@@ -325,11 +327,11 @@ describe('natural-order rung', () => {
       currentIndex: 2,
       shuffled: true,
     });
-    const outcome = rebuildOnFirstWorkingRungReportingCurrent(s, m, isReadyIn(m), {
+    const outcome = rebuildOnFirstWorkingRungReportingCurrent(testQueue, s, m, isReadyIn(m), {
       kind: 'library',
     });
     expect(outcome.rung).toBe('natural');
-    const state = useQueueStore.getState();
+    const state = testQueue.getState();
     expect(state.tracks.map((t) => (t.source.kind === 'library' ? t.source.trackId : ''))).toEqual([
       'a',
       'c',
@@ -348,7 +350,7 @@ describe('play-order rung', () => {
   it('exhausts when no saved track is ready', () => {
     const m = mapOf(track('a', 'pending'));
     const s = saved({ trackIds: ['a', 'zz'] });
-    expect(rebuildOnFirstWorkingRungReportingCurrent(s, m, neverReady, null).rung).toBe(
+    expect(rebuildOnFirstWorkingRungReportingCurrent(testQueue, s, m, neverReady, null).rung).toBe(
       'exhausted',
     );
   });
@@ -356,10 +358,10 @@ describe('play-order rung', () => {
   it('loads the ready tracks in saved order and follows the current track by identity', () => {
     const m = mapOf(track('a'), track('b', 'failed'), track('c'));
     const s = saved({ trackIds: ['a', 'b', 'c'], currentIndex: 2 });
-    expect(rebuildOnFirstWorkingRungReportingCurrent(s, m, neverReady, null).rung).toBe(
+    expect(rebuildOnFirstWorkingRungReportingCurrent(testQueue, s, m, neverReady, null).rung).toBe(
       'play_order',
     );
-    const state = useQueueStore.getState();
+    const state = testQueue.getState();
     expect(orderedIds()).toEqual(['a', 'c']);
     expect(state.currentTrack()?.title).toBe('Track c');
     expect(state.shuffled).toBe(false);
@@ -368,10 +370,10 @@ describe('play-order rung', () => {
   it('marks the queue shuffled when the saved state was shuffled', () => {
     const m = mapOf(track('a'), track('b'));
     const s = saved({ trackIds: ['b', 'a'], shuffled: true });
-    expect(rebuildOnFirstWorkingRungReportingCurrent(s, m, neverReady, null).rung).toBe(
+    expect(rebuildOnFirstWorkingRungReportingCurrent(testQueue, s, m, neverReady, null).rung).toBe(
       'play_order',
     );
-    expect(useQueueStore.getState().shuffled).toBe(true);
+    expect(testQueue.getState().shuffled).toBe(true);
   });
 });
 
@@ -391,9 +393,9 @@ describe('rebuildOnFirstWorkingRungReportingCurrent', () => {
     const m = mapOf(track('a'), track('b'));
     const s = saved({ naturalOrder: ['a', 'b'], trackIds: ['b', 'a'], shuffled: true });
 
-    expect(rebuildOnFirstWorkingRungReportingCurrent(s, m, isReadyIn(m), null).rung).toBe(
-      'natural',
-    );
+    expect(
+      rebuildOnFirstWorkingRungReportingCurrent(testQueue, s, m, isReadyIn(m), null).rung,
+    ).toBe('natural');
 
     expect(orderedIds()).toEqual(['b', 'a']);
     expect(await reportedTally()).toMatchObject({
@@ -407,9 +409,9 @@ describe('rebuildOnFirstWorkingRungReportingCurrent', () => {
     const m = mapOf(track('a'), track('b'));
     const s = saved({ naturalOrder: [], trackIds: ['b', 'a'] });
 
-    expect(rebuildOnFirstWorkingRungReportingCurrent(s, m, isReadyIn(m), null).rung).toBe(
-      'play_order',
-    );
+    expect(
+      rebuildOnFirstWorkingRungReportingCurrent(testQueue, s, m, isReadyIn(m), null).rung,
+    ).toBe('play_order');
 
     expect(orderedIds()).toEqual(['b', 'a']);
     expect(await reportedTally()).toMatchObject({
@@ -423,11 +425,11 @@ describe('rebuildOnFirstWorkingRungReportingCurrent', () => {
     const m = mapOf(track('a', 'pending'));
     const s = saved({ naturalOrder: ['a'], trackIds: ['a'] });
 
-    expect(rebuildOnFirstWorkingRungReportingCurrent(s, m, isReadyIn(m), null).rung).toBe(
-      'exhausted',
-    );
+    expect(
+      rebuildOnFirstWorkingRungReportingCurrent(testQueue, s, m, isReadyIn(m), null).rung,
+    ).toBe('exhausted');
 
-    expect(useQueueStore.getState().tracks).toHaveLength(0);
+    expect(testQueue.getState().tracks).toHaveLength(0);
     expect(await reportedTally()).toMatchObject({
       queue_rebuild_natural: 0,
       queue_rebuild_play_order: 0,

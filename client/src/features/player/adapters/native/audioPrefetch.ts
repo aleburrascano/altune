@@ -1,12 +1,8 @@
-import { playerQueue, playbackPort } from '@features/player/core/playerRuntime';
+import { playbackPort } from '@features/player/core/playerRuntime';
 import { File } from 'expo-file-system';
 
-import {
-  parseTrackId,
-  type TrackId,
-  type PlaybackTrack,
-  orderedQueueTracks,
-} from '@shared/catalog';
+import { parseTrackId, type TrackId, type PlaybackTrack } from '@shared/catalog';
+import { orderedQueueTracks, type QueueStoreAccess } from '@features/player/core/queueTypes';
 import { extFromUrl } from '@shared/files';
 import {
   MAX_PREFETCH_FILE_BYTES,
@@ -44,8 +40,8 @@ export function evictCached(trackId: TrackId): void {
   evictCachedFile(trackId);
 }
 
-function evictAgainstLiveQueue(): void {
-  const s = playerQueue().store.getState();
+function evictAgainstLiveQueue(queue: QueueStoreAccess): void {
+  const s = queue.getState();
   evict(orderedQueueTracks(s), s.currentIndex);
 }
 
@@ -97,9 +93,10 @@ function boundedDownload(url: string, dest: File, controller: AbortController): 
 }
 
 function upcomingLibraryTrack(
+  queue: QueueStoreAccess,
   activeIndex: number,
 ): { track: PlaybackTrack; trackId: TrackId } | null {
-  const track = orderedQueueTracks(playerQueue().store.getState())[activeIndex + 1];
+  const track = orderedQueueTracks(queue.getState())[activeIndex + 1];
   if (!track || track.source.kind !== 'library') return null;
   const parsed = parseTrackId(track.source.trackId);
   return parsed.ok ? { track, trackId: parsed.value } : null;
@@ -166,11 +163,15 @@ function recordSwapOutcome(outcome: SwapOutcome): void {
   recordPrefetchOutcome(outcome === 'swapped' ? 'ok' : 'swap');
 }
 
-async function swapCachedHit(next: PlaybackTrack, uri: string): Promise<void> {
+async function swapCachedHit(
+  queue: QueueStoreAccess,
+  next: PlaybackTrack,
+  uri: string,
+): Promise<void> {
   let outcome: SwapOutcome = 'skipped';
   try {
     outcome = await swapUpcomingToLocal(next, uri);
-    evictAgainstLiveQueue();
+    evictAgainstLiveQueue(queue);
   } catch (err) {
     throw new StageFailure('swap', err);
   }
@@ -211,21 +212,25 @@ async function downloadAndSwap(claimed: ClaimedPrefetch, resolved: ResolvedAudio
   ).catch((err: unknown) => downloadFailed(claimed, partial, err));
   if (!downloaded) return;
   if (isCancelled(trackId, controller)) return deleteQuietly(partial);
-  await swapDownloaded(trackId, moveIntoCache(trackId, resolved, partial));
+  await swapDownloaded(claimed.queue, trackId, moveIntoCache(trackId, resolved, partial));
 }
 
-function queueSnapshot(trackId: TrackId) {
-  const s = playerQueue().store.getState();
+function queueSnapshot(queue: QueueStoreAccess, trackId: TrackId) {
+  const s = queue.getState();
   const ordered = orderedQueueTracks(s);
   const next = ordered[s.currentIndex + 1];
   const stillNext = next?.source.kind === 'library' && next.source.trackId === trackId;
   return { ordered, index: s.currentIndex, stillNext: stillNext ? next : undefined };
 }
 
-async function swapDownloaded(trackId: TrackId, file: File): Promise<void> {
+async function swapDownloaded(
+  queue: QueueStoreAccess,
+  trackId: TrackId,
+  file: File,
+): Promise<void> {
   let outcome: SwapOutcome = 'skipped';
   try {
-    const q = queueSnapshot(trackId);
+    const q = queueSnapshot(queue, trackId);
     if (q.stillNext) outcome = await swapUpcomingToLocal(q.stillNext, file.uri);
     evict(q.ordered, q.index);
   } catch (err) {
@@ -235,32 +240,33 @@ async function swapDownloaded(trackId: TrackId, file: File): Promise<void> {
 }
 
 interface ClaimedPrefetch {
+  queue: QueueStoreAccess;
   track: PlaybackTrack;
   trackId: TrackId;
   controller: AbortController;
 }
 
 async function runPrefetch(claimed: ClaimedPrefetch): Promise<void> {
-  const { track, trackId, controller } = claimed;
+  const { queue, track, trackId, controller } = claimed;
   const resolved = await resolveAudio(trackId, controller);
   if (!resolved) return;
   const existing = atStage('swap', () => findCached(trackId, resolved.version));
-  if (existing) await swapCachedHit(track, existing.uri);
+  if (existing) await swapCachedHit(queue, track, existing.uri);
   else await downloadAndSwap(claimed, resolved);
 }
 
-function wantedUpcoming(activeIndex: number) {
-  const upcoming = upcomingLibraryTrack(activeIndex);
+function wantedUpcoming(queue: QueueStoreAccess, activeIndex: number) {
+  const upcoming = upcomingLibraryTrack(queue, activeIndex);
   supersedeAllBut(upcoming?.trackId ?? null);
   return upcoming && !inflight.has(upcoming.trackId) ? upcoming : null;
 }
 
-function claimUpcoming(activeIndex: number): ClaimedPrefetch | null {
-  const upcoming = wantedUpcoming(activeIndex);
+function claimUpcoming(queue: QueueStoreAccess, activeIndex: number): ClaimedPrefetch | null {
+  const upcoming = wantedUpcoming(queue, activeIndex);
   if (!upcoming) return null;
   const controller = new AbortController();
   inflight.set(upcoming.trackId, controller);
-  return { ...upcoming, controller };
+  return { ...upcoming, queue, controller };
 }
 
 function traceStageFailure(trackId: TrackId, err: unknown): void {
@@ -283,7 +289,7 @@ async function settlePrefetch(claimed: ClaimedPrefetch): Promise<void> {
   }
 }
 
-export function prefetchNext(activeIndex: number): Promise<void> {
-  const claimed = claimUpcoming(activeIndex);
+export function prefetchNext(queue: QueueStoreAccess, activeIndex: number): Promise<void> {
+  const claimed = claimUpcoming(queue, activeIndex);
   return claimed ? settlePrefetch(claimed) : Promise.resolve();
 }

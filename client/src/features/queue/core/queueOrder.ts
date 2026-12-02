@@ -1,12 +1,11 @@
+import { trackKey, type PlaybackTrack } from '@shared/catalog';
+import type { Random } from '@shared/id';
 import {
   identityOrder,
-  trackKey,
-  type PlaybackTrack,
   type QueueSource,
   type QueueState,
   type RepeatMode,
-} from '@shared/catalog';
-import type { Random } from '@shared/id';
+} from '@features/queue/core/queueState';
 
 type TrackList = readonly PlaybackTrack[];
 

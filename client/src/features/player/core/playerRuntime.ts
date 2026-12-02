@@ -1,5 +1,5 @@
 import type { PlayerStores } from '@features/player/core/playerStores';
-import type { PlaybackPort, PlayerQueue } from '@features/player/ports/ports';
+import type { PlaybackPort } from '@features/player/ports/ports';
 
 type ResolvePlaceholderUri = () => string;
 
@@ -34,21 +34,6 @@ export function installPlayerStores(stores: PlayerStores): () => void {
   activeStores = stores;
   return () => {
     activeStores = previous;
-  };
-}
-
-let activeQueue: PlayerQueue | null = null;
-
-export function playerQueue(): PlayerQueue {
-  if (activeQueue === null) throw new Error('no player queue installed');
-  return activeQueue;
-}
-
-export function installPlayerQueue(queue: PlayerQueue): () => void {
-  const previous = activeQueue;
-  activeQueue = queue;
-  return () => {
-    activeQueue = previous;
   };
 }
 

@@ -47,12 +47,13 @@ import {
   createPlayerStores,
   usePlayback,
   installArtworkPlaceholder,
-  installPlayerQueue,
   PlaybackProvider,
   SleepTimerBridge,
   startPlaybackService,
 } from '@features/player';
 import { createAcquisition } from '@features/acquisition';
+import { createQueueStore } from '@features/queue';
+import { systemRandom } from '@shared/id';
 import {
   OfflineReconcileBridge,
   createOffline,
@@ -111,6 +112,8 @@ const attemptLockout = createAttemptLockoutStore();
 const recoveryUnlock = createRecoveryUnlockStore(onSignOut);
 const searchState = createSearchStateStore(onSignOut);
 const playerStores = createPlayerStores();
+const queueStore = createQueueStore({ random: systemRandom });
+const queueForPlayer = playerQueue(queueStore);
 const signInHealth = createSignInHealth();
 const authIntents = createAuthIntents({
   recovery: recoveryUnlock,
@@ -124,11 +127,11 @@ function artworkPlaceholderUri(): string {
 }
 
 installArtworkPlaceholder(artworkPlaceholderUri);
-installPlayerQueue(playerQueue);
 startPlaybackService(
   playerStores,
   playerPinnedAudio(offline),
   playerAudioReplacements(acquisition),
+  queueForPlayer.store,
 );
 
 void SplashScreen.preventAutoHideAsync();
@@ -175,7 +178,7 @@ interface PlayerProvidersProps {
 
 function PlayerProviders({ children }: PlayerProvidersProps) {
   return (
-    <PlayerNavigationBridge stores={playerStores}>
+    <PlayerNavigationBridge stores={playerStores} queue={queueForPlayer}>
       <PlaybackProvider>{children}</PlaybackProvider>
     </PlayerNavigationBridge>
   );
@@ -224,6 +227,7 @@ export default function RootLayout() {
             acquisition={acquisition}
             players={featurePlayers}
             queues={featureQueues}
+            queueStore={queueStore}
           >
             <TapFeedbackProvider feedback={tapFeedback}>
               <ThemeProvider>

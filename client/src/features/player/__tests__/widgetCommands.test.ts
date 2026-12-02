@@ -4,12 +4,13 @@ import { RepeatMode, State } from 'react-native-track-player';
 import { installPlaybackPort } from '@features/player/core/playerRuntime';
 import { startWidgetCommands } from '@features/player/adapters/native/widgetCommands';
 import { createMemoryPlaybackPort } from '@features/player/__tests__/fakes';
-import { asTrackId, trackKey, type PlaybackTrack, orderedQueueTracks } from '@shared/catalog';
+import { asTrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
+import { orderedQueueTracks } from '@features/player/core/queueTypes';
 import { notifyIdentityChange } from '@shared/session';
 import { authClientOver } from '@testing/fakeAuthClient';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
-import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
+import { testQueue } from '@testing/fakes/queue/testQueue';
 
 const player = require('react-native-track-player').__player;
 
@@ -36,11 +37,11 @@ describe('startWidgetCommands', () => {
     jest.clearAllMocks();
     nativeWidget.reset();
     player.reset();
-    useQueueStore.getState().clearQueue();
-    useQueueStore.getState().setRepeatMode('off');
+    testQueue.getState().clearQueue();
+    testQueue.getState().setRepeatMode('off');
     notifyIdentityChange('user-1');
     restorePort = installPlaybackPort(createMemoryPlaybackPort());
-    startWidgetCommands({ playPrevious });
+    startWidgetCommands(testQueue, { playPrevious });
   });
 
   afterEach(() => {
@@ -74,20 +75,20 @@ describe('startWidgetCommands', () => {
   });
 
   it('toggles shuffle on shuffle', async () => {
-    useQueueStore
+    testQueue
       .getState()
       .loadQueue([libraryTrack('a'), libraryTrack('b'), libraryTrack('c')], 0, null);
 
     await sendWidgetCommand('shuffle');
 
-    expect(useQueueStore.getState().shuffled).toBe(true);
+    expect(testQueue.getState().shuffled).toBe(true);
     expect(nativeWidget.reloads()).toBe(1);
   });
 
   it('cycles the repeat mode and applies it to the player on repeat', async () => {
     await sendWidgetCommand('repeat');
 
-    expect(useQueueStore.getState().repeatMode).toBe('all');
+    expect(testQueue.getState().repeatMode).toBe('all');
     expect(player.calls('setRepeatMode')).toEqual([[RepeatMode.Queue]]);
     expect(nativeWidget.reloads()).toBe(1);
   });
@@ -131,7 +132,7 @@ describe('startWidgetCommands', () => {
 
   it('subscribes before draining held commands and unsubscribes on cleanup', () => {
     nativeWidget.reset();
-    const stop = startWidgetCommands({ playPrevious });
+    const stop = startWidgetCommands(testQueue, { playPrevious });
 
     expect(nativeWidget.operations()).toEqual(['subscribe', 'drain']);
 
@@ -185,18 +186,18 @@ function bootHeadless(
   jest.isolateModules(() => {
     jest.requireActual('@shared/auth').installAuthClient(authClientOver({ getSession }));
     const session = jest.requireActual('@shared/session');
-    const playback = jest.requireActual('@testing/fakes/queue/playerQueueStore');
+    const playback = jest.requireActual('@testing/fakes/queue/testQueue');
     const isolatedPlayer = jest.requireMock('react-native-track-player').__player;
     nativeWidget.hold(...bufferedAtBoot);
     jest
       .requireActual('@features/player/adapters/native/widgetCommands')
-      .startWidgetCommands({ playPrevious });
+      .startWidgetCommands(playback.testQueue, { playPrevious });
     boot = {
       send: (command) => nativeWidget.send(command),
       calls: (method) => isolatedPlayer.calls(method),
       reloads: () => nativeWidget.reloads(),
       signOut: () => session.notifyIdentityChange(null),
-      repeatMode: () => playback.useQueueStore.getState().repeatMode,
+      repeatMode: () => playback.testQueue.getState().repeatMode,
     };
   });
   return boot;
@@ -209,8 +210,8 @@ describe('startWidgetCommands probe', () => {
     jest.clearAllMocks();
     nativeWidget.reset();
     player.reset();
-    useQueueStore.getState().clearQueue();
-    useQueueStore.getState().setRepeatMode('off');
+    testQueue.getState().clearQueue();
+    testQueue.getState().setRepeatMode('off');
     notifyIdentityChange('user-1');
     restore = installPlaybackPort(createMemoryPlaybackPort());
   });
@@ -220,7 +221,7 @@ describe('startWidgetCommands probe', () => {
   });
 
   it('runs every command in a quick burst exactly once', async () => {
-    startWidgetCommands({ playPrevious });
+    startWidgetCommands(testQueue, { playPrevious });
 
     nativeWidget.send('next');
     nativeWidget.send('previous');
@@ -233,25 +234,25 @@ describe('startWidgetCommands probe', () => {
   });
 
   it('applies a burst of repeat taps to the player in the order they were tapped', async () => {
-    startWidgetCommands({ playPrevious });
+    startWidgetCommands(testQueue, { playPrevious });
 
     nativeWidget.send('repeat');
     nativeWidget.send('repeat');
     await settleMany();
 
-    expect(useQueueStore.getState().repeatMode).toBe('one');
+    expect(testQueue.getState().repeatMode).toBe('one');
     expect(player.calls('setRepeatMode')).toEqual([[RepeatMode.Queue], [RepeatMode.Track]]);
   });
 
   it('cycles repeat off to all to one and back to off, mapping each to the player mode', async () => {
-    startWidgetCommands({ playPrevious });
+    startWidgetCommands(testQueue, { playPrevious });
 
     await sendWidgetCommand('repeat');
-    expect(useQueueStore.getState().repeatMode).toBe('all');
+    expect(testQueue.getState().repeatMode).toBe('all');
     await sendWidgetCommand('repeat');
-    expect(useQueueStore.getState().repeatMode).toBe('one');
+    expect(testQueue.getState().repeatMode).toBe('one');
     await sendWidgetCommand('repeat');
-    expect(useQueueStore.getState().repeatMode).toBe('off');
+    expect(testQueue.getState().repeatMode).toBe('off');
 
     expect(player.calls('setRepeatMode')).toEqual([
       [RepeatMode.Queue],
@@ -261,8 +262,8 @@ describe('startWidgetCommands probe', () => {
   });
 
   it('shuffle twice returns the queue to its unshuffled order', async () => {
-    startWidgetCommands({ playPrevious });
-    useQueueStore
+    startWidgetCommands(testQueue, { playPrevious });
+    testQueue
       .getState()
       .loadQueue(
         [libraryTrack('a'), libraryTrack('b'), libraryTrack('c'), libraryTrack('d')],
@@ -275,8 +276,8 @@ describe('startWidgetCommands probe', () => {
     await sendWidgetCommand('shuffle');
     await settleMany();
 
-    expect(useQueueStore.getState().shuffled).toBe(false);
-    expect(orderedQueueTracks(useQueueStore.getState()).map((track) => track.title)).toEqual([
+    expect(testQueue.getState().shuffled).toBe(false);
+    expect(orderedQueueTracks(testQueue.getState()).map((track) => track.title)).toEqual([
       'Track a',
       'Track b',
       'Track c',
@@ -288,8 +289,8 @@ describe('startWidgetCommands probe', () => {
   it('shuffle replaces the native upcoming tracks with the reshuffled order', async () => {
     player.answer('getActiveTrackIndex', 0);
     player.answer('getQueue', []);
-    startWidgetCommands({ playPrevious });
-    useQueueStore
+    startWidgetCommands(testQueue, { playPrevious });
+    testQueue
       .getState()
       .loadQueue(
         [libraryTrack('a'), libraryTrack('b'), libraryTrack('c'), libraryTrack('d')],
@@ -305,7 +306,7 @@ describe('startWidgetCommands probe', () => {
       ([tracks]) => tracks as { title?: string }[],
     );
     expect(added.map((track) => track.title)).toEqual(
-      orderedQueueTracks(useQueueStore.getState())
+      orderedQueueTracks(testQueue.getState())
         .slice(1)
         .map((track) => track.title),
     );
@@ -317,13 +318,13 @@ describe('startWidgetCommands probe', () => {
     player.answer('getActiveTrackIndex', playing);
     player.answer('getActiveTrack', { id: trackKey(tracks[playing]!), url: '' });
     player.answer('getQueue', []);
-    startWidgetCommands({ playPrevious });
-    useQueueStore.getState().loadQueue(tracks, playing, null);
+    startWidgetCommands(testQueue, { playPrevious });
+    testQueue.getState().loadQueue(tracks, playing, null);
 
     await sendWidgetCommand('shuffle');
     await settleMany();
 
-    expect(useQueueStore.getState().currentIndex).toBe(0);
+    expect(testQueue.getState().currentIndex).toBe(0);
     expect(player.calls('remove')).toEqual([[[0, 1]]]);
     const added = (player.calls('add') as unknown[][]).flatMap(
       ([added]) => added as { title?: string }[],
@@ -336,7 +337,7 @@ describe('startWidgetCommands probe', () => {
     const failingPrevious = jest.fn(() => Promise.reject(new Error('previous failed')));
     recordLogs();
     try {
-      startWidgetCommands({ playPrevious: failingPrevious });
+      startWidgetCommands(testQueue, { playPrevious: failingPrevious });
 
       await sendWidgetCommand('previous');
       await settleMany();
@@ -355,7 +356,7 @@ describe('startWidgetCommands probe', () => {
     const unhandled = collectUnhandledRejections();
     recordLogs();
     try {
-      startWidgetCommands({ playPrevious });
+      startWidgetCommands(testQueue, { playPrevious });
       player.failNext('skipToNext');
 
       await sendWidgetCommand('next');
@@ -371,7 +372,7 @@ describe('startWidgetCommands probe', () => {
   });
 
   it('ignores an empty command and a differently cased known command', async () => {
-    startWidgetCommands({ playPrevious });
+    startWidgetCommands(testQueue, { playPrevious });
 
     await sendWidgetCommand('');
     await sendWidgetCommand('NEXT');
@@ -382,7 +383,7 @@ describe('startWidgetCommands probe', () => {
   });
 
   it('ignores a command named after an object prototype member', async () => {
-    startWidgetCommands({ playPrevious });
+    startWidgetCommands(testQueue, { playPrevious });
 
     await expect(sendWidgetCommand('toString')).resolves.toBeUndefined();
     await sendWidgetCommand('__proto__');

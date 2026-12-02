@@ -1,4 +1,4 @@
-import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
+import { testQueue } from '@testing/fakes/queue/testQueue';
 import { act, waitFor } from '@testing-library/react-native';
 import TrackPlayer, { Event } from 'react-native-track-player';
 
@@ -96,7 +96,7 @@ beforeEach(async () => {
   await signInTestUser();
   resetPlaybackHealth();
   forgetAllSwaps();
-  useQueueStore.getState().clearQueue();
+  testQueue.getState().clearQueue();
   __http.reply(HEALTH_ROUTE, { status: HTTP_ACCEPTED });
   installMemoryPort({ audioUrls: cdnAudioUrls(['t0', 't1', 't2', 't3']) });
   player.getQueue.mockResolvedValue([]);
@@ -111,11 +111,9 @@ afterEach(() => {
 describe('playback health metric', () => {
   it('records a failed prefetch by stage', async () => {
     installMemoryPort({}, { fetchAudioUrls: () => Promise.reject(new Error('network down')) });
-    useQueueStore
-      .getState()
-      .loadQueue([libraryTrackWithId('t0'), libraryTrackWithId('t1')], 0, null);
+    testQueue.getState().loadQueue([libraryTrackWithId('t0'), libraryTrackWithId('t1')], 0, null);
 
-    await prefetchNext(0);
+    await prefetchNext(testQueue, 0);
     flushPlaybackHealth();
 
     expect(await sentPayloads()).toEqual([expect.objectContaining({ prefetch_failed_resolve: 1 })]);
@@ -124,10 +122,10 @@ describe('playback health metric', () => {
 
   it('records a successful prefetch', async () => {
     const [active, next] = [libraryTrackWithId('t0'), libraryTrackWithId('t1')];
-    useQueueStore.getState().loadQueue([active, next], 0, null);
+    testQueue.getState().loadQueue([active, next], 0, null);
     player.getQueue.mockResolvedValue([{ id: trackKey(active) }, { id: trackKey(next) }]);
 
-    await prefetchNext(0);
+    await prefetchNext(testQueue, 0);
     flushPlaybackHealth();
 
     expect(await sentPayloads()).toEqual([
@@ -166,7 +164,7 @@ describe('playback health metric', () => {
 
   it('records presign success and failure from queue loads', async () => {
     const tracks = [libraryTrackWithId('t0'), libraryTrackWithId('t1')];
-    useQueueStore.getState().loadQueue(tracks, 0, null);
+    testQueue.getState().loadQueue(tracks, 0, null);
 
     await loadNativeQueue(tracks, 0, { autoplay: false });
     installMemoryPort({}, { fetchAudioUrls: () => Promise.reject(new Error('presign 503')) });
@@ -232,7 +230,7 @@ describe('playback health metric — user-visible failures', () => {
   }
 
   it('records a native playback error under its classified kind', async () => {
-    useQueueStore.getState().loadQueue([previewTrack()], 0, null);
+    testQueue.getState().loadQueue([previewTrack()], 0, null);
 
     await firePlaybackError('android-io-bad-http-status', 'Response code: 403');
     flushPlaybackHealth();
@@ -244,7 +242,7 @@ describe('playback health metric — user-visible failures', () => {
     await firePlaybackError('android-decoding-failed', 'Source error');
     flushPlaybackHealth();
 
-    expect(useQueueStore.getState().currentTrack()).toBeNull();
+    expect(testQueue.getState().currentTrack()).toBeNull();
     expect(await sentPayloads()).toEqual([expect.objectContaining({ playback_failed_decode: 1 })]);
   });
 
@@ -266,7 +264,7 @@ describe('playback health metric — user-visible failures', () => {
   it('counts a native error whose audio recovery request fails', async () => {
     const { __http } = jest.requireActual('@testing/doubles/fetch.js');
     __http.replyAll({ status: 500 });
-    useQueueStore.getState().loadQueue([libraryTrackWithId('trk-1')], 0, null);
+    testQueue.getState().loadQueue([libraryTrackWithId('trk-1')], 0, null);
 
     await firePlaybackError('android-io-bad-http-status', 'Response code: 403');
     flushPlaybackHealth();

@@ -1,15 +1,15 @@
 import { create } from 'zustand';
 
+import type { PlaybackTrack } from '@shared/catalog';
+import type { Random } from '@shared/id';
+import { clamp } from '@shared/math';
 import {
   identityOrder,
   orderedQueueTracks,
-  type PlaybackTrack,
   type QueueState,
-  type QueueStore,
+  type QueueStoreState,
   type QueueView,
-} from '@shared/catalog';
-import type { Random } from '@shared/id';
-import { clamp } from '@shared/math';
+} from '@features/queue/core/queueState';
 
 import {
   currentAfterMove,
@@ -47,14 +47,16 @@ interface QueueStoreDeps {
 }
 
 export function createQueueStore({ random }: QueueStoreDeps) {
-  return create<QueueStore>((set, get) => buildQueueStore(set, get, random));
+  return create<QueueStoreState>((set, get) => buildQueueStore(set, get, random));
 }
 
-export type QueueStoreHandle = Pick<ReturnType<typeof createQueueStore>, 'getState'>;
+export type QueueStore = ReturnType<typeof createQueueStore>;
 
-type Setter = (partial: Partial<QueueStore> | ((s: QueueStore) => Partial<QueueStore>)) => void;
+type Setter = (
+  partial: Partial<QueueStoreState> | ((s: QueueStoreState) => Partial<QueueStoreState>),
+) => void;
 
-function buildQueueStore(set: Setter, get: () => QueueStore, random: Random): QueueStore {
+function buildQueueStore(set: Setter, get: () => QueueStoreState, random: Random): QueueStoreState {
   const shuffle = fisherYates(random);
   return {
     ...INITIAL,

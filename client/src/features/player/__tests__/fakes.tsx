@@ -3,13 +3,14 @@ import type { PropsWithChildren, ReactElement } from 'react';
 import { HEALTH_BATCH } from '@shared/telemetry';
 import { ApiError } from '@shared/failure';
 import type { TrackId, TrackResponse } from '@shared/catalog';
-import { QueueProvider, useQueueStore } from '@testing/fakes/queue/playerQueueStore';
+import { testPlayerQueue, testQueue } from '@testing/fakes/queue/testQueue';
+import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 
 import type { Lyrics, ResolvedAudio } from '@features/player/core/media';
 import { installPlayerStores } from '@features/player/core/playerRuntime';
 import { createPlayerStores, type PlayerStores } from '@features/player/core/playerStores';
 import type { SavedQueue } from '@features/player/core/savedQueue';
-import { trackPlayerPlayback } from '@features/player/adapters/native/trackPlayerPlayback';
+import { createTrackPlayerPlayback } from '@features/player/adapters/native/trackPlayerPlayback';
 import type {
   AudioReplacements,
   NativePlayback,
@@ -57,16 +58,21 @@ const silentNavigation: PlayerNavigation = {
 };
 
 export function playerContext(
-  native: NativePlayback = trackPlayerPlayback,
+  native: NativePlayback = createTrackPlayerPlayback(testQueue),
   navigation: PlayerNavigation = silentNavigation,
 ): (props: PropsWithChildren) => ReactElement {
   return function PlayerContextWrapper({ children }: PropsWithChildren): ReactElement {
     return (
-      <QueueProvider store={useQueueStore}>
-        <PlayerProvider native={native} navigation={navigation} stores={testStores()}>
+      <TestQueueProvider>
+        <PlayerProvider
+          native={native}
+          navigation={navigation}
+          stores={testStores()}
+          queue={testPlayerQueue}
+        >
           {children}
         </PlayerProvider>
-      </QueueProvider>
+      </TestQueueProvider>
     );
   };
 }
@@ -95,6 +101,7 @@ export const audioReplacements = createAudioReplacements();
 export const playbackService = createPlaybackService({
   widget: altuneWidgetBridge,
   audioReplaced: audioReplacements,
+  queue: testQueue,
 });
 
 const MAX_ALL_TRACKS = 10_000;

@@ -1,6 +1,6 @@
 import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
 import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
-import { TestQueueProvider } from '@testing/fakes/queue/testQueueStore';
+import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';

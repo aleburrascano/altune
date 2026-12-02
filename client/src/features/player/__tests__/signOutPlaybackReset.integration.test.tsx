@@ -1,4 +1,4 @@
-import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
+import { testQueue } from '@testing/fakes/queue/testQueue';
 import React from 'react';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -72,27 +72,34 @@ async function flushNativeQueue(): Promise<void> {
   });
 }
 
+let stopService: (() => void) | null = null;
+
 beforeEach(() => {
   act(() => {
-    useQueueStore.getState().clearQueue();
+    testQueue.getState().clearQueue();
   });
+});
+
+afterEach(() => {
+  stopService?.();
+  stopService = null;
 });
 
 describe('sign-out resets the previous user playback (#827)', () => {
   it("after A signs out mid-playback and B signs in, neither the queue store nor the native player keep A's track", async () => {
-    registerPlaybackService(audioReplacements);
+    stopService = registerPlaybackService(audioReplacements, testQueue);
     const session = await bootSession(sessionFor(USER_A));
 
     act(() => {
-      useQueueStore.getState().loadQueue([A_TRACK], 0, null);
+      testQueue.getState().loadQueue([A_TRACK], 0, null);
     });
-    expect(useQueueStore.getState().currentTrack()).toEqual(A_TRACK);
+    expect(testQueue.getState().currentTrack()).toEqual(A_TRACK);
 
     emitAuth('SIGNED_OUT', null);
     emitAuth('SIGNED_IN', sessionFor(USER_B));
     await flushNativeQueue();
 
-    const queue = useQueueStore.getState();
+    const queue = testQueue.getState();
     expect(queue.tracks).toEqual([]);
     expect(queue.currentIndex).toBe(-1);
     expect(queue.currentTrack()).toBeNull();
@@ -102,23 +109,23 @@ describe('sign-out resets the previous user playback (#827)', () => {
   });
 
   it("a direct account switch (A to B with no signed-out step) also drops A's queue", async () => {
-    registerPlaybackService(audioReplacements);
+    stopService = registerPlaybackService(audioReplacements, testQueue);
     const session = await bootSession(sessionFor(USER_A));
     act(() => {
-      useQueueStore.getState().loadQueue([A_TRACK], 0, null);
+      testQueue.getState().loadQueue([A_TRACK], 0, null);
     });
 
     emitAuth('SIGNED_IN', sessionFor(USER_B));
     await flushNativeQueue();
 
-    expect(useQueueStore.getState().tracks).toEqual([]);
+    expect(testQueue.getState().tracks).toEqual([]);
     expect(__player.calls('reset')).toHaveLength(1);
 
     session.unmount();
   });
 
   it("a mounted player stops displaying A's track once B signs in directly", async () => {
-    registerPlaybackService(audioReplacements);
+    stopService = registerPlaybackService(audioReplacements, testQueue);
     const session = await bootSession(sessionFor(USER_A));
     const player = renderHook(() => usePlayback().track, {
       wrapper: ({ children }: { children: React.ReactNode }) => (
@@ -130,7 +137,7 @@ describe('sign-out resets the previous user playback (#827)', () => {
       ),
     });
     act(() => {
-      useQueueStore.getState().loadQueue([A_TRACK], 0, null);
+      testQueue.getState().loadQueue([A_TRACK], 0, null);
     });
     expect(player.result.current?.title).toBe('Private Track Of A');
 
@@ -144,16 +151,16 @@ describe('sign-out resets the previous user playback (#827)', () => {
   });
 
   it('a token refresh for the same user keeps the queue and the native player untouched', async () => {
-    registerPlaybackService(audioReplacements);
+    stopService = registerPlaybackService(audioReplacements, testQueue);
     const session = await bootSession(sessionFor(USER_A));
     act(() => {
-      useQueueStore.getState().loadQueue([A_TRACK], 0, null);
+      testQueue.getState().loadQueue([A_TRACK], 0, null);
     });
 
     emitAuth('TOKEN_REFRESHED', sessionFor(USER_A));
     await flushNativeQueue();
 
-    expect(useQueueStore.getState().currentTrack()).toEqual(A_TRACK);
+    expect(testQueue.getState().currentTrack()).toEqual(A_TRACK);
     expect(__player.calls('reset')).toHaveLength(0);
 
     session.unmount();
@@ -172,10 +179,10 @@ describe('a native reset that fails during sign-out (#1728)', () => {
   }
 
   async function signOutOfA(): Promise<{ unmount: () => void }> {
-    registerPlaybackService(audioReplacements);
+    stopService = registerPlaybackService(audioReplacements, testQueue);
     const session = await bootSession(sessionFor(USER_A));
     act(() => {
-      useQueueStore.getState().loadQueue([A_TRACK], 0, null);
+      testQueue.getState().loadQueue([A_TRACK], 0, null);
     });
     emitAuth('SIGNED_OUT', null);
     await flushNativeQueue();
@@ -253,7 +260,7 @@ describe("A's prefetched audio leaves the device with A (#1722)", () => {
   });
 
   it('wipes the audio-prefetch directory when A signs out', async () => {
-    registerPlaybackService(audioReplacements);
+    stopService = registerPlaybackService(audioReplacements, testQueue);
     const session = await bootSession(sessionFor(USER_A));
     __fs.seedFile(`${CACHE_DIR_URI}/trk-of-a.v1.mp3`, "A's audio");
 
@@ -266,7 +273,7 @@ describe("A's prefetched audio leaves the device with A (#1722)", () => {
   });
 
   it('wipes it on a direct switch from A to B, with no signed-out step', async () => {
-    registerPlaybackService(audioReplacements);
+    stopService = registerPlaybackService(audioReplacements, testQueue);
     const session = await bootSession(sessionFor(USER_A));
     __fs.seedFile(`${CACHE_DIR_URI}/trk-of-a.v1.mp3`, "A's audio");
 
@@ -279,10 +286,10 @@ describe("A's prefetched audio leaves the device with A (#1722)", () => {
   });
 
   it('leaves nothing behind when a download that outlives its abort finally lands', async () => {
-    registerPlaybackService(audioReplacements);
+    stopService = registerPlaybackService(audioReplacements, testQueue);
     const session = await bootSession(sessionFor(USER_A));
     act(() => {
-      useQueueStore
+      testQueue
         .getState()
         .loadQueue(
           [A_TRACK, libraryTrack({ source: { kind: 'library', trackId: asTrackId(NEXT_ID) } })],
@@ -299,7 +306,7 @@ describe("A's prefetched audio leaves the device with A (#1722)", () => {
       return { uri: dest.uri };
     });
 
-    const prefetch = prefetchNext(0);
+    const prefetch = prefetchNext(testQueue, 0);
     await started.promise;
     emitAuth('SIGNED_OUT', null);
     await flushNativeQueue();

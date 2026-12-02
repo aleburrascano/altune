@@ -1,11 +1,5 @@
-import {
-  asTrackId,
-  identityOrder,
-  trackKey,
-  type PlaybackTrack,
-  type QueueState,
-  type RepeatMode,
-} from '@shared/catalog';
+import { asTrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
+import { identityOrder, type QueueState, type RepeatMode } from '@features/queue/core/queueState';
 import {
   currentAfterMove,
   currentAfterRemoval,

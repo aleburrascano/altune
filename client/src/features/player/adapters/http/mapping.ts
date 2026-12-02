@@ -18,11 +18,11 @@ import {
   NO_PLAYLIST_ID,
   parsePlaylistId,
   parseTrackId,
-  type QueueSource,
 } from '@shared/catalog';
 import { warn } from '@shared/log';
 
 import { QueueRejectedError } from '@features/player/core/errors';
+import type { QueueSource } from '@features/player/core/queueTypes';
 import type { QueueToSave, SavedQueue } from '@features/player/core/savedQueue';
 
 const HTTP_BAD_REQUEST = 400;

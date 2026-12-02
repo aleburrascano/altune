@@ -23,7 +23,7 @@ import {
 } from '@features/player/core/webPlayer';
 import { createWebControls } from '@features/player/core/createWebControls';
 import { bindAudioVolume, type PlaybackVolumeStore } from '@features/player/core/playbackVolume';
-import { usePlayerStores } from '@features/player/view/PlayerProvider';
+import { usePlayerQueue, usePlayerStores } from '@features/player/view/PlayerProvider';
 import { secondsToMs } from '@features/player/core/time';
 
 const PHASE_EVENTS = ['play', 'pause', 'waiting', 'seeked'];
@@ -73,7 +73,8 @@ function useWebPlayback(
   now: () => number,
 ): PlaybackContextValue {
   const [playback, setPlayback] = useState<WebPlayback>(IDLE_PLAYBACK);
-  const [player] = useState(() => createWebAudioPlayer(createAudio(), setPlayback, now));
+  const queue = usePlayerQueue().store;
+  const [player] = useState(() => createWebAudioPlayer(createAudio(), setPlayback, now, queue));
   const [controls] = useState(() => createWebControls(player));
   const volume = usePlayerStores().volume;
   useEffect(() => attachPlayer(player, volume), [player, volume]);

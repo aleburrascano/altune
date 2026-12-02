@@ -1,15 +1,14 @@
 import { createContext, use } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
-import type { QueueStoreHandle } from '@features/queue/core/queueStore';
-import type { QueueTransport } from '@shared/catalog';
-import type { QueuePlaybackControls } from '@features/queue/ports/ports';
+import type { QueueStore } from '@features/queue/core/queueStore';
+import type { QueuePlaybackControls, QueueTransport } from '@features/queue/ports/ports';
 import { useQueuePlaybackOn } from '@features/queue/view/useQueuePlayback';
 
-const QueueContext = createContext<QueueStoreHandle | null>(null);
+const QueueContext = createContext<QueueStore | null>(null);
 
 interface QueueProviderProps {
-  store: QueueStoreHandle;
+  store: QueueStore;
   children: ReactNode;
 }
 

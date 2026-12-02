@@ -2,6 +2,7 @@ import type { TrackKey, PlaybackTrack } from '@shared/catalog';
 
 import type { PlayerPhase } from '@features/player/core/derivePlaybackState';
 import type { RedactedPlaybackFailure } from '@features/player/core/errors';
+import type { QueueStoreAccess } from '@features/player/core/queueTypes';
 
 export interface WebPlayback {
   readonly track: PlaybackTrack | null;
@@ -21,6 +22,7 @@ export interface WebAudioPlayer {
   readonly audio: HTMLAudioElement;
   readonly update: (patch: Partial<WebPlayback>) => void;
   readonly now: () => number;
+  readonly queue: QueueStoreAccess;
   loadSeq: number;
   awaitingSource: boolean;
   lastTrack: PlaybackTrack | null;
@@ -50,7 +52,7 @@ const HAVE_FUTURE_DATA = 3;
 const PRESIGN_TTL_MS = 60 * 60 * 1000;
 const PRESIGN_REFRESH_MARGIN_MS = 60 * 1000;
 
-type PlayerState = Omit<WebAudioPlayer, 'audio' | 'update' | 'now'>;
+type PlayerState = Omit<WebAudioPlayer, 'audio' | 'update' | 'now' | 'queue'>;
 
 function initialPlayerState(): PlayerState {
   return {
@@ -67,9 +69,10 @@ export function createWebAudioPlayer(
   audio: HTMLAudioElement,
   setPlayback: (change: (prev: WebPlayback) => WebPlayback) => void,
   now: () => number,
+  queue: QueueStoreAccess,
 ): WebAudioPlayer {
   const update = (patch: Partial<WebPlayback>) => setPlayback((prev) => ({ ...prev, ...patch }));
-  return { audio, update, now, ...initialPlayerState() };
+  return { audio, update, now, queue, ...initialPlayerState() };
 }
 
 function phaseFromAudioElement(player: WebAudioPlayer): PlayerPhase {

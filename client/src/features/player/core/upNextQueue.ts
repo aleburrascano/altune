@@ -1,4 +1,5 @@
-import type { FeaturedArtist, PlaybackTrack, QueueSource } from '@shared/catalog';
+import type { FeaturedArtist, PlaybackTrack } from '@shared/catalog';
+import type { QueueSource } from '@features/player/core/queueTypes';
 import type { ActionSheetOption } from '@shared/ui';
 
 export type QueueItem = {

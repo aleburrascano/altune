@@ -1,4 +1,5 @@
-import { useQueueStore, QueueProvider } from '@testing/fakes/queue/playerQueueStore';
+import { testQueue } from '@testing/fakes/queue/testQueue';
+import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
@@ -33,22 +34,22 @@ function renderPlayerInError(
   } as unknown as PlaybackContextValue;
 
   render(
-    <QueueProvider store={useQueueStore}>
+    <TestQueueProvider>
       <PlaybackContext.Provider value={value}>
         <Player />
       </PlaybackContext.Provider>
-    </QueueProvider>,
+    </TestQueueProvider>,
     { wrapper: navigation.wrapper },
   );
   return commands;
 }
 
 beforeEach(() => {
-  useQueueStore.getState().loadQueue([FAILED_TRACK, NEXT_TRACK], 0, null);
+  testQueue.getState().loadQueue([FAILED_TRACK, NEXT_TRACK], 0, null);
 });
 
 afterEach(() => {
-  useQueueStore.getState().clearQueue();
+  testQueue.getState().clearQueue();
 });
 
 const PLAYERS = [
@@ -107,11 +108,11 @@ describe('MiniPlayer — hidden behind the persistent bar in wide web layout', (
     const value = { status: 'playing', track: FAILED_TRACK } as unknown as PlaybackContextValue;
 
     render(
-      <QueueProvider store={useQueueStore}>
+      <TestQueueProvider>
         <PlaybackContext.Provider value={value}>
           <MiniPlayer />
         </PlaybackContext.Provider>
-      </QueueProvider>,
+      </TestQueueProvider>,
       { wrapper: navigation.wrapper },
     );
 
@@ -124,11 +125,11 @@ describe('MiniPlayer — hidden behind the persistent bar in wide web layout', (
     const value = { status: 'playing', track: FAILED_TRACK } as unknown as PlaybackContextValue;
 
     render(
-      <QueueProvider store={useQueueStore}>
+      <TestQueueProvider>
         <PlaybackContext.Provider value={value}>
           <MiniPlayer />
         </PlaybackContext.Provider>
-      </QueueProvider>,
+      </TestQueueProvider>,
       { wrapper: navigation.wrapper },
     );
 
@@ -140,11 +141,11 @@ describe('MiniPlayer — hidden behind the persistent bar in wide web layout', (
     const value = { status: 'playing', track: FAILED_TRACK } as unknown as PlaybackContextValue;
 
     render(
-      <QueueProvider store={useQueueStore}>
+      <TestQueueProvider>
         <PlaybackContext.Provider value={value}>
           <MiniPlayer />
         </PlaybackContext.Provider>
-      </QueueProvider>,
+      </TestQueueProvider>,
       { wrapper: navigation.wrapper },
     );
 
@@ -171,11 +172,11 @@ describe('MiniPlayer — at the wide breakpoint on web', () => {
   function renderPlaying() {
     const value = { status: 'playing', track: FAILED_TRACK } as unknown as PlaybackContextValue;
     render(
-      <QueueProvider store={useQueueStore}>
+      <TestQueueProvider>
         <PlaybackContext.Provider value={value}>
           <MiniPlayer />
         </PlaybackContext.Provider>
-      </QueueProvider>,
+      </TestQueueProvider>,
       { wrapper: navigation.wrapper },
     );
   }

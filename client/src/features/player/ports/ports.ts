@@ -1,16 +1,13 @@
 import type { ContractError, Result } from '@shared/failure';
-import type {
-  PlaybackState,
-  PlaybackTrack,
-  QueueStore,
-  QueueTransport,
-  RepeatMode,
-  TrackId,
-  TrackResponse,
-} from '@shared/catalog';
+import type { PlaybackState, PlaybackTrack, TrackId, TrackResponse } from '@shared/catalog';
 
 import type { PlayerPhase } from '@features/player/core/derivePlaybackState';
 import type { Lyrics, LyricsQuery, ResolvedAudio } from '@features/player/core/media';
+import type {
+  PlayerQueueStore,
+  QueueStoreAccess,
+  RepeatMode,
+} from '@features/player/core/queueTypes';
 import type { QueueToSave, SavedQueue } from '@features/player/core/savedQueue';
 
 export interface AllTracks {
@@ -37,7 +34,19 @@ export interface PlaybackPort extends PinnedAudio {
   getAllTracks(): Promise<AllTracks>;
 }
 
-export interface PlaybackControls extends QueueTransport {
+export interface PlaybackControls {
+  startQueue(
+    orderedTracks: readonly PlaybackTrack[],
+    startIndex: number,
+    options?: { autoplay?: boolean; startPositionMs?: number },
+  ): Promise<void>;
+  skipToQueueIndex(index: number): Promise<void>;
+  reorderUpcoming(upcomingTracks: readonly PlaybackTrack[]): Promise<void>;
+  appendToQueue(track: PlaybackTrack): Promise<void>;
+  insertNext(track: PlaybackTrack, position: number): Promise<void>;
+  skipNext(): Promise<void>;
+  skipPrevious(): Promise<void>;
+  removeQueueIndex(index: number): Promise<void>;
   play(track: PlaybackTrack): Promise<void>;
   pause(): void;
   resume(): void;
@@ -48,12 +57,6 @@ export interface PlaybackControls extends QueueTransport {
 }
 
 export type PlaybackContextValue = PlaybackState & PlaybackControls;
-
-export interface QueueStoreAccess {
-  <T>(selector: (state: QueueStore) => T): T;
-  getState(): QueueStore;
-  subscribe(listener: () => void): () => void;
-}
 
 export interface PlayerQueueControls {
   skipToIndex: (index: number) => void;
@@ -101,7 +104,7 @@ export type SetDisplayedTrack = (track: PlaybackTrack | null) => void;
 
 export type MarkPlaceholder = (generation: number) => void;
 
-export type IsSkippable = (state: QueueStore) => boolean;
+export type IsSkippable = (state: PlayerQueueStore) => boolean;
 
 export interface NativePlayback {
   useProgress(updateIntervalMs: number): PlaybackProgress;

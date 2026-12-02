@@ -1,4 +1,4 @@
-import { type QueueStore } from '@shared/catalog';
+import type { PlayerQueueStore } from '@features/player/core/queueTypes';
 import { useCallback, useEffect, useRef } from 'react';
 
 import { useAppStateChange } from '@shared/lifecycle';
@@ -14,10 +14,13 @@ export function useQueueResume() {
   const placeholderGenerationRef = useRef<number | null>(null);
   const saverRef = useRef<(() => Promise<void>) | null>(null);
   const save = useCallback((): Promise<void> => {
-    const isSkippable = (state: QueueStore): boolean =>
-      state.tracks.length === 0 ||
-      placeholderGenerationRef.current === state.generation ||
-      state.currentTrack()?.source.kind !== 'library';
+    function isSkippable(state: PlayerQueueStore): boolean {
+      return (
+        state.tracks.length === 0 ||
+        placeholderGenerationRef.current === state.generation ||
+        state.currentTrack()?.source.kind !== 'library'
+      );
+    }
     saverRef.current ??= playback.createQueueSaver(isSkippable);
     return saverRef.current();
   }, [playback]);

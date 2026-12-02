@@ -1,4 +1,5 @@
-import { orderedQueueTracks, type PlaybackTrack, type QueueStore } from '@shared/catalog';
+import type { PlaybackTrack } from '@shared/catalog';
+import { orderedQueueTracks, type PlayerQueueStore } from '@features/player/core/queueTypes';
 
 import { libraryTrackId } from '@features/player/core/playerStatus';
 import type { QueueToSave } from '@features/player/core/savedQueue';
@@ -14,7 +15,7 @@ function libraryIds(tracks: readonly PlaybackTrack[]): string[] {
   return ids;
 }
 
-type SaveSource = Pick<QueueStore, 'tracks' | 'playOrder' | 'currentIndex' | 'currentTrack'>;
+type SaveSource = Pick<PlayerQueueStore, 'tracks' | 'playOrder' | 'currentIndex' | 'currentTrack'>;
 
 function savedCurrentIndex(s: SaveSource): number {
   const current = s.currentTrack();

@@ -1,5 +1,6 @@
 import { TestPlaybackProvider } from '@testing/fakes/player/TestPlaybackProvider';
-import { QueueProvider, useQueueStore } from '@testing/fakes/queue/playerQueueStore';
+import { QueueProvider } from '@features/queue';
+import { testQueue } from '@testing/fakes/queue/testQueue';
 import type { usePlayback as usePlaybackHook } from '@features/player';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Text } from 'react-native';
@@ -37,7 +38,7 @@ afterEach(() => {
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
-      <QueueProvider store={useQueueStore}>
+      <QueueProvider store={testQueue}>
         <TestPlaybackProvider value={IDLE}>
           <PlayerNavigation>{children}</PlayerNavigation>
         </TestPlaybackProvider>
@@ -199,7 +200,7 @@ describe('player layout: does not mount keyboard shortcuts on its own', () => {
         wrapper: ({ children }: { children: ReactNode }) => (
           <QueryClientProvider client={client}>
             <TestAcquisitionProvider>
-              <QueueProvider store={useQueueStore}>
+              <QueueProvider store={testQueue}>
                 <TestPlaybackProvider value={playback}>
                   <PlayerNavigation>{children}</PlayerNavigation>
                 </TestPlaybackProvider>

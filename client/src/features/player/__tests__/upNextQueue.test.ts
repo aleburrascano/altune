@@ -1,4 +1,5 @@
-import { asPlaylistId, type QueueSource } from '@shared/catalog';
+import { asPlaylistId } from '@shared/catalog';
+import { type QueueSource } from '@features/player/core/queueTypes';
 
 import {
   buildUpNextItems,

@@ -1,4 +1,5 @@
-import { useQueueStore, QueueProvider } from '@testing/fakes/queue/playerQueueStore';
+import { testQueue } from '@testing/fakes/queue/testQueue';
+import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
@@ -24,24 +25,24 @@ function idleFixture(): PlaybackContextValue {
 function renderBar(value: Partial<PlaybackContextValue>) {
   const merged = { ...idleFixture(), ...value };
   render(
-    <QueueProvider store={useQueueStore}>
+    <TestQueueProvider>
       <PlaybackContext.Provider value={merged}>
         <PlayerBar />
       </PlaybackContext.Provider>
-    </QueueProvider>,
+    </TestQueueProvider>,
     { wrapper: navigation.wrapper },
   );
   return merged;
 }
 
 beforeEach(() => {
-  useQueueStore.getState().setRepeatMode('off');
+  testQueue.getState().setRepeatMode('off');
   navigation.steps.length = 0;
-  useQueueStore.getState().loadQueue([TRACK, NEXT_TRACK], 0, null);
+  testQueue.getState().loadQueue([TRACK, NEXT_TRACK], 0, null);
 });
 
 afterEach(() => {
-  useQueueStore.getState().clearQueue();
+  testQueue.getState().clearQueue();
 });
 
 describe('PlayerBar — idle state', () => {
@@ -143,7 +144,7 @@ describe('PlayerBar — queue and lyrics', () => {
 
 describe('PlayerBar — previous, shuffle and repeat, as on the full player', () => {
   it('restarts the current track when Previous is pressed 30 seconds in', () => {
-    useQueueStore.getState().loadQueue([NEXT_TRACK, TRACK], 1, null);
+    testQueue.getState().loadQueue([NEXT_TRACK, TRACK], 1, null);
     const controls = renderBar({
       status: 'playing',
       track: TRACK,
@@ -158,7 +159,7 @@ describe('PlayerBar — previous, shuffle and repeat, as on the full player', ()
   });
 
   it('goes back a track when Previous is pressed in the first second', () => {
-    useQueueStore.getState().loadQueue([NEXT_TRACK, TRACK], 1, null);
+    testQueue.getState().loadQueue([NEXT_TRACK, TRACK], 1, null);
     const controls = renderBar({
       status: 'playing',
       track: TRACK,
@@ -173,7 +174,7 @@ describe('PlayerBar — previous, shuffle and repeat, as on the full player', ()
   });
 
   it('restarts the track when Previous is pressed a millisecond past the restart threshold', () => {
-    useQueueStore.getState().loadQueue([NEXT_TRACK, TRACK], 1, null);
+    testQueue.getState().loadQueue([NEXT_TRACK, TRACK], 1, null);
     const controls = renderBar({
       status: 'playing',
       track: TRACK,
@@ -188,7 +189,7 @@ describe('PlayerBar — previous, shuffle and repeat, as on the full player', ()
   });
 
   it('goes back a track when Previous is pressed exactly at the restart threshold', () => {
-    useQueueStore.getState().loadQueue([NEXT_TRACK, TRACK], 1, null);
+    testQueue.getState().loadQueue([NEXT_TRACK, TRACK], 1, null);
     const controls = renderBar({
       status: 'playing',
       track: TRACK,
@@ -203,7 +204,7 @@ describe('PlayerBar — previous, shuffle and repeat, as on the full player', ()
   });
 
   it('disables Next on the last track of the queue', () => {
-    useQueueStore.getState().loadQueue([TRACK], 0, null);
+    testQueue.getState().loadQueue([TRACK], 0, null);
     const controls = renderBar({ status: 'playing', track: TRACK });
 
     const next = screen.getByLabelText('Next track');
@@ -218,7 +219,7 @@ describe('PlayerBar — previous, shuffle and repeat, as on the full player', ()
 
     fireEvent.press(screen.getByLabelText('Enable shuffle'));
 
-    expect(useQueueStore.getState().shuffled).toBe(true);
+    expect(testQueue.getState().shuffled).toBe(true);
     expect(screen.getByLabelText('Disable shuffle')).toBeTruthy();
   });
 
@@ -226,10 +227,10 @@ describe('PlayerBar — previous, shuffle and repeat, as on the full player', ()
     renderBar({ status: 'playing', track: TRACK });
 
     fireEvent.press(screen.getByLabelText('Repeat: off'));
-    expect(useQueueStore.getState().repeatMode).toBe('all');
+    expect(testQueue.getState().repeatMode).toBe('all');
 
     fireEvent.press(screen.getByLabelText(/^Repeat/));
-    expect(useQueueStore.getState().repeatMode).toBe('one');
+    expect(testQueue.getState().repeatMode).toBe('one');
     expect(screen.getByLabelText('Repeat: one')).toBeTruthy();
   });
 });
@@ -263,7 +264,7 @@ describe('PlayerBar — a track still loading or of unknown length', () => {
 
 describe('PlayerBar — a permanently gone track at the end of the queue', () => {
   it('offers neither a retry nor a skip when there is nothing to skip to', () => {
-    useQueueStore.getState().loadQueue([TRACK], 0, null);
+    testQueue.getState().loadQueue([TRACK], 0, null);
     renderBar({
       status: 'error',
       track: TRACK,

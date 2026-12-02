@@ -1,4 +1,4 @@
-import { playerQueue, playbackPort } from '@features/player/core/playerRuntime';
+import { playbackPort } from '@features/player/core/playerRuntime';
 import TrackPlayer, {
   Event,
   type PlaybackErrorEvent,
@@ -7,13 +7,8 @@ import TrackPlayer, {
 } from 'react-native-track-player';
 
 import { shouldRestartOnPrevious } from '@features/player/core/restartOnPrevious';
-import {
-  parseTrackId,
-  type TrackKey,
-  trackKey,
-  type PlaybackTrack,
-  orderedQueueTracks,
-} from '@shared/catalog';
+import { parseTrackId, type TrackKey, trackKey, type PlaybackTrack } from '@shared/catalog';
+import { orderedQueueTracks, type QueueStoreAccess } from '@features/player/core/queueTypes';
 import { primeSignedInUser } from '@shared/auth';
 import { hasSignedInUser } from '@shared/session';
 import {
@@ -60,9 +55,9 @@ import {
 } from '@features/player/adapters/native/queueFailureReport';
 import { warn } from '@shared/log';
 
-export async function resetPlaybackForSignOut(): Promise<void> {
+export async function resetPlaybackForSignOut(queue: QueueStoreAccess): Promise<void> {
   claimSessionReset();
-  playerQueue().store.getState().clearQueue();
+  queue.getState().clearQueue();
   clearPlaybackError();
   resetRecoveryBudget();
   resetPlayStartTiming();
@@ -101,26 +96,29 @@ function whenSignedIn<Args extends unknown[]>(handler: (...args: Args) => void) 
   };
 }
 
-function queueTrackByKey(key: TrackKey): PlaybackTrack | null {
-  const s = playerQueue().store.getState();
+function queueTrackByKey(queue: QueueStoreAccess, key: TrackKey): PlaybackTrack | null {
+  const s = queue.getState();
   return orderedQueueTracks(s).find((t) => trackKey(t) === key) ?? null;
 }
 
-function currentQueueTrackKey(): TrackKey | null {
-  const current = playerQueue().store.getState().currentTrack();
+function currentQueueTrackKey(queue: QueueStoreAccess): TrackKey | null {
+  const current = queue.getState().currentTrack();
   return current === null ? null : trackKey(current);
 }
 
-function slidePresignWindow(index: number): Promise<void> {
-  return reportingQueueFailure(currentQueueTrackKey, 'refreshUpcomingPresign', () =>
-    refreshUpcomingPresign(index),
+function slidePresignWindow(queue: QueueStoreAccess, index: number): Promise<void> {
+  return reportingQueueFailure(
+    () => currentQueueTrackKey(queue),
+    'refreshUpcomingPresign',
+    () => refreshUpcomingPresign(queue, index),
   );
 }
 
-async function failedTrackAndKey(): Promise<[PlaybackTrack | null, TrackKey | null]> {
+async function failedTrackAndKey(
+  queue: QueueStoreAccess,
+): Promise<[PlaybackTrack | null, TrackKey | null]> {
   const key = (await activeNativeTrackId()) ?? null;
-  const failed =
-    key !== null ? queueTrackByKey(key) : playerQueue().store.getState().currentTrack();
+  const failed = key !== null ? queueTrackByKey(queue, key) : queue.getState().currentTrack();
   return [failed, key ?? (failed ? trackKey(failed) : null)];
 }
 
@@ -142,8 +140,11 @@ async function recoverFailedTrack(failed: PlaybackTrack | null): Promise<void> {
   await playbackPort().recoverAudio(failed.source.trackId).catch(warnAudioRecoveryFailed);
 }
 
-async function handlePlaybackError(event: PlaybackErrorEvent): Promise<void> {
-  const [failed, failedKey] = await failedTrackAndKey();
+async function handlePlaybackError(
+  queue: QueueStoreAccess,
+  event: PlaybackErrorEvent,
+): Promise<void> {
+  const [failed, failedKey] = await failedTrackAndKey(queue);
   recordNativeFailure(event, failedKey);
   await recoverFailedTrack(failed);
 }
@@ -164,18 +165,22 @@ function warnAudioRecoveryFailed(err: unknown): void {
   recordAudioRecoveryFailure();
 }
 
-function reportingRemoteCommand(op: string, run: () => Promise<unknown>): void {
-  void reportingQueueFailure(currentQueueTrackKey, op, run);
+function reportingRemoteCommand(
+  queue: QueueStoreAccess,
+  op: string,
+  run: () => Promise<unknown>,
+): void {
+  void reportingQueueFailure(() => currentQueueTrackKey(queue), op, run);
 }
 
-function handleRemoteDuck(data: RemoteDuckEvent): void {
-  if (data.permanent) return;
-  if (data.paused) {
-    reportingRemoteCommand('remoteDuckPause', () => TrackPlayer.pause());
+function handleRemoteDuck(queue: QueueStoreAccess, duck: RemoteDuckEvent): void {
+  if (duck.permanent) return;
+  if (duck.paused) {
+    reportingRemoteCommand(queue, 'remoteDuckPause', () => TrackPlayer.pause());
     return;
   }
   if (!hasSignedInUser()) return;
-  reportingRemoteCommand('remoteDuckPlay', () => TrackPlayer.play());
+  reportingRemoteCommand(queue, 'remoteDuckPlay', () => TrackPlayer.play());
 }
 
 async function playPreviousRemotely(): Promise<void> {
@@ -195,51 +200,64 @@ function evictCachedIfParsable(trackId: string): void {
 interface PlaybackServiceDeps {
   widget: WidgetBridge;
   audioReplaced: AudioReplacements;
+  queue: QueueStoreAccess;
 }
 
 export function createPlaybackService(deps: PlaybackServiceDeps): () => Promise<void> {
-  return () => bootPlaybackService(createWidgetSnapshotPublisher(deps.widget), deps.audioReplaced);
+  return () =>
+    bootPlaybackService(
+      createWidgetSnapshotPublisher(deps.widget, deps.queue),
+      deps.audioReplaced,
+      deps.queue,
+    );
 }
 
 async function bootPlaybackService(
   startSnapshotPublisher: () => () => void,
   audioReplaced: AudioReplacements,
+  queue: QueueStoreAccess,
 ): Promise<void> {
   audioReplaced.subscribe(evictCachedIfParsable);
   void primeSignedInUser();
-  startWidgetCommands({ playPrevious: playPreviousRemotely });
+  startWidgetCommands(queue, { playPrevious: playPreviousRemotely });
   startSnapshotPublisher();
 
-  TrackPlayer.addEventListener(Event.RemoteDuck, handleRemoteDuck);
+  TrackPlayer.addEventListener(Event.RemoteDuck, (data) => handleRemoteDuck(queue, data));
 
   TrackPlayer.addEventListener(Event.RemotePause, () => {
-    reportingRemoteCommand('remotePause', () => TrackPlayer.pause());
+    reportingRemoteCommand(queue, 'remotePause', () => TrackPlayer.pause());
   });
   TrackPlayer.addEventListener(
     Event.RemotePlay,
     whenSignedIn(() => {
       markPlayRequested('remote');
-      reportingRemoteCommand('remotePlay', () => TrackPlayer.play());
+      reportingRemoteCommand(queue, 'remotePlay', () => TrackPlayer.play());
     }),
   );
   TrackPlayer.addEventListener(
     Event.RemoteNext,
     whenSignedIn(() => {
-      void reportingQueueFailure(currentQueueTrackKey, 'remoteSkipNext', () =>
-        withNativeQueue(() => TrackPlayer.skipToNext()),
+      void reportingQueueFailure(
+        () => currentQueueTrackKey(queue),
+        'remoteSkipNext',
+        () => withNativeQueue(() => TrackPlayer.skipToNext()),
       );
     }),
   );
   TrackPlayer.addEventListener(
     Event.RemotePrevious,
     whenSignedIn(() => {
-      void reportingQueueFailure(currentQueueTrackKey, 'remoteSkipPrevious', playPreviousRemotely);
+      void reportingQueueFailure(
+        () => currentQueueTrackKey(queue),
+        'remoteSkipPrevious',
+        playPreviousRemotely,
+      );
     }),
   );
   TrackPlayer.addEventListener(
     Event.RemoteSeek,
     whenSignedIn((data: RemoteSeekEvent) => {
-      reportingRemoteCommand('remoteSeek', () => TrackPlayer.seekTo(data.position));
+      reportingRemoteCommand(queue, 'remoteSeek', () => TrackPlayer.seekTo(data.position));
     }),
   );
 
@@ -248,16 +266,16 @@ async function bootPlaybackService(
   });
 
   TrackPlayer.addEventListener(Event.PlaybackError, (data) => {
-    reportingRemoteCommand('handlePlaybackError', () => handlePlaybackError(data));
+    reportingRemoteCommand(queue, 'handlePlaybackError', () => handlePlaybackError(queue, data));
   });
 
   TrackPlayer.addEventListener(Event.PlaybackActiveTrackChanged, (data) => {
     if (typeof data.index !== 'number') return;
     if (!shouldApplyActiveIndex(data.index)) return;
     const key = typeof data.track?.id === 'string' ? data.track.id : undefined;
-    playerQueue().store.getState().syncCurrentIndex(data.index, key);
-    const idx = playerQueue().store.getState().currentIndex;
-    void prefetchNext(idx);
-    void slidePresignWindow(idx);
+    queue.getState().syncCurrentIndex(data.index, key);
+    const idx = queue.getState().currentIndex;
+    void prefetchNext(queue, idx);
+    void slidePresignWindow(queue, idx);
   });
 }

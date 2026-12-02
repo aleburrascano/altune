@@ -1,4 +1,5 @@
-import { useQueueStore, QueueProvider } from '@testing/fakes/queue/playerQueueStore';
+import { testQueue } from '@testing/fakes/queue/testQueue';
+import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
@@ -30,23 +31,23 @@ function renderPlayerInError(
   } as unknown as PlaybackContextValue;
 
   render(
-    <QueueProvider store={useQueueStore}>
+    <TestQueueProvider>
       <PlaybackContext.Provider value={value}>
         <Player />
       </PlaybackContext.Provider>
-    </QueueProvider>,
+    </TestQueueProvider>,
     { wrapper: navigation.wrapper },
   );
   return commands;
 }
 
 beforeEach(() => {
-  useQueueStore.getState().setRepeatMode('off');
-  useQueueStore.getState().loadQueue([FAILED_TRACK, NEXT_TRACK], 0, null);
+  testQueue.getState().setRepeatMode('off');
+  testQueue.getState().loadQueue([FAILED_TRACK, NEXT_TRACK], 0, null);
 });
 
 afterEach(() => {
-  useQueueStore.getState().clearQueue();
+  testQueue.getState().clearQueue();
 });
 
 const PLAYERS = [
@@ -75,7 +76,7 @@ describe.each(PLAYERS)('$name — the action offered for a failed track', ({ Pla
 
 describe('FullPlayer — a permanently gone track at the end of the queue', () => {
   it('offers neither a retry nor a skip when there is nothing to skip to', () => {
-    useQueueStore.getState().loadQueue([FAILED_TRACK], 0, null);
+    testQueue.getState().loadQueue([FAILED_TRACK], 0, null);
 
     renderPlayerInError(FullPlayer, 'not_found');
 
@@ -120,18 +121,18 @@ describe('FullPlayer — transport controls', () => {
       ...overrides,
     } as unknown as PlaybackContextValue;
     render(
-      <QueueProvider store={useQueueStore}>
+      <TestQueueProvider>
         <PlaybackContext.Provider value={value}>
           <FullPlayer />
         </PlaybackContext.Provider>
-      </QueueProvider>,
+      </TestQueueProvider>,
       { wrapper: navigation.wrapper },
     );
     return value;
   }
 
   it('restarts the current track when Previous is pressed 30 seconds in', () => {
-    useQueueStore.getState().loadQueue([NEXT_TRACK, FAILED_TRACK], 1, null);
+    testQueue.getState().loadQueue([NEXT_TRACK, FAILED_TRACK], 1, null);
     const controls = renderPlaying({ positionMs: 30000 });
 
     fireEvent.press(screen.getByLabelText('Previous track'));
@@ -141,7 +142,7 @@ describe('FullPlayer — transport controls', () => {
   });
 
   it('goes back a track when Previous is pressed in the first second', () => {
-    useQueueStore.getState().loadQueue([NEXT_TRACK, FAILED_TRACK], 1, null);
+    testQueue.getState().loadQueue([NEXT_TRACK, FAILED_TRACK], 1, null);
     const controls = renderPlaying({ positionMs: 1000 });
 
     fireEvent.press(screen.getByLabelText('Previous track'));
@@ -161,7 +162,7 @@ describe('FullPlayer — transport controls', () => {
   });
 
   it('disables Next on the last track of the queue', () => {
-    useQueueStore.getState().loadQueue([FAILED_TRACK], 0, null);
+    testQueue.getState().loadQueue([FAILED_TRACK], 0, null);
     const controls = renderPlaying({});
 
     const next = screen.getByLabelText('Next track');
@@ -178,8 +179,8 @@ describe('FullPlayer — transport controls', () => {
     fireEvent.press(screen.getByLabelText('Repeat: off'));
     fireEvent.press(screen.getByLabelText('Repeat: all'));
 
-    expect(useQueueStore.getState().shuffled).toBe(true);
-    expect(useQueueStore.getState().repeatMode).toBe('one');
+    expect(testQueue.getState().shuffled).toBe(true);
+    expect(testQueue.getState().repeatMode).toBe('one');
     expect(screen.getByLabelText('Repeat: one')).toBeTruthy();
   });
 });
