@@ -1,7 +1,7 @@
+import { type RepeatMode } from '@shared/catalog';
 import type { ReactNode } from 'react';
 import { Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from 'lucide-react-native';
 
-import { type RepeatMode } from '@shared/playback';
 import { IconButton } from '@shared/ui';
 
 export type TransportControlsProps = {

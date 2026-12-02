@@ -1,5 +1,5 @@
+import { playerQueue } from '@features/player/core/playerRuntime';
 import { shouldRestartOnPrevious } from '@features/player/core/restartOnPrevious';
-import { useQueueStore } from '@shared/playback';
 import type { PlaybackControls } from '@features/player/ports/ports';
 import type { PlaybackTrack } from '@shared/catalog';
 import {
@@ -40,7 +40,7 @@ function setAudioRate(audio: HTMLAudioElement, rate: number): void {
 }
 
 function playWithoutQueue(player: WebAudioPlayer, track: PlaybackTrack): Promise<void> {
-  useQueueStore.getState().clearQueue();
+  playerQueue().store.getState().clearQueue();
   return loadTrack(player, track);
 }
 
@@ -72,16 +72,16 @@ function skipToPreviousOrRestart(player: WebAudioPlayer): Promise<void> {
     seekAudio(player, 0);
     return Promise.resolve();
   }
-  return loadIfPresent(player, useQueueStore.getState().skipToPrevious());
+  return loadIfPresent(player, playerQueue().store.getState().skipToPrevious());
 }
 
 function skipControls(
   player: WebAudioPlayer,
 ): Pick<PlaybackControls, 'skipNext' | 'skipPrevious' | 'skipToQueueIndex'> {
   return {
-    skipNext: () => loadIfPresent(player, useQueueStore.getState().skipToNext()),
+    skipNext: () => loadIfPresent(player, playerQueue().store.getState().skipToNext()),
     skipPrevious: () => skipToPreviousOrRestart(player),
-    skipToQueueIndex: () => loadIfPresent(player, useQueueStore.getState().currentTrack()),
+    skipToQueueIndex: () => loadIfPresent(player, playerQueue().store.getState().currentTrack()),
   };
 }
 

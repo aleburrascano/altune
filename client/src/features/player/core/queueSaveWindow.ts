@@ -1,5 +1,4 @@
-import { orderedQueueTracks, type QueueStore } from '@shared/playback';
-import type { PlaybackTrack } from '@shared/catalog';
+import { orderedQueueTracks, type PlaybackTrack, type QueueStore } from '@shared/catalog';
 
 import { libraryTrackId } from '@features/player/core/playerStatus';
 import type { QueueToSave } from '@features/player/core/savedQueue';

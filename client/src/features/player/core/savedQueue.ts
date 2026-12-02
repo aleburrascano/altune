@@ -1,5 +1,4 @@
-import { type RepeatMode } from '@shared/playback';
-import type { QueueSource } from '@shared/catalog';
+import type { QueueSource, RepeatMode } from '@shared/catalog';
 
 export interface SavedQueueTrack {
   id: string;

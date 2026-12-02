@@ -2,11 +2,12 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-const PLAYBACK_DIR = path.resolve(__dirname, '..');
 const SRC_DIR = path.resolve(__dirname, '..', '..', '..');
+const QUEUE_DIR = path.resolve(__dirname, '..');
 const ALLOWED_QUEUE_STORE_IMPORTERS = [
-  path.join(SRC_DIR, 'shared', 'playback'),
+  path.join(SRC_DIR, 'features', 'queue'),
   path.join(SRC_DIR, 'features', 'player'),
+  path.join(SRC_DIR, 'mobile'),
 ];
 
 const ACQUISITION_READY_LITERAL = /['"]ready['"]/;
@@ -23,9 +24,9 @@ function listSourceFiles(dir: string): string[] {
 }
 
 function findAcquisitionReadyCheckers(dir: string): string[] {
-  return listSourceFiles(dir)
-    .filter((file) => path.basename(file) !== 'canPlay.ts')
-    .filter((file) => ACQUISITION_READY_LITERAL.test(fs.readFileSync(file, 'utf8')));
+  return listSourceFiles(dir).filter((file) =>
+    ACQUISITION_READY_LITERAL.test(fs.readFileSync(file, 'utf8')),
+  );
 }
 
 function findQueueStoreImporters(dir: string): string[] {
@@ -39,7 +40,7 @@ function isUnderAnAllowedDir(file: string, allowedDirs: string[]): boolean {
 }
 
 function withTempFixtureDir(build: (dir: string) => void, run: (dir: string) => void): void {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'playback-invariant-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'queue-invariant-'));
   try {
     build(dir);
     run(dir);
@@ -48,9 +49,9 @@ function withTempFixtureDir(build: (dir: string) => void, run: (dir: string) => 
   }
 }
 
-describe('canPlay.ts is the only place playability is checked', () => {
-  it('finds no other file in shared/playback comparing an acquisition status against the ready literal', () => {
-    const offenders = findAcquisitionReadyCheckers(PLAYBACK_DIR);
+describe('the queue never checks playability itself', () => {
+  it('finds no file in features/queue comparing an acquisition status against the ready literal', () => {
+    const offenders = findAcquisitionReadyCheckers(QUEUE_DIR);
 
     expect(offenders).toEqual([]);
   });
@@ -82,7 +83,7 @@ describe('canPlay.ts is the only place playability is checked', () => {
 });
 
 describe('useQueueStore is reached only through the useQueuePlayback facade', () => {
-  it('finds no importer of useQueueStore outside shared/playback and features/player', () => {
+  it('finds no importer of useQueueStore outside features/queue, features/player and mobile', () => {
     const offenders = findQueueStoreImporters(SRC_DIR).filter(
       (file) => !isUnderAnAllowedDir(file, ALLOWED_QUEUE_STORE_IMPORTERS),
     );
@@ -95,7 +96,7 @@ describe('useQueueStore is reached only through the useQueuePlayback facade', ()
       (dir) => {
         fs.writeFileSync(
           path.join(dir, 'RogueScreen.tsx'),
-          "import { useQueueStore } from '@shared/playback/core/queueStore';\n" +
+          "import { useQueueStore } from '@features/queue/shell/queueStore';\n" +
             'export const RogueScreen = () => useQueueStore.getState().currentIndex;\n',
         );
       },

@@ -23,6 +23,7 @@ import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { retryOptionsWithJitter } from '@testing/retryOptions';
 import { createPlaybackWrapper, idlePlayback } from '@testing/queryHarness';
 import { testPlayers } from '@testing/fakes/player/testPlayers';
+import { testQueues } from '@testing/fakes/queue/testQueues';
 import { FeaturePorts, httpFeaturePorts, type FeaturePortSet } from '@/mobile';
 
 const { __http } = require('@testing/doubles/fetch.js');
@@ -55,6 +56,7 @@ function providing(ports: FeaturePortSet) {
           offline={testOffline}
           acquisition={testAcquisition}
           players={testPlayers()}
+          queues={testQueues()}
         >
           {children}
         </FeaturePorts>

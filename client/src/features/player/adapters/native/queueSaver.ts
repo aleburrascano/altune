@@ -1,13 +1,12 @@
+import { playerQueue, playbackPort } from '@features/player/core/playerRuntime';
 import TrackPlayer from 'react-native-track-player';
 
-import { useQueueStore, type QueueStore } from '@shared/playback';
-import { trackKey } from '@shared/catalog';
+import { trackKey, type QueueStore } from '@shared/catalog';
 import { reportClientError } from '@shared/telemetry';
 import { currentSessionEpoch, isSameSession } from '@shared/session';
 
 import { withNativeQueue } from '@features/player/adapters/native/nativeQueueLock';
 import { activeNativeTrackId } from '@features/player/adapters/native/nativeTrack';
-import { playbackPort } from '@features/player/core/playerRuntime';
 import type { IsSkippable } from '@features/player/ports/ports';
 import { recordQueueSaveFailure } from '@features/player/core/playbackHealth';
 import { savedQueueLists } from '@features/player/core/queueSaveWindow';
@@ -34,7 +33,7 @@ function readConsistentSnapshot(): Promise<ConsistentSnapshot | null> {
       activeNativeTrackId(),
       currentPositionMsOrZero(),
     ]);
-    const state = useQueueStore.getState();
+    const state = playerQueue().store.getState();
     const current = state.currentTrack();
     if (!current || activeKey !== trackKey(current)) return null;
     return { state, positionMs };
@@ -73,7 +72,7 @@ async function sendSave(s: QueueStore, positionMs: number): Promise<void> {
 }
 
 async function readSaveSnapshot(isSkippable: IsSkippable): Promise<ConsistentSnapshot | null> {
-  if (isSkippable(useQueueStore.getState())) return null;
+  if (isSkippable(playerQueue().store.getState())) return null;
   const epoch = currentSessionEpoch();
   const snapshot = await readConsistentSnapshot();
   if (!snapshot || isSkippable(snapshot.state) || !isSameSession(epoch)) return null;

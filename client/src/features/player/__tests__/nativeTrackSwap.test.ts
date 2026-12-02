@@ -1,9 +1,9 @@
+import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
 import { waitFor } from '@testing-library/react-native';
 import TrackPlayer from 'react-native-track-player';
 
 import type { ResolvedAudioUrl } from '@shared/apiClient';
-import { asTrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
-import { orderedQueueTracks, useQueueStore } from '@shared/playback';
+import { asTrackId, trackKey, type PlaybackTrack, orderedQueueTracks } from '@shared/catalog';
 import type { PlaybackPort } from '@features/player/ports/ports';
 import {
   forgetAllSwaps,

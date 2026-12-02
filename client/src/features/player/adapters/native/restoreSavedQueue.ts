@@ -1,8 +1,7 @@
+import { playerQueue, playbackPort } from '@features/player/core/playerRuntime';
 import { asRepeatMode, type SavedQueue } from '@features/player/core/savedQueue';
-import { type TrackResponse, canPlay } from '@shared/catalog';
-import { orderedQueueTracks, useQueueStore } from '@shared/playback';
+import { type TrackResponse, canPlay, orderedQueueTracks } from '@shared/catalog';
 import { loadNativeQueue } from '@features/player/adapters/native/loadNativeTrack';
-import { playbackPort } from '@features/player/core/playerRuntime';
 import { reportLoadFailure } from '@features/player/core/playbackErrorStore';
 import {
   rebuildOnFirstWorkingRungReportingCurrent,
@@ -18,7 +17,7 @@ import { warnPlayback } from '@features/player/core/errors';
 import { warn } from '@shared/log';
 
 function userTookOver(owned: number): boolean {
-  return useQueueStore.getState().generation !== owned;
+  return playerQueue().store.getState().generation !== owned;
 }
 
 function savedTracksMissingFrom(saved: SavedQueue, home: readonly TrackResponse[]): boolean {
@@ -51,13 +50,13 @@ function rebuildSavedQueue(saved: SavedQueue, home: readonly TrackResponse[]): R
 function applyRepeatMode(wireRepeatMode: string): void {
   const repeatMode = asRepeatMode(wireRepeatMode);
   if (repeatMode === 'all' || repeatMode === 'one') {
-    useQueueStore.getState().setRepeatMode(repeatMode);
+    playerQueue().store.getState().setRepeatMode(repeatMode);
   }
 }
 
 async function resumeNativeQueue(positionMs: number): Promise<void> {
-  const owned = useQueueStore.getState().generation;
-  const s = useQueueStore.getState();
+  const owned = playerQueue().store.getState().generation;
+  const s = playerQueue().store.getState();
   if (!s.currentTrack() || userTookOver(owned)) return;
 
   await loadNativeQueue(orderedQueueTracks(s), s.currentIndex, {
@@ -71,13 +70,13 @@ function clearUnbackedPlaceholder(
   stage: QueueRestoreStage,
 ): void {
   if (placeholderGeneration == null) return;
-  if (useQueueStore.getState().generation !== placeholderGeneration) return;
-  useQueueStore.getState().clearQueue();
+  if (playerQueue().store.getState().generation !== placeholderGeneration) return;
+  playerQueue().store.getState().clearQueue();
   warn('[playback] cleared the unbacked resume placeholder', { stage });
 }
 
 function reportUnbackedRebuild(rebuiltGeneration: number | null, err: unknown): void {
-  const queue = useQueueStore.getState();
+  const queue = playerQueue().store.getState();
   if (rebuiltGeneration == null || queue.generation !== rebuiltGeneration) return;
   const current = queue.currentTrack();
   if (current) reportLoadFailure(current, err);
@@ -94,7 +93,7 @@ interface RestoreRun {
 }
 
 function startRun(): RestoreRun {
-  const owned = useQueueStore.getState().generation;
+  const owned = playerQueue().store.getState().generation;
   return { stage: 'fetch', owned, placeholderGeneration: null, rebuiltGeneration: null };
 }
 
@@ -132,7 +131,7 @@ async function readLibrary(saved: SavedQueue, run: RestoreRun): Promise<Home | n
 }
 
 function applyRebuilt(saved: SavedQueue, resumeMs: number): void {
-  useQueueStore.getState().setResumePosition(resumeMs);
+  playerQueue().store.getState().setResumePosition(resumeMs);
   applyRepeatMode(saved.repeatMode);
 }
 
@@ -142,7 +141,7 @@ function rebuildAndApply(saved: SavedQueue, home: Home, run: RestoreRun): number
   if (rebuilt.rung === 'exhausted') return null;
   const resumeMs = rebuilt.currentFound ? saved.positionMs : 0;
   applyRebuilt(saved, resumeMs);
-  run.rebuiltGeneration = useQueueStore.getState().generation;
+  run.rebuiltGeneration = playerQueue().store.getState().generation;
   return resumeMs;
 }
 

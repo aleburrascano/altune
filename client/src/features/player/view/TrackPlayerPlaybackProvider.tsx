@@ -1,7 +1,8 @@
+import { playerQueue } from '@features/player/core/playerRuntime';
+import { useQueueStore } from '@features/player/view/usePlayerQueue';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { onSignOut } from '@shared/session';
-import { useQueueStore } from '@shared/playback';
 import type { PlaybackContextValue } from '@features/player/ports/ports';
 import { type PlaybackState, trackKey, type PlaybackTrack } from '@shared/catalog';
 import { PlaybackContext } from '@features/player/view/usePlayback';
@@ -21,7 +22,7 @@ export function TrackPlayerPlaybackProvider({ children }: { children: ReactNode 
   const playback = useNativePlayback();
   const [displayed, setDisplayed] = useState<DisplayedTrack>(() => ({
     track: null,
-    syncedQueueTrack: useQueueStore.getState().currentTrack(),
+    syncedQueueTrack: playerQueue().store.getState().currentTrack(),
   }));
   const { track, syncedQueueTrack } = displayed;
   const setTrack = useCallback(

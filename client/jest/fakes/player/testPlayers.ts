@@ -1,27 +1,16 @@
 import type { DetailPlayer } from '@features/detail';
 import type { DiscoveryPlayer } from '@features/discovery';
 import type { LibraryPlayer } from '@features/library';
-import { useQueuePlayback } from '@shared/playback';
 import { makeIdlePlayback } from '@testing/factories';
 
 type Playback = ReturnType<typeof makeIdlePlayback>;
 
 export function testLibraryPlayer(playback: Playback = makeIdlePlayback()): LibraryPlayer {
-  return {
-    usePlayback: () => playback,
-    useQueuePlayback: function useTestQueue() {
-      return useQueuePlayback(playback);
-    },
-  };
+  return { usePlayback: () => playback };
 }
 
 export function testDetailPlayer(playback: Playback = makeIdlePlayback()): DetailPlayer {
-  return {
-    usePlayback: () => playback,
-    useQueuePlayback: function useTestQueue() {
-      return useQueuePlayback(playback);
-    },
-  };
+  return { usePlayback: () => playback };
 }
 
 export function testPlayers(playback: Playback = makeIdlePlayback()) {

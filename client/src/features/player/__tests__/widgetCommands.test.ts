@@ -4,12 +4,12 @@ import { RepeatMode, State } from 'react-native-track-player';
 import { installPlaybackPort } from '@features/player/core/playerRuntime';
 import { startWidgetCommands } from '@features/player/adapters/native/widgetCommands';
 import { createMemoryPlaybackPort } from '@features/player/__tests__/fakes';
-import { asTrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
-import { orderedQueueTracks, useQueueStore } from '@shared/playback';
+import { asTrackId, trackKey, type PlaybackTrack, orderedQueueTracks } from '@shared/catalog';
 import { notifyIdentityChange } from '@shared/session';
 import { authClientOver } from '@testing/fakeAuthClient';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
+import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
 
 const player = require('react-native-track-player').__player;
 
@@ -185,7 +185,7 @@ function bootHeadless(
   jest.isolateModules(() => {
     jest.requireActual('@shared/auth').installAuthClient(authClientOver({ getSession }));
     const session = jest.requireActual('@shared/session');
-    const playback = jest.requireActual('@shared/playback');
+    const playback = jest.requireActual('@testing/fakes/queue/playerQueueStore');
     const isolatedPlayer = jest.requireMock('react-native-track-player').__player;
     nativeWidget.hold(...bufferedAtBoot);
     jest

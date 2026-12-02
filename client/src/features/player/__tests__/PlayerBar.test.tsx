@@ -1,8 +1,8 @@
+import { useQueueStore, QueueProvider } from '@testing/fakes/queue/playerQueueStore';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
 import { asTrackId } from '@shared/catalog';
-import { useQueueStore } from '@shared/playback';
 import { PlaybackContext } from '@features/player/view/usePlayback';
 import type { PlaybackContextValue } from '@features/player/ports/ports';
 import { makeIdlePlayback } from '@testing/factories';
@@ -24,9 +24,11 @@ function idleFixture(): PlaybackContextValue {
 function renderBar(value: Partial<PlaybackContextValue>) {
   const merged = { ...idleFixture(), ...value };
   render(
-    <PlaybackContext.Provider value={merged}>
-      <PlayerBar />
-    </PlaybackContext.Provider>,
+    <QueueProvider store={useQueueStore}>
+      <PlaybackContext.Provider value={merged}>
+        <PlayerBar />
+      </PlaybackContext.Provider>
+    </QueueProvider>,
     { wrapper: navigation.wrapper },
   );
   return merged;

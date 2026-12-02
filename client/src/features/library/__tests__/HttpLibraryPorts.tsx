@@ -1,4 +1,6 @@
 import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
+import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
+import { TestQueueProvider } from '@testing/fakes/queue/testQueueStore';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import type { ReactElement, ReactNode } from 'react';
@@ -18,15 +20,18 @@ export function HttpLibraryPorts({
   return (
     <TestAcquisitionProvider>
       <PlaylistsProvider port={apiClientPlaylistsPort}>
-        <LibraryProvider
-          player={testLibraryPlayer()}
-          acquisition={acquisition}
-          playlists={libraryPlaylists}
-          offline={libraryPinned}
-          port={httpLibraryPort}
-        >
-          {children}
-        </LibraryProvider>
+        <TestQueueProvider>
+          <LibraryProvider
+            player={testLibraryPlayer()}
+            queue={testLibraryQueue()}
+            acquisition={acquisition}
+            playlists={libraryPlaylists}
+            offline={libraryPinned}
+            port={httpLibraryPort}
+          >
+            {children}
+          </LibraryProvider>
+        </TestQueueProvider>
       </PlaylistsProvider>
     </TestAcquisitionProvider>
   );

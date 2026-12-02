@@ -1,3 +1,4 @@
+import { playerQueue } from '@features/player/core/playerRuntime';
 import TrackPlayer, { type AddTrack } from 'react-native-track-player';
 
 import { warnPlayback } from '@features/player/core/errors';
@@ -30,8 +31,7 @@ import {
   markPresignedFrom,
   extendPresignWindow,
 } from '@features/player/core/presignWindow';
-import { orderedQueueTracks, useQueueStore } from '@shared/playback';
-import { trackKey, type PlaybackTrack } from '@shared/catalog';
+import { trackKey, type PlaybackTrack, orderedQueueTracks } from '@shared/catalog';
 
 export interface LoadNativeTrackOptions {
   autoplay?: boolean;
@@ -174,7 +174,7 @@ function isInsideNativeWindow(queuePosition: number): boolean {
 
 export async function appendNativeTrack(track: PlaybackTrack): Promise<void> {
   const token = currentLoadToken();
-  if (!isInsideNativeWindow(useQueueStore.getState().playOrder.length - 1)) return;
+  if (!isInsideNativeWindow(playerQueue().store.getState().playOrder.length - 1)) return;
   const native = await resolveNative(track);
   await withNativeQueue(async () => {
     if (!isStale(token)) await TrackPlayer.add(native);
@@ -188,7 +188,7 @@ export async function insertNativeTrackNext(track: PlaybackTrack, position: numb
     if (isStale(token)) return;
     const held = await TrackPlayer.getQueue();
     const rebuiltFromStore =
-      held.length >= useQueueStore.getState().playOrder.length &&
+      held.length >= playerQueue().store.getState().playOrder.length &&
       held[position]?.id === trackKey(track);
     if (rebuiltFromStore) return;
     fence();
@@ -200,7 +200,7 @@ let reconcileInFlight = false;
 
 async function reconcileUpcomingFromStore(): Promise<void> {
   if (reconcileInFlight) return;
-  const state = useQueueStore.getState();
+  const state = playerQueue().store.getState();
   const ordered = orderedQueueTracks(state);
   if (ordered.length === 0) return;
   reconcileInFlight = true;

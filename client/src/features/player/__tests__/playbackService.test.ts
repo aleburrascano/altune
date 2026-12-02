@@ -1,8 +1,8 @@
+import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
 import * as FileSystem from 'expo-file-system';
 import TrackPlayer, { Event, type RemoteDuckEvent } from 'react-native-track-player';
 
 import { asTrackId, type TrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
-import { useQueueStore } from '@shared/playback';
 import { notifyIdentityChange } from '@shared/session';
 
 import { redactPlaybackErrorMessage } from '@features/player/core/errors';

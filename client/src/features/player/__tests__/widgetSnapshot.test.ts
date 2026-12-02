@@ -4,10 +4,10 @@ import TrackPlayer, { Event, State } from 'react-native-track-player';
 import { createWidgetSnapshotPublisher } from '@features/player/adapters/native/widgetSnapshot';
 import { altuneWidgetBridge } from '@features/player/adapters/native/altuneWidgetBridge';
 import { asTrackId, type PlaybackTrack } from '@shared/catalog';
-import { useQueueStore } from '@shared/playback';
 import { notifyIdentityChange, runSignOutCleanups } from '@shared/session';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
+import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
 
 const startWidgetSnapshotPublisher = createWidgetSnapshotPublisher(altuneWidgetBridge);
 

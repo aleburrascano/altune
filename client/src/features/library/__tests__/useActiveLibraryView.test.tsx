@@ -1,4 +1,6 @@
 import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
+import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
+import { TestQueueProvider } from '@testing/fakes/queue/testQueueStore';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -140,15 +142,18 @@ function renderActive(
   render(
     <QueryClientProvider client={client}>
       <TestAcquisitionProvider>
-        <LibraryProvider
-          player={testLibraryPlayer()}
-          acquisition={testLibraryAcquisition}
-          playlists={libraryPlaylists}
-          offline={libraryPinned}
-          port={port}
-        >
-          <Library />
-        </LibraryProvider>
+        <TestQueueProvider>
+          <LibraryProvider
+            player={testLibraryPlayer()}
+            queue={testLibraryQueue()}
+            acquisition={testLibraryAcquisition}
+            playlists={libraryPlaylists}
+            offline={libraryPinned}
+            port={port}
+          >
+            <Library />
+          </LibraryProvider>
+        </TestQueueProvider>
       </TestAcquisitionProvider>
     </QueryClientProvider>,
   );
@@ -361,15 +366,18 @@ describe('useActiveLibraryView — playlist press', () => {
       return (
         <QueryClientProvider client={client}>
           <TestAcquisitionProvider>
-            <LibraryProvider
-              player={testLibraryPlayer()}
-              acquisition={testLibraryAcquisition}
-              playlists={libraryPlaylists}
-              offline={libraryPinned}
-              port={createMemoryLibraryPort()}
-            >
-              {children}
-            </LibraryProvider>
+            <TestQueueProvider>
+              <LibraryProvider
+                player={testLibraryPlayer()}
+                queue={testLibraryQueue()}
+                acquisition={testLibraryAcquisition}
+                playlists={libraryPlaylists}
+                offline={libraryPinned}
+                port={createMemoryLibraryPort()}
+              >
+                {children}
+              </LibraryProvider>
+            </TestQueueProvider>
           </TestAcquisitionProvider>
         </QueryClientProvider>
       );

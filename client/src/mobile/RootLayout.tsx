@@ -47,6 +47,7 @@ import {
   createPlayerStores,
   usePlayback,
   installArtworkPlaceholder,
+  installPlayerQueue,
   PlaybackProvider,
   SleepTimerBridge,
   startPlaybackService,
@@ -70,9 +71,11 @@ import {
 import { AppChrome } from '@/mobile/frame/AppChrome';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
 import { featurePlayers } from '@/mobile/wiring/featurePlayers';
+import { featureQueues } from '@/mobile/wiring/featureQueues';
 import { PlayerNavigationBridge } from '@/mobile/wiring/PlayerNavigationBridge';
 import { playerAudioReplacements } from '@/mobile/wiring/bridges/playerToAcquisition';
 import { playerPinnedAudio } from '@/mobile/wiring/bridges/playerToOffline';
+import { playerQueue } from '@/mobile/wiring/bridges/playerToQueue';
 import { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
 import { PlaybackShortcuts, SystemNavigationBar } from '@/mobile/frame/platformExtras';
 import { reportOtaLaunchFailures } from '@/mobile/otaLaunchReport';
@@ -121,6 +124,7 @@ function artworkPlaceholderUri(): string {
 }
 
 installArtworkPlaceholder(artworkPlaceholderUri);
+installPlayerQueue(playerQueue);
 startPlaybackService(
   playerStores,
   playerPinnedAudio(offline),
@@ -219,6 +223,7 @@ export default function RootLayout() {
             offline={offline}
             acquisition={acquisition}
             players={featurePlayers}
+            queues={featureQueues}
           >
             <TapFeedbackProvider feedback={tapFeedback}>
               <ThemeProvider>

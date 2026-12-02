@@ -1,9 +1,9 @@
+import { useQueueStore, useQueuePlayback } from '@testing/fakes/queue/playerQueueStore';
 import React from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 
 import { type ResolvedAudioUrl, ApiError } from '@shared/apiClient';
-import { asTrackId, type PlaybackTrack } from '@shared/catalog';
-import { useQueueStore, orderedQueueTracks, useQueuePlayback } from '@shared/playback';
+import { asTrackId, type PlaybackTrack, orderedQueueTracks } from '@shared/catalog';
 import { usePlayback } from '@features/player/view/usePlayback';
 import { runSignOutCleanups } from '@shared/session';
 

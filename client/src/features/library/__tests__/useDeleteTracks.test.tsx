@@ -1,4 +1,6 @@
 import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
+import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
+import { TestQueueProvider } from '@testing/fakes/queue/testQueueStore';
 import {
   testLibraryAcquisition,
   testAcquisition,
@@ -560,15 +562,18 @@ describe('useDeleteTracks', () => {
       return function Wrapper({ children }: { children: ReactNode }) {
         return (
           <QueryClientProvider client={queryClient}>
-            <LibraryProvider
-              player={testLibraryPlayer()}
-              acquisition={testLibraryAcquisition}
-              playlists={libraryPlaylists}
-              offline={libraryPinned}
-              port={port}
-            >
-              {children}
-            </LibraryProvider>
+            <TestQueueProvider>
+              <LibraryProvider
+                player={testLibraryPlayer()}
+                queue={testLibraryQueue()}
+                acquisition={testLibraryAcquisition}
+                playlists={libraryPlaylists}
+                offline={libraryPinned}
+                port={port}
+              >
+                {children}
+              </LibraryProvider>
+            </TestQueueProvider>
           </QueryClientProvider>
         );
       };
@@ -945,15 +950,18 @@ describe('useDeleteTrack', () => {
       return function Wrapper({ children }: { children: ReactNode }) {
         return (
           <QueryClientProvider client={queryClient}>
-            <LibraryProvider
-              player={testLibraryPlayer()}
-              acquisition={testLibraryAcquisition}
-              playlists={libraryPlaylists}
-              offline={libraryPinned}
-              port={port}
-            >
-              {children}
-            </LibraryProvider>
+            <TestQueueProvider>
+              <LibraryProvider
+                player={testLibraryPlayer()}
+                queue={testLibraryQueue()}
+                acquisition={testLibraryAcquisition}
+                playlists={libraryPlaylists}
+                offline={libraryPinned}
+                port={port}
+              >
+                {children}
+              </LibraryProvider>
+            </TestQueueProvider>
           </QueryClientProvider>
         );
       };

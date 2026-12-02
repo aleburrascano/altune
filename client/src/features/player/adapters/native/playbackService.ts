@@ -1,3 +1,4 @@
+import { playerQueue, playbackPort } from '@features/player/core/playerRuntime';
 import TrackPlayer, {
   Event,
   type PlaybackErrorEvent,
@@ -6,9 +7,13 @@ import TrackPlayer, {
 } from 'react-native-track-player';
 
 import { shouldRestartOnPrevious } from '@features/player/core/restartOnPrevious';
-import { orderedQueueTracks, useQueueStore } from '@shared/playback';
-import { parseTrackId, type TrackKey, trackKey, type PlaybackTrack } from '@shared/catalog';
-import { playbackPort } from '@features/player/core/playerRuntime';
+import {
+  parseTrackId,
+  type TrackKey,
+  trackKey,
+  type PlaybackTrack,
+  orderedQueueTracks,
+} from '@shared/catalog';
 import { primeSignedInUser } from '@shared/auth';
 import { hasSignedInUser } from '@shared/session';
 import {
@@ -57,7 +62,7 @@ import { warn } from '@shared/log';
 
 export async function resetPlaybackForSignOut(): Promise<void> {
   claimSessionReset();
-  useQueueStore.getState().clearQueue();
+  playerQueue().store.getState().clearQueue();
   clearPlaybackError();
   resetRecoveryBudget();
   resetPlayStartTiming();
@@ -97,12 +102,12 @@ function whenSignedIn<Args extends unknown[]>(handler: (...args: Args) => void) 
 }
 
 function queueTrackByKey(key: TrackKey): PlaybackTrack | null {
-  const s = useQueueStore.getState();
+  const s = playerQueue().store.getState();
   return orderedQueueTracks(s).find((t) => trackKey(t) === key) ?? null;
 }
 
 function currentQueueTrackKey(): TrackKey | null {
-  const current = useQueueStore.getState().currentTrack();
+  const current = playerQueue().store.getState().currentTrack();
   return current === null ? null : trackKey(current);
 }
 
@@ -114,7 +119,8 @@ function slidePresignWindow(index: number): Promise<void> {
 
 async function failedTrackAndKey(): Promise<[PlaybackTrack | null, TrackKey | null]> {
   const key = (await activeNativeTrackId()) ?? null;
-  const failed = key !== null ? queueTrackByKey(key) : useQueueStore.getState().currentTrack();
+  const failed =
+    key !== null ? queueTrackByKey(key) : playerQueue().store.getState().currentTrack();
   return [failed, key ?? (failed ? trackKey(failed) : null)];
 }
 
@@ -249,8 +255,8 @@ async function bootPlaybackService(
     if (typeof data.index !== 'number') return;
     if (!shouldApplyActiveIndex(data.index)) return;
     const key = typeof data.track?.id === 'string' ? data.track.id : undefined;
-    useQueueStore.getState().syncCurrentIndex(data.index, key);
-    const idx = useQueueStore.getState().currentIndex;
+    playerQueue().store.getState().syncCurrentIndex(data.index, key);
+    const idx = playerQueue().store.getState().currentIndex;
     void prefetchNext(idx);
     void slidePresignWindow(idx);
   });

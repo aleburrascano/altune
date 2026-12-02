@@ -2,11 +2,12 @@ import type { ContractError, Result } from '@shared/failure';
 import type {
   PlaybackState,
   PlaybackTrack,
+  QueueStore,
   QueueTransport,
+  RepeatMode,
   TrackId,
   TrackResponse,
 } from '@shared/catalog';
-import type { QueueStore, RepeatMode } from '@shared/playback';
 
 import type { PlayerPhase } from '@features/player/core/derivePlaybackState';
 import type { Lyrics, LyricsQuery, ResolvedAudio } from '@features/player/core/media';
@@ -47,6 +48,28 @@ export interface PlaybackControls extends QueueTransport {
 }
 
 export type PlaybackContextValue = PlaybackState & PlaybackControls;
+
+export interface QueueStoreAccess {
+  <T>(selector: (state: QueueStore) => T): T;
+  getState(): QueueStore;
+  subscribe(listener: () => void): () => void;
+}
+
+export interface PlayerQueueControls {
+  skipToIndex: (index: number) => void;
+  removeFromQueue: (index: number) => void;
+  moveQueueItem: (fromIndex: number, toIndex: number) => void;
+  clearUpcoming: () => void;
+  skipToNext: () => void;
+  skipToPrevious: () => void;
+  toggleShuffle: () => void;
+  cycleRepeatMode: () => void;
+}
+
+export interface PlayerQueue {
+  store: QueueStoreAccess;
+  useQueuePlayback(transport: PlaybackControls): PlayerQueueControls;
+}
 
 export interface NativePlaybackActions {
   controls: PlaybackControls;

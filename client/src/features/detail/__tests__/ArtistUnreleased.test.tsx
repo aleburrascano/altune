@@ -1,4 +1,6 @@
 import { testDetailPlayer } from '@testing/fakes/player/testPlayers';
+import { testDetailQueue } from '@testing/fakes/queue/testQueues';
+import { TestQueueProvider } from '@testing/fakes/queue/testQueueStore';
 import { testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { Linking } from 'react-native';
 import { MotionPreferenceProvider } from '@shared/ui';
@@ -81,16 +83,19 @@ function renderSectionFor(artist: DiscoveryResult) {
   return render(
     <Base>
       <MotionPreferenceProvider preference={fixedMotion(true)}>
-        <DetailProvider
-          player={testDetailPlayer(PLAYBACK)}
-          acquisition={testDetailAcquisition}
-          playlistSheet={detailPlaylistSheet}
-          port={httpDetailPort}
-        >
-          <DetailNavigatorProvider navigator={navigator}>
-            <ArtistUnreleased artist={artist} detailRoute="/discover/detail" />
-          </DetailNavigatorProvider>
-        </DetailProvider>
+        <TestQueueProvider>
+          <DetailProvider
+            player={testDetailPlayer(PLAYBACK)}
+            queue={testDetailQueue(PLAYBACK)}
+            acquisition={testDetailAcquisition}
+            playlistSheet={detailPlaylistSheet}
+            port={httpDetailPort}
+          >
+            <DetailNavigatorProvider navigator={navigator}>
+              <ArtistUnreleased artist={artist} detailRoute="/discover/detail" />
+            </DetailNavigatorProvider>
+          </DetailProvider>
+        </TestQueueProvider>
       </MotionPreferenceProvider>
     </Base>,
   );

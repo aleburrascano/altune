@@ -1,10 +1,16 @@
-import { asTrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
+import {
+  asTrackId,
+  identityOrder,
+  trackKey,
+  type PlaybackTrack,
+  type QueueState,
+  type RepeatMode,
+} from '@shared/catalog';
 import {
   currentAfterMove,
   currentAfterRemoval,
   freshQueue,
   movedOrder,
-  identityOrder,
   isPositionIn,
   listOrderAfter,
   reorderTail,
@@ -12,9 +18,7 @@ import {
   withAppended,
   withoutTrack,
   withWholeQueueShuffled,
-  type QueueState,
-  type RepeatMode,
-} from '@shared/playback/core/queueOrder';
+} from '@features/queue/core/queueOrder';
 import { expectType, type IsAssignable, type Not } from '@testing/typeAssertions';
 
 function track(id: string): PlaybackTrack {

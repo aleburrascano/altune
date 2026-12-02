@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { asTrackId, type PlaybackTrack } from '@shared/catalog';
-import { useQueuePlaybackOn } from '@shared/playback/view/useQueuePlayback';
-import { createQueueStore } from '@shared/playback/core/queueStore';
+import { useQueuePlaybackOn } from '@features/queue/view/useQueuePlayback';
+import { createQueueStore } from '@features/queue/core/queueStore';
 import { makeIdlePlayback } from '@testing/factories';
 
 type PlaybackContextValue = ReturnType<typeof makeIdlePlayback>;

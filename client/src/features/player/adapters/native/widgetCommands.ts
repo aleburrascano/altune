@@ -1,3 +1,4 @@
+import { playerQueue } from '@features/player/core/playerRuntime';
 import TrackPlayer, { RepeatMode, State } from 'react-native-track-player';
 
 import {
@@ -10,8 +11,7 @@ import { withNativeQueue } from '@features/player/adapters/native/nativeQueueLoc
 import { reorderUpcomingNative } from '@features/player/adapters/native/rebuildNativeTail';
 import { reportingQueueFailure } from '@features/player/adapters/native/queueFailureReport';
 import { primeSignedInUser } from '@shared/auth';
-import { type RepeatMode as QueueRepeatMode, useQueueStore } from '@shared/playback';
-import { trackKey, type TrackKey } from '@shared/catalog';
+import { trackKey, type TrackKey, type RepeatMode as QueueRepeatMode } from '@shared/catalog';
 import { hasSignedInUser } from '@shared/session';
 
 const NATIVE_REPEAT: Record<QueueRepeatMode, RepeatMode> = {
@@ -65,7 +65,7 @@ async function isSignedIn(): Promise<boolean> {
 }
 
 function currentQueueTrackKey(): TrackKey | null {
-  const current = useQueueStore.getState().currentTrack();
+  const current = playerQueue().store.getState().currentTrack();
   return current === null ? null : trackKey(current);
 }
 
@@ -80,10 +80,10 @@ function skipToNext(): Promise<void> {
 }
 
 function shuffleUpcoming(): Promise<void> {
-  return reorderUpcomingNative(useQueueStore.getState().toggleShuffle());
+  return reorderUpcomingNative(playerQueue().store.getState().toggleShuffle());
 }
 
 async function cycleRepeat(): Promise<void> {
-  useQueueStore.getState().cycleRepeatMode();
-  await TrackPlayer.setRepeatMode(NATIVE_REPEAT[useQueueStore.getState().repeatMode]);
+  playerQueue().store.getState().cycleRepeatMode();
+  await TrackPlayer.setRepeatMode(NATIVE_REPEAT[playerQueue().store.getState().repeatMode]);
 }

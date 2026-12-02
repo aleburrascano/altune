@@ -1,4 +1,5 @@
 import { testPlayers } from '@testing/fakes/player/testPlayers';
+import { testQueues } from '@testing/fakes/queue/testQueues';
 import { TestPlaybackProvider } from '@testing/fakes/player/TestPlaybackProvider';
 import {
   type usePlayback as usePlaybackHook,
@@ -92,6 +93,7 @@ function wrapper({ children }: { children: ReactNode }) {
         offline={testOffline}
         acquisition={testAcquisition}
         players={testPlayers(PLAYING)}
+        queues={testQueues(PLAYING)}
       >
         <TestPlaybackProvider value={PLAYING}>{children}</TestPlaybackProvider>
       </FeaturePorts>
@@ -107,6 +109,7 @@ function idleWrapper({ children }: { children: ReactNode }) {
         offline={testOffline}
         acquisition={testAcquisition}
         players={testPlayers(IDLE)}
+        queues={testQueues(IDLE)}
       >
         <TestPlaybackProvider value={IDLE}>{children}</TestPlaybackProvider>
       </FeaturePorts>
@@ -324,7 +327,7 @@ describe('app chrome: the player bar reflects the live queue', () => {
   it('offers a next-track control once a second track is queued', async () => {
     setPlatformOS('web');
     setWindowWidth(1440);
-    const { useQueueStore } = require('@shared/playback');
+    const { useQueueStore } = require('@features/queue');
     useQueueStore.getState().loadQueue(
       [
         {
@@ -450,6 +453,7 @@ describe('app chrome: the web keyboard shortcuts bridge mounts once at the root'
             offline={testOffline}
             acquisition={testAcquisition}
             players={testPlayers(playback)}
+            queues={testQueues(playback)}
           >
             <TestPlaybackProvider value={playback}>{children}</TestPlaybackProvider>
           </FeaturePorts>

@@ -12,6 +12,7 @@ import { testOffline } from '@testing/fakes/offline/testOffline';
 import { noEventEffects } from '@testing/fakes/events/noEventEffects';
 import { eventEffects } from '@/mobile/wiring/bridges/eventsToOffline';
 import { testPlayers } from '@testing/fakes/player/testPlayers';
+import { testQueues } from '@testing/fakes/queue/testQueues';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
 import { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
 import { SettingsScreen } from '@features/settings';
@@ -116,6 +117,7 @@ describe('mh09: the settings screen omits the offline downloads card on web', ()
             offline: testOffline,
             acquisition: testAcquisition,
             players: testPlayers(),
+            queues: testQueues(),
           },
           React.createElement(SettingsScreen, { retryOptions: transientRetryOptions }),
         ),

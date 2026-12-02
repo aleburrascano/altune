@@ -1,4 +1,5 @@
-import type { TrackId, TrackResponse, QueuePlaybackControls } from '@shared/catalog';
+import type { LibraryQueueControls } from '@features/library/core/queueTypes';
+import type { TrackId, TrackResponse } from '@shared/catalog';
 import { countLabel, confirmDestructive, showFailureAlert } from '@shared/ui';
 import { useDeleteTrack, useDeleteTracks } from '@features/library/view/useDeleteTracks';
 import type { useLibraryNavigation } from '@features/library/view/useLibraryNavigation';
@@ -9,7 +10,7 @@ import {
 } from '@features/library/view/useTrackSelection';
 
 type Deps = {
-  queue: QueuePlaybackControls;
+  queue: LibraryQueueControls;
   navigation: ReturnType<typeof useLibraryNavigation>;
   pl: PlaylistActionsState;
 };
