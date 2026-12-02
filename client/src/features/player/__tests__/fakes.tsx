@@ -53,7 +53,7 @@ const silentNavigation: PlayerNavigation = {
   close: () => undefined,
 };
 
-export const TEST_ARTWORK_PLACEHOLDER = 'file:///artwork-placeholder.png';
+const TEST_ARTWORK_PLACEHOLDER = 'file:///artwork-placeholder.png';
 
 export function createTestSession(
   port: PlaybackPort = createMemoryPlaybackPort(),

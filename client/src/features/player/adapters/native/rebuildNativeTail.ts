@@ -183,10 +183,24 @@ async function applyTailLocked(
 ): Promise<boolean> {
   if (token.isStale()) return false;
   const keyNow = await activeNativeTrackId();
-  if (token.isStale()) return false;
+  return token.isStale() ? false : applyTailOver(queue, { inputs, keyNow }, token, fence);
+}
+
+interface TailOver {
+  inputs: TailInputs;
+  keyNow: string | undefined;
+}
+
+async function applyTailOver(
+  queue: QueueStoreAccess,
+  { inputs, keyNow }: TailOver,
+  token: LoadToken,
+  fence: Fence,
+): Promise<boolean> {
   await trimHistoryToStore(queue, keyNow, fence);
-  if (token.isStale()) return false;
-  return replaceUpcomingOrRestore(windowFor(queue, inputs, keyNow), token, fence);
+  return token.isStale()
+    ? false
+    : replaceUpcomingOrRestore(windowFor(queue, inputs, keyNow), token, fence);
 }
 
 export async function rebuildNativeTail(
