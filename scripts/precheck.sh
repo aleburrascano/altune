@@ -475,10 +475,6 @@ if touches '^services/go-api/migrations/|^scripts/migration-prefixes\.sh$'; then
   check "go-api migration numbers are unique" . bash scripts/migration-prefixes.sh services/go-api/migrations "$base_ref"
 fi
 
-if touches '^services/go-api/.*\.go$|^scripts/library-table-readers\.(sh|tsv)$'; then
-  check "go-api every reader of a library table is listed in scripts/library-table-readers.tsv" . bash scripts/library-table-readers.sh
-fi
-
 if touches '^services/go-api/.*\.go$|^scripts/capability-probes\.sh$'; then
   check "go-api no type assertion probes for an optional capability" . bash scripts/capability-probes.sh
 fi

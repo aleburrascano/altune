@@ -167,6 +167,31 @@ func isGroup(dir string) bool {
 
 var tableDDL = regexp.MustCompile(`(?i)\b(CREATE|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?(?:[a-z_]+\.)?"?([a-z_][a-z0-9_]*)"?`)
 
+var tableRename = regexp.MustCompile(`(?i)\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?:[a-z_]+\.)?"?([a-z_][a-z0-9_]*)"?\s+RENAME\s+TO\s+"?([a-z_][a-z0-9_]*)"?`)
+
+type tableChange struct {
+	pos  int
+	from string
+	to   string
+}
+
+func tableChanges(body string) []tableChange {
+	var changes []tableChange
+	for _, m := range tableDDL.FindAllStringSubmatchIndex(body, -1) {
+		name := strings.ToLower(body[m[4]:m[5]])
+		if strings.EqualFold(body[m[2]:m[3]], "DROP") {
+			changes = append(changes, tableChange{pos: m[0], from: name})
+		} else {
+			changes = append(changes, tableChange{pos: m[0], to: name})
+		}
+	}
+	for _, m := range tableRename.FindAllStringSubmatchIndex(body, -1) {
+		changes = append(changes, tableChange{pos: m[0], from: strings.ToLower(body[m[2]:m[3]]), to: strings.ToLower(body[m[4]:m[5]])})
+	}
+	sort.Slice(changes, func(i, j int) bool { return changes[i].pos < changes[j].pos })
+	return changes
+}
+
 func (l *linter) loadTables() error {
 	files, err := filepath.Glob(filepath.Join(l.root, "migrations", "*.sql"))
 	if err != nil {
@@ -177,12 +202,12 @@ func (l *linter) loadTables() error {
 		if err != nil {
 			return fmt.Errorf("read file: %w", err)
 		}
-		for _, m := range tableDDL.FindAllStringSubmatch(string(body), -1) {
-			name := strings.ToLower(m[2])
-			if strings.EqualFold(m[1], "DROP") {
-				delete(l.tables, name)
-			} else {
-				l.tables[name] = true
+		for _, c := range tableChanges(string(body)) {
+			if c.from != "" {
+				delete(l.tables, c.from)
+			}
+			if c.to != "" {
+				l.tables[c.to] = true
 			}
 		}
 	}

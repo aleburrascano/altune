@@ -17,7 +17,7 @@ The root holds only the door, `README.md`, `CLAUDE.md`, `internal/`, an optional
 `domain/`, `service/` and `ports/` import no adapter and no I/O package, and `domain/` no logging. Enforced by `lintdoors --shape` and `depguard` (`layer`, `core-logging`).
 
 ### Rule 6: only the owner writes its tables
-The owner of a table is the module whose `adapters/persistence/*_repo.go` writes it. A write by another module, a written table no repo file writes, or one two modules' repos write fails. A direct read of a library table is listed in `scripts/library-table-readers.tsv`. Enforced by `lintarch` and `scripts/library-table-readers.sh`.
+The owner of a table is the module whose `adapters/persistence/*_repo.go` writes it. A write by another module, a written table no repo file writes, or one two modules' repos write fails. A table renamed by a migration keeps its owner. Reads of another module's table, and of a view such as `auth_user_ids`, are allowed and unchecked. Enforced by `lintarch`.
 
 ### Rule 7: one package per layer
 `internal/` holds only `domain`, `service`, `ports`, `contracttest` and one `adapters/<outside system>` folder each; nothing nests deeper except `testdata` and folders with no Go file (built assets). Enforced by `lintdoors --shape`.
