@@ -82,8 +82,8 @@ func NewRedisNameKeyedCache[T any](client *goredis.Client, posPrefix, negPrefix 
 func NewRedisDeezerEnrichmentCache(client *goredis.Client, opts ...Option) *RedisNameKeyedCache[domain.DeezerEnrichment] {
 	return &RedisNameKeyedCache[domain.DeezerEnrichment]{
 		redisJSON: newRedisJSON(client, opts),
-		posPrefix: "discovery:dzenrich:v2:",
-		negPrefix: "discovery:dzenrich:neg:v2:",
+		posPrefix: "discovery:dzenrich:v3:",
+		negPrefix: "discovery:dzenrich:neg:v3:",
 		posTTL:    nameKeyedPositiveTTL,
 		negTTL:    nameKeyedNegativeTTL,
 		empty:     domain.EmptyDeezerEnrichment,

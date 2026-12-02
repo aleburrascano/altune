@@ -1034,7 +1034,7 @@ func sourced(kind domain.ResultKind, title, credit string, provider domain.Provi
 		kind,
 		title,
 		memory.WithSubtitle(credit),
-		memory.WithSources([]domain.ProviderLink{{Provider: provider, ExternalID: id}}),
+		memory.WithSources([]domain.ProviderLink{{Provider: provider, ExternalID: domain.ProviderExternalID(id)}}),
 	)
 }
 

@@ -66,6 +66,10 @@ export function parseArray<T>(
   return asArray(value, at).map((item, i) => parseItem(item, `${at}[${i}]`));
 }
 
+export function conformsTo<Wire>(): <T extends Wire>(value: T) => T {
+  return (value) => value;
+}
+
 export function parseListEnvelope<T>(
   r: Record<string, unknown>,
   at: string,

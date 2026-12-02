@@ -277,7 +277,7 @@ func TestGetArtistContentService_GetAlbums_OrderingAndYear(t *testing.T) {
 		return memory.NewResult(
 			domain.ResultKindAlbum,
 			title,
-			memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: extID}}),
+			memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(extID)}}),
 			memory.WithReleaseDate(releaseDate),
 		)
 	}

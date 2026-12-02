@@ -1,6 +1,7 @@
 package persistence_test
 
 import (
+	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/adapters/persistence"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
@@ -122,7 +123,7 @@ func seedEveryDiscoveryTableFor(t *testing.T, pool *pgxpool.Pool, owner ids.User
 		UserId:     owner,
 		Type:       domain.InteractionTypeSearchPerformed,
 		QueryNorm:  seededQuery,
-		Payload:    map[string]any{},
+		Payload:    memory.Payload(map[string]any{}),
 	}); err != nil {
 		t.Fatalf("seed event: %v", err)
 	}

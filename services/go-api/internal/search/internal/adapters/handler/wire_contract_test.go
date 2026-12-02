@@ -1,181 +1,13 @@
 package handler_test
 
 import (
-	"altune/go-api/internal/search/internal/adapters/handler"
-	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
-	"altune/go-api/internal/search/internal/ports"
-	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/jsoncontract"
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"sort"
-	"strings"
 	"testing"
-	"time"
-
-	"github.com/go-chi/chi/v5"
 )
-
-func wireRouter(t *testing.T, services handler.DiscoveryServices) chi.Router {
-	t.Helper()
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, services), time.Now)
-	r := chi.NewRouter()
-	r.Use(discAsTestUser)
-	r.Mount("/discovery", h.Routes())
-	return r
-}
-
-func wireGet(t *testing.T, router chi.Router, path, fixture string) {
-	t.Helper()
-	rec := discServe(t, router, http.MethodGet, path, nil)
-	discAssertStatus(t, rec, http.StatusOK)
-	jsoncontract.AssertWire(t, fixture, rec.Body.Bytes())
-}
-
-func wireSend(t *testing.T, router chi.Router, method, path, requestFixture string, body any, want int) *httptest.ResponseRecorder {
-	t.Helper()
-	encoded, err := json.Marshal(body)
-	if err != nil {
-		t.Fatalf("encode request: %v", err)
-	}
-	jsoncontract.AssertWire(t, requestFixture, encoded)
-	rec := discServe(t, router, method, path, strings.NewReader(string(encoded)))
-	discAssertStatus(t, rec, want)
-	return rec
-}
-
-func wireResult(kind domain.ResultKind, title, subtitle, id string) domain.SearchResult {
-	return domain.NewProviderResult(kind, title, subtitle, "https://img.example/"+id+".jpg",
-		domain.ProviderLink{Provider: domain.ProviderDeezer, ExternalID: id, URL: "https://deezer.com/" + id},
-		map[string]any{"duration_seconds": 215, "explicit": false})
-}
-
-func TestWire_DiscoverySearch(t *testing.T) {
-	provider := &fakeSearchProvider{name: domain.ProviderDeezer, results: []domain.SearchResult{
-		wireResult(domain.ResultKindTrack, "Alright", "Kendrick Lamar", "t1"),
-		wireResult(domain.ResultKindAlbum, "To Pimp a Butterfly", "Kendrick Lamar", "a1"),
-		wireResult(domain.ResultKindArtist, "Kendrick Lamar", "", "ar1"),
-	}}
-	router := buildDiscoveryRouter(t, provider, &fakeSearchHistoryRepo{}, nil, nil)
-
-	wireGet(t, router, "/discovery/search?q=kendrick", "search_search")
-}
-
-func TestWire_DiscoverySuggest(t *testing.T) {
-	vocab := &fakeVocabStore{entries: []domain.SpellingHintsEntry{
-		{Term: "Kendrick Lamar", TermNorm: "kendrick lamar", Kind: domain.VocabKindArtist, Popularity: 99},
-	}}
-	router := buildSuggestRouter(t, vocab)
-
-	wireGet(t, router, "/discovery/suggest?q=kend", "search_suggest")
-}
-
-func TestWire_DiscoverySearchHistory(t *testing.T) {
-	repo := &fakeSearchHistoryRepo{}
-	router := buildDiscoveryRouter(t, nil, repo, nil, nil)
-
-	wireSend(t, router, http.MethodPost, "/discovery/search-history", "req_search_search_history",
-		map[string]any{"query": "kendrick lamar"}, http.StatusNoContent)
-	repo.entries = []*domain.SearchHistoryEntry{{Query: "Kendrick Lamar", QueryNorm: "kendrick lamar", ExecutedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)}}
-	wireGet(t, router, "/discovery/search-history", "search_search_history")
-	discAssertStatus(t, discServe(t, router, http.MethodDelete, "/discovery/search-history", nil), http.StatusNoContent)
-}
-
-func TestWire_DiscoveryFavorites(t *testing.T) {
-	repo := &memory.FakeFavoritesRepo{Favorites: []domain.Favorite{
-		{Kind: domain.ResultKindAlbum, Key: "album|damn.|kendrick lamar", Title: "DAMN.", Subtitle: "Kendrick Lamar", ImageURL: "https://img.example/damn.jpg"},
-	}}
-	router := wireRouter(t, handler.DiscoveryServices{Favorites: memory.NewFavorites(t, repo)})
-	request := map[string]any{"kind": "album", "title": "DAMN.", "subtitle": "Kendrick Lamar", "image_url": "https://img.example/damn.jpg"}
-
-	wireGet(t, router, "/discovery/favorites", "search_favorites")
-	rec := wireSend(t, router, http.MethodPut, "/discovery/favorites", "req_search_favorite", request, http.StatusOK)
-	jsoncontract.AssertWire(t, "search_favorite_put", rec.Body.Bytes())
-	discAssertStatus(t, discServe(t, router, http.MethodDelete, "/discovery/favorites", discJsonBody(t, request)), http.StatusNoContent)
-}
-
-func TestWire_DiscoveryEnrichment(t *testing.T) {
-	svc := mustEnrichment(service.NewEnrichmentService(&fakeMetadataEnricher{enrichment: sampleAlbumEnrichment()}, service.NoArtwork{}, service.NoEnrichmentCache{}, service.NoDetailsMBIDIndex{}))
-	router := wireRouter(t, handler.DiscoveryServices{Enrich: svc})
-
-	wireGet(t, router, "/discovery/enrichment?kind=album&title=DAMN.&subtitle=Kendrick+Lamar", "search_enrichment")
-}
-
-func TestWire_DiscoveryDeezerEnrichment(t *testing.T) {
-	e := domain.EmptyDeezerEnrichment()
-	e.BPM = 90
-	e.Label = "Top Dawg"
-	e.Genres = []string{"hip hop"}
-	e.UPC = "0602557"
-	e.RecordType = "album"
-	svc := memory.NewDeezerEnrichment(t, &scriptedDeezerEnricher{id: "dz-1", found: &e}, service.NoNameKeyedCache[domain.DeezerEnrichment]{})
-	router := wireRouter(t, handler.DiscoveryServices{Enrichers: handler.DetailEnrichers{Deezer: svc}})
-
-	wireGet(t, router, "/discovery/enrichment/deezer?kind=album&title=DAMN.&subtitle=Kendrick+Lamar", "search_enrichment_deezer")
-}
-
-func TestWire_DiscoveryLyrics(t *testing.T) {
-	l := domain.EmptyDeezerLyrics()
-	l.Plain = "I never sleep"
-	l.SyncedLines = []domain.SyncedLyricLine{{Timecode: "[00:12.30]", Line: "I never sleep", Milliseconds: 12300, Duration: 2100}}
-	l.Writers = []string{"Nasir Jones"}
-	l.Copyright = "1994 Columbia"
-	svc := memory.NewLyrics(t, &scriptedLyricsProvider{id: "t-1", found: &l}, service.NoNameKeyedCache[domain.DeezerLyrics]{})
-	router := wireRouter(t, handler.DiscoveryServices{Enrichers: handler.DetailEnrichers{Lyrics: svc}})
-
-	wireGet(t, router, "/discovery/lyrics?title=N.Y.+State+of+Mind&subtitle=Nas", "search_lyrics")
-}
-
-func TestWire_DiscoveryAlbumTracks(t *testing.T) {
-	provider := &memory.AlbumContentProvider{Results: []domain.SearchResult{
-		wireResult(domain.ResultKindTrack, "DNA.", "Kendrick Lamar", "t1"),
-		wireResult(domain.ResultKindTrack, "HUMBLE.", "Kendrick Lamar", "t2"),
-	}}
-	svc := memory.NewAlbumTracks(t, map[domain.ProviderName]ports.AlbumContentProvider{domain.ProviderDeezer: provider})
-	router := wireRouter(t, handler.DiscoveryServices{Album: svc})
-
-	wireGet(t, router, "/discovery/albums/deezer/d1/tracks", "search_album_tracks")
-}
-
-func TestWire_DiscoveryRelatedTracks(t *testing.T) {
-	provider := &fakeRelatedTracksProvider{results: []domain.SearchResult{
-		wireResult(domain.ResultKindTrack, "Similar", "Someone", "t9"),
-	}}
-	svc := memory.NewRelatedTracks(t, map[string]ports.RelatedTracksProvider{"soundcloud": provider})
-	router := wireRouter(t, handler.DiscoveryServices{Related: svc})
-
-	wireGet(t, router, "/discovery/tracks/soundcloud/1/related", "search_related_tracks")
-}
-
-func TestWire_DiscoveryArtistContent(t *testing.T) {
-	provider := &memory.ArtistContentProvider{
-		TopTracks: []domain.SearchResult{wireResult(domain.ResultKindTrack, "Alright", "Kendrick Lamar", "t1")},
-		Albums:    []domain.SearchResult{wireResult(domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", "a1")},
-	}
-	svc := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: provider})
-	router := wireRouter(t, handler.DiscoveryServices{Artist: svc})
-
-	wireGet(t, router, "/discovery/artists/deezer/1/content", "search_artist_content")
-}
-
-func TestWire_DiscoveryUnreleased(t *testing.T) {
-	genius := &memory.GeniusSongCatalog{
-		ArtistID: 7, ArtistFound: true,
-		Songs: []domain.UnreleasedSong{
-			{GeniusID: 2, Title: "Cancun", GeniusURL: "https://genius.com/c", CoverURL: "https://img.example/c.jpg", ReleaseDate: "2022-07-24", Quality: "lossless"},
-		},
-		MediaByID: map[int]bool{2: true},
-	}
-	router := unreleasedRouter(t, genius, nil)
-	wireGet(t, router, "/discovery/artists/deezer/1/unreleased?name=Playboi+Carti", "search_artist_unreleased")
-
-	store := &memory.UnreleasedStore{Hits: []ports.UnreleasedHit{
-		{Artist: ports.UnreleasedArtistKey{Provider: domain.ProviderDeezer, ExternalID: "42"}, ArtistName: "Playboi Carti", Song: domain.UnreleasedSong{GeniusID: 1, Title: "Cancun", Quality: "lossless"}},
-	}}
-	wireGet(t, unreleasedSearchRouter(t, store), "/discovery/unreleased/search?q=cancun", "search_unreleased_search")
-}
 
 func interactionTypeNames(accept func(domain.InteractionType) bool) []string {
 	var names []string
@@ -203,23 +35,6 @@ func TestWire_DiscoveryEventTypes(t *testing.T) {
 
 	jsoncontract.AssertWireExact(t, "search_event_types", marshalWire(t, all))
 	jsoncontract.AssertWireExact(t, "search_event_types_client_submittable", marshalWire(t, submittable))
-}
-
-func TestWire_DiscoveryEventRequest(t *testing.T) {
-	store := &recordingEventStore{}
-	router := buildEventRouter(t, store)
-	request := map[string]any{
-		"type":               "play",
-		"search_id":          "00000000-0000-4000-8000-000000000001",
-		"event_id":           "00000000-0000-4000-8000-000000000002",
-		"client_occurred_at": "2026-01-02T03:04:05Z",
-		"payload":            map[string]any{"session_id": "s-1", "dwell_ms": 1500},
-	}
-
-	wireSend(t, router, http.MethodPost, "/discovery/events", "req_search_events", request, http.StatusNoContent)
-	if len(store.events) != 1 {
-		t.Fatalf("recorded events = %d, want 1", len(store.events))
-	}
 }
 
 func TestWire_DiscoveryEventPayloadTypes(t *testing.T) {

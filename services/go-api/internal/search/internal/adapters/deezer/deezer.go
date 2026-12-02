@@ -111,7 +111,7 @@ func preferURL(hi, lo string) string {
 
 func mapDeezerResult(item deezerItem, kind domain.ResultKind) domain.SearchResult {
 	var title, subtitle, imageURL string
-	extras := make(map[string]any)
+	var extras domain.Extras
 
 	switch kind {
 	case domain.ResultKindTrack:
@@ -121,20 +121,16 @@ func mapDeezerResult(item deezerItem, kind domain.ResultKind) domain.SearchResul
 		}
 		if item.Album != nil {
 			imageURL = preferURL(item.Album.CoverXL, item.Album.CoverBig)
-			extras[domain.ExtraAlbum] = item.Album.Title
+			extras.Album = item.Album.Title
 		}
-		if item.Preview != "" {
-			extras[domain.ExtraPreviewURL] = item.Preview
-		}
+		extras.PreviewURL = item.Preview
 	case domain.ResultKindAlbum:
 		title = item.Title
 		if item.Artist != nil {
 			subtitle = item.Artist.Name
 		}
 		imageURL = preferURL(item.CoverXL, item.CoverBig)
-		if item.GenreID > 0 {
-			extras["genre_id"] = item.GenreID
-		}
+		extras.GenreID = domain.DeezerGenreID(max(item.GenreID, 0))
 	case domain.ResultKindArtist:
 		title = item.Name
 		imageURL = preferURL(item.PictureXL, item.PictureBig)
@@ -142,7 +138,7 @@ func mapDeezerResult(item deezerItem, kind domain.ResultKind) domain.SearchResul
 	}
 
 	r := domain.NewProviderResult(kind, title, subtitle, imageURL,
-		domain.ProviderLink{Provider: domain.ProviderDeezer, ExternalID: fmt.Sprintf("%d", item.ID), URL: item.Link},
+		domain.ProviderLink{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(fmt.Sprintf("%d", item.ID)), URL: item.Link},
 		extras)
 	if kind == domain.ResultKindTrack {
 		r.ISRC = domain.ValidISRC(item.ISRC)
@@ -150,7 +146,7 @@ func mapDeezerResult(item deezerItem, kind domain.ResultKind) domain.SearchResul
 		r.ProviderRank = item.Rank
 		if item.Album != nil {
 			r.Album = item.Album.Title
-			r.DeezerAlbumID = fmt.Sprintf("%d", item.Album.ID)
+			r.DeezerAlbumID = domain.DeezerAlbumID(fmt.Sprintf("%d", item.Album.ID))
 		}
 		r.Duration = item.Duration
 	}
@@ -182,7 +178,7 @@ var deezerContributorRoles = map[string]domain.ContributorRole{
 
 type contributorList struct {
 	entries []domain.Contributor
-	byID    map[string]int
+	byID    map[domain.ProviderExternalID]int
 }
 
 func (l *contributorList) add(c domain.Contributor) {
@@ -197,16 +193,16 @@ func (l *contributorList) add(c domain.Contributor) {
 }
 
 func deezerContributors(item deezerItem) []domain.Contributor {
-	list := contributorList{byID: map[string]int{}}
+	list := contributorList{byID: map[domain.ProviderExternalID]int{}}
 	for _, c := range item.Contributors {
 		role, known := deezerContributorRoles[strings.ToLower(strings.TrimSpace(c.Role))]
 		name := strings.TrimSpace(c.Name)
 		if known && c.ID != 0 && name != "" {
-			list.add(domain.Contributor{ProviderID: strconv.FormatInt(c.ID, 10), Name: name, Role: role})
+			list.add(domain.Contributor{ProviderID: domain.ProviderExternalID(strconv.FormatInt(c.ID, 10)), Name: name, Role: role})
 		}
 	}
 	if len(list.entries) == 0 && item.Artist != nil && item.Artist.ID != 0 && strings.TrimSpace(item.Artist.Name) != "" {
-		list.add(domain.Contributor{ProviderID: strconv.FormatInt(item.Artist.ID, 10), Name: strings.TrimSpace(item.Artist.Name), Role: domain.ContributorMain})
+		list.add(domain.Contributor{ProviderID: domain.ProviderExternalID(strconv.FormatInt(item.Artist.ID, 10)), Name: strings.TrimSpace(item.Artist.Name), Role: domain.ContributorMain})
 	}
 	return list.entries
 }

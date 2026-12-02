@@ -33,18 +33,23 @@ func (t *SearchTelemetry) emit(parentCtx context.Context, run searchRun, page fi
 	if err := ids.GuardNotSystem(run.userId); err != nil {
 		return
 	}
-	payload := searchPerformedPayload(page.shown, shownSignatures(page.fullSlate, page.related))
+	fields := searchPerformedPayload(page.shown, shownSignatures(page.fullSlate, page.related))
 	if page.explored {
-		payload["exploration"] = true
-		payload["exploration_rate"] = explorationRate
+		fields.Exploration = true
+		fields.ExplorationRate = &explorationRate
 	}
-	page.timing.addTo(payload)
+	page.timing.addTo(&fields)
+	payload, err := fields.payload()
+	if err != nil {
+		slog.WarnContext(parentCtx, "search.v2.telemetry_payload_failed", logging.KeyError, err)
+		return
+	}
 	event := domain.InteractionEvent{
 		OccurredAt: run.startedAt,
 		UserId:     run.userId,
 		Type:       domain.InteractionTypeSearchPerformed,
 		QueryNorm:  run.queryNorm,
-		SearchId:   run.searchId,
+		SearchId:   domain.SearchID(run.searchId),
 		Payload:    payload,
 	}
 	t.bg.LaunchWithin(parentCtx, "telemetry.emit", emitTimeout, func(ctx context.Context) { t.append(ctx, event) })
@@ -52,18 +57,85 @@ func (t *SearchTelemetry) emit(parentCtx context.Context, run searchRun, page fi
 
 const tailNoiseTopK = 5
 
-func searchPerformedPayload(shown []domain.SearchResult, shownSigs []string) map[string]any {
-	payload := map[string]any{
-		"result_count":                   len(shown),
-		domain.PayloadKeyZeroResult:      len(shown) == 0,
-		domain.PayloadKeyTailNoiseTop5:   TailNoiseInTopK(shown, tailNoiseTopK),
-		"pipeline_version":               pipelineVersionV2,
-		domain.PayloadKeyShownSignatures: shownSigs,
+type searchPerformedFields struct {
+	ResultCount     int
+	ZeroResult      bool
+	TailNoiseTop5   int
+	PipelineVersion string
+	ShownSignatures []string
+	Top             []shownTop
+	Exploration     bool
+	ExplorationRate *float64
+	FanoutMs        int64
+	RankMs          int64
+	ArtworkMs       int64
+	FavoritesMs     int64
+	RelatedMs       int64
+	TotalMs         int64
+	Cached          bool
+	Partial         bool
+}
+
+func (f searchPerformedFields) payload() (domain.EventPayload, error) {
+	top := make([]domain.EventPayload, len(f.Top))
+	for i, t := range f.Top {
+		entry, err := t.payload()
+		if err != nil {
+			return nil, err
+		}
+		top[i] = entry
 	}
-	if top := buildShownTop(shown); len(top) > 0 {
-		payload["top"] = top
+	rate := 0.0
+	if f.ExplorationRate != nil {
+		rate = *f.ExplorationRate
 	}
-	return payload
+	return domain.NewEventPayload(
+		domain.Field("result_count", f.ResultCount),
+		domain.Field("zero_result", f.ZeroResult),
+		domain.Field("tail_noise_top5", f.TailNoiseTop5),
+		domain.Field("pipeline_version", f.PipelineVersion),
+		domain.Field("shown_signatures", f.ShownSignatures),
+		domain.FieldIf(len(top) > 0, "top", top),
+		domain.FieldIf(f.Exploration, "exploration", f.Exploration),
+		domain.FieldIf(f.ExplorationRate != nil, "exploration_rate", rate),
+		domain.Field("fanout_ms", f.FanoutMs),
+		domain.Field("rank_ms", f.RankMs),
+		domain.Field("artwork_ms", f.ArtworkMs),
+		domain.Field("favorites_ms", f.FavoritesMs),
+		domain.Field("related_ms", f.RelatedMs),
+		domain.Field("total_ms", f.TotalMs),
+		domain.Field("cached", f.Cached),
+		domain.Field("partial", f.Partial),
+	)
+}
+
+type shownTop struct {
+	Position int
+	Kind     string
+	Title    string
+	Subtitle string
+	Sources  []string
+}
+
+func (t shownTop) payload() (domain.EventPayload, error) {
+	return domain.NewEventPayload(
+		domain.Field("position", t.Position),
+		domain.Field("kind", t.Kind),
+		domain.Field("title", t.Title),
+		domain.Field("subtitle", t.Subtitle),
+		domain.Field("sources", t.Sources),
+	)
+}
+
+func searchPerformedPayload(shown []domain.SearchResult, shownSigs []string) searchPerformedFields {
+	return searchPerformedFields{
+		ResultCount:     len(shown),
+		ZeroResult:      len(shown) == 0,
+		TailNoiseTop5:   TailNoiseInTopK(shown, tailNoiseTopK),
+		PipelineVersion: pipelineVersionV2,
+		ShownSignatures: shownSigs,
+		Top:             buildShownTop(shown),
+	}
 }
 
 func (t *SearchTelemetry) append(ctx context.Context, event domain.InteractionEvent) {
@@ -99,24 +171,24 @@ func shownSignatures(slate []domain.SearchResult, related []domain.RelatedGroup)
 	return sigs
 }
 
-func buildShownTop(results []domain.SearchResult) []map[string]any {
+func buildShownTop(results []domain.SearchResult) []shownTop {
 	n := len(results)
 	if n > telemetryTopN {
 		n = telemetryTopN
 	}
-	top := make([]map[string]any, 0, n)
+	top := make([]shownTop, 0, n)
 	for i := 0; i < n; i++ {
 		r := results[i]
 		providers := make([]string, 0, len(r.Sources))
 		for _, src := range r.Sources {
 			providers = append(providers, src.Provider.String())
 		}
-		top = append(top, map[string]any{
-			"position": i,
-			"kind":     r.Kind.String(),
-			"title":    r.Title,
-			"subtitle": r.Subtitle,
-			"sources":  providers,
+		top = append(top, shownTop{
+			Position: i,
+			Kind:     r.Kind.String(),
+			Title:    r.Title,
+			Subtitle: r.Subtitle,
+			Sources:  providers,
 		})
 	}
 	return top

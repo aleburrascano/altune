@@ -5,6 +5,8 @@ import (
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/shared/ids"
 	"context"
+	"encoding/json"
+	"strconv"
 	"testing"
 	"time"
 
@@ -56,9 +58,9 @@ func searchEvent(user ids.UserId, query string, zeroResult bool, at time.Time) d
 		UserId:     user,
 		Type:       domain.InteractionTypeSearchPerformed,
 		QueryNorm:  query,
-		SearchId:   uuid.NewString(),
+		SearchId:   domain.SearchID(uuid.NewString()),
 		OccurredAt: at,
-		Payload:    map[string]any{domain.PayloadKeyZeroResult: zeroResult},
+		Payload:    domain.EventPayload{domain.PayloadKeyZeroResult: json.RawMessage(strconv.FormatBool(zeroResult))},
 	}
 }
 
@@ -134,7 +136,7 @@ func contractOldSearchIsOutsideTheWindow(t *testing.T, r EventRepoUnderTest) {
 func contractEventIdIsIdempotent(t *testing.T, r EventRepoUnderTest) {
 	user, query := r.NewUser(t), uniqueQuery()
 	event := searchEvent(user, query, true, time.Now())
-	event.EventId = uuid.NewString()
+	event.EventId = domain.EventID(uuid.NewString())
 
 	appendEventOrFail(t, r, event)
 	appendEventOrFail(t, r, event)

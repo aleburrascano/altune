@@ -8,14 +8,14 @@ import (
 )
 
 func threeProviderArtist(name string) domain.SearchResult {
-	card := memory.Res(domain.ResultKindArtist, name, "", domain.ProviderDeezer, nil)
+	card := memory.Res(domain.ResultKindArtist, name, "", domain.ProviderDeezer)
 	return multiSource(multiSource(card, domain.ProviderSpotify), domain.ProviderAppleMusic)
 }
 
 func sameTitleTracks(title string, popularity float64) []service.Entity {
 	var out []service.Entity
 	for _, by := range []string{"Augustana", "Other Band", "Third Act"} {
-		out = append(out, ent(memory.WithPop(memory.Track(title, by, domain.ProviderDeezer, nil), popularity)))
+		out = append(out, ent(memory.WithPop(memory.Track(title, by, domain.ProviderDeezer), popularity)))
 	}
 	return out
 }
@@ -31,7 +31,7 @@ func TestRank_ArtistCardOnThreeProvidersOutranksSameTitleTracks(t *testing.T) {
 }
 
 func TestRank_ArtistCardOnTwoProvidersStaysBelowPopularTracks(t *testing.T) {
-	weak := multiSource(memory.Res(domain.ResultKindArtist, "Boston", "", domain.ProviderDeezer, nil), domain.ProviderSpotify)
+	weak := multiSource(memory.Res(domain.ResultKindArtist, "Boston", "", domain.ProviderDeezer), domain.ProviderSpotify)
 	entities := append(sameTitleTracks("Boston", 900), ent(weak))
 
 	got := service.Rank(entities, "boston")

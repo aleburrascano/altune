@@ -57,7 +57,7 @@ func pillowsLink(n int) string {
 }
 
 func pixeldrain(id string) []domain.AudioLink {
-	return []domain.AudioLink{{Provider: "pixeldrain", ExternalID: id, URL: "https://pixeldrain.com/u/" + id}}
+	return []domain.AudioLink{{Provider: "pixeldrain", ExternalID: domain.ProviderExternalID(id), URL: "https://pixeldrain.com/u/" + id}}
 }
 
 func trackerSongs(t *testing.T, tabs string, unreleased, released []byte) []domain.UnreleasedSong {

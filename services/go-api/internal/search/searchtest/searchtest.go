@@ -20,6 +20,7 @@ type (
 	NoUnreleasedCache       = service.NoUnreleasedCache
 	NoUnreleasedGenius      = service.NoGenius
 	ProviderLink            = domain.ProviderLink
+	ProviderExternalID      = domain.ProviderExternalID
 	ProviderMetricsSnapshot = telemetry.Snapshot
 	SearchProvider          = ports.SearchProvider
 	SmokeQueryResult        = service.SmokeQueryResult

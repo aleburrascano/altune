@@ -141,14 +141,14 @@ func TestMusicBrainzAdapter_SearchStructured_Artists(t *testing.T) {
 	if r.ArtistMBID != "a74b1b7f-71a5-4011-9441-d0b5e4122711" {
 		t.Errorf("MBID: got %q, want the artist MBID", r.ArtistMBID)
 	}
-	if r.Extras["artist_type"] != "Group" {
-		t.Errorf("extras.artist_type: got %v, want %q", r.Extras["artist_type"], "Group")
+	if r.Extras.ArtistType != "Group" {
+		t.Errorf("extras.artist_type: got %v, want %q", r.Extras.ArtistType, "Group")
 	}
-	if r.Extras["area"] != "Oxford" {
-		t.Errorf("extras.area: got %v, want %q", r.Extras["area"], "Oxford")
+	if r.Extras.Area != "Oxford" {
+		t.Errorf("extras.area: got %v, want %q", r.Extras.Area, "Oxford")
 	}
-	if r.Extras["mb_tags"] != "alternative rock, electronic" {
-		t.Errorf("extras.mb_tags: got %v, want %q", r.Extras["mb_tags"], "alternative rock, electronic")
+	if r.Extras.MBTags != "alternative rock, electronic" {
+		t.Errorf("extras.mb_tags: got %v, want %q", r.Extras.MBTags, "alternative rock, electronic")
 	}
 }
 

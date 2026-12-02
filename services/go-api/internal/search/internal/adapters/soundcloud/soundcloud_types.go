@@ -42,25 +42,16 @@ func mapSoundCloudAPITrack(t scAPITrack) (domain.SearchResult, bool) {
 		return domain.SearchResult{}, false
 	}
 
-	extras := map[string]any{}
-	if t.PlaybackCount > 0 {
-		extras[domain.ExtraPlaybackCount] = t.PlaybackCount
-	}
-	if t.LikesCount > 0 {
-		extras["likes_count"] = t.LikesCount
-	}
-	if t.RepostsCount > 0 {
-		extras["reposts_count"] = t.RepostsCount
-	}
-	if g := strings.TrimSpace(t.Genre); g != "" {
-		extras[domain.ExtraGenre] = g
-	}
-	if al := strings.TrimSpace(t.PublisherMetadata.AlbumTitle); al != "" {
-		extras[domain.ExtraAlbum] = al
+	extras := domain.Extras{
+		PlaybackCount: max(t.PlaybackCount, 0),
+		LikesCount:    max(t.LikesCount, 0),
+		RepostsCount:  max(t.RepostsCount, 0),
+		Genre:         strings.TrimSpace(t.Genre),
+		Album:         strings.TrimSpace(t.PublisherMetadata.AlbumTitle),
 	}
 
 	r := domain.NewProviderResult(domain.ResultKindTrack, t.Title, t.User.Username, upgradeArtworkResolution(t.ArtworkURL),
-		domain.ProviderLink{Provider: domain.ProviderSoundCloud, ExternalID: strconv.FormatInt(t.ID, 10), URL: t.PermalinkURL},
+		domain.ProviderLink{Provider: domain.ProviderSoundCloud, ExternalID: domain.ProviderExternalID(strconv.FormatInt(t.ID, 10)), URL: t.PermalinkURL},
 		extras)
 	r.ISRC = strings.TrimSpace(t.PublisherMetadata.ISRC)
 	r.Album = strings.TrimSpace(t.PublisherMetadata.AlbumTitle)
@@ -107,13 +98,10 @@ func mapSoundCloudAPIAlbum(a scAPIAlbum) (domain.SearchResult, bool) {
 		return domain.SearchResult{}, false
 	}
 
-	extras := map[string]any{}
-	if g := strings.TrimSpace(a.Genre); g != "" {
-		extras[domain.ExtraGenre] = g
-	}
+	extras := domain.Extras{Genre: strings.TrimSpace(a.Genre)}
 
 	r := domain.NewProviderResult(domain.ResultKindAlbum, a.Title, a.User.Username, upgradeArtworkResolution(a.ArtworkURL),
-		domain.ProviderLink{Provider: domain.ProviderSoundCloud, ExternalID: strconv.FormatInt(a.ID, 10), URL: a.PermalinkURL},
+		domain.ProviderLink{Provider: domain.ProviderSoundCloud, ExternalID: domain.ProviderExternalID(strconv.FormatInt(a.ID, 10)), URL: a.PermalinkURL},
 		extras)
 	r.RecordType = domain.RecordType(strings.TrimSpace(a.SetType))
 	r.TrackCount = a.TrackCount
@@ -128,12 +116,9 @@ func mapSoundCloudStandaloneSingle(t scAPITrack) (domain.SearchResult, bool) {
 	if t.Kind != "" && t.Kind != "track" {
 		return domain.SearchResult{}, false
 	}
-	extras := map[string]any{}
-	if g := strings.TrimSpace(t.Genre); g != "" {
-		extras[domain.ExtraGenre] = g
-	}
+	extras := domain.Extras{Genre: strings.TrimSpace(t.Genre)}
 	r := domain.NewProviderResult(domain.ResultKindAlbum, t.Title, t.User.Username, upgradeArtworkResolution(t.ArtworkURL),
-		domain.ProviderLink{Provider: domain.ProviderSoundCloud, ExternalID: strconv.FormatInt(t.ID, 10), URL: t.PermalinkURL},
+		domain.ProviderLink{Provider: domain.ProviderSoundCloud, ExternalID: domain.ProviderExternalID(strconv.FormatInt(t.ID, 10)), URL: t.PermalinkURL},
 		extras)
 	r.RecordType = domain.RecordTypeSingle
 	r.TrackCount = 1
@@ -155,8 +140,8 @@ func mapSoundCloudAPIUser(u scAPIUser) (domain.SearchResult, bool) {
 	}
 
 	return domain.NewProviderResult(domain.ResultKindArtist, u.Username, "", upgradeArtworkResolution(u.AvatarURL),
-		domain.ProviderLink{Provider: domain.ProviderSoundCloud, ExternalID: strconv.FormatInt(u.ID, 10), URL: u.PermalinkURL},
-		nil), true
+		domain.ProviderLink{Provider: domain.ProviderSoundCloud, ExternalID: domain.ProviderExternalID(strconv.FormatInt(u.ID, 10)), URL: u.PermalinkURL},
+		domain.Extras{}), true
 }
 
 func upgradeArtworkResolution(artworkURL string) string {

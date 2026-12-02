@@ -1,6 +1,7 @@
 package persistence_test
 
 import (
+	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/adapters/persistence"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/shared/clock"
@@ -30,10 +31,10 @@ func TestPostgresEventStore_AppendAndRead(t *testing.T) {
 		UserId:    userId,
 		Type:      domain.InteractionTypeSearchPerformed,
 		QueryNorm: "kendrick lamar",
-		Payload: map[string]any{
+		Payload: memory.Payload(map[string]any{
 			"result_count": 12,
 			"zero_result":  false,
-		},
+		}),
 	}
 
 	if err := store.Append(ctx, event); err != nil {
@@ -79,8 +80,8 @@ func TestPostgresEventStore_Append_StoresTheCorrelationIdOnlyWhenGiven(t *testin
 	})
 
 	for _, event := range []domain.InteractionEvent{
-		{UserId: userId, Type: domain.InteractionTypeSkip, CorrelationId: "corr-1", Payload: map[string]any{"dwell_ms": 1}},
-		{UserId: userId, Type: domain.InteractionTypePlay, Payload: map[string]any{"video_id": "a"}},
+		{UserId: userId, Type: domain.InteractionTypeSkip, CorrelationId: "corr-1", Payload: memory.Payload(map[string]any{"dwell_ms": 1})},
+		{UserId: userId, Type: domain.InteractionTypePlay, Payload: memory.Payload(map[string]any{"video_id": "a"})},
 	} {
 		if err := store.Append(ctx, event); err != nil {
 			t.Fatalf("Append: %v", err)

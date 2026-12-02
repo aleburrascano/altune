@@ -34,7 +34,7 @@ func WithSources(sources []domain.ProviderLink) ResultOption {
 
 func WithSource(provider domain.ProviderName, id, url string) ResultOption {
 	return func(r *domain.SearchResult) {
-		r.Sources = append(r.Sources, domain.ProviderLink{Provider: provider, ExternalID: id, URL: url})
+		r.Sources = append(r.Sources, domain.ProviderLink{Provider: provider, ExternalID: domain.ProviderExternalID(id), URL: url})
 	}
 }
 
@@ -51,19 +51,19 @@ func WithISRCCode(isrc string) ResultOption {
 }
 
 func WithRecordingMBID(mbid string) ResultOption {
-	return func(r *domain.SearchResult) { r.RecordingMBID = mbid }
+	return func(r *domain.SearchResult) { r.RecordingMBID = domain.MusicBrainzID(mbid) }
 }
 
 func WithReleaseMBID(mbid string) ResultOption {
-	return func(r *domain.SearchResult) { r.ReleaseMBID = mbid }
+	return func(r *domain.SearchResult) { r.ReleaseMBID = domain.MusicBrainzID(mbid) }
 }
 
 func WithReleaseGroupMBID(mbid string) ResultOption {
-	return func(r *domain.SearchResult) { r.ReleaseGroupMBID = mbid }
+	return func(r *domain.SearchResult) { r.ReleaseGroupMBID = domain.MusicBrainzID(mbid) }
 }
 
 func WithArtistMBID(mbid string) ResultOption {
-	return func(r *domain.SearchResult) { r.ArtistMBID = mbid }
+	return func(r *domain.SearchResult) { r.ArtistMBID = domain.MusicBrainzID(mbid) }
 }
 
 func WithUPC(upc string) ResultOption {
@@ -122,6 +122,6 @@ func WithResolutionTier(t domain.ResolutionTierStamp) ResultOption {
 	return func(r *domain.SearchResult) { r.ResolutionTier = t }
 }
 
-func WithExtras(extras map[string]any) ResultOption {
+func WithExtras(extras domain.Extras) ResultOption {
 	return func(r *domain.SearchResult) { r.Extras = extras }
 }

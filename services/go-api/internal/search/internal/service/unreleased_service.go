@@ -211,7 +211,7 @@ func (s *UnreleasedService) lookUpDetails(ctx context.Context, songs []domain.Un
 }
 
 func (s *UnreleasedService) lookUpDetail(ctx context.Context, song domain.UnreleasedSong) lookedUpDetail {
-	detail, err := s.genius.SongDetail(ctx, song.GeniusID)
+	detail, err := s.genius.SongDetail(ctx, int(song.GeniusID))
 	if err != nil {
 		slog.WarnContext(ctx, "unreleased.media_lookup_failed", "genius_id", song.GeniusID, logging.KeyError, err)
 		return lookedUpDetail{}

@@ -149,12 +149,12 @@ func TestSpotifyAdapter_GetAlbumTracks_namesEveryOtherArtistAsFeatured(t *testin
 		t.Fatalf("got %d tracks, want 2", len(tracks))
 	}
 
-	feats := domain.FeaturedArtistsFromExtras(tracks[0].Extras)
+	feats := tracks[0].Extras.FeaturedArtists
 	if len(feats) != 1 || feats[0].Name != "21 Savage" || feats[0].Role != domain.RoleFeatured {
 		t.Errorf("Rich Flex featured = %+v, want 21 Savage", feats)
 	}
-	if _, present := tracks[1].Extras[domain.ExtraFeaturedArtists]; present {
-		t.Errorf("Solo has featured artists %v, want none", tracks[1].Extras[domain.ExtraFeaturedArtists])
+	if len(tracks[1].Extras.FeaturedArtists) > 0 {
+		t.Errorf("Solo has featured artists %v, want none", tracks[1].Extras.FeaturedArtists)
 	}
 }
 
@@ -406,8 +406,8 @@ func TestGetAlbumTracks_PayloadFillsPositionExplicitAndContributors(t *testing.T
 		{"stargazing contributors", stargazing.Contributors, []domain.Contributor{
 			{ProviderID: "0Y5tJX1MQlPlqiwlOH1tJY", Name: "Travis Scott", Role: domain.ContributorMain},
 		}},
-		{"sicko extras track_number", sicko.Extras["track_number"], nil},
-		{"sicko extras explicit", sicko.Extras["explicit"], nil},
+		{"sicko extras track_number", sicko.Extras.TrackNumber, nil},
+		{"sicko extras explicit", sicko.Extras.Explicit, nil},
 	}
 	for _, c := range checks {
 		if !reflect.DeepEqual(c.got, c.want) {

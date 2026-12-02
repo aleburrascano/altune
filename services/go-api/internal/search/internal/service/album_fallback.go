@@ -81,7 +81,7 @@ func (f *SearchAlbumFallback) firstMatchingTracklist(ctx context.Context, deezer
 		}
 		deezerAlbumID := candidate.Sources[0].ExternalID
 		tracks, err := GuardedFetch(ctx, f.breaker, domain.CanonicalContentProvider, func() ([]domain.SearchResult, error) {
-			return deezer.GetAlbumTracks(ctx, domain.CanonicalContentProvider, deezerAlbumID)
+			return deezer.GetAlbumTracks(ctx, domain.CanonicalContentProvider, string(deezerAlbumID))
 		})
 		if err != nil || len(tracks) == 0 {
 			continue

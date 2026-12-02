@@ -3,6 +3,7 @@ package memory_test
 import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
+	"reflect"
 	"testing"
 )
 
@@ -12,13 +13,13 @@ func TestNewResult_ADefaultResultCarriesOnlyItsKindAndTitle(t *testing.T) {
 	if got.Kind != domain.ResultKindTrack || got.Title != "Humble" {
 		t.Errorf("result = %+v, want a track titled Humble", got)
 	}
-	if got.Subtitle != "" || len(got.Sources) != 0 || got.Signature != "" || got.Extras != nil {
+	if got.Subtitle != "" || len(got.Sources) != 0 || got.Signature != "" || !reflect.ValueOf(got.Extras).IsZero() {
 		t.Errorf("result = %+v, want no other field set", got)
 	}
 }
 
 func TestNewResult_OptionsSetTheirFieldsAndSourcesAccumulate(t *testing.T) {
-	extras := map[string]any{"popularity": 70}
+	extras := domain.Extras{Source: "library"}
 
 	got := memory.NewResult(domain.ResultKindAlbum, "DAMN.",
 		memory.WithSubtitle("Kendrick Lamar"),
@@ -35,7 +36,7 @@ func TestNewResult_OptionsSetTheirFieldsAndSourcesAccumulate(t *testing.T) {
 	if len(got.Sources) != 2 || got.Sources[0].ExternalID != "d1" || got.Sources[0].URL != "https://deezer.com/d1" || got.Sources[1].Provider != domain.ProviderSpotify {
 		t.Errorf("sources = %+v, want both sources in the order given", got.Sources)
 	}
-	if got.Extras["popularity"] != 70 {
-		t.Errorf("extras = %v, want the map given", got.Extras)
+	if got.Extras.Source != "library" {
+		t.Errorf("extras = %v, want the extras given", got.Extras)
 	}
 }

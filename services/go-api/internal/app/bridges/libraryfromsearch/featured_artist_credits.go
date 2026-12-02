@@ -26,7 +26,7 @@ func (c featuredArtistCredits) FeaturedArtistCredits(ctx context.Context, artist
 	}
 	credits := make([]library.FeaturedArtistCredit, len(feats))
 	for i, f := range feats {
-		credits[i] = library.FeaturedArtistCredit{Name: f.Name, MBID: f.MBID, DeezerID: f.DeezerID}
+		credits[i] = library.FeaturedArtistCredit{Name: f.Name, MBID: string(f.MBID), DeezerID: int64(f.DeezerID)}
 	}
 	return credits, nil
 }

@@ -9,6 +9,7 @@ import (
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -50,9 +51,7 @@ func stallingFiller() stallingTrackNumberFiller {
 }
 
 func fillableItem() service.OwnableItem {
-	item, _ := ownable("track", "Song", "Artist", map[string]any{
-		"owned_track_id": "0b1f4c0e-6f3a-4a52-9a53-5f0c7a1d0001",
-	})
+	item, _ := ownable("track", "Song", "Artist", domain.Extras{OwnedTrackID: "0b1f4c0e-6f3a-4a52-9a53-5f0c7a1d0001"})
 	item.Album, item.ISRC, item.TrackPosition = "Album", "USRC17607839", domain.TrackPosition{Disc: 1, Track: 3}
 	return item
 }
@@ -63,7 +62,7 @@ func fillableReader() stubOwnershipReader {
 	}}
 }
 
-func ownable(kind, title, artist string, extras map[string]any) (service.OwnableItem, *map[string]any) {
+func ownable(kind, title, artist string, extras domain.Extras) (service.OwnableItem, *domain.Extras) {
 	holder := &extras
 	return service.OwnableItem{Kind: kind, Title: title, Artist: artist, Extras: holder}, holder
 }
@@ -73,19 +72,19 @@ func TestStampOwnership_StampsOwnedTracksOnly(t *testing.T) {
 	svc := memory.NewOwnership(t, bg, stubOwnershipReader{owned: map[string]ports.OwnedTrack{
 		domain.OwnershipKey("Song", "Artist"): {TrackID: "0b1f4c0e-6f3a-4a52-9a53-5f0c7a1d0002", AcquisitionStatus: "ready"},
 	}}, service.AbsentTrackNumberFiller{})
-	track, trackExtras := ownable("track", "Song", "Artist", nil)
-	album, albumExtras := ownable("album", "Song", "Artist", map[string]any{})
-	other, otherExtras := ownable("track", "Other", "Artist", map[string]any{})
+	track, trackExtras := ownable("track", "Song", "Artist", domain.Extras{})
+	album, albumExtras := ownable("album", "Song", "Artist", domain.Extras{})
+	other, otherExtras := ownable("track", "Other", "Artist", domain.Extras{})
 
 	svc.StampOwnership(context.Background(), ids.UserId{}, []service.OwnableItem{track, album, other})
 
-	if got := (*trackExtras)["owned_track_id"]; got != "0b1f4c0e-6f3a-4a52-9a53-5f0c7a1d0002" {
+	if got := trackExtras.OwnedTrackID; got != "0b1f4c0e-6f3a-4a52-9a53-5f0c7a1d0002" {
 		t.Errorf("track owned_track_id = %v, want the owned track id", got)
 	}
-	if got := (*trackExtras)["owned_acquisition_status"]; got != "ready" {
+	if got := trackExtras.OwnedAcquisitionStatus; got != "ready" {
 		t.Errorf("track owned_acquisition_status = %v, want ready", got)
 	}
-	if len(*albumExtras) != 0 || len(*otherExtras) != 0 {
+	if !reflect.ValueOf(*albumExtras).IsZero() || !reflect.ValueOf(*otherExtras).IsZero() {
 		t.Errorf("album %v / unowned track %v must stay unstamped", *albumExtras, *otherExtras)
 	}
 }
@@ -96,15 +95,15 @@ func TestStampOwnership_VersionedLibraryTrackDoesNotOwnTheStudioSong(t *testing.
 		domain.OwnershipKey("Song (Live)", "X"):  {TrackID: "live"},
 		domain.OwnershipKey("Song (Remix)", "X"): {TrackID: "remix"},
 	}}, service.AbsentTrackNumberFiller{})
-	studio, studioExtras := ownable("track", "Song", "X", map[string]any{})
-	live, liveExtras := ownable("track", "Song (Live)", "X", map[string]any{})
+	studio, studioExtras := ownable("track", "Song", "X", domain.Extras{})
+	live, liveExtras := ownable("track", "Song (Live)", "X", domain.Extras{})
 
 	svc.StampOwnership(context.Background(), ids.UserId{}, []service.OwnableItem{studio, live})
 
-	if len(*studioExtras) != 0 {
+	if !reflect.ValueOf(*studioExtras).IsZero() {
 		t.Errorf("studio extras = %v, want unstamped", *studioExtras)
 	}
-	if got := (*liveExtras)["owned_track_id"]; got != "live" {
+	if got := liveExtras.OwnedTrackID; got != "live" {
 		t.Errorf("live owned_track_id = %v, want live", got)
 	}
 }
@@ -116,22 +115,22 @@ func TestStampOwnership_MatchesByISRCAndRefusesAConflictingISRC(t *testing.T) {
 		domain.OwnershipKey("Song", "X"):           {TrackID: "other-recording", ISRC: "GBAAA0000001"},
 		domain.OwnershipKey("Respelled Song", "X"): {TrackID: "by-name"},
 	}}, service.AbsentTrackNumberFiller{})
-	sameRecording, sameExtras := ownable("track", "Song Retitled", "Y", map[string]any{})
+	sameRecording, sameExtras := ownable("track", "Song Retitled", "Y", domain.Extras{})
 	sameRecording.ISRC = "us-rc1-76-07839"
-	otherRecording, otherExtras := ownable("track", "Song", "X", map[string]any{})
+	otherRecording, otherExtras := ownable("track", "Song", "X", domain.Extras{})
 	otherRecording.ISRC = "USRC17607839x"
-	unlabelled, unlabelledExtras := ownable("track", "Respelled Song", "X", map[string]any{})
+	unlabelled, unlabelledExtras := ownable("track", "Respelled Song", "X", domain.Extras{})
 	unlabelled.ISRC = "FRZZZ0000009"
 
 	svc.StampOwnership(context.Background(), ids.UserId{}, []service.OwnableItem{sameRecording, otherRecording, unlabelled})
 
-	if got := (*sameExtras)["owned_track_id"]; got != "by-isrc" {
+	if got := sameExtras.OwnedTrackID; got != "by-isrc" {
 		t.Errorf("same recording owned_track_id = %v, want by-isrc", got)
 	}
-	if got, stamped := (*otherExtras)["owned_track_id"]; stamped {
+	if got := otherExtras.OwnedTrackID; got != "" {
 		t.Errorf("conflicting ISRC owned_track_id = %v, want unstamped", got)
 	}
-	if got := (*unlabelledExtras)["owned_track_id"]; got != "by-name" {
+	if got := unlabelledExtras.OwnedTrackID; got != "by-name" {
 		t.Errorf("owned track without ISRC owned_track_id = %v, want by-name", got)
 	}
 }
@@ -139,9 +138,9 @@ func TestStampOwnership_MatchesByISRCAndRefusesAConflictingISRC(t *testing.T) {
 func TestStampOwnership_LookupFailureLeavesItemsUntouched(t *testing.T) {
 	bg := memory.NewTracker(t)
 	failing := memory.NewOwnership(t, bg, stubOwnershipReader{err: errors.New("db down")}, service.AbsentTrackNumberFiller{})
-	item, extras := ownable("track", "Song", "Artist", nil)
+	item, extras := ownable("track", "Song", "Artist", domain.Extras{})
 	failing.StampOwnership(context.Background(), ids.UserId{}, []service.OwnableItem{item})
-	if *extras != nil {
+	if !reflect.ValueOf(*extras).IsZero() {
 		t.Errorf("extras = %v, want untouched after a lookup failure", *extras)
 	}
 }
@@ -233,7 +232,7 @@ func TestEnrichAlbumTracks_NothingToFillCompletesImmediately(t *testing.T) {
 	bg := memory.NewTracker(t)
 	filler := panickingTrackNumberFiller{called: make(chan struct{})}
 	svc := memory.NewOwnership(t, bg, stubOwnershipReader{}, filler)
-	item, _ := ownable("track", "", "", map[string]any{"owned_track_id": "0b1f4c0e-6f3a-4a52-9a53-5f0c7a1d0001"})
+	item, _ := ownable("track", "", "", domain.Extras{OwnedTrackID: "0b1f4c0e-6f3a-4a52-9a53-5f0c7a1d0001"})
 	item.TrackPosition = domain.TrackPosition{Disc: 1, Track: 3}
 
 	select {
@@ -276,7 +275,7 @@ func enrichAndCollectWrites(t *testing.T, owned ports.OwnedTrack, items ...servi
 }
 
 func positioned(album, title string, disc, position int, isrc string) service.OwnableItem {
-	item, _ := ownable("track", title, "Artist", map[string]any{})
+	item, _ := ownable("track", title, "Artist", domain.Extras{})
 	item.Album, item.ISRC, item.TrackPosition = album, isrc, domain.TrackPosition{Disc: disc, Track: position}
 	return item
 }
@@ -337,7 +336,7 @@ func TestEnrichAlbumTracks_NoWriteWithoutAnISRCMatchOrProviderPosition(t *testin
 }
 
 func typedItem(album, title string, position domain.TrackPosition, isrc string) service.OwnableItem {
-	item, _ := ownable("track", title, "Artist", map[string]any{})
+	item, _ := ownable("track", title, "Artist", domain.Extras{})
 	item.Album, item.ISRC, item.TrackPosition = album, isrc, position
 	return item
 }

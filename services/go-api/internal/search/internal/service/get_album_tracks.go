@@ -89,14 +89,14 @@ func versionlessTitle(title string) string {
 }
 
 type featuredByTitle struct {
-	exact       map[string]any
-	versionless map[string]any
+	exact       map[string][]domain.FeaturedArtist
+	versionless map[string][]domain.FeaturedArtist
 }
 
 func indexFeaturedByTitle(tracks []domain.SearchResult) featuredByTitle {
-	idx := featuredByTitle{exact: map[string]any{}, versionless: map[string]any{}}
+	idx := featuredByTitle{exact: map[string][]domain.FeaturedArtist{}, versionless: map[string][]domain.FeaturedArtist{}}
 	for _, t := range tracks {
-		feats := t.Extras[domain.ExtraFeaturedArtists]
+		feats := t.Extras.FeaturedArtists
 		idx.exact[music.NormalizeForMatch(t.Title)] = feats
 		if _, taken := idx.versionless[versionlessTitle(t.Title)]; !taken {
 			idx.versionless[versionlessTitle(t.Title)] = feats
@@ -105,7 +105,7 @@ func indexFeaturedByTitle(tracks []domain.SearchResult) featuredByTitle {
 	return idx
 }
 
-func (idx featuredByTitle) lookup(title string) (any, bool) {
+func (idx featuredByTitle) lookup(title string) ([]domain.FeaturedArtist, bool) {
 	if feats, found := idx.exact[music.NormalizeForMatch(title)]; found {
 		return feats, true
 	}
@@ -122,8 +122,8 @@ func copyFeaturedByTitle(from, to []domain.SearchResult) (matched map[int]bool) 
 			continue
 		}
 		matched[i] = true
-		if _, present := to[i].Extras[domain.ExtraFeaturedArtists]; !present && feats != nil {
-			to[i] = to[i].WithExtra(domain.ExtraFeaturedArtists, feats)
+		if len(to[i].Extras.FeaturedArtists) == 0 && len(feats) > 0 {
+			to[i].Extras.FeaturedArtists = feats
 		}
 	}
 	return matched

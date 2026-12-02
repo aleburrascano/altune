@@ -178,7 +178,7 @@ func (c *SongCatalog) get(ctx context.Context, path string, dst any) error {
 
 func toUnreleasedSong(s geniusSong) domain.UnreleasedSong {
 	song := domain.UnreleasedSong{
-		GeniusID:  s.ID,
+		GeniusID:  domain.GeniusID(s.ID),
 		Title:     s.Title,
 		GeniusURL: s.URL,
 		CoverURL:  songSpecificCover(s),

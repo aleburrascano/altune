@@ -66,7 +66,7 @@ func rankScored(entities []Entity, queryNorm string, cfg rankConfig) []scored {
 			RRF:           rrfScore(e.BestRank),
 			MultiProvider: len(providersOf(r)) > 1,
 			Demoted:       demoted,
-			TopPick:       domain.BoolExtra(r.Extras, domain.ExtraTopPick),
+			TopPick:       r.Extras.TopPick,
 			NamedArtist:   isStrongNamedArtist(r, queryNorm),
 			OfPick:        pickedArtist != "" && r.Kind != domain.ResultKindArtist && creditsArtist(r, pickedArtist),
 			Subtitle:      r.Subtitle,
@@ -88,7 +88,7 @@ func resultsOf(entities []Entity) []domain.SearchResult {
 
 func pickedArtistName(eligible []Entity) string {
 	for _, e := range eligible {
-		if e.Result.Kind == domain.ResultKindArtist && domain.BoolExtra(e.Result.Extras, domain.ExtraTopPick) {
+		if e.Result.Kind == domain.ResultKindArtist && e.Result.Extras.TopPick {
 			return matchName(e.Result.Title)
 		}
 	}

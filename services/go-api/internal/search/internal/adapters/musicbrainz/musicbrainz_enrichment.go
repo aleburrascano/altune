@@ -29,7 +29,7 @@ func (a *MusicBrainzAdapter) Lookup(ctx context.Context, kind domain.ResultKind,
 			return domain.EmptyEnrichment(), err
 		}
 		e := domain.EmptyEnrichment()
-		e.MBID = mbid
+		e.MBID = domain.MusicBrainzID(mbid)
 		e.Genres = sortedGenres(body.Genres)
 		e.Rating = body.Rating.Value
 		e.RatingVotes = body.Rating.VotesCount
@@ -46,7 +46,7 @@ func (a *MusicBrainzAdapter) Lookup(ctx context.Context, kind domain.ResultKind,
 			return domain.EmptyEnrichment(), err
 		}
 		e := domain.EmptyEnrichment()
-		e.MBID = mbid
+		e.MBID = domain.MusicBrainzID(mbid)
 		e.Genres = sortedGenres(body.Genres)
 		e.Rating = body.Rating.Value
 		e.RatingVotes = body.Rating.VotesCount

@@ -69,7 +69,7 @@ func TestRedisEnrichmentCache_PositiveRoundTrip(t *testing.T) {
 	c := cache.NewRedisEnrichmentCache(client)
 	ctx := context.Background()
 
-	mbid := "qa-mbid"
+	mbid := domain.MusicBrainzID("qa-mbid")
 	in := domain.MusicBrainzEnrichment{
 		MBID:        mbid,
 		Genres:      []string{"hip hop", "jazz rap"},
@@ -80,11 +80,11 @@ func TestRedisEnrichmentCache_PositiveRoundTrip(t *testing.T) {
 		ExternalIDs: map[domain.ProviderKey]string{"deezer": "111", "discogs": "222"},
 		ArtworkURL:  "https://caa/img.jpg",
 	}
-	if err := c.Set(ctx, domain.ResultKindAlbum, mbid, in); err != nil {
+	if err := c.Set(ctx, domain.ResultKindAlbum, string(mbid), in); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
 
-	got, hit, err := c.Get(ctx, domain.ResultKindAlbum, mbid)
+	got, hit, err := c.Get(ctx, domain.ResultKindAlbum, string(mbid))
 	if err != nil || !hit {
 		t.Fatalf("Get = (hit=%v, err=%v), want hit", hit, err)
 	}
@@ -99,7 +99,7 @@ func TestRedisEnrichmentCache_PositiveRoundTrip(t *testing.T) {
 		t.Errorf("external ids = %v, want the cached bridge ids", got.ExternalIDs)
 	}
 
-	if _, hit, _ := c.Get(ctx, domain.ResultKindArtist, mbid); hit {
+	if _, hit, _ := c.Get(ctx, domain.ResultKindArtist, string(mbid)); hit {
 		t.Error("album entry served for artist kind, want kind-namespaced miss")
 	}
 	if _, hit, _ := c.Get(ctx, domain.ResultKindAlbum, "other-mbid"); hit {

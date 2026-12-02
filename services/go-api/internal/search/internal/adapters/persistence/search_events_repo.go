@@ -58,7 +58,7 @@ const appendEventSQL = `INSERT INTO search_events
 func (r *PostgresEventStore) Append(ctx context.Context, event domain.InteractionEvent) error {
 	payload := event.Payload
 	if payload == nil {
-		payload = map[string]any{}
+		payload = domain.EventPayload{}
 	}
 	payloadJSON, err := json.Marshal(payload)
 	if err != nil {
@@ -72,14 +72,14 @@ func (r *PostgresEventStore) Append(ctx context.Context, event domain.Interactio
 
 	var searchID *uuid.UUID
 	if event.SearchId != "" {
-		if id, parseErr := uuid.Parse(event.SearchId); parseErr == nil {
+		if id, parseErr := uuid.Parse(string(event.SearchId)); parseErr == nil {
 			searchID = &id
 		}
 	}
 
 	var eventID *uuid.UUID
 	if event.EventId != "" {
-		if id, parseErr := uuid.Parse(event.EventId); parseErr == nil {
+		if id, parseErr := uuid.Parse(string(event.EventId)); parseErr == nil {
 			eventID = &id
 		} else {
 			slog.DebugContext(ctx, "telemetry.event_id_unparseable",
@@ -89,7 +89,8 @@ func (r *PostgresEventStore) Append(ctx context.Context, event domain.Interactio
 
 	var correlationID *string
 	if event.CorrelationId != "" {
-		correlationID = &event.CorrelationId
+		correlation := string(event.CorrelationId)
+		correlationID = &correlation
 	}
 
 	var clientOccurredAt *time.Time

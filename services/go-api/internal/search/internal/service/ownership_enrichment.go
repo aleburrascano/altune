@@ -21,12 +21,12 @@ type OwnableItem struct {
 	Album         string
 	ISRC          string
 	TrackPosition domain.TrackPosition
-	Extras        *map[string]any
+	Extras        *domain.Extras
 }
 
-func (it OwnableItem) extras() map[string]any {
+func (it OwnableItem) extras() domain.Extras {
 	if it.Extras == nil {
-		return nil
+		return domain.Extras{}
 	}
 	return *it.Extras
 }
@@ -90,11 +90,8 @@ func stampOwned(item OwnableItem, owned map[string]ports.OwnedTrack) {
 	if !ok {
 		return
 	}
-	if *item.Extras == nil {
-		*item.Extras = map[string]any{}
-	}
-	(*item.Extras)[domain.ExtraOwnedTrackID] = match.TrackID
-	(*item.Extras)["owned_acquisition_status"] = match.AcquisitionStatus
+	item.Extras.OwnedTrackID = domain.OwnedTrackID(match.TrackID)
+	item.Extras.OwnedAcquisitionStatus = match.AcquisitionStatus
 }
 
 func ownedMatch(item OwnableItem, owned map[string]ports.OwnedTrack) (ports.OwnedTrack, bool) {
@@ -171,7 +168,7 @@ func pendingTrackNumbers(items []OwnableItem, owned map[string]ports.OwnedTrack)
 	pending := map[string]int{}
 	for _, item := range items {
 		extras := item.extras()
-		track, isOwned := byTrackID[domain.StringExtra(extras, domain.ExtraOwnedTrackID)]
+		track, isOwned := byTrackID[string(extras.OwnedTrackID)]
 		if !isOwned || track.TrackNumber != nil {
 			continue
 		}

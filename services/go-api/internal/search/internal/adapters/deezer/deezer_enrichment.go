@@ -33,7 +33,7 @@ func (a *DeezerAdapter) ResolveID(
 	}
 	for _, r := range results {
 		if len(r.Sources) > 0 && r.Sources[0].ExternalID != "" {
-			return r.Sources[0].ExternalID, nil
+			return string(r.Sources[0].ExternalID), nil
 		}
 	}
 	return "", nil

@@ -1,6 +1,7 @@
 package persistence_test
 
 import (
+	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/adapters/persistence"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/shared/clock"
@@ -59,7 +60,7 @@ func seedEvent(t *testing.T, store *persistence.PostgresEventStore, owner ids.Us
 		OccurredAt: at,
 		UserId:     owner,
 		Type:       eventType,
-		Payload:    map[string]any{},
+		Payload:    memory.Payload(map[string]any{}),
 	}); err != nil {
 		t.Fatalf("append %s: %v", eventType, err)
 	}

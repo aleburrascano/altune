@@ -198,7 +198,7 @@ func deezerEnrichmentToDTO(e domain.DeezerEnrichment) DeezerEnrichmentResponseDT
 		Genres:          nonNilStrings(e.Genres),
 		UPC:             e.UPC,
 		RecordType:      string(e.RecordType),
-		FeaturedArtists: domain.FeaturedArtistsToExtras(e.Featured),
+		FeaturedArtists: mirror[[]SearchFeaturedArtistDTO](e.Featured),
 		HasContent:      e.HasRenderableContent(),
 	}
 }

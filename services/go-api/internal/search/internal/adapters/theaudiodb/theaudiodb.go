@@ -70,8 +70,8 @@ func artistResults(artists []artistHit) []domain.SearchResult {
 	var results []domain.SearchResult
 	for _, art := range artists {
 		results = append(results, domain.NewProviderResult(domain.ResultKindArtist, art.StrArtist, "", art.StrArtistThumb,
-			domain.ProviderLink{Provider: domain.ProviderTheAudioDB, ExternalID: art.IDArtist},
-			nil))
+			domain.ProviderLink{Provider: domain.ProviderTheAudioDB, ExternalID: domain.ProviderExternalID(art.IDArtist)},
+			domain.Extras{}))
 	}
 	return results
 }

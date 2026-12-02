@@ -78,14 +78,14 @@ func TestITunesAdapter_Search_Tracks(t *testing.T) {
 	if r.Sources[0].URL != "https://music.apple.com/track/456789" {
 		t.Errorf("source URL: got %q, want apple music URL", r.Sources[0].URL)
 	}
-	if r.Extras["album"] != "Led Zeppelin IV" {
-		t.Errorf("extras.album: got %v, want %q", r.Extras["album"], "Led Zeppelin IV")
+	if r.Extras.Album != "Led Zeppelin IV" {
+		t.Errorf("extras.album: got %v, want %q", r.Extras.Album, "Led Zeppelin IV")
 	}
 	if r.Duration != 482 {
 		t.Errorf("Duration: got %d, want 482", r.Duration)
 	}
-	if r.Extras["genre"] != "Rock" {
-		t.Errorf("extras.genre: got %v, want %q", r.Extras["genre"], "Rock")
+	if r.Extras.Genre != "Rock" {
+		t.Errorf("extras.genre: got %v, want %q", r.Extras.Genre, "Rock")
 	}
 }
 

@@ -78,8 +78,8 @@ func TestDeezerAdapter_Search_Tracks(t *testing.T) {
 	if r.ISRC != "GBAYE7500101" {
 		t.Errorf("ISRC: got %q, want %q", r.ISRC, "GBAYE7500101")
 	}
-	if r.Extras["album"] != "A Night at the Opera" {
-		t.Errorf("extras.album: got %v, want %q", r.Extras["album"], "A Night at the Opera")
+	if r.Extras.Album != "A Night at the Opera" {
+		t.Errorf("extras.album: got %v, want %q", r.Extras.Album, "A Night at the Opera")
 	}
 	if r.Duration != 355 {
 		t.Errorf("Duration: got %d, want 355", r.Duration)
@@ -194,8 +194,8 @@ func TestDeezerAdapter_Search_Albums(t *testing.T) {
 	if r.FanCount != 50000 {
 		t.Errorf("FanCount: got %d, want 50000", r.FanCount)
 	}
-	if gid, ok := r.Extras["genre_id"].(int); !ok || gid != 152 {
-		t.Errorf("extras.genre_id: got %v (%T), want 152", r.Extras["genre_id"], r.Extras["genre_id"])
+	if r.Extras.GenreID != 152 {
+		t.Errorf("extras.genre_id: got %v, want 152", r.Extras.GenreID)
 	}
 }
 
@@ -772,9 +772,9 @@ func TestSearch_RecordedTrackPayloadFillsTheTypedContract(t *testing.T) {
 		{"Contributors", r.Contributors, wantContributors},
 		{"Explicit", r.Explicit != nil && !*r.Explicit, true},
 		{"Album", r.Album, "This Is What You Came For"},
-		{"Extras track_number", r.Extras["track_number"], nil},
-		{"Extras duration", r.Extras["duration"], nil},
-		{"Extras explicit", r.Extras["explicit"], nil},
+		{"Extras track_number", r.Extras.TrackNumber, nil},
+		{"Extras duration", r.Extras.Duration, nil},
+		{"Extras explicit", r.Extras.Explicit, nil},
 	}
 	for _, c := range checks {
 		if !reflect.DeepEqual(c.got, c.want) {

@@ -2,6 +2,7 @@ package domain_test
 
 import (
 	"altune/go-api/internal/search/internal/domain"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -27,119 +28,40 @@ func TestFeaturedArtist_IdentityKey(t *testing.T) {
 	}
 }
 
-func TestFeaturedArtist_ExtrasRoundTrip(t *testing.T) {
+func TestFeaturedArtist_JSONRoundTrip(t *testing.T) {
 	in := domain.FeaturedArtist{Name: "SZA", MBID: "mb-1", DeezerID: 42, Role: domain.RoleFeatured}
-	got := domain.FeaturedArtistFromMap(in.ToExtrasMap())
+	body, err := json.Marshal(in)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var got domain.FeaturedArtist
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
 	if got != in {
 		t.Errorf("round trip = %+v, want %+v", got, in)
 	}
 }
 
-func TestFeaturedArtist_FromMap_JSONNumeric(t *testing.T) {
-	m := map[string]any{"name": "SZA", "deezer_id": float64(42)}
-	got := domain.FeaturedArtistFromMap(m)
-	if got.DeezerID != 42 {
-		t.Errorf("DeezerID = %d, want 42", got.DeezerID)
+func TestFeaturedArtist_JSONKeysAreTheOnesTheClientReads(t *testing.T) {
+	full := domain.FeaturedArtist{Name: "Guest", MBID: "6b1c1b3e-0000-4000-8000-000000000001", DeezerID: 42, Role: domain.RoleFeatured}
+	body, err := json.Marshal(full)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
 	}
-	if got.Role != domain.RoleFeatured {
-		t.Errorf("Role = %q, want %q (defaulted)", got.Role, domain.RoleFeatured)
-	}
-}
-
-func TestFeaturedArtist_ToExtrasMap_OmitsEmptyIDs(t *testing.T) {
-	m := domain.FeaturedArtist{Name: "X", Role: domain.RoleFeatured}.ToExtrasMap()
-	if _, ok := m["mbid"]; ok {
-		t.Error("empty mbid should be omitted")
-	}
-	if _, ok := m["deezer_id"]; ok {
-		t.Error("zero deezer_id should be omitted")
+	const want = `{"deezer_id":42,"mbid":"6b1c1b3e-0000-4000-8000-000000000001","name":"Guest","role":"featured"}`
+	if string(body) != want {
+		t.Errorf("wire = %s, want %s", body, want)
 	}
 }
 
-func TestFeaturedArtistsToExtras_EmptyIsNil(t *testing.T) {
-	if got := domain.FeaturedArtistsToExtras(nil); got != nil {
-		t.Errorf("empty slice should map to nil, got %v", got)
+func TestFeaturedArtist_JSONOmitsEmptyIDs(t *testing.T) {
+	body, err := json.Marshal(domain.FeaturedArtist{Name: "X", Role: domain.RoleFeatured})
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
 	}
-}
-
-func TestFeaturedArtistsToExtras_NonEmpty(t *testing.T) {
-	fs := []domain.FeaturedArtist{
-		{Name: "SZA", MBID: "mb-1", Role: domain.RoleFeatured},
-		{Name: "Rihanna", DeezerID: 564, Role: domain.RoleFeatured},
-	}
-	got := domain.FeaturedArtistsToExtras(fs)
-	if len(got) != 2 {
-		t.Fatalf("len = %d, want 2", len(got))
-	}
-	if got[0]["name"] != "SZA" || got[0]["mbid"] != "mb-1" {
-		t.Errorf("first entry = %v", got[0])
-	}
-	if got[1]["name"] != "Rihanna" || got[1]["deezer_id"] != int64(564) {
-		t.Errorf("second entry = %v", got[1])
-	}
-}
-
-func TestFeaturedArtistsFromExtras(t *testing.T) {
-	fs := []domain.FeaturedArtist{
-		{Name: "SZA", MBID: "mb-1", Role: domain.RoleFeatured},
-		{Name: "Rihanna", DeezerID: 564, Role: domain.RoleFeatured},
-	}
-	extras := map[string]any{"featured_artists": domain.FeaturedArtistsToExtras(fs)}
-
-	got := domain.FeaturedArtistsFromExtras(extras)
-	if len(got) != 2 {
-		t.Fatalf("len = %d, want 2", len(got))
-	}
-	if got[0] != fs[0] || got[1] != fs[1] {
-		t.Errorf("round-trip = %+v, want %+v", got, fs)
-	}
-}
-
-func TestFeaturedArtistsFromExtras_AbsentOrWrongShape(t *testing.T) {
-	tests := []struct {
-		name   string
-		extras map[string]any
-	}{
-		{"key absent", map[string]any{}},
-		{"nil extras", nil},
-		{"json-decoded shape", map[string]any{"featured_artists": []any{map[string]any{"name": "SZA"}}}},
-		{"wrong type", map[string]any{"featured_artists": "SZA"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := domain.FeaturedArtistsFromExtras(tt.extras); got != nil {
-				t.Errorf("FeaturedArtistsFromExtras(%v) = %v, want nil", tt.extras, got)
-			}
-		})
-	}
-}
-
-func TestFeaturedArtist_FromMap_NumericVariants(t *testing.T) {
-	tests := []struct {
-		name string
-		id   any
-	}{
-		{"int64", int64(42)},
-		{"int", int(42)},
-		{"float64", float64(42)},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := domain.FeaturedArtistFromMap(map[string]any{"name": "SZA", "deezer_id": tt.id})
-			if got.DeezerID != 42 {
-				t.Errorf("DeezerID = %d, want 42", got.DeezerID)
-			}
-		})
-	}
-}
-
-func TestFeaturedArtist_FromMap_NonStringFieldsIgnored(t *testing.T) {
-	got := domain.FeaturedArtistFromMap(map[string]any{"name": 7, "mbid": true, "deezer_id": "42"})
-	if got.Name != "" || got.MBID != "" || got.DeezerID != 0 {
-		t.Errorf("non-string/non-numeric values must be ignored, got %+v", got)
-	}
-	if got.Role != domain.RoleFeatured {
-		t.Errorf("Role = %q, want defaulted %q", got.Role, domain.RoleFeatured)
+	if strings.Contains(string(body), "mbid") || strings.Contains(string(body), "deezer_id") {
+		t.Errorf("empty ids must be omitted, got %s", body)
 	}
 }
 

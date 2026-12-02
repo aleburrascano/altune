@@ -11,10 +11,10 @@ import (
 )
 
 const (
-	resultCachePrefix = "discovery:results:v2:"
+	resultCachePrefix = "discovery:results:v3:"
 	resultCacheTTL    = 45 * time.Second
 
-	heldSlatePrefix = "discovery:heldslate:v2:"
+	heldSlatePrefix = "discovery:heldslate:v3:"
 	heldSlateTTL    = 30 * time.Minute
 )
 
@@ -52,12 +52,12 @@ func (c *RedisResultCache) Get(ctx context.Context, key string) ([]domain.Search
 }
 
 func (c *RedisResultCache) Set(ctx context.Context, key string, results []domain.SearchResult) {
-	if err := c.base.Set(ctx, key, entriesOf(results)); err != nil {
+	if err := c.base.Set(ctx, key, results); err != nil {
 		slog.WarnContext(ctx, "search.result_cache_set_failed", logging.KeyError, err)
 	}
 }
 
-const providerResultPrefix = "discovery:provider:v1:"
+const providerResultPrefix = "discovery:provider:v2:"
 
 type RedisProviderResultCache struct {
 	redisJSON
@@ -82,7 +82,7 @@ func (c *RedisProviderResultCache) Set(ctx context.Context, provider domain.Prov
 	if results == nil {
 		results = []domain.SearchResult{}
 	}
-	_ = c.setJSON(ctx, c.redisKey(provider, key), entriesOf(results), c.ttl)
+	_ = c.setJSON(ctx, c.redisKey(provider, key), results, c.ttl)
 }
 
 func (c *RedisProviderResultCache) redisKey(provider domain.ProviderName, key string) string {

@@ -177,10 +177,10 @@ func TestHandleArtistUnreleased_StampsTheSongsTheUserOwns(t *testing.T) {
 
 	discAssertStatus(t, rec, http.StatusOK)
 	items := decodeUnreleased(t, rec.Body.Bytes()).Items
-	if len(items) != 2 || items[0].Extras[domain.ExtraOwnedTrackID] != "track-9" || items[0].Extras["owned_acquisition_status"] != "ready" {
+	if len(items) != 2 || items[0].Extras.OwnedTrackID != "track-9" || items[0].Extras.OwnedAcquisitionStatus != "ready" {
 		t.Fatalf("items = %+v, want Dream stamped as owned track-9, ready", items)
 	}
-	if _, owned := items[1].Extras[domain.ExtraOwnedTrackID]; owned {
+	if items[1].Extras.OwnedTrackID != "" {
 		t.Errorf("Loot extras = %v, want no ownership", items[1].Extras)
 	}
 }
@@ -190,7 +190,7 @@ func TestHandleArtistUnreleased_LeavesSongsUnstampedForAUserWhoOwnsNone(t *testi
 
 	discAssertStatus(t, rec, http.StatusOK)
 	for _, item := range decodeUnreleased(t, rec.Body.Bytes()).Items {
-		if len(item.Extras) != 0 {
+		if !reflect.ValueOf(item.Extras).IsZero() {
 			t.Errorf("%s extras = %v, want none", item.Title, item.Extras)
 		}
 	}
@@ -250,7 +250,7 @@ func TestHandleArtistUnreleased_GeniusItemKeepsItsIDAndURLAndNullTrackerFields(t
 
 func TestUnreleasedSongDTO_CarriesEveryDomainField(t *testing.T) {
 	wire := map[string]bool{}
-	dto := reflect.TypeFor[handler.UnreleasedSongDTO]()
+	dto := reflect.TypeFor[handler.UnreleasedItemDTO]()
 	for i := range dto.NumField() {
 		name, _, _ := strings.Cut(dto.Field(i).Tag.Get("json"), ",")
 		wire[name] = true
@@ -325,16 +325,16 @@ func TestHandleArtistUnreleased_OwnedVersionIsStampedByItsFullTitleNotTheBaseTit
 		t.Fatalf("items = %+v, want 2", items)
 	}
 	sportsCar, other := items[0], items[1]
-	if got := sportsCar.Versions[1].Extras["owned_track_id"]; got != "saved-v3" {
+	if got := sportsCar.Versions[1].Extras.OwnedTrackID; got != "saved-v3" {
 		t.Errorf("V3 owned_track_id = %v, want saved-v3", got)
 	}
-	if _, has := sportsCar.Versions[0].Extras["owned_track_id"]; has {
+	if sportsCar.Versions[0].Extras.OwnedTrackID != "" {
 		t.Errorf("V1 extras = %v, want not owned", sportsCar.Versions[0].Extras)
 	}
-	if got := sportsCar.Extras["owned_track_id"]; got != "saved-v3" {
+	if got := sportsCar.Extras.OwnedTrackID; got != "saved-v3" {
 		t.Errorf("song owned_track_id = %v, want its best version's saved-v3", got)
 	}
-	if _, has := other.Extras["owned_track_id"]; has {
+	if other.Extras.OwnedTrackID != "" {
 		t.Errorf("other song extras = %v, base title must not mark a grouped song owned", other.Extras)
 	}
 }
@@ -432,7 +432,7 @@ func TestHandleUnreleasedSearch_ReturnsHitsInStoreOrderWithTheirArtist(t *testin
 		t.Errorf("artist = %+v, want %+v", got, want)
 	}
 	if body.Items[0].QualityRank != 5 || body.Items[0].AudioLinks == nil {
-		t.Errorf("item = %+v, want the artist endpoint's item shape", body.Items[0].UnreleasedSongDTO)
+		t.Errorf("item = %+v, want the artist endpoint's item shape", body.Items[0].UnreleasedItemDTO)
 	}
 	if got := store.Queries(); !reflect.DeepEqual(got, []string{"cancun"}) {
 		t.Errorf("store queries = %v, want [cancun]", got)

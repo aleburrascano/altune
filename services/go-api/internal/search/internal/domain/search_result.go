@@ -7,7 +7,7 @@ import (
 
 type ProviderLink struct {
 	Provider   ProviderName
-	ExternalID string
+	ExternalID ProviderExternalID
 	URL        string
 }
 
@@ -21,10 +21,10 @@ type SearchResult struct {
 	Sources          []ProviderLink
 	Popularity       float64
 	ISRC             string
-	RecordingMBID    string
-	ReleaseMBID      string
-	ReleaseGroupMBID string
-	ArtistMBID       string
+	RecordingMBID    MusicBrainzID
+	ReleaseMBID      MusicBrainzID
+	ReleaseGroupMBID MusicBrainzID
+	ArtistMBID       MusicBrainzID
 	UPC              string
 	Xref             map[ProviderKey]string
 	Year             int
@@ -34,7 +34,7 @@ type SearchResult struct {
 	FanCount         int64
 	Album            string
 	Duration         int
-	DeezerAlbumID    string
+	DeezerAlbumID    DeezerAlbumID
 	Signature        string
 	RecordType       RecordType
 	TrackPosition    TrackPosition
@@ -42,10 +42,10 @@ type SearchResult struct {
 	Explicit         *bool
 	ArtworkPath      ArtworkPath
 	ResolutionTier   ResolutionTierStamp
-	Extras           map[string]any
+	Extras           Extras
 }
 
-func (r SearchResult) IdentityMBID() string {
+func (r SearchResult) IdentityMBID() MusicBrainzID {
 	switch r.Kind {
 	case ResultKindTrack:
 		return r.RecordingMBID
@@ -59,7 +59,7 @@ func (r SearchResult) IdentityMBID() string {
 	return ""
 }
 
-func (r SearchResult) EntityMBID() string {
+func (r SearchResult) EntityMBID() MusicBrainzID {
 	if id := r.IdentityMBID(); id != "" {
 		return id
 	}
@@ -73,68 +73,15 @@ func (r SearchResult) HasEntityMBID() bool {
 	return r.RecordingMBID != "" || r.ReleaseMBID != "" || r.ReleaseGroupMBID != "" || r.ArtistMBID != ""
 }
 
-func (r SearchResult) WithExtra(key string, value any) SearchResult {
-	r.Extras = copyExtras(r.Extras)
-	r.Extras[key] = value
-	return r
-}
-
-const (
-	wireArtworkPath = "artwork_path"
-	wireDuration    = "duration"
-	wireExplicit    = "explicit"
-	wireTrackNumber = "track_number"
-	wireDiscNumber  = "disc_number"
-	wireUPC         = "upc"
-	wireMBID        = "mbid"
-	wireISRC        = "isrc"
-	wireRecordType  = "record_type"
-)
-
-func PutTypedExtras(extras map[string]any, r SearchResult) {
-	putIfSet(extras, wireRecordType, string(r.RecordType))
-	putIfSet(extras, wireISRC, r.ISRC)
-	putIfSet(extras, wireUPC, r.UPC)
-	putIfSet(extras, wireMBID, r.EntityMBID())
-	putIfSet(extras, wireArtworkPath, string(r.ArtworkPath))
-	putIfSet(extras, wireDuration, r.Duration)
-	putIfSet(extras, wireTrackNumber, r.TrackPosition.Track)
-	putIfSet(extras, wireDiscNumber, r.TrackPosition.Disc)
-	if r.Explicit != nil {
-		extras[wireExplicit] = *r.Explicit
-	}
-	if r.ResolutionTier.Stamped {
-		extras[ExtraResolutionTier] = r.ResolutionTier.Tier.String()
-	}
-}
-
-func putIfSet[T comparable](extras map[string]any, key string, value T) {
-	var zero T
-	if value != zero {
-		extras[key] = value
-	}
-}
-
-func copyExtras(src map[string]any) map[string]any {
-	dst := make(map[string]any, len(src))
-	for k, v := range src {
-		dst[k] = v
-	}
-	return dst
-}
-
 type CollapsedArtistSummary struct {
 	Title    string
 	Subtitle string
 	ImageURL string
 	Sources  []ProviderLink
-	Extras   map[string]any
+	Extras   Extras
 }
 
-func NewProviderResult(kind ResultKind, title, subtitle, imageURL string, source ProviderLink, extras map[string]any) SearchResult {
-	if extras == nil {
-		extras = map[string]any{}
-	}
+func NewProviderResult(kind ResultKind, title, subtitle, imageURL string, source ProviderLink, extras Extras) SearchResult {
 	return SearchResult{
 		Kind:       kind,
 		Title:      title,

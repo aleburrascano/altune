@@ -3,32 +3,14 @@ package domain_test
 import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
+	"encoding/json"
+	"reflect"
 	"testing"
 )
 
-func TestSearchResult_WithExtraLeavesTheOriginalUntouched(t *testing.T) {
-	for name, extras := range map[string]map[string]any{"no extras": nil, "some extras": {"kept": 1}} {
-		t.Run(name, func(t *testing.T) {
-			original := memory.NewResult(0, "", memory.WithExtras(extras))
-
-			changed := original.WithExtra("added", true)
-
-			if _, leaked := original.Extras["added"]; leaked {
-				t.Errorf("original extras = %v, want the added key only on the copy", original.Extras)
-			}
-			if changed.Extras["added"] != true {
-				t.Errorf("copy extras = %v, want the added key", changed.Extras)
-			}
-			if extras != nil && changed.Extras["kept"] != 1 {
-				t.Errorf("copy extras = %v, want the existing keys kept", changed.Extras)
-			}
-		})
-	}
-}
-
 func TestNewProviderResult(t *testing.T) {
 	source := domain.ProviderLink{Provider: domain.ProviderDeezer, ExternalID: "123", URL: "https://deezer.com/track/123"}
-	r := domain.NewProviderResult(domain.ResultKindTrack, "HUMBLE.", "Kendrick Lamar", "https://img/x.jpg", source, nil)
+	r := domain.NewProviderResult(domain.ResultKindTrack, "HUMBLE.", "Kendrick Lamar", "https://img/x.jpg", source, domain.Extras{})
 
 	if r.Kind != domain.ResultKindTrack {
 		t.Errorf("Kind = %v, want %v", r.Kind, domain.ResultKindTrack)
@@ -42,20 +24,13 @@ func TestNewProviderResult(t *testing.T) {
 	if len(r.Sources) != 1 || r.Sources[0] != source {
 		t.Errorf("Sources = %+v, want exactly [%+v]", r.Sources, source)
 	}
-	if r.Extras == nil {
-		t.Fatal("nil extras must be initialized to a writable map")
-	}
-	r.Extras["genre"] = "rap"
-	if r.Extras["genre"] != "rap" {
-		t.Error("Extras must be writable after nil initialization")
-	}
 }
 
 func TestNewProviderResult_KeepsProvidedExtras(t *testing.T) {
-	extras := map[string]any{"preview_url": "https://cdn/p.mp3"}
+	extras := domain.Extras{PreviewURL: "https://cdn/p.mp3"}
 	r := domain.NewProviderResult(domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", "", domain.ProviderLink{Provider: domain.ProviderITunes}, extras)
 
-	if r.Extras["preview_url"] != "https://cdn/p.mp3" {
+	if r.Extras.PreviewURL != "https://cdn/p.mp3" {
 		t.Errorf("provided extras must be kept, got %+v", r.Extras)
 	}
 }
@@ -148,7 +123,7 @@ func TestNewProviderResult_BlanksUnsafeImageURL(t *testing.T) {
 	}
 	for name, raw := range cases {
 		t.Run(name, func(t *testing.T) {
-			r := domain.NewProviderResult(domain.ResultKindTrack, "T", "S", raw, source, nil)
+			r := domain.NewProviderResult(domain.ResultKindTrack, "T", "S", raw, source, domain.Extras{})
 			if r.ImageURL != "" {
 				t.Errorf("ImageURL = %q, want empty", r.ImageURL)
 			}
@@ -193,37 +168,63 @@ func TestSafeImageURL(t *testing.T) {
 func TestNewProviderResult_KeepsHTTPSImageURLAndDoesNotLeakAcrossCalls(t *testing.T) {
 	source := domain.ProviderLink{Provider: domain.ProviderDeezer, ExternalID: "1"}
 
-	valid := domain.NewProviderResult(domain.ResultKindTrack, "T", "S", "https://img.example/a.jpg", source, nil)
+	valid := domain.NewProviderResult(domain.ResultKindTrack, "T", "S", "https://img.example/a.jpg", source, domain.Extras{})
 	if valid.ImageURL != "https://img.example/a.jpg" {
 		t.Errorf("ImageURL = %q, want the https URL unchanged", valid.ImageURL)
 	}
 
-	unsafe := domain.NewProviderResult(domain.ResultKindTrack, "T", "S", "http://img.example/a.jpg", source, nil)
+	unsafe := domain.NewProviderResult(domain.ResultKindTrack, "T", "S", "http://img.example/a.jpg", source, domain.Extras{})
 	if unsafe.ImageURL != "" {
 		t.Errorf("ImageURL = %q, want empty after an earlier valid call", unsafe.ImageURL)
 	}
 }
 
-func TestPutTypedExtras_CarriesAKnownNotExplicit(t *testing.T) {
+func TestExtras_WithResultCarriesAKnownNotExplicit(t *testing.T) {
 	tests := []struct {
 		name     string
 		explicit *bool
-		want     any
-		present  bool
+		want     string
 	}{
-		{"known not explicit", domain.BoolPtr(false), false, true},
-		{"known explicit", domain.BoolPtr(true), true, true},
-		{"unknown", nil, nil, false},
+		{"known not explicit", domain.BoolPtr(false), `{"explicit":false}`},
+		{"known explicit", domain.BoolPtr(true), `{"explicit":true}`},
+		{"unknown", nil, `{}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			extras := map[string]any{}
-			domain.PutTypedExtras(extras, memory.NewResult(0, "", memory.WithExplicit(tt.explicit)))
+			extras := domain.Extras{}.WithResult(memory.NewResult(0, "", memory.WithExplicit(tt.explicit)))
 
-			got, present := extras["explicit"]
-			if present != tt.present || got != tt.want {
-				t.Errorf("extras[explicit] = %v (present %v), want %v (present %v)", got, present, tt.want, tt.present)
+			body, err := json.Marshal(extras)
+			if err != nil {
+				t.Fatalf("marshal: %v", err)
+			}
+			if string(body) != tt.want {
+				t.Errorf("extras = %s, want %s", body, tt.want)
 			}
 		})
+	}
+}
+
+func TestExtras_WithResultLeavesTheOriginalUntouched(t *testing.T) {
+	original := domain.Extras{Genre: "rap"}
+
+	changed := original.WithResult(memory.NewResult(0, "", memory.WithISRCCode("GBARL1600460")))
+
+	if original.ISRC != "" {
+		t.Errorf("original ISRC = %q, want it untouched", original.ISRC)
+	}
+	if changed.ISRC != "GBARL1600460" || changed.Genre != "rap" {
+		t.Errorf("copy = %+v, want the ISRC added and the genre kept", changed)
+	}
+}
+
+func TestExtras_OrKeepsTheReceiversValuesAndFillsTheRest(t *testing.T) {
+	canonical := domain.Extras{Genre: "rap"}
+	other := domain.Extras{Genre: "pop", Album: "DAMN.", TopPick: true}
+
+	got := canonical.Or(other)
+
+	want := domain.Extras{Genre: "rap", Album: "DAMN.", TopPick: true}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Or = %+v, want %+v", got, want)
 	}
 }

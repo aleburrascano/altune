@@ -43,7 +43,7 @@ func extractDeezerFeatured(cs []deezerContributor) []domain.FeaturedArtist {
 			continue
 		}
 		seen[key] = true
-		out = append(out, domain.FeaturedArtist{Name: name, DeezerID: c.ID, Role: domain.RoleFeatured})
+		out = append(out, domain.FeaturedArtist{Name: name, DeezerID: domain.DeezerArtistID(c.ID), Role: domain.RoleFeatured})
 	}
 	return out
 }

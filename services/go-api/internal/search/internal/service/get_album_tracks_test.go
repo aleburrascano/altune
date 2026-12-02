@@ -362,20 +362,13 @@ func deezerTrackFeat(id, title string) domain.SearchResult {
 	return memory.NewResult(
 		domain.ResultKindTrack,
 		title,
-		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: id}}),
-		memory.WithExtras(map[string]any{}),
+		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(id)}}),
+		memory.WithExtras(domain.Extras{}),
 	)
 }
 
 func featuredOf(track domain.SearchResult) []domain.FeaturedArtist {
-	raw, _ := track.Extras["featured_artists"].([]map[string]any)
-	out := make([]domain.FeaturedArtist, 0, len(raw))
-	for _, m := range raw {
-		name, _ := m["name"].(string)
-		deezerID, _ := m["deezer_id"].(int64)
-		out = append(out, domain.FeaturedArtist{Name: name, DeezerID: deezerID})
-	}
-	return out
+	return track.Extras.FeaturedArtists
 }
 
 func deezerAlbum(t testing.TB, tracks []domain.SearchResult, opts ...memory.AlbumTracksPart) *service.GetAlbumTracksService {
@@ -406,10 +399,10 @@ func TestGetAlbumTracks_DeezerTracksTakeTheirFeaturedArtists(t *testing.T) {
 		items := albumTrackItems(t, svc)
 
 		if feats := featuredOf(items[0]); len(feats) != 1 || feats[0].Name != "Destroy Lonely" || feats[0].DeezerID != 99 {
-			t.Fatalf("track 0 featured = %v", items[0].Extras["featured_artists"])
+			t.Fatalf("track 0 featured = %v", items[0].Extras.FeaturedArtists)
 		}
-		if _, present := items[1].Extras["featured_artists"]; present {
-			t.Errorf("track 1 should have no featured, got %v", items[1].Extras["featured_artists"])
+		if present := len(items[1].Extras.FeaturedArtists) > 0; present {
+			t.Errorf("track 1 should have no featured, got %v", items[1].Extras.FeaturedArtists)
 		}
 	})
 
@@ -419,8 +412,8 @@ func TestGetAlbumTracks_DeezerTracksTakeTheirFeaturedArtists(t *testing.T) {
 		if len(items) != 1 {
 			t.Fatalf("items = %d, want the track served without features", len(items))
 		}
-		if _, present := items[0].Extras["featured_artists"]; present {
-			t.Errorf("expected no featured on error, got %v", items[0].Extras["featured_artists"])
+		if present := len(items[0].Extras.FeaturedArtists) > 0; present {
+			t.Errorf("expected no featured on error, got %v", items[0].Extras.FeaturedArtists)
 		}
 	})
 
@@ -429,8 +422,8 @@ func TestGetAlbumTracks_DeezerTracksTakeTheirFeaturedArtists(t *testing.T) {
 		if len(items) != 1 {
 			t.Fatalf("items = %d, want the track served", len(items))
 		}
-		if _, present := items[0].Extras["featured_artists"]; present {
-			t.Errorf("no lookup configured, yet featured = %v", items[0].Extras["featured_artists"])
+		if present := len(items[0].Extras.FeaturedArtists) > 0; present {
+			t.Errorf("no lookup configured, yet featured = %v", items[0].Extras.FeaturedArtists)
 		}
 	})
 }
@@ -517,8 +510,8 @@ func TestNoFeaturedEnrichment_ServesTheTracksAsTheyAreAndLeavesTheBreakerUntouch
 		t.Fatalf("items = %d, want both tracks served", len(items))
 	}
 	for i, item := range items {
-		if _, present := item.Extras["featured_artists"]; present {
-			t.Errorf("track %d featured = %v, want none", i, item.Extras["featured_artists"])
+		if present := len(item.Extras.FeaturedArtists) > 0; present {
+			t.Errorf("track %d featured = %v, want none", i, item.Extras.FeaturedArtists)
 		}
 	}
 	if after := breaker.Snapshot(domain.ProviderDeezer); after != before {
@@ -726,8 +719,8 @@ func TestGetAlbumTracks_PanickingFeaturedLookupIsContained(t *testing.T) {
 	if len(items) != 1 {
 		t.Fatalf("items = %d, want the track served despite the panicking lookup", len(items))
 	}
-	if _, present := items[0].Extras["featured_artists"]; present {
-		t.Errorf("featured should be unset after a panicking lookup, got %v", items[0].Extras["featured_artists"])
+	if present := len(items[0].Extras.FeaturedArtists) > 0; present {
+		t.Errorf("featured should be unset after a panicking lookup, got %v", items[0].Extras.FeaturedArtists)
 	}
 }
 
@@ -800,15 +793,11 @@ func spotifyTrackFeat(title string, featured ...string) domain.SearchResult {
 		domain.ResultKindTrack,
 		title,
 		memory.WithSubtitle("Drake"),
-		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderSpotify, ExternalID: "sp-" + title}}),
-		memory.WithExtras(map[string]any{}),
+		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderSpotify, ExternalID: domain.ProviderExternalID("sp-" + title)}}),
+		memory.WithExtras(domain.Extras{}),
 	)
-	var feats []map[string]any
 	for _, name := range featured {
-		feats = append(feats, domain.FeaturedArtist{Name: name, Role: "featured"}.ToExtrasMap())
-	}
-	if len(feats) > 0 {
-		r.Extras["featured_artists"] = feats
+		r.Extras.FeaturedArtists = append(r.Extras.FeaturedArtists, domain.FeaturedArtist{Name: name, Role: "featured"})
 	}
 	return r
 }

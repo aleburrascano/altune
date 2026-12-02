@@ -37,11 +37,13 @@ type searchTiming struct {
 	partial bool
 }
 
-func (t searchTiming) addTo(payload map[string]any) {
-	attrs := t.stages.logAttrs(t.total)
-	for i := 0; i+1 < len(attrs); i += 2 {
-		payload[attrs[i].(string)] = attrs[i+1]
-	}
-	payload["cached"] = t.cached
-	payload["partial"] = t.partial
+func (t searchTiming) addTo(payload *searchPerformedFields) {
+	payload.FanoutMs = t.stages.fanOut.Milliseconds()
+	payload.RankMs = t.stages.rank.Milliseconds()
+	payload.ArtworkMs = t.stages.artwork.Milliseconds()
+	payload.FavoritesMs = t.stages.favorites.Milliseconds()
+	payload.RelatedMs = t.stages.related.Milliseconds()
+	payload.TotalMs = t.total.Milliseconds()
+	payload.Cached = t.cached
+	payload.Partial = t.partial
 }

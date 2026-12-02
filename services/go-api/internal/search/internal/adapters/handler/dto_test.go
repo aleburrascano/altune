@@ -35,6 +35,19 @@ func servedItem(t *testing.T, result domain.SearchResult) handler.SearchResultDT
 	return dto
 }
 
+func wireExtras(t *testing.T, dto handler.SearchResultDTO) map[string]any {
+	t.Helper()
+	raw, err := json.Marshal(dto.Extras)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
 func sameJSON(t *testing.T, got, want any) bool {
 	t.Helper()
 	g, err := json.Marshal(got)
@@ -58,7 +71,7 @@ func TestSearchResultToDTO_typedRecordTypeAndTierKeepWireBytes(t *testing.T) {
 		memory.WithUPC("123"),
 		memory.WithRecordType("ep"),
 		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: "1"}}),
-		memory.WithExtras(map[string]any{"genre_id": 1}),
+		memory.WithExtras(domain.Extras{GenreID: 1}),
 	)
 	am := memory.NewResult(
 		domain.ResultKindAlbum,
@@ -68,7 +81,7 @@ func TestSearchResultToDTO_typedRecordTypeAndTierKeepWireBytes(t *testing.T) {
 		memory.WithTrackCount(5),
 		memory.WithRecordType("album"),
 		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderAppleMusic, ExternalID: "2"}}),
-		memory.WithExtras(map[string]any{"upc": "123"}),
+		memory.WithExtras(domain.Extras{UPC: "123"}),
 	)
 	solo := memory.NewResult(
 		domain.ResultKindAlbum,
@@ -82,7 +95,7 @@ func TestSearchResultToDTO_typedRecordTypeAndTierKeepWireBytes(t *testing.T) {
 		"Band",
 		memory.WithPopularity(9),
 		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: "4"}}),
-		memory.WithExtras(map[string]any{}),
+		memory.WithExtras(domain.Extras{}),
 	)
 	dup := memory.NewResult(
 		domain.ResultKindArtist,
@@ -119,7 +132,7 @@ func TestSearchResultToDTO_FillsExtrasDurationFromTheResult(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := servedItem(t, tt.result).Extras["duration"]
+			got := servedItem(t, tt.result).Extras.Duration
 			if !sameJSON(t, got, tt.want) {
 				t.Errorf("extras.duration = %v, want %v", got, tt.want)
 			}
@@ -152,7 +165,7 @@ func TestSearchResultToDTO_mbidKeyIsProjectedFromTheKindsTypedField(t *testing.T
 
 			dto := servedItem(t, r)
 
-			if got := dto.Extras["mbid"]; got != c.want {
+			if got := string(dto.Extras.MBID); got != c.want {
 				t.Errorf("extras.mbid = %v, want %q", got, c.want)
 			}
 		})

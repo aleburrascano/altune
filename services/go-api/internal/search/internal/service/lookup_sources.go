@@ -73,8 +73,8 @@ func (s albumTracksSource) dispatch(ctx context.Context, fan *relatedFanOut, _ i
 	if albumID == "" {
 		return
 	}
-	fan.fetchGuardedGroup(ctx, albumTracksLookup(albumID, result), s.breaker, func(ctx context.Context) ([]domain.SearchResult, error) {
-		return s.provider.GetAlbumTracks(ctx, domain.CanonicalContentProvider, albumID)
+	fan.fetchGuardedGroup(ctx, albumTracksLookup(string(albumID), result), s.breaker, func(ctx context.Context) ([]domain.SearchResult, error) {
+		return s.provider.GetAlbumTracks(ctx, domain.CanonicalContentProvider, string(albumID))
 	})
 }
 

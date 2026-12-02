@@ -1,6 +1,7 @@
 package persistence_test
 
 import (
+	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/adapters/persistence"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
@@ -20,12 +21,12 @@ func seedObservation(t *testing.T, store *persistence.PostgresEventStore, at tim
 		OccurredAt: at,
 		UserId:     ids.SystemUserId(),
 		Type:       domain.InteractionTypeDiscographyObserved,
-		Payload: map[string]any{
+		Payload: memory.Payload(map[string]any{
 			"artist_ref":      artistRef,
 			"releases":        releases,
 			"single_provider": single,
 			"provider_counts": counts,
-		},
+		}),
 	}); err != nil {
 		t.Fatalf("append %s: %v", artistRef, err)
 	}
@@ -37,13 +38,13 @@ func seedObservationWithNoID(t *testing.T, store *persistence.PostgresEventStore
 		OccurredAt: at,
 		UserId:     ids.SystemUserId(),
 		Type:       domain.InteractionTypeDiscographyObserved,
-		Payload: map[string]any{
+		Payload: memory.Payload(map[string]any{
 			"artist_ref":            artistRef,
 			"releases":              releases,
 			"single_provider":       single,
 			"single_provider_no_id": noID,
 			"provider_counts":       counts,
-		},
+		}),
 	}); err != nil {
 		t.Fatalf("append %s: %v", artistRef, err)
 	}
@@ -226,7 +227,7 @@ func seedNonDiscographyEvent(t *testing.T, store *persistence.PostgresEventStore
 		OccurredAt: at,
 		UserId:     ids.SystemUserId(),
 		Type:       eventType,
-		Payload:    map[string]any{"result_signature": "synthetic"},
+		Payload:    memory.Payload(map[string]any{"result_signature": "synthetic"}),
 	}); err != nil {
 		t.Fatalf("append %s: %v", eventType, err)
 	}

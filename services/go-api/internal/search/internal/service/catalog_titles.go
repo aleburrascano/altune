@@ -92,7 +92,7 @@ func (s *GetArtistContentService) albumTracklistTitles(ctx context.Context, albu
 }
 
 func fetchTracklist(ctx context.Context, source domain.ProviderLink, lister ports.AlbumContentProvider, into *tracklistTitles) {
-	tracks, err := lister.GetAlbumTracks(ctx, source.Provider, source.ExternalID)
+	tracks, err := lister.GetAlbumTracks(ctx, source.Provider, string(source.ExternalID))
 	if err != nil {
 		into.markIncomplete()
 		slog.WarnContext(ctx, "catalog_titles.album_tracks_failed",

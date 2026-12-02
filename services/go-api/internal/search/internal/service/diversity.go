@@ -57,7 +57,7 @@ func DropCollabArtistCards(results []domain.SearchResult) []domain.SearchResult 
 }
 
 func isCollabOfListedArtist(card domain.SearchResult, fans map[string]int64) bool {
-	if domain.BoolExtra(card.Extras, domain.ExtraTopPick) || !onlyFromDeezer(card) {
+	if card.Extras.TopPick || !onlyFromDeezer(card) {
 		return false
 	}
 	names := creditNames(card.Title)
@@ -116,8 +116,7 @@ func CollapseArtistDuplicates(results []domain.SearchResult) []domain.SearchResu
 		collapsedList := make([]domain.CollapsedArtistSummary, len(g.otherIdxs))
 		for j, idx := range g.otherIdxs {
 			other := results[idx]
-			other.Extras = copyExtras(other.Extras)
-			domain.PutTypedExtras(other.Extras, other)
+			other.Extras = other.Extras.WithResult(other)
 			collapsedList[j] = domain.CollapsedArtistSummary{
 				Title:    other.Title,
 				Subtitle: other.Subtitle,
@@ -127,7 +126,7 @@ func CollapseArtistDuplicates(results []domain.SearchResult) []domain.SearchResu
 			}
 			remove[idx] = true
 		}
-		results[g.primaryIdx] = results[g.primaryIdx].WithExtra(domain.ExtraCollapsedArtists, collapsedList)
+		results[g.primaryIdx].Extras.CollapsedArtists = collapsedList
 	}
 
 	if len(remove) == 0 {
@@ -141,15 +140,4 @@ func CollapseArtistDuplicates(results []domain.SearchResult) []domain.SearchResu
 		}
 	}
 	return out
-}
-
-func copyExtras(src map[string]any) map[string]any {
-	if src == nil {
-		return make(map[string]any)
-	}
-	dst := make(map[string]any, len(src))
-	for k, v := range src {
-		dst[k] = v
-	}
-	return dst
 }

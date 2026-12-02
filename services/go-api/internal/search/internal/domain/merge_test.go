@@ -11,8 +11,7 @@ func albumVariant(provider domain.ProviderName, id, title string, opts ...func(*
 		domain.ResultKindAlbum,
 		title,
 		memory.WithSubtitle("che"),
-		memory.WithSources([]domain.ProviderLink{{Provider: provider, ExternalID: id}}),
-		memory.WithExtras(map[string]any{}),
+		memory.WithSources([]domain.ProviderLink{{Provider: provider, ExternalID: domain.ProviderExternalID(id)}}),
 	)
 	for _, o := range opts {
 		o(&r)
@@ -227,7 +226,7 @@ func TestMergeReleases_typedUPCFolds(t *testing.T) {
 }
 
 func withMBID(id string) func(*domain.SearchResult) {
-	return func(r *domain.SearchResult) { r.ReleaseGroupMBID = id }
+	return func(r *domain.SearchResult) { r.ReleaseGroupMBID = domain.MusicBrainzID(id) }
 }
 
 func withYear(y int) func(*domain.SearchResult) {
@@ -250,8 +249,8 @@ func TestMergeReleases_differentMBIDsStayApart(t *testing.T) {
 	}
 	wantCover := map[string]string{"blue": "blue.jpg", "green": "green.jpg"}
 	for _, m := range merged {
-		if m.Result.ImageURL != wantCover[m.Result.ReleaseGroupMBID] {
-			t.Errorf("MBID %q cover = %q, want %q (artwork leaked across albums)", m.Result.ReleaseGroupMBID, m.Result.ImageURL, wantCover[m.Result.ReleaseGroupMBID])
+		if m.Result.ImageURL != wantCover[string(m.Result.ReleaseGroupMBID)] {
+			t.Errorf("MBID %q cover = %q, want %q (artwork leaked across albums)", m.Result.ReleaseGroupMBID, m.Result.ImageURL, wantCover[string(m.Result.ReleaseGroupMBID)])
 		}
 	}
 }
@@ -413,7 +412,6 @@ func mergedRelease(title string, recordType domain.RecordType, trackCount int) d
 		title,
 		memory.WithTrackCount(trackCount),
 		memory.WithRecordType(recordType),
-		memory.WithExtras(map[string]any{}),
 	)}
 }
 
@@ -507,10 +505,10 @@ func TestMergeReleases_sameAlbumAcrossProvidersStillMerges(t *testing.T) {
 
 func TestMergeReleases_releaseAndReleaseGroupMBIDsAreNotCompared(t *testing.T) {
 	withReleaseGroup := func(id string) func(*domain.SearchResult) {
-		return func(r *domain.SearchResult) { r.ReleaseGroupMBID = id }
+		return func(r *domain.SearchResult) { r.ReleaseGroupMBID = domain.MusicBrainzID(id) }
 	}
 	withRelease := func(id string) func(*domain.SearchResult) {
-		return func(r *domain.SearchResult) { r.ReleaseMBID = id }
+		return func(r *domain.SearchResult) { r.ReleaseMBID = domain.MusicBrainzID(id) }
 	}
 	groups := []domain.ReleaseGroup{
 		idGroup(albumVariant(domain.ProviderMusicBrainz, "mb", "Pinkerton", withReleaseGroup("rg-uuid"))),
@@ -529,7 +527,7 @@ func TestMergeReleases_releaseAndReleaseGroupMBIDsAreNotCompared(t *testing.T) {
 
 func TestMergeReleases_differentReleaseGroupMBIDsStillStayApart(t *testing.T) {
 	withReleaseGroup := func(id string) func(*domain.SearchResult) {
-		return func(r *domain.SearchResult) { r.ReleaseGroupMBID = id }
+		return func(r *domain.SearchResult) { r.ReleaseGroupMBID = domain.MusicBrainzID(id) }
 	}
 	groups := []domain.ReleaseGroup{
 		idGroup(albumVariant(domain.ProviderMusicBrainz, "mb-blue", "Weezer", withReleaseGroup("blue"))),

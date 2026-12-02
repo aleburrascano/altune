@@ -73,26 +73,19 @@ func itunesEntity(kind domain.ResultKind) string {
 func mapITunesResult(item itunesItem, kind domain.ResultKind) domain.SearchResult {
 	artworkURL := upscaleArtwork(item.ArtworkURL100, iTunesListArtworkSize)
 
-	extras := make(map[string]any)
-	if item.PrimaryGenreName != "" {
-		extras[domain.ExtraGenre] = item.PrimaryGenreName
-	}
+	extras := domain.Extras{Genre: item.PrimaryGenreName}
 
 	var title, subtitle string
 	switch kind {
 	case domain.ResultKindTrack:
 		title = item.TrackName
 		subtitle = item.ArtistName
-		extras[domain.ExtraAlbum] = item.CollectionName
-		if item.PreviewURL != "" {
-			extras[domain.ExtraPreviewURL] = item.PreviewURL
-		}
+		extras.Album = item.CollectionName
+		extras.PreviewURL = item.PreviewURL
 	case domain.ResultKindAlbum:
 		title = StripAlbumTypeSuffix(item.CollectionName)
 		subtitle = item.ArtistName
-		if item.Copyright != "" {
-			extras[domain.ExtraCopyright] = item.Copyright
-		}
+		extras.Copyright = item.Copyright
 	case domain.ResultKindArtist:
 		title = item.ArtistName
 	case domain.ResultKindUnknown, domain.ResultKindPlaylist:
@@ -100,7 +93,7 @@ func mapITunesResult(item itunesItem, kind domain.ResultKind) domain.SearchResul
 
 	externalID, sourceURL := itunesSourceRef(item, kind)
 	r := domain.NewProviderResult(kind, title, subtitle, artworkURL,
-		domain.ProviderLink{Provider: domain.ProviderITunes, ExternalID: externalID, URL: sourceURL},
+		domain.ProviderLink{Provider: domain.ProviderITunes, ExternalID: domain.ProviderExternalID(externalID), URL: sourceURL},
 		extras)
 	if kind == domain.ResultKindAlbum {
 		r.RecordType = iTunesRecordType(item.CollectionName)

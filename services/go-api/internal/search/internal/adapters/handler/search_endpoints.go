@@ -9,6 +9,7 @@ import (
 	"altune/go-api/internal/shared/requestuser"
 	"altune/go-api/internal/shared/telemetry"
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -106,7 +107,7 @@ func (h *DiscoveryHandler) handleSearch(w http.ResponseWriter, r *http.Request) 
 	httpserver.WriteJSON(w, http.StatusOK, DiscoverySearchResponse{
 		Query:          q,
 		QueryNorm:      result.QueryNorm,
-		SearchID:       result.SearchId,
+		SearchID:       domain.SearchID(result.SearchId),
 		Results:        results,
 		TopResult:      topResult,
 		Sections:       sections,
@@ -142,10 +143,10 @@ func (h *DiscoveryHandler) warmUnreleased(ctx context.Context, results []domain.
 		}
 		known := make(map[domain.ProviderName]string, len(res.Sources))
 		for _, src := range res.Sources {
-			known[src.Provider] = src.ExternalID
+			known[src.Provider] = string(src.ExternalID)
 		}
 		first := res.Sources[0]
-		artists = append(artists, service.ArtistToRefresh{Provider: first.Provider, ExternalID: first.ExternalID, Name: res.Title, Known: known})
+		artists = append(artists, service.ArtistToRefresh{Provider: first.Provider, ExternalID: string(first.ExternalID), Name: res.Title, Known: known})
 		if len(artists) == warmArtistLimit {
 			break
 		}
@@ -175,7 +176,7 @@ func (h *DiscoveryHandler) handleSearchHistory(w http.ResponseWriter, r *http.Re
 		}
 	})
 
-	httpserver.WriteJSON(w, http.StatusOK, httpserver.NewList(items))
+	httpserver.WriteJSON(w, http.StatusOK, SearchHistoryResponse(httpserver.NewList(items)))
 }
 
 func (h *DiscoveryHandler) handleRecordSearchHistory(w http.ResponseWriter, r *http.Request) {
@@ -233,7 +234,7 @@ func (h *DiscoveryHandler) handleRecordEvent(w http.ResponseWriter, r *http.Requ
 		EventId:          req.EventID,
 		CorrelationId:    boundedCorrelationID(req.CorrelationID),
 		ClientOccurredAt: clientOccurredAt,
-		Payload:          req.Payload,
+		Payload:          domain.EventPayload(req.Payload),
 	}
 	if err := h.eventSvc.Execute(r.Context(), userId, input); err != nil {
 		handleError(w, r, err)
@@ -246,7 +247,18 @@ func (h *DiscoveryHandler) handleRecordEvent(w http.ResponseWriter, r *http.Requ
 
 const maxCorrelationIDLength = 64
 
-func boundedCorrelationID(raw string) string {
+func clientPayload(payload domain.EventPayload) map[string]any {
+	out := make(map[string]any, len(payload))
+	for key, raw := range payload {
+		var value any
+		if err := json.Unmarshal(raw, &value); err == nil {
+			out[key] = value
+		}
+	}
+	return out
+}
+
+func boundedCorrelationID(raw domain.CorrelationID) domain.CorrelationID {
 	if len(raw) > maxCorrelationIDLength {
 		return ""
 	}
@@ -256,12 +268,12 @@ func boundedCorrelationID(raw string) string {
 func (h *DiscoveryHandler) emitClientEvent(r *http.Request, eventType domain.InteractionType, userId ids.UserId, req DiscoveryEventRequest) {
 	h.clientEvents.Emit(r.Context(), telemetry.ClientEvent{
 		Type:          eventType.String(),
-		EventID:       req.EventID,
-		CorrelationID: boundedCorrelationID(req.CorrelationID),
+		EventID:       string(req.EventID),
+		CorrelationID: string(boundedCorrelationID(req.CorrelationID)),
 		AppVersion:    r.Header.Get(telemetry.AppVersionHeader),
 		Platform:      r.Header.Get(telemetry.PlatformHeader),
 		UserID:        userId.String(),
-		Payload:       req.Payload,
+		Payload:       clientPayload(domain.EventPayload(req.Payload)),
 	})
 }
 

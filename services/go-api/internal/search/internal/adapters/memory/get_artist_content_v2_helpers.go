@@ -7,7 +7,7 @@ func TrackFrom(provider domain.ProviderName, id, title, artist string) domain.Se
 		Kind:     domain.ResultKindTrack,
 		Title:    title,
 		Subtitle: artist,
-		Sources:  []domain.ProviderLink{{Provider: provider, ExternalID: id}},
+		Sources:  []domain.ProviderLink{{Provider: provider, ExternalID: domain.ProviderExternalID(id)}},
 	}
 }
 
@@ -16,8 +16,7 @@ func V2Album(provider domain.ProviderName, id, title string, opts ...func(*domai
 		Kind:     domain.ResultKindAlbum,
 		Title:    title,
 		Subtitle: "Che",
-		Sources:  []domain.ProviderLink{{Provider: provider, ExternalID: id}},
-		Extras:   map[string]any{},
+		Sources:  []domain.ProviderLink{{Provider: provider, ExternalID: domain.ProviderExternalID(id)}},
 	}
 	for _, o := range opts {
 		o(&r)

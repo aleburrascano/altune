@@ -20,7 +20,7 @@ import (
 func songs(titles ...string) []domain.UnreleasedSong {
 	out := make([]domain.UnreleasedSong, len(titles))
 	for i, title := range titles {
-		out[i] = domain.UnreleasedSong{GeniusID: i + 1, Title: title}
+		out[i] = domain.UnreleasedSong{GeniusID: domain.GeniusID(i + 1), Title: title}
 	}
 	return out
 }

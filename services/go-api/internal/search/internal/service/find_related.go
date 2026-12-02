@@ -212,7 +212,7 @@ func tryReserveProviderCall(calls *atomic.Int32, limit int) bool {
 func extractDeezerID(r domain.SearchResult) string {
 	for _, src := range r.Sources {
 		if domain.IsCanonicalContentProvider(src.Provider) {
-			return src.ExternalID
+			return string(src.ExternalID)
 		}
 	}
 	return ""
@@ -233,7 +233,7 @@ func matchesToSearchResults(matches []ports.RelatedTrackMatch) []domain.SearchRe
 			Confidence: domain.ConfidenceLow,
 			Sources:    []domain.ProviderLink{},
 			Album:      m.Album,
-			Extras:     map[string]any{domain.ExtraAlbum: m.Album, "source": "library"},
+			Extras:     domain.Extras{Album: m.Album, Source: "library"},
 		})
 	}
 	return results

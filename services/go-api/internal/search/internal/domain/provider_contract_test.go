@@ -3,6 +3,7 @@ package domain_test
 import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
+	"encoding/json"
 	"testing"
 )
 
@@ -68,26 +69,15 @@ func TestPutTypedExtras_ProjectsTheTypedFieldsOntoTheirWireKeys(t *testing.T) {
 		memory.WithArtworkPath(domain.ArtworkPathIdentity),
 	)
 
-	extras := map[string]any{}
-	domain.PutTypedExtras(extras, r)
+	body, err := json.Marshal(domain.Extras{}.WithResult(r))
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
 
-	want := map[string]any{
-		"record_type":  "ep",
-		"isrc":         "GBARL1600460",
-		"upc":          "724384960650",
-		"duration":     222,
-		"track_number": 4,
-		"disc_number":  2,
-		"explicit":     true,
-		"artwork_path": "identity",
-	}
-	for key, value := range want {
-		if extras[key] != value {
-			t.Errorf("extras[%q] = %v, want %v", key, extras[key], value)
-		}
-	}
-	if len(extras) != len(want) {
-		t.Errorf("extras = %v, want exactly %v", extras, want)
+	const want = `{"artwork_path":"identity","disc_number":2,"duration":222,"explicit":true,"isrc":"GBARL1600460",` +
+		`"record_type":"ep","track_number":4,"upc":"724384960650"}`
+	if string(body) != want {
+		t.Errorf("extras = %s, want exactly %s", body, want)
 	}
 }
 

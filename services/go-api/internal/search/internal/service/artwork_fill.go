@@ -182,7 +182,7 @@ func needsDurableIdentity(r domain.SearchResult) bool {
 
 func durableIdentityRef(r domain.SearchResult) ports.IdentityRef {
 	src := r.Sources[0]
-	return ports.IdentityRef{Kind: r.Kind, Provider: src.Provider.Key(), ExternalID: src.ExternalID}
+	return ports.IdentityRef{Kind: r.Kind, Provider: src.Provider.Key(), ExternalID: string(src.ExternalID)}
 }
 
 type prefetchedIdentities map[ports.IdentityRef]ports.IdentityHit
@@ -231,7 +231,7 @@ func defaultArtworkSource(result *domain.SearchResult) {
 }
 
 func (a *ArtworkFiller) lookupMBID(ctx context.Context, result *domain.SearchResult) string {
-	if mbid := cmp.Or(result.EntityMBID(), a.lookupDurableIdentity(ctx, result)); mbid != "" {
+	if mbid := cmp.Or(string(result.EntityMBID()), a.lookupDurableIdentity(ctx, result)); mbid != "" {
 		return mbid
 	}
 	return a.lookupMBIDIndex(ctx, *result)

@@ -1,6 +1,7 @@
 package persistence_test
 
 import (
+	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/adapters/persistence"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/shared/clock"
@@ -19,8 +20,8 @@ func performSearch(t *testing.T, store *persistence.PostgresEventStore, userId i
 	t.Helper()
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 		UserId: userId, Type: domain.InteractionTypeSearchPerformed,
-		QueryNorm: queryNorm, SearchId: searchID,
-		Payload: map[string]any{"zero_result": false},
+		QueryNorm: queryNorm, SearchId: domain.SearchID(searchID),
+		Payload: memory.Payload(map[string]any{"zero_result": false}),
 	})
 }
 
@@ -52,8 +53,8 @@ func TestPostgresEventStore_NonZeroNoClickQueries_IgnoresClientQueryNorm(t *test
 	performSearch(t, store, honest, qAnswered, answeredSearch)
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 		UserId: honest, Type: domain.InteractionTypeResultClicked,
-		SearchId: answeredSearch, QueryNorm: "garbled " + suffix,
-		Payload: map[string]any{"result_signature": "s"},
+		SearchId: domain.SearchID(answeredSearch), QueryNorm: "garbled " + suffix,
+		Payload: memory.Payload(map[string]any{"result_signature": "s"}),
 	})
 
 	performSearch(t, store, honest, qTarget, uuid.New().String())
@@ -62,8 +63,8 @@ func TestPostgresEventStore_NonZeroNoClickQueries_IgnoresClientQueryNorm(t *test
 	for _, searchID := range []string{"", attackerSearch} {
 		appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 			UserId: attacker, Type: domain.InteractionTypeResultClicked,
-			SearchId: searchID, QueryNorm: qTarget,
-			Payload: map[string]any{"result_signature": "s"},
+			SearchId: domain.SearchID(searchID), QueryNorm: qTarget,
+			Payload: memory.Payload(map[string]any{"result_signature": "s"}),
 		})
 	}
 
@@ -111,7 +112,7 @@ func TestPostgresEventStore_Append_ResolvesClientQueryNormFromSearch(t *testing.
 			eventID := uuid.New().String()
 			appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 				UserId: tc.userId, Type: domain.InteractionTypePlay,
-				SearchId: tc.searchID, EventId: eventID, QueryNorm: "forged " + suffix,
+				SearchId: domain.SearchID(tc.searchID), EventId: domain.EventID(eventID), QueryNorm: "forged " + suffix,
 			})
 			got := storedQueryNorm(t, pool, tc.userId, eventID)
 			if (got == nil) != (tc.want == nil) || (got != nil && *got != *tc.want) {
@@ -150,9 +151,9 @@ func showResults(t *testing.T, store *persistence.PostgresEventStore, userId ids
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 		OccurredAt: occurredAt,
 		UserId:     userId, Type: domain.InteractionTypeSearchPerformed,
-		SearchId:  uuid.New().String(),
+		SearchId:  domain.SearchID(uuid.New().String()),
 		QueryNorm: "shown",
-		Payload:   map[string]any{"shown_signatures": sigs},
+		Payload:   memory.Payload(map[string]any{"shown_signatures": sigs}),
 	})
 }
 
@@ -177,26 +178,26 @@ func TestPostgresEventStore_SatisfactionSignals_RequiresShownResult(t *testing.T
 	for _, typ := range []domain.InteractionType{domain.InteractionTypePlay, domain.InteractionTypeCompleted} {
 		appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 			UserId: attacker, Type: typ,
-			Payload: map[string]any{"result_signature": sigForged},
+			Payload: memory.Payload(map[string]any{"result_signature": sigForged}),
 		})
 	}
 	showResults(t, store, viewer, now, sigForged)
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 		UserId: attacker, Type: domain.InteractionTypePlay,
-		Payload: map[string]any{"result_signature": sigForged},
+		Payload: memory.Payload(map[string]any{"result_signature": sigForged}),
 	})
 
 	const shownResultWindow = 24 * time.Hour
 	showResults(t, store, stale, now.Add(-shownResultWindow-time.Hour), sigForged)
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 		UserId: stale, Type: domain.InteractionTypePlay,
-		Payload: map[string]any{"result_signature": sigForged},
+		Payload: memory.Payload(map[string]any{"result_signature": sigForged}),
 	})
 
 	showResults(t, store, honest, now.Add(-time.Minute), sigLegit)
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 		UserId: honest, Type: domain.InteractionTypeCompleted,
-		Payload: map[string]any{"result_signature": sigLegit},
+		Payload: memory.Payload(map[string]any{"result_signature": sigLegit}),
 	})
 
 	signals, err := store.SatisfactionSignals(ctx, now.Add(-time.Minute))
@@ -239,26 +240,26 @@ func TestPostgresEventStore_SatisfactionSignals(t *testing.T) {
 	for range 10 {
 		appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 			UserId: userA, Type: domain.InteractionTypePlay,
-			Payload: map[string]any{"result_signature": sigCapped},
+			Payload: memory.Payload(map[string]any{"result_signature": sigCapped}),
 		})
 	}
 
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 		UserId: userA, Type: domain.InteractionTypePlay,
-		Payload: map[string]any{"result_signature": sigMixed},
+		Payload: memory.Payload(map[string]any{"result_signature": sigMixed}),
 	})
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 		UserId: userA, Type: domain.InteractionTypeCompleted,
-		Payload: map[string]any{"result_signature": sigMixed},
+		Payload: memory.Payload(map[string]any{"result_signature": sigMixed}),
 	})
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 		UserId: userB, Type: domain.InteractionTypeSkip,
-		Payload: map[string]any{"result_signature": sigMixed, "dwell_ms": 1500},
+		Payload: memory.Payload(map[string]any{"result_signature": sigMixed, "dwell_ms": 1500}),
 	})
 
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 		UserId: userB, Type: domain.InteractionTypePlay,
-		Payload: map[string]any{"result_signature": sigPoisoned},
+		Payload: memory.Payload(map[string]any{"result_signature": sigPoisoned}),
 	})
 	for _, dwell := range []any{"abc", map[string]any{"ms": 5}, nil, 25000} {
 		payload := map[string]any{"result_signature": sigPoisoned}
@@ -266,17 +267,17 @@ func TestPostgresEventStore_SatisfactionSignals(t *testing.T) {
 			payload["dwell_ms"] = dwell
 		}
 		appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
-			UserId: userB, Type: domain.InteractionTypeSkip, Payload: payload,
+			UserId: userB, Type: domain.InteractionTypeSkip, Payload: memory.Payload(payload),
 		})
 	}
 
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 		UserId: userC, Type: domain.InteractionTypePlay,
-		Payload: map[string]any{"result_signature": sigZeroNet},
+		Payload: memory.Payload(map[string]any{"result_signature": sigZeroNet}),
 	})
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 		UserId: userC, Type: domain.InteractionTypeSkip,
-		Payload: map[string]any{"result_signature": sigZeroNet, "dwell_ms": 100},
+		Payload: memory.Payload(map[string]any{"result_signature": sigZeroNet, "dwell_ms": 100}),
 	})
 
 	signals, err := store.SatisfactionSignals(ctx, time.Now().UTC().Add(-time.Minute))
@@ -318,7 +319,7 @@ func TestPostgresEventStore_ZeroResultQueries(t *testing.T) {
 	search := func(queryNorm string, payload map[string]any) {
 		appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 			UserId: userId, Type: domain.InteractionTypeSearchPerformed,
-			QueryNorm: queryNorm, Payload: payload,
+			QueryNorm: queryNorm, Payload: memory.Payload(payload),
 		})
 	}
 	search(qHit, map[string]any{"zero_result": true})
@@ -358,7 +359,7 @@ func TestPostgresEventStore_ZeroResultTotal(t *testing.T) {
 	search := func(queryNorm string, payload map[string]any) {
 		appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 			UserId: userId, Type: domain.InteractionTypeSearchPerformed,
-			QueryNorm: queryNorm, Payload: payload,
+			QueryNorm: queryNorm, Payload: memory.Payload(payload),
 		})
 	}
 
@@ -406,24 +407,24 @@ func TestPostgresEventStore_NonZeroNoClickQueries(t *testing.T) {
 
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 		UserId: userId, Type: domain.InteractionTypeSearchPerformed,
-		QueryNorm: qNoClick, Payload: map[string]any{"zero_result": false},
+		QueryNorm: qNoClick, Payload: memory.Payload(map[string]any{"zero_result": false}),
 	})
 	clickedSearchID := uuid.New().String()
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
-		UserId: userId, Type: domain.InteractionTypeSearchPerformed, SearchId: clickedSearchID,
-		QueryNorm: qClicked, Payload: map[string]any{"zero_result": false},
+		UserId: userId, Type: domain.InteractionTypeSearchPerformed, SearchId: domain.SearchID(clickedSearchID),
+		QueryNorm: qClicked, Payload: memory.Payload(map[string]any{"zero_result": false}),
 	})
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
-		UserId: userId, Type: domain.InteractionTypeResultClicked, SearchId: clickedSearchID,
-		Payload: map[string]any{"result_signature": "s"},
-	})
-	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
-		UserId: userId, Type: domain.InteractionTypeSearchPerformed,
-		QueryNorm: qZero, Payload: map[string]any{"zero_result": true},
+		UserId: userId, Type: domain.InteractionTypeResultClicked, SearchId: domain.SearchID(clickedSearchID),
+		Payload: memory.Payload(map[string]any{"result_signature": "s"}),
 	})
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 		UserId: userId, Type: domain.InteractionTypeSearchPerformed,
-		QueryNorm: qPoison, Payload: map[string]any{"zero_result": "nope"},
+		QueryNorm: qZero, Payload: memory.Payload(map[string]any{"zero_result": true}),
+	})
+	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
+		UserId: userId, Type: domain.InteractionTypeSearchPerformed,
+		QueryNorm: qPoison, Payload: memory.Payload(map[string]any{"zero_result": "nope"}),
 	})
 
 	counts, err := store.NonZeroNoClickQueries(ctx, time.Now().UTC().Add(-time.Minute), 1000)
@@ -456,7 +457,7 @@ func TestPostgresEventStore_AbandonedSearches(t *testing.T) {
 	search := func(userId ids.UserId, queryNorm, searchID string, at time.Time) {
 		appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 			UserId: userId, Type: domain.InteractionTypeSearchPerformed,
-			QueryNorm: queryNorm, SearchId: searchID, OccurredAt: at,
+			QueryNorm: queryNorm, SearchId: domain.SearchID(searchID), OccurredAt: at,
 		})
 	}
 
@@ -480,9 +481,9 @@ func TestPostgresEventStore_AbandonedSearches(t *testing.T) {
 	clickedSearchID := uuid.New().String()
 	search(userD, qClicked, clickedSearchID, base)
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
-		UserId: userD, Type: domain.InteractionTypeResultClicked, SearchId: clickedSearchID,
+		UserId: userD, Type: domain.InteractionTypeResultClicked, SearchId: domain.SearchID(clickedSearchID),
 		OccurredAt: base.Add(5 * time.Second),
-		Payload:    map[string]any{"result_signature": "s"},
+		Payload:    memory.Payload(map[string]any{"result_signature": "s"}),
 	})
 	search(userD, "zz retry four "+suffix, "", base.Add(30*time.Second))
 
@@ -546,8 +547,8 @@ func TestPostgresEventStore_Append_EventIDDedupAndMalformedIDs(t *testing.T) {
 		userId := newEventTestUser(t.Context(), t, pool)
 		eventID := uuid.New().String()
 		ev := domain.InteractionEvent{
-			UserId: userId, Type: domain.InteractionTypeLibraryAdd, EventId: eventID,
-			Payload: map[string]any{"result_signature": "sig-dedup"},
+			UserId: userId, Type: domain.InteractionTypeLibraryAdd, EventId: domain.EventID(eventID),
+			Payload: memory.Payload(map[string]any{"result_signature": "sig-dedup"}),
 		}
 		appendOrFatal(t.Context(), t, store, ev)
 		appendOrFatal(t.Context(), t, store, ev)
@@ -562,12 +563,12 @@ func TestPostgresEventStore_Append_EventIDDedupAndMalformedIDs(t *testing.T) {
 		eventID := uuid.New().String()
 
 		appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
-			UserId: replayer, Type: domain.InteractionTypeLibraryAdd, EventId: eventID,
-			Payload: map[string]any{"result_signature": "sig-replayed"},
+			UserId: replayer, Type: domain.InteractionTypeLibraryAdd, EventId: domain.EventID(eventID),
+			Payload: memory.Payload(map[string]any{"result_signature": "sig-replayed"}),
 		})
 		appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
-			UserId: victim, Type: domain.InteractionTypeLibraryAdd, EventId: eventID,
-			Payload: map[string]any{"result_signature": "sig-own"},
+			UserId: victim, Type: domain.InteractionTypeLibraryAdd, EventId: domain.EventID(eventID),
+			Payload: memory.Payload(map[string]any{"result_signature": "sig-own"}),
 		})
 
 		if n := countRows(t, victim); n != 1 {

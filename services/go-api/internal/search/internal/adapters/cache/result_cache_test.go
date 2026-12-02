@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -21,8 +22,8 @@ func TestRedisResultCaches_StoreUnderTheirV2KeyAndTTL(t *testing.T) {
 		key  string
 		ttl  time.Duration
 	}{
-		{"search results", cache.NewRedisResultCache, "discovery:results:v2:" + humbleTrackHash, 45 * time.Second},
-		{"held slates", cache.NewRedisHeldSlateCache, "discovery:heldslate:v2:" + humbleTrackHash, 30 * time.Minute},
+		{"search results", cache.NewRedisResultCache, "discovery:results:v3:" + humbleTrackHash, 45 * time.Second},
+		{"held slates", cache.NewRedisHeldSlateCache, "discovery:heldslate:v3:" + humbleTrackHash, 30 * time.Minute},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -126,7 +127,7 @@ func TestRedisResultCache_RecordTypeIsStoredAsItsBareString(t *testing.T) {
 	cache.NewRedisResultCache(client).Set(context.Background(), "humble|track",
 		[]domain.SearchResult{memory.NewResult(domain.ResultKindAlbum, "Blue", memory.WithRecordType("ep"))})
 
-	raw, err := server.Get("discovery:results:v2:" + humbleTrackHash)
+	raw, err := server.Get("discovery:results:v3:" + humbleTrackHash)
 	if err != nil {
 		t.Fatalf("read stored entry: %v", err)
 	}
@@ -135,52 +136,51 @@ func TestRedisResultCache_RecordTypeIsStoredAsItsBareString(t *testing.T) {
 	}
 }
 
-const collapsedArtistsStoredBytes = `"collapsed_artists":[{"title":"Band","subtitle":"","image_url":"https://img/b.jpg","sources":[{"Provider":11,"ExternalID":"5","URL":""}],"extras":{"mbid":"m1"}}]`
-
 func withCollapsedArtist() domain.SearchResult {
-	return memory.NewResult(domain.ResultKindArtist, "Band").WithExtra(domain.ExtraCollapsedArtists, []domain.CollapsedArtistSummary{{
+	return memory.NewResult(domain.ResultKindArtist, "Band", memory.WithExtras(domain.Extras{CollapsedArtists: []domain.CollapsedArtistSummary{{
 		Title:    "Band",
 		ImageURL: "https://img/b.jpg",
 		Sources:  []domain.ProviderLink{{Provider: domain.ProviderSpotify, ExternalID: "5"}},
-		Extras:   map[string]any{"mbid": "m1"},
-	}})
+		Extras:   domain.Extras{MBID: "m1"},
+	}}}))
 }
 
-func TestRedisResultCaches_CollapsedArtistsKeepTheirStoredBytes(t *testing.T) {
+func TestRedisResultCaches_CollapsedArtistsRoundTrip(t *testing.T) {
+	ctx := context.Background()
 	tests := []struct {
-		name  string
-		store func(*goredis.Client, []domain.SearchResult)
+		name string
+		path func(*goredis.Client) (set func([]domain.SearchResult), get func() ([]domain.SearchResult, bool))
 	}{
-		{"search results", func(c *goredis.Client, r []domain.SearchResult) {
-			cache.NewRedisResultCache(c).Set(context.Background(), "band|artist", r)
+		{"search results", func(c *goredis.Client) (func([]domain.SearchResult), func() ([]domain.SearchResult, bool)) {
+			rc := cache.NewRedisResultCache(c)
+			return func(r []domain.SearchResult) { rc.Set(ctx, "band|artist", r) },
+				func() ([]domain.SearchResult, bool) { return rc.Get(ctx, "band|artist") }
 		}},
-		{"held slates", func(c *goredis.Client, r []domain.SearchResult) {
-			cache.NewRedisHeldSlateCache(c).Set(context.Background(), "band|artist", r)
+		{"held slates", func(c *goredis.Client) (func([]domain.SearchResult), func() ([]domain.SearchResult, bool)) {
+			rc := cache.NewRedisHeldSlateCache(c)
+			return func(r []domain.SearchResult) { rc.Set(ctx, "band|artist", r) },
+				func() ([]domain.SearchResult, bool) { return rc.Get(ctx, "band|artist") }
 		}},
-		{"provider results", func(c *goredis.Client, r []domain.SearchResult) {
-			cache.NewRedisProviderResultCache(c, time.Minute).Set(context.Background(), domain.ProviderSpotify, "band|artist", r)
+		{"provider results", func(c *goredis.Client) (func([]domain.SearchResult), func() ([]domain.SearchResult, bool)) {
+			rc := cache.NewRedisProviderResultCache(c, time.Minute)
+			return func(r []domain.SearchResult) { rc.Set(ctx, domain.ProviderSpotify, "band|artist", r) },
+				func() ([]domain.SearchResult, bool) { return rc.Get(ctx, domain.ProviderSpotify, "band|artist") }
 		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			server, client := newRedis(t)
+			_, client := newRedis(t)
 			original := withCollapsedArtist()
+			set, get := tt.path(client)
 
-			tt.store(client, []domain.SearchResult{original})
+			set([]domain.SearchResult{original})
+			got, hit := get()
 
-			keys := storedKeys(server)
-			if len(keys) != 1 {
-				t.Fatalf("stored keys = %v, want 1", keys)
+			if !hit || len(got) != 1 {
+				t.Fatalf("Get = (%v,%v), want one result", got, hit)
 			}
-			raw, err := server.Get(keys[0])
-			if err != nil {
-				t.Fatalf("read stored entry: %v", err)
-			}
-			if !strings.Contains(raw, collapsedArtistsStoredBytes) {
-				t.Errorf("stored entry = %s, want it to contain %s", raw, collapsedArtistsStoredBytes)
-			}
-			if _, still := original.Extras[domain.ExtraCollapsedArtists].([]domain.CollapsedArtistSummary); !still {
-				t.Errorf("storing replaced the caller's extra with %T", original.Extras[domain.ExtraCollapsedArtists])
+			if !reflect.DeepEqual(got[0].Extras.CollapsedArtists, original.Extras.CollapsedArtists) {
+				t.Errorf("collapsed artists = %+v, want %+v", got[0].Extras.CollapsedArtists, original.Extras.CollapsedArtists)
 			}
 		})
 	}
@@ -216,7 +216,7 @@ func TestRedisResultCache_KeyIsolationAndMiss(t *testing.T) {
 
 func TestRedisResultCache_CorruptValueIsMiss(t *testing.T) {
 	server, client := newRedis(t)
-	if err := server.Set("discovery:results:v2:"+humbleTrackHash, "{not json["); err != nil {
+	if err := server.Set("discovery:results:v3:"+humbleTrackHash, "{not json["); err != nil {
 		t.Fatalf("seed corrupt value: %v", err)
 	}
 	if got, hit := cache.NewRedisResultCache(client).Get(context.Background(), "humble|track"); hit || got != nil {
@@ -256,8 +256,8 @@ func TestRedisProviderResultCache_PerProviderAnswersShareOneTTL(t *testing.T) {
 		t.Fatal("another provider must not see deezer's answer")
 	}
 
-	deezerKey := "discovery:provider:v1:ef8bf687a976a775b2b7201faf4333a1"
-	musicbrainzKey := "discovery:provider:v1:e9c0b4c3d9cdea8ea0b90b4eb10dfe5c"
+	deezerKey := "discovery:provider:v2:ef8bf687a976a775b2b7201faf4333a1"
+	musicbrainzKey := "discovery:provider:v2:e9c0b4c3d9cdea8ea0b90b4eb10dfe5c"
 	assertStored(t, server, deezerKey, 10*time.Minute)
 	assertStored(t, server, musicbrainzKey, 10*time.Minute)
 	if raw, _ := server.Get(musicbrainzKey); raw != "[]" {

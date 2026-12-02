@@ -331,9 +331,9 @@ func scanDueArtist(row pgx.CollectableRow) (ports.UnreleasedDueArtist, error) {
 }
 
 type storedLink struct {
-	Provider   string `json:"provider"`
-	ExternalID string `json:"external_id"`
-	URL        string `json:"url"`
+	Provider   string                    `json:"provider"`
+	ExternalID domain.ProviderExternalID `json:"external_id"`
+	URL        string                    `json:"url"`
 }
 
 type storedVersion struct {
@@ -346,18 +346,18 @@ type storedVersion struct {
 }
 
 type storedSong struct {
-	GeniusID     int          `json:"genius_id"`
-	Title        string       `json:"title"`
-	CoverURL     string       `json:"cover_url,omitempty"`
-	GeniusURL    string       `json:"genius_url"`
-	ReleaseDate  string       `json:"release_date,omitempty"`
-	HasMedia     *bool        `json:"has_media"`
-	Quality      string       `json:"quality,omitempty"`
-	TrackerKey   string       `json:"tracker_key,omitempty"`
-	AudioLinks   []storedLink `json:"audio_links,omitempty"`
-	OffStreaming bool         `json:"off_streaming,omitempty"`
-	OpenURL      string       `json:"open_url,omitempty"`
-	OpenHost     string       `json:"open_host,omitempty"`
+	GeniusID     domain.GeniusID `json:"genius_id"`
+	Title        string          `json:"title"`
+	CoverURL     string          `json:"cover_url,omitempty"`
+	GeniusURL    string          `json:"genius_url"`
+	ReleaseDate  string          `json:"release_date,omitempty"`
+	HasMedia     *bool           `json:"has_media"`
+	Quality      string          `json:"quality,omitempty"`
+	TrackerKey   string          `json:"tracker_key,omitempty"`
+	AudioLinks   []storedLink    `json:"audio_links,omitempty"`
+	OffStreaming bool            `json:"off_streaming,omitempty"`
+	OpenURL      string          `json:"open_url,omitempty"`
+	OpenHost     string          `json:"open_host,omitempty"`
 
 	Versions []storedVersion `json:"versions,omitempty"`
 }

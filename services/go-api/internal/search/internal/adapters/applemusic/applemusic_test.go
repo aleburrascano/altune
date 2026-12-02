@@ -153,14 +153,14 @@ func TestAppleMusicAdapter_Search_mapsAllKinds(t *testing.T) {
 	if track.Duration != 201 {
 		t.Errorf("track.Duration = %d, want 201", track.Duration)
 	}
-	if track.Extras["composer"] != "Max Martin, Oscar Holter, Abel Tesfaye" {
-		t.Errorf("track composer extra = %v", track.Extras["composer"])
+	if track.Extras.Composer != "Max Martin, Oscar Holter, Abel Tesfaye" {
+		t.Errorf("track composer extra = %v", track.Extras.Composer)
 	}
 	if track.ImageURL != "https://example.com/1000x1000bb.jpg" {
 		t.Errorf("track.ImageURL = %q, want the {w}x{h} template filled with 1000x1000", track.ImageURL)
 	}
-	if track.Extras["preview_url"] != "https://audio-ssl.itunes.apple.com/preview.m4a" {
-		t.Errorf("track preview_url extra = %v", track.Extras["preview_url"])
+	if track.Extras.PreviewURL != "https://audio-ssl.itunes.apple.com/preview.m4a" {
+		t.Errorf("track preview_url extra = %v", track.Extras.PreviewURL)
 	}
 	if track.Explicit == nil || !*track.Explicit {
 		t.Errorf("track Explicit = %v, want true", track.Explicit)
@@ -173,8 +173,8 @@ func TestAppleMusicAdapter_Search_mapsAllKinds(t *testing.T) {
 	if album.TrackCount != 14 {
 		t.Errorf("album.TrackCount = %d, want 14", album.TrackCount)
 	}
-	if _, ok := album.Extras["upc"]; ok {
-		t.Errorf("album upc extra = %v, want the UPC only in the typed field", album.Extras["upc"])
+	if album.Extras.UPC != "" {
+		t.Errorf("album upc extra = %v, want the UPC only in the typed field", album.Extras.UPC)
 	}
 	if album.UPC != "00602435610238" {
 		t.Errorf("album.UPC = %q, want typed upc (merge's album tier reads it)", album.UPC)
@@ -187,7 +187,7 @@ func TestAppleMusicAdapter_Search_mapsAllKinds(t *testing.T) {
 	if artist.Title != "The Weeknd" {
 		t.Errorf("artist.Title = %q", artist.Title)
 	}
-	if artist.Extras["bio"] == "" {
+	if artist.Extras.Bio == "" {
 		t.Errorf("artist bio extra missing")
 	}
 }

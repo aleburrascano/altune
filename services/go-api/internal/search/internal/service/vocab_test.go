@@ -57,7 +57,7 @@ func deezerResult(kind domain.ResultKind, title, subtitle string, popularity flo
 		title,
 		memory.WithSubtitle(subtitle),
 		memory.WithPopularity(popularity),
-		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: title, URL: "https://x/" + title}}),
+		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(title), URL: "https://x/" + title}}),
 	)
 }
 

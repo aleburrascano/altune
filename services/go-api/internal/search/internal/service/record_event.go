@@ -5,9 +5,12 @@ import (
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"time"
 )
@@ -31,11 +34,11 @@ func (NoopActivityFeed) EmitActivity(string) {}
 
 type RecordEventInput struct {
 	Type             domain.InteractionType
-	SearchId         string
-	EventId          string
-	CorrelationId    string
+	SearchId         domain.SearchID
+	EventId          domain.EventID
+	CorrelationId    domain.CorrelationID
 	ClientOccurredAt time.Time
-	Payload          map[string]any
+	Payload          domain.EventPayload
 }
 
 const (
@@ -43,7 +46,7 @@ const (
 	maxPayloadKeys  = 32
 )
 
-func validatePayloadBounds(payload map[string]any) error {
+func validatePayloadBounds(payload domain.EventPayload) error {
 	if len(payload) > maxPayloadKeys {
 		return domain.NewInvalidEventError(fmt.Sprintf("payload must hold at most %d keys", maxPayloadKeys))
 	}
@@ -53,27 +56,29 @@ func validatePayloadBounds(payload map[string]any) error {
 	return validatePayloadSize(payload)
 }
 
-func payloadStringsAreStorable(v any) bool {
-	switch t := v.(type) {
-	case string:
-		return domain.IsStorableText(t)
-	case map[string]any:
-		for k, item := range t {
-			if !domain.IsStorableText(k) || !payloadStringsAreStorable(item) {
-				return false
-			}
-		}
-	case []any:
-		for _, item := range t {
-			if !payloadStringsAreStorable(item) {
-				return false
-			}
+func payloadStringsAreStorable(payload domain.EventPayload) bool {
+	for key, raw := range payload {
+		if !domain.IsStorableText(key) || !jsonStringsAreStorable(raw) {
+			return false
 		}
 	}
 	return true
 }
 
-func validatePayloadSize(payload map[string]any) error {
+func jsonStringsAreStorable(raw json.RawMessage) bool {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return errors.Is(err, io.EOF)
+		}
+		if s, isString := tok.(string); isString && !domain.IsStorableText(s) {
+			return false
+		}
+	}
+}
+
+func validatePayloadSize(payload domain.EventPayload) error {
 	stored, err := json.Marshal(payload)
 	if err != nil {
 		return domain.NewInvalidEventError("payload must be JSON-serializable")
@@ -84,27 +89,33 @@ func validatePayloadSize(payload map[string]any) error {
 	return nil
 }
 
-func validatePayloadTypes(payload map[string]any) error {
+func validatePayloadTypes(payload domain.EventPayload) error {
 	for _, key := range [...]string{domain.PayloadKeyDwellMs, domain.PayloadKeyTailNoiseTop5} {
-		if v, ok := payload[key]; ok {
-			if _, isNum := v.(float64); !isNum {
-				return domain.NewInvalidEventError(fmt.Sprintf("payload.%s must be a number", key))
-			}
+		if !payloadHas[float64](payload, key) {
+			return domain.NewInvalidEventError(fmt.Sprintf("payload.%s must be a number", key))
 		}
 	}
-	if v, ok := payload[domain.PayloadKeyZeroResult]; ok {
-		if _, isBool := v.(bool); !isBool {
-			return domain.NewInvalidEventError(fmt.Sprintf("payload.%s must be a boolean", domain.PayloadKeyZeroResult))
-		}
+	if !payloadHas[bool](payload, domain.PayloadKeyZeroResult) {
+		return domain.NewInvalidEventError(fmt.Sprintf("payload.%s must be a boolean", domain.PayloadKeyZeroResult))
 	}
 	for _, key := range [...]string{domain.PayloadKeyResultSignature, domain.PayloadKeySessionId} {
-		if v, ok := payload[key]; ok {
-			if _, isStr := v.(string); !isStr {
-				return domain.NewInvalidEventError(fmt.Sprintf("payload.%s must be a string", key))
-			}
+		if !payloadHas[string](payload, key) {
+			return domain.NewInvalidEventError(fmt.Sprintf("payload.%s must be a string", key))
 		}
 	}
 	return nil
+}
+
+func payloadHas[T float64 | bool | string](payload domain.EventPayload, key string) bool {
+	raw, present := payload[key]
+	if !present {
+		return true
+	}
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return false
+	}
+	var value T
+	return json.Unmarshal(raw, &value) == nil
 }
 
 func requiresEventID(t domain.InteractionType) bool {
@@ -116,25 +127,32 @@ var eventTypesRequiringID = []domain.InteractionType{
 	domain.InteractionTypeAcquisitionUi, domain.InteractionTypeClientError,
 }
 
-func validateEventID(t domain.InteractionType, eventID string) error {
+func validateEventID(t domain.InteractionType, eventID domain.EventID) error {
 	if eventID == "" {
 		if requiresEventID(t) {
 			return domain.NewInvalidEventError(fmt.Sprintf("event_id is required for %q events", t))
 		}
 		return nil
 	}
-	if id, err := ids.ParseEntityId(eventID); err != nil || id.IsZero() {
+	if id, err := ids.ParseEntityId(string(eventID)); err != nil || id.IsZero() {
 		return domain.NewInvalidEventError("event_id must be a non-nil UUID")
 	}
 	return nil
 }
 
 func (s *RecordEventService) RecordAnonymousAuthFailure(ctx context.Context, reason, appVersion string) error {
+	payload, err := domain.NewEventPayload(
+		domain.Field("reason", reason),
+		domain.Field("app_version", appVersion),
+	)
+	if err != nil {
+		return fmt.Errorf("record anonymous auth failure: %w", err)
+	}
 	event := domain.InteractionEvent{
 		OccurredAt: s.now().UTC(),
 		UserId:     ids.AnonymousUserId(),
 		Type:       domain.InteractionTypeAuthFailed,
-		Payload:    map[string]any{"reason": reason, "app_version": appVersion},
+		Payload:    payload,
 	}
 	if err := s.eventStore.Append(ctx, event); err != nil {
 		return fmt.Errorf("record anonymous auth failure: %w", err)

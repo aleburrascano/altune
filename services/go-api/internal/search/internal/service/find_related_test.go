@@ -76,7 +76,7 @@ func TestFindRelated_TrackWithAlbumTriggersLibraryLookup(t *testing.T) {
 	organic := []domain.SearchResult{
 		func() domain.SearchResult {
 			r := memory.TrackResult(domain.ProviderDeezer, "1", "Main Track", "Same Artist",
-				map[string]any{"album": "The Album"})
+				memory.WithExtras(domain.Extras{Album: "The Album"}))
 			r.Album = "The Album"
 			return r
 		}(),
@@ -119,7 +119,7 @@ func TestFindRelated_LibraryArtworkOnlyKeepsHTTPS(t *testing.T) {
 				},
 			}
 			svc := memory.NewFindRelated(t, memory.RelatedLibrary(querier))
-			main := memory.TrackResult(domain.ProviderDeezer, "1", "Main Track", "Same Artist", nil)
+			main := memory.TrackResult(domain.ProviderDeezer, "1", "Main Track", "Same Artist")
 			main.Album = "The Album"
 
 			got := svc.Execute(context.Background(), memory.NewUser(), []domain.SearchResult{main})
@@ -140,13 +140,13 @@ func TestFindRelated_LibraryArtworkOnlyKeepsHTTPS(t *testing.T) {
 func TestFindRelated_TrackWithDeezerAlbumIDTriggersAlbumTracks(t *testing.T) {
 	albumProvider := &fakeAlbumProvider{
 		tracks: []domain.SearchResult{
-			memory.TrackResult(domain.ProviderDeezer, "t1", "Track 1", "Artist", nil),
-			memory.TrackResult(domain.ProviderDeezer, "t2", "Track 2", "Artist", nil),
+			memory.TrackResult(domain.ProviderDeezer, "t1", "Track 1", "Artist"),
+			memory.TrackResult(domain.ProviderDeezer, "t2", "Track 2", "Artist"),
 		},
 	}
 	svc := memory.NewFindRelated(t, memory.RelatedAlbumTracks(albumProvider))
 
-	mainTrack := memory.TrackResult(domain.ProviderDeezer, "1", "Main Track", "Artist", nil)
+	mainTrack := memory.TrackResult(domain.ProviderDeezer, "1", "Main Track", "Artist")
 	mainTrack.DeezerAlbumID = "12345"
 	organic := []domain.SearchResult{mainTrack}
 
@@ -169,14 +169,14 @@ func TestFindRelated_TrackWithDeezerAlbumIDTriggersAlbumTracks(t *testing.T) {
 func TestFindRelated_ArtistTriggersArtistAlbums(t *testing.T) {
 	artistProvider := &fakeArtistProvider{
 		albums: []domain.SearchResult{
-			memory.AlbumResult(domain.ProviderDeezer, "a1", "Album 1", "Artist", nil),
-			memory.AlbumResult(domain.ProviderDeezer, "a2", "Album 2", "Artist", nil),
+			memory.AlbumResult(domain.ProviderDeezer, "a1", "Album 1", "Artist"),
+			memory.AlbumResult(domain.ProviderDeezer, "a2", "Album 2", "Artist"),
 		},
 	}
 	svc := memory.NewFindRelated(t, memory.RelatedArtistAlbums(artistProvider))
 
 	organic := []domain.SearchResult{
-		memory.ArtistResult(domain.ProviderDeezer, "dz-1", "Artist", nil),
+		memory.ArtistResult(domain.ProviderDeezer, "dz-1", "Artist"),
 	}
 
 	got := svc.Execute(context.Background(), memory.NewUser(), organic)
@@ -198,13 +198,13 @@ func TestFindRelated_ArtistTriggersArtistAlbums(t *testing.T) {
 func TestFindRelated_DedupAgainstOrganic(t *testing.T) {
 	albumProvider := &fakeAlbumProvider{
 		tracks: []domain.SearchResult{
-			memory.TrackResult(domain.ProviderDeezer, "t1", "Main Track", "Artist", nil),
-			memory.TrackResult(domain.ProviderDeezer, "t2", "Other Track", "Artist", nil),
+			memory.TrackResult(domain.ProviderDeezer, "t1", "Main Track", "Artist"),
+			memory.TrackResult(domain.ProviderDeezer, "t2", "Other Track", "Artist"),
 		},
 	}
 	svc := memory.NewFindRelated(t, memory.RelatedAlbumTracks(albumProvider))
 
-	mainTrack := memory.TrackResult(domain.ProviderDeezer, "1", "Main Track", "Artist", nil)
+	mainTrack := memory.TrackResult(domain.ProviderDeezer, "1", "Main Track", "Artist")
 	mainTrack.DeezerAlbumID = "12345"
 	organic := []domain.SearchResult{mainTrack}
 
@@ -224,7 +224,7 @@ func TestFindRelated_ProviderCallCap(t *testing.T) {
 	var callCount atomic.Int64
 	albumProvider := &fakeAlbumProvider{
 		tracks: []domain.SearchResult{
-			memory.TrackResult(domain.ProviderDeezer, "t1", "Track", "Artist", nil),
+			memory.TrackResult(domain.ProviderDeezer, "t1", "Track", "Artist"),
 		},
 	}
 
@@ -232,8 +232,8 @@ func TestFindRelated_ProviderCallCap(t *testing.T) {
 
 	var organic []domain.SearchResult
 	for i := 0; i < 5; i++ {
-		r := memory.TrackResult(domain.ProviderDeezer, fmt.Sprintf("d%d", i), fmt.Sprintf("Track %d", i), "Artist", nil)
-		r.DeezerAlbumID = fmt.Sprintf("%d", 100+i)
+		r := memory.TrackResult(domain.ProviderDeezer, fmt.Sprintf("d%d", i), fmt.Sprintf("Track %d", i), "Artist")
+		r.DeezerAlbumID = domain.DeezerAlbumID(fmt.Sprintf("%d", 100+i))
 		organic = append(organic, r)
 	}
 
@@ -257,7 +257,7 @@ func (c *countingAlbumProvider) GetAlbumTracks(ctx context.Context, p domain.Pro
 func TestFindRelated_TimeoutReturnsPartialResults(t *testing.T) {
 	slowProvider := &fakeAlbumProvider{
 		tracks: []domain.SearchResult{
-			memory.TrackResult(domain.ProviderDeezer, "t1", "Slow Track", "Artist", nil),
+			memory.TrackResult(domain.ProviderDeezer, "t1", "Slow Track", "Artist"),
 		},
 	}
 
@@ -265,7 +265,7 @@ func TestFindRelated_TimeoutReturnsPartialResults(t *testing.T) {
 	defer cancel()
 
 	svc := memory.NewFindRelated(t, memory.RelatedAlbumTracks(slowProvider))
-	slowTrack := memory.TrackResult(domain.ProviderDeezer, "1", "Track", "Artist", nil)
+	slowTrack := memory.TrackResult(domain.ProviderDeezer, "1", "Track", "Artist")
 	slowTrack.DeezerAlbumID = "123"
 	organic := []domain.SearchResult{slowTrack}
 
@@ -315,7 +315,7 @@ func manyResults(prefix string, n int) []domain.SearchResult {
 	out := make([]domain.SearchResult, 0, n)
 	for i := range n {
 		out = append(out, memory.TrackResult(domain.ProviderDeezer, fmt.Sprintf("%s-%d", prefix, i),
-			fmt.Sprintf("%s item %d", prefix, i), prefix+" artist", nil))
+			fmt.Sprintf("%s item %d", prefix, i), prefix+" artist"))
 	}
 	return out
 }
@@ -329,9 +329,9 @@ func groupsByKind(groups []domain.RelatedGroup) map[domain.RelationshipKind][]do
 }
 
 func trackWithAlbum(i int) domain.SearchResult {
-	r := memory.TrackResult(domain.ProviderDeezer, fmt.Sprintf("org-%d", i), fmt.Sprintf("Organic %d", i), "Organic Artist", nil)
+	r := memory.TrackResult(domain.ProviderDeezer, fmt.Sprintf("org-%d", i), fmt.Sprintf("Organic %d", i), "Organic Artist")
 	r.Album = fmt.Sprintf("Album %d", i)
-	r.DeezerAlbumID = fmt.Sprintf("dz-album-%d", i)
+	r.DeezerAlbumID = domain.DeezerAlbumID(fmt.Sprintf("dz-album-%d", i))
 	return r
 }
 
@@ -353,7 +353,7 @@ func TestFindRelatedDispatch_ProviderGroupsTruncatedLibraryGroupsNot(t *testing.
 
 	organic := []domain.SearchResult{
 		trackWithAlbum(0),
-		memory.ArtistResult(domain.ProviderDeezer, "dz-artist", "Organic Artist Name", nil),
+		memory.ArtistResult(domain.ProviderDeezer, "dz-artist", "Organic Artist Name"),
 	}
 	byKind := groupsByKind(svc.Execute(context.Background(), memory.NewUser(), organic))
 
@@ -422,7 +422,7 @@ func TestFindRelatedDispatch_OneFailingLookupDropsOnlyItsGroup(t *testing.T) {
 	organic := []domain.SearchResult{
 		trackWithAlbum(0),
 		trackWithAlbum(1),
-		memory.ArtistResult(domain.ProviderDeezer, "dz-artist", "Some Artist", nil),
+		memory.ArtistResult(domain.ProviderDeezer, "dz-artist", "Some Artist"),
 	}
 	got := svc.Execute(context.Background(), memory.NewUser(), organic)
 
@@ -448,7 +448,7 @@ func TestFindRelatedDispatch_PanicInOneLookupIsIsolated(t *testing.T) {
 
 	organic := []domain.SearchResult{
 		trackWithAlbum(0),
-		memory.ArtistResult(domain.ProviderDeezer, "dz-artist", "Some Artist", nil),
+		memory.ArtistResult(domain.ProviderDeezer, "dz-artist", "Some Artist"),
 	}
 	got := svc.Execute(context.Background(), memory.NewUser(), organic)
 
@@ -530,12 +530,12 @@ func (panickingArtistProvider) GetArtistAlbums(context.Context, domain.ProviderN
 func TestFindRelated_PanickingDependenciesAreContained(t *testing.T) {
 	svc := memory.NewFindRelated(t, memory.RelatedLibrary(panickingQuerier{}), memory.RelatedAlbumTracks(panickingAlbumProvider{}), memory.RelatedArtistAlbums(panickingArtistProvider{}))
 
-	mainTrack := memory.TrackResult(domain.ProviderDeezer, "1", "Main Track", "Artist", nil)
+	mainTrack := memory.TrackResult(domain.ProviderDeezer, "1", "Main Track", "Artist")
 	mainTrack.Album = "Some Album"
 	mainTrack.DeezerAlbumID = "12345"
 	organic := []domain.SearchResult{
 		mainTrack,
-		memory.ArtistResult(domain.ProviderDeezer, "dz-1", "Artist", nil),
+		memory.ArtistResult(domain.ProviderDeezer, "dz-1", "Artist"),
 	}
 
 	if got := svc.Execute(context.Background(), memory.NewUser(), organic); len(got) != 0 {
@@ -546,10 +546,10 @@ func TestFindRelated_PanickingDependenciesAreContained(t *testing.T) {
 func TestFindRelated_EachPanickingLookupIsLoggedUnderItsOwnEvent(t *testing.T) {
 	ring := logging.CaptureRing(t, "error")
 	svc := memory.NewFindRelated(t, memory.RelatedLibrary(panickingQuerier{}), memory.RelatedAlbumTracks(panickingAlbumProvider{}), memory.RelatedArtistAlbums(panickingArtistProvider{}))
-	mainTrack := memory.TrackResult(domain.ProviderDeezer, "1", "Main Track", "Artist", nil)
+	mainTrack := memory.TrackResult(domain.ProviderDeezer, "1", "Main Track", "Artist")
 	mainTrack.Album = "Some Album"
 	mainTrack.DeezerAlbumID = "12345"
-	organic := []domain.SearchResult{mainTrack, memory.ArtistResult(domain.ProviderDeezer, "dz-1", "Artist", nil)}
+	organic := []domain.SearchResult{mainTrack, memory.ArtistResult(domain.ProviderDeezer, "dz-1", "Artist")}
 
 	svc.Execute(context.Background(), memory.NewUser(), organic)
 
@@ -566,15 +566,15 @@ func TestFindRelated_EachPanickingLookupIsLoggedUnderItsOwnEvent(t *testing.T) {
 
 func TestFindRelated_PanicInOneLookupKeepsTheOthers(t *testing.T) {
 	artistProvider := &fakeArtistProvider{albums: []domain.SearchResult{
-		memory.AlbumResult(domain.ProviderDeezer, "a1", "Album 1", "Artist", nil),
+		memory.AlbumResult(domain.ProviderDeezer, "a1", "Album 1", "Artist"),
 	}}
 	svc := memory.NewFindRelated(t, memory.RelatedAlbumTracks(panickingAlbumProvider{}), memory.RelatedArtistAlbums(artistProvider))
 
-	mainTrack := memory.TrackResult(domain.ProviderDeezer, "1", "Main Track", "Artist", nil)
+	mainTrack := memory.TrackResult(domain.ProviderDeezer, "1", "Main Track", "Artist")
 	mainTrack.DeezerAlbumID = "12345"
 	organic := []domain.SearchResult{
 		mainTrack,
-		memory.ArtistResult(domain.ProviderDeezer, "dz-1", "Artist", nil),
+		memory.ArtistResult(domain.ProviderDeezer, "dz-1", "Artist"),
 	}
 
 	got := svc.Execute(context.Background(), memory.NewUser(), organic)
@@ -585,13 +585,13 @@ func TestFindRelated_PanicInOneLookupKeepsTheOthers(t *testing.T) {
 
 func TestFindRelated_PartialArtistAlbumsStillYieldsGroup(t *testing.T) {
 	artistProvider := &fakeArtistProvider{
-		albums: []domain.SearchResult{memory.AlbumResult(domain.ProviderDeezer, "a1", "Album 1", "Artist", nil)},
+		albums: []domain.SearchResult{memory.AlbumResult(domain.ProviderDeezer, "a1", "Album 1", "Artist")},
 		err:    &domain.PartialResultError{Page: 2, Err: errors.New("deezer 500")},
 	}
 	svc := memory.NewFindRelated(t, memory.RelatedArtistAlbums(artistProvider))
 
 	got := svc.Execute(context.Background(), memory.NewUser(), []domain.SearchResult{
-		memory.ArtistResult(domain.ProviderDeezer, "dz-1", "Artist", nil),
+		memory.ArtistResult(domain.ProviderDeezer, "dz-1", "Artist"),
 	})
 
 	if len(got) != 1 || got[0].Relationship != "artist_albums" || len(got[0].Items) != 1 {
@@ -610,7 +610,7 @@ func (c *breakerProbeAlbumProvider) GetAlbumTracks(_ context.Context, _ domain.P
 }
 
 func relatedAlbumTrackQuery() []domain.SearchResult {
-	track := memory.TrackResult(domain.ProviderDeezer, "1", "Main Track", "Artist", nil)
+	track := memory.TrackResult(domain.ProviderDeezer, "1", "Main Track", "Artist")
 	track.DeezerAlbumID = "12345"
 	return []domain.SearchResult{track}
 }
@@ -659,7 +659,7 @@ func TestFindRelated_SameAlbumNameOfAnotherArtistIsNotRelated(t *testing.T) {
 	svc := memory.NewFindRelated(t, memory.RelatedLibrary(querier))
 	user := memory.NewUser()
 	hit := func(artist string) []domain.SearchResult {
-		r := memory.TrackResult(domain.ProviderDeezer, "1", "Main", artist, nil)
+		r := memory.TrackResult(domain.ProviderDeezer, "1", "Main", artist)
 		r.Album = "Greatest Hits"
 		return []domain.SearchResult{r}
 	}
@@ -679,7 +679,7 @@ func TestFindRelated_ACallerWritingToAServedGroupDoesNotChangeWhatTheMemoServesN
 	var callCount atomic.Int64
 	albumProvider := &countingAlbumProvider{
 		inner: &fakeAlbumProvider{tracks: []domain.SearchResult{
-			memory.TrackResult(domain.ProviderDeezer, "t1", "Sibling Track", "Artist", nil),
+			memory.TrackResult(domain.ProviderDeezer, "t1", "Sibling Track", "Artist"),
 		}},
 		count: &callCount,
 	}
@@ -704,7 +704,7 @@ func TestFindRelated_RepeatedQueryIsServedFromTheMemo(t *testing.T) {
 	var callCount atomic.Int64
 	albumProvider := &countingAlbumProvider{
 		inner: &fakeAlbumProvider{tracks: []domain.SearchResult{
-			memory.TrackResult(domain.ProviderDeezer, "t1", "Sibling Track", "Artist", nil),
+			memory.TrackResult(domain.ProviderDeezer, "t1", "Sibling Track", "Artist"),
 		}},
 		count: &callCount,
 	}
@@ -808,7 +808,7 @@ func TestFindRelatedSources_ASubsetDispatchesExactlyTheLookupsPresent(t *testing
 			svc := memory.NewFindRelated(t, parts...)
 			organic := []domain.SearchResult{
 				trackWithAlbum(0),
-				memory.ArtistResult(domain.ProviderDeezer, "dz-1", "Artist", nil),
+				memory.ArtistResult(domain.ProviderDeezer, "dz-1", "Artist"),
 			}
 
 			got := svc.Execute(context.Background(), memory.NewUser(), organic)

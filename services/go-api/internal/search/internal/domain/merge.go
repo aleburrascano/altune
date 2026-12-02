@@ -109,7 +109,7 @@ func claimsAnotherID(e, c SearchResult) bool {
 	return false
 }
 
-func differ(a, b string) bool {
+func differ[T ~string](a, b T) bool {
 	return a != "" && b != "" && a != b
 }
 
@@ -158,7 +158,7 @@ func bestOfRelease(a, b SearchResult) SearchResult {
 	if !a.ResolutionTier.Stamped {
 		a.ResolutionTier = b.ResolutionTier
 	}
-	a.Extras = mergeReleaseExtras(a.Extras, b.Extras)
+	a.Extras = a.Extras.Or(b.Extras)
 	return a
 }
 
@@ -186,19 +186,6 @@ func bestReleaseDate(a, b string) string {
 		return b
 	}
 	return a
-}
-
-func mergeReleaseExtras(a, b map[string]any) map[string]any {
-	out := make(map[string]any, len(a)+len(b))
-	for k, v := range b {
-		out[k] = v
-	}
-	for k, v := range a {
-		if v != nil {
-			out[k] = v
-		}
-	}
-	return out
 }
 
 func mergeReleaseRecordType(a, b RecordType) RecordType {
@@ -233,8 +220,8 @@ func UnionSources(a, b []ProviderLink) []ProviderLink {
 	return out
 }
 
-func SourceKey(provider ProviderName, id string) string {
-	return provider.String() + ":" + id
+func SourceKey[T ~string](provider ProviderName, id T) string {
+	return provider.String() + ":" + string(id)
 }
 
 func FirstNonEmpty[T ~string](a, b T) T {

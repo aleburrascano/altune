@@ -51,9 +51,9 @@ func hasDeezerTrackID(r domain.SearchResult) bool {
 func (e *DeezerFeaturedEnrichment) lookupFeatured(ctx context.Context, track *domain.SearchResult) {
 	trackID := track.Sources[0].ExternalID
 	feats, err := GuardedFetch(ctx, e.breaker, domain.CanonicalContentProvider, func() ([]domain.FeaturedArtist, error) {
-		return e.lookup.LookupTrackFeatured(ctx, trackID)
+		return e.lookup.LookupTrackFeatured(ctx, string(trackID))
 	})
 	if err == nil && len(feats) > 0 {
-		*track = track.WithExtra(domain.ExtraFeaturedArtists, domain.FeaturedArtistsToExtras(feats))
+		track.Extras.FeaturedArtists = feats
 	}
 }

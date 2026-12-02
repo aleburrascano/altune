@@ -24,17 +24,26 @@ import {
   asNumber,
   asRecord,
   asString,
+  conformsTo,
   member,
   nullableString,
 } from '@shared/apiClient/core/wireDecoders';
+import type { components } from '@shared/apiClient/core/wire.generated';
+
+type Schemas = components['schemas'];
+
+const asWireSource = conformsTo<Schemas['SourceRefDTO']>();
+const asWireSuggestion = conformsTo<Schemas['SuggestionDTO']>();
+const asWireHistoryItem = conformsTo<Schemas['SearchHistoryItemDTO']>();
+const asWireHistoryRequest = conformsTo<Schemas['RecordSearchHistoryRequest']>();
 
 function parseDiscoverySource(value: unknown, at: string): DiscoverySource {
   const r = asRecord(value, at);
-  return {
+  return asWireSource({
     provider: asString(r.provider, `${at}.provider`),
     external_id: asString(r.external_id, `${at}.external_id`),
     url: asString(r.url, `${at}.url`),
-  };
+  });
 }
 
 function isMember<T extends string>(text: string, allowed: readonly T[]): text is T {
@@ -192,11 +201,11 @@ function parseDiscoverySearchResponse(value: unknown): DiscoverySearchResponse {
 
 function parseSuggestion(value: unknown, at: string): DiscoverySuggestion {
   const r = asRecord(value, at);
-  return {
+  return asWireSuggestion({
     text: asString(r.text, `${at}.text`),
     kind: asString(r.kind, `${at}.kind`),
     popularity: asNumber(r.popularity, `${at}.popularity`),
-  };
+  });
 }
 
 function parseDiscoverySuggestResponse(value: unknown): DiscoverySuggestResponse {
@@ -209,11 +218,11 @@ function parseDiscoverySuggestResponse(value: unknown): DiscoverySuggestResponse
 
 function parseSearchHistoryItem(value: unknown, at: string): SearchHistoryItem {
   const r = asRecord(value, at);
-  return {
+  return asWireHistoryItem({
     query: asString(r.query, `${at}.query`),
     query_norm: asString(r.query_norm, `${at}.query_norm`),
     executed_at: asString(r.executed_at, `${at}.executed_at`),
-  };
+  });
 }
 
 function parseDiscoverySearchHistoryResponse(value: unknown): DiscoverySearchHistoryResponse {
@@ -283,7 +292,7 @@ export async function listSearchHistory(
 }
 
 export async function recordSearchHistory(query: string): Promise<void> {
-  await apiSend('/v1/discovery/search-history', 'POST', { query });
+  await apiSend('/v1/discovery/search-history', 'POST', asWireHistoryRequest({ query }));
 }
 
 export async function clearSearchHistory(): Promise<void> {
