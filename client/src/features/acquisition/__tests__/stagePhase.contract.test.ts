@@ -1,19 +1,21 @@
 import { stageToPhase } from '@features/acquisition/core/stagePhase';
-import { wireFixture } from '@testing/wireFixtures';
+import type { WireComponents } from '@shared/apiClient';
 
-const MAPPED_STAGES = ['search', 'select', 'download', 'tag', 'store', 'update_track'];
+type PublishedStage = WireComponents['schemas']['AcquisitionStage'];
 
-function publishedStages(): string[] {
-  return wireFixture('download_stages') as string[];
-}
+const PUBLISHED: Record<PublishedStage, true> = {
+  search: true,
+  select: true,
+  download: true,
+  tag: true,
+  store: true,
+  update_track: true,
+};
 
-describe('the acquisition stages go-api publishes, from the download_stages wire fixture', () => {
-  it('are exactly the stages the client maps to a phase', () => {
-    expect(publishedStages().length).toBeGreaterThan(0);
-    expect([...MAPPED_STAGES].sort()).toEqual([...publishedStages()].sort());
-  });
+const publishedStages = Object.keys(PUBLISHED) as PublishedStage[];
 
-  it.each(publishedStages())(
+describe('the acquisition stages go-api publishes, from the generated wire types', () => {
+  it.each(publishedStages)(
     '%s maps to a phase of its own, not the unknown-stage fallback',
     (stage) => {
       expect(stageToPhase(stage)).not.toBe(stageToPhase('not-a-published-stage'));

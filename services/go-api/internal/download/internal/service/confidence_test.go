@@ -224,8 +224,8 @@ func storedISRCAndEvidence(t *testing.T, ledger *memory.Ledger, id ids.TrackId) 
 
 func TestExecute_WritesBackOnlyAProvenISRCAndStoresWhereItCameFrom(t *testing.T) {
 	const resolvedISRC, recording, catalogLength = "USUG11904206", "blinding-lights-single", 200.0
-	catalogISRC, pin := "USUG11904999", recording
-	identity := domain.ResolvedRecording{ISRC: resolvedISRC, MBID: recording, MBIDs: []string{recording}}
+	catalogISRC, pin := "USUG11904999", domain.MBID(recording)
+	identity := domain.ResolvedRecording{ISRC: resolvedISRC, MBID: recording, MBIDs: []domain.MBID{recording}}
 	doubtedIdentity := identity
 	doubtedIdentity.ReferenceDoubted = true
 	fingerprinted := func() *identifier {
@@ -236,7 +236,7 @@ func TestExecute_WritesBackOnlyAProvenISRCAndStoresWhereItCameFrom(t *testing.T)
 	tests := []struct {
 		name        string
 		catalogISRC *string
-		catalogMBID *string
+		catalogMBID *domain.MBID
 		identity    domain.ResolvedRecording
 		identifier  *identifier
 		probed      float64

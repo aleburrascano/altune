@@ -131,7 +131,7 @@ func captureTrack(t captureTrackDump) download.EvalTrack {
 
 		AudioSourceURL: t.AudioSourceURL,
 
-		CatalogMBID:     t.CatalogMBID,
+		CatalogMBID:     download.MBID(t.CatalogMBID),
 		CatalogSources:  t.CatalogSources,
 		CatalogExplicit: t.CatalogExplicit,
 	}

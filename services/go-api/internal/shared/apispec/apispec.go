@@ -22,8 +22,10 @@ type operation struct {
 	media     string
 	body      reflect.Type
 	query     reflect.Type
+	events    reflect.Type
 	responses []response
 	codes     []apierror.Code
+	public    bool
 }
 
 type response struct {
@@ -48,6 +50,14 @@ func Returns[T any](status int) Option {
 	return func(o *operation) {
 		o.responses = append(o.responses, response{status: status, typ: reflect.TypeFor[T]()})
 	}
+}
+
+func Events[T Union]() Option {
+	return func(o *operation) { o.events = reflect.TypeFor[T]() }
+}
+
+func Public() Option {
+	return func(o *operation) { o.public = true }
 }
 
 func Status(status int) Option {

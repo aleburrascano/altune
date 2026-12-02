@@ -35,6 +35,30 @@ func ResponseConforms(t T, spec []byte, method, path string, status int, body []
 	c.assert(t, schema, body)
 }
 
+func StreamFrameConforms(t T, spec []byte, path string, frame []byte) {
+	t.Helper()
+	c := load(t, spec)
+	schema := c.lookup(t, "paths", path, "get", "responses", "200", "content", "text/event-stream", "schema")
+	union, _ := schema.(map[string]any)
+	if ref, ok := union["$ref"].(string); ok {
+		union, _ = c.resolve(ref).(map[string]any)
+	}
+	discriminator, _ := union["discriminator"].(map[string]any)
+	property, _ := discriminator["propertyName"].(string)
+	mapping, _ := discriminator["mapping"].(map[string]any)
+	var value map[string]any
+	if err := json.Unmarshal(frame, &value); err != nil {
+		t.Fatalf("the frame is not a JSON object: %v: %s", err, frame)
+	}
+	tag, _ := value[property].(string)
+	member, ok := mapping[tag]
+	if !ok {
+		t.Errorf("the stream at %s has no frame for %s %q", path, property, tag)
+		return
+	}
+	c.assert(t, map[string]any{"$ref": member}, frame)
+}
+
 func load(t T, spec []byte) *checker {
 	t.Helper()
 	var doc map[string]any
@@ -78,9 +102,7 @@ func (c *checker) validate(schema, value any, at string) []string {
 	}
 	var problems []string
 	if all, ok := s["allOf"].([]any); ok {
-		for _, part := range all {
-			problems = append(problems, c.validate(part, value, at)...)
-		}
+		problems = append(problems, c.validate(c.merged(all), value, at)...)
 	}
 	if anyOf, ok := s["anyOf"].([]any); ok && !c.matchesAny(anyOf, value, at) {
 		problems = append(problems, at+": matches none of the anyOf schemas")
@@ -100,6 +122,35 @@ func (c *checker) validate(schema, value any, at string) []string {
 		}
 	}
 	return problems
+}
+
+func (c *checker) merged(parts []any) map[string]any {
+	out := map[string]any{}
+	props := map[string]any{}
+	var required []any
+	for _, part := range parts {
+		s, _ := part.(map[string]any)
+		if ref, ok := s["$ref"].(string); ok {
+			s, _ = c.resolve(ref).(map[string]any)
+		}
+		for key, keyword := range s {
+			switch key {
+			case "properties":
+				for name, prop := range keyword.(map[string]any) {
+					props[name] = prop
+				}
+			case "required":
+				required = append(required, keyword.([]any)...)
+			default:
+				out[key] = keyword
+			}
+		}
+	}
+	out["properties"] = props
+	if len(required) > 0 {
+		out["required"] = required
+	}
+	return out
 }
 
 func (c *checker) matchesAny(options []any, value any, at string) bool {

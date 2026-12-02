@@ -223,6 +223,13 @@ func codeSchema(names []string) jsonschema.SchemaOrBool {
 	return s.ToSchemaOrBool()
 }
 
+func Extends(component string, extra jsonschema.Schema) jsonschema.Schema {
+	base := refTo(component)
+	var s jsonschema.Schema
+	s.AllOf = []jsonschema.SchemaOrBool{base.ToSchemaOrBool(), extra.ToSchemaOrBool()}
+	return s
+}
+
 func refTo(name string) jsonschema.Schema {
 	ref := componentsPrefix + name
 	return jsonschema.Schema{Ref: &ref}

@@ -8,7 +8,7 @@ import (
 )
 
 func acoustIDResult(id string, score float64) domain.AcoustIDResult {
-	return domain.AcoustIDResult{ID: id, Score: score}
+	return domain.AcoustIDResult{ID: domain.AcoustID(id), Score: score}
 }
 
 func TestAudioVerdictOf_ScoreIsTheTopResultScore(t *testing.T) {

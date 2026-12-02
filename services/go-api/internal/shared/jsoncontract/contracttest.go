@@ -39,29 +39,22 @@ func driftLabel(path string) string {
 	return path
 }
 
-type driftMode int
-
-const (
-	ignoreExtraKeys driftMode = iota
-	strictKeys
-)
-
-func walkDrift(path string, fixture, body any, mode driftMode) []string {
+func walkDrift(path string, fixture, body any) []string {
 	want, got := jsonKind(fixture), jsonKind(body)
 	if want != got {
 		return []string{driftLabel(path) + ": kind " + want + ", got " + got}
 	}
 	switch f := fixture.(type) {
 	case map[string]any:
-		return objectDrift(path, f, body.(map[string]any), mode)
+		return objectDrift(path, f, body.(map[string]any))
 	case []any:
-		return arrayDrift(path, f, body.([]any), mode)
+		return arrayDrift(path, f, body.([]any))
 	default:
 		return nil
 	}
 }
 
-func objectDrift(path string, fixture, body map[string]any, mode driftMode) []string {
+func objectDrift(path string, fixture, body map[string]any) []string {
 	keys := make([]string, 0, len(fixture))
 	for key := range fixture {
 		keys = append(keys, key)
@@ -78,52 +71,26 @@ func objectDrift(path string, fixture, body map[string]any, mode driftMode) []st
 			drifts = append(drifts, child+": missing")
 			continue
 		}
-		drifts = append(drifts, walkDrift(child, fixture[key], value, mode)...)
-	}
-	if mode == strictKeys {
-		drifts = append(drifts, unexpectedKeys(path, fixture, body)...)
+		drifts = append(drifts, walkDrift(child, fixture[key], value)...)
 	}
 	return drifts
 }
 
-func unexpectedKeys(path string, fixture, body map[string]any) []string {
-	var extra []string
-	for key := range body {
-		if _, known := fixture[key]; !known {
-			extra = append(extra, key)
-		}
-	}
-	sort.Strings(extra)
-	drifts := make([]string, 0, len(extra))
-	for _, key := range extra {
-		child := key
-		if path != "" {
-			child = path + "." + key
-		}
-		drifts = append(drifts, child+": unexpected")
-	}
-	return drifts
-}
-
-func arrayDrift(path string, fixture, body []any, mode driftMode) []string {
+func arrayDrift(path string, fixture, body []any) []string {
 	if len(fixture) == 0 {
 		return nil
 	}
 	if len(body) == 0 {
 		return []string{driftLabel(path) + ": empty array"}
 	}
-	return walkDrift(path+"[0]", fixture[0], body[0], mode)
+	return walkDrift(path+"[0]", fixture[0], body[0])
 }
 
 func looseDrift(fixture, body json.RawMessage) []string {
-	return drift(fixture, body, ignoreExtraKeys)
+	return drift(fixture, body)
 }
 
-func strictDrift(fixture, body json.RawMessage) []string {
-	return drift(fixture, body, strictKeys)
-}
-
-func drift(fixture, body json.RawMessage, mode driftMode) []string {
+func drift(fixture, body json.RawMessage) []string {
 	var f, b any
 	if err := json.Unmarshal(fixture, &f); err != nil {
 		return []string{"fixture: invalid JSON: " + err.Error()}
@@ -131,17 +98,12 @@ func drift(fixture, body json.RawMessage, mode driftMode) []string {
 	if err := json.Unmarshal(body, &b); err != nil {
 		return []string{"body: invalid JSON: " + err.Error()}
 	}
-	return walkDrift("", f, b, mode)
+	return walkDrift("", f, b)
 }
 
 func AssertMatchesFixture(t testing.TB, path string, body []byte) {
 	t.Helper()
 	assertFixture(t, path, body, looseDrift)
-}
-
-func AssertWire(t testing.TB, name string, body []byte) {
-	t.Helper()
-	assertFixture(t, wirePath(name), body, strictDrift)
 }
 
 func AssertWireExact(t testing.TB, name string, body []byte) {

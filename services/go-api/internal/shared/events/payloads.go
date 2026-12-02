@@ -57,11 +57,22 @@ func (TrackAcquisitionStarted) EventType() EventType { return TypeTrackAcquisiti
 
 func (p TrackAcquisitionStarted) Subject() string { return p.TrackID }
 
+type AcquisitionStage string
+
+const (
+	StageSearch      AcquisitionStage = "search"
+	StageSelect      AcquisitionStage = "select"
+	StageDownload    AcquisitionStage = "download"
+	StageTag         AcquisitionStage = "tag"
+	StageStore       AcquisitionStage = "store"
+	StageUpdateTrack AcquisitionStage = "update_track"
+)
+
 type TrackAcquisitionProgress struct {
-	TrackID string `json:"track_id"`
-	Stage   string `json:"stage"`
-	Title   string `json:"title"`
-	Artist  string `json:"artist"`
+	TrackID string           `json:"track_id"`
+	Stage   AcquisitionStage `json:"stage"`
+	Title   string           `json:"title"`
+	Artist  string           `json:"artist"`
 }
 
 func (TrackAcquisitionProgress) EventType() EventType { return TypeTrackAcquisitionProgress }

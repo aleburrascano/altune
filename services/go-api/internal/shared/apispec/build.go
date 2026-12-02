@@ -1,6 +1,7 @@
 package apispec
 
 import (
+	"altune/go-api/internal/shared/apierror"
 	"altune/go-api/internal/shared/httpserver"
 	"encoding/json"
 	"errors"
@@ -78,10 +79,15 @@ type route struct {
 	op   operation
 }
 
-func Build(router chi.Routes) ([]byte, error) {
+func Build(router chi.Routes, authCodes ...apierror.Code) ([]byte, error) {
 	routes, err := collect(router)
 	if err != nil {
 		return nil, err
+	}
+	for i := range routes {
+		if !routes[i].op.public {
+			routes[i].op.codes = append(slices.Clone(routes[i].op.codes), authCodes...)
+		}
 	}
 	g := newGenerator()
 	if err := g.prepare(typesOf(routes)); err != nil {
@@ -177,6 +183,9 @@ func typesOf(routes []route) []typed {
 		if rt.op.query != nil {
 			items = append(items, typed{typ: rt.op.query, mode: queryMode})
 		}
+		if rt.op.events != nil {
+			items = append(items, typed{typ: rt.op.events, mode: jsonMode})
+		}
 		for _, resp := range rt.op.responses {
 			if resp.typ != nil {
 				items = append(items, typed{typ: resp.typ, mode: jsonMode})
@@ -260,6 +269,12 @@ func addResponses(g *generator, obj *operationObject, op operation) error {
 				return err
 			}
 			out.Content = map[string]mediaType{jsonMedia: {Schema: s}}
+		case op.media != "" && resp.status == http.StatusOK && op.events != nil:
+			s, err := g.schema(op.events, jsonMode)
+			if err != nil {
+				return err
+			}
+			out.Content = map[string]mediaType{op.media: {Schema: s}}
 		case op.media != "" && resp.status == http.StatusOK:
 			var s jsonschema.Schema
 			s.AddType(jsonschema.String)

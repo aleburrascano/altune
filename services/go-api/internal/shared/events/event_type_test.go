@@ -6,8 +6,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"os"
-	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -98,24 +97,41 @@ func declaredEventTypes(t *testing.T) []string {
 	return values
 }
 
-func TestEveryDeclaredEventTypeHasAWireFixture(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "contracts", "wire", "events_types.json"))
-	if err != nil {
-		t.Fatalf("read the published event types fixture: %v", err)
+func framedEventNames() []string {
+	var names []string
+	for _, member := range (events.StreamFrame{}).JSONSchemaOneOf() {
+		field, _ := reflect.TypeOf(member).FieldByName("Event")
+		names = append(names, field.Tag.Get("const"))
 	}
-	var published []string
-	if err := json.Unmarshal(raw, &published); err != nil {
-		t.Fatalf("decode the published event types fixture: %v", err)
-	}
+	return names
+}
 
+func TestEveryDeclaredEventTypeHasAFrameInTheStreamSpec(t *testing.T) {
 	declared := declaredEventTypes(t)
-
 	if len(declared) == 0 {
 		t.Fatal("found no EventType constants in event_type.go, so this test checks nothing")
 	}
+
+	framed := framedEventNames()
+
 	for _, eventType := range declared {
-		if !slices.Contains(published, eventType) {
-			t.Errorf("event type %q is declared in event_type.go but has no payload in the wire contract test, so the client is not checked against it: add it to wirePayloads in platform/eventstream and run scripts/update-wire-contracts.sh", eventType)
+		if !slices.Contains(framed, eventType) {
+			t.Errorf("event type %q is declared in event_type.go but has no frame in events.StreamFrame, so the spec does not describe it: add a frame to frames.go", eventType)
 		}
+	}
+	for _, name := range framed {
+		if name != "resync" && !slices.Contains(declared, name) {
+			t.Errorf("events.StreamFrame describes %q, which event_type.go does not declare", name)
+		}
+	}
+}
+
+func TestEveryFrameNamesItsEventOnce(t *testing.T) {
+	seen := map[string]bool{}
+	for _, name := range framedEventNames() {
+		if seen[name] {
+			t.Errorf("events.StreamFrame holds two frames for %q", name)
+		}
+		seen[name] = true
 	}
 }

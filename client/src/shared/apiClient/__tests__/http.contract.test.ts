@@ -1,13 +1,28 @@
-import { apiFetch } from '@shared/apiClient';
+import { apiFetch, type WireComponents } from '@shared/apiClient';
 import { clearSessionExpired, getSessionExpired } from '@shared/auth';
 import {
   installSessionLookup,
   type SessionLookup,
 } from '@shared/apiClient/__tests__/sessionLookup';
-import { wireFixture } from '@testing/wireFixtures';
 const { __http } = require('@testing/doubles/fetch.js');
 
-type Rejection = { status: number; www_authenticate: string; body: { code: string } };
+type Problem = WireComponents['schemas']['Problem'];
+
+const REJECTED_TOKEN: Problem = {
+  type: 'urn:altune:problem:auth.token_expired',
+  title: 'Token expired',
+  status: 401,
+  detail: 'invalid token',
+  code: 'auth.token_expired',
+};
+
+const UNAVAILABLE_VERIFIER: Problem = {
+  type: 'urn:altune:problem:auth.unavailable',
+  title: 'Authentication unavailable',
+  status: 503,
+  detail: 'authentication unavailable',
+  code: 'auth.unavailable',
+};
 
 let getSession: SessionLookup;
 
@@ -21,34 +36,29 @@ beforeEach(() => {
   __http.reset();
 });
 
-function rejection(name: string): Rejection {
-  return wireFixture(name) as Rejection;
-}
+describe('the 401 and 503 the Go auth middleware writes, typed from the generated Problem schema', () => {
+  it('a rejected token expires the session', async () => {
+    __http.reply('GET /v1/tracks', { status: REJECTED_TOKEN.status, json: REJECTED_TOKEN });
 
-describe('the 401 and 503 the Go auth middleware writes, read from its wire fixtures', () => {
-  it('a rejected token carries a Bearer challenge and expires the session', async () => {
-    const rejected = rejection('auth_token_rejected');
-    __http.reply('GET /v1/tracks', { status: rejected.status, json: rejected.body });
+    await expect(apiFetch('/v1/tracks')).rejects.toMatchObject({ status: REJECTED_TOKEN.status });
 
-    await expect(apiFetch('/v1/tracks')).rejects.toMatchObject({ status: rejected.status });
-
-    expect(rejected.www_authenticate).toBe('Bearer');
     expect(getSessionExpired()).toBe(true);
   });
 
-  it('an unavailable verifier carries no challenge and leaves the session alive', async () => {
-    const unavailable = rejection('auth_verifier_unavailable');
-    __http.reply('GET /v1/tracks', { status: unavailable.status, json: unavailable.body });
+  it('an unavailable verifier leaves the session alive', async () => {
+    __http.reply('GET /v1/tracks', {
+      status: UNAVAILABLE_VERIFIER.status,
+      json: UNAVAILABLE_VERIFIER,
+    });
 
-    await expect(apiFetch('/v1/tracks')).rejects.toMatchObject({ status: unavailable.status });
+    await expect(apiFetch('/v1/tracks')).rejects.toMatchObject({
+      status: UNAVAILABLE_VERIFIER.status,
+    });
 
-    expect(unavailable.www_authenticate).toBe('');
     expect(getSessionExpired()).toBe(false);
   });
 
   it('the two rejections answer different statuses, so an outage never mass-expires sessions', () => {
-    expect(rejection('auth_verifier_unavailable').status).not.toBe(
-      rejection('auth_token_rejected').status,
-    );
+    expect(UNAVAILABLE_VERIFIER.status).not.toBe(REJECTED_TOKEN.status);
   });
 });

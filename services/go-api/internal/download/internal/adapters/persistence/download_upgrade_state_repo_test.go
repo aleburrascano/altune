@@ -27,7 +27,7 @@ func TestPostgresUpgradeStore_RandomRowsAreSelectedExactlyWhenTheGoSpecification
 			Ready:                   rapid.Bool().Draw(rt, "ready"),
 			HasAudio:                rapid.Bool().Draw(rt, "hasAudio"),
 			Grade:                   rapid.SampledFrom([]domain.Grade{"", domain.GradeF, domain.GradeD, domain.GradeC, domain.GradeB, domain.GradeA, domain.GradeAUser, domain.BestAvailable}).Draw(rt, "grade"),
-			SourceFormatID:          rapid.SampledFrom([]string{"", "18", "140"}).Draw(rt, "format"),
+			SourceFormatID:          rapid.SampledFrom([]domain.SourceFormatID{"", "18", "140"}).Draw(rt, "format"),
 			SourceKbps:              rapid.SampledFrom([]int{0, 64, 112, 130}).Draw(rt, "kbps"),
 			InPlaceGeneration:       rapid.IntRange(0, domain.PipelineGeneration).Draw(rt, "inPlaceGeneration"),
 			BestAvailableGeneration: rapid.IntRange(0, domain.PipelineGeneration).Draw(rt, "bestAvailableGeneration"),

@@ -2,7 +2,6 @@ package jsoncontract_test
 
 import (
 	"altune/go-api/internal/shared/jsoncontract"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -161,32 +160,6 @@ func TestAssertMatchesFixture_UpdateRefusesABodyThatIsNotJSON(t *testing.T) {
 	}
 }
 
-func TestStrictDrift(t *testing.T) {
-	cases := []struct {
-		name    string
-		fixture string
-		body    string
-		want    []string
-	}{
-		{"identical", `{"a":1}`, `{"a":2}`, nil},
-		{"extra body key", `{"a":1}`, `{"a":1,"b":1}`, []string{"b: unexpected"}},
-		{"nested extra key", `{"d":{"a":1}}`, `{"d":{"a":1,"z":1,"y":1}}`, []string{"d.y: unexpected", "d.z: unexpected"}},
-		{"extra key in array element", `{"items":[{"a":1}]}`, `{"items":[{"a":1,"b":1}]}`, []string{"items[0].b: unexpected"}},
-		{"missing key still reported", `{"a":1}`, `{}`, []string{"a: missing"}},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := jsoncontract.StrictDrift(json.RawMessage(tc.fixture), json.RawMessage(tc.body))
-			if len(got) == 0 && len(tc.want) == 0 {
-				return
-			}
-			if !reflect.DeepEqual(got, tc.want) {
-				t.Errorf("drift = %q, want %q", got, tc.want)
-			}
-		})
-	}
-}
-
 func TestWirePath_NamesAJSONFileUnderTheRepoContractsFolder(t *testing.T) {
 	path := jsoncontract.WirePath("search_search")
 
@@ -196,31 +169,6 @@ func TestWirePath_NamesAJSONFileUnderTheRepoContractsFolder(t *testing.T) {
 	root := filepath.Dir(filepath.Dir(filepath.Dir(path)))
 	if _, err := os.Stat(filepath.Join(root, "services", "go-api", "go.mod")); err != nil {
 		t.Fatalf("repo root %q does not hold services/go-api: %v", root, err)
-	}
-}
-
-func TestAssertWire_ReportsAKeyTheFixtureDoesNotHave(t *testing.T) {
-	name := "zz_jsoncontract_probe"
-	path := jsoncontract.WirePath(name)
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(`{"a":1}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Remove(path) })
-
-	rec := &recordingTB{}
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		jsoncontract.AssertWire(rec, name, []byte(`{"a":1,"b":2}`))
-	}()
-	<-done
-
-	want := []string{name + ".json drifted: b: unexpected"}
-	if !reflect.DeepEqual(rec.errors, want) {
-		t.Fatalf("errors = %q, want %q", rec.errors, want)
 	}
 }
 
@@ -329,35 +277,5 @@ func TestAssertExactText_UpdateRewritesTheFileAsGiven(t *testing.T) {
 	got, err := os.ReadFile(path)
 	if err != nil || string(got) != "A=\nB=\n" || rec.fatal != "" || len(rec.errors) != 0 {
 		t.Fatalf("file = %q err %v fatal %q errors %q, want it rewritten as given", got, err, rec.fatal, rec.errors)
-	}
-}
-
-func TestAssertWire_UpdateLeavesAFixtureAloneWhenTheShapeStillMatches(t *testing.T) {
-	name := "zz_jsoncontract_update_probe"
-	path := jsoncontract.WirePath(name)
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	original := "{\"a\":\"old\"}\n"
-	if err := os.WriteFile(path, []byte(original), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Remove(path) })
-	if err := flag.Set("update-contract", "true"); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = flag.Set("update-contract", "false") })
-
-	rec := &recordingTB{}
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		jsoncontract.AssertWire(rec, name, []byte(`{"a":"new"}`))
-	}()
-	<-done
-
-	got, err := os.ReadFile(path)
-	if err != nil || string(got) != original {
-		t.Fatalf("fixture = %q err %v, want it untouched (%q)", got, err, original)
 	}
 }

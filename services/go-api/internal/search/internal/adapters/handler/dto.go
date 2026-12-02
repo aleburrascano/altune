@@ -361,7 +361,12 @@ type UnreleasedArtistDTO struct {
 }
 
 type UnreleasedSearchResponseDTO struct {
-	Items []UnreleasedItemDTO `json:"items"`
+	Items []UnreleasedSearchItemDTO `json:"items"`
+}
+
+type UnreleasedSearchItemDTO struct {
+	UnreleasedItemDTO
+	Artist UnreleasedArtistDTO `json:"artist"`
 }
 
 type UnreleasedItemDTO struct {

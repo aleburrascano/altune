@@ -156,10 +156,10 @@ func TestExecute_TagsTheDownloadedFileWithTheTracksMetadata(t *testing.T) {
 
 func TestExecute_EmbedsOnlyTheProvenISRC(t *testing.T) {
 	const isrc = "USRC17607839"
-	resolved := &resolver{identity: domain.ResolvedRecording{ISRC: isrc, MBID: "rec-1", MBIDs: []string{"rec-1"}}}
-	pin := "rec-1"
+	resolved := &resolver{identity: domain.ResolvedRecording{ISRC: isrc, MBID: "rec-1", MBIDs: []domain.MBID{"rec-1"}}}
+	pin := domain.MBID("rec-1")
 	for name, tc := range map[string]struct {
-		catalogMBID *string
+		catalogMBID *domain.MBID
 		want        string
 	}{
 		"the catalog pins the resolved recording": {&pin, isrc},

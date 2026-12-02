@@ -154,6 +154,7 @@ func TestGet_CarriesEveryFactOfTheTrackThatTheSnapshotHolds(t *testing.T) {
 	userId := ids.NewUserId(uuid.New())
 	mbid, explicit := "5b11f4ce-a62d-471e-81fc-a69a8278c7da", true
 	libraryMBID := librarydoor.MBID(mbid)
+	downloadMBID := download.MBID(mbid)
 	catalogLength, storedLength := 226.0, 224.5
 	isrc, year, number := "USRC17607839", 1997, 7
 	albumArtist, genre, audioRef, sourceURL := "Bran Van 3000", "Trip hop", "ref-1", "https://example.test/a"
@@ -174,7 +175,7 @@ func TestGet_CarriesEveryFactOfTheTrackThatTheSnapshotHolds(t *testing.T) {
 
 	want := &download.TrackSnapshot{
 		ID: id, UserId: userId, Title: "Drinking in L.A.", Artist: "Bran Van 3000", Album: "Glee",
-		CatalogDurationSeconds: &catalogLength, CatalogMBID: &mbid, CatalogExplicit: &explicit,
+		CatalogDurationSeconds: &catalogLength, CatalogMBID: &downloadMBID, CatalogExplicit: &explicit,
 		CatalogSources: []download.CatalogSource{{Provider: "deezer", ExternalID: "42", URL: "https://deezer.example/42"}},
 		ISRC:           &isrc, Year: &year, TrackNumber: &number, AlbumArtist: &albumArtist, Genre: &genre,
 		AudioRef: &audioRef, AudioSourceURL: &sourceURL, StoredDurationSeconds: &storedLength, Evidence: evidence,
@@ -632,7 +633,7 @@ func TestGetExposesTheCatalogIdentity(t *testing.T) {
 	if err != nil || snap == nil {
 		t.Fatalf("Get = %v, %v", snap, err)
 	}
-	if snap.CatalogMBID == nil || *snap.CatalogMBID != string(mbid) {
+	if snap.CatalogMBID == nil || *snap.CatalogMBID != download.MBID(mbid) {
 		t.Errorf("CatalogMBID = %v, want %q", snap.CatalogMBID, mbid)
 	}
 	if snap.CatalogExplicit == nil || !*snap.CatalogExplicit {

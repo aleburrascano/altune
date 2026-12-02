@@ -111,6 +111,6 @@ func (h *DiscoveryHandler) contentRoutes(r chi.Router) {
 
 func (h *DiscoveryHandler) PublicRoutes(r chi.Router, limit RequestLimit) {
 	apispec.Post(r.With(newClientRateLimiter(limit, h.now), httpserver.MaxBodySize(maxAuthFailureBodyBytes)),
-		"/public/auth-failures", h.handleAuthFailure, apispec.Body[authFailureRequest](), apispec.Status(http.StatusNoContent),
+		"/public/auth-failures", h.handleAuthFailure, apispec.Body[authFailureRequest](), apispec.Status(http.StatusNoContent), apispec.Public(),
 		apispec.Errors(apierror.CodeInternal, apierror.CodeAuthFailureInvalidBody, apierror.CodeRequestTooLarge, apierror.CodeDiscoveryRateLimited))
 }

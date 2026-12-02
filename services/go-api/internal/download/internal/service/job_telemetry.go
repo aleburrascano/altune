@@ -36,7 +36,7 @@ func (r schedulerJobReporter) Stage(ctx context.Context, name string) {
 	})
 	r.events.Publish(ctx, r.userId, events.TrackAcquisitionProgress{
 		TrackID: r.trackID.String(),
-		Stage:   name,
+		Stage:   events.AcquisitionStage(name),
 		Title:   title,
 		Artist:  artist,
 	})

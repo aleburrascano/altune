@@ -386,14 +386,14 @@ func remixMBIDCase(resolution *qualitycheck.Resolution, isrc string) qualitychec
 		ID: "t", Class: "RW",
 		Track: qualitycheck.Track{Title: "Drinking in L.A.", Artist: "Bran Van 3000", Duration: 236, ISRC: isrc, Resolution: resolution},
 		Candidates: []qualitycheck.Candidate{
-			{Title: "Drinking in L.A.", URL: "album", Channel: "Bran Van 3000 - Topic", Duration: 237, AcoustID: "album-ac", RecordingMBIDs: []string{"album"}, Correct: true},
-			{Title: "Drinking in L.A. (Who?)", URL: "remix", Channel: "Bran Van 3000 - Topic", Duration: 307, AcoustID: "remix-ac", RecordingMBIDs: []string{"remix"}},
+			{Title: "Drinking in L.A.", URL: "album", Channel: "Bran Van 3000 - Topic", Duration: 237, AcoustID: "album-ac", RecordingMBIDs: []domain.MBID{"album"}, Correct: true},
+			{Title: "Drinking in L.A. (Who?)", URL: "remix", Channel: "Bran Van 3000 - Topic", Duration: 307, AcoustID: "remix-ac", RecordingMBIDs: []domain.MBID{"remix"}},
 		},
 	}
 }
 
 func otherRecordingResults(acoustID, mbid, title string, duration float64) []qualitycheck.AcoustIDResult {
-	return []qualitycheck.AcoustIDResult{{ID: acoustID, Score: 1, Recordings: []qualitycheck.LinkedRecording{{MBID: mbid, Title: title, Artists: []string{"Bran Van 3000"}, Duration: duration}}}}
+	return []qualitycheck.AcoustIDResult{{ID: domain.AcoustID(acoustID), Score: 1, Recordings: []qualitycheck.LinkedRecording{{MBID: domain.MBID(mbid), Title: title, Artists: []string{"Bran Van 3000"}, Duration: duration}}}}
 }
 
 func TestRun_ResolvedSearchMBIDRejectsAnUploadTheFingerprintLinksToAnotherSong(t *testing.T) {
@@ -624,8 +624,8 @@ func TestRun_RemixMBIDAnchorsToTheISRCRecordingNearestTheTrackLength(t *testing.
 			},
 		},
 		Candidates: []qualitycheck.Candidate{
-			{Title: "Drinking in L.A. (edit)", URL: "edit", Channel: "Bran Van 3000 - Topic", Duration: 236, AcoustID: "edit-ac", RecordingMBIDs: []string{"edit"}},
-			{Title: "Drinking in L.A.", URL: "album", Channel: "Bran Van 3000 - Topic", Duration: 237, AcoustID: "album-ac", RecordingMBIDs: []string{"album"}, Correct: true},
+			{Title: "Drinking in L.A. (edit)", URL: "edit", Channel: "Bran Van 3000 - Topic", Duration: 236, AcoustID: "edit-ac", RecordingMBIDs: []domain.MBID{"edit"}},
+			{Title: "Drinking in L.A.", URL: "album", Channel: "Bran Van 3000 - Topic", Duration: 237, AcoustID: "album-ac", RecordingMBIDs: []domain.MBID{"album"}, Correct: true},
 		},
 	}
 
@@ -1149,8 +1149,8 @@ func TestRun_PinnedTrackWithNoRecordedAnswersStillRejectsAnotherRecording(t *tes
 		ID: "t", Class: "RW",
 		Track: qualitycheck.Track{Title: "Song", Artist: "Artist", Duration: 200, CatalogMBID: "pin", Resolution: &qualitycheck.Resolution{}},
 		Candidates: []qualitycheck.Candidate{
-			{Title: "Song", URL: "other-version", Channel: "Artist - Topic", Duration: 200, ViewCount: 9000000, AcoustID: "other-ac", RecordingMBIDs: []string{"other"}, AcoustIDResults: []qualitycheck.AcoustIDResult{{ID: "other-ac", Score: 1, Recordings: []qualitycheck.LinkedRecording{{MBID: "other", Title: "Another Song", Artists: []string{"Artist"}, Duration: 200}}}}},
-			{Title: "Song", URL: "pinned", Channel: "Artist - Topic", Duration: 200, ViewCount: 10, AcoustID: "pin-ac", RecordingMBIDs: []string{"pin"}, Correct: true},
+			{Title: "Song", URL: "other-version", Channel: "Artist - Topic", Duration: 200, ViewCount: 9000000, AcoustID: "other-ac", RecordingMBIDs: []domain.MBID{"other"}, AcoustIDResults: []qualitycheck.AcoustIDResult{{ID: "other-ac", Score: 1, Recordings: []qualitycheck.LinkedRecording{{MBID: "other", Title: "Another Song", Artists: []string{"Artist"}, Duration: 200}}}}},
+			{Title: "Song", URL: "pinned", Channel: "Artist - Topic", Duration: 200, ViewCount: 10, AcoustID: "pin-ac", RecordingMBIDs: []domain.MBID{"pin"}, Correct: true},
 		},
 	}
 
@@ -1174,7 +1174,7 @@ func TestLoadDir_RejectsAPinnedRecordingTheCatalogDoesNotPin(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			cases := []qualitycheck.Case{{
 				ID: "x", Class: "RW",
-				Track:      qualitycheck.Track{Title: "t", Artist: "a", CatalogMBID: tt.catalogMBID, Resolution: &qualitycheck.Resolution{Pinned: pinned}},
+				Track:      qualitycheck.Track{Title: "t", Artist: "a", CatalogMBID: domain.MBID(tt.catalogMBID), Resolution: &qualitycheck.Resolution{Pinned: pinned}},
 				Candidates: []qualitycheck.Candidate{{URL: "u"}},
 			}}
 
@@ -1256,7 +1256,7 @@ func TestRun_AFingerprintNamingTheTracksRecordingVerifiesAnUpload(t *testing.T) 
 		name        string
 		fingerprint func(*qualitycheck.Candidate)
 	}{
-		{"from its recording ids alone", func(c *qualitycheck.Candidate) { c.AcoustID, c.RecordingMBIDs = "song-ac", []string{"song"} }},
+		{"from its recording ids alone", func(c *qualitycheck.Candidate) { c.AcoustID, c.RecordingMBIDs = "song-ac", []domain.MBID{"song"} }},
 		{"from its AcoustID results alone", func(c *qualitycheck.Candidate) {
 			c.AcoustIDResults = []qualitycheck.AcoustIDResult{{ID: "song-ac", Score: 1, Recordings: []qualitycheck.LinkedRecording{{MBID: "song", Title: "Song", Artists: []string{"Artist"}, Duration: 200}}}}
 		}},
@@ -1319,7 +1319,7 @@ func TestRun_AdoptsTheISRCTheFingerprintProves(t *testing.T) {
 		},
 		Candidates: []qualitycheck.Candidate{{
 			Title: "Song", URL: "u", Channel: "Artist - Topic", Duration: 200, Correct: true,
-			AcoustID: "ac", RecordingMBIDs: []string{mbid},
+			AcoustID: "ac", RecordingMBIDs: []domain.MBID{mbid},
 		}},
 	}
 
@@ -1343,7 +1343,7 @@ func TestRun_TheRecordedSearchKeepsEachHitsOwnTitle(t *testing.T) {
 		},
 		Candidates: []qualitycheck.Candidate{{
 			Title: "Song", URL: "u", Channel: "Artist - Topic", Duration: 200, Correct: true,
-			AcoustID: "ac", RecordingMBIDs: []string{studio},
+			AcoustID: "ac", RecordingMBIDs: []domain.MBID{studio},
 		}},
 	}
 
@@ -1721,7 +1721,7 @@ func TestRun_APinnedVideoIsGradedAsTheKindItsWatchReports(t *testing.T) {
 	}
 	pinned := func(cand qualitycheck.Candidate) qualitycheck.Case {
 		cand.URL, cand.Correct, cand.ActualDuration = url, true, 200
-		cand.AcoustID, cand.RecordingMBIDs = "halo-ac", []string{"halo"}
+		cand.AcoustID, cand.RecordingMBIDs = "halo-ac", []domain.MBID{"halo"}
 		if cand.Observed == nil {
 			cand.Title, cand.Artists, cand.Duration = "Halo", []string{"Nova"}, 200
 		}
@@ -1944,7 +1944,7 @@ func TestRun_RecordedObservationsGoThroughTheRealAdapters(t *testing.T) {
 		kase := recorded(pin)
 		kase.Track.MBID = "halo"
 		kase.Sources = kase.Sources[1:]
-		kase.Sources[0].Candidates = []qualitycheck.Candidate{{URL: cleanURL, ActualDuration: 200, AcoustID: "halo-ac", RecordingMBIDs: []string{"halo"}, Correct: true}}
+		kase.Sources[0].Candidates = []qualitycheck.Candidate{{URL: cleanURL, ActualDuration: 200, AcoustID: "halo-ac", RecordingMBIDs: []domain.MBID{"halo"}, Correct: true}}
 		return kase
 	}
 

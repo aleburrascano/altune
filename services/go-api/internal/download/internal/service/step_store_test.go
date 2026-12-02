@@ -182,7 +182,7 @@ func pending(title, artist, album string) memory.LedgerTrack {
 
 func refOf(track memory.LedgerTrack, prefix string) string {
 	return prefix + service.BuildAudioRef(service.TrackRef{
-		ID: track.ID.String(), UserID: track.UserId.String(),
+		ID: track.ID.String(), UserID: domain.UserID(track.UserId.String()),
 		Title: track.Title, Artist: track.Artist, Album: track.Album,
 	}, "audio.mp3")
 }

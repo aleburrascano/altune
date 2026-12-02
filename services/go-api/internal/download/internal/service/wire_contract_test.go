@@ -1,18 +1,23 @@
 package service_test
 
 import (
-	"altune/go-api/internal/shared/jsoncontract"
-	"encoding/json"
+	"altune/go-api/internal/shared/events"
+	"slices"
 	"testing"
 )
 
-func TestWire_TheStagesAJobPublishesAreTheFixtureTheClientMapsToPhases(t *testing.T) {
+func TestWire_TheStagesAJobPublishesAreTheOnesTheEventSchemaDeclaresInOrder(t *testing.T) {
 	job := scheduleAndFinish(t, freshAudioSource{})
 
-	stages, err := json.Marshal(job.stages)
-	if err != nil {
-		t.Fatal(err)
+	want := []events.AcquisitionStage{
+		events.StageSearch, events.StageSelect, events.StageDownload,
+		events.StageTag, events.StageStore, events.StageUpdateTrack,
 	}
-
-	jsoncontract.AssertWireExact(t, "download_stages", stages)
+	got := make([]events.AcquisitionStage, len(job.stages))
+	for i, stage := range job.stages {
+		got[i] = events.AcquisitionStage(stage)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("a job published the stages %v, want %v: the client maps each to a phase, and the spec lists them in this order", got, want)
+	}
 }

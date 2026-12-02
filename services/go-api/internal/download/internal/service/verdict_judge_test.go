@@ -9,7 +9,7 @@ import (
 var productionCuts = service.CutsWithProvenMax(0.10)
 
 func linked(mbid, title string, length float64, artists ...string) domain.AcoustIDResult {
-	return domain.AcoustIDResult{ID: "aid-" + mbid, Score: 0.97, Recordings: []domain.LinkedRecording{{MBID: mbid, Title: title, Artists: artists, Duration: length}}}
+	return domain.AcoustIDResult{ID: domain.AcoustID("aid-" + mbid), Score: 0.97, Recordings: []domain.LinkedRecording{{MBID: domain.MBID(mbid), Title: title, Artists: artists, Duration: length}}}
 }
 
 func preview(rate float64) *service.PreviewEvidence {
@@ -169,7 +169,7 @@ func TestJudge_Goldens(t *testing.T) {
 func TestJudge_CallerFacts(t *testing.T) {
 	art := service.SourceEvidence{Kind: domain.ArtTrack}
 	identity := service.IdentityEvidence{
-		Version: "v1", ISRC: "USRC10000001", MBID: "mb-bound", MergedMBIDs: []string{"mb-merged"}, Title: "Song", Artist: "Artist",
+		Version: "v1", ISRC: "USRC10000001", MBID: "mb-bound", MergedMBIDs: []domain.MBID{"mb-merged"}, Title: "Song", Artist: "Artist",
 		CatalogLengths: map[string]float64{"deezer": 200},
 	}
 	noISRC := identity
@@ -186,10 +186,10 @@ func TestJudge_CallerFacts(t *testing.T) {
 		{"a merged MBID is the bound recording", identity, service.AudioEvidence{AcoustID: []domain.AcoustIDResult{linked("mb-merged", "Song", 200, "Artist")}, Length: 200}, service.JudgedProven, false},
 		{"a link with no MBID names nothing, so it neither proves nor contradicts", identity, service.AudioEvidence{AcoustID: []domain.AcoustIDResult{linked("", "Other Song", 200, "Someone")}, Preview: preview(0.40), Length: 200}, service.JudgedUnknown, false},
 		{"links that carry no title name nothing", identity, service.AudioEvidence{AcoustID: []domain.AcoustIDResult{linked("mb-untitled", "", 200, "Someone")}, Preview: preview(0.40), Length: 200}, service.JudgedUnknown, false},
-		{"a recording whose looked-up ISRCs include the bound one is the bound recording", identity, service.AudioEvidence{AcoustID: dup, Length: 200, RecordingFacts: map[string]domain.RecordingFacts{"mb-dup": {MBID: "mb-dup", Title: "Song", ISRCs: []string{"usrc10000001"}}}}, service.JudgedProven, false},
-		{"a looked-up recording with another ISRC is another recording", identity, service.AudioEvidence{AcoustID: dup, Length: 200, RecordingFacts: map[string]domain.RecordingFacts{"mb-dup": {MBID: "mb-dup", Title: "Song", ISRCs: []string{"USRC19999999"}}}}, service.JudgedUnknown, false},
-		{"a looked-up duplicate with no ISRC and the same version is likely", identity, service.AudioEvidence{AcoustID: dup, Length: 200, RecordingFacts: map[string]domain.RecordingFacts{"mb-dup": {MBID: "mb-dup", Title: "Song"}}}, service.JudgedLikely, false},
-		{"a looked-up duplicate whose disambiguation says live is another version", noISRC, service.AudioEvidence{AcoustID: dup, Length: 200, RecordingFacts: map[string]domain.RecordingFacts{"mb-dup": {MBID: "mb-dup", Title: "Song", Disambiguation: "live"}}}, service.JudgedUnknown, false},
+		{"a recording whose looked-up ISRCs include the bound one is the bound recording", identity, service.AudioEvidence{AcoustID: dup, Length: 200, RecordingFacts: map[domain.MBID]domain.RecordingFacts{"mb-dup": {MBID: "mb-dup", Title: "Song", ISRCs: []string{"usrc10000001"}}}}, service.JudgedProven, false},
+		{"a looked-up recording with another ISRC is another recording", identity, service.AudioEvidence{AcoustID: dup, Length: 200, RecordingFacts: map[domain.MBID]domain.RecordingFacts{"mb-dup": {MBID: "mb-dup", Title: "Song", ISRCs: []string{"USRC19999999"}}}}, service.JudgedUnknown, false},
+		{"a looked-up duplicate with no ISRC and the same version is likely", identity, service.AudioEvidence{AcoustID: dup, Length: 200, RecordingFacts: map[domain.MBID]domain.RecordingFacts{"mb-dup": {MBID: "mb-dup", Title: "Song"}}}, service.JudgedLikely, false},
+		{"a looked-up duplicate whose disambiguation says live is another version", noISRC, service.AudioEvidence{AcoustID: dup, Length: 200, RecordingFacts: map[domain.MBID]domain.RecordingFacts{"mb-dup": {MBID: "mb-dup", Title: "Song", Disambiguation: "live"}}}, service.JudgedUnknown, false},
 		{"a same-title link whose version cannot be looked up is not a duplicate when lookups are required", noISRC, service.AudioEvidence{AcoustID: dup, Length: 200, RequireVersionFacts: true}, service.JudgedUnknown, false},
 		{"a same-title link is a duplicate by its own title when lookups are not required", noISRC, service.AudioEvidence{AcoustID: dup, Length: 200}, service.JudgedLikely, false},
 		{"most surviving links naming other songs outvote one same-title duplicate", noISRC, service.AudioEvidence{AcoustID: []domain.AcoustIDResult{

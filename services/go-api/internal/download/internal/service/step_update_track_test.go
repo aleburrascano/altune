@@ -32,7 +32,7 @@ func TestExecute_MarksTheTrackReadyOnTheFileItStored(t *testing.T) {
 
 	requireReady(t, ledger, track.ID, err)
 	want := service.BuildAudioRef(service.TrackRef{
-		ID: track.ID.String(), UserID: track.UserId.String(), Title: track.Title, Artist: track.Artist, Album: track.Album,
+		ID: track.ID.String(), UserID: domain.UserID(track.UserId.String()), Title: track.Title, Artist: track.Artist, Album: track.Album,
 	}, "audio.mp3")
 	if got, _ := ledger.Track(track.ID); got.AudioRef == nil || *got.AudioRef != want {
 		t.Fatalf("audio ref = %v, want %q", got.AudioRef, want)
@@ -92,7 +92,7 @@ func (p *progressRecorder) Publish(_ context.Context, _ ids.UserId, payload even
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.stages = append(p.stages, progress.Stage)
+	p.stages = append(p.stages, string(progress.Stage))
 }
 
 func (p *progressRecorder) published() []string {
@@ -130,7 +130,7 @@ func TestReplaceGated_AnUnprobedFileGetsNoLengthRescue(t *testing.T) {
 		downloadtest.WithCategories([]string{"Music"}),
 	)}}
 	svc := mustAcquisitionServices(served.ledger, service.NewSourceRegistry(source), served.store,
-		scratchfiles.New(), resolving(&resolver{identity: domain.ResolvedRecording{MBID: recording, MBIDs: []string{recording}}},
+		scratchfiles.New(), resolving(&resolver{identity: domain.ResolvedRecording{MBID: recording, MBIDs: []domain.MBID{recording}}},
 			verifiedBy(&identifier{match: domain.RecordingMatch{AcoustID: "ac-1", Results: []domain.AcoustIDResult{
 				{Score: 0.97, Recordings: []domain.LinkedRecording{{MBID: recording}}},
 			}}})), noStages(deletingFrom(served.store)))
@@ -160,7 +160,7 @@ const (
 
 func hardFingerprintOn(mbid string) *identifier {
 	return &identifier{match: domain.RecordingMatch{AcoustID: "ac-1", Results: []domain.AcoustIDResult{
-		{Score: 0.97, Recordings: []domain.LinkedRecording{{MBID: mbid}}},
+		{Score: 0.97, Recordings: []domain.LinkedRecording{{MBID: domain.MBID(mbid)}}},
 	}}}
 }
 
@@ -256,7 +256,7 @@ func TestExecute_StoresTheSourceKindGenerationAndGradePerKind(t *testing.T) {
 }
 
 func TestExecute_ADoubtedReferenceNeverGradesA(t *testing.T) {
-	identity := domain.ResolvedRecording{MBID: blindingLightsRecording, MBIDs: []string{blindingLightsRecording}, ReferenceDoubted: true}
+	identity := domain.ResolvedRecording{MBID: blindingLightsRecording, MBIDs: []domain.MBID{blindingLightsRecording}, ReferenceDoubted: true}
 
 	e := acquireStoringVerified(t, blindingLightsBy("The Weeknd - Topic", domain.KindArtTrack),
 		resolving(&resolver{identity: identity}, verifiedBy(hardFingerprintOn(blindingLightsRecording)))).evidence

@@ -3,6 +3,7 @@ package monitoringfromdownload_test
 import (
 	"altune/go-api/internal/app/bridges/monitoringfromdownload"
 	"altune/go-api/internal/download"
+	"altune/go-api/internal/download/downloadtest"
 	"altune/go-api/internal/platform/monitoring"
 	"context"
 	"reflect"
@@ -26,7 +27,7 @@ func fixedStatus(status download.Status) *countingStatusSource {
 
 func jobRecord(trackID string, scheduledAt time.Time) download.JobRecord {
 	return download.JobRecord{
-		TrackID:        trackID,
+		TrackID:        downloadtest.TrackID(trackID),
 		Title:          trackID + " title",
 		Artist:         trackID + " artist",
 		Album:          trackID + " album",

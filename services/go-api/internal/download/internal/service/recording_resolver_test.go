@@ -234,7 +234,7 @@ func TestResolve_ISRCAnchor_DurationEdges(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Resolve: %v", err)
 			}
-			if identity.MBID != tc.wantMBID || identity.Duration != tc.wantDuration {
+			if identity.MBID != domain.MBID(tc.wantMBID) || identity.Duration != tc.wantDuration {
 				t.Errorf("identity = {MBID:%q Duration:%v}, want {MBID:%q Duration:%v}",
 					identity.MBID, identity.Duration, tc.wantMBID, tc.wantDuration)
 			}
@@ -265,7 +265,7 @@ func TestResolve_SoleISRCRecordingMismatchDoubtsTheReference(t *testing.T) {
 	if identity.MBID != "5d6efd30" {
 		t.Errorf("MBID = %q, want the sole ISRC recording", identity.MBID)
 	}
-	if got, want := identity.MBIDs, []string{"5d6efd30"}; len(got) != len(want) || got[0] != want[0] {
+	if got, want := identity.MBIDs, []string{"5d6efd30"}; len(got) != len(want) || got[0] != domain.MBID(want[0]) {
 		t.Errorf("MBIDs = %v, want %v", got, want)
 	}
 	if !identity.ReferenceDoubted {
@@ -293,7 +293,7 @@ func TestResolve_ISRCReferenceSetKeepsAllRegisteredRecordingsWhenSearchMBIDAgree
 		t.Fatalf("MBIDs = %v, want %v", identity.MBIDs, want)
 	}
 	for i, mbid := range want {
-		if identity.MBIDs[i] != mbid {
+		if identity.MBIDs[i] != domain.MBID(mbid) {
 			t.Errorf("MBIDs[%d] = %q, want %q", i, identity.MBIDs[i], mbid)
 		}
 	}
@@ -310,7 +310,7 @@ func TestResolve_FailedISRCLookupYieldsSearchMBIDAsTheOnlyReference(t *testing.T
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
-	if got, want := identity.MBIDs, []string{"remix-mbid"}; len(got) != len(want) || got[0] != want[0] {
+	if got, want := identity.MBIDs, []string{"remix-mbid"}; len(got) != len(want) || got[0] != domain.MBID(want[0]) {
 		t.Errorf("MBIDs = %v, want %v", got, want)
 	}
 }
@@ -416,13 +416,13 @@ func TestResolve_ReferenceIsDoubtedOnlyPastTheLengthTolerance(t *testing.T) {
 	}
 }
 
-func assertMBIDs(t *testing.T, got, want []string) {
+func assertMBIDs(t *testing.T, got []domain.MBID, want []string) {
 	t.Helper()
 	if len(got) != len(want) {
 		t.Fatalf("MBIDs = %v, want %v", got, want)
 	}
 	for i := range want {
-		if got[i] != want[i] {
+		if string(got[i]) != want[i] {
 			t.Fatalf("MBIDs = %v, want %v", got, want)
 		}
 	}
@@ -621,7 +621,7 @@ func TestResolve_AnotherVersionIsNotTheSavedSong(t *testing.T) {
 		return identity
 	}
 
-	if got := resolve(acoustic, studio); got.ISRC != studio.ISRC || got.MBID != studio.RecordingMBID {
+	if got := resolve(acoustic, studio); got.ISRC != studio.ISRC || got.MBID != domain.MBID(studio.RecordingMBID) {
 		t.Fatalf("resolved %+v, want the studio recording", got)
 	}
 	if got := resolve(acoustic); got.MBID != "" || got.ISRC != "" {
@@ -652,9 +652,9 @@ type stubRecordingLookup struct {
 	asked []string
 }
 
-func (s *stubRecordingLookup) RecordingByMBID(_ context.Context, mbid string) (domain.RecordingFacts, bool, error) {
-	s.asked = append(s.asked, mbid)
-	facts, found := s.facts[mbid]
+func (s *stubRecordingLookup) RecordingByMBID(_ context.Context, mbid domain.MBID) (domain.RecordingFacts, bool, error) {
+	s.asked = append(s.asked, string(mbid))
+	facts, found := s.facts[string(mbid)]
 	return facts, found, s.err
 }
 
@@ -677,7 +677,7 @@ var (
 func searchRanking(mbid string, duration float64, sources ...domain.ProviderRef) stubSearcher {
 	refs := make([]music.ProviderRef, len(sources))
 	for i, src := range sources {
-		refs[i] = music.ProviderRef{Provider: string(src.Provider), ExternalID: src.ExternalID, URL: src.URL}
+		refs[i] = music.ProviderRef{Provider: string(src.Provider), ExternalID: string(src.ExternalID), URL: src.URL}
 	}
 	return stubSearcher{results: []music.RecordingIdentity{{
 		Title: "Boys Don't Cry", Artist: "The Cure",
@@ -701,7 +701,7 @@ func TestResolve_TheCatalogPinIsTheIdentity(t *testing.T) {
 		t.Fatalf("Resolve: %v", err)
 	}
 
-	if identity.MBID != cureStudioMBID || !slices.Equal(identity.MBIDs, []string{cureStudioMBID}) {
+	if identity.MBID != cureStudioMBID || !slices.Equal(identity.MBIDs, []domain.MBID{cureStudioMBID}) {
 		t.Errorf("identity MBID %q MBIDs %v, want the pinned studio recording alone", identity.MBID, identity.MBIDs)
 	}
 	if identity.Duration != 157.306 || identity.ReferenceDoubted {
@@ -768,7 +768,7 @@ func TestResolve_PinnedRecordingWithOneISRCAnchorsTheReferenceSet(t *testing.T) 
 	if identity.ISRC != "GBAAA8000001" {
 		t.Errorf("ISRC = %q, want the pinned recording's only ISRC", identity.ISRC)
 	}
-	if want := []string{cureStudioMBID, "greatest-hits-sibling"}; !slices.Equal(identity.MBIDs, want) {
+	if want := []domain.MBID{cureStudioMBID, "greatest-hits-sibling"}; !slices.Equal(identity.MBIDs, want) {
 		t.Errorf("MBIDs = %v, want the pin first then its ISRC siblings %v", identity.MBIDs, want)
 	}
 }
@@ -782,7 +782,7 @@ func TestResolve_PinnedRecordingWithSeveralISRCsLeavesTheISRCEmpty(t *testing.T)
 
 	identity, _ := resolver.Resolve(context.Background(), pinnedCureQuery)
 
-	if identity.ISRC != "" || !slices.Equal(identity.MBIDs, []string{cureStudioMBID}) || authority.calls != 0 {
+	if identity.ISRC != "" || !slices.Equal(identity.MBIDs, []domain.MBID{cureStudioMBID}) || authority.calls != 0 {
 		t.Errorf("identity %+v isrc lookups %d; want no ISRC claimed and the pin alone", identity, authority.calls)
 	}
 }
@@ -804,7 +804,7 @@ func TestResolve_PinSurvivesAnUnknownOrUnreachablePinnedRecording(t *testing.T) 
 
 			identity, err := resolver.Resolve(context.Background(), pinnedCureQuery)
 
-			if err != nil || identity.MBID != cureStudioMBID || !slices.Equal(identity.MBIDs, []string{cureStudioMBID}) {
+			if err != nil || identity.MBID != cureStudioMBID || !slices.Equal(identity.MBIDs, []domain.MBID{cureStudioMBID}) {
 				t.Errorf("identity %+v, err %v; want the bare pin", identity, err)
 			}
 			if identity.Duration != 0 || identity.ReferenceDoubted {

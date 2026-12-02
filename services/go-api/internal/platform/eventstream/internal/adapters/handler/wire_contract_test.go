@@ -1,15 +1,15 @@
 package handler_test
 
 import (
+	"altune/go-api/internal/shared/apispec/apispectest"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
-	"altune/go-api/internal/shared/jsoncontract"
 	"bufio"
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -21,13 +21,14 @@ const (
 	wireTrackID    = "00000000-0000-4000-8000-000000000001"
 	wireTrackIDTwo = "00000000-0000-4000-8000-000000000002"
 	wirePlaylistID = "5d1c3f0e-6f4e-4f55-9a4e-0d6a2c0c9b11"
+	eventsPath     = "/v1/events"
 )
 
 func wirePayloads() []events.Payload {
 	return []events.Payload{
 		events.TrackDeleted{TrackID: wireTrackID},
 		events.TrackAcquisitionStarted{TrackID: wireTrackID, Title: "Paranoid Android", Artist: "Radiohead"},
-		events.TrackAcquisitionProgress{TrackID: wireTrackID, Stage: "tag", Title: "Paranoid Android", Artist: "Radiohead"},
+		events.TrackAcquisitionProgress{TrackID: wireTrackID, Stage: events.StageTag, Title: "Paranoid Android", Artist: "Radiohead"},
 		events.TrackAcquisitionCompleted{TrackID: wireTrackID, AudioRef: "audio/ref.m4a"},
 		events.TrackAcquisitionFailed{TrackID: wireTrackID, Reason: "no_source"},
 		events.TrackReplaceFailed{TrackID: wireTrackID, Reason: "no_source"},
@@ -43,8 +44,22 @@ func wirePayloads() []events.Payload {
 }
 
 type sseFrame struct {
+	id    string
 	event string
 	data  string
+}
+
+func (f sseFrame) json(t *testing.T) []byte {
+	t.Helper()
+	fields := map[string]any{"event": f.event, "data": json.RawMessage(f.data)}
+	if f.id != "" {
+		fields["id"] = f.id
+	}
+	out, err := json.Marshal(fields)
+	if err != nil {
+		t.Fatalf("marshal the frame: %v", err)
+	}
+	return out
 }
 
 func readFrame(t *testing.T, r *bufio.Reader) sseFrame {
@@ -56,6 +71,8 @@ func readFrame(t *testing.T, r *bufio.Reader) sseFrame {
 		switch {
 		case line == "" && frame.event != "":
 			return frame
+		case strings.HasPrefix(line, "id: "):
+			frame.id = strings.TrimPrefix(line, "id: ")
 		case strings.HasPrefix(line, "event: "):
 			frame.event = strings.TrimPrefix(line, "event: ")
 		case strings.HasPrefix(line, "data: "):
@@ -81,7 +98,17 @@ func openWireStream(t *testing.T, srvURL, lastEventID string) *bufio.Reader {
 	return bufio.NewReader(resp.Body)
 }
 
-func TestWire_EventFramesCarryEveryPublishedType(t *testing.T) {
+func committedSpec(t *testing.T) []byte {
+	t.Helper()
+	spec, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "..", "openapi.json"))
+	if err != nil {
+		t.Fatalf("read the committed spec: %v", err)
+	}
+	return spec
+}
+
+func TestWire_EveryFrameTheStreamSendsMatchesItsSchemaInTheSpec(t *testing.T) {
+	spec := committedSpec(t)
 	bus := events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	uid := ids.NewUserId(uuid.New())
 	srv := newTestSSEServer(t, bus, uid, 50*time.Millisecond)
@@ -93,38 +120,26 @@ func TestWire_EventFramesCarryEveryPublishedType(t *testing.T) {
 		bus.Publish(context.Background(), uid, payload)
 	}
 
-	got := make(map[string]string, len(payloads)+1)
-	for range payloads {
+	for _, payload := range payloads {
 		frame := readFrame(t, stream)
-		got[frame.event] = frame.data
-	}
-	for _, payload := range payloads {
-		name := string(payload.EventType())
-		data, ok := got[name]
-		if !ok {
-			t.Errorf("no %s frame arrived", name)
-			continue
+		if want := string(payload.EventType()); frame.event != want {
+			t.Fatalf("frame event = %q, want %q", frame.event, want)
 		}
-		jsoncontract.AssertWire(t, "events_"+name, []byte(data))
+		if frame.id == "" {
+			t.Errorf("the %s frame carries no id, so a client cannot resume from it", frame.event)
+		}
+		apispectest.StreamFrameConforms(t, spec, eventsPath, frame.json(t))
 	}
-
-	resync := readResyncFrame(t, srv.URL)
-	jsoncontract.AssertWire(t, "events_resync", []byte(resync.data))
-
-	names := []string{resync.event}
-	for _, payload := range payloads {
-		names = append(names, string(payload.EventType()))
-	}
-	names = append(names, string(events.TypeTrackAddedToLibrary))
-	sort.Strings(names)
-	list, err := json.Marshal(names)
-	if err != nil {
-		t.Fatal(err)
-	}
-	jsoncontract.AssertWireExact(t, "events_types", list)
 }
 
-func readResyncFrame(t *testing.T, srvURL string) sseFrame {
-	t.Helper()
-	return readFrame(t, openWireStream(t, srvURL, "not-an-id"))
+func TestWire_TheResyncFrameMatchesItsSchemaInTheSpec(t *testing.T) {
+	bus := events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	srv := newTestSSEServer(t, bus, ids.NewUserId(uuid.New()), 50*time.Millisecond)
+
+	resync := readFrame(t, openWireStream(t, srv.URL, "not-an-id"))
+
+	if resync.event != "resync" {
+		t.Fatalf("frame event = %q, want resync", resync.event)
+	}
+	apispectest.StreamFrameConforms(t, committedSpec(t), eventsPath, resync.json(t))
 }
