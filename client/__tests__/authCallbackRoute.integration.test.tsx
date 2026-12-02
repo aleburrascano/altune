@@ -15,6 +15,7 @@ import {
   createAuthIntents,
   createRecoveryUnlockStore,
   createSignInHealth,
+  httpAuthPort,
   SignInProvider,
   startAppAuthDeepLinks,
 } from '@features/signIn';
@@ -87,7 +88,7 @@ afterEach(() => {
   act(() => recovery.clear());
 });
 
-const port = { reportSignInFailure: jest.fn() };
+const port = { ...httpAuthPort, reportSignInFailure: jest.fn() };
 const browser = { openAuthSession: jest.fn(), dismissAuthSession: jest.fn() };
 
 function Ports({ children }: { children: ReactNode }) {

@@ -109,16 +109,15 @@ describe('the outcome it reports', () => {
       expect(await loser).toEqual(rejection);
     });
 
-    it('refuses an intent kind it has no branch for instead of exchanging it as OAuth (#1644)', async () => {
-      const unplannedKind = { kind: 'magiclink', params: { code: 'not-an-oauth-code' } };
-
-      const result = await completeAuthIntent(
-        unplannedKind as unknown as AuthLinkIntent,
-        router,
-        auth,
+    it('throws on an intent kind it has no branch for instead of exchanging it as OAuth (#1644)', async () => {
+      const unplannedKind: AuthLinkIntent = JSON.parse(
+        '{"kind":"magiclink","params":{"code":"not-an-oauth-code"}}',
       );
 
-      expect(result).toEqual({ kind: 'failure', cause: 'unhandled_intent_kind' });
+      await expect(completeAuthIntent(unplannedKind, router, auth)).rejects.toThrow(
+        'unhandled value',
+      );
+
       expect(auth.exchangeCodeForSession).not.toHaveBeenCalled();
     });
 

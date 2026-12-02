@@ -1,5 +1,5 @@
-import { SSEClient } from '@shared/events';
-import type { ServerEvent, StreamIO, StreamRequest } from '@shared/events';
+import type { ServerEvent } from '@shared/events';
+import { SSEClient, type StreamIO, type StreamRequest } from '@shared/events/shell/sseClient';
 import { clearSessionExpired, getSessionExpired, renewSessionCredentials } from '@shared/auth';
 
 import { signInTestUser } from '@testing/signInTestUser';

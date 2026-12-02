@@ -1,13 +1,13 @@
 import { warn } from '@shared/log';
 import { requestPasswordReset } from '@shared/auth';
 
-import { useAttemptLockout } from '@features/signIn/view/SignInProvider';
+import { useAttemptLockout, useAuthPort } from '@features/signIn/view/SignInProvider';
 import {
-  classifyAuthError,
   type SupabaseAuthErrorLike,
   supabaseErrorDetail,
   type TransientAuthReason,
 } from '@features/signIn/core/errors';
+import type { AuthPort } from '@features/signIn/ports/ports';
 import { authRedirectUrl } from '@features/signIn/core/authRedirect';
 
 import { useAsyncAuthAction } from '@features/signIn/view/useAsyncAuthAction';
@@ -21,25 +21,26 @@ type ResetRequestResult =
       reason: TransientAuthReason;
     };
 
-async function requestReset(email: string) {
+async function requestReset(authPort: AuthPort, email: string) {
   const { error } = await requestPasswordReset(email.trim(), {
     redirectTo: authRedirectUrl('recovery'),
   });
-  if (error) return failure(error);
+  if (error) return failure(authPort, error);
   return { kind: 'sent' } as const;
 }
 
-function failure(error: SupabaseAuthErrorLike) {
+function failure(authPort: AuthPort, error: SupabaseAuthErrorLike) {
   warn('[auth] password reset request failed', supabaseErrorDetail(error));
-  return { kind: 'error', reason: classifyAuthError(error) } as const;
+  return { kind: 'error', reason: authPort.transientReason(error) } as const;
 }
 
 export function useResetPassword() {
+  const authPort = useAuthPort();
   const lockout = useAttemptLockout();
   const { state, run } = useAsyncAuthAction<ResetRequestResult, [string]>(
     lockout.guard(
       'reset-request',
-      requestReset,
+      (email: string) => requestReset(authPort, email),
       (outcome) => outcome.kind === 'error' && outcome.reason === 'unknown',
     ),
   );

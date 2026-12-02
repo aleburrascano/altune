@@ -1,8 +1,8 @@
+import type { UnreleasedSearchHit } from '@shared/catalog';
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { spacing } from '@shared/ui';
-import type { UnreleasedSearchHit } from '@features/discovery/core/unreleased';
 
 import { UnreleasedHitsSlot } from '@features/discovery/view/DiscoveryProvider';
 import { SectionLabel } from '@features/discovery/view/SectionLabel';

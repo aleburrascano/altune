@@ -13,7 +13,7 @@ import {
   useTracksFeaturing,
 } from '@features/library/view/useFeaturing';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
-import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
 const memory = createMemoryLibraryPort();

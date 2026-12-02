@@ -9,7 +9,14 @@ import { createRecoveryUnlockStore } from '@features/signIn/core/recoveryUnlockS
 import { createSignInHealth } from '@features/signIn/core/signInHealth';
 import { createAuthIntents } from '@features/signIn/shell/completeAuthIntent';
 import { SignInProvider } from '@features/signIn/view/SignInProvider';
-import type { AuthBrowser, AuthIntents, AuthPort, AuthRouter } from '@features/signIn/ports/ports';
+import type {
+  AuthBrowser,
+  AuthIntents,
+  AuthPort,
+  AuthReasons,
+  AuthRouter,
+} from '@features/signIn/ports/ports';
+import { supabaseAuthReasons } from '@features/signIn/adapters/supabase/authErrors';
 import type { AuthLinkIntent } from '@features/signIn/core/parseAuthLink';
 
 const { ensureAppAuthClient } = require('@testing/appAuthClient.js') as {
@@ -75,12 +82,13 @@ export function createSupabaseAuthMock<M extends keyof SupabaseAuthClient>(
   return mockedByMethod;
 }
 
-export type AuthPortMock = {
-  [K in keyof AuthPort]: jest.Mock<ReturnType<AuthPort[K]>, Parameters<AuthPort[K]>>;
+export type AuthPortMock = AuthReasons & {
+  reportSignInFailure: jest.Mock<void, Parameters<AuthPort['reportSignInFailure']>>;
 };
 
 export function createAuthPortMock(): AuthPortMock {
   return {
+    ...supabaseAuthReasons,
     reportSignInFailure: jest.fn(),
   };
 }

@@ -2,6 +2,7 @@ import { apiBase } from '@shared/apiConfig';
 import { appVersion } from '@shared/device';
 import { warn } from '@shared/log';
 
+import { supabaseAuthReasons } from '@features/signIn/adapters/supabase/authErrors';
 import { toFailureReportWire } from '@features/signIn/adapters/http/mapping';
 import { thrownErrorDetail, type SignInFailureReason } from '@features/signIn/core/errors';
 import type { AuthPort } from '@features/signIn/ports/ports';
@@ -37,5 +38,6 @@ function reportSignInFailure(reason: SignInFailureReason): void {
 }
 
 export const httpAuthPort: AuthPort = {
+  ...supabaseAuthReasons,
   reportSignInFailure: (reason) => reportSignInFailure(reason),
 };

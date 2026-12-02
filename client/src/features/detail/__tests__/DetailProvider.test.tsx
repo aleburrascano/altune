@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 
 import { DetailProvider, useDetailPort } from '@features/detail/view/DetailProvider';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
-import { detailPlaylistSheet } from '@testing/fakes/playlists/testPlaylists';
+import { detailPlaylistSheet } from '@testing/fakes/mobile/playlistBridges';
 describe('useDetailPort', () => {
   it('throws when no provider is mounted', () => {
     expect(() => renderHook(() => useDetailPort())).toThrow('no detail port provided');

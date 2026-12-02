@@ -22,7 +22,7 @@ import { useTracksView } from '@features/library/view/useTracksView';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { track } from '@features/library/__tests__/trackMutationFixtures';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
-import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
 const noop = () => undefined;

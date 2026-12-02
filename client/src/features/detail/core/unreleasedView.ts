@@ -1,4 +1,4 @@
-import type { UnreleasedTrack } from '@features/detail/core/unreleased';
+import type { UnreleasedTrack } from '@shared/catalog';
 import { isAcquirable } from '@features/detail/core/unreleasedTrack';
 
 export type UnreleasedSort = 'popular' | 'best_quality' | 'most_versions' | 'newest';

@@ -1,14 +1,13 @@
 import { warn } from '@shared/log';
 import { signOutOtherSessions, updatePassword, withAuthDeadline } from '@shared/auth';
 import {
-  classifyAuthError,
-  isWeakPasswordError,
   type SupabaseErrorDetail,
   supabaseErrorDetail,
   type ThrownErrorDetail,
   thrownErrorDetail,
-  type TransientAuthReason,
+  type UpdatePasswordFailureReason,
 } from '@features/signIn/core/errors';
+import { useAuthPort } from '@features/signIn/view/SignInProvider';
 
 import { useAsyncAuthAction } from '@features/signIn/view/useAsyncAuthAction';
 
@@ -16,10 +15,7 @@ type UpdatePasswordResult =
   | { kind: 'idle' }
   | { kind: 'pending' }
   | { kind: 'ok'; othersRevoked: boolean }
-  | {
-      kind: 'error';
-      reason: TransientAuthReason | 'weak_password';
-    };
+  | { kind: 'error'; reason: UpdatePasswordFailureReason };
 
 const REVOKE_OTHERS_TIMEOUT_MS = 5_000;
 
@@ -48,16 +44,14 @@ async function revokeOtherSessions(): Promise<boolean> {
 }
 
 export function useUpdatePassword() {
+  const authPort = useAuthPort();
   const { state, run } = useAsyncAuthAction<UpdatePasswordResult, [string]>(async (password) => {
     const { error } = await updatePassword({ password });
     if (!error) {
       return { kind: 'ok', othersRevoked: await revokeOtherSessions() };
     }
     warn('[auth] password update failed', supabaseErrorDetail(error));
-    return {
-      kind: 'error',
-      reason: classifyAuthError(error, [[isWeakPasswordError, 'weak_password']]),
-    };
+    return { kind: 'error', reason: authPort.updatePasswordReason(error) };
   });
 
   return { state, updatePassword: run };

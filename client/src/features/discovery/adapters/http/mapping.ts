@@ -1,3 +1,4 @@
+import type { UnreleasedSearchHit } from '@shared/catalog';
 import type {
   Favorite as WireFavorite,
   FavoritesResponse as WireFavorites,
@@ -5,10 +6,7 @@ import type {
 } from '@shared/apiClient';
 
 import type { Favorite, FavoritesResponse } from '@features/discovery/core/favorites';
-import type {
-  UnreleasedSearchHit,
-  UnreleasedSearchResponse,
-} from '@features/discovery/core/unreleased';
+import type { UnreleasedSearchResponse } from '@features/discovery/core/unreleased';
 
 export function toFavorite(wire: WireFavorite): Favorite {
   return {

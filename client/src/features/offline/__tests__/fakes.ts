@@ -1,4 +1,6 @@
+import { systemRandom } from '@shared/id';
 import { onIdentityChange, onSignOut } from '@shared/session';
+import { monotonicNow } from '@shared/timing';
 import { httpOfflinePort } from '@features/offline/adapters/http/offlineHttp';
 import { createPinnedFiles } from '@features/offline/adapters/storage/pinnedFiles';
 import { createPinnedIndex } from '@features/offline/adapters/storage/pinnedIndex';
@@ -9,8 +11,8 @@ export function createTestOffline(overrides: Partial<OfflineDeps> = {}) {
   const index = createPinnedIndex();
   const offline = createOffline({
     port: httpOfflinePort,
-    now: () => performance.now(),
-    random: () => Math.random(),
+    now: monotonicNow,
+    random: systemRandom,
     onSignOut,
     onIdentityChange,
     files,

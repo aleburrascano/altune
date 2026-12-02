@@ -3,8 +3,7 @@ import { FlatList, StyleSheet, View } from 'react-native';
 
 import { SortControl, type SortOption, Text, spacing } from '@shared/ui';
 import { recordUserAction } from '@shared/telemetry';
-import type { UnreleasedTrack } from '@features/detail/core/unreleased';
-import type { DiscoveryResult } from '@shared/catalog';
+import type { DiscoveryResult, UnreleasedTrack } from '@shared/catalog';
 import type { DetailHandoff, Navigator } from '@shared/navigation';
 
 import {

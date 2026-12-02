@@ -4,8 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Artwork, Tappable, Text, radius, spacing } from '@shared/ui';
 import { realPhotoUrl } from '@features/detail/core/artistPhoto';
 import { hasManyVersions } from '@features/detail/core/unreleasedTrack';
-import type { UnreleasedTrack } from '@features/detail/core/unreleased';
-import type { DiscoveryResult } from '@shared/catalog';
+import type { DiscoveryResult, UnreleasedTrack } from '@shared/catalog';
 import type {
   UnreleasedCard as UnreleasedCardModel,
   UnreleasedCardState,

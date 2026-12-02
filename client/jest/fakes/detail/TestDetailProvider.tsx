@@ -7,7 +7,7 @@ import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort
 import { testDetailPlayer } from '@testing/fakes/player/testPlayers';
 import { testDetailQueue } from '@testing/fakes/queue/testQueues';
 import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
-import { detailPlaylistSheet } from '@testing/fakes/playlists/testPlaylists';
+import { detailPlaylistSheet } from '@testing/fakes/mobile/playlistBridges';
 
 interface TestDetailProviderProps {
   port?: DetailPort;

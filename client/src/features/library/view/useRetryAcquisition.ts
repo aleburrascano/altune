@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { apiFailureClassOf } from '@shared/failure';
 import {
   useMutationState,
   useQueryClient,
@@ -26,7 +27,6 @@ import {
   trackNotFoundAlert,
   logTrackMutationFailure,
   libraryFailureAlert,
-  classifyLibraryError,
   type LibraryFailure,
   type LibraryWarn,
 } from '@features/library/core/errors';
@@ -126,7 +126,7 @@ function reportFailedReacquire(
   port: LibraryPort,
 ) {
   return (error: Error, trackId: TrackId): void => {
-    const failure = classifyLibraryError(error);
+    const failure = apiFailureClassOf(error);
     if (failure === 'not-found') return forgetMissingTrack(queryClient, acquisition, port, trackId);
     logTrackMutationFailure(port.warn, 're-acquire track', reacquireEndpoint, trackId, error);
     port.showFailure(reacquireFailedAlert(failure));

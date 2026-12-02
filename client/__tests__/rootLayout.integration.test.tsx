@@ -19,7 +19,10 @@ import { authClientOver } from '@testing/fakeAuthClient';
 import { makeIdlePlayback } from '@testing/factories';
 import { setWindowWidth } from '@testing/setWindowWidth';
 
-import { AppChrome, FeaturePorts, PlayerNavigationBridge, httpFeaturePorts } from '@/mobile';
+import { AppChrome } from '@/mobile/view/AppChrome';
+import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
+import { PlayerNavigationBridge } from '@/mobile/wiring/PlayerNavigationBridge';
+import { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
 import TabsLayout from '@/app/(tabs)/_layout';
 import DiscoverLayout from '@/app/(tabs)/discover/_layout';
 import LibraryLayout from '@/app/(tabs)/library/_layout';

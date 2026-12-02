@@ -18,7 +18,7 @@ import {
 import { handoffFor } from '@features/detail/__tests__/screenHandoff';
 import { recordingNavigator } from '@features/detail/__tests__/recordingNavigator';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
-import { detailPlaylistSheet } from '@testing/fakes/playlists/testPlaylists';
+import { detailPlaylistSheet } from '@testing/fakes/mobile/playlistBridges';
 
 const { __http } = require('@testing/doubles/fetch.js');
 

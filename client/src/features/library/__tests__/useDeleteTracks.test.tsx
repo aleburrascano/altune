@@ -40,7 +40,7 @@ import { libraryKeys } from '@shared/query';
 import { signInTestUser } from '@testing/signInTestUser';
 import { rejectAfter } from '@testing/delays';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
-import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 
 const { usePinnedStore } = testOffline;
 

@@ -1,13 +1,12 @@
 import { noEventEffects } from '@testing/fakes/events/noEventEffects';
 import { QueryClient } from '@tanstack/react-query';
 
+import type { EventEffects, ServerEvent } from '@shared/events';
 import {
   startServerEvents,
-  type EventEffects,
   type AppForeground,
-  type ServerEvent,
   type ServerEventsClientFactory,
-} from '@shared/events';
+} from '@shared/events/shell/startServerEvents';
 import { runSignOutCleanups } from '@shared/session';
 import { playlistKeys } from '@shared/query';
 

@@ -19,11 +19,6 @@ export { writeFamily } from '@shared/events/shell/writeFamily';
 export { patchTrackInCaches, scheduleTrackPatch } from '@shared/events/shell/trackPatchBatch';
 export { sendScreenView, startAppServerEvents } from '@shared/events/shell/appServerEvents';
 export { useScreenViews } from '@shared/events/view/useScreenViews';
-export { startServerEvents } from '@shared/events/shell/startServerEvents';
-export type {
-  AppForeground,
-  ServerEventsClientFactory,
-} from '@shared/events/shell/startServerEvents';
 export { applyServerEvent } from '@shared/events/shell/applyServerEvent';
 export type { DownloadEventMeta, EventEffects } from '@shared/events/core/serverEventTypes';
 export type { EventCache } from '@shared/events/core/eventCache';
@@ -35,8 +30,6 @@ export {
   reorderPlaylistCache,
 } from '@shared/events/shell/playlistCachePatch';
 export { PLAYLIST_HANDLERS } from '@shared/events/shell/playlistEvents';
-export { SSEClient } from '@shared/events/shell/sseClient';
-export type { StreamIO, StreamRequest } from '@shared/events/shell/sseClient';
 export { isServerEvent, parseChunk } from '@shared/events/core/sseFrames';
 export { EVENT_INVALIDATES } from '@shared/events/core/eventInvalidation';
 export { invalidateForEvent } from '@shared/events/shell/invalidateOnEvent';

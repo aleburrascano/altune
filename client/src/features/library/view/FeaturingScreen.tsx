@@ -2,6 +2,7 @@ import {
   useLibraryPlayback,
   useLibraryQueuePlayback,
 } from '@features/library/view/LibraryProvider';
+import { apiFailureClassOf } from '@shared/failure';
 import { useMemo, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
@@ -35,7 +36,7 @@ import {
 } from '@features/library/view/useFeaturing';
 import { useRetryAcquisition } from '@features/library/view/useRetryAcquisition';
 import { useTrackMenu } from '@features/library/view/useTrackMenu';
-import { classifyLibraryError, failureTail } from '@features/library/core/errors';
+import { failureTail } from '@features/library/core/errors';
 import { TracksList } from '@features/library/view/TracksList';
 
 type FeaturingParams = {
@@ -83,7 +84,7 @@ export function FeaturingScreen({
 
   const goBack = () => goBackOrToLibrary(router);
   const tracks = featuring?.items ?? [];
-  const failure = classifyLibraryError(error);
+  const failure = apiFailureClassOf(error);
   const refresh = {
     refreshing: isRefetching,
     onRefresh: () => {

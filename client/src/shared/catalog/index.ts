@@ -49,6 +49,12 @@ export type {
   TrackStatus,
   WireTrackStatus,
 } from '@shared/catalog/core/trackAcquisition';
+export type {
+  UnreleasedAudioLink,
+  UnreleasedSearchHit,
+  UnreleasedTrack,
+  UnreleasedVersion,
+} from '@shared/catalog/core/unreleased';
 export { trackIdentityKey } from '@shared/catalog/core/trackIdentity';
 export { featuredArtistsFromExtras, withFeaturing } from '@shared/catalog/core/featuredArtists';
 export { trackToDiscoveryResult } from '@shared/catalog/core/trackToDiscoveryResult';

@@ -24,7 +24,7 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
-import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 
 const { usePinnedStore } = testOffline;
 

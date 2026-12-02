@@ -1,8 +1,21 @@
-import type { SignInFailureReason } from '@features/signIn/core/errors';
+import type {
+  SignInFailureReason,
+  SignUpFailureReason,
+  SupabaseAuthErrorLike,
+  TransientAuthReason,
+  UpdatePasswordFailureReason,
+} from '@features/signIn/core/errors';
 import type { AuthIntentResult } from '@features/signIn/core/authIntent';
 import type { AuthLinkIntent } from '@features/signIn/core/parseAuthLink';
 
-export interface AuthPort {
+export interface AuthReasons {
+  transientReason(error: SupabaseAuthErrorLike): TransientAuthReason;
+  signInReason(error: SupabaseAuthErrorLike): SignInFailureReason;
+  signUpReason(error: SupabaseAuthErrorLike): SignUpFailureReason;
+  updatePasswordReason(error: SupabaseAuthErrorLike): UpdatePasswordFailureReason;
+}
+
+export interface AuthPort extends AuthReasons {
   reportSignInFailure(reason: SignInFailureReason): void;
 }
 

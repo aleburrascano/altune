@@ -5,7 +5,8 @@ import type {
   FavoritesResponse,
   FavoriteTarget,
 } from '@features/discovery/core/favorites';
-import { useFavoritesPort } from '@features/discovery/view/DiscoveryProvider';
+import type { FavoriteLane, FavoriteLanes } from '@features/discovery/core/favoriteLanes';
+import { useFavoriteLanes, useFavoritesPort } from '@features/discovery/view/DiscoveryProvider';
 import type { FavoritesPort } from '@features/discovery/ports/ports';
 import { RETRY_TAIL } from '@shared/failure';
 import { discoveryKeys, refetchWithoutEvent, useAppMutation, STALE } from '@shared/query';
@@ -22,29 +23,13 @@ type FavoritesApi = {
 
 type SendRequest = { target: FavoriteTarget; favorite: boolean };
 
-type FavoriteLane = {
-  epoch: number;
-  confirmed: boolean | undefined;
-  desired: boolean;
-  taps: number;
-};
-
 type LaneRun = {
   queryClient: QueryClient;
+  lanes: FavoriteLanes;
   target: FavoriteTarget;
   lane: FavoriteLane;
   send: (request: SendRequest) => Promise<void>;
 };
-
-const lanesByClient = new WeakMap<QueryClient, Map<string, FavoriteLane>>();
-
-function lanesOf(queryClient: QueryClient): Map<string, FavoriteLane> {
-  const existing = lanesByClient.get(queryClient);
-  if (existing) return existing;
-  const created = new Map<string, FavoriteLane>();
-  lanesByClient.set(queryClient, created);
-  return created;
-}
 
 function entryKey(kind: string, key: string): string {
   return `${kind}|${key}`;
@@ -60,6 +45,7 @@ function isCached(current: FavoritesResponse | undefined, target: FavoriteTarget
 
 export function useFavorites(): FavoritesApi {
   const queryClient = useQueryClient();
+  const lanes = useFavoriteLanes();
   const port = useFavoritesPort();
   const { data } = useQuery({
     queryKey: discoveryKeys.favorites,
@@ -84,16 +70,15 @@ export function useFavorites(): FavoritesApi {
     const cached = queryClient.getQueryData<FavoritesResponse>(discoveryKeys.favorites);
     const favorite = !isCached(cached, target);
     showFavorite(queryClient, target, favorite);
-    const lane = joinLane(queryClient, target, favorite);
-    if (lane) void drainLane({ queryClient, target, lane, send: mutateAsync });
+    const lane = joinLane(lanes, target, favorite);
+    if (lane) void drainLane({ queryClient, lanes, target, lane, send: mutateAsync });
   }
 
   return { isFavorite, toggle };
 }
 
-function joinLane(queryClient: QueryClient, target: FavoriteTarget, favorite: boolean) {
+function joinLane(lanes: FavoriteLanes, target: FavoriteTarget, favorite: boolean) {
   const epoch = currentSessionEpoch();
-  const lanes = lanesOf(queryClient);
   const running = lanes.get(targetKey(target));
   if (running?.epoch === epoch) return retarget(running, favorite);
   const lane: FavoriteLane = { epoch, confirmed: !favorite, desired: favorite, taps: 1 };
@@ -141,8 +126,7 @@ function rollBack({ queryClient, target, lane }: LaneRun, lastKnown: boolean): v
   showFailureAlert({ surface: ACTION, title: 'Update failed', message: FAILURE_MESSAGE });
 }
 
-function settleLane({ queryClient, target, lane }: LaneRun): void {
-  const lanes = lanesOf(queryClient);
+function settleLane({ queryClient, lanes, target, lane }: LaneRun): void {
   if (lanes.get(targetKey(target)) === lane) lanes.delete(targetKey(target));
   if (lanes.size > 0 || !isSameSession(lane.epoch)) return;
   refetchWithoutEvent(queryClient, [discoveryKeys.favorites]);

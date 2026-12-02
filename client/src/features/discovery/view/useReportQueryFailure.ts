@@ -4,6 +4,7 @@ import { isCancelledError } from '@tanstack/react-query';
 import { ApiError, correlationIdOf } from '@shared/failure';
 
 import { useRecordEvent } from '@shared/telemetry';
+import { useReportedFailures } from '@features/discovery/view/DiscoveryProvider';
 
 export type QueryFailureSource =
   'search' | 'unreleased_search' | 'suggest' | 'history' | 'record_history' | 'clear_history';
@@ -14,8 +15,6 @@ type SearchFailedPayload = {
   correlationId?: string;
 };
 
-const reported = new WeakSet<Error>();
-
 function searchFailedPayload(error: Error, source: QueryFailureSource): SearchFailedPayload {
   const payload: SearchFailedPayload = { source };
   if (error instanceof ApiError) payload.status = error.status;
@@ -25,6 +24,7 @@ function searchFailedPayload(error: Error, source: QueryFailureSource): SearchFa
 }
 
 export function useReportQueryFailure(error: Error | null, source: QueryFailureSource): void {
+  const reported = useReportedFailures();
   const recordEvent = useRecordEvent();
   const recordRef = useRef(recordEvent);
 
@@ -39,5 +39,5 @@ export function useReportQueryFailure(error: Error | null, source: QueryFailureS
       type: 'search_failed',
       payload: searchFailedPayload(error, source),
     });
-  }, [error, source]);
+  }, [error, source, reported]);
 }

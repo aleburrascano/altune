@@ -11,7 +11,7 @@ import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { usePlaylistDetail } from '@features/library/view/usePlaylistDetail';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import type { LibraryPort } from '@features/library/ports/ports';
-import { libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
 const detail: PlaylistDetailResponse = {
   id: asPlaylistId('p1'),

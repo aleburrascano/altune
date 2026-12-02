@@ -64,19 +64,25 @@ export class NetworkError extends Error {
   }
 }
 
-function rootCauseOf(error: unknown): unknown {
-  return error instanceof Error && error.cause !== undefined ? rootCauseOf(error.cause) : error;
-}
+const MAX_CAUSE_DEPTH = 8;
 
-export function correlationIdOf(error: unknown): string | undefined {
-  const root = rootCauseOf(error);
-  if (root instanceof ApiError || root instanceof NetworkError) return root.correlationId;
+function transportErrorOf(error: unknown): ApiError | NetworkError | undefined {
+  let current = error;
+  for (let depth = 0; depth < MAX_CAUSE_DEPTH; depth += 1) {
+    if (current instanceof ApiError || current instanceof NetworkError) return current;
+    if (!(current instanceof Error)) return undefined;
+    current = current.cause;
+  }
   return undefined;
 }
 
+export function correlationIdOf(error: unknown): string | undefined {
+  return transportErrorOf(error)?.correlationId;
+}
+
 export function httpStatusOf(error: unknown): number | undefined {
-  const root = rootCauseOf(error);
-  return root instanceof ApiError ? root.status : undefined;
+  const transport = transportErrorOf(error);
+  return transport instanceof ApiError ? transport.status : undefined;
 }
 
 export function isSessionRefusal(error: unknown): boolean {

@@ -1,7 +1,11 @@
 import { act, renderHook } from '@testing-library/react-native';
 
 import { useSignUp } from '@features/signIn/view/useSignUp';
-import { createSupabaseAuthMock, runAsyncAuthHook } from '@features/signIn/__tests__/authTestUtils';
+import {
+  authPortWrapper,
+  createSupabaseAuthMock,
+  runAsyncAuthHook,
+} from '@features/signIn/__tests__/authTestUtils';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 const AUTH_ACTION_TIMEOUT_MS = 20_000;
 
@@ -147,7 +151,7 @@ describe('useSignUp: a retry after a timed-out first call', () => {
 
   it('does not reach signUp a second time while the first call is unsettled', async () => {
     supabaseSignUp.mockReturnValue(new Promise(() => {}));
-    const { result } = renderHook(useSignUp);
+    const { result } = renderHook(useSignUp, { wrapper: authPortWrapper() });
 
     await act(async () => {
       const first = result.current.signUp('a@b.co', 'pw');

@@ -25,7 +25,7 @@ import {
   signInTestUser,
 } from '@testing/queryHarness';
 import { flushPromises } from '@testing/flushPromises';
-import { detailPlaylistSheet } from '@testing/fakes/playlists/testPlaylists';
+import { detailPlaylistSheet } from '@testing/fakes/mobile/playlistBridges';
 
 beforeEach(() => {
   recordLogs();

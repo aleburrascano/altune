@@ -13,8 +13,7 @@ import {
   PlaylistDetailContent,
   type ContentProps,
 } from '@features/library/view/PlaylistDetailContent';
-import { describeError } from '@shared/failure';
-import { classifyLibraryError } from '@features/library/core/errors';
+import { apiFailureClassOf, describeError } from '@shared/failure';
 
 type ScreenQuery = {
   playlist: PlaylistDetailResponse | undefined;
@@ -153,7 +152,7 @@ function PlaylistDetailFailure({
   onRetry,
   onGoToLibrary,
 }: PlaylistDetailFailureProps): ReactElement {
-  if (classifyLibraryError(error) === 'not-found')
+  if (apiFailureClassOf(error) === 'not-found')
     return <PlaylistNotFound onGoToLibrary={onGoToLibrary} />;
   return <PlaylistLoadError error={error} onRetry={onRetry} />;
 }

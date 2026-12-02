@@ -7,7 +7,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
 import { httpLibraryPort } from '@features/library/adapters/http/libraryHttp';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
-import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 import type { LibraryAcquisition } from '@features/library';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
 

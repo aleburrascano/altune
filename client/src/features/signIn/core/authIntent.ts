@@ -5,8 +5,7 @@ export type AuthFailureCause =
   | 'no_spendable_credential'
   | 'session_already_active'
   | 'otp_type_not_allowed_for_path'
-  | 'verification_named_no_user'
-  | 'unhandled_intent_kind';
+  | 'verification_named_no_user';
 
 export type AuthIntentFailure = {
   kind: 'failure';

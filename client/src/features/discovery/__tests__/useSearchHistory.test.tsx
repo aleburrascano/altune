@@ -123,13 +123,18 @@ describe('discover query failures emit a search_failed telemetry event tagged wi
   it('one failure is reported once, across re-renders and a second observer of the same query', async () => {
     const failure = new ApiError(SERVER_ERROR, 'boom');
     port = portListing(() => Promise.reject(failure));
-    const first = renderHook(() => useSearchHistory(), { wrapper });
-    await waitFor(() => expect(first.result.current.error).not.toBeNull());
+    const observers = renderHook(
+      () => ({ first: useSearchHistory(), second: useSearchHistory() }),
+      {
+        wrapper,
+      },
+    );
+    await waitFor(() => expect(observers.result.current.first.error).not.toBeNull());
+    await waitFor(() => expect(observers.result.current.second.error).not.toBeNull());
     await waitFor(() => expect(failureEvents()).toHaveLength(1));
 
-    first.rerender({});
-    const second = renderHook(() => useSearchHistory(), { wrapper });
-    await waitFor(() => expect(second.result.current.error).not.toBeNull());
+    observers.rerender({});
+    await flushPromises();
 
     expect(failureEvents()).toHaveLength(1);
   });

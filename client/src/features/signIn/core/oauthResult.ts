@@ -1,10 +1,6 @@
 import { isNetworkError } from '@shared/failure';
 
-import {
-  classifyAuthError,
-  type SupabaseAuthErrorLike,
-  type TransientAuthReason,
-} from '@features/signIn/core/errors';
+import type { TransientAuthReason } from '@features/signIn/core/errors';
 
 export type OAuthProvider = 'google';
 
@@ -22,10 +18,6 @@ export type OAuthOutcome = Exclude<OAuthResult, { kind: 'idle' } | { kind: 'pend
 export type OAuthFailure = Extract<OAuthOutcome, { kind: 'error' }>;
 
 export const OAUTH_BROWSER_TIMEOUT_MS = 5 * 60_000;
-
-export function failureReason(error: SupabaseAuthErrorLike): OAuthFailure['reason'] {
-  return classifyAuthError(error);
-}
 
 export function thrownFailure(err: unknown): OAuthFailure {
   return { kind: 'error', reason: isNetworkError(err) ? 'network' : 'unknown' };

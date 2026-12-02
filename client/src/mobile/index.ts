@@ -1,10 +1,5 @@
 export { default as RootLayout } from '@/mobile/view/RootLayout';
-export { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
-export { PlayerNavigationBridge } from '@/mobile/wiring/PlayerNavigationBridge';
-export { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
-export type { FeaturePortSet } from '@/mobile/wiring/httpFeaturePorts';
 export { TabsTitle } from '@/mobile/view/platformExtras';
-export { AppChrome } from '@/mobile/view/AppChrome';
 export { DetailRoute } from '@/mobile/view/DetailRoute';
 export { UnreleasedRoute } from '@/mobile/view/UnreleasedRoute';
 export { LibraryRoute } from '@/mobile/view/LibraryRoute';

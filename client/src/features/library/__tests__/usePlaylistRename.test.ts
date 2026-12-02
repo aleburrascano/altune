@@ -8,7 +8,7 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { usePlaylistRename } from '@features/library/view/usePlaylistRename';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
-import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/playlists/testPlaylists';
+import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';

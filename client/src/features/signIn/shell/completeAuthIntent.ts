@@ -1,4 +1,5 @@
 import { type authIntentClient, withAuthDeadline } from '@shared/auth';
+import { unhandled } from '@shared/failure';
 import {
   type SupabaseAuthErrorLike,
   supabaseErrorDetail,
@@ -142,10 +143,6 @@ async function confirmSignUp(params: AuthLinkParams, auth: AuthClient): Promise<
   return verified.kind === 'failure' ? verified : { kind: 'success' };
 }
 
-function unhandledIntent(_intent: never): AuthIntentResult {
-  return refused('unhandled_intent_kind');
-}
-
 function countSignIn(outcome: AuthIntentResult, health: Services['health']): AuthIntentResult {
   if (outcome.kind === 'success') health.recordSignInOk();
   return outcome;
@@ -165,7 +162,7 @@ async function spendCredential(
     case 'oauth':
       return countSignIn(await exchangeOAuth(intent.params, auth), services.health);
     default:
-      return unhandledIntent(intent);
+      return unhandled(intent);
   }
 }
 

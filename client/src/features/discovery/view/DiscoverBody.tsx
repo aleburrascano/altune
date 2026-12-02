@@ -21,8 +21,12 @@ import {
   asyncViewForDiscoverView,
 } from '@features/discovery/core/discoverView';
 import type { ResultsCommonProps } from '@features/discovery/view/ResultsList';
-import type { UnreleasedSearchHit } from '@features/discovery/core/unreleased';
-import type { DiscoveryKind, DiscoveryResult, ResultSection } from '@shared/catalog';
+import type {
+  DiscoveryKind,
+  DiscoveryResult,
+  ResultSection,
+  UnreleasedSearchHit,
+} from '@shared/catalog';
 import type {
   HistorySlice,
   PaginationSlice,

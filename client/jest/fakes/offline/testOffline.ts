@@ -1,11 +1,13 @@
 import type { TrackId } from '@shared/catalog';
+import { systemRandom } from '@shared/id';
 import { onIdentityChange, onSignOut } from '@shared/session';
+import { monotonicNow } from '@shared/timing';
 import { createOffline, httpOfflinePort } from '@features/offline';
 
 export const testOffline = createOffline({
   port: httpOfflinePort,
-  now: () => performance.now(),
-  random: () => Math.random(),
+  now: monotonicNow,
+  random: systemRandom,
   onSignOut,
   onIdentityChange,
 });

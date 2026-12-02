@@ -28,11 +28,11 @@ import {
   resultsIncompleteForState,
   viewForState,
 } from '@features/discovery/core/discoverView';
-import type { UnreleasedSearchHit } from '@features/discovery/core/unreleased';
 import type {
   DiscoverySearchResponse,
   DiscoverySuggestion,
   SearchHistoryItem,
+  UnreleasedSearchHit,
 } from '@shared/catalog';
 import type { DiscoverView, SearchCorrection } from '@features/discovery/core/discoverView';
 import type { ResultsFilter } from '@features/discovery/view/useResultsFilter';

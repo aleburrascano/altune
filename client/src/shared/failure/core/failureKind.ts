@@ -16,9 +16,11 @@ import {
 } from '@shared/failure/core/httpStatus';
 import {
   ApiError,
+  ContractError,
   NetworkError,
   isContractError,
   isNetworkError,
+  isSessionFetchFailure,
 } from '@shared/failure/core/errors';
 
 export type FailureKind =
@@ -77,6 +79,23 @@ export function kindOfCode(code: ApiErrorCode): FailureKind {
 
 function assertNever(kind: never): FailureKind {
   throw new Error(`unhandled server error kind ${String(kind)}`);
+}
+
+export type ApiFailureClass = 'network' | 'auth' | 'not-found' | 'server' | 'unknown';
+
+const CLASS_OF_KIND: Partial<Record<FailureKind, ApiFailureClass>> = {
+  unauthorized: 'auth',
+  'not-found': 'not-found',
+  'rate-limited': 'server',
+  server: 'server',
+  timeout: 'server',
+};
+
+export function apiFailureClassOf(error: unknown): ApiFailureClass {
+  if (error instanceof NetworkError || isSessionFetchFailure(error)) return 'network';
+  if (error instanceof ContractError) return 'server';
+  if (!(error instanceof ApiError)) return 'unknown';
+  return CLASS_OF_KIND[failureKindOf(error)] ?? 'unknown';
 }
 
 export function failureKindOf(error: unknown): FailureKind {

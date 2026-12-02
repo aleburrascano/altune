@@ -1,10 +1,9 @@
 `signIn` owns how a person signs in, signs up, resets a password and returns from an email link.
 
-The door, `index.ts`, exports only what `mobile` and the routes use: the five screens (`AuthCallbackScreen`, `ForgotPasswordScreen`, `SetNewPasswordScreen`, `SignInScreen`, `SignUpScreen`), `AuthGate`, `SignInProvider`, the four factories (`createAttemptLockoutStore`, `createRecoveryUnlockStore`, `createSignInHealth`, `createAuthIntents`), `startAppAuthDeepLinks`, and the adapters `httpAuthPort`, `nativeAuthBrowser` and `nativeLinkEvents`. Tests reach the parts directly.
+## Must not
 
-- `core/`: the rules and types (`authIntent`, `authRedirect`, `parseAuthLink`, `validation`, `signInHealth` and more), and the client state as factories: `createAttemptLockoutStore`, `createRecoveryUnlockStore` and `createConsumedCredentialStore`. `mobile` builds each once and passes it through `SignInProvider`. `errors.ts` holds the failure reasons and their classification.
-- `ports/ports.ts`: `AuthPort`, `AuthBrowser`, `AttemptLockout`, `AuthIntents` and `LinkEvents`, which `mobile` fills.
-- `shell/`: the non-React use cases. `createAuthIntents` completes an email or OAuth link and spends each credential once. `authDeepLinks` starts listening for links.
-- `adapters/http/`: `signInHttp.ts` fills `AuthPort` and posts failure reports, and `mapping.ts` builds the wire body. `adapters/native/` holds the browser and link-event adapters.
-- `view/`: `SignInProvider.tsx`, the screens and the `use<Thing>.ts` hooks.
-- `__tests__/`: every test, with the module's own helpers in `authTestUtils.ts` and `fakes.ts`.
+- Classify a Supabase error outside `adapters/supabase`: its error codes and statuses would spread into the views, and a new provider code would then change many files instead of one.
+- Spend one email or OAuth credential twice: a link works once, so a second exchange shows a false failure for a person who is already signed in. `createAuthIntents` and the consumed-credential store own this.
+- Keep the attempt lockout, the recovery unlock or the sign-in health as module-level state: sign-out must clear them, so the next account never inherits the previous one's lockout or unlock window.
+- Say the credentials are wrong for any other failure than `invalid_credentials`: a network or rate-limit failure worded as a wrong password sends the person to reset a password that is fine.
+- Answer an intent kind it has no branch for with a refusal: `completeAuthIntent` ends its switch with `unhandled`, so a new kind fails loudly in tests instead of being exchanged as OAuth.
