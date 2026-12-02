@@ -83,9 +83,16 @@ export type {
   PlaybackErrorKind,
   PlaybackState,
   PlaybackStatus,
-  QueuePlaybackControls,
   QueueSource,
   QueueTransport,
   TrackPlayback,
 } from '@shared/catalog/core/playbackState';
+export { identityOrder, orderedQueueTracks } from '@shared/catalog/core/queueState';
+export type {
+  QueueState,
+  QueueStore,
+  QueueView,
+  RepeatMode,
+  RestoreQueueOptions,
+} from '@shared/catalog/core/queueState';
 export { getPreviewUrl, isPlayablePreviewUrl } from '@shared/catalog/core/previewUrl';

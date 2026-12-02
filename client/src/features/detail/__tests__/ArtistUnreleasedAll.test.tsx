@@ -1,4 +1,6 @@
 import { testDetailPlayer } from '@testing/fakes/player/testPlayers';
+import { testDetailQueue } from '@testing/fakes/queue/testQueues';
+import { TestQueueProvider } from '@testing/fakes/queue/testQueueStore';
 import { testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
@@ -89,18 +91,21 @@ function renderScreen(where?: string) {
   const Base = createPlaybackWrapper(createTestQueryClient({ mutations: true }), idlePlayback);
   return render(
     <Base>
-      <DetailProvider
-        player={testDetailPlayer(idlePlayback)}
-        acquisition={testDetailAcquisition}
-        playlistSheet={detailPlaylistSheet}
-        port={httpDetailPort}
-      >
-        <UnreleasedAllScreen
-          handoff={handoffFor(ARTIST, '/discover/unreleased')}
-          navigator={recordingNavigator()}
-          where={where}
-        />
-      </DetailProvider>
+      <TestQueueProvider>
+        <DetailProvider
+          player={testDetailPlayer(idlePlayback)}
+          queue={testDetailQueue(idlePlayback)}
+          acquisition={testDetailAcquisition}
+          playlistSheet={detailPlaylistSheet}
+          port={httpDetailPort}
+        >
+          <UnreleasedAllScreen
+            handoff={handoffFor(ARTIST, '/discover/unreleased')}
+            navigator={recordingNavigator()}
+            where={where}
+          />
+        </DetailProvider>
+      </TestQueueProvider>
     </Base>,
   );
 }

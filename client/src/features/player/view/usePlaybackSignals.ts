@@ -1,6 +1,7 @@
+import { playerQueue } from '@features/player/core/playerRuntime';
+import { useQueueStore } from '@features/player/view/usePlayerQueue';
 import { useEffect, useEffectEvent, useRef } from 'react';
 
-import { useQueueStore } from '@shared/playback';
 import { trackKey, type TrackKey, type PlaybackTrack } from '@shared/catalog';
 import { useRecordEvent } from '@shared/telemetry';
 
@@ -64,7 +65,7 @@ export function usePlaybackSignals(args: {
 
   const handledKeyRef = useRef<TrackKey | null>(null);
   useNativePlayback().useTransitions((event) => {
-    const s = useQueueStore.getState();
+    const s = playerQueue().store.getState();
     if (event.kind === 'trackChanged') {
       if (event.lastIndex == null) return;
       const trackIdx = s.playOrder[event.lastIndex];

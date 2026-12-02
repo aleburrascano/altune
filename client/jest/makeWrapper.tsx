@@ -4,6 +4,7 @@ import { createSearchStateStore } from '@features/discovery';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { testPlayers } from '@testing/fakes/player/testPlayers';
+import { testQueues } from '@testing/fakes/queue/testQueues';
 import { FeaturePorts, httpFeaturePorts } from '@/mobile';
 
 export function makeWrapper(queryClient: QueryClient) {
@@ -17,6 +18,7 @@ export function makeWrapper(queryClient: QueryClient) {
           offline={testOffline}
           acquisition={testAcquisition}
           players={testPlayers()}
+          queues={testQueues()}
         >
           {children}
         </FeaturePorts>

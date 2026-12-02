@@ -1,5 +1,13 @@
 import { create } from 'zustand';
 
+import {
+  identityOrder,
+  orderedQueueTracks,
+  type PlaybackTrack,
+  type QueueState,
+  type QueueStore,
+  type QueueView,
+} from '@shared/catalog';
 import type { Random } from '@shared/id';
 import { clamp } from '@shared/math';
 
@@ -8,7 +16,6 @@ import {
   currentAfterRemoval,
   fisherYates,
   freshQueue,
-  identityOrder,
   isPositionIn,
   listOrderAfter,
   movedOrder,
@@ -20,54 +27,7 @@ import {
   withoutTrack,
   withoutUpcoming,
   withWholeQueueShuffled,
-  type QueueState,
-  type RepeatMode,
-} from '@shared/playback/core/queueOrder';
-import type { QueueSource, PlaybackTrack } from '@shared/catalog';
-
-interface QueueView {
-  ordered: PlaybackTrack[];
-  currentIndex: number;
-}
-
-interface RestoreQueueOptions {
-  tracks: readonly PlaybackTrack[];
-  playOrder: readonly number[];
-  currentIndex: number;
-  source: QueueSource | null;
-  shuffled: boolean;
-}
-
-interface QueueActions {
-  loadQueue: (
-    tracks: readonly PlaybackTrack[],
-    startIndex: number,
-    source: QueueSource | null,
-  ) => QueueView;
-  loadShuffled: (tracks: readonly PlaybackTrack[], source: QueueSource | null) => QueueView;
-  restoreQueue: (options: RestoreQueueOptions) => void;
-  enqueue: (track: PlaybackTrack) => void;
-  enqueueMany: (tracks: readonly PlaybackTrack[]) => PlaybackTrack[];
-  playNext: (track: PlaybackTrack) => void;
-  skipToNext: () => PlaybackTrack | null;
-  skipToPrevious: () => PlaybackTrack | null;
-  skipToIndex: (index: number) => PlaybackTrack | null;
-  syncCurrentIndex: (index: number, key?: string) => void;
-  setResumePosition: (positionMs: number) => void;
-  toggleShuffle: () => PlaybackTrack[];
-  setShuffled: (shuffled: boolean) => void;
-  cycleRepeatMode: () => void;
-  setRepeatMode: (mode: RepeatMode) => void;
-  reorderQueue: (fromIndex: number, toIndex: number) => PlaybackTrack[];
-  removeFromQueue: (index: number) => void;
-  clearUpcoming: () => void;
-  clearQueue: () => void;
-  currentTrack: () => PlaybackTrack | null;
-  hasNext: () => boolean;
-  hasPrevious: () => boolean;
-}
-
-export type QueueStore = QueueState & QueueActions;
+} from '@features/queue/core/queueOrder';
 
 const INITIAL: QueueState = {
   tracks: [],
@@ -326,11 +286,4 @@ function queueView(state: QueueState): QueueView {
 
 function upcomingTracks(state: QueueState): PlaybackTrack[] {
   return orderedQueueTracks(state).slice(state.currentIndex + 1);
-}
-
-export function orderedQueueTracks(state: {
-  tracks: readonly PlaybackTrack[];
-  playOrder: readonly number[];
-}): PlaybackTrack[] {
-  return state.playOrder.map((i) => state.tracks[i]).filter((t): t is PlaybackTrack => t != null);
 }

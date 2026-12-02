@@ -1,5 +1,5 @@
+import { useQueuePlayback, useQueueStore } from '@features/player/view/usePlayerQueue';
 import { shouldRestartOnPrevious } from '@features/player/core/restartOnPrevious';
-import { useQueueStore, useQueuePlayback } from '@shared/playback';
 import { usePlayback } from '@features/player/view/usePlayback';
 import type { PlaybackContextValue } from '@features/player/ports/ports';
 import { statusFlagsOf } from '@features/player/core/playerStatus';

@@ -1,4 +1,4 @@
-import { useQueueStore } from '@shared/playback';
+import { playerQueue } from '@features/player/core/playerRuntime';
 import type { PlaybackErrorKind, PlaybackTrack } from '@shared/catalog';
 import { recordPlaybackFailure } from '@features/player/core/playbackHealth';
 import { msToSeconds, secondsToMs } from '@features/player/core/time';
@@ -104,12 +104,12 @@ function replayCurrentTrack(player: WebAudioPlayer): void {
 
 export function advanceOnEnded(player: WebAudioPlayer): void {
   syncPhase(player);
-  const { repeatMode } = useQueueStore.getState();
+  const { repeatMode } = playerQueue().store.getState();
   if (repeatMode === 'one') {
     replayCurrentTrack(player);
     return;
   }
-  void loadIfPresent(player, useQueueStore.getState().skipToNext());
+  void loadIfPresent(player, playerQueue().store.getState().skipToNext());
 }
 
 function releaseSource(audio: HTMLAudioElement): void {
@@ -196,5 +196,5 @@ export function stopPlayer(player: WebAudioPlayer): void {
 
 export function endForSignOut(player: WebAudioPlayer): void {
   stopPlayer(player);
-  useQueueStore.getState().clearQueue();
+  playerQueue().store.getState().clearQueue();
 }

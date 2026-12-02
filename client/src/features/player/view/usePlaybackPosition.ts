@@ -1,6 +1,7 @@
+import { playerQueue } from '@features/player/core/playerRuntime';
+import { useQueueStore } from '@features/player/view/usePlayerQueue';
 import { useEffect, useState } from 'react';
 
-import { useQueueStore } from '@shared/playback';
 import type { PlaybackTrack } from '@shared/catalog';
 
 import { useIsForeground } from '@shared/lifecycle';
@@ -25,7 +26,7 @@ export function usePlaybackPosition(track: PlaybackTrack | null): PlaybackPositi
   const displayPositionMs = livePositionMs > 0 ? livePositionMs : resumePositionMs;
   useEffect(() => {
     if (livePositionMs > 0 && resumePositionMs > 0) {
-      useQueueStore.getState().setResumePosition(0);
+      playerQueue().store.getState().setResumePosition(0);
     }
   }, [livePositionMs, resumePositionMs]);
   const [frozenPositionMs, setFrozenPositionMs] = useState(0);

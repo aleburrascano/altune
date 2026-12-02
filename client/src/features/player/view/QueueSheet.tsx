@@ -1,3 +1,4 @@
+import { useQueuePlayback, useQueueStore } from '@features/player/view/usePlayerQueue';
 import { useCallback, useState, type ReactElement } from 'react';
 import { FlatList, type ListRenderItemInfo, StyleSheet, View } from 'react-native';
 import { Play } from 'lucide-react-native';
@@ -16,7 +17,6 @@ import {
   spacing,
 } from '@shared/ui';
 import { withFeaturing } from '@shared/catalog';
-import { useQueueStore, useQueuePlayback } from '@shared/playback';
 import { usePlayback } from '@features/player/view/usePlayback';
 import {
   buildUpNextItems,

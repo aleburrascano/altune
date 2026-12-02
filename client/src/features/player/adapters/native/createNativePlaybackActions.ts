@@ -1,12 +1,12 @@
+import { playerQueue } from '@features/player/core/playerRuntime';
 import TrackPlayer from 'react-native-track-player';
 
-import { orderedQueueTracks, useQueueStore } from '@shared/playback';
 import type {
   PlaybackControls,
   NativePlaybackActions,
   SetDisplayedTrack,
 } from '@features/player/ports/ports';
-import { type TrackKey, trackKey, type PlaybackTrack } from '@shared/catalog';
+import { type TrackKey, trackKey, type PlaybackTrack, orderedQueueTracks } from '@shared/catalog';
 
 import {
   appendNativeTrack,
@@ -61,7 +61,7 @@ function createLoadCommands(setTrack: SetDisplayedTrack, memory: PlaybackMemory)
     clearPlaybackError();
     setTrack(newTrack);
     memory.lastPlayedTrack = newTrack;
-    useQueueStore.getState().clearQueue();
+    playerQueue().store.getState().clearQueue();
 
     try {
       await loadNativeTrack(newTrack);
@@ -72,7 +72,7 @@ function createLoadCommands(setTrack: SetDisplayedTrack, memory: PlaybackMemory)
 
   const retry: PlaybackControls['retry'] = () => {
     clearPlaybackError();
-    const queue = useQueueStore.getState();
+    const queue = playerQueue().store.getState();
     if (queue.currentTrack()) {
       void startQueue(orderedQueueTracks(queue), queue.currentIndex);
       return;
@@ -96,7 +96,7 @@ type QueueCommands = Pick<
 >;
 
 function displayedKey(memory: PlaybackMemory): TrackKey | null {
-  const displayed = useQueueStore.getState().currentTrack() ?? memory.lastPlayedTrack;
+  const displayed = playerQueue().store.getState().currentTrack() ?? memory.lastPlayedTrack;
   return displayed ? trackKey(displayed) : null;
 }
 
@@ -113,7 +113,7 @@ async function playQueueIndex(index: number): Promise<void> {
   } catch (err) {
     if (!isIndexOutOfBounds(err)) throw err;
     warnPlayback('skip target outside the native queue window; rebuilding', { index }, err);
-    const queue = useQueueStore.getState();
+    const queue = playerQueue().store.getState();
     await loadNativeQueue(orderedQueueTracks(queue), index);
   }
 }

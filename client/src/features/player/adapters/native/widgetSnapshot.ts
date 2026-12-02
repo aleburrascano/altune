@@ -1,7 +1,7 @@
+import { playerQueue } from '@features/player/core/playerRuntime';
 import TrackPlayer, { Event, State, type Progress } from 'react-native-track-player';
 
 import type { PlaybackTrack, QueueSource } from '@shared/catalog';
-import { useQueueStore } from '@shared/playback';
 import { hasSignedInUser, onIdentityChange, onSignOut } from '@shared/session';
 import { warn } from '@shared/log';
 import { withDeadline } from '@shared/timing';
@@ -63,7 +63,7 @@ class SnapshotPublisher {
 
   subscribe(): (() => void)[] {
     return [
-      useQueueStore.subscribe(this.request),
+      playerQueue().store.subscribe(this.request),
       TrackPlayer.addEventListener(Event.PlaybackState, this.request).remove,
       onIdentityChange(() => queueMicrotask(this.request)),
       onSignOut(this.clear),
@@ -88,7 +88,7 @@ class SnapshotPublisher {
   }
 
   private async publishCurrent(): Promise<void> {
-    const track = hasSignedInUser() ? useQueueStore.getState().currentTrack() : null;
+    const track = hasSignedInUser() ? playerQueue().store.getState().currentTrack() : null;
     this.writeIfChanged(JSON.stringify(await this.snapshotOf(track)));
     if (track !== null) this.downloadCoverOnce(track.artworkUrl);
   }
@@ -147,7 +147,9 @@ class SnapshotPublisher {
 }
 
 function isStillCurrent(artworkUrl: string): boolean {
-  return hasSignedInUser() && useQueueStore.getState().currentTrack()?.artworkUrl === artworkUrl;
+  return (
+    hasSignedInUser() && playerQueue().store.getState().currentTrack()?.artworkUrl === artworkUrl
+  );
 }
 
 function writeCover(
@@ -183,7 +185,7 @@ function titleAndArtist({ title, artist }: PlaybackTrack) {
 }
 
 function queueFields() {
-  const { repeatMode, shuffled, source } = useQueueStore.getState();
+  const { repeatMode, shuffled, source } = playerQueue().store.getState();
   return { source: sourceLabel(source), shuffle: shuffled, repeat: repeatMode };
 }
 

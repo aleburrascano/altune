@@ -1,6 +1,6 @@
+import { useQueueStore } from '@features/queue';
 import fc from 'fast-check';
-import { asTrackId, type PlaybackTrack } from '@shared/catalog';
-import { orderedQueueTracks, useQueueStore } from '@shared/playback';
+import { asTrackId, type PlaybackTrack, orderedQueueTracks } from '@shared/catalog';
 
 const INITIAL_STATE = useQueueStore.getState();
 

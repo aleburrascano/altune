@@ -1,4 +1,6 @@
 import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
+import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
+import { TestQueueProvider } from '@testing/fakes/queue/testQueueStore';
 import { failureFromWire } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
 import {
   testLibraryAcquisition,
@@ -388,15 +390,18 @@ describe('useReacquireTrack', () => {
         return (
           <QueryClientProvider client={queryClient}>
             <TestAcquisitionProvider>
-              <LibraryProvider
-                player={testLibraryPlayer()}
-                acquisition={testLibraryAcquisition}
-                playlists={libraryPlaylists}
-                offline={libraryPinned}
-                port={port}
-              >
-                {children}
-              </LibraryProvider>
+              <TestQueueProvider>
+                <LibraryProvider
+                  player={testLibraryPlayer()}
+                  queue={testLibraryQueue()}
+                  acquisition={testLibraryAcquisition}
+                  playlists={libraryPlaylists}
+                  offline={libraryPinned}
+                  port={port}
+                >
+                  {children}
+                </LibraryProvider>
+              </TestQueueProvider>
             </TestAcquisitionProvider>
           </QueryClientProvider>
         );

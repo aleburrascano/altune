@@ -1,7 +1,7 @@
+import type { LibraryQueueControls } from '@features/library/core/queueTypes';
 import {
   type TrackResponse,
   type PlaybackState,
-  type QueuePlaybackControls,
   isCurrentlyPlaying,
   buildPlayableQueue,
 } from '@shared/catalog';
@@ -25,7 +25,7 @@ type TracksViewDeps = {
   sort: SortKey;
   isActive: boolean;
   selection: Selection;
-  queue: QueuePlaybackControls;
+  queue: LibraryQueueControls;
   playback: PlaybackState;
   retryMutation: ReturnType<typeof useRetryAcquisition>;
   onTrackPress: (track: TrackResponse) => void;

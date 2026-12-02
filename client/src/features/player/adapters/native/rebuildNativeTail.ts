@@ -1,3 +1,4 @@
+import { playerQueue } from '@features/player/core/playerRuntime';
 import TrackPlayer, { type AddTrack } from 'react-native-track-player';
 
 import { ensurePlayerSetup } from '@features/player/adapters/native/ensurePlayerSetup';
@@ -9,8 +10,7 @@ import {
 import { currentLoadToken, isStale, type LoadToken } from '@features/player/core/loadToken';
 import { warnPlayback } from '@features/player/core/errors';
 import { NATIVE_QUEUE_WINDOW } from '@features/player/core/presignWindow';
-import { identityOrder, orderedQueueTracks, useQueueStore } from '@shared/playback';
-import { trackKey, type PlaybackTrack } from '@shared/catalog';
+import { trackKey, type PlaybackTrack, identityOrder, orderedQueueTracks } from '@shared/catalog';
 
 function stillUpcoming(
   upcoming: readonly PlaybackTrack[],
@@ -30,14 +30,14 @@ function livePositionOf(ordered: readonly PlaybackTrack[], cursor: number, key: 
 
 function livePosition(keyNow: string | undefined): number {
   if (keyNow === undefined) return -1;
-  const state = useQueueStore.getState();
+  const state = playerQueue().store.getState();
   return livePositionOf(orderedQueueTracks(state), state.currentIndex, keyNow);
 }
 
 function liveTailAfter(keyNow: string | undefined): readonly PlaybackTrack[] | null {
   const position = livePosition(keyNow);
   if (position === -1) return null;
-  return orderedQueueTracks(useQueueStore.getState()).slice(position + 1);
+  return orderedQueueTracks(playerQueue().store.getState()).slice(position + 1);
 }
 
 async function trimHistoryToStore(keyNow: string | undefined, fence: Fence): Promise<void> {

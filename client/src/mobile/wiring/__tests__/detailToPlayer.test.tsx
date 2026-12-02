@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { act, renderHook } from '@testing-library/react-native';
+import { renderHook } from '@testing-library/react-native';
 
 import { asTrackId, type PlaybackTrack } from '@shared/catalog';
 import { makeIdlePlayback } from '@testing/factories';
@@ -32,18 +32,5 @@ describe('the detail bridge to the player', () => {
     expect(result.current.status).toBe('playing');
     expect(playback.play).toHaveBeenCalledWith(TRACK);
     expect(playback.pause).toHaveBeenCalledTimes(1);
-  });
-
-  it('lets detail start a queue on the player', () => {
-    const playback = makeIdlePlayback();
-
-    const { result } = renderHook(() => detailPlayer.useQueuePlayback(), {
-      wrapper: wrapperFor(playback),
-    });
-    act(() => {
-      result.current.playTrack(TRACK);
-    });
-
-    expect(playback.startQueue).toHaveBeenCalledWith([TRACK], 0);
   });
 });

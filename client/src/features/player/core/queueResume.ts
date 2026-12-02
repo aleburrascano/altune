@@ -1,3 +1,4 @@
+import { playerQueue } from '@features/player/core/playerRuntime';
 import type { SavedQueue, SavedQueueTrack } from '@features/player/core/savedQueue';
 import {
   asTrackId,
@@ -7,7 +8,6 @@ import {
   type PlaybackTrack,
   type QueueSource,
 } from '@shared/catalog';
-import { useQueueStore } from '@shared/playback';
 
 import {
   recordQueueRebuildOutcome,
@@ -35,9 +35,9 @@ export function showSavedTrackWhileRehydrating(saved: SavedQueue): number | null
   if (!saved.currentTrack || !canPlay(saved.currentTrack.acquisitionStatus)) return null;
 
   const current = savedTrackToPlaybackTrack(saved.currentTrack);
-  useQueueStore.getState().loadQueue([current], 0, saved.source);
-  useQueueStore.getState().setResumePosition(saved.positionMs);
-  return useQueueStore.getState().generation;
+  playerQueue().store.getState().loadQueue([current], 0, saved.source);
+  playerQueue().store.getState().setResumePosition(saved.positionMs);
+  return playerQueue().store.getState().generation;
 }
 
 export interface RungOutcome {
@@ -108,7 +108,9 @@ function restoreNatural(
   { naturalIds, found, ...queue }: NaturalRebuild,
 ): Attempt {
   const tracks = naturalIds.map((id) => toPlaybackTrack(trackMap.get(id)!));
-  useQueueStore.getState().restoreQueue({ ...queue, tracks, source });
+  playerQueue()
+    .store.getState()
+    .restoreQueue({ ...queue, tracks, source });
   return { currentFound: found };
 }
 
@@ -143,6 +145,6 @@ function loadPlayOrder(
   source: QueueSource | null,
 ): void {
   const startIdx = resolveResumeStartIndex(...savedIdsAt(saved), validIds(validTracks));
-  useQueueStore.getState().loadQueue(validTracks.map(toPlaybackTrack), startIdx, source);
-  if (saved.shuffled) useQueueStore.getState().setShuffled(true);
+  playerQueue().store.getState().loadQueue(validTracks.map(toPlaybackTrack), startIdx, source);
+  if (saved.shuffled) playerQueue().store.getState().setShuffled(true);
 }

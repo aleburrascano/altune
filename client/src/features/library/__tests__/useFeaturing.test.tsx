@@ -1,4 +1,6 @@
 import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
+import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
+import { TestQueueProvider } from '@testing/fakes/queue/testQueueStore';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
@@ -22,15 +24,18 @@ function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={client}>
-      <LibraryProvider
-        player={testLibraryPlayer()}
-        acquisition={testLibraryAcquisition}
-        playlists={libraryPlaylists}
-        offline={libraryPinned}
-        port={port}
-      >
-        {children}
-      </LibraryProvider>
+      <TestQueueProvider>
+        <LibraryProvider
+          player={testLibraryPlayer()}
+          queue={testLibraryQueue()}
+          acquisition={testLibraryAcquisition}
+          playlists={libraryPlaylists}
+          offline={libraryPinned}
+          port={port}
+        >
+          {children}
+        </LibraryProvider>
+      </TestQueueProvider>
     </QueryClientProvider>
   );
 }

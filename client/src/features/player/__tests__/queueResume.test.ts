@@ -1,8 +1,8 @@
+import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
 import { waitFor } from '@testing-library/react-native';
-import { asTrackId, isReady } from '@shared/catalog';
+import { asTrackId, isReady, orderedQueueTracks } from '@shared/catalog';
 import type { SavedQueue } from '@features/player/core/savedQueue';
 import type { AcquisitionStatus, TrackResponse } from '@shared/catalog';
-import { orderedQueueTracks, useQueueStore } from '@shared/playback';
 
 import { signInTestUser } from '@testing/signInTestUser';
 

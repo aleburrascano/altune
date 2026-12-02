@@ -1,11 +1,11 @@
+import type { LibraryQueueControls } from '@features/library/core/queueTypes';
 import {
   type PlaylistId,
   type PlaylistDetailResponse,
-  type QueuePlaybackControls,
   buildPlayableQueue,
   type QueueSource,
 } from '@shared/catalog';
-type QueueControls = Pick<QueuePlaybackControls, 'playFromList' | 'shuffleFromList'>;
+type QueueControls = Pick<LibraryQueueControls, 'playFromList' | 'shuffleFromList'>;
 
 type PlaylistPlayback = {
   play: () => void;

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { act, renderHook } from '@testing-library/react-native';
+import { renderHook } from '@testing-library/react-native';
 
 import { asTrackId, type PlaybackTrack } from '@shared/catalog';
 import { makeIdlePlayback } from '@testing/factories';
@@ -29,18 +29,5 @@ describe('the library bridge to the player', () => {
 
     expect(result.current.status).toBe('playing');
     expect(result.current.track).toEqual(TRACK);
-  });
-
-  it('lets library start a queue on the player', () => {
-    const playback = makeIdlePlayback();
-
-    const { result } = renderHook(() => libraryPlayer.useQueuePlayback(), {
-      wrapper: wrapperFor(playback),
-    });
-    act(() => {
-      result.current.playTrack(TRACK);
-    });
-
-    expect(playback.startQueue).toHaveBeenCalledWith([TRACK], 0);
   });
 });

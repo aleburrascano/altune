@@ -9,9 +9,10 @@ export { LyricsSheet } from '@features/player/view/LyricsSheet';
 export { QueueSheet } from '@features/player/view/QueueSheet';
 export { createPlayerStores } from '@features/player/core/playerStores';
 export type { PlayerStores } from '@features/player/core/playerStores';
-export { installArtworkPlaceholder } from '@features/player/core/playerRuntime';
+export { installArtworkPlaceholder, installPlayerQueue } from '@features/player/core/playerRuntime';
 export type {
   AudioReplacements,
+  PlayerQueue,
   PlayerNavigation,
   PinnedAudio,
 } from '@features/player/ports/ports';

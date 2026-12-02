@@ -1,4 +1,5 @@
 import React from 'react';
+import '@testing/fakes/queue/playerQueueStore';
 import { act, renderHook } from '@testing-library/react-native';
 
 import { signInTestUser } from '@testing/signInTestUser';

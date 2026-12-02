@@ -1,3 +1,4 @@
+import { type RepeatMode as QueueRepeatMode } from '@shared/catalog';
 import TrackPlayer, {
   Event,
   RepeatMode,
@@ -6,8 +7,6 @@ import TrackPlayer, {
   usePlaybackState,
   useTrackPlayerEvents,
 } from 'react-native-track-player';
-
-import { type RepeatMode as QueueRepeatMode } from '@shared/playback';
 
 import type { PlayerPhase } from '@features/player/core/derivePlaybackState';
 import {

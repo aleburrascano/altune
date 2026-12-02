@@ -1,11 +1,11 @@
-import { playbackPort } from '@features/player/core/playerRuntime';
-import { orderedQueueTracks, useQueueStore } from '@shared/playback';
+import { playerQueue, playbackPort } from '@features/player/core/playerRuntime';
 import {
   isPlayablePreviewUrl,
   trackKey,
   type TrackKey,
   type PlaybackSource,
   type PlaybackTrack,
+  orderedQueueTracks,
 } from '@shared/catalog';
 import {
   redactedPlaybackFailure,
@@ -24,7 +24,7 @@ const NO_AUDIO_URL: RedactedPlaybackFailure = {
 };
 
 function peekNextQueueTrack(): PlaybackTrack | null {
-  const state = useQueueStore.getState();
+  const state = playerQueue().store.getState();
   if (state.repeatMode === 'one') return null;
   const ordered = orderedQueueTracks(state);
   const next = ordered[state.currentIndex + 1];

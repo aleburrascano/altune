@@ -8,8 +8,12 @@ import {
   canPlay,
   type PlaybackTrack,
 } from '@shared/catalog';
-import { useQueueStore, useQueuePlayback } from '@shared/playback';
 import { makeIdlePlayback, trackResponseFactory } from '@testing/factories';
+import {
+  QueueProvider,
+  useQueuePlayback,
+  useQueueStore,
+} from '@testing/fakes/queue/testQueueStore';
 
 import { usePlaylistPlayback } from '@features/library/view/usePlaylistPlayback';
 
@@ -48,8 +52,11 @@ function idOf(track: PlaybackTrack | null): string | null {
 }
 
 function shufflePlaylist(playlist: PlaylistDetailResponse): void {
-  const { result } = renderHook(() =>
-    usePlaylistPlayback(PLAYLIST_ID, playlist, useQueuePlayback(makeIdlePlayback())),
+  const { result } = renderHook(
+    () => usePlaylistPlayback(PLAYLIST_ID, playlist, useQueuePlayback(makeIdlePlayback())),
+    {
+      wrapper: ({ children }) => <QueueProvider store={useQueueStore}>{children}</QueueProvider>,
+    },
   );
   act(() => {
     result.current.shuffle();

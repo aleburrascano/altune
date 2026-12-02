@@ -1,6 +1,6 @@
+import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
 import { act, renderHook as renderHookBare } from '@testing-library/react-native';
 
-import { useQueueStore } from '@shared/playback';
 import type { PlaybackTrack } from '@shared/catalog';
 
 import { usePlaybackPosition } from '@features/player/view/usePlaybackPosition';

@@ -5,10 +5,11 @@ import {
   type QueueSource,
   trackKey,
   type PlaybackTrack,
+  type RepeatMode,
+  orderedQueueTracks,
 } from '@shared/catalog';
 import type { Random } from '@shared/id';
-import { type RepeatMode, orderedQueueTracks } from '@shared/playback';
-import { createQueueStore } from '@shared/playback/core/queueStore';
+import { createQueueStore } from '@features/queue/core/queueStore';
 
 function firstDraw(): number {
   return 0;

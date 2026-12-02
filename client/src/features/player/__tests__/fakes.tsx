@@ -3,6 +3,7 @@ import type { PropsWithChildren, ReactElement } from 'react';
 import { HEALTH_BATCH } from '@shared/telemetry';
 import { ApiError } from '@shared/failure';
 import type { TrackId, TrackResponse } from '@shared/catalog';
+import { QueueProvider, useQueueStore } from '@testing/fakes/queue/playerQueueStore';
 
 import type { Lyrics, ResolvedAudio } from '@features/player/core/media';
 import { installPlayerStores } from '@features/player/core/playerRuntime';
@@ -61,9 +62,11 @@ export function playerContext(
 ): (props: PropsWithChildren) => ReactElement {
   return function PlayerContextWrapper({ children }: PropsWithChildren): ReactElement {
     return (
-      <PlayerProvider native={native} navigation={navigation} stores={testStores()}>
-        {children}
-      </PlayerProvider>
+      <QueueProvider store={useQueueStore}>
+        <PlayerProvider native={native} navigation={navigation} stores={testStores()}>
+          {children}
+        </PlayerProvider>
+      </QueueProvider>
     );
   };
 }

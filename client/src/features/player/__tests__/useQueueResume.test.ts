@@ -1,3 +1,4 @@
+import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
 import { act, renderHook as renderHookBare } from '@testing-library/react-native';
 import TrackPlayer from 'react-native-track-player';
 
@@ -8,6 +9,7 @@ import {
   asTrackId,
   trackKey,
   type PlaybackTrack,
+  orderedQueueTracks,
 } from '@shared/catalog';
 import type {
   ResolvedAudioUrl,
@@ -23,7 +25,6 @@ import {
   toSavedQueue,
   toWireQueue,
 } from '@features/player/adapters/http/mapping';
-import { orderedQueueTracks, useQueueStore } from '@shared/playback';
 import { runSignOutCleanups } from '@shared/session';
 import { ApiError, NetworkError } from '@shared/failure';
 

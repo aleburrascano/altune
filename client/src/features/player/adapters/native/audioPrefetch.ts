@@ -1,9 +1,12 @@
+import { playerQueue, playbackPort } from '@features/player/core/playerRuntime';
 import { File } from 'expo-file-system';
 
-import { orderedQueueTracks, useQueueStore } from '@shared/playback';
-
-import { playbackPort } from '@features/player/core/playerRuntime';
-import { parseTrackId, type TrackId, type PlaybackTrack } from '@shared/catalog';
+import {
+  parseTrackId,
+  type TrackId,
+  type PlaybackTrack,
+  orderedQueueTracks,
+} from '@shared/catalog';
 import { extFromUrl } from '@shared/files';
 import {
   MAX_PREFETCH_FILE_BYTES,
@@ -42,7 +45,7 @@ export function evictCached(trackId: TrackId): void {
 }
 
 function evictAgainstLiveQueue(): void {
-  const s = useQueueStore.getState();
+  const s = playerQueue().store.getState();
   evict(orderedQueueTracks(s), s.currentIndex);
 }
 
@@ -96,7 +99,7 @@ function boundedDownload(url: string, dest: File, controller: AbortController): 
 function upcomingLibraryTrack(
   activeIndex: number,
 ): { track: PlaybackTrack; trackId: TrackId } | null {
-  const track = orderedQueueTracks(useQueueStore.getState())[activeIndex + 1];
+  const track = orderedQueueTracks(playerQueue().store.getState())[activeIndex + 1];
   if (!track || track.source.kind !== 'library') return null;
   const parsed = parseTrackId(track.source.trackId);
   return parsed.ok ? { track, trackId: parsed.value } : null;
@@ -212,7 +215,7 @@ async function downloadAndSwap(claimed: ClaimedPrefetch, resolved: ResolvedAudio
 }
 
 function queueSnapshot(trackId: TrackId) {
-  const s = useQueueStore.getState();
+  const s = playerQueue().store.getState();
   const ordered = orderedQueueTracks(s);
   const next = ordered[s.currentIndex + 1];
   const stillNext = next?.source.kind === 'library' && next.source.trackId === trackId;

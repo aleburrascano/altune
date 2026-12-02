@@ -1,5 +1,5 @@
+import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
 import { asTrackId, type PlaybackTrack } from '@shared/catalog';
-import { useQueueStore } from '@shared/playback';
 
 import { savedQueueLists } from '@features/player/core/queueSaveWindow';
 import { libraryTrack, previewTrack } from '@features/player/__tests__/fixtures';

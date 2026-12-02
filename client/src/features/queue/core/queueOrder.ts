@@ -1,26 +1,14 @@
-import { trackKey, type PlaybackTrack, type QueueSource } from '@shared/catalog';
+import {
+  identityOrder,
+  trackKey,
+  type PlaybackTrack,
+  type QueueSource,
+  type QueueState,
+  type RepeatMode,
+} from '@shared/catalog';
 import type { Random } from '@shared/id';
 
-export type RepeatMode = 'off' | 'all' | 'one';
-
 type TrackList = readonly PlaybackTrack[];
-
-export interface QueueState {
-  tracks: readonly PlaybackTrack[];
-  playOrder: readonly number[];
-  upNext: readonly number[];
-  appended: readonly number[];
-  currentIndex: number;
-  repeatMode: RepeatMode;
-  shuffled: boolean;
-  source: QueueSource | null;
-  resumePositionMs: number;
-  generation: number;
-}
-
-export function identityOrder(length: number): number[] {
-  return Array.from({ length }, (_, i) => i);
-}
 
 export interface UserQueued {
   upNext: readonly number[];

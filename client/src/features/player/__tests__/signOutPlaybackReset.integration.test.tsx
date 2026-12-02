@@ -1,3 +1,4 @@
+import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
 import React from 'react';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -5,7 +6,6 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import TrackPlayer, { Event } from 'react-native-track-player';
 import { asTrackId } from '@shared/catalog';
 import { installAuthClient, useSession } from '@shared/auth';
-import { useQueueStore } from '@shared/playback';
 import { usePlayback } from '@features/player/view/usePlayback';
 import { prefetchNext } from '@features/player/adapters/native/audioPrefetch';
 import { TrackPlayerPlaybackProvider } from '@features/player/view/TrackPlayerPlaybackProvider';

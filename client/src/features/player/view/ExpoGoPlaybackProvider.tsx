@@ -1,6 +1,6 @@
+import { playerQueue } from '@features/player/core/playerRuntime';
 import { useMemo, type ReactNode } from 'react';
 
-import { useQueueStore } from '@shared/playback';
 import { PlaybackContext } from '@features/player/view/usePlayback';
 import type { PlaybackContextValue } from '@features/player/ports/ports';
 import { warn } from '@shared/log';
@@ -28,10 +28,10 @@ export function ExpoGoPlaybackProvider({ children }: { children: ReactNode }) {
       insertNext: async () => warnControlSkipped('insertNext'),
       skipToQueueIndex: async () => warnControlSkipped('skipToQueueIndex'),
       skipNext: async () => {
-        useQueueStore.getState().skipToNext();
+        playerQueue().store.getState().skipToNext();
       },
       skipPrevious: async () => {
-        useQueueStore.getState().skipToPrevious();
+        playerQueue().store.getState().skipToPrevious();
       },
       removeQueueIndex: async () => warnControlSkipped('removeQueueIndex'),
       pause: () => warnControlSkipped('pause'),

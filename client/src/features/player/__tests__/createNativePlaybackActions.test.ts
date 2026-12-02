@@ -1,8 +1,8 @@
+import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
 import TrackPlayer from 'react-native-track-player';
 
 import { audioStreamUrl } from '@shared/apiClient';
 import { asTrackId, type TrackKey, trackKey, type PlaybackTrack } from '@shared/catalog';
-import { useQueueStore } from '@shared/playback';
 import { createNativePlaybackActions } from '@features/player/adapters/native/createNativePlaybackActions';
 import { ensurePlayerSetup } from '@features/player/adapters/native/ensurePlayerSetup';
 import { playbackHttp } from '@features/player/adapters/http/playbackHttp';

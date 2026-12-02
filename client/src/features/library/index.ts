@@ -6,6 +6,7 @@ export { SidebarPlaylists } from '@features/library/view/SidebarPlaylists';
 export { LibraryProvider } from '@features/library/view/LibraryProvider';
 export { httpLibraryPort } from '@features/library/adapters/http/libraryHttp';
 export type { LibraryPlayer, LibraryPlaylists } from '@features/library/view/LibraryProvider';
+export type { LibraryQueue } from '@features/library/core/queueTypes';
 export type {
   LibraryAcquisition,
   RetryOptions as LibraryRetryOptions,

@@ -1,8 +1,8 @@
+import { useQueueStore, QueueProvider } from '@testing/fakes/queue/playerQueueStore';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
 import { asTrackId, type PlaybackErrorKind } from '@shared/catalog';
-import { useQueueStore } from '@shared/playback';
 import { PlaybackContext } from '@features/player/view/usePlayback';
 import type { PlaybackContextValue } from '@features/player/ports/ports';
 
@@ -30,9 +30,11 @@ function renderPlayerInError(
   } as unknown as PlaybackContextValue;
 
   render(
-    <PlaybackContext.Provider value={value}>
-      <Player />
-    </PlaybackContext.Provider>,
+    <QueueProvider store={useQueueStore}>
+      <PlaybackContext.Provider value={value}>
+        <Player />
+      </PlaybackContext.Provider>
+    </QueueProvider>,
     { wrapper: navigation.wrapper },
   );
   return commands;
@@ -118,9 +120,11 @@ describe('FullPlayer — transport controls', () => {
       ...overrides,
     } as unknown as PlaybackContextValue;
     render(
-      <PlaybackContext.Provider value={value}>
-        <FullPlayer />
-      </PlaybackContext.Provider>,
+      <QueueProvider store={useQueueStore}>
+        <PlaybackContext.Provider value={value}>
+          <FullPlayer />
+        </PlaybackContext.Provider>
+      </QueueProvider>,
       { wrapper: navigation.wrapper },
     );
     return value;

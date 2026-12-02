@@ -1,4 +1,6 @@
 import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
+import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
+import { TestQueueProvider } from '@testing/fakes/queue/testQueueStore';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { renderHook } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
@@ -17,15 +19,18 @@ describe('useLibraryPort', () => {
     const port = createMemoryLibraryPort();
     function wrapper({ children }: { children: ReactNode }) {
       return (
-        <LibraryProvider
-          player={testLibraryPlayer()}
-          acquisition={testLibraryAcquisition}
-          playlists={libraryPlaylists}
-          offline={libraryPinned}
-          port={port}
-        >
-          {children}
-        </LibraryProvider>
+        <TestQueueProvider>
+          <LibraryProvider
+            player={testLibraryPlayer()}
+            queue={testLibraryQueue()}
+            acquisition={testLibraryAcquisition}
+            playlists={libraryPlaylists}
+            offline={libraryPinned}
+            port={port}
+          >
+            {children}
+          </LibraryProvider>
+        </TestQueueProvider>
       );
     }
 
@@ -39,23 +44,29 @@ describe('useLibraryPort', () => {
     const inner = createMemoryLibraryPort();
     function wrapper({ children }: { children: ReactNode }) {
       return (
-        <LibraryProvider
-          player={testLibraryPlayer()}
-          acquisition={testLibraryAcquisition}
-          playlists={libraryPlaylists}
-          offline={libraryPinned}
-          port={outer}
-        >
+        <TestQueueProvider>
           <LibraryProvider
             player={testLibraryPlayer()}
+            queue={testLibraryQueue()}
             acquisition={testLibraryAcquisition}
             playlists={libraryPlaylists}
             offline={libraryPinned}
-            port={inner}
+            port={outer}
           >
-            {children}
+            <TestQueueProvider>
+              <LibraryProvider
+                player={testLibraryPlayer()}
+                queue={testLibraryQueue()}
+                acquisition={testLibraryAcquisition}
+                playlists={libraryPlaylists}
+                offline={libraryPinned}
+                port={inner}
+              >
+                {children}
+              </LibraryProvider>
+            </TestQueueProvider>
           </LibraryProvider>
-        </LibraryProvider>
+        </TestQueueProvider>
       );
     }
 

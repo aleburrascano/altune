@@ -1,4 +1,5 @@
-import type { PlaylistId, TrackId, TrackResponse, QueuePlaybackControls } from '@shared/catalog';
+import type { LibraryQueueControls } from '@features/library/core/queueTypes';
+import type { PlaylistId, TrackId, TrackResponse } from '@shared/catalog';
 import { countLabel, confirmDestructive, showFailureAlert } from '@shared/ui';
 import { useLibraryPlaylists, type LibraryPlaylists } from '@features/library/view/LibraryProvider';
 import type { useLibraryNavigation } from '@features/library/view/useLibraryNavigation';
@@ -11,7 +12,7 @@ import {
 type PlaylistTrackRemovalArgs = {
   playlistId: PlaylistId;
   playlist: { name: string };
-  queue: QueuePlaybackControls;
+  queue: LibraryQueueControls;
   navigateToTrack: ReturnType<typeof useLibraryNavigation>['navigateToTrack'];
 };
 

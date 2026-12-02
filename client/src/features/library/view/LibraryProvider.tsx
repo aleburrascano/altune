@@ -7,9 +7,10 @@ import {
   type ReactNode,
 } from 'react';
 
-import type { PlaybackState, PlaylistId, QueuePlaybackControls, TrackId } from '@shared/catalog';
+import type { PlaybackState, PlaylistId, TrackId } from '@shared/catalog';
 import type { LibraryAcquisition } from '@features/library/core/acquisitionSlot';
 import type { LibraryOfflineSlot } from '@features/library/core/offlineTypes';
+import type { LibraryQueue, LibraryQueueControls } from '@features/library/core/queueTypes';
 import type { LibraryPort } from '@features/library/ports/ports';
 
 interface MutateOptions {
@@ -53,7 +54,6 @@ export interface LibraryPlaylists {
 
 export interface LibraryPlayer {
   usePlayback: () => PlaybackState;
-  useQueuePlayback: () => QueuePlaybackControls;
 }
 
 type LibraryDeps = {
@@ -62,6 +62,7 @@ type LibraryDeps = {
   offline: LibraryOfflineSlot;
   acquisition: LibraryAcquisition;
   player: LibraryPlayer;
+  queue: LibraryQueue;
 };
 
 const LibraryContext = createContext<LibraryDeps | null>(null);
@@ -76,11 +77,12 @@ export function LibraryProvider({
   offline,
   acquisition,
   player,
+  queue,
   children,
 }: LibraryProviderProps): ReactElement {
   const deps = useMemo(
-    () => ({ port, playlists, offline, acquisition, player }),
-    [port, playlists, offline, acquisition, player],
+    () => ({ port, playlists, offline, acquisition, player, queue }),
+    [port, playlists, offline, acquisition, player, queue],
   );
   return <LibraryContext.Provider value={deps}>{children}</LibraryContext.Provider>;
 }
@@ -107,8 +109,8 @@ export function useLibraryPlayback(): PlaybackState {
   return useLibraryDeps().player.usePlayback();
 }
 
-export function useLibraryQueuePlayback(): QueuePlaybackControls {
-  return useLibraryDeps().player.useQueuePlayback();
+export function useLibraryQueuePlayback(): LibraryQueueControls {
+  return useLibraryDeps().queue.useQueuePlayback();
 }
 
 export function useLibraryOfflineSlot(): LibraryOfflineSlot {

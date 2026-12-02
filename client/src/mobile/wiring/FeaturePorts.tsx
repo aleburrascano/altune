@@ -1,15 +1,21 @@
 import { useMemo, type ReactElement, type ReactNode } from 'react';
 
 import { AcquisitionProvider, type Acquisition } from '@features/acquisition';
-import { DetailProvider, UnreleasedSearchHits, type DetailPlayer } from '@features/detail';
+import {
+  DetailProvider,
+  UnreleasedSearchHits,
+  type DetailPlayer,
+  type DetailQueue,
+} from '@features/detail';
 import {
   DiscoveryProvider,
   type DiscoveryPlayer,
   type SearchStateStore,
 } from '@features/discovery';
-import { LibraryProvider, type LibraryPlayer } from '@features/library';
+import { LibraryProvider, type LibraryPlayer, type LibraryQueue } from '@features/library';
 import { OfflineProvider, type Offline } from '@features/offline';
 import { PlaylistsProvider } from '@features/playlists';
+import { QueueProvider, useQueueStore } from '@features/queue';
 import { SearchHistoryProvider } from '@features/searchHistory';
 import { SettingsProvider } from '@features/settings';
 
@@ -34,6 +40,11 @@ export interface FeaturePlayers {
   discovery: DiscoveryPlayer;
 }
 
+export interface FeatureQueues {
+  library: LibraryQueue;
+  detail: DetailQueue;
+}
+
 interface DiscoveryPortsProps extends PortsProps {
   searchState: SearchStateStore;
   player: DiscoveryPlayer;
@@ -44,12 +55,14 @@ interface FeaturePortsProps extends PortsProps {
   offline: Offline;
   acquisition: Acquisition;
   players: FeaturePlayers;
+  queues: FeatureQueues;
 }
 
 interface OfflinePortsProps {
   offline: Offline;
   acquisition: Acquisition;
   players: Pick<FeaturePlayers, 'library' | 'detail'>;
+  queues: FeatureQueues;
   children: ReactNode;
 }
 
@@ -78,6 +91,7 @@ function CatalogPorts({
   offline,
   acquisition,
   players,
+  queues,
   children,
 }: PortsProps & OfflinePortsProps): ReactElement {
   const libraryPinned = useMemo(() => libraryOffline(offline), [offline]);
@@ -89,6 +103,7 @@ function CatalogPorts({
       playlistSheet={detailPlaylistSheet}
       acquisition={detailTracks}
       player={players.detail}
+      queue={queues.detail}
     >
       <LibraryProvider
         port={ports.library}
@@ -96,6 +111,7 @@ function CatalogPorts({
         offline={libraryPinned}
         acquisition={libraryTracks}
         player={players.library}
+        queue={queues.library}
       >
         {children}
       </LibraryProvider>
@@ -117,31 +133,35 @@ export function FeaturePorts({
   offline,
   acquisition,
   players,
+  queues,
   children,
 }: FeaturePortsProps): ReactElement {
   const downloads = useMemo(() => settingsDownloads(offline), [offline]);
   return (
-    <OfflineProvider offline={offline}>
-      <AcquisitionProvider port={ports.acquisition} acquisition={acquisition}>
-        <SharedPorts ports={ports}>
-          <SettingsProvider
-            port={ports.settings}
-            clearHistory={useSettingsClearHistory}
-            downloads={downloads}
-          >
-            <CatalogPorts
-              ports={ports}
-              offline={offline}
-              acquisition={acquisition}
-              players={players}
+    <QueueProvider store={useQueueStore}>
+      <OfflineProvider offline={offline}>
+        <AcquisitionProvider port={ports.acquisition} acquisition={acquisition}>
+          <SharedPorts ports={ports}>
+            <SettingsProvider
+              port={ports.settings}
+              clearHistory={useSettingsClearHistory}
+              downloads={downloads}
             >
-              <DiscoveryPorts ports={ports} searchState={searchState} player={players.discovery}>
-                {children}
-              </DiscoveryPorts>
-            </CatalogPorts>
-          </SettingsProvider>
-        </SharedPorts>
-      </AcquisitionProvider>
-    </OfflineProvider>
+              <CatalogPorts
+                ports={ports}
+                offline={offline}
+                acquisition={acquisition}
+                players={players}
+                queues={queues}
+              >
+                <DiscoveryPorts ports={ports} searchState={searchState} player={players.discovery}>
+                  {children}
+                </DiscoveryPorts>
+              </CatalogPorts>
+            </SettingsProvider>
+          </SharedPorts>
+        </AcquisitionProvider>
+      </OfflineProvider>
+    </QueueProvider>
   );
 }

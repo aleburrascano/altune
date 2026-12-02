@@ -1,10 +1,10 @@
+import { useQueueStore } from '@testing/fakes/queue/playerQueueStore';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
 
 import { signInTestUser } from '@testing/signInTestUser';
 
-import { useQueueStore } from '@shared/playback';
 import type { PlaybackTrack } from '@shared/catalog';
 
 import { usePlaybackSignals } from '@features/player/view/usePlaybackSignals';

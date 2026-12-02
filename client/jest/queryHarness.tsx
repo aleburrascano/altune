@@ -7,6 +7,8 @@ import { testAcquisition, testDetailAcquisition } from '@testing/fakes/acquisiti
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { makeIdlePlayback } from '@testing/factories';
 import { testDetailPlayer, testPlayers } from '@testing/fakes/player/testPlayers';
+import { testDetailQueue, testQueues } from '@testing/fakes/queue/testQueues';
+import { TestQueueProvider } from '@testing/fakes/queue/testQueueStore';
 
 import { DetailProvider, type DetailPort } from '@features/detail';
 import { recordWarnings, type RecordingDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
@@ -45,6 +47,7 @@ export function createWrapper(
 ) {
   const searchState = createSearchStateStore(() => () => undefined);
   const players = testPlayers(playback);
+  const queues = testQueues(playback);
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return (
       <QueryClientProvider client={client}>
@@ -54,6 +57,7 @@ export function createWrapper(
           offline={testOffline}
           acquisition={testAcquisition}
           players={players}
+          queues={queues}
         >
           {children}
         </FeaturePorts>
@@ -76,14 +80,17 @@ export function createPortWrapper(
 ) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
     const detail = (
-      <DetailProvider
-        playlistSheet={detailPlaylistSheet}
-        port={ports.detail}
-        acquisition={testDetailAcquisition}
-        player={testDetailPlayer(idlePlayback)}
-      >
-        {children}
-      </DetailProvider>
+      <TestQueueProvider>
+        <DetailProvider
+          playlistSheet={detailPlaylistSheet}
+          port={ports.detail}
+          acquisition={testDetailAcquisition}
+          player={testDetailPlayer(idlePlayback)}
+          queue={testDetailQueue(idlePlayback)}
+        >
+          {children}
+        </DetailProvider>
+      </TestQueueProvider>
     );
     return (
       <QueryClientProvider client={client}>

@@ -1,9 +1,5 @@
-import type {
-  TrackResponse,
-  PlaylistResponse,
-  PlaybackState,
-  QueuePlaybackControls,
-} from '@shared/catalog';
+import type { LibraryQueueControls } from '@features/library/core/queueTypes';
+import type { TrackResponse, PlaylistResponse, PlaybackState } from '@shared/catalog';
 import { showFailureAlert, type MenuAnchor } from '@shared/ui';
 import { useAlbumsView, useArtistsView } from '@features/library/view/useGroupViews';
 import type { useLibraryNavigation } from '@features/library/view/useLibraryNavigation';
@@ -19,7 +15,7 @@ type ActiveLibraryViewDeps = {
   pl: PlaylistActionsState;
   navigation: ReturnType<typeof useLibraryNavigation>;
   selection: Selection;
-  queue: QueuePlaybackControls;
+  queue: LibraryQueueControls;
   playback: PlaybackState;
   retryMutation: ReturnType<typeof useRetryAcquisition>;
   onTrackMore: (track: TrackResponse, anchor: MenuAnchor) => void;
