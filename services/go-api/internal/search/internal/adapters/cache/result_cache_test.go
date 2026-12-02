@@ -15,7 +15,7 @@ import (
 
 const humbleTrackHash = "96ac93c0efdcfc299ecd35fc50468cbc"
 
-func TestRedisResultCaches_StoreUnderTheirV2KeyAndTTL(t *testing.T) {
+func TestRedisResultCaches_StoreUnderTheirCurrentKeyAndTTL(t *testing.T) {
 	tests := []struct {
 		name string
 		make func(*goredis.Client, ...cache.Option) *cache.RedisResultCache

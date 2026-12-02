@@ -248,7 +248,7 @@ func TestHandleArtistUnreleased_GeniusItemKeepsItsIDAndURLAndNullTrackerFields(t
 	}
 }
 
-func TestUnreleasedSongDTO_CarriesEveryDomainField(t *testing.T) {
+func TestUnreleasedItemDTO_CarriesEveryDomainField(t *testing.T) {
 	wire := map[string]bool{}
 	dto := reflect.TypeFor[handler.UnreleasedItemDTO]()
 	for i := range dto.NumField() {
