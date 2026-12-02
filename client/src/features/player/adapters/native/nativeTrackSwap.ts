@@ -33,7 +33,8 @@ async function presignedUrlOrNull(
 async function toStreamingNative(session: NativeSession, track: PlaybackTrack): Promise<AddTrack> {
   if (track.source.kind === 'preview') return toNativeTrack(session, track);
   const presignedUrl = await presignedUrlOrNull(session, track.source.trackId);
-  if (presignedUrl) return toNativeTrack(session, track, { streamUrl: presignedUrl });
+  if (presignedUrl !== null && presignedUrl !== '')
+    return toNativeTrack(session, track, { streamUrl: presignedUrl });
   const { port } = session;
   return toNativeTrack(session, track, { headers: await port.audioRequestHeaders() });
 }
