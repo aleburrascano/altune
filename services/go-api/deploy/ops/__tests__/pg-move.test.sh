@@ -117,7 +117,7 @@ test_refuses_a_target_that_differs_from_the_source() {
     write_env_files
     pg_move move staging
     check "a target that no longer matches the source is refused" 1 "$?"
-    check_out "the refusal says it found data" "already holds tables"
+    check_out "the refusal says it found a verified restore" "already holds a verified restore"
     check_out "the refusal says what differs" "row counts differ"
     check "the data is still there" 250 "$(sql -d altune_staging -c 'SELECT count(*) FROM public.tracks')"
     check "the env is untouched" 0 "$(grep -c 'altune_staging_owner' "$WORK/api/.env.migrate.staging")"
@@ -158,6 +158,25 @@ test_rerun_after_a_late_failure_resumes() {
     check "the role setup ran in order" "db-role create staging|db-role switch staging|db-role check staging" "$(paste -sd'|' "$WORK/calls.log")"
     check "the app URL from the failed attempt is in the live env" 1 "$(grep -c '^APP_DATABASE_URL=stub-staging$' "$WORK/api/.env.migrate.staging")"
     check "no dump file was made" 0 "$(ls -A "$WORK/secrets" | wc -l | tr -d ' ')"
+}
+
+test_a_restore_that_errored_is_never_resumed() {
+    old_sql -c "CREATE SCHEMA util" -c "CREATE FUNCTION util.touch() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'" \
+        -c "CREATE TRIGGER tracks_touch BEFORE UPDATE ON public.tracks FOR EACH ROW EXECUTE FUNCTION util.touch()"
+    write_env_files
+    fresh_target
+    pg_move move staging
+    check "a restore with an error fails" 1 "$?"
+    check_out "the error is named" "pg_restore reported"
+    check "the data section did load, so counts alone would match" 250 "$(sql -d altune_staging -c 'SELECT count(*) FROM public.tracks')"
+    check "the trigger did not arrive" 0 "$(sql -d altune_staging -c "SELECT count(*) FROM pg_trigger WHERE tgname = 'tracks_touch'")"
+    pg_move move staging
+    check "a rerun over that half restore is refused" 1 "$?"
+    check_out "the refusal says the restore did not finish" "no restore into it finished cleanly"
+    check_out "the refusal names the next step" "RENAME TO"
+    check "the env is untouched" 0 "$(grep -c 'altune_staging_owner' "$WORK/api/.env.migrate.staging")"
+    check "no role setup ran" 0 "$(wc -l <"$WORK/calls.log" | tr -d ' ')"
+    old_sql -c "DROP TRIGGER tracks_touch ON public.tracks" -c "DROP SCHEMA util CASCADE"
 }
 
 test_unreachable_source_leaves_everything() {
@@ -211,6 +230,7 @@ test_refuses_a_target_that_differs_from_the_source
 test_already_moved
 test_db_role_failure_restores_the_env
 test_rerun_after_a_late_failure_resumes
+test_a_restore_that_errored_is_never_resumed
 test_unreachable_source_leaves_everything
 test_an_empty_source_is_not_a_success
 test_rollback

@@ -57,6 +57,7 @@ upload_dump() {
     local stamp=$1 size remote
     docker exec -i -u postgres "$PG_CONTAINER" sh -c 'cat > /tmp/altune-dump.counts' <<<"$COUNTS"
     docker exec -u postgres "$PG_CONTAINER" bash -euo pipefail -c '
+        umask 077
         pg_dump -U postgres -Fc --snapshot="$1" -f /tmp/altune-dump.tmp "$2"
         wal-g st put --no-compress --no-encrypt /tmp/altune-dump.tmp "$3.dump"
         wal-g st put --no-compress --no-encrypt /tmp/altune-dump.counts "$3.counts"

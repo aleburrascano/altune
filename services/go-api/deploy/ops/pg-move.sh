@@ -43,8 +43,25 @@ counts_of() {
     in_pg psql -X -q -At -v ON_ERROR_STOP=1 "$1" -c "$COUNTS_SQL"
 }
 
+RESTORED_MARK="altune-pg-move: restored and verified"
+
 target_table_count() {
     in_pg psql -X -q -At -v ON_ERROR_STOP=1 "$1" -c "SELECT count(*) FROM pg_tables WHERE schemaname IN ('public', 'auth')"
+}
+
+mark_restored() {
+    pg_psql -c "COMMENT ON DATABASE \"$DATABASE\" IS '$RESTORED_MARK'" >/dev/null
+}
+
+is_marked_restored() {
+    [ "$(pg_psql -c "SELECT coalesce(shobj_description(oid, 'pg_database'), '') FROM pg_database WHERE datname = '$DATABASE'")" = "$RESTORED_MARK" ]
+}
+
+refuse_unfinished_restore() {
+    local aside="${DATABASE}_unfinished_$STAMP"
+    log "FAILED: $DATABASE holds tables, but no restore into it finished cleanly (indexes, triggers or constraints may be missing, and a count match would not show it)"
+    log "keep it aside and start over: docker exec $PG_CONTAINER psql -U postgres -c 'ALTER DATABASE $DATABASE RENAME TO $aside', then bash deploy/ops/pg-up.sh $TIER, then run this again"
+    exit 1
 }
 
 dump_source() {
@@ -73,7 +90,7 @@ install_extensions() {
 restore_into_target() {
     local target_url=$1 errors
     log "restoring into $DATABASE"
-    in_pg pg_restore --no-owner --no-privileges --dbname "$target_url" <"$DUMP_FILE" 2>"$DUMP_FILE.err" || true
+    (umask 077 && in_pg pg_restore --no-owner --no-privileges --dbname "$target_url" <"$DUMP_FILE" 2>"$DUMP_FILE.err") || true
     sed -i '/^pg_restore: error: could not execute query: ERROR:  schema "public" already exists$/d' "$DUMP_FILE.err"
     errors=$(grep -c '^pg_restore: error' "$DUMP_FILE.err" || true)
     if [ "$errors" != 0 ]; then
@@ -131,13 +148,15 @@ do_move() {
         exit 1
     fi
     if [ "$(target_table_count "$new_url")" != 0 ]; then
-        log "$DATABASE already holds tables (an earlier move stopped after the restore); checking them against the old database instead of restoring again"
+        is_marked_restored || refuse_unfinished_restore
+        log "$DATABASE already holds a verified restore (an earlier move stopped after it); checking the counts against the old database instead of restoring again"
         verify_counts "$old_url" "$new_url"
     else
         dump_source "$old_url"
         install_extensions "$old_url"
         restore_into_target "$new_url"
         verify_counts "$old_url" "$new_url"
+        mark_restored
         rm -f -- "$DUMP_FILE" "$DUMP_FILE.err"
         DUMP_FILE=""
     fi
