@@ -14,27 +14,27 @@ var _ ports.EvidenceCodec = Codec{}
 func NewCodec() Codec { return Codec{} }
 
 type acquisitionRecord struct {
-	Verdict              string             `json:"verdict"`
-	AcoustIDScore        float64            `json:"acoustid_score"`
-	DurationDeltaSeconds *float64           `json:"duration_delta_seconds"`
-	Channel              string             `json:"channel"`
-	Qualifiers           []string           `json:"qualifiers"`
-	Resolved             bool               `json:"resolved"`
-	SourceTitle          string             `json:"source_title"`
-	ISRCSource           domain.ProofSource `json:"isrc_source"`
-	SourceKind           domain.SourceKind  `json:"source_kind"`
-	PipelineGeneration   int                `json:"pipeline_generation"`
-	Grade                domain.Grade       `json:"grade"`
+	Verdict              string                `json:"verdict"`
+	AcoustIDScore        float64               `json:"acoustid_score"`
+	DurationDeltaSeconds *float64              `json:"duration_delta_seconds"`
+	Channel              string                `json:"channel"`
+	Qualifiers           []string              `json:"qualifiers"`
+	Resolved             bool                  `json:"resolved"`
+	SourceTitle          string                `json:"source_title"`
+	ISRCSource           domain.ProofSource    `json:"isrc_source"`
+	SourceKind           domain.SourceKind     `json:"source_kind"`
+	PipelineGeneration   int                   `json:"pipeline_generation"`
+	Grade                domain.Grade          `json:"grade"`
 	SourceFormatID       domain.SourceFormatID `json:"source_format_id,omitempty"`
-	SourceKbps           int                `json:"source_kbps,omitempty"`
+	SourceKbps           int                   `json:"source_kbps,omitempty"`
 }
 
 type inPlaceRecord struct {
-	Grade             domain.Grade      `json:"grade"`
-	SourceKind        domain.SourceKind `json:"source_kind"`
-	InPlaceGeneration int               `json:"in_place_generation"`
+	Grade             domain.Grade          `json:"grade"`
+	SourceKind        domain.SourceKind     `json:"source_kind"`
+	InPlaceGeneration int                   `json:"in_place_generation"`
 	SourceFormatID    domain.SourceFormatID `json:"source_format_id"`
-	SourceKbps        int               `json:"source_kbps"`
+	SourceKbps        int                   `json:"source_kbps"`
 }
 
 func (Codec) Encode(evidence domain.AcquisitionEvidence) (json.RawMessage, error) {

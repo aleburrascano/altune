@@ -2812,7 +2812,7 @@ func (g *gatedVersionLookup) RecordingByMBID(ctx context.Context, mbid domain.MB
 	}
 	select {
 	case <-g.release:
-		return domain.RecordingFacts{MBID: domain.MBID(mbid), Title: "Sunglasses at Night"}, true, nil
+		return domain.RecordingFacts{MBID: mbid, Title: "Sunglasses at Night"}, true, nil
 	case <-ctx.Done():
 		return domain.RecordingFacts{}, false, ctx.Err()
 	}

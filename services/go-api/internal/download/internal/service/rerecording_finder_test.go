@@ -114,9 +114,9 @@ func onlyRecording(rec domain.WorkRecording, detail domain.RecordingDetail) *stu
 }
 
 func laterClassic(mbid, title, disambiguation string, artist string) (domain.WorkRecording, domain.RecordingDetail) {
-	rec := domain.WorkRecording{MBID: domain.MBID(mbid), Title: title, Disambiguation: disambiguation, ArtistIDs: []domain.MBID{domain.MBID(domain.MBID(artist))}}
+	rec := domain.WorkRecording{MBID: domain.MBID(mbid), Title: title, Disambiguation: disambiguation, ArtistIDs: []domain.MBID{domain.MBID(artist)}}
 	detail := domain.RecordingDetail{
-		MBID: domain.MBID(mbid), Title: title, ArtistIDs: []domain.MBID{domain.MBID(domain.MBID(artist))}, ISRCs: []string{"IETLH2500099"},
+		MBID: domain.MBID(mbid), Title: title, ArtistIDs: []domain.MBID{domain.MBID(artist)}, ISRCs: []string{"IETLH2500099"},
 		FirstReleaseDate: "2025-04-25", Releases: official("Classic", "2025-04-25"),
 	}
 	return rec, detail

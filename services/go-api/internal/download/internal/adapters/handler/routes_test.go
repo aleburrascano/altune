@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/shared/apierror"
 	"altune/go-api/internal/shared/apispec"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -77,6 +78,15 @@ func declaredErrorCodes(t *testing.T, operation map[string]any) map[string]bool 
 	return codes
 }
 
+func mappedCode(t *testing.T, err error) string {
+	t.Helper()
+	var coded *apierror.CodedError
+	if !errors.As(handler.MapError(err), &coded) {
+		t.Fatalf("MapError(%v) is not a coded error", err)
+	}
+	return coded.Code().String()
+}
+
 func TestRoutes_TheSpecListsEveryCodeTheHandlersAnswer(t *testing.T) {
 	repo := memory.NewLedger()
 	store := memory.MustNewCooldownStore(time.Now)
@@ -101,15 +111,15 @@ func TestRoutes_TheSpecListsEveryCodeTheHandlersAnswer(t *testing.T) {
 
 	shared := []error{domain.ErrCooldownActive, domain.ErrTrackJobInFlight, domain.ErrSchedulerShutdown, domain.ErrAcquisitionPaused, domain.ErrTrackNotFound}
 	for _, err := range shared {
-		code := handler.MapError(err).(*apierror.CodedError).Code().String()
+		code := mappedCode(t, err)
 		if !retry[code] || !reacquire[code] {
 			t.Errorf("%v answers %s, and the spec lists it for retry=%v reacquire=%v", err, code, retry[code], reacquire[code])
 		}
 	}
-	if code := handler.MapError(domain.ErrRetryNotFailed).(*apierror.CodedError).Code().String(); !retry[code] {
+	if code := mappedCode(t, domain.ErrRetryNotFailed); !retry[code] {
 		t.Errorf("retry answers %s for a track that has not failed, and the spec does not list it", code)
 	}
-	if code := handler.MapError(domain.ErrReacquireNotReady).(*apierror.CodedError).Code().String(); !reacquire[code] {
+	if code := mappedCode(t, domain.ErrReacquireNotReady); !reacquire[code] {
 		t.Errorf("reacquire answers %s for a track with no audio, and the spec does not list it", code)
 	}
 }

@@ -12255,9 +12255,6 @@
           "best_version_title"
         ],
         "properties": {
-          "artist": {
-            "$ref": "#/components/schemas/UnreleasedArtistDTO"
-          },
           "audio_links": {
             "items": {
               "$ref": "#/components/schemas/AudioLinkDTO"

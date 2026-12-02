@@ -42,6 +42,9 @@ func (r Recordings) RecordingsByISRC(ctx context.Context, isrc string) ([]downlo
 
 func (r Recordings) RecordingByMBID(ctx context.Context, mbid download.MBID) (download.RecordingFacts, bool, error) {
 	recording, found, err := r.musicBrainz.RecordingByMBID(ctx, string(mbid))
+	if err != nil {
+		return download.RecordingFacts{}, false, fmt.Errorf("look up recording %s: %w", mbid, err)
+	}
 	return download.RecordingFacts{
 		MBID:           download.MBID(recording.MBID),
 		Title:          recording.Title,
@@ -49,7 +52,7 @@ func (r Recordings) RecordingByMBID(ctx context.Context, mbid download.MBID) (do
 		Artists:        recording.Artists,
 		ISRCs:          recording.ISRCs,
 		Duration:       recording.Duration,
-	}, found, err
+	}, found, nil
 }
 
 func (r Recordings) WorkRecordings(ctx context.Context, recordingMBID download.MBID) ([]download.WorkRecording, error) {

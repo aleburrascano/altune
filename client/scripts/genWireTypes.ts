@@ -12,9 +12,9 @@ const EMPTY_TABLES = new Set(['webhooks', '$defs', 'operations']);
 const PROBLEM_CODE_LIST_MIN = 20;
 const API_ERROR_CODE = 'ApiErrorCode';
 const API_ERROR_CODE_IMPORT = `import type { ${API_ERROR_CODE} } from '@shared/failure';`;
-const HOIST_MIN_CHARS = 100;
+const HOIST_MIN_CHARS = 30;
 const SHARED_SHAPE = 'SharedShape';
-
+const COMPOSE_MIN_MEMBERS = 8;
 function isEmptyTable(node: ts.Node): boolean {
   return ts.isTypeAliasDeclaration(node) && EMPTY_TABLES.has(node.name.text);
 }
@@ -116,11 +116,14 @@ function isRepeatable(node: ts.Node): boolean {
   return ts.isTypeLiteralNode(node) || ts.isUnionTypeNode(node);
 }
 
+const TEXT_FILE = ts.createSourceFile('wire.ts', '', ts.ScriptTarget.Latest);
+const TEXT_PRINTER = ts.createPrinter({ removeComments: true });
+
+function textOf(node: ts.Node): string {
+  return TEXT_PRINTER.printNode(ts.EmitHint.Unspecified, node, TEXT_FILE);
+}
+
 function hoistRepeatedShapes(nodes: ts.Node[]): ts.Node[] {
-  const sourceFile = ts.createSourceFile('wire.ts', '', ts.ScriptTarget.Latest);
-  const printer = ts.createPrinter({ removeComments: true });
-  const textOf = (node: ts.Node): string =>
-    printer.printNode(ts.EmitHint.Unspecified, node, sourceFile);
   const isLarge = (node: ts.Node): boolean =>
     isRepeatable(node) && textOf(node).length >= HOIST_MIN_CHARS;
 
@@ -157,6 +160,86 @@ function hoistRepeatedShapes(nodes: ts.Node[]): ts.Node[] {
   return [...rewritten, ...declarations];
 }
 
+function isSchemaObject(node: ts.TypeElement): node is ts.PropertySignature & {
+  type: ts.TypeLiteralNode;
+} {
+  return ts.isPropertySignature(node) && node.type !== undefined && ts.isTypeLiteralNode(node.type);
+}
+
+function composeSupersets(nodes: ts.Node[]): ts.Node[] {
+  const nameOf = (node: ts.PropertySignature): string =>
+    ts.isIdentifier(node.name) || ts.isStringLiteral(node.name) ? node.name.text : '';
+
+  const compose = (schemas: ts.TypeLiteralNode): ts.TypeLiteralNode => {
+    const objects = schemas.members.filter(isSchemaObject);
+    const bases = new Map<string, string>();
+    const members = schemas.members.map((member) => {
+      if (!isSchemaObject(member)) return member;
+      const own = new Set(member.type.members.map(textOf));
+      const base = objects.find(
+        (other) =>
+          other !== member &&
+          other.type.members.length >= COMPOSE_MIN_MEMBERS &&
+          other.type.members.length < own.size &&
+          other.type.members.every((entry) => own.has(textOf(entry))) &&
+          !bases.has(nameOf(other)),
+      );
+      if (base === undefined) return member;
+      bases.set(nameOf(member), nameOf(base));
+      const inBase = new Set(base.type.members.map(textOf));
+      const extra = ts.factory.createTypeLiteralNode(
+        member.type.members.filter((entry) => !inBase.has(textOf(entry))),
+      );
+      const baseRef = ts.factory.createIndexedAccessTypeNode(
+        ts.factory.createIndexedAccessTypeNode(
+          ts.factory.createTypeReferenceNode('components'),
+          ts.factory.createLiteralTypeNode(ts.factory.createStringLiteral('schemas')),
+        ),
+        ts.factory.createLiteralTypeNode(ts.factory.createStringLiteral(nameOf(base))),
+      );
+      return ts.factory.updatePropertySignature(
+        member,
+        member.modifiers,
+        member.name,
+        member.questionToken,
+        ts.factory.createIntersectionTypeNode([baseRef, extra]),
+      );
+    });
+    return ts.factory.updateTypeLiteralNode(schemas, ts.factory.createNodeArray(members));
+  };
+
+  const visit = (node: ts.Node, context: ts.TransformationContext): ts.Node => {
+    const visited = ts.visitEachChild(node, (child) => visit(child, context), context);
+    if (ts.isInterfaceDeclaration(visited) && visited.name.text === 'components') {
+      const members = visited.members.map((member) =>
+        ts.isPropertySignature(member) &&
+        ts.isIdentifier(member.name) &&
+        member.name.text === 'schemas' &&
+        member.type !== undefined &&
+        ts.isTypeLiteralNode(member.type)
+          ? ts.factory.updatePropertySignature(
+              member,
+              member.modifiers,
+              member.name,
+              member.questionToken,
+              compose(member.type),
+            )
+          : member,
+      );
+      return ts.factory.updateInterfaceDeclaration(
+        visited,
+        visited.modifiers,
+        visited.name,
+        visited.typeParameters,
+        visited.heritageClauses,
+        members,
+      );
+    }
+    return visited;
+  };
+  return ts.transform(nodes, [(context) => (node) => visit(node, context)]).transformed;
+}
+
 function usesApiErrorCode(source: string): boolean {
   return new RegExp(`\\b${API_ERROR_CODE}\\b`).test(source);
 }
@@ -164,7 +247,7 @@ function usesApiErrorCode(source: string): boolean {
 async function generate(): Promise<string> {
   const spec = JSON.parse(readFileSync(SPEC_URL, 'utf8')) as OpenAPI3;
   const generated = (await openapiTS(spec)).filter((node) => !isEmptyTable(node));
-  const ast = hoistRepeatedShapes(lintCleanNodes(generated));
+  const ast = hoistRepeatedShapes(composeSupersets(lintCleanNodes(generated)));
   const printed = astToString(ast, { formatOptions: { removeComments: true } });
   const source = usesApiErrorCode(printed) ? `${API_ERROR_CODE_IMPORT}\n${printed}` : printed;
   const options = await resolveConfig(OUTPUT_PATH);
