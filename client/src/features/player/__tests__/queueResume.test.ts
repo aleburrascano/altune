@@ -2,8 +2,8 @@ import { testQueue } from '@testing/fakes/queue/testQueue';
 import { waitFor } from '@testing-library/react-native';
 import { asTrackId, isReady } from '@shared/catalog';
 import { orderedQueueTracks } from '@features/player/core/queueTypes';
-import type { SavedQueue } from '@features/player/core/savedQueue';
-import type { AcquisitionStatus, TrackResponse } from '@shared/catalog';
+import type { LibraryTrack, SavedQueue } from '@features/player/core/savedQueue';
+import type { AcquisitionStatus } from '@shared/catalog';
 
 import { signInTestUser } from '@testing/signInTestUser';
 
@@ -221,23 +221,17 @@ const HTTP_ACCEPTED = 202;
 
 const INITIAL_STATE = testQueue.getState();
 
-function track(id: string, status: AcquisitionStatus = 'ready'): TrackResponse {
+function track(id: string, status: AcquisitionStatus = 'ready'): LibraryTrack {
   return {
-    id: asTrackId(id),
-    title: `Track ${id}`,
-    artist: 'Artist',
-    album: null,
-    duration_seconds: 200,
-    added_at: '2026-01-01T00:00:00Z',
-    acquisition_status: status,
-    artwork_url: null,
-    failure_reason: null,
-    year: null,
-    genre: null,
-    track_number: null,
-    album_artist: null,
-    isrc: null,
-    audio_ref: null,
+    id,
+    acquisitionStatus: status,
+    playback: {
+      source: { kind: 'library', trackId: asTrackId(id) },
+      title: `Track ${id}`,
+      artist: 'Artist',
+      artworkUrl: null,
+      durationSeconds: 200,
+    },
   };
 }
 
@@ -254,7 +248,7 @@ function saved(overrides: Partial<SavedQueue> = {}): SavedQueue {
   };
 }
 
-function mapOf(...tracks: TrackResponse[]): Map<string, TrackResponse> {
+function mapOf(...tracks: LibraryTrack[]): Map<string, LibraryTrack> {
   return new Map(tracks.map((t) => [t.id, t]));
 }
 
@@ -313,8 +307,9 @@ describe('showSavedTrackWhileRehydrating', () => {
 });
 
 describe('natural-order rung', () => {
-  const isReadyIn = (m: Map<string, TrackResponse>) => (id: string) =>
-    isReady(m.get(id)?.acquisition_status);
+  function isReadyIn(m: Map<string, LibraryTrack>): (id: string) => boolean {
+    return (id) => isReady(m.get(id)?.acquisitionStatus);
+  }
 
   it('skips the natural rung without a saved natural order', () => {
     const m = mapOf(track('a'));
@@ -391,8 +386,9 @@ describe('play-order rung', () => {
 });
 
 describe('rebuildOnFirstWorkingRungReportingCurrent', () => {
-  const isReadyIn = (m: Map<string, TrackResponse>) => (id: string) =>
-    isReady(m.get(id)?.acquisition_status);
+  function isReadyIn(m: Map<string, LibraryTrack>): (id: string) => boolean {
+    return (id) => isReady(m.get(id)?.acquisitionStatus);
+  }
 
   async function reportedTally(): Promise<Record<string, unknown>> {
     flushPlaybackHealth();

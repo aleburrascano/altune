@@ -220,16 +220,26 @@ type SearchHistoryItemDTO struct {
 
 type EventPayloadDTO domain.EventPayload
 
+type payloadKind struct {
+	Type string `json:"type"`
+}
+
+type payloadSchema struct {
+	Type                 string                 `json:"type"`
+	AdditionalProperties bool                   `json:"additionalProperties"`
+	Properties           map[string]payloadKind `json:"properties"`
+}
+
 func (EventPayloadDTO) JSONSchemaBytes() ([]byte, error) {
-	raw, err := json.Marshal(map[string]any{
-		"type":                 "object",
-		"additionalProperties": true,
-		"properties": map[string]any{
-			domain.PayloadKeySessionId:       map[string]string{"type": "string"},
-			domain.PayloadKeyResultSignature: map[string]string{"type": "string"},
-			domain.PayloadKeyDwellMs:         map[string]string{"type": "number"},
-			domain.PayloadKeyTailNoiseTop5:   map[string]string{"type": "number"},
-			domain.PayloadKeyZeroResult:      map[string]string{"type": "boolean"},
+	raw, err := json.Marshal(payloadSchema{
+		Type:                 "object",
+		AdditionalProperties: true,
+		Properties: map[string]payloadKind{
+			domain.PayloadKeySessionId:       {Type: "string"},
+			domain.PayloadKeyResultSignature: {Type: "string"},
+			domain.PayloadKeyDwellMs:         {Type: "number"},
+			domain.PayloadKeyTailNoiseTop5:   {Type: "number"},
+			domain.PayloadKeyZeroResult:      {Type: "boolean"},
 		},
 	})
 	if err != nil {

@@ -352,6 +352,13 @@ go_affected() {
     }'
 }
 
+if touches '^services/go-api/openapi\.json$|^services/go-api/scripts/genoverseertypes/|^services/go-api/internal/overseer/internal/adapters/goapi/wire\.generated\.go$' || [ $full = 1 ]; then
+  go_pin services/go-api
+  if [ -d services/go-api/scripts/genoverseertypes ] && need go "overseer wire types"; then
+    check "overseer wire types match the go-api spec (genoverseertypes --check)" services/go-api go run ./scripts/genoverseertypes --check openapi.json internal/overseer/internal/adapters/goapi/wire.generated.go
+  fi
+fi
+
 if [ -f client/scripts/genWireTypes.ts ] && { touches '^services/go-api/openapi\.json$|^client/scripts/genWireTypes\.ts$|^client/src/shared/apiClient/core/wire\.generated\.ts$|^client/src/shared/failure/core/apiErrorCodes\.generated\.ts$|^client/package(-lock)?\.json$' || [ $full = 1 ]; }; then
   if need node "client wire types"; then
     if link_deps client; then

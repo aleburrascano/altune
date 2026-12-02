@@ -33,11 +33,11 @@ func (unavailable) RunPruner(context.Context) {}
 
 func (unavailable) Close() error { return nil }
 
-func (unavailable) LoadSignals(context.Context, string, string, int) ([]domain.Signal, error) {
+func (unavailable) LoadSignals(context.Context, domain.BucketID, string, int) ([]domain.Signal, error) {
 	return nil, nil
 }
 
-func (unavailable) AppendSignals(context.Context, string, string, int, []domain.Signal) {}
+func (unavailable) AppendSignals(context.Context, domain.BucketID, string, int, []domain.Signal) {}
 
 func (unavailable) Minutes(context.Context, string, string, time.Time, time.Time) ([]domain.Minute, error) {
 	return nil, nil

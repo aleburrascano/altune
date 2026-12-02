@@ -6,6 +6,7 @@ import type { TrackId, TrackResponse } from '@shared/catalog';
 import { testPlayerQueue, testQueue } from '@testing/fakes/queue/testQueue';
 import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 
+import { toLibraryTrack } from '@features/player/adapters/http/mapping';
 import type { Lyrics, ResolvedAudio } from '@features/player/core/media';
 import { createPlayerStores, type PlayerStores } from '@features/player/core/playerStores';
 import type { SavedQueue } from '@features/player/core/savedQueue';
@@ -176,7 +177,7 @@ export function createMemoryPlaybackPort(seed: MemoryPlaybackSeed = {}): Playbac
     getAllTracks: async () => {
       await Promise.resolve();
       return {
-        items: tracks.slice(0, MAX_ALL_TRACKS),
+        items: tracks.slice(0, MAX_ALL_TRACKS).map(toLibraryTrack),
         truncated: tracks.length > MAX_ALL_TRACKS,
       };
     },

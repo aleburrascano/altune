@@ -74,11 +74,11 @@ func (d *sseDecoder) flush() (domain.Event, bool) {
 	if raw == "" {
 		return domain.Event{}, false
 	}
-	var wire eventDTO
+	var wire TapEventDTO
 	if err := json.Unmarshal([]byte(raw), &wire); err != nil {
 		return domain.Event{}, false
 	}
-	ev := fromEventDTO(wire)
+	ev := fromTapEvent(wire)
 	ev.CorrID = sanitizeCorrID(ev.CorrID)
 	return ev, true
 }

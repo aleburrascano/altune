@@ -7,9 +7,11 @@
   "reason": "degraded",
   "updatedAt": "2026-09-01T12:00:00Z",
   "data": {
-    "p50": 80,
-    "p95": 240,
-    "p99": 410
+    "reachability": "reachable",
+    "health": null,
+    "adminStale": false,
+    "history": null,
+    "poll": null
   },
   "spark": [
     {

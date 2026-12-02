@@ -19,62 +19,58 @@ const (
 )
 
 func (c *Client) AdminHealth(ctx context.Context) (domain.OperatorHealth, error) {
-	var out operatorHealthDTO
+	var out HealthResponse
 	if err := c.get(ctx, observeHealthPath, &out, http.StatusServiceUnavailable); err != nil {
 		return domain.OperatorHealth{}, err
 	}
-	return fromOperatorHealthDTO(out), nil
+	return fromHealthResponse(out), nil
 }
 
 func (c *Client) AdminMetricsLive(ctx context.Context) (domain.LiveMetrics, error) {
-	var out liveMetricsDTO
+	var out LiveMetricsResponse
 	if err := c.get(ctx, observeMetricsLivePath, &out); err != nil {
 		return domain.LiveMetrics{}, err
 	}
-	return fromLiveMetricsDTO(out), nil
-}
-
-type providerUsageEnvelope struct {
-	Providers map[string]providerOutcomesDTO `json:"providers"`
+	return fromLiveMetrics(out), nil
 }
 
 func (c *Client) AdminProviderUsage(ctx context.Context) (domain.ProviderUsage, error) {
-	var out providerUsageEnvelope
+	var out LiveMetricsResponse
 	if err := c.get(ctx, observeMetricsLivePath, &out); err != nil {
 		return nil, err
 	}
-	return domain.ProviderUsage(mapMap(out.Providers, fromProviderOutcomesDTO)), nil
+	return domain.ProviderUsage(mapMap(out.Providers, fromProviderOutcomes)), nil
 }
 
 func (c *Client) AdminEval(ctx context.Context) (domain.EvalStatus, error) {
-	var out evalStatusDTO
+	var out EvalStatusDTO
 	if err := c.get(ctx, observeEvalPath, &out); err != nil {
 		return domain.EvalStatus{}, err
 	}
-	return fromEvalStatusDTO(out), nil
+	return fromEvalStatus(out), nil
 }
 
 func (c *Client) AdminAcquisition(ctx context.Context) (domain.AcquisitionStatus, error) {
-	var out acquisitionStatusDTO
+	var out AcquisitionStatusDTO
 	if err := c.get(ctx, observeAcquisitionPath, &out); err != nil {
 		return domain.AcquisitionStatus{}, err
 	}
-	return fromAcquisitionStatusDTO(out), nil
+	return fromAcquisitionStatus(out), nil
 }
 
 func (c *Client) AdminClientSLI(ctx context.Context, since, until time.Time) (domain.ClientSLICounts, error) {
-	var out clientSLIDTO
+	var out ClientSLIResponse
 	query := url.Values{"since_ms": {strconv.FormatInt(since.UnixMilli(), 10)}, "until_ms": {strconv.FormatInt(until.UnixMilli(), 10)}}
 	if err := c.get(ctx, observeClientSLIPath+"?"+query.Encode(), &out); err != nil {
 		return domain.ClientSLICounts{}, err
 	}
-	return fromClientSLIDTO(out), nil
+	return fromClientSLI(out), nil
 }
 
 func (c *Client) AdminDiscographyQuality(ctx context.Context) (domain.DiscographyQuality, error) {
-	var out discographyQualityDTO
+	var out DiscographyQualityResponse
 	if err := c.get(ctx, observeDiscographyQualityPath, &out); err != nil {
 		return domain.DiscographyQuality{}, err
 	}
-	return fromDiscographyQualityDTO(out), nil
+	return fromDiscographyQuality(out), nil
 }

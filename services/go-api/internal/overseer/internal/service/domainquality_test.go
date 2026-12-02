@@ -211,7 +211,7 @@ func radioheadDisco() domain.DiscographyQuality {
 		LastSampleAt: time.Date(2026, 9, 16, 8, 30, 0, 0, time.UTC),
 		Cases: []domain.DiscographyCase{{
 			Artist: "Radiohead", ArtistRef: "spotify:4Z8W4fKeB5YxbusRsdQVPb",
-			Releases: 42, SingleProvider: 9, SingleProviderNoID: 4,
+			Releases: 42, SingleProvider: 9, SingleProviderUnidentified: 4,
 			ProviderCounts: map[string]int{"spotify": 40, "musicbrainz": 12},
 		}},
 	}
@@ -248,8 +248,8 @@ func TestDiscographyCaseInSnapshot(t *testing.T) {
 	if c.ArtistRef != "spotify:4Z8W4fKeB5YxbusRsdQVPb" || c.Releases != 42 || c.SingleProvider != 9 {
 		t.Fatalf("discography case not carried verbatim: %+v", c)
 	}
-	if c.SingleProviderNoID != 4 {
-		t.Fatalf("id-backing evidence not carried: single_provider_no_id = %d, want 4", c.SingleProviderNoID)
+	if c.SingleProviderUnidentified != 4 {
+		t.Fatalf("id-backing evidence not carried: single_provider_no_id = %d, want 4", c.SingleProviderUnidentified)
 	}
 	if c.ProviderCounts["spotify"] != 40 || c.ProviderCounts["musicbrainz"] != 12 {
 		t.Fatalf("provider split not carried: %+v", c.ProviderCounts)
@@ -260,8 +260,8 @@ func TestDiscoTrendSignalIDAnchoredAndEvidenced(t *testing.T) {
 	d := domain.DiscographyQuality{
 		WindowDays: 30, GroupBy: "artist",
 		Cases: []domain.DiscographyCase{
-			{Artist: "IdVerified", ArtistRef: "a", Releases: 10, SingleProvider: 10, SingleProviderNoID: 0},
-			{Artist: "NoId", ArtistRef: "b", Releases: 10, SingleProvider: 3, SingleProviderNoID: 3},
+			{Artist: "IdVerified", ArtistRef: "a", Releases: 10, SingleProvider: 10, SingleProviderUnidentified: 0},
+			{Artist: "NoId", ArtistRef: "b", Releases: 10, SingleProvider: 3, SingleProviderUnidentified: 3},
 		},
 	}
 	b := domainQualityNewBucket(domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq(), disco: d})

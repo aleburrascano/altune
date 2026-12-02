@@ -1874,8 +1874,8 @@ func TestAdminDiscographyQualityDecodesStubbedResponse(t *testing.T) {
 	if c.Releases != 42 || c.SingleProvider != 9 {
 		t.Errorf("releases/single = %d/%d, want 42/9", c.Releases, c.SingleProvider)
 	}
-	if c.SingleProviderNoID != 4 {
-		t.Errorf("single_provider_no_id = %d, want 4 (the id-backing evidence)", c.SingleProviderNoID)
+	if c.SingleProviderUnidentified != 4 {
+		t.Errorf("single_provider_no_id = %d, want 4 (the id-backing evidence)", c.SingleProviderUnidentified)
 	}
 	if c.ProviderCounts["spotify"] != 40 || c.ProviderCounts["musicbrainz"] != 12 {
 		t.Errorf("provider_counts = %v", c.ProviderCounts)

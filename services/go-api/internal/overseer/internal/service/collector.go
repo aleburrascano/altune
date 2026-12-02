@@ -23,7 +23,7 @@ type Collector struct {
 	deps    CollectorDeps
 	collect cycleRecord
 	rings   ringJournal
-	down    map[string]bool
+	down    map[domain.BucketID]bool
 }
 
 type CollectorDeps struct {
@@ -60,7 +60,7 @@ func NewCollector(deps CollectorDeps) *Collector {
 	return &Collector{
 		deps:  deps,
 		rings: ringJournal{log: deps.History},
-		down:  map[string]bool{},
+		down:  map[domain.BucketID]bool{},
 	}
 }
 

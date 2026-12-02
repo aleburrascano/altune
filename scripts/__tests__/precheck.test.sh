@@ -720,6 +720,7 @@ case "\$*" in
 "run ./scripts/lintdurations"*) exit "\${GO_LINTDURATIONS_STUB_RC:-0}" ;;
 "run ./scripts/lintarch"*) exit "\${GO_LINTARCH_STUB_RC:-0}" ;;
 "run ./scripts/lintsleeps"*) exit "\${GO_LINTSLEEPS_STUB_RC:-0}" ;;
+"run ./scripts/genoverseertypes"*) exit "\${GO_GENOVERSEERTYPES_STUB_RC:-0}" ;;
 "run ./scripts/lintcomments"*|"run ./scripts/lintnames"*) exit 0 ;;
 "test "*) if [ -n "\${GO_TEST_STUB_OUT:-}" ]; then printf "%b" "\$GO_TEST_STUB_OUT"; exit 1; fi; [ -n "\${GO_REAL:-}" ] || exit 0 ;;
 "mod tidy"*) exit "\${GO_MOD_TIDY_STUB_RC:-0}" ;;
@@ -1174,6 +1175,22 @@ expect_log "go run ./scripts/lintdurations internal"
 GO_LINTDURATIONS_STUB_RC=1 run_with_tools
 expect_rc 1
 expect_out "FAIL  go-api no inline duration literals"
+
+CASE="an edit to only the generated overseer types runs the genoverseertypes check, and a stale file turns a push red"
+new_repo
+add_go_fixture
+mkdir -p "$WORK/repo/services/go-api/scripts/genoverseertypes" "$WORK/repo/services/go-api/internal/overseer/internal/adapters/goapi"
+(
+    cd "$WORK/repo" || exit 1
+    printf 'package goapi\n' >services/go-api/internal/overseer/internal/adapters/goapi/wire.generated.go
+    git add -A
+    git commit -qm "edit generated overseer types"
+)
+run_push_scoped
+expect_log "go run ./scripts/genoverseertypes --check"
+GO_GENOVERSEERTYPES_STUB_RC=1 run_push_scoped
+expect_rc 1
+expect_out "FAIL  overseer wire types match the go-api spec"
 
 CASE="an edit to only the OpenAPI spec runs the breaking-change check, and a break turns a push red"
 new_repo

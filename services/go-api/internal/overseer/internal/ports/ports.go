@@ -16,8 +16,8 @@ type Store interface {
 }
 
 type Signals interface {
-	LoadSignals(ctx context.Context, bucket, ring string, limit int) ([]domain.Signal, error)
-	AppendSignals(ctx context.Context, bucket, ring string, capacity int, fresh []domain.Signal)
+	LoadSignals(ctx context.Context, bucket domain.BucketID, ring string, limit int) ([]domain.Signal, error)
+	AppendSignals(ctx context.Context, bucket domain.BucketID, ring string, capacity int, fresh []domain.Signal)
 }
 
 type Database interface {

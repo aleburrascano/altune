@@ -1,11 +1,5 @@
-import type { SavedQueue, SavedQueueTrack } from '@features/player/core/savedQueue';
-import {
-  asTrackId,
-  type TrackResponse,
-  canPlay,
-  toPlaybackTrack,
-  type PlaybackTrack,
-} from '@shared/catalog';
+import type { LibraryTrack, SavedQueue, SavedQueueTrack } from '@features/player/core/savedQueue';
+import { asTrackId, canPlay, type PlaybackTrack } from '@shared/catalog';
 import type { QueueSource, QueueStoreAccess } from '@features/player/core/queueTypes';
 
 import {
@@ -52,7 +46,7 @@ export function rebuildOnFirstWorkingRungReportingCurrent(
   health: PlaybackHealth,
   queue: QueueStoreAccess,
   saved: SavedQueue,
-  trackMap: Map<string, TrackResponse>,
+  trackMap: Map<string, LibraryTrack>,
   isReady: (id: string) => boolean,
   source: QueueSource | null,
 ): RungOutcome {
@@ -83,7 +77,7 @@ interface Attempt {
 function attemptNaturalOrder(
   queue: QueueStoreAccess,
   saved: SavedQueue,
-  trackMap: Map<string, TrackResponse>,
+  trackMap: Map<string, LibraryTrack>,
   isReady: (id: string) => boolean,
   source: QueueSource | null,
 ): Attempt | null {
@@ -114,11 +108,14 @@ function savedCurrent(saved: SavedQueue): [string, number] {
 
 function restoreNatural(
   queue: QueueStoreAccess,
-  trackMap: Map<string, TrackResponse>,
+  trackMap: Map<string, LibraryTrack>,
   source: QueueSource | null,
   { naturalIds, found, ...rebuilt }: NaturalRebuild,
 ): Attempt {
-  const tracks = naturalIds.map((id) => toPlaybackTrack(trackMap.get(id)!));
+  const tracks = naturalIds
+    .map((id) => trackMap.get(id))
+    .filter((t): t is LibraryTrack => t !== undefined)
+    .map((t) => t.playback);
   queue.getState().restoreQueue({ ...rebuilt, tracks, source });
   return { currentFound: found };
 }
@@ -126,7 +123,7 @@ function restoreNatural(
 function attemptPlayOrderAlone(
   queue: QueueStoreAccess,
   saved: SavedQueue,
-  trackMap: Map<string, TrackResponse>,
+  trackMap: Map<string, LibraryTrack>,
   source: QueueSource | null,
 ): Attempt | null {
   const validTracks = playableTracks(saved, trackMap);
@@ -135,13 +132,13 @@ function attemptPlayOrderAlone(
   return { currentFound: isSavedCurrentResumable(...savedIdsAt(saved), validIds(validTracks)) };
 }
 
-function playableTracks(saved: SavedQueue, trackMap: Map<string, TrackResponse>): TrackResponse[] {
+function playableTracks(saved: SavedQueue, trackMap: Map<string, LibraryTrack>): LibraryTrack[] {
   return saved.trackIds
     .map((id) => trackMap.get(id))
-    .filter((t): t is TrackResponse => t != null && canPlay(t.acquisition_status));
+    .filter((t): t is LibraryTrack => t != null && canPlay(t.acquisitionStatus));
 }
 
-function validIds(tracks: TrackResponse[]): string[] {
+function validIds(tracks: LibraryTrack[]): string[] {
   return tracks.map((t) => t.id);
 }
 
@@ -152,10 +149,14 @@ function savedIdsAt(saved: SavedQueue): [string[], number] {
 function loadPlayOrder(
   queue: QueueStoreAccess,
   saved: SavedQueue,
-  validTracks: TrackResponse[],
+  validTracks: LibraryTrack[],
   source: QueueSource | null,
 ): void {
   const startIdx = resolveResumeStartIndex(...savedIdsAt(saved), validIds(validTracks));
-  queue.getState().loadQueue(validTracks.map(toPlaybackTrack), startIdx, source);
+  queue.getState().loadQueue(
+    validTracks.map((t) => t.playback),
+    startIdx,
+    source,
+  );
   if (saved.shuffled) queue.getState().setShuffled(true);
 }

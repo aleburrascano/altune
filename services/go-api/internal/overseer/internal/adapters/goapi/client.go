@@ -32,14 +32,14 @@ func newCorrelationID() string {
 	return hex.EncodeToString(b[:])
 }
 
-func sanitizeCorrID(id string) string {
+func sanitizeCorrID(id domain.CorrelationID) domain.CorrelationID {
 	if id == "" || len(id) > maxCorrelationIDLen || !isWellFormedCorrID(id) {
 		return ""
 	}
 	return id
 }
 
-func isWellFormedCorrID(id string) bool {
+func isWellFormedCorrID(id domain.CorrelationID) bool {
 	for _, c := range id {
 		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '-' && c != '_' {
 			return false
@@ -152,7 +152,7 @@ func (c *Client) getPublicOnce(ctx context.Context, path string, out any, readab
 }
 
 func (c *Client) doRead(op string, req *http.Request, out any, readableStatus []int) error {
-	sent := req.Header.Get(correlationHeader)
+	sent := domain.CorrelationID(req.Header.Get(correlationHeader))
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return &domain.SourceDownError{Op: op, Err: err, CorrID: sent}
@@ -236,14 +236,14 @@ func refuseRedirect(*http.Request, []*http.Request) error {
 	return http.ErrUseLastResponse
 }
 
-func echoedCorrID(sent string, resp *http.Response) string {
-	if echoed := sanitizeCorrID(resp.Header.Get(correlationHeader)); echoed != "" {
+func echoedCorrID(sent domain.CorrelationID, resp *http.Response) domain.CorrelationID {
+	if echoed := sanitizeCorrID(domain.CorrelationID(resp.Header.Get(correlationHeader))); echoed != "" {
 		return echoed
 	}
 	return sent
 }
 
-func apiError(op string, status int, corrID string, body io.Reader) error {
+func apiError(op string, status int, corrID domain.CorrelationID, body io.Reader) error {
 	snippet, _ := io.ReadAll(body)
 	return &domain.APIError{Op: op, StatusCode: status, CorrID: corrID, Body: strings.TrimSpace(string(snippet))}
 }

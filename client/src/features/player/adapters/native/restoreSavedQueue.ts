@@ -1,5 +1,5 @@
-import { asRepeatMode, type SavedQueue } from '@features/player/core/savedQueue';
-import { type TrackResponse, canPlay } from '@shared/catalog';
+import { asRepeatMode, type LibraryTrack, type SavedQueue } from '@features/player/core/savedQueue';
+import { canPlay } from '@shared/catalog';
 import { orderedQueueTracks, type QueueStoreAccess } from '@features/player/core/queueTypes';
 import { loadNativeQueue } from '@features/player/adapters/native/loadNativeTrack';
 import type { NativeSession } from '@features/player/adapters/native/nativeSession';
@@ -21,14 +21,14 @@ function userTookOver(queue: QueueStoreAccess, owned: number): boolean {
   return queue.getState().generation !== owned;
 }
 
-function savedTracksMissingFrom(saved: SavedQueue, home: readonly TrackResponse[]): boolean {
+function savedTracksMissingFrom(saved: SavedQueue, home: readonly LibraryTrack[]): boolean {
   const present = new Set<string>(home.map((t) => t.id));
   return [...saved.naturalOrder, ...saved.trackIds].some((id) => !present.has(id));
 }
 
 function warnOnSavedTracksMissingFromLibrary(
   saved: SavedQueue,
-  trackMap: ReadonlyMap<string, TrackResponse>,
+  trackMap: ReadonlyMap<string, LibraryTrack>,
 ): void {
   const savedIds = new Set([...saved.naturalOrder, ...saved.trackIds]);
   const missing = [...savedIds].filter((id) => !trackMap.has(id));
@@ -43,11 +43,13 @@ function rebuildSavedQueue(
   session: NativeSession,
   queue: QueueStoreAccess,
   saved: SavedQueue,
-  home: readonly TrackResponse[],
+  home: readonly LibraryTrack[],
 ): RungOutcome {
   const { stores } = session;
-  const trackMap = new Map<string, TrackResponse>(home.map((t) => [t.id, t]));
-  const isReady = (id: string): boolean => canPlay(trackMap.get(id)?.acquisition_status);
+  const trackMap = new Map<string, LibraryTrack>(home.map((t) => [t.id, t]));
+  function isReady(id: string): boolean {
+    return canPlay(trackMap.get(id)?.acquisitionStatus);
+  }
   const source = saved.source;
   warnOnSavedTracksMissingFromLibrary(saved, trackMap);
 
@@ -108,7 +110,7 @@ function reportUnbackedRebuild(
 }
 
 type MarkPlaceholder = (generation: number) => void;
-type Home = readonly TrackResponse[];
+type Home = readonly LibraryTrack[];
 
 interface RestoreRun {
   queue: QueueStoreAccess;

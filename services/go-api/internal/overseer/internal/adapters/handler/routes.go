@@ -2,6 +2,7 @@ package handler
 
 import (
 	"altune/go-api/internal/overseer/internal/domain"
+	"altune/go-api/internal/overseer/internal/service"
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/clock"
 	"context"
@@ -17,7 +18,7 @@ import (
 
 type Registry interface {
 	Buckets() []domain.Bucket
-	Get(id string) (domain.Bucket, bool)
+	Get(id domain.BucketID) (domain.Bucket, bool)
 }
 
 type ClientConfig struct {
@@ -163,8 +164,8 @@ func safeSnapshot(ctx context.Context, b domain.Bucket) domain.Snapshot {
 		State:    domain.StateSourceDown,
 		Reason:   domain.ReasonDown,
 		Severity: domain.SeverityCritical,
-		Headline: "panel unavailable",
-		Data:     json.RawMessage(`{"error":"panel unavailable"}`),
+		Headline: service.PanelUnavailable,
+		Data:     service.UnavailableData{},
 	}
 }
 
