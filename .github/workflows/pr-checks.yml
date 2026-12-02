@@ -110,10 +110,17 @@ jobs:
         working-directory: client
         run: npm ci
       - name: jest
-        working-directory: client
         env:
           NODE_OPTIONS: --max-old-space-size=3072
-        run: npx jest --ci --testTimeout=30000
+        run: bash scripts/ci/client-jest.sh "$RUNNER_TEMP/jest"
+      - name: keep the test names
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: jest-test-names
+          path: ${{ runner.temp }}/jest/jest-test-names.txt
+          if-no-files-found: warn
+          retention-days: 30
 
   mobile-quality:
     needs: changes

@@ -99,7 +99,7 @@ expect_rc() {
 }
 
 expect_out() {
-    grep -qF -- "$1" "$WORK/out.log" || fail "expected output to mention '$1'"
+    grep -qF -- "$1" "$WORK/out.log" || fail "expected output to mention '$1' (the output ends: $(tail -n 4 "$WORK/out.log" | tr '\n' '|'))"
 }
 
 CASE="default uses gitea/main when both gitea/main and origin/main exist, so a fresh base commit is green"
@@ -1616,6 +1616,42 @@ CASE="a CI job that runs client mutation itself skips it in precheck"
 CLIENT_MUTATE_RUNS_ELSEWHERE=1 run_script_with_stubs
 expect_out "SKIP  mobile mutation (changed lines): the mobile-mutation CI job runs it"
 
+CASE="--fast runs the client typecheck, lint and format, and leaves jest, react-doctor and the node test suites to CI"
+new_repo
+stage_client_change
+(
+    cd "$WORK/repo" || exit 1
+    git commit -qm "client change"
+)
+PRECHECK_ARGS=(--fast)
+run_script_with_stubs
+expect_npx "tsc --noEmit"
+expect_npx "types=unset eslint src/x.ts"
+expect_out "ok    mobile typecheck"
+expect_out "ok    mobile lint (changed files)"
+expect_no_npx "jest"
+forbid_out "mobile tests (related)"
+forbid_out "doctor config test"
+forbid_out "mobile script and rule tests"
+forbid_out "mobile react-doctor"
+forbid_out "test files live with their unit (whole tree)"
+expect_out "SKIP  mobile mutation (changed lines): the mobile-mutation CI job runs it"
+! grep -qF "react-doctor" "$WORK/tools.log" 2>/dev/null || fail "--fast ran react-doctor"
+
+CASE="--fast still fails on a type error, so CI stays green for what it covers"
+printf '#!/usr/bin/env bash\nprintf "npx types=%%s %%s\\n" "${ESLINT_WITHOUT_TYPES:-unset}" "$*" >>"%s/npx.log"\ncase " $* " in *" tsc "*) echo "src/x.ts(1,14): error TS2322: Type string is not assignable to type number"; exit 2 ;; esac\n' "$WORK" >"$WORK/bin/npx"
+run_script_with_stubs
+expect_rc 1
+expect_out "FAIL  mobile typecheck"
+expect_out "error TS2322"
+expect_out "rerun: bash scripts/precheck.sh --fast "
+PRECHECK_ARGS=(--full)
+
+CASE="--fast and --lint are different stages and the script says so"
+run_script --fast --lint
+expect_rc 2
+expect_out "different stages"
+
 add_contract_tests() {
     (
         cd "$WORK/repo" || exit 1
@@ -1900,6 +1936,16 @@ CASE="a push without --full is not served from a green --full run's cache"
 cached_green_repo
 run_push_scoped
 expect_not_cached "a run without --full is a different set of checks"
+
+CASE="a --full green is not served to a --fast run, and a --fast green is served to a --fast rerun"
+cached_green_repo
+PRECHECK_ARGS=(--fast)
+run_with_tools
+forbid_out "already proven"
+expect_out "precheck: green (fast: test suites left to CI)"
+run_with_tools
+expect_out "already proven for this exact tree"
+PRECHECK_ARGS=(--full)
 
 CASE="a different INTEGRATION value is not served from the cache"
 cached_green_repo
