@@ -113,11 +113,15 @@ test_move() {
     check "the source database is untouched" 250 "$(old_sql -c 'SELECT count(*) FROM public.tracks')"
 }
 
-test_refuses_a_target_that_holds_data() {
+test_refuses_a_target_that_differs_from_the_source() {
+    write_env_files
     pg_move move staging
-    check "a second move over the data is refused" 1 "$?"
-    check_out "the refusal says why" "already holds"
+    check "a target that no longer matches the source is refused" 1 "$?"
+    check_out "the refusal says it found data" "already holds tables"
+    check_out "the refusal says what differs" "row counts differ"
     check "the data is still there" 250 "$(sql -d altune_staging -c 'SELECT count(*) FROM public.tracks')"
+    check "the env is untouched" 0 "$(grep -c 'altune_staging_owner' "$WORK/api/.env.migrate.staging")"
+    check "no role setup ran" 0 "$(wc -l <"$WORK/calls.log" | tr -d ' ')"
 }
 
 test_already_moved() {
@@ -139,6 +143,18 @@ test_db_role_failure_restores_the_env() {
     check_out "the failure says the env is back" "the old env files are back in place"
     check "the migrator env is restored" "$before_migrate" "$(cat "$WORK/api/.env.migrate.staging")"
     check "the app env is restored" "$before_app" "$(cat "$WORK/api/.env.staging")"
+}
+
+test_rerun_after_a_late_failure_resumes() {
+    rm -f "$WORK/fail-on"
+    : >"$WORK/calls.log"
+    pg_move move staging
+    check "a rerun after the role setup failed succeeds" 0 "$?"
+    check_out "it checks instead of restoring again" "instead of restoring again"
+    check_out "the counts are verified" "row counts match across 3 tables"
+    check "the migrator env now holds the new URL" 1 "$(grep -c '^MIGRATE_DATABASE_URL=postgresql://altune_staging_owner:' "$WORK/api/.env.migrate.staging")"
+    check "the role setup ran in order" "db-role create staging|db-role switch staging|db-role check staging" "$(paste -sd'|' "$WORK/calls.log")"
+    check "no dump file was made" 0 "$(ls -A "$WORK/secrets" | wc -l | tr -d ' ')"
 }
 
 test_unreachable_source_leaves_everything() {
@@ -188,9 +204,10 @@ start_old_database
 setup_tree
 test_usage
 test_move
-test_refuses_a_target_that_holds_data
+test_refuses_a_target_that_differs_from_the_source
 test_already_moved
 test_db_role_failure_restores_the_env
+test_rerun_after_a_late_failure_resumes
 test_unreachable_source_leaves_everything
 test_an_empty_source_is_not_a_success
 test_rollback

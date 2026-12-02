@@ -43,13 +43,8 @@ counts_of() {
     in_pg psql -X -q -At -v ON_ERROR_STOP=1 "$1" -c "$COUNTS_SQL"
 }
 
-require_empty_target() {
-    local tables
-    tables=$(in_pg psql -X -q -At -v ON_ERROR_STOP=1 "$2" -c "SELECT count(*) FROM pg_tables WHERE schemaname IN ('public', 'auth')")
-    if [ "$tables" != 0 ]; then
-        log "FAILED: $DATABASE already holds $tables table(s); refusing to restore over them (after a failed move, recreate it: docker exec $PG_CONTAINER psql -U postgres -c 'DROP DATABASE $DATABASE' then pg-up.sh $TIER)"
-        exit 1
-    fi
+target_table_count() {
+    in_pg psql -X -q -At -v ON_ERROR_STOP=1 "$1" -c "SELECT count(*) FROM pg_tables WHERE schemaname IN ('public', 'auth')"
 }
 
 dump_source() {
@@ -135,13 +130,17 @@ do_move() {
         log "FAILED: a MIGRATE_DATABASE_URL is empty"
         exit 1
     fi
-    require_empty_target "$DATABASE" "$new_url"
-    dump_source "$old_url"
-    install_extensions "$old_url"
-    restore_into_target "$new_url"
-    verify_counts "$old_url" "$new_url"
-    rm -f -- "$DUMP_FILE" "$DUMP_FILE.err"
-    DUMP_FILE=""
+    if [ "$(target_table_count "$new_url")" != 0 ]; then
+        log "$DATABASE already holds tables (an earlier move stopped after the restore); checking them against the old database instead of restoring again"
+        verify_counts "$old_url" "$new_url"
+    else
+        dump_source "$old_url"
+        install_extensions "$old_url"
+        restore_into_target "$new_url"
+        verify_counts "$old_url" "$new_url"
+        rm -f -- "$DUMP_FILE" "$DUMP_FILE.err"
+        DUMP_FILE=""
+    fi
     install_new_env
     if ! switch_app_role; then
         restore_env_files "$STAMP"

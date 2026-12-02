@@ -265,6 +265,15 @@ test_a_tier_can_name_its_own_app_role() {
     check_out "the refusal names the value" "bad APP_ROLE"
 }
 
+test_check_passes_on_a_cluster_without_web_roles() {
+    printf 'MIGRATE_DATABASE_URL=postgresql://%s:pw@127.0.0.1:5432/app\nAPP_ROLE=altune_prod_app\n' "$MIGRATOR" >"$WORK/api/.env.migrate.production"
+    docker exec -i "$RUN_ID" psql -X -q -At -v ON_ERROR_STOP=1 -U postgres -d app \
+        -c "DROP OWNED BY anon, authenticated, service_role" -c "DROP ROLE anon, authenticated, service_role" || exit 1
+    in_vm check production
+    check "check passes when anon, authenticated and service_role do not exist" 0 "$?"
+    check_out "the grants check still ran" "the app role has no superuser, createrole, createdb"
+}
+
 test_usage_errors() {
     in_vm create nowhere
     check "an unknown tier is refused" 2 "$?"
@@ -284,6 +293,7 @@ test_check_catches_a_broken_grant
 test_unswitch_and_drop
 test_pooler_suffix_follows_the_migrator_user
 test_a_tier_can_name_its_own_app_role
+test_check_passes_on_a_cluster_without_web_roles
 test_usage_errors
 
 if [ "$FAILURES" -gt 0 ]; then
