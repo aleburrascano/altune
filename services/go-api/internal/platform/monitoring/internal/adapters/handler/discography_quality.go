@@ -39,7 +39,7 @@ func toDiscographyCaseDTOs(cases []ports.DiscographyCase) []discographyCaseDTO {
 			ArtistRef:          c.ArtistRef,
 			Releases:           c.Releases,
 			SingleProvider:     c.SingleProvider,
-			SingleProviderNoID: c.SingleProviderNoID,
+			SingleProviderUnidentified: c.SingleProviderNoID,
 			ProviderCounts:     counts,
 			LastSeen:           c.LastSeen.UTC(),
 		})

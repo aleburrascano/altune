@@ -35,7 +35,7 @@ func (r *ClientEventRepo) Append(_ context.Context, event domain.ClientEvent) er
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if event.EventId != "" {
-		key := eventKey{user: event.UserId, eventID: event.EventId}
+		key := eventKey{user: event.UserId, eventID: string(event.EventId)}
 		if _, dup := r.seen[key]; dup {
 			return nil
 		}
@@ -121,7 +121,7 @@ func (r *ClientEventRepo) deleteWhere(drop func(domain.ClientEvent) bool) int64 
 		if drop(e) {
 			removed++
 			if e.EventId != "" {
-				delete(r.seen, eventKey{user: e.UserId, eventID: e.EventId})
+				delete(r.seen, eventKey{user: e.UserId, eventID: string(e.EventId)})
 			}
 			continue
 		}

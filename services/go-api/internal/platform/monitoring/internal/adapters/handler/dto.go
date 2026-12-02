@@ -1,6 +1,9 @@
 package handler
 
-import "time"
+import (
+	"altune/go-api/internal/platform/monitoring/internal/domain"
+	"time"
+)
 
 type discographyQualityResponse struct {
 	WindowDays   int                  `json:"window_days"`
@@ -24,7 +27,7 @@ type tapEventDTO struct {
 	Timestamp time.Time `json:"timestamp"`
 	User      string    `json:"user,omitempty"`
 	Subject   string    `json:"subject,omitempty"`
-	CorrID    string    `json:"corr_id,omitempty"`
+	CorrID    correlationID `json:"corr_id,omitempty"`
 }
 
 type evalQueryDTO struct {
@@ -54,7 +57,7 @@ type acquisitionToolsDTO struct {
 }
 
 type acquisitionJobDTO struct {
-	TrackID        string    `json:"track_id"`
+	TrackID        trackID   `json:"track_id"`
 	Title          string    `json:"title,omitempty"`
 	Artist         string    `json:"artist,omitempty"`
 	Album          string    `json:"album,omitempty"`
@@ -173,7 +176,7 @@ type discographyCaseDTO struct {
 	ArtistRef          string         `json:"artist_ref"`
 	Releases           int            `json:"releases"`
 	SingleProvider     int            `json:"single_provider"`
-	SingleProviderNoID int            `json:"single_provider_no_id"`
+	SingleProviderUnidentified int            `json:"single_provider_no_id"`
 	ProviderCounts     map[string]int `json:"provider_counts"`
 	LastSeen           time.Time      `json:"last_seen"`
 }
@@ -184,12 +187,24 @@ type discographyQualityResult struct {
 	lastSample  time.Time
 }
 
+type correlationID string
+
+type trackID string
+
+type ignoredID string
+
+type clientEventPayload domain.Payload
+
+func (clientEventPayload) JSONSchemaBytes() ([]byte, error) {
+	return []byte(`{"type":"object","additionalProperties":true}`), nil
+}
+
 type clientEventRequest struct {
-	Type             string         `json:"type"`
-	EventID          string         `json:"event_id"`
-	CorrelationID    string         `json:"correlation_id"`
-	ClientOccurredAt string         `json:"client_occurred_at"`
-	Payload          map[string]any `json:"payload"`
-	IgnoredSearchID  string         `json:"search_id"`
-	IgnoredQueryNorm string         `json:"query_norm"`
+	Type             domain.ClientEventType `json:"type"`
+	EventID          domain.EventID         `json:"event_id"`
+	CorrelationID    domain.CorrelationID   `json:"correlation_id"`
+	ClientOccurredAt string                 `json:"client_occurred_at"`
+	Payload          clientEventPayload     `json:"payload"`
+	IgnoredSearchID  ignoredID              `json:"search_id"`
+	IgnoredQueryNorm string                 `json:"query_norm"`
 }

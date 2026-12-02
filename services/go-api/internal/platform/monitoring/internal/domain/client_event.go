@@ -2,8 +2,11 @@ package domain
 
 import (
 	"altune/go-api/internal/shared/ids"
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"time"
 	"unicode/utf8"
@@ -65,14 +68,20 @@ func (t ClientEventType) RequiresEventID() bool {
 	return false
 }
 
+type EventID string
+
+type CorrelationID string
+
+type Payload map[string]json.RawMessage
+
 type ClientEvent struct {
 	UserId           ids.UserId
 	Type             ClientEventType
-	EventId          string
-	CorrelationId    string
+	EventId          EventID
+	CorrelationId    CorrelationID
 	ClientOccurredAt time.Time
 	OccurredAt       time.Time
-	Payload          map[string]any
+	Payload          Payload
 }
 
 const ClientEventRetention = 30 * 24 * time.Hour
@@ -87,7 +96,7 @@ func (e ClientEvent) Validate() error {
 		if e.Type.RequiresEventID() {
 			return NewInvalidClientEventError(fmt.Sprintf("event_id is required for %q events", e.Type))
 		}
-	} else if id, err := ids.ParseEntityId(e.EventId); err != nil || id.IsZero() {
+	} else if id, err := ids.ParseEntityId(string(e.EventId)); err != nil || id.IsZero() {
 		return NewInvalidClientEventError("event_id must be a non-nil UUID")
 	}
 	if len(e.Payload) > MaxClientEventPayloadKeys {
@@ -106,24 +115,26 @@ func (e ClientEvent) Validate() error {
 	return nil
 }
 
-func storable(v any) bool {
-	switch t := v.(type) {
-	case string:
-		return utf8.ValidString(t) && !containsNUL(t)
-	case map[string]any:
-		for k, item := range t {
-			if !storable(k) || !storable(item) {
-				return false
-			}
-		}
-	case []any:
-		for _, item := range t {
-			if !storable(item) {
-				return false
-			}
+func storable(p Payload) bool {
+	for key, raw := range p {
+		if !utf8.ValidString(key) || containsNUL(key) || !utf8.Valid(raw) || !stringsStorable(raw) {
+			return false
 		}
 	}
 	return true
+}
+
+func stringsStorable(raw json.RawMessage) bool {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	for {
+		token, err := dec.Token()
+		if err != nil {
+			return errors.Is(err, io.EOF)
+		}
+		if s, isString := token.(string); isString && containsNUL(s) {
+			return false
+		}
+	}
 }
 
 func containsNUL(s string) bool {

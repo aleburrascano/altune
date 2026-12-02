@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/shared/requestuser"
 	"altune/go-api/internal/shared/telemetry"
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"time"
@@ -61,7 +62,7 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 	if !httpserver.DecodeJSONWithCode(w, r, &req, apierror.CodeDiscoveryInvalidBody) {
 		return
 	}
-	eventType, ok := domain.ParseClientEventType(req.Type)
+	eventType, ok := domain.ParseClientEventType(string(req.Type))
 	if !ok {
 		httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeDiscoveryInvalidEventType, "invalid event type"))
 		return
@@ -73,7 +74,7 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 		EventId:          req.EventID,
 		CorrelationId:    boundedCorrelationID(req.CorrelationID),
 		ClientOccurredAt: parseClientTime(req.ClientOccurredAt),
-		Payload:          req.Payload,
+		Payload:          domain.Payload(req.Payload),
 	}
 	if err := h.recorder.Record(r.Context(), event); err != nil {
 		httpserver.HandleServiceError(w, r, mapClientEventError(err))
@@ -82,21 +83,33 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 
 	h.sink.Emit(r.Context(), telemetry.ClientEvent{
 		Type:          string(eventType),
-		EventID:       req.EventID,
-		CorrelationID: event.CorrelationId,
+		EventID:       string(req.EventID),
+		CorrelationID: string(event.CorrelationId),
 		AppVersion:    r.Header.Get(telemetry.AppVersionHeader),
 		Platform:      r.Header.Get(telemetry.PlatformHeader),
 		UserID:        userId.String(),
-		Payload:       req.Payload,
+		Payload:       sinkPayload(event.Payload),
 	})
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func boundedCorrelationID(raw string) string {
-	if len(raw) > maxCorrelationIDLength || strings.ContainsRune(raw, 0) {
+func boundedCorrelationID(raw domain.CorrelationID) domain.CorrelationID {
+	if len(raw) > maxCorrelationIDLength || strings.ContainsRune(string(raw), 0) {
 		return ""
 	}
 	return raw
+}
+
+func sinkPayload(p domain.Payload) map[string]any {
+	out := make(map[string]any, len(p))
+	for key, raw := range p {
+		var value any
+		if err := json.Unmarshal(raw, &value); err != nil {
+			continue
+		}
+		out[key] = value
+	}
+	return out
 }
 
 func parseClientTime(raw string) time.Time {

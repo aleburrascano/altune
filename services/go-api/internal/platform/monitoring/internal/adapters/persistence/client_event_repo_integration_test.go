@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -32,11 +33,11 @@ func TestPostgresClientEventStore_AppendStoresTheEventAndIgnoresARepeatedEventId
 	event := domain.ClientEvent{
 		UserId:           owner,
 		Type:             domain.ClientEventClientError,
-		EventId:          uuid.NewString(),
+		EventId:          domain.EventID(uuid.NewString()),
 		CorrelationId:    "corr-1",
 		ClientOccurredAt: time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC),
 		OccurredAt:       time.Date(2026, 11, 27, 10, 0, 1, 0, time.UTC),
-		Payload:          map[string]any{"message": "boom"},
+		Payload:          domain.Payload{"message": json.RawMessage(`"boom"`)},
 	}
 
 	for range 2 {
