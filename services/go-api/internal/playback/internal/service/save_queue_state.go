@@ -9,14 +9,14 @@ import (
 )
 
 type SaveQueueStateInput struct {
-	TrackIds       []string
+	TrackIds       []domain.TrackID
 	CurrentIdx     int
 	PositionMs     int64
 	Shuffled       bool
 	RepeatMode     string
 	Source         domain.QueueSource
-	LegacySourceId string
-	NaturalOrder   []string
+	LegacySourceId domain.SourceID
+	NaturalOrder   []domain.TrackID
 }
 
 func (s *QueueService) Save(ctx context.Context, userId ids.UserId, input SaveQueueStateInput) error {
@@ -27,7 +27,7 @@ func (s *QueueService) Save(ctx context.Context, userId ids.UserId, input SaveQu
 	return s.repo.Upsert(ctx, state)
 }
 
-func parseSourceAndRepeat(input SaveQueueStateInput) (string, domain.RepeatMode, error) {
+func parseSourceAndRepeat(input SaveQueueStateInput) (domain.SourceID, domain.RepeatMode, error) {
 	sourceId, err := domain.FormatQueueSource(input.Source, input.LegacySourceId)
 	if err != nil {
 		return "", 0, fmt.Errorf("invalid queue source: %w", err)

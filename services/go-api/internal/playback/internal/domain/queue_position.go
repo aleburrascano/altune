@@ -9,7 +9,7 @@ import (
 type QueuePosition struct {
 	UserId         ids.UserId
 	CurrentIdx     int
-	CurrentTrackId string
+	CurrentTrackId TrackID
 	PositionMs     int64
 	UpdatedAt      time.Time
 }
@@ -17,7 +17,7 @@ type QueuePosition struct {
 type QueuePositionInput struct {
 	UserId         ids.UserId
 	CurrentIdx     int
-	CurrentTrackId string
+	CurrentTrackId TrackID
 	PositionMs     int64
 }
 
@@ -50,5 +50,5 @@ func (p *QueuePosition) Validate() error {
 	if p.CurrentTrackId == "" {
 		return newValidationError(KindCurrentTrackIdMissing, "currentTrackId is required")
 	}
-	return stringStorable("currentTrackId", p.CurrentTrackId)
+	return stringStorable("currentTrackId", string(p.CurrentTrackId))
 }

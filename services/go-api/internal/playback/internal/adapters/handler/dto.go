@@ -7,20 +7,20 @@ import (
 )
 
 type saveQueueRequest struct {
-	TrackIds     []string            `json:"track_ids"`
+	TrackIds     []domain.TrackID    `json:"track_ids"`
 	CurrentIdx   int                 `json:"current_index"`
 	PositionMs   int64               `json:"position_ms"`
 	Shuffled     bool                `json:"shuffled"`
 	RepeatMode   string              `json:"repeat_mode"`
-	SourceId     string              `json:"source_id"`
+	SourceId     domain.SourceID     `json:"source_id"`
 	Source       *queueSourceRequest `json:"source"`
-	NaturalOrder []string            `json:"natural_order"`
+	NaturalOrder []domain.TrackID    `json:"natural_order"`
 }
 
 type saveQueuePositionRequest struct {
-	CurrentIdx     int    `json:"current_index"`
-	CurrentTrackId string `json:"current_track_id"`
-	PositionMs     int64  `json:"position_ms"`
+	CurrentIdx     int            `json:"current_index"`
+	CurrentTrackId domain.TrackID `json:"current_track_id"`
+	PositionMs     int64          `json:"position_ms"`
 }
 
 type queueSourceKind string
@@ -32,10 +32,10 @@ const (
 )
 
 type queueSourceRequest struct {
-	Kind       queueSourceKind `json:"kind" required:"true"`
-	PlaylistId string          `json:"playlist_id"`
-	Name       string          `json:"name"`
-	Query      string          `json:"query"`
+	Kind       queueSourceKind   `json:"kind" required:"true"`
+	PlaylistId domain.PlaylistID `json:"playlist_id"`
+	Name       string            `json:"name"`
+	Query      string            `json:"query"`
 }
 
 type queueSourceLibraryDTO struct {
@@ -43,9 +43,9 @@ type queueSourceLibraryDTO struct {
 }
 
 type queueSourcePlaylistDTO struct {
-	Kind       string `json:"kind" const:"playlist"`
-	PlaylistId string `json:"playlist_id"`
-	Name       string `json:"name,omitempty"`
+	Kind       string            `json:"kind" const:"playlist"`
+	PlaylistId domain.PlaylistID `json:"playlist_id"`
+	Name       string            `json:"name,omitempty"`
 }
 
 type queueSourceSearchDTO struct {
@@ -60,25 +60,25 @@ type queueSourceDTO struct {
 }
 
 type queueStateResponse struct {
-	TrackIds                []string              `json:"track_ids"`
+	TrackIds                []domain.TrackID      `json:"track_ids"`
 	CurrentIdx              int                   `json:"current_index"`
 	PositionMs              int64                 `json:"position_ms"`
 	Shuffled                bool                  `json:"shuffled"`
 	RepeatMode              string                `json:"repeat_mode"`
-	SourceId                string                `json:"source_id"`
+	SourceId                domain.SourceID       `json:"source_id"`
 	Source                  *queueSourceDTO       `json:"source"`
-	NaturalOrder            []string              `json:"natural_order"`
+	NaturalOrder            []domain.TrackID      `json:"natural_order"`
 	CurrentTrack            *currentTrackResponse `json:"current_track,omitempty"`
 	CurrentTrackUnavailable bool                  `json:"current_track_unavailable,omitempty"`
 }
 
 type currentTrackResponse struct {
-	Id                string   `json:"id"`
-	Title             string   `json:"title"`
-	Artist            string   `json:"artist"`
-	ArtworkURL        *string  `json:"artwork_url"`
-	DurationSeconds   *float64 `json:"duration_seconds"`
-	AcquisitionStatus string   `json:"acquisition_status"`
+	Id                domain.TrackID `json:"id"`
+	Title             string         `json:"title"`
+	Artist            string         `json:"artist"`
+	ArtworkURL        *string        `json:"artwork_url"`
+	DurationSeconds   *float64       `json:"duration_seconds"`
+	AcquisitionStatus string         `json:"acquisition_status"`
 }
 
 func toResponse(view *service.ResumeView) queueStateResponse {
@@ -101,16 +101,16 @@ func toResponse(view *service.ResumeView) queueStateResponse {
 	return resp
 }
 
-func nonNil(values []string) []string {
+func nonNil(values []domain.TrackID) []domain.TrackID {
 	if values == nil {
-		return []string{}
+		return []domain.TrackID{}
 	}
 	return values
 }
 
 func toCurrentTrackResponse(c *ports.NowPlayingTrack) *currentTrackResponse {
 	return &currentTrackResponse{
-		Id:                c.Id,
+		Id:                domain.TrackID(c.Id),
 		Title:             c.Title,
 		Artist:            c.Artist,
 		ArtworkURL:        c.ArtworkURL,

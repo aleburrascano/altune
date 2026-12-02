@@ -11,27 +11,31 @@ const MaxQueueLength = 10000
 
 const MaxQueueStringBytes = 4096
 
+type TrackID string
+
+type SourceID string
+
 type QueueState struct {
 	UserId       sharedids.UserId
-	TrackIds     []string
+	TrackIds     []TrackID
 	CurrentIdx   int
 	PositionMs   int64
 	Shuffled     bool
 	RepeatMode   RepeatMode
-	SourceId     string
-	NaturalOrder []string
+	SourceId     SourceID
+	NaturalOrder []TrackID
 	UpdatedAt    time.Time
 }
 
 type QueueStateInput struct {
 	UserId       sharedids.UserId
-	TrackIds     []string
+	TrackIds     []TrackID
 	CurrentIdx   int
 	PositionMs   int64
 	Shuffled     bool
 	RepeatMode   RepeatMode
-	SourceId     string
-	NaturalOrder []string
+	SourceId     SourceID
+	NaturalOrder []TrackID
 }
 
 func newQueueState(in QueueStateInput, updatedAt time.Time) (*QueueState, error) {
@@ -82,9 +86,9 @@ func (q *QueueState) currentTrackIdPresent() error {
 
 type queueInvariantFields struct {
 	PositionMs   int64
-	TrackIds     []string
-	NaturalOrder []string
-	SourceId     string
+	TrackIds     []TrackID
+	NaturalOrder []TrackID
+	SourceId     SourceID
 	CurrentIdx   int
 }
 
@@ -104,7 +108,7 @@ func checkQueueInvariants(fields queueInvariantFields) error {
 	if err := elementsStorable("naturalOrder", fields.NaturalOrder); err != nil {
 		return err
 	}
-	if err := stringStorable("sourceId", fields.SourceId); err != nil {
+	if err := stringStorable("sourceId", string(fields.SourceId)); err != nil {
 		return err
 	}
 	if _, err := indexWithinQueue(fields.CurrentIdx, len(fields.TrackIds)); err != nil {
@@ -113,16 +117,16 @@ func checkQueueInvariants(fields queueInvariantFields) error {
 	return nil
 }
 
-func emptyIfNil(values []string) []string {
+func emptyIfNil(values []TrackID) []TrackID {
 	if values == nil {
-		return []string{}
+		return []TrackID{}
 	}
 	return values
 }
 
-func elementsStorable(field string, values []string) error {
+func elementsStorable(field string, values []TrackID) error {
 	for _, value := range values {
-		if err := stringStorable(field, value); err != nil {
+		if err := stringStorable(field, string(value)); err != nil {
 			return err
 		}
 	}
@@ -146,7 +150,7 @@ func lengthWithinBound(field string, length int) error {
 	return nil
 }
 
-func (q *QueueState) CurrentTrackId() (string, bool) {
+func (q *QueueState) CurrentTrackId() (TrackID, bool) {
 	if !indexInBounds(q.CurrentIdx, len(q.TrackIds)) {
 		return "", false
 	}
@@ -200,8 +204,8 @@ func (q *QueueState) canonicalizeTrackIds() error {
 	return nil
 }
 
-func canonicalTrackIds(field string, ids []string) ([]string, error) {
-	canonical := make([]string, len(ids))
+func canonicalTrackIds(field string, ids []TrackID) ([]TrackID, error) {
+	canonical := make([]TrackID, len(ids))
 	for i, id := range ids {
 		parsed, err := canonicalTrackId(fmt.Sprintf("%s[%d]", field, i), id)
 		if err != nil {
@@ -212,26 +216,26 @@ func canonicalTrackIds(field string, ids []string) ([]string, error) {
 	return canonical, nil
 }
 
-func canonicalTrackId(field, id string) (string, error) {
-	parsed, err := sharedids.ParseEntityId(id)
+func canonicalTrackId(field string, id TrackID) (TrackID, error) {
+	parsed, err := sharedids.ParseEntityId(string(id))
 	if err != nil {
 		return "", newValidationError(KindMalformedTrackId, field+" is not a track id")
 	}
-	return parsed.String(), nil
+	return TrackID(parsed.String()), nil
 }
 
-func naturalOrderPermutes(trackIds, naturalOrder []string) error {
+func naturalOrderPermutes(trackIds, naturalOrder []TrackID) error {
 	if !sameTracks(trackIds, naturalOrder) {
 		return newValidationError(KindNaturalOrderMismatch, "naturalOrder must hold exactly the tracks in trackIds")
 	}
 	return nil
 }
 
-func sameTracks(a, b []string) bool {
+func sameTracks(a, b []TrackID) bool {
 	if len(a) != len(b) {
 		return false
 	}
-	remaining := make(map[string]int, len(a))
+	remaining := make(map[TrackID]int, len(a))
 	for _, id := range a {
 		remaining[id]++
 	}

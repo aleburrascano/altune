@@ -110,13 +110,13 @@ func (r *PostgresQueueStateRepository) Upsert(ctx context.Context, state *domain
 		   AND (playback_queue_state.erased_at IS NULL
 		     OR playback_queue_state.erased_at + $10::bigint * interval '1 microsecond' < EXCLUDED.updated_at)`,
 			state.UserId.UUID(),
-			state.TrackIds,
+			trackIDStrings(state.TrackIds),
 			state.CurrentIdx,
 			state.PositionMs,
 			state.Shuffled,
 			state.RepeatMode.String(),
-			state.SourceId,
-			state.NaturalOrder,
+			string(state.SourceId),
+			trackIDStrings(state.NaturalOrder),
 			handlingAge{stampedAt: state.UpdatedAt, now: r.now},
 			defaultQueueStateOpTimeout.Microseconds(),
 		)
@@ -167,7 +167,7 @@ func (r *PostgresQueueStateRepository) UpdatePosition(ctx context.Context, posit
 			position.CurrentIdx,
 			position.PositionMs,
 			handlingAge{stampedAt: position.UpdatedAt, now: r.now},
-			position.CurrentTrackId,
+			string(position.CurrentTrackId),
 		).Scan(&applied, &matched)
 		if err != nil {
 			return fmt.Errorf("update queue position: %w", err)
@@ -370,16 +370,35 @@ func hydrate(userId ids.UserId, row scannedRow) (*domain.QueueState, error) {
 
 	state, err := domain.RehydrateQueueState(domain.QueueStateInput{
 		UserId:       userId,
-		TrackIds:     row.trackIds,
+		TrackIds:     trackIDsOf(row.trackIds),
 		CurrentIdx:   row.currentIdx,
 		PositionMs:   row.positionMs,
 		Shuffled:     row.shuffled,
 		RepeatMode:   rm,
-		SourceId:     row.sourceId,
-		NaturalOrder: row.naturalOrder,
+		SourceId:     domain.SourceID(row.sourceId),
+		NaturalOrder: trackIDsOf(row.naturalOrder),
 	}, row.updatedAt)
 	if err != nil {
 		return nil, &corruptStoredStateError{cause: err}
 	}
 	return state, nil
+}
+
+func trackIDStrings(in []domain.TrackID) []string {
+	out := make([]string, len(in))
+	for i, id := range in {
+		out[i] = string(id)
+	}
+	return out
+}
+
+func trackIDsOf(in []string) []domain.TrackID {
+	if in == nil {
+		return nil
+	}
+	out := make([]domain.TrackID, len(in))
+	for i, id := range in {
+		out[i] = domain.TrackID(id)
+	}
+	return out
 }

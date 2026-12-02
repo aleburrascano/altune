@@ -214,7 +214,7 @@ func (s *shapeScan) checkModule(module string) error {
 	if err := s.checkGlobals(dir); err != nil {
 		return err
 	}
-	return s.checkSources(dir, name)
+	return s.checkSources(dir)
 }
 
 func (s *shapeScan) checkRootShape(dir, name string) error {
@@ -545,7 +545,7 @@ func isSentence(line string) bool {
 	return strings.HasSuffix(line, ".") && len(strings.Fields(line)) >= minReadmeWords
 }
 
-func (s *shapeScan) checkSources(dir, name string) error {
+func (s *shapeScan) checkSources(dir string) error {
 	apierrorPath := s.modulePath + "/internal/shared/apierror"
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -568,7 +568,7 @@ func (s *shapeScan) checkSources(dir, name string) error {
 		}
 		segs := strings.Split(filepath.ToSlash(rel), "/")
 		s.checkFile(p, segs, fset, f, apierrorPath)
-		if typedModules[name] && isTypedFile(segs) {
+		if isTypedFile(segs) {
 			s.checkTyped(p, fset, f)
 		}
 		return nil
