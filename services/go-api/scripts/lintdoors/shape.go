@@ -59,7 +59,7 @@ var appFiles = map[string]bool{
 
 var appDirs = map[string]bool{"bridges": true, "testdata": true}
 
-var layerDirs = map[string]bool{"domain": true, "service": true, "ports": true, "contracttest": true, "adapters": true}
+var layerDirs = map[string]bool{"domain": true, "service": true, "ports": true, "contracttest": true, "adapters": true, "wiring": true}
 
 var bannedPackageNames = map[string]bool{"util": true, "utils": true, "common": true, "helpers": true, "helper": true, "misc": true}
 
@@ -297,9 +297,9 @@ func (s *shapeScan) checkLayers(internal string) error {
 		path := filepath.Join(internal, e.Name())
 		switch {
 		case !e.IsDir():
-			s.add(path, 0, sectionLayers, "file %s directly in internal/; code lives in a layer package: domain, service, ports, contracttest or adapters/<outside system>", e.Name())
+			s.add(path, 0, sectionLayers, "file %s directly in internal/; code lives in a layer package: domain, service, ports, contracttest, wiring or adapters/<outside system>", e.Name())
 		case !layerDirs[e.Name()]:
-			s.add(path, 0, sectionLayers, "package folder %s under internal/; the layers are domain, service, ports, contracttest and adapters, so a new concept is a new file in one of them", e.Name())
+			s.add(path, 0, sectionLayers, "package folder %s under internal/; the layers are domain, service, ports, contracttest, wiring and adapters, so a new concept is a new file in one of them", e.Name())
 		case e.Name() == "adapters":
 			if err := s.checkAdapterDirs(path); err != nil {
 				return err
