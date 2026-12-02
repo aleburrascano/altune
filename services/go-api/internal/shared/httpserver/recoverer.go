@@ -18,13 +18,14 @@ func Recoverer(next http.Handler) http.Handler {
 			return
 		}
 		var recovered *background.PanicError
-		if errors.As(panicked, &recovered) {
-			if err, ok := recovered.Value.(error); ok && errors.Is(err, http.ErrAbortHandler) {
-				panic(recovered.Value)
-			}
-			background.LogPanic(innermostContext(r.Context()), recovered,
-				logging.KeyMethod, r.Method, logging.KeyPath, r.URL.Path)
+		if !errors.As(panicked, &recovered) {
+			panic(panicked)
 		}
+		if err, ok := recovered.Value.(error); ok && errors.Is(err, http.ErrAbortHandler) {
+			panic(recovered.Value)
+		}
+		background.LogPanic(innermostContext(r.Context()), recovered,
+			logging.KeyMethod, r.Method, logging.KeyPath, r.URL.Path)
 		if !sw.hasWrittenHeader {
 			writeProblem(r.Context(), sw, newProblem(r, apierror.CodeInternal, internalServerErrorDetail))
 		}

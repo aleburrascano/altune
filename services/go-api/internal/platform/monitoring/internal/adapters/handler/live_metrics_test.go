@@ -179,6 +179,28 @@ func TestLive_LatencyKeepsItsWireKeys(t *testing.T) {
 	}
 }
 
+func TestLive_ReportsPanickedBackgroundTasks(t *testing.T) {
+	s := newLiveSources(t)
+	bg, err := background.NewTracker(background.TrackerLimits{MaxInFlight: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Background = bg
+	if !bg.LaunchWithin(context.Background(), "boom", time.Minute, func(context.Context) { panic("store exploded") }) {
+		t.Fatal("precondition: the task was refused")
+	}
+	bg.Wait()
+
+	var out struct {
+		Panicked uint64 `json:"background_tasks_panicked"`
+	}
+	decodeLive(t, servedLive(t, s.LiveSources), &out)
+
+	if out.Panicked != 1 {
+		t.Errorf("background_tasks_panicked = %d, want 1", out.Panicked)
+	}
+}
+
 func TestLive_ReportsDroppedBackgroundTasks(t *testing.T) {
 	s := newLiveSources(t)
 	bg, err := background.NewTracker(background.TrackerLimits{MaxInFlight: 1})
