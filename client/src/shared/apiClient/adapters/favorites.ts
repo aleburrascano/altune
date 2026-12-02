@@ -1,7 +1,22 @@
 import { DISCOVERY_KINDS, asFavoriteKey } from '@shared/catalog';
 import { apiFetch, apiSend, signalInit } from '@shared/apiClient/adapters/http';
-import { asRecord, asString, member, parseListEnvelope } from '@shared/apiClient/core/wireDecoders';
+import {
+  asRecord,
+  asString,
+  conformsTo,
+  member,
+  parseListEnvelope,
+} from '@shared/apiClient/core/wireDecoders';
+import type { components } from '@shared/apiClient/core/wire.generated';
 import type { DiscoveryKind, FavoriteKey } from '@shared/catalog';
+
+const asWireFavorite =
+  conformsTo<Pick<components['schemas']['FavoriteDTO'], 'kind' | 'key' | 'title'>>();
+type FavoriteRequestWire = components['schemas']['FavoriteRequest'];
+const asWireFavoriteRequest = conformsTo<{
+  [K in keyof FavoriteRequestWire]: FavoriteRequestWire[K] | undefined;
+}>();
+
 export type Favorite = {
   kind: DiscoveryKind;
   key: FavoriteKey;
@@ -27,9 +42,12 @@ export type FavoriteTarget = FavoriteRef & { favorite_key: FavoriteKey };
 function parseFavorite(value: unknown, at = 'Favorite'): Favorite {
   const r = asRecord(value, at);
   return {
-    kind: member(r.kind, DISCOVERY_KINDS, `${at}.kind`),
+    ...asWireFavorite({
+      kind: member(r.kind, DISCOVERY_KINDS, `${at}.kind`),
+      key: asString(r.key, `${at}.key`),
+      title: asString(r.title, `${at}.title`),
+    }),
     key: asFavoriteKey(asString(r.key, `${at}.key`)),
-    title: asString(r.title, `${at}.title`),
     ...(r.subtitle != null ? { subtitle: asString(r.subtitle, `${at}.subtitle`) } : {}),
     ...(r.image_url != null ? { image_url: asString(r.image_url, `${at}.image_url`) } : {}),
   };
@@ -45,9 +63,9 @@ export async function listFavorites(signal?: AbortSignal): Promise<FavoritesResp
 }
 
 export async function addFavorite(ref: FavoriteRef): Promise<Favorite> {
-  return parseFavorite(await apiSend('/v1/discovery/favorites', 'PUT', ref));
+  return parseFavorite(await apiSend('/v1/discovery/favorites', 'PUT', asWireFavoriteRequest(ref)));
 }
 
 export async function removeFavorite(ref: FavoriteRef): Promise<void> {
-  await apiSend('/v1/discovery/favorites', 'DELETE', ref);
+  await apiSend('/v1/discovery/favorites', 'DELETE', asWireFavoriteRequest(ref));
 }

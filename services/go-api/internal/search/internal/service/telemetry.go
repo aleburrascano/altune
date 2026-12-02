@@ -91,10 +91,10 @@ func (f searchPerformedFields) payload() (domain.EventPayload, error) {
 	}
 	return domain.NewEventPayload(
 		domain.Field("result_count", f.ResultCount),
-		domain.Field("zero_result", f.ZeroResult),
-		domain.Field("tail_noise_top5", f.TailNoiseTop5),
+		domain.Field(domain.PayloadKeyZeroResult, f.ZeroResult),
+		domain.Field(domain.PayloadKeyTailNoiseTop5, f.TailNoiseTop5),
 		domain.Field("pipeline_version", f.PipelineVersion),
-		domain.Field("shown_signatures", f.ShownSignatures),
+		domain.Field(domain.PayloadKeyShownSignatures, f.ShownSignatures),
 		domain.FieldIf(len(top) > 0, "top", top),
 		domain.FieldIf(f.Exploration, "exploration", f.Exploration),
 		domain.FieldIf(f.ExplorationRate != nil, "exploration_rate", rate),

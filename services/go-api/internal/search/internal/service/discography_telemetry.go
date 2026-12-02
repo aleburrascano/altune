@@ -75,11 +75,11 @@ func (t *DiscographyTelemetry) safePayload(ctx context.Context, artistRef string
 func buildDiscographyPayload(artistRef string, merged []domain.MergedRelease) (domain.EventPayload, error) {
 	providerCounts, singleProvider, singleProviderNoID := countProviders(merged)
 	return domain.NewEventPayload(
-		domain.Field("artist_ref", artistRef),
-		domain.Field("releases", len(merged)),
-		domain.Field("single_provider", singleProvider),
-		domain.Field("single_provider_no_id", singleProviderNoID),
-		domain.Field("provider_counts", providerCounts),
+		domain.Field(domain.PayloadKeyArtistRef, artistRef),
+		domain.Field(domain.PayloadKeyReleases, len(merged)),
+		domain.Field(domain.PayloadKeySingleProvider, singleProvider),
+		domain.Field(domain.PayloadKeySingleProviderNoId, singleProviderNoID),
+		domain.Field(domain.PayloadKeyProviderCounts, providerCounts),
 	)
 }
 

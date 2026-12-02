@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"testing"
 )
 
@@ -133,6 +134,43 @@ func TestSearchResultToDTO_FeaturedArtistsKeepTheKeysTheClientReads(t *testing.T
 	const want = `[{"deezer_id":42,"mbid":"6b1c1b3e-0000-4000-8000-000000000001","name":"Guest","role":"featured"},{"name":"X","role":"featured"}]`
 	if string(body) != want {
 		t.Errorf("featured_artists = %s, want %s", body, want)
+	}
+}
+
+func fillEveryField(v reflect.Value) {
+	switch v.Kind() {
+	case reflect.String:
+		v.SetString("x")
+	case reflect.Int, reflect.Int64:
+		v.SetInt(1)
+	case reflect.Float64:
+		v.SetFloat(1)
+	case reflect.Bool:
+		v.SetBool(true)
+	case reflect.Pointer:
+		v.Set(reflect.New(v.Type().Elem()))
+		fillEveryField(v.Elem())
+	case reflect.Slice:
+		v.Set(reflect.MakeSlice(v.Type(), 1, 1))
+		if v.Type().Elem().Kind() != reflect.Struct {
+			fillEveryField(v.Index(0))
+		}
+	case reflect.Struct:
+		for i := range v.NumField() {
+			fillEveryField(v.Field(i))
+		}
+	}
+}
+
+func TestSearchResultToDTO_EveryDomainExtrasFieldReachesTheWire(t *testing.T) {
+	var extras domain.Extras
+	fillEveryField(reflect.ValueOf(&extras).Elem())
+	extras.ArtworkPath = domain.ArtworkPathIdentity
+
+	dto := servedItem(t, memory.NewResult(domain.ResultKindTrack, "T", memory.WithExtras(extras)))
+
+	if got, want := len(wireExtras(t, dto)), reflect.TypeOf(extras).NumField(); got != want {
+		t.Errorf("wire extras carry %d keys, domain.Extras has %d fields", got, want)
 	}
 }
 

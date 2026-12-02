@@ -240,6 +240,7 @@ func searchResultToDTO(sr domain.SearchResult) SearchResultDTO {
 			URL:        s.URL,
 		}
 	}
+	extras := sr.Extras.WithWire(sr)
 	return SearchResultDTO{
 		Kind:            sr.Kind.String(),
 		Title:           sr.Title,
@@ -250,8 +251,8 @@ func searchResultToDTO(sr domain.SearchResult) SearchResultDTO {
 		ResultSignature: domain.SignatureOf(sr),
 		FavoriteKey:     domain.FavoriteKeyOf(sr),
 		Sources:         sources,
-		Extras:          extrasToDTO(sr.Extras.WithWire(sr)),
-		extras:          sr.Extras.WithWire(sr),
+		Extras:          extrasToDTO(extras),
+		extras:          extras,
 		isrc:            sr.ISRC,
 		position:        sr.TrackPosition,
 	}
