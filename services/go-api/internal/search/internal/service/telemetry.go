@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 )
@@ -85,19 +86,12 @@ func (f searchPerformedFields) payload() (domain.EventPayload, error) {
 		}
 		top[i] = entry
 	}
-	rate := 0.0
-	if f.ExplorationRate != nil {
-		rate = *f.ExplorationRate
-	}
-	return domain.NewEventPayload(
+	fields := []domain.PayloadField{
 		domain.Field("result_count", f.ResultCount),
 		domain.Field(domain.PayloadKeyZeroResult, f.ZeroResult),
 		domain.Field(domain.PayloadKeyTailNoiseTop5, f.TailNoiseTop5),
 		domain.Field("pipeline_version", f.PipelineVersion),
 		domain.Field(domain.PayloadKeyShownSignatures, f.ShownSignatures),
-		domain.FieldIf(len(top) > 0, "top", top),
-		domain.FieldIf(f.Exploration, "exploration", f.Exploration),
-		domain.FieldIf(f.ExplorationRate != nil, "exploration_rate", rate),
 		domain.Field("fanout_ms", f.FanoutMs),
 		domain.Field("rank_ms", f.RankMs),
 		domain.Field("artwork_ms", f.ArtworkMs),
@@ -106,7 +100,17 @@ func (f searchPerformedFields) payload() (domain.EventPayload, error) {
 		domain.Field("total_ms", f.TotalMs),
 		domain.Field("cached", f.Cached),
 		domain.Field("partial", f.Partial),
-	)
+	}
+	if len(top) > 0 {
+		fields = append(fields, domain.Field("top", top))
+	}
+	if f.Exploration {
+		fields = append(fields, domain.Field("exploration", f.Exploration))
+	}
+	if f.ExplorationRate != nil {
+		fields = append(fields, domain.Field("exploration_rate", *f.ExplorationRate))
+	}
+	return eventPayload(fields...)
 }
 
 type shownTop struct {
@@ -117,8 +121,16 @@ type shownTop struct {
 	Sources  []string
 }
 
+func eventPayload(fields ...domain.PayloadField) (domain.EventPayload, error) {
+	payload, err := domain.NewEventPayload(fields...)
+	if err != nil {
+		return nil, fmt.Errorf("build event payload: %w", err)
+	}
+	return payload, nil
+}
+
 func (t shownTop) payload() (domain.EventPayload, error) {
-	return domain.NewEventPayload(
+	return eventPayload(
 		domain.Field("position", t.Position),
 		domain.Field("kind", t.Kind),
 		domain.Field("title", t.Title),

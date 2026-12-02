@@ -47,9 +47,6 @@ type (
 	ClientEventSink            = handler.ClientEventSink
 	NoClientEvents             = handler.NoClientEvents
 	FeaturedArtist             = domain.FeaturedArtist
-	MusicBrainzID              = domain.MusicBrainzID
-	ProviderExternalID         = domain.ProviderExternalID
-	DeezerArtistID             = domain.DeezerArtistID
 	ResultKind                 = domain.ResultKind
 	ResultKindSet              = domain.ResultKindSet
 	SearchQuery                = domain.SearchQuery

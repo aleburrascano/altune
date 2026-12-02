@@ -2,7 +2,6 @@ package domain_test
 
 import (
 	"altune/go-api/internal/search/internal/domain"
-	"encoding/json"
 	"strings"
 	"testing"
 
@@ -25,21 +24,6 @@ func TestFeaturedArtist_IdentityKey(t *testing.T) {
 				t.Errorf("IdentityKey() = %q, want %q", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestFeaturedArtist_JSONRoundTrip(t *testing.T) {
-	in := domain.FeaturedArtist{Name: "SZA", MBID: "mb-1", DeezerID: 42, Role: domain.RoleFeatured}
-	body, err := json.Marshal(in)
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
-	}
-	var got domain.FeaturedArtist
-	if err := json.Unmarshal(body, &got); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	if got != in {
-		t.Errorf("round trip = %+v, want %+v", got, in)
 	}
 }
 

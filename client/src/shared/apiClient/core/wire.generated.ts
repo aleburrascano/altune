@@ -1531,6 +1531,7 @@ export interface components {
       provider: string;
     };
     UnreleasedItemDTO: {
+      artist?: components['schemas']['UnreleasedArtistDTO'];
       audio_links: components['schemas']['AudioLinkDTO'][];
       best_version_title: string;
       cover_url: null | string;
@@ -1552,27 +1553,8 @@ export interface components {
       items: components['schemas']['UnreleasedItemDTO'][];
       pending: boolean;
     };
-    UnreleasedSearchItemDTO: {
-      artist: components['schemas']['UnreleasedArtistDTO'];
-      audio_links: components['schemas']['AudioLinkDTO'][];
-      best_version_title: string;
-      cover_url: null | string;
-      extras: components['schemas']['ExtrasDTO'];
-      genius_id: null | number;
-      genius_url: null | string;
-      has_media: null | boolean;
-      off_streaming: boolean;
-      open_host?: null | string;
-      open_url?: null | string;
-      quality: null | string;
-      quality_rank: number;
-      release_date: null | string;
-      title: string;
-      tracker_key: null | string;
-      versions?: components['schemas']['UnreleasedVersionDTO'][];
-    };
     UnreleasedSearchResponseDTO: {
-      items: components['schemas']['UnreleasedSearchItemDTO'][];
+      items: components['schemas']['UnreleasedItemDTO'][];
     };
     UnreleasedVersionDTO: {
       audio_links?: components['schemas']['AudioLinkDTO'][];

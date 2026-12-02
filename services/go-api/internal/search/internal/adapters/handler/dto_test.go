@@ -138,27 +138,30 @@ func TestSearchResultToDTO_FeaturedArtistsKeepTheKeysTheClientReads(t *testing.T
 }
 
 func fillEveryField(v reflect.Value) {
-	switch v.Kind() {
-	case reflect.String:
-		v.SetString("x")
-	case reflect.Int, reflect.Int64:
-		v.SetInt(1)
-	case reflect.Float64:
-		v.SetFloat(1)
-	case reflect.Bool:
-		v.SetBool(true)
-	case reflect.Pointer:
-		v.Set(reflect.New(v.Type().Elem()))
-		fillEveryField(v.Elem())
-	case reflect.Slice:
-		v.Set(reflect.MakeSlice(v.Type(), 1, 1))
-		if v.Type().Elem().Kind() != reflect.Struct {
-			fillEveryField(v.Index(0))
-		}
-	case reflect.Struct:
-		for i := range v.NumField() {
-			fillEveryField(v.Field(i))
-		}
+	fillers := map[reflect.Kind]func(){
+		reflect.String:  func() { v.SetString("x") },
+		reflect.Int:     func() { v.SetInt(1) },
+		reflect.Int64:   func() { v.SetInt(1) },
+		reflect.Float64: func() { v.SetFloat(1) },
+		reflect.Bool:    func() { v.SetBool(true) },
+		reflect.Pointer: func() {
+			v.Set(reflect.New(v.Type().Elem()))
+			fillEveryField(v.Elem())
+		},
+		reflect.Slice: func() {
+			v.Set(reflect.MakeSlice(v.Type(), 1, 1))
+			if v.Type().Elem().Kind() != reflect.Struct {
+				fillEveryField(v.Index(0))
+			}
+		},
+		reflect.Struct: func() {
+			for i := range v.NumField() {
+				fillEveryField(v.Field(i))
+			}
+		},
+	}
+	if fill, ok := fillers[v.Kind()]; ok {
+		fill()
 	}
 }
 

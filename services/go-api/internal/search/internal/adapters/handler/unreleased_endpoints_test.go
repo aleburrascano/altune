@@ -428,11 +428,11 @@ func TestHandleUnreleasedSearch_ReturnsHitsInStoreOrderWithTheirArtist(t *testin
 	if len(body.Items) != 2 || body.Items[0].Title != "Cancún?" || body.Items[1].Title != "Cancun Remix" {
 		t.Fatalf("items = %+v, want the store order", body.Items)
 	}
-	if got, want := body.Items[0].Artist, (handler.UnreleasedArtistDTO{Provider: "deezer", ExternalID: "42", Name: "Playboi Carti"}); got != want {
+	if got, want := body.Items[0].Artist, (&handler.UnreleasedArtistDTO{Provider: "deezer", ExternalID: "42", Name: "Playboi Carti"}); got == nil || *got != *want {
 		t.Errorf("artist = %+v, want %+v", got, want)
 	}
 	if body.Items[0].QualityRank != 5 || body.Items[0].AudioLinks == nil {
-		t.Errorf("item = %+v, want the artist endpoint's item shape", body.Items[0].UnreleasedItemDTO)
+		t.Errorf("item = %+v, want the artist endpoint's item shape", body.Items[0])
 	}
 	if got := store.Queries(); !reflect.DeepEqual(got, []string{"cancun"}) {
 		t.Errorf("store queries = %v, want [cancun]", got)

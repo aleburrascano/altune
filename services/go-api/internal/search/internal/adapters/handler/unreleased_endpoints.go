@@ -11,12 +11,10 @@ import (
 )
 
 func unreleasedSearchToDTO(hits []ports.UnreleasedHit) UnreleasedSearchResponseDTO {
-	items := make([]UnreleasedSearchItemDTO, len(hits))
+	items := make([]UnreleasedItemDTO, len(hits))
 	for i, hit := range hits {
-		items[i] = UnreleasedSearchItemDTO{
-			UnreleasedItemDTO: unreleasedSongToDTO(hit.Song),
-			Artist:            UnreleasedArtistDTO{Provider: hit.Artist.Provider.String(), ExternalID: domain.ProviderExternalID(hit.Artist.ExternalID), Name: hit.ArtistName},
-		}
+		items[i] = unreleasedSongToDTO(hit.Song)
+		items[i].Artist = &UnreleasedArtistDTO{Provider: hit.Artist.Provider.String(), ExternalID: domain.ProviderExternalID(hit.Artist.ExternalID), Name: hit.ArtistName}
 	}
 	return UnreleasedSearchResponseDTO{Items: items}
 }
@@ -36,10 +34,10 @@ func (h *DiscoveryHandler) handleUnreleasedSearch(w http.ResponseWriter, r *http
 	httpserver.WriteJSON(w, http.StatusOK, dto)
 }
 
-func searchOwnableItems(items []UnreleasedSearchItemDTO) []ownable {
+func searchOwnableItems(items []UnreleasedItemDTO) []ownable {
 	var out []ownable
 	for i := range items {
-		out = append(out, ownableSongItems(items[i].Artist.Name, &items[i].UnreleasedItemDTO)...)
+		out = append(out, ownableSongItems(items[i].Artist.Name, &items[i])...)
 	}
 	return out
 }

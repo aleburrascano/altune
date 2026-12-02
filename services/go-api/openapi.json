@@ -8796,6 +8796,9 @@
           "best_version_title"
         ],
         "properties": {
+          "artist": {
+            "$ref": "#/components/schemas/UnreleasedArtistDTO"
+          },
           "audio_links": {
             "items": {
               "$ref": "#/components/schemas/AudioLinkDTO"
@@ -8898,111 +8901,6 @@
         },
         "type": "object"
       },
-      "UnreleasedSearchItemDTO": {
-        "required": [
-          "genius_id",
-          "title",
-          "cover_url",
-          "genius_url",
-          "release_date",
-          "has_media",
-          "quality",
-          "quality_rank",
-          "tracker_key",
-          "off_streaming",
-          "audio_links",
-          "extras",
-          "best_version_title",
-          "artist"
-        ],
-        "properties": {
-          "artist": {
-            "$ref": "#/components/schemas/UnreleasedArtistDTO"
-          },
-          "audio_links": {
-            "items": {
-              "$ref": "#/components/schemas/AudioLinkDTO"
-            },
-            "type": "array"
-          },
-          "best_version_title": {
-            "type": "string"
-          },
-          "cover_url": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "extras": {
-            "$ref": "#/components/schemas/ExtrasDTO"
-          },
-          "genius_id": {
-            "type": [
-              "null",
-              "integer"
-            ]
-          },
-          "genius_url": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "has_media": {
-            "type": [
-              "null",
-              "boolean"
-            ]
-          },
-          "off_streaming": {
-            "type": "boolean"
-          },
-          "open_host": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "open_url": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "quality": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "quality_rank": {
-            "type": "integer"
-          },
-          "release_date": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "title": {
-            "type": "string"
-          },
-          "tracker_key": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "versions": {
-            "items": {
-              "$ref": "#/components/schemas/UnreleasedVersionDTO"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
       "UnreleasedSearchResponseDTO": {
         "required": [
           "items"
@@ -9010,7 +8908,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/UnreleasedSearchItemDTO"
+              "$ref": "#/components/schemas/UnreleasedItemDTO"
             },
             "type": "array"
           }

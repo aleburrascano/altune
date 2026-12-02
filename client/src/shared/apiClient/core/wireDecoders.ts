@@ -66,7 +66,7 @@ export function parseArray<T>(
   return asArray(value, at).map((item, i) => parseItem(item, `${at}[${i}]`));
 }
 
-export function conformsTo<Wire>(): <T extends Wire>(value: T) => T {
+export function conformsTo<Wire>(_schema?: Wire): <T extends Wire>(value: T) => T {
   return (value) => value;
 }
 

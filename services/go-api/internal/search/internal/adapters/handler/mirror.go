@@ -9,26 +9,38 @@ func mirror[Dst, Src any](src Src) Dst {
 }
 
 func copyValue(dst, src reflect.Value) {
-	switch src.Kind() {
-	case reflect.Struct:
+	kind := src.Kind()
+	if kind == reflect.Struct {
 		for i := range dst.NumField() {
 			copyValue(dst.Field(i), src.FieldByName(dst.Type().Field(i).Name))
 		}
-	case reflect.Slice:
-		if src.IsNil() {
-			return
-		}
-		dst.Set(reflect.MakeSlice(dst.Type(), src.Len(), src.Len()))
-		for i := range src.Len() {
-			copyValue(dst.Index(i), src.Index(i))
-		}
-	case reflect.Pointer:
-		if src.IsNil() {
-			return
-		}
-		dst.Set(reflect.New(dst.Type().Elem()))
-		copyValue(dst.Elem(), src.Elem())
-	default:
-		dst.Set(src.Convert(dst.Type()))
+		return
 	}
+	if kind == reflect.Slice {
+		copySlice(dst, src)
+		return
+	}
+	if kind == reflect.Pointer {
+		copyPointer(dst, src)
+		return
+	}
+	dst.Set(src.Convert(dst.Type()))
+}
+
+func copySlice(dst, src reflect.Value) {
+	if src.IsNil() {
+		return
+	}
+	dst.Set(reflect.MakeSlice(dst.Type(), src.Len(), src.Len()))
+	for i := range src.Len() {
+		copyValue(dst.Index(i), src.Index(i))
+	}
+}
+
+func copyPointer(dst, src reflect.Value) {
+	if src.IsNil() {
+		return
+	}
+	dst.Set(reflect.New(dst.Type().Elem()))
+	copyValue(dst.Elem(), src.Elem())
 }

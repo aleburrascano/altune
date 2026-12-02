@@ -122,10 +122,9 @@ type InteractionEvent struct {
 type EventPayload map[string]json.RawMessage
 
 type PayloadField struct {
-	key     string
-	raw     json.RawMessage
-	err     error
-	omitted bool
+	key string
+	raw json.RawMessage
+	err error
 }
 
 func Field[T any](key string, value T) PayloadField {
@@ -133,19 +132,9 @@ func Field[T any](key string, value T) PayloadField {
 	return PayloadField{key: key, raw: raw, err: err}
 }
 
-func FieldIf[T any](present bool, key string, value T) PayloadField {
-	if !present {
-		return PayloadField{key: key, omitted: true}
-	}
-	return Field(key, value)
-}
-
 func NewEventPayload(fields ...PayloadField) (EventPayload, error) {
 	payload := make(EventPayload, len(fields))
 	for _, f := range fields {
-		if f.omitted {
-			continue
-		}
 		if f.err != nil {
 			return nil, fmt.Errorf("encode event payload field %q: %w", f.key, f.err)
 		}

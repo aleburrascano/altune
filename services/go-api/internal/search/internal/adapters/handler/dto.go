@@ -360,13 +360,8 @@ type UnreleasedArtistDTO struct {
 	Name       string                    `json:"name"`
 }
 
-type UnreleasedSearchItemDTO struct {
-	UnreleasedItemDTO
-	Artist UnreleasedArtistDTO `json:"artist"`
-}
-
 type UnreleasedSearchResponseDTO struct {
-	Items []UnreleasedSearchItemDTO `json:"items"`
+	Items []UnreleasedItemDTO `json:"items"`
 }
 
 type UnreleasedItemDTO struct {
@@ -386,6 +381,7 @@ type UnreleasedItemDTO struct {
 	AudioLinks       []AudioLinkDTO         `json:"audio_links"`
 	Extras           ExtrasDTO              `json:"extras"`
 	BestVersionTitle string                 `json:"best_version_title"`
+	Artist           *UnreleasedArtistDTO   `json:"artist,omitempty"`
 
 	extras domain.Extras
 }
