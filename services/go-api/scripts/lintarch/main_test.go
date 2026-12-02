@@ -107,6 +107,23 @@ func TestOwnedListsTheTablesAModuleOwns(t *testing.T) {
 	}
 }
 
+func TestARenamedTableKeepsItsOwnerAndIsStillChecked(t *testing.T) {
+	dir := newTree(t)
+	writeFile(t, dir, "migrations/003.sql", "ALTER TABLE IF EXISTS public.plays RENAME TO scores;\nALTER TABLE scores RENAME COLUMN id TO score_id;\n")
+	writeFile(t, dir, "internal/feat/internal/adapters/persistence/score_repo.go", "package persistence\n\nconst q = \"INSERT INTO scores (score_id) VALUES (1)\"\n")
+
+	if _, out, _ := lint(t, "--owned", "feat", dir); out != "scores\ntracks\n" {
+		t.Fatalf("owned tables after the rename:\n%s", out)
+	}
+
+	writeFile(t, dir, "internal/other/s.go", "package other\n\nconst q = `UPDATE scores SET score_id = 2`\n")
+	code, out, _ := lint(t, dir)
+
+	if code != 1 || !strings.Contains(out, "other writes table scores, which module feat owns") {
+		t.Fatalf("exit = %d, want 1 naming the renamed table:\n%s", code, out)
+	}
+}
+
 func TestSummaryCountsPerModule(t *testing.T) {
 	dir := newTree(t)
 	writeFile(t, dir, "internal/other/s.go", "package other\n\nconst q = `UPDATE tracks SET x = 1`\n")
