@@ -54,13 +54,25 @@ strip_root() {
 
 comment_hint="Comments are banned; say it in a name, a type or a test."
 
+strict_lint() {
+  local module=$1 pkg=$2 with_tests=$3
+  shift 3
+  (cd "$module" && GOLANGCI_LINT_CACHE="$root/.cache/golangci-lint" golangci-lint run \
+    --config .golangci.strict.yml --new-from-rev=HEAD --tests="$with_tests" "$@" \
+    --allow-parallel-runners --show-stats=false --path-prefix "$module" "./$pkg/")
+}
+
 go_lint() {
-  local module=$1 pkg=$2 with_tests=false
+  local module=$1 pkg=$2 with_tests=false out rc=0
   case $rel in *_test.go) with_tests=true ;; esac
   command -v golangci-lint >/dev/null || missing golangci-lint "Install it with: bash scripts/ci/go-tools.sh" || return
-  (cd "$module" && GOLANGCI_LINT_CACHE="$root/.cache/golangci-lint" golangci-lint run \
-    --config .golangci.strict.yml --fast-only --new-from-rev=HEAD --tests=$with_tests \
-    --allow-parallel-runners --show-stats=false --path-prefix "$module" "./$pkg/") 2>&1 || return 1
+  out=$(strict_lint "$module" "$pkg" "$with_tests" 2>&1) || rc=$?
+  if grep -q '(typecheck)$' <<<"$out"; then
+    rc=0
+    out=$(strict_lint "$module" "$pkg" "$with_tests" --fast-only 2>&1) || rc=$?
+  fi
+  [ -z "$out" ] || printf '%s\n' "$out"
+  [ "$rc" = 0 ] || return 1
 }
 
 go_vet() {
@@ -108,7 +120,7 @@ case $rel in
     if ! go_tool_ignores "$rel" && module=$(nearest_dir_with go.mod) && needs_go; then
       pkg=$(dirname "${rel#"$module"/}")
       if [ -f "$module/.golangci.strict.yml" ]; then
-        start "golangci-lint (fast linters and format, lines changed since HEAD)" go_lint "$module" "$pkg"
+        start "golangci-lint (every strict linter, lines changed since HEAD)" go_lint "$module" "$pkg"
         case $rel in *_test.go) ;; "$go_api"/*) start "no new vague names" name_check ;; esac
       else
         start "go vet" go_vet "$module" "$pkg"
