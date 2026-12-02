@@ -13,7 +13,7 @@ import (
 )
 
 type AudioRefParts struct {
-	UserID string
+	UserID UserID
 	Artist string
 	Album  string
 	Title  string
@@ -50,7 +50,7 @@ func build(names AudioRefParts, tempPath string, segment func(string) string) st
 	if ext == "" {
 		ext = ".mp3"
 	}
-	return strings.Join([]string{names.UserID, artist, album, title + ext}, "/")
+	return strings.Join([]string{string(names.UserID), artist, album, title + ext}, "/")
 }
 
 func normalizePathComponent(s string) string {

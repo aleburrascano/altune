@@ -80,7 +80,7 @@ func TestWorkRecordings_CarriesEveryFactTheRerecordingSearchReads(t *testing.T) 
 
 	want := []download.WorkRecording{{
 		MBID: "classic", Title: "It’s Only Love (classic version)", Disambiguation: "2025 re-recording",
-		ArtistIDs: []string{"bryan-adams"}, Live: true,
+		ArtistIDs: []download.MBID{"bryan-adams"}, Live: true,
 	}}
 	if err != nil || !reflect.DeepEqual(got, want) || mb.asked != "original" {
 		t.Errorf("work %+v, err %v, asked %q; want %+v", got, err, mb.asked, want)
@@ -97,7 +97,7 @@ func TestRecordingDetail_CarriesEveryFactAndRelease(t *testing.T) {
 	got, found, err := downloadfromsearch.NewRecordings(mb).RecordingDetail(context.Background(), "classic")
 
 	want := download.RecordingDetail{
-		MBID: "classic", Title: "It’s Only Love (classic version)", ArtistIDs: []string{"bryan-adams"},
+		MBID: "classic", Title: "It’s Only Love (classic version)", ArtistIDs: []download.MBID{"bryan-adams"},
 		ISRCs: []string{"IETLH2500023"}, Duration: 194, FirstReleaseDate: "2025-04-25",
 		Releases: []download.RecordingRelease{{Title: "It’s Only Love", Date: "2025-04-25", Status: "Official"}},
 	}

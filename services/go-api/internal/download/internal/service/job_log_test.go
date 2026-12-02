@@ -45,7 +45,7 @@ func TestStatus_ARunningJobReportsTheTimeSinceItWasScheduled(t *testing.T) {
 		time.Sleep(3 * time.Second)
 
 		active := scheduler.Status(t.Context()).ActiveJobs
-		if len(active) != 1 || active[0].TrackID != track.String() || active[0].State != domain.JobRunning {
+		if len(active) != 1 || active[0].TrackID != domain.TrackID(track.String()) || active[0].State != domain.JobRunning {
 			t.Fatalf("ActiveJobs = %+v, want the running job of %s", active, track)
 		}
 		if got := active[0].ElapsedMs; got != 3000 {
@@ -70,7 +70,7 @@ func TestStatus_AFinishedJobReportsHowLongItRan(t *testing.T) {
 		synctest.Wait()
 
 		status := scheduler.Status(t.Context())
-		if len(status.Recent) != 1 || status.Recent[0].TrackID != track.String() || status.Recent[0].State != domain.JobSucceeded {
+		if len(status.Recent) != 1 || status.Recent[0].TrackID != domain.TrackID(track.String()) || status.Recent[0].State != domain.JobSucceeded {
 			t.Fatalf("Recent = %+v, want the succeeded job of %s", status.Recent, track)
 		}
 		if got := status.Recent[0].ElapsedMs; got != acquireTakes.Milliseconds() {

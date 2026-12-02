@@ -87,6 +87,45 @@ func TestHandleArtistUnreleased_ReturnsUnreleasedSongsWithTheAppShape(t *testing
 	}
 }
 
+func TestHandleArtistUnreleased_ItemsLeaveTheArtistKeyOut(t *testing.T) {
+	genius := &memory.GeniusSongCatalog{
+		ArtistID: 7, ArtistFound: true,
+		Songs: []domain.UnreleasedSong{{GeniusID: 2, Title: "Cancun", GeniusURL: "https://genius.com/c"}},
+	}
+	router := unreleasedRouter(t, genius, nil)
+
+	rec := discServe(t, router, http.MethodGet, "/discovery/artists/deezer/1/unreleased?name=Playboi+Carti", nil)
+
+	discAssertStatus(t, rec, http.StatusOK)
+	var body struct {
+		Items []map[string]json.RawMessage `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode %s: %v", rec.Body.Bytes(), err)
+	}
+	if len(body.Items) == 0 {
+		t.Fatalf("body = %s, want at least one item to check", rec.Body.Bytes())
+	}
+	for _, item := range body.Items {
+		if _, present := item["artist"]; present {
+			t.Errorf("item = %v, want no artist key: the artist is the one the request names", item)
+		}
+	}
+}
+
+func TestHandleUnreleasedSearch_EveryItemCarriesItsArtistKey(t *testing.T) {
+	store := &memory.UnreleasedStore{Hits: []ports.UnreleasedHit{
+		{Artist: ports.UnreleasedArtistKey{Provider: domain.ProviderDeezer, ExternalID: "42"}, ArtistName: "Playboi Carti", Song: domain.UnreleasedSong{GeniusID: 1, Title: "Cancun"}},
+	}}
+
+	rec := discServe(t, unreleasedSearchRouter(t, store), http.MethodGet, "/discovery/unreleased/search?q=cancun", nil)
+
+	discAssertStatus(t, rec, http.StatusOK)
+	if !strings.Contains(rec.Body.String(), `"artist":{"provider":"deezer","external_id":"42","name":"Playboi Carti"}`) {
+		t.Errorf("body = %s, want the item to carry its artist", rec.Body.String())
+	}
+}
+
 func TestHandleArtistUnreleased_UpstreamFailureIsAnError(t *testing.T) {
 	router := unreleasedRouter(t, &memory.GeniusSongCatalog{ArtistFound: true, Err: errors.New("genius unavailable")}, nil)
 
@@ -428,7 +467,7 @@ func TestHandleUnreleasedSearch_ReturnsHitsInStoreOrderWithTheirArtist(t *testin
 	if len(body.Items) != 2 || body.Items[0].Title != "Cancún?" || body.Items[1].Title != "Cancun Remix" {
 		t.Fatalf("items = %+v, want the store order", body.Items)
 	}
-	if got, want := body.Items[0].Artist, (&handler.UnreleasedArtistDTO{Provider: "deezer", ExternalID: "42", Name: "Playboi Carti"}); got == nil || *got != *want {
+	if got, want := body.Items[0].Artist, (handler.UnreleasedArtistDTO{Provider: "deezer", ExternalID: "42", Name: "Playboi Carti"}); got != want {
 		t.Errorf("artist = %+v, want %+v", got, want)
 	}
 	if body.Items[0].QualityRank != 5 || body.Items[0].AudioLinks == nil {

@@ -1,27 +1,30 @@
+import type { WireComponents } from '@shared/apiClient';
 import type { TrackId, WireTrackStatus } from '@shared/catalog';
 import type { EventCache } from '@shared/events/core/eventCache';
 import type { ServerEvent } from '@shared/events/core/sseFrames';
 
-export const SERVER_EVENT_TYPES = [
-  'resync',
-  'track_added_to_library',
-  'track_deleted',
-  'track_acquisition_started',
-  'track_acquisition_progress',
-  'track_acquisition_completed',
-  'track_acquisition_failed',
-  'track_replace_failed',
-  'track_added_to_playlist',
-  'tracks_added_to_playlist',
-  'track_removed_from_playlist',
-  'tracks_removed_from_playlist',
-  'playlist_created',
-  'playlist_deleted',
-  'playlist_renamed',
-  'playlist_reordered',
-] as const;
+export type ServerEventType = WireComponents['schemas']['StreamFrame']['event'];
 
-export type ServerEventType = (typeof SERVER_EVENT_TYPES)[number];
+const PUBLISHED: Record<ServerEventType, true> = {
+  resync: true,
+  track_added_to_library: true,
+  track_deleted: true,
+  track_acquisition_started: true,
+  track_acquisition_progress: true,
+  track_acquisition_completed: true,
+  track_acquisition_failed: true,
+  track_replace_failed: true,
+  track_added_to_playlist: true,
+  tracks_added_to_playlist: true,
+  track_removed_from_playlist: true,
+  tracks_removed_from_playlist: true,
+  playlist_created: true,
+  playlist_deleted: true,
+  playlist_renamed: true,
+  playlist_reordered: true,
+};
+
+export const SERVER_EVENT_TYPES = Object.keys(PUBLISHED) as readonly ServerEventType[];
 
 const KNOWN = new Set<string>(SERVER_EVENT_TYPES);
 

@@ -38,7 +38,7 @@ func pinnedTo(title, videoID string) domain.FindRequest {
 	return domain.FindRequest{
 		Title:    title,
 		Artist:   "slayr",
-		Identity: domain.ResolvedRecording{Duration: 151, Sources: []domain.ProviderRef{{Provider: "youtube", ExternalID: videoID}}},
+		Identity: domain.ResolvedRecording{Duration: 151, Sources: []domain.ProviderRef{{Provider: "youtube", ExternalID: domain.ExternalID(videoID)}}},
 	}
 }
 
@@ -143,7 +143,7 @@ func TestFind_RejectsAVideoIDThatIsNotAWatchID(t *testing.T) {
 			got, err := src.Find(context.Background(), domain.FindRequest{
 				Title: "Song",
 				Identity: domain.ResolvedRecording{
-					Sources: []domain.ProviderRef{{Provider: "youtube", ExternalID: videoID}},
+					Sources: []domain.ProviderRef{{Provider: "youtube", ExternalID: domain.ExternalID(videoID)}},
 				},
 			})
 			if err != nil {
@@ -223,7 +223,7 @@ func TestFind_TheCatalogLinkIsThePinnedVideo(t *testing.T) {
 }
 
 func resolverVideoOnly(videoID string) domain.ResolvedRecording {
-	return domain.ResolvedRecording{Sources: []domain.ProviderRef{{Provider: "youtube", ExternalID: videoID}}}
+	return domain.ResolvedRecording{Sources: []domain.ProviderRef{{Provider: "youtube", ExternalID: domain.ExternalID(videoID)}}}
 }
 
 func findURLs(t *testing.T, req domain.FindRequest) []string {
@@ -314,7 +314,7 @@ func TestFind_TheObservedTypeIsTheKind(t *testing.T) {
 		return domain.FindRequest{Title: "t", Identity: resolverVideoOnly(videoID)}
 	}
 	catalogPinned := func(videoID string) domain.FindRequest {
-		return domain.FindRequest{Title: "t", CatalogSources: []domain.CatalogSource{{Provider: "youtube", ExternalID: videoID}}}
+		return domain.FindRequest{Title: "t", CatalogSources: []domain.CatalogSource{{Provider: "youtube", ExternalID: domain.ExternalID(videoID)}}}
 	}
 	tests := []struct {
 		name         string

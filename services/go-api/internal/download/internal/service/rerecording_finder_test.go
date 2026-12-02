@@ -27,16 +27,16 @@ type stubRerecordingLookup struct {
 	detailCalls int
 }
 
-func (s *stubRerecordingLookup) WorkRecordings(context.Context, string) ([]domain.WorkRecording, error) {
+func (s *stubRerecordingLookup) WorkRecordings(context.Context, domain.MBID) ([]domain.WorkRecording, error) {
 	return s.work, s.workErr
 }
 
-func (s *stubRerecordingLookup) RecordingDetail(_ context.Context, mbid string) (domain.RecordingDetail, bool, error) {
+func (s *stubRerecordingLookup) RecordingDetail(_ context.Context, mbid domain.MBID) (domain.RecordingDetail, bool, error) {
 	s.detailCalls++
-	if err := s.detailErr[mbid]; err != nil {
+	if err := s.detailErr[string(mbid)]; err != nil {
 		return domain.RecordingDetail{}, false, err
 	}
-	detail, ok := s.details[mbid]
+	detail, ok := s.details[string(mbid)]
 	return detail, ok, nil
 }
 
@@ -46,32 +46,32 @@ func official(title, date string) []domain.RecordingRelease {
 
 func itsOnlyLoveOriginal() domain.RecordingDetail {
 	return domain.RecordingDetail{
-		MBID: itsOnlyLove, Title: "It’s Only Love", ArtistIDs: []string{bryanAdams},
+		MBID: itsOnlyLove, Title: "It’s Only Love", ArtistIDs: []domain.MBID{bryanAdams},
 		Duration: 195, FirstReleaseDate: "1984-10-29", Releases: official("Reckless", "1984-10-29"),
 	}
 }
 
 func itsOnlyLoveWork() *stubRerecordingLookup {
 	work := []domain.WorkRecording{
-		{MBID: itsOnlyLove, Title: "It’s Only Love", ArtistIDs: []string{bryanAdams}},
-		{MBID: "e5cdd7d1-727a-4a5d-9318-11a1cb8e19dc", Title: "It’s Only Love (classic version)", ArtistIDs: []string{bryanAdams}},
-		{MBID: "b9eec01c-7c0b-48c2-ba44-f0b9952e6599", Title: "It’s Only Love (live at The Royal Albert Hall 2024)", ArtistIDs: []string{bryanAdams}},
-		{MBID: "8d393956-4a15-4bf8-982b-d4e0aea20550", Title: "It’s Only Love", ArtistIDs: []string{bryanAdams}, Live: true},
-		{MBID: "5d216325", Title: "It's Only Love", ArtistIDs: []string{bryanAdams}},
-		{MBID: "9857887e-aa9a-47b0-868a-0f51049cdaed", Title: "It’s Only Love (classic version)", ArtistIDs: []string{bryanAdams}},
-		{MBID: itsOnlyLoveClassi, Title: "It’s Only Love (classic version)", ArtistIDs: []string{bryanAdams}},
+		{MBID: itsOnlyLove, Title: "It’s Only Love", ArtistIDs: []domain.MBID{bryanAdams}},
+		{MBID: "e5cdd7d1-727a-4a5d-9318-11a1cb8e19dc", Title: "It’s Only Love (classic version)", ArtistIDs: []domain.MBID{bryanAdams}},
+		{MBID: "b9eec01c-7c0b-48c2-ba44-f0b9952e6599", Title: "It’s Only Love (live at The Royal Albert Hall 2024)", ArtistIDs: []domain.MBID{bryanAdams}},
+		{MBID: "8d393956-4a15-4bf8-982b-d4e0aea20550", Title: "It’s Only Love", ArtistIDs: []domain.MBID{bryanAdams}, Live: true},
+		{MBID: "5d216325", Title: "It's Only Love", ArtistIDs: []domain.MBID{bryanAdams}},
+		{MBID: "9857887e-aa9a-47b0-868a-0f51049cdaed", Title: "It’s Only Love (classic version)", ArtistIDs: []domain.MBID{bryanAdams}},
+		{MBID: itsOnlyLoveClassi, Title: "It’s Only Love (classic version)", ArtistIDs: []domain.MBID{bryanAdams}},
 	}
 	details := map[string]domain.RecordingDetail{itsOnlyLove: itsOnlyLoveOriginal()}
 	details["e5cdd7d1-727a-4a5d-9318-11a1cb8e19dc"] = domain.RecordingDetail{
-		MBID: "e5cdd7d1-727a-4a5d-9318-11a1cb8e19dc", Title: "It’s Only Love (classic version)", ArtistIDs: []string{bryanAdams},
+		MBID: "e5cdd7d1-727a-4a5d-9318-11a1cb8e19dc", Title: "It’s Only Love (classic version)", ArtistIDs: []domain.MBID{bryanAdams},
 		FirstReleaseDate: "2025-05-09", Releases: official("Bryan Adams: Classic", "2025-05-09"),
 	}
 	details["9857887e-aa9a-47b0-868a-0f51049cdaed"] = domain.RecordingDetail{
-		MBID: "9857887e-aa9a-47b0-868a-0f51049cdaed", Title: "It’s Only Love (classic version)", ArtistIDs: []string{bryanAdams},
+		MBID: "9857887e-aa9a-47b0-868a-0f51049cdaed", Title: "It’s Only Love (classic version)", ArtistIDs: []domain.MBID{bryanAdams},
 		FirstReleaseDate: "2025-05-09", Releases: official("Classic", "2025-05-09"),
 	}
 	details[itsOnlyLoveClassi] = domain.RecordingDetail{
-		MBID: itsOnlyLoveClassi, Title: "It’s Only Love (classic version)", ArtistIDs: []string{bryanAdams},
+		MBID: itsOnlyLoveClassi, Title: "It’s Only Love (classic version)", ArtistIDs: []domain.MBID{bryanAdams},
 		ISRCs: []string{"IETLH2500023"}, Duration: 194, FirstReleaseDate: "2025-04-25", Releases: official("It’s Only Love", "2025-04-25"),
 	}
 	return &stubRerecordingLookup{work: work, details: details}
@@ -109,14 +109,14 @@ func TestFindRerecording_BryanAdamsItsOnlyLoveTakesTheClassicVersionWithAnISRC(t
 func onlyRecording(rec domain.WorkRecording, detail domain.RecordingDetail) *stubRerecordingLookup {
 	return &stubRerecordingLookup{
 		work:    []domain.WorkRecording{rec},
-		details: map[string]domain.RecordingDetail{itsOnlyLove: itsOnlyLoveOriginal(), rec.MBID: detail},
+		details: map[string]domain.RecordingDetail{itsOnlyLove: itsOnlyLoveOriginal(), string(rec.MBID): detail},
 	}
 }
 
 func laterClassic(mbid, title, disambiguation string, artist string) (domain.WorkRecording, domain.RecordingDetail) {
-	rec := domain.WorkRecording{MBID: mbid, Title: title, Disambiguation: disambiguation, ArtistIDs: []string{artist}}
+	rec := domain.WorkRecording{MBID: domain.MBID(mbid), Title: title, Disambiguation: disambiguation, ArtistIDs: []domain.MBID{domain.MBID(artist)}}
 	detail := domain.RecordingDetail{
-		MBID: mbid, Title: title, ArtistIDs: []string{artist}, ISRCs: []string{"IETLH2500099"},
+		MBID: domain.MBID(mbid), Title: title, ArtistIDs: []domain.MBID{domain.MBID(artist)}, ISRCs: []string{"IETLH2500099"},
 		FirstReleaseDate: "2025-04-25", Releases: official("Classic", "2025-04-25"),
 	}
 	return rec, detail
@@ -236,7 +236,7 @@ func TestFindRerecording_LooksUpAtMostFiveCandidatesBesideTheOriginal(t *testing
 		rec, detail := laterClassic(fmt.Sprintf("classic-%d", i), "It’s Only Love (classic version)", "", bryanAdams)
 		detail.Releases = nil
 		authority.work = append(authority.work, rec)
-		authority.details[rec.MBID] = detail
+		authority.details[string(rec.MBID)] = detail
 	}
 
 	findRerecording(t, authority)
@@ -281,10 +281,10 @@ func TestFindRerecording_NoneWhenTheLabelledRecordingCameOutTheSameDayAsTheOrigi
 func TestFindRerecording_FollowsTheLeadArtistOfTheCreditNotItsOtherNames(t *testing.T) {
 	const tinaTurner = "00000000-0000-0000-0000-0000000000bb"
 	duet, duetDetail := laterClassic("duet", "It’s Only Love (classic version)", "", bryanAdams)
-	duet.ArtistIDs = []string{bryanAdams, tinaTurner}
+	duet.ArtistIDs = []domain.MBID{bryanAdams, tinaTurner}
 	duetDetail.ArtistIDs = duet.ArtistIDs
 	featuring, featuringDetail := laterClassic("featuring", "It’s Only Love (classic version)", "", tinaTurner)
-	featuring.ArtistIDs = []string{tinaTurner, bryanAdams}
+	featuring.ArtistIDs = []domain.MBID{tinaTurner, bryanAdams}
 	featuringDetail.ArtistIDs = featuring.ArtistIDs
 
 	t.Run("Bryan Adams & Tina Turner counts", func(t *testing.T) {

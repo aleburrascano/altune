@@ -141,7 +141,7 @@ func TestSearchRecordings_KeysSourcesByAcquisitionsProviderConstants(t *testing.
 		downloadtest.ProviderSoundCloud: "999",
 	} {
 		got, ok := identity.SourceFor(key)
-		if !ok || got.ExternalID != wantID {
+		if !ok || got.ExternalID != download.ExternalID(wantID) {
 			t.Errorf("SourceFor(%q) = %+v, %v; want ExternalID %q", key, got, ok, wantID)
 		}
 	}

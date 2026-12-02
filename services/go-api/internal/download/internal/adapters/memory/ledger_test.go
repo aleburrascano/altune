@@ -93,7 +93,7 @@ func TestLedger_ACallerCannotChangeTheLedgerThroughWhatItReadOrSeeded(t *testing
 }
 
 func everyOptional(track *memory.LedgerTrack) []any {
-	catalogSeconds, storedSeconds, mbid, explicit := 200.0, 201.0, "mbid", true
+	catalogSeconds, storedSeconds, mbid, explicit := 200.0, 201.0, domain.MBID("mbid"), true
 	isrc, year, number, albumArtist, genre, ref, url := "ISRC", 2020, 3, "The Weeknd", "pop", servingRef, "https://youtu.be/a"
 	track.CatalogDurationSeconds, track.StoredDurationSeconds, track.CatalogMBID, track.CatalogExplicit = &catalogSeconds, &storedSeconds, &mbid, &explicit
 	track.ISRC, track.Year, track.TrackNumber, track.AlbumArtist = &isrc, &year, &number, &albumArtist

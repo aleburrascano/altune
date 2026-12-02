@@ -20,7 +20,7 @@ func RejectionRepoContract(t *testing.T, newRepo func(t *testing.T) RejectionRep
 	anHourAgo := func() time.Time { return time.Now().Add(-time.Hour) }
 	basis := domain.RejectionBasis{ExpectedSeconds: 204, ReferenceMBID: "11111111-2222-3333-4444-555555555555"}
 	record := func(trackID ids.TrackId, key string, b domain.RejectionBasis) domain.CandidateRejectionRecord {
-		return domain.CandidateRejectionRecord{TrackID: trackID.String(), SourceKey: key, Reason: "duration", Detail: "off", Basis: b}
+		return domain.CandidateRejectionRecord{TrackID: domain.TrackID(trackID.String()), SourceKey: key, Reason: "duration", Detail: "off", Basis: b}
 	}
 	active := func(t *testing.T, repo RejectionRepoUnderTest, trackID ids.TrackId, since time.Time) []domain.PriorRejection {
 		t.Helper()

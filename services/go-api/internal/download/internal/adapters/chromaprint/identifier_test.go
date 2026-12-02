@@ -438,7 +438,7 @@ func TestIdentify_TheMatchIsTheTopResult(t *testing.T) {
 
 	top := match.Results[0]
 	if top.ID != "ac-first" || match.AcoustID != top.ID || match.Score != top.Score ||
-		!reflect.DeepEqual(match.MBIDs, []string{"mb-first"}) {
+		!reflect.DeepEqual(match.MBIDs, []domain.MBID{"mb-first"}) {
 		t.Errorf("match = %+v, want it derived from Results[0] = %+v", match, top)
 	}
 }

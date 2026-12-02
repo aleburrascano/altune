@@ -1,7 +1,7 @@
 package domain
 
 type RecordingFacts struct {
-	MBID           string
+	MBID           MBID
 	Title          string
 	Disambiguation string
 	Artists        []string
@@ -10,19 +10,19 @@ type RecordingFacts struct {
 }
 
 type ISRCRecording struct {
-	MBID     string
+	MBID     MBID
 	Duration float64
 }
 
 type RerecordingQuery struct {
-	OriginalMBID string
+	OriginalMBID MBID
 }
 
 type WorkRecording struct {
-	MBID           string
+	MBID           MBID
 	Title          string
 	Disambiguation string
-	ArtistIDs      []string
+	ArtistIDs      []MBID
 	Live           bool
 }
 
@@ -33,9 +33,9 @@ type RecordingRelease struct {
 }
 
 type RecordingDetail struct {
-	MBID             string
+	MBID             MBID
 	Title            string
-	ArtistIDs        []string
+	ArtistIDs        []MBID
 	ISRCs            []string
 	Duration         float64
 	FirstReleaseDate string

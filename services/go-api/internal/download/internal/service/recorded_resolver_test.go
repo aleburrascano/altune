@@ -30,7 +30,7 @@ func TestNewRecorded_ResolvesFromTheRecordedSearchAndISRCAnswers(t *testing.T) {
 
 	identity, err := service.NewRecordedResolver(hits, isrc, nil).Resolve(context.Background(), drinkingQuery)
 
-	if err != nil || identity.MBID != "album-version" || !slices.Equal(identity.MBIDs, []string{"album-version"}) {
+	if err != nil || identity.MBID != "album-version" || !slices.Equal(identity.MBIDs, []domain.MBID{"album-version"}) {
 		t.Errorf("identity %+v, err %v; want the recorded ISRC recording to anchor the recorded search hit", identity, err)
 	}
 	if hits[0].RecordingMBID != "remix-mbid" || isrc[0].MBID != "album-version" {

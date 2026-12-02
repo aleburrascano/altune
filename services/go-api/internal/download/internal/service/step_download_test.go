@@ -852,7 +852,7 @@ func TestDownloadStep_DecodeCancelled_RecordsNoLastingRejection(t *testing.T) {
 	if err == nil || !errors.Is(err, context.Canceled) {
 		t.Fatalf("Execute error = %v, want one wrapping context.Canceled", err)
 	}
-	if recs := service.LastingRejections(ac.Rejections, ac.Track.ID, rejectionBasisOf(ac)); len(recs) != 0 {
+	if recs := service.LastingRejections(ac.Rejections, domain.TrackID(ac.Track.ID), rejectionBasisOf(ac)); len(recs) != 0 {
 		t.Errorf("lasting rejection records = %+v, want none for a cancelled decode", recs)
 	}
 }
@@ -871,7 +871,7 @@ func TestDownloadStep_DecodeFailureWithLiveContext_RecordsUndecodable(t *testing
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err == nil {
 		t.Fatal("expected an error when the only candidate is undecodable")
 	}
-	recs := service.LastingRejections(ac.Rejections, ac.Track.ID, rejectionBasisOf(ac))
+	recs := service.LastingRejections(ac.Rejections, domain.TrackID(ac.Track.ID), rejectionBasisOf(ac))
 	if len(recs) != 1 || recs[0].Reason != string(service.RejectUndecodable) {
 		t.Errorf("lasting rejection records = %+v, want one undecodable", recs)
 	}
@@ -1049,7 +1049,7 @@ func TestCandidateLogs_StampTrackIDAndSource(t *testing.T) {
 			msg:  "acquisition.identify_uncorroborated",
 			run: func(ctx context.Context, t *testing.T) {
 				runDownloadForLog(ctx, t, identityCtx(),
-					withTestIdentifier(&stubIdentifier{match: domain.RecordingMatch{MBIDs: []string{"mb-other"}}}))
+					withTestIdentifier(&stubIdentifier{match: domain.RecordingMatch{MBIDs: []domain.MBID{"mb-other"}}}))
 			},
 		},
 		{
@@ -1112,7 +1112,7 @@ func (s *stubIdentifier) Identify(context.Context, string, float64) (domain.Reco
 func downloadContext(mbid string) *service.AcquisitionContext {
 	return &service.AcquisitionContext{
 		Track:    service.TrackRef{Title: "Sunglasses at Night", Artist: "Corey Hart"},
-		Identity: domain.ResolvedRecording{MBID: mbid},
+		Identity: domain.ResolvedRecording{MBID: domain.MBID(mbid)},
 		Ranked: []domain.AudioCandidate{
 			downloadtest.Candidate("https://youtube.com/watch?v=first000000"),
 			downloadtest.Candidate("https://youtube.com/watch?v=second00000"),
@@ -1122,14 +1122,14 @@ func downloadContext(mbid string) *service.AcquisitionContext {
 
 func referenceMatch() domain.RecordingMatch {
 	return domain.RecordingMatch{
-		AcoustID: "ac-master", MBIDs: []string{"mb-master"}, Score: 0.98,
+		AcoustID: "ac-master", MBIDs: []domain.MBID{"mb-master"}, Score: 0.98,
 		Results: linkedResults(domain.LinkedRecording{MBID: "mb-master", Title: "Sunglasses at Night", Artists: []string{"Corey Hart"}}),
 	}
 }
 
 func differentSongMatch() domain.RecordingMatch {
 	return domain.RecordingMatch{
-		AcoustID: "ac-other", MBIDs: []string{"mb-other"}, Score: 0.98,
+		AcoustID: "ac-other", MBIDs: []domain.MBID{"mb-other"}, Score: 0.98,
 		Results: linkedResults(domain.LinkedRecording{MBID: "mb-other", Title: "Take On Me", Artists: []string{"a-ha"}}),
 	}
 }
@@ -1174,7 +1174,7 @@ func TestDownloadStep_AcceptsAudioFingerprintedAsTheReferenceRecording(t *testin
 
 func TestDownloadStep_NeverRejectsAudioTheFingerprintCannotLink(t *testing.T) {
 	identifier := &stubIdentifier{
-		match: domain.RecordingMatch{AcoustID: "ac-unrelated", MBIDs: []string{"mb-unrelated"}},
+		match: domain.RecordingMatch{AcoustID: "ac-unrelated", MBIDs: []domain.MBID{"mb-unrelated"}},
 	}
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestIdentifier(identifier))
 	ac := downloadContext("mb-master")
@@ -1278,11 +1278,11 @@ func linkedResults(recordings ...domain.LinkedRecording) []domain.AcoustIDResult
 
 func TestDownloadStep_WidthOne_LiveOnlyLinksRejectedThenCleanCandidateVerified(t *testing.T) {
 	live := domain.RecordingMatch{
-		AcoustID: "ac-live", MBIDs: []string{"mb-live"}, Score: 0.97,
+		AcoustID: "ac-live", MBIDs: []domain.MBID{"mb-live"}, Score: 0.97,
 		Results: linkedResults(domain.LinkedRecording{MBID: "mb-live", Title: "Nessun dorma (live)"}),
 	}
 	clean := domain.RecordingMatch{
-		AcoustID: "ac-studio", MBIDs: []string{"mb-studio"}, Score: 0.98,
+		AcoustID: "ac-studio", MBIDs: []domain.MBID{"mb-studio"}, Score: 0.98,
 		Results: linkedResults(domain.LinkedRecording{MBID: "mb-studio", Title: "Nessun dorma"}),
 	}
 	identifier := &sequenceIdentifier{matches: []domain.RecordingMatch{live, clean}}
@@ -1308,7 +1308,7 @@ func TestDownloadStep_WidthOne_LiveOnlyLinksRejectedThenCleanCandidateVerified(t
 
 func TestDownloadStep_LinksToAnotherSongAreRejected(t *testing.T) {
 	match := domain.RecordingMatch{
-		AcoustID: "ac-x", MBIDs: []string{"mb-x"}, Score: 0.9,
+		AcoustID: "ac-x", MBIDs: []domain.MBID{"mb-x"}, Score: 0.9,
 		Results: linkedResults(domain.LinkedRecording{MBID: "mb-x", Title: "Something Else Entirely"}),
 	}
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestIdentifier(&stubIdentifier{match: match}))
@@ -1328,7 +1328,7 @@ func TestDownloadStep_LinksToAnotherSongAreRejected(t *testing.T) {
 func TestDownloadStep_LogsAudioVerdictForEveryDecision(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 	match := domain.RecordingMatch{
-		AcoustID: "ac-a", MBIDs: []string{"mb-master"}, Score: 0.97,
+		AcoustID: "ac-a", MBIDs: []domain.MBID{"mb-master"}, Score: 0.97,
 		Results: linkedResults(domain.LinkedRecording{MBID: "mb-master", Title: "Sunglasses at Night"}),
 	}
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestIdentifier(&stubIdentifier{match: match}))
@@ -1387,8 +1387,8 @@ func (d *durationRecordingIdentifier) Identify(_ context.Context, _ string, hint
 
 func previewMatch(mbid, title string) domain.RecordingMatch {
 	return domain.RecordingMatch{
-		AcoustID: "ac-" + mbid, MBIDs: []string{mbid}, Score: 0.98,
-		Results: linkedResults(domain.LinkedRecording{MBID: mbid, Title: title}),
+		AcoustID: domain.AcoustID("ac-" + mbid), MBIDs: []domain.MBID{domain.MBID(mbid)}, Score: 0.98,
+		Results: linkedResults(domain.LinkedRecording{MBID: domain.MBID(mbid), Title: title}),
 	}
 }
 
@@ -1790,7 +1790,7 @@ func (i *urlIdentifier) Identify(_ context.Context, path string, _ float64) (dom
 
 func hardMatch() domain.RecordingMatch {
 	return domain.RecordingMatch{
-		AcoustID: "ac-a", MBIDs: []string{"mb-master"}, Score: 0.97,
+		AcoustID: "ac-a", MBIDs: []domain.MBID{"mb-master"}, Score: 0.97,
 		Results: linkedResults(domain.LinkedRecording{MBID: "mb-master", Title: "Sunglasses at Night"}),
 	}
 }
@@ -2278,23 +2278,25 @@ type stubVersionLookup struct {
 	calls []string
 }
 
-func (s *stubVersionLookup) RecordingByMBID(_ context.Context, mbid string) (domain.RecordingFacts, bool, error) {
+func (s *stubVersionLookup) RecordingByMBID(_ context.Context, mbid domain.MBID) (domain.RecordingFacts, bool, error) {
 	s.mu.Lock()
-	s.calls = append(s.calls, mbid)
+	s.calls = append(s.calls, string(mbid))
 	s.mu.Unlock()
 	if s.err != nil {
 		return domain.RecordingFacts{}, false, s.err
 	}
-	facts, found := s.facts[mbid]
+	facts, found := s.facts[string(mbid)]
 	return facts, found, nil
 }
 
 func plainTitledLinks(mbids ...string) domain.RecordingMatch {
 	recordings := make([]domain.LinkedRecording, 0, len(mbids))
-	for _, mbid := range mbids {
-		recordings = append(recordings, domain.LinkedRecording{MBID: mbid, Title: "Sunglasses at Night", Artists: []string{"Corey Hart"}})
+	linked := make([]domain.MBID, len(mbids))
+	for i, mbid := range mbids {
+		linked[i] = domain.MBID(mbid)
+		recordings = append(recordings, domain.LinkedRecording{MBID: linked[i], Title: "Sunglasses at Night", Artists: []string{"Corey Hart"}})
 	}
-	return domain.RecordingMatch{AcoustID: "ac-linked", MBIDs: mbids, Score: 0.97, Results: linkedResults(recordings...)}
+	return domain.RecordingMatch{AcoustID: "ac-linked", MBIDs: linked, Score: 0.97, Results: linkedResults(recordings...)}
 }
 
 func TestDownloadStep_SoftNeedsTheSameVersionLabels(t *testing.T) {
@@ -2302,7 +2304,7 @@ func TestDownloadStep_SoftNeedsTheSameVersionLabels(t *testing.T) {
 	acoustic := domain.RecordingFacts{MBID: "mb-linked", Title: "Sunglasses at Night", Disambiguation: "acoustic"}
 	remastered := domain.RecordingFacts{MBID: "mb-linked", Title: "Sunglasses at Night", Disambiguation: "remastered"}
 	factsLookup := func(facts domain.RecordingFacts) *stubVersionLookup {
-		return &stubVersionLookup{facts: map[string]domain.RecordingFacts{facts.MBID: facts}}
+		return &stubVersionLookup{facts: map[string]domain.RecordingFacts{string(facts.MBID): facts}}
 	}
 	tests := []struct {
 		name         string
@@ -2403,7 +2405,7 @@ func fourLinksOneOfThemAnotherTitle() domain.RecordingMatch {
 
 func TestDownloadStep_WidthOne_VersionLookupsAreCappedAndCachedPerJob(t *testing.T) {
 	acoustic := func(mbid string) domain.RecordingFacts {
-		return domain.RecordingFacts{MBID: mbid, Title: "Sunglasses at Night", Disambiguation: "acoustic"}
+		return domain.RecordingFacts{MBID: domain.MBID(mbid), Title: "Sunglasses at Night", Disambiguation: "acoustic"}
 	}
 	lookup := &stubVersionLookup{facts: map[string]domain.RecordingFacts{
 		"mb-1": acoustic("mb-1"), "mb-2": acoustic("mb-2"), "mb-3": acoustic("mb-3"), "mb-4": acoustic("mb-4"),
@@ -2436,7 +2438,7 @@ func versionLookupsFor(t *testing.T, match domain.RecordingMatch, otherTitled ..
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true},
 		withTestIdentifier(&stubIdentifier{match: match}), withTestLookup(lookup), service.WithVerifyWidth(1))
 	ac := downloadContext("mb-master")
-	ac.Identity.MBIDs = []string{"mb-merged"}
+	ac.Identity.MBIDs = []domain.MBID{"mb-merged"}
 	ac.Ranked = ac.Ranked[:1]
 	t.Cleanup(func() { _ = os.RemoveAll(filepath.Dir(ac.TempPath)) })
 
@@ -2804,7 +2806,7 @@ type gatedVersionLookup struct {
 	calls   atomic.Int32
 }
 
-func (g *gatedVersionLookup) RecordingByMBID(ctx context.Context, mbid string) (domain.RecordingFacts, bool, error) {
+func (g *gatedVersionLookup) RecordingByMBID(ctx context.Context, mbid domain.MBID) (domain.RecordingFacts, bool, error) {
 	if g.calls.Add(1) == 1 {
 		close(g.started)
 	}
@@ -2860,7 +2862,7 @@ func TestDownloadStep_ALookupSharedWithACancelledJobStillAnswersTheOtherJob(t *t
 
 type panickingVersionLookup struct{}
 
-func (panickingVersionLookup) RecordingByMBID(context.Context, string) (domain.RecordingFacts, bool, error) {
+func (panickingVersionLookup) RecordingByMBID(context.Context, domain.MBID) (domain.RecordingFacts, bool, error) {
 	panic("lookup exploded")
 }
 

@@ -21,7 +21,7 @@ type AcquisitionEvidence struct {
 	SourceKind           SourceKind
 	PipelineGeneration   int
 	Grade                Grade
-	SourceFormatID       string
+	SourceFormatID       SourceFormatID
 	SourceKbps           int
 }
 
@@ -29,7 +29,7 @@ type InPlaceEvidence struct {
 	Grade             Grade
 	SourceKind        SourceKind
 	InPlaceGeneration int
-	SourceFormatID    string
+	SourceFormatID    SourceFormatID
 	SourceKbps        int
 }
 

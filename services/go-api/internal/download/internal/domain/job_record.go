@@ -3,7 +3,7 @@ package domain
 import "time"
 
 type JobRecord struct {
-	TrackID        string
+	TrackID        TrackID
 	Title          string
 	Artist         string
 	Album          string

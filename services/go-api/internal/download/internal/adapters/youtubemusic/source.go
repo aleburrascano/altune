@@ -56,11 +56,11 @@ func (s *Source) Find(ctx context.Context, req domain.FindRequest) ([]domain.Aud
 func pinnedVideoID(req domain.FindRequest) (videoID string, fromCatalogPin bool) {
 	for _, pin := range req.CatalogSources {
 		if pin.Provider == string(identityKey) && pin.ExternalID != "" {
-			return pin.ExternalID, true
+			return string(pin.ExternalID), true
 		}
 	}
 	resolved, _ := req.Identity.SourceFor(identityKey)
-	return resolved.ExternalID, false
+	return string(resolved.ExternalID), false
 }
 
 func (s *Source) pinnedCandidate(ctx context.Context, videoID string, fromCatalogPin bool) domain.AudioCandidate {

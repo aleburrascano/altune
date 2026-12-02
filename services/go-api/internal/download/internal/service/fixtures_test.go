@@ -21,7 +21,7 @@ func (r *resolver) Resolve(_ context.Context, q music.RecordingIdentity) (domain
 }
 
 func resolvedTo(mbid string) *resolver {
-	return &resolver{identity: domain.ResolvedRecording{MBID: mbid, MBIDs: []string{mbid}}}
+	return &resolver{identity: domain.ResolvedRecording{MBID: domain.MBID(mbid), MBIDs: []domain.MBID{domain.MBID(mbid)}}}
 }
 
 type identifier struct {

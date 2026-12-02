@@ -21,5 +21,5 @@ type Job struct {
 	ClaimNumber ClaimNumber
 	Waited      time.Duration
 
-	CorrelationID string
+	CorrelationID CorrelationID
 }

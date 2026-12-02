@@ -644,7 +644,7 @@ func TestAcquisitionContext_ASnapshotSharesNoSliceOrPointerWithTheOriginal(t *te
 	delta := 1.5
 	original := &service.AcquisitionContext{
 		Track:           service.TrackRef{CatalogSources: withSpareCapacity(domain.CatalogSource{ExternalID: "catalog"})},
-		Identity:        domain.ResolvedRecording{MBIDs: withSpareCapacity("mb-1", "mb-2"), Sources: withSpareCapacity(domain.ProviderRef{ExternalID: "ref"})},
+		Identity:        domain.ResolvedRecording{MBIDs: withSpareCapacity[domain.MBID]("mb-1", "mb-2"), Sources: withSpareCapacity(domain.ProviderRef{ExternalID: "ref"})},
 		Candidates:      withSpareCapacity(downloadtest.Candidate("https://example.test/a")),
 		Ranked:          withSpareCapacity(downloadtest.Candidate("https://example.test/b")),
 		Selected:        downloadtest.CandidatePtr("https://example.test/c"),
@@ -682,7 +682,7 @@ func TestAcquisitionContext_ASnapshotSharesNoSliceOrPointerWithTheOriginal(t *te
 
 	checks := map[string]bool{
 		"Track.CatalogSources":          len(original.Track.CatalogSources) == 1 && original.Track.CatalogSources[0].ExternalID == "catalog",
-		"Identity.MBIDs":                slices.Equal(original.Identity.MBIDs, []string{"mb-1", "mb-2"}),
+		"Identity.MBIDs":                slices.Equal(original.Identity.MBIDs, []domain.MBID{"mb-1", "mb-2"}),
 		"Identity.Sources":              len(original.Identity.Sources) == 1 && original.Identity.Sources[0].ExternalID == "ref",
 		"Candidates":                    len(original.Candidates) == 1 && original.Candidates[0].URL == "https://example.test/a",
 		"Ranked":                        original.Ranked[0].URL == "https://example.test/b",

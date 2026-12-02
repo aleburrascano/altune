@@ -44,7 +44,7 @@ func observeJobs(jobs []download.JobRecord) []monitoring.AcquisitionJob {
 	out := make([]monitoring.AcquisitionJob, len(jobs))
 	for i, j := range jobs {
 		out[i] = monitoring.AcquisitionJob{
-			TrackID:        j.TrackID,
+			TrackID:        string(j.TrackID),
 			Title:          j.Title,
 			Artist:         j.Artist,
 			Album:          j.Album,

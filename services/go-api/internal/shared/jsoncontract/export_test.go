@@ -1,6 +1,3 @@
 package jsoncontract
 
-var (
-	StrictDrift = strictDrift
-	WirePath    = wirePath
-)
+var WirePath = wirePath

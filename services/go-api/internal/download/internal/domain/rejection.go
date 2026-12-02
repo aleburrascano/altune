@@ -2,11 +2,11 @@ package domain
 
 type RejectionBasis struct {
 	ExpectedSeconds float64
-	ReferenceMBID   string
+	ReferenceMBID   MBID
 }
 
 type CandidateRejectionRecord struct {
-	TrackID   string
+	TrackID   TrackID
 	SourceKey string
 	Reason    string
 	Detail    string

@@ -88,7 +88,7 @@ func (m *musicBrainzLog) RecordingDetail(_ context.Context, mbid string) (search
 	return search.MusicBrainzRecordingDetail{}, false, nil
 }
 
-func acquireUnfoundTrack(t *testing.T, disc *search.Module, catalogMBID *string) {
+func acquireUnfoundTrack(t *testing.T, disc *search.Module, catalogMBID *download.MBID) {
 	t.Helper()
 	isrc := unfoundISRC
 	track := download.TrackSnapshot{
@@ -130,7 +130,7 @@ func TestRecordingOptions_WithSearchAndMusicBrainzTheRunAnchorsTheISRCAndLooksFo
 
 func TestRecordingOptions_WithSearchAndMusicBrainzTheResolverLooksUpTheCatalogPin(t *testing.T) {
 	musicBrainz := &musicBrainzLog{}
-	pin := catalogPin
+	pin := download.MBID(catalogPin)
 
 	acquireUnfoundTrack(t, &search.Module{Search: searchFinding(t, &countingProvider{}), Recordings: musicBrainz}, &pin)
 

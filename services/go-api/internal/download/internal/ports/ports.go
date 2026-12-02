@@ -120,7 +120,7 @@ type JobNotifier interface {
 }
 
 type RecordingLookup interface {
-	RecordingByMBID(ctx context.Context, mbid string) (domain.RecordingFacts, bool, error)
+	RecordingByMBID(ctx context.Context, mbid domain.MBID) (domain.RecordingFacts, bool, error)
 }
 
 type RecordingResolver interface {
@@ -140,8 +140,8 @@ type ISRCLookup interface {
 }
 
 type RerecordingLookup interface {
-	WorkRecordings(ctx context.Context, recordingMBID string) ([]domain.WorkRecording, error)
-	RecordingDetail(ctx context.Context, mbid string) (domain.RecordingDetail, bool, error)
+	WorkRecordings(ctx context.Context, recordingMBID domain.MBID) ([]domain.WorkRecording, error)
+	RecordingDetail(ctx context.Context, mbid domain.MBID) (domain.RecordingDetail, bool, error)
 }
 
 type RejectionStore interface {

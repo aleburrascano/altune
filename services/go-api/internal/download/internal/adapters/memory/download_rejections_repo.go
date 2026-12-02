@@ -87,7 +87,7 @@ func (r *RejectionRepo) Record(ctx context.Context, recs []domain.CandidateRejec
 	at := r.now()
 	for _, rec := range recs {
 		basis := rec.Basis
-		r.rows[rejectionKey{track: rec.TrackID, source: rec.SourceKey}] = rejectionRow{basis: &basis, rejectedAt: at}
+		r.rows[rejectionKey{track: string(rec.TrackID), source: rec.SourceKey}] = rejectionRow{basis: &basis, rejectedAt: at}
 	}
 	r.recorded = append(r.recorded, recs...)
 	return nil

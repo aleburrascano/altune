@@ -248,7 +248,7 @@ func TestExecute_AnUnmeasuredLengthSkipCountsInTheSummaryButOnlyTheProbedRejecti
 	}
 	got := recorded[0]
 	basis := domain.RejectionBasis{ExpectedSeconds: catalogLength, ReferenceMBID: mbid}
-	if got.TrackID != song.ID.String() || got.SourceKey != domain.SourceKey(probed) || got.Reason != string(service.RejectDuration) || got.Basis != basis {
+	if got.TrackID != domain.TrackID(song.ID.String()) || got.SourceKey != domain.SourceKey(probed) || got.Reason != string(service.RejectDuration) || got.Basis != basis {
 		t.Errorf("remembered %+v, want track %s, source %q, reason %q and basis %+v",
 			got, song.ID, domain.SourceKey(probed), service.RejectDuration, basis)
 	}

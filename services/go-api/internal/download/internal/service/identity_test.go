@@ -29,11 +29,11 @@ func identifiedAs(recordings ...domain.LinkedRecording) *identifier {
 }
 
 func boysDontCry(mbid string) domain.LinkedRecording {
-	return domain.LinkedRecording{MBID: mbid, Title: "Boys Don't Cry", Artists: []string{"The Cure"}}
+	return domain.LinkedRecording{MBID: domain.MBID(mbid), Title: "Boys Don't Cry", Artists: []string{"The Cure"}}
 }
 
 func otherRecording(mbid, title string) domain.LinkedRecording {
-	return domain.LinkedRecording{MBID: mbid, Title: title, Artists: []string{"The Cure"}}
+	return domain.LinkedRecording{MBID: domain.MBID(mbid), Title: title, Artists: []string{"The Cure"}}
 }
 
 type previewMatcher struct {
@@ -59,8 +59,8 @@ type versionLookup struct {
 	facts map[string]domain.RecordingFacts
 }
 
-func (l versionLookup) RecordingByMBID(_ context.Context, mbid string) (domain.RecordingFacts, bool, error) {
-	facts, found := l.facts[mbid]
+func (l versionLookup) RecordingByMBID(_ context.Context, mbid domain.MBID) (domain.RecordingFacts, bool, error) {
+	facts, found := l.facts[string(mbid)]
 	return facts, found, nil
 }
 
@@ -110,7 +110,7 @@ func inPlaceTrack() *domain.TrackSnapshot {
 
 func pinnedInPlaceTrack() *domain.TrackSnapshot {
 	track := inPlaceTrack()
-	pin := pinnedBoysDontCry
+	pin := domain.MBID(pinnedBoysDontCry)
 	track.CatalogMBID = &pin
 	return track
 }
@@ -172,7 +172,7 @@ func TestCheckInPlace_APinSurvivesAResolverFailure(t *testing.T) {
 }
 
 func TestCheckInPlace_AResolvedPinnedIdentityIsAdoptedWithItsSiblings(t *testing.T) {
-	resolved := domain.ResolvedRecording{MBID: pinnedBoysDontCry, MBIDs: []string{pinnedBoysDontCry, "isrc-sibling"}, Duration: 157.306}
+	resolved := domain.ResolvedRecording{MBID: pinnedBoysDontCry, MBIDs: []domain.MBID{pinnedBoysDontCry, "isrc-sibling"}, Duration: 157.306}
 	wiring := inPlaceWiring{identifier: identifiedAs(boysDontCry("isrc-sibling")), resolver: &resolver{identity: resolved}}
 
 	finding := checkInPlace(t, wiring, pinnedInPlaceTrack())
@@ -275,7 +275,7 @@ func TestCheckInPlace_APreviewMatchAboveTheOfficialCutOnlyApproximates(t *testin
 }
 
 func TestCheckInPlace_APreviewMatchOnADoubtedReferenceOnlyApproximates(t *testing.T) {
-	doubted := domain.ResolvedRecording{MBID: pinnedBoysDontCry, MBIDs: []string{pinnedBoysDontCry}, ReferenceDoubted: true}
+	doubted := domain.ResolvedRecording{MBID: pinnedBoysDontCry, MBIDs: []domain.MBID{pinnedBoysDontCry}, ReferenceDoubted: true}
 	wiring := inPlaceWiring{identifier: &identifier{}, resolver: &resolver{identity: doubted}, previews: previewAt(0.05)}
 
 	finding := checkInPlace(t, wiring, inPlaceTrack())

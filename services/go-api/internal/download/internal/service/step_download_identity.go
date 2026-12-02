@@ -268,7 +268,7 @@ func loggedResults(results []domain.AcoustIDResult) []map[string]any {
 	for _, result := range results[:min(len(results), maxLoggedResults)] {
 		recordings := make([]string, 0, min(len(result.Recordings), maxLoggedRecordings))
 		for _, recording := range result.Recordings[:min(len(result.Recordings), maxLoggedRecordings)] {
-			recordings = append(recordings, recording.MBID)
+			recordings = append(recordings, string(recording.MBID))
 		}
 		logged = append(logged, map[string]any{"score": result.Score, "recordings": recordings})
 	}
@@ -355,21 +355,21 @@ type recordedFacts struct {
 }
 
 type recordingFactsCache struct {
-	memo   *expiringcache.Memo[string, recordedFacts]
+	memo   *expiringcache.Memo[domain.MBID, recordedFacts]
 	flight singleflight.Group
 }
 
 func newRecordingFactsCache(now clock.Func) *recordingFactsCache {
-	return &recordingFactsCache{memo: expiringcache.New[string, recordedFacts](recordingFactsTTL, recordingFactsCap, now)}
+	return &recordingFactsCache{memo: expiringcache.New[domain.MBID, recordedFacts](recordingFactsTTL, recordingFactsCap, now)}
 }
 
-type recordingFetch func(ctx context.Context, mbid string) (domain.RecordingFacts, bool, error)
+type recordingFetch func(ctx context.Context, mbid domain.MBID) (domain.RecordingFacts, bool, error)
 
-func (c *recordingFactsCache) lookup(ctx context.Context, mbid string, fetch recordingFetch) (domain.RecordingFacts, bool, error) {
+func (c *recordingFactsCache) lookup(ctx context.Context, mbid domain.MBID, fetch recordingFetch) (domain.RecordingFacts, bool, error) {
 	if known, ok := c.memo.Get(mbid); ok {
 		return known.facts, known.found, nil
 	}
-	pending := c.flight.DoChan(mbid, func() (any, error) {
+	pending := c.flight.DoChan(string(mbid), func() (any, error) {
 		if known, ok := c.memo.Peek(mbid); ok {
 			return known, nil
 		}
@@ -394,7 +394,7 @@ func (c *recordingFactsCache) lookup(ctx context.Context, mbid string, fetch rec
 	}
 }
 
-func fetchRecorded(ctx context.Context, mbid string, fetch recordingFetch) (known recordedFacts, err error) {
+func fetchRecorded(ctx context.Context, mbid domain.MBID, fetch recordingFetch) (known recordedFacts, err error) {
 	panicked := background.SafeRun(ctx, "acquisition.recording_lookup_panicked", func() {
 		var facts domain.RecordingFacts
 		var found bool
@@ -407,8 +407,8 @@ func fetchRecorded(ctx context.Context, mbid string, fetch recordingFetch) (know
 	return known, err
 }
 
-func versionFactsOf(ctx context.Context, cache *recordingFactsCache, lookup ports.RecordingLookup, input VerdictInput) map[string]domain.RecordingFacts {
-	facts := make(map[string]domain.RecordingFacts)
+func versionFactsOf(ctx context.Context, cache *recordingFactsCache, lookup ports.RecordingLookup, input VerdictInput) map[domain.MBID]domain.RecordingFacts {
+	facts := make(map[domain.MBID]domain.RecordingFacts)
 	candidates := VersionLookupCandidates(input)
 	for _, mbid := range candidates[:min(len(candidates), maxVersionLookupsPerCandidate)] {
 		if recording, found := cachedRecordingFacts(ctx, cache, lookup, mbid); found {
@@ -422,7 +422,7 @@ func versionFactsOf(ctx context.Context, cache *recordingFactsCache, lookup port
 	return facts
 }
 
-func cachedRecordingFacts(ctx context.Context, cache *recordingFactsCache, lookup ports.RecordingLookup, mbid string) (domain.RecordingFacts, bool) {
+func cachedRecordingFacts(ctx context.Context, cache *recordingFactsCache, lookup ports.RecordingLookup, mbid domain.MBID) (domain.RecordingFacts, bool) {
 	facts, found, err := cache.lookup(ctx, mbid, lookup.RecordingByMBID)
 	if err != nil {
 		slog.WarnContext(ctx, "acquisition.version_lookup_failed", "mbid", mbid, logging.KeyError, redact.LogError(err))

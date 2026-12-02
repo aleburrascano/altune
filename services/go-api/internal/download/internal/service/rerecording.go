@@ -58,7 +58,7 @@ func (r rerecording) mayTake(ctx context.Context, ac *AcquisitionContext, err er
 	return noSourceHasIt(err) && ctx.Err() == nil && ac.Replace.allowsRerecording()
 }
 
-func (r rerecording) find(ctx context.Context, ac *AcquisitionContext, originalMBID string) (domain.TrackLabel, bool) {
+func (r rerecording) find(ctx context.Context, ac *AcquisitionContext, originalMBID domain.MBID) (domain.TrackLabel, bool) {
 	label, found, err := r.finder.FindRerecording(ctx, domain.RerecordingQuery{OriginalMBID: originalMBID})
 	switch {
 	case err != nil:
@@ -73,7 +73,7 @@ func (r rerecording) find(ctx context.Context, ac *AcquisitionContext, originalM
 	return domain.TrackLabel{}, false
 }
 
-func logRerecordingTier(ctx context.Context, ac *AcquisitionContext, originalMBID, rerecordingMBID, outcome string, err error) {
+func logRerecordingTier(ctx context.Context, ac *AcquisitionContext, originalMBID, rerecordingMBID domain.MBID, outcome string, err error) {
 	attrs := []any{logging.KeyTrackID, ac.Track.ID, "original_mbid", originalMBID, "rerecording_mbid", rerecordingMBID, "outcome", outcome}
 	if err != nil {
 		slog.WarnContext(ctx, "acquisition.rerecording_tier", append(attrs, logging.KeyError, redact.LogError(err))...)

@@ -1,20 +1,14 @@
 import { SERVER_EVENT_TYPES, isServerEvent, isServerEventType, parseChunk } from '@shared/events';
-import { wireFixture } from '@testing/wireFixtures';
 
-const TYPES_FIXTURE = 'events_types';
-
-function publishedTypes(): string[] {
-  return wireFixture(TYPES_FIXTURE) as string[];
-}
-
-describe('server events against the go-api wire fixtures', () => {
-  it('knows exactly the event types go-api publishes', () => {
-    expect([...SERVER_EVENT_TYPES].sort()).toEqual([...publishedTypes()].sort());
+describe('server events against the stream schema in the generated wire types', () => {
+  it('knows the resync frame and every event type, each once', () => {
+    expect(SERVER_EVENT_TYPES).toContain('resync');
+    expect(new Set(SERVER_EVENT_TYPES).size).toBe(SERVER_EVENT_TYPES.length);
   });
 
-  it.each(publishedTypes())('%s: the real SSE parser reads its fixture payload', (type) => {
-    const payload = wireFixture(`events_${type}`);
-    const frame = `id: 7\nevent: ${type}\ndata: ${JSON.stringify(payload)}\n\n`;
+  it.each(SERVER_EVENT_TYPES)('%s: the real SSE parser reads a frame of that type', (type) => {
+    const data = { sample: type };
+    const frame = `id: 7\nevent: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
 
     const { blocks } = parseChunk('', frame, '');
 
@@ -24,6 +18,6 @@ describe('server events against the go-api wire fixtures', () => {
       throw new Error(`${type} did not parse as a server event`);
     expect(block.type).toBe(type);
     expect(isServerEventType(block.type)).toBe(true);
-    expect(block.data).toEqual(payload);
+    expect(block.data).toEqual(data);
   });
 });

@@ -29,7 +29,7 @@ func (ac *AcquisitionContext) rejectionBasis() domain.RejectionBasis {
 }
 
 func (s *pipeline) recordRejections(ctx context.Context, ac *AcquisitionContext) {
-	recs := LastingRejections(ac.Rejections, ac.Track.ID, ac.rejectionBasis())
+	recs := LastingRejections(ac.Rejections, domain.TrackID(ac.Track.ID), ac.rejectionBasis())
 	if len(recs) == 0 {
 		return
 	}

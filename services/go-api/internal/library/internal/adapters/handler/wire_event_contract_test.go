@@ -4,12 +4,14 @@ import (
 	"altune/go-api/internal/library/internal/adapters/handler"
 	"altune/go-api/internal/library/internal/adapters/memory"
 	"altune/go-api/internal/library/internal/service"
+	"altune/go-api/internal/shared/apispec/apispectest"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
-	"altune/go-api/internal/shared/jsoncontract"
 	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -43,5 +45,13 @@ func TestWire_TrackAddedToLibraryEventCarriesTheTrackResponseShape(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	jsoncontract.AssertWire(t, "events_track_added_to_library", body)
+	spec, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "openapi.json"))
+	if err != nil {
+		t.Fatalf("read the committed spec: %v", err)
+	}
+	frame, err := json.Marshal(map[string]any{"id": "1", "event": string(events.TypeTrackAddedToLibrary), "data": json.RawMessage(body)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	apispectest.StreamFrameConforms(t, spec, "/v1/events", frame)
 }

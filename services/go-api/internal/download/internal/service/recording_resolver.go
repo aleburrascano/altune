@@ -63,7 +63,7 @@ func MustNewMusicBrainzResolver(p ResolverPorts) *MusicBrainzResolver {
 	return r
 }
 
-func (r *MusicBrainzResolver) RecordingByMBID(ctx context.Context, mbid string) (domain.RecordingFacts, bool, error) {
+func (r *MusicBrainzResolver) RecordingByMBID(ctx context.Context, mbid domain.MBID) (domain.RecordingFacts, bool, error) {
 	return r.lookup.RecordingByMBID(ctx, mbid)
 }
 
@@ -80,24 +80,25 @@ func (r *MusicBrainzResolver) Resolve(ctx context.Context, q music.RecordingIden
 }
 
 func (r *MusicBrainzResolver) resolvePinned(ctx context.Context, q music.RecordingIdentity) domain.ResolvedRecording {
-	identity := r.pinnedIdentity(ctx, q.RecordingMBID)
+	pin := domain.MBID(q.RecordingMBID)
+	identity := r.pinnedIdentity(ctx, pin)
 	searched, err := r.resolveFromSearch(ctx, q)
 	if err != nil {
-		slog.WarnContext(ctx, "acquisition.pin_search_failed", "pinned_mbid", q.RecordingMBID, logging.KeyError, err)
+		slog.WarnContext(ctx, "acquisition.pin_search_failed", "pinned_mbid", pin, logging.KeyError, err)
 	}
-	if searched.MBID != "" && searched.MBID != q.RecordingMBID {
+	if searched.MBID != "" && searched.MBID != pin {
 		slog.InfoContext(ctx, "acquisition.identity_pin_disagrees",
-			"pinned_mbid", q.RecordingMBID, "search_mbid", searched.MBID)
+			"pinned_mbid", pin, "search_mbid", searched.MBID)
 		return identity
 	}
-	if searched.MBID == q.RecordingMBID {
+	if searched.MBID == pin {
 		identity.Sources = searched.Sources
 	}
 	return identity
 }
 
-func (r *MusicBrainzResolver) pinnedIdentity(ctx context.Context, pin string) domain.ResolvedRecording {
-	identity := domain.ResolvedRecording{MBID: pin, MBIDs: []string{pin}}
+func (r *MusicBrainzResolver) pinnedIdentity(ctx context.Context, pin domain.MBID) domain.ResolvedRecording {
+	identity := domain.ResolvedRecording{MBID: pin, MBIDs: []domain.MBID{pin}}
 	facts, found := r.pinnedFacts(ctx, pin)
 	if !found {
 		return identity
@@ -110,7 +111,7 @@ func (r *MusicBrainzResolver) pinnedIdentity(ctx context.Context, pin string) do
 	return identity
 }
 
-func (r *MusicBrainzResolver) pinnedFacts(ctx context.Context, pin string) (domain.RecordingFacts, bool) {
+func (r *MusicBrainzResolver) pinnedFacts(ctx context.Context, pin domain.MBID) (domain.RecordingFacts, bool) {
 	facts, found, err := r.RecordingByMBID(ctx, pin)
 	if err != nil {
 		slog.WarnContext(ctx, "acquisition.pinned_recording_lookup_failed", "pinned_mbid", pin, logging.KeyError, err)
@@ -155,7 +156,7 @@ func (r *MusicBrainzResolver) anchorToMismatchedISRC(ctx context.Context, q musi
 	return withReferenceSet(anchored, anchored.MBID, recordings)
 }
 
-func isrcRegistersMBID(recordings []domain.ISRCRecording, mbid string) bool {
+func isrcRegistersMBID(recordings []domain.ISRCRecording, mbid domain.MBID) bool {
 	for _, rec := range recordings {
 		if rec.MBID == mbid {
 			return true
@@ -164,7 +165,7 @@ func isrcRegistersMBID(recordings []domain.ISRCRecording, mbid string) bool {
 	return false
 }
 
-func logAnchoredToISRC(ctx context.Context, isrc, searchMBID, isrcMBID string) {
+func logAnchoredToISRC(ctx context.Context, isrc string, searchMBID, isrcMBID domain.MBID) {
 	slog.InfoContext(ctx, "acquisition.identity_anchored_to_isrc",
 		"isrc", isrc, "search_mbid", searchMBID, "isrc_mbid", isrcMBID)
 	if searchMBID != "" {
@@ -173,7 +174,7 @@ func logAnchoredToISRC(ctx context.Context, isrc, searchMBID, isrcMBID string) {
 	}
 }
 
-func withReferenceSet(identity domain.ResolvedRecording, mbid string, recordings []domain.ISRCRecording) domain.ResolvedRecording {
+func withReferenceSet(identity domain.ResolvedRecording, mbid domain.MBID, recordings []domain.ISRCRecording) domain.ResolvedRecording {
 	identity.MBIDs = referenceSet(mbid, recordings)
 	return identity
 }
@@ -192,10 +193,10 @@ func durationDisagrees(want, got float64) bool {
 	return !SameRecording(want, got)
 }
 
-func referenceSet(mbid string, recordings []domain.ISRCRecording) []string {
-	seen := make(map[string]bool, len(recordings)+1)
-	var set []string
-	add := func(id string) {
+func referenceSet(mbid domain.MBID, recordings []domain.ISRCRecording) []domain.MBID {
+	seen := make(map[domain.MBID]bool, len(recordings)+1)
+	var set []domain.MBID
+	add := func(id domain.MBID) {
 		if id == "" || seen[id] {
 			return
 		}
@@ -330,13 +331,13 @@ func agreement(res, q music.RecordingIdentity) int {
 func toIdentity(res music.RecordingIdentity) domain.ResolvedRecording {
 	identity := domain.ResolvedRecording{
 		ISRC:     res.ISRC,
-		MBID:     res.RecordingMBID,
+		MBID:     domain.MBID(res.RecordingMBID),
 		Duration: res.DurationSeconds,
 	}
 	for _, src := range res.Sources {
 		if src.ExternalID != "" {
 			identity.Sources = append(identity.Sources, domain.ProviderRef{
-				Provider: domain.RecordingProvider(src.Provider), ExternalID: src.ExternalID, URL: src.URL,
+				Provider: domain.RecordingProvider(src.Provider), ExternalID: domain.ExternalID(src.ExternalID), URL: src.URL,
 			})
 		}
 	}

@@ -508,7 +508,7 @@ func (newAudioSource) Fetch(_ context.Context, _ domain.AudioCandidate, outDir s
 func trackRefOf(track ledgerTrack) service.TrackRef {
 	return service.TrackRef{
 		ID:     track.ID.String(),
-		UserID: track.UserId.String(),
+		UserID: domain.UserID(track.UserId.String()),
 		Title:  track.Title,
 		Artist: track.Artist,
 		Album:  track.Album,
@@ -897,7 +897,7 @@ func TestExecute_ASearchLengthRejectionIsNotRemembered(t *testing.T) {
 	if len(recorded) != 1 || recorded[0].Reason != "duration" || recorded[0].SourceKey != domain.SourceKey(downloaded.URL) {
 		t.Fatalf("recorded = %+v, want only the probed duration rejection for %q", recorded, downloaded.URL)
 	}
-	if got := recorded[0].TrackID; got != track.ID.String() {
+	if got := recorded[0].TrackID; got != domain.TrackID(track.ID.String()) {
 		t.Errorf("recorded track = %q, want the run's own track %q so the next run finds the row", got, track.ID.String())
 	}
 }
@@ -1329,7 +1329,7 @@ func (i *contentRecordingIdentifier) Identify(_ context.Context, path string, _ 
 	defer i.mu.Unlock()
 	i.contents = append(i.contents, string(data))
 	if string(data) == "original bytes" {
-		return domain.RecordingMatch{AcoustID: i.storedID}, nil
+		return domain.RecordingMatch{AcoustID: domain.AcoustID(i.storedID)}, nil
 	}
 	return domain.RecordingMatch{}, nil
 }
@@ -1538,9 +1538,9 @@ func storesBytes(store *bytesAudioStore, want string) bool {
 func TestExecuteReplace_TheCurrentFileIsFoundByFingerprint(t *testing.T) {
 	source := sameLengthUploads()
 	identifier := acoustIDByBytesIdentifier{byBytes: map[string]domain.RecordingMatch{
-		"original bytes":         {AcoustID: "acoustid-of-the-stored-file", MBIDs: []string{recordingMBID}},
-		"the current file again": {AcoustID: "acoustid-of-the-stored-file", MBIDs: []string{recordingMBID}},
-		"another upload":         {AcoustID: "acoustid-of-another-upload", MBIDs: []string{recordingMBID}},
+		"original bytes":         {AcoustID: "acoustid-of-the-stored-file", MBIDs: []domain.MBID{recordingMBID}},
+		"the current file again": {AcoustID: "acoustid-of-the-stored-file", MBIDs: []domain.MBID{recordingMBID}},
+		"another upload":         {AcoustID: "acoustid-of-another-upload", MBIDs: []domain.MBID{recordingMBID}},
 	}}
 
 	store, err := replaceOfAnUnknownSource(t, source, identifier,
@@ -1580,8 +1580,8 @@ func TestExecuteReplace_NoFingerprintExcludesNothing(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			source := sameLengthUploads()
 			identifier := acoustIDByBytesIdentifier{byBytes: map[string]domain.RecordingMatch{
-				"the current file again": {AcoustID: "acoustid-of-the-stored-file", MBIDs: []string{recordingMBID}},
-				"another upload":         {AcoustID: "acoustid-of-another-upload", MBIDs: []string{recordingMBID}},
+				"the current file again": {AcoustID: "acoustid-of-the-stored-file", MBIDs: []domain.MBID{recordingMBID}},
+				"another upload":         {AcoustID: "acoustid-of-another-upload", MBIDs: []domain.MBID{recordingMBID}},
 			}}
 			logs := logging.CaptureText(t, slog.LevelInfo)
 
@@ -1620,8 +1620,8 @@ func TestExecuteReplace_AnOutageWithOnlyTheCurrentFileLeftIsSourceUnavailableAnd
 	}
 	rejections := memory.NewRejectionRepo(time.Now)
 	identifier := acoustIDByBytesIdentifier{byBytes: map[string]domain.RecordingMatch{
-		"original bytes":         {AcoustID: "acoustid-of-the-stored-file", MBIDs: []string{recordingMBID}},
-		"the current file again": {AcoustID: "acoustid-of-the-stored-file", MBIDs: []string{recordingMBID}},
+		"original bytes":         {AcoustID: "acoustid-of-the-stored-file", MBIDs: []domain.MBID{recordingMBID}},
+		"the current file again": {AcoustID: "acoustid-of-the-stored-file", MBIDs: []domain.MBID{recordingMBID}},
 	}}
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(outageSource(), healthy), store,
 		withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: recordingMBID, Duration: 112}}),
@@ -2355,7 +2355,7 @@ func TestReplaceGated_AMuxedFallbackIsSwappedForTheAudioOnlyStreamOfTheSameSourc
 	book, store, userId, trackId, originalRef := seedReadyTrackWith(t)
 	ledger := &completionRecordingLedger{LibraryTracks: book}
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(audioOnlyOfTheStoredSource{}), store,
-		withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: "mb-blinding", MBIDs: []string{"mb-blinding"}}}),
+		withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: "mb-blinding", MBIDs: []domain.MBID{"mb-blinding"}}}),
 		withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(domain.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}),
 	)
 	track, err := ledger.Get(context.Background(), trackId, userId)
@@ -2409,7 +2409,7 @@ func TestReplaceGated_AFileThatFitsTheCatalogLengthReplacesAStoredEditAtTheSameG
 	ledger := &completionRecordingLedger{LibraryTracks: book}
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(fullLengthAlbumCut{}), store,
 		withServiceProber(&queueProber{durations: []float64{285, 285, 285}}),
-		withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: "mb-blinding", MBIDs: []string{"mb-blinding"}}}),
+		withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: "mb-blinding", MBIDs: []domain.MBID{"mb-blinding"}}}),
 		withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(domain.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}),
 	)
 	track, err := ledger.Get(context.Background(), trackId, userId)
@@ -2445,7 +2445,7 @@ func TestReplaceGated_ASameGradeFileIsRefusedWhenTheLengthRescueDoesNotHold(t *t
 			book, store, userId, trackId, originalRef := seedReadyTrackWith(t)
 			ledger := &completionRecordingLedger{LibraryTracks: book}
 			svc := newTestAcquireService(ledger, service.NewSourceRegistry(fullLengthAlbumCut{}), store,
-				withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: "mb-blinding", MBIDs: []string{"mb-blinding"}}}),
+				withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: "mb-blinding", MBIDs: []domain.MBID{"mb-blinding"}}}),
 				withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(domain.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}),
 				withServiceProber(&queueProber{durations: []float64{285, 285, 285}}),
 			)
@@ -2505,7 +2505,7 @@ func findsGoldenRerecording() *stubRerecordingFinder {
 type pinnedRecordingResolver struct{}
 
 func (pinnedRecordingResolver) Resolve(_ context.Context, q music.RecordingIdentity) (domain.ResolvedRecording, error) {
-	return domain.ResolvedRecording{MBID: q.RecordingMBID, MBIDs: []string{q.RecordingMBID}}, nil
+	return domain.ResolvedRecording{MBID: domain.MBID(q.RecordingMBID), MBIDs: []domain.MBID{domain.MBID(q.RecordingMBID)}}, nil
 }
 
 type itsOnlyLoveSources struct {
@@ -2585,7 +2585,7 @@ func seedItsOnlyLove(t *testing.T, storedSeconds float64, sources []domain.Catal
 	t.Helper()
 	userId := ids.NewUserId(uuid.New())
 	track := newLedgerTrack(userId, "It's Only Love", "Bryan Adams", "Reckless")
-	isrc, mbid := "USAM18490008", recklessMBID
+	isrc, mbid := "USAM18490008", domain.MBID(recklessMBID)
 	track.ISRC = &isrc
 	track.CatalogDurationSeconds = new(195.0)
 	track.CatalogMBID, track.CatalogSources = &mbid, sources

@@ -18,11 +18,11 @@ func NewRecordedResolver(hits []music.RecordingIdentity, isrcRecordings []domain
 
 type recordedRerecordings struct{}
 
-func (recordedRerecordings) WorkRecordings(context.Context, string) ([]domain.WorkRecording, error) {
+func (recordedRerecordings) WorkRecordings(context.Context, domain.MBID) ([]domain.WorkRecording, error) {
 	return nil, nil
 }
 
-func (recordedRerecordings) RecordingDetail(context.Context, string) (domain.RecordingDetail, bool, error) {
+func (recordedRerecordings) RecordingDetail(context.Context, domain.MBID) (domain.RecordingDetail, bool, error) {
 	return domain.RecordingDetail{}, false, nil
 }
 
@@ -38,7 +38,7 @@ func recordedLookupOf(pinned *domain.RecordingFacts) recordedLookup {
 	return recordedLookup{facts: *pinned, has: true}
 }
 
-func (l recordedLookup) RecordingByMBID(_ context.Context, mbid string) (domain.RecordingFacts, bool, error) {
+func (l recordedLookup) RecordingByMBID(_ context.Context, mbid domain.MBID) (domain.RecordingFacts, bool, error) {
 	if !l.has || l.facts.MBID != mbid {
 		return domain.RecordingFacts{}, false, nil
 	}

@@ -343,7 +343,7 @@ func parseSourceFormat(stdout string) domain.SourceFormat {
 		if len(parts) != sourceFormatFields {
 			return domain.SourceFormat{}
 		}
-		format := domain.SourceFormat{ID: parts[0], Codec: parts[1]}
+		format := domain.SourceFormat{ID: domain.SourceFormatID(parts[0]), Codec: parts[1]}
 		if kbps, err := strconv.ParseFloat(parts[2], 64); err == nil {
 			format.Kbps = int(math.Round(kbps))
 		}
