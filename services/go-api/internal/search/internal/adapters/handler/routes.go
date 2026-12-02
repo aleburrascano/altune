@@ -62,7 +62,7 @@ func (h *DiscoveryHandler) Routes() chi.Router {
 	apispec.Get(r.With(h.suggestLimiter), "/suggest", h.handleSuggest, apispec.Query[suggestQuery](),
 		apispec.Returns[SuggestResponse](http.StatusOK),
 		discoveryErrors(apierror.CodeDiscoveryQueryRequired, apierror.CodeDiscoveryInvalidParam))
-	apispec.Get(r.With(h.historyLimiter), "/search-history", h.handleSearchHistory, apispec.Query[limitQuery](),
+	apispec.Get(r.With(h.historyLimiter), "/search-history", h.handleSearchHistory, apispec.Query[searchHistoryQuery](),
 		apispec.Returns[SearchHistoryResponse](http.StatusOK), discoveryErrors(apierror.CodeDiscoveryInvalidParam))
 	apispec.Post(r.With(h.historyLimiter, httpserver.MaxBodySize(maxHistoryBodyBytes)), "/search-history", h.handleRecordSearchHistory,
 		apispec.Body[RecordSearchHistoryRequest](), apispec.Status(http.StatusNoContent),
@@ -91,13 +91,13 @@ func (h *DiscoveryHandler) contentRoutes(r chi.Router) {
 	apispec.Get(r, "/albums/{provider}/{externalId}/tracks", h.handleAlbumTracks, apispec.Query[albumTracksQuery](), tracks, contentErrors())
 	apispec.Get(r, "/artists/{provider}/{externalId}/content", h.handleArtistContent, apispec.Query[artistContentQuery](),
 		apispec.Returns[ArtistContentResponseDTO](http.StatusOK), contentErrors())
-	apispec.Get(r, "/artists/{provider}/{externalId}/top-tracks", h.handleArtistTopTracks, apispec.Query[artistListQuery](), tracks, contentErrors())
-	apispec.Get(r, "/artists/{provider}/{externalId}/albums", h.handleArtistAlbums, apispec.Query[artistListQuery](), tracks, contentErrors())
+	apispec.Get(r, "/artists/{provider}/{externalId}/top-tracks", h.handleArtistTopTracks, apispec.Query[topTracksQuery](), tracks, contentErrors())
+	apispec.Get(r, "/artists/{provider}/{externalId}/albums", h.handleArtistAlbums, apispec.Query[artistAlbumsQuery](), tracks, contentErrors())
 	apispec.Get(r, "/artists/{provider}/{externalId}/unreleased", h.handleArtistUnreleased, apispec.Query[artistUnreleasedQuery](),
 		apispec.Returns[UnreleasedResponseDTO](http.StatusOK), contentErrors())
 	apispec.Get(r, "/unreleased/search", h.handleUnreleasedSearch, apispec.Query[textQuery](),
 		apispec.Returns[UnreleasedSearchResponseDTO](http.StatusOK), discoveryErrors(apierror.CodeDiscoveryInvalidParam))
-	apispec.Get(r, "/tracks/{provider}/{externalId}/related", h.handleRelatedTracks, apispec.Query[limitQuery](), tracks, contentErrors())
+	apispec.Get(r, "/tracks/{provider}/{externalId}/related", h.handleRelatedTracks, apispec.Query[relatedTracksQuery](), tracks, contentErrors())
 	apispec.Get(r, "/enrichment", h.handleEnrichment, apispec.Query[enrichmentQuery](),
 		apispec.Returns[EnrichmentResponseDTO](http.StatusOK),
 		discoveryErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeEnrichmentUnavailable))

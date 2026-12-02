@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/shared/ids"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"time"
 )
 
@@ -82,6 +83,17 @@ func (e InteractionType) ClientSubmittable() bool {
 		return false
 	}
 	return false
+}
+
+func ClientSubmittableTypeNames() []string {
+	var names []string
+	for t, name := range interactionTypeNames {
+		if t.ClientSubmittable() {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	return names
 }
 
 func ParseInteractionType(s string) InteractionType {

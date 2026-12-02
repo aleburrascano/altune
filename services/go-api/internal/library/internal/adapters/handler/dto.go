@@ -12,7 +12,7 @@ import (
 type libraryPageQuery struct {
 	Sort   string `query:"sort"`
 	Search string `query:"q"`
-	Limit  int    `query:"limit"`
+	Limit  int    `query:"limit" maximum:"2000"`
 	Offset int    `query:"offset"`
 }
 
@@ -30,7 +30,7 @@ type backfillQuery struct {
 type rawTrackID string
 
 type playlistPageQuery struct {
-	Limit  int `query:"limit"`
+	Limit  int `query:"limit" maximum:"2000"`
 	Offset int `query:"offset"`
 }
 

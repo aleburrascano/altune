@@ -5,6 +5,1145 @@
     "version": "v1"
   },
   "paths": {
+    "/observe/acquisition": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcquisitionStatusDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.token_missing",
+                            "auth.token_malformed",
+                            "auth.token_invalid",
+                            "auth.token_signature_invalid",
+                            "auth.token_expired",
+                            "auth.token_revoked",
+                            "auth.token_claim_missing_exp",
+                            "auth.token_claim_invalid_iss",
+                            "auth.token_claim_invalid_aud",
+                            "auth.token_claim_invalid_sub",
+                            "auth.token_claim_invalid_iat"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "observe.principal_required"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.throttled"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "internal"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.unavailable"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/observe/eval": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalStatusDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.token_missing",
+                            "auth.token_malformed",
+                            "auth.token_invalid",
+                            "auth.token_signature_invalid",
+                            "auth.token_expired",
+                            "auth.token_revoked",
+                            "auth.token_claim_missing_exp",
+                            "auth.token_claim_invalid_iss",
+                            "auth.token_claim_invalid_aud",
+                            "auth.token_claim_invalid_sub",
+                            "auth.token_claim_invalid_iat"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "observe.principal_required"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.throttled"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "internal"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.unavailable"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/observe/events/stream": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/TapEventDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.token_missing",
+                            "auth.token_malformed",
+                            "auth.token_invalid",
+                            "auth.token_signature_invalid",
+                            "auth.token_expired",
+                            "auth.token_revoked",
+                            "auth.token_claim_missing_exp",
+                            "auth.token_claim_invalid_iss",
+                            "auth.token_claim_invalid_aud",
+                            "auth.token_claim_invalid_sub",
+                            "auth.token_claim_invalid_iat"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "observe.principal_required"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "observe.stream_subscriber_limit",
+                            "auth.throttled"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "internal",
+                            "observe.streaming_unsupported"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "observe.event_feed_unavailable",
+                            "auth.unavailable"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/observe/health": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.token_missing",
+                            "auth.token_malformed",
+                            "auth.token_invalid",
+                            "auth.token_signature_invalid",
+                            "auth.token_expired",
+                            "auth.token_revoked",
+                            "auth.token_claim_missing_exp",
+                            "auth.token_claim_invalid_iss",
+                            "auth.token_claim_invalid_aud",
+                            "auth.token_claim_invalid_sub",
+                            "auth.token_claim_invalid_iat"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "observe.principal_required"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.throttled"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "internal"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.unavailable"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/observe/logs/stream": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapturedRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.token_missing",
+                            "auth.token_malformed",
+                            "auth.token_invalid",
+                            "auth.token_signature_invalid",
+                            "auth.token_expired",
+                            "auth.token_revoked",
+                            "auth.token_claim_missing_exp",
+                            "auth.token_claim_invalid_iss",
+                            "auth.token_claim_invalid_aud",
+                            "auth.token_claim_invalid_sub",
+                            "auth.token_claim_invalid_iat"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "observe.principal_required"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "observe.stream_subscriber_limit",
+                            "auth.throttled"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "internal",
+                            "observe.streaming_unsupported"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "observe.stream_unavailable",
+                            "auth.unavailable"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/observe/metrics/live": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveMetricsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.token_missing",
+                            "auth.token_malformed",
+                            "auth.token_invalid",
+                            "auth.token_signature_invalid",
+                            "auth.token_expired",
+                            "auth.token_revoked",
+                            "auth.token_claim_missing_exp",
+                            "auth.token_claim_invalid_iss",
+                            "auth.token_claim_invalid_aud",
+                            "auth.token_claim_invalid_sub",
+                            "auth.token_claim_invalid_iat"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "observe.principal_required"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.throttled"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "internal"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.unavailable"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/observe/quality/discography": {
+      "get": {
+        "parameters": [
+          {
+            "name": "by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "artist",
+                "provider",
+                "contamination_band"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "window_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 365,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscographyQualityResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "observe.invalid_group_by",
+                            "observe.invalid_window_days"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.token_missing",
+                            "auth.token_malformed",
+                            "auth.token_invalid",
+                            "auth.token_signature_invalid",
+                            "auth.token_expired",
+                            "auth.token_revoked",
+                            "auth.token_claim_missing_exp",
+                            "auth.token_claim_invalid_iss",
+                            "auth.token_claim_invalid_aud",
+                            "auth.token_claim_invalid_sub",
+                            "auth.token_claim_invalid_iat"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "observe.principal_required"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.throttled"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "internal"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.unavailable"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Gateway Timeout",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "observe.discography_quality_timeout"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/audio-urls": {
       "post": {
         "requestBody": {
@@ -236,6 +1375,8 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": 250,
+              "maximum": 250,
               "type": "integer"
             }
           },
@@ -516,6 +1657,8 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": 50,
+              "maximum": 100,
               "type": "integer"
             }
           }
@@ -772,6 +1915,8 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": 100,
+              "maximum": 200,
               "type": "integer"
             }
           },
@@ -788,6 +1933,8 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": 5,
+              "maximum": 50,
               "type": "integer"
             }
           }
@@ -1052,6 +2199,8 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": 5,
+              "maximum": 50,
               "type": "integer"
             }
           }
@@ -2815,6 +3964,8 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": 20,
+              "maximum": 50,
               "type": "integer"
             }
           },
@@ -2823,6 +3974,8 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": 0,
+              "maximum": 200,
               "type": "integer"
             }
           },
@@ -2831,7 +3984,9 @@
             "in": "query",
             "required": true,
             "schema": {
-              "type": "string"
+              "maxLength": 200,
+              "type": "string",
+              "x-max-words": 32
             }
           },
           {
@@ -3130,6 +4285,8 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": 10,
+              "maximum": 100,
               "type": "integer"
             }
           }
@@ -3471,6 +4628,8 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": 5,
+              "maximum": 10,
               "type": "integer"
             }
           },
@@ -3658,6 +4817,8 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": 20,
+              "maximum": 50,
               "type": "integer"
             }
           }
@@ -4187,6 +5348,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "maximum": 2000,
               "type": "integer"
             }
           },
@@ -4373,6 +5535,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "maximum": 2000,
               "type": "integer"
             }
           },
@@ -5234,6 +6397,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "maximum": 2000,
               "type": "integer"
             }
           },
@@ -7402,9 +8566,46 @@
     },
     "/v1/telemetry/events": {
       "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientEventRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "discovery.invalid_body",
+                            "discovery.invalid_event_type",
+                            "discovery.invalid_event"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
           },
           "401": {
             "description": "Unauthorized",
@@ -7441,6 +8642,31 @@
               }
             }
           },
+          "413": {
+            "description": "Request Entity Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "request.too_large"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too Many Requests",
             "content": {
@@ -7454,7 +8680,33 @@
                       "properties": {
                         "code": {
                           "enum": [
+                            "discovery.rate_limited",
                             "auth.throttled"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "internal"
                           ],
                           "type": "string"
                         }
@@ -7502,6 +8754,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "maximum": 2000,
               "type": "integer"
             }
           },
@@ -8460,7 +9713,15 @@
             }
           },
           "206": {
-            "description": "Partial Content"
+            "description": "Partial Content",
+            "content": {
+              "audio/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
           },
           "400": {
             "description": "Bad Request",
@@ -9637,6 +10898,54 @@
   },
   "components": {
     "schemas": {
+      "AcquisitionJobDTO": {
+        "required": [
+          "track_id",
+          "state",
+          "scheduled_at",
+          "elapsed_ms"
+        ],
+        "properties": {
+          "album": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string"
+          },
+          "elapsed_ms": {
+            "type": "integer"
+          },
+          "provenance": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "scheduled_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "track_id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "AcquisitionStage": {
         "enum": [
           "search",
@@ -9647,6 +10956,93 @@
           "update_track"
         ],
         "type": "string"
+      },
+      "AcquisitionStatusDTO": {
+        "required": [
+          "in_flight",
+          "succeeded",
+          "failed",
+          "rejected",
+          "paused",
+          "queue_depth",
+          "queue_capacity",
+          "oldest_pending_age_ms",
+          "queue_depth_known",
+          "verification",
+          "jobs",
+          "recent"
+        ],
+        "properties": {
+          "failed": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "in_flight": {
+            "type": "integer"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/AcquisitionJobDTO"
+            },
+            "type": "array"
+          },
+          "oldest_pending_age_ms": {
+            "type": "integer"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "queue_capacity": {
+            "type": "integer"
+          },
+          "queue_depth": {
+            "type": "integer"
+          },
+          "queue_depth_known": {
+            "type": "boolean"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/AcquisitionJobDTO"
+            },
+            "type": "array"
+          },
+          "rejected": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "succeeded": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "verification": {
+            "$ref": "#/components/schemas/AcquisitionToolsDTO"
+          }
+        },
+        "type": "object"
+      },
+      "AcquisitionToolsDTO": {
+        "required": [
+          "ffprobe",
+          "ffmpeg",
+          "fpcalc",
+          "yt_dlp"
+        ],
+        "properties": {
+          "ffmpeg": {
+            "type": "boolean"
+          },
+          "ffprobe": {
+            "type": "boolean"
+          },
+          "fpcalc": {
+            "type": "boolean"
+          },
+          "yt_dlp": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
       },
       "AddTrackToPlaylistRequest": {
         "properties": {
@@ -9867,6 +11263,22 @@
         },
         "type": "object"
       },
+      "BucketCountStats": {
+        "required": [
+          "le_ms",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "le_ms": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "CacheDTO": {
         "required": [
           "hit",
@@ -9885,6 +11297,32 @@
         },
         "type": "object"
       },
+      "CapturedRecord": {
+        "required": [
+          "time",
+          "level",
+          "msg"
+        ],
+        "properties": {
+          "attrs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "level": {
+            "type": "string"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "type": "object"
+      },
       "CatalogSourceRequest": {
         "properties": {
           "external_id": {
@@ -9895,6 +11333,59 @@
           }
         },
         "type": "object"
+      },
+      "ClientEventPayload": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "ClientEventRequest": {
+        "properties": {
+          "client_occurred_at": {
+            "type": "string"
+          },
+          "correlation_id": {
+            "type": "string"
+          },
+          "event_id": {
+            "type": "string"
+          },
+          "payload": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ClientEventPayload"
+              }
+            ]
+          },
+          "query_norm": {
+            "type": "string"
+          },
+          "search_id": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ClientEventType"
+          }
+        },
+        "type": "object"
+      },
+      "ClientEventType": {
+        "enum": [
+          "playback_health",
+          "detail_health",
+          "acquisition_ui",
+          "client_error",
+          "user_action",
+          "failure_shown",
+          "sse_reconnect",
+          "outbox_flush_failed",
+          "download_failed",
+          "screen_view",
+          "play_start"
+        ],
+        "type": "string"
       },
       "CollapsedArtistDTO": {
         "required": [
@@ -10140,6 +11631,112 @@
         },
         "type": "object"
       },
+      "DependencyDetailDTO": {
+        "required": [
+          "db_latency_ms",
+          "redis_latency_ms",
+          "auth_latency_ms",
+          "checked_at"
+        ],
+        "properties": {
+          "auth_error": {
+            "type": "string"
+          },
+          "auth_latency_ms": {
+            "type": "integer"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "db_error": {
+            "type": "string"
+          },
+          "db_latency_ms": {
+            "type": "integer"
+          },
+          "redis_error": {
+            "type": "string"
+          },
+          "redis_latency_ms": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "DiscographyCaseDTO": {
+        "required": [
+          "artist",
+          "artist_ref",
+          "releases",
+          "single_provider",
+          "single_provider_no_id",
+          "provider_counts",
+          "last_seen"
+        ],
+        "properties": {
+          "artist": {
+            "type": "string"
+          },
+          "artist_ref": {
+            "type": "string"
+          },
+          "last_seen": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "provider_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "releases": {
+            "type": "integer"
+          },
+          "single_provider": {
+            "type": "integer"
+          },
+          "single_provider_no_id": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "DiscographyQualityResponse": {
+        "required": [
+          "window_days",
+          "group_by",
+          "cases",
+          "suspect_rate",
+          "last_sample_at"
+        ],
+        "properties": {
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/DiscographyCaseDTO"
+            },
+            "type": "array"
+          },
+          "group_by": {
+            "type": "string"
+          },
+          "last_sample_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "suspect_rate": {
+            "type": "number"
+          },
+          "window_days": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "DiscoveryEventRequest": {
         "properties": {
           "client_occurred_at": {
@@ -10168,7 +11765,7 @@
             "type": "string"
           },
           "type": {
-            "type": "string"
+            "$ref": "#/components/schemas/EventTypeName"
           }
         },
         "type": "object"
@@ -10314,9 +11911,549 @@
         },
         "type": "object"
       },
+      "ErrorCodeKinds": {
+        "required": [
+          "internal",
+          "request.invalid_id",
+          "request.invalid_body",
+          "request.too_large",
+          "request.timeout",
+          "auth.throttled",
+          "auth.unavailable",
+          "auth.token_invalid",
+          "auth.token_missing",
+          "auth.token_malformed",
+          "auth.token_signature_invalid",
+          "auth.token_expired",
+          "auth.token_revoked",
+          "auth.token_claim_missing_exp",
+          "auth.token_claim_invalid_iss",
+          "auth.token_claim_invalid_aud",
+          "auth.token_claim_invalid_sub",
+          "auth.token_claim_invalid_iat",
+          "auth_failure.invalid_body",
+          "eventstream.streaming_unsupported",
+          "eventstream.too_many_streams",
+          "observe.principal_required",
+          "observe.invalid_group_by",
+          "observe.invalid_window_days",
+          "observe.discography_quality_timeout",
+          "observe.event_feed_unavailable",
+          "observe.stream_subscriber_limit",
+          "observe.streaming_unsupported",
+          "observe.stream_unavailable",
+          "catalog.track_not_found",
+          "catalog.playlist_not_found",
+          "catalog.audio_not_available",
+          "catalog.audio_temporarily_unavailable",
+          "catalog.temporarily_unavailable",
+          "catalog.audio_orphaned",
+          "catalog.track_already_in_playlist",
+          "catalog.track_ids_required",
+          "catalog.batch_too_large",
+          "catalog.invalid_track_id",
+          "catalog.featured_artist_key_required",
+          "catalog.invalid_deezer_id",
+          "catalog.playlist_full",
+          "catalog.too_many_playlists",
+          "catalog.library_full",
+          "catalog.backfill_cooling_down",
+          "catalog.backfill_in_progress",
+          "catalog.audio_rate_limited",
+          "catalog.write_rate_limited",
+          "catalog.validation_error",
+          "discovery.rate_limited",
+          "discovery.invalid_favorite",
+          "discovery.favorites_full",
+          "discovery.invalid_event",
+          "discovery.invalid_body",
+          "discovery.invalid_event_type",
+          "discovery.invalid_kind",
+          "discovery.invalid_param",
+          "discovery.invalid_provider",
+          "discovery.q_required",
+          "discovery.all_providers_failed",
+          "discovery.content_unserved",
+          "discovery.provider_timeout",
+          "discovery.provider_rate_limited",
+          "discovery.provider_circuit_open",
+          "enrichment_unavailable",
+          "discovery.provider_error",
+          "playback.rate_limited",
+          "playback.unavailable",
+          "playback.stale_queue_write",
+          "playback.queue_position_mismatch",
+          "playback.position_ms_negative",
+          "playback.queue_too_long",
+          "playback.string_too_long",
+          "playback.string_contains_nul",
+          "playback.current_idx_out_of_range",
+          "playback.current_track_id_missing",
+          "playback.unknown_repeat_mode",
+          "playback.unknown_source_kind",
+          "playback.unrecognized_source_id",
+          "playback.malformed_track_id",
+          "playback.natural_order_mismatch",
+          "acquisition.retry_not_failed",
+          "acquisition.cooldown_active",
+          "acquisition.reacquire_not_ready",
+          "acquisition.job_in_flight",
+          "acquisition.shutting_down",
+          "acquisition.paused"
+        ],
+        "properties": {
+          "acquisition.cooldown_active": {
+            "const": "rate_limited",
+            "type": "string"
+          },
+          "acquisition.job_in_flight": {
+            "const": "conflict",
+            "type": "string"
+          },
+          "acquisition.paused": {
+            "const": "unavailable",
+            "type": "string"
+          },
+          "acquisition.reacquire_not_ready": {
+            "const": "conflict",
+            "type": "string"
+          },
+          "acquisition.retry_not_failed": {
+            "const": "conflict",
+            "type": "string"
+          },
+          "acquisition.shutting_down": {
+            "const": "unavailable",
+            "type": "string"
+          },
+          "auth.throttled": {
+            "const": "rate_limited",
+            "type": "string"
+          },
+          "auth.token_claim_invalid_aud": {
+            "const": "unauthenticated",
+            "type": "string"
+          },
+          "auth.token_claim_invalid_iat": {
+            "const": "unauthenticated",
+            "type": "string"
+          },
+          "auth.token_claim_invalid_iss": {
+            "const": "unauthenticated",
+            "type": "string"
+          },
+          "auth.token_claim_invalid_sub": {
+            "const": "unauthenticated",
+            "type": "string"
+          },
+          "auth.token_claim_missing_exp": {
+            "const": "unauthenticated",
+            "type": "string"
+          },
+          "auth.token_expired": {
+            "const": "unauthenticated",
+            "type": "string"
+          },
+          "auth.token_invalid": {
+            "const": "unauthenticated",
+            "type": "string"
+          },
+          "auth.token_malformed": {
+            "const": "unauthenticated",
+            "type": "string"
+          },
+          "auth.token_missing": {
+            "const": "unauthenticated",
+            "type": "string"
+          },
+          "auth.token_revoked": {
+            "const": "unauthenticated",
+            "type": "string"
+          },
+          "auth.token_signature_invalid": {
+            "const": "unauthenticated",
+            "type": "string"
+          },
+          "auth.unavailable": {
+            "const": "unavailable",
+            "type": "string"
+          },
+          "auth_failure.invalid_body": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "catalog.audio_not_available": {
+            "const": "not_found",
+            "type": "string"
+          },
+          "catalog.audio_orphaned": {
+            "const": "internal",
+            "type": "string"
+          },
+          "catalog.audio_rate_limited": {
+            "const": "rate_limited",
+            "type": "string"
+          },
+          "catalog.audio_temporarily_unavailable": {
+            "const": "unavailable",
+            "type": "string"
+          },
+          "catalog.backfill_cooling_down": {
+            "const": "rate_limited",
+            "type": "string"
+          },
+          "catalog.backfill_in_progress": {
+            "const": "conflict",
+            "type": "string"
+          },
+          "catalog.batch_too_large": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "catalog.featured_artist_key_required": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "catalog.invalid_deezer_id": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "catalog.invalid_track_id": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "catalog.library_full": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "catalog.playlist_full": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "catalog.playlist_not_found": {
+            "const": "not_found",
+            "type": "string"
+          },
+          "catalog.temporarily_unavailable": {
+            "const": "unavailable",
+            "type": "string"
+          },
+          "catalog.too_many_playlists": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "catalog.track_already_in_playlist": {
+            "const": "conflict",
+            "type": "string"
+          },
+          "catalog.track_ids_required": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "catalog.track_not_found": {
+            "const": "not_found",
+            "type": "string"
+          },
+          "catalog.validation_error": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "catalog.write_rate_limited": {
+            "const": "rate_limited",
+            "type": "string"
+          },
+          "discovery.all_providers_failed": {
+            "const": "unavailable",
+            "type": "string"
+          },
+          "discovery.content_unserved": {
+            "const": "not_found",
+            "type": "string"
+          },
+          "discovery.favorites_full": {
+            "const": "conflict",
+            "type": "string"
+          },
+          "discovery.invalid_body": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "discovery.invalid_event": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "discovery.invalid_event_type": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "discovery.invalid_favorite": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "discovery.invalid_kind": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "discovery.invalid_param": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "discovery.invalid_provider": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "discovery.provider_circuit_open": {
+            "const": "unavailable",
+            "type": "string"
+          },
+          "discovery.provider_error": {
+            "const": "upstream_failed",
+            "type": "string"
+          },
+          "discovery.provider_rate_limited": {
+            "const": "unavailable",
+            "type": "string"
+          },
+          "discovery.provider_timeout": {
+            "const": "timeout",
+            "type": "string"
+          },
+          "discovery.q_required": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "discovery.rate_limited": {
+            "const": "rate_limited",
+            "type": "string"
+          },
+          "enrichment_unavailable": {
+            "const": "unavailable",
+            "type": "string"
+          },
+          "eventstream.streaming_unsupported": {
+            "const": "internal",
+            "type": "string"
+          },
+          "eventstream.too_many_streams": {
+            "const": "rate_limited",
+            "type": "string"
+          },
+          "internal": {
+            "const": "internal",
+            "type": "string"
+          },
+          "observe.discography_quality_timeout": {
+            "const": "timeout",
+            "type": "string"
+          },
+          "observe.event_feed_unavailable": {
+            "const": "unavailable",
+            "type": "string"
+          },
+          "observe.invalid_group_by": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "observe.invalid_window_days": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "observe.principal_required": {
+            "const": "forbidden",
+            "type": "string"
+          },
+          "observe.stream_subscriber_limit": {
+            "const": "rate_limited",
+            "type": "string"
+          },
+          "observe.stream_unavailable": {
+            "const": "unavailable",
+            "type": "string"
+          },
+          "observe.streaming_unsupported": {
+            "const": "internal",
+            "type": "string"
+          },
+          "playback.current_idx_out_of_range": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "playback.current_track_id_missing": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "playback.malformed_track_id": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "playback.natural_order_mismatch": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "playback.position_ms_negative": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "playback.queue_position_mismatch": {
+            "const": "conflict",
+            "type": "string"
+          },
+          "playback.queue_too_long": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "playback.rate_limited": {
+            "const": "rate_limited",
+            "type": "string"
+          },
+          "playback.stale_queue_write": {
+            "const": "conflict",
+            "type": "string"
+          },
+          "playback.string_contains_nul": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "playback.string_too_long": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "playback.unavailable": {
+            "const": "unavailable",
+            "type": "string"
+          },
+          "playback.unknown_repeat_mode": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "playback.unknown_source_kind": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "playback.unrecognized_source_id": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "request.invalid_body": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "request.invalid_id": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "request.timeout": {
+            "const": "timeout",
+            "type": "string"
+          },
+          "request.too_large": {
+            "const": "too_large",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "EvalQueryDTO": {
+        "required": [
+          "query",
+          "expect",
+          "passed",
+          "position"
+        ],
+        "properties": {
+          "expect": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "position": {
+            "type": "integer"
+          },
+          "query": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "EvalStatusDTO": {
+        "required": [
+          "enabled",
+          "paused",
+          "state"
+        ],
+        "properties": {
+          "baseline": {
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string"
+          },
+          "errored": {
+            "type": "integer"
+          },
+          "last_run": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "queries": {
+            "items": {
+              "$ref": "#/components/schemas/EvalQueryDTO"
+            },
+            "type": "array"
+          },
+          "score": {
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "EventPayloadDTO": {
         "additionalProperties": true,
         "type": "object"
+      },
+      "EventTypeName": {
+        "enum": [
+          "acquisition_ui",
+          "client_error",
+          "completed",
+          "detail_health",
+          "download_failed",
+          "failure_shown",
+          "library_add",
+          "outbox_flush_failed",
+          "play",
+          "play_start",
+          "playback_health",
+          "result_clicked",
+          "results_shown",
+          "screen_view",
+          "search_degraded",
+          "search_failed",
+          "skip",
+          "sse_reconnect",
+          "user_action",
+          "wrong_album"
+        ],
+        "type": "string"
       },
       "ExtrasDTO": {
         "properties": {
@@ -10552,6 +12689,55 @@
         },
         "type": "object"
       },
+      "HealthResponse": {
+        "required": [
+          "db",
+          "redis",
+          "auth",
+          "detail",
+          "goroutines",
+          "heap_mb"
+        ],
+        "properties": {
+          "auth": {
+            "type": "string"
+          },
+          "db": {
+            "type": "string"
+          },
+          "detail": {
+            "$ref": "#/components/schemas/DependencyDetailDTO"
+          },
+          "goroutines": {
+            "type": "integer"
+          },
+          "heap_mb": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "redis": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "LatencyStats": {
+        "required": [
+          "routes"
+        ],
+        "properties": {
+          "routes": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RouteLatencyStats"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "ListAlbumsResponse": {
         "required": [
           "items",
@@ -10650,6 +12836,27 @@
           },
           "total": {
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "LiveMetricsResponse": {
+        "required": [
+          "latency",
+          "providers"
+        ],
+        "properties": {
+          "latency": {
+            "$ref": "#/components/schemas/LatencyStats"
+          },
+          "providers": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProviderOutcomesDTO"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -11047,6 +13254,25 @@
         },
         "type": "object"
       },
+      "ProviderOutcomesDTO": {
+        "required": [
+          "ok",
+          "quota",
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "integer"
+          },
+          "ok": {
+            "type": "integer"
+          },
+          "quota": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "ProviderStatusDTO": {
         "required": [
           "provider",
@@ -11374,6 +13600,34 @@
         },
         "type": "object"
       },
+      "RouteLatencyStats": {
+        "required": [
+          "count",
+          "sum_ms",
+          "buckets",
+          "status"
+        ],
+        "properties": {
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/BucketCountStats"
+            },
+            "type": "array"
+          },
+          "count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusClassStats"
+          },
+          "sum_ms": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "SaveQueuePositionRequest": {
         "properties": {
           "current_index": {
@@ -11562,6 +13816,28 @@
         },
         "type": "object"
       },
+      "StatusClassStats": {
+        "required": [
+          "2xx",
+          "4xx",
+          "5xx"
+        ],
+        "properties": {
+          "2xx": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "4xx": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "5xx": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "StreamFrame": {
         "oneOf": [
           {
@@ -11686,6 +13962,31 @@
             "type": "integer"
           },
           "timecode": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "TapEventDTO": {
+        "required": [
+          "type",
+          "timestamp"
+        ],
+        "properties": {
+          "corr_id": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "type": {
+            "type": "string"
+          },
+          "user": {
             "type": "string"
           }
         },

@@ -26,7 +26,7 @@ const (
 var (
 	jsonTagKeys  = []string{"json", "const", "default", "minimum", "maximum"}
 	bodyTagKeys  = []string{"json", "required", "default", "minimum", "maximum"}
-	queryTagKeys = []string{"query", "required", "default", "minimum", "maximum"}
+	queryTagKeys = []string{"query", "required", "default", "minimum", "maximum", "maxLength", "maxWords"}
 	jsonOptions  = []string{"omitempty", "omitzero"}
 
 	typeOfTime     = reflect.TypeFor[time.Time]()

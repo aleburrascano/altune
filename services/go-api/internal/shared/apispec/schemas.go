@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/swaggest/jsonschema-go"
@@ -17,6 +18,7 @@ import (
 const (
 	componentsPrefix = "#/components/schemas/"
 	problemName      = "Problem"
+	codeKindsName    = "ErrorCodeKinds"
 )
 
 type typed struct {
@@ -75,7 +77,7 @@ func (g *generator) schema(t reflect.Type, mode tagMode) (jsonschema.Schema, err
 	}
 	switch mode {
 	case queryMode:
-		opts = append(opts, jsonschema.PropertyNameTag("query"), jsonschema.InlineRefs)
+		opts = append(opts, jsonschema.PropertyNameTag("query"), jsonschema.InlineRefs, jsonschema.InterceptProp(queryProp))
 	case bodyMode:
 		opts = append(opts, jsonschema.RootRef, jsonschema.InterceptProp(bodyProp))
 	case jsonMode:
@@ -151,6 +153,24 @@ func dropFalseNullability(mode tagMode) jsonschema.InterceptNullabilityFunc {
 	}
 }
 
+const maxWordsExtension = "x-max-words"
+
+func queryProp(p jsonschema.InterceptPropParams) error {
+	if !p.Processed {
+		return nil
+	}
+	words, tagged := p.Field.Tag.Lookup("maxWords")
+	if !tagged {
+		return nil
+	}
+	limit, err := strconv.Atoi(words)
+	if err != nil {
+		return fmt.Errorf("query parameter %s: maxWords %q is not a number", p.Name, words)
+	}
+	p.PropertySchema.WithExtraPropertiesItem(maxWordsExtension, limit)
+	return nil
+}
+
 func bodyProp(p jsonschema.InterceptPropParams) error {
 	if p.Processed {
 		dropSiblingTypes(p.PropertySchema)
@@ -211,7 +231,23 @@ func (g *generator) problem() error {
 	}
 	s.Properties["code"] = codeSchema(names)
 	g.schemas[problemName] = s
+	g.schemas[codeKindsName] = codeKindsSchema(catalog)
 	return nil
+}
+
+func codeKindsSchema(catalog []apierror.Code) jsonschema.Schema {
+	var s jsonschema.Schema
+	s.AddType(jsonschema.Object)
+	s.Properties = map[string]jsonschema.SchemaOrBool{}
+	for _, c := range catalog {
+		var kind jsonschema.Schema
+		kind.AddType(jsonschema.String)
+		value := any(c.Kind().String())
+		kind.Const = &value
+		s.Properties[c.String()] = kind.ToSchemaOrBool()
+		s.Required = append(s.Required, c.String())
+	}
+	return s
 }
 
 func codeSchema(names []string) jsonschema.SchemaOrBool {
