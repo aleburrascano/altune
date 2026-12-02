@@ -354,7 +354,7 @@ go_affected() {
 
 if touches '^services/go-api/openapi\.json$|^services/go-api/scripts/genoverseertypes/|^services/go-api/internal/overseer/internal/adapters/goapi/wire\.generated\.go$' || [ $full = 1 ]; then
   go_pin services/go-api
-  if [ -d services/go-api/scripts/genoverseertypes ] && need go "overseer wire types"; then
+  if need go "overseer wire types"; then
     check "overseer wire types match the go-api spec (genoverseertypes --check)" services/go-api go run ./scripts/genoverseertypes --check openapi.json internal/overseer/internal/adapters/goapi/wire.generated.go
   fi
 fi

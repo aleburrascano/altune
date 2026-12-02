@@ -96,6 +96,33 @@ func TestClientEvents_ACorrelationIdWithANULIsDroppedNotStored(t *testing.T) {
 	}
 }
 
+func TestClientEvents_APayloadStringThatIsNotValidUTF8IsStoredWithReplacementCharacters(t *testing.T) {
+	const head = `{"type":"client_error","event_id":"11111111-1111-1111-1111-111111111111","payload":{"message":"`
+	const tail = `"}}`
+	bodies := map[string]string{
+		"a lone surrogate": head + `a\ud83db` + tail,
+		"a stray raw byte": head + "a\xffb" + tail,
+	}
+	for name, body := range bodies {
+		t.Run(name, func(t *testing.T) {
+			rec := &stubRecorder{}
+			h := clientEventsRouter(t, rec, &stubSink{}, handler.DefaultClientEventLimit)
+
+			resp := postClientEvent(t, h, ids.NewUserId(uuid.New()), body)
+
+			if resp.Code != http.StatusNoContent || len(rec.recorded) != 1 {
+				t.Fatalf("status = %d, recorded = %d, want 204 and one event", resp.Code, len(rec.recorded))
+			}
+			if got := string(rec.recorded[0].Payload["message"]); got != `"a�b"` {
+				t.Errorf("stored message = %s, want the replacement character", got)
+			}
+			if err := rec.recorded[0].Validate(); err != nil {
+				t.Errorf("Validate: %v", err)
+			}
+		})
+	}
+}
+
 func TestClientEvents_ATypeAnotherModuleOwnsIsRefusedBeforeAnythingIsStored(t *testing.T) {
 	for _, typ := range []string{"results_shown", "play", "library_add", "search_performed", "nonsense", ""} {
 		t.Run(typ, func(t *testing.T) {

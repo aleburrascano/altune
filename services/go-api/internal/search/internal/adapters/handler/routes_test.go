@@ -11,7 +11,10 @@ import (
 	"testing"
 )
 
-const discoveryPrefix = "/v1/discovery"
+const (
+	discoveryPrefix     = "/v1/discovery"
+	discoveryLimitCount = 10
+)
 
 type specParameter struct {
 	Name     string `json:"name"`
@@ -82,7 +85,7 @@ func TestSpecLimits_TheServerRejectsJustAboveEachMaximumTheSpecNames(t *testing.
 			})
 		}
 	}
-	if checked == 0 {
-		t.Fatal("the spec names no maximum on a discovery query parameter")
+	if checked != discoveryLimitCount {
+		t.Fatalf("checked %d discovery limits, want %d; a maximum went missing from the spec or a new one needs a place here", checked, discoveryLimitCount)
 	}
 }

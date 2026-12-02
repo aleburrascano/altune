@@ -9,6 +9,7 @@ import (
 	"altune/go-api/internal/shared/telemetry"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -68,13 +69,19 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	payload, err := cleanedPayload(req.Payload)
+	if err != nil {
+		httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeDiscoveryInvalidBody, "invalid payload"))
+		return
+	}
+
 	event := domain.ClientEvent{
 		UserId:           userId,
 		Type:             eventType,
 		EventId:          req.EventID,
 		CorrelationId:    boundedCorrelationID(req.CorrelationID),
 		ClientOccurredAt: parseClientTime(req.ClientOccurredAt),
-		Payload:          domain.Payload(req.Payload),
+		Payload:          payload,
 	}
 	if err := h.recorder.Record(r.Context(), event); err != nil {
 		httpserver.HandleServiceError(w, r, mapClientEventError(err))
@@ -91,6 +98,22 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 		Payload:       sinkPayload(event.Payload),
 	})
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func cleanedPayload(p clientEventPayload) (domain.Payload, error) {
+	out := make(domain.Payload, len(p))
+	for key, raw := range p {
+		var value any
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return nil, fmt.Errorf("decode payload key: %w", err)
+		}
+		cleaned, err := json.Marshal(value)
+		if err != nil {
+			return nil, fmt.Errorf("encode payload key: %w", err)
+		}
+		out[key] = cleaned
+	}
+	return out, nil
 }
 
 func boundedCorrelationID(raw domain.ClientCorrelationID) domain.ClientCorrelationID {
