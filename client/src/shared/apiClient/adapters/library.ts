@@ -21,9 +21,9 @@ export type LibraryQuery = {
 
 type Schemas = components['schemas'];
 
-export type AlbumGroup = Schemas['AlbumGroupDTO'];
+type AlbumGroup = Schemas['AlbumGroupDTO'];
 
-export type ArtistGroup = Schemas['ArtistGroupDTO'];
+type ArtistGroup = Schemas['ArtistGroupDTO'];
 
 export type ListAlbumsResponse = Schemas['ListAlbumsResponse'];
 
