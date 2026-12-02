@@ -12,7 +12,7 @@ var youtubeIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{11}$`)
 
 type AudioLink struct {
 	Provider   AudioProvider
-	ExternalID string
+	ExternalID ProviderExternalID
 	URL        string
 }
 
@@ -30,7 +30,7 @@ func SoundCloudLink(raw string) (AudioLink, bool) {
 	if len(canonical) > maxAudioLinkLength {
 		return AudioLink{}, false
 	}
-	return AudioLink{Provider: AudioProviderSoundCloud, ExternalID: canonical, URL: canonical}, true
+	return AudioLink{Provider: AudioProviderSoundCloud, ExternalID: ProviderExternalID(canonical), URL: canonical}, true
 }
 
 func YouTubeLink(raw string) (AudioLink, bool) {
@@ -42,7 +42,7 @@ func YouTubeLink(raw string) (AudioLink, bool) {
 	if !youtubeIDPattern.MatchString(id) {
 		return AudioLink{}, false
 	}
-	return AudioLink{Provider: AudioProviderYouTube, ExternalID: id, URL: "https://www.youtube.com/watch?v=" + id}, true
+	return AudioLink{Provider: AudioProviderYouTube, ExternalID: ProviderExternalID(id), URL: "https://www.youtube.com/watch?v=" + id}, true
 }
 
 func youTubeID(u *url.URL) string {

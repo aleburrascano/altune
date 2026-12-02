@@ -8,11 +8,11 @@ func WithPop(r domain.SearchResult, pop float64) domain.SearchResult {
 }
 
 func DeezerTrack(title, artist string, pop float64) domain.SearchResult {
-	return WithPop(Track(title, artist, domain.ProviderDeezer, nil), pop)
+	return WithPop(Track(title, artist, domain.ProviderDeezer), pop)
 }
 
 func DeezerAlbum(title, artist string, pop float64) domain.SearchResult {
-	return WithPop(Res(domain.ResultKindAlbum, title, artist, domain.ProviderDeezer, nil), pop)
+	return WithPop(Res(domain.ResultKindAlbum, title, artist, domain.ProviderDeezer), pop)
 }
 
 func Titles(results []domain.SearchResult) []string {

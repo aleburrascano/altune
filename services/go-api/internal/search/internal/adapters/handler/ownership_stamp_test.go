@@ -57,19 +57,19 @@ func goldenOwned() goldenOwnershipReader {
 	}}
 }
 
-func goldenTrack(title, id string, extras map[string]any) domain.SearchResult {
+func goldenTrack(title, id string, extras domain.Extras) domain.SearchResult {
 	return memory.NewResult(
 		domain.ResultKindTrack,
 		title,
 		memory.WithSubtitle("Artist"),
 		memory.WithConfidence(domain.ConfidenceHigh),
-		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: id}}),
+		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(id)}}),
 		memory.WithExtras(extras),
 	)
 }
 
 func goldenPlaced(title, id string, track int) domain.SearchResult {
-	r := goldenTrack(title, id, map[string]any{})
+	r := goldenTrack(title, id, domain.Extras{})
 	r.TrackPosition = domain.TrackPosition{Track: track}
 	return r
 }
@@ -80,14 +80,14 @@ func goldenAlbum(title, id string) domain.SearchResult {
 		title,
 		memory.WithSubtitle("Artist"),
 		memory.WithConfidence(domain.ConfidenceHigh),
-		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: id}}),
+		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(id)}}),
 	)
 }
 
 func goldenTracks() []domain.SearchResult {
 	return []domain.SearchResult{
-		goldenTrack("Owned Song", "1", nil),
-		goldenTrack("Stranger Song", "2", map[string]any{}),
+		goldenTrack("Owned Song", "1", domain.Extras{}),
+		goldenTrack("Stranger Song", "2", domain.Extras{}),
 		goldenPlaced("Placed Song", "3", 7),
 		goldenAlbum("Owned Song", "4"),
 	}
@@ -95,7 +95,7 @@ func goldenTracks() []domain.SearchResult {
 
 func goldenAlbumPageTracks() []domain.SearchResult {
 	tracks := goldenTracks()
-	tracks[0] = goldenTrack("Owned Song", "1", map[string]any{})
+	tracks[0] = goldenTrack("Owned Song", "1", domain.Extras{})
 	tracks[0].ISRC = "USRC17607839"
 	tracks[0].TrackPosition = domain.TrackPosition{Track: 1}
 	return tracks

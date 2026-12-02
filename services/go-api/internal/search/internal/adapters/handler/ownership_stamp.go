@@ -48,16 +48,37 @@ func (h *DiscoveryHandler) AttachOwnership(stamper OwnershipStamper) error {
 	return nil
 }
 
-func (h *DiscoveryHandler) stampOwnership(ctx context.Context, userId ids.UserId, items []service.OwnableItem) {
-	h.ownership.StampOwnership(ctx, userId, items)
+type ownable struct {
+	item service.OwnableItem
+	seal func()
 }
 
-func (h *DiscoveryHandler) enrichAlbumOwnership(ctx context.Context, userId ids.UserId, items []service.OwnableItem) {
-	_ = h.ownership.EnrichAlbumTracks(ctx, userId, items)
+func serviceItems(targets []ownable) []service.OwnableItem {
+	items := make([]service.OwnableItem, len(targets))
+	for i, t := range targets {
+		items[i] = t.item
+	}
+	return items
 }
 
-func ownableItems(slates ...[]SearchResultDTO) []service.OwnableItem {
-	var out []service.OwnableItem
+func sealAll(targets []ownable) {
+	for _, t := range targets {
+		t.seal()
+	}
+}
+
+func (h *DiscoveryHandler) stampOwnership(ctx context.Context, userId ids.UserId, targets []ownable) {
+	h.ownership.StampOwnership(ctx, userId, serviceItems(targets))
+	sealAll(targets)
+}
+
+func (h *DiscoveryHandler) enrichAlbumOwnership(ctx context.Context, userId ids.UserId, targets []ownable) {
+	_ = h.ownership.EnrichAlbumTracks(ctx, userId, serviceItems(targets))
+	sealAll(targets)
+}
+
+func ownableItems(slates ...[]SearchResultDTO) []ownable {
+	var out []ownable
 	for _, items := range slates {
 		for i := range items {
 			out = append(out, ownableItem(&items[i]))
@@ -66,23 +87,26 @@ func ownableItems(slates ...[]SearchResultDTO) []service.OwnableItem {
 	return out
 }
 
-func albumTrackItems(albumTitle string, items []SearchResultDTO) []service.OwnableItem {
+func albumTrackItems(albumTitle string, items []SearchResultDTO) []ownable {
 	out := ownableItems(items)
 	for i := range out {
-		out[i].Album = albumTitle
+		out[i].item.Album = albumTitle
 	}
 	return out
 }
 
-func ownableItem(dto *SearchResultDTO) service.OwnableItem {
-	return service.OwnableItem{Kind: dto.Kind, Title: dto.Title, Artist: dto.Subtitle, ISRC: dto.isrc, TrackPosition: dto.position, Extras: &dto.Extras}
+func ownableItem(dto *SearchResultDTO) ownable {
+	return ownable{
+		item: service.OwnableItem{Kind: dto.Kind, Title: dto.Title, Artist: dto.Subtitle, ISRC: dto.isrc, TrackPosition: dto.position, Extras: &dto.extras},
+		seal: func() { dto.Extras = extrasToDTO(dto.extras) },
+	}
 }
 
 func ownershipTargets(
 	results []SearchResultDTO,
 	topResult *SearchResultDTO,
 	sections []ResultSectionDTO,
-) []service.OwnableItem {
+) []ownable {
 	targets := ownableItems(results)
 	if topResult != nil {
 		targets = append(targets, ownableItem(topResult))

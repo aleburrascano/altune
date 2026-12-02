@@ -1,7 +1,7 @@
 package domain
 
 type MusicBrainzEnrichment struct {
-	MBID           string
+	MBID           MusicBrainzID
 	Genres         []string
 	Year           int
 	Rating         float64

@@ -54,7 +54,7 @@ func TestSoundCloudAlbumTracksLive(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetArtistAlbums: %v", err)
 	}
-	var singleID, epID string
+	var singleID, epID domain.ProviderExternalID
 	for _, r := range albums {
 		if r.Title == "14 HAHAHA LOL" && len(r.Sources) > 0 {
 			singleID = r.Sources[0].ExternalID
@@ -67,7 +67,7 @@ func TestSoundCloudAlbumTracksLive(t *testing.T) {
 		t.Fatal("did not find '14 HAHAHA LOL' to test")
 	}
 
-	single, err := a.GetAlbumTracks(ctx, domain.ProviderSoundCloud, singleID)
+	single, err := a.GetAlbumTracks(ctx, domain.ProviderSoundCloud, string(singleID))
 	if err != nil {
 		t.Fatalf("GetAlbumTracks(single): %v", err)
 	}
@@ -77,7 +77,7 @@ func TestSoundCloudAlbumTracksLive(t *testing.T) {
 	}
 
 	if epID != "" {
-		ep, err := a.GetAlbumTracks(ctx, domain.ProviderSoundCloud, epID)
+		ep, err := a.GetAlbumTracks(ctx, domain.ProviderSoundCloud, string(epID))
 		if err != nil {
 			t.Fatalf("GetAlbumTracks(ep): %v", err)
 		}

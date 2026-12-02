@@ -18,7 +18,7 @@ const (
 )
 
 type Contributor struct {
-	ProviderID string
+	ProviderID ProviderExternalID
 	Name       string
 	Role       ContributorRole
 }

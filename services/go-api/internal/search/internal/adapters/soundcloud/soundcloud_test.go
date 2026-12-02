@@ -390,14 +390,14 @@ func TestSoundCloudAPIAdapter_Search_MapsRichMetadata(t *testing.T) {
 	if r.Duration != 180 {
 		t.Errorf("Duration = %d, want 180 seconds", r.Duration)
 	}
-	if got := r.Extras["playback_count"]; got != int64(999000) {
-		t.Errorf("playback_count = %v (%T), want int64 999000", got, got)
+	if got := r.Extras.PlaybackCount; got != 999000 {
+		t.Errorf("playback_count = %v, want 999000", got)
 	}
-	if r.Extras["genre"] != "Rap" {
-		t.Errorf("genre = %v", r.Extras["genre"])
+	if r.Extras.Genre != "Rap" {
+		t.Errorf("genre = %v", r.Extras.Genre)
 	}
-	if r.Extras["likes_count"] != int64(4200) {
-		t.Errorf("likes_count = %v", r.Extras["likes_count"])
+	if r.Extras.LikesCount != 4200 {
+		t.Errorf("likes_count = %v", r.Extras.LikesCount)
 	}
 }
 
@@ -917,8 +917,8 @@ func TestSoundCloud_GetArtistAlbums_mapsAStandaloneSingleAndSkipsUnusableTracks(
 	if r.ReleaseDate != "2026-07-20T00:00:00Z" {
 		t.Errorf("ReleaseDate = %q, want display_date fallback", r.ReleaseDate)
 	}
-	if r.Extras["genre"] != "rage" {
-		t.Errorf("genre = %v", r.Extras["genre"])
+	if r.Extras.Genre != "rage" {
+		t.Errorf("genre = %v", r.Extras.Genre)
 	}
 }
 
@@ -961,10 +961,10 @@ func TestSoundCloudAPIAdapter_GetRelatedTracks_MapsCollection(t *testing.T) {
 		first.Sources[0].ExternalID != "555" {
 		t.Errorf("source not soundcloud/555: %+v", first.Sources)
 	}
-	if first.Extras["genre"] != "Rap" {
+	if first.Extras.Genre != "Rap" {
 		t.Errorf("genre extra missing: %+v", first.Extras)
 	}
-	if got := first.Extras["playback_count"]; got != int64(12000) {
+	if got := first.Extras.PlaybackCount; got != int64(12000) {
 		t.Errorf("playback_count = %v (%T), want int64 12000", got, got)
 	}
 }

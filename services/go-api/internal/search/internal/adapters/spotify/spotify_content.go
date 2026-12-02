@@ -263,8 +263,8 @@ func mapSpotifyRelease(rel spotifyPFRelease) (domain.SearchResult, bool) {
 	}
 	r := domain.NewProviderResult(domain.ResultKindAlbum, rel.Name, "",
 		spotifyBestImage(rel.CoverArt.Sources),
-		domain.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: rel.ID, URL: spotifyReleaseURL(rel.SharingInfo.ShareURL, rel.ID)},
-		nil)
+		domain.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: domain.ProviderExternalID(rel.ID), URL: spotifyReleaseURL(rel.SharingInfo.ShareURL, rel.ID)},
+		domain.Extras{})
 	r.RecordType = spotifyRecordTypes.Parse(rel.Type)
 	r.ReleaseDate = spotifyReleaseDate(rel.Date.ISOString, rel.Date.Year)
 	r.TrackCount = rel.Tracks.TotalCount
@@ -281,8 +281,8 @@ func mapSpotifyOverviewTrack(t spotifyPFTrack) (domain.SearchResult, bool) {
 	}
 	r := domain.NewProviderResult(domain.ResultKindTrack, t.Name, artist,
 		spotifyBestImage(t.AlbumOfTrack.CoverArt.Sources),
-		domain.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: t.ID, URL: "https://open.spotify.com/track/" + t.ID},
-		nil)
+		domain.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: domain.ProviderExternalID(t.ID), URL: "https://open.spotify.com/track/" + t.ID},
+		domain.Extras{})
 	r.Explicit = spotifyExplicit(t.ContentRating.Label)
 	r.Contributors = spotifyContributors(t.Artists.Items)
 	if t.Duration.TotalMilliseconds > 0 {
@@ -300,12 +300,9 @@ func mapSpotifyAlbumTrack(t spotifyAlbumTrack) (domain.SearchResult, bool) {
 	if len(t.Artists.Items) > 0 {
 		artist = t.Artists.Items[0].Profile.Name
 	}
-	extras := map[string]any{}
-	if feats := spotifyFeaturedArtists(t); len(feats) > 0 {
-		extras[domain.ExtraFeaturedArtists] = domain.FeaturedArtistsToExtras(feats)
-	}
+	extras := domain.Extras{FeaturedArtists: spotifyFeaturedArtists(t)}
 	r := domain.NewProviderResult(domain.ResultKindTrack, t.Name, artist, "",
-		domain.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: id, URL: "https://open.spotify.com/track/" + id},
+		domain.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: domain.ProviderExternalID(id), URL: "https://open.spotify.com/track/" + id},
 		extras)
 	r.TrackPosition = domain.TrackPosition{Disc: t.DiscNumber, Track: t.TrackNumber}
 	r.Explicit = spotifyExplicit(t.ContentRating.Label)

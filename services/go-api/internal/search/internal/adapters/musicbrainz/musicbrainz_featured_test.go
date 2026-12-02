@@ -27,7 +27,7 @@ func featuredOn(t *testing.T, credits ...credit) []domain.FeaturedArtist {
 	if len(results) != 1 {
 		t.Fatalf("results = %d, want 1 recording", len(results))
 	}
-	return domain.FeaturedArtistsFromExtras(results[0].Extras)
+	return results[0].Extras.FeaturedArtists
 }
 
 func TestMusicBrainzAdapter_SearchStructured_featuredArtistsFollowTheFeatJoinPhrase(t *testing.T) {

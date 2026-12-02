@@ -177,13 +177,10 @@ func mapYTMusicTrack(t *ytmTrack) domain.SearchResult {
 	if len(t.Thumbnails) > 0 {
 		imageURL = t.Thumbnails[len(t.Thumbnails)-1].URL
 	}
-	extras := make(map[string]any)
-	if t.Album.Name != "" {
-		extras[domain.ExtraAlbum] = t.Album.Name
-	}
+	extras := domain.Extras{Album: t.Album.Name}
 
 	r := domain.NewProviderResult(domain.ResultKindTrack, t.Title, subtitle, imageURL,
-		domain.ProviderLink{Provider: domain.ProviderYouTube, ExternalID: t.VideoID, URL: "https://music.youtube.com/watch?v=" + t.VideoID},
+		domain.ProviderLink{Provider: domain.ProviderYouTube, ExternalID: domain.ProviderExternalID(t.VideoID), URL: "https://music.youtube.com/watch?v=" + t.VideoID},
 		extras)
 	r.Album = t.Album.Name
 	r.Duration = t.Duration
@@ -202,11 +199,9 @@ func mapYTMusicVideo(v *ytmVideo) domain.SearchResult {
 	if len(v.Thumbnails) > 0 {
 		imageURL = v.Thumbnails[len(v.Thumbnails)-1].URL
 	}
-	extras := make(map[string]any)
-
 	r := domain.NewProviderResult(domain.ResultKindTrack, v.Title, subtitle, imageURL,
-		domain.ProviderLink{Provider: domain.ProviderYouTube, ExternalID: v.VideoID, URL: "https://music.youtube.com/watch?v=" + v.VideoID},
-		extras)
+		domain.ProviderLink{Provider: domain.ProviderYouTube, ExternalID: domain.ProviderExternalID(v.VideoID), URL: "https://music.youtube.com/watch?v=" + v.VideoID},
+		domain.Extras{})
 	r.Duration = v.Duration
 	return r
 }
@@ -220,11 +215,9 @@ func mapYTMusicAlbum(a *ytmAlbum) domain.SearchResult {
 	if len(a.Thumbnails) > 0 {
 		imageURL = a.Thumbnails[len(a.Thumbnails)-1].URL
 	}
-	extras := make(map[string]any)
-
 	r := domain.NewProviderResult(domain.ResultKindAlbum, a.Title, subtitle, imageURL,
-		domain.ProviderLink{Provider: domain.ProviderYouTube, ExternalID: a.BrowseID, URL: "https://music.youtube.com/browse/" + a.BrowseID},
-		extras)
+		domain.ProviderLink{Provider: domain.ProviderYouTube, ExternalID: domain.ProviderExternalID(a.BrowseID), URL: "https://music.youtube.com/browse/" + a.BrowseID},
+		domain.Extras{})
 	r.RecordType = domain.RecordType(a.Type)
 	if a.IsExplicit {
 		r.Explicit = domain.BoolPtr(true)
@@ -316,8 +309,8 @@ func mapYTMusicArtist(a *ytmArtistItem) domain.SearchResult {
 	}
 
 	return domain.NewProviderResult(domain.ResultKindArtist, a.Artist, "", imageURL,
-		domain.ProviderLink{Provider: domain.ProviderYouTube, ExternalID: a.BrowseID, URL: "https://music.youtube.com/channel/" + a.BrowseID},
-		nil)
+		domain.ProviderLink{Provider: domain.ProviderYouTube, ExternalID: domain.ProviderExternalID(a.BrowseID), URL: "https://music.youtube.com/channel/" + a.BrowseID},
+		domain.Extras{})
 }
 
 func (*YouTubeMusicArtworkLookup) ArtworkSource() domain.ProviderKey {

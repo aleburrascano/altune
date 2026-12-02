@@ -71,7 +71,7 @@ func TestRank_SingleCharQueryIsNotGatedOut(t *testing.T) {
 }
 
 func TestRank_BrowseableSourceGate(t *testing.T) {
-	itunesAlbum := memory.WithPop(memory.Res(domain.ResultKindAlbum, "Humble", "Artist A", domain.ProviderITunes, nil), 99)
+	itunesAlbum := memory.WithPop(memory.Res(domain.ResultKindAlbum, "Humble", "Artist A", domain.ProviderITunes), 99)
 	trk := memory.DeezerTrack("Humble", "Artist A", 10)
 
 	got := service.Rank([]service.Entity{ent(itunesAlbum), ent(trk)}, "humble")
@@ -84,7 +84,7 @@ func TestRank_BrowseableSourceGate(t *testing.T) {
 func TestRank_MultiSourceTiebreakWithinEqualRelevanceAndPopularity(t *testing.T) {
 	single := memory.DeezerTrack("Crazy", "Artist A", 50)
 
-	multi := memory.WithPop(memory.Track("Crazy", "Artist A", domain.ProviderDeezer, nil), 50)
+	multi := memory.WithPop(memory.Track("Crazy", "Artist A", domain.ProviderDeezer), 50)
 	multi.Sources = append(multi.Sources, domain.ProviderLink{
 		Provider: domain.ProviderITunes, ExternalID: "x", URL: "https://x",
 	})
@@ -118,37 +118,37 @@ func TestIsLowConfidenceTail(t *testing.T) {
 	}{
 		{
 			name: "single-source soundcloud, no identity → demoted",
-			r:    memory.Track("che rest in bass encore type beat", "prodguy", domain.ProviderSoundCloud, nil),
+			r:    memory.Track("che rest in bass encore type beat", "prodguy", domain.ProviderSoundCloud),
 			want: true,
 		},
 		{
 			name: "single-source spotify, no identity → never demoted",
-			r:    memory.Track("Intro", "che rest in bass", domain.ProviderSpotify, nil),
+			r:    memory.Track("Intro", "che rest in bass", domain.ProviderSpotify),
 			want: false,
 		},
 		{
 			name: "single-source soundcloud but carries album → rescued",
-			r:    withAlbum(memory.Track("Real Song", "Artist", domain.ProviderSoundCloud, nil), "Real Album"),
+			r:    withAlbum(memory.Track("Real Song", "Artist", domain.ProviderSoundCloud), "Real Album"),
 			want: false,
 		},
 		{
 			name: "single-source soundcloud but carries isrc → rescued",
-			r:    memory.WithISRC(memory.Track("Real Song", "Artist", domain.ProviderSoundCloud, nil), "US1234567890"),
+			r:    memory.WithISRC(memory.Track("Real Song", "Artist", domain.ProviderSoundCloud), "US1234567890"),
 			want: false,
 		},
 		{
 			name: "single-source deezer (curated catalog) → never demoted",
-			r:    memory.Track("Real Song", "Artist", domain.ProviderDeezer, nil),
+			r:    memory.Track("Real Song", "Artist", domain.ProviderDeezer),
 			want: false,
 		},
 		{
 			name: "single-source itunes (curated catalog) → never demoted",
-			r:    memory.Track("Real Song", "Artist", domain.ProviderITunes, nil),
+			r:    memory.Track("Real Song", "Artist", domain.ProviderITunes),
 			want: false,
 		},
 		{
 			name: "multi-source soundcloud+deezer (corroborated) → never demoted",
-			r:    multiSource(memory.Track("BA$$", "che", domain.ProviderSoundCloud, nil), domain.ProviderDeezer),
+			r:    multiSource(memory.Track("BA$$", "che", domain.ProviderSoundCloud), domain.ProviderDeezer),
 			want: false,
 		},
 	}
@@ -163,7 +163,7 @@ func TestIsLowConfidenceTail(t *testing.T) {
 }
 
 func TestRankWith_DemotesUGCNoiseBelowCleanResult(t *testing.T) {
-	junk := memory.Track("rest in bass encore type beat", "prodguy", domain.ProviderSoundCloud, nil)
+	junk := memory.Track("rest in bass encore type beat", "prodguy", domain.ProviderSoundCloud)
 	clean := memory.DeezerTrack("Encore", "Che", 10)
 
 	base := service.Rank([]service.Entity{ent(clean), ent(junk)}, "rest in bass encore")
@@ -181,7 +181,7 @@ func TestRankWith_DemotesUGCNoiseBelowCleanResult(t *testing.T) {
 }
 
 func TestRankWith_NilPredicateMatchesRank(t *testing.T) {
-	junk := memory.Track("crazy bootleg edit", "uploader", domain.ProviderSoundCloud, nil)
+	junk := memory.Track("crazy bootleg edit", "uploader", domain.ProviderSoundCloud)
 	clean := memory.DeezerTrack("Crazy", "Gnarls Barkley", 50)
 	entities := []service.Entity{ent(clean), ent(junk)}
 
@@ -235,16 +235,16 @@ func TestRankPipelineNoReshape_SkipsListShaping(t *testing.T) {
 }
 
 func twoSourceTrack(title, artist string, rank int64) domain.SearchResult {
-	r := memory.Track(title, artist, domain.ProviderITunes, nil)
+	r := memory.Track(title, artist, domain.ProviderITunes)
 	r.ProviderRank = rank
 	r.Sources = append(r.Sources, domain.ProviderLink{
-		Provider: domain.ProviderMusicBrainz, ExternalID: title + ":mb", URL: "https://x/" + title,
+		Provider: domain.ProviderMusicBrainz, ExternalID: domain.ProviderExternalID(title + ":mb"), URL: "https://x/" + title,
 	})
 	return r
 }
 
 func artistWithFans(name string, nbFan int64) domain.SearchResult {
-	r := memory.Res(domain.ResultKindArtist, name, "", domain.ProviderDeezer, nil)
+	r := memory.Res(domain.ResultKindArtist, name, "", domain.ProviderDeezer)
 	r.FanCount = nbFan
 	return r
 }
@@ -277,9 +277,9 @@ func TestProminence_ObscureArtistStaysBelowProminentTrack(t *testing.T) {
 }
 
 func TestProminence_SameKindEqualProminenceFallsThrough(t *testing.T) {
-	hi := memory.Track("Echo", "Artist Hi", domain.ProviderDeezer, nil)
+	hi := memory.Track("Echo", "Artist Hi", domain.ProviderDeezer)
 	hi.ProviderRank = 900_000
-	lo := memory.Track("Echo", "Artist Lo", domain.ProviderDeezer, nil)
+	lo := memory.Track("Echo", "Artist Lo", domain.ProviderDeezer)
 	lo.ProviderRank = 900_000
 	entities := []service.Entity{ent(hi), ent(lo)}
 
@@ -298,7 +298,7 @@ func TestProminence_SameKindEqualProminenceFallsThrough(t *testing.T) {
 
 func TestTailNoiseInTopK(t *testing.T) {
 	clean := memory.DeezerTrack("Clean", "Artist", 50)
-	noise := memory.Track("type beat", "uploader", domain.ProviderSoundCloud, nil)
+	noise := memory.Track("type beat", "uploader", domain.ProviderSoundCloud)
 	results := []domain.SearchResult{clean, noise, noise, clean}
 
 	if got := service.TailNoiseInTopK(results, 5); got != 2 {
@@ -313,7 +313,7 @@ func TestTailNoiseInTopK(t *testing.T) {
 }
 
 func dzArtist(name string, pop float64) domain.SearchResult {
-	return memory.WithPop(memory.Res(domain.ResultKindArtist, name, "", domain.ProviderDeezer, nil), pop)
+	return memory.WithPop(memory.Res(domain.ResultKindArtist, name, "", domain.ProviderDeezer), pop)
 }
 
 func norm(raw string) string { return music.NormalizeForMatch(raw) }
@@ -352,7 +352,7 @@ func inTopN(t *testing.T, got []domain.SearchResult, n int, wantTitle string) {
 }
 
 func TestRankPipeline_GateDominatesPopularity(t *testing.T) {
-	itunesOnlyAlbum := memory.WithPop(memory.Res(domain.ResultKindAlbum, "Mirage", "Some Artist", domain.ProviderITunes, nil), 1_000_000)
+	itunesOnlyAlbum := memory.WithPop(memory.Res(domain.ResultKindAlbum, "Mirage", "Some Artist", domain.ProviderITunes), 1_000_000)
 	deezerTrack := memory.DeezerTrack("Mirage", "Some Artist", 10)
 
 	got := service.RankPipeline([][]domain.SearchResult{{itunesOnlyAlbum}, {deezerTrack}}, norm("Mirage"))
@@ -368,8 +368,8 @@ func TestRankPipeline_GateDominatesPopularity(t *testing.T) {
 }
 
 func TestRankPipeline_NoKindFavoritism(t *testing.T) {
-	albumFirst := memory.WithPop(memory.Res(domain.ResultKindAlbum, "Echo", "Band", domain.ProviderDeezer, nil), 50)
-	trackSecond := memory.WithPop(memory.Res(domain.ResultKindTrack, "Echo", "Band", domain.ProviderDeezer, nil), 50)
+	albumFirst := memory.WithPop(memory.Res(domain.ResultKindAlbum, "Echo", "Band", domain.ProviderDeezer), 50)
+	trackSecond := memory.WithPop(memory.Res(domain.ResultKindTrack, "Echo", "Band", domain.ProviderDeezer), 50)
 
 	got := service.RankPipeline([][]domain.SearchResult{{albumFirst, trackSecond}}, norm("Echo"))
 
@@ -490,13 +490,13 @@ func TestRankPipeline_CanonicalTopThree(t *testing.T) {
 }
 
 func topPick(r domain.SearchResult) domain.SearchResult {
-	r.Extras = map[string]any{domain.ExtraTopPick: true}
+	r.Extras = domain.Extras{TopPick: true}
 	return r
 }
 
 func TestRank_ProvidersTopPickOutranksASameTitleSongByAnotherArtist(t *testing.T) {
 	song := memory.DeezerTrack("Cochise", "Audioslave", 90)
-	rapper := multiSource(memory.Res(domain.ResultKindArtist, "Cochise", "", domain.ProviderSpotify, nil), domain.ProviderDeezer)
+	rapper := multiSource(memory.Res(domain.ResultKindArtist, "Cochise", "", domain.ProviderSpotify), domain.ProviderDeezer)
 
 	base := service.Rank([]service.Entity{ent(rapper), ent(song)}, "cochise")
 	if len(base) != 2 || base[0].Kind != domain.ResultKindTrack {
@@ -510,7 +510,7 @@ func TestRank_ProvidersTopPickOutranksASameTitleSongByAnotherArtist(t *testing.T
 }
 
 func TestRank_TopPickStillHasToShareAQueryWord(t *testing.T) {
-	unrelated := topPick(memory.Res(domain.ResultKindArtist, "Someone Else", "", domain.ProviderSpotify, nil))
+	unrelated := topPick(memory.Res(domain.ResultKindArtist, "Someone Else", "", domain.ProviderSpotify))
 	match := memory.DeezerTrack("Humble", "Kendrick Lamar", 10)
 
 	got := service.Rank([]service.Entity{ent(unrelated), ent(match)}, "humble")
@@ -520,7 +520,7 @@ func TestRank_TopPickStillHasToShareAQueryWord(t *testing.T) {
 }
 
 func TestRankWith_DemotedTopPickStaysBelowCleanResults(t *testing.T) {
-	junk := topPick(memory.Track("rest in bass encore type beat", "prodguy", domain.ProviderSoundCloud, nil))
+	junk := topPick(memory.Track("rest in bass encore type beat", "prodguy", domain.ProviderSoundCloud))
 	clean := memory.DeezerTrack("Encore", "Che", 10)
 
 	got := service.RankWith([]service.Entity{ent(junk), ent(clean)}, "rest in bass encore", service.RankOptions{TailDemotion: true})
@@ -530,7 +530,7 @@ func TestRankWith_DemotedTopPickStaysBelowCleanResults(t *testing.T) {
 }
 
 func pickedArtist(name string) domain.SearchResult {
-	return topPick(multiSource(memory.Res(domain.ResultKindArtist, name, "", domain.ProviderSpotify, nil), domain.ProviderDeezer))
+	return topPick(multiSource(memory.Res(domain.ResultKindArtist, name, "", domain.ProviderSpotify), domain.ProviderDeezer))
 }
 
 func TestRank_ThePickedArtistsSongsOutrankSameTitleSongsByOthers(t *testing.T) {
@@ -546,7 +546,7 @@ func TestRank_ThePickedArtistsSongsOutrankSameTitleSongsByOthers(t *testing.T) {
 }
 
 func TestRank_ThePickedArtistsSongsOutrankLookalikeArtists(t *testing.T) {
-	lookalike := multiSource(memory.Res(domain.ResultKindArtist, "Drake Bell", "", domain.ProviderDeezer, nil), domain.ProviderSpotify)
+	lookalike := multiSource(memory.Res(domain.ResultKindArtist, "Drake Bell", "", domain.ProviderDeezer), domain.ProviderSpotify)
 	lookalikeSong := memory.DeezerTrack("Found a Way", "Drake Bell", 80)
 	own := memory.DeezerTrack("One Dance", "Drake", 10)
 

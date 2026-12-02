@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"altune/go-api/internal/shared/apierror"
 	"altune/go-api/internal/shared/apispec"
 	"altune/go-api/internal/shared/httpserver"
 	"net/http"
@@ -26,41 +27,90 @@ const maxFavoriteBodyBytes = 16 << 10
 
 const maxHistoryBodyBytes = 4 << 10
 
+func discoveryErrors(extra ...apierror.Code) apispec.Option {
+	return apispec.Errors(append([]apierror.Code{
+		apierror.CodeInternal,
+		apierror.CodeDiscoveryRateLimited,
+	}, extra...)...)
+}
+
+func bodyErrors(extra ...apierror.Code) apispec.Option {
+	return discoveryErrors(append([]apierror.Code{
+		apierror.CodeDiscoveryInvalidBody,
+		apierror.CodeRequestTooLarge,
+	}, extra...)...)
+}
+
+func contentErrors(extra ...apierror.Code) apispec.Option {
+	return discoveryErrors(append([]apierror.Code{
+		apierror.CodeDiscoveryInvalidProvider,
+		apierror.CodeDiscoveryInvalidParam,
+		apierror.CodeDiscoveryContentUnserved,
+		apierror.CodeDiscoveryProviderTimeout,
+		apierror.CodeDiscoveryProviderRateLimited,
+		apierror.CodeDiscoveryProviderCircuitOpen,
+		apierror.CodeDiscoveryProviderError,
+	}, extra...)...)
+}
+
 func (h *DiscoveryHandler) Routes() chi.Router {
 	r := chi.NewRouter()
-	apispec.Get(r.With(h.searchLimiter), "/search", h.handleSearch, apispec.Query[searchQuery](), apispec.Status(http.StatusOK))
-	apispec.Get(r.With(h.suggestLimiter), "/suggest", h.handleSuggest, apispec.Query[suggestQuery](), apispec.Status(http.StatusOK))
-	apispec.Get(r.With(h.historyLimiter), "/search-history", h.handleSearchHistory, apispec.Query[limitQuery](), apispec.Status(http.StatusOK))
+	apispec.Get(r.With(h.searchLimiter), "/search", h.handleSearch, apispec.Query[searchQuery](),
+		apispec.Returns[DiscoverySearchResponse](http.StatusOK),
+		discoveryErrors(apierror.CodeDiscoveryQueryRequired, apierror.CodeDiscoveryInvalidParam, apierror.CodeDiscoveryInvalidKind,
+			apierror.CodeDiscoveryAllProvidersFailed))
+	apispec.Get(r.With(h.suggestLimiter), "/suggest", h.handleSuggest, apispec.Query[suggestQuery](),
+		apispec.Returns[SuggestResponse](http.StatusOK),
+		discoveryErrors(apierror.CodeDiscoveryQueryRequired, apierror.CodeDiscoveryInvalidParam))
+	apispec.Get(r.With(h.historyLimiter), "/search-history", h.handleSearchHistory, apispec.Query[limitQuery](),
+		apispec.Returns[SearchHistoryResponse](http.StatusOK), discoveryErrors(apierror.CodeDiscoveryInvalidParam))
 	apispec.Post(r.With(h.historyLimiter, httpserver.MaxBodySize(maxHistoryBodyBytes)), "/search-history", h.handleRecordSearchHistory,
-		apispec.Status(http.StatusNoContent))
-	apispec.Delete(r.With(h.historyLimiter), "/search-history", h.handleClearSearchHistory, apispec.Status(http.StatusNoContent))
+		apispec.Body[RecordSearchHistoryRequest](), apispec.Status(http.StatusNoContent),
+		bodyErrors(apierror.CodeDiscoveryInvalidParam))
+	apispec.Delete(r.With(h.historyLimiter), "/search-history", h.handleClearSearchHistory,
+		apispec.Status(http.StatusNoContent), discoveryErrors())
 	apispec.Post(r.With(h.eventLimiter, httpserver.MaxBodySize(maxEventBodyBytes)), "/events", h.handleRecordEvent,
-		apispec.Status(http.StatusNoContent))
-	apispec.Get(r.With(h.favoritesLimiter), "/favorites", h.handleListFavorites, apispec.Status(http.StatusOK))
+		apispec.Body[DiscoveryEventRequest](), apispec.Status(http.StatusNoContent),
+		bodyErrors(apierror.CodeDiscoveryInvalidEventType, apierror.CodeDiscoveryInvalidEvent))
+	apispec.Get(r.With(h.favoritesLimiter), "/favorites", h.handleListFavorites,
+		apispec.Returns[FavoritesResponse](http.StatusOK), discoveryErrors())
 	apispec.Put(r.With(h.favoritesLimiter, httpserver.MaxBodySize(maxFavoriteBodyBytes)), "/favorites", h.handleAddFavorite,
-		apispec.Status(http.StatusOK))
+		apispec.Body[FavoriteRequest](), apispec.Returns[FavoriteDTO](http.StatusOK),
+		bodyErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeDiscoveryInvalidFavorite,
+			apierror.CodeDiscoveryFavoritesFull))
 	apispec.Delete(r.With(h.favoritesLimiter, httpserver.MaxBodySize(maxFavoriteBodyBytes)), "/favorites", h.handleRemoveFavorite,
-		apispec.Status(http.StatusNoContent))
+		apispec.Body[FavoriteRequest](), apispec.Status(http.StatusNoContent),
+		bodyErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeDiscoveryInvalidFavorite))
 	r.Group(h.contentRoutes)
 	return r
 }
 
 func (h *DiscoveryHandler) contentRoutes(r chi.Router) {
 	r.Use(h.contentLimiter)
-	ok := apispec.Status(http.StatusOK)
-	apispec.Get(r, "/albums/{provider}/{externalId}/tracks", h.handleAlbumTracks, apispec.Query[albumTracksQuery](), ok)
-	apispec.Get(r, "/artists/{provider}/{externalId}/content", h.handleArtistContent, apispec.Query[artistContentQuery](), ok)
-	apispec.Get(r, "/artists/{provider}/{externalId}/top-tracks", h.handleArtistTopTracks, apispec.Query[artistListQuery](), ok)
-	apispec.Get(r, "/artists/{provider}/{externalId}/albums", h.handleArtistAlbums, apispec.Query[artistListQuery](), ok)
-	apispec.Get(r, "/artists/{provider}/{externalId}/unreleased", h.handleArtistUnreleased, apispec.Query[artistUnreleasedQuery](), ok)
-	apispec.Get(r, "/unreleased/search", h.handleUnreleasedSearch, apispec.Query[textQuery](), ok)
-	apispec.Get(r, "/tracks/{provider}/{externalId}/related", h.handleRelatedTracks, apispec.Query[limitQuery](), ok)
-	apispec.Get(r, "/enrichment", h.handleEnrichment, apispec.Query[enrichmentQuery](), ok)
-	apispec.Get(r, "/enrichment/deezer", h.handleDeezerEnrichment, apispec.Query[namedEnrichmentQuery](), ok)
-	apispec.Get(r, "/lyrics", h.handleLyrics, apispec.Query[namedEnrichmentQuery](), ok)
+	tracks := apispec.Returns[ContentFetchResponseDTO](http.StatusOK)
+	apispec.Get(r, "/albums/{provider}/{externalId}/tracks", h.handleAlbumTracks, apispec.Query[albumTracksQuery](), tracks, contentErrors())
+	apispec.Get(r, "/artists/{provider}/{externalId}/content", h.handleArtistContent, apispec.Query[artistContentQuery](),
+		apispec.Returns[ArtistContentResponseDTO](http.StatusOK), contentErrors())
+	apispec.Get(r, "/artists/{provider}/{externalId}/top-tracks", h.handleArtistTopTracks, apispec.Query[artistListQuery](), tracks, contentErrors())
+	apispec.Get(r, "/artists/{provider}/{externalId}/albums", h.handleArtistAlbums, apispec.Query[artistListQuery](), tracks, contentErrors())
+	apispec.Get(r, "/artists/{provider}/{externalId}/unreleased", h.handleArtistUnreleased, apispec.Query[artistUnreleasedQuery](),
+		apispec.Returns[UnreleasedResponseDTO](http.StatusOK), contentErrors())
+	apispec.Get(r, "/unreleased/search", h.handleUnreleasedSearch, apispec.Query[textQuery](),
+		apispec.Returns[UnreleasedSearchResponseDTO](http.StatusOK), discoveryErrors(apierror.CodeDiscoveryInvalidParam))
+	apispec.Get(r, "/tracks/{provider}/{externalId}/related", h.handleRelatedTracks, apispec.Query[limitQuery](), tracks, contentErrors())
+	apispec.Get(r, "/enrichment", h.handleEnrichment, apispec.Query[enrichmentQuery](),
+		apispec.Returns[EnrichmentResponseDTO](http.StatusOK),
+		discoveryErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeEnrichmentUnavailable))
+	apispec.Get(r, "/enrichment/deezer", h.handleDeezerEnrichment, apispec.Query[namedEnrichmentQuery](),
+		apispec.Returns[DeezerEnrichmentResponseDTO](http.StatusOK),
+		discoveryErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeEnrichmentUnavailable))
+	apispec.Get(r, "/lyrics", h.handleLyrics, apispec.Query[namedEnrichmentQuery](),
+		apispec.Returns[LyricsResponseDTO](http.StatusOK),
+		discoveryErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeEnrichmentUnavailable))
 }
 
 func (h *DiscoveryHandler) PublicRoutes(r chi.Router, limit RequestLimit) {
 	apispec.Post(r.With(newClientRateLimiter(limit, h.now), httpserver.MaxBodySize(maxAuthFailureBodyBytes)),
-		"/public/auth-failures", h.handleAuthFailure, apispec.Status(http.StatusNoContent))
+		"/public/auth-failures", h.handleAuthFailure, apispec.Body[authFailureRequest](), apispec.Status(http.StatusNoContent),
+		apispec.Errors(apierror.CodeInternal, apierror.CodeAuthFailureInvalidBody, apierror.CodeRequestTooLarge, apierror.CodeDiscoveryRateLimited))
 }

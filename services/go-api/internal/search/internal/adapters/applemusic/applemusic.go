@@ -216,26 +216,19 @@ func appleMusicArtworkURL(templateURL string, size int) string {
 
 func mapAppleMusicSong(s appleMusicSong) domain.SearchResult {
 	a := s.Attributes
-	extras := map[string]any{}
-	if a.ComposerName != "" {
-		extras["composer"] = a.ComposerName
+	extras := domain.Extras{
+		Composer:           a.ComposerName,
+		Genre:              firstGenre(a.GenreNames),
+		HasLyrics:          a.HasLyrics,
+		AppleDigitalMaster: a.IsAppleDigitalMaster,
 	}
-	if len(a.GenreNames) > 0 {
-		extras[domain.ExtraGenre] = a.GenreNames[0]
-	}
-	if a.HasLyrics {
-		extras["has_lyrics"] = true
-	}
-	if a.IsAppleDigitalMaster {
-		extras["apple_digital_master"] = true
-	}
-	if len(a.Previews) > 0 && a.Previews[0].URL != "" {
-		extras[domain.ExtraPreviewURL] = a.Previews[0].URL
+	if len(a.Previews) > 0 {
+		extras.PreviewURL = a.Previews[0].URL
 	}
 
 	r := domain.NewProviderResult(domain.ResultKindTrack, a.Name, a.ArtistName,
 		appleMusicArtworkURL(a.Artwork.URL, appleMusicArtworkSize),
-		domain.ProviderLink{Provider: domain.ProviderAppleMusic, ExternalID: s.ID, URL: a.URL},
+		domain.ProviderLink{Provider: domain.ProviderAppleMusic, ExternalID: domain.ProviderExternalID(s.ID), URL: a.URL},
 		extras)
 	r.ISRC = a.ISRC
 	r.Album = a.AlbumName
@@ -250,22 +243,20 @@ func mapAppleMusicSong(s appleMusicSong) domain.SearchResult {
 	return r
 }
 
+func firstGenre(names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	return names[0]
+}
+
 func mapAppleMusicAlbum(al appleMusicAlbum) domain.SearchResult {
 	a := al.Attributes
-	extras := map[string]any{}
-	if len(a.GenreNames) > 0 {
-		extras[domain.ExtraGenre] = a.GenreNames[0]
-	}
-	if a.Copyright != "" {
-		extras[domain.ExtraCopyright] = a.Copyright
-	}
-	if a.RecordLabel != "" {
-		extras["record_label"] = a.RecordLabel
-	}
+	extras := domain.Extras{Genre: firstGenre(a.GenreNames), Copyright: a.Copyright, RecordLabel: a.RecordLabel}
 
 	r := domain.NewProviderResult(domain.ResultKindAlbum, itunes.StripAlbumTypeSuffix(a.Name), a.ArtistName,
 		appleMusicArtworkURL(a.Artwork.URL, appleMusicArtworkSize),
-		domain.ProviderLink{Provider: domain.ProviderAppleMusic, ExternalID: al.ID, URL: a.URL},
+		domain.ProviderLink{Provider: domain.ProviderAppleMusic, ExternalID: domain.ProviderExternalID(al.ID), URL: a.URL},
 		extras)
 	r.RecordType = domain.RecordTypeAlbum
 	if a.IsSingle {
@@ -282,17 +273,11 @@ func mapAppleMusicAlbum(al appleMusicAlbum) domain.SearchResult {
 
 func mapAppleMusicArtist(ar appleMusicArtist) domain.SearchResult {
 	a := ar.Attributes
-	extras := map[string]any{}
-	if len(a.GenreNames) > 0 {
-		extras[domain.ExtraGenre] = a.GenreNames[0]
-	}
-	if a.EditorialNotes.Short != "" {
-		extras["bio"] = a.EditorialNotes.Short
-	}
+	extras := domain.Extras{Genre: firstGenre(a.GenreNames), Bio: a.EditorialNotes.Short}
 
 	return domain.NewProviderResult(domain.ResultKindArtist, a.Name, "",
 		appleMusicArtworkURL(a.Artwork.URL, appleMusicArtworkSize),
-		domain.ProviderLink{Provider: domain.ProviderAppleMusic, ExternalID: ar.ID, URL: a.URL},
+		domain.ProviderLink{Provider: domain.ProviderAppleMusic, ExternalID: domain.ProviderExternalID(ar.ID), URL: a.URL},
 		extras)
 }
 

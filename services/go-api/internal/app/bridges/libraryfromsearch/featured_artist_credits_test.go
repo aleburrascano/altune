@@ -33,7 +33,7 @@ func (f fakeDeezerFeatured) LookupTrackFeatured(_ context.Context, trackID strin
 func resolverOverCatalogCredits(t *testing.T, feats []librarytest.FeaturedArtist, err error) library.FeaturedArtistResolver {
 	upstream := make([]search.FeaturedArtist, 0, len(feats))
 	for _, f := range feats {
-		upstream = append(upstream, search.FeaturedArtist{Name: f.Name, MBID: string(f.MBID), DeezerID: int64(f.DeezerID)})
+		upstream = append(upstream, search.FeaturedArtist{Name: f.Name, MBID: searchtest.MusicBrainzID(f.MBID), DeezerID: searchtest.DeezerArtistID(f.DeezerID)})
 	}
 	discovered := searchtest.NewFeaturedResolver(t, searchtest.NoMBFeatured{}, fakeDeezerFeatured{feats: upstream, err: err})
 	return library.NewFeaturedArtistResolver(libraryfromsearch.NewFeaturedArtistCredits(discovered))

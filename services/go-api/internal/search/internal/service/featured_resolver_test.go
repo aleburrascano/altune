@@ -35,14 +35,10 @@ func (f fakeDeezerFeat) LookupTrackFeatured(_ context.Context, _ string) ([]doma
 }
 
 func mbResultWithFeatured(feats ...domain.FeaturedArtist) domain.SearchResult {
-	extras := make([]map[string]any, 0, len(feats))
-	for _, f := range feats {
-		extras = append(extras, f.ToExtrasMap())
-	}
 	return memory.NewResult(
 		domain.ResultKindTrack,
 		"Song",
-		memory.WithExtras(map[string]any{"featured_artists": extras}),
+		memory.WithExtras(domain.Extras{FeaturedArtists: feats}),
 	)
 }
 

@@ -150,8 +150,8 @@ func (p scriptedArtistProvider) answer(kind domain.ResultKind, id string, err er
 	return []domain.SearchResult{memory.NewResult(
 		kind,
 		"Real Song",
-		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: id}}),
-		memory.WithExtras(map[string]any{}),
+		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(id)}}),
+		memory.WithExtras(domain.Extras{}),
 	)}, err
 }
 

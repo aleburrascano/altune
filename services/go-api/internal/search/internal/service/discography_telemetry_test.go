@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/clock"
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -19,7 +20,7 @@ func catalogAlbum(provider domain.ProviderName, id, title string) domain.SearchR
 	return memory.NewResult(domain.ResultKindAlbum, title,
 		memory.WithSubtitle("Che"),
 		memory.WithSource(provider, id, ""),
-		memory.WithExtras(map[string]any{}))
+		memory.WithExtras(domain.Extras{}))
 }
 
 type artistRecordingEventStore struct {
@@ -135,21 +136,22 @@ func TestDiscographyEmit_PayloadShapeAndNoUserID(t *testing.T) {
 		t.Errorf("event user id = %s, want the synthetic system identity", ev.UserId)
 	}
 
-	assertPayloadInt(t, ev.Payload, "releases", 2)
-	assertPayloadInt(t, ev.Payload, "single_provider", 1)
-	assertPayloadInt(t, ev.Payload, "single_provider_no_id", 0)
-	if ref, _ := ev.Payload["artist_ref"].(string); ref != "spotify:abc123" {
+	payload := memory.DecodedPayload(ev.Payload)
+	assertPayloadInt(t, payload, "releases", 2)
+	assertPayloadInt(t, payload, "single_provider", 1)
+	assertPayloadInt(t, payload, "single_provider_no_id", 0)
+	if ref, _ := payload["artist_ref"].(string); ref != "spotify:abc123" {
 		t.Errorf("artist_ref = %q, want spotify:abc123", ref)
 	}
 	if ev.OccurredAt.IsZero() {
 		t.Error("event OccurredAt is zero, want the observation time")
 	}
-	if _, present := ev.Payload["last_seen"]; present {
+	if _, present := payload["last_seen"]; present {
 		t.Error("payload carries dead last_seen; occurred_at is the source of truth")
 	}
-	counts, ok := ev.Payload["provider_counts"].(map[string]int)
-	if !ok {
-		t.Fatalf("provider_counts type = %T, want map[string]int", ev.Payload["provider_counts"])
+	var counts map[string]int
+	if err := json.Unmarshal(ev.Payload["provider_counts"], &counts); err != nil {
+		t.Fatalf("provider_counts = %s, want map[string]int: %v", ev.Payload["provider_counts"], err)
 	}
 	if counts["spotify"] != 2 || counts["musicbrainz"] != 1 {
 		t.Errorf("provider_counts = %v, want spotify:2 musicbrainz:1", counts)
@@ -179,9 +181,10 @@ func TestDiscographyEmit_ReleasesFromTheIdentityFanOutAreNeverSuspects(t *testin
 		},
 	})
 
-	assertPayloadInt(t, ev.Payload, "releases", 3)
-	assertPayloadInt(t, ev.Payload, "single_provider", 2)
-	assertPayloadInt(t, ev.Payload, "single_provider_no_id", 0)
+	payload := memory.DecodedPayload(ev.Payload)
+	assertPayloadInt(t, payload, "releases", 3)
+	assertPayloadInt(t, payload, "single_provider", 2)
+	assertPayloadInt(t, payload, "single_provider_no_id", 0)
 }
 
 func discographyEmitLogs(t *testing.T, appendErr error) string {
@@ -246,11 +249,11 @@ func TestDiscographyEmit_NoEventStoreStillServesAlbums(t *testing.T) {
 
 func assertPayloadInt(t *testing.T, payload map[string]any, key string, want int) {
 	t.Helper()
-	got, ok := payload[key].(int)
+	number, ok := payload[key].(float64)
 	if !ok {
-		t.Fatalf("payload[%q] type = %T, want int", key, payload[key])
+		t.Fatalf("payload[%q] type = %T, want a number", key, payload[key])
 	}
-	if got != want {
+	if got := int(number); got != want {
 		t.Errorf("payload[%q] = %d, want %d", key, got, want)
 	}
 }

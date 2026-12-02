@@ -205,7 +205,7 @@ func mergeInto(canonical, other domain.SearchResult, matchTier domain.EntityReso
 		Confidence:     confidenceFor(tier, len(sources)),
 		Sources:        sources,
 		Popularity:     math.Max(canonical.Popularity, other.Popularity),
-		Extras:         mergeExtras(canonical, other),
+		Extras:         canonical.Extras.Or(other.Extras),
 		ResolutionTier: domain.StampResolutionTier(tier),
 	}
 	carryIdentity(&merged, canonical, other)
@@ -291,19 +291,6 @@ func carryFields(merged *domain.SearchResult, canonical, other domain.SearchResu
 	merged.Album = domain.FirstNonEmpty(canonical.Album, other.Album)
 	merged.Duration = domain.FirstNonZero(canonical.Duration, other.Duration)
 	merged.DeezerAlbumID = domain.FirstNonEmpty(canonical.DeezerAlbumID, other.DeezerAlbumID)
-}
-
-func mergeExtras(canonical, other domain.SearchResult) map[string]any {
-	extras := make(map[string]any, len(canonical.Extras)+len(other.Extras))
-	for k, v := range other.Extras {
-		extras[k] = v
-	}
-	for k, v := range canonical.Extras {
-		if v != nil || extras[k] == nil {
-			extras[k] = v
-		}
-	}
-	return extras
 }
 
 func effectiveTier(canonical, other domain.SearchResult, matchTier domain.EntityResolutionTier) domain.EntityResolutionTier {

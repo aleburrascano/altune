@@ -8,10 +8,10 @@ import (
 
 const sectionTyped = sectionFileMap
 
-var typedModules = map[string]bool{"library": true}
+var typedModules = map[string]bool{"library": true, "search": true}
 
 var basicTypes = map[string]bool{
-	"string": true, "bool": true, "byte": true, "rune": true,
+	"string": true, "byte": true, "rune": true,
 	"int": true, "int8": true, "int16": true, "int32": true, "int64": true,
 	"uint": true, "uint8": true, "uint16": true, "uint32": true, "uint64": true, "uintptr": true,
 	"float32": true, "float64": true,

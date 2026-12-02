@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/shared/ids"
 	"cmp"
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"sync"
@@ -74,7 +75,7 @@ func (r *EventRepo) AbandonedSearches(_ context.Context, since time.Time, limit 
 	return rankedCounts(counts, limit), nil
 }
 
-func (r *EventRepo) clicked(searchId string) bool {
+func (r *EventRepo) clicked(searchId domain.SearchID) bool {
 	return searchId != "" && slices.ContainsFunc(r.events, func(c domain.InteractionEvent) bool {
 		return c.Type == domain.InteractionTypeResultClicked && c.SearchId == searchId
 	})
@@ -101,7 +102,8 @@ const (
 )
 
 func zeroResult(e domain.InteractionEvent) zeroResultState {
-	flag, ok := e.Payload[domain.PayloadKeyZeroResult].(bool)
+	var flag bool
+	ok := json.Unmarshal(e.Payload[domain.PayloadKeyZeroResult], &flag) == nil
 	switch {
 	case !ok:
 		return zeroAbsent
@@ -128,13 +130,13 @@ func (r *EventRepo) clickedSince(queryNorm string, since time.Time) bool {
 	return false
 }
 
-func (r *EventRepo) hasEventLocked(userId ids.UserId, eventId string) bool {
+func (r *EventRepo) hasEventLocked(userId ids.UserId, eventId domain.EventID) bool {
 	return slices.ContainsFunc(r.events, func(e domain.InteractionEvent) bool {
 		return e.UserId == userId && e.EventId == eventId
 	})
 }
 
-func (r *EventRepo) searchQueryLocked(userId ids.UserId, searchId string) string {
+func (r *EventRepo) searchQueryLocked(userId ids.UserId, searchId domain.SearchID) string {
 	if searchId == "" {
 		return ""
 	}

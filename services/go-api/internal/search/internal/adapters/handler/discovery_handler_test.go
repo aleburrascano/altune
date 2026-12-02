@@ -381,7 +381,7 @@ func TestHandleSearch_ResponseShape(t *testing.T) {
 				memory.WithSources([]domain.ProviderLink{
 					{Provider: domain.ProviderDeezer, ExternalID: "456", URL: "https://deezer.com/456"},
 				}),
-				memory.WithExtras(map[string]any{"duration": 180}),
+				memory.WithExtras(domain.Extras{Duration: 180}),
 			),
 		},
 	}

@@ -209,7 +209,7 @@ func fiftyArtlessResults() []domain.SearchResult {
 	for i := range results {
 		id := strconv.Itoa(i)
 		results[i] = domain.NewProviderResult(domain.ResultKindTrack, "Song "+id, "Artist", "",
-			domain.ProviderLink{Provider: domain.ProviderDeezer, ExternalID: id}, nil)
+			domain.ProviderLink{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(id)}, domain.Extras{})
 	}
 	return results
 }

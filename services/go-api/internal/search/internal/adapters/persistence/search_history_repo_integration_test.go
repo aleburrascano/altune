@@ -130,8 +130,8 @@ func seedSearchTextOf(t *testing.T, pool *pgxpool.Pool, owner ids.UserId, queryN
 	searchID := uuid.New().String()
 	performSearch(t, store, owner, queryNorm, searchID)
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
-		UserId: owner, Type: domain.InteractionTypeResultClicked, SearchId: searchID,
-		Payload: map[string]any{domain.PayloadKeyResultSignature: "sig " + queryNorm},
+		UserId: owner, Type: domain.InteractionTypeResultClicked, SearchId: domain.SearchID(searchID),
+		Payload: memory.Payload(map[string]any{domain.PayloadKeyResultSignature: "sig " + queryNorm}),
 	})
 	seedHistoryEntry(t, persistence.NewPostgresSearchHistoryRepository(pool), owner, queryNorm, time.Now().UTC())
 	return searchID
@@ -198,9 +198,9 @@ func TestClearSearchHistory_ALateEventCannotRestoreTheErasedText(t *testing.T) {
 	clearSearchHistoryOf(t, pool, owner)
 
 	appendOrFatal(t.Context(), t, persistence.NewPostgresEventStore(pool, clock.Now), domain.InteractionEvent{
-		UserId: owner, Type: domain.InteractionTypePlay, SearchId: searchID,
+		UserId: owner, Type: domain.InteractionTypePlay, SearchId: domain.SearchID(searchID),
 		QueryNorm: queryNorm,
-		Payload:   map[string]any{domain.PayloadKeyResultSignature: "sig " + suffix},
+		Payload:   memory.Payload(map[string]any{domain.PayloadKeyResultSignature: "sig " + suffix}),
 	})
 
 	if got := storedSearchTextsOf(t, pool, owner); len(got) != 0 {
@@ -232,8 +232,8 @@ func TestClearSearchHistory_ALateSearchPerformedEventKeepsNoSearchText(t *testin
 	clearSearchHistoryOf(t, pool, owner)
 	appendOrFatal(t.Context(), t, persistence.NewPostgresEventStore(pool, clock.Now), domain.InteractionEvent{
 		UserId: owner, Type: domain.InteractionTypeSearchPerformed, OccurredAt: began,
-		QueryNorm: "late event " + uuid.New().String()[:8], SearchId: uuid.New().String(),
-		Payload: map[string]any{"zero_result": false},
+		QueryNorm: "late event " + uuid.New().String()[:8], SearchId: domain.SearchID(uuid.New().String()),
+		Payload: memory.Payload(map[string]any{"zero_result": false}),
 	})
 
 	if got := storedSearchTextsOf(t, pool, owner); len(got) != 0 {
@@ -258,8 +258,8 @@ func TestClearSearchHistory_ASearchBeginningAfterTheEraseStillRecords(t *testing
 	recorder.Record(context.Background(), owner, query, "after erase", time.Now().UTC())
 	appendOrFatal(t.Context(), t, persistence.NewPostgresEventStore(pool, clock.Now), domain.InteractionEvent{
 		UserId: owner, Type: domain.InteractionTypeSearchPerformed, OccurredAt: time.Now().UTC(),
-		QueryNorm: "after erase", SearchId: uuid.New().String(),
-		Payload: map[string]any{"zero_result": false},
+		QueryNorm: "after erase", SearchId: domain.SearchID(uuid.New().String()),
+		Payload: memory.Payload(map[string]any{"zero_result": false}),
 	})
 
 	if got := countOwnedRows(t, pool,
@@ -328,8 +328,8 @@ func TestClearSearchHistory_AnInsertRacingAnOpenEraseLeavesNoSearchText(t *testi
 	go func() {
 		written <- persistence.NewPostgresEventStore(pool, clock.Now).Append(ctx, domain.InteractionEvent{
 			UserId: owner, Type: domain.InteractionTypeSearchPerformed, OccurredAt: began,
-			QueryNorm: "racing " + suffix, SearchId: uuid.New().String(),
-			Payload: map[string]any{"zero_result": false},
+			QueryNorm: "racing " + suffix, SearchId: domain.SearchID(uuid.New().String()),
+			Payload: memory.Payload(map[string]any{"zero_result": false}),
 		})
 	}()
 

@@ -28,7 +28,7 @@ func (h *DiscoveryHandler) handleListFavorites(w http.ResponseWriter, r *http.Re
 		}
 	})
 
-	httpserver.WriteJSON(w, http.StatusOK, httpserver.NewList(items))
+	httpserver.WriteJSON(w, http.StatusOK, FavoritesResponse(httpserver.NewList(items)))
 }
 
 func (h *DiscoveryHandler) handleAddFavorite(w http.ResponseWriter, r *http.Request) {

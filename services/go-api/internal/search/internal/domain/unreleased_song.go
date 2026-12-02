@@ -16,7 +16,7 @@ type GeniusSongDetail struct {
 }
 
 type UnreleasedSong struct {
-	GeniusID     int
+	GeniusID     GeniusID
 	Title        string
 	CoverURL     string
 	GeniusURL    string

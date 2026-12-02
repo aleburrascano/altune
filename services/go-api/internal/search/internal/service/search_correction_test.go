@@ -114,7 +114,7 @@ func TestService_Execute_CorrectionKeepsFirstPassProviderFailure(t *testing.T) {
 	healthy := &memory.QueryFakeProvider{
 		Provider: domain.ProviderITunes,
 		ResultsByQuery: map[string][]domain.SearchResult{
-			"humble": {memory.Track("HUMBLE.", "Kendrick Lamar", domain.ProviderITunes, nil)},
+			"humble": {memory.Track("HUMBLE.", "Kendrick Lamar", domain.ProviderITunes)},
 		},
 	}
 	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{failsOriginal, healthy}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = humbleVocab() })

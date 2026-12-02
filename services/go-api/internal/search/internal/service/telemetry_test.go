@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/clock"
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -34,16 +35,17 @@ func TestService_EmitsSearchTelemetryV2(t *testing.T) {
 	if e.Type != domain.InteractionTypeSearchPerformed {
 		t.Errorf("type = %v, want search_performed", e.Type)
 	}
-	if e.Payload["pipeline_version"] != "v2" {
-		t.Errorf("pipeline_version = %v, want v2", e.Payload["pipeline_version"])
+	payload := memory.DecodedPayload(e.Payload)
+	if payload["pipeline_version"] != "v2" {
+		t.Errorf("pipeline_version = %v, want v2", payload["pipeline_version"])
 	}
-	if e.Payload["result_count"] != 1 {
-		t.Errorf("result_count = %v, want 1", e.Payload["result_count"])
+	if payload["result_count"] != 1.0 {
+		t.Errorf("result_count = %v, want 1", payload["result_count"])
 	}
-	if e.Payload["zero_result"] != false {
-		t.Errorf("zero_result = %v, want false", e.Payload["zero_result"])
+	if payload["zero_result"] != false {
+		t.Errorf("zero_result = %v, want false", payload["zero_result"])
 	}
-	if _, ok := e.Payload["top"]; !ok {
+	if _, ok := payload["top"]; !ok {
 		t.Error("payload missing top")
 	}
 	if e.SearchId == "" {
@@ -60,14 +62,14 @@ func TestService_SearchTelemetryCarriesStageTimes(t *testing.T) {
 	runSearch(t, svc, "humble")
 	bg.Wait()
 
-	payload := store.Snapshot()[0].Payload
+	payload := memory.DecodedPayload(store.Snapshot()[0].Payload)
 	ms := map[string]int64{}
 	for _, key := range []string{"fanout_ms", "rank_ms", "artwork_ms", "favorites_ms", "related_ms", "total_ms"} {
-		v, ok := payload[key].(int64)
+		v, ok := payload[key].(float64)
 		if !ok {
 			t.Fatalf("payload[%q] = %#v, want milliseconds", key, payload[key])
 		}
-		ms[key] = v
+		ms[key] = int64(v)
 	}
 	if ms["fanout_ms"] < 30 || ms["total_ms"] < ms["fanout_ms"] {
 		t.Errorf("fanout_ms = %d, total_ms = %d, want fan-out at least the 30ms provider wait and total at least that", ms["fanout_ms"], ms["total_ms"])
@@ -126,9 +128,9 @@ func TestService_SearchTelemetryRecordsShownSignatures(t *testing.T) {
 	if len(events) != 1 {
 		t.Fatalf("got %d events, want 1", len(events))
 	}
-	shown, ok := events[0].Payload["shown_signatures"].([]string)
-	if !ok {
-		t.Fatalf("shown_signatures = %T, want []string", events[0].Payload["shown_signatures"])
+	var shown []string
+	if err := json.Unmarshal(events[0].Payload["shown_signatures"], &shown); err != nil {
+		t.Fatalf("shown_signatures = %s, want []string: %v", events[0].Payload["shown_signatures"], err)
 	}
 	if len(out.Results) != 1 || len(shown) != out.Total {
 		t.Errorf("len(shown_signatures) = %d, page = %d, want %d (the whole slate, not just the page)", len(shown), len(out.Results), out.Total)

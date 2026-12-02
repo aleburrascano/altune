@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import type { WireComponents } from '@shared/apiClient';
 import { getSessionId, recordEvent } from '@shared/telemetry';
 import type { ClientEventType } from '@shared/telemetry';
 import { signInTestUser } from '@testing/signInTestUser';
@@ -79,10 +80,24 @@ describe('event types: the server fixtures against the ClientEventType the clien
   });
 });
 
-describe('request envelope: the keys the client sends against req_search_events', () => {
-  it('sends only keys the server request fixture has, and every envelope key it has', async () => {
+type EventEnvelope = WireComponents['schemas']['DiscoveryEventRequest'];
+
+const ENVELOPE_KEYS: Record<keyof EventEnvelope, true> = {
+  client_occurred_at: true,
+  correlation_id: true,
+  event_id: true,
+  payload: true,
+  query_norm: true,
+  search_id: true,
+  type: true,
+};
+
+describe('request envelope: the keys the client sends against the generated DiscoveryEventRequest', () => {
+  it('sends only keys the server request schema has, and every envelope key the event sets', async () => {
     __http.reply(EVENT_ROUTES, { status: 204 });
-    const fixtureKeys = Object.keys(wireFixture('req_search_events') as object).sort();
+    const fixtureKeys = Object.keys(ENVELOPE_KEYS)
+      .filter((key) => !['correlation_id', 'query_norm'].includes(key))
+      .sort();
 
     await recordEvent({
       type: 'play',

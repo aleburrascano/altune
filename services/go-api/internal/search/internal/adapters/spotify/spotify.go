@@ -121,8 +121,8 @@ func markSpotifyTopPick(results []domain.SearchResult, uri string) bool {
 	}
 	id := spotifyIDFromURI(uri)
 	for i := range results {
-		if results[i].Kind == kind && results[i].Sources[0].ExternalID == id {
-			results[i] = results[i].WithExtra(domain.ExtraTopPick, true)
+		if results[i].Kind == kind && results[i].Sources[0].ExternalID == domain.ProviderExternalID(id) {
+			results[i].Extras.TopPick = true
 			return true
 		}
 	}
@@ -316,7 +316,7 @@ func spotifyContributors(artists []spotifyArtistRef) []domain.Contributor {
 		if len(out) == 0 {
 			role = domain.ContributorMain
 		}
-		out = append(out, domain.Contributor{ProviderID: id, Name: name, Role: role})
+		out = append(out, domain.Contributor{ProviderID: domain.ProviderExternalID(id), Name: name, Role: role})
 	}
 	return out
 }
@@ -354,8 +354,8 @@ func mapSpotifyTrack(t spotifyTrackData) (domain.SearchResult, bool) {
 
 	r := domain.NewProviderResult(domain.ResultKindTrack, t.Name, artist,
 		spotifyBestImage(t.AlbumOfTrack.CoverArt.Sources),
-		domain.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: id, URL: "https://open.spotify.com/track/" + id},
-		nil)
+		domain.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: domain.ProviderExternalID(id), URL: "https://open.spotify.com/track/" + id},
+		domain.Extras{})
 	r.Album = t.AlbumOfTrack.Name
 	r.Explicit = spotifyExplicit(t.ContentRating.Label)
 	r.Contributors = spotifyContributors(t.Artists.Items)
@@ -379,8 +379,8 @@ func mapSpotifyAlbum(al spotifyAlbumData) (domain.SearchResult, bool) {
 	}
 	r := domain.NewProviderResult(domain.ResultKindAlbum, al.Name, artist,
 		spotifyBestImage(al.CoverArt.Sources),
-		domain.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: id, URL: "https://open.spotify.com/album/" + id},
-		nil)
+		domain.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: domain.ProviderExternalID(id), URL: "https://open.spotify.com/album/" + id},
+		domain.Extras{})
 	r.RecordType = spotifyRecordTypes.Parse(al.Type)
 	if al.Date.Year > 0 {
 		r.Year = al.Date.Year
@@ -398,8 +398,8 @@ func mapSpotifyArtist(ar spotifyArtistData) (domain.SearchResult, bool) {
 	}
 	return domain.NewProviderResult(domain.ResultKindArtist, ar.Profile.Name, "",
 		spotifyBestImage(ar.Visuals.AvatarImage.Sources),
-		domain.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: id, URL: "https://open.spotify.com/artist/" + id},
-		nil), true
+		domain.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: domain.ProviderExternalID(id), URL: "https://open.spotify.com/artist/" + id},
+		domain.Extras{}), true
 }
 
 func (*SpotifyAdapter) ArtworkSource() domain.ProviderKey { return domain.ProviderKeySpotify }

@@ -24,17 +24,32 @@ import {
   asNumber,
   asRecord,
   asString,
+  conformsTo,
   member,
   nullableString,
 } from '@shared/apiClient/core/wireDecoders';
+import type { components } from '@shared/apiClient/core/wire.generated';
+
+type Schemas = components['schemas'];
+
+const asWireSource = conformsTo<Schemas['SourceRefDTO']>();
+const asWireSuggestion = conformsTo<Schemas['SuggestionDTO']>();
+const asWireHistoryItem = conformsTo<Schemas['SearchHistoryItemDTO']>();
+const asWireHistoryRequest = conformsTo<Schemas['RecordSearchHistoryRequest']>();
+const asWireProvider = conformsTo<Schemas['ProviderStatusDTO']>();
+const asWireCache = conformsTo<Schemas['CacheDTO']>();
+const asWireSection = conformsTo<Omit<Schemas['ResultSectionDTO'], 'items'>>();
+const asWireRelated = conformsTo<Omit<Schemas['RelatedGroupDTO'], 'items'>>();
+const asWireResult =
+  conformsTo<Pick<Schemas['SearchResultDTO'], 'kind' | 'title' | 'confidence' | 'sources'>>();
 
 function parseDiscoverySource(value: unknown, at: string): DiscoverySource {
   const r = asRecord(value, at);
-  return {
+  return asWireSource({
     provider: asString(r.provider, `${at}.provider`),
     external_id: asString(r.external_id, `${at}.external_id`),
     url: asString(r.url, `${at}.url`),
-  };
+  });
 }
 
 function isMember<T extends string>(text: string, allowed: readonly T[]): text is T {
@@ -44,12 +59,14 @@ function isMember<T extends string>(text: string, allowed: readonly T[]): text i
 export function parseDiscoveryResult(value: unknown, at: string): DiscoveryResult {
   const r = asRecord(value, at);
   return {
-    kind: member(r.kind, DISCOVERY_KINDS, `${at}.kind`),
-    title: asString(r.title, `${at}.title`),
+    ...asWireResult({
+      kind: member(r.kind, DISCOVERY_KINDS, `${at}.kind`),
+      title: asString(r.title, `${at}.title`),
+      confidence: member(r.confidence, DISCOVERY_CONFIDENCES, `${at}.confidence`),
+      sources: parseArray(r.sources, `${at}.sources`, parseDiscoverySource),
+    }),
     subtitle: nullableString(r.subtitle, `${at}.subtitle`),
     image_url: nullableString(r.image_url, `${at}.image_url`),
-    confidence: member(r.confidence, DISCOVERY_CONFIDENCES, `${at}.confidence`),
-    sources: parseArray(r.sources, `${at}.sources`, parseDiscoverySource),
     extras: asRecord(r.extras, `${at}.extras`),
     ...(r.result_signature != null
       ? { result_signature: asString(r.result_signature, `${at}.result_signature`) }
@@ -75,12 +92,12 @@ function parseResultArray(value: unknown, at: string): DiscoveryResult[] {
 function parseProvider(value: unknown, at: string): DiscoveryProviderInfo {
   const r = asRecord(value, at);
   const status = asString(r.status, `${at}.status`);
-  return {
+  return asWireProvider({
     provider: asString(r.provider, `${at}.provider`),
     status: isMember(status, PROVIDER_STATUSES) ? status : 'error',
     result_count: asNumber(r.result_count, `${at}.result_count`),
     latency_ms: asNumber(r.latency_ms, `${at}.latency_ms`),
-  };
+  });
 }
 
 function parseSection(value: unknown, at: string): ResultSection | null {
@@ -88,27 +105,28 @@ function parseSection(value: unknown, at: string): ResultSection | null {
   const kind = asString(r.kind, `${at}.kind`);
   if (!isMember(kind, DISCOVERY_KINDS)) return null;
   return {
-    kind,
+    ...asWireSection({ kind, has_more: asBoolean(r.has_more, `${at}.has_more`) }),
     items: parseResultArray(r.items, `${at}.items`),
-    has_more: asBoolean(r.has_more, `${at}.has_more`),
   };
 }
 
 function parseRelated(value: unknown, at: string): RelatedGroup {
   const r = asRecord(value, at);
   return {
-    relationship: asString(r.relationship, `${at}.relationship`),
-    related_to: asString(r.related_to, `${at}.related_to`),
+    ...asWireRelated({
+      relationship: asString(r.relationship, `${at}.relationship`),
+      related_to: asString(r.related_to, `${at}.related_to`),
+    }),
     items: parseResultArray(r.items, `${at}.items`),
   };
 }
 
 function parseCache(value: unknown, at: string): { hit: boolean; fetched_at: string | null } {
   const r = asRecord(value, at);
-  return {
+  return asWireCache({
     hit: asBoolean(r.hit, `${at}.hit`),
     fetched_at: nullableString(r.fetched_at, `${at}.fetched_at`),
-  };
+  });
 }
 
 function topResult(parsed: DiscoveryResult | null): { top_result?: DiscoveryResult } {
@@ -192,11 +210,11 @@ function parseDiscoverySearchResponse(value: unknown): DiscoverySearchResponse {
 
 function parseSuggestion(value: unknown, at: string): DiscoverySuggestion {
   const r = asRecord(value, at);
-  return {
+  return asWireSuggestion({
     text: asString(r.text, `${at}.text`),
     kind: asString(r.kind, `${at}.kind`),
     popularity: asNumber(r.popularity, `${at}.popularity`),
-  };
+  });
 }
 
 function parseDiscoverySuggestResponse(value: unknown): DiscoverySuggestResponse {
@@ -209,11 +227,11 @@ function parseDiscoverySuggestResponse(value: unknown): DiscoverySuggestResponse
 
 function parseSearchHistoryItem(value: unknown, at: string): SearchHistoryItem {
   const r = asRecord(value, at);
-  return {
+  return asWireHistoryItem({
     query: asString(r.query, `${at}.query`),
     query_norm: asString(r.query_norm, `${at}.query_norm`),
     executed_at: asString(r.executed_at, `${at}.executed_at`),
-  };
+  });
 }
 
 function parseDiscoverySearchHistoryResponse(value: unknown): DiscoverySearchHistoryResponse {
@@ -283,7 +301,7 @@ export async function listSearchHistory(
 }
 
 export async function recordSearchHistory(query: string): Promise<void> {
-  await apiSend('/v1/discovery/search-history', 'POST', { query });
+  await apiSend('/v1/discovery/search-history', 'POST', asWireHistoryRequest({ query }));
 }
 
 export async function clearSearchHistory(): Promise<void> {

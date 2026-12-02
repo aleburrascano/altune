@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"testing"
 )
 
@@ -35,6 +36,19 @@ func servedItem(t *testing.T, result domain.SearchResult) handler.SearchResultDT
 	return dto
 }
 
+func wireExtras(t *testing.T, dto handler.SearchResultDTO) map[string]any {
+	t.Helper()
+	raw, err := json.Marshal(dto.Extras)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
 func sameJSON(t *testing.T, got, want any) bool {
 	t.Helper()
 	g, err := json.Marshal(got)
@@ -58,7 +72,7 @@ func TestSearchResultToDTO_typedRecordTypeAndTierKeepWireBytes(t *testing.T) {
 		memory.WithUPC("123"),
 		memory.WithRecordType("ep"),
 		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: "1"}}),
-		memory.WithExtras(map[string]any{"genre_id": 1}),
+		memory.WithExtras(domain.Extras{GenreID: 1}),
 	)
 	am := memory.NewResult(
 		domain.ResultKindAlbum,
@@ -68,7 +82,7 @@ func TestSearchResultToDTO_typedRecordTypeAndTierKeepWireBytes(t *testing.T) {
 		memory.WithTrackCount(5),
 		memory.WithRecordType("album"),
 		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderAppleMusic, ExternalID: "2"}}),
-		memory.WithExtras(map[string]any{"upc": "123"}),
+		memory.WithExtras(domain.Extras{UPC: "123"}),
 	)
 	solo := memory.NewResult(
 		domain.ResultKindAlbum,
@@ -82,7 +96,7 @@ func TestSearchResultToDTO_typedRecordTypeAndTierKeepWireBytes(t *testing.T) {
 		"Band",
 		memory.WithPopularity(9),
 		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: "4"}}),
-		memory.WithExtras(map[string]any{}),
+		memory.WithExtras(domain.Extras{}),
 	)
 	dup := memory.NewResult(
 		domain.ResultKindArtist,
@@ -108,20 +122,76 @@ func TestSearchResultToDTO_typedRecordTypeAndTierKeepWireBytes(t *testing.T) {
 	}
 }
 
+func TestSearchResultToDTO_FeaturedArtistsKeepTheKeysTheClientReads(t *testing.T) {
+	full := domain.FeaturedArtist{Name: "Guest", MBID: "6b1c1b3e-0000-4000-8000-000000000001", DeezerID: 42, Role: domain.RoleFeatured}
+	bare := domain.FeaturedArtist{Name: "X", Role: domain.RoleFeatured}
+	dto := servedItem(t, memory.NewResult(domain.ResultKindTrack, "T", memory.WithExtras(domain.Extras{FeaturedArtists: []domain.FeaturedArtist{full, bare}})))
+
+	body, err := json.Marshal(wireExtras(t, dto)["featured_artists"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = `[{"deezer_id":42,"mbid":"6b1c1b3e-0000-4000-8000-000000000001","name":"Guest","role":"featured"},{"name":"X","role":"featured"}]`
+	if string(body) != want {
+		t.Errorf("featured_artists = %s, want %s", body, want)
+	}
+}
+
+func fillEveryField(v reflect.Value) {
+	fillers := map[reflect.Kind]func(){
+		reflect.String:  func() { v.SetString("x") },
+		reflect.Int:     func() { v.SetInt(1) },
+		reflect.Int64:   func() { v.SetInt(1) },
+		reflect.Float64: func() { v.SetFloat(1) },
+		reflect.Bool:    func() { v.SetBool(true) },
+		reflect.Pointer: func() {
+			v.Set(reflect.New(v.Type().Elem()))
+			fillEveryField(v.Elem())
+		},
+		reflect.Slice: func() {
+			v.Set(reflect.MakeSlice(v.Type(), 1, 1))
+			if v.Type().Elem().Kind() != reflect.Struct {
+				fillEveryField(v.Index(0))
+			}
+		},
+		reflect.Struct: func() {
+			for i := range v.NumField() {
+				fillEveryField(v.Field(i))
+			}
+		},
+	}
+	if fill, ok := fillers[v.Kind()]; ok {
+		fill()
+	}
+}
+
+func TestSearchResultToDTO_EveryDomainExtrasFieldReachesTheWire(t *testing.T) {
+	var extras domain.Extras
+	fillEveryField(reflect.ValueOf(&extras).Elem())
+	extras.ArtworkPath = domain.ArtworkPathIdentity
+
+	dto := servedItem(t, memory.NewResult(domain.ResultKindTrack, "T", memory.WithExtras(extras)))
+
+	if got, want := len(wireExtras(t, dto)), reflect.TypeOf(extras).NumField(); got != want {
+		t.Errorf("wire extras carry %d keys, domain.Extras has %d fields", got, want)
+	}
+}
+
 func TestSearchResultToDTO_FillsExtrasDurationFromTheResult(t *testing.T) {
 	tests := []struct {
 		name   string
 		result domain.SearchResult
-		want   any
+		want   int
 	}{
 		{"result duration fills a missing extra", memory.NewResult(domain.ResultKindTrack, "T", memory.WithDuration(226)), 226},
-		{"no duration leaves the extra absent", memory.NewResult(domain.ResultKindTrack, "T"), nil},
+		{"no duration leaves the extra absent", memory.NewResult(domain.ResultKindTrack, "T"), 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := servedItem(t, tt.result).Extras["duration"]
-			if !sameJSON(t, got, tt.want) {
-				t.Errorf("extras.duration = %v, want %v", got, tt.want)
+			dto := servedItem(t, tt.result)
+			_, present := wireExtras(t, dto)["duration"]
+			if got := dto.Extras.Duration; got != tt.want || present != (tt.want != 0) {
+				t.Errorf("extras.duration = %v (on the wire: %v), want %v", got, present, tt.want)
 			}
 		})
 	}
@@ -152,7 +222,7 @@ func TestSearchResultToDTO_mbidKeyIsProjectedFromTheKindsTypedField(t *testing.T
 
 			dto := servedItem(t, r)
 
-			if got := dto.Extras["mbid"]; got != c.want {
+			if got := string(dto.Extras.MBID); got != c.want {
 				t.Errorf("extras.mbid = %v, want %q", got, c.want)
 			}
 		})

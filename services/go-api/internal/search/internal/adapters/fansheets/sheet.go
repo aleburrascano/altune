@@ -98,7 +98,7 @@ func (c columns) audioLinks(row gridRow, read linkReader) []domain.AudioLink {
 
 func audioLink(raw string) (domain.AudioLink, bool) {
 	if file, ok := music.ParseFileLink(raw); ok {
-		return domain.AudioLink{Provider: domain.AudioProvider(file.Provider), ExternalID: file.ID, URL: file.PageURL}, true
+		return domain.AudioLink{Provider: domain.AudioProvider(file.Provider), ExternalID: domain.ProviderExternalID(file.ID), URL: file.PageURL}, true
 	}
 	return domain.SoundCloudLink(raw)
 }

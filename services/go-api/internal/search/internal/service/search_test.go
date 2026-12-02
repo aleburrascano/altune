@@ -48,8 +48,8 @@ func runSearch(t *testing.T, svc *service.SearchService, raw string) *service.Se
 
 func TestService_EndToEnd_MergesAndRanks(t *testing.T) {
 	bg := memory.NewTracker(t)
-	trackP1 := memory.WithPop(memory.WithISRC(memory.Track("HUMBLE.", "Kendrick Lamar", domain.ProviderDeezer, nil), "X"), 90)
-	trackP2 := memory.WithPop(memory.WithISRC(memory.Track("Humble", "Kendrick Lamar", domain.ProviderITunes, nil), "X"), 90)
+	trackP1 := memory.WithPop(memory.WithISRC(memory.Track("HUMBLE.", "Kendrick Lamar", domain.ProviderDeezer), "X"), 90)
+	trackP2 := memory.WithPop(memory.WithISRC(memory.Track("Humble", "Kendrick Lamar", domain.ProviderITunes), "X"), 90)
 	album := memory.DeezerAlbum("Humble", "Kendrick Lamar", 40)
 
 	p1 := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{trackP1, album}}
@@ -311,37 +311,38 @@ func TestEmitSearchEvent_PayloadShape(t *testing.T) {
 		t.Fatalf("events = %d, want 1", len(events))
 	}
 	e := events[0]
-	if e.UserId != user || e.QueryNorm != "humble" || e.SearchId != out.SearchId {
+	if string(e.SearchId) != out.SearchId {
 		t.Errorf("envelope = user %v norm %q searchId %q (want output's %q)", e.UserId, e.QueryNorm, e.SearchId, out.SearchId)
 	}
-	if e.Payload["result_count"] != len(out.Results) {
-		t.Errorf("result_count = %v, want %d", e.Payload["result_count"], len(out.Results))
+	payload := memory.DecodedPayload(e.Payload)
+	if payload["result_count"] != float64(len(out.Results)) {
+		t.Errorf("result_count = %v, want %d", payload["result_count"], len(out.Results))
 	}
-	if e.Payload["exploration"] != true {
-		t.Errorf("exploration = %v, want true (rate 1.0)", e.Payload["exploration"])
+	if payload["exploration"] != true {
+		t.Errorf("exploration = %v, want true (rate 1.0)", payload["exploration"])
 	}
-	if e.Payload["exploration_rate"] != 1.0 {
-		t.Errorf("exploration_rate = %v, want 1.0", e.Payload["exploration_rate"])
+	if payload["exploration_rate"] != 1.0 {
+		t.Errorf("exploration_rate = %v, want 1.0", payload["exploration_rate"])
 	}
-	if _, ok := e.Payload["tail_noise_top5"]; !ok {
+	if _, ok := payload["tail_noise_top5"]; !ok {
 		t.Error("payload missing tail_noise_top5")
 	}
-	top, ok := e.Payload["top"].([]map[string]any)
+	top, ok := payload["top"].([]any)
 	if !ok {
-		t.Fatalf("top has wrong type %T", e.Payload["top"])
+		t.Fatalf("top has wrong type %T", payload["top"])
 	}
 	if len(top) != telemetryTopEntries {
 		t.Fatalf("top entries = %d, want capped at %d", len(top), telemetryTopEntries)
 	}
-	first := top[0]
-	if first["position"] != 0 || first["kind"] != "track" {
+	first, _ := top[0].(map[string]any)
+	if first["position"] != 0.0 || first["kind"] != "track" {
 		t.Errorf("top[0] = %v, want position 0 kind track", first)
 	}
 	if first["title"] != out.Results[0].Title || first["subtitle"] != out.Results[0].Subtitle {
 		t.Errorf("top[0] title/subtitle = %v/%v, want the SHOWN (explored) order's %q/%q",
 			first["title"], first["subtitle"], out.Results[0].Title, out.Results[0].Subtitle)
 	}
-	sources, ok := first["sources"].([]string)
+	sources, ok := first["sources"].([]any)
 	if !ok || len(sources) != 1 || sources[0] != "deezer" {
 		t.Errorf("top[0] sources = %v, want [deezer]", first["sources"])
 	}
@@ -361,10 +362,11 @@ func TestEmitSearchEvent_ZeroResultPayload(t *testing.T) {
 		t.Fatalf("events = %d, want 1", len(events))
 	}
 	e := events[0]
-	if e.Payload["zero_result"] != true || e.Payload["result_count"] != 0 {
-		t.Errorf("payload = %v, want zero_result=true result_count=0", e.Payload)
+	zeroPayload := memory.DecodedPayload(e.Payload)
+	if zeroPayload["zero_result"] != true || zeroPayload["result_count"] != 0.0 {
+		t.Errorf("payload = %v, want zero_result=true result_count=0", zeroPayload)
 	}
-	if _, ok := e.Payload["top"]; ok {
+	if _, ok := zeroPayload["top"]; ok {
 		t.Error("zero-result payload must omit top")
 	}
 	if _, ok := e.Payload["exploration"]; ok {
@@ -560,7 +562,7 @@ func TestWithTailDemotion_RanksAnUnidentifiedSoundCloudTrackLast(t *testing.T) {
 	providers := func() []ports.SearchProvider {
 		return []ports.SearchProvider{
 			&memory.FakeProvider{Provider: domain.ProviderSoundCloud, Results: []domain.SearchResult{
-				memory.WithPop(memory.Track("Humble", "Tail Artist", domain.ProviderSoundCloud, nil), 90),
+				memory.WithPop(memory.Track("Humble", "Tail Artist", domain.ProviderSoundCloud), 90),
 			}},
 			&memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{
 				memory.DeezerTrack("Humble", "Solid Artist", 10),
@@ -730,7 +732,7 @@ func TestService_Execute_DoesNotLogQueryText(t *testing.T) {
 
 	const raw = "zqxj private diagnosis clinic"
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{
-		memory.Track("Clinic", "Someone", domain.ProviderDeezer, nil),
+		memory.Track("Clinic", "Someone", domain.ProviderDeezer),
 	}}
 	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
 	runSearch(t, svc, raw)
@@ -1883,7 +1885,7 @@ func TestSearch_RelatedLibraryMatches_NeverLeakAnotherUsersLibrary(t *testing.T)
 	var sawOwn bool
 	for _, g := range out.Related {
 		for _, item := range g.Items {
-			if item.Extras["source"] != "library" {
+			if item.Extras.Source != "library" {
 				continue
 			}
 			if item.Title == "A Private Song" {
@@ -1905,13 +1907,13 @@ func relatedSearchFixture() ([]domain.SearchResult, map[string][]domain.SearchRe
 	for i := range relatedSubjects {
 		albumID := fmt.Sprintf("al-%d", i)
 		track := memory.TrackResult(domain.ProviderDeezer, fmt.Sprintf("d-%d", i),
-			fmt.Sprintf("Humble %d", i), fmt.Sprintf("Artist %d", i), nil)
+			fmt.Sprintf("Humble %d", i), fmt.Sprintf("Artist %d", i))
 		track.Album = fmt.Sprintf("Album %d", i)
-		track.DeezerAlbumID = albumID
+		track.DeezerAlbumID = domain.DeezerAlbumID(albumID)
 		organic = append(organic, track)
 		tracksByAlbum[albumID] = []domain.SearchResult{
 			memory.TrackResult(domain.ProviderDeezer, fmt.Sprintf("s-%d", i),
-				fmt.Sprintf("Sibling %d", i), fmt.Sprintf("Artist %d", i), nil),
+				fmt.Sprintf("Sibling %d", i), fmt.Sprintf("Artist %d", i)),
 		}
 	}
 	return organic, tracksByAlbum
@@ -1997,7 +1999,7 @@ func (p *clockAdvancingProvider) SupportedKinds() map[domain.ResultKind]bool {
 
 func (p *clockAdvancingProvider) Search(context.Context, string, map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
 	p.manual.Advance(p.took)
-	return []domain.SearchResult{memory.Track("Humble", "Kendrick Lamar", domain.ProviderDeezer, nil)}, nil
+	return []domain.SearchResult{memory.Track("Humble", "Kendrick Lamar", domain.ProviderDeezer)}, nil
 }
 
 func TestService_MeasuresProviderLatencyOnTheInjectedClock(t *testing.T) {

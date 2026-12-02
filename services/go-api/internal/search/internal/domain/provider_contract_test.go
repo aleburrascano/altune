@@ -3,6 +3,7 @@ package domain_test
 import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
+	"reflect"
 	"testing"
 )
 
@@ -68,26 +69,18 @@ func TestPutTypedExtras_ProjectsTheTypedFieldsOntoTheirWireKeys(t *testing.T) {
 		memory.WithArtworkPath(domain.ArtworkPathIdentity),
 	)
 
-	extras := map[string]any{}
-	domain.PutTypedExtras(extras, r)
-
-	want := map[string]any{
-		"record_type":  "ep",
-		"isrc":         "GBARL1600460",
-		"upc":          "724384960650",
-		"duration":     222,
-		"track_number": 4,
-		"disc_number":  2,
-		"explicit":     true,
-		"artwork_path": "identity",
+	want := domain.Extras{
+		ArtworkPath: domain.ArtworkPathIdentity,
+		DiscNumber:  2,
+		Duration:    222,
+		Explicit:    domain.BoolPtr(true),
+		ISRC:        "GBARL1600460",
+		RecordType:  domain.RecordTypeEP,
+		TrackNumber: 4,
+		UPC:         "724384960650",
 	}
-	for key, value := range want {
-		if extras[key] != value {
-			t.Errorf("extras[%q] = %v, want %v", key, extras[key], value)
-		}
-	}
-	if len(extras) != len(want) {
-		t.Errorf("extras = %v, want exactly %v", extras, want)
+	if got := (domain.Extras{}).WithResult(r); !reflect.DeepEqual(got, want) {
+		t.Errorf("extras = %+v, want exactly %+v", got, want)
 	}
 }
 

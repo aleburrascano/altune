@@ -197,8 +197,8 @@ func (p partialContentProvider) result(kind domain.ResultKind, id string) ([]dom
 		kind,
 		"Real Song",
 		memory.WithSubtitle("Artist"),
-		memory.WithSources([]domain.ProviderLink{{Provider: p.provider, ExternalID: id}}),
-		memory.WithExtras(map[string]any{}),
+		memory.WithSources([]domain.ProviderLink{{Provider: p.provider, ExternalID: domain.ProviderExternalID(id)}}),
+		memory.WithExtras(domain.Extras{}),
 	)}, nil
 }
 
@@ -406,7 +406,7 @@ func numberedAlbums(n int) []domain.SearchResult {
 	for i := range out {
 		id := strconv.Itoa(i)
 		out[i] = domain.NewProviderResult(domain.ResultKindAlbum, "Album "+id, "Artist", "",
-			domain.ProviderLink{Provider: domain.ProviderDeezer, ExternalID: id}, nil)
+			domain.ProviderLink{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(id)}, domain.Extras{})
 	}
 	return out
 }

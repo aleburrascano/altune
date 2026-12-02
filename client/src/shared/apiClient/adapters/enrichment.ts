@@ -12,17 +12,32 @@ import {
   asNumber,
   asRecord,
   asString,
+  conformsTo,
   member,
   nullableBoolean,
   nullableNumber,
   nullableString,
 } from '@shared/apiClient/core/wireDecoders';
+import type { components } from '@shared/apiClient/core/wire.generated';
 import type {
   DiscoveryKind,
   DiscoveryProviderStatus,
   DiscoveryResult,
   DiscoverySource,
 } from '@shared/catalog';
+
+type Schemas = components['schemas'];
+
+const asWireContentFetch =
+  conformsTo<Pick<Schemas['ContentFetchResponseDTO'], 'provider_name' | 'status'>>();
+const asWireEnrichment = conformsTo<Omit<Schemas['EnrichmentResponseDTO'], 'degraded'>>();
+const asWireDeezerEnrichment =
+  conformsTo<Omit<Schemas['DeezerEnrichmentResponseDTO'], 'degraded' | 'featured_artists'>>();
+const asWireAudioLink = conformsTo<Schemas['AudioLinkDTO']>();
+const asWireUnreleasedIdentity =
+  conformsTo<
+    Pick<Schemas['UnreleasedItemDTO'], 'genius_id' | 'tracker_key' | 'title' | 'genius_url'>
+  >();
 
 function discoveryEntityPath(
   kind: 'albums' | 'artists' | 'tracks',
@@ -56,9 +71,11 @@ function parseContentFetchResponse(
 ): ContentFetchResponse {
   const r = asRecord(value, at);
   return {
+    ...asWireContentFetch({
+      provider_name: asString(r.provider_name, `${at}.provider_name`),
+      status: member(r.status, PROVIDER_STATUSES, `${at}.status`),
+    }),
     items: parseArray(r.items, `${at}.items`, parseDiscoveryResult),
-    provider_name: asString(r.provider_name, `${at}.provider_name`),
-    status: member(r.status, PROVIDER_STATUSES, `${at}.status`),
   };
 }
 
@@ -127,7 +144,7 @@ export type EnrichmentResponse = {
 
 function parseEnrichmentResponse(value: unknown, at = 'EnrichmentResponse'): EnrichmentResponse {
   const r = asRecord(value, at);
-  return {
+  return asWireEnrichment({
     has_content: asBoolean(r.has_content, `${at}.has_content`),
     mbid: asString(r.mbid, `${at}.mbid`),
     genres: parseStringArray(r.genres, `${at}.genres`),
@@ -138,7 +155,7 @@ function parseEnrichmentResponse(value: unknown, at = 'EnrichmentResponse'): Enr
     secondary_types: parseStringArray(r.secondary_types, `${at}.secondary_types`),
     external_ids: parseStringMap(r.external_ids, `${at}.external_ids`),
     artwork_url: asString(r.artwork_url, `${at}.artwork_url`),
-  };
+  });
 }
 
 export async function getEnrichment(params: {
@@ -185,14 +202,16 @@ function parseDeezerEnrichmentResponse(
 ): DeezerEnrichmentResponse {
   const r = asRecord(value, at);
   return {
-    has_content: asBoolean(r.has_content, `${at}.has_content`),
-    bpm: asNumber(r.bpm, `${at}.bpm`),
-    gain: asNumber(r.gain, `${at}.gain`),
-    explicit: asBoolean(r.explicit, `${at}.explicit`),
-    label: asString(r.label, `${at}.label`),
-    genres: parseStringArray(r.genres, `${at}.genres`),
-    upc: asString(r.upc, `${at}.upc`),
-    record_type: asString(r.record_type, `${at}.record_type`),
+    ...asWireDeezerEnrichment({
+      has_content: asBoolean(r.has_content, `${at}.has_content`),
+      bpm: asNumber(r.bpm, `${at}.bpm`),
+      gain: asNumber(r.gain, `${at}.gain`),
+      explicit: asBoolean(r.explicit, `${at}.explicit`),
+      label: asString(r.label, `${at}.label`),
+      genres: parseStringArray(r.genres, `${at}.genres`),
+      upc: asString(r.upc, `${at}.upc`),
+      record_type: asString(r.record_type, `${at}.record_type`),
+    }),
     ...(r.featured_artists != null
       ? { featured_artists: asArray(r.featured_artists, `${at}.featured_artists`) }
       : {}),
@@ -305,7 +324,13 @@ function parseUnreleasedIdentity(r: Record<string, unknown>, at: string) {
   const tracker_key = nullableString(r.tracker_key, `${at}.tracker_key`);
   const key = unreleasedKey(genius_id, tracker_key, at);
   const genius_url = nullableHttpsUrl(r.genius_url, `${at}.genius_url`);
-  return { key, genius_id, tracker_key, title: asString(r.title, `${at}.title`), genius_url };
+  const wire = asWireUnreleasedIdentity({
+    genius_id,
+    tracker_key,
+    title: asString(r.title, `${at}.title`),
+    genius_url,
+  });
+  return { key, ...wire };
 }
 
 function isAudioProvider(value: unknown): value is string {
@@ -326,7 +351,7 @@ function isAudioLink(value: unknown): value is UnreleasedAudioLink {
 }
 
 function toAudioLink({ provider, external_id, url }: UnreleasedAudioLink): UnreleasedAudioLink {
-  return { provider, external_id, url };
+  return asWireAudioLink({ provider, external_id, url });
 }
 
 function parseAudioLinks(value: unknown): UnreleasedAudioLink[] {

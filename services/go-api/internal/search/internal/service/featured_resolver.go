@@ -88,8 +88,8 @@ func (r *FeaturedArtistResolver) mbFeatured(ctx context.Context, artist, title s
 		if res.Kind != domain.ResultKindTrack {
 			continue
 		}
-		if feats := domain.FeaturedArtistsFromExtras(res.Extras); feats != nil {
-			return feats, nil
+		if len(res.Extras.FeaturedArtists) > 0 {
+			return res.Extras.FeaturedArtists, nil
 		}
 	}
 	return nil, nil

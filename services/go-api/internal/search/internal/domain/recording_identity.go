@@ -11,12 +11,12 @@ func (r SearchResult) RecordingIdentity() music.RecordingIdentity {
 		ReleaseDate:      r.ReleaseDate,
 		RecordType:       string(r.RecordType),
 		ISRC:             r.ISRC,
-		RecordingMBID:    r.RecordingMBID,
-		ReleaseMBID:      r.ReleaseMBID,
-		ReleaseGroupMBID: r.ReleaseGroupMBID,
-		ArtistMBID:       r.ArtistMBID,
+		RecordingMBID:    string(r.RecordingMBID),
+		ReleaseMBID:      string(r.ReleaseMBID),
+		ReleaseGroupMBID: string(r.ReleaseGroupMBID),
+		ArtistMBID:       string(r.ArtistMBID),
 		UPC:              r.UPC,
-		DeezerAlbumID:    r.DeezerAlbumID,
+		DeezerAlbumID:    string(r.DeezerAlbumID),
 		Position:         music.TrackPosition{Disc: r.TrackPosition.Disc, Track: r.TrackPosition.Track},
 		TrackCount:       r.TrackCount,
 		Contributors:     contributorsOf(r.Contributors),
@@ -33,7 +33,7 @@ func contributorsOf(found []Contributor) []music.Contributor {
 	}
 	out := make([]music.Contributor, len(found))
 	for i, c := range found {
-		out[i] = music.Contributor{ProviderID: c.ProviderID, Name: c.Name, Role: string(c.Role)}
+		out[i] = music.Contributor{ProviderID: string(c.ProviderID), Name: c.Name, Role: string(c.Role)}
 	}
 	return out
 }
@@ -52,7 +52,7 @@ func sourcesOf(links []ProviderLink) []music.ProviderRef {
 	}
 	out := make([]music.ProviderRef, len(links))
 	for i, l := range links {
-		out[i] = music.ProviderRef{Provider: l.Provider.String(), ExternalID: l.ExternalID, URL: l.URL}
+		out[i] = music.ProviderRef{Provider: l.Provider.String(), ExternalID: string(l.ExternalID), URL: l.URL}
 	}
 	return out
 }

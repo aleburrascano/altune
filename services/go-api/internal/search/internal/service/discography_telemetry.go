@@ -50,7 +50,7 @@ func (t *DiscographyTelemetry) emit(parentCtx context.Context, artistRef string,
 	})
 }
 
-func (t *DiscographyTelemetry) append(ctx context.Context, occurredAt time.Time, payload map[string]any) {
+func (t *DiscographyTelemetry) append(ctx context.Context, occurredAt time.Time, payload domain.EventPayload) {
 	event := domain.InteractionEvent{
 		OccurredAt: occurredAt,
 		UserId:     ids.SystemUserId(),
@@ -62,20 +62,25 @@ func (t *DiscographyTelemetry) append(ctx context.Context, occurredAt time.Time,
 	}
 }
 
-func (t *DiscographyTelemetry) safePayload(ctx context.Context, artistRef string, merged []domain.MergedRelease) (payload map[string]any, ok bool) {
+func (t *DiscographyTelemetry) safePayload(ctx context.Context, artistRef string, merged []domain.MergedRelease) (payload domain.EventPayload, ok bool) {
 	defer background.RecoverContext(ctx, "discography.telemetry.build_panicked")
-	return buildDiscographyPayload(artistRef, merged), true
+	payload, err := buildDiscographyPayload(artistRef, merged)
+	if err != nil {
+		slog.WarnContext(ctx, "discography.telemetry.payload_failed", logging.KeyError, err)
+		return nil, false
+	}
+	return payload, true
 }
 
-func buildDiscographyPayload(artistRef string, merged []domain.MergedRelease) map[string]any {
+func buildDiscographyPayload(artistRef string, merged []domain.MergedRelease) (domain.EventPayload, error) {
 	providerCounts, singleProvider, singleProviderNoID := countProviders(merged)
-	return map[string]any{
-		domain.PayloadKeyArtistRef:          artistRef,
-		domain.PayloadKeyReleases:           len(merged),
-		domain.PayloadKeySingleProvider:     singleProvider,
-		domain.PayloadKeySingleProviderNoId: singleProviderNoID,
-		domain.PayloadKeyProviderCounts:     providerCounts,
-	}
+	return eventPayload(
+		domain.Field(domain.PayloadKeyArtistRef, artistRef),
+		domain.Field(domain.PayloadKeyReleases, len(merged)),
+		domain.Field(domain.PayloadKeySingleProvider, singleProvider),
+		domain.Field(domain.PayloadKeySingleProviderNoId, singleProviderNoID),
+		domain.Field(domain.PayloadKeyProviderCounts, providerCounts),
+	)
 }
 
 func countProviders(merged []domain.MergedRelease) (providerCounts map[string]int, singleProvider, singleProviderNoID int) {

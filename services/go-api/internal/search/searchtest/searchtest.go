@@ -20,6 +20,9 @@ type (
 	NoUnreleasedCache       = service.NoUnreleasedCache
 	NoUnreleasedGenius      = service.NoGenius
 	ProviderLink            = domain.ProviderLink
+	ProviderExternalID      = domain.ProviderExternalID
+	MusicBrainzID           = domain.MusicBrainzID
+	DeezerArtistID          = domain.DeezerArtistID
 	ProviderMetricsSnapshot = telemetry.Snapshot
 	SearchProvider          = ports.SearchProvider
 	SmokeQueryResult        = service.SmokeQueryResult

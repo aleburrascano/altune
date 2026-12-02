@@ -239,7 +239,7 @@ func TestSearchResultToDTO_ProjectsMetadataIntoExtras(t *testing.T) {
 		memory.WithTrackCount(10),
 		memory.WithProviderRank(3),
 		memory.WithFanCount(42),
-		memory.WithExtras(map[string]any{"custom": "keep"}),
+		memory.WithExtras(domain.Extras{Source: "keep"}),
 		memory.WithSources([]domain.ProviderLink{
 			{Provider: domain.ProviderDeezer, ExternalID: "123", URL: "https://deezer.com/album/123"},
 		}),
@@ -248,7 +248,7 @@ func TestSearchResultToDTO_ProjectsMetadataIntoExtras(t *testing.T) {
 	dto := servedItem(t, sr)
 
 	want := map[string]any{
-		"custom":       "keep",
+		"source":       "keep",
 		"album":        "Illmatic",
 		"isrc":         "USIR19400001",
 		"upc":          "074643991124",
@@ -259,12 +259,13 @@ func TestSearchResultToDTO_ProjectsMetadataIntoExtras(t *testing.T) {
 		"rank":         int64(3),
 		"nb_fan":       int64(42),
 	}
-	if len(dto.Extras) != len(want) {
-		t.Fatalf("Extras has %d keys, want %d: %#v", len(dto.Extras), len(want), dto.Extras)
+	gotExtras := wireExtras(t, dto)
+	if len(gotExtras) != len(want) {
+		t.Fatalf("Extras has %d keys, want %d: %#v", len(gotExtras), len(want), gotExtras)
 	}
 	for k, v := range want {
-		if !sameJSON(t, dto.Extras[k], v) {
-			t.Errorf("Extras[%q] = %#v, want %#v", k, dto.Extras[k], v)
+		if !sameJSON(t, gotExtras[k], v) {
+			t.Errorf("Extras[%q] = %#v, want %#v", k, gotExtras[k], v)
 		}
 	}
 	if len(dto.Sources) != 1 || dto.Sources[0].Provider != "deezer" {
@@ -278,8 +279,8 @@ func TestSearchResultToDTO_ZeroValuedMetadataOmittedFromExtras(t *testing.T) {
 	dto := servedItem(t, sr)
 
 	for _, k := range []string{"album", "isrc", "upc", "mbid", "year", "release_date", "track_count", "rank", "nb_fan"} {
-		if _, set := dto.Extras[k]; set {
-			t.Errorf("Extras[%q] should be omitted for zero-valued field, got %#v", k, dto.Extras[k])
+		if value, set := wireExtras(t, dto)[k]; set {
+			t.Errorf("Extras[%q] should be omitted for zero-valued field, got %#v", k, value)
 		}
 	}
 }
@@ -681,8 +682,8 @@ func TestHandleRecordEvent_SearchFailedIsClientSubmittable(t *testing.T) {
 	if store.events[0].Type != domain.InteractionTypeSearchFailed {
 		t.Errorf("stored type = %v, want search_failed", store.events[0].Type)
 	}
-	if store.events[0].Payload["source"] != "suggest" {
-		t.Errorf("stored payload source = %v, want suggest", store.events[0].Payload["source"])
+	if string(store.events[0].Payload["source"]) != `"suggest"` {
+		t.Errorf("stored payload source = %s, want suggest", store.events[0].Payload["source"])
 	}
 }
 
@@ -780,7 +781,7 @@ func TestHandleRecordEvent_IgnoresClientQueryNorm(t *testing.T) {
 			if got := store.events[0].QueryNorm; got != "" {
 				t.Errorf("stored query_norm = %q, want empty (client value must be ignored)", got)
 			}
-			if got := store.events[0].SearchId; got != searchID {
+			if got := string(store.events[0].SearchId); got != searchID {
 				t.Errorf("stored search_id = %q, want %q", got, searchID)
 			}
 		})
@@ -803,7 +804,7 @@ func TestSearchResultToDTO_TypedFieldsMirroredIntoExtras(t *testing.T) {
 		memory.WithTrackCount(14),
 		memory.WithProviderRank(3),
 		memory.WithFanCount(1_000_000),
-		memory.WithExtras(map[string]any{"duration": 180}),
+		memory.WithExtras(domain.Extras{Duration: 180}),
 		memory.WithSources([]domain.ProviderLink{
 			{Provider: domain.ProviderDeezer, ExternalID: "1", URL: "https://deezer.com/1"},
 		}),
@@ -820,15 +821,16 @@ func TestSearchResultToDTO_TypedFieldsMirroredIntoExtras(t *testing.T) {
 		"track_count":  14,
 		"duration":     180,
 	}
+	gotExtras := wireExtras(t, dto)
 	for k, want := range wantExtras {
-		if got, ok := dto.Extras[k]; !ok || !sameJSON(t, got, want) {
+		if got, ok := gotExtras[k]; !ok || !sameJSON(t, got, want) {
 			t.Errorf("extras[%q] = %v (present=%v), want %v", k, got, ok, want)
 		}
 	}
-	if got, ok := dto.Extras["rank"]; !ok || !sameJSON(t, got, 3) {
+	if got, ok := gotExtras["rank"]; !ok || !sameJSON(t, got, 3) {
 		t.Errorf("extras[rank] = %v (present=%v), want 3", got, ok)
 	}
-	if got, ok := dto.Extras["nb_fan"]; !ok || !sameJSON(t, got, 1_000_000) {
+	if got, ok := gotExtras["nb_fan"]; !ok || !sameJSON(t, got, 1_000_000) {
 		t.Errorf("extras[nb_fan] = %v (present=%v), want 1000000", got, ok)
 	}
 	if dto.ArtworkSource != "deezer" {
@@ -839,7 +841,7 @@ func TestSearchResultToDTO_TypedFieldsMirroredIntoExtras(t *testing.T) {
 func TestSearchResultToDTO_ZeroTypedFieldsOmitted(t *testing.T) {
 	dto := servedItem(t, memory.NewResult(domain.ResultKindTrack, "Bare"))
 	for _, key := range []string{"isrc", "upc", "mbid", "year", "release_date", "track_count", "rank", "nb_fan"} {
-		if _, ok := dto.Extras[key]; ok {
+		if _, ok := wireExtras(t, dto)[key]; ok {
 			t.Errorf("extras[%q] present for a zero-valued field", key)
 		}
 	}
@@ -1492,7 +1494,7 @@ func searchSlate(prefix string, n int) []domain.SearchResult {
 	for i := range out {
 		out[i] = domain.NewProviderResult(
 			domain.ResultKindTrack, "Humble", prefix+string(rune('a'+i)), "",
-			domain.ProviderLink{Provider: domain.ProviderDeezer, ExternalID: prefix + string(rune('a'+i))}, nil)
+			domain.ProviderLink{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(prefix + string(rune('a'+i)))}, domain.Extras{})
 	}
 	return out
 }
@@ -1527,7 +1529,7 @@ func TestHandleSearch_SearchIdKeepsTheNextPageInTheSameRanking(t *testing.T) {
 
 	first := searchPageOverHTTP(t, router, "/discovery/search?q=humble&kinds=track&limit=5")
 	second := searchPageOverHTTP(t, router,
-		"/discovery/search?q=humble&kinds=track&limit=5&offset=5&search_id="+first.SearchID)
+		"/discovery/search?q=humble&kinds=track&limit=5&offset=5&search_id="+string(first.SearchID))
 
 	seen := map[string]bool{}
 	for _, r := range append(first.Results, second.Results...) {
@@ -1617,9 +1619,10 @@ func TestHandleRecordEvent_UserTelemetryEnvelopesAreAccepted(t *testing.T) {
 			if got.Type != tc.want {
 				t.Errorf("stored type = %v, want %v", got.Type, tc.want)
 			}
+			decoded := memory.DecodedPayload(got.Payload)
 			for k, v := range tc.payload {
-				if got.Payload[k] != v {
-					t.Errorf("payload[%q] = %#v, want %#v", k, got.Payload[k], v)
+				if decoded[k] != v {
+					t.Errorf("payload[%q] = %#v, want %#v", k, decoded[k], v)
 				}
 			}
 		})
@@ -1831,8 +1834,8 @@ func (p stubContentProvider) answer(kind domain.ResultKind, id string) ([]domain
 		kind,
 		"Real Song",
 		memory.WithSubtitle("Artist"),
-		memory.WithSources([]domain.ProviderLink{{Provider: p.provider, ExternalID: id}}),
-		memory.WithExtras(map[string]any{}),
+		memory.WithSources([]domain.ProviderLink{{Provider: p.provider, ExternalID: domain.ProviderExternalID(id)}}),
+		memory.WithExtras(domain.Extras{}),
 	)}, nil
 }
 

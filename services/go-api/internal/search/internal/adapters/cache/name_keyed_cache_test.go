@@ -47,9 +47,9 @@ func TestRedisNameKeyedCaches_StoreUnderTheirOwnPrefixesAndTTLs(t *testing.T) {
 			setNegative: func(ctx context.Context, c *redisCaches) error {
 				return c.enrichment.SetNegative(ctx, "humble kendrick lamar")
 			},
-			posKey: "discovery:dzenrich:v2:" + humbleNameHash,
+			posKey: "discovery:dzenrich:v3:" + humbleNameHash,
 			posTTL: 30 * 24 * time.Hour,
-			negKey: "discovery:dzenrich:neg:v2:" + humbleNameHash,
+			negKey: "discovery:dzenrich:neg:v3:" + humbleNameHash,
 			negTTL: 24 * time.Hour,
 		},
 		{

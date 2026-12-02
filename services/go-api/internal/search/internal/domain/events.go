@@ -2,6 +2,8 @@ package domain
 
 import (
 	"altune/go-api/internal/shared/ids"
+	"encoding/json"
+	"fmt"
 	"time"
 )
 
@@ -110,9 +112,33 @@ type InteractionEvent struct {
 	UserId           ids.UserId
 	Type             InteractionType
 	QueryNorm        string
-	SearchId         string
-	EventId          string
-	CorrelationId    string
+	SearchId         SearchID
+	EventId          EventID
+	CorrelationId    CorrelationID
 	ClientOccurredAt time.Time
-	Payload          map[string]any
+	Payload          EventPayload
+}
+
+type EventPayload map[string]json.RawMessage
+
+type PayloadField struct {
+	key string
+	raw json.RawMessage
+	err error
+}
+
+func Field[T any](key string, value T) PayloadField {
+	raw, err := json.Marshal(value)
+	return PayloadField{key: key, raw: raw, err: err}
+}
+
+func NewEventPayload(fields ...PayloadField) (EventPayload, error) {
+	payload := make(EventPayload, len(fields))
+	for _, f := range fields {
+		if f.err != nil {
+			return nil, fmt.Errorf("encode event payload field %q: %w", f.key, f.err)
+		}
+		payload[f.key] = f.raw
+	}
+	return payload, nil
 }

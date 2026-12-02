@@ -47,7 +47,7 @@ func TestAuthFailureEndpoint_RecordsAnonymousEvent(t *testing.T) {
 		t.Errorf("event = %v for %v, want auth_failed for the anonymous user", got.Type, got.UserId)
 	}
 	want := map[string]any{"reason": "invalid_credentials", "app_version": "1.2.3"}
-	if !reflect.DeepEqual(got.Payload, want) {
+	if !reflect.DeepEqual(memory.DecodedPayload(got.Payload), want) {
 		t.Errorf("payload = %v, want %v", got.Payload, want)
 	}
 }

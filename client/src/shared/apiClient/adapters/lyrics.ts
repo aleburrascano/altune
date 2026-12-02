@@ -1,5 +1,17 @@
 import { apiFetch, signalInit, withQuery } from '@shared/apiClient/adapters/http';
-import { asNumber, asRecord, asString, parseArray } from '@shared/apiClient/core/wireDecoders';
+import type { components } from '@shared/apiClient/core/wire.generated';
+import {
+  asNumber,
+  asRecord,
+  asString,
+  conformsTo,
+  parseArray,
+} from '@shared/apiClient/core/wireDecoders';
+
+type Schemas = components['schemas'];
+
+const asWireLine = conformsTo<Schemas['SyncedLineDTO']>();
+const asWireLyrics = conformsTo<Omit<Schemas['LyricsResponseDTO'], 'degraded'>>();
 
 export type SyncedLine = {
   timecode: string;
@@ -17,17 +29,17 @@ export type LyricsResponse = {
 
 function parseSyncedLine(value: unknown, at: string): SyncedLine {
   const r = asRecord(value, at);
-  return {
+  return asWireLine({
     timecode: asString(r.timecode, `${at}.timecode`),
     line: asString(r.line, `${at}.line`),
     milliseconds: asNumber(r.milliseconds, `${at}.milliseconds`),
     duration: asNumber(r.duration, `${at}.duration`),
-  };
+  });
 }
 
 function parseLyricsResponse(value: unknown, at = 'LyricsResponse'): LyricsResponse {
   const r = asRecord(value, at);
-  return {
+  return asWireLyrics({
     plain: asString(r.plain, `${at}.plain`),
     synced_lines:
       r.synced_lines == null
@@ -35,7 +47,7 @@ function parseLyricsResponse(value: unknown, at = 'LyricsResponse'): LyricsRespo
         : parseArray(r.synced_lines, `${at}.synced_lines`, parseSyncedLine),
     writers: r.writers == null ? [] : parseArray(r.writers, `${at}.writers`, asString),
     copyright: asString(r.copyright, `${at}.copyright`),
-  };
+  });
 }
 
 type LyricsParams = {

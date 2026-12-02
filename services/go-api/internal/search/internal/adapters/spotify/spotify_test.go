@@ -327,7 +327,7 @@ func TestSpotifyAdapter_Search_marksSpotifysTopResult(t *testing.T) {
 	}
 
 	for _, r := range results {
-		picked := domain.BoolExtra(r.Extras, domain.ExtraTopPick)
+		picked := r.Extras.TopPick
 		if want := r.Kind == domain.ResultKindArtist; picked != want {
 			t.Errorf("%s %q top pick = %v, want %v (only Spotify's first top result)", r.Kind, r.Title, picked, want)
 		}
@@ -345,7 +345,7 @@ func TestSpotifyAdapter_Search_noTopResultsMarksNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, r := range results {
-		if domain.BoolExtra(r.Extras, domain.ExtraTopPick) {
+		if r.Extras.TopPick {
 			t.Errorf("%q is marked as a top pick with no top results in the response", r.Title)
 		}
 	}
@@ -368,7 +368,7 @@ func TestSpotifyAdapter_Search_skipsTopResultsWeDoNotSearch(t *testing.T) {
 	}
 
 	for _, r := range results {
-		if picked := domain.BoolExtra(r.Extras, domain.ExtraTopPick); picked != (r.Kind == domain.ResultKindArtist) {
+		if picked := r.Extras.TopPick; picked != (r.Kind == domain.ResultKindArtist) {
 			t.Errorf("%s %q top pick = %v, want only the artist after the podcast", r.Kind, r.Title, picked)
 		}
 	}
@@ -391,7 +391,7 @@ func TestSpotifyAdapter_Search_skipsTopResultsMissingFromTheResults(t *testing.T
 	}
 
 	for _, r := range results {
-		if picked := domain.BoolExtra(r.Extras, domain.ExtraTopPick); picked != (r.Kind == domain.ResultKindArtist) {
+		if picked := r.Extras.TopPick; picked != (r.Kind == domain.ResultKindArtist) {
 			t.Errorf("%s %q top pick = %v, want only the artist after the missing track", r.Kind, r.Title, picked)
 		}
 	}

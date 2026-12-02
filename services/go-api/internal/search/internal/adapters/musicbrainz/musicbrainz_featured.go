@@ -28,7 +28,7 @@ func mbCreditToFeatured(c mbArtistRef) (domain.FeaturedArtist, bool) {
 	name := strings.TrimSpace(c.Name)
 	fa := domain.FeaturedArtist{Role: domain.RoleFeatured}
 	if c.Artist != nil {
-		fa.MBID = c.Artist.ID
+		fa.MBID = domain.MusicBrainzID(c.Artist.ID)
 		if name == "" {
 			name = strings.TrimSpace(c.Artist.Name)
 		}

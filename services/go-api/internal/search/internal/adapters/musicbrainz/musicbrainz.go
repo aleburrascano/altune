@@ -140,21 +140,17 @@ func mbEntity(kind domain.ResultKind) string {
 }
 
 func mapMBRecording(rec mbRecording) domain.SearchResult {
-	extras := make(map[string]any)
-
 	var subtitle string
 	if len(rec.ArtistCredit) > 0 {
 		subtitle = rec.ArtistCredit[0].Name
 	}
 
-	if feats := domain.FeaturedArtistsToExtras(extractMBFeatured(rec.ArtistCredit)); feats != nil {
-		extras[domain.ExtraFeaturedArtists] = feats
-	}
+	extras := domain.Extras{FeaturedArtists: extractMBFeatured(rec.ArtistCredit)}
 
 	r := domain.NewProviderResult(domain.ResultKindTrack, recordingTitle(rec), subtitle, "",
-		domain.ProviderLink{Provider: domain.ProviderMusicBrainz, ExternalID: rec.ID, URL: "https://musicbrainz.org/recording/" + rec.ID},
+		domain.ProviderLink{Provider: domain.ProviderMusicBrainz, ExternalID: domain.ProviderExternalID(rec.ID), URL: "https://musicbrainz.org/recording/" + rec.ID},
 		extras)
-	r.RecordingMBID = rec.ID
+	r.RecordingMBID = domain.MusicBrainzID(rec.ID)
 	if len(rec.ISRCs) > 0 {
 		r.ISRC = rec.ISRCs[0]
 	}
@@ -172,15 +168,9 @@ func recordingTitle(rec mbRecording) string {
 }
 
 func mapMBArtist(art mbArtistItem) domain.SearchResult {
-	extras := make(map[string]any)
-	if art.Disambiguation != "" {
-		extras[domain.ExtraDisambiguation] = art.Disambiguation
-	}
-	if art.Type != "" {
-		extras["artist_type"] = art.Type
-	}
-	if art.Area != nil && art.Area.Name != "" {
-		extras["area"] = art.Area.Name
+	extras := domain.Extras{Disambiguation: art.Disambiguation, ArtistType: art.Type}
+	if art.Area != nil {
+		extras.Area = art.Area.Name
 	}
 	if len(art.Tags) > 0 {
 		names := make([]string, 0, len(art.Tags))
@@ -190,14 +180,14 @@ func mapMBArtist(art mbArtistItem) domain.SearchResult {
 			}
 		}
 		if len(names) > 0 {
-			extras["mb_tags"] = strings.Join(names, ", ")
+			extras.MBTags = strings.Join(names, ", ")
 		}
 	}
 
 	r := domain.NewProviderResult(domain.ResultKindArtist, art.Name, "", "",
-		domain.ProviderLink{Provider: domain.ProviderMusicBrainz, ExternalID: art.ID, URL: "https://musicbrainz.org/artist/" + art.ID},
+		domain.ProviderLink{Provider: domain.ProviderMusicBrainz, ExternalID: domain.ProviderExternalID(art.ID), URL: "https://musicbrainz.org/artist/" + art.ID},
 		extras)
-	r.ArtistMBID = art.ID
+	r.ArtistMBID = domain.MusicBrainzID(art.ID)
 	return r
 }
 
@@ -207,16 +197,15 @@ func mapMBReleaseGroup(rg mbReleaseGroup) domain.SearchResult {
 		subtitle = rg.ArtistCredit[0].Name
 	}
 
-	var extras map[string]any
+	var extras domain.Extras
 	if len(rg.SecondaryTypes) > 0 {
-		extras = map[string]any{}
-		extras["secondary_types"] = strings.ToLower(strings.Join(rg.SecondaryTypes, ", "))
+		extras.SecondaryTypes = strings.ToLower(strings.Join(rg.SecondaryTypes, ", "))
 	}
 
 	r := domain.NewProviderResult(domain.ResultKindAlbum, rg.Title, subtitle, "",
-		domain.ProviderLink{Provider: domain.ProviderMusicBrainz, ExternalID: rg.ID, URL: "https://musicbrainz.org/release-group/" + rg.ID},
+		domain.ProviderLink{Provider: domain.ProviderMusicBrainz, ExternalID: domain.ProviderExternalID(rg.ID), URL: "https://musicbrainz.org/release-group/" + rg.ID},
 		extras)
-	r.ReleaseGroupMBID = rg.ID
+	r.ReleaseGroupMBID = domain.MusicBrainzID(rg.ID)
 	r.RecordType = domain.RecordType(strings.ToLower(strings.TrimSpace(rg.PrimaryType)))
 	r.ReleaseDate = rg.FirstReleaseDate
 	return r
