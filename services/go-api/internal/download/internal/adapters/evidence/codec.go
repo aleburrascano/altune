@@ -25,7 +25,7 @@ type acquisitionRecord struct {
 	SourceKind           domain.SourceKind  `json:"source_kind"`
 	PipelineGeneration   int                `json:"pipeline_generation"`
 	Grade                domain.Grade       `json:"grade"`
-	SourceFormatID       string             `json:"source_format_id,omitempty"`
+	SourceFormatID       domain.SourceFormatID `json:"source_format_id,omitempty"`
 	SourceKbps           int                `json:"source_kbps,omitempty"`
 }
 
@@ -33,7 +33,7 @@ type inPlaceRecord struct {
 	Grade             domain.Grade      `json:"grade"`
 	SourceKind        domain.SourceKind `json:"source_kind"`
 	InPlaceGeneration int               `json:"in_place_generation"`
-	SourceFormatID    string            `json:"source_format_id"`
+	SourceFormatID    domain.SourceFormatID `json:"source_format_id"`
 	SourceKbps        int               `json:"source_kbps"`
 }
 

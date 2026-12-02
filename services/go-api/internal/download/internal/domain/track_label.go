@@ -1,7 +1,7 @@
 package domain
 
 type TrackLabel struct {
-	MBID            string
+	MBID            MBID
 	Title           string
 	Album           string
 	Year            int

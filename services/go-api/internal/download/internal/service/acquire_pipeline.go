@@ -138,7 +138,7 @@ func deref[T any](p *T) T {
 func buildTrackRef(track *domain.TrackSnapshot) TrackRef {
 	return TrackRef{
 		ID:          track.ID.String(),
-		UserID:      track.UserId.String(),
+		UserID:      domain.UserID(track.UserId.String()),
 		Title:       track.Title,
 		Artist:      track.Artist,
 		Album:       track.Album,

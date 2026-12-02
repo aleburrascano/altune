@@ -7,7 +7,7 @@ import (
 
 type CatalogSource struct {
 	Provider   string
-	ExternalID string
+	ExternalID ExternalID
 	URL        string
 }
 
@@ -18,7 +18,7 @@ type TrackSnapshot struct {
 	Artist                 string
 	Album                  string
 	CatalogDurationSeconds *float64
-	CatalogMBID            *string
+	CatalogMBID            *MBID
 	CatalogExplicit        *bool
 	CatalogSources         []CatalogSource
 	ISRC                   *string

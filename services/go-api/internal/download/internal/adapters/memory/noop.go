@@ -21,7 +21,7 @@ type noopRecordingLookup struct{}
 
 func NoopRecordingLookup() ports.RecordingLookup { return noopRecordingLookup{} }
 
-func (noopRecordingLookup) RecordingByMBID(context.Context, string) (domain.RecordingFacts, bool, error) {
+func (noopRecordingLookup) RecordingByMBID(context.Context, domain.MBID) (domain.RecordingFacts, bool, error) {
 	return domain.RecordingFacts{}, false, nil
 }
 
@@ -37,11 +37,11 @@ type noopRerecordingLookup struct{}
 
 func NoopRerecordingLookup() ports.RerecordingLookup { return noopRerecordingLookup{} }
 
-func (noopRerecordingLookup) WorkRecordings(context.Context, string) ([]domain.WorkRecording, error) {
+func (noopRerecordingLookup) WorkRecordings(context.Context, domain.MBID) ([]domain.WorkRecording, error) {
 	return nil, nil
 }
 
-func (noopRerecordingLookup) RecordingDetail(context.Context, string) (domain.RecordingDetail, bool, error) {
+func (noopRerecordingLookup) RecordingDetail(context.Context, domain.MBID) (domain.RecordingDetail, bool, error) {
 	return domain.RecordingDetail{}, false, nil
 }
 

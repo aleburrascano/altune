@@ -16,7 +16,7 @@ type UpgradeRow struct {
 	HasAudio                bool
 	SourceURL               string
 	Grade                   Grade
-	SourceFormatID          string
+	SourceFormatID          SourceFormatID
 	SourceKbps              int
 	InPlaceGeneration       int
 	BestAvailableGeneration int

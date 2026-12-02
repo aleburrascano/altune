@@ -1,7 +1,7 @@
 package domain
 
 type AcquisitionOutcome struct {
-	TrackID         string
+	TrackID         TrackID
 	Outcome         JobState
 	Reason          string
 	ElapsedMs       int64

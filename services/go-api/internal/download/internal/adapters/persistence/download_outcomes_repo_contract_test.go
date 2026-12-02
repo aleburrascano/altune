@@ -24,7 +24,7 @@ SELECT track_id, outcome, reason, elapsed_ms, stage_ms,
 	COALESCE(target_seconds, 0), COALESCE(measured_seconds, 0)
 FROM download_outcomes WHERE track_id = $1 ORDER BY id`
 
-func (r readableOutcomes) Recorded(t *testing.T, trackID string) []domain.AcquisitionOutcome {
+func (r readableOutcomes) Recorded(t *testing.T, trackID domain.TrackID) []domain.AcquisitionOutcome {
 	t.Helper()
 	rows, err := r.pool.Query(context.Background(), readOutcomesSQL, trackID)
 	if err != nil {

@@ -65,7 +65,7 @@ func labelledRerecordings(original domain.RecordingDetail, work []domain.WorkRec
 	return kept
 }
 
-func sameLeadArtist(a, b []string) bool {
+func sameLeadArtist(a, b []domain.MBID) bool {
 	return len(a) > 0 && len(b) > 0 && a[0] == b[0]
 }
 

@@ -43,7 +43,7 @@ func dedupeLastWins(recs []domain.CandidateRejectionRecord) []domain.CandidateRe
 	order := make([]rejectionBatchKey, 0, len(recs))
 	byKey := make(map[rejectionBatchKey]domain.CandidateRejectionRecord, len(recs))
 	for _, r := range recs {
-		key := rejectionBatchKey{trackID: r.TrackID, sourceKey: r.SourceKey}
+		key := rejectionBatchKey{trackID: string(r.TrackID), sourceKey: r.SourceKey}
 		if _, seen := byKey[key]; !seen {
 			order = append(order, key)
 		}
@@ -75,12 +75,12 @@ func columnsOf(recs []domain.CandidateRejectionRecord) rejectionColumns {
 		referenceMBIDs:  make([]string, len(recs)),
 	}
 	for i, r := range recs {
-		cols.trackIDs[i] = r.TrackID
+		cols.trackIDs[i] = string(r.TrackID)
 		cols.sourceKeys[i] = r.SourceKey
 		cols.reasons[i] = r.Reason
 		cols.details[i] = r.Detail
 		cols.expectedSeconds[i] = r.Basis.ExpectedSeconds
-		cols.referenceMBIDs[i] = r.Basis.ReferenceMBID
+		cols.referenceMBIDs[i] = string(r.Basis.ReferenceMBID)
 	}
 	return cols
 }
@@ -121,7 +121,7 @@ func recordedBasis(expectedSeconds *float64, referenceMBID *string) *domain.Reje
 	if expectedSeconds == nil || referenceMBID == nil {
 		return nil
 	}
-	return &domain.RejectionBasis{ExpectedSeconds: *expectedSeconds, ReferenceMBID: *referenceMBID}
+	return &domain.RejectionBasis{ExpectedSeconds: *expectedSeconds, ReferenceMBID: domain.MBID(*referenceMBID)}
 }
 
 func (s *PostgresRejectionStore) Active(ctx context.Context, trackID ids.TrackId, since time.Time) ([]domain.PriorRejection, error) {

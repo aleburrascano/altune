@@ -108,7 +108,7 @@ func (s RejectionStage) lasting() bool {
 	return s != RejectDownload && s != RejectNotAttempted && s != RejectCurrentFile
 }
 
-func LastingRejections(entries []RejectionEntry, trackID string, basis domain.RejectionBasis) []domain.CandidateRejectionRecord {
+func LastingRejections(entries []RejectionEntry, trackID domain.TrackID, basis domain.RejectionBasis) []domain.CandidateRejectionRecord {
 	recs := make([]domain.CandidateRejectionRecord, 0, len(entries))
 	for _, e := range entries {
 		key := domain.SourceKey(e.URL)

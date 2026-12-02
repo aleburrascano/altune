@@ -1,14 +1,14 @@
 package domain
 
 type ReleaseGroup struct {
-	MBID           string
+	MBID           MBID
 	Title          string
 	Type           string
 	SecondaryTypes []string
 }
 
 type LinkedRecording struct {
-	MBID          string
+	MBID          MBID
 	Title         string
 	Artists       []string
 	Duration      float64
@@ -16,14 +16,14 @@ type LinkedRecording struct {
 }
 
 type AcoustIDResult struct {
-	ID         string
+	ID         AcoustID
 	Score      float64
 	Recordings []LinkedRecording
 }
 
 type RecordingMatch struct {
-	AcoustID string
-	MBIDs    []string
+	AcoustID AcoustID
+	MBIDs    []MBID
 	Score    float64
 	Results  []AcoustIDResult
 }

@@ -53,7 +53,7 @@ func (r *OutcomeRepo) Deadlines() <-chan time.Duration { return r.deadlines }
 
 func (r *OutcomeRepo) ContextErrors() <-chan error { return r.ctxErrs }
 
-func (r *OutcomeRepo) Recorded(trackID string) []domain.AcquisitionOutcome {
+func (r *OutcomeRepo) Recorded(trackID domain.TrackID) []domain.AcquisitionOutcome {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var got []domain.AcquisitionOutcome

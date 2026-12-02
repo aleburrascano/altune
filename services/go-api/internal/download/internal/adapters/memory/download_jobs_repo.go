@@ -35,7 +35,7 @@ type job struct {
 	leased      bool
 	reenqueued  bool
 
-	correlationID string
+	correlationID domain.CorrelationID
 }
 
 var (
@@ -71,7 +71,7 @@ func (q *Queue) Enqueue(ctx context.Context, trackID ids.TrackId, kind domain.Jo
 	}
 	j := q.jobOrNew(trackID)
 	availableAt := q.now().Add(delay)
-	correlationID := logging.CorrelationIDFromContext(ctx)
+	correlationID := domain.CorrelationID(logging.CorrelationIDFromContext(ctx))
 	if held, err := q.enqueueLive(j, kind, availableAt, correlationID); held {
 		return err
 	}
@@ -104,7 +104,7 @@ func (q *Queue) jobOrNew(trackID ids.TrackId) *job {
 	return j
 }
 
-func (q *Queue) enqueueLive(j *job, kind domain.JobKind, availableAt time.Time, correlationID string) (held bool, err error) {
+func (q *Queue) enqueueLive(j *job, kind domain.JobKind, availableAt time.Time, correlationID domain.CorrelationID) (held bool, err error) {
 	if !j.leased || !q.now().Before(j.leaseUntil) {
 		return false, nil
 	}

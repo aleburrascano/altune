@@ -10,7 +10,7 @@ import (
 
 type OutcomeRepoUnderTest interface {
 	ports.OutcomeRecorder
-	Recorded(t *testing.T, trackID string) []domain.AcquisitionOutcome
+	Recorded(t *testing.T, trackID domain.TrackID) []domain.AcquisitionOutcome
 }
 
 func OutcomeRepoContract(t *testing.T, newRepo func(t *testing.T) OutcomeRepoUnderTest) {
@@ -20,7 +20,7 @@ func OutcomeRepoContract(t *testing.T, newRepo func(t *testing.T) OutcomeRepoUnd
 	t.Run("an outcome reads back with every fact it was recorded with", func(t *testing.T) {
 		repo := newRepo(t)
 		want := domain.AcquisitionOutcome{
-			TrackID:         contractIDs.NewString(),
+			TrackID:         domain.TrackID(contractIDs.NewString()),
 			Outcome:         domain.JobSucceeded,
 			Reason:          "stored",
 			ElapsedMs:       4200,
@@ -50,7 +50,7 @@ func OutcomeRepoContract(t *testing.T, newRepo func(t *testing.T) OutcomeRepoUnd
 	t.Run("an outcome with no optional facts reads back with them empty", func(t *testing.T) {
 		repo := newRepo(t)
 		want := domain.AcquisitionOutcome{
-			TrackID:   contractIDs.NewString(),
+			TrackID:   domain.TrackID(contractIDs.NewString()),
 			Outcome:   domain.JobFailed,
 			Reason:    "no_match_found",
 			ElapsedMs: 15,
@@ -70,7 +70,7 @@ func OutcomeRepoContract(t *testing.T, newRepo func(t *testing.T) OutcomeRepoUnd
 
 	t.Run("outcomes of one track are all kept, in the order recorded", func(t *testing.T) {
 		repo := newRepo(t)
-		trackID := contractIDs.NewString()
+		trackID := domain.TrackID(contractIDs.NewString())
 		reasons := []string{"first", "second", "third"}
 
 		for _, reason := range reasons {
@@ -92,7 +92,7 @@ func OutcomeRepoContract(t *testing.T, newRepo func(t *testing.T) OutcomeRepoUnd
 		repo := newRepo(t)
 		done, cancel := context.WithCancel(ctx)
 		cancel()
-		trackID := contractIDs.NewString()
+		trackID := domain.TrackID(contractIDs.NewString())
 
 		err := repo.Record(done, domain.AcquisitionOutcome{TrackID: trackID, Outcome: domain.JobSucceeded})
 

@@ -351,7 +351,7 @@ type AttemptedCandidate struct {
 type ReplaceState struct {
 	ExcludeKeys    []string
 	PreservedRef   string
-	StoredAcoustID string
+	StoredAcoustID domain.AcoustID
 	Gate           ReplacementGate
 
 	StoredKnownWrong bool
@@ -429,7 +429,7 @@ func (ac *AcquisitionContext) StoredLength() music.TrackLength {
 
 type TrackRef struct {
 	ID          string
-	UserID      string
+	UserID      domain.UserID
 	Title       string
 	Artist      string
 	Album       string
@@ -441,7 +441,7 @@ type TrackRef struct {
 
 	CatalogDuration float64
 	CatalogExplicit *bool
-	CatalogMBID     string
+	CatalogMBID     domain.MBID
 	CatalogSources  []domain.CatalogSource
 
 	AudioSourceURL string
@@ -454,13 +454,13 @@ func (t TrackRef) RecordingIdentity() music.RecordingIdentity {
 		Album:           t.Album,
 		Year:            t.Year,
 		ISRC:            t.ISRC,
-		RecordingMBID:   t.CatalogMBID,
+		RecordingMBID:   string(t.CatalogMBID),
 		Position:        music.TrackPosition{Track: t.TrackNumber},
 		Explicit:        t.CatalogExplicit,
 		DurationSeconds: t.CatalogDuration,
 	}
 	for _, src := range t.CatalogSources {
-		identity.Sources = append(identity.Sources, music.ProviderRef{Provider: src.Provider, ExternalID: src.ExternalID, URL: src.URL})
+		identity.Sources = append(identity.Sources, music.ProviderRef{Provider: src.Provider, ExternalID: string(src.ExternalID), URL: src.URL})
 	}
 	return identity
 }

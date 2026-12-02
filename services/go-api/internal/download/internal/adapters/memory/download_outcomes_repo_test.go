@@ -10,7 +10,7 @@ import (
 
 type recordedOutcomes struct{ *memory.OutcomeRepo }
 
-func (r recordedOutcomes) Recorded(_ *testing.T, trackID string) []domain.AcquisitionOutcome {
+func (r recordedOutcomes) Recorded(_ *testing.T, trackID domain.TrackID) []domain.AcquisitionOutcome {
 	return r.OutcomeRepo.Recorded(trackID)
 }
 

@@ -36,8 +36,8 @@ func (v Verdict) HoldsFor(current IdentityVersion) bool {
 type IdentityEvidence struct {
 	Version        IdentityVersion
 	ISRC           string
-	MBID           string
-	MergedMBIDs    []string
+	MBID           domain.MBID
+	MergedMBIDs    []domain.MBID
 	Doubted        bool
 	CatalogLengths map[string]float64
 	Title          string
@@ -57,7 +57,7 @@ type AudioEvidence struct {
 	AcoustID            []domain.AcoustIDResult
 	Preview             *PreviewEvidence
 	Length              float64
-	RecordingFacts      map[string]domain.RecordingFacts
+	RecordingFacts      map[domain.MBID]domain.RecordingFacts
 	RequireVersionFacts bool
 }
 
@@ -242,8 +242,8 @@ func (a AudioEvidence) isBound(identity IdentityEvidence, recording domain.Linke
 	})
 }
 
-func VersionLookupCandidates(in VerdictInput) []string {
-	var candidates []string
+func VersionLookupCandidates(in VerdictInput) []domain.MBID {
+	var candidates []domain.MBID
 	survivors := recordingsMatchingLength(in.Audio.Length, in.Audio.AcoustID)
 	for _, recording := range slices.Concat(sameTitleLinks(in.Identity, survivors), survivors) {
 		if !isBoundByID(in.Identity, recording) && !slices.Contains(candidates, recording.MBID) {

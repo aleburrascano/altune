@@ -10,16 +10,16 @@ const (
 
 type ProviderRef struct {
 	Provider   RecordingProvider
-	ExternalID string
+	ExternalID ExternalID
 	URL        string
 }
 
 type ResolvedRecording struct {
 	ISRC             string
-	MBID             string
+	MBID             MBID
 	Duration         float64
 	Sources          []ProviderRef
-	MBIDs            []string
+	MBIDs            []MBID
 	ReferenceDoubted bool
 }
 

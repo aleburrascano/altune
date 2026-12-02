@@ -6,7 +6,7 @@ type FetchedAudio struct {
 }
 
 type SourceFormat struct {
-	ID    string
+	ID    SourceFormatID
 	Codec string
 	Kbps  int
 }

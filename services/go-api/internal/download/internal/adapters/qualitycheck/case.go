@@ -34,20 +34,20 @@ type Track struct {
 	AudioSourceURL string `json:"audio_source_url,omitempty"`
 
 	CatalogDuration float64         `json:"catalog_duration,omitempty"`
-	CatalogMBID     string          `json:"catalog_mbid,omitempty"`
+	CatalogMBID     domain.MBID     `json:"catalog_mbid,omitempty"`
 	CatalogSources  []CatalogSource `json:"catalog_sources,omitempty"`
 	CatalogExplicit *bool           `json:"catalog_explicit,omitempty"`
 
-	AuthoritativeDuration float64 `json:"authoritative_duration,omitempty"`
-	MBID                  string  `json:"mbid,omitempty"`
+	AuthoritativeDuration float64     `json:"authoritative_duration,omitempty"`
+	MBID                  domain.MBID `json:"mbid,omitempty"`
 
 	Resolution *Resolution `json:"resolution,omitempty"`
 }
 
 type CatalogSource struct {
-	Provider   string `json:"provider"`
-	ExternalID string `json:"external_id"`
-	URL        string `json:"url,omitempty"`
+	Provider   string            `json:"provider"`
+	ExternalID domain.ExternalID `json:"external_id"`
+	URL        string            `json:"url,omitempty"`
 }
 
 type Resolution struct {
@@ -57,28 +57,28 @@ type Resolution struct {
 }
 
 type PinnedRecording struct {
-	MBID           string   `json:"mbid"`
-	Title          string   `json:"title,omitempty"`
-	Disambiguation string   `json:"disambiguation,omitempty"`
-	Artists        []string `json:"artists,omitempty"`
-	ISRCs          []string `json:"isrcs,omitempty"`
-	Duration       float64  `json:"duration,omitempty"`
+	MBID           domain.MBID `json:"mbid"`
+	Title          string      `json:"title,omitempty"`
+	Disambiguation string      `json:"disambiguation,omitempty"`
+	Artists        []string    `json:"artists,omitempty"`
+	ISRCs          []string    `json:"isrcs,omitempty"`
+	Duration       float64     `json:"duration,omitempty"`
 }
 
 func (p PinnedRecording) facts() domain.RecordingFacts { return domain.RecordingFacts(p) }
 
 type SearchedRecording struct {
-	Title    string `json:"title"`
-	Artist   string `json:"artist"`
-	Album    string `json:"album,omitempty"`
-	MBID     string `json:"mbid,omitempty"`
-	ISRC     string `json:"isrc,omitempty"`
-	Duration int    `json:"duration,omitempty"`
+	Title    string      `json:"title"`
+	Artist   string      `json:"artist"`
+	Album    string      `json:"album,omitempty"`
+	MBID     domain.MBID `json:"mbid,omitempty"`
+	ISRC     string      `json:"isrc,omitempty"`
+	Duration int         `json:"duration,omitempty"`
 }
 
 type ISRCRecording struct {
-	MBID     string `json:"mbid"`
-	Duration int    `json:"duration,omitempty"`
+	MBID     domain.MBID `json:"mbid"`
+	Duration int         `json:"duration,omitempty"`
 }
 
 type Candidate struct {
@@ -91,8 +91,8 @@ type Candidate struct {
 	ActualDuration  float64          `json:"actual_duration,omitempty"`
 	Undecodable     bool             `json:"undecodable,omitempty"`
 	DownloadFails   bool             `json:"download_fails,omitempty"`
-	RecordingMBIDs  []string         `json:"recording_mbids,omitempty"`
-	AcoustID        string           `json:"acoustid,omitempty"`
+	RecordingMBIDs  []domain.MBID    `json:"recording_mbids,omitempty"`
+	AcoustID        domain.AcoustID  `json:"acoustid,omitempty"`
 	AcoustIDResults []AcoustIDResult `json:"acoustid_results,omitempty"`
 	Resolved        bool             `json:"resolved,omitempty"`
 	Kind            string           `json:"kind,omitempty"`
@@ -183,13 +183,13 @@ func (c Candidate) audioCandidate() domain.AudioCandidate {
 }
 
 type AcoustIDResult struct {
-	ID         string            `json:"id"`
+	ID         domain.AcoustID   `json:"id"`
 	Score      float64           `json:"score"`
 	Recordings []LinkedRecording `json:"recordings"`
 }
 
 type LinkedRecording struct {
-	MBID          string         `json:"mbid"`
+	MBID          domain.MBID    `json:"mbid"`
 	Title         string         `json:"title"`
 	Artists       []string       `json:"artists,omitempty"`
 	Duration      float64        `json:"duration,omitempty"`
@@ -197,10 +197,10 @@ type LinkedRecording struct {
 }
 
 type ReleaseGroup struct {
-	MBID           string   `json:"mbid"`
-	Title          string   `json:"title,omitempty"`
-	Type           string   `json:"type,omitempty"`
-	SecondaryTypes []string `json:"secondary_types,omitempty"`
+	MBID           domain.MBID `json:"mbid"`
+	Title          string      `json:"title,omitempty"`
+	Type           string      `json:"type,omitempty"`
+	SecondaryTypes []string    `json:"secondary_types,omitempty"`
 }
 
 func (t Track) portCatalogSources() []domain.CatalogSource {
@@ -337,30 +337,30 @@ type Case struct {
 }
 
 type RecordedRerecording struct {
-	OriginalMBID string  `json:"original_mbid"`
-	MBID         string  `json:"mbid"`
-	Title        string  `json:"title"`
-	Album        string  `json:"album,omitempty"`
-	Year         int     `json:"year,omitempty"`
-	ISRC         string  `json:"isrc,omitempty"`
-	Duration     float64 `json:"duration,omitempty"`
+	OriginalMBID domain.MBID `json:"original_mbid"`
+	MBID         domain.MBID `json:"mbid"`
+	Title        string      `json:"title"`
+	Album        string      `json:"album,omitempty"`
+	Year         int         `json:"year,omitempty"`
+	ISRC         string      `json:"isrc,omitempty"`
+	Duration     float64     `json:"duration,omitempty"`
 }
 
 type StoredFile struct {
-	Duration float64 `json:"duration"`
-	AcoustID string  `json:"acoustid,omitempty"`
+	Duration float64         `json:"duration"`
+	AcoustID domain.AcoustID `json:"acoustid,omitempty"`
 }
 
 type SavedExpectation struct {
-	ISRC            string   `json:"isrc,omitempty"`
-	ISRCSource      string   `json:"isrc_source,omitempty"`
-	Provenance      string   `json:"provenance,omitempty"`
-	DurationSeconds float64  `json:"duration_seconds,omitempty"`
-	RejectedKeys    []string `json:"rejected_keys,omitempty"`
-	Title           string   `json:"title,omitempty"`
-	Album           string   `json:"album,omitempty"`
-	Year            int      `json:"year,omitempty"`
-	MBID            string   `json:"mbid,omitempty"`
+	ISRC            string      `json:"isrc,omitempty"`
+	ISRCSource      string      `json:"isrc_source,omitempty"`
+	Provenance      string      `json:"provenance,omitempty"`
+	DurationSeconds float64     `json:"duration_seconds,omitempty"`
+	RejectedKeys    []string    `json:"rejected_keys,omitempty"`
+	Title           string      `json:"title,omitempty"`
+	Album           string      `json:"album,omitempty"`
+	Year            int         `json:"year,omitempty"`
+	MBID            domain.MBID `json:"mbid,omitempty"`
 }
 
 func (c Case) isPending() bool { return c.Pending != "" }
@@ -663,7 +663,7 @@ func validateCaseExtensions(c Case) error {
 }
 
 func validateRecordings(c Case) error {
-	seen := make(map[string]bool, len(c.Recordings))
+	seen := make(map[domain.MBID]bool, len(c.Recordings))
 	for _, rec := range c.Recordings {
 		switch {
 		case rec.MBID == "":

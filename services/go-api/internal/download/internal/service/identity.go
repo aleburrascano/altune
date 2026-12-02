@@ -28,7 +28,7 @@ func ResolveIdentity(ctx context.Context, recordings ports.RecordingResolver, ac
 	ac.Identity = identity
 }
 
-func withCatalogPin(identity domain.ResolvedRecording, pin string) domain.ResolvedRecording {
+func withCatalogPin(identity domain.ResolvedRecording, pin domain.MBID) domain.ResolvedRecording {
 	if pin == "" || identity.MBID != "" {
 		return identity
 	}
@@ -96,7 +96,7 @@ func previewTargetOf(track *domain.TrackSnapshot) domain.PreviewTarget {
 	target := domain.PreviewTarget{ISRC: deref(track.ISRC)}
 	for _, source := range track.CatalogSources {
 		if source.Provider == string(domain.ProviderDeezer) {
-			target.DeezerTrackID = source.ExternalID
+			target.DeezerTrackID = domain.DeezerTrackID(source.ExternalID)
 		}
 	}
 	return target

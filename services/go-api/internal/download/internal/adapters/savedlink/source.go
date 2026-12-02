@@ -95,10 +95,10 @@ func (s *Source) fileHostCandidates(ctx context.Context, req domain.FindRequest)
 }
 
 func (s *Source) fileURL(ctx context.Context, pin domain.CatalogSource) (string, bool) {
-	if download, ok := music.FileHostDownloadURL(pin.Provider, pin.ExternalID); ok {
+	if download, ok := music.FileHostDownloadURL(pin.Provider, string(pin.ExternalID)); ok {
 		return download, true
 	}
-	page, ok := music.FileHostPageFile(pin.Provider, pin.ExternalID)
+	page, ok := music.FileHostPageFile(pin.Provider, string(pin.ExternalID))
 	if !ok {
 		return "", false
 	}

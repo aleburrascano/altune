@@ -180,7 +180,7 @@ func (i *Identifier) lookup(ctx context.Context, fp fingerprint) (domain.Recordi
 
 func matchOf(results []domain.AcoustIDResult) domain.RecordingMatch {
 	for _, result := range results {
-		mbids := make([]string, 0, len(result.Recordings))
+		mbids := make([]domain.MBID, 0, len(result.Recordings))
 		for _, rec := range result.Recordings {
 			if rec.MBID != "" {
 				mbids = append(mbids, rec.MBID)
@@ -201,7 +201,7 @@ func acoustIDResults(full lookupResponse) []domain.AcoustIDResult {
 			continue
 		}
 		results = append(results, domain.AcoustIDResult{
-			ID:         result.ID,
+			ID:         domain.AcoustID(result.ID),
 			Score:      result.Score,
 			Recordings: linkedRecordings(result.Recordings),
 		})
@@ -214,7 +214,7 @@ func linkedRecordings(recordings []lookupRecording) []domain.LinkedRecording {
 	linked := make([]domain.LinkedRecording, 0, len(recordings))
 	for _, recording := range recordings {
 		linked = append(linked, domain.LinkedRecording{
-			MBID:          recording.ID,
+			MBID:          domain.MBID(recording.ID),
 			Title:         recording.Title,
 			Artists:       artistNames(recording.Artists),
 			Duration:      recording.Duration,
@@ -244,7 +244,7 @@ func releaseGroups(recording lookupRecording) []domain.ReleaseGroup {
 	groups := make([]domain.ReleaseGroup, 0, len(recording.ReleaseGroups))
 	for _, group := range recording.ReleaseGroups {
 		groups = append(groups, domain.ReleaseGroup{
-			MBID:           group.ID,
+			MBID:           domain.MBID(group.ID),
 			Title:          group.Title,
 			Type:           group.Type,
 			SecondaryTypes: group.SecondaryTypes,

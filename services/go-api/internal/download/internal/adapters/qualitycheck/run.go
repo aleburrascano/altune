@@ -143,7 +143,7 @@ func catalogField(s string) string {
 	return strings.Join(strings.Fields(music.NFKC(s)), " ")
 }
 
-func optional(s string) *string {
+func optional[T ~string](s T) *T {
 	if s == "" {
 		return nil
 	}
@@ -190,7 +190,7 @@ func searchHitsFor(res *Resolution) []music.RecordingIdentity {
 			Artist:          hit.Artist,
 			Album:           hit.Album,
 			ISRC:            hit.ISRC,
-			RecordingMBID:   hit.MBID,
+			RecordingMBID:   string(hit.MBID),
 			DurationSeconds: float64(hit.Duration),
 		})
 	}
@@ -292,7 +292,7 @@ func judgeSaved(want *SavedExpectation, out Outcome) (string, bool) {
 	case want.Year != 0 && got.Year != want.Year:
 		return fmt.Sprintf("want saved year %d, got %d", want.Year, got.Year), false
 	case want.MBID != "" && got.CatalogMBID != want.MBID:
-		return "want saved mbid " + want.MBID + ", got " + got.CatalogMBID, false
+		return "want saved mbid " + string(want.MBID) + ", got " + string(got.CatalogMBID), false
 	}
 	return "", true
 }
@@ -334,7 +334,7 @@ func targetLength(t Track) float64 {
 
 type recordedLookups []PinnedRecording
 
-func (l recordedLookups) RecordingByMBID(_ context.Context, mbid string) (domain.RecordingFacts, bool, error) {
+func (l recordedLookups) RecordingByMBID(_ context.Context, mbid domain.MBID) (domain.RecordingFacts, bool, error) {
 	for _, rec := range l {
 		if rec.MBID == mbid {
 			return rec.facts(), true, nil
@@ -352,7 +352,7 @@ type SavedTrack struct {
 	Title           string
 	Album           string
 	Year            int
-	CatalogMBID     string
+	CatalogMBID     domain.MBID
 }
 
 const unreadableEvidence = "unreadable-evidence"

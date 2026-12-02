@@ -54,6 +54,9 @@ type (
 
 	FetchedAudio = domain.FetchedAudio
 
+	MBID       = domain.MBID
+	ExternalID = domain.ExternalID
+
 	RecordingResolverPorts = service.ResolverPorts
 	RecordingResolverPort  = ports.RecordingResolver
 	RecordingLookup        = ports.RecordingLookup

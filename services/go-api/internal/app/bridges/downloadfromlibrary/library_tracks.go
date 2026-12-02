@@ -125,11 +125,11 @@ func catalogFactsOf(track *library.Track) *download.TrackSnapshot {
 	}
 }
 
-func mbidText(mbid *library.MBID) *string {
+func mbidText(mbid *library.MBID) *download.MBID {
 	if mbid == nil {
 		return nil
 	}
-	text := string(*mbid)
+	text := download.MBID(*mbid)
 	return &text
 }
 
@@ -139,7 +139,7 @@ func snapshotSources(sources []library.CatalogSource) []download.CatalogSource {
 	}
 	out := make([]download.CatalogSource, len(sources))
 	for i, s := range sources {
-		out[i] = download.CatalogSource{Provider: s.Provider, ExternalID: string(s.ExternalID), URL: s.URL}
+		out[i] = download.CatalogSource{Provider: s.Provider, ExternalID: download.ExternalID(s.ExternalID), URL: s.URL}
 	}
 	return out
 }

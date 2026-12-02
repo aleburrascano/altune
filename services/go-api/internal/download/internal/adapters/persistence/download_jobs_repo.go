@@ -313,11 +313,11 @@ func scanClaimedJob(row pgx.Row) (domain.Job, bool, error) {
 	}, needsPending, nil
 }
 
-func storedCorrelationID(stored *string) string {
+func storedCorrelationID(stored *string) domain.CorrelationID {
 	if stored == nil {
 		return ""
 	}
-	return *stored
+	return domain.CorrelationID(*stored)
 }
 
 func scanTrackClaim(row pgx.Row, trackID *ids.TrackId, userID *ids.UserId, kind *string, attempts, run *int, waited *float64, corrID **string, needsPending *bool) error {

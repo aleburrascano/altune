@@ -27,7 +27,7 @@ func newJobLog(now clock.Func) *jobLog {
 func (l *jobLog) register(trackID ids.TrackId, sourceURL string) {
 	l.mu.Lock()
 	l.jobs[trackID] = &domain.JobRecord{
-		TrackID:     trackID.String(),
+		TrackID:     domain.TrackID(trackID.String()),
 		SourceURL:   sourceURL,
 		State:       domain.JobQueued,
 		ScheduledAt: l.now(),
@@ -68,7 +68,7 @@ func (l *jobLog) complete(trackID ids.TrackId, state domain.JobState, reason str
 	defer l.mu.Unlock()
 	j := l.jobs[trackID]
 	if j == nil {
-		j = &domain.JobRecord{TrackID: trackID.String(), ScheduledAt: l.now()}
+		j = &domain.JobRecord{TrackID: domain.TrackID(trackID.String()), ScheduledAt: l.now()}
 	}
 	delete(l.jobs, trackID)
 	j.State = state

@@ -2,7 +2,7 @@ package domain
 
 type PreviewTarget struct {
 	ISRC          string
-	DeezerTrackID string
+	DeezerTrackID DeezerTrackID
 }
 
 type PreviewComparison struct {
