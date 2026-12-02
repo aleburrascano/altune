@@ -752,11 +752,7 @@ func TestPostgresPlaylistRepo_ReorderTracks_WaitsForPlaylistLock(t *testing.T) {
 
 	pl, ids := seedPlaylistWithTracks(ctx, t, pool, userId, 3)
 
-	holder, err := pool.Begin(ctx)
-	if err != nil {
-		t.Fatalf("begin holder tx: %v", err)
-	}
-	defer func() { _ = holder.Rollback(ctx) }()
+	holder := dbtest.TxOn(t, pool)
 	if _, err := holder.Exec(ctx, `SELECT 1 FROM playlists WHERE id = $1 FOR UPDATE`, pl.ID.UUID()); err != nil {
 		t.Fatalf("take playlist lock: %v", err)
 	}

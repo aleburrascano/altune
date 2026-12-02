@@ -1,0 +1,9 @@
+package gorules
+
+import "github.com/quasilyte/go-ruleguard/dsl"
+
+func databaseURLHome(m dsl.Matcher) {
+	m.Match(`os.Getenv("DATABASE_URL")`, `os.LookupEnv("DATABASE_URL")`).
+		Where(!m.File().PkgPath.Matches(`/shared/(config|database|dbtest)(_test)?$`)).
+		Report("DATABASE_URL is read only by internal/shared/config, and tests take a pool from dbtest.Pool or dbtest.DatabaseURL; read internal/shared/database/README.md")
+}

@@ -671,11 +671,7 @@ func TestPostgresJobQueue_ClaimPlanUsesScheduledAvailableAtIndex(t *testing.T) {
 		t.Fatalf("Claim ran %d queries, want the one claim query", len(recorded.sql))
 	}
 
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		t.Fatalf("begin: %v", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	tx := dbtest.TxOn(t, pool)
 	if _, err := tx.Exec(ctx, `
 INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status)
 SELECT gen_random_uuid(), gen_random_uuid(), 'plan seed', 'plan seed', 'plan seed', 'plan-seed-' || n, 'ready'
@@ -907,11 +903,7 @@ func TestPostgresJobQueue_AFencedUpdateBlockedOnTheRowGivesUpAfterFiveSeconds(t 
 	if job.TrackID != track.ID {
 		t.Fatalf("claimed track %s, want the inserted %s", job.TrackID, track.ID)
 	}
-	holder, err := pool.Begin(ctx)
-	if err != nil {
-		t.Fatalf("begin: %v", err)
-	}
-	defer func() { _ = holder.Rollback(ctx) }()
+	holder := dbtest.TxOn(t, pool)
 	if _, err := holder.Exec(ctx, `SELECT 1 FROM tracks WHERE id = $1 FOR UPDATE`, job.TrackID.UUID()); err != nil {
 		t.Fatalf("lock the track row: %v", err)
 	}

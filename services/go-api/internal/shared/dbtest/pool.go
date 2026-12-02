@@ -52,7 +52,12 @@ func TracedPool(t testing.TB, tracer pgx.QueryTracer) *pgxpool.Pool {
 
 func Tx(t testing.TB) pgx.Tx {
 	t.Helper()
-	tx, err := Pool(t).Begin(context.Background())
+	return TxOn(t, Pool(t))
+}
+
+func TxOn(t testing.TB, pool *pgxpool.Pool) pgx.Tx {
+	t.Helper()
+	tx, err := pool.Begin(context.Background())
 	if err != nil {
 		t.Fatalf("begin test transaction: %v", err)
 	}
