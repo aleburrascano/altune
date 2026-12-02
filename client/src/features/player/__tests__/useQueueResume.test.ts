@@ -29,16 +29,21 @@ import { runSignOutCleanups } from '@shared/session';
 import { ApiError, NetworkError } from '@shared/failure';
 
 import { useQueueResume } from '@features/player/view/useQueueResume';
-import { loadNativeQueue } from '@features/player/adapters/native/loadNativeTrack';
+import {
+  loadNativeQueue as loadNativeQueueOn,
+  type LoadNativeTrackOptions,
+} from '@features/player/adapters/native/loadNativeTrack';
+import type { NativeSession } from '@features/player/adapters/native/nativeSession';
+import { createTrackPlayerPlayback } from '@features/player/adapters/native/trackPlayerPlayback';
+import type { PlaybackPort } from '@features/player/ports/ports';
 import {
   resetPlaybackHealth,
   flushPlaybackHealth,
   testStores,
   createMemoryPlaybackPort,
-  withNativePlayback,
+  createTestSession,
+  playerContext,
 } from '@features/player/__tests__/fakes';
-import { installPlaybackPort } from '@features/player/core/playerRuntime';
-import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
 import { libraryTrack, previewTrack } from '@features/player/__tests__/fixtures';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import {
@@ -48,13 +53,23 @@ import {
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
+let currentPort: PlaybackPort;
+let session: NativeSession;
+
 function renderHook<T>(callback: () => T) {
-  return renderHookBare(callback, { wrapper: withNativePlayback });
+  const native = createTrackPlayerPlayback(session, useQueueStore);
+  return renderHookBare(callback, {
+    wrapper: playerContext(native, undefined, currentPort),
+  });
 }
 
-beforeAll(() => {
-  installPlaybackPort(playbackHttp);
-});
+function loadNativeQueue(
+  tracks: Parameters<typeof loadNativeQueueOn>[1],
+  startIndex: number,
+  options?: LoadNativeTrackOptions,
+): Promise<void> {
+  return loadNativeQueueOn(session, tracks, startIndex, options);
+}
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -105,27 +120,26 @@ function queueStateAsServed(body: SaveQueueStateRequest): QueueStateResponse {
   return { ...body, source: sourceAsServed(body.source) };
 }
 
-let restorePort: () => void;
-beforeAll(() => {
-  restorePort = installPlaybackPort({
-    ...createMemoryPlaybackPort(),
-    getQueueState: async () => {
-      const parsed = parseQueueState(await getQueueState());
-      return parsed.ok ? { ok: true, value: toSavedQueue(parsed.value) } : parsed;
-    },
-    saveQueueState: async (queue) => {
-      try {
-        await saveQueueState(toWireQueue(queue));
-      } catch (err: unknown) {
-        throw queueRejection(err) ?? err;
-      }
-    },
-    getAllTracks,
-    fetchAudioUrls,
-  });
-});
-afterAll(() => {
-  restorePort();
+const wiredPort: PlaybackPort = {
+  ...createMemoryPlaybackPort(),
+  getQueueState: async () => {
+    const parsed = parseQueueState(await getQueueState());
+    return parsed.ok ? { ok: true, value: toSavedQueue(parsed.value) } : parsed;
+  },
+  saveQueueState: async (queue) => {
+    try {
+      await saveQueueState(toWireQueue(queue));
+    } catch (err: unknown) {
+      throw queueRejection(err) ?? err;
+    }
+  },
+  getAllTracks,
+  fetchAudioUrls,
+};
+
+beforeEach(() => {
+  currentPort = wiredPort;
+  session = createTestSession(currentPort);
 });
 
 const { __player } = jest.requireMock('react-native-track-player');
@@ -1440,13 +1454,12 @@ describe('resuming through a memory playback port', () => {
     };
   }
 
-  let restoreMemory: () => void;
   let restoredIds: () => string[];
 
   function useMemoryPort(seed: Parameters<typeof createMemoryPlaybackPort>[0]) {
-    const port = createMemoryPlaybackPort(seed);
-    restoreMemory = installPlaybackPort(port);
-    return port;
+    currentPort = createMemoryPlaybackPort(seed);
+    session = createTestSession(currentPort);
+    return currentPort;
   }
 
   async function settle(): Promise<void> {
@@ -1462,7 +1475,6 @@ describe('resuming through a memory playback port', () => {
   });
 
   afterEach(() => {
-    restoreMemory();
     jest.restoreAllMocks();
   });
 

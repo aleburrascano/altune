@@ -16,7 +16,7 @@ import {
   createNativePlaybackActions,
   ignoringNativeRejection,
 } from '@features/player/adapters/native/createNativePlaybackActions';
-import { ensurePlayerSetup } from '@features/player/adapters/native/ensurePlayerSetup';
+import type { NativeSession } from '@features/player/adapters/native/nativeSession';
 import { createQueueSaver } from '@features/player/adapters/native/queueSaver';
 import { restoreSavedQueue } from '@features/player/adapters/native/restoreSavedQueue';
 import type { NativePlayback, PlaybackTransition } from '@features/player/ports/ports';
@@ -52,20 +52,24 @@ function useTransitions(onTransition: (transition: PlaybackTransition) => void):
   });
 }
 
-export function createTrackPlayerPlayback(queue: QueueStoreAccess): NativePlayback {
+export function createTrackPlayerPlayback(
+  session: NativeSession,
+  queue: QueueStoreAccess,
+): NativePlayback {
+  const { ensureSetup } = session;
   return {
     useProgress,
     usePhase,
     useTransitions,
-    ensureSetup: () => ignoringNativeRejection(ensurePlayerSetup),
+    ensureSetup: () => ignoringNativeRejection(ensureSetup),
     applyRepeatMode: (mode) =>
       ignoringNativeRejection(async () => {
-        await ensurePlayerSetup();
+        await ensureSetup();
         await TrackPlayer.setRepeatMode(NATIVE_REPEAT[mode]);
       }),
     createActions: (setTrack, initialIsPlaying) =>
-      createNativePlaybackActions(queue, setTrack, initialIsPlaying),
-    restoreSavedQueue: (markPlaceholder) => restoreSavedQueue(queue, markPlaceholder),
-    createQueueSaver: (isSkippable) => createQueueSaver(queue, isSkippable),
+      createNativePlaybackActions(session, queue, setTrack, initialIsPlaying),
+    restoreSavedQueue: (markPlaceholder) => restoreSavedQueue(session, queue, markPlaceholder),
+    createQueueSaver: (isSkippable) => createQueueSaver(session, queue, isSkippable),
   };
 }

@@ -10,7 +10,10 @@ const MAX_TRACKED_RECOVERIES = 64;
 
 type RecoveryRun = { attempts: number; lastAttemptAt: number };
 
-const recoveryRuns = new Map<TrackKey, RecoveryRun>();
+export interface RecoveryBudget {
+  claim(key: TrackKey, now: number): boolean;
+  reset(): void;
+}
 
 function hasSettled(run: RecoveryRun, now: number): boolean {
   const elapsed = now - run.lastAttemptAt;
@@ -28,21 +31,23 @@ function isCoolingDown(run: RecoveryRun, now: number): boolean {
   return now - run.lastAttemptAt < cooldownMs(run.attempts);
 }
 
-function forgetSettledRuns(now: number): void {
-  for (const [key, run] of recoveryRuns) {
-    if (hasSettled(run, now)) recoveryRuns.delete(key);
+export function createRecoveryBudget(): RecoveryBudget {
+  const recoveryRuns = new Map<TrackKey, RecoveryRun>();
+
+  function forgetSettledRuns(now: number): void {
+    for (const [key, run] of recoveryRuns) {
+      if (hasSettled(run, now)) recoveryRuns.delete(key);
+    }
   }
-}
 
-export function claimRecoveryAttempt(key: TrackKey, now: number): boolean {
-  forgetSettledRuns(now);
-  const run = recoveryRuns.get(key);
-  if (run !== undefined && isCoolingDown(run, now)) return false;
-  if (run === undefined && recoveryRuns.size >= MAX_TRACKED_RECOVERIES) return false;
-  recoveryRuns.set(key, { attempts: (run?.attempts ?? 0) + 1, lastAttemptAt: now });
-  return true;
-}
+  function claim(key: TrackKey, now: number): boolean {
+    forgetSettledRuns(now);
+    const run = recoveryRuns.get(key);
+    if (run !== undefined && isCoolingDown(run, now)) return false;
+    if (run === undefined && recoveryRuns.size >= MAX_TRACKED_RECOVERIES) return false;
+    recoveryRuns.set(key, { attempts: (run?.attempts ?? 0) + 1, lastAttemptAt: now });
+    return true;
+  }
 
-export function resetRecoveryBudget(): void {
-  recoveryRuns.clear();
+  return { claim, reset: () => recoveryRuns.clear() };
 }

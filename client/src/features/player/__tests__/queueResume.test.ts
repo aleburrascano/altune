@@ -7,7 +7,11 @@ import type { AcquisitionStatus, TrackResponse } from '@shared/catalog';
 
 import { signInTestUser } from '@testing/signInTestUser';
 
-import { resetPlaybackHealth, flushPlaybackHealth } from '@features/player/__tests__/fakes';
+import {
+  resetPlaybackHealth,
+  flushPlaybackHealth,
+  testStores,
+} from '@features/player/__tests__/fakes';
 import {
   currentOccurrence,
   currentTrackId,
@@ -16,10 +20,19 @@ import {
   resolveResumeStartIndex,
 } from '@features/player/core/queueOrder';
 import {
-  rebuildOnFirstWorkingRungReportingCurrent,
+  rebuildOnFirstWorkingRungReportingCurrent as rebuildOnFirstWorkingRungReportingCurrentOn,
   showSavedTrackWhileRehydrating,
 } from '@features/player/core/queueResume';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
+
+function rebuildOnFirstWorkingRungReportingCurrent(
+  ...args: DropFirst<Parameters<typeof rebuildOnFirstWorkingRungReportingCurrentOn>>
+) {
+  return rebuildOnFirstWorkingRungReportingCurrentOn(testStores().health, ...args);
+}
+
+type DropFirst<T extends unknown[]> = T extends [unknown, ...infer Rest] ? Rest : never;
+
 describe('currentTrackId — resolving the saved cursor to an id', () => {
   it('returns the id at the saved index when it is in range', () => {
     expect(currentTrackId(['a', 'b', 'c'], 1)).toBe('b');

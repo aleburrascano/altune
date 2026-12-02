@@ -1,7 +1,10 @@
 import type { PlaybackErrorKind, TrackKey } from '@shared/catalog';
 
 import { NativeQueueTimeoutError } from '@features/player/adapters/native/nativeQueueLock';
-import { reportPlaybackError } from '@features/player/core/playbackErrorStore';
+import {
+  reportPlaybackError,
+  type PlaybackFailureSinks,
+} from '@features/player/core/playbackErrorStore';
 import { recordPlaybackFailure } from '@features/player/core/playbackHealth';
 import { warnPlayback } from '@features/player/core/errors';
 
@@ -46,23 +49,29 @@ function warnQueueMutationFailed(op: string, kind: NativeQueueFailureKind, err: 
   warnPlayback('native queue mutation failed', { op, kind, code: nativeErrorCode(err) }, err);
 }
 
-export function reportQueueFailure(key: TrackKey | null, op: string, err: unknown): void {
+export function reportQueueFailure(
+  sinks: PlaybackFailureSinks,
+  key: TrackKey | null,
+  op: string,
+  err: unknown,
+): void {
   const kind = classifyNativeQueueFailure(err);
   const { errorKind, message } = QUEUE_FAILURE_REPORT[kind];
   warnQueueMutationFailed(op, kind, err);
-  recordPlaybackFailure(errorKind);
+  recordPlaybackFailure(sinks.health, errorKind);
   if (key === null) return;
-  reportPlaybackError(key, errorKind, message);
+  reportPlaybackError(sinks.error, key, errorKind, message);
 }
 
 function reportUnlessSupersededByLoad(
+  sinks: PlaybackFailureSinks,
   keyAtCall: TrackKey | null,
   currentKey: TrackKey | null,
   op: string,
   err: unknown,
 ): void {
   const isStillCurrent = keyAtCall !== null && keyAtCall === currentKey;
-  reportQueueFailure(isStillCurrent ? keyAtCall : null, op, err);
+  reportQueueFailure(sinks, isStillCurrent ? keyAtCall : null, op, err);
 }
 
 async function runRoutingRejection(
@@ -77,12 +86,13 @@ async function runRoutingRejection(
 }
 
 export function reportingQueueFailure(
+  sinks: PlaybackFailureSinks,
   getKey: () => TrackKey | null,
   op: string,
   run: () => Promise<unknown>,
 ): Promise<void> {
   const keyAtCall = getKey();
   return runRoutingRejection(run, (err) =>
-    reportUnlessSupersededByLoad(keyAtCall, getKey(), op, err),
+    reportUnlessSupersededByLoad(sinks, keyAtCall, getKey(), op, err),
   );
 }

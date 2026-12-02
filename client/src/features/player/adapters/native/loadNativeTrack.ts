@@ -3,12 +3,8 @@ import TrackPlayer, { type AddTrack } from 'react-native-track-player';
 import { warnPlayback } from '@features/player/core/errors';
 import { clamp } from '@shared/math';
 import { msToSeconds } from '@features/player/core/time';
-import { ensurePlayerSetup } from '@features/player/adapters/native/ensurePlayerSetup';
-import {
-  onNativeQueueTimeout,
-  withNativeQueue,
-  type Fence,
-} from '@features/player/adapters/native/nativeQueueLock';
+import type { Fence } from '@features/player/adapters/native/nativeQueueLock';
+import type { NativeSession } from '@features/player/adapters/native/nativeSession';
 import {
   activeNativeTrackId,
   nativeTrackBuilder,
@@ -17,19 +13,8 @@ import {
   rebuildNativeTail,
   reorderUpcomingPresigned,
 } from '@features/player/adapters/native/rebuildNativeTail';
-import { forgetAllSwaps } from '@features/player/adapters/native/nativeTrackSwap';
-import {
-  claimLoad,
-  currentLoadToken,
-  isStale,
-  type LoadToken,
-} from '@features/player/core/loadToken';
-import { beginNativeLoad, endNativeLoad } from '@features/player/adapters/native/nativeSyncGuard';
-import {
-  NATIVE_QUEUE_WINDOW,
-  markPresignedFrom,
-  extendPresignWindow,
-} from '@features/player/core/presignWindow';
+import type { LoadToken } from '@features/player/core/loadToken';
+import { NATIVE_QUEUE_WINDOW } from '@features/player/core/presignWindow';
 import { trackKey, type PlaybackTrack } from '@shared/catalog';
 import { orderedQueueTracks, type QueueStoreAccess } from '@features/player/core/queueTypes';
 
@@ -39,26 +24,28 @@ export interface LoadNativeTrackOptions {
 }
 
 export async function loadNativeTrack(
+  session: NativeSession,
   track: PlaybackTrack,
   options: LoadNativeTrackOptions = {},
 ): Promise<void> {
   const { autoplay = true, startPositionMs = 0 } = options;
+  const { loadTokens, ensureSetup, queueLock } = session;
 
-  const token = claimLoad();
-  await ensurePlayerSetup();
-  if (isStale(token)) return;
-  await resetNative();
-  if (isStale(token)) return;
-  const { build } = await nativeTrackBuilder([track]);
-  if (isStale(token)) return;
+  const token = loadTokens.claim();
+  await ensureSetup();
+  if (token.isStale()) return;
+  await resetNative(session);
+  if (token.isStale()) return;
+  const { build } = await nativeTrackBuilder(session, [track]);
+  if (token.isStale()) return;
 
-  await withNativeQueue(async () => {
-    if (isStale(token)) return;
+  await queueLock.run(async () => {
+    if (token.isStale()) return;
     await TrackPlayer.add(build(track));
-    if (isStale(token)) return;
+    if (token.isStale()) return;
     if (startPositionMs > 0) {
       await TrackPlayer.seekTo(msToSeconds(startPositionMs));
-      if (isStale(token)) return;
+      if (token.isStale()) return;
     }
     if (autoplay) {
       await TrackPlayer.play();
@@ -66,13 +53,15 @@ export async function loadNativeTrack(
   });
 }
 
-function resetNative(): Promise<void> {
-  return withNativeQueue(clearNativeQueue);
+function resetNative(session: NativeSession): Promise<void> {
+  const { queueLock } = session;
+  return queueLock.run(() => clearNativeQueue(session));
 }
 
-export async function clearNativeQueue(): Promise<void> {
+export async function clearNativeQueue(session: NativeSession): Promise<void> {
+  const { swaps } = session;
   await TrackPlayer.reset();
-  forgetAllSwaps();
+  swaps.clear();
 }
 
 function tracksNativeHolds(
@@ -82,19 +71,28 @@ function tracksNativeHolds(
   return tracks.slice(0, activeIndex + 1 + NATIVE_QUEUE_WINDOW);
 }
 
-async function rollbackUnlessStale(token: LoadToken, fence: Fence): Promise<void> {
-  if (isStale(token)) return;
+async function rollbackUnlessStale(
+  session: NativeSession,
+  token: LoadToken,
+  fence: Fence,
+): Promise<void> {
+  if (token.isStale()) return;
   fence();
-  await clearNativeQueue().catch((err: unknown) => {
+  await clearNativeQueue(session).catch((err: unknown) => {
     warnPlayback('rollback could not clear the native queue', {}, err);
   });
 }
 
-async function addAllOrRollback(tracks: AddTrack[], token: LoadToken, fence: Fence): Promise<void> {
+async function addAllOrRollback(
+  session: NativeSession,
+  tracks: AddTrack[],
+  token: LoadToken,
+  fence: Fence,
+): Promise<void> {
   try {
     await TrackPlayer.add(tracks);
   } catch (err) {
-    await rollbackUnlessStale(token, fence);
+    await rollbackUnlessStale(session, token, fence);
     throw err;
   }
 }
@@ -110,14 +108,14 @@ async function skipTo(idx: number, token: LoadToken, fence: Fence): Promise<bool
   if (idx <= 0) return true;
   fence();
   await TrackPlayer.skip(idx);
-  return !isStale(token);
+  return !token.isStale();
 }
 
 async function seekToStart(ms: number, token: LoadToken, fence: Fence): Promise<boolean> {
   if (ms <= 0) return true;
   fence();
   await TrackPlayer.seekTo(msToSeconds(ms));
-  return !isStale(token);
+  return !token.isStale();
 }
 
 async function startAt(plan: StartPlan, fence: Fence): Promise<void> {
@@ -128,48 +126,57 @@ async function startAt(plan: StartPlan, fence: Fence): Promise<void> {
   await TrackPlayer.play();
 }
 
-async function addAndStart(native: AddTrack[], plan: StartPlan, fence: Fence): Promise<void> {
-  await addAllOrRollback(native, plan.token, fence);
-  if (isStale(plan.token)) return;
+async function addAndStart(
+  session: NativeSession,
+  native: AddTrack[],
+  plan: StartPlan,
+  fence: Fence,
+): Promise<void> {
+  await addAllOrRollback(session, native, plan.token, fence);
+  if (plan.token.isStale()) return;
   await startAt(plan, fence);
 }
 
 export async function loadNativeQueue(
+  session: NativeSession,
   tracks: readonly PlaybackTrack[],
   startIndex: number,
   options: LoadNativeTrackOptions = {},
 ): Promise<void> {
   const { autoplay = true, startPositionMs = 0 } = options;
+  const { loadTokens, ensureSetup, presignWindow, queueLock, syncGuard } = session;
 
-  const token = claimLoad();
-  await ensurePlayerSetup();
-  if (isStale(token)) return;
-  await resetNative();
+  const token = loadTokens.claim();
+  await ensureSetup();
+  if (token.isStale()) return;
+  await resetNative(session);
   if (tracks.length === 0) return;
 
   const idx = clamp(startIndex, 0, tracks.length - 1);
-  const { build, presigned } = await nativeTrackBuilder(tracks.slice(idx), tracks);
-  if (isStale(token)) return;
+  const { build, presigned } = await nativeTrackBuilder(session, tracks.slice(idx), tracks);
+  if (token.isStale()) return;
 
-  markPresignedFrom(idx, presigned ? tracks.length - idx : 0);
+  presignWindow.markPresignedFrom(idx, presigned ? tracks.length - idx : 0);
   const plan: StartPlan = { idx, startPositionMs, autoplay, token };
-  await withNativeQueue(async (fence) => {
-    if (isStale(token)) return;
-    const generation = beginNativeLoad(idx);
+  await queueLock.run(async (fence) => {
+    if (token.isStale()) return;
+    const generation = syncGuard.beginNativeLoad(idx);
     try {
-      await addAndStart(tracksNativeHolds(tracks, idx).map(build), plan, fence);
+      await addAndStart(session, tracksNativeHolds(tracks, idx).map(build), plan, fence);
     } finally {
-      endNativeLoad(generation);
+      syncGuard.endNativeLoad(generation);
     }
   });
 }
 
 export function refreshUpcomingPresign(
+  session: NativeSession,
   queue: QueueStoreAccess,
   currentIndex: number,
 ): Promise<void> {
-  return extendPresignWindow(queue, currentIndex, (upcoming) =>
-    reorderUpcomingPresigned(queue, upcoming),
+  const { presignWindow } = session;
+  return presignWindow.extend(queue, currentIndex, (upcoming) =>
+    reorderUpcomingPresigned(session, queue, upcoming),
   );
 }
 
@@ -178,26 +185,30 @@ function isInsideNativeWindow(queuePosition: number): boolean {
 }
 
 export async function appendNativeTrack(
+  session: NativeSession,
   queue: QueueStoreAccess,
   track: PlaybackTrack,
 ): Promise<void> {
-  const token = currentLoadToken();
+  const { loadTokens, queueLock } = session;
+  const token = loadTokens.current();
   if (!isInsideNativeWindow(queue.getState().playOrder.length - 1)) return;
-  const native = await resolveNative(track);
-  await withNativeQueue(async () => {
-    if (!isStale(token)) await TrackPlayer.add(native);
+  const native = await resolveNative(session, track);
+  await queueLock.run(async () => {
+    if (!token.isStale()) await TrackPlayer.add(native);
   });
 }
 
 export async function insertNativeTrackNext(
+  session: NativeSession,
   queue: QueueStoreAccess,
   track: PlaybackTrack,
   position: number,
 ): Promise<void> {
-  const token = currentLoadToken();
-  const native = await resolveNative(track);
-  await withNativeQueue(async (fence) => {
-    if (isStale(token)) return;
+  const { loadTokens, queueLock } = session;
+  const token = loadTokens.current();
+  const native = await resolveNative(session, track);
+  await queueLock.run(async (fence) => {
+    if (token.isStale()) return;
     const held = await TrackPlayer.getQueue();
     const rebuiltFromStore =
       held.length >= queue.getState().playOrder.length && held[position]?.id === trackKey(track);
@@ -207,32 +218,44 @@ export async function insertNativeTrackNext(
   });
 }
 
-let reconcileInFlight = false;
-
-async function reconcileUpcomingFromStore(queue: QueueStoreAccess): Promise<void> {
-  if (reconcileInFlight) return;
+async function reconcileUpcomingFromStore(
+  session: NativeSession,
+  queue: QueueStoreAccess,
+): Promise<void> {
+  const { reconcile, loadTokens } = session;
+  if (reconcile.inFlight) return;
   const state = queue.getState();
   const ordered = orderedQueueTracks(state);
   if (ordered.length === 0) return;
-  reconcileInFlight = true;
+  reconcile.inFlight = true;
   try {
     if ((await activeNativeTrackId()) === undefined) return;
-    await rebuildNativeTail(queue, ordered.slice(state.currentIndex + 1), currentLoadToken());
+    await rebuildNativeTail(
+      session,
+      queue,
+      ordered.slice(state.currentIndex + 1),
+      loadTokens.current(),
+    );
   } finally {
-    reconcileInFlight = false;
+    reconcile.inFlight = false;
   }
 }
 
-export function reconcileAfterQueueTimeouts(queue: QueueStoreAccess): () => void {
-  return onNativeQueueTimeout(() => {
-    reconcileUpcomingFromStore(queue).catch((err: unknown) => {
+export function reconcileAfterQueueTimeouts(
+  session: NativeSession,
+  queue: QueueStoreAccess,
+): () => void {
+  const { queueLock } = session;
+  return queueLock.onTimeout(() => {
+    reconcileUpcomingFromStore(session, queue).catch((err: unknown) => {
       warnPlayback('reconcile after queue timeout failed', {}, err);
     });
   });
 }
 
-async function resolveNative(track: PlaybackTrack): Promise<AddTrack> {
-  await ensurePlayerSetup();
-  const { build } = await nativeTrackBuilder([track]);
+async function resolveNative(session: NativeSession, track: PlaybackTrack): Promise<AddTrack> {
+  const { ensureSetup } = session;
+  await ensureSetup();
+  const { build } = await nativeTrackBuilder(session, [track]);
   return build(track);
 }

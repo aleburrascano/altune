@@ -15,25 +15,27 @@ import {
   toSavedQueue,
   toWireQueue,
 } from '@features/player/adapters/http/mapping';
-import type { PlaybackPort } from '@features/player/ports/ports';
+import type { PinnedAudio, PlaybackPort } from '@features/player/ports/ports';
 
-export const playbackHttp: PlaybackPort = {
-  pinnedUri: () => undefined,
-  audioStreamUrl: (trackId) => audioStreamUrl(trackId),
-  audioRequestHeaders: () => audioRequestHeaders(),
-  recoverAudio: (trackId) => recoverAudio(trackId),
-  fetchAudioUrls: (trackIds) => fetchAudioUrls(trackIds),
-  getQueueState: async () => {
-    const parsed = parseQueueState(await getQueueState());
-    return parsed.ok ? { ok: true, value: toSavedQueue(parsed.value) } : parsed;
-  },
-  saveQueueState: async (queue) => {
-    try {
-      await saveQueueState(toWireQueue(queue));
-    } catch (err: unknown) {
-      throw queueRejection(err) ?? err;
-    }
-  },
-  getLyrics: (query, signal) => getLyrics(query, signal),
-  getAllTracks: () => getAllTracks({}),
-};
+export function createPlaybackHttp(pinned: PinnedAudio): PlaybackPort {
+  return {
+    pinnedUri: (trackId, expectedVersion) => pinned.pinnedUri(trackId, expectedVersion),
+    audioStreamUrl: (trackId) => audioStreamUrl(trackId),
+    audioRequestHeaders: () => audioRequestHeaders(),
+    recoverAudio: (trackId) => recoverAudio(trackId),
+    fetchAudioUrls: (trackIds) => fetchAudioUrls(trackIds),
+    getQueueState: async () => {
+      const parsed = parseQueueState(await getQueueState());
+      return parsed.ok ? { ok: true, value: toSavedQueue(parsed.value) } : parsed;
+    },
+    saveQueueState: async (queue) => {
+      try {
+        await saveQueueState(toWireQueue(queue));
+      } catch (err: unknown) {
+        throw queueRejection(err) ?? err;
+      }
+    },
+    getLyrics: (query, signal) => getLyrics(query, signal),
+    getAllTracks: () => getAllTracks({}),
+  };
+}

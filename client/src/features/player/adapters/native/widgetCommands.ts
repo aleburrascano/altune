@@ -6,7 +6,7 @@ import {
   reloadWidget,
   type WidgetCommandEvent,
 } from '@modules/altune-widget';
-import { withNativeQueue } from '@features/player/adapters/native/nativeQueueLock';
+import type { NativeSession } from '@features/player/adapters/native/nativeSession';
 import { reorderUpcomingNative } from '@features/player/adapters/native/rebuildNativeTail';
 import { reportingQueueFailure } from '@features/player/adapters/native/queueFailureReport';
 import { primeSignedInUser } from '@shared/auth';
@@ -28,38 +28,43 @@ type WidgetAction = () => Promise<void>;
 export type WidgetCommandActions = { playPrevious: WidgetAction };
 
 export function startWidgetCommands(
+  session: NativeSession,
   queue: QueueStoreAccess,
   actions: WidgetCommandActions,
 ): () => void {
-  const widgetActions = widgetActionsFor(queue, actions);
+  const widgetActions = widgetActionsFor(session, queue, actions);
   const subscription = addWidgetCommandListener((event) =>
-    runWidgetCommand(queue, widgetActions, event),
+    runWidgetCommand(session, queue, widgetActions, event),
   );
   drainPendingCommands();
   return () => subscription.remove();
 }
 
 function widgetActionsFor(
+  session: NativeSession,
   queue: QueueStoreAccess,
   actions: WidgetCommandActions,
 ): ReadonlyMap<string, WidgetAction> {
   return new Map([
     ['play-pause', togglePlayPause],
-    ['next', skipToNext],
+    ['next', () => skipToNext(session)],
     ['previous', actions.playPrevious],
-    ['shuffle', () => shuffleUpcoming(queue)],
+    ['shuffle', () => shuffleUpcoming(session, queue)],
     ['repeat', () => cycleRepeat(queue)],
   ]);
 }
 
 function runWidgetCommand(
+  session: NativeSession,
   queue: QueueStoreAccess,
   widgetActions: ReadonlyMap<string, WidgetAction>,
   { command }: WidgetCommandEvent,
 ): void {
+  const { stores } = session;
   const action = widgetActions.get(command);
   if (action === undefined) return;
   void reportingQueueFailure(
+    stores,
     () => currentQueueTrackKey(queue),
     `widget:${command}`,
     () => runSignedInAction(action),
@@ -89,12 +94,13 @@ async function togglePlayPause(): Promise<void> {
   else await TrackPlayer.play();
 }
 
-function skipToNext(): Promise<void> {
-  return withNativeQueue(() => TrackPlayer.skipToNext());
+function skipToNext(session: NativeSession): Promise<void> {
+  const { queueLock } = session;
+  return queueLock.run(() => TrackPlayer.skipToNext());
 }
 
-function shuffleUpcoming(queue: QueueStoreAccess): Promise<void> {
-  return reorderUpcomingNative(queue, queue.getState().toggleShuffle());
+function shuffleUpcoming(session: NativeSession, queue: QueueStoreAccess): Promise<void> {
+  return reorderUpcomingNative(session, queue, queue.getState().toggleShuffle());
 }
 
 async function cycleRepeat(queue: QueueStoreAccess): Promise<void> {

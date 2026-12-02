@@ -7,23 +7,22 @@ import { asTrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
 import { orderedQueueTracks } from '@features/player/core/queueTypes';
 import type { PlaybackPort } from '@features/player/ports/ports';
 import {
-  forgetAllSwaps,
-  repairActiveToStreaming,
-  swapUpcomingToLocal,
-  wasSwappedToLocal,
+  repairActiveToStreaming as repairActiveToStreamingIn,
+  swapUpcomingToLocal as swapUpcomingToLocalIn,
 } from '@features/player/adapters/native/nativeTrackSwap';
 import {
   resetPlaybackHealth,
   flushPlaybackHealth,
   testStores,
   createMemoryPlaybackPort,
+  createTestSession,
   type MemoryPlaybackSeed,
 } from '@features/player/__tests__/fakes';
 import { reconcileAfterQueueTimeouts } from '@features/player/adapters/native/loadNativeTrack';
-import { resetPlaybackForSignOut } from '@features/player/adapters/native/playbackService';
-import { withNativeQueue } from '@features/player/adapters/native/nativeQueueLock';
-import { installPlaybackPort } from '@features/player/core/playerRuntime';
-import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
+import { resetPlaybackForSignOut as resetPlaybackForSignOutIn } from '@features/player/adapters/native/playbackService';
+import type { Fence } from '@features/player/adapters/native/nativeQueueLock';
+import type { NativeSession } from '@features/player/adapters/native/nativeSession';
+import { createPlaybackHttp } from '@features/player/adapters/http/playbackHttp';
 import {
   libraryTrack,
   previewTrack,
@@ -36,36 +35,60 @@ import { EVENT_ROUTES } from '@testing/eventRoutes';
 
 const NATIVE_QUEUE_OP_TIMEOUT_MS = 15_000;
 
-reconcileAfterQueueTimeouts(testQueue);
+let session: NativeSession;
+let stopReconciling: (() => void) | null = null;
 
-beforeAll(() => {
-  installPlaybackPort(playbackHttp);
-});
+function startSessionOver(port: PlaybackPort): PlaybackPort {
+  stopReconciling?.();
+  session = createTestSession(port);
+  stopReconciling = reconcileAfterQueueTimeouts(session, testQueue);
+  return port;
+}
 
 beforeEach(async () => {
   await signInTestUser();
+  startSessionOver(createPlaybackHttp({ pinnedUri: () => undefined }));
 });
 
 const { __http } = require('@testing/doubles/fetch.js');
 const HEALTH_ROUTE = EVENT_ROUTES;
 const HTTP_ACCEPTED = 202;
 
-let restorePort: (() => void) | null = null;
-
 function installMemoryPort(
   seed: MemoryPlaybackSeed = {},
   override: Partial<PlaybackPort> = {},
 ): PlaybackPort {
-  restorePort?.();
-  const fake = { ...createMemoryPlaybackPort(seed), ...override };
-  restorePort = installPlaybackPort(fake);
-  return fake;
+  return startSessionOver({ ...createMemoryPlaybackPort(seed), ...override });
 }
 
 afterEach(() => {
-  restorePort?.();
-  restorePort = null;
+  stopReconciling?.();
+  stopReconciling = null;
 });
+
+function repairActiveToStreaming(track: PlaybackTrack): Promise<void> {
+  return repairActiveToStreamingIn(session, track);
+}
+
+function swapUpcomingToLocal(track: PlaybackTrack, uri: string) {
+  return swapUpcomingToLocalIn(session, track, uri);
+}
+
+function wasSwappedToLocal(trackId: ReturnType<typeof asTrackId>): boolean {
+  return session.swaps.has(trackId);
+}
+
+function forgetAllSwaps(): void {
+  session.swaps.clear();
+}
+
+function withNativeQueue<T>(op: (fence: Fence) => Promise<T>): Promise<T> {
+  return session.queueLock.run(op);
+}
+
+function resetPlaybackForSignOut(queue: typeof testQueue): Promise<void> {
+  return resetPlaybackForSignOutIn(session, queue);
+}
 
 const nativePlayer = TrackPlayer as unknown as Record<string, jest.Mock>;
 const STUBBED_PLAYER_METHODS = [

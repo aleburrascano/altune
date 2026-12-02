@@ -1,4 +1,3 @@
-import { playbackPort } from '@features/player/core/playerRuntime';
 import { File } from 'expo-file-system';
 
 import { parseTrackId, type TrackId, type PlaybackTrack } from '@shared/catalog';
@@ -14,8 +13,8 @@ import {
   evictCachedFile,
   findCached,
 } from '@features/player/adapters/native/audioCache';
+import type { NativeSession } from '@features/player/adapters/native/nativeSession';
 import {
-  forgetSwap,
   swapUpcomingToLocal,
   type SwapOutcome,
 } from '@features/player/adapters/native/nativeTrackSwap';
@@ -25,16 +24,13 @@ import {
   type PrefetchFailureStage as PrefetchStage,
 } from '@features/player/core/playbackHealth';
 
-const inflight = new Map<string, AbortController>();
-const invalidatedInflight = new Set<string>();
-const superseded = new WeakSet<AbortController>();
-
 const VERSION_FORMAT = /^[A-Za-z0-9_-]{0,128}$/;
 
-export function evictCached(trackId: TrackId): void {
-  forgetSwap(trackId);
-  if (inflight.has(trackId)) {
-    invalidatedInflight.add(trackId);
+export function evictCached(session: NativeSession, trackId: TrackId): void {
+  const { prefetch, swaps } = session;
+  swaps.forget(trackId);
+  if (prefetch.inflight.has(trackId)) {
+    prefetch.invalidated.add(trackId);
     return;
   }
   evictCachedFile(trackId);
@@ -102,22 +98,29 @@ function upcomingLibraryTrack(
   return parsed.ok ? { track, trackId: parsed.value } : null;
 }
 
-function supersedeAllBut(trackId: TrackId | null): void {
-  for (const [id, controller] of inflight) {
+function supersedeAllBut(session: NativeSession, trackId: TrackId | null): void {
+  const { prefetch } = session;
+  for (const [id, controller] of prefetch.inflight) {
     if (id === trackId) continue;
-    superseded.add(controller);
+    prefetch.superseded.add(controller);
     controller.abort();
   }
 }
 
-export function discardPrefetchedAudio(): void {
-  supersedeAllBut(null);
+export function discardPrefetchedAudio(session: NativeSession): void {
+  supersedeAllBut(session, null);
   evictAllCached();
 }
 
-function tracePrefetchFailure(stage: PrefetchStage, trackId: TrackId, error: unknown): void {
+function tracePrefetchFailure(
+  session: NativeSession,
+  stage: PrefetchStage,
+  trackId: TrackId,
+  error: unknown,
+): void {
+  const { stores } = session;
   warnPlayback('prefetch failed', { stage, trackId }, error);
-  recordPrefetchOutcome(stage);
+  recordPrefetchOutcome(stores.health, stage);
 }
 
 type ResolvedAudio = { url: string; version: string };
@@ -143,47 +146,57 @@ function atStage<T>(stage: PrefetchStage, work: () => T): T {
   }
 }
 
-function isCancelled(trackId: TrackId, controller: AbortController): boolean {
-  return controller.signal.aborted || invalidatedInflight.has(trackId);
+function isCancelled(
+  session: NativeSession,
+  trackId: TrackId,
+  controller: AbortController,
+): boolean {
+  const { prefetch } = session;
+  return controller.signal.aborted || prefetch.invalidated.has(trackId);
 }
 
 async function resolveAudio(
+  session: NativeSession,
   trackId: TrackId,
   controller: AbortController,
 ): Promise<ResolvedAudio | null> {
-  const port = playbackPort();
+  const { port } = session;
   const [resolved] = await inStage('resolve', port.fetchAudioUrls([trackId]));
   if (!resolved || !VERSION_FORMAT.test(resolved.version)) return null;
-  if (isCancelled(trackId, controller)) return null;
+  if (isCancelled(session, trackId, controller)) return null;
   return resolved;
 }
 
-function recordSwapOutcome(outcome: SwapOutcome): void {
+function recordSwapOutcome(session: NativeSession, outcome: SwapOutcome): void {
+  const { stores } = session;
   if (outcome === 'skipped') return;
-  recordPrefetchOutcome(outcome === 'swapped' ? 'ok' : 'swap');
+  recordPrefetchOutcome(stores.health, outcome === 'swapped' ? 'ok' : 'swap');
 }
 
 async function swapCachedHit(
+  session: NativeSession,
   queue: QueueStoreAccess,
   next: PlaybackTrack,
   uri: string,
 ): Promise<void> {
   let outcome: SwapOutcome = 'skipped';
   try {
-    outcome = await swapUpcomingToLocal(next, uri);
+    outcome = await swapUpcomingToLocal(session, next, uri);
     evictAgainstLiveQueue(queue);
   } catch (err) {
     throw new StageFailure('swap', err);
   }
-  recordSwapOutcome(outcome);
+  recordSwapOutcome(session, outcome);
 }
 
 function downloadFailed(
+  session: NativeSession,
   { trackId, controller }: ClaimedPrefetch,
   partial: File,
   err: unknown,
 ): null {
-  if (!superseded.has(controller)) tracePrefetchFailure('download', trackId, err);
+  const { prefetch } = session;
+  if (!prefetch.superseded.has(controller)) tracePrefetchFailure(session, 'download', trackId, err);
   deleteQuietly(partial);
   return null;
 }
@@ -204,15 +217,19 @@ function moveIntoCache(trackId: TrackId, resolved: ResolvedAudio, partial: File)
   }
 }
 
-async function downloadAndSwap(claimed: ClaimedPrefetch, resolved: ResolvedAudio): Promise<void> {
+async function downloadAndSwap(
+  session: NativeSession,
+  claimed: ClaimedPrefetch,
+  resolved: ResolvedAudio,
+): Promise<void> {
   const { trackId, controller } = claimed;
   const partial = atStage('download', () => cacheFileFor(trackId, resolved, 'partial'));
   const downloaded = await atStage('download', () =>
     boundedDownload(resolved.url, partial, controller),
-  ).catch((err: unknown) => downloadFailed(claimed, partial, err));
+  ).catch((err: unknown) => downloadFailed(session, claimed, partial, err));
   if (!downloaded) return;
-  if (isCancelled(trackId, controller)) return deleteQuietly(partial);
-  await swapDownloaded(claimed.queue, trackId, moveIntoCache(trackId, resolved, partial));
+  if (isCancelled(session, trackId, controller)) return deleteQuietly(partial);
+  await swapDownloaded(session, claimed.queue, trackId, moveIntoCache(trackId, resolved, partial));
 }
 
 function queueSnapshot(queue: QueueStoreAccess, trackId: TrackId) {
@@ -224,6 +241,7 @@ function queueSnapshot(queue: QueueStoreAccess, trackId: TrackId) {
 }
 
 async function swapDownloaded(
+  session: NativeSession,
   queue: QueueStoreAccess,
   trackId: TrackId,
   file: File,
@@ -231,12 +249,12 @@ async function swapDownloaded(
   let outcome: SwapOutcome = 'skipped';
   try {
     const q = queueSnapshot(queue, trackId);
-    if (q.stillNext) outcome = await swapUpcomingToLocal(q.stillNext, file.uri);
+    if (q.stillNext) outcome = await swapUpcomingToLocal(session, q.stillNext, file.uri);
     evict(q.ordered, q.index);
   } catch (err) {
     throw new StageFailure('swap', err);
   }
-  recordSwapOutcome(outcome);
+  recordSwapOutcome(session, outcome);
 }
 
 interface ClaimedPrefetch {
@@ -246,50 +264,61 @@ interface ClaimedPrefetch {
   controller: AbortController;
 }
 
-async function runPrefetch(claimed: ClaimedPrefetch): Promise<void> {
+async function runPrefetch(session: NativeSession, claimed: ClaimedPrefetch): Promise<void> {
   const { queue, track, trackId, controller } = claimed;
-  const resolved = await resolveAudio(trackId, controller);
+  const resolved = await resolveAudio(session, trackId, controller);
   if (!resolved) return;
   const existing = atStage('swap', () => findCached(trackId, resolved.version));
-  if (existing) await swapCachedHit(queue, track, existing.uri);
-  else await downloadAndSwap(claimed, resolved);
+  if (existing) await swapCachedHit(session, queue, track, existing.uri);
+  else await downloadAndSwap(session, claimed, resolved);
 }
 
-function wantedUpcoming(queue: QueueStoreAccess, activeIndex: number) {
+function wantedUpcoming(session: NativeSession, queue: QueueStoreAccess, activeIndex: number) {
+  const { prefetch } = session;
   const upcoming = upcomingLibraryTrack(queue, activeIndex);
-  supersedeAllBut(upcoming?.trackId ?? null);
-  return upcoming && !inflight.has(upcoming.trackId) ? upcoming : null;
+  supersedeAllBut(session, upcoming?.trackId ?? null);
+  return upcoming && !prefetch.inflight.has(upcoming.trackId) ? upcoming : null;
 }
 
-function claimUpcoming(queue: QueueStoreAccess, activeIndex: number): ClaimedPrefetch | null {
-  const upcoming = wantedUpcoming(queue, activeIndex);
+function claimUpcoming(
+  session: NativeSession,
+  queue: QueueStoreAccess,
+  activeIndex: number,
+): ClaimedPrefetch | null {
+  const { prefetch } = session;
+  const upcoming = wantedUpcoming(session, queue, activeIndex);
   if (!upcoming) return null;
   const controller = new AbortController();
-  inflight.set(upcoming.trackId, controller);
+  prefetch.inflight.set(upcoming.trackId, controller);
   return { ...upcoming, queue, controller };
 }
 
-function traceStageFailure(trackId: TrackId, err: unknown): void {
+function traceStageFailure(session: NativeSession, trackId: TrackId, err: unknown): void {
   const failure = err instanceof StageFailure ? err : new StageFailure('resolve', err);
-  tracePrefetchFailure(failure.stage, trackId, failure.cause);
+  tracePrefetchFailure(session, failure.stage, trackId, failure.cause);
 }
 
-function releaseInflight(trackId: TrackId): void {
-  inflight.delete(trackId);
-  if (invalidatedInflight.delete(trackId)) evictCachedFile(trackId);
+function releaseInflight(session: NativeSession, trackId: TrackId): void {
+  const { prefetch } = session;
+  prefetch.inflight.delete(trackId);
+  if (prefetch.invalidated.delete(trackId)) evictCachedFile(trackId);
 }
 
-async function settlePrefetch(claimed: ClaimedPrefetch): Promise<void> {
+async function settlePrefetch(session: NativeSession, claimed: ClaimedPrefetch): Promise<void> {
   try {
-    await runPrefetch(claimed);
+    await runPrefetch(session, claimed);
   } catch (err) {
-    traceStageFailure(claimed.trackId, err);
+    traceStageFailure(session, claimed.trackId, err);
   } finally {
-    releaseInflight(claimed.trackId);
+    releaseInflight(session, claimed.trackId);
   }
 }
 
-export function prefetchNext(queue: QueueStoreAccess, activeIndex: number): Promise<void> {
-  const claimed = claimUpcoming(queue, activeIndex);
-  return claimed ? settlePrefetch(claimed) : Promise.resolve();
+export function prefetchNext(
+  session: NativeSession,
+  queue: QueueStoreAccess,
+  activeIndex: number,
+): Promise<void> {
+  const claimed = claimUpcoming(session, queue, activeIndex);
+  return claimed ? settlePrefetch(session, claimed) : Promise.resolve();
 }

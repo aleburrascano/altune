@@ -50,7 +50,7 @@ export async function represignAndResume(player: WebAudioPlayer, opts: LoadOptio
   if (player.awaitingSource || !track) return;
   const seq = player.loadSeq;
   markAwaitingSource(player);
-  const outcome = await resolveSource(track.source);
+  const outcome = await resolveSource(player.port, track.source);
   if (seq === player.loadSeq) applySource(player, outcome, opts);
 }
 
@@ -64,7 +64,7 @@ function recoverFromMediaError(player: WebAudioPlayer): Promise<void> {
 }
 
 function surfaceFailure(player: WebAudioPlayer, failure: RedactedPlaybackFailure): void {
-  recordPlaybackFailure(failure.kind);
+  recordPlaybackFailure(player.health, failure.kind);
   player.update({ failure });
 }
 
@@ -170,7 +170,7 @@ export async function loadTrack(
 ): Promise<void> {
   const seq = beginLoad(player, track);
   const cached = takeNextPresign(player, track);
-  const outcome = cached ? { url: cached.url } : await resolveSource(track.source);
+  const outcome = cached ? { url: cached.url } : await resolveSource(player.port, track.source);
   if (seq === player.loadSeq) applySource(player, outcome, options, cached?.issuedAt);
 }
 

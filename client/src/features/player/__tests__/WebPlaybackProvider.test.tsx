@@ -10,7 +10,7 @@ import { runSignOutCleanups } from '@shared/session';
 
 import { signInTestUser } from '@testing/signInTestUser';
 
-import { installPlaybackPort } from '@features/player/core/playerRuntime';
+import type { PlaybackPort } from '@features/player/ports/ports';
 import {
   resetPlaybackHealth,
   flushPlaybackHealth,
@@ -26,8 +26,6 @@ import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 const { __http } = require('@testing/doubles/fetch.js');
-
-const WithPlayer = playerContext();
 
 const HEALTH_ROUTE = EVENT_ROUTES;
 const HTTP_ACCEPTED = 202;
@@ -48,13 +46,8 @@ async function recordedFailures(): Promise<string[]> {
 }
 
 const presign = jest.fn<Promise<ResolvedAudioUrl[]>, [readonly string[]]>();
-let restorePort: () => void;
-beforeAll(() => {
-  restorePort = installPlaybackPort({ ...createMemoryPlaybackPort(), fetchAudioUrls: presign });
-});
-afterAll(() => {
-  restorePort();
-});
+const presigningPort: PlaybackPort = { ...createMemoryPlaybackPort(), fetchAudioUrls: presign };
+const WithPlayer = playerContext(undefined, undefined, presigningPort);
 
 const HAVE_ENOUGH_DATA = 4;
 
@@ -1447,14 +1440,17 @@ describe('resolveSource preview url trust', () => {
   it.each(['http://x/a.mp3', 'javascript:alert(1)', 'data:audio/mp3;base64,AAAA'])(
     'refuses %s',
     async (previewUrl) => {
-      const outcome = await resolveSource({ kind: 'preview', previewUrl });
+      const outcome = await resolveSource(presigningPort, { kind: 'preview', previewUrl });
       expect(outcome).toHaveProperty('failure');
     },
   );
 
   it('still resolves an https preview url', async () => {
     expect(
-      await resolveSource({ kind: 'preview', previewUrl: 'https://cdn.example/p.mp3' }),
+      await resolveSource(presigningPort, {
+        kind: 'preview',
+        previewUrl: 'https://cdn.example/p.mp3',
+      }),
     ).toEqual({
       url: 'https://cdn.example/p.mp3',
     });

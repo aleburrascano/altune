@@ -6,14 +6,16 @@ import { Event } from 'react-native-track-player';
 import { asTrackId } from '@shared/catalog';
 import { ignoringNativeRejection } from '@features/player/adapters/native/createNativePlaybackActions';
 import {
-  playbackService,
+  createTestPlaybackService,
+  createTestSession,
   resetPlaybackHealth,
   createMemoryPlaybackPort,
+  testStores,
 } from '@features/player/__tests__/fakes';
-import { repairActiveToStreaming } from '@features/player/adapters/native/nativeTrackSwap';
-import { reportingQueueFailure } from '@features/player/adapters/native/queueFailureReport';
+import { repairActiveToStreaming as repairActiveToStreamingOn } from '@features/player/adapters/native/nativeTrackSwap';
+import { reportingQueueFailure as reportingQueueFailureOn } from '@features/player/adapters/native/queueFailureReport';
+import type { NativeSession } from '@features/player/adapters/native/nativeSession';
 import { redactPlaybackErrorMessage, warnPlayback } from '@features/player/core/errors';
-import { installPlaybackPort } from '@features/player/core/playerRuntime';
 import { libraryTrack } from '@features/player/__tests__/fixtures';
 import { signInTestUser } from '@testing/signInTestUser';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
@@ -28,14 +30,29 @@ const leaky = () =>
     'GET https://cdn.example/a.mp3?X-Amz-Signature=deadbeef failed, Authorization: Bearer abc.def.ghi',
   );
 let logs: RecordedLogs;
-let restorePort: (() => void) | null = null;
+let session: NativeSession;
 
 function useFailingPresign(error: Error): void {
-  restorePort?.();
-  restorePort = installPlaybackPort({
+  session = createTestSession({
     ...createMemoryPlaybackPort(),
     fetchAudioUrls: () => Promise.reject(error),
   });
+}
+
+function playbackService(): Promise<void> {
+  return createTestPlaybackService(session)();
+}
+
+function repairActiveToStreaming(track: Parameters<typeof repairActiveToStreamingOn>[1]) {
+  return repairActiveToStreamingOn(session, track);
+}
+
+function reportingQueueFailure(
+  getKey: Parameters<typeof reportingQueueFailureOn>[1],
+  op: Parameters<typeof reportingQueueFailureOn>[2],
+  run: Parameters<typeof reportingQueueFailureOn>[3],
+) {
+  return reportingQueueFailureOn(testStores(), getKey, op, run);
 }
 
 const REDACTION_MARKER_PATTERN = /\[redacted/;
@@ -54,11 +71,7 @@ beforeEach(async () => {
   __http.reply(HEALTH_ROUTE, { status: HTTP_ACCEPTED });
   logs = recordLogs();
   resetPlaybackHealth();
-});
-
-afterEach(() => {
-  restorePort?.();
-  restorePort = null;
+  session = createTestSession();
 });
 
 describe('playback logs redact rejections', () => {

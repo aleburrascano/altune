@@ -6,28 +6,29 @@ import { ApiError } from '@shared/failure';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import type { PlaybackPort } from '@features/player/ports/ports';
 import {
-  appendNativeTrack,
-  insertNativeTrackNext,
-  loadNativeQueue,
-  loadNativeTrack,
+  appendNativeTrack as appendNativeTrackOn,
+  insertNativeTrackNext as insertNativeTrackNextOn,
+  loadNativeQueue as loadNativeQueueOn,
+  loadNativeTrack as loadNativeTrackOn,
   reconcileAfterQueueTimeouts,
   refreshUpcomingPresign as refreshUpcomingPresignOn,
+  type LoadNativeTrackOptions,
 } from '@features/player/adapters/native/loadNativeTrack';
 import { reorderUpcomingNative as reorderUpcomingNativeOn } from '@features/player/adapters/native/rebuildNativeTail';
-import { claimLoad } from '@features/player/core/loadToken';
-import { withNativeQueue } from '@features/player/adapters/native/nativeQueueLock';
-import { forgetAllSwaps } from '@features/player/adapters/native/nativeTrackSwap';
+import type { Fence } from '@features/player/adapters/native/nativeQueueLock';
+import type { NativeSession } from '@features/player/adapters/native/nativeSession';
 import { toNativeTrack } from '@features/player/adapters/native/nativeTrack';
-import { markPresignedFrom, NATIVE_QUEUE_WINDOW } from '@features/player/core/presignWindow';
-import { resetPlaybackForSignOut } from '@features/player/adapters/native/playbackService';
+import { NATIVE_QUEUE_WINDOW } from '@features/player/core/presignWindow';
+import { createPlayerStores } from '@features/player/core/playerStores';
+import { resetPlaybackForSignOut as resetPlaybackForSignOutOn } from '@features/player/adapters/native/playbackService';
 import {
-  playbackService,
+  createTestPlaybackService,
+  createTestSession,
   createMemoryPlaybackPort,
   type MemoryPlaybackSeed,
   testStores,
 } from '@features/player/__tests__/fakes';
-import { installPlaybackPort } from '@features/player/core/playerRuntime';
-import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
+import { createPlaybackHttp } from '@features/player/adapters/http/playbackHttp';
 import {
   libraryTrack,
   previewTrack,
@@ -40,8 +41,6 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
 
-reconcileAfterQueueTimeouts(useQueueStore);
-
 const { usePinnedStore } = testOffline;
 
 const NATIVE_QUEUE_OP_TIMEOUT_MS = 15_000;
@@ -49,39 +48,95 @@ const NATIVE_QUEUE_OP_TIMEOUT_MS = 15_000;
 const FIRST_TRACK_BUILD_LOADS_IMAGE_AND_ARTWORK_TIMEOUT_MS = 30_000;
 
 function loadImageAndArtworkBeforeAnyTestStartsItsClock(): void {
-  toNativeTrack(previewTrack());
+  const warmup = createTestSession(
+    createPlaybackHttp({ pinnedUri: testOffline.resolvePinnedUri }),
+    createPlayerStores(),
+  );
+  toNativeTrack(warmup, previewTrack());
+}
+
+let session: NativeSession;
+let stopReconciling: (() => void) | null = null;
+
+function startSessionOver(port: PlaybackPort): PlaybackPort {
+  stopReconciling?.();
+  session = createTestSession(port);
+  stopReconciling = reconcileAfterQueueTimeouts(session, useQueueStore);
+  return port;
 }
 
 function refreshUpcomingPresign(currentIndex: number): Promise<void> {
-  return refreshUpcomingPresignOn(useQueueStore, currentIndex);
+  return refreshUpcomingPresignOn(session, useQueueStore, currentIndex);
 }
 
 function reorderUpcomingNative(upcoming: readonly PlaybackTrack[]): Promise<void> {
-  return reorderUpcomingNativeOn(useQueueStore, upcoming);
+  return reorderUpcomingNativeOn(session, useQueueStore, upcoming);
+}
+
+function loadNativeTrack(track: PlaybackTrack, options?: LoadNativeTrackOptions): Promise<void> {
+  return loadNativeTrackOn(session, track, options);
+}
+
+function loadNativeQueue(
+  tracks: readonly PlaybackTrack[],
+  startIndex: number,
+  options?: LoadNativeTrackOptions,
+): Promise<void> {
+  return loadNativeQueueOn(session, tracks, startIndex, options);
+}
+
+function appendNativeTrack(queue: typeof useQueueStore, track: PlaybackTrack): Promise<void> {
+  return appendNativeTrackOn(session, queue, track);
+}
+
+function insertNativeTrackNext(
+  queue: typeof useQueueStore,
+  track: PlaybackTrack,
+  position: number,
+): Promise<void> {
+  return insertNativeTrackNextOn(session, queue, track, position);
+}
+
+function claimLoad(): void {
+  session.loadTokens.claim();
+}
+
+function markPresignedFrom(startIndex: number, available: number): void {
+  session.presignWindow.markPresignedFrom(startIndex, available);
+}
+
+function withNativeQueue<T>(op: (fence: Fence) => Promise<T>): Promise<T> {
+  return session.queueLock.run(op);
+}
+
+function forgetAllSwaps(): void {
+  session.swaps.clear();
+}
+
+function resetPlaybackForSignOut(queue: typeof useQueueStore): Promise<void> {
+  return resetPlaybackForSignOutOn(session, queue);
+}
+
+function playbackService(): Promise<void> {
+  return createTestPlaybackService(session)();
 }
 
 beforeAll(() => {
-  installPlaybackPort({ ...playbackHttp, pinnedUri: testOffline.resolvePinnedUri });
   loadImageAndArtworkBeforeAnyTestStartsItsClock();
 }, FIRST_TRACK_BUILD_LOADS_IMAGE_AND_ARTWORK_TIMEOUT_MS);
 
 const { __player } = jest.requireMock('react-native-track-player');
 const { __http } = require('@testing/doubles/fetch.js');
 
-let restorePort: (() => void) | null = null;
-
 function installMemoryPort(
   seed: MemoryPlaybackSeed = {},
   override: Partial<PlaybackPort> = {},
 ): PlaybackPort {
-  restorePort?.();
-  const fake = {
+  return startSessionOver({
     ...createMemoryPlaybackPort(seed),
     pinnedUri: testOffline.resolvePinnedUri,
     ...override,
-  };
-  restorePort = installPlaybackPort(fake);
-  return fake;
+  });
 }
 
 function holdFirstUrlFetch(): () => void {
@@ -129,14 +184,13 @@ function restorePlayerDefault(name: (typeof STUBBED_PLAYER_METHODS)[number]): vo
 beforeEach(async () => {
   await signInTestUser();
   for (const name of STUBBED_PLAYER_METHODS) restorePlayerDefault(name);
-  markPresignedFrom(0, 0);
+  startSessionOver(createPlaybackHttp({ pinnedUri: testOffline.resolvePinnedUri }));
   useQueueStore.getState().clearQueue();
-  forgetAllSwaps();
 });
 
 afterEach(() => {
-  restorePort?.();
-  restorePort = null;
+  stopReconciling?.();
+  stopReconciling = null;
 });
 
 describe('loadNativeQueue rollback of a failed add', () => {

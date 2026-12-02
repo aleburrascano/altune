@@ -2,7 +2,6 @@ import type { PlaybackErrorKind } from '@shared/catalog';
 import { createHealthTally } from '@shared/telemetry';
 
 import { playStartSpeed } from '@features/player/core/playStartSpeed';
-import { playerStores } from '@features/player/core/playerRuntime';
 import { warnPlayback } from '@features/player/core/errors';
 
 export type PrefetchFailureStage = 'resolve' | 'download' | 'swap';
@@ -56,51 +55,50 @@ export function createPlaybackHealth() {
 
 export type PlaybackHealth = ReturnType<typeof createPlaybackHealth>;
 
-function count(key: HealthKey): void {
-  playerStores().health.count(key);
+export function recordPrefetchOutcome(
+  health: PlaybackHealth,
+  outcome: 'ok' | PrefetchFailureStage,
+): void {
+  health.count(outcome === 'ok' ? 'prefetch_ok' : `prefetch_failed_${outcome}`);
 }
 
-export function recordPrefetchOutcome(outcome: 'ok' | PrefetchFailureStage): void {
-  count(outcome === 'ok' ? 'prefetch_ok' : `prefetch_failed_${outcome}`);
+export function recordPresignOk(health: PlaybackHealth): void {
+  health.count('presign_ok');
 }
 
-export function recordPresignOk(): void {
-  count('presign_ok');
+export function recordPresignFailed(health: PlaybackHealth): void {
+  health.count('presign_failed');
 }
 
-export function recordPresignFailed(): void {
-  count('presign_failed');
+export function recordQueueRebuildOutcome(health: PlaybackHealth, rung: QueueRebuildRung): void {
+  health.count(`queue_rebuild_${rung}`);
 }
 
-export function recordQueueRebuildOutcome(rung: QueueRebuildRung): void {
-  count(`queue_rebuild_${rung}`);
+export function recordPlaybackFailure(health: PlaybackHealth, kind: PlaybackErrorKind): void {
+  health.count(`playback_failed_${kind}`);
 }
 
-export function recordPlaybackFailure(kind: PlaybackErrorKind): void {
-  count(`playback_failed_${kind}`);
+export function recordPlayAttempt(health: PlaybackHealth): void {
+  health.count('play_attempt');
 }
 
-export function recordPlayAttempt(): void {
-  count('play_attempt');
+export function recordPlayStarted(health: PlaybackHealth, startMs: number): void {
+  health.count('play_ok');
+  health.count(`play_start_${playStartSpeed(startMs)}`);
 }
 
-export function recordPlayStarted(startMs: number): void {
-  count('play_ok');
-  count(`play_start_${playStartSpeed(startMs)}`);
+export function recordAudioRecoveryFailure(health: PlaybackHealth): void {
+  health.count('audio_recovery_failed');
 }
 
-export function recordAudioRecoveryFailure(): void {
-  count('audio_recovery_failed');
+export function recordQueueSaveFailure(health: PlaybackHealth): void {
+  health.count('queue_save_failed');
 }
 
-export function recordQueueSaveFailure(): void {
-  count('queue_save_failed');
+export function recordQueueRestoreFailure(health: PlaybackHealth, stage: QueueRestoreStage): void {
+  health.count(`queue_restore_failed_${stage}`);
 }
 
-export function recordQueueRestoreFailure(stage: QueueRestoreStage): void {
-  count(`queue_restore_failed_${stage}`);
-}
-
-export function recordQueueStateRejected(): void {
-  count('queue_state_rejected');
+export function recordQueueStateRejected(health: PlaybackHealth): void {
+  health.count('queue_state_rejected');
 }

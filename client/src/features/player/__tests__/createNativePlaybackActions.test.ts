@@ -2,27 +2,33 @@ import { testQueue as useQueueStore } from '@testing/fakes/queue/testQueue';
 import TrackPlayer from 'react-native-track-player';
 
 import { audioStreamUrl } from '@shared/apiClient';
-import { asTrackId, type TrackKey, trackKey, type PlaybackTrack } from '@shared/catalog';
-import { createNativePlaybackActions } from '@features/player/adapters/native/createNativePlaybackActions';
-import { ensurePlayerSetup } from '@features/player/adapters/native/ensurePlayerSetup';
-import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
-import { installPlaybackPort } from '@features/player/core/playerRuntime';
 import {
-  forgetAllSwaps,
-  swapUpcomingToLocal,
-  wasSwappedToLocal,
-} from '@features/player/adapters/native/nativeTrackSwap';
+  asTrackId,
+  type TrackId,
+  type TrackKey,
+  trackKey,
+  type PlaybackTrack,
+} from '@shared/catalog';
+import { createNativePlaybackActions as createNativePlaybackActionsOn } from '@features/player/adapters/native/createNativePlaybackActions';
+import { createPlaybackHttp } from '@features/player/adapters/http/playbackHttp';
+import { swapUpcomingToLocal as swapUpcomingToLocalOn } from '@features/player/adapters/native/nativeTrackSwap';
 import {
   NativeQueueTimeoutError,
-  withNativeQueue,
+  type Fence,
 } from '@features/player/adapters/native/nativeQueueLock';
+import type { NativeSession } from '@features/player/adapters/native/nativeSession';
 import {
   isIndexOutOfBounds,
-  reportingQueueFailure,
-  reportQueueFailure,
+  reportingQueueFailure as reportingQueueFailureOn,
+  reportQueueFailure as reportQueueFailureOn,
 } from '@features/player/adapters/native/queueFailureReport';
 import { libraryTrack, previewTrack } from '@features/player/__tests__/fixtures';
-import { createMemoryPlaybackPort, testStores } from '@features/player/__tests__/fakes';
+import {
+  createMemoryPlaybackPort,
+  createTestSession,
+  testStores,
+} from '@features/player/__tests__/fakes';
+import type { NativePlaybackActions, SetDisplayedTrack } from '@features/player/ports/ports';
 import { signInTestUser } from '@testing/signInTestUser';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { resolveAfter } from '@testing/delays';
@@ -45,10 +51,45 @@ function numberedPreviewTrack(n: number): PlaybackTrack {
   });
 }
 
+let session: NativeSession;
+
 beforeEach(() => {
+  session = createTestSession();
   useQueueStore.getState().clearQueue();
   testStores().error.getState().clear();
 });
+
+function createNativePlaybackActions(
+  queue: typeof useQueueStore,
+  setTrack: SetDisplayedTrack,
+  initialIsPlaying?: boolean,
+): NativePlaybackActions {
+  return createNativePlaybackActionsOn(session, queue, setTrack, initialIsPlaying);
+}
+
+function swapUpcomingToLocal(track: PlaybackTrack, uri: string) {
+  return swapUpcomingToLocalOn(session, track, uri);
+}
+
+function wasSwappedToLocal(trackId: TrackId): boolean {
+  return session.swaps.has(trackId);
+}
+
+function withNativeQueue<T>(op: (fence: Fence) => Promise<T>): Promise<T> {
+  return session.queueLock.run(op);
+}
+
+function reportQueueFailure(key: TrackKey | null, op: string, err: unknown): void {
+  reportQueueFailureOn(testStores(), key, op, err);
+}
+
+function reportingQueueFailure(
+  getKey: () => TrackKey | null,
+  op: string,
+  run: () => Promise<unknown>,
+): Promise<void> {
+  return reportingQueueFailureOn(testStores(), getKey, op, run);
+}
 
 describe('createNativePlaybackActions', () => {
   it('play shows the track, clears the queue, and loads it natively', async () => {
@@ -506,13 +547,11 @@ describe('isIndexOutOfBounds', () => {
 
 const nativePlay = TrackPlayer.play as jest.Mock;
 
-let restorePort: (() => void) | null = null;
-
 function installSlowMemoryPort(): void {
   const port = createMemoryPlaybackPort({
     audioUrls: { 'trk-1': { url: 'https://cdn.example/trk-1.mp3', version: 'v1' } },
   });
-  restorePort = installPlaybackPort({
+  session = createTestSession({
     ...port,
     audioRequestHeaders: () => resolveAfter(HEADERS_MS, {}),
     fetchAudioUrls: async (ids) => resolveAfter(PRESIGN_MS, await port.fetchAudioUrls(ids)),
@@ -538,21 +577,15 @@ function playThroughControls(track: PlaybackTrack): () => Promise<void> {
 }
 
 describe('time from tapping play to TrackPlayer.play, with simulated network latency', () => {
-  beforeAll(async () => {
-    await ensurePlayerSetup();
-  });
-
   beforeEach(async () => {
     await signInTestUser();
     useQueueStore.getState().clearQueue();
-    forgetAllSwaps();
+    await session.ensureSetup();
     jest.useFakeTimers();
   });
 
   afterEach(() => {
     jest.useRealTimers();
-    restorePort?.();
-    restorePort = null;
   });
 
   it('a preview track starts with no network wait', async () => {
@@ -570,7 +603,7 @@ describe('time from tapping play to TrackPlayer.play, with simulated network lat
   });
 
   it('a stalled presign on a weak signal holds play only until the audio-urls deadline, then streams', async () => {
-    restorePort = installPlaybackPort(playbackHttp);
+    session = createTestSession(createPlaybackHttp({ pinnedUri: () => undefined }));
     __http.hang('POST /v1/audio-urls');
     const track = libraryTrack({ source: { kind: 'library', trackId: asTrackId('trk-1') } });
 

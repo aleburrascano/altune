@@ -1,8 +1,8 @@
 import type { TrackKey } from '@shared/catalog';
 
 import {
-  claimRecoveryAttempt,
-  resetRecoveryBudget,
+  createRecoveryBudget,
+  type RecoveryBudget,
 } from '@features/player/adapters/native/recoveryBudget';
 
 const MAX_TRACKED_RECOVERIES = 64;
@@ -14,13 +14,25 @@ const OTHER_KEY = 'library:trk-2' as TrackKey;
 const START = Date.parse('2026-09-19T10:00:00Z');
 const MEMORY_WINDOW_MS = 10 * 60_000;
 
+let budget: RecoveryBudget;
+
+beforeEach(() => {
+  budget = createRecoveryBudget();
+});
+
+function claimRecoveryAttempt(key: TrackKey, now: number): boolean {
+  return budget.claim(key, now);
+}
+
+function resetRecoveryBudget(): void {
+  budget.reset();
+}
+
 function spendBudget(key: TrackKey, now: number): void {
   for (let i = 0; i < RECOVERY_ATTEMPTS_PER_TRACK; i += 1) claimRecoveryAttempt(key, now);
 }
 
 describe('claimRecoveryAttempt', () => {
-  afterEach(resetRecoveryBudget);
-
   it('grants the per-track attempts back to back, then refuses', () => {
     const grants = Array.from({ length: RECOVERY_ATTEMPTS_PER_TRACK + 3 }, () =>
       claimRecoveryAttempt(KEY, START),

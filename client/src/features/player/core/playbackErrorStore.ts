@@ -12,8 +12,7 @@ import {
   redactPlaybackErrorMessage,
   warnPlayback,
 } from '@features/player/core/errors';
-import { playerStores } from '@features/player/core/playerRuntime';
-import { recordPlaybackFailure } from '@features/player/core/playbackHealth';
+import { recordPlaybackFailure, type PlaybackHealth } from '@features/player/core/playbackHealth';
 
 interface PlaybackErrorState {
   key: TrackKey | null;
@@ -24,6 +23,11 @@ interface PlaybackErrorState {
 }
 
 export type PlaybackErrorStore = StoreApi<PlaybackErrorState>;
+
+export interface PlaybackFailureSinks {
+  error: PlaybackErrorStore;
+  health: PlaybackHealth;
+}
 
 export function createPlaybackErrorStore(): PlaybackErrorStore {
   return createStore<PlaybackErrorState>((set) => ({
@@ -36,8 +40,13 @@ export function createPlaybackErrorStore(): PlaybackErrorStore {
   }));
 }
 
-export function reportPlaybackError(key: TrackKey, kind: PlaybackErrorKind, message: string): void {
-  playerStores().error.getState().report(key, kind, message);
+export function reportPlaybackError(
+  error: PlaybackErrorStore,
+  key: TrackKey,
+  kind: PlaybackErrorKind,
+  message: string,
+): void {
+  error.getState().report(key, kind, message);
 }
 
 function loadFailureMessage(err: unknown): string {
@@ -45,16 +54,17 @@ function loadFailureMessage(err: unknown): string {
 }
 
 export function reportLoadFailure(
+  sinks: PlaybackFailureSinks,
   track: PlaybackTrack,
   err: unknown,
   message: string = loadFailureMessage(err),
 ): void {
   const kind = classifyPlaybackFailure(err);
   warnPlayback('track load failed', { kind }, err);
-  recordPlaybackFailure(kind);
-  reportPlaybackError(trackKey(track), kind, message);
+  recordPlaybackFailure(sinks.health, kind);
+  reportPlaybackError(sinks.error, trackKey(track), kind, message);
 }
 
-export function clearPlaybackError(): void {
-  playerStores().error.getState().clear();
+export function clearPlaybackError(error: PlaybackErrorStore): void {
+  error.getState().clear();
 }

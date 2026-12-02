@@ -10,6 +10,7 @@ import type { QueueSource, QueueStoreAccess } from '@features/player/core/queueT
 
 import {
   recordQueueRebuildOutcome,
+  type PlaybackHealth,
   type QueueRebuildRung,
 } from '@features/player/core/playbackHealth';
 import {
@@ -48,6 +49,7 @@ export interface RungOutcome {
 }
 
 export function rebuildOnFirstWorkingRungReportingCurrent(
+  health: PlaybackHealth,
   queue: QueueStoreAccess,
   saved: SavedQueue,
   trackMap: Map<string, TrackResponse>,
@@ -56,18 +58,22 @@ export function rebuildOnFirstWorkingRungReportingCurrent(
 ): RungOutcome {
   const natural = attemptNaturalOrder(queue, saved, trackMap, isReady, source);
   const playOrder = natural ? null : attemptPlayOrderAlone(queue, saved, trackMap, source);
-  return recordedOutcome(natural, playOrder);
+  return recordedOutcome(health, natural, playOrder);
 }
 
-function recordedRung(rung: QueueRebuildRung): QueueRebuildRung {
-  recordQueueRebuildOutcome(rung);
+function recordedRung(health: PlaybackHealth, rung: QueueRebuildRung): QueueRebuildRung {
+  recordQueueRebuildOutcome(health, rung);
   return rung;
 }
 
-function recordedOutcome(natural: Attempt | null, playOrder: Attempt | null): RungOutcome {
+function recordedOutcome(
+  health: PlaybackHealth,
+  natural: Attempt | null,
+  playOrder: Attempt | null,
+): RungOutcome {
   const rung = natural ? 'natural' : playOrder ? 'play_order' : 'exhausted';
   const found = (natural ?? playOrder)?.currentFound ?? false;
-  return { rung: recordedRung(rung), currentFound: found };
+  return { rung: recordedRung(health, rung), currentFound: found };
 }
 
 interface Attempt {
