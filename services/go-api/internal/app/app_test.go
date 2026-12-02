@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -155,6 +156,58 @@ func TestAssemble_ServesHealthStartsTheJobsAndShutsDownCleanly(t *testing.T) {
 		if o.Status != app.StopCompleted {
 			t.Errorf("component %q ended %v, want completed after a clean shutdown", o.Component, o.Status)
 		}
+	}
+}
+
+func TestAssemble_ShutdownWaitsForADetachedTaskBeforeReturning(t *testing.T) {
+	pool := dbtest.Pool(t)
+	redisClient := goredis.NewClient(&goredis.Options{Addr: miniredis.RunT(t).Addr()})
+	t.Cleanup(func() { _ = redisClient.Close() })
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	tracker := testTracker(t)
+	assembly, err := app.Assemble(ctx, jwksConfig(t), app.Handles{Pool: pool, Redis: redisClient, Transport: refuseEgress{}, Tracker: tracker})
+	if err != nil {
+		t.Fatalf("Assemble: %v", err)
+	}
+	release := make(chan struct{})
+	var finished atomic.Bool
+	started := make(chan struct{})
+	if !tracker.LaunchWithin(ctx, "test.write", time.Minute, func(context.Context) {
+		close(started)
+		<-release
+		finished.Store(true)
+	}) {
+		t.Fatal("precondition: the task was refused")
+	}
+	<-started
+
+	cancel()
+	returned := make(chan struct{})
+	go func() {
+		assembly.Shutdown(context.Background())
+		close(returned)
+	}()
+
+	timingtest.Until(t, 10*time.Second, "Shutdown to reach the drain of detached tasks", func() bool {
+		return !tracker.LaunchWithin(ctx, "test.probe", time.Minute, func(context.Context) {})
+	})
+	select {
+	case <-returned:
+		t.Fatal("Shutdown returned while a detached task was still running, so the datastores would close under it")
+	default:
+	}
+	close(release)
+	timingtest.Until(t, 10*time.Second, "Shutdown to return after the task finished", func() bool {
+		select {
+		case <-returned:
+			return true
+		default:
+			return false
+		}
+	})
+	if !finished.Load() {
+		t.Error("Shutdown returned before the detached task finished")
 	}
 }
 
