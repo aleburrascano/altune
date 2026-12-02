@@ -189,17 +189,23 @@ func TestAssemble_ShutdownWaitsForADetachedTaskBeforeReturning(t *testing.T) {
 		close(returned)
 	}()
 
+	timingtest.Until(t, 10*time.Second, "Shutdown to reach the drain of detached tasks", func() bool {
+		return !tracker.LaunchWithin(ctx, "test.probe", time.Minute, func(context.Context) {})
+	})
 	select {
 	case <-returned:
 		t.Fatal("Shutdown returned while a detached task was still running, so the datastores would close under it")
-	case <-time.After(200 * time.Millisecond):
+	default:
 	}
 	close(release)
-	select {
-	case <-returned:
-	case <-time.After(10 * time.Second):
-		t.Fatal("Shutdown never returned after the task finished")
-	}
+	timingtest.Until(t, 10*time.Second, "Shutdown to return after the task finished", func() bool {
+		select {
+		case <-returned:
+			return true
+		default:
+			return false
+		}
+	})
 	if !finished.Load() {
 		t.Error("Shutdown returned before the detached task finished")
 	}
