@@ -9,6 +9,7 @@ import (
 	"altune/go-api/internal/shared/clock/clocktest"
 	"altune/go-api/internal/shared/ids"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -241,18 +242,18 @@ func TestRecordEventService_Execute_AcceptsPayloadAtTheKeyCap(t *testing.T) {
 }
 
 func TestRecordEventService_Execute_RejectsNULOrInvalidUTF8InPayloadStrings(t *testing.T) {
-	cases := map[string]map[string]any{
-		"top-level value": {"result_signature": "a\x00b"},
-		"key":             {"k\x00": 1.0},
-		"nested value":    {"extra": map[string]any{"deep": []any{"a\x00"}}},
-		"invalid UTF-8":   {"session_id": "a\xffb"},
+	cases := map[string]domain.EventPayload{
+		"top-level value": memory.Payload(map[string]any{"result_signature": "a\x00b"}),
+		"key":             memory.Payload(map[string]any{"k\x00": 1.0}),
+		"nested value":    memory.Payload(map[string]any{"extra": map[string]any{"deep": []any{"a\x00"}}}),
+		"invalid UTF-8":   {"session_id": json.RawMessage("\"a\xffb\"")},
 	}
 	for name, payload := range cases {
 		t.Run(name, func(t *testing.T) {
 			store := &memory.FakeEventStore{}
 			err := memory.NewRecordEvent(t, store).Execute(context.Background(), ids.NewUserId(uuid.New()), service.RecordEventInput{
 				Type:    domain.InteractionTypePlay,
-				Payload: memory.Payload(payload),
+				Payload: payload,
 			})
 			assertRejected400(t, store, err)
 		})

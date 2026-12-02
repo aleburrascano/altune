@@ -3,7 +3,6 @@ package domain_test
 import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
-	"encoding/json"
 	"reflect"
 	"testing"
 )
@@ -183,22 +182,18 @@ func TestExtras_WithResultCarriesAKnownNotExplicit(t *testing.T) {
 	tests := []struct {
 		name     string
 		explicit *bool
-		want     string
+		want     *bool
 	}{
-		{"known not explicit", domain.BoolPtr(false), `{"explicit":false}`},
-		{"known explicit", domain.BoolPtr(true), `{"explicit":true}`},
-		{"unknown", nil, `{}`},
+		{"known not explicit", domain.BoolPtr(false), domain.BoolPtr(false)},
+		{"known explicit", domain.BoolPtr(true), domain.BoolPtr(true)},
+		{"unknown", nil, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			extras := domain.Extras{}.WithResult(memory.NewResult(0, "", memory.WithExplicit(tt.explicit)))
 
-			body, err := json.Marshal(extras)
-			if err != nil {
-				t.Fatalf("marshal: %v", err)
-			}
-			if string(body) != tt.want {
-				t.Errorf("extras = %s, want %s", body, tt.want)
+			if !reflect.DeepEqual(extras.Explicit, tt.want) {
+				t.Errorf("explicit = %v, want %v", extras.Explicit, tt.want)
 			}
 		})
 	}

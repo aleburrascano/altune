@@ -119,11 +119,11 @@ func withFieldCleared(r domain.SearchResult, name string) domain.SearchResult {
 
 func filled[T any]() T {
 	var value T
-	fill(reflect.ValueOf(&value).Elem(), "v")
+	fill(reflect.ValueOf(&value).Elem(), "v", map[reflect.Type]bool{})
 	return value
 }
 
-func fill(v reflect.Value, name string) {
+func fill(v reflect.Value, name string, filling map[reflect.Type]bool) {
 	switch v.Kind() {
 	case reflect.String:
 		v.SetString(name)
@@ -135,22 +135,27 @@ func fill(v reflect.Value, name string) {
 		v.SetBool(true)
 	case reflect.Pointer:
 		v.Set(reflect.New(v.Type().Elem()))
-		fill(v.Elem(), name)
+		fill(v.Elem(), name, filling)
 	case reflect.Slice:
+		if filling[v.Type().Elem()] {
+			return
+		}
+		filling[v.Type().Elem()] = true
+		defer delete(filling, v.Type().Elem())
 		v.Set(reflect.MakeSlice(v.Type(), 1, 1))
-		fill(v.Index(0), name)
+		fill(v.Index(0), name, filling)
 	case reflect.Map:
 		v.Set(reflect.MakeMap(v.Type()))
 		key := reflect.New(v.Type().Key()).Elem()
-		fill(key, name)
+		fill(key, name, filling)
 		elem := reflect.New(v.Type().Elem()).Elem()
-		fill(elem, name)
+		fill(elem, name, filling)
 		v.SetMapIndex(key, elem)
 	case reflect.Interface:
 		v.Set(reflect.ValueOf(name))
 	case reflect.Struct:
 		for i := range v.NumField() {
-			fill(v.Field(i), v.Type().Field(i).Name)
+			fill(v.Field(i), v.Type().Field(i).Name, filling)
 		}
 	case reflect.Invalid, reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr,
 		reflect.Complex64, reflect.Complex128, reflect.Array, reflect.Chan, reflect.Func, reflect.UnsafePointer:

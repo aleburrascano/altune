@@ -111,6 +111,10 @@ func TestShapeAcceptsTypedValuesInATypedModule(t *testing.T) {
 			"internal/library/internal/domain/valid.go",
 			"package domain\n\ntype T struct {\n\tValid bool\n\tPaid  string\n}\n",
 		},
+		"a flag that is a bool and carries an id in its name": {
+			"internal/library/internal/domain/flag.go",
+			"package domain\n\ntype T struct {\n\tHasStrongID bool\n\tIsTrackID   bool\n}\n",
+		},
 		"any in a test file": {
 			"internal/library/internal/domain/t_test.go",
 			"package domain\n\nvar _ any\n",

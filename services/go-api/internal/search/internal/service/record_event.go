@@ -13,6 +13,7 @@ import (
 	"io"
 	"slices"
 	"time"
+	"unicode/utf8"
 )
 
 type RecordEventService struct {
@@ -66,6 +67,9 @@ func payloadStringsAreStorable(payload domain.EventPayload) bool {
 }
 
 func jsonStringsAreStorable(raw json.RawMessage) bool {
+	if !utf8.Valid(raw) {
+		return false
+	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	for {
 		tok, err := dec.Token()

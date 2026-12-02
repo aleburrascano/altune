@@ -406,8 +406,8 @@ func TestGetAlbumTracks_PayloadFillsPositionExplicitAndContributors(t *testing.T
 		{"stargazing contributors", stargazing.Contributors, []domain.Contributor{
 			{ProviderID: "0Y5tJX1MQlPlqiwlOH1tJY", Name: "Travis Scott", Role: domain.ContributorMain},
 		}},
-		{"sicko extras track_number", sicko.Extras.TrackNumber, nil},
-		{"sicko extras explicit", sicko.Extras.Explicit, nil},
+		{"sicko extras track_number is unset", reflect.ValueOf(sicko.Extras.TrackNumber).IsZero(), true},
+		{"sicko extras explicit is unset", reflect.ValueOf(sicko.Extras.Explicit).IsZero(), true},
 	}
 	for _, c := range checks {
 		if !reflect.DeepEqual(c.got, c.want) {

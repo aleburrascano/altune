@@ -772,9 +772,9 @@ func TestSearch_RecordedTrackPayloadFillsTheTypedContract(t *testing.T) {
 		{"Contributors", r.Contributors, wantContributors},
 		{"Explicit", r.Explicit != nil && !*r.Explicit, true},
 		{"Album", r.Album, "This Is What You Came For"},
-		{"Extras track_number", r.Extras.TrackNumber, nil},
-		{"Extras duration", r.Extras.Duration, nil},
-		{"Extras explicit", r.Extras.Explicit, nil},
+		{"Extras track_number is unset", reflect.ValueOf(r.Extras.TrackNumber).IsZero(), true},
+		{"Extras duration is unset", reflect.ValueOf(r.Extras.Duration).IsZero(), true},
+		{"Extras explicit is unset", reflect.ValueOf(r.Extras.Explicit).IsZero(), true},
 	}
 	for _, c := range checks {
 		if !reflect.DeepEqual(c.got, c.want) {

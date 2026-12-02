@@ -121,20 +121,36 @@ func TestSearchResultToDTO_typedRecordTypeAndTierKeepWireBytes(t *testing.T) {
 	}
 }
 
+func TestSearchResultToDTO_FeaturedArtistsKeepTheKeysTheClientReads(t *testing.T) {
+	full := domain.FeaturedArtist{Name: "Guest", MBID: "6b1c1b3e-0000-4000-8000-000000000001", DeezerID: 42, Role: domain.RoleFeatured}
+	bare := domain.FeaturedArtist{Name: "X", Role: domain.RoleFeatured}
+	dto := servedItem(t, memory.NewResult(domain.ResultKindTrack, "T", memory.WithExtras(domain.Extras{FeaturedArtists: []domain.FeaturedArtist{full, bare}})))
+
+	body, err := json.Marshal(wireExtras(t, dto)["featured_artists"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = `[{"deezer_id":42,"mbid":"6b1c1b3e-0000-4000-8000-000000000001","name":"Guest","role":"featured"},{"name":"X","role":"featured"}]`
+	if string(body) != want {
+		t.Errorf("featured_artists = %s, want %s", body, want)
+	}
+}
+
 func TestSearchResultToDTO_FillsExtrasDurationFromTheResult(t *testing.T) {
 	tests := []struct {
 		name   string
 		result domain.SearchResult
-		want   any
+		want   int
 	}{
 		{"result duration fills a missing extra", memory.NewResult(domain.ResultKindTrack, "T", memory.WithDuration(226)), 226},
-		{"no duration leaves the extra absent", memory.NewResult(domain.ResultKindTrack, "T"), nil},
+		{"no duration leaves the extra absent", memory.NewResult(domain.ResultKindTrack, "T"), 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := servedItem(t, tt.result).Extras.Duration
-			if !sameJSON(t, got, tt.want) {
-				t.Errorf("extras.duration = %v, want %v", got, tt.want)
+			dto := servedItem(t, tt.result)
+			_, present := wireExtras(t, dto)["duration"]
+			if got := dto.Extras.Duration; got != tt.want || present != (tt.want != 0) {
+				t.Errorf("extras.duration = %v (on the wire: %v), want %v", got, present, tt.want)
 			}
 		})
 	}

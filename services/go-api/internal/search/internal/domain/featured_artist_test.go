@@ -43,28 +43,6 @@ func TestFeaturedArtist_JSONRoundTrip(t *testing.T) {
 	}
 }
 
-func TestFeaturedArtist_JSONKeysAreTheOnesTheClientReads(t *testing.T) {
-	full := domain.FeaturedArtist{Name: "Guest", MBID: "6b1c1b3e-0000-4000-8000-000000000001", DeezerID: 42, Role: domain.RoleFeatured}
-	body, err := json.Marshal(full)
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
-	}
-	const want = `{"deezer_id":42,"mbid":"6b1c1b3e-0000-4000-8000-000000000001","name":"Guest","role":"featured"}`
-	if string(body) != want {
-		t.Errorf("wire = %s, want %s", body, want)
-	}
-}
-
-func TestFeaturedArtist_JSONOmitsEmptyIDs(t *testing.T) {
-	body, err := json.Marshal(domain.FeaturedArtist{Name: "X", Role: domain.RoleFeatured})
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
-	}
-	if strings.Contains(string(body), "mbid") || strings.Contains(string(body), "deezer_id") {
-		t.Errorf("empty ids must be omitted, got %s", body)
-	}
-}
-
 func TestFeaturedFromText(t *testing.T) {
 	tests := []struct {
 		name      string
