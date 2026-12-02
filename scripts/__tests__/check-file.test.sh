@@ -35,7 +35,7 @@ run "$clone/README.md"; check 0 "a file nothing checks passes"
 go_dir=$clone/services/go-api/internal/zzcheckfileprobe
 go_file=$go_dir/probe.go
 mkdir -p "$go_dir"
-printf 'package zzcheckfileprobe\n\nimport "os"\n\nfunc Before() {\n\n\tprintln("before")\n}\n' >"$go_file"
+printf 'package zzcheckfileprobe\n\nfunc Before() {\n\n\tprintln("before")\n}\n' >"$go_file"
 commit "go probe with an existing finding"
 printf '\nfunc Clean() int { return 1 }\n' >>"$go_file"
 run "$go_file"; check 0 "a clean Go edit passes next to an existing finding"
