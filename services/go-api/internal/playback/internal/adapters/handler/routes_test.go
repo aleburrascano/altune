@@ -267,7 +267,7 @@ func TestQueueState_ResumedPlaylistWithoutAClientIdKeepsSaving(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newHandler(&recordingRepo{saved: &domain.QueueState{
-				TrackIds: []string{"00000000-0000-4000-8000-000000000001"}, NaturalOrder: []string{"00000000-0000-4000-8000-000000000001"}, SourceId: storedSourceId,
+				TrackIds: []domain.TrackID{"00000000-0000-4000-8000-000000000001"}, NaturalOrder: []domain.TrackID{"00000000-0000-4000-8000-000000000001"}, SourceId: domain.SourceID(storedSourceId),
 			}})
 			rec := httptest.NewRecorder()
 
@@ -335,9 +335,9 @@ func (failingNowPlaying) Lookup(_ context.Context, _ ids.UserId, _ string) (*por
 func getResume(t *testing.T, nowPlaying nowPlayingReader) (int, map[string]json.RawMessage) {
 	t.Helper()
 	repo := &recordingRepo{saved: &domain.QueueState{
-		TrackIds:     []string{"00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"},
+		TrackIds:     []domain.TrackID{"00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"},
 		CurrentIdx:   1,
-		NaturalOrder: []string{"00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"},
+		NaturalOrder: []domain.TrackID{"00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"},
 	}}
 	h := handler.MustNewQueueHandler(service.MustNewQueueService(repo, nowPlaying, time.Now), handler.DefaultQueueSaveLimit(), time.Now, noopRateLimitMetrics{})
 	req := httptest.NewRequest(http.MethodGet, "/queue-state", nil)
@@ -502,8 +502,8 @@ func TestHandleSavePosition_SharesTheQueueStateRateLimit(t *testing.T) {
 
 func TestHandleGet_ResponseIsUncached(t *testing.T) {
 	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{saved: &domain.QueueState{
-		TrackIds:     []string{"00000000-0000-4000-8000-000000000001"},
-		NaturalOrder: []string{"00000000-0000-4000-8000-000000000001"},
+		TrackIds:     []domain.TrackID{"00000000-0000-4000-8000-000000000001"},
+		NaturalOrder: []domain.TrackID{"00000000-0000-4000-8000-000000000001"},
 	}}, absentNowPlaying{}, time.Now), handler.DefaultQueueSaveLimit(), time.Now, noopRateLimitMetrics{})
 	req := httptest.NewRequest(http.MethodGet, "/queue-state", nil)
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(uuid.New())))

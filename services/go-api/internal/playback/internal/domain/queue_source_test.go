@@ -22,17 +22,17 @@ type sourceDTO struct {
 }
 
 func formatSource(source domain.QueueSource, fallback string) (string, error) {
-	saved, err := saveQueue(service.SaveQueueStateInput{Source: source, LegacySourceId: fallback})
+	saved, err := saveQueue(service.SaveQueueStateInput{Source: source, LegacySourceId: domain.SourceID(fallback)})
 	if err != nil {
 		return "", err
 	}
-	return saved.SourceId, nil
+	return string(saved.SourceId), nil
 }
 
 func sourceRead(t *testing.T, storedSourceId string) *sourceDTO {
 	t.Helper()
 	user := testUser()
-	store := &storeSpy{stored: &domain.QueueState{UserId: user, TrackIds: []string{}, NaturalOrder: []string{}, SourceId: storedSourceId}}
+	store := &storeSpy{stored: &domain.QueueState{UserId: user, TrackIds: []domain.TrackID{}, NaturalOrder: []domain.TrackID{}, SourceId: domain.SourceID(storedSourceId)}}
 	routes := handler.MustNewQueueHandler(service.MustNewQueueService(store, nil, time.Now), handler.DefaultQueueSaveLimit(), time.Now, noopRateLimitMetrics{}).Routes()
 	req := httptest.NewRequest(http.MethodGet, "/queue-state", nil)
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), user))
@@ -53,7 +53,7 @@ func sourceRead(t *testing.T, storedSourceId string) *sourceDTO {
 }
 
 func dtoOf(source domain.QueueSource) *sourceDTO {
-	return &sourceDTO{Kind: source.Kind, PlaylistId: source.PlaylistId, Name: source.Name, Query: source.Query}
+	return &sourceDTO{Kind: source.Kind, PlaylistId: string(source.PlaylistId), Name: source.Name, Query: source.Query}
 }
 
 func TestQueueSource_RoundTrip(t *testing.T) {
@@ -285,7 +285,7 @@ func codecCases() []string {
 }
 
 func storedForm(value string) string {
-	stored := domain.QueueSource{Kind: "playlist", PlaylistId: value}.String()
+	stored := domain.QueueSource{Kind: "playlist", PlaylistId: domain.PlaylistID(value)}.String()
 	return strings.TrimSuffix(strings.TrimPrefix(stored, "playlist:"), ":")
 }
 

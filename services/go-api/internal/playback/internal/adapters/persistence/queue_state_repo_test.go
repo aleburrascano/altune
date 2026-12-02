@@ -249,8 +249,8 @@ func TestUpsert_RejectsInvariantViolatingLiteral(t *testing.T) {
 
 	invalid := &domain.QueueState{
 		UserId:       testUser(),
-		TrackIds:     []string{"only-track"},
-		NaturalOrder: []string{"only-track"},
+		TrackIds:     []domain.TrackID{"only-track"},
+		NaturalOrder: []domain.TrackID{"only-track"},
 		CurrentIdx:   7,
 		RepeatMode:   domain.RepeatOff,
 		UpdatedAt:    time.Now().UTC(),
@@ -521,7 +521,7 @@ func TestDeleteForUser_ErasesStoredState(t *testing.T) {
 
 	state, err := domain.NewQueueState(domain.QueueStateInput{
 		UserId:     user,
-		TrackIds:   []string{trk("a"), trk("b")},
+		TrackIds:   []domain.TrackID{trk("a"), trk("b")},
 		CurrentIdx: 1,
 		RepeatMode: domain.RepeatOff,
 		SourceId:   "search:mac demarco",
@@ -891,7 +891,7 @@ func TestUpsert_FailureLogNamesTheUserNotTheQueue(t *testing.T) {
 	const privateTrackId = "3b9c77e4-5d1a-4f0e-9c2b-7a6e1f4d8c30"
 	state, err := domain.NewQueueState(domain.QueueStateInput{
 		UserId:     testUser(),
-		TrackIds:   []string{trk("a"), privateTrackId},
+		TrackIds:   []domain.TrackID{trk("a"), privateTrackId},
 		CurrentIdx: 1,
 		RepeatMode: domain.RepeatOff,
 		SourceId:   privateSourceId,

@@ -6,11 +6,20 @@ import (
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+func joinIDs(trackIds []domain.TrackID) string {
+	parts := make([]string, len(trackIds))
+	for i, id := range trackIds {
+		parts[i] = string(id)
+	}
+	return strings.Join(parts, ",")
+}
 
 const (
 	maxQueueLength      = 10000

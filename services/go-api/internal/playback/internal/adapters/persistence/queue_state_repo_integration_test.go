@@ -91,8 +91,8 @@ func dropQueueStateOnCleanup(t *testing.T, pool *pgxpool.Pool, userId sharedids.
 func stateAt(userId sharedids.UserId, positionMs int64, at time.Time) *domain.QueueState {
 	return &domain.QueueState{
 		UserId:       userId,
-		TrackIds:     []string{},
-		NaturalOrder: []string{},
+		TrackIds:     []domain.TrackID{},
+		NaturalOrder: []domain.TrackID{},
 		PositionMs:   positionMs,
 		RepeatMode:   domain.RepeatOff,
 		UpdatedAt:    at,
@@ -427,8 +427,8 @@ func TestUpdatePosition_DelayedPastAnErasureDoesNotRecreateTheRow(t *testing.T) 
 	dropQueueStateOnCleanup(t, wide, userId)
 
 	seeded := stateAt(userId, 60000, time.Now())
-	seeded.TrackIds = []string{trk("track-a")}
-	seeded.NaturalOrder = []string{trk("track-a")}
+	seeded.TrackIds = []domain.TrackID{trk("track-a")}
+	seeded.NaturalOrder = []domain.TrackID{trk("track-a")}
 	if err := persistence.NewPostgresQueueStateRepository(wide, silentQueueStateMetrics{}, time.Now).Upsert(ctx, seeded); err != nil {
 		t.Fatalf("Upsert(the queue the user then erases): %v", err)
 	}
@@ -478,13 +478,13 @@ func TestDeleteForUser_ErasedRowEqualsEmptyQueueState(t *testing.T) {
 
 	populated := &domain.QueueState{
 		UserId:       userId,
-		TrackIds:     []string{"a", "b", "c"},
+		TrackIds:     []domain.TrackID{"a", "b", "c"},
 		CurrentIdx:   1,
 		PositionMs:   42000,
 		Shuffled:     true,
 		RepeatMode:   domain.RepeatAll,
 		SourceId:     "playlist-1",
-		NaturalOrder: []string{"c", "a", "b"},
+		NaturalOrder: []domain.TrackID{"c", "a", "b"},
 		UpdatedAt:    time.Now().UTC(),
 	}
 	if err := repo.Upsert(ctx, populated); err != nil {
@@ -541,7 +541,7 @@ func storedQueueChunks(t *testing.T, ctx context.Context, tx pgx.Tx, repo *persi
 	return stored
 }
 
-func maxLengthQueue(t *testing.T, userId sharedids.UserId, trackIds []string, positionMs int64) *domain.QueueState {
+func maxLengthQueue(t *testing.T, userId sharedids.UserId, trackIds []domain.TrackID, positionMs int64) *domain.QueueState {
 	t.Helper()
 	state, err := domain.NewQueueState(domain.QueueStateInput{
 		UserId:       userId,
@@ -558,14 +558,14 @@ func maxLengthQueue(t *testing.T, userId sharedids.UserId, trackIds []string, po
 	return state
 }
 
-func trk(name string) string {
-	return uuid.NewSHA1(uuid.NameSpaceOID, []byte(name)).String()
+func trk(name string) domain.TrackID {
+	return domain.TrackID(uuid.NewSHA1(uuid.NameSpaceOID, []byte(name)).String())
 }
 
-func uuidTrackIds(n int) []string {
-	ids := make([]string, n)
+func uuidTrackIds(n int) []domain.TrackID {
+	ids := make([]domain.TrackID, n)
 	for i := range ids {
-		ids[i] = uuid.NewString()
+		ids[i] = domain.TrackID(uuid.NewString())
 	}
 	return ids
 }
@@ -634,7 +634,7 @@ func TestUpsert_ChangedTrackListIsStillWritten(t *testing.T) {
 func positionAt(t *testing.T, userId sharedids.UserId, idx int, trackId string, positionMs int64, handledAgo time.Duration) *domain.QueuePosition {
 	t.Helper()
 	p, err := newQueuePosition(domain.QueuePosition{
-		UserId: userId, CurrentIdx: idx, CurrentTrackId: trackId, PositionMs: positionMs,
+		UserId: userId, CurrentIdx: idx, CurrentTrackId: domain.TrackID(trackId), PositionMs: positionMs,
 	})
 	if err != nil {
 		t.Fatalf("NewQueuePosition: %v", err)
@@ -653,7 +653,7 @@ func TestUpdatePosition_WritesOnlyThePosition(t *testing.T) {
 	stored := storedQueueChunks(t, ctx, tx, repo, maxLengthQueue(t, userId, trackIds, 1000))
 
 	before := trackListChunkWrites(t, ctx, tx)
-	if err := repo.UpdatePosition(ctx, positionAt(t, userId, 9999, trackIds[9999], 16000, 0)); err != nil {
+	if err := repo.UpdatePosition(ctx, positionAt(t, userId, 9999, string(trackIds[9999]), 16000, 0)); err != nil {
 		t.Fatalf("UpdatePosition: %v", err)
 	}
 	rewritten := trackListChunkWrites(t, ctx, tx) - before
@@ -682,12 +682,12 @@ func TestUpdatePosition_NeverOverwritesANewerFullQueue(t *testing.T) {
 	ctx := context.Background()
 	userId := sharedids.NewUserId(uuid.New())
 	cleanupUser(t, pool, userId)
-	ids := []string{trk("a"), trk("b"), trk("c"), trk("d"), trk("e"), trk("f")}
+	ids := []domain.TrackID{trk("a"), trk("b"), trk("c"), trk("d"), trk("e"), trk("f")}
 
 	if err := repo.Upsert(ctx, maxLengthQueue(t, userId, ids, 65000)); err != nil {
 		t.Fatalf("Upsert(newer full save): %v", err)
 	}
-	err := repo.UpdatePosition(ctx, positionAt(t, userId, 1, trk("b"), 1, 5*time.Second))
+	err := repo.UpdatePosition(ctx, positionAt(t, userId, 1, string(trk("b")), 1, 5*time.Second))
 	if !errors.Is(err, domain.ErrStaleQueueWrite) {
 		t.Fatalf("UpdatePosition(handled before the stored save) = %v, want ErrStaleQueueWrite", err)
 	}
@@ -708,7 +708,7 @@ func TestUpdatePosition_OrdersAgainstFullSavesBothWays(t *testing.T) {
 	ctx := context.Background()
 	userId := sharedids.NewUserId(uuid.New())
 	cleanupUser(t, pool, userId)
-	ids := []string{trk("a"), trk("b"), trk("c"), trk("d"), trk("e"), trk("f")}
+	ids := []domain.TrackID{trk("a"), trk("b"), trk("c"), trk("d"), trk("e"), trk("f")}
 
 	if err := repo.Upsert(ctx, stateAt(userId, 0, time.Now().Add(-10*time.Second))); err != nil {
 		t.Fatalf("Upsert(seed): %v", err)
@@ -718,7 +718,7 @@ func TestUpdatePosition_OrdersAgainstFullSavesBothWays(t *testing.T) {
 	if err := repo.Upsert(ctx, maxLengthQueue(t, userId, ids, 2000)); err != nil {
 		t.Fatalf("Upsert(full): %v", err)
 	}
-	if err := repo.UpdatePosition(ctx, positionAt(t, userId, 5, trk("f"), 30000, 0)); err != nil {
+	if err := repo.UpdatePosition(ctx, positionAt(t, userId, 5, string(trk("f")), 30000, 0)); err != nil {
 		t.Fatalf("UpdatePosition: %v", err)
 	}
 	if err := repo.Upsert(ctx, delayedFull); !errors.Is(err, domain.ErrStaleQueueWrite) {
@@ -739,19 +739,19 @@ func TestUpdatePosition_DoesNotLandOnADifferentQueue(t *testing.T) {
 	userId := sharedids.NewUserId(uuid.New())
 	cleanupUser(t, pool, userId)
 
-	if err := repo.UpdatePosition(ctx, positionAt(t, userId, 0, trk("a"), 1, 0)); !errors.Is(err, domain.ErrQueuePositionMismatch) {
+	if err := repo.UpdatePosition(ctx, positionAt(t, userId, 0, string(trk("a")), 1, 0)); !errors.Is(err, domain.ErrQueuePositionMismatch) {
 		t.Fatalf("UpdatePosition with nothing stored = %v, want ErrQueuePositionMismatch", err)
 	}
 	if got, err := repo.GetForUser(ctx, userId); !errors.Is(err, domain.ErrQueueStateNotFound) || got != nil {
 		t.Fatalf("a position-only save created a row: state=%+v err=%v", got, err)
 	}
 
-	if err := repo.Upsert(ctx, maxLengthQueue(t, userId, []string{trk("x"), trk("y"), trk("z"), trk("w"), trk("v"), trk("u")}, 4000)); err != nil {
+	if err := repo.Upsert(ctx, maxLengthQueue(t, userId, []domain.TrackID{trk("x"), trk("y"), trk("z"), trk("w"), trk("v"), trk("u")}, 4000)); err != nil {
 		t.Fatalf("Upsert(replacement queue): %v", err)
 	}
 	for name, p := range map[string]*domain.QueuePosition{
-		"different track at the index": positionAt(t, userId, 1, trk("b"), 99000, 0),
-		"index past the stored queue":  positionAt(t, userId, 6, trk("u"), 99000, 0),
+		"different track at the index": positionAt(t, userId, 1, string(trk("b")), 99000, 0),
+		"index past the stored queue":  positionAt(t, userId, 6, string(trk("u")), 99000, 0),
 	} {
 		if err := repo.UpdatePosition(ctx, p); !errors.Is(err, domain.ErrQueuePositionMismatch) {
 			t.Fatalf("%s: UpdatePosition = %v, want ErrQueuePositionMismatch", name, err)
@@ -803,11 +803,11 @@ func TestUpdatePosition_QueueReplacedDuringItsLockWaitTellsTheClientToResync(t *
 	userId := sharedids.NewUserId(uuid.New())
 	cleanupUser(t, pool, userId)
 
-	if err := repo.Upsert(ctx, maxLengthQueue(t, userId, []string{trk("a"), trk("b"), trk("c"), trk("d"), trk("e"), trk("f")}, 1000)); err != nil {
+	if err := repo.Upsert(ctx, maxLengthQueue(t, userId, []domain.TrackID{trk("a"), trk("b"), trk("c"), trk("d"), trk("e"), trk("f")}, 1000)); err != nil {
 		t.Fatalf("Upsert(the queue the position is measured against): %v", err)
 	}
-	commitReplacement := uncommittedFullSave(t, ctx, pool, maxLengthQueue(t, userId, []string{trk("x"), trk("y"), trk("z"), trk("w"), trk("v"), trk("u")}, 4000))
-	measuredOnTheOldQueue := positionAt(t, userId, 1, trk("b"), 99000, 0)
+	commitReplacement := uncommittedFullSave(t, ctx, pool, maxLengthQueue(t, userId, []domain.TrackID{trk("x"), trk("y"), trk("z"), trk("w"), trk("v"), trk("u")}, 4000))
+	measuredOnTheOldQueue := positionAt(t, userId, 1, string(trk("b")), 99000, 0)
 
 	raced := make(chan error, 1)
 	go func() { raced <- repo.UpdatePosition(ctx, measuredOnTheOldQueue) }()
@@ -830,13 +830,13 @@ func TestUpdatePosition_AppliesOverAFullSaveItWaitedOut(t *testing.T) {
 	ctx := context.Background()
 	userId := sharedids.NewUserId(uuid.New())
 	cleanupUser(t, pool, userId)
-	ids := []string{trk("a"), trk("b"), trk("c"), trk("d"), trk("e"), trk("f")}
+	ids := []domain.TrackID{trk("a"), trk("b"), trk("c"), trk("d"), trk("e"), trk("f")}
 
 	if err := repo.Upsert(ctx, maxLengthQueue(t, userId, ids, 1000)); err != nil {
 		t.Fatalf("Upsert(seed): %v", err)
 	}
 	commitSameQueue := uncommittedFullSave(t, ctx, pool, maxLengthQueue(t, userId, ids, 4000))
-	position := positionAt(t, userId, 1, trk("b"), 99000, 0)
+	position := positionAt(t, userId, 1, string(trk("b")), 99000, 0)
 
 	raced := make(chan error, 1)
 	go func() { raced <- repo.UpdatePosition(ctx, position) }()
@@ -863,13 +863,13 @@ func TestUpdatePosition_HandledBeforeTheFullSaveItWaitedOutStaysStale(t *testing
 	ctx := context.Background()
 	userId := sharedids.NewUserId(uuid.New())
 	cleanupUser(t, pool, userId)
-	ids := []string{trk("a"), trk("b"), trk("c"), trk("d"), trk("e"), trk("f")}
+	ids := []domain.TrackID{trk("a"), trk("b"), trk("c"), trk("d"), trk("e"), trk("f")}
 
 	if err := repo.Upsert(ctx, maxLengthQueue(t, userId, ids, 1000)); err != nil {
 		t.Fatalf("Upsert(seed): %v", err)
 	}
 	commitNewerFull := uncommittedFullSave(t, ctx, pool, maxLengthQueue(t, userId, ids, 4000))
-	olderPosition := positionAt(t, userId, 1, trk("b"), 99000, handledBeforeTheFullSave)
+	olderPosition := positionAt(t, userId, 1, string(trk("b")), 99000, handledBeforeTheFullSave)
 
 	raced := make(chan error, 1)
 	go func() { raced <- repo.UpdatePosition(ctx, olderPosition) }()
@@ -984,7 +984,11 @@ func TestUpdatePosition_MatchesALegacyNonCanonicalStoredId(t *testing.T) {
 	if err != nil || got == nil {
 		t.Fatalf("GetForUser: state=%v err=%v", got, err)
 	}
-	if !reflect.DeepEqual(got.TrackIds, legacy) || got.CurrentIdx != 3 {
+	legacyTracks := make([]domain.TrackID, len(legacy))
+	for i, id := range legacy {
+		legacyTracks[i] = domain.TrackID(id)
+	}
+	if !reflect.DeepEqual(got.TrackIds, legacyTracks) || got.CurrentIdx != 3 {
 		t.Fatalf("legacy row read back as tracks=%q idx=%d, want it untouched at idx 3", got.TrackIds, got.CurrentIdx)
 	}
 }
