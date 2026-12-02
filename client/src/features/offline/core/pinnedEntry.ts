@@ -1,4 +1,5 @@
 import { isSafeId, parseTrackId, type TrackId } from '@shared/catalog';
+import { unhandled } from '@shared/failure';
 
 export type PinnedEntry =
   | { trackId: TrackId; status: 'ready'; uri: string; version?: string }
@@ -54,10 +55,6 @@ const PINNED_STATUSES: Record<PinnedStatus, true> = {
 
 function isPinnedStatus(value: unknown): value is PinnedStatus {
   return typeof value === 'string' && PINNED_STATUSES[value as PinnedStatus] === true;
-}
-
-function unhandled(status: never): never {
-  throw new Error(`unhandled pinned status ${String(status)}`);
 }
 
 function entryOfStatus(

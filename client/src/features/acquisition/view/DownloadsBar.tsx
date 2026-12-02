@@ -6,6 +6,7 @@ import { ChevronUp } from 'lucide-react-native';
 
 import type { DownloadEntry } from '@features/acquisition/core/downloadStore';
 import { deriveBarDisplay } from '@features/acquisition/core/barDisplay';
+import { usePulseLoop } from '@features/acquisition/view/usePulseLoop';
 import { ACQUISITION_PHASES, phaseLabel } from '@features/acquisition/core/stagePhase';
 import {
   Text,
@@ -32,15 +33,8 @@ export function DownloadsBar({ items, onPress }: DownloadsBarProps): ReactElemen
   const [pulse] = useState(() => new Animated.Value(0.5));
   useEffect(() => {
     Animated.timing(enter, { toValue: 1, duration: 240, useNativeDriver: true }).start();
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 720, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0.45, duration: 720, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [enter, pulse]);
+  }, [enter]);
+  usePulseLoop(pulse);
 
   const { phase, activeIndex, heading } = deriveBarDisplay(items);
 

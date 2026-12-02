@@ -4,6 +4,7 @@ import {
   failureKindOf,
   kindOfStatus,
   type FailureKind,
+  unhandled,
 } from '@shared/failure';
 import type { PlaybackErrorKind } from '@shared/catalog';
 import { warn } from '@shared/log';
@@ -28,10 +29,6 @@ function playbackKindOfFailure(kind: FailureKind): PlaybackErrorKind {
     default:
       return unhandled(kind);
   }
-}
-
-function unhandled(kind: never): never {
-  throw new Error(`unhandled failure kind ${String(kind)}`);
 }
 
 export class QueueRejectedError extends Error {

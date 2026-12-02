@@ -1,5 +1,6 @@
 import type { TrackId } from '@shared/catalog';
 import type { AcquisitionFailure } from '@features/acquisition/core/errors';
+import { unhandled } from '@shared/failure';
 import { enqueueCritical } from '@shared/telemetry';
 import type { EventPayload } from '@shared/telemetry';
 
@@ -49,10 +50,6 @@ function failedPayload(status?: number, correlationId?: string): EventPayload {
     ...(status === undefined ? {} : { status }),
     ...(correlationId === undefined ? {} : { correlation_id: correlationId }),
   };
-}
-
-function unhandled(outcome: never): never {
-  throw new Error(`unhandled retry outcome: ${JSON.stringify(outcome)}`);
 }
 
 function outcomePayload(outcome: RetryRequestOutcome): EventPayload {

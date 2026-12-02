@@ -18,6 +18,7 @@ export {
 } from '@shared/failure/core/errors';
 export { failureKindOf, kindOfCode, kindOfStatus } from '@shared/failure/core/failureKind';
 export type { FailureKind } from '@shared/failure/core/failureKind';
+export { unhandled } from '@shared/failure/core/unhandled';
 export { fail, ok } from '@shared/failure/core/result';
 export type { Result } from '@shared/failure/core/result';
 export type { ApiErrorExtras } from '@shared/failure/core/errors';

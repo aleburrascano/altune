@@ -1,4 +1,5 @@
 import { isPending, isReady, type AcquisitionStatus } from '@shared/catalog';
+import { unhandled } from '@shared/failure';
 
 export type LifecyclePhase = 'finding' | 'downloading' | 'finishing' | 'done' | 'failed';
 
@@ -68,8 +69,4 @@ export function nextLifecycle(state: LifecycleState, event: LifecycleEvent): Lif
     default:
       return unhandled(event);
   }
-}
-
-function unhandled(event: never): never {
-  throw new Error(`unhandled lifecycle event: ${JSON.stringify(event)}`);
 }

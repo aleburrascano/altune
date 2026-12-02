@@ -1,4 +1,4 @@
-import type { ErrorCopy } from '@shared/failure';
+import { type ErrorCopy, unhandled } from '@shared/failure';
 import {
   type CatalogSourceRef,
   type CreateTrackRequest,
@@ -146,10 +146,6 @@ export type SaveFailure = {
 export type SaveControlState = 'add' | 'saving' | 'ready' | 'failed' | 'rejected';
 
 export type SaveState = SaveControlState | 'disabled';
-
-function unhandled(state: never): never {
-  throw new Error(`unhandled save control state ${String(state)}`);
-}
 
 export function saveControlInteractive(state: SaveState): boolean {
   return state === 'add' || state === 'failed';
