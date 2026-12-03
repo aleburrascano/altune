@@ -42,7 +42,6 @@ if [ $stage = push ] && [ "${PRECHECK_NO_CACHE:-}" != 1 ] && [ -z "$(git status 
       golangci-lint --version 2>/dev/null
       node --version 2>/dev/null
       jq --version 2>/dev/null
-      shellcheck --version 2>/dev/null
       date -u +%Y-%m-%d
       echo "integration=${INTEGRATION:-} client_mutate_elsewhere=${CLIENT_MUTATE_RUNS_ELSEWHERE:-} full=$full fast=$fast"
     } | sha256sum | cut -d' ' -f1
@@ -532,8 +531,16 @@ elif [ ${#script_tests[@]} -gt 0 ]; then
   ci_test_check "repo script self-tests" . bash -c "$run_each_listed_test" _ "${script_tests[@]}"
 fi
 
-if touches '\.sh$|^scripts/duckdns$|^\.husky/' && need shellcheck "shellcheck"; then
-  check "shellcheck on every tracked shell script" . bash "$root/scripts/ci/shellcheck.sh"
+if touches '\.sh$|^scripts/duckdns$|^\.husky/'; then
+  current_step="shellcheck on every tracked shell script"
+  bash "$root/scripts/ci/shellcheck.sh" >"$log" 2>&1
+  last_rc=$?
+  case $last_rc in
+    0) echo "ok    shellcheck on every tracked shell script" ;;
+    3) echo "SKIP  shellcheck: could not run"; tail -n 5 "$log" | sed 's/^/      /'; missing=1 ;;
+    *) echo "FAIL  shellcheck on every tracked shell script"; tail -n 40 "$log" | sed 's/^/      /'; record_fail "shellcheck on every tracked shell script" "$last_rc" "$(cat "$log")"; failed=1 ;;
+  esac
+  current_step="between steps, after shellcheck"
 fi
 
 if touches '^services/go-api/(deploy|migrations)/' && need docker "go-api deploy self-tests"; then
