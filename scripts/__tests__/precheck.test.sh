@@ -1686,6 +1686,42 @@ forbid_log "react-doctor"
 forbid_out "mobile react-doctor"
 PRECHECK_ARGS=(--full)
 
+CASE="--fast runs react-doctor when a commit only deletes a client file, since removing an importer can fail the unused-file rule"
+new_repo
+add_mobile_stubs
+add_npm_stub
+(
+    cd "$WORK/repo" || exit 1
+    mkdir -p client/src
+    printf 'export const x = 1;\n' >client/src/x.ts
+    git add -A
+    git commit -qm "client file"
+    git update-ref refs/remotes/gitea/main HEAD
+    git rm -q client/src/x.ts
+    git commit -qm "delete client file"
+)
+PRECHECK_ARGS=(--fast)
+run_script_with_stubs
+expect_log "npm run --silent react-doctor"
+expect_out "ok    mobile react-doctor"
+PRECHECK_ARGS=(--full)
+
+CASE="--fast runs react-doctor when only a client config file changed, as CI does for any client change"
+new_repo
+add_mobile_stubs
+add_npm_stub
+(
+    cd "$WORK/repo" || exit 1
+    printf '{}\n' >client/tsconfig.json
+    git add -A
+    git commit -qm "client config"
+)
+PRECHECK_ARGS=(--fast)
+run_script_with_stubs
+expect_log "npm run --silent react-doctor"
+expect_out "ok    mobile react-doctor"
+PRECHECK_ARGS=(--full)
+
 CASE="--fast and --lint are different stages and the script says so"
 run_script --fast --lint
 expect_rc 2

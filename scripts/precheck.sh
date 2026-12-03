@@ -592,7 +592,7 @@ if touches '^client/'; then
     elif [ -n "$src" ] && need jq "mobile mutation"; then
       test_check "mobile mutation (changed lines)" . "${heavy[@]}" bash scripts/ci/client-mutate.sh "$base"
     fi
-    { [ -n "$linted" ] || touches '^client/package(-lock)?\.json$'; } && test_check "mobile react-doctor" $m "${heavy[@]}" npm run --silent react-doctor
+    test_check "mobile react-doctor" $m "${heavy[@]}" npm run --silent react-doctor
   elif [ -n "$(command -v npx)" ]; then
     echo "SKIP  mobile: no node_modules here or in $main_tree"; missing=1
   fi
