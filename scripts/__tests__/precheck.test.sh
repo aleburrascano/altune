@@ -44,6 +44,7 @@ new_repo() {
     printf '#!/usr/bin/env bash\nprintf "vuln-scan %%s\\n" "\x24*" >>"%s/tools.log"\nexit "\x24{VULN_SCAN_STUB_RC:-0}"\n' "$WORK" >"$WORK/repo/scripts/ci/vuln-scan.sh"
     printf '#!/usr/bin/env bash\nexit 0\n' >"$WORK/repo/scripts/ci/noop-reachable.sh"
     printf '#!/usr/bin/env bash\nexit 0\n' >"$WORK/repo/scripts/capability-probes.sh"
+    printf '#!/usr/bin/env bash\nexit 0\n' >"$WORK/repo/scripts/pipefail-grep-q.sh"
     printf '#!/usr/bin/env bash\nexit 0\n' >"$WORK/repo/scripts/ci/shellcheck.sh"
     mkdir -p "$WORK/repo/services/go-api/cmd/collabcheck"
     printf 'package main\n\nfunc main() {}\n' >"$WORK/repo/services/go-api/cmd/collabcheck/main.go"
@@ -612,6 +613,70 @@ add_plain_file
 run_script
 expect_rc 0
 if grep -qF "shellcheck on every tracked shell script" "$WORK/out.log"; then fail "the shellcheck check ran for a change with no shell script"; fi
+
+pinned_shellcheck_repo() {
+    new_repo
+    (
+        cd "$WORK/repo" || exit 1
+        cp "$HERE/ci/shellcheck.sh" "$HERE/ci/shellcheck.pin" scripts/ci/
+        printf 'exit 0\n' >scripts/worktree-deps.sh
+        git add -A
+        git commit -qm "use the pinned shellcheck script"
+        git update-ref refs/remotes/gitea/main HEAD
+        printf '#!/usr/bin/env bash\nexit 0\n' >scripts/new-tool.sh
+        git add -A
+        git commit -qm "add a shell script"
+    )
+}
+
+pinned_shellcheck_binary() {
+    mkdir -p "$WORK/cache/0.11.0"
+    cat >"$WORK/cache/0.11.0/shellcheck" <<STUB
+#!/usr/bin/env bash
+[ "\$1" = --version ] && { echo "version: 0.11.0"; exit 0; }
+echo "pinned shellcheck \$*" >>"$WORK/tools.log"
+exit 0
+STUB
+    chmod +x "$WORK/cache/0.11.0/shellcheck"
+}
+
+path_without_shellcheck() {
+    local dir f name
+    mkdir -p "$WORK/path"
+    while IFS= read -r dir; do
+        for f in "$dir"/*; do
+            name=${f##*/}
+            [ -x "$f" ] && [ "$name" != shellcheck ] && [ ! -e "$WORK/path/$name" ] && ln -s "$f" "$WORK/path/$name"
+        done
+    done < <(tr ':' '\n' <<<"$PATH")
+    printf '%s\n' "$WORK/path"
+}
+
+CASE="a changed shell script runs the pinned shellcheck when no shellcheck is on PATH"
+pinned_shellcheck_repo
+pinned_shellcheck_binary
+SHELLCHECK_CACHE="$WORK/cache" PATH="$(path_without_shellcheck)" run_script
+expect_rc 0
+expect_out "ok    shellcheck on every tracked shell script"
+pinned_calls=$(grep -F "pinned shellcheck " "$WORK/tools.log")
+grep -qF "scripts/new-tool.sh" <<<"$pinned_calls" || fail "the pinned shellcheck did not check the changed script"
+
+CASE="a shellcheck of another version on PATH is not used for the check"
+pinned_shellcheck_repo
+pinned_shellcheck_binary
+mkdir -p "$WORK/bin"
+printf '#!/usr/bin/env bash\necho "version: 0.9.0"\nexit 1\n' >"$WORK/bin/shellcheck"
+chmod +x "$WORK/bin/shellcheck"
+SHELLCHECK_CACHE="$WORK/cache" PATH="$WORK/bin:$PATH" run_script
+expect_rc 0
+expect_out "ok    shellcheck on every tracked shell script"
+
+CASE="a missing pinned shellcheck fails with exit 3 and names the install command"
+pinned_shellcheck_repo
+SHELLCHECK_CACHE="$WORK/cache" PATH="$(path_without_shellcheck)" run_script
+expect_rc 3
+expect_out "could not run"
+expect_out "bash scripts/ci/shellcheck-install.sh"
 
 CASE="a change to a repo script runs its self-test"
 new_repo
@@ -2053,19 +2118,6 @@ CASE="a different CLIENT_MUTATE_RUNS_ELSEWHERE value is not served from the cach
 cached_green_repo
 CLIENT_MUTATE_RUNS_ELSEWHERE=1 run_with_tools
 expect_not_cached "CLIENT_MUTATE_RUNS_ELSEWHERE changes which checks run"
-
-CASE="a different tool version is not served from the cache"
-new_repo
-printf '.cache/\n' >"$WORK/repo/.gitignore"
-commit_as_base
-add_plain_file
-mkdir -p "$WORK/bin"
-printf '#!/bin/sh\necho "ShellCheck version: one"\n' >"$WORK/bin/shellcheck"
-chmod +x "$WORK/bin/shellcheck"
-run_with_tools
-printf '#!/bin/sh\necho "ShellCheck version: two"\n' >"$WORK/bin/shellcheck"
-run_with_tools
-expect_not_cached "a tool version change must rerun the checks"
 
 if [ "$FAILURES" -gt 0 ]; then
     printf '\n%s check(s) failed\n' "$FAILURES"
