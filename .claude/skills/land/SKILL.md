@@ -24,7 +24,7 @@ Run the checks for what the branch changed, each through the machine's `heavy.sh
 - Go, in `services/go-api/`: `go test` (with `INTEGRATION=1` when a package touches the database) and `golangci-lint run` on the changed packages, plus `go test -run TestWire_OpenAPISpec ./internal/app/` when a handler or DTO changed.
 - Client: `npx tsc --noEmit` and `npx jest --findRelatedTests <changed files>` in `client/`. The full suite runs once, in CI.
 
-When a test fails, rerun only that test while you fix it (`go test -run '^TestName$' ./path/`, `npx jest path/to/file.test.ts`), then run the step's whole set once more.
+Run `go test` with no `-count` or `-shuffle`: either flag turns off Go's test cache, so every package reruns, while a cached package returns at once (`./internal/shared/...`: 16 s cold, 0.4 s cached). CI runs the whole suite uncached and shuffled. When a test fails, rerun only that test while you fix it (`go test -run '^TestName$' ./path/`, `npx jest path/to/file.test.ts`), then run the step's whole set once more.
 
 Done when: every command above exits 0 on the rebased `HEAD`.
 
