@@ -3,25 +3,118 @@ package memory
 import (
 	"altune/go-api/internal/library/internal/domain"
 	sharedids "altune/go-api/internal/shared/ids"
+	"cmp"
 	"context"
+	"slices"
 	"strings"
+	"time"
 )
 
-func (r *TrackRepo) ListFilteredForUser(ctx context.Context, userId sharedids.UserId, query domain.LibraryQuery) ([]*domain.Track, int, error) {
-	tracks, total, err := r.ListForUser(ctx, userId, query.Limit, query.Offset)
-	if err != nil || query.Search == "" {
-		return tracks, total, err
+func (r *TrackRepo) ListFilteredForUser(_ context.Context, userId sharedids.UserId, query domain.LibraryQuery) ([]*domain.Track, int, error) {
+	if r.ErrOnList != nil {
+		return nil, 0, r.ErrOnList
 	}
 	needle := strings.ToLower(query.Search)
-	var matched []*domain.Track
-	for _, t := range tracks {
-		if strings.Contains(strings.ToLower(t.Title()), needle) ||
-			strings.Contains(strings.ToLower(t.Artist()), needle) ||
-			strings.Contains(strings.ToLower(t.Album()), needle) {
-			matched = append(matched, t)
+	matched := r.userTracks(userId, func(t *domain.Track) bool {
+		return containsFold(t.Title(), needle) || containsFold(t.Artist(), needle) || containsFold(t.Album(), needle)
+	})
+	slices.SortFunc(matched, trackOrder(query.Sort))
+	start := min(query.Offset, len(matched))
+	end := max(start, min(start+query.Limit, len(matched)))
+	return matched[start:end], len(matched), nil
+}
+
+func (r *TrackRepo) userTracks(userId sharedids.UserId, keep func(*domain.Track) bool) []*domain.Track {
+	var out []*domain.Track
+	for _, t := range r.Tracks {
+		if t.UserId() == userId && keep(t) {
+			out = append(out, t)
 		}
 	}
-	return matched, len(matched), nil
+	return out
+}
+
+func containsFold(text, loweredNeedle string) bool {
+	return strings.Contains(strings.ToLower(text), loweredNeedle)
+}
+
+func trackOrder(sort domain.LibrarySort) func(a, b *domain.Track) int {
+	return func(a, b *domain.Track) int {
+		var primary int
+		switch sort {
+		case domain.SortAlphabetical:
+			primary = cmp.Compare(strings.ToLower(a.Title()), strings.ToLower(b.Title()))
+		case domain.SortYear:
+			primary = yearsDescendingUnknownLast(a.Year(), b.Year())
+		case domain.SortRecent:
+			primary = b.AddedAt().Compare(a.AddedAt())
+		}
+		return cmp.Or(primary, cmp.Compare(b.ID().String(), a.ID().String()))
+	}
+}
+
+func yearsDescendingUnknownLast(a, b *int) int {
+	switch {
+	case a == nil && b == nil:
+		return 0
+	case a == nil:
+		return 1
+	case b == nil:
+		return -1
+	}
+	return cmp.Compare(*b, *a)
+}
+
+type lensGroup struct {
+	key       string
+	album     string
+	artist    string
+	count     int
+	latest    time.Time
+	artwork   *string
+	artworkAt time.Time
+	year      *int
+	yearAt    time.Time
+}
+
+func (g *lensGroup) add(t *domain.Track, album, artist string) {
+	g.album = min(g.album, album)
+	g.artist = min(g.artist, artist)
+	g.count++
+	if t.AddedAt().After(g.latest) {
+		g.latest = t.AddedAt()
+	}
+	if t.ArtworkURL() != nil && (g.artwork == nil || t.AddedAt().After(g.artworkAt)) {
+		g.artwork, g.artworkAt = t.ArtworkURL(), t.AddedAt()
+	}
+	if t.Year() != nil && (g.year == nil || t.AddedAt().After(g.yearAt)) {
+		g.year, g.yearAt = t.Year(), t.AddedAt()
+	}
+}
+
+func groupTracks(tracks []*domain.Track, identify func(*domain.Track) (key, album, artist string)) []*lensGroup {
+	byKey := map[string]*lensGroup{}
+	var groups []*lensGroup
+	for _, t := range tracks {
+		key, album, artist := identify(t)
+		g, ok := byKey[key]
+		if !ok {
+			g = &lensGroup{key: key, album: album, artist: artist}
+			byKey[key] = g
+			groups = append(groups, g)
+		}
+		g.add(t, album, artist)
+	}
+	return groups
+}
+
+func pageGroups[G any](groups []G, query domain.LibraryQuery) []G {
+	start := min(max(query.Offset, 0), len(groups))
+	groups = groups[start:]
+	if query.Limit > 0 && query.Limit < len(groups) {
+		groups = groups[:query.Limit]
+	}
+	return groups
 }
 
 func (r *TrackRepo) ListAlbumsForUser(_ context.Context, userId sharedids.UserId, query domain.LibraryQuery) ([]domain.AlbumGroup, error) {
@@ -29,29 +122,38 @@ func (r *TrackRepo) ListAlbumsForUser(_ context.Context, userId sharedids.UserId
 	if r.ErrOnList != nil {
 		return nil, r.ErrOnList
 	}
-	byKey := map[string]*domain.AlbumGroup{}
-	var order []string
-	for _, t := range r.Tracks {
-		if t.UserId() != userId || t.Album() == "" {
-			continue
-		}
+	needle := strings.ToLower(query.Search)
+	tracks := r.userTracks(userId, func(t *domain.Track) bool {
+		return t.Album() != "" &&
+			(containsFold(t.Album(), needle) || containsFold(t.Artist(), needle) || containsFold(albumArtistOrNil(t), needle))
+	})
+	groups := groupTracks(tracks, func(t *domain.Track) (string, string, string) {
 		artist := albumArtist(t)
-		key := strings.ToLower(t.Album()) + "|||" + strings.ToLower(artist)
-		if g, ok := byKey[key]; ok {
-			g.TrackCount++
-			continue
-		}
-		byKey[key] = newAlbumGroup(key, artist, t)
-		order = append(order, key)
+		return strings.ToLower(t.Album()) + "|||" + strings.ToLower(artist), t.Album(), artist
+	})
+	slices.SortFunc(groups, albumGroupOrder(query.Sort))
+	out := make([]domain.AlbumGroup, 0, len(groups))
+	for _, g := range pageGroups(groups, query) {
+		out = append(out, domain.AlbumGroup{
+			Key: g.key, Album: g.album, Artist: g.artist, ArtworkURL: g.artwork, Year: g.year,
+			TrackCount: g.count, MostRecentAddedAt: g.latest,
+		})
 	}
-	return inOrder(byKey, order), nil
+	return out, nil
 }
 
-func newAlbumGroup(key, artist string, t *domain.Track) *domain.AlbumGroup {
-	return &domain.AlbumGroup{
-		Key: key, Album: t.Album(), Artist: artist,
-		ArtworkURL: t.ArtworkURL(), Year: t.Year(),
-		TrackCount: 1, MostRecentAddedAt: t.AddedAt(),
+func albumGroupOrder(sort domain.LibrarySort) func(a, b *lensGroup) int {
+	return func(a, b *lensGroup) int {
+		var primary int
+		switch sort {
+		case domain.SortAlphabetical:
+			primary = cmp.Compare(a.album, b.album)
+		case domain.SortYear:
+			primary = yearsDescendingUnknownLast(a.year, b.year)
+		case domain.SortRecent:
+			primary = b.latest.Compare(a.latest)
+		}
+		return cmp.Or(primary, cmp.Compare(a.key, b.key))
 	}
 }
 
@@ -62,41 +164,41 @@ func albumArtist(t *domain.Track) string {
 	return t.Artist()
 }
 
+func albumArtistOrNil(t *domain.Track) string {
+	if t.AlbumArtist() != nil {
+		return *t.AlbumArtist()
+	}
+	return ""
+}
+
 func (r *TrackRepo) ListArtistsForUser(_ context.Context, userId sharedids.UserId, query domain.LibraryQuery) ([]domain.ArtistGroup, error) {
 	r.LastArtistsQuery = query
 	if r.ErrOnList != nil {
 		return nil, r.ErrOnList
 	}
-	byKey := map[string]*domain.ArtistGroup{}
-	var order []string
-	for _, t := range r.Tracks {
-		if t.UserId() != userId {
-			continue
-		}
-		key := strings.ToLower(t.Artist())
-		if g, ok := byKey[key]; ok {
-			g.TrackCount++
-			continue
-		}
-		byKey[key] = newArtistGroup(key, t)
-		order = append(order, key)
+	needle := strings.ToLower(query.Search)
+	tracks := r.userTracks(userId, func(t *domain.Track) bool { return containsFold(t.Artist(), needle) })
+	groups := groupTracks(tracks, func(t *domain.Track) (string, string, string) {
+		return strings.ToLower(t.Artist()), "", t.Artist()
+	})
+	slices.SortFunc(groups, artistGroupOrder(query.Sort))
+	out := make([]domain.ArtistGroup, 0, len(groups))
+	for _, g := range pageGroups(groups, query) {
+		out = append(out, domain.ArtistGroup{
+			Key: g.key, Artist: g.artist, ArtworkURL: g.artwork, TrackCount: g.count, MostRecentAddedAt: g.latest,
+		})
 	}
-	return inOrder(byKey, order), nil
+	return out, nil
 }
 
-func newArtistGroup(key string, t *domain.Track) *domain.ArtistGroup {
-	return &domain.ArtistGroup{
-		Key: key, Artist: t.Artist(), ArtworkURL: t.ArtworkURL(),
-		TrackCount: 1, MostRecentAddedAt: t.AddedAt(),
-	}
-}
-
-func inOrder[G any](byKey map[string]*G, order []string) []G {
-	out := make([]G, 0, len(order))
-	for _, key := range order {
-		if group := byKey[key]; group != nil {
-			out = append(out, *group)
+func artistGroupOrder(sort domain.LibrarySort) func(a, b *lensGroup) int {
+	return func(a, b *lensGroup) int {
+		var primary int
+		if sort == domain.SortAlphabetical {
+			primary = cmp.Compare(a.artist, b.artist)
+		} else {
+			primary = b.latest.Compare(a.latest)
 		}
+		return cmp.Or(primary, cmp.Compare(a.key, b.key))
 	}
-	return out
 }
