@@ -7,7 +7,13 @@ import TrackPlayer, {
 
 import { shouldRestartOnPrevious } from '@features/player/core/restartOnPrevious';
 import { type TrackKey, trackKey, type PlaybackTrack } from '@shared/catalog';
-import { orderedQueueTracks, type QueueStoreAccess } from '@features/player/core/queueTypes';
+import type { QueueStoreAccess } from '@features/player/core/queueTypes';
+import {
+  applyQueuePlan,
+  currentQueueTrack,
+  queueTrackAt,
+  syncQueueIndex,
+} from '@features/player/adapters/native/queuePlan';
 import { primeSignedInUser } from '@shared/auth';
 import { hasSignedInUser } from '@shared/session';
 import { wallNow } from '@shared/timing';
@@ -47,7 +53,7 @@ export async function resetPlaybackForSignOut(
 ): Promise<void> {
   const { loadTokens, playStart, recoveryBudget, stores } = session;
   loadTokens.invalidate();
-  queue.getState().clearQueue();
+  applyQueuePlan(queue, [{ kind: 'clear' }]);
   clearPlaybackError(stores.error);
   recoveryBudget.reset();
   playStart.reset();
@@ -89,13 +95,8 @@ function whenSignedIn<Args extends unknown[]>(handler: (...args: Args) => void) 
   };
 }
 
-function queueTrackByKey(queue: QueueStoreAccess, key: TrackKey): PlaybackTrack | null {
-  const s = queue.getState();
-  return orderedQueueTracks(s).find((t) => trackKey(t) === key) ?? null;
-}
-
 function currentQueueTrackKey(queue: QueueStoreAccess): TrackKey | null {
-  const current = queue.getState().currentTrack();
+  const current = currentQueueTrack(queue);
   return current === null ? null : trackKey(current);
 }
 
@@ -117,7 +118,7 @@ async function failedTrackAndKey(
   queue: QueueStoreAccess,
 ): Promise<[PlaybackTrack | null, TrackKey | null]> {
   const key = (await activeNativeTrackId()) ?? null;
-  const failed = key !== null ? queueTrackByKey(queue, key) : queue.getState().currentTrack();
+  const failed = key !== null ? queueTrackAt(queue, key) : currentQueueTrack(queue);
   return [failed, key ?? (failed ? trackKey(failed) : null)];
 }
 
@@ -296,8 +297,7 @@ async function bootPlaybackService(
     if (typeof data.index !== 'number') return;
     if (!syncGuard.shouldApplyActiveIndex(data.index)) return;
     const key = typeof data.track?.id === 'string' ? data.track.id : undefined;
-    queue.getState().syncCurrentIndex(data.index, key);
-    const idx = queue.getState().currentIndex;
+    const idx = syncQueueIndex(queue, data.index, key);
     void prefetchNext(session, queue, idx);
     void slidePresignWindow(session, queue, idx);
   });
