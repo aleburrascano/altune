@@ -46,11 +46,12 @@ func (s *PostgresClientEventStore) Append(ctx context.Context, event domain.Clie
 	}
 
 	var eventID *uuid.UUID
-	if event.EventId != "" {
-		id, parseErr := uuid.Parse(string(event.EventId))
-		if parseErr != nil {
-			return fmt.Errorf("parse client event id: %w", parseErr)
-		}
+	id, parseErr := uuid.Parse(string(event.EventId))
+	switch {
+	case event.EventId == "":
+	case parseErr != nil:
+		return fmt.Errorf("parse client event id: %w", parseErr)
+	default:
 		eventID = &id
 	}
 	var correlationID *string

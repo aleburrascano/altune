@@ -71,22 +71,27 @@ type Settings struct {
 }
 
 func settingsFromEnv(env func(string) string) (Settings, error) {
-	settings := Settings{MinInterval: defaultMinInterval, Cooldown: defaultCooldown}
-	if raw := env(minIntervalVarName); raw != "" {
-		interval, err := time.ParseDuration(raw)
-		if err != nil || interval < 0 {
-			return Settings{}, errBadMinInterval
-		}
-		settings.MinInterval = interval
+	interval, err := durationFromEnv(env, minIntervalVarName, defaultMinInterval, errBadMinInterval)
+	if err != nil {
+		return Settings{}, err
 	}
-	if raw := env(cooldownVarName); raw != "" {
-		cooldown, err := time.ParseDuration(raw)
-		if err != nil || cooldown < 0 {
-			return Settings{}, errBadCooldown
-		}
-		settings.Cooldown = cooldown
+	cooldown, err := durationFromEnv(env, cooldownVarName, defaultCooldown, errBadCooldown)
+	if err != nil {
+		return Settings{}, err
 	}
-	return settings, nil
+	return Settings{MinInterval: interval, Cooldown: cooldown}, nil
+}
+
+func durationFromEnv(env func(string) string, name string, fallback time.Duration, bad error) (time.Duration, error) {
+	raw := env(name)
+	if raw == "" {
+		return fallback, nil
+	}
+	d, err := time.ParseDuration(raw)
+	if err != nil || d < 0 {
+		return 0, bad
+	}
+	return d, nil
 }
 
 func ToolClient(ctx context.Context, env func(string) string, timeout time.Duration) (*http.Client, Settings, error) {
@@ -202,16 +207,23 @@ func ReserveSlot(ctx context.Context, client *http.Client) (context.Context, err
 }
 
 func (t budgetTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if reserved, _ := req.Context().Value(slotReservedKey{}).(bool); !reserved {
-		if err := t.budget.Wait(req.Context()); err != nil {
-			return nil, err
-		}
+	reserved, _ := req.Context().Value(slotReservedKey{}).(bool)
+	var waitErr error
+	if !reserved {
+		waitErr = t.budget.Wait(req.Context())
+	}
+	if waitErr != nil {
+		return nil, waitErr
 	}
 	resp, err := t.base.RoundTrip(req)
 	if err == nil && resp != nil && resp.StatusCode == http.StatusForbidden {
-		if coolErr := t.budget.CoolDown(req.Context()); coolErr != nil {
-			slog.WarnContext(req.Context(), "ytminnertube: could not start the cooldown after a 403", logging.KeyError, coolErr)
-		}
+		t.startCooldown(req.Context())
 	}
 	return resp, err
+}
+
+func (t budgetTransport) startCooldown(ctx context.Context) {
+	if err := t.budget.CoolDown(ctx); err != nil {
+		slog.WarnContext(ctx, "ytminnertube: could not start the cooldown after a 403", logging.KeyError, err)
+	}
 }

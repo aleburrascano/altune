@@ -30,10 +30,14 @@ func newLogSSEDecoder(r io.Reader) *logSSEDecoder {
 func (d *logSSEDecoder) next() (domain.LogRecord, error) {
 	for d.sc.Scan() {
 		line := d.sc.Text()
+		var accumulateErr error
 		if line != "" {
-			if err := d.accumulate(line); err != nil {
-				return domain.LogRecord{}, err
-			}
+			accumulateErr = d.accumulate(line)
+		}
+		if accumulateErr != nil {
+			return domain.LogRecord{}, accumulateErr
+		}
+		if line != "" {
 			continue
 		}
 		if rec, ok := d.flush(); ok {
@@ -172,10 +176,10 @@ func (c *LogsConsumer) pump(ctx context.Context, body io.ReadCloser) {
 	dec := newLogSSEDecoder(watchdog)
 	for {
 		rec, err := dec.next()
+		if err != nil && ctx.Err() == nil {
+			c.markDropped(&domain.SourceDownError{Op: c.op(), Err: watchdog.cause(err)})
+		}
 		if err != nil {
-			if ctx.Err() == nil {
-				c.markDropped(&domain.SourceDownError{Op: c.op(), Err: watchdog.cause(err)})
-			}
 			return
 		}
 		if !c.emit(ctx, rec) {

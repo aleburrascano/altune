@@ -91,11 +91,12 @@ func (apple *appleMusicSource) walk(ctx context.Context, docPath, prefix string,
 func (apple *appleMusicSource) walkProperty(ctx context.Context, page doccPage, property doccProperty, prefix string, into providerfields.Observed, open map[string]bool) error {
 	path, text, link := prefix+property.Name, property.text(), property.link()
 	into[path] = doccKind(text, link)
-	if strings.HasPrefix(text, "[") {
+	isList := strings.HasPrefix(text, "[")
+	if isList {
 		path += "[]"
-		if link == "" {
-			into[path] = doccKind(strings.Trim(text, "[]"), "")
-		}
+	}
+	if isList && link == "" {
+		into[path] = doccKind(strings.Trim(text, "[]"), "")
 	}
 	child := page.References[link].URL
 	if link == "" || child == "" {

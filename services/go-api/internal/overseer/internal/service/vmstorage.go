@@ -92,10 +92,10 @@ func (b *VMStorageBucket) Collect(ctx context.Context) ([]domain.Signal, error) 
 		return nil, nil
 	}
 	facts, err := b.reader.ReadVMStorageFacts(ctx)
+	if err != nil && ctx.Err() != nil {
+		return nil, fmt.Errorf("vmstorage: read cancelled: %w", err)
+	}
 	if err != nil {
-		if ctx.Err() != nil {
-			return nil, fmt.Errorf("vmstorage: read cancelled: %w", err)
-		}
 		b.markUnreadable(ctx, err)
 		return nil, fmt.Errorf("vmstorage: facts unreadable: %w", err)
 	}

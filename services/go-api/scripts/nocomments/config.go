@@ -102,17 +102,11 @@ func lineCommentSpans(src []byte, isComment func([]byte) bool) []span {
 	for i < n {
 		lineStart := i
 		lineEnd := lineEndOffset(src, i)
+		next := min(lineEnd+1, n)
 		if isComment(src[lineStart:lineEnd]) {
-			consumed := lineEnd
-			if consumed < n {
-				consumed++
-			}
-			spans = append(spans, span{lineStart, consumed, line})
+			spans = append(spans, span{lineStart, next, line})
 		}
-		i = lineEnd
-		if i < n {
-			i++
-		}
+		i = next
 		line++
 	}
 	return spans

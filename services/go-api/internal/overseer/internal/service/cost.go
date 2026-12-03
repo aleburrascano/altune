@@ -95,14 +95,13 @@ func (b *CostBucket) Start(ctx context.Context) {
 
 func (b *CostBucket) Collect(ctx context.Context) ([]domain.Signal, error) {
 	usage, usageErr := b.usage.AdminProviderUsage(ctx)
-	if usageErr != nil {
-		b.markUsageStale(usageErr)
-	} else {
+	if usageErr == nil {
 		b.recordUsage(usage)
 		b.recordProviderSeries(ctx, usage)
+		return nil, nil
 	}
-
-	if usageErr != nil && b.spendUnreachable() {
+	b.markUsageStale(usageErr)
+	if b.spendUnreachable() {
 		return nil, fmt.Errorf("%w: providers=%w (spend half also unreachable)", ErrCostBothDown, usageErr)
 	}
 	return nil, nil

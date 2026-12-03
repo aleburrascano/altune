@@ -35,15 +35,20 @@ func NewClientEventRepo() *ClientEventRepo {
 func (r *ClientEventRepo) Append(_ context.Context, event domain.ClientEvent) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if event.EventId != "" {
-		key := eventKey{user: event.UserId, eventID: string(event.EventId)}
-		if _, dup := r.seen[key]; dup {
-			return nil
-		}
-		r.seen[key] = struct{}{}
+	if event.EventId != "" && !r.firstSighting(event) {
+		return nil
 	}
 	r.rows = append(r.rows, event)
 	return nil
+}
+
+func (r *ClientEventRepo) firstSighting(event domain.ClientEvent) bool {
+	key := eventKey{user: event.UserId, eventID: string(event.EventId)}
+	if _, dup := r.seen[key]; dup {
+		return false
+	}
+	r.seen[key] = struct{}{}
+	return true
 }
 
 func (r *ClientEventRepo) HealthTotals(_ context.Context, eventType domain.ClientEventType, keys []string, since, until time.Time) (map[string]uint64, error) {
@@ -117,14 +122,14 @@ func (r *ClientEventRepo) deleteWhere(drop func(domain.ClientEvent) bool) int64 
 	kept := r.rows[:0]
 	var removed int64
 	for _, e := range r.rows {
-		if drop(e) {
-			removed++
-			if e.EventId != "" {
-				delete(r.seen, eventKey{user: e.UserId, eventID: string(e.EventId)})
-			}
+		if !drop(e) {
+			kept = append(kept, e)
 			continue
 		}
-		kept = append(kept, e)
+		removed++
+		if e.EventId != "" {
+			delete(r.seen, eventKey{user: e.UserId, eventID: string(e.EventId)})
+		}
 	}
 	r.rows = kept
 	return removed

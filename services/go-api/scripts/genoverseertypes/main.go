@@ -51,10 +51,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		say(stderr, "genoverseertypes: read %s: %v\n", paths[1], err)
 		return 2
 	}
+	if check && bytes.Equal(current, generated) {
+		return 0
+	}
 	if check {
-		if bytes.Equal(current, generated) {
-			return 0
-		}
 		say(stderr, "genoverseertypes: %s is stale against %s. Run go run ./scripts/genoverseertypes %s %s and commit the result.\n", paths[1], paths[0], paths[0], paths[1])
 		return 1
 	}

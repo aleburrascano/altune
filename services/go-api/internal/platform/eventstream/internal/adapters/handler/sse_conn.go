@@ -24,16 +24,25 @@ type sseConn struct {
 }
 
 func (c *sseConn) writeFrame(frame string) error {
-	if c.writeTimeout > 0 {
-		if err := c.rc.SetWriteDeadline(c.now().Add(c.writeTimeout)); err != nil && !errors.Is(err, http.ErrNotSupported) {
-			return fmt.Errorf("set the sse write deadline: %w", err)
-		}
+	if err := c.armWriteDeadline(); err != nil {
+		return err
 	}
 	if _, err := io.WriteString(c.w, frame); err != nil {
 		return fmt.Errorf("write an sse frame: %w", err)
 	}
 	if err := c.rc.Flush(); err != nil {
 		return fmt.Errorf("flush an sse frame: %w", err)
+	}
+	return nil
+}
+
+func (c *sseConn) armWriteDeadline() error {
+	if c.writeTimeout <= 0 {
+		return nil
+	}
+	err := c.rc.SetWriteDeadline(c.now().Add(c.writeTimeout))
+	if err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return fmt.Errorf("set the sse write deadline: %w", err)
 	}
 	return nil
 }

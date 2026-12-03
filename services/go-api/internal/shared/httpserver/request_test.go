@@ -89,19 +89,23 @@ func TestQueryInt(t *testing.T) {
 
 			got, ok := httpserver.QueryInt(rec, req, "limit", 7, 1, 10, code)
 
-			if tc.detail == "" {
-				if !ok || got != tc.want {
-					t.Fatalf("QueryInt = %d, %v; want %d, true", got, ok, tc.want)
-				}
-				return
+			if tc.detail == "" && (!ok || got != tc.want) {
+				t.Fatalf("QueryInt = %d, %v; want %d, true", got, ok, tc.want)
 			}
-			if ok {
+			if tc.detail != "" && ok {
 				t.Fatalf("QueryInt = %d, true; want a rejection", got)
 			}
-			if p := decodeProblem(t, rec); p.Detail != tc.detail || p.Code != code.String() || p.Status != http.StatusBadRequest {
-				t.Errorf("problem = %+v, want 400 %s %q", p, code, tc.detail)
+			if tc.detail != "" {
+				requireQueryIntProblem(t, rec, code, tc.detail)
 			}
 		})
+	}
+}
+
+func requireQueryIntProblem(t *testing.T, rec *httptest.ResponseRecorder, code apierror.Code, detail string) {
+	t.Helper()
+	if p := decodeProblem(t, rec); p.Detail != detail || p.Code != code.String() || p.Status != http.StatusBadRequest {
+		t.Errorf("problem = %+v, want 400 %s %q", p, code, detail)
 	}
 }
 

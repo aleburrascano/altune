@@ -128,25 +128,28 @@ func TestDockerfileCommentsRepoWideTrackedDockerfiles(t *testing.T) {
 		if !dockerfileKind.match(relPath, nil) {
 			continue
 		}
-		t.Run(relPath, func(t *testing.T) {
-			src, err := os.ReadFile(root + "/" + relPath)
-			if err != nil {
-				t.Fatalf("read %s: %v", relPath, err)
-			}
-			stripped, _, err := strip(src, dockerfileKind)
-			if err != nil {
-				t.Fatalf("strip %s: %v", relPath, err)
-			}
-			if err := dockerfileKind.same(src, stripped); err != nil {
-				t.Fatalf("%s: %v", relPath, err)
-			}
-			remaining, err := dockerfileComments(stripped)
-			if err != nil {
-				t.Fatalf("reparse %s: %v", relPath, err)
-			}
-			if len(remaining) != 0 {
-				t.Fatalf("%s: %d comments remain after strip", relPath, len(remaining))
-			}
-		})
+		t.Run(relPath, func(t *testing.T) { requireDockerfileStripsCleanly(t, root, relPath) })
+	}
+}
+
+func requireDockerfileStripsCleanly(t *testing.T, root, relPath string) {
+	t.Helper()
+	src, err := os.ReadFile(root + "/" + relPath)
+	if err != nil {
+		t.Fatalf("read %s: %v", relPath, err)
+	}
+	stripped, _, err := strip(src, dockerfileKind)
+	if err != nil {
+		t.Fatalf("strip %s: %v", relPath, err)
+	}
+	if err := dockerfileKind.same(src, stripped); err != nil {
+		t.Fatalf("%s: %v", relPath, err)
+	}
+	remaining, err := dockerfileComments(stripped)
+	if err != nil {
+		t.Fatalf("reparse %s: %v", relPath, err)
+	}
+	if len(remaining) != 0 {
+		t.Fatalf("%s: %d comments remain after strip", relPath, len(remaining))
 	}
 }

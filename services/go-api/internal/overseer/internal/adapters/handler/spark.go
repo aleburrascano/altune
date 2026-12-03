@@ -83,6 +83,14 @@ func (c *SparkCache) entry(id string) *sparkEntry {
 	return e
 }
 
+func (e *sparkEntry) noteFailure(ctx context.Context, id string, err error) {
+	if e.failing {
+		return
+	}
+	e.failing = true
+	slog.WarnContext(ctx, "overseer.shell.spark_read_failed", "bucket", id, logging.KeyError, err)
+}
+
 func (c *SparkCache) Load(ctx context.Context, id string, read func() ([]domain.SparkPoint, error)) []domain.SparkPoint {
 	e := c.entry(id)
 	e.mu.Lock()
@@ -95,10 +103,7 @@ func (c *SparkCache) Load(ctx context.Context, id string, read func() ([]domain.
 
 	points, err := read()
 	if err != nil {
-		if !e.failing {
-			e.failing = true
-			slog.WarnContext(ctx, "overseer.shell.spark_read_failed", "bucket", id, logging.KeyError, err)
-		}
+		e.noteFailure(ctx, id, err)
 		return e.points
 	}
 	if e.failing {

@@ -111,27 +111,7 @@ func TestShellCommentsRepoWideTrackedScripts(t *testing.T) {
 		if !shellKind.match(relPath, head) {
 			continue
 		}
-		t.Run(relPath, func(t *testing.T) {
-			src, err := os.ReadFile(full)
-			if err != nil {
-				t.Fatalf("read %s: %v", relPath, err)
-			}
-			spans, err := shellComments(src)
-			if err != nil {
-				t.Fatalf("shellComments %s: %v", relPath, err)
-			}
-			stripped := deleteSpans(src, spans)
-			if err := shellCommentFreePrintsEqual(src, stripped); err != nil {
-				t.Fatalf("%s: %v", relPath, err)
-			}
-			remaining, err := shellComments(stripped)
-			if err != nil {
-				t.Fatalf("reparse stripped %s: %v", relPath, err)
-			}
-			if len(remaining) != 0 {
-				t.Fatalf("%s: %d comments remain after strip", relPath, len(remaining))
-			}
-		})
+		t.Run(relPath, func(t *testing.T) { requireStripsCleanly(t, shellKind, root, relPath) })
 	}
 }
 

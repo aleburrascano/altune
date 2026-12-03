@@ -210,13 +210,15 @@ func stagingPoolMaxConns(t *testing.T, service string) int {
 		t.Fatalf("parse staging compose: %v", err)
 	}
 	for _, kv := range compose.Services[service].Environment {
-		if value, ok := strings.CutPrefix(kv, "DB_POOL_MAX_CONNS="); ok {
-			n, err := strconv.Atoi(value)
-			if err != nil {
-				t.Fatalf("%s DB_POOL_MAX_CONNS=%q: %v", service, value, err)
-			}
-			return n
+		value, ok := strings.CutPrefix(kv, "DB_POOL_MAX_CONNS=")
+		if !ok {
+			continue
 		}
+		n, err := strconv.Atoi(value)
+		if err != nil {
+			t.Fatalf("%s DB_POOL_MAX_CONNS=%q: %v", service, value, err)
+		}
+		return n
 	}
 	t.Fatalf("%s in compose.staging.yml sets no DB_POOL_MAX_CONNS, so it falls back to the default %d", service, defaultMaxConns)
 	return 0

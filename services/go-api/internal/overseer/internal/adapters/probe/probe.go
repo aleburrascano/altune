@@ -84,15 +84,22 @@ func normalizeHost(h string) string {
 	if h == "" {
 		return ""
 	}
-	if strings.Contains(h, "://") {
-		if u, err := url.Parse(h); err == nil && u.Host != "" {
-			h = u.Host
-		}
-	}
+	h = hostOfURL(h)
 	if host, _, err := net.SplitHostPort(h); err == nil {
 		h = host
 	}
 	return strings.ToLower(h)
+}
+
+func hostOfURL(h string) string {
+	if !strings.Contains(h, "://") {
+		return h
+	}
+	u, err := url.Parse(h)
+	if err != nil || u.Host == "" {
+		return h
+	}
+	return u.Host
 }
 
 func (c *Client) validateTarget(host string) error {

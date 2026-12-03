@@ -150,10 +150,11 @@ func (m *Manual) wakeDueLocked() {
 				continue
 			}
 			fired = true
-			if w.period > 0 {
+			switch {
+			case w.period > 0:
 				w.wakeAt = w.wakeAt.Add(w.period)
 				m.waiters[key] = w
-			} else {
+			default:
 				delete(m.waiters, key)
 			}
 			w.fire(m.now)

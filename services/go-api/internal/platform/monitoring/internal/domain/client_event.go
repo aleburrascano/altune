@@ -82,12 +82,8 @@ const (
 )
 
 func (e ClientEvent) Validate() error {
-	if e.EventId == "" {
-		if e.Type.RequiresEventID() {
-			return NewInvalidClientEventError(fmt.Sprintf("event_id is required for %q events", e.Type))
-		}
-	} else if id, err := ids.ParseEntityId(string(e.EventId)); err != nil || id.IsZero() {
-		return NewInvalidClientEventError("event_id must be a non-nil UUID")
+	if err := e.validateEventID(); err != nil {
+		return err
 	}
 	if len(e.Payload) > MaxClientEventPayloadKeys {
 		return NewInvalidClientEventError(fmt.Sprintf("payload must hold at most %d keys", MaxClientEventPayloadKeys))
@@ -101,6 +97,19 @@ func (e ClientEvent) Validate() error {
 	}
 	if len(stored) > MaxClientEventPayloadBytes {
 		return NewInvalidClientEventError(fmt.Sprintf("payload must serialize to at most %d bytes", MaxClientEventPayloadBytes))
+	}
+	return nil
+}
+
+func (e ClientEvent) validateEventID() error {
+	switch {
+	case e.EventId == "" && e.Type.RequiresEventID():
+		return NewInvalidClientEventError(fmt.Sprintf("event_id is required for %q events", e.Type))
+	case e.EventId == "":
+		return nil
+	}
+	if id, err := ids.ParseEntityId(string(e.EventId)); err != nil || id.IsZero() {
+		return NewInvalidClientEventError("event_id must be a non-nil UUID")
 	}
 	return nil
 }

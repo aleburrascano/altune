@@ -139,27 +139,7 @@ func TestTomlCommentsRepoWideTrackedFiles(t *testing.T) {
 		if !tomlKind.match(relPath, nil) {
 			continue
 		}
-		t.Run(relPath, func(t *testing.T) {
-			src, err := os.ReadFile(root + "/" + relPath)
-			if err != nil {
-				t.Fatalf("read %s: %v", relPath, err)
-			}
-			spans, err := tomlComments(src)
-			if err != nil {
-				t.Fatalf("tomlComments %s: %v", relPath, err)
-			}
-			stripped := deleteSpans(src, spans)
-			if err := tomlDecodesEqual(src, stripped); err != nil {
-				t.Fatalf("%s: %v", relPath, err)
-			}
-			remaining, err := tomlComments(stripped)
-			if err != nil {
-				t.Fatalf("reparse stripped %s: %v", relPath, err)
-			}
-			if len(remaining) != 0 {
-				t.Fatalf("%s: %d comments remain after strip", relPath, len(remaining))
-			}
-		})
+		t.Run(relPath, func(t *testing.T) { requireStripsCleanly(t, tomlKind, root, relPath) })
 	}
 }
 

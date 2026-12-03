@@ -17,6 +17,16 @@ const (
 
 func sequenced(n int) domain.Event { return domain.Event{Type: "raced", Subject: strconv.Itoa(n)} }
 
+func requireNoPhantomDrop(t *testing.T, round, dropped int, drained []domain.Event, head domain.Event) {
+	t.Helper()
+	if dropped > 1 {
+		t.Fatalf("round %d: one push into a full buffer counted %d drops", round, dropped)
+	}
+	if dropped == 1 && len(drained) > 0 && drained[0] == head {
+		t.Fatalf("round %d: the drainer made room by taking %s, yet the push still evicted and counted a drop", round, head.Subject)
+	}
+}
+
 func TestDrainRacingAFullBufferNeverCountsADropThatHadRoom(t *testing.T) {
 	q := goapi.NewDropOldestQueue[domain.Event](racedQueueCap)
 	sent := 0
@@ -48,13 +58,7 @@ func TestDrainRacingAFullBufferNeverCountsADropThatHadRoom(t *testing.T) {
 		sent++
 		wg.Wait()
 
-		dropped := q.Dropped() - dropsBefore
-		if dropped > 1 {
-			t.Fatalf("round %d: one push into a full buffer counted %d drops", round, dropped)
-		}
-		if dropped == 1 && len(drained) > 0 && drained[0] == head {
-			t.Fatalf("round %d: the drainer made room by taking %s, yet the push still evicted and counted a drop", round, head.Subject)
-		}
+		requireNoPhantomDrop(t, round, q.Dropped()-dropsBefore, drained, head)
 		q.Drain()
 		for q.Len() < racedQueueCap {
 			q.Push(sequenced(sent))

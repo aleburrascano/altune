@@ -30,10 +30,10 @@ type BackoffSettings struct {
 }
 
 func (s BackoffSettings) apply(p *BackoffPolicy) error {
+	if s.Factor != 0 && s.Factor < defaultFactor {
+		return fmt.Errorf("%w, got %d", errFactorBelowTwo, s.Factor)
+	}
 	if s.Factor != 0 {
-		if s.Factor < defaultFactor {
-			return fmt.Errorf("%w, got %d", errFactorBelowTwo, s.Factor)
-		}
 		p.factor = int64(s.Factor)
 	}
 	if s.Spread < 0 || s.Spread > 1 || math.IsNaN(s.Spread) {
@@ -97,13 +97,13 @@ func (p BackoffPolicy) Ceiling(attempt int) time.Duration {
 
 func (p BackoffPolicy) DelayAt(attempt int, unit float64) time.Duration {
 	ceiling := p.Ceiling(attempt)
-	if p.spread > 0 {
-		delta := time.Duration((unit*2 - 1) * p.spread * float64(ceiling))
-		if delta > 0 && ceiling > time.Duration(math.MaxInt64)-delta {
-			return time.Duration(math.MaxInt64)
-		}
-		return ceiling + delta
+	if p.spread <= 0 {
+		half := ceiling / 2
+		return half + time.Duration(unit*float64(ceiling-half))
 	}
-	half := ceiling / 2
-	return half + time.Duration(unit*float64(ceiling-half))
+	delta := time.Duration((unit*2 - 1) * p.spread * float64(ceiling))
+	if delta > 0 && ceiling > time.Duration(math.MaxInt64)-delta {
+		return time.Duration(math.MaxInt64)
+	}
+	return ceiling + delta
 }

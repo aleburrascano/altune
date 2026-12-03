@@ -56,9 +56,10 @@ func reportHealthCheck(ctx context.Context, totalChecked, orphanedDB, fixed int,
 	printSummary("Health check complete:")
 	fmt.Printf("  Tracks checked:    %d\n", totalChecked)
 	fmt.Printf("  Orphaned DB rows:  %d\n", orphanedDB)
-	if mode == Apply {
+	switch {
+	case mode == Apply:
 		fmt.Printf("  Fixed:             %d\n", fixed)
-	} else if orphanedDB > 0 {
+	case orphanedDB > 0:
 		fmt.Println("\n  Run with --fix to mark orphaned tracks as failed.")
 	}
 	fmt.Println()

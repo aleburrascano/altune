@@ -96,9 +96,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		return shown[i].line < shown[j].line
 	})
-	if summary {
+	switch {
+	case summary:
 		printSummary(stdout, shown)
-	} else {
+	default:
 		for _, v := range shown {
 			say(stdout, "%s:%d: %s: %s\n", v.file, v.line, v.rule, v.msg)
 		}
@@ -179,11 +180,11 @@ func tableChanges(body string) []tableChange {
 	var changes []tableChange
 	for _, m := range tableDDL.FindAllStringSubmatchIndex(body, -1) {
 		name := strings.ToLower(body[m[4]:m[5]])
+		change := tableChange{pos: m[0], to: name}
 		if strings.EqualFold(body[m[2]:m[3]], "DROP") {
-			changes = append(changes, tableChange{pos: m[0], from: name})
-		} else {
-			changes = append(changes, tableChange{pos: m[0], to: name})
+			change = tableChange{pos: m[0], from: name}
 		}
+		changes = append(changes, change)
 	}
 	for _, m := range tableRename.FindAllStringSubmatchIndex(body, -1) {
 		changes = append(changes, tableChange{pos: m[0], from: strings.ToLower(body[m[2]:m[3]]), to: strings.ToLower(body[m[4]:m[5]])})
@@ -265,9 +266,11 @@ func (l *linter) scanFile(file string) error {
 	}
 	dir := filepath.ToSlash(rel)
 	ownModule, sub := "", ""
-	if rest, ok := strings.CutPrefix(dir, "internal/"); ok {
+	rest, isInternal := strings.CutPrefix(dir, "internal/")
+	switch {
+	case isInternal:
 		ownModule, sub = l.splitModule(rest)
-	} else if !strings.HasPrefix(dir, "cmd/") && dir != "cmd" {
+	case !strings.HasPrefix(dir, "cmd/") && dir != "cmd":
 		return nil
 	}
 	inRepo := ownModule != "" && sub == repoDir && strings.HasSuffix(file, "_repo.go")

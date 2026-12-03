@@ -123,11 +123,7 @@ func shellScanStep(st *shellScanState) (line int, found, abort bool) {
 func shellScanQuoteOrEscape(st *shellScanState, c byte) bool {
 	switch c {
 	case '\'':
-		if isAnsiCQuoteStart(st.src, st.i) {
-			st.i, st.line = skipAnsiCQuote(st.src, st.i+1, st.line)
-		} else {
-			st.i, st.line = skipSingleQuote(st.src, st.i+1, st.line)
-		}
+		st.i, st.line = skipSingleOrAnsiCQuote(st.src, st.i, st.line)
 	case '"':
 		st.i, st.line = skipDoubleQuote(st.src, st.i+1, st.line)
 	case '\\':
@@ -382,6 +378,10 @@ func braceExpansionSkipQuote(src []byte, i, line int) (int, int) {
 	if src[i] == '"' {
 		return skipDoubleQuote(src, i+1, line)
 	}
+	return skipSingleOrAnsiCQuote(src, i, line)
+}
+
+func skipSingleOrAnsiCQuote(src []byte, i, line int) (int, int) {
 	if isAnsiCQuoteStart(src, i) {
 		return skipAnsiCQuote(src, i+1, line)
 	}
@@ -403,14 +403,14 @@ func commentSpan(src []byte, c *syntax.Comment) span {
 		end = lineEndOfCommentLine
 	}
 
-	if isBlank(src[lineStart:start]) && isBlank(src[end:lineEndOfCommentLine]) {
-		consumed := lineEndOfCommentLine
-		if consumed < len(src) && !lineIsContinuedFromPrevious(src, lineStart) {
-			consumed++
-		}
-		return span{lineStart, consumed, line}
+	if !isBlank(src[lineStart:start]) || !isBlank(src[end:lineEndOfCommentLine]) {
+		return span{trimTrailingSpace(src, lineStart, start), end, line}
 	}
-	return span{trimTrailingSpace(src, lineStart, start), end, line}
+	consumed := lineEndOfCommentLine
+	if consumed < len(src) && !lineIsContinuedFromPrevious(src, lineStart) {
+		consumed++
+	}
+	return span{lineStart, consumed, line}
 }
 
 func lineIsContinuedFromPrevious(src []byte, lineStart int) bool {

@@ -27,10 +27,10 @@ func cssTokens(src []byte) ([]scanToken, error) {
 	var tokens []scanToken
 	for {
 		tokenType, tokenBytes := lexer.Next()
+		if tokenType == css.ErrorToken && errors.Is(lexer.Err(), io.EOF) {
+			return tokens, nil
+		}
 		if tokenType == css.ErrorToken {
-			if errors.Is(lexer.Err(), io.EOF) {
-				return tokens, nil
-			}
 			return nil, fmt.Errorf("lex css: %w", lexer.Err())
 		}
 		tokens = append(tokens, scanToken{cssTokenClass(tokenType), tokenBytes, input.Offset() - len(tokenBytes)})

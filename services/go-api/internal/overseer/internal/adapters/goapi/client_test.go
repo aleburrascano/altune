@@ -1099,11 +1099,11 @@ func TestHealthDegradedBodyIsReadableNotAnAPIError(t *testing.T) {
 
 	c := newClient(t, srv.URL)
 	got, err := c.Health(t.Context())
+	var apiErr *domain.APIError
+	if errors.As(err, &apiErr) {
+		t.Fatalf("Health: %v, want the 503 degraded body decoded, not an APIError", err)
+	}
 	if err != nil {
-		var apiErr *domain.APIError
-		if errors.As(err, &apiErr) {
-			t.Fatalf("Health: %v, want the 503 degraded body decoded, not an APIError", err)
-		}
 		t.Fatalf("Health: unexpected error: %v", err)
 	}
 	if got.OK() {
@@ -1881,8 +1881,8 @@ const adminDiscographyQualityBody = `{
 	]
 }`
 
-func TestAdminDiscographyQualityDecodesStubbedResponse(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func discographyStub(t *testing.T) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			t.Errorf("stub got method %s, want GET (the read must never mutate)", r.Method)
 		}
@@ -1891,7 +1891,11 @@ func TestAdminDiscographyQualityDecodesStubbedResponse(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(adminDiscographyQualityBody))
-	}))
+	}
+}
+
+func TestAdminDiscographyQualityDecodesStubbedResponse(t *testing.T) {
+	srv := httptest.NewServer(discographyStub(t))
 	defer srv.Close()
 
 	got, err := newClient(t, srv.URL).AdminDiscographyQuality(t.Context())
@@ -1904,7 +1908,18 @@ func TestAdminDiscographyQualityDecodesStubbedResponse(t *testing.T) {
 	if len(got.Cases) != 1 {
 		t.Fatalf("cases = %d, want 1", len(got.Cases))
 	}
-	c := got.Cases[0]
+	requireDiscographyCase(t, got.Cases[0])
+	if got.SuspectRate != 0.375 {
+		t.Errorf("suspect_rate = %v, want 0.375 (the served windowed headline)", got.SuspectRate)
+	}
+	wantSample := time.Date(2026, 9, 16, 8, 30, 0, 0, time.UTC)
+	if !got.LastSampleAt.Equal(wantSample) {
+		t.Errorf("last_sample_at = %v, want %v", got.LastSampleAt, wantSample)
+	}
+}
+
+func requireDiscographyCase(t *testing.T, c domain.DiscographyCase) {
+	t.Helper()
 	if c.Artist != "Radiohead" || c.ArtistRef != "spotify:4Z8W4fKeB5YxbusRsdQVPb" {
 		t.Errorf("artist = %q ref = %q", c.Artist, c.ArtistRef)
 	}
@@ -1920,13 +1935,6 @@ func TestAdminDiscographyQualityDecodesStubbedResponse(t *testing.T) {
 	want := time.Date(2026, 9, 15, 12, 0, 0, 0, time.UTC)
 	if !c.LastSeen.Equal(want) {
 		t.Errorf("last_seen = %v, want %v", c.LastSeen, want)
-	}
-	if got.SuspectRate != 0.375 {
-		t.Errorf("suspect_rate = %v, want 0.375 (the served windowed headline)", got.SuspectRate)
-	}
-	wantSample := time.Date(2026, 9, 16, 8, 30, 0, 0, time.UTC)
-	if !got.LastSampleAt.Equal(wantSample) {
-		t.Errorf("last_sample_at = %v, want %v", got.LastSampleAt, wantSample)
 	}
 }
 

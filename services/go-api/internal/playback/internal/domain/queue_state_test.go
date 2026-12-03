@@ -33,13 +33,12 @@ func TestNewQueueState_Validation(t *testing.T) {
 				CurrentIdx: tt.currentIdx,
 				PositionMs: tt.positionMs,
 			}, clock.Now())
-			if tt.wantErr {
-				if err == nil {
-					t.Fatalf("expected error, got nil")
-				}
+			switch {
+			case tt.wantErr && err == nil:
+				t.Fatalf("expected error, got nil")
+			case tt.wantErr:
 				return
-			}
-			if err != nil {
+			case err != nil:
 				t.Fatalf("unexpected error: %v", err)
 			}
 			if state.CurrentIdx != tt.wantIdx {
@@ -130,13 +129,12 @@ func TestNewQueueState_BoundsQueueLength(t *testing.T) {
 				TrackIds:     tt.trackIds,
 				NaturalOrder: tt.naturalOrder,
 			}, clock.Now())
-			if !tt.wantErr {
-				if err != nil {
-					t.Fatalf("unexpected error: %v", err)
-				}
+			switch {
+			case !tt.wantErr && err != nil:
+				t.Fatalf("unexpected error: %v", err)
+			case !tt.wantErr:
 				return
-			}
-			if err == nil {
+			case err == nil:
 				t.Fatal("expected over-limit queue to be rejected")
 			}
 			validationCode(t, err)

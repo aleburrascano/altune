@@ -41,10 +41,12 @@ func main() {
 }
 
 func setup(name, envFile string) (provider, source, string, error) {
+	var envErr error
 	if envFile != "" {
-		if err := loadEnvFile(envFile); err != nil {
-			return provider{}, nil, "", err
-		}
+		envErr = loadEnvFile(envFile)
+	}
+	if envErr != nil {
+		return provider{}, nil, "", envErr
 	}
 	p, ok := providers[name]
 	if !ok {

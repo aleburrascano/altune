@@ -16,6 +16,15 @@ func TestGroupRunsAllWithinLimit(t *testing.T) {
 	synctest.Test(t, runsAllWithinLimit)
 }
 
+func raisePeak(peak *int32, cur int32) {
+	for {
+		p := atomic.LoadInt32(peak)
+		if cur <= p || atomic.CompareAndSwapInt32(peak, p, cur) {
+			return
+		}
+	}
+}
+
 func runsAllWithinLimit(t *testing.T) {
 	const limit, n = 3, 50
 	var running, peak, done int32
@@ -27,13 +36,7 @@ func runsAllWithinLimit(t *testing.T) {
 		defer close(submitted)
 		for i := 0; i < n; i++ {
 			g.Go(t.Context(), func() {
-				cur := atomic.AddInt32(&running, 1)
-				for {
-					p := atomic.LoadInt32(&peak)
-					if cur <= p || atomic.CompareAndSwapInt32(&peak, p, cur) {
-						break
-					}
-				}
+				raisePeak(&peak, atomic.AddInt32(&running, 1))
 				started <- struct{}{}
 				<-release
 				atomic.AddInt32(&done, 1)

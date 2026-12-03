@@ -34,15 +34,15 @@ func NewPool(ctx context.Context, databaseURL string, maxConns int) (*pgxpool.Po
 	connectCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	if err := pool.Ping(connectCtx); err != nil {
-		pool.Close()
-		if errors.Is(connectCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil {
-			return nil, fmt.Errorf("%w within %s: %w", errUnreachable, timeout, err)
-		}
-		return nil, fmt.Errorf("ping database: %w", err)
+	err = pool.Ping(connectCtx)
+	if err == nil {
+		return pool, nil
 	}
-
-	return pool, nil
+	pool.Close()
+	if errors.Is(connectCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil {
+		return nil, fmt.Errorf("%w within %s: %w", errUnreachable, timeout, err)
+	}
+	return nil, fmt.Errorf("ping database: %w", err)
 }
 
 func poolConfig(databaseURL string, maxConns int) (*pgxpool.Config, error) {

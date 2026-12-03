@@ -28,10 +28,12 @@ func TestEverySchemaAccountsForEveryField(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", provider, err)
 		}
+		var saveErr error
 		if *updateSchema {
-			if err := providerfields.Save(path, s); err != nil {
-				t.Fatal(err)
-			}
+			saveErr = providerfields.Save(path, s)
+		}
+		if saveErr != nil {
+			t.Fatal(saveErr)
 		}
 		if len(problems) > 0 {
 			t.Errorf("%s: %d fields are not accounted for in %s:\n%s", provider, len(problems), path, strings.Join(problems, "\n"))

@@ -359,17 +359,21 @@ func (s *RefreshingTokenSource) runRefresh(ctx context.Context, call *refreshCal
 	token, endpoint, err := s.advanceChain(ctx)
 
 	s.mu.Lock()
-	if err == nil {
-		s.resetBackoffLocked()
-		s.refreshedAt = s.now()
-	} else {
-		s.recordFailureLocked(ctx, endpoint, err)
-	}
+	s.settleRefreshLocked(ctx, endpoint, err)
 	s.inflight = nil
 	s.mu.Unlock()
 
 	call.token, call.err = token, err
 	close(call.done)
+}
+
+func (s *RefreshingTokenSource) settleRefreshLocked(ctx context.Context, endpoint string, err error) {
+	if err != nil {
+		s.recordFailureLocked(ctx, endpoint, err)
+		return
+	}
+	s.resetBackoffLocked()
+	s.refreshedAt = s.now()
 }
 
 func (s *RefreshingTokenSource) advanceChain(ctx context.Context) (string, string, error) {
@@ -700,17 +704,20 @@ func SelectTokenSource(ctx context.Context, getenv func(string) string, clk Cloc
 	settings := RefreshSettings{GrantEmail: getenv(envReadOnlyEmail), GrantPassword: getenv(envReadOnlyPassword)}
 	hasSignIn := passwordGrantComplete(settings.GrantEmail, settings.GrantPassword)
 
-	if supaURL != "" && anonKey != "" && (refreshTok != "" || hasSignIn) {
-		store := FileRefreshTokenStore{Path: RefreshTokenPath(getenv)}
-		src, err := NewRefreshingTokenSource(ctx, supaURL, anonKey, refreshTok, clk.Now, store, settings)
-		if err != nil {
-			slog.WarnContext(ctx, logRefreshSource, "mode", "refreshing", logging.KeyStatus, "invalid config, degrading to source-down", logging.KeyError, err)
-			return Credentials{Source: nullTokenSource{}, Health: noHealth}
-		}
-		slog.InfoContext(ctx, logRefreshSource, "mode", "refreshing", "persist_path", store.Path, "password_grant", hasSignIn)
-		return Credentials{Source: src, Health: func() (domain.CredentialHealth, bool) { return src.Health(), true }}
+	if supaURL == "" || anonKey == "" || (refreshTok == "" && !hasSignIn) {
+		return staticOrNullCredentials(ctx, getenv)
 	}
+	store := FileRefreshTokenStore{Path: RefreshTokenPath(getenv)}
+	src, err := NewRefreshingTokenSource(ctx, supaURL, anonKey, refreshTok, clk.Now, store, settings)
+	if err != nil {
+		slog.WarnContext(ctx, logRefreshSource, "mode", "refreshing", logging.KeyStatus, "invalid config, degrading to source-down", logging.KeyError, err)
+		return Credentials{Source: nullTokenSource{}, Health: noHealth}
+	}
+	slog.InfoContext(ctx, logRefreshSource, "mode", "refreshing", "persist_path", store.Path, "password_grant", hasSignIn)
+	return Credentials{Source: src, Health: func() (domain.CredentialHealth, bool) { return src.Health(), true }}
+}
 
+func staticOrNullCredentials(ctx context.Context, getenv func(string) string) Credentials {
 	if token := strings.TrimSpace(getenv(envReadOnlyToken)); token != "" {
 		slog.InfoContext(ctx, logRefreshSource, "mode", "static")
 		return Credentials{Source: domain.StaticTokenSource(token), Health: noHealth}

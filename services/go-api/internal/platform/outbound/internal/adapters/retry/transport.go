@@ -60,10 +60,12 @@ func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	var last attemptResult
 	for attempt := 0; attempt < attempts; attempt++ {
+		var retryErr error
 		if attempt > 0 {
-			if err := t.prepareRetry(req, attempt, last); err != nil {
-				return nil, err
-			}
+			retryErr = t.prepareRetry(req, attempt, last)
+		}
+		if retryErr != nil {
+			return nil, retryErr
 		}
 		resp, result, done := t.attempt(req, attempt, attempts)
 		if done {
@@ -89,10 +91,10 @@ func (t *Transport) attempt(req *http.Request, attempt, attempts int) (*http.Res
 		return nil, attemptResult{err: err}, true
 	}
 	resp, err := t.base.RoundTrip(req)
+	if err != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
+		return nil, attemptResult{err: err}, true
+	}
 	if err != nil {
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-			return nil, attemptResult{err: err}, true
-		}
 		return nil, attemptResult{err: err, cause: retryCause{errorClass: transportErrorClass(err)}}, false
 	}
 	if attempt < attempts-1 && retryableStatus(resp.StatusCode) {

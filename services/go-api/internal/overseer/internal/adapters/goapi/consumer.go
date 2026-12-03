@@ -131,10 +131,10 @@ func (c *Consumer) pump(ctx context.Context, body io.ReadCloser) {
 	dec := newSSEDecoder(watchdog)
 	for {
 		ev, err := dec.next()
+		if err != nil && ctx.Err() == nil {
+			c.markDropped(&domain.SourceDownError{Op: c.op(), Err: watchdog.cause(err)})
+		}
 		if err != nil {
-			if ctx.Err() == nil {
-				c.markDropped(&domain.SourceDownError{Op: c.op(), Err: watchdog.cause(err)})
-			}
 			return
 		}
 		if !c.emit(ctx, ev) {

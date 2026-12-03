@@ -178,29 +178,32 @@ func TestStripPreservesWhatTheScriptPrints(t *testing.T) {
 		{"heredoc delimiter after extra horizontal space", "cat <<   EOF\n# body\nEOF\n", "# body\n"},
 	}
 	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := bashStdout(t, tc.src); got != tc.want {
-				t.Fatalf("original script prints %q, want %q", got, tc.want)
-			}
-			dir := t.TempDir()
-			writeFile(t, dir, "s.sh", tc.src)
+		t.Run(tc.name, func(t *testing.T) { requireStripKeepsOutput(t, tc.src, tc.want) })
+	}
+}
 
-			var stdout strings.Builder
-			if code := run(t.Context(), []string{"strip", dir}, &stdout); code != 0 {
-				t.Fatalf("strip(%q) exit = %d, want 0; output:\n%s", tc.src, code, stdout.String())
-			}
-			stripped, err := os.ReadFile(filepath.Join(dir, "s.sh"))
-			if err != nil {
-				t.Fatalf("read stripped: %v", err)
-			}
-			if got := bashStdout(t, string(stripped)); got != tc.want {
-				t.Fatalf("strip(%q) = %q, which prints %q, want %q", tc.src, stripped, got, tc.want)
-			}
-			var check strings.Builder
-			if code := run(t.Context(), []string{"check", dir}, &check); code != 0 {
-				t.Fatalf("check after strip(%q) exit = %d, want 0; stripped %q; output:\n%s", tc.src, code, stripped, check.String())
-			}
-		})
+func requireStripKeepsOutput(t *testing.T, src, want string) {
+	t.Helper()
+	if got := bashStdout(t, src); got != want {
+		t.Fatalf("original script prints %q, want %q", got, want)
+	}
+	dir := t.TempDir()
+	writeFile(t, dir, "s.sh", src)
+
+	var stdout strings.Builder
+	if code := run(t.Context(), []string{"strip", dir}, &stdout); code != 0 {
+		t.Fatalf("strip(%q) exit = %d, want 0; output:\n%s", src, code, stdout.String())
+	}
+	stripped, err := os.ReadFile(filepath.Join(dir, "s.sh"))
+	if err != nil {
+		t.Fatalf("read stripped: %v", err)
+	}
+	if got := bashStdout(t, string(stripped)); got != want {
+		t.Fatalf("strip(%q) = %q, which prints %q, want %q", src, stripped, got, want)
+	}
+	var check strings.Builder
+	if code := run(t.Context(), []string{"check", dir}, &check); code != 0 {
+		t.Fatalf("check after strip(%q) exit = %d, want 0; stripped %q; output:\n%s", src, code, stripped, check.String())
 	}
 }
 

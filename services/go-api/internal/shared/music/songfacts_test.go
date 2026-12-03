@@ -176,25 +176,17 @@ func TestNoSongFactIsDefinedOutsideThePackage(t *testing.T) {
 		if walkErr != nil {
 			return walkErr
 		}
-		if entry.IsDir() {
-			if path == ownDir || entry.Name() == "node_modules" || entry.Name() == "vendor" {
-				return filepath.SkipDir
-			}
-			return nil
+		if entry.IsDir() && (path == ownDir || entry.Name() == "node_modules" || entry.Name() == "vendor") {
+			return filepath.SkipDir
 		}
-		if !strings.HasSuffix(path, ".go") {
+		if entry.IsDir() || !strings.HasSuffix(path, ".go") {
 			return nil
 		}
 		source, err := os.ReadFile(path)
 		if err != nil {
 			return errtest.Surface(err)
 		}
-		if copiedSongFactDefinitionRe.Match(source) {
-			copies = append(copies, path+": defines a song fact function that songfacts owns")
-		}
-		if !strings.HasSuffix(path, "_test.go") && hasEditionWordPattern(source) {
-			copies = append(copies, path+": keeps its own edition word list")
-		}
+		copies = append(copies, songFactCopiesIn(path, source)...)
 		return nil
 	})
 	if err != nil {
@@ -203,4 +195,15 @@ func TestNoSongFactIsDefinedOutsideThePackage(t *testing.T) {
 	if len(copies) > 0 {
 		t.Fatalf("song facts live in internal/shared/songfacts only:\n%s", strings.Join(copies, "\n"))
 	}
+}
+
+func songFactCopiesIn(path string, source []byte) []string {
+	var copies []string
+	if copiedSongFactDefinitionRe.Match(source) {
+		copies = append(copies, path+": defines a song fact function that songfacts owns")
+	}
+	if !strings.HasSuffix(path, "_test.go") && hasEditionWordPattern(source) {
+		copies = append(copies, path+": keeps its own edition word list")
+	}
+	return copies
 }

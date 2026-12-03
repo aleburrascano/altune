@@ -96,11 +96,12 @@ func TestMatches_ReleaseVariantsCarryTheirVeto(t *testing.T) {
 	for title, want := range cases {
 		var found bool
 		for _, entry := range music.MatchVersionPhrases(music.TitleTokens(title)) {
-			if entry.Label == want.label {
-				found = true
-				if entry.Veto != want.veto {
-					t.Errorf("Matches(%q) %s veto = %v, want %v", title, want.label, entry.Veto, want.veto)
-				}
+			if entry.Label != want.label {
+				continue
+			}
+			found = true
+			if entry.Veto != want.veto {
+				t.Errorf("Matches(%q) %s veto = %v, want %v", title, want.label, entry.Veto, want.veto)
 			}
 		}
 		if !found {

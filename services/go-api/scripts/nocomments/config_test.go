@@ -214,27 +214,30 @@ func repoWideCheck(t *testing.T, k kind) {
 		if !k.match(relPath, nil) {
 			continue
 		}
-		t.Run(relPath, func(t *testing.T) {
-			src, err := os.ReadFile(root + "/" + relPath)
-			if err != nil {
-				t.Fatalf("read %s: %v", relPath, err)
-			}
-			spans, err := k.comments(src)
-			if err != nil {
-				t.Fatalf("comments %s: %v", relPath, err)
-			}
-			stripped := deleteSpans(src, spans)
-			if err := k.same(src, stripped); err != nil {
-				t.Fatalf("%s: %v", relPath, err)
-			}
-			remaining, err := k.comments(stripped)
-			if err != nil {
-				t.Fatalf("reparse stripped %s: %v", relPath, err)
-			}
-			if len(remaining) != 0 {
-				t.Fatalf("%s: %d comments remain after strip", relPath, len(remaining))
-			}
-		})
+		t.Run(relPath, func(t *testing.T) { requireStripsCleanly(t, k, root, relPath) })
+	}
+}
+
+func requireStripsCleanly(t *testing.T, k kind, root, relPath string) {
+	t.Helper()
+	src, err := os.ReadFile(root + "/" + relPath)
+	if err != nil {
+		t.Fatalf("read %s: %v", relPath, err)
+	}
+	spans, err := k.comments(src)
+	if err != nil {
+		t.Fatalf("comments %s: %v", relPath, err)
+	}
+	stripped := deleteSpans(src, spans)
+	if err := k.same(src, stripped); err != nil {
+		t.Fatalf("%s: %v", relPath, err)
+	}
+	remaining, err := k.comments(stripped)
+	if err != nil {
+		t.Fatalf("reparse stripped %s: %v", relPath, err)
+	}
+	if len(remaining) != 0 {
+		t.Fatalf("%s: %d comments remain after strip", relPath, len(remaining))
 	}
 }
 

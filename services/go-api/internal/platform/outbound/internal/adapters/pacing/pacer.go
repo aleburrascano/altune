@@ -148,14 +148,15 @@ func (l *hostLimiter) await(ctx context.Context, limit time.Duration, shed error
 	if err != nil || delay == 0 {
 		return err
 	}
-	if err := l.sleep(ctx, delay); err != nil {
-		l.release(reservation)
-		if errors.Is(shed, errQueueTimeout) && errors.Is(err, context.DeadlineExceeded) {
-			return errQueueTimeout
-		}
-		return err
+	sleepErr := l.sleep(ctx, delay)
+	if sleepErr == nil {
+		return nil
 	}
-	return nil
+	l.release(reservation)
+	if errors.Is(shed, errQueueTimeout) && errors.Is(sleepErr, context.DeadlineExceeded) {
+		return errQueueTimeout
+	}
+	return sleepErr
 }
 
 func (l *hostLimiter) admit(ctx context.Context, limit time.Duration, shed error) (*rate.Reservation, time.Duration, error) {

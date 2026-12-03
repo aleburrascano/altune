@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -25,46 +26,56 @@ func wiringViolations(fset *token.FileSet, files map[string]*ast.File) map[strin
 	_ = fset
 	out := map[string][]string{}
 	for name, f := range files {
-		set := map[string]bool{}
-		syncNames, atomicNames := importNames(f)
-		ast.Inspect(f, func(n ast.Node) bool {
-			switch n := n.(type) {
-			case *ast.FuncDecl:
-				if n.Recv != nil && (n.Name.Name == "ServeHTTP" || n.Name.Name == "RoundTrip") {
-					set[ruleRuntimeMethod] = true
-				}
-			case *ast.CallExpr:
-				if id, ok := n.Fun.(*ast.Ident); ok && id.Name == "recover" && id.Obj == nil {
-					set[ruleRecover] = true
-				}
-			case *ast.ForStmt:
-				if containsSelect(n.Body) {
-					set[ruleSelectInFor] = true
-				}
-			case *ast.RangeStmt:
-				if containsSelect(n.Body) {
-					set[ruleSelectInFor] = true
-				}
-			case *ast.StructType:
-				for _, fld := range n.Fields.List {
-					if isSyncStateType(fld.Type, syncNames, atomicNames) {
-						set[ruleSyncStateField] = true
-					}
-				}
-			}
-			return true
-		})
-		if len(set) == 0 {
-			continue
+		if rules := fileViolations(f); len(rules) > 0 {
+			out[name] = rules
 		}
-		rules := make([]string, 0, len(set))
-		for r := range set {
-			rules = append(rules, r)
-		}
-		sort.Strings(rules)
-		out[name] = rules
 	}
 	return out
+}
+
+func fileViolations(f *ast.File) []string {
+	set := map[string]bool{}
+	syncNames, atomicNames := importNames(f)
+	ast.Inspect(f, func(n ast.Node) bool {
+		if rule := violatedRule(n, syncNames, atomicNames); rule != "" {
+			set[rule] = true
+		}
+		return true
+	})
+	rules := make([]string, 0, len(set))
+	for r := range set {
+		rules = append(rules, r)
+	}
+	sort.Strings(rules)
+	return rules
+}
+
+func violatedRule(n ast.Node, syncNames, atomicNames map[string]bool) string {
+	switch n := n.(type) {
+	case *ast.FuncDecl:
+		if n.Recv != nil && (n.Name.Name == "ServeHTTP" || n.Name.Name == "RoundTrip") {
+			return ruleRuntimeMethod
+		}
+	case *ast.CallExpr:
+		if id, ok := n.Fun.(*ast.Ident); ok && id.Name == "recover" && id.Obj == nil {
+			return ruleRecover
+		}
+	case *ast.ForStmt:
+		if containsSelect(n.Body) {
+			return ruleSelectInFor
+		}
+	case *ast.RangeStmt:
+		if containsSelect(n.Body) {
+			return ruleSelectInFor
+		}
+	case *ast.StructType:
+		if slices.ContainsFunc(n.Fields.List, func(fld *ast.Field) bool {
+			return isSyncStateType(fld.Type, syncNames, atomicNames)
+		}) {
+			return ruleSyncStateField
+		}
+	}
+	return ""
 }
 
 func importNames(f *ast.File) (syncNames, atomicNames map[string]bool) {

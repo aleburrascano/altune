@@ -44,14 +44,10 @@ func sqlCommentSpan(src []byte, start, end int) span {
 	line := bytes.Count(src[:start], []byte{'\n'}) + 1
 	lineStart := bytes.LastIndexByte(src[:start], '\n') + 1
 	lineEnd := lineEndOffset(src, end)
-	if isBlank(src[lineStart:start]) && isBlank(src[end:lineEnd]) {
-		consumed := lineEnd
-		if consumed < len(src) {
-			consumed++
-		}
-		return span{lineStart, consumed, line}
+	if !isBlank(src[lineStart:start]) || !isBlank(src[end:lineEnd]) {
+		return span{trimTrailingSpace(src, lineStart, start), end, line}
 	}
-	return span{trimTrailingSpace(src, lineStart, start), end, line}
+	return span{lineStart, min(lineEnd+1, len(src)), line}
 }
 
 func sqlParsesEqual(before, after []byte) error {

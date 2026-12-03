@@ -334,19 +334,14 @@ func TestFeed_CancelRacingStopNeverPanics(t *testing.T) {
 }
 
 func TestFeed_SubscribeRacingStopEitherRefusesOrLaterCloses(t *testing.T) {
-	type sub struct {
-		closed func() bool
-		cancel func()
-		err    error
-	}
 	for round := 0; round < 50; round++ {
 		f, _, stop := startFeed(t)
-		results := make(chan sub, feedCeiling)
+		results := make(chan feedSubscription, feedCeiling)
 		go func() {
 			defer close(results)
 			for i := 0; i < feedCeiling; i++ {
 				ch, cancel, err := f.Subscribe()
-				results <- sub{func() bool { return closesWithin(ch, 2*time.Second) }, cancel, err}
+				results <- feedSubscription{func() bool { return closesWithin(ch, 2*time.Second) }, cancel, err}
 			}
 		}()
 
@@ -354,18 +349,29 @@ func TestFeed_SubscribeRacingStopEitherRefusesOrLaterCloses(t *testing.T) {
 		f.Shutdown(timingtest.CleanupContext(t))
 
 		for r := range results {
-			if r.err != nil {
-				if !errors.Is(r.err, service.ErrFeedStopped) {
-					t.Fatalf("round %d: Subscribe racing stop = %v, want nil or ErrFeedStopped", round, r.err)
-				}
-				continue
-			}
-			if !r.closed() {
-				t.Fatalf("round %d: a subscriber admitted while the feed stopped was never closed", round)
-			}
-			r.cancel()
+			requireRefusedOrClosed(t, r, round)
 		}
 	}
+}
+
+type feedSubscription struct {
+	closed func() bool
+	cancel func()
+	err    error
+}
+
+func requireRefusedOrClosed(t *testing.T, r feedSubscription, round int) {
+	t.Helper()
+	if r.err != nil && !errors.Is(r.err, service.ErrFeedStopped) {
+		t.Fatalf("round %d: Subscribe racing stop = %v, want nil or ErrFeedStopped", round, r.err)
+	}
+	if r.err != nil {
+		return
+	}
+	if !r.closed() {
+		t.Fatalf("round %d: a subscriber admitted while the feed stopped was never closed", round)
+	}
+	r.cancel()
 }
 
 func TestFeed_OverflowingSubscriberRaisesDropped(t *testing.T) {

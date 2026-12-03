@@ -62,11 +62,7 @@ func tomlScanStep(st *tomlScanState) error {
 func tomlCommentSpan(src []byte, lineStart, hashPos, line int) (span, int) {
 	end := lineEndOffset(src, hashPos)
 	if isBlank(src[lineStart:hashPos]) {
-		consumed := end
-		if consumed < len(src) {
-			consumed++
-		}
-		return span{lineStart, consumed, line}, end
+		return span{lineStart, min(end+1, len(src)), line}, end
 	}
 	endBeforeCR := end
 	if endBeforeCR > hashPos && src[endBeforeCR-1] == '\r' {

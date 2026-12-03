@@ -41,12 +41,13 @@ func TestCorrelationHandler_NoIDLeavesRecordUntagged(t *testing.T) {
 	slog.InfoContext(t.Context(), "no.correlation")
 
 	for _, r := range ring.Snapshot() {
-		if r.Message == "no.correlation" {
-			if _, ok := r.Attrs["corr_id"]; ok {
-				t.Errorf("corr_id present %q on a log with no correlation context", r.Attrs["corr_id"])
-			}
-			return
+		if r.Message != "no.correlation" {
+			continue
 		}
+		if _, ok := r.Attrs["corr_id"]; ok {
+			t.Errorf("corr_id present %q on a log with no correlation context", r.Attrs["corr_id"])
+		}
+		return
 	}
 	t.Fatal("expected no.correlation captured")
 }

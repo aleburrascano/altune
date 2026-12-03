@@ -150,11 +150,9 @@ func relabel(ctx context.Context, track *library.Track, given *download.TrackLab
 		return nil
 	}
 	label := *given
-	if label.Year != 0 {
-		if _, err := library.NewYear(label.Year, now()); err != nil {
-			slog.WarnContext(ctx, "acquisition.relabel_year_dropped", logging.KeyTrackID, track.ID().String(), "year", label.Year)
-			label.Year = 0
-		}
+	if label.Year != 0 && !isValidYear(label.Year, now) {
+		slog.WarnContext(ctx, "acquisition.relabel_year_dropped", logging.KeyTrackID, track.ID().String(), "year", label.Year)
+		label.Year = 0
 	}
 	oldMBID, oldTitle := "", track.Title()
 	if track.CatalogMBID() != nil {
@@ -168,6 +166,11 @@ func relabel(ctx context.Context, track *library.Track, given *download.TrackLab
 		"old_mbid", oldMBID, "new_mbid", *track.CatalogMBID(),
 		"old_title", oldTitle, "new_title", track.Title())
 	return nil
+}
+
+func isValidYear(year int, now clock.Func) bool {
+	_, err := library.NewYear(year, now())
+	return err == nil
 }
 
 func recordLengthCheck(ctx context.Context, track *library.Track, measured music.TrackLength) {

@@ -27,13 +27,12 @@ func TestParseTrackId(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			id, err := ids.ParseTrackId(tt.input)
-			if tt.wantErr {
-				if err == nil {
-					t.Fatalf("expected error for input %q, got nil", tt.input)
-				}
+			switch {
+			case tt.wantErr && err == nil:
+				t.Fatalf("expected error for input %q, got nil", tt.input)
+			case tt.wantErr:
 				return
-			}
-			if err != nil {
+			case err != nil:
 				t.Fatalf("unexpected error: %v", err)
 			}
 			if got := id.String(); got != tt.wantStr {

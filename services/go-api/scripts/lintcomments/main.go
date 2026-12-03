@@ -45,11 +45,13 @@ func run(ctx context.Context, args []string, stdout io.Writer) int {
 
 func runDiff(ctx context.Context, args []string, stdout io.Writer) int {
 	rawBase := args[0]
+	var chdirErr error
 	if len(args) >= 2 {
-		if err := os.Chdir(args[1]); err != nil {
-			fmt.Fprintf(os.Stderr, "chdir %s: %v\n", args[1], err)
-			return 2
-		}
+		chdirErr = os.Chdir(args[1])
+	}
+	if chdirErr != nil {
+		fmt.Fprintf(os.Stderr, "chdir %s: %v\n", args[1], chdirErr)
+		return 2
 	}
 	base, err := resolveBase(ctx, rawBase)
 	if err != nil {
@@ -129,10 +131,10 @@ func commentsUnder(dir string) ([]violation, error) {
 		if err != nil {
 			return err
 		}
+		if entry.IsDir() && skippedDirs[entry.Name()] {
+			return filepath.SkipDir
+		}
 		if entry.IsDir() {
-			if skippedDirs[entry.Name()] {
-				return filepath.SkipDir
-			}
 			return nil
 		}
 		if !strings.HasSuffix(path, ".go") {

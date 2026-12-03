@@ -54,12 +54,11 @@ func (c *countMap) evictMin() {
 			minKey, minCount, first = k, v, false
 		}
 	}
-	if !first {
-		delete(c.counts, minKey)
-		if c.evicted < math.MaxInt {
-			c.evicted++
-		}
+	if first {
+		return
 	}
+	delete(c.counts, minKey)
+	c.evicted = min(c.evicted+1, math.MaxInt)
 }
 
 func (c *countMap) evictions() int { return c.evicted }
@@ -151,9 +150,10 @@ func (w *activityWindow) add(at time.Time, user string) (windowTotals, bool) {
 	slot := at.Truncate(w.window)
 	var totals windowTotals
 	ok := false
-	if w.curStart.IsZero() {
+	switch {
+	case w.curStart.IsZero():
 		w.reset(slot)
-	} else if slot.After(w.curStart) {
+	case slot.After(w.curStart):
 		totals = windowTotals{at: w.curStart, requests: w.curCount, users: len(w.curUsers)}
 		ok = true
 		w.reset(slot)

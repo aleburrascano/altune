@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"go/format"
+	"maps"
 	"slices"
 	"strings"
 	"unicode"
@@ -31,14 +32,20 @@ type schema struct {
 	Minimum              *float64          `json:"minimum"`
 }
 
+type specMedia struct {
+	Schema schema `json:"schema"`
+}
+
+type specResponse struct {
+	Content map[string]specMedia `json:"content"`
+}
+
+type specOperation struct {
+	Responses map[string]specResponse `json:"responses"`
+}
+
 type specDocument struct {
-	Paths map[string]map[string]struct {
-		Responses map[string]struct {
-			Content map[string]struct {
-				Schema schema `json:"schema"`
-			} `json:"content"`
-		} `json:"responses"`
-	} `json:"paths"`
+	Paths      map[string]map[string]specOperation `json:"paths"`
 	Components struct {
 		Schemas map[string]schema `json:"schemas"`
 	} `json:"components"`
@@ -98,66 +105,71 @@ func observeRoots(doc specDocument) []string {
 			continue
 		}
 		for _, op := range operations {
-			for status, resp := range op.Responses {
-				if !strings.HasPrefix(status, "2") {
-					continue
-				}
-				for _, media := range resp.Content {
-					if name, ok := strings.CutPrefix(media.Schema.Ref, refPrefix); ok {
-						roots = append(roots, name)
-					}
-				}
+			roots = append(roots, successRoots(op)...)
+		}
+	}
+	return roots
+}
+
+func successRoots(op specOperation) []string {
+	var roots []string
+	for status, resp := range op.Responses {
+		if !strings.HasPrefix(status, "2") {
+			continue
+		}
+		for _, media := range resp.Content {
+			if name, ok := strings.CutPrefix(media.Schema.Ref, refPrefix); ok {
+				roots = append(roots, name)
 			}
 		}
 	}
 	return roots
 }
 
-func reachable(doc specDocument, roots []string) ([]string, error) {
-	seen := map[string]bool{}
-	var visit func(name string) error
-	var walk func(s schema) error
-	visit = func(name string) error {
-		if seen[name] {
-			return nil
-		}
-		s, ok := doc.Components.Schemas[name]
-		if !ok {
-			return fmt.Errorf("the spec has no schema %s", name)
-		}
-		seen[name] = true
-		return walk(s)
-	}
-	walk = func(s schema) error {
-		if name, ok := strings.CutPrefix(s.Ref, refPrefix); ok {
-			return visit(name)
-		}
-		for _, prop := range s.Properties {
-			if err := walk(prop); err != nil {
-				return err
-			}
-		}
-		if s.Items != nil {
-			if err := walk(*s.Items); err != nil {
-				return err
-			}
-		}
-		if extra, ok := additional(s); ok {
-			return walk(extra)
-		}
+type reachWalker struct {
+	schemas map[string]schema
+	seen    map[string]bool
+}
+
+func (w *reachWalker) visit(name string) error {
+	if w.seen[name] {
 		return nil
 	}
+	s, ok := w.schemas[name]
+	if !ok {
+		return fmt.Errorf("the spec has no schema %s", name)
+	}
+	w.seen[name] = true
+	return w.walk(s)
+}
+
+func (w *reachWalker) walk(s schema) error {
+	if name, ok := strings.CutPrefix(s.Ref, refPrefix); ok {
+		return w.visit(name)
+	}
+	children := slices.Collect(maps.Values(s.Properties))
+	if s.Items != nil {
+		children = append(children, *s.Items)
+	}
+	if extra, ok := additional(s); ok {
+		children = append(children, extra)
+	}
+	for _, child := range children {
+		if err := w.walk(child); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func reachable(doc specDocument, roots []string) ([]string, error) {
+	w := &reachWalker{schemas: doc.Components.Schemas, seen: map[string]bool{}}
 	for _, root := range roots {
-		if err := visit(root); err != nil {
+		if err := w.visit(root); err != nil {
 			return nil, err
 		}
 	}
-	names := make([]string, 0, len(seen))
-	for name := range seen {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	return names, nil
+	return slices.Sorted(maps.Keys(w.seen)), nil
 }
 
 func additional(s schema) (schema, bool) {
@@ -214,41 +226,57 @@ func (g *emitter) goType(s schema) (string, error) {
 	}
 	switch k.names[0] {
 	case "string":
-		if s.Format == timeFormat {
-			g.usesTime = true
-			return k.typed("time.Time"), nil
-		}
-		return k.typed("string"), nil
+		return g.stringType(s, k), nil
 	case "integer":
-		if s.Minimum != nil && *s.Minimum == 0 {
-			return k.typed("uint64"), nil
-		}
-		return k.typed("int64"), nil
+		return integerType(s, k), nil
 	case "number":
 		return k.typed("float64"), nil
 	case "boolean":
 		return k.typed("bool"), nil
 	case "array":
-		if s.Items == nil {
-			return "", errors.New("an array without items")
-		}
-		item, err := g.goType(*s.Items)
-		if err != nil {
-			return "", err
-		}
-		return "[]" + item, nil
+		return g.arrayType(s)
 	case "object":
-		extra, ok := additional(s)
-		if !ok {
-			return "", errors.New("an object without additionalProperties of one schema")
-		}
-		value, err := g.goType(extra)
-		if err != nil {
-			return "", err
-		}
-		return "map[string]" + value, nil
+		return g.mapType(s)
 	}
 	return "", fmt.Errorf("type %s has no Go type", s.Type)
+}
+
+func (g *emitter) stringType(s schema, k kinds) string {
+	if s.Format != timeFormat {
+		return k.typed("string")
+	}
+	g.usesTime = true
+	return k.typed("time.Time")
+}
+
+func integerType(s schema, k kinds) string {
+	if s.Minimum != nil && *s.Minimum == 0 {
+		return k.typed("uint64")
+	}
+	return k.typed("int64")
+}
+
+func (g *emitter) arrayType(s schema) (string, error) {
+	if s.Items == nil {
+		return "", errors.New("an array without items")
+	}
+	item, err := g.goType(*s.Items)
+	if err != nil {
+		return "", err
+	}
+	return "[]" + item, nil
+}
+
+func (g *emitter) mapType(s schema) (string, error) {
+	extra, ok := additional(s)
+	if !ok {
+		return "", errors.New("an object without additionalProperties of one schema")
+	}
+	value, err := g.goType(extra)
+	if err != nil {
+		return "", err
+	}
+	return "map[string]" + value, nil
 }
 
 func (k kinds) typed(goType string) string {

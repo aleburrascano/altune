@@ -719,13 +719,10 @@ func TestUpdatePosition_ClassifiesUnappliedSaves(t *testing.T) {
 
 			err := repo.UpdatePosition(t.Context(), testPosition(t))
 
-			if tt.want == nil {
-				if err != nil {
-					t.Fatalf("UpdatePosition = %v, want nil", err)
-				}
-				return
-			}
-			if !errors.Is(err, tt.want) {
+			switch {
+			case tt.want == nil && err != nil:
+				t.Fatalf("UpdatePosition = %v, want nil", err)
+			case tt.want != nil && !errors.Is(err, tt.want):
 				t.Fatalf("UpdatePosition = %v, want %v", err, tt.want)
 			}
 		})

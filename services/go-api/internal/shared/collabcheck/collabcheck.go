@@ -68,20 +68,24 @@ func constructorSetFields(pass *analysis.Pass, files []*ast.File) map[*types.Var
 			if !ok || fn.Recv != nil || fn.Body == nil || !returnsNamedStruct(pass, fn) {
 				continue
 			}
-			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				switch n := n.(type) {
-				case *ast.KeyValueExpr:
-					markKey(pass, set, n.Key)
-				case *ast.AssignStmt:
-					for _, lhs := range n.Lhs {
-						markSelector(pass, set, lhs)
-					}
-				}
-				return true
-			})
+			markConstructorWrites(pass, set, fn.Body)
 		}
 	}
 	return set
+}
+
+func markConstructorWrites(pass *analysis.Pass, set map[*types.Var]bool, body *ast.BlockStmt) {
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.KeyValueExpr:
+			markKey(pass, set, n.Key)
+		case *ast.AssignStmt:
+			for _, lhs := range n.Lhs {
+				markSelector(pass, set, lhs)
+			}
+		}
+		return true
+	})
 }
 
 func returnsNamedStruct(pass *analysis.Pass, fn *ast.FuncDecl) bool {
@@ -93,10 +97,12 @@ func returnsNamedStruct(pass *analysis.Pass, fn *ast.FuncDecl) bool {
 		if p, ok := t.(*types.Pointer); ok {
 			t = p.Elem()
 		}
-		if named, ok := t.(*types.Named); ok {
-			if _, isStruct := named.Underlying().(*types.Struct); isStruct && named.Obj().Pkg() == pass.Pkg {
-				return true
-			}
+		named, ok := t.(*types.Named)
+		if !ok {
+			continue
+		}
+		if _, isStruct := named.Underlying().(*types.Struct); isStruct && named.Obj().Pkg() == pass.Pkg {
+			return true
 		}
 	}
 	return false
@@ -127,9 +133,10 @@ func reportNilCheck(pass *analysis.Pass, constructed map[*types.Var]bool, n *ast
 		return
 	}
 	subject := n.X
-	if isNil(pass, n.X) {
+	switch {
+	case isNil(pass, n.X):
 		subject = n.Y
-	} else if !isNil(pass, n.Y) {
+	case !isNil(pass, n.Y):
 		return
 	}
 	sel, ok := ast.Unparen(subject).(*ast.SelectorExpr)

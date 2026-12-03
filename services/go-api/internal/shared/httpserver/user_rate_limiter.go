@@ -84,15 +84,16 @@ func (l *userRateLimiter) Middleware(userKey userKeyFunc, refused error, onRefus
 				next.ServeHTTP(w, r)
 				return
 			}
-			if allowed, wait := l.Allow(key); !allowed {
-				if onRefused != nil {
-					onRefused()
-				}
-				w.Header().Set("Retry-After", RetryAfterSeconds(wait))
-				HandleServiceError(w, r, refused)
+			allowed, wait := l.Allow(key)
+			if allowed {
+				next.ServeHTTP(w, r)
 				return
 			}
-			next.ServeHTTP(w, r)
+			if onRefused != nil {
+				onRefused()
+			}
+			w.Header().Set("Retry-After", RetryAfterSeconds(wait))
+			HandleServiceError(w, r, refused)
 		})
 	}
 }

@@ -271,11 +271,12 @@ func isSignatureRejection(err error) bool {
 }
 
 func (v *SupabaseJWTVerifier) retryAfterKeyRefresh(ctx context.Context, tokenStr string, rejection error) (jwt.Token, error) {
-	if err := v.refresher.RefreshIfStale(ctx); err != nil {
-		if errors.Is(err, errJWKSRefreshRecent) {
-			return nil, rejection
-		}
-		return nil, fmt.Errorf("refresh JWKS after signature rejection: %w", err)
+	refreshErr := v.refresher.RefreshIfStale(ctx)
+	switch {
+	case errors.Is(refreshErr, errJWKSRefreshRecent):
+		return nil, rejection
+	case refreshErr != nil:
+		return nil, fmt.Errorf("refresh JWKS after signature rejection: %w", refreshErr)
 	}
 	keySet, err := v.cache.Get(ctx, v.jwksURL)
 	if err != nil {
@@ -302,10 +303,12 @@ func checkLifetime(token jwt.Token) error {
 }
 
 func (v *SupabaseJWTVerifier) fetchKeySet(ctx context.Context) (jwk.Set, error) {
+	var refreshErr error
 	if !v.primed.Load() {
-		if err := v.refresher.Refresh(ctx); err != nil {
-			return nil, fmt.Errorf("fetch JWKS: %w", err)
-		}
+		refreshErr = v.refresher.Refresh(ctx)
+	}
+	if refreshErr != nil {
+		return nil, fmt.Errorf("fetch JWKS: %w", refreshErr)
 	}
 
 	keySet, err := v.cache.Get(ctx, v.jwksURL)

@@ -34,16 +34,23 @@ func sweepAudioStore(ctx context.Context, cfg *config.Config, refs library.Audio
 		return fmt.Errorf("call failed: %w", err)
 	}
 
-	var tally stagingsweep.Tally
-	if mode == Apply {
-		tally, err = stagingsweep.Sweep(ctx, backend, backend.Ages, refs, clock.Now())
-	} else {
-		tally, err = stagingsweep.Preview(ctx, backend.Ages, refs, clock.Now())
-	}
+	tally, err := sweepOrPreview(ctx, backend, backend.Ages, refs, mode)
 	if err != nil {
-		return fmt.Errorf("preview: %w", err)
+		return err
 	}
 	return reportSweep(ctx, tally.Deleted, tally.KeptReferenced, tally.KeptFresh, tally.Failed, mode)
+}
+
+func sweepOrPreview(ctx context.Context, store library.AudioStore, ages library.AudioAgeLister, refs library.AudioRefPrefixLister, mode RunMode) (stagingsweep.Tally, error) {
+	run := func() (stagingsweep.Tally, error) { return stagingsweep.Preview(ctx, ages, refs, clock.Now()) }
+	if mode == Apply {
+		run = func() (stagingsweep.Tally, error) { return stagingsweep.Sweep(ctx, store, ages, refs, clock.Now()) }
+	}
+	tally, err := run()
+	if err != nil {
+		return tally, fmt.Errorf("preview: %w", err)
+	}
+	return tally, nil
 }
 
 func reportSweep(ctx context.Context, deleted, keptReferenced, keptFresh, failed int, mode RunMode) error {

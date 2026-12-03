@@ -235,13 +235,14 @@ func (h *EventStreamHandler) writeHeartbeat(ctx context.Context, conn *sseConn, 
 }
 
 func (h *EventStreamHandler) writeLiveEvent(ctx context.Context, conn *sseConn, evt events.Event, deliveredThroughID uint64) error {
-	if streamGapped(deliveredThroughID, evt.ID) {
-		slog.WarnContext(ctx, "sse.stream_gap",
-			"delivered_through_id", deliveredThroughID,
-			"event_id", evt.ID, "lost", evt.ID-deliveredThroughID-1)
-		if err := conn.writeResync(); err != nil {
-			return err
-		}
+	if !streamGapped(deliveredThroughID, evt.ID) {
+		return conn.writeEvent(ctx, evt)
+	}
+	slog.WarnContext(ctx, "sse.stream_gap",
+		"delivered_through_id", deliveredThroughID,
+		"event_id", evt.ID, "lost", evt.ID-deliveredThroughID-1)
+	if err := conn.writeResync(); err != nil {
+		return err
 	}
 	return conn.writeEvent(ctx, evt)
 }

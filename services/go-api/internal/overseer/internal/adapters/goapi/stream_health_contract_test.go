@@ -3,7 +3,6 @@ package goapi_test
 import (
 	"altune/go-api/internal/overseer/internal/adapters/goapi"
 	"altune/go-api/internal/overseer/internal/domain"
-	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"net/http"
@@ -64,27 +63,8 @@ func TestLogsStreamStatusNeverPairsAStatusWithTheWrongReason(t *testing.T) {
 		defer func() { cancel(); <-done }()
 		<-transport.tight
 
-		var mismatches, downs atomic.Int64
-		readers := timingtest.NewGroup(t)
-		for range 2 {
-			readers.Go(t.Context(), func() {
-				for transport.dials.Load() < goAPIDialsPastGrace+goAPIFlipsToWatch {
-					status, reason := domain.StreamStatus(c)
-					if status == domain.StatusDown {
-						downs.Add(1)
-					}
-					if (status == domain.StatusUp) != (status.PanelReason(reason) == "") {
-						mismatches.Add(1)
-					}
-				}
-			})
-		}
-		readers.Wait()
-		if n := mismatches.Load(); n > 0 {
-			t.Fatalf("readers saw %d status/reason pairs that never coexisted", n)
-		}
-		if downs.Load() == 0 {
-			t.Fatal("readers never saw the stream down; the flapping never left the grace window")
-		}
+		requireStatusReasonPairsHold(t, c, func() bool {
+			return transport.dials.Load() < goAPIDialsPastGrace+goAPIFlipsToWatch
+		})
 	})
 }
