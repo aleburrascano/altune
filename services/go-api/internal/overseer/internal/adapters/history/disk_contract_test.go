@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/timingtest"
 	"bytes"
 	"context"
 	"database/sql"
@@ -45,7 +46,7 @@ func openStoreAt(t testing.TB, path string, now clock.Func) *store {
 
 func openStoreAtWith(t testing.TB, path string, now clock.Func, settings history.Settings) *store {
 	t.Helper()
-	d, err := history.OpenStore(context.Background(), path, now, clock.NewTicker, settings)
+	d, err := history.OpenStore(t.Context(), path, now, clock.NewTicker, settings)
 	if err != nil {
 		t.Fatalf("sqlite.Open: %v", err)
 	}
@@ -73,7 +74,7 @@ func openTempAtWith(t *testing.T, now clock.Func, settings history.Settings) (*s
 	path := filepath.Join(t.TempDir(), "history.db")
 	deadline := clock.Now().Add(2 * time.Minute)
 	for {
-		d, err := history.OpenStore(context.Background(), path, now, clock.NewTicker, settings)
+		d, err := history.OpenStore(t.Context(), path, now, clock.NewTicker, settings)
 		if err == nil {
 			t.Cleanup(func() { _ = d.Close() })
 			return &store{Disk: d, raw: rawConn(t, path)}, path
@@ -87,7 +88,7 @@ func openTempAtWith(t *testing.T, now clock.Func, settings history.Settings) (*s
 func countRows(t *testing.T, d *store, bucket, series string) int {
 	t.Helper()
 	var n int
-	if err := d.raw.QueryRow("SELECT COUNT(*) FROM points WHERE bucket = ? AND series = ?", bucket, series).Scan(&n); err != nil {
+	if err := d.raw.QueryRowContext(t.Context(), "SELECT COUNT(*) FROM points WHERE bucket = ? AND series = ?", bucket, series).Scan(&n); err != nil {
 		t.Fatalf("count rows: %v", err)
 	}
 	return n
@@ -105,13 +106,13 @@ func TestWritingPastTheCapLeavesExactlyTheCapNewestPoints(t *testing.T) {
 	d, _ := openTempWith(t, history.Settings{Cap: rowCap})
 
 	for i := range rowCap + extra {
-		d.Record(context.Background(), "reliability", "up", domain.Point{At: sQLiteBase.Add(time.Duration(i) * time.Second), Value: float64(i)})
+		d.Record(t.Context(), "reliability", "up", domain.Point{At: sQLiteBase.Add(time.Duration(i) * time.Second), Value: float64(i)})
 	}
 
 	if got := countRows(t, d, "reliability", "up"); got != rowCap {
 		t.Fatalf("rows after %d writes = %d, want exactly the cap %d", rowCap+extra, got, rowCap)
 	}
-	points, err := d.Query(context.Background(), "reliability", "up", sQLiteBase, sQLiteBase.Add(time.Hour))
+	points, err := d.Query(t.Context(), "reliability", "up", sQLiteBase, sQLiteBase.Add(time.Hour))
 	if err != nil {
 		t.Fatalf("Query: %v", err)
 	}
@@ -126,9 +127,9 @@ func TestWritingPastTheCapLeavesExactlyTheCapNewestPoints(t *testing.T) {
 func TestCapIsPerSeries(t *testing.T) {
 	d, _ := openTempWith(t, history.Settings{Cap: 5})
 	for i := range 8 {
-		d.Record(context.Background(), "reliability", "up", domain.Point{At: sQLiteBase.Add(time.Duration(i) * time.Second), Value: 1})
+		d.Record(t.Context(), "reliability", "up", domain.Point{At: sQLiteBase.Add(time.Duration(i) * time.Second), Value: 1})
 	}
-	d.Record(context.Background(), "reliability", "latency_ms", domain.Point{At: sQLiteBase, Value: 12})
+	d.Record(t.Context(), "reliability", "latency_ms", domain.Point{At: sQLiteBase, Value: 12})
 
 	if got := countRows(t, d, "reliability", "latency_ms"); got != 1 {
 		t.Fatalf("latency_ms rows = %d, want 1: one series filling its cap must not evict another", got)
@@ -138,14 +139,14 @@ func TestCapIsPerSeries(t *testing.T) {
 func TestPruneDropsPointsOlderThanRetention(t *testing.T) {
 	now := sQLiteBase.Add(30 * 24 * time.Hour)
 	d, _ := openTempAt(t, func() time.Time { return now })
-	d.Record(context.Background(), "reliability", "up", domain.Point{At: now.Add(-history.DefaultRetention - time.Minute), Value: 1})
-	d.Record(context.Background(), "reliability", "up", domain.Point{At: now.Add(-history.DefaultRetention + time.Minute), Value: 2})
+	d.Record(t.Context(), "reliability", "up", domain.Point{At: now.Add(-history.DefaultRetention - time.Minute), Value: 1})
+	d.Record(t.Context(), "reliability", "up", domain.Point{At: now.Add(-history.DefaultRetention + time.Minute), Value: 2})
 
-	if err := d.Prune(context.Background()); err != nil {
+	if err := d.Prune(t.Context()); err != nil {
 		t.Fatalf("prune: %v", err)
 	}
 
-	points, err := d.Query(context.Background(), "reliability", "up", now.Add(-60*24*time.Hour), now)
+	points, err := d.Query(t.Context(), "reliability", "up", now.Add(-60*24*time.Hour), now)
 	if err != nil {
 		t.Fatalf("Query: %v", err)
 	}
@@ -156,19 +157,19 @@ func TestPruneDropsPointsOlderThanRetention(t *testing.T) {
 
 func TestPruneTrimsASeriesLeftOverALoweredCap(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "history.db")
-	wide, err := history.OpenStore(context.Background(), path, clock.Now, clock.NewTicker, history.Settings{Cap: 20})
+	wide, err := history.OpenStore(t.Context(), path, clock.Now, clock.NewTicker, history.Settings{Cap: 20})
 	if err != nil {
 		t.Fatalf("sqlite.Open: %v", err)
 	}
 	for i := range 20 {
-		wide.Record(context.Background(), "reliability", "up", domain.Point{At: sQLiteBase.Add(time.Duration(i) * time.Second), Value: 1})
+		wide.Record(t.Context(), "reliability", "up", domain.Point{At: sQLiteBase.Add(time.Duration(i) * time.Second), Value: 1})
 	}
 	if err := wide.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
 
 	narrow := openStoreAtWith(t, path, func() time.Time { return sQLiteBase }, history.Settings{Cap: 5})
-	if err := narrow.Prune(context.Background()); err != nil {
+	if err := narrow.Prune(t.Context()); err != nil {
 		t.Fatalf("prune: %v", err)
 	}
 	if got := countRows(t, narrow, "reliability", "up"); got != 5 {
@@ -179,10 +180,10 @@ func TestPruneTrimsASeriesLeftOverALoweredCap(t *testing.T) {
 func TestQueryReturnsOnlyTheWindowOldestFirst(t *testing.T) {
 	d, _ := openTemp(t)
 	for i := range 5 {
-		d.Record(context.Background(), "reliability", "up", domain.Point{At: sQLiteBase.Add(time.Duration(4-i) * time.Minute), Value: float64(4 - i)})
+		d.Record(t.Context(), "reliability", "up", domain.Point{At: sQLiteBase.Add(time.Duration(4-i) * time.Minute), Value: float64(4 - i)})
 	}
 
-	points, err := d.Query(context.Background(), "reliability", "up", sQLiteBase.Add(time.Minute), sQLiteBase.Add(3*time.Minute))
+	points, err := d.Query(t.Context(), "reliability", "up", sQLiteBase.Add(time.Minute), sQLiteBase.Add(3*time.Minute))
 	if err != nil {
 		t.Fatalf("Query: %v", err)
 	}
@@ -197,11 +198,11 @@ func TestQueryReturnsOnlyTheWindowOldestFirst(t *testing.T) {
 
 func TestNamesListsOnlyTheBucketsOwnSeries(t *testing.T) {
 	d, _ := openTemp(t)
-	d.Record(context.Background(), "reliability", "up", domain.Point{At: sQLiteBase, Value: 1})
-	d.Record(context.Background(), "reliability", "latency_ms", domain.Point{At: sQLiteBase, Value: 9})
-	d.Record(context.Background(), "cost", "spend", domain.Point{At: sQLiteBase, Value: 3})
+	d.Record(t.Context(), "reliability", "up", domain.Point{At: sQLiteBase, Value: 1})
+	d.Record(t.Context(), "reliability", "latency_ms", domain.Point{At: sQLiteBase, Value: 9})
+	d.Record(t.Context(), "cost", "spend", domain.Point{At: sQLiteBase, Value: 3})
 
-	names, err := d.Names(context.Background(), "reliability")
+	names, err := d.Names(t.Context(), "reliability")
 	if err != nil {
 		t.Fatalf("Names: %v", err)
 	}
@@ -214,8 +215,8 @@ func TestNonFiniteValueIsRefusedAndLoggedOnce(t *testing.T) {
 	d, _ := openTemp(t)
 	logs := sQLiteCaptureLog(t)
 
-	d.Record(context.Background(), "reliability", "latency_ms", domain.Point{At: sQLiteBase, Value: math.NaN()})
-	d.Record(context.Background(), "reliability", "latency_ms", domain.Point{At: sQLiteBase, Value: math.Inf(1)})
+	d.Record(t.Context(), "reliability", "latency_ms", domain.Point{At: sQLiteBase, Value: math.NaN()})
+	d.Record(t.Context(), "reliability", "latency_ms", domain.Point{At: sQLiteBase, Value: math.Inf(1)})
 
 	if got := countRows(t, d, "reliability", "latency_ms"); got != 0 {
 		t.Fatalf("stored %d non-finite points, want 0", got)
@@ -227,7 +228,7 @@ func TestNonFiniteValueIsRefusedAndLoggedOnce(t *testing.T) {
 
 func TestRunPrunerStopsOnCancel(t *testing.T) {
 	d, _ := openTemp(t)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() {
 		d.RunPruner(ctx)
@@ -236,7 +237,7 @@ func TestRunPrunerStopsOnCancel(t *testing.T) {
 	cancel()
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("RunPruner did not return within 2s of cancel")
 	}
 }

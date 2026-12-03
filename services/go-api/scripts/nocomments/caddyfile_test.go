@@ -20,14 +20,14 @@ func requireDocker(t *testing.T) {
 	if _, err := exec.LookPath("docker"); err != nil {
 		t.Skip("docker unavailable")
 	}
-	if err := exec.Command("docker", "info").Run(); err != nil {
+	if err := exec.CommandContext(t.Context(), "docker", "info").Run(); err != nil {
 		t.Skip("docker daemon unreachable")
 	}
 }
 
 func repoFile(t *testing.T, rel string) []byte {
 	t.Helper()
-	rootOut, err := exec.Command("git", "rev-parse", "--show-toplevel").Output()
+	rootOut, err := exec.CommandContext(t.Context(), "git", "rev-parse", "--show-toplevel").Output()
 	if err != nil {
 		t.Skip("git rev-parse --show-toplevel unavailable")
 	}
@@ -141,7 +141,7 @@ func TestCaddyfileMatch(t *testing.T) {
 
 func TestCaddyAdaptImageMatchesComposeProdPin(t *testing.T) {
 	compose := string(repoFile(t, "services/go-api/deploy/compose.prod.yml"))
-	pin := regexp.MustCompile(`(?m)^  caddy:\n\s+image: (\S+)`).FindStringSubmatch(compose)
+	pin := regexp.MustCompile(`(?m)^ {2}caddy:\n\s+image: (\S+)`).FindStringSubmatch(compose)
 	if pin == nil {
 		t.Fatal("caddy service image not found in compose.prod.yml")
 	}

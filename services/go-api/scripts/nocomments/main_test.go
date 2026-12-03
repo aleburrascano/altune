@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -125,7 +126,7 @@ func writeFile(t *testing.T, dir, name, content string) {
 
 func gitCmd(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := exec.CommandContext(t.Context(), "git", args...)
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
@@ -134,7 +135,7 @@ func gitCmd(t *testing.T, dir string, args ...string) {
 
 func gitOutput(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := exec.CommandContext(t.Context(), "git", args...)
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
@@ -472,7 +473,7 @@ func TestStripReportsCountsAndASecondStripChangesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read: %v", err)
 	}
-	if string(again) != string(after) {
+	if !bytes.Equal(again, after) {
 		t.Fatalf("second strip changed a.sh from %q to %q", after, again)
 	}
 }
@@ -532,7 +533,7 @@ func bashStdout(t *testing.T, src string) string {
 	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
 		t.Fatalf("write script: %v", err)
 	}
-	cmd := exec.Command("bash", path)
+	cmd := exec.CommandContext(t.Context(), "bash", path)
 	cmd.Dir = t.TempDir()
 	out, err := cmd.Output()
 	if err != nil {
@@ -607,12 +608,12 @@ func TestRunDiffDoesNotFlagCommentsCarriedAcrossARename(t *testing.T) {
 
 func trackedFilesMatching(t *testing.T, k kind) map[string][]byte {
 	t.Helper()
-	rootOut, err := exec.Command("git", "rev-parse", "--show-toplevel").Output()
+	rootOut, err := exec.CommandContext(t.Context(), "git", "rev-parse", "--show-toplevel").Output()
 	if err != nil {
 		t.Skip("git rev-parse --show-toplevel unavailable")
 	}
 	root := strings.TrimSpace(string(rootOut))
-	listing, err := exec.Command("git", "-C", root, "ls-files").Output()
+	listing, err := exec.CommandContext(t.Context(), "git", "-C", root, "ls-files").Output()
 	if err != nil {
 		t.Fatalf("git ls-files: %v", err)
 	}

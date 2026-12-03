@@ -182,7 +182,7 @@ func TestService_ProviderCache_KeyedByQueryAndKinds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Execute(context.Background(), memory.NewUser(), tracksOnly); err != nil {
+	if _, err := svc.Execute(t.Context(), memory.NewUser(), tracksOnly); err != nil {
 		t.Fatal(err)
 	}
 
@@ -215,7 +215,7 @@ func TestInspectSearch_BypassesProviderCache(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc.InspectSearchWithStatuses(context.Background(), q)
+	svc.InspectSearchWithStatuses(t.Context(), q)
 
 	if p.Calls != 2 {
 		t.Fatalf("provider calls = %d, want 2 (inspection measures live providers)", p.Calls)

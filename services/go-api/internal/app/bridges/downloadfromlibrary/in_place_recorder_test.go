@@ -27,7 +27,7 @@ func (f *fakeVerdicts) RecordInPlaceVerdict(_ context.Context, id ids.TrackId, a
 func TestInPlaceVerdicts_HandsTheRecordToTheLibraryAndReturnsWhetherItWasRecorded(t *testing.T) {
 	verdicts := &fakeVerdicts{recorded: true}
 
-	recorded, err := downloadfromlibrary.NewInPlaceVerdicts(verdicts).RecordInPlaceVerdict(context.Background(), ids.NewTrackId(),
+	recorded, err := downloadfromlibrary.NewInPlaceVerdicts(verdicts).RecordInPlaceVerdict(t.Context(), ids.NewTrackId(),
 		download.InPlaceRecord{AudioRef: "ref", Verdict: "hard", Grade: "A", Basis: "acoustid", Score: 0.97, MayLower: true})
 
 	if err != nil || !recorded {
@@ -42,7 +42,7 @@ func TestInPlaceVerdicts_CarriesEveryFactTheLibraryStores(t *testing.T) {
 	verdicts := &fakeVerdicts{recorded: true}
 	trackID := ids.NewTrackId()
 
-	_, err := downloadfromlibrary.NewInPlaceVerdicts(verdicts).RecordInPlaceVerdict(context.Background(), trackID, download.InPlaceRecord{
+	_, err := downloadfromlibrary.NewInPlaceVerdicts(verdicts).RecordInPlaceVerdict(t.Context(), trackID, download.InPlaceRecord{
 		AudioRef: "ref", Generation: 4, Verdict: "hard", Basis: "acoustid", Score: 0.97, BitErrorRate: 0.12,
 		Grade: "B", UserUploadMismatch: true, MayLower: true,
 	})
@@ -61,7 +61,7 @@ func TestInPlaceVerdicts_CarriesEveryFactTheLibraryStores(t *testing.T) {
 func TestInPlaceVerdicts_APreviewVerdictDropsTheScore(t *testing.T) {
 	verdicts := &fakeVerdicts{recorded: true}
 
-	_, err := downloadfromlibrary.NewInPlaceVerdicts(verdicts).RecordInPlaceVerdict(context.Background(), ids.NewTrackId(),
+	_, err := downloadfromlibrary.NewInPlaceVerdicts(verdicts).RecordInPlaceVerdict(t.Context(), ids.NewTrackId(),
 		download.InPlaceRecord{AudioRef: "ref", Verdict: "preview", Score: 0.4})
 
 	if err != nil || !verdicts.got.DropScore {
@@ -71,7 +71,7 @@ func TestInPlaceVerdicts_APreviewVerdictDropsTheScore(t *testing.T) {
 
 func TestInPlaceVerdicts_AFileThatChangedMeanwhileIsReportedNotRecorded(t *testing.T) {
 	recorded, err := downloadfromlibrary.NewInPlaceVerdicts(&fakeVerdicts{recorded: false}).
-		RecordInPlaceVerdict(context.Background(), ids.NewTrackId(), download.InPlaceRecord{AudioRef: "old"})
+		RecordInPlaceVerdict(t.Context(), ids.NewTrackId(), download.InPlaceRecord{AudioRef: "old"})
 
 	if err != nil || recorded {
 		t.Errorf("RecordInPlaceVerdict = %v, %v, want not recorded and no error", recorded, err)
@@ -81,7 +81,7 @@ func TestInPlaceVerdicts_AFileThatChangedMeanwhileIsReportedNotRecorded(t *testi
 func TestInPlaceVerdicts_ALibraryErrorIsReturned(t *testing.T) {
 	verdicts := &fakeVerdicts{err: errors.New("library down")}
 
-	_, err := downloadfromlibrary.NewInPlaceVerdicts(verdicts).RecordInPlaceVerdict(context.Background(), ids.NewTrackId(), download.InPlaceRecord{})
+	_, err := downloadfromlibrary.NewInPlaceVerdicts(verdicts).RecordInPlaceVerdict(t.Context(), ids.NewTrackId(), download.InPlaceRecord{})
 
 	if !errors.Is(err, verdicts.err) {
 		t.Errorf("RecordInPlaceVerdict = %v, want the library error", err)

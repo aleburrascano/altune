@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/library/internal/ports"
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"log/slog"
@@ -33,7 +34,7 @@ func TestNewAudioStoreScopesKeysWhenPrefixSet(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := store.Delete(context.Background(), outsideRef); err != nil {
+	if err := store.Delete(t.Context(), outsideRef); err != nil {
 		t.Fatalf("delete outside the prefix should no-op: %v", err)
 	}
 	if _, err := os.Stat(outsidePath); err != nil {
@@ -90,7 +91,7 @@ func TestNewAudioStore_MusicDirTimeoutCapsAStalledOpenWithoutACallerDeadline(t *
 	makeStalledAudio(t, dir, "stalled.opus")
 
 	start := clock.Now()
-	err = streamWithHangGuard(t, context.Background(), store, "stalled.opus")
+	err = streamWithHangGuard(t, t.Context(), store, "stalled.opus")
 
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("expected MUSIC_DIR_TIMEOUT to cap the open with context.DeadlineExceeded, got %v", err)
@@ -117,9 +118,9 @@ func TestNewAudioStore_AStalledMountRefusesNewCallsInsteadOfPilingUpGoroutines(t
 	errs := make(chan error, callers)
 	for range callers {
 		go func() {
-			rc, _, err := store.Stream(context.Background(), "stalled.opus")
+			rc, _, err := store.Stream(t.Context(), "stalled.opus")
 			if err == nil {
-				rc.Close()
+				_ = rc.Close()
 			}
 			errs <- err
 		}()
@@ -137,7 +138,7 @@ func TestNewAudioStore_AStalledMountRefusesNewCallsInsteadOfPilingUpGoroutines(t
 			default:
 				t.Fatalf("Stream on a stalled mount = %v, want a deadline or ErrStorageStalled", err)
 			}
-		case <-time.After(stallHangGuard):
+		case <-timingtest.After(stallHangGuard):
 			t.Fatal("a Stream call on a stalled mount never returned")
 		}
 	}
@@ -168,7 +169,7 @@ func fillGateWithStalledCalls(t *testing.T, store ports.AudioStore, metrics *cou
 		done := make(chan struct{}, missing)
 		for range missing {
 			go func() {
-				_, _, _ = store.Stream(context.Background(), "stalled.opus")
+				_, _, _ = store.Stream(t.Context(), "stalled.opus")
 				done <- struct{}{}
 			}()
 		}
@@ -195,7 +196,7 @@ func TestNewAudioStore_AFullGateRefusesALiveCallWithoutTakingASlot(t *testing.T)
 	store, metrics := fullGateStore(t)
 	abandonedBefore, refusedBefore := metrics.abandoned.Load(), metrics.refused.Load()
 
-	_, _, err := store.Stream(context.Background(), "stalled.opus")
+	_, _, err := store.Stream(t.Context(), "stalled.opus")
 
 	if !errors.Is(err, domain.ErrStorageStalled) {
 		t.Fatalf("Stream on a full gate = %v, want ErrStorageStalled", err)
@@ -211,7 +212,7 @@ func TestNewAudioStore_AFullGateRefusesALiveCallWithoutTakingASlot(t *testing.T)
 func TestNewAudioStore_ACallWhoseDeadlinePassedBeforeTheGateTimesOutWithoutHoldingASlot(t *testing.T) {
 	store, metrics := fullGateStore(t)
 	abandonedBefore, refusedBefore := metrics.abandoned.Load(), metrics.refused.Load()
-	expired, cancel := context.WithDeadline(context.Background(), clock.Now().Add(-time.Second))
+	expired, cancel := context.WithDeadline(t.Context(), clock.Now().Add(-time.Second))
 	defer cancel()
 
 	_, _, err := store.Stream(expired, "stalled.opus")
@@ -228,13 +229,11 @@ func TestNewAudioStore_ACallWhoseDeadlinePassedBeforeTheGateTimesOutWithoutHoldi
 }
 
 func TestNewFilesystemAudioStore_RefusesNilFSCallMetrics(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Error("construction without fs call metrics succeeded, want a panic")
-		}
-	}()
+	dir := t.TempDir()
 
-	storage.NewFilesystemAudioStore(t.TempDir(), nil)
+	timingtest.ExpectPanic(t, "construction without fs call metrics succeeded, want a panic", func() {
+		storage.NewFilesystemAudioStore(dir, nil)
+	})
 }
 
 func TestNewAudioStore_AnUnsetMusicDirTimeoutKeepsTheDefaultCap(t *testing.T) {
@@ -247,7 +246,7 @@ func TestNewAudioStore_AnUnsetMusicDirTimeoutKeepsTheDefaultCap(t *testing.T) {
 		t.Fatalf("NewAudioStore: %v", err)
 	}
 
-	exists, err := store.Exists(context.Background(), "song.opus")
+	exists, err := store.Exists(t.Context(), "song.opus")
 
 	if err != nil || !exists {
 		t.Fatalf("Exists = %v, %v; want true with no error under the default cap", exists, err)
@@ -310,7 +309,7 @@ func TestNewAudioStore_AnEmptyKeyPrefixLeavesTheStoreUnscoped(t *testing.T) {
 		t.Fatalf("write: %v", err)
 	}
 
-	if err := store.Delete(context.Background(), ref); err != nil {
+	if err := store.Delete(t.Context(), ref); err != nil {
 		t.Fatalf("expected delete to succeed with no prefix configured, got error: %v", err)
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {

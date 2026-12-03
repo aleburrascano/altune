@@ -30,7 +30,7 @@ type fakeRelationshipQuerier struct {
 	err          error
 }
 
-func (f *fakeRelationshipQuerier) FindRelatedByAlbumArtist(_ context.Context, _ ids.UserId, _ string, _ string, _ int) ([]ports.RelatedTrackMatch, error) {
+func (f *fakeRelationshipQuerier) FindRelatedByAlbumArtist(_ context.Context, _ ids.UserId, _, _ string, _ int) ([]ports.RelatedTrackMatch, error) {
 	return f.albumResults, f.err
 }
 
@@ -58,7 +58,7 @@ func (f *fakeArtistProvider) GetArtistAlbums(_ context.Context, _ domain.Provide
 
 func TestFindRelated_NoOrganicResultsReturnsNil(t *testing.T) {
 	svc := memory.NewFindRelated(t)
-	got := svc.Execute(context.Background(), memory.NewUser(), nil)
+	got := svc.Execute(t.Context(), memory.NewUser(), nil)
 	if got != nil {
 		t.Errorf("expected nil for empty organic, got %d groups", len(got))
 	}
@@ -82,7 +82,7 @@ func TestFindRelated_TrackWithAlbumTriggersLibraryLookup(t *testing.T) {
 		}(),
 	}
 
-	got := svc.Execute(context.Background(), memory.NewUser(), organic)
+	got := svc.Execute(t.Context(), memory.NewUser(), organic)
 
 	if len(got) == 0 {
 		t.Fatal("expected at least 1 related group")
@@ -122,7 +122,7 @@ func TestFindRelated_LibraryArtworkOnlyKeepsHTTPS(t *testing.T) {
 			main := memory.TrackResult(domain.ProviderDeezer, "1", "Main Track", "Same Artist")
 			main.Album = "The Album"
 
-			got := svc.Execute(context.Background(), memory.NewUser(), []domain.SearchResult{main})
+			got := svc.Execute(t.Context(), memory.NewUser(), []domain.SearchResult{main})
 
 			for _, g := range got {
 				if g.Relationship == "library_matches" {
@@ -150,7 +150,7 @@ func TestFindRelated_TrackWithDeezerAlbumIDTriggersAlbumTracks(t *testing.T) {
 	mainTrack.DeezerAlbumID = "12345"
 	organic := []domain.SearchResult{mainTrack}
 
-	got := svc.Execute(context.Background(), memory.NewUser(), organic)
+	got := svc.Execute(t.Context(), memory.NewUser(), organic)
 
 	found := false
 	for _, g := range got {
@@ -179,7 +179,7 @@ func TestFindRelated_ArtistTriggersArtistAlbums(t *testing.T) {
 		memory.ArtistResult(domain.ProviderDeezer, "dz-1", "Artist"),
 	}
 
-	got := svc.Execute(context.Background(), memory.NewUser(), organic)
+	got := svc.Execute(t.Context(), memory.NewUser(), organic)
 
 	found := false
 	for _, g := range got {
@@ -208,7 +208,7 @@ func TestFindRelated_DedupAgainstOrganic(t *testing.T) {
 	mainTrack.DeezerAlbumID = "12345"
 	organic := []domain.SearchResult{mainTrack}
 
-	got := svc.Execute(context.Background(), memory.NewUser(), organic)
+	got := svc.Execute(t.Context(), memory.NewUser(), organic)
 
 	for _, g := range got {
 		for _, item := range g.Items {
@@ -237,7 +237,7 @@ func TestFindRelated_ProviderCallCap(t *testing.T) {
 		organic = append(organic, r)
 	}
 
-	svc.Execute(context.Background(), memory.NewUser(), organic)
+	svc.Execute(t.Context(), memory.NewUser(), organic)
 
 	if got := callCount.Load(); got > int64(providerLookupCap) {
 		t.Errorf("expected at most %d provider calls, got %d", providerLookupCap, got)
@@ -261,7 +261,7 @@ func TestFindRelated_TimeoutReturnsPartialResults(t *testing.T) {
 		},
 	}
 
-	ctx, cancel := context.WithDeadline(context.Background(), clock.Now().Add(-time.Second))
+	ctx, cancel := context.WithDeadline(t.Context(), clock.Now().Add(-time.Second))
 	defer cancel()
 
 	svc := memory.NewFindRelated(t, memory.RelatedAlbumTracks(slowProvider))
@@ -279,7 +279,7 @@ type scriptedQuerier struct {
 	sawCtx  func(ctx context.Context)
 }
 
-func (q *scriptedQuerier) FindRelatedByAlbumArtist(ctx context.Context, _ ids.UserId, album string, _ string, _ int) ([]ports.RelatedTrackMatch, error) {
+func (q *scriptedQuerier) FindRelatedByAlbumArtist(ctx context.Context, _ ids.UserId, album, _ string, _ int) ([]ports.RelatedTrackMatch, error) {
 	q.calls.Add(1)
 	if q.sawCtx != nil {
 		q.sawCtx(ctx)
@@ -355,7 +355,7 @@ func TestFindRelatedDispatch_ProviderGroupsTruncatedLibraryGroupsNot(t *testing.
 		trackWithAlbum(0),
 		memory.ArtistResult(domain.ProviderDeezer, "dz-artist", "Organic Artist Name"),
 	}
-	byKind := groupsByKind(svc.Execute(context.Background(), memory.NewUser(), organic))
+	byKind := groupsByKind(svc.Execute(t.Context(), memory.NewUser(), organic))
 
 	assertGroup := func(kind domain.RelationshipKind, relatedTo string, wantItems int) {
 		t.Helper()
@@ -388,7 +388,7 @@ func TestFindRelatedDispatch_LibraryLookupsNotCountedAgainstProviderBudget(t *te
 	for i := range service.RelatedTopN + 2 {
 		organic = append(organic, trackWithAlbum(i))
 	}
-	byKind := groupsByKind(svc.Execute(context.Background(), memory.NewUser(), organic))
+	byKind := groupsByKind(svc.Execute(t.Context(), memory.NewUser(), organic))
 
 	if got := querier.calls.Load(); got != int32(service.RelatedTopN) {
 		t.Errorf("library lookups = %d, want %d", got, service.RelatedTopN)
@@ -424,7 +424,7 @@ func TestFindRelatedDispatch_OneFailingLookupDropsOnlyItsGroup(t *testing.T) {
 		trackWithAlbum(1),
 		memory.ArtistResult(domain.ProviderDeezer, "dz-artist", "Some Artist"),
 	}
-	got := svc.Execute(context.Background(), memory.NewUser(), organic)
+	got := svc.Execute(t.Context(), memory.NewUser(), organic)
 
 	if len(got) != 1 {
 		t.Fatalf("got %d groups, want 1: %+v", len(got), got)
@@ -450,7 +450,7 @@ func TestFindRelatedDispatch_PanicInOneLookupIsIsolated(t *testing.T) {
 		trackWithAlbum(0),
 		memory.ArtistResult(domain.ProviderDeezer, "dz-artist", "Some Artist"),
 	}
-	got := svc.Execute(context.Background(), memory.NewUser(), organic)
+	got := svc.Execute(t.Context(), memory.NewUser(), organic)
 
 	if len(got) != 1 || got[0].Relationship != domain.RelationshipArtistAlbums {
 		t.Fatalf("want only the artist_albums group, got %+v", got)
@@ -478,7 +478,7 @@ func TestFindRelatedDispatch_LookupsReceiveBoundedCallerContext(t *testing.T) {
 	}
 	svc := memory.NewFindRelated(t, memory.RelatedLibrary(querier))
 
-	parent := context.WithValue(context.Background(), ctxKey{}, "marker")
+	parent := context.WithValue(t.Context(), ctxKey{}, "marker")
 	start := clock.Now()
 	svc.Execute(parent, memory.NewUser(), []domain.SearchResult{trackWithAlbum(0)})
 
@@ -495,7 +495,7 @@ func TestFindRelatedDispatch_LookupsReceiveBoundedCallerContext(t *testing.T) {
 		t.Errorf("lookup ctx already done: %v", err)
 	}
 
-	cancelled, cancel := context.WithCancel(context.Background())
+	cancelled, cancel := context.WithCancel(t.Context())
 	cancel()
 	svc.Execute(cancelled, memory.NewUser(), []domain.SearchResult{trackWithAlbum(0)})
 	mu.Lock()
@@ -538,7 +538,7 @@ func TestFindRelated_PanickingDependenciesAreContained(t *testing.T) {
 		memory.ArtistResult(domain.ProviderDeezer, "dz-1", "Artist"),
 	}
 
-	if got := svc.Execute(context.Background(), memory.NewUser(), organic); len(got) != 0 {
+	if got := svc.Execute(t.Context(), memory.NewUser(), organic); len(got) != 0 {
 		t.Errorf("groups = %+v, want none when every lookup panics", got)
 	}
 }
@@ -551,7 +551,7 @@ func TestFindRelated_EachPanickingLookupIsLoggedUnderItsOwnEvent(t *testing.T) {
 	mainTrack.DeezerAlbumID = "12345"
 	organic := []domain.SearchResult{mainTrack, memory.ArtistResult(domain.ProviderDeezer, "dz-1", "Artist")}
 
-	svc.Execute(context.Background(), memory.NewUser(), organic)
+	svc.Execute(t.Context(), memory.NewUser(), organic)
 
 	seen := map[string]int{}
 	for _, r := range ring.Snapshot() {
@@ -577,7 +577,7 @@ func TestFindRelated_PanicInOneLookupKeepsTheOthers(t *testing.T) {
 		memory.ArtistResult(domain.ProviderDeezer, "dz-1", "Artist"),
 	}
 
-	got := svc.Execute(context.Background(), memory.NewUser(), organic)
+	got := svc.Execute(t.Context(), memory.NewUser(), organic)
 	if len(got) != 1 || got[0].Relationship != domain.RelationshipArtistAlbums {
 		t.Errorf("groups = %+v, want only the artist_albums group", got)
 	}
@@ -590,7 +590,7 @@ func TestFindRelated_PartialArtistAlbumsStillYieldsGroup(t *testing.T) {
 	}
 	svc := memory.NewFindRelated(t, memory.RelatedArtistAlbums(artistProvider))
 
-	got := svc.Execute(context.Background(), memory.NewUser(), []domain.SearchResult{
+	got := svc.Execute(t.Context(), memory.NewUser(), []domain.SearchResult{
 		memory.ArtistResult(domain.ProviderDeezer, "dz-1", "Artist"),
 	})
 
@@ -618,12 +618,12 @@ func relatedAlbumTrackQuery() []domain.SearchResult {
 func TestFindRelated_OpenDeezerBreakerSkipsProviderCall(t *testing.T) {
 	cb := service.NewCircuitBreaker(clock.Now)
 	for range service.FailureThreshold {
-		cb.RecordFailure(context.Background(), domain.ProviderDeezer, service.Admission{})
+		cb.RecordFailure(t.Context(), domain.ProviderDeezer, service.Admission{})
 	}
 	provider := &breakerProbeAlbumProvider{}
 	svc := memory.NewFindRelated(t, memory.RelatedAlbumTracks(provider), memory.RelatedBreaker(cb))
 
-	got := svc.Execute(context.Background(), memory.NewUser(), relatedAlbumTrackQuery())
+	got := svc.Execute(t.Context(), memory.NewUser(), relatedAlbumTrackQuery())
 
 	if provider.calls.Load() != 0 || len(got) != 0 {
 		t.Errorf("provider calls = %d, groups = %d; want 0, 0", provider.calls.Load(), len(got))
@@ -636,9 +636,9 @@ func TestFindRelated_DeezerFailureRecordsOnSharedBreaker(t *testing.T) {
 	svc := memory.NewFindRelated(t, memory.RelatedAlbumTracks(provider), memory.RelatedBreaker(cb))
 
 	for range service.FailureThreshold {
-		svc.Execute(context.Background(), memory.NewUser(), relatedAlbumTrackQuery())
+		svc.Execute(t.Context(), memory.NewUser(), relatedAlbumTrackQuery())
 	}
-	svc.Execute(context.Background(), memory.NewUser(), relatedAlbumTrackQuery())
+	svc.Execute(t.Context(), memory.NewUser(), relatedAlbumTrackQuery())
 
 	if provider.calls.Load() != service.FailureThreshold {
 		t.Errorf("provider calls = %d, want %d then circuit open", provider.calls.Load(), service.FailureThreshold)
@@ -647,7 +647,7 @@ func TestFindRelated_DeezerFailureRecordsOnSharedBreaker(t *testing.T) {
 
 type libraryByArtist map[string][]ports.RelatedTrackMatch
 
-func (l libraryByArtist) FindRelatedByAlbumArtist(_ context.Context, _ ids.UserId, _ string, artist string, _ int) ([]ports.RelatedTrackMatch, error) {
+func (l libraryByArtist) FindRelatedByAlbumArtist(_ context.Context, _ ids.UserId, _, artist string, _ int) ([]ports.RelatedTrackMatch, error) {
 	return l[artist], nil
 }
 
@@ -664,8 +664,8 @@ func TestFindRelated_SameAlbumNameOfAnotherArtistIsNotRelated(t *testing.T) {
 		return []domain.SearchResult{r}
 	}
 
-	queen := svc.Execute(context.Background(), user, hit("Queen"))
-	abba := svc.Execute(context.Background(), user, hit("ABBA"))
+	queen := svc.Execute(t.Context(), user, hit("Queen"))
+	abba := svc.Execute(t.Context(), user, hit("ABBA"))
 
 	if len(queen) != 1 || len(queen[0].Items) != 1 || queen[0].Items[0].Title != "Bohemian Rhapsody" {
 		t.Errorf("Queen related = %+v, want only Bohemian Rhapsody", queen)
@@ -686,11 +686,11 @@ func TestFindRelated_ACallerWritingToAServedGroupDoesNotChangeWhatTheMemoServesN
 	svc := memory.NewFindRelated(t, memory.RelatedAlbumTracks(albumProvider))
 	user := memory.NewUser()
 
-	first := svc.Execute(context.Background(), user, relatedAlbumTrackQuery())
+	first := svc.Execute(t.Context(), user, relatedAlbumTrackQuery())
 	first[0].Items[0].Title = "scribbled on the first answer"
-	second := svc.Execute(context.Background(), user, relatedAlbumTrackQuery())
+	second := svc.Execute(t.Context(), user, relatedAlbumTrackQuery())
 	second[0].Items[0].Title = "scribbled on a memoized answer"
-	third := svc.Execute(context.Background(), user, relatedAlbumTrackQuery())
+	third := svc.Execute(t.Context(), user, relatedAlbumTrackQuery())
 
 	if got := callCount.Load(); got != 1 {
 		t.Fatalf("provider calls = %d, want 1 (every repeat is memoized)", got)
@@ -710,8 +710,8 @@ func TestFindRelated_RepeatedQueryIsServedFromTheMemo(t *testing.T) {
 	}
 	svc := memory.NewFindRelated(t, memory.RelatedAlbumTracks(albumProvider))
 
-	first := svc.Execute(context.Background(), memory.NewUser(), relatedAlbumTrackQuery())
-	second := svc.Execute(context.Background(), memory.NewUser(), relatedAlbumTrackQuery())
+	first := svc.Execute(t.Context(), memory.NewUser(), relatedAlbumTrackQuery())
+	second := svc.Execute(t.Context(), memory.NewUser(), relatedAlbumTrackQuery())
 
 	if got := callCount.Load(); got != 1 {
 		t.Errorf("provider calls = %d, want 1 (the second query is memoized)", got)
@@ -811,7 +811,7 @@ func TestFindRelatedSources_ASubsetDispatchesExactlyTheLookupsPresent(t *testing
 				memory.ArtistResult(domain.ProviderDeezer, "dz-1", "Artist"),
 			}
 
-			got := svc.Execute(context.Background(), memory.NewUser(), organic)
+			got := svc.Execute(t.Context(), memory.NewUser(), organic)
 
 			want := map[domain.RelationshipKind]int{}
 			for _, kind := range tc.wantKinds {

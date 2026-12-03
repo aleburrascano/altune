@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/download/internal/service"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/music"
 	"context"
@@ -49,7 +50,7 @@ func TestSourceRegistry_DropsACandidateWhoseYouTubeURLHasNoValidVideoID(t *testi
 		downloadtest.Candidate("https://music.youtube.com/watch?v=bbbbbbbbbbb"),
 	}}
 
-	got, err := service.NewSourceRegistry(source).Find(context.Background(), domain.FindRequest{})
+	got, err := service.NewSourceRegistry(source).Find(t.Context(), domain.FindRequest{})
 	if err != nil {
 		t.Fatalf("Find returned error: %v", err)
 	}
@@ -60,7 +61,7 @@ func TestSourceRegistry_DropsACandidateWhoseYouTubeURLHasNoValidVideoID(t *testi
 
 func TestSourceRegistry_NewFiltersNilSources(t *testing.T) {
 	reg := service.NewSourceRegistry(nil, &stubSource{name: "a", found: []domain.AudioCandidate{downloadtest.Candidate("u1")}}, nil)
-	got, err := reg.Find(context.Background(), domain.FindRequest{})
+	got, err := reg.Find(t.Context(), domain.FindRequest{})
 	if err != nil {
 		t.Fatalf("Find returned error: %v, want nil sources dropped", err)
 	}
@@ -71,7 +72,7 @@ func TestSourceRegistry_NewFiltersNilSources(t *testing.T) {
 
 func TestSourceRegistry_FindNoSourcesConfigured(t *testing.T) {
 	reg := service.NewSourceRegistry()
-	_, err := reg.Find(context.Background(), domain.FindRequest{})
+	_, err := reg.Find(t.Context(), domain.FindRequest{})
 	if !errors.Is(err, service.ErrNoAudioSources) {
 		t.Fatalf("err = %v, want ErrNoAudioSources", err)
 	}
@@ -82,7 +83,7 @@ func TestSourceRegistry_FindMergesStampsAndDedupesByURL(t *testing.T) {
 	b := &stubSource{name: "b", found: []domain.AudioCandidate{downloadtest.Candidate("shared"), downloadtest.Candidate("u2"), downloadtest.Candidate("")}}
 	reg := service.NewSourceRegistry(a, b)
 
-	got, err := reg.Find(context.Background(), domain.FindRequest{})
+	got, err := reg.Find(t.Context(), domain.FindRequest{})
 	if err != nil {
 		t.Fatalf("Find returned error: %v", err)
 	}
@@ -106,7 +107,7 @@ func TestSourceRegistry_FindSurvivesPanickingSource(t *testing.T) {
 	healthy := &stubSource{name: "healthy", found: []domain.AudioCandidate{downloadtest.Candidate("u1")}}
 	reg := service.NewSourceRegistry(panicky, healthy)
 
-	got, err := reg.Find(context.Background(), domain.FindRequest{})
+	got, err := reg.Find(t.Context(), domain.FindRequest{})
 	if err != nil {
 		t.Fatalf("one panicking source must not fail the search, got err: %v", err)
 	}
@@ -120,7 +121,7 @@ func TestSourceRegistry_FindReturnsPartialOnSingleFailure(t *testing.T) {
 	healthy := &stubSource{name: "healthy", found: []domain.AudioCandidate{downloadtest.Candidate("u1")}}
 	reg := service.NewSourceRegistry(failing, healthy)
 
-	got, err := reg.Find(context.Background(), domain.FindRequest{})
+	got, err := reg.Find(t.Context(), domain.FindRequest{})
 	if err != nil {
 		t.Fatalf("one failing source must not fail the search, got err: %v", err)
 	}
@@ -134,7 +135,7 @@ func TestSourceRegistry_FindFailsWhenEverySourceFails(t *testing.T) {
 	second := &stubSource{name: "second", panicValue: "second boom"}
 	reg := service.NewSourceRegistry(first, second)
 
-	got, err := reg.Find(context.Background(), domain.FindRequest{})
+	got, err := reg.Find(t.Context(), domain.FindRequest{})
 	if got != nil {
 		t.Fatalf("got %v, want nil when every source failed", got)
 	}
@@ -159,7 +160,7 @@ func TestSourceRegistry_Find_DedupesFailsAllAndKeepsFirstError(t *testing.T) {
 	}
 	errs := []error{nil, errors.New("b failed"), nil}
 
-	got, err := findAcross(context.Background(), sources, slots, errs)
+	got, err := findAcross(t.Context(), sources, slots, errs)
 	if err != nil {
 		t.Fatalf("Find returned error with a surviving source: %v", err)
 	}
@@ -174,7 +175,7 @@ func TestSourceRegistry_Find_DedupesFailsAllAndKeepsFirstError(t *testing.T) {
 	}
 
 	allErrs := []error{errors.New("a failed"), errors.New("b failed"), errors.New("c failed")}
-	_, err = findAcross(context.Background(), sources, [][]domain.AudioCandidate{nil, nil, nil}, allErrs)
+	_, err = findAcross(t.Context(), sources, [][]domain.AudioCandidate{nil, nil, nil}, allErrs)
 	if err == nil || !strings.Contains(err.Error(), "a failed") {
 		t.Fatalf("err = %v, want every-source-failed wrapping the first error", err)
 	}
@@ -187,7 +188,7 @@ func TestSourceRegistry_Find_CollapsesOneVideoSpelledByTwoSources(t *testing.T) 
 		{downloadtest.Candidate("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDabc")},
 	}
 
-	got, err := findAcross(context.Background(), sources, slots, []error{nil, nil})
+	got, err := findAcross(t.Context(), sources, slots, []error{nil, nil})
 	if err != nil {
 		t.Fatalf("Find returned error: %v", err)
 	}
@@ -203,7 +204,7 @@ func TestSourceRegistry_Find_PrefersTheResolvedSpellingOfOneVideo(t *testing.T) 
 		{downloadtest.ResolvedCandidate("https://music.youtube.com/watch?v=dQw4w9WgXcQ")},
 	}
 
-	got, err := findAcross(context.Background(), sources, slots, []error{nil, nil})
+	got, err := findAcross(t.Context(), sources, slots, []error{nil, nil})
 	if err != nil {
 		t.Fatalf("Find returned error: %v", err)
 	}
@@ -219,7 +220,7 @@ func TestSourceRegistry_Find_KeepsTheResolvedCandidateAheadOfALaterDuplicate(t *
 		{downloadtest.Candidate("https://www.youtube.com/watch?v=dQw4w9WgXcQ")},
 	}
 
-	got, err := findAcross(context.Background(), sources, slots, []error{nil, nil})
+	got, err := findAcross(t.Context(), sources, slots, []error{nil, nil})
 	if err != nil {
 		t.Fatalf("Find returned error: %v", err)
 	}
@@ -233,7 +234,7 @@ func TestSourceRegistry_FetchRoutesToOwningSource(t *testing.T) {
 	b := &stubSource{name: "b", fetchPath: "/tmp/b.mp3"}
 	reg := service.NewSourceRegistry(a, b)
 
-	fetched, err := reg.Fetch(context.Background(), downloadtest.Candidate("u2", downloadtest.WithSource("b")), "/out")
+	fetched, err := reg.Fetch(t.Context(), downloadtest.Candidate("u2", downloadtest.WithSource("b")), "/out")
 	if err != nil {
 		t.Fatalf("Fetch returned error: %v", err)
 	}
@@ -251,7 +252,7 @@ func TestSourceRegistry_FetchRoutesToOwningSource(t *testing.T) {
 func TestSourceRegistry_FetchUnknownSource(t *testing.T) {
 	reg := service.NewSourceRegistry(&stubSource{name: "a"})
 
-	_, err := reg.Fetch(context.Background(), downloadtest.Candidate("u1", downloadtest.WithSource("ghost")), "/out")
+	_, err := reg.Fetch(t.Context(), downloadtest.Candidate("u1", downloadtest.WithSource("ghost")), "/out")
 	if err == nil {
 		t.Fatal("expected an error routing to an unknown source")
 	}
@@ -306,7 +307,7 @@ func searchFailureCode(t *testing.T, reg *service.SourceRegistry) music.FailureC
 	t.Helper()
 	track := pendingSong()
 	ledger := memory.NewLedger(track)
-	if err := acquireService(ledger, reg, &objectStore{objects: map[string]string{}}).Execute(context.Background(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID}); err == nil {
+	if err := acquireService(ledger, reg, &objectStore{objects: map[string]string{}}).Execute(t.Context(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID}); err == nil {
 		t.Fatal("Execute succeeded, want a search failure")
 	}
 	return persistedCode(t, ledger, track.ID)
@@ -315,7 +316,7 @@ func searchFailureCode(t *testing.T, reg *service.SourceRegistry) music.FailureC
 func TestSourceRegistry_FindEmptyWithUnavailableSourceReportsUnavailable(t *testing.T) {
 	reg := service.NewSourceRegistry(throttledSource(), &stubSource{name: "ytmusic"})
 
-	got, err := reg.Find(context.Background(), domain.FindRequest{})
+	got, err := reg.Find(t.Context(), domain.FindRequest{})
 	if !domain.IsSourceUnavailable(err) || len(got) != 0 {
 		t.Fatalf("Find = %v, %v; want empty and a source-unavailable error", got, err)
 	}
@@ -330,7 +331,7 @@ func TestSourceRegistry_FindPartialFailureWithCandidatesSucceeds(t *testing.T) {
 		&stubSource{name: "ytmusic", found: []domain.AudioCandidate{downloadtest.Candidate("u1")}},
 	)
 
-	got, err := reg.Find(context.Background(), domain.FindRequest{})
+	got, err := reg.Find(t.Context(), domain.FindRequest{})
 	if err != nil || len(got) != 1 {
 		t.Fatalf("Find = %v, %v; want one candidate and nil error", got, err)
 	}
@@ -339,7 +340,7 @@ func TestSourceRegistry_FindPartialFailureWithCandidatesSucceeds(t *testing.T) {
 func TestSourceRegistry_FindAllEmptyWithoutErrorIsNoMatch(t *testing.T) {
 	reg := service.NewSourceRegistry(&stubSource{name: "a"}, &stubSource{name: "b"})
 
-	got, err := reg.Find(context.Background(), domain.FindRequest{})
+	got, err := reg.Find(t.Context(), domain.FindRequest{})
 	if err != nil || len(got) != 0 {
 		t.Fatalf("Find = %v, %v; want empty and nil error", got, err)
 	}
@@ -358,7 +359,8 @@ func findAcross(
 		stub := source.(*stubSource)
 		stub.found, stub.findErr = slots[i], errs[i]
 	}
-	return service.NewSourceRegistry(sources...).Find(ctx, domain.FindRequest{})
+	found, err := service.NewSourceRegistry(sources...).Find(ctx, domain.FindRequest{})
+	return found, errtest.Surface(err)
 }
 
 func fetchedAt(path string, err error) (domain.FetchedAudio, error) {
@@ -370,7 +372,7 @@ func TestSourceRegistry_AResolvedFirstTierHitSkipsTheFallback(t *testing.T) {
 	fallback := &stubSource{name: "ytdlp", found: []domain.AudioCandidate{downloadtest.Candidate("u1")}}
 	reg := service.NewSourceRegistryWithFallback([]ports.AudioSource{first}, []ports.AudioSource{fallback})
 
-	got, err := reg.Find(context.Background(), domain.FindRequest{})
+	got, err := reg.Find(t.Context(), domain.FindRequest{})
 	if err != nil {
 		t.Fatalf("Find returned error: %v", err)
 	}
@@ -392,7 +394,7 @@ func TestSourceRegistry_TheFallbackRunsWhenTheFirstTierHasNoResolvedHit(t *testi
 			fallback := &stubSource{name: "ytdlp", found: []domain.AudioCandidate{downloadtest.Candidate("u1")}}
 			reg := service.NewSourceRegistryWithFallback([]ports.AudioSource{first}, []ports.AudioSource{fallback})
 
-			got, err := reg.Find(context.Background(), domain.FindRequest{})
+			got, err := reg.Find(t.Context(), domain.FindRequest{})
 			if err != nil {
 				t.Fatalf("Find returned error: %v", err)
 			}
@@ -410,7 +412,7 @@ func TestSourceRegistry_FetchReachesFallbackSources(t *testing.T) {
 	fallback := &stubSource{name: "ytdlp", fetchPath: "/tmp/a.m4a"}
 	reg := service.NewSourceRegistryWithFallback([]ports.AudioSource{&stubSource{name: "ytmsearch"}}, []ports.AudioSource{fallback})
 
-	if _, err := reg.Fetch(context.Background(), downloadtest.Candidate("u1", downloadtest.WithSource("ytdlp")), t.TempDir()); err != nil {
+	if _, err := reg.Fetch(t.Context(), downloadtest.Candidate("u1", downloadtest.WithSource("ytdlp")), t.TempDir()); err != nil {
 		t.Fatalf("Fetch returned error: %v", err)
 	}
 	if len(fallback.fetched) != 1 {
@@ -436,7 +438,7 @@ func TestSourceRegistry_TheKindDecidesTheFallback(t *testing.T) {
 			fallback := &stubSource{name: "ytdlp", found: []domain.AudioCandidate{downloadtest.Candidate("u1")}}
 			reg := service.NewSourceRegistryWithFallback([]ports.AudioSource{first}, []ports.AudioSource{fallback})
 
-			if _, err := reg.Find(context.Background(), domain.FindRequest{}); err != nil {
+			if _, err := reg.Find(t.Context(), domain.FindRequest{}); err != nil {
 				t.Fatalf("Find returned error: %v", err)
 			}
 			if fallback.finds != tc.wantSecondTier {
@@ -466,7 +468,7 @@ func TestSourceRegistry_ReportsWhetherItSkippedTheFallback(t *testing.T) {
 				fallback = []ports.AudioSource{&stubSource{name: "fb", found: []domain.AudioCandidate{downloadtest.Candidate("u2")}}}
 			}
 			reg := service.NewSourceRegistryWithFallback([]ports.AudioSource{&stubSource{name: "first", found: tt.first}}, fallback)
-			res, err := reg.FindReportingOutage(context.Background(), tt.req)
+			res, err := reg.FindReportingOutage(t.Context(), tt.req)
 			if err != nil {
 				t.Fatalf("FindReportingOutage: %v", err)
 			}
@@ -482,7 +484,7 @@ func TestFindReportingOutage_LogsEachCandidateDroppedForNoSourceKey(t *testing.T
 	keyless := downloadtest.Candidate("https://www.youtube.com/", downloadtest.WithSource("stub"))
 	reg := service.NewSourceRegistry(&stubSource{name: "stub", found: []domain.AudioCandidate{downloadtest.Candidate("u1"), keyless}})
 
-	res, err := reg.FindReportingOutage(context.Background(), domain.FindRequest{})
+	res, err := reg.FindReportingOutage(t.Context(), domain.FindRequest{})
 	if err != nil {
 		t.Fatalf("FindReportingOutage: %v", err)
 	}
@@ -510,13 +512,15 @@ func isSourceUnavailable(err error) bool {
 	return errors.As(err, &u)
 }
 
-func findBesideFailure(failure error) ([]domain.AudioCandidate, error) {
-	return service.NewSourceRegistry(&stubSource{name: "a", findErr: failure}, &stubSource{name: "b"}).
-		Find(context.Background(), domain.FindRequest{Title: "t", Artist: "a"})
+func findBesideFailure(t *testing.T, failure error) ([]domain.AudioCandidate, error) {
+	t.Helper()
+	found, err := service.NewSourceRegistry(&stubSource{name: "a", findErr: failure}, &stubSource{name: "b"}).
+		Find(t.Context(), domain.FindRequest{Title: "t", Artist: "a"})
+	return found, errtest.Surface(err)
 }
 
 func TestFind_EmptyMergeBesideUnavailableFailureIsUnavailable(t *testing.T) {
-	got, err := findBesideFailure(unavailable())
+	got, err := findBesideFailure(t, unavailable())
 
 	if !isSourceUnavailable(err) || len(got) != 0 {
 		t.Fatalf("got %v, %v; want empty and a source-unavailable error", got, err)
@@ -526,7 +530,7 @@ func TestFind_EmptyMergeBesideUnavailableFailureIsUnavailable(t *testing.T) {
 func TestFind_EmptyMergeBesidePlainFailureIsDegraded(t *testing.T) {
 	parseErr := errors.New("parse")
 
-	_, err := findBesideFailure(parseErr)
+	_, err := findBesideFailure(t, parseErr)
 
 	if !errors.Is(err, domain.ErrSearchDegraded) || !errors.Is(err, parseErr) {
 		t.Fatalf("err = %v, want ErrSearchDegraded wrapping the parse failure", err)
@@ -539,7 +543,7 @@ func TestFindReportingOutage_KeepsCandidatesBesideAnUnavailableFailure(t *testin
 		&stubSource{name: "a", findErr: unavailable()},
 		&stubSource{name: "b", found: []domain.AudioCandidate{want}})
 
-	got, err := registry.FindReportingOutage(context.Background(), domain.FindRequest{Title: "t", Artist: "a"})
+	got, err := registry.FindReportingOutage(t.Context(), domain.FindRequest{Title: "t", Artist: "a"})
 
 	if err != nil || len(got.Candidates) != 1 || got.Candidates[0].URL != want.URL || !isSourceUnavailable(got.Outage) {
 		t.Fatalf("got %+v, err %v; want the candidate and the outage", got, err)
@@ -556,7 +560,7 @@ func TestFindReportingOutage_MergesEverySource(t *testing.T) {
 		sources = append(sources, &stubSource{name: domain.SourceName(fmt.Sprint(i)), found: out})
 	}
 
-	got, err := service.NewSourceRegistry(sources...).FindReportingOutage(context.Background(), domain.FindRequest{Title: "t", Artist: "a"})
+	got, err := service.NewSourceRegistry(sources...).FindReportingOutage(t.Context(), domain.FindRequest{Title: "t", Artist: "a"})
 
 	if err != nil || got.Outage != nil || len(got.Candidates) != 15 {
 		t.Fatalf("got %d candidates, outage %v, err %v; want all 15 from 3 sources", len(got.Candidates), got.Outage, err)

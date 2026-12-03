@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
 	"strconv"
@@ -17,7 +18,7 @@ import (
 )
 
 func TestPostgresIdentityStore_RoundTrip(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	pool := dbtest.Pool(t)
 
 	store := persistence.NewPostgresIdentityStore(pool)
@@ -71,7 +72,7 @@ func queryCountingPool(t *testing.T) (*pgxpool.Pool, *queryCounter) {
 func TestPostgresIdentityStore_LookupByProviderIDsIsOneQuery(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool, counter := queryCountingPool(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	store := persistence.NewPostgresIdentityStore(pool)
 	cleanup := func() {
 		_, _ = pool.Exec(ctx, `DELETE FROM entity_identity WHERE external_id LIKE $1`, "%"+batchTestIDPrefix+"%")
@@ -124,7 +125,7 @@ func TestPostgresIdentityStore_LookupByProviderIDsIsOneQuery(t *testing.T) {
 func TestPostgresIdentityStore_LookupByProviderIDsKeysOnKind(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool, _ := queryCountingPool(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	store := persistence.NewPostgresIdentityStore(pool)
 	id := batchTestIDPrefix + "kind"
 	cleanup := func() { _, _ = pool.Exec(ctx, `DELETE FROM entity_identity WHERE external_id = $1`, id) }
@@ -148,14 +149,16 @@ func TestPostgresIdentityStore_LookupByProviderIDsKeysOnKind(t *testing.T) {
 const batchTestIDPrefix = "batch-1106-"
 
 func TestPostgresIdentityStore_LookupByProviderID_CorruptXrefWarnsAndKeepsHit(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	pool := dbtest.Pool(t)
 	_, _ = pool.Exec(ctx, `DELETE FROM entity_identity WHERE external_id = 'corrupt-xref-595'`)
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO entity_identity (provider, external_id, kind, mbid, xref) VALUES ('deezer', 'corrupt-xref-595', 'artist', 'mbid-c', '[1]')`); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	defer pool.Exec(ctx, `DELETE FROM entity_identity WHERE external_id = 'corrupt-xref-595'`)
+	t.Cleanup(func() {
+		_, _ = pool.Exec(timingtest.CleanupContextOf(ctx, t), `DELETE FROM entity_identity WHERE external_id = 'corrupt-xref-595'`)
+	})
 	logs := captureWarnings(t)
 
 	mbid, xref, ok := persistence.NewPostgresIdentityStore(pool).LookupByProviderID(ctx, domain.ResultKindArtist, "deezer", "corrupt-xref-595")
@@ -170,7 +173,7 @@ func TestPostgresIdentityStore_LookupByProviderID_CorruptXrefWarnsAndKeepsHit(t 
 
 func TestPostgresIdentityStore_LookupByProviderIDs_CorruptXrefWarnsAndKeepsHit(t *testing.T) {
 	dbtest.RequireIntegration(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	pool := dbtest.Pool(t)
 	_, _ = pool.Exec(ctx, `DELETE FROM entity_identity WHERE external_id = 'corrupt-xref-batch'`)
 	if _, err := pool.Exec(ctx,
@@ -178,7 +181,7 @@ func TestPostgresIdentityStore_LookupByProviderIDs_CorruptXrefWarnsAndKeepsHit(t
 		t.Fatalf("seed: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM entity_identity WHERE external_id = 'corrupt-xref-batch'`)
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM entity_identity WHERE external_id = 'corrupt-xref-batch'`)
 	})
 	logs := captureWarnings(t)
 	ref := ports.IdentityRef{Kind: domain.ResultKindArtist, Provider: "deezer", ExternalID: "corrupt-xref-batch"}
@@ -200,7 +203,7 @@ func seedIdentity(t *testing.T, pool *pgxpool.Pool, kind domain.ResultKind, mbid
 		t.Fatalf("marshal xref: %v", err)
 	}
 	for provider, externalID := range xref {
-		if _, err := pool.Exec(context.Background(),
+		if _, err := pool.Exec(t.Context(),
 			`INSERT INTO entity_identity (provider, external_id, kind, mbid, xref) VALUES ($1, $2, $3, $4, $5)`,
 			provider, externalID, kind.String(), mbid, blob); err != nil {
 			t.Fatalf("seed %s:%s: %v", provider, externalID, err)

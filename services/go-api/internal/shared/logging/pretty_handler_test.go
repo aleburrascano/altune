@@ -2,7 +2,7 @@ package logging_test
 
 import (
 	"altune/go-api/internal/shared/clock"
-	"context"
+	"altune/go-api/internal/shared/logging"
 	"errors"
 	"log/slog"
 	"os"
@@ -16,7 +16,7 @@ var ansiColor = regexp.MustCompile(`\x1b\[[0-9;]*m`)
 
 func newPrettyLogger(t *testing.T, level string) (*slog.Logger, func() []string) {
 	t.Helper()
-	logger, _, out := setupLogger(t, level, true)
+	logger, _, out := setupDevelopmentLogger(t, level)
 	return logger, func() []string {
 		plain := strings.TrimSuffix(ansiColor.ReplaceAllString(out(), ""), "\n")
 		if plain == "" {
@@ -111,15 +111,15 @@ func TestPrettyHandler_HandleReportsAWriteFailureAndNothingOnSuccess(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	setupWritingTo(stdout, "debug", true)
+	setupWritingTo(stdout, logging.SetupDevelopment, "debug")
 	handler := slog.Default().Handler()
 	record := slog.NewRecord(clock.Now(), slog.LevelInfo, "hello", 0)
 
-	if err := handler.Handle(context.Background(), record); err != nil {
+	if err := handler.Handle(t.Context(), record); err != nil {
 		t.Fatalf("Handle on a writable stdout = %v, want nil", err)
 	}
 	_ = stdout.Close()
-	err = handler.Handle(context.Background(), record)
+	err = handler.Handle(t.Context(), record)
 	if err == nil || !strings.Contains(err.Error(), "write log record") || !errors.Is(err, os.ErrClosed) {
 		t.Fatalf("Handle on a closed stdout = %v, want a write error wrapping os.ErrClosed", err)
 	}

@@ -5,11 +5,9 @@ import (
 	"altune/go-api/internal/download/internal/contracttest"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
-	"context"
 	"encoding/json"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -20,12 +18,12 @@ type trackedUpgradeState struct {
 
 func (s trackedUpgradeState) AddTrack(t *testing.T) ids.TrackId {
 	t.Helper()
-	return insertFailedTrackForUser(t, s.pool, ids.NewUserId(uuid.New()))
+	return insertFailedTrackForUser(t, s.pool, ids.NewUserId(ids.Real()))
 }
 
 func (s trackedUpgradeState) SeedEvidence(t *testing.T, trackID ids.TrackId, evidence json.RawMessage) {
 	t.Helper()
-	_, err := s.pool.Exec(context.Background(),
+	_, err := s.pool.Exec(t.Context(),
 		`INSERT INTO download_upgrade_state AS s (track_id, evidence) VALUES ($1, $2)
 		 ON CONFLICT (track_id) DO UPDATE SET evidence = EXCLUDED.evidence`,
 		trackID.UUID(), []byte(evidence))

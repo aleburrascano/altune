@@ -7,12 +7,10 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
-	"context"
+	"altune/go-api/internal/shared/timingtest"
 	"strconv"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 func seedLibraryTrack(t *testing.T, repo *persistence.PostgresCatalogTrackRepository, userId ids.UserId, spec libraryTrackSpec) *domain.Track {
@@ -30,7 +28,7 @@ func seedLibraryTrack(t *testing.T, repo *persistence.PostgresCatalogTrackReposi
 		}
 		s.AddedAt = spec.addedAt
 	})
-	if _, _, err := repo.Add(context.Background(), track); err != nil {
+	if _, _, err := repo.Add(t.Context(), track); err != nil {
 		t.Fatalf("Add(%q): %v", spec.title, err)
 	}
 	return track
@@ -68,11 +66,11 @@ func assertOrder(t *testing.T, sort domain.LibrarySort, got, want []string) {
 func TestPostgresTrackRepo_ListFilteredForUser_SortOrder(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresCatalogTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
 	base := clock.Now().UTC().Truncate(time.Second)
@@ -112,11 +110,11 @@ func TestPostgresTrackRepo_ListFilteredForUser_SortOrder(t *testing.T) {
 func TestPostgresTrackRepo_ListFilteredForUser_IlikeMatching(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresCatalogTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
 	base := clock.Now().UTC().Truncate(time.Second)
@@ -177,11 +175,11 @@ func albumsOf(gs []domain.AlbumGroup) []string {
 func TestPostgresTrackRepo_ListAlbumsForUser_SortOrder(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresCatalogTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
 	base := clock.Now().UTC().Truncate(time.Second)
@@ -218,11 +216,11 @@ func TestPostgresTrackRepo_ListAlbumsForUser_SortOrder(t *testing.T) {
 func TestPostgresTrackRepo_ListAlbumsForUser_RespectsLimit(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresCatalogTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
 	base := clock.Now().UTC().Truncate(time.Second)
@@ -259,11 +257,11 @@ func TestPostgresTrackRepo_ListAlbumsForUser_RespectsLimit(t *testing.T) {
 func TestPostgresTrackRepo_ListArtistsForUser_RespectsLimit(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresCatalogTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
 	base := clock.Now().UTC().Truncate(time.Second)
@@ -289,11 +287,11 @@ func TestPostgresTrackRepo_ListArtistsForUser_RespectsLimit(t *testing.T) {
 func TestPostgresTrackRepo_ListAlbumsForUser_IlikeMatching(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresCatalogTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
 	base := clock.Now().UTC().Truncate(time.Second)
@@ -334,11 +332,11 @@ func TestPostgresTrackRepo_ListAlbumsForUser_IlikeMatching(t *testing.T) {
 func TestPostgresTrackRepo_LibraryGrouping_CoalescesCanonicalVariants(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresCatalogTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
 	base := clock.Now().UTC().Truncate(time.Second)
@@ -385,11 +383,11 @@ func artistsOf(gs []domain.ArtistGroup) []string {
 func TestPostgresTrackRepo_ListArtistsForUser_SortOrder(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresCatalogTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
 	base := clock.Now().UTC().Truncate(time.Second)
@@ -425,11 +423,11 @@ func TestPostgresTrackRepo_ListArtistsForUser_SortOrder(t *testing.T) {
 func TestPostgresTrackRepo_ListArtistsForUser_IlikeMatching(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresCatalogTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
 	base := clock.Now().UTC().Truncate(time.Second)
@@ -454,10 +452,10 @@ func TestPostgresTrackRepo_ListArtistsForUser_IlikeMatching(t *testing.T) {
 func TestPostgresTrackRepo_ListFilteredForUser_TotalIsExactOnEveryPage(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresCatalogTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
 	base := clock.Now().UTC().Truncate(time.Second)
@@ -513,11 +511,11 @@ func tiedArtistNames() []string {
 func TestPostgresTrackRepo_ListAlbumsForUser_PagesCoverEveryTiedGroupOnce(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresCatalogTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
 	addedAt := clock.Now().UTC().Truncate(time.Second)
@@ -553,11 +551,11 @@ func TestPostgresTrackRepo_ListAlbumsForUser_PagesCoverEveryTiedGroupOnce(t *tes
 func TestPostgresTrackRepo_ListArtistsForUser_PagesCoverEveryTiedGroupOnce(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresCatalogTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
 	addedAt := clock.Now().UTC().Truncate(time.Second)
@@ -590,9 +588,9 @@ func TestPostgresTrackRepo_ListArtistsForUser_PagesCoverEveryTiedGroupOnce(t *te
 func TestPostgresTrackRepo_ListAlbumsForUser_GroupsACompilationByItsAlbumArtist(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresCatalogTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
 	base := clock.Now().UTC().Truncate(time.Second)
@@ -603,7 +601,7 @@ func TestPostgresTrackRepo_ListAlbumsForUser_GroupsACompilationByItsAlbumArtist(
 		})
 	}
 
-	albums, err := repo.ListAlbumsForUser(context.Background(), userId, domain.LibraryQuery{Sort: domain.SortRecent})
+	albums, err := repo.ListAlbumsForUser(t.Context(), userId, domain.LibraryQuery{Sort: domain.SortRecent})
 	if err != nil {
 		t.Fatalf("ListAlbumsForUser: %v", err)
 	}

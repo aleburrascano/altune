@@ -48,7 +48,7 @@ func TestNewSupabaseJWTVerifier_AllowsHTTPSAndLoopbackHTTP(t *testing.T) {
 		"http://[::1]:54321/jwks",
 	} {
 		t.Run(raw, func(t *testing.T) {
-			ctx, cancel := context.WithCancel(context.Background())
+			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
 			if v, err := supabase.NewSupabaseJWTVerifier(ctx, raw, testProjectURL, testAudience, clock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), supabase.DefaultJWKSSchedule()); err != nil || v == nil {
 				t.Fatalf("NewSupabaseJWTVerifier(%q) = %v, %v; want a verifier", raw, v, err)
@@ -118,12 +118,22 @@ func paddedKeySet(t *testing.T, f *testJWTFixture, size int) []byte {
 	return append(bytes.Repeat([]byte{' '}, size-len(body)), body...)
 }
 
-func servingJWKS(t *testing.T, body []byte, gzipped bool) string {
+func servingJWKS(t *testing.T, body []byte) string {
+	t.Helper()
+	return servingJWKSEncoded(t, body, "")
+}
+
+func servingGzippedJWKS(t *testing.T, body []byte) string {
+	t.Helper()
+	return servingJWKSEncoded(t, body, "gzip")
+}
+
+func servingJWKSEncoded(t *testing.T, body []byte, contentEncoding string) string {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		if gzipped {
-			w.Header().Set("Content-Encoding", "gzip")
+		if contentEncoding != "" {
+			w.Header().Set("Content-Encoding", contentEncoding)
 		}
 		_, _ = w.Write(body)
 	}))
@@ -143,7 +153,7 @@ func TestCappedJWKSBody_ReadsUpToTheCapAndFailsPastIt(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f, _ := newRotatingFixture(t)
-			verifier := newVerifier(t, servingJWKS(t, paddedKeySet(t, f, tc.size), false), clock.Now)
+			verifier := newVerifier(t, servingJWKS(t, paddedKeySet(t, f, tc.size)), clock.Now)
 
 			_, err := verifier.Verify(t.Context(), f.validToken(t))
 
@@ -167,7 +177,7 @@ func TestCappedJWKSBodyTransport_CapsDecompressedBytes(t *testing.T) {
 	if err := zw.Close(); err != nil {
 		t.Fatalf("close compressed body: %v", err)
 	}
-	verifier := newVerifier(t, servingJWKS(t, compressed.Bytes(), true), clock.Now)
+	verifier := newVerifier(t, servingGzippedJWKS(t, compressed.Bytes()), clock.Now)
 
 	_, err := verifier.Verify(t.Context(), f.validToken(t))
 

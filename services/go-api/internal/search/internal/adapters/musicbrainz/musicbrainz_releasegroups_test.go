@@ -41,7 +41,7 @@ func TestMusicBrainzAdapter_ReleaseGroupTitles_LeaderCancelDoesNotFailWaiters(t 
 		})}}
 		adapter := musicbrainz.NewMusicBrainzAdapter(client, "altune-test/1.0", clock.Now)
 
-		leaderCtx, cancelLeader := context.WithCancel(context.Background())
+		leaderCtx, cancelLeader := context.WithCancel(t.Context())
 		leaderErr := make(chan error, 1)
 		go func() {
 			_, err := adapter.ReleaseGroupTitles(leaderCtx, "mbid-rh")
@@ -55,7 +55,7 @@ func TestMusicBrainzAdapter_ReleaseGroupTitles_LeaderCancelDoesNotFailWaiters(t 
 		}
 		waiter := make(chan result, 1)
 		go func() {
-			titles, err := adapter.ReleaseGroupTitles(context.Background(), "mbid-rh")
+			titles, err := adapter.ReleaseGroupTitles(t.Context(), "mbid-rh")
 			waiter <- result{titles, err}
 		}()
 		synctest.Wait()
@@ -89,7 +89,7 @@ func TestMusicBrainzAdapter_ReleaseGroupTitles(t *testing.T) {
 	defer server.Close()
 
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	titles, err := adapter.ReleaseGroupTitles(context.Background(), "mbid-rh")
+	titles, err := adapter.ReleaseGroupTitles(t.Context(), "mbid-rh")
 	if err != nil {
 		t.Fatalf("ReleaseGroupTitles: %v", err)
 	}
@@ -111,7 +111,7 @@ func TestMusicBrainzAdapter_ReleaseGroupTitles_laterPageFailureIsNotACompleteAnc
 	defer server.Close()
 
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	titles, err := adapter.ReleaseGroupTitles(context.Background(), "mbid-rh")
+	titles, err := adapter.ReleaseGroupTitles(t.Context(), "mbid-rh")
 	if err == nil {
 		t.Fatalf("ReleaseGroupTitles = %v, nil; want an error so a truncated title set is not taken as the anchor", titles)
 	}

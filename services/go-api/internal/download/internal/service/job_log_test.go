@@ -8,8 +8,6 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 const acquireTakes = 2 * time.Second
@@ -34,11 +32,11 @@ func (slowAcquirer) RefuseQueued(context.Context, domain.AcquisitionJob) {}
 func TestStatus_ARunningJobReportsTheTimeSinceItWasScheduled(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acquirer := &holdingAcquirer{release: make(chan struct{})}
-		scheduler := newTestScheduler(acquirer, 1, clock.Now)
-		defer scheduler.Shutdown(context.Background())
+		scheduler := newTestScheduler(t, acquirer, 1, clock.Now)
+		defer scheduler.Shutdown(t.Context())
 		defer close(acquirer.release)
 		track := ids.NewTrackId()
-		if err := scheduler.Schedule(context.Background(), ids.NewUserId(uuid.New()), track, ""); err != nil {
+		if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), track, ""); err != nil {
 			t.Fatalf("Schedule = %v, want nil", err)
 		}
 		synctest.Wait()
@@ -58,10 +56,10 @@ func TestStatus_ARunningJobReportsTheTimeSinceItWasScheduled(t *testing.T) {
 func TestStatus_AFinishedJobReportsHowLongItRan(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acquirer := slowAcquirer{finish: make(chan struct{})}
-		scheduler := newTestScheduler(acquirer, 1, clock.Now)
-		defer scheduler.Shutdown(context.Background())
+		scheduler := newTestScheduler(t, acquirer, 1, clock.Now)
+		defer scheduler.Shutdown(t.Context())
 		track := ids.NewTrackId()
-		if err := scheduler.Schedule(context.Background(), ids.NewUserId(uuid.New()), track, ""); err != nil {
+		if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), track, ""); err != nil {
 			t.Fatalf("Schedule = %v, want nil", err)
 		}
 		synctest.Wait()

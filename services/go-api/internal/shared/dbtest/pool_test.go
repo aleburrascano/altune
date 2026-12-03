@@ -1,12 +1,13 @@
 package dbtest_test
 
 import (
+	"altune/go-api/internal/shared/childprocess"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"testing"
 	"time"
 
@@ -40,7 +41,7 @@ func TestTx_RollsBackWhatTheTestWroteWhenItEnds(t *testing.T) {
 	if _, err := pool.Exec(ctx, "CREATE TABLE "+table+" (id int)"); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DROP TABLE "+table) })
+	t.Cleanup(func() { _, _ = pool.Exec(timingtest.CleanupContext(t), "DROP TABLE "+table) })
 
 	t.Run("writer", func(t *testing.T) {
 		tx := dbtest.Tx(t)
@@ -109,7 +110,7 @@ func TestPool_RowsAPackageWritesAreInvisibleToTheSharedDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect to the shared database: %v", err)
 	}
-	t.Cleanup(func() { _ = shared.Close(context.Background()) })
+	t.Cleanup(func() { _ = shared.Close(timingtest.CleanupContext(t)) })
 
 	var seen int
 	if err := shared.QueryRow(ctx, `SELECT count(*) FROM tracks WHERE id = $1`, id).Scan(&seen); err != nil {
@@ -135,7 +136,7 @@ func TestPool_ANewPackageDropsTestSchemasOlderThanSixHoursAndKeepsRecentOnes(t *
 	if err != nil {
 		t.Fatalf("connect to the shared database: %v", err)
 	}
-	t.Cleanup(func() { _ = shared.Close(context.Background()) })
+	t.Cleanup(func() { _ = shared.Close(timingtest.CleanupContext(t)) })
 
 	stale := fmt.Sprintf("testdb_%d_1", clock.Now().Add(-7*time.Hour).Unix())
 	recent := fmt.Sprintf("testdb_%d_2", clock.Now().Add(-time.Hour).Unix())
@@ -146,13 +147,12 @@ func TestPool_ANewPackageDropsTestSchemasOlderThanSixHoursAndKeepsRecentOnes(t *
 	}
 	t.Cleanup(func() {
 		for _, name := range []string{stale, recent} {
-			_, _ = shared.Exec(context.Background(), "DROP SCHEMA IF EXISTS "+pgx.Identifier{name}.Sanitize()+" CASCADE")
+			_, _ = shared.Exec(timingtest.CleanupContext(t), "DROP SCHEMA IF EXISTS "+pgx.Identifier{name}.Sanitize()+" CASCADE")
 		}
 	})
 
-	probe := exec.Command(os.Args[0], "-test.run=^TestPool_ReachesTheIntegrationDatabase$")
-	if out, err := probe.CombinedOutput(); err != nil {
-		t.Fatalf("a fresh test process failed: %v\n%s", err, out)
+	if stdout, stderr, err := childprocess.Run(t.Context(), os.Args[0], "-test.run=^TestPool_ReachesTheIntegrationDatabase$"); err != nil {
+		t.Fatalf("a fresh test process failed: %v\n%s%s", err, stdout, stderr)
 	}
 
 	if schemaExists(t, shared, stale) {

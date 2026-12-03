@@ -7,7 +7,6 @@ import (
 	"altune/go-api/internal/download/internal/service"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/music"
-	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -32,7 +31,7 @@ func TestSelectStep_Execute(t *testing.T) {
 	)}}
 	ac := &service.AcquisitionContext{Track: blindingLightsRef()}
 
-	err := runPipeline(context.Background(), service.NewSourceRegistry(source), ac)
+	err := runPipeline(t.Context(), service.NewSourceRegistry(source), ac)
 
 	if step := failedStep(t, err).Step; step == "search" || step == "select" {
 		t.Fatalf("err = %v, want the pipeline past select", err)
@@ -52,7 +51,7 @@ func TestSelectStep_Execute_AllCandidatesBelowThreshold(t *testing.T) {
 		downloadtest.WithViewCount(50_000),
 	)}}
 
-	err := runPipeline(context.Background(), service.NewSourceRegistry(source), &service.AcquisitionContext{Track: blindingLightsRef()})
+	err := runPipeline(t.Context(), service.NewSourceRegistry(source), &service.AcquisitionContext{Track: blindingLightsRef()})
 
 	step := failedStep(t, err)
 	if step.Step != "select" || step.Err.Error() != noCandidatePassed {
@@ -83,7 +82,7 @@ var (
 
 func searchOutageThenSelect(t *testing.T, down, healthy *searchSource) error {
 	t.Helper()
-	err := runPipeline(context.Background(), service.NewSourceRegistry(down, healthy), &service.AcquisitionContext{Track: blindingLightsRef()})
+	err := runPipeline(t.Context(), service.NewSourceRegistry(down, healthy), &service.AcquisitionContext{Track: blindingLightsRef()})
 	if step := failedStep(t, err).Step; step != "select" {
 		t.Fatalf("err = %v, want a select error", err)
 	}
@@ -109,7 +108,7 @@ func TestSearchStep_OutageWithOnlyStoredFileMatch_IsSourceUnavailable(t *testing
 		Replace: service.ReplaceState{ExcludeKeys: []string{domain.SourceKey(matchingCandidate.URL)}},
 	}
 
-	err := runPipeline(context.Background(), service.NewSourceRegistry(throttled(), healthy), ac)
+	err := runPipeline(t.Context(), service.NewSourceRegistry(throttled(), healthy), ac)
 
 	if failedStep(t, err).Step != "search" || !domain.IsSourceUnavailable(err) {
 		t.Fatalf("err = %v, want search failing as source-unavailable", err)
@@ -136,7 +135,7 @@ func TestSelectStep_HealthyNoCandidates_StaysNoMatchFound(t *testing.T) {
 }
 
 func TestSelectStep_OutageDoesNotLeakIntoTheNextRun(t *testing.T) {
-	searchOutageThenSelect(t, throttled(), healthyButRejected())
+	_ = searchOutageThenSelect(t, throttled(), healthyButRejected())
 
 	err := searchOutageThenSelect(t, &searchSource{name: "quiet"}, healthyButRejected())
 
@@ -165,13 +164,13 @@ func TestSelectStep_LogsOneEvaluationPerScoredCandidate(t *testing.T) {
 		downloadtest.WithUnplayable(domain.UnplayableDRM),
 	)
 	ac := &service.AcquisitionContext{Track: service.TrackRef{ID: "t1", Title: "Song (feat. Guest)", Artist: "Artist", CatalogDuration: music.KnownTrackLength(200)}}
-	searched, err := service.NewSearchStep(downloadtest.PlainFinder(&fakeAudioSearcher{searchResults: []domain.AudioCandidate{scored, topic, drm}})).Execute(context.Background(), ac, service.PipelineStart{})
+	searched, err := service.NewSearchStep(downloadtest.PlainFinder(&fakeAudioSearcher{searchResults: []domain.AudioCandidate{scored, topic, drm}})).Execute(t.Context(), ac, service.PipelineStart{})
 	if err != nil {
 		t.Fatalf("search Execute() = %v", err)
 	}
 	buf.Reset()
 
-	_, err = service.NewSelectStep().Execute(context.Background(), ac, searched)
+	_, err = service.NewSelectStep().Execute(t.Context(), ac, searched)
 	if err != nil {
 		t.Fatalf("Execute() = %v, want the scored candidate selected", err)
 	}
@@ -229,7 +228,7 @@ func TestSearchStep_FirstTierHoldingOnlyTheStoredFileStillOpensTheFallbackTier(t
 		Replace: service.ReplaceState{ExcludeKeys: []string{domain.SourceKey(storedArtTrack.URL)}},
 	}
 
-	_ = runPipeline(context.Background(), service.NewSourceRegistryWithFallback([]ports.AudioSource{first}, []ports.AudioSource{fallback}), ac)
+	_ = runPipeline(t.Context(), service.NewSourceRegistryWithFallback([]ports.AudioSource{first}, []ports.AudioSource{fallback}), ac)
 
 	seen := fallback.seen()
 	if len(seen) != 1 || seen[0].Tier != domain.TierFallbackOnly {

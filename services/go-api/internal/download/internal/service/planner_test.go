@@ -12,8 +12,6 @@ import (
 	"reflect"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 func picking(picks ...domain.UpgradeCandidate) *memory.UpgradeState {
@@ -34,10 +32,10 @@ func (r *recordingScheduler) ScheduleUpgrade(_ context.Context, _ ids.UserId, tr
 
 func TestPlanner_SchedulesThePickedTrackForTheCurrentGeneration(t *testing.T) {
 	trackId := ids.NewTrackId()
-	store := picking(domain.UpgradeCandidate{TrackID: trackId, UserID: ids.NewUserId(uuid.New()), Grade: "F"})
+	store := picking(domain.UpgradeCandidate{TrackID: trackId, UserID: ids.NewUserId(ids.Real()), Grade: "F"})
 	scheduler := &recordingScheduler{}
 
-	if err := service.NewReplacementPlanner(store, scheduler, 2, 6*time.Hour).PlanNext(context.Background()); err != nil {
+	if err := service.NewReplacementPlanner(store, scheduler, 2, 6*time.Hour).PlanNext(t.Context()); err != nil {
 		t.Fatalf("PlanNext: %v", err)
 	}
 
@@ -59,7 +57,7 @@ func (upgradableOnly) Upgradable() []domain.TrackStatus {
 func TestPlanner_AsksTheStoreForTheStatusesTheRulesCallUpgradable(t *testing.T) {
 	store := picking()
 
-	if err := service.NewReplacementPlanner(store, &recordingScheduler{}, 2, time.Hour).UpgradingFrom(upgradableOnly{}).PlanNext(context.Background()); err != nil {
+	if err := service.NewReplacementPlanner(store, &recordingScheduler{}, 2, time.Hour).UpgradingFrom(upgradableOnly{}).PlanNext(t.Context()); err != nil {
 		t.Fatalf("PlanNext: %v", err)
 	}
 
@@ -71,7 +69,7 @@ func TestPlanner_AsksTheStoreForTheStatusesTheRulesCallUpgradable(t *testing.T) 
 func TestPlanner_CheckingUploadsAsksTheStoreForUnverifiedUserUploadsToo(t *testing.T) {
 	store := picking()
 
-	if err := service.NewReplacementPlanner(store, &recordingScheduler{}, 2, 6*time.Hour).CheckingUploads().PlanNext(context.Background()); err != nil {
+	if err := service.NewReplacementPlanner(store, &recordingScheduler{}, 2, 6*time.Hour).CheckingUploads().PlanNext(t.Context()); err != nil {
 		t.Fatalf("PlanNext: %v", err)
 	}
 
@@ -84,7 +82,7 @@ func TestPlanner_CheckingUploadsAsksTheStoreForUnverifiedUserUploadsToo(t *testi
 func TestPlanner_SchedulesNothingWhenNothingIsPicked(t *testing.T) {
 	scheduler := &recordingScheduler{}
 
-	if err := service.NewReplacementPlanner(picking(), scheduler, 1, time.Hour).PlanNext(context.Background()); err != nil {
+	if err := service.NewReplacementPlanner(picking(), scheduler, 1, time.Hour).PlanNext(t.Context()); err != nil {
 		t.Fatalf("PlanNext: %v", err)
 	}
 
@@ -97,13 +95,13 @@ func TestPlanner_ReportsAFailedPickOrSchedule(t *testing.T) {
 	pickErr := errors.New("db down")
 	pickFails := memory.NewUpgradeState(clock.Now)
 	pickFails.PickCandidates(nil, pickErr)
-	if err := service.NewReplacementPlanner(pickFails, &recordingScheduler{}, 1, time.Hour).PlanNext(context.Background()); !errors.Is(err, pickErr) {
+	if err := service.NewReplacementPlanner(pickFails, &recordingScheduler{}, 1, time.Hour).PlanNext(t.Context()); !errors.Is(err, pickErr) {
 		t.Errorf("PlanNext with a failing pick = %v, want the pick error", err)
 	}
 
 	scheduleErr := errors.New("paused")
 	picks := picking(domain.UpgradeCandidate{TrackID: ids.NewTrackId()})
-	if err := service.NewReplacementPlanner(picks, &recordingScheduler{err: scheduleErr}, 1, time.Hour).PlanNext(context.Background()); !errors.Is(err, scheduleErr) {
+	if err := service.NewReplacementPlanner(picks, &recordingScheduler{err: scheduleErr}, 1, time.Hour).PlanNext(t.Context()); !errors.Is(err, scheduleErr) {
 		t.Errorf("PlanNext with a failing schedule = %v, want the schedule error", err)
 	}
 }
@@ -112,7 +110,7 @@ func TestPlanner_ASchedulerThatIsPausedIsNotAnError(t *testing.T) {
 	picks := picking(domain.UpgradeCandidate{TrackID: ids.NewTrackId()})
 	scheduler := &recordingScheduler{err: domain.ErrAcquisitionPaused}
 
-	if err := service.NewReplacementPlanner(picks, scheduler, 1, time.Hour).PlanNext(context.Background()); err != nil {
+	if err := service.NewReplacementPlanner(picks, scheduler, 1, time.Hour).PlanNext(t.Context()); err != nil {
 		t.Errorf("PlanNext while paused = %v, want nil: a paused lane is not a failing job", err)
 	}
 }
@@ -130,7 +128,7 @@ func TestPlanner_ATrackWithAJobInFlightIsSkippedNotAFailure(t *testing.T) {
 	picks := picking(domain.UpgradeCandidate{TrackID: ids.NewTrackId()})
 	scheduler := &recordingScheduler{err: domain.ErrTrackJobInFlight}
 
-	if err := service.NewReplacementPlanner(picks, scheduler, 1, time.Hour).PlanNext(context.Background()); err != nil {
+	if err := service.NewReplacementPlanner(picks, scheduler, 1, time.Hour).PlanNext(t.Context()); err != nil {
 		t.Errorf("PlanNext with a job in flight = %v, want nil: the batch goes on", err)
 	}
 }
@@ -138,7 +136,7 @@ func TestPlanner_ATrackWithAJobInFlightIsSkippedNotAFailure(t *testing.T) {
 func TestPlanner_RescuingLowBitrateAsksTheStoreForTheFloor(t *testing.T) {
 	store := picking()
 
-	if err := service.NewReplacementPlanner(store, &recordingScheduler{}, 2, 6*time.Hour).RescuingLowBitrate(112).PlanNext(context.Background()); err != nil {
+	if err := service.NewReplacementPlanner(store, &recordingScheduler{}, 2, 6*time.Hour).RescuingLowBitrate(112).PlanNext(t.Context()); err != nil {
 		t.Fatalf("PlanNext: %v", err)
 	}
 

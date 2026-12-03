@@ -2,12 +2,12 @@ package clocktest_test
 
 import (
 	"altune/go-api/internal/shared/clock/clocktest"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"fmt"
 	"runtime"
 	"strings"
-	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -252,11 +252,10 @@ func TestManual_FuncFollowsLaterAdvances(t *testing.T) {
 
 func TestManual_IsSafeToAdvanceAndReadFromManyGoroutines(t *testing.T) {
 	m := clocktest.NewManual(start)
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	for range 50 {
-		wg.Add(2)
-		go func() { defer wg.Done(); m.Advance(time.Second) }()
-		go func() { defer wg.Done(); m.Now() }()
+		wg.Go(t.Context(), func() { m.Advance(time.Second) })
+		wg.Go(t.Context(), func() { m.Now() })
 	}
 	wg.Wait()
 

@@ -57,7 +57,7 @@ func TestFeaturedArtistCredits_CarriesEachArtistsIdentityInOrder(t *testing.T) {
 		{Name: "  Unnamed  "},
 	}}
 
-	got, err := libraryfromsearch.NewFeaturedArtistCredits(source).FeaturedArtistCredits(context.Background(), "Artist", "Song")
+	got, err := libraryfromsearch.NewFeaturedArtistCredits(source).FeaturedArtistCredits(t.Context(), "Artist", "Song")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -77,7 +77,7 @@ func TestFeaturedArtistCredits_CarriesEachArtistsIdentityInOrder(t *testing.T) {
 func TestFeaturedArtistCredits_ReturnsDiscoverysError(t *testing.T) {
 	cause := errors.New("provider down")
 
-	got, err := libraryfromsearch.NewFeaturedArtistCredits(&stubSource{err: cause}).FeaturedArtistCredits(context.Background(), "Artist", "Song")
+	got, err := libraryfromsearch.NewFeaturedArtistCredits(&stubSource{err: cause}).FeaturedArtistCredits(t.Context(), "Artist", "Song")
 
 	if !errors.Is(err, cause) || got != nil {
 		t.Errorf("credits = %v, err = %v; want none and %v", got, err, cause)

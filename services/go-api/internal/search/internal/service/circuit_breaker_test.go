@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"log/slog"
 	"sync"
@@ -28,7 +29,7 @@ func tripProvider(ctx context.Context, cb *service.CircuitBreaker, provider doma
 func TestCircuitBreaker_AProviderWithNoFailuresIsClosedAndOK(t *testing.T) {
 	cb := service.NewCircuitBreaker(clock.Now)
 
-	if _, ok := cb.AllowRequest(context.Background(), domain.ProviderDeezer); !ok {
+	if _, ok := cb.AllowRequest(t.Context(), domain.ProviderDeezer); !ok {
 		t.Error("expected closed circuit to allow requests")
 	}
 	if cb.GetStatus(domain.ProviderDeezer) != domain.ProviderStatusOK {
@@ -39,15 +40,15 @@ func TestCircuitBreaker_AProviderWithNoFailuresIsClosedAndOK(t *testing.T) {
 func TestCircuitBreaker_OpensAtTheThresholdAndReportsCircuitOpen(t *testing.T) {
 	cb := service.NewCircuitBreaker(clock.Now)
 	for range guardBreakerTripsAfter - 1 {
-		cb.RecordFailure(context.Background(), domain.ProviderDeezer, service.Admission{})
+		cb.RecordFailure(t.Context(), domain.ProviderDeezer, service.Admission{})
 	}
-	if _, ok := cb.AllowRequest(context.Background(), domain.ProviderDeezer); !ok {
+	if _, ok := cb.AllowRequest(t.Context(), domain.ProviderDeezer); !ok {
 		t.Fatal("expected the circuit to stay closed one failure below the threshold")
 	}
 
-	cb.RecordFailure(context.Background(), domain.ProviderDeezer, service.Admission{})
+	cb.RecordFailure(t.Context(), domain.ProviderDeezer, service.Admission{})
 
-	if _, ok := cb.AllowRequest(context.Background(), domain.ProviderDeezer); ok {
+	if _, ok := cb.AllowRequest(t.Context(), domain.ProviderDeezer); ok {
 		t.Error("expected open circuit to block requests at the threshold")
 	}
 	if cb.GetStatus(domain.ProviderDeezer) != domain.ProviderStatusCircuitOpen {
@@ -57,10 +58,10 @@ func TestCircuitBreaker_OpensAtTheThresholdAndReportsCircuitOpen(t *testing.T) {
 
 func TestCircuitBreaker_AHalfOpenProviderReportsOKWhileItsProbeRuns(t *testing.T) {
 	cb := service.NewCircuitBreaker(clock.Now)
-	tripProvider(context.Background(), cb, domain.ProviderDeezer)
+	tripProvider(t.Context(), cb, domain.ProviderDeezer)
 	cb.AdvanceClock(guardBreakerOpenFor + time.Second)
 
-	if _, ok := cb.AllowRequest(context.Background(), domain.ProviderDeezer); !ok {
+	if _, ok := cb.AllowRequest(t.Context(), domain.ProviderDeezer); !ok {
 		t.Fatal("expected the probe to be admitted after the open window")
 	}
 
@@ -74,30 +75,30 @@ func TestCircuitBreaker_AHalfOpenProviderReportsOKWhileItsProbeRuns(t *testing.T
 
 func TestCircuitBreaker_AProbeLeaseExpiresAfterItsConfiguredDuration(t *testing.T) {
 	cb := service.NewCircuitBreaker(clock.Now)
-	tripProvider(context.Background(), cb, domain.ProviderDeezer)
+	tripProvider(t.Context(), cb, domain.ProviderDeezer)
 	cb.AdvanceClock(guardBreakerOpenFor + time.Second)
-	if _, ok := cb.AllowRequest(context.Background(), domain.ProviderDeezer); !ok {
+	if _, ok := cb.AllowRequest(t.Context(), domain.ProviderDeezer); !ok {
 		t.Fatal("expected the half-open probe to be admitted")
 	}
 
 	cb.AdvanceClock(probeLeaseFor + time.Second)
 
-	if _, ok := cb.AllowRequest(context.Background(), domain.ProviderDeezer); !ok {
+	if _, ok := cb.AllowRequest(t.Context(), domain.ProviderDeezer); !ok {
 		t.Error("expected an abandoned probe to lose its lease and admit a new probe")
 	}
 }
 
 func TestCircuitBreaker_IndependentProviders(t *testing.T) {
 	cb := service.NewCircuitBreaker(clock.Now)
-	tripProvider(context.Background(), cb, domain.ProviderDeezer)
+	tripProvider(t.Context(), cb, domain.ProviderDeezer)
 
-	if _, ok := cb.AllowRequest(context.Background(), domain.ProviderDeezer); ok {
+	if _, ok := cb.AllowRequest(t.Context(), domain.ProviderDeezer); ok {
 		t.Error("expected Deezer circuit to be open")
 	}
-	if _, ok := cb.AllowRequest(context.Background(), domain.ProviderMusicBrainz); !ok {
+	if _, ok := cb.AllowRequest(t.Context(), domain.ProviderMusicBrainz); !ok {
 		t.Error("expected MusicBrainz circuit to be independent and closed")
 	}
-	if _, ok := cb.AllowRequest(context.Background(), domain.ProviderSoundCloud); !ok {
+	if _, ok := cb.AllowRequest(t.Context(), domain.ProviderSoundCloud); !ok {
 		t.Error("expected SoundCloud circuit to be independent and closed")
 	}
 	if cb.GetStatus(domain.ProviderDeezer) != domain.ProviderStatusCircuitOpen {
@@ -110,19 +111,19 @@ func TestCircuitBreaker_IndependentProviders(t *testing.T) {
 
 func TestCircuitBreaker_ReleaseProbeAdmitsNextProbe(t *testing.T) {
 	cb := service.NewCircuitBreaker(clock.Now)
-	tripProvider(context.Background(), cb, domain.ProviderDeezer)
+	tripProvider(t.Context(), cb, domain.ProviderDeezer)
 	cb.AdvanceClock(guardBreakerOpenFor + time.Second)
-	adm, ok := cb.AllowRequest(context.Background(), domain.ProviderDeezer)
+	adm, ok := cb.AllowRequest(t.Context(), domain.ProviderDeezer)
 	if !ok {
 		t.Fatal("expected the half-open probe to be admitted")
 	}
-	if _, ok := cb.AllowRequest(context.Background(), domain.ProviderDeezer); ok {
+	if _, ok := cb.AllowRequest(t.Context(), domain.ProviderDeezer); ok {
 		t.Fatal("expected a second request to be rejected while the probe is in flight")
 	}
 
 	cb.ReleaseProbe(domain.ProviderDeezer, adm)
 
-	if _, ok := cb.AllowRequest(context.Background(), domain.ProviderDeezer); !ok {
+	if _, ok := cb.AllowRequest(t.Context(), domain.ProviderDeezer); !ok {
 		t.Error("expected a released probe slot to admit the next probe")
 	}
 }
@@ -174,7 +175,7 @@ func captureBreakerLogs(t *testing.T) *captureHandler {
 }
 
 func TestCircuitBreaker_LogsCarryCallerContext(t *testing.T) {
-	ctx := context.WithValue(context.Background(), breakerLogKey{}, "marker")
+	ctx := context.WithValue(t.Context(), breakerLogKey{}, "marker")
 	p := domain.ProviderDeezer
 
 	t.Run("opening logs once with provider and failures from ctx", func(t *testing.T) {
@@ -259,13 +260,9 @@ func TestCircuitBreaker_LogsCarryCallerContext(t *testing.T) {
 }
 
 func TestNewCircuitBreaker_PanicsOnANilClock(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Fatal("NewCircuitBreaker(nil) did not panic")
-		}
-	}()
-
-	service.NewCircuitBreaker(nil)
+	timingtest.ExpectPanic(t, "NewCircuitBreaker(nil) did not panic", func() {
+		service.NewCircuitBreaker(nil)
+	})
 }
 
 func TestCircuitBreaker_ReopensForProbingOnTheInjectedClock(t *testing.T) {

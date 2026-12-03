@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -47,7 +48,7 @@ func TestGetAlbumTracks_fallbackSkipsWrongArtist(t *testing.T) {
 	}}
 	svc := memory.NewAlbumTracks(t, map[domain.ProviderName]ports.AlbumContentProvider{domain.ProviderDeezer: deezer}, memory.AlbumFallbackSearcher(searcher))
 
-	resp, err := svc.ExecuteRequest(context.Background(), service.AlbumTracksRequest{Provider: domain.ProviderSoundCloud, ExternalID: "sc-1", Title: "Empty Clip", Artist: "Che"})
+	resp, err := svc.ExecuteRequest(t.Context(), service.AlbumTracksRequest{Provider: domain.ProviderSoundCloud, ExternalID: "sc-1", Title: "Empty Clip", Artist: "Che"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -69,7 +70,7 @@ func TestGetAlbumTracks_fallbackNoArtistMatchReturnsEmpty(t *testing.T) {
 	searcher := &fakeAlbumSearcher{results: []domain.SearchResult{memory.AlbumSearchResult("Chase Fetti", "999")}}
 	svc := memory.NewAlbumTracks(t, map[domain.ProviderName]ports.AlbumContentProvider{domain.ProviderDeezer: deezer}, memory.AlbumFallbackSearcher(searcher))
 
-	resp, err := svc.ExecuteRequest(context.Background(), service.AlbumTracksRequest{Provider: domain.ProviderSoundCloud, ExternalID: "sc-1", Title: "Empty Clip", Artist: "Che"})
+	resp, err := svc.ExecuteRequest(t.Context(), service.AlbumTracksRequest{Provider: domain.ProviderSoundCloud, ExternalID: "sc-1", Title: "Empty Clip", Artist: "Che"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -79,114 +80,17 @@ func TestGetAlbumTracks_fallbackNoArtistMatchReturnsEmpty(t *testing.T) {
 }
 
 func TestGetAlbumTracksService_ExecuteRequest(t *testing.T) {
-	sampleTracks := []domain.SearchResult{
-		memory.NewResult(
-			domain.ResultKindTrack,
-			"Track 1",
-			memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: "t1"}}),
-		),
-		memory.NewResult(
-			domain.ResultKindTrack,
-			"Track 2",
-			memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: "t2"}}),
-		),
-		memory.NewResult(
-			domain.ResultKindTrack,
-			"Track 3",
-			memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: "t3"}}),
-		),
-	}
+	sampleTracks := sampleTrackResults("", "Track 1", "Track 2", "Track 3")
+	cases := contentCases(t, sampleTracks, "album-123", "album-err", func(fetch fetchContent) map[domain.ProviderName]ports.AlbumContentProvider {
+		return map[domain.ProviderName]ports.AlbumContentProvider{
+			domain.ProviderDeezer: &memory.AlbumContentProvider{GetAlbumTracksFn: fetch},
+		}
+	})
 
-	tests := []struct {
-		name          string
-		providerName  domain.ProviderName
-		externalID    string
-		limit         int
-		providers     map[domain.ProviderName]ports.AlbumContentProvider
-		wantStatus    domain.ProviderStatus
-		wantItemCount int
-	}{
-		{
-			name:         "valid provider returns tracks",
-			providerName: domain.ProviderDeezer,
-			externalID:   "album-123",
-			limit:        0,
-			providers: map[domain.ProviderName]ports.AlbumContentProvider{
-				domain.ProviderDeezer: &memory.AlbumContentProvider{
-					GetAlbumTracksFn: func(_ context.Context, pn domain.ProviderName, extID string) ([]domain.SearchResult, error) {
-						if pn != domain.ProviderDeezer {
-							t.Errorf("expected provider deezer, got %s", pn.String())
-						}
-						if extID != "album-123" {
-							t.Errorf("expected externalID album-123, got %s", extID)
-						}
-						return sampleTracks, nil
-					},
-				},
-			},
-			wantStatus:    domain.ProviderStatusOK,
-			wantItemCount: 3,
-		},
-		{
-			name:          "unknown provider returns error status",
-			providerName:  domain.ProviderSoundCloud,
-			externalID:    "album-123",
-			limit:         0,
-			providers:     map[domain.ProviderName]ports.AlbumContentProvider{},
-			wantStatus:    domain.ProviderStatusError,
-			wantItemCount: 0,
-		},
-		{
-			name:         "provider error returns error status without propagating",
-			providerName: domain.ProviderDeezer,
-			externalID:   "album-err",
-			limit:        0,
-			providers: map[domain.ProviderName]ports.AlbumContentProvider{
-				domain.ProviderDeezer: &memory.AlbumContentProvider{
-					GetAlbumTracksFn: func(_ context.Context, _ domain.ProviderName, _ string) ([]domain.SearchResult, error) {
-						return nil, errors.New("upstream timeout")
-					},
-				},
-			},
-			wantStatus:    domain.ProviderStatusError,
-			wantItemCount: 0,
-		},
-		{
-			name:         "limit truncates results",
-			providerName: domain.ProviderDeezer,
-			externalID:   "album-123",
-			limit:        2,
-			providers: map[domain.ProviderName]ports.AlbumContentProvider{
-				domain.ProviderDeezer: &memory.AlbumContentProvider{
-					GetAlbumTracksFn: func(_ context.Context, _ domain.ProviderName, _ string) ([]domain.SearchResult, error) {
-						return sampleTracks, nil
-					},
-				},
-			},
-			wantStatus:    domain.ProviderStatusOK,
-			wantItemCount: 2,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			svc := memory.NewAlbumTracks(t, tt.providers)
-
-			resp, err := svc.ExecuteRequest(context.Background(), service.AlbumTracksRequest{Provider: tt.providerName, ExternalID: tt.externalID, Limit: tt.limit})
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if resp.Status != tt.wantStatus {
-				t.Errorf("expected status %s, got %s", tt.wantStatus.String(), resp.Status.String())
-			}
-			if len(resp.Items) != tt.wantItemCount {
-				t.Errorf("expected %d items, got %d", tt.wantItemCount, len(resp.Items))
-			}
-			if resp.ProviderName != tt.providerName {
-				t.Errorf("expected provider name %q, got %q", tt.providerName, resp.ProviderName)
-			}
-		})
-	}
+	runContentCases(t, cases, func(t *testing.T, c contentCase[ports.AlbumContentProvider]) (*service.ContentFetchResponse, error) {
+		svc := memory.NewAlbumTracks(t, c.providers)
+		return svc.ExecuteRequest(t.Context(), service.AlbumTracksRequest{Provider: c.providerName, ExternalID: c.externalID, Limit: c.limit})
+	})
 }
 
 const fallbackServedEvent = "album_tracks.deezer_fallback_served"
@@ -245,7 +149,7 @@ func TestGetAlbumTracks_fallbacklessAnswerCarriesPrimaryStatus(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			svc := albumTracksWithFailingPrimary(t, tc.primaryErr, unfetchableAlbumProvider(t), erroringAlbumSearcher{})
 
-			resp, err := svc.ExecuteRequest(context.Background(), albumTracksFallbackRequest())
+			resp, err := svc.ExecuteRequest(t.Context(), albumTracksFallbackRequest())
 			if err != nil {
 				t.Fatalf("a failed fallback must degrade, not propagate: %v", err)
 			}
@@ -279,7 +183,7 @@ func TestGetAlbumTracks_everyEmptyFallbackCarriesPrimaryStatus(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			svc := albumTracksWithFailingPrimary(t, memory.UpstreamStatusError(503), tc.deezer, tc.searcher)
 
-			resp, err := svc.ExecuteRequest(context.Background(), albumTracksFallbackRequest())
+			resp, err := svc.ExecuteRequest(t.Context(), albumTracksFallbackRequest())
 			if err != nil {
 				t.Fatalf("a failed fallback must degrade, not propagate: %v", err)
 			}
@@ -304,7 +208,7 @@ func TestGetAlbumTracks_servedFallbackNamesTheProviderItStoodInFor(t *testing.T)
 	searcher := &fakeAlbumSearcher{results: []domain.SearchResult{memory.AlbumSearchResult("Che", "111")}}
 	svc := albumTracksWithFailingPrimary(t, memory.UpstreamStatusError(503), deezer, searcher)
 
-	resp, err := svc.ExecuteRequest(context.Background(), albumTracksFallbackRequest())
+	resp, err := svc.ExecuteRequest(t.Context(), albumTracksFallbackRequest())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -333,7 +237,7 @@ func TestGetAlbumTracks_primaryAnswerIsNotMarkedAsAFallback(t *testing.T) {
 	}
 	svc := albumTracksSvc(t, deezer, &fakeAlbumSearcher{})
 
-	resp, err := svc.ExecuteRequest(context.Background(), service.AlbumTracksRequest{Provider: domain.ProviderDeezer, ExternalID: "d-1", Title: "Empty Clip"})
+	resp, err := svc.ExecuteRequest(t.Context(), service.AlbumTracksRequest{Provider: domain.ProviderDeezer, ExternalID: "d-1", Title: "Empty Clip"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -445,7 +349,8 @@ func completeAlbumTracksArgs() albumTracksArgs {
 }
 
 func (a albumTracksArgs) build() (*service.GetAlbumTracksService, error) {
-	return service.NewGetAlbumTracksService(a.providers, a.featured, a.fallback, a.breaker)
+	svc, err := service.NewGetAlbumTracksService(a.providers, a.featured, a.fallback, a.breaker)
+	return svc, errtest.Surface(err)
 }
 
 func TestNewGetAlbumTracksService_RefusesEveryMissingCollaborator(t *testing.T) {
@@ -540,7 +445,7 @@ func TestNoAlbumFallback_ReturnsTheDegradedPrimaryAnswer(t *testing.T) {
 		t.Fatalf("NewGetAlbumTracksService: %v", err)
 	}
 
-	resp, err := svc.ExecuteRequest(context.Background(), albumTracksFallbackRequest())
+	resp, err := svc.ExecuteRequest(t.Context(), albumTracksFallbackRequest())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -580,7 +485,7 @@ func TestGetAlbumTracks_fallbackArtistGuardFoldsDiacritics(t *testing.T) {
 	searcher := &fakeAlbumSearcher{results: []domain.SearchResult{memory.AlbumSearchResult("Ché", "42")}}
 	svc := albumTracksSvc(t, deezer, searcher)
 
-	resp, err := svc.ExecuteRequest(context.Background(), service.AlbumTracksRequest{Provider: domain.ProviderSoundCloud, ExternalID: "sc-1", Title: "Empty Clip", Artist: "Che"})
+	resp, err := svc.ExecuteRequest(t.Context(), service.AlbumTracksRequest{Provider: domain.ProviderSoundCloud, ExternalID: "sc-1", Title: "Empty Clip", Artist: "Che"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -599,7 +504,7 @@ func TestGetAlbumTracks_fallbackArtistGuardRejectsFeatTaggedSubtitle(t *testing.
 	searcher := &fakeAlbumSearcher{results: []domain.SearchResult{memory.AlbumSearchResult("Che feat. Lil X", "42")}}
 	svc := albumTracksSvc(t, deezer, searcher)
 
-	resp, err := svc.ExecuteRequest(context.Background(), service.AlbumTracksRequest{Provider: domain.ProviderSoundCloud, ExternalID: "sc-1", Title: "Empty Clip", Artist: "Che"})
+	resp, err := svc.ExecuteRequest(t.Context(), service.AlbumTracksRequest{Provider: domain.ProviderSoundCloud, ExternalID: "sc-1", Title: "Empty Clip", Artist: "Che"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -626,7 +531,7 @@ func TestGetAlbumTracks_fallbackNoArtistTakesFirstCandidate(t *testing.T) {
 	}}
 	svc := albumTracksSvc(t, deezer, searcher)
 
-	resp, err := svc.ExecuteRequest(context.Background(), service.AlbumTracksRequest{Provider: domain.ProviderSoundCloud, ExternalID: "sc-1", Title: "Empty Clip"})
+	resp, err := svc.ExecuteRequest(t.Context(), service.AlbumTracksRequest{Provider: domain.ProviderSoundCloud, ExternalID: "sc-1", Title: "Empty Clip"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -644,7 +549,7 @@ func TestGetAlbumTracks_fallbackSearcherErrorKeepsTheRequestedProvidersFailure(t
 	}
 	svc := albumTracksSvc(t, deezer, erroringAlbumSearcher{})
 
-	resp, err := svc.ExecuteRequest(context.Background(), service.AlbumTracksRequest{Provider: domain.ProviderSoundCloud, ExternalID: "sc-1", Title: "Empty Clip", Artist: "Che"})
+	resp, err := svc.ExecuteRequest(t.Context(), service.AlbumTracksRequest{Provider: domain.ProviderSoundCloud, ExternalID: "sc-1", Title: "Empty Clip", Artist: "Che"})
 	if err != nil {
 		t.Fatalf("fallback search failure must degrade, not propagate: %v", err)
 	}
@@ -678,7 +583,7 @@ func TestGetAlbumTracks_fallbackSkipsCandidateWithNoTracks(t *testing.T) {
 	}}
 	svc := albumTracksSvc(t, deezer, searcher)
 
-	resp, err := svc.ExecuteRequest(context.Background(), service.AlbumTracksRequest{Provider: domain.ProviderSoundCloud, ExternalID: "sc-1", Title: "Empty Clip", Artist: "Che"})
+	resp, err := svc.ExecuteRequest(t.Context(), service.AlbumTracksRequest{Provider: domain.ProviderSoundCloud, ExternalID: "sc-1", Title: "Empty Clip", Artist: "Che"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -698,7 +603,7 @@ func TestGetAlbumTracks_primaryEmptyWithNoTitleKeepsEmptyOK(t *testing.T) {
 	}
 	svc := albumTracksSvc(t, deezer, &fakeAlbumSearcher{})
 
-	resp, err := svc.ExecuteRequest(context.Background(), service.AlbumTracksRequest{Provider: domain.ProviderDeezer, ExternalID: "d-1"})
+	resp, err := svc.ExecuteRequest(t.Context(), service.AlbumTracksRequest{Provider: domain.ProviderDeezer, ExternalID: "d-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -750,7 +655,7 @@ func TestGetAlbumTracks_fallbackRefusesSameArtistDifferentTitle(t *testing.T) {
 			req := albumTracksFallbackRequest()
 			req.Artist = artist
 
-			resp, err := svc.ExecuteRequest(context.Background(), req)
+			resp, err := svc.ExecuteRequest(t.Context(), req)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
@@ -767,7 +672,7 @@ func TestGetAlbumTracks_fallbackAcceptsTitleEquivalentUnderNormaliser(t *testing
 			searcher := &fakeAlbumSearcher{results: []domain.SearchResult{albumCandidate(title, "Che", "111")}}
 			svc := albumTracksWithFailingPrimary(t, memory.UpstreamStatusError(503), singleTrackDeezer(), searcher)
 
-			resp, err := svc.ExecuteRequest(context.Background(), albumTracksFallbackRequest())
+			resp, err := svc.ExecuteRequest(t.Context(), albumTracksFallbackRequest())
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}

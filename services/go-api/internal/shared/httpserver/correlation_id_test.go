@@ -13,7 +13,7 @@ func TestCorrelationID_SetsHeader(t *testing.T) {
 	handler := httpserver.CorrelationID(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/test", nil)
 	rec := httptest.NewRecorder()
 
 	handler.ServeHTTP(rec, req)
@@ -33,7 +33,7 @@ func TestCorrelationID_PropagatesInContext(t *testing.T) {
 		capturedID = logging.CorrelationIDFromContext(r.Context())
 		w.WriteHeader(http.StatusOK)
 	}))
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/test", nil)
 	rec := httptest.NewRecorder()
 
 	handler.ServeHTTP(rec, req)
@@ -55,8 +55,8 @@ func TestCorrelationID_UniqueBetweenRequests(t *testing.T) {
 	rec1 := httptest.NewRecorder()
 	rec2 := httptest.NewRecorder()
 
-	handler.ServeHTTP(rec1, httptest.NewRequest(http.MethodGet, "/a", nil))
-	handler.ServeHTTP(rec2, httptest.NewRequest(http.MethodGet, "/b", nil))
+	handler.ServeHTTP(rec1, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/a", nil))
+	handler.ServeHTTP(rec2, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/b", nil))
 
 	id1 := rec1.Header().Get("X-Correlation-ID")
 	id2 := rec2.Header().Get("X-Correlation-ID")
@@ -66,7 +66,7 @@ func TestCorrelationID_UniqueBetweenRequests(t *testing.T) {
 }
 
 func TestGetCorrelationID_EmptyContext(t *testing.T) {
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/test", nil)
 
 	id := logging.CorrelationIDFromContext(req.Context())
 
@@ -84,7 +84,7 @@ func TestCorrelationID_AdoptsInboundHeader(t *testing.T) {
 		capturedID = logging.CorrelationIDFromContext(r.Context())
 		w.WriteHeader(http.StatusOK)
 	})))
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/test", nil)
 	req.Header.Set("X-Correlation-ID", inbound)
 	rec := httptest.NewRecorder()
 
@@ -114,7 +114,7 @@ func TestCorrelationID_MintsWhenHeaderAbsent(t *testing.T) {
 	handler := httpserver.CorrelationID(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/test", nil)
 	rec := httptest.NewRecorder()
 
 	handler.ServeHTTP(rec, req)
@@ -129,7 +129,7 @@ func TestCorrelationID_MintsWhenHeaderMalformed(t *testing.T) {
 	handler := httpserver.CorrelationID(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/test", nil)
 	req.Header.Set("X-Correlation-ID", "bad id\nwith spaces")
 	rec := httptest.NewRecorder()
 

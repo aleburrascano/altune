@@ -3,7 +3,6 @@ package service_test
 import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/service"
-	"context"
 	"slices"
 	"testing"
 	"time"
@@ -13,7 +12,7 @@ func TestRefreshDueUnreleased_AsksForWhatIsDueAtTheClocksInstantInUTC(t *testing
 	store := &dueStore{}
 	svc := refreshService(t, &memory.GeniusSongCatalog{}, store)
 
-	if err := service.RefreshDueUnreleased(svc, atTestNow)(context.Background()); err != nil {
+	if err := service.RefreshDueUnreleased(svc, atTestNow)(t.Context()); err != nil {
 		t.Fatalf("run: %v", err)
 	}
 
@@ -26,7 +25,7 @@ func TestRefreshDueUnreleased_EachRunAsksTheStoreForAtMostTwoArtists(t *testing.
 	store := &dueStore{}
 	svc := refreshService(t, &memory.GeniusSongCatalog{}, store)
 
-	if err := service.RefreshDueUnreleased(svc, atTestNow)(context.Background()); err != nil {
+	if err := service.RefreshDueUnreleased(svc, atTestNow)(t.Context()); err != nil {
 		t.Fatalf("run: %v", err)
 	}
 

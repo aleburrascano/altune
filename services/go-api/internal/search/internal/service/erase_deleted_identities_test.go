@@ -55,7 +55,7 @@ func TestEraseDiscoveryRowsOfDeletedIdentities_TellsIdleApartFromFailed(t *testi
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := service.EraseDiscoveryRowsOfDeletedIdentities(context.Background(), tc.erasers)
+			err := service.EraseDiscoveryRowsOfDeletedIdentities(t.Context(), tc.erasers)
 
 			if !errors.Is(err, tc.wantErr) {
 				t.Errorf("error = %v, want one satisfying %v", err, tc.wantErr)
@@ -83,7 +83,7 @@ func TestDeletedIdentitySweep_AFailingTableDoesNotSkipTheRest(t *testing.T) {
 		countingEraser{calls: &calls, erasedRows: erasedRows{err: errDiskFull}},
 	}
 
-	err := service.EraseDiscoveryRowsOfDeletedIdentities(context.Background(), erasers)
+	err := service.EraseDiscoveryRowsOfDeletedIdentities(t.Context(), erasers)
 
 	if calls != 3 {
 		t.Errorf("erasers called = %d, want 3", calls)
@@ -101,7 +101,7 @@ func TestDeletedIdentitySweep_UnavailableStoreKeepsEarlierFailuresAndRunsTheRest
 		countingEraser{calls: &calls, erasedRows: erasedRows{rows: 4}},
 	}
 
-	err := service.EraseDiscoveryRowsOfDeletedIdentities(context.Background(), erasers)
+	err := service.EraseDiscoveryRowsOfDeletedIdentities(t.Context(), erasers)
 
 	if !errors.Is(err, errStoreDown) {
 		t.Errorf("error = %v, want the earlier failure kept", err)
@@ -117,7 +117,7 @@ func TestDeletedIdentitySweep_EveryEraserUnavailableIsAFailure(t *testing.T) {
 		erasedRows{err: domain.ErrIdentityStoreUnavailable},
 	}
 
-	err := service.EraseDiscoveryRowsOfDeletedIdentities(context.Background(), erasers)
+	err := service.EraseDiscoveryRowsOfDeletedIdentities(t.Context(), erasers)
 
 	if !errors.Is(err, domain.ErrIdentityStoreUnavailable) {
 		t.Errorf("error = %v, want a permanently idle sweep reported as a failure", err)
@@ -125,7 +125,7 @@ func TestDeletedIdentitySweep_EveryEraserUnavailableIsAFailure(t *testing.T) {
 }
 
 func TestEraseDiscoveryRowsOfDeletedIdentities_NoErasersIsNotAnIdleSweep(t *testing.T) {
-	if err := service.EraseDiscoveryRowsOfDeletedIdentities(context.Background(), nil); err != nil {
+	if err := service.EraseDiscoveryRowsOfDeletedIdentities(t.Context(), nil); err != nil {
 		t.Errorf("error = %v, want nil: with no erasers nothing was unavailable", err)
 	}
 }
@@ -142,7 +142,7 @@ func TestEraseDiscoveryRowsOfDeletedIdentities_LogsTheRowsOnlyWhenSomeWereErased
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			logged := logsOf(t, func() {
-				if err := service.EraseDiscoveryRowsOfDeletedIdentities(context.Background(), tc.erasers); err != nil {
+				if err := service.EraseDiscoveryRowsOfDeletedIdentities(t.Context(), tc.erasers); err != nil {
 					t.Errorf("error = %v, want nil", err)
 				}
 			})

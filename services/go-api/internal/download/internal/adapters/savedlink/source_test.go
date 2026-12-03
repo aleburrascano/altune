@@ -40,7 +40,7 @@ func requestPinning(sources ...domain.CatalogSource) domain.FindRequest {
 func TestFind_EmitsThePickedSoundCloudUpload(t *testing.T) {
 	src := newSource(t, &recordingFetcher{}, savedlink.NoPageReader())
 
-	got, err := src.Find(context.Background(), requestPinning(
+	got, err := src.Find(t.Context(), requestPinning(
 		domain.CatalogSource{Provider: "youtube", ExternalID: "hAx6mYeC6pY", URL: "https://music.youtube.com/watch?v=hAx6mYeC6pY"},
 		domain.CatalogSource{Provider: "soundcloud", ExternalID: "1", URL: pickedUpload},
 	))
@@ -58,7 +58,7 @@ func TestFind_EmitsThePickedSoundCloudUpload(t *testing.T) {
 		t.Errorf("candidate = %+v, want %+v", got[0], want)
 	}
 
-	none, err := src.Find(context.Background(), requestPinning(
+	none, err := src.Find(t.Context(), requestPinning(
 		domain.CatalogSource{Provider: "youtube", ExternalID: "hAx6mYeC6pY"},
 	))
 	if err != nil || len(none) != 0 {
@@ -82,7 +82,7 @@ func TestFind_ASoundCloudPinWithoutAUsableURLIsSkippedAndLogged(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			logs := logging.CaptureText(t, slog.LevelDebug)
 
-			got, err := newSource(t, &recordingFetcher{}, savedlink.NoPageReader()).Find(context.Background(),
+			got, err := newSource(t, &recordingFetcher{}, savedlink.NoPageReader()).Find(t.Context(),
 				requestPinning(domain.CatalogSource{Provider: "soundcloud", ExternalID: "1", URL: tt.url}))
 
 			if err != nil || len(got) != 0 {
@@ -98,7 +98,7 @@ func TestFind_ASoundCloudPinWithoutAUsableURLIsSkippedAndLogged(t *testing.T) {
 func TestFetch_DownloadsThePickedURL(t *testing.T) {
 	fetcher := &recordingFetcher{}
 
-	fetched, err := newSource(t, fetcher, savedlink.NoPageReader()).Fetch(context.Background(), downloadtest.Candidate(pickedUpload), "/tmp/out")
+	fetched, err := newSource(t, fetcher, savedlink.NoPageReader()).Fetch(t.Context(), downloadtest.Candidate(pickedUpload), "/tmp/out")
 
 	if err != nil || fetcher.gotURL != pickedUpload || fetched.Path != "/tmp/out/track.mp3" {
 		t.Errorf("Fetch = %+v, %v; downloaded %q", fetched, err, fetcher.gotURL)
@@ -144,7 +144,7 @@ func TestFind_EmitsTheKnownSource(t *testing.T) {
 	req := requestPinning()
 	req.KnownSourceURL = known
 
-	got, err := src.Find(context.Background(), req)
+	got, err := src.Find(t.Context(), req)
 
 	if err != nil || len(got) != 1 {
 		t.Fatalf("Find = %+v, %v; want the known source", got, err)
@@ -155,14 +155,14 @@ func TestFind_EmitsTheKnownSource(t *testing.T) {
 
 	picked := requestPinning(domain.CatalogSource{Provider: "soundcloud", ExternalID: "1", URL: pickedUpload})
 	picked.KnownSourceURL = known
-	withPick, err := src.Find(context.Background(), picked)
+	withPick, err := src.Find(t.Context(), picked)
 	if err != nil || len(withPick) != 1 || withPick[0].URL != pickedUpload {
 		t.Errorf("with a picked upload Find = %+v, %v; want only the user's pick", withPick, err)
 	}
 
 	for _, unusable := range []string{"", "file:///etc/passwd", "not a url"} {
 		req.KnownSourceURL = unusable
-		none, err := src.Find(context.Background(), req)
+		none, err := src.Find(t.Context(), req)
 		if err != nil || len(none) != 0 {
 			t.Errorf("known source %q: Find = %+v, %v; want nothing", unusable, none, err)
 		}
@@ -189,7 +189,7 @@ func (f *inspectingFetcher) MarkUnplayable(_ context.Context, candidates []domai
 
 func findPinned(t *testing.T, f *inspectingFetcher) []domain.AudioCandidate {
 	t.Helper()
-	got, err := newSource(t, f, savedlink.NoPageReader()).Find(context.Background(), requestPinning(
+	got, err := newSource(t, f, savedlink.NoPageReader()).Find(t.Context(), requestPinning(
 		domain.CatalogSource{Provider: "soundcloud", URL: pickedUpload}))
 	if err != nil || len(got) != 1 {
 		t.Fatalf("Find = %v, %v; want one candidate", got, err)
@@ -224,7 +224,7 @@ func TestFind_KeepsAPinPlayableWhenInspectionFails(t *testing.T) {
 func TestFind_RebuildsAPixeldrainPinFromItsFileID(t *testing.T) {
 	src := newSource(t, &recordingFetcher{}, savedlink.NoPageReader())
 
-	got, err := src.Find(context.Background(), requestPinning(
+	got, err := src.Find(t.Context(), requestPinning(
 		domain.CatalogSource{Provider: "pixeldrain", ExternalID: "ozSpSjn7", URL: "https://evil.example/x"},
 	))
 
@@ -237,7 +237,7 @@ func TestFind_RebuildsAPixeldrainPinFromItsFileID(t *testing.T) {
 func TestFind_PrefersThePixeldrainFileOverASoundCloudPin(t *testing.T) {
 	src := newSource(t, &recordingFetcher{}, savedlink.NoPageReader())
 
-	got, _ := src.Find(context.Background(), requestPinning(
+	got, _ := src.Find(t.Context(), requestPinning(
 		domain.CatalogSource{Provider: "soundcloud", ExternalID: "1", URL: pickedUpload},
 		domain.CatalogSource{Provider: "pixeldrain", ExternalID: "ozSpSjn7"},
 	))
@@ -250,7 +250,7 @@ func TestFind_PrefersThePixeldrainFileOverASoundCloudPin(t *testing.T) {
 func TestFind_DropsAMalformedPixeldrainID(t *testing.T) {
 	src := newSource(t, &recordingFetcher{}, savedlink.NoPageReader())
 
-	got, _ := src.Find(context.Background(), requestPinning(
+	got, _ := src.Find(t.Context(), requestPinning(
 		domain.CatalogSource{Provider: "pixeldrain", ExternalID: "../etc"},
 	))
 
@@ -264,7 +264,7 @@ func TestFind_RebuildsEveryFileHostPinFromItsID(t *testing.T) {
 		"https://api.pillows.su/api/download/84310b5d2c21df85e4570aec299d1ead": {Provider: "pillows", ExternalID: "84310b5d2c21df85e4570aec299d1ead", URL: "https://evil.example/x"},
 	}
 	for want, pin := range cases {
-		got, err := newSource(t, &recordingFetcher{}, savedlink.NoPageReader()).Find(context.Background(), requestPinning(pin))
+		got, err := newSource(t, &recordingFetcher{}, savedlink.NoPageReader()).Find(t.Context(), requestPinning(pin))
 		if err != nil || len(got) != 1 || got[0].URL != want {
 			t.Errorf("Find(%s) = %+v, %v; want one pin at %s", pin.Provider, got, err, want)
 		}
@@ -284,7 +284,7 @@ func (f *fakePages) ReadPage(_ context.Context, pageURL string) ([]byte, error) 
 
 func TestFind_ResolvesAnImgurggPinToItsCDNFile(t *testing.T) {
 	pages := &fakePages{body: `<a href="https://evil.example/0Q3ydhk-a.mp3"></a><audio src="https://b.imgur.gg/0Q3ydhk-Got_A_New_One.mp3">`}
-	got, err := newSource(t, &recordingFetcher{}, pages).Find(context.Background(), requestPinning(
+	got, err := newSource(t, &recordingFetcher{}, pages).Find(t.Context(), requestPinning(
 		domain.CatalogSource{Provider: "imgurgg", ExternalID: "0Q3ydhk", URL: "https://evil.example/x"},
 	))
 	want := "https://b.imgur.gg/0Q3ydhk-Got_A_New_One.mp3"
@@ -299,7 +299,7 @@ func TestFind_DropsAnImgurggPinWhosePageHasNoCDNFile(t *testing.T) {
 		"page error":   newSource(t, &recordingFetcher{}, &fakePages{err: errors.New("down")}),
 		"no reader":    newSource(t, &recordingFetcher{}, savedlink.NoPageReader()),
 	} {
-		got, _ := src.Find(context.Background(), requestPinning(domain.CatalogSource{Provider: "imgurgg", ExternalID: "0Q3ydhk"}))
+		got, _ := src.Find(t.Context(), requestPinning(domain.CatalogSource{Provider: "imgurgg", ExternalID: "0Q3ydhk"}))
 		if len(got) != 0 {
 			t.Errorf("%s: Find = %+v, want no candidate", name, got)
 		}

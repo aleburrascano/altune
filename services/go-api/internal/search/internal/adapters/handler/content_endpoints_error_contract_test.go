@@ -46,14 +46,14 @@ func errorContractRouter(t *testing.T) chi.Router {
 	t.Helper()
 	breaker := service.NewCircuitBreaker(clock.Now)
 	for i := 0; ; i++ {
-		adm, ok := breaker.AllowRequest(context.Background(), domain.ProviderSoundCloud)
+		adm, ok := breaker.AllowRequest(t.Context(), domain.ProviderSoundCloud)
 		if !ok {
 			break
 		}
 		if i > 100 {
 			t.Fatal("circuit breaker never opened for soundcloud")
 		}
-		breaker.RecordFailure(context.Background(), domain.ProviderSoundCloud, adm)
+		breaker.RecordFailure(t.Context(), domain.ProviderSoundCloud, adm)
 	}
 	timingOut := timingOutContentProvider{}
 	healthy := stubContentProvider{provider: domain.ProviderSoundCloud}

@@ -21,8 +21,9 @@ type sourceDTO struct {
 	Query      string `json:"query"`
 }
 
-func formatSource(source domain.QueueSource, fallback string) (string, error) {
-	saved, err := saveQueue(service.SaveQueueStateInput{Source: source, LegacySourceId: domain.SourceID(fallback)})
+func formatSource(t *testing.T, source domain.QueueSource, fallback string) (string, error) {
+	t.Helper()
+	saved, err := saveQueue(t, service.SaveQueueStateInput{Source: source, LegacySourceId: domain.SourceID(fallback)})
 	if err != nil {
 		return "", err
 	}
@@ -34,7 +35,7 @@ func sourceRead(t *testing.T, storedSourceId string) *sourceDTO {
 	user := testUser()
 	store := &storeSpy{stored: &domain.QueueState{UserId: user, TrackIds: []domain.TrackID{}, NaturalOrder: []domain.TrackID{}, SourceId: domain.SourceID(storedSourceId)}}
 	routes := handler.MustNewQueueHandler(service.MustNewQueueService(store, nil, clock.Now), handler.DefaultQueueSaveLimit(), clock.Now, noopRateLimitMetrics{}).Routes()
-	req := httptest.NewRequest(http.MethodGet, "/queue-state", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), user))
 	rec := httptest.NewRecorder()
 
@@ -73,7 +74,7 @@ func TestQueueSource_RoundTrip(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			stored, err := formatSource(tt.source, "")
+			stored, err := formatSource(t, tt.source, "")
 			if err != nil {
 				t.Fatalf("save %+v: %v", tt.source, err)
 			}
@@ -114,7 +115,7 @@ func TestQueueSource_StringZero(t *testing.T) {
 }
 
 func TestFormatQueueSource_UnknownKindIsValidationError(t *testing.T) {
-	_, err := formatSource(domain.QueueSource{Kind: "album", PlaylistId: "xyz"}, "album:xyz")
+	_, err := formatSource(t, domain.QueueSource{Kind: "album", PlaylistId: "xyz"}, "album:xyz")
 	if err == nil {
 		t.Fatal("expected an unknown non-empty kind to be rejected, got nil error")
 	}
@@ -127,7 +128,7 @@ func TestFormatQueueSource_IdlessPlaylistStoresNoSourceInsteadOfFailing(t *testi
 		"no id, name": {Kind: "playlist", Name: "Road trip"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, err := formatSource(source, "")
+			got, err := formatSource(t, source, "")
 			if err != nil {
 				t.Fatalf("a playlist source naming no playlist must not fail the save: %v", err)
 			}
@@ -140,7 +141,7 @@ func TestFormatQueueSource_IdlessPlaylistStoresNoSourceInsteadOfFailing(t *testi
 
 func TestFormatQueueSource_IdlessPlaylistFallbackStoresNoSource(t *testing.T) {
 	for _, fallback := range []string{"playlist:", "playlist::", "playlist::Road+trip"} {
-		got, err := formatSource(domain.QueueSource{}, fallback)
+		got, err := formatSource(t, domain.QueueSource{}, fallback)
 		if err != nil {
 			t.Errorf("legacy source_id %q naming no playlist must not fail the save: %v", fallback, err)
 			continue
@@ -152,7 +153,7 @@ func TestFormatQueueSource_IdlessPlaylistFallbackStoresNoSource(t *testing.T) {
 }
 
 func TestFormatQueueSource_PlaylistWithIdFormats(t *testing.T) {
-	got, err := formatSource(domain.QueueSource{Kind: "playlist", PlaylistId: "abc", Name: "Road trip"}, "")
+	got, err := formatSource(t, domain.QueueSource{Kind: "playlist", PlaylistId: "abc", Name: "Road trip"}, "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -162,7 +163,7 @@ func TestFormatQueueSource_PlaylistWithIdFormats(t *testing.T) {
 }
 
 func TestFormatQueueSource_KnownKindFormats(t *testing.T) {
-	got, err := formatSource(domain.QueueSource{Kind: "library"}, "")
+	got, err := formatSource(t, domain.QueueSource{Kind: "library"}, "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -172,7 +173,7 @@ func TestFormatQueueSource_KnownKindFormats(t *testing.T) {
 }
 
 func TestFormatQueueSource_ZeroSourceFallsBackToSourceId(t *testing.T) {
-	got, err := formatSource(domain.QueueSource{}, "search:legacy")
+	got, err := formatSource(t, domain.QueueSource{}, "search:legacy")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -182,7 +183,7 @@ func TestFormatQueueSource_ZeroSourceFallsBackToSourceId(t *testing.T) {
 }
 
 func TestFormatQueueSource_EmptyFallbackStaysEmpty(t *testing.T) {
-	got, err := formatSource(domain.QueueSource{}, "")
+	got, err := formatSource(t, domain.QueueSource{}, "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -192,7 +193,7 @@ func TestFormatQueueSource_EmptyFallbackStaysEmpty(t *testing.T) {
 }
 
 func TestFormatQueueSource_GarbageFallbackIsValidationError(t *testing.T) {
-	_, err := formatSource(domain.QueueSource{}, "mixtape:7")
+	_, err := formatSource(t, domain.QueueSource{}, "mixtape:7")
 	if err == nil {
 		t.Fatal("expected garbage legacy source_id to be rejected, got nil error")
 	}
@@ -221,7 +222,7 @@ func TestFormatQueueSource_EachRejectionHasItsOwnCode(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := formatSource(tt.source, tt.fallback)
+			_, err := formatSource(t, tt.source, tt.fallback)
 
 			if got := validationCode(t, err); got != tt.wantCode {
 				t.Errorf("code = %q, want %q", got, tt.wantCode)
@@ -238,7 +239,7 @@ func TestFormatQueueSource_LegitimateFallbacksAccepted(t *testing.T) {
 		"playlist:abc:Road trip",
 		"playlist:a%3Ab:x",
 	} {
-		got, err := formatSource(domain.QueueSource{}, fallback)
+		got, err := formatSource(t, domain.QueueSource{}, fallback)
 		if err != nil {
 			t.Errorf("legitimate fallback %q rejected: %v", fallback, err)
 			continue
@@ -251,7 +252,7 @@ func TestFormatQueueSource_LegitimateFallbacksAccepted(t *testing.T) {
 
 func TestFormatQueueSource_EveryAcceptedKindFormatsToNonEmptyToken(t *testing.T) {
 	for _, kind := range []string{"library", "playlist", "search"} {
-		got, err := formatSource(domain.QueueSource{Kind: kind, PlaylistId: "abc"}, "")
+		got, err := formatSource(t, domain.QueueSource{Kind: kind, PlaylistId: "abc"}, "")
 		if err != nil {
 			t.Fatalf("formatSource(%q) error: %v", kind, err)
 		}

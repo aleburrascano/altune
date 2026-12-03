@@ -38,7 +38,7 @@ func TestVocabularyRefresh_HappyPath(t *testing.T) {
 	}
 	svc := newTestRefreshService(charts, store)
 
-	err := svc.RunOnce(context.Background())
+	err := svc.RunOnce(t.Context())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -58,7 +58,7 @@ func TestVocabularyRefresh_NormalizesTerms(t *testing.T) {
 	}
 	svc := newTestRefreshService(charts, store)
 
-	err := svc.RunOnce(context.Background())
+	err := svc.RunOnce(t.Context())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestVocabularyRefresh_OneProviderFails(t *testing.T) {
 	}
 	svc := newTestRefreshService(charts, store)
 
-	err := svc.RunOnce(context.Background())
+	err := svc.RunOnce(t.Context())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -101,7 +101,7 @@ func TestVocabularyRefresh_AllProvidersFail(t *testing.T) {
 	}
 	svc := newTestRefreshService(charts, store)
 
-	err := svc.RunOnce(context.Background())
+	err := svc.RunOnce(t.Context())
 	if err == nil {
 		t.Fatal("RunOnce = nil, want a failure naming the providers that broke")
 	}
@@ -129,7 +129,7 @@ func TestVocabularyRefresh_ChartFailureWarnsWithTheProviderThatFailed(t *testing
 	svc := newTestRefreshService(charts, &memory.FakeVocabularyStore{})
 	buf := memory.CaptureProductionLogs(t)
 
-	if err := svc.RunOnce(context.Background()); err != nil {
+	if err := svc.RunOnce(t.Context()); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -173,7 +173,7 @@ func TestVocabularyRefresh_EmptyResults(t *testing.T) {
 	}
 	svc := newTestRefreshService(charts, store)
 
-	err := svc.RunOnce(context.Background())
+	err := svc.RunOnce(t.Context())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -191,7 +191,7 @@ func TestVocabularyRefresh_StoreError(t *testing.T) {
 	}
 	svc := newTestRefreshService(charts, store)
 
-	err := svc.RunOnce(context.Background())
+	err := svc.RunOnce(t.Context())
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
@@ -209,7 +209,7 @@ func TestVocabularyRefresh_DuplicateTerms(t *testing.T) {
 	}
 	svc := newTestRefreshService(charts, store)
 
-	err := svc.RunOnce(context.Background())
+	err := svc.RunOnce(t.Context())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

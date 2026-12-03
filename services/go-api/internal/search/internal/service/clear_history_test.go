@@ -11,12 +11,10 @@ import (
 	"errors"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 func TestClearSearchHistoryService_Execute(t *testing.T) {
-	userID := ids.NewUserId(uuid.New())
+	userID := ids.NewUserId(ids.Real())
 
 	tests := []struct {
 		name       string
@@ -59,7 +57,7 @@ func TestClearSearchHistoryService_Execute(t *testing.T) {
 			}
 			svc := memory.NewClearHistory(t, tt.repo)
 
-			err := svc.Execute(context.Background(), userID)
+			err := svc.Execute(t.Context(), userID)
 
 			if tt.wantErr && err == nil {
 				t.Error("expected error, got nil")
@@ -97,7 +95,7 @@ func TestClearSearchHistory_AuditLineCarriesTheInjectedTime(t *testing.T) {
 		EraseFn: func(context.Context, ids.UserId) error { return nil },
 	}, clocktest.NewManual(at).Func())
 
-	if err := svc.Execute(context.Background(), memory.NewUser()); err != nil {
+	if err := svc.Execute(t.Context(), memory.NewUser()); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 

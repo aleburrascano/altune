@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/resilience"
 	"context"
@@ -40,7 +41,7 @@ func TestDiscogsAdapter_Resolve_ArtistOnly(t *testing.T) {
 		defer srv.Close()
 
 		adapter := newTestDiscogsAdapter(srv)
-		url, err := adapter.Resolve(context.Background(), domain.ResultKindTrack, "Title", "Artist", "")
+		url, err := adapter.Resolve(t.Context(), domain.ResultKindTrack, "Title", "Artist", "")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -65,7 +66,7 @@ func TestDiscogsAdapter_Resolve_ArtistOnly(t *testing.T) {
 
 		adapter := newTestDiscogsAdapter(srv)
 
-		url, err := adapter.Resolve(context.Background(), domain.ResultKindArtist, "TestArtist", "", "")
+		url, err := adapter.Resolve(t.Context(), domain.ResultKindArtist, "TestArtist", "", "")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -87,7 +88,7 @@ func TestDiscogsAdapter_Resolve_ArtistOnly(t *testing.T) {
 
 		adapter := newTestDiscogsAdapter(srv)
 
-		url, err := adapter.Resolve(context.Background(), domain.ResultKindArtist, "Artist2", "", "")
+		url, err := adapter.Resolve(t.Context(), domain.ResultKindArtist, "Artist2", "", "")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -106,7 +107,7 @@ func TestDiscogsAdapter_Resolve_NoResults(t *testing.T) {
 
 	adapter := newTestDiscogsAdapter(srv)
 
-	url, err := adapter.Resolve(context.Background(), domain.ResultKindArtist, "NonexistentArtist", "", "")
+	url, err := adapter.Resolve(t.Context(), domain.ResultKindArtist, "NonexistentArtist", "", "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -122,7 +123,7 @@ func TestDiscogsAdapter_ResolveDiscogsArtist_NoResultsIsNotFound(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	info, err := newTestDiscogsAdapter(srv).ResolveDiscogsArtist(context.Background(), "NonexistentArtist", nil)
+	info, err := newTestDiscogsAdapter(srv).ResolveDiscogsArtist(t.Context(), "NonexistentArtist", nil)
 	if !errors.Is(err, domain.ErrDiscogsArtistNotFound) {
 		t.Fatalf("error = %v, want ErrDiscogsArtistNotFound", err)
 	}
@@ -140,7 +141,7 @@ func TestDiscogsAdapter_Resolve_429(t *testing.T) {
 
 	adapter := newTestDiscogsAdapter(srv)
 
-	url, err := adapter.Resolve(context.Background(), domain.ResultKindArtist, "Artist", "", "")
+	url, err := adapter.Resolve(t.Context(), domain.ResultKindArtist, "Artist", "", "")
 	if !errors.Is(err, domain.ErrArtworkUnavailable) {
 		t.Fatalf("expected ErrArtworkUnavailable on rate limit, got %v", err)
 	}
@@ -176,7 +177,7 @@ func TestDiscogsAdapter_ResolveDiscogsArtist_OverlapSelection(t *testing.T) {
 
 	adapter := newTestDiscogsAdapter(srv)
 
-	info, err := adapter.ResolveDiscogsArtist(context.Background(), "Che", []string{"REST IN BASS", "Sayso Says"})
+	info, err := adapter.ResolveDiscogsArtist(t.Context(), "Che", []string{"REST IN BASS", "Sayso Says"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -209,7 +210,7 @@ func TestDiscogsAdapter_FetchArtistReleases(t *testing.T) {
 
 	adapter := newTestDiscogsAdapter(srv)
 
-	releases, err := adapter.FetchArtistReleases(context.Background(), 123)
+	releases, err := adapter.FetchArtistReleases(t.Context(), 123)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -238,7 +239,7 @@ func TestDiscogsAdapter_ResolveByIdentity(t *testing.T) {
 		defer server.Close()
 
 		adapter := newTestDiscogsAdapter(server)
-		url, err := adapter.ResolveByIdentity(context.Background(), domain.ResultKindArtist,
+		url, err := adapter.ResolveByIdentity(t.Context(), domain.ResultKindArtist,
 			ports.ArtworkIdentity{ExternalIDs: map[domain.ProviderKey]string{"discogs": "38"}})
 		if err != nil {
 			t.Fatalf("ResolveByIdentity: %v", err)
@@ -259,7 +260,7 @@ func TestDiscogsAdapter_ResolveByIdentity(t *testing.T) {
 		defer server.Close()
 
 		adapter := newTestDiscogsAdapter(server)
-		url, err := adapter.ResolveByIdentity(context.Background(), domain.ResultKindArtist,
+		url, err := adapter.ResolveByIdentity(t.Context(), domain.ResultKindArtist,
 			ports.ArtworkIdentity{ExternalIDs: map[domain.ProviderKey]string{"discogs": "38"}})
 		if err != nil || url != "https://img/only.jpg" {
 			t.Errorf("(%q, %v), want the first image", url, err)
@@ -274,7 +275,7 @@ func TestDiscogsAdapter_ResolveByIdentity(t *testing.T) {
 		defer server.Close()
 
 		adapter := newTestDiscogsAdapter(server)
-		url, err := adapter.ResolveByIdentity(context.Background(), domain.ResultKindAlbum,
+		url, err := adapter.ResolveByIdentity(t.Context(), domain.ResultKindAlbum,
 			ports.ArtworkIdentity{ExternalIDs: map[domain.ProviderKey]string{"discogs": "38"}})
 		if err != nil || url != "" {
 			t.Errorf("(%q, %v), want (\"\", nil)", url, err)
@@ -293,7 +294,7 @@ func TestDiscogsAdapter_ResolveByIdentity(t *testing.T) {
 			{},
 			{ExternalIDs: map[domain.ProviderKey]string{"discogs": "not-a-number"}},
 		} {
-			url, err := adapter.ResolveByIdentity(context.Background(), domain.ResultKindArtist, id)
+			url, err := adapter.ResolveByIdentity(t.Context(), domain.ResultKindArtist, id)
 			if err != nil || url != "" {
 				t.Errorf("(%q, %v), want (\"\", nil)", url, err)
 			}
@@ -307,7 +308,7 @@ func TestDiscogsAdapter_ResolveByIdentity(t *testing.T) {
 		defer server.Close()
 
 		adapter := newTestDiscogsAdapter(server)
-		url, err := adapter.ResolveByIdentity(context.Background(), domain.ResultKindArtist,
+		url, err := adapter.ResolveByIdentity(t.Context(), domain.ResultKindArtist,
 			ports.ArtworkIdentity{ExternalIDs: map[domain.ProviderKey]string{"discogs": "38"}})
 		if !errors.Is(err, domain.ErrArtworkUnavailable) || url != "" {
 			t.Errorf("(%q, %v), want (\"\", ErrArtworkUnavailable) — the chain degrades", url, err)
@@ -316,7 +317,7 @@ func TestDiscogsAdapter_ResolveByIdentity(t *testing.T) {
 }
 
 func TestDiscogsAdapter_ArtworkSource(t *testing.T) {
-	if discogs.NewDiscogsAdapter(http.DefaultClient, "t", "ua").ArtworkSource() != "discogs" {
+	if discogs.NewDiscogsAdapter((&http.Client{}), "t", "ua").ArtworkSource() != "discogs" {
 		t.Error("ArtworkSource mismatch")
 	}
 }
@@ -330,7 +331,7 @@ func TestDiscogsAdapter_429LogOmitsQuery(t *testing.T) {
 	defer srv.Close()
 	adapter := newTestDiscogsAdapter(srv)
 
-	_, _ = adapter.Resolve(context.Background(), domain.ResultKindArtist, "SecretQueryText", "", "")
+	_, _ = adapter.Resolve(t.Context(), domain.ResultKindArtist, "SecretQueryText", "", "")
 
 	out := buf.String()
 	if !strings.Contains(out, "discogs.rate_limited") {
@@ -350,7 +351,7 @@ func TestDiscogsAdapter_Resolve_SearchFailureIsArtworkUnavailable(t *testing.T) 
 
 	adapter := newTestDiscogsAdapter(srv)
 
-	url, err := adapter.Resolve(context.Background(), domain.ResultKindArtist, "Artist", "", "")
+	url, err := adapter.Resolve(t.Context(), domain.ResultKindArtist, "Artist", "", "")
 	if url != "" {
 		t.Errorf("url = %q, want empty on a search failure", url)
 	}
@@ -368,7 +369,7 @@ func TestDiscogsAdapter_ResolveByIdentity_DetailFailureIsArtworkUnavailable(t *t
 
 	adapter := newTestDiscogsAdapter(srv)
 
-	url, err := adapter.ResolveByIdentity(context.Background(), domain.ResultKindArtist,
+	url, err := adapter.ResolveByIdentity(t.Context(), domain.ResultKindArtist,
 		ports.ArtworkIdentity{ExternalIDs: map[domain.ProviderKey]string{"discogs": "38"}})
 	if url != "" {
 		t.Errorf("url = %q, want empty on a detail failure", url)
@@ -392,7 +393,7 @@ func TestDiscogsAdapter_ResolveDiscogsArtist_DetailFailureKeepsPartialInfo(t *te
 
 	adapter := newTestDiscogsAdapter(srv)
 
-	info, err := adapter.ResolveDiscogsArtist(context.Background(), "Partial Artist", nil)
+	info, err := adapter.ResolveDiscogsArtist(t.Context(), "Partial Artist", nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -415,7 +416,7 @@ func TestDiscogsAdapter_Resolve_DetailFailureAfterAMatchIsArtworkUnavailable(t *
 
 	adapter := newTestDiscogsAdapter(srv)
 
-	url, err := adapter.Resolve(context.Background(), domain.ResultKindArtist, "TestArtist", "", "")
+	url, err := adapter.Resolve(t.Context(), domain.ResultKindArtist, "TestArtist", "", "")
 	if url != "" {
 		t.Errorf("url = %q, want empty when the detail fetch fails", url)
 	}
@@ -439,7 +440,7 @@ func TestDiscogsAdapter_Resolve_ArtistWithoutImagesIsAVerifiedMiss(t *testing.T)
 
 	adapter := newTestDiscogsAdapter(srv)
 
-	url, err := adapter.Resolve(context.Background(), domain.ResultKindArtist, "Imageless", "", "")
+	url, err := adapter.Resolve(t.Context(), domain.ResultKindArtist, "Imageless", "", "")
 	if err != nil || url != "" {
 		t.Errorf("Resolve = (%q, %v), want (\"\", nil)", url, err)
 	}
@@ -455,7 +456,7 @@ func TestDiscogsAdapter_Resolve_MalformedSearchBodyIsArtworkUnavailable(t *testi
 
 	adapter := newTestDiscogsAdapter(srv)
 
-	url, err := adapter.Resolve(context.Background(), domain.ResultKindArtist, "Artist", "", "")
+	url, err := adapter.Resolve(t.Context(), domain.ResultKindArtist, "Artist", "", "")
 	if url != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
 		t.Errorf("Resolve on a truncated body = (%q, %v), want (\"\", ErrArtworkUnavailable)", url, err)
 	}
@@ -467,7 +468,7 @@ func TestDiscogsAdapter_Resolve_TransportErrorIsArtworkUnavailable(t *testing.T)
 	adapter := newTestDiscogsAdapter(srv)
 	srv.Close()
 
-	url, err := adapter.Resolve(context.Background(), domain.ResultKindArtist, "Artist", "", "")
+	url, err := adapter.Resolve(t.Context(), domain.ResultKindArtist, "Artist", "", "")
 	if url != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
 		t.Errorf("Resolve with the provider unreachable = (%q, %v), want (\"\", ErrArtworkUnavailable)", url, err)
 	}
@@ -482,7 +483,7 @@ func TestDiscogsAdapter_Resolve_CancelledContextIsArtworkUnavailable(t *testing.
 
 	adapter := newTestDiscogsAdapter(srv)
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	url, err := adapter.Resolve(ctx, domain.ResultKindArtist, "Artist", "", "")
@@ -503,7 +504,7 @@ func TestDiscogsAdapter_ResolveByIdentity_RateLimitIsArtworkUnavailable(t *testi
 
 	adapter := newTestDiscogsAdapter(srv)
 
-	url, err := adapter.ResolveByIdentity(context.Background(), domain.ResultKindArtist,
+	url, err := adapter.ResolveByIdentity(t.Context(), domain.ResultKindArtist,
 		ports.ArtworkIdentity{ExternalIDs: map[domain.ProviderKey]string{"discogs": "38"}})
 	if url != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
 		t.Errorf("ResolveByIdentity on 429 = (%q, %v), want (\"\", ErrArtworkUnavailable)", url, err)
@@ -519,7 +520,7 @@ func TestDiscogsAdapter_ResolveByIdentity_UnknownArtistIsAVerifiedMiss(t *testin
 
 	adapter := newTestDiscogsAdapter(srv)
 
-	url, err := adapter.ResolveByIdentity(context.Background(), domain.ResultKindArtist,
+	url, err := adapter.ResolveByIdentity(t.Context(), domain.ResultKindArtist,
 		ports.ArtworkIdentity{ExternalIDs: map[domain.ProviderKey]string{"discogs": "38"}})
 	if err != nil || url != "" {
 		t.Errorf("ResolveByIdentity on 404 = (%q, %v), want (\"\", nil)", url, err)
@@ -537,7 +538,7 @@ func TestDiscogsAdapter_ResolveByIdentity_ZeroDiscogsIDIsASilentMissWithNoReques
 	adapter := newTestDiscogsAdapter(srv)
 
 	for _, raw := range []string{"0", "", " 38", "38abc"} {
-		url, err := adapter.ResolveByIdentity(context.Background(), domain.ResultKindArtist,
+		url, err := adapter.ResolveByIdentity(t.Context(), domain.ResultKindArtist,
 			ports.ArtworkIdentity{ExternalIDs: map[domain.ProviderKey]string{"discogs": raw}})
 		if err != nil || url != "" {
 			t.Errorf("discogs id %q: (%q, %v), want (\"\", nil)", raw, url, err)
@@ -560,7 +561,7 @@ func TestDiscogsAdapter_ResolveDiscogsArtist_DetailFailureLogsTheSkippedEnrichme
 
 	adapter := newTestDiscogsAdapter(srv)
 
-	info, err := adapter.ResolveDiscogsArtist(context.Background(), "Partial Artist", nil)
+	info, err := adapter.ResolveDiscogsArtist(t.Context(), "Partial Artist", nil)
 	if err != nil || info == nil {
 		t.Fatalf("ResolveDiscogsArtist = (%+v, %v), want partial info and nil error", info, err)
 	}
@@ -610,7 +611,7 @@ func inMemoryLookup() func(context.Context) error {
 	id := ports.ArtworkIdentity{ExternalIDs: map[domain.ProviderKey]string{"discogs": "38"}}
 	return func(ctx context.Context) error {
 		_, err := adapter.ResolveByIdentity(ctx, domain.ResultKindArtist, id)
-		return err
+		return errtest.Surface(err)
 	}
 }
 
@@ -620,7 +621,7 @@ func TestDiscogsAdapter_PacesNothingItself(t *testing.T) {
 		start := clock.Now()
 
 		for i := range 5 {
-			if err := lookup(context.Background()); err != nil {
+			if err := lookup(t.Context()); err != nil {
 				t.Fatalf("lookup %d: %v", i+1, err)
 			}
 		}
@@ -639,7 +640,7 @@ func TestDiscogsAdapter_PassesATransportQueueTimeoutThroughClassified(t *testing
 	adapter := discogs.NewDiscogsAdapter(client, "test-token", "altune-test/1.0")
 	id := ports.ArtworkIdentity{ExternalIDs: map[domain.ProviderKey]string{"discogs": "38"}}
 
-	_, err := adapter.ResolveByIdentity(context.Background(), domain.ResultKindArtist, id)
+	_, err := adapter.ResolveByIdentity(t.Context(), domain.ResultKindArtist, id)
 
 	if !errors.Is(err, domain.ErrProviderRateLimitQueueTimeout) || !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want the shed to stay a queue timeout and a DeadlineExceeded", err)
@@ -655,7 +656,7 @@ func TestChainedArtworkResolver_DiscogsIdentityOn500IsDegradedAndUnavailable(t *
 	discogsAdapterOn500 := newTestDiscogsAdapter(srv)
 
 	chain := artworkfallback.NewChainedArtworkLookupWithIdentities([]ports.IdentityArtworkLookup{discogsAdapterOn500})
-	url, _, err := chain.ResolveWithIdentityTagged(context.Background(), domain.ResultKindArtist, "Artist", "",
+	url, _, err := chain.ResolveWithIdentityTagged(t.Context(), domain.ResultKindArtist, "Artist", "",
 		ports.ArtworkIdentity{ExternalIDs: map[domain.ProviderKey]string{"discogs": "38"}})
 
 	if url != "" {

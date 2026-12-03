@@ -3,7 +3,7 @@ package handler_test
 import (
 	"altune/go-api/internal/overseer/internal/adapters/handler"
 	"altune/go-api/internal/overseer/internal/domain"
-	"sync"
+	"altune/go-api/internal/shared/timingtest"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -19,13 +19,11 @@ func TestSparkCacheReadsTheStoreAtMostOncePerMinute(t *testing.T) {
 	}
 
 	const callers = 50
-	var wg sync.WaitGroup
-	wg.Add(callers)
-	for i := 0; i < callers; i++ {
-		go func() {
-			defer wg.Done()
+	wg := timingtest.NewGroup(t)
+	for range callers {
+		wg.Go(t.Context(), func() {
 			c.Load(t.Context(), "reliability", read)
-		}()
+		})
 	}
 	wg.Wait()
 

@@ -3,7 +3,6 @@ package cache_test
 import (
 	"altune/go-api/internal/search/internal/adapters/cache"
 	"altune/go-api/internal/search/internal/domain"
-	"context"
 	"reflect"
 	"testing"
 	"time"
@@ -11,7 +10,7 @@ import (
 
 func TestRedisUnreleasedCache_DisabledClientNeverHits(t *testing.T) {
 	c := built(cache.NewRedisUnreleasedCache(nil, testSignal()))
-	ctx := context.Background()
+	ctx := t.Context()
 
 	if err := c.Set(ctx, domain.ProviderDeezer, "1", "artist", []domain.UnreleasedSong{{GeniusID: 1}}, time.Hour); err != nil {
 		t.Fatalf("Set: %v", err)
@@ -24,7 +23,7 @@ func TestRedisUnreleasedCache_DisabledClientNeverHits(t *testing.T) {
 func TestRedisUnreleasedCache_RoundTripsUnderTheV9KeyWithTheGivenTTL(t *testing.T) {
 	server, client := newRedis(t)
 	c := built(cache.NewRedisUnreleasedCache(client, testSignal()))
-	ctx := context.Background()
+	ctx := t.Context()
 	want := []domain.UnreleasedSong{{GeniusID: 5, Title: "Cancun", GeniusURL: "https://genius.com/c", HasMedia: new(true), AudioLinks: []domain.AudioLink{{Provider: "youtube", URL: "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}}}}
 
 	if err := c.Set(ctx, domain.ProviderDeezer, "13631667", "don toliver", want, time.Hour); err != nil {
@@ -41,7 +40,7 @@ func TestRedisUnreleasedCache_RoundTripsUnderTheV9KeyWithTheGivenTTL(t *testing.
 func TestRedisUnreleasedCache_KeyDependsOnProviderIDAndArtistName(t *testing.T) {
 	_, client := newRedis(t)
 	c := built(cache.NewRedisUnreleasedCache(client, testSignal()))
-	ctx := context.Background()
+	ctx := t.Context()
 	if err := c.Set(ctx, domain.ProviderDeezer, "1", "right name", []domain.UnreleasedSong{{GeniusID: 1}}, time.Hour); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
@@ -64,7 +63,7 @@ func TestRedisUnreleasedCache_IgnoresEntriesWrittenUnderTheUnversionedKey(t *tes
 		t.Fatalf("seed legacy entry: %v", err)
 	}
 
-	if songs, ok := c.Get(context.Background(), domain.ProviderDeezer, "13631667", "don toliver"); ok {
+	if songs, ok := c.Get(t.Context(), domain.ProviderDeezer, "13631667", "don toliver"); ok {
 		t.Errorf("Get served the legacy entry %v", songs)
 	}
 }

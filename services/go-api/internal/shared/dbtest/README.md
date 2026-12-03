@@ -1,4 +1,4 @@
-Infrastructure (test helper): `dbtest` owns how integration tests reach a real database.
+Infrastructure (test helper): `dbtest` owns how integration tests reach a real database and how any test reads the process environment: `Getenv` for a value a test set or a live-run switch, `PrependPath` for a directory of fake binaries.
 
 ## Must not
 

@@ -114,7 +114,7 @@ func TestNewDeezerPreview_RefusesAMissingSleeper(t *testing.T) {
 func TestDeezerPreviews_FetchesAndFingerprintsThePreviewOfTheBoundISRC(t *testing.T) {
 	stub := &deezerStub{trackBody: func(int) string { return trackJSON }}
 
-	clip, err := stub.serve().Clip(context.Background(), previewcheck.Target{ISRC: "ussm1-16-07554", DeezerTrackID: "999"})
+	clip, err := stub.serve().Clip(t.Context(), previewcheck.Target{ISRC: "ussm1-16-07554", DeezerTrackID: "999"})
 	if err != nil {
 		t.Fatalf("Clip: %v", err)
 	}
@@ -129,7 +129,7 @@ func TestDeezerPreviews_FetchesAndFingerprintsThePreviewOfTheBoundISRC(t *testin
 func TestDeezerPreviews_FallsBackToTheDeezerTrackIDWithoutAnISRC(t *testing.T) {
 	stub := &deezerStub{trackBody: func(int) string { return trackJSON }}
 
-	if _, err := stub.serve().Clip(context.Background(), previewcheck.Target{DeezerTrackID: "132201194"}); err != nil {
+	if _, err := stub.serve().Clip(t.Context(), previewcheck.Target{DeezerTrackID: "132201194"}); err != nil {
 		t.Fatalf("Clip: %v", err)
 	}
 
@@ -153,7 +153,7 @@ func TestDeezerPreviews_SaysWhyThereIsNoPreview(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			stub := &deezerStub{trackBody: func(int) string { return tt.body }}
 
-			clip, err := stub.serve().Clip(context.Background(), tt.identity)
+			clip, err := stub.serve().Clip(t.Context(), tt.identity)
 
 			if err != nil || clip.Unavailable != tt.want || len(clip.Print) != 0 {
 				t.Errorf("clip = %+v, err = %v, want unavailable %q", clip, err, tt.want)
@@ -172,7 +172,7 @@ func TestDeezerPreviews_BacksOffTenSecondsThenTwentyOnQuotaErrorsAndThenSucceeds
 		}}
 		started := clock.Now()
 
-		clip, err := stub.serve().Clip(context.Background(), previewcheck.Target{ISRC: "USSM11607554"})
+		clip, err := stub.serve().Clip(t.Context(), previewcheck.Target{ISRC: "USSM11607554"})
 
 		if err != nil || clip.DeezerTrackID != "132201194" {
 			t.Fatalf("clip = %+v, err = %v, want the track after two quota errors", clip, err)
@@ -194,7 +194,7 @@ func TestDeezerPreviews_GivesUpAfterFiveAttemptsWhenQuotaNeverLifts(t *testing.T
 	synctest.Test(t, func(t *testing.T) {
 		stub := &deezerStub{trackBody: func(int) string { return `{"error":{"code":4}}` }}
 
-		_, err := stub.serve().Clip(context.Background(), previewcheck.Target{ISRC: "USSM11607554"})
+		_, err := stub.serve().Clip(t.Context(), previewcheck.Target{ISRC: "USSM11607554"})
 
 		if !errors.Is(err, previewcheck.ErrDeezerThrottled) {
 			t.Errorf("err = %v, want ErrDeezerThrottled", err)
@@ -211,7 +211,7 @@ func TestDeezerPreviews_AnHTTP429EndsTheCallAtOnceAndHoldsTheNextCallerToTheCool
 		previews := previewcheck.MustNew(&http.Client{Transport: stub}, deezer, fixedPrinter{}, clock.Sleep, clock.Now)
 		started := clock.Now()
 
-		_, err := previews.Clip(context.Background(), previewcheck.Target{ISRC: "USSM11607554"})
+		_, err := previews.Clip(t.Context(), previewcheck.Target{ISRC: "USSM11607554"})
 
 		if !errors.Is(err, previewcheck.ErrDeezerThrottled) {
 			t.Fatalf("err = %v, want ErrDeezerThrottled: the egress transport has already retried the 429, so this layer must not loop on it again", err)
@@ -219,7 +219,7 @@ func TestDeezerPreviews_AnHTTP429EndsTheCallAtOnceAndHoldsTheNextCallerToTheCool
 		if stub.throttledCalls != 1 {
 			t.Errorf("upstream saw %d throttled requests from this layer, want 1", stub.throttledCalls)
 		}
-		clip, err := previews.Clip(context.Background(), previewcheck.Target{ISRC: "USSM11607554"})
+		clip, err := previews.Clip(t.Context(), previewcheck.Target{ISRC: "USSM11607554"})
 		if err != nil || clip.Unavailable == "" {
 			t.Fatalf("next caller: clip = %+v, err = %v, want the answer once the cooldown is over", clip, err)
 		}
@@ -257,11 +257,11 @@ func TestDeezerPreviews_HoldsEveryRequestWhileAnotherCallerIsBackingOff(t *testi
 		backingOff := make(chan struct{})
 		go func() {
 			defer close(backingOff)
-			_, _ = previews.Clip(context.Background(), previewcheck.Target{ISRC: "USSM11607554"})
+			_, _ = previews.Clip(t.Context(), previewcheck.Target{ISRC: "USSM11607554"})
 		}()
 		time.Sleep(time.Second)
 
-		_, _ = previews.Clip(context.Background(), previewcheck.Target{DeezerTrackID: "7"})
+		_, _ = previews.Clip(t.Context(), previewcheck.Target{DeezerTrackID: "7"})
 
 		<-backingOff
 		if paths := stub.paths(); len(paths) != 3 {
@@ -278,7 +278,7 @@ func TestDeezerPreviews_HoldsEveryRequestWhileAnotherCallerIsBackingOff(t *testi
 func TestFpcalcPrinter_ReadsTheRawFingerprint(t *testing.T) {
 	fpcalc := writeFakeFpcalc(t, "#!/bin/sh\nprintf '{\"duration\": 30, \"fingerprint\": [1936120799,4058316077,3]}'\n")
 
-	got, err := previewcheck.NewFpcalcPrinter(fpcalc).Print(context.Background(), os.DevNull)
+	got, err := previewcheck.NewFpcalcPrinter(fpcalc).Print(t.Context(), os.DevNull)
 
 	if err != nil || len(got) != 3 || got[0] != 1936120799 || got[1] != 4058316077 {
 		t.Errorf("print = %v, err = %v, want the three raw items", got, err)
@@ -289,10 +289,10 @@ func TestFpcalcPrinter_RefusesAnEmptyOrFailedFingerprint(t *testing.T) {
 	empty := writeFakeFpcalc(t, "#!/bin/sh\nprintf '{\"duration\": 30, \"fingerprint\": []}'\n")
 	failing := writeFakeFpcalc(t, fpcalcFails)
 
-	if _, err := previewcheck.NewFpcalcPrinter(empty).Print(context.Background(), os.DevNull); !errors.Is(err, previewcheck.ErrEmptyPrint) {
+	if _, err := previewcheck.NewFpcalcPrinter(empty).Print(t.Context(), os.DevNull); !errors.Is(err, previewcheck.ErrEmptyPrint) {
 		t.Errorf("empty err = %v, want ErrEmptyPrint", err)
 	}
-	if _, err := previewcheck.NewFpcalcPrinter(failing).Print(context.Background(), os.DevNull); err == nil {
+	if _, err := previewcheck.NewFpcalcPrinter(failing).Print(t.Context(), os.DevNull); err == nil {
 		t.Error("failing fpcalc returned no error")
 	}
 }

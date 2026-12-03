@@ -8,9 +8,8 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
-	"context"
+	"altune/go-api/internal/shared/timingtest"
 	"errors"
-	"sync"
 	"testing"
 	"time"
 )
@@ -21,7 +20,7 @@ func TestPostgresJobQueue_QueueWritesRacingACatalogWriteNeverDeadlock(t *testing
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	queue := newQueue(pool)
 	repo := library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
+	ctx := t.Context()
 
 	ops := []struct {
 		name string
@@ -42,7 +41,7 @@ func TestPostgresJobQueue_QueueWritesRacingACatalogWriteNeverDeadlock(t *testing
 	for _, op := range ops {
 		t.Run(op.name, func(t *testing.T) {
 			for i := 0; i < 30; i++ {
-				track := insertPendingTrack(t, pool, clock.Now().Add(-time.Minute))
+				track := insertPendingTrack(ctx, t, pool, clock.Now().Add(-time.Minute))
 				if op.name != "claim" && op.name != "enqueue" {
 					if _, err := queue.Claim(ctx, time.Minute); err != nil {
 						t.Fatalf("round %d: Claim = %v", i, err)
@@ -55,12 +54,11 @@ func TestPostgresJobQueue_QueueWritesRacingACatalogWriteNeverDeadlock(t *testing
 				changed := clock.Now().Add(-time.Duration(i+1) * time.Second)
 				librarytest.AmendTrack(loaded, func(s *librarytest.TrackSnapshot) { s.AcquisitionStartedAt = &changed })
 
-				var wg sync.WaitGroup
+				wg := timingtest.NewGroup(t)
 				var opErr, updateErr error
 				start := make(chan struct{})
-				wg.Add(2)
-				go func() { defer wg.Done(); <-start; opErr = op.run(track.ID) }()
-				go func() { defer wg.Done(); <-start; updateErr = repo.Update(ctx, loaded, loaded.Version()) }()
+				wg.Go(ctx, func() { <-start; opErr = op.run(track.ID) })
+				wg.Go(ctx, func() { <-start; updateErr = repo.Update(ctx, loaded, loaded.Version()) })
 				close(start)
 				wg.Wait()
 

@@ -2,6 +2,8 @@ package database_test
 
 import (
 	"altune/go-api/internal/shared/database"
+	"altune/go-api/internal/shared/errtest"
+	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
@@ -12,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -59,19 +60,16 @@ func TestIsTransient_ErrorShapes(t *testing.T) {
 }
 
 func TestIsTransient_RefusedConnectionIsTransient(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	ln := timingtest.Listen(t)
 	addr := ln.Addr().String()
 	_ = ln.Close()
-	pool, err := pgxpool.New(context.Background(), "postgres://u:p@"+addr+"/db?sslmode=disable&connect_timeout=5")
+	pool, err := pgxpool.New(t.Context(), "postgres://u:p@"+addr+"/db?sslmode=disable&connect_timeout=5")
 	if err != nil {
 		t.Fatalf("pool: %v", err)
 	}
 	t.Cleanup(pool.Close)
 
-	err = pool.Ping(context.Background())
+	err = pool.Ping(t.Context())
 
 	var connectErr *pgconn.ConnectError
 	if !errors.As(err, &connectErr) || !database.IsTransient(err) {
@@ -80,19 +78,16 @@ func TestIsTransient_RefusedConnectionIsTransient(t *testing.T) {
 }
 
 func TestIsTransient_AConnectThatFailsForAnyReasonIsTransient(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	ln := timingtest.Listen(t)
 	t.Cleanup(func() { _ = ln.Close() })
 	go answerEverySSLRequestWithNo(ln)
-	pool, err := pgxpool.New(context.Background(), "postgres://u:p@"+ln.Addr().String()+"/db?sslmode=require&connect_timeout=5")
+	pool, err := pgxpool.New(t.Context(), "postgres://u:p@"+ln.Addr().String()+"/db?sslmode=require&connect_timeout=5")
 	if err != nil {
 		t.Fatalf("pool: %v", err)
 	}
 	t.Cleanup(pool.Close)
 
-	err = pool.Ping(context.Background())
+	err = pool.Ping(t.Context())
 
 	var connectErr *pgconn.ConnectError
 	if !errors.As(err, &connectErr) || !database.IsTransient(err) {
@@ -135,11 +130,11 @@ func TestIsTransient_RealPostgresFailures(t *testing.T) {
 			short, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
 			defer cancel()
 			_, err := pool.Exec(short, "SELECT pg_sleep(10)")
-			return err
+			return errtest.Surface(err)
 		}, true},
 		"query cancelled by the caller": {func(t *testing.T) error {
 			cancellable, cancel := context.WithCancel(ctx)
-			query := "SELECT pg_sleep(10) /* " + uuid.NewString() + " */"
+			query := "SELECT pg_sleep(10) /* " + ids.Real().String() + " */"
 			finished := make(chan struct{})
 			go func() {
 				defer close(finished)
@@ -158,13 +153,13 @@ func TestIsTransient_RealPostgresFailures(t *testing.T) {
 				<-finished
 			}()
 			_, err := pool.Exec(cancellable, query)
-			return err
+			return errtest.Surface(err)
 		}, false},
 		"query on an already cancelled context": {func(t *testing.T) error {
 			cancelled, cancel := context.WithCancel(ctx)
 			cancel()
 			_, err := pool.Exec(cancelled, "SELECT 1")
-			return err
+			return errtest.Surface(err)
 		}, false},
 		"session terminated by the server": {func(t *testing.T) error {
 			conn, err := pool.Acquire(ctx)
@@ -174,7 +169,7 @@ func TestIsTransient_RealPostgresFailures(t *testing.T) {
 			defer conn.Release()
 			killSessionOf(ctx, t, conn, killer)
 			_, err = conn.Exec(ctx, "SELECT 1")
-			return err
+			return errtest.Surface(err)
 		}, true},
 		"statement on a session the server already closed": {func(t *testing.T) error {
 			conn, err := pool.Acquire(ctx)
@@ -185,7 +180,7 @@ func TestIsTransient_RealPostgresFailures(t *testing.T) {
 			killSessionOf(ctx, t, conn, killer)
 			_, _ = conn.Exec(ctx, "SELECT 1")
 			_, err = conn.Exec(ctx, "SELECT 1")
-			return err
+			return errtest.Surface(err)
 		}, true},
 		"second statement while rows are still open (conn busy)": {func(t *testing.T) error {
 			return database.InTx(ctx, pool, func(tx pgx.Tx) error {
@@ -198,12 +193,12 @@ func TestIsTransient_RealPostgresFailures(t *testing.T) {
 				if rowsErr := rows.Err(); rowsErr != nil {
 					t.Fatalf("rows: %v", rowsErr)
 				}
-				return err
+				return errtest.Surface(err)
 			})
 		}, false},
 		"a bug in the query": {func(t *testing.T) error {
 			_, err := pool.Exec(ctx, "SELECT 1/0")
-			return err
+			return errtest.Surface(err)
 		}, false},
 		"no rows": {func(t *testing.T) error {
 			var one int

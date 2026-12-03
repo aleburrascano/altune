@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/platform/auth/internal/domain"
 	"altune/go-api/internal/platform/auth/internal/ports"
 	wallclock "altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/random"
@@ -19,12 +20,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/lestrrat-go/jwx/v2/jwa"
 	"github.com/lestrrat-go/jwx/v2/jwk"
 	"github.com/lestrrat-go/jwx/v2/jwt"
@@ -172,7 +171,7 @@ func assertErrorIs(t *testing.T, err, target error) {
 
 func validClaims(issuer, audience string) map[string]interface{} {
 	return map[string]interface{}{
-		"sub": uuid.New().String(),
+		"sub": ids.Real().String(),
 		"iss": issuer,
 		"aud": audience,
 		"exp": wallclock.Now().Add(30 * time.Minute),
@@ -307,7 +306,7 @@ func TestSupabaseJWTVerifier_ExpiredToken(t *testing.T) {
 	f := newTestJWTFixture(t)
 	verifier := f.newVerifier(t)
 	token := f.signToken(t, map[string]interface{}{
-		"sub": uuid.New().String(),
+		"sub": ids.Real().String(),
 		"iss": f.issuer,
 		"aud": f.audience,
 		"exp": wallclock.Now().Add(-1 * time.Hour),
@@ -331,7 +330,7 @@ func TestSupabaseJWTVerifier_MissingExp(t *testing.T) {
 	f := newTestJWTFixture(t)
 	verifier := f.newVerifier(t)
 	token := f.signToken(t, map[string]interface{}{
-		"sub": uuid.New().String(),
+		"sub": ids.Real().String(),
 		"iss": f.issuer,
 		"aud": f.audience,
 		"iat": wallclock.Now().Add(-1 * time.Minute),
@@ -351,7 +350,7 @@ func TestSupabaseJWTVerifier_SlowJWKSEndpointDoesNotHang(t *testing.T) {
 
 	startupDone := make(chan *supabase.SupabaseJWTVerifier, 1)
 	go func() {
-		v, err := supabase.NewSupabaseJWTVerifier(context.Background(), server.URL, testProjectURL, testAudience, wallclock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), supabase.JWKSSchedule{FetchTimeout: 200 * time.Millisecond})
+		v, err := supabase.NewSupabaseJWTVerifier(t.Context(), server.URL, testProjectURL, testAudience, wallclock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), supabase.JWKSSchedule{FetchTimeout: 200 * time.Millisecond})
 		if err != nil {
 			t.Errorf("NewSupabaseJWTVerifier returned error: %v", err)
 		}
@@ -360,19 +359,19 @@ func TestSupabaseJWTVerifier_SlowJWKSEndpointDoesNotHang(t *testing.T) {
 	var verifier *supabase.SupabaseJWTVerifier
 	select {
 	case verifier = <-startupDone:
-	case <-time.After(bound):
+	case <-timingtest.After(bound):
 		t.Fatalf("NewSupabaseJWTVerifier hung on a slow JWKS endpoint (no return within %s)", bound)
 	}
 
 	verifyDone := make(chan error, 1)
 	go func() {
-		_, err := verifier.Verify(context.Background(), "any-token")
+		_, err := verifier.Verify(t.Context(), "any-token")
 		verifyDone <- err
 	}()
 	select {
 	case err := <-verifyDone:
 		assertVerifierUnavailable(t, err)
-	case <-time.After(bound):
+	case <-timingtest.After(bound):
 		t.Fatalf("Verify hung on a slow JWKS endpoint (no return within %s)", bound)
 	}
 }
@@ -471,12 +470,12 @@ func TestSupabaseJWTVerifier_UnprimedConcurrentVerifyCoalescesFetches(t *testing
 
 	const callers = 20
 	var started atomic.Int32
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	errs := make(chan error, callers)
 	for range callers {
-		wg.Go(func() {
+		wg.Go(t.Context(), func() {
 			started.Add(1)
-			_, err := verifier.Verify(context.Background(), "any-token")
+			_, err := verifier.Verify(t.Context(), "any-token")
 			errs <- err
 		})
 	}
@@ -518,10 +517,10 @@ func TestSupabaseJWTVerifier_CanceledCallerIsReleasedFromSharedFetch(t *testing.
 	t.Cleanup(func() { close(release) })
 	verifier := newVerifier(t, server.URL, wallclock.Now, withJWKSFetchTimeout(2*time.Second))
 
-	go func() { _, _ = verifier.Verify(context.Background(), "any-token") }()
+	go func() { _, _ = verifier.Verify(t.Context(), "any-token") }()
 	timingtest.Until(t, 10*time.Second, "the first fetch to reach the JWKS server", func() bool { return hits.Load() >= 1 })
 
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
 	start := wallclock.Now()
 	_, err := verifier.Verify(ctx, "any-token")
@@ -559,7 +558,7 @@ func TestSupabaseJWTVerifier_UnknownKidFloodCannotForceUnboundedFetches(t *testi
 	jwks.hits.Store(0)
 	f.privateKey = generateRSAKey(t)
 	unknownKid := func() string {
-		f.keyID = uuid.New().String()
+		f.keyID = ids.Real().String()
 		return f.validToken(t)
 	}
 
@@ -572,10 +571,10 @@ func TestSupabaseJWTVerifier_UnknownKidFloodCannotForceUnboundedFetches(t *testi
 	for i := range tokens {
 		tokens[i] = unknownKid()
 	}
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	for _, token := range tokens {
-		wg.Go(func() {
-			_, err := verifier.Verify(context.Background(), token)
+		wg.Go(t.Context(), func() {
+			_, err := verifier.Verify(t.Context(), token)
 			assertInvalidTokenReason(t, err, string(domain.ReasonSignatureInvalid))
 		})
 	}
@@ -812,7 +811,7 @@ func TestSupabaseJWTVerifier_VerifyRefusesKeySetPastStalenessBound(t *testing.T)
 	assertVerifierUnavailable(t, err)
 
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
 	handler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
@@ -853,7 +852,7 @@ func verifyWithRevoker(t *testing.T, opts ...verifierOption) error {
 	f := newTestJWTFixture(t)
 	verifier := newVerifier(t, f.jwksServer.URL, wallclock.Now, opts...)
 	_, err := verifier.Verify(t.Context(), f.validToken(t))
-	return err
+	return errtest.Surface(err)
 }
 
 func TestSupabaseJWTVerifier_RevokedTokenRejected(t *testing.T) {
@@ -1068,12 +1067,7 @@ func TestNewSupabaseJWTVerifier_RefusesMissingMetricsOrRevoker(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			defer func() {
-				if recover() == nil {
-					t.Fatal("construction succeeded, want a panic at construction")
-				}
-			}()
-			build()
+			timingtest.ExpectPanic(t, "construction succeeded, want a panic at construction", build)
 		})
 	}
 }

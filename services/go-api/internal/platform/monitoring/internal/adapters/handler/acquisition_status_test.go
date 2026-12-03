@@ -27,7 +27,7 @@ func serveAcquisition(t *testing.T, reader ports.AcquisitionReader) map[string]j
 	r := chi.NewRouter()
 	observe(handler.Deps{Acquisition: reader}).Register(r)
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/acquisition", nil))
+	r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/acquisition", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200 (body %s)", rec.Code, rec.Body.String())
 	}

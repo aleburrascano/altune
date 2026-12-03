@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/playback/playbacktest"
 	"altune/go-api/internal/shared/config"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/timingtest"
 	"encoding/json"
 	"net/http"
@@ -13,14 +14,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func putQueueState(t *testing.T, h http.Handler, token string) int {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodPut, "/v1/playback/queue-state",
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/v1/playback/queue-state",
 		strings.NewReader(`{"track_ids":[],"repeat_mode":"off","source_id":"library"}`))
+
 	req.RemoteAddr = "192.0.2.1:1234"
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
@@ -110,7 +111,7 @@ func livePlaybackMetrics(t *testing.T, h http.Handler, token string) playbacktes
 
 func holdTracksLocked(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	tx := dbtest.TxOn(t, pool)
+	tx := dbtest.TxOn(t.Context(), t, pool)
 	if _, err := tx.Exec(t.Context(), "LOCK TABLE tracks IN ACCESS EXCLUSIVE MODE"); err != nil {
 		t.Fatalf("lock tracks: %v", err)
 	}
@@ -123,9 +124,9 @@ func TestPlayback_AWedgedCatalogFlagsTheResumeAndReachesOperatorLiveMetrics(t *t
 	run := assembleOn(t, f.cfg, pool, refuseEgress{})
 	h := run.assembly.Handler()
 	token := signedToken(t, f.key, f.operator)
-	nowPlaying := uuid.NewString()
+	nowPlaying := ids.Real().String()
 	if _, err := pool.Exec(t.Context(), `INSERT INTO playback_queue_state (user_id, track_ids, current_idx) VALUES ($1, $2, 1)`,
-		f.operator, []string{uuid.NewString(), nowPlaying}); err != nil {
+		f.operator, []string{ids.Real().String(), nowPlaying}); err != nil {
 		t.Fatalf("store the queue state: %v", err)
 	}
 	before := livePlaybackMetrics(t, h, token)

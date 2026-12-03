@@ -31,8 +31,8 @@ func randomItems(seed uint64, count int) []uint32 {
 type pathPrinter map[string][]uint32
 
 func (p pathPrinter) Print(_ context.Context, audioPath string) ([]uint32, error) {
-	if print, ok := p[audioPath]; ok {
-		return print, nil
+	if printed, ok := p[audioPath]; ok {
+		return printed, nil
 	}
 	return p["preview"], nil
 }
@@ -73,7 +73,7 @@ func TestMatcher_AFileContainingThePreviewMatches(t *testing.T) {
 	server := deezerServing(t, previewTrackBody)
 
 	got, err := matcherFor(server, &printByCall{prints: [][]uint32{preview, file}}).
-		MatchesPreview(context.Background(), "file.mp3", domain.PreviewTarget{ISRC: "USSM11607554"})
+		MatchesPreview(t.Context(), "file.mp3", domain.PreviewTarget{ISRC: "USSM11607554"})
 
 	if err != nil || !got.Matched || got.BitErrorRate > 0.01 {
 		t.Errorf("comparison = %+v, err = %v, want a match at about zero bit errors", got, err)
@@ -85,7 +85,7 @@ func TestMatcher_AnotherSongDoesNotMatch(t *testing.T) {
 	server := deezerServing(t, previewTrackBody)
 
 	got, err := matcherFor(server, &printByCall{prints: [][]uint32{randomItems(1, 300), file}}).
-		MatchesPreview(context.Background(), "file.mp3", domain.PreviewTarget{DeezerTrackID: "132201194"})
+		MatchesPreview(t.Context(), "file.mp3", domain.PreviewTarget{DeezerTrackID: "132201194"})
 
 	if err != nil || got.Matched || got.BitErrorRate < 0.35 {
 		t.Errorf("comparison = %+v, err = %v, want no match and a rate near one half", got, err)
@@ -110,7 +110,7 @@ func TestMatcher_SaysWhyItCouldNotCompare(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			server := deezerServing(t, tc.body)
 
-			got, err := matcherFor(server, &printByCall{prints: tc.prints}).MatchesPreview(context.Background(), "file.mp3", tc.target)
+			got, err := matcherFor(server, &printByCall{prints: tc.prints}).MatchesPreview(t.Context(), "file.mp3", tc.target)
 
 			if err != nil || got.Matched || got.Unavailable != tc.want {
 				t.Errorf("comparison = %+v, err = %v, want unavailable %q", got, err, tc.want)
@@ -126,7 +126,7 @@ func TestMatcher_AThrottledDeezerIsAnErrorAtOnce(t *testing.T) {
 		w.WriteHeader(http.StatusTooManyRequests)
 	}))
 	t.Cleanup(server.Close)
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
 
 	got, err := matcherFor(server, pathPrinter{}).MatchesPreview(ctx, "file.mp3", domain.PreviewTarget{ISRC: "USSM11607554"})

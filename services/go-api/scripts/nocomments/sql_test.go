@@ -67,7 +67,7 @@ func TestSQLStripKeepsEveryTrackedSQLFileEquivalentAndCommentFree(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	listed, err := exec.Command("git", "-C", root, "ls-files", "*.sql").Output()
+	listed, err := exec.CommandContext(t.Context(), "git", "-C", root, "ls-files", "*.sql").Output()
 	if err != nil {
 		t.Fatal(err)
 	}

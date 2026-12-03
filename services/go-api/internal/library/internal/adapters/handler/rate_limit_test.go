@@ -7,7 +7,8 @@ import (
 	"altune/go-api/internal/library/internal/ports"
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
-	"altune/go-api/internal/shared/clock"
+	sharedclock "altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	sharedids "altune/go-api/internal/shared/ids"
 	"bytes"
 	"context"
@@ -21,7 +22,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 )
 
 const (
@@ -46,7 +46,8 @@ func (s *countingAudioStore) Stream(ctx context.Context, ref string) (ports.Audi
 	s.mu.Lock()
 	s.streams++
 	s.mu.Unlock()
-	return s.AudioStore.Stream(ctx, ref)
+	stream, size, err := s.AudioStore.Stream(ctx, ref)
+	return stream, size, errtest.Surface(err)
 }
 
 func (s *countingAudioStore) SignsLinks() bool { return true }
@@ -70,19 +71,19 @@ func TestHandlers_RefuseANilClock(t *testing.T) {
 	constructors := map[string]func() error{
 		"NewStreamHandler": func() error {
 			_, err := handler.NewStreamHandler(nil, nil, handler.StreamSettings{})
-			return err
+			return errtest.Surface(err)
 		},
 		"NewAudioURLHandler": func() error {
 			_, err := handler.NewAudioURLHandler(nil, nil, handler.AudioURLSettings{})
-			return err
+			return errtest.Surface(err)
 		},
 		"NewPlaylistHandler": func() error {
 			_, err := handler.NewPlaylistHandler(nil, nil, nil)
-			return err
+			return errtest.Surface(err)
 		},
 		"NewTrackHandler": func() error {
 			_, err := handler.NewTrackHandler(nil, nil, nil, nil, nil, nil, nil)
-			return err
+			return errtest.Surface(err)
 		},
 	}
 	for name, construct := range constructors {
@@ -97,7 +98,7 @@ func TestHandlers_RefuseANilClock(t *testing.T) {
 
 func firstClock(clocks []func() time.Time) func() time.Time {
 	if len(clocks) == 0 {
-		return clock.Now
+		return sharedclock.Now
 	}
 	return clocks[0]
 }
@@ -107,7 +108,7 @@ func newAudioRig(now func() time.Time) *audioRig {
 	store := &countingAudioStore{AudioStore: memory.NewAudioStore()}
 	r := chi.NewRouter()
 	r.Use(asBearer)
-	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now), now, handler.StreamSettings{}).Routes(r)
+	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, sharedclock.Now), now, handler.StreamSettings{}).Routes(r)
 	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, store, now, &librarytest.Metrics{}), now, handler.AudioURLSettings{}).Routes(r)
 	return &audioRig{router: r, store: store, repo: repo}
 }
@@ -123,20 +124,20 @@ func (rig *audioRig) seedTracks(t *testing.T, user sharedids.UserId, n int) []*d
 	return tracks
 }
 
-func (rig *audioRig) stream(user sharedids.UserId, track *domain.Track, rangeHdr string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodGet, "/tracks/"+track.ID().UUID().String()+"/audio", nil)
+func (rig *audioRig) stream(t *testing.T, user sharedids.UserId, track *domain.Track, rangeHdr string) *httptest.ResponseRecorder {
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/tracks/"+track.ID().UUID().String()+"/audio", nil)
 	if rangeHdr != "" {
 		req.Header.Set("Range", rangeHdr)
 	}
 	return sendAs(rig.router, req, user)
 }
 
-func (rig *audioRig) resolve(user sharedids.UserId, tracks ...*domain.Track) *httptest.ResponseRecorder {
+func (rig *audioRig) resolve(t *testing.T, user sharedids.UserId, tracks ...*domain.Track) *httptest.ResponseRecorder {
 	ids := make([]string, 0, len(tracks))
 	for _, t := range tracks {
 		ids = append(ids, `"`+t.ID().UUID().String()+`"`)
 	}
-	req := httptest.NewRequest(http.MethodPost, "/audio-urls", strings.NewReader(`{"track_ids":[`+strings.Join(ids, ",")+`]}`))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/audio-urls", strings.NewReader(`{"track_ids":[`+strings.Join(ids, ",")+`]}`))
 	req.Header.Set("Content-Type", "application/json")
 	return sendAs(rig.router, req, user)
 }
@@ -149,19 +150,19 @@ func assertAudioThrottled(t *testing.T, rec *httptest.ResponseRecorder, wantRetr
 func TestAudioRateLimit_IsPerPrincipalAndPerEndpoint(t *testing.T) {
 	clock := newFakeClock()
 	rig := newAudioRig(clock.now)
-	noisy, quiet := sharedids.NewUserId(uuid.New()), sharedids.NewUserId(uuid.New())
+	noisy, quiet := sharedids.NewUserId(sharedids.Real()), sharedids.NewUserId(sharedids.Real())
 	noisyTrack := rig.seedTracks(t, noisy, 1)[0]
 	quietTrack := rig.seedTracks(t, quiet, 1)[0]
 
 	for range streamBurst {
-		rig.stream(noisy, noisyTrack, "bytes=0-1")
+		rig.stream(t, noisy, noisyTrack, "bytes=0-1")
 	}
-	assertAudioThrottled(t, rig.stream(noisy, noisyTrack, ""), "1")
+	assertAudioThrottled(t, rig.stream(t, noisy, noisyTrack, ""), "1")
 
-	if rec := rig.resolve(noisy, noisyTrack); rec.Code != http.StatusOK {
+	if rec := rig.resolve(t, noisy, noisyTrack); rec.Code != http.StatusOK {
 		t.Fatalf("a spent stream budget must not throttle audio-urls, got %d", rec.Code)
 	}
-	if rec := rig.stream(quiet, quietTrack, ""); rec.Code != http.StatusOK {
+	if rec := rig.stream(t, quiet, quietTrack, ""); rec.Code != http.StatusOK {
 		t.Fatalf("another user's stream budget must be untouched, got %d", rec.Code)
 	}
 }
@@ -169,18 +170,18 @@ func TestAudioRateLimit_IsPerPrincipalAndPerEndpoint(t *testing.T) {
 func TestAudioRateLimit_DefaultsAdmitRealClientTraffic(t *testing.T) {
 	clock := newFakeClock()
 	rig := newAudioRig(clock.now)
-	user := sharedids.NewUserId(uuid.New())
+	user := sharedids.NewUserId(sharedids.Real())
 	tracks := rig.seedTracks(t, user, 200)
 
 	mustResolve := func(what string, batch ...*domain.Track) {
 		t.Helper()
-		if rec := rig.resolve(user, batch...); rec.Code != http.StatusOK {
+		if rec := rig.resolve(t, user, batch...); rec.Code != http.StatusOK {
 			t.Fatalf("%s throttled: %d %q", what, rec.Code, rec.Body.String())
 		}
 	}
 	mustStream := func(what string, track *domain.Track, rangeHdr string) {
 		t.Helper()
-		rec := rig.stream(user, track, rangeHdr)
+		rec := rig.stream(t, user, track, rangeHdr)
 		if rec.Code != http.StatusOK && rec.Code != http.StatusPartialContent {
 			t.Fatalf("%s throttled: %d %q", what, rec.Code, rec.Body.String())
 		}
@@ -224,7 +225,7 @@ func TestAudioRateLimit_DefaultsAdmitRealClientTraffic(t *testing.T) {
 func TestWriteRateLimits_DefaultsAdmitRealClientTraffic(t *testing.T) {
 	clock := newFakeClock()
 	rig := newWriteRig(clock.now)
-	user := sharedids.NewUserId(uuid.New())
+	user := sharedids.NewUserId(sharedids.Real())
 	playlist := librarytest.SeedPlaylist(t, rig.playlists, user, "Seeded")
 	track := librarytest.SeedTrack(t, rig.tracks, user, "Seeded Track", "Artist", "Album")
 
@@ -259,7 +260,7 @@ func openStream(t *testing.T, clocks ...func() time.Time) endpointProbe {
 	rig := newAudioRig(firstClock(clocks))
 	track := rig.seedTracks(t, librarytest.UserId(), 1)[0]
 	return endpointProbe{
-		hit:     func(int) *httptest.ResponseRecorder { return rig.stream(librarytest.UserId(), track, "bytes=0-1") },
+		hit:     func(int) *httptest.ResponseRecorder { return rig.stream(t, librarytest.UserId(), track, "bytes=0-1") },
 		reached: func() int { return rig.store.streams },
 	}
 }
@@ -268,7 +269,7 @@ func openAudioURLs(t *testing.T, clocks ...func() time.Time) endpointProbe {
 	rig := newAudioRig(firstClock(clocks))
 	track := rig.seedTracks(t, librarytest.UserId(), 1)[0]
 	return endpointProbe{
-		hit:     func(int) *httptest.ResponseRecorder { return rig.resolve(librarytest.UserId(), track) },
+		hit:     func(int) *httptest.ResponseRecorder { return rig.resolve(t, librarytest.UserId(), track) },
 		reached: func() int { return rig.store.presigns },
 	}
 }
@@ -295,7 +296,7 @@ func openPlaylistWrites(t *testing.T, clocks ...func() time.Time) endpointProbe 
 
 func countHeld(t *testing.T, count func(context.Context, sharedids.UserId, int) (int, error)) int {
 	t.Helper()
-	held, err := count(context.Background(), librarytest.UserId(), 1<<20)
+	held, err := count(t.Context(), librarytest.UserId(), 1<<20)
 	if err != nil {
 		t.Fatalf("count stored rows: %v", err)
 	}

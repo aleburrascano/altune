@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"context"
 	"errors"
 	"strings"
@@ -304,7 +305,7 @@ func TestCorrectTokens_DoesNotLogRawTokenText(t *testing.T) {
 	}
 	svc := memory.NewCorrection(t, store)
 
-	result := svc.CorrectAggressive(context.Background(), "kendrick humbel")
+	result := svc.CorrectAggressive(t.Context(), "kendrick humbel")
 	if result == nil || result.Corrected != "kendrick humble" {
 		t.Fatalf("want token correction, got %+v", result)
 	}
@@ -324,11 +325,11 @@ type deadlineRecordingVocab struct {
 }
 
 func (v *deadlineRecordingVocab) SuggestByPrefix(ctx context.Context, prefix string, limit int) ([]domain.SpellingHintsEntry, error) {
-	return v.rec.SuggestByPrefix(ctx, prefix, limit)
+	return errtest.SurfaceValue(v.rec.SuggestByPrefix(ctx, prefix, limit))
 }
 
 func (v *deadlineRecordingVocab) FindClosest(ctx context.Context, query string, limit int) ([]domain.SpellingHintsEntry, error) {
-	return v.rec.FindClosest(ctx, query, limit)
+	return errtest.SurfaceValue(v.rec.FindClosest(ctx, query, limit))
 }
 
 func TestService_Execute_CorrectionRunsUnderADeadline(t *testing.T) {
@@ -341,7 +342,7 @@ func TestService_Execute_CorrectionRunsUnderADeadline(t *testing.T) {
 		t.Fatalf("NewSearchQuery: %v", err)
 	}
 
-	if _, err := svc.Execute(context.Background(), memory.NewUser(), query); err != nil {
+	if _, err := svc.Execute(t.Context(), memory.NewUser(), query); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 

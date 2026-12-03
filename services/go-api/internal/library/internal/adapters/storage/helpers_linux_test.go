@@ -34,7 +34,7 @@ func releaseStalledReader(t *testing.T, path string) {
 		t.Logf("no stalled reader to release on %s", path)
 		return
 	}
-	w.Close()
+	_ = w.Close()
 }
 
 func openFifoWriter(path string, wait time.Duration) (*os.File, bool) {
@@ -53,7 +53,7 @@ func openFifoWriter(path string, wait time.Duration) (*os.File, bool) {
 func readerAppears(path string, within time.Duration) bool {
 	w, ok := openFifoWriter(path, within)
 	if ok {
-		w.Close()
+		_ = w.Close()
 	}
 	return ok
 }
@@ -64,7 +64,7 @@ func lateReaderClosed(t *testing.T, path string) bool {
 	if !ok {
 		t.Fatalf("the late open never reached %s", path)
 	}
-	defer w.Close()
+	defer func() { _ = w.Close() }()
 	return timingtest.Within(stallHangGuard, func() bool {
 		_, err := w.Write([]byte{0})
 		return errors.Is(err, syscall.EPIPE)

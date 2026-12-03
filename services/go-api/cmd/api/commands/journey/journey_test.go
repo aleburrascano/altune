@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/config"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"bytes"
 	"context"
@@ -40,14 +41,14 @@ type fakeJourneyDownloader struct {
 	gotOutDir string
 }
 
-func (f *fakeJourneyDownloader) Download(_ context.Context, url string, outDir string) (download.FetchedAudio, error) {
+func (f *fakeJourneyDownloader) Download(_ context.Context, url, outDir string) (download.FetchedAudio, error) {
 	f.called, f.gotURL, f.gotOutDir = true, url, outDir
 	if f.err != nil {
 		return download.FetchedAudio{}, f.err
 	}
 	path := filepath.Join(outDir, "canary.mp3")
 	if err := os.WriteFile(path, f.payload, 0o600); err != nil {
-		return download.FetchedAudio{}, err
+		return download.FetchedAudio{}, errtest.Surface(err)
 	}
 	return download.FetchedAudio{Path: path}, nil
 }
@@ -193,7 +194,7 @@ func TestRunRedactsSecretsInASearchFailure(t *testing.T) {
 
 type missingFileDownloader struct{}
 
-func (missingFileDownloader) Download(_ context.Context, _ string, outDir string) (download.FetchedAudio, error) {
+func (missingFileDownloader) Download(_ context.Context, _, outDir string) (download.FetchedAudio, error) {
 	return download.FetchedAudio{Path: filepath.Join(outDir, "never-written.mp3")}, nil
 }
 

@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/resilience"
+	"altune/go-api/internal/shared/timingtest"
 	"bytes"
 	"context"
 	"errors"
@@ -119,7 +120,7 @@ func recordingDelays(t *testing.T, base http.RoundTripper, rec *[]time.Duration)
 
 func getReq(t *testing.T) *http.Request {
 	t.Helper()
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://unlisted.example.com/x", nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://unlisted.example.com/x", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +193,7 @@ func TestTransport_GivesUpAfterThreeTransportErrors(t *testing.T) {
 
 	resp, err := recordingDelays(t, f, &delays).RoundTrip(getReq(t))
 	if resp != nil {
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 	}
 
 	if !errors.Is(err, refused) {
@@ -288,7 +289,7 @@ func TestTransport_NoRetryOnContextDeadlineOrCancel(t *testing.T) {
 
 		resp, err := recordingDelays(t, f, &[]time.Duration{}).RoundTrip(getReq(t))
 		if resp != nil {
-			defer resp.Body.Close()
+			t.Cleanup(func() { _ = resp.Body.Close() })
 		}
 
 		if !errors.Is(err, final) {
@@ -301,17 +302,17 @@ func TestTransport_NoRetryOnContextDeadlineOrCancel(t *testing.T) {
 }
 
 func TestTransport_TheRealTimerStopsWaitingWhenTheRequestIsCancelled(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	f := &fakeRT{steps: []fakeStep{{status: 503, before: cancel}, {status: 200}}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://unlisted.example.com/x", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://unlisted.example.com/x", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	resp, err := newTransport(t, f, retry.Options{Now: clock.Now}).RoundTrip(req)
 	if resp != nil {
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 	}
 
 	if !errors.Is(err, context.Canceled) || f.calls != 1 {
@@ -326,7 +327,7 @@ func TestTransport_AFailedWaitEndsTheRoundTrip(t *testing.T) {
 
 	resp, err := rt.RoundTrip(getReq(t))
 	if resp != nil {
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 	}
 
 	if !errors.Is(err, waitFailed) || f.calls != 1 {
@@ -401,7 +402,7 @@ func TestTransport_FallsBackWithoutAUsableRetryAfter(t *testing.T) {
 
 func TestTransport_RetriesNoBodyGet(t *testing.T) {
 	f := &fakeRT{steps: []fakeStep{{status: 503}, {status: 200}}}
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://unlisted.example.com/x", http.NoBody)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://unlisted.example.com/x", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -418,7 +419,7 @@ func TestTransport_RetriesNoBodyGet(t *testing.T) {
 
 func TestTransport_ResendsAReplayableBodyOnRetry(t *testing.T) {
 	f := &fakeRT{steps: []fakeStep{{status: 503}, {status: 200}}}
-	req, err := http.NewRequestWithContext(resilience.MarkRetrySafe(context.Background()), http.MethodPost, "https://unlisted.example.com/x", bytes.NewReader([]byte("payload")))
+	req, err := http.NewRequestWithContext(resilience.MarkRetrySafe(t.Context()), http.MethodPost, "https://unlisted.example.com/x", bytes.NewReader([]byte("payload")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -442,7 +443,7 @@ func postReq(t *testing.T, ctx context.Context, method string) *http.Request {
 func TestTransport_APostUnmarkedIsSentOnceOnA503(t *testing.T) {
 	f := &fakeRT{steps: []fakeStep{{status: 503}, {status: 200}}}
 
-	got := statusOf(t, recordingDelays(t, f, &[]time.Duration{}), postReq(t, context.Background(), http.MethodPost))
+	got := statusOf(t, recordingDelays(t, f, &[]time.Duration{}), postReq(t, t.Context(), http.MethodPost))
 
 	if got != 503 || f.calls != 1 {
 		t.Errorf("status = %d after %d calls, want the 503 returned after exactly one send", got, f.calls)
@@ -452,9 +453,9 @@ func TestTransport_APostUnmarkedIsSentOnceOnA503(t *testing.T) {
 func TestTransport_APostUnmarkedIsSentOnceAfterATransportError(t *testing.T) {
 	f := &fakeRT{steps: []fakeStep{{err: errors.New("connection reset")}, {status: 200}}}
 
-	resp, err := recordingDelays(t, f, &[]time.Duration{}).RoundTrip(postReq(t, context.Background(), http.MethodPost))
+	resp, err := recordingDelays(t, f, &[]time.Duration{}).RoundTrip(postReq(t, t.Context(), http.MethodPost))
 	if err == nil {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		t.Fatal("expected the transport error to be returned")
 	}
 	if f.calls != 1 {
@@ -465,7 +466,7 @@ func TestTransport_APostUnmarkedIsSentOnceAfterATransportError(t *testing.T) {
 func TestTransport_APostMarkedIsRetriedOnA503(t *testing.T) {
 	f := &fakeRT{steps: []fakeStep{{status: 503}, {status: 200}}}
 
-	got := statusOf(t, recordingDelays(t, f, &[]time.Duration{}), postReq(t, resilience.MarkRetrySafe(context.Background()), http.MethodPost))
+	got := statusOf(t, recordingDelays(t, f, &[]time.Duration{}), postReq(t, resilience.MarkRetrySafe(t.Context()), http.MethodPost))
 
 	if got != 200 || f.calls != 2 {
 		t.Errorf("status = %d after %d calls, want 200 after 2", got, f.calls)
@@ -476,7 +477,7 @@ func TestTransport_IdempotentMethodsAreRetriedWithoutAMark(t *testing.T) {
 	for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodTrace, http.MethodPut, http.MethodDelete} {
 		f := &fakeRT{steps: []fakeStep{{status: 503}, {status: 200}}}
 
-		got := statusOf(t, recordingDelays(t, f, &[]time.Duration{}), postReq(t, context.Background(), method))
+		got := statusOf(t, recordingDelays(t, f, &[]time.Duration{}), postReq(t, t.Context(), method))
 
 		if got != 200 || f.calls != 2 {
 			t.Errorf("%s: status = %d after %d calls, want 200 after 2", method, got, f.calls)
@@ -487,7 +488,7 @@ func TestTransport_IdempotentMethodsAreRetriedWithoutAMark(t *testing.T) {
 func TestTransport_APatchUnmarkedIsSentOnce(t *testing.T) {
 	f := &fakeRT{steps: []fakeStep{{status: 503}, {status: 200}}}
 
-	statusOf(t, recordingDelays(t, f, &[]time.Duration{}), postReq(t, context.Background(), http.MethodPatch))
+	statusOf(t, recordingDelays(t, f, &[]time.Duration{}), postReq(t, t.Context(), http.MethodPatch))
 
 	if f.calls != 1 {
 		t.Errorf("calls = %d, want 1", f.calls)
@@ -496,14 +497,14 @@ func TestTransport_APatchUnmarkedIsSentOnce(t *testing.T) {
 
 func TestTransport_RetryRefusesUnreplayableBody(t *testing.T) {
 	f := &fakeRT{steps: []fakeStep{{status: 503}, {status: 200}}}
-	req, err := http.NewRequestWithContext(resilience.MarkRetrySafe(context.Background()), http.MethodPost, "https://unlisted.example.com/x", io.NopCloser(strings.NewReader("payload")))
+	req, err := http.NewRequestWithContext(resilience.MarkRetrySafe(t.Context()), http.MethodPost, "https://unlisted.example.com/x", io.NopCloser(strings.NewReader("payload")))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	resp, err := recordingDelays(t, f, &[]time.Duration{}).RoundTrip(req)
 	if err == nil {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		t.Fatal("expected an error for a body that cannot be replayed")
 	}
 	if f.calls != 1 {
@@ -515,7 +516,7 @@ const musicBrainzPacingGap = time.Second
 
 func musicBrainzReq(t *testing.T) *http.Request {
 	t.Helper()
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://musicbrainz.org/x", nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://musicbrainz.org/x", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -542,12 +543,12 @@ func TestTransport_APacingFailureIsFinal(t *testing.T) {
 		retried := 0
 		rt := newTransport(t, f, retry.Options{Now: clock.Now, Sleep: recordingSleep(&[]time.Duration{}), OnRetry: func(string) { retried++ }})
 		statusOf(t, rt, musicBrainzReq(t))
-		ctx, cancel := context.WithTimeout(context.Background(), musicBrainzPacingGap/2)
+		ctx, cancel := context.WithTimeout(t.Context(), musicBrainzPacingGap/2)
 		defer cancel()
 
 		resp, err := rt.RoundTrip(musicBrainzReq(t).WithContext(ctx))
 		if resp != nil {
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 		}
 
 		if err == nil || f.calls != 1 || retried != 0 {
@@ -585,13 +586,13 @@ func TestTransport_ARetryOnABoundedQueueHostWaitsInsteadOfBeingShed(t *testing.T
 		rt := newTransport(t, &firstCallFailsRT{}, retry.Options{Now: clock.Now})
 		statuses := make([]int, callers)
 		errs := make([]error, callers)
-		var wg sync.WaitGroup
+		wg := timingtest.NewGroup(t)
 		for i := range callers {
-			wg.Go(func() {
+			wg.Go(t.Context(), func() {
 				resp, err := rt.RoundTrip(musicBrainzReq(t))
 				if err == nil {
 					statuses[i] = resp.StatusCode
-					resp.Body.Close()
+					_ = resp.Body.Close()
 				}
 				errs[i] = err
 			})
@@ -657,8 +658,7 @@ const retrySecretQuery = "q=private+search+text"
 
 func secretReq(t *testing.T) *http.Request {
 	t.Helper()
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet,
-		"https://api.deezer.com/search/private-path?"+retrySecretQuery, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://api.deezer.com/search/private-path?"+retrySecretQuery, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}

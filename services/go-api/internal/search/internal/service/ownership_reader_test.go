@@ -9,8 +9,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
 type fakeLister struct {
@@ -23,7 +21,7 @@ func (f *fakeLister) ListOwnedTracks(context.Context, ids.UserId) ([]ports.Owned
 }
 
 func testUser() ids.UserId {
-	return ids.NewUserId(uuid.New())
+	return ids.NewUserId(ids.Real())
 }
 
 func TestOwnedByTitleArtist_MatchesNormalizedTitleAndArtist(t *testing.T) {
@@ -31,7 +29,7 @@ func TestOwnedByTitleArtist_MatchesNormalizedTitleAndArtist(t *testing.T) {
 		{TrackID: "track-1", Title: "Bohemian Rhapsody", Artist: "Queen", AcquisitionStatus: "ready"},
 	}})
 
-	owned, err := reader.OwnedByTitleArtist(context.Background(), testUser())
+	owned, err := reader.OwnedByTitleArtist(t.Context(), testUser())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -51,7 +49,7 @@ func TestOwnedByTitleArtist_FirstRefWinsOnDuplicateKey(t *testing.T) {
 		{TrackID: "second", Title: "Alive", Artist: "Pearl Jam", AcquisitionStatus: "failed"},
 	}})
 
-	owned, _ := reader.OwnedByTitleArtist(context.Background(), testUser())
+	owned, _ := reader.OwnedByTitleArtist(t.Context(), testUser())
 
 	if got := owned[domain.OwnershipKey("Alive", "Pearl Jam")].TrackID; got != "first" {
 		t.Errorf("TrackID = %q, want %q", got, "first")
@@ -63,7 +61,7 @@ func TestOwnedByTitleArtist_LiveLibraryTrackIsNotKeyedAsTheStudioSong(t *testing
 		{TrackID: "live", Title: "Song (Live)", Artist: "X"},
 	}})
 
-	owned, err := reader.OwnedByTitleArtist(context.Background(), testUser())
+	owned, err := reader.OwnedByTitleArtist(t.Context(), testUser())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -81,7 +79,7 @@ func TestOwnedByTitleArtist_ISRCReachesTheTrackThatLostTheNameKey(t *testing.T) 
 		{TrackID: "second", Title: "Alive", Artist: "Pearl Jam", ISRC: "us-sm1-91-00002"},
 	}})
 
-	owned, err := reader.OwnedByTitleArtist(context.Background(), testUser())
+	owned, err := reader.OwnedByTitleArtist(t.Context(), testUser())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -96,7 +94,7 @@ func TestOwnedByTitleArtist_ISRCReachesTheTrackThatLostTheNameKey(t *testing.T) 
 func TestOwnedByTitleArtist_PropagatesError(t *testing.T) {
 	reader := service.NewOwnershipReader(&fakeLister{err: errors.New("db down")})
 
-	if _, err := reader.OwnedByTitleArtist(context.Background(), testUser()); err == nil {
+	if _, err := reader.OwnedByTitleArtist(t.Context(), testUser()); err == nil {
 		t.Fatal("expected an error")
 	}
 }
@@ -104,7 +102,7 @@ func TestOwnedByTitleArtist_PropagatesError(t *testing.T) {
 func TestOwnedByTitleArtist_ZeroRefsGivesEmptyMap(t *testing.T) {
 	reader := service.NewOwnershipReader(&fakeLister{})
 
-	owned, err := reader.OwnedByTitleArtist(context.Background(), testUser())
+	owned, err := reader.OwnedByTitleArtist(t.Context(), testUser())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -119,7 +117,7 @@ func TestOwnedByTitleArtist_OneTrackKeepsEveryField(t *testing.T) {
 		{TrackID: "t-1", Title: "Black", Artist: "Pearl Jam", AcquisitionStatus: "ready", TrackNumber: &num},
 	}})
 
-	owned, err := reader.OwnedByTitleArtist(context.Background(), testUser())
+	owned, err := reader.OwnedByTitleArtist(t.Context(), testUser())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -139,7 +137,7 @@ func TestOwnedByTitleArtist_SameTitleArtistDifferentCaseKeepsFirst(t *testing.T)
 		{TrackID: "second", Title: "ALIVE", Artist: "PEARL JAM"},
 	}})
 
-	owned, err := reader.OwnedByTitleArtist(context.Background(), testUser())
+	owned, err := reader.OwnedByTitleArtist(t.Context(), testUser())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -155,7 +153,7 @@ func TestOwnedByTitleArtist_WrapsListerError(t *testing.T) {
 	cause := errors.New("db down")
 	reader := service.NewOwnershipReader(&fakeLister{err: cause})
 
-	_, err := reader.OwnedByTitleArtist(context.Background(), testUser())
+	_, err := reader.OwnedByTitleArtist(t.Context(), testUser())
 	if !errors.Is(err, cause) {
 		t.Fatalf("err = %v, want it to wrap %v", err, cause)
 	}
@@ -168,12 +166,12 @@ func TestOwnedByTitleArtist_SecondCallReturnsSecondMap(t *testing.T) {
 	lister := &fakeLister{tracks: []ports.OwnedTrack{{TrackID: "a", Title: "One", Artist: "X"}}}
 	reader := service.NewOwnershipReader(lister)
 
-	first, err := reader.OwnedByTitleArtist(context.Background(), testUser())
+	first, err := reader.OwnedByTitleArtist(t.Context(), testUser())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	lister.tracks = []ports.OwnedTrack{{TrackID: "b", Title: "Two", Artist: "Y"}}
-	second, err := reader.OwnedByTitleArtist(context.Background(), testUser())
+	second, err := reader.OwnedByTitleArtist(t.Context(), testUser())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

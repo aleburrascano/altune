@@ -3,11 +3,11 @@ package handler_test
 import (
 	"altune/go-api/internal/platform/monitoring/internal/adapters/handler"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -32,7 +32,7 @@ func serveObserveHealth(t *testing.T, probe func(context.Context) handler.Depend
 	r := chi.NewRouter()
 	observe(handler.Deps{Health: probe}).Register(r)
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+	r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil))
 	return rec
 }
 
@@ -51,12 +51,9 @@ func TestContract_HealthMatchesFixture(t *testing.T) {
 }
 
 func TestNewObserveHandler_RefusesAMissingClock(t *testing.T) {
-	defer func() {
-		if msg, _ := recover().(string); !strings.Contains(msg, "NewObserveHandler") {
-			t.Errorf("panic = %q, want a refusal naming NewObserveHandler", msg)
-		}
-	}()
-	handler.NewObserveHandler(handler.Deps{NewTicker: clock.NewTicker})
+	timingtest.ExpectPanicContaining(t, "NewObserveHandler", func() {
+		handler.NewObserveHandler(handler.Deps{NewTicker: clock.NewTicker})
+	})
 }
 
 func observe(d handler.Deps) *handler.Handler {
@@ -66,10 +63,7 @@ func observe(d handler.Deps) *handler.Handler {
 }
 
 func TestNewObserveHandler_RefusesAMissingTicker(t *testing.T) {
-	defer func() {
-		if msg, _ := recover().(string); !strings.Contains(msg, "nil ticker") {
-			t.Errorf("panic = %q, want a refusal naming the ticker", msg)
-		}
-	}()
-	handler.NewObserveHandler(handler.Deps{Now: clock.Now})
+	timingtest.ExpectPanicContaining(t, "nil ticker", func() {
+		handler.NewObserveHandler(handler.Deps{Now: clock.Now})
+	})
 }

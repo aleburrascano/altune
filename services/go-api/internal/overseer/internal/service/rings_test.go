@@ -73,7 +73,7 @@ func storedEvents(t *testing.T, path string) []domain.Signal {
 	t.Helper()
 	store := history.Open(t.Context(), path, clock.Now, clock.NewTicker, history.Settings{SchemaTimeout: time.Minute})
 	t.Cleanup(func() { _ = store.Close() })
-	signals, err := store.LoadSignals(context.Background(), "ringed", eventsRing, 1_000_000)
+	signals, err := store.LoadSignals(t.Context(), "ringed", eventsRing, 1_000_000)
 	if err != nil {
 		t.Fatalf("LoadSignals: %v", err)
 	}
@@ -169,14 +169,14 @@ func openSQLite(t *testing.T, path string) *sql.DB {
 
 func corruptSignalTimes(t *testing.T, path string) {
 	t.Helper()
-	if _, err := openSQLite(t, path).Exec("UPDATE signals SET at = 'not a time'"); err != nil {
+	if _, err := openSQLite(t, path).ExecContext(t.Context(), "UPDATE signals SET at = 'not a time'"); err != nil {
 		t.Fatalf("corrupt signals: %v", err)
 	}
 }
 
 func signalRows(t *testing.T, db *sql.DB) (rows, appended int) {
 	t.Helper()
-	err := db.QueryRow("SELECT COUNT(*), COALESCE(MAX(seq), 0) FROM signals WHERE bucket = 'ringed'").Scan(&rows, &appended)
+	err := db.QueryRowContext(t.Context(), "SELECT COUNT(*), COALESCE(MAX(seq), 0) FROM signals WHERE bucket = 'ringed'").Scan(&rows, &appended)
 	if err != nil {
 		t.Fatalf("read signals rows: %v", err)
 	}
@@ -212,7 +212,7 @@ func TestStoredRowsPerRingNeverExceedItsCapacityAcrossCycles(t *testing.T) {
 func TestAPanickingRingsHookDoesNotStopTheOtherBucketsRestoring(t *testing.T) {
 	path := historyPath(t)
 	seed := history.Open(t.Context(), path, clock.Now, clock.NewTicker, history.Settings{SchemaTimeout: time.Minute})
-	seed.AppendSignals(context.Background(), "ringed", eventsRing, 10, []domain.Signal{event(0, "a")})
+	seed.AppendSignals(t.Context(), "ringed", eventsRing, 10, []domain.Signal{event(0, "a")})
 	if err := seed.Close(); err != nil {
 		t.Fatalf("close seeded history: %v", err)
 	}

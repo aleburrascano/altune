@@ -25,7 +25,7 @@ func TestCanary_UsesATempCopyOfTheCookieJarAndCleansItUp(t *testing.T) {
 	jar := cookieJar(t, "cookies.txt", liveJarContents)
 	capture := captureCookieJar(t, "echo '212'")
 
-	if err := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Canary(context.Background(), ytdlp.YouTubeCanary); err != nil {
+	if err := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Canary(t.Context(), ytdlp.YouTubeCanary); err != nil {
 		t.Fatalf("Canary() = %v, want nil", err)
 	}
 
@@ -36,7 +36,7 @@ func TestCanary_CarriesTheSameAuthFlagsAsSearchAndDownload(t *testing.T) {
 	calls := captureCookieJar(t, "echo '212'").calls
 	s := ytdlp.MustNewYtDlpAudioSearcher("", cookieJar(t, "cookies.txt", "jar"), "deno", clock.Now, clock.Sleep, ytdlp.SearcherSettings{RemoteComponents: "ejs:github"})
 
-	if err := s.Canary(context.Background(), ytdlp.YouTubeCanary); err != nil {
+	if err := s.Canary(t.Context(), ytdlp.YouTubeCanary); err != nil {
 		t.Fatalf("Canary() = %v, want nil", err)
 	}
 
@@ -51,7 +51,7 @@ func TestCanary_CarriesTheSameAuthFlagsAsSearchAndDownload(t *testing.T) {
 func TestCanary_OkWhenYtDlpReportsADuration(t *testing.T) {
 	installYtDlp(t, "echo '212'")
 
-	if err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Canary(context.Background(), ytdlp.YouTubeCanary); err != nil {
+	if err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Canary(t.Context(), ytdlp.YouTubeCanary); err != nil {
 		t.Fatalf("Canary() = %v, want nil", err)
 	}
 }
@@ -59,7 +59,7 @@ func TestCanary_OkWhenYtDlpReportsADuration(t *testing.T) {
 func TestCanary_SoundCloudExactPreviewDurationIsDark(t *testing.T) {
 	installYtDlp(t, "echo '30'")
 
-	err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Canary(context.Background(), ytdlp.SoundCloudCanary)
+	err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Canary(t.Context(), ytdlp.SoundCloudCanary)
 	if err == nil {
 		t.Fatal("Canary() = nil, want an error for a Go+ preview duration")
 	}
@@ -71,7 +71,7 @@ func TestCanary_SoundCloudExactPreviewDurationIsDark(t *testing.T) {
 func TestCanary_ThirtySecondsFromYouTubeIsNotAPreview(t *testing.T) {
 	installYtDlp(t, "echo '30'")
 
-	if err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Canary(context.Background(), ytdlp.YouTubeCanary); err != nil {
+	if err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Canary(t.Context(), ytdlp.YouTubeCanary); err != nil {
 		t.Fatalf("Canary() = %v, want nil: a 30s YouTube video is not a SoundCloud preview", err)
 	}
 }
@@ -82,7 +82,7 @@ func TestCanary_ErrorIsTheTrimmedRedactedFirstStderrLine(t *testing.T) {
 		"exit 1")
 	s := ytdlp.MustNewYtDlpAudioSearcher("", cookieJar(t, "cookies.txt", "jar"), "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{})
 
-	err := s.Canary(context.Background(), ytdlp.YouTubeCanary)
+	err := s.Canary(t.Context(), ytdlp.YouTubeCanary)
 	if err == nil {
 		t.Fatal("Canary() = nil, want an error when yt-dlp exits non-zero")
 	}
@@ -99,7 +99,7 @@ func TestCanary_ErrorRedactsTheCookieJarPath(t *testing.T) {
 	jar := cookieJar(t, "very-secret-cookies.txt", "jar")
 	s := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{})
 
-	err := s.Canary(context.Background(), ytdlp.YouTubeCanary)
+	err := s.Canary(t.Context(), ytdlp.YouTubeCanary)
 	if err == nil {
 		t.Fatal("Canary() = nil, want an error when yt-dlp exits non-zero")
 	}
@@ -109,10 +109,10 @@ func TestCanary_ErrorRedactsTheCookieJarPath(t *testing.T) {
 }
 
 func TestCanary_UnreadableCookieJarErrorRedactsItsPath(t *testing.T) {
-	jar := filepath.Join("/srv", "private-jar", "cookies.txt")
+	jar := "/srv/private-jar/cookies.txt"
 	s := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{})
 
-	err := s.Canary(context.Background(), ytdlp.YouTubeCanary)
+	err := s.Canary(t.Context(), ytdlp.YouTubeCanary)
 	if err == nil {
 		t.Fatal("Canary() = nil, want an error when the cookie jar can't be read")
 	}
@@ -125,7 +125,7 @@ func TestCanary_TimesOutRatherThanHangingForever(t *testing.T) {
 	installYtDlp(t, "exec sleep 30")
 	s := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{CanaryTimeout: 100 * time.Millisecond})
 
-	err := s.Canary(context.Background(), ytdlp.YouTubeCanary)
+	err := s.Canary(t.Context(), ytdlp.YouTubeCanary)
 
 	if err == nil || err.Error() != "timed out after 100ms" {
 		t.Fatalf("Canary() = %v, want a timed-out error naming the timeout for a probe that ran past it", err)
@@ -141,7 +141,7 @@ func downloadFormat(t *testing.T) string {
 	t.Helper()
 	outDir := t.TempDir()
 	calls := installYtDlp(t, stubDownload(outDir))
-	if _, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(context.Background(), youTubeWatchURL, outDir); err != nil {
+	if _, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(t.Context(), youTubeWatchURL, outDir); err != nil {
 		t.Fatalf("Download() = %v, want nil", err)
 	}
 	return formatAsked(t, calls)
@@ -150,7 +150,7 @@ func downloadFormat(t *testing.T) string {
 func canaryFormat(t *testing.T, source ytdlp.CanarySource) string {
 	t.Helper()
 	calls := installYtDlp(t, "echo '212'")
-	if err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Canary(context.Background(), source); err != nil {
+	if err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Canary(t.Context(), source); err != nil {
 		t.Fatalf("Canary(%s) = %v, want nil", source.Name, err)
 	}
 	return formatAsked(t, calls)
@@ -180,7 +180,7 @@ func videoOnlyYtDlp(t *testing.T) {
 func TestCanary_YTMusicIsDarkWhenOnlyVideoFormatsAreOffered(t *testing.T) {
 	videoOnlyYtDlp(t)
 
-	if err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Canary(context.Background(), ytdlp.YTMusicCanary); err == nil {
+	if err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Canary(t.Context(), ytdlp.YTMusicCanary); err == nil {
 		t.Fatal("Canary(ytmusic) = nil, want dark when no audio-only format is offered")
 	}
 }
@@ -188,7 +188,7 @@ func TestCanary_YTMusicIsDarkWhenOnlyVideoFormatsAreOffered(t *testing.T) {
 func TestCanary_YouTubeStaysOkOnVideoFormatsBecauseDownloadsStillWork(t *testing.T) {
 	videoOnlyYtDlp(t)
 
-	if err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Canary(context.Background(), ytdlp.YouTubeCanary); err != nil {
+	if err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Canary(t.Context(), ytdlp.YouTubeCanary); err != nil {
 		t.Fatalf("Canary(youtube) = %v, want nil", err)
 	}
 }
@@ -208,7 +208,7 @@ func TestCanary_SoundCloudPreviewUsesTheInspectionSlack(t *testing.T) {
 		t.Run(tc.reported, func(t *testing.T) {
 			installYtDlp(t, "echo '"+tc.reported+"'")
 
-			err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Canary(context.Background(), ytdlp.SoundCloudCanary)
+			err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Canary(t.Context(), ytdlp.SoundCloudCanary)
 
 			if tc.wantDark && (err == nil || err.Error() != "preview only") {
 				t.Fatalf("Canary() = %v, want preview only for %s s", err, tc.reported)
@@ -248,7 +248,7 @@ func TestCanary_ANonPositiveTimeoutKeepsTheDefault(t *testing.T) {
 	installYtDlp(t, "echo '212'")
 	s := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{CanaryTimeout: 0})
 
-	if err := s.Canary(context.Background(), ytdlp.YouTubeCanary); err != nil {
+	if err := s.Canary(t.Context(), ytdlp.YouTubeCanary); err != nil {
 		t.Fatalf("Canary() = %v, want nil: a zero timeout must leave the default in place", err)
 	}
 }

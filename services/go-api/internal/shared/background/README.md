@@ -7,4 +7,4 @@ Infrastructure: `background` owns how background jobs run on a schedule under le
 ## Must not
 
 - Launch work that must not be lost through `Tracker.LaunchWithin`: at the cap or while draining it is dropped, so it is for telemetry and caches only.
-- Call `recover()`, `sync.WaitGroup` or `context.WithoutCancel` outside this package and `parallel` (tests excepted): `forbidigo` fails the build.
+- Call `recover()`, `sync.WaitGroup` or `context.WithoutCancel` outside this package and `parallel`, tests included: a test uses `timingtest.ExpectPanic`, `timingtest.NewGroup` and `timingtest.CleanupContext`, and `forbidigo` fails the build.

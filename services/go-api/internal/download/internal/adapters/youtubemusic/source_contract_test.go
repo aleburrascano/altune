@@ -45,7 +45,7 @@ func pinnedTo(title, videoID string) domain.FindRequest {
 
 func TestFind_TheCandidateCarriesWhatThePinnedVideoIs(t *testing.T) {
 	src := youtubemusic.NewSource(&recordingFetcher{}, observedFixture(t, "88oFlVnMEsc"))
-	got, err := src.Find(context.Background(), pinnedTo("remember them days", "88oFlVnMEsc"))
+	got, err := src.Find(t.Context(), pinnedTo("remember them days", "88oFlVnMEsc"))
 	if err != nil || len(got) != 1 {
 		t.Fatalf("Find = %+v, %v", got, err)
 	}
@@ -56,7 +56,7 @@ func TestFind_TheCandidateCarriesWhatThePinnedVideoIs(t *testing.T) {
 
 func TestFind_AFailedLookupIsAnUnresolvedUpload(t *testing.T) {
 	src := youtubemusic.NewSource(&recordingFetcher{}, stubLookup{err: errors.New("ytm down")})
-	got, err := src.Find(context.Background(), pinnedTo("remember them days", "88oFlVnMEsc"))
+	got, err := src.Find(t.Context(), pinnedTo("remember them days", "88oFlVnMEsc"))
 	if err != nil || len(got) != 1 {
 		t.Fatalf("Find = %+v, %v", got, err)
 	}
@@ -67,7 +67,7 @@ func TestFind_AFailedLookupIsAnUnresolvedUpload(t *testing.T) {
 
 func TestFind_AFailedLookupLeavesTheFactsUnknown(t *testing.T) {
 	src := youtubemusic.NewSource(&recordingFetcher{}, stubLookup{err: errors.New("ytm down")})
-	got, err := src.Find(context.Background(), pinnedTo("remember them days", "88oFlVnMEsc"))
+	got, err := src.Find(t.Context(), pinnedTo("remember them days", "88oFlVnMEsc"))
 	if err != nil || len(got) != 1 || got[0].Title != "" || got[0].Duration.Known() {
 		t.Fatalf("Find = %+v, %v", got, err)
 	}
@@ -109,7 +109,7 @@ func TestFind_ResolvesFromTheIdentityVideoID(t *testing.T) {
 		},
 	}
 
-	got, err := src.Find(context.Background(), req)
+	got, err := src.Find(t.Context(), req)
 	if err != nil {
 		t.Fatalf("Find: %v", err)
 	}
@@ -141,7 +141,7 @@ func TestFind_RejectsAVideoIDThatIsNotAWatchID(t *testing.T) {
 	for _, videoID := range hostile {
 		t.Run(videoID, func(t *testing.T) {
 			src := youtubemusic.NewSource(&recordingFetcher{}, stubLookup{})
-			got, err := src.Find(context.Background(), domain.FindRequest{
+			got, err := src.Find(t.Context(), domain.FindRequest{
 				Title: "Song",
 				Identity: domain.ResolvedRecording{
 					Sources: []domain.ProviderRef{{Provider: "youtube", ExternalID: domain.ExternalID(videoID)}},
@@ -160,7 +160,7 @@ func TestFind_RejectsAVideoIDThatIsNotAWatchID(t *testing.T) {
 func TestFind_NoIdentityMeansNoCandidates(t *testing.T) {
 	src := youtubemusic.NewSource(&recordingFetcher{}, stubLookup{})
 
-	got, err := src.Find(context.Background(), domain.FindRequest{Title: "T", Artist: "A"})
+	got, err := src.Find(t.Context(), domain.FindRequest{Title: "T", Artist: "A"})
 	if err != nil {
 		t.Fatalf("an unresolvable track is not an error, got %v", err)
 	}
@@ -179,7 +179,7 @@ func TestFind_IgnoresNonYouTubeSources(t *testing.T) {
 		},
 	}
 
-	got, _ := src.Find(context.Background(), req)
+	got, _ := src.Find(t.Context(), req)
 	if len(got) != 0 {
 		t.Errorf("a deezer id is not downloadable here; want no candidates, got %d", len(got))
 	}
@@ -189,7 +189,7 @@ func TestFetch_DelegatesToTheDownloader(t *testing.T) {
 	fetcher := &recordingFetcher{}
 	src := youtubemusic.NewSource(fetcher, stubLookup{})
 
-	fetched, err := src.Fetch(context.Background(),
+	fetched, err := src.Fetch(t.Context(),
 		downloadtest.Candidate("https://music.youtube.com/watch?v=xyz"), "/tmp/out")
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
@@ -214,7 +214,7 @@ func TestFind_TheCatalogLinkIsThePinnedVideo(t *testing.T) {
 		CatalogSources: []domain.CatalogSource{{Provider: "youtube", ExternalID: "dQw4w9WgXcQ"}},
 	}
 
-	got, err := youtubemusic.NewSource(&recordingFetcher{}, stubLookup{}).Find(context.Background(), req)
+	got, err := youtubemusic.NewSource(&recordingFetcher{}, stubLookup{}).Find(t.Context(), req)
 	if err != nil || len(got) != 1 {
 		t.Fatalf("Find = %v, %v", got, err)
 	}
@@ -229,7 +229,7 @@ func resolverVideoOnly(videoID string) domain.ResolvedRecording {
 
 func findURLs(t *testing.T, req domain.FindRequest) []string {
 	t.Helper()
-	got, err := youtubemusic.NewSource(&recordingFetcher{}, stubLookup{}).Find(context.Background(), req)
+	got, err := youtubemusic.NewSource(&recordingFetcher{}, stubLookup{}).Find(t.Context(), req)
 	if err != nil {
 		t.Fatalf("Find: %v", err)
 	}
@@ -301,7 +301,7 @@ func TestFind_TheCatalogPinCarriesWhatThatVideoIs(t *testing.T) {
 		CatalogSources: []domain.CatalogSource{{Provider: "youtube", ExternalID: "88oFlVnMEsc"}},
 	}
 
-	got, err := src.Find(context.Background(), req)
+	got, err := src.Find(t.Context(), req)
 	if err != nil || len(got) != 1 {
 		t.Fatalf("Find = %+v, %v", got, err)
 	}
@@ -334,7 +334,7 @@ func TestFind_TheObservedTypeIsTheKind(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := youtubemusic.NewSource(&recordingFetcher{}, tt.lookup).Find(context.Background(), tt.req)
+			got, err := youtubemusic.NewSource(&recordingFetcher{}, tt.lookup).Find(t.Context(), tt.req)
 			if err != nil || len(got) != 1 {
 				t.Fatalf("Find = %+v, %v", got, err)
 			}

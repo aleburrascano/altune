@@ -8,7 +8,7 @@ import (
 
 func TestRepeatMode_RoundTrip(t *testing.T) {
 	for _, rm := range []domain.RepeatMode{domain.RepeatOff, domain.RepeatAll, domain.RepeatOne} {
-		saved, err := saveQueue(service.SaveQueueStateInput{RepeatMode: rm.String()})
+		saved, err := saveQueue(t, service.SaveQueueStateInput{RepeatMode: rm.String()})
 		if err != nil {
 			t.Fatalf("save with repeat mode %q: %v", rm.String(), err)
 		}
@@ -19,7 +19,7 @@ func TestRepeatMode_RoundTrip(t *testing.T) {
 }
 
 func TestRepeatMode_EmptyMeansOff(t *testing.T) {
-	saved, err := saveQueue(service.SaveQueueStateInput{})
+	saved, err := saveQueue(t, service.SaveQueueStateInput{})
 	if err != nil {
 		t.Fatalf("save without a repeat mode: %v", err)
 	}

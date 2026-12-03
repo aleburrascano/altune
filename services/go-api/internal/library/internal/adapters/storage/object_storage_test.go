@@ -55,7 +55,7 @@ func presignedExpiry(t *testing.T, raw string) time.Duration {
 }
 
 func TestObjectStorageAudioStore_PresignGet_TTLCeiling(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	store := newOfflineObjectStore(t)
 
 	tests := []struct {
@@ -89,7 +89,7 @@ func TestNewObjectStorageAudioStore_BindsConfigFieldsByName(t *testing.T) {
 		OCIS3Bucket:    "test-bucket",
 		OCIS3Region:    "eu-test-1",
 	})
-	raw, err := store.PresignGet(context.Background(), "a/b.opus", time.Minute)
+	raw, err := store.PresignGet(t.Context(), "a/b.opus", time.Minute)
 	if err != nil {
 		t.Fatalf("presign: %v", err)
 	}
@@ -112,7 +112,7 @@ func TestNewObjectStorageAudioStore_BindsConfigFieldsByName(t *testing.T) {
 func TestObjectStorageAudioStore_PresignGet_RejectsNonPositiveTTL(t *testing.T) {
 	store := newOfflineObjectStore(t)
 	for _, ttl := range []time.Duration{0, -time.Minute} {
-		if u, err := store.PresignGet(context.Background(), "user/a/b/c.opus", ttl); err == nil {
+		if u, err := store.PresignGet(t.Context(), "user/a/b/c.opus", ttl); err == nil {
 			t.Errorf("ttl %s: expected error, got url %q", ttl, u)
 		}
 	}
@@ -140,7 +140,7 @@ func TestObjectStorageAudioStore_Delete_RemovesTheObjectFromTheBucket(t *testing
 
 	err := store.(interface {
 		Delete(context.Context, string) error
-	}).Delete(context.Background(), "user/a/b/c.opus")
+	}).Delete(t.Context(), "user/a/b/c.opus")
 
 	if err != nil || gotMethod != http.MethodDelete || gotPath != "/bucket/user/a/b/c.opus" {
 		t.Fatalf("Delete = %v via %s %s, want nil via DELETE /bucket/user/a/b/c.opus", err, gotMethod, gotPath)
@@ -155,7 +155,7 @@ func TestObjectStorageAudioStore_Delete_NamesTheObjectWhenTheBucketRefuses(t *te
 
 	err := store.(interface {
 		Delete(context.Context, string) error
-	}).Delete(context.Background(), "user/a/b/c.opus")
+	}).Delete(t.Context(), "user/a/b/c.opus")
 
 	if err == nil || !strings.Contains(err.Error(), "user/a/b/c.opus") || errors.Unwrap(err) == nil {
 		t.Fatalf("Delete = %v, want an error naming user/a/b/c.opus and wrapping the cause", err)

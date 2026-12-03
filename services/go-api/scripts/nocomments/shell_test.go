@@ -93,13 +93,13 @@ func TestShellCommentsFixtureKeepsCodeAndDirectives(t *testing.T) {
 }
 
 func TestShellCommentsRepoWideTrackedScripts(t *testing.T) {
-	rootOut, err := exec.Command("git", "rev-parse", "--show-toplevel").Output()
+	rootOut, err := exec.CommandContext(t.Context(), "git", "rev-parse", "--show-toplevel").Output()
 	if err != nil {
 		t.Skip("git rev-parse --show-toplevel unavailable")
 	}
 	root := strings.TrimSpace(string(rootOut))
 
-	lsOut, err := exec.Command("git", "-C", root, "ls-files").Output()
+	lsOut, err := exec.CommandContext(t.Context(), "git", "-C", root, "ls-files").Output()
 	if err != nil {
 		t.Fatalf("git ls-files: %v", err)
 	}
@@ -249,7 +249,7 @@ func shellFileHead(t *testing.T, path string) []byte {
 	if err != nil {
 		return nil
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	buf := make([]byte, 512)
 	n, _ := f.Read(buf)
 	return buf[:n]

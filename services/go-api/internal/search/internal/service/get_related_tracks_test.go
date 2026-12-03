@@ -6,7 +6,6 @@ import (
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/clock"
-	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -89,7 +88,7 @@ func TestGetRelatedTracksService_Execute(t *testing.T) {
 				"soundcloud": tt.fake,
 			})
 
-			resp, err := svc.Execute(context.Background(), tt.provider, "123", tt.limit)
+			resp, err := svc.Execute(t.Context(), tt.provider, "123", tt.limit)
 			if err != nil {
 				t.Fatalf("Execute error: %v", err)
 			}

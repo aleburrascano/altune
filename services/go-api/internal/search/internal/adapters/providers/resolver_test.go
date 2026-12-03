@@ -5,11 +5,11 @@ import (
 	"altune/go-api/internal/search/internal/adapters/providers"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"net/http"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -27,7 +27,7 @@ func TestCachedResolver_waiterHonoursOwnDeadline(t *testing.T) {
 			}
 		}, providers.NonEmpty, clock.Now)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
 	start := clock.Now()
 	_, err := r.Get(ctx)
@@ -40,7 +40,7 @@ func TestCachedResolver_waiterHonoursOwnDeadline(t *testing.T) {
 
 	done := make(chan string, 1)
 	go func() {
-		v, _ := r.Get(context.Background())
+		v, _ := r.Get(t.Context())
 		done <- v
 	}()
 	close(release)
@@ -49,7 +49,7 @@ func TestCachedResolver_waiterHonoursOwnDeadline(t *testing.T) {
 		if v != "tok" {
 			t.Fatalf("second waiter got %q, want tok", v)
 		}
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("second waiter never received the value")
 	}
 }
@@ -66,7 +66,7 @@ func newRetryTestResolver() *providers.CachedResolver[string] {
 
 func TestWithAuthRetry_authFailureAfterRefreshIsPersistent(t *testing.T) {
 	r := newRetryTestResolver()
-	_, err := providers.WithAuthRetry(context.Background(), r, func(context.Context, string) (int, int, error) {
+	_, err := providers.WithAuthRetry(t.Context(), r, func(context.Context, string) (int, int, error) {
 		return 0, http.StatusUnauthorized, outbound.StatusError{Status: http.StatusUnauthorized}
 	})
 	var marker persistentAuthMarker
@@ -78,7 +78,7 @@ func TestWithAuthRetry_authFailureAfterRefreshIsPersistent(t *testing.T) {
 func TestWithAuthRetry_refreshThatFixesItIsNotAFailure(t *testing.T) {
 	r := newRetryTestResolver()
 	var calls int
-	got, err := providers.WithAuthRetry(context.Background(), r, func(context.Context, string) (int, int, error) {
+	got, err := providers.WithAuthRetry(t.Context(), r, func(context.Context, string) (int, int, error) {
 		calls++
 		if calls == 1 {
 			return 0, http.StatusUnauthorized, outbound.StatusError{Status: http.StatusUnauthorized}
@@ -93,7 +93,7 @@ func TestWithAuthRetry_refreshThatFixesItIsNotAFailure(t *testing.T) {
 func TestWithAuthRetry_nonAuthFailureOnRetryIsNotPersistentAuth(t *testing.T) {
 	r := newRetryTestResolver()
 	var calls int
-	_, err := providers.WithAuthRetry(context.Background(), r, func(context.Context, string) (int, int, error) {
+	_, err := providers.WithAuthRetry(t.Context(), r, func(context.Context, string) (int, int, error) {
 		calls++
 		if calls == 1 {
 			return 0, http.StatusForbidden, outbound.StatusError{Status: http.StatusForbidden}
@@ -108,36 +108,34 @@ func TestWithAuthRetry_nonAuthFailureOnRetryIsNotPersistentAuth(t *testing.T) {
 
 func TestCachedResolver_staleInvalidateKeepsTheFreshValue(t *testing.T) {
 	r := newRetryTestResolver()
-	fresh, err := r.Get(context.Background())
+	fresh, err := r.Get(t.Context())
 	if err != nil || fresh != "c" {
 		t.Fatalf("first get = %q, %v; want c, nil", fresh, err)
 	}
 	r.Invalidate("stale")
-	if got, err := r.Get(context.Background()); err != nil || got != fresh {
+	if got, err := r.Get(t.Context()); err != nil || got != fresh {
 		t.Fatalf("after a stale invalidate got %q, %v; want the cached %q", got, err, fresh)
 	}
 	r.Invalidate(fresh)
-	if got, err := r.Get(context.Background()); err != nil || got != "cc" {
+	if got, err := r.Get(t.Context()); err != nil || got != "cc" {
 		t.Fatalf("after invalidating the cached value got %q, %v; want a newly resolved cc", got, err)
 	}
 }
 
 func TestCachedResolver_concurrentStaleInvalidatesKeepTheFreshValue(t *testing.T) {
 	r := newRetryTestResolver()
-	fresh, err := r.Get(context.Background())
+	fresh, err := r.Get(t.Context())
 	if err != nil {
 		t.Fatalf("first get: %v", err)
 	}
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	for range 16 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(t.Context(), func() {
 			r.Invalidate("stale")
-		}()
+		})
 	}
 	wg.Wait()
-	if got, err := r.Get(context.Background()); err != nil || got != fresh {
+	if got, err := r.Get(t.Context()); err != nil || got != fresh {
 		t.Fatalf("after concurrent stale invalidates got %q, %v; want the cached %q without a new resolve", got, err, fresh)
 	}
 }
@@ -172,11 +170,7 @@ func TestCachedResolver_RefreshesOnceTheExpiryPassesOnTheInjectedClock(t *testin
 }
 
 func TestNewCachedResolver_PanicsOnANilClock(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Fatal("NewCachedResolver without a clock did not panic")
-		}
-	}()
-
-	providers.NewCachedResolver("k", time.Second, func(context.Context) (string, time.Time, error) { return "", time.Time{}, nil }, providers.NonEmpty, nil)
+	timingtest.ExpectPanic(t, "NewCachedResolver without a clock did not panic", func() {
+		providers.NewCachedResolver("k", time.Second, func(context.Context) (string, time.Time, error) { return "", time.Time{}, nil }, providers.NonEmpty, nil)
+	})
 }

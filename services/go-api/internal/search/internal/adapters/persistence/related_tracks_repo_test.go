@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"testing"
 
@@ -20,7 +21,7 @@ func seedTrackRow(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId 
 
 func seedTrackRowWithAlbumArtist(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId uuid.UUID, title, artist, album string, albumArtist *string) {
 	t.Helper()
-	id := uuid.New()
+	id := ids.Real()
 	_, err := pool.Exec(ctx,
 		`INSERT INTO tracks (id, user_id, title, artist, album, album_artist, added_at, acquisition_status, dedup_key)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', $8)`,
@@ -30,7 +31,7 @@ func seedTrackRowWithAlbumArtist(ctx context.Context, t *testing.T, pool *pgxpoo
 		t.Fatalf("seed track: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.WithoutCancel(ctx), `DELETE FROM tracks WHERE id = $1`, id)
+		_, _ = pool.Exec(timingtest.CleanupContextOf(ctx, t), `DELETE FROM tracks WHERE id = $1`, id)
 	})
 }
 
@@ -45,12 +46,12 @@ func matchTitles(ms []ports.RelatedTrackMatch) map[string]bool {
 func TestPostgresRelationshipQuerier_FindRelated(t *testing.T) {
 	pool := dbtest.Pool(t)
 	q := persistence.NewPostgresRelationshipQuerier(pool)
-	ctx := context.Background()
+	ctx := t.Context()
 
-	userA := uuid.New()
-	userB := uuid.New()
+	userA := ids.Real()
+	userB := ids.Real()
 	callerA := ids.NewUserId(userA)
-	suffix := uuid.New().String()[:8]
+	suffix := ids.Real().String()[:8]
 	album := "Relink Album " + suffix
 	artist := "Relink Artist " + suffix
 
@@ -92,10 +93,10 @@ func TestPostgresRelationshipQuerier_FindRelated(t *testing.T) {
 func TestPostgresRelationshipQuerier_FindRelatedByAlbumArtist(t *testing.T) {
 	pool := dbtest.Pool(t)
 	q := persistence.NewPostgresRelationshipQuerier(pool)
-	ctx := context.Background()
-	user := uuid.New()
+	ctx := t.Context()
+	user := ids.Real()
 	caller := ids.NewUserId(user)
-	album := "Greatest Hits " + uuid.New().String()[:8]
+	album := "Greatest Hits " + ids.Real().String()[:8]
 
 	seedTrackRow(t.Context(), t, pool, user, "Bohemian Rhapsody", "Queen", album)
 	seedTrackRow(t.Context(), t, pool, user, "Dancing Queen", "ABBA", album)
@@ -113,10 +114,10 @@ func TestPostgresRelationshipQuerier_FindRelatedByAlbumArtist(t *testing.T) {
 func TestPostgresRelationshipQuerier_FindRelatedByAlbumArtist_CreditsTheAlbumArtistAndAnUnnamedArtistMatchesAll(t *testing.T) {
 	pool := dbtest.Pool(t)
 	q := persistence.NewPostgresRelationshipQuerier(pool)
-	ctx := context.Background()
-	user := uuid.New()
+	ctx := t.Context()
+	user := ids.Real()
 	caller := ids.NewUserId(user)
-	album := "Mixed Album " + uuid.New().String()[:8]
+	album := "Mixed Album " + ids.Real().String()[:8]
 	queen := "queen"
 
 	seedTrackRow(t.Context(), t, pool, user, "Queen Song", "Queen", album)

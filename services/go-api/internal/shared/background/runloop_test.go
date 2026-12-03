@@ -2,8 +2,8 @@ package background_test
 
 import (
 	"altune/go-api/internal/shared/background"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -44,11 +44,11 @@ func TestBackground_SecondSpawnStartsNoSecondLoop(t *testing.T) {
 	var b background.Background
 	var starts atomic.Int64
 	exited := make(chan struct{}, 2)
-	ctx, cancel := context.WithTimeout(context.Background(), shutdownBudget)
+	ctx, cancel := context.WithTimeout(t.Context(), shutdownBudget)
 	defer cancel()
 
-	b.Spawn(context.Background(), countingLoop(&starts, exited))
-	b.Spawn(context.Background(), countingLoop(&starts, exited))
+	b.Spawn(t.Context(), countingLoop(&starts, exited))
+	b.Spawn(t.Context(), countingLoop(&starts, exited))
 	b.Shutdown(ctx)
 
 	if got := starts.Load(); got != 1 {
@@ -56,7 +56,7 @@ func TestBackground_SecondSpawnStartsNoSecondLoop(t *testing.T) {
 	}
 	select {
 	case <-exited:
-	case <-time.After(loopStartWindow):
+	case <-timingtest.After(loopStartWindow):
 		t.Fatal("Shutdown returned with a loop still running")
 	}
 }
@@ -66,11 +66,11 @@ func TestBackground_ShutdownBeforeSpawnKeepsTheLoopFromRunning(t *testing.T) {
 		var b background.Background
 		var starts atomic.Int64
 		exited := make(chan struct{}, 1)
-		ctx, cancel := context.WithTimeout(context.Background(), shutdownBudget)
+		ctx, cancel := context.WithTimeout(t.Context(), shutdownBudget)
 		defer cancel()
 
 		b.Shutdown(ctx)
-		b.Spawn(context.Background(), countingLoop(&starts, exited))
+		b.Spawn(t.Context(), countingLoop(&starts, exited))
 
 		synctest.Wait()
 		if got := starts.Load(); got != 0 {
@@ -82,23 +82,22 @@ func TestBackground_ShutdownBeforeSpawnKeepsTheLoopFromRunning(t *testing.T) {
 func TestBackground_ConcurrentSpawnAndShutdownLeavesNoLoopRunning(t *testing.T) {
 	var b background.Background
 	var running atomic.Int64
-	ctx, cancel := context.WithTimeout(context.Background(), shutdownBudget)
+	ctx, cancel := context.WithTimeout(t.Context(), shutdownBudget)
 	defer cancel()
 
-	var both sync.WaitGroup
-	both.Add(2)
-	go func() {
-		defer both.Done()
-		b.Spawn(context.Background(), func(loopCtx context.Context) {
+	both := timingtest.NewGroup(t)
+	both.Go(t.Context(), func() {
+		b.Spawn(t.Context(), func(loopCtx context.Context) {
 			running.Add(1)
 			<-loopCtx.Done()
 			running.Add(-1)
 		})
-	}()
-	go func() {
-		defer both.Done()
+	})
+
+	both.Go(t.Context(), func() {
 		b.Shutdown(ctx)
-	}()
+	})
+
 	both.Wait()
 
 	if got := running.Load(); got != 0 {

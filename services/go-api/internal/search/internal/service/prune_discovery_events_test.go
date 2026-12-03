@@ -45,7 +45,7 @@ func (r *timeRecordingPruner) PruneEvents(_ context.Context, now time.Time) (int
 func TestPruneDiscoveryEvents_BothPrunesAreGivenTheClocksInstantInUTC(t *testing.T) {
 	pruner := &timeRecordingPruner{}
 
-	if err := service.PruneDiscoveryEvents(pruner, atTestNow)(context.Background()); err != nil {
+	if err := service.PruneDiscoveryEvents(pruner, atTestNow)(t.Context()); err != nil {
 		t.Fatalf("run error = %v, want nil", err)
 	}
 
@@ -95,7 +95,7 @@ func TestPruneDiscoveryEvents_LogsTheOldTextOnEachFailurePath(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var err error
-			logged := logsOf(t, func() { err = service.PruneDiscoveryEvents(tc.pruner, atTestNow)(context.Background()) })
+			logged := logsOf(t, func() { err = service.PruneDiscoveryEvents(tc.pruner, atTestNow)(t.Context()) })
 
 			if !errors.Is(err, boom) {
 				t.Errorf("run error = %v, want the prune's failure so the job counts it", err)
@@ -135,7 +135,7 @@ func TestPruneDiscoveryEvents_LogsBothCountsOnlyWhenRowsWereRemoved(t *testing.T
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var err error
-			logged := logsOf(t, func() { err = service.PruneDiscoveryEvents(tc.pruner, atTestNow)(context.Background()) })
+			logged := logsOf(t, func() { err = service.PruneDiscoveryEvents(tc.pruner, atTestNow)(t.Context()) })
 
 			if err != nil {
 				t.Fatalf("run error = %v, want nil", err)

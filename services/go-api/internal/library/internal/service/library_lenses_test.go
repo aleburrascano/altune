@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"strings"
@@ -20,12 +21,12 @@ func TestLibraryLensService_RejectsNegativeOffset(t *testing.T) {
 		call func() error
 	}{
 		{"albums", func() error {
-			_, err := svc.Albums(context.Background(), librarytest.UserId(), query)
-			return err
+			_, err := svc.Albums(t.Context(), librarytest.UserId(), query)
+			return errtest.Surface(err)
 		}},
 		{"artists", func() error {
-			_, err := svc.Artists(context.Background(), librarytest.UserId(), query)
-			return err
+			_, err := svc.Artists(t.Context(), librarytest.UserId(), query)
+			return errtest.Surface(err)
 		}},
 	}
 
@@ -47,7 +48,7 @@ func TestLibraryLensService_RejectsNegativeOffset(t *testing.T) {
 func TestLibraryLensService_ArtistsRejectYearSort(t *testing.T) {
 	svc := service.NewLibraryLensService(memory.NewTrackRepo())
 
-	_, err := svc.Artists(context.Background(), librarytest.UserId(), domain.LibraryQuery{Sort: domain.SortYear})
+	_, err := svc.Artists(t.Context(), librarytest.UserId(), domain.LibraryQuery{Sort: domain.SortYear})
 
 	if err == nil {
 		t.Fatal("expected a validation error for sort=year on artists")
@@ -58,7 +59,7 @@ func TestLibraryLensService_ArtistsRejectYearSort(t *testing.T) {
 func TestLibraryLensService_ArtistsReportYearSortBeforeOffset(t *testing.T) {
 	svc := service.NewLibraryLensService(memory.NewTrackRepo())
 
-	_, err := svc.Artists(context.Background(), librarytest.UserId(), domain.LibraryQuery{Sort: domain.SortYear, Offset: -1})
+	_, err := svc.Artists(t.Context(), librarytest.UserId(), domain.LibraryQuery{Sort: domain.SortYear, Offset: -1})
 
 	if err == nil {
 		t.Fatal("expected a validation error")
@@ -69,7 +70,7 @@ func TestLibraryLensService_ArtistsReportYearSortBeforeOffset(t *testing.T) {
 }
 
 func TestLibraryLensService_GroupsOwnedTracks(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	repo := memory.NewTrackRepo()
 	librarytest.SeedTrack(t, repo, userId, "One", "Metallica", "And Justice for All")
@@ -96,7 +97,7 @@ func TestLibraryLensService_GroupsOwnedTracks(t *testing.T) {
 }
 
 func TestLibraryLensService_ClampsLimit(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 
 	cases := []struct {
@@ -132,5 +133,6 @@ func TestLibraryLensService_ClampsLimit(t *testing.T) {
 }
 
 func svcAlbums(ctx context.Context, repo *memory.TrackRepo, userId ids.UserId) ([]domain.AlbumGroup, error) {
-	return service.NewLibraryLensService(repo).Albums(ctx, userId, domain.LibraryQuery{})
+	albums, err := service.NewLibraryLensService(repo).Albums(ctx, userId, domain.LibraryQuery{})
+	return albums, errtest.Surface(err)
 }

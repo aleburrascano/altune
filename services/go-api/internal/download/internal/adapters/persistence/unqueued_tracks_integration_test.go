@@ -7,28 +7,29 @@ import (
 	"altune/go-api/internal/download/internal/service"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func insertTrackWithNoJobRow(t *testing.T, pool *pgxpool.Pool, userID ids.UserId, status string, age time.Duration) ids.TrackId {
 	t.Helper()
 	track := blindingLights(userID)
-	ctx := context.Background()
+	ctx := t.Context()
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status, acquisition_started_at)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, now() - make_interval(secs => $8))`,
-		track.ID.UUID(), track.UserId.UUID(), track.Title, track.Artist, track.Album, uuid.NewString(), status, age.Seconds()); err != nil {
+		track.ID.UUID(), track.UserId.UUID(), track.Title, track.Artist, track.Album, ids.Real().String(), status, age.Seconds()); err != nil {
 		t.Fatalf("insert track: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE id = $1`, track.ID.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE id = $1`, track.ID.UUID())
 	})
 	if _, err := pool.Exec(ctx, `DELETE FROM download_jobs WHERE track_id = $1`, track.ID.UUID()); err != nil {
 		t.Fatalf("remove the job row: %v", err)
@@ -55,7 +56,7 @@ func (u contractPgxUnqueued) AddFailedWithoutJob(t *testing.T, userID ids.UserId
 type enqueueingScheduler struct{ queue *persistence.PostgresJobQueue }
 
 func (s enqueueingScheduler) Schedule(ctx context.Context, _ ids.UserId, trackID ids.TrackId, _ string) error {
-	return s.queue.Enqueue(ctx, trackID, domain.JobKindAcquire, 0)
+	return errtest.Surface(s.queue.Enqueue(ctx, trackID, domain.JobKindAcquire, 0))
 }
 
 func TestRequeueUnqueuedTracks_ATrackWhoseAddWasKilledBeforeScheduleIsClaimableOnceTheGraceHasPassed(t *testing.T) {
@@ -64,8 +65,8 @@ func TestRequeueUnqueuedTracks_ATrackWhoseAddWasKilledBeforeScheduleIsClaimableO
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	queue := persistence.MustNewPostgresJobQueue(pool, tracksRequeuer{pool: pool})
 	requeue := service.RequeueUnqueuedTracks(persistence.NewPostgresUnqueuedTracks(pool), enqueueingScheduler{queue: queue}, clock.Now)
-	ctx := context.Background()
-	userID := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userID := ids.NewUserId(ids.Real())
 	killed := insertTrackWithNoJobRow(t, pool, userID, "pending", time.Hour)
 	justAdded := insertTrackWithNoJobRow(t, pool, userID, "pending", 0)
 

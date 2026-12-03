@@ -4,7 +4,6 @@ import (
 	"altune/go-api/internal/platform/monitoring/internal/domain"
 	"altune/go-api/internal/platform/monitoring/internal/service"
 	"altune/go-api/internal/shared/clock/clocktest"
-	"context"
 	"strings"
 	"testing"
 	"time"
@@ -46,14 +45,14 @@ func TestAPIErrorRatio_FiresWhenEnoughRecentAPIRequestsFailWith5xx(t *testing.T)
 	clk := clocktest.NewManual(testNow)
 	cond := apiErrorCondition(t, tr, clk)
 	tr.serve("/v1/tracks/{id}", 0, 0)
-	if cond.Eval(context.Background()) != nil {
+	if cond.Eval(t.Context()) != nil {
 		t.Fatal("fired with no traffic")
 	}
 
 	clk.Advance(30 * time.Second)
 	tr.serve("/v1/tracks/{id}", 80, 2)
 	tr.serve("/v1/discovery/search", 10, 8)
-	alert := cond.Eval(context.Background())
+	alert := cond.Eval(t.Context())
 
 	if alert == nil || alert.Severity != domain.SeverityWatch {
 		t.Fatalf("alert = %+v, want a paging (signal) alert", alert)
@@ -67,25 +66,25 @@ func TestAPIErrorRatio_StaysQuietBelowTheRatioOrTheMinimumTraffic(t *testing.T) 
 	tr := &traffic{}
 	clk := clocktest.NewManual(testNow)
 	cond := apiErrorCondition(t, tr, clk)
-	cond.Eval(context.Background())
+	cond.Eval(t.Context())
 
 	clk.Advance(30 * time.Second)
 	tr.serve("/v1/tracks/{id}", 95, 2)
-	if a := cond.Eval(context.Background()); a != nil {
+	if a := cond.Eval(t.Context()); a != nil {
 		t.Fatalf("fired at 2/97: %+v", a)
 	}
 
 	clk.Advance(30 * time.Second)
 	tr.serve("/v1/tracks/{id}", 0, 3)
-	if a := cond.Eval(context.Background()); a == nil {
+	if a := cond.Eval(t.Context()); a == nil {
 		t.Fatal("did not fire at 5/100 over the window")
 	}
 
 	quiet := &traffic{}
 	quietCond := apiErrorCondition(t, quiet, clocktest.NewManual(testNow))
-	quietCond.Eval(context.Background())
+	quietCond.Eval(t.Context())
 	quiet.serve("/v1/tracks/{id}", 0, 5)
-	if a := quietCond.Eval(context.Background()); a != nil {
+	if a := quietCond.Eval(t.Context()); a != nil {
 		t.Fatalf("fired on 5 requests, all failing, too few to page on: %+v", a)
 	}
 }
@@ -94,7 +93,7 @@ func TestAPIErrorRatio_IgnoresRoutesThatAreNotTheAPI(t *testing.T) {
 	tr := &traffic{}
 	clk := clocktest.NewManual(testNow)
 	cond := apiErrorCondition(t, tr, clk)
-	cond.Eval(context.Background())
+	cond.Eval(t.Context())
 
 	clk.Advance(30 * time.Second)
 	tr.serve("/health", 0, 100)
@@ -102,7 +101,7 @@ func TestAPIErrorRatio_IgnoresRoutesThatAreNotTheAPI(t *testing.T) {
 	tr.serve("unmatched", 0, 100)
 	tr.serve("/v1/tracks/{id}", 100, 0)
 
-	if a := cond.Eval(context.Background()); a != nil {
+	if a := cond.Eval(t.Context()); a != nil {
 		t.Fatalf("fired on failures outside /v1/: %+v", a)
 	}
 }
@@ -111,20 +110,20 @@ func TestAPIErrorRatio_RecoversWhenTheFailuresAgeOutOfTheWindow(t *testing.T) {
 	tr := &traffic{}
 	clk := clocktest.NewManual(testNow)
 	cond := apiErrorCondition(t, tr, clk)
-	cond.Eval(context.Background())
+	cond.Eval(t.Context())
 	clk.Advance(30 * time.Second)
 	tr.serve("/v1/tracks/{id}", 50, 50)
-	if cond.Eval(context.Background()) == nil {
+	if cond.Eval(t.Context()) == nil {
 		t.Fatal("did not fire during the burst")
 	}
 
 	for range 12 {
 		clk.Advance(time.Minute)
 		tr.serve("/v1/tracks/{id}", 100, 0)
-		cond.Eval(context.Background())
+		cond.Eval(t.Context())
 	}
 
-	if a := cond.Eval(context.Background()); a != nil {
+	if a := cond.Eval(t.Context()); a != nil {
 		t.Fatalf("still firing %v after the burst left the window: %+v", 12*time.Minute, a)
 	}
 }

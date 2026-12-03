@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"altune/go-api/internal/app"
+	"altune/go-api/internal/platform/outbound"
 	"altune/go-api/internal/search"
 	"altune/go-api/internal/shared/config"
 	"altune/go-api/internal/shared/telemetry"
@@ -13,7 +14,7 @@ import (
 )
 
 func TestDeps_CopiesEachConfigValueIntoItsOwnField(t *testing.T) {
-	deps := app.SearchBaseDeps(t.Context(), distinctDiscoveryConfig(), http.DefaultTransport, telemetry.NewRegistry())
+	deps := app.SearchBaseDeps(t.Context(), distinctDiscoveryConfig(), outbound.DefaultTransport(), telemetry.NewRegistry())
 
 	wantProviders := search.ProviderSettings{
 		MusicBrainzUserAgent: "mb-agent",
@@ -62,7 +63,7 @@ func TestDeps_EachConfigSwitchTurnsOnOnlyItsOwnSetting(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := &config.Config{}
 			tt.turnOn(cfg)
-			deps := app.SearchBaseDeps(t.Context(), cfg, http.DefaultTransport, telemetry.NewRegistry())
+			deps := app.SearchBaseDeps(t.Context(), cfg, outbound.DefaultTransport(), telemetry.NewRegistry())
 			if !reflect.DeepEqual(deps.Providers, tt.wantProviders) || deps.Search != tt.wantSearch || deps.Unreleased != tt.wantUnreleased {
 				t.Errorf("deps =\n  %+v\n  %+v\n  %+v\nwant\n  %+v\n  %+v\n  %+v",
 					deps.Providers, deps.Search, deps.Unreleased, tt.wantProviders, tt.wantSearch, tt.wantUnreleased)

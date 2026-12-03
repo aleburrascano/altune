@@ -17,7 +17,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -44,7 +43,7 @@ func TestSelect_SymbolOnlyArtistDoesNotRescueUnrelatedCandidate(t *testing.T) {
 	)}}
 	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "Must Be the Moon", Artist: "!!!", CatalogDuration: music.KnownTrackLength(253)}}
 
-	err := runPipeline(context.Background(), service.NewSourceRegistry(source), ac)
+	err := runPipeline(t.Context(), service.NewSourceRegistry(source), ac)
 
 	if step := failedStep(t, err).Step; step != "select" {
 		t.Fatalf("err = %v, want the unrelated candidate to stay gated at select", err)
@@ -141,7 +140,7 @@ func TestSelect_PrefersTheTopicUploadOverCoversAndUnrelatedVideos(t *testing.T) 
 		Title: "Blinding Lights", Artist: "The Weeknd", CatalogDuration: music.KnownTrackLength(200), ISRC: "USUM71922973",
 	}}
 
-	_ = runPipeline(context.Background(), service.NewSourceRegistry(source), ac)
+	_ = runPipeline(t.Context(), service.NewSourceRegistry(source), ac)
 
 	if ac.Selected == nil || ac.Selected.URL != "yt:topic" {
 		t.Fatalf("Selected = %+v, want the Topic channel upload", ac.Selected)
@@ -223,7 +222,7 @@ func (s tierSource) Fetch(_ context.Context, _ domain.AudioCandidate, outDir str
 		return domain.FetchedAudio{}, errors.New("yt-dlp: download failed")
 	}
 	path := filepath.Join(outDir, "track.mp3")
-	return domain.FetchedAudio{Path: path}, os.WriteFile(path, []byte("audio-bytes"), 0o600)
+	return domain.FetchedAudio{Path: path}, writeFixture(path, []byte("audio-bytes"))
 }
 
 func TestRunPipeline_FallbackWindowsContinueTheFirstTiersCount(t *testing.T) {
@@ -235,10 +234,10 @@ func TestRunPipeline_FallbackWindowsContinueTheFirstTiersCount(t *testing.T) {
 	workspace := scratchfiles.New()
 	steps := coreStepsOver(registry, &objectStore{objects: map[string]string{}}, workspace)
 
-	if err := service.RunPipeline(context.Background(), steps, ac); err != nil {
+	if err := service.RunPipeline(t.Context(), steps, ac); err != nil {
 		t.Fatalf("RunPipeline: %v", err)
 	}
-	service.CleanupTemp(context.Background(), workspace, ac)
+	service.CleanupTemp(t.Context(), workspace, ac)
 
 	want := []service.AttemptedCandidate{{URL: firstTier, Window: 0}, {URL: fallback, Window: 1}}
 	if !slices.Equal(ac.Attempted, want) {
@@ -283,7 +282,14 @@ type storedAndOrphaned struct {
 	track  memory.LedgerTrack
 }
 
-func runJobWaitingOnItsCommit(t *testing.T, leaseLost bool) storedAndOrphaned {
+type leaseOutcome int
+
+const (
+	leaseKept leaseOutcome = iota
+	leaseLostMidCommit
+)
+
+func runJobWaitingOnItsCommit(t *testing.T, lease leaseOutcome) storedAndOrphaned {
 	t.Helper()
 	var got storedAndOrphaned
 	synctest.Test(t, func(t *testing.T) {
@@ -293,14 +299,14 @@ func runJobWaitingOnItsCommit(t *testing.T, leaseLost bool) storedAndOrphaned {
 			scratchfiles.New(), noVerification(), noStages(orphaningInto(orphans)))
 		opts := []any{}
 		queue := &firstOutcomeQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), outcome: make(chan jobOutcome, 1)}
-		if leaseLost {
+		if lease == leaseLostMidCommit {
 			opts = append(opts, withTestQueue(lostLeaseQueue{queue}), withTestHeartbeatInterval(time.Second))
 		} else {
 			opts = append(opts, withTestQueue(queue))
 		}
-		scheduler := newTestScheduler(svc, 1, clock.Now, opts...)
-		defer scheduler.Shutdown(context.Background())
-		if err := scheduler.Schedule(context.Background(), track.UserId, track.ID, ""); err != nil {
+		scheduler := newTestScheduler(t, svc, 1, clock.Now, opts...)
+		defer scheduler.Shutdown(t.Context())
+		if err := scheduler.Schedule(t.Context(), track.UserId, track.ID, ""); err != nil {
 			t.Fatalf("Schedule = %v, want nil", err)
 		}
 		<-queue.outcome
@@ -310,7 +316,7 @@ func runJobWaitingOnItsCommit(t *testing.T, leaseLost bool) storedAndOrphaned {
 }
 
 func TestRunPipeline_LeaseLossKeepsTheStoredAudioAndQueuesItForTheSweep(t *testing.T) {
-	run := runJobWaitingOnItsCommit(t, true)
+	run := runJobWaitingOnItsCommit(t, leaseLostMidCommit)
 
 	if len(run.store.objects) != 1 {
 		t.Fatalf("objects = %v, want the stored audio kept: the new lease owner may be serving it", run.store.objects)
@@ -322,7 +328,7 @@ func TestRunPipeline_LeaseLossKeepsTheStoredAudioAndQueuesItForTheSweep(t *testi
 }
 
 func TestRunPipeline_ElapsedAcquireDeadlineStillDeletesTheStoredAudio(t *testing.T) {
-	run := runJobWaitingOnItsCommit(t, false)
+	run := runJobWaitingOnItsCommit(t, leaseKept)
 
 	if len(run.store.objects) != 0 {
 		t.Errorf("objects = %v, want the audio deleted after the acquire deadline fired", run.store.objects)
@@ -339,10 +345,10 @@ func TestCoreSteps_StopAfterStore(t *testing.T) {
 		ID: "t1", UserID: "u1", Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours", CatalogDuration: music.KnownTrackLength(200),
 	}}
 
-	if err := service.RunPipeline(context.Background(), steps, ac); err != nil {
+	if err := service.RunPipeline(t.Context(), steps, ac); err != nil {
 		t.Fatalf("RunPipeline: %v", err)
 	}
-	service.CleanupTemp(context.Background(), workspace, ac)
+	service.CleanupTemp(t.Context(), workspace, ac)
 
 	if ac.AudioRef == "" || !store.holds(ac.AudioRef) {
 		t.Errorf("AudioRef = %q, held = %v, want the store stage to have stored the audio", ac.AudioRef, store.objects)
@@ -422,7 +428,7 @@ func (t cancellingTagger) Tag(context.Context, string, domain.TrackTags) error {
 
 func TestRunPipeline_ACancelledJobStopsBeforeTheNextStage(t *testing.T) {
 	track := pending("Song", "Artist", "Album")
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	store := newRecordingStore()
 	svc := mustAcquisitionServices(memory.NewLedger(track), sourceFor(track), store,
@@ -481,7 +487,7 @@ func (s finesseSource) Fetch(_ context.Context, c domain.AudioCandidate, outDir 
 		return domain.FetchedAudio{}, errors.New("every candidate failed")
 	}
 	path := filepath.Join(outDir, "track.mp3")
-	return domain.FetchedAudio{Path: path}, os.WriteFile(path, []byte("audio-bytes"), 0o600)
+	return domain.FetchedAudio{Path: path}, writeFixture(path, []byte("audio-bytes"))
 }
 
 const (
@@ -509,9 +515,9 @@ func shadowedRun(t *testing.T, source finesseSource) (*service.AcquisitionContex
 		ID: "track-1", UserID: "u1", Title: "Finesse", Artist: "Bruno Mars", Album: "24K Magic", CatalogDuration: music.KnownTrackLength(191),
 	}}
 
-	err := service.RunPipeline(context.Background(), steps, ac)
+	err := service.RunPipeline(t.Context(), steps, ac)
 
-	service.CleanupTemp(context.Background(), workspace, ac)
+	service.CleanupTemp(t.Context(), workspace, ac)
 	return ac, recordsNamed(ring, "acquisition.judge_shadow"), err
 }
 
@@ -588,7 +594,7 @@ func TestSearch_AReplaceExcludesAVideoUnderItsOtherURLSpelling(t *testing.T) {
 			source := &searchSource{name: "ytdlp", found: []domain.AudioCandidate{downloadtest.Candidate(tt.url)}}
 			ac := &service.AcquisitionContext{Replace: service.ReplaceState{ExcludeKeys: []string{excluded}}}
 
-			_ = runPipeline(context.Background(), service.NewSourceRegistry(source), ac)
+			_ = runPipeline(t.Context(), service.NewSourceRegistry(source), ac)
 
 			if got := len(ac.Candidates) == 1; got != tt.wantFound {
 				t.Errorf("candidates = %v, want kept = %v", ac.Candidates, tt.wantFound)
@@ -621,9 +627,9 @@ func TestRunPipeline_APanicInsideTheShadowJudgeIsLoggedAndTheRunStillSucceeds(t 
 		ID: "track-1", UserID: "u1", Title: "Finesse", Artist: "Bruno Mars", Album: "24K Magic", CatalogDuration: music.KnownTrackLength(191),
 	}}
 
-	err := service.RunPipeline(context.Background(), steps, ac)
+	err := service.RunPipeline(t.Context(), steps, ac)
 
-	service.CleanupTemp(context.Background(), workspace, ac)
+	service.CleanupTemp(t.Context(), workspace, ac)
 	if err != nil {
 		t.Fatalf("RunPipeline: %v, want the shadow judge's panic contained", err)
 	}

@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/platform/outbound/internal/adapters/egress"
 	"altune/go-api/internal/platform/outbound/internal/adapters/youtubemusic"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"net/http"
@@ -49,7 +50,7 @@ func TestBudget_TwoCallersShareOneBucket(t *testing.T) {
 
 	start := clock.Now()
 	for _, caller := range []budgetCaller{app, tool, app, tool} {
-		if err := caller.Wait(context.Background()); err != nil {
+		if err := caller.Wait(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -72,7 +73,7 @@ func TestBudgetTransport_A403MakesTheNextCallWaitForTheCooldown(t *testing.T) {
 	client := &http.Client{Transport: budget.Transport(http.DefaultTransport)}
 
 	get := func() int {
-		resp, err := client.Get(upstream.URL)
+		resp, err := timingtest.GetVia(t, client, upstream.URL)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -91,10 +92,10 @@ func TestBudgetTransport_A403MakesTheNextCallWaitForTheCooldown(t *testing.T) {
 
 func TestBudget_RefusesACallThatCannotBeServedBeforeItsDeadline(t *testing.T) {
 	budget := budgetOn(t, miniredis.RunT(t), youtubemusic.Settings{MinInterval: time.Minute})
-	if err := budget.Wait(context.Background()); err != nil {
+	if err := budget.Wait(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
 	if err := budget.Wait(ctx); !errors.Is(err, youtubemusic.ErrBudgetRefused) {
 		t.Fatalf("got %v, want ErrBudgetRefused", err)
@@ -110,7 +111,7 @@ func TestBudgetTransport_FailsClosedWhenRedisIsDown(t *testing.T) {
 	}))
 	t.Cleanup(upstream.Close)
 	client := &http.Client{Transport: budget.Transport(nil)}
-	if resp, err := client.Get(upstream.URL); err == nil {
+	if resp, err := timingtest.GetVia(t, client, upstream.URL); err == nil {
 		_ = resp.Body.Close()
 		t.Fatal("expected an error with redis down")
 	}
@@ -137,7 +138,7 @@ func TestToolClient_SettingsFromEnv(t *testing.T) {
 				}
 				return tc.env[k]
 			}
-			_, got, err := youtubemusic.ToolClient(context.Background(), env, time.Second)
+			_, got, err := youtubemusic.ToolClient(t.Context(), env, time.Second)
 			if (err != nil) != tc.wantErr || got != tc.want {
 				t.Fatalf("got %+v, %v", got, err)
 			}
@@ -146,7 +147,7 @@ func TestToolClient_SettingsFromEnv(t *testing.T) {
 }
 
 func TestToolClient_RefusesToRunWithoutRedis(t *testing.T) {
-	_, _, err := youtubemusic.ToolClient(context.Background(), func(string) string { return "" }, time.Second)
+	_, _, err := youtubemusic.ToolClient(t.Context(), func(string) string { return "" }, time.Second)
 	if err == nil || !strings.Contains(err.Error(), redisURLVar+" is not set") {
 		t.Fatalf("got %v, want the missing REDIS_URL refusal", err)
 	}
@@ -157,18 +158,18 @@ func TestToolClient_PacesThroughTheSharedBucket(t *testing.T) {
 	env := func(key string) string {
 		return map[string]string{redisURLVar: "redis://" + server.Addr(), minIntervalVar: "300ms"}[key]
 	}
-	client, settings, err := youtubemusic.ToolClient(context.Background(), env, 30*time.Second)
+	client, settings, err := youtubemusic.ToolClient(t.Context(), env, 30*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
 	upstream := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	t.Cleanup(upstream.Close)
 	app := budgetOn(t, server, settings)
-	if err := app.Wait(context.Background()); err != nil {
+	if err := app.Wait(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	start := clock.Now()
-	resp, err := client.Get(upstream.URL)
+	resp, err := timingtest.GetVia(t, client, upstream.URL)
 	if err == nil {
 		_ = resp.Body.Close()
 	}
@@ -246,7 +247,7 @@ func TestSettings_DescribeNamesTheSharedPaceAndCooldown(t *testing.T) {
 func TestBudget_RefusesASlotThatLeavesNoTimeForTheRequestWithoutReservingIt(t *testing.T) {
 	server := miniredis.RunT(t)
 	budget := budgetOn(t, server, youtubemusic.Settings{MinInterval: 9900 * time.Millisecond})
-	if err := budget.Wait(context.Background()); err != nil {
+	if err := budget.Wait(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	slotBefore, err := server.Get(budgetRedisKey)
@@ -254,7 +255,7 @@ func TestBudget_RefusesASlotThatLeavesNoTimeForTheRequestWithoutReservingIt(t *t
 		t.Fatal(err)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	if err := budget.Wait(ctx); !errors.Is(err, youtubemusic.ErrBudgetRefused) {
 		t.Fatalf("slot 9.9s out under a 10s deadline: got %v, want ErrBudgetRefused", err)
@@ -280,12 +281,12 @@ func TestBudgetTransport_TakesOneSlotWhenTheCallerReservedFirst(t *testing.T) {
 			upstream := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 			t.Cleanup(upstream.Close)
 			client := &http.Client{Transport: budget.Transport(http.DefaultTransport)}
-			if err := budget.Wait(context.Background()); err != nil {
+			if err := budget.Wait(t.Context()); err != nil {
 				t.Fatal(err)
 			}
 			slotBefore := slotMillis(t, server)
 
-			ctx := context.Background()
+			ctx := t.Context()
 			if tc.reserve {
 				reserved, err := youtubemusic.ReserveSlot(ctx, client)
 				if err != nil {
@@ -327,11 +328,11 @@ func TestBudget_CoolDownSucceedsOnALiveRedisAndNamesTheScriptWhenRedisIsDown(t *
 	server := miniredis.RunT(t)
 	budget := budgetOn(t, server, youtubemusic.Settings{Cooldown: time.Minute})
 
-	if err := budget.CoolDown(context.Background()); err != nil {
+	if err := budget.CoolDown(t.Context()); err != nil {
 		t.Fatalf("CoolDown on a live redis = %v, want nil", err)
 	}
 	server.Close()
-	err := budget.CoolDown(context.Background())
+	err := budget.CoolDown(t.Context())
 	if err == nil || !strings.Contains(err.Error(), "cooldown script") {
 		t.Fatalf("CoolDown with redis down = %v, want an error naming the cooldown script", err)
 	}
@@ -341,7 +342,7 @@ func TestToolClient_RefusesANonPositiveTimeout(t *testing.T) {
 	server := miniredis.RunT(t)
 	env := func(key string) string { return map[string]string{redisURLVar: "redis://" + server.Addr()}[key] }
 
-	_, _, err := youtubemusic.ToolClient(context.Background(), env, 0)
+	_, _, err := youtubemusic.ToolClient(t.Context(), env, 0)
 
 	if !errors.Is(err, egress.ErrClientTimeoutRequired) {
 		t.Fatalf("got %v, want ErrClientTimeoutRequired", err)

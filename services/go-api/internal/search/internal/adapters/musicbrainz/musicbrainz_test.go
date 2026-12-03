@@ -5,7 +5,9 @@ import (
 	"altune/go-api/internal/search/internal/contracttest"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/resilience"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"fmt"
@@ -15,7 +17,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -36,7 +37,7 @@ func TestMusicBrainzAdapter_SearchStructured_Recordings(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"recordings": [{
 				"id": "abc-123-def",
 				"title": "Paranoid Android",
@@ -48,7 +49,7 @@ func TestMusicBrainzAdapter_SearchStructured_Recordings(t *testing.T) {
 	defer server.Close()
 
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	results, err := adapter.SearchStructured(context.Background(), "paranoid android", "", map[domain.ResultKind]bool{
+	results, err := adapter.SearchStructured(t.Context(), "paranoid android", "", map[domain.ResultKind]bool{
 		domain.ResultKindTrack: true,
 	})
 	if err != nil {
@@ -98,7 +99,7 @@ func TestMusicBrainzAdapter_SearchStructured_Artists(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"artists": [{
 				"id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
 				"name": "Radiohead",
@@ -114,7 +115,7 @@ func TestMusicBrainzAdapter_SearchStructured_Artists(t *testing.T) {
 	defer server.Close()
 
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	results, err := adapter.SearchStructured(context.Background(), "radiohead", "", map[domain.ResultKind]bool{
+	results, err := adapter.SearchStructured(t.Context(), "radiohead", "", map[domain.ResultKind]bool{
 		domain.ResultKindArtist: true,
 	})
 	if err != nil {
@@ -158,7 +159,7 @@ func TestMusicBrainzAdapter_SearchStructured_ReleaseGroups(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"release-groups": [{
 				"id": "rg-001-abc",
 				"title": "OK Computer",
@@ -169,7 +170,7 @@ func TestMusicBrainzAdapter_SearchStructured_ReleaseGroups(t *testing.T) {
 	defer server.Close()
 
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	results, err := adapter.SearchStructured(context.Background(), "ok computer", "", map[domain.ResultKind]bool{
+	results, err := adapter.SearchStructured(t.Context(), "ok computer", "", map[domain.ResultKind]bool{
 		domain.ResultKindAlbum: true,
 	})
 	if err != nil {
@@ -202,11 +203,12 @@ func TestMusicBrainzAdapter_SearchStructured_RecordingsRequestISRCs(t *testing.T
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		receivedQuery = r.URL.RawQuery
 		w.Header().Set("Content-Type", "application/json")
-		if strings.HasPrefix(r.URL.Path, "/ws/2/recording") {
-			w.Write([]byte(`{"recordings": []}`))
-		} else if strings.HasPrefix(r.URL.Path, "/ws/2/artist") {
-			w.Write([]byte(`{"artists": []}`))
-		} else {
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/ws/2/recording"):
+			_, _ = w.Write([]byte(`{"recordings": []}`))
+		case strings.HasPrefix(r.URL.Path, "/ws/2/artist"):
+			_, _ = w.Write([]byte(`{"artists": []}`))
+		default:
 			http.NotFound(w, r)
 		}
 	}))
@@ -216,7 +218,7 @@ func TestMusicBrainzAdapter_SearchStructured_RecordingsRequestISRCs(t *testing.T
 
 	t.Run("recording search includes inc=isrcs", func(t *testing.T) {
 		receivedQuery = ""
-		adapter.SearchStructured(context.Background(), "test", "", map[domain.ResultKind]bool{
+		_, _ = adapter.SearchStructured(t.Context(), "test", "", map[domain.ResultKind]bool{
 			domain.ResultKindTrack: true,
 		})
 		if !strings.Contains(receivedQuery, "inc=isrcs") {
@@ -226,7 +228,7 @@ func TestMusicBrainzAdapter_SearchStructured_RecordingsRequestISRCs(t *testing.T
 
 	t.Run("artist search omits inc=isrcs", func(t *testing.T) {
 		receivedQuery = ""
-		adapter.SearchStructured(context.Background(), "test", "", map[domain.ResultKind]bool{
+		_, _ = adapter.SearchStructured(t.Context(), "test", "", map[domain.ResultKind]bool{
 			domain.ResultKindArtist: true,
 		})
 		if strings.Contains(receivedQuery, "inc=isrcs") {
@@ -245,7 +247,7 @@ func TestMusicBrainzAdapter_ReleaseGroupTitles_paginates(t *testing.T) {
 		offsets = append(offsets, r.URL.Query().Get("offset"))
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Query().Get("offset") == "0" {
-			w.Write([]byte(`{
+			_, _ = w.Write([]byte(`{
 				"release-group-count": 3,
 				"release-groups": [
 					` + mbReleaseGroupJSON("rg-1", "First", "Che", "mbid-che") + `,
@@ -254,7 +256,7 @@ func TestMusicBrainzAdapter_ReleaseGroupTitles_paginates(t *testing.T) {
 			}`))
 			return
 		}
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"release-group-count": 3,
 			"release-groups": [` + mbReleaseGroupJSON("rg-3", "Third", "Che", "mbid-che") + `]
 		}`))
@@ -262,7 +264,7 @@ func TestMusicBrainzAdapter_ReleaseGroupTitles_paginates(t *testing.T) {
 	defer server.Close()
 
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	titles, err := adapter.ReleaseGroupTitles(context.Background(), "mbid-che")
+	titles, err := adapter.ReleaseGroupTitles(t.Context(), "mbid-che")
 	if err != nil {
 		t.Fatalf("ReleaseGroupTitles: %v", err)
 	}
@@ -277,7 +279,7 @@ func TestMusicBrainzAdapter_ReleaseGroupTitles_paginates(t *testing.T) {
 func lookupRecording(a *musicbrainz.MusicBrainzAdapter) func(context.Context) error {
 	return func(ctx context.Context) error {
 		_, _, err := a.RecordingByMBID(ctx, "rec-1")
-		return err
+		return errtest.Surface(err)
 	}
 }
 
@@ -298,7 +300,7 @@ func TestMusicBrainzAdapter_PacesNothingItself(t *testing.T) {
 		start := clock.Now()
 
 		for range 5 {
-			_ = lookup(context.Background())
+			_ = lookup(t.Context())
 		}
 
 		if elapsed := clock.Now().Sub(start); elapsed != 0 {
@@ -313,7 +315,7 @@ func TestMusicBrainzAdapter_PassesATransportQueueTimeoutThroughClassified(t *tes
 		return nil, shed
 	}}}
 
-	err := lookupRecording(musicbrainz.NewMusicBrainzAdapter(client, "test", clock.Now))(context.Background())
+	err := lookupRecording(musicbrainz.NewMusicBrainzAdapter(client, "test", clock.Now))(t.Context())
 
 	if !errors.Is(err, domain.ErrProviderRateLimitQueueTimeout) || !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want the shed to stay a queue timeout and a DeadlineExceeded", err)
@@ -329,7 +331,7 @@ func structuredQuerySent(t *testing.T, artist, track string, kind domain.ResultK
 	}))
 	defer server.Close()
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	if _, err := adapter.SearchStructured(context.Background(), artist, track, map[domain.ResultKind]bool{kind: true}); err != nil {
+	if _, err := adapter.SearchStructured(t.Context(), artist, track, map[domain.ResultKind]bool{kind: true}); err != nil {
 		t.Fatalf("SearchStructured: %v", err)
 	}
 	return path, query
@@ -368,7 +370,7 @@ func TestMusicBrainzAdapter_SearchStructured_failedKindSkipped(t *testing.T) {
 	defer server.Close()
 
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	results, err := adapter.SearchStructured(context.Background(), "Queen", "Söz", map[domain.ResultKind]bool{
+	results, err := adapter.SearchStructured(t.Context(), "Queen", "Söz", map[domain.ResultKind]bool{
 		domain.ResultKindTrack:  true,
 		domain.ResultKindArtist: true,
 	})
@@ -398,7 +400,7 @@ func TestMusicBrainzAdapter_ResolveArtistIdentity(t *testing.T) {
 	defer server.Close()
 
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	id, err := adapter.ResolveArtistIdentity(context.Background(), "Che")
+	id, err := adapter.ResolveArtistIdentity(t.Context(), "Che")
 	if err != nil {
 		t.Fatalf("ResolveArtistIdentity: %v", err)
 	}
@@ -416,7 +418,7 @@ func TestMusicBrainzAdapter_ResolveArtistIdentity(t *testing.T) {
 	}
 
 	before := requests
-	if _, err := adapter.ResolveArtistIdentity(context.Background(), "Che"); err != nil {
+	if _, err := adapter.ResolveArtistIdentity(t.Context(), "Che"); err != nil {
 		t.Fatalf("memoized ResolveArtistIdentity: %v", err)
 	}
 	if requests != before {
@@ -432,7 +434,7 @@ func TestMusicBrainzAdapter_ResolveArtistIdentity_noExactMatchIsNotFound(t *test
 	defer server.Close()
 
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	id, err := adapter.ResolveArtistIdentity(context.Background(), "Radiohead")
+	id, err := adapter.ResolveArtistIdentity(t.Context(), "Radiohead")
 	if !errors.Is(err, domain.ErrArtistIdentityNotFound) {
 		t.Fatalf("ResolveArtistIdentity error = %v, want ErrArtistIdentityNotFound when no result matches the name exactly", err)
 	}
@@ -460,7 +462,7 @@ func TestMusicBrainzAdapter_ResolveArtistIdentity_birthYearFromLifeSpanBegin(t *
 			_, _ = w.Write([]byte(`{"artists": [{"id": "mbid-che", "name": "Che", "life-span": {"begin": "` + tt.begin + `"}}]}`))
 		}))
 		adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-		id, err := adapter.ResolveArtistIdentity(context.Background(), "Che")
+		id, err := adapter.ResolveArtistIdentity(t.Context(), "Che")
 		server.Close()
 		if err != nil || id == nil {
 			t.Fatalf("ResolveArtistIdentity(begin %q) = %v, %v; want an identity", tt.begin, id, err)
@@ -492,7 +494,7 @@ func TestMusicBrainzAdapter_ListArtistDiscography(t *testing.T) {
 	defer server.Close()
 
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	results, err := adapter.ListArtistDiscography(context.Background(), "Radiohead")
+	results, err := adapter.ListArtistDiscography(t.Context(), "Radiohead")
 	if err != nil {
 		t.Fatalf("ListArtistDiscography: %v", err)
 	}
@@ -519,7 +521,7 @@ func TestMusicBrainzAdapter_ListArtistDiscography_unknownArtistIsEmpty(t *testin
 	defer server.Close()
 
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	results, err := adapter.ListArtistDiscography(context.Background(), "Nobody")
+	results, err := adapter.ListArtistDiscography(t.Context(), "Nobody")
 	if err != nil {
 		t.Fatalf("ListArtistDiscography: %v", err)
 	}
@@ -536,7 +538,7 @@ func TestMusicBrainzAdapter_ReleaseGroupTitles_emptyMBIDNoRequest(t *testing.T) 
 	defer server.Close()
 
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	titles, err := adapter.ReleaseGroupTitles(context.Background(), "")
+	titles, err := adapter.ReleaseGroupTitles(t.Context(), "")
 	if err != nil || titles != nil {
 		t.Errorf("ReleaseGroupTitles(\"\") = (%v, %v), want (nil, nil)", titles, err)
 	}
@@ -563,7 +565,7 @@ func TestMusicBrainzAdapter_ListArtistDiscography_laterPageErrorKeepsEarlierPage
 
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
 	for call := 1; call <= 2; call++ {
-		results, err := adapter.ListArtistDiscography(context.Background(), "Che")
+		results, err := adapter.ListArtistDiscography(t.Context(), "Che")
 		var partial *domain.PartialResultError
 		if !errors.As(err, &partial) || partial.Page != 1 {
 			t.Fatalf("call %d: expected a PartialResultError for page 1 alongside the earlier pages, got: %v", call, err)
@@ -593,16 +595,14 @@ func TestMusicBrainzAdapter_ReleaseGroupTitles_singleflightCollapsesConcurrentFe
 	defer server.Close()
 
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	for range 2 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			titles, err := adapter.ReleaseGroupTitles(context.Background(), "mbid-1")
+		wg.Go(t.Context(), func() {
+			titles, err := adapter.ReleaseGroupTitles(t.Context(), "mbid-1")
 			if err != nil || len(titles) != 1 {
 				t.Errorf("ReleaseGroupTitles = (%v, %v), want 1 title", titles, err)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	if got := requests.Load(); got != 1 {
@@ -626,7 +626,7 @@ func albumSearchResult(t *testing.T, releaseGroup string) domain.SearchResult {
 	}))
 	defer server.Close()
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	results, err := adapter.SearchStructured(context.Background(), "Che", "Some EP", contracttest.AlbumKinds())
+	results, err := adapter.SearchStructured(t.Context(), "Che", "Some EP", contracttest.AlbumKinds())
 	if err != nil || len(results) != 1 {
 		t.Fatalf("SearchStructured = %d results, %v; want 1 album", len(results), err)
 	}
@@ -662,12 +662,12 @@ func TestMusicBrainzAdapter_SearchStructured_escapesLuceneMetacharacters(t *test
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rawQuery = r.URL.RawQuery
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"artists": []}`))
+		_, _ = w.Write([]byte(`{"artists": []}`))
 	}))
 	defer server.Close()
 
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	_, err := adapter.SearchStructured(context.Background(), "*NSYNC", "", map[domain.ResultKind]bool{
+	_, err := adapter.SearchStructured(t.Context(), "*NSYNC", "", map[domain.ResultKind]bool{
 		domain.ResultKindArtist: true,
 	})
 	if err != nil {
@@ -689,12 +689,12 @@ func TestMusicBrainzAdapter_ResolveArtistIdentity_escapesLuceneMetacharacters(t 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rawQuery = r.URL.RawQuery
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"artists": []}`))
+		_, _ = w.Write([]byte(`{"artists": []}`))
 	}))
 	defer server.Close()
 
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	if _, err := adapter.ResolveArtistIdentity(context.Background(), "Sunn O)))"); !errors.Is(err, domain.ErrArtistIdentityNotFound) {
+	if _, err := adapter.ResolveArtistIdentity(t.Context(), "Sunn O)))"); !errors.Is(err, domain.ErrArtistIdentityNotFound) {
 		t.Fatalf("ResolveArtistIdentity: %v", err)
 	}
 
@@ -719,7 +719,7 @@ func resolveMBIDQuery(t *testing.T, kind domain.ResultKind, title, body string) 
 	defer server.Close()
 
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	if _, err := adapter.ResolveMBID(context.Background(), kind, title, ""); err != nil {
+	if _, err := adapter.ResolveMBID(t.Context(), kind, title, ""); err != nil {
 		t.Fatalf("ResolveMBID: %v", err)
 	}
 	q, err := url.QueryUnescape(strings.Split(rawQuery, "&")[0])
@@ -767,7 +767,7 @@ func trackSearchResults(t *testing.T, recordings string) []domain.SearchResult {
 	}))
 	defer server.Close()
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	results, err := adapter.SearchStructured(context.Background(), "Rush", "Tom Sawyer", contracttest.TrackKinds())
+	results, err := adapter.SearchStructured(t.Context(), "Rush", "Tom Sawyer", contracttest.TrackKinds())
 	if err != nil {
 		t.Fatalf("SearchStructured: %v", err)
 	}
@@ -790,11 +790,7 @@ func TestMusicBrainzAdapter_SearchStructured_aLiveRecordingDoesNotPassAsTheStudi
 }
 
 func TestNewMusicBrainzAdapter_PanicsOnANilClock(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Fatal("NewMusicBrainzAdapter without a clock did not panic")
-		}
-	}()
-
-	musicbrainz.NewMusicBrainzAdapter(http.DefaultClient, "AltuneTest/1.0", nil)
+	timingtest.ExpectPanic(t, "NewMusicBrainzAdapter without a clock did not panic", func() {
+		musicbrainz.NewMusicBrainzAdapter((&http.Client{}), "AltuneTest/1.0", nil)
+	})
 }

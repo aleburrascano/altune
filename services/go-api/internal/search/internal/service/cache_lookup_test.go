@@ -22,7 +22,7 @@ func TestCachedLookup_PositiveHitSkipsLoader(t *testing.T) {
 	cache.Seed("daft punk", "cached")
 	calls := 0
 
-	got, err := service.CachedLookup(context.Background(), cache, "daft punk", "", countingFetch(&calls, "fresh", true, nil))
+	got, err := service.CachedLookup(t.Context(), cache, "daft punk", "", countingFetch(&calls, "fresh", true, nil))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -39,7 +39,7 @@ func TestCachedLookup_NegativeHitReturnsEmptyWithoutLoader(t *testing.T) {
 	cache.SeedNegative("nobody")
 	calls := 0
 
-	got, err := service.CachedLookup(context.Background(), cache, "nobody", "", countingFetch(&calls, "fresh", true, nil))
+	got, err := service.CachedLookup(t.Context(), cache, "nobody", "", countingFetch(&calls, "fresh", true, nil))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -56,7 +56,7 @@ func TestCachedLookup_LoaderHitIsPositiveCached(t *testing.T) {
 	calls := 0
 	fetch := countingFetch(&calls, "fresh", true, nil)
 
-	got, err := service.CachedLookup(context.Background(), cache, "daft punk", "", fetch)
+	got, err := service.CachedLookup(t.Context(), cache, "daft punk", "", fetch)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -64,7 +64,7 @@ func TestCachedLookup_LoaderHitIsPositiveCached(t *testing.T) {
 		t.Fatalf("first call: got=%q calls=%d sets=%d negs=%d", got, calls, cache.Sets(), cache.Negatives())
 	}
 
-	got, _ = service.CachedLookup(context.Background(), cache, "daft punk", "", fetch)
+	got, _ = service.CachedLookup(t.Context(), cache, "daft punk", "", fetch)
 	if got != "fresh" || calls != 1 {
 		t.Errorf("second call must hit the cache, got=%q calls=%d", got, calls)
 	}
@@ -75,7 +75,7 @@ func TestCachedLookup_DefinitiveMissIsNegativeCached(t *testing.T) {
 	calls := 0
 	fetch := countingFetch(&calls, "", false, nil)
 
-	got, err := service.CachedLookup(context.Background(), cache, "nobody", "", fetch)
+	got, err := service.CachedLookup(t.Context(), cache, "nobody", "", fetch)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestCachedLookup_DefinitiveMissIsNegativeCached(t *testing.T) {
 		t.Fatalf("miss: got=%q negs=%d sets=%d", got, cache.Negatives(), cache.Sets())
 	}
 
-	_, _ = service.CachedLookup(context.Background(), cache, "nobody", "", fetch)
+	_, _ = service.CachedLookup(t.Context(), cache, "nobody", "", fetch)
 	if calls != 1 {
 		t.Errorf("negative-cached miss must not re-fetch, got %d calls", calls)
 	}
@@ -94,7 +94,7 @@ func TestCachedLookup_TransientErrorDegradesAndIsNotCached(t *testing.T) {
 	calls := 0
 	fetch := countingFetch(&calls, "", false, errors.New("network down"))
 
-	got, err := service.CachedLookup(context.Background(), cache, "daft punk", "", fetch)
+	got, err := service.CachedLookup(t.Context(), cache, "daft punk", "", fetch)
 	if !errors.Is(err, domain.ErrEnrichmentDegraded) {
 		t.Fatalf("a transient error must surface as ErrDegraded, got %v", err)
 	}
@@ -105,7 +105,7 @@ func TestCachedLookup_TransientErrorDegradesAndIsNotCached(t *testing.T) {
 		t.Errorf("a transient error must not poison the cache, got sets=%d negs=%d", cache.Sets(), cache.Negatives())
 	}
 
-	_, _ = service.CachedLookup(context.Background(), cache, "daft punk", "", fetch)
+	_, _ = service.CachedLookup(t.Context(), cache, "daft punk", "", fetch)
 	if calls != 2 {
 		t.Errorf("want a retry after a transient error, got %d calls", calls)
 	}
@@ -116,7 +116,7 @@ func TestCachedLookup_EmptyNameKeyRunsUncached(t *testing.T) {
 	cache.Seed("", "another symbol-only track's data")
 	calls := 0
 
-	got, err := service.CachedLookup(context.Background(), cache, "", "", countingFetch(&calls, "", false, nil))
+	got, err := service.CachedLookup(t.Context(), cache, "", "", countingFetch(&calls, "", false, nil))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -135,11 +135,11 @@ func TestCachedLookup_AnAbsentCacheRunsUncached(t *testing.T) {
 	calls := 0
 	fetch := countingFetch(&calls, "fresh", true, nil)
 
-	got, err := service.CachedLookup[string](context.Background(), service.NoNameKeyedCache[string]{}, "daft punk", "", fetch)
+	got, err := service.CachedLookup[string](t.Context(), service.NoNameKeyedCache[string]{}, "daft punk", "", fetch)
 	if err != nil || got != "fresh" {
 		t.Fatalf("absent cache: got=%q err=%v", got, err)
 	}
-	_, _ = service.CachedLookup[string](context.Background(), service.NoNameKeyedCache[string]{}, "daft punk", "", fetch)
+	_, _ = service.CachedLookup[string](t.Context(), service.NoNameKeyedCache[string]{}, "daft punk", "", fetch)
 	if calls != 2 {
 		t.Errorf("absent cache must fetch every call, got %d calls", calls)
 	}
@@ -157,7 +157,7 @@ func TestCachedLookup_ErroringGetNegativeStillFallsThroughToFetch(t *testing.T) 
 	cache := &failingNegativeCache{memory.NewNameKeyedCache[string]()}
 	calls := 0
 
-	got, err := service.CachedLookup(context.Background(), cache, "daft punk", "", countingFetch(&calls, "fresh", true, nil))
+	got, err := service.CachedLookup(t.Context(), cache, "daft punk", "", countingFetch(&calls, "fresh", true, nil))
 	if err != nil {
 		t.Fatalf("lookup failed on a cache error: %v", err)
 	}
@@ -193,7 +193,7 @@ func TestCachedLookup_AFailedCacheWriteStillAnswersAndIsLogged(t *testing.T) {
 			cache := &failingSetCache{memory.NewNameKeyedCache[string]()}
 			calls := 0
 
-			if _, err := service.CachedLookup(context.Background(), cache, "daft punk", "", countingFetch(&calls, "fresh", tc.found, nil)); err != nil {
+			if _, err := service.CachedLookup(t.Context(), cache, "daft punk", "", countingFetch(&calls, "fresh", tc.found, nil)); err != nil {
 				t.Fatalf("a cache write error failed the lookup: %v", err)
 			}
 

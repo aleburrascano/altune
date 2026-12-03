@@ -6,7 +6,7 @@ import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
-	"altune/go-api/internal/shared/clock"
+	sharedclock "altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
@@ -212,7 +212,7 @@ func TestHandleDeleteTrack(t *testing.T) {
 		{
 			name: "not found returns 404",
 			trackIdFn: func(repo *memory.TrackRepo) string {
-				return uuid.New().String()
+				return ids.Real().String()
 			},
 			wantStatus: http.StatusNotFound,
 		},
@@ -280,7 +280,7 @@ func TestHandleCreateTrack_NulByteRejected(t *testing.T) {
 func TestHandleCreateTrack_NulByteInIdempotencyKeyRejected(t *testing.T) {
 	router := trackRoutesWith(memory.NewTrackRepo(), trackDeps{scheduler: &memory.Scheduler{}})
 	body := handler.CreateTrackRequest{Title: "Title", Artist: "Artist"}
-	req := httptest.NewRequest(http.MethodPost, "/tracks", jsonBody(t, body))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/tracks", jsonBody(t, body))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+librarytest.UserId().String())
 	req.Header.Set("Idempotency-Key", "a\x00b")
@@ -444,11 +444,11 @@ func TestHandleSetTrackNumber(t *testing.T) {
 
 func TestHandleSetTrackNumber_NotFound(t *testing.T) {
 	repo := memory.NewTrackRepo()
-	foreign := librarytest.SeedTrack(t, repo, ids.NewUserId(uuid.New()), "Theirs", "Artist", "Album")
+	foreign := librarytest.SeedTrack(t, repo, ids.NewUserId(ids.Real()), "Theirs", "Artist", "Album")
 	router := trackRoutes(repo)
 
 	tests := []struct{ name, trackId string }{
-		{"nonexistent track", uuid.New().String()},
+		{"nonexistent track", ids.Real().String()},
 		{"foreign track", foreign.ID().UUID().String()},
 	}
 	for _, tt := range tests {
@@ -657,7 +657,7 @@ func createTrackWithRawDuration(raw string) *strings.Reader {
 func TestCreateTrack_ThrottlesPerUser(t *testing.T) {
 	clock := newFakeClock()
 	rig := newThrottledWriteRig(clock.now)
-	user := ids.NewUserId(uuid.New())
+	user := ids.NewUserId(ids.Real())
 
 	for i := range trackWriteBurst {
 		rec := rig.createTrack(t, user, fmt.Sprintf("Inside %d", i))
@@ -714,7 +714,7 @@ func TestHandleListTracks_FiltersByTheSearchTerm(t *testing.T) {
 
 func TestTrackRoutes_ARefusedCatalogDatabaseAnswersTemporarilyUnavailable(t *testing.T) {
 	router := postgresTrackRoutes(refusedPool(t))
-	trackPath := "/tracks/" + uuid.NewString()
+	trackPath := "/tracks/" + ids.Real().String()
 
 	t.Run("list tracks", func(t *testing.T) {
 		rec := request(t, router, http.MethodGet, "/tracks/", nil)
@@ -735,9 +735,9 @@ func TestTrackRoutes_ARefusedCatalogDatabaseAnswersTemporarilyUnavailable(t *tes
 
 func TestHandleCreateTrack_AnInsertStalledBehindAnotherWriterAnswersTemporarilyUnavailable(t *testing.T) {
 	pool := dbtest.Pool(t)
-	user := ids.NewUserId(uuid.New())
+	user := ids.NewUserId(ids.Real())
 	holdUncommittedTrack(t, user, "Held Title", "Held Artist", "Held Album")
-	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
 	defer cancel()
 	body := jsonBody(t, map[string]string{"title": "Held Title", "artist": "Held Artist", "album": "Held Album"})
 	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/tracks/", body)
@@ -750,11 +750,11 @@ func TestHandleCreateTrack_AnInsertStalledBehindAnotherWriterAnswersTemporarilyU
 
 func holdUncommittedTrack(t *testing.T, user ids.UserId, title, artist, album string) {
 	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: user, Title: title, Artist: artist, Album: album}, clock.Now, ids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: user, Title: title, Artist: artist, Album: album}, sharedclock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}
-	if _, err := dbtest.Tx(t).Exec(context.Background(),
+	if _, err := dbtest.Tx(t).Exec(t.Context(),
 		`INSERT INTO tracks (id, user_id, title, artist, dedup_key, acquisition_status) VALUES ($1, $2, $3, $4, $5, 'pending')`,
 		track.ID().UUID(), user.UUID(), title, artist, track.DedupKey(),
 	); err != nil {
@@ -763,7 +763,7 @@ func holdUncommittedTrack(t *testing.T, user ids.UserId, title, artist, album st
 }
 
 func TestCatalogRoutes_OnlyATransientRepositoryErrorAnswersTemporarilyUnavailable(t *testing.T) {
-	trackPath := "/tracks/" + uuid.NewString()
+	trackPath := "/tracks/" + ids.Real().String()
 	routes := []struct {
 		name, method, path, op string
 		body                   any
@@ -772,7 +772,7 @@ func TestCatalogRoutes_OnlyATransientRepositoryErrorAnswersTemporarilyUnavailabl
 		{"add a track", http.MethodPost, "/tracks/", "add track", map[string]string{"title": "Title", "artist": "Artist", "album": "Album"}},
 		{"delete a track", http.MethodDelete, trackPath, "delete track", nil},
 		{"set a track number", http.MethodPatch, trackPath + "/track-number", "set track number", handler.SetTrackNumberRequest{TrackNumber: 3}},
-		{"resolve audio urls", http.MethodPost, "/audio-urls", "resolve audio urls", resolveRequest{TrackIDs: []string{uuid.NewString()}}},
+		{"resolve audio urls", http.MethodPost, "/audio-urls", "resolve audio urls", resolveRequest{TrackIDs: []string{ids.Real().String()}}},
 	}
 	failures := []struct {
 		name      string

@@ -12,12 +12,9 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
 const loggedCap = 5
@@ -65,20 +62,20 @@ func (topicUpload) Find(context.Context, domain.FindRequest) ([]domain.AudioCand
 
 func (topicUpload) Fetch(_ context.Context, _ domain.AudioCandidate, outDir string) (domain.FetchedAudio, error) {
 	path := filepath.Join(outDir, "audio.mp3")
-	return domain.FetchedAudio{Path: path}, os.WriteFile(path, []byte("downloaded bytes"), 0o600)
+	return domain.FetchedAudio{Path: path}, writeFixture(path, []byte("downloaded bytes"))
 }
 
 func acquireIdentifiedAs(t *testing.T, results []domain.AcoustIDResult) {
 	t.Helper()
 	track := domain.TrackSnapshot{
-		ID: ids.NewTrackId(), UserId: ids.NewUserId(uuid.New()),
+		ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real()),
 		Title: "Boys Don't Cry", Artist: "The Cure", Album: "Three Imaginary Boys", Status: domain.TrackPending,
 	}
 	svc := service.MustNewAcquireTrackAudioService(&pendingLedger{track: track}, service.NewSourceRegistry(topicUpload{}), storedAudio{},
 		scratchfiles.New(),
 		resolving(resolvedTo("mbid-a"), verifiedBy(&identifier{match: domain.RecordingMatch{AcoustID: "ac-1", Results: results}})), noStages(), service.DefaultAcquireSettings())
 
-	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
+	_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 }
 
 type loggedResult struct {

@@ -1,7 +1,7 @@
 package events_test
 
 import (
-	"altune/go-api/internal/shared/clock"
+	sharedclock "altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/events/eventstest"
 	"altune/go-api/internal/shared/ids"
@@ -16,8 +16,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 const (
@@ -45,14 +43,15 @@ func (c *testClock) advance(d time.Duration) { c.nanos.Add(int64(d)) }
 
 func busAt(t *testing.T, clock *testClock) *events.InProcessBus {
 	t.Helper()
-	return events.NewInProcessBus(context.Background(), clock.now, testFloorPath(t))
+	return events.NewInProcessBus(t.Context(), clock.now, testFloorPath(t))
 }
 
-func newUser() ids.UserId { return ids.NewUserId(uuid.New()) }
+func newUser() ids.UserId { return ids.NewUserId(ids.Real()) }
 
-func evictIdleUsers(bus *events.InProcessBus, clock *testClock) {
+func evictIdleUsers(t *testing.T, bus *events.InProcessBus, clock *testClock) {
+	t.Helper()
 	clock.advance(userIdleTTL + time.Minute)
-	bus.Publish(context.Background(), newUser(), eventstest.Named("trigger"))
+	bus.Publish(t.Context(), newUser(), eventstest.Named("trigger"))
 }
 
 func isTracked(bus *events.InProcessBus, user ids.UserId) bool {
@@ -60,13 +59,13 @@ func isTracked(bus *events.InProcessBus, user ids.UserId) bool {
 }
 
 func TestPublish_EpochSeedsEventIDs(t *testing.T) {
-	bus := events.NewInProcessBus(context.Background(), clock.Now, testFloorPath(t))
+	bus := events.NewInProcessBus(t.Context(), sharedclock.Now, testFloorPath(t))
 	user := newUser()
 
 	ch, cancel := bus.Subscribe(user)
 	defer cancel()
 
-	bus.Publish(context.Background(), user, eventstest.Fielded("first", map[string]any{"k": "v"}))
+	bus.Publish(t.Context(), user, eventstest.Fielded("first", map[string]any{"k": "v"}))
 	evt := <-ch
 
 	if evt.ID <= 1 {
@@ -86,16 +85,16 @@ func TestEvictIdleUsers_ReclaimsIdleButKeepsActiveAndRecent(t *testing.T) {
 
 	idle := newUser()
 	active := newUser()
-	bus.Publish(context.Background(), idle, eventstest.Named("e"))
+	bus.Publish(t.Context(), idle, eventstest.Named("e"))
 	_, cancelActive := bus.Subscribe(active)
 	defer cancelActive()
-	bus.Publish(context.Background(), active, eventstest.Named("e"))
+	bus.Publish(t.Context(), active, eventstest.Named("e"))
 
 	clock.advance(userIdleTTL + time.Minute)
 
 	recent := newUser()
-	bus.Publish(context.Background(), recent, eventstest.Named("e"))
-	bus.Publish(context.Background(), newUser(), eventstest.Named("e"))
+	bus.Publish(t.Context(), recent, eventstest.Named("e"))
+	bus.Publish(t.Context(), newUser(), eventstest.Named("e"))
 
 	if isTracked(bus, idle) {
 		t.Fatalf("idle subscriber-less user was not evicted")
@@ -112,10 +111,10 @@ func TestEvictIdleUsers_KeepsAUserIdleForExactlyTheTTL(t *testing.T) {
 	clock := newTestClock(time.Unix(0, 0))
 	bus := busAt(t, clock)
 	user := newUser()
-	bus.Publish(context.Background(), user, eventstest.Named("e"))
+	bus.Publish(t.Context(), user, eventstest.Named("e"))
 
 	clock.advance(userIdleTTL)
-	bus.Publish(context.Background(), newUser(), eventstest.Named("trigger"))
+	bus.Publish(t.Context(), newUser(), eventstest.Named("trigger"))
 
 	if !isTracked(bus, user) {
 		t.Fatalf("user idle for exactly %s was evicted, want eviction only past it", userIdleTTL)
@@ -127,15 +126,15 @@ func TestEvictIdleUsers_CancelledSubscriptionStartsTheIdleClock(t *testing.T) {
 	bus := busAt(t, clock)
 	user := newUser()
 	_, cancel := bus.Subscribe(user)
-	bus.Publish(context.Background(), user, eventstest.Named("e"))
+	bus.Publish(t.Context(), user, eventstest.Named("e"))
 	clock.advance(userIdleTTL + time.Minute)
 	cancel()
 
-	bus.Publish(context.Background(), newUser(), eventstest.Named("trigger"))
+	bus.Publish(t.Context(), newUser(), eventstest.Named("trigger"))
 	if !isTracked(bus, user) {
 		t.Fatal("user evicted right after its last subscriber left, want the idle TTL to start then")
 	}
-	evictIdleUsers(bus, clock)
+	evictIdleUsers(t, bus, clock)
 	if isTracked(bus, user) {
 		t.Fatal("user still tracked a full idle TTL after its last subscriber left")
 	}
@@ -147,16 +146,16 @@ func TestPublish_LaterProcessHasHigherIDs(t *testing.T) {
 
 	frozen := func() time.Time { return time.Unix(1_700_000_000, 0).UTC() }
 
-	bus1 := events.NewInProcessBus(context.Background(), frozen, floorPath)
+	bus1 := events.NewInProcessBus(t.Context(), frozen, floorPath)
 	ch1, cancel1 := bus1.Subscribe(user)
 	defer cancel1()
-	bus1.Publish(context.Background(), user, eventstest.Named("e"))
+	bus1.Publish(t.Context(), user, eventstest.Named("e"))
 	id1 := (<-ch1).ID
 
-	bus2 := events.NewInProcessBus(context.Background(), frozen, floorPath)
+	bus2 := events.NewInProcessBus(t.Context(), frozen, floorPath)
 	ch2, cancel2 := bus2.Subscribe(user)
 	defer cancel2()
-	bus2.Publish(context.Background(), user, eventstest.Named("e"))
+	bus2.Publish(t.Context(), user, eventstest.Named("e"))
 	id2 := (<-ch2).ID
 
 	if id2 <= id1 {
@@ -164,8 +163,9 @@ func TestPublish_LaterProcessHasHigherIDs(t *testing.T) {
 	}
 }
 
-func restartAt(at time.Time, floorPath string) *events.InProcessBus {
-	return events.NewInProcessBus(context.Background(), func() time.Time { return at }, floorPath)
+func restartAt(t *testing.T, at time.Time, floorPath string) *events.InProcessBus {
+	t.Helper()
+	return events.NewInProcessBus(t.Context(), func() time.Time { return at }, floorPath)
 }
 
 func TestReplay_AfterBackwardClockJumpAcrossRestart_SeesNewEvents(t *testing.T) {
@@ -173,14 +173,14 @@ func TestReplay_AfterBackwardClockJumpAcrossRestart_SeesNewEvents(t *testing.T) 
 	user := newUser()
 	beforeRestart := time.Unix(1_700_000_000, 0).UTC()
 
-	old := restartAt(beforeRestart, floorPath)
-	old.Publish(context.Background(), user, eventstest.Named("before"))
-	clientAfterID := old.Replay(context.Background(), user, 0)[0].ID
+	old := restartAt(t, beforeRestart, floorPath)
+	old.Publish(t.Context(), user, eventstest.Named("before"))
+	clientAfterID := old.Replay(t.Context(), user, 0)[0].ID
 
-	restarted := restartAt(beforeRestart.Add(-time.Hour), floorPath)
-	restarted.Publish(context.Background(), user, eventstest.Named("after"))
+	restarted := restartAt(t, beforeRestart.Add(-time.Hour), floorPath)
+	restarted.Publish(t.Context(), user, eventstest.Named("after"))
 
-	got := restarted.Replay(context.Background(), user, clientAfterID)
+	got := restarted.Replay(t.Context(), user, clientAfterID)
 	if len(got) != 1 || got[0].Type != "after" {
 		t.Fatalf("replay after id %d = %+v, want the one event published since the restart", clientAfterID, got)
 	}
@@ -193,9 +193,9 @@ func TestPublish_AcrossRepeatedBackwardClockJumps_NeverReissuesAnID(t *testing.T
 
 	var highest uint64
 	for restart := 0; restart < 5; restart++ {
-		bus := restartAt(clock, floorPath)
-		bus.Publish(context.Background(), user, eventstest.Named("e"))
-		id := bus.Replay(context.Background(), user, 0)[0].ID
+		bus := restartAt(t, clock, floorPath)
+		bus.Publish(t.Context(), user, eventstest.Named("e"))
+		id := bus.Replay(t.Context(), user, 0)[0].ID
 		if id <= highest {
 			t.Fatalf("restart %d issued id %d, at or below the already-issued %d", restart, id, highest)
 		}
@@ -210,27 +210,27 @@ func TestReplay_AfterIdleEvictionAndRecreate_ReturnsNewEvents(t *testing.T) {
 	user := newUser()
 
 	for i := 0; i < 5; i++ {
-		bus.Publish(context.Background(), user, eventstest.Named("before"))
+		bus.Publish(t.Context(), user, eventstest.Named("before"))
 	}
 	var lastSeenID uint64
-	for _, evt := range bus.Replay(context.Background(), user, 0) {
+	for _, evt := range bus.Replay(t.Context(), user, 0) {
 		lastSeenID = evt.ID
 	}
 	if lastSeenID == 0 {
 		t.Fatalf("precondition: no pre-eviction events replayed")
 	}
 
-	evictIdleUsers(bus, clock)
+	evictIdleUsers(t, bus, clock)
 	if isTracked(bus, user) {
 		t.Fatalf("precondition: idle user was not evicted")
 	}
-	if got := bus.Replay(context.Background(), user, 0); got != nil {
+	if got := bus.Replay(t.Context(), user, 0); got != nil {
 		t.Fatalf("replay of an evicted user = %+v, want nothing", got)
 	}
 
-	bus.Publish(context.Background(), user, eventstest.Named("after"))
+	bus.Publish(t.Context(), user, eventstest.Named("after"))
 
-	got := bus.Replay(context.Background(), user, lastSeenID)
+	got := bus.Replay(t.Context(), user, lastSeenID)
 	if len(got) != 1 || got[0].Type != "after" {
 		t.Fatalf("replay after id %d = %+v, want the one post-eviction event", lastSeenID, got)
 	}
@@ -243,11 +243,11 @@ func TestReplay_ReturnsOnlyEventsAfterTheGivenID(t *testing.T) {
 	bus := busAt(t, newTestClock(time.Unix(1_700_000_000, 0)))
 	user := newUser()
 	for range 3 {
-		bus.Publish(context.Background(), user, eventstest.Named("e"))
+		bus.Publish(t.Context(), user, eventstest.Named("e"))
 	}
-	all := bus.Replay(context.Background(), user, 0)
+	all := bus.Replay(t.Context(), user, 0)
 
-	got := bus.Replay(context.Background(), user, all[0].ID)
+	got := bus.Replay(t.Context(), user, all[0].ID)
 
 	if len(got) != 2 || got[0].ID != all[1].ID || got[1].ID != all[2].ID {
 		t.Fatalf("replay after id %d = %+v, want the two later events", all[0].ID, got)
@@ -258,10 +258,10 @@ func TestReplay_FullRingKeepsTheNewestEventsInOrder(t *testing.T) {
 	bus := busAt(t, newTestClock(time.Unix(1_700_000_000, 0)))
 	user := newUser()
 	for range ringSize + 2 {
-		bus.Publish(context.Background(), user, eventstest.Named("e"))
+		bus.Publish(t.Context(), user, eventstest.Named("e"))
 	}
 
-	got := bus.Replay(context.Background(), user, 0)
+	got := bus.Replay(t.Context(), user, 0)
 
 	if len(got) != ringSize {
 		t.Fatalf("replay returned %d events, want the ring's %d", len(got), ringSize)
@@ -282,10 +282,10 @@ func TestReplay_UnknownUserReturnsNothing(t *testing.T) {
 	_, cancel := bus.Subscribe(user)
 	defer cancel()
 
-	if got := bus.Replay(context.Background(), newUser(), 0); got != nil {
+	if got := bus.Replay(t.Context(), newUser(), 0); got != nil {
 		t.Fatalf("replay of an unknown user = %+v, want nothing", got)
 	}
-	if got := bus.Replay(context.Background(), user, 0); got != nil {
+	if got := bus.Replay(t.Context(), user, 0); got != nil {
 		t.Fatalf("replay of a user with no events = %+v, want nothing", got)
 	}
 }
@@ -340,20 +340,20 @@ func TestReplay_WarnsWithTheLostCountOnlyWhenTheRingDroppedEventsTheClientNeeds(
 	user := newUser()
 	var first uint64
 	for i := range ringSize + 2 {
-		bus.Publish(context.Background(), user, eventstest.Named("e"))
+		bus.Publish(t.Context(), user, eventstest.Named("e"))
 		if i == 0 {
 			first = bus.LatestID(user)
 		}
 	}
 	warnings := captureWarnings(t)
 
-	bus.Replay(context.Background(), user, 0)
-	bus.Replay(context.Background(), user, first+1)
+	bus.Replay(t.Context(), user, 0)
+	bus.Replay(t.Context(), user, first+1)
 	if got := warnings.named("events.replay_gap"); len(got) != 0 {
 		t.Fatalf("warnings = %v, want none for a fresh start or a client that missed nothing", got)
 	}
 
-	bus.Replay(context.Background(), user, first)
+	bus.Replay(t.Context(), user, first)
 
 	got := warnings.named("events.replay_gap")
 	if len(got) != 1 {
@@ -373,22 +373,20 @@ func TestPublish_ConcurrentSameUserDeliversIDsInOrder(t *testing.T) {
 	const publishers = 4
 	const perPublisher = subscriberChanSize / publishers
 	const rounds = 300
-	bus := events.NewInProcessBus(context.Background(), clock.Now, testFloorPath(t))
+	bus := events.NewInProcessBus(t.Context(), sharedclock.Now, testFloorPath(t))
 	user := newUser()
 	ch, cancel := bus.Subscribe(user)
 	defer cancel()
 
 	var last uint64
 	for range rounds {
-		var wg sync.WaitGroup
+		wg := timingtest.NewGroup(t)
 		for range publishers {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(t.Context(), func() {
 				for range perPublisher {
-					bus.Publish(context.Background(), user, eventstest.Named("e"))
+					bus.Publish(t.Context(), user, eventstest.Named("e"))
 				}
-			}()
+			})
 		}
 		wg.Wait()
 
@@ -447,10 +445,10 @@ func (c *gatedClock) advance(d time.Duration) {
 	c.at = c.at.Add(d)
 }
 
-func holdUserLockWithStaleActivity(bus *events.InProcessBus, clock *gatedClock, user ids.UserId, staleAt time.Time) chan struct{} {
+func holdUserLockWithStaleActivity(t *testing.T, bus *events.InProcessBus, clock *gatedClock, user ids.UserId, staleAt time.Time) chan struct{} {
 	release := make(chan struct{})
 	held := clock.gateNextCall(staleAt, release)
-	go bus.Publish(context.Background(), user, eventstest.Named("held"))
+	go bus.Publish(t.Context(), user, eventstest.Named("held"))
 	<-held.entered
 	return release
 }
@@ -478,7 +476,7 @@ func startEvictionQueuedOnUserLock(t *testing.T, bus *events.InProcessBus, clock
 	cutoffRead := clock.gateNextCall(clock.current(), released)
 	go func() {
 		defer close(done)
-		bus.Publish(context.Background(), newUser(), eventstest.Named("trigger"))
+		bus.Publish(t.Context(), newUser(), eventstest.Named("trigger"))
 	}()
 	<-cutoffRead.entered
 	awaitQueuedOnLock(t, "(*userState).evictIfReclaimable")
@@ -488,12 +486,12 @@ func startEvictionQueuedOnUserLock(t *testing.T, bus *events.InProcessBus, clock
 func TestEvictIdleUsers_SubscribeQueuedBehindTheEvictionIsNotOrphaned(t *testing.T) {
 	start := time.Unix(1_700_000_000, 0).UTC()
 	clock := &gatedClock{at: start}
-	bus := events.NewInProcessBus(context.Background(), clock.now, testFloorPath(t))
+	bus := events.NewInProcessBus(t.Context(), clock.now, testFloorPath(t))
 	idle := newUser()
-	bus.Publish(context.Background(), idle, eventstest.Named("before"))
+	bus.Publish(t.Context(), idle, eventstest.Named("before"))
 	clock.advance(userIdleTTL + time.Minute)
 
-	releaseUser := holdUserLockWithStaleActivity(bus, clock, idle, start)
+	releaseUser := holdUserLockWithStaleActivity(t, bus, clock, idle, start)
 	evicted := startEvictionQueuedOnUserLock(t, bus, clock)
 	subscribed := make(chan subscription, 1)
 	go func() {
@@ -506,20 +504,20 @@ func TestEvictIdleUsers_SubscribeQueuedBehindTheEvictionIsNotOrphaned(t *testing
 	sub := <-subscribed
 	defer sub.cancel()
 
-	bus.Publish(context.Background(), idle, eventstest.Named("after"))
+	bus.Publish(t.Context(), idle, eventstest.Named("after"))
 
 	select {
 	case evt := <-sub.ch:
 		if evt.Type != "after" {
 			t.Fatalf("subscriber got event %q, want %q", evt.Type, "after")
 		}
-	case <-time.After(time.Second):
+	case <-timingtest.After(time.Second):
 		t.Fatal("subscriber that queued behind the eviction was orphaned: the next event never reached it")
 	}
 }
 
 func TestLatestID_TracksLastPublishedIDEvenWhenSubscriberDropped(t *testing.T) {
-	bus := events.NewInProcessBus(context.Background(), clock.Now, testFloorPath(t))
+	bus := events.NewInProcessBus(t.Context(), sharedclock.Now, testFloorPath(t))
 	uid := newUser()
 	if got := bus.LatestID(uid); got != 0 {
 		t.Fatalf("LatestID for unknown user = %d, want 0", got)
@@ -527,9 +525,9 @@ func TestLatestID_TracksLastPublishedIDEvenWhenSubscriberDropped(t *testing.T) {
 	_, cancel := bus.Subscribe(uid)
 	defer cancel()
 	for i := 0; i < subscriberChanSize+4; i++ {
-		bus.Publish(context.Background(), uid, eventstest.Named("e"))
+		bus.Publish(t.Context(), uid, eventstest.Named("e"))
 	}
-	replayed := bus.Replay(context.Background(), uid, 0)
+	replayed := bus.Replay(t.Context(), uid, 0)
 	if want := replayed[len(replayed)-1].ID; bus.LatestID(uid) != want {
 		t.Fatalf("LatestID = %d, want %d", bus.LatestID(uid), want)
 	}
@@ -542,10 +540,10 @@ func TestResumeGapped_AfterIdleEvictionWithNothingPublished_ReportsGap(t *testin
 	clock := newTestClock(time.Unix(0, 0))
 	bus := busAt(t, clock)
 	user := newUser()
-	bus.Publish(context.Background(), user, eventstest.Named("before"))
-	lastSeenID := bus.Replay(context.Background(), user, 0)[0].ID
+	bus.Publish(t.Context(), user, eventstest.Named("before"))
+	lastSeenID := bus.Replay(t.Context(), user, 0)[0].ID
 
-	evictIdleUsers(bus, clock)
+	evictIdleUsers(t, bus, clock)
 	if isTracked(bus, user) {
 		t.Fatalf("precondition: idle user was not evicted")
 	}
@@ -564,7 +562,7 @@ func TestResumeGapped_ClientAtTheHighestIDWhenStateWasRecreated_ReportsNoGap(t *
 	clock := newTestClock(time.Unix(0, 0))
 	bus := busAt(t, clock)
 	user := newUser()
-	bus.Publish(context.Background(), user, eventstest.Named("before"))
+	bus.Publish(t.Context(), user, eventstest.Named("before"))
 	lastSeenID := bus.LatestID(user)
 	clock.advance(userIdleTTL + time.Minute)
 	_, cancelTrigger := bus.Subscribe(newUser())
@@ -584,21 +582,21 @@ func TestResumeGapped_ClientAtTheHighestIDWhenStateWasRecreated_ReportsNoGap(t *
 func TestResumeGapped_AfterRestart_ReportsGap(t *testing.T) {
 	floorPath := testFloorPath(t)
 	user := newUser()
-	old := restartAt(time.Unix(1_700_000_000, 0).UTC(), floorPath)
-	old.Publish(context.Background(), user, eventstest.Named("before"))
-	lastSeenID := old.Replay(context.Background(), user, 0)[0].ID
+	old := restartAt(t, time.Unix(1_700_000_000, 0).UTC(), floorPath)
+	old.Publish(t.Context(), user, eventstest.Named("before"))
+	lastSeenID := old.Replay(t.Context(), user, 0)[0].ID
 
-	restarted := restartAt(time.Unix(1_700_000_000, 0).UTC(), floorPath)
+	restarted := restartAt(t, time.Unix(1_700_000_000, 0).UTC(), floorPath)
 	if !restarted.ResumeGapped(user, lastSeenID) {
 		t.Fatalf("ResumeGapped(after %d) = false after restart, want true", lastSeenID)
 	}
 }
 
 func TestResumeGapped_CaughtUpOrFresh_ReportsNoGap(t *testing.T) {
-	bus := events.NewInProcessBus(context.Background(), clock.Now, testFloorPath(t))
+	bus := events.NewInProcessBus(t.Context(), sharedclock.Now, testFloorPath(t))
 	user := newUser()
-	bus.Publish(context.Background(), user, eventstest.Named("e"))
-	lastSeenID := bus.Replay(context.Background(), user, 0)[0].ID
+	bus.Publish(t.Context(), user, eventstest.Named("e"))
+	lastSeenID := bus.Replay(t.Context(), user, 0)[0].ID
 
 	if bus.ResumeGapped(user, lastSeenID) {
 		t.Fatalf("ResumeGapped(after %d) = true for a caught-up client", lastSeenID)

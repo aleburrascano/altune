@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
 	"context"
@@ -97,7 +98,7 @@ func (r *listFailsAfterFirstPage) ListForUser(ctx context.Context, userId ids.Us
 	}
 	r.served = true
 	tracks, _, err := r.TrackRepo.ListForUser(ctx, userId, limit, offset)
-	return tracks, len(tracks) + 1, err
+	return tracks, len(tracks) + 1, errtest.Surface(err)
 }
 
 func TestHandleBackfillFeatured_LogsTheFailedRunsProgressOnceAtError(t *testing.T) {

@@ -2,14 +2,13 @@ package memory_test
 
 import (
 	"altune/go-api/internal/download/internal/adapters/memory"
-	"context"
 	"os"
 	"path/filepath"
 	"testing"
 )
 
 func TestAudioStore_StoreMakesTheRefExistAndDeleteRemovesIt(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	store := memory.NewAudioStore()
 	source := filepath.Join(t.TempDir(), "a.mp3")
 	if err := os.WriteFile(source, []byte("audio"), 0o600); err != nil {
@@ -34,7 +33,7 @@ func TestAudioStore_StoreMakesTheRefExistAndDeleteRemovesIt(t *testing.T) {
 }
 
 func TestAudioStore_StoreRefusesAMissingSourceFile(t *testing.T) {
-	if err := memory.NewAudioStore().Store(context.Background(), filepath.Join(t.TempDir(), "missing.mp3"), "u/a.mp3"); err == nil {
+	if err := memory.NewAudioStore().Store(t.Context(), filepath.Join(t.TempDir(), "missing.mp3"), "u/a.mp3"); err == nil {
 		t.Error("Store of a missing file = nil, want an error")
 	}
 }

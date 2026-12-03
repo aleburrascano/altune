@@ -1,6 +1,7 @@
 package main
 
 import (
+	"altune/go-api/internal/platform/outbound"
 	"altune/go-api/internal/shared/clock"
 	"context"
 	"net/http"
@@ -51,9 +52,9 @@ func TestDiscogsSendsTheAdapterRequests(t *testing.T) {
 func TestDiscogsRejectsBadFixturesBeforeSending(t *testing.T) {
 	srv, got := discogsServer(t, http.StatusOK)
 	src := newDiscogsSource(srv.Client(), srv.URL, "tok", newIntervalGate(clock.Now, 0))
-	for entity, id := range map[string]string{"artist": "nia", "artist_releases": "9824716", "artist_releases ": "x|1"} {
-		if _, err := src.Resource(context.Background(), strings.TrimSpace(entity), id); err == nil {
-			t.Errorf("%s %q: want an error", entity, id)
+	for _, c := range []struct{ entity, id string }{{"artist", "nia"}, {"artist_releases", "9824716"}, {"artist_releases ", "x|1"}} {
+		if _, err := src.Resource(context.Background(), strings.TrimSpace(c.entity), c.id); err == nil {
+			t.Errorf("%s %q: want an error", c.entity, c.id)
 		}
 	}
 	if len(*got) != 0 {
@@ -85,7 +86,7 @@ func TestDiscogsPacesItsRequests(t *testing.T) {
 
 func TestDiscogsProviderNeedsTheToken(t *testing.T) {
 	t.Setenv("DISCOGS_TOKEN", "")
-	if _, err := discogsProvider().source(http.DefaultClient); err == nil {
+	if _, err := discogsProvider().source(outbound.MustNewClient(sourceFetchTimeout, nil)); err == nil {
 		t.Fatal("want an error")
 	}
 }

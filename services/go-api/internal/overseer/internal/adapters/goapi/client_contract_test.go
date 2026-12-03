@@ -3,7 +3,6 @@ package goapi_test
 import (
 	"altune/go-api/internal/overseer/internal/adapters/goapi"
 	"altune/go-api/internal/overseer/internal/domain"
-	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -46,7 +45,7 @@ func TestStreamPathCannotChangeHost(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s: build consumer: %v", name, err)
 			}
-			stop := startConsumer(c)
+			stop := startConsumer(t, c)
 			waitUntil(t, func() bool { return c.LastError() != nil }, name+" to dial "+p)
 			stop()
 		}
@@ -85,7 +84,7 @@ func TestClientDoesNotFollowRedirectLeakingBearer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New client: %v", err)
 	}
-	if _, err := client.Health(context.Background()); err == nil {
+	if _, err := client.Health(t.Context()); err == nil {
 		t.Fatal("a redirect from go-api must not be followed into a success")
 	}
 	if got := attackerHits.Load(); got != 0 {

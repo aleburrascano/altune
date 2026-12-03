@@ -5,7 +5,6 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
-	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -23,7 +22,7 @@ func TestDeezerEnrichmentService_TrackTranslatesNames(t *testing.T) {
 	enricher := &memory.DeezerEnricher{ResolvedID: "1109731", Enrichment: sampleDeezerTrackEnrichment()}
 	svc := memory.NewDeezerEnrichment(t, enricher, memory.NewNameKeyedCache[domain.DeezerEnrichment]())
 
-	_, err := svc.Execute(context.Background(), domain.ResultKindTrack, "Lose Yourself", "Eminem")
+	_, err := svc.Execute(t.Context(), domain.ResultKindTrack, "Lose Yourself", "Eminem")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -36,7 +35,7 @@ func TestDeezerEnrichmentService_ArtistKindReturnsEmpty(t *testing.T) {
 	enricher := &memory.DeezerEnricher{ResolvedID: "27", Enrichment: sampleDeezerTrackEnrichment()}
 	svc := memory.NewDeezerEnrichment(t, enricher, memory.NewNameKeyedCache[domain.DeezerEnrichment]())
 
-	e, err := svc.Execute(context.Background(), domain.ResultKindArtist, "Daft Punk", "")
+	e, err := svc.Execute(t.Context(), domain.ResultKindArtist, "Daft Punk", "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -53,11 +52,11 @@ func TestDeezerEnrichmentService_CacheHitShortCircuits(t *testing.T) {
 	cache := memory.NewNameKeyedCache[domain.DeezerEnrichment]()
 	svc := memory.NewDeezerEnrichment(t, enricher, cache)
 
-	_, _ = svc.Execute(context.Background(), domain.ResultKindTrack, "Lose Yourself", "Eminem")
+	_, _ = svc.Execute(t.Context(), domain.ResultKindTrack, "Lose Yourself", "Eminem")
 	if enricher.Lookups != 1 || cache.Sets() != 1 {
 		t.Fatalf("setup: lookups=%d sets=%d", enricher.Lookups, cache.Sets())
 	}
-	_, _ = svc.Execute(context.Background(), domain.ResultKindTrack, "Lose Yourself", "Eminem")
+	_, _ = svc.Execute(t.Context(), domain.ResultKindTrack, "Lose Yourself", "Eminem")
 	if enricher.Resolves != 1 || enricher.Lookups != 1 {
 		t.Errorf("expected cache hit (no extra resolve/lookup), got resolves=%d lookups=%d",
 			enricher.Resolves, enricher.Lookups)
@@ -69,7 +68,7 @@ func TestDeezerEnrichmentService_UnresolvedCachedNegative(t *testing.T) {
 	cache := memory.NewNameKeyedCache[domain.DeezerEnrichment]()
 	svc := memory.NewDeezerEnrichment(t, enricher, cache)
 
-	e, err := svc.Execute(context.Background(), domain.ResultKindTrack, "Nonexistent", "Nobody")
+	e, err := svc.Execute(t.Context(), domain.ResultKindTrack, "Nonexistent", "Nobody")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -89,7 +88,7 @@ func TestDeezerEnrichmentService_ResolveErrorDegradesToEmpty(t *testing.T) {
 	cache := memory.NewNameKeyedCache[domain.DeezerEnrichment]()
 	svc := memory.NewDeezerEnrichment(t, enricher, cache)
 
-	e, err := svc.Execute(context.Background(), domain.ResultKindAlbum, "Discovery", "Daft Punk")
+	e, err := svc.Execute(t.Context(), domain.ResultKindAlbum, "Discovery", "Daft Punk")
 	if !errors.Is(err, domain.ErrEnrichmentDegraded) {
 		t.Fatalf("a fetch error must surface as ErrDegraded (distinct from no data), got %v", err)
 	}
@@ -128,7 +127,7 @@ func TestDeezerEnrichmentService_AnAbsentCacheStillResolves(t *testing.T) {
 	enricher := &memory.DeezerEnricher{ResolvedID: "1", Enrichment: sampleDeezerTrackEnrichment()}
 	svc := memory.NewDeezerEnrichment(t, enricher, service.NoNameKeyedCache[domain.DeezerEnrichment]{})
 
-	e, err := svc.Execute(context.Background(), domain.ResultKindTrack, "Lose Yourself", "Eminem")
+	e, err := svc.Execute(t.Context(), domain.ResultKindTrack, "Lose Yourself", "Eminem")
 
 	if err != nil || e.IsZero() {
 		t.Errorf("got %+v err=%v, want the resolved enrichment without a cache", e, err)
@@ -141,7 +140,7 @@ func TestDeezerEnrichmentService_SymbolOnlyNamesRunUncached(t *testing.T) {
 	svc := memory.NewDeezerEnrichment(t, enricher, cache)
 
 	for range 2 {
-		if _, err := svc.Execute(context.Background(), domain.ResultKindTrack, "!!!", "!!!"); err != nil {
+		if _, err := svc.Execute(t.Context(), domain.ResultKindTrack, "!!!", "!!!"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 	}
@@ -159,8 +158,8 @@ func TestDeezerEnrichmentService_CacheKeyDistinguishesSplitsOfTheSameWords(t *te
 	cache := memory.NewNameKeyedCache[domain.DeezerEnrichment]()
 	svc := memory.NewDeezerEnrichment(t, enricher, cache)
 
-	_, _ = svc.Execute(context.Background(), domain.ResultKindTrack, "C", "A B")
-	_, _ = svc.Execute(context.Background(), domain.ResultKindTrack, "B C", "A")
+	_, _ = svc.Execute(t.Context(), domain.ResultKindTrack, "C", "A B")
+	_, _ = svc.Execute(t.Context(), domain.ResultKindTrack, "B C", "A")
 
 	if enricher.Resolves != 2 || cache.Len() != 2 {
 		t.Errorf("resolves = %d, cached entries = %d, want 2 and 2 (distinct artist/title splits must not share a key)", enricher.Resolves, cache.Len())
@@ -172,8 +171,8 @@ func TestDeezerEnrichmentService_CacheKeyPartitionsByKind(t *testing.T) {
 	cache := memory.NewNameKeyedCache[domain.DeezerEnrichment]()
 	svc := memory.NewDeezerEnrichment(t, enricher, cache)
 
-	_, _ = svc.Execute(context.Background(), domain.ResultKindTrack, "One More Time", "Daft Punk")
-	_, _ = svc.Execute(context.Background(), domain.ResultKindAlbum, "One More Time", "Daft Punk")
+	_, _ = svc.Execute(t.Context(), domain.ResultKindTrack, "One More Time", "Daft Punk")
+	_, _ = svc.Execute(t.Context(), domain.ResultKindAlbum, "One More Time", "Daft Punk")
 
 	if enricher.Resolves != 2 || cache.Len() != 2 {
 		t.Errorf("resolves = %d, cached entries = %d, want 2 and 2 (distinct kinds must not share a key)", enricher.Resolves, cache.Len())

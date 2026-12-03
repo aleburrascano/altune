@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
@@ -38,7 +39,7 @@ func TestHealthDecodesStubbedResponse(t *testing.T) {
 	defer srv.Close()
 
 	c := newClient(t, srv.URL)
-	got, err := c.Health(context.Background())
+	got, err := c.Health(t.Context())
 	if err != nil {
 		t.Fatalf("Health: unexpected error: %v", err)
 	}
@@ -56,7 +57,7 @@ func TestAttachesOperatorBearer(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := newClient(t, srv.URL).AdminHealth(context.Background()); err != nil {
+	if _, err := newClient(t, srv.URL).AdminHealth(t.Context()); err != nil {
 		t.Fatalf("AdminHealth: %v", err)
 	}
 	if want := "Bearer " + testToken; gotAuth != want {
@@ -73,7 +74,7 @@ func TestUnreachableYieldsSourceDown(t *testing.T) {
 	srv.Close()
 
 	c := newClient(t, url)
-	_, err := c.Health(context.Background())
+	_, err := c.Health(t.Context())
 	if err == nil {
 		t.Fatal("Health against a closed server returned nil error")
 	}
@@ -94,7 +95,7 @@ func TestSendsCorrelationID(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := newClient(t, srv.URL).Health(context.Background()); err != nil {
+	if _, err := newClient(t, srv.URL).Health(t.Context()); err != nil {
 		t.Fatalf("Health: %v", err)
 	}
 	if got == "" {
@@ -117,7 +118,7 @@ func TestAPIErrorRecordsEchoedCorrelationID(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	_, err := newClient(t, srv.URL).Health(context.Background())
+	_, err := newClient(t, srv.URL).Health(t.Context())
 	var apiErr *domain.APIError
 	if !errors.As(err, &apiErr) {
 		t.Fatalf("error %v (%T) is not an APIError", err, err)
@@ -132,7 +133,7 @@ func TestSourceDownRecordsOutboundCorrelationID(t *testing.T) {
 	url := srv.URL
 	srv.Close()
 
-	_, err := newClient(t, url).Health(context.Background())
+	_, err := newClient(t, url).Health(t.Context())
 	var sd *domain.SourceDownError
 	if !errors.As(err, &sd) {
 		t.Fatalf("error %v (%T) is not a SourceDownError", err, err)
@@ -154,7 +155,7 @@ func TestTimeoutIsSourceDown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	if _, err := c.Health(context.Background()); !domain.IsSourceDown(err) {
+	if _, err := c.Health(t.Context()); !domain.IsSourceDown(err) {
 		t.Fatalf("timeout error = %v, want source-down", err)
 	}
 }
@@ -166,7 +167,7 @@ func TestNon2xxYieldsAPIError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	_, err := newClient(t, srv.URL).Health(context.Background())
+	_, err := newClient(t, srv.URL).Health(t.Context())
 	if domain.IsSourceDown(err) {
 		t.Fatalf("401 misclassified as source-down: %v", err)
 	}
@@ -185,7 +186,7 @@ func TestMalformedBodyIsDecodeError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := newClient(t, srv.URL).Health(context.Background()); err == nil {
+	if _, err := newClient(t, srv.URL).Health(t.Context()); err == nil {
 		t.Fatal("malformed body returned nil error")
 	}
 }
@@ -198,7 +199,7 @@ func TestOversizedBodyIsBounded(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := newClient(t, srv.URL).Health(context.Background()); err == nil {
+	if _, err := newClient(t, srv.URL).Health(t.Context()); err == nil {
 		t.Fatal("oversized body returned nil error; read was not bounded")
 	}
 }
@@ -214,7 +215,7 @@ func TestTokenSourceErrorFailsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	if _, err := c.AdminHealth(context.Background()); err == nil {
+	if _, err := c.AdminHealth(t.Context()); err == nil {
 		t.Fatal("empty token source returned nil error")
 	}
 	if hit {
@@ -326,7 +327,7 @@ func (s *stubSSE) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		http.Error(w, "no flush", http.StatusInternalServerError)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -394,7 +395,7 @@ func recv(t *testing.T, ch <-chan domain.Event) domain.Event {
 			t.Fatal("events channel closed while awaiting an event")
 		}
 		return ev
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("timed out waiting for an event")
 		return domain.Event{}
 	}
@@ -423,7 +424,7 @@ func TestConsumerReceivesDecodedEvents(t *testing.T) {
 	defer srv.Close()
 
 	c, _ := newConsumer(t, srv.URL)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
@@ -447,7 +448,7 @@ func TestConsumerReconnectsWithBackoff(t *testing.T) {
 	defer srv.Close()
 
 	c, bo := newConsumer(t, srv.URL)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
@@ -470,7 +471,7 @@ func TestConsumerReportsSourceDownAndRecovers(t *testing.T) {
 
 	m := clocktest.NewManual(when)
 	c, _ := newConsumerOn(t, srv.URL, manualClock(m))
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
@@ -496,27 +497,37 @@ func TestConsumerReportsSourceDownAndRecovers(t *testing.T) {
 	}
 }
 
-func TestConsumerNon200IsAPIErrorNotSourceDown(t *testing.T) {
+func serverAnswering(t *testing.T, status int, body string) *httptest.Server {
+	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusBadGateway)
-		_, _ = w.Write([]byte("upstream down"))
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
 	}))
-	defer srv.Close()
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func requireAPIErrorNotSourceDown(t *testing.T, err error, status int) {
+	t.Helper()
+	if domain.IsSourceDown(err) {
+		t.Fatalf("%d misclassified as source-down: %v", status, err)
+	}
+	var apiErr *domain.APIError
+	if !errors.As(err, &apiErr) || apiErr.StatusCode != status {
+		t.Fatalf("LastError = %v (%T), want APIError %d", err, err, status)
+	}
+}
+
+func TestConsumerNon200IsAPIErrorNotSourceDown(t *testing.T) {
+	srv := serverAnswering(t, http.StatusBadGateway, "upstream down")
 
 	c, _ := newConsumer(t, srv.URL)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
 	eventually(t, "status down on 502", func() bool { return c.Status() == domain.StatusDown })
-	err := c.LastError()
-	if domain.IsSourceDown(err) {
-		t.Fatalf("502 misclassified as source-down: %v", err)
-	}
-	var apiErr *domain.APIError
-	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusBadGateway {
-		t.Fatalf("LastError = %v (%T), want APIError 502", err, err)
-	}
+	requireAPIErrorNotSourceDown(t, c.LastError(), http.StatusBadGateway)
 }
 
 func TestConsumerHungConnectIsSourceDown(t *testing.T) {
@@ -536,7 +547,7 @@ func TestConsumerHungConnectIsSourceDown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewConsumer: %v", err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
@@ -550,12 +561,12 @@ func TestConsumerRunOnce(t *testing.T) {
 	defer srv.Close()
 
 	c, _ := newConsumer(t, srv.URL)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
 	eventually(t, "first Run took the started guard", func() bool { return c.Status() != domain.StatusConnecting })
-	if err := c.Run(context.Background()); err == nil {
+	if err := c.Run(t.Context()); err == nil {
 		t.Fatal("second Run returned nil; expected an already-running error")
 	}
 }
@@ -567,7 +578,7 @@ func TestConsumerShutdownClosesEventsNoLeak(t *testing.T) {
 
 	c, _ := newConsumer(t, srv.URL)
 	before := runtime.NumGoroutine()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	errCh := make(chan error, 1)
 	go func() { errCh <- c.Run(ctx) }()
 
@@ -579,7 +590,7 @@ func TestConsumerShutdownClosesEventsNoLeak(t *testing.T) {
 		if err == nil {
 			t.Fatal("Run returned nil on shutdown; want ctx error")
 		}
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("Run did not return after ctx cancellation")
 	}
 	drainUntilClosed(t, c.Events())
@@ -620,7 +631,7 @@ func runConsumer(t *testing.T, c *goapi.Consumer, ctx context.Context) <-chan st
 
 func drainUntilClosed(t *testing.T, ch <-chan domain.Event) {
 	t.Helper()
-	timeout := time.After(2 * time.Second)
+	timeout := timingtest.After(2 * time.Second)
 	for {
 		select {
 		case _, open := <-ch:
@@ -640,7 +651,7 @@ func TestConsumerLastErrorClearsOnRecovery(t *testing.T) {
 
 	m := clocktest.NewManual(clock.Now())
 	c, _ := newConsumerOn(t, srv.URL, manualClock(m))
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
@@ -688,7 +699,7 @@ func TestAdminProviderUsageDecodesStubbedResponse(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	got, err := newClient(t, srv.URL).AdminProviderUsage(context.Background())
+	got, err := newClient(t, srv.URL).AdminProviderUsage(t.Context())
 	if err != nil {
 		t.Fatalf("AdminProviderUsage: unexpected error: %v", err)
 	}
@@ -718,7 +729,7 @@ func TestAdminProviderUsageAttachesOperatorBearer(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := newClient(t, srv.URL).AdminProviderUsage(context.Background()); err != nil {
+	if _, err := newClient(t, srv.URL).AdminProviderUsage(t.Context()); err != nil {
 		t.Fatalf("AdminProviderUsage: %v", err)
 	}
 	if want := "Bearer " + testToken; gotAuth != want {
@@ -731,7 +742,7 @@ func TestAdminProviderUsageUnreachableYieldsSourceDown(t *testing.T) {
 	url := srv.URL
 	srv.Close()
 
-	_, err := newClient(t, url).AdminProviderUsage(context.Background())
+	_, err := newClient(t, url).AdminProviderUsage(t.Context())
 	if !domain.IsSourceDown(err) {
 		t.Fatalf("error %v (%T) is not a SourceDownError", err, err)
 	}
@@ -748,7 +759,7 @@ func TestAdminProviderUsageForbiddenYieldsAPIError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	_, err := newClient(t, srv.URL).AdminProviderUsage(context.Background())
+	_, err := newClient(t, srv.URL).AdminProviderUsage(t.Context())
 	if domain.IsSourceDown(err) {
 		t.Fatalf("403 misclassified as source-down: %v", err)
 	}
@@ -817,7 +828,7 @@ func TestAdminEvalDecodesStubbedResponse(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	got, err := newClient(t, srv.URL).AdminEval(context.Background())
+	got, err := newClient(t, srv.URL).AdminEval(t.Context())
 	if err != nil {
 		t.Fatalf("AdminEval: unexpected error: %v", err)
 	}
@@ -845,7 +856,7 @@ func TestAdminEvalNoDataLeavesScoreNil(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	got, err := newClient(t, srv.URL).AdminEval(context.Background())
+	got, err := newClient(t, srv.URL).AdminEval(t.Context())
 	if err != nil {
 		t.Fatalf("AdminEval: %v", err)
 	}
@@ -864,7 +875,7 @@ func TestAdminAcquisitionDecodesStubbedResponse(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	got, err := newClient(t, srv.URL).AdminAcquisition(context.Background())
+	got, err := newClient(t, srv.URL).AdminAcquisition(t.Context())
 	if err != nil {
 		t.Fatalf("AdminAcquisition: unexpected error: %v", err)
 	}
@@ -985,10 +996,10 @@ func TestAdminEvalUnreachableYieldsSourceDown(t *testing.T) {
 	url := srv.URL
 	srv.Close()
 
-	if _, err := newClient(t, url).AdminEval(context.Background()); !domain.IsSourceDown(err) {
+	if _, err := newClient(t, url).AdminEval(t.Context()); !domain.IsSourceDown(err) {
 		t.Fatalf("AdminEval against a closed server: err = %v, want source-down", err)
 	}
-	if _, err := newClient(t, url).AdminAcquisition(context.Background()); !domain.IsSourceDown(err) {
+	if _, err := newClient(t, url).AdminAcquisition(t.Context()); !domain.IsSourceDown(err) {
 		t.Fatalf("AdminAcquisition against a closed server: err = %v, want source-down", err)
 	}
 }
@@ -1000,7 +1011,7 @@ func TestAdminEvalForbiddenYieldsAPIError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	_, err := newClient(t, srv.URL).AdminEval(context.Background())
+	_, err := newClient(t, srv.URL).AdminEval(t.Context())
 	if domain.IsSourceDown(err) {
 		t.Fatalf("403 misclassified as source-down: %v", err)
 	}
@@ -1015,8 +1026,14 @@ func TestAdminEvalAttachesOperatorBearer(t *testing.T) {
 		name string
 		call func(*goapi.Client) error
 	}{
-		{"eval", func(c *goapi.Client) error { _, e := c.AdminEval(context.Background()); return e }},
-		{"acquisition", func(c *goapi.Client) error { _, e := c.AdminAcquisition(context.Background()); return e }},
+		{"eval", func(c *goapi.Client) error {
+			_, e := c.AdminEval(t.Context())
+			return errtest.Surface(e)
+		}},
+		{"acquisition", func(c *goapi.Client) error {
+			_, e := c.AdminAcquisition(t.Context())
+			return errtest.Surface(e)
+		}},
 	} {
 		var gotAuth string
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1039,7 +1056,7 @@ func TestAdminEvalMalformedBodyIsDecodeError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := newClient(t, srv.URL).AdminEval(context.Background()); err == nil {
+	if _, err := newClient(t, srv.URL).AdminEval(t.Context()); err == nil {
 		t.Fatal("malformed eval body returned nil error")
 	}
 }
@@ -1060,7 +1077,7 @@ func TestHealthProbesPublicEvenWhenTokenSourceAlwaysErrors(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	got, err := c.Health(context.Background())
+	got, err := c.Health(t.Context())
 	if err != nil {
 		t.Fatalf("Health with an always-erroring token source: %v", err)
 	}
@@ -1081,7 +1098,7 @@ func TestHealthDegradedBodyIsReadableNotAnAPIError(t *testing.T) {
 	defer srv.Close()
 
 	c := newClient(t, srv.URL)
-	got, err := c.Health(context.Background())
+	got, err := c.Health(t.Context())
 	if err != nil {
 		var apiErr *domain.APIError
 		if errors.As(err, &apiErr) {
@@ -1124,7 +1141,7 @@ func TestAdminHealthDecodesStubbedResponse(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	got, err := newClient(t, srv.URL).AdminHealth(context.Background())
+	got, err := newClient(t, srv.URL).AdminHealth(t.Context())
 	if err != nil {
 		t.Fatalf("AdminHealth: unexpected error: %v", err)
 	}
@@ -1149,7 +1166,7 @@ func TestAdminHealthReportsDownDependency(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	got, err := newClient(t, srv.URL).AdminHealth(context.Background())
+	got, err := newClient(t, srv.URL).AdminHealth(t.Context())
 	if err != nil {
 		t.Fatalf("AdminHealth: %v", err)
 	}
@@ -1170,7 +1187,7 @@ func TestAdminHealthAttachesOperatorBearer(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := newClient(t, srv.URL).AdminHealth(context.Background()); err != nil {
+	if _, err := newClient(t, srv.URL).AdminHealth(t.Context()); err != nil {
 		t.Fatalf("AdminHealth: %v", err)
 	}
 	if want := "Bearer " + testToken; gotAuth != want {
@@ -1186,7 +1203,7 @@ func TestAdminHealthUnreachableYieldsSourceDown(t *testing.T) {
 	url := srv.URL
 	srv.Close()
 
-	_, err := newClient(t, url).AdminHealth(context.Background())
+	_, err := newClient(t, url).AdminHealth(t.Context())
 	if err == nil {
 		t.Fatal("AdminHealth against a closed server returned nil error")
 	}
@@ -1206,7 +1223,7 @@ func TestAdminHealthForbiddenYieldsAPIError(t *testing.T) {
 			_, _ = w.Write([]byte(`{"error":"operator access required"}`))
 		}))
 
-		_, err := newClient(t, srv.URL).AdminHealth(context.Background())
+		_, err := newClient(t, srv.URL).AdminHealth(t.Context())
 		srv.Close()
 		if domain.IsSourceDown(err) {
 			t.Fatalf("status %d misclassified as source-down: %v", status, err)
@@ -1233,7 +1250,7 @@ func TestAdminHealthTimeoutIsSourceDown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	if _, err := c.AdminHealth(context.Background()); !domain.IsSourceDown(err) {
+	if _, err := c.AdminHealth(t.Context()); !domain.IsSourceDown(err) {
 		t.Fatalf("timeout error = %v, want source-down", err)
 	}
 }
@@ -1244,7 +1261,7 @@ func TestAdminHealthMalformedBodyIsDecodeError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := newClient(t, srv.URL).AdminHealth(context.Background()); err == nil {
+	if _, err := newClient(t, srv.URL).AdminHealth(t.Context()); err == nil {
 		t.Fatal("malformed body returned nil error")
 	}
 }
@@ -1257,7 +1274,7 @@ func TestAdminHealthOversizedBodyIsBounded(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := newClient(t, srv.URL).AdminHealth(context.Background()); err == nil {
+	if _, err := newClient(t, srv.URL).AdminHealth(t.Context()); err == nil {
 		t.Fatal("oversized body returned nil error; read was not bounded")
 	}
 }
@@ -1273,7 +1290,7 @@ func TestAdminHealthTokenSourceErrorFailsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	if _, err := c.AdminHealth(context.Background()); err == nil {
+	if _, err := c.AdminHealth(t.Context()); err == nil {
 		t.Fatal("empty token source returned nil error")
 	}
 	if hit {
@@ -1289,7 +1306,7 @@ func TestAdminHealthDegradedBodyDecodesLive(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	got, err := newClient(t, srv.URL).AdminHealth(context.Background())
+	got, err := newClient(t, srv.URL).AdminHealth(t.Context())
 	if err != nil {
 		t.Fatalf("AdminHealth: unexpected error on 503 body: %v", err)
 	}
@@ -1311,7 +1328,7 @@ func TestAdminHealthNon503NonOKStillAPIError(t *testing.T) {
 			_, _ = w.Write([]byte(`{"db":"ok","redis":"down","auth":"ok"}`))
 		}))
 
-		_, err := newClient(t, srv.URL).AdminHealth(context.Background())
+		_, err := newClient(t, srv.URL).AdminHealth(t.Context())
 		srv.Close()
 
 		var apiErr *domain.APIError
@@ -1365,7 +1382,7 @@ func (s *stubLogSSE) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		http.Error(w, "no flush", http.StatusInternalServerError)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -1419,7 +1436,7 @@ func recvLog(t *testing.T, ch <-chan domain.LogRecord) domain.LogRecord {
 			t.Fatal("records channel closed while awaiting a record")
 		}
 		return rec
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("timed out waiting for a log record")
 		return domain.LogRecord{}
 	}
@@ -1448,7 +1465,7 @@ func TestLogsConsumerDecodesRecords(t *testing.T) {
 	defer srv.Close()
 
 	c, _ := newLogsConsumer(t, srv.URL)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runLogsConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
@@ -1473,7 +1490,7 @@ func TestLogsConsumerReconnectsWithBackoff(t *testing.T) {
 	defer srv.Close()
 
 	c, bo := newLogsConsumer(t, srv.URL)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runLogsConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
@@ -1496,7 +1513,7 @@ func TestLogsConsumerReportsSourceDownAndRecovers(t *testing.T) {
 
 	m := clocktest.NewManual(when)
 	c, _ := newLogsConsumerOn(t, srv.URL, manualClock(m))
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runLogsConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
@@ -1523,26 +1540,15 @@ func TestLogsConsumerReportsSourceDownAndRecovers(t *testing.T) {
 }
 
 func TestLogsConsumerNon200IsAPIErrorNotSourceDown(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusUnauthorized)
-		_, _ = w.Write([]byte("nope"))
-	}))
-	defer srv.Close()
+	srv := serverAnswering(t, http.StatusUnauthorized, "nope")
 
 	c, _ := newLogsConsumer(t, srv.URL)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runLogsConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
 	eventually(t, "status down on 401", func() bool { return c.Status() == domain.StatusDown })
-	err := c.LastError()
-	if domain.IsSourceDown(err) {
-		t.Fatalf("401 misclassified as source-down: %v", err)
-	}
-	var apiErr *domain.APIError
-	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("LastError = %v (%T), want APIError 401", err, err)
-	}
+	requireAPIErrorNotSourceDown(t, c.LastError(), http.StatusUnauthorized)
 }
 
 func TestLogsConsumerSkipsMalformedFrameKeepsStream(t *testing.T) {
@@ -1556,7 +1562,7 @@ func TestLogsConsumerSkipsMalformedFrameKeepsStream(t *testing.T) {
 	defer srv.Close()
 
 	c, _ := newLogsConsumer(t, srv.URL)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runLogsConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
@@ -1573,7 +1579,7 @@ func TestLogsConsumerOversizedFrameReconnects(t *testing.T) {
 
 	m := clocktest.NewManual(clock.Now())
 	c, _ := newLogsConsumerOn(t, srv.URL, manualClock(m))
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runLogsConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
@@ -1590,12 +1596,12 @@ func TestLogsConsumerRunOnce(t *testing.T) {
 	defer srv.Close()
 
 	c, _ := newLogsConsumer(t, srv.URL)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runLogsConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
 	eventually(t, "first Run took the started guard", func() bool { return c.Status() != domain.StatusConnecting })
-	if err := c.Run(context.Background()); err == nil {
+	if err := c.Run(t.Context()); err == nil {
 		t.Fatal("second Run returned nil; expected an already-running error")
 	}
 }
@@ -1607,7 +1613,7 @@ func TestLogsConsumerShutdownClosesRecordsNoLeak(t *testing.T) {
 
 	c, _ := newLogsConsumer(t, srv.URL)
 	before := runtime.NumGoroutine()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	errCh := make(chan error, 1)
 	go func() { errCh <- c.Run(ctx) }()
 
@@ -1619,7 +1625,7 @@ func TestLogsConsumerShutdownClosesRecordsNoLeak(t *testing.T) {
 		if err == nil {
 			t.Fatal("Run returned nil on shutdown; want ctx error")
 		}
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("Run did not return after ctx cancellation")
 	}
 	drainLogsUntilClosed(t, c.Records())
@@ -1650,7 +1656,7 @@ func TestNewLogsConsumerValidatesConfig(t *testing.T) {
 
 func drainLogsUntilClosed(t *testing.T, ch <-chan domain.LogRecord) {
 	t.Helper()
-	timeout := time.After(2 * time.Second)
+	timeout := timingtest.After(2 * time.Second)
 	for {
 		select {
 		case _, open := <-ch:
@@ -1670,7 +1676,7 @@ func TestLogsConsumerLastErrorClearsOnRecovery(t *testing.T) {
 
 	m := clocktest.NewManual(clock.Now())
 	c, _ := newLogsConsumerOn(t, srv.URL, manualClock(m))
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runLogsConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
@@ -1728,7 +1734,7 @@ func TestAdminMetricsLiveDecodesStubbedResponse(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	got, err := newClient(t, srv.URL).AdminMetricsLive(context.Background())
+	got, err := newClient(t, srv.URL).AdminMetricsLive(t.Context())
 	if err != nil {
 		t.Fatalf("AdminMetricsLive: unexpected error: %v", err)
 	}
@@ -1757,7 +1763,7 @@ func TestAdminMetricsLiveDecodesStatusClasses(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	got, err := newClient(t, srv.URL).AdminMetricsLive(context.Background())
+	got, err := newClient(t, srv.URL).AdminMetricsLive(t.Context())
 	if err != nil {
 		t.Fatalf("AdminMetricsLive: unexpected error: %v", err)
 	}
@@ -1776,7 +1782,7 @@ func TestAdminMetricsLiveAttachesOperatorBearer(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := newClient(t, srv.URL).AdminMetricsLive(context.Background()); err != nil {
+	if _, err := newClient(t, srv.URL).AdminMetricsLive(t.Context()); err != nil {
 		t.Fatalf("AdminMetricsLive: %v", err)
 	}
 	if want := "Bearer " + testToken; gotAuth != want {
@@ -1789,7 +1795,7 @@ func TestAdminMetricsLiveUnreachableYieldsSourceDown(t *testing.T) {
 	url := srv.URL
 	srv.Close()
 
-	_, err := newClient(t, url).AdminMetricsLive(context.Background())
+	_, err := newClient(t, url).AdminMetricsLive(t.Context())
 	if !domain.IsSourceDown(err) {
 		t.Fatalf("error %v (%T) is not a SourceDownError", err, err)
 	}
@@ -1806,7 +1812,7 @@ func TestAdminMetricsLiveForbiddenYieldsAPIError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	_, err := newClient(t, srv.URL).AdminMetricsLive(context.Background())
+	_, err := newClient(t, srv.URL).AdminMetricsLive(t.Context())
 	if domain.IsSourceDown(err) {
 		t.Fatalf("403 misclassified as source-down: %v", err)
 	}
@@ -1888,7 +1894,7 @@ func TestAdminDiscographyQualityDecodesStubbedResponse(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	got, err := newClient(t, srv.URL).AdminDiscographyQuality(context.Background())
+	got, err := newClient(t, srv.URL).AdminDiscographyQuality(t.Context())
 	if err != nil {
 		t.Fatalf("AdminDiscographyQuality: unexpected error: %v", err)
 	}
@@ -1930,7 +1936,7 @@ func TestAdminDiscographyQualityToleratesVersionSkew(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	got, err := newClient(t, srv.URL).AdminDiscographyQuality(context.Background())
+	got, err := newClient(t, srv.URL).AdminDiscographyQuality(t.Context())
 	if err != nil {
 		t.Fatalf("AdminDiscographyQuality with extra fields: %v", err)
 	}
@@ -1946,7 +1952,7 @@ func TestAdminDiscographyQualityRejectsNonOperator(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := newClient(t, srv.URL).AdminDiscographyQuality(context.Background()); err == nil {
+	if _, err := newClient(t, srv.URL).AdminDiscographyQuality(t.Context()); err == nil {
 		t.Fatal("AdminDiscographyQuality: want an error on a 403, got nil")
 	}
 }

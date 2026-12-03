@@ -2,6 +2,7 @@ package httpserver_test
 
 import (
 	"altune/go-api/internal/shared/httpserver"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"net/http"
@@ -19,11 +20,11 @@ func TestRequestTimeout_CancelsRequestContextAfterBudget(t *testing.T) {
 			select {
 			case <-r.Context().Done():
 				cause = r.Context().Err()
-			case <-time.After(cutoffWait):
+			case <-timingtest.After(cutoffWait):
 			}
 		}))
 
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
 
 		if !errors.Is(cause, context.DeadlineExceeded) {
 			t.Fatalf("context error = %v, want deadline exceeded", cause)

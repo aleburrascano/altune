@@ -2,6 +2,8 @@ package domain_test
 
 import (
 	"altune/go-api/internal/overseer/internal/domain"
+	"altune/go-api/internal/shared/timingtest"
+	"fmt"
 	"math"
 	"testing"
 	"time"
@@ -95,13 +97,8 @@ func TestSLOWindowClampsGoodToTotal(t *testing.T) {
 
 func TestNewSLOWindowRefusesATargetOutsideZeroToOne(t *testing.T) {
 	for _, target := range []float64{0, 1, -0.5, 1.5} {
-		func() {
-			defer func() {
-				if recover() == nil {
-					t.Errorf("target %v: want a panic at construction", target)
-				}
-			}()
+		timingtest.ExpectPanic(t, fmt.Sprintf("target %v: want a panic at construction", target), func() {
 			domain.NewSLOWindow(domain.SLO{Name: "bad", Target: target})
-		}()
+		})
 	}
 }

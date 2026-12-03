@@ -5,12 +5,14 @@ import (
 	"altune/go-api/internal/search/internal/contracttest"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/base64"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -306,7 +308,7 @@ func TestAppleMusicAdapter_bundleWithoutATokenFailsBeforeTheAPI(t *testing.T) {
 }
 
 func TestAppleMusicAdapter_Name(t *testing.T) {
-	a := applemusic.NewAppleMusicAdapter(http.DefaultClient, clock.Now)
+	a := applemusic.NewAppleMusicAdapter((&http.Client{}), clock.Now)
 	if got := a.Name(); got != domain.ProviderAppleMusic {
 		t.Errorf("Name() = %v, want %v", got, domain.ProviderAppleMusic)
 	}
@@ -356,19 +358,19 @@ func appleMusicCallSites() []struct {
 	}{
 		{"search", func(ctx context.Context, a *applemusic.AppleMusicAdapter) error {
 			_, err := a.Search(ctx, "q", all)
-			return err
+			return errtest.Surface(err)
 		}, "decode catalog search response: "},
 		{"album tracks", func(ctx context.Context, a *applemusic.AppleMusicAdapter) error {
 			_, err := a.GetAlbumTracks(ctx, domain.ProviderAppleMusic, "al-1")
-			return err
+			return errtest.Surface(err)
 		}, "decode album tracks response: "},
 		{"artist albums", func(ctx context.Context, a *applemusic.AppleMusicAdapter) error {
 			_, err := a.GetArtistAlbums(ctx, domain.ProviderAppleMusic, "ar-1")
-			return err
+			return errtest.Surface(err)
 		}, "decode catalog response: "},
 		{"artist top tracks", func(ctx context.Context, a *applemusic.AppleMusicAdapter) error {
 			_, err := a.GetArtistTopTracks(ctx, domain.ProviderAppleMusic, "ar-1")
-			return err
+			return errtest.Surface(err)
 		}, "decode catalog response: "},
 	}
 }
@@ -430,10 +432,10 @@ func TestAppleMusicAdapter_callSites_malformedBodyIsWrappedDecodeError(t *testin
 }
 
 func TestAlbumTracksLive_E2E(t *testing.T) {
-	if os.Getenv("SPOTIFY_LIVE") != "1" {
+	if dbtest.Getenv("SPOTIFY_LIVE") != "1" {
 		t.Skip("set SPOTIFY_LIVE=1")
 	}
-	ctx := context.Background()
+	ctx := t.Context()
 	client := &http.Client{Timeout: 15 * time.Second}
 
 	ap := applemusic.NewAppleMusicAdapter(client, clock.Now)
@@ -448,11 +450,7 @@ func TestAlbumTracksLive_E2E(t *testing.T) {
 }
 
 func TestNewAppleMusicAdapter_PanicsOnANilClock(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Fatal("NewAppleMusicAdapter without a clock did not panic")
-		}
-	}()
-
-	applemusic.NewAppleMusicAdapter(http.DefaultClient, nil)
+	timingtest.ExpectPanic(t, "NewAppleMusicAdapter without a clock did not panic", func() {
+		applemusic.NewAppleMusicAdapter((&http.Client{}), nil)
+	})
 }

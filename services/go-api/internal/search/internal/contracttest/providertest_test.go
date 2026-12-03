@@ -2,6 +2,7 @@ package contracttest_test
 
 import (
 	"altune/go-api/internal/search/internal/contracttest"
+	"altune/go-api/internal/shared/timingtest"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -16,11 +17,11 @@ func TestNewClient_RewritesHostKeepsPath(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	resp, err := contracttest.NewClient(srv.URL).Get("https://theaudiodb.com/x")
+	resp, err := timingtest.GetVia(t, contracttest.NewClient(srv.URL), "https://theaudiodb.com/x")
 	if err != nil || resp == nil {
 		t.Fatalf("Get: resp %v, err %v", resp, err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if gotPath != "/x" {
 		t.Errorf("server saw path %q, want /x", gotPath)
 	}
@@ -36,11 +37,11 @@ func TestArtworkFailureHandlers_AllFail(t *testing.T) {
 			srv := httptest.NewServer(h)
 			defer srv.Close()
 			client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-			resp, err := client.Get(srv.URL + "/p")
+			resp, err := timingtest.GetVia(t, client, srv.URL+"/p")
 			if err != nil {
 				t.Fatalf("Get: %v", err)
 			}
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			if resp.StatusCode != http.StatusOK {
 				return
 			}
@@ -60,10 +61,10 @@ func TestCancelMidRequestServer_CancelsContextOnRequest(t *testing.T) {
 	if ctx.Err() != nil {
 		t.Fatal("context cancelled before any request")
 	}
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL, nil)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL, http.NoBody)
 	resp, err := http.DefaultClient.Do(req)
 	if err == nil {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		t.Fatal("expected the request to fail once cancelled")
 	}
 	select {

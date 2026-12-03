@@ -3,7 +3,6 @@ package cache_test
 import (
 	"altune/go-api/internal/search/internal/adapters/cache"
 	"altune/go-api/internal/search/internal/domain"
-	"context"
 	"reflect"
 	"testing"
 	"time"
@@ -16,7 +15,7 @@ const (
 
 func TestRedisEnrichmentCache_NilClientNoOp(t *testing.T) {
 	c := built(cache.NewRedisEnrichmentCache(nil, testSignal()))
-	ctx := context.Background()
+	ctx := t.Context()
 
 	if _, found, err := c.Get(ctx, domain.ResultKindAlbum, "mbid"); found || err != nil {
 		t.Errorf("nil-client Get must miss with no error, got found=%v err=%v", found, err)
@@ -41,7 +40,7 @@ func TestRedisEnrichmentCache_NilClientNoOp(t *testing.T) {
 func TestRedisEnrichmentCache_StoresEachFamilyUnderItsKeyAndTTL(t *testing.T) {
 	server, client := newRedis(t)
 	c := built(cache.NewRedisEnrichmentCache(client, testSignal()))
-	ctx := context.Background()
+	ctx := t.Context()
 
 	if err := c.Set(ctx, domain.ResultKindAlbum, "abc", domain.MusicBrainzEnrichment{MBID: "abc"}); err != nil {
 		t.Fatalf("Set: %v", err)
@@ -67,7 +66,7 @@ func TestRedisEnrichmentCache_StoresEachFamilyUnderItsKeyAndTTL(t *testing.T) {
 func TestRedisEnrichmentCache_PositiveRoundTrip(t *testing.T) {
 	_, client := newRedis(t)
 	c := built(cache.NewRedisEnrichmentCache(client, testSignal()))
-	ctx := context.Background()
+	ctx := t.Context()
 
 	mbid := domain.MusicBrainzID("qa-mbid")
 	in := domain.MusicBrainzEnrichment{
@@ -111,7 +110,7 @@ func TestRedisEnrichmentCache_AMissReturnsTheEmptyEnrichment(t *testing.T) {
 	_, client := newRedis(t)
 	c := built(cache.NewRedisEnrichmentCache(client, testSignal()))
 
-	got, hit, err := c.Get(context.Background(), domain.ResultKindAlbum, "never-set")
+	got, hit, err := c.Get(t.Context(), domain.ResultKindAlbum, "never-set")
 	if hit || err != nil {
 		t.Fatalf("Get = (hit=%v, err=%v), want a clean miss", hit, err)
 	}
@@ -123,7 +122,7 @@ func TestRedisEnrichmentCache_AMissReturnsTheEmptyEnrichment(t *testing.T) {
 func TestRedisEnrichmentCache_NegativePath(t *testing.T) {
 	_, client := newRedis(t)
 	c := built(cache.NewRedisEnrichmentCache(client, testSignal()))
-	ctx := context.Background()
+	ctx := t.Context()
 	nameKey := "qa-neg|name"
 
 	if neg, err := c.GetNegative(ctx, domain.ResultKindAlbum, nameKey); neg || err != nil {
@@ -145,10 +144,10 @@ func TestRedisEnrichmentCache_NegativePath(t *testing.T) {
 
 func TestRedisEnrichmentCache_SetNegativeReturnsTheRedisError(t *testing.T) {
 	c := built(cache.NewRedisEnrichmentCache(unreachableRedisClient(t), testSignal()))
-	if err := c.SetNegative(context.Background(), domain.ResultKindAlbum, "name"); err == nil {
+	if err := c.SetNegative(t.Context(), domain.ResultKindAlbum, "name"); err == nil {
 		t.Error("SetNegative on an unreachable Redis returned nil, want the error")
 	}
-	if err := c.RememberMBID(context.Background(), domain.ResultKindAlbum, "name", "mbid"); err == nil {
+	if err := c.RememberMBID(t.Context(), domain.ResultKindAlbum, "name", "mbid"); err == nil {
 		t.Error("RememberMBID on an unreachable Redis returned nil, want the error")
 	}
 }
@@ -156,7 +155,7 @@ func TestRedisEnrichmentCache_SetNegativeReturnsTheRedisError(t *testing.T) {
 func TestRedisEnrichmentCache_MBIDIndexRoundTrip(t *testing.T) {
 	server, client := newRedis(t)
 	c := built(cache.NewRedisEnrichmentCache(client, testSignal()))
-	ctx := context.Background()
+	ctx := t.Context()
 	nameKey := "kendrick lamar"
 
 	if _, ok := c.LookupMBID(ctx, domain.ResultKindArtist, nameKey); ok {
@@ -196,7 +195,7 @@ func TestRedisEnrichmentCache_AnEmptyStoredMBIDIsAMiss(t *testing.T) {
 		t.Fatalf("seed: %v", err)
 	}
 
-	if got, ok := c.LookupMBID(context.Background(), domain.ResultKindArtist, "kendrick lamar"); ok {
+	if got, ok := c.LookupMBID(t.Context(), domain.ResultKindArtist, "kendrick lamar"); ok {
 		t.Errorf("LookupMBID = (%q,true), want a miss for an empty stored MBID", got)
 	}
 }

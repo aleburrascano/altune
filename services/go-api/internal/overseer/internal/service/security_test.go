@@ -92,7 +92,7 @@ func startBucketTicking(t *testing.T, s *script, interval time.Duration, newTick
 	b := service.NewSecurityBucket(service.SecurityDeps{NewTicker: newTicker, Prober: s, Interval: interval, Now: s.now})
 	series := &securityRecordingSeries{}
 	b.UseSeries(series)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	b.Start(ctx)
 	return b, series
@@ -376,7 +376,7 @@ func TestUnconfiguredDegrades(t *testing.T) {
 	b := service.NewSecurityBucket(service.SecurityDeps{Now: clock.Now, NewTicker: clock.NewTicker, Interval: time.Hour})
 	series := &securityRecordingSeries{}
 	b.UseSeries(series)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	b.Start(ctx)
 
@@ -397,8 +397,8 @@ func TestCollectAndStoreLeaveTheVerdictAlone(t *testing.T) {
 	b, _, _ := runOnce(t, status(401))
 	before := b.Snapshot()
 
-	signals, err := b.Collect(context.Background())
-	b.Store(context.Background(), []domain.Signal{{Kind: "x"}})
+	signals, err := b.Collect(t.Context())
+	b.Store(t.Context(), []domain.Signal{{Kind: "x"}})
 
 	if signals != nil || err != nil {
 		t.Errorf("Collect = %v, %v, want nothing: the scheduler drives this bucket", signals, err)

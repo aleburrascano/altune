@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"sync/atomic"
@@ -31,7 +32,7 @@ func TestPollSignalIndependentOfAdminRead(t *testing.T) {
 			reader.set(healthyHealth(), tc.adminErr)
 
 			b, probe := probedBucket(t, reader)
-			_, _ = b.Collect(context.Background())
+			_, _ = b.Collect(t.Context())
 			probe.answer(tc.pollHealth, tc.pollErr)
 
 			if got := reliabilitySnapData(t, b.Snapshot()).Reachability; got != tc.wantReach {
@@ -62,7 +63,7 @@ func (p *panicChecker) Health(context.Context) (domain.Health, error) {
 func TestPollerContainsProbePanic(t *testing.T) {
 	checker := &panicChecker{}
 	b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: clock.Now, NewTicker: clock.NewTicker, Checker: checker, Interval: time.Millisecond})
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 
 	b.Start(ctx)
 	reliabilityEventually(t, "probes after the first panic", func() bool { return checker.calls.Load() >= 3 })
@@ -75,7 +76,7 @@ func TestPollerContainsProbePanic(t *testing.T) {
 	}()
 	select {
 	case <-joined:
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("the poller did not stop after panicking probes — panic escaped containment")
 	}
 }
@@ -90,7 +91,7 @@ func TestPollerRunExitsOnCancel(t *testing.T) {
 	checker := &fakeChecker{}
 	checker.set(domain.Health{}, errors.New("down"))
 	b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: clock.Now, NewTicker: clock.NewTicker, Checker: checker, Interval: time.Millisecond})
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 
 	b.Start(ctx)
 	reliabilityEventually(t, "a probe of the down app", func() bool { return checker.probes() > 0 })
@@ -103,7 +104,7 @@ func TestPollerRunExitsOnCancel(t *testing.T) {
 	}()
 	select {
 	case <-joined:
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("the poller did not stop within 2s of ctx cancel — goroutine leak")
 	}
 	if got := reliabilitySnapData(t, b.Snapshot()).Reachability; got != "down" {
@@ -163,7 +164,7 @@ func TestSnapshotNeverPairsDownWithDegraded(t *testing.T) {
 	const polls = 20000
 	checker := &alternatingChecker{}
 	b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: clock.Now, NewTicker: clock.NewTicker, Reader: &reliabilityFakeReader{}, Checker: checker, Interval: fastInterval})
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(func() {
 		cancel()
 		b.Wait()

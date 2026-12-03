@@ -5,6 +5,8 @@ import (
 	"altune/go-api/internal/download/internal/adapters/ytdlp"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"context"
 	"log/slog"
@@ -26,7 +28,7 @@ const (
 )
 
 func TestYtDlpAudioSearcher_Search(t *testing.T) {
-	if os.Getenv("YTDLP_LIVE") != "1" {
+	if dbtest.Getenv("YTDLP_LIVE") != "1" {
 		t.Skip("set YTDLP_LIVE=1 to search YouTube and SoundCloud with the real yt-dlp")
 	}
 	if _, err := exec.LookPath("yt-dlp"); err != nil {
@@ -34,7 +36,7 @@ func TestYtDlpAudioSearcher_Search(t *testing.T) {
 	}
 
 	searcher := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{})
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
 
 	candidates, err := searcher.SearchQueries(ctx, []string{"The Weeknd Blinding Lights"})
@@ -61,7 +63,7 @@ func downloadArgv(t *testing.T, s *ytdlp.YouTubeAudioSearcher, url string) []str
 	t.Helper()
 	outDir := t.TempDir()
 	calls := installYtDlp(t, stubDownload(outDir))
-	if _, err := s.Download(context.Background(), url, outDir); err != nil {
+	if _, err := s.Download(t.Context(), url, outDir); err != nil {
 		t.Fatalf("Download error: %v", err)
 	}
 	return onlyCall(t, calls)
@@ -77,7 +79,8 @@ func TestDownload_MaxFilesizeFlagIsTheDownloadedFileCap(t *testing.T) {
 
 func searchOneQuery(t *testing.T) ([]domain.AudioCandidate, error) {
 	t.Helper()
-	return ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SearchQueries(context.Background(), []string{"q"})
+	found, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SearchQueries(t.Context(), []string{"q"})
+	return found, errtest.Surface(err)
 }
 
 func TestSearch_OutputThatParsesToNothingIsAnError(t *testing.T) {
@@ -152,7 +155,7 @@ func TestSearch_ClassifiesASourceThatRefusedToAnswer(t *testing.T) {
 func TestYtDlpAudioSearcher_Download_MissingBinaryIsAnUnavailableSource(t *testing.T) {
 	withoutAnyBinaries(t)
 
-	_, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(context.Background(), youTubeWatchURL, t.TempDir())
+	_, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(t.Context(), youTubeWatchURL, t.TempDir())
 
 	if !isSourceUnavailable(err) {
 		t.Errorf("Download error = %v, want a missing yt-dlp to read as an unavailable source", err)
@@ -163,7 +166,7 @@ func TestYtDlpAudioSearcher_Search_EngineFailureLogRedactsTheCookiePath(t *testi
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 	s := ytdlp.MustNewYtDlpAudioSearcher("", secretCookiePath, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{})
 
-	if _, err := s.SearchQueries(context.Background(), []string{"q"}); err == nil {
+	if _, err := s.SearchQueries(t.Context(), []string{"q"}); err == nil {
 		t.Fatal("every engine failed, Search reported no error")
 	}
 
@@ -220,7 +223,7 @@ func TestYtDlpAudioSearcher_Available_PresentBinary(t *testing.T) {
 func TestYtDlpAudioSearcher_Search_QueriesBothEngines(t *testing.T) {
 	calls := installSearch(t, "emit 1")
 
-	got, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SearchQueries(context.Background(), []string{"song artist"})
+	got, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SearchQueries(t.Context(), []string{"song artist"})
 	if err != nil {
 		t.Fatalf("Search error: %v", err)
 	}
@@ -348,7 +351,7 @@ func TestDownload_TimeoutUnderLiveParentIsSourceUnavailable(t *testing.T) {
 	installYtDlp(t, "exec sleep 30")
 	s := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{DownloadTimeout: 100 * time.Millisecond})
 
-	_, err := s.Download(context.Background(), youTubeWatchURL, t.TempDir())
+	_, err := s.Download(t.Context(), youTubeWatchURL, t.TempDir())
 
 	if !isSourceUnavailable(err) {
 		t.Fatalf("Download err = %v, want a source-unavailable error", err)
@@ -357,7 +360,7 @@ func TestDownload_TimeoutUnderLiveParentIsSourceUnavailable(t *testing.T) {
 
 func TestDownload_ParentCancellationIsNotSourceUnavailable(t *testing.T) {
 	installYtDlp(t, "exec sleep 30")
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
 
 	_, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(ctx, youTubeWatchURL, t.TempDir())
@@ -414,7 +417,7 @@ func TestYtDlpAudioSearcher_Search_WorksAgainstAReadOnlyCookieJarAndRenewsIt(t *
 	jarWritingYtDlp(t, t.TempDir())
 	jar := readOnlyLiveJar(t)
 
-	got, err := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SearchQueries(context.Background(), []string{"song"})
+	got, err := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SearchQueries(t.Context(), []string{"song"})
 	if err != nil {
 		t.Fatalf("search error: %v", err)
 	}
@@ -430,7 +433,7 @@ func TestYtDlpAudioSearcher_Download_WorksAgainstAReadOnlyCookieJarAndRenewsIt(t
 	jar := readOnlyLiveJar(t)
 
 	s := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{})
-	if _, err := s.Download(context.Background(), "https://www.youtube.com/watch?v=aaaaaaaaaaa", outDir); err != nil {
+	if _, err := s.Download(t.Context(), "https://www.youtube.com/watch?v=aaaaaaaaaaa", outDir); err != nil {
 		t.Fatalf("download error: %v", err)
 	}
 	assertLiveJarRenewedAndStillReadOnly(t, jar)
@@ -439,7 +442,7 @@ func TestYtDlpAudioSearcher_Download_WorksAgainstAReadOnlyCookieJarAndRenewsIt(t
 func TestYtDlpAudioSearcher_SearchQueries_MergesEveryQueryAndEngine(t *testing.T) {
 	installSearch(t, "emit 1")
 
-	got, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SearchQueries(context.Background(), []string{"a", "b"})
+	got, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SearchQueries(t.Context(), []string{"a", "b"})
 	if err != nil {
 		t.Fatalf("SearchQueries error: %v", err)
 	}
@@ -451,7 +454,7 @@ func TestYtDlpAudioSearcher_SearchQueries_MergesEveryQueryAndEngine(t *testing.T
 func TestYtDlpAudioSearcher_SearchQueries_AllQueriesUnavailableIsSourceUnavailable(t *testing.T) {
 	installSearch(t, "fail 'ERROR: HTTP Error 429: Too Many Requests'")
 
-	_, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SearchQueries(context.Background(), []string{"a", "b"})
+	_, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SearchQueries(t.Context(), []string{"a", "b"})
 
 	if !isSourceUnavailable(err) {
 		t.Fatalf("SearchQueries error = %v, want a source-unavailable error when every query and engine is unavailable", err)
@@ -462,7 +465,7 @@ func TestYtDlpAudioSearcher_DownloadPreview_RequestsOnlyTheLeadingSectionBeforeT
 	outDir := t.TempDir()
 	calls := installYtDlp(t, stubDownload(outDir))
 
-	if _, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).DownloadPreview(context.Background(), youTubeWatchURL, outDir, 130); err != nil {
+	if _, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).DownloadPreview(t.Context(), youTubeWatchURL, outDir, 130); err != nil {
 		t.Fatalf("DownloadPreview error: %v", err)
 	}
 
@@ -495,7 +498,7 @@ func TestYtDlpAudioSearcher_MarkUnplayable_SetsTheExactPersistedReasonStrings(t 
 				downloadtest.WithDuration(240),
 			)}
 
-			ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).MarkUnplayable(context.Background(), candidates)
+			ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).MarkUnplayable(t.Context(), candidates)
 
 			if got := candidates[0].Unplayable; got != tc.want {
 				t.Fatalf("Unplayable = %q, want %q", got, tc.want)
@@ -569,7 +572,7 @@ func TestYtDlpAudioSearcher_SearchRedactsAndCapsStderr(t *testing.T) {
 
 func TestYtDlpAudioSearcher_DownloadRedactsAndCapsStderr(t *testing.T) {
 	installYtDlp(t, leakyStderr)
-	_, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(context.Background(), "https://example.com/v", t.TempDir())
+	_, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(t.Context(), "https://example.com/v", t.TempDir())
 	assertStderrEmbeddedSafely(t, failedError(t, err))
 }
 
@@ -578,7 +581,7 @@ func TestYtDlpAudioSearcher_InspectFailureLogCapsStderr(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 	candidates := []domain.AudioCandidate{downloadtest.Candidate(soundCloudTrackURL, downloadtest.WithDuration(240))}
 
-	ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).MarkUnplayable(context.Background(), candidates)
+	ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).MarkUnplayable(t.Context(), candidates)
 
 	logged := loggedErrors(t, logs, "acquisition.soundcloud_inspect_failed")
 	if len(logged) != 1 {
@@ -590,7 +593,7 @@ func TestYtDlpAudioSearcher_InspectFailureLogCapsStderr(t *testing.T) {
 func embeddedDownloadStderr(t *testing.T, stderr string) string {
 	t.Helper()
 	installYtDlp(t, "printf '%s' '"+stderr+"' >&2\nexit 1")
-	_, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(context.Background(), youTubeWatchURL, t.TempDir())
+	_, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(t.Context(), youTubeWatchURL, t.TempDir())
 	_, embedded, found := strings.Cut(failedError(t, err), "(stderr: ")
 	if !found {
 		t.Fatalf("Download error = %v, want an embedded stderr section", err)
@@ -636,7 +639,7 @@ func recordedArgv(t *testing.T, s *ytdlp.YouTubeAudioSearcher, caller ytDlpCalle
 	t.Helper()
 	outDir := t.TempDir()
 	calls := installYtDlp(t, ytDlpByMode("", "echo '{\"duration\":240}'", stubDownload(outDir)))
-	caller.call(context.Background(), s, outDir)
+	caller.call(t.Context(), s, outDir)
 	return callWith(t, calls, caller.marker)
 }
 
@@ -719,8 +722,8 @@ func TestYtDlpAudioSearcher_Download_WithoutAFormatLineStillReturnsTheFile(t *te
 func TestYtDlpAudioSearcher_Download_AsksForTheFormatOnlyOnceTheFileIsFinal(t *testing.T) {
 	argv := downloadArgv(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}), youTubeWatchURL)
 
-	print, separator := slices.Index(argv, "--print"), slices.Index(argv, "--")
-	if print < 0 || print > separator || !strings.HasPrefix(argv[print+1], "after_move:altune-source-format:") {
+	printAt, separator := slices.Index(argv, "--print"), slices.Index(argv, "--")
+	if printAt < 0 || printAt > separator || !strings.HasPrefix(argv[printAt+1], "after_move:altune-source-format:") {
 		t.Fatalf("argv = %q, want --print after_move:altune-source-format:... before --", argv)
 	}
 }
@@ -847,7 +850,8 @@ func previewWithScript(t *testing.T, body string) (string, error) {
 	t.Helper()
 	outDir := t.TempDir()
 	installYtDlp(t, strings.ReplaceAll(body, "OUT", outDir))
-	return ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).DownloadPreview(context.Background(), youTubeWatchURL, outDir, 30)
+	preview, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).DownloadPreview(t.Context(), youTubeWatchURL, outDir, 30)
+	return preview, errtest.Surface(err)
 }
 
 func TestDownload_RejectsAPrintedPathThatClimbsOutOfTheOutputDir(t *testing.T) {
@@ -918,7 +922,7 @@ func TestDownload_ANonPositiveTimeoutKeepsTheDefault(t *testing.T) {
 	installYtDlp(t, stubDownload(outDir))
 	s := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{DownloadTimeout: 0})
 
-	if _, err := s.Download(context.Background(), youTubeWatchURL, outDir); err != nil {
+	if _, err := s.Download(t.Context(), youTubeWatchURL, outDir); err != nil {
 		t.Fatalf("Download error = %v, want nil: a zero timeout must leave the default in place", err)
 	}
 }
@@ -928,7 +932,7 @@ func TestDownload_UsesATempCopyOfTheCookieJarAndCleansItUp(t *testing.T) {
 	jar := cookieJar(t, "cookies.txt", liveJarContents)
 	capture := captureCookieJar(t, stubDownload(outDir))
 
-	if _, err := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(context.Background(), youTubeWatchURL, outDir); err != nil {
+	if _, err := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(t.Context(), youTubeWatchURL, outDir); err != nil {
 		t.Fatalf("Download error = %v, want nil", err)
 	}
 
@@ -939,7 +943,7 @@ func TestMarkUnplayable_InspectionUsesATempCopyOfTheCookieJarAndCleansItUp(t *te
 	jar := cookieJar(t, "cookies.txt", liveJarContents)
 	capture := captureCookieJar(t, "echo '{\"duration\":240}'")
 
-	ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).MarkUnplayable(context.Background(),
+	ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).MarkUnplayable(t.Context(),
 		[]domain.AudioCandidate{downloadtest.Candidate(soundCloudTrackURL, downloadtest.WithDuration(240))})
 
 	capture.assertTempCopyUsedAndRemoved(t, jar)
@@ -949,7 +953,7 @@ func TestSearch_UsesATempCopyOfTheCookieJarAndCleansItUp(t *testing.T) {
 	jar := cookieJar(t, "cookies.txt", liveJarContents)
 	capture := captureCookieJar(t, "")
 
-	if _, err := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SearchQueries(context.Background(), []string{"q"}); err != nil {
+	if _, err := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SearchQueries(t.Context(), []string{"q"}); err != nil {
 		t.Fatalf("SearchQueries error = %v, want nil", err)
 	}
 

@@ -97,7 +97,7 @@ func testTracker(t *testing.T) *background.Tracker {
 
 func unreachablePool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	pool, err := pgxpool.New(context.Background(), "postgres://nobody@127.0.0.1:1/none?connect_timeout=1")
+	pool, err := pgxpool.New(t.Context(), "postgres://nobody@127.0.0.1:1/none?connect_timeout=1")
 	if err != nil {
 		t.Fatalf("pgxpool.New: %v", err)
 	}
@@ -138,7 +138,7 @@ func TestAssemble_ServesHealthStartsTheJobsAndShutsDownCleanly(t *testing.T) {
 	}
 
 	rec := httptest.NewRecorder()
-	assembly.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+	assembly.Handler().ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil))
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"ok"`) {
 		t.Errorf("GET /health = %d %s, want 200 ok with a reachable database", rec.Code, rec.Body)
 	}
@@ -147,7 +147,7 @@ func TestAssemble_ServesHealthStartsTheJobsAndShutsDownCleanly(t *testing.T) {
 	}
 
 	cancel()
-	outcomes := assembly.Shutdown(context.Background())
+	outcomes := assembly.Shutdown(t.Context())
 
 	if len(outcomes) == 0 {
 		t.Fatal("Shutdown reported no components")
@@ -185,7 +185,7 @@ func TestAssemble_ShutdownWaitsForADetachedTaskBeforeReturning(t *testing.T) {
 	cancel()
 	returned := make(chan struct{})
 	go func() {
-		assembly.Shutdown(context.Background())
+		assembly.Shutdown(t.Context())
 		close(returned)
 	}()
 
@@ -221,10 +221,10 @@ func TestAssemble_AnUnreachableDatabaseDegradesHealth(t *testing.T) {
 	}
 
 	rec := httptest.NewRecorder()
-	assembly.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+	assembly.Handler().ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil))
 	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), `"status":"degraded"`) {
 		t.Errorf("GET /health with an unreachable database = %d %s, want 503 degraded", rec.Code, rec.Body)
 	}
 	cancel()
-	assembly.Shutdown(context.Background())
+	assembly.Shutdown(t.Context())
 }

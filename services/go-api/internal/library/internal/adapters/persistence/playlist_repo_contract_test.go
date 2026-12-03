@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"testing"
@@ -20,12 +21,12 @@ type cleaningPlaylistRepo struct {
 }
 
 func (r *cleaningPlaylistRepo) Create(ctx context.Context, playlist *domain.Playlist) error {
-	cleanupPlaylist(r.t, r.pool, playlist.ID, playlist.UserId)
-	return r.PostgresPlaylistRepository.Create(ctx, playlist)
+	cleanupPlaylist(ctx, r.t, r.pool, playlist.ID, playlist.UserId)
+	return errtest.Surface(r.PostgresPlaylistRepository.Create(ctx, playlist))
 }
 
 func (r *cleaningPlaylistRepo) SeedTrack(t *testing.T, userId ids.UserId) domain.TrackId {
-	return seedTrackForDB(context.Background(), t, r.pool, userId)
+	return seedTrackForDB(t.Context(), t, r.pool, userId)
 }
 
 func TestPostgresPlaylistRepo_Contract(t *testing.T) {

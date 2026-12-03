@@ -2,15 +2,14 @@ package logging_test
 
 import (
 	"altune/go-api/internal/shared/logging"
-	"context"
 	"strings"
 	"testing"
 )
 
 func TestRequestFields_StampEveryLineOfTheContext(t *testing.T) {
-	logger, _, out := setupLogger(t, "info", false)
+	logger, _, out := setupLogger(t, "info")
 	fields := logging.RequestFields{UserID: "user-1", Route: "/v1/tracks/{id}"}
-	ctx := logging.ContextWithRequestFields(context.Background(), func() logging.RequestFields { return fields })
+	ctx := logging.ContextWithRequestFields(t.Context(), func() logging.RequestFields { return fields })
 
 	logger.InfoContext(ctx, "first")
 	fields.UserID = "user-2"
@@ -29,8 +28,8 @@ func TestRequestFields_StampEveryLineOfTheContext(t *testing.T) {
 }
 
 func TestContextWithSubjectUser_StampsBackgroundWorkWithTheUserItIsFor(t *testing.T) {
-	logger, _, out := setupLogger(t, "info", false)
-	ctx := logging.ContextWithSubjectUser(context.Background(), "subject-1")
+	logger, _, out := setupLogger(t, "info")
+	ctx := logging.ContextWithSubjectUser(t.Context(), "subject-1")
 
 	logger.InfoContext(ctx, "background line")
 
@@ -40,8 +39,8 @@ func TestContextWithSubjectUser_StampsBackgroundWorkWithTheUserItIsFor(t *testin
 }
 
 func TestContextWithSubjectUser_KeepsTheRouteAndReplacesTheRequestUser(t *testing.T) {
-	logger, _, out := setupLogger(t, "info", false)
-	request := logging.ContextWithRequestFields(context.Background(), func() logging.RequestFields {
+	logger, _, out := setupLogger(t, "info")
+	request := logging.ContextWithRequestFields(t.Context(), func() logging.RequestFields {
 		return logging.RequestFields{UserID: "caller", Route: "/v1/tracks/{id}/retry"}
 	})
 	ctx := logging.ContextWithSubjectUser(request, "owner")
@@ -58,8 +57,8 @@ func TestContextWithSubjectUser_KeepsTheRouteAndReplacesTheRequestUser(t *testin
 }
 
 func TestContextWithSubjectUser_AnEmptyUserKeepsTheRequestUser(t *testing.T) {
-	logger, _, out := setupLogger(t, "info", false)
-	request := logging.ContextWithRequestFields(context.Background(), func() logging.RequestFields {
+	logger, _, out := setupLogger(t, "info")
+	request := logging.ContextWithRequestFields(t.Context(), func() logging.RequestFields {
 		return logging.RequestFields{UserID: "caller"}
 	})
 	ctx := logging.ContextWithSubjectUser(request, "")
@@ -72,8 +71,8 @@ func TestContextWithSubjectUser_AnEmptyUserKeepsTheRequestUser(t *testing.T) {
 }
 
 func TestContextWithSubjectUser_AnExplicitKeyStillWins(t *testing.T) {
-	logger, _, out := setupLogger(t, "info", false)
-	ctx := logging.ContextWithSubjectUser(context.Background(), "subject")
+	logger, _, out := setupLogger(t, "info")
+	ctx := logging.ContextWithSubjectUser(t.Context(), "subject")
 
 	logger.InfoContext(ctx, "explicit", logging.KeyUserID, "explicit")
 
@@ -84,8 +83,8 @@ func TestContextWithSubjectUser_AnExplicitKeyStillWins(t *testing.T) {
 }
 
 func TestRequestFields_KeepAnExplicitKeyAndSkipEmptyFields(t *testing.T) {
-	logger, _, out := setupLogger(t, "info", false)
-	ctx := logging.ContextWithRequestFields(context.Background(), func() logging.RequestFields {
+	logger, _, out := setupLogger(t, "info")
+	ctx := logging.ContextWithRequestFields(t.Context(), func() logging.RequestFields {
 		return logging.RequestFields{UserID: "bound"}
 	})
 

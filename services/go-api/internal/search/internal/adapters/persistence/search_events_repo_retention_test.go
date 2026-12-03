@@ -7,11 +7,10 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
-	"context"
+	"altune/go-api/internal/shared/timingtest"
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -47,16 +46,16 @@ var retentionPolicy = []struct {
 
 func newEventOwner(t *testing.T, pool *pgxpool.Pool) ids.UserId {
 	t.Helper()
-	owner := ids.NewUserId(uuid.New())
+	owner := ids.NewUserId(ids.Real())
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM search_events WHERE user_id = $1`, owner.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM search_events WHERE user_id = $1`, owner.UUID())
 	})
 	return owner
 }
 
 func seedEvent(t *testing.T, store *persistence.PostgresEventStore, owner ids.UserId, at time.Time, eventType domain.InteractionType) {
 	t.Helper()
-	if err := store.Append(context.Background(), domain.InteractionEvent{
+	if err := store.Append(t.Context(), domain.InteractionEvent{
 		OccurredAt: at,
 		UserId:     owner,
 		Type:       eventType,
@@ -69,7 +68,7 @@ func seedEvent(t *testing.T, store *persistence.PostgresEventStore, owner ids.Us
 func countEventsOfType(t *testing.T, pool *pgxpool.Pool, owner ids.UserId, eventType domain.InteractionType) int {
 	t.Helper()
 	var n int
-	if err := pool.QueryRow(context.Background(),
+	if err := pool.QueryRow(t.Context(),
 		`SELECT COUNT(*) FROM search_events WHERE user_id = $1 AND event_type = $2`,
 		owner.UUID(), eventType.String()).Scan(&n); err != nil {
 		t.Fatalf("count %s: %v", eventType, err)
@@ -79,7 +78,7 @@ func countEventsOfType(t *testing.T, pool *pgxpool.Pool, owner ids.UserId, event
 
 func deleteOwnEvents(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) {
 	t.Helper()
-	if _, err := pool.Exec(context.Background(),
+	if _, err := pool.Exec(t.Context(),
 		`DELETE FROM search_events WHERE user_id = $1`, owner.UUID()); err != nil {
 		t.Fatalf("clean own events: %v", err)
 	}
@@ -110,7 +109,7 @@ func TestPostgresEventStore_PruneEvents_PerTypeWindow(t *testing.T) {
 			seedEvent(t, store, owner, now.Add(-ret.window), ret.eventType)
 			seedEvent(t, store, owner, now.Add(-ret.window-24*time.Hour), ret.eventType)
 
-			pruned, err := store.PruneEvents(context.Background(), now)
+			pruned, err := store.PruneEvents(t.Context(), now)
 			if err != nil {
 				t.Fatalf("PruneEvents: %v", err)
 			}
@@ -135,7 +134,7 @@ func TestPostgresEventStore_PruneEvents_LeavesDiscographyObserved(t *testing.T) 
 	seedEvent(t, store, owner, now.Add(-persistence.AggregateEventRetention-30*24*time.Hour), domain.InteractionTypeDiscographyObserved)
 	seedEvent(t, store, newEventOwner(t, pool), now.Add(-time.Hour), domain.InteractionTypeDiscographyObserved)
 
-	if _, err := store.PruneEvents(context.Background(), now); err != nil {
+	if _, err := store.PruneEvents(t.Context(), now); err != nil {
 		t.Fatalf("PruneEvents: %v", err)
 	}
 	if got := countEventsOfType(t, pool, owner, domain.InteractionTypeDiscographyObserved); got != 1 {
@@ -166,7 +165,7 @@ func TestPostgresEventStore_PruneEvents_UserTelemetryFollowsHealthRetention(t *t
 				seedEvent(t, store, owner, now.Add(-age), et)
 			}
 
-			if _, err := store.PruneEvents(context.Background(), now); err != nil {
+			if _, err := store.PruneEvents(t.Context(), now); err != nil {
 				t.Fatalf("PruneEvents: %v", err)
 			}
 			health := countEventsOfType(t, pool, owner, domain.InteractionTypePlaybackHealth)
@@ -184,7 +183,7 @@ func TestPostgresEventStore_PruneEvents_UserTelemetryFollowsHealthRetention(t *t
 		for _, et := range types[1:] {
 			seedEvent(t, store, owner, now.Add(-800*day), et)
 		}
-		if _, err := store.PruneEvents(context.Background(), now); err != nil {
+		if _, err := store.PruneEvents(t.Context(), now); err != nil {
 			t.Fatalf("PruneEvents: %v", err)
 		}
 		for _, et := range types[1:] {

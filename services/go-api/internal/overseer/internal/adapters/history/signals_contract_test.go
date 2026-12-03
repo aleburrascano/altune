@@ -2,7 +2,6 @@ package history_test
 
 import (
 	"altune/go-api/internal/overseer/internal/domain"
-	"context"
 	"database/sql"
 	"path/filepath"
 	"strconv"
@@ -25,7 +24,7 @@ func ticks(from, to int) []domain.Signal {
 
 func loadAll(t *testing.T, d *store, bucket domain.BucketID, ring string) []domain.Signal {
 	t.Helper()
-	signals, err := d.LoadSignals(context.Background(), bucket, ring, 1_000_000)
+	signals, err := d.LoadSignals(t.Context(), bucket, ring, 1_000_000)
 	if err != nil {
 		t.Fatalf("LoadSignals: %v", err)
 	}
@@ -35,7 +34,7 @@ func loadAll(t *testing.T, d *store, bucket domain.BucketID, ring string) []doma
 func countSignalRows(t *testing.T, d *store, bucket, ring string) int {
 	t.Helper()
 	var n int
-	if err := d.raw.QueryRow("SELECT COUNT(*) FROM signals WHERE bucket = ? AND ring = ?", bucket, ring).Scan(&n); err != nil {
+	if err := d.raw.QueryRowContext(t.Context(), "SELECT COUNT(*) FROM signals WHERE bucket = ? AND ring = ?", bucket, ring).Scan(&n); err != nil {
 		t.Fatalf("count signal rows: %v", err)
 	}
 	return n
@@ -63,8 +62,8 @@ func TestAppendedSignalsLoadBackExactlyOldestFirst(t *testing.T) {
 		{},
 	}
 
-	d.AppendSignals(context.Background(), "reliability", "history", 10, written[:1])
-	d.AppendSignals(context.Background(), "reliability", "history", 10, written[1:])
+	d.AppendSignals(t.Context(), "reliability", "history", 10, written[:1])
+	d.AppendSignals(t.Context(), "reliability", "history", 10, written[1:])
 
 	sameSignals(t, "loaded", loadAll(t, d, "reliability", "history"), written)
 }
@@ -74,7 +73,7 @@ func TestStoredSignalsPerRingNeverExceedItsCapacity(t *testing.T) {
 	d, _ := openTemp(t)
 
 	for batch := range 7 {
-		d.AppendSignals(context.Background(), "heartbeat", "ticks", capacity, ticks(batch*3, batch*3+3))
+		d.AppendSignals(t.Context(), "heartbeat", "ticks", capacity, ticks(batch*3, batch*3+3))
 		if got := countSignalRows(t, d, "heartbeat", "ticks"); got > capacity {
 			t.Fatalf("after batch %d the ring holds %d rows, over its capacity %d", batch, got, capacity)
 		}
@@ -86,26 +85,26 @@ func TestStoredSignalsPerRingNeverExceedItsCapacity(t *testing.T) {
 func TestOneBatchLargerThanTheCapacityKeepsOnlyItsNewest(t *testing.T) {
 	d, _ := openTemp(t)
 
-	d.AppendSignals(context.Background(), "heartbeat", "ticks", 3, ticks(0, 10))
+	d.AppendSignals(t.Context(), "heartbeat", "ticks", 3, ticks(0, 10))
 
 	sameSignals(t, "kept", loadAll(t, d, "heartbeat", "ticks"), ticks(7, 10))
 }
 
 func TestTrimmingOneRingLeavesItsNeighboursAlone(t *testing.T) {
 	d, _ := openTemp(t)
-	d.AppendSignals(context.Background(), "reliability", "history", 10, ticks(0, 4))
+	d.AppendSignals(t.Context(), "reliability", "history", 10, ticks(0, 4))
 
-	d.AppendSignals(context.Background(), "reliability", "poll", 1, ticks(10, 14))
-	d.AppendSignals(context.Background(), "security", "history", 2, ticks(20, 22))
+	d.AppendSignals(t.Context(), "reliability", "poll", 1, ticks(10, 14))
+	d.AppendSignals(t.Context(), "security", "history", 2, ticks(20, 22))
 
 	sameSignals(t, "reliability history", loadAll(t, d, "reliability", "history"), ticks(0, 4))
 }
 
 func TestLoadReadsNoMoreThanTheLimitAndKeepsTheNewest(t *testing.T) {
 	d, _ := openTemp(t)
-	d.AppendSignals(context.Background(), "heartbeat", "ticks", 100, ticks(0, 10))
+	d.AppendSignals(t.Context(), "heartbeat", "ticks", 100, ticks(0, 10))
 
-	loaded, err := d.LoadSignals(context.Background(), "heartbeat", "ticks", 3)
+	loaded, err := d.LoadSignals(t.Context(), "heartbeat", "ticks", 3)
 	if err != nil {
 		t.Fatalf("LoadSignals: %v", err)
 	}
@@ -114,9 +113,9 @@ func TestLoadReadsNoMoreThanTheLimitAndKeepsTheNewest(t *testing.T) {
 
 func TestANegativeLimitLoadsNothingRatherThanEverything(t *testing.T) {
 	d, _ := openTemp(t)
-	d.AppendSignals(context.Background(), "heartbeat", "ticks", 100, ticks(0, 10))
+	d.AppendSignals(t.Context(), "heartbeat", "ticks", 100, ticks(0, 10))
 
-	loaded, err := d.LoadSignals(context.Background(), "heartbeat", "ticks", -1)
+	loaded, err := d.LoadSignals(t.Context(), "heartbeat", "ticks", -1)
 
 	if err != nil || len(loaded) != 0 {
 		t.Fatalf("LoadSignals(limit -1) = %d signals, %v; want none", len(loaded), err)
@@ -125,12 +124,12 @@ func TestANegativeLimitLoadsNothingRatherThanEverything(t *testing.T) {
 
 func TestARowWithAnUnreadableTimeFailsTheLoadOfItsRing(t *testing.T) {
 	d, _ := openTemp(t)
-	d.AppendSignals(context.Background(), "heartbeat", "ticks", 10, ticks(0, 2))
-	if _, err := d.raw.Exec("UPDATE signals SET at = 'yesterday-ish' WHERE bucket = 'heartbeat'"); err != nil {
+	d.AppendSignals(t.Context(), "heartbeat", "ticks", 10, ticks(0, 2))
+	if _, err := d.raw.ExecContext(t.Context(), "UPDATE signals SET at = 'yesterday-ish' WHERE bucket = 'heartbeat'"); err != nil {
 		t.Fatalf("corrupt row: %v", err)
 	}
 
-	loaded, err := d.LoadSignals(context.Background(), "heartbeat", "ticks", 10)
+	loaded, err := d.LoadSignals(t.Context(), "heartbeat", "ticks", 10)
 
 	if err == nil {
 		t.Fatalf("LoadSignals over a corrupt row = %+v, want an error", loaded)
@@ -160,7 +159,7 @@ func TestAHistoryFileFromBeforeSignalsGainsTheTableOnOpen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open old file: %v", err)
 	}
-	if _, err := old.Exec(pointsAndRollupsSchema); err != nil {
+	if _, err := old.ExecContext(t.Context(), pointsAndRollupsSchema); err != nil {
 		t.Fatalf("write old schema: %v", err)
 	}
 	if err := old.Close(); err != nil {
@@ -168,7 +167,7 @@ func TestAHistoryFileFromBeforeSignalsGainsTheTableOnOpen(t *testing.T) {
 	}
 
 	d := openStore(t, path)
-	d.AppendSignals(context.Background(), "heartbeat", "ticks", 10, ticks(0, 2))
+	d.AppendSignals(t.Context(), "heartbeat", "ticks", 10, ticks(0, 2))
 
 	sameSignals(t, "loaded", loadAll(t, d, "heartbeat", "ticks"), ticks(0, 2))
 }
@@ -176,12 +175,12 @@ func TestAHistoryFileFromBeforeSignalsGainsTheTableOnOpen(t *testing.T) {
 func TestAFailedSignalWriteIsLoggedOnce(t *testing.T) {
 	d, _ := openTemp(t)
 	logs := sQLiteCaptureLog(t)
-	if _, err := d.raw.Exec("DROP TABLE signals"); err != nil {
+	if _, err := d.raw.ExecContext(t.Context(), "DROP TABLE signals"); err != nil {
 		t.Fatalf("drop signals: %v", err)
 	}
 
-	d.AppendSignals(context.Background(), "heartbeat", "ticks", 10, ticks(0, 1))
-	d.AppendSignals(context.Background(), "heartbeat", "ticks", 10, ticks(1, 2))
+	d.AppendSignals(t.Context(), "heartbeat", "ticks", 10, ticks(0, 1))
+	d.AppendSignals(t.Context(), "heartbeat", "ticks", 10, ticks(1, 2))
 
 	if got := strings.Count(logs.String(), "history.write_failed"); got != 1 {
 		t.Fatalf("write_failed logged %d times, want once: %s", got, logs.String())

@@ -8,11 +8,13 @@ import (
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/ids/idstest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/random"
 	"altune/go-api/internal/shared/random/randomtest"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
 	"errors"
@@ -39,7 +41,7 @@ const (
 
 func runSearch(t *testing.T, svc *service.SearchService, raw string) *service.SearchOutput {
 	t.Helper()
-	out, err := svc.Execute(context.Background(), memory.NewUser(), memory.NewQuery(t, raw))
+	out, err := svc.Execute(t.Context(), memory.NewUser(), memory.NewQuery(t, raw))
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -108,7 +110,7 @@ func TestFanOut_CanceledParentDoesNotRecordBreakerFailure(t *testing.T) {
 	cb := service.NewCircuitBreaker(clock.Now)
 	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{p}, cb)
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	_, statuses := inspect(t, svc, ctx)
 
@@ -176,7 +178,7 @@ func TestService_LimitTruncates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := svc.Execute(context.Background(), ids.NewUserId(uuid.New()), q)
+	out, err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), q)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +205,7 @@ func TestPersistHistory_SavesEntryAndTrimsToRing(t *testing.T) {
 	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.History = repo })
 
 	user := memory.NewUser()
-	if _, err := svc.ExecuteRecorded(context.Background(), user, memory.NewQuery(t, "  Humble  ")); err != nil {
+	if _, err := svc.ExecuteRecorded(t.Context(), user, memory.NewQuery(t, "  Humble  ")); err != nil {
 		t.Fatal(err)
 	}
 	if inserted == nil {
@@ -245,7 +247,7 @@ func TestPersistHistory_InsertFailureToleratedAndSkipsTrim(t *testing.T) {
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
 	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.History = repo })
 
-	out, err := svc.ExecuteRecorded(context.Background(), memory.NewUser(), memory.NewQuery(t, "humble"))
+	out, err := svc.ExecuteRecorded(t.Context(), memory.NewUser(), memory.NewQuery(t, "humble"))
 	if err != nil {
 		t.Fatalf("a history-insert failure must never fail the search: %v", err)
 	}
@@ -267,7 +269,7 @@ func TestPersistHistory_TrimFailureTolerated(t *testing.T) {
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
 	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.History = repo })
 
-	if _, err := svc.ExecuteRecorded(context.Background(), memory.NewUser(), memory.NewQuery(t, "humble")); err != nil {
+	if _, err := svc.ExecuteRecorded(t.Context(), memory.NewUser(), memory.NewQuery(t, "humble")); err != nil {
 		t.Fatalf("a trim failure must never fail the search: %v", err)
 	}
 }
@@ -300,7 +302,7 @@ func TestEmitSearchEvent_PayloadShape(t *testing.T) {
 	svc := memory.NewSearchServiceConfigured(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Events = store }, service.SearchSettings{ExplorationRate: 1.0})
 
 	user := memory.NewUser()
-	out, err := svc.Execute(context.Background(), user, memory.NewQuery(t, "humble"))
+	out, err := svc.Execute(t.Context(), user, memory.NewQuery(t, "humble"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -386,7 +388,7 @@ func TestRankVariantsForEval_WithAndWithoutReshape(t *testing.T) {
 	p := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: results}
 	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
 
-	with, without := svc.RankVariantsForEval(context.Background(), memory.NewQuery(t, "humble"))
+	with, without := svc.RankVariantsForEval(t.Context(), memory.NewQuery(t, "humble"))
 
 	if p.Calls != 1 {
 		t.Fatalf("provider fan-outs = %d, want exactly 1 (shared by both variants)", p.Calls)
@@ -427,7 +429,7 @@ func TestInspectSearch_BypassesResultCacheAndTruncates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, _ := svc.InspectSearchWithStatuses(context.Background(), q)
+	got, _ := svc.InspectSearchWithStatuses(t.Context(), q)
 
 	if p.Calls != 2 {
 		t.Errorf("provider calls = %d, want 2 (inspection must bypass the cache)", p.Calls)
@@ -645,7 +647,7 @@ func searchPage(
 		t.Fatal(err)
 	}
 	query.Offset = offset
-	out, err := svc.ExecutePage(context.Background(), userId, query, continues)
+	out, err := svc.ExecutePage(t.Context(), userId, query, continues)
 	if err != nil {
 		t.Fatalf("ExecutePage(offset=%d): %v", offset, err)
 	}
@@ -801,7 +803,7 @@ func runExecuteAs(
 	}
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: results}
 	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Events = store; c.Favorites = favs; c.History = history })
-	if _, err := svc.ExecuteRecorded(context.Background(), user, memory.NewQuery(t, "humble")); err != nil {
+	if _, err := svc.ExecuteRecorded(t.Context(), user, memory.NewQuery(t, "humble")); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	bg.Wait()
@@ -1006,7 +1008,7 @@ func (p *gatedProvider) Search(ctx context.Context, q string, k map[domain.Resul
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-	return p.FakeProvider.Search(ctx, q, k)
+	return errtest.SurfaceValue(p.FakeProvider.Search(ctx, q, k))
 }
 
 func newCollapseService(t *testing.T, release chan struct{}) (*service.SearchService, *gatedProvider) {
@@ -1024,18 +1026,16 @@ func TestService_Search_ColdStampedeSharesOneFanOut(t *testing.T) {
 		svc, p := newCollapseService(t, release)
 		const callers = 10
 		outs := make([]*service.SearchOutput, callers)
-		var wg sync.WaitGroup
+		wg := timingtest.NewGroup(t)
 		for i := range callers {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				out, err := svc.Execute(context.Background(), memory.NewUser(), memory.NewQuery(t, "humble"))
+			wg.Go(t.Context(), func() {
+				out, err := svc.Execute(t.Context(), memory.NewUser(), memory.NewQuery(t, "humble"))
 				if err != nil {
 					t.Errorf("Execute: %v", err)
 					return
 				}
 				outs[i] = out
-			}()
+			})
 		}
 		synctest.Wait()
 		close(release)
@@ -1056,7 +1056,7 @@ func TestService_Search_CancelledCallerDoesNotFailSharedFanOut(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		release := make(chan struct{})
 		svc, _ := newCollapseService(t, release)
-		cancelCtx, cancel := context.WithCancel(context.Background())
+		cancelCtx, cancel := context.WithCancel(t.Context())
 		done := make(chan *service.SearchOutput, 1)
 		go func() {
 			out, _ := svc.Execute(cancelCtx, memory.NewUser(), memory.NewQuery(t, "humble"))
@@ -1065,7 +1065,7 @@ func TestService_Search_CancelledCallerDoesNotFailSharedFanOut(t *testing.T) {
 		synctest.Wait()
 		survivor := make(chan *service.SearchOutput, 1)
 		go func() {
-			out, _ := svc.Execute(context.Background(), memory.NewUser(), memory.NewQuery(t, "humble"))
+			out, _ := svc.Execute(t.Context(), memory.NewUser(), memory.NewQuery(t, "humble"))
 			survivor <- out
 		}()
 		synctest.Wait()
@@ -1106,13 +1106,11 @@ func TestService_PanicBelowResolveColdDegradesToPartial(t *testing.T) {
 	const callers = 2
 	outs := make([]*service.SearchOutput, callers)
 	errs := make([]error, callers)
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	for i := range callers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			outs[i], errs[i] = svc.Execute(context.Background(), memory.NewUser(), memory.NewQuery(t, "humble"))
-		}()
+		wg.Go(t.Context(), func() {
+			outs[i], errs[i] = svc.Execute(t.Context(), memory.NewUser(), memory.NewQuery(t, "humble"))
+		})
 	}
 	wg.Wait()
 
@@ -1180,7 +1178,7 @@ func waitFor(t *testing.T, ch <-chan struct{}, what string) {
 	t.Helper()
 	select {
 	case <-ch:
-	case <-time.After(time.Second):
+	case <-timingtest.After(time.Second):
 		t.Fatalf("timed out waiting for %s", what)
 	}
 }
@@ -1189,7 +1187,7 @@ func TestService_Search_LastCallerCancelStopsProviderCalls(t *testing.T) {
 	bg := memory.NewTracker(t)
 	p := newStopObservingProvider()
 	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() {
 		_, _ = svc.Execute(ctx, memory.NewUser(), memory.NewQuery(t, "humble"))
@@ -1207,7 +1205,7 @@ func TestService_Search_CallerAfterAbandonedSearchGetsAFreshAnswer(t *testing.T)
 	synctest.Test(t, func(t *testing.T) {
 		release := make(chan struct{})
 		svc, p := newCollapseService(t, release)
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		done := make(chan struct{})
 		go func() {
 			_, _ = svc.Execute(ctx, memory.NewUser(), memory.NewQuery(t, "humble"))
@@ -1218,7 +1216,7 @@ func TestService_Search_CallerAfterAbandonedSearchGetsAFreshAnswer(t *testing.T)
 		waitFor(t, done, "the cancelled caller to return")
 
 		close(release)
-		out, err := svc.Execute(context.Background(), memory.NewUser(), memory.NewQuery(t, "humble"))
+		out, err := svc.Execute(t.Context(), memory.NewUser(), memory.NewQuery(t, "humble"))
 		if err != nil {
 			t.Fatalf("Execute: %v", err)
 		}
@@ -1495,7 +1493,7 @@ func tripViaSearch(t *testing.T, cb *service.CircuitBreaker, provider domain.Pro
 	bg := memory.NewTracker(t)
 	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{&memory.FakeProvider{Provider: provider, Err: memory.ErrUpstreamDown}}, cb)
 	for range breakerTripsAfter {
-		inspect(t, svc, context.Background())
+		inspect(t, svc, t.Context())
 	}
 	if cb.GetStatus(provider) != domain.ProviderStatusCircuitOpen {
 		t.Fatalf("setup: %s circuit not open after %d search failures", provider, breakerTripsAfter)
@@ -1521,7 +1519,7 @@ func TestContentBreaker_SearchTrippedProviderShortCircuitsContent(t *testing.T) 
 					return []domain.SearchResult{breakerTrack(domain.ProviderDeezer, "1")}, nil
 				}}
 				svc := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, memory.ArtistBreaker(cb))
-				return svc.GetTopTracks(context.Background(), domain.ProviderDeezer, "42", nil, 10)
+				return svc.GetTopTracks(t.Context(), domain.ProviderDeezer, "42", nil, 10)
 			},
 		},
 		{
@@ -1533,7 +1531,7 @@ func TestContentBreaker_SearchTrippedProviderShortCircuitsContent(t *testing.T) 
 					return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "a", "DAMN.")}, nil
 				}}
 				svc := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, memory.ArtistBreaker(cb))
-				return svc.GetAlbums(context.Background(), domain.ProviderDeezer, "42", nil, 10)
+				return svc.GetAlbums(t.Context(), domain.ProviderDeezer, "42", nil, 10)
 			},
 		},
 		{
@@ -1545,7 +1543,7 @@ func TestContentBreaker_SearchTrippedProviderShortCircuitsContent(t *testing.T) 
 					return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "a", "DAMN.")}, nil
 				}}
 				svc := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, memory.ArtistIdentities(&memory.FakeIdentityStore{}), memory.ArtistBreaker(cb))
-				return svc.GetAlbums(context.Background(), domain.ProviderDeezer, "42", nil, 10)
+				return svc.GetAlbums(t.Context(), domain.ProviderDeezer, "42", nil, 10)
 			},
 		},
 		{
@@ -1558,11 +1556,11 @@ func TestContentBreaker_SearchTrippedProviderShortCircuitsContent(t *testing.T) 
 				}}
 				searcher := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.AlbumSearchResult("Kendrick Lamar", "9")}}
 				svc := memory.NewAlbumTracks(t, map[domain.ProviderName]ports.AlbumContentProvider{domain.ProviderDeezer: p}, memory.AlbumFallbackSearcher(searcher), memory.AlbumBreaker(cb))
-				resp, err := svc.ExecuteRequest(context.Background(), service.AlbumTracksRequest{
+				resp, err := svc.ExecuteRequest(t.Context(), service.AlbumTracksRequest{
 					Provider: domain.ProviderDeezer, ExternalID: "7", Title: "DAMN.", Artist: "Kendrick Lamar",
 				})
 				calls.Add(int32(searcher.Calls))
-				return resp, err
+				return resp, errtest.Surface(err)
 			},
 		},
 		{
@@ -1571,7 +1569,7 @@ func TestContentBreaker_SearchTrippedProviderShortCircuitsContent(t *testing.T) 
 			run: func(cb *service.CircuitBreaker, calls *atomic.Int32) (*service.ContentFetchResponse, error) {
 				p := &countingRelatedProvider{calls: calls}
 				svc := memory.NewRelatedTracksWithBreaker(t, map[string]ports.RelatedTracksProvider{"soundcloud": p}, cb)
-				return svc.Execute(context.Background(), domain.ProviderSoundCloud, "7", 10)
+				return svc.Execute(t.Context(), domain.ProviderSoundCloud, "7", 10)
 			},
 		},
 	}
@@ -1602,7 +1600,7 @@ func TestContentBreaker_SingleProviderOpenCircuitReportsCircuitOpen(t *testing.T
 		domain.ProviderDeezer: &memory.ArtistContentProvider{},
 	}, memory.ArtistBreaker(cb))
 
-	resp, err := svc.GetTopTracks(context.Background(), domain.ProviderDeezer, "42", nil, 10)
+	resp, err := svc.GetTopTracks(t.Context(), domain.ProviderDeezer, "42", nil, 10)
 	if err != nil {
 		t.Fatalf("error = %v", err)
 	}
@@ -1621,7 +1619,7 @@ func TestContentBreaker_ContentFailuresTripSearch(t *testing.T) {
 	}}
 	content := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, memory.ArtistBreaker(cb))
 	for range breakerTripsAfter + 2 {
-		if _, err := content.GetTopTracks(context.Background(), domain.ProviderDeezer, "42", nil, 10); err != nil {
+		if _, err := content.GetTopTracks(t.Context(), domain.ProviderDeezer, "42", nil, 10); err != nil {
 			t.Fatalf("error = %v", err)
 		}
 	}
@@ -1630,7 +1628,7 @@ func TestContentBreaker_ContentFailuresTripSearch(t *testing.T) {
 	}
 
 	searcher := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{breakerTrack(domain.ProviderDeezer, "1")}}
-	_, statuses := inspect(t, memory.NewSearchService(t, bg, []ports.SearchProvider{searcher}, cb), context.Background())
+	_, statuses := inspect(t, memory.NewSearchService(t, bg, []ports.SearchProvider{searcher}, cb), t.Context())
 	if searcher.Calls != 0 || statuses[0].Status != domain.ProviderStatusCircuitOpen {
 		t.Errorf("search calls = %d status = %v, want 0 calls and circuit_open after content failures",
 			searcher.Calls, statuses[0].Status)
@@ -1657,7 +1655,7 @@ func TestContentBreaker_OnlyHealthFailuresCount(t *testing.T) {
 			p := &memory.FakeRelatedProvider{Err: tc.err}
 			svc := memory.NewRelatedTracksWithBreaker(t, map[string]ports.RelatedTracksProvider{"soundcloud": p}, cb)
 			for range breakerTripsAfter * 2 {
-				_, _ = svc.Execute(context.Background(), domain.ProviderSoundCloud, "bogus", 10)
+				_, _ = svc.Execute(t.Context(), domain.ProviderSoundCloud, "bogus", 10)
 			}
 			if open := cb.GetStatus(domain.ProviderSoundCloud) == domain.ProviderStatusCircuitOpen; open != tc.wantOpen {
 				t.Errorf("circuit open = %v, want %v", open, tc.wantOpen)
@@ -1684,7 +1682,7 @@ func TestContentBreaker_HalfOpenProbeOutcomes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			cb := service.NewCircuitBreaker(clock.Now)
 			tripToHalfOpenWindow(t, cb, domain.ProviderDeezer)
-			ctx, cancel := context.WithCancel(context.Background())
+			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			p := &memory.ArtistContentProvider{GetAlbumsFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
 				if tc.cancel {
@@ -1704,7 +1702,7 @@ func TestContentBreaker_HalfOpenProbeOutcomes(t *testing.T) {
 				t.Errorf("state = %v, want %v", entry.State, tc.wantState)
 			}
 			if entry.State == service.CircuitHalfOpen {
-				if _, ok := cb.AllowRequest(context.Background(), domain.ProviderDeezer); !ok {
+				if _, ok := cb.AllowRequest(t.Context(), domain.ProviderDeezer); !ok {
 					t.Error("probe slot still held: next request not admitted")
 				}
 			}
@@ -1748,7 +1746,7 @@ func TestContentBreaker_PersistentAuthAndBadPayloadTripBreaker(t *testing.T) {
 			}}
 			content := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, memory.ArtistBreaker(cb))
 			for range breakerTripsAfter {
-				_, _ = content.GetTopTracks(context.Background(), domain.ProviderDeezer, "42", nil, 10)
+				_, _ = content.GetTopTracks(t.Context(), domain.ProviderDeezer, "42", nil, 10)
 			}
 			if open := cb.GetStatus(domain.ProviderDeezer) == domain.ProviderStatusCircuitOpen; open != tc.wantOpen {
 				t.Errorf("circuit open = %v, want %v", open, tc.wantOpen)
@@ -1772,7 +1770,7 @@ func libraryTitles(out *service.SearchOutput) []string {
 
 func searchAs(t *testing.T, svc *service.SearchService, userId ids.UserId, raw string) *service.SearchOutput {
 	t.Helper()
-	out, err := svc.Execute(context.Background(), userId, memory.NewQuery(t, raw))
+	out, err := svc.Execute(t.Context(), userId, memory.NewQuery(t, raw))
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -1849,7 +1847,7 @@ type ownershipQuerier struct {
 	rows []ownedTrackRow
 }
 
-func (q *ownershipQuerier) FindRelatedByAlbumArtist(_ context.Context, userId ids.UserId, album string, _ string, _ int) ([]ports.RelatedTrackMatch, error) {
+func (q *ownershipQuerier) FindRelatedByAlbumArtist(_ context.Context, userId ids.UserId, album, _ string, _ int) ([]ports.RelatedTrackMatch, error) {
 	var out []ports.RelatedTrackMatch
 	for _, r := range q.rows {
 		if r.owner == userId && r.match.Album == album {
@@ -1861,8 +1859,8 @@ func (q *ownershipQuerier) FindRelatedByAlbumArtist(_ context.Context, userId id
 
 func TestSearch_RelatedLibraryMatches_NeverLeakAnotherUsersLibrary(t *testing.T) {
 	bg := memory.NewTracker(t)
-	userA := ids.NewUserId(uuid.New())
-	userB := ids.NewUserId(uuid.New())
+	userA := ids.NewUserId(ids.Real())
+	userB := ids.NewUserId(ids.Real())
 	const album = "Shared Album"
 
 	querier := &ownershipQuerier{rows: []ownedTrackRow{
@@ -1877,7 +1875,7 @@ func TestSearch_RelatedLibraryMatches_NeverLeakAnotherUsersLibrary(t *testing.T)
 		c.Related = memory.NewFindRelated(t, memory.RelatedLibrary(querier))
 	})
 
-	out, err := svc.Execute(context.Background(), userB, memory.NewQuery(t, "hit single"))
+	out, err := svc.Execute(t.Context(), userB, memory.NewQuery(t, "hit single"))
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -1975,7 +1973,7 @@ func (v *sharedVocabulary) store() *memory.FakeVocabularyStore {
 
 func suggestedNorms(t *testing.T, suggest *service.SuggestService, partial string) []string {
 	t.Helper()
-	entries, err := suggest.Execute(context.Background(), partial, 10)
+	entries, err := suggest.Execute(t.Context(), partial, 10)
 	if err != nil {
 		t.Fatalf("suggest: %v", err)
 	}
@@ -2033,7 +2031,7 @@ func TestSearchService_TheSearchIdComesFromTheInjectedIDSource(t *testing.T) {
 	})
 	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.IDs = source })
 
-	out, err := svc.Execute(context.Background(), memory.NewUser(), memory.NewQuery(t, "humble"))
+	out, err := svc.Execute(t.Context(), memory.NewUser(), memory.NewQuery(t, "humble"))
 	bg.Wait()
 	if err != nil {
 		t.Fatalf("Execute: %v", err)

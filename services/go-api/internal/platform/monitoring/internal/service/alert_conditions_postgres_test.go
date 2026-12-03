@@ -48,7 +48,7 @@ func TestPostgresAlerts_FireAtTheThresholdAndNotBelowIt(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			cond := postgresCondition(t, &fakePostgresHealth{health: tc.health}, tc.key)
 
-			alert := cond.Eval(context.Background())
+			alert := cond.Eval(t.Context())
 
 			if (alert != nil) != tc.wantFires {
 				t.Fatalf("fires = %v, want %v (alert %+v)", alert != nil, tc.wantFires, alert)
@@ -66,7 +66,7 @@ func TestPostgresAlerts_OneBreachFiresOnlyItsOwnCondition(t *testing.T) {
 	s.PostgresHealth = reader
 	byKey := conditionsByKey(s)
 
-	fired := evalTick(context.Background(), byKey["postgres_wal_size"], byKey["postgres_archive_backlog"], byKey["postgres_archiver_failing"], byKey["postgres_unreadable"])
+	fired := evalTick(t.Context(), byKey["postgres_wal_size"], byKey["postgres_archive_backlog"], byKey["postgres_archiver_failing"], byKey["postgres_unreadable"])
 
 	if len(fired) != 1 || fired["postgres_archive_backlog"] == nil {
 		t.Fatalf("fired = %v, want only postgres_archive_backlog", fired)
@@ -96,7 +96,7 @@ func TestPostgresAlerts_UnreadableFiresOnTheThirdConsecutiveFailureAndNotBefore(
 	s.PostgresHealth = reader
 	s.Clock = func() time.Time { return now }
 	unreadable := condition(t, s, "postgres_unreadable")
-	ctx := context.Background()
+	ctx := t.Context()
 
 	for pass := 1; pass <= 2; pass++ {
 		if alert := unreadable.Eval(ctx); alert != nil {
@@ -127,7 +127,7 @@ func TestPostgresAlerts_AFailedReadKeepsTheLastVerdictAndNeverClearsAFiringAlert
 	s.PostgresHealth = reader
 	s.Clock = func() time.Time { return now }
 	failing := condition(t, s, "postgres_archiver_failing")
-	ctx := context.Background()
+	ctx := t.Context()
 	if failing.Eval(ctx) == nil {
 		t.Fatal("did not fire on a failing archiver")
 	}
@@ -144,7 +144,7 @@ func TestPostgresAlerts_AConditionBeforeAnyReadSucceedsStaysSilent(t *testing.T)
 	reader := &fakePostgresHealth{err: errors.New("db down")}
 	cond := postgresCondition(t, reader, "postgres_wal_size")
 
-	if alert := cond.Eval(context.Background()); alert != nil {
+	if alert := cond.Eval(t.Context()); alert != nil {
 		t.Errorf("fired with no reading: %+v", alert)
 	}
 }
@@ -156,7 +156,7 @@ func TestPostgresAlerts_ReadOncePerTenSeconds(t *testing.T) {
 	s.PostgresHealth = reader
 	s.Clock = func() time.Time { return now }
 	cond := condition(t, s, "postgres_wal_size")
-	ctx := context.Background()
+	ctx := t.Context()
 
 	cond.Eval(ctx)
 	cond.Eval(ctx)

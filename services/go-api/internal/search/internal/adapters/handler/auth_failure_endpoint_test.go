@@ -25,8 +25,8 @@ func buildAuthFailureRouter(t *testing.T, store *recordingEventStore, limit hand
 	return r
 }
 
-func postAuthFailure(r chi.Router, body, remoteAddr string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodPost, "/public/auth-failures", strings.NewReader(body))
+func postAuthFailure(t *testing.T, r chi.Router, body, remoteAddr string) *httptest.ResponseRecorder {
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/public/auth-failures", strings.NewReader(body))
 	req.RemoteAddr = remoteAddr
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -37,7 +37,7 @@ func TestAuthFailureEndpoint_RecordsAnonymousEvent(t *testing.T) {
 	store := &recordingEventStore{}
 	r := buildAuthFailureRouter(t, store, handler.DefaultAuthFailureLimit)
 
-	rec := postAuthFailure(r, validAuthFailureBody, "203.0.113.5:1000")
+	rec := postAuthFailure(t, r, validAuthFailureBody, "203.0.113.5:1000")
 
 	discAssertStatus(t, rec, http.StatusNoContent)
 	if len(store.events) != 1 {
@@ -58,9 +58,9 @@ func TestAuthFailureEndpoint_RateLimitsPerClientIP(t *testing.T) {
 	r := buildAuthFailureRouter(t, store, handler.RequestLimit{Max: 2, Window: time.Minute})
 
 	for range 2 {
-		discAssertStatus(t, postAuthFailure(r, validAuthFailureBody, "203.0.113.5:1000"), http.StatusNoContent)
+		discAssertStatus(t, postAuthFailure(t, r, validAuthFailureBody, "203.0.113.5:1000"), http.StatusNoContent)
 	}
-	rec := postAuthFailure(r, validAuthFailureBody, "203.0.113.5:1001")
+	rec := postAuthFailure(t, r, validAuthFailureBody, "203.0.113.5:1001")
 	discAssertStatus(t, rec, http.StatusTooManyRequests)
 	if rec.Header().Get("Retry-After") == "" {
 		t.Error("429 carries no Retry-After header")
@@ -69,14 +69,14 @@ func TestAuthFailureEndpoint_RateLimitsPerClientIP(t *testing.T) {
 		t.Errorf("appended %d events, want 2 (the rejected call records nothing)", len(store.events))
 	}
 
-	discAssertStatus(t, postAuthFailure(r, validAuthFailureBody, "203.0.113.6:1000"), http.StatusNoContent)
+	discAssertStatus(t, postAuthFailure(t, r, validAuthFailureBody, "203.0.113.6:1000"), http.StatusNoContent)
 }
 
 func TestAuthFailureEndpoint_OversizedBodyIsTooLarge(t *testing.T) {
 	store := &recordingEventStore{}
 	r := buildAuthFailureRouter(t, store, handler.DefaultAuthFailureLimit)
 
-	rec := postAuthFailure(r, `{"reason":"network","app_version":"1.2.3","pad":"`+strings.Repeat("x", 600)+`"}`, "203.0.113.5:1000")
+	rec := postAuthFailure(t, r, `{"reason":"network","app_version":"1.2.3","pad":"`+strings.Repeat("x", 600)+`"}`, "203.0.113.5:1000")
 
 	discAssertStatus(t, rec, http.StatusRequestEntityTooLarge)
 	if len(store.events) != 0 {
@@ -100,7 +100,7 @@ func TestAuthFailureEndpoint_RejectsInvalidBodies(t *testing.T) {
 			store := &recordingEventStore{}
 			r := buildAuthFailureRouter(t, store, handler.DefaultAuthFailureLimit)
 
-			rec := postAuthFailure(r, body, "203.0.113.5:1000")
+			rec := postAuthFailure(t, r, body, "203.0.113.5:1000")
 
 			discAssertStatus(t, rec, http.StatusBadRequest)
 			if !strings.Contains(rec.Body.String(), "auth_failure.invalid_body") {

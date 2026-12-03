@@ -10,8 +10,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
 type fakeRefs struct {
@@ -24,7 +22,7 @@ func (f fakeRefs) ListOwnedTrackRefs(context.Context, ids.UserId) ([]library.Own
 }
 
 func testUser() ids.UserId {
-	return ids.NewUserId(uuid.New())
+	return ids.NewUserId(ids.Real())
 }
 
 func TestListOwnedTracks_CarriesEveryFieldOfEachRefInOrder(t *testing.T) {
@@ -33,7 +31,7 @@ func TestListOwnedTracks_CarriesEveryFieldOfEachRefInOrder(t *testing.T) {
 	tracks, err := searchfromlibrary.NewOwnedTracks(fakeRefs{refs: []library.OwnedTrackRef{
 		{ID: first, Title: "Black", Artist: "Pearl Jam", DownloadStatus: "ready", TrackNumber: &num, ISRC: "us-sm1-91-00002", Album: "Ten"},
 		{ID: second, Title: "Alive", Artist: "Pearl Jam"},
-	}}).ListOwnedTracks(context.Background(), testUser())
+	}}).ListOwnedTracks(t.Context(), testUser())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -48,7 +46,7 @@ func TestListOwnedTracks_CarriesEveryFieldOfEachRefInOrder(t *testing.T) {
 }
 
 func TestListOwnedTracks_NoRefsIsNoTracks(t *testing.T) {
-	tracks, err := searchfromlibrary.NewOwnedTracks(fakeRefs{}).ListOwnedTracks(context.Background(), testUser())
+	tracks, err := searchfromlibrary.NewOwnedTracks(fakeRefs{}).ListOwnedTracks(t.Context(), testUser())
 
 	if err != nil || len(tracks) != 0 {
 		t.Errorf("tracks = %v, err = %v; want none and no error", tracks, err)
@@ -58,7 +56,7 @@ func TestListOwnedTracks_NoRefsIsNoTracks(t *testing.T) {
 func TestListOwnedTracks_ReturnsTheCatalogError(t *testing.T) {
 	cause := errors.New("db down")
 
-	tracks, err := searchfromlibrary.NewOwnedTracks(fakeRefs{err: cause}).ListOwnedTracks(context.Background(), testUser())
+	tracks, err := searchfromlibrary.NewOwnedTracks(fakeRefs{err: cause}).ListOwnedTracks(t.Context(), testUser())
 
 	if !errors.Is(err, cause) || tracks != nil {
 		t.Errorf("tracks = %v, err = %v; want none and %v", tracks, err, cause)
@@ -83,8 +81,8 @@ func TestFillTrackNumber_PassesIdAndPositionThrough(t *testing.T) {
 	setter := &recordingSetter{}
 	filler := searchfromlibrary.NewTrackNumberFiller(setter)
 
-	id := ids.TrackIdFromUUID(uuid.New())
-	if err := filler.FillTrackNumber(context.Background(), testUser(), id, 7); err != nil {
+	id := ids.TrackIdFromUUID(ids.Real())
+	if err := filler.FillTrackNumber(t.Context(), testUser(), id, 7); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if setter.calls != 1 || setter.lastNum != 7 || setter.lastId != id.String() {
@@ -96,7 +94,7 @@ func TestFillTrackNumber_WrapsTheSettersError(t *testing.T) {
 	cause := errors.New("db down")
 	filler := searchfromlibrary.NewTrackNumberFiller(&recordingSetter{err: cause})
 
-	err := filler.FillTrackNumber(context.Background(), testUser(), ids.TrackIdFromUUID(uuid.New()), 3)
+	err := filler.FillTrackNumber(t.Context(), testUser(), ids.TrackIdFromUUID(ids.Real()), 3)
 
 	if !errors.Is(err, cause) || !strings.Contains(err.Error(), "fill track number") {
 		t.Fatalf("err = %v, want it to wrap %v under %q", err, cause, "fill track number")

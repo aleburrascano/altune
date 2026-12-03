@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"log/slog"
@@ -20,7 +21,6 @@ import (
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	goredis "github.com/redis/go-redis/v9"
 )
@@ -41,14 +41,15 @@ func outcomeOf(t *testing.T, outcomes []app.StopOutcome, component string) app.S
 	return app.StopOutcome{}
 }
 
-func runOne(component string, timeout time.Duration, stop func(context.Context)) app.StopOutcome {
-	return app.RunShutdown(context.Background(), []app.StopStep{{Component: component, Timeout: timeout, Stop: stop}})[0]
+func runOne(t *testing.T, component string, timeout time.Duration, stop func(context.Context)) app.StopOutcome {
+	t.Helper()
+	return app.RunShutdown(t.Context(), []app.StopStep{{Component: component, Timeout: timeout, Stop: stop}})[0]
 }
 
 type ctxKey struct{}
 
 func TestRun_EachStopReceivesTheCallersContextValuesWithItsOwnDeadline(t *testing.T) {
-	parent := context.WithValue(context.Background(), ctxKey{}, "caller")
+	parent := context.WithValue(t.Context(), ctxKey{}, "caller")
 	var got any
 	var hasDeadline bool
 	app.RunShutdown(parent, []app.StopStep{{Component: "x", Timeout: time.Second, Stop: func(ctx context.Context) {
@@ -62,7 +63,7 @@ func TestRun_EachStopReceivesTheCallersContextValuesWithItsOwnDeadline(t *testin
 }
 
 func TestRun_ADetachedContextLetsAStopFinishAfterTheSignalContextIsCancelled(t *testing.T) {
-	signalCtx, cancel := context.WithCancel(context.Background())
+	signalCtx, cancel := context.WithCancel(t.Context())
 	cancel()
 	detached, end := background.DetachCancelable(signalCtx)
 	defer end()
@@ -101,11 +102,11 @@ func TestDetachedTasksStep_DrainingTheTrackerWaitsForInFlightSearchWork(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	_, _ = svc.Execute(ctx, ids.NewUserId(uuid.New()), query)
+	ctx, cancel := context.WithCancel(t.Context())
+	_, _ = svc.Execute(ctx, ids.NewUserId(ids.Real()), query)
 	<-store.entered
 
-	inFlight := runOne(app.StopDetachedTasks, 50*time.Millisecond, drain)
+	inFlight := runOne(t, app.StopDetachedTasks, 50*time.Millisecond, drain)
 	if inFlight != (app.StopOutcome{Component: "detached request tasks", Status: app.StopTimedOut, Budget: 50 * time.Millisecond}) {
 		t.Fatalf("drain with search work in flight = %+v, want detached request tasks timed out", inFlight)
 	}
@@ -113,7 +114,7 @@ func TestDetachedTasksStep_DrainingTheTrackerWaitsForInFlightSearchWork(t *testi
 	close(store.release)
 	cancel()
 
-	if drained := runOne(app.StopDetachedTasks, 2*time.Second, drain); drained.Status != app.StopCompleted {
+	if drained := runOne(t, app.StopDetachedTasks, 2*time.Second, drain); drained.Status != app.StopCompleted {
 		t.Fatalf("drain after the search work finished = %+v, want completed", drained)
 	}
 }
@@ -131,7 +132,7 @@ func TestStop_CallsTheComponentsShutdownOrNothingWhenAbsent(t *testing.T) {
 	}
 
 	present := &countingStopper{}
-	app.StopOf(present)(context.Background())
+	app.StopOf(present)(t.Context())
 	if n := present.stops.Load(); n != 1 {
 		t.Fatalf("Shutdown called %d times, want 1", n)
 	}
@@ -139,7 +140,7 @@ func TestStop_CallsTheComponentsShutdownOrNothingWhenAbsent(t *testing.T) {
 
 func TestRun_ATimeoutIsSurfacedDistinctlyFromACleanStop(t *testing.T) {
 	started := make(chan struct{})
-	outcomes := app.RunShutdown(context.Background(), []app.StopStep{
+	outcomes := app.RunShutdown(t.Context(), []app.StopStep{
 		{Component: "slow component", Timeout: 30 * time.Millisecond, Stop: func(ctx context.Context) {
 			close(started)
 			<-ctx.Done()
@@ -160,7 +161,7 @@ func TestRun_ATimeoutIsSurfacedDistinctlyFromACleanStop(t *testing.T) {
 func TestRun_EveryOutcomeReportsItsStepsPlannedBudgetEvenWhenTheStepIsSkipped(t *testing.T) {
 	release := make(chan struct{})
 	defer close(release)
-	outcomes := app.RunShutdown(context.Background(), app.PlanShutdown(app.StopComponents{
+	outcomes := app.RunShutdown(t.Context(), app.PlanShutdown(app.StopComponents{
 		Background:     func(context.Context) { <-release },
 		LeaderElection: app.StopOf(&countingStopper{}),
 	}, app.StopBudgets{SchedulerSeconds: 20, BackgroundSeconds: 1, DetachedSeconds: 3}))
@@ -180,16 +181,17 @@ func TestRun_EveryOutcomeReportsItsStepsPlannedBudgetEvenWhenTheStepIsSkipped(t 
 }
 
 func TestRun_BackgroundDrainTimesOutOnlyWhileWorkIsRunning(t *testing.T) {
-	var wg sync.WaitGroup
-	wait := func(context.Context) { wg.Wait() }
-	if clean := runOne(app.StopBackground, time.Second, wait); clean.Status != app.StopCompleted {
+	work := timingtest.NewGroup(t)
+	wait := func(context.Context) { work.Wait() }
+	if clean := runOne(t, app.StopBackground, time.Second, wait); clean.Status != app.StopCompleted {
 		t.Fatalf("drain with no outstanding work = %+v, want completed", clean)
 	}
 
-	wg.Add(1)
-	defer wg.Done()
+	release := make(chan struct{})
+	work.Go(t.Context(), func() { <-release })
+	defer close(release)
 
-	if timedOut := runOne(app.StopBackground, 20*time.Millisecond, wait); timedOut.Status != app.StopTimedOut {
+	if timedOut := runOne(t, app.StopBackground, 20*time.Millisecond, wait); timedOut.Status != app.StopTimedOut {
 		t.Fatalf("drain with work still running = %+v, want timed out", timedOut)
 	}
 }
@@ -197,7 +199,7 @@ func TestRun_BackgroundDrainTimesOutOnlyWhileWorkIsRunning(t *testing.T) {
 func TestRun_AStopPastItsBudgetLogsAWarningNamingTheComponent(t *testing.T) {
 	logged := captureLogsAt(t, slog.LevelWarn)
 
-	runOne("background tasks", 10*time.Millisecond, func(ctx context.Context) { <-ctx.Done() })
+	runOne(t, "background tasks", 10*time.Millisecond, func(ctx context.Context) { <-ctx.Done() })
 
 	if got := logged.String(); !strings.Contains(got, "component shutdown exceeded its budget") ||
 		!strings.Contains(got, `component="background tasks"`) || !strings.Contains(got, "timeout=10ms") {
@@ -208,7 +210,7 @@ func TestRun_AStopPastItsBudgetLogsAWarningNamingTheComponent(t *testing.T) {
 func TestRun_AStopWithinItsBudgetLogsNothing(t *testing.T) {
 	logged := captureLogsAt(t, slog.LevelDebug)
 
-	runOne("fast component", time.Second, func(context.Context) {})
+	runOne(t, "fast component", time.Second, func(context.Context) {})
 
 	if got := logged.String(); got != "" {
 		t.Errorf("logged %q for a clean stop, want nothing", got)
@@ -224,7 +226,7 @@ func TestPlan_StopsComponentsInThePinnedOrder(t *testing.T) {
 		"detached request tasks",
 	}
 
-	outcomes := app.RunShutdown(context.Background(), app.PlanShutdown(app.StopComponents{}, app.StopBudgets{}))
+	outcomes := app.RunShutdown(t.Context(), app.PlanShutdown(app.StopComponents{}, app.StopBudgets{}))
 
 	got := make([]string, 0, len(outcomes))
 	for _, o := range outcomes {
@@ -243,7 +245,7 @@ func TestPlan_RunsEachComponentsOwnStop(t *testing.T) {
 	stopper := func(name string) func(context.Context) {
 		return func(context.Context) { stopped = append(stopped, name) }
 	}
-	app.RunShutdown(context.Background(), app.PlanShutdown(app.StopComponents{
+	app.RunShutdown(t.Context(), app.PlanShutdown(app.StopComponents{
 		EventFeed:      stopper("event feed"),
 		Scheduler:      stopper("acquisition scheduler"),
 		Background:     stopper("background tasks"),
@@ -358,7 +360,7 @@ func TestRun_ABackgroundDrainTimeoutKeepsTheLeaderLock(t *testing.T) {
 	defer close(release)
 	blocked := func(context.Context) { <-release }
 
-	outcomes := app.RunShutdown(context.Background(), withBackgroundBudget(app.PlanShutdown(app.StopComponents{
+	outcomes := app.RunShutdown(t.Context(), withBackgroundBudget(app.PlanShutdown(app.StopComponents{
 		Background:     blocked,
 		LeaderElection: app.StopOf(election),
 	}, app.StopBudgets{}), 20*time.Millisecond))
@@ -378,7 +380,7 @@ func TestRun_ABackgroundDrainTimeoutKeepsTheLeaderLock(t *testing.T) {
 func TestRun_ACleanBackgroundDrainReleasesTheLeaderLock(t *testing.T) {
 	election := &countingStopper{}
 
-	outcomes := app.RunShutdown(context.Background(), app.PlanShutdown(app.StopComponents{
+	outcomes := app.RunShutdown(t.Context(), app.PlanShutdown(app.StopComponents{
 		Background:     func(context.Context) {},
 		LeaderElection: app.StopOf(election),
 	}, app.StopBudgets{}))
@@ -401,22 +403,22 @@ func TestDrainServer_AHungHandlerIsClosedAfterTheDeadline(t *testing.T) {
 		close(cancelled)
 	}))
 	go func() {
-		if resp, err := http.Get(srv.URL); err == nil {
+		if resp, err := timingtest.Get(t, srv.URL); err == nil {
 			_ = resp.Body.Close()
 		}
 	}()
 	<-started
 
 	returned := make(chan struct{})
-	go func() { app.DrainServer(context.Background(), srv.Config, 50*time.Millisecond); close(returned) }()
+	go func() { app.DrainServer(t.Context(), srv.Config, 50*time.Millisecond); close(returned) }()
 	select {
 	case <-returned:
-	case <-time.After(3 * time.Second):
+	case <-timingtest.After(3 * time.Second):
 		t.Fatal("DrainServer did not return with a hung handler")
 	}
 	select {
 	case <-cancelled:
-	case <-time.After(3 * time.Second):
+	case <-timingtest.After(3 * time.Second):
 		t.Fatal("in-flight handler was not cancelled at drain expiry")
 	}
 	if got := logged.String(); !strings.Contains(got, "server shutdown error") || strings.Contains(got, "server close error") {
@@ -427,12 +429,12 @@ func TestDrainServer_AHungHandlerIsClosedAfterTheDeadline(t *testing.T) {
 func TestDrainServer_AnIdleServerStopsWithoutBeingForced(t *testing.T) {
 	logged := captureLogsAt(t, slog.LevelDebug)
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	app.DrainServer(context.Background(), srv.Config, time.Second)
+	app.DrainServer(t.Context(), srv.Config, time.Second)
 
 	if got := logged.String(); got != "" {
 		t.Errorf("idle drain logged %q, want nothing", got)
 	}
-	if resp, err := http.Get(srv.URL); err == nil {
+	if resp, err := timingtest.Get(t, srv.URL); err == nil {
 		_ = resp.Body.Close()
 		t.Error("server still answers after the drain")
 	}
@@ -440,7 +442,7 @@ func TestDrainServer_AnIdleServerStopsWithoutBeingForced(t *testing.T) {
 
 func lazyPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	pool, err := pgxpool.New(context.Background(), "postgres://nobody@127.0.0.1:1/none?connect_timeout=1")
+	pool, err := pgxpool.New(t.Context(), "postgres://nobody@127.0.0.1:1/none?connect_timeout=1")
 	if err != nil {
 		t.Fatalf("pgxpool.New: %v", err)
 	}
@@ -455,8 +457,9 @@ func redisClient(t *testing.T) *goredis.Client {
 	return client
 }
 
-func poolClosed(pool *pgxpool.Pool) bool {
-	err := pool.Ping(context.Background())
+func poolClosed(t *testing.T, pool *pgxpool.Pool) bool {
+	t.Helper()
+	err := pool.Ping(t.Context())
 	return err != nil && strings.Contains(err.Error(), "closed pool")
 }
 
@@ -467,12 +470,12 @@ func TestCloseDatastores_ACleanShutdownClosesBothWithoutWarning(t *testing.T) {
 		{Component: app.StopBackground, Status: app.StopCompleted},
 		{Component: app.StopLeaderElection, Status: app.StopCompleted},
 	}
-	app.CloseDatastores(context.Background(), outcomes, app.Datastores{Pool: pool, Redis: client})
+	app.CloseDatastores(t.Context(), outcomes, app.Datastores{Pool: pool, Redis: client})
 
-	if !poolClosed(pool) {
+	if !poolClosed(t, pool) {
 		t.Error("pool still open after a clean shutdown")
 	}
-	if err := client.Ping(context.Background()).Err(); !errors.Is(err, goredis.ErrClosed) {
+	if err := client.Ping(t.Context()).Err(); !errors.Is(err, goredis.ErrClosed) {
 		t.Errorf("redis ping after close = %v, want %v", err, goredis.ErrClosed)
 	}
 	if got := logged.String(); got != "" {
@@ -487,7 +490,7 @@ func TestCloseDatastores_UnfinishedComponentsAreNamedInAWarning(t *testing.T) {
 		{Component: app.StopScheduler, Status: app.StopTimedOut},
 		{Component: app.StopLeaderElection, Status: app.StopSkipped},
 	}
-	app.CloseDatastores(context.Background(), outcomes, app.Datastores{})
+	app.CloseDatastores(t.Context(), outcomes, app.Datastores{})
 
 	got := logged.String()
 	if want := `level=WARN msg="closing DB/Redis while components are still shutting down" components="acquisition scheduler, leader election"`; !strings.Contains(got, want) {
@@ -510,9 +513,9 @@ func TestCloseDatastores_OnlyASkippedLeaderElectionKeepsThePoolOpen(t *testing.T
 		t.Run(name, func(t *testing.T) {
 			captureLogsAt(t, slog.LevelDebug)
 			pool := lazyPool(t)
-			app.CloseDatastores(context.Background(), tc.outcomes, app.Datastores{Pool: pool})
+			app.CloseDatastores(t.Context(), tc.outcomes, app.Datastores{Pool: pool})
 
-			if open := !poolClosed(pool); open != tc.keepOpen {
+			if open := !poolClosed(t, pool); open != tc.keepOpen {
 				t.Errorf("pool open = %v, want %v", open, tc.keepOpen)
 			}
 		})
@@ -526,12 +529,12 @@ func TestCloseDatastores_ARetainedLeaderLockKeepsThePoolOpenButClosesRedis(t *te
 		{Component: app.StopBackground, Status: app.StopTimedOut},
 		{Component: app.StopLeaderElection, Status: app.StopSkipped},
 	}
-	app.CloseDatastores(context.Background(), outcomes, app.Datastores{Pool: pool, Redis: client})
+	app.CloseDatastores(t.Context(), outcomes, app.Datastores{Pool: pool, Redis: client})
 
-	if poolClosed(pool) {
+	if poolClosed(t, pool) {
 		t.Error("pool closed although the leader lock is retained; closing it would release the lock before the process exits")
 	}
-	if err := client.Ping(context.Background()).Err(); !errors.Is(err, goredis.ErrClosed) {
+	if err := client.Ping(t.Context()).Err(); !errors.Is(err, goredis.ErrClosed) {
 		t.Errorf("redis ping after close = %v, want %v", err, goredis.ErrClosed)
 	}
 	if got := logged.String(); !strings.Contains(got, "leaving DB pool open") {
@@ -545,7 +548,7 @@ func TestCloseDatastores_ARedisCloseErrorIsLogged(t *testing.T) {
 	if err := client.Close(); err != nil {
 		t.Fatalf("first close: %v", err)
 	}
-	app.CloseDatastores(context.Background(), nil, app.Datastores{Redis: client})
+	app.CloseDatastores(t.Context(), nil, app.Datastores{Redis: client})
 
 	if got := logged.String(); !strings.Contains(got, "redis client close error") {
 		t.Errorf("log = %q, want the redis close error", got)
@@ -585,7 +588,7 @@ func TestAssemblyShutdown_ADetachedTaskHeldOpenTimesOutOnlyTheDetachedStep(t *te
 	}
 
 	cancel()
-	outcomes := assembly.Shutdown(context.Background())
+	outcomes := assembly.Shutdown(t.Context())
 
 	if len(outcomes) != allShutdownSteps {
 		t.Fatalf("Shutdown reported %d steps, want %d", len(outcomes), allShutdownSteps)
@@ -621,7 +624,7 @@ func TestAssemblyShutdown_JobLoopsStillRunningTimeOutOnlyTheBackgroundStepAndKee
 		assembly.Jobs().Wait()
 	})
 
-	outcomes := assembly.Shutdown(context.Background())
+	outcomes := assembly.Shutdown(t.Context())
 
 	if len(outcomes) != allShutdownSteps {
 		t.Fatalf("Shutdown reported %d steps, want %d", len(outcomes), allShutdownSteps)

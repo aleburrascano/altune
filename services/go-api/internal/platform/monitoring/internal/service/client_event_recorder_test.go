@@ -48,7 +48,7 @@ func TestRecorder_StampsTheServerTimeAndStoresAValidEvent(t *testing.T) {
 		t.Fatalf("NewRecorder: %v", err)
 	}
 
-	if err := recorder.Record(context.Background(), domain.ClientEvent{Type: domain.ClientEventScreenView}); err != nil {
+	if err := recorder.Record(t.Context(), domain.ClientEvent{Type: domain.ClientEventScreenView}); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
 
@@ -61,7 +61,7 @@ func TestRecorder_AnInvalidEventIsRefusedAndNeverStored(t *testing.T) {
 	store := &recordingStore{}
 	recorder, _ := service.NewRecorder(store, fixedNow)
 
-	err := recorder.Record(context.Background(), domain.ClientEvent{Type: domain.ClientEventClientError})
+	err := recorder.Record(t.Context(), domain.ClientEvent{Type: domain.ClientEventClientError})
 
 	var invalid *domain.InvalidClientEventError
 	if !errors.As(err, &invalid) {
@@ -76,7 +76,7 @@ func TestRecorder_AStoreFailureIsReturned(t *testing.T) {
 	boom := errors.New("down")
 	recorder, _ := service.NewRecorder(&recordingStore{err: boom}, fixedNow)
 
-	err := recorder.Record(context.Background(), domain.ClientEvent{Type: domain.ClientEventScreenView})
+	err := recorder.Record(t.Context(), domain.ClientEvent{Type: domain.ClientEventScreenView})
 
 	if !errors.Is(err, boom) {
 		t.Errorf("err = %v, want the store's error wrapped", err)

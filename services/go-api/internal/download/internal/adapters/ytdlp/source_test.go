@@ -5,8 +5,8 @@ import (
 	"altune/go-api/internal/download/internal/adapters/ytdlp"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
-	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -40,7 +40,8 @@ func findRequestSpecs() []string {
 
 func findWithYtDlp(t *testing.T, s *ytdlp.YouTubeAudioSearcher) ([]domain.AudioCandidate, error) {
 	t.Helper()
-	return ytdlp.NewSource(s).Find(context.Background(), findRequest())
+	found, err := ytdlp.NewSource(s).Find(t.Context(), findRequest())
+	return found, errtest.Surface(err)
 }
 
 func find(t *testing.T) ([]domain.AudioCandidate, error) {
@@ -208,7 +209,7 @@ func TestSource_Find_NoQueryFindsAnythingReturnsEmptyNotError(t *testing.T) {
 }
 
 func soundCloudOnlySearch(flatDuration float64, inspect string) string {
-	flat := fmt.Sprintf(`{"title":"Drinking in L.A.","webpage_url":"%s","duration":%g}`, soundCloudTrackURL, flatDuration)
+	flat := fmt.Sprintf(`{"title":"Drinking in L.A.","webpage_url":%q,"duration":%g}`, soundCloudTrackURL, flatDuration)
 	return ytDlpByMode(searchAnswers("true", searchAnswer{"scsearch5:*", "echo '" + flat + "'"}), inspect, "")
 }
 
@@ -216,7 +217,7 @@ func findUnplayable(t *testing.T, flatDuration float64, inspect string) string {
 	t.Helper()
 	installYtDlp(t, soundCloudOnlySearch(flatDuration, inspect))
 	got, err := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{})).
-		Find(context.Background(), domain.FindRequest{Title: "Drinking in L.A.", Artist: "Bran Van 3000"})
+		Find(t.Context(), domain.FindRequest{Title: "Drinking in L.A.", Artist: "Bran Van 3000"})
 	if err != nil {
 		t.Fatalf("Find error: %v", err)
 	}
@@ -315,7 +316,7 @@ func TestSource_Find_InspectsOnlySoundCloudURLsAndOncePerURL(t *testing.T) {
 	src := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}))
 
 	for range 2 {
-		if _, err := src.Find(context.Background(), domain.FindRequest{Title: "Drinking in L.A.", Artist: "Bran Van 3000"}); err != nil {
+		if _, err := src.Find(t.Context(), domain.FindRequest{Title: "Drinking in L.A.", Artist: "Bran Van 3000"}); err != nil {
 			t.Fatalf("Find error: %v", err)
 		}
 	}
@@ -336,7 +337,7 @@ func soundCloudTracks(from, to int) []domain.AudioCandidate {
 func TestMarkUnplayable_RemembersTheLatest500InspectionsAndForgetsTheOldest(t *testing.T) {
 	calls := installYtDlp(t, inspectedAs(`{"duration":240}`))
 	s := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{})
-	mark := func(tracks []domain.AudioCandidate) { s.MarkUnplayable(context.Background(), tracks) }
+	mark := func(tracks []domain.AudioCandidate) { s.MarkUnplayable(t.Context(), tracks) }
 
 	mark(soundCloudTracks(0, 0))
 	mark(soundCloudTracks(1, 500))
@@ -358,7 +359,7 @@ func TestMarkUnplayable_ReinspectsAURLOnceItsDayIsUp(t *testing.T) {
 	s := ytdlp.MustNewYtDlpAudioSearcher("", "", "", func() time.Time { return now }, clock.Sleep, ytdlp.SearcherSettings{})
 	inspectionsAt := func(at time.Time) int {
 		now = at
-		s.MarkUnplayable(context.Background(), soundCloudTracks(0, 0))
+		s.MarkUnplayable(t.Context(), soundCloudTracks(0, 0))
 		return len(inspectedURLs(t, calls))
 	}
 

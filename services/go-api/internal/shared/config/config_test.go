@@ -2,6 +2,7 @@ package config_test
 
 import (
 	"altune/go-api/internal/shared/config"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/jsoncontract"
 	"fmt"
 	"os"
@@ -557,6 +558,14 @@ func searchString(s, sub string) bool {
 	return false
 }
 
+func unsetEnv(t *testing.T, key string) {
+	t.Helper()
+	t.Setenv(key, "")
+	if err := os.Unsetenv(key); err != nil {
+		t.Fatalf("unset %s: %v", key, err)
+	}
+}
+
 func setEnv(t *testing.T, vars map[string]string) {
 	t.Helper()
 
@@ -575,9 +584,9 @@ func setEnv(t *testing.T, vars map[string]string) {
 		"OTEL_EXPORTER_OTLP_ENDPOINT",
 	}
 	for _, k := range envKeys {
-		os.Unsetenv(k)
+		unsetEnv(t, k)
 	}
-	os.Unsetenv("AUDIO_KEY_PREFIX")
+	unsetEnv(t, "AUDIO_KEY_PREFIX")
 
 	for k, v := range vars {
 		t.Setenv(k, v)
@@ -877,10 +886,7 @@ func TestLoad_SSEMaxConns(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("SSE_MAX_CONNS", "")
-			if err := os.Unsetenv("SSE_MAX_CONNS"); err != nil {
-				t.Fatal(err)
-			}
+			unsetEnv(t, "SSE_MAX_CONNS")
 			env := feedbackBaseEnv()
 			if tc.env != "" {
 				env["SSE_MAX_CONNS"] = tc.env
@@ -1026,7 +1032,8 @@ func loadWithOverseerPrincipal(t *testing.T, raw string) (*config.Config, error)
 	t.Helper()
 	setEnv(t, validConfigEnv(nil))
 	t.Setenv("OVERSEER_PRINCIPAL_ID", raw)
-	return config.Load()
+	cfg, err := config.Load()
+	return cfg, errtest.Surface(err)
 }
 
 func TestLoad_OverseerPrincipalIsCanonical(t *testing.T) {
@@ -1108,8 +1115,7 @@ func TestLoad_ScrapedProviderKillSwitches(t *testing.T) {
 	for _, sw := range switches {
 		t.Run(sw.env, func(t *testing.T) {
 			for _, other := range switches {
-				t.Setenv(other.env, "")
-				os.Unsetenv(other.env)
+				unsetEnv(t, other.env)
 			}
 			setEnv(t, base)
 			cfg, err := config.Load()
@@ -1133,8 +1139,7 @@ func TestLoad_ScrapedProviderKillSwitches(t *testing.T) {
 }
 
 func TestLoad_AudioPrefetchKillSwitch(t *testing.T) {
-	t.Setenv("AUDIO_PREFETCH_ENABLED", "")
-	os.Unsetenv("AUDIO_PREFETCH_ENABLED")
+	unsetEnv(t, "AUDIO_PREFETCH_ENABLED")
 	setEnv(t, validConfigEnv(nil))
 	cfg, err := config.Load()
 	if err != nil {
@@ -1155,8 +1160,7 @@ func TestLoad_AudioPrefetchKillSwitch(t *testing.T) {
 }
 
 func TestLoad_NowPlayingEnrichmentKillSwitch(t *testing.T) {
-	t.Setenv("PLAYBACK_NOW_PLAYING_ENRICHMENT_ENABLED", "")
-	os.Unsetenv("PLAYBACK_NOW_PLAYING_ENRICHMENT_ENABLED")
+	unsetEnv(t, "PLAYBACK_NOW_PLAYING_ENRICHMENT_ENABLED")
 	setEnv(t, validConfigEnv(nil))
 	cfg, err := config.Load()
 	if err != nil {
@@ -1540,7 +1544,7 @@ func TestLoad_AcquisitionConfidenceFloor(t *testing.T) {
 				overrides["ACQUISITION_CONFIDENCE_FLOOR"] = tt.floor
 			}
 			setEnv(t, validConfigEnv(overrides))
-			t.Cleanup(func() { os.Unsetenv("ACQUISITION_CONFIDENCE_FLOOR") })
+			t.Cleanup(func() { _ = os.Unsetenv("ACQUISITION_CONFIDENCE_FLOOR") })
 
 			cfg, err := config.Load()
 			if tt.wantErr {
@@ -1916,82 +1920,69 @@ func TestLoad_PlaybackQueueRateRejectsBadValues(t *testing.T) {
 	}
 }
 
-func TestLoad_MusicDirTimeout(t *testing.T) {
+type durationSetting struct {
+	env          string
+	read         func(*config.Config) time.Duration
+	wantDefault  time.Duration
+	override     string
+	wantOverride time.Duration
+}
+
+func requireDurationSetting(t *testing.T, s durationSetting) {
+	t.Helper()
 	setEnv(t, validConfigEnv(nil))
 	cfg, err := config.Load()
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if cfg.MusicDirTimeout != 30*time.Second {
-		t.Errorf("default = %s, want 30s", cfg.MusicDirTimeout)
+	if got := s.read(cfg); got != s.wantDefault {
+		t.Errorf("default = %s, want %s", got, s.wantDefault)
 	}
 
-	setEnv(t, validConfigEnv(map[string]string{"MUSIC_DIR_TIMEOUT": "5s"}))
+	setEnv(t, validConfigEnv(map[string]string{s.env: s.override}))
 	if cfg, err = config.Load(); err != nil {
 		t.Fatalf("override: %v", err)
 	}
-	if cfg.MusicDirTimeout != 5*time.Second {
-		t.Errorf("override = %s, want 5s", cfg.MusicDirTimeout)
+	if got := s.read(cfg); got != s.wantOverride {
+		t.Errorf("override = %s, want %s", got, s.wantOverride)
 	}
 
 	for _, bad := range []string{"0s", "-1s", "slow"} {
-		setEnv(t, validConfigEnv(map[string]string{"MUSIC_DIR_TIMEOUT": bad}))
+		setEnv(t, validConfigEnv(map[string]string{s.env: bad}))
 		if _, err := config.Load(); err == nil {
-			t.Errorf("MUSIC_DIR_TIMEOUT=%q loaded, want an error", bad)
+			t.Errorf("%s=%q loaded, want an error", s.env, bad)
 		}
 	}
+}
+
+func TestLoad_MusicDirTimeout(t *testing.T) {
+	requireDurationSetting(t, durationSetting{
+		env:          "MUSIC_DIR_TIMEOUT",
+		read:         func(c *config.Config) time.Duration { return c.MusicDirTimeout },
+		wantDefault:  30 * time.Second,
+		override:     "5s",
+		wantOverride: 5 * time.Second,
+	})
 }
 
 func TestLoad_PlaybackErasureScanTimeout(t *testing.T) {
-	setEnv(t, validConfigEnv(nil))
-	cfg, err := config.Load()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if cfg.PlaybackErasureScanTimeout != 30*time.Second {
-		t.Errorf("default = %s, want 30s", cfg.PlaybackErasureScanTimeout)
-	}
-
-	setEnv(t, validConfigEnv(map[string]string{"PLAYBACK_ERASURE_SCAN_TIMEOUT": "2m"}))
-	if cfg, err = config.Load(); err != nil {
-		t.Fatalf("override: %v", err)
-	}
-	if cfg.PlaybackErasureScanTimeout != 2*time.Minute {
-		t.Errorf("override = %s, want 2m", cfg.PlaybackErasureScanTimeout)
-	}
-
-	for _, bad := range []string{"0s", "-1s", "slow"} {
-		setEnv(t, validConfigEnv(map[string]string{"PLAYBACK_ERASURE_SCAN_TIMEOUT": bad}))
-		if _, err := config.Load(); err == nil {
-			t.Errorf("PLAYBACK_ERASURE_SCAN_TIMEOUT=%q loaded, want an error", bad)
-		}
-	}
+	requireDurationSetting(t, durationSetting{
+		env:          "PLAYBACK_ERASURE_SCAN_TIMEOUT",
+		read:         func(c *config.Config) time.Duration { return c.PlaybackErasureScanTimeout },
+		wantDefault:  30 * time.Second,
+		override:     "2m",
+		wantOverride: 2 * time.Minute,
+	})
 }
 
 func TestLoad_PlaybackNowPlayingLookupTimeout(t *testing.T) {
-	setEnv(t, validConfigEnv(nil))
-	cfg, err := config.Load()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if cfg.PlaybackNowPlayingLookupTimeout != 3*time.Second {
-		t.Errorf("default = %s, want 3s", cfg.PlaybackNowPlayingLookupTimeout)
-	}
-
-	setEnv(t, validConfigEnv(map[string]string{"PLAYBACK_NOW_PLAYING_LOOKUP_TIMEOUT": "750ms"}))
-	if cfg, err = config.Load(); err != nil {
-		t.Fatalf("override: %v", err)
-	}
-	if cfg.PlaybackNowPlayingLookupTimeout != 750*time.Millisecond {
-		t.Errorf("override = %s, want 750ms", cfg.PlaybackNowPlayingLookupTimeout)
-	}
-
-	for _, bad := range []string{"0s", "-1s", "slow"} {
-		setEnv(t, validConfigEnv(map[string]string{"PLAYBACK_NOW_PLAYING_LOOKUP_TIMEOUT": bad}))
-		if _, err := config.Load(); err == nil {
-			t.Errorf("PLAYBACK_NOW_PLAYING_LOOKUP_TIMEOUT=%q loaded, want an error", bad)
-		}
-	}
+	requireDurationSetting(t, durationSetting{
+		env:          "PLAYBACK_NOW_PLAYING_LOOKUP_TIMEOUT",
+		read:         func(c *config.Config) time.Duration { return c.PlaybackNowPlayingLookupTimeout },
+		wantDefault:  3 * time.Second,
+		override:     "750ms",
+		wantOverride: 750 * time.Millisecond,
+	})
 }
 
 func TestLoad_AcquisitionOutboundTimeouts(t *testing.T) {

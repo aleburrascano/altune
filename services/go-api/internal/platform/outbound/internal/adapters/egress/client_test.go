@@ -2,6 +2,7 @@ package egress_test
 
 import (
 	"altune/go-api/internal/platform/outbound/internal/adapters/egress"
+	"altune/go-api/internal/shared/timingtest"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -18,13 +19,9 @@ func TestNewClient_RefusesANonPositiveTimeout(t *testing.T) {
 }
 
 func TestMustNewClient_PanicsOnANonPositiveTimeout(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Fatal("MustNewClient(0) did not panic")
-		}
-	}()
-
-	egress.MustNewClient(0, nil)
+	timingtest.ExpectPanic(t, "MustNewClient(0) did not panic", func() {
+		egress.MustNewClient(0, nil)
+	})
 }
 
 func TestNewClient_NilTransportKeepsTheNetHTTPDefault(t *testing.T) {
@@ -35,7 +32,7 @@ func TestNewClient_NilTransportKeepsTheNetHTTPDefault(t *testing.T) {
 		t.Fatalf("NewClient: %v", err)
 	}
 
-	resp, err := client.Get(srv.URL)
+	resp, err := timingtest.GetVia(t, client, srv.URL)
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -54,7 +51,7 @@ func TestNewClient_UsesTheGivenTransport(t *testing.T) {
 		t.Fatalf("NewClient: %v", err)
 	}
 
-	resp, err := client.Get("http://example.invalid/")
+	resp, err := timingtest.GetVia(t, client, "http://example.invalid/")
 	if err == nil {
 		_ = resp.Body.Close()
 	}

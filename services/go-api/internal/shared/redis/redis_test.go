@@ -3,7 +3,6 @@ package redis_test
 import (
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/redis"
-	"context"
 	"encoding/json"
 	"log/slog"
 	"strings"
@@ -21,7 +20,7 @@ func TestNewClient_InvalidURLDoesNotLogCredentials(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			buf := logging.CaptureText(t, slog.LevelDebug)
 
-			if client := redis.NewClient(context.Background(), rawURL, 0); client != nil {
+			if client := redis.NewClient(t.Context(), rawURL, 0); client != nil {
 				t.Fatalf("expected nil client for unparseable URL")
 			}
 
@@ -50,7 +49,7 @@ func TestNewClient_PinsPoolSizeFromConfiguration(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			client := redis.NewClient(context.Background(), "redis://127.0.0.1:1/0", tc.poolSize)
+			client := redis.NewClient(t.Context(), "redis://127.0.0.1:1/0", tc.poolSize)
 			if client == nil {
 				t.Fatal("expected a client for a parseable URL")
 			}

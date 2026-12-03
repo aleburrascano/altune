@@ -46,7 +46,7 @@ func (rt *cannedRoundTripper) RoundTrip(*http.Request) (*http.Response, error) {
 }
 
 func TestYouTubeMusicAdapter_Search_RespectsCancelledContext(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	rt := &recordingRoundTripper{}
@@ -63,7 +63,7 @@ func TestYouTubeMusicAdapter_Search_RespectsCancelledContext(t *testing.T) {
 func TestYouTubeMusicAdapter_Search_ThrottledResponseSurfacesStatusErrorForTheBreaker(t *testing.T) {
 	rt := &cannedRoundTripper{status: http.StatusTooManyRequests, body: `{"error":{"code":429,"message":"rate limited"}}`}
 
-	_, err := ytmusic.MustNewYouTubeMusicAdapter(rt, clock.Sleep, random.Real).Search(context.Background(), "anything", contracttest.AllKinds())
+	_, err := ytmusic.MustNewYouTubeMusicAdapter(rt, clock.Sleep, random.Real).Search(t.Context(), "anything", contracttest.AllKinds())
 
 	if err == nil {
 		t.Fatal("a 429 whose body parses returned nil; the breaker would record a healthy empty answer")
@@ -80,7 +80,7 @@ func TestYouTubeMusicAdapter_Search_ThrottledResponseSurfacesStatusErrorForTheBr
 func TestYouTubeMusicAdapter_Search_DoesNotRetryPermanent4xx(t *testing.T) {
 	rt := &cannedRoundTripper{status: http.StatusNotFound, body: `{}`}
 
-	_, err := ytmusic.MustNewYouTubeMusicAdapter(rt, clock.Sleep, random.Real).Search(context.Background(), "anything", contracttest.AllKinds())
+	_, err := ytmusic.MustNewYouTubeMusicAdapter(rt, clock.Sleep, random.Real).Search(t.Context(), "anything", contracttest.AllKinds())
 
 	if err == nil {
 		t.Fatal("want a status-bearing error on a 404")
@@ -94,7 +94,7 @@ func TestYouTubeMusicAdapter_Search_LeavesTransientRetriesToTheEgressTransport(t
 	for _, status := range []int{http.StatusServiceUnavailable, http.StatusTooManyRequests} {
 		rt := &cannedRoundTripper{status: status, body: `{}`}
 
-		_, err := ytmusic.MustNewYouTubeMusicAdapter(rt, clock.Sleep, random.Real).Search(context.Background(), "anything", contracttest.AllKinds())
+		_, err := ytmusic.MustNewYouTubeMusicAdapter(rt, clock.Sleep, random.Real).Search(t.Context(), "anything", contracttest.AllKinds())
 
 		if err == nil {
 			t.Fatalf("want a status-bearing error on a %d", status)
@@ -109,7 +109,7 @@ func searchTracks(t *testing.T, items ...any) []domain.SearchResult {
 	t.Helper()
 	srv := servePage(t, ytmShelfPage(t, items...))
 	results, err := ytmusic.MustNewYouTubeMusicAdapter(&contracttest.RedirectTransport{TargetURL: srv.URL}, clock.Sleep, random.Real).
-		Search(context.Background(), "q", contracttest.TrackKinds())
+		Search(t.Context(), "q", contracttest.TrackKinds())
 	if err != nil {
 		t.Fatalf("Search: %v", err)
 	}
@@ -120,7 +120,7 @@ func resolveArtistArtwork(t *testing.T, name string, artists ...any) string {
 	t.Helper()
 	srv := servePage(t, ytmShelfPage(t, artists...))
 	url, err := ytmusic.MustNewYouTubeMusicArtworkLookup(&contracttest.RedirectTransport{TargetURL: srv.URL}, clock.Sleep, random.Real).
-		Resolve(context.Background(), domain.ResultKindArtist, name, "", "")
+		Resolve(t.Context(), domain.ResultKindArtist, name, "", "")
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -196,7 +196,7 @@ func TestYouTubeMusicArtworkResolver_Resolve_PicksTheArtist(t *testing.T) {
 func TestYouTubeMusicArtworkResolver_NonArtistKindIsNoop(t *testing.T) {
 	r := ytmusic.MustNewYouTubeMusicArtworkLookup(nil, clock.Sleep, random.Real)
 	for _, kind := range []domain.ResultKind{domain.ResultKindTrack, domain.ResultKindAlbum} {
-		got, err := r.Resolve(context.Background(), kind, "Some Title", "Some Subtitle", "")
+		got, err := r.Resolve(t.Context(), kind, "Some Title", "Some Subtitle", "")
 		if err != nil {
 			t.Errorf("kind %v: unexpected error %v", kind, err)
 		}
@@ -223,7 +223,7 @@ func TestYouTubeMusicAdapter_Search_mapsAllKinds(t *testing.T) {
 	defer srv.Close()
 
 	adapter := ytmusic.MustNewYouTubeMusicAdapter(&contracttest.RedirectTransport{TargetURL: srv.URL}, clock.Sleep, random.Real)
-	results, err := adapter.Search(context.Background(), "sombr", contracttest.AllKinds())
+	results, err := adapter.Search(t.Context(), "sombr", contracttest.AllKinds())
 	if err != nil {
 		t.Fatalf("Search: %v", err)
 	}
@@ -276,7 +276,7 @@ func TestYouTubeMusicAdapter_Search_wrongShapeBodyIsEmptyNotError(t *testing.T) 
 	defer srv.Close()
 
 	adapter := ytmusic.MustNewYouTubeMusicAdapter(&contracttest.RedirectTransport{TargetURL: srv.URL}, clock.Sleep, random.Real)
-	results, err := adapter.Search(context.Background(), "q", contracttest.AllKinds())
+	results, err := adapter.Search(t.Context(), "q", contracttest.AllKinds())
 	if err != nil {
 		t.Fatalf("Search = (%v, %v), want (nil, nil): a well-formed body of the wrong shape must not fail provider search", results, err)
 	}
@@ -299,7 +299,7 @@ func TestYouTubeMusicAdapter_Search_retriesOn403HTML(t *testing.T) {
 	defer srv.Close()
 
 	adapter := ytmusic.MustNewYouTubeMusicAdapter(&contracttest.RedirectTransport{TargetURL: srv.URL}, clock.Sleep, random.Real)
-	if _, err := adapter.Search(context.Background(), "q", contracttest.TrackKinds()); err != nil {
+	if _, err := adapter.Search(t.Context(), "q", contracttest.TrackKinds()); err != nil {
 		t.Fatalf("Search must succeed on the retry after a transient 403: %v", err)
 	}
 	if hits.Load() != 2 {
@@ -329,7 +329,7 @@ func TestYouTubeMusicAdapter_Search_AnAuthChallengeIsRetriedOnceAndNoMore(t *tes
 			noWait := func(context.Context, time.Duration) error { return nil }
 
 			adapter := ytmusic.MustNewYouTubeMusicAdapter(&contracttest.RedirectTransport{TargetURL: srv.URL}, noWait, randomtest.Fixed(0))
-			_, err := adapter.Search(context.Background(), "q", contracttest.TrackKinds())
+			_, err := adapter.Search(t.Context(), "q", contracttest.TrackKinds())
 
 			if err == nil {
 				t.Fatal("Search succeeded against an upstream that never answered 200")
@@ -359,7 +359,7 @@ func TestYouTubeMusicAdapter_Search_pausesForTheJitteredBackoffThroughTheGivenSl
 	}
 
 	adapter := ytmusic.MustNewYouTubeMusicAdapter(&contracttest.RedirectTransport{TargetURL: srv.URL}, sleep, randomtest.Fixed(0))
-	if _, err := adapter.Search(context.Background(), "q", contracttest.TrackKinds()); err != nil {
+	if _, err := adapter.Search(t.Context(), "q", contracttest.TrackKinds()); err != nil {
 		t.Fatalf("Search = %v, want the retry to succeed", err)
 	}
 
@@ -402,7 +402,7 @@ func TestYouTubeMusicAdapter_Search_persistent403IsError(t *testing.T) {
 	defer srv.Close()
 
 	adapter := ytmusic.MustNewYouTubeMusicAdapter(&contracttest.RedirectTransport{TargetURL: srv.URL}, clock.Sleep, random.Real)
-	_, err := adapter.Search(context.Background(), "q", contracttest.TrackKinds())
+	_, err := adapter.Search(t.Context(), "q", contracttest.TrackKinds())
 	if err == nil {
 		t.Fatal("expected an error when both attempts 403")
 	}
@@ -419,7 +419,7 @@ func TestYouTubeMusicAdapter_Search_jsonBodyOn500SurfacesStatusErrorForTheBreake
 	defer srv.Close()
 
 	adapter := ytmusic.MustNewYouTubeMusicAdapter(&contracttest.RedirectTransport{TargetURL: srv.URL}, clock.Sleep, random.Real)
-	_, err := adapter.Search(context.Background(), "q", contracttest.TrackKinds())
+	_, err := adapter.Search(t.Context(), "q", contracttest.TrackKinds())
 	if err == nil {
 		t.Fatal("a JSON-bodied 500 returned success; the breaker would record a healthy empty answer for a down provider")
 	}
@@ -475,7 +475,7 @@ func TestYouTubeMusicAdapter_GetArtistAlbums_filtersToExactArtistName(t *testing
 	defer srv.Close()
 
 	adapter := ytmusic.MustNewYouTubeMusicAdapter(&contracttest.RedirectTransport{TargetURL: srv.URL}, clock.Sleep, random.Real)
-	albums, err := adapter.GetArtistAlbums(context.Background(), domain.ProviderYouTube, "SOMBR")
+	albums, err := adapter.GetArtistAlbums(t.Context(), domain.ProviderYouTube, "SOMBR")
 	if err != nil {
 		t.Fatalf("GetArtistAlbums: %v", err)
 	}
@@ -505,7 +505,7 @@ func TestYouTubeMusicAdapter_GetArtistAlbums_wrongShapeBodyIsEmptyNotError(t *te
 	defer srv.Close()
 
 	adapter := ytmusic.MustNewYouTubeMusicAdapter(&contracttest.RedirectTransport{TargetURL: srv.URL}, clock.Sleep, random.Real)
-	albums, err := adapter.GetArtistAlbums(context.Background(), domain.ProviderYouTube, "sombr")
+	albums, err := adapter.GetArtistAlbums(t.Context(), domain.ProviderYouTube, "sombr")
 	if err != nil {
 		t.Fatalf("GetArtistAlbums = (%v, %v), want (nil, nil)", albums, err)
 	}
@@ -537,7 +537,7 @@ func TestYouTubeMusicArtworkResolver_Resolve(t *testing.T) {
 		defer srv.Close()
 
 		r := ytmusic.MustNewYouTubeMusicArtworkLookup(&contracttest.RedirectTransport{TargetURL: srv.URL}, clock.Sleep, random.Real)
-		url, err := r.Resolve(context.Background(), domain.ResultKindArtist, "sombr", "", "")
+		url, err := r.Resolve(t.Context(), domain.ResultKindArtist, "sombr", "", "")
 		if err != nil {
 			t.Fatalf("Resolve: %v", err)
 		}
@@ -557,7 +557,7 @@ func TestYouTubeMusicArtworkResolver_Resolve(t *testing.T) {
 		defer srv.Close()
 
 		r := ytmusic.MustNewYouTubeMusicArtworkLookup(&contracttest.RedirectTransport{TargetURL: srv.URL}, clock.Sleep, random.Real)
-		url, err := r.Resolve(context.Background(), domain.ResultKindArtist, "sombr", "", "")
+		url, err := r.Resolve(t.Context(), domain.ResultKindArtist, "sombr", "", "")
 		if !errors.Is(err, domain.ErrArtworkUnavailable) {
 			t.Fatalf("Resolve = (%q, %v), want ports.ErrArtworkUnavailable", url, err)
 		}
@@ -574,7 +574,7 @@ func TestYouTubeMusicArtworkResolver_Resolve(t *testing.T) {
 		defer srv.Close()
 
 		r := ytmusic.MustNewYouTubeMusicArtworkLookup(&contracttest.RedirectTransport{TargetURL: srv.URL}, clock.Sleep, random.Real)
-		url, err := r.Resolve(context.Background(), domain.ResultKindArtist, "", "", "")
+		url, err := r.Resolve(t.Context(), domain.ResultKindArtist, "", "", "")
 		if err != nil || url != "" {
 			t.Errorf("Resolve = (%q, %v), want (\"\", nil)", url, err)
 		}
@@ -588,7 +588,7 @@ func TestYouTubeMusicArtworkResolver_Resolve_ProviderFailureIsUnavailable(t *tes
 			defer srv.Close()
 
 			r := ytmusic.MustNewYouTubeMusicArtworkLookup(&contracttest.RedirectTransport{TargetURL: srv.URL}, clock.Sleep, random.Real)
-			url, err := r.Resolve(context.Background(), domain.ResultKindArtist, "sombr", "", "")
+			url, err := r.Resolve(t.Context(), domain.ResultKindArtist, "sombr", "", "")
 			if url != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
 				t.Fatalf("Resolve on %s = (%q, %v), want (\"\", ErrArtworkUnavailable)", name, url, err)
 			}
@@ -611,7 +611,7 @@ func TestYouTubeMusicArtworkResolver_Resolve_VerifiedMissIsEmptyWithoutError(t *
 			defer srv.Close()
 
 			r := ytmusic.MustNewYouTubeMusicArtworkLookup(&contracttest.RedirectTransport{TargetURL: srv.URL}, clock.Sleep, random.Real)
-			url, err := r.Resolve(context.Background(), domain.ResultKindArtist, "sombr", "", "")
+			url, err := r.Resolve(t.Context(), domain.ResultKindArtist, "sombr", "", "")
 			if url != "" || err != nil {
 				t.Errorf("Resolve on %s = (%q, %v), want (\"\", nil)", name, url, err)
 			}

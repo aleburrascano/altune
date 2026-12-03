@@ -25,7 +25,7 @@ func TestJob_AJobWithoutAReporterReportsToNobody(t *testing.T) {
 	var job domain.AcquisitionJob
 
 	job.Progress().Meta("title", "artist", "album")
-	job.Progress().Stage(context.Background(), "search")
+	job.Progress().Stage(t.Context(), "search")
 }
 
 func TestJob_VerifyCommitAsksTheCheckItCarries(t *testing.T) {
@@ -40,7 +40,7 @@ func TestJob_VerifyCommitAsksTheCheckItCarries(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := tc.job.VerifyCommit(context.Background()); !errors.Is(got, tc.want) {
+			if got := tc.job.VerifyCommit(t.Context()); !errors.Is(got, tc.want) {
 				t.Errorf("VerifyCommit = %v, want %v", got, tc.want)
 			}
 		})

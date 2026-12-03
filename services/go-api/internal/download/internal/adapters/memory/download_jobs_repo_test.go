@@ -7,12 +7,9 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
 	"altune/go-api/internal/shared/ids"
-	"context"
 	"errors"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 const lease = time.Minute
@@ -24,14 +21,14 @@ func newQueue() (*memory.Queue, *clocktest.Manual) {
 
 func enqueue(t *testing.T, q *memory.Queue, trackID ids.TrackId, kind domain.JobKind, delay time.Duration) {
 	t.Helper()
-	if err := q.Enqueue(context.Background(), trackID, kind, delay); err != nil {
+	if err := q.Enqueue(t.Context(), trackID, kind, delay); err != nil {
 		t.Fatalf("Enqueue %s: %v", kind, err)
 	}
 }
 
 func claim(t *testing.T, q *memory.Queue) domain.Job {
 	t.Helper()
-	job, err := q.Claim(context.Background(), lease)
+	job, err := q.Claim(t.Context(), lease)
 	if err != nil {
 		t.Fatalf("Claim: %v", err)
 	}
@@ -40,7 +37,7 @@ func claim(t *testing.T, q *memory.Queue) domain.Job {
 
 func claimUpgrade(t *testing.T, q *memory.Queue) domain.Job {
 	t.Helper()
-	job, err := q.ClaimUpgrade(context.Background(), lease)
+	job, err := q.ClaimUpgrade(t.Context(), lease)
 	if err != nil {
 		t.Fatalf("ClaimUpgrade: %v", err)
 	}
@@ -49,21 +46,21 @@ func claimUpgrade(t *testing.T, q *memory.Queue) domain.Job {
 
 func wantNothingToClaim(t *testing.T, q *memory.Queue, when string) {
 	t.Helper()
-	if job, err := q.Claim(context.Background(), lease); !errors.Is(err, domain.ErrNoJobAvailable) {
+	if job, err := q.Claim(t.Context(), lease); !errors.Is(err, domain.ErrNoJobAvailable) {
 		t.Fatalf("Claim %s = %+v, %v, want ErrNoJobAvailable", when, job, err)
 	}
 }
 
 func wantNoUpgradeToClaim(t *testing.T, q *memory.Queue, when string) {
 	t.Helper()
-	if job, err := q.ClaimUpgrade(context.Background(), lease); !errors.Is(err, domain.ErrNoJobAvailable) {
+	if job, err := q.ClaimUpgrade(t.Context(), lease); !errors.Is(err, domain.ErrNoJobAvailable) {
 		t.Fatalf("ClaimUpgrade %s = %+v, %v, want ErrNoJobAvailable", when, job, err)
 	}
 }
 
 func wantDepth(t *testing.T, q *memory.Queue, wantPending int, wantOldest time.Duration) {
 	t.Helper()
-	pending, oldest, err := q.PendingDepth(context.Background())
+	pending, oldest, err := q.PendingDepth(t.Context())
 	if err != nil || pending != wantPending || oldest != wantOldest {
 		t.Fatalf("PendingDepth = %d, %v, %v, want %d, %v, nil", pending, oldest, err, wantPending, wantOldest)
 	}
@@ -96,7 +93,7 @@ func TestQueue_AnExpiringLeaseIsReclaimedOnlyOnceItHasLapsed(t *testing.T) {
 
 func TestQueue_AReEnqueueAfterPriorClaimsStartsANewRunAndAdvancesTheFence(t *testing.T) {
 	q, c := newQueue()
-	ctx := context.Background()
+	ctx := t.Context()
 	trackID := ids.NewTrackId()
 	enqueue(t, q, trackID, domain.JobKindAcquire, 0)
 	var stale domain.Job
@@ -132,7 +129,7 @@ func TestQueue_AJobEnqueuedWithADelayIsClaimableOnceTheDelayHasPassed(t *testing
 
 func TestQueue_ReleaseWithADelayIsClaimableOnlyOnceTheClockPassesIt(t *testing.T) {
 	q, c := newQueue()
-	ctx := context.Background()
+	ctx := t.Context()
 	trackID := ids.NewTrackId()
 	enqueue(t, q, trackID, domain.JobKindAcquire, 0)
 	job := claim(t, q)
@@ -152,7 +149,7 @@ func TestQueue_ReleaseWithADelayIsClaimableOnlyOnceTheClockPassesIt(t *testing.T
 func TestQueue_ReleaseOfAnUnknownTrackIsAnErrorButNotALostLease(t *testing.T) {
 	q, _ := newQueue()
 
-	err := q.Release(context.Background(), ids.NewTrackId(), 1, 0)
+	err := q.Release(t.Context(), ids.NewTrackId(), 1, 0)
 
 	if err == nil || errors.Is(err, domain.ErrLeaseLost) {
 		t.Errorf("Release of a track never enqueued = %v, want a not-found error", err)
@@ -161,7 +158,7 @@ func TestQueue_ReleaseOfAnUnknownTrackIsAnErrorButNotALostLease(t *testing.T) {
 
 func TestQueue_ReleaseWithAStaleFenceLeavesTheOwnersLeaseLive(t *testing.T) {
 	q, _ := newQueue()
-	ctx := context.Background()
+	ctx := t.Context()
 	trackID := ids.NewTrackId()
 	enqueue(t, q, trackID, domain.JobKindAcquire, 0)
 	owner := claim(t, q)
@@ -178,7 +175,7 @@ func TestQueue_ReleaseWithAStaleFenceLeavesTheOwnersLeaseLive(t *testing.T) {
 
 func TestQueue_SettleRemovesTheJob(t *testing.T) {
 	q, c := newQueue()
-	ctx := context.Background()
+	ctx := t.Context()
 	trackID := ids.NewTrackId()
 	enqueue(t, q, trackID, domain.JobKindAcquire, 0)
 	job := claim(t, q)
@@ -211,7 +208,7 @@ func TestQueue_ClaimReportsHowLongTheJobWaited(t *testing.T) {
 
 func TestQueue_ClaimTakesTheEarliestJobAmongEquallyBusyUsers(t *testing.T) {
 	q, c := newQueue()
-	user := ids.NewUserId(uuid.New())
+	user := ids.NewUserId(ids.Real())
 	tracks := make([]ids.TrackId, 4)
 	for i := range tracks {
 		tracks[i] = ids.NewTrackId()
@@ -231,7 +228,7 @@ func TestQueue_ClaimTakesTheEarliestJobAmongEquallyBusyUsers(t *testing.T) {
 
 func TestQueue_ClaimPrefersTheUserWithFewerLiveLeases(t *testing.T) {
 	q, c := newQueue()
-	busy, lessBusy := ids.NewUserId(uuid.New()), ids.NewUserId(uuid.New())
+	busy, lessBusy := ids.NewUserId(ids.Real()), ids.NewUserId(ids.Real())
 	add := func(user ids.UserId) ids.TrackId {
 		trackID := ids.NewTrackId()
 		q.RememberUser(trackID, user)
@@ -257,7 +254,7 @@ func TestQueue_RememberUserNamesTheOwnerOfAJobAlreadyQueued(t *testing.T) {
 	q, _ := newQueue()
 	trackID := ids.NewTrackId()
 	enqueue(t, q, trackID, domain.JobKindAcquire, 0)
-	user := ids.NewUserId(uuid.New())
+	user := ids.NewUserId(ids.Real())
 
 	q.RememberUser(trackID, user)
 
@@ -269,7 +266,7 @@ func TestQueue_RememberUserNamesTheOwnerOfAJobAlreadyQueued(t *testing.T) {
 func TestQueue_EnqueueWakesTheWorkersWithoutBlockingOnAFullWakeChannel(t *testing.T) {
 	wake := make(chan struct{}, 1)
 	q := memory.New(wake, clock.Now)
-	ctx := context.Background()
+	ctx := t.Context()
 	trackID := ids.NewTrackId()
 
 	enqueue(t, q, trackID, domain.JobKindAcquire, 0)
@@ -292,7 +289,7 @@ func TestQueue_EnqueueWakesTheWorkersWithoutBlockingOnAFullWakeChannel(t *testin
 
 func TestQueue_AnEnqueueOverALiveLeaseRestartsTheRunCountForTheNextClaim(t *testing.T) {
 	q, c := newQueue()
-	ctx := context.Background()
+	ctx := t.Context()
 	trackID := ids.NewTrackId()
 	enqueue(t, q, trackID, domain.JobKindAcquire, 0)
 	claim(t, q)
@@ -314,7 +311,7 @@ func TestQueue_AnEnqueueOverALiveLeaseRestartsTheRunCountForTheNextClaim(t *test
 
 func TestQueue_AReleaseClearsAReEnqueueSoTheNextSettleRemovesTheJob(t *testing.T) {
 	q, c := newQueue()
-	ctx := context.Background()
+	ctx := t.Context()
 	trackID := ids.NewTrackId()
 	enqueue(t, q, trackID, domain.JobKindAcquire, 0)
 	owner := claim(t, q)
@@ -334,7 +331,7 @@ func TestQueue_AReleaseClearsAReEnqueueSoTheNextSettleRemovesTheJob(t *testing.T
 
 func TestQueue_UserAddsKeepPriorityOverUpgrades(t *testing.T) {
 	q, _ := newQueue()
-	ctx := context.Background()
+	ctx := t.Context()
 	upgrading, added := ids.NewTrackId(), ids.NewTrackId()
 	enqueue(t, q, upgrading, domain.JobKindUpgrade, 0)
 	enqueue(t, q, added, domain.JobKindAcquire, 0)
@@ -419,7 +416,7 @@ func TestQueue_UpgradesAreNotCountedInTheUserQueueDepth(t *testing.T) {
 
 func TestQueue_AnUpgradeNeverOverwritesAQueuedUserJob(t *testing.T) {
 	q, _ := newQueue()
-	ctx := context.Background()
+	ctx := t.Context()
 	trackID := ids.NewTrackId()
 	enqueue(t, q, trackID, domain.JobKindReplace, 0)
 
@@ -447,7 +444,7 @@ func TestQueue_AnUpgradeOverAQueuedUpgradeIsAccepted(t *testing.T) {
 
 func TestQueue_AnUpgradeOverARunningUpgradeKeepsTheLease(t *testing.T) {
 	q, _ := newQueue()
-	ctx := context.Background()
+	ctx := t.Context()
 	trackID := ids.NewTrackId()
 	enqueue(t, q, trackID, domain.JobKindUpgrade, 0)
 	running := claimUpgrade(t, q)
@@ -461,7 +458,7 @@ func TestQueue_AnUpgradeOverARunningUpgradeKeepsTheLease(t *testing.T) {
 
 func TestQueue_AUserJobTakesOverARunningUpgrade(t *testing.T) {
 	q, _ := newQueue()
-	ctx := context.Background()
+	ctx := t.Context()
 	trackID := ids.NewTrackId()
 	enqueue(t, q, trackID, domain.JobKindUpgrade, 0)
 	upgrade := claimUpgrade(t, q)
@@ -480,7 +477,7 @@ func TestQueue_AUserJobTakesOverARunningUpgrade(t *testing.T) {
 
 func TestQueue_VerifyLeaseHoldsOnlyForTheCurrentFenceOfALiveLease(t *testing.T) {
 	q, c := newQueue()
-	ctx := context.Background()
+	ctx := t.Context()
 	trackID := ids.NewTrackId()
 	if err := q.VerifyLease(ctx, trackID, 1); !errors.Is(err, domain.ErrLeaseLost) {
 		t.Fatalf("VerifyLease before any enqueue = %v, want ErrLeaseLost", err)
@@ -506,7 +503,7 @@ func TestQueue_VerifyLeaseHoldsOnlyForTheCurrentFenceOfALiveLease(t *testing.T) 
 
 func TestQueue_HeartbeatExtendsTheLeaseFromNow(t *testing.T) {
 	q, c := newQueue()
-	ctx := context.Background()
+	ctx := t.Context()
 	trackID := ids.NewTrackId()
 	if err := q.Heartbeat(ctx, trackID, 1, lease); !errors.Is(err, domain.ErrLeaseLost) {
 		t.Fatalf("Heartbeat of a track never enqueued = %v, want ErrLeaseLost", err)

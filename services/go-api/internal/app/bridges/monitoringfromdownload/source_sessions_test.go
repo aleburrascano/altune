@@ -19,7 +19,7 @@ func (f fakeSessions) YouTubeSignedOutSince(context.Context) (time.Time, bool) {
 func TestSourceSessions_PassesTheSignedOutMomentThrough(t *testing.T) {
 	since := time.Date(2026, 11, 20, 9, 30, 0, 0, time.UTC)
 
-	got, signedOut := monitoringfromdownload.NewSourceSessions(fakeSessions{since: since, signedOut: true}).YouTubeSignedOutSince(context.Background())
+	got, signedOut := monitoringfromdownload.NewSourceSessions(fakeSessions{since: since, signedOut: true}).YouTubeSignedOutSince(t.Context())
 
 	if !signedOut || !got.Equal(since) {
 		t.Errorf("YouTubeSignedOutSince = (%v, %v), want (%v, true)", got, signedOut, since)

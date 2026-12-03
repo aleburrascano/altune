@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"testing"
@@ -46,7 +47,7 @@ func (r failingTrackLister) ListByIDs(context.Context, ids.UserId, []domain.Trac
 }
 
 func TestAudioURLService_Resolve(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 
 	t.Run("ready tracks get signed urls, non-streamable and unknown ids are skipped", func(t *testing.T) {
@@ -207,11 +208,7 @@ func TestNewAudioURLService_RefusesANilClock(t *testing.T) {
 }
 
 func TestNewAudioURLService_RefusesNilMetrics(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Fatal("construction succeeded, want a panic at construction")
-		}
-	}()
-
-	_, _ = service.NewAudioURLService(memory.NewTrackRepo(), newRecordingSigner(), clock.Now, nil)
+	timingtest.ExpectPanic(t, "construction succeeded, want a panic at construction", func() {
+		_, _ = service.NewAudioURLService(memory.NewTrackRepo(), newRecordingSigner(), clock.Now, nil)
+	})
 }

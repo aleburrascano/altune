@@ -3,6 +3,7 @@ package main
 import (
 	"altune/go-api/internal/download"
 	"altune/go-api/internal/download/downloadtest"
+	"altune/go-api/internal/platform/outbound"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -33,7 +34,7 @@ func (s liveServer) handler(t *testing.T) http.Handler {
 			raw, _ := io.ReadAll(r.Body)
 			if err := json.Unmarshal(raw, &body); err != nil {
 				t.Errorf("decode the request body %q: %v", raw, err)
-				http.Error(w, "bad request body", http.StatusBadRequest)
+				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
 			_, _ = w.Write(readTestdata(t, "next_"+body.VideoID+".json"))
@@ -41,7 +42,7 @@ func (s liveServer) handler(t *testing.T) http.Handler {
 			_, _ = w.Write(readTestdata(t, "search_lucki_2021_vibes.json"))
 		case "/oembed":
 			if s.failOEmbed {
-				http.Error(w, "gone", http.StatusNotFound)
+				w.WriteHeader(http.StatusNotFound)
 				return
 			}
 			id := strings.TrimPrefix(r.URL.Query().Get("url"), "https://www.youtube.com/watch?v=")
@@ -60,7 +61,7 @@ func (s liveServer) client(t *testing.T) *download.YouTubeMusicSearchClient {
 
 func liveClient(t *testing.T, baseURL string, timeout time.Duration) *download.YouTubeMusicSearchClient {
 	t.Helper()
-	client, err := downloadtest.NewYtmSearch(download.YouTubeMusicSearchConfig{HTTP: &http.Client{}, MusicURL: baseURL, OEmbedURL: baseURL + "/oembed", Timeout: timeout})
+	client, err := downloadtest.NewYtmSearch(download.YouTubeMusicSearchConfig{HTTP: outbound.MustNewClient(timeout, nil), MusicURL: baseURL, OEmbedURL: baseURL + "/oembed", Timeout: timeout})
 	if err != nil {
 		t.Fatalf("build the live client: %v", err)
 	}

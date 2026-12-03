@@ -6,7 +6,6 @@ import (
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/clock"
-	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -85,7 +84,7 @@ func TestService_TelemetryFailureDoesNotSurface(t *testing.T) {
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
 	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Events = store })
 
-	out, err := svc.Execute(context.Background(), memory.NewUser(), memory.NewQuery(t, "humble"))
+	out, err := svc.Execute(t.Context(), memory.NewUser(), memory.NewQuery(t, "humble"))
 	bg.Wait()
 
 	if err != nil {
@@ -118,7 +117,7 @@ func TestService_SearchTelemetryRecordsShownSignatures(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out, err := svc.Execute(context.Background(), memory.NewUser(), q)
+	out, err := svc.Execute(t.Context(), memory.NewUser(), q)
 	bg.Wait()
 	if err != nil {
 		t.Fatal(err)
@@ -162,7 +161,7 @@ func TestSearchTelemetry_DroppedEventLogsSearchAndUser(t *testing.T) {
 	user := memory.NewUser()
 	ring := memory.CaptureDetachedLogs(t)
 
-	out, err := svc.Execute(context.Background(), user, memory.NewQuery(t, "humble"))
+	out, err := svc.Execute(t.Context(), user, memory.NewQuery(t, "humble"))
 	bg.Wait()
 	if err != nil {
 		t.Fatalf("Execute: %v", err)

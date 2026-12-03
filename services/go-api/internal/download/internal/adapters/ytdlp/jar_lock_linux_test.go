@@ -70,7 +70,7 @@ func TestCookieJar_AWriteBackRetriesUntilAnotherProcessReleasesTheJarLock(t *tes
 	opens := watchLockOpens(t, jar)
 	done := make(chan error, 1)
 
-	go func() { done <- canaryWith(jar) }()
+	go func() { done <- canaryWith(t, jar) }()
 
 	waitFor(t, "a second try at the jar lock another process holds", done, func() bool { return opens.seen(t) >= 2 })
 	if got := jarContents(t, jar); got != signedInJar("old") {
@@ -92,7 +92,7 @@ func TestCookieJar_AWriteBackGivesUpAndWarnsWhenTheRunEndsWhileTheJarIsLocked(t 
 	ytDlpRenewing(t, signedInJar("new"), stubDownload(outDir))
 	holdJarLock(t, jar)
 	opens := watchLockOpens(t, jar)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	done := make(chan error, 1)
 
@@ -123,7 +123,7 @@ func TestCookieJar_AWriteBackForACallerWithNoDeadlineGivesUpOnALockThatIsNeverRe
 	done := make(chan error, 1)
 
 	go func() {
-		_, err := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(context.Background(), youTubeWatchURL, outDir)
+		_, err := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(t.Context(), youTubeWatchURL, outDir)
 		done <- err
 	}()
 

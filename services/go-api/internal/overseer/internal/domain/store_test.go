@@ -2,7 +2,7 @@ package domain_test
 
 import (
 	"altune/go-api/internal/overseer/internal/domain"
-	"sync"
+	"altune/go-api/internal/shared/timingtest"
 	"testing"
 	"time"
 )
@@ -76,20 +76,19 @@ func TestRingStoreDroppedIsRaceFreeUnderConcurrentAddAndRead(t *testing.T) {
 	const adds = 10000
 	s := domain.NewRingStore(capacity)
 
-	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		for i := 0; i < adds; i++ {
+	wg := timingtest.NewGroup(t)
+	wg.Go(t.Context(), func() {
+		for i := range adds {
 			s.Add(domain.Signal{At: time.Unix(int64(i), 0)})
 		}
-	}()
-	go func() {
-		defer wg.Done()
-		for i := 0; i < adds; i++ {
+	})
+
+	wg.Go(t.Context(), func() {
+		for range adds {
 			_ = s.Dropped()
 		}
-	}()
+	})
+
 	wg.Wait()
 
 	if got := s.Dropped(); got != adds-capacity {

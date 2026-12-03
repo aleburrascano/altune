@@ -467,14 +467,17 @@ var (
 	recordedExplicitTwin = recordedDeezerTrack{id: "1216445232", isrc: "QM42K1903228", explicit: true}
 )
 
-func recordedDeezerResult(recorded recordedDeezerTrack, known bool) domain.SearchResult {
+func recordedDeezerResult(recorded recordedDeezerTrack) domain.SearchResult {
+	r := recordedDeezerResultWithoutExplicit(recorded)
+	r.Explicit = domain.BoolPtr(recorded.explicit)
+	return r
+}
+
+func recordedDeezerResultWithoutExplicit(recorded recordedDeezerTrack) domain.SearchResult {
 	r := memory.WithISRC(memory.Track("Been Waiting!", "Autumn!", domain.ProviderDeezer), recorded.isrc)
 	r.Album = "##R3 ##R3"
 	memory.WithDuration(123)(&r)
 	r.Sources[0].ExternalID = domain.ProviderExternalID(recorded.id)
-	if known {
-		r.Explicit = domain.BoolPtr(recorded.explicit)
-	}
 	return r
 }
 
@@ -486,10 +489,10 @@ func TestMerge_ExplicitTrueWinsThenFalse(t *testing.T) {
 		wantKnown    bool
 		wantExplicit bool
 	}{
-		{"clean edit and its explicit twin", recordedDeezerResult(recordedCleanEdit, true), recordedDeezerResult(recordedExplicitTwin, true), true, true},
-		{"clean edit and a provider that does not know", recordedDeezerResult(recordedCleanEdit, true), recordedDeezerResult(recordedExplicitTwin, false), true, false},
-		{"explicit twin and a provider that does not know", recordedDeezerResult(recordedExplicitTwin, true), recordedDeezerResult(recordedCleanEdit, false), true, true},
-		{"neither provider knows", recordedDeezerResult(recordedCleanEdit, false), recordedDeezerResult(recordedExplicitTwin, false), false, false},
+		{"clean edit and its explicit twin", recordedDeezerResult(recordedCleanEdit), recordedDeezerResult(recordedExplicitTwin), true, true},
+		{"clean edit and a provider that does not know", recordedDeezerResult(recordedCleanEdit), recordedDeezerResultWithoutExplicit(recordedExplicitTwin), true, false},
+		{"explicit twin and a provider that does not know", recordedDeezerResult(recordedExplicitTwin), recordedDeezerResultWithoutExplicit(recordedCleanEdit), true, true},
+		{"neither provider knows", recordedDeezerResultWithoutExplicit(recordedCleanEdit), recordedDeezerResultWithoutExplicit(recordedExplicitTwin), false, false},
 	}
 	for _, tt := range tests {
 		for _, swapped := range []bool{false, true} {
@@ -554,9 +557,9 @@ func TestMerge_AnotherProviderJoinsTheMostPopularSameNameArtist(t *testing.T) {
 		{artistWithID("Michael Jackson", domain.ProviderSpotify, "3fMbdgg4jU18AjLCKBhRSm", 0, "https://img/sp.jpg")},
 	})
 
-	real := entityWithSource(t, entities, domain.ProviderDeezer, "259")
-	if len(real.Result.Sources) != 2 {
-		t.Fatalf("the 13M-fan artist has sources %v, want Spotify to join it", real.Result.Sources)
+	realEntity := entityWithSource(t, entities, domain.ProviderDeezer, "259")
+	if len(realEntity.Result.Sources) != 2 {
+		t.Fatalf("the 13M-fan artist has sources %v, want Spotify to join it", realEntity.Result.Sources)
 	}
 	if fan := entityWithSource(t, entities, domain.ProviderDeezer, "373427811"); len(fan.Result.Sources) != 1 {
 		t.Errorf("the 211-fan account took sources %v, want only its own", fan.Result.Sources)
@@ -685,8 +688,8 @@ func TestMerge_AnotherProviderJoinsTheMostPopularSameNameArtistWhicheverComesFir
 		},
 	})
 
-	if real := entityWithSource(t, entities, domain.ProviderDeezer, "259"); len(real.Result.Sources) != 2 {
-		t.Fatalf("the 13M-fan artist has sources %v, want Spotify to join it", real.Result.Sources)
+	if realEntity := entityWithSource(t, entities, domain.ProviderDeezer, "259"); len(realEntity.Result.Sources) != 2 {
+		t.Fatalf("the 13M-fan artist has sources %v, want Spotify to join it", realEntity.Result.Sources)
 	}
 	if fan := entityWithSource(t, entities, domain.ProviderDeezer, "373427811"); len(fan.Result.Sources) != 1 {
 		t.Errorf("the 211-fan account took sources %v, want only its own", fan.Result.Sources)

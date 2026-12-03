@@ -19,7 +19,7 @@ func TestSchedulerExitsOnCancel(t *testing.T) {
 	s := newScript(status(401))
 	probe := &tickerProbe{}
 	b := service.NewSecurityBucket(service.SecurityDeps{NewTicker: probe.newTicker, Prober: s, Interval: time.Millisecond, Now: s.now})
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	b.Start(ctx)
 	securityWaitFor(t, func() bool { return s.started() >= 2 }, "the scheduler to tick")
 
@@ -49,7 +49,7 @@ func TestANonPositiveIntervalFallsBackToTheDefault(t *testing.T) {
 func TestStartingTwiceRunsOneScheduler(t *testing.T) {
 	s := newScript(status(401))
 	b, _ := startBucket(t, s, time.Hour)
-	b.Start(context.Background())
+	b.Start(t.Context())
 	securityWaitFor(t, func() bool { return s.started() >= 1 }, "the immediate run")
 
 	yield()

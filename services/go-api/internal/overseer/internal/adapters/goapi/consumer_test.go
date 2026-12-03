@@ -3,10 +3,10 @@ package goapi_test
 import (
 	"altune/go-api/internal/overseer/internal/adapters/goapi"
 	"altune/go-api/internal/overseer/internal/domain"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"net/http"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -61,9 +61,9 @@ func TestStreamStatusNeverPairsAStatusWithTheWrongReason(t *testing.T) {
 		<-transport.tight
 
 		var mismatches, downs atomic.Int64
-		var readers sync.WaitGroup
+		readers := timingtest.NewGroup(t)
 		for range 2 {
-			readers.Go(func() {
+			readers.Go(t.Context(), func() {
 				for transport.dials.Load() < doorDialsPastGrace+doorFlipsToWatch {
 					status, reason := domain.StreamStatus(c)
 					if status == domain.StatusDown {

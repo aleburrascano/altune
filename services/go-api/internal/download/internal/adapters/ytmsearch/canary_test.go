@@ -1,7 +1,6 @@
 package ytmsearch_test
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -30,7 +29,7 @@ func TestClientCanary_NilWhenSearchAndNextAnswer(t *testing.T) {
 		func(w http.ResponseWriter) { _, _ = w.Write(fixture(t, "search_lucki_2021_vibes.json")) },
 		func(w http.ResponseWriter) { _, _ = w.Write(fixture(t, "next_u4GAeAYGAqE.json")) })
 
-	if err := clientFor(srv, time.Second).Canary(context.Background()); err != nil {
+	if err := clientFor(srv, time.Second).Canary(t.Context()); err != nil {
 		t.Fatalf("Canary() = %v, want nil", err)
 	}
 }
@@ -44,14 +43,14 @@ func TestClientCanary_DarkWhenSearchOrNextFails(t *testing.T) {
 		next   func(w http.ResponseWriter)
 		want   string
 	}{
-		{"search 400", func(w http.ResponseWriter) { http.Error(w, "bad", http.StatusBadRequest) }, okNext, "search:"},
+		{"search 400", func(w http.ResponseWriter) { w.WriteHeader(http.StatusBadRequest) }, okNext, "search:"},
 		{"search without ATV song", func(w http.ResponseWriter) { _, _ = w.Write([]byte(`{}`)) }, okNext, "search:"},
-		{"next 400", okSearch, func(w http.ResponseWriter) { http.Error(w, "bad", http.StatusBadRequest) }, "next:"},
+		{"next 400", okSearch, func(w http.ResponseWriter) { w.WriteHeader(http.StatusBadRequest) }, "next:"},
 		{"next without track", okSearch, func(w http.ResponseWriter) { _, _ = w.Write([]byte(`{}`)) }, "next:"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := clientFor(canaryServer(t, tt.search, tt.next), time.Second).Canary(context.Background())
+			err := clientFor(canaryServer(t, tt.search, tt.next), time.Second).Canary(t.Context())
 			if err == nil || !strings.HasPrefix(err.Error(), tt.want) {
 				t.Fatalf("Canary() = %v, want an error starting %q", err, tt.want)
 			}

@@ -32,7 +32,7 @@ func TestRecordHistory_InsertFailureLogsUserAndSearchFingerprint(t *testing.T) {
 	const raw = "zqxj private diagnosis clinic"
 	ring := memory.CaptureDetachedLogs(t)
 
-	memory.NewHistoryRecorder(t, repo).Record(logging.ContextWithSubjectUser(context.Background(), user.String()), user, memory.NewQuery(t, raw), raw, clock.Now())
+	memory.NewHistoryRecorder(t, repo).Record(logging.ContextWithSubjectUser(t.Context(), user.String()), user, memory.NewQuery(t, raw), raw, clock.Now())
 
 	rec := memory.OnlyRecord(t, ring, "search.v2.history_persist_failed")
 	if rec.Attrs["user_id"] != user.String() {
@@ -59,7 +59,7 @@ func TestRecordSubmitted_StampsTheEntryWithTheInjectedClockInUTC(t *testing.T) {
 	}
 	svc := service.MustNewRecordSearchHistoryService(repo, clocktest.NewManual(at).Func(), ids.Real)
 
-	if err := svc.RecordSubmitted(context.Background(), memory.NewUser(), "some query"); err != nil {
+	if err := svc.RecordSubmitted(t.Context(), memory.NewUser(), "some query"); err != nil {
 		t.Fatalf("RecordSubmitted: %v", err)
 	}
 
@@ -95,7 +95,7 @@ func TestRecordHistory_EntryIdComesFromTheInjectedSource(t *testing.T) {
 	sequence := idstest.Sequence()
 	svc := service.MustNewRecordSearchHistoryService(repo, clock.Now, sequence)
 
-	svc.Record(context.Background(), memory.NewUser(), memory.NewQuery(t, "humble"), "humble", clock.Now())
+	svc.Record(t.Context(), memory.NewUser(), memory.NewQuery(t, "humble"), "humble", clock.Now())
 
 	if stored == nil || stored.ID != idstest.Sequence().NewEntityId() {
 		t.Errorf("entry id = %v, want the first id of the injected sequence", stored)

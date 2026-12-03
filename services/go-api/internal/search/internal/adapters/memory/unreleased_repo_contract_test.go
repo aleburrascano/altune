@@ -5,7 +5,6 @@ import (
 	"altune/go-api/internal/search/internal/contracttest"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
-	"context"
 	"strconv"
 	"sync/atomic"
 	"testing"
@@ -22,7 +21,7 @@ func (r *recordedArtists) NewUnrecordedArtist(*testing.T) ports.UnreleasedArtist
 
 func (r *recordedArtists) NewRecordedArtist(t *testing.T) ports.UnreleasedArtistKey {
 	key := r.NewUnrecordedArtist(t)
-	if err := r.Record(context.Background(), key, "Artist "+key.ExternalID, map[domain.ProviderName]string{domain.ProviderMusicBrainz: "mb"}); err != nil {
+	if err := r.Record(t.Context(), key, "Artist "+key.ExternalID, map[domain.ProviderName]string{domain.ProviderMusicBrainz: "mb"}); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
 	return key

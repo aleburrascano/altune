@@ -2,7 +2,7 @@ package fansheets_test
 
 import (
 	"altune/go-api/internal/search/internal/domain"
-	"context"
+	"altune/go-api/internal/shared/errtest"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -28,7 +28,8 @@ func (c cell) MarshalJSON() ([]byte, error) {
 		}
 		out["textFormatRuns"] = runs
 	}
-	return json.Marshal(out)
+	encoded, err := json.Marshal(out)
+	return encoded, errtest.Surface(err)
 }
 
 func gridBody(t *testing.T, header []string, rows ...[]cell) []byte {
@@ -67,7 +68,7 @@ func trackerSongs(t *testing.T, tabs string, unreleased, released []byte) []doma
 	if released != nil {
 		srv.released, srv.releasedCode = released, http.StatusOK
 	}
-	songs, err := srv.client(t, nil).ArtistSongs(context.Background(), "Ken Carson")
+	songs, err := srv.client(t, nil).ArtistSongs(t.Context(), "Ken Carson")
 	if err != nil {
 		t.Fatalf("ArtistSongs: %v", err)
 	}

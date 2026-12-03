@@ -72,6 +72,7 @@ linters:
       ignore-package-globs:
         - altune/go-api/internal/*/internal/core/ports
         - altune/go-api/internal/*/internal/ports
+        - altune/go-api/internal/shared/errtest
       ignore-sig-regexps:
         - '\(context\.Context\)\.Err\(\)'
         - '\(io\.Reader\)\.Read\('
@@ -237,22 +238,6 @@ linters:
     paths:
       - node_modules/
     rules:
-      - path: _test\.go
-        linters:
-          - contextcheck
-          - dupl
-          - errcheck
-          - revive
-          - noctx
-          - wrapcheck
-      - path: _test\.go
-        linters:
-          - gocritic
-        text: '^(?:[^r]|r[^u]|ruleguard: [^D])'
-      - path: _test\.go
-        linters:
-          - forbidigo
-        text: 'use of `(http\.|os\.|exec\.|slog\.(Debug|Info|Warn|Error)|recover|sync\.WaitGroup|context\.|time\.(After|AfterFunc|NewTimer|NewTicker|Tick))'
       - path: internal/shared/httpserver/
         linters:
           - forbidigo
@@ -277,7 +262,7 @@ linters:
         linters:
           - forbidigo
         text: 'use of `time\.(After|AfterFunc|NewTimer|NewTicker|Tick)`'
-      - path: (^internal/shared/ids/|/[^/]*test/|_test\.go$)
+      - path: (^internal/shared/ids/|/[^/]*test/)
         linters:
           - forbidigo
         text: 'use of `uuid\.'

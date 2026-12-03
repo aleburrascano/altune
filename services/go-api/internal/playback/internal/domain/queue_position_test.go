@@ -35,7 +35,7 @@ func TestQueuePositionValidation_EachCauseHasItsOwnCode(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := savePosition(tt.input)
+			_, err := savePosition(t, tt.input)
 
 			if got := validationCode(t, err); got != tt.wantCode {
 				t.Errorf("code = %q, want %q", got, tt.wantCode)
@@ -45,7 +45,7 @@ func TestQueuePositionValidation_EachCauseHasItsOwnCode(t *testing.T) {
 }
 
 func TestQueuePosition_LastIndexInsideTheBoundIsAccepted(t *testing.T) {
-	position, err := savePosition(service.SaveQueuePositionInput{CurrentIdx: maxQueueLength - 1, CurrentTrackId: canonicalTrackA})
+	position, err := savePosition(t, service.SaveQueuePositionInput{CurrentIdx: maxQueueLength - 1, CurrentTrackId: canonicalTrackA})
 	if err != nil {
 		t.Fatalf("currentIdx %d is inside the queue bound: %v", maxQueueLength-1, err)
 	}
@@ -55,7 +55,7 @@ func TestQueuePosition_LastIndexInsideTheBoundIsAccepted(t *testing.T) {
 }
 
 func TestNewQueuePosition_CanonicalizesTheTrackId(t *testing.T) {
-	position, err := savePosition(service.SaveQueuePositionInput{CurrentTrackId: "3F2504E0-4F89-11D3-9A0C-0305E82C3301"})
+	position, err := savePosition(t, service.SaveQueuePositionInput{CurrentTrackId: "3F2504E0-4F89-11D3-9A0C-0305E82C3301"})
 	if err != nil {
 		t.Fatalf("SavePosition: %v", err)
 	}
@@ -66,7 +66,7 @@ func TestNewQueuePosition_CanonicalizesTheTrackId(t *testing.T) {
 }
 
 func TestNewQueuePosition_RejectsAnUnparseableTrackId(t *testing.T) {
-	_, err := savePosition(service.SaveQueuePositionInput{CurrentTrackId: "not-a-uuid"})
+	_, err := savePosition(t, service.SaveQueuePositionInput{CurrentTrackId: "not-a-uuid"})
 
 	if got := validationCode(t, err); got != "playback.malformed_track_id" {
 		t.Errorf("code = %q, want playback.malformed_track_id", got)

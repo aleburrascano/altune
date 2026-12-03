@@ -11,8 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
 type catalogTracksFunc func(id library.TrackId, userId ids.UserId) (*library.Track, error)
@@ -22,7 +20,7 @@ func (f catalogTracksFunc) GetByID(_ context.Context, id library.TrackId, userId
 }
 
 func TestNowPlayingTracks_MapsTheUsersCatalogTrack(t *testing.T) {
-	user := ids.NewUserId(uuid.New())
+	user := ids.NewUserId(ids.Real())
 	id := librarytest.NewTrackId()
 	artwork, duration := "https://img.example/a.jpg", 212.5
 	var askedFor library.TrackId
@@ -35,7 +33,7 @@ func TestNowPlayingTracks_MapsTheUsersCatalogTrack(t *testing.T) {
 		}), nil
 	}))
 
-	got, err := source.NowPlayingTrack(context.Background(), user, id)
+	got, err := source.NowPlayingTrack(t.Context(), user, id)
 	if err != nil {
 		t.Fatalf("NowPlayingTrack: %v", err)
 	}
@@ -57,7 +55,7 @@ func TestNowPlayingTracks_MapsTheUsersCatalogTrack(t *testing.T) {
 func TestNowPlayingTracks_AbsentTrackIsNotFound(t *testing.T) {
 	source := playbackfromlibrary.NewNowPlayingTracks(catalogTracksFunc(func(library.TrackId, ids.UserId) (*library.Track, error) { return nil, library.ErrTrackNotFound }))
 
-	got, err := source.NowPlayingTrack(context.Background(), ids.NewUserId(uuid.New()), librarytest.NewTrackId())
+	got, err := source.NowPlayingTrack(t.Context(), ids.NewUserId(ids.Real()), librarytest.NewTrackId())
 	if got != nil || !errors.Is(err, playback.ErrNowPlayingTrackNotFound) {
 		t.Errorf("NowPlayingTrack = (%+v, %v), want no track and ErrNowPlayingTrackNotFound", got, err)
 	}
@@ -67,7 +65,7 @@ func TestNowPlayingTracks_TransientCatalogFailureIsASourceOutage(t *testing.T) {
 	transient := fmt.Errorf("get track: %w", library.ErrDBTransient)
 	source := playbackfromlibrary.NewNowPlayingTracks(catalogTracksFunc(func(library.TrackId, ids.UserId) (*library.Track, error) { return nil, transient }))
 
-	_, err := source.NowPlayingTrack(context.Background(), ids.NewUserId(uuid.New()), librarytest.NewTrackId())
+	_, err := source.NowPlayingTrack(t.Context(), ids.NewUserId(ids.Real()), librarytest.NewTrackId())
 	if !errors.Is(err, playback.ErrTrackSourceUnavailable) || !errors.Is(err, library.ErrDBTransient) {
 		t.Errorf("err = %v, want it to be both ErrTrackSourceUnavailable and catalog's ErrDBTransient", err)
 	}
@@ -77,7 +75,7 @@ func TestNowPlayingTracks_RowErrorIsNotASourceOutage(t *testing.T) {
 	rowErr := errors.New("acquisition status no longer parses")
 	source := playbackfromlibrary.NewNowPlayingTracks(catalogTracksFunc(func(library.TrackId, ids.UserId) (*library.Track, error) { return nil, rowErr }))
 
-	_, err := source.NowPlayingTrack(context.Background(), ids.NewUserId(uuid.New()), librarytest.NewTrackId())
+	_, err := source.NowPlayingTrack(t.Context(), ids.NewUserId(ids.Real()), librarytest.NewTrackId())
 	if !errors.Is(err, rowErr) || errors.Is(err, playback.ErrTrackSourceUnavailable) {
 		t.Errorf("err = %v, want the row error itself, not a source outage", err)
 	}

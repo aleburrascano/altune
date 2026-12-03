@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"fmt"
 	"testing"
@@ -28,7 +29,7 @@ func performSearch(t *testing.T, store *persistence.PostgresEventStore, userId i
 func storedQueryNorm(t *testing.T, pool *pgxpool.Pool, userId ids.UserId, eventID string) *string {
 	t.Helper()
 	var queryNorm *string
-	if err := pool.QueryRow(context.Background(),
+	if err := pool.QueryRow(t.Context(),
 		`SELECT query_norm FROM search_events WHERE user_id = $1 AND event_id = $2`,
 		userId.UUID(), uuid.MustParse(eventID),
 	).Scan(&queryNorm); err != nil {
@@ -41,14 +42,14 @@ func TestPostgresEventStore_NonZeroNoClickQueries_IgnoresClientQueryNorm(t *test
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	ctx := context.Background()
+	ctx := t.Context()
 	honest := newEventTestUser(t.Context(), t, pool)
 	attacker := newEventTestUser(t.Context(), t, pool)
 
-	suffix := uuid.New().String()[:8]
+	suffix := ids.Real().String()[:8]
 	qAnswered := "qn answered " + suffix
 	qTarget := "qn target gap " + suffix
-	answeredSearch := uuid.New().String()
+	answeredSearch := ids.Real().String()
 
 	performSearch(t, store, honest, qAnswered, answeredSearch)
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
@@ -57,8 +58,8 @@ func TestPostgresEventStore_NonZeroNoClickQueries_IgnoresClientQueryNorm(t *test
 		Payload: memory.Payload(map[string]any{"result_signature": "s"}),
 	})
 
-	performSearch(t, store, honest, qTarget, uuid.New().String())
-	attackerSearch := uuid.New().String()
+	performSearch(t, store, honest, qTarget, ids.Real().String())
+	attackerSearch := ids.Real().String()
 	performSearch(t, store, attacker, "qn attacker own "+suffix, attackerSearch)
 	for _, searchID := range []string{"", attackerSearch} {
 		appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
@@ -91,9 +92,9 @@ func TestPostgresEventStore_Append_ResolvesClientQueryNormFromSearch(t *testing.
 	owner := newEventTestUser(t.Context(), t, pool)
 	other := newEventTestUser(t.Context(), t, pool)
 
-	suffix := uuid.New().String()[:8]
+	suffix := ids.Real().String()[:8]
 	canonical := "qn canonical " + suffix
-	searchID := uuid.New().String()
+	searchID := ids.Real().String()
 	performSearch(t, store, owner, canonical, searchID)
 
 	cases := []struct {
@@ -104,12 +105,12 @@ func TestPostgresEventStore_Append_ResolvesClientQueryNormFromSearch(t *testing.
 	}{
 		{"own search overrides client value", owner, searchID, &canonical},
 		{"another user's search resolves nothing", other, searchID, nil},
-		{"unknown search resolves nothing", owner, uuid.New().String(), nil},
+		{"unknown search resolves nothing", owner, ids.Real().String(), nil},
 		{"no search resolves nothing", owner, "", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			eventID := uuid.New().String()
+			eventID := ids.Real().String()
 			appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 				UserId: tc.userId, Type: domain.InteractionTypePlay,
 				SearchId: domain.SearchID(tc.searchID), EventId: domain.EventID(eventID), QueryNorm: "forged " + suffix,
@@ -138,9 +139,9 @@ func appendOrFatal(ctx context.Context, t *testing.T, store *persistence.Postgre
 
 func newEventTestUser(ctx context.Context, t *testing.T, pool *pgxpool.Pool) ids.UserId {
 	t.Helper()
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.WithoutCancel(ctx),
+		_, _ = pool.Exec(timingtest.CleanupContextOf(ctx, t),
 			`DELETE FROM search_events WHERE user_id = $1`, userId.UUID())
 	})
 	return userId
@@ -151,7 +152,7 @@ func showResults(t *testing.T, store *persistence.PostgresEventStore, userId ids
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 		OccurredAt: occurredAt,
 		UserId:     userId, Type: domain.InteractionTypeSearchPerformed,
-		SearchId:  domain.SearchID(uuid.New().String()),
+		SearchId:  domain.SearchID(ids.Real().String()),
 		QueryNorm: "shown",
 		Payload:   memory.Payload(map[string]any{"shown_signatures": sigs}),
 	})
@@ -161,7 +162,7 @@ func TestPostgresEventStore_SatisfactionSignals_RequiresShownResult(t *testing.T
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	ctx := context.Background()
+	ctx := t.Context()
 	now := clock.Now().UTC()
 
 	attacker := newEventTestUser(t.Context(), t, pool)
@@ -169,7 +170,7 @@ func TestPostgresEventStore_SatisfactionSignals_RequiresShownResult(t *testing.T
 	stale := newEventTestUser(t.Context(), t, pool)
 	honest := newEventTestUser(t.Context(), t, pool)
 
-	suffix := uuid.New().String()[:8]
+	suffix := ids.Real().String()[:8]
 	sigForged := "track|forged title " + suffix + "|forged artist"
 	sigLegit := "track|legit title " + suffix + "|legit artist"
 
@@ -220,13 +221,13 @@ func TestPostgresEventStore_SatisfactionSignals(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	userA := newEventTestUser(t.Context(), t, pool)
 	userB := newEventTestUser(t.Context(), t, pool)
 	userC := newEventTestUser(t.Context(), t, pool)
 
-	suffix := uuid.New().String()[:8]
+	suffix := ids.Real().String()[:8]
 	sigCapped := "sig-cap-" + suffix
 	sigMixed := "sig-mixed-" + suffix
 	sigPoisoned := "sig-poison-" + suffix
@@ -307,10 +308,10 @@ func TestPostgresEventStore_ZeroResultQueries(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := newEventTestUser(t.Context(), t, pool)
 
-	suffix := uuid.New().String()[:8]
+	suffix := ids.Real().String()[:8]
 	qHit := "qa zero hit " + suffix
 	qPoison := "qa zero poison " + suffix
 	qAbsent := "qa zero absent " + suffix
@@ -383,10 +384,10 @@ func TestPostgresEventStore_ZeroResultTotal(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := newEventTestUser(t.Context(), t, pool)
 
-	suffix := uuid.New().String()[:8]
+	suffix := ids.Real().String()[:8]
 	since := clock.Now().UTC().Add(-time.Minute)
 
 	search := func(queryNorm string, payload map[string]any) {
@@ -429,10 +430,10 @@ func TestPostgresEventStore_NonZeroNoClickQueries(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := newEventTestUser(t.Context(), t, pool)
 
-	suffix := uuid.New().String()[:8]
+	suffix := ids.Real().String()[:8]
 	qNoClick := "qa noclick " + suffix
 	qClicked := "qa clicked " + suffix
 	qZero := "qa noclick zero " + suffix
@@ -442,7 +443,7 @@ func TestPostgresEventStore_NonZeroNoClickQueries(t *testing.T) {
 		UserId: userId, Type: domain.InteractionTypeSearchPerformed,
 		QueryNorm: qNoClick, Payload: memory.Payload(map[string]any{"zero_result": false}),
 	})
-	clickedSearchID := uuid.New().String()
+	clickedSearchID := ids.Real().String()
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 		UserId: userId, Type: domain.InteractionTypeSearchPerformed, SearchId: domain.SearchID(clickedSearchID),
 		QueryNorm: qClicked, Payload: memory.Payload(map[string]any{"zero_result": false}),
@@ -482,9 +483,9 @@ func TestPostgresEventStore_AbandonedSearches(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	ctx := context.Background()
+	ctx := t.Context()
 
-	suffix := uuid.New().String()[:8]
+	suffix := ids.Real().String()[:8]
 	base := clock.Now().UTC().Add(-10 * time.Minute)
 
 	search := func(userId ids.UserId, queryNorm, searchID string, at time.Time) {
@@ -511,7 +512,7 @@ func TestPostgresEventStore_AbandonedSearches(t *testing.T) {
 
 	userD := newEventTestUser(t.Context(), t, pool)
 	qClicked := "qa aband clicked " + suffix
-	clickedSearchID := uuid.New().String()
+	clickedSearchID := ids.Real().String()
 	search(userD, qClicked, clickedSearchID, base)
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 		UserId: userD, Type: domain.InteractionTypeResultClicked, SearchId: domain.SearchID(clickedSearchID),
@@ -563,7 +564,7 @@ func TestPostgresEventStore_Append_EventIDDedupAndMalformedIDs(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	countRows := func(t *testing.T, userId ids.UserId) int {
 		t.Helper()
@@ -578,7 +579,7 @@ func TestPostgresEventStore_Append_EventIDDedupAndMalformedIDs(t *testing.T) {
 
 	t.Run("valid event_id dedups the retry", func(t *testing.T) {
 		userId := newEventTestUser(t.Context(), t, pool)
-		eventID := uuid.New().String()
+		eventID := ids.Real().String()
 		ev := domain.InteractionEvent{
 			UserId: userId, Type: domain.InteractionTypeLibraryAdd, EventId: domain.EventID(eventID),
 			Payload: memory.Payload(map[string]any{"result_signature": "sig-dedup"}),
@@ -593,7 +594,7 @@ func TestPostgresEventStore_Append_EventIDDedupAndMalformedIDs(t *testing.T) {
 	t.Run("another user's identical event_id still inserts", func(t *testing.T) {
 		replayer := newEventTestUser(t.Context(), t, pool)
 		victim := newEventTestUser(t.Context(), t, pool)
-		eventID := uuid.New().String()
+		eventID := ids.Real().String()
 
 		appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 			UserId: replayer, Type: domain.InteractionTypeLibraryAdd, EventId: domain.EventID(eventID),

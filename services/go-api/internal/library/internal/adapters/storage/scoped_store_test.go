@@ -21,7 +21,7 @@ func (f *scopedFakeStore) Exists(_ context.Context, audioRef string) (bool, erro
 	return f.stored[audioRef], nil
 }
 
-func (f *scopedFakeStore) Store(_ context.Context, _ string, audioRef string) error {
+func (f *scopedFakeStore) Store(_ context.Context, _, audioRef string) error {
 	f.stored[audioRef] = true
 	return nil
 }
@@ -65,7 +65,7 @@ func TestScopedAudioStore_DeleteOutsidePrefixIsNoop(t *testing.T) {
 	inner.stored["prod-user/a/b/c.mp3"] = true
 	store := scopedBackend(inner, nil)
 
-	if err := store.Delete(context.Background(), "prod-user/a/b/c.mp3"); err != nil {
+	if err := store.Delete(t.Context(), "prod-user/a/b/c.mp3"); err != nil {
 		t.Fatalf("expected delete outside prefix to no-op, got error: %v", err)
 	}
 	if len(inner.deletedRefs) != 0 {
@@ -81,7 +81,7 @@ func TestScopedAudioStore_DeleteInsidePrefixPassesThrough(t *testing.T) {
 	inner.stored["staging/u/a/b/c.mp3"] = true
 	store := scopedBackend(inner, nil)
 
-	if err := store.Delete(context.Background(), "staging/u/a/b/c.mp3"); err != nil {
+	if err := store.Delete(t.Context(), "staging/u/a/b/c.mp3"); err != nil {
 		t.Fatalf("expected delete inside prefix to succeed, got error: %v", err)
 	}
 	if len(inner.deletedRefs) != 1 || inner.deletedRefs[0] != "staging/u/a/b/c.mp3" {
@@ -93,7 +93,7 @@ func TestScopedAudioStore_StoreOutsidePrefixErrors(t *testing.T) {
 	inner := newScopedFakeStore()
 	store := scopedBackend(inner, nil)
 
-	err := store.Store(context.Background(), "/tmp/x.mp3", "prod-user/a/b/c.mp3")
+	err := store.Store(t.Context(), "/tmp/x.mp3", "prod-user/a/b/c.mp3")
 	if err == nil {
 		t.Fatal("expected an error writing outside the prefix")
 	}
@@ -106,7 +106,7 @@ func TestScopedAudioStore_StoreInsidePrefixPassesThrough(t *testing.T) {
 	inner := newScopedFakeStore()
 	store := scopedBackend(inner, nil)
 
-	if err := store.Store(context.Background(), "/tmp/x.mp3", "staging/u/a/b/c.mp3"); err != nil {
+	if err := store.Store(t.Context(), "/tmp/x.mp3", "staging/u/a/b/c.mp3"); err != nil {
 		t.Fatalf("expected write inside the prefix to succeed, got error: %v", err)
 	}
 	if !inner.stored["staging/u/a/b/c.mp3"] {
@@ -120,7 +120,7 @@ func TestScopedAudioBackend_ForwardsPresignGet(t *testing.T) {
 	if !store.Links.SignsLinks() {
 		t.Fatal("the scoped backend must keep the signer it was given")
 	}
-	url, err := store.Links.PresignGet(context.Background(), "staging/u/a/b/c.mp3", time.Minute)
+	url, err := store.Links.PresignGet(t.Context(), "staging/u/a/b/c.mp3", time.Minute)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -144,7 +144,7 @@ func TestScopedAudioBackend_KeepsAnAbsentSignerAbsent(t *testing.T) {
 func TestScopedAudioBackend_ForwardsListWithAge(t *testing.T) {
 	store := scopedBackend(newScopedFakeStore(), []ports.ObjectAge{{AudioRef: "staging/u/one.mp3", LastModified: time.Unix(0, 0)}})
 
-	objects, err := store.Ages.ListWithAge(context.Background(), "staging/")
+	objects, err := store.Ages.ListWithAge(t.Context(), "staging/")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -156,7 +156,7 @@ func TestScopedAudioBackend_ForwardsListWithAge(t *testing.T) {
 func TestScopedAudioBackend_ListWithAgeOutsidePrefixErrors(t *testing.T) {
 	store := scopedBackend(newScopedFakeStore(), nil)
 
-	if _, err := store.Ages.ListWithAge(context.Background(), "prod-user/"); err == nil {
+	if _, err := store.Ages.ListWithAge(t.Context(), "prod-user/"); err == nil {
 		t.Fatal("expected an error listing outside the prefix")
 	}
 }

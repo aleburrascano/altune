@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"strings"
@@ -16,7 +17,7 @@ import (
 )
 
 func TestStreamTrackService_Execute(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	errRepo := errors.New("db error")
 
@@ -163,7 +164,7 @@ func TestStreamTrackService_Execute(t *testing.T) {
 }
 
 func TestStreamTrackService_RecoveryMetric(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 
 	repo := memory.NewTrackRepo()
@@ -183,7 +184,7 @@ func TestStreamTrackService_RecoveryMetric(t *testing.T) {
 }
 
 func TestStreamTrackService_NoRecoveryMetricOnHealthyStream(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 
 	repo := memory.NewTrackRepo()
@@ -202,7 +203,7 @@ func TestStreamTrackService_NoRecoveryMetricOnHealthyStream(t *testing.T) {
 }
 
 func TestStreamTrackService_RecoverIfMissing(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 
 	t.Run("missing file marks failed and schedules", func(t *testing.T) {
@@ -340,7 +341,7 @@ func TestStreamTrackService_ReacquireBoundedByTimeout(t *testing.T) {
 		svc := service.NewStreamTrackService(repo, memory.NewAudioStore(), sched, &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now)
 
 		start := clock.Now()
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		go func() { time.Sleep(20 * time.Millisecond); cancel() }()
 		_ = svc.RecoverIfMissing(ctx, userId, track.ID())
 		memory.AssertScheduleDeadline(t, sched, start, addTrackScheduleBound, clock.Now)
@@ -366,21 +367,13 @@ func TestNewStreamTrackService_RefusesAMissingCollaborator(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			defer func() {
-				if recover() == nil {
-					t.Fatal("construction succeeded, want a panic at construction")
-				}
-			}()
-			build()
+			timingtest.ExpectPanic(t, "construction succeeded, want a panic at construction", build)
 		})
 	}
 }
 
 func TestNewStreamTrackService_RefusesANilClock(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Error("NewStreamTrackService with a nil clock did not panic, want a refusal at construction")
-		}
-	}()
-	service.NewStreamTrackService(memory.NewTrackRepo(), memory.NewAudioStore(), &memory.Scheduler{}, &librarytest.Metrics{}, service.AlwaysEnabled, nil)
+	timingtest.ExpectPanic(t, "NewStreamTrackService with a nil clock did not panic, want a refusal at construction", func() {
+		service.NewStreamTrackService(memory.NewTrackRepo(), memory.NewAudioStore(), &memory.Scheduler{}, &librarytest.Metrics{}, service.AlwaysEnabled, nil)
+	})
 }

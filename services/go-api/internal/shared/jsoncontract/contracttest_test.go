@@ -29,7 +29,7 @@ func (r *recordingTB) Fatalf(format string, args ...any) {
 	runtime.Goexit()
 }
 
-func assertAgainst(path string, body string) *recordingTB {
+func assertAgainst(path, body string) *recordingTB {
 	rec := &recordingTB{}
 	done := make(chan struct{})
 	go func() {

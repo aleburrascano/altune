@@ -17,6 +17,7 @@ import (
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/httpserver"
+	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/jsoncontract"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/telemetry"
@@ -77,7 +78,7 @@ func awaitPass(t *testing.T, passed <-chan struct{}) {
 	t.Helper()
 	select {
 	case <-passed:
-	case <-time.After(5 * time.Second):
+	case <-timingtest.After(5 * time.Second):
 		t.Fatal("the loop never ran a pass")
 	}
 }
@@ -205,7 +206,7 @@ func newJWKSFixture(t *testing.T) jwksFixture {
 		_, _ = w.Write(setJSON)
 	}))
 	t.Cleanup(srv.Close)
-	operator := uuid.New()
+	operator := ids.Real()
 	return jwksFixture{key: key, operator: operator, jwks: srv, keysDown: keysDown, cfg: &config.Config{
 		MusicDir:                       t.TempDir(),
 		AcquisitionDownloadConcurrency: 1,
@@ -263,7 +264,7 @@ func assembledHandler(t *testing.T, cfg *config.Config) http.Handler {
 	}
 	t.Cleanup(func() {
 		cancel()
-		assembly.Shutdown(context.Background())
+		assembly.Shutdown(timingtest.CleanupContext(t))
 	})
 	return assembly.Handler()
 }
@@ -275,7 +276,7 @@ func getAs(t *testing.T, h http.Handler, path, token string) (int, []byte) {
 
 func getFrom(t *testing.T, h http.Handler, client, path, token string) (int, []byte) {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
 	req.RemoteAddr = client
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
@@ -381,22 +382,30 @@ type observeFixture struct {
 	stranger  string
 }
 
-func newObserveFixture(t *testing.T, principalConfigured bool) observeFixture {
+func newObserveFixture(t *testing.T) observeFixture {
+	t.Helper()
+	return observeFixtureOver(t, newJWKSFixture(t))
+}
+
+func newObserveFixtureWithoutPrincipal(t *testing.T) observeFixture {
 	t.Helper()
 	f := newJWKSFixture(t)
-	if !principalConfigured {
-		f.cfg.OverseerPrincipalID = ""
-	}
+	f.cfg.OverseerPrincipalID = ""
+	return observeFixtureOver(t, f)
+}
+
+func observeFixtureOver(t *testing.T, f jwksFixture) observeFixture {
+	t.Helper()
 	return observeFixture{
 		tree:      productionRouterFor(t, f.cfg),
 		principal: signedToken(t, f.key, f.operator),
-		stranger:  signedToken(t, f.key, uuid.New()),
+		stranger:  signedToken(t, f.key, ids.Real()),
 	}
 }
 
 func callObserve(t *testing.T, h http.Handler, method, path, token string) *httptest.ResponseRecorder {
 	t.Helper()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	req := httptest.NewRequestWithContext(ctx, method, path, nil)
 	if token != "" {
@@ -435,7 +444,7 @@ func assertObserveStatus(t *testing.T, rec *httptest.ResponseRecorder, want int,
 }
 
 func TestObserveRoutes_EveryRouteHoldsTheGate(t *testing.T) {
-	f := newObserveFixture(t, true)
+	f := newObserveFixture(t)
 
 	for _, route := range observeRoutes(t, f.tree) {
 		label := route.method + " " + route.path
@@ -446,7 +455,7 @@ func TestObserveRoutes_EveryRouteHoldsTheGate(t *testing.T) {
 }
 
 func TestObserveRoutes_EveryRouteOnlyRegistersGet(t *testing.T) {
-	f := newObserveFixture(t, true)
+	f := newObserveFixture(t)
 
 	for _, route := range observeRoutes(t, f.tree) {
 		if route.method != http.MethodGet {
@@ -456,7 +465,7 @@ func TestObserveRoutes_EveryRouteOnlyRegistersGet(t *testing.T) {
 }
 
 func TestObserveRoutes_EveryJSONRouteSendsNoStoreAndNosniff(t *testing.T) {
-	f := newObserveFixture(t, true)
+	f := newObserveFixture(t)
 
 	for _, route := range observeRoutes(t, f.tree) {
 		if strings.HasSuffix(route.path, "/stream") {
@@ -476,7 +485,7 @@ func TestObserveRoutes_EveryJSONRouteSendsNoStoreAndNosniff(t *testing.T) {
 }
 
 func TestObserveRoutes_EveryStreamSendsNosniff(t *testing.T) {
-	f := newObserveFixture(t, true)
+	f := newObserveFixture(t)
 
 	streams := 0
 	for _, route := range observeRoutes(t, f.tree) {
@@ -495,7 +504,7 @@ func TestObserveRoutes_EveryStreamSendsNosniff(t *testing.T) {
 }
 
 func TestObserveRoutes_DenialStillSendsNosniff(t *testing.T) {
-	f := newObserveFixture(t, true)
+	f := newObserveFixture(t)
 
 	for _, route := range observeRoutes(t, f.tree) {
 		rec := callObserve(t, f.tree, route.method, route.path, f.stranger)
@@ -506,20 +515,20 @@ func TestObserveRoutes_DenialStillSendsNosniff(t *testing.T) {
 }
 
 func TestObserveRoutes_TheEventStreamServesThePrincipal(t *testing.T) {
-	f := newObserveFixture(t, true)
+	f := newObserveFixture(t)
 
 	assertObserveStatus(t, callObserve(t, f.tree, http.MethodGet, "/observe/events/stream", f.principal), http.StatusOK, "the event stream over the assembled feed")
 }
 
 func TestObservePrincipal_TheConfiguredPrincipalIsAdmittedAndNoOneElse(t *testing.T) {
-	f := newObserveFixture(t, true)
+	f := newObserveFixture(t)
 
 	assertObserveStatus(t, callObserve(t, f.tree, http.MethodGet, "/observe/metrics/live", f.principal), http.StatusOK, "the overseer principal")
 	assertObserveStatus(t, callObserve(t, f.tree, http.MethodGet, "/observe/metrics/live", f.stranger), http.StatusForbidden, "another subject")
 }
 
 func TestObservePrincipal_NoneConfiguredFailsClosed(t *testing.T) {
-	f := newObserveFixture(t, false)
+	f := newObserveFixtureWithoutPrincipal(t)
 
 	for name, token := range map[string]string{"the would-be principal": f.principal, "another subject": f.stranger} {
 		assertObserveStatus(t, callObserve(t, f.tree, http.MethodGet, "/observe/metrics/live", token), http.StatusForbidden, name+" with no principal configured")
@@ -588,7 +597,7 @@ func readObservedHealth(t *testing.T, handles app.Handles, wantCode int) observe
 	}
 	t.Cleanup(func() {
 		cancel()
-		assembly.Shutdown(context.Background())
+		assembly.Shutdown(timingtest.CleanupContext(t))
 	})
 	code, body := getAs(t, assembly.Handler(), "/observe/health", signedToken(t, f.key, f.operator))
 	if code != wantCode {
@@ -687,7 +696,7 @@ func TestObserveLiveMetrics_CarriesTheLatencyTheAssembledRouterRecorded(t *testi
 
 func liveSources(t *testing.T) monitoring.LiveSources {
 	t.Helper()
-	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	bus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	alertMonitor, err := monitoring.NewAlertMonitor(monitoringtest.SilentNotifier{}, time.Second, clock.Now)
 	if err != nil {
 		t.Fatalf("NewAlertMonitor: %v", err)
@@ -707,7 +716,7 @@ func servedLive(t *testing.T, s monitoring.LiveSources) []byte {
 	r := chi.NewRouter()
 	monitoring.New(monitoring.Deps{Now: clock.Now, NewTicker: clock.NewTicker, LiveMetrics: monitoring.NewLiveMetrics(s)}).Register(r)
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics/live", nil))
+	r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/metrics/live", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /metrics/live = %d, want 200; body %s", rec.Code, rec.Body)
 	}
@@ -843,7 +852,7 @@ func TestLive_CarriesProviderBreakerAndLatency(t *testing.T) {
 		"https://api.deezer.com/search?q=" + secret:     http.StatusOK,
 		"https://api.spotify.com/v1/search?q=" + secret: http.StatusTooManyRequests,
 	} {
-		resp, err := search.NewCountingTransport(statusTransport{status}, metrics).RoundTrip(httptest.NewRequest(http.MethodGet, url, nil))
+		resp, err := search.NewCountingTransport(statusTransport{status}, metrics).RoundTrip(httptest.NewRequestWithContext(t.Context(), http.MethodGet, url, nil))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -860,7 +869,7 @@ func TestLive_CarriesProviderBreakerAndLatency(t *testing.T) {
 		w.WriteHeader(status)
 	})
 	for _, status := range []int{http.StatusOK, http.StatusNotFound, http.StatusBadGateway} {
-		router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v1/live-snapshot-probe/"+strconv.Itoa(status), nil))
+		router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/live-snapshot-probe/"+strconv.Itoa(status), nil))
 	}
 
 	raw := servedLive(t, s)

@@ -3,6 +3,7 @@ package httpserver_test
 import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/httpserver"
+	"altune/go-api/internal/shared/timingtest"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -33,7 +34,7 @@ func TestObserveRequests_EveryObserverReadsTheSameOutcomeFromOneMeasurement(t *t
 		_, _ = w.Write([]byte("abc"))
 	})
 
-	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/tracks/7", nil))
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/tracks/7", nil))
 
 	want := httpserver.Outcome{
 		Method: http.MethodGet, Path: "/tracks/7", Route: "/tracks/{id}",
@@ -57,11 +58,11 @@ func TestObserveRoutes_OnlyTheRoutesUnderItAreObservedAndShareTheOneMeasurement(
 	})
 	router.Get("/plain", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 
-	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/plain", nil))
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/plain", nil))
 	if len(routed) != 0 {
 		t.Fatalf("a route outside the group was observed: %+v", routed)
 	}
-	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/observed", nil))
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/observed", nil))
 
 	if len(global) != 2 || len(routed) != 1 {
 		t.Fatalf("global = %d outcomes, routed = %d, want 2 and 1", len(global), len(routed))
@@ -87,7 +88,7 @@ func TestObserveRequests_FinishersRunInReverseOrderAndAPanickingOneDoesNotStopTh
 		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
 	rec := httptest.NewRecorder()
 
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want the response untouched by an observer panic", rec.Code)
@@ -101,14 +102,11 @@ func TestObserveRequests_AnObserverMayDeclineARequest(t *testing.T) {
 	declining := func(r *http.Request) (*http.Request, func(httpserver.Outcome)) { return r, nil }
 	handler := httpserver.ObserveRequests(clock.Now, declining)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 
-	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
 }
 
 func TestObserveRequests_RefusesANilClock(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Error("ObserveRequests(nil) did not panic, want a refusal at construction")
-		}
-	}()
-	httpserver.ObserveRequests(nil)
+	timingtest.ExpectPanic(t, "ObserveRequests(nil) did not panic, want a refusal at construction", func() {
+		httpserver.ObserveRequests(nil)
+	})
 }

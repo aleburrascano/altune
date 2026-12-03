@@ -1,7 +1,10 @@
 package resilience_test
 
 import (
+	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/resilience"
+	"altune/go-api/internal/shared/timingtest"
+	"errors"
 	"math"
 	"strings"
 	"testing"
@@ -10,13 +13,12 @@ import (
 
 var policy = resilience.MustCappedBackoff(100*time.Millisecond, time.Second, resilience.BackoffSettings{})
 
-func panicError(build func()) (err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err, _ = r.(error)
-		}
-	}()
-	build()
+func panicError(build func()) error {
+	var panicked *background.PanicError
+	if errors.As(background.Try("build", build), &panicked) {
+		err, _ := panicked.Value.(error)
+		return err
+	}
 	return nil
 }
 
@@ -49,13 +51,9 @@ func TestMustCapped_RefusesAnythingThatCannotBeAWait(t *testing.T) {
 }
 
 func TestMustCapped_PanicsOnABadPolicyAtStartup(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Error("MustCapped with a zero cap did not panic")
-		}
-	}()
-
-	resilience.MustCappedBackoff(time.Second, 0, resilience.BackoffSettings{})
+	timingtest.ExpectPanic(t, "MustCapped with a zero cap did not panic", func() {
+		resilience.MustCappedBackoff(time.Second, 0, resilience.BackoffSettings{})
+	})
 }
 
 func TestPolicy_CeilingDoublesFromTheBaseAndStopsAtTheCap(t *testing.T) {

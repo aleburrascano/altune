@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/library/internal/ports"
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"context"
 	"testing"
 
@@ -20,8 +21,8 @@ type cleaningOrphanQueue struct {
 }
 
 func (q *cleaningOrphanQueue) RecordOrphanedAudio(ctx context.Context, orphan ports.OrphanedAudio) error {
-	cleanupOrphan(q.t, q.pool, orphan.AudioRef)
-	return q.PostgresOrphanedAudioRepository.RecordOrphanedAudio(ctx, orphan)
+	cleanupOrphan(ctx, q.t, q.pool, orphan.AudioRef)
+	return errtest.Surface(q.PostgresOrphanedAudioRepository.RecordOrphanedAudio(ctx, orphan))
 }
 
 func TestPostgresOrphanedAudioRepo_Contract(t *testing.T) {
@@ -29,8 +30,8 @@ func TestPostgresOrphanedAudioRepo_Contract(t *testing.T) {
 	contracttest.OrphanedAudioQueueContract(t, func(t *testing.T) (ports.OrphanedAudioQueue, func(*domain.Track)) {
 		seed := func(track *domain.Track) {
 			t.Helper()
-			cleanupTrack(t, pool, track.ID(), track.UserId())
-			if _, _, err := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()).Add(context.Background(), track); err != nil {
+			cleanupTrack(t.Context(), t, pool, track.ID(), track.UserId())
+			if _, _, err := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()).Add(t.Context(), track); err != nil {
 				t.Fatalf("Add: %v", err)
 			}
 		}

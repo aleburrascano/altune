@@ -4,7 +4,6 @@ import (
 	"altune/go-api/internal/download/internal/adapters/persistence"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/dbtest"
-	"context"
 	"encoding/json"
 	"slices"
 	"testing"
@@ -19,7 +18,7 @@ func TestPostgresJobQueue_ADeletedTrackTakesItsJobRowWithIt(t *testing.T) {
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	queue := persistence.MustNewPostgresJobQueue(pool, tracksRequeuer{pool: pool})
-	ctx := context.Background()
+	ctx := t.Context()
 
 	track := insertFailedTrack(t, pool)
 	if err := queue.Enqueue(ctx, track.ID, domain.JobKindReplace, 0); err != nil {
@@ -42,7 +41,7 @@ func upgradeStateOf(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) (map
 	t.Helper()
 	var raw []byte
 	var keys []string
-	if err := pool.QueryRow(context.Background(),
+	if err := pool.QueryRow(t.Context(),
 		`SELECT evidence, rejected_source_keys FROM download_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&raw, &keys); err != nil {
 		t.Fatalf("read the upgrade state: %v", err)
 	}
@@ -58,9 +57,9 @@ func TestPostgresUpgradeStore_TheStateOwnsTheBookkeepingKeysAndLeavesTheLedgerAl
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
-	ctx := context.Background()
+	ctx := t.Context()
 
-	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: `{"grade":"C","source_kbps":96}`, sourceURL: sourceURL("state")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: `{"grade":"C","source_kbps":96}`, sourceURL: sourceURL("state")})
 
 	if _, err := store.NoteAttempt(ctx, id, domain.UpgradeAttempt{RejectedSourceKey: "yt:bad", CountsAsTry: true}); err != nil {
 		t.Fatalf("NoteAttempt = %v", err)

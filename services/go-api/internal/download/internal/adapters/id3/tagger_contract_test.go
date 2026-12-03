@@ -4,7 +4,7 @@ import (
 	"altune/go-api/internal/download/internal/adapters/id3"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/ports"
-	"context"
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -22,7 +22,7 @@ func TestTagger_SkipsNonMp3(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := id3.NewTagger().Tag(context.Background(), file, domain.TrackTags{Title: "T", Artist: "A"}); !errors.Is(err, id3.ErrUnsupportedContainer) {
+	if err := id3.NewTagger().Tag(t.Context(), file, domain.TrackTags{Title: "T", Artist: "A"}); !errors.Is(err, id3.ErrUnsupportedContainer) {
 		t.Fatalf("Tag() = %v, want ErrUnsupportedContainer", err)
 	}
 
@@ -30,7 +30,7 @@ func TestTagger_SkipsNonMp3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(after) != string(original) {
+	if !bytes.Equal(after, original) {
 		t.Error("m4a file was modified by the tagger; non-MP3 bytes must be left untouched")
 	}
 }
@@ -42,7 +42,7 @@ func TestTagger_AnUnsupportedContainerIsAnError(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := id3.NewTagger().Tag(context.Background(), file, domain.TrackTags{Title: "T", Artist: "A"})
+	err := id3.NewTagger().Tag(t.Context(), file, domain.TrackTags{Title: "T", Artist: "A"})
 	if !errors.Is(err, id3.ErrUnsupportedContainer) {
 		t.Fatalf("Tag() = %v, want ErrUnsupportedContainer", err)
 	}
@@ -51,14 +51,14 @@ func TestTagger_AnUnsupportedContainerIsAnError(t *testing.T) {
 	if readErr != nil {
 		t.Fatal(readErr)
 	}
-	if string(after) != string(original) {
+	if !bytes.Equal(after, original) {
 		t.Error("opus file was modified by the tagger; untaggable bytes must be left untouched")
 	}
 }
 
 func TestTagger_BadPath_ReturnsError(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "does-not-exist.mp3")
-	if err := id3.NewTagger().Tag(context.Background(), path, domain.TrackTags{Title: "T", Artist: "A"}); err == nil {
+	if err := id3.NewTagger().Tag(t.Context(), path, domain.TrackTags{Title: "T", Artist: "A"}); err == nil {
 		t.Fatal("expected an error for a missing file, got nil")
 	}
 }
@@ -76,7 +76,7 @@ func TestTagger_WritesTags(t *testing.T) {
 		Year:   2020,
 		Genre:  "Pop",
 	}
-	if err := id3.NewTagger().Tag(context.Background(), file, tags); err != nil {
+	if err := id3.NewTagger().Tag(t.Context(), file, tags); err != nil {
 		t.Fatalf("Tag error: %v", err)
 	}
 
@@ -84,7 +84,7 @@ func TestTagger_WritesTags(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reopen tagged file: %v", err)
 	}
-	defer tag.Close()
+	defer func() { _ = tag.Close() }()
 
 	if got := tag.Title(); got != "Blinding Lights" {
 		t.Errorf("title = %q, want %q", got, "Blinding Lights")
@@ -102,14 +102,14 @@ func TestTagger_WritesTheISRCFrame(t *testing.T) {
 	if err := os.WriteFile(file, []byte{}, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := id3.NewTagger().Tag(context.Background(), file, domain.TrackTags{Title: "T", Artist: "A", ISRC: "USRC17607839"}); err != nil {
+	if err := id3.NewTagger().Tag(t.Context(), file, domain.TrackTags{Title: "T", Artist: "A", ISRC: "USRC17607839"}); err != nil {
 		t.Fatalf("Tag error: %v", err)
 	}
 	tag, err := id3v2.Open(file, id3v2.Options{Parse: true})
 	if err != nil {
 		t.Fatalf("reopen tagged file: %v", err)
 	}
-	defer tag.Close()
+	defer func() { _ = tag.Close() }()
 	if got := tag.GetTextFrame("TSRC").Text; got != "USRC17607839" {
 		t.Errorf("TSRC = %q, want USRC17607839", got)
 	}

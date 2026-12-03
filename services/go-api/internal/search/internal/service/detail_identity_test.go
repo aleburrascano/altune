@@ -114,7 +114,7 @@ func TestGetTopTracks_NoIdentityStoreAsksTheSeedAndTheCallersKnownIds(t *testing
 }
 
 func TestSeedPathIdentity_ServesTheIdentityPathOnlyWithKnownIDs(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 
 	identity, serves := service.SeedPathIdentity{}.Identify(ctx, domain.ProviderDeezer, "dz-che", nil)
 	if serves {
@@ -135,7 +135,7 @@ func TestSeedPathIdentity_ServesTheIdentityPathOnlyWithKnownIDs(t *testing.T) {
 }
 
 func TestStoreIdentity_AlwaysServesTheIdentityPath(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	hit, err := service.NewStoreIdentity(&memory.FakeIdentityStore{Mbid: "mbid-che", Xref: map[domain.ProviderKey]string{"spotify": "sp-che"}})
 	if err != nil {
 		t.Fatalf("NewStoreIdentity: %v", err)

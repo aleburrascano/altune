@@ -61,7 +61,7 @@ func TestWire_EveryOperationTheSpecSaysNeedsAuthRefusesARequestWithNoToken(t *te
 			target := pathParamPattern.ReplaceAllString(path, "00000000-0000-4000-8000-000000000001")
 			rec := httptest.NewRecorder()
 
-			r.ServeHTTP(rec, httptest.NewRequest(strings.ToUpper(method), target, nil))
+			r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), strings.ToUpper(method), target, nil))
 
 			if refused := rec.Code == http.StatusUnauthorized; refused != listsAuth {
 				t.Errorf("%s %s: the spec lists a 401 = %v, but a request with no token answered %d", strings.ToUpper(method), path, listsAuth, rec.Code)

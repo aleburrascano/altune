@@ -26,7 +26,7 @@ func TestSoundCloudSearch_FallbackDoesNotLogQueryText(t *testing.T) {
 
 	fb := &failingFallback{}
 	a := newTestSoundCloudAPI(t, api, fb)
-	_, _ = a.Search(context.Background(), contracttest.SensitiveQuery, contracttest.TrackKinds())
+	_, _ = a.Search(t.Context(), contracttest.SensitiveQuery, contracttest.TrackKinds())
 
 	logged := buf.String()
 	if !fb.called || !strings.Contains(logged, "soundcloud.apiv2_fallback") {
@@ -52,7 +52,7 @@ func TestSoundCloudAPIAdapter_authRetryReResolveFailureSurfaces(t *testing.T) {
 		site(w, r)
 	}, nil)
 
-	_, err := a.Search(context.Background(), "che", map[domain.ResultKind]bool{domain.ResultKindArtist: true})
+	_, err := a.Search(t.Context(), "che", map[domain.ResultKind]bool{domain.ResultKindArtist: true})
 	if err == nil || !strings.Contains(err.Error(), "soundcloud home") {
 		t.Fatalf("err = %v, want the re-resolve failure surfaced", err)
 	}
@@ -71,7 +71,7 @@ func TestSoundCloudSearch_FailedAlbumsMakeThePartialVisible(t *testing.T) {
 	}
 
 	a := newTestSoundCloudAPI(t, api, nil)
-	_, err := a.Search(context.Background(), "humble", contracttest.AllKinds())
+	_, err := a.Search(t.Context(), "humble", contracttest.AllKinds())
 
 	var partial *domain.PartialKindsError
 	if !errors.As(err, &partial) {

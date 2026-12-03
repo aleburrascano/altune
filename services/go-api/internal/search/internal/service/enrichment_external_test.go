@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"altune/go-api/internal/platform/outbound"
 	"altune/go-api/internal/search/internal/adapters/artworkfallback"
 	"altune/go-api/internal/search/internal/adapters/coverartarchive"
 	"altune/go-api/internal/search/internal/adapters/discogs"
@@ -21,14 +22,16 @@ type toServer struct {
 func (t toServer) RoundTrip(req *http.Request) (*http.Response, error) {
 	req = req.Clone(req.Context())
 	req.URL.Scheme, req.URL.Host = "http", t.host
-	return http.DefaultTransport.RoundTrip(req)
+	return outbound.DefaultTransport().RoundTrip(req)
 }
 
-func serverClient(serverURL string, followRedirects bool) *http.Client {
-	client := &http.Client{Transport: toServer{host: strings.TrimPrefix(serverURL, "http://")}}
-	if !followRedirects {
-		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	}
+func serverClient(serverURL string) *http.Client {
+	return &http.Client{Transport: toServer{host: strings.TrimPrefix(serverURL, "http://")}}
+}
+
+func serverClientWithoutRedirects(serverURL string) *http.Client {
+	client := serverClient(serverURL)
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	return client
 }
 
@@ -80,13 +83,13 @@ func TestEnrichmentService_CallerSuppliedMBID_RealChainReachesCoverArtArchive(t 
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer srv.Close()
-	caa := coverartarchive.NewCoverArtArchiveResolver(serverClient(srv.URL, false))
+	caa := coverartarchive.NewCoverArtArchiveResolver(serverClientWithoutRedirects(srv.URL))
 	chain := artworkfallback.NewChainedArtworkLookupWithIdentities([]ports.IdentityArtworkLookup{coverartarchive.NewCoverArtArchiveIdentityResolver(caa)}, caa)
 	enrichment := domain.EmptyEnrichment()
 	enrichment.MBID, enrichment.Genres, enrichment.Year = "mbid-1", []string{"hip hop"}, 2017
 	svc := newService(t, &callerMBIDEnricher{enrichment: enrichment}, chain, newMemEnrichmentCache(), service.NoDetailsMBIDIndex{})
 
-	got, err := svc.Execute(context.Background(), domain.ResultKindAlbum, "Some Other Album", "Other Artist", "mbid-1")
+	got, err := svc.Execute(t.Context(), domain.ResultKindAlbum, "Some Other Album", "Other Artist", "mbid-1")
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -104,14 +107,14 @@ func TestEnrichmentService_CallerSuppliedMBID_RealChainForwardsBridgedExternalID
 		_, _ = w.Write([]byte(`{"id": 38, "images": [{"type": "primary", "uri": "https://img/real-cover.jpg"}]}`))
 	}))
 	defer srv.Close()
-	discogsLookup := discogs.NewDiscogsAdapter(serverClient(srv.URL, true), "test-token", "altune-test/1.0")
+	discogsLookup := discogs.NewDiscogsAdapter(serverClient(srv.URL), "test-token", "altune-test/1.0")
 	chain := artworkfallback.NewChainedArtworkLookupWithIdentities([]ports.IdentityArtworkLookup{discogsLookup})
 	enrichment := domain.EmptyEnrichment()
 	enrichment.MBID = "mbid-artist-1"
 	enrichment.ExternalIDs = map[domain.ProviderKey]string{"discogs": "38"}
 	svc := newService(t, &callerMBIDEnricher{enrichment: enrichment}, chain, newMemEnrichmentCache(), service.NoDetailsMBIDIndex{})
 
-	got, err := svc.Execute(context.Background(), domain.ResultKindArtist, "Some Other Artist Name", "", "mbid-artist-1")
+	got, err := svc.Execute(t.Context(), domain.ResultKindArtist, "Some Other Artist Name", "", "mbid-artist-1")
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}

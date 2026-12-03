@@ -17,7 +17,7 @@ func TestSoundCloudAdapter_Search_Integration(t *testing.T) {
 	}
 
 	adapter := soundcloud.NewSoundCloudAdapter()
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 
 	results, err := adapter.Search(ctx, "Daft Punk Around The World", map[domain.ResultKind]bool{

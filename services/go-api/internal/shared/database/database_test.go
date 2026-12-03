@@ -3,11 +3,11 @@ package database_test
 import (
 	"altune/go-api/internal/shared/database"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"fmt"
 	"math"
-	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -49,16 +49,13 @@ const connectBound = 10 * time.Second
 
 func TestNewPool_UnresponsiveHostFailsWithinTheBoundWithNamedError(t *testing.T) {
 	t.Parallel()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	ln := timingtest.Listen(t)
 	t.Cleanup(func() { _ = ln.Close() })
 	dsn := fmt.Sprintf("postgres://u:p@%s/db?sslmode=disable", ln.Addr().String())
 
 	done := make(chan error, 1)
 	go func() {
-		pool, err := database.NewPool(context.Background(), dsn, 0)
+		pool, err := database.NewPool(t.Context(), dsn, 0)
 		if pool != nil {
 			pool.Close()
 		}
@@ -73,20 +70,17 @@ func TestNewPool_UnresponsiveHostFailsWithinTheBoundWithNamedError(t *testing.T)
 		if !strings.Contains(err.Error(), "database unreachable within "+connectBound.String()) {
 			t.Fatalf("error should say the database is unreachable and name the bound, got %q", err.Error())
 		}
-	case <-time.After(connectBound + 5*time.Second):
+	case <-timingtest.After(connectBound + 5*time.Second):
 		t.Fatalf("NewPool hung past %v against an unresponsive host", connectBound+5*time.Second)
 	}
 }
 
 func TestNewPool_CallerCancellingTheConnectIsNotReportedAsUnreachable(t *testing.T) {
 	t.Parallel()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	ln := timingtest.Listen(t)
 	t.Cleanup(func() { _ = ln.Close() })
 	dsn := fmt.Sprintf("postgres://u:p@%s/db?sslmode=disable", ln.Addr().String())
-	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
 
 	pool, err := database.NewPool(ctx, dsn, 0)
@@ -105,7 +99,7 @@ func TestNewPool_CallerCancellingTheConnectIsNotReportedAsUnreachable(t *testing
 func TestNewPool_RefusesAnEmptyURLAndABadURL(t *testing.T) {
 	for name, url := range map[string]string{"empty": "", "unparseable": "postgres://u:p@[::1"} {
 		t.Run(name, func(t *testing.T) {
-			pool, err := database.NewPool(context.Background(), url, 0)
+			pool, err := database.NewPool(t.Context(), url, 0)
 			if err == nil || pool != nil {
 				t.Fatalf("NewPool(%q) = %v, %v, want no pool and an error", url, pool, err)
 			}
@@ -115,7 +109,7 @@ func TestNewPool_RefusesAnEmptyURLAndABadURL(t *testing.T) {
 
 func openPool(t *testing.T, maxConns int) *pgxpool.Pool {
 	t.Helper()
-	pool, err := database.NewPool(context.Background(), dbtest.DatabaseURL(t), maxConns)
+	pool, err := database.NewPool(t.Context(), dbtest.DatabaseURL(t), maxConns)
 	if err != nil {
 		t.Fatalf("NewPool: %v", err)
 	}
@@ -156,7 +150,7 @@ func TestNewPool_ReleasesIdleSessionsAfterABurst(t *testing.T) {
 }
 
 func TestReadPoolStats_ReportsCeilingAndSaturationCounters(t *testing.T) {
-	pool, err := pgxpool.New(context.Background(), "postgres://u:p@127.0.0.1:1/db?sslmode=disable&pool_max_conns=11")
+	pool, err := pgxpool.New(t.Context(), "postgres://u:p@127.0.0.1:1/db?sslmode=disable&pool_max_conns=11")
 	if err != nil {
 		t.Fatalf("new pool: %v", err)
 	}
@@ -177,7 +171,7 @@ func TestReadPoolStats_ReportsCeilingAndSaturationCounters(t *testing.T) {
 
 func TestReadPoolStats_CountsAConnectionHeldFromALivePool(t *testing.T) {
 	pool := openPool(t, 3)
-	conn, err := pool.Acquire(context.Background())
+	conn, err := pool.Acquire(t.Context())
 	if err != nil {
 		t.Fatalf("acquire: %v", err)
 	}

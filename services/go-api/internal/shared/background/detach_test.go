@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"testing"
@@ -11,7 +12,7 @@ import (
 )
 
 func TestDetach_OutlivesTheRequestAndKeepsItsCorrelationID(t *testing.T) {
-	request, cancelRequest := context.WithCancel(logging.ContextWithCorrelationID(context.Background(), "corr-detach-1"))
+	request, cancelRequest := context.WithCancel(logging.ContextWithCorrelationID(t.Context(), "corr-detach-1"))
 	detached, cancel := background.Detach(request, time.Minute)
 	defer cancel()
 
@@ -26,12 +27,12 @@ func TestDetach_OutlivesTheRequestAndKeepsItsCorrelationID(t *testing.T) {
 }
 
 func TestDetach_EndsAtItsOwnBudget(t *testing.T) {
-	detached, cancel := background.Detach(context.Background(), 10*time.Millisecond)
+	detached, cancel := background.Detach(t.Context(), 10*time.Millisecond)
 	defer cancel()
 
 	select {
 	case <-detached.Done():
-	case <-time.After(5 * time.Second):
+	case <-timingtest.After(5 * time.Second):
 		t.Fatal("detached ctx did not end at its budget")
 	}
 	if !errors.Is(detached.Err(), context.DeadlineExceeded) {
@@ -40,7 +41,7 @@ func TestDetach_EndsAtItsOwnBudget(t *testing.T) {
 }
 
 func TestDetach_DeadlineIsTheBudgetNotTheRequests(t *testing.T) {
-	request, cancelRequest := context.WithTimeout(context.Background(), time.Millisecond)
+	request, cancelRequest := context.WithTimeout(t.Context(), time.Millisecond)
 	defer cancelRequest()
 	before := clock.Now()
 	detached, cancel := background.Detach(request, time.Hour)
@@ -53,7 +54,7 @@ func TestDetach_DeadlineIsTheBudgetNotTheRequests(t *testing.T) {
 }
 
 func TestDetachCancelable_KeepsTheRequestsValuesButNotItsCancellation(t *testing.T) {
-	request, cancelRequest := context.WithCancel(logging.ContextWithCorrelationID(context.Background(), "corr-detach-2"))
+	request, cancelRequest := context.WithCancel(logging.ContextWithCorrelationID(t.Context(), "corr-detach-2"))
 	detached, cancel := background.DetachCancelable(request)
 	defer cancel()
 
@@ -68,7 +69,7 @@ func TestDetachCancelable_KeepsTheRequestsValuesButNotItsCancellation(t *testing
 }
 
 func TestDetachCancelable_EndsWhenItsOwnCancelIsCalled(t *testing.T) {
-	detached, cancel := background.DetachCancelable(context.Background())
+	detached, cancel := background.DetachCancelable(t.Context())
 
 	cancel()
 
@@ -78,7 +79,7 @@ func TestDetachCancelable_EndsWhenItsOwnCancelIsCalled(t *testing.T) {
 }
 
 func TestDetachCancelable_HasNoDeadline(t *testing.T) {
-	request, cancelRequest := context.WithTimeout(context.Background(), time.Minute)
+	request, cancelRequest := context.WithTimeout(t.Context(), time.Minute)
 	defer cancelRequest()
 	detached, cancel := background.DetachCancelable(request)
 	defer cancel()
@@ -89,7 +90,7 @@ func TestDetachCancelable_HasNoDeadline(t *testing.T) {
 }
 
 func TestWaitWithin_TrueWhenTheWaitEndsFirst(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 
 	if !background.WaitWithin(ctx, func() {}) {
@@ -98,7 +99,7 @@ func TestWaitWithin_TrueWhenTheWaitEndsFirst(t *testing.T) {
 }
 
 func TestWaitWithin_FalseWhenTheDeadlineEndsFirst(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Millisecond)
 	defer cancel()
 	release := make(chan struct{})
 	defer close(release)

@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/config"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/telemetry"
 	"altune/go-api/internal/shared/timingtest"
@@ -24,7 +25,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
@@ -210,7 +210,7 @@ func eventStreamLines(t *testing.T, srv *httptest.Server, token string) <-chan s
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/observe/events/stream", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/observe/events/stream", http.NoBody)
 	if err != nil {
 		t.Fatalf("stream request: %v", err)
 	}
@@ -254,7 +254,7 @@ func postScreenView(t *testing.T, srv *httptest.Server, token, eventID string) {
 	if err != nil {
 		t.Fatalf("post the event: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("POST /v1/discovery/events = %d, want 204", resp.StatusCode)
 	}
@@ -268,11 +268,11 @@ func TestDiscovery_AStoredClientEventReachesTheObserveStreamAndTheTelemetryExpor
 	t.Cleanup(srv.Close)
 	token := signedToken(t, f.key, f.operator)
 	lines := eventStreamLines(t, srv, token)
-	eventID := uuid.NewString()
+	eventID := ids.Real().String()
 
 	postScreenView(t, srv, token, eventID)
 
-	timeout := time.After(10 * time.Second)
+	timeout := timingtest.After(10 * time.Second)
 	for streamed := false; !streamed; {
 		select {
 		case line, open := <-lines:
@@ -324,7 +324,7 @@ func TestLive_RefusesALoopbackUpstreamAndCountsTheCall(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	resp, err := (&http.Client{Transport: transport}).Get(upstream.URL)
+	resp, err := timingtest.GetVia(t, &http.Client{Transport: transport}, upstream.URL)
 	if err == nil {
 		_ = resp.Body.Close()
 		t.Fatal("a loopback upstream was fetched through the live provider transport")

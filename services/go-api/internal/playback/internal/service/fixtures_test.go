@@ -5,14 +5,13 @@ import (
 	"altune/go-api/internal/playback/internal/domain"
 	"altune/go-api/internal/playback/internal/ports"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/ids/idstest"
 	"altune/go-api/internal/shared/logging"
 	"context"
 	"encoding/json"
 	"log/slog"
 	"strings"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
 func captureLogs(t *testing.T) *logging.Capture {
@@ -21,7 +20,7 @@ func captureLogs(t *testing.T) *logging.Capture {
 }
 
 func trk(name string) domain.TrackID {
-	return domain.TrackID(uuid.NewSHA1(uuid.NameSpaceOID, []byte(name)).String())
+	return domain.TrackID(idstest.Named(name).String())
 }
 
 func joinIDs(trackIds []domain.TrackID) string {
@@ -33,7 +32,7 @@ func joinIDs(trackIds []domain.TrackID) string {
 }
 
 func testUser() ids.UserId {
-	return ids.NewUserId(uuid.New())
+	return ids.NewUserId(ids.Real())
 }
 
 type fakeNowPlaying struct {

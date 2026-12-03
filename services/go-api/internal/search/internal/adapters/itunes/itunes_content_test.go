@@ -4,7 +4,6 @@ import (
 	"altune/go-api/internal/search/internal/adapters/itunes"
 	"altune/go-api/internal/search/internal/contracttest"
 	"altune/go-api/internal/search/internal/domain"
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -28,7 +27,7 @@ func TestITunesAdapter_GetArtistTopTracks(t *testing.T) {
 	defer server.Close()
 
 	adapter := itunes.NewITunesAdapter(contracttest.NewClient(server.URL))
-	tracks, err := adapter.GetArtistTopTracks(context.Background(), domain.ProviderITunes, "42")
+	tracks, err := adapter.GetArtistTopTracks(t.Context(), domain.ProviderITunes, "42")
 	if err != nil {
 		t.Fatalf("GetArtistTopTracks: %v", err)
 	}

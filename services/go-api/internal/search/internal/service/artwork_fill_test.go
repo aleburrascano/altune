@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/background"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/music"
 	"context"
@@ -25,7 +26,7 @@ const (
 
 func fillAndSettle(t *testing.T, bg *background.Tracker, f *service.ArtworkFiller, results ...domain.SearchResult) []domain.SearchResult {
 	t.Helper()
-	got := f.Fill(context.Background(), results)
+	got := f.Fill(t.Context(), results)
 	bg.Wait()
 	return got
 }
@@ -57,12 +58,30 @@ func TestArtworkFiller_RefusesEveryMissingCollaborator(t *testing.T) {
 		index      ports.MBIDIndex            = service.NoArtworkMBIDIndex{}
 	)
 	for name, build := range map[string]func() error{
-		"resolver":      func() error { _, err := service.NewArtworkFiller(nil, cache, identities, index, bg); return err },
-		"cache":         func() error { _, err := service.NewArtworkFiller(lookup, nil, identities, index, bg); return err },
-		"identityStore": func() error { _, err := service.NewArtworkFiller(lookup, cache, nil, index, bg); return err },
-		"mbidIndex":     func() error { _, err := service.NewArtworkFiller(lookup, cache, identities, nil, bg); return err },
-		"tracker":       func() error { _, err := service.NewArtworkFiller(lookup, cache, identities, index, nil); return err },
-		"pending store": func() error { _, err := service.NewPendingFiller(nil, bg); return err },
+		"resolver": func() error {
+			_, err := service.NewArtworkFiller(nil, cache, identities, index, bg)
+			return errtest.Surface(err)
+		},
+		"cache": func() error {
+			_, err := service.NewArtworkFiller(lookup, nil, identities, index, bg)
+			return errtest.Surface(err)
+		},
+		"identityStore": func() error {
+			_, err := service.NewArtworkFiller(lookup, cache, nil, index, bg)
+			return errtest.Surface(err)
+		},
+		"mbidIndex": func() error {
+			_, err := service.NewArtworkFiller(lookup, cache, identities, nil, bg)
+			return errtest.Surface(err)
+		},
+		"tracker": func() error {
+			_, err := service.NewArtworkFiller(lookup, cache, identities, index, nil)
+			return errtest.Surface(err)
+		},
+		"pending store": func() error {
+			_, err := service.NewPendingFiller(nil, bg)
+			return errtest.Surface(err)
+		},
 	} {
 		if err := build(); !errors.Is(err, domain.ErrArtworkCollaboratorRequired) {
 			t.Errorf("without %s: err = %v, want ErrCollaboratorRequired", name, err)
@@ -72,7 +91,7 @@ func TestArtworkFiller_RefusesEveryMissingCollaborator(t *testing.T) {
 
 func TestNoFill_ReturnsTheResultsUntouched(t *testing.T) {
 	in := []domain.SearchResult{memory.NewResult(domain.ResultKindTrack, "Humble")}
-	got := service.NoFill{}.Fill(context.Background(), in)
+	got := service.NoFill{}.Fill(t.Context(), in)
 	if len(got) != 1 || got[0].ArtworkPath != "" {
 		t.Fatalf("NoFill = %+v, want the input untouched", got)
 	}
@@ -232,7 +251,7 @@ func TestArtworkFiller_BatchesDurableIdentityLookups(t *testing.T) {
 	bg := memory.NewTracker(t)
 	f := newPendingFiller(t, bg, store)
 
-	got := f.Fill(context.Background(), fiftyArtlessResults())
+	got := f.Fill(t.Context(), fiftyArtlessResults())
 
 	if store.batchCalls != 1 {
 		t.Errorf("batch lookups = %d, want 1 for a %d-result slate", store.batchCalls, slateLimit)
@@ -254,7 +273,7 @@ func TestArtworkFiller_BatchSkipsResultsThatNeedNoDurableLookup(t *testing.T) {
 	results[0].ImageURL = "https://provider/art.jpg"
 	results[1].Xref = map[domain.ProviderKey]string{"spotify": "s1"}
 
-	f.Fill(context.Background(), results)
+	f.Fill(t.Context(), results)
 
 	want := []ports.IdentityRef{{Kind: domain.ResultKindTrack, Provider: domain.ProviderDeezer.Key(), ExternalID: "2"}}
 	if len(store.batchRefs) != 1 || store.batchRefs[0] != want[0] {
@@ -270,7 +289,7 @@ func TestArtworkFiller_FallsBackToPerResultLookupWithoutBatch(t *testing.T) {
 	bg := memory.NewTracker(t)
 	f := newPendingFiller(t, bg, store)
 
-	got := f.Fill(context.Background(), fiftyArtlessResults())
+	got := f.Fill(t.Context(), fiftyArtlessResults())
 
 	if store.singleCalls != slateLimit {
 		t.Errorf("per-result lookups = %d, want %d for a non-batching store", store.singleCalls, slateLimit)

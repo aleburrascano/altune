@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/download/internal/adapters/ffmpegtag"
 	"altune/go-api/internal/download/internal/adapters/id3"
 	"altune/go-api/internal/download/internal/domain"
+	"altune/go-api/internal/shared/childprocess"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -52,7 +53,7 @@ func TestTagger_WritesTagsInACopyPassAndReplacesTheFile(t *testing.T) {
 	binary, argvFile := fakeFfmpeg(t, `printf tagged > "$last"`)
 	path := audioFile(t, "audio.m4a", "original")
 
-	if err := ffmpegtag.NewTagger(binary, &recordingTagger{}).Tag(context.Background(), path, fullTags); err != nil {
+	if err := ffmpegtag.NewTagger(binary, &recordingTagger{}).Tag(t.Context(), path, fullTags); err != nil {
 		t.Fatalf("Tag() = %v", err)
 	}
 
@@ -84,7 +85,7 @@ func TestTagger_LeavesOptionalTagsOutWhenUnknown(t *testing.T) {
 	path := audioFile(t, "audio.m4a", "original")
 
 	tags := domain.TrackTags{Title: "Gorah", Artist: "Nitefreak"}
-	if err := ffmpegtag.NewTagger(binary, &recordingTagger{}).Tag(context.Background(), path, tags); err != nil {
+	if err := ffmpegtag.NewTagger(binary, &recordingTagger{}).Tag(t.Context(), path, tags); err != nil {
 		t.Fatalf("Tag() = %v", err)
 	}
 	raw, _ := os.ReadFile(argvFile)
@@ -99,7 +100,7 @@ func TestTagger_KeepsTheOriginalWhenFfmpegFails(t *testing.T) {
 	binary, _ := fakeFfmpeg(t, `printf partial > "$last"; echo 'moov atom not found' >&2; exit 1`)
 	path := audioFile(t, "audio.m4a", "original")
 
-	err := ffmpegtag.NewTagger(binary, &recordingTagger{}).Tag(context.Background(), path, fullTags)
+	err := ffmpegtag.NewTagger(binary, &recordingTagger{}).Tag(t.Context(), path, fullTags)
 	if err == nil || !strings.Contains(err.Error(), "moov atom not found") {
 		t.Fatalf("Tag() = %v, want ffmpeg's error", err)
 	}
@@ -116,7 +117,7 @@ func TestTagger_HandsNonM4AFilesToTheFallback(t *testing.T) {
 	path := audioFile(t, "audio.mp3", "mp3 bytes")
 	fallback := &recordingTagger{}
 
-	if err := ffmpegtag.NewTagger(binary, fallback).Tag(context.Background(), path, fullTags); err != nil {
+	if err := ffmpegtag.NewTagger(binary, fallback).Tag(t.Context(), path, fullTags); err != nil {
 		t.Fatalf("Tag() = %v", err)
 	}
 	if len(fallback.paths) != 1 || fallback.paths[0] != path {
@@ -131,7 +132,7 @@ func TestTagger_AnUntaggableContainerSurfacesThroughTheFallback(t *testing.T) {
 	binary, argvFile := fakeFfmpeg(t, "exit 1")
 	path := audioFile(t, "audio.opus", "opus bytes")
 
-	err := ffmpegtag.NewTagger(binary, id3.NewTagger()).Tag(context.Background(), path, fullTags)
+	err := ffmpegtag.NewTagger(binary, id3.NewTagger()).Tag(t.Context(), path, fullTags)
 	if !errors.Is(err, id3.ErrUnsupportedContainer) {
 		t.Fatalf("Tag() = %v, want ErrUnsupportedContainer", err)
 	}
@@ -154,33 +155,9 @@ func TestTagger_EmbedsTheISRCWithoutMovingTheStandardTags(t *testing.T) {
 	}
 	dir := t.TempDir()
 	source := filepath.Join(dir, "source.m4a")
-	if out, err := exec.Command(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "-c:a", "aac", source).CombinedOutput(); err != nil {
-		t.Fatalf("make fixture: %v %s", err, out)
-	}
-	probe := func(path string) map[string]string {
-		out, err := exec.Command(ffprobe, "-v", "error", "-show_entries", "format_tags", "-of", "json", path).Output()
-		if err != nil {
-			t.Fatalf("ffprobe %s: %v", path, err)
-		}
-		var parsed struct {
-			Format struct {
-				Tags map[string]string `json:"tags"`
-			} `json:"format"`
-		}
-		if err := json.Unmarshal(out, &parsed); err != nil {
-			t.Fatal(err)
-		}
-		tags := map[string]string{}
-		for k, v := range parsed.Format.Tags {
-			tags[strings.ToLower(k)] = v
-		}
-		return tags
-	}
-	decodes := func(path string) {
-		if out, err := exec.Command(ffmpeg, "-v", "error", "-i", path, "-f", "null", "-").CombinedOutput(); err != nil || len(out) != 0 {
-			t.Fatalf("decode %s: %v %s", path, err, out)
-		}
-	}
+	probeRun(t, ffmpeg, "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "-c:a", "aac", source)
+	probe := func(path string) map[string]string { return probeFormatTags(t, ffprobe, path) }
+	decodes := func(path string) { probeDecodesCleanly(t, ffmpeg, path) }
 
 	withISRC := filepath.Join(dir, "with.m4a")
 	without := filepath.Join(dir, "without.m4a")
@@ -192,11 +169,11 @@ func TestTagger_EmbedsTheISRCWithoutMovingTheStandardTags(t *testing.T) {
 	}
 	tagger := ffmpegtag.NewTagger(ffmpeg, &recordingTagger{})
 	tags := fullTags
-	if err := tagger.Tag(context.Background(), without, tags); err != nil {
+	if err := tagger.Tag(t.Context(), without, tags); err != nil {
 		t.Fatalf("Tag() = %v", err)
 	}
 	tags.ISRC = "USRC17607839"
-	if err := tagger.Tag(context.Background(), withISRC, tags); err != nil {
+	if err := tagger.Tag(t.Context(), withISRC, tags); err != nil {
 		t.Fatalf("Tag() = %v", err)
 	}
 
@@ -233,16 +210,16 @@ func probeTools(t *testing.T) (ffmpeg, ffprobe string) {
 
 func probeRun(t *testing.T, name string, args ...string) []byte {
 	t.Helper()
-	out, err := exec.Command(name, args...).CombinedOutput()
+	stdout, stderr, err := childprocess.Run(t.Context(), name, args...)
 	if err != nil {
-		t.Fatalf("%s %q: %v %s", name, args, err, out)
+		t.Fatalf("%s %q: %v %s%s", name, args, err, stdout, stderr)
 	}
-	return out
+	return []byte(stdout + stderr)
 }
 
 func probeFormatTags(t *testing.T, ffprobe, path string) map[string]string {
 	t.Helper()
-	out, err := exec.Command(ffprobe, "-v", "error", "-show_entries", "format_tags", "-of", "json", path).Output()
+	out, _, err := childprocess.Run(t.Context(), ffprobe, "-v", "error", "-show_entries", "format_tags", "-of", "json", path)
 	if err != nil {
 		t.Fatalf("ffprobe %s: %v", path, err)
 	}
@@ -251,7 +228,7 @@ func probeFormatTags(t *testing.T, ffprobe, path string) map[string]string {
 			Tags map[string]string `json:"tags"`
 		} `json:"format"`
 	}
-	if err := json.Unmarshal(out, &parsed); err != nil {
+	if err := json.Unmarshal([]byte(out), &parsed); err != nil {
 		t.Fatal(err)
 	}
 	tags := map[string]string{}
@@ -268,9 +245,9 @@ func probeAudioMD5(t *testing.T, ffmpeg, path string) string {
 
 func probeDecodesCleanly(t *testing.T, ffmpeg, path string) {
 	t.Helper()
-	out, err := exec.Command(ffmpeg, "-v", "error", "-i", path, "-f", "null", "-").CombinedOutput()
-	if err != nil || len(out) != 0 {
-		t.Fatalf("decode %s: %v %s", path, err, out)
+	stdout, stderr, err := childprocess.Run(t.Context(), ffmpeg, "-v", "error", "-i", path, "-f", "null", "-")
+	if err != nil || len(stdout)+len(stderr) != 0 {
+		t.Fatalf("decode %s: %v %s%s", path, err, stdout, stderr)
 	}
 }
 
@@ -302,7 +279,7 @@ func TestTagger_EmbeddingTheISRCKeepsEveryM4AShapePlayableAndTheAudioIdentical(t
 			tags := fullTags
 			tags.ISRC = "USRC17607839"
 
-			if err := ffmpegtag.NewTagger(ffmpeg, &recordingTagger{}).Tag(context.Background(), path, tags); err != nil {
+			if err := ffmpegtag.NewTagger(ffmpeg, &recordingTagger{}).Tag(t.Context(), path, tags); err != nil {
 				t.Fatalf("Tag() = %v", err)
 			}
 
@@ -326,7 +303,7 @@ func TestTagger_LeavesAFragmentedM4AEitherUntouchedOrPlayable(t *testing.T) {
 	tags := fullTags
 	tags.ISRC = "USRC17607839"
 
-	err := ffmpegtag.NewTagger(ffmpeg, &recordingTagger{}).Tag(context.Background(), path, tags)
+	err := ffmpegtag.NewTagger(ffmpeg, &recordingTagger{}).Tag(t.Context(), path, tags)
 
 	t.Logf("Tag() on a fragmented m4a = %v", err)
 	if err != nil {
@@ -353,7 +330,7 @@ func TestTagger_RetaggingAFileHoldsOneISRCAtomWithTheLatestValue(t *testing.T) {
 
 	for _, isrc := range []string{"USRC17607839", "USRC17607839", "GBAYE0601498"} {
 		tags.ISRC = isrc
-		if err := tagger.Tag(context.Background(), path, tags); err != nil {
+		if err := tagger.Tag(t.Context(), path, tags); err != nil {
 			t.Fatalf("Tag(%s) = %v", isrc, err)
 		}
 	}
@@ -386,7 +363,7 @@ func TestTagger_WithoutAnISRCWritesTheSameBytesAsATagPassWithoutOne(t *testing.T
 		if err := os.WriteFile(path, raw, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := tagger.Tag(context.Background(), path, fullTags); err != nil {
+		if err := tagger.Tag(t.Context(), path, fullTags); err != nil {
 			t.Fatalf("Tag() = %v", err)
 		}
 		out, _ := os.ReadFile(path)

@@ -6,7 +6,7 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
-	"context"
+	"altune/go-api/internal/shared/timingtest"
 	"encoding/json"
 	"testing"
 )
@@ -26,7 +26,7 @@ func TestUpgradeState_KeepsTheUpgradeStateRepoContract(t *testing.T) {
 }
 
 func TestUpgradeState_SettleKeepsTheRejectedKeysAndResetsEvidenceOnlyWhenAsked(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	state := memory.NewUpgradeState(clock.Now)
 	id := ids.NewTrackId()
 
@@ -51,16 +51,13 @@ func TestUpgradeState_ACorruptTryCountPanicsInsteadOfCountingZero(t *testing.T) 
 	id := ids.NewTrackId()
 	state.Seed(id, domain.UpgradeStateSnapshot{Evidence: json.RawMessage(`{"upgrade_tries":"many"}`)})
 
-	defer func() {
-		if recover() == nil {
-			t.Error("NoteAttempt on a corrupt try count returned instead of failing loudly")
-		}
-	}()
-	_, _ = state.NoteAttempt(context.Background(), id, domain.UpgradeAttempt{CountsAsTry: true})
+	timingtest.ExpectPanic(t, "NoteAttempt on a corrupt try count returned instead of failing loudly", func() {
+		_, _ = state.NoteAttempt(t.Context(), id, domain.UpgradeAttempt{CountsAsTry: true})
+	})
 }
 
 func TestUpgradeState_AnUnknownTrackHasNoState(t *testing.T) {
-	got, err := memory.NewUpgradeState(clock.Now).State(context.Background(), ids.NewTrackId())
+	got, err := memory.NewUpgradeState(clock.Now).State(t.Context(), ids.NewTrackId())
 
 	if err != nil || len(got.RejectedSourceKeys) != 0 || got.Evidence != nil {
 		t.Errorf("State = %+v, %v, want empty", got, err)

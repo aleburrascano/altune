@@ -1,10 +1,10 @@
 package contracttest_test
 
 import (
+	"altune/go-api/internal/shared/childprocess"
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,11 +12,11 @@ import (
 
 func tokenUserDirs(t *testing.T) []string {
 	t.Helper()
-	out, err := exec.Command("go", "list", "-f", "{{.Dir}}", "altune/go-api/internal/overseer/internal/service", "altune/go-api/internal/overseer/internal/adapters/env").Output()
+	out, _, err := childprocess.Run(t.Context(), "go", "list", "-f", "{{.Dir}}", "altune/go-api/internal/overseer/internal/service", "altune/go-api/internal/overseer/internal/adapters/env")
 	if err != nil {
 		t.Fatalf("go list service and env: %v", err)
 	}
-	dirs := strings.Fields(string(out))
+	dirs := strings.Fields(out)
 	if len(dirs) == 0 {
 		t.Fatal("go list returned no service or env packages")
 	}
@@ -53,8 +53,7 @@ func TestBucketsDoNotConstructStaticTokenSource(t *testing.T) {
 				if !ok || pkg.Name != "domain" {
 					return true
 				}
-				switch sel.Sel.Name {
-				case "StaticTokenSource":
+				if sel.Sel.Name == "StaticTokenSource" {
 					usesStatic = append(usesStatic, fset.Position(sel.Pos()).String())
 				}
 				return true

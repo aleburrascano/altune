@@ -76,7 +76,7 @@ func TestPostgresBucket_HealthyReadingIsLiveAndOK(t *testing.T) {
 	reader.set(postgresHealthyReading(), nil)
 	b := postgresBucketOver(reader)
 
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 
@@ -99,7 +99,7 @@ func TestPostgresBucket_AMonitorThatIsOffIsLiveAndOKAndRecordsNothing(t *testing
 	log := &pointLog{}
 	b.UseSeries(log)
 
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 
@@ -144,7 +144,7 @@ func TestPostgresBucket_BreachesGradeTheSnapshot(t *testing.T) {
 			reader.set(reading, nil)
 			b := postgresBucketOver(reader)
 
-			if _, err := b.Collect(context.Background()); err != nil {
+			if _, err := b.Collect(t.Context()); err != nil {
 				t.Fatalf("Collect: %v", err)
 			}
 
@@ -160,7 +160,7 @@ func TestPostgresBucket_ASourceThatNeverAnsweredIsSourceDown(t *testing.T) {
 	reader.set(domain.PostgresHealth{}, &domain.SourceDownError{Op: "GET /observe/postgres", Err: errors.New("dial refused")})
 	b := postgresBucketOver(reader)
 
-	if _, err := b.Collect(context.Background()); err == nil {
+	if _, err := b.Collect(t.Context()); err == nil {
 		t.Fatal("Collect succeeded against an unreachable source")
 	}
 
@@ -174,12 +174,12 @@ func TestPostgresBucket_ALostSourceKeepsTheLastReadingAndRecovers(t *testing.T) 
 	reader := &fakePostgresReader{}
 	reader.set(postgresHealthyReading(), nil)
 	b := postgresBucketOver(reader)
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 
 	reader.set(domain.PostgresHealth{}, &domain.APIError{Op: "GET /observe/postgres", StatusCode: 500})
-	if _, err := b.Collect(context.Background()); err == nil {
+	if _, err := b.Collect(t.Context()); err == nil {
 		t.Fatal("Collect succeeded against a failing source")
 	}
 	lost := b.Snapshot()
@@ -191,7 +191,7 @@ func TestPostgresBucket_ALostSourceKeepsTheLastReadingAndRecovers(t *testing.T) 
 	}
 
 	reader.set(postgresHealthyReading(), nil)
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect after recovery: %v", err)
 	}
 	if data := postgresSnapData(t, b.Snapshot()); data.Stale {
@@ -202,7 +202,7 @@ func TestPostgresBucket_ALostSourceKeepsTheLastReadingAndRecovers(t *testing.T) 
 func TestPostgresBucket_UnconfiguredIsSourceDown(t *testing.T) {
 	b := service.NewPostgresBucket(service.PostgresDeps{Now: clock.Now})
 
-	_, err := b.Collect(context.Background())
+	_, err := b.Collect(t.Context())
 
 	if !domain.IsSourceDown(err) {
 		t.Errorf("err = %v, want a source-down error", err)
@@ -219,7 +219,7 @@ func TestPostgresCollectRecordsTheWALSizeUnderItsKeySeries(t *testing.T) {
 	log := &pointLog{}
 	b.UseSeries(log)
 
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 

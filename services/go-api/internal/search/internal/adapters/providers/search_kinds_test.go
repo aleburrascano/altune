@@ -17,7 +17,7 @@ func TestSearchAcrossKinds_DoesNotLogQueryText(t *testing.T) {
 	buf := contracttest.CaptureDefaultLog(t)
 	all := providers.AllSearchKinds()
 
-	_, _ = providers.SearchAcrossKinds(context.Background(), "deezer", contracttest.SensitiveQuery, all, all,
+	_, _ = providers.SearchAcrossKinds(t.Context(), "deezer", contracttest.SensitiveQuery, all, all,
 		func(_ context.Context, _ domain.ResultKind) ([]domain.SearchResult, error) {
 			return nil, fmt.Errorf("get \"https://api.example/search?q=%s\": timeout", url.QueryEscape(contracttest.SensitiveQuery))
 		})
@@ -32,7 +32,7 @@ func TestSearchAcrossKinds_DoesNotLogQueryText(t *testing.T) {
 func TestSearchAcrossKinds_OneFailedKindKeepsTheRestAndSaysWhichFailed(t *testing.T) {
 	all := providers.AllSearchKinds()
 
-	got, err := providers.SearchAcrossKinds(context.Background(), "deezer", "humble", all, all,
+	got, err := providers.SearchAcrossKinds(t.Context(), "deezer", "humble", all, all,
 		func(_ context.Context, kind domain.ResultKind) ([]domain.SearchResult, error) {
 			if kind == domain.ResultKindAlbum {
 				return nil, context.DeadlineExceeded
@@ -58,7 +58,7 @@ func TestSearchAcrossKinds_OneFailedKindKeepsTheRestAndSaysWhichFailed(t *testin
 func TestSearchAcrossKinds_AllKindsFailedIsAPlainError(t *testing.T) {
 	all := providers.AllSearchKinds()
 
-	_, err := providers.SearchAcrossKinds(context.Background(), "deezer", "humble", all, all,
+	_, err := providers.SearchAcrossKinds(t.Context(), "deezer", "humble", all, all,
 		func(context.Context, domain.ResultKind) ([]domain.SearchResult, error) {
 			return nil, errors.New("down")
 		})

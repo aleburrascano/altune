@@ -32,7 +32,6 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -171,7 +170,7 @@ func leading() *fakeElection {
 
 func lead(t *testing.T, r *app.JobRunner, e app.JobElection) {
 	t.Helper()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(func() {
 		cancel()
 		r.Wait()
@@ -300,7 +299,7 @@ func TestEveryInstance_RunsWithoutLeadershipAndHonoursItsKillSwitch(t *testing.T
 	synctest.Test(t, func(t *testing.T) {
 		r := app.JobRunner{Now: clock.Now, NewTicker: clock.NewTicker}
 		lead(t, &r, &fakeElection{})
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		t.Cleanup(cancel)
 
 		var runs atomic.Int32
@@ -345,7 +344,7 @@ func assertWaitReturns(t *testing.T, waited <-chan struct{}) {
 	t.Helper()
 	select {
 	case <-waited:
-	case <-time.After(5 * time.Second):
+	case <-timingtest.After(5 * time.Second):
 		t.Fatal("Wait did not return once everything had finished")
 	}
 }
@@ -353,7 +352,7 @@ func assertWaitReturns(t *testing.T, waited <-chan struct{}) {
 func TestWait_BlocksWhileAJobRunIsInFlight(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r := app.JobRunner{Now: clock.Now, NewTicker: clock.NewTicker}
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		started := make(chan struct{})
 		release := make(chan struct{})
 		var once sync.Once
@@ -450,7 +449,7 @@ func TestWhenLeader_APanickingStartDoesNotStopTheNext(t *testing.T) {
 
 	select {
 	case <-survived:
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("a panic in one leader job prevented the next job from starting")
 	}
 	if got := logged.String(); !strings.Contains(got, "panicky") {
@@ -475,7 +474,7 @@ func TestLead_StartsTheElectionAndKeepsIt(t *testing.T) {
 func TestLeaderContext_WithoutAnElectionEveryPassLeads(t *testing.T) {
 	r := app.JobRunner{Now: clock.Now, NewTicker: clock.NewTicker}
 
-	ctx, release, ok := r.LeaderContext(context.Background())
+	ctx, release, ok := r.LeaderContext(t.Context())
 
 	if !ok || ctx == nil {
 		t.Fatal("a runner with no election refused the pass")
@@ -661,15 +660,15 @@ func TestTicker_LosingTheTermCutsOffAnEvalMidRun(t *testing.T) {
 		if !errors.Is(err, leadertest.ErrLeadershipLost) {
 			t.Fatalf("in-flight eval ended with %v, want it canceled with ErrLeadershipLost", err)
 		}
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("in-flight eval was still running 2s after the term ended, want it canceled")
 	}
 }
 
 func TestSwitch_TheStreamRecoveryKillSwitchSuppressesReschedule(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	r := app.JobRunner{Now: clock.Now, NewTicker: clock.NewTicker}
-	user := ids.NewUserId(uuid.New())
+	user := ids.NewUserId(ids.Real())
 	repo := librarytest.NewTrackRepo()
 	store := librarytest.NewAudioStore()
 	store.ErrOnStream = errors.New("not found")
@@ -741,10 +740,10 @@ func TestNewElection_WinsTheBackgroundLockAndAnnouncesATwentyFiveSecondSettle(t 
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(func() {
 		cancel()
-		election.Shutdown(context.Background())
+		election.Shutdown(timingtest.CleanupContext(t))
 		r.Wait()
 	})
 	r.Lead(ctx, election)
@@ -761,7 +760,7 @@ func TestNewElection_WinsTheBackgroundLockAndAnnouncesATwentyFiveSecondSettle(t 
 		if want := (25 * time.Second).String(); settle != want {
 			t.Fatalf("leader.lock_won settle = %q, want %q", settle, want)
 		}
-	case <-time.After(10 * time.Second):
+	case <-timingtest.After(10 * time.Second):
 		t.Fatal("the background election never won its lock")
 	}
 }
@@ -797,13 +796,11 @@ func TestLeaderCounters_AnElectionThatKeepsNoCountersReportsZero(t *testing.T) {
 	}
 }
 
-func registrationPanic(register func()) (msg string) {
-	defer func() {
-		if r := recover(); r != nil {
-			msg = fmt.Sprint(r)
-		}
-	}()
-	register()
+func registrationPanic(register func()) string {
+	var panicked *background.PanicError
+	if errors.As(background.Try("registration", register), &panicked) {
+		return fmt.Sprint(panicked.Value)
+	}
 	return ""
 }
 
@@ -826,7 +823,7 @@ func TestRunner_RefusesToRegisterAJobWithoutATicker(t *testing.T) {
 		r.Ticker("rollup", time.Hour, func(context.Context) error { return nil })
 	})
 	everyMsg := registrationPanic(func() {
-		r.EveryInstance(context.Background(), app.JobBehavioralRankingRefresh, time.Hour, func(context.Context) error { return nil })
+		r.EveryInstance(t.Context(), app.JobBehavioralRankingRefresh, time.Hour, func(context.Context) error { return nil })
 	})
 
 	noClock := app.JobRunner{NewTicker: clock.NewTicker}
@@ -846,7 +843,7 @@ func TestEveryInstance_RefusesEveryLeaderOnlyJob(t *testing.T) {
 	for _, name := range leaderOnly {
 		t.Run(string(name), func(t *testing.T) {
 			r := app.JobRunner{Now: clock.Now, NewTicker: clock.NewTicker}
-			ctx, cancel := context.WithCancel(context.Background())
+			ctx, cancel := context.WithCancel(t.Context())
 			defer func() {
 				cancel()
 				r.Wait()
@@ -877,7 +874,7 @@ func TestStartTicker_LogsThatTheJobStartedWithItsAttributes(t *testing.T) {
 			logs := captureLogs(t)
 			r := app.JobRunner{Now: clock.Now, NewTicker: clock.NewTicker}
 
-			r.StartTicker(context.Background(), tc.name, time.Hour, func(context.Context) error { return nil }, tc.attrs...)
+			r.StartTicker(t.Context(), tc.name, time.Hour, func(context.Context) error { return nil }, tc.attrs...)
 
 			if !strings.Contains(logs.String(), tc.want) {
 				t.Errorf("want %q in\n%s", tc.want, logs.String())
@@ -891,7 +888,7 @@ func TestWarnOnFailure_LogsTheFailureAndReturnsIt(t *testing.T) {
 	logs := captureLogs(t)
 	boom := errors.New("boom")
 
-	err := app.WarnOnJobFailure(app.JobSpellingHintsRefresh, func(context.Context) error { return boom })(context.Background())
+	err := app.WarnOnJobFailure(app.JobSpellingHintsRefresh, func(context.Context) error { return boom })(t.Context())
 
 	if !errors.Is(err, boom) {
 		t.Errorf("err = %v, want the run's failure so the runner counts it", err)
@@ -904,7 +901,7 @@ func TestWarnOnFailure_LogsTheFailureAndReturnsIt(t *testing.T) {
 func TestWarnOnFailure_ASuccessLogsNothing(t *testing.T) {
 	logs := captureLogs(t)
 
-	err := app.WarnOnJobFailure(app.JobSpellingHintsRefresh, func(context.Context) error { return nil })(context.Background())
+	err := app.WarnOnJobFailure(app.JobSpellingHintsRefresh, func(context.Context) error { return nil })(t.Context())
 
 	if err != nil || logs.Len() != 0 {
 		t.Errorf("err = %v, logs = %q, want nil and nothing logged", err, logs.String())
@@ -936,7 +933,7 @@ func assembleOn(t *testing.T, cfg *config.Config, pool *pgxpool.Pool, transport 
 	}
 	t.Cleanup(func() {
 		cancel()
-		assembly.Shutdown(context.Background())
+		assembly.Shutdown(timingtest.CleanupContext(t))
 	})
 	return assembledRun{assembly: assembly, logs: logs}
 }
@@ -959,18 +956,18 @@ func TestBackgroundJobs_TheAssemblyStartsTheHousekeepingJobsWithTheirOldLogLines
 func emptyDatabasePool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	admin := dbtest.Pool(t)
-	name := pgx.Identifier{"app_test_" + strings.ReplaceAll(uuid.NewString(), "-", "")}.Sanitize()
+	name := pgx.Identifier{"app_test_" + strings.ReplaceAll(ids.Real().String(), "-", "")}.Sanitize()
 	if _, err := admin.Exec(t.Context(), "CREATE DATABASE "+name); err != nil {
 		t.Fatalf("create an empty database: %v", err)
 	}
 	t.Cleanup(func() {
-		if _, err := admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)"); err != nil {
+		if _, err := admin.Exec(timingtest.CleanupContext(t), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)"); err != nil {
 			t.Errorf("drop the empty database: %v", err)
 		}
 	})
 	poolCfg := admin.Config().Copy()
 	poolCfg.ConnConfig.Database = strings.Trim(name, `"`)
-	pool, err := pgxpool.NewWithConfig(context.Background(), poolCfg)
+	pool, err := pgxpool.NewWithConfig(t.Context(), poolCfg)
 	if err != nil {
 		t.Fatalf("connect to the empty database: %v", err)
 	}

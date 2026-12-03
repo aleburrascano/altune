@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"reflect"
@@ -77,7 +78,7 @@ func TestStampOwnership_StampsOwnedTracksOnly(t *testing.T) {
 	album, albumExtras := ownable("album", "Song", "Artist", domain.Extras{})
 	other, otherExtras := ownable("track", "Other", "Artist", domain.Extras{})
 
-	svc.StampOwnership(context.Background(), ids.UserId{}, []service.OwnableItem{track, album, other})
+	svc.StampOwnership(t.Context(), ids.UserId{}, []service.OwnableItem{track, album, other})
 
 	if got := trackExtras.OwnedTrackID; got != "0b1f4c0e-6f3a-4a52-9a53-5f0c7a1d0002" {
 		t.Errorf("track owned_track_id = %v, want the owned track id", got)
@@ -99,7 +100,7 @@ func TestStampOwnership_VersionedLibraryTrackDoesNotOwnTheStudioSong(t *testing.
 	studio, studioExtras := ownable("track", "Song", "X", domain.Extras{})
 	live, liveExtras := ownable("track", "Song (Live)", "X", domain.Extras{})
 
-	svc.StampOwnership(context.Background(), ids.UserId{}, []service.OwnableItem{studio, live})
+	svc.StampOwnership(t.Context(), ids.UserId{}, []service.OwnableItem{studio, live})
 
 	if !reflect.ValueOf(*studioExtras).IsZero() {
 		t.Errorf("studio extras = %v, want unstamped", *studioExtras)
@@ -123,7 +124,7 @@ func TestStampOwnership_MatchesByISRCAndRefusesAConflictingISRC(t *testing.T) {
 	unlabelled, unlabelledExtras := ownable("track", "Respelled Song", "X", domain.Extras{})
 	unlabelled.ISRC = "FRZZZ0000009"
 
-	svc.StampOwnership(context.Background(), ids.UserId{}, []service.OwnableItem{sameRecording, otherRecording, unlabelled})
+	svc.StampOwnership(t.Context(), ids.UserId{}, []service.OwnableItem{sameRecording, otherRecording, unlabelled})
 
 	if got := sameExtras.OwnedTrackID; got != "by-isrc" {
 		t.Errorf("same recording owned_track_id = %v, want by-isrc", got)
@@ -140,7 +141,7 @@ func TestStampOwnership_LookupFailureLeavesItemsUntouched(t *testing.T) {
 	bg := memory.NewTracker(t)
 	failing := memory.NewOwnership(t, bg, stubOwnershipReader{err: errors.New("db down")}, service.AbsentTrackNumberFiller{})
 	item, extras := ownable("track", "Song", "Artist", domain.Extras{})
-	failing.StampOwnership(context.Background(), ids.UserId{}, []service.OwnableItem{item})
+	failing.StampOwnership(t.Context(), ids.UserId{}, []service.OwnableItem{item})
 	if !reflect.ValueOf(*extras).IsZero() {
 		t.Errorf("extras = %v, want untouched after a lookup failure", *extras)
 	}
@@ -152,11 +153,11 @@ func TestEnrichAlbumTracks_PanickingFillerIsContained(t *testing.T) {
 	svc := memory.NewOwnership(t, bg, fillableReader(), filler)
 	item := fillableItem()
 
-	done := svc.EnrichAlbumTracks(context.Background(), ids.UserId{}, []service.OwnableItem{item})
+	done := svc.EnrichAlbumTracks(t.Context(), ids.UserId{}, []service.OwnableItem{item})
 
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("track number fill never completed")
 	}
 	select {
@@ -173,7 +174,7 @@ func TestEnrichAlbumTracks_StalledFillIsAbandonedAtItsTenSecondDeadline(t *testi
 		svc := memory.NewOwnership(t, bg, fillableReader(), filler)
 		start := clock.Now()
 
-		<-svc.EnrichAlbumTracks(context.Background(), ids.UserId{}, []service.OwnableItem{fillableItem()})
+		<-svc.EnrichAlbumTracks(t.Context(), ids.UserId{}, []service.OwnableItem{fillableItem()})
 
 		if elapsed := clock.Now().Sub(start); elapsed != 10*time.Second {
 			t.Errorf("stalled fill returned after %v, want it abandoned at its 10s deadline", elapsed)
@@ -187,7 +188,7 @@ func TestEnrichAlbumTracks_TheSharedTrackerWaitsUntilTheFillFinishes(t *testing.
 		filler := stallingFiller()
 		svc := memory.NewOwnership(t, bg, fillableReader(), filler)
 		item := fillableItem()
-		svc.EnrichAlbumTracks(context.Background(), ids.UserId{}, []service.OwnableItem{item})
+		svc.EnrichAlbumTracks(t.Context(), ids.UserId{}, []service.OwnableItem{item})
 		<-filler.entered
 
 		drained := make(chan struct{})
@@ -211,15 +212,15 @@ func TestEnrichAlbumTracks_TheSharedTrackerWaitsUntilTheFillFinishes(t *testing.
 
 func TestEnrichAlbumTracks_AFillTheTrackerRefusesCompletesWithoutWriting(t *testing.T) {
 	bg := memory.NewTracker(t)
-	if !bg.Drain(context.Background()) {
+	if !bg.Drain(t.Context()) {
 		t.Fatal("an idle tracker did not drain")
 	}
 	filler := panickingTrackNumberFiller{called: make(chan struct{})}
 	svc := memory.NewOwnership(t, bg, fillableReader(), filler)
 
 	select {
-	case <-svc.EnrichAlbumTracks(context.Background(), ids.UserId{}, []service.OwnableItem{fillableItem()}):
-	case <-time.After(2 * time.Second):
+	case <-svc.EnrichAlbumTracks(t.Context(), ids.UserId{}, []service.OwnableItem{fillableItem()}):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("a refused fill left its done channel open")
 	}
 	select {
@@ -237,7 +238,7 @@ func TestEnrichAlbumTracks_NothingToFillCompletesImmediately(t *testing.T) {
 	item.TrackPosition = domain.TrackPosition{Disc: 1, Track: 3}
 
 	select {
-	case <-svc.EnrichAlbumTracks(context.Background(), ids.UserId{}, []service.OwnableItem{item}):
+	case <-svc.EnrichAlbumTracks(t.Context(), ids.UserId{}, []service.OwnableItem{item}):
 	default:
 		t.Fatal("expected completion handle to be closed when nothing is pending")
 	}
@@ -263,8 +264,8 @@ func enrichAndCollectWrites(t *testing.T, owned ports.OwnedTrack, items ...servi
 		domain.OwnershipKey(owned.Title, owned.Artist): owned,
 	}}, filler)
 	select {
-	case <-svc.EnrichAlbumTracks(context.Background(), ids.UserId{}, items):
-	case <-time.After(2 * time.Second):
+	case <-svc.EnrichAlbumTracks(t.Context(), ids.UserId{}, items):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("track number fill never completed")
 	}
 	close(filler.writes)

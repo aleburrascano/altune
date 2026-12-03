@@ -44,7 +44,7 @@ func mbResultWithFeatured(feats ...domain.FeaturedArtist) domain.SearchResult {
 
 func resolveFeatured(t *testing.T, mb, dz []domain.FeaturedArtist) []domain.FeaturedArtist {
 	t.Helper()
-	got, err := memory.NewFeaturedResolver(t, fakeMBFeat{results: []domain.SearchResult{mbResultWithFeatured(mb...)}}, fakeDeezerFeat{id: "42", feats: dz}).Resolve(context.Background(), "Artist", "Song")
+	got, err := memory.NewFeaturedResolver(t, fakeMBFeat{results: []domain.SearchResult{mbResultWithFeatured(mb...)}}, fakeDeezerFeat{id: "42", feats: dz}).Resolve(t.Context(), "Artist", "Song")
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -52,7 +52,7 @@ func resolveFeatured(t *testing.T, mb, dz []domain.FeaturedArtist) []domain.Feat
 }
 
 func TestFeaturedArtistResolver_Resolve(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 
 	t.Run("merges mb + deezer, mb-primary", func(t *testing.T) {
 		mb := fakeMBFeat{results: []domain.SearchResult{mbResultWithFeatured(
@@ -159,7 +159,7 @@ func TestNewFeaturedArtistResolver_RefusesAMissingSource(t *testing.T) {
 }
 
 func TestFeaturedArtistResolver_ASwitchedOffSourceIsNotAnAttempt(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
 

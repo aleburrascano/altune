@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/download/internal/service"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
 	"errors"
@@ -32,7 +33,7 @@ func fakeChecks(results map[string]error, names ...string) ([]service.Check, *[]
 func TestRun_NilWhenEverySourceExtracts(t *testing.T) {
 	checks, probed := fakeChecks(nil, "youtube", "ytmusic", "soundcloud", "ytmsearch")
 
-	if err := service.RunChecks(context.Background(), clock.Now, checks); err != nil {
+	if err := service.RunChecks(t.Context(), clock.Now, checks); err != nil {
 		t.Fatalf("RunChecks() = %v, want nil when every source is healthy", err)
 	}
 
@@ -48,7 +49,7 @@ func TestRun_NamesEveryDarkSource(t *testing.T) {
 		"ytmsearch":  errors.New("search: HTTP 400"),
 	}, "youtube", "ytmusic", "soundcloud", "ytmsearch")
 
-	err := service.RunChecks(context.Background(), clock.Now, checks)
+	err := service.RunChecks(t.Context(), clock.Now, checks)
 
 	want := `sources dark: youtube ("Sign in to confirm you're not a bot"), soundcloud ("preview only"), ytmsearch ("search: HTTP 400")`
 	if err == nil || err.Error() != want {
@@ -63,7 +64,7 @@ func TestRun_LogsEachProbeWithItsOutcome(t *testing.T) {
 	logs := captureLogs(t)
 	checks, _ := fakeChecks(map[string]error{"youtube": errors.New("boom")}, "youtube", "ytmusic")
 
-	_ = service.RunChecks(context.Background(), clock.Now, checks)
+	_ = service.RunChecks(t.Context(), clock.Now, checks)
 
 	var lines []map[string]any
 	for _, raw := range strings.Split(strings.TrimSpace(logs.String()), "\n") {
@@ -94,11 +95,7 @@ func TestRun_LogsEachProbeWithItsOutcome(t *testing.T) {
 }
 
 func TestRun_RefusesAMissingClock(t *testing.T) {
-	defer func() {
-		if msg, _ := recover().(string); !strings.Contains(msg, "RunChecks") {
-			t.Errorf("panic = %q, want a refusal naming RunChecks", msg)
-		}
-	}()
-
-	_ = service.RunChecks(context.Background(), nil, nil)
+	timingtest.ExpectPanicContaining(t, "RunChecks", func() {
+		_ = service.RunChecks(t.Context(), nil, nil)
+	})
 }

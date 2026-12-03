@@ -7,19 +7,18 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
-	"context"
+	"altune/go-api/internal/shared/timingtest"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func contractUser(t *testing.T, pool *pgxpool.Pool, tables ...string) ids.UserId {
 	t.Helper()
-	user := ids.NewUserId(uuid.New())
+	user := ids.NewUserId(ids.Real())
 	t.Cleanup(func() {
 		for _, table := range tables {
-			_, _ = pool.Exec(context.WithoutCancel(t.Context()), `DELETE FROM `+table+` WHERE user_id = $1`, user.UUID())
+			_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM `+table+` WHERE user_id = $1`, user.UUID())
 		}
 	})
 	return user
@@ -88,7 +87,7 @@ func (i identityUnderContract) SeedIdentity(t *testing.T, kind domain.ResultKind
 	seedIdentity(t, i.pool, kind, mbid, xref)
 	t.Cleanup(func() {
 		for provider, externalID := range xref {
-			_, _ = i.pool.Exec(context.WithoutCancel(t.Context()),
+			_, _ = i.pool.Exec(timingtest.CleanupContext(t),
 				`DELETE FROM entity_identity WHERE provider = $1 AND external_id = $2`, provider, externalID)
 		}
 	})

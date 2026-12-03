@@ -3,7 +3,6 @@ package background_test
 import (
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/logging"
-	"context"
 	"errors"
 	"log/slog"
 	"strings"
@@ -12,7 +11,7 @@ import (
 
 func TestTry_PanicBecomesAPanicErrorAndOneErrorLogWithTheRequestID(t *testing.T) {
 	ring := captureDetachedLogs(t)
-	ctx := logging.ContextWithCorrelationID(context.Background(), "corr-try-7")
+	ctx := logging.ContextWithCorrelationID(t.Context(), "corr-try-7")
 
 	err := background.SafeRun(ctx, "test.try_panic", func() { panic("adapter exploded") })
 
@@ -45,7 +44,7 @@ func TestTry_ReturnsNilAndLogsNothingWhenFnReturns(t *testing.T) {
 	ring := captureDetachedLogs(t)
 	ran := false
 
-	if err := background.SafeRun(context.Background(), "test.try_panic", func() { ran = true }); err != nil {
+	if err := background.SafeRun(t.Context(), "test.try_panic", func() { ran = true }); err != nil {
 		t.Fatalf("Try() = %v, want nil", err)
 	}
 	if !ran {
@@ -59,7 +58,7 @@ func TestTry_ReturnsNilAndLogsNothingWhenFnReturns(t *testing.T) {
 func TestTry_LogsTheCallersAttributes(t *testing.T) {
 	ring := captureDetachedLogs(t)
 
-	_ = background.SafeRun(context.Background(), "test.try_attrs", func() { panic("boom") }, "provider", "deezer")
+	_ = background.SafeRun(t.Context(), "test.try_attrs", func() { panic("boom") }, "provider", "deezer")
 
 	if got := onlyRecord(t, ring, "test.try_attrs").Attrs["provider"]; got != "deezer" {
 		t.Errorf("provider = %q, want deezer", got)
@@ -69,7 +68,7 @@ func TestTry_LogsTheCallersAttributes(t *testing.T) {
 func TestTry_RedactsSecretsInThePanicValue(t *testing.T) {
 	ring := captureDetachedLogs(t)
 
-	err := background.SafeRun(context.Background(), "test.try_redact", func() {
+	err := background.SafeRun(t.Context(), "test.try_redact", func() {
 		panic("GET https://api.example.test/v1?token=s3cr3t-value failed")
 	})
 

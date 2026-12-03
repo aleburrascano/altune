@@ -1,1 +1,1 @@
-Infrastructure (test helper): `timingtest` owns how a test deals with real time and real sockets: waiting for something that happens on its own schedule, and seeing a write deadline fire on a slow client.
+Infrastructure (test helper): `timingtest` owns how a test deals with real time and real sockets: waiting for something that happens on its own schedule, seeing a write deadline fire on a slow client, and the bounded context a cleanup runs under once the test's own context is done.

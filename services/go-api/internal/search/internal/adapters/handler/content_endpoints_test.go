@@ -32,24 +32,17 @@ func seedTracks(n int) []domain.SearchResult {
 	return out
 }
 
-func TestHandleAlbumTracks_LimitClamping(t *testing.T) {
-	cases := []struct {
-		name      string
-		query     string
-		wantItems int
-	}{
-		{"explicit limit truncates", "?limit=2", 2},
-		{"absent limit serves the whole album", "", 3},
-		{"non-positive limit falls back to default", "?limit=-5", 3},
-	}
+type limitCase struct {
+	name      string
+	query     string
+	wantItems int
+}
+
+func runLimitClamping(t *testing.T, cases []limitCase, path string, router func(t *testing.T) chi.Router) {
+	t.Helper()
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			albumProviders := map[domain.ProviderName]ports.AlbumContentProvider{
-				domain.ProviderDeezer: &memory.AlbumContentProvider{Results: seedTracks(3)},
-			}
-			router := buildDiscoveryRouter(t, nil, &fakeSearchHistoryRepo{}, albumProviders, nil)
-
-			rec := discServe(t, router, http.MethodGet, "/discovery/albums/deezer/1/tracks"+c.query, nil)
+			rec := discServe(t, router(t), http.MethodGet, path+c.query, nil)
 			discAssertStatus(t, rec, http.StatusOK)
 
 			var resp handler.ContentFetchResponseDTO
@@ -61,33 +54,30 @@ func TestHandleAlbumTracks_LimitClamping(t *testing.T) {
 	}
 }
 
+func TestHandleAlbumTracks_LimitClamping(t *testing.T) {
+	runLimitClamping(t, []limitCase{
+		{"explicit limit truncates", "?limit=2", 2},
+		{"absent limit serves the whole album", "", 3},
+		{"non-positive limit falls back to default", "?limit=-5", 3},
+	}, "/discovery/albums/deezer/1/tracks", func(t *testing.T) chi.Router {
+		albumProviders := map[domain.ProviderName]ports.AlbumContentProvider{
+			domain.ProviderDeezer: &memory.AlbumContentProvider{Results: seedTracks(3)},
+		}
+		return buildDiscoveryRouter(t, nil, &fakeSearchHistoryRepo{}, albumProviders, nil)
+	})
+}
+
 func TestHandleArtistTopTracks_LimitClamping(t *testing.T) {
-	cases := []struct {
-		name      string
-		query     string
-		wantItems int
-	}{
+	runLimitClamping(t, []limitCase{
 		{"absent limit uses default 5", "", 5},
 		{"explicit limit truncates", "?limit=3", 3},
 		{"limit at cap 50 keeps all 7", "?limit=50", 7},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			artistProviders := map[domain.ProviderName]ports.ArtistContentProvider{
-				domain.ProviderDeezer: &memory.ArtistContentProvider{TopTracks: seedTracks(7)},
-			}
-			router := buildDiscoveryRouter(t, nil, &fakeSearchHistoryRepo{}, nil, artistProviders)
-
-			rec := discServe(t, router, http.MethodGet, "/discovery/artists/deezer/1/top-tracks"+c.query, nil)
-			discAssertStatus(t, rec, http.StatusOK)
-
-			var resp handler.ContentFetchResponseDTO
-			discDecodeJSON(t, rec, &resp)
-			if len(resp.Items) != c.wantItems {
-				t.Errorf("len(Items) = %d, want %d", len(resp.Items), c.wantItems)
-			}
-		})
-	}
+	}, "/discovery/artists/deezer/1/top-tracks", func(t *testing.T) chi.Router {
+		artistProviders := map[domain.ProviderName]ports.ArtistContentProvider{
+			domain.ProviderDeezer: &memory.ArtistContentProvider{TopTracks: seedTracks(7)},
+		}
+		return buildDiscoveryRouter(t, nil, &fakeSearchHistoryRepo{}, nil, artistProviders)
+	})
 }
 
 func TestContentEndpoints_AnOverRangeLimitIsA400NamingTheRange(t *testing.T) {

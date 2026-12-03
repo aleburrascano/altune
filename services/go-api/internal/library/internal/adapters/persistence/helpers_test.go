@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
 	sharedids "altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"testing"
 
@@ -15,17 +16,17 @@ import (
 
 func newTestTrackForDB(t *testing.T, userId sharedids.UserId) *domain.Track {
 	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title-" + uuid.New().String()[:8], Artist: "Artist-" + uuid.New().String()[:8], Album: "Album"}, clock.Now, sharedids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title-" + sharedids.Real().String()[:8], Artist: "Artist-" + sharedids.Real().String()[:8], Album: "Album"}, clock.Now, sharedids.Real)
 	if err != nil {
 		t.Fatalf("newTestTrackForDB: %v", err)
 	}
 	return track
 }
 
-func cleanupTrack(t *testing.T, pool *pgxpool.Pool, id domain.TrackId, userId sharedids.UserId) {
+func cleanupTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool, id domain.TrackId, userId sharedids.UserId) {
 	t.Helper()
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(),
+		_, _ = pool.Exec(timingtest.CleanupContextOf(ctx, t),
 			`DELETE FROM tracks WHERE id = $1 AND user_id = $2`,
 			id.UUID(), userId.UUID())
 	})
@@ -33,7 +34,7 @@ func cleanupTrack(t *testing.T, pool *pgxpool.Pool, id domain.TrackId, userId sh
 
 func unreachablePool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	pool, err := pgxpool.New(context.Background(), "postgres://catalog@127.0.0.1:1/catalog?connect_timeout=1")
+	pool, err := pgxpool.New(t.Context(), "postgres://catalog@127.0.0.1:1/catalog?connect_timeout=1")
 	if err != nil {
 		t.Fatalf("configure an unreachable pool: %v", err)
 	}
@@ -43,7 +44,7 @@ func unreachablePool(t *testing.T) *pgxpool.Pool {
 
 func newTestPlaylistForDB(t *testing.T, userId sharedids.UserId) *domain.Playlist {
 	t.Helper()
-	pl, err := domain.NewPlaylist(userId, "Playlist-"+uuid.New().String()[:8], clock.Now(), sharedids.Real)
+	pl, err := domain.NewPlaylist(userId, "Playlist-"+sharedids.Real().String()[:8], clock.Now(), sharedids.Real)
 	if err != nil {
 		t.Fatalf("newTestPlaylistForDB: %v", err)
 	}
@@ -53,26 +54,26 @@ func newTestPlaylistForDB(t *testing.T, userId sharedids.UserId) *domain.Playlis
 func seedTrackForDB(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId) domain.TrackId {
 	t.Helper()
 	track := newTestTrackForDB(t, userId)
-	cleanupTrack(t, pool, track.ID(), userId)
+	cleanupTrack(ctx, t, pool, track.ID(), userId)
 	if _, _, err := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()).Add(ctx, track); err != nil {
 		t.Fatalf("seedTrackForDB: %v", err)
 	}
 	return track.ID()
 }
 
-func cleanupPlaylist(t *testing.T, pool *pgxpool.Pool, id domain.PlaylistId, userId sharedids.UserId) {
+func cleanupPlaylist(ctx context.Context, t *testing.T, pool *pgxpool.Pool, id domain.PlaylistId, userId sharedids.UserId) {
 	t.Helper()
 	t.Cleanup(func() {
-		ctx := context.Background()
-		_, _ = pool.Exec(ctx, `DELETE FROM playlist_tracks WHERE playlist_id = $1`, id.UUID())
-		_, _ = pool.Exec(ctx, `DELETE FROM playlists WHERE id = $1 AND user_id = $2`, id.UUID(), userId.UUID())
+		cleanupCtx := timingtest.CleanupContextOf(ctx, t)
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM playlist_tracks WHERE playlist_id = $1`, id.UUID())
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM playlists WHERE id = $1 AND user_id = $2`, id.UUID(), userId.UUID())
 	})
 }
 
 func seedPlaylistForDB(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId) domain.PlaylistId {
 	t.Helper()
 	pl := newTestPlaylistForDB(t, userId)
-	cleanupPlaylist(t, pool, pl.ID, userId)
+	cleanupPlaylist(ctx, t, pool, pl.ID, userId)
 	if err := persistence.NewPostgresPlaylistRepository(pool, librarytest.DiscardDBCallMetrics()).Create(ctx, pl); err != nil {
 		t.Fatalf("seedPlaylistForDB: %v", err)
 	}
@@ -85,14 +86,14 @@ func seedPlaylistWithTracks(ctx context.Context, t *testing.T, pool *pgxpool.Poo
 	trackRepo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 
 	pl := newTestPlaylistForDB(t, userId)
-	cleanupPlaylist(t, pool, pl.ID, userId)
+	cleanupPlaylist(ctx, t, pool, pl.ID, userId)
 	if err := playlistRepo.Create(ctx, pl); err != nil {
 		t.Fatalf("Create playlist: %v", err)
 	}
 	ids := make([]domain.TrackId, n)
 	for i := range ids {
 		tr := newTestTrackForDB(t, userId)
-		cleanupTrack(t, pool, tr.ID(), userId)
+		cleanupTrack(ctx, t, pool, tr.ID(), userId)
 		if _, _, err := trackRepo.Add(ctx, tr); err != nil {
 			t.Fatalf("Add track %d: %v", i, err)
 		}
@@ -121,7 +122,7 @@ func seedBulkTracks(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userI
 func insertBulkTracks(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, ids []domain.TrackId) {
 	t.Helper()
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContextOf(ctx, t), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 	if _, err := pool.Exec(ctx, bulkTracksSQL, trackUUIDs(ids), userId.UUID()); err != nil {
 		t.Fatalf("seed %d tracks: %v", len(ids), err)

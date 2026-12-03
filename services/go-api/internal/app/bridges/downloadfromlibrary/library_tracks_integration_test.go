@@ -8,38 +8,39 @@ import (
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func insertUnqueuedTrack(t *testing.T, pool *pgxpool.Pool) *library.Track {
 	t.Helper()
-	track, err := librarytest.NewTrack(librarytest.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"}, clock.Now, ids.Real)
+	track, err := librarytest.NewTrack(librarytest.NewTrackInput{UserId: ids.NewUserId(ids.Real()), Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("new track: %v", err)
 	}
-	_, err = pool.Exec(context.Background(),
+	_, err = pool.Exec(t.Context(),
 		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status)
 		 VALUES ($1, $2, $3, $4, $5, $6, 'pending')`,
-		track.ID().UUID(), track.UserId().UUID(), track.Title(), track.Artist(), track.Album(), uuid.NewString())
+		track.ID().UUID(), track.UserId().UUID(), track.Title(), track.Artist(), track.Album(), ids.Real().String())
 	if err != nil {
 		t.Fatalf("insert track: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE id = $1`, track.ID().UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE id = $1`, track.ID().UUID())
 	})
 	return track
 }
 
-func reclaimTrack(t *testing.T, pool *pgxpool.Pool, trackID library.TrackId) download.ClaimNumber {
+func reclaimTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool, trackID library.TrackId) download.ClaimNumber {
 	t.Helper()
 	var attempts int
-	if err := pool.QueryRow(context.Background(),
+	if err := pool.QueryRow(ctx,
 		`INSERT INTO download_jobs (track_id, attempts) VALUES ($1, 1)
 		 ON CONFLICT (track_id) DO UPDATE SET attempts = download_jobs.attempts + 1 RETURNING attempts`,
 		trackID.UUID()).Scan(&attempts); err != nil {
@@ -52,7 +53,7 @@ func rowState(t *testing.T, pool *pgxpool.Pool, trackID library.TrackId) (string
 	t.Helper()
 	var status string
 	var audioRef, reason *string
-	if err := pool.QueryRow(context.Background(),
+	if err := pool.QueryRow(t.Context(),
 		`SELECT acquisition_status, audio_ref, failure_reason FROM tracks WHERE id = $1`, trackID.UUID()).Scan(&status, &audioRef, &reason); err != nil {
 		t.Fatalf("select row: %v", err)
 	}
@@ -62,11 +63,11 @@ func rowState(t *testing.T, pool *pgxpool.Pool, trackID library.TrackId) (string
 func TestTrackLedger_OnPostgresAReclaimedTrackRefusesTheOldOwnerAndAcceptsTheNew(t *testing.T) {
 	pool := dbtest.Pool(t)
 	ledger := downloadfromlibrary.NewLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), clock.Now, ids.Real)
-	ctx := context.Background()
+	ctx := t.Context()
 	track := insertUnqueuedTrack(t, pool)
 
-	old := reclaimTrack(t, pool, track.ID())
-	current := reclaimTrack(t, pool, track.ID())
+	old := reclaimTrack(ctx, t, pool, track.ID())
+	current := reclaimTrack(ctx, t, pool, track.ID())
 
 	if err := ledger.Complete(ctx, track.ID(), track.UserId(), old, download.Completion{AudioRef: "old-owner-ref"}); !errors.Is(err, download.ErrLeaseLost) {
 		t.Fatalf("old owner Complete = %v, want ErrLeaseLost", err)
@@ -98,18 +99,18 @@ type claimDuringUpdateStore struct {
 func (s *claimDuringUpdateStore) UpdateFenced(ctx context.Context, track *library.Track, expectedVersion, fence int) error {
 	if !s.claimed {
 		s.claimed = true
-		reclaimTrack(s.t, s.pool, track.ID())
+		reclaimTrack(ctx, s.t, s.pool, track.ID())
 	}
-	return s.PostgresTrackRepository.UpdateFenced(ctx, track, expectedVersion, fence)
+	return errtest.Surface(s.PostgresTrackRepository.UpdateFenced(ctx, track, expectedVersion, fence))
 }
 
 func TestTrackLedger_OnPostgresAClaimBetweenReadAndUpdateFencesOutTheWriter(t *testing.T) {
 	pool := dbtest.Pool(t)
 	track := insertUnqueuedTrack(t, pool)
-	held := reclaimTrack(t, pool, track.ID())
+	held := reclaimTrack(t.Context(), t, pool, track.ID())
 	store := &claimDuringUpdateStore{PostgresTrackRepository: library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), pool: pool, t: t}
 
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real).Complete(context.Background(), track.ID(), track.UserId(), held, download.Completion{AudioRef: "old-owner-ref"})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real).Complete(t.Context(), track.ID(), track.UserId(), held, download.Completion{AudioRef: "old-owner-ref"})
 
 	if !errors.Is(err, download.ErrLeaseLost) {
 		t.Fatalf("err = %v, want ErrLeaseLost from the fenced write", err)
@@ -137,11 +138,11 @@ func (l postgresLedger) AddTrack(t *testing.T, snapshot download.TrackSnapshot) 
 		s.AudioRef = snapshot.AudioRef
 		s.Duration = snapshot.StoredDuration
 	})
-	if _, created, err := l.store.Add(context.Background(), track); err != nil || !created {
+	if _, created, err := l.store.Add(t.Context(), track); err != nil || !created {
 		t.Fatalf("Add = created %v, %v; want the track stored", created, err)
 	}
 	t.Cleanup(func() {
-		if _, _, err := l.store.Delete(context.Background(), track.ID(), track.UserId()); err != nil {
+		if _, _, err := l.store.Delete(timingtest.CleanupContext(t), track.ID(), track.UserId()); err != nil {
 			t.Errorf("cleanup Delete = %v", err)
 		}
 	})

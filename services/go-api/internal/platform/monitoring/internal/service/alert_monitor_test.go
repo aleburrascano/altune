@@ -347,8 +347,8 @@ func TestMonitorStatus_SilentNotifierIsReported(t *testing.T) {
 	if !nop.Status().SilentNotifier {
 		t.Fatal("silent notifier not reported")
 	}
-	real, _ := steppedMonitor(t, &stubNotifier{})
-	if real.Status().SilentNotifier {
+	realMonitor, _ := steppedMonitor(t, &stubNotifier{})
+	if realMonitor.Status().SilentNotifier {
 		t.Fatal("real notifier reported as silent")
 	}
 }

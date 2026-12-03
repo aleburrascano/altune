@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/download/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/random"
@@ -35,17 +36,17 @@ func (q *firstOutcomeQueue) Claim(ctx context.Context, lease time.Duration) (dom
 	if err == nil && q.run != nil {
 		job.Run = *q.run
 	}
-	return job, err
+	return job, errtest.Surface(err)
 }
 
 func (q *firstOutcomeQueue) Release(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber, delay time.Duration) error {
 	q.once.Do(func() { q.outcome <- jobOutcome{released: true, delay: delay} })
-	return q.Queue.Release(ctx, trackID, fence, delay)
+	return errtest.Surface(q.Queue.Release(ctx, trackID, fence, delay))
 }
 
 func (q *firstOutcomeQueue) Settle(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber) error {
 	q.once.Do(func() { q.outcome <- jobOutcome{settled: true} })
-	return q.Queue.Settle(ctx, trackID, fence)
+	return errtest.Surface(q.Queue.Settle(ctx, trackID, fence))
 }
 
 type jobRunner interface {
@@ -68,9 +69,9 @@ func scheduleOnce(t *testing.T, acquirer jobRunner, track memory.LedgerTrack, ru
 	t.Helper()
 	queue := &firstOutcomeQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), run: run, outcome: make(chan jobOutcome, 1)}
 	opts = append([]any{withTestQueue(queue)}, opts...)
-	scheduler := newTestScheduler(acquirer, 1, clock.Now, opts...)
-	defer scheduler.Shutdown(context.Background())
-	if err := scheduler.Schedule(context.Background(), track.UserId, track.ID, ""); err != nil {
+	scheduler := newTestScheduler(t, acquirer, 1, clock.Now, opts...)
+	defer scheduler.Shutdown(t.Context())
+	if err := scheduler.Schedule(t.Context(), track.UserId, track.ID, ""); err != nil {
 		t.Fatalf("Schedule = %v, want nil", err)
 	}
 	return <-queue.outcome
@@ -94,7 +95,7 @@ func testSchedulerPorts() service.SchedulerPorts {
 	}
 }
 
-func newTestScheduler(acquirer jobRunner, workers int, now func() time.Time, opts ...any) *service.BackgroundAcquisitionScheduler {
+func newTestScheduler(t *testing.T, acquirer jobRunner, workers int, now func() time.Time, opts ...any) *service.BackgroundAcquisitionScheduler {
 	wiring := testSchedulerPorts()
 	var settings service.SchedulerSettings
 	for _, opt := range opts {
@@ -107,7 +108,7 @@ func newTestScheduler(acquirer jobRunner, workers int, now func() time.Time, opt
 			panic(fmt.Sprintf("newTestScheduler: unsupported option %T", opt))
 		}
 	}
-	return service.MustNewBackgroundAcquisitionScheduler(context.Background(), acquirer, workers, now, wiring, settings)
+	return service.MustNewBackgroundAcquisitionScheduler(t.Context(), acquirer, workers, now, wiring, settings)
 }
 
 type schedulerSettingsOption func(*service.SchedulerSettings)

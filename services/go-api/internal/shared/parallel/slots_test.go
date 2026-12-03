@@ -34,7 +34,7 @@ func TestSlots_AcquireWaitsForARelease(t *testing.T) {
 	s := parallel.MustNewSlots(1)
 	s.TryAcquire()
 	got := make(chan error, 1)
-	go func() { got <- s.Acquire(context.Background()) }()
+	go func() { got <- s.Acquire(t.Context()) }()
 
 	s.Release()
 
@@ -46,7 +46,7 @@ func TestSlots_AcquireWaitsForARelease(t *testing.T) {
 func TestSlots_AcquireGivesUpWhenTheContextEnds(t *testing.T) {
 	s := parallel.MustNewSlots(1)
 	s.TryAcquire()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	if err := s.Acquire(ctx); !errors.Is(err, context.Canceled) {

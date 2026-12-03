@@ -5,15 +5,13 @@ import (
 	"altune/go-api/internal/platform/monitoring/internal/contracttest"
 	"altune/go-api/internal/shared/ids"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
 type memoryClientEvents struct {
 	*memory.ClientEventRepo
 }
 
-func (memoryClientEvents) NewUser(*testing.T) ids.UserId { return ids.NewUserId(uuid.New()) }
+func (memoryClientEvents) NewUser(*testing.T) ids.UserId { return ids.NewUserId(ids.Real()) }
 
 func (m memoryClientEvents) RegisterIdentity(_ *testing.T, user ids.UserId) {
 	m.ClientEventRepo.RegisterIdentity(user)

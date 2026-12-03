@@ -2,11 +2,11 @@ package logging_test
 
 import (
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/timingtest"
 	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 )
@@ -20,7 +20,7 @@ const (
 
 func newCaptureLogger(t *testing.T) (*slog.Logger, *logging.RingBuffer) {
 	t.Helper()
-	logger, ring, _ := setupLogger(t, "debug", false)
+	logger, ring, _ := setupLogger(t, "debug")
 	return logger, ring
 }
 
@@ -33,9 +33,9 @@ func logMessages(logger *slog.Logger, n int) {
 func TestRingHandler_CapturesAndGroupsByCorrID(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 
-	logger.Info("request.start", "corr_id", "abc123", "path", "/x")
-	logger.Info("request.complete", "corr_id", "abc123", "status", 200)
-	logger.Info("other", "corr_id", "zzz999")
+	logger.Info("request.start", logging.KeyCorrelationID, "abc123", logging.KeyPath, "/x")
+	logger.Info("request.complete", logging.KeyCorrelationID, "abc123", logging.KeyStatus, 200)
+	logger.Info("other", logging.KeyCorrelationID, "zzz999")
 
 	snap := ring.Snapshot()
 	if len(snap) != 3 {
@@ -57,7 +57,7 @@ func TestRingHandler_RedactsQueryTextAtTheBoundary(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 
 	const secret = "taylorswiftsecretdiary"
-	logger.Info("search.v2.start", "corr_id", "abc123", "query", secret)
+	logger.Info("search.v2.start", logging.KeyCorrelationID, "abc123", "query", secret)
 
 	snap := ring.Snapshot()
 	if len(snap) != 1 {
@@ -79,7 +79,7 @@ func TestRingHandler_RedactsQueryTextAtTheBoundary(t *testing.T) {
 func TestRingHandler_WithAttrsSharesRing(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 
-	child := logger.With("corr_id", "derived")
+	child := logger.With(logging.KeyCorrelationID, "derived")
 	child.Info("from child")
 
 	snap := ring.Snapshot()
@@ -155,7 +155,7 @@ func TestRingBuffer_SlowSubscriberDropsNotBlocks(t *testing.T) {
 	}()
 	select {
 	case <-done:
-	case <-time.After(10 * time.Second):
+	case <-timingtest.After(10 * time.Second):
 		t.Fatal("logging blocked on a subscriber that never drains")
 	}
 }
@@ -198,15 +198,13 @@ func TestRingBuffer_CountsNoDropWhileTheSubscriberKeepsUp(t *testing.T) {
 
 func TestRingBuffer_ConcurrentAppends(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	for range 8 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(t.Context(), func() {
 			for range 150 {
 				logger.Info("c")
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	if got := len(ring.Snapshot()); got != ringCapacity {
@@ -273,7 +271,7 @@ func TestSetup_RingBufferStartsEmptyAndAcceptsSubscribers(t *testing.T) {
 }
 
 func TestRingHandler_ShortRecordStoredUnchangedAndStdoutGetsFullText(t *testing.T) {
-	logger, ring, stdout := setupLogger(t, "debug", false)
+	logger, ring, stdout := setupLogger(t, "debug")
 	long := strings.Repeat("x", 1<<20)
 
 	logger.Info("short message", "k", "short value")
@@ -319,7 +317,7 @@ func TestRingHandler_BoundsStoredMessageAndAttrWithMarker(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 	huge := strings.Repeat("é", 512*1024)
 
-	logger.Error(huge, "error", huge)
+	logger.Error(huge, logging.KeyError, huge)
 
 	rec := ring.Snapshot()[0]
 	for name, text := range map[string]string{"msg": rec.Message, "error": rec.Attrs["error"]} {

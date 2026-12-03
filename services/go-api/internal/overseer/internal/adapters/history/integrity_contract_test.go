@@ -5,7 +5,6 @@ import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/shared/clock"
 	"bytes"
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,7 +16,7 @@ func TestSlowIntegrityCheckKeepsHistoryOnDisk(t *testing.T) {
 	logs := sQLiteCaptureLog(t)
 
 	d, _ := openTempWith(t, history.Settings{CheckTimeout: time.Nanosecond})
-	d.Record(context.Background(), "reliability", "up", domain.Point{At: sQLiteBase, Value: 1})
+	d.Record(t.Context(), "reliability", "up", domain.Point{At: sQLiteBase, Value: 1})
 
 	if got := countRows(t, d, "reliability", "up"); got != 1 {
 		t.Fatalf("rows after a timed-out integrity check = %d, want 1", got)
@@ -33,7 +32,7 @@ func TestCorruptFileStillFailsUnderTheIntegrityTimeout(t *testing.T) {
 		t.Fatalf("write corrupt file: %v", err)
 	}
 
-	if _, err := history.OpenStore(context.Background(), path, clock.Now, clock.NewTicker, history.Settings{}); err == nil {
+	if _, err := history.OpenStore(t.Context(), path, clock.Now, clock.NewTicker, history.Settings{}); err == nil {
 		t.Fatal("sqlite.Open accepted a corrupt file")
 	}
 }

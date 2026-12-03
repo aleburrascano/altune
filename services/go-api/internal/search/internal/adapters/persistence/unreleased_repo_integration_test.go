@@ -7,22 +7,23 @@ import (
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func newUnreleasedArtist(ctx context.Context, t *testing.T, pool *pgxpool.Pool, store *persistence.PostgresUnreleasedStore) ports.UnreleasedArtistKey {
 	t.Helper()
-	key := ports.UnreleasedArtistKey{Provider: domain.ProviderDeezer, ExternalID: "it-" + uuid.NewString()}
+	key := ports.UnreleasedArtistKey{Provider: domain.ProviderDeezer, ExternalID: "it-" + ids.Real().String()}
 	if err := store.Record(ctx, key, "Artist "+key.ExternalID, map[domain.ProviderName]string{domain.ProviderMusicBrainz: "mb"}); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.WithoutCancel(ctx), `DELETE FROM unreleased_artists WHERE provider = $1 AND external_id = $2`, key.Provider.String(), key.ExternalID)
+		_, _ = pool.Exec(timingtest.CleanupContextOf(ctx, t), `DELETE FROM unreleased_artists WHERE provider = $1 AND external_id = $2`, key.Provider.String(), key.ExternalID)
 	})
 	return key
 }
@@ -45,7 +46,7 @@ func (p postgresUnreleasedUnderContract) NewRecordedArtist(t *testing.T) ports.U
 }
 
 func (p postgresUnreleasedUnderContract) NewUnrecordedArtist(*testing.T) ports.UnreleasedArtistKey {
-	return ports.UnreleasedArtistKey{Provider: domain.ProviderDeezer, ExternalID: "it-" + uuid.NewString()}
+	return ports.UnreleasedArtistKey{Provider: domain.ProviderDeezer, ExternalID: "it-" + ids.Real().String()}
 }
 
 func TestPostgresUnreleasedStore_KeepsTheStoreContract(t *testing.T) {
@@ -58,7 +59,7 @@ func TestPostgresUnreleasedStore_KeepsTheStoreContract(t *testing.T) {
 func TestUnreleasedStoreWrite(t *testing.T) {
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresUnreleasedStore(pool)
-	ctx := context.Background()
+	ctx := t.Context()
 	key := newUnreleasedArtist(t.Context(), t, pool, store)
 
 	if _, _, built, _, err := store.Read(ctx, key); err != nil || built {
@@ -95,7 +96,7 @@ func TestUnreleasedStoreWrite(t *testing.T) {
 func TestUnreleasedStoreDue(t *testing.T) {
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresUnreleasedStore(pool)
-	ctx := context.Background()
+	ctx := t.Context()
 	now := clock.Now().UTC()
 
 	if _, err := pool.Exec(ctx, `UPDATE unreleased_artists SET last_requested_at = now() - interval '60 days'`); err != nil {
@@ -145,7 +146,7 @@ func TestUnreleasedStoreDue(t *testing.T) {
 func TestUnreleasedStoreBuildVersion(t *testing.T) {
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresUnreleasedStore(pool)
-	ctx := context.Background()
+	ctx := t.Context()
 	key := newUnreleasedArtist(t.Context(), t, pool, store)
 
 	t0 := clock.Now().Add(-time.Hour).UTC().Truncate(time.Microsecond)
@@ -160,7 +161,7 @@ func TestUnreleasedStoreBuildVersion(t *testing.T) {
 
 func unreleasedSearchKeys(t *testing.T, pool *pgxpool.Pool, key ports.UnreleasedArtistKey) []*string {
 	t.Helper()
-	rows, err := pool.Query(context.Background(), `SELECT search_key FROM unreleased_songs WHERE provider = $1 AND external_id = $2 ORDER BY position`, key.Provider.String(), key.ExternalID)
+	rows, err := pool.Query(t.Context(), `SELECT search_key FROM unreleased_songs WHERE provider = $1 AND external_id = $2 ORDER BY position`, key.Provider.String(), key.ExternalID)
 	if err != nil {
 		t.Fatalf("read keys: %v", err)
 	}
@@ -182,7 +183,7 @@ func unreleasedSearchKeys(t *testing.T, pool *pgxpool.Pool, key ports.Unreleased
 func TestUnreleasedSearch_RanksBySimilarityAndMatchesTyposAndAccents(t *testing.T) {
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresUnreleasedStore(pool)
-	ctx := context.Background()
+	ctx := t.Context()
 	key := newUnreleasedArtist(t.Context(), t, pool, store)
 	songs := []domain.UnreleasedSong{
 		{Title: "Magnolia Sessions Extended", Quality: "lossless"},

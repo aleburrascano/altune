@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"bytes"
 	"context"
@@ -159,14 +160,16 @@ type adaptedHistory struct {
 
 func (h adaptedHistory) Minutes(ctx context.Context, bucket, series string, from, to time.Time) ([]domain.Minute, error) {
 	if m, ok := h.source.(minuter); ok {
-		return m.Minutes(ctx, bucket, series, from, to)
+		minutes, err := m.Minutes(ctx, bucket, series, from, to)
+		return minutes, errtest.Surface(err)
 	}
 	return nil, nil
 }
 
 func (h adaptedHistory) Tail(ctx context.Context, bucket, series string, from, to time.Time, limit int) ([]domain.Point, error) {
 	if t, ok := h.source.(tailer); ok {
-		return t.Tail(ctx, bucket, series, from, to, limit)
+		points, err := t.Tail(ctx, bucket, series, from, to, limit)
+		return points, errtest.Surface(err)
 	}
 	points, err := h.Query(ctx, bucket, series, from, to)
 	if err != nil {

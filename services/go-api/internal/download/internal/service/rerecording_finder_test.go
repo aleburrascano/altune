@@ -81,7 +81,7 @@ func itsOnlyLoveWork() *stubRerecordingLookup {
 func findRerecording(t *testing.T, authority *stubRerecordingLookup) (domain.TrackLabel, bool) {
 	t.Helper()
 	resolver := newResolver(t, downloadtest.SilentRecordingSearch(), lookups{rerecording: authority})
-	label, found, err := resolver.FindRerecording(context.Background(), domain.RerecordingQuery{OriginalMBID: itsOnlyLove})
+	label, found, err := resolver.FindRerecording(t.Context(), domain.RerecordingQuery{OriginalMBID: itsOnlyLove})
 	if err != nil {
 		t.Fatalf("FindRerecording: %v", err)
 	}
@@ -114,7 +114,7 @@ func onlyRecording(rec domain.WorkRecording, detail domain.RecordingDetail) *stu
 	}
 }
 
-func laterClassic(mbid, title, disambiguation string, artist string) (domain.WorkRecording, domain.RecordingDetail) {
+func laterClassic(mbid, title, disambiguation, artist string) (domain.WorkRecording, domain.RecordingDetail) {
 	rec := domain.WorkRecording{MBID: domain.MBID(mbid), Title: title, Disambiguation: disambiguation, ArtistIDs: []domain.MBID{domain.MBID(artist)}}
 	detail := domain.RecordingDetail{
 		MBID: domain.MBID(mbid), Title: title, ArtistIDs: []domain.MBID{domain.MBID(artist)}, ISRCs: []string{"IETLH2500099"},
@@ -166,7 +166,7 @@ func TestFindRerecording_NoneWhenNoOtherRecordingIsALabelledLaterStudioRerecordi
 func TestFindRerecording_NoneWithoutARerecordingLookup(t *testing.T) {
 	resolver := newResolver(t, downloadtest.SilentRecordingSearch(), lookups{})
 
-	label, found, err := resolver.FindRerecording(context.Background(), domain.RerecordingQuery{OriginalMBID: itsOnlyLove})
+	label, found, err := resolver.FindRerecording(t.Context(), domain.RerecordingQuery{OriginalMBID: itsOnlyLove})
 
 	if err != nil || found || label != (domain.TrackLabel{}) {
 		t.Fatalf("FindRerecording = %+v, %v, %v; want zero, false, nil", label, found, err)
@@ -261,7 +261,7 @@ func TestFindRerecording_MusicBrainzErrorsAreReturned(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			resolver := newResolver(t, downloadtest.SilentRecordingSearch(), lookups{rerecording: authority})
-			_, found, err := resolver.FindRerecording(context.Background(), domain.RerecordingQuery{OriginalMBID: itsOnlyLove})
+			_, found, err := resolver.FindRerecording(t.Context(), domain.RerecordingQuery{OriginalMBID: itsOnlyLove})
 			if !errors.Is(err, boom) || found {
 				t.Fatalf("FindRerecording = found %v, err %v; want the MusicBrainz error", found, err)
 			}

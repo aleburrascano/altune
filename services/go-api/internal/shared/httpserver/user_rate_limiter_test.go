@@ -4,13 +4,13 @@ import (
 	wallclock "altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"runtime"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -119,17 +119,9 @@ func TestUserRateLimiter_ZeroBurstStillAdmitsOne(t *testing.T) {
 }
 
 func TestMustNewUserRateLimiter_PanicsOnANilClock(t *testing.T) {
-	defer func() {
-		r := recover()
-		err, isErr := r.(error)
-		if !isErr || !strings.Contains(err.Error(), "the rate limiter requires a clock") {
-			t.Fatalf("MustNewUserRateLimiter(nil clock) panicked with %v, want the clock-required error", r)
-		}
-	}()
-
-	httpserver.MustNewUserRateLimiter(httpserver.RateLimit{Every: time.Hour, Burst: 1}, nil)
-
-	t.Fatal("MustNewUserRateLimiter(nil clock) returned a limiter, want a panic")
+	timingtest.ExpectPanicContaining(t, "the rate limiter requires a clock", func() {
+		httpserver.MustNewUserRateLimiter(httpserver.RateLimit{Every: time.Hour, Burst: 1}, nil)
+	})
 }
 
 func heapInUse() uint64 {
@@ -148,7 +140,7 @@ func TestUserRateLimiter_ReclaimsIdleBucketsWithinTwoIdlePeriods(t *testing.T) {
 	l.Allow("fresh")
 	empty := heapInUse()
 	for range idleBuckets {
-		l.Allow(uuid.NewString())
+		l.Allow(ids.Real().String())
 	}
 	held := heapInUse()
 
@@ -209,9 +201,9 @@ func TestUserRateLimiter_MiddlewareRefusesWithRetryAfter(t *testing.T) {
 	}))
 
 	first := httptest.NewRecorder()
-	handler.ServeHTTP(first, httptest.NewRequest(http.MethodGet, "/", nil))
+	handler.ServeHTTP(first, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
 	second := httptest.NewRecorder()
-	handler.ServeHTTP(second, httptest.NewRequest(http.MethodGet, "/", nil))
+	handler.ServeHTTP(second, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
 
 	if first.Code != http.StatusNoContent || second.Header().Get("Retry-After") != "2" || refusals != 1 {
 		t.Fatalf("first=%d retry-after=%q refusals=%d, want 204, 2, 1", first.Code, second.Header().Get("Retry-After"), refusals)
@@ -226,9 +218,9 @@ func TestUserRateLimiter_MiddlewareRefusesWithoutARefusalHook(t *testing.T) {
 	handler := l.Middleware(func(*http.Request) (string, bool) { return "user", true }, errors.New("refused"), nil)(
 		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
 
-	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
 	refused := httptest.NewRecorder()
-	handler.ServeHTTP(refused, httptest.NewRequest(http.MethodGet, "/", nil))
+	handler.ServeHTTP(refused, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
 
 	if refused.Code == http.StatusNoContent || refused.Header().Get("Retry-After") != "3600" {
 		t.Fatalf("second request = %d retry-after %q, want refused with Retry-After 3600", refused.Code, refused.Header().Get("Retry-After"))
@@ -242,13 +234,13 @@ func TestUserKey_ReadsTheUserFromTheRequestContext(t *testing.T) {
 	fromContext := func(ctx context.Context) (ids.UserId, bool) { return id, ctx.Value(limiterCtxKey{}) != nil }
 	key := httpserver.UserKey(fromContext)
 
-	signedIn := httptest.NewRequest(http.MethodGet, "/", nil)
+	signedIn := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	signedIn = signedIn.WithContext(context.WithValue(signedIn.Context(), limiterCtxKey{}, true))
 	got, ok := key(signedIn)
 	if !ok || got != id.String() {
 		t.Fatalf("signed-in key = %q, %v, want %q, true", got, ok, id.String())
 	}
-	if _, ok := key(httptest.NewRequest(http.MethodGet, "/", nil)); ok {
+	if _, ok := key(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)); ok {
 		t.Fatal("anonymous request produced a key")
 	}
 }
@@ -260,7 +252,7 @@ func TestUserRateLimiter_MiddlewarePassesAnonymousRequests(t *testing.T) {
 
 	for i := range 3 {
 		rec := httptest.NewRecorder()
-		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+		handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
 		if rec.Code != http.StatusNoContent {
 			t.Fatalf("anonymous request %d = %d, want 204", i, rec.Code)
 		}

@@ -6,114 +6,85 @@ import (
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 )
 
 func TestGetArtistContentService_GetTopTracks(t *testing.T) {
-	sampleTracks := []domain.SearchResult{
-		memory.NewResult(
-			domain.ResultKindTrack,
-			"Blinding Lights",
-			memory.WithSubtitle("The Weeknd"),
-			memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: "t1"}}),
-		),
-		memory.NewResult(
-			domain.ResultKindTrack,
-			"Save Your Tears",
-			memory.WithSubtitle("The Weeknd"),
-			memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: "t2"}}),
-		),
-		memory.NewResult(
-			domain.ResultKindTrack,
-			"Starboy",
-			memory.WithSubtitle("The Weeknd"),
-			memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: "t3"}}),
-		),
-	}
+	sampleTracks := sampleTrackResults("The Weeknd", "Blinding Lights", "Save Your Tears", "Starboy")
+	cases := contentCases(t, sampleTracks, "artist-42", "artist-err", func(fetch fetchContent) map[domain.ProviderName]ports.ArtistContentProvider {
+		return map[domain.ProviderName]ports.ArtistContentProvider{
+			domain.ProviderDeezer: &memory.ArtistContentProvider{GetTopTracksFn: fetch},
+		}
+	})
 
-	tests := []struct {
-		name          string
-		providerName  domain.ProviderName
-		externalID    string
-		limit         int
-		providers     map[domain.ProviderName]ports.ArtistContentProvider
-		wantStatus    domain.ProviderStatus
-		wantItemCount int
-	}{
-		{
-			name:         "valid provider returns top tracks",
-			providerName: domain.ProviderDeezer,
-			externalID:   "artist-42",
-			limit:        0,
-			providers: map[domain.ProviderName]ports.ArtistContentProvider{
-				domain.ProviderDeezer: &memory.ArtistContentProvider{
-					GetTopTracksFn: func(_ context.Context, pn domain.ProviderName, extID string) ([]domain.SearchResult, error) {
-						if pn != domain.ProviderDeezer {
-							t.Errorf("expected provider deezer, got %s", pn.String())
-						}
-						if extID != "artist-42" {
-							t.Errorf("expected externalID artist-42, got %s", extID)
-						}
-						return sampleTracks, nil
-					},
-				},
-			},
-			wantStatus:    domain.ProviderStatusOK,
-			wantItemCount: 3,
-		},
-		{
-			name:          "unknown provider returns error status",
-			providerName:  domain.ProviderSoundCloud,
-			externalID:    "artist-42",
-			limit:         0,
-			providers:     map[domain.ProviderName]ports.ArtistContentProvider{},
-			wantStatus:    domain.ProviderStatusError,
-			wantItemCount: 0,
-		},
-		{
-			name:         "provider error returns error status",
-			providerName: domain.ProviderDeezer,
-			externalID:   "artist-err",
-			limit:        0,
-			providers: map[domain.ProviderName]ports.ArtistContentProvider{
-				domain.ProviderDeezer: &memory.ArtistContentProvider{
-					GetTopTracksFn: func(_ context.Context, _ domain.ProviderName, _ string) ([]domain.SearchResult, error) {
-						return nil, errors.New("network error")
-					},
-				},
-			},
-			wantStatus:    domain.ProviderStatusError,
-			wantItemCount: 0,
-		},
-		{
-			name:         "limit truncates results",
-			providerName: domain.ProviderDeezer,
-			externalID:   "artist-42",
-			limit:        2,
-			providers: map[domain.ProviderName]ports.ArtistContentProvider{
-				domain.ProviderDeezer: &memory.ArtistContentProvider{
-					GetTopTracksFn: func(_ context.Context, _ domain.ProviderName, _ string) ([]domain.SearchResult, error) {
-						return sampleTracks, nil
-					},
-				},
-			},
-			wantStatus:    domain.ProviderStatusOK,
-			wantItemCount: 2,
-		},
-	}
+	runContentCases(t, cases, func(t *testing.T, c contentCase[ports.ArtistContentProvider]) (*service.ContentFetchResponse, error) {
+		svc := memory.NewArtistContent(t, c.providers)
+		return svc.GetTopTracks(t.Context(), c.providerName, c.externalID, nil, c.limit)
+	})
+}
 
-	for _, tt := range tests {
+type fetchContent = func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error)
+
+type contentCase[P any] struct {
+	name          string
+	providerName  domain.ProviderName
+	externalID    string
+	limit         int
+	providers     map[domain.ProviderName]P
+	wantStatus    domain.ProviderStatus
+	wantItemCount int
+}
+
+func sampleTrackResults(subtitle string, titles ...string) []domain.SearchResult {
+	results := make([]domain.SearchResult, 0, len(titles))
+	for i, title := range titles {
+		opts := []memory.ResultOption{memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID("t" + strconv.Itoa(i+1))}})}
+		if subtitle != "" {
+			opts = append(opts, memory.WithSubtitle(subtitle))
+		}
+		results = append(results, memory.NewResult(domain.ResultKindTrack, title, opts...))
+	}
+	return results
+}
+
+func contentCases[P any](t *testing.T, sample []domain.SearchResult, externalID, failingID string, providersFor func(fetchContent) map[domain.ProviderName]P) []contentCase[P] {
+	checked := func(_ context.Context, pn domain.ProviderName, extID string) ([]domain.SearchResult, error) {
+		if pn != domain.ProviderDeezer {
+			t.Errorf("expected provider deezer, got %s", pn.String())
+		}
+		if extID != externalID {
+			t.Errorf("expected externalID %s, got %s", externalID, extID)
+		}
+		return sample, nil
+	}
+	unchecked := func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+		return sample, nil
+	}
+	failing := func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+		return nil, errors.New("upstream failure")
+	}
+	return []contentCase[P]{
+		{"valid provider returns results", domain.ProviderDeezer, externalID, 0, providersFor(checked), domain.ProviderStatusOK, len(sample)},
+		{"unknown provider returns error status", domain.ProviderSoundCloud, externalID, 0, map[domain.ProviderName]P{}, domain.ProviderStatusError, 0},
+		{"provider error returns error status without propagating", domain.ProviderDeezer, failingID, 0, providersFor(failing), domain.ProviderStatusError, 0},
+		{"limit truncates results", domain.ProviderDeezer, externalID, 2, providersFor(unchecked), domain.ProviderStatusOK, 2},
+	}
+}
+
+func runContentCases[P any](t *testing.T, cases []contentCase[P], fetch func(t *testing.T, c contentCase[P]) (*service.ContentFetchResponse, error)) {
+	t.Helper()
+	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
-			svc := memory.NewArtistContent(t, tt.providers)
-
-			resp, err := svc.GetTopTracks(context.Background(), tt.providerName, tt.externalID, nil, tt.limit)
+			resp, err := fetch(t, tt)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
@@ -258,7 +229,7 @@ func TestGetArtistContentService_GetAlbums(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := memory.NewArtistContent(t, tt.providers)
 
-			resp, err := svc.GetAlbums(context.Background(), tt.providerName, tt.externalID, nil, tt.limit)
+			resp, err := svc.GetAlbums(t.Context(), tt.providerName, tt.externalID, nil, tt.limit)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
@@ -296,7 +267,7 @@ func TestGetArtistContentService_GetAlbums_OrderingAndYear(t *testing.T) {
 		}
 		svc := memory.NewArtistContent(t, providers)
 
-		resp, err := svc.GetAlbums(context.Background(), domain.ProviderDeezer, "artist-1", nil, 0)
+		resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "artist-1", nil, 0)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -330,7 +301,7 @@ func TestGetArtistContentService_GetAlbums_OrderingAndYear(t *testing.T) {
 		}
 		svc := memory.NewArtistContent(t, providers)
 
-		resp, err := svc.GetAlbums(context.Background(), domain.ProviderDeezer, "artist-1", nil, 0)
+		resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "artist-1", nil, 0)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -353,7 +324,7 @@ func TestGetArtistContentService_GetAlbums_OrderingAndYear(t *testing.T) {
 		}
 		svc := memory.NewArtistContent(t, providers)
 
-		resp, err := svc.GetAlbums(context.Background(), domain.ProviderDeezer, "artist-1", nil, 2)
+		resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "artist-1", nil, 2)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -396,7 +367,7 @@ func TestIdentityFanOut_ProviderFailuresWarnOnceAtProductionLevel(t *testing.T) 
 			})
 			buf := memory.CaptureProductionLogs(t)
 
-			if _, err := fetch(svc); err != nil {
+			if _, err := fetch(t.Context(), svc); err != nil {
 				t.Fatalf("error = %v", err)
 			}
 
@@ -432,7 +403,7 @@ func TestIdentityFanOut_NoFailureWarnWhenAllAnswer(t *testing.T) {
 	svc := identityFanOutWithErr(t, func(domain.ProviderName) error { return nil })
 	buf := memory.CaptureProductionLogs(t)
 
-	if _, err := svc.GetTopTracks(context.Background(), domain.ProviderDeezer, "id-deezer", nil, 10); err != nil {
+	if _, err := svc.GetTopTracks(t.Context(), domain.ProviderDeezer, "id-deezer", nil, 10); err != nil {
 		t.Fatalf("error = %v", err)
 	}
 	if recs := fanOutFailureRecords(t, buf); len(recs) != 0 {
@@ -441,7 +412,7 @@ func TestIdentityFanOut_NoFailureWarnWhenAllAnswer(t *testing.T) {
 }
 
 func TestIdentityFanOut_NoFailureWarnWhenCallerCancels(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	svc := identityFanOutWithErr(t, func(pn domain.ProviderName) error {
 		if pn == domain.ProviderDeezer {
@@ -466,7 +437,7 @@ func TestIdentityFanOut_NoFailureWarnForCircuitOpenSkip(t *testing.T) {
 	svc := identityFanOutWithErr(t, func(domain.ProviderName) error { return nil }, memory.ArtistBreaker(cb))
 	buf := memory.CaptureProductionLogs(t)
 
-	if _, err := svc.GetTopTracks(context.Background(), domain.ProviderDeezer, "id-deezer", nil, 10); err != nil {
+	if _, err := svc.GetTopTracks(t.Context(), domain.ProviderDeezer, "id-deezer", nil, 10); err != nil {
 		t.Fatalf("error = %v", err)
 	}
 	if recs := fanOutFailureRecords(t, buf); len(recs) != 0 {
@@ -514,14 +485,14 @@ func identityFanOut(t testing.TB, fail func(domain.ProviderName) bool, opts ...m
 	}, opts...)
 }
 
-type contentFetcher func(*service.GetArtistContentService) (*service.ContentFetchResponse, error)
+type contentFetcher func(context.Context, *service.GetArtistContentService) (*service.ContentFetchResponse, error)
 
 var identityContentFetchers = map[string]contentFetcher{
-	"top tracks": func(s *service.GetArtistContentService) (*service.ContentFetchResponse, error) {
-		return s.GetTopTracks(context.Background(), domain.ProviderDeezer, "id-deezer", nil, 10)
+	"top tracks": func(ctx context.Context, s *service.GetArtistContentService) (*service.ContentFetchResponse, error) {
+		return s.GetTopTracks(ctx, domain.ProviderDeezer, "id-deezer", nil, 10)
 	},
-	"albums": func(s *service.GetArtistContentService) (*service.ContentFetchResponse, error) {
-		return s.GetAlbums(context.Background(), domain.ProviderDeezer, "id-deezer", nil, 50)
+	"albums": func(ctx context.Context, s *service.GetArtistContentService) (*service.ContentFetchResponse, error) {
+		return s.GetAlbums(ctx, domain.ProviderDeezer, "id-deezer", nil, 50)
 	},
 }
 
@@ -530,7 +501,7 @@ func TestIdentityFanOut_MostProvidersFailedReportsPartial(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			svc := identityFanOut(t, func(pn domain.ProviderName) bool { return pn != domain.ProviderDeezer })
 
-			resp, err := fetch(svc)
+			resp, err := fetch(t.Context(), svc)
 			if err != nil {
 				t.Fatalf("error = %v", err)
 			}
@@ -547,7 +518,7 @@ func TestIdentityFanOut_MostProvidersFailedReportsPartial(t *testing.T) {
 func TestIdentityFanOut_AllProvidersAnsweredIsNotPartial(t *testing.T) {
 	for name, fetch := range identityContentFetchers {
 		t.Run(name, func(t *testing.T) {
-			resp, err := fetch(identityFanOut(t, func(domain.ProviderName) bool { return false }))
+			resp, err := fetch(t.Context(), identityFanOut(t, func(domain.ProviderName) bool { return false }))
 			if err != nil {
 				t.Fatalf("error = %v", err)
 			}
@@ -563,7 +534,7 @@ func TestIdentityFanOut_CircuitOpenProviderReportsPartial(t *testing.T) {
 	tripCircuit(t, cb, domain.ProviderSpotify)
 	svc := identityFanOut(t, func(domain.ProviderName) bool { return false }, memory.ArtistBreaker(cb))
 
-	resp, err := svc.GetTopTracks(context.Background(), domain.ProviderDeezer, "id-deezer", nil, 10)
+	resp, err := svc.GetTopTracks(t.Context(), domain.ProviderDeezer, "id-deezer", nil, 10)
 	if err != nil {
 		t.Fatalf("error = %v", err)
 	}
@@ -592,7 +563,7 @@ func TestIdentityFanOut_ProviderWithoutIDDoesNotMakePartial(t *testing.T) {
 		domain.ProviderYouTube: unreachable,
 	}, memory.ArtistIdentities(&memory.FakeIdentityStore{Mbid: "mbid-che", Xref: map[domain.ProviderKey]string{"deezer": "d1"}}), memory.ArtistBreaker(cb))
 
-	resp, err := svc.GetTopTracks(context.Background(), domain.ProviderDeezer, "d1", nil, 10)
+	resp, err := svc.GetTopTracks(t.Context(), domain.ProviderDeezer, "d1", nil, 10)
 	if err != nil {
 		t.Fatalf("error = %v", err)
 	}
@@ -616,7 +587,7 @@ func TestGetTopTracks_PanickingProviderIsContained(t *testing.T) {
 	})
 	known := map[domain.ProviderName]string{domain.ProviderDeezer: "dz", domain.ProviderITunes: "it"}
 
-	resp, err := svc.GetTopTracks(context.Background(), domain.ProviderDeezer, "dz", known, 10)
+	resp, err := svc.GetTopTracks(t.Context(), domain.ProviderDeezer, "dz", known, 10)
 	if err != nil {
 		t.Fatalf("error = %v", err)
 	}
@@ -639,7 +610,7 @@ func TestGetArtistContent_LaterPageFailureReportsPartial(t *testing.T) {
 				}
 				return nil
 			})
-			resp, err := fetch(svc)
+			resp, err := fetch(t.Context(), svc)
 			if err != nil {
 				t.Fatalf("error = %v", err)
 			}
@@ -660,7 +631,7 @@ func TestGetArtistContent_LaterPageFailureReportsPartial(t *testing.T) {
 				},
 			},
 		})
-		resp, err := svc.GetAlbums(context.Background(), domain.ProviderDeezer, "id-deezer", nil, 50)
+		resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "id-deezer", nil, 50)
 		if err != nil {
 			t.Fatalf("error = %v", err)
 		}
@@ -675,7 +646,7 @@ const artistBreakerTripsAfter = 5
 func tripCircuit(t *testing.T, cb *service.CircuitBreaker, provider domain.ProviderName) {
 	t.Helper()
 	for range artistBreakerTripsAfter {
-		cb.RecordFailure(context.Background(), provider, service.Admission{})
+		cb.RecordFailure(t.Context(), provider, service.Admission{})
 	}
 	if cb.GetStatus(provider) != domain.ProviderStatusCircuitOpen {
 		t.Fatalf("setup: %s circuit not open after %d failures", provider, artistBreakerTripsAfter)
@@ -720,7 +691,7 @@ func TestGetAlbums_v2_bestOfMerge(t *testing.T) {
 		domain.ProviderITunes: itunes,
 	}, memory.ArtistIdentities(store))
 
-	resp, err := svc.GetAlbums(context.Background(), domain.ProviderDeezer, "d1", nil, 50)
+	resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "d1", nil, 50)
 	if err != nil {
 		t.Fatalf("GetAlbums error = %v", err)
 	}
@@ -761,7 +732,7 @@ func TestGetAlbums_v2_runsOnSeedWhenStoreHasNoBridge(t *testing.T) {
 	}
 	svc := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: deezer}, memory.ArtistIdentities(&memory.FakeIdentityStore{}))
 
-	resp, err := svc.GetAlbums(context.Background(), domain.ProviderDeezer, "399574001", nil, 50)
+	resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "399574001", nil, 50)
 	if err != nil {
 		t.Fatalf("GetAlbums error = %v", err)
 	}
@@ -792,7 +763,7 @@ func TestGetAlbums_v2_deterministicAcrossRuns(t *testing.T) {
 	}, memory.ArtistIdentities(store))
 
 	for i := 0; i < 25; i++ {
-		resp, err := svc.GetAlbums(context.Background(), domain.ProviderDeezer, "d1", nil, 50)
+		resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "d1", nil, 50)
 		if err != nil {
 			t.Fatalf("run %d: GetAlbums error = %v", i, err)
 		}
@@ -831,7 +802,7 @@ func fallbackPartialService(t testing.TB, p *memory.ArtistContentProvider) *serv
 }
 
 func TestGetAlbums_v2_fallbackKeepsPartialWhenIdentityFanOutFailed(t *testing.T) {
-	resp, err := fallbackPartialService(t, failOnceThenEmptyProvider()).GetAlbums(context.Background(), domain.ProviderDeezer, "d1", nil, 50)
+	resp, err := fallbackPartialService(t, failOnceThenEmptyProvider()).GetAlbums(t.Context(), domain.ProviderDeezer, "d1", nil, 50)
 	if err != nil {
 		t.Fatalf("GetAlbums error = %v", err)
 	}
@@ -841,7 +812,7 @@ func TestGetAlbums_v2_fallbackKeepsPartialWhenIdentityFanOutFailed(t *testing.T)
 }
 
 func TestGetTopTracks_v2_fallbackKeepsPartialWhenIdentityFanOutFailed(t *testing.T) {
-	resp, err := fallbackPartialService(t, failOnceThenEmptyProvider()).GetTopTracks(context.Background(), domain.ProviderDeezer, "d1", nil, 10)
+	resp, err := fallbackPartialService(t, failOnceThenEmptyProvider()).GetTopTracks(t.Context(), domain.ProviderDeezer, "d1", nil, 10)
 	if err != nil {
 		t.Fatalf("GetTopTracks error = %v", err)
 	}
@@ -859,14 +830,14 @@ func TestGetArtistContent_v2_fallbackNotPartialWhenNoProviderFailed(t *testing.T
 			return nil, nil
 		},
 	})
-	albums, err := svc.GetAlbums(context.Background(), domain.ProviderDeezer, "d1", nil, 50)
+	albums, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "d1", nil, 50)
 	if err != nil {
 		t.Fatalf("GetAlbums error = %v", err)
 	}
 	if albums.Partial {
 		t.Errorf("GetAlbums Partial = true, want false when no provider failed")
 	}
-	tracks, err := svc.GetTopTracks(context.Background(), domain.ProviderDeezer, "d1", nil, 10)
+	tracks, err := svc.GetTopTracks(t.Context(), domain.ProviderDeezer, "d1", nil, 10)
 	if err != nil {
 		t.Fatalf("GetTopTracks error = %v", err)
 	}
@@ -895,7 +866,7 @@ func TestGetTopTracks_v2_corroboratedFirst(t *testing.T) {
 		domain.ProviderITunes: itunes,
 	}, memory.ArtistIdentities(store))
 
-	resp, err := svc.GetTopTracks(context.Background(), domain.ProviderDeezer, "d1", nil, 10)
+	resp, err := svc.GetTopTracks(t.Context(), domain.ProviderDeezer, "d1", nil, 10)
 	if err != nil {
 		t.Fatalf("GetTopTracks error = %v", err)
 	}
@@ -928,7 +899,8 @@ func completeArtistContentArgs() artistContentArgs {
 }
 
 func (a artistContentArgs) build() (*service.GetArtistContentService, error) {
-	return service.NewGetArtistContentService(a.providers, a.tracklists, a.identity, a.anchoring, a.discography, a.breaker)
+	svc, err := service.NewGetArtistContentService(a.providers, a.tracklists, a.identity, a.anchoring, a.discography, a.breaker)
+	return svc, errtest.Surface(err)
 }
 
 func TestNewGetArtistContentService_RefusesEveryMissingCollaborator(t *testing.T) {
@@ -1006,7 +978,7 @@ func TestNoAnchoring_LeavesTheAnswerAndTheBreakerUntouched(t *testing.T) {
 
 	for name, fetch := range identityContentFetchers {
 		t.Run(name, func(t *testing.T) {
-			resp, err := fetch(svc)
+			resp, err := fetch(t.Context(), svc)
 			if err != nil {
 				t.Fatalf("error = %v", err)
 			}
@@ -1065,7 +1037,7 @@ func TestGetAlbums_v2_anchorErrorShipsUnfilteredAlbumsAsPartialWithOneWarn(t *te
 	leaky := &url.Error{Op: "Get", URL: "https://musicbrainz.org/ws/2/?api_key=" + secret, Err: errors.New("connection refused")}
 	openBreaker := service.NewCircuitBreaker(clock.Now)
 	for range artistBreakerTripsAfter {
-		openBreaker.RecordFailure(context.Background(), domain.ProviderMusicBrainz, service.Admission{})
+		openBreaker.RecordFailure(t.Context(), domain.ProviderMusicBrainz, service.Admission{})
 	}
 	cases := map[string]*service.GetArtistContentService{
 		"anchor error": anchoredAlbumsService(t, stubMBAnchor{err: leaky}),
@@ -1074,7 +1046,7 @@ func TestGetAlbums_v2_anchorErrorShipsUnfilteredAlbumsAsPartialWithOneWarn(t *te
 	for name, svc := range cases {
 		t.Run(name, func(t *testing.T) {
 			buf := memory.CaptureProductionLogs(t)
-			resp, err := svc.GetAlbums(context.Background(), domain.ProviderDeezer, "d1", nil, 50)
+			resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "d1", nil, 50)
 			if err != nil {
 				t.Fatalf("GetAlbums error = %v", err)
 			}
@@ -1094,7 +1066,7 @@ func TestGetAlbums_v2_anchorErrorShipsUnfilteredAlbumsAsPartialWithOneWarn(t *te
 
 func TestGetAlbums_v2_anchorWithNoTitlesIsSilentNoOp(t *testing.T) {
 	buf := memory.CaptureProductionLogs(t)
-	resp, err := anchoredAlbumsService(t, stubMBAnchor{}).GetAlbums(context.Background(), domain.ProviderDeezer, "d1", nil, 50)
+	resp, err := anchoredAlbumsService(t, stubMBAnchor{}).GetAlbums(t.Context(), domain.ProviderDeezer, "d1", nil, 50)
 	if err != nil {
 		t.Fatalf("GetAlbums error = %v", err)
 	}
@@ -1108,7 +1080,7 @@ func TestGetAlbums_v2_anchorWithNoTitlesIsSilentNoOp(t *testing.T) {
 
 func TestGetAlbums_v2_anchorErrorAfterCallerLeftIsSilent(t *testing.T) {
 	buf := memory.CaptureProductionLogs(t)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	svc := anchoredAlbumsService(t, stubMBAnchor{err: context.Canceled})
 	cancel()
 	resp, err := svc.GetAlbums(ctx, domain.ProviderDeezer, "d1", nil, 50)
@@ -1144,7 +1116,7 @@ func anchoredAlbumsServiceWith(t testing.TB, anchor ports.MusicBrainzDiscography
 
 func TestGetAlbums_v2_callerLeavingDuringAnchorLookupIsSilentAndNotPartial(t *testing.T) {
 	buf := memory.CaptureProductionLogs(t)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	anchorCalled := false
 	svc := anchoredAlbumsServiceWith(t, funcMBAnchor(func(context.Context, string) ([]string, error) {
@@ -1172,7 +1144,7 @@ func TestGetAlbums_v2_callerLeavingDuringAnchorLookupIsSilentAndNotPartial(t *te
 
 func TestGetAlbums_v2_callerDeadlinePassingDuringAnchorLookupIsSilent(t *testing.T) {
 	buf := memory.CaptureProductionLogs(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
 	anchorCalled := false
 	svc := anchoredAlbumsServiceWith(t, funcMBAnchor(func(context.Context, string) ([]string, error) {
@@ -1210,7 +1182,7 @@ func TestGetAlbums_v2_anchorTimeoutWhileCallerStillWaitingIsPartialWithOneWarn(t
 			svc := anchoredAlbumsServiceWith(t, funcMBAnchor(func(context.Context, string) ([]string, error) {
 				return nil, anchorErr
 			}))
-			resp, err := svc.GetAlbums(context.Background(), domain.ProviderDeezer, "d1", nil, 50)
+			resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "d1", nil, 50)
 			if err != nil {
 				t.Fatalf("GetAlbums error = %v", err)
 			}
@@ -1229,12 +1201,12 @@ func TestGetAlbums_v2_openBreakerAndFailingAnchorWarnOnce(t *testing.T) {
 	buf := memory.CaptureProductionLogs(t)
 	openBreaker := service.NewCircuitBreaker(clock.Now)
 	for range artistBreakerTripsAfter {
-		openBreaker.RecordFailure(context.Background(), domain.ProviderMusicBrainz, service.Admission{})
+		openBreaker.RecordFailure(t.Context(), domain.ProviderMusicBrainz, service.Admission{})
 	}
 	svc := anchoredAlbumsServiceWith(t, funcMBAnchor(func(context.Context, string) ([]string, error) {
 		return nil, errors.New("mb unavailable")
 	}), memory.ArtistBreaker(openBreaker))
-	resp, err := svc.GetAlbums(context.Background(), domain.ProviderDeezer, "d1", nil, 50)
+	resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "d1", nil, 50)
 	if err != nil {
 		t.Fatalf("GetAlbums error = %v", err)
 	}
@@ -1251,9 +1223,9 @@ func TestGetAlbums_v2_openBreakerAfterCallerLeftIsSilent(t *testing.T) {
 	buf := memory.CaptureProductionLogs(t)
 	openBreaker := service.NewCircuitBreaker(clock.Now)
 	for range artistBreakerTripsAfter {
-		openBreaker.RecordFailure(context.Background(), domain.ProviderMusicBrainz, service.Admission{})
+		openBreaker.RecordFailure(t.Context(), domain.ProviderMusicBrainz, service.Admission{})
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	deezer := &memory.ArtistContentProvider{
 		GetAlbumsFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
@@ -1289,7 +1261,7 @@ func TestGetAlbums_v2_anchorFailureWarnCarriesNoSecretFromTheErrorURL(t *testing
 		t.Run(name, func(t *testing.T) {
 			buf := memory.CaptureProductionLogs(t)
 			leaky := &url.Error{Op: "Get", URL: u, Err: errors.New("i/o timeout")}
-			resp, err := anchoredAlbumsService(t, stubMBAnchor{err: leaky}).GetAlbums(context.Background(), domain.ProviderDeezer, "d1", nil, 50)
+			resp, err := anchoredAlbumsService(t, stubMBAnchor{err: leaky}).GetAlbums(t.Context(), domain.ProviderDeezer, "d1", nil, 50)
 			if err != nil {
 				t.Fatalf("GetAlbums error = %v", err)
 			}
@@ -1310,7 +1282,7 @@ func TestGetAlbums_v2_anchorFailureWarnCarriesNoBearerToken(t *testing.T) {
 	const token = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl"
 	buf := memory.CaptureProductionLogs(t)
 	anchorErr := errors.New("mb anchor: 401 for request with Authorization: Bearer " + token)
-	resp, err := anchoredAlbumsService(t, stubMBAnchor{err: anchorErr}).GetAlbums(context.Background(), domain.ProviderDeezer, "d1", nil, 50)
+	resp, err := anchoredAlbumsService(t, stubMBAnchor{err: anchorErr}).GetAlbums(t.Context(), domain.ProviderDeezer, "d1", nil, 50)
 	if err != nil {
 		t.Fatalf("GetAlbums error = %v", err)
 	}

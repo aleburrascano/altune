@@ -6,7 +6,6 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/logging"
-	"context"
 	"log/slog"
 	"math"
 	"net/http"
@@ -33,16 +32,16 @@ func routerWith(mw func(http.Handler) http.Handler, status int) http.Handler {
 	return r
 }
 
-func serveTrack(h http.Handler) *httptest.ResponseRecorder {
+func serveTrack(t *testing.T, h http.Handler) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/tracks/42", nil))
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/42", nil))
 	return rec
 }
 
 func TestObserver_RecordPanicDoesNotFailRequest(t *testing.T) {
 	panicRec := func(string, time.Duration, int) { panic("boom") }
 
-	rec := serveTrack(routerRecordingWith(panicRec, http.StatusTeapot))
+	rec := serveTrack(t, routerRecordingWith(panicRec, http.StatusTeapot))
 
 	if rec.Code != http.StatusTeapot {
 		t.Fatalf("status = %d, want %d, a recording panic must not fail the request", rec.Code, http.StatusTeapot)
@@ -55,8 +54,8 @@ func TestObserver_RecordPanicDoesNotFailRequest(t *testing.T) {
 func TestObserver_RecordPanicIsLoggedOnceWithTheRequestID(t *testing.T) {
 	ring := logging.CaptureRing(t, "error")
 	panicRec := func(string, time.Duration, int) { panic("histogram exploded") }
-	req := httptest.NewRequest(http.MethodGet, "/v1/tracks/42", nil)
-	req = req.WithContext(logging.ContextWithCorrelationID(context.Background(), "corr-reqm-3"))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/42", nil)
+	req = req.WithContext(logging.ContextWithCorrelationID(t.Context(), "corr-reqm-3"))
 
 	routerRecordingWith(panicRec, http.StatusOK).ServeHTTP(httptest.NewRecorder(), req)
 
@@ -81,7 +80,7 @@ func TestObserver_RecordsRoutePattern(t *testing.T) {
 	var gotRoute atomic.Value
 	rec := func(route string, _ time.Duration, _ int) { gotRoute.Store(route) }
 
-	serveTrack(routerRecordingWith(rec, http.StatusOK))
+	serveTrack(t, routerRecordingWith(rec, http.StatusOK))
 
 	if got := gotRoute.Load(); got != "/v1/tracks/{trackId}" {
 		t.Fatalf("recorded route = %v, want /v1/tracks/{trackId}", got)
@@ -95,7 +94,7 @@ func TestObserver_RecordsTheUnmatchedRouteOutsideARouter(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
-	serveTrack(h)
+	serveTrack(t, h)
 
 	if gotRoute != "unmatched" {
 		t.Fatalf("recorded route = %q, want unmatched when no router matched", gotRoute)
@@ -106,7 +105,7 @@ func TestObserver_RecordsResponseStatus(t *testing.T) {
 	var gotStatus atomic.Int64
 	rec := func(_ string, _ time.Duration, status int) { gotStatus.Store(int64(status)) }
 
-	serveTrack(routerRecordingWith(rec, http.StatusServiceUnavailable))
+	serveTrack(t, routerRecordingWith(rec, http.StatusServiceUnavailable))
 
 	if got := gotStatus.Load(); got != http.StatusServiceUnavailable {
 		t.Fatalf("recorded status = %d, want %d", got, http.StatusServiceUnavailable)
@@ -130,10 +129,10 @@ func capturingObserver(r *http.Request) (*http.Request, func(httpserver.Outcome)
 func TestObserver_RecordingIntoTheRegistryAllocatesNothingBeyondTheMeasurement(t *testing.T) {
 	recording := routerWith(httpserver.ObserveRequests(clock.Now, observer.New(service.New().Observe)), http.StatusOK)
 	measuringOnly := routerWith(httpserver.ObserveRequests(clock.Now, capturingObserver), http.StatusOK)
-	serveTrack(recording)
+	serveTrack(t, recording)
 
-	withRegistry := steadyStateAllocs(func() { serveTrack(recording) })
-	withoutRegistry := steadyStateAllocs(func() { serveTrack(measuringOnly) })
+	withRegistry := steadyStateAllocs(func() { serveTrack(t, recording) })
+	withoutRegistry := steadyStateAllocs(func() { serveTrack(t, measuringOnly) })
 
 	if withRegistry != withoutRegistry {
 		t.Fatalf("a request recorded into a registry = %v allocs, one that is only measured = %v, want the same", withRegistry, withoutRegistry)

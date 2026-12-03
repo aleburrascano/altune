@@ -10,8 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
 type fakeTrackRepo struct {
@@ -35,7 +33,7 @@ var _ library.TrackReadWriter = (*fakeTrackRepo)(nil)
 func readyFixture(t *testing.T, ref string) (library.ReadyAudioTrack, *fakeTrackRepo) {
 	t.Helper()
 	id := librarytest.NewTrackId()
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	track := librarytest.RestoreTrack(librarytest.TrackSnapshot{ID: id, UserId: userId, DownloadStatus: music.AcquisitionReady, AudioRef: &ref})
 	repo := &fakeTrackRepo{tracks: map[library.TrackId]*library.Track{id: track}}
 	return library.ReadyAudioTrack{Id: id, UserId: userId, Title: "T", Artist: "A", AudioRef: ref}, repo
@@ -66,7 +64,7 @@ func TestCheckWithNoTracksMakesNoRepoCalls(t *testing.T) {
 
 func TestCheckCountsNothingWhenTheFileExists(t *testing.T) {
 	dir := t.TempDir()
-	ref := uuid.NewString() + "/song.mp3"
+	ref := ids.Real().String() + "/song.mp3"
 	writeAudio(t, dir, ref)
 	track, repo := readyFixture(t, ref)
 
@@ -79,7 +77,7 @@ func TestCheckCountsNothingWhenTheFileExists(t *testing.T) {
 }
 
 func TestCheckReportsMissingFileAndTouchesNoRepo(t *testing.T) {
-	track, repo := readyFixture(t, uuid.NewString()+"/song.mp3")
+	track, repo := readyFixture(t, ids.Real().String()+"/song.mp3")
 
 	orphaned := orphans.Check(context.Background(), []library.ReadyAudioTrack{track}, librarytest.NewFilesystemAudioStore(t.TempDir(), librarytest.DiscardFSCallMetrics()))
 
@@ -92,7 +90,7 @@ func TestCheckReportsMissingFileAndTouchesNoRepo(t *testing.T) {
 }
 
 func TestFixDoesNotCountATrackItCouldNotMark(t *testing.T) {
-	track, repo := readyFixture(t, uuid.NewString()+"/song.mp3")
+	track, repo := readyFixture(t, ids.Real().String()+"/song.mp3")
 	repo.tracks = map[library.TrackId]*library.Track{}
 
 	fixed := orphans.Fix(context.Background(), []library.ReadyAudioTrack{track}, repo)
@@ -103,7 +101,7 @@ func TestFixDoesNotCountATrackItCouldNotMark(t *testing.T) {
 }
 
 func TestFixMarksMissingFileFailed(t *testing.T) {
-	track, repo := readyFixture(t, uuid.NewString()+"/song.mp3")
+	track, repo := readyFixture(t, ids.Real().String()+"/song.mp3")
 
 	fixed := orphans.Fix(context.Background(), []library.ReadyAudioTrack{track}, repo)
 
@@ -121,8 +119,8 @@ func TestFixMarksMissingFileFailed(t *testing.T) {
 
 func TestCheckTreatsASiblingUsersFileAsMissing(t *testing.T) {
 	dir := t.TempDir()
-	ref := uuid.NewString() + "/song.mp3"
-	writeAudio(t, dir, uuid.NewString()+"/song.mp3")
+	ref := ids.Real().String() + "/song.mp3"
+	writeAudio(t, dir, ids.Real().String()+"/song.mp3")
 	track, repo := readyFixture(t, ref)
 
 	orphaned := orphans.Check(context.Background(), []library.ReadyAudioTrack{track}, librarytest.NewFilesystemAudioStore(dir, librarytest.DiscardFSCallMetrics()))

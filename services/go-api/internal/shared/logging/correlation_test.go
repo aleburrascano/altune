@@ -15,7 +15,7 @@ func TestCorrelationHandler_StampsEveryContextLog(t *testing.T) {
 	defer slog.SetDefault(prev)
 	ring := logging.Setup("debug")
 
-	ctx := logging.ContextWithCorrelationID(context.Background(), "corr-xyz789")
+	ctx := logging.ContextWithCorrelationID(t.Context(), "corr-xyz789")
 	slog.InfoContext(ctx, "deep.domain.event", "detail", "v")
 
 	found := false
@@ -38,7 +38,7 @@ func TestCorrelationHandler_NoIDLeavesRecordUntagged(t *testing.T) {
 	defer slog.SetDefault(prev)
 	ring := logging.Setup("debug")
 
-	slog.InfoContext(context.Background(), "no.correlation")
+	slog.InfoContext(t.Context(), "no.correlation")
 
 	for _, r := range ring.Snapshot() {
 		if r.Message == "no.correlation" {
@@ -52,11 +52,11 @@ func TestCorrelationHandler_NoIDLeavesRecordUntagged(t *testing.T) {
 }
 
 func TestCorrelationHandler_StampsTheJobRunAndKeepsAnExplicitJob(t *testing.T) {
-	logger, _, out := setupLogger(t, "info", false)
-	ctx := logging.ContextWithJobRun(context.Background(), "reconcile", "run-1")
+	logger, _, out := setupLogger(t, "info")
+	ctx := logging.ContextWithJobRun(t.Context(), "reconcile", "run-1")
 
 	logger.InfoContext(ctx, "stamped")
-	logger.InfoContext(ctx, "explicit", "job", "other")
+	logger.InfoContext(ctx, "explicit", logging.KeyJob, "other")
 
 	lines := strings.Split(strings.TrimSpace(out()), "\n")
 	if len(lines) != 2 {
@@ -71,10 +71,10 @@ func TestCorrelationHandler_StampsTheJobRunAndKeepsAnExplicitJob(t *testing.T) {
 }
 
 func TestCorrelationHandler_DoesNotDuplicate(t *testing.T) {
-	logger, _, out := setupLogger(t, "info", false)
-	ctx := logging.ContextWithCorrelationID(context.Background(), "from-ctx")
+	logger, _, out := setupLogger(t, "info")
+	ctx := logging.ContextWithCorrelationID(t.Context(), "from-ctx")
 
-	logger.InfoContext(ctx, "msg", "corr_id", "explicit")
+	logger.InfoContext(ctx, "msg", logging.KeyCorrelationID, "explicit")
 
 	line := out()
 	if got := strings.Count(line, `"corr_id"`); got != 1 || !strings.Contains(line, `"corr_id":"explicit"`) {
@@ -84,7 +84,7 @@ func TestCorrelationHandler_DoesNotDuplicate(t *testing.T) {
 
 func TestCorrelationHandler_StampsLogsThroughDerivedLoggers(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
-	ctx := logging.ContextWithCorrelationID(context.Background(), "derived-corr")
+	ctx := logging.ContextWithCorrelationID(t.Context(), "derived-corr")
 
 	logger.With("k", "v").InfoContext(ctx, "derived")
 
@@ -95,7 +95,7 @@ func TestCorrelationHandler_StampsLogsThroughDerivedLoggers(t *testing.T) {
 }
 
 func TestCorrelationAttr_CarriesContextID(t *testing.T) {
-	ctx := logging.ContextWithCorrelationID(context.Background(), "corr-abc123")
+	ctx := logging.ContextWithCorrelationID(t.Context(), "corr-abc123")
 
 	got := logging.CorrelationAttr(ctx)
 
@@ -105,7 +105,7 @@ func TestCorrelationAttr_CarriesContextID(t *testing.T) {
 }
 
 func TestCorrelationIDFromContext_EmptyWithoutAnID(t *testing.T) {
-	if got := logging.CorrelationIDFromContext(context.Background()); got != "" {
+	if got := logging.CorrelationIDFromContext(t.Context()); got != "" {
 		t.Errorf("CorrelationIDFromContext = %q, want empty", got)
 	}
 }
@@ -115,7 +115,7 @@ func TestCorrelationAttr_KeepsEmptyIDOnTheRecord(t *testing.T) {
 	defer slog.SetDefault(prev)
 	ring := logging.Setup("debug")
 
-	slog.InfoContext(context.Background(), "audit.no_request", logging.CorrelationAttr(context.Background()))
+	slog.InfoContext(t.Context(), "audit.no_request", logging.CorrelationAttr(t.Context()))
 
 	for _, r := range ring.Snapshot() {
 		if r.Message != "audit.no_request" {
@@ -129,7 +129,10 @@ func TestCorrelationAttr_KeepsEmptyIDOnTheRecord(t *testing.T) {
 	t.Fatal("expected audit.no_request captured")
 }
 
-const sampleTraceID = "4bf92f3577b34da6a3ce929d0e0e4736"
+const (
+	sampleTraceID  = "4bf92f3577b34da6a3ce929d0e0e4736"
+	wireTraceIDKey = "trace_id"
+)
 
 func contextInSpan(t *testing.T) context.Context {
 	t.Helper()
@@ -142,7 +145,7 @@ func contextInSpan(t *testing.T) context.Context {
 		t.Fatalf("span id: %v", err)
 	}
 	span := trace.NewSpanContext(trace.SpanContextConfig{TraceID: traceID, SpanID: spanID, TraceFlags: trace.FlagsSampled})
-	return trace.ContextWithSpanContext(context.Background(), span)
+	return trace.ContextWithSpanContext(t.Context(), span)
 }
 
 func TestCorrelationHandler_StampsTheTraceIDOfTheSpanInContext(t *testing.T) {
@@ -159,7 +162,7 @@ func TestCorrelationHandler_StampsTheTraceIDOfTheSpanInContext(t *testing.T) {
 func TestCorrelationHandler_LeavesTraceIDOffOutsideASpan(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 
-	logger.InfoContext(context.Background(), "untraced.event")
+	logger.InfoContext(t.Context(), "untraced.event")
 
 	snap := ring.Snapshot()
 	if len(snap) != 1 {
@@ -183,9 +186,9 @@ func TestCorrelationHandler_StampsTraceAndCorrelationIDsTogether(t *testing.T) {
 }
 
 func TestCorrelationHandler_KeepsAnExplicitTraceID(t *testing.T) {
-	logger, _, out := setupLogger(t, "info", false)
+	logger, _, out := setupLogger(t, "info")
 
-	logger.InfoContext(contextInSpan(t), "msg", "trace_id", "explicit")
+	logger.InfoContext(contextInSpan(t), "msg", wireTraceIDKey, "explicit")
 
 	line := out()
 	if got := strings.Count(line, `"trace_id"`); got != 1 || !strings.Contains(line, `"trace_id":"explicit"`) {

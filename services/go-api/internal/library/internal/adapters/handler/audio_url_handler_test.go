@@ -10,6 +10,7 @@ import (
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/httpserver"
+	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
 	"context"
 	"encoding/json"
@@ -20,7 +21,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 )
 
 const audioURLBatchCap = 200
@@ -65,11 +65,11 @@ func TestAudioURLs_ReportPrefetchKillSwitch(t *testing.T) {
 }
 
 func unknownTrackIDs(n int) []string {
-	ids := make([]string, n)
-	for i := range ids {
-		ids[i] = uuid.NewString()
+	unknown := make([]string, n)
+	for i := range unknown {
+		unknown[i] = ids.Real().String()
 	}
-	return ids
+	return unknown
 }
 
 func TestAudioURLs_TheBatchCapIsTwoHundred(t *testing.T) {
@@ -124,7 +124,7 @@ func TestCorrelationID_ReachesCatalogServiceLogs(t *testing.T) {
 	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, failingSigner{memory.NewAudioStore()}, clock.Now, &librarytest.Metrics{}), clock.Now, handler.AudioURLSettings{}).Routes(router)
 
 	const inbound = "trace-abc12345"
-	req := httptest.NewRequest(http.MethodPost, "/audio-urls", jsonBody(t, resolveRequest{TrackIDs: []string{track.ID().UUID().String()}}))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/audio-urls", jsonBody(t, resolveRequest{TrackIDs: []string{track.ID().UUID().String()}}))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Correlation-ID", inbound)
 	rec := sendAs(router, req, librarytest.UserId())
@@ -156,7 +156,7 @@ func TestAudioURLs_ARefusedCatalogDatabaseAnswersTemporarilyUnavailable(t *testi
 	signer := &countingAudioStore{AudioStore: memory.NewAudioStore()}
 	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, signer, clock.Now, &librarytest.Metrics{}), clock.Now, handler.AudioURLSettings{}).Routes(router)
 
-	rec := request(t, router, http.MethodPost, "/audio-urls", jsonBody(t, resolveRequest{TrackIDs: []string{uuid.NewString()}}))
+	rec := request(t, router, http.MethodPost, "/audio-urls", jsonBody(t, resolveRequest{TrackIDs: []string{ids.Real().String()}}))
 
 	assertCatalogTemporarilyUnavailable(t, rec)
 }

@@ -69,7 +69,7 @@ func TestFindClosest_OversizedQueryIssuesBoundedPipelinedTrigramLookups(t *testi
 	store := newVocabularyStore(t, client, lowercaseNorm, cache.NoMetaphone)
 
 	hostile := strings.Repeat("qwertyuiopasdfghjklz", 500)
-	if _, err := store.FindClosest(context.Background(), hostile, 5); err != nil {
+	if _, err := store.FindClosest(t.Context(), hostile, 5); err != nil {
 		t.Fatalf("FindClosest: %v", err)
 	}
 
@@ -120,7 +120,7 @@ func TestVocabularyStore_Redis_OversizedFuzzyQueryIsOneRoundTripAndStillMatches(
 	counter := &passthroughCounter{}
 	client.AddHook(counter)
 	store := newVocabularyStore(t, client, lowercaseNorm, cache.NoMetaphone)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	term := "qaboundsmegaman"
 	if err := store.Add(ctx, domain.SpellingHintsEntry{Term: "QABoundsMegaman", TermNorm: term, Kind: "track", Popularity: 1}); err != nil {
@@ -293,7 +293,7 @@ func seedSharedTrigramVocabulary(t *testing.T, store *cache.RedisVocabularyStore
 		entries = append(entries, vocabTrack(fmt.Sprintf("the%05d", i)))
 	}
 	for chunk := range slices.Chunk(entries, 2000) {
-		if err := store.BulkAdd(context.Background(), chunk); err != nil {
+		if err := store.BulkAdd(t.Context(), chunk); err != nil {
 			t.Fatalf("BulkAdd: %v", err)
 		}
 	}
@@ -316,7 +316,7 @@ func TestFindClosest_CommonTrigramLoadsBoundedCandidatesInThreeRoundTrips(t *tes
 	stub.reset()
 
 	start := clock.Now()
-	got, err := store.FindClosest(context.Background(), "themesonh", 5)
+	got, err := store.FindClosest(t.Context(), "themesonh", 5)
 	elapsed := clock.Now().Sub(start)
 
 	if err != nil {
@@ -345,7 +345,7 @@ func TestFindClosest_ShortQueryLooksUpEveryTrigramInOrder(t *testing.T) {
 	client, stub := newStubRedisClient(t)
 	store := newVocabularyStore(t, client, lowercaseNorm, cache.NoMetaphone)
 
-	if _, err := store.FindClosest(context.Background(), "megaman", 5); err != nil {
+	if _, err := store.FindClosest(t.Context(), "megaman", 5); err != nil {
 		t.Fatalf("FindClosest: %v", err)
 	}
 
@@ -390,7 +390,7 @@ func TestFindClosest_HugeTrigramAndMetaphoneSetsAreReadUnderTheCap(t *testing.T)
 		stub.sadd(vocabMetaPrefix+"K", member)
 	}
 
-	if _, err := store.FindClosest(context.Background(), "the", 5); err != nil {
+	if _, err := store.FindClosest(t.Context(), "the", 5); err != nil {
 		t.Fatalf("FindClosest: %v", err)
 	}
 

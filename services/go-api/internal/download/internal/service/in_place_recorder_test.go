@@ -40,13 +40,13 @@ func TestInPlaceRecorder_AStateFailureAfterTheVerdictIsReturnedAndRetryRewritesT
 	id := ids.NewTrackId()
 	record := domain.InPlaceRecord{AudioRef: "ref", Generation: 2, Verdict: "hard", Grade: "A"}
 
-	recorded, err := recorder.RecordInPlace(context.Background(), id, record)
+	recorded, err := recorder.RecordInPlace(t.Context(), id, record)
 	if err == nil || recorded {
 		t.Fatalf("RecordInPlace = %v, %v, want the state error and not recorded", recorded, err)
 	}
 
 	state.FailWith(nil)
-	recorded, err = recorder.RecordInPlace(context.Background(), id, record)
+	recorded, err = recorder.RecordInPlace(t.Context(), id, record)
 	if err != nil || !recorded {
 		t.Fatalf("retried RecordInPlace = %v, %v, want recorded", recorded, err)
 	}
@@ -59,7 +59,7 @@ func TestInPlaceRecorder_AVerdictOnAFileThatChangedWritesNoState(t *testing.T) {
 	verdicts := &fakeVerdicts{recorded: false}
 	state := memory.NewUpgradeState(clock.Now)
 
-	recorded, err := newInPlaceRecorder(t, verdicts, state).RecordInPlace(context.Background(), ids.NewTrackId(), domain.InPlaceRecord{AudioRef: "old"})
+	recorded, err := newInPlaceRecorder(t, verdicts, state).RecordInPlace(t.Context(), ids.NewTrackId(), domain.InPlaceRecord{AudioRef: "old"})
 
 	if err != nil || recorded || state.InPlaceStateWrites() != 0 {
 		t.Errorf("RecordInPlace = %v, %v, state writes = %d, want not recorded and no state write", recorded, err, state.InPlaceStateWrites())
@@ -70,7 +70,7 @@ func TestInPlaceRecorder_AVerdictErrorWritesNoState(t *testing.T) {
 	verdicts := &fakeVerdicts{err: errors.New("library down")}
 	state := memory.NewUpgradeState(clock.Now)
 
-	_, err := newInPlaceRecorder(t, verdicts, state).RecordInPlace(context.Background(), ids.NewTrackId(), domain.InPlaceRecord{})
+	_, err := newInPlaceRecorder(t, verdicts, state).RecordInPlace(t.Context(), ids.NewTrackId(), domain.InPlaceRecord{})
 
 	if !errors.Is(err, verdicts.err) || state.InPlaceStateWrites() != 0 {
 		t.Errorf("RecordInPlace = %v, state writes = %d, want the verdict error and no state write", err, state.InPlaceStateWrites())

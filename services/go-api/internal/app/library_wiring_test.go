@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/app"
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
 	"net"
@@ -17,10 +18,7 @@ import (
 
 func blackHoleDatabase(t *testing.T) string {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	ln := timingtest.Listen(t)
 	var held []net.Conn
 	done := make(chan struct{})
 	go func() {
@@ -45,7 +43,7 @@ func blackHoleDatabase(t *testing.T) string {
 
 func blackHolePool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	pool, err := pgxpool.New(context.Background(), blackHoleDatabase(t))
+	pool, err := pgxpool.New(t.Context(), blackHoleDatabase(t))
 	if err != nil {
 		t.Fatalf("pgxpool.New: %v", err)
 	}
@@ -93,7 +91,7 @@ func TestCatalog_ADBCallTimeoutReachesOperatorLiveMetrics(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		cancel()
-		assembly.Shutdown(context.Background())
+		assembly.Shutdown(timingtest.CleanupContext(t))
 	})
 	h, token := assembly.Handler(), signedToken(t, fixture.key, fixture.operator)
 

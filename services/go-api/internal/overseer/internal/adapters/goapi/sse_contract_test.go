@@ -3,6 +3,8 @@ package goapi_test
 import (
 	"altune/go-api/internal/overseer/internal/adapters/goapi"
 	"altune/go-api/internal/overseer/internal/domain"
+	"altune/go-api/internal/shared/errtest"
+	"altune/go-api/internal/shared/timingtest"
 	"bufio"
 	"encoding/json"
 	"errors"
@@ -25,7 +27,7 @@ func consumeStream(t *testing.T, stream string) (*goapi.Consumer, func()) {
 	if err != nil {
 		t.Fatalf("NewConsumer: %v", err)
 	}
-	return c, startConsumer(c)
+	return c, startConsumer(t, c)
 }
 
 func nextEvent(t *testing.T, c *goapi.Consumer) domain.Event {
@@ -33,7 +35,7 @@ func nextEvent(t *testing.T, c *goapi.Consumer) domain.Event {
 	select {
 	case ev := <-c.Events():
 		return ev
-	case <-time.After(5 * time.Second):
+	case <-timingtest.After(5 * time.Second):
 		t.Fatal("no event decoded from the stream")
 		return domain.Event{}
 	}
@@ -42,7 +44,7 @@ func nextEvent(t *testing.T, c *goapi.Consumer) domain.Event {
 func streamEndedWith(t *testing.T, c *goapi.Consumer) error {
 	t.Helper()
 	waitUntil(t, func() bool { return c.LastError() != nil }, "the stream to end")
-	return c.LastError()
+	return errtest.Surface(c.LastError())
 }
 
 func TestSSEDecoderParsesWireForm(t *testing.T) {

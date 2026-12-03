@@ -39,7 +39,7 @@ var vibesRequest = domain.FindRequest{Title: "2021 Vibes", Artist: "LUCKI", Dura
 
 func find(t *testing.T, songs []ytmsearch.Song, req domain.FindRequest) []domain.AudioCandidate {
 	t.Helper()
-	got, err := ytmsearch.NewSource(&fakeSongSearch{songs: songs}, &recordingDownloader{}).Find(context.Background(), req)
+	got, err := ytmsearch.NewSource(&fakeSongSearch{songs: songs}, &recordingDownloader{}).Find(t.Context(), req)
 	if err != nil {
 		t.Fatalf("Find: %v", err)
 	}
@@ -48,7 +48,7 @@ func find(t *testing.T, songs []ytmsearch.Song, req domain.FindRequest) []domain
 
 func TestSource_AStrongArtTrackHitIsOneResolvedCandidate(t *testing.T) {
 	search := &fakeSongSearch{songs: []ytmsearch.Song{atv("LMDLNLM6Ji8", "2021 Vibes", []string{"LUCKI"}, 125, true)}}
-	got, err := ytmsearch.NewSource(search, &recordingDownloader{}).Find(context.Background(), vibesRequest)
+	got, err := ytmsearch.NewSource(search, &recordingDownloader{}).Find(t.Context(), vibesRequest)
 	if err != nil {
 		t.Fatalf("Find: %v", err)
 	}
@@ -195,7 +195,7 @@ func TestSource_TheCatalogAlbumBreaksATie(t *testing.T) {
 
 func TestSource_SearchErrorsAreReturned(t *testing.T) {
 	src := ytmsearch.NewSource(&fakeSongSearch{err: errors.New("innertube 503")}, &recordingDownloader{})
-	if _, err := src.Find(context.Background(), vibesRequest); err == nil {
+	if _, err := src.Find(t.Context(), vibesRequest); err == nil {
 		t.Fatal("Find error = nil, want the search error so the fallback runs and the outage is recorded")
 	}
 }
@@ -203,7 +203,7 @@ func TestSource_SearchErrorsAreReturned(t *testing.T) {
 func TestSource_FetchDownloadsTheCandidateURL(t *testing.T) {
 	downloader := &recordingDownloader{}
 	src := ytmsearch.NewSource(&fakeSongSearch{}, downloader)
-	if _, err := src.Fetch(context.Background(), downloadtest.Candidate("https://music.youtube.com/watch?v=LMDLNLM6Ji8"), t.TempDir()); err != nil {
+	if _, err := src.Fetch(t.Context(), downloadtest.Candidate("https://music.youtube.com/watch?v=LMDLNLM6Ji8"), t.TempDir()); err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
 	if downloader.gotURL != "https://music.youtube.com/watch?v=LMDLNLM6Ji8" {
@@ -238,7 +238,7 @@ func TestSource_AnOutageIsSourceUnavailable(t *testing.T) {
 		"the client timed out": clientFor(slow, 30*time.Millisecond),
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := ytmsearch.NewSource(client, &recordingDownloader{}).Find(context.Background(), vibesRequest)
+			_, err := ytmsearch.NewSource(client, &recordingDownloader{}).Find(t.Context(), vibesRequest)
 
 			if !isSourceUnavailable(err) {
 				t.Errorf("Find err = %v, want source unavailable", err)
@@ -262,7 +262,7 @@ func TestSource_ACancelledCallerIsNotAnOutage(t *testing.T) {
 	}))
 	t.Cleanup(slow.Close)
 	t.Cleanup(func() { close(hung) })
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	go func() {
 		select {
@@ -283,7 +283,7 @@ func TestSource_AnOutageNamesYtmsearch(t *testing.T) {
 	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTooManyRequests) }))
 	t.Cleanup(down.Close)
 
-	_, err := ytmsearch.NewSource(clientFor(down, time.Second), &recordingDownloader{}).Find(context.Background(), vibesRequest)
+	_, err := ytmsearch.NewSource(clientFor(down, time.Second), &recordingDownloader{}).Find(t.Context(), vibesRequest)
 
 	var unavailable *domain.SourceUnavailableError
 	if !errors.As(err, &unavailable) || unavailable.Source != domain.SourceName("ytmsearch") {

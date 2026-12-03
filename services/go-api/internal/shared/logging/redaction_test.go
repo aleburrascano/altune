@@ -35,7 +35,7 @@ func TestRingHandler_RedactsConfigSecretFields(t *testing.T) {
 		if strings.HasSuffix(key, "url") {
 			val = "postgres://user:" + secret + "@db.internal:5432/altune"
 		}
-		logger.Info("config.loaded", key, val, "corr_id", "abc123")
+		logger.Info("config.loaded", key, val, logging.KeyCorrelationID, "abc123")
 	}
 
 	for _, rec := range ring.Snapshot() {
@@ -55,7 +55,7 @@ func TestRingHandler_RedactsCredentialURLInErrorAttr(t *testing.T) {
 
 	const secret = "hunter2pw"
 	logger.Error("redis.dial.failed",
-		"error", "dial redis://default:"+secret+"@cache:6379: timeout",
+		logging.KeyError, "dial redis://default:"+secret+"@cache:6379: timeout",
 		"attempt", 3,
 	)
 
@@ -85,8 +85,8 @@ func TestSetup_dropsAuthorizationAndJWTAttrsFromRingAndStdout(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(prev) })
 
 	ring := logging.Setup("info")
-	slog.Info("outbound", "authorization", "Bearer abc123secret", "jwt", "eyJjwtvalue", "path", "/x")
-	w.Close()
+	slog.InfoContext(t.Context(), "outbound", "authorization", "Bearer abc123secret", "jwt", "eyJjwtvalue", logging.KeyPath, "/x")
+	_ = w.Close()
 	out, _ := io.ReadAll(r)
 
 	if strings.Contains(string(out), "abc123secret") || strings.Contains(string(out), "eyJjwtvalue") {
@@ -127,11 +127,11 @@ func TestRedaction_MasksPathsInFailureTextOnly(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 
 	logger.Error("acquire.failed",
-		"error", &fs.PathError{Op: "open", Path: "/srv/music/x.flac", Err: errors.New("nope")},
-		"panic", "boom at /home/ubuntu/secret/x.go",
-		"stack", "goroutine 1:\n\t/home/ubuntu/secret/x.go:12 +0x1",
+		logging.KeyError, &fs.PathError{Op: "open", Path: "/srv/music/x.flac", Err: errors.New("nope")},
+		logging.KeyPanic, "boom at /home/ubuntu/secret/x.go",
+		logging.KeyStack, "goroutine 1:\n\t/home/ubuntu/secret/x.go:12 +0x1",
 		"cause", fmt.Errorf("wrap: %w", &fs.PathError{Op: "read", Path: "/srv/music/y.flac", Err: errors.New("bad")}),
-		"path", "/v1/feedback",
+		logging.KeyPath, "/v1/feedback",
 	)
 
 	snap := ring.Snapshot()

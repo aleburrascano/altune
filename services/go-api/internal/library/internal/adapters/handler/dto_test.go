@@ -10,7 +10,6 @@ import (
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/requestuser"
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -26,8 +25,8 @@ func dtoTrackRoutes(addTrack *service.AddTrackService, repo *memory.TrackRepo) h
 		handler.NewFeaturedArtistHandler(nil, nil), clock.Now).Routes()
 }
 
-func serveAs(routes http.Handler, userId ids.UserId, method, body string) (int, []byte) {
-	req := httptest.NewRequest(method, "/", strings.NewReader(body))
+func serveAs(t *testing.T, routes http.Handler, userId ids.UserId, method, body string) (int, []byte) {
+	req := httptest.NewRequestWithContext(t.Context(), method, "/", strings.NewReader(body))
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), userId))
 	rec := httptest.NewRecorder()
 	routes.ServeHTTP(rec, req)
@@ -36,12 +35,12 @@ func serveAs(routes http.Handler, userId ids.UserId, method, body string) (int, 
 
 func postTrack(t *testing.T, addTrack *service.AddTrackService, userId ids.UserId, body string) (int, []byte) {
 	t.Helper()
-	return serveAs(dtoTrackRoutes(addTrack, memory.NewTrackRepo()), userId, http.MethodPost, body)
+	return serveAs(t, dtoTrackRoutes(addTrack, memory.NewTrackRepo()), userId, http.MethodPost, body)
 }
 
 func listTracksBody(t *testing.T, repo *memory.TrackRepo, userId ids.UserId) string {
 	t.Helper()
-	status, body := serveAs(dtoTrackRoutes(service.MustNewAddTrackService(repo, handler.NewWireEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real), repo), userId, http.MethodGet, "")
+	status, body := serveAs(t, dtoTrackRoutes(service.MustNewAddTrackService(repo, handler.NewWireEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real), repo), userId, http.MethodGet, "")
 	if status != http.StatusOK {
 		t.Fatalf("GET /tracks status = %d, body %s", status, body)
 	}
@@ -89,7 +88,7 @@ func TestTrackToDTO_EmptyAlbumIsNull(t *testing.T) {
 	repo := memory.NewTrackRepo()
 	userId := librarytest.UserId()
 	stored := librarytest.RestoreTrack(librarytest.TrackSnapshot{ID: librarytest.NewTrackId(), UserId: userId, Title: "Single", Artist: "Artist", Album: ""})
-	if _, _, err := repo.Add(context.Background(), stored); err != nil {
+	if _, _, err := repo.Add(t.Context(), stored); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 
@@ -117,7 +116,7 @@ func addWithRecordedEvents(t *testing.T, input service.AddTrackInput) (*domain.T
 	t.Helper()
 	pub := &memory.RecordingPlaylistPublisher{}
 	svc := service.MustNewAddTrackService(memory.NewTrackRepo(), handler.NewWireEvents(pub), &memory.Scheduler{}, clock.Now, ids.Real)
-	out, err := svc.Execute(context.Background(), librarytest.UserId(), input)
+	out, err := svc.Execute(t.Context(), librarytest.UserId(), input)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}

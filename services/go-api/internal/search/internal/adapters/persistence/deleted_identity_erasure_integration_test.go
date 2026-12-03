@@ -8,17 +8,16 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
-	"context"
+	"altune/go-api/internal/shared/timingtest"
 	"errors"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func standUpIdentityStore(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	ctx := context.Background()
+	ctx := t.Context()
 
 	var existing *string
 	if err := pool.QueryRow(ctx, `SELECT to_regclass('auth.users')::text`).Scan(&existing); err != nil {
@@ -32,13 +31,13 @@ func standUpIdentityStore(t *testing.T, pool *pgxpool.Pool) {
 		t.Fatalf("create the identity store: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DROP SCHEMA IF EXISTS auth CASCADE`)
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DROP SCHEMA IF EXISTS auth CASCADE`)
 	})
 }
 
 func adoptStoredOwners(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	if _, err := pool.Exec(context.Background(), `
+	if _, err := pool.Exec(t.Context(), `
 		INSERT INTO auth.users (id)
 		SELECT user_id FROM search_history
 		UNION SELECT user_id FROM search_favorites
@@ -50,7 +49,7 @@ func adoptStoredOwners(t *testing.T, pool *pgxpool.Pool) {
 
 func forgetIdentity(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) {
 	t.Helper()
-	if _, err := pool.Exec(context.Background(),
+	if _, err := pool.Exec(t.Context(),
 		`DELETE FROM auth.users WHERE id = $1`, owner.UUID()); err != nil {
 		t.Fatalf("forget identity: %v", err)
 	}
@@ -76,7 +75,7 @@ func countStoredRows(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) storedR
 func countSeededRows(t *testing.T, pool *pgxpool.Pool, countSQL string, owner ids.UserId) int {
 	t.Helper()
 	var n int
-	if err := pool.QueryRow(context.Background(), countSQL, owner.UUID(), seededQuery).Scan(&n); err != nil {
+	if err := pool.QueryRow(t.Context(), countSQL, owner.UUID(), seededQuery).Scan(&n); err != nil {
 		t.Fatalf("count seeded rows of %s: %v", owner.UUID(), err)
 	}
 	return n
@@ -85,7 +84,7 @@ func countSeededRows(t *testing.T, pool *pgxpool.Pool, countSQL string, owner id
 func countOwnedRows(t *testing.T, pool *pgxpool.Pool, countSQL string, owner ids.UserId) int {
 	t.Helper()
 	var n int
-	if err := pool.QueryRow(context.Background(), countSQL, owner.UUID()).Scan(&n); err != nil {
+	if err := pool.QueryRow(t.Context(), countSQL, owner.UUID()).Scan(&n); err != nil {
 		t.Fatalf("count rows of %s: %v", owner.UUID(), err)
 	}
 	return n
@@ -93,7 +92,7 @@ func countOwnedRows(t *testing.T, pool *pgxpool.Pool, countSQL string, owner ids
 
 func seedEveryDiscoveryTableFor(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) {
 	t.Helper()
-	ctx := context.Background()
+	ctx := t.Context()
 	t.Cleanup(func() { deleteStoredRowsOf(t, pool, owner) })
 
 	history := persistence.NewPostgresSearchHistoryRepository(pool)
@@ -135,7 +134,7 @@ func deleteStoredRowsOf(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) {
 		`DELETE FROM search_favorites WHERE user_id = $1 AND entity_key = $2`,
 		`DELETE FROM search_events WHERE user_id = $1 AND query_norm = $2`,
 	} {
-		if _, err := pool.Exec(context.Background(), deleteSQL, owner.UUID(), seededQuery); err != nil {
+		if _, err := pool.Exec(timingtest.CleanupContext(t), deleteSQL, owner.UUID(), seededQuery); err != nil {
 			t.Fatalf("clean up rows of %s: %v", owner.UUID(), err)
 		}
 	}
@@ -153,7 +152,7 @@ func sweepDeletedIdentities(t *testing.T, pool *pgxpool.Pool) int64 {
 	t.Helper()
 	var erased int64
 	for _, eraser := range deletedIdentityErasers(pool) {
-		rows, err := eraser.EraseRowsOfDeletedIdentities(context.Background())
+		rows, err := eraser.EraseRowsOfDeletedIdentities(t.Context())
 		if err != nil {
 			t.Fatalf("EraseRowsOfDeletedIdentities: %v", err)
 		}
@@ -166,8 +165,8 @@ func TestDeletedIdentitySweep_ErasesAGoneAccountAndKeepsALiveOne(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	standUpIdentityStore(t, pool)
-	deleted := ids.NewUserId(uuid.New())
-	stillRegistered := ids.NewUserId(uuid.New())
+	deleted := ids.NewUserId(ids.Real())
+	stillRegistered := ids.NewUserId(ids.Real())
 	seedEveryDiscoveryTableFor(t, pool, deleted)
 	seedEveryDiscoveryTableFor(t, pool, stillRegistered)
 	adoptStoredOwners(t, pool)
@@ -192,9 +191,9 @@ func TestDeletedIdentitySweep_KeepsTheSystemIdentitysServerEmittedRows(t *testin
 	pool := dbtest.Pool(t)
 	standUpIdentityStore(t, pool)
 	system := ids.SystemUserId()
-	deleted := ids.NewUserId(uuid.New())
+	deleted := ids.NewUserId(ids.Real())
 	seedEveryDiscoveryTableFor(t, pool, system)
-	seedEveryDiscoveryTableFor(t, pool, ids.NewUserId(uuid.New()))
+	seedEveryDiscoveryTableFor(t, pool, ids.NewUserId(ids.Real()))
 	seedEveryDiscoveryTableFor(t, pool, deleted)
 	adoptStoredOwners(t, pool)
 	forgetIdentity(t, pool, system)
@@ -215,7 +214,7 @@ func TestDeletedIdentitySweep_AnEmptyIdentityStoreErasesNothing(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	standUpIdentityStore(t, pool)
-	owner := ids.NewUserId(uuid.New())
+	owner := ids.NewUserId(ids.Real())
 	seedEveryDiscoveryTableFor(t, pool, owner)
 
 	erased := sweepDeletedIdentities(t, pool)
@@ -233,18 +232,18 @@ func TestDeletedIdentitySweep_AnUnreadableIdentityStoreIsNotEveryAccountDeleted(
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	var existing *string
-	if err := pool.QueryRow(context.Background(),
+	if err := pool.QueryRow(t.Context(),
 		`SELECT to_regclass('auth.users')::text`).Scan(&existing); err != nil {
 		t.Fatalf("look up the identity store: %v", err)
 	}
 	if existing != nil {
 		t.Skip("auth.users exists here; the unreadable case cannot be reached")
 	}
-	owner := ids.NewUserId(uuid.New())
+	owner := ids.NewUserId(ids.Real())
 	seedEveryDiscoveryTableFor(t, pool, owner)
 
 	for _, eraser := range deletedIdentityErasers(pool) {
-		erased, err := eraser.EraseRowsOfDeletedIdentities(context.Background())
+		erased, err := eraser.EraseRowsOfDeletedIdentities(t.Context())
 		if !errors.Is(err, domain.ErrIdentityStoreUnavailable) {
 			t.Errorf("error = %v, want one satisfying ErrIdentityStoreUnavailable", err)
 		}
@@ -263,7 +262,7 @@ func TestMigrations_NoTableKeepsPerUserSearchClicks(t *testing.T) {
 	pool := dbtest.Pool(t)
 
 	var found *string
-	if err := pool.QueryRow(context.Background(),
+	if err := pool.QueryRow(t.Context(),
 		`SELECT to_regclass('discovery_search_clicks')::text`).Scan(&found); err != nil {
 		t.Fatalf("look up discovery_search_clicks: %v", err)
 	}

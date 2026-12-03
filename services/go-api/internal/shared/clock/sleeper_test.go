@@ -13,7 +13,7 @@ func TestSleep_ReturnsNilAfterTheDuration(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now()
 
-		err := clock.Sleep(context.Background(), 3*time.Second)
+		err := clock.Sleep(t.Context(), 3*time.Second)
 
 		if err != nil || time.Since(start) != 3*time.Second {
 			t.Fatalf("Sleep = %v after %v, want nil after exactly 3s", err, time.Since(start))
@@ -23,7 +23,7 @@ func TestSleep_ReturnsNilAfterTheDuration(t *testing.T) {
 
 func TestSleep_EndsAtOnceWithTheContextError(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		time.AfterFunc(time.Second, cancel)
 		start := time.Now()
 
@@ -39,7 +39,7 @@ func TestSleep_ANonPositiveDurationDoesNotWait(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now()
 
-		err := clock.Sleep(context.Background(), 0)
+		err := clock.Sleep(t.Context(), 0)
 
 		if err != nil || !time.Now().Equal(start) {
 			t.Fatalf("Sleep(0) = %v after %v, want nil with no wait", err, time.Since(start))
@@ -49,7 +49,7 @@ func TestSleep_ANonPositiveDurationDoesNotWait(t *testing.T) {
 
 func TestSleep_ANonPositiveDurationOnACanceledContextReportsIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 
 		if err := clock.Sleep(ctx, 0); !errors.Is(err, context.Canceled) {
@@ -106,7 +106,7 @@ func TestNewTicker_TicksAtAFixedRateUntilStopped(t *testing.T) {
 func TestSleep_SatisfiesSleeper(t *testing.T) {
 	var sleep clock.Sleeper = clock.Sleep
 
-	if err := sleep(context.Background(), 0); err != nil {
+	if err := sleep(t.Context(), 0); err != nil {
 		t.Fatalf("Sleep through the Sleeper type = %v, want nil", err)
 	}
 }

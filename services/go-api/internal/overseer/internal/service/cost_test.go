@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
@@ -155,9 +156,9 @@ func costWaitFor(t *testing.T, cond func() bool, within time.Duration, msg strin
 
 func costCollectStore(t *testing.T, b *service.CostBucket) error {
 	t.Helper()
-	signals, err := b.Collect(context.Background())
-	b.Store(context.Background(), signals)
-	return err
+	signals, err := b.Collect(t.Context())
+	b.Store(t.Context(), signals)
+	return errtest.Surface(err)
 }
 
 func costSnapData(t *testing.T, snap domain.Snapshot) service.CostData {
@@ -203,7 +204,7 @@ func TestStartPollsSpendAcrossTicks(t *testing.T) {
 	spend.set(sampleSpend(), nil)
 	b := costNewBucket(spend, &fakeUsageReader{})
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	b.Start(ctx)
 
@@ -220,13 +221,13 @@ func TestStartLaunchesSchedulerOnce(t *testing.T) {
 	spend.set(sampleSpend(), nil)
 	b := costNewBucket(spend, &fakeUsageReader{})
 
-	dead, cancelDead := context.WithCancel(context.Background())
+	dead, cancelDead := context.WithCancel(t.Context())
 	cancelDead()
 	b.Start(dead)
 	costWaitFor(t, func() bool { return spend.calls.Load() == 1 }, time.Second,
 		"first Start did not run its immediate refresh")
 
-	live, cancelLive := context.WithCancel(context.Background())
+	live, cancelLive := context.WithCancel(t.Context())
 	defer cancelLive()
 	b.Start(live)
 
@@ -245,7 +246,7 @@ func TestSpendNotFetchedOnEveryCollect(t *testing.T) {
 
 	const collects = 50
 	for i := 0; i < collects; i++ {
-		if _, err := b.Collect(context.Background()); err != nil {
+		if _, err := b.Collect(t.Context()); err != nil {
 			t.Fatalf("collect %d: %v", i, err)
 		}
 	}
@@ -381,27 +382,26 @@ func TestCostConcurrentCollectAndSnapshot(t *testing.T) {
 	b, _, _ := liveBucket()
 	b.Start(t.Context())
 
-	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
+	wg := timingtest.NewGroup(t)
+	wg.Go(t.Context(), func() {
 		for range 500 {
 			_ = costCollectStore(t, b)
 		}
-	}()
-	go func() {
-		defer wg.Done()
+	})
+
+	wg.Go(t.Context(), func() {
 		for range 500 {
 			_ = b.Snapshot()
 		}
-	}()
+	})
+
 	wg.Wait()
 }
 
 func TestCostUnconfiguredDegradesNotCrashes(t *testing.T) {
 	b := unconfigured(t)
 
-	if _, err := b.Collect(context.Background()); !errors.Is(err, service.ErrCostBothDown) {
+	if _, err := b.Collect(t.Context()); !errors.Is(err, service.ErrCostBothDown) {
 		t.Fatalf("unconfigured Collect error = %v, want ErrBothDown", err)
 	}
 	snap := b.Snapshot()
@@ -417,7 +417,7 @@ func TestCostUnconfiguredDegradesNotCrashes(t *testing.T) {
 func TestBothDownKeepsTheUsageCause(t *testing.T) {
 	b := unconfigured(t)
 
-	_, err := b.Collect(context.Background())
+	_, err := b.Collect(t.Context())
 	if err == nil {
 		t.Fatal("Collect returned nil on full outage")
 	}
@@ -476,7 +476,7 @@ func TestSpendReadsStopWhenTheContextEnds(t *testing.T) {
 	reader.set(sampleSpend(), nil)
 	probe := &tickerProbe{}
 	b := service.NewCostBucket(service.CostDeps{Now: clock.Now, NewTicker: probe.newTicker, ConnectSpend: connected(reader), Usage: &fakeUsageReader{}, SpendInterval: time.Millisecond})
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	b.Start(ctx)
 	costWaitFor(t, func() bool { return reader.calls.Load() > 0 }, 2*time.Second, "the scheduler never ran the immediate refresh")
 
@@ -715,7 +715,7 @@ func TestCollectAndRefreshSpendWithoutSeriesStillWork(t *testing.T) {
 	b := costNewBucket(spend, usage)
 
 	refreshSpend(t, b, spend)
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect with no series wired: %v", err)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	apierror "altune/go-api/internal/shared/apierror"
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
@@ -28,7 +29,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/log"
 	"go.opentelemetry.io/otel/log/embedded"
 )
@@ -1204,7 +1204,7 @@ func TestSearchPaging_MalformedValueIsRejectedRatherThanDefaulted(t *testing.T) 
 		{"non-numeric limit", "/discovery/search?q=x&limit=abc", http.StatusBadRequest},
 		{"offset overflows int", "/discovery/search?q=x&offset=99999999999999999999", http.StatusBadRequest},
 		{"well-formed paging still serves", "/discovery/search?q=x&offset=10&limit=5", http.StatusOK},
-		{"search_id of an expired search still serves", "/discovery/search?q=x&offset=5&search_id=" + uuid.NewString(), http.StatusOK},
+		{"search_id of an expired search still serves", "/discovery/search?q=x&offset=5&search_id=" + ids.Real().String(), http.StatusOK},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -1699,7 +1699,7 @@ func buildClientEventRouter(t *testing.T, logger *recordingLogger) chi.Router {
 func serveClientEvent(t *testing.T, router chi.Router, analytics string) *httptest.ResponseRecorder {
 	t.Helper()
 	body := discJsonBody(t, map[string]any{"type": "play", "payload": map[string]any{"surface": "search"}})
-	req := httptest.NewRequest(http.MethodPost, "/discovery/events", body)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/discovery/events", body)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer fake-token")
 	if analytics != "" {
@@ -1760,7 +1760,7 @@ func (s *recordingUnreleasedStore) Record(ctx context.Context, key ports.Unrelea
 	s.mu.Lock()
 	s.artists = append(s.artists, recordedArtist{key: key, name: name, known: known})
 	s.mu.Unlock()
-	return s.UnreleasedStore.Record(ctx, key, name, known)
+	return errtest.Surface(s.UnreleasedStore.Record(ctx, key, name, known))
 }
 
 func searchArtist(name, id string) domain.SearchResult {
@@ -1773,7 +1773,7 @@ func searchAsWarmUp(t *testing.T, store ports.UnreleasedStore, results []domain.
 	t.Helper()
 	bg := memory.NewTracker(t)
 	var jobs background.Tracker
-	svc := memory.MustUnreleased(service.NewUnreleasedService(service.NoGenius{}, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{}, memory.UnreleasedStored(store), memory.UnreleasedLifecycle(context.Background(), &jobs))))
+	svc := memory.MustUnreleased(service.NewUnreleasedService(service.NoGenius{}, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{}, memory.UnreleasedStored(store), memory.UnreleasedLifecycle(t.Context(), &jobs))))
 	p := &fakeSearchProvider{name: domain.ProviderDeezer, results: results}
 	searchSvc := memory.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
 	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Search: searchSvc, Unreleased: svc}), clock.Now)

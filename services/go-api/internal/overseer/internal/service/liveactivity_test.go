@@ -3,8 +3,9 @@ package service_test
 import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
+	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -31,11 +32,11 @@ const eventCapacity = 200
 
 func liveActivityCollectStore(t *testing.T, b *service.LiveActivityBucket) {
 	t.Helper()
-	signals, err := b.Collect(context.Background())
+	signals, err := b.Collect(t.Context())
 	if err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
-	b.Store(context.Background(), signals)
+	b.Store(t.Context(), signals)
 }
 
 func liveActivitySnapData(t *testing.T, snap domain.Snapshot) service.LiveActivityData {
@@ -158,12 +159,12 @@ func TestLiveActivityCollectReportsSourceDownWithNoFreshEvents(t *testing.T) {
 	b := service.NewLiveActivityBucket(service.LiveActivityDeps{Source: src})
 
 	src.setStatus(domain.StatusDown)
-	if _, err := b.Collect(context.Background()); err == nil {
+	if _, err := b.Collect(t.Context()); err == nil {
 		t.Error("Collect returned nil while source down with no events, want an error")
 	}
 
 	src.setStatus(domain.StatusUp)
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Errorf("Collect while up = %v, want nil", err)
 	}
 }
@@ -201,28 +202,27 @@ func TestLiveActivitySnapshotSurfacesDroppedCount(t *testing.T) {
 func TestLiveActivityConcurrentCollectAndSnapshot(t *testing.T) {
 	src := liveActivityNewFakeSource(256)
 	b := service.NewLiveActivityBucket(service.LiveActivityDeps{Source: src})
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		for i := 0; i < 500; i++ {
+	wg := timingtest.NewGroup(t)
+	wg.Go(t.Context(), func() {
+		for range 500 {
 			select {
 			case src.events <- domain.Event{Type: "e", Subject: "x"}:
 			default:
 			}
 			signals, _ := b.Collect(ctx)
-			b.Store(context.Background(), signals)
+			b.Store(ctx, signals)
 		}
-	}()
-	go func() {
-		defer wg.Done()
-		for i := 0; i < 500; i++ {
+	})
+
+	wg.Go(t.Context(), func() {
+		for range 500 {
 			_ = b.Snapshot()
 		}
-	}()
+	})
+
 	wg.Wait()
 }
 
@@ -237,13 +237,13 @@ func liveActivityNewPumpSource() *liveActivityPumpSource {
 
 func (p *liveActivityPumpSource) Run(ctx context.Context) error {
 	defer close(p.stopped)
-	ticker := time.NewTicker(time.Millisecond)
-	defer ticker.Stop()
+	ticks, stop := clock.NewTicker(time.Millisecond)
+	defer stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-ticker.C:
+		case <-ticks:
 			select {
 			case p.events <- domain.Event{Type: "tick", Subject: "e"}:
 			default:
@@ -255,43 +255,54 @@ func (p *liveActivityPumpSource) Run(ctx context.Context) error {
 func (p *liveActivityPumpSource) Events() <-chan domain.Event { return p.events }
 func (p *liveActivityPumpSource) Status() domain.Status       { return domain.StatusUp }
 
-func TestLiveActivityStartKeepsPumpFeedingPastFirstTick(t *testing.T) {
-	src := liveActivityNewPumpSource()
-	b := service.NewLiveActivityBucket(service.LiveActivityDeps{Source: src})
-	appCtx, cancel := context.WithCancel(context.Background())
+type pumpedBucket interface {
+	Start(ctx context.Context)
+	Collect(ctx context.Context) ([]domain.Signal, error)
+	Store(ctx context.Context, signals []domain.Signal)
+}
+
+func requirePumpKeepsFeedingPastFirstTick(t *testing.T, b pumpedBucket, stopped <-chan struct{}, capacity int, noun string) {
+	t.Helper()
+	appCtx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 
 	b.Start(appCtx)
 
-	firstCtx, firstCancel := context.WithCancel(context.Background())
+	firstCtx, firstCancel := context.WithCancel(t.Context())
 	first, _ := b.Collect(firstCtx)
-	b.Store(context.Background(), first)
+	b.Store(t.Context(), first)
 	firstCancel()
 
 	seen := len(first)
-	deadline := time.After(2 * time.Second)
-	for seen < len(first)+eventCapacity {
+	deadline := timingtest.After(2 * time.Second)
+	for seen < len(first)+capacity {
 		select {
 		case <-deadline:
-			t.Fatalf("pump delivered %d events then froze after the first tick's ctx was cancelled — the #1812 regression", seen)
+			t.Fatalf("pump delivered %d %s then froze after the first tick's ctx was cancelled — the #1812 regression", seen, noun)
 		default:
 		}
-		s, _ := b.Collect(context.Background())
-		b.Store(context.Background(), s)
+		s, _ := b.Collect(t.Context())
+		b.Store(t.Context(), s)
 		seen += len(s)
 	}
 
 	cancel()
 	select {
-	case <-src.stopped:
-	case <-time.After(2 * time.Second):
+	case <-stopped:
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("pump goroutine did not exit after app ctx cancel — leaked past shutdown")
 	}
 }
 
+func TestLiveActivityStartKeepsPumpFeedingPastFirstTick(t *testing.T) {
+	src := liveActivityNewPumpSource()
+	b := service.NewLiveActivityBucket(service.LiveActivityDeps{Source: src})
+	requirePumpKeepsFeedingPastFirstTick(t, b, src.stopped, eventCapacity, "events")
+}
+
 func TestLiveActivityUnconfiguredDegradesNotCrashes(t *testing.T) {
 	b := service.NewLiveActivityBucket(service.LiveActivityDeps{})
-	if _, err := b.Collect(context.Background()); err == nil {
+	if _, err := b.Collect(t.Context()); err == nil {
 		t.Error("unconfigured Collect = nil, want the source-down error")
 	}
 	if snap := b.Snapshot(); snap.State != domain.StateSourceDown {

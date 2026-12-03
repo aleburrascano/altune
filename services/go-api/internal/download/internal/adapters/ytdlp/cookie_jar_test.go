@@ -6,9 +6,9 @@ import (
 	"altune/go-api/internal/download/internal/adapters/ytdlp"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/timingtest"
-	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -27,9 +27,9 @@ const botCheck = "ERROR: [youtube] jNQXAC9IVRw: Sign in to confirm you’re not 
 func netscapeJar(cookies ...string) string {
 	jar := "# Netscape HTTP Cookie File\n\n"
 	for _, cookie := range cookies {
-		domain, nameValue, _ := strings.Cut(cookie, " ")
+		host, nameValue, _ := strings.Cut(cookie, " ")
 		name, value, _ := strings.Cut(nameValue, "=")
-		jar += strings.Join([]string{domain, "TRUE", "/", "TRUE", "1999999999", name, value}, "\t") + "\n"
+		jar += strings.Join([]string{host, "TRUE", "/", "TRUE", "1999999999", name, value}, "\t") + "\n"
 	}
 	return jar
 }
@@ -86,7 +86,7 @@ func jarContents(t *testing.T, jar string) string {
 
 const cookieArgLoop = "prev=\"\"\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--cookies\" ]; then jar=\"$arg\"; fi\n  prev=\"$arg\"\ndone\n"
 
-func ytDlpRenewing(t *testing.T, renewed string, after string) {
+func ytDlpRenewing(t *testing.T, renewed, after string) {
 	t.Helper()
 	source := filepath.Join(t.TempDir(), "renewed.txt")
 	if err := os.WriteFile(source, []byte(renewed), 0o600); err != nil {
@@ -109,12 +109,14 @@ func ytDlpReplacingTheLiveJar(t *testing.T, live, replacement, after string) {
 	installYtDlp(t, cookieArgLoop+"cp '"+source+"' '"+live+"'\n"+after)
 }
 
-func canaryWith(jar string) error {
-	return canaryIn("", jar)
+func canaryWith(t *testing.T, jar string) error {
+	t.Helper()
+	return canaryIn(t, "", jar)
 }
 
-func canaryIn(environment, jar string) error {
-	return ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Environment: environment}).Canary(context.Background(), ytdlp.YouTubeCanary)
+func canaryIn(t *testing.T, environment, jar string) error {
+	t.Helper()
+	return errtest.Surface(ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Environment: environment}).Canary(t.Context(), ytdlp.YouTubeCanary))
 }
 
 type runKind struct {
@@ -124,19 +126,19 @@ type runKind struct {
 
 var everyRunKind = []runKind{
 	{"search", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
-		_, _ = s.SearchQueries(context.Background(), []string{"artist song"})
+		_, _ = s.SearchQueries(t.Context(), []string{"artist song"})
 	}},
 	{"download", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
-		_, _ = s.Download(context.Background(), youTubeWatchURL, t.TempDir())
+		_, _ = s.Download(t.Context(), youTubeWatchURL, t.TempDir())
 	}},
 	{"preview", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
-		_, _ = s.DownloadPreview(context.Background(), youTubeWatchURL, t.TempDir(), 30)
+		_, _ = s.DownloadPreview(t.Context(), youTubeWatchURL, t.TempDir(), 30)
 	}},
 	{"inspect", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
-		s.MarkUnplayable(context.Background(), []domain.AudioCandidate{downloadtest.Candidate("https://soundcloud.com/artist/track")})
+		s.MarkUnplayable(t.Context(), []domain.AudioCandidate{downloadtest.Candidate("https://soundcloud.com/artist/track")})
 	}},
 	{"canary", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
-		_ = s.Canary(context.Background(), ytdlp.YouTubeCanary)
+		_ = s.Canary(t.Context(), ytdlp.YouTubeCanary)
 	}},
 }
 
@@ -178,7 +180,7 @@ func TestCookieJar_AFailedRunLeavesTheLiveJarAsItWas(t *testing.T) {
 			jar := liveJar(t, signedInJar("old"))
 			ytDlpRenewing(t, signedInJar("new"), "echo \""+stderr+"\" >&2\nexit 1")
 
-			_ = canaryWith(jar)
+			_ = canaryWith(t, jar)
 
 			if got := jarContents(t, jar); got != signedInJar("old") {
 				t.Errorf("live jar after a failed run = %q, want it untouched", got)
@@ -194,7 +196,7 @@ func TestCookieJar_ARenewalThatDropsAnySessionCookieIsNotKeptAndSaysWhichOne(t *
 			jar := liveJar(t, signedInJar("old"))
 			ytDlpRenewing(t, jarWith(".youtube.com", "new", append(sessionCookiesWithout(dropped), "SIDCC")...), "exit 0")
 
-			_ = canaryWith(jar)
+			_ = canaryWith(t, jar)
 
 			if got := jarContents(t, jar); got != signedInJar("old") {
 				t.Errorf("live jar = %q, want the signed-in jar kept over a renewal without %s", got, dropped)
@@ -209,7 +211,7 @@ func TestCookieJar_ARenewalThatSignsOutNamesEveryMissingSessionCookie(t *testing
 	jar := liveJar(t, signedInJar("old"))
 	ytDlpRenewing(t, jarWith(".youtube.com", "new", "SIDCC"), "exit 0")
 
-	_ = canaryWith(jar)
+	_ = canaryWith(t, jar)
 
 	assertOneRefusal(t, logs, sessionCookieNames...)
 }
@@ -239,7 +241,7 @@ func TestCookieJar_ASessionCookieOnAnotherHostDoesNotCount(t *testing.T) {
 			logs := logging.CaptureJSON(t, slog.LevelDebug)
 			ytDlpRenewing(t, renewed, "exit 0")
 
-			_ = canaryWith(jar)
+			_ = canaryWith(t, jar)
 
 			if got := jarContents(t, jar); got != signedInJar("old") {
 				t.Errorf("live jar = %q, want the signed-in jar kept", got)
@@ -262,7 +264,7 @@ func TestCookieJar_EveryFormOfAYouTubeCookieKeepsTheSession(t *testing.T) {
 			jar := liveJar(t, signedInJar("old"))
 			ytDlpRenewing(t, renewed, "exit 0")
 
-			_ = canaryWith(jar)
+			_ = canaryWith(t, jar)
 
 			if got := jarContents(t, jar); got != renewed {
 				t.Errorf("live jar = %q, want the renewal %q that kept every session cookie", got, renewed)
@@ -279,7 +281,7 @@ func TestCookieJar_AnAnonymousJarIsRenewedToo(t *testing.T) {
 	renewed := netscapeJar(".youtube.com VISITOR_INFO1_LIVE=new")
 	ytDlpRenewing(t, renewed, "exit 0")
 
-	_ = canaryWith(jar)
+	_ = canaryWith(t, jar)
 
 	if got := jarContents(t, jar); got != renewed {
 		t.Errorf("live jar = %q, want the renewed anonymous jar", got)
@@ -290,7 +292,7 @@ func TestCookieJar_AJarReplacedWhileYtDlpRanIsNotOverwritten(t *testing.T) {
 	jar := liveJar(t, signedInJar("old"))
 	ytDlpReplacingTheLiveJar(t, jar, signedInJar("hum"), cookieArgLoop+"printf '%s' '"+signedInJar("new")+"' > \"$jar\"\necho 212")
 
-	if err := canaryWith(jar); err != nil {
+	if err := canaryWith(t, jar); err != nil {
 		t.Fatalf("Canary() = %v, want nil", err)
 	}
 
@@ -303,7 +305,7 @@ func TestCookieJar_TheKeptJarKeepsTheLiveJarsPermissions(t *testing.T) {
 	jar := liveJarAt(t, signedInJar("old"), 0o666, clock.Now())
 	ytDlpRenewing(t, signedInJar("new"), "exit 0")
 
-	_ = canaryWith(jar)
+	_ = canaryWith(t, jar)
 
 	info, err := os.Stat(jar)
 	if err != nil {
@@ -321,7 +323,7 @@ func TestCookieJar_AHalfWrittenReplacementLeftByACrashDoesNotBlockTheNextWriteBa
 	}
 	ytDlpRenewing(t, signedInJar("new"), "exit 0")
 
-	_ = canaryWith(jar)
+	_ = canaryWith(t, jar)
 
 	if got := jarContents(t, jar); got != signedInJar("new") {
 		t.Errorf("live jar = %q, want the renewed cookies despite the leftover replacement", got)
@@ -333,7 +335,7 @@ func TestCookieJar_CookiesYtDlpLeftAsTheyWereDoNotRewriteTheLiveJar(t *testing.T
 	jar := liveJarAt(t, signedInJar("old"), 0o644, installed)
 	installYtDlp(t, "echo 212")
 
-	if err := canaryWith(jar); err != nil {
+	if err := canaryWith(t, jar); err != nil {
 		t.Fatalf("Canary() = %v, want nil", err)
 	}
 
@@ -354,7 +356,7 @@ func TestCookieJar_AJarThatCannotBeUpdatedWarnsAndTheRunStillSucceeds(t *testing
 	}
 	ytDlpRenewing(t, signedInJar("new"), "echo 212")
 
-	if err := canaryWith(jar); err != nil {
+	if err := canaryWith(t, jar); err != nil {
 		t.Fatalf("Canary() = %v, want nil: a jar that cannot be updated must not fail the run", err)
 	}
 
@@ -370,7 +372,7 @@ func TestCookieJar_WithNoJarConfiguredNothingIsCopiedOrKept(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 	calls := installYtDlp(t, "echo 212")
 
-	if err := canaryWith(""); err != nil {
+	if err := canaryWith(t, ""); err != nil {
 		t.Fatalf("Canary() = %v, want nil", err)
 	}
 
@@ -443,7 +445,7 @@ func TestCookieJar_TheFirstSignInFailureIsLoggedAndKeptInTheSessionFileWithItsEn
 	ytDlpFailing(t, botCheck)
 	before := clock.Now()
 
-	_ = canaryIn("production", jar)
+	_ = canaryIn(t, "production", jar)
 
 	after := clock.Now()
 	records := firstSignInFailures(t, logs)
@@ -463,9 +465,9 @@ func TestCookieJar_AFailureStagingCaughtFirstStaysOnRecordWhenProductionHitsItTo
 	jar := liveJarAt(t, signedInJar("old"), 0o644, clock.Now().Add(-50*time.Hour))
 	ytDlpFailing(t, botCheck)
 
-	_ = canaryIn("staging", jar)
+	_ = canaryIn(t, "staging", jar)
 	caught := firstFailureOnRecord(t, jar)
-	_ = canaryIn("production", jar)
+	_ = canaryIn(t, "production", jar)
 
 	if records := firstSignInFailures(t, logs); len(records) != 1 || records[0]["environment"] != "staging" {
 		t.Errorf("logged failures = %v, want only staging's", records)
@@ -483,7 +485,7 @@ func TestCookieJar_AFirstFailureIsLoggedOnlyOnceItIsOnRecord(t *testing.T) {
 	}
 	ytDlpFailing(t, botCheck)
 
-	_ = canaryWith(jar)
+	_ = canaryWith(t, jar)
 
 	if records := firstSignInFailures(t, logs); len(records) != 0 {
 		t.Errorf("first sign-in failure records = %v, want none while the session file cannot be written", records)
@@ -499,7 +501,7 @@ func TestCookieJar_TheFirstSignInFailureLogsTheSessionAgeSinceTheJarWasDroppedIn
 	jar := liveJarAt(t, signedInJar("old"), 0o644, installed)
 	ytDlpFailing(t, botCheck)
 
-	_ = canaryWith(jar)
+	_ = canaryWith(t, jar)
 
 	assertOneFirstFailure(t, firstSignInFailures(t, logs), 50, installed, 0)
 }
@@ -510,8 +512,8 @@ func TestCookieJar_OnlyTheFirstSignInFailureOfAJarIsLoggedEvenAcrossRestarts(t *
 	jar := liveJarAt(t, signedInJar("old"), 0o644, installed)
 	ytDlpFailing(t, botCheck)
 
-	_ = canaryWith(jar)
-	_ = canaryWith(jar)
+	_ = canaryWith(t, jar)
+	_ = canaryWith(t, jar)
 
 	assertOneFirstFailure(t, firstSignInFailures(t, logs), 50, installed, 0)
 }
@@ -522,11 +524,11 @@ func TestCookieJar_TheSessionAgeCountsFromTheDropInNotFromTheLastRenewal(t *test
 	jar := liveJarAt(t, signedInJar("old"), 0o644, installed)
 
 	ytDlpRenewing(t, signedInJar("new"), "exit 0")
-	_ = canaryWith(jar)
+	_ = canaryWith(t, jar)
 	ytDlpRenewing(t, signedInJar("newer"), "exit 0")
-	_ = canaryWith(jar)
+	_ = canaryWith(t, jar)
 	ytDlpFailing(t, botCheck)
-	_ = canaryWith(jar)
+	_ = canaryWith(t, jar)
 
 	assertOneFirstFailure(t, firstSignInFailures(t, logs), 50, installed, 2)
 }
@@ -534,9 +536,9 @@ func TestCookieJar_TheSessionAgeCountsFromTheDropInNotFromTheLastRenewal(t *test
 func TestCookieJar_AJarDroppedInAfterAFailureStartsANewSession(t *testing.T) {
 	jar := liveJarAt(t, signedInJar("old"), 0o644, clock.Now().Add(-50*time.Hour))
 	ytDlpRenewing(t, signedInJar("new"), "exit 0")
-	_ = canaryWith(jar)
+	_ = canaryWith(t, jar)
 	ytDlpFailing(t, botCheck)
-	_ = canaryWith(jar)
+	_ = canaryWith(t, jar)
 
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 	dropped := clock.Now().Add(-150 * time.Minute)
@@ -546,7 +548,7 @@ func TestCookieJar_AJarDroppedInAfterAFailureStartsANewSession(t *testing.T) {
 	if err := os.Chtimes(jar, dropped, dropped); err != nil {
 		t.Fatal(err)
 	}
-	_ = canaryWith(jar)
+	_ = canaryWith(t, jar)
 
 	assertOneFirstFailure(t, firstSignInFailures(t, logs), 2.5, dropped, 0)
 }
@@ -561,7 +563,7 @@ func TestCookieJar_OnlyTheBotCheckCountsAsASignInFailure(t *testing.T) {
 			jar := liveJar(t, signedInJar("old"))
 			ytDlpFailing(t, stderr)
 
-			_ = canaryWith(jar)
+			_ = canaryWith(t, jar)
 
 			if records := firstSignInFailures(t, logs); len(records) != 0 {
 				t.Errorf("first sign-in failure records = %v, want none for %q", records, stderr)
@@ -574,7 +576,7 @@ func TestCookieJar_ABotCheckOnAJarReplacedMidRunIsNotChargedToTheNewJar(t *testi
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 	jar := liveJarAt(t, signedInJar("old"), 0o644, clock.Now().Add(-50*time.Hour))
 	ytDlpReplacingTheLiveJar(t, jar, signedInJar("hum"), "echo \""+botCheck+"\" >&2\nexit 1")
-	_ = canaryWith(jar)
+	_ = canaryWith(t, jar)
 	if records := firstSignInFailures(t, logs); len(records) != 0 {
 		t.Fatalf("first sign-in failure records = %v, want none: the run used the jar that was replaced", records)
 	}
@@ -584,7 +586,7 @@ func TestCookieJar_ABotCheckOnAJarReplacedMidRunIsNotChargedToTheNewJar(t *testi
 		t.Fatal(err)
 	}
 	ytDlpFailing(t, botCheck)
-	_ = canaryWith(jar)
+	_ = canaryWith(t, jar)
 
 	assertOneFirstFailure(t, firstSignInFailures(t, logs), 3, dropped, 0)
 }
@@ -608,7 +610,7 @@ func returnedWithin(t *testing.T, limit time.Duration, what string, done <-chan 
 	select {
 	case err := <-done:
 		return err
-	case <-time.After(limit):
+	case <-timingtest.After(limit):
 		t.Fatalf("%s did not return within %v", what, limit)
 		return nil
 	}
@@ -623,9 +625,9 @@ func TestCookieJar_TheCopyYtDlpGetsLivesWhereTheTempSweeperReapsIt(t *testing.T)
 		"while [ ! -f '"+proceed+"' ]; do sleep 0.01; done\necho 212")
 	done := make(chan error, 1)
 
-	go func() { done <- canaryWith(jar) }()
+	go func() { done <- canaryWith(t, jar) }()
 	waitFor(t, "yt-dlp to start", done, func() bool { _, err := os.Stat(started); return err == nil })
-	swept := scratchfiles.New().SweepAbandoned(context.Background(), clock.Now().Add(time.Hour))
+	swept := scratchfiles.New().SweepAbandoned(t.Context(), clock.Now().Add(time.Hour))
 	if err := os.WriteFile(proceed, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -640,16 +642,17 @@ func TestCookieJar_TheCopyYtDlpGetsLivesWhereTheTempSweeperReapsIt(t *testing.T)
 	}
 }
 
-func signedOutSince(jar string) (time.Time, bool) {
-	return ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SignedOutSince(context.Background())
+func signedOutSince(t *testing.T, jar string) (time.Time, bool) {
+	t.Helper()
+	return ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SignedOutSince(t.Context())
 }
 
 func signedOutJar(t *testing.T) (jar string, since time.Time) {
 	t.Helper()
 	jar = liveJar(t, signedInJar("old"))
 	ytDlpFailing(t, botCheck)
-	_ = canaryWith(jar)
-	since, signedOut := signedOutSince(jar)
+	_ = canaryWith(t, jar)
+	since, signedOut := signedOutSince(t, jar)
 	if !signedOut {
 		t.Fatal("a bot check did not mark the jar signed out")
 	}
@@ -665,7 +668,7 @@ func TestCookieJar_EveryKindOfRunThatHitsTheBotCheckMarksTheJarSignedOutFromThat
 
 			kind.run(t, ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}))
 
-			since, signedOut := signedOutSince(jar)
+			since, signedOut := signedOutSince(t, jar)
 			if !signedOut || since.Before(before) || since.After(clock.Now()) {
 				t.Errorf("signed out since %v (%v) after a bot-checked %s, want signed out from a moment after %v", since, signedOut, kind.name, before)
 			}
@@ -677,9 +680,9 @@ func TestCookieJar_OtherFailuresDoNotMarkTheJarSignedOut(t *testing.T) {
 	jar := liveJar(t, signedInJar("old"))
 	ytDlpFailing(t, "ERROR: [youtube] jNQXAC9IVRw: Video unavailable")
 
-	_ = canaryWith(jar)
+	_ = canaryWith(t, jar)
 
-	if since, signedOut := signedOutSince(jar); signedOut {
+	if since, signedOut := signedOutSince(t, jar); signedOut {
 		t.Errorf("signed out since %v after an unavailable video, want signed in", since)
 	}
 }
@@ -687,31 +690,31 @@ func TestCookieJar_OtherFailuresDoNotMarkTheJarSignedOut(t *testing.T) {
 func TestCookieJar_LaterBotChecksKeepTheMomentTheJarWasFirstSignedOut(t *testing.T) {
 	jar, first := signedOutJar(t)
 
-	_ = canaryIn("production", jar)
+	_ = canaryIn(t, "production", jar)
 
-	if since, signedOut := signedOutSince(jar); !signedOut || !since.Equal(first) {
+	if since, signedOut := signedOutSince(t, jar); !signedOut || !since.Equal(first) {
 		t.Errorf("signed out since %v (%v) after a second bot check, want the first one's %v", since, signedOut, first)
 	}
 }
 
 var youTubeRunKinds = []runKind{
 	{"youtube canary", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
-		_ = s.Canary(context.Background(), ytdlp.YouTubeCanary)
+		_ = s.Canary(t.Context(), ytdlp.YouTubeCanary)
 	}},
 	{"ytmusic canary", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
-		_ = s.Canary(context.Background(), ytdlp.YTMusicCanary)
+		_ = s.Canary(t.Context(), ytdlp.YTMusicCanary)
 	}},
 	{"youtube download", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
-		_, _ = s.Download(context.Background(), youTubeWatchURL, t.TempDir())
+		_, _ = s.Download(t.Context(), youTubeWatchURL, t.TempDir())
 	}},
 	{"mixed-case host download", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
-		_, _ = s.Download(context.Background(), "https://WWW.YouTube.com/watch?v=jNQXAC9IVRw", t.TempDir())
+		_, _ = s.Download(t.Context(), "https://WWW.YouTube.com/watch?v=jNQXAC9IVRw", t.TempDir())
 	}},
 	{"youtu.be download", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
-		_, _ = s.Download(context.Background(), "https://youtu.be/jNQXAC9IVRw", t.TempDir())
+		_, _ = s.Download(t.Context(), "https://youtu.be/jNQXAC9IVRw", t.TempDir())
 	}},
 	{"search", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
-		_, _ = s.SearchQueries(context.Background(), []string{"artist song"})
+		_, _ = s.SearchQueries(t.Context(), []string{"artist song"})
 	}},
 }
 
@@ -727,7 +730,7 @@ func TestCookieJar_AYouTubeRunThatSucceedsSignsTheJarBackIn(t *testing.T) {
 
 				kind.run(t, ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}))
 
-				if since, signedOut := signedOutSince(jar); signedOut {
+				if since, signedOut := signedOutSince(t, jar); signedOut {
 					t.Errorf("still signed out since %v after a %s that succeeded", since, kind.name)
 				}
 			})
@@ -738,16 +741,16 @@ func TestCookieJar_AYouTubeRunThatSucceedsSignsTheJarBackIn(t *testing.T) {
 func TestCookieJar_ARunThatSucceedsOffYouTubeLeavesTheJarSignedOut(t *testing.T) {
 	for _, kind := range []runKind{
 		{"soundcloud canary", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
-			_ = s.Canary(context.Background(), ytdlp.SoundCloudCanary)
+			_ = s.Canary(t.Context(), ytdlp.SoundCloudCanary)
 		}},
 		{"soundcloud download", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
-			_, _ = s.Download(context.Background(), "https://soundcloud.com/artist/track", t.TempDir())
+			_, _ = s.Download(t.Context(), "https://soundcloud.com/artist/track", t.TempDir())
 		}},
 		{"soundcloud inspect", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
-			s.MarkUnplayable(context.Background(), []domain.AudioCandidate{downloadtest.Candidate("https://soundcloud.com/artist/track")})
+			s.MarkUnplayable(t.Context(), []domain.AudioCandidate{downloadtest.Candidate("https://soundcloud.com/artist/track")})
 		}},
 		{"lookalike host", func(t *testing.T, s *ytdlp.YouTubeAudioSearcher) {
-			_, _ = s.Download(context.Background(), "https://notyoutube.com/watch?v=jNQXAC9IVRw", t.TempDir())
+			_, _ = s.Download(t.Context(), "https://notyoutube.com/watch?v=jNQXAC9IVRw", t.TempDir())
 		}},
 	} {
 		for name, succeed := range map[string]func(t *testing.T){
@@ -760,7 +763,7 @@ func TestCookieJar_ARunThatSucceedsOffYouTubeLeavesTheJarSignedOut(t *testing.T)
 
 				kind.run(t, ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}))
 
-				if since, signedOut := signedOutSince(jar); !signedOut || !since.Equal(first) {
+				if since, signedOut := signedOutSince(t, jar); !signedOut || !since.Equal(first) {
 					t.Errorf("signed out since %v (%v) after a %s, want still signed out since %v", since, signedOut, kind.name, first)
 				}
 			})
@@ -775,7 +778,7 @@ func TestCookieJar_AJarDroppedInAfterASignOutIsSignedIn(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if since, signedOut := signedOutSince(jar); signedOut {
+	if since, signedOut := signedOutSince(t, jar); signedOut {
 		t.Errorf("signed out since %v right after a new jar was dropped in, want signed in", since)
 	}
 }
@@ -786,7 +789,7 @@ func TestCookieJar_WithNoJarToReadNothingIsSignedOut(t *testing.T) {
 		"jar missing":       filepath.Join(t.TempDir(), "cookies.txt"),
 	} {
 		t.Run(name, func(t *testing.T) {
-			if since, signedOut := signedOutSince(jar); signedOut {
+			if since, signedOut := signedOutSince(t, jar); signedOut {
 				t.Errorf("signed out since %v, want signed in", since)
 			}
 		})
@@ -823,9 +826,9 @@ func TestCookieJar_ASuccessOnAJarThatWasReplacedLeavesTheNewJarSignedOut(t *test
 		"signed_out_since": newJarSignedOut,
 	}, "exit 0")
 
-	_ = canaryWith(jar)
+	_ = canaryWith(t, jar)
 
-	if since, signedOut := signedOutSince(jar); !signedOut || !since.Equal(newJarSignedOut) {
+	if since, signedOut := signedOutSince(t, jar); !signedOut || !since.Equal(newJarSignedOut) {
 		t.Errorf("signed out since %v (%v) after the old jar's run succeeded, want the new jar still signed out since %v", since, signedOut, newJarSignedOut)
 	}
 }
@@ -839,9 +842,9 @@ func TestCookieJar_ABotCheckWhileAnotherRunKeptRenewedCookiesStillSignsTheJarOut
 		"write_backs":  1,
 	}, "echo \""+botCheck+"\" >&2\nexit 1")
 
-	_ = canaryWith(jar)
+	_ = canaryWith(t, jar)
 
-	if since, signedOut := signedOutSince(jar); !signedOut {
+	if since, signedOut := signedOutSince(t, jar); !signedOut {
 		t.Errorf("signed in after a bot check while another run kept renewed cookies, want signed out (since %v)", since)
 	}
 }

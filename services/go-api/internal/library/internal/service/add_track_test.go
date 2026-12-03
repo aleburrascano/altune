@@ -9,6 +9,7 @@ import (
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/music"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"fmt"
@@ -40,12 +41,12 @@ func TestAddTrack_RejectsPastUserCap(t *testing.T) {
 	userId := librarytest.UserId()
 	svc, repo := newCappedService()
 	for i := range smallLibraryCap {
-		if _, err := svc.Execute(context.Background(), userId, capInput(fmt.Sprintf("Track %d", i), nil)); err != nil {
+		if _, err := svc.Execute(t.Context(), userId, capInput(fmt.Sprintf("Track %d", i), nil)); err != nil {
 			t.Fatalf("save %d: %v", i, err)
 		}
 	}
 
-	out, err := svc.Execute(context.Background(), userId, capInput("One Too Many", nil))
+	out, err := svc.Execute(t.Context(), userId, capInput("One Too Many", nil))
 
 	if !errors.Is(err, domain.ErrLibraryFull) {
 		t.Fatalf("error = %v, want ErrLibraryFull", err)
@@ -61,12 +62,12 @@ func TestAddTrack_RejectsPastUserCap(t *testing.T) {
 func TestAddTrack_CapCountsOnlyTheCallersTracks(t *testing.T) {
 	svc, _ := newCappedService()
 	for i := range smallLibraryCap {
-		if _, err := svc.Execute(context.Background(), librarytest.OtherUserId(), capInput(fmt.Sprintf("Theirs %d", i), nil)); err != nil {
+		if _, err := svc.Execute(t.Context(), librarytest.OtherUserId(), capInput(fmt.Sprintf("Theirs %d", i), nil)); err != nil {
 			t.Fatalf("other owner save %d: %v", i, err)
 		}
 	}
 
-	out, err := svc.Execute(context.Background(), librarytest.UserId(), capInput("Mine", nil))
+	out, err := svc.Execute(t.Context(), librarytest.UserId(), capInput("Mine", nil))
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -78,15 +79,15 @@ func TestAddTrack_CapCountsOnlyTheCallersTracks(t *testing.T) {
 func TestAddTrack_ReplayOfAKeyedSaveAtTheCapReturnsTheStoredTrack(t *testing.T) {
 	userId := librarytest.UserId()
 	svc, repo := newCappedService()
-	first, err := svc.Execute(context.Background(), userId, capInput("Keyed", strptr("save-at-cap")))
+	first, err := svc.Execute(t.Context(), userId, capInput("Keyed", strptr("save-at-cap")))
 	if err != nil {
 		t.Fatalf("first save: %v", err)
 	}
-	if _, err := svc.Execute(context.Background(), userId, capInput("Filler", nil)); err != nil {
+	if _, err := svc.Execute(t.Context(), userId, capInput("Filler", nil)); err != nil {
 		t.Fatalf("filler save: %v", err)
 	}
 
-	replay, err := svc.Execute(context.Background(), userId, capInput("Keyed", strptr("save-at-cap")))
+	replay, err := svc.Execute(t.Context(), userId, capInput("Keyed", strptr("save-at-cap")))
 	if err != nil {
 		t.Fatalf("replay at the cap: %v, want the stored track", err)
 	}
@@ -99,7 +100,7 @@ func TestAddTrack_ReplayOfAKeyedSaveAtTheCapReturnsTheStoredTrack(t *testing.T) 
 }
 
 func TestAddTrackService_IdempotencyKeyReturnsExisting(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	repo := memory.NewTrackRepo()
 	svc := service.MustNewAddTrackService(repo, memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real)
@@ -133,7 +134,7 @@ func TestAddTrackService_IdempotencyKeyReturnsExisting(t *testing.T) {
 }
 
 func TestAddTrackService_RejectsEmptyIdempotencyKey(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	repo := memory.NewTrackRepo()
 	svc := service.MustNewAddTrackService(repo, memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real)
 
@@ -146,7 +147,7 @@ func TestAddTrackService_RejectsEmptyIdempotencyKey(t *testing.T) {
 }
 
 func TestAddTrackService_Execute(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	errRepo := errors.New("db connection lost")
 
@@ -229,7 +230,7 @@ func TestAddTrackService_Execute(t *testing.T) {
 }
 
 func TestAddTrackService_RefusedScheduleFailsTrack(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	repo := memory.NewTrackRepo()
 	sched := &memory.Scheduler{Err: errors.New("acquisition queue is full")}
 	pub := &memory.RecordingPlaylistPublisher{}
@@ -259,7 +260,7 @@ func TestAddTrackService_RefusedScheduleFailsTrack(t *testing.T) {
 }
 
 func TestAddTrackService_RefusedScheduleUnpersistedStaysPending(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	repo := memory.NewTrackRepo()
 	repo.ErrOnUpdate = errors.New("db down")
 	pub := &memory.RecordingPlaylistPublisher{}
@@ -279,7 +280,7 @@ func TestAddTrackService_RefusedScheduleUnpersistedStaysPending(t *testing.T) {
 }
 
 func TestAddTrackService_AcceptedScheduleLeavesTrackPending(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	repo := memory.NewTrackRepo()
 	pub := &memory.RecordingPlaylistPublisher{}
 	svc := service.MustNewAddTrackService(repo, memory.NewTrackEvents(pub), &memory.Scheduler{}, clock.Now, ids.Real)
@@ -297,7 +298,7 @@ func TestAddTrackService_AcceptedScheduleLeavesTrackPending(t *testing.T) {
 }
 
 func TestAddTrackService_ForwardsSourceURLToScheduler(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	sched := &memory.Scheduler{}
 	svc := service.MustNewAddTrackService(memory.NewTrackRepo(), memory.NewTrackEvents(events.NoopPublisher()), sched, clock.Now, ids.Real)
 
@@ -316,7 +317,7 @@ func TestAddTrackService_ForwardsSourceURLToScheduler(t *testing.T) {
 }
 
 func TestAddTrackService_NoSourceURL_ForwardsEmpty(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	sched := &memory.Scheduler{}
 	svc := service.MustNewAddTrackService(memory.NewTrackRepo(), memory.NewTrackEvents(events.NoopPublisher()), sched, clock.Now, ids.Real)
 
@@ -332,7 +333,7 @@ func TestAddTrackService_NoSourceURL_ForwardsEmpty(t *testing.T) {
 func assertRejectedBeforePersistence(t *testing.T, input service.AddTrackInput, wantErr string) {
 	t.Helper()
 	repo := memory.NewTrackRepo()
-	out, err := service.MustNewAddTrackService(repo, memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real).Execute(context.Background(), librarytest.UserId(), input)
+	out, err := service.MustNewAddTrackService(repo, memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real).Execute(t.Context(), librarytest.UserId(), input)
 
 	if err == nil {
 		t.Fatalf("expected a validation error, got nil (out=%+v)", out)
@@ -380,7 +381,7 @@ func TestAddTrackService_ValidatesRanges(t *testing.T) {
 }
 
 func TestAddTrackService_YearCeilingSitsOneYearPastTheClock(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	pinned := time.Date(2026, 9, 15, 12, 0, 0, 0, time.UTC)
 
@@ -453,13 +454,9 @@ func TestNewAddTrackService_RefusesAMissingCollaborator(t *testing.T) {
 }
 
 func TestMustNewAddTrackService_PanicsOnANilClock(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Fatal("MustNewAddTrackService accepted a nil clock")
-		}
-	}()
-
-	service.MustNewAddTrackService(memory.NewTrackRepo(), memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, nil, ids.Real)
+	timingtest.ExpectPanic(t, "MustNewAddTrackService accepted a nil clock", func() {
+		service.MustNewAddTrackService(memory.NewTrackRepo(), memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, nil, ids.Real)
+	})
 }
 
 func TestAddTrackService_ValidatesFreeFormFields(t *testing.T) {
@@ -504,7 +501,7 @@ func TestAddTrackService_AcceptsValidFreeFormFields(t *testing.T) {
 	isrc := "USUM71703861"
 	sourceURL := "https://example.com/song.mp3"
 
-	out, err := service.MustNewAddTrackService(memory.NewTrackRepo(), memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real).Execute(context.Background(), librarytest.UserId(), service.AddTrackInput{
+	out, err := service.MustNewAddTrackService(memory.NewTrackRepo(), memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real).Execute(t.Context(), librarytest.UserId(), service.AddTrackInput{
 		Title:       "Track",
 		Artist:      "Artist",
 		Album:       "Album",
@@ -530,7 +527,7 @@ func TestAddTrackService_AcceptsValidRanges(t *testing.T) {
 	trackNumber := 7
 	year := clock.Now().UTC().Year()
 
-	out, err := service.MustNewAddTrackService(memory.NewTrackRepo(), memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real).Execute(context.Background(), librarytest.UserId(), service.AddTrackInput{
+	out, err := service.MustNewAddTrackService(memory.NewTrackRepo(), memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real).Execute(t.Context(), librarytest.UserId(), service.AddTrackInput{
 		Title:       "Track",
 		Artist:      "Artist",
 		Album:       "Album",
@@ -558,7 +555,7 @@ func TestAddTrackService_ScheduleBoundedByTimeout(t *testing.T) {
 		svc := service.MustNewAddTrackService(memory.NewTrackRepo(), memory.NewTrackEvents(events.NoopPublisher()), sched, clock.Now, ids.Real)
 
 		start := clock.Now()
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		go func() { time.Sleep(20 * time.Millisecond); cancel() }()
 		if _, err := svc.Execute(ctx, librarytest.UserId(), service.AddTrackInput{Title: "T", Artist: "A", Album: "B"}); err != nil {
 			t.Fatalf("Execute: %v", err)
@@ -569,7 +566,7 @@ func TestAddTrackService_ScheduleBoundedByTimeout(t *testing.T) {
 
 func TestAddTrackService_ScheduleTimeoutFailsTrack(t *testing.T) {
 	svc := service.MustNewAddTrackService(memory.NewTrackRepo(), memory.NewTrackEvents(events.NoopPublisher()), &memory.StuckScheduler{}, clock.Now, ids.Real)
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer cancel()
 
 	out, err := svc.Execute(ctx, librarytest.UserId(), service.AddTrackInput{Title: "T", Artist: "A", Album: "B"})
@@ -585,7 +582,7 @@ func TestAddTrackService_ScheduleTimeoutFailsTrack(t *testing.T) {
 }
 
 func TestAddTrackService_RefusedScheduleWithFailedPersistLeavesTrackClaimable(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	repo := memory.NewTrackRepo()
 	repo.ErrOnUpdate = errors.New("db down")
 	sched := &memory.Scheduler{Err: errors.New("acquisition queue is full")}
@@ -608,7 +605,7 @@ func TestAddTrackService_RefusedScheduleWithFailedPersistLeavesTrackClaimable(t 
 func TestAddTrackService_Execute_KeepsTheClientDurationAsCatalogLength(t *testing.T) {
 	duration := music.KnownTrackLength(235)
 
-	out, err := service.MustNewAddTrackService(memory.NewTrackRepo(), memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real).Execute(context.Background(), librarytest.UserId(), service.AddTrackInput{
+	out, err := service.MustNewAddTrackService(memory.NewTrackRepo(), memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real).Execute(t.Context(), librarytest.UserId(), service.AddTrackInput{
 		Title: "Track", Artist: "Artist", Album: "Album", Duration: duration,
 	})
 	if err != nil {
@@ -636,7 +633,7 @@ func TestAddTrackService_PinsTheCatalogIdentity(t *testing.T) {
 		},
 	}
 
-	out, err := service.MustNewAddTrackService(memory.NewTrackRepo(), memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real).Execute(context.Background(), librarytest.UserId(), input)
+	out, err := service.MustNewAddTrackService(memory.NewTrackRepo(), memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real).Execute(t.Context(), librarytest.UserId(), input)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -677,7 +674,7 @@ func TestAddTrackService_RejectsInvalidCatalogIdentity(t *testing.T) {
 			input := service.AddTrackInput{Title: "T", Artist: "A", Album: "B"}
 			tt.mutate(&input)
 
-			out, err := service.MustNewAddTrackService(repo, memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real).Execute(context.Background(), librarytest.UserId(), input)
+			out, err := service.MustNewAddTrackService(repo, memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real).Execute(t.Context(), librarytest.UserId(), input)
 
 			librarytest.AssertValidationError(t, err)
 			if out != nil || len(repo.Tracks) != 0 {
@@ -697,11 +694,11 @@ func TestAddTrackService_KeepsThePickedSoundCloudURLOnItsCatalogSource(t *testin
 		SourceURL:      &pick,
 	}
 
-	out, err := service.MustNewAddTrackService(repo, memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real).Execute(context.Background(), userId, input)
+	out, err := service.MustNewAddTrackService(repo, memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real).Execute(t.Context(), userId, input)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	stored, err := repo.GetByID(context.Background(), out.Track.ID(), userId)
+	stored, err := repo.GetByID(t.Context(), out.Track.ID(), userId)
 	if err != nil || stored == nil {
 		t.Fatalf("GetByID: %v, %v", stored, err)
 	}
@@ -724,11 +721,11 @@ func TestAddTrackService_FullCatalogSourcesWithPickedSoundCloudURLStillAdds(t *t
 	}
 	input := service.AddTrackInput{Title: "Track", Artist: "Artist", Album: "Album", CatalogSources: sources, SourceURL: &pick}
 
-	out, err := service.MustNewAddTrackService(repo, memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real).Execute(context.Background(), userId, input)
+	out, err := service.MustNewAddTrackService(repo, memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real).Execute(t.Context(), userId, input)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	stored, err := repo.GetByID(context.Background(), out.Track.ID(), userId)
+	stored, err := repo.GetByID(t.Context(), out.Track.ID(), userId)
 	if err != nil || stored == nil {
 		t.Fatalf("GetByID: %v, %v", stored, err)
 	}

@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/config"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/events/eventstest"
 	"altune/go-api/internal/shared/ids"
@@ -31,7 +32,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/otel"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -59,7 +59,7 @@ func TestRouter_PanickingHandlerLogsOneErrorAndRequestCompleteAt500(t *testing.T
 	})
 	rec := httptest.NewRecorder()
 
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/boom", nil))
+	r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/boom", nil))
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("response status = %d, want 500", rec.Code)
@@ -127,8 +127,8 @@ func newDeadlineRouter(uid ids.UserId, streamRoutes func(chi.Router), bulkErrs c
 
 func TestRouter_WriteDeadlineCutsOffSlowReaderOnNonSSERoute(t *testing.T) {
 	bulkErrs := make(chan error, 1)
-	sse := newStream(t, eventstream.Deps{Bus: events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))})
-	srv := timingtest.NewSmallBufferServer(t, newDeadlineRouter(ids.NewUserId(uuid.New()), sse, bulkErrs))
+	sse := newStream(t, eventstream.Deps{Bus: events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))})
+	srv := timingtest.NewSmallBufferServer(t, newDeadlineRouter(ids.NewUserId(ids.Real()), sse, bulkErrs))
 
 	began := clock.Now()
 	timingtest.SendGet(t, srv, "/v1/bulk", nil)
@@ -138,7 +138,7 @@ func TestRouter_WriteDeadlineCutsOffSlowReaderOnNonSSERoute(t *testing.T) {
 		if err == nil {
 			t.Fatal("bulk writes never failed: slow reader held the handler open")
 		}
-	case <-time.After(3 * time.Second):
+	case <-timingtest.After(3 * time.Second):
 		t.Fatal("bulk handler still blocked in Write after 3s: no write deadline on non-SSE route")
 	}
 	if elapsed := clock.Now().Sub(began); elapsed < routeWriteDeadline {
@@ -147,8 +147,8 @@ func TestRouter_WriteDeadlineCutsOffSlowReaderOnNonSSERoute(t *testing.T) {
 }
 
 func TestRouter_SSEStreamOutlivesRouteWriteDeadline(t *testing.T) {
-	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
-	uid := ids.NewUserId(uuid.New())
+	bus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	uid := ids.NewUserId(ids.Real())
 	sse := newStream(t, eventstream.Deps{Bus: bus, Heartbeat: routeWriteDeadline / 3})
 	srv := timingtest.NewSmallBufferServer(t, newDeadlineRouter(uid, sse, make(chan error, 1)))
 
@@ -162,15 +162,15 @@ func TestRouter_SSEStreamOutlivesRouteWriteDeadline(t *testing.T) {
 
 	began := clock.Now()
 	readUntil(t, body, func(string) bool { return clock.Now().Sub(began) > 4*routeWriteDeadline })
-	bus.Publish(context.Background(), uid, eventstest.Fielded("late.event", map[string]any{"k": "v"}))
+	bus.Publish(t.Context(), uid, eventstest.Fielded("late.event", map[string]any{"k": "v"}))
 	readUntil(t, body, func(l string) bool { return strings.HasPrefix(l, "event: late.event") })
 }
 
 func TestRouter_SSEPerFrameDeadlineReachesConnection(t *testing.T) {
 	logging.Silence(t)
 
-	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
-	uid := ids.NewUserId(uuid.New())
+	bus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	uid := ids.NewUserId(ids.Real())
 	sse := newStream(t, eventstream.Deps{Bus: bus, WriteTimeout: routeWriteDeadline, Heartbeat: time.Hour})
 	done := make(chan struct{})
 	router := newDeadlineRouter(uid, sse, make(chan error, 1))
@@ -187,7 +187,7 @@ func TestRouter_SSEPerFrameDeadlineReachesConnection(t *testing.T) {
 		case <-done:
 			return true
 		default:
-			bus.Publish(context.Background(), uid, eventstest.Fielded("bulk", payload))
+			bus.Publish(t.Context(), uid, eventstest.Fielded("bulk", payload))
 			return false
 		}
 	})
@@ -212,7 +212,7 @@ func TestMountV1_TheRequestTimeoutBoundsTheBoundedGroupAndLeavesTheLongLivedOneA
 					select {
 					case <-req.Context().Done():
 						w.WriteHeader(http.StatusGatewayTimeout)
-					case <-time.After(3 * budget):
+					case <-timingtest.After(3 * budget):
 						w.WriteHeader(http.StatusOK)
 					}
 				}
@@ -228,7 +228,7 @@ func TestMountV1_TheRequestTimeoutBoundsTheBoundedGroupAndLeavesTheLongLivedOneA
 				})
 
 				rec := httptest.NewRecorder()
-				r.ServeHTTP(rec, httptest.NewRequest(tc.method, tc.path, nil))
+				r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), tc.method, tc.path, nil))
 				if rec.Code != tc.want {
 					t.Errorf("%s %s = %d, want %d", tc.method, tc.path, rec.Code, tc.want)
 				}
@@ -247,7 +247,7 @@ func TestMountV1_EveryGroupCarriesTheV1ResponseHeaders(t *testing.T) {
 
 	for _, path := range []string{"/v1/bounded", "/v1/long-lived"} {
 		rec := httptest.NewRecorder()
-		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
 		if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
 			t.Errorf("%s X-Content-Type-Options = %q, want nosniff", path, got)
 		}
@@ -262,7 +262,7 @@ func TestRouter_CORSPreflightAllowsIdempotencyKeyOnlyForAllowedOrigin(t *testing
 	r := newRouter(app.RouterSettings{CORSOrigins: []string{allowed}})
 	r.Post("/v1/tracks", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) })
 	preflight := func(origin, headers string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodOptions, "/v1/tracks", nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodOptions, "/v1/tracks", nil)
 		req.Header.Set("Origin", origin)
 		req.Header.Set("Access-Control-Request-Method", "POST")
 		req.Header.Set("Access-Control-Request-Headers", headers)
@@ -294,7 +294,7 @@ func TestRouter_CORSPreflightAllowsTheCorrelationAndResumeHeadersWithoutCredenti
 	const allowed = "http://127.0.0.1:8081"
 	r := newRouter(app.RouterSettings{CORSOrigins: []string{allowed}})
 	r.Get("/v1/events", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	req := httptest.NewRequest(http.MethodOptions, "/v1/events", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodOptions, "/v1/events", nil)
 	req.Header.Set("Origin", allowed)
 	req.Header.Set("Access-Control-Request-Method", "GET")
 	req.Header.Set("Access-Control-Request-Headers", "authorization,x-correlation-id,last-event-id")
@@ -320,7 +320,7 @@ func TestRouter_CORSExposesTheCorrelationIDAndRetryAfterToTheAllowedOrigin(t *te
 		w.Header().Set("Retry-After", "3")
 		w.WriteHeader(http.StatusTooManyRequests)
 	})
-	req := httptest.NewRequest(http.MethodGet, "/v1/tracks", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks", nil)
 	req.Header.Set("Origin", allowed)
 	rec := httptest.NewRecorder()
 
@@ -344,7 +344,7 @@ func TestRouter_CORSPreflightRefusesTheRetiredAnalyticsHeader(t *testing.T) {
 	const allowed = "http://127.0.0.1:8081"
 	r := newRouter(app.RouterSettings{CORSOrigins: []string{allowed}})
 	r.Post("/v1/discovery/events", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
-	req := httptest.NewRequest(http.MethodOptions, "/v1/discovery/events", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodOptions, "/v1/discovery/events", nil)
 	req.Header.Set("Origin", allowed)
 	req.Header.Set("Access-Control-Request-Method", "POST")
 	req.Header.Set("Access-Control-Request-Headers", "authorization,x-altune-analytics")
@@ -376,7 +376,7 @@ func TestV1ResponseHeaders_HandlerCacheControlOverridesDefault(t *testing.T) {
 		w.Header().Set("Cache-Control", "private, no-store")
 	}))
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/discovery/search", nil))
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/discovery/search", nil))
 	if got := rec.Header().Get("Cache-Control"); got != "private, no-store" {
 		t.Errorf("Cache-Control = %q, want handler value private, no-store", got)
 	}
@@ -412,7 +412,7 @@ func TestRouter_HealthAndLongLivedRoutesAreNotTraced(t *testing.T) {
 		{http.MethodGet, "/v1/library", true},
 	} {
 		before := len(recorder.Ended())
-		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(req.method, req.path, nil))
+		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), req.method, req.path, nil))
 		if traced := len(recorder.Ended()) > before; traced != req.traced {
 			t.Errorf("%s %s traced = %v, want %v", req.method, req.path, traced, req.traced)
 		}
@@ -432,8 +432,8 @@ func TestRouter_TheRequestCompleteLineCarriesTheTraceIdOfTracedRoutesOnly(t *tes
 		LongLived: func(r chi.Router) { r.Get("/events", ok) },
 	})
 
-	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v1/library", nil))
-	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v1/events", nil))
+	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/library", nil))
+	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/events", nil))
 
 	traceIDs := map[string]string{}
 	for _, line := range strings.Split(strings.TrimSpace(logs.String()), "\n") {
@@ -466,7 +466,7 @@ func TestRouter_RecordsEachRequestsLatencyByRouteAndStatusClass(t *testing.T) {
 	})
 
 	for _, status := range []int{http.StatusOK, http.StatusNotFound, http.StatusBadGateway} {
-		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v1/latency-probe/"+strconv.Itoa(status), nil))
+		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/latency-probe/"+strconv.Itoa(status), nil))
 	}
 
 	rl := latency.Snapshot().Routes[route]
@@ -484,25 +484,22 @@ func TestNew_AnInFlightRequestFinishesWithALiveContextWhileTheServerDrains(t *te
 		<-release
 		result <- r.Context().Err()
 	})
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	listener := timingtest.Listen(t)
 	srv := app.NewHTTPServer(listener.Addr().String(), slow)
 	go func() { _ = srv.Serve(listener) }()
 	go func() {
-		if resp, err := http.Get("http://" + listener.Addr().String()); err == nil {
+		if resp, err := timingtest.Get(t, "http://"+listener.Addr().String()); err == nil {
 			_ = resp.Body.Close()
 		}
 	}()
 	<-started
 
 	drained := make(chan error, 1)
-	drainCtx, cancelDrain := context.WithTimeout(context.Background(), 2*time.Second)
+	drainCtx, cancelDrain := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancelDrain()
 	go func() { drained <- srv.Shutdown(drainCtx) }()
 	timingtest.Until(t, 2*time.Second, "Shutdown to stop accepting connections", func() bool {
-		conn, err := net.Dial("tcp", listener.Addr().String())
+		conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", listener.Addr().String())
 		if err != nil {
 			return true
 		}
@@ -516,7 +513,7 @@ func TestNew_AnInFlightRequestFinishesWithALiveContextWhileTheServerDrains(t *te
 		if err != nil {
 			t.Fatalf("in-flight request context cancelled while the server drained: %v", err)
 		}
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("handler did not finish")
 	}
 	if err := <-drained; err != nil {
@@ -556,7 +553,7 @@ func assembledRouter(t *testing.T, cfg *config.Config, pool *pgxpool.Pool) *chi.
 	}
 	t.Cleanup(func() {
 		cancel()
-		assembly.Shutdown(context.Background())
+		assembly.Shutdown(timingtest.CleanupContext(t))
 	})
 	mux, ok := assembly.Handler().(*chi.Mux)
 	if !ok {
@@ -585,7 +582,7 @@ func TestRouter_MountsNoAdminRoute(t *testing.T) {
 		t.Fatal("walked no /observe route, so the router under test is not the production one")
 	}
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/health", nil))
+	r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/admin/health", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("GET /admin/health = %d, want 404", rec.Code)
 	}
@@ -613,7 +610,7 @@ func TestRouter_MountsNoTestLoginInDevelopment(t *testing.T) {
 		t.Fatal("walked no /observe route, so the router under test is not the production one")
 	}
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/test/login", nil))
+	r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/test/login", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("POST /test/login = %d, want 404", rec.Code)
 	}
@@ -722,13 +719,13 @@ func TestRouter_PublicAuthFailureRouteIsAnonymousAndLibraryStaysAuthed(t *testin
 
 	rec := httptest.NewRecorder()
 	body := strings.NewReader(`{"reason":"invalid_credentials","app_version":"1.2.3"}`)
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/public/auth-failures", body))
+	r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/public/auth-failures", body))
 	if rec.Code != http.StatusNoContent {
 		t.Errorf("POST /v1/public/auth-failures without Authorization = %d, want 204", rec.Code)
 	}
 
 	rec = httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/library", nil))
+	r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/library", nil))
 	if rec.Code != http.StatusUnauthorized {
 		t.Errorf("GET /v1/library without Authorization = %d, want 401", rec.Code)
 	}
@@ -754,7 +751,7 @@ func TestRouter_EveryRouteButThePublicOnesAnswersAnAnonymousCallerWith401(t *tes
 	for _, c := range calls {
 		t.Run(c.method+" "+c.path, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			r.ServeHTTP(rec, httptest.NewRequest(c.method, c.path, nil))
+			r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), c.method, c.path, nil))
 			if rec.Code != http.StatusUnauthorized {
 				t.Errorf("%s %s without Authorization = %d, want 401", c.method, c.path, rec.Code)
 			}
@@ -780,7 +777,7 @@ func TestRouter_V1ResponsesCarryNosniffAndNoStore(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			r.ServeHTTP(rec, httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body)))
+			r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), tc.method, tc.path, strings.NewReader(tc.body)))
 			if rec.Code != tc.want {
 				t.Fatalf("%s %s = %d, want %d", tc.method, tc.path, rec.Code, tc.want)
 			}
@@ -798,7 +795,7 @@ func TestRouter_OneClientsFailedTokensShareOneBudgetAcrossEveryV1Group(t *testin
 	r := assembledRouter(t, jwksConfig(t), dbtest.Pool(t))
 	const client = "198.51.100.77:4321"
 	attempt := func(path string) int {
-		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
 		req.RemoteAddr = client
 		req.Header.Set("Authorization", "Bearer not-a-token")
 		rec := httptest.NewRecorder()
@@ -841,7 +838,7 @@ func TestRoutes_OnlyAWiredSchedulerMountsRetryAndReacquire(t *testing.T) {
 			token := signedToken(t, f.key, f.operator)
 
 			for _, action := range []string{"retry", "reacquire"} {
-				req := httptest.NewRequest(http.MethodPost, "/v1/tracks/"+uuid.NewString()+"/"+action, nil)
+				req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/tracks/"+ids.Real().String()+"/"+action, nil)
 				req.RemoteAddr = "192.0.2.1:1234"
 				req.Header.Set("Authorization", "Bearer "+token)
 				rec := httptest.NewRecorder()
@@ -858,7 +855,7 @@ func runUntilItReturns(t *testing.T, cfg *config.Config) error {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	return app.New(cfg, nil).Run(ctx)
+	return errtest.Surface(app.New(cfg, nil).Run(ctx))
 }
 
 func TestRun_AnUnreachableDatabaseStopsStartup(t *testing.T) {
@@ -887,10 +884,7 @@ func TestRun_AFailedAssemblyStopsStartup(t *testing.T) {
 
 func TestRun_APortAlreadyInUseIsReturnedInsteadOfServing(t *testing.T) {
 	dbtest.RequireIntegration(t)
-	taken, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	taken := timingtest.Listen(t)
 	t.Cleanup(func() { _ = taken.Close() })
 	cfg := jwksConfig(t)
 	cfg.DatabaseURL = dbtest.DatabaseURL(t)
@@ -899,7 +893,7 @@ func TestRun_APortAlreadyInUseIsReturnedInsteadOfServing(t *testing.T) {
 
 	logs := logging.CaptureText(t, slog.LevelInfo)
 
-	err = runUntilItReturns(t, cfg)
+	err := runUntilItReturns(t, cfg)
 
 	if err == nil || !strings.Contains(err.Error(), "address already in use") {
 		t.Fatalf("Run = %v, want the listen error for the taken port", err)

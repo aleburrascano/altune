@@ -3,6 +3,7 @@ package soundcloud_test
 import (
 	"altune/go-api/internal/search/internal/adapters/soundcloud"
 	"altune/go-api/internal/search/internal/domain"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"os/exec"
@@ -42,7 +43,7 @@ func TestSoundCloudAdapter_SearchTimeout(t *testing.T) {
 
 func TestSoundCloudAdapter_Search_UnsupportedKinds(t *testing.T) {
 	adapter := soundcloud.NewSoundCloudAdapter()
-	results, err := adapter.Search(context.Background(), "test query", map[domain.ResultKind]bool{
+	results, err := adapter.Search(t.Context(), "test query", map[domain.ResultKind]bool{
 		domain.ResultKindAlbum: true,
 	})
 	if err != nil {
@@ -58,7 +59,7 @@ func TestSoundCloudAdapter_Search_ContextCancelled(t *testing.T) {
 		t.Skip("yt-dlp not installed")
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	adapter := soundcloud.NewSoundCloudAdapter()
@@ -92,13 +93,13 @@ func TestSoundCloudAdapter_Search_CapsConcurrentYtdlp(t *testing.T) {
 	errs := make(chan error, calls)
 	for i := 0; i < calls; i++ {
 		go func() {
-			_, err := adapter.Search(context.Background(), "q", kinds)
+			_, err := adapter.Search(t.Context(), "q", kinds)
 			errs <- err
 		}()
 	}
 
 	shed := 0
-	deadline := time.After(2 * time.Second)
+	deadline := timingtest.After(2 * time.Second)
 	for shed < calls-slots {
 		select {
 		case err := <-errs:
@@ -121,7 +122,7 @@ func TestSoundCloudAdapter_Search_CapsConcurrentYtdlp(t *testing.T) {
 		}
 	}
 
-	if _, err := adapter.Search(context.Background(), "q", kinds); err != nil {
+	if _, err := adapter.Search(t.Context(), "q", kinds); err != nil {
 		t.Errorf("search after slots freed: %v", err)
 	}
 }
@@ -131,7 +132,7 @@ func TestSoundCloudAdapter_Search_YtdlpEntryFillsTheTypedDuration(t *testing.T) 
 		return [][]byte{[]byte(`{"title":"Song","uploader":"Artist","duration":226.5,"webpage_url":"https://soundcloud.com/a/s","id":"1","playback_count":9}`)}, "", nil
 	})
 
-	results, err := adapter.Search(context.Background(), "q", map[domain.ResultKind]bool{domain.ResultKindTrack: true})
+	results, err := adapter.Search(t.Context(), "q", map[domain.ResultKind]bool{domain.ResultKindTrack: true})
 	if err != nil || len(results) != 1 {
 		t.Fatalf("Search = %d results, err %v, want one", len(results), err)
 	}

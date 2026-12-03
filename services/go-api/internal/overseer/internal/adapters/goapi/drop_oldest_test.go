@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"io"
@@ -13,7 +14,6 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -63,7 +63,7 @@ func pipedConsumer(t *testing.T) (*racedFeed, *goapi.Consumer) {
 	if err != nil {
 		t.Fatalf("NewConsumer: %v", err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runConsumer(t, c, ctx)
 	t.Cleanup(func() { cancel(); _ = writer.Close(); <-done })
 	return &racedFeed{t: t, w: writer}, c
@@ -74,9 +74,9 @@ func drainFromBucket(c *goapi.Consumer) []domain.Event { return c.Drain() }
 func TestConcurrentDrainAgainstASaturatedBufferLosesOnlyWhatItDropped(t *testing.T) {
 	feed, c := pipedConsumer(t)
 	var received atomic.Int64
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	stop := make(chan struct{})
-	wg.Go(func() {
+	wg.Go(t.Context(), func() {
 		for {
 			select {
 			case <-stop:
@@ -115,7 +115,7 @@ func TestConsumerKeepsNewestEventsWhenNobodyDrains(t *testing.T) {
 	srv := httptest.NewServer(stub)
 	defer srv.Close()
 	c, _ := newConsumer(t, srv.URL)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
@@ -145,7 +145,7 @@ func TestLogsConsumerKeepsNewestRecordsWhenNobodyDrains(t *testing.T) {
 	srv := httptest.NewServer(stub)
 	defer srv.Close()
 	c, _ := newLogsConsumer(t, srv.URL)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runLogsConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
@@ -172,7 +172,7 @@ func TestConsumerDropsNothingWhileTheBufferHasRoom(t *testing.T) {
 	srv := httptest.NewServer(stub)
 	defer srv.Close()
 	c, _ := newConsumer(t, srv.URL)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 
@@ -190,14 +190,14 @@ func TestShutdownWithAFullUndrainedBufferReturnsPromptly(t *testing.T) {
 	srv := httptest.NewServer(stub)
 	defer srv.Close()
 	c, _ := newConsumer(t, srv.URL)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runConsumer(t, c, ctx)
 	eventually(t, "buffer saturated", func() bool { return c.Dropped() > 0 })
 
 	cancel()
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("Run did not return after cancel with a full, undrained buffer")
 	}
 }

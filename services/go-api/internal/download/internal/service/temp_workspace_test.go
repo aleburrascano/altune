@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/download/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"context"
 	"errors"
 	"os"
@@ -32,7 +33,7 @@ func TestSweepStaleTempDirsSweepsOnceWithLiveJobCutoff(t *testing.T) {
 	fake := &recordingWorkspace{}
 
 	before := clock.Now()
-	service.SweepStaleTempDirs(context.Background(), fake, clock.Now)
+	service.SweepStaleTempDirs(t.Context(), fake, clock.Now)
 	after := clock.Now()
 
 	if len(fake.cutoffs) != 1 {
@@ -47,7 +48,7 @@ func TestSweepStaleTempDirsSweepsOnceWithLiveJobCutoff(t *testing.T) {
 func TestSweepStaleTempDirsCutoffSparesJobsStillInsideAcquireTimeout(t *testing.T) {
 	fake := &recordingWorkspace{}
 
-	service.SweepStaleTempDirs(context.Background(), fake, clock.Now)
+	service.SweepStaleTempDirs(t.Context(), fake, clock.Now)
 
 	if len(fake.cutoffs) != 1 {
 		t.Fatalf("SweepAbandoned calls = %d, want 1", len(fake.cutoffs))
@@ -60,8 +61,8 @@ func TestSweepStaleTempDirsCutoffSparesJobsStillInsideAcquireTimeout(t *testing.
 func TestSweepStaleTempDirsRepeatedCallsNeverMoveCutoffBack(t *testing.T) {
 	fake := &recordingWorkspace{}
 
-	service.SweepStaleTempDirs(context.Background(), fake, clock.Now)
-	service.SweepStaleTempDirs(context.Background(), fake, clock.Now)
+	service.SweepStaleTempDirs(t.Context(), fake, clock.Now)
+	service.SweepStaleTempDirs(t.Context(), fake, clock.Now)
 
 	if len(fake.cutoffs) != 2 {
 		t.Fatalf("SweepAbandoned calls = %d, want 2", len(fake.cutoffs))
@@ -74,15 +75,16 @@ func TestSweepStaleTempDirsRepeatedCallsNeverMoveCutoffBack(t *testing.T) {
 type osWorkspace struct{}
 
 func (osWorkspace) Create(pattern string) (string, error) {
-	return os.MkdirTemp("", domain.TempDirPrefix+pattern)
+	dir, err := os.MkdirTemp("", domain.TempDirPrefix+pattern)
+	return dir, errtest.Surface(err)
 }
 
-func (osWorkspace) Remove(path string) error { return os.RemoveAll(path) }
+func (osWorkspace) Remove(path string) error { return errtest.Surface(os.RemoveAll(path)) }
 
 func (osWorkspace) Size(path string) (int64, error) {
 	info, err := os.Stat(path)
 	if err != nil {
-		return 0, err
+		return 0, errtest.Surface(err)
 	}
 	return info.Size(), nil
 }
@@ -130,11 +132,11 @@ func TestCleanupTemp_RemovesTempDirRootOfNestedLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := filepath.Join(nested, "track.flac")
-	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+	if err := writeFixture(file, []byte("x")); err != nil {
 		t.Fatal(err)
 	}
 
-	service.CleanupTemp(context.Background(), osWorkspace{}, &service.AcquisitionContext{TempPath: file, TempDir: root})
+	service.CleanupTemp(t.Context(), osWorkspace{}, &service.AcquisitionContext{TempPath: file, TempDir: root})
 
 	if _, err := os.Stat(root); !os.IsNotExist(err) {
 		t.Errorf("temp root %q should be removed entirely, stat err = %v", root, err)
@@ -148,11 +150,11 @@ func TestCleanupTemp_WithoutTempDirRemovesOnlyFileParent(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := filepath.Join(parent, "track.mp3")
-	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+	if err := writeFixture(file, []byte("x")); err != nil {
 		t.Fatal(err)
 	}
 
-	service.CleanupTemp(context.Background(), osWorkspace{}, &service.AcquisitionContext{TempPath: file})
+	service.CleanupTemp(t.Context(), osWorkspace{}, &service.AcquisitionContext{TempPath: file})
 
 	if _, err := os.Stat(file); !os.IsNotExist(err) {
 		t.Errorf("temp file %q should be removed, stat err = %v", file, err)
@@ -168,11 +170,11 @@ func TestCleanupTemp_WithoutTempDirRemovesOnlyFileParent(t *testing.T) {
 func TestCleanupTemp_WithoutTempDirRemovesOnlyTheFile(t *testing.T) {
 	parent := t.TempDir()
 	file := filepath.Join(parent, "track.mp3")
-	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+	if err := writeFixture(file, []byte("x")); err != nil {
 		t.Fatal(err)
 	}
 
-	service.CleanupTemp(context.Background(), osWorkspace{}, &service.AcquisitionContext{TempPath: file})
+	service.CleanupTemp(t.Context(), osWorkspace{}, &service.AcquisitionContext{TempPath: file})
 
 	if _, err := os.Stat(file); !os.IsNotExist(err) {
 		t.Errorf("temp file should be removed, stat err = %v", err)
@@ -185,8 +187,8 @@ func TestCleanupTemp_WithoutTempDirRemovesOnlyTheFile(t *testing.T) {
 func TestCleanupTemp_EmptyTempPathRemovesNothing(t *testing.T) {
 	ws := newCallRecordingWorkspace()
 
-	service.CleanupTemp(context.Background(), ws, &service.AcquisitionContext{TempDir: t.TempDir()})
-	service.CleanupTemp(context.Background(), ws, &service.AcquisitionContext{})
+	service.CleanupTemp(t.Context(), ws, &service.AcquisitionContext{TempDir: t.TempDir()})
+	service.CleanupTemp(t.Context(), ws, &service.AcquisitionContext{})
 
 	if got := ws.removedPaths(); len(got) != 0 {
 		t.Errorf("Remove calls = %v, want 0", got)
@@ -198,7 +200,7 @@ func TestCleanupTemp_RemovesTempDirNotFileParent(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "altune-acquire-x")
 	file := filepath.Join(root, "Artist", "Album", "track.flac")
 
-	service.CleanupTemp(context.Background(), ws, &service.AcquisitionContext{TempPath: file, TempDir: root})
+	service.CleanupTemp(t.Context(), ws, &service.AcquisitionContext{TempPath: file, TempDir: root})
 
 	if got := ws.removedPaths(); len(got) != 1 || got[0] != root {
 		t.Errorf("removed = %v, want exactly [%s]", got, root)
@@ -209,7 +211,7 @@ func TestCleanupTemp_WithoutTempDirRemovesFileParent(t *testing.T) {
 	ws := newCallRecordingWorkspace()
 	file := filepath.Join(t.TempDir(), "sub", "track.mp3")
 
-	service.CleanupTemp(context.Background(), ws, &service.AcquisitionContext{TempPath: file})
+	service.CleanupTemp(t.Context(), ws, &service.AcquisitionContext{TempPath: file})
 
 	if got := ws.removedPaths(); len(got) != 1 || got[0] != file {
 		t.Errorf("removed = %v, want exactly [%s]", got, file)

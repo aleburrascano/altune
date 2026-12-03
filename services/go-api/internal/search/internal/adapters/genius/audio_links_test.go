@@ -1,7 +1,6 @@
 package genius_test
 
 import (
-	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -39,7 +38,7 @@ func TestSongDetail_NormalisesEachAudioLink(t *testing.T) {
 				"/songs/1": `{"response":{"song":{"media":` + string(media) + `}}}`,
 			})
 
-			detail, err := catalog.SongDetail(context.Background(), 1)
+			detail, err := catalog.SongDetail(t.Context(), 1)
 			if err != nil {
 				t.Fatalf("SongDetail: %v", err)
 			}

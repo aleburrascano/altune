@@ -4,7 +4,6 @@ import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/service"
-	"context"
 	"errors"
 	"testing"
 )
@@ -32,7 +31,7 @@ func TestSuggest_PrefixFirstThenFuzzyTopUp(t *testing.T) {
 	}
 	svc := service.NewSuggestService(store)
 
-	got, err := svc.Execute(context.Background(), "drak", 4)
+	got, err := svc.Execute(t.Context(), "drak", 4)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -58,7 +57,7 @@ func TestSuggest_FuzzyDuplicatesDeduped(t *testing.T) {
 	}
 	svc := service.NewSuggestService(store)
 
-	got, err := svc.Execute(context.Background(), "drak", 5)
+	got, err := svc.Execute(t.Context(), "drak", 5)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -76,7 +75,7 @@ func TestSuggest_PrefixFillsLimitSkipsFuzzy(t *testing.T) {
 	}
 	svc := service.NewSuggestService(store)
 
-	got, err := svc.Execute(context.Background(), "drak", 2)
+	got, err := svc.Execute(t.Context(), "drak", 2)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -99,7 +98,7 @@ func TestSuggest_LimitCapsCombined(t *testing.T) {
 	}
 	svc := service.NewSuggestService(store)
 
-	got, err := svc.Execute(context.Background(), "drak", 2)
+	got, err := svc.Execute(t.Context(), "drak", 2)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -112,7 +111,7 @@ func TestSuggest_EmptyQueryReturnsEmptyWithoutStoreCalls(t *testing.T) {
 	store := &memory.FakeVocabularyStore{}
 	svc := service.NewSuggestService(store)
 
-	got, err := svc.Execute(context.Background(), "  !!  ", 5)
+	got, err := svc.Execute(t.Context(), "  !!  ", 5)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -133,7 +132,7 @@ func TestSuggest_PrefixErrorPropagates(t *testing.T) {
 	}
 	svc := service.NewSuggestService(store)
 
-	if _, err := svc.Execute(context.Background(), "drak", 5); err == nil {
+	if _, err := svc.Execute(t.Context(), "drak", 5); err == nil {
 		t.Fatal("want the prefix lookup error propagated, got nil")
 	}
 }
@@ -149,7 +148,7 @@ func TestSuggest_FuzzyErrorDegradesToPrefixOnly(t *testing.T) {
 	}
 	svc := service.NewSuggestService(store)
 
-	got, err := svc.Execute(context.Background(), "drak", 5)
+	got, err := svc.Execute(t.Context(), "drak", 5)
 	if err != nil {
 		t.Fatalf("fuzzy failure must be swallowed, got %v", err)
 	}

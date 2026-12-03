@@ -3,7 +3,6 @@ package service_test
 import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
-	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -90,11 +89,11 @@ func TestEvictionKeepsTheFrequentQuery(t *testing.T) {
 func drainAll(t *testing.T, b *service.UsageBucket) {
 	t.Helper()
 	for range 100 {
-		signals, err := b.Collect(context.Background())
+		signals, err := b.Collect(t.Context())
 		if err != nil {
 			t.Fatalf("Collect: %v", err)
 		}
-		b.Store(context.Background(), signals)
+		b.Store(t.Context(), signals)
 		if len(signals) == 0 {
 			return
 		}

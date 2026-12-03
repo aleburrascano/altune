@@ -4,7 +4,6 @@ import (
 	"altune/go-api/internal/search/internal/adapters/musicbrainz"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/shared/music"
-	"context"
 	"net/http"
 	"reflect"
 	"testing"
@@ -63,7 +62,7 @@ func TestMusicBrainzAdapter_RecordingByMBID(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, found, err := a.RecordingByMBID(context.Background(), tt.mbid)
+			got, found, err := a.RecordingByMBID(t.Context(), tt.mbid)
 			if err != nil || !found {
 				t.Fatalf("RecordingByMBID = found %v, err %v; want the recording", found, err)
 			}
@@ -76,7 +75,7 @@ func TestMusicBrainzAdapter_RecordingByMBID(t *testing.T) {
 
 func TestMusicBrainzAdapter_RecordingByMBID_UnknownMBIDIsNotFound(t *testing.T) {
 	a := recordingServer(t, nil)
-	got, found, err := a.RecordingByMBID(context.Background(), "00000000-0000-0000-0000-000000000000")
+	got, found, err := a.RecordingByMBID(t.Context(), "00000000-0000-0000-0000-000000000000")
 	if err != nil || found || got.MBID != "" {
 		t.Errorf("unknown mbid = %+v, found %v, err %v; want not found without an error", got, found, err)
 	}
@@ -86,7 +85,7 @@ func TestMusicBrainzAdapter_RecordingByMBID_BlankMBIDMakesNoRequest(t *testing.T
 	a := mbServer(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("blank mbid must not call MusicBrainz, got %s", r.URL)
 	})
-	if _, found, err := a.RecordingByMBID(context.Background(), "  "); found || err != nil {
+	if _, found, err := a.RecordingByMBID(t.Context(), "  "); found || err != nil {
 		t.Errorf("blank mbid = found %v, err %v; want not found", found, err)
 	}
 }
@@ -95,14 +94,14 @@ func TestMusicBrainzAdapter_RecordingByMBID_ServerErrorIsError(t *testing.T) {
 	a := mbServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 	})
-	if _, found, err := a.RecordingByMBID(context.Background(), bohemianMBID); found || err == nil {
+	if _, found, err := a.RecordingByMBID(t.Context(), bohemianMBID); found || err == nil {
 		t.Errorf("a 503 = found %v, err %v; want an error", found, err)
 	}
 }
 
 func TestMusicBrainzAdapter_RecordingByMBID_BodyWithoutIDIsNotFound(t *testing.T) {
 	a := recordingServer(t, map[string]string{recordingLookup + bohemianMBID: `{"error":"Not Found"}`})
-	if _, found, err := a.RecordingByMBID(context.Background(), bohemianMBID); found || err != nil {
+	if _, found, err := a.RecordingByMBID(t.Context(), bohemianMBID); found || err != nil {
 		t.Errorf("body without id = found %v, err %v; want not found", found, err)
 	}
 }

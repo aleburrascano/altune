@@ -12,7 +12,7 @@ import (
 func TestPostgresHealthStore_ReadsTheWALDirectoryAndTheArchiver(t *testing.T) {
 	store := persistence.NewPostgresHealthStore(dbtest.Pool(t))
 
-	got, err := store.PostgresHealth(context.Background())
+	got, err := store.PostgresHealth(t.Context())
 	if err != nil {
 		t.Fatalf("PostgresHealth: %v", err)
 	}
@@ -30,7 +30,7 @@ func TestPostgresHealthStore_ReadsTheWALDirectoryAndTheArchiver(t *testing.T) {
 
 func TestPostgresHealthStore_ReportsAnUnreadableSourceAsUnavailable(t *testing.T) {
 	store := persistence.NewPostgresHealthStore(dbtest.Pool(t))
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	_, err := store.PostgresHealth(ctx)

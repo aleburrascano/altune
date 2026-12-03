@@ -14,7 +14,7 @@ import (
 func TestJWKSRefresher_ForcedFetchStaysBoundedOnceTheVerifierContextEnds(t *testing.T) {
 	server, _ := newCountingJWKSServer(t, nil)
 	clock := &testClock{}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	verifier, err := supabase.NewSupabaseJWTVerifier(ctx, server.URL, testProjectURL, testAudience, clock.now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), supabase.JWKSSchedule{FetchTimeout: 200 * time.Millisecond})
 	if err != nil {
 		t.Fatalf("create verifier: %v", err)
@@ -22,7 +22,7 @@ func TestJWKSRefresher_ForcedFetchStaysBoundedOnceTheVerifierContextEnds(t *test
 	cancel()
 
 	for attempt := range 5 {
-		caller, done := context.WithTimeout(context.Background(), 3*time.Second)
+		caller, done := context.WithTimeout(t.Context(), 3*time.Second)
 		start := wallclock.Now()
 		_, err := verifier.Verify(caller, "any-token")
 		elapsed := wallclock.Now().Sub(start)

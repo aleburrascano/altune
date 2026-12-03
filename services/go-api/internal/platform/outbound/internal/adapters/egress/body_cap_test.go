@@ -2,7 +2,8 @@ package egress_test
 
 import (
 	"altune/go-api/internal/platform/outbound/internal/adapters/egress"
-	"context"
+	"altune/go-api/internal/shared/errtest"
+	"altune/go-api/internal/shared/timingtest"
 	"errors"
 	"io"
 	"net/http"
@@ -28,12 +29,13 @@ func chunkedServer(t *testing.T, size int) *httptest.Server {
 
 func readAll(t *testing.T, client *http.Client, target string) ([]byte, error) {
 	t.Helper()
-	resp, err := client.Get(target)
+	resp, err := timingtest.GetVia(t, client, target)
 	if err != nil {
-		return nil, err
+		return nil, errtest.Surface(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	return io.ReadAll(resp.Body)
+	body, err := io.ReadAll(resp.Body)
+	return body, errtest.Surface(err)
 }
 
 func TestNewCappedClient_FailsAStreamedBodyOverTheCap(t *testing.T) {
@@ -100,7 +102,7 @@ func TestDoCapped_ReturnsAnErrorStatusWithItsBodyAndNoError(t *testing.T) {
 		_, _ = io.WriteString(w, "short and stout")
 	}))
 	t.Cleanup(srv.Close)
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, http.NoBody)
 	if err != nil {
 		t.Fatalf("NewRequestWithContext: %v", err)
 	}

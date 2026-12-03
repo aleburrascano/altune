@@ -29,11 +29,11 @@ func (f *fakeCoverageStore) NoResultSearches(_ context.Context, _ time.Time, lim
 func TestCoverageEvents_PassesTheTotalAndItsFailureThrough(t *testing.T) {
 	boom := errors.New("boom")
 
-	got, err := monitoringfromsearch.NewCoverageEvents(&fakeCoverageStore{total: 31}).ZeroResultTotal(context.Background(), time.Time{})
+	got, err := monitoringfromsearch.NewCoverageEvents(&fakeCoverageStore{total: 31}).ZeroResultTotal(t.Context(), time.Time{})
 	if err != nil || got != 31 {
 		t.Fatalf("ZeroResultTotal = (%d, %v), want (31, nil)", got, err)
 	}
-	if _, err := monitoringfromsearch.NewCoverageEvents(&fakeCoverageStore{totalErr: boom}).ZeroResultTotal(context.Background(), time.Time{}); !errors.Is(err, boom) {
+	if _, err := monitoringfromsearch.NewCoverageEvents(&fakeCoverageStore{totalErr: boom}).ZeroResultTotal(t.Context(), time.Time{}); !errors.Is(err, boom) {
 		t.Fatalf("ZeroResultTotal error = %v, want the store's failure", err)
 	}
 }
@@ -51,7 +51,7 @@ func TestCoverageEvents_ReportsTheMostSearchedMissingQueryAndNothingOnFailureOrN
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			hits, found := monitoringfromsearch.NewCoverageEvents(tc.store).TopNoResultQueryHits(context.Background(), time.Time{})
+			hits, found := monitoringfromsearch.NewCoverageEvents(tc.store).TopNoResultQueryHits(t.Context(), time.Time{})
 
 			if hits != tc.wantHits || found != tc.wantFound {
 				t.Errorf("TopNoResultQueryHits = (%d, %v), want (%d, %v)", hits, found, tc.wantHits, tc.wantFound)

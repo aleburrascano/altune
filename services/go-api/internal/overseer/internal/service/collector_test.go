@@ -9,7 +9,11 @@ import (
 	"altune/go-api/internal/overseer/internal/adapters/webui"
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
+	"altune/go-api/internal/shared/background"
+	"altune/go-api/internal/shared/childprocess"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/timingtest"
 	"bytes"
@@ -24,7 +28,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -71,34 +74,34 @@ type running struct {
 	err    error
 }
 
-func freePort() (int, error) {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return 0, err
-	}
+func freePort(t *testing.T) (int, error) {
+	t.Helper()
+	l := timingtest.Listen(t)
 	port := l.Addr().(*net.TCPAddr).Port
-	return port, l.Close()
+	return port, errtest.Surface(l.Close())
 }
 
-func launch(cfg *env.Config, buckets []domain.Bucket) (*running, error) {
-	port, err := freePort()
+func launch(t *testing.T, cfg *env.Config, buckets []domain.Bucket) (*running, error) {
+	t.Helper()
+	port, err := freePort(t)
 	if err != nil {
 		return nil, err
 	}
 	cfg.Host, cfg.Port = "127.0.0.1", port
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	a := newApp(ctx, cfg, buckets)
 	r := &running{cfg: cfg, base: fmt.Sprintf("http://127.0.0.1:%d", port), cancel: cancel, done: make(chan struct{})}
 	go func() {
 		r.err = a.Run(ctx)
 		close(r.done)
 	}()
-	return r, r.awaitServing()
+	err = r.awaitServing(ctx)
+	return r, err
 }
 
-func (r *running) awaitServing() error {
+func (r *running) awaitServing(ctx context.Context) error {
 	served := func() bool {
-		if _, _, err := r.get("/health", ""); err == nil {
+		if _, _, err := r.get(ctx, "/health", ""); err == nil {
 			return true
 		}
 		return isClosed(r.done)
@@ -113,17 +116,17 @@ func (r *running) awaitServing() error {
 	return fmt.Errorf("the app did not answer /health within %v", serveWait)
 }
 
-func (r *running) get(path, token string) (int, []byte, error) {
-	req, err := http.NewRequest(http.MethodGet, r.base+path, nil)
+func (r *running) get(ctx context.Context, path, token string) (int, []byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.base+path, http.NoBody)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, errtest.Surface(err)
 	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, errtest.Surface(err)
 	}
 	body, err := io.ReadAll(resp.Body)
 	return resp.StatusCode, body, errors.Join(err, resp.Body.Close())
@@ -134,14 +137,14 @@ func (r *running) stop(within time.Duration) error {
 	select {
 	case <-r.done:
 		return r.err
-	case <-time.After(within):
+	case <-timingtest.After(within):
 		return fmt.Errorf("Run did not return within %v of its context being cancelled", within)
 	}
 }
 
 func boot(t *testing.T, cfg *env.Config, buckets ...domain.Bucket) *running {
 	t.Helper()
-	r, err := launch(cfg, buckets)
+	r, err := launch(t, cfg, buckets)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +168,7 @@ type healthBody struct {
 
 func (r *running) health(t *testing.T) (int, healthBody) {
 	t.Helper()
-	code, body, err := r.get("/health", "")
+	code, body, err := r.get(t.Context(), "/health", "")
 	if err != nil {
 		t.Fatalf("GET /health: %v", err)
 	}
@@ -183,7 +186,8 @@ func ownerToken(cfg *env.Config) (string, error) {
 		Audience:  jwt.ClaimStrings{"authenticated"},
 		ExpiresAt: jwt.NewNumericDate(clock.Now().Add(time.Hour)),
 	}
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(cfg.SupabaseJWTSecret))
+	signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(cfg.SupabaseJWTSecret))
+	return signed, errtest.Surface(err)
 }
 
 func (r *running) ownerGet(t *testing.T, path string) []byte {
@@ -192,7 +196,7 @@ func (r *running) ownerGet(t *testing.T, path string) []byte {
 	if err != nil {
 		t.Fatalf("sign owner token: %v", err)
 	}
-	code, body, err := r.get(path, token)
+	code, body, err := r.get(t.Context(), path, token)
 	if err != nil || code != http.StatusOK {
 		t.Fatalf("GET %s as the owner = %d %q, %v; want 200", path, code, body, err)
 	}
@@ -224,7 +228,8 @@ type logBuffer struct {
 func (l *logBuffer) Write(p []byte) (int, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.buf.Write(p)
+	n, err := l.buf.Write(p)
+	return n, errtest.Surface(err)
 }
 
 func (l *logBuffer) String() string {
@@ -429,17 +434,17 @@ func TestASustainedOutageLogsOneTransitionNotAFloodPerTick(t *testing.T) {
 	cfg.TickInterval = 5 * time.Millisecond
 	var down atomic.Bool
 	down.Store(true)
-	goapi := &fakeBucket{id: "goapi", collect: func(context.Context, int32) ([]domain.Signal, error) {
+	goapiBucket := &fakeBucket{id: "goapi", collect: func(context.Context, int32) ([]domain.Signal, error) {
 		if down.Load() {
 			return nil, errors.New("source down")
 		}
 		return []domain.Signal{{Text: "ok"}}, nil
 	}}
 
-	r := boot(t, cfg, goapi)
-	collectorEventually(t, goapi.collectedAtLeast(6), "the outage did not last 5 cycles")
+	r := boot(t, cfg, goapiBucket)
+	collectorEventually(t, goapiBucket.collectedAtLeast(6), "the outage did not last 5 cycles")
 	down.Store(false)
-	collectorEventually(t, goapi.collectedAtLeast(goapi.collects.Load()+2), "no cycle completed after the source recovered")
+	collectorEventually(t, goapiBucket.collectedAtLeast(goapiBucket.collects.Load()+2), "no cycle completed after the source recovered")
 	r.halt(t)
 
 	if got := len(logs.named("overseer.collect.source_down")); got != 1 {
@@ -511,7 +516,7 @@ func TestStartedBackgroundWorkKeepsRunningUntilRunStops(t *testing.T) {
 
 	select {
 	case <-scheduler.stopped:
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("background work did not drain within 2s of Run returning; the goroutine leaked past shutdown")
 	}
 }
@@ -537,13 +542,13 @@ type startedBucket struct {
 func (s *startedBucket) Start(ctx context.Context) {
 	go func() {
 		defer close(s.stopped)
-		ticker := time.NewTicker(time.Millisecond)
-		defer ticker.Stop()
+		ticks, stop := clock.NewTicker(time.Millisecond)
+		defer stop()
 		for {
 			select {
 			case <-ctx.Done():
 				return
-			case <-ticker.C:
+			case <-ticks:
 				s.refreshes.Add(1)
 			}
 		}
@@ -552,21 +557,19 @@ func (s *startedBucket) Start(ctx context.Context) {
 
 var ownerHealthDir = flag.String("owner-health-dir", "", "serve one app, write its GET /api/health body into this dir and exit")
 
-func TestMain(m *testing.M) {
-	flag.Parse()
+func TestOwnerHealthWriter(t *testing.T) {
 	if *ownerHealthDir == "" {
-		os.Exit(m.Run())
+		t.Skip("runs only as the fresh process of ownerHealthInAFreshProcess")
 	}
-	if err := writeOwnerHealth(*ownerHealthDir); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+	if err := writeOwnerHealth(t, *ownerHealthDir); err != nil {
+		t.Fatal(err)
 	}
-	os.Exit(0)
 }
 
-func writeOwnerHealth(dir string) error {
+func writeOwnerHealth(t *testing.T, dir string) error {
+	t.Helper()
 	cfg := testConfig(filepath.Join(dir, "history.db"))
-	r, err := launch(cfg, nil)
+	r, err := launch(t, cfg, nil)
 	if err != nil {
 		return err
 	}
@@ -574,14 +577,14 @@ func writeOwnerHealth(dir string) error {
 	if err != nil {
 		return errors.Join(err, r.stop(stopWait))
 	}
-	code, body, err := r.get("/api/health", token)
-	if err = errors.Join(err, r.stop(stopWait)); err != nil {
+	code, body, err := r.get(t.Context(), "/api/health", token)
+	if err := errors.Join(err, r.stop(stopWait)); err != nil {
 		return err
 	}
 	if code != http.StatusOK {
 		return fmt.Errorf("GET /api/health as the owner = %d %q; want 200", code, body)
 	}
-	return os.WriteFile(filepath.Join(dir, "owner-health.json"), body, 0o600)
+	return errtest.Surface(os.WriteFile(filepath.Join(dir, "owner-health.json"), body, 0o600))
 }
 
 type ownerHealth struct {
@@ -590,18 +593,17 @@ type ownerHealth struct {
 	} `json:"credential"`
 }
 
-func ownerHealthInAFreshProcess(t *testing.T, mode string, env ...string) ownerHealth {
+func ownerHealthInAFreshProcess(t *testing.T, mode string, vars ...string) ownerHealth {
 	t.Helper()
 	dir := t.TempDir()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	child := exec.CommandContext(ctx, os.Args[0], "-owner-health-dir="+dir)
-	child.Env = append(withoutOverseerEnv(os.Environ()), env...)
-	out, err := child.CombinedOutput()
+	stdout, stderr, err := childprocess.RunWithEnv(ctx, vars, os.Args[0], "-test.run=^TestOwnerHealthWriter$", "-owner-health-dir="+dir)
+	out := stdout + stderr
 	if err != nil {
 		t.Fatalf("the app in a fresh process failed: %v\n%s", err, out)
 	}
-	if !strings.Contains(string(out), "mode="+mode) {
+	if !strings.Contains(out, "mode="+mode) {
 		t.Fatalf("the fresh process did not select the %s token source:\n%s", mode, out)
 	}
 	body, err := os.ReadFile(filepath.Join(dir, "owner-health.json"))
@@ -613,16 +615,6 @@ func ownerHealthInAFreshProcess(t *testing.T, mode string, env ...string) ownerH
 		t.Fatalf("GET /api/health body %q: %v", body, err)
 	}
 	return h
-}
-
-func withoutOverseerEnv(environ []string) []string {
-	var kept []string
-	for _, kv := range environ {
-		if !strings.HasPrefix(kv, "OVERSEER_") {
-			kept = append(kept, kv)
-		}
-	}
-	return kept
 }
 
 func TestOwnerHealthReportsARefreshingCredentialsOwnState(t *testing.T) {
@@ -653,6 +645,7 @@ func TestOwnerHealthOmitsCredentialsForAStaticToken(t *testing.T) {
 
 type seriesBucket struct {
 	*fakeBucket
+	t      *testing.T
 	panics bool
 }
 
@@ -660,7 +653,7 @@ func (s seriesBucket) UseSeries(series domain.Series) {
 	if s.panics {
 		panic("UseSeries blew up")
 	}
-	series.Record(context.Background(), string(s.id), "up", domain.Point{At: clock.Now(), Value: 1})
+	series.Record(s.t.Context(), string(s.id), "up", domain.Point{At: clock.Now(), Value: 1})
 }
 
 func wantOnePoint(t *testing.T, r *running, bucket string) {
@@ -693,7 +686,7 @@ func TestACorruptHistoryFileStillBootsAndSaysSo(t *testing.T) {
 func TestEverySeriesWriterIsHandedTheHistoryStore(t *testing.T) {
 	captureLog(t)
 
-	r := boot(t, newConfig(t), seriesBucket{fakeBucket: plain("writer")}, plain("plain"))
+	r := boot(t, newConfig(t), seriesBucket{t: t, fakeBucket: plain("writer")}, plain("plain"))
 
 	wantOnePoint(t, r, "writer")
 }
@@ -701,7 +694,7 @@ func TestEverySeriesWriterIsHandedTheHistoryStore(t *testing.T) {
 func TestAPanickingSeriesWriterDoesNotStopTheNextOneGettingTheStore(t *testing.T) {
 	logs := captureLog(t)
 
-	r := boot(t, newConfig(t), seriesBucket{fakeBucket: plain("a-boom"), panics: true}, seriesBucket{fakeBucket: plain("b-writer")})
+	r := boot(t, newConfig(t), seriesBucket{t: t, fakeBucket: plain("a-boom"), panics: true}, seriesBucket{t: t, fakeBucket: plain("b-writer")})
 
 	wantOnePoint(t, r, "b-writer")
 	panics := logs.named("overseer.start.bucket_panic")
@@ -722,16 +715,18 @@ func TestRunReturnsNilSoonAfterItsContextIsCancelled(t *testing.T) {
 type lateWriterBucket struct {
 	*fakeBucket
 	series  domain.Series
-	running sync.WaitGroup
+	running *timingtest.Group
 }
 
 func (b *lateWriterBucket) UseSeries(series domain.Series) { b.series = series }
 
 func (b *lateWriterBucket) Start(ctx context.Context) {
-	b.running.Go(func() {
+	b.running.Go(ctx, func() {
 		<-ctx.Done()
 		yield()
-		b.series.Record(context.Background(), string(b.id), "late", domain.Point{At: clock.Now(), Value: 1})
+		late, cancel := background.Detach(ctx, time.Second)
+		defer cancel()
+		b.series.Record(late, string(b.id), "late", domain.Point{At: clock.Now(), Value: 1})
 	})
 }
 
@@ -742,11 +737,11 @@ func TestRunJoinsStartedBucketsBeforeClosingHistory(t *testing.T) {
 	cfg := newConfig(t)
 	since := clock.Now().Add(-time.Minute)
 
-	boot(t, cfg, &lateWriterBucket{fakeBucket: plain("late")}).halt(t)
+	boot(t, cfg, &lateWriterBucket{fakeBucket: plain("late"), running: timingtest.NewGroup(t)}).halt(t)
 
 	store := history.Open(t.Context(), cfg.HistoryPath, clock.Now, clock.NewTicker, history.Settings{SchemaTimeout: time.Minute})
 	t.Cleanup(func() { _ = store.Close() })
-	points, err := store.Query(context.Background(), "late", "late", since, clock.Now().Add(time.Minute))
+	points, err := store.Query(t.Context(), "late", "late", since, clock.Now().Add(time.Minute))
 	if err != nil || len(points) != 1 {
 		t.Fatalf("the started bucket's shutdown write = %+v, %v; want 1 point stored before history closed", points, err)
 	}
@@ -776,7 +771,7 @@ func TestRunReturnsWithinTheShutdownBudgetWhenTheTickLoopIgnoresCtxAndBlocks(t *
 	r := boot(t, cfg, wedged)
 	select {
 	case <-entered:
-	case <-time.After(settleWait):
+	case <-timingtest.After(settleWait):
 		t.Fatal("the wedged bucket never entered its second, ctx-ignoring Collect call")
 	}
 
@@ -812,7 +807,7 @@ func TestAnUnsetBudgetWaitsForAWedgedTickLoopInsteadOfGivingUpAtOnce(t *testing.
 	t.Cleanup(releaseOnce)
 	select {
 	case <-entered:
-	case <-time.After(settleWait):
+	case <-timingtest.After(settleWait):
 		t.Fatal("the wedged bucket never entered its second Collect call")
 	}
 
@@ -830,12 +825,12 @@ func TestAnUnsetBudgetWaitsForAWedgedTickLoopInsteadOfGivingUpAtOnce(t *testing.
 
 type testServer struct{ srv *http.Server }
 
-func (s testServer) Serve() error { return s.srv.ListenAndServe() }
+func (s testServer) Serve() error { return errtest.Surface(s.srv.ListenAndServe()) }
 
-func (s testServer) Shutdown(ctx context.Context) error { return s.srv.Shutdown(ctx) }
+func (s testServer) Shutdown(ctx context.Context) error { return errtest.Surface(s.srv.Shutdown(ctx)) }
 
 func newApp(ctx context.Context, cfg *env.Config, buckets []domain.Bucket) *service.Collector {
-	credentials := goapi.SelectTokenSource(ctx, os.Getenv, goapi.Clock{Now: clock.Now, NewTimer: clock.NewTimer})
+	credentials := goapi.SelectTokenSource(ctx, dbtest.Getenv, goapi.Clock{Now: clock.Now, NewTimer: clock.NewTimer})
 	registry := domain.NewRegistry()
 	for _, b := range buckets {
 		registry.Register(b)

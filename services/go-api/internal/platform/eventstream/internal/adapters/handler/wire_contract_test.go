@@ -5,8 +5,8 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"bufio"
-	"context"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -14,8 +14,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 const (
@@ -65,7 +63,7 @@ func (f sseFrame) json(t *testing.T) []byte {
 
 func readFrame(t *testing.T, r *bufio.Reader) sseFrame {
 	t.Helper()
-	deadline := time.After(5 * time.Second)
+	deadline := timingtest.After(5 * time.Second)
 	var frame sseFrame
 	for {
 		line := strings.TrimRight(readLineBefore(t, r, deadline), "\n")
@@ -84,14 +82,14 @@ func readFrame(t *testing.T, r *bufio.Reader) sseFrame {
 
 func openWireStream(t *testing.T, srvURL, lastEventID string) *bufio.Reader {
 	t.Helper()
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, srvURL, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srvURL, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if lastEventID != "" {
 		req.Header.Set("Last-Event-ID", lastEventID)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := (&http.Client{}).Do(req)
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
@@ -110,15 +108,15 @@ func committedSpec(t *testing.T) []byte {
 
 func TestWire_EveryFrameTheStreamSendsMatchesItsSchemaInTheSpec(t *testing.T) {
 	spec := committedSpec(t)
-	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
-	uid := ids.NewUserId(uuid.New())
+	bus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	uid := ids.NewUserId(ids.Real())
 	srv := newTestSSEServer(t, bus, uid, 50*time.Millisecond)
 	stream := openWireStream(t, srv.URL, "")
 	readUntil(t, stream, func(l string) bool { return strings.HasPrefix(l, ":") })
 
 	payloads := wirePayloads()
 	for _, payload := range payloads {
-		bus.Publish(context.Background(), uid, payload)
+		bus.Publish(t.Context(), uid, payload)
 	}
 
 	for _, payload := range payloads {
@@ -134,8 +132,8 @@ func TestWire_EveryFrameTheStreamSendsMatchesItsSchemaInTheSpec(t *testing.T) {
 }
 
 func TestWire_TheResyncFrameMatchesItsSchemaInTheSpec(t *testing.T) {
-	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
-	srv := newTestSSEServer(t, bus, ids.NewUserId(uuid.New()), 50*time.Millisecond)
+	bus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	srv := newTestSSEServer(t, bus, ids.NewUserId(ids.Real()), 50*time.Millisecond)
 
 	resync := readFrame(t, openWireStream(t, srv.URL, "not-an-id"))
 

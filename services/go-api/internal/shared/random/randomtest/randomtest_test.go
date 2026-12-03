@@ -2,7 +2,8 @@ package randomtest_test
 
 import (
 	"altune/go-api/internal/shared/random/randomtest"
-	"sync"
+	"altune/go-api/internal/shared/timingtest"
+	"fmt"
 	"testing"
 )
 
@@ -50,13 +51,9 @@ func TestSequence_RefusesNoValuesAndValuesOutsideTheUnitInterval(t *testing.T) {
 	}
 	for name, values := range cases {
 		t.Run(name, func(t *testing.T) {
-			defer func() {
-				if recover() == nil {
-					t.Fatalf("Sequence(%v) was accepted, want a panic", values)
-				}
-			}()
-
-			randomtest.Sequence(values...)
+			timingtest.ExpectPanic(t, fmt.Sprintf("Sequence(%v) was accepted, want a panic", values), func() {
+				randomtest.Sequence(values...)
+			})
 		})
 	}
 }
@@ -68,10 +65,10 @@ func nan() float64 {
 
 func TestSequence_IsSafeFromManyGoroutines(t *testing.T) {
 	unit := randomtest.Sequence(0.1, 0.2)
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 
 	for range 50 {
-		wg.Go(func() { unit() })
+		wg.Go(t.Context(), func() { unit() })
 	}
 	wg.Wait()
 }

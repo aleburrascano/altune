@@ -49,7 +49,7 @@ func TestClientSLI_ComputesPlayAndSignInFromTheFixtureEvents(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			counts, err := sli.ClientSLI(context.Background(), testNow.Add(-time.Hour), testNow)
+			counts, err := sli.ClientSLI(t.Context(), testNow.Add(-time.Hour), testNow)
 			if err != nil {
 				t.Fatalf("ClientSLI: %v", err)
 			}
@@ -76,7 +76,7 @@ func TestClientSLI_FailsWhenEitherSourceFailsAndRefusesMissingSources(t *testing
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := reader.ClientSLI(context.Background(), testNow, testNow); !errors.Is(err, boom) {
+		if _, err := reader.ClientSLI(t.Context(), testNow, testNow); !errors.Is(err, boom) {
 			t.Errorf("%s failure: error = %v, want the source's failure", name, err)
 		}
 	}

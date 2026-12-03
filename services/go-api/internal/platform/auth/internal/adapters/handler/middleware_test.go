@@ -1,7 +1,7 @@
 package handler_test
 
 import (
-	"altune/go-api/internal/platform/auth/internal/adapters/handler"
+	authhandler "altune/go-api/internal/platform/auth/internal/adapters/handler"
 	authtelemetry "altune/go-api/internal/platform/auth/internal/adapters/telemetry"
 	"altune/go-api/internal/platform/auth/internal/domain"
 	"altune/go-api/internal/platform/auth/internal/ports"
@@ -11,6 +11,7 @@ import (
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/requestuser"
 	"altune/go-api/internal/shared/telemetry"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
 	"errors"
@@ -24,8 +25,6 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 const (
@@ -69,9 +68,9 @@ func decodeRejectBody(t *testing.T, rec *httptest.ResponseRecorder) map[string]a
 
 func TestMiddleware_MissingHeader(t *testing.T) {
 	next, called := noopHandler()
-	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, nil), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, nil), wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
 
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	rec := httptest.NewRecorder()
 
 	handler.ServeHTTP(rec, req)
@@ -101,9 +100,9 @@ func TestMiddleware_MalformedHeader(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			next, called := noopHandler()
-			handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, nil), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+			handler := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, nil), wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
 
-			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 			req.Header.Set("Authorization", tt.header)
 			rec := httptest.NewRecorder()
 
@@ -128,12 +127,12 @@ func TestMiddleware_OversizedBearerIsMalformedAndNeverVerified(t *testing.T) {
 		verified := false
 		verifier := ports.VerifierFunc(func(context.Context, string) (domain.VerifiedToken, error) {
 			verified = true
-			return domain.VerifiedToken{UserID: ids.NewUserId(uuid.New()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
+			return domain.VerifiedToken{UserID: ids.NewUserId(ids.Real()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
 		})
 		next, called := noopHandler()
-		handler := handler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+		handler := authhandler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
 
-		rec := serveBearer(handler, "203.0.113.7:1", strings.Repeat("a", size))
+		rec := serveBearer(t, handler, "203.0.113.7:1", strings.Repeat("a", size))
 
 		if rec.Code != http.StatusUnauthorized {
 			t.Fatalf("%d-byte bearer: status %d, want 401", size, rec.Code)
@@ -151,12 +150,12 @@ func TestMiddleware_BearerAtTheBoundStillReachesTheVerifier(t *testing.T) {
 	var got string
 	verifier := ports.VerifierFunc(func(_ context.Context, token string) (domain.VerifiedToken, error) {
 		got = token
-		return domain.VerifiedToken{UserID: ids.NewUserId(uuid.New()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
+		return domain.VerifiedToken{UserID: ids.NewUserId(ids.Real()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
 	})
 	next, _ := noopHandler()
 	token := strings.Repeat("a", maxBearerBytes)
 
-	rec := serveBearer(handler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next), "203.0.113.7:1", token)
+	rec := serveBearer(t, authhandler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next), "203.0.113.7:1", token)
 
 	if rec.Code != http.StatusOK || got != token {
 		t.Fatalf("%d-byte bearer: status %d, verifier got %d bytes; want 200 and the full token", len(token), rec.Code, len(got))
@@ -164,21 +163,21 @@ func TestMiddleware_BearerAtTheBoundStillReachesTheVerifier(t *testing.T) {
 }
 
 func TestMiddleware_OversizedBearerDoesNotSpendFailureBudget(t *testing.T) {
-	handler, _ := throttledMiddleware(stubVerifier(ids.NewUserId(uuid.New()), nil))
+	handler, _ := throttledMiddleware(stubVerifier(ids.NewUserId(ids.Real()), nil))
 	for range testFailureLimits.Burst * 5 {
-		serveBearer(handler, "203.0.113.7:1", strings.Repeat("a", maxBearerBytes+1))
+		serveBearer(t, handler, "203.0.113.7:1", strings.Repeat("a", maxBearerBytes+1))
 	}
-	if rec := serveBearer(handler, "203.0.113.7:1", "valid"); rec.Code != http.StatusOK {
+	if rec := serveBearer(t, handler, "203.0.113.7:1", "valid"); rec.Code != http.StatusOK {
 		t.Fatalf("valid bearer after oversized ones: status %d, want 200", rec.Code)
 	}
 }
 
 func TestMiddleware_TheVerifiedUserReachesTheRequestCompleteLine(t *testing.T) {
 	ring := logging.CaptureRing(t, "info")
-	uid := ids.NewUserId(uuid.New())
+	uid := ids.NewUserId(ids.Real())
 	next, _ := noopHandler()
 
-	serveBearer(httpserver.RequestLogger(wallclock.Now)(handler.MustMiddleware(stubVerifier(uid, nil), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)), "203.0.113.7:1", "valid")
+	serveBearer(t, httpserver.RequestLogger(wallclock.Now)(authhandler.MustMiddleware(stubVerifier(uid, nil), wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)), "203.0.113.7:1", "valid")
 
 	var complete []logging.CapturedRecord
 	for _, rec := range ring.Snapshot() {
@@ -192,7 +191,7 @@ func TestMiddleware_TheVerifiedUserReachesTheRequestCompleteLine(t *testing.T) {
 }
 
 func TestMiddleware_ValidToken(t *testing.T) {
-	uid := ids.NewUserId(uuid.New())
+	uid := ids.NewUserId(ids.Real())
 	verifier := stubVerifier(uid, nil)
 
 	var capturedUID ids.UserId
@@ -202,9 +201,9 @@ func TestMiddleware_ValidToken(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 
-	handler := handler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := authhandler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
 
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	req.Header.Set("Authorization", "Bearer valid-token")
 	rec := httptest.NewRecorder()
 
@@ -225,9 +224,9 @@ func TestMiddleware_InvalidToken(t *testing.T) {
 	verifier := stubVerifier(ids.UserId{},
 		&domain.InvalidTokenError{Reason: reasonExpired, Detail: "token expired"})
 	next, called := noopHandler()
-	handler := handler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := authhandler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
 
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	req.Header.Set("Authorization", "Bearer expired-token")
 	rec := httptest.NewRecorder()
 
@@ -272,8 +271,8 @@ func TestMiddleware_TokenRejectedLogNamesTheCallerAndRoute(t *testing.T) {
 	const bearer = "gqxz-token-value-that-must-not-be-logged"
 	buf := captureJSONLog(t)
 	next, _ := noopHandler()
-	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
-	req := httptest.NewRequest(http.MethodGet, "/v1/tracks", nil)
+	handler := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}), wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks", nil)
 	req.RemoteAddr = "203.0.113.42:5555"
 	req.Header.Set("Authorization", "Bearer "+bearer)
 
@@ -293,9 +292,9 @@ func TestMiddleware_TokenRejectedLogNamesTheCallerAndRoute(t *testing.T) {
 func TestMiddleware_UnreachableVerifierIs503NotTokenRejection(t *testing.T) {
 	verifierThatCouldNotRun := stubVerifier(ids.UserId{}, errors.New("fetch JWKS: connection refused"))
 	next, called := noopHandler()
-	handler := handler.MustMiddleware(verifierThatCouldNotRun, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := authhandler.MustMiddleware(verifierThatCouldNotRun, wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
 
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	req.Header.Set("Authorization", "Bearer some-token")
 	rec := httptest.NewRecorder()
 
@@ -320,11 +319,11 @@ func TestMiddleware_RepeatedFailedVerificationsFromOneCallerAreThrottled(t *test
 		return domain.VerifiedToken{}, &domain.InvalidTokenError{Reason: domain.ReasonSignatureInvalid}
 	})
 	next, _ := noopHandler()
-	handler := handler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := authhandler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
 
 	throttled := 0
 	for range 200 {
-		rec := serveBearer(handler, "203.0.113.7:4444", "garbage")
+		rec := serveBearer(t, handler, "203.0.113.7:4444", "garbage")
 		if rec.Code == http.StatusTooManyRequests {
 			throttled++
 		}
@@ -340,12 +339,12 @@ type fakeClock struct{ t time.Time }
 func (c *fakeClock) now() time.Time          { return c.t }
 func (c *fakeClock) advance(d time.Duration) { c.t = c.t.Add(d) }
 
-var testFailureLimits = handler.FailureLimits{Burst: 3, Refill: time.Minute, MaxClients: 100}
+var testFailureLimits = authhandler.FailureLimits{Burst: 3, Refill: time.Minute, MaxClients: 100}
 
 func throttledMiddleware(verifier ports.TokenVerifier) (http.Handler, *fakeClock) {
 	clock := &fakeClock{t: time.Unix(1_700_000_000, 0)}
 	next, _ := noopHandler()
-	return handler.MustMiddleware(verifier, clock.now, silentAuthMetrics{}, testFailureLimits)(next), clock
+	return authhandler.MustMiddleware(verifier, clock.now, silentAuthMetrics{}, testFailureLimits)(next), clock
 }
 
 func TestMiddleware_ThrottleRefusesWithoutVerifyingOnceFailuresExhaustBurst(t *testing.T) {
@@ -357,11 +356,11 @@ func TestMiddleware_ThrottleRefusesWithoutVerifyingOnceFailuresExhaustBurst(t *t
 	handler, clock := throttledMiddleware(verifier)
 
 	for i := range testFailureLimits.Burst {
-		if rec := serveBearer(handler, "203.0.113.7:1", "garbage"); rec.Code != http.StatusUnauthorized {
+		if rec := serveBearer(t, handler, "203.0.113.7:1", "garbage"); rec.Code != http.StatusUnauthorized {
 			t.Fatalf("attempt %d: status %d, want 401 while under the burst", i, rec.Code)
 		}
 	}
-	rec := serveBearer(handler, "203.0.113.7:2", "garbage")
+	rec := serveBearer(t, handler, "203.0.113.7:2", "garbage")
 	if rec.Code != http.StatusTooManyRequests || calls != testFailureLimits.Burst {
 		t.Fatalf("after burst: status %d, verifier calls %d; want 429 and %d calls", rec.Code, calls, testFailureLimits.Burst)
 	}
@@ -370,10 +369,10 @@ func TestMiddleware_ThrottleRefusesWithoutVerifyingOnceFailuresExhaustBurst(t *t
 	}
 
 	clock.advance(testFailureLimits.Refill)
-	if rec := serveBearer(handler, "203.0.113.7:3", "garbage"); rec.Code != http.StatusUnauthorized {
+	if rec := serveBearer(t, handler, "203.0.113.7:3", "garbage"); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("after one refill: status %d, want 401 (one attempt earned back)", rec.Code)
 	}
-	if rec := serveBearer(handler, "203.0.113.7:4", "garbage"); rec.Code != http.StatusTooManyRequests {
+	if rec := serveBearer(t, handler, "203.0.113.7:4", "garbage"); rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("after spending the refilled token: status %d, want 429", rec.Code)
 	}
 }
@@ -381,9 +380,9 @@ func TestMiddleware_ThrottleRefusesWithoutVerifyingOnceFailuresExhaustBurst(t *t
 func TestMiddleware_ThrottleIsPerClient(t *testing.T) {
 	handler, _ := throttledMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}))
 	for range testFailureLimits.Burst + 1 {
-		serveBearer(handler, "203.0.113.7:1", "t")
+		serveBearer(t, handler, "203.0.113.7:1", "t")
 	}
-	if rec := serveBearer(handler, "198.51.100.9:1", "t"); rec.Code != http.StatusUnauthorized {
+	if rec := serveBearer(t, handler, "198.51.100.9:1", "t"); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("second client: status %d, want 401 (not throttled by the first)", rec.Code)
 	}
 }
@@ -392,13 +391,13 @@ func TestMiddleware_SuccessfulVerificationsAreNeverThrottled(t *testing.T) {
 	clock := &fakeClock{t: time.Unix(1_700_000_000, 0)}
 	verifier := ports.VerifierFunc(func(context.Context, string) (domain.VerifiedToken, error) {
 		clock.advance(time.Millisecond)
-		return domain.VerifiedToken{UserID: ids.NewUserId(uuid.New()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
+		return domain.VerifiedToken{UserID: ids.NewUserId(ids.Real()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
 	})
 	next, _ := noopHandler()
-	handler := handler.MustMiddleware(verifier, clock.now, silentAuthMetrics{}, testFailureLimits)(next)
+	handler := authhandler.MustMiddleware(verifier, clock.now, silentAuthMetrics{}, testFailureLimits)(next)
 
 	for i := range testFailureLimits.Burst * 10 {
-		if rec := serveBearer(handler, "203.0.113.7:1", "valid"); rec.Code != http.StatusOK {
+		if rec := serveBearer(t, handler, "203.0.113.7:1", "valid"); rec.Code != http.StatusOK {
 			t.Fatalf("valid attempt %d: status %d, want 200", i, rec.Code)
 		}
 	}
@@ -407,9 +406,9 @@ func TestMiddleware_SuccessfulVerificationsAreNeverThrottled(t *testing.T) {
 func TestMiddleware_VerifierUnavailableCountsAsFailedAttempt(t *testing.T) {
 	handler, _ := throttledMiddleware(stubVerifier(ids.UserId{}, errors.New("fetch JWKS: connection refused")))
 	for range testFailureLimits.Burst {
-		serveBearer(handler, "203.0.113.7:1", "t")
+		serveBearer(t, handler, "203.0.113.7:1", "t")
 	}
-	if rec := serveBearer(handler, "203.0.113.7:1", "t"); rec.Code != http.StatusTooManyRequests {
+	if rec := serveBearer(t, handler, "203.0.113.7:1", "t"); rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("status %d, want 429: JWKS-outage attempts must not be free", rec.Code)
 	}
 }
@@ -417,7 +416,7 @@ func TestMiddleware_VerifierUnavailableCountsAsFailedAttempt(t *testing.T) {
 func TestMiddleware_AnOutageStaysAnOutageWhenTheClientAlsoLeft(t *testing.T) {
 	metrics := &recordingMetrics{}
 	next, _ := noopHandler()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	verifier := ports.VerifierFunc(func(context.Context, string) (domain.VerifiedToken, error) {
 		cancel()
 		return domain.VerifiedToken{}, errors.New("fetch JWKS: dial tcp 10.0.0.9:443: connection refused")
@@ -426,7 +425,7 @@ func TestMiddleware_AnOutageStaysAnOutageWhenTheClientAlsoLeft(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer t")
 	rec := httptest.NewRecorder()
 
-	handler.MustMiddleware(verifier, wallclock.Now, metrics, handler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
+	authhandler.MustMiddleware(verifier, wallclock.Now, metrics, authhandler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("status %d, want 503: the verifier failed, the client leaving does not change that", rec.Code)
@@ -442,12 +441,12 @@ func TestMiddleware_ClientCancelledDuringVerifyIsNotAnOutage(t *testing.T) {
 	clock := &fakeClock{t: time.Unix(1_700_000_000, 0)}
 	cancelled := stubVerifier(ids.UserId{}, fmt.Errorf("fetch JWKS: %w", context.Canceled))
 	next, _ := noopHandler()
-	handler := handler.MustMiddleware(cancelled, clock.now, metrics, testFailureLimits)(next)
+	handler := authhandler.MustMiddleware(cancelled, clock.now, metrics, testFailureLimits)(next)
 
 	serve := func() *httptest.ResponseRecorder {
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		req := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil).WithContext(ctx)
 		req.RemoteAddr = "203.0.113.7:1"
 		req.Header.Set("Authorization", "Bearer t")
 		rec := httptest.NewRecorder()
@@ -478,9 +477,9 @@ func TestMiddleware_ThrottledResponseRevealsNothingAboutTheToken(t *testing.T) {
 		reason := string(rejection.Reason)
 		handler, _ := throttledMiddleware(stubVerifier(ids.UserId{}, rejection))
 		for range testFailureLimits.Burst {
-			serveBearer(handler, "203.0.113.7:1", reason)
+			serveBearer(t, handler, "203.0.113.7:1", reason)
 		}
-		rec := serveBearer(handler, "203.0.113.7:1", reason)
+		rec := serveBearer(t, handler, "203.0.113.7:1", reason)
 		if rec.Code != http.StatusTooManyRequests {
 			t.Fatalf("%s: status %d after burst, want 429", reason, rec.Code)
 		}
@@ -506,9 +505,9 @@ func TestMiddleware_ConcurrentFailuresCannotOvershootBurst(t *testing.T) {
 		})
 		handler, _ := throttledMiddleware(verifier)
 
-		var wg sync.WaitGroup
+		wg := timingtest.NewGroup(t)
 		for range 50 {
-			wg.Go(func() { serveBearer(handler, "203.0.113.7:1", "garbage") })
+			wg.Go(t.Context(), func() { serveBearer(t, handler, "203.0.113.7:1", "garbage") })
 		}
 		synctest.Wait()
 		close(release)
@@ -520,8 +519,8 @@ func TestMiddleware_ConcurrentFailuresCannotOvershootBurst(t *testing.T) {
 	})
 }
 
-func serveBearer(handler http.Handler, remoteAddr, token string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+func serveBearer(t testing.TB, handler http.Handler, remoteAddr, token string) *httptest.ResponseRecorder {
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	req.RemoteAddr = remoteAddr
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
@@ -542,15 +541,15 @@ func serveThroughMiddleware(t *testing.T, verifier ports.TokenVerifier) (time.Ti
 	next := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		expiresAt, known = requestuser.TokenExpiryFromContext(r.Context())
 	})
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	req.Header.Set("Authorization", "Bearer token")
-	handler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next).ServeHTTP(httptest.NewRecorder(), req)
+	authhandler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next).ServeHTTP(httptest.NewRecorder(), req)
 	return expiresAt, known
 }
 
 func TestMiddleware_TokenExpiryReachesHandler(t *testing.T) {
 	want := time.Date(2026, 9, 25, 12, 0, 0, 0, time.UTC)
-	verifier := verifies(domain.VerifiedToken{UserID: ids.NewUserId(uuid.New()), ExpiresAt: want})
+	verifier := verifies(domain.VerifiedToken{UserID: ids.NewUserId(ids.Real()), ExpiresAt: want})
 
 	got, known := serveThroughMiddleware(t, verifier)
 
@@ -561,11 +560,11 @@ func TestMiddleware_TokenExpiryReachesHandler(t *testing.T) {
 
 func TestMiddleware_RejectsVerifiedTokenWithoutExpiry(t *testing.T) {
 	next, called := noopHandler()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	req.Header.Set("Authorization", "Bearer token")
 	rec := httptest.NewRecorder()
 
-	handler.MustMiddleware(verifies(domain.VerifiedToken{UserID: ids.NewUserId(uuid.New())}), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
+	authhandler.MustMiddleware(verifies(domain.VerifiedToken{UserID: ids.NewUserId(ids.Real())}), wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d, want 401 for a token with no expiry", rec.Code)
@@ -627,9 +626,9 @@ func TestMiddleware_CountsEveryRejectionAndOutage(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			metrics := &recordingMetrics{}
 			next, _ := noopHandler()
-			handler := handler.MustMiddleware(stubVerifier(ids.NewUserId(uuid.New()), tt.verifyErr), wallclock.Now, metrics, handler.DefaultFailureLimits)(next)
+			handler := authhandler.MustMiddleware(stubVerifier(ids.NewUserId(ids.Real()), tt.verifyErr), wallclock.Now, metrics, authhandler.DefaultFailureLimits)(next)
 
-			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 			if tt.header != "" {
 				req.Header.Set("Authorization", tt.header)
 			}
@@ -654,12 +653,12 @@ func TestMiddleware_ThrottledRequestIsNotCounted(t *testing.T) {
 	clock := &fakeClock{}
 	next, _ := noopHandler()
 	verifier := stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired})
-	handler := handler.MustMiddleware(verifier, clock.now, metrics, testFailureLimits)(next)
+	handler := authhandler.MustMiddleware(verifier, clock.now, metrics, testFailureLimits)(next)
 
 	for range testFailureLimits.Burst {
-		serveBearer(handler, "203.0.113.7:1", "t")
+		serveBearer(t, handler, "203.0.113.7:1", "t")
 	}
-	if rec := serveBearer(handler, "203.0.113.7:1", "t"); rec.Code != http.StatusTooManyRequests {
+	if rec := serveBearer(t, handler, "203.0.113.7:1", "t"); rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("status %d after burst, want 429", rec.Code)
 	}
 	if got := len(metrics.rejected); got != testFailureLimits.Burst {
@@ -672,14 +671,14 @@ func TestMiddleware_EveryThrottledRequestIsCounted(t *testing.T) {
 	clock := &fakeClock{}
 	next, _ := noopHandler()
 	verifier := stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired})
-	handler := handler.MustMiddleware(verifier, clock.now, metrics, testFailureLimits)(next)
+	handler := authhandler.MustMiddleware(verifier, clock.now, metrics, testFailureLimits)(next)
 
 	for range testFailureLimits.Burst {
-		serveBearer(handler, "203.0.113.10:1", "t")
+		serveBearer(t, handler, "203.0.113.10:1", "t")
 	}
 	const refusals = 3
 	for i := range refusals {
-		if rec := serveBearer(handler, "203.0.113.10:1", "t"); rec.Code != http.StatusTooManyRequests {
+		if rec := serveBearer(t, handler, "203.0.113.10:1", "t"); rec.Code != http.StatusTooManyRequests {
 			t.Fatalf("refusal %d: status %d, want 429", i, rec.Code)
 		}
 	}
@@ -693,12 +692,12 @@ func TestMiddleware_RegistryCountersIncrementThroughRealMiddleware(t *testing.T)
 	reg := telemetry.NewRegistry()
 	metrics := authtelemetry.NewAuthMetrics(reg)
 	next, _ := noopHandler()
-	rejecting := handler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}), wallclock.Now, metrics, handler.DefaultFailureLimits)(next)
-	unavailable := handler.MustMiddleware(stubVerifier(ids.UserId{}, errors.New("fetch JWKS: timeout")), wallclock.Now, metrics, handler.DefaultFailureLimits)(next)
+	rejecting := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}), wallclock.Now, metrics, authhandler.DefaultFailureLimits)(next)
+	unavailable := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, errors.New("fetch JWKS: timeout")), wallclock.Now, metrics, authhandler.DefaultFailureLimits)(next)
 
 	before := authtelemetry.ReadSnapshot(reg)
-	serveBearer(rejecting, "203.0.113.8:1", "t")
-	serveBearer(unavailable, "203.0.113.9:1", "t")
+	serveBearer(t, rejecting, "203.0.113.8:1", "t")
+	serveBearer(t, unavailable, "203.0.113.9:1", "t")
 	after := authtelemetry.ReadSnapshot(reg)
 
 	if after.TokenRejections != before.TokenRejections+1 {
@@ -742,10 +741,10 @@ func requireExactResponse(t *testing.T, rec *httptest.ResponseRecorder, status i
 
 func TestMiddleware_MissingHeaderBodyIsPinned(t *testing.T) {
 	next, called := noopHandler()
-	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, nil), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, nil), wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
 	rec := httptest.NewRecorder()
 
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
 
 	requireExactResponse(t, rec, http.StatusUnauthorized, "Bearer", `{"type":"urn:altune:problem:auth.token_missing","title":"Authentication required","status":401,"detail":"missing authorization header","code":"auth.token_missing"}`+"\n")
 	if *called {
@@ -762,11 +761,11 @@ func TestMiddleware_LookAlikeSchemesArePinnedAsMalformed(t *testing.T) {
 				return domain.VerifiedToken{}, nil
 			})
 			next, called := noopHandler()
-			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 			req.Header.Set("Authorization", header)
 			rec := httptest.NewRecorder()
 
-			handler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
+			authhandler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
 
 			requireExactResponse(t, rec, http.StatusUnauthorized, "Bearer", `{"type":"urn:altune:problem:auth.token_malformed","title":"Malformed authorization header","status":401,"detail":"malformed authorization header","code":"auth.token_malformed"}`+"\n")
 			if verified || *called {
@@ -780,14 +779,14 @@ func TestMiddleware_LowerCaseSchemeReachesTheVerifier(t *testing.T) {
 	var got string
 	verifier := ports.VerifierFunc(func(_ context.Context, token string) (domain.VerifiedToken, error) {
 		got = token
-		return domain.VerifiedToken{UserID: ids.NewUserId(uuid.New()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
+		return domain.VerifiedToken{UserID: ids.NewUserId(ids.Real()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
 	})
 	next, called := noopHandler()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	req.Header.Set("Authorization", "bearer abc")
 	rec := httptest.NewRecorder()
 
-	handler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
+	authhandler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK || got != "abc" || !*called {
 		t.Fatalf("status %d, verifier token %q, next ran %v; want 200, %q, true", rec.Code, got, *called, "abc")
@@ -796,9 +795,9 @@ func TestMiddleware_LowerCaseSchemeReachesTheVerifier(t *testing.T) {
 
 func TestMiddleware_InvalidTokenBodyIsPinned(t *testing.T) {
 	next, called := noopHandler()
-	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}), wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
 
-	rec := serveBearer(handler, "203.0.113.7:1", "expired-token")
+	rec := serveBearer(t, handler, "203.0.113.7:1", "expired-token")
 
 	requireExactResponse(t, rec, http.StatusUnauthorized, "Bearer", `{"type":"urn:altune:problem:auth.token_expired","title":"Token expired","status":401,"detail":"invalid token","code":"auth.token_expired"}`+"\n")
 	if *called {
@@ -808,9 +807,9 @@ func TestMiddleware_InvalidTokenBodyIsPinned(t *testing.T) {
 
 func TestMiddleware_VerifierUnavailableBodyIsPinned(t *testing.T) {
 	next, called := noopHandler()
-	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, errors.New("fetch JWKS: connection refused")), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, errors.New("fetch JWKS: connection refused")), wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
 
-	rec := serveBearer(handler, "203.0.113.7:1", "some-token")
+	rec := serveBearer(t, handler, "203.0.113.7:1", "some-token")
 
 	requireExactResponse(t, rec, http.StatusServiceUnavailable, "", `{"type":"urn:altune:problem:auth.unavailable","title":"Authentication unavailable","status":503,"detail":"authentication unavailable","code":"auth.unavailable"}`+"\n")
 	if *called {
@@ -821,10 +820,10 @@ func TestMiddleware_VerifierUnavailableBodyIsPinned(t *testing.T) {
 func TestMiddleware_ThrottledBodyIsPinned(t *testing.T) {
 	handler, _ := throttledMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}))
 	for range testFailureLimits.Burst {
-		serveBearer(handler, "203.0.113.7:1", "t")
+		serveBearer(t, handler, "203.0.113.7:1", "t")
 	}
 
-	rec := serveBearer(handler, "203.0.113.7:1", "t")
+	rec := serveBearer(t, handler, "203.0.113.7:1", "t")
 
 	requireExactResponse(t, rec, http.StatusTooManyRequests, "", `{"type":"urn:altune:problem:auth.throttled","title":"Too many failed authentication attempts","status":429,"detail":"too many failed authentication attempts","code":"auth.throttled"}`+"\n")
 	if got := rec.Header().Get("Retry-After"); got != "60" {
@@ -835,11 +834,11 @@ func TestMiddleware_ThrottledBodyIsPinned(t *testing.T) {
 func TestMiddleware_ThrottledRetryAfterIsNeverZero(t *testing.T) {
 	clock := &fakeClock{t: time.Unix(1_700_000_000, 0)}
 	next, _ := noopHandler()
-	limits := handler.FailureLimits{Burst: 1, Refill: time.Millisecond, MaxClients: 10}
-	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}), clock.now, silentAuthMetrics{}, limits)(next)
-	serveBearer(handler, "203.0.113.7:1", "t")
+	limits := authhandler.FailureLimits{Burst: 1, Refill: time.Millisecond, MaxClients: 10}
+	handler := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}), clock.now, silentAuthMetrics{}, limits)(next)
+	serveBearer(t, handler, "203.0.113.7:1", "t")
 
-	rec := serveBearer(handler, "203.0.113.7:1", "t")
+	rec := serveBearer(t, handler, "203.0.113.7:1", "t")
 
 	if rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("status %d, want 429 inside a sub-millisecond refill", rec.Code)
@@ -852,7 +851,7 @@ func TestMiddleware_ThrottledRetryAfterIsNeverZero(t *testing.T) {
 
 func TestMiddleware_AClientThatLeftDuringVerificationGets499WithNoBody(t *testing.T) {
 	next, _ := noopHandler()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	verifier := ports.VerifierFunc(func(context.Context, string) (domain.VerifiedToken, error) {
 		cancel()
 		return domain.VerifiedToken{}, context.Canceled
@@ -861,7 +860,7 @@ func TestMiddleware_AClientThatLeftDuringVerificationGets499WithNoBody(t *testin
 	req.Header.Set("Authorization", "Bearer t")
 	rec := httptest.NewRecorder()
 
-	handler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
+	authhandler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
 
 	if rec.Code != 499 || rec.Body.Len() != 0 {
 		t.Errorf("answered %d with %q, want 499 and no body", rec.Code, rec.Body.String())
@@ -882,9 +881,9 @@ func TestMiddleware_EachRejectionReasonAnswersItsOwnCode(t *testing.T) {
 	for _, rejection := range rejections {
 		reason := string(rejection.Reason)
 		next, _ := noopHandler()
-		handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, rejection), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+		handler := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, rejection), wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
 
-		rec := serveBearer(handler, "203.0.113.7:1", "t")
+		rec := serveBearer(t, handler, "203.0.113.7:1", "t")
 
 		body := decodeRejectBody(t, rec)
 		if rec.Code != http.StatusUnauthorized || body["code"] != "auth.token_"+reason || body["status"] != float64(http.StatusUnauthorized) {
@@ -898,9 +897,9 @@ func TestMiddleware_EachRejectionReasonAnswersItsOwnCode(t *testing.T) {
 
 func TestMiddleware_AnUnknownRejectionReasonAnswersTheGenericInvalidTokenCode(t *testing.T) {
 	next, _ := noopHandler()
-	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: "from_a_future_verifier"}), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: "from_a_future_verifier"}), wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
 
-	rec := serveBearer(handler, "203.0.113.7:1", "t")
+	rec := serveBearer(t, handler, "203.0.113.7:1", "t")
 
 	if body := decodeRejectBody(t, rec); rec.Code != http.StatusUnauthorized || body["code"] != "auth.token_invalid" {
 		t.Errorf("answered %d %v, want 401 auth.token_invalid", rec.Code, body)
@@ -910,9 +909,9 @@ func TestMiddleware_AnUnknownRejectionReasonAnswersTheGenericInvalidTokenCode(t 
 func TestMiddleware_AVerifierOutageIsLoggedOnceAtErrorWithItsCause(t *testing.T) {
 	logs := captureJSONLog(t)
 	next, _ := noopHandler()
-	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, errors.New("fetch JWKS: connection refused")), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := authhandler.MustMiddleware(stubVerifier(ids.UserId{}, errors.New("fetch JWKS: connection refused")), wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)(next)
 
-	serveBearer(handler, "203.0.113.7:1", "t")
+	serveBearer(t, handler, "203.0.113.7:1", "t")
 
 	errorLines := strings.Count(logs.String(), `"level":"ERROR"`)
 	if errorLines != 1 {
@@ -934,20 +933,20 @@ func failingVerifier() ports.VerifierFunc {
 	}
 }
 
-func limitedMiddleware(limits handler.FailureLimits) (http.Handler, *fakeClock) {
+func limitedMiddleware(limits authhandler.FailureLimits) (http.Handler, *fakeClock) {
 	clock := &fakeClock{t: time.Unix(1_700_000_000, 0)}
 	next, _ := noopHandler()
-	return handler.MustMiddleware(failingVerifier(), clock.now, silentAuthMetrics{}, limits)(next), clock
+	return authhandler.MustMiddleware(failingVerifier(), clock.now, silentAuthMetrics{}, limits)(next), clock
 }
 
-func admitted(handler http.Handler, addr string) bool {
-	return serveBearer(handler, addr, "garbage").Code != http.StatusTooManyRequests
+func admitted(t *testing.T, handler http.Handler, addr string) bool {
+	return serveBearer(t, handler, addr, "garbage").Code != http.StatusTooManyRequests
 }
 
 func TestMiddleware_RefusesANilClock(t *testing.T) {
-	mw, err := handler.Middleware(failingVerifier(), nil, silentAuthMetrics{}, handler.DefaultFailureLimits)
+	mw, err := authhandler.Middleware(failingVerifier(), nil, silentAuthMetrics{}, authhandler.DefaultFailureLimits)
 
-	if !errors.Is(err, handler.ErrClockRequired) || mw != nil {
+	if !errors.Is(err, authhandler.ErrClockRequired) || mw != nil {
 		t.Fatalf("Middleware(nil clock) = (%v, %v), want ErrMiddlewareClockRequired and no middleware", mw != nil, err)
 	}
 }
@@ -956,24 +955,24 @@ func TestFailureThrottle_NonPositiveLimitsKeepTheDefaults(t *testing.T) {
 	clock := &fakeClock{t: time.Unix(1_700_000_000, 0)}
 	cases := []struct {
 		name   string
-		limits handler.FailureLimits
+		limits authhandler.FailureLimits
 		now    func() time.Time
 		burst  int
 	}{
-		{"all zero", handler.FailureLimits{}, clock.now, 20},
-		{"zero refill", handler.FailureLimits{Burst: 3, MaxClients: 10}, clock.now, 3},
-		{"negative refill", handler.FailureLimits{Burst: 3, Refill: -time.Second, MaxClients: 10}, clock.now, 3},
-		{"zero max clients", handler.FailureLimits{Burst: 3, Refill: time.Hour}, clock.now, 3},
-		{"negative burst", handler.FailureLimits{Burst: -1, Refill: time.Hour, MaxClients: 10}, clock.now, 20},
+		{"all zero", authhandler.FailureLimits{}, clock.now, 20},
+		{"zero refill", authhandler.FailureLimits{Burst: 3, MaxClients: 10}, clock.now, 3},
+		{"negative refill", authhandler.FailureLimits{Burst: 3, Refill: -time.Second, MaxClients: 10}, clock.now, 3},
+		{"zero max clients", authhandler.FailureLimits{Burst: 3, Refill: time.Hour}, clock.now, 3},
+		{"negative burst", authhandler.FailureLimits{Burst: -1, Refill: time.Hour, MaxClients: 10}, clock.now, 20},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			next, _ := noopHandler()
-			handler := handler.MustMiddleware(failingVerifier(), tc.now, silentAuthMetrics{}, tc.limits)(next)
+			handler := authhandler.MustMiddleware(failingVerifier(), tc.now, silentAuthMetrics{}, tc.limits)(next)
 			codes := map[int]int{}
 			for i := range tc.burst + 5 {
-				admitted(handler, clientAddr(i))
-				codes[serveBearer(handler, "203.0.113.7:1", "garbage").Code]++
+				admitted(t, handler, clientAddr(i))
+				codes[serveBearer(t, handler, "203.0.113.7:1", "garbage").Code]++
 			}
 			if codes[http.StatusUnauthorized] != tc.burst || codes[http.StatusTooManyRequests] != 5 {
 				t.Fatalf("%d failed attempts from one client: %v, want %d x 401 then 5 x 429", tc.burst+5, codes, tc.burst)
@@ -983,39 +982,39 @@ func TestFailureThrottle_NonPositiveLimitsKeepTheDefaults(t *testing.T) {
 }
 
 func TestFailureThrottle_TrackedClientsStayBounded(t *testing.T) {
-	handler, _ := limitedMiddleware(handler.FailureLimits{Burst: 2, Refill: time.Hour, MaxClients: 8})
+	handler, _ := limitedMiddleware(authhandler.FailureLimits{Burst: 2, Refill: time.Hour, MaxClients: 8})
 
 	for i := range 1000 {
-		if !admitted(handler, clientAddr(i)) {
+		if !admitted(t, handler, clientAddr(i)) {
 			t.Fatalf("fresh client %d refused", i)
 		}
 	}
 
-	first := admitted(handler, clientAddr(0))
-	second := admitted(handler, clientAddr(0))
+	first := admitted(t, handler, clientAddr(0))
+	second := admitted(t, handler, clientAddr(0))
 	if !first || !second {
 		t.Fatal("the first client still holds its spent token after 999 newer clients: tracked clients grew past the bound")
 	}
 }
 
 func TestFailureThrottle_EvictionDropsToTheLowWaterMark(t *testing.T) {
-	limits := handler.FailureLimits{Burst: 2, Refill: time.Hour, MaxClients: 100}
+	limits := authhandler.FailureLimits{Burst: 2, Refill: time.Hour, MaxClients: 100}
 	handler, _ := limitedMiddleware(limits)
 	const keepers, spenders = 90, 10
 	for i := range keepers {
-		admitted(handler, clientAddr(i))
-		admitted(handler, clientAddr(i))
+		admitted(t, handler, clientAddr(i))
+		admitted(t, handler, clientAddr(i))
 	}
 	for i := keepers; i < keepers+spenders; i++ {
-		admitted(handler, clientAddr(i))
+		admitted(t, handler, clientAddr(i))
 	}
 
-	admitted(handler, "203.0.113.200:1")
+	admitted(t, handler, "203.0.113.200:1")
 
 	forgotten := 0
 	for i := keepers; i < keepers+spenders; i++ {
-		admitted(handler, clientAddr(i))
-		if admitted(handler, clientAddr(i)) {
+		admitted(t, handler, clientAddr(i))
+		if admitted(t, handler, clientAddr(i)) {
 			forgotten++
 		}
 	}
@@ -1025,71 +1024,71 @@ func TestFailureThrottle_EvictionDropsToTheLowWaterMark(t *testing.T) {
 }
 
 func TestFailureThrottle_RefilledClientsArePrunedBeforeEvictingPenalisedOnes(t *testing.T) {
-	handler, clock := limitedMiddleware(handler.FailureLimits{Burst: 1, Refill: time.Minute, MaxClients: 2})
+	handler, clock := limitedMiddleware(authhandler.FailureLimits{Burst: 1, Refill: time.Minute, MaxClients: 2})
 
-	admitted(handler, "203.0.113.1:1")
+	admitted(t, handler, "203.0.113.1:1")
 	clock.advance(time.Minute)
-	admitted(handler, "203.0.113.2:1")
-	admitted(handler, "203.0.113.3:1")
+	admitted(t, handler, "203.0.113.2:1")
+	admitted(t, handler, "203.0.113.3:1")
 
-	if admitted(handler, "203.0.113.2:1") {
+	if admitted(t, handler, "203.0.113.2:1") {
 		t.Fatal("penalised client was evicted in favour of pruning a refilled one")
 	}
 }
 
 func TestFailureThrottle_ExhaustedClientSurvivesEvictionChurn(t *testing.T) {
-	limits := handler.FailureLimits{Burst: 2, Refill: time.Hour, MaxClients: 50}
+	limits := authhandler.FailureLimits{Burst: 2, Refill: time.Hour, MaxClients: 50}
 	handler, _ := limitedMiddleware(limits)
 	for i := range limits.MaxClients - 1 {
-		admitted(handler, clientAddr(i))
+		admitted(t, handler, clientAddr(i))
 	}
 	const attacker = "203.0.113.66:1"
-	admitted(handler, attacker)
-	admitted(handler, attacker)
-	if admitted(handler, attacker) {
+	admitted(t, handler, attacker)
+	admitted(t, handler, attacker)
+	if admitted(t, handler, attacker) {
 		t.Fatal("attacker not exhausted before churn")
 	}
 
 	for i := range 500 {
-		admitted(handler, clientAddr(1000+i))
+		admitted(t, handler, clientAddr(1000+i))
 	}
 
-	if admitted(handler, attacker) {
+	if admitted(t, handler, attacker) {
 		t.Fatal("exhausted client got a fresh burst after eviction churn")
 	}
 }
 
 func TestFailureThrottle_PruningRefilledClientsSparesAPartlySpentOneFromLaterEviction(t *testing.T) {
-	handler, clock := limitedMiddleware(handler.FailureLimits{Burst: 2, Refill: time.Hour, MaxClients: 100})
+	handler, clock := limitedMiddleware(authhandler.FailureLimits{Burst: 2, Refill: time.Hour, MaxClients: 100})
 	for i := range 15 {
-		admitted(handler, clientAddr(i))
+		admitted(t, handler, clientAddr(i))
 	}
 	clock.advance(2 * time.Hour)
 	const partlySpent = "203.0.113.9:1"
-	admitted(handler, partlySpent)
+	admitted(t, handler, partlySpent)
 	clock.advance(30 * time.Minute)
 	for i := range 84 {
-		admitted(handler, clientAddr(100+i))
+		admitted(t, handler, clientAddr(100+i))
 	}
 	for i := range 11 {
-		admitted(handler, clientAddr(200+i))
+		admitted(t, handler, clientAddr(200+i))
 	}
 
-	if !admitted(handler, partlySpent) || admitted(handler, partlySpent) {
+	if !admitted(t, handler, partlySpent) || admitted(t, handler, partlySpent) {
 		t.Fatal("the partly spent client got a fresh burst: it was evicted while 15 refilled clients could have been pruned")
 	}
 }
 
 func TestFailureThrottle_NoClientIsForgottenBelowCapacity(t *testing.T) {
-	handler, clock := limitedMiddleware(handler.FailureLimits{Burst: 2, Refill: time.Hour, MaxClients: 100})
+	handler, clock := limitedMiddleware(authhandler.FailureLimits{Burst: 2, Refill: time.Hour, MaxClients: 100})
 	const early = "203.0.113.10:1"
-	admitted(handler, early)
+	admitted(t, handler, early)
 	clock.advance(30 * time.Minute)
 	for i := range 94 {
-		admitted(handler, clientAddr(i))
+		admitted(t, handler, clientAddr(i))
 	}
 
-	if !admitted(handler, early) || admitted(handler, early) {
+	if !admitted(t, handler, early) || admitted(t, handler, early) {
 		t.Fatal("with 95 of 100 slots in use, the early client lost its spent token: a client was evicted below capacity")
 	}
 }
@@ -1104,12 +1103,12 @@ func BenchmarkFailureThrottle_AttackChurn(b *testing.B) { benchmarkChurn(b, 0) }
 
 func benchmarkChurn(b *testing.B, step time.Duration) {
 	b.Cleanup(logging.Swap(slog.New(slog.DiscardHandler)))
-	handler, clock := limitedMiddleware(handler.FailureLimits{Burst: 20, Refill: 3 * time.Second, MaxClients: 10_000})
+	handler, clock := limitedMiddleware(authhandler.FailureLimits{Burst: 20, Refill: 3 * time.Second, MaxClients: 10_000})
 	var worst time.Duration
 	for i := 0; b.Loop(); i++ {
 		clock.advance(step)
 		start := wallclock.Now()
-		serveBearer(handler, churnAddr(i), "garbage")
+		serveBearer(b, handler, churnAddr(i), "garbage")
 		worst = max(worst, wallclock.Now().Sub(start))
 	}
 	b.ReportMetric(float64(worst.Microseconds()), "worst-µs")
@@ -1117,16 +1116,15 @@ func benchmarkChurn(b *testing.B, step time.Duration) {
 
 func TestMiddleware_RefusesAMissingVerifierOrMetrics(t *testing.T) {
 	for name, build := range map[string]func(){
-		"no verifier": func() { handler.MustMiddleware(nil, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits) },
-		"no metrics":  func() { handler.MustMiddleware(failingVerifier(), wallclock.Now, nil, handler.DefaultFailureLimits) },
+		"no verifier": func() {
+			authhandler.MustMiddleware(nil, wallclock.Now, silentAuthMetrics{}, authhandler.DefaultFailureLimits)
+		},
+		"no metrics": func() {
+			authhandler.MustMiddleware(failingVerifier(), wallclock.Now, nil, authhandler.DefaultFailureLimits)
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			defer func() {
-				if recover() == nil {
-					t.Fatal("construction succeeded, want a panic at construction")
-				}
-			}()
-			build()
+			timingtest.ExpectPanic(t, "construction succeeded, want a panic at construction", build)
 		})
 	}
 }

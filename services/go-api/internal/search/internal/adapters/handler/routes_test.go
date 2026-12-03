@@ -71,16 +71,16 @@ func TestSpecLimits_TheServerRejectsJustAboveEachMaximumTheSpecNames(t *testing.
 			checked++
 			t.Run(path+"?"+param.Name, func(t *testing.T) {
 				router := buildSuggestRouter(t, &fakeVocabStore{})
-				max := *param.Schema.Maximum
+				maximum := *param.Schema.Maximum
 
-				atMax := discServe(t, router, http.MethodGet, specURL(path, get, param, max), nil)
-				aboveMax := discServe(t, router, http.MethodGet, specURL(path, get, param, max+1), nil)
+				atMax := discServe(t, router, http.MethodGet, specURL(path, get, param, maximum), nil)
+				aboveMax := discServe(t, router, http.MethodGet, specURL(path, get, param, maximum+1), nil)
 
 				if atMax.Code == http.StatusBadRequest {
-					t.Errorf("%d, the spec maximum: status = 400 (%s), want it accepted", max, atMax.Body)
+					t.Errorf("%d, the spec maximum: status = 400 (%s), want it accepted", maximum, atMax.Body)
 				}
 				if aboveMax.Code != http.StatusBadRequest {
-					t.Errorf("%d, one above the spec maximum: status = %d, want 400", max+1, aboveMax.Code)
+					t.Errorf("%d, one above the spec maximum: status = %d, want 400", maximum+1, aboveMax.Code)
 				}
 			})
 		}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"altune/go-api/internal/platform/outbound"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -52,7 +53,7 @@ func TestTheAudioDBRejectsABadAlbumFixtureAndAnErrorStatus(t *testing.T) {
 
 func TestTheAudioDBProviderFallsBackToThePublicTestKey(t *testing.T) {
 	t.Setenv("THEAUDIODB_API_KEY", "")
-	src, err := theAudioDBProvider().source(http.DefaultClient)
+	src, err := theAudioDBProvider().source(outbound.MustNewClient(sourceFetchTimeout, nil))
 	if err != nil || src == nil {
 		t.Fatalf("got %v, %v", src, err)
 	}

@@ -44,7 +44,7 @@ func (f fixedPruner) Prune(context.Context, time.Time) (int64, error) { return f
 func TestPruneClientEvents_IsGivenTheClocksInstantInUTC(t *testing.T) {
 	pruner := &timeRecordingPruner{}
 
-	if err := service.PruneClientEvents(pruner, atTestNow)(context.Background()); err != nil {
+	if err := service.PruneClientEvents(pruner, atTestNow)(t.Context()); err != nil {
 		t.Fatalf("run error = %v, want nil", err)
 	}
 
@@ -71,7 +71,7 @@ func TestPruneClientEvents_LogsTheCountOnlyWhenRowsWereRemovedAndSurfacesFailure
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var err error
-			logged := retentionLogs(t, func() { err = service.PruneClientEvents(tc.pruner, atTestNow)(context.Background()) })
+			logged := retentionLogs(t, func() { err = service.PruneClientEvents(tc.pruner, atTestNow)(t.Context()) })
 
 			if tc.wantErr != errors.Is(err, boom) {
 				t.Errorf("run error = %v, want the prune's failure surfaced: %v", err, tc.wantErr)

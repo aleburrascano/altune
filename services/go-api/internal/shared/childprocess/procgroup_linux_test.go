@@ -3,7 +3,6 @@ package childprocess_test
 import (
 	"altune/go-api/internal/shared/childprocess"
 	"altune/go-api/internal/shared/timingtest"
-	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -59,10 +58,11 @@ func assertGone(t *testing.T, pid int) {
 	})
 }
 
-func runAsync(timeout time.Duration, script string) <-chan error {
+func runAsync(t *testing.T, timeout time.Duration, script string) <-chan error {
+	t.Helper()
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := childprocess.RunWithTimeout(context.Background(), timeout, "sh", "-c", script)
+		_, _, err := childprocess.RunWithTimeout(t.Context(), timeout, "sh", "-c", script)
 		done <- err
 	}()
 	return done
@@ -73,7 +73,7 @@ func awaitBounded(t *testing.T, done <-chan error, limit time.Duration) error {
 	select {
 	case err := <-done:
 		return err
-	case <-time.After(limit):
+	case <-timingtest.After(limit):
 		t.Fatalf("RunWithTimeout did not return within %s", limit)
 		return nil
 	}
@@ -82,7 +82,7 @@ func awaitBounded(t *testing.T, done <-chan error, limit time.Duration) error {
 func TestRunWithTimeout_TimeoutKillsGrandchildPID(t *testing.T) {
 	pidFile := filepath.Join(t.TempDir(), "grandchild.pid")
 
-	done := runAsync(500*time.Millisecond, grandchildScript(pidFile, "wait"))
+	done := runAsync(t, 500*time.Millisecond, grandchildScript(pidFile, "wait"))
 	pid := readPID(t, pidFile)
 	if err := awaitBounded(t, done, 10*time.Second); err == nil {
 		t.Fatal("expected a timeout error, got nil")
@@ -93,7 +93,7 @@ func TestRunWithTimeout_TimeoutKillsGrandchildPID(t *testing.T) {
 func TestRunWithTimeout_ChildExitReapsOrphanedGrandchild(t *testing.T) {
 	pidFile := filepath.Join(t.TempDir(), "grandchild.pid")
 
-	done := runAsync(time.Minute, grandchildScript(pidFile, "exit 0"))
+	done := runAsync(t, time.Minute, grandchildScript(pidFile, "exit 0"))
 	pid := readPID(t, pidFile)
 	if err := awaitBounded(t, done, 10*time.Second); err == nil {
 		t.Fatal("expected an error for output left open by an orphaned grandchild, got nil")

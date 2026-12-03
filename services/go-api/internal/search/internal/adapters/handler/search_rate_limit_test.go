@@ -268,7 +268,7 @@ func buildRateLimitedRouter(t *testing.T, limits handler.DiscoveryRateLimits) ch
 
 func serveAs(t *testing.T, router chi.Router, token, path string) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
@@ -315,7 +315,7 @@ func TestUnmeteredUserRoutes_AreThrottledPerUser(t *testing.T) {
 			r.Mount("/discovery", h.Routes())
 
 			serve := func(token string) *httptest.ResponseRecorder {
-				req := httptest.NewRequest(tc.method, tc.path, nil)
+				req := httptest.NewRequestWithContext(t.Context(), tc.method, tc.path, nil)
 				req.Header.Set("Authorization", "Bearer "+token)
 				rec := httptest.NewRecorder()
 				r.ServeHTTP(rec, req)
