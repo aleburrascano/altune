@@ -3,6 +3,7 @@ package storage_test
 import (
 	"altune/go-api/internal/library/internal/adapters/storage"
 	"altune/go-api/internal/library/internal/domain"
+	"altune/go-api/internal/library/internal/ports"
 	"altune/go-api/internal/library/librarytest"
 	"context"
 	"errors"
@@ -140,14 +141,88 @@ func TestNewAudioStore_AStalledMountRefusesNewCallsInsteadOfPilingUpGoroutines(t
 		}
 	}
 
-	if timedOut != storage.MaxInFlightFilesystemCalls || refused != callers-storage.MaxInFlightFilesystemCalls {
-		t.Fatalf("timed out %d and refused %d, want %d timed out and %d refused", timedOut, refused, storage.MaxInFlightFilesystemCalls, callers-storage.MaxInFlightFilesystemCalls)
+	held := metrics.abandoned.Load()
+	if held > storage.MaxInFlightFilesystemCalls {
+		t.Errorf("calls that held a slot = %d, want at most %d", held, storage.MaxInFlightFilesystemCalls)
 	}
 	if got := metrics.refused.Load(); got != int64(refused) {
 		t.Errorf("refused-call metric = %d, want %d", got, refused)
 	}
-	if got := metrics.abandoned.Load(); got != int64(timedOut) {
-		t.Errorf("abandoned-call metric = %d, want %d", got, timedOut)
+	if timedOut+refused != callers {
+		t.Errorf("timed out %d and refused %d, want %d callers in all", timedOut, refused, callers)
+	}
+	if early := int64(timedOut) - held; early < 0 {
+		t.Errorf("timed out %d but %d held a slot, want every slot holder to time out", timedOut, held)
+	}
+}
+
+func fillGateWithStalledCalls(t *testing.T, store ports.AudioStore, metrics *countingFSCallMetrics) {
+	t.Helper()
+	deadline := time.Now().Add(stallHangGuard)
+	for held := metrics.abandoned.Load(); held < storage.MaxInFlightFilesystemCalls; held = metrics.abandoned.Load() {
+		if time.Now().After(deadline) {
+			t.Fatalf("only %d of %d slots are held by stalled calls", held, storage.MaxInFlightFilesystemCalls)
+		}
+		missing := int(storage.MaxInFlightFilesystemCalls - held)
+		done := make(chan struct{}, missing)
+		for range missing {
+			go func() {
+				_, _, _ = store.Stream(context.Background(), "stalled.opus")
+				done <- struct{}{}
+			}()
+		}
+		for range missing {
+			<-done
+		}
+	}
+}
+
+func fullGateStore(t *testing.T) (ports.AudioStore, *countingFSCallMetrics) {
+	t.Helper()
+	dir := t.TempDir()
+	metrics := &countingFSCallMetrics{}
+	store, err := storage.NewAudioStore(storage.Settings{MusicDir: dir, MusicDirTimeout: time.Second}, slog.Default(), metrics)
+	if err != nil {
+		t.Fatalf("NewAudioStore: %v", err)
+	}
+	makeStalledAudio(t, dir, "stalled.opus")
+	fillGateWithStalledCalls(t, store, metrics)
+	return store, metrics
+}
+
+func TestNewAudioStore_AFullGateRefusesALiveCallWithoutTakingASlot(t *testing.T) {
+	store, metrics := fullGateStore(t)
+	abandonedBefore, refusedBefore := metrics.abandoned.Load(), metrics.refused.Load()
+
+	_, _, err := store.Stream(context.Background(), "stalled.opus")
+
+	if !errors.Is(err, domain.ErrStorageStalled) {
+		t.Fatalf("Stream on a full gate = %v, want ErrStorageStalled", err)
+	}
+	if got := metrics.refused.Load(); got != refusedBefore+1 {
+		t.Errorf("refused-call metric = %d, want %d", got, refusedBefore+1)
+	}
+	if got := metrics.abandoned.Load(); got != abandonedBefore {
+		t.Errorf("abandoned-call metric = %d, want %d: a refused call holds no slot", got, abandonedBefore)
+	}
+}
+
+func TestNewAudioStore_ACallWhoseDeadlinePassedBeforeTheGateTimesOutWithoutHoldingASlot(t *testing.T) {
+	store, metrics := fullGateStore(t)
+	abandonedBefore, refusedBefore := metrics.abandoned.Load(), metrics.refused.Load()
+	expired, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancel()
+
+	_, _, err := store.Stream(expired, "stalled.opus")
+
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Stream with an expired deadline = %v, want context.DeadlineExceeded", err)
+	}
+	if got := metrics.abandoned.Load(); got != abandonedBefore {
+		t.Errorf("abandoned-call metric = %d, want %d: the expired call held no slot", got, abandonedBefore)
+	}
+	if got := metrics.refused.Load(); got != refusedBefore {
+		t.Errorf("refused-call metric = %d, want %d: the expired call never reached the gate", got, refusedBefore)
 	}
 }
 
