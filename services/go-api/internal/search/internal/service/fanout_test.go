@@ -21,11 +21,11 @@ type slowTimeoutProvider struct {
 	timeout time.Duration
 }
 
-func (p *slowTimeoutProvider) timeouts() service.Option {
-	return service.WithProviderTimeouts(map[domain.ProviderName]time.Duration{p.Provider: p.timeout})
+func (p *slowTimeoutProvider) timeouts() service.SearchSettings {
+	return service.SearchSettings{ProviderTimeouts: map[domain.ProviderName]time.Duration{p.Provider: p.timeout}}
 }
 
-var lateProviderTimeouts = service.WithProviderTimeouts(map[domain.ProviderName]time.Duration{domain.ProviderSpotify: 5 * time.Second})
+var lateProviderTimeouts = map[domain.ProviderName]time.Duration{domain.ProviderSpotify: 5 * time.Second}
 
 func TestFanOut_PerProviderTimeoutOverride(t *testing.T) {
 	bg := memory.NewTracker(t)
@@ -40,7 +40,7 @@ func TestFanOut_PerProviderTimeoutOverride(t *testing.T) {
 		Provider: domain.ProviderDeezer, Delay: 80 * time.Millisecond,
 		Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)},
 	}
-	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{slow, normal}, service.NewCircuitBreaker(clock.Now), slow.timeouts())
+	svc := memory.NewSearchServiceSettings(t, bg, []ports.SearchProvider{slow, normal}, service.NewCircuitBreaker(clock.Now), slow.timeouts())
 
 	results, statuses := inspect(t, svc, context.Background())
 
@@ -62,7 +62,7 @@ func TestFanOut_TimeoutRecordsBreakerFailure(t *testing.T) {
 		timeout:      10 * time.Millisecond,
 	}
 	cb := service.NewCircuitBreaker(clock.Now)
-	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{slow}, cb, slow.timeouts())
+	svc := memory.NewSearchServiceSettings(t, bg, []ports.SearchProvider{slow}, cb, slow.timeouts())
 
 	inspect(t, svc, context.Background())
 
@@ -229,7 +229,7 @@ func (p *ignoresCtxProvider) Search(ctx context.Context, _ string, _ map[domain.
 func TestFanOut_BudgetCutOffUnclassifiedErrorStillCounts(t *testing.T) {
 	bg := memory.NewTracker(t)
 	cb := service.NewCircuitBreaker(clock.Now)
-	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{&ignoresCtxProvider{memory.FakeProvider{Provider: domain.ProviderITunes}}}, cb, service.WithProviderTimeouts(map[domain.ProviderName]time.Duration{domain.ProviderITunes: 5 * time.Millisecond}))
+	svc := memory.NewSearchServiceSettings(t, bg, []ports.SearchProvider{&ignoresCtxProvider{memory.FakeProvider{Provider: domain.ProviderITunes}}}, cb, service.SearchSettings{ProviderTimeouts: map[domain.ProviderName]time.Duration{domain.ProviderITunes: 5 * time.Millisecond}})
 
 	inspect(t, svc, context.Background())
 
@@ -323,7 +323,7 @@ func TestDeadline_AnswersWithoutTheSlowProvider(t *testing.T) {
 	fast := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
 	slow := newLateProvider(domain.ProviderSpotify, memory.DeezerTrack("Humble", "Skrillex", 70))
 	slates := memory.NewFakeResultCache()
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{fast, slow}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ResultCache = slates }, service.WithSearchDeadline(20*time.Millisecond), lateProviderTimeouts)
+	svc := memory.NewSearchServiceConfigured(t, bg, []ports.SearchProvider{fast, slow}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ResultCache = slates }, service.SearchSettings{Deadline: 20 * time.Millisecond, ProviderTimeouts: lateProviderTimeouts})
 	t.Cleanup(func() { close(slow.release); bg.Wait() })
 
 	out := runSearch(t, svc, "humble")
@@ -347,7 +347,7 @@ func TestDeadline_LateAnswerServesTheNextSearch(t *testing.T) {
 	fast := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
 	slow := newLateProvider(domain.ProviderSpotify, memory.DeezerTrack("Humble", "Skrillex", 70))
 	slates := memory.NewFakeResultCache()
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{fast, slow}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ResultCache = slates; c.ProviderCache = newFakeProviderCache() }, service.WithSearchDeadline(20*time.Millisecond), lateProviderTimeouts)
+	svc := memory.NewSearchServiceConfigured(t, bg, []ports.SearchProvider{fast, slow}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ResultCache = slates; c.ProviderCache = newFakeProviderCache() }, service.SearchSettings{Deadline: 20 * time.Millisecond, ProviderTimeouts: lateProviderTimeouts})
 
 	runSearch(t, svc, "humble")
 	close(slow.release)
@@ -369,7 +369,7 @@ func TestDeadline_WaitsPastItUntilSomethingArrives(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		bg := memory.NewTracker(t)
 		slow := newLateProvider(domain.ProviderSpotify, memory.DeezerTrack("Humble", "Skrillex", 70))
-		svc := memory.NewSearchService(t, bg, []ports.SearchProvider{slow}, service.NewCircuitBreaker(clock.Now), service.WithSearchDeadline(time.Millisecond), lateProviderTimeouts)
+		svc := memory.NewSearchServiceSettings(t, bg, []ports.SearchProvider{slow}, service.NewCircuitBreaker(clock.Now), service.SearchSettings{Deadline: time.Millisecond, ProviderTimeouts: lateProviderTimeouts})
 		done := make(chan *service.SearchOutput, 1)
 		go func() { done <- runSearch(t, svc, "humble") }()
 		waitFor(t, slow.started, "the provider call to start")
@@ -397,7 +397,7 @@ func TestDeadline_WaitsPastItUntilSomethingArrives(t *testing.T) {
 func TestDeadline_CallerGoneBeforeTheAnswerStopsTheProviders(t *testing.T) {
 	bg := memory.NewTracker(t)
 	slow := newLateProvider(domain.ProviderSpotify)
-	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{slow}, service.NewCircuitBreaker(clock.Now), service.WithSearchDeadline(time.Second), lateProviderTimeouts)
+	svc := memory.NewSearchServiceSettings(t, bg, []ports.SearchProvider{slow}, service.NewCircuitBreaker(clock.Now), service.SearchSettings{Deadline: time.Second, ProviderTimeouts: lateProviderTimeouts})
 	ctx, cancel := context.WithCancel(context.Background())
 	returned := make(chan struct{})
 	go func() {

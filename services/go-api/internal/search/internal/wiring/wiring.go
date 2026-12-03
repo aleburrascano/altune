@@ -787,7 +787,7 @@ func (t *providerTable) addTheAudioDB(apiKey string, c providerClients) {
 		t.add(switchedOff(rowTheAudioDB, "THEAUDIODB_API_KEY is empty"))
 		return
 	}
-	adapter := theaudiodb.New(c.ProviderCalls, theaudiodb.WithAPIKey(apiKey))
+	adapter := theaudiodb.New(c.ProviderCalls, apiKey)
 	t.add(provider{name: rowTheAudioDB, id: domain.ProviderTheAudioDB, artwork: []ports.ArtworkLookup{adapter}})
 }
 
@@ -952,7 +952,7 @@ func newDetailEnrichers(t *providerTable, s storeSet) (handler.DetailEnrichers, 
 
 type searchPlan struct {
 	collaborators service.Collaborators
-	options       []service.Option
+	settings      service.SearchSettings
 	chosen        []string
 }
 
@@ -962,11 +962,6 @@ func newSearchPlan() *searchPlan {
 
 func (p *searchPlan) choose(name string) {
 	p.chosen = append(p.chosen, name)
-}
-
-func (p *searchPlan) option(name string, opt service.Option) {
-	p.options = append(p.options, opt)
-	p.choose(name)
 }
 
 func newSearchService(ctx context.Context, w wiring, breaker *service.CircuitBreaker) (*service.SearchService, error) {
@@ -997,8 +992,9 @@ func newRankingOnlySearchService(ctx context.Context, w wiring) (*service.Search
 
 func (w wiring) namedSearchService(ctx context.Context, message string, p *searchPlan, breaker *service.CircuitBreaker) (*service.SearchService, error) {
 	w.deps.Logger.InfoContext(ctx, message, "options", strings.Join(p.chosen, ","))
-	options := append([]service.Option{service.WithProviderTimeouts(w.table.searchTimeouts())}, p.options...)
-	svc, err := service.NewSearchService(w.deps.Tracker, w.table.searchProviders(), breaker, p.collaborators, options...)
+	settings := p.settings
+	settings.ProviderTimeouts = w.table.searchTimeouts()
+	svc, err := service.NewSearchService(w.deps.Tracker, w.table.searchProviders(), breaker, p.collaborators, settings)
 	if err != nil {
 		return nil, fmt.Errorf("build %s: %w", message, err)
 	}
@@ -1009,19 +1005,23 @@ func planRanking(p *searchPlan, settings SearchSettings, s storeSet) {
 	p.collaborators.History = s.History
 	p.choose("history")
 	if settings.TailDemotion {
-		p.option("tail_demotion", service.WithTailDemotion())
+		p.settings.TailDemotion = true
+		p.choose("tail_demotion")
 	}
 	if settings.CrossKindProminence {
-		p.option("cross_kind_prominence", service.WithCrossKindProminence())
+		p.settings.CrossKindProminence = true
+		p.choose("cross_kind_prominence")
 	}
 }
 
 func planExplorationAndDeadline(p *searchPlan, settings SearchSettings) {
 	if settings.Exploration && settings.ExplorationRate > 0 {
-		p.option("exploration", service.WithExploration(settings.ExplorationRate))
+		p.settings.ExplorationRate = settings.ExplorationRate
+		p.choose("exploration")
 	}
 	if settings.Deadline > 0 {
-		p.option("deadline", service.WithSearchDeadline(settings.Deadline))
+		p.settings.Deadline = settings.Deadline
+		p.choose("deadline")
 	}
 }
 

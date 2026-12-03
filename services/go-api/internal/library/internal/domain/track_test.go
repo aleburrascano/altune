@@ -608,7 +608,7 @@ func TestSetAlbum_BlankFallsBackToTheTitle(t *testing.T) {
 func newTrackWith(mutate func(*domain.NewTrackInput)) (*domain.Track, error) {
 	in := domain.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Title", Artist: "Artist", Album: "Album"}
 	mutate(&in)
-	return domain.NewTrack(in, time.Now, ids.Real)
+	return domain.NewTrack(in, clock.Now, ids.Real)
 }
 
 func TestNewTrack_RefusesWhatTheAddPathUsedToCheckInTheService(t *testing.T) {
@@ -668,7 +668,7 @@ func TestTrackTextLengthMessages(t *testing.T) {
 	overlong := strings.Repeat("x", 301)
 	newTrackErr := func(in domain.NewTrackInput) error {
 		in.UserId, in.Title, in.Artist, in.Album = ids.NewUserId(uuid.New()), "Title", "Artist", "Album"
-		_, err := domain.NewTrack(in, time.Now, ids.Real)
+		_, err := domain.NewTrack(in, clock.Now, ids.Real)
 		return err
 	}
 	tests := []struct {
@@ -720,7 +720,7 @@ func TestNulByteRefusedByEveryTextEntryPoint(t *testing.T) {
 		{
 			"optional track text",
 			func(s string) error {
-				_, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title", Artist: "Artist", Album: "Album", Genre: &s}, time.Now, ids.Real)
+				_, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title", Artist: "Artist", Album: "Album", Genre: &s}, clock.Now, ids.Real)
 				return err
 			},
 			"validate optional track text: track genre must not contain a NUL byte",

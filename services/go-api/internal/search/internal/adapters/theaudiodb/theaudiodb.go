@@ -15,18 +15,8 @@ type Adapter struct {
 	apiKey string
 }
 
-type Option func(*Adapter)
-
-func WithAPIKey(key string) Option {
-	return func(a *Adapter) { a.apiKey = key }
-}
-
-func New(client *http.Client, opts ...Option) *Adapter {
-	a := &Adapter{client: client}
-	for _, opt := range opts {
-		opt(a)
-	}
-	return a
+func New(client *http.Client, apiKey string) *Adapter {
+	return &Adapter{client: client, apiKey: apiKey}
 }
 
 func (a *Adapter) enabled() bool { return a.apiKey != "" }
