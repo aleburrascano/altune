@@ -54,15 +54,20 @@ func TestBuild_SegmentsFitFilesystemLimit(t *testing.T) {
 		for builder, build := range builders {
 			ref := build(track, "/tmp/x.mp3")
 			for _, r := range []string{ref, domain.StagedReplace(ref, testAttemptID)} {
-				if !utf8.ValidString(r) {
-					t.Fatalf("%s/%s: invalid UTF-8 in %q", name, builder, r)
-				}
-				for _, seg := range strings.Split(r, "/") {
-					if len(seg) > 255 {
-						t.Fatalf("%s/%s: segment of %d bytes", name, builder, len(seg))
-					}
-				}
+				requireFilesystemSafe(t, name+"/"+builder, r)
 			}
+		}
+	}
+}
+
+func requireFilesystemSafe(t *testing.T, label, ref string) {
+	t.Helper()
+	if !utf8.ValidString(ref) {
+		t.Fatalf("%s: invalid UTF-8 in %q", label, ref)
+	}
+	for _, seg := range strings.Split(ref, "/") {
+		if len(seg) > 255 {
+			t.Fatalf("%s: segment of %d bytes", label, len(seg))
 		}
 	}
 }

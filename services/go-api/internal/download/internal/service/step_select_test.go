@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"strings"
 	"testing"
 )
@@ -175,16 +176,7 @@ func TestSelectStep_LogsOneEvaluationPerScoredCandidate(t *testing.T) {
 		t.Fatalf("Execute() = %v, want the scored candidate selected", err)
 	}
 
-	byChannel := map[string]map[string]any{}
-	for line := range strings.Lines(buf.String()) {
-		var record map[string]any
-		if err := json.Unmarshal([]byte(line), &record); err != nil {
-			t.Fatalf("unparseable log line %q: %v", line, err)
-		}
-		if record["msg"] == "candidate_evaluated" {
-			byChannel[record["candidate_channel"].(string)] = record
-		}
-	}
+	byChannel := evaluationsByChannel(t, buf.String())
 	if len(byChannel) != 2 {
 		t.Fatalf("logged evaluations for %d channels, want 2 (the DRM candidate is refused before scoring)", len(byChannel))
 	}
@@ -195,20 +187,42 @@ func TestSelectStep_LogsOneEvaluationPerScoredCandidate(t *testing.T) {
 		"explicit": false, "track_artist": "Artist",
 	}
 	for channel, isTopic := range map[string]bool{"Artist": false, "Artist - Topic": true} {
-		record := byChannel[channel]
-		for k, v := range common {
-			if record[k] != v {
-				t.Errorf("%s: %s = %v, want %v", channel, k, record[k], v)
-			}
+		want := maps.Clone(common)
+		want["is_topic"] = isTopic
+		requireRecordHolds(t, channel, byChannel[channel], want)
+		requireRecordNumbers(t, channel, byChannel[channel], "identity_score", "metadata_rank")
+	}
+}
+
+func evaluationsByChannel(t *testing.T, logs string) map[string]map[string]any {
+	t.Helper()
+	byChannel := map[string]map[string]any{}
+	for line := range strings.Lines(logs) {
+		var record map[string]any
+		if err := json.Unmarshal([]byte(line), &record); err != nil {
+			t.Fatalf("unparseable log line %q: %v", line, err)
 		}
-		if record["is_topic"] != isTopic {
-			t.Errorf("%s: is_topic = %v, want %v", channel, record["is_topic"], isTopic)
+		if record["msg"] == "candidate_evaluated" {
+			byChannel[record["candidate_channel"].(string)] = record
 		}
-		if _, ok := record["identity_score"].(float64); !ok {
-			t.Errorf("%s: identity_score = %v, want a number", channel, record["identity_score"])
+	}
+	return byChannel
+}
+
+func requireRecordHolds(t *testing.T, channel string, record, want map[string]any) {
+	t.Helper()
+	for k, v := range want {
+		if record[k] != v {
+			t.Errorf("%s: %s = %v, want %v", channel, k, record[k], v)
 		}
-		if _, ok := record["metadata_rank"].(float64); !ok {
-			t.Errorf("%s: metadata_rank = %v, want a number", channel, record["metadata_rank"])
+	}
+}
+
+func requireRecordNumbers(t *testing.T, channel string, record map[string]any, keys ...string) {
+	t.Helper()
+	for _, k := range keys {
+		if _, ok := record[k].(float64); !ok {
+			t.Errorf("%s: %s = %v, want a number", channel, k, record[k])
 		}
 	}
 }

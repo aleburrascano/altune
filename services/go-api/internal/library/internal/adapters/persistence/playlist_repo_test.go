@@ -75,32 +75,47 @@ func TestPostgresPlaylistRepo_CreateKeyed_ARepeatedKeyReturnsTheFirstRowAndRaces
 		t.Fatalf("other user's CreateKeyed = (%v, %v, %v), want their own playlist", theirs, created, err)
 	}
 
+	if winners := countRacingCreates(ctx, t, repo, userId, "race", 8); winners != 1 {
+		t.Errorf("%d racing creates reported created, want exactly 1", winners)
+	}
+	if !keyFound(ctx, t, repo, userId, "race") {
+		t.Fatal("GetByIdempotencyKey(race) = not found, want the winner")
+	}
+	if keyFound(ctx, t, repo, userId, "never") {
+		t.Fatal("GetByIdempotencyKey(never) = found, want not found")
+	}
+}
+
+func countRacingCreates(ctx context.Context, t *testing.T, repo *persistence.PostgresPlaylistRepository, userId sharedids.UserId, key string, racers int) int {
+	t.Helper()
 	wg := timingtest.NewGroup(t)
 	var mu sync.Mutex
 	winners := 0
-	for range 8 {
-		wg.Go(t.Context(), func() {
-			_, made, raceErr := repo.CreateKeyed(ctx, newTestPlaylistForDB(t, userId), "race")
+	for range racers {
+		wg.Go(ctx, func() {
+			_, made, raceErr := repo.CreateKeyed(ctx, newTestPlaylistForDB(t, userId), key)
 			if raceErr != nil {
 				t.Errorf("racing CreateKeyed: %v", raceErr)
 			}
-			if made {
-				mu.Lock()
-				winners++
-				mu.Unlock()
+			if !made {
+				return
 			}
+			mu.Lock()
+			winners++
+			mu.Unlock()
 		})
 	}
 	wg.Wait()
-	if winners != 1 {
-		t.Errorf("%d racing creates reported created, want exactly 1", winners)
+	return winners
+}
+
+func keyFound(ctx context.Context, t *testing.T, repo *persistence.PostgresPlaylistRepository, userId sharedids.UserId, key string) bool {
+	t.Helper()
+	_, found, err := repo.GetByIdempotencyKey(ctx, userId, key)
+	if err != nil {
+		t.Fatalf("GetByIdempotencyKey(%q): %v", key, err)
 	}
-	if _, found, err := repo.GetByIdempotencyKey(ctx, userId, "race"); err != nil || !found {
-		t.Fatalf("GetByIdempotencyKey = (%v, %v), want the winner", found, err)
-	}
-	if _, found, err := repo.GetByIdempotencyKey(ctx, userId, "never"); err != nil || found {
-		t.Fatalf("GetByIdempotencyKey(never) = (%v, %v), want not found", found, err)
-	}
+	return found
 }
 
 func TestPostgresPlaylistRepo_CreateAndGetByID(t *testing.T) {
@@ -494,11 +509,8 @@ func TestPostgresPlaylistRepo_OverCapPlaylist_StaysReadableAndStopsGrowing(t *te
 			t.Errorf("AddTrack(member): err = %v, want catalog.ErrTrackAlreadyInPlaylist", err)
 		}
 		added, err := playlistRepo.AddTracks(ctx, userId, pl.ID, ids[:2])
-		if err != nil {
-			t.Fatalf("AddTracks(members): %v", err)
-		}
-		if len(added) != 0 {
-			t.Errorf("added = %v, want none", added)
+		if err != nil || len(added) != 0 {
+			t.Errorf("AddTracks(members) = (%v, %v), want none added and no error", added, err)
 		}
 	})
 
@@ -513,7 +525,6 @@ func TestPostgresPlaylistRepo_OverCapPlaylist_StaysReadableAndStopsGrowing(t *te
 func TestPostgresPlaylistRepo_MembershipWrites_RefuseForeignOwner(t *testing.T) {
 	pool := dbtest.Pool(t)
 	playlistRepo := persistence.NewPostgresPlaylistRepository(pool, librarytest.DiscardDBCallMetrics())
-	trackRepo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	ctx := t.Context()
 	victim := sharedids.NewUserId(sharedids.Real())
 	attacker := sharedids.NewUserId(sharedids.Real())
@@ -523,18 +534,9 @@ func TestPostgresPlaylistRepo_MembershipWrites_RefuseForeignOwner(t *testing.T) 
 	if err := playlistRepo.Create(ctx, pl); err != nil {
 		t.Fatalf("Create playlist: %v", err)
 	}
-	const seeded = 3
-	tracks := make([]*domain.Track, 0, seeded)
-	for i := 0; i < seeded; i++ {
-		tr := librarytest.Track(t, librarytest.WithUser(victim))
-		cleanupTrack(t.Context(), t, pool, tr.ID(), victim)
-		if _, _, err := trackRepo.Add(ctx, tr); err != nil {
-			t.Fatalf("Add track %d: %v", i, err)
-		}
-		tracks = append(tracks, tr)
-	}
-	for _, tr := range tracks[:2] {
-		if err := playlistRepo.AddTrack(ctx, victim, pl.ID, tr.ID()); err != nil {
+	tracks := seedTracksForDB(ctx, t, pool, victim, 3)
+	for _, id := range tracks[:2] {
+		if err := playlistRepo.AddTrack(ctx, victim, pl.ID, id); err != nil {
 			t.Fatalf("seed AddTrack: %v", err)
 		}
 	}
@@ -555,32 +557,30 @@ func TestPostgresPlaylistRepo_MembershipWrites_RefuseForeignOwner(t *testing.T) 
 		call func() error
 	}{
 		{"AddTrack", func() error {
-			return playlistRepo.AddTrack(ctx, attacker, pl.ID, outsider.ID())
+			return playlistRepo.AddTrack(ctx, attacker, pl.ID, outsider)
 		}},
 		{"AddTracks", func() error {
-			_, err := playlistRepo.AddTracks(ctx, attacker, pl.ID, []domain.TrackId{outsider.ID()})
+			_, err := playlistRepo.AddTracks(ctx, attacker, pl.ID, []domain.TrackId{outsider})
 			return errtest.Surface(err)
 		}},
 		{"RemoveTrack", func() error {
-			_, err := playlistRepo.RemoveTrack(ctx, attacker, pl.ID, tracks[0].ID())
+			_, err := playlistRepo.RemoveTrack(ctx, attacker, pl.ID, tracks[0])
 			return errtest.Surface(err)
 		}},
 		{"RemoveTracks", func() error {
-			_, err := playlistRepo.RemoveTracks(ctx, attacker, pl.ID, []domain.TrackId{tracks[0].ID(), tracks[1].ID()})
+			_, err := playlistRepo.RemoveTracks(ctx, attacker, pl.ID, []domain.TrackId{tracks[0], tracks[1]})
 			return errtest.Surface(err)
 		}},
 		{"ReorderTracks", func() error {
 			return playlistRepo.ReorderTracks(ctx, attacker, pl.ID, []domain.PlaylistTrack{
-				{TrackId: tracks[1].ID(), Position: 0},
-				{TrackId: tracks[0].ID(), Position: 1},
+				{TrackId: tracks[1], Position: 0},
+				{TrackId: tracks[0], Position: 1},
 			})
 		}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := tc.call(); !errors.Is(err, domain.ErrPlaylistNotOwned) {
-				t.Fatalf("%s as non-owner: err = %v, want catalog.ErrPlaylistNotOwned", tc.name, err)
-			}
+			requireNotOwned(t, tc.name+" as non-owner", tc.call())
 			if after := snapshot(t); !reflect.DeepEqual(after, before) {
 				t.Fatalf("%s as non-owner mutated the playlist: before %v, after %v", tc.name, before, after)
 			}
@@ -588,17 +588,21 @@ func TestPostgresPlaylistRepo_MembershipWrites_RefuseForeignOwner(t *testing.T) 
 	}
 
 	t.Run("missing playlist", func(t *testing.T) {
-		err := playlistRepo.AddTrack(ctx, victim, librarytest.NewPlaylistId(), outsider.ID())
-		if !errors.Is(err, domain.ErrPlaylistNotOwned) {
-			t.Fatalf("AddTrack to missing playlist: err = %v, want catalog.ErrPlaylistNotOwned", err)
-		}
+		err := playlistRepo.AddTrack(ctx, victim, librarytest.NewPlaylistId(), outsider)
+		requireNotOwned(t, "AddTrack to missing playlist", err)
 	})
+}
+
+func requireNotOwned(t *testing.T, what string, err error) {
+	t.Helper()
+	if !errors.Is(err, domain.ErrPlaylistNotOwned) {
+		t.Fatalf("%s: err = %v, want catalog.ErrPlaylistNotOwned", what, err)
+	}
 }
 
 func TestPostgresPlaylistRepo_ConcurrentAddTrack_NoDuplicatePositions(t *testing.T) {
 	pool := dbtest.Pool(t)
 	playlistRepo := persistence.NewPostgresPlaylistRepository(pool, librarytest.DiscardDBCallMetrics())
-	trackRepo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	ctx := t.Context()
 	userId := sharedids.NewUserId(sharedids.Real())
 
@@ -608,25 +612,13 @@ func TestPostgresPlaylistRepo_ConcurrentAddTrack_NoDuplicatePositions(t *testing
 		t.Fatalf("Create playlist: %v", err)
 	}
 
-	seed := librarytest.Track(t, librarytest.WithUser(userId))
-	cleanupTrack(t.Context(), t, pool, seed.ID(), userId)
-	if _, _, err := trackRepo.Add(ctx, seed); err != nil {
-		t.Fatalf("Add seed track: %v", err)
-	}
-	if err := playlistRepo.AddTrack(ctx, userId, pl.ID, seed.ID()); err != nil {
+	seed := seedTrackForDB(ctx, t, pool, userId)
+	if err := playlistRepo.AddTrack(ctx, userId, pl.ID, seed); err != nil {
 		t.Fatalf("AddTrack(seed): %v", err)
 	}
 
 	const concurrentAdds = 8
-	trackIDs := make([]domain.TrackId, concurrentAdds)
-	for i := range trackIDs {
-		tr := librarytest.Track(t, librarytest.WithUser(userId))
-		cleanupTrack(t.Context(), t, pool, tr.ID(), userId)
-		if _, _, err := trackRepo.Add(ctx, tr); err != nil {
-			t.Fatalf("Add track %d: %v", i, err)
-		}
-		trackIDs[i] = tr.ID()
-	}
+	trackIDs := seedTracksForDB(ctx, t, pool, userId, concurrentAdds)
 
 	start := make(chan struct{})
 	errs := make([]error, concurrentAdds)
@@ -647,21 +639,12 @@ func TestPostgresPlaylistRepo_ConcurrentAddTrack_NoDuplicatePositions(t *testing
 	}
 
 	positions := fetchPositions(ctx, t, pool, pl.ID)
-	want := concurrentAdds + 1
-	if len(positions) != want {
-		t.Fatalf("row count = %d, want %d", len(positions), want)
+	want := make([]int, concurrentAdds+1)
+	for i := range want {
+		want[i] = i
 	}
-	seen := make(map[int]bool, len(positions))
-	for _, p := range positions {
-		if seen[p] {
-			t.Fatalf("duplicate position %d detected: %v (concurrent adds corrupted ordering)", p, positions)
-		}
-		seen[p] = true
-	}
-	for i := 0; i < want; i++ {
-		if !seen[i] {
-			t.Fatalf("positions are not contiguous, missing %d: %v", i, positions)
-		}
+	if !slices.Equal(positions, want) {
+		t.Fatalf("positions = %v, want each of 0..%d exactly once (concurrent adds corrupted ordering)", positions, concurrentAdds)
 	}
 }
 
@@ -1082,6 +1065,22 @@ func (c *rowCounter) snapshot() (maxRead, written int) {
 	return c.maxRead, c.written
 }
 
+func (c *rowCounter) requireCost(t *testing.T, what string, playlistLen, maxReadAllowed, wantWritten int) {
+	t.Helper()
+	maxRead, written := c.snapshot()
+	if maxRead > maxReadAllowed || written != wantWritten {
+		t.Fatalf("%s on a %d-track playlist: max rows read by one statement = %d (want <= %d), rows written = %d (want %d)",
+			what, playlistLen, maxRead, maxReadAllowed, written, wantWritten)
+	}
+}
+
+func requireNoError(t *testing.T, what string, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatalf("%s: %v", what, err)
+	}
+}
+
 func (c *rowCounter) record(tag pgconn.CommandTag, err error) {
 	if err != nil {
 		return
@@ -1176,13 +1175,8 @@ func TestPlaylistMembership_SingleTrackMutationCost_IsBoundedByTheChange(t *test
 	t.Run("AddTrack reads no track list and writes one row", func(t *testing.T) {
 		fresh := newTrack(t)
 		counter.reset()
-		if err := svc.AddTrack(ctx, userId, pl.ID, fresh); err != nil {
-			t.Fatalf("AddTrack: %v", err)
-		}
-		maxRead, written := counter.snapshot()
-		if maxRead > 1 || written != 1 {
-			t.Fatalf("AddTrack on %d-track playlist: max rows read by one statement = %d (want <= 1), rows written = %d (want 1)", len(order), maxRead, written)
-		}
+		requireNoError(t, "AddTrack", svc.AddTrack(ctx, userId, pl.ID, fresh))
+		counter.requireCost(t, "AddTrack", len(order), 1, 1)
 		order = append(order, fresh)
 		assertContiguousOrder(ctx, t, pool, pl.ID, order)
 	})
@@ -1193,36 +1187,23 @@ func TestPlaylistMembership_SingleTrackMutationCost_IsBoundedByTheChange(t *test
 		if !errors.Is(err, domain.ErrTrackAlreadyInPlaylist) {
 			t.Fatalf("AddTrack(duplicate) err = %v, want ErrTrackAlreadyInPlaylist", err)
 		}
-		maxRead, written := counter.snapshot()
-		if maxRead > 1 || written != 0 {
-			t.Fatalf("duplicate AddTrack: max rows read = %d (want <= 1), rows written = %d (want 0)", maxRead, written)
-		}
+		counter.requireCost(t, "duplicate AddTrack", len(order), 1, 0)
 		assertContiguousOrder(ctx, t, pool, pl.ID, order)
 	})
 
 	t.Run("RemoveTrack rewrites only the tail", func(t *testing.T) {
 		victim := order[len(order)-4]
 		counter.reset()
-		if err := svc.RemoveTrack(ctx, userId, pl.ID, victim); err != nil {
-			t.Fatalf("RemoveTrack: %v", err)
-		}
-		maxRead, written := counter.snapshot()
-		if maxRead > 1 || written != 4 {
-			t.Fatalf("RemoveTrack near the end of a %d-track playlist: max rows read = %d (want <= 1), rows written = %d (want 4)", len(order), maxRead, written)
-		}
+		requireNoError(t, "RemoveTrack", svc.RemoveTrack(ctx, userId, pl.ID, victim))
+		counter.requireCost(t, "RemoveTrack near the end", len(order), 1, 4)
 		order = without(order, victim)
 		assertContiguousOrder(ctx, t, pool, pl.ID, order)
 	})
 
 	t.Run("RemoveTrack of a non-member writes nothing", func(t *testing.T) {
 		counter.reset()
-		if err := svc.RemoveTrack(ctx, userId, pl.ID, librarytest.NewTrackId()); err != nil {
-			t.Fatalf("RemoveTrack(non-member): %v", err)
-		}
-		maxRead, written := counter.snapshot()
-		if maxRead > 1 || written != 0 {
-			t.Fatalf("RemoveTrack(non-member): max rows read = %d (want <= 1), rows written = %d (want 0)", maxRead, written)
-		}
+		requireNoError(t, "RemoveTrack(non-member)", svc.RemoveTrack(ctx, userId, pl.ID, librarytest.NewTrackId()))
+		counter.requireCost(t, "RemoveTrack(non-member)", len(order), 1, 0)
 		assertContiguousOrder(ctx, t, pool, pl.ID, order)
 	})
 
@@ -1231,16 +1212,11 @@ func TestPlaylistMembership_SingleTrackMutationCost_IsBoundedByTheChange(t *test
 		first, second := order[last-6], order[last-2]
 		counter.reset()
 		removed, err := svc.RemoveTracks(ctx, userId, pl.ID, []domain.TrackId{second, first, librarytest.NewTrackId(), second})
-		if err != nil {
-			t.Fatalf("RemoveTracks: %v", err)
-		}
+		requireNoError(t, "RemoveTracks", err)
 		if removed != 2 {
 			t.Fatalf("removed = %d, want 2", removed)
 		}
-		maxRead, written := counter.snapshot()
-		if maxRead > 2 || written != 7 {
-			t.Fatalf("RemoveTracks near the end of a %d-track playlist: max rows read = %d (want <= 2), rows written = %d (want 7)", len(order), maxRead, written)
-		}
+		counter.requireCost(t, "RemoveTracks near the end", len(order), 2, 7)
 		order = without(order, first, second)
 		assertContiguousOrder(ctx, t, pool, pl.ID, order)
 	})
@@ -1249,9 +1225,7 @@ func TestPlaylistMembership_SingleTrackMutationCost_IsBoundedByTheChange(t *test
 		reordered := append([]domain.TrackId(nil), order...)
 		reordered[5], reordered[6] = reordered[6], reordered[5]
 		counter.reset()
-		if err := svc.Reorder(ctx, userId, pl.ID, reordered); err != nil {
-			t.Fatalf("Reorder: %v", err)
-		}
+		requireNoError(t, "Reorder", svc.Reorder(ctx, userId, pl.ID, reordered))
 		_, written := counter.snapshot()
 		if written != 2 {
 			t.Fatalf("Reorder swapping two tracks of %d: rows written = %d, want 2", len(order), written)
@@ -1264,16 +1238,11 @@ func TestPlaylistMembership_SingleTrackMutationCost_IsBoundedByTheChange(t *test
 		a, b := newTrack(t), newTrack(t)
 		counter.reset()
 		added, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{a, order[0], a, b})
-		if err != nil {
-			t.Fatalf("AddTracks: %v", err)
-		}
+		requireNoError(t, "AddTracks", err)
 		if added != 2 {
 			t.Fatalf("added = %d, want 2", added)
 		}
-		maxRead, written := counter.snapshot()
-		if maxRead > 2 || written != 2 {
-			t.Fatalf("AddTracks on a %d-track playlist: max rows read = %d (want <= 2), rows written = %d (want 2)", len(order), maxRead, written)
-		}
+		counter.requireCost(t, "AddTracks", len(order), 2, 2)
 		order = append(order, a, b)
 		assertContiguousOrder(ctx, t, pool, pl.ID, order)
 	})

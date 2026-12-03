@@ -41,17 +41,25 @@ func (r readableOutcomes) Recorded(t *testing.T, trackID domain.TrackID) []domai
 			t.Fatalf("scan download_outcomes row: %v", err)
 		}
 		o.Outcome, o.Kind = domain.JobState(outcome), domain.JobKind(kind)
-		if len(stageMs) > 0 {
-			if err := json.Unmarshal(stageMs, &o.StageMs); err != nil {
-				t.Fatalf("stage_ms %s: %v", stageMs, err)
-			}
-		}
+		o.StageMs = decodeStageMs(t, stageMs)
 		got = append(got, o)
 	}
 	if err := rows.Err(); err != nil {
 		t.Fatalf("iterate download_outcomes rows: %v", err)
 	}
 	return got
+}
+
+func decodeStageMs(t *testing.T, raw []byte) map[string]int64 {
+	t.Helper()
+	if len(raw) == 0 {
+		return nil
+	}
+	var stageMs map[string]int64
+	if err := json.Unmarshal(raw, &stageMs); err != nil {
+		t.Fatalf("stage_ms %s: %v", raw, err)
+	}
+	return stageMs
 }
 
 func TestPostgresOutcomeStore_KeepsTheOutcomeRepoContract(t *testing.T) {

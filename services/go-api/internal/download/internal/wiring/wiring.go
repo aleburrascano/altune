@@ -239,23 +239,29 @@ type sourceProbes struct {
 }
 
 func sourceChecks(p sourceProbes) []service.Check {
-	var checks []service.Check
-	if p.ytDlp != nil && p.ytDlpAvailable {
-		probe := func(source ytdlp.CanarySource) service.Check {
-			return service.Check{Name: source.Name, Run: func(ctx context.Context) error { return p.ytDlp.Canary(ctx, source) }}
-		}
-		if p.ytDlpEnabled {
-			checks = append(checks, probe(ytdlp.YouTubeCanary))
-		}
-		if p.ytMusicEnabled {
-			checks = append(checks, probe(ytdlp.YTMusicCanary))
-		}
-		if p.ytDlpEnabled {
-			checks = append(checks, probe(ytdlp.SoundCloudCanary))
-		}
-	}
+	checks := ytDlpChecks(p)
 	if p.ytMusicEnabled && p.innerTube != nil {
 		checks = append(checks, service.Check{Name: string(ytmsearch.SourceName), Run: p.innerTube.Canary})
+	}
+	return checks
+}
+
+func ytDlpChecks(p sourceProbes) []service.Check {
+	if p.ytDlp == nil || !p.ytDlpAvailable {
+		return nil
+	}
+	probe := func(source ytdlp.CanarySource) service.Check {
+		return service.Check{Name: source.Name, Run: func(ctx context.Context) error { return p.ytDlp.Canary(ctx, source) }}
+	}
+	var checks []service.Check
+	if p.ytDlpEnabled {
+		checks = append(checks, probe(ytdlp.YouTubeCanary))
+	}
+	if p.ytMusicEnabled {
+		checks = append(checks, probe(ytdlp.YTMusicCanary))
+	}
+	if p.ytDlpEnabled {
+		checks = append(checks, probe(ytdlp.SoundCloudCanary))
 	}
 	return checks
 }

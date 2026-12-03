@@ -35,17 +35,26 @@ type recordedRequest struct {
 	body map[string]any
 }
 
+func decodeRequestBody(raw []byte) (map[string]any, error) {
+	var body map[string]any
+	if len(raw) == 0 {
+		return body, nil
+	}
+	if err := json.Unmarshal(raw, &body); err != nil {
+		return nil, fmt.Errorf("unmarshal request body: %w", err)
+	}
+	return body, nil
+}
+
 func fixtureServer(t *testing.T, requests *[]recordedRequest) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
-		var body map[string]any
-		if len(raw) > 0 {
-			if err := json.Unmarshal(raw, &body); err != nil {
-				t.Errorf("decode the request body %q: %v", raw, err)
-				w.WriteHeader(http.StatusBadRequest)
-				return
-			}
+		body, err := decodeRequestBody(raw)
+		if err != nil {
+			t.Errorf("decode the request body %q: %v", raw, err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
 		}
 		*requests = append(*requests, recordedRequest{path: r.URL.Path, body: body})
 		switch r.URL.Path {
@@ -388,10 +397,11 @@ func TestClient_WaitsForASharedBudgetSlotBeyondTheTimeout(t *testing.T) {
 		t.Fatalf("build the client: %v", err)
 	}
 
-	if _, err := client.SearchSongs(t.Context(), "waits for the shared budget"); err != nil {
-		if errors.Is(err, outboundtest.ErrYouTubeMusicBudgetRefused) {
-			t.Fatalf("slot %v out under a %v timeout was refused: %v", interval, timeout, err)
-		}
+	_, err = client.SearchSongs(t.Context(), "waits for the shared budget")
+	if errors.Is(err, outboundtest.ErrYouTubeMusicBudgetRefused) {
+		t.Fatalf("slot %v out under a %v timeout was refused: %v", interval, timeout, err)
+	}
+	if err != nil {
 		t.Fatalf("search err = %v, want the slot wait outside the %v request timeout", err, timeout)
 	}
 	if taken := budgetSlot(t, redisServer, budgetKey) - slotBefore; taken != interval.Milliseconds() {

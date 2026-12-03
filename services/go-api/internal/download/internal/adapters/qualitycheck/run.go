@@ -97,14 +97,16 @@ func (r recordedRerecording) FindRerecording(_ context.Context, q domain.Rerecor
 }
 
 func executeFor(ctx context.Context, svc *service.AcquireTrackAudioService, kase Case, track domain.TrackSnapshot) error {
-	if kase.Stored != nil {
-		if err := service.NewReplaceService(svc).ExecuteReplace(ctx, domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID}); err != nil {
+	job := domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID}
+	switch {
+	case kase.Stored != nil:
+		if err := service.NewReplaceService(svc).ExecuteReplace(ctx, job); err != nil {
 			return fmt.Errorf("execute replace: %w", err)
 		}
-		return nil
-	}
-	if err := svc.Execute(ctx, domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID}); err != nil {
-		return fmt.Errorf("execute acquisition: %w", err)
+	default:
+		if err := svc.Execute(ctx, job); err != nil {
+			return fmt.Errorf("execute acquisition: %w", err)
+		}
 	}
 	return nil
 }

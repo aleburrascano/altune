@@ -59,13 +59,14 @@ func (s *intake) enqueue(ctx context.Context, userId ids.UserId, trackId ids.Tra
 	alreadyTracked := s.pending.track(key)
 	s.primeEnqueue(trackId, userId)
 
-	if err := s.queue.Enqueue(ctx, trackId, kind, 0); err != nil {
-		if !alreadyTracked {
-			s.pending.untrack(key)
-		}
-		return s.enqueueFailed(ctx, trackId, kind, err)
+	err := s.queue.Enqueue(ctx, trackId, kind, 0)
+	if err == nil {
+		return s.finishEnqueue(ctx, trackId, userId, kind)
 	}
-	return s.finishEnqueue(ctx, trackId, userId, kind)
+	if !alreadyTracked {
+		s.pending.untrack(key)
+	}
+	return s.enqueueFailed(ctx, trackId, kind, err)
 }
 
 type userRememberer interface {

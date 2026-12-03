@@ -297,6 +297,13 @@ func TestLiveSources_TheSongsSearchOutranksTheCatalogLinkForTheSameVideo(t *test
 	}
 }
 
+func writeStubYtDlp(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, "yt-dlp"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatalf("write the stub yt-dlp: %v", err)
+	}
+}
+
 func TestNew_ReportsWhetherYtDlpIsInstalled(t *testing.T) {
 	for _, tt := range []struct {
 		name      string
@@ -308,9 +315,7 @@ func TestNew_ReportsWhetherYtDlpIsInstalled(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			bin := t.TempDir()
 			if tt.installed {
-				if err := os.WriteFile(filepath.Join(bin, "yt-dlp"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-					t.Fatalf("write the stub yt-dlp: %v", err)
-				}
+				writeStubYtDlp(t, bin)
 			}
 			t.Setenv("PATH", bin)
 

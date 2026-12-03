@@ -61,10 +61,11 @@ func (s *fileWritingSearcher) Download(_ context.Context, url, outDir string) (s
 		return "", s.err
 	}
 	path := filepath.Join(outDir, "track.mp3")
-	if s.writeFile {
-		if err := writeFixture(path, []byte("audio-bytes")); err != nil {
-			return "", err
-		}
+	if !s.writeFile {
+		return path, nil
+	}
+	if err := writeFixture(path, []byte("audio-bytes")); err != nil {
+		return "", err
 	}
 	return path, nil
 }
@@ -306,10 +307,8 @@ func TestDownloadStep_Execute_DownloadError_CleansTempDir(t *testing.T) {
 	if ac.TempPath != "" {
 		t.Errorf("TempPath must stay empty on failure, got %q", ac.TempPath)
 	}
-	if searcher.gotDir != "" {
-		if _, err := os.Stat(searcher.gotDir); !os.IsNotExist(err) {
-			t.Errorf("temp dir %q should be removed after a download error", searcher.gotDir)
-		}
+	if _, err := os.Stat(searcher.gotDir); searcher.gotDir != "" && !os.IsNotExist(err) {
+		t.Errorf("temp dir %q should be removed after a download error", searcher.gotDir)
 	}
 }
 
@@ -2335,35 +2334,54 @@ func TestDownloadStep_SoftNeedsTheSameVersionLabels(t *testing.T) {
 			step := newTestDownloadStep(&fileWritingSearcher{writeFile: true},
 				withTestIdentifier(&stubIdentifier{match: plainTitledLinks("mb-linked")}), withTestLookup(tt.lookup))
 			ac := downloadContext("mb-master")
-			for i := range ac.Ranked {
-				ac.Ranked[i].Title = tt.title
-			}
+			retitleRanked(ac, tt.title)
 
 			_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
-			if tt.wantReject != "" {
-				if err == nil || len(ac.Rejections) == 0 || !strings.HasPrefix(ac.Rejections[0].Reason, tt.wantReject) {
-					t.Fatalf("err = %v, rejections = %+v, want every candidate rejected as %q", err, ac.Rejections, tt.wantReject)
+			switch {
+			case tt.wantReject != "":
+				requireRejectedAs(t, err, ac, tt.wantReject)
+			case tt.wantVerdict == service.VerdictUnknown:
+				requireHeldBelowTheFloor(t, err)
+			default:
+				verdict, verified := acceptedVerdict(t, err, ac)
+				if verdict != tt.wantVerdict {
+					t.Errorf("verdict = %q, want %q", verdict, tt.wantVerdict)
 				}
-				return
-			}
-			if tt.wantVerdict == service.VerdictUnknown {
-				if !errors.Is(err, service.ErrNoConfidentMatch) {
-					t.Fatalf("err = %v, want an unverified match held below the confidence floor", err)
+				if verified != tt.wantVerified {
+					t.Errorf("verified = %v, want %v", verified, tt.wantVerified)
 				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("Execute: %v", err)
-			}
-			removeTempDirAfter(t, ac)
-			if ac.Verdict.Kind != tt.wantVerdict {
-				t.Errorf("verdict = %q, want %q", ac.Verdict.Kind, tt.wantVerdict)
-			}
-			if got := ac.Provenance() == music.ProvenanceVerified; got != tt.wantVerified {
-				t.Errorf("verified = %v, want %v", got, tt.wantVerified)
 			}
 		})
 	}
+}
+
+func requireRejectedAs(t *testing.T, err error, ac *service.AcquisitionContext, wantReject string) {
+	t.Helper()
+	if err == nil || len(ac.Rejections) == 0 || !strings.HasPrefix(ac.Rejections[0].Reason, wantReject) {
+		t.Fatalf("err = %v, rejections = %+v, want every candidate rejected as %q", err, ac.Rejections, wantReject)
+	}
+}
+
+func requireHeldBelowTheFloor(t *testing.T, err error) {
+	t.Helper()
+	if !errors.Is(err, service.ErrNoConfidentMatch) {
+		t.Fatalf("err = %v, want an unverified match held below the confidence floor", err)
+	}
+}
+
+func retitleRanked(ac *service.AcquisitionContext, title string) {
+	for i := range ac.Ranked {
+		ac.Ranked[i].Title = title
+	}
+}
+
+func acceptedVerdict(t *testing.T, err error, ac *service.AcquisitionContext) (service.VerdictKind, bool) {
+	t.Helper()
+	if err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	removeTempDirAfter(t, ac)
+	return ac.Verdict.Kind, ac.Provenance() == music.ProvenanceVerified
 }
 
 func TestDownloadStep_ASoftVerdictIsAcceptedButNotIdentityVerified(t *testing.T) {
@@ -2386,9 +2404,7 @@ func TestDownloadStep_ASoftVerdictIsAcceptedButNotIdentityVerified(t *testing.T)
 			ac := downloadContext("mb-master")
 			ac.Track.CatalogDuration = music.KnownTrackLength(tt.catalog)
 			ac.Identity.Duration = music.KnownTrackLength(tt.catalog)
-			for i := range ac.Ranked {
-				ac.Ranked[i].Title = ""
-			}
+			retitleRanked(ac, "")
 
 			if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 				t.Fatalf("Execute: %v", err)
@@ -2667,20 +2683,17 @@ func TestDownloadStep_AnOtherVersionIsStoredOrRejectedByItsProbedLength(t *testi
 
 			_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
 
-			if !tt.rejected {
+			switch {
+			case !tt.rejected:
 				if err != nil {
 					t.Fatalf("Execute = %v, want the other version stored", err)
 				}
-				return
-			}
-			if err == nil {
+			case err == nil:
 				t.Fatal("Execute = nil, want the other version refused")
-			}
-			if tt.wantReason == "" {
-				return
-			}
-			if len(ac.Rejections) != 1 || ac.Rejections[0].Reason != tt.wantReason {
-				t.Errorf("rejections = %+v, want one with reason %q", ac.Rejections, tt.wantReason)
+			case tt.wantReason != "":
+				if len(ac.Rejections) != 1 || ac.Rejections[0].Reason != tt.wantReason {
+					t.Errorf("rejections = %+v, want one with reason %q", ac.Rejections, tt.wantReason)
+				}
 			}
 		})
 	}

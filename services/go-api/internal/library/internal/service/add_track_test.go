@@ -204,28 +204,24 @@ func TestAddTrackService_Execute(t *testing.T) {
 
 			out, err := svc.Execute(ctx, userId, tt.input)
 
-			if tt.wantErr != "" {
-				if err == nil {
-					t.Fatalf("expected error containing %q, got nil", tt.wantErr)
-				}
-				if !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("error = %q, want it to contain %q", err.Error(), tt.wantErr)
-				}
+			if librarytest.RefusedWithText(t, err, tt.wantErr) {
 				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
 			}
 			if out.Created != tt.wantCreated {
 				t.Errorf("Created = %v, want %v", out.Created, tt.wantCreated)
 			}
-			if out.Track == nil {
-				t.Fatal("expected non-nil Track in output")
-			}
-			if out.Track.Title() != tt.wantTitle {
-				t.Errorf("Track.Title = %q, want %q", out.Track.Title(), tt.wantTitle)
-			}
+			requireOutputTitle(t, out, tt.wantTitle)
 		})
+	}
+}
+
+func requireOutputTitle(t *testing.T, out *service.AddTrackOutput, wantTitle string) {
+	t.Helper()
+	if out.Track == nil {
+		t.Fatal("expected non-nil Track in output")
+	}
+	if out.Track.Title() != wantTitle {
+		t.Errorf("Track.Title = %q, want %q", out.Track.Title(), wantTitle)
 	}
 }
 
@@ -402,9 +398,10 @@ func TestAddTrackService_YearCeilingSitsOneYearPastTheClock(t *testing.T) {
 
 			_, err := svc.Execute(ctx, userId, input)
 
-			if tt.wantStored == 0 {
+			switch {
+			case tt.wantStored == 0:
 				librarytest.AssertValidationError(t, err)
-			} else if err != nil {
+			case err != nil:
 				t.Fatalf("unexpected error: %v", err)
 			}
 			if len(repo.Tracks) != tt.wantStored {

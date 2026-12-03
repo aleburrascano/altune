@@ -107,9 +107,9 @@ func (s *FillFeaturedArtistsService) Execute(ctx context.Context, userId ids.Use
 	defer func() {
 		if stoppedOnBudget {
 			s.admission.release(userId)
-		} else {
-			s.admission.releaseWithCooldown(userId)
+			return
 		}
+		s.admission.releaseWithCooldown(userId)
 	}()
 	err := s.run(budgetCtx, userId, res)
 	stoppedOnBudget = res.Truncated && isBudgetSpent(budgetCtx)

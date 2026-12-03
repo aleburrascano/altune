@@ -1800,29 +1800,42 @@ const handBuiltNoteMarker = "hand-built because"
 
 func TestEmbedded_LiveSearchCandidatesAreObserved(t *testing.T) {
 	for _, name := range liveSearchGoldens {
-		raw, err := os.ReadFile(name)
-		if err != nil {
-			t.Fatalf("read %s: %v", name, err)
-		}
-		dir := t.TempDir()
-		if err := os.WriteFile(filepath.Join(dir, name), raw, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		cases, err := qualitycheck.LoadDir(dir)
-		if err != nil {
-			t.Fatalf("load %s: %v", name, err)
-		}
-		for _, kase := range cases {
-			if strings.Contains(kase.Note, handBuiltNoteMarker) {
-				continue
-			}
-			for _, cand := range allCandidates(kase) {
-				if cand.Observed == nil && strings.HasPrefix(cand.URL, "http") {
-					t.Errorf("%s: case %q: live-search candidate %q is hand-built; record the adapter's raw input under observed, or say %q in the case note", name, kase.ID, cand.URL, handBuiltNoteMarker)
-				}
+		for _, kase := range loadGoldenCases(t, name) {
+			for _, cand := range handBuiltLiveCandidates(kase) {
+				t.Errorf("%s: case %q: live-search candidate %q is hand-built; record the adapter's raw input under observed, or say %q in the case note", name, kase.ID, cand.URL, handBuiltNoteMarker)
 			}
 		}
 	}
+}
+
+func loadGoldenCases(t *testing.T, name string) []qualitycheck.Case {
+	t.Helper()
+	raw, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatalf("read %s: %v", name, err)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, name), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cases, err := qualitycheck.LoadDir(dir)
+	if err != nil {
+		t.Fatalf("load %s: %v", name, err)
+	}
+	return cases
+}
+
+func handBuiltLiveCandidates(kase qualitycheck.Case) []qualitycheck.Candidate {
+	if strings.Contains(kase.Note, handBuiltNoteMarker) {
+		return nil
+	}
+	var handBuilt []qualitycheck.Candidate
+	for _, cand := range allCandidates(kase) {
+		if cand.Observed == nil && strings.HasPrefix(cand.URL, "http") {
+			handBuilt = append(handBuilt, cand)
+		}
+	}
+	return handBuilt
 }
 
 func TestLoadDir_RefusesAResolvedFlagTheKindDenies(t *testing.T) {
@@ -1856,13 +1869,7 @@ func TestRun_AnUnplayableCandidateIsNeverStored(t *testing.T) {
 	})
 
 	t.Run("a preview listed at the full length is rejected before any download", func(t *testing.T) {
-		var previews []qualitycheck.Candidate
-		for _, c := range allCandidates(kase) {
-			if c.Unplayable == domain.UnplayablePreview {
-				c.Duration, c.ActualDuration, c.Correct = kase.Track.CatalogDuration, 30, false
-				previews = append(previews, c)
-			}
-		}
+		previews := previewsListedAtTheFullLength(kase)
 		if len(previews) == 0 {
 			t.Fatal("the golden holds no candidate marked a preview")
 		}
@@ -1874,6 +1881,17 @@ func TestRun_AnUnplayableCandidateIsNeverStored(t *testing.T) {
 			t.Errorf("stored %q after %d download attempts, want no download of a preview", out.Stored, out.Attempts)
 		}
 	})
+}
+
+func previewsListedAtTheFullLength(kase qualitycheck.Case) []qualitycheck.Candidate {
+	var previews []qualitycheck.Candidate
+	for _, c := range allCandidates(kase) {
+		if c.Unplayable == domain.UnplayablePreview {
+			c.Duration, c.ActualDuration, c.Correct = kase.Track.CatalogDuration, 30, false
+			previews = append(previews, c)
+		}
+	}
+	return previews
 }
 
 func TestLoad_RefusesAnUnplayableReasonProdNeverSets(t *testing.T) {

@@ -11,8 +11,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -69,23 +69,22 @@ func newWireRig(t *testing.T) *wireRig {
 	return &wireRig{router: router, tracks: tracks, spec: spec}
 }
 
+func (rig *wireRig) conformingBody(t *testing.T, method, specPath string, body any) io.Reader {
+	t.Helper()
+	if body == nil {
+		return nil
+	}
+	raw, err := json.Marshal(body)
+	if err != nil {
+		t.Fatalf("marshal the %s %s request: %v", method, specPath, err)
+	}
+	apispectest.RequestConforms(t, rig.spec, method, specPath, raw)
+	return bytes.NewReader(raw)
+}
+
 func (rig *wireRig) exchange(t *testing.T, method, path, specPath string, body any, wantStatus int) []byte {
 	t.Helper()
-	var reader *bytes.Reader
-	if body != nil {
-		raw, err := json.Marshal(body)
-		if err != nil {
-			t.Fatalf("marshal the %s %s request: %v", method, specPath, err)
-		}
-		apispectest.RequestConforms(t, rig.spec, method, specPath, raw)
-		reader = bytes.NewReader(raw)
-	}
-	var rec *httptest.ResponseRecorder
-	if reader == nil {
-		rec = request(t, rig.router, method, path, nil)
-	} else {
-		rec = request(t, rig.router, method, path, reader)
-	}
+	rec := request(t, rig.router, method, path, rig.conformingBody(t, method, specPath, body))
 	if rec.Code != wantStatus {
 		t.Fatalf("%s %s status = %d, want %d (body: %s)", method, path, rec.Code, wantStatus, rec.Body.String())
 	}

@@ -38,13 +38,12 @@ func TestParseAcquisitionStatus(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			got, err := domain.ParseAcquisitionStatus(tt.input)
-			if tt.wantErr {
-				if err == nil {
-					t.Fatalf("expected error for input %q, got nil", tt.input)
-				}
+			switch {
+			case tt.wantErr && err == nil:
+				t.Fatalf("expected error for input %q, got nil", tt.input)
+			case tt.wantErr:
 				return
-			}
-			if err != nil {
+			case err != nil:
 				t.Fatalf("unexpected error: %v", err)
 			}
 			if got != tt.want {
@@ -164,49 +163,68 @@ func TestNewTrack(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: tt.title, Artist: tt.artist, Album: tt.album}, clock.Now, ids.Real)
-			if tt.wantErr != "" {
-				if err == nil {
-					t.Fatalf("expected error %q, got nil", tt.wantErr)
-				}
-				if err.Error() != tt.wantErr {
-					t.Errorf("error = %q, want %q", err.Error(), tt.wantErr)
-				}
-				if track != nil {
-					t.Error("expected nil track on error")
-				}
+			refused := refusedAsExpected(t, err, tt.wantErr)
+			if refused && track != nil {
+				t.Error("expected nil track on error")
+			}
+			if refused {
 				return
 			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if track.ID().IsZero() {
-				t.Error("expected non-zero ID")
-			}
-			if track.UserId() != userId {
-				t.Errorf("UserId = %v, want %v", track.UserId(), userId)
-			}
-			if track.Title() != tt.title {
-				t.Errorf("Title = %q, want %q", track.Title(), tt.title)
-			}
-			if track.Artist() != tt.artist {
-				t.Errorf("Artist = %q, want %q", track.Artist(), tt.artist)
-			}
-			if track.Album() != tt.wantAlbum {
-				t.Errorf("Album = %q, want %q", track.Album(), tt.wantAlbum)
-			}
-			if track.DownloadStatus() != domain.AcquisitionPending {
-				t.Errorf("AcquisitionStatus = %v, want AcquisitionPending", track.DownloadStatus())
-			}
-			if track.DedupKey() == "" {
-				t.Error("expected non-empty DedupKey")
-			}
-			if track.DedupKey() != domain.TrackDedupKey(tt.title, tt.artist, tt.wantAlbum) {
-				t.Errorf("DedupKey = %q, want %q", track.DedupKey(), domain.TrackDedupKey(tt.title, tt.artist, tt.wantAlbum))
-			}
-			if track.AddedAt().IsZero() {
-				t.Error("expected non-zero AddedAt")
-			}
+			requireNewTrackFields(t, track, userId, tt.title, tt.artist, tt.wantAlbum)
 		})
+	}
+}
+
+func refusedAsExpected(t *testing.T, err error, wantErr string) bool {
+	t.Helper()
+	if wantErr != "" {
+		requireErrorText(t, err, wantErr)
+		return true
+	}
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	return false
+}
+
+func requireErrorText(t *testing.T, err error, wantErr string) {
+	t.Helper()
+	if err == nil {
+		t.Fatalf("expected error %q, got nil", wantErr)
+	}
+	if err.Error() != wantErr {
+		t.Errorf("error = %q, want %q", err.Error(), wantErr)
+	}
+}
+
+func requireNewTrackFields(t *testing.T, track *domain.Track, userId ids.UserId, title, artist, wantAlbum string) {
+	t.Helper()
+	if track.ID().IsZero() {
+		t.Error("expected non-zero ID")
+	}
+	if track.UserId() != userId {
+		t.Errorf("UserId = %v, want %v", track.UserId(), userId)
+	}
+	if track.Title() != title {
+		t.Errorf("Title = %q, want %q", track.Title(), title)
+	}
+	if track.Artist() != artist {
+		t.Errorf("Artist = %q, want %q", track.Artist(), artist)
+	}
+	if track.Album() != wantAlbum {
+		t.Errorf("Album = %q, want %q", track.Album(), wantAlbum)
+	}
+	if track.DownloadStatus() != domain.AcquisitionPending {
+		t.Errorf("AcquisitionStatus = %v, want AcquisitionPending", track.DownloadStatus())
+	}
+	if track.DedupKey() == "" {
+		t.Error("expected non-empty DedupKey")
+	}
+	if track.DedupKey() != domain.TrackDedupKey(title, artist, wantAlbum) {
+		t.Errorf("DedupKey = %q, want %q", track.DedupKey(), domain.TrackDedupKey(title, artist, wantAlbum))
+	}
+	if track.AddedAt().IsZero() {
+		t.Error("expected non-zero AddedAt")
 	}
 }
 
@@ -307,31 +325,27 @@ func TestTrack_MarkReady(t *testing.T) {
 			librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.FailureReason = &reason })
 
 			err := track.MarkReady(tt.audioRef, ids.Real)
-			if tt.wantErr != "" {
-				if err == nil {
-					t.Fatalf("expected error %q, got nil", tt.wantErr)
-				}
-				if err.Error() != tt.wantErr {
-					t.Errorf("error = %q, want %q", err.Error(), tt.wantErr)
-				}
+			if refusedAsExpected(t, err, tt.wantErr) {
 				return
 			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if track.DownloadStatus() != domain.AcquisitionReady {
-				t.Errorf("AcquisitionStatus = %v, want AcquisitionReady", track.DownloadStatus())
-			}
-			if track.AudioRef() == nil || *track.AudioRef() != tt.audioRef {
-				t.Errorf("AudioRef = %v, want %q", track.AudioRef(), tt.audioRef)
-			}
-			if track.FailureReason() != nil {
-				t.Errorf("FailureReason should be nil after MarkReady, got %q", *track.FailureReason())
-			}
-			if track.AudioVersion() == "" {
-				t.Error("a ready track must carry a non-empty audio version")
-			}
+			requireReadyTrack(t, track, tt.audioRef)
 		})
+	}
+}
+
+func requireReadyTrack(t *testing.T, track *domain.Track, audioRef string) {
+	t.Helper()
+	if track.DownloadStatus() != domain.AcquisitionReady {
+		t.Errorf("AcquisitionStatus = %v, want AcquisitionReady", track.DownloadStatus())
+	}
+	if track.AudioRef() == nil || *track.AudioRef() != audioRef {
+		t.Errorf("AudioRef = %v, want %q", track.AudioRef(), audioRef)
+	}
+	if track.FailureReason() != nil {
+		t.Errorf("FailureReason should be nil after MarkReady, got %q", *track.FailureReason())
+	}
+	if track.AudioVersion() == "" {
+		t.Error("a ready track must carry a non-empty audio version")
 	}
 }
 
@@ -354,9 +368,7 @@ func TestTrack_AudioVersion(t *testing.T) {
 
 		seen := make(map[string]bool)
 		for i := 0; i < 100; i++ {
-			if err := track.MarkReady(sameRef, ids.Real); err != nil {
-				t.Fatalf("acquisition %d: %v", i, err)
-			}
+			mustMarkReady(t, track, sameRef)
 			if seen[track.AudioVersion()] {
 				t.Fatalf("AudioVersion %q repeated on acquisition %d — a client keyed on it would keep the old audio", track.AudioVersion(), i)
 			}
@@ -368,22 +380,25 @@ func TestTrack_AudioVersion(t *testing.T) {
 		t.Parallel()
 		track := librarytest.Track(t)
 
-		if err := track.MarkReady("s3://bucket/track.opus", ids.Real); err != nil {
-			t.Fatalf("first acquisition: %v", err)
-		}
+		mustMarkReady(t, track, "s3://bucket/track.opus")
 		first := track.AudioVersion()
 
 		if err := track.MarkFailed("download_failed"); err != nil {
 			t.Fatalf("mark failed: %v", err)
 		}
-		if err := track.MarkReady("s3://bucket/track.opus", ids.Real); err != nil {
-			t.Fatalf("retry: %v", err)
-		}
+		mustMarkReady(t, track, "s3://bucket/track.opus")
 
 		if track.AudioVersion() == first {
 			t.Error("a retry after a failure must still publish a fresh version")
 		}
 	})
+}
+
+func mustMarkReady(t *testing.T, track *domain.Track, audioRef string) {
+	t.Helper()
+	if err := track.MarkReady(audioRef, ids.Real); err != nil {
+		t.Fatalf("MarkReady(%q): %v", audioRef, err)
+	}
 }
 
 func TestTrack_MarkFailed(t *testing.T) {
@@ -412,17 +427,8 @@ func TestTrack_MarkFailed(t *testing.T) {
 			librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.AudioRef = &ref })
 
 			err := track.MarkFailed(tt.reason)
-			if tt.wantErr != "" {
-				if err == nil {
-					t.Fatalf("expected error %q, got nil", tt.wantErr)
-				}
-				if err.Error() != tt.wantErr {
-					t.Errorf("error = %q, want %q", err.Error(), tt.wantErr)
-				}
+			if refusedAsExpected(t, err, tt.wantErr) {
 				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
 			}
 			if track.DownloadStatus() != domain.AcquisitionFailed {
 				t.Errorf("AcquisitionStatus = %v, want AcquisitionFailed", track.DownloadStatus())
@@ -483,9 +489,7 @@ func TestTrack_SetAcquisitionConfidence(t *testing.T) {
 				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
 			}
 			if tt.wantErr {
-				if track.ConfidenceScore() != nil || track.EvidenceJSON() != nil {
-					t.Errorf("rejected call mutated the track: %v %s", track.ConfidenceScore(), track.EvidenceJSON())
-				}
+				requireTrackUntouched(t, track)
 				return
 			}
 			if got := track.AcquisitionConfidence(); got != tt.confidence {
@@ -495,6 +499,13 @@ func TestTrack_SetAcquisitionConfidence(t *testing.T) {
 				t.Errorf("AcquisitionEvidence() = %q, want %q", got, tt.evidence)
 			}
 		})
+	}
+}
+
+func requireTrackUntouched(t *testing.T, track *domain.Track) {
+	t.Helper()
+	if track.ConfidenceScore() != nil || track.EvidenceJSON() != nil {
+		t.Errorf("rejected call mutated the track: %v %s", track.ConfidenceScore(), track.EvidenceJSON())
 	}
 }
 

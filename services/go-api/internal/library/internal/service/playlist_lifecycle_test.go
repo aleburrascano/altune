@@ -108,28 +108,24 @@ func TestPlaylistLifecycleService_Create(t *testing.T) {
 
 			playlist, _, err := svc.Create(ctx, userId, tt.plName, nil)
 
-			if tt.wantErr != "" {
-				if err == nil {
-					t.Fatalf("expected error containing %q, got nil", tt.wantErr)
-				}
-				if !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("error = %q, want it to contain %q", err.Error(), tt.wantErr)
-				}
+			if librarytest.RefusedWithText(t, err, tt.wantErr) {
 				return
 			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if playlist == nil {
-				t.Fatal("expected non-nil playlist")
-			}
-			if playlist.Name != tt.plName {
-				t.Errorf("Name = %q, want %q", playlist.Name, tt.plName)
-			}
-			if playlist.ID.IsZero() {
-				t.Error("expected non-zero playlist ID")
-			}
+			requireCreatedPlaylist(t, playlist, tt.plName)
 		})
+	}
+}
+
+func requireCreatedPlaylist(t *testing.T, playlist *domain.Playlist, name string) {
+	t.Helper()
+	if playlist == nil {
+		t.Fatal("expected non-nil playlist")
+	}
+	if playlist.Name != name {
+		t.Errorf("Name = %q, want %q", playlist.Name, name)
+	}
+	if playlist.ID.IsZero() {
+		t.Error("expected non-zero playlist ID")
 	}
 }
 
@@ -389,17 +385,8 @@ func TestPlaylistLifecycleService_Get(t *testing.T) {
 
 			playlist, tracks, err := svc.Get(ctx, userId, playlistId)
 
-			if tt.wantErr != nil {
-				if err == nil {
-					t.Fatalf("expected error %v, got nil", tt.wantErr)
-				}
-				if !errors.Is(err, tt.wantErr) && !strings.Contains(err.Error(), tt.wantErr.Error()) {
-					t.Fatalf("error = %v, want %v", err, tt.wantErr)
-				}
+			if librarytest.RefusedWith(t, err, tt.wantErr) {
 				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
 			}
 			if playlist == nil {
 				t.Fatal("expected non-nil playlist")
@@ -454,18 +441,7 @@ func TestPlaylistLifecycleService_Delete(t *testing.T) {
 
 			err := svc.Delete(ctx, userId, playlistId)
 
-			if tt.wantErr != nil {
-				if err == nil {
-					t.Fatalf("expected error %v, got nil", tt.wantErr)
-				}
-				if !errors.Is(err, tt.wantErr) && !strings.Contains(err.Error(), tt.wantErr.Error()) {
-					t.Fatalf("error = %v, want %v", err, tt.wantErr)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			librarytest.RefusedWith(t, err, tt.wantErr)
 		})
 	}
 }
@@ -525,26 +501,22 @@ func TestPlaylistLifecycleService_Rename(t *testing.T) {
 
 			_, _, err := svc.Rename(ctx, userId, playlistId, tt.newName)
 
-			if tt.wantErr != "" {
-				if err == nil {
-					t.Fatalf("expected error containing %q, got nil", tt.wantErr)
-				}
-				if !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("error = %q, want it to contain %q", err.Error(), tt.wantErr)
-				}
+			if librarytest.RefusedWithText(t, err, tt.wantErr) {
 				return
 			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
 			renamed, _, _ := plRepo.GetByID(ctx, playlistId, userId)
-			if renamed == nil {
-				t.Fatal("expected playlist to still exist after rename")
-			}
-			if renamed.Name != tt.newName {
-				t.Errorf("Name after rename = %q, want %q", renamed.Name, tt.newName)
-			}
+			requireRenamedTo(t, renamed, tt.newName)
 		})
+	}
+}
+
+func requireRenamedTo(t *testing.T, renamed *domain.Playlist, name string) {
+	t.Helper()
+	if renamed == nil {
+		t.Fatal("expected playlist to still exist after rename")
+	}
+	if renamed.Name != name {
+		t.Errorf("Name after rename = %q, want %q", renamed.Name, name)
 	}
 }
 

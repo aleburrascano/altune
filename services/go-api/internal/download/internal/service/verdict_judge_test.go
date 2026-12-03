@@ -75,96 +75,114 @@ func TestJudge_Table(t *testing.T) {
 	}
 }
 
+var (
+	goldenArtTrack  = service.SourceEvidence{Kind: domain.ArtTrack}
+	goldenFanUpload = service.SourceEvidence{Kind: domain.FanUpload}
+)
+
+var judgeGoldens = []struct {
+	name string
+	run  func(t *testing.T)
+}{
+	{"KANKAN Nun To Me 2: no MB part 2, acoustid names part 1, the preview matches part 2", goldenKankanNunToMe2},
+	{"Autumn: a stale rejection expires when the identity is re-pinned", goldenAutumnRePin},
+	{"Platinum Blonde Live: catalog lengths disagree and the preview matches", goldenPlatinumBlondeLive},
+	{"Pavarotti: acoustid names another performance and the preview is absent", goldenPavarotti},
+	{"Travis Scott outside: another song with the same title, AcoustID and length alone", goldenTravisScottOutside},
+	{"unreleased track: no catalog identity is never contradicted, whatever the audio says", goldenUnreleasedTrack},
+}
+
 func TestJudge_Goldens(t *testing.T) {
-	art := service.SourceEvidence{Kind: domain.ArtTrack}
-	fan := service.SourceEvidence{Kind: domain.FanUpload}
+	for _, g := range judgeGoldens {
+		t.Run(g.name, g.run)
+	}
+}
 
-	t.Run("KANKAN Nun To Me 2: no MB part 2, acoustid names part 1, the preview matches part 2", func(t *testing.T) {
-		identity := service.IdentityEvidence{Version: "v1", ISRC: "JPPO02000002", Title: "Nun To Me 2", Artist: "KANKAN", CatalogLengths: map[string]float64{"deezer": 188}}
-		audio := service.AudioEvidence{AcoustID: []domain.AcoustIDResult{linked("mb-part1", "Nun To Me", 188, "KANKAN")}, Preview: preview(0.08), Length: 188}
+func goldenKankanNunToMe2(t *testing.T) {
+	identity := service.IdentityEvidence{Version: "v1", ISRC: "JPPO02000002", Title: "Nun To Me 2", Artist: "KANKAN", CatalogLengths: map[string]float64{"deezer": 188}}
+	audio := service.AudioEvidence{AcoustID: []domain.AcoustIDResult{linked("mb-part1", "Nun To Me", 188, "KANKAN")}, Preview: preview(0.08), Length: 188}
 
-		official := service.Judge(service.VerdictInput{Identity: identity, Audio: audio, Source: art, CandidateTitle: "Nun To Me 2"}, productionCuts)
-		if official.Kind != service.JudgedProven || official.Grade != domain.GradeA {
-			t.Errorf("official upload = %s/%s, want proven/A; reasons: %v", official.Kind, official.Grade, official.Reasons)
-		}
-		reupload := service.Judge(service.VerdictInput{Identity: identity, Audio: audio, Source: fan, CandidateTitle: "Nun To Me 2"}, productionCuts)
-		if reupload.Kind != service.JudgedLikely {
-			t.Errorf("fan re-upload = %s, want likely; reasons: %v", reupload.Kind, reupload.Reasons)
-		}
-	})
+	official := service.Judge(service.VerdictInput{Identity: identity, Audio: audio, Source: goldenArtTrack, CandidateTitle: "Nun To Me 2"}, productionCuts)
+	if official.Kind != service.JudgedProven || official.Grade != domain.GradeA {
+		t.Errorf("official upload = %s/%s, want proven/A; reasons: %v", official.Kind, official.Grade, official.Reasons)
+	}
+	reupload := service.Judge(service.VerdictInput{Identity: identity, Audio: audio, Source: goldenFanUpload, CandidateTitle: "Nun To Me 2"}, productionCuts)
+	if reupload.Kind != service.JudgedLikely {
+		t.Errorf("fan re-upload = %s, want likely; reasons: %v", reupload.Kind, reupload.Reasons)
+	}
+}
 
-	t.Run("Autumn: a stale rejection expires when the identity is re-pinned", func(t *testing.T) {
-		wrongPin := service.IdentityEvidence{Version: "pin-1", ISRC: "USAT20000001", Title: "Still The Same!", Artist: "Autumn!", CatalogLengths: map[string]float64{"deezer": 201}}
-		audio := service.AudioEvidence{AcoustID: []domain.AcoustIDResult{linked("mb-part1", "Still The Same!", 201, "Autumn!")}, Preview: preview(0.40), Length: 201}
-		rejected := service.Judge(service.VerdictInput{Identity: wrongPin, Audio: audio, Source: art, CandidateTitle: "Still The Same! 2"}, productionCuts)
-		if rejected.Kind != service.JudgedContradicted {
-			t.Fatalf("against the wrong pin = %s, want contradicted; reasons: %v", rejected.Kind, rejected.Reasons)
-		}
-		if !rejected.HoldsFor("pin-1") || rejected.HoldsFor("pin-2") {
-			t.Error("a verdict holds only for the identity version it was judged against")
-		}
+func goldenAutumnRePin(t *testing.T) {
+	wrongPin := service.IdentityEvidence{Version: "pin-1", ISRC: "USAT20000001", Title: "Still The Same!", Artist: "Autumn!", CatalogLengths: map[string]float64{"deezer": 201}}
+	audio := service.AudioEvidence{AcoustID: []domain.AcoustIDResult{linked("mb-part1", "Still The Same!", 201, "Autumn!")}, Preview: preview(0.40), Length: 201}
+	rejected := service.Judge(service.VerdictInput{Identity: wrongPin, Audio: audio, Source: goldenArtTrack, CandidateTitle: "Still The Same! 2"}, productionCuts)
+	if rejected.Kind != service.JudgedContradicted {
+		t.Fatalf("against the wrong pin = %s, want contradicted; reasons: %v", rejected.Kind, rejected.Reasons)
+	}
+	if !rejected.HoldsFor("pin-1") || rejected.HoldsFor("pin-2") {
+		t.Error("a verdict holds only for the identity version it was judged against")
+	}
 
-		repinned := wrongPin
-		repinned.Version, repinned.Title = "pin-2", "Still The Same! 2"
-		audio.Preview = preview(0.06)
-		rejudged := service.Judge(service.VerdictInput{Identity: repinned, Audio: audio, Source: art, CandidateTitle: "Still The Same! 2"}, productionCuts)
-		if rejudged.Kind != service.JudgedProven || rejudged.JudgedAgainst != "pin-2" {
-			t.Errorf("after the re-pin = %s against %q, want proven against pin-2; reasons: %v", rejudged.Kind, rejudged.JudgedAgainst, rejudged.Reasons)
-		}
-	})
+	repinned := wrongPin
+	repinned.Version, repinned.Title = "pin-2", "Still The Same! 2"
+	audio.Preview = preview(0.06)
+	rejudged := service.Judge(service.VerdictInput{Identity: repinned, Audio: audio, Source: goldenArtTrack, CandidateTitle: "Still The Same! 2"}, productionCuts)
+	if rejudged.Kind != service.JudgedProven || rejudged.JudgedAgainst != "pin-2" {
+		t.Errorf("after the re-pin = %s against %q, want proven against pin-2; reasons: %v", rejudged.Kind, rejudged.JudgedAgainst, rejudged.Reasons)
+	}
+}
 
-	t.Run("Platinum Blonde Live: catalog lengths disagree and the preview matches", func(t *testing.T) {
-		identity := service.IdentityEvidence{
-			Version: "v1", ISRC: "ITA000000001", Title: "Live at City Hall", Artist: "Platinum Blonde",
-			CatalogLengths: map[string]float64{"deezer": 251, "musicbrainz": 297},
+func goldenPlatinumBlondeLive(t *testing.T) {
+	identity := service.IdentityEvidence{
+		Version: "v1", ISRC: "ITA000000001", Title: "Live at City Hall", Artist: "Platinum Blonde",
+		CatalogLengths: map[string]float64{"deezer": 251, "musicbrainz": 297},
+	}
+	audio := service.AudioEvidence{AcoustID: []domain.AcoustIDResult{linked("mb-studio", "City Hall", 297, "Platinum Blonde")}, Preview: preview(0.06), Length: 297}
+	for source, want := range map[service.SourceEvidence]service.JudgedKind{goldenArtTrack: service.JudgedProven, goldenFanUpload: service.JudgedLikely} {
+		got := service.Judge(service.VerdictInput{Identity: identity, Audio: audio, Source: source, CandidateTitle: "Live at City Hall"}, productionCuts)
+		if got.Kind != want {
+			t.Errorf("%s source = %s, want %s; reasons: %v", source.Kind, got.Kind, want, got.Reasons)
 		}
-		audio := service.AudioEvidence{AcoustID: []domain.AcoustIDResult{linked("mb-studio", "City Hall", 297, "Platinum Blonde")}, Preview: preview(0.06), Length: 297}
-		for source, want := range map[service.SourceEvidence]service.JudgedKind{art: service.JudgedProven, fan: service.JudgedLikely} {
-			got := service.Judge(service.VerdictInput{Identity: identity, Audio: audio, Source: source, CandidateTitle: "Live at City Hall"}, productionCuts)
-			if got.Kind != want {
-				t.Errorf("%s source = %s, want %s; reasons: %v", source.Kind, got.Kind, want, got.Reasons)
-			}
-		}
-		withoutPreview := service.Judge(service.VerdictInput{Identity: identity, Audio: service.AudioEvidence{Length: 297}, Source: art, CandidateTitle: "Live at City Hall"}, productionCuts)
-		if withoutPreview.Kind != service.JudgedUnknown || withoutPreview.Grade != domain.GradeC {
-			t.Errorf("no preview = %s/%s, want unknown/C", withoutPreview.Kind, withoutPreview.Grade)
-		}
-	})
+	}
+	withoutPreview := service.Judge(service.VerdictInput{Identity: identity, Audio: service.AudioEvidence{Length: 297}, Source: goldenArtTrack, CandidateTitle: "Live at City Hall"}, productionCuts)
+	if withoutPreview.Kind != service.JudgedUnknown || withoutPreview.Grade != domain.GradeC {
+		t.Errorf("no preview = %s/%s, want unknown/C", withoutPreview.Kind, withoutPreview.Grade)
+	}
+}
 
-	t.Run("Pavarotti: acoustid names another performance and the preview is absent", func(t *testing.T) {
-		identity := service.IdentityEvidence{Version: "v1", ISRC: "ITB000000001", MBID: "mb-studio", Title: "Nessun Dorma", Artist: "Luciano Pavarotti", CatalogLengths: map[string]float64{"deezer": 195}}
-		audio := service.AudioEvidence{AcoustID: []domain.AcoustIDResult{linked("mb-live", "Nessun Dorma (Live)", 195, "Luciano Pavarotti")}, Preview: preview(0.45), Length: 195}
-		got := service.Judge(service.VerdictInput{Identity: identity, Audio: audio, Source: fan, CandidateTitle: "Nessun Dorma"}, productionCuts)
-		if got.Kind != service.JudgedContradicted || got.Grade != domain.GradeF {
-			t.Errorf("verdict = %s/%s, want contradicted/F; reasons: %v", got.Kind, got.Grade, got.Reasons)
-		}
-	})
+func goldenPavarotti(t *testing.T) {
+	identity := service.IdentityEvidence{Version: "v1", ISRC: "ITB000000001", MBID: "mb-studio", Title: "Nessun Dorma", Artist: "Luciano Pavarotti", CatalogLengths: map[string]float64{"deezer": 195}}
+	audio := service.AudioEvidence{AcoustID: []domain.AcoustIDResult{linked("mb-live", "Nessun Dorma (Live)", 195, "Luciano Pavarotti")}, Preview: preview(0.45), Length: 195}
+	got := service.Judge(service.VerdictInput{Identity: identity, Audio: audio, Source: goldenFanUpload, CandidateTitle: "Nessun Dorma"}, productionCuts)
+	if got.Kind != service.JudgedContradicted || got.Grade != domain.GradeF {
+		t.Errorf("verdict = %s/%s, want contradicted/F; reasons: %v", got.Kind, got.Grade, got.Reasons)
+	}
+}
 
-	t.Run("Travis Scott outside: another song with the same title, AcoustID and length alone", func(t *testing.T) {
-		identity := service.IdentityEvidence{Version: "v1", ISRC: "USSM10000001", MBID: "mb-ts", Title: "outside", Artist: "Travis Scott", CatalogLengths: map[string]float64{"deezer": 241}}
-		audio := service.AudioEvidence{AcoustID: []domain.AcoustIDResult{linked("mb-other", "Outside", 215, "Another Artist")}, Length: 215}
-		got := service.Judge(service.VerdictInput{Identity: identity, Audio: audio, Source: fan, CandidateTitle: "outside"}, productionCuts)
-		if got.Kind != service.JudgedContradicted {
-			t.Errorf("verdict = %s, want contradicted; reasons: %v", got.Kind, got.Reasons)
-		}
-	})
+func goldenTravisScottOutside(t *testing.T) {
+	identity := service.IdentityEvidence{Version: "v1", ISRC: "USSM10000001", MBID: "mb-ts", Title: "outside", Artist: "Travis Scott", CatalogLengths: map[string]float64{"deezer": 241}}
+	audio := service.AudioEvidence{AcoustID: []domain.AcoustIDResult{linked("mb-other", "Outside", 215, "Another Artist")}, Length: 215}
+	got := service.Judge(service.VerdictInput{Identity: identity, Audio: audio, Source: goldenFanUpload, CandidateTitle: "outside"}, productionCuts)
+	if got.Kind != service.JudgedContradicted {
+		t.Errorf("verdict = %s, want contradicted; reasons: %v", got.Kind, got.Reasons)
+	}
+}
 
-	t.Run("unreleased track: no catalog identity is never contradicted, whatever the audio says", func(t *testing.T) {
-		unreleased := service.IdentityEvidence{Version: "v1", Title: "Leaked Song", Artist: "Artist"}
-		other := []domain.AcoustIDResult{linked("mb-other", "Another Song", 200, "Someone")}
-		answers := map[string]service.AudioEvidence{
-			"an acoustid answer and a differing tag": {AcoustID: other, Length: 200},
-			"a preview that is absent":               {Preview: preview(0.45), Length: 200},
-			"both together":                          {AcoustID: other, Preview: preview(0.45), Length: 200},
-			"nothing":                                {},
+func goldenUnreleasedTrack(t *testing.T) {
+	unreleased := service.IdentityEvidence{Version: "v1", Title: "Leaked Song", Artist: "Artist"}
+	other := []domain.AcoustIDResult{linked("mb-other", "Another Song", 200, "Someone")}
+	answers := map[string]service.AudioEvidence{
+		"an acoustid answer and a differing tag": {AcoustID: other, Length: 200},
+		"a preview that is absent":               {Preview: preview(0.45), Length: 200},
+		"both together":                          {AcoustID: other, Preview: preview(0.45), Length: 200},
+		"nothing":                                {},
+	}
+	for name, audio := range answers {
+		got := service.Judge(service.VerdictInput{Identity: unreleased, Audio: audio, Source: goldenFanUpload, CandidateTitle: "Leaked Song (Live)"}, productionCuts)
+		if got.Kind != service.JudgedUnknown || got.Grade != domain.BestAvailable || len(got.Reasons) == 0 || got.JudgedAgainst != "v1" {
+			t.Errorf("%s = %s/%s %v, want unknown/best_available with a reason", name, got.Kind, got.Grade, got.Reasons)
 		}
-		for name, audio := range answers {
-			got := service.Judge(service.VerdictInput{Identity: unreleased, Audio: audio, Source: fan, CandidateTitle: "Leaked Song (Live)"}, productionCuts)
-			if got.Kind != service.JudgedUnknown || got.Grade != domain.BestAvailable || len(got.Reasons) == 0 || got.JudgedAgainst != "v1" {
-				t.Errorf("%s = %s/%s %v, want unknown/best_available with a reason", name, got.Kind, got.Grade, got.Reasons)
-			}
-		}
-	})
+	}
 }
 
 func TestJudge_CallerFacts(t *testing.T) {

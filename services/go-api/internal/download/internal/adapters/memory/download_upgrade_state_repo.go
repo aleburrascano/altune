@@ -59,12 +59,13 @@ func (s *UpgradeState) Seed(trackID ids.TrackId, snapshot domain.UpgradeStateSna
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	row := &upgradeRow{rejected: slices.Clone(snapshot.RejectedSourceKeys)}
-	if len(snapshot.Evidence) > 0 {
-		if err := json.Unmarshal(snapshot.Evidence, &row.evidence); err != nil {
-			panic(fmt.Sprintf("memory.UpgradeState.Seed: evidence %s is not a JSON object: %v", snapshot.Evidence, err))
-		}
-	}
 	s.rows[trackID] = row
+	if len(snapshot.Evidence) == 0 {
+		return
+	}
+	if err := json.Unmarshal(snapshot.Evidence, &row.evidence); err != nil {
+		panic(fmt.Sprintf("memory.UpgradeState.Seed: evidence %s is not a JSON object: %v", snapshot.Evidence, err))
+	}
 }
 
 func (s *UpgradeState) PickCandidates(picks []domain.UpgradeCandidate, err error) {
@@ -125,10 +126,12 @@ func (r *upgradeRow) set(key string, value any) {
 
 func (r *upgradeRow) count(key string) int {
 	var n int
-	if raw, ok := r.evidence[key]; ok {
-		if err := json.Unmarshal(raw, &n); err != nil {
-			panic(fmt.Sprintf("memory.UpgradeState: unmarshal %s: %v", key, err))
-		}
+	raw, ok := r.evidence[key]
+	if !ok {
+		return n
+	}
+	if err := json.Unmarshal(raw, &n); err != nil {
+		panic(fmt.Sprintf("memory.UpgradeState: unmarshal %s: %v", key, err))
 	}
 	return n
 }
@@ -221,13 +224,14 @@ func (s *UpgradeState) State(_ context.Context, trackID ids.TrackId) (domain.Upg
 		return domain.UpgradeStateSnapshot{}, nil
 	}
 	snapshot := domain.UpgradeStateSnapshot{RejectedSourceKeys: slices.Clone(r.rejected)}
-	if r.evidence != nil {
-		raw, err := json.Marshal(maps.Clone(r.evidence))
-		if err != nil {
-			return domain.UpgradeStateSnapshot{}, fmt.Errorf("marshal upgrade evidence: %w", err)
-		}
-		snapshot.Evidence = raw
+	if r.evidence == nil {
+		return snapshot, nil
 	}
+	raw, err := json.Marshal(maps.Clone(r.evidence))
+	if err != nil {
+		return domain.UpgradeStateSnapshot{}, fmt.Errorf("marshal upgrade evidence: %w", err)
+	}
+	snapshot.Evidence = raw
 	return snapshot, nil
 }
 

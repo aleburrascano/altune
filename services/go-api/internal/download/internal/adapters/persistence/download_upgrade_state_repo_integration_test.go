@@ -43,16 +43,17 @@ func insertUpgradableTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool
 	if err != nil {
 		t.Fatalf("insert ready track: %v", err)
 	}
-	if state != nil {
-		if _, err := pool.Exec(ctx,
-			`INSERT INTO download_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)
-			 ON CONFLICT (track_id) DO UPDATE SET evidence = EXCLUDED.evidence`, id.UUID(), state); err != nil {
-			t.Fatalf("insert upgrade state: %v", err)
-		}
-	}
 	t.Cleanup(func() {
 		_, _ = pool.Exec(timingtest.CleanupContextOf(ctx, t), `DELETE FROM tracks WHERE id = $1`, id.UUID())
 	})
+	if state == nil {
+		return id
+	}
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO download_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)
+		 ON CONFLICT (track_id) DO UPDATE SET evidence = EXCLUDED.evidence`, id.UUID(), state); err != nil {
+		t.Fatalf("insert upgrade state: %v", err)
+	}
 	return id
 }
 
@@ -64,11 +65,11 @@ func splitEvidence(t *testing.T, raw string) (track, state string) {
 	}
 	trackKeys, stateKeys := map[string]json.RawMessage{}, map[string]json.RawMessage{}
 	for key, value := range all {
+		owner := trackKeys
 		if slices.Contains(domain.UpgradeEvidenceKeys, key) {
-			stateKeys[key] = value
-		} else {
-			trackKeys[key] = value
+			owner = stateKeys
 		}
+		owner[key] = value
 	}
 	trackJSON, err := json.Marshal(trackKeys)
 	if err != nil {
@@ -556,34 +557,39 @@ func TestPostgresUpgradeStore_BookkeepingWritesRacingATrackDeleteNeverDeadlock(t
 	for _, op := range ops {
 		t.Run(op.name, func(t *testing.T) {
 			for i := 0; i < 30; i++ {
-				id := insertUpgradableTrack(ctx, t, pool, readyTrackSpec{evidence: evidenceOf("C"), sourceURL: sourceURL("race")})
-				if _, err := store.NoteInPlaceFailure(ctx, id); err != nil {
-					t.Fatalf("seed the state row: %v", err)
-				}
-
-				wg := timingtest.NewGroup(t)
-				var opErr, deleteErr error
-				start := make(chan struct{})
-				wg.Go(ctx, func() { <-start; opErr = op.run(id) })
-				wg.Go(ctx, func() {
-					<-start
-					_, deleteErr = pool.Exec(ctx, `DELETE FROM tracks WHERE id = $1`, id.UUID())
-				})
-
-				close(start)
-				wg.Wait()
-
-				for _, err := range []error{opErr, deleteErr} {
-					var pgErr *pgconn.PgError
-					if errors.As(err, &pgErr) && pgErr.Code == "40P01" {
-						t.Fatalf("round %d: %s raced a track delete into a deadlock: %v", i, op.name, err)
-					}
-				}
-				if deleteErr != nil {
-					t.Fatalf("round %d: delete = %v", i, deleteErr)
-				}
+				raceOpAgainstTrackDelete(ctx, t, pool, store, op.run, fmt.Sprintf("round %d: %s", i, op.name))
 			}
 		})
+	}
+}
+
+func raceOpAgainstTrackDelete(ctx context.Context, t *testing.T, pool *pgxpool.Pool, store *persistence.PostgresUpgradeStore, run func(id sharedids.TrackId) error, label string) {
+	t.Helper()
+	id := insertUpgradableTrack(ctx, t, pool, readyTrackSpec{evidence: evidenceOf("C"), sourceURL: sourceURL("race")})
+	if _, err := store.NoteInPlaceFailure(ctx, id); err != nil {
+		t.Fatalf("seed the state row: %v", err)
+	}
+
+	wg := timingtest.NewGroup(t)
+	var opErr, deleteErr error
+	start := make(chan struct{})
+	wg.Go(ctx, func() { <-start; opErr = run(id) })
+	wg.Go(ctx, func() {
+		<-start
+		_, deleteErr = pool.Exec(ctx, `DELETE FROM tracks WHERE id = $1`, id.UUID())
+	})
+
+	close(start)
+	wg.Wait()
+
+	for _, err := range []error{opErr, deleteErr} {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "40P01" {
+			t.Fatalf("%s raced a track delete into a deadlock: %v", label, err)
+		}
+	}
+	if deleteErr != nil {
+		t.Fatalf("%s: delete = %v", label, deleteErr)
 	}
 }
 
@@ -629,31 +635,11 @@ func insertRow(t *testing.T, pool *pgxpool.Pool, row domain.UpgradeRow) sharedid
 	if row.SourceURL != "" {
 		url = row.SourceURL
 	}
-	trackEvidence := map[string]any{}
-	if row.Grade != "" {
-		trackEvidence["grade"] = string(row.Grade)
-	}
-	if row.SourceFormatID != "" {
-		trackEvidence["source_format_id"] = row.SourceFormatID
-	}
-	if row.SourceKbps != 0 {
-		trackEvidence["source_kbps"] = row.SourceKbps
-	}
-	stateEvidence := map[string]any{}
-	if row.InPlaceGeneration != 0 {
-		stateEvidence["in_place_generation"] = row.InPlaceGeneration
-	}
-	if row.BestAvailableGeneration != 0 {
-		stateEvidence["best_available_generation"] = row.BestAvailableGeneration
-	}
-	if row.UpgradeTriedAt != nil {
-		stateEvidence["upgrade_tried_at"] = row.UpgradeTriedAt.UTC().Format(time.RFC3339)
-	}
-	trackJSON, err := json.Marshal(trackEvidence)
+	trackJSON, err := json.Marshal(trackEvidenceOf(row))
 	if err != nil {
 		t.Fatalf("encode track evidence: %v", err)
 	}
-	stateJSON, err := json.Marshal(stateEvidence)
+	stateJSON, err := json.Marshal(stateEvidenceOf(row))
 	if err != nil {
 		t.Fatalf("encode state evidence: %v", err)
 	}
@@ -668,14 +654,43 @@ func insertRow(t *testing.T, pool *pgxpool.Pool, row domain.UpgradeRow) sharedid
 		`INSERT INTO download_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)`, id.UUID(), string(stateJSON)); err != nil {
 		t.Fatalf("insert upgrade state: %v", err)
 	}
-	if row.JobQueued {
-		if _, err := pool.Exec(ctx,
-			`INSERT INTO download_jobs (track_id, job_kind, available_at) VALUES ($1, 'acquire', now())
-			 ON CONFLICT (track_id) DO UPDATE SET available_at = now()`, id.UUID()); err != nil {
-			t.Fatalf("insert queued job: %v", err)
-		}
+	if !row.JobQueued {
+		return id
+	}
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO download_jobs (track_id, job_kind, available_at) VALUES ($1, 'acquire', now())
+		 ON CONFLICT (track_id) DO UPDATE SET available_at = now()`, id.UUID()); err != nil {
+		t.Fatalf("insert queued job: %v", err)
 	}
 	return id
+}
+
+func trackEvidenceOf(row domain.UpgradeRow) map[string]any {
+	evidence := map[string]any{}
+	if row.Grade != "" {
+		evidence["grade"] = string(row.Grade)
+	}
+	if row.SourceFormatID != "" {
+		evidence["source_format_id"] = row.SourceFormatID
+	}
+	if row.SourceKbps != 0 {
+		evidence["source_kbps"] = row.SourceKbps
+	}
+	return evidence
+}
+
+func stateEvidenceOf(row domain.UpgradeRow) map[string]any {
+	evidence := map[string]any{}
+	if row.InPlaceGeneration != 0 {
+		evidence["in_place_generation"] = row.InPlaceGeneration
+	}
+	if row.BestAvailableGeneration != 0 {
+		evidence["best_available_generation"] = row.BestAvailableGeneration
+	}
+	if row.UpgradeTriedAt != nil {
+		evidence["upgrade_tried_at"] = row.UpgradeTriedAt.UTC().Format(time.RFC3339)
+	}
+	return evidence
 }
 
 func eligibleBaseline() domain.UpgradeRow {

@@ -106,9 +106,11 @@ func TestPostgresCooldownStore_AdmitsAfterWindowAndReleasesOnlyItsOwn(t *testing
 	if err := store.Release(ctx, track.ID, domain.CooldownRetry, old); err != nil {
 		t.Fatalf("Release stale: %v", err)
 	}
-	if _, ok, wait, _ := store.Reserve(ctx, track.ID, domain.CooldownRetry, time.Minute); ok {
+	_, admitted, wait, _ := store.Reserve(ctx, track.ID, domain.CooldownRetry, time.Minute)
+	switch {
+	case admitted:
 		t.Error("releasing an older reservation removed the newer one")
-	} else if wait <= 0 || wait > time.Minute {
+	case wait <= 0 || wait > time.Minute:
 		t.Errorf("refused Reserve wait = %v, want 0 < wait <= %v", wait, time.Minute)
 	}
 	if err := store.Release(ctx, track.ID, domain.CooldownRetry, newer); err != nil {

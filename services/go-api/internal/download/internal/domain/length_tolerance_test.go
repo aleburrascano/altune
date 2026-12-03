@@ -3,6 +3,7 @@ package domain_test
 import (
 	"altune/go-api/internal/download/internal/domain"
 	"math"
+	"slices"
 	"testing"
 )
 
@@ -41,16 +42,19 @@ func TestLengthTolerance_NamedProfilesKeepTodaysWindows(t *testing.T) {
 			if got := tt.profile.Allowance(tt.expected); math.Abs(got-tt.wantAllowance) > 1e-9 {
 				t.Errorf("Allowance(%v) = %v, want %v", tt.expected, got, tt.wantAllowance)
 			}
-			for _, a := range tt.agrees {
-				if !tt.profile.Agrees(tt.expected, a) {
-					t.Errorf("Agrees(%v, %v) = false, want true", tt.expected, a)
-				}
-			}
-			for _, a := range tt.disagrees {
-				if tt.profile.Agrees(tt.expected, a) {
-					t.Errorf("Agrees(%v, %v) = true, want false", tt.expected, a)
-				}
+			if got := agreeing(tt.profile, tt.expected, slices.Concat(tt.agrees, tt.disagrees)); !slices.Equal(got, tt.agrees) {
+				t.Errorf("Agrees(%v, _) held for %v, want exactly %v", tt.expected, got, tt.agrees)
 			}
 		})
 	}
+}
+
+func agreeing(profile domain.LengthMargin, expected float64, actuals []float64) []float64 {
+	var agreed []float64
+	for _, a := range actuals {
+		if profile.Agrees(expected, a) {
+			agreed = append(agreed, a)
+		}
+	}
+	return agreed
 }

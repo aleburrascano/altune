@@ -210,13 +210,36 @@ func contractTheStatusRulesAnswerTheSameTableForEveryStatusAndEvent(t *testing.T
 	}
 }
 
+type ledgerWrite struct {
+	name  string
+	event domain.TrackEvent
+	do    func(track domain.TrackSnapshot) error
+}
+
+func checkWriteFollowsTheRules(t *testing.T, l LedgerUnderTest, write ledgerWrite, from domain.TrackStatus) {
+	track := added(t, l, from)
+	snapshot := ownersView(t, l, track)
+
+	err := write.do(snapshot)
+
+	next, legal := l.Next(from, write.event)
+	switch {
+	case legal != nil:
+		if !errors.Is(err, domain.ErrIllegalTransition) {
+			t.Errorf("%s from %s: err = %v, want an illegal transition", write.name, from, err)
+		}
+	case err != nil:
+		t.Errorf("%s from %s: err = %v, want it applied", write.name, from, err)
+	default:
+		if got := ownersView(t, l, track); got.Status != next {
+			t.Errorf("%s from %s: status = %s, want %s", write.name, from, got.Status, next)
+		}
+	}
+}
+
 func contractEveryWriteIsLegalExactlyWhenTheRulesAllowTheEvent(t *testing.T, l LedgerUnderTest) {
 	ctx := context.Background()
-	writes := []struct {
-		name  string
-		event domain.TrackEvent
-		do    func(track domain.TrackSnapshot) error
-	}{
+	writes := []ledgerWrite{
 		{"fail", domain.EventFailPending, func(track domain.TrackSnapshot) error {
 			return l.Fail(ctx, track.ID, track.UserId, 0, "no_match_found")
 		}},
@@ -230,25 +253,7 @@ func contractEveryWriteIsLegalExactlyWhenTheRulesAllowTheEvent(t *testing.T, l L
 	}
 	for _, write := range writes {
 		for _, from := range domain.TrackStatuses() {
-			track := added(t, l, from)
-			snapshot := ownersView(t, l, track)
-
-			err := write.do(snapshot)
-
-			next, legal := l.Next(from, write.event)
-			if legal != nil {
-				if !errors.Is(err, domain.ErrIllegalTransition) {
-					t.Errorf("%s from %s: err = %v, want an illegal transition", write.name, from, err)
-				}
-				continue
-			}
-			if err != nil {
-				t.Errorf("%s from %s: err = %v, want it applied", write.name, from, err)
-				continue
-			}
-			if got := ownersView(t, l, track); got.Status != next {
-				t.Errorf("%s from %s: status = %s, want %s", write.name, from, got.Status, next)
-			}
+			checkWriteFollowsTheRules(t, l, write, from)
 		}
 	}
 }

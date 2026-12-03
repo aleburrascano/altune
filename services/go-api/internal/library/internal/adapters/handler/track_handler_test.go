@@ -92,20 +92,33 @@ func TestHandleListTracks(t *testing.T) {
 
 			var body handler.ListTracksResponse
 			decodeJSON(t, rec, &body)
-			if len(body.Items) != tt.wantItemsLen {
-				t.Errorf("len(Items) = %d, want %d", len(body.Items), tt.wantItemsLen)
-			}
-			if body.Total != tt.wantTotal {
-				t.Errorf("Total = %d, want %d", body.Total, tt.wantTotal)
-			}
-			if body.HasMore != tt.wantHasMore {
-				t.Errorf("HasMore = %v, want %v", body.HasMore, tt.wantHasMore)
-			}
-			if body.Limit != tt.wantLimit {
-				t.Errorf("Limit = %d, want %d", body.Limit, tt.wantLimit)
+			got := trackPageShape{Items: len(body.Items), Total: body.Total, HasMore: body.HasMore, Limit: body.Limit}
+			if want := (trackPageShape{Items: tt.wantItemsLen, Total: tt.wantTotal, HasMore: tt.wantHasMore, Limit: tt.wantLimit}); got != want {
+				t.Errorf("page = %+v, want %+v", got, want)
 			}
 		})
 	}
+}
+
+type trackResponseShape struct {
+	Title     string
+	HasID     bool
+	HasStatus bool
+}
+
+func rawOrJSONBody(t *testing.T, body any) io.Reader {
+	t.Helper()
+	if raw, ok := body.(string); ok {
+		return strings.NewReader(raw)
+	}
+	return jsonBody(t, body)
+}
+
+type trackPageShape struct {
+	Items   int
+	Total   int
+	HasMore bool
+	Limit   int
 }
 
 func TestHandleCreateTrack(t *testing.T) {
@@ -166,29 +179,17 @@ func TestHandleCreateTrack(t *testing.T) {
 			}
 			router := trackRoutesWith(repo, trackDeps{scheduler: &memory.Scheduler{}})
 
-			var rec *httptest.ResponseRecorder
-			switch b := tt.body.(type) {
-			case string:
-				rec2 := request(t, router, http.MethodPost, "/tracks", strings.NewReader(b))
-				rec = rec2
-			default:
-				rec = request(t, router, http.MethodPost, "/tracks", jsonBody(t, b))
-			}
+			rec := request(t, router, http.MethodPost, "/tracks", rawOrJSONBody(t, tt.body))
 
 			assertStatus(t, rec, tt.wantStatus)
-
-			if tt.wantStatus == http.StatusCreated || tt.wantStatus == http.StatusOK {
-				var resp handler.TrackResponse
-				decodeJSON(t, rec, &resp)
-				if resp.Title != tt.wantField {
-					t.Errorf("Title = %q, want %q", resp.Title, tt.wantField)
-				}
-				if resp.ID == uuid.Nil {
-					t.Error("expected non-nil track ID in response")
-				}
-				if resp.DownloadStatus == "" {
-					t.Error("expected non-empty acquisition_status in response")
-				}
+			if tt.wantStatus != http.StatusCreated && tt.wantStatus != http.StatusOK {
+				return
+			}
+			var resp handler.TrackResponse
+			decodeJSON(t, rec, &resp)
+			got := trackResponseShape{Title: resp.Title, HasID: resp.ID != uuid.Nil, HasStatus: resp.DownloadStatus != ""}
+			if want := (trackResponseShape{Title: tt.wantField, HasID: true, HasStatus: true}); got != want {
+				t.Errorf("track response = %+v, want %+v (a real ID and a non-empty acquisition_status)", got, want)
 			}
 		})
 	}
@@ -784,26 +785,36 @@ func TestCatalogRoutes_OnlyATransientRepositoryErrorAnswersTemporarilyUnavailabl
 		router := failingRepoRoutes(failure.err)
 		for _, route := range routes {
 			t.Run(route.name+"/"+failure.name, func(t *testing.T) {
-				var body io.Reader
-				if route.body != nil {
-					body = jsonBody(t, route.body)
-				}
 				logs := memory.CaptureAuditLogs(t)
 
-				rec := request(t, router, route.method, route.path, body)
+				rec := request(t, router, route.method, route.path, optionalJSONBody(t, route.body))
 
 				assertStatus(t, rec, failure.status)
 				assertErrorCode(t, rec, failure.code)
-				if failure.transient {
-					entry := logs.Find(t, "catalog.db_transient")
-					if op := entry.Attrs["op"]; op != route.op {
-						t.Errorf("catalog.db_transient op = %q, want %q", op, route.op)
-					}
-					if cause := entry.Attrs["error"]; !strings.Contains(cause, failure.err.Error()) {
-						t.Errorf("catalog.db_transient error = %q, want the repository error %q", cause, failure.err)
-					}
+				if !failure.transient {
+					return
 				}
+				requireTransientLogged(t, logs, route.op, failure.err)
 			})
 		}
+	}
+}
+
+func optionalJSONBody(t *testing.T, body any) io.Reader {
+	t.Helper()
+	if body == nil {
+		return nil
+	}
+	return jsonBody(t, body)
+}
+
+func requireTransientLogged(t *testing.T, logs *memory.AuditCapture, op string, repoErr error) {
+	t.Helper()
+	entry := logs.Find(t, "catalog.db_transient")
+	if got := entry.Attrs["op"]; got != op {
+		t.Errorf("catalog.db_transient op = %q, want %q", got, op)
+	}
+	if cause := entry.Attrs["error"]; !strings.Contains(cause, repoErr.Error()) {
+		t.Errorf("catalog.db_transient error = %q, want the repository error %q", cause, repoErr)
 	}
 }

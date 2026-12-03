@@ -100,13 +100,12 @@ func TestChoose_RealLibraryCases(t *testing.T) {
 	for name, tc := range realLibraryCases() {
 		t.Run(name, func(t *testing.T) {
 			got, decision, ok := service.ChooseTitle(tc.target, tc.results)
-			if tc.wantURL == "" {
-				if ok {
-					t.Fatalf("chose %s (%s), want no match", got.URL, decision.Reason)
-				}
+			switch {
+			case tc.wantURL == "" && ok:
+				t.Fatalf("chose %s (%s), want no match", got.URL, decision.Reason)
+			case tc.wantURL == "":
 				return
-			}
-			if !ok || got.URL != tc.wantURL {
+			case !ok || got.URL != tc.wantURL:
 				t.Fatalf("chose %q ok=%v, want %q", got.URL, ok, tc.wantURL)
 			}
 		})

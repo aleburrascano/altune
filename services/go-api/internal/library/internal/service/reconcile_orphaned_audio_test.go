@@ -145,6 +145,15 @@ func TestDeleteTrack_OrphanedAudioIsRetriedUntilCleanedUp(t *testing.T) {
 	}
 }
 
+func requirePresence[V any](t *testing.T, what string, want map[string]bool, have map[string]V) {
+	t.Helper()
+	for ref, wantPresent := range want {
+		if _, ok := have[ref]; ok != wantPresent {
+			t.Errorf("%s %q present = %v, want %v", what, ref, ok, wantPresent)
+		}
+	}
+}
+
 func TestReconcileOrphanedAudio_NeverDeletesReferencedAudio(t *testing.T) {
 	replaceRef := "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/artist/album/title.replace-0f8e7d6c-1234-4abc-9def-001122334455.mp3"
 
@@ -219,16 +228,8 @@ func TestReconcileOrphanedAudio_NeverDeletesReferencedAudio(t *testing.T) {
 				t.Errorf("sweep = %+v, want %+v", got, tt.want)
 			}
 			f.assertReferencedAudioIntact(t)
-			for ref, want := range tt.present {
-				if _, ok := f.store.Files[ref]; ok != want {
-					t.Errorf("object %q present = %v, want %v", ref, ok, want)
-				}
-			}
-			for ref, want := range tt.queued {
-				if _, ok := f.queue.Orphans[ref]; ok != want {
-					t.Errorf("orphan %q queued = %v, want %v", ref, ok, want)
-				}
-			}
+			requirePresence(t, "object", tt.present, f.store.Files)
+			requirePresence(t, "orphan", tt.queued, f.queue.Orphans)
 		})
 	}
 }

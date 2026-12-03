@@ -10,6 +10,7 @@ import (
 	sharedids "altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/music"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -94,30 +95,45 @@ func TestHandleCreatePlaylist(t *testing.T) {
 			trRepo := memory.NewTrackRepo()
 			router := playlistRoutes(plRepo, trRepo)
 
-			var rec *httptest.ResponseRecorder
-			if tt.body == nil {
-				rec = request(t, router, http.MethodPost, "/playlists", strings.NewReader("{invalid"))
-			} else {
-				rec = request(t, router, http.MethodPost, "/playlists", jsonBody(t, tt.body))
-			}
+			rec := request(t, router, http.MethodPost, "/playlists", bodyOrInvalidJSON(t, tt.body))
 
 			assertStatus(t, rec, tt.wantStatus)
-
-			if tt.wantStatus == http.StatusCreated {
-				var resp handler.PlaylistResponse
-				decodeJSON(t, rec, &resp)
-				if resp.Name != tt.wantName {
-					t.Errorf("Name = %q, want %q", resp.Name, tt.wantName)
-				}
-				if resp.ID == uuid.Nil {
-					t.Error("expected non-nil playlist ID")
-				}
-				if resp.TrackCount != 0 {
-					t.Errorf("TrackCount = %d, want 0 for new playlist", resp.TrackCount)
-				}
+			if tt.wantStatus != http.StatusCreated {
+				return
 			}
+			requireCreatedPlaylistResponse(t, rec, tt.wantName)
 		})
 	}
+}
+
+func bodyOrInvalidJSON(t *testing.T, body any) io.Reader {
+	t.Helper()
+	if body == nil {
+		return strings.NewReader("{invalid")
+	}
+	return jsonBody(t, body)
+}
+
+func requireCreatedPlaylistResponse(t *testing.T, rec *httptest.ResponseRecorder, wantName string) {
+	t.Helper()
+	var resp handler.PlaylistResponse
+	decodeJSON(t, rec, &resp)
+	got := playlistShape{Name: resp.Name, HasID: resp.ID != uuid.Nil, TrackCount: resp.TrackCount}
+	if want := (playlistShape{Name: wantName, HasID: true}); got != want {
+		t.Errorf("created playlist = %+v, want %+v", got, want)
+	}
+}
+
+type playlistDetailShape struct {
+	Name       string
+	Tracks     int
+	TrackCount int
+}
+
+type playlistShape struct {
+	Name       string
+	HasID      bool
+	TrackCount int
 }
 
 func TestHandleListPlaylists(t *testing.T) {
@@ -318,19 +334,14 @@ func TestHandleGetPlaylist(t *testing.T) {
 			rec := request(t, router, http.MethodGet, "/playlists/"+playlistId, nil)
 
 			assertStatus(t, rec, tt.wantStatus)
-
-			if tt.wantStatus == http.StatusOK {
-				var resp handler.PlaylistDetailResponse
-				decodeJSON(t, rec, &resp)
-				if resp.Name != "Rock" {
-					t.Errorf("Name = %q, want %q", resp.Name, "Rock")
-				}
-				if len(resp.Tracks) != 1 {
-					t.Errorf("len(Tracks) = %d, want 1", len(resp.Tracks))
-				}
-				if resp.TrackCount != 1 {
-					t.Errorf("TrackCount = %d, want 1", resp.TrackCount)
-				}
+			if tt.wantStatus != http.StatusOK {
+				return
+			}
+			var resp handler.PlaylistDetailResponse
+			decodeJSON(t, rec, &resp)
+			got := playlistDetailShape{Name: resp.Name, Tracks: len(resp.Tracks), TrackCount: resp.TrackCount}
+			if want := (playlistDetailShape{Name: "Rock", Tracks: 1, TrackCount: 1}); got != want {
+				t.Errorf("playlist detail = %+v, want %+v", got, want)
 			}
 		})
 	}
@@ -443,13 +454,13 @@ func TestHandleRenamePlaylist(t *testing.T) {
 			rec := request(t, router, http.MethodPatch, "/playlists/"+playlistId, jsonBody(t, tt.body))
 
 			assertStatus(t, rec, tt.wantStatus)
-
-			if tt.wantStatus == http.StatusOK {
-				var resp handler.PlaylistResponse
-				decodeJSON(t, rec, &resp)
-				if resp.Name != "New Name" {
-					t.Errorf("Name = %q, want %q", resp.Name, "New Name")
-				}
+			if tt.wantStatus != http.StatusOK {
+				return
+			}
+			var resp handler.PlaylistResponse
+			decodeJSON(t, rec, &resp)
+			if resp.Name != "New Name" {
+				t.Errorf("Name = %q, want %q", resp.Name, "New Name")
 			}
 		})
 	}

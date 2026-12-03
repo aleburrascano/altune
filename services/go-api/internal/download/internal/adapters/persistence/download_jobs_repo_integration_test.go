@@ -164,9 +164,10 @@ func TestPostgresJobQueue_ConcurrentClaimersNeverDoubleClaim(t *testing.T) {
 			}
 			mu.Lock()
 			seen, known := tracks[job.TrackID]
-			if !known {
+			switch {
+			case !known:
 				t.Errorf("Claim returned unexpected track %s", job.TrackID)
-			} else if seen {
+			case seen:
 				t.Errorf("track %s claimed twice", job.TrackID)
 			}
 			tracks[job.TrackID] = true
@@ -861,28 +862,36 @@ func TestPostgresJobQueue_FencedUpdatesWrapErrorsWithTheirOperation(t *testing.T
 	}
 	for _, tc := range cases {
 		t.Run(tc.op, func(t *testing.T) {
-			err := tc.run(t.Context())
-			if !errors.Is(err, domain.ErrLeaseLost) {
-				t.Fatalf("zero rows = %v, want ErrLeaseLost", err)
-			}
-			want := tc.op + " acquisition job for track " + missing.String() + ": " + domain.ErrLeaseLost.Error()
-			if err.Error() != want {
-				t.Errorf("zero-rows error = %q, want %q", err.Error(), want)
-			}
+			requireZeroRowsWrapsLeaseLost(t, tc.op, missing, tc.run(t.Context()))
 
 			cancelled, cancel := context.WithCancel(t.Context())
 			cancel()
-			err = tc.run(cancelled)
-			if err == nil || errors.Is(err, domain.ErrLeaseLost) {
-				t.Fatalf("cancelled context = %v, want a database error", err)
-			}
-			if prefix := tc.op + " acquisition job: "; !strings.HasPrefix(err.Error(), prefix) {
-				t.Errorf("database error = %q, want prefix %q", err.Error(), prefix)
-			}
-			if !errors.Is(err, context.Canceled) {
-				t.Errorf("database error = %v, want it to wrap context.Canceled", err)
-			}
+			requireCancelledWrapsDatabaseError(t, tc.op, tc.run(cancelled))
 		})
+	}
+}
+
+func requireZeroRowsWrapsLeaseLost(t *testing.T, op string, missing ids.TrackId, err error) {
+	t.Helper()
+	if !errors.Is(err, domain.ErrLeaseLost) {
+		t.Fatalf("zero rows = %v, want ErrLeaseLost", err)
+	}
+	want := op + " acquisition job for track " + missing.String() + ": " + domain.ErrLeaseLost.Error()
+	if err.Error() != want {
+		t.Errorf("zero-rows error = %q, want %q", err.Error(), want)
+	}
+}
+
+func requireCancelledWrapsDatabaseError(t *testing.T, op string, err error) {
+	t.Helper()
+	if err == nil || errors.Is(err, domain.ErrLeaseLost) {
+		t.Fatalf("cancelled context = %v, want a database error", err)
+	}
+	if prefix := op + " acquisition job: "; !strings.HasPrefix(err.Error(), prefix) {
+		t.Errorf("database error = %q, want prefix %q", err.Error(), prefix)
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("database error = %v, want it to wrap context.Canceled", err)
 	}
 }
 
