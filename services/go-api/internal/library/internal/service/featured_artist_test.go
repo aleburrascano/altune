@@ -87,7 +87,6 @@ func TestBackfillFeaturedService(t *testing.T) {
 			t.Fatalf("result = %+v, want failed 1", res)
 		}
 	})
-
 }
 
 func TestBackfillFeaturedService_IsolatesPersistenceFailures(t *testing.T) {
@@ -123,7 +122,6 @@ func TestBackfillFeaturedService_IsolatesPersistenceFailures(t *testing.T) {
 			t.Errorf("t3 featured = %+v, want it persisted after t2's failure", t3.FeaturedArtists())
 		}
 	})
-
 }
 
 func TestBackfillFeaturedService_Bounds(t *testing.T) {
@@ -170,7 +168,6 @@ func TestBackfillFeaturedService_Bounds(t *testing.T) {
 			t.Fatalf("result = %+v, want scanned 1 (stopped before the second page)", res)
 		}
 	})
-
 }
 
 func TestBackfillFeaturedService_StopsOnCancellation(t *testing.T) {
@@ -217,7 +214,6 @@ func TestBackfillFeaturedService_StopsOnCancellation(t *testing.T) {
 			t.Fatalf("resolver calls = %d, want 2 (the track after the hung one was still resolved)", resolver.calls)
 		}
 	})
-
 }
 
 func TestBackfillFeaturedService_RunAdmission(t *testing.T) {

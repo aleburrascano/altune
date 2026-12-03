@@ -94,7 +94,6 @@ func TestAudioURLService_Resolve(t *testing.T) {
 			t.Errorf("version stayed %q across a re-acquisition — a client keyed on it would keep serving the old audio", after[0].Version)
 		}
 	})
-
 }
 
 func TestAudioURLService_Resolve_LegacyAndFailedLookups(t *testing.T) {
@@ -130,7 +129,6 @@ func TestAudioURLService_Resolve_LegacyAndFailedLookups(t *testing.T) {
 			t.Fatalf("resolved = %+v, want nil alongside the error", out)
 		}
 	})
-
 }
 
 func TestAudioURLService_Resolve_Signing(t *testing.T) {

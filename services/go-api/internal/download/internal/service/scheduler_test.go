@@ -1200,7 +1200,7 @@ func TestBackgroundScheduler_RuntimeKillSwitchTogglesAdmission(t *testing.T) {
 
 		user := ids.NewUserId(ids.Real())
 
-		runOneJobWhileEnabled(t, scheduler, acq, user)
+		runOneJobWhileEnabled(t, time.Sleep, scheduler, acq, user)
 		scheduler.Pause()
 		paused := requireAdmissionRefusedWhilePaused(t, scheduler, acq, user)
 		scheduler.Resume()
@@ -1208,7 +1208,7 @@ func TestBackgroundScheduler_RuntimeKillSwitchTogglesAdmission(t *testing.T) {
 	})
 }
 
-func runOneJobWhileEnabled(t *testing.T, scheduler *service.BackgroundAcquisitionScheduler, acq *startedAcquirer, user ids.UserId) {
+func runOneJobWhileEnabled(t *testing.T, sleep func(time.Duration), scheduler *service.BackgroundAcquisitionScheduler, acq *startedAcquirer, user ids.UserId) {
 	t.Helper()
 	if err := scheduler.Schedule(t.Context(), user, ids.NewTrackId(), ""); err != nil {
 		t.Fatalf("schedule while enabled = %v, want nil", err)
@@ -1218,7 +1218,7 @@ func runOneJobWhileEnabled(t *testing.T, scheduler *service.BackgroundAcquisitio
 		t.Fatal("Status().Paused = true before any Pause, want false")
 	}
 	close(acq.release)
-	awaitIdle(t, scheduler, time.Sleep)
+	awaitIdle(t, scheduler, sleep)
 }
 
 func requireAdmissionRefusedWhilePaused(t *testing.T, scheduler *service.BackgroundAcquisitionScheduler, acq *startedAcquirer, user ids.UserId) ids.TrackId {
@@ -1742,15 +1742,21 @@ func assertExactlyOneOutcome(t *testing.T, calls chan domain.AcquisitionOutcome)
 }
 
 func TestBackgroundScheduler_RecordsOutcome_OnJobCompletion(t *testing.T) {
-	t.Run("succeeded", func(t *testing.T) { synctest.Test(t, recordsTheSucceededOutcome) })
-	t.Run("failed", func(t *testing.T) { synctest.Test(t, recordsTheFailedOutcome) })
-	t.Run("panicked", func(t *testing.T) { synctest.Test(t, recordsThePanickedOutcome) })
+	t.Run("succeeded", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) { recordsTheSucceededOutcome(t, time.Sleep) })
+	})
+	t.Run("failed", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) { recordsTheFailedOutcome(t, time.Sleep) })
+	})
+	t.Run("panicked", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) { recordsThePanickedOutcome(t, time.Sleep) })
+	})
 	t.Run("queued job runs and records its own outcome once a worker frees up", func(t *testing.T) {
-		synctest.Test(t, recordsTheQueuedJobsOwnOutcome)
+		synctest.Test(t, func(t *testing.T) { recordsTheQueuedJobsOwnOutcome(t, time.Sleep) })
 	})
 }
 
-func recordsTheSucceededOutcome(t *testing.T) {
+func recordsTheSucceededOutcome(t *testing.T, sleep func(time.Duration)) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	svc := newTestAcquireService(memory.NewLedger(), fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
 	scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
@@ -1762,7 +1768,7 @@ func recordsTheSucceededOutcome(t *testing.T) {
 	}
 
 	outcome := assertExactlyOneOutcome(t, recorder.Calls())
-	awaitIdle(t, scheduler, time.Sleep)
+	awaitIdle(t, scheduler, sleep)
 	if outcome.TrackID != domain.TrackID(trackId.String()) {
 		t.Errorf("track id = %q, want %q", outcome.TrackID, trackId.String())
 	}
@@ -1774,7 +1780,7 @@ func recordsTheSucceededOutcome(t *testing.T) {
 	}
 }
 
-func recordsTheFailedOutcome(t *testing.T) {
+func recordsTheFailedOutcome(t *testing.T, sleep func(time.Duration)) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	userId := ids.NewUserId(ids.Real())
 	track := newLedgerTrack(userId, "Song", "Artist", "Album")
@@ -1790,7 +1796,7 @@ func recordsTheFailedOutcome(t *testing.T) {
 	}
 
 	outcome := assertExactlyOneOutcome(t, recorder.Calls())
-	awaitIdle(t, scheduler, time.Sleep)
+	awaitIdle(t, scheduler, sleep)
 	if outcome.TrackID != domain.TrackID(track.ID.String()) {
 		t.Errorf("track id = %q, want %q", outcome.TrackID, track.ID.String())
 	}
@@ -1805,7 +1811,7 @@ func recordsTheFailedOutcome(t *testing.T) {
 	}
 }
 
-func recordsThePanickedOutcome(t *testing.T) {
+func recordsThePanickedOutcome(t *testing.T, sleep func(time.Duration)) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	svc := newTestAcquireService(&panicLedger{}, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
 	scheduler := newTestScheduler(t, svc, 1, clock.Now, withTestOutcomes(recorder))
@@ -1817,7 +1823,7 @@ func recordsThePanickedOutcome(t *testing.T) {
 	}
 
 	outcome := assertExactlyOneOutcome(t, recorder.Calls())
-	awaitIdle(t, scheduler, time.Sleep)
+	awaitIdle(t, scheduler, sleep)
 	if outcome.Outcome != domain.JobFailed {
 		t.Errorf("outcome = %q, want %q", outcome.Outcome, domain.JobFailed)
 	}
@@ -1829,7 +1835,7 @@ func recordsThePanickedOutcome(t *testing.T) {
 	}
 }
 
-func recordsTheQueuedJobsOwnOutcome(t *testing.T) {
+func recordsTheQueuedJobsOwnOutcome(t *testing.T, sleep func(time.Duration)) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	acq := &startedAcquirer{started: make(chan struct{}), release: make(chan struct{})}
 	scheduler := newTestScheduler(t, acq, 1, clock.Now, withTestOutcomes(recorder))
@@ -1856,7 +1862,7 @@ func recordsTheQueuedJobsOwnOutcome(t *testing.T) {
 		o := awaitOutcome(t, recorder.Calls())
 		byTrackID[string(o.TrackID)] = o
 	}
-	awaitIdle(t, scheduler, time.Sleep)
+	awaitIdle(t, scheduler, sleep)
 
 	runningOutcome, ok := byTrackID[running.String()]
 	if !ok {
@@ -1879,11 +1885,15 @@ func recordsTheQueuedJobsOwnOutcome(t *testing.T) {
 }
 
 func TestBackgroundScheduler_OutcomeRecorderFailure_DoesNotAffectTheJob(t *testing.T) {
-	t.Run("erroring recorder leaves the job succeeded", func(t *testing.T) { synctest.Test(t, anErroringRecorderLeavesTheJobSucceeded) })
-	t.Run("hanging recorder does not delay the next job", func(t *testing.T) { synctest.Test(t, aHangingRecorderDoesNotDelayTheNextJob) })
+	t.Run("erroring recorder leaves the job succeeded", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) { anErroringRecorderLeavesTheJobSucceeded(t, time.Sleep) })
+	})
+	t.Run("hanging recorder does not delay the next job", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) { aHangingRecorderDoesNotDelayTheNextJob(t, time.Sleep) })
+	})
 }
 
-func anErroringRecorderLeavesTheJobSucceeded(t *testing.T) {
+func anErroringRecorderLeavesTheJobSucceeded(t *testing.T, sleep func(time.Duration)) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	recorder.FailWith(errors.New("outcome store unavailable"))
 	svc := newTestAcquireService(memory.NewLedger(), fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
@@ -1895,7 +1905,7 @@ func anErroringRecorderLeavesTheJobSucceeded(t *testing.T) {
 		t.Fatalf("schedule: %v", err)
 	}
 	awaitOutcome(t, recorder.Calls())
-	awaitIdle(t, scheduler, time.Sleep)
+	awaitIdle(t, scheduler, sleep)
 
 	recent := scheduler.Status(t.Context()).Recent
 	if len(recent) != 1 || recent[0].State != domain.JobSucceeded {
@@ -1903,7 +1913,7 @@ func anErroringRecorderLeavesTheJobSucceeded(t *testing.T) {
 	}
 }
 
-func aHangingRecorderDoesNotDelayTheNextJob(t *testing.T) {
+func aHangingRecorderDoesNotDelayTheNextJob(t *testing.T, sleep func(time.Duration)) {
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	hang := service.OutcomeRecordTimeout * 3
 	recorder.HangFor(hang, timingtest.After)
@@ -1917,13 +1927,13 @@ func aHangingRecorderDoesNotDelayTheNextJob(t *testing.T) {
 	}
 	<-acq.started
 	close(acq.release)
-	awaitIdle(t, scheduler, time.Sleep)
+	awaitIdle(t, scheduler, sleep)
 
 	start := clock.Now()
 	if err := scheduler.Schedule(t.Context(), userId, ids.NewTrackId(), ""); err != nil {
 		t.Fatalf("second schedule: %v", err)
 	}
-	awaitIdle(t, scheduler, time.Sleep)
+	awaitIdle(t, scheduler, sleep)
 	if elapsed := clock.Now().Sub(start); elapsed > 500*time.Millisecond {
 		t.Errorf("second job took %s to run, want well under the recorder's %s hang (outcome recording must not block the next job)", elapsed, hang)
 	}
@@ -2100,10 +2110,10 @@ func TestBackgroundScheduler_ShutdownMidRun_RecordsTheOutcomeOnALiveContext(t *t
 }
 
 func TestBackgroundScheduler_ShutdownBeforeStart_LeavesTheQueuedJobWithNoOutcome(t *testing.T) {
-	synctest.Test(t, leavesTheQueuedJobWithNoOutcomeOnShutdown)
+	synctest.Test(t, func(t *testing.T) { leavesTheQueuedJobWithNoOutcomeOnShutdown(t, time.Sleep) })
 }
 
-func leavesTheQueuedJobWithNoOutcomeOnShutdown(t *testing.T) {
+func leavesTheQueuedJobWithNoOutcomeOnShutdown(t *testing.T, sleep func(time.Duration)) {
 	userId := ids.NewUserId(ids.Real())
 	base := memory.NewLedger()
 	running := newPendingTrack(t, userId, base)
@@ -2117,7 +2127,7 @@ func leavesTheQueuedJobWithNoOutcomeOnShutdown(t *testing.T) {
 		released.Do(func() { close(ledger.release) })
 		deadline := clock.Now().Add(jobSettleTimeout)
 		for scheduler.Status(t.Context()).InFlight > 0 && clock.Now().Before(deadline) {
-			time.Sleep(time.Millisecond)
+			sleep(time.Millisecond)
 		}
 		if inFlight := scheduler.Status(t.Context()).InFlight; inFlight > 0 {
 			t.Errorf("%d jobs still in flight %s after release", inFlight, jobSettleTimeout)
@@ -2243,10 +2253,10 @@ func TestBackgroundScheduler_RecordedFailureReason_KeepsTheCookiePathOut(t *test
 }
 
 func TestBackgroundScheduler_FailedOutcomeWrite_LogsOneWarnWithoutTheCookiePath(t *testing.T) {
-	synctest.Test(t, logsOneWarnWithoutTheCookiePath)
+	synctest.Test(t, func(t *testing.T) { logsOneWarnWithoutTheCookiePath(t, time.Sleep) })
 }
 
-func logsOneWarnWithoutTheCookiePath(t *testing.T) {
+func logsOneWarnWithoutTheCookiePath(t *testing.T, sleep func(time.Duration)) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 	recorder := memory.NewOutcomeRepo(clock.Now)
 	recorder.FailWith(errors.New("pg write: --cookies " + cookieJarPath + ": permission denied"))
@@ -2257,7 +2267,7 @@ func logsOneWarnWithoutTheCookiePath(t *testing.T) {
 		t.Fatalf("schedule: %v", err)
 	}
 	assertExactlyOneOutcome(t, recorder.Calls())
-	awaitIdle(t, scheduler, time.Sleep)
+	awaitIdle(t, scheduler, sleep)
 
 	var warnLines []string
 	deadline := clock.Now().Add(jobSettleTimeout)
@@ -2271,7 +2281,7 @@ func logsOneWarnWithoutTheCookiePath(t *testing.T) {
 		if len(warnLines) > 0 || clock.Now().After(deadline) {
 			break
 		}
-		time.Sleep(time.Millisecond)
+		sleep(time.Millisecond)
 	}
 	if len(warnLines) != 1 {
 		t.Fatalf("acquisition.outcome_record_failed lines = %d, want exactly 1:\n%s", len(warnLines), logs.String())
