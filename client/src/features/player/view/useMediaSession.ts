@@ -2,8 +2,10 @@ import { useEffect, useRef } from 'react';
 
 import type { PlaybackContextValue } from '@features/player/ports/ports';
 import type { PlaybackTrack } from '@shared/catalog';
+import { wallNow } from '@shared/timing';
 import { useStore } from 'zustand';
 import { usePlayerStores } from '@features/player/view/PlayerProvider';
+import { warnPlayback } from '@features/player/core/errors';
 import { msToSeconds, progressSecondsToMs } from '@features/player/core/time';
 
 const SEEK_STEP_SECONDS = 10;
@@ -43,8 +45,8 @@ function syncPositionState(session: MediaSession, snapshot: PositionSnapshot): v
   const position = msToSeconds(Math.min(positionMs, durationMs));
   try {
     session.setPositionState({ duration: msToSeconds(durationMs), position, playbackRate: rate });
-  } catch {
-    return;
+  } catch (error) {
+    warnPlayback('media session position update failed', {}, error);
   }
 }
 
@@ -93,8 +95,8 @@ type ActionHandler = MediaSessionActionHandler | null;
 function trySetHandler(session: MediaSession, action: MediaSessionAction, h: ActionHandler): void {
   try {
     session.setActionHandler(action, h);
-  } catch {
-    return;
+  } catch (error) {
+    warnPlayback('media session rejected an action handler', { action }, error);
   }
 }
 
@@ -170,7 +172,7 @@ function useMediaSessionPosition(session: MaybeSession, playback: PlaybackContex
   const { positionMs, durationMs } = playback;
   const lastSyncRef = useRef(0);
   useEffect(() => {
-    if (session && isDueForSync(lastSyncRef, Date.now()))
+    if (session && isDueForSync(lastSyncRef, wallNow()))
       syncPositionState(session, { positionMs, durationMs, rate });
   }, [session, positionMs, durationMs, rate]);
 }

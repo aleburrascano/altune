@@ -1,3 +1,4 @@
+import { warn } from '@shared/log';
 import type { SearchFocus } from '@shared/ui/ports/searchFocus';
 
 const DISCOVER_ROUTE = '/discover';
@@ -33,7 +34,8 @@ export function createSearchFocus(): SearchFocus {
     pendingFocusTimer = setTimeout(clearPendingFocusRequest, FOCUS_REQUEST_TTL_MS);
     try {
       navigator.push(DISCOVER_ROUTE);
-    } catch {
+    } catch (error) {
+      warn('[ui] could not open the search screen', error);
       clearPendingFocusRequest();
     }
   }

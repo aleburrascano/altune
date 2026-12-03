@@ -2,6 +2,7 @@ import { useQueryClient, type QueryClient, type UseMutationResult } from '@tanst
 import { useRef } from 'react';
 
 import { correlationIdOf, describeError, isRetryable } from '@shared/failure';
+import { nowIso } from '@shared/timing';
 import {
   type CreateTrackRequest,
   type DiscoveryResult,
@@ -100,7 +101,7 @@ function placeOptimistic(
   acquisition: DetailAcquisition,
   body: CreateTrackRequest,
 ): SaveContext {
-  const placeholder = optimisticTrack(body, new Date().toISOString());
+  const placeholder = optimisticTrack(body, nowIso());
   upsertTrackInCaches(queryClient, placeholder);
   const identity = trackIdentityKey(body.title, body.artist);
   markOptimistic(acquisition, placeholder, identity);

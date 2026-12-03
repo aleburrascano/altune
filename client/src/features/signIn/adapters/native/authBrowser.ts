@@ -1,5 +1,7 @@
 import * as WebBrowser from 'expo-web-browser';
 
+import { warn } from '@shared/log';
+
 import type { AuthBrowser } from '@features/signIn/ports/ports';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -9,8 +11,8 @@ export const nativeAuthBrowser: AuthBrowser = {
   dismissAuthSession: () => {
     try {
       WebBrowser.dismissAuthSession();
-    } catch {
-      return;
+    } catch (error) {
+      warn('[auth] could not dismiss the auth session', error);
     }
   },
 };

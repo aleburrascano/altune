@@ -1,4 +1,5 @@
 import { Directory, File, Paths } from 'expo-file-system';
+
 import type { TrackId, PlaybackTrack } from '@shared/catalog';
 
 import { warnPlayback } from '@features/player/core/errors';
@@ -45,7 +46,8 @@ export function findCached(trackId: TrackId, version: string): File | null {
 function cacheEntries(): (Directory | File)[] {
   try {
     return cacheDir().list();
-  } catch {
+  } catch (error) {
+    warnPlayback('could not list the audio cache', {}, error);
     return [];
   }
 }
@@ -79,7 +81,8 @@ function trackIdOf(file: File): string {
 function sizeOf(file: File): number {
   try {
     return file.size ?? 0;
-  } catch {
+  } catch (error) {
+    warnPlayback('could not read a cached file size', {}, error);
     return 0;
   }
 }

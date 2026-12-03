@@ -2,6 +2,7 @@ import { CORRELATION_HEADER, newCorrelationId } from '@shared/apiClient';
 import { markSessionExpired, stampCredentials, type CredentialStamp } from '@shared/auth';
 import { HTTP_UNAUTHORIZED } from '@shared/failure';
 import { recordEvent } from '@shared/telemetry';
+import { wallNow } from '@shared/timing';
 
 import { isRefusal, reconnectDelayMs, retryAfterMs } from '@shared/events/core/reconnect';
 import { isServerEvent, parseChunk, type ServerEvent } from '@shared/events/core/sseFrames';
@@ -183,7 +184,7 @@ export class SSEClient {
   private refuse({ xhr, correlationId, sentWith }: OpenedRequest): void {
     if (xhr.status === HTTP_UNAUTHORIZED) markSessionExpired(sentWith);
     this.onError(new SSEHttpError(xhr.status, correlationId));
-    this.scheduleReconnect(retryAfterMs(xhr.getResponseHeader('Retry-After'), Date.now()));
+    this.scheduleReconnect(retryAfterMs(xhr.getResponseHeader('Retry-After'), wallNow()));
   }
 
   disconnect(): void {

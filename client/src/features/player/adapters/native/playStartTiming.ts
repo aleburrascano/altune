@@ -2,6 +2,7 @@ import { State } from 'react-native-track-player';
 
 import type { JsonObject } from '@shared/files';
 import { recordEvent } from '@shared/telemetry';
+import { wallNow } from '@shared/timing';
 
 import {
   recordPlayAttempt,
@@ -33,7 +34,7 @@ export interface PlayStartTiming {
 
 function playStartPayload(start: PendingStart, outcome: PlayStartOutcome): JsonObject {
   const { trigger, cold } = start;
-  return { outcome, trigger, cold, start_ms: Date.now() - start.requestedAt };
+  return { outcome, trigger, cold, start_ms: wallNow() - start.requestedAt };
 }
 
 function warnRecordFailed(err: unknown): void {
@@ -61,7 +62,7 @@ export function createPlayStartTiming(health: PlaybackHealth): PlayStartTiming {
     clearTimeout(start.giveUp);
     if (outcome === 'playing') {
       hasBeenAudible = true;
-      recordPlayStarted(health, Date.now() - start.requestedAt);
+      recordPlayStarted(health, wallNow() - start.requestedAt);
     }
     sendPlayStart(start, outcome);
   }
@@ -71,7 +72,7 @@ export function createPlayStartTiming(health: PlaybackHealth): PlayStartTiming {
     if (isRetryWhileSilent || !changesWhatIsHeard(trigger)) return;
     pending = {
       trigger,
-      requestedAt: Date.now(),
+      requestedAt: wallNow(),
       cold: !hasBeenAudible,
       giveUp: setTimeout(() => settle('never_started'), GIVE_UP_MS),
     };

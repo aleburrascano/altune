@@ -2,6 +2,7 @@ import { apiFetch } from '@shared/apiClient';
 import { appVersion } from '@shared/device';
 import { defaultFileStore } from '@shared/files';
 import { randomUuid } from '@shared/id';
+import { wallNow } from '@shared/timing';
 import { isAppActive, subscribeAppState } from '@shared/lifecycle';
 import { warn } from '@shared/log';
 import { onIdentityChange, onSignOut } from '@shared/session';
@@ -13,7 +14,7 @@ import { createTelemetry } from '@shared/telemetry/shell/telemetry';
 
 const systemDeps: TelemetryDeps = {
   clock: {
-    now: () => Date.now(),
+    now: wallNow,
     tick: () => performance.now(),
     random: () => Math.random(),
     newId: () => randomUuid(),

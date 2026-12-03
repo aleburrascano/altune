@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 
+import { warn } from '@shared/log';
+
 import type { FileStore, StoredFile } from '@shared/files';
 
 import type { ColorScheme } from '@shared/ui/core/theme/theme';
@@ -30,7 +32,8 @@ export function createThemePreference({ files, log }: ThemePreferenceDeps) {
       if (!file.exists) return 'dark';
       const parsed: unknown = JSON.parse(file.textSync());
       return parsed === 'light' ? 'light' : 'dark';
-    } catch {
+    } catch (error) {
+      warn('[ui] could not read the theme preference', error);
       return 'dark';
     }
   }

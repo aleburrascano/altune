@@ -1,6 +1,6 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-import { monotonicNow } from '@shared/timing';
+import { monotonicNow, wallNow } from '@shared/timing';
 
 interface SleepTimerState {
   endsAt: number | null;
@@ -17,7 +17,7 @@ export function createSleepTimerStore(): SleepTimerStore {
     endsAt: null,
     monoDeadline: null,
     minutes: null,
-    start: (minutes, now = Date.now(), mono = monotonicNow()) =>
+    start: (minutes, now = wallNow(), mono = monotonicNow()) =>
       set({ endsAt: now + minutes * 60_000, monoDeadline: mono + minutes * 60_000, minutes }),
     cancel: () => set({ endsAt: null, monoDeadline: null, minutes: null }),
   }));

@@ -1,4 +1,6 @@
 import { useRef } from 'react';
+
+import { warn } from '@shared/log';
 import { useQueryClient } from '@tanstack/react-query';
 
 import {
@@ -55,7 +57,8 @@ async function rollBackCreatedPlaylist(
   try {
     await port.deletePlaylist(playlist.id);
     return { added: 0, addFailed: true };
-  } catch {
+  } catch (error) {
+    warn('[playlists] could not remove the empty playlist', error);
     return { playlist, added: 0, addFailed: true };
   }
 }

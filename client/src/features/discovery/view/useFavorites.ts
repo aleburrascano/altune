@@ -1,5 +1,7 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
+import { warn } from '@shared/log';
+
 import type {
   Favorite,
   FavoritesResponse,
@@ -108,7 +110,8 @@ async function sendLatest(run: LaneRun): Promise<void> {
   try {
     await send({ target, favorite: sent.desired });
     lane.confirmed = sent.desired;
-  } catch {
+  } catch (error) {
+    warn('[favorites] write failed', error);
     afterFailure(run, sent);
   }
 }

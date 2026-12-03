@@ -1,4 +1,5 @@
 import { ContractError, fail, ok, type Result } from '@shared/failure';
+import { warn } from '@shared/log';
 import { clampLimit } from '@shared/apiClient/core/endpointLimits';
 import { parseDiscoveryResult } from '@shared/apiClient/adapters/discovery';
 import { PROVIDER_STATUSES, sourceIdList } from '@shared/catalog';
@@ -459,7 +460,8 @@ function skipMalformed<T>(parse: RowParser<T>): RowParser<T | null> {
   return function parseOrSkip(value, at) {
     try {
       return parse(value, at);
-    } catch {
+    } catch (error) {
+      warn('[api] skipped a malformed row', { at }, error);
       return null;
     }
   };

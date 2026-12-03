@@ -3,6 +3,7 @@ import { type AccessibilityActionEvent, Animated, type View } from 'react-native
 import { Gesture } from 'react-native-gesture-handler';
 
 import { clamp } from '@shared/math';
+import { wallNow } from '@shared/timing';
 
 const A11Y_SEEK_STEP_MS = 15000;
 
@@ -124,14 +125,14 @@ function onBegin(c: ScrubCtx, pageX: number) {
   clearHoldTimer(c);
   c.isHoldingSeek.current = false;
   showRatio(c, ratioOf(c, pageX));
-  c.lastLabelUpdate.current = Date.now();
+  c.lastLabelUpdate.current = wallNow();
 }
 
 function onMove(c: ScrubCtx, pageX: number) {
   if (c.durationRef.current <= 0) return;
   const ratio = ratioOf(c, pageX);
   c.progress.setValue(ratio);
-  const now = Date.now();
+  const now = wallNow();
   if (now - c.lastLabelUpdate.current <= 80) return;
   c.lastLabelUpdate.current = now;
   c.setLabelMs(ratio * c.durationRef.current);

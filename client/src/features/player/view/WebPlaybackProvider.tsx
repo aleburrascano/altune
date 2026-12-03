@@ -4,6 +4,7 @@ import { PlaybackContext } from '@features/player/view/usePlayback';
 import type { PlaybackContextValue } from '@features/player/ports/ports';
 import type { PlaybackState } from '@shared/catalog';
 import { onSignOut } from '@shared/session';
+import { wallNow } from '@shared/timing';
 
 import { derivePlaybackState } from '@features/player/core/derivePlaybackState';
 import { useMediaSession } from '@features/player/view/useMediaSession';
@@ -97,7 +98,7 @@ interface WebPlaybackProviderProps {
 export function WebPlaybackProvider({
   children,
   createAudio = createAudioElement,
-  now = Date.now,
+  now = wallNow,
 }: WebPlaybackProviderProps): ReactNode {
   const value = useWebPlayback(createAudio, now);
   useMediaSession(value);

@@ -17,7 +17,8 @@ async function currentPositionMsOrZero(): Promise<number> {
   try {
     const progress = await TrackPlayer.getProgress();
     return progressSecondsToRoundedMs(progress.position);
-  } catch {
+  } catch (error) {
+    warnPlayback('could not read the playback position', {}, error);
     return 0;
   }
 }

@@ -1,4 +1,4 @@
-import { monotonicNow } from '@shared/timing';
+import { monotonicNow, wallNow } from '@shared/timing';
 import type { AttemptLockout, LockedOut, LockoutAction } from '@features/signIn/ports/ports';
 
 const LOCKOUT_AFTER_FAILURES = 5;
@@ -78,7 +78,7 @@ export function createAttemptLockoutStore(): AttemptLockoutStore {
   function isLockedOut(
     action: LockoutAction,
     email: string,
-    now: number = Date.now(),
+    now: number = wallNow(),
     tick: number = monotonicNow(),
   ): boolean {
     const run = runFor(runs, action, email, now, tick);
@@ -89,7 +89,7 @@ export function createAttemptLockoutStore(): AttemptLockoutStore {
   function recordFailedAttempt(
     action: LockoutAction,
     email: string,
-    now: number = Date.now(),
+    now: number = wallNow(),
     tick: number = monotonicNow(),
   ): void {
     const key = accountKey(action, email);
