@@ -6,7 +6,7 @@ forge=${FORGE:-$(command -v forge || echo /home/ubuntu/.local/bin/forge)}
 closing='(close|closes|closed|fix|fixes|fixed|resolve|resolves|resolved)'
 start='(^|[[:space:]]|[[(])'
 text="$1"$'\n'"$(cat)"
-refs=$(grep -oiE "${start}${closing}:? #[0-9]+([^[:alnum:]]|\$)" <<<"$text" | grep -oiE "${closing}:? #[0-9]+" | awk '!seen[$NF]++')
+refs=$(grep -oiE "${start}${closing}:? #[0-9]+" <<<"$text" | grep -oiE "${closing}:? #[0-9]+" | awk '!seen[$NF]++')
 cross=$(grep -oiE "${start}${closing}:? [^ ]+/[^ ]+#[0-9]+" <<<"$text")
 while IFS= read -r phrase; do
   [ -n "$phrase" ] || continue

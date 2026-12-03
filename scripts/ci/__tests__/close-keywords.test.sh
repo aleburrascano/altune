@@ -82,6 +82,8 @@ out=$(bash "$script" "$title" <<<"$body" 2>&1); got=$?
 
 body='Closes #4130 and closes #3717.'
 t 1 "a passing issue beside a failing one still fails and names the failing one" "$body" "::error::.*#3717"
+t 1 "two closing words separated by one space both count" "Closes #4130 closes #3717" "::error::.*#3717"
+t 1 "a closing word right after another keeps its own issue" "Closes #4130 Fixes #3717" "::error::.*#3717"
 t 0 "a ticked issue alone passes" "Closes #4130" "has no unticked rows"
 t 0 "an issue with no rows passes" "Closes #5000" "has no unticked rows"
 
