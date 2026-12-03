@@ -44,6 +44,7 @@ new_repo() {
     printf '#!/usr/bin/env bash\nprintf "vuln-scan %%s\\n" "\x24*" >>"%s/tools.log"\nexit "\x24{VULN_SCAN_STUB_RC:-0}"\n' "$WORK" >"$WORK/repo/scripts/ci/vuln-scan.sh"
     printf '#!/usr/bin/env bash\nexit 0\n' >"$WORK/repo/scripts/ci/noop-reachable.sh"
     printf '#!/usr/bin/env bash\nexit 0\n' >"$WORK/repo/scripts/capability-probes.sh"
+    printf '#!/usr/bin/env bash\nexit 0\n' >"$WORK/repo/scripts/ci/shellcheck.sh"
     mkdir -p "$WORK/repo/services/go-api/cmd/collabcheck"
     printf 'package main\n\nfunc main() {}\n' >"$WORK/repo/services/go-api/cmd/collabcheck/main.go"
     printf '#!/usr/bin/env bash\nexit 0\n' >"$WORK/repo/scripts/test-home-tree.sh"
@@ -576,6 +577,41 @@ add_migrations
 )
 run_script
 expect_out "ok    go-api migration numbers are unique"
+
+CASE="a changed shell script runs shellcheck on every tracked shell script"
+new_repo
+(
+    cd "$WORK/repo" || exit 1
+    git update-ref refs/remotes/gitea/main HEAD
+    printf '#!/usr/bin/env bash\nexit 0\n' >scripts/new-tool.sh
+    git add -A
+    git commit -qm "add a shell script"
+)
+run_script
+expect_out "ok    shellcheck on every tracked shell script"
+
+CASE="a finding from the shellcheck check fails precheck"
+new_repo
+(
+    cd "$WORK/repo" || exit 1
+    git update-ref refs/remotes/gitea/main HEAD
+    printf '#!/usr/bin/env bash\necho "scripts/new-tool.sh:2:6: SC2086"\nexit 1\n' >scripts/ci/shellcheck.sh
+    printf '#!/usr/bin/env bash\nexit 0\n' >scripts/new-tool.sh
+    git add -A
+    git commit -qm "add a shell script the check rejects"
+)
+run_script
+expect_rc 1
+expect_out "FAIL  shellcheck on every tracked shell script"
+expect_out "SC2086"
+
+CASE="a change with no shell script does not run the shellcheck check"
+new_repo
+git -C "$WORK/repo" update-ref refs/remotes/gitea/main HEAD
+add_plain_file
+run_script
+expect_rc 0
+if grep -qF "shellcheck on every tracked shell script" "$WORK/out.log"; then fail "the shellcheck check ran for a change with no shell script"; fi
 
 CASE="a change to a repo script runs its self-test"
 new_repo

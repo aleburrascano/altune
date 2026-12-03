@@ -532,8 +532,8 @@ elif [ ${#script_tests[@]} -gt 0 ]; then
   ci_test_check "repo script self-tests" . bash -c "$run_each_listed_test" _ "${script_tests[@]}"
 fi
 
-if touches '^(services/go-api/deploy/|services/go-api/scripts/migration-safety\.sh$|client/deploy/|scripts/duckdns$|scripts/ci/test-backend-shellcheck\.sh$)' && need shellcheck "go-api deploy shellcheck"; then
-  check "go-api deploy shellcheck" services/go-api bash "$root/scripts/ci/test-backend-shellcheck.sh"
+if touches '\.sh$|^scripts/duckdns$|^\.husky/' && need shellcheck "shellcheck"; then
+  check "shellcheck on every tracked shell script" . bash "$root/scripts/ci/shellcheck.sh"
 fi
 
 if touches '^services/go-api/(deploy|migrations)/' && need docker "go-api deploy self-tests"; then
