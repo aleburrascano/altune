@@ -34,10 +34,10 @@ Already known (not repeated as findings): features are bounded contexts; ga/app/
 ## Top 3 by payoff against cost
 
 1. **One home for Track's invariants.** Make Track's fields unexported and route every write through its methods, including acquisition's SQL writers and the relabel path. That closes the relabel path that skips the year check and the fake copy of the transitions, and the shared-table design gets its full list of writers. Cost: medium, because the shared-table design is already planned.
-2. **Value objects for repeated rules.** Move `LengthTolerance` to the kernel (and delete discovery's copy), add `Seconds`/`Year`/`TrackNumber` types, and build the SQL grade order from `grade.worstToBest`. Each is a small change, and each removes a copy that drifts on its own. Cost: low.
+2. **Value objects for repeated rules.** Move `LengthTolerance` to the kernel (and delete discovery's copy), add `Seconds`/`Year`/`TrackNumber` types, and build the SQL grade order from `grade.worstToBest` (the library SQL no longer holds a grade order; `library/internal/domain/evidence_grade.go` does). Each is a small change, and each removes a copy that drifts on its own. Cost: low.
 3. **Move acquisition's two bridges to ga/app and turn depguard on for old code.** That gives ACLs one home and makes the feature boundary checked by tooling, not by memory. Cost: low, since it moves 6 files and adds no new logic.
 
-## Shared-table design: who writes `tracks` (checked on gitea/main 13b7d40f0)
+## Shared-table design: who writes `tracks` (the writer and download-coupling facts checked on gitea/main 13b7d40f0; the grade and playlist paragraphs describe the PR that adds this section)
 
 Only `internal/library` writes `tracks`. A `git grep` for `INSERT INTO`, `UPDATE` and `DELETE FROM tracks` in `internal` and `cmd`, outside tests and outside `internal/library`, returns nothing. The writers, all in `library/internal/adapters/persistence/track_repo.go`, and the rule each one applies:
 
@@ -49,8 +49,14 @@ Only `internal/library` writes `tracks`. A `git grep` for `INSERT INTO`, `UPDATE
 | `RecordInPlaceVerdict` | download's in-place check, through the bridge | `domain.ResolveEvidenceGrade` decides the grade; the SQL writes what it returns |
 | `Delete` | delete-track service | none; the orphaned-audio queue removes the file afterwards |
 
-Download is the one other context that touches the table. It writes only its own `download_jobs` table, and it takes `FOR UPDATE` row locks on `tracks` and reads and joins it (`download/internal/adapters/persistence/download_jobs_repo.go`). That is the extra coupling to keep in view when `tracks` is split.
+Download is the one other context that touches the table. It writes only its own `download_*` tables (`download_jobs`, `download_upgrade_state`, `download_outcomes`, `download_rejections`, `download_cooldowns`), never `tracks`. Four repositories under `download/internal/adapters/persistence/` still reach into it:
+
+- `download_jobs_repo.go` takes `FOR UPDATE` row locks on `tracks` (the job row is created and settled under them) and joins `tracks` to read the status and the owner.
+- `download_upgrade_state_repo.go` reads `tracks` for the upgrade candidates and takes `FOR NO KEY UPDATE` on the track row before each state write (`lockTrackSQL` and the `... FOR NO KEY UPDATE OF t` inserts).
+- `download_outcomes_repo.go` and `download_rejections_repo.go` read `tracks` in a `NOT EXISTS` check when they prune rows of deleted tracks, on a `track_id` stored as text and cast with `::uuid`.
+
+That is the extra coupling to keep in view when `tracks` is split.
 
 Playlist membership follows the same shape. `Playlist.AddTrack` and the service's add path both decide through `PlaylistHolding.Admit`. The service loads only the count and the candidates already in the playlist (one row), and the SQL cap stays as the backstop for two adds that read the same snapshot, because the check and the insert are not one transaction.
 
-One rule is still copied across modules on purpose: the grade order (`F, D, C, B, A, A_user`) lives in `download/internal/domain/rank.go` and in `library/internal/domain/evidence_grade.go`, because library cannot import download. The in-place recorder integration tests run the rule end to end, so a drift fails them.
+One rule is still copied across modules on purpose: the grade order (`F, D, C, B, A, A_user`) lives in `download/internal/domain/rank.go` and in `library/internal/domain/evidence_grade.go`, because library cannot import download. Nothing checks that the two orders agree: the in-place recorder integration tests only use the grades A, B, C, D and F. A parity test belongs in `internal/app/bridges/downloadfromlibrary`, which sees both modules, and is left open here because it sits outside the library module.

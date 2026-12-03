@@ -731,8 +731,13 @@ func TestPlaylistMembershipService_TwoAddsFromTheSameSnapshotAtCapMinusOne_Leave
 			errs[i] = svc.AddTrack(ctx, userId, pl.ID, id)
 		})
 	}
-	<-repo.loaded
-	<-repo.loaded
+	for range 2 {
+		select {
+		case <-repo.loaded:
+		case <-ctx.Done():
+			t.Fatalf("an add never reached the playlist read: %v", ctx.Err())
+		}
+	}
 	close(repo.release)
 	wg.Wait()
 
