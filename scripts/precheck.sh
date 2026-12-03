@@ -118,16 +118,20 @@ par() {
   [ -n "$par_dir" ] || par_dir=$(mktemp -d)
   par_ids+=("$id")
   printf '%s' "$2" >"$par_dir/$id.name"
-  (
-    log=$(mktemp)
-    trap 'rm -f "$log"' EXIT
-    failed=0
-    fail_summaries=()
-    "$@"
-    [ ${#fail_summaries[@]} -eq 0 ] || printf '%s\0' "${fail_summaries[@]}" >"$par_dir/$id.summaries"
-    printf '%s' "$failed" >"$par_dir/$id.failed"
-  ) >"$par_dir/$id.out" 2>&1 &
+  par_job "$id" "$@" >"$par_dir/$id.out" 2>&1 &
   par_pids+=($!)
+}
+
+par_job() {
+  local id=$1
+  shift
+  log=$(mktemp)
+  trap 'rm -f "$log"' EXIT
+  failed=0
+  fail_summaries=()
+  "$@"
+  [ ${#fail_summaries[@]} -eq 0 ] || printf '%s\0' "${fail_summaries[@]}" >"$par_dir/$id.summaries"
+  printf '%s' "$failed" >"$par_dir/$id.failed"
 }
 
 par_wait() {
@@ -176,7 +180,15 @@ par_stop() {
   [ -z "$par_dir" ] || rm -rf "$par_dir"
 }
 
-trap 'exit_rc=$?; par_stop; abort_rc=${abort_rc:-$exit_rc}; announce_abort; rm -f "$log"' EXIT
+stop_everything() {
+  local exit_rc=$?
+  par_stop
+  abort_rc=${abort_rc:-$exit_rc}
+  announce_abort
+  rm -f "$log"
+}
+
+trap stop_everything EXIT
 trap 'abort_rc=129; exit 129' HUP
 trap 'abort_rc=130; exit 130' INT
 trap 'abort_rc=143; exit 143' TERM
@@ -311,7 +323,9 @@ jest_check() {
 need() { command -v "$1" >/dev/null 2>&1 || { echo "SKIP  $2: $1 not installed"; missing=1; return 1; }; }
 
 go_pin() {
-  export GOTOOLCHAIN="go$(awk '/^go /{print $2; exit}' "$1/go.mod")"
+  local go_version
+  go_version=$(awk '/^go /{print $2; exit}' "$1/go.mod")
+  export GOTOOLCHAIN="go$go_version"
 }
 
 go_pkgs() {
@@ -494,21 +508,28 @@ if [ $stage = push ] && touches '(^|/)(go\.sum|pnpm-lock\.yaml|package-lock\.jso
   check "dependency scan (osv-scanner)" . bash "$root/scripts/ci/vuln-scan.sh" --osv
 fi
 
-script_tests=$(grep -E '^scripts/(ci/)?(__tests__/)?[a-z0-9-]+(\.test)?\.(sh|mjs)$' <<<"$changed" | grep -vE '/(precheck|test-home)(\.test)?\.(sh|mjs)$' | sed -E 's#^(scripts/(ci/)?)(__tests__/)?([a-z0-9-]+)(\.test)?\.(sh|mjs)$#\1__tests__/\4.test.sh#' | sort -u)
+run_each_listed_test=$'for t in "$@"; do [ -f "$t" ] || continue; bash "$t" || exit 1; done'
+run_each_deploy_test=$'for t in deploy/__tests__/*.test.sh deploy/ops/__tests__/*.test.sh; do bash "$t" || exit 1; done'
+run_each_client_deploy_test=$'for t in deploy/__tests__/*.test.sh; do bash "$t" || exit 1; done'
+run_each_guardrail_test=$'for t in scripts/__tests__/*.test.sh; do bash "$t" || exit 1; done'
+build_dashboard_within_budget=$'out=$(mktemp -d) && npx tsc --noEmit && npx vite build --outDir "$out" --emptyOutDir >/dev/null && node scripts/size.mjs "$out"; rc=$?; rm -rf "$out"; exit $rc'
+run_mobile_script_tests=$'files=$(git ls-files "scripts/__tests__/*.test.mjs" "eslint/rules/__tests__/*.test.js"); [ -z "$files" ] || node --test $files'
+
+mapfile -t script_tests < <(grep -E '^scripts/(ci/)?(__tests__/)?[a-z0-9-]+(\.test)?\.(sh|mjs)$' <<<"$changed" | grep -vE '/(precheck|test-home)(\.test)?\.(sh|mjs)$' | sed -E 's#^(scripts/(ci/)?)(__tests__/)?([a-z0-9-]+)(\.test)?\.(sh|mjs)$#\1__tests__/\4.test.sh#' | sort -u)
 if touches '^client/(stryker\.config\.json|jest\.mutate\.config\.js)$'; then
-  script_tests=$(printf '%s\n' $script_tests scripts/ci/__tests__/client-mutate.test.sh | sort -u)
+  mapfile -t script_tests < <(printf '%s\n' "${script_tests[@]}" scripts/ci/__tests__/client-mutate.test.sh | sort -u)
 fi
 if touches '^scripts/(__tests__/(precheck|acq-debug|temp-cleanup)\.test\.sh|ci/deploy-web-smoke\.sh)$'; then
-  script_tests=$(printf '%s\n' $script_tests scripts/__tests__/temp-cleanup.test.sh | sort -u)
+  mapfile -t script_tests < <(printf '%s\n' "${script_tests[@]}" scripts/__tests__/temp-cleanup.test.sh | sort -u)
 fi
 while IFS= read -r skill_scripts; do
   [ -n "$skill_scripts" ] || continue
-  script_tests=$(printf '%s\n' $script_tests "$skill_scripts"__tests__/*.test.sh | sort -u)
+  mapfile -t script_tests < <(printf '%s\n' "${script_tests[@]}" "$skill_scripts"__tests__/*.test.sh | sort -u)
 done < <(grep -oE '^\.claude/skills/[a-z0-9-]+/scripts/' <<<"$changed" | sort -u)
-if [ -n "$script_tests" ] && [ $lint_only = 0 ] && [ $fast = 0 ] && ! link_deps .; then
+if [ ${#script_tests[@]} -gt 0 ] && [ $lint_only = 0 ] && [ $fast = 0 ] && ! link_deps .; then
   echo "SKIP  repo script self-tests: no root node_modules here or in $main_tree"; missing=1
-elif [ -n "$script_tests" ]; then
-  ci_test_check "repo script self-tests" . bash -c 'for t in "$@"; do [ -f "$t" ] || continue; bash "$t" || exit 1; done' _ $script_tests
+elif [ ${#script_tests[@]} -gt 0 ]; then
+  ci_test_check "repo script self-tests" . bash -c "$run_each_listed_test" _ "${script_tests[@]}"
 fi
 
 if touches '^(services/go-api/deploy/|services/go-api/scripts/migration-safety\.sh$|client/deploy/|scripts/duckdns$|scripts/ci/test-backend-shellcheck\.sh$)' && need shellcheck "go-api deploy shellcheck"; then
@@ -516,7 +537,7 @@ if touches '^(services/go-api/deploy/|services/go-api/scripts/migration-safety\.
 fi
 
 if touches '^services/go-api/(deploy|migrations)/' && need docker "go-api deploy self-tests"; then
-  test_check "go-api deploy self-tests" services/go-api bash -c 'for t in deploy/__tests__/*.test.sh deploy/ops/__tests__/*.test.sh; do bash "$t" || exit 1; done'
+  test_check "go-api deploy self-tests" services/go-api bash -c "$run_each_deploy_test"
 fi
 
 if touches '^services/go-api/(migrations/|scripts/migration-safety\.sh$)'; then
@@ -524,11 +545,11 @@ if touches '^services/go-api/(migrations/|scripts/migration-safety\.sh$)'; then
 fi
 
 if touches '^client/deploy/'; then
-  test_check "client deploy self-tests" client bash -c 'for t in deploy/__tests__/*.test.sh; do bash "$t" || exit 1; done'
+  test_check "client deploy self-tests" client bash -c "$run_each_client_deploy_test"
 fi
 
 if touches '^services/go-api/scripts/|^scripts/ci/go-tools\.sh$'; then
-  test_check "go-api guardrail script self-tests" services/go-api bash -c 'for t in scripts/__tests__/*.test.sh; do bash "$t" || exit 1; done'
+  test_check "go-api guardrail script self-tests" services/go-api bash -c "$run_each_guardrail_test"
 fi
 
 if touches '^scripts/uptime/'; then
@@ -551,7 +572,7 @@ if touches '^apps/dashboard/'; then
       check "dashboard typecheck" $m "${heavy[@]}" npm run --silent typecheck
       check "dashboard lint" $m "${heavy[@]}" npm run --silent lint
       ci_test_check "dashboard test" $m "${heavy[@]}" npm run --silent test
-      check "dashboard build and bundle budget" $m "${heavy[@]}" sh -c 'out=$(mktemp -d) && npx tsc --noEmit && npx vite build --outDir "$out" --emptyOutDir >/dev/null && node scripts/size.mjs "$out"; rc=$?; rm -rf "$out"; exit $rc'
+      check "dashboard build and bundle budget" $m "${heavy[@]}" sh -c "$build_dashboard_within_budget"
     else
       echo "SKIP  dashboard: no node_modules here or in $main_tree"; missing=1
     fi
@@ -569,27 +590,27 @@ fi
 if touches '^client/'; then
   m=client
   if need npx "mobile" && link_deps $m; then
-    src=$(grep -E '^client/src/.*\.(ts|tsx)$' <<<"$changed" | sed 's#^client/##')
-    linted=$(grep -E '^client/.*\.(ts|tsx|js|jsx|mjs|cjs)$' <<<"$changed" | sed 's#^client/##')
+    mapfile -t src < <(grep -E '^client/src/.*\.(ts|tsx)$' <<<"$changed" | sed 's#^client/##')
+    mapfile -t linted < <(grep -E '^client/.*\.(ts|tsx|js|jsx|mjs|cjs)$' <<<"$changed" | sed 's#^client/##')
     if [ $stage = commit ]; then
-      [ -n "$linted" ] && check "mobile lint (pending files, no type info)" $m env ESLINT_WITHOUT_TYPES=1 npx eslint $linted
+      [ ${#linted[@]} -gt 0 ] && check "mobile lint (pending files, no type info)" $m env ESLINT_WITHOUT_TYPES=1 npx eslint "${linted[@]}"
       check "mobile mechanical style (pending lines, no type info)" $m env ESLINT_WITHOUT_TYPES=1 node scripts/lint-changed-lines.mjs "$base"
     else
       par check "mobile typecheck" $m "${heavy[@]}" npx tsc --noEmit
-      [ -n "$linted" ] && par check "mobile lint (changed files)" $m "${heavy[@]}" npx eslint $linted
+      [ ${#linted[@]} -gt 0 ] && par check "mobile lint (changed files)" $m "${heavy[@]}" npx eslint "${linted[@]}"
       check "mobile mechanical style (changed lines)" $m node scripts/lint-changed-lines.mjs "$base"
     fi
     check "mobile prettier (changed files)" $m node scripts/prettier-changed.mjs "$base"
-    ci_test_check "mobile script and rule tests" $m bash -c 'files=$(git ls-files "scripts/__tests__/*.test.mjs" "eslint/rules/__tests__/*.test.js"); [ -z "$files" ] || node --test $files'
+    ci_test_check "mobile script and rule tests" $m bash -c "$run_mobile_script_tests"
     touches '^client/eslint' && ci_test_check "mobile eslint config tests" $m "${heavy[@]}" node --test eslint.config.test.js
     touches '^client/jest\.config' && ci_test_check "mobile jest config tests" $m "${heavy[@]}" node --test jest.config.test.js
     jest_check "mobile doctor config test (reads the whole client tree)" $m npx jest --ci --forceExit --watchman=false --testTimeout=30000 --cacheDirectory "$jest_cache" __tests__/doctor.config.test.ts
-    [ -n "$src" ] && jest_check "mobile tests (related)" $m npx jest --ci --passWithNoTests --forceExit --watchman=false --testTimeout=30000 --cacheDirectory "$jest_cache" --findRelatedTests $src
+    [ ${#src[@]} -gt 0 ] && jest_check "mobile tests (related)" $m npx jest --ci --passWithNoTests --forceExit --watchman=false --testTimeout=30000 --cacheDirectory "$jest_cache" --findRelatedTests "${src[@]}"
     test_check "mobile fallow" $m npm run --silent fallow
     test_check "mobile boundaries and duplication (changed files)" $m "${heavy[@]}" node scripts/fallow-changed.mjs "$base"
-    if [ -n "$src" ] && { [ "${CLIENT_MUTATE_RUNS_ELSEWHERE:-}" = 1 ] || [ $fast = 1 ]; }; then
+    if [ ${#src[@]} -gt 0 ] && { [ "${CLIENT_MUTATE_RUNS_ELSEWHERE:-}" = 1 ] || [ $fast = 1 ]; }; then
       echo "SKIP  mobile mutation (changed lines): the mobile-mutation CI job runs it"
-    elif [ -n "$src" ] && need jq "mobile mutation"; then
+    elif [ ${#src[@]} -gt 0 ] && need jq "mobile mutation"; then
       test_check "mobile mutation (changed lines)" . "${heavy[@]}" bash scripts/ci/client-mutate.sh "$base"
     fi
     test_check "mobile react-doctor" $m "${heavy[@]}" npm run --silent react-doctor
@@ -644,7 +665,13 @@ fi
 par_wait
 finished=1
 if [ $failed = 1 ]; then
-  echo "precheck: red. Fix the FAIL lines, then rerun: bash scripts/precheck.sh $([ $fast = 1 ] && echo '--fast ' || { [ $full = 1 ] && echo '--full '; })$base_ref"
+  rerun_flag=
+  if [ $fast = 1 ]; then
+    rerun_flag='--fast '
+  elif [ $full = 1 ]; then
+    rerun_flag='--full '
+  fi
+  echo "precheck: red. Fix the FAIL lines, then rerun: bash scripts/precheck.sh $rerun_flag$base_ref"
   printf '%s\n' "${fail_summaries[@]}"
   exit 1
 fi
