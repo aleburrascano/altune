@@ -9,6 +9,7 @@ import (
 	"altune/go-api/internal/shared/clock/clocktest"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"slices"
 	"sync"
@@ -58,8 +59,7 @@ func scheduleAndFinishStaged(t *testing.T, source ports.AudioSource, wiring serv
 	var job finishedJob
 	synctest.Test(t, func(t *testing.T) {
 		track := pendingBlindingLights()
-		length := blindingLightsLength
-		track.CatalogDurationSeconds = &length
+		track.CatalogDuration = music.KnownTrackLength(blindingLightsLength)
 		ledger := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: track})
 		svc := mustAcquisitionServices(ledger, service.NewSourceRegistry(source), &objectStore{objects: map[string]string{}}, scratchfiles.New(), wiring, stages, opts...)
 		progress := &progressStages{}

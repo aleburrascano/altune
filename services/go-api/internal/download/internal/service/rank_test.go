@@ -1435,7 +1435,7 @@ func TestRank_EveryCandidateIsRankedOrRefusedExactlyOnceWhateverTheOrder(t *test
 			candidates[i] = domain.AudioCandidate{
 				Title:      rapid.SampledFrom(titles).Draw(t, "title"),
 				Channel:    rapid.SampledFrom(channels).Draw(t, "channel"),
-				Duration:   rapid.Float64Range(60, 400).Draw(t, "duration"),
+				Duration:   music.KnownTrackLength(rapid.Float64Range(60, 400).Draw(t, "duration")),
 				ViewCount:  rapid.Int64Range(0, 1_000_000).Draw(t, "views"),
 				URL:        fmt.Sprintf("https://example.com/watch?v=%d", i),
 				Unplayable: rapid.SampledFrom([]string{"", "", "", domain.UnplayablePreview}).Draw(t, "unplayable"),

@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/download/internal/adapters/ytmsearch"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/ports"
+	"altune/go-api/internal/shared/music"
 	"bytes"
 	"context"
 	"fmt"
@@ -49,11 +50,11 @@ func (s *Source) Find(_ context.Context, req domain.FindRequest) ([]domain.Audio
 
 func artTrackCandidate(req domain.FindRequest) domain.AudioCandidate {
 	candidate := ytmsearch.CandidateFor(ytmsearch.Song{
-		Type:            ytmsearch.VideoTypeAudioOnly,
-		Title:           req.Title,
-		Artists:         []string{req.Artist},
-		Album:           req.Album,
-		DurationSeconds: fixtureLength(req.Duration),
+		Type:     ytmsearch.VideoTypeAudioOnly,
+		Title:    req.Title,
+		Artists:  []string{req.Artist},
+		Album:    req.Album,
+		Duration: fixtureLength(req.Duration),
 	})
 	candidate.URL = ArtTrackURL
 	return candidate
@@ -62,17 +63,17 @@ func artTrackCandidate(req domain.FindRequest) domain.AudioCandidate {
 func uploadCandidate(req domain.FindRequest) domain.AudioCandidate {
 	return ytdlp.CandidateFromEntry(ytdlp.Entry{
 		Title:      req.Title,
-		Duration:   float64(fixtureLength(req.Duration)),
+		Duration:   fixtureLength(req.Duration),
 		WebpageURL: UploadURL,
 		Channel:    uploadChannel,
 	})
 }
 
-func fixtureLength(seconds float64) int {
-	if math.IsNaN(seconds) || math.IsInf(seconds, 0) || seconds <= 0 {
-		return unknownLength
+func fixtureLength(length music.TrackLength) music.TrackLength {
+	if !length.Known() {
+		return music.KnownTrackLength(unknownLength)
 	}
-	return int(math.Round(seconds))
+	return music.KnownTrackLength(math.Round(length.Seconds()))
 }
 
 func (s *Source) Fetch(ctx context.Context, candidate domain.AudioCandidate, outDir string) (domain.FetchedAudio, error) {
@@ -80,7 +81,7 @@ func (s *Source) Fetch(ctx context.Context, candidate domain.AudioCandidate, out
 		return domain.FetchedAudio{}, fmt.Errorf("fixture fetch: %w", err)
 	}
 	path := filepath.Join(outDir, fetchedName)
-	audio := bytes.Repeat(s.clip, clipRepeats(candidate.Duration))
+	audio := bytes.Repeat(s.clip, clipRepeats(candidate.Duration.Seconds()))
 	if err := os.WriteFile(path, audio, 0o600); err != nil {
 		return domain.FetchedAudio{}, fmt.Errorf("write the fixture clip: %w", err)
 	}

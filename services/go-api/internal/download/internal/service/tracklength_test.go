@@ -4,9 +4,18 @@ import (
 	"altune/go-api/internal/download/downloadtest"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/service"
+	"altune/go-api/internal/shared/music"
 	"math"
 	"testing"
 )
+
+func newPolicy(saved, resolved float64) service.LengthPolicy {
+	return service.NewLengthPolicy(music.KnownTrackLength(saved), music.KnownTrackLength(resolved))
+}
+
+func doubtedPolicy(saved float64) service.LengthPolicy {
+	return service.DoubtedLengthPolicy(music.KnownTrackLength(saved))
+}
 
 func upload(seconds float64) domain.AudioCandidate {
 	return downloadtest.Candidate("", downloadtest.WithDuration(seconds), downloadtest.WithKind(domain.KindUpload))
@@ -22,12 +31,12 @@ func fileAccepted(t *testing.T, p service.LengthPolicy, actual float64) bool {
 	if !known {
 		t.Fatalf("FileJudge gave no judge for %+v, want one: a length is known", p)
 	}
-	acceptable, _ := judge.Judge(actual)
+	acceptable, _ := judge.Judge(music.KnownTrackLength(actual))
 	return acceptable
 }
 
 func TestPolicy_ADisagreementFallsBackToTheLooseWindow(t *testing.T) {
-	p := service.NewLengthPolicy(232, 276)
+	p := newPolicy(232, 276)
 
 	if !fileAccepted(t, p, 276) {
 		t.Error("the resolved album cut must be acceptable when the two lengths disagree")
@@ -41,7 +50,7 @@ func TestPolicy_ADisagreementFallsBackToTheLooseWindow(t *testing.T) {
 }
 
 func TestPolicy_AgreementKeepsTheTightWindow(t *testing.T) {
-	p := service.NewLengthPolicy(262, 263)
+	p := newPolicy(262, 263)
 
 	if !fileAccepted(t, p, 264) {
 		t.Error("ordinary encoding trim must pass a corroborated length")
@@ -52,7 +61,7 @@ func TestPolicy_AgreementKeepsTheTightWindow(t *testing.T) {
 }
 
 func TestPolicy_NoResolvedLengthKeepsTheLooseWindow(t *testing.T) {
-	p := service.NewLengthPolicy(200, 0)
+	p := newPolicy(200, 0)
 
 	if !fileAccepted(t, p, 210) {
 		t.Error("without corroboration the 15s window applies")
@@ -63,7 +72,7 @@ func TestPolicy_NoResolvedLengthKeepsTheLooseWindow(t *testing.T) {
 }
 
 func TestPolicy_AResolvedLengthAloneKeepsTheLooseWindow(t *testing.T) {
-	p := service.NewLengthPolicy(0, 200)
+	p := newPolicy(0, 200)
 
 	if !fileAccepted(t, p, 214) {
 		t.Error("with only a resolved length, a 14s difference is inside the loose window")
@@ -74,10 +83,10 @@ func TestPolicy_AResolvedLengthAloneKeepsTheLooseWindow(t *testing.T) {
 }
 
 func TestPolicy_ANearSilentFileIsNeverCloseToAKnownLength(t *testing.T) {
-	if fileAccepted(t, service.NewLengthPolicy(0, 200), 10) {
+	if fileAccepted(t, newPolicy(0, 200), 10) {
 		t.Error("a 10s file must be rejected against a resolved 200s")
 	}
-	if fileAccepted(t, service.NewLengthPolicy(200, 0), 10) {
+	if fileAccepted(t, newPolicy(200, 0), 10) {
 		t.Error("a 10s file must be rejected against a saved 200s")
 	}
 }
@@ -97,7 +106,7 @@ func TestPolicy_ASavedLengthAloneIsHeldToTheLooseWindow(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := fileAccepted(t, service.NewLengthPolicy(tt.expected, 0), tt.actual); got != tt.want {
+			if got := fileAccepted(t, newPolicy(tt.expected, 0), tt.actual); got != tt.want {
 				t.Errorf("a %vs file against a saved %vs: accepted = %v, want %v", tt.actual, tt.expected, got, tt.want)
 			}
 		})
@@ -119,7 +128,7 @@ func TestPolicy_CorroborationRequiresAgreement(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := service.NewLengthPolicy(tt.saved, tt.resolved).Corroborated(); got != tt.want {
+			if got := newPolicy(tt.saved, tt.resolved).Corroborated(); got != tt.want {
 				t.Errorf("Corroborated() = %v, want %v", got, tt.want)
 			}
 		})
@@ -127,12 +136,12 @@ func TestPolicy_CorroborationRequiresAgreement(t *testing.T) {
 }
 
 func TestPolicy_TightensWhenCorroborated(t *testing.T) {
-	loose := service.NewLengthPolicy(181, 0)
+	loose := newPolicy(181, 0)
 	if !fileAccepted(t, loose, 193) {
 		t.Error("without a corroborated length, a 12s excess is inside the loose tolerance")
 	}
 
-	tight := service.NewLengthPolicy(181, 181)
+	tight := newPolicy(181, 181)
 	if fileAccepted(t, tight, 193) {
 		t.Error("with a corroborated length, a 12s excess is contamination and must be rejected")
 	}
@@ -147,32 +156,32 @@ func TestPolicy_OneExpectedLengthForEveryReader(t *testing.T) {
 		policy service.LengthPolicy
 		want   float64
 	}{
-		{"catalog length wins over a trusted resolved one", service.NewLengthPolicy(139, 167), 139},
-		{"resolved length when no target length is saved", service.NewLengthPolicy(0, 140), 140},
-		{"target length when the resolved one is doubted", service.DoubtedLengthPolicy(139), 139},
-		{"target length when nothing was resolved", service.NewLengthPolicy(139, 0), 139},
-		{"nothing when the only resolved length is doubted", service.DoubtedLengthPolicy(0), 0},
+		{"catalog length wins over a trusted resolved one", newPolicy(139, 167), 139},
+		{"resolved length when no target length is saved", newPolicy(0, 140), 140},
+		{"target length when the resolved one is doubted", doubtedPolicy(139), 139},
+		{"target length when nothing was resolved", newPolicy(139, 0), 139},
+		{"nothing when the only resolved length is doubted", doubtedPolicy(0), 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.policy.Expected(); got != tt.want {
-				t.Errorf("Expected() = %v, want %v", got, tt.want)
+			if got := tt.policy.Expected(); got != music.KnownTrackLength(tt.want) {
+				t.Errorf("Expected() = %v, want %v", got.Seconds(), tt.want)
 			}
 		})
 	}
 }
 
 func TestPolicy_ADoubtedResolvedLengthIsNoLength(t *testing.T) {
-	if got := service.DoubtedLengthPolicy(139).Resolved(); got != 0 {
+	if got := doubtedPolicy(139).Resolved(); got.Known() {
 		t.Errorf("Resolved() = %v, want 0 for a doubted reference", got)
 	}
-	if got := service.NewLengthPolicy(139, 167).Resolved(); got != 167 {
+	if got := newPolicy(139, 167).Resolved(); got != music.KnownTrackLength(167) {
 		t.Errorf("Resolved() = %v, want the trusted 167", got)
 	}
 }
 
 func TestPolicy_ADoubtedResolvedLengthWidensNothing(t *testing.T) {
-	p := service.DoubtedLengthPolicy(139)
+	p := doubtedPolicy(139)
 
 	if fileAccepted(t, p, 167) {
 		t.Error("a 167s file matches only the doubted search pick and must be rejected")
@@ -180,7 +189,7 @@ func TestPolicy_ADoubtedResolvedLengthWidensNothing(t *testing.T) {
 }
 
 func TestPolicy_ADoubtedResolvedLengthDoesNotMoveThePreDownloadGate(t *testing.T) {
-	p := service.DoubtedLengthPolicy(139)
+	p := doubtedPolicy(139)
 
 	if !p.Plausible(upload(140)) {
 		t.Error("the 140s art track must pass the pre-download gate against the catalog 139s")
@@ -200,12 +209,12 @@ func TestPolicy_ThePreDownloadGate(t *testing.T) {
 		candidate domain.AudioCandidate
 		want      bool
 	}{
-		{"a candidate that claims no length passes", service.NewLengthPolicy(139, 0), upload(0), true},
-		{"an upload far from the saved length fails", service.NewLengthPolicy(139, 0), upload(400), false},
-		{"an upload is not held to a resolved length alone", service.NewLengthPolicy(0, 139), upload(400), true},
-		{"a resolved candidate is held to a resolved length alone", service.NewLengthPolicy(0, 139), lengthArtTrack(400), false},
-		{"a resolved candidate near the resolved length passes", service.NewLengthPolicy(0, 139), lengthArtTrack(141), true},
-		{"a resolved candidate passes when no length is known", service.NewLengthPolicy(0, 0), lengthArtTrack(400), true},
+		{"a candidate that claims no length passes", newPolicy(139, 0), upload(0), true},
+		{"an upload far from the saved length fails", newPolicy(139, 0), upload(400), false},
+		{"an upload is not held to a resolved length alone", newPolicy(0, 139), upload(400), true},
+		{"a resolved candidate is held to a resolved length alone", newPolicy(0, 139), lengthArtTrack(400), false},
+		{"a resolved candidate near the resolved length passes", newPolicy(0, 139), lengthArtTrack(141), true},
+		{"a resolved candidate passes when no length is known", newPolicy(0, 0), lengthArtTrack(400), true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -223,12 +232,12 @@ func TestPolicy_AFileLengthIsJudgedOnlyAgainstAKnownLength(t *testing.T) {
 		candidate domain.AudioCandidate
 		want      bool
 	}{
-		{"an upload with a saved length", service.NewLengthPolicy(139, 0), upload(140), true},
-		{"an upload with only a resolved length", service.NewLengthPolicy(0, 139), upload(140), true},
-		{"an upload with no known length", service.NewLengthPolicy(0, 0), upload(140), false},
-		{"a resolved candidate carries its own length", service.NewLengthPolicy(0, 0), lengthArtTrack(140), true},
-		{"a resolved candidate without a length and no known length", service.NewLengthPolicy(0, 0), lengthArtTrack(0), false},
-		{"an upload with only a doubted resolved length", service.DoubtedLengthPolicy(0), upload(140), false},
+		{"an upload with a saved length", newPolicy(139, 0), upload(140), true},
+		{"an upload with only a resolved length", newPolicy(0, 139), upload(140), true},
+		{"an upload with no known length", newPolicy(0, 0), upload(140), false},
+		{"a resolved candidate carries its own length", newPolicy(0, 0), lengthArtTrack(140), true},
+		{"a resolved candidate without a length and no known length", newPolicy(0, 0), lengthArtTrack(0), false},
+		{"an upload with only a doubted resolved length", doubtedPolicy(0), upload(140), false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -248,12 +257,12 @@ func TestPolicy_AResolvedCandidatesFileIsHeldToItsOwnLengthFirst(t *testing.T) {
 		acceptable bool
 		held       float64
 	}{
-		{"a file far from the candidate's own length", service.NewLengthPolicy(0, 0), lengthArtTrack(200), 230, false, 200},
-		{"a file at the candidate's length with nothing else known", service.NewLengthPolicy(0, 0), lengthArtTrack(200), 202, true, 0},
-		{"a file at the candidate's length but far from the saved length", service.NewLengthPolicy(300, 0), lengthArtTrack(200), 202, false, 300},
-		{"a file at the candidate's length and the saved length", service.NewLengthPolicy(205, 0), lengthArtTrack(200), 202, true, 205},
-		{"a resolved candidate that claims no length is held to the saved length", service.NewLengthPolicy(205, 0), lengthArtTrack(0), 260, false, 205},
-		{"an upload is held to the saved length", service.NewLengthPolicy(205, 0), upload(260), 260, false, 205},
+		{"a file far from the candidate's own length", newPolicy(0, 0), lengthArtTrack(200), 230, false, 200},
+		{"a file at the candidate's length with nothing else known", newPolicy(0, 0), lengthArtTrack(200), 202, true, 0},
+		{"a file at the candidate's length but far from the saved length", newPolicy(300, 0), lengthArtTrack(200), 202, false, 300},
+		{"a file at the candidate's length and the saved length", newPolicy(205, 0), lengthArtTrack(200), 202, true, 205},
+		{"a resolved candidate that claims no length is held to the saved length", newPolicy(205, 0), lengthArtTrack(0), 260, false, 205},
+		{"an upload is held to the saved length", newPolicy(205, 0), upload(260), 260, false, 205},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -261,8 +270,8 @@ func TestPolicy_AResolvedCandidatesFileIsHeldToItsOwnLengthFirst(t *testing.T) {
 			if !known {
 				t.Fatalf("FileJudge(%+v) gave no judge, want one", tt.candidate)
 			}
-			acceptable, held := judge.Judge(tt.actual)
-			if acceptable != tt.acceptable || held != tt.held {
+			acceptable, held := judge.Judge(music.KnownTrackLength(tt.actual))
+			if acceptable != tt.acceptable || held != music.KnownTrackLength(tt.held) {
 				t.Errorf("Judge(%v) for %+v = %v, %v, want %v, %v", tt.actual, tt.candidate, acceptable, held, tt.acceptable, tt.held)
 			}
 		})
@@ -275,10 +284,10 @@ func TestFileJudge_ANonFiniteFileLengthIsNeverAcceptable(t *testing.T) {
 		policy    service.LengthPolicy
 		candidate domain.AudioCandidate
 	}{
-		{"held to a saved length", service.NewLengthPolicy(200, 0), upload(0)},
-		{"held to a resolved length", service.NewLengthPolicy(0, 200), upload(0)},
-		{"held to a corroborated length", service.NewLengthPolicy(200, 200), upload(0)},
-		{"held to the candidate's own length", service.NewLengthPolicy(0, 0), lengthArtTrack(200)},
+		{"held to a saved length", newPolicy(200, 0), upload(0)},
+		{"held to a resolved length", newPolicy(0, 200), upload(0)},
+		{"held to a corroborated length", newPolicy(200, 200), upload(0)},
+		{"held to the candidate's own length", newPolicy(0, 0), lengthArtTrack(200)},
 	}
 	for _, j := range judges {
 		judge, known := j.policy.FileJudge(j.candidate)
@@ -286,7 +295,7 @@ func TestFileJudge_ANonFiniteFileLengthIsNeverAcceptable(t *testing.T) {
 			t.Fatalf("%s: FileJudge gave no judge, want one", j.name)
 		}
 		for _, actual := range []float64{math.Inf(1), math.Inf(-1), math.NaN()} {
-			if acceptable, _ := judge.Judge(actual); acceptable {
+			if acceptable, _ := judge.Judge(music.KnownTrackLength(actual)); acceptable {
 				t.Errorf("%s: Judge(%v) = acceptable, want refused: a probe that measured no finite length must never reach the stored length", j.name, actual)
 			}
 		}
@@ -299,17 +308,17 @@ func TestFileJudge_AFileWithNoMeasuredLengthIsNotTheSameRecordingAsAShortTrack(t
 		policy    service.LengthPolicy
 		candidate domain.AudioCandidate
 	}{
-		{"held to the candidate's own four seconds", service.NewLengthPolicy(0, 0), lengthArtTrack(4)},
-		{"held to a corroborated four seconds", service.NewLengthPolicy(4, 4), upload(0)},
-		{"held to a saved fifteen seconds in the loose window", service.NewLengthPolicy(15, 0), upload(0)},
-		{"held to a resolved fifteen seconds in the loose window", service.NewLengthPolicy(0, 15), upload(0)},
+		{"held to the candidate's own four seconds", newPolicy(0, 0), lengthArtTrack(4)},
+		{"held to a corroborated four seconds", newPolicy(4, 4), upload(0)},
+		{"held to a saved fifteen seconds in the loose window", newPolicy(15, 0), upload(0)},
+		{"held to a resolved fifteen seconds in the loose window", newPolicy(0, 15), upload(0)},
 	}
 	for _, j := range judges {
 		judge, known := j.policy.FileJudge(j.candidate)
 		if !known {
 			t.Fatalf("%s: FileJudge gave no judge, want one", j.name)
 		}
-		if acceptable, _ := judge.Judge(0); acceptable {
+		if acceptable, _ := judge.Judge(music.TrackLength{}); acceptable {
 			t.Errorf("%s: Judge(0) = acceptable, want refused: an unknown measurement is never a match", j.name)
 		}
 	}
@@ -332,7 +341,7 @@ func TestSameRecording_ComparesSecondsOnlyWhenBothAreKnownAndPlausible(t *testin
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := service.SameRecording(tt.expected, tt.actual); got != tt.want {
+			if got := music.KnownTrackLength(tt.expected).SameRecording(music.KnownTrackLength(tt.actual)); got != tt.want {
 				t.Errorf("SameRecording(%v, %v) = %v, want %v", tt.expected, tt.actual, got, tt.want)
 			}
 		})

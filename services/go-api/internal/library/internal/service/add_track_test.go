@@ -531,12 +531,12 @@ func TestAddTrackService_AcceptsValidRanges(t *testing.T) {
 	year := time.Now().UTC().Year()
 
 	out, err := service.MustNewAddTrackService(memory.NewTrackRepo(), memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, time.Now, ids.Real).Execute(context.Background(), librarytest.UserId(), service.AddTrackInput{
-		Title:           "Track",
-		Artist:          "Artist",
-		Album:           "Album",
-		Duration:        duration,
-		TrackNumber:     &trackNumber,
-		Year:            &year,
+		Title:       "Track",
+		Artist:      "Artist",
+		Album:       "Album",
+		Duration:    duration,
+		TrackNumber: &trackNumber,
+		Year:        &year,
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

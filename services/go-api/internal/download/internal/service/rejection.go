@@ -25,7 +25,7 @@ func (ac *AcquisitionContext) appendRejection(r RejectionEntry) {
 }
 
 func (ac *AcquisitionContext) rejectionBasis() domain.RejectionBasis {
-	return domain.RejectionBasis{ExpectedSeconds: ac.ExpectedLength(), ReferenceMBID: ac.Identity.MBID}
+	return domain.RejectionBasis{ExpectedSeconds: ac.ExpectedLength().Seconds(), ReferenceMBID: ac.Identity.MBID}
 }
 
 func (s *pipeline) recordRejections(ctx context.Context, ac *AcquisitionContext) {

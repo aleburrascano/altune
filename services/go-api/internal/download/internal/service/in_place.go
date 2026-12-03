@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/redact"
 	"context"
 	"errors"
@@ -66,7 +67,7 @@ func (c *InPlaceChecker) checkStoredFile(ctx context.Context, track *domain.Trac
 }
 
 func (c *InPlaceChecker) judgeInPlace(ctx context.Context, ac *AcquisitionContext, track *domain.TrackSnapshot, path string) (Finding, error) {
-	input := judgeInput(ac, nil, deref(track.StoredDurationSeconds), storedSourceOf(ctx, c.evidence, track))
+	input := judgeInput(ac, nil, track.StoredDuration.Seconds(), storedSourceOf(ctx, c.evidence, track))
 	score, err := c.fingerprintInto(ctx, ac, &input, path)
 	if err != nil {
 		return Finding{}, err
@@ -87,7 +88,7 @@ func (c *InPlaceChecker) fingerprintInto(ctx context.Context, ac *AcquisitionCon
 	if ac.Identity.MBID == "" {
 		return 0, nil
 	}
-	match, err := c.identifier.Identify(ctx, path, 0)
+	match, err := c.identifier.Identify(ctx, path, music.TrackLength{})
 	if errors.Is(err, domain.ErrEmptyFingerprint) {
 		slog.WarnContext(ctx, "acquisition.in_place_fingerprint_empty",
 			logging.KeyTrackID, ac.Track.ID, logging.KeyError, redact.LogError(err))

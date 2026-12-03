@@ -87,12 +87,12 @@ func (r recordedRerecording) FindRerecording(_ context.Context, q domain.Rerecor
 		return domain.TrackLabel{}, false, nil
 	}
 	return domain.TrackLabel{
-		MBID:            r.answer.MBID,
-		Title:           r.answer.Title,
-		Album:           r.answer.Album,
-		Year:            r.answer.Year,
-		ISRC:            r.answer.ISRC,
-		DurationSeconds: r.answer.Duration,
+		MBID:     r.answer.MBID,
+		Title:    r.answer.Title,
+		Album:    r.answer.Album,
+		Year:     r.answer.Year,
+		ISRC:     r.answer.ISRC,
+		Duration: music.KnownTrackLength(r.answer.Duration),
 	}, true, nil
 }
 
@@ -125,16 +125,16 @@ func seededTrack(newIDs ids.Source, kase Case) domain.TrackSnapshot {
 		RejectedSourceKeys: rejectedKeys(kase.ExcludeURLs),
 		Status:             domain.TrackPending,
 	}
-	if length := targetLength(t); length > 0 {
-		track.CatalogDurationSeconds, track.StoredDurationSeconds = &length, &length
+	if length := music.KnownTrackLength(targetLength(t)); length.Known() {
+		track.CatalogDuration, track.StoredDuration = length, length
 	}
 	if kase.Stored == nil {
 		return track
 	}
 	ref := storedAudioRef
 	track.Status, track.AudioRef, track.Streamable = domain.TrackReady, &ref, true
-	if length := kase.Stored.Duration; length > 0 {
-		track.StoredDurationSeconds = &length
+	if length := music.KnownTrackLength(kase.Stored.Duration); length.Known() {
+		track.StoredDuration = length
 	}
 	return track
 }
@@ -169,7 +169,7 @@ func resolverFor(kase Case) ports.RecordingResolver {
 	}
 	isrcRecordings := make([]domain.ISRCRecording, 0, len(res.ISRCRecordings))
 	for _, rec := range res.ISRCRecordings {
-		isrcRecordings = append(isrcRecordings, domain.ISRCRecording{MBID: rec.MBID, Duration: float64(rec.Duration)})
+		isrcRecordings = append(isrcRecordings, domain.ISRCRecording{MBID: rec.MBID, Duration: music.KnownTrackLength(float64(rec.Duration))})
 	}
 	return service.NewRecordedResolver(searchHitsFor(res), isrcRecordings, pinnedFactsFor(res))
 }
@@ -321,7 +321,7 @@ func identityFor(kase Case) domain.ResolvedRecording {
 	return domain.ResolvedRecording{
 		ISRC:     kase.Track.ISRC,
 		MBID:     kase.Track.MBID,
-		Duration: kase.Track.AuthoritativeDuration,
+		Duration: music.KnownTrackLength(kase.Track.AuthoritativeDuration),
 	}
 }
 
@@ -378,9 +378,7 @@ func savedTrackOf(ledger *memory.Ledger, id ids.TrackId) SavedTrack {
 	if saved.ISRC != nil {
 		out.ISRC = *saved.ISRC
 	}
-	if saved.StoredDurationSeconds != nil {
-		out.DurationSeconds = *saved.StoredDurationSeconds
-	}
+	out.DurationSeconds = saved.StoredDuration.Seconds()
 	if saved.Year != nil {
 		out.Year = *saved.Year
 	}

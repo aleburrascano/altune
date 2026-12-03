@@ -3,6 +3,7 @@ package service
 import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"fmt"
 	"log/slog"
@@ -40,7 +41,7 @@ func logEvaluated(ctx context.Context, track TrackRef, ev RankEvaluation) {
 		"source", c.Source,
 		"candidate_title", c.Title,
 		"candidate_channel", c.Channel,
-		"candidate_duration", c.Duration,
+		"candidate_duration", c.Duration.Seconds(),
 		"candidate_views", c.ViewCount,
 		"identity_score", ev.IdentityScore,
 		"metadata_rank", ev.MetadataRank,
@@ -53,12 +54,12 @@ func logEvaluated(ctx context.Context, track TrackRef, ev RankEvaluation) {
 	)
 }
 
-func rankAndCollect(ctx context.Context, track TrackRef, expectedLength float64, candidates []domain.AudioCandidate) ([]domain.AudioCandidate, []RejectionEntry) {
+func rankAndCollect(ctx context.Context, track TrackRef, expectedLength music.TrackLength, candidates []domain.AudioCandidate) ([]domain.AudioCandidate, []RejectionEntry) {
 	ranked, refused, evaluated := Rank(RankTrack{
 		ID:              track.ID,
 		Title:           track.Title,
 		Artist:          track.Artist,
-		ExpectedLength:  expectedLength,
+		ExpectedLength:  expectedLength.Seconds(),
 		CatalogExplicit: track.CatalogExplicit,
 	}, candidates)
 	for _, ev := range evaluated {

@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/shared/childprocess"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/redact"
 	"context"
 	"encoding/json"
@@ -73,7 +74,7 @@ func (p *FfprobeProber) Available() (ffprobe, ffmpeg bool) {
 	return childprocess.BinaryRunnable(p.ffprobe), childprocess.BinaryRunnable(p.ffmpeg)
 }
 
-func (p *FfprobeProber) ProbeDuration(ctx context.Context, filePath string) (float64, error) {
+func (p *FfprobeProber) ProbeDuration(ctx context.Context, filePath string) (music.TrackLength, error) {
 	output, _, err := childprocess.RunWithTimeout(ctx, probeTimeout, p.ffprobe,
 		"-v", "quiet",
 		"-print_format", "json",
@@ -81,7 +82,7 @@ func (p *FfprobeProber) ProbeDuration(ctx context.Context, filePath string) (flo
 		filePath,
 	)
 	if err != nil {
-		return 0, fmt.Errorf("ffprobe: %w", err)
+		return music.TrackLength{}, fmt.Errorf("ffprobe: %w", err)
 	}
 
 	var probe struct {
@@ -90,15 +91,19 @@ func (p *FfprobeProber) ProbeDuration(ctx context.Context, filePath string) (flo
 		} `json:"format"`
 	}
 	if err := json.Unmarshal([]byte(output), &probe); err != nil {
-		return 0, fmt.Errorf("parse ffprobe output: %w", err)
+		return music.TrackLength{}, fmt.Errorf("parse ffprobe output: %w", err)
 	}
 
-	duration, err := strconv.ParseFloat(probe.Format.Duration, 64)
+	seconds, err := strconv.ParseFloat(probe.Format.Duration, 64)
 	if err != nil {
-		return 0, fmt.Errorf("parse duration %q: %w", probe.Format.Duration, err)
+		return music.TrackLength{}, fmt.Errorf("parse duration %q: %w", probe.Format.Duration, err)
 	}
-	if duration <= 0 {
-		return 0, fmt.Errorf("invalid duration: %.2f", duration)
+	if seconds <= 0 {
+		return music.TrackLength{}, fmt.Errorf("invalid duration: %.2f", seconds)
+	}
+	duration, err := music.TrackLengthOf(seconds)
+	if err != nil {
+		return music.TrackLength{}, fmt.Errorf("invalid duration %.2f: %w", seconds, err)
 	}
 	return duration, nil
 }

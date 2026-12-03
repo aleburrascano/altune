@@ -11,6 +11,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/random"
 	"context"
 	"encoding/json"
@@ -161,7 +162,7 @@ func (w *world) asUserUpload() {
 
 func (w *world) storedLengths(catalogSeconds, storedSeconds float64) {
 	w.edit(func(track *memory.LedgerTrack) {
-		track.CatalogDurationSeconds, track.StoredDurationSeconds = &catalogSeconds, &storedSeconds
+		track.CatalogDuration, track.StoredDuration = music.KnownTrackLength(catalogSeconds), music.KnownTrackLength(storedSeconds)
 	})
 }
 
@@ -520,7 +521,7 @@ func TestRunner_TheGateCarriesTheCatalogAndStoredLengths(t *testing.T) {
 		t.Fatalf("ExecuteUpgrade: %v", err)
 	}
 
-	if len(replacer.gates) != 1 || replacer.gates[0].CatalogSeconds != 285 || replacer.gates[0].StoredSeconds != 231 {
+	if len(replacer.gates) != 1 || replacer.gates[0].CatalogLength.Seconds() != 285 || replacer.gates[0].StoredLength.Seconds() != 231 {
 		t.Errorf("gates = %+v, want one carrying catalog 285 s and stored 231 s", replacer.gates)
 	}
 }
@@ -540,7 +541,7 @@ func TestRunner_ALowBitrateGateAlsoCarriesTheCatalogAndStoredLengths(t *testing.
 		t.Fatalf("gates = %+v, want one", replacer.gates)
 	}
 	g := replacer.gates[0]
-	if g.Stored.ID != "18" || g.FloorKbps != 112 || g.CatalogSeconds != 195 || g.StoredSeconds != 292 {
+	if g.Stored.ID != "18" || g.FloorKbps != 112 || g.CatalogLength.Seconds() != 195 || g.StoredLength.Seconds() != 292 {
 		t.Errorf("gate = %+v, want stored format 18, floor 112, catalog 195 s and stored 292 s", g)
 	}
 }
@@ -554,7 +555,7 @@ func TestRunner_ATrackWithNoKnownLengthsGetsAGateWithTheLengthRescueOff(t *testi
 		t.Fatalf("ExecuteUpgrade: %v", err)
 	}
 
-	if len(replacer.gates) != 1 || replacer.gates[0].CatalogSeconds != 0 || replacer.gates[0].StoredSeconds != 0 {
+	if len(replacer.gates) != 1 || replacer.gates[0].CatalogLength.Known() || replacer.gates[0].StoredLength.Known() {
 		t.Errorf("gates = %+v, want one with catalog and stored lengths 0", replacer.gates)
 	}
 }

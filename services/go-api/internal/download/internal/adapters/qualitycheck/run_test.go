@@ -1622,7 +1622,7 @@ func factsOf(c qualitycheck.Candidate) qualitycheck.Candidate {
 
 func emitted(c domain.AudioCandidate) qualitycheck.Candidate {
 	return qualitycheck.Candidate{
-		Title: c.Title, URL: c.URL, Channel: c.Channel, Categories: c.Categories, Duration: c.Duration,
+		Title: c.Title, URL: c.URL, Channel: c.Channel, Categories: c.Categories, Duration: c.Duration.Seconds(),
 		ViewCount: c.ViewCount, Resolved: c.IsResolved(), Kind: string(c.Kind), Artists: c.Artists, Album: c.Album, Explicit: c.Explicit,
 	}
 }
@@ -1634,7 +1634,7 @@ func TestRun_ObservedCandidatesGoThroughTheAdapters(t *testing.T) {
 	pinReq.CatalogSources = []domain.CatalogSource{{Provider: string(domain.ProviderYouTube), ExternalID: "abcdefghijk"}}
 
 	t.Run("ytmsearch song", func(t *testing.T) {
-		song := ytmsearch.Song{VideoID: "abcdefghijk", Title: "Halo", Artists: []string{"Nova"}, Album: "Glow", DurationSeconds: 201, Type: ytmsearch.VideoTypeAudioOnly, Explicit: true}
+		song := ytmsearch.Song{VideoID: "abcdefghijk", Title: "Halo", Artists: []string{"Nova"}, Album: "Glow", Duration: music.KnownTrackLength(201), Type: ytmsearch.VideoTypeAudioOnly, Explicit: true}
 		want, err := ytmsearch.NewSource(fixedSongs{song}, nil).Find(ctx, req)
 		if err != nil || len(want) != 1 {
 			t.Fatalf("ytmsearch Find = %v, %v", want, err)

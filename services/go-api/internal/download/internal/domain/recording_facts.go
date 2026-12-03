@@ -1,17 +1,19 @@
 package domain
 
+import "altune/go-api/internal/shared/music"
+
 type RecordingFacts struct {
 	MBID           MBID
 	Title          string
 	Disambiguation string
 	Artists        []string
 	ISRCs          []string
-	Duration       float64
+	Duration       music.TrackLength
 }
 
 type ISRCRecording struct {
 	MBID     MBID
-	Duration float64
+	Duration music.TrackLength
 }
 
 type RerecordingQuery struct {
@@ -37,7 +39,7 @@ type RecordingDetail struct {
 	Title            string
 	ArtistIDs        []MBID
 	ISRCs            []string
-	Duration         float64
+	Duration         music.TrackLength
 	FirstReleaseDate string
 	Releases         []RecordingRelease
 }

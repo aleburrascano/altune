@@ -180,7 +180,7 @@ type recordedSongs []ObservedSong
 func (r recordedSongs) SearchSongs(context.Context, string) ([]ytmsearch.Song, error) {
 	songs := make([]ytmsearch.Song, len(r))
 	for i, song := range r {
-		songs[i] = ytmsearch.Song(song)
+		songs[i] = song.song()
 	}
 	return songs, nil
 }
@@ -250,12 +250,16 @@ func (p *casePorts) candidateAt(path string) (Candidate, bool) {
 	return cand, ok
 }
 
-func (p *casePorts) ProbeDuration(_ context.Context, filePath string) (float64, error) {
+func (p *casePorts) ProbeDuration(_ context.Context, filePath string) (music.TrackLength, error) {
 	cand, ok := p.candidateAt(filePath)
 	if !ok {
-		return 0, fmt.Errorf("eval: probe of unknown path %q", filePath)
+		return music.TrackLength{}, fmt.Errorf("eval: probe of unknown path %q", filePath)
 	}
-	return cand.probedDuration(), nil
+	probed, err := music.TrackLengthOf(cand.probedDuration())
+	if err != nil {
+		return music.TrackLength{}, fmt.Errorf("eval: probe of %q: %w", filePath, err)
+	}
+	return probed, nil
 }
 
 func (p *casePorts) ValidateDecodable(_ context.Context, filePath string) error {
@@ -269,7 +273,7 @@ func (p *casePorts) ValidateDecodable(_ context.Context, filePath string) error 
 	return nil
 }
 
-func (p *casePorts) Identify(_ context.Context, filePath string, _ float64) (domain.RecordingMatch, error) {
+func (p *casePorts) Identify(_ context.Context, filePath string, _ music.TrackLength) (domain.RecordingMatch, error) {
 	cand, ok := p.candidateAt(filePath)
 	if !ok || (len(cand.RecordingMBIDs) == 0 && cand.AcoustID == "" && len(cand.AcoustIDResults) == 0) {
 		return domain.RecordingMatch{}, nil
@@ -321,7 +325,7 @@ func (c Candidate) chromaprintResults(trackArtist string) []domain.AcoustIDResul
 	}
 	recordings := make([]domain.LinkedRecording, 0, len(c.RecordingMBIDs))
 	for _, mbid := range c.RecordingMBIDs {
-		recordings = append(recordings, domain.LinkedRecording{MBID: mbid, Title: c.Title, Artists: []string{trackArtist}, Duration: c.Duration})
+		recordings = append(recordings, domain.LinkedRecording{MBID: mbid, Title: c.Title, Artists: []string{trackArtist}, Duration: music.KnownTrackLength(c.Duration)})
 	}
 	return []domain.AcoustIDResult{{ID: c.AcoustID, Score: 1, Recordings: recordings}}
 }

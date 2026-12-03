@@ -1,5 +1,7 @@
 package domain
 
+import "altune/go-api/internal/shared/music"
+
 const (
 	UnplayableDRM     = "drm"
 	UnplayablePreview = "preview"
@@ -16,7 +18,7 @@ const (
 
 type AudioCandidate struct {
 	Title       string
-	Duration    float64
+	Duration    music.TrackLength
 	URL         string
 	Channel     string
 	Categories  []string

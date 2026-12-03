@@ -138,7 +138,7 @@ func TestReplaceGated_AnUnprobedFileGetsNoLengthRescue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
-	gate := service.ReplacementGate{Current: domain.GradeB, CatalogSeconds: 285, StoredSeconds: 231}
+	gate := service.ReplacementGate{Current: domain.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(231)}
 
 	_, err = svc.ReplaceGated(context.Background(), domain.AcquisitionJob{UserID: served.userID}, snapshot, gate)
 
@@ -178,8 +178,7 @@ func acquireStoring(t *testing.T, candidate domain.AudioCandidate, opts ...func(
 func acquireStoringVerified(t *testing.T, candidate domain.AudioCandidate, wiring service.VerificationPorts, opts ...func(*service.AcquireTrackAudioService)) storedAcquisition {
 	t.Helper()
 	track := pendingBlindingLights()
-	length := blindingLightsLength
-	track.CatalogDurationSeconds = &length
+	track.CatalogDuration = music.KnownTrackLength(blindingLightsLength)
 	ledger, err := acquireVerified(t, track, &offeringSource{found: []domain.AudioCandidate{candidate}}, wiring, noStages(), opts...)
 	requireReady(t, ledger, track.ID, err)
 	got, _ := ledger.Track(track.ID)
@@ -355,8 +354,7 @@ func TestExecute_StoresTheSourceURLOfTheFileItKept(t *testing.T) {
 				found[0].Title = tc.firstTitle
 			}
 			track := pendingBlindingLights()
-			length := blindingLightsLength
-			track.CatalogDurationSeconds = &length
+			track.CatalogDuration = music.KnownTrackLength(blindingLightsLength)
 
 			ledger, err := acquireVerified(t, track, perURLSource{found: found, formats: tc.formats, broken: tc.broken}, resolving(resolvedTo(blindingLightsRecording), tc.wiring), noStages(tc.stages...))
 

@@ -12,6 +12,7 @@ import (
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/random/randomtest"
 	"context"
 	"encoding/json"
@@ -62,7 +63,7 @@ func useSource(track *ledgerTrack, url string) { track.AudioSourceURL = &url }
 
 func withCatalogLength(t *testing.T, ledger *memory.Ledger, track ledgerTrack, seconds float64) ledgerTrack {
 	t.Helper()
-	track.CatalogDurationSeconds = &seconds
+	track.CatalogDuration = music.KnownTrackLength(seconds)
 	ledger.Seed(track)
 	return track
 }
@@ -2820,8 +2821,7 @@ func scheduledOutcome(t *testing.T, source ports.AudioSource) domain.Acquisition
 	t.Helper()
 	recorder := memory.NewOutcomeRepo(time.Now)
 	track := pendingBlindingLights()
-	length := blindingLightsLength
-	track.CatalogDurationSeconds = &length
+	track.CatalogDuration = music.KnownTrackLength(blindingLightsLength)
 	ledger := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: track})
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(source), newFakeAudioStore())
 	scheduler := newTestScheduler(svc, 1, time.Now, withTestOutcomes(recorder))
@@ -3285,7 +3285,7 @@ func TestExecute_ALedgerRefusalForAStaleFenceSurfacesErrLeaseLostWithTheCause(t 
 func TestScheduler_OutcomeCarriesTheRunsConfidenceSourceAndLengths(t *testing.T) {
 	const target = 215.0
 	stored := namedCandidate("https://youtube.com/watch?v=abcdefghijk")
-	stored.Duration = 214
+	stored.Duration = music.KnownTrackLength(214)
 	audio := filepath.Join(t.TempDir(), "song.mp3")
 	if err := os.WriteFile(audio, []byte("audio"), 0o600); err != nil {
 		t.Fatalf("write audio: %v", err)

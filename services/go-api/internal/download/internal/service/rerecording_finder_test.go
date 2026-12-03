@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/download/downloadtest"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"errors"
 	"fmt"
@@ -47,7 +48,7 @@ func official(title, date string) []domain.RecordingRelease {
 func itsOnlyLoveOriginal() domain.RecordingDetail {
 	return domain.RecordingDetail{
 		MBID: itsOnlyLove, Title: "It’s Only Love", ArtistIDs: []domain.MBID{bryanAdams},
-		Duration: 195, FirstReleaseDate: "1984-10-29", Releases: official("Reckless", "1984-10-29"),
+		Duration: music.KnownTrackLength(195), FirstReleaseDate: "1984-10-29", Releases: official("Reckless", "1984-10-29"),
 	}
 }
 
@@ -72,7 +73,7 @@ func itsOnlyLoveWork() *stubRerecordingLookup {
 	}
 	details[itsOnlyLoveClassi] = domain.RecordingDetail{
 		MBID: itsOnlyLoveClassi, Title: "It’s Only Love (classic version)", ArtistIDs: []domain.MBID{bryanAdams},
-		ISRCs: []string{"IETLH2500023"}, Duration: 194, FirstReleaseDate: "2025-04-25", Releases: official("It’s Only Love", "2025-04-25"),
+		ISRCs: []string{"IETLH2500023"}, Duration: music.KnownTrackLength(194), FirstReleaseDate: "2025-04-25", Releases: official("It’s Only Love", "2025-04-25"),
 	}
 	return &stubRerecordingLookup{work: work, details: details}
 }
@@ -94,7 +95,7 @@ func TestFindRerecording_BryanAdamsItsOnlyLoveTakesTheClassicVersionWithAnISRC(t
 
 	want := domain.TrackLabel{
 		MBID: itsOnlyLoveClassi, Title: "It’s Only Love (classic version)", Album: "It’s Only Love",
-		Year: 2025, ISRC: "IETLH2500023", DurationSeconds: 194,
+		Year: 2025, ISRC: "IETLH2500023", Duration: music.KnownTrackLength(194),
 	}
 	if !found || label != want {
 		t.Fatalf("FindRerecording = %+v, %v; want %+v, true", label, found, want)

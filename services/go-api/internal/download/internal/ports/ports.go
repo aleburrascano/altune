@@ -22,7 +22,7 @@ type CooldownStore interface {
 }
 
 type AudioIdentifier interface {
-	Identify(ctx context.Context, filePath string, fullLengthForPreview float64) (domain.RecordingMatch, error)
+	Identify(ctx context.Context, filePath string, fullLengthForPreview music.TrackLength) (domain.RecordingMatch, error)
 }
 
 type TrackRequeuer interface {
@@ -64,7 +64,7 @@ type PreviewMatcher interface {
 }
 
 type AudioProber interface {
-	ProbeDuration(ctx context.Context, filePath string) (float64, error)
+	ProbeDuration(ctx context.Context, filePath string) (music.TrackLength, error)
 
 	ValidateDecodable(ctx context.Context, filePath string) error
 }

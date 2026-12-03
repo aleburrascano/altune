@@ -26,7 +26,7 @@ func TestNewRecorded_ServesThePinnedFactsForThePinnedMBIDAlone(t *testing.T) {
 
 func TestNewRecorded_ResolvesFromTheRecordedSearchAndISRCAnswers(t *testing.T) {
 	hits := []music.RecordingIdentity{{Title: "Drinking in L.A.", Artist: "Bran Van 3000", ISRC: "CAA509814003", RecordingMBID: "remix-mbid", DurationSeconds: 236}}
-	isrc := []domain.ISRCRecording{{MBID: "album-version", Duration: 237}}
+	isrc := []domain.ISRCRecording{{MBID: "album-version", Duration: music.KnownTrackLength(237)}}
 
 	identity, err := service.NewRecordedResolver(hits, isrc, nil).Resolve(context.Background(), drinkingQuery)
 

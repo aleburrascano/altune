@@ -48,7 +48,7 @@ func TestRecordingsByISRC_CarriesEachRecordingAndItsLength(t *testing.T) {
 
 	got, err := downloadfromsearch.NewRecordings(mb).RecordingsByISRC(context.Background(), "CAA509814003")
 
-	want := []download.ISRCRecording{{MBID: "single-edit", Duration: 220}, {MBID: "album", Duration: 237}}
+	want := []download.ISRCRecording{{MBID: "single-edit", Duration: music.KnownTrackLength(220)}, {MBID: "album", Duration: music.KnownTrackLength(237)}}
 	if err != nil || !reflect.DeepEqual(got, want) || mb.asked != "CAA509814003" {
 		t.Errorf("recordings %+v, err %v, asked %q; want %+v for the asked ISRC", got, err, mb.asked, want)
 	}
@@ -64,7 +64,7 @@ func TestRecordingByMBID_CarriesEveryFactAcrossTheDiscoveryBoundary(t *testing.T
 
 	want := download.RecordingFacts{
 		MBID: cureLiveMBID, Title: "Boys Don’t Cry", Disambiguation: "live, 1991-03-03: The Limehouse, London, UK",
-		Artists: []string{"The Cure"}, ISRCs: []string{"GBAAA8000001"}, Duration: 187,
+		Artists: []string{"The Cure"}, ISRCs: []string{"GBAAA8000001"}, Duration: music.KnownTrackLength(187),
 	}
 	if err != nil || !found || !reflect.DeepEqual(facts, want) || mb.asked != cureLiveMBID {
 		t.Errorf("facts %+v found %v err %v asked %q; want %+v", facts, found, err, mb.asked, want)
@@ -99,7 +99,7 @@ func TestRecordingDetail_CarriesEveryFactAndRelease(t *testing.T) {
 
 	want := download.RecordingDetail{
 		MBID: "classic", Title: "It’s Only Love (classic version)", ArtistIDs: []download.MBID{"bryan-adams"},
-		ISRCs: []string{"IETLH2500023"}, Duration: 194, FirstReleaseDate: "2025-04-25",
+		ISRCs: []string{"IETLH2500023"}, Duration: music.KnownTrackLength(194), FirstReleaseDate: "2025-04-25",
 		Releases: []download.RecordingRelease{{Title: "It’s Only Love", Date: "2025-04-25", Status: "Official"}},
 	}
 	if err != nil || !found || !reflect.DeepEqual(got, want) || mb.asked != "classic" {

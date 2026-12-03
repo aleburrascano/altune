@@ -43,7 +43,7 @@ func score(track RankTrack, c domain.AudioCandidate, maxViews int64) entry {
 	return entry{
 		ident:         identityScore(track.Title, track.Artist, c.Title),
 		meta:          metadataRank(c, uploader, track.ExpectedLength, maxViews),
-		durationDelta: durationDelta(track.ExpectedLength, c.Duration),
+		durationDelta: durationDelta(track.ExpectedLength, c.Duration.Seconds()),
 		qualDistance:  qualifierDistance(track.Title, c.Title),
 		artistMatch:   artistMatchesCandidate(track.Artist, c),
 		uploader:      uploader,
@@ -71,7 +71,7 @@ func identityScore(trackTitle, trackArtist, candidateTitle string) float64 {
 func metadataRank(c domain.AudioCandidate, uploader string, expectedLength float64, maxViews int64) float64 {
 	channel := channelScore(uploader, c.Channel)
 	category := categoryScore(c.Categories)
-	length := durationScore(expectedLength, c.Duration)
+	length := durationScore(expectedLength, c.Duration.Seconds())
 	views := viewScore(c.ViewCount, maxViews)
 	return channelWeight*channel + lengthWeight*length + categoryWeight*category + viewsWeight*views
 }

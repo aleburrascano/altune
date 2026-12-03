@@ -3,6 +3,7 @@ package service_test
 import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/service"
+	"altune/go-api/internal/shared/music"
 	"testing"
 )
 
@@ -17,7 +18,7 @@ func albumIdentity() domain.ResolvedRecording {
 }
 
 func survivingAlbum() []domain.LinkedRecording {
-	return []domain.LinkedRecording{{MBID: drinkingAlbum, Duration: 236}}
+	return []domain.LinkedRecording{{MBID: drinkingAlbum, Duration: music.KnownTrackLength(236)}}
 }
 
 func doubted(identity domain.ResolvedRecording) domain.ResolvedRecording {

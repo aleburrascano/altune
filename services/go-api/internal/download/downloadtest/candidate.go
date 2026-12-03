@@ -2,6 +2,7 @@ package downloadtest
 
 import (
 	"altune/go-api/internal/download/internal/domain"
+	"altune/go-api/internal/shared/music"
 )
 
 type CandidateOption func(*domain.AudioCandidate)
@@ -28,7 +29,7 @@ func WithTitle(title string) CandidateOption {
 }
 
 func WithDuration(seconds float64) CandidateOption {
-	return func(c *domain.AudioCandidate) { c.Duration = seconds }
+	return func(c *domain.AudioCandidate) { c.Duration = music.KnownTrackLength(seconds) }
 }
 
 func WithChannel(channel string) CandidateOption {

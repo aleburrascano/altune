@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/service"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"os"
 	"path/filepath"
@@ -56,7 +57,7 @@ func TestSelect_RanksArtTracksByTheResolvedLengthWhenTheTrackHasNone(t *testing.
 	}
 	svc := service.MustNewAcquireTrackAudioService(&pendingLedger{track: track}, service.NewSourceRegistry(source), storedAudio{},
 		scratchfiles.New(),
-		resolving(&resolver{identity: domain.ResolvedRecording{Duration: 128}}, noVerification()), noStages())
+		resolving(&resolver{identity: domain.ResolvedRecording{Duration: music.KnownTrackLength(128)}}, noVerification()), noStages())
 
 	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 

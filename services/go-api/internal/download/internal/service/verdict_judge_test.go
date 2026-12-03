@@ -3,13 +3,14 @@ package service_test
 import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/service"
+	"altune/go-api/internal/shared/music"
 	"testing"
 )
 
 var productionCuts = service.CutsWithProvenMax(0.10)
 
 func linked(mbid, title string, length float64, artists ...string) domain.AcoustIDResult {
-	return domain.AcoustIDResult{ID: domain.AcoustID("aid-" + mbid), Score: 0.97, Recordings: []domain.LinkedRecording{{MBID: domain.MBID(mbid), Title: title, Artists: artists, Duration: length}}}
+	return domain.AcoustIDResult{ID: domain.AcoustID("aid-" + mbid), Score: 0.97, Recordings: []domain.LinkedRecording{{MBID: domain.MBID(mbid), Title: title, Artists: artists, Duration: music.KnownTrackLength(length)}}}
 }
 
 func preview(rate float64) *service.PreviewEvidence {

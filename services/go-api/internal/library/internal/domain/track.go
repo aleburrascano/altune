@@ -367,9 +367,9 @@ func (t *Track) AdoptISRC(isrc string) {
 }
 
 type recordingLabel struct {
-	mbid     MBID
-	title    string
-	album    string
+	mbid  MBID
+	title string
+	album string
 }
 
 func validateRecordingLabel(mbid MBID, title, album string) (recordingLabel, error) {

@@ -52,8 +52,8 @@ func TestYtDlpAudioSearcher_Search(t *testing.T) {
 	if first.URL == "" {
 		t.Error("first candidate has empty URL")
 	}
-	if first.Duration <= 0 {
-		t.Errorf("first candidate Duration = %v, want > 0", first.Duration)
+	if !first.Duration.Known() {
+		t.Errorf("first candidate Duration = %v, want > 0", first.Duration.Seconds())
 	}
 }
 

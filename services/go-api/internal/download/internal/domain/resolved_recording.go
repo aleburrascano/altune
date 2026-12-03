@@ -1,5 +1,7 @@
 package domain
 
+import "altune/go-api/internal/shared/music"
+
 type RecordingProvider string
 
 const (
@@ -17,14 +19,14 @@ type ProviderRef struct {
 type ResolvedRecording struct {
 	ISRC             string
 	MBID             MBID
-	Duration         float64
+	Duration         music.TrackLength
 	Sources          []ProviderRef
 	MBIDs            []MBID
 	ReferenceDoubted bool
 }
 
 func (r ResolvedRecording) IsZero() bool {
-	return r.ISRC == "" && r.MBID == "" && r.Duration == 0 && len(r.Sources) == 0
+	return r.ISRC == "" && r.MBID == "" && !r.Duration.Known() && len(r.Sources) == 0
 }
 
 func (r ResolvedRecording) SourceFor(provider RecordingProvider) (ProviderRef, bool) {

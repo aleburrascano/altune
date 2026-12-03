@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/expiringcache"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/parallel"
 	"altune/go-api/internal/shared/redact"
 	"context"
@@ -430,12 +431,12 @@ func validatedOutputPath(outDir, printed string) (string, error) {
 }
 
 type Entry struct {
-	Title      string   `json:"title"`
-	Duration   float64  `json:"duration"`
-	WebpageURL string   `json:"webpage_url"`
-	Channel    string   `json:"channel"`
-	Categories []string `json:"categories"`
-	ViewCount  int64    `json:"view_count"`
+	Title      string            `json:"title"`
+	Duration   music.TrackLength `json:"duration"`
+	WebpageURL string            `json:"webpage_url"`
+	Channel    string            `json:"channel"`
+	Categories []string          `json:"categories"`
+	ViewCount  int64             `json:"view_count"`
 }
 
 func CandidateFromEntry(e Entry) domain.AudioCandidate {

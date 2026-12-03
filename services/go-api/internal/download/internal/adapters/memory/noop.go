@@ -13,7 +13,7 @@ type noopAudioIdentifier struct{}
 
 func NoopAudioIdentifier() ports.AudioIdentifier { return noopAudioIdentifier{} }
 
-func (noopAudioIdentifier) Identify(context.Context, string, float64) (domain.RecordingMatch, error) {
+func (noopAudioIdentifier) Identify(context.Context, string, music.TrackLength) (domain.RecordingMatch, error) {
 	return domain.RecordingMatch{}, domain.ErrNoAudioIdentifier
 }
 

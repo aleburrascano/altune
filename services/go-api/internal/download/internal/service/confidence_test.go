@@ -254,8 +254,7 @@ func TestExecute_WritesBackOnlyAProvenISRCAndStoresWhereItCameFrom(t *testing.T)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			track := pendingBlindingLights()
-			length := catalogLength
-			track.ISRC, track.CatalogMBID, track.CatalogDurationSeconds = tt.catalogISRC, tt.catalogMBID, &length
+			track.ISRC, track.CatalogMBID, track.CatalogDuration = tt.catalogISRC, tt.catalogMBID, music.KnownTrackLength(catalogLength)
 			wiring := noVerification()
 			if tt.identifier != nil {
 				wiring = verifiedBy(tt.identifier)
@@ -288,10 +287,9 @@ func TestExecute_DrinkingInLAWritesNoGuessedISRC(t *testing.T) {
 	)
 	recorded := service.NewRecordedResolver(
 		[]music.RecordingIdentity{{Title: "Drinking in L.A.", Artist: "Bran Van 3000", ISRC: drinkingISRC, RecordingMBID: drinkingRemix, DurationSeconds: 236}},
-		[]domain.ISRCRecording{{MBID: drinkingAlbum, Duration: 236}}, nil)
+		[]domain.ISRCRecording{{MBID: drinkingAlbum, Duration: music.KnownTrackLength(236)}}, nil)
 	track := pendingBlindingLights()
-	catalogLength := 236.0
-	track.Title, track.Artist, track.Album, track.CatalogDurationSeconds = "Drinking in L.A.", "Bran Van 3000", "Glee", &catalogLength
+	track.Title, track.Artist, track.Album, track.CatalogDuration = "Drinking in L.A.", "Bran Van 3000", "Glee", music.KnownTrackLength(236)
 	source := &offeringSource{found: []domain.AudioCandidate{downloadtest.Candidate(
 		"https://www.youtube.com/watch?v=-_5yNLsZ5Pk",
 		downloadtest.WithTitle("Drinking in L.A."),

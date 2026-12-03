@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/download/downloadtest"
 	"altune/go-api/internal/download/internal/adapters/ytmsearch"
 	"altune/go-api/internal/download/internal/domain"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"errors"
 	"net/http"
@@ -31,10 +32,10 @@ func (d *recordingDownloader) Download(_ context.Context, url, outDir string) (d
 }
 
 func atv(id, title string, artists []string, seconds int, explicit bool) ytmsearch.Song {
-	return ytmsearch.Song{VideoID: id, Title: title, Artists: artists, DurationSeconds: seconds, Type: ytmsearch.VideoTypeAudioOnly, Explicit: explicit}
+	return ytmsearch.Song{VideoID: id, Title: title, Artists: artists, Duration: music.KnownTrackLength(float64(seconds)), Type: ytmsearch.VideoTypeAudioOnly, Explicit: explicit}
 }
 
-var vibesRequest = domain.FindRequest{Title: "2021 Vibes", Artist: "LUCKI", Duration: 125}
+var vibesRequest = domain.FindRequest{Title: "2021 Vibes", Artist: "LUCKI", Duration: music.KnownTrackLength(125)}
 
 func find(t *testing.T, songs []ytmsearch.Song, req domain.FindRequest) []domain.AudioCandidate {
 	t.Helper()
@@ -54,7 +55,7 @@ func TestSource_AStrongArtTrackHitIsOneResolvedCandidate(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("candidates = %v, want 1", got)
 	}
-	if got[0].URL != "https://music.youtube.com/watch?v=LMDLNLM6Ji8" || !got[0].IsResolved() || got[0].Duration != 125 || !got[0].Explicit {
+	if got[0].URL != "https://music.youtube.com/watch?v=LMDLNLM6Ji8" || !got[0].IsResolved() || got[0].Duration.Seconds() != 125 || !got[0].Explicit {
 		t.Errorf("candidate = %+v, want a resolved, explicit music.youtube.com candidate of 125 s", got[0])
 	}
 	if len(search.queries) != 1 || search.queries[0] != "2021 Vibes LUCKI" {
@@ -77,8 +78,8 @@ func TestSource_AHitWithoutAValidVideoIDIsNeverTheCandidate(t *testing.T) {
 
 func TestSource_NoCandidateUnlessEveryCheckPasses(t *testing.T) {
 	cases := map[string]ytmsearch.Song{
-		"music video":        {VideoID: "u4GAeAYGAqE", Title: "2021 Vibes", Artists: []string{"LUCKI"}, DurationSeconds: 125, Type: ytmsearch.VideoTypeOfficialVideo},
-		"user upload":        {VideoID: "abcdefghijk", Title: "2021 Vibes", Artists: []string{"LUCKI"}, DurationSeconds: 125, Type: ytmsearch.VideoTypeUserUpload},
+		"music video":        {VideoID: "u4GAeAYGAqE", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(125), Type: ytmsearch.VideoTypeOfficialVideo},
+		"user upload":        {VideoID: "abcdefghijk", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Duration: music.KnownTrackLength(125), Type: ytmsearch.VideoTypeUserUpload},
 		"other title":        atv("aaaaaaaaaaa", "Karma A Bitch", []string{"LUCKI"}, 125, true),
 		"remix of the title": atv("bbbbbbbbbbb", "2021 Vibes (Remix)", []string{"LUCKI"}, 125, true),
 		"other artist":       atv("ccccccccccc", "2021 Vibes", []string{"Someone Else"}, 125, true),
@@ -121,19 +122,19 @@ func TestSource_CreditAndTitleQuirksStillMatch(t *testing.T) {
 		song ytmsearch.Song
 	}{
 		"dollar sign in the credit": {
-			req:  domain.FindRequest{Title: "Teen Bean", Artist: "Ken Carson", Duration: 119},
+			req:  domain.FindRequest{Title: "Teen Bean", Artist: "Ken Carson", Duration: music.KnownTrackLength(119)},
 			song: atv("eeeeeeeeeee", "Teen Bean", []string{"Ken Car$on"}, 120, true),
 		},
 		"bonus tag on the title": {
-			req:  domain.FindRequest{Title: "Y NOT?", Artist: "LUCKI", Duration: 148},
+			req:  domain.FindRequest{Title: "Y NOT?", Artist: "LUCKI", Duration: music.KnownTrackLength(148)},
 			song: atv("fffffffffff", "Y NOT? (Bonus)", []string{"LUCKI"}, 149, true),
 		},
 		"featured artist in the title": {
-			req:  domain.FindRequest{Title: "Syrup Sandwiches", Artist: "Cordae", Duration: 173},
+			req:  domain.FindRequest{Title: "Syrup Sandwiches", Artist: "Cordae", Duration: music.KnownTrackLength(173)},
 			song: atv("ggggggggggg", "Syrup Sandwiches (feat. Joey Bada$$)", []string{"Cordae"}, 173, true),
 		},
 		"second credited artist": {
-			req:  domain.FindRequest{Title: "Our 25th Birthday", Artist: "Central Cee", Duration: 308},
+			req:  domain.FindRequest{Title: "Our 25th Birthday", Artist: "Central Cee", Duration: music.KnownTrackLength(308)},
 			song: atv("hhhhhhhhhhh", "Our 25th Birthday", []string{"Dave", "Central Cee"}, 308, true),
 		},
 	}
@@ -161,7 +162,7 @@ func TestSource_TheSavedLengthDoesNotGateTheMatch(t *testing.T) {
 	}
 	for name, saved := range cases {
 		t.Run(name, func(t *testing.T) {
-			req := domain.FindRequest{Title: "Demigod", Artist: "SLAYR", Duration: saved}
+			req := domain.FindRequest{Title: "Demigod", Artist: "SLAYR", Duration: music.KnownTrackLength(saved)}
 			if got := find(t, []ytmsearch.Song{atv("jjjjjjjjjjj", "Demigod", []string{"slayr"}, 168, true)}, req); len(got) != 1 {
 				t.Errorf("candidates = %+v, want the official track", got)
 			}
@@ -173,7 +174,7 @@ func TestSource_TheClosestLengthBreaksATie(t *testing.T) {
 	got := find(t, []ytmsearch.Song{
 		atv("kkkkkkkkkkk", "Human", []string{"The Human League"}, 300, false),
 		atv("lllllllllll", "Human", []string{"The Human League"}, 266, false),
-	}, domain.FindRequest{Title: "Human", Artist: "The Human League", Duration: 264})
+	}, domain.FindRequest{Title: "Human", Artist: "The Human League", Duration: music.KnownTrackLength(264)})
 	if len(got) != 1 || got[0].URL != "https://music.youtube.com/watch?v=lllllllllll" {
 		t.Errorf("candidates = %+v, want the 266 s track closest to the saved length", got)
 	}
@@ -184,7 +185,7 @@ func TestSource_TheCatalogAlbumBreaksATie(t *testing.T) {
 	compilation.Album = "Greatest Hits"
 	original := atv("nnnnnnnnnnn", "Human", []string{"The Human League"}, 300, false)
 	original.Album = "Crash"
-	req := domain.FindRequest{Title: "Human", Artist: "The Human League", Album: "crash", Duration: 264}
+	req := domain.FindRequest{Title: "Human", Artist: "The Human League", Album: "crash", Duration: music.KnownTrackLength(264)}
 
 	got := find(t, []ytmsearch.Song{compilation, original}, req)
 	if len(got) != 1 || got[0].URL != "https://music.youtube.com/watch?v=nnnnnnnnnnn" {
@@ -213,7 +214,7 @@ func TestSource_FetchDownloadsTheCandidateURL(t *testing.T) {
 func TestSource_TheArtTrackCarriesWhatTheSearchObserved(t *testing.T) {
 	song := atv("abc12345678", "Finesse", []string{"Bruno Mars"}, 191, false)
 	song.Album = "24K Magic"
-	req := domain.FindRequest{Title: "Finesse", Artist: "Bruno Mars", Duration: 191}
+	req := domain.FindRequest{Title: "Finesse", Artist: "Bruno Mars", Duration: music.KnownTrackLength(191)}
 
 	got := find(t, []ytmsearch.Song{song}, req)
 	if len(got) != 1 {
@@ -302,7 +303,7 @@ func TestSource_TheArtTrackCarriesNoPlaceholderText(t *testing.T) {
 
 func TestSource_AFeaturingBracketIsACreditNotATitle(t *testing.T) {
 	song := atv("abc12345678", "Finesse (featuring Cardi B)", []string{"Bruno Mars"}, 191, false)
-	req := domain.FindRequest{Title: "Finesse", Artist: "Bruno Mars", Duration: 191}
+	req := domain.FindRequest{Title: "Finesse", Artist: "Bruno Mars", Duration: music.KnownTrackLength(191)}
 
 	if got := find(t, []ytmsearch.Song{song}, req); len(got) != 1 {
 		t.Fatalf("candidates = %v, want the featuring art track taken as a strong hit", got)

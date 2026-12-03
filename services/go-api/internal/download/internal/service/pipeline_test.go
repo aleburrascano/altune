@@ -42,7 +42,7 @@ func TestSelect_SymbolOnlyArtistDoesNotRescueUnrelatedCandidate(t *testing.T) {
 		downloadtest.WithTitle("Completely Unrelated Cooking Show Full Episode Forty Seven Nonsense"),
 		downloadtest.WithChannel("CookingChannel"),
 	)}}
-	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "Must Be the Moon", Artist: "!!!", CatalogDuration: 253}}
+	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "Must Be the Moon", Artist: "!!!", CatalogDuration: music.KnownTrackLength(253)}}
 
 	err := runPipeline(context.Background(), service.NewSourceRegistry(source), ac)
 
@@ -138,7 +138,7 @@ func TestSelect_PrefersTheTopicUploadOverCoversAndUnrelatedVideos(t *testing.T) 
 		),
 	}}
 	ac := &service.AcquisitionContext{Track: service.TrackRef{
-		Title: "Blinding Lights", Artist: "The Weeknd", CatalogDuration: 200, ISRC: "USUM71922973",
+		Title: "Blinding Lights", Artist: "The Weeknd", CatalogDuration: music.KnownTrackLength(200), ISRC: "USUM71922973",
 	}}
 
 	_ = runPipeline(context.Background(), service.NewSourceRegistry(source), ac)
@@ -159,7 +159,7 @@ func TestProvenance(t *testing.T) {
 			ac: service.AcquisitionContext{
 				IdentityVerified: true,
 				DurationVerified: true,
-				Identity:         domain.ResolvedRecording{Duration: 181},
+				Identity:         domain.ResolvedRecording{Duration: music.KnownTrackLength(181)},
 			},
 			want: music.ProvenanceVerified,
 		},
@@ -167,8 +167,8 @@ func TestProvenance(t *testing.T) {
 			name: "length corroborated by discovery but no fingerprint",
 			ac: service.AcquisitionContext{
 				DurationVerified: true,
-				Track:            service.TrackRef{CatalogDuration: 181},
-				Identity:         domain.ResolvedRecording{Duration: 181},
+				Track:            service.TrackRef{CatalogDuration: music.KnownTrackLength(181)},
+				Identity:         domain.ResolvedRecording{Duration: music.KnownTrackLength(181)},
 			},
 			want: music.ProvenanceCorroborated,
 		},
@@ -231,7 +231,7 @@ func TestRunPipeline_FallbackWindowsContinueTheFirstTiersCount(t *testing.T) {
 	registry := service.NewSourceRegistryWithFallback(
 		[]ports.AudioSource{tierSource{name: "first", url: firstTier, broken: true}},
 		[]ports.AudioSource{tierSource{name: "fallback", url: fallback}})
-	ac := &service.AcquisitionContext{Track: service.TrackRef{ID: "t1", Title: "Blinding Lights", Artist: "The Weeknd", CatalogDuration: 200}}
+	ac := &service.AcquisitionContext{Track: service.TrackRef{ID: "t1", Title: "Blinding Lights", Artist: "The Weeknd", CatalogDuration: music.KnownTrackLength(200)}}
 	workspace := scratchfiles.New()
 	steps := coreStepsOver(registry, &objectStore{objects: map[string]string{}}, workspace)
 
@@ -336,7 +336,7 @@ func TestCoreSteps_StopAfterStore(t *testing.T) {
 	workspace, store := scratchfiles.New(), &objectStore{objects: map[string]string{}}
 	steps := coreStepsOver(service.NewSourceRegistry(tierSource{name: "only", url: "https://example.com/a"}), store, workspace)
 	ac := &service.AcquisitionContext{Track: service.TrackRef{
-		ID: "t1", UserID: "u1", Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours", CatalogDuration: 200,
+		ID: "t1", UserID: "u1", Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours", CatalogDuration: music.KnownTrackLength(200),
 	}}
 
 	if err := service.RunPipeline(context.Background(), steps, ac); err != nil {
@@ -506,7 +506,7 @@ func shadowedRun(t *testing.T, source finesseSource) (*service.AcquisitionContex
 	workspace := scratchfiles.New()
 	steps := coreStepsOver(service.NewSourceRegistry(source), &objectStore{objects: map[string]string{}}, workspace)
 	ac := &service.AcquisitionContext{Track: service.TrackRef{
-		ID: "track-1", UserID: "u1", Title: "Finesse", Artist: "Bruno Mars", Album: "24K Magic", CatalogDuration: 191,
+		ID: "track-1", UserID: "u1", Title: "Finesse", Artist: "Bruno Mars", Album: "24K Magic", CatalogDuration: music.KnownTrackLength(191),
 	}}
 
 	err := service.RunPipeline(context.Background(), steps, ac)
@@ -618,7 +618,7 @@ func TestRunPipeline_APanicInsideTheShadowJudgeIsLoggedAndTheRunStillSucceeds(t 
 	source := finesseSource{candidates: []domain.AudioCandidate{finesseOn(finesseAlbumURL, "24K Magic")}}
 	steps := coreStepsOver(service.NewSourceRegistry(source), &objectStore{objects: map[string]string{}}, workspace)
 	ac := &service.AcquisitionContext{Track: service.TrackRef{
-		ID: "track-1", UserID: "u1", Title: "Finesse", Artist: "Bruno Mars", Album: "24K Magic", CatalogDuration: 191,
+		ID: "track-1", UserID: "u1", Title: "Finesse", Artist: "Bruno Mars", Album: "24K Magic", CatalogDuration: music.KnownTrackLength(191),
 	}}
 
 	err := service.RunPipeline(context.Background(), steps, ac)

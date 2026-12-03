@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/download/internal/adapters/youtubemusic"
 	"altune/go-api/internal/download/internal/adapters/ytmsearch"
 	"altune/go-api/internal/download/internal/domain"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"errors"
 	"os"
@@ -38,7 +39,7 @@ func pinnedTo(title, videoID string) domain.FindRequest {
 	return domain.FindRequest{
 		Title:    title,
 		Artist:   "slayr",
-		Identity: domain.ResolvedRecording{Duration: 151, Sources: []domain.ProviderRef{{Provider: "youtube", ExternalID: domain.ExternalID(videoID)}}},
+		Identity: domain.ResolvedRecording{Duration: music.KnownTrackLength(151), Sources: []domain.ProviderRef{{Provider: "youtube", ExternalID: domain.ExternalID(videoID)}}},
 	}
 }
 
@@ -48,7 +49,7 @@ func TestFind_TheCandidateCarriesWhatThePinnedVideoIs(t *testing.T) {
 	if err != nil || len(got) != 1 {
 		t.Fatalf("Find = %+v, %v", got, err)
 	}
-	if got[0].Title != "2021 Vibes" || got[0].Duration != 0 || !slices.Contains(got[0].Artists, "LUCKI") {
+	if got[0].Title != "2021 Vibes" || got[0].Duration.Known() || !slices.Contains(got[0].Artists, "LUCKI") {
 		t.Errorf("candidate = %+v, want the pinned video's own title and no copied length", got[0])
 	}
 }
@@ -67,7 +68,7 @@ func TestFind_AFailedLookupIsAnUnresolvedUpload(t *testing.T) {
 func TestFind_AFailedLookupLeavesTheFactsUnknown(t *testing.T) {
 	src := youtubemusic.NewSource(&recordingFetcher{}, stubLookup{err: errors.New("ytm down")})
 	got, err := src.Find(context.Background(), pinnedTo("remember them days", "88oFlVnMEsc"))
-	if err != nil || len(got) != 1 || got[0].Title != "" || got[0].Duration != 0 {
+	if err != nil || len(got) != 1 || got[0].Title != "" || got[0].Duration.Known() {
 		t.Fatalf("Find = %+v, %v", got, err)
 	}
 }
@@ -103,7 +104,7 @@ func TestFind_ResolvesFromTheIdentityVideoID(t *testing.T) {
 		Title:  "Blinding Lights",
 		Artist: "The Weeknd",
 		Identity: domain.ResolvedRecording{
-			Duration: 200,
+			Duration: music.KnownTrackLength(200),
 			Sources:  []domain.ProviderRef{{Provider: "youtube", ExternalID: "dQw4w9WgXcQ"}},
 		},
 	}
@@ -121,7 +122,7 @@ func TestFind_ResolvesFromTheIdentityVideoID(t *testing.T) {
 	if got[0].IsResolved() {
 		t.Error("a resolver video whose lookup observed no type must stay unresolved so it faces the resemblance gate")
 	}
-	if got[0].Duration != 0 || got[0].Title != "" {
+	if got[0].Duration.Known() || got[0].Title != "" {
 		t.Errorf("candidate = %+v, want no facts copied from the request", got[0])
 	}
 }

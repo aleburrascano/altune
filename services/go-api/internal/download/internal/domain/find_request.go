@@ -1,11 +1,13 @@
 package domain
 
+import "altune/go-api/internal/shared/music"
+
 type FindRequest struct {
 	Title    string
 	Artist   string
 	Album    string
 	ISRC     string
-	Duration float64
+	Duration music.TrackLength
 	Identity ResolvedRecording
 
 	CatalogSources  []CatalogSource

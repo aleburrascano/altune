@@ -3,6 +3,7 @@ package service
 import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"log/slog"
 	"math"
@@ -80,7 +81,7 @@ func durationBonus(delta *float64, trackSeconds float64) float64 {
 func (ac *AcquisitionContext) buildEvidence(candidate domain.AudioCandidate, verified verificationResult) domain.AcquisitionEvidence {
 	_, qualifiers := UnrequestedQualifiers(ac.Track.Title, ac.Track.Artist, candidate.Title)
 	var delta *float64
-	if d, known := ac.durationDelta(candidate, verified.probed.Seconds()); known {
+	if d, known := ac.durationDelta(candidate, verified.probed); known {
 		delta = &d
 	}
 	return domain.AcquisitionEvidence{
@@ -94,12 +95,12 @@ func (ac *AcquisitionContext) buildEvidence(candidate domain.AudioCandidate, ver
 	}
 }
 
-func (ac *AcquisitionContext) durationDelta(candidate domain.AudioCandidate, probed float64) (float64, bool) {
+func (ac *AcquisitionContext) durationDelta(candidate domain.AudioCandidate, probed music.TrackLength) (float64, bool) {
 	expected := ac.ExpectedLength()
-	if probed <= 0 || expected <= 0 {
+	if !probed.Known() || !expected.Known() {
 		return 0, false
 	}
-	return probed - expected, true
+	return probed.Seconds() - expected.Seconds(), true
 }
 
 func (ac *AcquisitionContext) adopt(ctx context.Context, evidence domain.AcquisitionEvidence, confidence float64) {

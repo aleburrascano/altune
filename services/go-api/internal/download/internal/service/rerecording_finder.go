@@ -144,11 +144,11 @@ func preferredRerecording(details []domain.RecordingDetail) domain.RecordingDeta
 func rerecordingLabel(detail domain.RecordingDetail) domain.TrackLabel {
 	release, _ := earliestOfficialRelease(detail.Releases)
 	label := domain.TrackLabel{
-		MBID:            detail.MBID,
-		Title:           detail.Title,
-		Album:           release.Title,
-		Year:            releaseYear(release.Date),
-		DurationSeconds: detail.Duration,
+		MBID:     detail.MBID,
+		Title:    detail.Title,
+		Album:    release.Title,
+		Year:     releaseYear(release.Date),
+		Duration: detail.Duration,
 	}
 	if len(detail.ISRCs) > 0 {
 		label.ISRC = detail.ISRCs[0]

@@ -358,8 +358,8 @@ func TestResolveIdentity_NeverWritesTheMBLengthIntoTheTrack(t *testing.T) {
 		identity domain.ResolvedRecording
 		want     float64
 	}{
-		{"a trusted MB length is the expected length", domain.ResolvedRecording{Duration: 181, ISRC: "USUM71922973"}, 181},
-		{"a doubted MB length is never the expected length", domain.ResolvedRecording{Duration: 181, ISRC: "USUM71922973", ReferenceDoubted: true}, 0},
+		{"a trusted MB length is the expected length", domain.ResolvedRecording{Duration: music.KnownTrackLength(181), ISRC: "USUM71922973"}, 181},
+		{"a doubted MB length is never the expected length", domain.ResolvedRecording{Duration: music.KnownTrackLength(181), ISRC: "USUM71922973", ReferenceDoubted: true}, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -368,11 +368,11 @@ func TestResolveIdentity_NeverWritesTheMBLengthIntoTheTrack(t *testing.T) {
 
 			service.ResolveIdentity(context.Background(), resolver, ac)
 
-			if ac.Track.CatalogDuration != 0 {
-				t.Errorf("track duration = %v, want the MB length kept off the track", ac.Track.CatalogDuration)
+			if ac.Track.CatalogDuration.Known() {
+				t.Errorf("track duration = %v, want the MB length kept off the track", ac.Track.CatalogDuration.Seconds())
 			}
-			if ac.ExpectedLength() != tt.want {
-				t.Errorf("ExpectedLength() = %v, want %v", ac.ExpectedLength(), tt.want)
+			if ac.ExpectedLength() != music.KnownTrackLength(tt.want) {
+				t.Errorf("ExpectedLength() = %v, want %v", ac.ExpectedLength().Seconds(), tt.want)
 			}
 			if ac.Track.ISRC != "" || ac.Identity.ISRC != "USUM71922973" {
 				t.Errorf("track isrc %q, identity isrc %q, want the guess on the identity only", ac.Track.ISRC, ac.Identity.ISRC)
@@ -382,23 +382,23 @@ func TestResolveIdentity_NeverWritesTheMBLengthIntoTheTrack(t *testing.T) {
 }
 
 func TestResolveIdentity_NeverOverwritesSavedDuration(t *testing.T) {
-	resolver := &stubResolver{identity: domain.ResolvedRecording{Duration: 999}}
-	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "T", Artist: "A", CatalogDuration: 200}}
+	resolver := &stubResolver{identity: domain.ResolvedRecording{Duration: music.KnownTrackLength(999)}}
+	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "T", Artist: "A", CatalogDuration: music.KnownTrackLength(200)}}
 
 	service.ResolveIdentity(context.Background(), resolver, ac)
 
-	if ac.Track.CatalogDuration != 200 {
+	if ac.Track.CatalogDuration != music.KnownTrackLength(200) {
 		t.Errorf("duration = %v, want the saved 200 kept", ac.Track.CatalogDuration)
 	}
 }
 
 func TestResolveIdentity_ResolverErrorIsNonFatal(t *testing.T) {
 	resolver := &stubResolver{err: errors.New("discovery down")}
-	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "T", Artist: "A", CatalogDuration: 200}}
+	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "T", Artist: "A", CatalogDuration: music.KnownTrackLength(200)}}
 
 	service.ResolveIdentity(context.Background(), resolver, ac)
 
-	if ac.Track.CatalogDuration != 200 || !ac.Identity.IsZero() {
+	if ac.Track.CatalogDuration != music.KnownTrackLength(200) || !ac.Identity.IsZero() {
 		t.Errorf("a resolver failure must leave the track untouched, got %+v", ac.Track)
 	}
 }
@@ -781,7 +781,7 @@ func TestAcquire_FailureOnPendingTrackStillMarksFailed(t *testing.T) {
 
 func TestResolveIdentity_QueryCarriesTheTracksDuration(t *testing.T) {
 	stub := &stubResolver{}
-	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "Circles", Artist: "Post Malone", CatalogDuration: 215}}
+	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "Circles", Artist: "Post Malone", CatalogDuration: music.KnownTrackLength(215)}}
 
 	service.ResolveIdentity(context.Background(), stub, ac)
 
@@ -795,7 +795,7 @@ func TestResolveIdentity_QueryCarriesEveryFactTheLibraryKnowsOfTheTrack(t *testi
 	stub := &stubResolver{}
 	ac := &service.AcquisitionContext{Track: service.TrackRef{
 		Title: "Circles", Artist: "Post Malone", Album: "Hollywood's Bleeding", ISRC: "USUM71915000",
-		Year: 2019, TrackNumber: 3, CatalogDuration: 215, CatalogExplicit: &explicit, CatalogMBID: "mbid-1",
+		Year: 2019, TrackNumber: 3, CatalogDuration: music.KnownTrackLength(215), CatalogExplicit: &explicit, CatalogMBID: "mbid-1",
 		CatalogSources: []domain.CatalogSource{{Provider: "deezer", ExternalID: "42", URL: "https://deezer.example/42"}},
 	}}
 
@@ -881,7 +881,7 @@ func TestExecute_ASearchLengthRejectionIsNotRemembered(t *testing.T) {
 		t.Fatalf("write audio: %v", err)
 	}
 	short := namedCandidate("https://youtube.com/watch?v=shortshort1")
-	short.Duration = 30
+	short.Duration = music.KnownTrackLength(30)
 	downloaded := namedCandidate(otherURL)
 	searcher := &fakeAudioSearcher{searchResults: []domain.AudioCandidate{short, downloaded}, downloadPath: audio}
 	store := memory.NewRejectionRepo(time.Now)
@@ -1134,8 +1134,7 @@ func acquireUnknownTopicIn(t *testing.T, ctx context.Context, opts ...any) (ledg
 	userId := ids.NewUserId(uuid.New())
 	ledger := memory.NewLedger()
 	track := newLedgerTrack(userId, "Blinding Lights", "The Weeknd", "After Hours")
-	seconds := 200.0
-	track.StoredDurationSeconds = &seconds
+	track.StoredDuration = music.KnownTrackLength(200)
 	ledger.Seed(track)
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(unknownTopicSource{}),
 		&bytesAudioStore{objects: map[string]string{}},
@@ -1247,7 +1246,7 @@ func TestExecuteReplace_FailsCleanlyWhenNoFactIdentifiesTheCurrentFile(t *testin
 	ledger, store, userId, trackId, originalRef := seedReadyTrackWith(t)
 	row := committedTrack(t, ledger, trackId)
 	row.AudioSourceURL = nil
-	row.StoredDurationSeconds = nil
+	row.StoredDuration = music.TrackLength{}
 	ledger.Seed(row)
 	source := &findStubSource{name: "ytmsearch", found: []domain.AudioCandidate{titledCandidate("https://www.youtube.com/watch?v=otherAAAAAA")}}
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(source), store)
@@ -1277,17 +1276,16 @@ type lengthRecordingSource struct {
 }
 
 func (s *lengthRecordingSource) Find(ctx context.Context, req domain.FindRequest) ([]domain.AudioCandidate, error) {
-	s.requested = append(s.requested, req.Duration)
+	s.requested = append(s.requested, req.Duration.Seconds())
 	return s.newAudioSource.Find(ctx, req)
 }
 
 func TestExecuteReplace_TheStoredLengthIsNotTheTarget(t *testing.T) {
 	ledger, store, userId, trackId, _ := seedReadyTrackWith(t)
 	row := committedTrack(t, ledger, trackId)
-	wrongVersion := 112.0
-	row.StoredDurationSeconds = &wrongVersion
+	row.StoredDuration = music.KnownTrackLength(112)
 	ledger.Seed(row)
-	resolver := &stubResolver{identity: domain.ResolvedRecording{MBID: "e7ca1ccd-65cf-43e3-9964-ffb5a0479077", Duration: 128}}
+	resolver := &stubResolver{identity: domain.ResolvedRecording{MBID: "e7ca1ccd-65cf-43e3-9964-ffb5a0479077", Duration: music.KnownTrackLength(128)}}
 	source := &lengthRecordingSource{}
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(source), store, withServiceResolver(resolver))
 
@@ -1320,7 +1318,7 @@ type contentRecordingIdentifier struct {
 	storedID string
 }
 
-func (i *contentRecordingIdentifier) Identify(_ context.Context, path string, _ float64) (domain.RecordingMatch, error) {
+func (i *contentRecordingIdentifier) Identify(_ context.Context, path string, _ music.TrackLength) (domain.RecordingMatch, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return domain.RecordingMatch{}, err
@@ -1349,9 +1347,8 @@ func (i *contentRecordingIdentifier) identifiedStoredFile() int {
 func seedUnknownSourceTrack(t *testing.T, ledger *memory.Ledger, userId ids.UserId, trackId ids.TrackId) {
 	t.Helper()
 	row := committedTrack(t, ledger, trackId)
-	stored := 112.0
 	row.AudioSourceURL = nil
-	row.StoredDurationSeconds = &stored
+	row.StoredDuration = music.KnownTrackLength(112)
 	ledger.Seed(row)
 }
 
@@ -1475,7 +1472,7 @@ type acoustIDByBytesIdentifier struct {
 	byBytes map[string]domain.RecordingMatch
 }
 
-func (i acoustIDByBytesIdentifier) Identify(_ context.Context, path string, _ float64) (domain.RecordingMatch, error) {
+func (i acoustIDByBytesIdentifier) Identify(_ context.Context, path string, _ music.TrackLength) (domain.RecordingMatch, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return domain.RecordingMatch{}, err
@@ -1517,7 +1514,7 @@ func replaceOfAnUnknownSource(t *testing.T, source *uploadsByBytesSource, identi
 	t.Helper()
 	ledger, store, userId, trackId, _ := seedReadyTrackWith(t)
 	seedUnknownSourceTrack(t, ledger, userId, trackId)
-	resolver := &stubResolver{identity: domain.ResolvedRecording{MBID: recordingMBID, Duration: 112}}
+	resolver := &stubResolver{identity: domain.ResolvedRecording{MBID: recordingMBID, Duration: music.KnownTrackLength(112)}}
 	options := []any{withServiceResolver(resolver), withServiceIdentifier(identifier)}
 	if readerFor != nil {
 		options = append(options, withServiceStoredAudio(readerFor(store)))
@@ -1624,7 +1621,7 @@ func TestExecuteReplace_AnOutageWithOnlyTheCurrentFileLeftIsSourceUnavailableAnd
 		"the current file again": {AcoustID: "acoustid-of-the-stored-file", MBIDs: []domain.MBID{recordingMBID}},
 	}}
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(outageSource(), healthy), store,
-		withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: recordingMBID, Duration: 112}}),
+		withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: recordingMBID, Duration: music.KnownTrackLength(112)}}),
 		withServiceIdentifier(identifier), withServiceStoredAudio(storedBytesReader{store: store}), withServiceRejections(rejections))
 
 	err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId})
@@ -1889,8 +1886,7 @@ func acquireLowConfidence(t *testing.T, opts ...any) (ledgerTrack, error) {
 	userId := ids.NewUserId(uuid.New())
 	ledger := memory.NewLedger()
 	track := newLedgerTrack(userId, "Blinding Lights", "The Weeknd", "After Hours")
-	seconds := 200.0
-	track.StoredDurationSeconds = &seconds
+	track.StoredDuration = music.KnownTrackLength(200)
 	ledger.Seed(track)
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(lowConfidenceSource{}),
 		&bytesAudioStore{objects: map[string]string{}},
@@ -1940,7 +1936,7 @@ func retryWithBasis(t *testing.T, catalogLength float64, identity domain.Resolve
 func TestExecute_APriorRejectionJudgedOnTheResolvedLengthIsSkippedWhenTheTrackHasNoCatalogLength(t *testing.T) {
 	prior := priorRejectionOn(drmURL, &domain.RejectionBasis{ExpectedSeconds: 200, ReferenceMBID: runMBID})
 
-	searcher := retryWithBasis(t, 0, domain.ResolvedRecording{MBID: runMBID, Duration: 200}, prior, drmURL, otherURL)
+	searcher := retryWithBasis(t, 0, domain.ResolvedRecording{MBID: runMBID, Duration: music.KnownTrackLength(200)}, prior, drmURL, otherURL)
 
 	if len(searcher.downloadURLs) != 1 || searcher.downloadURLs[0] != otherURL {
 		t.Errorf("download attempts = %v, want only %q: the run resolved 200s and %s, the same basis the rejection was judged on", searcher.downloadURLs, otherURL, runMBID)
@@ -2286,8 +2282,8 @@ func TestExecute_TheSourceIsAskedWithTheCatalogFacts(t *testing.T) {
 	}
 	track := seedTrackInRepo(t, ledger, userId, func(tr *ledgerTrack) {
 		tr.ISRC = new("USUM71703861")
-		tr.CatalogDurationSeconds = new(214.0)
-		tr.StoredDurationSeconds = new(200.0)
+		tr.CatalogDuration = music.KnownTrackLength(214)
+		tr.StoredDuration = music.KnownTrackLength(200)
 		tr.CatalogExplicit, tr.CatalogSources = &explicit, sources
 	})
 	searcher := &fakeAudioSearcher{}
@@ -2305,8 +2301,8 @@ func TestExecute_TheSourceIsAskedWithTheCatalogFacts(t *testing.T) {
 	if req.ISRC != "USUM71703861" {
 		t.Errorf("request ISRC = %q, want USUM71703861", req.ISRC)
 	}
-	if req.Duration != 214 {
-		t.Errorf("request Duration = %v, want the catalog length 214 (stored length is 200)", req.Duration)
+	if req.Duration != music.KnownTrackLength(214) {
+		t.Errorf("request Duration = %v, want the catalog length 214 (stored length is 200)", req.Duration.Seconds())
 	}
 	want := []domain.CatalogSource{
 		{Provider: "spotify", ExternalID: "4uLU6hMCjMI75M1A2tKUQC", URL: "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC"},
@@ -2399,7 +2395,7 @@ type fullLengthAlbumCut struct{ newAudioSource }
 func (fullLengthAlbumCut) Find(ctx context.Context, req domain.FindRequest) ([]domain.AudioCandidate, error) {
 	found, err := newAudioSource{}.Find(ctx, req)
 	for i := range found {
-		found[i].Duration = 285
+		found[i].Duration = music.KnownTrackLength(285)
 	}
 	return found, err
 }
@@ -2416,9 +2412,8 @@ func TestReplaceGated_AFileThatFitsTheCatalogLengthReplacesAStoredEditAtTheSameG
 	if err != nil || track == nil {
 		t.Fatalf("load track: %v %v", track, err)
 	}
-	catalog := 285.0
-	track.CatalogDurationSeconds = &catalog
-	gate := service.ReplacementGate{Current: domain.GradeB, CatalogSeconds: 285, StoredSeconds: 231}
+	track.CatalogDuration = music.KnownTrackLength(285)
+	gate := service.ReplacementGate{Current: domain.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(231)}
 
 	if _, err := svc.ReplaceGated(context.Background(), domain.AcquisitionJob{UserID: userId}, track, gate); err != nil {
 		t.Fatalf("ReplaceGated: %v, want the 285 s file admitted over the 231 s edit", err)
@@ -2437,8 +2432,8 @@ func TestReplaceGated_ASameGradeFileIsRefusedWhenTheLengthRescueDoesNotHold(t *t
 		name string
 		gate service.ReplacementGate
 	}{
-		{"the stored file already fits the catalog length", service.ReplacementGate{Current: domain.GradeB, CatalogSeconds: 285, StoredSeconds: 284}},
-		{"the fetched 285 s file misses a 195 s catalog length", service.ReplacementGate{Current: domain.GradeB, CatalogSeconds: 195, StoredSeconds: 292}},
+		{"the stored file already fits the catalog length", service.ReplacementGate{Current: domain.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(284)}},
+		{"the fetched 285 s file misses a 195 s catalog length", service.ReplacementGate{Current: domain.GradeB, CatalogLength: music.KnownTrackLength(195), StoredLength: music.KnownTrackLength(292)}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -2477,12 +2472,12 @@ const (
 
 func goldenRerecording() domain.TrackLabel {
 	return domain.TrackLabel{
-		MBID:            "25d68187-ee71-4f06-9e58-0b49d66bf8a8",
-		Title:           "It’s Only Love (classic version)",
-		Album:           "It’s Only Love",
-		Year:            2025,
-		ISRC:            "IETLH2500023",
-		DurationSeconds: 194,
+		MBID:     "25d68187-ee71-4f06-9e58-0b49d66bf8a8",
+		Title:    "It’s Only Love (classic version)",
+		Album:    "It’s Only Love",
+		Year:     2025,
+		ISRC:     "IETLH2500023",
+		Duration: music.KnownTrackLength(194),
 	}
 }
 
@@ -2587,7 +2582,7 @@ func seedItsOnlyLove(t *testing.T, storedSeconds float64, sources []domain.Catal
 	track := newLedgerTrack(userId, "It's Only Love", "Bryan Adams", "Reckless")
 	isrc, mbid := "USAM18490008", domain.MBID(recklessMBID)
 	track.ISRC = &isrc
-	track.CatalogDurationSeconds = new(195.0)
+	track.CatalogDuration = music.KnownTrackLength(195)
 	track.CatalogMBID, track.CatalogSources = &mbid, sources
 	store := &bytesAudioStore{objects: map[string]string{}}
 	var ref string
@@ -2595,7 +2590,7 @@ func seedItsOnlyLove(t *testing.T, storedSeconds float64, sources []domain.Catal
 		ref = service.BuildAudioRef(trackRefOf(track), "audio.m4a")
 		makeReady(&track, ref)
 		useSource(&track, "https://www.youtube.com/watch?v=storedIOLAA")
-		track.StoredDurationSeconds = &storedSeconds
+		track.StoredDuration = music.KnownTrackLength(storedSeconds)
 		store.objects[ref] = "stored bytes"
 	}
 	ledger := memory.NewLedger(track)
@@ -2734,10 +2729,9 @@ func TestRerecording_AReplaceOfAFileWhoseLengthIsUnknownTakesNoRerecording(t *te
 		forget func(row *ledgerTrack)
 	}{
 		{"no catalog length beside a stored file far off the old one", func(row *ledgerTrack) {
-			stored := 292.0
-			row.CatalogDurationSeconds, row.StoredDurationSeconds = nil, &stored
+			row.CatalogDuration, row.StoredDuration = music.TrackLength{}, music.KnownTrackLength(292)
 		}},
-		{"no stored length beside the catalog length", func(row *ledgerTrack) { row.StoredDurationSeconds = nil }},
+		{"no stored length beside the catalog length", func(row *ledgerTrack) { row.StoredDuration = music.TrackLength{} }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -2769,7 +2763,7 @@ func TestRerecording_AGatedUpgradeNeverTakesARerecording(t *testing.T) {
 			t.Fatalf("load track: %v %v", track, err)
 		}
 
-		_, err = golden.service(sources, finder).ReplaceGated(context.Background(), domain.AcquisitionJob{UserID: golden.userId}, track, service.ReplacementGate{Current: domain.GradeD, CatalogSeconds: 195, StoredSeconds: storedSeconds})
+		_, err = golden.service(sources, finder).ReplaceGated(context.Background(), domain.AcquisitionJob{UserID: golden.userId}, track, service.ReplacementGate{Current: domain.GradeD, CatalogLength: music.KnownTrackLength(195), StoredLength: music.KnownTrackLength(storedSeconds)})
 
 		if err == nil {
 			t.Errorf("stored %v s: ReplaceGated succeeded, want the stored file kept", storedSeconds)

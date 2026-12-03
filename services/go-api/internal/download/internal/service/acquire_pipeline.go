@@ -124,7 +124,7 @@ func reportDecision(ac *AcquisitionContext) {
 	if ac.Selected != nil {
 		key = sourceKey(ac.Selected.URL)
 	}
-	ac.Job.Progress().Decided(ac.Confidence, key, ac.ExpectedLength(), ac.StoredLength().Seconds())
+	ac.Job.Progress().Decided(ac.Confidence, key, ac.ExpectedLength().Seconds(), ac.StoredLength().Seconds())
 }
 
 func deref[T any](p *T) T {
@@ -148,7 +148,7 @@ func buildTrackRef(track *domain.TrackSnapshot) TrackRef {
 		AlbumArtist: deref(track.AlbumArtist),
 		Genre:       deref(track.Genre),
 
-		CatalogDuration: deref(track.CatalogDurationSeconds),
+		CatalogDuration: track.CatalogDuration,
 		CatalogExplicit: track.CatalogExplicit,
 		CatalogMBID:     deref(track.CatalogMBID),
 		CatalogSources:  track.CatalogSources,

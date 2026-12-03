@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/childprocess"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/parallel"
 	"altune/go-api/internal/shared/redact"
 	"context"
@@ -27,7 +28,7 @@ const (
 )
 
 type inspection struct {
-	Duration       float64
+	Duration       music.TrackLength
 	AudioFormats   int
 	EncryptedAudio int
 	PreviewFormat  bool
@@ -43,7 +44,7 @@ type inspectedFormat struct {
 }
 
 type inspectedInfo struct {
-	Duration float64           `json:"duration"`
+	Duration music.TrackLength `json:"duration"`
 	Formats  []inspectedFormat `json:"formats"`
 }
 
@@ -86,7 +87,7 @@ func inspectionFromInfo(info inspectedInfo) inspection {
 	return result
 }
 
-func (i inspection) unplayableFor(flatDuration float64) string {
+func (i inspection) unplayableFor(flatDuration music.TrackLength) string {
 	if i.PreviewFormat || i.isPreviewDuration(flatDuration) {
 		return domain.UnplayablePreview
 	}
@@ -100,9 +101,9 @@ func isSoundCloudPreviewLength(seconds float64) bool {
 	return math.Abs(seconds-soundCloudPreviewDuration) <= previewDurationSlack
 }
 
-func (i inspection) isPreviewDuration(flatDuration float64) bool {
-	return isSoundCloudPreviewLength(i.Duration) &&
-		flatDuration > soundCloudPreviewDuration+previewFlatMargin
+func (i inspection) isPreviewDuration(flatDuration music.TrackLength) bool {
+	return isSoundCloudPreviewLength(i.Duration.Seconds()) &&
+		flatDuration.Seconds() > soundCloudPreviewDuration+previewFlatMargin
 }
 
 func isSoundCloudURL(rawURL string) bool {

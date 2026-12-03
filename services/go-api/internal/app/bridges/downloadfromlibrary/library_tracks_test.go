@@ -175,10 +175,10 @@ func TestGet_CarriesEveryFactOfTheTrackThatTheSnapshotHolds(t *testing.T) {
 
 	want := &download.TrackSnapshot{
 		ID: id, UserId: userId, Title: "Drinking in L.A.", Artist: "Bran Van 3000", Album: "Glee",
-		CatalogDurationSeconds: &catalogLength, CatalogMBID: &downloadMBID, CatalogExplicit: &explicit,
+		CatalogDuration: music.KnownTrackLength(catalogLength), CatalogMBID: &downloadMBID, CatalogExplicit: &explicit,
 		CatalogSources: []download.CatalogSource{{Provider: "deezer", ExternalID: "42", URL: "https://deezer.example/42"}},
 		ISRC:           &isrc, Year: &year, TrackNumber: &number, AlbumArtist: &albumArtist, Genre: &genre,
-		AudioRef: &audioRef, AudioSourceURL: &sourceURL, StoredDurationSeconds: &storedLength, Evidence: evidence,
+		AudioRef: &audioRef, AudioSourceURL: &sourceURL, StoredDuration: music.KnownTrackLength(storedLength), Evidence: evidence,
 		Status: music.AcquisitionReady, Streamable: true, Version: 9,
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -438,11 +438,11 @@ func TestGetNeverAimsAtTheLastMeasuredFile(t *testing.T) {
 		t.Fatal("want snapshot, got nil")
 	}
 
-	if snap.CatalogDurationSeconds != nil {
-		t.Errorf("target length = %v, want none: the measured file length is not a target", *snap.CatalogDurationSeconds)
+	if snap.CatalogDuration.Known() {
+		t.Errorf("target length = %v, want none: the measured file length is not a target", snap.CatalogDuration.Seconds())
 	}
-	if snap.StoredDurationSeconds == nil || *snap.StoredDurationSeconds != 112 {
-		t.Errorf("StoredDurationSeconds = %v, want the measured 112", snap.StoredDurationSeconds)
+	if snap.StoredDuration.Seconds() != 112 {
+		t.Errorf("StoredDuration = %v, want the measured 112", snap.StoredDuration.Seconds())
 	}
 }
 
@@ -463,8 +463,8 @@ func TestGetAimsADownloadAtTheCatalogLengthNotTheStoredFile(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if snap.CatalogDurationSeconds == nil || *snap.CatalogDurationSeconds != tt.want {
-				t.Fatalf("target length = %v, want %v", snap.CatalogDurationSeconds, tt.want)
+			if snap.CatalogDuration.Seconds() != tt.want {
+				t.Fatalf("target length = %v, want %v", snap.CatalogDuration.Seconds(), tt.want)
 			}
 		})
 	}
@@ -608,8 +608,8 @@ func TestGetExposesTheCatalogIdentity(t *testing.T) {
 	if len(snap.CatalogSources) != 1 || snap.CatalogSources[0] != (download.CatalogSource{Provider: "deezer", ExternalID: "42"}) {
 		t.Errorf("CatalogSources = %+v", snap.CatalogSources)
 	}
-	if snap.CatalogDurationSeconds == nil || *snap.CatalogDurationSeconds != 226 {
-		t.Errorf("CatalogDurationSeconds = %v, want 226", snap.CatalogDurationSeconds)
+	if snap.CatalogDuration.Seconds() != 226 {
+		t.Errorf("CatalogDuration = %v, want 226", snap.CatalogDuration.Seconds())
 	}
 }
 
@@ -629,11 +629,11 @@ func TestGetKeepsTheMeasuredFileLengthBesideTheCatalogLength(t *testing.T) {
 	if snap == nil {
 		t.Fatal("want snapshot, got nil")
 	}
-	if snap.StoredDurationSeconds == nil || *snap.StoredDurationSeconds != 112 {
-		t.Fatalf("StoredDurationSeconds = %v, want the measured 112 not the catalog 128", snap.StoredDurationSeconds)
+	if snap.StoredDuration.Seconds() != 112 {
+		t.Fatalf("StoredDuration = %v, want the measured 112 not the catalog 128", snap.StoredDuration.Seconds())
 	}
-	if snap.CatalogDurationSeconds == nil || *snap.CatalogDurationSeconds != 128 {
-		t.Fatalf("CatalogDurationSeconds = %v, want the catalog target 128", snap.CatalogDurationSeconds)
+	if snap.CatalogDuration.Seconds() != 128 {
+		t.Fatalf("CatalogDuration = %v, want the catalog target 128", snap.CatalogDuration.Seconds())
 	}
 }
 
@@ -885,12 +885,12 @@ func TestNewLibraryTracks_RefusesANilIDSource(t *testing.T) {
 
 func goldenRelabel() *download.TrackLabel {
 	return &download.TrackLabel{
-		MBID:            "25d68187-ee71-4f06-9e58-0b49d66bf8a8",
-		Title:           "It’s Only Love (classic version)",
-		Album:           "It’s Only Love",
-		Year:            2025,
-		ISRC:            "IETLH2500023",
-		DurationSeconds: 194,
+		MBID:     "25d68187-ee71-4f06-9e58-0b49d66bf8a8",
+		Title:    "It’s Only Love (classic version)",
+		Album:    "It’s Only Love",
+		Year:     2025,
+		ISRC:     "IETLH2500023",
+		Duration: music.KnownTrackLength(194),
 	}
 }
 
@@ -1031,7 +1031,7 @@ func TestTrackLedger_ARelabelChecksTheMeasuredLengthAgainstTheNewCatalogLength(t
 	track, userId := studioLabelledTrack(t)
 	store := newFakeStore(track)
 	label := goldenRelabel()
-	label.DurationSeconds = 400
+	label.Duration = music.KnownTrackLength(400)
 
 	err := downloadfromlibrary.NewLibraryTracks(store, time.Now, ids.Real).Complete(context.Background(), track.ID(), userId, 0,
 		download.Completion{AudioRef: "ref", Duration: trackLength(t, 195), Relabel: label})
@@ -1048,7 +1048,7 @@ func TestTrackLedger_ARelabelWithNoKnownLengthLeavesNothingToMismatch(t *testing
 	track, userId := studioLabelledTrack(t)
 	store := newFakeStore(track)
 	label := goldenRelabel()
-	label.DurationSeconds = 0
+	label.Duration = music.TrackLength{}
 
 	err := downloadfromlibrary.NewLibraryTracks(store, time.Now, ids.Real).Complete(context.Background(), track.ID(), userId, 0,
 		download.Completion{AudioRef: "ref", Duration: trackLength(t, 60), Relabel: label})

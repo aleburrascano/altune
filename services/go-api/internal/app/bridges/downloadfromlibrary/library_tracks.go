@@ -75,7 +75,7 @@ func snapshotOf(track *library.Track) *download.TrackSnapshot {
 	snapshot := catalogFactsOf(track)
 	snapshot.AudioRef = track.AudioRef()
 	snapshot.AudioSourceURL = track.AudioSourceURL()
-	snapshot.StoredDurationSeconds = track.Duration().OptionalSeconds()
+	snapshot.StoredDuration = track.Duration()
 	snapshot.Evidence = track.AcquisitionEvidence()
 	snapshot.Status = track.DownloadStatus()
 	snapshot.Streamable = track.IsStreamable()
@@ -85,20 +85,20 @@ func snapshotOf(track *library.Track) *download.TrackSnapshot {
 
 func catalogFactsOf(track *library.Track) *download.TrackSnapshot {
 	return &download.TrackSnapshot{
-		ID:                     track.ID(),
-		UserId:                 track.UserId(),
-		Title:                  track.Title(),
-		Artist:                 track.Artist(),
-		Album:                  track.Album(),
-		CatalogDurationSeconds: track.CatalogDuration().OptionalSeconds(),
-		CatalogMBID:            mbidText(track.CatalogMBID()),
-		CatalogExplicit:        track.CatalogExplicit(),
-		CatalogSources:         snapshotSources(track.CatalogSources()),
-		ISRC:                   track.ISRC(),
-		Year:                   track.Year(),
-		TrackNumber:            track.TrackNumber(),
-		AlbumArtist:            track.AlbumArtist(),
-		Genre:                  track.Genre(),
+		ID:              track.ID(),
+		UserId:          track.UserId(),
+		Title:           track.Title(),
+		Artist:          track.Artist(),
+		Album:           track.Album(),
+		CatalogDuration: track.CatalogDuration(),
+		CatalogMBID:     mbidText(track.CatalogMBID()),
+		CatalogExplicit: track.CatalogExplicit(),
+		CatalogSources:  snapshotSources(track.CatalogSources()),
+		ISRC:            track.ISRC(),
+		Year:            track.Year(),
+		TrackNumber:     track.TrackNumber(),
+		AlbumArtist:     track.AlbumArtist(),
+		Genre:           track.Genre(),
 	}
 }
 
@@ -160,11 +160,7 @@ func relabel(ctx context.Context, track *library.Track, given *download.TrackLab
 	if track.CatalogMBID() != nil {
 		oldMBID = string(*track.CatalogMBID())
 	}
-	duration, err := music.TrackLengthOf(label.DurationSeconds)
-	if err != nil {
-		return fmt.Errorf("relabel as recording: %w", err)
-	}
-	if err := track.RelabelAsRecording(library.MBID(label.MBID), label.Title, label.Album, label.Year, label.ISRC, duration, now); err != nil {
+	if err := track.RelabelAsRecording(library.MBID(label.MBID), label.Title, label.Album, label.Year, label.ISRC, label.Duration, now); err != nil {
 		return fmt.Errorf("relabel as recording: %w", err)
 	}
 	slog.InfoContext(ctx, "acquisition.track_relabelled",

@@ -2,6 +2,7 @@ package service
 
 import (
 	"altune/go-api/internal/download/internal/domain"
+	"altune/go-api/internal/shared/music"
 	"errors"
 	"fmt"
 )
@@ -14,8 +15,8 @@ type ReplacementGate struct {
 	Stored    domain.SourceFormat
 	FloorKbps int
 
-	CatalogSeconds float64
-	StoredSeconds  float64
+	CatalogLength music.TrackLength
+	StoredLength  music.TrackLength
 }
 
 func (g ReplacementGate) Admit(candidate domain.Grade) error {
@@ -28,8 +29,8 @@ func (g ReplacementGate) Admit(candidate domain.Grade) error {
 	return nil
 }
 
-func (g ReplacementGate) AdmitFetched(candidate domain.Grade, fetched domain.SourceFormat, fetchedSeconds float64) error {
-	if g.betterStreamOfSameGrade(candidate, fetched) || g.fitsCatalogLengthOfSameGrade(candidate, fetchedSeconds) {
+func (g ReplacementGate) AdmitFetched(candidate domain.Grade, fetched domain.SourceFormat, fetchedLength music.TrackLength) error {
+	if g.betterStreamOfSameGrade(candidate, fetched) || g.fitsCatalogLengthOfSameGrade(candidate, fetchedLength) {
 		return nil
 	}
 	return g.Admit(candidate)
@@ -46,12 +47,12 @@ func (g ReplacementGate) betterStreamOfSameGrade(candidate domain.Grade, fetched
 		fetched.Kbps > g.Stored.Kbps
 }
 
-func (g ReplacementGate) fitsCatalogLengthOfSameGrade(candidate domain.Grade, fetchedSeconds float64) bool {
+func (g ReplacementGate) fitsCatalogLengthOfSameGrade(candidate domain.Grade, fetchedLength music.TrackLength) bool {
 	return g.Current.IsKnown() &&
 		candidate == g.Current &&
-		g.CatalogSeconds > 0 &&
-		g.StoredSeconds > 0 &&
-		fetchedSeconds > 0 &&
-		!SameRecording(g.CatalogSeconds, g.StoredSeconds) &&
-		SameRecording(g.CatalogSeconds, fetchedSeconds)
+		g.CatalogLength.Known() &&
+		g.StoredLength.Known() &&
+		fetchedLength.Known() &&
+		!g.CatalogLength.SameRecording(g.StoredLength) &&
+		g.CatalogLength.SameRecording(fetchedLength)
 }

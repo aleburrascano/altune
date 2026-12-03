@@ -111,8 +111,8 @@ var drinkingQuery = music.RecordingIdentity{Title: "Drinking in L.A.", Artist: "
 
 func TestResolve_ISRCRecordingReplacesMismatchedSearchMBID(t *testing.T) {
 	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{
-		{MBID: "single-edit", Duration: 220},
-		{MBID: "album-version", Duration: 237},
+		{MBID: "single-edit", Duration: music.KnownTrackLength(220)},
+		{MBID: "album-version", Duration: music.KnownTrackLength(237)},
 	}}
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
 
@@ -123,20 +123,20 @@ func TestResolve_ISRCRecordingReplacesMismatchedSearchMBID(t *testing.T) {
 	if identity.MBID != "album-version" {
 		t.Errorf("MBID = %q, want the ISRC recording nearest the search length", identity.MBID)
 	}
-	if identity.Duration != 237 {
+	if identity.Duration != music.KnownTrackLength(237) {
 		t.Errorf("Duration = %v, want the chosen recording's 237", identity.Duration)
 	}
 }
 
 func TestResolve_SearchMBIDKeptWhenISRCAgrees(t *testing.T) {
 	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{
-		{MBID: "other", Duration: 236},
-		{MBID: "remix-mbid", Duration: 300},
+		{MBID: "other", Duration: music.KnownTrackLength(236)},
+		{MBID: "remix-mbid", Duration: music.KnownTrackLength(300)},
 	}}
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
 
 	identity, _ := resolver.Resolve(context.Background(), drinkingQuery)
-	if identity.MBID != "remix-mbid" || identity.Duration != 236 {
+	if identity.MBID != "remix-mbid" || identity.Duration != music.KnownTrackLength(236) {
 		t.Errorf("identity = %+v, want the search's MBID and length untouched", identity)
 	}
 }
@@ -164,14 +164,14 @@ func TestResolve_NoISRCSkipsTheLookup(t *testing.T) {
 }
 
 func TestResolve_ISRCAnchorsIdentityWhenSearchFails(t *testing.T) {
-	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "album-version", Duration: 237}}}
+	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "album-version", Duration: music.KnownTrackLength(237)}}}
 	resolver := newResolver(t, failingSearcher{}, lookups{isrc: authority})
 
 	identity, err := resolver.Resolve(context.Background(), drinkingQuery)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
-	if identity.MBID != "album-version" || identity.ISRC != "CAA509814003" || identity.Duration != 237 {
+	if identity.MBID != "album-version" || identity.ISRC != "CAA509814003" || identity.Duration != music.KnownTrackLength(237) {
 		t.Errorf("identity = %+v, want one built from the ISRC recording", identity)
 	}
 }
@@ -193,26 +193,26 @@ func TestResolve_ISRCAnchor_DurationEdges(t *testing.T) {
 	}{
 		{
 			name:       "no search length and several recordings keeps the search identity",
-			recordings: []domain.ISRCRecording{{MBID: "a", Duration: 236}, {MBID: "b", Duration: 237}},
+			recordings: []domain.ISRCRecording{{MBID: "a", Duration: music.KnownTrackLength(236)}, {MBID: "b", Duration: music.KnownTrackLength(237)}},
 			wantMBID:   "remix-mbid",
 		},
 		{
 			name:         "no search length and one recording adopts it",
-			recordings:   []domain.ISRCRecording{{MBID: "only", Duration: 237}},
+			recordings:   []domain.ISRCRecording{{MBID: "only", Duration: music.KnownTrackLength(237)}},
 			wantMBID:     "only",
 			wantDuration: 237,
 		},
 		{
 			name:         "an exact tie keeps the first recording MusicBrainz lists",
 			searchLength: 236,
-			recordings:   []domain.ISRCRecording{{MBID: "first", Duration: 235}, {MBID: "second", Duration: 237}},
+			recordings:   []domain.ISRCRecording{{MBID: "first", Duration: music.KnownTrackLength(235)}, {MBID: "second", Duration: music.KnownTrackLength(237)}},
 			wantMBID:     "first",
 			wantDuration: 235,
 		},
 		{
 			name:         "recordings without a length are never the nearest",
 			searchLength: 236,
-			recordings:   []domain.ISRCRecording{{MBID: "unknown"}, {MBID: "far", Duration: 300}},
+			recordings:   []domain.ISRCRecording{{MBID: "unknown"}, {MBID: "far", Duration: music.KnownTrackLength(300)}},
 			wantMBID:     "far",
 			wantDuration: 300,
 		},
@@ -234,7 +234,7 @@ func TestResolve_ISRCAnchor_DurationEdges(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Resolve: %v", err)
 			}
-			if identity.MBID != domain.MBID(tc.wantMBID) || identity.Duration != tc.wantDuration {
+			if identity.MBID != domain.MBID(tc.wantMBID) || identity.Duration != music.KnownTrackLength(tc.wantDuration) {
 				t.Errorf("identity = {MBID:%q Duration:%v}, want {MBID:%q Duration:%v}",
 					identity.MBID, identity.Duration, tc.wantMBID, tc.wantDuration)
 			}
@@ -244,7 +244,7 @@ func TestResolve_ISRCAnchor_DurationEdges(t *testing.T) {
 
 func TestResolve_ISRCAnchorsIdentityWhenSearchFindsNothing(t *testing.T) {
 	empty := stubSearcher{}
-	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "album-version", Duration: 237}}}
+	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "album-version", Duration: music.KnownTrackLength(237)}}}
 	resolver := newResolver(t, empty, lookups{isrc: authority})
 
 	identity, err := resolver.Resolve(context.Background(), drinkingQuery)
@@ -255,7 +255,7 @@ func TestResolve_ISRCAnchorsIdentityWhenSearchFindsNothing(t *testing.T) {
 
 func TestResolve_SoleISRCRecordingMismatchDoubtsTheReference(t *testing.T) {
 	logs := logging.CaptureText(t, slog.LevelDebug)
-	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "5d6efd30", Duration: 235}}}
+	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "5d6efd30", Duration: music.KnownTrackLength(235)}}}
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
 
 	identity, err := resolver.Resolve(context.Background(), drinkingQuery)
@@ -278,9 +278,9 @@ func TestResolve_SoleISRCRecordingMismatchDoubtsTheReference(t *testing.T) {
 
 func TestResolve_ISRCReferenceSetKeepsAllRegisteredRecordingsWhenSearchMBIDAgrees(t *testing.T) {
 	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{
-		{MBID: "other", Duration: 236},
-		{MBID: "remix-mbid", Duration: 236},
-		{MBID: "third", Duration: 236},
+		{MBID: "other", Duration: music.KnownTrackLength(236)},
+		{MBID: "remix-mbid", Duration: music.KnownTrackLength(236)},
+		{MBID: "third", Duration: music.KnownTrackLength(236)},
 	}}
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
 
@@ -330,13 +330,13 @@ func TestResolve_NoISRCRecordingsYieldsEmptyMBIDsWhenSearchFindsNothing(t *testi
 
 func TestResolve_ISRCReferenceSetKeepsEveryRegisteredRecording(t *testing.T) {
 	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{
-		{MBID: "b", Duration: 236},
-		{MBID: "c", Duration: 236},
-		{MBID: "d", Duration: 236},
-		{MBID: "e", Duration: 236},
-		{MBID: "f", Duration: 236},
-		{MBID: "remix-mbid", Duration: 236},
-		{MBID: "g", Duration: 236},
+		{MBID: "b", Duration: music.KnownTrackLength(236)},
+		{MBID: "c", Duration: music.KnownTrackLength(236)},
+		{MBID: "d", Duration: music.KnownTrackLength(236)},
+		{MBID: "e", Duration: music.KnownTrackLength(236)},
+		{MBID: "f", Duration: music.KnownTrackLength(236)},
+		{MBID: "remix-mbid", Duration: music.KnownTrackLength(236)},
+		{MBID: "g", Duration: music.KnownTrackLength(236)},
 	}}
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
 
@@ -430,7 +430,7 @@ func assertMBIDs(t *testing.T, got []domain.MBID, want []string) {
 
 func TestResolve_ReferenceDoubtedLogCarriesSearchAnchoredAndISRC(t *testing.T) {
 	logs := logging.CaptureText(t, slog.LevelDebug)
-	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "5d6efd30", Duration: 235}}}
+	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "5d6efd30", Duration: music.KnownTrackLength(235)}}}
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
 
 	if _, err := resolver.Resolve(context.Background(), drinkingQuery); err != nil {
@@ -454,8 +454,8 @@ func TestResolve_ReferenceDoubtedLogCarriesSearchAnchoredAndISRC(t *testing.T) {
 
 func TestResolve_AnchoredReferenceSetListsAnchorFirstAndDropsTheSearchMBID(t *testing.T) {
 	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{
-		{MBID: "single-edit", Duration: 220},
-		{MBID: "album-version", Duration: 237},
+		{MBID: "single-edit", Duration: music.KnownTrackLength(220)},
+		{MBID: "album-version", Duration: music.KnownTrackLength(237)},
 	}}
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
 
@@ -473,8 +473,8 @@ func TestResolve_AmbiguousAnchorStillDoubtsTheUnregisteredSearchMBID(t *testing.
 	search := drinkingInLA()
 	search.results[0].DurationSeconds = 0
 	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{
-		{MBID: "a", Duration: 236},
-		{MBID: "b", Duration: 237},
+		{MBID: "a", Duration: music.KnownTrackLength(236)},
+		{MBID: "b", Duration: music.KnownTrackLength(237)},
 	}}
 	resolver := newResolver(t, search, lookups{isrc: authority})
 
@@ -490,10 +490,10 @@ func TestResolve_AmbiguousAnchorStillDoubtsTheUnregisteredSearchMBID(t *testing.
 
 func TestResolve_ReferenceSetListsARepeatedISRCRecordingOnce(t *testing.T) {
 	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{
-		{MBID: "other", Duration: 236},
-		{MBID: "remix-mbid", Duration: 236},
-		{MBID: "other", Duration: 236},
-		{MBID: "remix-mbid", Duration: 236},
+		{MBID: "other", Duration: music.KnownTrackLength(236)},
+		{MBID: "remix-mbid", Duration: music.KnownTrackLength(236)},
+		{MBID: "other", Duration: music.KnownTrackLength(236)},
+		{MBID: "remix-mbid", Duration: music.KnownTrackLength(236)},
 	}}
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
 
@@ -506,9 +506,9 @@ func TestResolve_ReferenceSetListsARepeatedISRCRecordingOnce(t *testing.T) {
 
 func TestResolve_ISRCRecordingWithoutAnMBIDIsNotAReference(t *testing.T) {
 	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{
-		{MBID: "", Duration: 236},
-		{MBID: "remix-mbid", Duration: 236},
-		{MBID: "other", Duration: 236},
+		{MBID: "", Duration: music.KnownTrackLength(236)},
+		{MBID: "remix-mbid", Duration: music.KnownTrackLength(236)},
+		{MBID: "other", Duration: music.KnownTrackLength(236)},
 	}}
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
 
@@ -524,7 +524,7 @@ func TestResolve_SearchLengthOffByMoreThanFiveSecondsIsLoggedNotDoubtedWhenISRCA
 	search.results[0].DurationSeconds = 100
 	q := drinkingQuery
 	q.DurationSeconds = 106
-	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "remix-mbid", Duration: 100}}}
+	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "remix-mbid", Duration: music.KnownTrackLength(100)}}}
 	resolver := newResolver(t, search, lookups{isrc: authority})
 	logs := logging.CaptureText(t, slog.LevelDebug)
 
@@ -598,7 +598,7 @@ func TestResolve_UnknownTrackLengthNeverDoubtsTheReference(t *testing.T) {
 }
 
 func TestResolve_ISRCAnchoredAfterSearchFailureReferencesTheISRCRecording(t *testing.T) {
-	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "album-version", Duration: 237}}}
+	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "album-version", Duration: music.KnownTrackLength(237)}}}
 	resolver := newResolver(t, failingSearcher{}, lookups{isrc: authority})
 
 	identity, err := resolver.Resolve(context.Background(), drinkingQuery)
@@ -632,7 +632,7 @@ func TestResolve_AnotherVersionIsNotTheSavedSong(t *testing.T) {
 func TestResolve_ISRCAnchorPicksTheRecordingNearestTheCatalogLength(t *testing.T) {
 	search := drinkingInLA()
 	search.results[0].DurationSeconds = 167
-	recordings := []domain.ISRCRecording{{MBID: "long", Duration: 167}, {MBID: "catalog", Duration: 139}}
+	recordings := []domain.ISRCRecording{{MBID: "long", Duration: music.KnownTrackLength(167)}, {MBID: "catalog", Duration: music.KnownTrackLength(139)}}
 	resolver := newResolver(t, search, lookups{isrc: &stubISRCLookup{recordings: recordings}})
 	query := drinkingQuery
 	query.DurationSeconds = 139
@@ -665,10 +665,10 @@ const (
 
 var (
 	cureStudioFacts = domain.RecordingFacts{
-		MBID: cureStudioMBID, Title: "Boys Don\u2019t Cry", Artists: []string{"The Cure"}, Duration: 157.306,
+		MBID: cureStudioMBID, Title: "Boys Don\u2019t Cry", Artists: []string{"The Cure"}, Duration: music.KnownTrackLength(157.306),
 	}
 	cureLiveFacts = domain.RecordingFacts{
-		MBID: cureLiveMBID, Title: "Boys Don\u2019t Cry", Artists: []string{"The Cure"}, Duration: 187,
+		MBID: cureLiveMBID, Title: "Boys Don\u2019t Cry", Artists: []string{"The Cure"}, Duration: music.KnownTrackLength(187),
 		Disambiguation: "live, 1991-03-03: The Limehouse, London, UK",
 	}
 	pinnedCureQuery = music.RecordingIdentity{Title: "Boys Don't Cry", Artist: "The Cure", DurationSeconds: 157.07, RecordingMBID: cureStudioMBID}
@@ -704,7 +704,7 @@ func TestResolve_TheCatalogPinIsTheIdentity(t *testing.T) {
 	if identity.MBID != cureStudioMBID || !slices.Equal(identity.MBIDs, []domain.MBID{cureStudioMBID}) {
 		t.Errorf("identity MBID %q MBIDs %v, want the pinned studio recording alone", identity.MBID, identity.MBIDs)
 	}
-	if identity.Duration != 157.306 || identity.ReferenceDoubted {
+	if identity.Duration != music.KnownTrackLength(157.306) || identity.ReferenceDoubted {
 		t.Errorf("duration %v doubted %v, want the pinned length and a trusted reference", identity.Duration, identity.ReferenceDoubted)
 	}
 	if _, adopted := identity.SourceFor(domain.ProviderYouTube); adopted {
@@ -732,7 +732,7 @@ func TestResolve_PinnedIdentityHoldsWhateverTheTextSearchDoes(t *testing.T) {
 
 			identity, err := resolver.Resolve(context.Background(), pinnedCureQuery)
 
-			if err != nil || identity.MBID != cureStudioMBID || identity.Duration != 157.306 {
+			if err != nil || identity.MBID != cureStudioMBID || identity.Duration != music.KnownTrackLength(157.306) {
 				t.Errorf("identity %+v, err %v; want the pinned recording and its length", identity, err)
 			}
 		})
@@ -758,7 +758,7 @@ func TestResolve_PinnedRecordingWithOneISRCAnchorsTheReferenceSet(t *testing.T) 
 	facts := cureStudioFacts
 	facts.ISRCs = []string{"GBAAA8000001"}
 	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{
-		{MBID: "greatest-hits-sibling", Duration: 157}, {MBID: cureStudioMBID, Duration: 157},
+		{MBID: "greatest-hits-sibling", Duration: music.KnownTrackLength(157)}, {MBID: cureStudioMBID, Duration: music.KnownTrackLength(157)},
 	}}
 	lookup := &stubRecordingLookup{facts: map[string]domain.RecordingFacts{cureStudioMBID: facts}}
 	resolver := newResolver(t, searchRanking(cureLiveMBID, 187), lookups{recording: lookup, isrc: authority})
@@ -807,7 +807,7 @@ func TestResolve_PinSurvivesAnUnknownOrUnreachablePinnedRecording(t *testing.T) 
 			if err != nil || identity.MBID != cureStudioMBID || !slices.Equal(identity.MBIDs, []domain.MBID{cureStudioMBID}) {
 				t.Errorf("identity %+v, err %v; want the bare pin", identity, err)
 			}
-			if identity.Duration != 0 || identity.ReferenceDoubted {
+			if identity.Duration.Known() || identity.ReferenceDoubted {
 				t.Errorf("duration %v doubted %v; the search's live length must not leak in", identity.Duration, identity.ReferenceDoubted)
 			}
 			if !strings.Contains(logs.String(), tt.logged) {
@@ -847,7 +847,7 @@ func TestResolve_CatalogLengthConflictWithISRCRegisteredReferenceIsNotDoubted(t 
 	search.results[0].DurationSeconds = 197
 	q := drinkingQuery
 	q.DurationSeconds = 300
-	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "remix-mbid", Duration: 197}}}
+	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "remix-mbid", Duration: music.KnownTrackLength(197)}}}
 	resolver := newResolver(t, search, lookups{isrc: authority})
 	logs := logging.CaptureText(t, slog.LevelDebug)
 
@@ -858,7 +858,7 @@ func TestResolve_CatalogLengthConflictWithISRCRegisteredReferenceIsNotDoubted(t 
 	if identity.ReferenceDoubted {
 		t.Error("ReferenceDoubted = true, want false: the ISRC registers the reference MBID")
 	}
-	if identity.MBID != "remix-mbid" || identity.Duration != 197 {
+	if identity.MBID != "remix-mbid" || identity.Duration != music.KnownTrackLength(197) {
 		t.Errorf("identity = %q/%vs, want remix-mbid/197s kept", identity.MBID, identity.Duration)
 	}
 	out := logs.String()
@@ -873,7 +873,7 @@ func TestResolve_CatalogLengthAgreeingWithISRCRegisteredReferenceLogsNoConflict(
 	search := drinkingInLA()
 	q := drinkingQuery
 	q.DurationSeconds = 237
-	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "remix-mbid", Duration: 236}}}
+	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "remix-mbid", Duration: music.KnownTrackLength(236)}}}
 	resolver := newResolver(t, search, lookups{isrc: authority})
 	logs := logging.CaptureText(t, slog.LevelDebug)
 
@@ -890,7 +890,7 @@ func TestResolve_CatalogLengthConflictWithOtherISRCRecordingsStillDoubts(t *test
 	search.results[0].DurationSeconds = 197
 	q := drinkingQuery
 	q.DurationSeconds = 300
-	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "other-mbid", Duration: 300}}}
+	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "other-mbid", Duration: music.KnownTrackLength(300)}}}
 	resolver := newResolver(t, search, lookups{isrc: authority})
 	logs := logging.CaptureText(t, slog.LevelDebug)
 
@@ -933,9 +933,9 @@ func TestResolve_CatalogLengthConflictIsNotDoubtedWhenTheISRCRegistersTheReferen
 	q := drinkingQuery
 	q.DurationSeconds = 300
 	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{
-		{MBID: "other-mbid", Duration: 300},
-		{MBID: "remix-mbid", Duration: 197},
-		{MBID: "third-mbid", Duration: 250},
+		{MBID: "other-mbid", Duration: music.KnownTrackLength(300)},
+		{MBID: "remix-mbid", Duration: music.KnownTrackLength(197)},
+		{MBID: "third-mbid", Duration: music.KnownTrackLength(250)},
 	}}
 	resolver := newResolver(t, search, lookups{isrc: authority})
 	logs := logging.CaptureText(t, slog.LevelDebug)
@@ -947,7 +947,7 @@ func TestResolve_CatalogLengthConflictIsNotDoubtedWhenTheISRCRegistersTheReferen
 	if identity.ReferenceDoubted {
 		t.Error("ReferenceDoubted = true, want false: the ISRC registers the reference MBID, even among other recordings")
 	}
-	if identity.MBID != "remix-mbid" || identity.Duration != 197 {
+	if identity.MBID != "remix-mbid" || identity.Duration != music.KnownTrackLength(197) {
 		t.Errorf("identity = %q/%vs, want remix-mbid/197s kept, not the 300s recording nearest the catalog length", identity.MBID, identity.Duration)
 	}
 	var line string
@@ -968,7 +968,7 @@ func TestResolve_UnknownCatalogLengthWithISRCRegisteredReferenceLogsNoConflict(t
 	search.results[0].DurationSeconds = 197
 	q := drinkingQuery
 	q.DurationSeconds = 0
-	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "remix-mbid", Duration: 197}}}
+	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "remix-mbid", Duration: music.KnownTrackLength(197)}}}
 	resolver := newResolver(t, search, lookups{isrc: authority})
 	logs := logging.CaptureText(t, slog.LevelDebug)
 
@@ -989,7 +989,7 @@ func TestResolve_UnknownReferenceLengthWithISRCRegisteredReferenceLogsNoConflict
 	search.results[0].DurationSeconds = 0
 	q := drinkingQuery
 	q.DurationSeconds = 300
-	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "remix-mbid", Duration: 0}}}
+	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "remix-mbid", Duration: music.TrackLength{}}}}
 	resolver := newResolver(t, search, lookups{isrc: authority})
 	logs := logging.CaptureText(t, slog.LevelDebug)
 
@@ -1010,7 +1010,7 @@ func TestResolve_CatalogLengthExactlyFiveSecondsOffISRCRegisteredReferenceLogsNo
 	search.results[0].DurationSeconds = 197
 	q := drinkingQuery
 	q.DurationSeconds = 202
-	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "remix-mbid", Duration: 197}}}
+	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "remix-mbid", Duration: music.KnownTrackLength(197)}}}
 	resolver := newResolver(t, search, lookups{isrc: authority})
 	logs := logging.CaptureText(t, slog.LevelDebug)
 

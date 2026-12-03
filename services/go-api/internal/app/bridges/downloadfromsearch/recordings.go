@@ -35,7 +35,7 @@ func (r Recordings) RecordingsByISRC(ctx context.Context, isrc string) ([]downlo
 	}
 	recordings := make([]download.ISRCRecording, len(found))
 	for i, rec := range found {
-		recordings[i] = download.ISRCRecording{MBID: download.MBID(rec.MBID), Duration: rec.Duration.Seconds()}
+		recordings[i] = download.ISRCRecording{MBID: download.MBID(rec.MBID), Duration: rec.Duration}
 	}
 	return recordings, nil
 }
@@ -51,7 +51,7 @@ func (r Recordings) RecordingByMBID(ctx context.Context, mbid download.MBID) (do
 		Disambiguation: recording.Disambiguation,
 		Artists:        recording.Artists,
 		ISRCs:          recording.ISRCs,
-		Duration:       recording.Duration.Seconds(),
+		Duration:       recording.Duration,
 	}, found, nil
 }
 
@@ -83,7 +83,7 @@ func (r Recordings) RecordingDetail(ctx context.Context, mbid download.MBID) (do
 		Title:            detail.Title,
 		ArtistIDs:        mbidsOf(detail.ArtistIDs),
 		ISRCs:            detail.ISRCs,
-		Duration:         detail.Duration.Seconds(),
+		Duration:         detail.Duration,
 		FirstReleaseDate: detail.FirstReleaseDate,
 		Releases:         releasesOf(detail.Releases),
 	}, true, nil

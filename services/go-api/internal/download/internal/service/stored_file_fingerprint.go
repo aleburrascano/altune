@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/redact"
 	"context"
 	"errors"
@@ -23,7 +24,7 @@ func (f storedFileFingerprinter) fingerprint(ctx context.Context, ac *Acquisitio
 		return
 	}
 	trackId := track.ID
-	match, err := f.identify(ctx, *track.AudioRef, deref(track.StoredDurationSeconds))
+	match, err := f.identify(ctx, *track.AudioRef, track.StoredDuration)
 	if errors.Is(err, domain.ErrNoStoredAudioReader) || errors.Is(err, domain.ErrNoAudioIdentifier) {
 		warnCurrentFileUnidentified(ctx, trackId, "no stored-audio reader or identifier is wired")
 		return
@@ -50,7 +51,7 @@ func warnCurrentFileUnidentified(ctx context.Context, trackId ids.TrackId, reaso
 		"effect", "no candidate is excluded as the current file")
 }
 
-func (f storedFileFingerprinter) identify(ctx context.Context, audioRef string, durationHint float64) (domain.RecordingMatch, error) {
+func (f storedFileFingerprinter) identify(ctx context.Context, audioRef string, durationHint music.TrackLength) (domain.RecordingMatch, error) {
 	dir, err := f.workspace.Create("stored-*")
 	if err != nil {
 		return domain.RecordingMatch{}, fmt.Errorf("create stored-audio dir: %w", err)
