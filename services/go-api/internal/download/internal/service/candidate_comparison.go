@@ -53,8 +53,8 @@ func verdictOf(keptAny bool, keptURL, judgeURL string) ComparisonVerdict {
 func observed(candidates []domain.AudioCandidate, keptURL string, keptProbedSeconds float64) []TitleCandidate {
 	out := make([]TitleCandidate, 0, len(candidates))
 	for _, c := range candidates {
-		length := c.Duration
-		if length == 0 && keptURL != "" && c.URL == keptURL {
+		length := c.Duration.Seconds()
+		if !c.Duration.Known() && keptURL != "" && c.URL == keptURL {
 			length = keptProbedSeconds
 		}
 		out = append(out, TitleCandidate{

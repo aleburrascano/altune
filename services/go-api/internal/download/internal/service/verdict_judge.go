@@ -261,7 +261,7 @@ func recordingsMatchingLength(audioLength float64, results []domain.AcoustIDResu
 	var survivors []domain.LinkedRecording
 	for _, result := range results {
 		for _, recording := range result.Recordings {
-			if recording.MBID != "" && linkLengthAgrees(audioLength, recording.Duration) {
+			if recording.MBID != "" && linkLengthAgrees(audioLength, recording.Duration.Seconds()) {
 				survivors = append(survivors, recording)
 			}
 		}
@@ -271,7 +271,7 @@ func recordingsMatchingLength(audioLength float64, results []domain.AcoustIDResu
 
 func linkLengthAgrees(audioLength, linkLength float64) bool {
 	isLengthUnknown := linkLength <= 0 || audioLength <= 0
-	return isLengthUnknown || SameRecording(audioLength, linkLength)
+	return isLengthUnknown || sameRecordingSeconds(audioLength, linkLength)
 }
 
 func sameTitleLinks(identity IdentityEvidence, survivors []domain.LinkedRecording) []domain.LinkedRecording {
@@ -371,7 +371,7 @@ func (ev *evidence) judgeLength(in VerdictInput) {
 	if measured <= 0 || len(known) == 0 {
 		return
 	}
-	ev.lengthFits = slices.ContainsFunc(known, func(catalog float64) bool { return SameRecording(catalog, measured) })
+	ev.lengthFits = slices.ContainsFunc(known, func(catalog float64) bool { return sameRecordingSeconds(catalog, measured) })
 	ev.lengthOuter = !ev.lengthFits
 	if ev.lengthOuter {
 		ev.note("length %.0fs is outside every catalog length %v", measured, known)

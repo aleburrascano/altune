@@ -18,7 +18,7 @@ import (
 const noCandidatePassed = "no candidates passed matching gates"
 
 func blindingLightsRef() service.TrackRef {
-	return service.TrackRef{Title: "Blinding Lights", Artist: "The Weeknd", CatalogDuration: 200}
+	return service.TrackRef{Title: "Blinding Lights", Artist: "The Weeknd", CatalogDuration: music.KnownTrackLength(200)}
 }
 
 func TestSelectStep_Execute(t *testing.T) {
@@ -164,7 +164,7 @@ func TestSelectStep_LogsOneEvaluationPerScoredCandidate(t *testing.T) {
 		downloadtest.WithTitle("Song"),
 		downloadtest.WithUnplayable(domain.UnplayableDRM),
 	)
-	ac := &service.AcquisitionContext{Track: service.TrackRef{ID: "t1", Title: "Song (feat. Guest)", Artist: "Artist", CatalogDuration: 200}}
+	ac := &service.AcquisitionContext{Track: service.TrackRef{ID: "t1", Title: "Song (feat. Guest)", Artist: "Artist", CatalogDuration: music.KnownTrackLength(200)}}
 	searched, err := service.NewSearchStep(downloadtest.PlainFinder(&fakeAudioSearcher{searchResults: []domain.AudioCandidate{scored, topic, drm}})).Execute(context.Background(), ac, service.PipelineStart{})
 	if err != nil {
 		t.Fatalf("search Execute() = %v", err)
@@ -225,7 +225,7 @@ func TestSearchStep_FirstTierHoldingOnlyTheStoredFileStillOpensTheFallbackTier(t
 	first := &searchSource{name: "ytmsearch", found: []domain.AudioCandidate{storedArtTrack}}
 	fallback := &searchSource{name: "ytdlp"}
 	ac := &service.AcquisitionContext{
-		Track:   service.TrackRef{Title: "Phone (Interlude)", Artist: "SLAYR", CatalogDuration: 128},
+		Track:   service.TrackRef{Title: "Phone (Interlude)", Artist: "SLAYR", CatalogDuration: music.KnownTrackLength(128)},
 		Replace: service.ReplaceState{ExcludeKeys: []string{domain.SourceKey(storedArtTrack.URL)}},
 	}
 

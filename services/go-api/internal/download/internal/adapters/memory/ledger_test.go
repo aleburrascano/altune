@@ -93,9 +93,9 @@ func TestLedger_ACallerCannotChangeTheLedgerThroughWhatItReadOrSeeded(t *testing
 }
 
 func everyOptional(track *memory.LedgerTrack) []any {
-	catalogSeconds, storedSeconds, mbid, explicit := 200.0, 201.0, domain.MBID("mbid"), true
+	mbid, explicit := domain.MBID("mbid"), true
 	isrc, year, number, albumArtist, genre, ref, url := "ISRC", 2020, 3, "The Weeknd", "pop", servingRef, "https://youtu.be/a"
-	track.CatalogDurationSeconds, track.StoredDurationSeconds, track.CatalogMBID, track.CatalogExplicit = &catalogSeconds, &storedSeconds, &mbid, &explicit
+	track.CatalogMBID, track.CatalogExplicit = &mbid, &explicit
 	track.ISRC, track.Year, track.TrackNumber, track.AlbumArtist = &isrc, &year, &number, &albumArtist
 	track.Genre, track.AudioRef, track.AudioSourceURL = &genre, &ref, &url
 	return optionals(*track)
@@ -103,13 +103,13 @@ func everyOptional(track *memory.LedgerTrack) []any {
 
 func optionals(track memory.LedgerTrack) []any {
 	return []any{
-		*track.CatalogDurationSeconds, *track.StoredDurationSeconds, *track.CatalogMBID, *track.CatalogExplicit,
+		*track.CatalogMBID, *track.CatalogExplicit,
 		*track.ISRC, *track.Year, *track.TrackNumber, *track.AlbumArtist, *track.Genre, *track.AudioRef, *track.AudioSourceURL,
 	}
 }
 
 func overwriteOptionals(track memory.LedgerTrack) {
-	*track.CatalogDurationSeconds, *track.StoredDurationSeconds, *track.CatalogMBID, *track.CatalogExplicit = 1, 1, "x", false
+	*track.CatalogMBID, *track.CatalogExplicit = "x", false
 	*track.ISRC, *track.Year, *track.TrackNumber, *track.AlbumArtist = "x", 1, 1, "x"
 	*track.Genre, *track.AudioRef, *track.AudioSourceURL = "x", "x", "x"
 }
@@ -150,8 +150,8 @@ func TestLedger_CompleteMarksAPendingTrackReadyWithEverythingTheCompletionCarrie
 	if got.Status != domain.TrackReady || got.AudioRef == nil || *got.AudioRef != servingRef || !got.Streamable || got.Version != 1 {
 		t.Errorf("track = %+v, want ready on %q at version 1", got, servingRef)
 	}
-	if got.StoredDurationSeconds == nil || *got.StoredDurationSeconds != 201.5 || got.ISRC == nil || *got.ISRC != "USUG11904206" {
-		t.Errorf("duration, isrc = %v, %v, want 201.5 and the resolved ISRC", got.StoredDurationSeconds, got.ISRC)
+	if got.StoredDuration.Seconds() != 201.5 || got.ISRC == nil || *got.ISRC != "USUG11904206" {
+		t.Errorf("duration, isrc = %v, %v, want 201.5 and the resolved ISRC", got.StoredDuration.Seconds(), got.ISRC)
 	}
 	if got.Provenance != music.ProvenanceVerified || got.Confidence != 0.9 || string(got.Evidence) != `{"grade":"a"}` {
 		t.Errorf("provenance, confidence, evidence = %q, %v, %s", got.Provenance, got.Confidence, got.Evidence)
@@ -166,16 +166,16 @@ func TestLedger_CompleteMarksAPendingTrackReadyWithEverythingTheCompletionCarrie
 
 func TestLedger_CompleteLeavesWhatTheCompletionDoesNotCarry(t *testing.T) {
 	track := pendingTrack()
-	isrc, url, seconds := "GBAAA8000001", "https://www.youtube.com/watch?v=kept", 180.0
-	track.ISRC, track.AudioSourceURL, track.StoredDurationSeconds = &isrc, &url, &seconds
+	isrc, url, stored := "GBAAA8000001", "https://www.youtube.com/watch?v=kept", trackLength(t, 180)
+	track.ISRC, track.AudioSourceURL, track.StoredDuration = &isrc, &url, stored
 	track.Provenance, track.Confidence, track.Evidence = music.ProvenanceCorroborated, 0.4, json.RawMessage(`{"grade":"b"}`)
 	ledger := memory.NewLedger(track)
 
 	complete(t, ledger, track, domain.Completion{AudioRef: servingRef, ISRC: "USUG11904206", Provenance: "unknown"})
 
 	got := committed(t, ledger, track.ID)
-	if *got.ISRC != isrc || *got.AudioSourceURL != url || *got.StoredDurationSeconds != seconds {
-		t.Errorf("isrc, url, duration = %s, %s, %v, want the stored values kept", *got.ISRC, *got.AudioSourceURL, *got.StoredDurationSeconds)
+	if *got.ISRC != isrc || *got.AudioSourceURL != url || got.StoredDuration != stored {
+		t.Errorf("isrc, url, duration = %s, %s, %v, want the stored values kept", *got.ISRC, *got.AudioSourceURL, got.StoredDuration.Seconds())
 	}
 	if got.Provenance != music.ProvenanceCorroborated || got.Confidence != 0.4 || string(got.Evidence) != `{"grade":"b"}` {
 		t.Errorf("provenance, confidence, evidence = %q, %v, %s, want the stored ones kept", got.Provenance, got.Confidence, got.Evidence)
@@ -193,8 +193,8 @@ func TestLedger_ACompletionLengthAtTheCatalogsCapIsStored(t *testing.T) {
 	}
 	complete(t, ledger, track, domain.Completion{AudioRef: servingRef, Duration: atTheCap})
 
-	if got := committed(t, ledger, track.ID); got.StoredDurationSeconds == nil || *got.StoredDurationSeconds != week {
-		t.Errorf("stored length = %v, want %v: the catalog's cap is inclusive", got.StoredDurationSeconds, week)
+	if got := committed(t, ledger, track.ID); got.StoredDuration.Seconds() != week {
+		t.Errorf("stored length = %v, want %v: the catalog's cap is inclusive", got.StoredDuration.Seconds(), week)
 	}
 }
 
@@ -279,34 +279,34 @@ func TestLedger_CompleteNeedsAnAudioRef(t *testing.T) {
 
 func TestLedger_ARelabelStoresTheRecordingActuallyStored(t *testing.T) {
 	track := pendingTrack()
-	isrc, year, seconds := "OLD000000001", 2019, 200.0
-	track.ISRC, track.Year, track.CatalogDurationSeconds = &isrc, &year, &seconds
+	isrc, year := "OLD000000001", 2019
+	track.ISRC, track.Year, track.CatalogDuration = &isrc, &year, trackLength(t, 200)
 	ledger := memory.NewLedger(track)
 
 	complete(t, ledger, track, domain.Completion{AudioRef: servingRef, ISRC: "RESOLVED0001", Relabel: &domain.TrackLabel{
-		MBID: "remix-mbid", Title: "Blinding Lights (Remix)", Album: "Remixes", Year: 2020, ISRC: "REMIX0000001", DurationSeconds: 222,
+		MBID: "remix-mbid", Title: "Blinding Lights (Remix)", Album: "Remixes", Year: 2020, ISRC: "REMIX0000001", Duration: trackLength(t, 222),
 	}})
 
 	got := committed(t, ledger, track.ID)
 	if got.Title != "Blinding Lights (Remix)" || got.Album != "Remixes" || *got.CatalogMBID != "remix-mbid" {
 		t.Errorf("labels = %q %q %v, want the remix", got.Title, got.Album, got.CatalogMBID)
 	}
-	if *got.Year != 2020 || *got.ISRC != "REMIX0000001" || *got.CatalogDurationSeconds != 222 {
-		t.Errorf("year, isrc, length = %d %s %v, want the remix's", *got.Year, *got.ISRC, *got.CatalogDurationSeconds)
+	if *got.Year != 2020 || *got.ISRC != "REMIX0000001" || got.CatalogDuration.Seconds() != 222 {
+		t.Errorf("year, isrc, length = %d %s %v, want the remix's", *got.Year, *got.ISRC, got.CatalogDuration.Seconds())
 	}
 }
 
 func TestLedger_ARelabelWithoutOptionalsClearsThemAndTakesTheResolvedISRC(t *testing.T) {
 	track := pendingTrack()
-	isrc, year, seconds := "OLD000000001", 2019, 200.0
-	track.ISRC, track.Year, track.CatalogDurationSeconds = &isrc, &year, &seconds
+	isrc, year := "OLD000000001", 2019
+	track.ISRC, track.Year, track.CatalogDuration = &isrc, &year, trackLength(t, 200)
 	ledger := memory.NewLedger(track)
 
 	complete(t, ledger, track, domain.Completion{AudioRef: servingRef, ISRC: "RESOLVED0001", Relabel: &domain.TrackLabel{MBID: "m", Title: "T"}})
 
 	got := committed(t, ledger, track.ID)
-	if got.Year != nil || got.CatalogDurationSeconds != nil || got.ISRC == nil || *got.ISRC != "RESOLVED0001" {
-		t.Errorf("year, length, isrc = %v %v %v, want no year or length and the resolved ISRC", got.Year, got.CatalogDurationSeconds, got.ISRC)
+	if got.Year != nil || got.CatalogDuration.Known() || got.ISRC == nil || *got.ISRC != "RESOLVED0001" {
+		t.Errorf("year, length, isrc = %v %v %v, want no year or length and the resolved ISRC", got.Year, got.CatalogDuration.Seconds(), got.ISRC)
 	}
 }
 

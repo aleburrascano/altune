@@ -31,7 +31,7 @@ type identifier struct {
 	calls int
 }
 
-func (i *identifier) Identify(context.Context, string, float64) (domain.RecordingMatch, error) {
+func (i *identifier) Identify(context.Context, string, music.TrackLength) (domain.RecordingMatch, error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	i.calls++

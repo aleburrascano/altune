@@ -6,44 +6,41 @@ import (
 )
 
 type LengthPolicy struct {
-	saved    float64
-	resolved float64
+	saved    music.TrackLength
+	resolved music.TrackLength
 }
 
-func NewLengthPolicy(saved, resolved float64) LengthPolicy {
+func NewLengthPolicy(saved, resolved music.TrackLength) LengthPolicy {
 	return LengthPolicy{saved: saved, resolved: resolved}
 }
 
-func DoubtedLengthPolicy(saved float64) LengthPolicy {
+func DoubtedLengthPolicy(saved music.TrackLength) LengthPolicy {
 	return LengthPolicy{saved: saved}
 }
 
-func (p LengthPolicy) Resolved() float64 {
+func (p LengthPolicy) Resolved() music.TrackLength {
 	return p.resolved
 }
 
-func (p LengthPolicy) Expected() float64 {
-	if p.saved > 0 {
+func (p LengthPolicy) Expected() music.TrackLength {
+	if p.saved.Known() {
 		return p.saved
 	}
 	return p.resolved
 }
 
 func (p LengthPolicy) Corroborated() bool {
-	if p.saved <= 0 || p.resolved <= 0 {
-		return false
-	}
-	return SameRecording(p.saved, p.resolved)
+	return p.saved.SameRecording(p.resolved)
 }
 
 func (p LengthPolicy) Plausible(candidate domain.AudioCandidate) bool {
-	if candidate.Duration <= 0 {
+	if !candidate.Duration.Known() {
 		return true
 	}
 	if candidate.IsResolved() {
-		return p.Expected() <= 0 || p.accepts(candidate.Duration)
+		return !p.Expected().Known() || p.accepts(candidate.Duration)
 	}
-	return p.saved <= 0 || p.accepts(candidate.Duration)
+	return !p.saved.Known() || p.accepts(candidate.Duration)
 }
 
 type FileJudge struct {
@@ -52,37 +49,35 @@ type FileJudge struct {
 }
 
 func (p LengthPolicy) FileJudge(candidate domain.AudioCandidate) (FileJudge, bool) {
-	if !ownLength(candidate) && p.Expected() <= 0 {
+	if !ownLength(candidate) && !p.Expected().Known() {
 		return FileJudge{}, false
 	}
 	return FileJudge{policy: p, candidate: candidate}, true
 }
 
-func (j FileJudge) Judge(actual float64) (acceptable bool, heldAgainst float64) {
+func (j FileJudge) Judge(actual music.TrackLength) (acceptable bool, heldAgainst music.TrackLength) {
 	p, candidate := j.policy, j.candidate
 	if !ownLength(candidate) {
 		return p.accepts(actual), p.Expected()
 	}
-	if !SameRecording(candidate.Duration, actual) {
+	if !candidate.Duration.SameRecording(actual) {
 		return false, candidate.Duration
 	}
-	return p.Expected() <= 0 || p.accepts(actual), p.Expected()
+	return !p.Expected().Known() || p.accepts(actual), p.Expected()
 }
 
 func ownLength(candidate domain.AudioCandidate) bool {
-	return candidate.IsResolved() && candidate.Duration > 0
+	return candidate.IsResolved() && candidate.Duration.Known()
 }
 
-func (p LengthPolicy) accepts(actual float64) bool {
+func sameRecordingSeconds(expectedSeconds, actualSeconds float64) bool {
+	return music.KnownTrackLength(expectedSeconds).SameRecording(music.KnownTrackLength(actualSeconds))
+}
+
+func (p LengthPolicy) accepts(actual music.TrackLength) bool {
 	if p.Corroborated() {
-		return SameRecording(p.saved, actual)
+		return p.saved.SameRecording(actual)
 	}
-	return (p.saved > 0 && domain.LengthLoose.Agrees(p.saved, actual)) ||
-		(p.resolved > 0 && domain.LengthLoose.Agrees(p.resolved, actual))
-}
-
-func SameRecording(expectedSeconds, actualSeconds float64) bool {
-	expected, expectedErr := music.TrackLengthOf(expectedSeconds)
-	actual, actualErr := music.TrackLengthOf(actualSeconds)
-	return expectedErr == nil && actualErr == nil && expected.SameRecording(actual)
+	return (p.saved.Known() && domain.LengthLoose.Agrees(p.saved.Seconds(), actual.Seconds())) ||
+		(p.resolved.Known() && domain.LengthLoose.Agrees(p.resolved.Seconds(), actual.Seconds()))
 }

@@ -30,7 +30,7 @@ func TestNowPlayingTracks_MapsTheUsersCatalogTrack(t *testing.T) {
 	source := playbackfromlibrary.NewNowPlayingTracks(catalogTracksFunc(func(trackId library.TrackId, userId ids.UserId) (*library.Track, error) {
 		askedFor, askedBy = trackId, userId
 		return librarytest.RestoreTrack(librarytest.TrackSnapshot{
-			ID: id, Title: "Track Y", Artist: "Artist", ArtworkURL: &artwork, DurationSeconds: &duration,
+			ID: id, Title: "Track Y", Artist: "Artist", ArtworkURL: &artwork, Duration: music.KnownTrackLength(duration),
 			DownloadStatus: music.AcquisitionReady,
 		}), nil
 	}))

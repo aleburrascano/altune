@@ -115,9 +115,9 @@ func (r *Runner) ExecuteUpgrade(ctx context.Context, job domain.AcquisitionJob) 
 		return nil
 	}
 	gate := ReplacementGate{
-		Current:        current,
-		CatalogSeconds: secondsOf(track.CatalogDurationSeconds),
-		StoredSeconds:  secondsOf(track.StoredDurationSeconds),
+		Current:       current,
+		CatalogLength: track.CatalogDuration,
+		StoredLength:  track.StoredDuration,
 	}
 	if stored.Format().IsLowBitrate(r.cfg.LowBitrateFloorKbps) {
 		gate.Stored = stored.Format()
@@ -181,11 +181,4 @@ func (r *Runner) isSettled(track *domain.TrackSnapshot, current domain.Grade, st
 		return !r.isUnchecked(track) && !stored.IsLowBitrate(r.cfg.LowBitrateFloorKbps)
 	}
 	return false
-}
-
-func secondsOf(seconds *float64) float64 {
-	if seconds == nil {
-		return 0
-	}
-	return *seconds
 }

@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -323,6 +324,46 @@ func TestHandleCreateTrack_ResponseShape(t *testing.T) {
 		if _, ok := raw[f]; !ok {
 			t.Errorf("response missing required field %q", f)
 		}
+	}
+}
+
+func TestHandleCreateTrack_RejectsAnImplausibleDurationBeforeStoring(t *testing.T) {
+	for name, seconds := range map[string]float64{
+		"negative":       -100,
+		"above the cap":  7*24*60*60 + 1,
+		"max float":      math.MaxFloat64,
+		"negative large": -math.MaxFloat64,
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := memory.NewTrackRepo()
+			router := trackRoutesWith(repo, trackDeps{scheduler: &memory.Scheduler{}})
+
+			rec := request(t, router, http.MethodPost, "/tracks", jsonBody(t, handler.CreateTrackRequest{Title: "T", Artist: "A", DurationSeconds: &seconds}))
+
+			assertStatus(t, rec, http.StatusBadRequest)
+			if !strings.Contains(rec.Body.String(), "duration_seconds") {
+				t.Errorf("body = %s, want it to name duration_seconds", rec.Body.String())
+			}
+			if len(repo.Tracks) != 0 {
+				t.Errorf("stored %d tracks, want none", len(repo.Tracks))
+			}
+		})
+	}
+}
+
+func TestHandleCreateTrack_KeepsAFractionalDurationOnTheWire(t *testing.T) {
+	router := trackRoutesWith(memory.NewTrackRepo(), trackDeps{scheduler: &memory.Scheduler{}})
+	seconds := 215.25
+
+	rec := request(t, router, http.MethodPost, "/tracks", jsonBody(t, handler.CreateTrackRequest{Title: "T", Artist: "A", DurationSeconds: &seconds}))
+
+	assertStatus(t, rec, http.StatusCreated)
+	var got struct {
+		DurationSeconds *float64 `json:"duration_seconds"`
+	}
+	decodeJSON(t, rec, &got)
+	if got.DurationSeconds == nil || *got.DurationSeconds != seconds {
+		t.Errorf("duration_seconds = %v, want %v", got.DurationSeconds, seconds)
 	}
 }
 

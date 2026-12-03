@@ -258,7 +258,7 @@ func TrackToDTO(t *domain.Track) TrackDTO {
 		Title:           t.Title(),
 		Artist:          t.Artist(),
 		Album:           album,
-		DurationSeconds: t.DurationSeconds(),
+		DurationSeconds: t.Duration().OptionalSeconds(),
 		AddedAt:         t.AddedAt(),
 		DownloadStatus:  t.DownloadStatus().String(),
 		ArtworkURL:      t.ArtworkURL(),

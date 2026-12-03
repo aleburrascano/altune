@@ -1,5 +1,7 @@
 package domain
 
+import "altune/go-api/internal/shared/music"
+
 type ReleaseGroup struct {
 	MBID           MBID
 	Title          string
@@ -11,7 +13,7 @@ type LinkedRecording struct {
 	MBID          MBID
 	Title         string
 	Artists       []string
-	Duration      float64
+	Duration      music.TrackLength
 	ReleaseGroups []ReleaseGroup
 }
 

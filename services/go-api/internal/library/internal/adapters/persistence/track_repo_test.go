@@ -995,9 +995,7 @@ func TestPostgresTrackRepo_UpdateKeepsISRCCatalogLengthAndLengthFlag(t *testing.
 	ctx := context.Background()
 	userId := ids.NewUserId(uuid.New())
 	track := newTestTrackForDB(t, userId)
-	if err := track.SetCatalogDuration(235); err != nil {
-		t.Fatal(err)
-	}
+	track.SetCatalogDuration(music.KnownTrackLength(235))
 	stored, _, err := repo.Add(ctx, track)
 	if err != nil {
 		t.Fatalf("Add: %v", err)
@@ -1007,14 +1005,9 @@ func TestPostgresTrackRepo_UpdateKeepsISRCCatalogLengthAndLengthFlag(t *testing.
 	if err := stored.MarkReady("ref", ids.Real); err != nil {
 		t.Fatal(err)
 	}
-	if err := stored.SetDuration(137); err != nil {
-		t.Fatal(err)
-	}
+	audioLength := music.KnownTrackLength(137)
+	stored.SetDuration(audioLength)
 	stored.AdoptISRC("GBAYE0601498")
-	audioLength, err := music.TrackLengthOf(137)
-	if err != nil {
-		t.Fatal(err)
-	}
 	if !stored.RecordAudioLength(audioLength) {
 		t.Fatal("RecordAudioLength = false, want the 137 s file checked against the 235 s catalog length")
 	}
@@ -1026,11 +1019,11 @@ func TestPostgresTrackRepo_UpdateKeepsISRCCatalogLengthAndLengthFlag(t *testing.
 	if err != nil {
 		t.Fatalf("GetByID: %v", err)
 	}
-	if got.CatalogDurationSeconds() == nil || *got.CatalogDurationSeconds() != 235 {
-		t.Errorf("catalog length = %v, want 235", got.CatalogDurationSeconds())
+	if got.CatalogDuration().Seconds() != 235 {
+		t.Errorf("catalog length = %v, want 235", got.CatalogDuration().Seconds())
 	}
-	if got.DurationSeconds() == nil || *got.DurationSeconds() != 137 {
-		t.Errorf("file length = %v, want 137", got.DurationSeconds())
+	if got.Duration().Seconds() != 137 {
+		t.Errorf("file length = %v, want 137", got.Duration().Seconds())
 	}
 	if got.ISRC() == nil || *got.ISRC() != "GBAYE0601498" {
 		t.Errorf("ISRC = %v, want GBAYE0601498", got.ISRC())
@@ -1146,7 +1139,7 @@ func TestPostgresTrackRepo_UpdateOfARelabelledTrackPersistsTheSixLabelColumns(t 
 	}
 
 	const mbid = "25d68187-ee71-4f06-9e58-0b49d66bf8a8"
-	if err := loaded.RelabelAsRecording(mbid, "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", 194, clock.Now); err != nil {
+	if err := loaded.RelabelAsRecording(mbid, "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", music.KnownTrackLength(194), clock.Now); err != nil {
 		t.Fatal(err)
 	}
 	if err := loaded.MarkReady("s3://bucket/test-"+uuid.New().String()+".opus", ids.Real); err != nil {
@@ -1172,8 +1165,8 @@ func TestPostgresTrackRepo_UpdateOfARelabelledTrackPersistsTheSixLabelColumns(t 
 	if got.CatalogMBID() == nil || *got.CatalogMBID() != mbid {
 		t.Errorf("CatalogMBID = %v, want %s", got.CatalogMBID(), mbid)
 	}
-	if got.CatalogDurationSeconds() == nil || *got.CatalogDurationSeconds() != 194 {
-		t.Errorf("CatalogDurationSeconds = %v, want 194", got.CatalogDurationSeconds())
+	if got.CatalogDuration().Seconds() != 194 {
+		t.Errorf("CatalogDuration = %v, want 194", got.CatalogDuration().Seconds())
 	}
 	if got.ISRC() == nil || *got.ISRC() != "IETLH2500023" {
 		t.Errorf("ISRC = %v, want IETLH2500023", got.ISRC())
@@ -1210,7 +1203,7 @@ func TestPostgresTrackRepo_ARelabelOntoAnotherOfTheUsersTracksFailsAndLandsNothi
 	}
 	loaded := addAndLoadForRelabel(ctx, t, repo, pool, studio)
 
-	if err := loaded.RelabelAsRecording("25d68187-ee71-4f06-9e58-0b49d66bf8a8", "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", 194, clock.Now); err != nil {
+	if err := loaded.RelabelAsRecording("25d68187-ee71-4f06-9e58-0b49d66bf8a8", "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", music.KnownTrackLength(194), clock.Now); err != nil {
 		t.Fatal(err)
 	}
 	if err := loaded.MarkReady("s3://bucket/test-"+uuid.New().String()+".opus", ids.Real); err != nil {
@@ -1244,7 +1237,7 @@ func TestPostgresTrackRepo_AStaleRelabelWritesNoLabelColumns(t *testing.T) {
 	}
 	loaded := addAndLoadForRelabel(ctx, t, repo, pool, studio)
 
-	if err := loaded.RelabelAsRecording("25d68187-ee71-4f06-9e58-0b49d66bf8a8", "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", 194, clock.Now); err != nil {
+	if err := loaded.RelabelAsRecording("25d68187-ee71-4f06-9e58-0b49d66bf8a8", "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", music.KnownTrackLength(194), clock.Now); err != nil {
 		t.Fatal(err)
 	}
 	if err := loaded.MarkReady("s3://bucket/test-"+uuid.New().String()+".opus", ids.Real); err != nil {
@@ -1274,7 +1267,7 @@ func TestPostgresTrackRepo_ARelabelThatClearsYearISRCAndLengthStoresNulls(t *tes
 		t.Fatal(err)
 	}
 	loaded := addAndLoadForRelabel(ctx, t, repo, pool, studio)
-	if err := loaded.RelabelAsRecording("7933a65c-2c66-4ec1-9880-e46b5d2f05de", "Studio", "Reckless", 1984, "USAM18490008", 195, clock.Now); err != nil {
+	if err := loaded.RelabelAsRecording("7933a65c-2c66-4ec1-9880-e46b5d2f05de", "Studio", "Reckless", 1984, "USAM18490008", music.KnownTrackLength(195), clock.Now); err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.Update(ctx, loaded, loaded.Version()); err != nil {
@@ -1286,7 +1279,7 @@ func TestPostgresTrackRepo_ARelabelThatClearsYearISRCAndLengthStoresNulls(t *tes
 	}
 
 	const title = "It’s Only Love (classic version)"
-	if err := labelled.RelabelAsRecording("25d68187-ee71-4f06-9e58-0b49d66bf8a8", title, "", 0, "", 0, clock.Now); err != nil {
+	if err := labelled.RelabelAsRecording("25d68187-ee71-4f06-9e58-0b49d66bf8a8", title, "", 0, "", music.TrackLength{}, clock.Now); err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.Update(ctx, labelled, labelled.Version()); err != nil {
@@ -1300,8 +1293,12 @@ func TestPostgresTrackRepo_ARelabelThatClearsYearISRCAndLengthStoresNulls(t *tes
 	if got.Title() != title || got.Album() != title {
 		t.Errorf("title/album = %q / %q, want %q for both", got.Title(), got.Album(), title)
 	}
-	if got.Year() != nil || got.ISRC() != nil || got.CatalogDurationSeconds() != nil {
-		t.Errorf("year/isrc/length = %v/%v/%v, want all NULL after a relabel that knows none", got.Year(), got.ISRC(), got.CatalogDurationSeconds())
+	if got.Year() != nil || got.ISRC() != nil || got.CatalogDuration().Known() {
+		t.Errorf("year/isrc/length = %v/%v/%v, want all NULL after a relabel that knows none", got.Year(), got.ISRC(), got.CatalogDuration().Seconds())
+	}
+	var catalogIsNull bool
+	if err := pool.QueryRow(ctx, `SELECT catalog_duration_seconds IS NULL FROM tracks WHERE id = $1`, studio.ID().UUID()).Scan(&catalogIsNull); err != nil || !catalogIsNull {
+		t.Errorf("catalog_duration_seconds IS NULL = %v, err %v; want an unknown length stored as NULL", catalogIsNull, err)
 	}
 }
 
@@ -1316,7 +1313,7 @@ func TestPostgresTrackRepo_AReloadedRelabelledTrackDoesNotRewriteLabelsOnItsNext
 		t.Fatal(err)
 	}
 	loaded := addAndLoadForRelabel(ctx, t, repo, pool, studio)
-	if err := loaded.RelabelAsRecording("25d68187-ee71-4f06-9e58-0b49d66bf8a8", "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", 194, clock.Now); err != nil {
+	if err := loaded.RelabelAsRecording("25d68187-ee71-4f06-9e58-0b49d66bf8a8", "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", music.KnownTrackLength(194), clock.Now); err != nil {
 		t.Fatal(err)
 	}
 	if err := loaded.MarkReady("s3://bucket/test-"+uuid.New().String()+".opus", ids.Real); err != nil {

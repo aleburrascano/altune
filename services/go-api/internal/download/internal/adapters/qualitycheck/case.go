@@ -65,7 +65,16 @@ type PinnedRecording struct {
 	Duration       float64     `json:"duration,omitempty"`
 }
 
-func (p PinnedRecording) facts() domain.RecordingFacts { return domain.RecordingFacts(p) }
+func (p PinnedRecording) facts() domain.RecordingFacts {
+	return domain.RecordingFacts{
+		MBID:           p.MBID,
+		Title:          p.Title,
+		Disambiguation: p.Disambiguation,
+		Artists:        p.Artists,
+		ISRCs:          p.ISRCs,
+		Duration:       music.KnownTrackLength(p.Duration),
+	}
+}
 
 type SearchedRecording struct {
 	Title    string      `json:"title"`
@@ -128,7 +137,7 @@ func (w ObservedWatch) watch() ytmsearch.Watch {
 func (o Observed) emit() (domain.AudioCandidate, error) {
 	switch {
 	case o.Song != nil && o.Watch == nil && o.Entry == nil:
-		return ytmsearch.CandidateFor(ytmsearch.Song(*o.Song)), nil
+		return ytmsearch.CandidateFor(o.Song.song()), nil
 	case o.Watch != nil && o.Song == nil && o.Entry == nil:
 		return youtubemusic.CandidateForWatch(o.Watch.VideoID, o.Watch.watch(), o.Watch.Pinned), nil
 	case o.Entry != nil && o.Song == nil && o.Watch == nil:
@@ -160,7 +169,7 @@ func (c Candidate) builtByItsAdapter() (Candidate, error) {
 		return Candidate{}, err
 	}
 	c.Title, c.URL, c.Channel, c.Categories = emitted.Title, emitted.URL, emitted.Channel, emitted.Categories
-	c.Duration, c.ViewCount, c.Resolved, c.Kind = emitted.Duration, emitted.ViewCount, emitted.IsResolved(), string(emitted.Kind)
+	c.Duration, c.ViewCount, c.Resolved, c.Kind = emitted.Duration.Seconds(), emitted.ViewCount, emitted.IsResolved(), string(emitted.Kind)
 	c.Artists, c.Album, c.Explicit = emitted.Artists, emitted.Album, emitted.Explicit
 	return c, nil
 }
@@ -168,7 +177,7 @@ func (c Candidate) builtByItsAdapter() (Candidate, error) {
 func (c Candidate) audioCandidate() domain.AudioCandidate {
 	return domain.AudioCandidate{
 		Title:       c.Title,
-		Duration:    c.Duration,
+		Duration:    music.KnownTrackLength(c.Duration),
 		URL:         c.URL,
 		Channel:     c.Channel,
 		Categories:  c.Categories,
@@ -220,7 +229,7 @@ func (c Candidate) portResults() []domain.AcoustIDResult {
 		recordings := make([]domain.LinkedRecording, 0, len(r.Recordings))
 		for _, rec := range r.Recordings {
 			recordings = append(recordings, domain.LinkedRecording{
-				MBID: rec.MBID, Title: rec.Title, Artists: rec.Artists, Duration: rec.Duration,
+				MBID: rec.MBID, Title: rec.Title, Artists: rec.Artists, Duration: music.KnownTrackLength(rec.Duration),
 				ReleaseGroups: portReleaseGroups(rec.ReleaseGroups),
 			})
 		}
@@ -282,6 +291,18 @@ type ObservedSong struct {
 	DurationSeconds int                 `json:"duration_seconds,omitempty"`
 	Type            ytmsearch.VideoType `json:"type"`
 	Explicit        bool                `json:"explicit,omitempty"`
+}
+
+func (o ObservedSong) song() ytmsearch.Song {
+	return ytmsearch.Song{
+		VideoID:  o.VideoID,
+		Title:    o.Title,
+		Artists:  o.Artists,
+		Album:    o.Album,
+		Duration: music.KnownTrackLength(float64(o.DurationSeconds)),
+		Type:     o.Type,
+		Explicit: o.Explicit,
+	}
 }
 
 type ObservedWatchRecord struct {

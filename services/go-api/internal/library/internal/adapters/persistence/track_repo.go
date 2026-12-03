@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/library/internal/ports"
 	"altune/go-api/internal/shared/database"
 	sharedids "altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"encoding/json"
 	"errors"
@@ -133,12 +134,12 @@ func insertTrack(ctx context.Context, tx pgx.Tx, track *domain.Track) error {
 	var returnedID uuid.UUID
 	err = tx.QueryRow(ctx, insertTrackSQL,
 		s.ID.UUID(), s.UserId.UUID(),
-		s.Title, s.Artist, s.Album, s.DurationSeconds,
+		s.Title, s.Artist, s.Album, s.Duration.OptionalSeconds(),
 		s.AddedAt, s.ArtworkURL, s.DownloadStatus.String(), s.DedupKey,
 		s.Year, s.Genre, s.TrackNumber, s.AlbumArtist,
 		s.ISRC, s.AudioRef, s.FailureReason, s.DownloadProvenance, s.AudioSourceURL,
 		s.AudioVersion, s.AcquisitionStartedAt, s.IdempotencyKey,
-		s.ConfidenceScore, s.EvidenceJSON, s.CatalogDurationSeconds,
+		s.ConfidenceScore, s.EvidenceJSON, s.CatalogDuration.OptionalSeconds(),
 		s.CatalogMBID, s.CatalogExplicit, sources,
 	).Scan(&returnedID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -266,7 +267,7 @@ func updateStatement(track *domain.Track, expectedVersion int) (string, []any) {
 	s := track.Snapshot()
 	args := []any{
 		s.ID.UUID(), s.UserId.UUID(),
-		s.DurationSeconds, s.DownloadStatus.String(), s.AudioRef,
+		s.Duration.OptionalSeconds(), s.DownloadStatus.String(), s.AudioRef,
 		s.FailureReason, s.DownloadProvenance, s.AudioSourceURL,
 		s.AudioVersion, s.AcquisitionStartedAt,
 		s.ConfidenceScore, s.EvidenceJSON,
@@ -277,7 +278,7 @@ func updateStatement(track *domain.Track, expectedVersion int) (string, []any) {
 		set += updateRelabelColumns
 		args = append(args,
 			s.Title, s.Album, s.Year, s.DedupKey,
-			s.CatalogMBID, s.CatalogDurationSeconds)
+			s.CatalogMBID, s.CatalogDuration.OptionalSeconds())
 	}
 	return set, args
 }
@@ -721,36 +722,36 @@ func trackScanDest() (dest []any, build func() (*domain.Track, error)) {
 		}
 
 		return domain.RestoreTrack(domain.TrackSnapshot{
-			ID:                     domain.TrackIdFromUUID(id),
-			UserId:                 sharedids.NewUserId(userId),
-			Title:                  title,
-			Artist:                 artist,
-			Album:                  albumVal,
-			DurationSeconds:        durSecs,
-			AddedAt:                addedAt,
-			ArtworkURL:             artworkURL,
-			DownloadStatus:         status,
-			DedupKey:               dedupKey,
-			Year:                   year,
-			Genre:                  genre,
-			TrackNumber:            trackNumber,
-			AlbumArtist:            albumArtist,
-			ISRC:                   isrc,
-			AudioRef:               audioRef,
-			AudioVersion:           versionVal,
-			FailureReason:          failureReason,
-			DownloadProvenance:     provenance,
-			AudioSourceURL:         sourceURL,
-			AcquisitionStartedAt:   startedAt,
-			ConfidenceScore:        confidence,
-			EvidenceJSON:           evidence,
-			CatalogDurationSeconds: catalogDurSecs,
-			CatalogMBID:            catalogMBID,
-			CatalogExplicit:        catalogExplicit,
-			CatalogSources:         sources,
-			AudioLengthMismatch:    lengthMismatch,
-			Version:                version,
-			AcquisitionFence:       fence,
+			ID:                   domain.TrackIdFromUUID(id),
+			UserId:               sharedids.NewUserId(userId),
+			Title:                title,
+			Artist:               artist,
+			Album:                albumVal,
+			Duration:             music.TrackLengthFromOptionalSeconds(durSecs),
+			AddedAt:              addedAt,
+			ArtworkURL:           artworkURL,
+			DownloadStatus:       status,
+			DedupKey:             dedupKey,
+			Year:                 year,
+			Genre:                genre,
+			TrackNumber:          trackNumber,
+			AlbumArtist:          albumArtist,
+			ISRC:                 isrc,
+			AudioRef:             audioRef,
+			AudioVersion:         versionVal,
+			FailureReason:        failureReason,
+			DownloadProvenance:   provenance,
+			AudioSourceURL:       sourceURL,
+			AcquisitionStartedAt: startedAt,
+			ConfidenceScore:      confidence,
+			EvidenceJSON:         evidence,
+			CatalogDuration:      music.TrackLengthFromOptionalSeconds(catalogDurSecs),
+			CatalogMBID:          catalogMBID,
+			CatalogExplicit:      catalogExplicit,
+			CatalogSources:       sources,
+			AudioLengthMismatch:  lengthMismatch,
+			Version:              version,
+			AcquisitionFence:     fence,
 		}), nil
 	}
 	return dest, build

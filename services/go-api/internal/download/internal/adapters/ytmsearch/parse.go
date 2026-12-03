@@ -2,6 +2,7 @@ package ytmsearch
 
 import (
 	"altune/go-api/internal/platform/outbound"
+	"altune/go-api/internal/shared/music"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -41,13 +42,13 @@ type Watch struct {
 }
 
 type Song struct {
-	VideoID         string
-	Title           string
-	Artists         []string
-	Album           string
-	DurationSeconds int
-	Type            VideoType
-	Explicit        bool
+	VideoID  string
+	Title    string
+	Artists  []string
+	Album    string
+	Duration music.TrackLength
+	Type     VideoType
+	Explicit bool
 }
 
 type OEmbed struct {
@@ -156,13 +157,13 @@ func songFromListItem(item node) (Song, bool) {
 	}
 	byline := item.at("flexColumns", 1, "musicResponsiveListItemFlexColumnRenderer", "text", "runs").items()
 	return Song{
-		VideoID:         videoID,
-		Title:           joinedRuns(item.at("flexColumns", 0, "musicResponsiveListItemFlexColumnRenderer", "text", "runs")),
-		Artists:         bylineArtists(byline),
-		Album:           bylineAlbum(byline),
-		DurationSeconds: bylineDuration(byline),
-		Type:            VideoType(play.at("watchEndpointMusicSupportedConfigs", "watchEndpointMusicConfig", "musicVideoType").text()),
-		Explicit:        outbound.YouTubeMusicHasExplicitBadge(item.at("badges").value),
+		VideoID:  videoID,
+		Title:    joinedRuns(item.at("flexColumns", 0, "musicResponsiveListItemFlexColumnRenderer", "text", "runs")),
+		Artists:  bylineArtists(byline),
+		Album:    bylineAlbum(byline),
+		Duration: bylineDuration(byline),
+		Type:     VideoType(play.at("watchEndpointMusicSupportedConfigs", "watchEndpointMusicConfig", "musicVideoType").text()),
+		Explicit: outbound.YouTubeMusicHasExplicitBadge(item.at("badges").value),
 	}, true
 }
 
@@ -218,18 +219,18 @@ func bylineAlbum(runs []node) string {
 
 const secondsPerClockUnit = 60
 
-func bylineDuration(runs []node) int {
+func bylineDuration(runs []node) music.TrackLength {
 	if len(runs) == 0 {
-		return 0
+		return music.TrackLength{}
 	}
 	match := clockDuration.FindStringSubmatch(runs[len(runs)-1].at("text").text())
 	if match == nil {
-		return 0
+		return music.TrackLength{}
 	}
 	seconds := 0
 	for _, part := range strings.Split(match[0], ":") {
 		n, _ := strconv.Atoi(part)
 		seconds = seconds*secondsPerClockUnit + n
 	}
-	return seconds
+	return music.KnownTrackLength(float64(seconds))
 }

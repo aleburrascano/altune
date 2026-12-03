@@ -37,6 +37,30 @@ func TestTrackLengthOf_AcceptsAnyFiniteLengthFromZeroToSevenDays(t *testing.T) {
 	}
 }
 
+func TestTrackLength_OptionalSecondsRoundTripsAKnownLengthAndDropsAnUnknownOne(t *testing.T) {
+	half := 0.5
+	zero := 0.0
+	negative := -1.0
+	tests := []struct {
+		name string
+		in   *float64
+		want *float64
+	}{
+		{"nil stays unknown", nil, nil},
+		{"zero is unknown", &zero, nil},
+		{"an implausible value is unknown", &negative, nil},
+		{"a known value survives", &half, &half},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := music.TrackLengthFromOptionalSeconds(tt.in).OptionalSeconds()
+			if (got == nil) != (tt.want == nil) || (got != nil && *got != *tt.want) {
+				t.Errorf("round trip of %v = %v, want %v", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestTrackLengthOf_RefusesALengthNoRecordingCanHave(t *testing.T) {
 	tests := []struct {
 		name    string

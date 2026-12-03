@@ -79,8 +79,8 @@ func (s *ReplaceService) replaceLoaded(ctx context.Context, job domain.Acquisiti
 }
 
 func storedFileKnownWrong(codec ports.EvidenceCodec, track *domain.TrackSnapshot) bool {
-	catalog, stored := deref(track.CatalogDurationSeconds), deref(track.StoredDurationSeconds)
-	if catalog > 0 && stored > 0 && !SameRecording(catalog, stored) {
+	catalog, stored := track.CatalogDuration, track.StoredDuration
+	if catalog.Known() && stored.Known() && !catalog.SameRecording(stored) {
 		return true
 	}
 	evidence, err := codec.Decode(track.Evidence)
@@ -100,7 +100,7 @@ func configureReplaceExclusion(ctx context.Context, ac *AcquisitionContext, trac
 }
 
 func requireCurrentFileFact(track *domain.TrackSnapshot) error {
-	if sourceKey(deref(track.AudioSourceURL)) != "" || deref(track.StoredDurationSeconds) > 0 {
+	if sourceKey(deref(track.AudioSourceURL)) != "" || track.StoredDuration.Known() {
 		return nil
 	}
 	return ErrReplaceFactMissing

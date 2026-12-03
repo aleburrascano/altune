@@ -124,7 +124,8 @@ func (r *MusicBrainzResolver) pinnedFacts(ctx context.Context, pin domain.MBID) 
 }
 
 func (r *MusicBrainzResolver) anchorToISRC(ctx context.Context, q music.RecordingIdentity, identity domain.ResolvedRecording) domain.ResolvedRecording {
-	lengthDisagrees := durationDisagrees(q.DurationSeconds, identity.Duration)
+	queried := music.KnownTrackLength(q.DurationSeconds)
+	lengthDisagrees := durationDisagrees(queried, identity.Duration)
 	identity.ReferenceDoubted = lengthDisagrees
 	recordings := r.isrcRecordings(ctx, q.ISRC)
 	if len(recordings) == 0 {
@@ -137,7 +138,7 @@ func (r *MusicBrainzResolver) anchorToISRC(ctx context.Context, q music.Recordin
 	if lengthDisagrees {
 		slog.InfoContext(ctx, "acquisition.catalog_length_conflict",
 			"isrc", q.ISRC, "mbid", identity.MBID,
-			"catalog_seconds", q.DurationSeconds, "reference_seconds", identity.Duration)
+			"catalog_seconds", q.DurationSeconds, "reference_seconds", identity.Duration.Seconds())
 	}
 	return withReferenceSet(identity, identity.MBID, recordings)
 }
@@ -145,7 +146,7 @@ func (r *MusicBrainzResolver) anchorToISRC(ctx context.Context, q music.Recordin
 func (r *MusicBrainzResolver) anchorToMismatchedISRC(ctx context.Context, q music.RecordingIdentity, identity domain.ResolvedRecording, recordings []domain.ISRCRecording) domain.ResolvedRecording {
 	identity.ReferenceDoubted = identity.ReferenceDoubted || identity.MBID != ""
 
-	chosen, ok := closestRecording(recordings, expectedLength(q.DurationSeconds, identity.Duration))
+	chosen, ok := closestRecording(recordings, expectedLength(music.KnownTrackLength(q.DurationSeconds), identity.Duration))
 	if !ok {
 		slog.InfoContext(ctx, "acquisition.isrc_anchor_ambiguous",
 			"isrc", q.ISRC, "search_mbid", identity.MBID, "isrc_recordings", len(recordings))
@@ -179,18 +180,15 @@ func withReferenceSet(identity domain.ResolvedRecording, mbid domain.MBID, recor
 	return identity
 }
 
-func expectedLength(queried, searched float64) float64 {
-	if queried > 0 {
+func expectedLength(queried, searched music.TrackLength) music.TrackLength {
+	if queried.Known() {
 		return queried
 	}
 	return searched
 }
 
-func durationDisagrees(want, got float64) bool {
-	if want <= 0 || got <= 0 {
-		return false
-	}
-	return !SameRecording(want, got)
+func durationDisagrees(want, got music.TrackLength) bool {
+	return want.Known() && got.Known() && !want.SameRecording(got)
 }
 
 func referenceSet(mbid domain.MBID, recordings []domain.ISRCRecording) []domain.MBID {
@@ -227,26 +225,26 @@ func adoptRecording(identity domain.ResolvedRecording, isrc string, chosen domai
 	if identity.ISRC == "" {
 		identity.ISRC = isrc
 	}
-	if chosen.Duration > 0 {
+	if chosen.Duration.Known() {
 		identity.Duration = chosen.Duration
 	}
 	return identity
 }
 
-func closestRecording(recordings []domain.ISRCRecording, want float64) (domain.ISRCRecording, bool) {
+func closestRecording(recordings []domain.ISRCRecording, want music.TrackLength) (domain.ISRCRecording, bool) {
 	if len(recordings) == 1 {
 		return recordings[0], true
 	}
-	if want <= 0 {
+	if !want.Known() {
 		return domain.ISRCRecording{}, false
 	}
 	var best domain.ISRCRecording
 	bestGap := math.Inf(1)
 	for _, rec := range recordings {
-		if rec.Duration <= 0 {
+		if !rec.Duration.Known() {
 			continue
 		}
-		if gap := math.Abs(rec.Duration - want); gap < bestGap {
+		if gap := math.Abs(rec.Duration.Seconds() - want.Seconds()); gap < bestGap {
 			best, bestGap = rec, gap
 		}
 	}
@@ -332,7 +330,7 @@ func toIdentity(res music.RecordingIdentity) domain.ResolvedRecording {
 	identity := domain.ResolvedRecording{
 		ISRC:     res.ISRC,
 		MBID:     domain.MBID(res.RecordingMBID),
-		Duration: res.DurationSeconds,
+		Duration: music.KnownTrackLength(res.DurationSeconds),
 	}
 	for _, src := range res.Sources {
 		if src.ExternalID != "" {

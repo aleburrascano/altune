@@ -130,10 +130,10 @@ func contractGetReportsEachStatusAndWhetherTheTrackIsStreamable(t *testing.T, l 
 	}
 }
 
-func completeWithLength(t *testing.T, l LedgerUnderTest, prior *float64, length music.TrackLength) domain.TrackSnapshot {
+func completeWithLength(t *testing.T, l LedgerUnderTest, prior, length music.TrackLength) domain.TrackSnapshot {
 	t.Helper()
 	track := contractTrack(domain.TrackPending)
-	track.StoredDurationSeconds = prior
+	track.StoredDuration = prior
 	l.AddTrack(t, track)
 	if err := l.Complete(context.Background(), track.ID, track.UserId, 0, domain.Completion{AudioRef: contractAudioRef, Duration: length}); err != nil {
 		t.Fatalf("Complete with length %v = %v, want the track marked ready", length.Seconds(), err)
@@ -150,15 +150,15 @@ func contractACompletionStoresAKnownLengthAndKeepsTheOldOneOverAnUnknownOne(t *t
 	if err != nil {
 		t.Fatalf("TrackLengthOf(201.5) = %v", err)
 	}
-	if got := completeWithLength(t, l, nil, known); got.StoredDurationSeconds == nil || *got.StoredDurationSeconds != 201.5 {
-		t.Errorf("after completing with 201.5 s the stored length is %v, want 201.5", got.StoredDurationSeconds)
+	if got := completeWithLength(t, l, music.TrackLength{}, known); got.StoredDuration != known {
+		t.Errorf("after completing with 201.5 s the stored length is %v, want 201.5", got.StoredDuration.Seconds())
 	}
-	if got := completeWithLength(t, l, nil, music.TrackLength{}); got.StoredDurationSeconds != nil {
-		t.Errorf("after completing with an unknown length the stored length is %v, want it left unknown", *got.StoredDurationSeconds)
+	if got := completeWithLength(t, l, music.TrackLength{}, music.TrackLength{}); got.StoredDuration.Known() {
+		t.Errorf("after completing with an unknown length the stored length is %v, want it left unknown", got.StoredDuration.Seconds())
 	}
-	prior := 180.0
-	if got := completeWithLength(t, l, &prior, music.TrackLength{}); got.StoredDurationSeconds == nil || *got.StoredDurationSeconds != prior {
-		t.Errorf("after completing with an unknown length the stored length is %v, want the old %v kept", got.StoredDurationSeconds, prior)
+	prior := music.KnownTrackLength(180)
+	if got := completeWithLength(t, l, prior, music.TrackLength{}); got.StoredDuration != prior {
+		t.Errorf("after completing with an unknown length the stored length is %v, want the old %v kept", got.StoredDuration.Seconds(), prior.Seconds())
 	}
 }
 

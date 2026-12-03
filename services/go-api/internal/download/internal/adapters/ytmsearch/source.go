@@ -56,7 +56,7 @@ func (s *Source) Find(ctx context.Context, req domain.FindRequest) ([]domain.Aud
 func CandidateFor(hit Song) domain.AudioCandidate {
 	return domain.AudioCandidate{
 		Title:    hit.Title,
-		Duration: float64(hit.DurationSeconds),
+		Duration: hit.Duration,
 		URL:      domain.YouTubeMusicWatchURL(hit.VideoID),
 		Explicit: hit.Explicit,
 		Artists:  hit.Artists,
@@ -94,15 +94,15 @@ func better(song, best Song, req domain.FindRequest) bool {
 	if onAlbum, bestOnAlbum := onCatalogAlbum(song, req), onCatalogAlbum(best, req); onAlbum != bestOnAlbum {
 		return onAlbum
 	}
-	return req.Duration > 0 && lengthGap(song, req.Duration) < lengthGap(best, req.Duration)
+	return req.Duration.Known() && lengthGap(song, req.Duration) < lengthGap(best, req.Duration)
 }
 
 func onCatalogAlbum(song Song, req domain.FindRequest) bool {
 	return req.Album != "" && music.NormalizeForMatch(song.Album) == music.NormalizeForMatch(req.Album)
 }
 
-func lengthGap(song Song, savedLength float64) float64 {
-	return math.Abs(float64(song.DurationSeconds) - savedLength)
+func lengthGap(song Song, savedLength music.TrackLength) float64 {
+	return math.Abs(song.Duration.Seconds() - savedLength.Seconds())
 }
 
 func matches(song Song, req domain.FindRequest) bool {

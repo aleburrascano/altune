@@ -2,6 +2,7 @@ package ytmsearch_test
 
 import (
 	"altune/go-api/internal/download/internal/adapters/ytmsearch"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"errors"
 	"net/http"
@@ -93,8 +94,8 @@ func TestParseSongs_ReturnsCleanAndExplicitTwinsInRankOrder(t *testing.T) {
 		t.Fatalf("songs = %d, want at least the clean/explicit pair", len(songs))
 	}
 
-	wantClean := ytmsearch.Song{VideoID: "88oFlVnMEsc", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Album: "s*x m*ney dr*gs", DurationSeconds: 125, Type: ytmsearch.VideoTypeAudioOnly}
-	wantExplicit := ytmsearch.Song{VideoID: "LMDLNLM6Ji8", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Album: "s*x m*ney dr*gs", DurationSeconds: 125, Type: ytmsearch.VideoTypeAudioOnly, Explicit: true}
+	wantClean := ytmsearch.Song{VideoID: "88oFlVnMEsc", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Album: "s*x m*ney dr*gs", Duration: music.KnownTrackLength(125), Type: ytmsearch.VideoTypeAudioOnly}
+	wantExplicit := ytmsearch.Song{VideoID: "LMDLNLM6Ji8", Title: "2021 Vibes", Artists: []string{"LUCKI"}, Album: "s*x m*ney dr*gs", Duration: music.KnownTrackLength(125), Type: ytmsearch.VideoTypeAudioOnly, Explicit: true}
 	if !reflect.DeepEqual(songs[0], wantClean) {
 		t.Errorf("songs[0] = %+v, want %+v", songs[0], wantClean)
 	}

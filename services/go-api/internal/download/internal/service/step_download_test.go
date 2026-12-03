@@ -446,7 +446,7 @@ func TestDownloadStep_ImplausibleSearchDuration_IsSkippedBeforeFetch(t *testing.
 	searcher := &fileWritingSearcher{writeFile: true}
 	step := newTestDownloadStep(searcher)
 	ac := &service.AcquisitionContext{
-		Track: service.TrackRef{Title: "X", Artist: "Y", CatalogDuration: 200},
+		Track: service.TrackRef{Title: "X", Artist: "Y", CatalogDuration: music.KnownTrackLength(200)},
 		Ranked: []domain.AudioCandidate{
 			downloadtest.Candidate(mix, downloadtest.WithDuration(10800)),
 			downloadtest.Candidate("https://example.com/track", downloadtest.WithDuration(201)),
@@ -480,7 +480,7 @@ func TestDownloadStep_CandidateSearchDurationCannotDisqualify_IsStillFetched(t *
 	}{
 		{
 			name:      "search reported no duration",
-			track:     service.TrackRef{CatalogDuration: 200},
+			track:     service.TrackRef{CatalogDuration: music.KnownTrackLength(200)},
 			candidate: downloadtest.Candidate("https://example.com/x"),
 		},
 		{
@@ -514,7 +514,7 @@ func TestDownloadStep_AResolvedCandidateFarFromTheTargetLength_IsSkippedBeforeFe
 	searcher := &fileWritingSearcher{writeFile: true}
 	step := newTestDownloadStep(searcher)
 	ac := &service.AcquisitionContext{
-		Track: service.TrackRef{Title: "X", Artist: "Y", CatalogDuration: 200},
+		Track: service.TrackRef{Title: "X", Artist: "Y", CatalogDuration: music.KnownTrackLength(200)},
 		Ranked: []domain.AudioCandidate{
 			downloadtest.Candidate(mix, downloadtest.WithDuration(10800), downloadtest.WithKind(domain.KindArtTrack)),
 			downloadtest.Candidate("https://example.com/track", downloadtest.WithDuration(201)),
@@ -546,7 +546,7 @@ func TestDownloadStep_SkippedCandidatesDoNotSpendTheAttemptBudget(t *testing.T) 
 
 	searcher := &fileWritingSearcher{writeFile: true}
 	step := newTestDownloadStep(searcher)
-	ac := &service.AcquisitionContext{Track: service.TrackRef{CatalogDuration: 200}, Ranked: ranked}
+	ac := &service.AcquisitionContext{Track: service.TrackRef{CatalogDuration: music.KnownTrackLength(200)}, Ranked: ranked}
 
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute error: %v", err)
@@ -591,12 +591,12 @@ type queueProber struct {
 	decCalls   int
 }
 
-func (p *queueProber) ProbeDuration(_ context.Context, _ string) (float64, error) {
+func (p *queueProber) ProbeDuration(_ context.Context, _ string) (music.TrackLength, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	d := p.durations[p.calls]
 	p.calls++
-	return d, nil
+	return music.KnownTrackLength(d), nil
 }
 
 func (p *queueProber) ValidateDecodable(_ context.Context, _ string) error {
@@ -616,7 +616,7 @@ func TestDownloadStep_WidthOne_ProbeQueueVerifiesAndFallsBack(t *testing.T) {
 	step := newTestDownloadStep(searcher, withTestProber(prober), service.WithVerifyWidth(1))
 
 	ac := &service.AcquisitionContext{
-		Track: service.TrackRef{Title: "How Sweet", Artist: "NewJeans", CatalogDuration: 226},
+		Track: service.TrackRef{Title: "How Sweet", Artist: "NewJeans", CatalogDuration: music.KnownTrackLength(226)},
 		Ranked: []domain.AudioCandidate{
 			downloadtest.Candidate("https://youtube.com/watch?v=bloated", downloadtest.WithDuration(0)),
 			downloadtest.Candidate("https://youtube.com/watch?v=correct", downloadtest.WithDuration(227)),
@@ -645,7 +645,7 @@ func TestDownloadStep_AllCandidatesWrongDuration_Errors(t *testing.T) {
 	step := newTestDownloadStep(searcher, withTestProber(prober))
 
 	ac := &service.AcquisitionContext{
-		Track:  service.TrackRef{Title: "How Sweet", Artist: "NewJeans", CatalogDuration: 226},
+		Track:  service.TrackRef{Title: "How Sweet", Artist: "NewJeans", CatalogDuration: music.KnownTrackLength(226)},
 		Ranked: []domain.AudioCandidate{downloadtest.Candidate("https://youtube.com/watch?v=bloated", downloadtest.WithDuration(840))},
 	}
 
@@ -672,7 +672,7 @@ func TestDownloadStep_AnOfficialTrackIsCheckedAgainstItsOwnLength(t *testing.T) 
 			step := newTestDownloadStep(&fileWritingSearcher{writeFile: true},
 				withTestProber(&queueProber{durations: []float64{tc.fileSeconds}}))
 			ac := &service.AcquisitionContext{
-				Track: service.TrackRef{Title: "Demigod", Artist: "SLAYR", CatalogDuration: tc.target},
+				Track: service.TrackRef{Title: "Demigod", Artist: "SLAYR", CatalogDuration: music.KnownTrackLength(tc.target)},
 				Ranked: []domain.AudioCandidate{
 					downloadtest.Candidate(
 						"https://music.youtube.com/watch?v=official",
@@ -707,7 +707,7 @@ func TestDownloadStep_AResolvedTrackMustMatchTheTargetLength(t *testing.T) {
 			step := newTestDownloadStep(&fileWritingSearcher{writeFile: true},
 				withTestProber(&queueProber{durations: []float64{tc.fileSeconds}}))
 			ac := &service.AcquisitionContext{
-				Track: service.TrackRef{Title: "Human", Artist: "The Human League", CatalogDuration: 264},
+				Track: service.TrackRef{Title: "Human", Artist: "The Human League", CatalogDuration: music.KnownTrackLength(264)},
 				Ranked: []domain.AudioCandidate{
 					downloadtest.Candidate(
 						"https://music.youtube.com/watch?v=art",
@@ -737,7 +737,7 @@ func TestDownloadStep_AProbedFileOffTheTargetLengthIsRejectedAfterDownload(t *te
 	searcher := &fileWritingSearcher{writeFile: true}
 	step := newTestDownloadStep(searcher, withTestProber(&queueProber{durations: []float64{283}}))
 	ac := &service.AcquisitionContext{
-		Track:  service.TrackRef{Title: "Human", Artist: "The Human League", CatalogDuration: 264},
+		Track:  service.TrackRef{Title: "Human", Artist: "The Human League", CatalogDuration: music.KnownTrackLength(264)},
 		Ranked: []domain.AudioCandidate{art},
 	}
 
@@ -763,7 +763,7 @@ func TestDownloadStep_NoExpectedDuration_SkipsVerification(t *testing.T) {
 	step := newTestDownloadStep(searcher, withTestProber(prober))
 
 	ac := &service.AcquisitionContext{
-		Track:  service.TrackRef{Title: "Unknown", Artist: "Artist", CatalogDuration: 0},
+		Track:  service.TrackRef{Title: "Unknown", Artist: "Artist", CatalogDuration: music.TrackLength{}},
 		Ranked: []domain.AudioCandidate{downloadtest.Candidate("https://youtube.com/watch?v=whatever", downloadtest.WithDuration(840))},
 	}
 
@@ -789,7 +789,7 @@ func TestDownloadStep_WidthOne_DecodeQueueRejectsUndecodableAudio(t *testing.T) 
 	step := newTestDownloadStep(searcher, withTestProber(prober), service.WithVerifyWidth(1))
 
 	ac := &service.AcquisitionContext{
-		Track: service.TrackRef{Title: "X", Artist: "Y", CatalogDuration: 226},
+		Track: service.TrackRef{Title: "X", Artist: "Y", CatalogDuration: music.KnownTrackLength(226)},
 		Ranked: []domain.AudioCandidate{
 			downloadtest.Candidate("https://youtube.com/watch?v=corruptAAAA", downloadtest.WithDuration(226)),
 			downloadtest.Candidate("https://youtube.com/watch?v=goodAAAAAAA", downloadtest.WithDuration(226)),
@@ -808,8 +808,8 @@ func TestDownloadStep_WidthOne_DecodeQueueRejectsUndecodableAudio(t *testing.T) 
 
 type cancellingProber struct{ cancel context.CancelFunc }
 
-func (p cancellingProber) ProbeDuration(_ context.Context, _ string) (float64, error) {
-	return 226, nil
+func (p cancellingProber) ProbeDuration(_ context.Context, _ string) (music.TrackLength, error) {
+	return music.KnownTrackLength(226), nil
 }
 
 func (p cancellingProber) ValidateDecodable(_ context.Context, _ string) error {
@@ -818,7 +818,7 @@ func (p cancellingProber) ValidateDecodable(_ context.Context, _ string) error {
 }
 
 func rejectionBasisOf(ac *service.AcquisitionContext) domain.RejectionBasis {
-	return domain.RejectionBasis{ExpectedSeconds: ac.ExpectedLength(), ReferenceMBID: ac.Identity.MBID}
+	return domain.RejectionBasis{ExpectedSeconds: ac.ExpectedLength().Seconds(), ReferenceMBID: ac.Identity.MBID}
 }
 
 func lengthsOf(ac *service.AcquisitionContext) service.LengthPolicy {
@@ -843,7 +843,7 @@ func TestDownloadStep_DecodeCancelled_RecordsNoLastingRejection(t *testing.T) {
 	defer cancel()
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestProber(cancellingProber{cancel: cancel}))
 	ac := &service.AcquisitionContext{
-		Track:  service.TrackRef{ID: "t1", Title: "X", Artist: "Y", CatalogDuration: 226},
+		Track:  service.TrackRef{ID: "t1", Title: "X", Artist: "Y", CatalogDuration: music.KnownTrackLength(226)},
 		Ranked: []domain.AudioCandidate{downloadtest.Candidate("https://youtube.com/watch?v=abc", downloadtest.WithDuration(226))},
 	}
 
@@ -864,7 +864,7 @@ func TestDownloadStep_DecodeFailureWithLiveContext_RecordsUndecodable(t *testing
 	}
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestProber(prober))
 	ac := &service.AcquisitionContext{
-		Track:  service.TrackRef{ID: "t1", Title: "X", Artist: "Y", CatalogDuration: 226},
+		Track:  service.TrackRef{ID: "t1", Title: "X", Artist: "Y", CatalogDuration: music.KnownTrackLength(226)},
 		Ranked: []domain.AudioCandidate{downloadtest.Candidate("https://youtube.com/watch?v=abcabcabcab", downloadtest.WithDuration(226))},
 	}
 
@@ -886,7 +886,7 @@ func TestDownloadStep_AllUndecodable_Errors(t *testing.T) {
 	step := newTestDownloadStep(searcher, withTestProber(prober))
 
 	ac := &service.AcquisitionContext{
-		Track:  service.TrackRef{Title: "X", Artist: "Y", CatalogDuration: 226},
+		Track:  service.TrackRef{Title: "X", Artist: "Y", CatalogDuration: music.KnownTrackLength(226)},
 		Ranked: []domain.AudioCandidate{downloadtest.Candidate("https://youtube.com/watch?v=corruptAAAA", downloadtest.WithDuration(226))},
 	}
 
@@ -909,8 +909,11 @@ type scriptedProber struct {
 	decodeErr error
 }
 
-func (p scriptedProber) ProbeDuration(context.Context, string) (float64, error) {
-	return p.duration, p.probeErr
+func (p scriptedProber) ProbeDuration(context.Context, string) (music.TrackLength, error) {
+	if p.probeErr != nil {
+		return music.TrackLength{}, p.probeErr
+	}
+	return music.TrackLengthOf(p.duration)
 }
 
 func (p scriptedProber) ValidateDecodable(context.Context, string) error { return p.decodeErr }
@@ -943,7 +946,7 @@ func logTestCandidate() domain.AudioCandidate {
 
 func logTestDownloadContext() *service.AcquisitionContext {
 	return &service.AcquisitionContext{
-		Track:  service.TrackRef{ID: logTestTrackID, Title: "Song", Artist: "Artist", CatalogDuration: 200},
+		Track:  service.TrackRef{ID: logTestTrackID, Title: "Song", Artist: "Artist", CatalogDuration: music.KnownTrackLength(200)},
 		Ranked: []domain.AudioCandidate{logTestCandidate()},
 	}
 }
@@ -951,7 +954,7 @@ func logTestDownloadContext() *service.AcquisitionContext {
 func TestCandidateLogs_StampTrackIDAndSource(t *testing.T) {
 	identityCtx := func() *service.AcquisitionContext {
 		ac := logTestDownloadContext()
-		ac.Track.CatalogDuration = 0
+		ac.Track.CatalogDuration = music.TrackLength{}
 		ac.Identity = domain.ResolvedRecording{MBID: "mb-want"}
 		return ac
 	}
@@ -1016,7 +1019,7 @@ func TestCandidateLogs_StampTrackIDAndSource(t *testing.T) {
 			attrs: map[string]any{"track_id": logTestTrackID, "source": logTestSource, "authoritative": true},
 			run: func(ctx context.Context, t *testing.T) {
 				ac := logTestDownloadContext()
-				ac.Identity = domain.ResolvedRecording{Duration: 200}
+				ac.Identity = domain.ResolvedRecording{Duration: music.KnownTrackLength(200)}
 				runDownloadForLog(ctx, t, ac, withTestProber(scriptedProber{duration: 30}))
 			},
 		},
@@ -1102,7 +1105,7 @@ type stubIdentifier struct {
 	calls int
 }
 
-func (s *stubIdentifier) Identify(context.Context, string, float64) (domain.RecordingMatch, error) {
+func (s *stubIdentifier) Identify(context.Context, string, music.TrackLength) (domain.RecordingMatch, error) {
 	s.mu.Lock()
 	s.calls++
 	s.mu.Unlock()
@@ -1178,7 +1181,7 @@ func TestDownloadStep_NeverRejectsAudioTheFingerprintCannotLink(t *testing.T) {
 	}
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestIdentifier(identifier))
 	ac := downloadContext("mb-master")
-	ac.Track.CatalogDuration = 236
+	ac.Track.CatalogDuration = music.KnownTrackLength(236)
 	ac.Ranked = []domain.AudioCandidate{downloadtest.Candidate(
 		"https://youtube.com/watch?v=first000000",
 		downloadtest.WithChannel("Corey Hart"),
@@ -1202,7 +1205,7 @@ func TestDownloadStep_UnknownAudioIsAccepted(t *testing.T) {
 	identifier := &stubIdentifier{}
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestIdentifier(identifier))
 	ac := downloadContext("mb-master")
-	ac.Track.CatalogDuration = 236
+	ac.Track.CatalogDuration = music.KnownTrackLength(236)
 	ac.Ranked = []domain.AudioCandidate{downloadtest.Candidate(
 		"https://youtube.com/watch?v=first000000",
 		downloadtest.WithChannel("Corey Hart"),
@@ -1264,7 +1267,7 @@ type rejectFirstIdentifier struct {
 	calls int
 }
 
-func (r *rejectFirstIdentifier) Identify(context.Context, string, float64) (domain.RecordingMatch, error) {
+func (r *rejectFirstIdentifier) Identify(context.Context, string, music.TrackLength) (domain.RecordingMatch, error) {
 	r.calls++
 	if r.calls == 1 {
 		return differentSongMatch(), nil
@@ -1350,7 +1353,7 @@ type sequenceIdentifier struct {
 	calls   int
 }
 
-func (s *sequenceIdentifier) Identify(context.Context, string, float64) (domain.RecordingMatch, error) {
+func (s *sequenceIdentifier) Identify(context.Context, string, music.TrackLength) (domain.RecordingMatch, error) {
 	match := s.matches[min(s.calls, len(s.matches)-1)]
 	s.calls++
 	return match, nil
@@ -1380,8 +1383,8 @@ type durationRecordingIdentifier struct {
 	durations []float64
 }
 
-func (d *durationRecordingIdentifier) Identify(_ context.Context, _ string, hint float64) (domain.RecordingMatch, error) {
-	d.durations = append(d.durations, hint)
+func (d *durationRecordingIdentifier) Identify(_ context.Context, _ string, hint music.TrackLength) (domain.RecordingMatch, error) {
+	d.durations = append(d.durations, hint.Seconds())
 	return d.match, nil
 }
 
@@ -1396,7 +1399,7 @@ func previewContext() *service.AcquisitionContext {
 	ac := downloadContext("mb-studio")
 	ac.Track.Title = "Nessun dorma"
 	ac.Ranked = ac.Ranked[:1]
-	ac.Ranked[0].Duration = 250
+	ac.Ranked[0].Duration = music.KnownTrackLength(250)
 	return ac
 }
 
@@ -1619,7 +1622,7 @@ func TestDownloadStep_IdentifierErrorRecordsAnIdentifyFailedSkip(t *testing.T) {
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true},
 		withTestIdentifier(identifier), withTestSkips(rec))
 	ac := downloadContext("mb-master")
-	ac.Track.CatalogDuration = 200
+	ac.Track.CatalogDuration = music.KnownTrackLength(200)
 
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -1635,7 +1638,7 @@ func TestDownloadStep_FailedPreviewIdentifyRecordsAPreviewFallbackSkip(t *testin
 	identifier := &durationRecordingIdentifier{match: previewMatch("mb-studio", "Nessun dorma")}
 	step := newTestDownloadStep(fetcher, withTestIdentifier(identifier), withTestSkips(rec))
 	ac := previewContext()
-	ac.Track.CatalogDuration = 250
+	ac.Track.CatalogDuration = music.KnownTrackLength(250)
 
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -1650,7 +1653,7 @@ func TestDownloadStep_FailedPreviewIdentifyRecordsAPreviewFallbackSkip(t *testin
 func TestDownloadStep_ThrottledIdentifyLogsThrottledAndLeavesIdentityUnverified(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 	ac := logTestDownloadContext()
-	ac.Track.CatalogDuration = 0
+	ac.Track.CatalogDuration = music.TrackLength{}
 	ac.Identity = domain.ResolvedRecording{MBID: "mb-want"}
 	throttled := fmt.Errorf("acoustid lookup: %w", domain.ErrIdentifyThrottled)
 
@@ -1779,7 +1782,7 @@ type urlIdentifier struct {
 	matches map[string]domain.RecordingMatch
 }
 
-func (i *urlIdentifier) Identify(_ context.Context, path string, _ float64) (domain.RecordingMatch, error) {
+func (i *urlIdentifier) Identify(_ context.Context, path string, _ music.TrackLength) (domain.RecordingMatch, error) {
 	for url, match := range i.matches {
 		if i.fetcher.dirOf(url) == filepath.Dir(path) {
 			return match, nil
@@ -1797,7 +1800,7 @@ func hardMatch() domain.RecordingMatch {
 
 func heldTrackContext(ranked ...domain.AudioCandidate) *service.AcquisitionContext {
 	return &service.AcquisitionContext{
-		Track:    service.TrackRef{Title: "Sunglasses at Night", Artist: "Corey Hart", CatalogDuration: 236},
+		Track:    service.TrackRef{Title: "Sunglasses at Night", Artist: "Corey Hart", CatalogDuration: music.KnownTrackLength(236)},
 		Identity: domain.ResolvedRecording{MBID: "mb-master"},
 		Ranked:   ranked,
 	}
@@ -1971,7 +1974,7 @@ func TestDownloadStep_ProbeErrorIsAcceptedAndRecordsAProbeFailedSkip(t *testing.
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true},
 		withTestProber(scriptedProber{probeErr: errors.New("probe boom")}), withTestSkips(rec))
 	ac := downloadContext("")
-	ac.Track.CatalogDuration = 200
+	ac.Track.CatalogDuration = music.KnownTrackLength(200)
 
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -1991,7 +1994,7 @@ func TestDownloadStep_AProbeNoRecordingCanHaveIsAProbeFailureAndNothingIsRecorde
 			step := newTestDownloadStep(&fileWritingSearcher{writeFile: true},
 				withTestProber(scriptedProber{duration: probed}), withTestSkips(rec))
 			ac := downloadContext("")
-			ac.Track.CatalogDuration = 200
+			ac.Track.CatalogDuration = music.KnownTrackLength(200)
 
 			if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 				t.Fatalf("Execute: %v", err)
@@ -2012,7 +2015,7 @@ func TestDownloadStep_AProbeNoRecordingCanHaveIsAProbeFailureAndNothingIsRecorde
 func TestDownloadStep_APlausibleProbeIsRecordedAsTheProbedLength(t *testing.T) {
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestProber(scriptedProber{duration: 201.5}))
 	ac := downloadContext("")
-	ac.Track.CatalogDuration = 200
+	ac.Track.CatalogDuration = music.KnownTrackLength(200)
 
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -2029,7 +2032,7 @@ func TestDownloadStep_UnknownDurationIsAcceptedAndRecordsANoDurationSkip(t *test
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true},
 		withTestProber(scriptedProber{duration: 200}), withTestSkips(rec))
 	ac := downloadContext("")
-	ac.Track.CatalogDuration = 0
+	ac.Track.CatalogDuration = music.TrackLength{}
 
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -2047,7 +2050,7 @@ func TestDownloadStep_SuccessfulProbeRecordsNoSkip(t *testing.T) {
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true},
 		withTestProber(scriptedProber{duration: 200}), withTestSkips(rec))
 	ac := downloadContext("")
-	ac.Track.CatalogDuration = 200
+	ac.Track.CatalogDuration = music.KnownTrackLength(200)
 
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -2374,8 +2377,8 @@ func TestDownloadStep_ASoftVerdictIsAcceptedButNotIdentityVerified(t *testing.T)
 				withTestIdentifier(&stubIdentifier{match: plainTitledLinks("mb-linked")}), withTestLookup(lookup),
 				withTestProber(&queueProber{durations: []float64{180, 180}}))
 			ac := downloadContext("mb-master")
-			ac.Track.CatalogDuration = tt.catalog
-			ac.Identity.Duration = tt.catalog
+			ac.Track.CatalogDuration = music.KnownTrackLength(tt.catalog)
+			ac.Identity.Duration = music.KnownTrackLength(tt.catalog)
 			for i := range ac.Ranked {
 				ac.Ranked[i].Title = ""
 			}
@@ -2474,7 +2477,7 @@ func TestDownloadStep_AnOtherVersionWithNoKnownLengthIsNeverStored(t *testing.T)
 		downloadtest.WithChannel("Corey Hart - Topic"),
 		downloadtest.WithDuration(236),
 	))
-	ac.Track.CatalogDuration = 0
+	ac.Track.CatalogDuration = music.TrackLength{}
 	step := newTestDownloadStep(fetcher, withTestProber(scriptedProber{duration: 236}))
 
 	_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
@@ -2493,7 +2496,7 @@ func TestDownloadStep_AFingerprintedOtherVersionWithNoKnownLengthIsNeverStored(t
 		downloadtest.WithChannel("Corey Hart - Topic"),
 		downloadtest.WithDuration(236),
 	))
-	ac.Track.CatalogDuration = 0
+	ac.Track.CatalogDuration = music.TrackLength{}
 	step := newTestDownloadStep(fetcher, withTestIdentifier(identifier), withTestProber(scriptedProber{duration: 236}))
 
 	_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
@@ -2652,7 +2655,7 @@ func TestDownloadStep_AnOtherVersionIsStoredOrRejectedByItsProbedLength(t *testi
 				downloadtest.WithChannel("Artist - Topic"),
 				downloadtest.WithDuration(200),
 			))
-			ac.Track = service.TrackRef{Title: "Song", Artist: "Artist", CatalogDuration: 200}
+			ac.Track = service.TrackRef{Title: "Song", Artist: "Artist", CatalogDuration: music.KnownTrackLength(200)}
 			step := newTestDownloadStep(newGatedFetcher(nil), withTestProber(scriptedProber{duration: tt.probed}), service.WithConfidenceFloor(0))
 
 			_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
@@ -2693,7 +2696,7 @@ type cancelledSiblingIdentifier struct {
 	rank2Starting sync.Once
 }
 
-func (i *cancelledSiblingIdentifier) Identify(ctx context.Context, path string, _ float64) (domain.RecordingMatch, error) {
+func (i *cancelledSiblingIdentifier) Identify(ctx context.Context, path string, _ music.TrackLength) (domain.RecordingMatch, error) {
 	if strings.Contains(path, "rank2") || filepath.Dir(path) == i.fetcher.dirOf("rank2") {
 		i.rank2Starting.Do(func() { close(i.rank2Started) })
 		<-ctx.Done()
@@ -2705,12 +2708,12 @@ func (i *cancelledSiblingIdentifier) Identify(ctx context.Context, path string, 
 
 type cancelledSiblingProber struct{ fetcher *gatedFetcher }
 
-func (p cancelledSiblingProber) ProbeDuration(ctx context.Context, path string) (float64, error) {
+func (p cancelledSiblingProber) ProbeDuration(ctx context.Context, path string) (music.TrackLength, error) {
 	if filepath.Dir(path) == p.fetcher.dirOf("rank2") {
 		<-ctx.Done()
-		return 0, ctx.Err()
+		return music.TrackLength{}, ctx.Err()
 	}
-	return 236, nil
+	return music.KnownTrackLength(236), nil
 }
 
 func (p cancelledSiblingProber) ValidateDecodable(context.Context, string) error { return nil }
@@ -2888,7 +2891,7 @@ func TestDownloadStep_AnEmptyFingerprintIsAVerifySkip(t *testing.T) {
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true},
 		withTestIdentifier(&stubIdentifier{err: empty}), withTestSkips(rec))
 	ac := downloadContext("mb-master")
-	ac.Track.CatalogDuration = 200
+	ac.Track.CatalogDuration = music.KnownTrackLength(200)
 
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -2974,18 +2977,18 @@ func TestResolvedIdentity_StandingInTheDarkCatalogLengthConflictReachesTheReader
 	const isrc, mbid = "USAAA2400001", "standing-in-the-dark-live"
 	resolver := service.NewRecordedResolver(
 		[]music.RecordingIdentity{{Title: "Standing In The Dark (Live)", Artist: "Artist", ISRC: isrc, RecordingMBID: mbid, DurationSeconds: 197}},
-		[]domain.ISRCRecording{{MBID: mbid, Duration: 197}}, nil)
+		[]domain.ISRCRecording{{MBID: mbid, Duration: music.KnownTrackLength(197)}}, nil)
 	ac := &service.AcquisitionContext{
-		Track:   service.TrackRef{Title: "Standing In The Dark (Live)", Artist: "Artist", ISRC: isrc, CatalogDuration: 300},
+		Track:   service.TrackRef{Title: "Standing In The Dark (Live)", Artist: "Artist", ISRC: isrc, CatalogDuration: music.KnownTrackLength(300)},
 		Verdict: service.AudioVerdict{Kind: service.VerdictHard, Surviving: []domain.LinkedRecording{{MBID: mbid}}},
 	}
 
 	service.ResolveIdentity(context.Background(), resolver, ac)
 
-	if ac.Identity.ReferenceDoubted || ac.Identity.Duration != 197 {
+	if ac.Identity.ReferenceDoubted || ac.Identity.Duration != music.KnownTrackLength(197) {
 		t.Fatalf("identity = %+v, want the 197s reference undoubted", ac.Identity)
 	}
-	if got := lengthsOf(ac).Resolved(); got != 197 {
+	if got := lengthsOf(ac).Resolved(); got != music.KnownTrackLength(197) {
 		t.Errorf("resolved length = %v, want 197", got)
 	}
 	if lengthsOf(ac).Corroborated() {

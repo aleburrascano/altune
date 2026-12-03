@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"errors"
 	"fmt"
@@ -19,7 +20,7 @@ type AddTrackInput struct {
 	Title           string
 	Artist          string
 	Album           string
-	DurationSeconds *float64
+	Duration        music.TrackLength
 	ArtworkURL      *string
 	Year            *int
 	Genre           *string
@@ -96,9 +97,7 @@ func (s *AddTrackService) Execute(ctx context.Context, userId ids.UserId, input 
 	if err != nil {
 		return nil, fmt.Errorf("new track: %w", err)
 	}
-	if err := whenGiven(input.DurationSeconds, track.SetCatalogDuration); err != nil {
-		return nil, err
-	}
+	track.SetCatalogDuration(input.Duration)
 	sources := input.CatalogSources
 	if input.SourceURL != nil {
 		sources = domain.AttachSoundCloudURL(sources, *input.SourceURL)

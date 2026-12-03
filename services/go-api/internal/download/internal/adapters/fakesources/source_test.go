@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"encoding/json"
 	"math"
@@ -57,8 +58,8 @@ func TestSource_FetchTilesTheClipToCoverTheDurationWithinBounds(t *testing.T) {
 		{seconds: math.NaN(), repeats: 1},
 		{seconds: 0.5, repeats: 1},
 		{seconds: 212, repeats: 206},
-		{seconds: math.Inf(1), repeats: maxClipRepeats},
-		{seconds: 1e9, repeats: maxClipRepeats},
+		{seconds: math.Inf(1), repeats: 1},
+		{seconds: 7 * 24 * 60 * 60, repeats: maxClipRepeats},
 	}
 	for _, c := range cases {
 		if got := fetchedSize(t, c.seconds); got != c.repeats*clip {
@@ -159,10 +160,10 @@ func prodUpload(t *testing.T, req domain.FindRequest, entry map[string]any) doma
 }
 
 func TestFind_FixtureCandidatesAreShapedLikeProd(t *testing.T) {
-	req := domain.FindRequest{Title: "Song", Artist: "Artist", Album: "Album", Duration: 179.6}
+	req := domain.FindRequest{Title: "Song", Artist: "Artist", Album: "Album", Duration: music.KnownTrackLength(179.6)}
 
 	art := findOne(t, fakesources.NewArtTrackSource(fixtureClip), req)
-	wantArt := prodArtTrack(t, req, ytmsearch.Song{VideoID: "dQw4w9WgXcQ", Type: ytmsearch.VideoTypeAudioOnly, Title: "Song", Artists: []string{"Artist"}, Album: "Album", DurationSeconds: 180})
+	wantArt := prodArtTrack(t, req, ytmsearch.Song{VideoID: "dQw4w9WgXcQ", Type: ytmsearch.VideoTypeAudioOnly, Title: "Song", Artists: []string{"Artist"}, Album: "Album", Duration: music.KnownTrackLength(180)})
 	wantArt.URL = fakesources.ArtTrackURL
 	if !reflect.DeepEqual(art, wantArt) {
 		t.Fatalf("art track %+v, want %+v", art, wantArt)
@@ -186,10 +187,10 @@ func TestFind_FixtureCandidatesAreShapedLikeProd(t *testing.T) {
 
 func TestFind_UnknownDurationBecomesTheDefaultLength(t *testing.T) {
 	for _, in := range []float64{0, -3, math.NaN(), math.Inf(1)} {
-		req := domain.FindRequest{Title: "Song", Artist: "Artist", Duration: in}
+		req := domain.FindRequest{Title: "Song", Artist: "Artist", Duration: music.KnownTrackLength(in)}
 		for _, source := range []ports.AudioSource{fakesources.NewArtTrackSource(fixtureClip), fakesources.NewUploadSource(fixtureClip)} {
-			if got := findOne(t, source, req).Duration; got != unknownLengthSeconds {
-				t.Errorf("%s: duration %v became %v, want %d", source.Name(), in, got, unknownLengthSeconds)
+			if got := findOne(t, source, req).Duration; got.Seconds() != unknownLengthSeconds {
+				t.Errorf("%s: duration %v became %v, want %d", source.Name(), in, got.Seconds(), unknownLengthSeconds)
 			}
 		}
 	}

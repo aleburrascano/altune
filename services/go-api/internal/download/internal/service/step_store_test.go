@@ -123,8 +123,8 @@ type decodeFailingFromTheSecondCheck struct {
 	checks int
 }
 
-func (p *decodeFailingFromTheSecondCheck) ProbeDuration(context.Context, string) (float64, error) {
-	return 0, nil
+func (p *decodeFailingFromTheSecondCheck) ProbeDuration(context.Context, string) (music.TrackLength, error) {
+	return music.TrackLength{}, nil
 }
 
 func (p *decodeFailingFromTheSecondCheck) ValidateDecodable(context.Context, string) error {

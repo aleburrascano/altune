@@ -37,7 +37,7 @@ func (s nowPlayingTracks) NowPlayingTrack(ctx context.Context, userId ids.UserId
 		Title:             track.Title(),
 		Artist:            track.Artist(),
 		ArtworkURL:        track.ArtworkURL(),
-		DurationSeconds:   track.DurationSeconds(),
+		DurationSeconds:   track.Duration().OptionalSeconds(),
 		AcquisitionStatus: track.DownloadStatus().String(),
 	}, nil
 }

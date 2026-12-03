@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/download/internal/service"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"errors"
 	"fmt"
@@ -100,10 +101,10 @@ func inPlaceChecker(w inPlaceWiring) *service.InPlaceChecker {
 }
 
 func inPlaceTrack() *domain.TrackSnapshot {
-	ref, isrc, seconds := inPlaceRef, "GBAAA8000001", 155.0
+	ref, isrc := inPlaceRef, "GBAAA8000001"
 	return &domain.TrackSnapshot{
 		ID: ids.TrackIdFromUUID(uuid.New()), Title: "Boys Don't Cry", Artist: "The Cure",
-		AudioRef: &ref, ISRC: &isrc, StoredDurationSeconds: &seconds,
+		AudioRef: &ref, ISRC: &isrc, StoredDuration: music.KnownTrackLength(155),
 		CatalogSources: []domain.CatalogSource{{Provider: "deezer", ExternalID: "913"}},
 	}
 }
@@ -172,7 +173,7 @@ func TestCheckInPlace_APinSurvivesAResolverFailure(t *testing.T) {
 }
 
 func TestCheckInPlace_AResolvedPinnedIdentityIsAdoptedWithItsSiblings(t *testing.T) {
-	resolved := domain.ResolvedRecording{MBID: pinnedBoysDontCry, MBIDs: []domain.MBID{pinnedBoysDontCry, "isrc-sibling"}, Duration: 157.306}
+	resolved := domain.ResolvedRecording{MBID: pinnedBoysDontCry, MBIDs: []domain.MBID{pinnedBoysDontCry, "isrc-sibling"}, Duration: music.KnownTrackLength(157.306)}
 	wiring := inPlaceWiring{identifier: identifiedAs(boysDontCry("isrc-sibling")), resolver: &resolver{identity: resolved}}
 
 	finding := checkInPlace(t, wiring, pinnedInPlaceTrack())
@@ -444,8 +445,7 @@ func TestCheckInPlace_AContradictionNeedsASecondIndependentSource(t *testing.T) 
 
 func TestCheckInPlace_AWrongLengthFileTheFingerprintProvesLowersTheGradeBelowA(t *testing.T) {
 	track := fromSource(inPlaceTrack(), `{"source_kind":"art_track"}`)
-	catalog, stored := 155.0, 262.0
-	track.CatalogDurationSeconds, track.StoredDurationSeconds = &catalog, &stored
+	track.CatalogDuration, track.StoredDuration = music.KnownTrackLength(155), music.KnownTrackLength(262)
 
 	finding := checkInPlace(t, inPlaceWiring{identifier: identifiedAs(boysDontCry(pinnedBoysDontCry))}, track)
 

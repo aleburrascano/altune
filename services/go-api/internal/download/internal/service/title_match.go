@@ -118,7 +118,7 @@ func kindRank(k TitleKind) int {
 }
 
 func lengthsAgree(want, got float64) bool {
-	return SameRecording(want, got)
+	return sameRecordingSeconds(want, got)
 }
 
 func titleIdentity(title string) string {

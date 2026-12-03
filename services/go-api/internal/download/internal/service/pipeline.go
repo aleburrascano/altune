@@ -152,7 +152,7 @@ func logCandidateComparison(ctx context.Context, ac *AcquisitionContext, downloa
 }
 
 func comparisonTarget(t TrackRef) TitleTarget {
-	return TitleTarget{Title: t.Title, Artist: t.Artist, Album: t.Album, Length: t.CatalogDuration, Explicit: t.CatalogExplicit}
+	return TitleTarget{Title: t.Title, Artist: t.Artist, Album: t.Album, Length: t.CatalogDuration.Seconds(), Explicit: t.CatalogExplicit}
 }
 
 func keepFirstTierOutage(fallbackErr, firstTierErr error) error {
@@ -316,7 +316,7 @@ func (ac *AcquisitionContext) retargetTo(label domain.TrackLabel) {
 	ac.Pass = PassAllTiers
 	ac.Identity = domain.ResolvedRecording{}
 	ac.Track.Title, ac.Track.Album, ac.Track.Year = label.Title, label.Album, label.Year
-	ac.Track.ISRC, ac.Track.CatalogMBID, ac.Track.CatalogDuration = label.ISRC, label.MBID, label.DurationSeconds
+	ac.Track.ISRC, ac.Track.CatalogMBID, ac.Track.CatalogDuration = label.ISRC, label.MBID, label.Duration
 	ac.Track.CatalogSources, ac.Track.AudioSourceURL = nil, ""
 	ac.Relabel = &label
 }
@@ -337,7 +337,7 @@ func (ac *AcquisitionContext) preserveCurrentAudio(track *domain.TrackSnapshot) 
 }
 
 func (ac *AcquisitionContext) admitFetched(fetched domain.Grade) error {
-	if err := ac.Replace.Gate.AdmitFetched(fetched, ac.SourceFormat, ac.ProbedDuration.Seconds()); err != nil {
+	if err := ac.Replace.Gate.AdmitFetched(fetched, ac.SourceFormat, ac.ProbedDuration); err != nil {
 		return fmt.Errorf("admit fetched: %w", err)
 	}
 	return nil
@@ -394,10 +394,11 @@ func (ac *AcquisitionContext) stillJudgedOnTheSameBasis(recorded *domain.Rejecti
 		return false
 	}
 	current := ac.ExpectedLength()
-	if recorded.ExpectedSeconds <= 0 || current <= 0 {
-		return recorded.ExpectedSeconds <= 0 && current <= 0
+	recordedLength := music.KnownTrackLength(recorded.ExpectedSeconds)
+	if !recordedLength.Known() || !current.Known() {
+		return !recordedLength.Known() && !current.Known()
 	}
-	return SameRecording(recorded.ExpectedSeconds, current)
+	return recordedLength.SameRecording(current)
 }
 
 func (ac *AcquisitionContext) Provenance() music.DownloadProvenance {
@@ -420,11 +421,7 @@ func (ac *AcquisitionContext) StoredLength() music.TrackLength {
 	if ac.Selected == nil {
 		return music.TrackLength{}
 	}
-	reported, err := music.TrackLengthOf(ac.Selected.Duration)
-	if err != nil {
-		return music.TrackLength{}
-	}
-	return reported
+	return ac.Selected.Duration
 }
 
 type TrackRef struct {
@@ -439,7 +436,7 @@ type TrackRef struct {
 	AlbumArtist string
 	Genre       string
 
-	CatalogDuration float64
+	CatalogDuration music.TrackLength
 	CatalogExplicit *bool
 	CatalogMBID     domain.MBID
 	CatalogSources  []domain.CatalogSource
@@ -457,7 +454,7 @@ func (t TrackRef) RecordingIdentity() music.RecordingIdentity {
 		RecordingMBID:   string(t.CatalogMBID),
 		Position:        music.TrackPosition{Track: t.TrackNumber},
 		Explicit:        t.CatalogExplicit,
-		DurationSeconds: t.CatalogDuration,
+		DurationSeconds: t.CatalogDuration.Seconds(),
 	}
 	for _, src := range t.CatalogSources {
 		identity.Sources = append(identity.Sources, music.ProviderRef{Provider: src.Provider, ExternalID: string(src.ExternalID), URL: src.URL})

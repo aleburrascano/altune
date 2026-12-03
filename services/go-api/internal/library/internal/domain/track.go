@@ -24,7 +24,7 @@ type Track struct {
 	title           string
 	artist          string
 	album           string
-	durationSeconds *float64
+	duration        music.TrackLength
 	addedAt         time.Time
 	artworkURL      *string
 	downloadStatus  DownloadStatus
@@ -46,11 +46,11 @@ type Track struct {
 	confidenceScore *float64
 	evidenceJSON    json.RawMessage
 
-	catalogDurationSeconds *float64
-	catalogMBID            *MBID
-	catalogExplicit        *bool
-	catalogSources         []CatalogSource
-	audioLengthMismatch    bool
+	catalogDuration     music.TrackLength
+	catalogMBID         *MBID
+	catalogExplicit     *bool
+	catalogSources      []CatalogSource
+	audioLengthMismatch bool
 
 	acquisitionStartedAt *time.Time
 
@@ -306,27 +306,24 @@ func (t *Track) AcquisitionEvidence() json.RawMessage {
 	return slices.Clone(t.evidenceJSON)
 }
 
-func (t *Track) SetDuration(seconds float64) error {
-	length, err := TrackLengthOf(seconds)
-	if err != nil {
-		return err
+func OptionalTrackLength(seconds *float64) (music.TrackLength, error) {
+	if seconds == nil {
+		return music.TrackLength{}, nil
 	}
-	if length.Known() {
-		t.durationSeconds = &seconds
-	}
-	return nil
+	return TrackLengthOf(*seconds)
 }
 
-func (t *Track) SetCatalogDuration(seconds float64) error {
-	length, err := TrackLengthOf(seconds)
-	if err != nil {
-		return err
-	}
+func (t *Track) SetDuration(length music.TrackLength) {
 	if length.Known() {
-		t.catalogDurationSeconds = &seconds
-		t.durationSeconds = &seconds
+		t.duration = length
 	}
-	return nil
+}
+
+func (t *Track) SetCatalogDuration(length music.TrackLength) {
+	if length.Known() {
+		t.catalogDuration = length
+		t.duration = length
+	}
 }
 
 func (t *Track) setCatalogMBID(mbid *MBID) error {
@@ -355,23 +352,11 @@ func (t *Track) SetCatalogIdentity(mbid *MBID, explicit *bool, sources []Catalog
 }
 
 func (t *Track) RecordAudioLength(measured music.TrackLength) bool {
-	catalog := t.catalogLength()
-	if !catalog.Known() || !measured.Known() {
+	if !t.catalogDuration.Known() || !measured.Known() {
 		return false
 	}
-	t.audioLengthMismatch = !catalog.SameRecording(measured)
+	t.audioLengthMismatch = !t.catalogDuration.SameRecording(measured)
 	return true
-}
-
-func (t *Track) catalogLength() music.TrackLength {
-	if t.catalogDurationSeconds == nil {
-		return music.TrackLength{}
-	}
-	length, err := music.TrackLengthOf(*t.catalogDurationSeconds)
-	if err != nil {
-		return music.TrackLength{}
-	}
-	return length
 }
 
 func (t *Track) AdoptISRC(isrc string) {
@@ -382,13 +367,12 @@ func (t *Track) AdoptISRC(isrc string) {
 }
 
 type recordingLabel struct {
-	mbid     MBID
-	title    string
-	album    string
-	duration float64
+	mbid  MBID
+	title string
+	album string
 }
 
-func validateRecordingLabel(mbid MBID, title, album string, durationSeconds float64) (recordingLabel, error) {
+func validateRecordingLabel(mbid MBID, title, album string) (recordingLabel, error) {
 	normalizedMBID, err := NormalizeCatalogMBID(mbid)
 	if err != nil {
 		return recordingLabel{}, err
@@ -401,17 +385,14 @@ func validateRecordingLabel(mbid MBID, title, album string, durationSeconds floa
 	if err := validateTrackText(resolved, "album"); err != nil {
 		return recordingLabel{}, err
 	}
-	if _, err := TrackLengthOf(durationSeconds); err != nil {
-		return recordingLabel{}, err
-	}
-	return recordingLabel{mbid: normalizedMBID, title: title, album: resolved, duration: durationSeconds}, nil
+	return recordingLabel{mbid: normalizedMBID, title: title, album: resolved}, nil
 }
 
-func (t *Track) RelabelAsRecording(mbid MBID, title, album string, year int, isrc string, durationSeconds float64, wallClock func() time.Time) error {
+func (t *Track) RelabelAsRecording(mbid MBID, title, album string, year int, isrc string, duration music.TrackLength, wallClock func() time.Time) error {
 	if wallClock == nil {
 		return ErrTrackTimestampClockRequired
 	}
-	label, err := validateRecordingLabel(mbid, title, album, durationSeconds)
+	label, err := validateRecordingLabel(mbid, title, album)
 	if err != nil {
 		return err
 	}
@@ -424,8 +405,8 @@ func (t *Track) RelabelAsRecording(mbid MBID, title, album string, year int, isr
 	t.album = label.album
 	t.dedupKey = computeDedupKey(label.title, t.artist, label.album)
 	t.catalogMBID = &label.mbid
-	t.year, t.isrc, t.catalogDurationSeconds = nil, nil, nil
-	t.setRelabelOptionals(year, isrc, durationSeconds)
+	t.year, t.isrc, t.catalogDuration = nil, nil, music.TrackLength{}
+	t.setRelabelOptionals(year, isrc, duration)
 	t.relabelled = true
 	return nil
 }
@@ -447,16 +428,14 @@ func optionalInt[T ~int](v *T) *int {
 	return &n
 }
 
-func (t *Track) setRelabelOptionals(year int, isrc string, durationSeconds float64) {
+func (t *Track) setRelabelOptionals(year int, isrc string, duration music.TrackLength) {
 	if year != 0 {
 		t.year = &year
 	}
 	if isrc != "" {
 		t.isrc = &isrc
 	}
-	if durationSeconds > 0 {
-		t.catalogDurationSeconds = &durationSeconds
-	}
+	t.catalogDuration = duration
 }
 
 func (t *Track) Relabelled() bool {
@@ -508,9 +487,7 @@ func (t *Track) IsStreamable() bool {
 func TotalDurationSeconds(tracks []*Track) float64 {
 	total := 0.0
 	for _, t := range tracks {
-		if t.durationSeconds != nil {
-			total += *t.durationSeconds
-		}
+		total += t.duration.Seconds()
 	}
 	return total
 }

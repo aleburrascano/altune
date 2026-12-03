@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/platform/outbound"
 	"altune/go-api/internal/shared/childprocess"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"encoding/json"
 	"errors"
@@ -84,20 +85,20 @@ func (i *Identifier) Available() bool {
 }
 
 type fingerprint struct {
-	Duration    float64 `json:"duration"`
-	Fingerprint string  `json:"fingerprint"`
+	Duration    music.TrackLength `json:"duration"`
+	Fingerprint string            `json:"fingerprint"`
 }
 
-func (i *Identifier) Identify(ctx context.Context, filePath string, fullLengthForPreview float64) (domain.RecordingMatch, error) {
+func (i *Identifier) Identify(ctx context.Context, filePath string, fullLengthForPreview music.TrackLength) (domain.RecordingMatch, error) {
 	fp, err := i.fingerprintFile(ctx, filePath)
 	if err != nil {
 		return domain.RecordingMatch{}, err
 	}
-	if fp.Fingerprint == "" || fp.Duration <= 0 {
+	if fp.Fingerprint == "" || !fp.Duration.Known() {
 		return domain.RecordingMatch{}, fmt.Errorf("%s: %w", filePath, domain.ErrEmptyFingerprint)
 	}
-	if fullLengthForPreview > 0 {
-		fp.Duration = math.Round(fullLengthForPreview)
+	if fullLengthForPreview.Known() {
+		fp.Duration = music.KnownTrackLength(math.Round(fullLengthForPreview.Seconds()))
 	}
 	return i.lookup(ctx, fp)
 }
@@ -116,9 +117,9 @@ func (i *Identifier) fingerprintFile(ctx context.Context, filePath string) (fing
 }
 
 type lookupRecording struct {
-	ID       string  `json:"id"`
-	Title    string  `json:"title"`
-	Duration float64 `json:"duration"`
+	ID       string            `json:"id"`
+	Title    string            `json:"title"`
+	Duration music.TrackLength `json:"duration"`
 	Artists  []struct {
 		Name string `json:"name"`
 	} `json:"artists"`
@@ -150,7 +151,7 @@ func (i *Identifier) lookup(ctx context.Context, fp fingerprint) (domain.Recordi
 	form := url.Values{}
 	form.Set("client", i.apiKey)
 	form.Set("meta", "recordings releasegroups")
-	form.Set("duration", strconv.Itoa(int(fp.Duration)))
+	form.Set("duration", strconv.Itoa(fp.Duration.WholeSeconds()))
 	form.Set("fingerprint", fp.Fingerprint)
 
 	status, body, err := outbound.PostBytesCapped(ctx, i.client, i.endpoint, strings.NewReader(form.Encode()), lookupBodyCap+1,

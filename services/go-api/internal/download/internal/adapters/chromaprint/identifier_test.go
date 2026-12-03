@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/download/internal/adapters/chromaprint"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/resilience"
 	"context"
 	"encoding/json"
@@ -56,7 +57,7 @@ func TestNewIdentifier_SendsLookupsThroughTheClientItWasGiven(t *testing.T) {
 		t.Fatalf("NewChromaprintIdentifier: %v", err)
 	}
 
-	if _, err := id.Identify(context.Background(), "/tmp/full.mp3", 0); err != nil {
+	if _, err := id.Identify(context.Background(), "/tmp/full.mp3", music.TrackLength{}); err != nil {
 		t.Fatalf("Identify: %v", err)
 	}
 
@@ -78,7 +79,7 @@ func TestIdentify_MarksTheLookupPostRetrySafeSoTheTransportMayRetryIt(t *testing
 		t.Fatalf("NewChromaprintIdentifier: %v", err)
 	}
 
-	if _, err := id.Identify(context.Background(), "/tmp/full.mp3", 0); err != nil {
+	if _, err := id.Identify(context.Background(), "/tmp/full.mp3", music.TrackLength{}); err != nil {
 		t.Fatalf("Identify: %v", err)
 	}
 
@@ -95,7 +96,7 @@ func matchFromBody(t *testing.T, body string) domain.RecordingMatch {
 	t.Helper()
 	srv := lookupServerServing(body)
 	t.Cleanup(srv.Close)
-	match, err := newIdentifier(t, fakeFpcalcDir(t, 100), "real-key", chromaprint.WithEndpoint(srv.URL)).Identify(context.Background(), "/tmp/full.mp3", 0)
+	match, err := newIdentifier(t, fakeFpcalcDir(t, 100), "real-key", chromaprint.WithEndpoint(srv.URL)).Identify(context.Background(), "/tmp/full.mp3", music.TrackLength{})
 	if err != nil {
 		t.Fatalf("Identify: %v", err)
 	}
@@ -150,7 +151,7 @@ func TestNewIdentifier_DefaultsToAcoustIDEndpoint(t *testing.T) {
 	http.DefaultTransport = transport
 	t.Cleanup(func() { http.DefaultTransport = prev })
 
-	if _, err := newIdentifier(t, fakeFpcalcDir(t, 100), "key").Identify(context.Background(), "/tmp/full.mp3", 0); err != nil {
+	if _, err := newIdentifier(t, fakeFpcalcDir(t, 100), "key").Identify(context.Background(), "/tmp/full.mp3", music.TrackLength{}); err != nil {
 		t.Fatalf("Identify: %v", err)
 	}
 
@@ -259,7 +260,7 @@ func TestLookup_EmptyKeyReturnsError(t *testing.T) {
 	defer srv.Close()
 	id := newIdentifier(t, fakeFpcalcDir(t, 100), "", chromaprint.WithEndpoint(srv.URL))
 
-	_, err := id.Identify(context.Background(), "/tmp/full.mp3", 0)
+	_, err := id.Identify(context.Background(), "/tmp/full.mp3", music.TrackLength{})
 
 	if !errors.Is(err, chromaprint.ErrMissingAPIKey) {
 		t.Fatalf("Identify with empty key err = %v, want ErrChromaprintMissingAPIKey", err)
@@ -279,7 +280,7 @@ func TestLookup_OversizedResponseBodyIsRejected(t *testing.T) {
 
 	id := newIdentifier(t, fakeFpcalcDir(t, 100), "real-key", chromaprint.WithEndpoint(srv.URL))
 
-	_, err := id.Identify(context.Background(), "/tmp/full.mp3", 0)
+	_, err := id.Identify(context.Background(), "/tmp/full.mp3", music.TrackLength{})
 
 	if err == nil {
 		t.Fatal("lookup against an oversized response body must error, got nil")
@@ -347,7 +348,7 @@ func TestIdentify_SendsCandidateDurationNotFpcalcsMeasuredLength(t *testing.T) {
 
 	id := newIdentifier(t, fakeFpcalcDir(t, 130), "real-key", chromaprint.WithEndpoint(srv.URL))
 
-	if _, err := id.Identify(context.Background(), "/tmp/preview.mp3", 236); err != nil {
+	if _, err := id.Identify(context.Background(), "/tmp/preview.mp3", music.KnownTrackLength(236)); err != nil {
 		t.Fatalf("Identify: %v", err)
 	}
 
@@ -372,7 +373,7 @@ func TestIdentify_ReturnsEveryResultAboveTheScoreFloorWithLinkedRecordings(t *te
 
 	id := newIdentifier(t, fakeFpcalcDir(t, 236), "real-key", chromaprint.WithEndpoint(srv.URL))
 
-	match, err := id.Identify(context.Background(), "/tmp/full.mp3", 0)
+	match, err := id.Identify(context.Background(), "/tmp/full.mp3", music.TrackLength{})
 	if err != nil {
 		t.Fatalf("Identify: %v", err)
 	}
@@ -387,7 +388,7 @@ func TestIdentify_ReturnsEveryResultAboveTheScoreFloorWithLinkedRecordings(t *te
 		t.Errorf("Results order = [%s %s], want [ac-top ac-second]", match.Results[0].ID, match.Results[1].ID)
 	}
 	got := match.Results[0].Recordings[0]
-	want := domain.LinkedRecording{MBID: "mb-top", Title: "Song One", Artists: []string{"Artist A"}, Duration: 236}
+	want := domain.LinkedRecording{MBID: "mb-top", Title: "Song One", Artists: []string{"Artist A"}, Duration: music.KnownTrackLength(236)}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("linked recording = %+v, want %+v", got, want)
 	}
@@ -404,7 +405,7 @@ func TestIdentify_CarriesReleaseGroupsOnLinkedRecordings(t *testing.T) {
 	defer srv.Close()
 
 	id := newIdentifier(t, fakeFpcalcDir(t, 236), "real-key", chromaprint.WithEndpoint(srv.URL))
-	match, err := id.Identify(context.Background(), "/tmp/full.mp3", 0)
+	match, err := id.Identify(context.Background(), "/tmp/full.mp3", music.TrackLength{})
 	if err != nil {
 		t.Fatalf("Identify: %v", err)
 	}
@@ -431,7 +432,7 @@ func TestIdentify_TheMatchIsTheTopResult(t *testing.T) {
 	defer srv.Close()
 
 	id := newIdentifier(t, fakeFpcalcDir(t, 236), "real-key", chromaprint.WithEndpoint(srv.URL))
-	match, err := id.Identify(context.Background(), "/tmp/full.mp3", 0)
+	match, err := id.Identify(context.Background(), "/tmp/full.mp3", music.TrackLength{})
 	if err != nil {
 		t.Fatalf("Identify: %v", err)
 	}
@@ -457,7 +458,7 @@ func TestIdentify_ZeroFullLengthForPreviewKeepsFpcalcsMeasuredDuration(t *testin
 
 	id := newIdentifier(t, fakeFpcalcDir(t, 130), "real-key", chromaprint.WithEndpoint(srv.URL))
 
-	if _, err := id.Identify(context.Background(), "/tmp/preview.mp3", 0); err != nil {
+	if _, err := id.Identify(context.Background(), "/tmp/preview.mp3", music.TrackLength{}); err != nil {
 		t.Fatalf("Identify: %v", err)
 	}
 
@@ -477,7 +478,7 @@ func TestIdentify_KeepsResultAtExactlyTheScoreFloor(t *testing.T) {
 
 	id := newIdentifier(t, fakeFpcalcDir(t, 200), "real-key", chromaprint.WithEndpoint(srv.URL))
 
-	match, err := id.Identify(context.Background(), "/tmp/floor.mp3", 0)
+	match, err := id.Identify(context.Background(), "/tmp/floor.mp3", music.TrackLength{})
 	if err != nil {
 		t.Fatalf("Identify: %v", err)
 	}
@@ -499,7 +500,7 @@ func TestIdentify_TiedScoresKeepStableInputOrder(t *testing.T) {
 
 	id := newIdentifier(t, fakeFpcalcDir(t, 200), "real-key", chromaprint.WithEndpoint(srv.URL))
 
-	match, err := id.Identify(context.Background(), "/tmp/tied.mp3", 0)
+	match, err := id.Identify(context.Background(), "/tmp/tied.mp3", music.TrackLength{})
 	if err != nil {
 		t.Fatalf("Identify: %v", err)
 	}
@@ -533,7 +534,7 @@ func TestLookup_BodyJustUnderTheCapStillReturnsItsMatch(t *testing.T) {
 
 	id := newIdentifier(t, fakeFpcalcDir(t, 100), "real-key", chromaprint.WithEndpoint(srv.URL))
 
-	match, err := id.Identify(context.Background(), "/tmp/full.mp3", 0)
+	match, err := id.Identify(context.Background(), "/tmp/full.mp3", music.TrackLength{})
 	if err != nil {
 		t.Fatalf("a body under the cap must parse, got %v", err)
 	}
@@ -546,7 +547,7 @@ func TestLookup_OversizedBodyWhoseCappedPrefixIsValidJSONIsRejected(t *testing.T
 	srv := lookupServerServing(lookupBodyOfSize(t, acoustIDBodyCap+1024))
 	defer srv.Close()
 	id := newIdentifier(t, fakeFpcalcDir(t, 100), "real-key", chromaprint.WithEndpoint(srv.URL))
-	match, err := id.Identify(context.Background(), "/tmp/full.mp3", 0)
+	match, err := id.Identify(context.Background(), "/tmp/full.mp3", music.TrackLength{})
 	if err == nil {
 		t.Fatalf("oversized body must error, not parse the truncated prefix; got match %+v", match)
 	}
@@ -556,7 +557,7 @@ func TestLookup_BodyExactlyAtTheCapIsRejected(t *testing.T) {
 	srv := lookupServerServing(lookupBodyOfSize(t, acoustIDBodyCap))
 	defer srv.Close()
 	id := newIdentifier(t, fakeFpcalcDir(t, 100), "real-key", chromaprint.WithEndpoint(srv.URL))
-	match, err := id.Identify(context.Background(), "/tmp/full.mp3", 0)
+	match, err := id.Identify(context.Background(), "/tmp/full.mp3", music.TrackLength{})
 	if err == nil {
 		t.Fatalf("a body at the cap must error; got match %+v", match)
 	}
@@ -576,7 +577,7 @@ func TestIdentify_OversizedBodyWhoseCappedPrefixHoldsAMatchIsRejected(t *testing
 	defer srv.Close()
 	id := newIdentifier(t, fakeFpcalcDir(t, 236), "real-key", chromaprint.WithEndpoint(srv.URL))
 
-	match, err := id.Identify(context.Background(), "/tmp/full.mp3", 0)
+	match, err := id.Identify(context.Background(), "/tmp/full.mp3", music.TrackLength{})
 
 	if err == nil {
 		t.Fatalf("an oversized body must error, not yield the prefix's match; got %+v", match)
@@ -591,7 +592,7 @@ func TestIdentify_BodyExactlyAtTheCapHoldingAMatchIsRejected(t *testing.T) {
 	defer srv.Close()
 	id := newIdentifier(t, fakeFpcalcDir(t, 236), "real-key", chromaprint.WithEndpoint(srv.URL))
 
-	match, err := id.Identify(context.Background(), "/tmp/full.mp3", 0)
+	match, err := id.Identify(context.Background(), "/tmp/full.mp3", music.TrackLength{})
 
 	if err == nil {
 		t.Fatalf("a body at the cap must error; got %+v", match)
@@ -603,7 +604,7 @@ func TestIdentify_BodyJustUnderTheCapStillReturnsItsMatch(t *testing.T) {
 	defer srv.Close()
 	id := newIdentifier(t, fakeFpcalcDir(t, 236), "real-key", chromaprint.WithEndpoint(srv.URL))
 
-	match, err := id.Identify(context.Background(), "/tmp/full.mp3", 0)
+	match, err := id.Identify(context.Background(), "/tmp/full.mp3", music.TrackLength{})
 	if err != nil {
 		t.Fatalf("a body under the cap must parse, got %v", err)
 	}
@@ -617,7 +618,7 @@ func TestLookup_OversizedBodyErrorNamesTheLookupResponse(t *testing.T) {
 	defer srv.Close()
 	id := newIdentifier(t, fakeFpcalcDir(t, 100), "real-key", chromaprint.WithEndpoint(srv.URL))
 
-	_, err := id.Identify(context.Background(), "/tmp/full.mp3", 0)
+	_, err := id.Identify(context.Background(), "/tmp/full.mp3", music.TrackLength{})
 
 	if err == nil {
 		t.Fatal("oversized body must error, got nil")
@@ -653,7 +654,7 @@ func TestLookup_EndlessStreamingBodyReturnsAnErrorPromptly(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, err := id.Identify(ctx, "/tmp/full.mp3", 0)
+		_, err := id.Identify(ctx, "/tmp/full.mp3", music.TrackLength{})
 		done <- err
 	}()
 
@@ -693,7 +694,7 @@ func TestIdentify_AThrottledAnswerSurfacesErrIdentifyThrottledWithoutAnAdapterRe
 	srv, hits := throttlingServer(t, 2, throttleMatchBody)
 	id := newIdentifier(t, fakeFpcalcDir(t, 130), "real-key", chromaprint.WithEndpoint(srv.URL))
 
-	_, err := id.Identify(context.Background(), "/tmp/a.mp3", 0)
+	_, err := id.Identify(context.Background(), "/tmp/a.mp3", music.TrackLength{})
 
 	if !errors.Is(err, domain.ErrIdentifyThrottled) {
 		t.Fatalf("err = %v, want ErrIdentifyThrottled", err)
@@ -706,7 +707,7 @@ func TestIdentify_AThrottledAnswerSurfacesErrIdentifyThrottledWithoutAnAdapterRe
 func TestIdentify_NoMatchIsZeroMatchAndServerErrorIsNotThrottled(t *testing.T) {
 	srv, _ := throttlingServer(t, 0, `{"status":"ok","results":[]}`)
 	id := newIdentifier(t, fakeFpcalcDir(t, 130), "real-key", chromaprint.WithEndpoint(srv.URL))
-	match, err := id.Identify(context.Background(), "/tmp/a.mp3", 0)
+	match, err := id.Identify(context.Background(), "/tmp/a.mp3", music.TrackLength{})
 	if err != nil || match.Known() {
 		t.Fatalf("no-match = %+v, %v; want zero match and nil error", match, err)
 	}
@@ -716,7 +717,7 @@ func TestIdentify_NoMatchIsZeroMatchAndServerErrorIsNotThrottled(t *testing.T) {
 	}))
 	defer failing.Close()
 	id = newIdentifier(t, fakeFpcalcDir(t, 130), "real-key", chromaprint.WithEndpoint(failing.URL))
-	_, err = id.Identify(context.Background(), "/tmp/a.mp3", 0)
+	_, err = id.Identify(context.Background(), "/tmp/a.mp3", music.TrackLength{})
 	if err == nil || errors.Is(err, domain.ErrIdentifyThrottled) {
 		t.Errorf("500 err = %v, want a non-throttled error", err)
 	}
@@ -740,7 +741,7 @@ func TestLookup_SendsAPIKeyInPostFormNotURL(t *testing.T) {
 	defer srv.Close()
 
 	id := newIdentifier(t, fakeFpcalcDir(t, 100), apiKey, chromaprint.WithEndpoint(srv.URL))
-	if _, err := id.Identify(context.Background(), "/tmp/full.mp3", 0); err != nil {
+	if _, err := id.Identify(context.Background(), "/tmp/full.mp3", music.TrackLength{}); err != nil {
 		t.Fatalf("Identify: %v", err)
 	}
 
@@ -761,7 +762,7 @@ func TestIdentify_EmptyFingerprintIsAnError(t *testing.T) {
 	defer srv.Close()
 	id := newIdentifier(t, fakeFpcalcDirs[emptyFingerprint], "real-key", chromaprint.WithEndpoint(srv.URL))
 
-	_, err := id.Identify(context.Background(), "/tmp/broken.mp3", 0)
+	_, err := id.Identify(context.Background(), "/tmp/broken.mp3", music.TrackLength{})
 
 	if !errors.Is(err, domain.ErrEmptyFingerprint) {
 		t.Fatalf("err = %v, want ErrEmptyFingerprint", err)

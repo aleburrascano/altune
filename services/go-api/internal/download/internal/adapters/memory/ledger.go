@@ -212,8 +212,7 @@ func settleAudio(track *LedgerTrack, c domain.Completion) error {
 
 func recordCompletion(track *LedgerTrack, c domain.Completion) {
 	if c.Duration.Known() {
-		duration := c.Duration.Seconds()
-		track.StoredDurationSeconds = &duration
+		track.StoredDuration = c.Duration
 	}
 	if c.Provenance.Valid() {
 		track.Provenance = c.Provenance
@@ -264,21 +263,18 @@ func relabel(track *LedgerTrack, given *domain.TrackLabel) error {
 	}
 	mbid := label.MBID
 	track.Title, track.Album, track.CatalogMBID = title, album, &mbid
-	track.Year, track.ISRC, track.CatalogDurationSeconds = labelOptionals(label)
+	track.Year, track.ISRC, track.CatalogDuration = labelOptionals(label)
 	return nil
 }
 
-func labelOptionals(label domain.TrackLabel) (year *int, isrc *string, seconds *float64) {
+func labelOptionals(label domain.TrackLabel) (year *int, isrc *string, duration music.TrackLength) {
 	if label.Year != 0 {
 		year = &label.Year
 	}
 	if label.ISRC != "" {
 		isrc = &label.ISRC
 	}
-	if label.DurationSeconds > 0 {
-		seconds = &label.DurationSeconds
-	}
-	return year, isrc, seconds
+	return year, isrc, label.Duration
 }
 
 type illegalTransitionError struct {
@@ -300,8 +296,6 @@ func copyTrack(track LedgerTrack) LedgerTrack {
 	track.CatalogSources = slices.Clone(track.CatalogSources)
 	track.RejectedSourceKeys = slices.Clone(track.RejectedSourceKeys)
 	track.Evidence = slices.Clone(track.Evidence)
-	track.CatalogDurationSeconds = clonePointer(track.CatalogDurationSeconds)
-	track.StoredDurationSeconds = clonePointer(track.StoredDurationSeconds)
 	track.CatalogMBID = clonePointer(track.CatalogMBID)
 	track.CatalogExplicit = clonePointer(track.CatalogExplicit)
 	track.ISRC = clonePointer(track.ISRC)

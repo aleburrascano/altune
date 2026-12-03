@@ -141,12 +141,18 @@ func (h *TrackHandler) handleCreateTrack(w http.ResponseWriter, r *http.Request)
 		album = *req.Album
 	}
 
+	duration, err := domain.OptionalTrackLength(req.DurationSeconds)
+	if err != nil {
+		HandleError(w, r, err)
+		return
+	}
+
 	input := service.AddTrackInput{
 		IdempotencyKey:  httpserver.IdempotencyKey(r),
 		Title:           req.Title,
 		Artist:          req.Artist,
 		Album:           album,
-		DurationSeconds: req.DurationSeconds,
+		Duration:        duration,
 		ArtworkURL:      req.ArtworkURL,
 		Year:            req.Year,
 		Genre:           req.Genre,

@@ -12,8 +12,8 @@ type silentAudioProber struct{}
 
 func SilentAudioProber() ports.AudioProber { return silentAudioProber{} }
 
-func (silentAudioProber) ProbeDuration(context.Context, string) (float64, error) {
-	return 0, domain.ErrNoAudioProber
+func (silentAudioProber) ProbeDuration(context.Context, string) (music.TrackLength, error) {
+	return music.TrackLength{}, domain.ErrNoAudioProber
 }
 
 func (silentAudioProber) ValidateDecodable(context.Context, string) error { return nil }

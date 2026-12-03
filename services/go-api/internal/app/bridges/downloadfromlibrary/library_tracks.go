@@ -75,7 +75,7 @@ func snapshotOf(track *library.Track) *download.TrackSnapshot {
 	snapshot := catalogFactsOf(track)
 	snapshot.AudioRef = track.AudioRef()
 	snapshot.AudioSourceURL = track.AudioSourceURL()
-	snapshot.StoredDurationSeconds = track.DurationSeconds()
+	snapshot.StoredDuration = track.Duration()
 	snapshot.Evidence = track.AcquisitionEvidence()
 	snapshot.Status = track.DownloadStatus()
 	snapshot.Streamable = track.IsStreamable()
@@ -85,20 +85,20 @@ func snapshotOf(track *library.Track) *download.TrackSnapshot {
 
 func catalogFactsOf(track *library.Track) *download.TrackSnapshot {
 	return &download.TrackSnapshot{
-		ID:                     track.ID(),
-		UserId:                 track.UserId(),
-		Title:                  track.Title(),
-		Artist:                 track.Artist(),
-		Album:                  track.Album(),
-		CatalogDurationSeconds: track.CatalogDurationSeconds(),
-		CatalogMBID:            mbidText(track.CatalogMBID()),
-		CatalogExplicit:        track.CatalogExplicit(),
-		CatalogSources:         snapshotSources(track.CatalogSources()),
-		ISRC:                   track.ISRC(),
-		Year:                   track.Year(),
-		TrackNumber:            track.TrackNumber(),
-		AlbumArtist:            track.AlbumArtist(),
-		Genre:                  track.Genre(),
+		ID:              track.ID(),
+		UserId:          track.UserId(),
+		Title:           track.Title(),
+		Artist:          track.Artist(),
+		Album:           track.Album(),
+		CatalogDuration: track.CatalogDuration(),
+		CatalogMBID:     mbidText(track.CatalogMBID()),
+		CatalogExplicit: track.CatalogExplicit(),
+		CatalogSources:  snapshotSources(track.CatalogSources()),
+		ISRC:            track.ISRC(),
+		Year:            track.Year(),
+		TrackNumber:     track.TrackNumber(),
+		AlbumArtist:     track.AlbumArtist(),
+		Genre:           track.Genre(),
 	}
 }
 
@@ -135,25 +135,13 @@ func complete(ctx context.Context, track *library.Track, c download.Completion, 
 	if err := settleAudio(track, c, source); err != nil {
 		return err
 	}
-	if err := setMeasuredDuration(track, c.Duration); err != nil {
-		return err
-	}
+	track.SetDuration(c.Duration)
 	recordMetadata(ctx, track, c)
 	if err := relabel(ctx, track, c.Relabel, now); err != nil {
 		return err
 	}
 	track.AdoptISRC(c.ISRC)
 	recordLengthCheck(ctx, track, c.Duration)
-	return nil
-}
-
-func setMeasuredDuration(track *library.Track, length music.TrackLength) error {
-	if !length.Known() {
-		return nil
-	}
-	if err := track.SetDuration(length.Seconds()); err != nil {
-		return fmt.Errorf("set duration: %w", err)
-	}
 	return nil
 }
 
@@ -172,7 +160,7 @@ func relabel(ctx context.Context, track *library.Track, given *download.TrackLab
 	if track.CatalogMBID() != nil {
 		oldMBID = string(*track.CatalogMBID())
 	}
-	if err := track.RelabelAsRecording(library.MBID(label.MBID), label.Title, label.Album, label.Year, label.ISRC, label.DurationSeconds, now); err != nil {
+	if err := track.RelabelAsRecording(library.MBID(label.MBID), label.Title, label.Album, label.Year, label.ISRC, label.Duration, now); err != nil {
 		return fmt.Errorf("relabel as recording: %w", err)
 	}
 	slog.InfoContext(ctx, "acquisition.track_relabelled",
@@ -185,7 +173,7 @@ func relabel(ctx context.Context, track *library.Track, given *download.TrackLab
 func recordLengthCheck(ctx context.Context, track *library.Track, measured music.TrackLength) {
 	if track.RecordAudioLength(measured) && track.AudioLengthMismatch() {
 		slog.WarnContext(ctx, "acquisition.audio_length_mismatch",
-			logging.KeyTrackID, track.ID().String(), "catalog_seconds", *track.CatalogDurationSeconds(), "audio_seconds", measured.Seconds())
+			logging.KeyTrackID, track.ID().String(), "catalog_seconds", track.CatalogDuration().Seconds(), "audio_seconds", measured.Seconds())
 	}
 }
 

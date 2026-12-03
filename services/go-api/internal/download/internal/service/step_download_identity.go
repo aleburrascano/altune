@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/expiringcache"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/redact"
 	"cmp"
 	"context"
@@ -61,7 +62,7 @@ func (s *DownloadStep) judgePreview(
 	if ac.Replace.isCurrentFile(match) {
 		return nil, currentFileRejection(ctx, ac, candidate)
 	}
-	verdict := s.classifyMatch(ctx, ac, match, candidate.Duration, sourceOf(ac, candidate))
+	verdict := s.classifyMatch(ctx, ac, match, candidate.Duration.Seconds(), sourceOf(ac, candidate))
 	logPreviewFingerprint(ctx, ac, candidate, verdict, elapsed)
 	judged := verificationResult{verdict: verdict}
 	if rejection := judgeVerdict(ctx, ac, candidate, match, &judged); rejection != nil {
@@ -165,7 +166,7 @@ func (s *DownloadStep) identify(
 	}
 
 	identifyCtx, identifyDone := startStage(ctx, ac, s.now, "download.identify")
-	match, err := s.identifier.Identify(identifyCtx, filePath, 0)
+	match, err := s.identifier.Identify(identifyCtx, filePath, music.TrackLength{})
 	identifyDone(err)
 	if err != nil {
 		s.noteIdentifyFailure(ctx, ac, candidate, err, "acquisition.identify_failed", domain.SkipIdentifyFailed)
@@ -218,7 +219,7 @@ func judgeIdentity(ac *AcquisitionContext) IdentityEvidence {
 		MBID:           ac.Identity.MBID,
 		MergedMBIDs:    ac.Identity.MBIDs,
 		Doubted:        ac.Identity.ReferenceDoubted,
-		CatalogLengths: map[string]float64{"catalog": ac.Track.CatalogDuration, "recording": ac.lengths().Resolved()},
+		CatalogLengths: map[string]float64{"catalog": ac.Track.CatalogDuration.Seconds(), "recording": ac.lengths().Resolved().Seconds()},
 		Title:          ac.Track.Title,
 		Artist:         ac.Track.Artist,
 	}

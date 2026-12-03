@@ -308,13 +308,13 @@ func recordNotAttempted(ac *AcquisitionContext, untried []domain.AudioCandidate)
 
 func recordImplausibleDuration(ctx context.Context, ac *AcquisitionContext, candidate domain.AudioCandidate) {
 	ac.recordUnmeasuredRejection(candidate.URL, candidate.Title, candidate.Source, RejectDuration,
-		fmt.Sprintf("search duration %.0fs vs expected %.0fs", candidate.Duration, ac.ExpectedLength()))
+		fmt.Sprintf("search duration %.0fs vs expected %.0fs", candidate.Duration.Seconds(), ac.ExpectedLength().Seconds()))
 	slog.InfoContext(ctx, "acquisition.candidate_skipped_duration",
 		logging.KeyTrackID, ac.Track.ID,
 		"url", candidate.URL,
 		"source", candidate.Source,
-		"search_duration", candidate.Duration,
-		"expected_duration", ac.ExpectedLength(),
+		"search_duration", candidate.Duration.Seconds(),
+		"expected_duration", ac.ExpectedLength().Seconds(),
 	)
 }
 
@@ -402,10 +402,10 @@ func judgeAttempt(ac *AcquisitionContext, candidate domain.AudioCandidate, fileP
 		filePath:     filePath,
 		verified:     verified,
 		evidence:     evidence,
-		confidence:   ScoreConfidence(evidence, ac.ExpectedLength()),
+		confidence:   ScoreConfidence(evidence, ac.ExpectedLength().Seconds()),
 		otherVersion: len(evidence.Qualifiers) > 0,
 	}
-	if result.otherVersion && !SameRecording(ac.ExpectedLength(), verified.probed.Seconds()) {
+	if result.otherVersion && !ac.ExpectedLength().SameRecording(verified.probed) {
 		result.rejection = &downloadRejection{stage: RejectDuration, reason: otherVersionLengthReason(evidence)}
 		return result
 	}
@@ -545,23 +545,19 @@ func (s *DownloadStep) probeDuration(
 	filePath string,
 	judge FileJudge,
 ) (bool, music.TrackLength, *downloadRejection) {
-	actual, err := s.prober.ProbeDuration(ctx, filePath)
-	probed, lengthErr := music.TrackLengthOf(actual)
-	if err == nil {
-		err = lengthErr
-	}
+	probed, err := s.prober.ProbeDuration(ctx, filePath)
 	switch {
 	case err != nil && (ctx.Err() != nil || errors.Is(err, domain.ErrNoAudioProber)):
 		return false, music.TrackLength{}, nil
 	case err != nil:
 		slog.WarnContext(ctx, "acquisition.probe_failed_accepting",
 			logging.KeyTrackID, ac.Track.ID, "url", candidate.URL, "source", candidate.Source,
-			"probed_seconds", actual, logging.KeyError, redact.LogError(err))
+			"probed_seconds", probed.Seconds(), logging.KeyError, redact.LogError(err))
 		s.recordSkip(domain.SkipProbeFailed)
 		return false, music.TrackLength{}, nil
 	}
-	if acceptable, held := judge.Judge(actual); !acceptable {
-		return false, music.TrackLength{}, durationRejection(ctx, ac, candidate, actual, held)
+	if acceptable, held := judge.Judge(probed); !acceptable {
+		return false, music.TrackLength{}, durationRejection(ctx, ac, candidate, probed, held)
 	}
 	return true, probed, nil
 }
@@ -570,22 +566,22 @@ func durationRejection(
 	ctx context.Context,
 	ac *AcquisitionContext,
 	candidate domain.AudioCandidate,
-	actual float64,
-	held float64,
+	actual music.TrackLength,
+	held music.TrackLength,
 ) *downloadRejection {
 	slog.InfoContext(ctx, "acquisition.candidate_rejected_duration",
 		logging.KeyTrackID, ac.Track.ID,
 		"url", candidate.URL,
 		"source", candidate.Source,
-		"actual_duration", actual,
-		"expected_duration", held,
-		"authoritative", ac.lengths().Resolved() > 0,
+		"actual_duration", actual.Seconds(),
+		"expected_duration", held.Seconds(),
+		"authoritative", ac.lengths().Resolved().Known(),
 	)
 	return &downloadRejection{
 		stage:  RejectDuration,
-		reason: fmt.Sprintf("duration %.0fs vs expected %.0fs", actual, held),
+		reason: fmt.Sprintf("duration %.0fs vs expected %.0fs", actual.Seconds(), held.Seconds()),
 		err: fmt.Errorf("candidate %q duration %.0fs != expected %.0fs",
-			candidate.URL, actual, held),
+			candidate.URL, actual.Seconds(), held.Seconds()),
 	}
 }
 

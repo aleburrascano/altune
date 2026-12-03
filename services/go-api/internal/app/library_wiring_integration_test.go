@@ -85,11 +85,7 @@ func insertPendingTrack(t *testing.T, pool *pgxpool.Pool, repo *library.Postgres
 	if err != nil {
 		t.Fatalf("new track: %v", err)
 	}
-	if duration > 0 {
-		if err := track.SetDuration(duration); err != nil {
-			t.Fatalf("set duration: %v", err)
-		}
-	}
+	track.SetDuration(music.KnownTrackLength(duration))
 	if _, _, err := repo.Add(context.Background(), track); err != nil {
 		t.Fatalf("insert track: %v", err)
 	}

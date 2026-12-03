@@ -2,6 +2,7 @@ package domain
 
 import (
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/music"
 	"encoding/json"
 	"slices"
 	"time"
@@ -20,7 +21,7 @@ func (t *Track) UserId() ids.UserId                { return t.userId }
 func (t *Track) Title() string                     { return t.title }
 func (t *Track) Artist() string                    { return t.artist }
 func (t *Track) Album() string                     { return t.album }
-func (t *Track) DurationSeconds() *float64         { return clonePtr(t.durationSeconds) }
+func (t *Track) Duration() music.TrackLength       { return t.duration }
 func (t *Track) AddedAt() time.Time                { return t.addedAt }
 func (t *Track) ArtworkURL() *string               { return clonePtr(t.artworkURL) }
 func (t *Track) DownloadStatus() DownloadStatus    { return t.downloadStatus }
@@ -42,11 +43,11 @@ func (t *Track) AudioSourceURL() *string     { return clonePtr(t.audioSourceURL)
 func (t *Track) ConfidenceScore() *float64     { return clonePtr(t.confidenceScore) }
 func (t *Track) EvidenceJSON() json.RawMessage { return slices.Clone(t.evidenceJSON) }
 
-func (t *Track) CatalogDurationSeconds() *float64 { return clonePtr(t.catalogDurationSeconds) }
-func (t *Track) CatalogMBID() *MBID               { return clonePtr(t.catalogMBID) }
-func (t *Track) CatalogExplicit() *bool           { return clonePtr(t.catalogExplicit) }
-func (t *Track) CatalogSources() []CatalogSource  { return slices.Clone(t.catalogSources) }
-func (t *Track) AudioLengthMismatch() bool        { return t.audioLengthMismatch }
+func (t *Track) CatalogDuration() music.TrackLength { return t.catalogDuration }
+func (t *Track) CatalogMBID() *MBID                 { return clonePtr(t.catalogMBID) }
+func (t *Track) CatalogExplicit() *bool             { return clonePtr(t.catalogExplicit) }
+func (t *Track) CatalogSources() []CatalogSource    { return slices.Clone(t.catalogSources) }
+func (t *Track) AudioLengthMismatch() bool          { return t.audioLengthMismatch }
 
 func (t *Track) AcquisitionStartedAt() *time.Time { return clonePtr(t.acquisitionStartedAt) }
 

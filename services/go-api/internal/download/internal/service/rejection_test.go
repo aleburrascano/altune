@@ -85,7 +85,9 @@ func pendingSongBy(artist, title string) memory.LedgerTrack {
 
 type lengthProber float64
 
-func (p lengthProber) ProbeDuration(context.Context, string) (float64, error) { return float64(p), nil }
+func (p lengthProber) ProbeDuration(context.Context, string) (music.TrackLength, error) {
+	return music.KnownTrackLength(float64(p)), nil
+}
 
 func (lengthProber) ValidateDecodable(context.Context, string) error { return nil }
 
@@ -130,7 +132,7 @@ func TestExecuteReplace_RemembersTheReplacedSourceBesideTheEarlierRejectedOnes(t
 
 func cuttingCrewRunOffered(t *testing.T, candidate domain.AudioCandidate) *service.AcquisitionContext {
 	t.Helper()
-	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "I've Been in Love Before", Artist: "Cutting Crew", CatalogDuration: 253}}
+	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "I've Been in Love Before", Artist: "Cutting Crew", CatalogDuration: music.KnownTrackLength(253)}}
 	source := &searchSource{name: "ytdlp", found: []domain.AudioCandidate{candidate}}
 	_ = runPipeline(context.Background(), service.NewSourceRegistry(source), ac)
 	return ac
@@ -223,11 +225,10 @@ func TestExecute_AttemptCapReportsUntriedCandidatesApart(t *testing.T) {
 func TestExecute_AnUnmeasuredLengthSkipCountsInTheSummaryButOnlyTheProbedRejectionIsRemembered(t *testing.T) {
 	const mbid = "11111111-2222-3333-4444-555555555555"
 	song := pendingSongBy("The Weeknd", "Blinding Lights")
-	catalogLength := 200.0
-	song.CatalogDurationSeconds = &catalogLength
+	song.CatalogDuration = music.KnownTrackLength(200)
 	ledger := memory.NewLedger(song)
 	offered := blindingLightsAt("https://www.youtube.com/watch?v=shortshort1", "https://www.youtube.com/watch?v=probedAAAAA")
-	offered[0].Duration = 30
+	offered[0].Duration = music.KnownTrackLength(30)
 	short, probed := offered[0].URL, offered[1].URL
 	source := &offeringSource{found: offered}
 	remembered := memory.NewRejectionRepo(time.Now)
@@ -247,7 +248,7 @@ func TestExecute_AnUnmeasuredLengthSkipCountsInTheSummaryButOnlyTheProbedRejecti
 		t.Fatalf("remembered = %+v, want only the probed rejection of %q", recorded, probed)
 	}
 	got := recorded[0]
-	basis := domain.RejectionBasis{ExpectedSeconds: catalogLength, ReferenceMBID: mbid}
+	basis := domain.RejectionBasis{ExpectedSeconds: 200, ReferenceMBID: mbid}
 	if got.TrackID != domain.TrackID(song.ID.String()) || got.SourceKey != domain.SourceKey(probed) || got.Reason != string(service.RejectDuration) || got.Basis != basis {
 		t.Errorf("remembered %+v, want track %s, source %q, reason %q and basis %+v",
 			got, song.ID, domain.SourceKey(probed), service.RejectDuration, basis)
