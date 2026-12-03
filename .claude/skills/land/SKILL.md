@@ -52,14 +52,14 @@ Done when: the saved report's `HEAD:` line is a prefix of `git rev-parse HEAD` a
 
 ## 5. Open the PR
 
-Write the summary to a file in the scratch folder: what changed and why, the evidence from step 2, `Closes #<n>` for each issue it finishes, and any `API-Break:` reason. Then build and check the body, and open the PR with a conventional title that has a scope (`refactor(player): ...`):
+Write the summary to a file in the scratch folder: what changed and why, the evidence from step 2, `Closes #<n>` for each issue it finishes, and any `API-Break:` reason. For each `## Done when` bullet in a closed issue add a line `DONE-WHEN: <bullet> → <file>::<test>`; when an issue is `risk` or `complexity:deep` add a `## Coverage` section. Then build and check the body, and open the PR with a conventional title that has a scope (`refactor(player): ...`), the same title for both commands:
 
 ```bash
-bash ${CLAUDE_SKILL_DIR}/scripts/pr-body.sh <summary file> <report file> <body file>
+bash ${CLAUDE_SKILL_DIR}/scripts/pr-body.sh <summary file> <report file> <body file> "<type(scope): what>"
 forge pr create --base main --title "<type(scope): what>" --body-file <body file>
 ```
 
-`pr-body.sh` fails unless the report covers the pushed `HEAD`, ends `VERDICT: approve` and holds no code fence (CI reads the report as plain lines). `forge pr create` turns on auto-merge with a merge commit, which keeps `API-Break:` trailers.
+`pr-body.sh` fails unless the report covers the pushed `HEAD`, ends `VERDICT: approve` and holds no code fence (CI reads the report as plain lines). It then runs CI's `scripts/ci/pr-shape.sh --draft` on the title, the body and the branch diff, so a missing `DONE-WHEN:` line, a missing `## Coverage` or a bad title fails here, writes no body file and costs no CI run. `forge pr create` turns on auto-merge with a merge commit, which keeps `API-Break:` trailers.
 
 Done when: `bash scripts/ci/pr-reviewed-head.sh <n>` passes.
 
@@ -67,7 +67,7 @@ Done when: `bash scripts/ci/pr-reviewed-head.sh <n>` passes.
 
 Run `forge pr checks <n> --watch --fail-fast` in the background and wait for its notification.
 
-- **Red:** read the failing job's log, fix, commit, then steps 3 and 4, rebuild the body with `pr-body.sh` and update it with `forge pr edit <n> --body-file <body file>`, which reruns the review gate. The push itself starts a run whose review gate fails on the old body; the edit cancels it, so that red run is expected.
+- **Red:** read the failing job's log, fix, commit, then steps 3 and 4, rebuild the body with `pr-body.sh` (same title) and update it with `forge pr edit <n> --body-file <body file>`, which reruns the review gate. The push itself starts a run whose review gate fails on the old body; the edit cancels it, so that red run is expected.
 - **Green:** auto-merge merges it. When `forge pr view <n> --json state` still says `OPEN` after green, run `forge pr merge <n> --merge`.
 
 Done when: `forge pr view <n> --json state -q .state` prints `MERGED`.

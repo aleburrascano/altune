@@ -1,13 +1,27 @@
 #!/usr/bin/env bash
 set -uo pipefail
-pr=$1
+usage="usage: pr-shape.sh <pr number> | pr-shape.sh --draft <title> <body file> <base ref>"
 forge=${FORGE:-$(command -v forge || echo /home/ubuntu/.local/bin/forge)}
-view=$("$forge" pr view "$pr" --json author,title,body,additions,deletions,files) || { echo "::warning::pr-shape could not read PR #$pr"; exit 0; }
-title=$(jq -r '.title // ""' <<<"$view")
-body=$(jq -r '.body // ""' <<<"$view")
-files=$(jq -r '.files[].path' <<<"$view")
-author=$(jq -r '.author.login // ""' <<<"$view")
-size=$(jq '(.additions // 0) + (.deletions // 0)' <<<"$view")
+if [ "${1:-}" = --draft ]; then
+  [ $# = 4 ] || { echo "$usage" >&2; exit 2; }
+  title=$2
+  [ -r "$3" ] || { echo "pr-shape: cannot read body file $3" >&2; exit 2; }
+  body=$(<"$3")
+  files=$(git diff --name-only "$4...HEAD") || { echo "pr-shape: git diff against $4 failed" >&2; exit 2; }
+  size=$(git diff --numstat "$4...HEAD" | awk '{s += $1 + $2} END {print s + 0}')
+  author=""
+  label="the draft"
+else
+  [ $# = 1 ] || { echo "$usage" >&2; exit 2; }
+  pr=$1
+  view=$("$forge" pr view "$pr" --json author,title,body,additions,deletions,files) || { echo "::warning::pr-shape could not read PR #$pr"; exit 0; }
+  title=$(jq -r '.title // ""' <<<"$view")
+  body=$(jq -r '.body // ""' <<<"$view")
+  files=$(jq -r '.files[].path' <<<"$view")
+  author=$(jq -r '.author.login // ""' <<<"$view")
+  size=$(jq '(.additions // 0) + (.deletions // 0)' <<<"$view")
+  label="PR #$pr"
+fi
 found=0
 errors=0
 warn() { echo "::warning::$1"; found=$((found + 1)); }
@@ -37,5 +51,5 @@ else
     require "Issue #$issue has Done-when bullets, so the PR body needs 'DONE-WHEN: <bullet> → <file>::<test>' lines."
   fi
 fi
-echo "pr-shape: $found note(s) on PR #$pr"
+echo "pr-shape: $found note(s) on $label"
 [ "$errors" -eq 0 ]
