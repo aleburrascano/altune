@@ -568,9 +568,6 @@ func trackRepoMethods(f repoFixture) []repoCall {
 		{"PostgresTrackRepository.Requeue", func(ctx context.Context, p *pgxpool.Pool) error {
 			return repo(p).Requeue(ctx, tr.ID())
 		}},
-		{"PostgresTrackRepository.SetTrackNumber", func(ctx context.Context, p *pgxpool.Pool) error {
-			return errOf(repo(p).SetTrackNumber(ctx, tr.ID(), u, 3))
-		}},
 		{"PostgresTrackRepository.Update", func(ctx context.Context, p *pgxpool.Pool) error {
 			return repo(p).Update(ctx, tr, tr.Version())
 		}},

@@ -34,7 +34,6 @@ var (
 	_ ports.TrackBatchGetter         = (*TrackRepo)(nil)
 	_ ports.TrackLister              = (*TrackRepo)(nil)
 	_ ports.TrackUpdater             = (*TrackRepo)(nil)
-	_ ports.TrackNumberSetter        = (*TrackRepo)(nil)
 	_ ports.TrackDeleter             = (*TrackRepo)(nil)
 	_ ports.TrackAudioDeleter        = (*TrackRepo)(nil)
 	_ ports.TrackReadWriter          = (*TrackRepo)(nil)
@@ -101,7 +100,8 @@ func (r *TrackRepo) GetByID(_ context.Context, id domain.TrackId, userId sharedi
 	}
 	for _, t := range r.Tracks {
 		if t.ID() == id && t.UserId() == userId {
-			return t, nil
+			loaded := *t
+			return &loaded, nil
 		}
 	}
 	return nil, domain.ErrTrackNotFound
@@ -226,15 +226,6 @@ func (r *TrackRepo) Requeue(_ context.Context, id domain.TrackId) error {
 
 func (r *TrackRepo) UpdateFenced(ctx context.Context, track *domain.Track, expectedVersion, _ int) error {
 	return r.Update(ctx, track, expectedVersion)
-}
-
-func (r *TrackRepo) SetTrackNumber(_ context.Context, id domain.TrackId, userId sharedids.UserId, n int) (bool, error) {
-	t, ok := r.Tracks[id.String()]
-	if !ok || t.UserId() != userId || t.TrackNumber() != nil {
-		return false, nil
-	}
-	rewrite(t, func(s *domain.TrackSnapshot) { s.TrackNumber = &n })
-	return true, nil
 }
 
 func (r *TrackRepo) Delete(_ context.Context, id domain.TrackId, userId sharedids.UserId) (bool, *string, error) {

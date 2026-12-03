@@ -539,9 +539,14 @@ func testTrimConcurrentReAdd(
 	}
 }
 
-func newVocabularyStore(t testing.TB, client *goredis.Client, normalize cache.NormalizeFunc, metaphone cache.MetaphoneFunc, opts ...cache.VocabStoreOption) *cache.RedisVocabularyStore {
+func newVocabularyStore(t testing.TB, client *goredis.Client, normalize cache.NormalizeFunc, metaphone cache.MetaphoneFunc) *cache.RedisVocabularyStore {
 	t.Helper()
-	store, err := cache.NewVocabularyStore(client, normalize, metaphone, opts...)
+	return newSignalledVocabularyStore(t, client, testSignal(), normalize, metaphone)
+}
+
+func newSignalledVocabularyStore(t testing.TB, client *goredis.Client, signal *cache.Signal, normalize cache.NormalizeFunc, metaphone cache.MetaphoneFunc) *cache.RedisVocabularyStore {
+	t.Helper()
+	store, err := cache.NewVocabularyStore(client, signal, normalize, metaphone)
 	if err != nil {
 		t.Fatalf("cache.NewVocabularyStore: %v", err)
 	}
@@ -559,12 +564,20 @@ func TestNewVocabularyStore_RefusesAMissingNormalizerOrMetaphone(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			store, err := cache.NewVocabularyStore(nil, tt.normalize, tt.metaphone)
+			store, err := cache.NewVocabularyStore(nil, testSignal(), tt.normalize, tt.metaphone)
 
 			if store != nil || !errors.Is(err, domain.ErrVocabularyStoreCollaboratorRequired) {
 				t.Fatalf("got (%v, %v), want a refusal wrapping ErrVocabularyCollaboratorRequired", store, err)
 			}
 		})
+	}
+}
+
+func TestNewVocabularyStore_RefusesAMissingSignal(t *testing.T) {
+	store, err := cache.NewVocabularyStore(nil, nil, strings.ToLower, cache.NoMetaphone)
+
+	if store != nil || !errors.Is(err, cache.ErrSignalRequired) {
+		t.Fatalf("got (%v, %v), want a refusal wrapping ErrSignalRequired", store, err)
 	}
 }
 

@@ -74,6 +74,7 @@ func TrackRepositoryContract(t *testing.T, newRepo func(t *testing.T) TrackRepos
 	t.Run("list pages with limit and offset and reports the total", suite.listPagesWithLimitOffsetAndTotal)
 	t.Run("count stops at the bound and ignores other users", suite.countStopsAtBoundAndIgnoresOtherUsers)
 	t.Run("update with the current version succeeds and bumps it", suite.updateWithCurrentVersionBumpsIt)
+	t.Run("update persists a filled track number", suite.updatePersistsAFilledTrackNumber)
 	t.Run("update with a stale version is a conflict", suite.updateWithStaleVersionIsConflict)
 	t.Run("update of a deleted row is not a conflict", suite.updateOfDeletedRowIsNotConflict)
 	t.Run("delete returns the audio ref and removes the track", suite.deleteReturnsAudioRefAndRemovesTrack)
@@ -277,6 +278,30 @@ func (s *trackRepositorySuite) updateWithCurrentVersionBumpsIt(t *testing.T) {
 	}
 	if got.DownloadStatus() != domain.AcquisitionReady || got.AudioRef() == nil || *got.AudioRef() != ref {
 		t.Errorf("update not persisted: status %v ref %v", got.DownloadStatus(), got.AudioRef())
+	}
+}
+
+func (s *trackRepositorySuite) updatePersistsAFilledTrackNumber(t *testing.T) {
+	repo := s.newRepo(t)
+	userId := randomIDs.NewUserId()
+	track := contractTrack(t, userId)
+	contractAdd(t, repo, track)
+
+	loaded := contractLoad(t, repo, track.ID(), userId)
+	number, err := domain.NewTrackNumber(7)
+	if err != nil {
+		t.Fatalf("NewTrackNumber: %v", err)
+	}
+	if !loaded.FillTrackNumber(number) {
+		t.Fatal("FillTrackNumber = false, want true")
+	}
+	if err := repo.Update(t.Context(), loaded, loaded.Version()); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+
+	got := contractLoad(t, repo, track.ID(), userId)
+	if got.TrackNumber() == nil || *got.TrackNumber() != 7 {
+		t.Errorf("TrackNumber = %v, want 7", got.TrackNumber())
 	}
 }
 

@@ -16,8 +16,12 @@ type RedisUnreleasedCache struct {
 	redisJSON
 }
 
-func NewRedisUnreleasedCache(client *goredis.Client, opts ...Option) *RedisUnreleasedCache {
-	return &RedisUnreleasedCache{newRedisJSON(client, opts)}
+func NewRedisUnreleasedCache(client *goredis.Client, signal *Signal) (*RedisUnreleasedCache, error) {
+	base, err := newRedisJSON(client, signal)
+	if err != nil {
+		return nil, err
+	}
+	return &RedisUnreleasedCache{base}, nil
 }
 
 func (c *RedisUnreleasedCache) Get(ctx context.Context, provider domain.ProviderName, externalID, nameKey string) ([]domain.UnreleasedSong, bool) {

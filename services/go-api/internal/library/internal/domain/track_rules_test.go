@@ -2,11 +2,13 @@ package domain_test
 
 import (
 	"altune/go-api/internal/library/internal/domain"
+	"altune/go-api/internal/library/librarytest"
 	"strings"
 	"testing"
+	"time"
 )
 
-func TestValidateTrackNumber(t *testing.T) {
+func TestNewTrackNumber(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		n       int
@@ -15,9 +17,50 @@ func TestValidateTrackNumber(t *testing.T) {
 		{n: 1}, {n: domain.MaxTrackNumber}, {n: 0, invalid: true}, {n: -1, invalid: true}, {n: domain.MaxTrackNumber + 1, invalid: true},
 	}
 	for _, tt := range tests {
-		if got := domain.ValidateTrackNumber(tt.n) != nil; got != tt.invalid {
-			t.Errorf("ValidateTrackNumber(%d) refused = %v, want %v", tt.n, got, tt.invalid)
+		got, err := domain.NewTrackNumber(tt.n)
+		if (err != nil) != tt.invalid {
+			t.Errorf("NewTrackNumber(%d) refused = %v, want %v", tt.n, err != nil, tt.invalid)
 		}
+		if err == nil && got.Int() != tt.n {
+			t.Errorf("NewTrackNumber(%d).Int() = %d", tt.n, got.Int())
+		}
+	}
+}
+
+func TestNewYear(t *testing.T) {
+	t.Parallel()
+	frozen := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
+	tests := []struct {
+		year    int
+		invalid bool
+	}{
+		{year: 1860}, {year: 1984}, {year: 2027}, {year: 1859, invalid: true}, {year: 2028, invalid: true}, {year: -5, invalid: true},
+	}
+	for _, tt := range tests {
+		got, err := domain.NewYear(tt.year, frozen)
+		if (err != nil) != tt.invalid {
+			t.Errorf("NewYear(%d) refused = %v, want %v", tt.year, err != nil, tt.invalid)
+		}
+		if err == nil && got.Int() != tt.year {
+			t.Errorf("NewYear(%d).Int() = %d", tt.year, got.Int())
+		}
+	}
+}
+
+func TestTrack_FillTrackNumberOnlyFillsAnEmptyPosition(t *testing.T) {
+	t.Parallel()
+	track := librarytest.RestoreTrack(librarytest.TrackSnapshot{})
+	first, _ := domain.NewTrackNumber(3)
+	second, _ := domain.NewTrackNumber(9)
+
+	if !track.FillTrackNumber(first) {
+		t.Fatal("FillTrackNumber on an empty position = false, want true")
+	}
+	if track.FillTrackNumber(second) {
+		t.Fatal("FillTrackNumber on a filled position = true, want false")
+	}
+	if got := track.TrackNumber(); got == nil || *got != 3 {
+		t.Fatalf("TrackNumber = %v, want 3", got)
 	}
 }
 

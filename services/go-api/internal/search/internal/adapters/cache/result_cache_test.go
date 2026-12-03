@@ -18,7 +18,7 @@ const humbleTrackHash = "96ac93c0efdcfc299ecd35fc50468cbc"
 func TestRedisResultCaches_StoreUnderTheirCurrentKeyAndTTL(t *testing.T) {
 	tests := []struct {
 		name string
-		make func(*goredis.Client, ...cache.Option) *cache.RedisResultCache
+		make func(*goredis.Client, *cache.Signal) (*cache.RedisResultCache, error)
 		key  string
 		ttl  time.Duration
 	}{
@@ -28,7 +28,7 @@ func TestRedisResultCaches_StoreUnderTheirCurrentKeyAndTTL(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server, client := newRedis(t)
-			tt.make(client).Set(context.Background(), "humble|track", []domain.SearchResult{memory.NewResult(0, "Humble")})
+			built(tt.make(client, testSignal())).Set(context.Background(), "humble|track", []domain.SearchResult{memory.NewResult(0, "Humble")})
 
 			assertStored(t, server, tt.key, tt.ttl)
 			if n := len(storedKeys(server)); n != 1 {
@@ -40,7 +40,7 @@ func TestRedisResultCaches_StoreUnderTheirCurrentKeyAndTTL(t *testing.T) {
 
 func TestRedisResultCache_RoundTripAndFreshCopies(t *testing.T) {
 	_, client := newRedis(t)
-	c := cache.NewRedisResultCache(client)
+	c := built(cache.NewRedisResultCache(client, testSignal()))
 	ctx := context.Background()
 	key := "qa-results|key"
 
@@ -102,7 +102,7 @@ func TestRedisResultCache_RoundTripAndFreshCopies(t *testing.T) {
 
 func TestRedisResultCache_TypedFieldsRoundTrip(t *testing.T) {
 	_, client := newRedis(t)
-	c := cache.NewRedisResultCache(client)
+	c := built(cache.NewRedisResultCache(client, testSignal()))
 	ctx := context.Background()
 	in := []domain.SearchResult{memory.NewResult(
 		domain.ResultKindAlbum,
@@ -124,7 +124,7 @@ func TestRedisResultCache_TypedFieldsRoundTrip(t *testing.T) {
 
 func TestRedisResultCache_RecordTypeIsStoredAsItsBareString(t *testing.T) {
 	server, client := newRedis(t)
-	cache.NewRedisResultCache(client).Set(context.Background(), "humble|track",
+	built(cache.NewRedisResultCache(client, testSignal())).Set(context.Background(), "humble|track",
 		[]domain.SearchResult{memory.NewResult(domain.ResultKindAlbum, "Blue", memory.WithRecordType("ep"))})
 
 	raw, err := server.Get("discovery:results:v3:" + humbleTrackHash)
@@ -152,17 +152,17 @@ func TestRedisResultCaches_CollapsedArtistsRoundTrip(t *testing.T) {
 		path func(*goredis.Client) (set func([]domain.SearchResult), get func() ([]domain.SearchResult, bool))
 	}{
 		{"search results", func(c *goredis.Client) (func([]domain.SearchResult), func() ([]domain.SearchResult, bool)) {
-			rc := cache.NewRedisResultCache(c)
+			rc := built(cache.NewRedisResultCache(c, testSignal()))
 			return func(r []domain.SearchResult) { rc.Set(ctx, "band|artist", r) },
 				func() ([]domain.SearchResult, bool) { return rc.Get(ctx, "band|artist") }
 		}},
 		{"held slates", func(c *goredis.Client) (func([]domain.SearchResult), func() ([]domain.SearchResult, bool)) {
-			rc := cache.NewRedisHeldSlateCache(c)
+			rc := built(cache.NewRedisHeldSlateCache(c, testSignal()))
 			return func(r []domain.SearchResult) { rc.Set(ctx, "band|artist", r) },
 				func() ([]domain.SearchResult, bool) { return rc.Get(ctx, "band|artist") }
 		}},
 		{"provider results", func(c *goredis.Client) (func([]domain.SearchResult), func() ([]domain.SearchResult, bool)) {
-			rc := cache.NewRedisProviderResultCache(c, time.Minute)
+			rc := built(cache.NewRedisProviderResultCache(c, testSignal(), time.Minute))
 			return func(r []domain.SearchResult) { rc.Set(ctx, domain.ProviderSpotify, "band|artist", r) },
 				func() ([]domain.SearchResult, bool) { return rc.Get(ctx, domain.ProviderSpotify, "band|artist") }
 		}},
@@ -194,14 +194,14 @@ func TestRedisResultCache_ALegacyV1EntryIsNotRead(t *testing.T) {
 		t.Fatalf("seed legacy entry: %v", err)
 	}
 
-	if got, hit := cache.NewRedisResultCache(client).Get(context.Background(), "humble|track"); hit {
+	if got, hit := built(cache.NewRedisResultCache(client, testSignal())).Get(context.Background(), "humble|track"); hit {
 		t.Errorf("Get served the v1 entry, whose results lack RecordType and ResolutionTier: %+v", got)
 	}
 }
 
 func TestRedisResultCache_KeyIsolationAndMiss(t *testing.T) {
 	_, client := newRedis(t)
-	c := cache.NewRedisResultCache(client)
+	c := built(cache.NewRedisResultCache(client, testSignal()))
 	ctx := context.Background()
 
 	c.Set(ctx, "qa-results-a", []domain.SearchResult{memory.NewResult(0, "A")})
@@ -209,7 +209,7 @@ func TestRedisResultCache_KeyIsolationAndMiss(t *testing.T) {
 	if _, hit := c.Get(ctx, "qa-results-b"); hit {
 		t.Error("a different composite key must miss, got hit")
 	}
-	if _, hit := cache.NewRedisHeldSlateCache(client).Get(ctx, "qa-results-a"); hit {
+	if _, hit := built(cache.NewRedisHeldSlateCache(client, testSignal())).Get(ctx, "qa-results-a"); hit {
 		t.Error("the held slate cache read a search result entry")
 	}
 }
@@ -219,13 +219,13 @@ func TestRedisResultCache_CorruptValueIsMiss(t *testing.T) {
 	if err := server.Set("discovery:results:v3:"+humbleTrackHash, "{not json["); err != nil {
 		t.Fatalf("seed corrupt value: %v", err)
 	}
-	if got, hit := cache.NewRedisResultCache(client).Get(context.Background(), "humble|track"); hit || got != nil {
+	if got, hit := built(cache.NewRedisResultCache(client, testSignal())).Get(context.Background(), "humble|track"); hit || got != nil {
 		t.Errorf("corrupt value Get = (%v,%v), want clean miss", got, hit)
 	}
 }
 
 func TestRedisResultCache_NilClient_NoOps(t *testing.T) {
-	c := cache.NewRedisResultCache(nil)
+	c := built(cache.NewRedisResultCache(nil, testSignal()))
 	ctx := context.Background()
 
 	if got, hit := c.Get(ctx, "key"); hit || got != nil {
@@ -239,7 +239,7 @@ func TestRedisResultCache_NilClient_NoOps(t *testing.T) {
 
 func TestRedisProviderResultCache_PerProviderAnswersShareOneTTL(t *testing.T) {
 	server, client := newRedis(t)
-	c := cache.NewRedisProviderResultCache(client, 10*time.Minute)
+	c := built(cache.NewRedisProviderResultCache(client, testSignal(), 10*time.Minute))
 	ctx := context.Background()
 
 	c.Set(ctx, domain.ProviderDeezer, "humble", []domain.SearchResult{memory.NewResult(domain.ResultKindTrack, "Humble")})
@@ -266,7 +266,7 @@ func TestRedisProviderResultCache_PerProviderAnswersShareOneTTL(t *testing.T) {
 }
 
 func TestRedisProviderResultCache_NilClient_NoOps(t *testing.T) {
-	c := cache.NewRedisProviderResultCache(nil, time.Minute)
+	c := built(cache.NewRedisProviderResultCache(nil, testSignal(), time.Minute))
 	ctx := context.Background()
 
 	c.Set(ctx, domain.ProviderDeezer, "humble", []domain.SearchResult{memory.NewResult(0, "Humble")})
@@ -276,7 +276,7 @@ func TestRedisProviderResultCache_NilClient_NoOps(t *testing.T) {
 }
 
 func TestRedisProviderResultCache_UnreachableRedisIsAMiss(t *testing.T) {
-	c := cache.NewRedisProviderResultCache(unreachableRedisClient(t), time.Minute)
+	c := built(cache.NewRedisProviderResultCache(unreachableRedisClient(t), testSignal(), time.Minute))
 	ctx := context.Background()
 
 	c.Set(ctx, domain.ProviderDeezer, "humble", []domain.SearchResult{memory.NewResult(0, "Humble")})

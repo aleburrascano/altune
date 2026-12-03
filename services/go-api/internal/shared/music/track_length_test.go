@@ -90,6 +90,28 @@ func TestTrackLength_SameRecordingAllowsFiveSecondsOrThreePercentOfTheExpectedLe
 	}
 }
 
+func TestTrackLength_SameVersionJudgesTheGapByTheLongerLengthWhicheverSideItIsOn(t *testing.T) {
+	tests := []struct {
+		name string
+		a, b float64
+		want bool
+	}{
+		{"identical", 204, 204, true},
+		{"three percent of the longer covers the gap", 420, 407.5, true},
+		{"same gap with the arguments swapped", 407.5, 420, true},
+		{"just past five seconds on a short track", 100, 105.1, false},
+		{"just past three percent of the longer", 400, 387.9, false},
+		{"an unknown length is never the same version", 0, 200, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := lengthOf(t, tt.a).SameVersion(lengthOf(t, tt.b)); got != tt.want {
+				t.Errorf("%v s SameVersion(%v s) = %v, want %v", tt.a, tt.b, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestTrackLength_AnUnknownLengthIsNeverTheSameRecording(t *testing.T) {
 	tests := []struct {
 		name     string

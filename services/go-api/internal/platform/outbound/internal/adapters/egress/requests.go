@@ -23,6 +23,10 @@ func (e StatusError) Error() string { return fmt.Sprintf("http status %d", e.Sta
 
 func (e StatusError) UpstreamStatus() int { return e.Status }
 
+func (e StatusError) RateLimited() bool { return e.Status == http.StatusTooManyRequests }
+
+func (e StatusError) ServerFailure() bool { return e.Status >= http.StatusInternalServerError }
+
 type PersistentAuthError struct{ Cause error }
 
 func (e PersistentAuthError) Error() string { return e.Cause.Error() }

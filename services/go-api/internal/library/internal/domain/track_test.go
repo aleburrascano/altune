@@ -1331,7 +1331,7 @@ func TestTrack_RelabelAsRecordingAcceptsTheBoundaryYears(t *testing.T) {
 	}
 }
 
-func TestTrack_NewTrackAndRelabelJudgeTheYearByOneRule(t *testing.T) {
+func TestTrack_NewYearAndRelabelJudgeTheYearByOneRule(t *testing.T) {
 	t.Parallel()
 	frozen := func() time.Time { return time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC) }
 	cases := []struct {
@@ -1341,11 +1341,10 @@ func TestTrack_NewTrackAndRelabelJudgeTheYearByOneRule(t *testing.T) {
 		{-5, false}, {1859, false}, {1860, true}, {1984, true}, {2027, true}, {2028, false},
 	}
 	for _, tc := range cases {
-		input := domain.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Title", Artist: "Artist", Year: &tc.year}
-		_, newErr := domain.NewTrack(input, frozen, ids.Real)
+		_, newErr := domain.NewYear(tc.year, frozen())
 		relabelErr := studioLabelledTrack(t).RelabelAsRecording(reRecordingMBID, "Title", "Album", tc.year, "", 0, frozen)
 
-		for name, err := range map[string]error{"NewTrack": newErr, "RelabelAsRecording": relabelErr} {
+		for name, err := range map[string]error{"NewYear": newErr, "RelabelAsRecording": relabelErr} {
 			if tc.plausible && err != nil {
 				t.Errorf("%s year %d: %v, want it accepted", name, tc.year, err)
 			}
@@ -1359,13 +1358,14 @@ func TestTrack_NewTrackAndRelabelJudgeTheYearByOneRule(t *testing.T) {
 func TestTrack_NewTrackStoresTheOptionalMetadataItWasGiven(t *testing.T) {
 	t.Parallel()
 	artwork, genre, isrc, key := "https://img.example/a.jpg", "Pop", "USAM18490008", "idem-1"
-	year, number := 1984, 4
+	yearValue, numberValue := domain.Year(1984), domain.TrackNumber(4)
+	year, number := yearValue.Int(), numberValue.Int()
 	featured := []domain.FeaturedArtist{{Name: "Guest", Role: domain.RoleFeatured}}
 	frozen := func() time.Time { return time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC) }
 
 	track, err := domain.NewTrack(domain.NewTrackInput{
 		UserId: ids.NewUserId(uuid.New()), Title: "Title", Artist: "Artist", Album: "Album",
-		ArtworkURL: &artwork, Year: &year, Genre: &genre, TrackNumber: &number, ISRC: &isrc,
+		ArtworkURL: &artwork, Year: &yearValue, Genre: &genre, TrackNumber: &numberValue, ISRC: &isrc,
 		FeaturedArtists: featured, IdempotencyKey: &key,
 	}, frozen, ids.Real)
 	if err != nil {

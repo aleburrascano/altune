@@ -66,7 +66,7 @@ var (
 	RetryableStatuses                  = domain.RetryableStatuses
 	UpgradableStatuses                 = domain.UpgradableStatuses
 	Transition                         = domain.Transition
-	PlausibleYear                      = domain.PlausibleYear
+	NewYear                            = domain.NewYear
 	NoopAcquisitionScheduler           = ports.NoopAcquisitionScheduler
 	NewFeaturedArtistResolver          = service.NewFeaturedArtistResolver
 	NewReconcileOrphanedAudioService   = service.NewReconcileOrphanedAudioService

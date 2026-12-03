@@ -254,12 +254,12 @@ const updateAcquisitionColumns = `duration_seconds=$3, acquisition_status=$4, au
 			failure_reason=$6, acquisition_provenance=$7, audio_source_url=$8,
 			audio_version=$9, acquisition_started_at=$10,
 			acquisition_confidence=$11, acquisition_evidence=$12,
-			isrc=$13, audio_length_mismatch=$14,
+			isrc=$13, audio_length_mismatch=$14, track_number=$16,
 			version = version + 1`
 
 const updateRelabelColumns = `,
-			title=$16, album=$17, year=$18, dedup_key=$19,
-			catalog_mbid=$20, catalog_duration_seconds=$21`
+			title=$17, album=$18, year=$19, dedup_key=$20,
+			catalog_mbid=$21, catalog_duration_seconds=$22`
 
 func updateStatement(track *domain.Track, expectedVersion int) (string, []any) {
 	set := updateAcquisitionColumns
@@ -271,7 +271,7 @@ func updateStatement(track *domain.Track, expectedVersion int) (string, []any) {
 		s.AudioVersion, s.AcquisitionStartedAt,
 		s.ConfidenceScore, s.EvidenceJSON,
 		s.ISRC, s.AudioLengthMismatch,
-		expectedVersion,
+		expectedVersion, s.TrackNumber,
 	}
 	if track.Relabelled() {
 		set += updateRelabelColumns
@@ -381,7 +381,7 @@ SET acquisition_evidence = (COALESCE(acquisition_evidence, '{}'::jsonb) - CASE W
 		'grade', CASE WHEN NULLIF($5::text, '') IS NOT NULL AND COALESCE(acquisition_evidence->>'grade', 'D') <> 'best_available' AND ($8::boolean OR %s > %s) THEN $5::text END,
 		'user_upload_mismatch', CASE WHEN $7::boolean THEN true END)),
 	version = version + 1
-WHERE id = $1 AND audio_ref = $2 AND acquisition_status = 'ready'`,
+WHERE id = $1 AND audio_ref = $2 AND acquisition_status = $9`,
 	fmt.Sprintf(gradeRankSQL, "NULLIF($5::text, '')"),
 	fmt.Sprintf(gradeRankSQL, "COALESCE(acquisition_evidence->>'grade', 'D')"))
 
@@ -390,7 +390,7 @@ func (r *PostgresTrackRepository) RecordInPlaceVerdict(ctx context.Context, id d
 	defer cancel()
 
 	tag, err := r.pool.Exec(ctx, recordInPlaceVerdictSQL, id.UUID(), audioRef,
-		v.Verdict, v.Score, v.Grade, v.DropScore, v.UserUploadMismatch, v.MayLower)
+		v.Verdict, v.Score, v.Grade, v.DropScore, v.UserUploadMismatch, v.MayLower, domain.AcquisitionReady.String())
 	if err != nil {
 		return false, classifyDBError(fmt.Errorf("record in-place verdict %s: %w", id.String(), err))
 	}
@@ -403,31 +403,16 @@ func (r *PostgresTrackRepository) Requeue(ctx context.Context, id domain.TrackId
 
 	if _, err := r.pool.Exec(ctx,
 		`UPDATE tracks SET
-			acquisition_status = CASE WHEN acquisition_status = 'failed' THEN 'pending' ELSE acquisition_status END,
-			acquisition_started_at = CASE WHEN acquisition_status = 'failed' THEN now() ELSE acquisition_started_at END,
+			acquisition_status = CASE WHEN acquisition_status = $2 THEN $3 ELSE acquisition_status END,
+			acquisition_started_at = CASE WHEN acquisition_status = $2 THEN now() ELSE acquisition_started_at END,
 			failure_reason = '',
 			version = version + 1
-		 WHERE id = $1 AND (acquisition_status = 'failed' OR COALESCE(failure_reason, '') <> '')`,
-		id.UUID(),
+		 WHERE id = $1 AND (acquisition_status = $2 OR COALESCE(failure_reason, '') <> '')`,
+		id.UUID(), domain.AcquisitionFailed.String(), domain.AcquisitionPending.String(),
 	); err != nil {
 		return classifyDBError(fmt.Errorf("requeue track %s: %w", id.String(), err))
 	}
 	return nil
-}
-
-func (r *PostgresTrackRepository) SetTrackNumber(ctx context.Context, id domain.TrackId, userId sharedids.UserId, trackNumber int) (bool, error) {
-	ctx, cancel := withDBTimeout(ctx, r.metrics)
-	defer cancel()
-
-	tag, err := r.pool.Exec(ctx,
-		`UPDATE tracks SET track_number=$3
-		 WHERE id=$1 AND user_id=$2 AND track_number IS NULL`,
-		id.UUID(), userId.UUID(), trackNumber,
-	)
-	if err != nil {
-		return false, classifyDBError(fmt.Errorf("set track number for %s: %w", id.String(), err))
-	}
-	return tag.RowsAffected() > 0, nil
 }
 
 func (r *PostgresTrackRepository) Delete(ctx context.Context, id domain.TrackId, userId sharedids.UserId) (deleted bool, audioRef *string, err error) {
@@ -557,7 +542,7 @@ func (r *PostgresTrackRepository) listOwnedTrackRefsPage(
 
 const readyAudioTracksPageSQL = `SELECT id, user_id, title, artist, audio_ref
 	FROM tracks
-	WHERE acquisition_status = 'ready' AND audio_ref IS NOT NULL AND id > $1
+	WHERE acquisition_status = $3 AND audio_ref IS NOT NULL AND id > $1
 	ORDER BY id
 	LIMIT $2`
 
@@ -592,7 +577,7 @@ func (r *PostgresTrackRepository) listReadyAudioTracksPage(
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
-	rows, err := r.pool.Query(ctx, readyAudioTracksPageSQL, after, readyAudioTracksPageSize)
+	rows, err := r.pool.Query(ctx, readyAudioTracksPageSQL, after, readyAudioTracksPageSize, domain.AcquisitionReady.String())
 	if err != nil {
 		return nil, classifyDBError(fmt.Errorf("list ready audio tracks: %w", err))
 	}

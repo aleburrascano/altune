@@ -84,8 +84,9 @@ func IsPartialResult(err error) bool {
 	return errors.As(err, &partial)
 }
 
-type upstreamStatusCoder interface {
-	UpstreamStatus() int
+type upstreamRefusal interface {
+	RateLimited() bool
+	ServerFailure() bool
 }
 
 type transportError interface {
@@ -101,11 +102,6 @@ type badPayload interface {
 	BadPayload() bool
 }
 
-const (
-	statusTooManyRequests = 429
-	statusServerErrorMin  = 500
-)
-
 func isProviderHealthFailure(err error) bool {
 	if errors.Is(err, context.Canceled) || errors.Is(err, domain.ErrProviderRateLimitQueueTimeout) {
 		return false
@@ -118,10 +114,9 @@ func isProviderHealthFailure(err error) bool {
 	if errors.As(err, &payload) && payload.BadPayload() {
 		return true
 	}
-	var status upstreamStatusCoder
-	if errors.As(err, &status) {
-		code := status.UpstreamStatus()
-		return code >= statusServerErrorMin || code == statusTooManyRequests
+	var refusal upstreamRefusal
+	if errors.As(err, &refusal) {
+		return refusal.ServerFailure() || refusal.RateLimited()
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return true

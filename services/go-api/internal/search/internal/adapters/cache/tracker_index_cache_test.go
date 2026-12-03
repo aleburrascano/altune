@@ -9,7 +9,7 @@ import (
 )
 
 func TestRedisTrackerIndexCache_DisabledClientNeverHits(t *testing.T) {
-	c := cache.NewRedisTrackerIndexCache(nil)
+	c := built(cache.NewRedisTrackerIndexCache(nil, testSignal()))
 	ctx := context.Background()
 	if err := c.Set(ctx, map[string]string{"a": "b"}, time.Hour); err != nil {
 		t.Fatalf("Set: %v", err)
@@ -21,7 +21,7 @@ func TestRedisTrackerIndexCache_DisabledClientNeverHits(t *testing.T) {
 
 func TestRedisTrackerIndexCache_RoundTripsWithTheGivenTTL(t *testing.T) {
 	server, client := newRedis(t)
-	c := cache.NewRedisTrackerIndexCache(client)
+	c := built(cache.NewRedisTrackerIndexCache(client, testSignal()))
 	ctx := context.Background()
 	want := map[string]string{"ken carson": "1OARID98"}
 
@@ -37,7 +37,7 @@ func TestRedisTrackerIndexCache_RoundTripsWithTheGivenTTL(t *testing.T) {
 
 func TestRedisTrackerIndexCache_AnEmptyCacheIsAMiss(t *testing.T) {
 	_, client := newRedis(t)
-	if got, ok := cache.NewRedisTrackerIndexCache(client).Get(context.Background()); ok {
+	if got, ok := built(cache.NewRedisTrackerIndexCache(client, testSignal())).Get(context.Background()); ok {
 		t.Errorf("Get = (%v, true) on an empty Redis, want a miss", got)
 	}
 }

@@ -16,8 +16,12 @@ type RedisTrackerIndexCache struct {
 	redisJSON
 }
 
-func NewRedisTrackerIndexCache(client *goredis.Client, opts ...Option) *RedisTrackerIndexCache {
-	return &RedisTrackerIndexCache{newRedisJSON(client, opts)}
+func NewRedisTrackerIndexCache(client *goredis.Client, signal *Signal) (*RedisTrackerIndexCache, error) {
+	base, err := newRedisJSON(client, signal)
+	if err != nil {
+		return nil, err
+	}
+	return &RedisTrackerIndexCache{base}, nil
 }
 
 func (c *RedisTrackerIndexCache) Get(ctx context.Context) (map[string]string, bool) {

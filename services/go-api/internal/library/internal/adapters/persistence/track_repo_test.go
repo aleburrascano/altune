@@ -1375,7 +1375,7 @@ const libraryPageSize = 2000
 
 const ownedRefsPageSQL = "FROM tracks WHERE user_id = $1 AND id > $2"
 
-const readyAudioPageSQL = "WHERE acquisition_status = 'ready' AND audio_ref IS NOT NULL AND id > $1"
+const readyAudioPageSQL = "WHERE acquisition_status = $3 AND audio_ref IS NOT NULL AND id > $1"
 
 func TestPostgresTrackRepo_TrackListsStopAtTheirCeilingInLibraryPages(t *testing.T) {
 	ctx := context.Background()

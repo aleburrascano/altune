@@ -21,8 +21,12 @@ type RedisEnrichmentCache struct {
 	redisJSON
 }
 
-func NewRedisEnrichmentCache(client *goredis.Client, opts ...Option) *RedisEnrichmentCache {
-	return &RedisEnrichmentCache{newRedisJSON(client, opts)}
+func NewRedisEnrichmentCache(client *goredis.Client, signal *Signal) (*RedisEnrichmentCache, error) {
+	base, err := newRedisJSON(client, signal)
+	if err != nil {
+		return nil, err
+	}
+	return &RedisEnrichmentCache{base}, nil
 }
 
 func (c *RedisEnrichmentCache) Get(ctx context.Context, kind domain.ResultKind, mbid string) (domain.MusicBrainzEnrichment, bool, error) {

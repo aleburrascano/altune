@@ -24,6 +24,26 @@ func TestGetJSON_non200IsError(t *testing.T) {
 	}
 }
 
+func TestStatusError_NamesWhatTheStatusMeansSoACallerNeedNotReadTheNumber(t *testing.T) {
+	cases := []struct {
+		status        int
+		rateLimited   bool
+		serverFailure bool
+	}{
+		{http.StatusNotFound, false, false},
+		{http.StatusTooManyRequests, true, false},
+		{http.StatusInternalServerError, false, true},
+		{http.StatusServiceUnavailable, false, true},
+	}
+	for _, tc := range cases {
+		err := egress.StatusError{Status: tc.status}
+		if err.RateLimited() != tc.rateLimited || err.ServerFailure() != tc.serverFailure {
+			t.Errorf("status %d: RateLimited=%v ServerFailure=%v, want %v and %v",
+				tc.status, err.RateLimited(), err.ServerFailure(), tc.rateLimited, tc.serverFailure)
+		}
+	}
+}
+
 func TestGetJSON_anUpstreamStatusIsNeverAnsweredAsOurs(t *testing.T) {
 	for _, upstream := range []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusTooManyRequests} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

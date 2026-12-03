@@ -16,7 +16,7 @@ const humbleNameHash = "432522d092e990b60aed5164042056aa"
 func TestRedisDeezerEnrichmentCache_KeepsTheNameKeyedCacheContract(t *testing.T) {
 	contracttest.NameKeyedCacheContract(t, func(t *testing.T) contracttest.NameKeyedCacheUnderTest[domain.DeezerEnrichment] {
 		_, client := newRedis(t)
-		return cache.NewRedisDeezerEnrichmentCache(client)
+		return built(cache.NewRedisDeezerEnrichmentCache(client, testSignal()))
 	}, domain.DeezerEnrichment{BPM: 172, Explicit: true}, domain.DeezerEnrichment{BPM: 90},
 		func(a, b domain.DeezerEnrichment) bool { return a.BPM == b.BPM && a.Explicit == b.Explicit })
 }
@@ -24,7 +24,7 @@ func TestRedisDeezerEnrichmentCache_KeepsTheNameKeyedCacheContract(t *testing.T)
 func TestRedisDeezerLyricsCache_KeepsTheNameKeyedCacheContract(t *testing.T) {
 	contracttest.NameKeyedCacheContract(t, func(t *testing.T) contracttest.NameKeyedCacheUnderTest[domain.DeezerLyrics] {
 		_, client := newRedis(t)
-		return cache.NewRedisDeezerLyricsCache(client)
+		return built(cache.NewRedisDeezerLyricsCache(client, testSignal()))
 	}, domain.DeezerLyrics{Plain: "la la", Copyright: "c"}, domain.DeezerLyrics{Plain: "other"},
 		func(a, b domain.DeezerLyrics) bool { return a.Plain == b.Plain && a.Copyright == b.Copyright })
 }
@@ -109,15 +109,15 @@ func newRedisCaches(t *testing.T) (*miniredis.Miniredis, *redisCaches) {
 	t.Helper()
 	server, client := newRedis(t)
 	return server, &redisCaches{
-		enrichment: cache.NewRedisDeezerEnrichmentCache(client),
-		lyrics:     cache.NewRedisDeezerLyricsCache(client),
-		generic:    cache.NewRedisNameKeyedCache(client, "pos:", "neg:", time.Hour, time.Minute, func() int { return 7 }),
+		enrichment: built(cache.NewRedisDeezerEnrichmentCache(client, testSignal())),
+		lyrics:     built(cache.NewRedisDeezerLyricsCache(client, testSignal())),
+		generic:    built(cache.NewRedisNameKeyedCache(client, testSignal(), "pos:", "neg:", time.Hour, time.Minute, func() int { return 7 })),
 	}
 }
 
 func TestRedisNameKeyedCache_PositiveRoundTrip(t *testing.T) {
 	_, client := newRedis(t)
-	c := cache.NewRedisDeezerEnrichmentCache(client)
+	c := built(cache.NewRedisDeezerEnrichmentCache(client, testSignal()))
 	ctx := context.Background()
 	nameKey := "qa-nk|name"
 
@@ -152,7 +152,7 @@ func TestRedisNameKeyedCache_PositiveRoundTrip(t *testing.T) {
 
 func TestRedisNameKeyedCache_AMissReturnsTheEmptyValue(t *testing.T) {
 	_, client := newRedis(t)
-	c := cache.NewRedisNameKeyedCache(client, "pos:", "neg:", time.Hour, time.Minute, func() int { return 7 })
+	c := built(cache.NewRedisNameKeyedCache(client, testSignal(), "pos:", "neg:", time.Hour, time.Minute, func() int { return 7 }))
 
 	if v, hit, err := c.Get(context.Background(), "never-set"); hit || err != nil || v != 7 {
 		t.Errorf("Get = (%v,%v,%v), want (empty()=7, miss, nil)", v, hit, err)
@@ -161,7 +161,7 @@ func TestRedisNameKeyedCache_AMissReturnsTheEmptyValue(t *testing.T) {
 
 func TestRedisNameKeyedCache_NegativePath(t *testing.T) {
 	_, client := newRedis(t)
-	c := cache.NewRedisDeezerLyricsCache(client)
+	c := built(cache.NewRedisDeezerLyricsCache(client, testSignal()))
 	ctx := context.Background()
 	nameKey := "qa-nkneg|name"
 
@@ -181,8 +181,8 @@ func TestRedisNameKeyedCache_NegativePath(t *testing.T) {
 
 func TestRedisNameKeyedCache_CrossProviderIsolation(t *testing.T) {
 	_, client := newRedis(t)
-	deezer := cache.NewRedisDeezerEnrichmentCache(client)
-	lyrics := cache.NewRedisDeezerLyricsCache(client)
+	deezer := built(cache.NewRedisDeezerEnrichmentCache(client, testSignal()))
+	lyrics := built(cache.NewRedisDeezerLyricsCache(client, testSignal()))
 	ctx := context.Background()
 
 	if err := deezer.Set(ctx, "qa-nkiso", domain.DeezerEnrichment{Label: "only deezer"}); err != nil {
@@ -194,7 +194,7 @@ func TestRedisNameKeyedCache_CrossProviderIsolation(t *testing.T) {
 }
 
 func TestRedisNameKeyedCache_NilClient_NoOps(t *testing.T) {
-	c := cache.NewRedisDeezerEnrichmentCache(nil)
+	c := built(cache.NewRedisDeezerEnrichmentCache(nil, testSignal()))
 	ctx := context.Background()
 
 	if v, hit, err := c.Get(ctx, "name"); hit || err != nil || !v.IsZero() {
@@ -209,7 +209,7 @@ func TestRedisNameKeyedCache_NilClient_NoOps(t *testing.T) {
 	if err := c.SetNegative(ctx, "name"); err != nil {
 		t.Errorf("nil-client SetNegative must no-op, got %v", err)
 	}
-	g := cache.NewRedisNameKeyedCache(nil, "pos:", "neg:", time.Hour, time.Minute, func() int { return 7 })
+	g := built(cache.NewRedisNameKeyedCache(nil, testSignal(), "pos:", "neg:", time.Hour, time.Minute, func() int { return 7 }))
 	if v, hit, err := g.Get(ctx, "x"); hit || err != nil || v != 7 {
 		t.Errorf("generic nil-client Get = (%v,%v,%v), want (empty()=7, miss)", v, hit, err)
 	}

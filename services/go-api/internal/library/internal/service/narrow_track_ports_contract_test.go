@@ -51,12 +51,6 @@ type stubUpdater struct{}
 
 func (stubUpdater) Update(context.Context, *domain.Track, int) error { return nil }
 
-type stubNumberSetter struct{}
-
-func (stubNumberSetter) SetTrackNumber(context.Context, domain.TrackId, ids.UserId, int) (bool, error) {
-	return true, nil
-}
-
 type stubDeleter struct{ deleted bool }
 
 func (d stubDeleter) Delete(context.Context, domain.TrackId, ids.UserId) (bool, *string, error) {
@@ -87,9 +81,9 @@ func TestServicesDependOnNarrowTrackPorts(t *testing.T) {
 	}
 	if _, err := service.NewSetTrackNumberService(struct {
 		stubGetter
-		stubNumberSetter
-	}{}).Execute(ctx, userId, librarytest.NewTrackId(), 7); err != nil {
-		t.Fatalf("SetTrackNumber via setter-only port: %v", err)
+		stubUpdater
+	}{stubGetter: stubGetter{track: want}}).Execute(ctx, userId, librarytest.NewTrackId(), 7); err != nil {
+		t.Fatalf("SetTrackNumber via getter and updater ports: %v", err)
 	}
 
 	_ = service.MustNewAddTrackService(struct {

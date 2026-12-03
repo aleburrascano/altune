@@ -136,7 +136,9 @@ type throttledError struct{}
 
 func (throttledError) Error() string { return "upstream said 429" }
 
-func (throttledError) UpstreamStatus() int { return http.StatusTooManyRequests }
+func (throttledError) RateLimited() bool { return true }
+
+func (throttledError) ServerFailure() bool { return false }
 
 type scriptedArtistProvider struct {
 	tracksErr, albumsErr error

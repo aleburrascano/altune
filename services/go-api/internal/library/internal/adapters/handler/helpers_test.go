@@ -336,8 +336,8 @@ func (r *failingTrackRepo) ListByIDs(context.Context, ids.UserId, []domain.Track
 	return nil, r.err
 }
 
-func (r *failingTrackRepo) SetTrackNumber(context.Context, domain.TrackId, ids.UserId, int) (bool, error) {
-	return false, r.err
+func (r *failingTrackRepo) GetByID(context.Context, domain.TrackId, ids.UserId) (*domain.Track, error) {
+	return nil, r.err
 }
 
 func (r *failingTrackRepo) Delete(context.Context, domain.TrackId, ids.UserId) (bool, *string, error) {

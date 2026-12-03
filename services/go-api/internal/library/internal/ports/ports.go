@@ -188,10 +188,6 @@ type TrackUpdater interface {
 	Update(ctx context.Context, track *domain.Track, expectedVersion int) error
 }
 
-type TrackNumberSetter interface {
-	SetTrackNumber(ctx context.Context, id domain.TrackId, userId ids.UserId, trackNumber int) (updated bool, err error)
-}
-
 type TrackDeleter interface {
 	Delete(ctx context.Context, id domain.TrackId, userId ids.UserId) (deleted bool, audioRef *string, err error)
 }
@@ -233,11 +229,6 @@ type TrackAudioDeleter interface {
 type TrackReadWriter interface {
 	TrackGetter
 	TrackUpdater
-}
-
-type TrackNumberFiller interface {
-	TrackGetter
-	TrackNumberSetter
 }
 
 type TrackAddUpdater interface {
