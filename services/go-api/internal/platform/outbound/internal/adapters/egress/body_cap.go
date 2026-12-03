@@ -9,7 +9,7 @@ import (
 
 var ErrBodyTooLarge = errors.New("outbound response body exceeds the client body cap")
 
-var errBodyCapNotPositive = errors.New("outbound client body cap must be positive")
+var ErrBodyCapNotPositive = errors.New("outbound client body cap must be positive")
 
 type bodyCapTransport struct {
 	next  http.RoundTripper

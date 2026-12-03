@@ -105,7 +105,7 @@ func TestHandleBackfillFeatured_LogsTheFailedRunsProgressOnceAtError(t *testing.
 
 	repo := &listFailsAfterFirstPage{TrackRepo: memory.NewTrackRepo()}
 	seedTracks(t, repo.TrackRepo, "Song")
-	router := trackRoutesWith(repo.TrackRepo, trackDeps{backfill: service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now)})
+	router := trackRoutesWith(repo.TrackRepo, trackDeps{backfill: service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, service.BackfillSettings{})})
 
 	rec := request(t, router, http.MethodPost, "/tracks/featured-backfill", nil)
 
@@ -184,7 +184,7 @@ func (r *stallsAfterFirstResolver) Resolve(ctx context.Context, _, _ string) ([]
 func TestHandleBackfillFeatured_AnswersWithinTheBudgetAndResumesWithoutCooldown(t *testing.T) {
 	repo := memory.NewTrackRepo()
 	seedTracks(t, repo, "One", "Two", "Three")
-	backfill := service.MustNewBackfillFeaturedService(repo, repo, &stallsAfterFirstResolver{}, clock.Now, service.WithBackfillTimeBudget(50*time.Millisecond))
+	backfill := service.MustNewBackfillFeaturedService(repo, repo, &stallsAfterFirstResolver{}, clock.Now, service.BackfillSettings{TimeBudget: 50 * time.Millisecond})
 	router := trackRoutesWith(repo, trackDeps{backfill: backfill})
 
 	start := clock.Now()

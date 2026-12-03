@@ -24,22 +24,9 @@ type FillFeaturedArtistsService struct {
 	timeBudget   time.Duration
 }
 
-type BackfillOption func(*FillFeaturedArtistsService)
-
-func WithBackfillTimeBudget(budget time.Duration) BackfillOption {
-	return func(s *FillFeaturedArtistsService) {
-		if budget > 0 {
-			s.timeBudget = budget
-		}
-	}
-}
-
-func WithBackfillItemTimeout(timeout time.Duration) BackfillOption {
-	return func(s *FillFeaturedArtistsService) {
-		if timeout > 0 {
-			s.itemTimeout = timeout
-		}
-	}
+type BackfillSettings struct {
+	TimeBudget  time.Duration
+	ItemTimeout time.Duration
 }
 
 func NewBackfillFeaturedService(
@@ -47,7 +34,7 @@ func NewBackfillFeaturedService(
 	featuredRepo ports.FeaturedArtistRepository,
 	resolver ports.FeaturedArtistResolver,
 	now clock.Func,
-	opts ...BackfillOption,
+	settings BackfillSettings,
 ) (*FillFeaturedArtistsService, error) {
 	if now == nil {
 		return nil, domain.ErrBackfillClockRequired
@@ -60,8 +47,11 @@ func NewBackfillFeaturedService(
 		itemTimeout:  backfillItemTimeout,
 		timeBudget:   backfillTimeBudget,
 	}
-	for _, opt := range opts {
-		opt(s)
+	if settings.TimeBudget > 0 {
+		s.timeBudget = settings.TimeBudget
+	}
+	if settings.ItemTimeout > 0 {
+		s.itemTimeout = settings.ItemTimeout
 	}
 	return s, nil
 }
@@ -71,9 +61,9 @@ func MustNewBackfillFeaturedService(
 	featuredRepo ports.FeaturedArtistRepository,
 	resolver ports.FeaturedArtistResolver,
 	now clock.Func,
-	opts ...BackfillOption,
+	settings BackfillSettings,
 ) *FillFeaturedArtistsService {
-	s, err := NewBackfillFeaturedService(trackRepo, featuredRepo, resolver, now, opts...)
+	s, err := NewBackfillFeaturedService(trackRepo, featuredRepo, resolver, now, settings)
 	if err != nil {
 		panic(err)
 	}

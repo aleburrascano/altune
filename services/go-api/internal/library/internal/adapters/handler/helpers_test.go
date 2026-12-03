@@ -56,7 +56,7 @@ func (d trackDeps) backfillFor(repo *memory.TrackRepo) *service.FillFeaturedArti
 	if d.backfill != nil {
 		return d.backfill
 	}
-	return service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now)
+	return service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, service.BackfillSettings{})
 }
 
 func newRouter() chi.Router {
@@ -282,7 +282,7 @@ func postgresTrackRoutes(pool *pgxpool.Pool) chi.Router {
 		service.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)),
 		service.NewSetTrackNumberService(repo),
 		handler.NewFeaturedArtistHandler(
-			service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now),
+			service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, service.BackfillSettings{}),
 			service.NewListFeaturingService(repo),
 		), clock.Now)
 	router := newRouter()
@@ -351,7 +351,7 @@ func failingRepoRoutes(err error) chi.Router {
 		service.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)),
 		service.NewSetTrackNumberService(repo),
 		handler.NewFeaturedArtistHandler(
-			service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now),
+			service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, service.BackfillSettings{}),
 			service.NewListFeaturingService(repo),
 		), clock.Now)
 	router := newRouter()

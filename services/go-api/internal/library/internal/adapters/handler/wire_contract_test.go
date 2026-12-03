@@ -53,7 +53,7 @@ func newWireRig(t *testing.T) *wireRig {
 	store := memory.NewAudioStore()
 	store.Seed("audio/ok.opus", []byte("opus"))
 	resolver := memory.FeaturedResolver{ByTitle: map[string][]domain.FeaturedArtist{"Song": {{Name: "Guest"}}}}
-	deps := trackDeps{backfill: service.MustNewBackfillFeaturedService(tracks, tracks, resolver, clk.now)}
+	deps := trackDeps{backfill: service.MustNewBackfillFeaturedService(tracks, tracks, resolver, clk.now, service.BackfillSettings{})}
 	audio := handler.MustNewAudioURLHandler(service.MustNewAudioURLService(tracks, wireSigner{store}, clk.now, &librarytest.Metrics{}), clk.now, handler.AudioURLSettings{})
 	router := newRouter()
 	router.Route("/v1", func(v1 chi.Router) {

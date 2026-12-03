@@ -3,13 +3,13 @@ package service
 import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
-	"time"
 )
 
 const MaxPlaylistsPerUser = 1_000
@@ -17,11 +17,11 @@ const MaxPlaylistsPerUser = 1_000
 type PlaylistLifecycleService struct {
 	playlistRepo ports.PlaylistLifecycleRepository
 	events       events.Publisher
-	now          func() time.Time
+	now          clock.Func
 	source       ids.Source
 }
 
-func NewPlaylistLifecycleService(playlistRepo ports.PlaylistLifecycleRepository, publisher events.Publisher, now func() time.Time, source ids.Source) (*PlaylistLifecycleService, error) {
+func NewPlaylistLifecycleService(playlistRepo ports.PlaylistLifecycleRepository, publisher events.Publisher, now clock.Func, source ids.Source) (*PlaylistLifecycleService, error) {
 	switch {
 	case playlistRepo == nil:
 		return nil, fmt.Errorf("NewPlaylistLifecycleService: the playlist repository: %w", domain.ErrPlaylistCollaboratorRequired)
@@ -35,7 +35,7 @@ func NewPlaylistLifecycleService(playlistRepo ports.PlaylistLifecycleRepository,
 	return &PlaylistLifecycleService{playlistRepo: playlistRepo, events: publisher, now: now, source: source}, nil
 }
 
-func MustNewPlaylistLifecycleService(playlistRepo ports.PlaylistLifecycleRepository, publisher events.Publisher, now func() time.Time, source ids.Source) *PlaylistLifecycleService {
+func MustNewPlaylistLifecycleService(playlistRepo ports.PlaylistLifecycleRepository, publisher events.Publisher, now clock.Func, source ids.Source) *PlaylistLifecycleService {
 	s, err := NewPlaylistLifecycleService(playlistRepo, publisher, now, source)
 	if err != nil {
 		panic(err)
