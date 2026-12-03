@@ -297,6 +297,10 @@ export async function apiSendWithoutSession(
   }
 }
 
+export function openStreamRequest(): XMLHttpRequest {
+  return new XMLHttpRequest();
+}
+
 export function setQueryParam(
   params: URLSearchParams,
   name: string,

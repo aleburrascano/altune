@@ -13,6 +13,7 @@ const MESSAGES = {
 };
 
 const GLOBAL_HOSTS = new Set(['globalThis', 'window', 'self']);
+const HTTP_NAMES = new Set(['fetch', 'XMLHttpRequest', 'EventSource', 'WebSocket']);
 const WEB_STORAGE_NAMES = new Set(['localStorage', 'sessionStorage']);
 const PACKAGE_EFFECTS = new Map([
   ['expo-secure-store', 'secureStore'],
@@ -120,8 +121,23 @@ function isPropertyKey(node) {
   return KEYED_NODES.has(parent.type) && parent.key === node && !parent.computed;
 }
 
+const TYPE_LEVEL_PARENTS = new Set([
+  'TSTypeQuery',
+  'TSTypeReference',
+  'TSQualifiedName',
+  'TSClassImplements',
+  'TSInterfaceHeritage',
+]);
+
 function isTypeLevel(node) {
-  return node.parent.type === 'TSTypeQuery';
+  return TYPE_LEVEL_PARENTS.has(node.parent.type);
+}
+
+function isTypeHeritage(node) {
+  let current = node;
+  while (current.parent.type === 'MemberExpression') current = current.parent;
+  const { type } = current.parent;
+  return type === 'TSInterfaceHeritage' || type === 'TSClassImplements';
 }
 
 function isCallee(node) {
@@ -129,7 +145,7 @@ function isCallee(node) {
 }
 
 function effectOfGlobalName(name) {
-  if (name === 'fetch') return 'http';
+  if (HTTP_NAMES.has(name)) return 'http';
   if (WEB_STORAGE_NAMES.has(name)) return 'webStorage';
   return undefined;
 }
@@ -180,7 +196,7 @@ module.exports = {
         const { callee } = node;
         if (
           callee.type === 'Identifier' &&
-          callee.name === 'fetch' &&
+          HTTP_NAMES.has(callee.name) &&
           isGlobalReference(context, callee)
         ) {
           report(node, 'http');
@@ -189,9 +205,10 @@ module.exports = {
         if (requireSource(node)) reportSource(node, node.arguments[0].value);
       },
       MemberExpression(node) {
+        if (isTypeHeritage(node)) return;
         if (isDateNow(context, node)) report(node, 'clock');
         const name = propertyName(node);
-        if (name === 'fetch' && isGlobalHost(context, node.object)) report(node, 'http');
+        if (HTTP_NAMES.has(name) && isGlobalHost(context, node.object)) report(node, 'http');
         if (WEB_STORAGE_NAMES.has(name) && isGlobalHost(context, node.object)) {
           report(node, 'webStorage');
         }

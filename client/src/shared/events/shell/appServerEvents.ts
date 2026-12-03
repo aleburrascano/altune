@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 
+import { openStreamRequest } from '@shared/apiClient';
 import { supabase, withinAuthDeadline } from '@shared/auth';
 import { systemRandom } from '@shared/id';
 import { isAppActive, subscribeAppState } from '@shared/lifecycle';
@@ -8,7 +9,6 @@ import { recordEvent } from '@shared/telemetry';
 
 import type { EventEffects } from '@shared/events/core/serverEventTypes';
 import type { ServerEvent } from '@shared/events/core/sseFrames';
-import { openStreamRequest } from '@shared/events/adapters/http/streamRequest';
 import { SSEClient } from '@shared/events/shell/sseClient';
 import type { StreamIO } from '@shared/events/shell/sseClient';
 import { startServerEvents } from '@shared/events/shell/startServerEvents';

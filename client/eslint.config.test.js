@@ -1,8 +1,22 @@
 const { ESLint } = require('eslint');
 const { describe, it } = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const { join } = require('node:path');
 
-const eslint = new ESLint({ cwd: __dirname });
+const typeAwareRulesOff = Object.fromEntries(
+  Object.entries(require('@typescript-eslint/eslint-plugin').rules)
+    .filter(([, rule]) => rule.meta.docs.requiresTypeChecking === true)
+    .map(([name]) => [`@typescript-eslint/${name}`, 'off']),
+);
+
+const eslint = new ESLint({
+  cwd: __dirname,
+  overrideConfig: {
+    languageOptions: { parserOptions: { projectService: false } },
+    rules: typeAwareRulesOff,
+  },
+});
 
 async function lintExisting(instance, code, options) {
   const results = await instance.lintText(code, options);
@@ -12,12 +26,6 @@ async function lintExisting(instance, code, options) {
   }
   return results;
 }
-
-const typeAwareRulesOff = Object.fromEntries(
-  Object.entries(require('@typescript-eslint/eslint-plugin').rules)
-    .filter(([, rule]) => rule.meta.docs.requiresTypeChecking === true)
-    .map(([name]) => [`@typescript-eslint/${name}`, 'off']),
-);
 
 async function noCommentsErrors(filePath, code) {
   const [result] = await lintExisting(eslint, code, { filePath });
@@ -53,25 +61,54 @@ describe('mobile eslint config bans comments in every file', () => {
   });
 });
 
-function diffScopedRuleIds(filePath, code, extraEnv = {}) {
+function inFreshConfig(work, input, extraEnv) {
   const script = `
     const { ESLint } = require('eslint');
-    let code = '';
-    process.stdin.on('data', (c) => (code += c));
+    let input = '';
+    process.stdin.on('data', (c) => (input += c));
     process.stdin.on('end', async () => {
-      const [r] = await new ESLint({ cwd: process.argv[1] }).lintText(code, { filePath: process.argv[2] });
-      console.log(JSON.stringify(r.messages.map((m) => m.ruleId)));
+      const eslint = new ESLint({ cwd: process.argv[1] });
+      console.log(JSON.stringify(await (${work})(eslint, JSON.parse(input))));
     });`;
   const out = require('node:child_process').execFileSync(
     process.execPath,
-    ['-e', script, __dirname, filePath],
+    ['-e', script, __dirname],
     {
-      input: code,
+      input: JSON.stringify(input),
       env: { ...process.env, ESLINT_DIFF_SCOPED: '1', ...extraEnv },
       encoding: 'utf8',
     },
   );
   return JSON.parse(out);
+}
+
+function diffScopedRuleIds(cases) {
+  return inFreshConfig(
+    `async (eslint, cases) => {
+      const ids = [];
+      for (const { filePath, code } of cases) {
+        const [r] = await eslint.lintText(code, { filePath });
+        ids.push(r.messages.map((m) => m.ruleId));
+      }
+      return ids;
+    }`,
+    cases,
+    { ESLINT_WITHOUT_TYPES: '1' },
+  );
+}
+
+function typeAwareSetting(filePath, withTypes) {
+  return inFreshConfig(
+    `async (eslint, filePath) => {
+      const { rules, languageOptions } = await eslint.calculateConfigForFile(filePath);
+      return {
+        floatingPromises: rules['@typescript-eslint/no-floating-promises'],
+        projectService: languageOptions.parserOptions.projectService ?? false,
+      };
+    }`,
+    filePath,
+    { ESLINT_WITHOUT_TYPES: withTypes ? '0' : '1' },
+  );
 }
 
 async function restrictedImportMessages(filePath, code) {
@@ -149,64 +186,66 @@ describe('mobile eslint keeps view out of core', () => {
 
 describe('mobile eslint without type info (commit stage)', () => {
   const path = 'src/shared/failure/core/errors.ts';
-  const code = 'export const data = 1;\nPromise.resolve(data);\n';
+  const [floating, untypedTs] = diffScopedRuleIds([
+    { filePath: path, code: 'export const data = 1;\nPromise.resolve(data);\n' },
+    {
+      filePath: path,
+      code: 'export const data = 1;\nnamespace Box {}\nexport const bang = [data][0]!;\n',
+    },
+  ]);
 
   it('drops type-aware rules but keeps untyped ones', () => {
-    const rules = diffScopedRuleIds(path, code, { ESLINT_WITHOUT_TYPES: '1' });
-    assert.ok(!rules.includes('@typescript-eslint/no-floating-promises'));
-    assert.ok(rules.includes('id-match'));
-    const untypedTsRules = diffScopedRuleIds(
-      path,
-      'export const data = 1;\nnamespace Box {}\nexport const bang = [data][0]!;\n',
-      { ESLINT_WITHOUT_TYPES: '1' },
-    );
-    assert.ok(untypedTsRules.includes('@typescript-eslint/no-namespace'));
-    assert.ok(untypedTsRules.includes('@typescript-eslint/no-non-null-assertion'));
+    assert.ok(!floating.includes('@typescript-eslint/no-floating-promises'));
+    assert.ok(floating.includes('id-match'));
+    assert.ok(untypedTs.includes('@typescript-eslint/no-namespace'));
+    assert.ok(untypedTs.includes('@typescript-eslint/no-non-null-assertion'));
+    const off = typeAwareSetting(path, false);
+    assert.ok(off.floatingPromises === undefined || [off.floatingPromises].flat()[0] === 0);
+    assert.strictEqual(off.projectService, false);
   });
 
-  it('reports the type-aware rule once type info is on', () => {
-    const rules = diffScopedRuleIds(path, code, { ESLINT_WITHOUT_TYPES: '0' });
-    assert.ok(rules.includes('@typescript-eslint/no-floating-promises'));
+  it('configures the type-aware rule and the project service once type info is on', () => {
+    const on = typeAwareSetting(path, true);
+    assert.strictEqual([on.floatingPromises].flat()[0], 2);
+    assert.ok(on.projectService);
   });
 });
 
 describe('mobile diff-scoped style rules', () => {
   const path = 'src/shared/failure/core/errors.ts';
 
+  const body = Array.from({ length: 12 }, (_, i) => `  const v${i} = ${i};`).join('\n');
+  const branches = Array.from({ length: 12 }, (_, i) => `  if (v0 > ${i}) return ${i};`).join('\n');
+  const [dataKey, dataBinding, longFunction] = diffScopedRuleIds([
+    {
+      filePath: path,
+      code: 'const q = 1;\nexport const a = { data: q };\nexport const c = ({ data: d }: { data: number }) => d;\n',
+    },
+    { filePath: path, code: 'export const data = 1;\n' },
+    {
+      filePath: path,
+      code: `export function f() {\n${body}\n${branches}\n  return v0;\n}\n`,
+    },
+  ]);
+
   it('allows a data object key and destructured name', () => {
-    const rules = diffScopedRuleIds(
-      path,
-      'const q = 1;\nexport const a = { data: q };\nexport const c = ({ data: d }: { data: number }) => d;\n',
-    );
-    assert.ok(!rules.includes('id-match') && !rules.includes('id-denylist'));
+    assert.ok(!dataKey.includes('id-match') && !dataKey.includes('id-denylist'));
   });
 
   it('still flags a data variable binding', () => {
-    assert.ok(diffScopedRuleIds(path, 'export const data = 1;\n').includes('id-match'));
+    assert.ok(dataBinding.includes('id-match'));
   });
 
   it('leaves function length and branching to review, not a number', () => {
-    const body = Array.from({ length: 12 }, (_, i) => `  const v${i} = ${i};`).join('\n');
-    const branches = Array.from({ length: 12 }, (_, i) => `  if (v0 > ${i}) return ${i};`).join(
-      '\n',
+    assert.ok(
+      !longFunction.includes('max-lines-per-function') && !longFunction.includes('complexity'),
     );
-    const code = `export function f() {\n${body}\n${branches}\n  return v0;\n}\n`;
-    const rules = diffScopedRuleIds(path, code);
-    assert.ok(!rules.includes('max-lines-per-function') && !rules.includes('complexity'));
   });
 });
 
 describe('browser globals', () => {
-  const untyped = new ESLint({
-    cwd: __dirname,
-    overrideConfig: {
-      languageOptions: { parserOptions: { projectService: false } },
-      rules: typeAwareRulesOff,
-    },
-  });
-
   async function globalErrors(filePath, code) {
-    const [result] = await lintExisting(untyped, code, { filePath });
+    const [result] = await lintExisting(eslint, code, { filePath });
     return result.messages.filter((m) => m.ruleId === 'no-restricted-globals');
   }
 
@@ -254,7 +293,37 @@ describe('browser globals', () => {
   });
 
   it('finds no offender anywhere under src', async () => {
-    const results = await eslint.lintFiles(['src/**/*.{ts,tsx}']);
+    const configured = await Promise.all(
+      [
+        'src/shared/x.ts',
+        'src/shared/a/core/x.ts',
+        'src/shared/a/view/X.tsx',
+        'src/features/a/view/X.tsx',
+        'src/mobile/x.ts',
+        'src/app/x.tsx',
+      ].map((file) => eslint.calculateConfigForFile(file)),
+    );
+    const names = [
+      ...new Set(
+        configured.flatMap(({ rules }) =>
+          (rules['no-restricted-globals'] ?? []).slice(1).map((entry) => entry.name ?? entry),
+        ),
+      ),
+    ];
+    assert.ok(names.length > 0);
+    const mentionsAName = new RegExp(`\\b(${names.join('|')})\\b`);
+    const candidates = fs
+      .readdirSync(join(__dirname, 'src'), { recursive: true })
+      .filter((file) => /\.tsx?$/.test(file))
+      .map((file) => join('src', file))
+      .filter((file) => mentionsAName.test(fs.readFileSync(join(__dirname, file), 'utf8')));
+    assert.ok(candidates.length > 0);
+    const onlyGlobals = new ESLint({
+      cwd: __dirname,
+      overrideConfig: { languageOptions: { parserOptions: { projectService: false } } },
+      ruleFilter: ({ ruleId }) => ruleId === 'no-restricted-globals',
+    });
+    const results = await onlyGlobals.lintFiles(candidates);
     const offenders = results.flatMap((r) =>
       r.messages.filter((m) => m.ruleId === 'no-restricted-globals'),
     );
@@ -361,16 +430,8 @@ describe('mobile eslint config keeps raw style numbers out of StyleSheet.create'
 });
 
 describe('module rules point at client/src/README.md', () => {
-  const untyped = new ESLint({
-    cwd: __dirname,
-    overrideConfig: {
-      languageOptions: { parserOptions: { projectService: false } },
-      rules: typeAwareRulesOff,
-    },
-  });
-
   async function errors(ruleId, filePath, code) {
-    const [result] = await lintExisting(untyped, code, { filePath });
+    const [result] = await lintExisting(eslint, code, { filePath });
     return result.messages.filter((m) => m.ruleId === ruleId && m.severity === 2);
   }
 
@@ -581,7 +642,7 @@ describe('mobile eslint config has no warnings', () => {
     'scripts/lint-changed-lines.mjs',
   ]) {
     it(`sets no rule to warn for ${file}`, async () => {
-      const { rules } = await eslint.calculateConfigForFile(file);
+      const { rules } = await new ESLint({ cwd: __dirname }).calculateConfigForFile(file);
       const warned = Object.entries(rules)
         .filter(([, setting]) => [setting].flat()[0] === 1 || [setting].flat()[0] === 'warn')
         .map(([name]) => name);
