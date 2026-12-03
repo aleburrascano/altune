@@ -40,14 +40,14 @@ new_repo() {
     mkdir -p "$WORK/repo/scripts/__tests__"
     cp "$HERE/precheck.sh" "$WORK/repo/scripts/"
     mkdir -p "$WORK/repo/scripts/ci"
-    printf '#!/usr/bin/env bash\nprintf "secret-scan %%s\\n" "$*" >>"%s/tools.log"\nexit "${SECRET_SCAN_STUB_RC:-0}"\n' "$WORK" >"$WORK/repo/scripts/ci/secret-scan.sh"
-    printf '#!/usr/bin/env bash\nprintf "vuln-scan %%s\\n" "$*" >>"%s/tools.log"\nexit "${VULN_SCAN_STUB_RC:-0}"\n' "$WORK" >"$WORK/repo/scripts/ci/vuln-scan.sh"
+    printf '#!/usr/bin/env bash\nprintf "secret-scan %%s\\n" "\x24*" >>"%s/tools.log"\nexit "\x24{SECRET_SCAN_STUB_RC:-0}"\n' "$WORK" >"$WORK/repo/scripts/ci/secret-scan.sh"
+    printf '#!/usr/bin/env bash\nprintf "vuln-scan %%s\\n" "\x24*" >>"%s/tools.log"\nexit "\x24{VULN_SCAN_STUB_RC:-0}"\n' "$WORK" >"$WORK/repo/scripts/ci/vuln-scan.sh"
     printf '#!/usr/bin/env bash\nexit 0\n' >"$WORK/repo/scripts/ci/noop-reachable.sh"
     printf '#!/usr/bin/env bash\nexit 0\n' >"$WORK/repo/scripts/capability-probes.sh"
     mkdir -p "$WORK/repo/services/go-api/cmd/collabcheck"
     printf 'package main\n\nfunc main() {}\n' >"$WORK/repo/services/go-api/cmd/collabcheck/main.go"
     printf '#!/usr/bin/env bash\nexit 0\n' >"$WORK/repo/scripts/test-home-tree.sh"
-    printf '#!/usr/bin/env bash\nexit "${HISTORY_STUB_RC:-0}"\n' >"$WORK/repo/scripts/history-complete.sh"
+    printf '#!/usr/bin/env bash\nexit "\x24{HISTORY_STUB_RC:-0}"\n' >"$WORK/repo/scripts/history-complete.sh"
     (
         cd "$WORK/repo" || exit 1
         git init -qb main
@@ -651,7 +651,7 @@ new_repo
 (
     cd "$WORK/repo" || exit 1
     git update-ref refs/remotes/gitea/main HEAD
-    printf 'mkdir -p node_modules/js-yaml\necho "export PATH=$PATH"\n' >scripts/worktree-deps.sh
+    printf 'mkdir -p node_modules/js-yaml\necho "export PATH=\x24PATH"\n' >scripts/worktree-deps.sh
     printf 'process.exit(0);\n' >scripts/gate-parity.mjs
     printf '[ -d node_modules/js-yaml ] || { echo "Cannot find package js-yaml"; exit 1; }\n' >scripts/__tests__/gate-parity.test.sh
     git add -A
@@ -663,7 +663,8 @@ expect_out "ok    repo script self-tests"
 REAL_GO=$(command -v go)
 GO_VERSION=$(go env GOVERSION | sed 's/^go//')
 export GOCACHE=${GOCACHE:-$(go env GOCACHE)}
-export GOPATH=$(go env GOPATH)
+GOPATH=$(go env GOPATH)
+export GOPATH
 
 forbid_out() {
     ! grep -qF -- "$1" "$WORK/out.log" || fail "expected output not to mention '$1'"
@@ -728,7 +729,7 @@ case "\$*" in
 esac
 exec "$REAL_GO" "\$@"
 STUB
-    printf '#!/usr/bin/env bash\nprintf "golangci-lint %%s\\n" "$*" >>"%s/tools.log"\nprintf "golangci-lint-cache %%s %%s\\n" "$1" "$GOLANGCI_LINT_CACHE" >>"%s/tools.log"\nprintf "golangci-lint-goflags %%s\\n" "${GOFLAGS:-}" >>"%s/tools.log"\n' "$WORK" "$WORK" "$WORK" >"$WORK/bin/golangci-lint"
+    printf '#!/usr/bin/env bash\nprintf "golangci-lint %%s\\n" "\x24*" >>"%s/tools.log"\nprintf "golangci-lint-cache %%s %%s\\n" "\x241" "\x24GOLANGCI_LINT_CACHE" >>"%s/tools.log"\nprintf "golangci-lint-goflags %%s\\n" "\x24{GOFLAGS:-}" >>"%s/tools.log"\n' "$WORK" "$WORK" "$WORK" >"$WORK/bin/golangci-lint"
     printf '#!/usr/bin/env bash\nprintf "govulncheck %%s\\n" "$*" >>"%s/tools.log"\n' "$WORK" >"$WORK/bin/govulncheck"
     chmod +x "$WORK/bin/go" "$WORK/bin/golangci-lint" "$WORK/bin/govulncheck"
     mkdir -p "$WORK/repo/scripts/ci"
@@ -765,7 +766,7 @@ run_with_tools() {
 
 run_push_scoped() {
     local PRECHECK_ARGS=()
-    run_with_tools "$@"
+    run_with_tools
 }
 
 CASE="a go-api change in a package the selection gate does not import skips the gate, vets only that package, and still runs govulncheck"
@@ -1013,7 +1014,7 @@ expect_out "ok    go-api vet"
 expect_out "FAIL  go-api tests (race, changed packages)"
 ok_line=$(grep -n '^ok    go-api vet' "$WORK/out.log" | head -1 | cut -d: -f1)
 summary_line=$(grep -n '^FAIL go-api tests' "$WORK/out.log" | tail -1 | cut -d: -f1)
-[ -n "$ok_line" ] && [ -n "$summary_line" ] && [ "$summary_line" -gt "$ok_line" ] || fail "the failing step's summary should come after the ok lines"
+if ! { [ -n "$ok_line" ] && [ -n "$summary_line" ] && [ "$summary_line" -gt "$ok_line" ]; }; then fail "the failing step's summary should come after the ok lines"; fi
 
 CASE="the capability test is not run alone when the changed-package tests already include internal/app, and runs alone for a notes change"
 new_repo
@@ -1196,7 +1197,7 @@ CASE="an edit to only the OpenAPI spec runs the breaking-change check, and a bre
 new_repo
 add_go_fixture
 mkdir -p "$WORK/repo/scripts"
-printf '#!/usr/bin/env bash\nexit "${API_BREAKING_STUB_RC:-0}"\n' >"$WORK/repo/scripts/api-breaking-changes.sh"
+printf '#!/usr/bin/env bash\nexit "\x24{API_BREAKING_STUB_RC:-0}"\n' >"$WORK/repo/scripts/api-breaking-changes.sh"
 (
     cd "$WORK/repo" || exit 1
     printf '{}\n' >services/go-api/openapi.json
@@ -1588,7 +1589,7 @@ expect_no_npx() {
 stage_client_change() {
     add_mobile_stubs
     add_npm_stub
-    printf '#!/usr/bin/env bash\nprintf "npx types=%%s %%s\\n" "${ESLINT_WITHOUT_TYPES:-unset}" "$*" >>"%s/npx.log"\n' "$WORK" >"$WORK/bin/npx"
+    printf '#!/usr/bin/env bash\nprintf "npx types=%%s %%s\\n" "\x24{ESLINT_WITHOUT_TYPES:-unset}" "\x24*" >>"%s/npx.log"\n' "$WORK" >"$WORK/bin/npx"
     (
         cd "$WORK/repo" || exit 1
         mkdir -p client/src
@@ -1653,7 +1654,7 @@ forbid_out "test files live with their unit (whole tree)"
 expect_out "SKIP  mobile mutation (changed lines): the mobile-mutation CI job runs it"
 
 CASE="--fast still fails on a type error, so CI stays green for what it covers"
-printf '#!/usr/bin/env bash\nprintf "npx types=%%s %%s\\n" "${ESLINT_WITHOUT_TYPES:-unset}" "$*" >>"%s/npx.log"\ncase " $* " in *" tsc "*) echo "src/x.ts(1,14): error TS2322: Type string is not assignable to type number"; exit 2 ;; esac\n' "$WORK" >"$WORK/bin/npx"
+printf '#!/usr/bin/env bash\nprintf "npx types=%%s %%s\\n" "\x24{ESLINT_WITHOUT_TYPES:-unset}" "\x24*" >>"%s/npx.log"\ncase " \x24* " in *" tsc "*) echo "src/x.ts(1,14): error TS2322: Type string is not assignable to type number"; exit 2 ;; esac\n' "$WORK" >"$WORK/bin/npx"
 run_script_with_stubs
 expect_rc 1
 expect_out "FAIL  mobile typecheck"
@@ -1796,7 +1797,7 @@ CASE="golangci-lint runs with -mod=readonly, as in CI, so a run that would edit 
 new_repo
 add_go_fixture
 stage_go_file internal/search/adapters/x/x.go
-GOFLAGS= run_with_tools --lint
+GOFLAGS='' run_with_tools --lint
 expect_log "golangci-lint-goflags -mod=readonly"
 ! grep -q '^golangci-lint-goflags $' "$WORK/tools.log" || fail "a golangci-lint call ran without -mod=readonly"
 
