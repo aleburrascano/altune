@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -76,22 +76,19 @@ export function AddToPlaylistSheet({
   const createMut = useCreatePlaylistWithTracks();
   const busy = resolving || addMut.isPending || createMut.isPending;
 
-  const addToPlaylist = useCallback(
-    (playlistId: PlaylistId): void => {
-      void withTrackIds((trackIds) =>
-        addMut.mutate(
-          { playlistId, trackIds },
-          {
-            onSuccess: () => {
-              setAddedTo(playlistId);
-              closeAfter(ADDED_CONFIRMATION_MS, () => setAddedTo(null));
-            },
+  function addToPlaylist(playlistId: PlaylistId): void {
+    void withTrackIds((trackIds) =>
+      addMut.mutate(
+        { playlistId, trackIds },
+        {
+          onSuccess: () => {
+            setAddedTo(playlistId);
+            closeAfter(ADDED_CONFIRMATION_MS, () => setAddedTo(null));
           },
-        ),
-      );
-    },
-    [addMut, closeAfter, withTrackIds],
-  );
+        },
+      ),
+    );
+  }
 
   const createAndAdd = (name: string): void => {
     void withTrackIds((trackIds) =>
@@ -109,8 +106,8 @@ export function AddToPlaylistSheet({
 
   const playlists = playlistsData?.items ?? [];
 
-  const renderPlaylistItem = useCallback(
-    ({ item }: ListRenderItemInfo<PlaylistResponse>) => (
+  function renderPlaylistItem({ item }: ListRenderItemInfo<PlaylistResponse>): ReactElement {
+    return (
       <Tappable
         action="playlists.add_to_playlist.pick"
         testID={`add-to-playlist-${item.id}`}
@@ -144,9 +141,8 @@ export function AddToPlaylistSheet({
           </Text>
         ) : null}
       </Tappable>
-    ),
-    [addToPlaylist, addedTo, busy, theme.color.border, theme.color.surface2, theme.color.success],
-  );
+    );
+  }
 
   const handleClose = () => {
     cancelScheduledClose();

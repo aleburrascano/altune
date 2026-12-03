@@ -1,5 +1,5 @@
 import { useQueuePlayback, useQueueStore } from '@features/player/view/usePlayerQueue';
-import { useCallback, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { FlatList, type ListRenderItemInfo, StyleSheet, View } from 'react-native';
 import { Play } from 'lucide-react-native';
 
@@ -64,17 +64,16 @@ export function QueueSheet(): ReactElement {
     });
   };
 
-  const renderUpNextItem = useCallback(
-    ({ item }: ListRenderItemInfo<QueueItem>) => (
+  function renderUpNextItem({ item }: ListRenderItemInfo<QueueItem>): ReactElement {
+    return (
       <QueueRow
         item={item}
         onSkip={skipToIndex}
         onRemove={removeFromQueue}
         onOpenMenu={setMenuItem}
       />
-    ),
-    [removeFromQueue, skipToIndex],
-  );
+    );
+  }
 
   return (
     <SheetScreen>

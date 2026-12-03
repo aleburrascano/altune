@@ -1,11 +1,9 @@
-import { useCallback } from 'react';
-
 import type { PlaybackTrack } from '@shared/catalog';
 import type { QueueStore } from '@features/queue/core/queueStore';
 import { orderedQueueTracks, type QueueSource } from '@features/queue/core/queueState';
 import type { QueuePlaybackControls, QueueTransport } from '@features/queue/ports/ports';
 
-export function useQueuePlaybackOn(
+export function queuePlaybackOn(
   transport: QueueTransport,
   store: QueueStore,
 ): QueuePlaybackControls {
@@ -20,119 +18,96 @@ export function useQueuePlaybackOn(
     insertNext,
   } = transport;
 
-  const playFromList = useCallback(
-    (tracks: readonly PlaybackTrack[], startIndex: number, source: QueueSource | null) => {
-      const { ordered, currentIndex } = store.getState().loadQueue(tracks, startIndex, source);
-      void startQueue(ordered, currentIndex);
-    },
-    [store, startQueue],
-  );
+  function playFromList(
+    tracks: readonly PlaybackTrack[],
+    startIndex: number,
+    source: QueueSource | null,
+  ) {
+    const { ordered, currentIndex } = store.getState().loadQueue(tracks, startIndex, source);
+    void startQueue(ordered, currentIndex);
+  }
 
-  const shuffleFromList = useCallback(
-    (tracks: readonly PlaybackTrack[], source: QueueSource | null) => {
-      const { ordered, currentIndex } = store.getState().loadShuffled(tracks, source);
-      if (ordered.length === 0) return;
-      void startQueue(ordered, currentIndex);
-    },
-    [store, startQueue],
-  );
+  function shuffleFromList(tracks: readonly PlaybackTrack[], source: QueueSource | null) {
+    const { ordered, currentIndex } = store.getState().loadShuffled(tracks, source);
+    if (ordered.length === 0) return;
+    void startQueue(ordered, currentIndex);
+  }
 
-  const playTrack = useCallback(
-    (track: PlaybackTrack) => {
-      store.getState().loadQueue([track], 0, null);
-      void startQueue([track], 0);
-    },
-    [store, startQueue],
-  );
+  function playTrack(track: PlaybackTrack) {
+    store.getState().loadQueue([track], 0, null);
+    void startQueue([track], 0);
+  }
 
-  const addToQueue = useCallback(
-    (track: PlaybackTrack) => {
-      const s = store.getState();
-      if (orderedQueueTracks(s).length === 0) {
-        playTrack(track);
-        return;
-      }
-      s.enqueue(track);
+  function addToQueue(track: PlaybackTrack) {
+    const s = store.getState();
+    if (orderedQueueTracks(s).length === 0) {
+      playTrack(track);
+      return;
+    }
+    s.enqueue(track);
+    void appendToQueue(track);
+  }
+
+  function addToQueueMany(tracks: readonly PlaybackTrack[]) {
+    if (tracks.length === 0) return;
+    const s = store.getState();
+    if (orderedQueueTracks(s).length === 0) {
+      playFromList(tracks, 0, null);
+      return;
+    }
+    void reorderUpcoming(s.enqueueMany(tracks));
+  }
+
+  function playNext(track: PlaybackTrack) {
+    const s = store.getState();
+    const queueLength = orderedQueueTracks(s).length;
+    if (queueLength === 0) {
+      playTrack(track);
+      return;
+    }
+    const insertPos = s.currentIndex + 1;
+    s.playNext(track);
+    if (insertPos >= queueLength) {
       void appendToQueue(track);
-    },
-    [store, playTrack, appendToQueue],
-  );
+    } else {
+      void insertNext(track, insertPos);
+    }
+  }
 
-  const addToQueueMany = useCallback(
-    (tracks: readonly PlaybackTrack[]) => {
-      if (tracks.length === 0) return;
-      const s = store.getState();
-      if (orderedQueueTracks(s).length === 0) {
-        playFromList(tracks, 0, null);
-        return;
-      }
-      void reorderUpcoming(s.enqueueMany(tracks));
-    },
-    [store, playFromList, reorderUpcoming],
-  );
-
-  const playNext = useCallback(
-    (track: PlaybackTrack) => {
-      const s = store.getState();
-      const queueLength = orderedQueueTracks(s).length;
-      if (queueLength === 0) {
-        playTrack(track);
-        return;
-      }
-      const insertPos = s.currentIndex + 1;
-      s.playNext(track);
-      if (insertPos >= queueLength) {
-        void appendToQueue(track);
-      } else {
-        void insertNext(track, insertPos);
-      }
-    },
-    [store, playTrack, appendToQueue, insertNext],
-  );
-
-  const skipToNext = useCallback(() => {
+  function skipToNext() {
     void skipNext();
-  }, [skipNext]);
+  }
 
-  const skipToPrevious = useCallback(() => {
+  function skipToPrevious() {
     void skipPrevious();
-  }, [skipPrevious]);
+  }
 
-  const skipToIndex = useCallback(
-    (index: number) => {
-      store.getState().skipToIndex(index);
-      void skipToQueueIndex(index);
-    },
-    [store, skipToQueueIndex],
-  );
+  function skipToIndex(index: number) {
+    store.getState().skipToIndex(index);
+    void skipToQueueIndex(index);
+  }
 
-  const removeFromQueue = useCallback(
-    (index: number) => {
-      store.getState().removeFromQueue(index);
-      void removeQueueIndex(index);
-    },
-    [store, removeQueueIndex],
-  );
+  function removeFromQueue(index: number) {
+    store.getState().removeFromQueue(index);
+    void removeQueueIndex(index);
+  }
 
-  const moveQueueItem = useCallback(
-    (fromIndex: number, toIndex: number) => {
-      void reorderUpcoming(store.getState().reorderQueue(fromIndex, toIndex));
-    },
-    [store, reorderUpcoming],
-  );
+  function moveQueueItem(fromIndex: number, toIndex: number) {
+    void reorderUpcoming(store.getState().reorderQueue(fromIndex, toIndex));
+  }
 
-  const clearUpcoming = useCallback(() => {
+  function clearUpcoming() {
     store.getState().clearUpcoming();
     void reorderUpcoming([]);
-  }, [store, reorderUpcoming]);
+  }
 
-  const toggleShuffle = useCallback(() => {
+  function toggleShuffle() {
     void reorderUpcoming(store.getState().toggleShuffle());
-  }, [store, reorderUpcoming]);
+  }
 
-  const cycleRepeatMode = useCallback(() => {
+  function cycleRepeatMode() {
     store.getState().cycleRepeatMode();
-  }, [store]);
+  }
 
   return {
     playFromList,

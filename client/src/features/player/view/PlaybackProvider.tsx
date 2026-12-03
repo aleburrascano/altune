@@ -1,4 +1,4 @@
-import type { ComponentType, ReactElement, ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 
 import { playsThroughTrackPlayer } from '@features/player/core/playsThroughTrackPlayer';
 
@@ -10,8 +10,4 @@ function selectPlaybackProvider(): ProviderComponent {
   return require('@features/player/view/ExpoGoPlaybackProvider').ExpoGoPlaybackProvider;
 }
 
-const PlaybackProviderImpl = selectPlaybackProvider();
-
-export function PlaybackProvider({ children }: { children: ReactNode }): ReactElement {
-  return <PlaybackProviderImpl>{children}</PlaybackProviderImpl>;
-}
+export const PlaybackProvider = selectPlaybackProvider();

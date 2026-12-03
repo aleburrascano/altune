@@ -20,7 +20,7 @@ import {
   stampCredentials,
 } from '@shared/auth';
 
-const { usePinnedStore } = testOffline;
+const { pinnedStore } = testOffline;
 
 const __fs = fileSystemDouble;
 
@@ -109,7 +109,7 @@ function seedLocalData(queryClient: QueryClient, trackId = 't1'): void {
   queryClient.setQueryData(LOOKUP_KEY, { id: 'tracks-lookup' });
   markSessionExpired();
   __fs.seedFile(pinnedUri(trackId), 'audio-bytes');
-  usePinnedStore.setState({
+  pinnedStore.setState({
     entries: {
       [trackId]: readyEntry(asTrackId(trackId), pinnedUri(trackId)),
     },
@@ -124,7 +124,7 @@ function assertLocalDataWiped(queryClient: QueryClient, trackId = 't1'): void {
   expect(queryClient.getQueryData(LOOKUP_KEY)).toBeUndefined();
   expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
   expect(getSessionExpired()).toBe(false);
-  expect(usePinnedStore.getState().entries).toEqual({});
+  expect(pinnedStore.getState().entries).toEqual({});
   expect(__fs.allFiles()[pinnedUri(trackId)]).toBeUndefined();
 }
 
@@ -137,7 +137,7 @@ function assertLocalDataIntact(
   expect(queryClient.getQueryData(PLAYLIST_KEY)).toEqual({ id: 'p1' });
   expect(queryClient.getQueryData(LOOKUP_KEY)).toEqual({ id: 'tracks-lookup' });
   expect(getSessionExpired()).toBe(sessionExpired);
-  expect(usePinnedStore.getState().entries).not.toEqual({});
+  expect(pinnedStore.getState().entries).not.toEqual({});
   expect(__fs.allFiles()[pinnedUri(trackId)]).toBe('audio-bytes');
 }
 
@@ -147,7 +147,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   warn = captureWarnings();
   clearSessionExpired();
-  usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+  pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
 });
 
 afterEach(() => {
@@ -189,7 +189,7 @@ describe('Table: the identity-change branch across (seeded, previous, next)', ()
 
     act(() => auth.emit('SIGNED_IN', makeSession('user-b')));
 
-    expect(usePinnedStore.getState().entries).toEqual({});
+    expect(pinnedStore.getState().entries).toEqual({});
     expect(__fs.allFiles()[pinnedUri('t1')]).toBeUndefined();
     expect(__fs.allFiles()[PINNED_OWNER_URI]).toBe('user-b');
   });

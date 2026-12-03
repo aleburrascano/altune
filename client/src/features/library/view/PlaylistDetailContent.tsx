@@ -1,4 +1,6 @@
 import { useState, type ReactElement, type ComponentProps } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useOptimisticMutation } from '@shared/query';
 import { Screen } from '@shared/ui';
 import { usePlaylistRename } from '@features/library/view/usePlaylistRename';
 import type {
@@ -37,8 +39,8 @@ export function PlaylistDetailContent(props: ContentProps): ReactElement {
 type ModalProps = ComponentProps<typeof AddTracksToPlaylistModal>;
 
 function useAddTracks(props: DetailProps): Pick<ModalProps, 'adding' | 'onAdd'> {
-  const { useAddTracksToPlaylist } = useLibraryPlaylists();
-  const addMut = useAddTracksToPlaylist();
+  const queryClient = useQueryClient();
+  const addMut = useOptimisticMutation(useLibraryPlaylists().addTracksMutation(queryClient));
   const { playlistId, onCloseAdd } = props;
   const onAdd: ModalProps['onAdd'] = (trackIds) => {
     addMut.mutate({ playlistId, trackIds }, { onSuccess: onCloseAdd });

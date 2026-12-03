@@ -19,6 +19,25 @@ type AsyncAuthAction<O, A extends unknown[]> = {
   run: (...args: A) => Promise<void>;
 };
 
+type InFlightRef = { current: boolean };
+
+async function releaseWhenSettled(
+  body: (started: (work: Promise<unknown>) => void) => Promise<void>,
+  inFlight: InFlightRef,
+): Promise<void> {
+  let started: Promise<unknown> = Promise.resolve();
+  try {
+    await body((work) => {
+      started = work;
+    });
+  } finally {
+    const release = () => {
+      inFlight.current = false;
+    };
+    started.then(release, release);
+  }
+}
+
 export function useAsyncAuthAction<O extends { kind: string }, A extends unknown[]>(
   attempt: (...args: A) => Promise<O>,
 ): AsyncAuthAction<O, A> {
@@ -29,24 +48,20 @@ export function useAsyncAuthAction<O extends { kind: string }, A extends unknown
     if (inFlight.current) return;
     inFlight.current = true;
     setState({ kind: 'pending' });
-    let started: Promise<unknown> = Promise.resolve();
-    try {
-      const work = attempt(...args);
-      started = work;
-      setState(await withAuthDeadline(work));
-    } catch (err) {
-      const reason = isNetworkError(err) ? 'network' : 'unknown';
-      if (reason === 'unknown') {
-        reportUnrecognizedFailure(err);
+    await releaseWhenSettled(async (started) => {
+      try {
+        const work = attempt(...args);
+        started(work);
+        setState(await withAuthDeadline(work));
+      } catch (err) {
+        const reason = isNetworkError(err) ? 'network' : 'unknown';
+        if (reason === 'unknown') {
+          reportUnrecognizedFailure(err);
+        }
+        const failure: ThrownAuthFailure = { kind: 'error', reason };
+        setState(failure);
       }
-      const failure: ThrownAuthFailure = { kind: 'error', reason };
-      setState(failure);
-    } finally {
-      const release = () => {
-        inFlight.current = false;
-      };
-      started.then(release, release);
-    }
+    }, inFlight);
   }
 
   return { state, run };

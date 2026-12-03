@@ -1,4 +1,4 @@
-import { useCallback, useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { parseTrackIds, type TrackId, type TrackResponse } from '@shared/catalog';
 
 export type Selection = {
@@ -12,56 +12,53 @@ export type Selection = {
   clear: () => void;
 };
 
+type SelectionView = { active: boolean; revision: number };
+
+const NOTHING_SELECTED: SelectionView = { active: false, revision: 0 };
+
+function revised(view: SelectionView, active: boolean): SelectionView {
+  return { active, revision: view.revision + 1 };
+}
+
+function toggleIn(selected: Set<TrackId>, id: TrackId): boolean {
+  if (!selected.delete(id)) selected.add(id);
+  return selected.size > 0;
+}
+
+function replaceAll(selected: Set<TrackId>, ids: TrackId[]): void {
+  selected.clear();
+  for (const id of ids) selected.add(id);
+}
+
+function readSelection(selected: Set<TrackId>, view: SelectionView) {
+  return { active: view.active, ids: [...selected], count: selected.size };
+}
+
 export function useSelection(): Selection {
   const [selected] = useState(() => new Set<TrackId>());
-  const [active, setActive] = useState(false);
-  const [, setRevision] = useState(0);
-
-  const markChanged = useCallback((nowActive: boolean) => {
-    setActive(nowActive);
-    setRevision((revision) => revision + 1);
-  }, []);
-
-  const toggle = useCallback(
-    (id: TrackId) => {
-      if (!selected.delete(id)) selected.add(id);
-      markChanged(selected.size > 0);
-    },
-    [selected, markChanged],
-  );
-
-  const begin = useCallback(
-    (id: TrackId) => {
-      if (active) return;
-      selected.add(id);
-      markChanged(true);
-    },
-    [active, selected, markChanged],
-  );
-
-  const selectAll = useCallback(
-    (ids: TrackId[]) => {
-      selected.clear();
-      for (const id of ids) selected.add(id);
-      markChanged(true);
-    },
-    [selected, markChanged],
-  );
-
-  const clear = useCallback(() => {
-    selected.clear();
-    markChanged(false);
-  }, [selected, markChanged]);
+  const [view, setView] = useState(NOTHING_SELECTED);
+  const selecting = view.active;
+  function record(active: boolean) {
+    setView((current) => revised(current, active));
+  }
 
   return {
-    active,
-    ids: [...selected],
-    count: selected.size,
+    ...readSelection(selected, view),
     has: (id) => selected.has(id),
-    begin,
-    toggle,
-    selectAll,
-    clear,
+    begin: (id) => {
+      if (selecting) return;
+      selected.add(id);
+      record(true);
+    },
+    toggle: (id) => record(toggleIn(selected, id)),
+    selectAll: (ids) => {
+      replaceAll(selected, ids);
+      record(true);
+    },
+    clear: () => {
+      selected.clear();
+      record(false);
+    },
   };
 }
 

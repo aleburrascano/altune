@@ -1,19 +1,23 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 
-import { useRetryAcquisition } from '@features/acquisition';
+import { useAcquisition } from '@features/acquisition';
 import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
-import { useCreatePlaylist, useRenamePlaylist } from '@features/playlists';
-import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
 import { DetailScreen } from '@features/detail';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
 import { DiscoverScreen, createSearchStateStore } from '@features/discovery';
 import { createMemoryDiscoverPort } from '@testing/fakes/discovery/inMemoryDiscoverPort';
 import { createMemoryFavoritesPort } from '@testing/fakes/discovery/inMemoryFavoritesPort';
 import { SidebarPlaylists } from '@features/library';
-import { asPlaylistId, asTrackId, type DiscoveryResult } from '@shared/catalog';
-import { detailHref, readDetailHandoff, type Navigator } from '@shared/navigation';
+import { asPlaylistId, type DiscoveryResult } from '@shared/catalog';
+import {
+  createFocusControl,
+  detailHref,
+  readDetailHandoff,
+  type Navigator,
+} from '@shared/navigation';
+import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { SettingsScreen } from '@features/settings';
 import { createMemorySettingsPort } from '@testing/fakes/settings/inMemorySettingsPort';
@@ -22,13 +26,9 @@ import { testOffline } from '@testing/fakes/offline/testOffline';
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { retryOptionsWithJitter } from '@testing/retryOptions';
 import { createPlaybackWrapper, idlePlayback } from '@testing/queryHarness';
-import { testPlayers } from '@testing/fakes/player/testPlayers';
 import { testQueue } from '@testing/fakes/queue/testQueue';
-import { testQueues } from '@testing/fakes/queue/testQueues';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
 import { httpFeaturePorts, type FeaturePortSet } from '@/mobile/wiring/httpFeaturePorts';
-
-const { __http } = require('@testing/doubles/fetch.js');
 
 const navigator: Navigator = {
   push: jest.fn(),
@@ -36,15 +36,6 @@ const navigator: Navigator = {
   back: jest.fn(),
   canGoBack: () => false,
 };
-
-function useRetryRun() {
-  return useRetryAcquisition({
-    action: 'test.retry',
-    entryPoint: undefined,
-    onMutate: () => ({}),
-    onError: () => undefined,
-  });
-}
 
 function providing(ports: FeaturePortSet) {
   const searchState = createSearchStateStore(() => () => undefined);
@@ -57,8 +48,6 @@ function providing(ports: FeaturePortSet) {
           searchState={searchState}
           offline={testOffline}
           acquisition={testAcquisition}
-          players={testPlayers()}
-          queues={testQueues()}
           queueStore={testQueue}
         >
           {children}
@@ -69,35 +58,16 @@ function providing(ports: FeaturePortSet) {
 }
 
 describe('FeaturePorts', () => {
-  it('hands the retry hook the HTTP adapter from the production port set', async () => {
-    __http.reset();
-    __http.reply('POST /v1/tracks/t1/retry', { status: 204 });
-    await signInTestUser();
-    const { result } = renderHook(useRetryRun, { wrapper: providing(httpFeaturePorts) });
-
-    act(() => result.current.mutate(asTrackId('t1')));
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-  });
-
-  it('hands the retry hook the in-memory port it was given', async () => {
+  it('hands the acquisition the in-memory port it was given', () => {
     const memoryAcquisition = createMemoryAcquisitionPort({ trackIds: ['t1'] });
     const memory: FeaturePortSet = {
+      ...httpFeaturePorts,
       acquisition: memoryAcquisition.port,
-      detail: createMemoryDetailPort(),
-      discover: createMemoryDiscoverPort(),
-      favorites: createMemoryFavoritesPort(),
-      library: createMemoryLibraryPort(),
-      playlists: createMemoryPlaylistsPort(),
-      searchHistory: httpFeaturePorts.searchHistory,
-      settings: createMemorySettingsPort(),
     };
-    await signInTestUser();
-    const { result } = renderHook(useRetryRun, { wrapper: providing(memory) });
 
-    act(() => result.current.mutate(asTrackId('t1')));
+    const { result } = renderHook(() => useAcquisition(), { wrapper: providing(memory) });
 
-    await waitFor(() => expect(memoryAcquisition.retried).toEqual(['t1']));
+    expect(result.current).toBe(testAcquisition);
   });
 
   it('hands the settings screen the settings port it was given', async () => {
@@ -130,7 +100,7 @@ describe('FeaturePorts', () => {
     render(
       <DiscoverScreen
         navigator={navigator}
-        useFocus={() => undefined}
+        focus={createFocusControl().source}
         dismissKeyboard={jest.fn()}
       />,
       {
@@ -150,7 +120,7 @@ describe('FeaturePorts', () => {
       render(
         <DiscoverScreen
           navigator={navigator}
-          useFocus={() => undefined}
+          focus={createFocusControl().source}
           dismissKeyboard={jest.fn()}
         />,
         {
@@ -253,31 +223,7 @@ describe('FeaturePorts', () => {
   });
 
   it('throws for the acquisition when nothing provides it', () => {
-    expect(() => renderHook(() => useRetryRun())).toThrow('no acquisition provided');
-  });
-
-  it('throws for the playlists port when nothing provides it', () => {
-    expect(() => renderHook(() => useRenamePlaylist(asPlaylistId('p1')))).toThrow(
-      'no playlists port provided',
-    );
-  });
-
-  it('hands the playlist hooks the playlists port it was given', async () => {
-    await signInTestUser();
-    const playlists = createMemoryPlaylistsPort();
-    const Ports = providing({ ...httpFeaturePorts, playlists });
-
-    const { result } = renderHook(() => useCreatePlaylist(), {
-      wrapper: ({ children }: PropsWithChildren) => (
-        <QueryClientProvider client={new QueryClient()}>
-          <Ports>{children}</Ports>
-        </QueryClientProvider>
-      ),
-    });
-    act(() => result.current.mutate('Road Trip'));
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect((await playlists.getPlaylists()).items.map((p) => p.name)).toEqual(['Road Trip']);
+    expect(() => renderHook(() => useAcquisition())).toThrow('no acquisition provided');
   });
 
   it('throws for the settings port when nothing provides it', () => {

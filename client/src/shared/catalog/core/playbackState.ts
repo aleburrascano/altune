@@ -1,4 +1,5 @@
 import type { PlaybackSource, PlaybackTrack } from '@shared/catalog/core/playbackTrack';
+import type { TrackId } from '@shared/catalog/core/ids';
 
 export type PlaybackStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
 
@@ -23,6 +24,14 @@ export interface PlaybackState {
 export interface TrackPlayback extends PlaybackState {
   play(track: PlaybackTrack): Promise<void>;
   pause(): void;
+}
+
+export function playingLibraryTrackId(
+  playback: Pick<PlaybackState, 'status' | 'track'>,
+): TrackId | null {
+  const isActive = playback.status === 'playing' || playback.status === 'loading';
+  if (!isActive || !playback.track || playback.track.source.kind !== 'library') return null;
+  return playback.track.source.trackId;
 }
 
 export function isCurrentlyPlaying(

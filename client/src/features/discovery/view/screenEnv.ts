@@ -1,9 +1,7 @@
-import type { Navigator } from '@shared/navigation';
-
-export type FocusEffect = (effect: () => void) => void;
+import type { FocusSource, Navigator } from '@shared/navigation';
 
 export type DiscoverEnv = {
   navigator: Navigator;
-  useFocus: FocusEffect;
+  focus: FocusSource;
   dismissKeyboard: () => void;
 };

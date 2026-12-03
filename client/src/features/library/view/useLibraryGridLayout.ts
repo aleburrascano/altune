@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 
 import {
@@ -24,13 +24,17 @@ type LibraryGridLayout = {
   onLayout: (event: LayoutChangeEvent) => void;
 };
 
+function clampedAtZero(value: number): number {
+  return Math.max(0, value);
+}
+
 function useMeasuredWidth() {
   const [measuredWidth, setMeasuredWidth] = useState<number | null>(null);
-  const onLayout = useCallback((event: LayoutChangeEvent) => {
+  function onLayout(event: LayoutChangeEvent) {
     const measured = event.nativeEvent.layout.width;
     if (measured === 0) return;
     setMeasuredWidth(measured);
-  }, []);
+  }
   return { measuredWidth, onLayout };
 }
 
@@ -56,10 +60,7 @@ export function useLibraryGridLayout(kind: LibraryGridKind): LibraryGridLayout {
   const isWideWeb = useWideWebLayout();
   const { width, horizontalPadding } = gridSpan(isWideWeb, windowWidth, measuredWidth);
   const columns = gridColumns(kind, isWideWeb, width);
+  const measuredCell = cellSize({ width, columns, gap: GRID_GAP, horizontalPadding });
 
-  return {
-    columns,
-    cellSize: Math.max(0, cellSize({ width, columns, gap: GRID_GAP, horizontalPadding })),
-    onLayout,
-  };
+  return { columns, cellSize: clampedAtZero(measuredCell), onLayout };
 }

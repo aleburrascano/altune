@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { asTrackId } from '@shared/catalog';
+import { useAppMutation } from '@shared/query';
+import { detailAcquisition } from '@/mobile/bridges/detailToAcquisition';
 import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
 import { testAcquisition, testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
@@ -17,26 +19,34 @@ beforeEach(async () => {
   await signInTestUser();
 });
 
-function retryWrapper(port: ReturnType<typeof createMemoryAcquisitionPort>['port']) {
+function retryWrapper() {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   return function Wrapper({ children }: PropsWithChildren) {
     return (
       <QueryClientProvider client={client}>
-        <TestAcquisitionProvider port={port}>{children}</TestAcquisitionProvider>
+        <TestAcquisitionProvider>{children}</TestAcquisitionProvider>
       </QueryClientProvider>
     );
   };
 }
 
 describe('the detail bridge to acquisition', () => {
-  it('reads back a status the detail screen patched, at call time and in a hook', () => {
+  it('reads back a status the detail screen patched, at call time', () => {
     testDetailAcquisition.patchStatus(TRACK, PENDING, 'optimistic');
 
     expect(testDetailAcquisition.statusAtCallTime(TRACK)).toEqual(PENDING);
-    const { result } = renderHook(() => testDetailAcquisition.useTrackStatus(TRACK), {
-      wrapper: TestAcquisitionProvider,
-    });
-    expect(result.current).toEqual(PENDING);
+  });
+
+  it('tells a subscriber when a status changes and stops after it unsubscribes', () => {
+    const listener = jest.fn();
+    const unsubscribe = testDetailAcquisition.subscribeStatuses(listener);
+
+    testDetailAcquisition.patchStatus(TRACK, PENDING);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    unsubscribe();
+    testDetailAcquisition.removeStatus(TRACK);
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 
   it('follows an identity to its track and forgets the status on removal', () => {
@@ -62,15 +72,18 @@ describe('the detail bridge to acquisition', () => {
 
   it('retries through the acquisition port', async () => {
     const memory = createMemoryAcquisitionPort({ trackIds: ['t1'] });
+    const slot = detailAcquisition(testAcquisition, memory.port);
     const { result } = renderHook(
       () =>
-        testDetailAcquisition.useRetry({
-          action: 'detail.retry',
-          entryPoint: 'detail',
-          onMutate: () => ({}),
-          onError: jest.fn(),
-        }),
-      { wrapper: retryWrapper(memory.port) },
+        useAppMutation(
+          slot.retryMutation({
+            action: 'detail.retry',
+            entryPoint: 'detail',
+            onMutate: () => ({}),
+            onError: jest.fn(),
+          }),
+        ),
+      { wrapper: retryWrapper() },
     );
 
     act(() => result.current.mutate(TRACK));
@@ -81,15 +94,18 @@ describe('the detail bridge to acquisition', () => {
   it('hands onError the message and whether the failure is worth retrying', async () => {
     const memory = createMemoryAcquisitionPort({ trackIds: [] });
     const onError = jest.fn();
+    const slot = detailAcquisition(testAcquisition, memory.port);
     const { result } = renderHook(
       () =>
-        testDetailAcquisition.useRetry({
-          action: 'detail.retry',
-          entryPoint: 'detail',
-          onMutate: () => ({}),
-          onError,
-        }),
-      { wrapper: retryWrapper(memory.port) },
+        useAppMutation(
+          slot.retryMutation({
+            action: 'detail.retry',
+            entryPoint: 'detail',
+            onMutate: () => ({}),
+            onError,
+          }),
+        ),
+      { wrapper: retryWrapper() },
     );
 
     act(() => result.current.mutate(TRACK));

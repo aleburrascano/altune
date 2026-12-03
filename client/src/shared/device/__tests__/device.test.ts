@@ -146,7 +146,7 @@ describe('webOrigin', () => {
 });
 
 describe('isWebPlatform', () => {
-  it('returns false on native', () => {
+  it('says native when the test platform is not web', () => {
     expect(isWebPlatform()).toBe(false);
   });
 });

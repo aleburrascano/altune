@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+
 import { trackIdentityKey, type TrackId, type TrackStatus } from '@shared/catalog';
 import type { DetailAcquisition } from '@features/detail/core/acquisitionSlot';
 import { useDetailAcquisition } from '@features/detail/view/DetailProvider';
@@ -41,9 +43,14 @@ export function useResolvedOwnedTrack(
   identity?: TrackIdentity,
 ): OwnedTrack | null {
   const acquisition = useDetailAcquisition();
-  const linkedId = acquisition.useTrackIdForIdentity(identityKeyOf(identity));
+  const identityKey = identityKeyOf(identity);
+  const linkedId = useSyncExternalStore(acquisition.subscribeStatuses, () =>
+    acquisition.trackIdAtCallTime(identityKey),
+  );
   const trackId = stamped?.trackId ?? linkedId ?? null;
-  const live = acquisition.useTrackStatus(trackId);
+  const live = useSyncExternalStore(acquisition.subscribeStatuses, () =>
+    acquisition.statusAtCallTime(trackId),
+  );
   return ownedFromLiveStatus(stamped, trackId, live);
 }
 

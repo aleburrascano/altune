@@ -14,7 +14,7 @@ import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger
 import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
 import { acceptTelemetry, shownFailureSurfaces } from '@features/library/__tests__/failureShown';
 
-const { usePinnedStore } = testOffline;
+const { pinnedStore } = testOffline;
 const { __http } = require('@testing/doubles/fetch.js');
 
 const PLAYLIST_ID = asPlaylistId('p1');
@@ -230,17 +230,17 @@ describe('PlaylistDetailScreen — offline download controls on native', () => {
 
   describe('when a selected download fails', () => {
     const SLOW_RENDER_TIMEOUT_MS = 60000;
-    const realPinMany = usePinnedStore.getState().pinMany;
+    const realPinMany = pinnedStore.getState().pinMany;
 
     afterEach(() => {
-      usePinnedStore.setState({ pinMany: realPinMany });
+      pinnedStore.setState({ pinMany: realPinMany });
     });
 
     it(
       'shows the app failure alert for the batch',
       async () => {
         acceptTelemetry();
-        usePinnedStore.setState({
+        pinnedStore.setState({
           pinMany: jest.fn().mockResolvedValue({ requested: 1, failed: 1, refused: null }),
         });
         const screen = await renderLoaded();

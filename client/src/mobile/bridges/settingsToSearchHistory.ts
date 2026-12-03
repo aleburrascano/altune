@@ -1,8 +1,15 @@
-import { useClearSearchHistory } from '@features/searchHistory';
-import type { UseClearHistory } from '@features/settings';
+import type { QueryClient } from '@tanstack/react-query';
 
-export function useSettingsClearHistory(
-  retryOptions: Parameters<UseClearHistory>[0],
-): ReturnType<UseClearHistory> {
-  return useClearSearchHistory({ action: 'settings.clear_search_history', retryOptions });
+import { clearSearchHistoryMutation, type SearchHistoryPort } from '@features/searchHistory';
+import type { ClearHistoryMutation } from '@features/settings';
+
+export function settingsClearHistory(
+  queryClient: QueryClient,
+  port: SearchHistoryPort,
+): ClearHistoryMutation {
+  return (retryOptions) =>
+    clearSearchHistoryMutation(queryClient, port, {
+      action: 'settings.clear_search_history',
+      retryOptions,
+    });
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { PlaybackContext } from '@features/player/view/usePlayback';
 import type { PlaybackContextValue } from '@features/player/ports/ports';
@@ -86,7 +86,7 @@ function useWebPlayback(
   );
   const [controls] = useState(() => createWebControls(player));
   useEffect(() => attachPlayer(player, volume), [player, volume]);
-  return useMemo(() => ({ ...stateOf(playback), ...controls }), [playback, controls]);
+  return { ...stateOf(playback), ...controls };
 }
 
 interface WebPlaybackProviderProps {

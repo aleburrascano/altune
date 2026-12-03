@@ -1,7 +1,6 @@
 import type { ContractError, Result } from '@shared/failure';
 import type { PlaybackState, PlaybackTrack, TrackId } from '@shared/catalog';
 
-import type { PlayerPhase } from '@features/player/core/derivePlaybackState';
 import type { Lyrics, LyricsQuery, ResolvedAudio } from '@features/player/core/media';
 import type {
   PlayerQueueStore,
@@ -71,7 +70,7 @@ export interface PlayerQueueControls {
 
 export interface PlayerQueue {
   store: QueueStoreAccess;
-  useQueuePlayback(transport: PlaybackControls): PlayerQueueControls;
+  controlsOn(transport: PlaybackControls): PlayerQueueControls;
 }
 
 export interface NativePlaybackActions {
@@ -80,26 +79,6 @@ export interface NativePlaybackActions {
   rememberTrack: (track: PlaybackTrack) => void;
 }
 
-export interface PlaybackProgress {
-  readonly position: number;
-  readonly duration: number;
-}
-
-export interface TrackChanged {
-  readonly kind: 'trackChanged';
-  readonly lastIndex: number | undefined;
-  readonly lastPositionSeconds: number | undefined;
-  readonly lastTrackDurationSeconds: number | undefined;
-}
-
-export interface QueueEnded {
-  readonly kind: 'queueEnded';
-  readonly index: number;
-  readonly positionSeconds: number | undefined;
-}
-
-export type PlaybackTransition = TrackChanged | QueueEnded;
-
 export type SetDisplayedTrack = (track: PlaybackTrack | null) => void;
 
 export type MarkPlaceholder = (generation: number) => void;
@@ -107,9 +86,6 @@ export type MarkPlaceholder = (generation: number) => void;
 export type IsSkippable = (state: PlayerQueueStore) => boolean;
 
 export interface NativePlayback {
-  useProgress(updateIntervalMs: number): PlaybackProgress;
-  usePhase(): PlayerPhase;
-  useTransitions(onTransition: (transition: PlaybackTransition) => void): void;
   ensureSetup(): Promise<void>;
   applyRepeatMode(mode: RepeatMode): Promise<void>;
   createActions(setTrack: SetDisplayedTrack, initialIsPlaying: boolean): NativePlaybackActions;

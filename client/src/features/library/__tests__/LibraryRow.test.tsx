@@ -14,7 +14,7 @@ function render(...[ui, options]: Parameters<typeof baseRender>): ReturnType<typ
   return baseRender(ui, { wrapper: HttpLibraryPorts, ...options });
 }
 
-const { usePinnedStore } = testOffline;
+const { pinnedStore } = testOffline;
 
 beforeEach(() => {
   setWindowWidth(WINDOW_WIDTH.phone);
@@ -69,7 +69,7 @@ function rowChecked(): boolean | undefined {
 }
 
 beforeEach(() => {
-  usePinnedStore.setState({ entries: {} });
+  pinnedStore.setState({ entries: {} });
 });
 
 describe('LibraryRow — selection mode', () => {
@@ -294,7 +294,8 @@ const track = trackResponseFactory.build({
 });
 
 function renderWithPin(entry: PinnedEntry | undefined) {
-  usePinnedStore.setState({ entries: entry ? { [ID]: entry } : {} });
+  pinnedStore.setState({ entries: {} });
+  if (entry) pinnedStore.setState({ entries: { [ID]: entry } });
   render(<LibraryRow track={track} onPress={jest.fn()} onMore={jest.fn()} />);
 }
 

@@ -1,10 +1,4 @@
-import {
-  type TrackResponse,
-  type PlaybackState,
-  isCurrentlyPlaying,
-  canRetry,
-  isReady,
-} from '@shared/catalog';
+import { type TrackResponse, canRetry, isReady } from '@shared/catalog';
 import type { ComponentProps, ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { spacing, type MenuAnchor } from '@shared/ui';
@@ -15,7 +9,7 @@ import { LibraryRow } from '@features/library/view/LibraryRow';
 export type PlaylistTrackRowProps = {
   track: TrackResponse;
   selection: Selection;
-  playback: PlaybackState;
+  isPlaying: boolean;
   retry: ReturnType<typeof useRetryAcquisition>;
   onPlay: () => void;
   onOpen: () => void;
@@ -31,7 +25,7 @@ function baseProps(p: PlaylistTrackRowProps): LibraryRowProps {
     onMore: p.onMore,
     onLongPress: () => p.selection.begin(p.track.id),
     retrying: p.retry.isInFlight(p.track.id),
-    isPlaying: isCurrentlyPlaying(p.playback, { kind: 'library', trackId: p.track.id }),
+    isPlaying: p.isPlaying,
   };
 }
 

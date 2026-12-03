@@ -1,3 +1,5 @@
+import type { StoreApi } from 'zustand';
+
 export type UnpinAllOutcome = 'all-removed' | 'partial';
 
 export interface DownloadEntry {
@@ -10,10 +12,8 @@ export interface DownloadsState {
   unpinAll: () => UnpinAllOutcome;
 }
 
-export type DownloadsStore = <Selected>(select: (state: DownloadsState) => Selected) => Selected;
-
 export interface SettingsDownloads {
   supported: boolean;
-  store: DownloadsStore;
+  store: Pick<StoreApi<DownloadsState>, 'getState' | 'getInitialState' | 'subscribe'>;
   bytes: () => number;
 }

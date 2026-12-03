@@ -23,7 +23,7 @@ import { flushPromises } from '@testing/flushPromises';
 
 type PinnedStatus = PinnedEntry['status'];
 type UnpinBatchResult = Awaited<
-  ReturnType<ReturnType<typeof appOffline.usePinnedStore.getState>['unpinMany']>
+  ReturnType<ReturnType<typeof appOffline.pinnedStore.getState>['unpinMany']>
 >;
 
 type TestOffline = ReturnType<typeof createTestOffline>['offline'];
@@ -37,7 +37,7 @@ function freshOffline(store: FileStore = deviceFileStore): TestOffline {
 }
 
 const { offline: appOffline, files, index } = createTestOffline();
-const { usePinnedStore, resolvePinnedUri, repinIfPinned } = appOffline;
+const { pinnedStore, resolvePinnedUri, repinIfPinned } = appOffline;
 const { setPinnedFileStore } = files;
 const {
   flushIndex,
@@ -120,6 +120,10 @@ afterEach(() => {
 const MAX_ARRIVAL_ROUNDS = 200;
 const THIRD_REQUEST = 2;
 const SECOND_GENERATION = 2;
+const LARGE_INDEX_SIZE = 5000;
+const SETTLE_ROUNDS = 20;
+const TWO_IDS = 2;
+const THREE_IDS = 3;
 
 type PendingCall = {
   ids: readonly string[];
@@ -162,7 +166,7 @@ describe('store actions: pin, pinMany, unpin and unpinAll across every entry sta
       isWorking: boolean;
     }> = {},
   ): void {
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false, ...overrides });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false, ...overrides });
   }
 
   async function flushAsync(): Promise<void> {
@@ -189,9 +193,9 @@ describe('store actions: pin, pinMany, unpin and unpinAll across every entry sta
 
   describe('pin — reducer matrix over every entry state', () => {
     it('a fresh trackId, absent from an empty index, advances synchronously to downloading and drains the queue', () => {
-      usePinnedStore.getState().pin(asTrackId('t1'));
+      pinnedStore.getState().pin(asTrackId('t1'));
 
-      const { entries, queue, isWorking } = usePinnedStore.getState();
+      const { entries, queue, isWorking } = pinnedStore.getState();
       expect(entries['t1']).toEqual({ trackId: asTrackId('t1'), status: 'downloading' });
       expect(queue).toEqual([]);
       expect(isWorking).toBe(true);
@@ -200,9 +204,9 @@ describe('store actions: pin, pinMany, unpin and unpinAll across every entry sta
     it('a trackId absent from a non-empty index enqueues it, leaving unrelated entries untouched', () => {
       resetStore({ entries: { other: readyEntry('other') } });
 
-      usePinnedStore.getState().pin(asTrackId('t1'));
+      pinnedStore.getState().pin(asTrackId('t1'));
 
-      const { entries } = usePinnedStore.getState();
+      const { entries } = pinnedStore.getState();
       expect(entries['t1']?.status).toBe('downloading');
       expect(entries['other']).toEqual(readyEntry('other'));
     });
@@ -213,21 +217,21 @@ describe('store actions: pin, pinMany, unpin and unpinAll across every entry sta
         queue: [asTrackId('t1')],
       });
 
-      usePinnedStore.getState().pin(asTrackId('t1'));
+      pinnedStore.getState().pin(asTrackId('t1'));
 
-      expect(usePinnedStore.getState().entries['t1']).toEqual({
+      expect(pinnedStore.getState().entries['t1']).toEqual({
         trackId: asTrackId('t1'),
         status: 'queued',
       });
-      expect(usePinnedStore.getState().queue).toEqual(['t1']);
+      expect(pinnedStore.getState().queue).toEqual(['t1']);
     });
 
     it('a failed entry is retried — the "Retry download" tap', () => {
       resetStore({ entries: { t1: { trackId: asTrackId('t1'), status: 'failed' } } });
 
-      usePinnedStore.getState().pin(asTrackId('t1'));
+      pinnedStore.getState().pin(asTrackId('t1'));
 
-      expect(usePinnedStore.getState().entries['t1']?.status).toBe('downloading');
+      expect(pinnedStore.getState().entries['t1']?.status).toBe('downloading');
     });
 
     it.each<[string, PinnedEntry]>([
@@ -237,20 +241,20 @@ describe('store actions: pin, pinMany, unpin and unpinAll across every entry sta
       'illegal pair: a %s entry is not re-enqueued and the store is not touched at all',
       (_status, seedEntry) => {
         resetStore({ entries: { t1: seedEntry } });
-        const before = usePinnedStore.getState();
+        const before = pinnedStore.getState();
 
-        usePinnedStore.getState().pin(asTrackId('t1'));
+        pinnedStore.getState().pin(asTrackId('t1'));
 
-        expect(usePinnedStore.getState()).toBe(before);
+        expect(pinnedStore.getState()).toBe(before);
       },
     );
   });
 
   describe('pinMany — reducer matrix, and the filter that makes "Download rest" mean something', () => {
     it('on an empty index, queues every id and synchronously advances only the first to downloading', () => {
-      usePinnedStore.getState().pinMany([asTrackId('t1'), asTrackId('t2'), asTrackId('t3')]);
+      pinnedStore.getState().pinMany([asTrackId('t1'), asTrackId('t2'), asTrackId('t3')]);
 
-      const { entries, queue } = usePinnedStore.getState();
+      const { entries, queue } = pinnedStore.getState();
       expect(entries['t1']?.status).toBe('downloading');
       expect(entries['t2']?.status).toBe('queued');
       expect(entries['t3']?.status).toBe('queued');
@@ -267,7 +271,7 @@ describe('store actions: pin, pinMany, unpin and unpinAll across every entry sta
         },
       });
 
-      usePinnedStore
+      pinnedStore
         .getState()
         .pinMany([
           asTrackId('readyId'),
@@ -277,7 +281,7 @@ describe('store actions: pin, pinMany, unpin and unpinAll across every entry sta
           asTrackId('newId'),
         ]);
 
-      const { entries, queue } = usePinnedStore.getState();
+      const { entries, queue } = pinnedStore.getState();
       expect(entries['readyId']).toEqual(readyEntry('readyId'));
       expect(entries['dlId']).toEqual({ trackId: asTrackId('dlId'), status: 'downloading' });
       expect(entries['queuedId']).toEqual({ trackId: asTrackId('queuedId'), status: 'queued' });
@@ -290,19 +294,19 @@ describe('store actions: pin, pinMany, unpin and unpinAll across every entry sta
       resetStore({
         entries: { a: readyEntry('a'), b: { trackId: asTrackId('b'), status: 'downloading' } },
       });
-      const before = usePinnedStore.getState();
+      const before = pinnedStore.getState();
 
-      usePinnedStore.getState().pinMany([asTrackId('a'), asTrackId('b')]);
+      pinnedStore.getState().pinMany([asTrackId('a'), asTrackId('b')]);
 
-      expect(usePinnedStore.getState()).toBe(before);
+      expect(pinnedStore.getState()).toBe(before);
     });
 
     it('illegal pair: an empty id list touches nothing', () => {
-      const before = usePinnedStore.getState();
+      const before = pinnedStore.getState();
 
-      usePinnedStore.getState().pinMany([]);
+      pinnedStore.getState().pinMany([]);
 
-      expect(usePinnedStore.getState()).toBe(before);
+      expect(pinnedStore.getState()).toBe(before);
     });
   });
 
@@ -315,9 +319,9 @@ describe('store actions: pin, pinMany, unpin and unpinAll across every entry sta
     ])('removes a %s track from entries entirely', (_status, seedEntry) => {
       resetStore({ entries: { t1: seedEntry } });
 
-      usePinnedStore.getState().unpin(asTrackId('t1'));
+      pinnedStore.getState().unpin(asTrackId('t1'));
 
-      expect(usePinnedStore.getState().entries['t1']).toBeUndefined();
+      expect(pinnedStore.getState().entries['t1']).toBeUndefined();
     });
 
     it('removes the track from queue when present, regardless of the status recorded against it', () => {
@@ -329,15 +333,15 @@ describe('store actions: pin, pinMany, unpin and unpinAll across every entry sta
         queue: [asTrackId('t1'), asTrackId('t2')],
       });
 
-      usePinnedStore.getState().unpin(asTrackId('t1'));
+      pinnedStore.getState().unpin(asTrackId('t1'));
 
-      expect(usePinnedStore.getState().queue).toEqual(['t2']);
+      expect(pinnedStore.getState().queue).toEqual(['t2']);
     });
 
     it('on an empty index, unpinning an unknown track is a safe no-op', () => {
-      expect(() => usePinnedStore.getState().unpin(asTrackId('ghost'))).not.toThrow();
-      expect(usePinnedStore.getState().entries).toEqual({});
-      expect(usePinnedStore.getState().queue).toEqual([]);
+      expect(() => pinnedStore.getState().unpin(asTrackId('ghost'))).not.toThrow();
+      expect(pinnedStore.getState().entries).toEqual({});
+      expect(pinnedStore.getState().queue).toEqual([]);
     });
 
     it('a track not present in the index does not corrupt the rest of it', () => {
@@ -349,13 +353,13 @@ describe('store actions: pin, pinMany, unpin and unpinAll across every entry sta
         queue: [asTrackId('keep2')],
       });
 
-      usePinnedStore.getState().unpin(asTrackId('unknown'));
+      pinnedStore.getState().unpin(asTrackId('unknown'));
 
-      expect(usePinnedStore.getState().entries).toEqual({
+      expect(pinnedStore.getState().entries).toEqual({
         keep1: readyEntry('keep1'),
         keep2: { trackId: asTrackId('keep2'), status: 'queued' },
       });
-      expect(usePinnedStore.getState().queue).toEqual(['keep2']);
+      expect(pinnedStore.getState().queue).toEqual(['keep2']);
     });
   });
 
@@ -371,15 +375,15 @@ describe('store actions: pin, pinMany, unpin and unpinAll across every entry sta
         queue: [asTrackId('c')],
       });
 
-      usePinnedStore.getState().unpinAll();
+      pinnedStore.getState().unpinAll();
 
-      expect(usePinnedStore.getState().entries).toEqual({});
-      expect(usePinnedStore.getState().queue).toEqual([]);
+      expect(pinnedStore.getState().entries).toEqual({});
+      expect(pinnedStore.getState().queue).toEqual([]);
     });
 
     it('on an already-empty index, it stays empty and does not throw', () => {
-      expect(() => usePinnedStore.getState().unpinAll()).not.toThrow();
-      expect(usePinnedStore.getState().entries).toEqual({});
+      expect(() => pinnedStore.getState().unpinAll()).not.toThrow();
+      expect(pinnedStore.getState().entries).toEqual({});
     });
   });
 
@@ -390,43 +394,43 @@ describe('store actions: pin, pinMany, unpin and unpinAll across every entry sta
         queue: [asTrackId('t2')],
       });
 
-      usePinnedStore.getState().unpin(asTrackId('t1'));
-      const afterFirst = usePinnedStore.getState();
+      pinnedStore.getState().unpin(asTrackId('t1'));
+      const afterFirst = pinnedStore.getState();
 
-      usePinnedStore.getState().unpin(asTrackId('t1'));
+      pinnedStore.getState().unpin(asTrackId('t1'));
 
-      expect(usePinnedStore.getState().entries).toEqual(afterFirst.entries);
-      expect(usePinnedStore.getState().queue).toEqual(afterFirst.queue);
+      expect(pinnedStore.getState().entries).toEqual(afterFirst.entries);
+      expect(pinnedStore.getState().queue).toEqual(afterFirst.queue);
     });
 
     it('unpinAll twice: the second call leaves the index empty, same as the first', () => {
       resetStore({ entries: { t1: readyEntry('t1') } });
 
-      usePinnedStore.getState().unpinAll();
-      usePinnedStore.getState().unpinAll();
+      pinnedStore.getState().unpinAll();
+      pinnedStore.getState().unpinAll();
 
-      expect(usePinnedStore.getState().entries).toEqual({});
-      expect(usePinnedStore.getState().queue).toEqual([]);
+      expect(pinnedStore.getState().entries).toEqual({});
+      expect(pinnedStore.getState().queue).toEqual([]);
     });
 
     it('pin twice on an already-ready track: both calls are guarded no-ops, the entry never re-enters the queue', () => {
       const ready = readyEntry('t1');
       resetStore({ entries: { t1: ready } });
 
-      usePinnedStore.getState().pin(asTrackId('t1'));
-      usePinnedStore.getState().pin(asTrackId('t1'));
+      pinnedStore.getState().pin(asTrackId('t1'));
+      pinnedStore.getState().pin(asTrackId('t1'));
 
-      expect(usePinnedStore.getState().entries['t1']).toEqual(ready);
-      expect(usePinnedStore.getState().queue).toEqual([]);
+      expect(pinnedStore.getState().entries['t1']).toEqual(ready);
+      expect(pinnedStore.getState().queue).toEqual([]);
     });
 
     it('pinMany twice over the same ids does not duplicate a still-queued id in the queue', () => {
-      usePinnedStore.getState().pinMany([asTrackId('t1'), asTrackId('t2')]);
-      const queueAfterFirst = [...usePinnedStore.getState().queue];
+      pinnedStore.getState().pinMany([asTrackId('t1'), asTrackId('t2')]);
+      const queueAfterFirst = [...pinnedStore.getState().queue];
 
-      usePinnedStore.getState().pinMany([asTrackId('t1'), asTrackId('t2')]);
+      pinnedStore.getState().pinMany([asTrackId('t1'), asTrackId('t2')]);
 
-      expect(usePinnedStore.getState().queue).toEqual(queueAfterFirst);
+      expect(pinnedStore.getState().queue).toEqual(queueAfterFirst);
     });
   });
 });
@@ -447,7 +451,7 @@ describe('pinMany reports a per-batch result', () => {
   }
 
   beforeEach(() => {
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
   });
 
   describe('pinMany — per-batch result', () => {
@@ -456,13 +460,13 @@ describe('pinMany reports a per-batch result', () => {
 
       let result: unknown;
       await act(async () => {
-        result = await usePinnedStore
+        result = await pinnedStore
           .getState()
           .pinMany([asTrackId('A'), asTrackId('B'), asTrackId('C')]);
       });
 
       expect(result).toEqual({ requested: 3, failed: 1 });
-      expect(usePinnedStore.getState().entries['B']?.status).toBe('failed');
+      expect(pinnedStore.getState().entries['B']?.status).toBe('failed');
     });
 
     it('stays pending while a batch track is still downloading', async () => {
@@ -470,7 +474,7 @@ describe('pinMany reports a per-batch result', () => {
       serveAudioUrls(() => new Promise<ResolvedAudioUrl[]>((res) => (finish = res)));
 
       let settled = false;
-      const batch = usePinnedStore.getState().pinMany([asTrackId('A')]);
+      const batch = pinnedStore.getState().pinMany([asTrackId('A')]);
       void batch.then(() => (settled = true));
       await act(async () => flush());
       expect(settled).toBe(false);
@@ -484,7 +488,7 @@ describe('pinMany reports a per-batch result', () => {
     });
 
     it('only counts tracks the batch actually queued, and a track unpinned mid-batch is not a failure', async () => {
-      usePinnedStore.setState({
+      pinnedStore.setState({
         entries: {
           A: { trackId: asTrackId('A'), status: 'ready', uri: 'file:///a', version: 'v1' },
         },
@@ -492,10 +496,10 @@ describe('pinMany reports a per-batch result', () => {
       let finish!: (urls: ResolvedAudioUrl[]) => void;
       serveAudioUrls(() => new Promise<ResolvedAudioUrl[]>((res) => (finish = res)));
 
-      const batch = usePinnedStore.getState().pinMany([asTrackId('A'), asTrackId('B')]);
+      const batch = pinnedStore.getState().pinMany([asTrackId('A'), asTrackId('B')]);
       await act(async () => {
         await flushMicrotasks();
-        usePinnedStore.getState().unpin(asTrackId('B'));
+        pinnedStore.getState().unpin(asTrackId('B'));
         finish([resolved('B')]);
         await flush();
       });
@@ -507,10 +511,10 @@ describe('pinMany reports a per-batch result', () => {
       let finish!: (urls: ResolvedAudioUrl[]) => void;
       serveAudioUrls(() => new Promise<ResolvedAudioUrl[]>((res) => (finish = res)));
 
-      const batch = usePinnedStore.getState().pinMany([asTrackId('A')]);
+      const batch = pinnedStore.getState().pinMany([asTrackId('A')]);
       await act(async () => {
         await flushMicrotasks();
-        usePinnedStore.setState({
+        pinnedStore.setState({
           entries: { A: { trackId: asTrackId('A'), status: 'failed' } },
           lastChange: { entries: {}, ids: ['unrelated'] },
         });
@@ -522,7 +526,7 @@ describe('pinMany reports a per-batch result', () => {
     });
 
     it('resolves an empty result straight away when nothing needs downloading', async () => {
-      await expect(usePinnedStore.getState().pinMany([])).resolves.toEqual({
+      await expect(pinnedStore.getState().pinMany([])).resolves.toEqual({
         requested: 0,
         failed: 0,
       });
@@ -562,7 +566,7 @@ describe('the pinned index is written through to disk and loaded back on relaunc
   }
 
   beforeEach(() => {
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
   });
 
   afterEach(async () => {
@@ -571,16 +575,16 @@ describe('the pinned index is written through to disk and loaded back on relaunc
 
   describe('pin — writes through to disk, not just to memory', () => {
     it('persists the queued entry synchronously; the downloading transition only rides the coalesced write', () => {
-      usePinnedStore.getState().pin(asTrackId('t1'));
+      pinnedStore.getState().pin(asTrackId('t1'));
 
-      expect(usePinnedStore.getState().entries['t1']?.status).toBe('downloading');
+      expect(pinnedStore.getState().entries['t1']?.status).toBe('downloading');
       expect(readIndex()).toEqual({ t1: { trackId: asTrackId('t1'), status: 'queued' } });
     });
 
     it('persists the queued entry itself when a download is already in flight, so no mark follows to write it', () => {
-      usePinnedStore.setState({ entries: {}, queue: [], isWorking: true });
+      pinnedStore.setState({ entries: {}, queue: [], isWorking: true });
 
-      usePinnedStore.getState().pin(asTrackId('t1'));
+      pinnedStore.getState().pin(asTrackId('t1'));
 
       expect(readIndex()).toEqual({ t1: { trackId: asTrackId('t1'), status: 'queued' } });
     });
@@ -588,17 +592,17 @@ describe('the pinned index is written through to disk and loaded back on relaunc
 
   describe('pinMany — writes through to disk, not just to memory', () => {
     it('the on-disk index matches in-memory state exactly once the batch drains, for every fresh id', async () => {
-      await usePinnedStore.getState().pinMany([asTrackId('t1'), asTrackId('t2')]);
+      await pinnedStore.getState().pinMany([asTrackId('t1'), asTrackId('t2')]);
       await flushAsync();
 
-      expect(usePinnedStore.getState().isWorking).toBe(false);
-      expect(readIndex()).toEqual(usePinnedStore.getState().entries);
+      expect(pinnedStore.getState().isWorking).toBe(false);
+      expect(readIndex()).toEqual(pinnedStore.getState().entries);
     });
 
     it('persists every queued id of a batch when a download is already in flight, so no mark follows to write them', () => {
-      usePinnedStore.setState({ entries: {}, queue: [], isWorking: true });
+      pinnedStore.setState({ entries: {}, queue: [], isWorking: true });
 
-      usePinnedStore.getState().pinMany([asTrackId('t1'), asTrackId('t2')]);
+      pinnedStore.getState().pinMany([asTrackId('t1'), asTrackId('t2')]);
 
       expect(readIndex()).toEqual({
         t1: { trackId: asTrackId('t1'), status: 'queued' },
@@ -611,9 +615,9 @@ describe('the pinned index is written through to disk and loaded back on relaunc
     it('a removed track is gone from the on-disk index, and its sibling survives untouched', () => {
       const seed = { t1: readyEntry('t1'), t2: readyEntry('t2') };
       __fs.seedFile(INDEX_URI, JSON.stringify(seed));
-      usePinnedStore.setState({ entries: seed, queue: [], isWorking: false });
+      pinnedStore.setState({ entries: seed, queue: [], isWorking: false });
 
-      usePinnedStore.getState().unpin(asTrackId('t1'));
+      pinnedStore.getState().unpin(asTrackId('t1'));
 
       expect(readIndex()).toEqual({ t2: seed.t2 });
     });
@@ -623,13 +627,13 @@ describe('the pinned index is written through to disk and loaded back on relaunc
       const seededIndex = JSON.stringify({ entries: seed });
       __fs.seedFile(INDEX_URI, seededIndex);
       const queue = [asTrackId('t1')];
-      usePinnedStore.setState({ entries: seed, queue, isWorking: false });
+      pinnedStore.setState({ entries: seed, queue, isWorking: false });
 
-      usePinnedStore.getState().unpin(asTrackId('never-pinned'));
+      pinnedStore.getState().unpin(asTrackId('never-pinned'));
 
       expect(__fs.readFile(INDEX_URI)).toBe(seededIndex);
-      expect(usePinnedStore.getState().entries).toBe(seed);
-      expect(usePinnedStore.getState().queue).toBe(queue);
+      expect(pinnedStore.getState().entries).toBe(seed);
+      expect(pinnedStore.getState().queue).toBe(queue);
     });
   });
 
@@ -637,9 +641,9 @@ describe('the pinned index is written through to disk and loaded back on relaunc
     it('the on-disk index becomes exactly {}, not merely emptied in memory', () => {
       const seed = { t1: { trackId: asTrackId('t1'), status: 'queued' as const } };
       __fs.seedFile(INDEX_URI, JSON.stringify(seed));
-      usePinnedStore.setState({ entries: seed, queue: [asTrackId('t1')], isWorking: false });
+      pinnedStore.setState({ entries: seed, queue: [asTrackId('t1')], isWorking: false });
 
-      usePinnedStore.getState().unpinAll();
+      pinnedStore.getState().unpinAll();
 
       expect(readIndex()).toEqual({});
     });
@@ -648,9 +652,9 @@ describe('the pinned index is written through to disk and loaded back on relaunc
       __fs.seedFile(audioUri('t1'), 'audio-bytes-1');
       __fs.seedFile(audioUri('t2'), 'audio-bytes-2');
       const seed = { t1: readyEntry('t1'), t2: readyEntry('t2') };
-      usePinnedStore.setState({ entries: seed, queue: [], isWorking: false });
+      pinnedStore.setState({ entries: seed, queue: [], isWorking: false });
 
-      usePinnedStore.getState().unpinAll();
+      pinnedStore.getState().unpinAll();
 
       const remaining = __fs.allFiles();
       expect(remaining[audioUri('t1')]).toBeUndefined();
@@ -659,13 +663,13 @@ describe('the pinned index is written through to disk and loaded back on relaunc
 
     it('also deletes a stray file already on disk for a track that is still mid-download when sign-out fires', () => {
       __fs.seedFile(audioUri('t3'), 'partial-bytes-from-an-in-flight-download');
-      usePinnedStore.setState({
+      pinnedStore.setState({
         entries: { t3: { trackId: asTrackId('t3'), status: 'downloading' } },
         queue: [],
         isWorking: true,
       });
 
-      usePinnedStore.getState().unpinAll();
+      pinnedStore.getState().unpinAll();
 
       expect(__fs.allFiles()[audioUri('t3')]).toBeUndefined();
     });
@@ -676,7 +680,7 @@ describe('the pinned index is written through to disk and loaded back on relaunc
       const warn = captureWarnings();
       __fs.failNext('write', new Error('disk full'));
 
-      expect(() => usePinnedStore.getState().pin(asTrackId('t1'))).not.toThrow();
+      expect(() => pinnedStore.getState().pin(asTrackId('t1'))).not.toThrow();
 
       expect(warn).toHaveBeenCalledWith(
         '[offline] failed to persist pinned index; keeping in-memory only',
@@ -686,7 +690,7 @@ describe('the pinned index is written through to disk and loaded back on relaunc
           error: expect.objectContaining({ message: 'disk full' }),
         }),
       );
-      expect(usePinnedStore.getState().entries['t1']).toMatchObject({
+      expect(pinnedStore.getState().entries['t1']).toMatchObject({
         trackId: 't1',
         status: 'downloading',
       });
@@ -695,27 +699,27 @@ describe('the pinned index is written through to disk and loaded back on relaunc
 
   describe('relaunch — what one session persists is exactly what a fresh module import loads back', () => {
     it('a session left with entries queued and downloading survives a fresh import unchanged', () => {
-      usePinnedStore.getState().pin(asTrackId('t1'));
-      usePinnedStore.getState().pinMany([asTrackId('t2'), asTrackId('t3')]);
+      pinnedStore.getState().pin(asTrackId('t1'));
+      pinnedStore.getState().pinMany([asTrackId('t2'), asTrackId('t3')]);
       const persistedBeforeRelaunch = readIndex();
 
       let reloadedEntries: Record<string, PinnedEntry> | undefined;
       jest.isolateModules(() => {
         const mod = freshOffline();
-        reloadedEntries = mod.usePinnedStore.getState().entries;
+        reloadedEntries = mod.pinnedStore.getState().entries;
       });
 
       expect(reloadedEntries).toEqual(persistedBeforeRelaunch);
     });
 
     it('a session left fully unpinned survives a fresh import as an empty index', () => {
-      usePinnedStore.getState().pin(asTrackId('t1'));
-      usePinnedStore.getState().unpin(asTrackId('t1'));
+      pinnedStore.getState().pin(asTrackId('t1'));
+      pinnedStore.getState().unpin(asTrackId('t1'));
 
       let reloadedEntries: Record<string, PinnedEntry> | undefined;
       jest.isolateModules(() => {
         const mod = freshOffline();
-        reloadedEntries = mod.usePinnedStore.getState().entries;
+        reloadedEntries = mod.pinnedStore.getState().entries;
       });
 
       expect(reloadedEntries).toEqual({});
@@ -730,7 +734,7 @@ describe('the pinned index is written through to disk and loaded back on relaunc
       let reloadedEntries: Record<string, PinnedEntry> | undefined;
       jest.isolateModules(() => {
         const mod = freshOffline();
-        reloadedEntries = mod.usePinnedStore.getState().entries;
+        reloadedEntries = mod.pinnedStore.getState().entries;
       });
 
       expect(reloadedEntries?.['t1']).toEqual({
@@ -761,13 +765,13 @@ describe('loading, validating and coalescing writes of the pinned index', () => 
     let entries: Record<string, PinnedEntry> = {};
     jest.isolateModules(() => {
       const mod = freshOffline();
-      entries = mod.usePinnedStore.getState().entries;
+      entries = mod.pinnedStore.getState().entries;
     });
     return entries;
   }
 
   beforeEach(() => {
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
   });
 
   describe('loadIndex — legacy pinned.json shapes must not crash app launch', () => {
@@ -929,7 +933,7 @@ describe('loading, validating and coalescing writes of the pinned index', () => 
   describe('adversarial — a shape the types promise cannot exist', () => {
     function setRawEntries(raw: unknown): void {
       const entries: Record<string, PinnedEntry> = JSON.parse(JSON.stringify(raw));
-      usePinnedStore.setState({
+      pinnedStore.setState({
         entries,
         queue: [],
         isWorking: false,
@@ -958,9 +962,9 @@ describe('loading, validating and coalescing writes of the pinned index', () => 
     it('unpin removes a null entry without throwing, leaving a real neighbor entry intact', () => {
       setRawEntries({ t1: null, t2: readyEntry('t2') });
 
-      expect(() => usePinnedStore.getState().unpin(asTrackId('t1'))).not.toThrow();
-      expect(usePinnedStore.getState().entries['t1']).toBeUndefined();
-      expect(usePinnedStore.getState().entries['t2']).toEqual(readyEntry('t2'));
+      expect(() => pinnedStore.getState().unpin(asTrackId('t1'))).not.toThrow();
+      expect(pinnedStore.getState().entries['t1']).toBeUndefined();
+      expect(pinnedStore.getState().entries['t2']).toEqual(readyEntry('t2'));
     });
 
     describe('a very large index', () => {
@@ -977,15 +981,23 @@ describe('loading, validating and coalescing writes of the pinned index', () => 
       }
 
       it('unpinAll clears every one of 5000 entries', () => {
-        usePinnedStore.setState({ entries: buildLargeIndex(5000), queue: [], isWorking: false });
+        pinnedStore.setState({
+          entries: buildLargeIndex(LARGE_INDEX_SIZE),
+          queue: [],
+          isWorking: false,
+        });
 
-        usePinnedStore.getState().unpinAll();
+        pinnedStore.getState().unpinAll();
 
-        expect(Object.keys(usePinnedStore.getState().entries)).toHaveLength(0);
+        expect(Object.keys(pinnedStore.getState().entries)).toHaveLength(0);
       });
 
       it('resolvePinnedUri finds the right entry in a 5000-entry index without confusing neighbors', () => {
-        usePinnedStore.setState({ entries: buildLargeIndex(5000), queue: [], isWorking: false });
+        pinnedStore.setState({
+          entries: buildLargeIndex(LARGE_INDEX_SIZE),
+          queue: [],
+          isWorking: false,
+        });
 
         expect(resolvePinnedUri(asTrackId('t2500'))).toBe(`${AUDIO_DIR_URI}/t2500.mp3`);
         expect(resolvePinnedUri(asTrackId('t2501'))).toBeUndefined();
@@ -997,12 +1009,12 @@ describe('loading, validating and coalescing writes of the pinned index', () => 
     it('a write failure leaves memory ahead of disk — a relaunch would resurrect the removed track', () => {
       const priorOnDisk = { t1: readyEntry('t1') };
       __fs.seedFile(INDEX_URI, JSON.stringify(priorOnDisk));
-      usePinnedStore.setState({ entries: priorOnDisk, queue: [], isWorking: false });
+      pinnedStore.setState({ entries: priorOnDisk, queue: [], isWorking: false });
       __fs.failNext('write', new Error('disk full'));
 
-      usePinnedStore.getState().unpin(asTrackId('t1'));
+      pinnedStore.getState().unpin(asTrackId('t1'));
 
-      expect(usePinnedStore.getState().entries['t1']).toBeUndefined();
+      expect(pinnedStore.getState().entries['t1']).toBeUndefined();
       expect(__fs.readFile(INDEX_URI)).toBe(JSON.stringify(priorOnDisk));
     });
 
@@ -1022,12 +1034,12 @@ describe('loading, validating and coalescing writes of the pinned index', () => 
 
     it('a createDirectory failure against the index directory makes saveIndex silently swallow the write', () => {
       __fs.seedDirectory(AUDIO_DIR_URI);
-      usePinnedStore.setState({ entries: { t1: readyEntry('t1') }, queue: [], isWorking: false });
+      pinnedStore.setState({ entries: { t1: readyEntry('t1') }, queue: [], isWorking: false });
       __fs.failNext('createDirectory', new Error('disk full'));
 
-      usePinnedStore.getState().unpin(asTrackId('t1'));
+      pinnedStore.getState().unpin(asTrackId('t1'));
 
-      expect(usePinnedStore.getState().entries['t1']).toBeUndefined();
+      expect(pinnedStore.getState().entries['t1']).toBeUndefined();
       expect(__fs.readFile(INDEX_URI)).toBeUndefined();
     });
   });
@@ -1129,7 +1141,7 @@ describe('reconcile squares the index with the files on disk', () => {
       isWorking: boolean;
     }> = {},
   ): void {
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false, ...overrides });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false, ...overrides });
   }
 
   async function flush(rounds = 20): Promise<void> {
@@ -1172,9 +1184,9 @@ describe('reconcile squares the index with the files on disk', () => {
         const trackId = `cell-${status}-${String(filePresent)}`;
         seedCell(trackId, status, filePresent);
 
-        usePinnedStore.getState().reconcile();
+        pinnedStore.getState().reconcile();
 
-        const entry = usePinnedStore.getState().entries[trackId];
+        const entry = pinnedStore.getState().entries[trackId];
         if (expected === 'dropped') {
           expect(entry).toBeUndefined();
         } else if (expected === 'ready') {
@@ -1206,9 +1218,9 @@ describe('reconcile squares the index with the files on disk', () => {
         isWorking: true,
       });
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
-      const { entries, queue } = usePinnedStore.getState();
+      const { entries, queue } = pinnedStore.getState();
       expect(entries['present-ready']).toEqual({
         trackId: asTrackId('present-ready'),
         status: 'ready',
@@ -1241,9 +1253,9 @@ describe('reconcile squares the index with the files on disk', () => {
       __fs.seedFile(audioUri('orphan-file'), 'audio-bytes');
       resetStore({ entries: {}, isWorking: true });
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
-      expect(usePinnedStore.getState().entries).toEqual({});
+      expect(pinnedStore.getState().entries).toEqual({});
     });
   });
 
@@ -1254,14 +1266,14 @@ describe('reconcile squares the index with the files on disk', () => {
         const trackId = `idem-${status}-${String(filePresent)}`;
         seedCell(trackId, status, filePresent);
 
-        usePinnedStore.getState().reconcile();
-        const once = usePinnedStore.getState().entries;
-        const onceQueue = usePinnedStore.getState().queue;
+        pinnedStore.getState().reconcile();
+        const once = pinnedStore.getState().entries;
+        const onceQueue = pinnedStore.getState().queue;
 
-        usePinnedStore.getState().reconcile();
+        pinnedStore.getState().reconcile();
 
-        expect(usePinnedStore.getState().entries).toEqual(once);
-        expect(usePinnedStore.getState().queue).toEqual(onceQueue);
+        expect(pinnedStore.getState().entries).toEqual(once);
+        expect(pinnedStore.getState().queue).toEqual(onceQueue);
       },
     );
 
@@ -1276,13 +1288,13 @@ describe('reconcile squares the index with the files on disk', () => {
         isWorking: true,
       });
 
-      usePinnedStore.getState().reconcile();
-      const once = usePinnedStore.getState().entries;
+      pinnedStore.getState().reconcile();
+      const once = pinnedStore.getState().entries;
       const onceRaw = __fs.readFile(INDEX_URI);
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
-      expect(usePinnedStore.getState().entries).toEqual(once);
+      expect(pinnedStore.getState().entries).toEqual(once);
       expect(__fs.readFile(INDEX_URI)).toBe(onceRaw);
     });
   });
@@ -1305,7 +1317,7 @@ describe('reconcile squares the index with the files on disk', () => {
         isWorking: true,
       });
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
       const raw = __fs.readFile(INDEX_URI);
       expect(raw).toEqual(expect.any(String));
@@ -1319,7 +1331,7 @@ describe('reconcile squares the index with the files on disk', () => {
 
     it('a fresh launch reads the stale persisted index, and reconcile then corrects it and overwrites the stale file', () => {
       let freshFsModule: { __fs: typeof __fs } | undefined;
-      let freshStoreModule: { usePinnedStore: typeof usePinnedStore } | undefined;
+      let freshStoreModule: { pinnedStore: typeof pinnedStore } | undefined;
 
       jest.isolateModules(() => {
         const loadedFs: { __fs: typeof __fs } = require('expo-file-system');
@@ -1338,7 +1350,7 @@ describe('reconcile squares the index with the files on disk', () => {
       });
 
       const freshFs = freshFsModule!.__fs;
-      const freshStore = freshStoreModule!.usePinnedStore;
+      const freshStore = freshStoreModule!.pinnedStore;
 
       expect(freshStore.getState().entries['relaunched']).toEqual({
         trackId: asTrackId('relaunched'),
@@ -1363,9 +1375,9 @@ describe('reconcile squares the index with the files on disk', () => {
       const malformed: PinnedEntry = JSON.parse('{"status":"ready"}');
       resetStore({ entries: { 'clean-key': malformed }, isWorking: true });
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
-      expect(usePinnedStore.getState().entries['clean-key']).toEqual({
+      expect(pinnedStore.getState().entries['clean-key']).toEqual({
         trackId: asTrackId('clean-key'),
         status: 'ready',
         uri: audioUri('clean-key'),
@@ -1381,23 +1393,23 @@ describe('reconcile squares the index with the files on disk', () => {
         isWorking: true,
       });
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
-      expect(usePinnedStore.getState().entries['right-key']).toEqual({
+      expect(pinnedStore.getState().entries['right-key']).toEqual({
         trackId: asTrackId('right-key'),
         status: 'ready',
         uri: audioUri('right-key'),
       });
-      expect(usePinnedStore.getState().entries['someone-elses-id']).toBeUndefined();
+      expect(pinnedStore.getState().entries['someone-elses-id']).toBeUndefined();
     });
 
     it('drops an entry carrying a status this version does not recognize when its file is gone, instead of trusting it', () => {
       const malformed: PinnedEntry = JSON.parse('{"trackId":"weird-status","status":"paused"}');
       resetStore({ entries: { 'weird-status': malformed }, isWorking: true });
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
-      expect(usePinnedStore.getState().entries['weird-status']).toBeUndefined();
+      expect(pinnedStore.getState().entries['weird-status']).toBeUndefined();
     });
 
     it('still trusts the file over an unrecognized status when the file really is there', () => {
@@ -1405,9 +1417,9 @@ describe('reconcile squares the index with the files on disk', () => {
       const malformed: PinnedEntry = JSON.parse('{"trackId":"weird-status-2","status":"paused"}');
       resetStore({ entries: { 'weird-status-2': malformed }, isWorking: true });
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
-      expect(usePinnedStore.getState().entries['weird-status-2']).toEqual({
+      expect(pinnedStore.getState().entries['weird-status-2']).toEqual({
         trackId: asTrackId('weird-status-2'),
         status: 'ready',
         uri: audioUri('weird-status-2'),
@@ -1420,8 +1432,8 @@ describe('reconcile squares the index with the files on disk', () => {
         isWorking: true,
       });
 
-      expect(() => usePinnedStore.getState().reconcile()).not.toThrow();
-      expect(usePinnedStore.getState().entries['']?.status).not.toBe('ready');
+      expect(() => pinnedStore.getState().reconcile()).not.toThrow();
+      expect(pinnedStore.getState().entries['']?.status).not.toBe('ready');
     });
   });
 
@@ -1438,9 +1450,9 @@ describe('reconcile squares the index with the files on disk', () => {
         isWorking: true,
       });
 
-      expect(() => usePinnedStore.getState().reconcile()).not.toThrow();
+      expect(() => pinnedStore.getState().reconcile()).not.toThrow();
 
-      const { entries } = usePinnedStore.getState();
+      const { entries } = pinnedStore.getState();
       expect(entries['real-track']).toEqual({
         trackId: asTrackId('real-track'),
         status: 'ready',
@@ -1459,9 +1471,9 @@ describe('reconcile squares the index with the files on disk', () => {
         isWorking: true,
       });
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
-      expect(usePinnedStore.getState().entries['t1']).toEqual({
+      expect(pinnedStore.getState().entries['t1']).toEqual({
         trackId: asTrackId('t1'),
         status: 'queued',
       });
@@ -1476,9 +1488,9 @@ describe('reconcile squares the index with the files on disk', () => {
         isWorking: true,
       });
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
-      expect(usePinnedStore.getState().entries['partial-track']).toEqual({
+      expect(pinnedStore.getState().entries['partial-track']).toEqual({
         trackId: asTrackId('partial-track'),
         status: 'queued',
       });
@@ -1494,7 +1506,7 @@ describe('reconcile squares the index with the files on disk', () => {
       });
       __fs.failNext('createDirectory', new Error('EIO: i/o error listing offline-audio'));
 
-      expect(() => usePinnedStore.getState().reconcile()).not.toThrow();
+      expect(() => pinnedStore.getState().reconcile()).not.toThrow();
     });
 
     it('leaves a ready entry untouched when listing the audio directory fails, instead of concluding every file is gone', () => {
@@ -1505,9 +1517,9 @@ describe('reconcile squares the index with the files on disk', () => {
       });
       __fs.failNext('createDirectory', new Error('EIO: i/o error listing offline-audio'));
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
-      expect(usePinnedStore.getState().entries['t-ready']).toEqual({
+      expect(pinnedStore.getState().entries['t-ready']).toEqual({
         trackId: asTrackId('t-ready'),
         status: 'ready',
         uri: 'stale-uri',
@@ -1526,7 +1538,7 @@ describe('reconcile squares the index with the files on disk', () => {
       });
       __fs.failNext('createDirectory', new Error('EIO: i/o error listing offline-audio'));
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
       expect(__fs.readFile(INDEX_URI)).toBe(
         JSON.stringify({ 't-ready': { trackId: asTrackId('t-ready'), status: 'ready' } }),
@@ -1538,9 +1550,9 @@ describe('reconcile squares the index with the files on disk', () => {
       resetStore({ entries: { 't-ready': { trackId: asTrackId('t-ready'), status: 'queued' } } });
       __fs.failNext('write', new Error('ENOSPC: no space left on device'));
 
-      expect(() => usePinnedStore.getState().reconcile()).not.toThrow();
+      expect(() => pinnedStore.getState().reconcile()).not.toThrow();
 
-      expect(usePinnedStore.getState().entries['t-ready']).toEqual({
+      expect(pinnedStore.getState().entries['t-ready']).toEqual({
         trackId: asTrackId('t-ready'),
         status: 'ready',
         uri: audioUri('t-ready'),
@@ -1555,7 +1567,7 @@ describe('reconcile squares the index with the files on disk', () => {
         entries: { interrupted: { trackId: asTrackId('interrupted'), status: 'downloading' } },
       });
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
       await act(async () => flushMicrotasks());
       expect(calls).toHaveLength(1);
@@ -1568,16 +1580,16 @@ describe('reconcile squares the index with the files on disk', () => {
         entries: { interrupted: { trackId: asTrackId('interrupted'), status: 'downloading' } },
       });
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
       await act(async () => {
         (await callAt(calls, 0)).resolve([]);
         await flush();
       });
 
-      expect(usePinnedStore.getState().entries['interrupted']?.status).toBe('failed');
-      expect(usePinnedStore.getState().queue).toEqual([]);
-      expect(usePinnedStore.getState().isWorking).toBe(false);
+      expect(pinnedStore.getState().entries['interrupted']?.status).toBe('failed');
+      expect(pinnedStore.getState().queue).toEqual([]);
+      expect(pinnedStore.getState().isWorking).toBe(false);
     });
 
     it('never kicks the worker when reconcile requeues nothing', async () => {
@@ -1589,7 +1601,7 @@ describe('reconcile squares the index with the files on disk', () => {
         },
       });
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
       await act(async () => flushMicrotasks());
       expect(calls).toHaveLength(0);
@@ -1609,7 +1621,7 @@ describe('reconcile squares the index with the files on disk', () => {
         isWorking: true,
       });
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
       expect(resolvePinnedUri(asTrackId('vanished-track'))).toBeUndefined();
     });
@@ -1620,9 +1632,9 @@ describe('reconcile squares the index with the files on disk', () => {
         isWorking: true,
       });
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
-      expect(usePinnedStore.getState().entries['interrupted']).toEqual({
+      expect(pinnedStore.getState().entries['interrupted']).toEqual({
         trackId: asTrackId('interrupted'),
         status: 'queued',
       });
@@ -1635,7 +1647,7 @@ describe('reconcile squares the index with the files on disk', () => {
         isWorking: true,
       });
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
       expect(resolvePinnedUri(asTrackId('recovered'))).toBe(audioUri('recovered'));
     });
@@ -1653,7 +1665,7 @@ describe('the download worker', () => {
   }
 
   function readyUri(trackId: string): string | undefined {
-    const entry = usePinnedStore.getState().entries[trackId];
+    const entry = pinnedStore.getState().entries[trackId];
     return entry?.status === 'ready' ? entry.uri : undefined;
   }
 
@@ -1676,22 +1688,22 @@ describe('the download worker', () => {
   }
 
   beforeEach(() => {
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
   });
 
   describe('runQueue — isWorking reentrancy guard', () => {
     it('a second pin() arriving while the first track is still downloading does not issue a second concurrent url resolution', async () => {
       const calls = captureAudioUrlCalls();
 
-      usePinnedStore.getState().pin(asTrackId('A'));
+      pinnedStore.getState().pin(asTrackId('A'));
       await act(async () => flushMicrotasks());
       expect(calls).toHaveLength(1);
       expect(calls[0]?.ids).toEqual(['A']);
 
-      usePinnedStore.getState().pin(asTrackId('B'));
+      pinnedStore.getState().pin(asTrackId('B'));
       await act(async () => flushMicrotasks());
       expect(calls).toHaveLength(1);
-      expect(usePinnedStore.getState().entries['B']?.status).toBe('queued');
+      expect(pinnedStore.getState().entries['B']?.status).toBe('queued');
 
       await act(async () => {
         (await callAt(calls, 0)).resolve([resolved('A')]);
@@ -1700,26 +1712,26 @@ describe('the download worker', () => {
 
       expect(calls).toHaveLength(2);
       expect(calls[1]?.ids).toEqual(['B']);
-      expect(usePinnedStore.getState().entries['A']?.status).toBe('ready');
+      expect(pinnedStore.getState().entries['A']?.status).toBe('ready');
 
       await act(async () => {
         (await callAt(calls, 1)).resolve([resolved('B')]);
         await flush();
       });
 
-      expect(usePinnedStore.getState().entries['B']?.status).toBe('ready');
-      expect(usePinnedStore.getState().isWorking).toBe(false);
-      expect(usePinnedStore.getState().queue).toEqual([]);
+      expect(pinnedStore.getState().entries['B']?.status).toBe('ready');
+      expect(pinnedStore.getState().isWorking).toBe(false);
+      expect(pinnedStore.getState().queue).toEqual([]);
     });
 
     it('pinMany() arriving mid-download queues its tracks behind the running worker instead of starting concurrent downloads', async () => {
       const calls = captureAudioUrlCalls();
 
-      usePinnedStore.getState().pin(asTrackId('A'));
+      pinnedStore.getState().pin(asTrackId('A'));
       await act(async () => flushMicrotasks());
       expect(calls).toHaveLength(1);
 
-      usePinnedStore.getState().pinMany([asTrackId('B'), asTrackId('C')]);
+      pinnedStore.getState().pinMany([asTrackId('B'), asTrackId('C')]);
       await act(async () => flushMicrotasks());
       expect(calls).toHaveLength(1);
 
@@ -1742,42 +1754,42 @@ describe('the download worker', () => {
         await flush();
       });
 
-      expect(usePinnedStore.getState().entries['A']?.status).toBe('ready');
-      expect(usePinnedStore.getState().entries['B']?.status).toBe('ready');
-      expect(usePinnedStore.getState().entries['C']?.status).toBe('ready');
-      expect(usePinnedStore.getState().isWorking).toBe(false);
+      expect(pinnedStore.getState().entries['A']?.status).toBe('ready');
+      expect(pinnedStore.getState().entries['B']?.status).toBe('ready');
+      expect(pinnedStore.getState().entries['C']?.status).toBe('ready');
+      expect(pinnedStore.getState().isWorking).toBe(false);
     });
 
     it('unpin() of the currently-downloading track removes it immediately, and the worker is not left wedged once the in-flight transfer settles', async () => {
       const calls = captureAudioUrlCalls();
 
-      usePinnedStore.getState().pin(asTrackId('A'));
-      expect(usePinnedStore.getState().entries['A']?.status).toBe('downloading');
+      pinnedStore.getState().pin(asTrackId('A'));
+      expect(pinnedStore.getState().entries['A']?.status).toBe('downloading');
 
-      usePinnedStore.getState().unpin(asTrackId('A'));
-      expect(usePinnedStore.getState().entries['A']).toBeUndefined();
+      pinnedStore.getState().unpin(asTrackId('A'));
+      expect(pinnedStore.getState().entries['A']).toBeUndefined();
 
       await act(async () => {
         (await callAt(calls, 0)).resolve([resolved('A')]);
         await flush();
       });
 
-      expect(usePinnedStore.getState().entries['A']).toBeUndefined();
+      expect(pinnedStore.getState().entries['A']).toBeUndefined();
       expect(__fs.allFiles()[pinnedUri('A.mp3')]).toBeUndefined();
-      expect(usePinnedStore.getState().isWorking).toBe(false);
+      expect(pinnedStore.getState().isWorking).toBe(false);
     });
 
     it('unpinAll() mid-download (sign-out) tears down the in-flight track and drops any tracks still waiting behind it, without ever resolving their urls', async () => {
       const calls = captureAudioUrlCalls();
 
-      usePinnedStore.getState().pinMany([asTrackId('A'), asTrackId('B')]);
+      pinnedStore.getState().pinMany([asTrackId('A'), asTrackId('B')]);
       await act(async () => flushMicrotasks());
       expect(calls).toHaveLength(1);
       expect(calls[0]?.ids).toEqual(['A']);
 
-      usePinnedStore.getState().unpinAll();
-      expect(usePinnedStore.getState().entries).toEqual({});
-      expect(usePinnedStore.getState().queue).toEqual([]);
+      pinnedStore.getState().unpinAll();
+      expect(pinnedStore.getState().entries).toEqual({});
+      expect(pinnedStore.getState().queue).toEqual([]);
 
       await act(async () => {
         (await callAt(calls, 0)).resolve([resolved('A')]);
@@ -1785,10 +1797,10 @@ describe('the download worker', () => {
       });
 
       expect(calls).toHaveLength(1);
-      expect(usePinnedStore.getState().entries).toEqual({});
+      expect(pinnedStore.getState().entries).toEqual({});
       expect(__fs.readFile(pinnedUri('A.mp3'))).toBeUndefined();
       expect(__fs.readFile(pinnedUri('B.mp3'))).toBeUndefined();
-      expect(usePinnedStore.getState().isWorking).toBe(false);
+      expect(pinnedStore.getState().isWorking).toBe(false);
     });
   });
 
@@ -1796,15 +1808,15 @@ describe('the download worker', () => {
     it('is not left wedged after a failure: a fresh pin right after a failed download starts a new worker immediately', async () => {
       const calls = captureAudioUrlCalls();
 
-      usePinnedStore.getState().pin(asTrackId('A'));
+      pinnedStore.getState().pin(asTrackId('A'));
       await act(async () => {
         (await callAt(calls, 0)).resolve(HTTP_NOT_FOUND);
         await flush();
       });
-      expect(usePinnedStore.getState().isWorking).toBe(false);
+      expect(pinnedStore.getState().isWorking).toBe(false);
 
-      usePinnedStore.getState().pin(asTrackId('B'));
-      expect(usePinnedStore.getState().entries['B']?.status).toBe('downloading');
+      pinnedStore.getState().pin(asTrackId('B'));
+      expect(pinnedStore.getState().entries['B']?.status).toBe('downloading');
       await act(async () => flushMicrotasks());
       expect(calls).toHaveLength(2);
     });
@@ -1814,50 +1826,50 @@ describe('the download worker', () => {
     it('resolves a signed url, writes the file and marks the entry ready with the local uri', async () => {
       const calls = captureAudioUrlCalls();
 
-      usePinnedStore.getState().pin(asTrackId('A'));
-      expect(usePinnedStore.getState().entries['A']?.status).toBe('downloading');
+      pinnedStore.getState().pin(asTrackId('A'));
+      expect(pinnedStore.getState().entries['A']?.status).toBe('downloading');
 
       await act(async () => {
         (await callAt(calls, 0)).resolve([resolved('A')]);
         await flush();
       });
 
-      expect(usePinnedStore.getState().entries['A']).toEqual({
+      expect(pinnedStore.getState().entries['A']).toEqual({
         trackId: 'A',
         status: 'ready',
         uri: pinnedUri('A.mp3'),
         version: 'v1',
       });
-      expect(usePinnedStore.getState().isWorking).toBe(false);
+      expect(pinnedStore.getState().isWorking).toBe(false);
     });
 
     it('a resolved-urls response that omits the requested id (an empty array) lands the entry in failed rather than hanging the worker', async () => {
       const calls = captureAudioUrlCalls();
 
-      usePinnedStore.getState().pin(asTrackId('A'));
+      pinnedStore.getState().pin(asTrackId('A'));
 
       await act(async () => {
         (await callAt(calls, 0)).resolve([]);
         await flush();
       });
 
-      expect(usePinnedStore.getState().entries['A']?.status).toBe('failed');
-      expect(usePinnedStore.getState().isWorking).toBe(false);
-      expect(usePinnedStore.getState().queue).toEqual([]);
+      expect(pinnedStore.getState().entries['A']?.status).toBe('failed');
+      expect(pinnedStore.getState().isWorking).toBe(false);
+      expect(pinnedStore.getState().queue).toEqual([]);
     });
 
     it('a refused url resolution (404) marks the entry failed', async () => {
       const calls = captureAudioUrlCalls();
 
-      usePinnedStore.getState().pin(asTrackId('A'));
+      pinnedStore.getState().pin(asTrackId('A'));
 
       await act(async () => {
         (await callAt(calls, 0)).resolve(HTTP_NOT_FOUND);
         await flush();
       });
 
-      expect(usePinnedStore.getState().entries['A']?.status).toBe('failed');
-      expect(usePinnedStore.getState().isWorking).toBe(false);
+      expect(pinnedStore.getState().entries['A']?.status).toBe('failed');
+      expect(pinnedStore.getState().isWorking).toBe(false);
     });
 
     const RETRY_WINDOW_MS = 4_000;
@@ -1877,7 +1889,7 @@ describe('the download worker', () => {
       jest.useFakeTimers();
       try {
         const calls = captureAudioUrlCalls();
-        usePinnedStore.getState().pin(asTrackId('A'));
+        pinnedStore.getState().pin(asTrackId('A'));
 
         for (let attempt = 0; attempt < 3; attempt += 1) {
           __fs.failNext('download', new Error('stream disconnected'));
@@ -1886,7 +1898,7 @@ describe('the download worker', () => {
             await flush();
           });
           if (attempt < 2) {
-            expect(usePinnedStore.getState().entries['A']?.status).toBe('downloading');
+            expect(pinnedStore.getState().entries['A']?.status).toBe('downloading');
             await act(async () => {
               await advanceUntilRequest(calls, calls.length + 1);
             });
@@ -1895,8 +1907,8 @@ describe('the download worker', () => {
 
         await act(async () => flushMicrotasks());
         expect(calls).toHaveLength(3);
-        expect(usePinnedStore.getState().entries['A']?.status).toBe('failed');
-        expect(usePinnedStore.getState().isWorking).toBe(false);
+        expect(pinnedStore.getState().entries['A']?.status).toBe('failed');
+        expect(pinnedStore.getState().isWorking).toBe(false);
       } finally {
         jest.useRealTimers();
       }
@@ -1905,14 +1917,14 @@ describe('the download worker', () => {
     it('a failed track is offered for retry: pinning it again after a failure starts a fresh download rather than staying pending forever', async () => {
       const calls = captureAudioUrlCalls();
 
-      usePinnedStore.getState().pin(asTrackId('A'));
+      pinnedStore.getState().pin(asTrackId('A'));
       await act(async () => {
         (await callAt(calls, 0)).resolve([]);
         await flush();
       });
-      expect(usePinnedStore.getState().entries['A']?.status).toBe('failed');
+      expect(pinnedStore.getState().entries['A']?.status).toBe('failed');
 
-      usePinnedStore.getState().pin(asTrackId('A'));
+      pinnedStore.getState().pin(asTrackId('A'));
       await act(async () => flushMicrotasks());
       expect(calls).toHaveLength(2);
 
@@ -1921,19 +1933,19 @@ describe('the download worker', () => {
         await flush();
       });
 
-      expect(usePinnedStore.getState().entries['A']?.status).toBe('ready');
+      expect(pinnedStore.getState().entries['A']?.status).toBe('ready');
     });
 
     it('an index write failure while marking the entry ready leaves in-memory state correct but the persisted index silently stale', async () => {
       const calls = captureAudioUrlCalls();
 
-      usePinnedStore.getState().pin(asTrackId('A'));
+      pinnedStore.getState().pin(asTrackId('A'));
       await act(async () => {
         (await callAt(calls, 0)).resolve([resolved('A')]);
         await flush();
       });
 
-      usePinnedStore.getState().pin(asTrackId('B'));
+      pinnedStore.getState().pin(asTrackId('B'));
       const beforeFinalWrite = __fs.readFile(INDEX_URI);
       __fs.failNext('write', new Error('disk full'));
 
@@ -1942,7 +1954,7 @@ describe('the download worker', () => {
         await flush();
       });
 
-      expect(usePinnedStore.getState().entries['B']).toEqual({
+      expect(pinnedStore.getState().entries['B']).toEqual({
         trackId: 'B',
         status: 'ready',
         uri: pinnedUri('B.mp3'),
@@ -1954,23 +1966,23 @@ describe('the download worker', () => {
     it('cleans up the file left behind by an unpin that landed mid-download, once the download succeeds after the unpin', async () => {
       const calls = captureAudioUrlCalls();
 
-      usePinnedStore.getState().pin(asTrackId('A'));
-      usePinnedStore.getState().unpin(asTrackId('A'));
+      pinnedStore.getState().pin(asTrackId('A'));
+      pinnedStore.getState().unpin(asTrackId('A'));
 
       await act(async () => {
         (await callAt(calls, 0)).resolve([resolved('A')]);
         await flush();
       });
 
-      expect(usePinnedStore.getState().entries['A']).toBeUndefined();
+      expect(pinnedStore.getState().entries['A']).toBeUndefined();
       expect(__fs.readFile(pinnedUri('A.mp3'))).toBeUndefined();
     });
 
     it('also cleans up a stray file at the track path when the download that was unpinned mid-flight instead fails', async () => {
       const calls = captureAudioUrlCalls();
 
-      usePinnedStore.getState().pin(asTrackId('A'));
-      usePinnedStore.getState().unpin(asTrackId('A'));
+      pinnedStore.getState().pin(asTrackId('A'));
+      pinnedStore.getState().unpin(asTrackId('A'));
       __fs.seedFile(pinnedUri('A.mp3'), 'partial-bytes-written-during-the-in-flight-attempt');
 
       await act(async () => {
@@ -1978,17 +1990,17 @@ describe('the download worker', () => {
         await flush();
       });
 
-      expect(usePinnedStore.getState().entries['A']).toBeUndefined();
+      expect(pinnedStore.getState().entries['A']).toBeUndefined();
       expect(__fs.readFile(pinnedUri('A.mp3'))).toBeUndefined();
     });
 
     it('skips a queued id whose entry was removed before the worker reached it, forced via direct state mutation since the public pin/unpin surface cannot currently produce it', async () => {
       const calls = captureAudioUrlCalls();
 
-      usePinnedStore.getState().pin(asTrackId('A'));
+      pinnedStore.getState().pin(asTrackId('A'));
       await act(async () => flushMicrotasks());
       expect(calls).toHaveLength(1);
-      usePinnedStore.setState((s) => ({ queue: [...s.queue, asTrackId('ghost')] }));
+      pinnedStore.setState((s) => ({ queue: [...s.queue, asTrackId('ghost')] }));
 
       await act(async () => {
         (await callAt(calls, 0)).resolve([resolved('A')]);
@@ -1996,9 +2008,9 @@ describe('the download worker', () => {
       });
 
       expect(calls).toHaveLength(1);
-      expect(usePinnedStore.getState().entries['ghost']).toBeUndefined();
-      expect(usePinnedStore.getState().queue).toEqual([]);
-      expect(usePinnedStore.getState().isWorking).toBe(false);
+      expect(pinnedStore.getState().entries['ghost']).toBeUndefined();
+      expect(pinnedStore.getState().queue).toEqual([]);
+      expect(pinnedStore.getState().isWorking).toBe(false);
     });
   });
 
@@ -2006,20 +2018,20 @@ describe('the download worker', () => {
     it('is a no-op: no new url resolution is issued and the entry is unchanged', async () => {
       const calls = captureAudioUrlCalls();
 
-      usePinnedStore.getState().pin(asTrackId('A'));
+      pinnedStore.getState().pin(asTrackId('A'));
       await act(async () => {
         (await callAt(calls, 0)).resolve([resolved('A')]);
         await flush();
       });
-      const readyEntry = usePinnedStore.getState().entries['A'];
+      const readyEntry = pinnedStore.getState().entries['A'];
       expect(readyEntry?.status).toBe('ready');
 
-      usePinnedStore.getState().pin(asTrackId('A'));
+      pinnedStore.getState().pin(asTrackId('A'));
 
       await act(async () => flushMicrotasks());
       expect(calls).toHaveLength(1);
-      expect(usePinnedStore.getState().entries['A']).toEqual(readyEntry);
-      expect(usePinnedStore.getState().queue).toEqual([]);
+      expect(pinnedStore.getState().entries['A']).toEqual(readyEntry);
+      expect(pinnedStore.getState().queue).toEqual([]);
     });
   });
 
@@ -2028,7 +2040,7 @@ describe('the download worker', () => {
       const calls = captureAudioUrlCalls();
       const url = signedUrl('A', 1);
 
-      usePinnedStore.getState().pin(asTrackId('A'));
+      pinnedStore.getState().pin(asTrackId('A'));
       await act(async () => {
         (await callAt(calls, 0)).resolve([{ trackId: asTrackId('A'), url, version: 'v1' }]);
         await flush();
@@ -2079,7 +2091,7 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
   async function drainWorker(calls: PendingCall[], nextIndex: number): Promise<string[]> {
     const usedUrls: string[] = [];
     let i = nextIndex;
-    while (usePinnedStore.getState().isWorking) {
+    while (pinnedStore.getState().isWorking) {
       const call = await callAt(calls, i);
       const urls = call.ids.map((id) => resolved(id, i + 1));
       call.resolve(urls);
@@ -2091,7 +2103,7 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
   }
 
   beforeEach(() => {
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
   });
 
   describe('repinIfPinned — guard arm', () => {
@@ -2102,8 +2114,8 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
 
       await act(async () => flushMicrotasks());
       expect(calls).toHaveLength(0);
-      expect(usePinnedStore.getState().entries['never-pinned']).toBeUndefined();
-      expect(usePinnedStore.getState().queue).toEqual([]);
+      expect(pinnedStore.getState().entries['never-pinned']).toBeUndefined();
+      expect(pinnedStore.getState().queue).toEqual([]);
     });
   });
 
@@ -2111,17 +2123,17 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
     it('re-downloads a previously-downloaded track under the same key, ending with the new audio instead of the old', async () => {
       const calls = captureAudioUrlCalls();
 
-      usePinnedStore.getState().pin(asTrackId('A'));
+      pinnedStore.getState().pin(asTrackId('A'));
       await act(async () => {
         (await callAt(calls, 0)).resolve([resolved('A', 1)]);
         await flush();
       });
-      expect(usePinnedStore.getState().entries['A']?.status).toBe('ready');
+      expect(pinnedStore.getState().entries['A']?.status).toBe('ready');
       expect(__fs.readFile(pinnedUri('A.mp3'))).toBe(`downloaded:${signedUrl('A', 1)}`);
 
       repinIfPinned(asTrackId('A'));
       expect(__fs.readFile(pinnedUri('A.mp3'))).toBeUndefined();
-      expect(usePinnedStore.getState().entries['A']?.status).toBe('downloading');
+      expect(pinnedStore.getState().entries['A']?.status).toBe('downloading');
       await act(async () => flushMicrotasks());
       expect(calls).toHaveLength(2);
 
@@ -2130,7 +2142,7 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
         await flush();
       });
 
-      expect(usePinnedStore.getState().entries['A']).toEqual({
+      expect(pinnedStore.getState().entries['A']).toEqual({
         trackId: 'A',
         status: 'ready',
         uri: pinnedUri('A.mp3'),
@@ -2142,7 +2154,7 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
     it('replaying repinIfPinned twice in a row for the same track leaves exactly one entry and one queue slot once the worker settles', async () => {
       const calls = captureAudioUrlCalls();
 
-      usePinnedStore.getState().pin(asTrackId('A'));
+      pinnedStore.getState().pin(asTrackId('A'));
       await act(async () => {
         (await callAt(calls, 0)).resolve([resolved('A', 1)]);
         await flush();
@@ -2152,13 +2164,13 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
       repinIfPinned(asTrackId('A'));
       await act(async () => flushMicrotasks());
       expect(calls).toHaveLength(2);
-      expect(usePinnedStore.getState().queue).toEqual(['A']);
+      expect(pinnedStore.getState().queue).toEqual(['A']);
 
       const usedUrls = await drainWorker(calls, 1);
 
-      expect(Object.keys(usePinnedStore.getState().entries)).toEqual(['A']);
-      expect(usePinnedStore.getState().queue).toEqual([]);
-      expect(usePinnedStore.getState().entries['A']?.status).toBe('ready');
+      expect(Object.keys(pinnedStore.getState().entries)).toEqual(['A']);
+      expect(pinnedStore.getState().queue).toEqual([]);
+      expect(pinnedStore.getState().entries['A']?.status).toBe('ready');
       const lastUrl = usedUrls[usedUrls.length - 1];
       expect(__fs.readFile(pinnedUri('A.mp3'))).toBe(`downloaded:${lastUrl}`);
     });
@@ -2168,8 +2180,8 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
     it('joins the running worker instead of starting a second live download, and the final ready entry holds the NEW audio', async () => {
       const calls = captureAudioUrlCalls();
 
-      usePinnedStore.getState().pin(asTrackId('A'));
-      expect(usePinnedStore.getState().entries['A']?.status).toBe('downloading');
+      pinnedStore.getState().pin(asTrackId('A'));
+      expect(pinnedStore.getState().entries['A']?.status).toBe('downloading');
       await act(async () => flushMicrotasks());
       expect(calls).toHaveLength(1);
 
@@ -2177,8 +2189,8 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
 
       await act(async () => flushMicrotasks());
       expect(calls).toHaveLength(1);
-      expect(usePinnedStore.getState().entries['A']?.status).toBe('queued');
-      expect(usePinnedStore.getState().queue).toEqual(['A']);
+      expect(pinnedStore.getState().entries['A']?.status).toBe('queued');
+      expect(pinnedStore.getState().queue).toEqual(['A']);
 
       await act(async () => {
         (await callAt(calls, 0)).resolve([resolved('A', 1)]);
@@ -2187,37 +2199,37 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
 
       expect(calls).toHaveLength(2);
       expect(calls[1]?.ids).toEqual(['A']);
-      expect(usePinnedStore.getState().entries['A']?.status).toBe('downloading');
+      expect(pinnedStore.getState().entries['A']?.status).toBe('downloading');
 
       await act(async () => {
         (await callAt(calls, 1)).resolve([resolved('A', SECOND_GENERATION)]);
         await flush();
       });
 
-      expect(usePinnedStore.getState().entries['A']).toEqual({
+      expect(pinnedStore.getState().entries['A']).toEqual({
         trackId: 'A',
         status: 'ready',
         uri: pinnedUri('A.mp3'),
         version: 'v2',
       });
       expect(__fs.readFile(pinnedUri('A.mp3'))).toBe(`downloaded:${signedUrl('A', 2)}`);
-      expect(usePinnedStore.getState().isWorking).toBe(false);
-      expect(usePinnedStore.getState().queue).toEqual([]);
+      expect(pinnedStore.getState().isWorking).toBe(false);
+      expect(pinnedStore.getState().queue).toEqual([]);
     });
 
     it('never publishes the superseded download as ready, and never leaves its bytes on disk, even transiently while the fresh download is still queued behind it', async () => {
       const calls = captureAudioUrlCalls();
 
-      usePinnedStore.getState().pin(asTrackId('A'));
+      pinnedStore.getState().pin(asTrackId('A'));
       repinIfPinned(asTrackId('A'));
-      expect(usePinnedStore.getState().entries['A']).toEqual({ trackId: 'A', status: 'queued' });
+      expect(pinnedStore.getState().entries['A']).toEqual({ trackId: 'A', status: 'queued' });
 
       let sawStaleReady = false;
       await act(async () => {
         (await callAt(calls, 0)).resolve([resolved('A', 1)]);
         for (let i = 0; i < 60; i += 1) {
           await Promise.resolve();
-          const entry = usePinnedStore.getState().entries['A'];
+          const entry = pinnedStore.getState().entries['A'];
           if (entry?.status === 'ready' && entry.uri === pinnedUri('A.mp3')) sawStaleReady = true;
         }
       });
@@ -2229,16 +2241,16 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
     it('performs no status write at all for the superseded download: the entry stays exactly what the re-pin left it as until the fresh download reaches its own worker turn', async () => {
       const calls = captureAudioUrlCalls();
 
-      usePinnedStore.getState().pin(asTrackId('A'));
+      pinnedStore.getState().pin(asTrackId('A'));
       repinIfPinned(asTrackId('A'));
-      const afterRepin = usePinnedStore.getState().entries['A'];
+      const afterRepin = pinnedStore.getState().entries['A'];
 
       let sawUnexpectedWrite = false;
       await act(async () => {
         (await callAt(calls, 0)).resolve([resolved('A', 1)]);
         for (let i = 0; i < 60; i += 1) {
           await Promise.resolve();
-          const status = usePinnedStore.getState().entries['A']?.status;
+          const status = pinnedStore.getState().entries['A']?.status;
           if (status !== undefined && status !== afterRepin?.status && status !== 'downloading') {
             sawUnexpectedWrite = true;
           }
@@ -2273,37 +2285,37 @@ describe('pinned audio is served only at the version the server currently serves
   }
 
   beforeEach(() => {
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
     serveAudioUrls(noAudioUrls);
   });
 
   describe('resolvePinnedUri — version gate', () => {
     it('returns the local copy when the pinned version is the one the server currently serves', () => {
-      usePinnedStore.setState({ entries: readyEntry('v1') });
+      pinnedStore.setState({ entries: readyEntry('v1') });
 
       expect(resolvePinnedUri(asTrackId('A'), 'v1')).toBe(PINNED_A);
     });
 
     it('REGRESSION: refuses the local copy when the server has since re-acquired the track under a new version', () => {
-      usePinnedStore.setState({ entries: readyEntry('v1') });
+      pinnedStore.setState({ entries: readyEntry('v1') });
 
       expect(resolvePinnedUri(asTrackId('A'), 'v2')).toBeUndefined();
     });
 
     it('REGRESSION: refuses a local copy pinned before versions existed once the server reports a version', () => {
-      usePinnedStore.setState({ entries: readyEntry(undefined) });
+      pinnedStore.setState({ entries: readyEntry(undefined) });
 
       expect(resolvePinnedUri(asTrackId('A'), 'v2')).toBeUndefined();
     });
 
     it('serves the local copy when the caller has no version to check against — an offline load must still play', () => {
-      usePinnedStore.setState({ entries: readyEntry('v1') });
+      pinnedStore.setState({ entries: readyEntry('v1') });
 
       expect(resolvePinnedUri(asTrackId('A'), undefined)).toBe(PINNED_A);
     });
 
     it('serves the local copy when the server itself reports no version, so a never-re-acquired track is not re-downloaded on every play', () => {
-      usePinnedStore.setState({ entries: readyEntry('v1') });
+      pinnedStore.setState({ entries: readyEntry('v1') });
 
       expect(resolvePinnedUri(asTrackId('A'), '')).toBe(PINNED_A);
     });
@@ -2312,7 +2324,7 @@ describe('pinned audio is served only at the version the server currently serves
       const entries: Record<string, PinnedEntry> = JSON.parse(
         JSON.stringify({ A: { trackId: 'A', status: 'failed', uri: PINNED_A, version: 'v1' } }),
       );
-      usePinnedStore.setState({ entries });
+      pinnedStore.setState({ entries });
 
       expect(resolvePinnedUri(asTrackId('A'), 'v1')).toBeUndefined();
     });
@@ -2320,12 +2332,12 @@ describe('pinned audio is served only at the version the server currently serves
 
   describe('resolvePinnedUri — self-healing on a version mismatch', () => {
     it('refuses the stale copy and takes it off ready in the same call, so no ordering can serve it', async () => {
-      usePinnedStore.setState({ entries: readyEntry('v1') });
+      pinnedStore.setState({ entries: readyEntry('v1') });
       serveAudioUrls(() => new Promise<ResolvedAudioUrl[]>(() => {}));
 
       expect(resolvePinnedUri(asTrackId('A'), 'v2')).toBeUndefined();
 
-      expect(usePinnedStore.getState().entries['A']?.status).not.toBe('ready');
+      expect(pinnedStore.getState().entries['A']?.status).not.toBe('ready');
       await act(async () => {
         await flush();
       });
@@ -2333,7 +2345,7 @@ describe('pinned audio is served only at the version the server currently serves
     });
 
     it('REGRESSION: a stale pinned file is replaced with the current audio without any acquisition event arriving', async () => {
-      usePinnedStore.setState({ entries: readyEntry('v1') });
+      pinnedStore.setState({ entries: readyEntry('v1') });
       serveAudioUrls(() => [
         { trackId: asTrackId('A'), url: 'https://cdn.example/A.mp3?gen=2', version: 'v2' },
       ]);
@@ -2344,7 +2356,7 @@ describe('pinned audio is served only at the version the server currently serves
         await flush();
       });
 
-      expect(usePinnedStore.getState().entries['A']).toEqual({
+      expect(pinnedStore.getState().entries['A']).toEqual({
         trackId: 'A',
         status: 'ready',
         uri: PINNED_A,
@@ -2355,23 +2367,23 @@ describe('pinned audio is served only at the version the server currently serves
     });
 
     it('leaves a matching version in place — no re-pin when the local copy is current', () => {
-      usePinnedStore.setState({ entries: readyEntry('v1') });
+      pinnedStore.setState({ entries: readyEntry('v1') });
 
       expect(resolvePinnedUri(asTrackId('A'), 'v1')).toBe(PINNED_A);
 
       expect(audioUrlRequests).toEqual([]);
-      expect(usePinnedStore.getState().queue).toEqual([]);
+      expect(pinnedStore.getState().queue).toEqual([]);
     });
 
     it('does not re-pin a track that was never pinned', () => {
       expect(resolvePinnedUri(asTrackId('never-pinned'), 'v2')).toBeUndefined();
 
       expect(audioUrlRequests).toEqual([]);
-      expect(usePinnedStore.getState().entries['never-pinned']).toBeUndefined();
+      expect(pinnedStore.getState().entries['never-pinned']).toBeUndefined();
     });
 
     it('does not stack re-pins while the replacement is already in flight', async () => {
-      usePinnedStore.setState({ entries: readyEntry('v1') });
+      pinnedStore.setState({ entries: readyEntry('v1') });
       const pending = new Promise<ResolvedAudioUrl[]>(() => {});
       serveAudioUrls(() => pending);
 
@@ -2383,14 +2395,14 @@ describe('pinned audio is served only at the version the server currently serves
       });
 
       expect(audioUrlRequests).toEqual([['A']]);
-      expect(usePinnedStore.getState().queue).toEqual([]);
+      expect(pinnedStore.getState().queue).toEqual([]);
     });
   });
 });
 
 describe('resolvePinnedUri serves only ready local copies', () => {
   beforeEach(() => {
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
     runSignOutCleanups();
   });
 
@@ -2418,7 +2430,8 @@ describe('resolvePinnedUri serves only ready local copies', () => {
       ],
       ['no entry at all for the track', undefined, undefined],
     ])('%s', (_label, entry, expected) => {
-      usePinnedStore.setState({ entries: entry ? { t1: entry } : {} });
+      pinnedStore.setState({ entries: {} });
+      if (entry) pinnedStore.setState({ entries: { t1: entry } });
 
       expect(resolvePinnedUri(asTrackId('t1'))).toBe(expected);
     });
@@ -2452,11 +2465,11 @@ describe('a download cut off by an app kill is not served as ready', () => {
       dest.write('first-few-bytes');
       return new Promise<string>(() => {});
     };
-    usePinnedStore.getState().pin(T1);
+    pinnedStore.getState().pin(T1);
     await act(async () => flush());
-    expect(usePinnedStore.getState().entries['t1']?.status).toBe('downloading');
+    expect(pinnedStore.getState().entries['t1']?.status).toBe('downloading');
     serveAudioUrls(() => new Promise<ResolvedAudioUrl[]>(() => {}));
-    usePinnedStore.setState({ queue: [], isWorking: false });
+    pinnedStore.setState({ queue: [], isWorking: false });
   }
 
   let store: MemoryFileStore;
@@ -2465,7 +2478,7 @@ describe('a download cut off by an app kill is not served as ready', () => {
     jest.useFakeTimers();
     store = createMemoryFileStore();
     setPinnedFileStore(store);
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
     serveAudioUrls(async ([id]) => [resolved(id!)]);
   });
 
@@ -2478,9 +2491,9 @@ describe('a download cut off by an app kill is not served as ready', () => {
     it('is downloaded again on the next launch instead of being served as a ready offline copy', async () => {
       await killMidDownloadThenRelaunch(store);
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
-      expect(usePinnedStore.getState().entries['t1']).toEqual({
+      expect(pinnedStore.getState().entries['t1']).toEqual({
         trackId: T1,
         status: 'downloading',
       });
@@ -2490,7 +2503,7 @@ describe('a download cut off by an app kill is not served as ready', () => {
     it('leaves no partial bytes behind once the next launch has reconciled', async () => {
       await killMidDownloadThenRelaunch(store);
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
       expect(filesInAudioDir(store)).toEqual([]);
     });
@@ -2501,36 +2514,36 @@ describe('a download cut off by an app kill is not served as ready', () => {
       'does not adopt the unfinished file of a %s entry as ready',
       (status) => {
         store.files.set(`${AUDIO_DIR}/t1.mp3.tmp`, 'first-few-bytes');
-        usePinnedStore.setState({ entries: { t1: { trackId: T1, status } }, isWorking: true });
+        pinnedStore.setState({ entries: { t1: { trackId: T1, status } }, isWorking: true });
 
-        usePinnedStore.getState().reconcile();
+        pinnedStore.getState().reconcile();
 
-        expect(usePinnedStore.getState().entries['t1']).toEqual({ trackId: T1, status: 'queued' });
+        expect(pinnedStore.getState().entries['t1']).toEqual({ trackId: T1, status: 'queued' });
       },
     );
 
     it('keeps the unfinished file while a drain is running, since it may be the transfer in flight', () => {
       store.files.set(`${AUDIO_DIR}/t1.mp3.tmp`, 'first-few-bytes');
-      usePinnedStore.setState({
+      pinnedStore.setState({
         entries: { t1: { trackId: T1, status: 'downloading' } },
         isWorking: true,
       });
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
       expect(filesInAudioDir(store)).toEqual([`${AUDIO_DIR}/t1.mp3.tmp`]);
     });
 
     it('still adopts a finished download whose ready status never reached the index', () => {
       store.files.set(`${AUDIO_DIR}/t1.mp3`, 'whole-track');
-      usePinnedStore.setState({
+      pinnedStore.setState({
         entries: { t1: { trackId: T1, status: 'downloading' } },
         isWorking: true,
       });
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
-      expect(usePinnedStore.getState().entries['t1']).toEqual({
+      expect(pinnedStore.getState().entries['t1']).toEqual({
         trackId: T1,
         status: 'ready',
         uri: `${AUDIO_DIR}/t1.mp3`,
@@ -2590,7 +2603,7 @@ describe('pinned download deadlines, failure logging and the storage cap', () =>
   beforeEach(() => {
     store = createMemoryFileStore();
     setPinnedFileStore(store);
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
     serveAudioUrls(async ([id]) => [resolved(id!)]);
     warn = captureWarnings();
   });
@@ -2616,18 +2629,18 @@ describe('pinned download deadlines, failure logging and the storage cap', () =>
       store.download = (url, dest, signal) =>
         url.includes('/stalled.mp3') ? new Promise<string>(() => {}) : download(url, dest, signal);
 
-      const batch = usePinnedStore.getState().pinMany([asTrackId('stalled'), asTrackId('next')]);
+      const batch = pinnedStore.getState().pinMany([asTrackId('stalled'), asTrackId('next')]);
       await act(async () => flush());
-      expect(usePinnedStore.getState().entries['stalled']?.status).toBe('downloading');
-      expect(usePinnedStore.getState().entries['next']?.status).toBe('queued');
+      expect(pinnedStore.getState().entries['stalled']?.status).toBe('downloading');
+      expect(pinnedStore.getState().entries['next']?.status).toBe('queued');
 
       await act(async () => {
         await advanceThroughAttempts();
       });
 
-      expect(usePinnedStore.getState().entries['stalled']?.status).toBe('failed');
-      expect(usePinnedStore.getState().entries['next']?.status).toBe('ready');
-      expect(usePinnedStore.getState().isWorking).toBe(false);
+      expect(pinnedStore.getState().entries['stalled']?.status).toBe('failed');
+      expect(pinnedStore.getState().entries['next']?.status).toBe('ready');
+      expect(pinnedStore.getState().isWorking).toBe(false);
       await expect(batch).resolves.toEqual({ requested: 2, failed: 1 });
     });
 
@@ -2640,7 +2653,7 @@ describe('pinned download deadlines, failure logging and the storage cap', () =>
         return new Promise<string>(() => {});
       };
 
-      void usePinnedStore.getState().pinMany([asTrackId('stalled')]);
+      void pinnedStore.getState().pinMany([asTrackId('stalled')]);
       await act(async () => {
         await flush();
         await advanceThroughAttempts();
@@ -2648,7 +2661,7 @@ describe('pinned download deadlines, failure logging and the storage cap', () =>
 
       expect(aborted).toBe(true);
       expect(store.files.size).toBe(0);
-      expect(usePinnedStore.getState().entries['stalled']?.status).toBe('failed');
+      expect(pinnedStore.getState().entries['stalled']?.status).toBe('failed');
     });
   });
 
@@ -2658,13 +2671,13 @@ describe('pinned download deadlines, failure logging and the storage cap', () =>
       store.download = () => Promise.reject(new Error('disk full'));
 
       await act(async () => {
-        const batch = usePinnedStore.getState().pinMany([asTrackId('t1')]);
+        const batch = pinnedStore.getState().pinMany([asTrackId('t1')]);
         await flush();
         await jest.advanceTimersByTimeAsync(10_000);
         await batch;
       });
 
-      expect(usePinnedStore.getState().entries['t1']?.status).toBe('failed');
+      expect(pinnedStore.getState().entries['t1']?.status).toBe('failed');
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('t1'), {
         url: 'https://cdn.example.com/audio/t1.mp3',
         error: expect.objectContaining({
@@ -2680,7 +2693,7 @@ describe('pinned download deadlines, failure logging and the storage cap', () =>
       serveAudioUrls(() => HTTP_NOT_FOUND);
 
       await act(async () => {
-        await usePinnedStore.getState().pinMany([asTrackId('t1')]);
+        await pinnedStore.getState().pinMany([asTrackId('t1')]);
       });
 
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('t1'), {
@@ -2695,26 +2708,26 @@ describe('pinned download deadlines, failure logging and the storage cap', () =>
       withFileSize(store, MAX_PINNED_BYTES);
       store.files.set('memory://document/offline-audio/old.mp3', 'x');
 
-      const result = await usePinnedStore.getState().pinMany([asTrackId('a'), asTrackId('b')]);
+      const result = await pinnedStore.getState().pinMany([asTrackId('a'), asTrackId('b')]);
 
       expect(result).toEqual({ requested: 0, failed: 0, refused: 'storage-full' });
-      expect(usePinnedStore.getState().entries).toEqual({});
-      expect(usePinnedStore.getState().queue).toEqual([]);
+      expect(pinnedStore.getState().entries).toEqual({});
+      expect(pinnedStore.getState().queue).toEqual([]);
       expect(audioUrlRequests).toEqual([]);
     });
 
     it('pin refuses when free disk space is below the reserve', () => {
       store.freeBytes = MIN_FREE_BYTES - 1;
 
-      expect(usePinnedStore.getState().pin(asTrackId('a'))).toBe('storage-full');
-      expect(usePinnedStore.getState().entries).toEqual({});
+      expect(pinnedStore.getState().pin(asTrackId('a'))).toBe('storage-full');
+      expect(pinnedStore.getState().entries).toEqual({});
       expect(audioUrlRequests).toEqual([]);
     });
 
     it('pin accepts when there is room, and when the track needs no download', () => {
-      expect(usePinnedStore.getState().pin(asTrackId('a'))).toBe('accepted');
+      expect(pinnedStore.getState().pin(asTrackId('a'))).toBe('accepted');
       store.freeBytes = 0;
-      expect(usePinnedStore.getState().pin(asTrackId('a'))).toBe('accepted');
+      expect(pinnedStore.getState().pin(asTrackId('a'))).toBe('accepted');
     });
 
     it('does not block pinning when free disk space cannot be read', async () => {
@@ -2723,12 +2736,12 @@ describe('pinned download deadlines, failure logging and the storage cap', () =>
       };
 
       await act(async () => {
-        await expect(usePinnedStore.getState().pinMany([asTrackId('a')])).resolves.toEqual({
+        await expect(pinnedStore.getState().pinMany([asTrackId('a')])).resolves.toEqual({
           requested: 1,
           failed: 0,
         });
       });
-      expect(usePinnedStore.getState().entries['a']?.status).toBe('ready');
+      expect(pinnedStore.getState().entries['a']?.status).toBe('ready');
     });
 
     it('fails a queued track once the batch draining ahead of it has reached the byte cap', async () => {
@@ -2736,11 +2749,11 @@ describe('pinned download deadlines, failure logging and the storage cap', () =>
 
       await act(async () => {
         await expect(
-          usePinnedStore.getState().pinMany([asTrackId('a'), asTrackId('b'), asTrackId('c')]),
+          pinnedStore.getState().pinMany([asTrackId('a'), asTrackId('b'), asTrackId('c')]),
         ).resolves.toEqual({ requested: 3, failed: 1 });
       });
 
-      const { entries } = usePinnedStore.getState();
+      const { entries } = pinnedStore.getState();
       expect(entries['b']?.status).toBe('ready');
       expect(entries['c']?.status).toBe('failed');
     });
@@ -2754,7 +2767,7 @@ describe('pinned download deadlines, failure logging and the storage cap', () =>
           }),
       );
 
-      const batch = usePinnedStore.getState().pinMany([asTrackId('a'), asTrackId('b')]);
+      const batch = pinnedStore.getState().pinMany([asTrackId('a'), asTrackId('b')]);
       await act(async () => {
         await flush();
         store.freeBytes = 0;
@@ -2763,8 +2776,8 @@ describe('pinned download deadlines, failure logging and the storage cap', () =>
       });
 
       await expect(batch).resolves.toEqual({ requested: 2, failed: 1 });
-      expect(usePinnedStore.getState().entries['a']?.status).toBe('ready');
-      expect(usePinnedStore.getState().entries['b']?.status).toBe('failed');
+      expect(pinnedStore.getState().entries['a']?.status).toBe('ready');
+      expect(pinnedStore.getState().entries['b']?.status).toBe('failed');
       expect(audioUrlRequests).toHaveLength(1);
     });
   });
@@ -2786,7 +2799,7 @@ describe('unpinMany reports what a bulk removal left downloaded', () => {
       memory.files.set(audioUri(trackId), 'audio');
       entries[trackId] = { trackId: asTrackId(trackId), status: 'ready', uri: audioUri(trackId) };
     }
-    usePinnedStore.setState({ entries, queue: [], isWorking: false });
+    pinnedStore.setState({ entries, queue: [], isWorking: false });
     return trackIds.map(asTrackId);
   }
 
@@ -2803,7 +2816,7 @@ describe('unpinMany reports what a bulk removal left downloaded', () => {
     memory.directories.add(AUDIO_DIR);
     setPinnedFileStore(memory);
     setPinnedIndexFileStore(memory);
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
     warn = captureWarnings();
   });
 
@@ -2817,10 +2830,10 @@ describe('unpinMany reports what a bulk removal left downloaded', () => {
     it('removes every download it was given and reports nothing left behind', async () => {
       const trackIds = seedDownloads(['d1', 'd2', 'd3']);
 
-      const result = await usePinnedStore.getState().unpinMany(trackIds);
+      const result = await pinnedStore.getState().unpinMany(trackIds);
 
       expect(result).toEqual({ requested: 3, failed: 0 });
-      expect(usePinnedStore.getState().entries).toEqual({});
+      expect(pinnedStore.getState().entries).toEqual({});
       expect([...memory.files.keys()].filter((uri) => uri.startsWith(AUDIO_DIR))).toEqual([]);
     });
 
@@ -2828,10 +2841,10 @@ describe('unpinMany reports what a bulk removal left downloaded', () => {
       const trackIds = seedDownloads(['d1', 'd2', 'd3']);
       refuseDeleteOf('d2');
 
-      const result = await usePinnedStore.getState().unpinMany(trackIds);
+      const result = await pinnedStore.getState().unpinMany(trackIds);
 
       expect(result).toEqual({ requested: 3, failed: 1 });
-      expect(usePinnedStore.getState().entries).toEqual({
+      expect(pinnedStore.getState().entries).toEqual({
         d2: { trackId: 'd2', status: 'ready', uri: audioUri('d2') },
       });
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('file delete failed'), {
@@ -2842,40 +2855,40 @@ describe('unpinMany reports what a bulk removal left downloaded', () => {
     it('counts a track named twice in the selection once', async () => {
       seedDownloads(['d1']);
 
-      const result = await usePinnedStore.getState().unpinMany([asTrackId('d1'), asTrackId('d1')]);
+      const result = await pinnedStore.getState().unpinMany([asTrackId('d1'), asTrackId('d1')]);
 
       expect(result).toEqual({ requested: 1, failed: 0 });
     });
 
     it('cancels a queued download while keeping a ready one the filesystem will not let go', async () => {
       seedDownloads(['ready1']);
-      usePinnedStore.setState({
+      pinnedStore.setState({
         entries: {
-          ...usePinnedStore.getState().entries,
+          ...pinnedStore.getState().entries,
           queued1: { trackId: asTrackId('queued1'), status: 'queued' },
         },
         queue: [asTrackId('queued1')],
       });
       refuseDeleteOf('ready1');
 
-      const result = await usePinnedStore
+      const result = await pinnedStore
         .getState()
         .unpinMany([asTrackId('ready1'), asTrackId('queued1')]);
 
       expect(result).toEqual({ requested: 2, failed: 1 });
-      expect(Object.keys(usePinnedStore.getState().entries)).toEqual(['ready1']);
-      expect(usePinnedStore.getState().queue).toEqual([]);
+      expect(Object.keys(pinnedStore.getState().entries)).toEqual(['ready1']);
+      expect(pinnedStore.getState().queue).toEqual([]);
     });
 
     it('reports nothing left behind when the same selection is removed twice at once', async () => {
       const trackIds = seedDownloads(['d1', 'd2', 'd3']);
-      const { unpinMany } = usePinnedStore.getState();
+      const { unpinMany } = pinnedStore.getState();
 
       const [first, second] = await Promise.all([unpinMany(trackIds), unpinMany(trackIds)]);
 
       expect(first).toEqual({ requested: 3, failed: 0 });
       expect(second).toEqual({ requested: 3, failed: 0 });
-      expect(usePinnedStore.getState().entries).toEqual({});
+      expect(pinnedStore.getState().entries).toEqual({});
     });
 
     it('keeps every ready download when the pinned directory cannot be listed at all', async () => {
@@ -2888,17 +2901,17 @@ describe('unpinMany reports what a bulk removal left downloaded', () => {
         },
       });
 
-      const result = await usePinnedStore.getState().unpinMany(trackIds);
+      const result = await pinnedStore.getState().unpinMany(trackIds);
 
       expect(result).toEqual({ requested: 2, failed: 2 });
-      expect(Object.keys(usePinnedStore.getState().entries)).toEqual(['d1', 'd2']);
+      expect(Object.keys(pinnedStore.getState().entries)).toEqual(['d1', 'd2']);
     });
 
     it('stops starting removals once the batch runs past its deadline, reporting the rest as left', async () => {
       const trackIds = seedDownloads(Array.from({ length: 400 }, (_, i) => `d${i}`));
       let elapsedMs = 0;
       const offline = createTestOffline({ now: () => elapsedMs, files, index }).offline;
-      offline.usePinnedStore.setState({ entries: usePinnedStore.getState().entries });
+      offline.pinnedStore.setState({ entries: pinnedStore.getState().entries });
       const deleteFile = memory.files.delete.bind(memory.files);
       memory.files.delete = (uri) => {
         elapsedMs += 1_000;
@@ -2907,7 +2920,7 @@ describe('unpinMany reports what a bulk removal left downloaded', () => {
 
       let result: UnpinBatchResult;
       try {
-        result = await offline.usePinnedStore.getState().unpinMany(trackIds);
+        result = await offline.pinnedStore.getState().unpinMany(trackIds);
       } finally {
         offline.dispose();
       }
@@ -2915,7 +2928,7 @@ describe('unpinMany reports what a bulk removal left downloaded', () => {
       expect(result.requested).toBe(400);
       expect(result.failed).toBeGreaterThan(0);
       expect(result.failed).toBeLessThan(400);
-      expect(Object.keys(offline.usePinnedStore.getState().entries)).toHaveLength(result.failed);
+      expect(Object.keys(offline.pinnedStore.getState().entries)).toHaveLength(result.failed);
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('deadline'), {
         untried: result.failed,
@@ -2975,7 +2988,7 @@ describe('work stays bounded on a large pinned library', () => {
   }
 
   async function settle(): Promise<void> {
-    for (let i = 0; i < 20 && usePinnedStore.getState().isWorking; i += 1) {
+    for (let i = 0; i < SETTLE_ROUNDS && pinnedStore.getState().isWorking; i += 1) {
       await flushPromises();
     }
   }
@@ -2987,7 +3000,7 @@ describe('work stays bounded on a large pinned library', () => {
     ({ store: memory, counts } = counting(createMemoryFileStore()));
     setPinnedFileStore(memory);
     setPinnedIndexFileStore(memory);
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
     serveAudioUrls(async ([id]) => [
       {
         trackId: asTrackId(id!),
@@ -3016,13 +3029,13 @@ describe('work stays bounded on a large pinned library', () => {
             ? { trackId, status: 'ready', uri: audioUri(trackId) }
             : { trackId, status: 'downloading' };
       });
-      usePinnedStore.setState({ entries, isWorking: true });
+      pinnedStore.setState({ entries, isWorking: true });
 
-      usePinnedStore.getState().reconcile();
+      pinnedStore.getState().reconcile();
 
       expect(counts.audioLists).toBeLessThanOrEqual(1);
       expect(counts.indexWrites).toBe(1);
-      const next = usePinnedStore.getState().entries;
+      const next = pinnedStore.getState().entries;
       expect(next['r1']).toEqual({
         trackId: 'r1',
         status: 'ready',
@@ -3043,7 +3056,7 @@ describe('work stays bounded on a large pinned library', () => {
         memory.files.set(audioUri(trackId), 'audio');
         entries[trackId] = { trackId, status: 'ready', uri: audioUri(trackId) };
       }
-      usePinnedStore.setState({ entries });
+      pinnedStore.setState({ entries });
       const deleteFile = memory.files.delete.bind(memory.files);
       memory.files.delete = (uri) => {
         if (uri.endsWith('/u7.mp3')) throw new Error('EBUSY: file is locked');
@@ -3051,9 +3064,9 @@ describe('work stays bounded on a large pinned library', () => {
       };
       captureWarnings();
 
-      usePinnedStore.getState().unpinAll();
+      pinnedStore.getState().unpinAll();
       expect(counts.audioLists).toBeLessThanOrEqual(2);
-      expect(usePinnedStore.getState().entries).toEqual({
+      expect(pinnedStore.getState().entries).toEqual({
         u7: { trackId: 'u7', status: 'ready', uri: audioUri('u7') },
       });
     });
@@ -3063,7 +3076,7 @@ describe('work stays bounded on a large pinned library', () => {
     it('keeps no survivors rather than guessing which files remain', () => {
       memory.directories.add('memory://document/offline-audio');
       memory.files.set(audioUri('u1'), 'audio');
-      usePinnedStore.setState({
+      pinnedStore.setState({
         entries: { u1: { trackId: asTrackId('u1'), status: 'ready', uri: audioUri('u1') } },
       });
       memory.files.delete = () => {
@@ -3085,8 +3098,8 @@ describe('work stays bounded on a large pinned library', () => {
       };
       captureWarnings();
 
-      usePinnedStore.getState().unpinAll();
-      expect(usePinnedStore.getState().entries).toEqual({});
+      pinnedStore.getState().unpinAll();
+      expect(pinnedStore.getState().entries).toEqual({});
     });
   });
 
@@ -3099,12 +3112,12 @@ describe('work stays bounded on a large pinned library', () => {
         memory.files.set(audioUri(trackId), 'audio');
         entries[trackId] = { trackId, status: 'ready', uri: audioUri(trackId) };
       }
-      usePinnedStore.setState({ entries });
+      pinnedStore.setState({ entries });
 
-      const result = await usePinnedStore.getState().unpinMany(trackIds);
+      const result = await pinnedStore.getState().unpinMany(trackIds);
 
       expect(result).toEqual({ requested: LIBRARY_SIZE, failed: 0 });
-      expect(usePinnedStore.getState().entries).toEqual({});
+      expect(pinnedStore.getState().entries).toEqual({});
       expect(counts.audioLists).toBeLessThanOrEqual(LIBRARY_SIZE / 16);
       expect(counts.indexWrites).toBeLessThanOrEqual(3);
     });
@@ -3116,17 +3129,17 @@ describe('work stays bounded on a large pinned library', () => {
     it('writes the index a bounded number of times while every track moves through downloading to ready', async () => {
       const trackIds = ids('p', BATCH_SIZE);
 
-      const result = await usePinnedStore.getState().pinMany(trackIds);
+      const result = await pinnedStore.getState().pinMany(trackIds);
 
       expect(result).toEqual({ requested: BATCH_SIZE, failed: 0 });
       await settle();
-      expect(usePinnedStore.getState().isWorking).toBe(false);
+      expect(pinnedStore.getState().isWorking).toBe(false);
       expect(counts.indexWrites).toBeLessThanOrEqual(3);
       const index: { entries: Record<string, PinnedEntry> } = JSON.parse(
         memory.files.get('memory://document/offline/pinned.json')!,
       );
       const persisted = index.entries;
-      expect(persisted).toEqual(usePinnedStore.getState().entries);
+      expect(persisted).toEqual(pinnedStore.getState().entries);
       expect(persisted['p42']).toEqual({
         trackId: 'p42',
         status: 'ready',
@@ -3138,7 +3151,7 @@ describe('work stays bounded on a large pinned library', () => {
     it('lists the pinned audio directory a bounded number of times, not once per track', async () => {
       const trackIds = ids('l', BATCH_SIZE);
 
-      const result = await usePinnedStore.getState().pinMany(trackIds);
+      const result = await pinnedStore.getState().pinMany(trackIds);
 
       expect(result).toEqual({ requested: BATCH_SIZE, failed: 0 });
       await settle();
@@ -3159,7 +3172,7 @@ describe('downloads belong to one account and are cleared on sign-out', () => {
 
   function seedReadyDownload(): void {
     __fs.seedFile(AUDIO_URI, 'audio-bytes');
-    usePinnedStore.setState({
+    pinnedStore.setState({
       entries: { t1: { trackId: asTrackId('t1'), status: 'ready', uri: AUDIO_URI } },
       queue: [],
       isWorking: false,
@@ -3167,7 +3180,7 @@ describe('downloads belong to one account and are cleared on sign-out', () => {
   }
 
   beforeEach(() => {
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
   });
 
   describe('identity change claims — downloads belong to the account that made them', () => {
@@ -3200,7 +3213,7 @@ describe('downloads belong to one account and are cleared on sign-out', () => {
 
       notifyIdentityChange(asUserId('user-b'));
 
-      expect(usePinnedStore.getState().entries).toEqual({
+      expect(pinnedStore.getState().entries).toEqual({
         t1: { trackId: asTrackId('t1'), status: 'ready', uri: AUDIO_URI },
       });
       expect(__fs.readFile(AUDIO_URI)).toBe('audio-bytes');
@@ -3226,7 +3239,7 @@ describe('downloads belong to one account and are cleared on sign-out', () => {
       notifyIdentityChange(asUserId('user-b'));
       const freshUri = 'file:///document/offline-audio/t2.mp3';
       __fs.seedFile(freshUri, 'user-b-bytes');
-      usePinnedStore.setState((s) => ({
+      pinnedStore.setState((s) => ({
         entries: { ...s.entries, t2: { trackId: asTrackId('t2'), status: 'ready', uri: freshUri } },
       }));
 
@@ -3242,19 +3255,19 @@ describe('downloads belong to one account and are cleared on sign-out', () => {
 
       notifyIdentityChange(asUserId('user-b'));
 
-      expect(usePinnedStore.getState().lastUnpinAll).toBeUndefined();
+      expect(pinnedStore.getState().lastUnpinAll).toBeUndefined();
     });
 
     it('clears a stale partial-removal outcome on the next pin', () => {
       captureWarnings();
       seedReadyDownload();
       __fs.failNext('delete', new Error('file is locked'));
-      usePinnedStore.getState().unpinAll();
-      expect(usePinnedStore.getState().lastUnpinAll).toBe('partial');
+      pinnedStore.getState().unpinAll();
+      expect(pinnedStore.getState().lastUnpinAll).toBe('partial');
 
-      usePinnedStore.getState().pin(asTrackId('t2'));
+      pinnedStore.getState().pin(asTrackId('t2'));
 
-      expect(usePinnedStore.getState().lastUnpinAll).toBeUndefined();
+      expect(pinnedStore.getState().lastUnpinAll).toBeUndefined();
     });
 
     it('clears a stale partial-removal outcome on sign-out', () => {
@@ -3264,7 +3277,7 @@ describe('downloads belong to one account and are cleared on sign-out', () => {
 
       runSignOutCleanups();
 
-      expect(usePinnedStore.getState().lastUnpinAll).toBeUndefined();
+      expect(pinnedStore.getState().lastUnpinAll).toBeUndefined();
     });
 
     it('keeps tracking a previous account download whose file failed to delete, and retries the claim next launch', () => {
@@ -3276,13 +3289,13 @@ describe('downloads belong to one account and are cleared on sign-out', () => {
       notifyIdentityChange(asUserId('user-b'));
 
       expect(__fs.readFile(AUDIO_URI)).toBe('audio-bytes');
-      expect(Object.keys(usePinnedStore.getState().entries)).toEqual(['t1']);
+      expect(Object.keys(pinnedStore.getState().entries)).toEqual(['t1']);
       expect(__fs.readFile(OWNER_URI)).toBe('user-a');
 
       notifyIdentityChange(asUserId('user-b'));
 
       expect(__fs.readFile(AUDIO_URI)).toBeUndefined();
-      expect(usePinnedStore.getState().entries).toEqual({});
+      expect(pinnedStore.getState().entries).toEqual({});
       expect(__fs.readFile(OWNER_URI)).toBe('user-b');
     });
 
@@ -3318,22 +3331,22 @@ describe('downloads belong to one account and are cleared on sign-out', () => {
   describe('sign-out cleanup registry', () => {
     it('an offline instance that has not been disposed clears its downloads on sign-out', () => {
       const offline = createTestOffline({ now: () => 0 }).offline;
-      offline.usePinnedStore.setState({ entries: { t1: readyForSignOut() } });
+      offline.pinnedStore.setState({ entries: { t1: readyForSignOut() } });
 
       runSignOutCleanups();
       offline.dispose();
 
-      expect(offline.usePinnedStore.getState().entries).toEqual({});
+      expect(offline.pinnedStore.getState().entries).toEqual({});
     });
 
     it('a disposed offline instance no longer reacts to sign-out', () => {
       const offline = createTestOffline({ now: () => 0 }).offline;
-      offline.usePinnedStore.setState({ entries: { t1: readyForSignOut() } });
+      offline.pinnedStore.setState({ entries: { t1: readyForSignOut() } });
       offline.dispose();
 
       runSignOutCleanups();
 
-      expect(offline.usePinnedStore.getState().entries).toEqual({ t1: readyForSignOut() });
+      expect(offline.pinnedStore.getState().entries).toEqual({ t1: readyForSignOut() });
     });
 
     it('removes every download when the signed-in identity changes', () => {
@@ -3341,7 +3354,7 @@ describe('downloads belong to one account and are cleared on sign-out', () => {
 
       runSignOutCleanups();
 
-      expect(usePinnedStore.getState().entries).toEqual({});
+      expect(pinnedStore.getState().entries).toEqual({});
       expect(__fs.readFile(AUDIO_URI)).toBeUndefined();
     });
   });
@@ -3366,7 +3379,7 @@ describe('pinMany settles its batch from the ids each writer changed', () => {
   } {
     let reads = 0;
     let isListening = false;
-    usePinnedStore.subscribe(() => (isListening = true));
+    pinnedStore.subscribe(() => (isListening = true));
     return {
       instrument: (entries) => {
         const counted: Record<string, PinnedEntry> = {};
@@ -3382,7 +3395,7 @@ describe('pinMany settles its batch from the ids each writer changed', () => {
         return counted;
       },
       startAfterSubscribers: () => {
-        usePinnedStore.subscribe(() => (isListening = false));
+        pinnedStore.subscribe(() => (isListening = false));
       },
       reads: () => reads,
       reset: () => (reads = 0),
@@ -3390,22 +3403,22 @@ describe('pinMany settles its batch from the ids each writer changed', () => {
   }
 
   function writeTagged(changes: Record<string, PinnedEntry>): void {
-    usePinnedStore.setState((s) => ({ entries: { ...s.entries, ...changes } }));
+    pinnedStore.setState((s) => ({ entries: { ...s.entries, ...changes } }));
   }
 
   beforeEach(() => {
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: true });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: true });
   });
 
   afterEach(() => {
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
   });
 
   function pinBatchWithCountedReads(): ReturnType<typeof listenerStatusReads> {
     const counter = listenerStatusReads();
-    void usePinnedStore.getState().pinMany(batchIds);
+    void pinnedStore.getState().pinMany(batchIds);
     counter.startAfterSubscribers();
-    usePinnedStore.setState({ entries: counter.instrument(usePinnedStore.getState().entries) });
+    pinnedStore.setState({ entries: counter.instrument(pinnedStore.getState().entries) });
     counter.reset();
     return counter;
   }
@@ -3413,7 +3426,7 @@ describe('pinMany settles its batch from the ids each writer changed', () => {
   it('reads no batch entry when a tagged writer changes a track outside the batch', () => {
     const counted = pinBatchWithCountedReads();
 
-    usePinnedStore.getState().pin(asTrackId('other'));
+    pinnedStore.getState().pin(asTrackId('other'));
 
     expect(counted.reads()).toBe(0);
   });
@@ -3421,13 +3434,13 @@ describe('pinMany settles its batch from the ids each writer changed', () => {
   it('reads no batch entry when only isWorking changes', () => {
     const counted = pinBatchWithCountedReads();
 
-    usePinnedStore.setState({ isWorking: false });
+    pinnedStore.setState({ isWorking: false });
 
     expect(counted.reads()).toBe(0);
   });
 
   it('resolves with the failed count once tagged writes settle every batch id', async () => {
-    const batch = usePinnedStore.getState().pinMany(batchIds.slice(0, 2));
+    const batch = pinnedStore.getState().pinMany(batchIds.slice(0, TWO_IDS));
     writeTagged({ b0: entryWith('b0', 'ready') });
     writeTagged({ b1: entryWith('b1', 'failed') });
 
@@ -3436,7 +3449,7 @@ describe('pinMany settles its batch from the ids each writer changed', () => {
 
   it('holds the batch open again when a ready id is re-queued before the batch settles', async () => {
     let settled = false;
-    const batch = usePinnedStore.getState().pinMany(batchIds.slice(0, 2));
+    const batch = pinnedStore.getState().pinMany(batchIds.slice(0, TWO_IDS));
     void batch.then(() => (settled = true));
     writeTagged({ b0: entryWith('b0', 'ready') });
     writeTagged({ b0: entryWith('b0', 'queued'), b1: entryWith('b1', 'ready') });
@@ -3449,7 +3462,7 @@ describe('pinMany settles its batch from the ids each writer changed', () => {
   });
 
   it('counts a ready id that flips to failed before the batch settles', async () => {
-    const batch = usePinnedStore.getState().pinMany(batchIds.slice(0, 2));
+    const batch = pinnedStore.getState().pinMany(batchIds.slice(0, TWO_IDS));
     writeTagged({ b0: entryWith('b0', 'ready') });
     writeTagged({ b0: entryWith('b0', 'failed'), b1: entryWith('b1', 'ready') });
 
@@ -3457,9 +3470,9 @@ describe('pinMany settles its batch from the ids each writer changed', () => {
   });
 
   it('still settles the batch when an untagged setState replaces every entry', async () => {
-    const batch = usePinnedStore.getState().pinMany(batchIds.slice(0, 3));
+    const batch = pinnedStore.getState().pinMany(batchIds.slice(0, THREE_IDS));
 
-    usePinnedStore.setState({
+    pinnedStore.setState({
       entries: {
         b0: entryWith('b0', 'ready'),
         b1: entryWith('b1', 'failed'),
@@ -3472,12 +3485,12 @@ describe('pinMany settles its batch from the ids each writer changed', () => {
 
   it('stops reading the store once the batch has resolved', async () => {
     const counter = listenerStatusReads();
-    const batch = usePinnedStore.getState().pinMany(batchIds.slice(0, 1));
+    const batch = pinnedStore.getState().pinMany(batchIds.slice(0, 1));
     counter.startAfterSubscribers();
-    usePinnedStore.setState({ entries: { b0: entryWith('b0', 'ready') } });
+    pinnedStore.setState({ entries: { b0: entryWith('b0', 'ready') } });
     await batch;
 
-    usePinnedStore.setState({ entries: counter.instrument({ b0: entryWith('b0', 'queued') }) });
+    pinnedStore.setState({ entries: counter.instrument({ b0: entryWith('b0', 'queued') }) });
 
     expect(counter.reads()).toBe(0);
   });

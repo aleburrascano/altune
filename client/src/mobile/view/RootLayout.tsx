@@ -14,6 +14,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useStore } from 'zustand';
 
 import { installApiBase } from '@shared/apiConfig';
 import { appAuthParts, authIntentClient, createAuthClient, installAuthClient } from '@shared/auth';
@@ -47,7 +48,6 @@ import {
   createNativeSession,
   createPlaybackHttp,
   createPlayerStores,
-  usePlayback,
   PlaybackProvider,
   SleepTimerBridge,
   startPlaybackService,
@@ -73,8 +73,7 @@ import {
 } from '@shared/ui';
 import { AppChrome } from '@/mobile/view/AppChrome';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
-import { featurePlayers } from '@/mobile/wiring/featurePlayers';
-import { featureQueues } from '@/mobile/wiring/featureQueues';
+import { PlaybackPorts } from '@/mobile/wiring/PlaybackPorts';
 import { PlayerNavigationBridge } from '@/mobile/wiring/PlayerNavigationBridge';
 import { playerAudioReplacements } from '@/mobile/bridges/playerToAcquisition';
 import { playerPinnedAudio } from '@/mobile/bridges/playerToOffline';
@@ -139,8 +138,8 @@ reportOtaLaunchFailures().catch((error: unknown) => {
 });
 
 function ConnectedOfflineReconcile() {
-  const { usePinnedStore } = useOffline();
-  const reconcile = usePinnedStore((state) => state.reconcile);
+  const { pinnedStore } = useOffline();
+  const reconcile = useStore(pinnedStore, (state) => state.reconcile);
   return <OfflineReconcileBridge reconcile={reconcile} />;
 }
 
@@ -173,7 +172,9 @@ function PlayerProviders({ children }: PlayerProvidersProps) {
       stores={playerStores}
       queue={queueForPlayer}
     >
-      <PlaybackProvider>{children}</PlaybackProvider>
+      <PlaybackProvider>
+        <PlaybackPorts>{children}</PlaybackPorts>
+      </PlaybackProvider>
     </PlayerNavigationBridge>
   );
 }
@@ -219,8 +220,6 @@ export default function RootLayout() {
             searchState={searchState}
             offline={offline}
             acquisition={acquisition}
-            players={featurePlayers}
-            queues={featureQueues}
             queueStore={queueStore}
           >
             <TapFeedbackProvider feedback={tapFeedback}>
@@ -236,7 +235,7 @@ export default function RootLayout() {
                     <PlayerProviders>
                       <SleepTimerBridge />
                       <ConnectedOfflineReconcile />
-                      <PlaybackShortcuts usePlayback={usePlayback} />
+                      <PlaybackShortcuts />
                       <ScreenBoundary>
                         <AppChrome isWideWeb={isWideWeb}>
                           <Stack

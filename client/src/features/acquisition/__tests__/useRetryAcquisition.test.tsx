@@ -4,7 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
 
-import { useRetryAcquisition } from '@features/acquisition/view/useRetryAcquisition';
+import { useAppMutation } from '@shared/query';
+import { retryAcquisitionMutation } from '@features/acquisition/core/retryMutation';
 import { acquisitionWrapper, freshAcquisition } from '@features/acquisition/__tests__/fakes';
 import type { AcquisitionFailure } from '@features/acquisition/core/errors';
 import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
@@ -20,7 +21,7 @@ function renderRetry(trackIds: readonly string[]) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  const AcquisitionWrapper = acquisitionWrapper(freshAcquisition(), memory.port);
+  const AcquisitionWrapper = acquisitionWrapper(freshAcquisition());
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <AcquisitionWrapper>{children}</AcquisitionWrapper>
@@ -28,12 +29,14 @@ function renderRetry(trackIds: readonly string[]) {
   );
   const hook = renderHook(
     () =>
-      useRetryAcquisition({
-        action: 'retry',
-        entryPoint: undefined,
-        onMutate: () => ({}),
-        onError,
-      }),
+      useAppMutation(
+        retryAcquisitionMutation(memory.port, {
+          action: 'retry',
+          entryPoint: undefined,
+          onMutate: () => ({}),
+          onError,
+        }),
+      ),
     { wrapper },
   );
   return { ...hook, memory, onError };

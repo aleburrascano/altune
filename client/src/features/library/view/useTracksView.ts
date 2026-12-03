@@ -2,7 +2,7 @@ import type { LibraryQueueControls } from '@features/library/core/queueTypes';
 import {
   type TrackResponse,
   type PlaybackState,
-  isCurrentlyPlaying,
+  playingLibraryTrackId,
   buildPlayableQueue,
 } from '@shared/catalog';
 import { createElement, useRef, useState } from 'react';
@@ -74,6 +74,7 @@ export function useTracksView({
   const tracksState = useLibraryTracks(query, sort, isActive);
 
   const { busy: wholeLibraryBusy, run: exclusively } = useExclusive();
+  const playingId = playingLibraryTrackId(playback);
 
   const loadAllOrWarn = () =>
     tracksState.loadAll((failure, loaded) =>
@@ -136,7 +137,7 @@ export function useTracksView({
         onMore: onTrackMore,
         onRetry: (track) => retryMutation.mutate(track.id),
         isRetrying: retryMutation.isInFlight,
-        isPlaying: (id) => isCurrentlyPlaying(playback, { kind: 'library', trackId: id }),
+        isPlaying: (id) => id === playingId,
         selection,
       }),
     },

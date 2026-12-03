@@ -11,16 +11,14 @@ import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import { noEventEffects } from '@testing/fakes/events/noEventEffects';
 import { eventEffects } from '@/mobile/bridges/eventsToOffline';
-import { testPlayers } from '@testing/fakes/player/testPlayers';
 import { testQueue } from '@testing/fakes/queue/testQueue';
-import { testQueues } from '@testing/fakes/queue/testQueues';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
 import { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
 import { SettingsScreen } from '@features/settings';
 
 const INDEX_URI = 'file:///document/offline/pinned.json';
 
-const { usePinnedStore } = testOffline;
+const { pinnedStore } = testOffline;
 
 function newQueryClient(): QueryClient {
   return new QueryClient({
@@ -45,7 +43,7 @@ describe('mh09: the pinned-store machinery never starts on web', () => {
         random: () => 0.5,
         onSignOut,
         onIdentityChange,
-      }).usePinnedStore;
+      }).pinnedStore;
       loaded = { ...store.getState().entries };
       store.getState().pin(asTrackId('t1'));
       working = store.getState().isWorking;
@@ -66,7 +64,7 @@ describe('mh09: an identity change never claims pinned downloads on web', () => 
 
 describe('mh09: an acquisition completing never restarts a stale pin on web', () => {
   it('leaves the stale download ready, never re-queued, on web', () => {
-    usePinnedStore.setState({
+    pinnedStore.setState({
       entries: { t1: { trackId: asTrackId('t1'), status: 'ready', uri: 'file:///stale.mp3' } },
       queue: [],
       isWorking: false,
@@ -82,18 +80,18 @@ describe('mh09: an acquisition completing never restarts a stale pin on web', ()
       { ...noEventEffects, ...eventEffects(testOffline) },
     );
 
-    expect(usePinnedStore.getState().entries.t1?.status).toBe('ready');
+    expect(pinnedStore.getState().entries.t1?.status).toBe('ready');
   });
 });
 
 function ConnectedBridge() {
-  const reconcile = usePinnedStore((state) => state.reconcile);
+  const reconcile = pinnedStore((state) => state.reconcile);
   return React.createElement(OfflineReconcileBridge, { reconcile });
 }
 
 describe('mh09: the reconcile bridge does nothing on web', () => {
   it('leaves a ready entry whose file is missing unchanged on web', () => {
-    usePinnedStore.setState({
+    pinnedStore.setState({
       entries: { t1: { trackId: asTrackId('t1'), status: 'ready', uri: 'file:///missing.mp3' } },
       queue: [],
       isWorking: true,
@@ -101,7 +99,7 @@ describe('mh09: the reconcile bridge does nothing on web', () => {
 
     render(React.createElement(ConnectedBridge));
 
-    expect(usePinnedStore.getState().entries.t1?.status).toBe('ready');
+    expect(pinnedStore.getState().entries.t1?.status).toBe('ready');
   });
 });
 
@@ -117,8 +115,6 @@ describe('mh09: the settings screen omits the offline downloads card on web', ()
             ports: httpFeaturePorts,
             offline: testOffline,
             acquisition: testAcquisition,
-            players: testPlayers(),
-            queues: testQueues(),
             queueStore: testQueue,
           },
           React.createElement(SettingsScreen, { retryOptions: transientRetryOptions }),

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { PlaylistId } from '@shared/catalog';
+import { useOptimisticMutation } from '@shared/query';
 import { useLibraryPlaylists } from '@features/library/view/LibraryProvider';
 
 type PlaylistRenameState = {
@@ -16,8 +17,7 @@ export function usePlaylistRename(
 ): PlaylistRenameState {
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState('');
-  const { useRenamePlaylist } = useLibraryPlaylists();
-  const renameMut = useRenamePlaylist(playlistId);
+  const renameMut = useOptimisticMutation(useLibraryPlaylists().renameMutation(playlistId));
   const inFlight = useRef(false);
 
   const startEditing = () => {

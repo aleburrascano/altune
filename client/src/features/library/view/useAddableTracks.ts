@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import type { TrackId, TrackResponse } from '@shared/catalog';
 import { useLibrarySearch } from '@features/library/view/useLibrarySearch';
 import { useLibraryTracks } from '@features/library/view/useLibraryTracks';
@@ -60,7 +59,7 @@ function useTracksState(props: AddableTracksProps): TracksState {
   const search = useLibrarySearch();
   const selection = useSelection();
   const query = useTracksQuery(search, props.visible);
-  const existing = useMemo(() => new Set(props.existingTrackIds), [props.existingTrackIds]);
+  const existing = new Set(props.existingTrackIds);
   return { search, selection, query, existing, addable: addableOf(query.tracks, existing) };
 }
 

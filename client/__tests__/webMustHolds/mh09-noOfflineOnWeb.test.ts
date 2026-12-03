@@ -7,9 +7,7 @@ import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import { transientRetryOptions } from '@shared/query';
 import { setDeviceFileStoreIn } from '@testing/deviceFileStore';
-import { testPlayers } from '@testing/fakes/player/testPlayers';
 import { testQueue } from '@testing/fakes/queue/testQueue';
-import { testQueues } from '@testing/fakes/queue/testQueues';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
 import { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
 import { SettingsScreen } from '@features/settings';
@@ -55,10 +53,10 @@ describe('mh09: the pinned-store machinery never starts on web', () => {
         INDEX_URI,
         JSON.stringify({ old: { trackId: 'old', status: 'failed' } }),
       );
-      const { usePinnedStore } = freshOffline();
-      const loaded = { ...usePinnedStore.getState().entries };
-      usePinnedStore.getState().pin(asTrackId('t1'));
-      return { loaded, afterPin: usePinnedStore.getState().entries.t1?.status };
+      const { pinnedStore } = freshOffline();
+      const loaded = { ...pinnedStore.getState().entries };
+      pinnedStore.getState().pin(asTrackId('t1'));
+      return { loaded, afterPin: pinnedStore.getState().entries.t1?.status };
     });
   }
 
@@ -88,12 +86,12 @@ describe('mh09: an acquisition completing never restarts a stale pin on web', ()
   function statusAfterCompletion(): string | undefined {
     return loadFresh(() => {
       const offline = freshOffline();
-      const { usePinnedStore } = offline;
+      const { pinnedStore } = offline;
       const { applyServerEvent } = require('@shared/events/shell/applyServerEvent');
       const { eventEffects: freshEffects } = require('@/mobile/bridges/eventsToOffline');
       const { noEventEffects } = require('@testing/fakes/events/noEventEffects');
       const { QueryClient } = require('@tanstack/react-query');
-      usePinnedStore.setState({
+      pinnedStore.setState({
         entries: { t1: { trackId: asTrackId('t1'), status: 'ready', uri: 'file:///stale.mp3' } },
         queue: [],
         isWorking: false,
@@ -110,7 +108,7 @@ describe('mh09: an acquisition completing never restarts a stale pin on web', ()
         },
         { ...noEventEffects, ...freshEffects(offline) },
       );
-      return usePinnedStore.getState().entries.t1?.status;
+      return pinnedStore.getState().entries.t1?.status;
     });
   }
 
@@ -120,21 +118,21 @@ describe('mh09: an acquisition completing never restarts a stale pin on web', ()
 });
 
 describe('mh09: the reconcile bridge does nothing on web', () => {
-  const { usePinnedStore } = testOffline;
+  const { pinnedStore } = testOffline;
 
   function ConnectedBridge() {
-    const reconcile = usePinnedStore((state) => state.reconcile);
+    const reconcile = pinnedStore((state) => state.reconcile);
     return React.createElement(OfflineReconcileBridge, { reconcile });
   }
 
   function statusAfterMount(): string | undefined {
-    usePinnedStore.setState({
+    pinnedStore.setState({
       entries: { t1: { trackId: asTrackId('t1'), status: 'ready', uri: 'file:///missing.mp3' } },
       queue: [],
       isWorking: true,
     });
     render(React.createElement(ConnectedBridge));
-    return usePinnedStore.getState().entries.t1?.status;
+    return pinnedStore.getState().entries.t1?.status;
   }
 
   it('drops a ready entry whose file is missing on native, unaffected', () => {
@@ -157,8 +155,6 @@ describe('mh09: the settings screen omits the offline downloads card on web', ()
             ports: httpFeaturePorts,
             offline: testOffline,
             acquisition: testAcquisition,
-            players: testPlayers(),
-            queues: testQueues(),
             queueStore: testQueue,
           },
           React.createElement(SettingsScreen, { retryOptions: transientRetryOptions }),

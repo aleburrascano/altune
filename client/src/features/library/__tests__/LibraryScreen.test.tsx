@@ -1,7 +1,5 @@
-import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
-import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
-import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
-import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
+import { libraryAcquisitionOn } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -26,7 +24,7 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { acceptTelemetry, shownFailureSurfaces } from '@features/library/__tests__/failureShown';
 import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 
-const { usePinnedStore } = testOffline;
+const { pinnedStore } = testOffline;
 
 const acquisitionPort = createMemoryAcquisitionPort().port;
 
@@ -49,20 +47,18 @@ let port: LibraryPort;
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
-      <TestAcquisitionProvider port={acquisitionPort}>
+      <TestAcquisitionProvider>
         <PlaylistsProvider port={playlistsPort}>
-          <TestQueueProvider>
+          <TestPlaybackPorts playback={idlePlayback}>
             <LibraryProvider
-              player={testLibraryPlayer(idlePlayback)}
-              queue={testLibraryQueue(idlePlayback)}
-              acquisition={testLibraryAcquisition}
-              playlists={libraryPlaylists}
+              acquisition={libraryAcquisitionOn(acquisitionPort)}
+              playlists={libraryPlaylists(playlistsPort)}
               offline={libraryPinned}
               port={port}
             >
               {children}
             </LibraryProvider>
-          </TestQueueProvider>
+          </TestPlaybackPorts>
         </PlaylistsProvider>
       </TestAcquisitionProvider>
     </QueryClientProvider>
@@ -81,20 +77,18 @@ warmUpFirstRender(async () => {
   const warmUpClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={warmUpClient}>
-      <TestAcquisitionProvider port={acquisitionPort}>
+      <TestAcquisitionProvider>
         <PlaylistsProvider port={playlistsPort}>
-          <TestQueueProvider>
+          <TestPlaybackPorts playback={idlePlayback}>
             <LibraryProvider
-              player={testLibraryPlayer(idlePlayback)}
-              queue={testLibraryQueue(idlePlayback)}
-              acquisition={testLibraryAcquisition}
-              playlists={libraryPlaylists}
+              acquisition={libraryAcquisitionOn(acquisitionPort)}
+              playlists={libraryPlaylists(playlistsPort)}
               offline={libraryPinned}
               port={createMemoryLibraryPort()}
             >
               <LibraryScreen navigator={navigator} />
             </LibraryProvider>
-          </TestQueueProvider>
+          </TestPlaybackPorts>
         </PlaylistsProvider>
       </TestAcquisitionProvider>
     </QueryClientProvider>,
@@ -157,16 +151,16 @@ describe('LibraryScreen states', () => {
 });
 
 describe('LibraryScreen selection downloads', () => {
-  const realPinMany = usePinnedStore.getState().pinMany;
+  const realPinMany = pinnedStore.getState().pinMany;
 
   afterEach(() => {
-    usePinnedStore.setState({ pinMany: realPinMany });
+    pinnedStore.setState({ pinMany: realPinMany });
   });
 
   it('shows the app failure alert when a selected download fails', async () => {
     await signInTestUser();
     acceptTelemetry();
-    usePinnedStore.setState({
+    pinnedStore.setState({
       pinMany: jest.fn().mockResolvedValue({ requested: 1, failed: 1, refused: null }),
     });
     port = createMemoryLibraryPort({ tracks: [track('t1')] });

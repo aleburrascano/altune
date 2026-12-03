@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useStore } from 'zustand';
 import type { TrackId, TrackResponse } from '@shared/catalog';
 import type {
   PinAdmission,
@@ -21,22 +21,21 @@ export type LibraryOffline = {
 };
 
 export function useLibraryOffline(): LibraryOffline {
-  const { supported, store: usePinnedStore } = useLibraryOfflineSlot();
-  const entries = usePinnedStore((s) => s.entries);
-  const pin = usePinnedStore((s) => s.pin);
-  const unpin = usePinnedStore((s) => s.unpin);
-  const pinMany = usePinnedStore((s) => s.pinMany);
-  const unpinMany = usePinnedStore((s) => s.unpinMany);
-  const statusOf = useCallback(
-    (trackId: TrackId) => (supported ? entries[trackId]?.status : undefined),
-    [entries, supported],
-  );
+  const { supported, store } = useLibraryOfflineSlot();
+  const entries = useStore(store, (s) => s.entries);
+  const pin = useStore(store, (s) => s.pin);
+  const unpin = useStore(store, (s) => s.unpin);
+  const pinMany = useStore(store, (s) => s.pinMany);
+  const unpinMany = useStore(store, (s) => s.unpinMany);
+  function statusOf(trackId: TrackId) {
+    return supported ? entries[trackId]?.status : undefined;
+  }
   return { supported, statusOf, pin, unpin, pinMany, unpinMany };
 }
 
 export function usePinnedStatus(trackId: TrackId): PinnedStatus | undefined {
-  const { supported, store: usePinnedStore } = useLibraryOfflineSlot();
-  const status = usePinnedStore((s) => s.entries[trackId]?.status);
+  const { supported, store } = useLibraryOfflineSlot();
+  const status = useStore(store, (s) => s.entries[trackId]?.status);
   return supported ? status : undefined;
 }
 

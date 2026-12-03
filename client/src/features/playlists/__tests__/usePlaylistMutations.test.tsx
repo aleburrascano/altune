@@ -6,13 +6,16 @@ import fc from 'fast-check';
 
 import {
   useAddTracksToPlaylist,
-  useDeletePlaylist,
-  useRemoveTracksFromPlaylist,
-  useRenamePlaylist,
-  useCreatePlaylist,
   useCreatePlaylistWithTracks,
 } from '@features/playlists/view/usePlaylistMutations';
-import { PlaylistsProvider } from '@features/playlists/view/PlaylistsProvider';
+import {
+  createAttemptKeys,
+  createPlaylistMutation,
+  deletePlaylistMutation,
+  removeTracksMutation,
+  renamePlaylistMutation,
+} from '@features/playlists/view/playlistMutations';
+import { PlaylistsProvider, usePlaylistsPort } from '@features/playlists/view/PlaylistsProvider';
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
 import { ApiError, ContractError, NetworkError } from '@shared/failure';
 import type { PlaylistsPort } from '@features/playlists';
@@ -26,7 +29,7 @@ import {
   type TrackId,
   type PlaylistId,
 } from '@shared/catalog';
-import { playlistKeys } from '@shared/query';
+import { playlistKeys, useAppMutation, useOptimisticMutation } from '@shared/query';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
 import { ObservedQueryClient } from '@testing/observedQueryClient';
 import { recordDialogs, type RecordedDialogs } from '@testing/recordDialogs';
@@ -121,6 +124,24 @@ const KEY_PATTERN = /^[0-9a-f-]{36}$/;
 
 function newClient(): ObservedQueryClient {
   return new ObservedQueryClient();
+}
+
+function useCreatePlaylist() {
+  const port = usePlaylistsPort();
+  const [createKey] = React.useState(createAttemptKeys);
+  return useAppMutation(createPlaylistMutation(port, createKey));
+}
+
+function useRenamePlaylist(playlistId: PlaylistId) {
+  return useOptimisticMutation(renamePlaylistMutation(usePlaylistsPort(), playlistId));
+}
+
+function useDeletePlaylist(playlistId: PlaylistId) {
+  return useAppMutation(deletePlaylistMutation(usePlaylistsPort(), playlistId));
+}
+
+function useRemoveTracksFromPlaylist(playlistId: PlaylistId) {
+  return useOptimisticMutation(removeTracksMutation(usePlaylistsPort(), playlistId));
 }
 
 function createWrapper(queryClient: QueryClient) {

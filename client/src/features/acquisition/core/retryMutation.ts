@@ -1,8 +1,8 @@
-import type { MutationKey, UseMutationResult } from '@tanstack/react-query';
+import type { MutationKey } from '@tanstack/react-query';
 
-import { useAppMutation } from '@shared/query';
+import type { AppMutationOptions } from '@shared/query';
 import type { TrackId } from '@shared/catalog';
-import { guardedMutationOptions } from '@shared/session';
+import { guardedMutationOptions, type SessionFenced } from '@shared/session';
 import {
   recordRetryRequest,
   retryFailureOutcome,
@@ -10,7 +10,6 @@ import {
 } from '@features/acquisition/core/acquisitionTelemetry';
 import { asAcquisitionFailure, type AcquisitionFailure } from '@features/acquisition/core/errors';
 import type { AcquisitionPort } from '@features/acquisition/ports/ports';
-import { useAcquisitionPort } from '@features/acquisition/view/AcquisitionProvider';
 
 export type RetryOptions<TContext extends object> = {
   action: string;
@@ -30,20 +29,18 @@ async function sendRetry(
   recordRetryRequest(trackId, entryPoint, { kind: 'succeeded' });
 }
 
-type Fenced<TContext> = TContext & { epoch: number };
-
 function recordedFailure<TContext extends object>(
   entryPoint: RetryEntryPoint | undefined,
   onError: RetryOptions<TContext>['onError'],
 ) {
-  return (error: Error, trackId: TrackId, context: Fenced<TContext>): void => {
+  return (error: Error, trackId: TrackId, context: SessionFenced<TContext>): void => {
     const failure = asAcquisitionFailure(error);
     recordRetryRequest(trackId, entryPoint, retryFailureOutcome(failure));
     onError(failure, trackId, context);
   };
 }
 
-function retryOptions<TContext extends object>(
+function guardedRetry<TContext extends object>(
   port: AcquisitionPort,
   options: RetryOptions<TContext>,
 ) {
@@ -54,14 +51,14 @@ function retryOptions<TContext extends object>(
   });
 }
 
-export function useRetryAcquisition<TContext extends object>(
+export function retryAcquisitionMutation<TContext extends object>(
+  port: AcquisitionPort,
   options: RetryOptions<TContext>,
-): UseMutationResult<void, Error, TrackId, Fenced<TContext>> {
-  const port = useAcquisitionPort();
-  return useAppMutation({
-    ...retryOptions(port, options),
+): AppMutationOptions<void, Error, TrackId, SessionFenced<TContext>> {
+  return {
+    ...guardedRetry(port, options),
     ...(options.mutationKey ? { mutationKey: options.mutationKey } : {}),
     action: options.action,
     trackIdOf: (trackId: TrackId) => trackId,
-  });
+  };
 }

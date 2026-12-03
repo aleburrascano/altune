@@ -1,12 +1,12 @@
-import { createContext, use, useMemo } from 'react';
+import { createContext, use } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
 import type { SettingsDownloads } from '@features/settings/core/downloadsStore';
-import type { SettingsPort, UseClearHistory } from '@features/settings/ports/ports';
+import type { ClearHistoryMutation, SettingsPort } from '@features/settings/ports/ports';
 
 type SettingsDeps = {
   port: SettingsPort;
-  clearHistory: UseClearHistory;
+  clearHistory: ClearHistoryMutation;
   downloads: SettingsDownloads;
 };
 
@@ -22,7 +22,7 @@ export function SettingsProvider({
   downloads,
   children,
 }: SettingsProviderProps): ReactElement {
-  const deps = useMemo(() => ({ port, clearHistory, downloads }), [port, clearHistory, downloads]);
+  const deps = { port, clearHistory, downloads };
   return <SettingsContext.Provider value={deps}>{children}</SettingsContext.Provider>;
 }
 
@@ -36,7 +36,7 @@ export function useSettingsPort(): SettingsPort {
   return useSettingsDeps().port;
 }
 
-export function useClearHistoryPort(): UseClearHistory {
+export function useClearHistoryPort(): ClearHistoryMutation {
   return useSettingsDeps().clearHistory;
 }
 

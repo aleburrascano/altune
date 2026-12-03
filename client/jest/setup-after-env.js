@@ -6,6 +6,16 @@ if (typeof document !== 'undefined') {
   afterEach(restoreRealTimersBeforeRntlCleanup);
 }
 
+const { Platform } = require('react-native');
+
+const platformTheProjectRunsOn = Platform.OS;
+
+function restorePlatformOS() {
+  Platform.OS = platformTheProjectRunsOn;
+}
+
+afterEach(restorePlatformOS);
+
 const { configure } = require('@testing-library/react-native');
 
 configure({ asyncUtilTimeout: 5000 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { type AccessibilityActionEvent, Animated, type View } from 'react-native';
 import { Gesture } from 'react-native-gesture-handler';
 
@@ -71,21 +71,15 @@ function useLatestRefs({ positionMs, durationMs, onSeek }: UseScrubberGesturePro
   const durationRef = useLatest(durationMs);
   const onSeekRef = useLatest(onSeek);
   const positionRef = useLatest(positionMs);
-  return useMemo(
-    () => ({ durationRef, onSeekRef, positionRef }),
-    [durationRef, onSeekRef, positionRef],
-  );
+  return { durationRef, onSeekRef, positionRef };
 }
 
 type ScrubSetters = Pick<ScrubCtx, 'progress' | 'setIsDragging' | 'setLabelMs'>;
 type ScrubLatest = Pick<ScrubCtx, 'durationRef' | 'onSeekRef' | 'positionRef'>;
 
-function useMergedCtx(flags: ScrubFlags, latest: ScrubLatest, sinks: ScrubSetters): ScrubCtx {
+function mergedCtx(flags: ScrubFlags, latest: ScrubLatest, sinks: ScrubSetters): ScrubCtx {
   const { progress, setIsDragging, setLabelMs } = sinks;
-  return useMemo(
-    () => ({ ...flags, ...latest, progress, setIsDragging, setLabelMs }),
-    [flags, latest, progress, setIsDragging, setLabelMs],
-  );
+  return { ...flags, ...latest, progress, setIsDragging, setLabelMs };
 }
 
 function useScrubCtx(props: UseScrubberGestureProps) {
@@ -93,7 +87,7 @@ function useScrubCtx(props: UseScrubberGestureProps) {
   const latest = useLatestRefs(props);
   const flags = useGestureFlags();
   const { progress, setIsDragging, setLabelMs } = display;
-  const ctx = useMergedCtx(flags, latest, { progress, setIsDragging, setLabelMs });
+  const ctx = mergedCtx(flags, latest, { progress, setIsDragging, setLabelMs });
   return { ctx, isDragging: display.isDragging, labelMs: display.labelMs };
 }
 
@@ -182,16 +176,16 @@ function useFollowPosition(c: ScrubCtx, positionMs: number, durationMs: number) 
 
 function usePanGesture(c: ScrubCtx) {
   useEffect(() => () => clearHoldTimer(c), [c]);
-  return useMemo(() => createPan(c), [c]);
+  return createPan(c);
 }
 
 function useTrackLayout(c: ScrubCtx) {
   const trackRef = useRef<View>(null);
-  const onLayout = useCallback(() => {
+  function onLayout() {
     trackRef.current?.measureInWindow((x, _y, width) => {
       if (width > 0) c.layoutRef.current = { pageX: x, width };
     });
-  }, [c]);
+  }
   return { trackRef, onLayout };
 }
 
@@ -202,14 +196,14 @@ function stepSeek(c: ScrubCtx, actionName: string) {
   c.onSeekRef.current(clamp(c.positionRef.current + step, 0, dur));
 }
 
-function useA11yAction(c: ScrubCtx) {
-  return useCallback((e: AccessibilityActionEvent) => stepSeek(c, e.nativeEvent.actionName), [c]);
+function a11yAction(c: ScrubCtx) {
+  return (e: AccessibilityActionEvent) => stepSeek(c, e.nativeEvent.actionName);
 }
 
 function useTouch(c: ScrubCtx) {
   const panGesture = usePanGesture(c);
   const { trackRef, onLayout } = useTrackLayout(c);
-  const onAccessibilityAction = useA11yAction(c);
+  const onAccessibilityAction = a11yAction(c);
   return { trackRef, panGesture, onLayout, onAccessibilityAction };
 }
 

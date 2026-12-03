@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { appVersionLabel } from '@shared/device';
 import { Screen, Text, spacing, useTheme } from '@shared/ui';
 import { useSignOut } from '@shared/auth';
+import { useAppMutation } from '@shared/query';
 import type { RetryOptions } from '@features/settings/core/retryOptions';
 import { useAccountEmail } from '@features/settings/view/useAccountEmail';
 import {
@@ -24,8 +25,8 @@ export function SettingsScreen({ retryOptions }: SettingsScreenProps): ReactElem
   const theme = useTheme();
   const email = useAccountEmail();
   const { state: signOutState, signOut } = useSignOut();
-  const useClearHistory = useClearHistoryPort();
-  const clearHistory = useClearHistory(retryOptions);
+  const clearHistoryMutation = useClearHistoryPort();
+  const clearHistory = useAppMutation(clearHistoryMutation(retryOptions));
   const { supported } = useSettingsDownloads();
   const stats = useDownloadStats();
   const downloads = useRemoveDownloads(stats);

@@ -1,13 +1,8 @@
-import type { ClearHistoryState } from '@features/settings/core/dangerZoneActions';
+import type { ClearHistoryMutation } from '@features/settings/ports/ports';
 
-const idleHistory: ClearHistoryState = {
-  isPending: false,
-  isError: false,
-  isSuccess: false,
-  error: null,
-  mutate: () => undefined,
-};
-
-export function idleClearHistory(): ClearHistoryState {
-  return idleHistory;
+export function idleClearHistory(): ReturnType<ClearHistoryMutation> {
+  return {
+    action: 'settings.clear_search_history',
+    mutationFn: () => Promise.resolve(),
+  };
 }

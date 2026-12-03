@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { useStore } from 'zustand';
 
 import type { TrackKey } from '@shared/catalog';
@@ -11,8 +10,5 @@ export function usePlaybackErrorFor(key: TrackKey | null): RedactedPlaybackFailu
   const kind = useStore(errors, (s) => (key != null && s.key === key ? s.kind : null));
   const message = useStore(errors, (s) => (key != null && s.key === key ? s.message : null));
 
-  return useMemo(
-    () => (kind !== null && message !== null ? { kind, message } : null),
-    [kind, message],
-  );
+  return kind !== null && message !== null ? { kind, message } : null;
 }

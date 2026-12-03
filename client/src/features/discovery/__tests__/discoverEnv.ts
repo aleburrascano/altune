@@ -1,9 +1,7 @@
-import type { Navigator } from '@shared/navigation';
-import type { DiscoverEnv, FocusEffect } from '@features/discovery/view/screenEnv';
+import { createFocusControl, type Navigator } from '@shared/navigation';
+import type { DiscoverEnv } from '@features/discovery/view/screenEnv';
 
 export type RecordingNavigator = Navigator & { push: jest.Mock };
-
-export type FocusControl = { useFocus: FocusEffect; focus: () => void };
 
 export type TestEnv = {
   env: DiscoverEnv;
@@ -16,22 +14,16 @@ function recordingNavigator(): RecordingNavigator {
   return { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false };
 }
 
-function focusControl(): FocusControl {
-  const effects: (() => void | (() => void))[] = [];
-  function useFocus(effect: () => void | (() => void)): void {
-    if (!effects.includes(effect)) effects.push(effect);
-  }
-  return {
-    useFocus,
-    focus: () => {
-      effects.forEach((effect) => effect());
-    },
-  };
-}
-
 export function discoverEnv(): TestEnv {
   const navigator = recordingNavigator();
   const dismissKeyboard = jest.fn();
-  const { useFocus, focus } = focusControl();
-  return { env: { navigator, useFocus, dismissKeyboard }, navigator, dismissKeyboard, focus };
+  const control = createFocusControl();
+  return {
+    env: { navigator, focus: control.source, dismissKeyboard },
+    navigator,
+    dismissKeyboard,
+    focus: () => {
+      control.enter();
+    },
+  };
 }

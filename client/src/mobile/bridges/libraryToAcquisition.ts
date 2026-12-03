@@ -1,27 +1,30 @@
 import {
-  useDownloadPhaseLabel,
-  useRetryAcquisition,
+  downloadPhaseLabelOf,
+  retryAcquisitionMutation,
   type Acquisition,
+  type AcquisitionPort,
 } from '@features/acquisition';
-import type { LibraryAcquisition, LibraryRetryOptions } from '@features/library';
+import type { LibraryAcquisition } from '@features/library';
 
-function useLibraryRetry<TContext extends object>(options: LibraryRetryOptions<TContext>) {
-  return useRetryAcquisition({
-    action: options.action,
-    entryPoint: options.entryPoint,
-    mutationKey: options.mutationKey,
-    onMutate: options.onMutate,
-    onError: (failure, trackId, context) => options.onError(failure, trackId, context),
-  });
-}
-
-export function libraryAcquisition(acquisition: Acquisition): LibraryAcquisition {
+export function libraryAcquisition(
+  acquisition: Acquisition,
+  port: AcquisitionPort,
+): LibraryAcquisition {
   function statuses() {
     return acquisition.trackStatus.getState();
   }
   return {
-    useRetry: useLibraryRetry,
-    useDownloadPhaseLabel,
+    retryMutation: (options) =>
+      retryAcquisitionMutation(port, {
+        action: options.action,
+        entryPoint: options.entryPoint,
+        mutationKey: options.mutationKey,
+        onMutate: options.onMutate,
+        onError: (failure, trackId, context) => options.onError(failure, trackId, context),
+      }),
+    subscribeDownloads: (listener) => acquisition.downloads.subscribe(() => listener()),
+    downloadLabelOf: (trackId) =>
+      downloadPhaseLabelOf(acquisition.downloads.getState().entries[trackId]?.phase),
     statusAtCallTime: (trackId) => statuses().statusOf(trackId),
     patchStatus: (trackId, status) => statuses().patch(trackId, status),
     removeStatus: (trackId) => statuses().remove(trackId),

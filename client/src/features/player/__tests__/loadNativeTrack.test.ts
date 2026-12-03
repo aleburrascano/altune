@@ -49,7 +49,7 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
 
-const { usePinnedStore } = testOffline;
+const { pinnedStore } = testOffline;
 
 const NATIVE_QUEUE_OP_TIMEOUT_MS = 15_000;
 
@@ -327,7 +327,7 @@ describe('presign failure and pinned audio', () => {
   const TRACK = libraryTrackWithId('t1');
 
   function pinnedVersion(trackId: string): string | undefined {
-    const entry = usePinnedStore.getState().entries[trackId];
+    const entry = pinnedStore.getState().entries[trackId];
     return entry?.status === 'ready' ? entry.version : undefined;
   }
 
@@ -337,7 +337,7 @@ describe('presign failure and pinned audio', () => {
 
   beforeEach(() => {
     recordLogs();
-    usePinnedStore.setState({
+    pinnedStore.setState({
       entries: {
         t1: { trackId: asTrackId('t1'), status: 'ready', uri: PINNED_URI, version: 'v1' },
       },

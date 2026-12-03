@@ -1,4 +1,4 @@
-import { useCallback, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -36,13 +36,10 @@ export function ContextMenu({
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
-  const handlePress = useCallback(
-    (item: ContextMenuItem) => {
-      onClose();
-      item.onPress();
-    },
-    [onClose],
-  );
+  function handlePress(item: ContextMenuItem) {
+    onClose();
+    item.onPress();
+  }
 
   if (!visible) return null;
 

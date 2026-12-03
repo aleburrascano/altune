@@ -1,4 +1,5 @@
 import { renderHook } from '@testing-library/react-native';
+import { useStore } from 'zustand';
 
 import { asTrackId } from '@shared/catalog';
 import { testOffline } from '@testing/fakes/offline/testOffline';
@@ -7,7 +8,7 @@ import { settingsDownloads } from '@/mobile/bridges/settingsToOffline';
 const MEASURED_BYTES = 4096;
 
 beforeEach(() => {
-  testOffline.usePinnedStore.setState({
+  testOffline.pinnedStore.setState({
     entries: {},
     queue: [],
     isWorking: false,
@@ -28,15 +29,15 @@ describe('the settings bridge to offline', () => {
   });
 
   it('lets settings remove every download through the offline store and read the outcome', () => {
-    testOffline.usePinnedStore.setState({
+    testOffline.pinnedStore.setState({
       entries: { t1: { trackId: asTrackId('t1'), status: 'failed' } },
     });
     const { store } = settingsDownloads(testOffline);
-    const { result } = renderHook(() => store((state) => state.unpinAll));
+    const { result } = renderHook(() => useStore(store, (state) => state.unpinAll));
 
     const outcome = result.current();
 
     expect(outcome).toBe('all-removed');
-    expect(testOffline.usePinnedStore.getState().lastUnpinAll).toBe('all-removed');
+    expect(testOffline.pinnedStore.getState().lastUnpinAll).toBe('all-removed');
   });
 });

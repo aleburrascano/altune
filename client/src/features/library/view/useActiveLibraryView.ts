@@ -2,7 +2,7 @@ import type { LibraryQueueControls } from '@features/library/core/queueTypes';
 import type { TrackResponse, PlaylistResponse, PlaybackState } from '@shared/catalog';
 import { showFailureAlert, type MenuAnchor } from '@shared/ui';
 import { useAlbumsView, useArtistsView } from '@features/library/view/useGroupViews';
-import type { useLibraryNavigation } from '@features/library/view/useLibraryNavigation';
+import type { libraryNavigation } from '@features/library/view/libraryNavigation';
 import type { PlaylistActionsState } from '@features/library/view/usePlaylistActions';
 import { usePlaylistsView } from '@features/library/view/usePlaylistsView';
 import type { useRetryAcquisition } from '@features/library/view/useRetryAcquisition';
@@ -13,7 +13,7 @@ import type { ActiveView } from '@features/library/view/LibraryListParts';
 
 type ActiveLibraryViewDeps = {
   pl: PlaylistActionsState;
-  navigation: ReturnType<typeof useLibraryNavigation>;
+  navigation: ReturnType<typeof libraryNavigation>;
   selection: Selection;
   queue: LibraryQueueControls;
   playback: PlaybackState;

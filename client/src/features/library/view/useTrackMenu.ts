@@ -1,6 +1,6 @@
 import type { LibraryQueueControls } from '@features/library/core/queueTypes';
 import type { TrackResponse } from '@shared/catalog';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import type { ContextMenuItem, MenuAnchor } from '@shared/ui';
 import { useLibraryOffline } from '@features/library/view/useLibraryOffline';
 import type { ShowFailure } from '@features/library/core/errors';
@@ -26,11 +26,12 @@ export type TrackMenuController = {
 
 function useTrackActionState(): Omit<TrackMenuController, 'trackMenuItems'> {
   const [trackAction, setTrackAction] = useState<TrackAction | null>(null);
-  const onTrackMore = useCallback(
-    (track: TrackResponse, anchor: MenuAnchor) => setTrackAction({ track, anchor }),
-    [],
-  );
-  const closeTrackMenu = useCallback(() => setTrackAction(null), []);
+  function onTrackMore(track: TrackResponse, anchor: MenuAnchor) {
+    setTrackAction({ track, anchor });
+  }
+  function closeTrackMenu() {
+    setTrackAction(null);
+  }
   return { onTrackMore, trackAction, closeTrackMenu };
 }
 

@@ -16,7 +16,3 @@ export interface LibraryQueueControls {
   addToQueueMany: (tracks: readonly PlaybackTrack[]) => void;
   playNext: (track: PlaybackTrack) => void;
 }
-
-export interface LibraryQueue {
-  useQueuePlayback: () => LibraryQueueControls;
-}

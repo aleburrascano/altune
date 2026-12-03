@@ -9,6 +9,8 @@ export {
 export { createTransientRetryOptions, transientRetryOptions } from '@shared/query/core/retryDelay';
 export {
   useAppMutation,
+  type AppMutationOptions,
+  type OptimisticMutationOptions,
   refetchWithoutEvent,
   useOptimisticMutation,
   appMutationCache,

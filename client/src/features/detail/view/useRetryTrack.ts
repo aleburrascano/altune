@@ -1,4 +1,5 @@
 import type { TrackId } from '@shared/catalog';
+import { useAppMutation } from '@shared/query';
 import type {
   RetryEntryPoint,
   RetryFailure,
@@ -26,12 +27,18 @@ function useRetryMutation(entryPoint: RetryEntryPoint): RetryRun {
     warnRetryFailed(port, failure, trackId);
     acquisition.patchStatus(trackId, failedStatus(failure.message, failure.retryable));
   }
-  return acquisition.useRetry({
-    action: 'detail.retry',
-    entryPoint,
-    onMutate: markPending,
-    onError: markFailed,
-  });
+  const mutation = useAppMutation(
+    acquisition.retryMutation({
+      action: 'detail.retry',
+      entryPoint,
+      onMutate: markPending,
+      onError: markFailed,
+    }),
+  );
+  return {
+    mutate: (trackId, mutateOptions) => mutation.mutate(trackId, mutateOptions),
+    isPending: mutation.isPending,
+  };
 }
 
 function warnRetryFailed(port: DetailPort, failure: RetryFailure, trackId: TrackId): void {

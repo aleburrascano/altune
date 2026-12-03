@@ -6,7 +6,7 @@ A server event is the one home for what changed: `EVENT_INVALIDATES` in `@shared
 
 `useOptimisticMutation` is the home of an optimistic write to one query key: it pins the session, snapshots the cache, writes, rolls back with an alert and keeps the retry options. Six callers stay hand-written because their write is not one query key:
 
-- `useClearSearchHistory` empties the list even when none is loaded yet, and refetches only when the clear fails, which a snapshot-and-revert on a loaded key cannot do.
+- `clearSearchHistoryMutation` empties the list even when none is loaded yet, and refetches only when the clear fails, which a snapshot-and-revert on a loaded key cannot do.
 - `useFavorites` coalesces rapid taps per favourite in a lane, so one request runs at a time and the last tap wins; a per-call snapshot would roll an earlier tap back over a later one.
 - `useDeleteTracks` and `useSaveTrack` write to every track cache family and the track status store (delete also the pinned store, save also the download memory and the identity links), and undo them together.
 - `useRetryAcquisition` patches one track across every track cache family and `useRetryTrack` patches the track status store; both run on the retry mutation of `@features/acquisition`, reached through the `library` and `detail` slots (the first restores the previous acquisition state, the second marks the track failed with the new error), so neither has a query key to snapshot.

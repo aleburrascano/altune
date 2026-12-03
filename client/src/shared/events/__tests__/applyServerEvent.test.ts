@@ -28,7 +28,7 @@ import { recordingCache } from '@shared/events/__tests__/recordingCache';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
-const { usePinnedStore } = testOffline;
+const { pinnedStore } = testOffline;
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -758,7 +758,7 @@ describe('track_acquisition_completed', () => {
   it('re-downloads a pinned track whose audio the server has just replaced', () => {
     const queryClient = makeClient();
     seedTrackPages(queryClient, [trackFixture({ id: asTrackId('t1') })]);
-    usePinnedStore.setState({
+    pinnedStore.setState({
       entries: { t1: { trackId: asTrackId('t1'), status: 'ready', uri: 'file:///stale.mp3' } },
       queue: [],
       isWorking: false,
@@ -770,13 +770,13 @@ describe('track_acquisition_completed', () => {
       { ...effects, audioReplaced: testOffline.repinIfPinned },
     );
 
-    expect(usePinnedStore.getState().entries.t1?.status).toBe('downloading');
+    expect(pinnedStore.getState().entries.t1?.status).toBe('downloading');
   });
 
   it('does not start pinning a track the user never downloaded', () => {
     const queryClient = makeClient();
     seedTrackPages(queryClient, [trackFixture({ id: asTrackId('t1') })]);
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
 
     applyServerEvent(
       queryClient,
@@ -784,7 +784,7 @@ describe('track_acquisition_completed', () => {
       { ...effects, audioReplaced: testOffline.repinIfPinned },
     );
 
-    expect(usePinnedStore.getState().entries).toEqual({});
+    expect(pinnedStore.getState().entries).toEqual({});
   });
 });
 

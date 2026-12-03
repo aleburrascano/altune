@@ -1,4 +1,4 @@
-import { memo, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 import {
   type MenuAnchor,
@@ -176,7 +176,7 @@ type LibraryRowProps = {
   onLongPress?: (() => void) | undefined;
 };
 
-function LibraryRowImpl({
+export function LibraryRow({
   track,
   onPlay,
   onPress,
@@ -250,46 +250,3 @@ function LibraryRowImpl({
     </LibraryRowPlayback>
   );
 }
-
-const DRAWN_TRACK_FIELDS = [
-  'id',
-  'title',
-  'artist',
-  'album',
-  'artwork_url',
-  'duration_seconds',
-  'acquisition_status',
-  'failure_reason',
-  'failure_message',
-] as const satisfies readonly (keyof TrackResponse)[];
-
-const PRESENCE_PROPS = [
-  'selectable',
-  'onLongPress',
-  'onPlay',
-  'onRetry',
-] as const satisfies readonly (keyof LibraryRowProps)[];
-
-function sameDrawnTrack(a: TrackResponse, b: TrackResponse): boolean {
-  return DRAWN_TRACK_FIELDS.every((field) => a[field] === b[field]);
-}
-
-function samePresence(prev: LibraryRowProps, next: LibraryRowProps): boolean {
-  return PRESENCE_PROPS.every((prop) => (prev[prop] == null) === (next[prop] == null));
-}
-
-function selectedOf(props: LibraryRowProps): boolean | undefined {
-  return props.selectable?.selected;
-}
-
-function sameRowProps(prev: LibraryRowProps, next: LibraryRowProps): boolean {
-  return (
-    sameDrawnTrack(prev.track, next.track) &&
-    prev.retrying === next.retrying &&
-    prev.isPlaying === next.isPlaying &&
-    selectedOf(prev) === selectedOf(next) &&
-    samePresence(prev, next)
-  );
-}
-
-export const LibraryRow = memo(LibraryRowImpl, sameRowProps);

@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useSyncExternalStore, type ReactElement } from 'react';
 import { StyleSheet } from 'react-native';
 import { isFailedTrack, withFeaturing } from '@shared/catalog';
 import { Text, spacing } from '@shared/ui';
@@ -18,7 +18,8 @@ export function LibraryRowDetails({
   retrying: boolean;
   onRetry: (() => void) | undefined;
 }): ReactElement {
-  const phaseLabel = useLibraryAcquisition().useDownloadPhaseLabel(track.id);
+  const { subscribeDownloads, downloadLabelOf } = useLibraryAcquisition();
+  const phaseLabel = useSyncExternalStore(subscribeDownloads, () => downloadLabelOf(track.id));
   const progress = acquisitionProgressLabel(phaseLabel, track.acquisition_status);
   return (
     <>

@@ -1,32 +1,23 @@
-import { useMemo, type ReactElement, type ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { AcquisitionProvider, type Acquisition } from '@features/acquisition';
-import {
-  DetailProvider,
-  UnreleasedSearchHits,
-  type DetailPlayer,
-  type DetailQueue,
-} from '@features/detail';
-import {
-  DiscoveryProvider,
-  type DiscoveryPlayer,
-  type SearchStateStore,
-} from '@features/discovery';
-import { LibraryProvider, type LibraryPlayer, type LibraryQueue } from '@features/library';
+import { DetailProvider, UnreleasedSearchHits } from '@features/detail';
+import { DiscoveryProvider, type SearchStateStore } from '@features/discovery';
+import { LibraryProvider } from '@features/library';
 import { OfflineProvider, type Offline } from '@features/offline';
 import { PlaylistsProvider } from '@features/playlists';
 import { QueueProvider, type QueueStore } from '@features/queue';
-import { SearchHistoryProvider } from '@features/searchHistory';
 import { SettingsProvider } from '@features/settings';
 
 import { detailPlaylistSheet } from '@/mobile/bridges/detailToPlaylists';
-import { useDiscoveryClearHistory } from '@/mobile/bridges/discoveryToSearchHistory';
+import { discoveryClearHistory } from '@/mobile/bridges/discoveryToSearchHistory';
 import { detailAcquisition } from '@/mobile/bridges/detailToAcquisition';
 import { libraryAcquisition } from '@/mobile/bridges/libraryToAcquisition';
 import { libraryOffline } from '@/mobile/bridges/libraryToOffline';
 import { libraryPlaylists } from '@/mobile/bridges/libraryToPlaylists';
 import { settingsDownloads } from '@/mobile/bridges/settingsToOffline';
-import { useSettingsClearHistory } from '@/mobile/bridges/settingsToSearchHistory';
+import { settingsClearHistory } from '@/mobile/bridges/settingsToSearchHistory';
 import type { FeaturePortSet } from '@/mobile/wiring/httpFeaturePorts';
 
 interface PortsProps {
@@ -34,85 +25,49 @@ interface PortsProps {
   children: ReactNode;
 }
 
-export interface FeaturePlayers {
-  library: LibraryPlayer;
-  detail: DetailPlayer;
-  discovery: DiscoveryPlayer;
-}
-
-export interface FeatureQueues {
-  library: LibraryQueue;
-  detail: DetailQueue;
-}
-
-interface DiscoveryPortsProps extends PortsProps {
-  searchState: SearchStateStore;
-  player: DiscoveryPlayer;
-}
-
 interface FeaturePortsProps extends PortsProps {
   searchState: SearchStateStore;
   offline: Offline;
   acquisition: Acquisition;
-  players: FeaturePlayers;
-  queues: FeatureQueues;
   queueStore: QueueStore;
 }
 
-interface OfflinePortsProps {
+interface CatalogPortsProps extends PortsProps {
   offline: Offline;
   acquisition: Acquisition;
-  players: Pick<FeaturePlayers, 'library' | 'detail'>;
-  queues: FeatureQueues;
-  children: ReactNode;
 }
 
-function DiscoveryPorts({
-  ports,
-  searchState,
-  player,
-  children,
-}: DiscoveryPortsProps): ReactElement {
+interface DiscoveryPortsProps extends PortsProps {
+  searchState: SearchStateStore;
+}
+
+function DiscoveryPorts({ ports, searchState, children }: DiscoveryPortsProps): ReactElement {
+  const queryClient = useQueryClient();
   return (
     <DiscoveryProvider
       discover={ports.discover}
       favorites={ports.favorites}
       searchState={searchState}
       unreleasedHits={UnreleasedSearchHits}
-      clearHistory={useDiscoveryClearHistory}
-      player={player}
+      clearHistory={discoveryClearHistory(queryClient, ports.searchHistory)}
     >
       {children}
     </DiscoveryProvider>
   );
 }
 
-function CatalogPorts({
-  ports,
-  offline,
-  acquisition,
-  players,
-  queues,
-  children,
-}: PortsProps & OfflinePortsProps): ReactElement {
-  const libraryPinned = useMemo(() => libraryOffline(offline), [offline]);
-  const detailTracks = useMemo(() => detailAcquisition(acquisition), [acquisition]);
-  const libraryTracks = useMemo(() => libraryAcquisition(acquisition), [acquisition]);
+function CatalogPorts({ ports, offline, acquisition, children }: CatalogPortsProps): ReactElement {
   return (
     <DetailProvider
       port={ports.detail}
       playlistSheet={detailPlaylistSheet}
-      acquisition={detailTracks}
-      player={players.detail}
-      queue={queues.detail}
+      acquisition={detailAcquisition(acquisition, ports.acquisition)}
     >
       <LibraryProvider
         port={ports.library}
-        playlists={libraryPlaylists}
-        offline={libraryPinned}
-        acquisition={libraryTracks}
-        player={players.library}
-        queue={queues.library}
+        playlists={libraryPlaylists(ports.playlists)}
+        offline={libraryOffline(offline)}
+        acquisition={libraryAcquisition(acquisition, ports.acquisition)}
       >
         {children}
       </LibraryProvider>
@@ -121,11 +76,7 @@ function CatalogPorts({
 }
 
 function SharedPorts({ ports, children }: PortsProps): ReactElement {
-  return (
-    <PlaylistsProvider port={ports.playlists}>
-      <SearchHistoryProvider port={ports.searchHistory}>{children}</SearchHistoryProvider>
-    </PlaylistsProvider>
-  );
+  return <PlaylistsProvider port={ports.playlists}>{children}</PlaylistsProvider>;
 }
 
 export function FeaturePorts({
@@ -133,30 +84,22 @@ export function FeaturePorts({
   searchState,
   offline,
   acquisition,
-  players,
-  queues,
   queueStore,
   children,
 }: FeaturePortsProps): ReactElement {
-  const downloads = useMemo(() => settingsDownloads(offline), [offline]);
+  const queryClient = useQueryClient();
   return (
     <QueueProvider store={queueStore}>
       <OfflineProvider offline={offline}>
-        <AcquisitionProvider port={ports.acquisition} acquisition={acquisition}>
+        <AcquisitionProvider acquisition={acquisition}>
           <SharedPorts ports={ports}>
             <SettingsProvider
               port={ports.settings}
-              clearHistory={useSettingsClearHistory}
-              downloads={downloads}
+              clearHistory={settingsClearHistory(queryClient, ports.searchHistory)}
+              downloads={settingsDownloads(offline)}
             >
-              <CatalogPorts
-                ports={ports}
-                offline={offline}
-                acquisition={acquisition}
-                players={players}
-                queues={queues}
-              >
-                <DiscoveryPorts ports={ports} searchState={searchState} player={players.discovery}>
+              <CatalogPorts ports={ports} offline={offline} acquisition={acquisition}>
+                <DiscoveryPorts ports={ports} searchState={searchState}>
                   {children}
                 </DiscoveryPorts>
               </CatalogPorts>

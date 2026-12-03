@@ -1,8 +1,9 @@
 import type { LibraryQueueControls } from '@features/library/core/queueTypes';
 import type { PlaylistId, TrackId, TrackResponse } from '@shared/catalog';
 import { countLabel, confirmDestructive, showFailureAlert } from '@shared/ui';
-import { useLibraryPlaylists, type LibraryPlaylists } from '@features/library/view/LibraryProvider';
-import type { useLibraryNavigation } from '@features/library/view/useLibraryNavigation';
+import { useOptimisticMutation } from '@shared/query';
+import { useLibraryPlaylists, type PlaylistMutation } from '@features/library/view/LibraryProvider';
+import type { libraryNavigation } from '@features/library/view/libraryNavigation';
 import {
   useTrackSelection,
   type TrackSelectionController,
@@ -13,10 +14,10 @@ type PlaylistTrackRemovalArgs = {
   playlistId: PlaylistId;
   playlist: { name: string };
   queue: LibraryQueueControls;
-  navigateToTrack: ReturnType<typeof useLibraryNavigation>['navigateToTrack'];
+  navigateToTrack: ReturnType<typeof libraryNavigation>['navigateToTrack'];
 };
 
-type RemoveMutation = ReturnType<LibraryPlaylists['useRemoveTracksFromPlaylist']>;
+type RemoveMutation = PlaylistMutation<TrackId[]>;
 
 function removalMessage(count: number, playlistName: string): string {
   return `Remove ${count} ${countLabel(count, 'track')} from ${playlistName}?`;
@@ -59,8 +60,9 @@ function selectionDanger(
 }
 
 export function usePlaylistTrackRemoval(args: PlaylistTrackRemovalArgs): TrackSelectionController {
-  const { useRemoveTracksFromPlaylist } = useLibraryPlaylists();
-  const removeMut = useRemoveTracksFromPlaylist(args.playlistId);
+  const removeMut = useOptimisticMutation(
+    useLibraryPlaylists().removeTracksMutation(args.playlistId),
+  );
   return useTrackSelection({
     queue: args.queue,
     onViewDetails: args.navigateToTrack,

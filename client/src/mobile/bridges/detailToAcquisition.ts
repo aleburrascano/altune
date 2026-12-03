@@ -1,32 +1,26 @@
 import {
-  useRetryAcquisition,
-  useTrackIdForIdentity,
-  useTrackStatus,
+  retryAcquisitionMutation,
   type Acquisition,
+  type AcquisitionPort,
 } from '@features/acquisition';
-import type { DetailAcquisition, DetailRetryOptions, DetailRetryRun } from '@features/detail';
+import type { DetailAcquisition } from '@features/detail';
 
-function useDetailRetry(options: DetailRetryOptions): DetailRetryRun {
-  const mutation = useRetryAcquisition({
-    action: options.action,
-    entryPoint: options.entryPoint,
-    onMutate: options.onMutate,
-    onError: (failure, trackId) => options.onError(failure, trackId),
-  });
-  return {
-    mutate: (trackId, mutateOptions) => mutation.mutate(trackId, mutateOptions),
-    isPending: mutation.isPending,
-  };
-}
-
-export function detailAcquisition(acquisition: Acquisition): DetailAcquisition {
+export function detailAcquisition(
+  acquisition: Acquisition,
+  port: AcquisitionPort,
+): DetailAcquisition {
   function statuses() {
     return acquisition.trackStatus.getState();
   }
   return {
-    useTrackStatus,
-    useTrackIdForIdentity,
-    useRetry: useDetailRetry,
+    subscribeStatuses: (listener) => acquisition.trackStatus.subscribe(() => listener()),
+    retryMutation: (options) =>
+      retryAcquisitionMutation(port, {
+        action: options.action,
+        entryPoint: options.entryPoint,
+        onMutate: options.onMutate,
+        onError: (failure, trackId) => options.onError(failure, trackId),
+      }),
     statusAtCallTime: (trackId) => statuses().statusOf(trackId),
     trackIdAtCallTime: (identity) => statuses().trackIdOf(identity),
     patchStatus: (trackId, status, source) => statuses().patch(trackId, status, source),

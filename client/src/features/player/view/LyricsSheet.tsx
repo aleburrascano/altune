@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import {
   FlatList,
   ScrollView,
@@ -52,12 +52,9 @@ export function LyricsSheet(): ReactElement {
     });
   }, [activeIndex, reduceMotion]);
 
-  const renderLine = useCallback(
-    ({ item, index }: ListRenderItemInfo<SyncedLine>) => (
-      <LyricLine line={item} index={index} active={index === activeIndex} onSeek={seekTo} />
-    ),
-    [activeIndex, seekTo],
-  );
+  function renderLine({ item, index }: ListRenderItemInfo<SyncedLine>): ReactElement {
+    return <LyricLine line={item} index={index} active={index === activeIndex} onSeek={seekTo} />;
+  }
 
   return (
     <SheetScreen testID="lyrics-sheet">

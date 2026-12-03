@@ -2,7 +2,6 @@ import {
   createContext,
   createElement,
   use,
-  useMemo,
   useState,
   type ComponentType,
   type ReactElement,
@@ -16,7 +15,11 @@ import {
   type ReportedFailures,
 } from '@features/discovery/core/reportedFailures';
 import type { SearchStateStore } from '@features/discovery/core/searchStateStore';
-import type { DiscoverPort, FavoritesPort, UseClearHistory } from '@features/discovery/ports/ports';
+import type {
+  ClearHistoryMutation,
+  DiscoverPort,
+  FavoritesPort,
+} from '@features/discovery/ports/ports';
 
 export interface UnreleasedHitsViewProps {
   hits: UnreleasedSearchHit[];
@@ -25,17 +28,12 @@ export interface UnreleasedHitsViewProps {
 
 type UnreleasedHitsView = ComponentType<UnreleasedHitsViewProps>;
 
-export interface DiscoveryPlayer {
-  usePlayback: () => TrackPlayback;
-}
-
 type DiscoveryDeps = {
   discover: DiscoverPort;
   favorites: FavoritesPort;
   searchState: SearchStateStore;
   unreleasedHits: UnreleasedHitsView;
-  clearHistory: UseClearHistory;
-  player: DiscoveryPlayer;
+  clearHistory: ClearHistoryMutation;
 };
 
 type DiscoveryContextValue = DiscoveryDeps & {
@@ -44,9 +42,26 @@ type DiscoveryContextValue = DiscoveryDeps & {
 };
 
 const DiscoveryContext = createContext<DiscoveryContextValue | null>(null);
+const DiscoveryPlaybackContext = createContext<TrackPlayback | null>(null);
 
 interface DiscoveryProviderProps extends DiscoveryDeps {
   children: ReactNode;
+}
+
+interface DiscoveryPlaybackProviderProps {
+  playback: TrackPlayback;
+  children: ReactNode;
+}
+
+export function DiscoveryPlaybackProvider({
+  playback,
+  children,
+}: DiscoveryPlaybackProviderProps): ReactElement {
+  return (
+    <DiscoveryPlaybackContext.Provider value={playback}>
+      {children}
+    </DiscoveryPlaybackContext.Provider>
+  );
 }
 
 export function DiscoveryProvider({
@@ -55,33 +70,19 @@ export function DiscoveryProvider({
   searchState,
   unreleasedHits,
   clearHistory,
-  player,
   children,
 }: DiscoveryProviderProps): ReactElement {
   const [favoriteLanes] = useState(createFavoriteLanes);
   const [reportedFailures] = useState(createReportedFailures);
-  const deps = useMemo(
-    () => ({
-      discover,
-      favorites,
-      searchState,
-      unreleasedHits,
-      clearHistory,
-      player,
-      favoriteLanes,
-      reportedFailures,
-    }),
-    [
-      discover,
-      favorites,
-      searchState,
-      unreleasedHits,
-      clearHistory,
-      player,
-      favoriteLanes,
-      reportedFailures,
-    ],
-  );
+  const deps = {
+    discover,
+    favorites,
+    searchState,
+    unreleasedHits,
+    clearHistory,
+    favoriteLanes,
+    reportedFailures,
+  };
   return <DiscoveryContext.Provider value={deps}>{children}</DiscoveryContext.Provider>;
 }
 
@@ -111,12 +112,14 @@ export function useSearchState(): SearchStateStore {
   return useDiscoveryDeps().searchState;
 }
 
-export function useClearHistoryPort(): UseClearHistory {
+export function useClearHistoryPort(): ClearHistoryMutation {
   return useDiscoveryDeps().clearHistory;
 }
 
 export function useDiscoveryPlayback(): TrackPlayback {
-  return useDiscoveryDeps().player.usePlayback();
+  const playback = use(DiscoveryPlaybackContext);
+  if (playback === null) throw new Error('no discovery playback provided: mount DiscoveryProvider');
+  return playback;
 }
 
 export function UnreleasedHitsSlot(props: UnreleasedHitsViewProps): ReactElement {

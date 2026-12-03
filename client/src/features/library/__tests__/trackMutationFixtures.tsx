@@ -1,6 +1,4 @@
-import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
-import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
-import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
+import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import {
   type ListTracksResponse,
   type TrackResponse,
@@ -9,10 +7,7 @@ import {
   asPlaylistId,
   asTrackId,
 } from '@shared/catalog';
-import {
-  testLibraryAcquisition,
-  testAcquisition,
-} from '@testing/fakes/acquisition/testAcquisition';
+import { libraryAcquisitionOn, testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import React from 'react';
 import {
@@ -120,18 +115,16 @@ export function setup({ library, acquisition }: PortOverrides = {}) {
   function Wrapper({ children }: { children: React.ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>
-        <TestQueueProvider>
+        <TestPlaybackPorts>
           <LibraryProvider
-            player={testLibraryPlayer()}
-            queue={testLibraryQueue()}
-            acquisition={testLibraryAcquisition}
-            playlists={libraryPlaylists}
+            acquisition={libraryAcquisitionOn(acquisitionPort)}
+            playlists={libraryPlaylists()}
             offline={libraryPinned}
             port={libraryPort}
           >
-            <TestAcquisitionProvider port={acquisitionPort}>{children}</TestAcquisitionProvider>
+            <TestAcquisitionProvider>{children}</TestAcquisitionProvider>
           </LibraryProvider>
-        </TestQueueProvider>
+        </TestPlaybackPorts>
       </QueryClientProvider>
     );
   }

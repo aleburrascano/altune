@@ -1,6 +1,4 @@
-import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
-import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
-import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
+import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -26,7 +24,7 @@ import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 
-const { usePinnedStore } = testOffline;
+const { pinnedStore } = testOffline;
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -47,18 +45,16 @@ function libraryPortAround(dialogs: RecordingDialogs, children: ReactNode) {
     confirmDestructive: dialogs.confirmDestructive,
   });
   return (
-    <TestQueueProvider>
+    <TestPlaybackPorts>
       <LibraryProvider
-        player={testLibraryPlayer()}
-        queue={testLibraryQueue()}
         acquisition={testLibraryAcquisition}
-        playlists={libraryPlaylists}
+        playlists={libraryPlaylists()}
         offline={libraryPinned}
         port={port}
       >
         {children}
       </LibraryProvider>
-    </TestQueueProvider>
+    </TestPlaybackPorts>
   );
 }
 
@@ -202,7 +198,7 @@ describe('usePlaylistOfflineAction', () => {
           },
         ]),
       );
-      usePinnedStore.setState({ entries, pinMany, unpinMany });
+      pinnedStore.setState({ entries, pinMany, unpinMany });
       return renderHook(() => usePlaylistOfflineAction(tracks), { wrapper }).result.current;
     }
 

@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { PlaybackContext } from '@features/player/view/usePlayback';
 import { usePlayerQueue } from '@features/player/view/PlayerProvider';
@@ -14,36 +14,33 @@ function warnControlSkipped(control: string): void {
 
 export function ExpoGoPlaybackProvider({ children }: { children: ReactNode }) {
   const queue = usePlayerQueue().store;
-  const value: PlaybackContextValue = useMemo(
-    () => ({
-      status: 'idle',
-      track: null,
-      positionMs: 0,
-      durationMs: 0,
-      errorMessage: null,
-      errorKind: null,
-      play: async () => warnControlSkipped('play'),
-      startQueue: async () => warnControlSkipped('startQueue'),
-      reorderUpcoming: async () => warnControlSkipped('reorderUpcoming'),
-      appendToQueue: async () => warnControlSkipped('appendToQueue'),
-      insertNext: async () => warnControlSkipped('insertNext'),
-      skipToQueueIndex: async () => warnControlSkipped('skipToQueueIndex'),
-      skipNext: async () => {
-        queue.getState().skipToNext();
-      },
-      skipPrevious: async () => {
-        queue.getState().skipToPrevious();
-      },
-      removeQueueIndex: async () => warnControlSkipped('removeQueueIndex'),
-      pause: () => warnControlSkipped('pause'),
-      resume: () => warnControlSkipped('resume'),
-      seekTo: () => warnControlSkipped('seekTo'),
-      setRate: () => warnControlSkipped('setRate'),
-      stop: () => warnControlSkipped('stop'),
-      retry: () => warnControlSkipped('retry'),
-    }),
-    [queue],
-  );
+  const value: PlaybackContextValue = {
+    status: 'idle',
+    track: null,
+    positionMs: 0,
+    durationMs: 0,
+    errorMessage: null,
+    errorKind: null,
+    play: async () => warnControlSkipped('play'),
+    startQueue: async () => warnControlSkipped('startQueue'),
+    reorderUpcoming: async () => warnControlSkipped('reorderUpcoming'),
+    appendToQueue: async () => warnControlSkipped('appendToQueue'),
+    insertNext: async () => warnControlSkipped('insertNext'),
+    skipToQueueIndex: async () => warnControlSkipped('skipToQueueIndex'),
+    skipNext: async () => {
+      queue.getState().skipToNext();
+    },
+    skipPrevious: async () => {
+      queue.getState().skipToPrevious();
+    },
+    removeQueueIndex: async () => warnControlSkipped('removeQueueIndex'),
+    pause: () => warnControlSkipped('pause'),
+    resume: () => warnControlSkipped('resume'),
+    seekTo: () => warnControlSkipped('seekTo'),
+    setRate: () => warnControlSkipped('setRate'),
+    stop: () => warnControlSkipped('stop'),
+    retry: () => warnControlSkipped('retry'),
+  };
 
   return <PlaybackContext.Provider value={value}>{children}</PlaybackContext.Provider>;
 }

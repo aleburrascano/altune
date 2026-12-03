@@ -1,6 +1,4 @@
-import { testDetailPlayer } from '@testing/fakes/player/testPlayers';
-import { testDetailQueue } from '@testing/fakes/queue/testQueues';
-import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
+import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { Linking } from 'react-native';
 import { mockOf } from '@testing/typedDoubles';
@@ -84,10 +82,8 @@ function renderSectionFor(artist: DiscoveryResult) {
   return render(
     <Base>
       <MotionPreferenceProvider preference={fixedMotion(true)}>
-        <TestQueueProvider>
+        <TestPlaybackPorts playback={PLAYBACK}>
           <DetailProvider
-            player={testDetailPlayer(PLAYBACK)}
-            queue={testDetailQueue(PLAYBACK)}
             acquisition={testDetailAcquisition}
             playlistSheet={detailPlaylistSheet}
             port={httpDetailPort}
@@ -96,7 +92,7 @@ function renderSectionFor(artist: DiscoveryResult) {
               <ArtistUnreleased artist={artist} detailRoute="/discover/detail" />
             </DetailNavigatorProvider>
           </DetailProvider>
-        </TestQueueProvider>
+        </TestPlaybackPorts>
       </MotionPreferenceProvider>
     </Base>,
   );

@@ -32,10 +32,24 @@ function allowEsmOnlyDependencies(pattern) {
   return pattern.replace('standard-navigation))', `standard-navigation|${ESM_ONLY_DEPENDENCIES}))`);
 }
 
+function withReactCompiler(transform) {
+  return Object.fromEntries(
+    Object.entries(transform).map(([pattern, entry]) => {
+      if (!Array.isArray(entry) || entry[0] !== 'babel-jest') return [pattern, entry];
+      const [name, options] = entry;
+      return [
+        pattern,
+        [name, { ...options, caller: { ...options.caller, supportsReactCompiler: true } }],
+      ];
+    }),
+  );
+}
+
 const nativeProject = {
   ...preset,
   displayName: 'native',
   rootDir: __dirname,
+  transform: withReactCompiler(preset.transform),
   restoreMocks: true,
   transformIgnorePatterns: [
     ...preset.transformIgnorePatterns.map(allowEsmOnlyDependencies),
@@ -45,13 +59,18 @@ const nativeProject = {
   testPathIgnorePatterns: [...(preset.testPathIgnorePatterns ?? []), WEB_INTEGRATION_TESTS],
   setupFiles: [...(preset.setupFiles ?? []), '<rootDir>/jest/setup-env.js'],
   setupFilesAfterEnv: [...(preset.setupFilesAfterEnv ?? []), '<rootDir>/jest/setup-after-env.js'],
-  moduleNameMapper: { ...(preset.moduleNameMapper ?? {}), ...houseModuleNameMapper },
+  moduleNameMapper: {
+    '^@shared/device/core/isWebPlatform$': '<rootDir>/jest/doubles/isWebPlatform.js',
+    ...(preset.moduleNameMapper ?? {}),
+    ...houseModuleNameMapper,
+  },
 };
 
 const webProject = {
   ...webPreset,
   displayName: 'web',
   rootDir: __dirname,
+  transform: withReactCompiler(webPreset.transform),
   restoreMocks: true,
   transformIgnorePatterns: webPreset.transformIgnorePatterns.map(allowEsmOnlyDependencies),
   testMatch: [

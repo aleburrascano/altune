@@ -1,4 +1,3 @@
-import { testDiscoveryPlayer } from '@testing/fakes/player/testPlayers';
 import { TestDiscovery } from '@features/discovery/__tests__/fakes';
 import React from 'react';
 import { StyleSheet, type TextStyle } from 'react-native';
@@ -14,9 +13,7 @@ import { idlePlayback } from '@testing/queryHarness';
 
 function render(ui: React.ReactElement): ReturnType<typeof renderBare> {
   return renderBare(ui, {
-    wrapper: ({ children }) => (
-      <TestDiscovery player={testDiscoveryPlayer(idlePlayback)}>{children}</TestDiscovery>
-    ),
+    wrapper: ({ children }) => <TestDiscovery playback={idlePlayback}>{children}</TestDiscovery>,
   });
 }
 

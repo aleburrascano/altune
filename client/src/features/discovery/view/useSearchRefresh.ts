@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { useEffect, useEffectEvent, useState } from 'react';
+import { hashKey, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import type { DiscoverySearchResponse } from '@shared/catalog';
 import type { SearchPageParam, SearchPages } from '@features/discovery/core/searchPaging';
 
 type HeldSlate = { key: QueryKey; pages: SearchPages | undefined };
 type RefetchResult = { isError: boolean };
 type Refetch = () => Promise<RefetchResult>;
+
+function sameKey(a: QueryKey, b: QueryKey): boolean {
+  return hashKey(a) === hashKey(b);
+}
 
 function firstPageOnly(old: SearchPages | undefined): SearchPages | undefined {
   if (old === undefined) return old;
@@ -54,10 +58,7 @@ type Setters = Pick<RefreshDeps, 'setHeld' | 'setFailedKey'>;
 function useRefreshCallback(queryKey: QueryKey, refetch: Refetch, setters: Setters) {
   const queryClient = useQueryClient();
   const { setHeld, setFailedKey } = setters;
-  return useCallback(
-    () => refreshOnce({ queryClient, queryKey, refetch, setHeld, setFailedKey }),
-    [queryClient, queryKey, refetch, setHeld, setFailedKey],
-  );
+  return () => refreshOnce({ queryClient, queryKey, refetch, setHeld, setFailedKey });
 }
 
 export function useRefreshFromFirstPage(queryKey: QueryKey, refetch: Refetch) {
@@ -66,8 +67,8 @@ export function useRefreshFromFirstPage(queryKey: QueryKey, refetch: Refetch) {
   const refresh = useRefreshCallback(queryKey, refetch, { setHeld, setFailedKey });
   return {
     refresh,
-    held: held?.key === queryKey ? held.pages : undefined,
-    refreshFailed: failedKey === queryKey,
+    held: held !== undefined && sameKey(held.key, queryKey) ? held.pages : undefined,
+    refreshFailed: failedKey !== null && sameKey(failedKey, queryKey),
   };
 }
 
@@ -85,14 +86,11 @@ function firstSlateMismatch(source: SearchPages | undefined): number | undefined
   return index === -1 ? undefined : index;
 }
 
-function useStableRestart(restart: () => Promise<void>): () => void {
-  return useCallback(() => void restart(), [restart]);
-}
-
 function useRestartWhenExpired(expiredAt: number | undefined, restart: () => void): void {
+  const restartNow = useEffectEvent(restart);
   useEffect(() => {
-    if (expiredAt !== undefined) restart();
-  }, [expiredAt, restart]);
+    if (expiredAt !== undefined) restartNow();
+  }, [expiredAt]);
 }
 
 export function useRestartOnExpiredSlate(
@@ -100,9 +98,6 @@ export function useRestartOnExpiredSlate(
   restart: () => Promise<void>,
 ): DiscoverySearchResponse[] | undefined {
   const expiredAt = firstSlateMismatch(source);
-  useRestartWhenExpired(expiredAt, useStableRestart(restart));
-  return useMemo(
-    () => source?.pages.slice(0, expiredAt ?? source.pages.length),
-    [source, expiredAt],
-  );
+  useRestartWhenExpired(expiredAt, () => void restart());
+  return source?.pages.slice(0, expiredAt ?? source.pages.length);
 }

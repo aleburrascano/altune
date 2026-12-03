@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type MutableRefObject } from 'react';
+import { useRef, useState, type MutableRefObject } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { DiscoveryResult, DiscoveryKind, FeaturedArtist } from '@shared/catalog';
 import type { Navigator } from '@shared/navigation';
@@ -111,10 +111,9 @@ async function runSearch(gate: Gate, task: Task, onPicked: OnPicked): Promise<vo
 function useSearchSession(): [View, (task: Task, onPicked: OnPicked) => Promise<void>] {
   const [view, setView] = useState<View>(IDLE);
   const busy = useRef(false);
-  const run = useCallback(
-    (task: Task, onPicked: OnPicked) => runSearch({ busy, setView }, task, onPicked),
-    [],
-  );
+  function run(task: Task, onPicked: OnPicked): Promise<void> {
+    return runSearch({ busy, setView }, task, onPicked);
+  }
   return [view, run];
 }
 

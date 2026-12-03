@@ -1,12 +1,8 @@
 import { renderHook } from '@testing-library/react-native';
-import { fakeOf } from '@testing/typedDoubles';
 import { asPlaylistId } from '@shared/catalog';
 import type { PlaylistResponse } from '@shared/catalog';
-import { useLibraryNavigation } from '@features/library/view/useLibraryNavigation';
-
-function makeRouter() {
-  return fakeOf<Parameters<typeof useLibraryNavigation>[0]>({ push: jest.fn() });
-}
+import { createMemoryNavigator } from '@testing/fakes/navigation/inMemoryNavigator';
+import { libraryNavigation } from '@features/library/view/libraryNavigation';
 
 function playlist(id: string): PlaylistResponse {
   return {
@@ -19,13 +15,13 @@ function playlist(id: string): PlaylistResponse {
   };
 }
 
-describe('useLibraryNavigation — navigateToPlaylist', () => {
+describe('libraryNavigation — navigateToPlaylist', () => {
   it('pushes /library/playlist/<id>', () => {
-    const router = makeRouter();
-    const { result } = renderHook(() => useLibraryNavigation(router));
+    const router = createMemoryNavigator();
+    const { result } = renderHook(() => libraryNavigation(router));
 
     result.current.navigateToPlaylist(playlist('p1'));
 
-    expect(router.push).toHaveBeenCalledWith('/library/playlist/p1');
+    expect(router.current()).toBe('/library/playlist/p1');
   });
 });

@@ -1,8 +1,11 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { asTrackId, type PlaybackTrack } from '@shared/catalog';
-import { useQueuePlaybackOn } from '@features/queue/view/useQueuePlayback';
+import { queuePlaybackOn } from '@features/queue/view/useQueuePlayback';
+import { QueueProvider, useQueuePlayback } from '@features/queue/view/QueueProvider';
 import { createQueueStore } from '@features/queue/core/queueStore';
 import { makeIdlePlayback } from '@testing/factories';
+
+const POSITION_TICK_MS = 1000;
 
 type PlaybackContextValue = ReturnType<typeof makeIdlePlayback>;
 
@@ -35,8 +38,26 @@ function makeControls(overrides: Partial<PlaybackContextValue> = {}): PlaybackCo
 }
 
 function setup(controls: PlaybackContextValue) {
-  return renderHook(() => useQueuePlaybackOn(controls, useQueueStore));
+  return renderHook(() => queuePlaybackOn(controls, useQueueStore));
 }
+
+describe('useQueuePlayback identity', () => {
+  it('keeps the same controls while only the playback state changes', () => {
+    const controls = makeControls({});
+    const { result, rerender } = renderHook(
+      (transport: PlaybackContextValue) => useQueuePlayback(transport),
+      {
+        initialProps: controls,
+        wrapper: ({ children }) => <QueueProvider store={useQueueStore}>{children}</QueueProvider>,
+      },
+    );
+    const first = result.current;
+
+    rerender({ ...controls, positionMs: controls.positionMs + POSITION_TICK_MS });
+
+    expect(result.current).toBe(first);
+  });
+});
 
 describe('playFromList / playTrack', () => {
   it('hands native the post-load index, not the caller index, when every Track was filtered out', () => {

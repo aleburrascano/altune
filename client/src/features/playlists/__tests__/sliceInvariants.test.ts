@@ -29,6 +29,8 @@ function readAll(files: string[]): { file: string; source: string }[] {
   return files.map((file) => ({ file, source: fs.readFileSync(file, 'utf8') }));
 }
 
+const MEMBERSHIP_WRITE = /(add|remove)/i;
+const SINGULAR_TRACK = /Track(?!s)/;
 const IMPORT_STATEMENT = /import\s+(type\s+)?[^;\n]*?from\s+['"]([^'"]+)['"]/g;
 
 function importSpecifiers(source: string, includeTypeOnly: boolean): string[] {
@@ -79,18 +81,18 @@ describe('sanity: this suite is actually scanning the real slice', () => {
 
 describe('rule 1 — every membership write is a batch, never a singular-track hook', () => {
   const mutationsSource = fs.readFileSync(
-    path.join(SLICE_DIR, 'view', 'usePlaylistMutations.ts'),
+    path.join(SLICE_DIR, 'view', 'playlistMutations.ts'),
     'utf8',
   );
   const hookNames = exportedFunctionNames(mutationsSource);
 
   function singularMembershipHooks(names: string[]): string[] {
-    return names.filter((name) => /(Add|Remove)/.test(name) && /Track(?!s)/.test(name));
+    return names.filter((name) => MEMBERSHIP_WRITE.test(name) && SINGULAR_TRACK.test(name));
   }
 
   it('mutations.ts exports the membership hooks (sanity: the scan actually found them)', () => {
     expect(hookNames).toEqual(
-      expect.arrayContaining(['useAddTracksToPlaylist', 'useRemoveTracksFromPlaylist']),
+      expect.arrayContaining(['addTracksMutation', 'removeTracksMutation']),
     );
   });
 

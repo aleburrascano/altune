@@ -87,7 +87,7 @@ export {
   trackKey,
 } from '@shared/catalog/core/playbackTrack';
 export type { PlaybackSource, PlaybackTrack, TrackKey } from '@shared/catalog/core/playbackTrack';
-export { isCurrentlyPlaying } from '@shared/catalog/core/playbackState';
+export { isCurrentlyPlaying, playingLibraryTrackId } from '@shared/catalog/core/playbackState';
 export type {
   PlaybackErrorKind,
   PlaybackState,

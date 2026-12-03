@@ -1,9 +1,11 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, useQueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
+import { useAppMutation } from '@shared/query';
+import { httpSearchHistoryPort } from '@features/searchHistory';
 import { makeWrapper } from '@testing/makeWrapper';
 import { signInTestUser } from '@testing/signInTestUser';
-import { useSettingsClearHistory } from '@/mobile/bridges/settingsToSearchHistory';
+import { settingsClearHistory } from '@/mobile/bridges/settingsToSearchHistory';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -20,7 +22,10 @@ beforeEach(async () => {
 describe('the settings bridge to search history', () => {
   it('clears the history on the server', async () => {
     const wrapper = makeWrapper(new QueryClient());
-    const { result } = renderHook(() => useSettingsClearHistory(noRetry), { wrapper });
+    const { result } = renderHook(
+      () => useAppMutation(settingsClearHistory(useQueryClient(), httpSearchHistoryPort)(noRetry)),
+      { wrapper },
+    );
 
     act(() => result.current.mutate());
 

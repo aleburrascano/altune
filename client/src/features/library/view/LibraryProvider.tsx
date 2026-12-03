@@ -1,16 +1,20 @@
-import {
-  createContext,
-  use,
-  useMemo,
-  type ComponentType,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import { createContext, use, type ComponentType, type ReactElement, type ReactNode } from 'react';
 
-import type { PlaybackState, PlaylistId, TrackId } from '@shared/catalog';
+import type { QueryClient } from '@tanstack/react-query';
+
+import type {
+  AddTracksToPlaylistResponse,
+  PlaybackState,
+  PlaylistId,
+  PlaylistResponse,
+  RemoveTracksFromPlaylistResponse,
+  TrackId,
+} from '@shared/catalog';
+import type { AppMutationOptions, OptimisticMutationOptions } from '@shared/query';
+import type { SessionFenced } from '@shared/session';
 import type { LibraryAcquisition } from '@features/library/core/acquisitionSlot';
 import type { LibraryOfflineSlot } from '@features/library/core/offlineTypes';
-import type { LibraryQueue, LibraryQueueControls } from '@features/library/core/queueTypes';
+import type { LibraryQueueControls } from '@features/library/core/queueTypes';
 import type { LibraryPort } from '@features/library/ports/ports';
 
 interface MutateOptions {
@@ -18,7 +22,7 @@ interface MutateOptions {
   onSettled?: () => void;
 }
 
-interface PlaylistMutation<Variables> {
+export interface PlaylistMutation<Variables> {
   mutate: (variables: Variables, options?: MutateOptions) => void;
   isPending: boolean;
 }
@@ -26,6 +30,15 @@ interface PlaylistMutation<Variables> {
 interface AddTracksVariables {
   playlistId: PlaylistId;
   trackIds: TrackId[];
+}
+
+type PlaylistList = { items: PlaylistResponse[] };
+type PlaylistDetail = { name: string; tracks: { id: TrackId }[] };
+type Fenced = SessionFenced<Record<string, never>>;
+
+export interface CreateKey {
+  keyFor: (identity: string) => string;
+  settle: () => void;
 }
 
 interface CreatePlaylistModalProps {
@@ -43,17 +56,20 @@ interface AddToPlaylistSheetProps {
 }
 
 export interface LibraryPlaylists {
-  useCreatePlaylist: () => PlaylistMutation<string>;
-  useRenamePlaylist: (playlistId: PlaylistId) => PlaylistMutation<string>;
-  useDeletePlaylist: (playlistId: PlaylistId) => PlaylistMutation<void>;
-  useAddTracksToPlaylist: () => PlaylistMutation<AddTracksVariables>;
-  useRemoveTracksFromPlaylist: (playlistId: PlaylistId) => PlaylistMutation<TrackId[]>;
+  createAttemptKeys: () => CreateKey;
+  createMutation: (keys: CreateKey) => AppMutationOptions<PlaylistResponse, Error, string, Fenced>;
+  renameMutation: (
+    playlistId: PlaylistId,
+  ) => OptimisticMutationOptions<PlaylistResponse, string, PlaylistDetail>;
+  deleteMutation: (playlistId: PlaylistId) => AppMutationOptions<void, Error, void, Fenced>;
+  addTracksMutation: (
+    queryClient: QueryClient,
+  ) => OptimisticMutationOptions<AddTracksToPlaylistResponse, AddTracksVariables, PlaylistList>;
+  removeTracksMutation: (
+    playlistId: PlaylistId,
+  ) => OptimisticMutationOptions<RemoveTracksFromPlaylistResponse, TrackId[], PlaylistDetail>;
   CreatePlaylistModal: ComponentType<CreatePlaylistModalProps>;
   AddToPlaylistSheet: ComponentType<AddToPlaylistSheetProps>;
-}
-
-export interface LibraryPlayer {
-  usePlayback: () => PlaybackState;
 }
 
 type LibraryDeps = {
@@ -61,11 +77,11 @@ type LibraryDeps = {
   playlists: LibraryPlaylists;
   offline: LibraryOfflineSlot;
   acquisition: LibraryAcquisition;
-  player: LibraryPlayer;
-  queue: LibraryQueue;
 };
 
 const LibraryContext = createContext<LibraryDeps | null>(null);
+const LibraryPlaybackContext = createContext<PlaybackState | null>(null);
+const LibraryQueueContext = createContext<LibraryQueueControls | null>(null);
 
 interface LibraryProviderProps extends LibraryDeps {
   children: ReactNode;
@@ -76,15 +92,28 @@ export function LibraryProvider({
   playlists,
   offline,
   acquisition,
-  player,
-  queue,
   children,
 }: LibraryProviderProps): ReactElement {
-  const deps = useMemo(
-    () => ({ port, playlists, offline, acquisition, player, queue }),
-    [port, playlists, offline, acquisition, player, queue],
-  );
+  const deps = { port, playlists, offline, acquisition };
   return <LibraryContext.Provider value={deps}>{children}</LibraryContext.Provider>;
+}
+
+interface LibraryPlaybackProviderProps {
+  playback: PlaybackState;
+  queue: LibraryQueueControls;
+  children: ReactNode;
+}
+
+export function LibraryPlaybackProvider({
+  playback,
+  queue,
+  children,
+}: LibraryPlaybackProviderProps): ReactElement {
+  return (
+    <LibraryPlaybackContext.Provider value={playback}>
+      <LibraryQueueContext.Provider value={queue}>{children}</LibraryQueueContext.Provider>
+    </LibraryPlaybackContext.Provider>
+  );
 }
 
 function useLibraryDeps(): LibraryDeps {
@@ -106,11 +135,15 @@ export function useLibraryAcquisition(): LibraryAcquisition {
 }
 
 export function useLibraryPlayback(): PlaybackState {
-  return useLibraryDeps().player.usePlayback();
+  const playback = use(LibraryPlaybackContext);
+  if (playback === null) throw new Error('no library playback provided: mount LibraryProvider');
+  return playback;
 }
 
 export function useLibraryQueuePlayback(): LibraryQueueControls {
-  return useLibraryDeps().queue.useQueuePlayback();
+  const queue = use(LibraryQueueContext);
+  if (queue === null) throw new Error('no library queue provided: mount LibraryProvider');
+  return queue;
 }
 
 export function useLibraryOfflineSlot(): LibraryOfflineSlot {

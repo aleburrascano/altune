@@ -2,7 +2,8 @@ import Head from 'expo-router/head';
 import type { ReactElement } from 'react';
 
 import { usePlaylistActions } from '@features/library';
-import { useKeyboardShortcuts, pageTitleFor, type ShortcutPlayback } from '@shared/ui';
+import { usePlayback } from '@features/player';
+import { useKeyboardShortcuts, pageTitleFor } from '@shared/ui';
 import { tabsTitleFor } from '@/mobile/view/tabsTitle';
 
 const PLAYLIST_PATH_PREFIX = '/library/playlist/';
@@ -11,11 +12,7 @@ export function SystemNavigationBar(_props: { scheme: 'light' | 'dark' }): React
   return null;
 }
 
-interface PlaybackShortcutsProps {
-  usePlayback: () => ShortcutPlayback;
-}
-
-export function PlaybackShortcuts({ usePlayback }: PlaybackShortcutsProps): null {
+export function PlaybackShortcuts(): null {
   const playback = usePlayback();
   useKeyboardShortcuts(playback, window);
   return null;

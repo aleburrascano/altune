@@ -3,14 +3,14 @@ import {
   useLibraryQueuePlayback,
 } from '@features/library/view/LibraryProvider';
 import { apiFailureClassOf } from '@shared/failure';
-import { useMemo, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
 import {
   type FeaturedArtist,
   type TrackResponse,
   trackToDiscoveryResult,
-  isCurrentlyPlaying,
+  playingLibraryTrackId,
   buildPlayableQueue,
 } from '@shared/catalog';
 import { detailHref, type Navigator } from '@shared/navigation';
@@ -58,14 +58,11 @@ export function FeaturingScreen({
 }: FeaturingScreenProps): ReactElement {
   const detailPath = featuringDetailRoute(segments);
 
-  const fa: FeaturedArtist = useMemo(
-    () => ({
-      name: parseStringParam(params.name) ?? '',
-      mbid: parseStringParam(params.mbid),
-      deezer_id: parseDeezerIdParam(params.deezer_id),
-    }),
-    [params.name, params.mbid, params.deezer_id],
-  );
+  const fa: FeaturedArtist = {
+    name: parseStringParam(params.name) ?? '',
+    mbid: parseStringParam(params.mbid),
+    deezer_id: parseDeezerIdParam(params.deezer_id),
+  };
   const linkIsIncomplete = fa.name === '' && fa.mbid === null && fa.deezer_id === null;
 
   const {
@@ -78,7 +75,7 @@ export function FeaturingScreen({
   } = useTracksFeaturing(fa);
   const deleteMutation = useDeleteTrack();
   const retryMutation = useRetryAcquisition('featuring');
-  const playback = useLibraryPlayback();
+  const playingId = playingLibraryTrackId(useLibraryPlayback());
   const queue = useLibraryQueuePlayback();
   const { explore, exploring } = useExploreArtist(router);
 
@@ -196,7 +193,7 @@ export function FeaturingScreen({
           onMore={menu.onTrackMore}
           onRetry={(track) => retryMutation.mutate(track.id)}
           isRetrying={retryMutation.isInFlight}
-          isPlaying={(id) => isCurrentlyPlaying(playback, { kind: 'library', trackId: id })}
+          isPlaying={(id) => id === playingId}
         />
       </AsyncSection>
 

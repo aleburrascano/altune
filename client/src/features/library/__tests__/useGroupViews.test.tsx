@@ -1,6 +1,4 @@
-import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
-import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
-import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
+import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -44,18 +42,16 @@ describe('useAlbumsView', () => {
     const port = spiedPort({});
     render(
       <QueryClientProvider client={client}>
-        <TestQueueProvider>
+        <TestPlaybackPorts>
           <LibraryProvider
-            player={testLibraryPlayer()}
-            queue={testLibraryQueue()}
             acquisition={testLibraryAcquisition}
-            playlists={libraryPlaylists}
+            playlists={libraryPlaylists()}
             offline={libraryPinned}
             port={port}
           >
             <WarmUpAlbumsScreen />
           </LibraryProvider>
-        </TestQueueProvider>
+        </TestPlaybackPorts>
       </QueryClientProvider>,
     );
     await waitFor(() => expect(port.getLibraryAlbums).toHaveBeenCalledTimes(1));
@@ -98,18 +94,16 @@ describe('useAlbumsView', () => {
     function wrapper({ children }: { children: ReactNode }) {
       return (
         <QueryClientProvider client={client}>
-          <TestQueueProvider>
+          <TestPlaybackPorts>
             <LibraryProvider
-              player={testLibraryPlayer()}
-              queue={testLibraryQueue()}
               acquisition={testLibraryAcquisition}
-              playlists={libraryPlaylists}
+              playlists={libraryPlaylists()}
               offline={libraryPinned}
               port={port}
             >
               {children}
             </LibraryProvider>
-          </TestQueueProvider>
+          </TestPlaybackPorts>
         </QueryClientProvider>
       );
     }
@@ -180,18 +174,16 @@ describe('useAlbumsView', () => {
     function wrapper({ children }: { children: ReactNode }) {
       return (
         <QueryClientProvider client={client}>
-          <TestQueueProvider>
+          <TestPlaybackPorts>
             <LibraryProvider
-              player={testLibraryPlayer()}
-              queue={testLibraryQueue()}
               acquisition={testLibraryAcquisition}
-              playlists={libraryPlaylists}
+              playlists={libraryPlaylists()}
               offline={libraryPinned}
               port={port}
             >
               {children}
             </LibraryProvider>
-          </TestQueueProvider>
+          </TestPlaybackPorts>
         </QueryClientProvider>
       );
     }
@@ -264,18 +256,16 @@ describe('useArtistsView', () => {
     const port = spiedPort({});
     render(
       <QueryClientProvider client={client}>
-        <TestQueueProvider>
+        <TestPlaybackPorts>
           <LibraryProvider
-            player={testLibraryPlayer()}
-            queue={testLibraryQueue()}
             acquisition={testLibraryAcquisition}
-            playlists={libraryPlaylists}
+            playlists={libraryPlaylists()}
             offline={libraryPinned}
             port={port}
           >
             <WarmUpArtistsScreen />
           </LibraryProvider>
-        </TestQueueProvider>
+        </TestPlaybackPorts>
       </QueryClientProvider>,
     );
     await waitFor(() => expect(port.getLibraryArtists).toHaveBeenCalledTimes(1));
@@ -316,18 +306,16 @@ describe('useArtistsView', () => {
     function wrapper({ children }: { children: ReactNode }) {
       return (
         <QueryClientProvider client={client}>
-          <TestQueueProvider>
+          <TestPlaybackPorts>
             <LibraryProvider
-              player={testLibraryPlayer()}
-              queue={testLibraryQueue()}
               acquisition={testLibraryAcquisition}
-              playlists={libraryPlaylists}
+              playlists={libraryPlaylists()}
               offline={libraryPinned}
               port={port}
             >
               {children}
             </LibraryProvider>
-          </TestQueueProvider>
+          </TestPlaybackPorts>
         </QueryClientProvider>
       );
     }
@@ -384,18 +372,16 @@ describe('useArtistsView', () => {
     function wrapper({ children }: { children: ReactNode }) {
       return (
         <QueryClientProvider client={client}>
-          <TestQueueProvider>
+          <TestPlaybackPorts>
             <LibraryProvider
-              player={testLibraryPlayer()}
-              queue={testLibraryQueue()}
               acquisition={testLibraryAcquisition}
-              playlists={libraryPlaylists}
+              playlists={libraryPlaylists()}
               offline={libraryPinned}
               port={port}
             >
               {children}
             </LibraryProvider>
-          </TestQueueProvider>
+          </TestPlaybackPorts>
         </QueryClientProvider>
       );
     }

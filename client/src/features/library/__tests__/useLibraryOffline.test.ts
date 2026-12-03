@@ -22,7 +22,7 @@ function renderHook<Result, Props>(
   return baseRenderHook(callback, { wrapper: HttpLibraryPorts, ...options });
 }
 
-const { usePinnedStore } = testOffline;
+const { pinnedStore } = testOffline;
 
 function makeTrack(over: Partial<TrackResponse> = {}): TrackResponse {
   return trackResponseFactory.build(
@@ -50,7 +50,7 @@ function makeTrack(over: Partial<TrackResponse> = {}): TrackResponse {
 }
 
 beforeEach(() => {
-  usePinnedStore.setState({ entries: {} });
+  pinnedStore.setState({ entries: {} });
 });
 
 describe('useLibraryOffline — statusOf reflects the pinned store', () => {
@@ -60,7 +60,7 @@ describe('useLibraryOffline — statusOf reflects the pinned store', () => {
   });
 
   it('reports the live status once the store carries an entry', () => {
-    usePinnedStore.setState({
+    pinnedStore.setState({
       entries: { 'track-1': { trackId: asTrackId('track-1'), status: 'ready', uri: 'file:///a' } },
     });
     const { result } = renderHook(() => useLibraryOffline());
@@ -71,7 +71,7 @@ describe('useLibraryOffline — statusOf reflects the pinned store', () => {
 describe('useLibraryOffline — pin, unpin, pinMany and unpinMany delegate to the store', () => {
   it('pins through the store action and reflects the refusal it returns', () => {
     const pin = jest.fn().mockReturnValue('storage-full');
-    usePinnedStore.setState({ pin });
+    pinnedStore.setState({ pin });
     const { result } = renderHook(() => useLibraryOffline());
     expect(result.current.pin(asTrackId('track-1'))).toBe('storage-full');
     expect(pin).toHaveBeenCalledWith('track-1');
@@ -79,7 +79,7 @@ describe('useLibraryOffline — pin, unpin, pinMany and unpinMany delegate to th
 
   it('unpins through the store action', () => {
     const unpin = jest.fn();
-    usePinnedStore.setState({ unpin });
+    pinnedStore.setState({ unpin });
     const { result } = renderHook(() => useLibraryOffline());
     result.current.unpin(asTrackId('track-1'));
     expect(unpin).toHaveBeenCalledWith('track-1');
@@ -88,7 +88,7 @@ describe('useLibraryOffline — pin, unpin, pinMany and unpinMany delegate to th
   it('pins many and unpins many through the store batch actions', async () => {
     const pinMany = jest.fn().mockResolvedValue({ requested: 1, failed: 0 });
     const unpinMany = jest.fn().mockResolvedValue({ requested: 1, failed: 0 });
-    usePinnedStore.setState({ pinMany, unpinMany });
+    pinnedStore.setState({ pinMany, unpinMany });
     const { result } = renderHook(() => useLibraryOffline());
     await result.current.pinMany([asTrackId('track-1')]);
     await result.current.unpinMany([asTrackId('track-1')]);
@@ -99,7 +99,7 @@ describe('useLibraryOffline — pin, unpin, pinMany and unpinMany delegate to th
 
 describe('usePinnedStatus — the narrow per-row selector', () => {
   it('reads only the given track, unaffected by another track pinned in the store', () => {
-    usePinnedStore.setState({
+    pinnedStore.setState({
       entries: { 'track-2': { trackId: asTrackId('track-2'), status: 'ready', uri: 'file:///a' } },
     });
     const { result } = renderHook(() => usePinnedStatus(asTrackId('track-1')));
@@ -107,7 +107,7 @@ describe('usePinnedStatus — the narrow per-row selector', () => {
   });
 
   it('reads the given track once it is pinned', () => {
-    usePinnedStore.setState({
+    pinnedStore.setState({
       entries: { 'track-1': { trackId: asTrackId('track-1'), status: 'downloading' } },
     });
     const { result } = renderHook(() => usePinnedStatus(asTrackId('track-1')));

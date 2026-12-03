@@ -1,6 +1,7 @@
-import type { MutationKey, UseMutationResult } from '@tanstack/react-query';
+import type { MutationKey } from '@tanstack/react-query';
 
 import type { TrackId, TrackStatus } from '@shared/catalog';
+import type { AppMutationOptions } from '@shared/query';
 import type { LibraryFailure } from '@features/library/core/errors';
 
 export type RetryEntryPoint = 'library_row' | 'playlist' | 'featuring';
@@ -28,10 +29,11 @@ interface RetryEpoch {
 }
 
 export interface LibraryAcquisition {
-  useRetry: <TContext extends object>(
+  retryMutation: <TContext extends object>(
     options: RetryOptions<TContext>,
-  ) => UseMutationResult<void, Error, TrackId, TContext & RetryEpoch>;
-  useDownloadPhaseLabel: (trackId: TrackId) => string | undefined;
+  ) => AppMutationOptions<void, Error, TrackId, TContext & RetryEpoch>;
+  subscribeDownloads: (listener: () => void) => () => void;
+  downloadLabelOf: (trackId: TrackId) => string | undefined;
   statusAtCallTime: (trackId: TrackId) => TrackStatus | undefined;
   patchStatus: (trackId: TrackId, status: TrackStatus) => void;
   removeStatus: (trackId: TrackId) => void;

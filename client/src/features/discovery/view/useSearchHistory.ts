@@ -46,10 +46,12 @@ type ClearSearchHistory = {
 };
 
 export function useDiscoverClearSearchHistory(): ClearSearchHistory {
-  const useClearHistory = useClearHistoryPort();
-  const { mutate, error } = useClearHistory({
-    retry: (failureCount, error) => isRetryable(error) && failureCount < CLEAR_RETRY_LIMIT,
-  });
+  const clearHistory = useClearHistoryPort();
+  const { mutate, error } = useAppMutation(
+    clearHistory({
+      retry: (failureCount, error) => isRetryable(error) && failureCount < CLEAR_RETRY_LIMIT,
+    }),
+  );
   useReportQueryFailure(error, 'clear_history');
 
   return { clear: () => mutate(), error: error ?? null };

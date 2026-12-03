@@ -1,5 +1,5 @@
-import { memo, useCallback, type ReactElement } from 'react';
-import type { ListRenderItem } from 'react-native';
+import type { ReactElement } from 'react';
+import type { ListRenderItemInfo } from 'react-native';
 import { StyleSheet, View } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { Text, pressedStyle, radius, spacing, useTheme, Tappable } from '@shared/ui';
@@ -57,8 +57,10 @@ function albumTileProps(album: AlbumGroup, onPress: () => void) {
   } as const;
 }
 
-function AlbumTileImpl({ album, onPress }: AlbumTileProps): ReactElement {
-  const press = useCallback(() => onPress(album), [onPress, album]);
+function AlbumTile({ album, onPress }: AlbumTileProps): ReactElement {
+  function press() {
+    onPress(album);
+  }
   return (
     <Tappable action="library.album.open" {...albumTileProps(album, press)} style={albumTileStyle}>
       <AlbumCover uri={album.artwork_url} />
@@ -66,8 +68,6 @@ function AlbumTileImpl({ album, onPress }: AlbumTileProps): ReactElement {
     </Tappable>
   );
 }
-
-const AlbumTile = memo(AlbumTileImpl);
 
 export function AlbumsGrid({
   albums,
@@ -77,10 +77,9 @@ export function AlbumsGrid({
   paging,
 }: AlbumsGridProps): ReactElement {
   const { columns, onLayout } = useLibraryGridLayout('cover');
-  const renderItem = useCallback<ListRenderItem<AlbumGroup>>(
-    ({ item }) => <AlbumTile album={item} onPress={onAlbumPress} />,
-    [onAlbumPress],
-  );
+  function renderItem({ item }: ListRenderItemInfo<AlbumGroup>): ReactElement {
+    return <AlbumTile album={item} onPress={onAlbumPress} />;
+  }
   return (
     <LibraryGrid
       testID="library-albums-grid"
@@ -145,8 +144,10 @@ function artistTileProps(artist: ArtistGroup, onPress: () => void) {
   } as const;
 }
 
-function ArtistTileImpl({ artist, onPress }: ArtistTileProps): ReactElement {
-  const press = useCallback(() => onPress(artist), [onPress, artist]);
+function ArtistTile({ artist, onPress }: ArtistTileProps): ReactElement {
+  function press() {
+    onPress(artist);
+  }
   return (
     <Tappable action="library.artist.open" {...artistTileProps(artist, press)}>
       <ArtistAvatar uri={artist.artwork_url} />
@@ -154,8 +155,6 @@ function ArtistTileImpl({ artist, onPress }: ArtistTileProps): ReactElement {
     </Tappable>
   );
 }
-
-const ArtistTile = memo(ArtistTileImpl);
 
 export function ArtistsGrid({
   artists,
@@ -165,10 +164,9 @@ export function ArtistsGrid({
   paging,
 }: ArtistsGridProps): ReactElement {
   const { columns, onLayout } = useLibraryGridLayout('avatar');
-  const renderItem = useCallback<ListRenderItem<ArtistGroup>>(
-    ({ item }) => <ArtistTile artist={item} onPress={onArtistPress} />,
-    [onArtistPress],
-  );
+  function renderItem({ item }: ListRenderItemInfo<ArtistGroup>): ReactElement {
+    return <ArtistTile artist={item} onPress={onArtistPress} />;
+  }
   return (
     <LibraryGrid
       testID="library-artists-grid"
