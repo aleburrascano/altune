@@ -29,15 +29,32 @@ export interface DownloadCall {
   uri: string;
 }
 
+export type FsFailureKind =
+  'write' | 'read' | 'delete' | 'download' | 'createDirectory' | 'list' | 'move';
+
 export interface FileSystemDouble {
+  reset(): void;
+  seedDirectory(uri: string): void;
   seedFile(uri: string, contents: string): void;
   readFile(uri: string): string | undefined;
   allFiles(): Record<string, string>;
-  failNext(kind: 'move' | 'download' | 'delete' | 'list', error?: unknown): void;
+  failNext(kind: FsFailureKind, error?: unknown, uri?: string): void;
+  setAvailableDiskSpace(bytes: number): void;
+  reportNextDownloadProgress(...progress: DownloadProgress[]): void;
   scriptNextDownload(download: Download): void;
   scriptDownloads(download: Download | undefined): void;
   completeDownload: Download;
   downloads(): DownloadCall[];
 }
 
-export const fileSystemDouble = (FileSystem as unknown as { __fs: FileSystemDouble }).__fs;
+function isFileSystemDouble(value: unknown): value is FileSystemDouble {
+  return typeof value === 'object' && value !== null && 'seedFile' in value && 'failNext' in value;
+}
+
+function fileSystemDoubleOf(module: unknown): FileSystemDouble {
+  const candidate: unknown = Reflect.get(Object(module), '__fs');
+  if (isFileSystemDouble(candidate)) return candidate;
+  throw new Error('expo-file-system is not the jest double');
+}
+
+export const fileSystemDouble = fileSystemDoubleOf(FileSystem);

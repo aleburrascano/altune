@@ -13,9 +13,9 @@ function nativeAlertRecording(): RecordingAlert {
   const shown: ShownAlert[] = [];
   return {
     shown,
-    alert: ((title: string, message: string, buttons?: AlertButton[]) => {
+    alert: (title: string, message: string, buttons?: AlertButton[]) => {
       shown.push({ title, message, buttons });
-    }) as (...args: never[]) => void,
+    },
   };
 }
 

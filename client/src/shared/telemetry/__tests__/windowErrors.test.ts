@@ -4,6 +4,7 @@ import {
   runtimeWindow,
   type WindowEvents,
 } from '@shared/telemetry/adapters/runtime/windowErrors';
+import { partialOf } from '@testing/typedDoubles';
 
 type Listener = (event: never) => void;
 
@@ -21,7 +22,7 @@ function fakeWindow(): FakeWindow {
       byType[type]?.push(listener);
     },
     fire(type, event) {
-      byType[type]?.forEach((listener) => listener(event as never));
+      byType[type]?.forEach((listener) => listener(partialOf<never>(event)));
     },
   };
 }
@@ -94,7 +95,7 @@ describe('chainWindowUnhandledRejections', () => {
 });
 
 describe('runtimeWindow', () => {
-  const runtime = globalThis as { window?: unknown };
+  const runtime = partialOf<{ window?: unknown }>(globalThis);
   const original = runtime.window;
 
   afterEach(() => {

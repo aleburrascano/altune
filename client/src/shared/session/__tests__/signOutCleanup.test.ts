@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 
 import type * as signOutCleanup from '@shared/session';
-
+import { asUserId } from '@shared/catalog';
 import {
   currentSessionEpoch,
   hasSignedInUser,
@@ -14,6 +14,9 @@ import {
   SessionEndedError,
 } from '@shared/session';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
+
+const USER_1 = asUserId('user-1');
+
 describe('signOutCleanup registry', () => {
   it('runs every registered cleanup, once per registration', () => {
     const first = jest.fn();
@@ -82,7 +85,7 @@ describe('signOutCleanup registry', () => {
 
   it('reports whether a user is signed in, defaulting to no one', () => {
     expect(hasSignedInUser()).toBe(false);
-    notifyIdentityChange('user-1');
+    notifyIdentityChange(USER_1);
     expect(hasSignedInUser()).toBe(true);
     notifyIdentityChange(null);
     expect(hasSignedInUser()).toBe(false);
@@ -179,7 +182,7 @@ describe('identity change', () => {
       const calls: string[] = [];
       const stopFirst = onIdentityChange(() => calls.push(`first:${String(hasSignedInUser())}`));
       const stopSecond = onIdentityChange((userId) => calls.push(`second:${String(userId)}`));
-      notifyIdentityChange('user-1');
+      notifyIdentityChange(USER_1);
       expect(calls).toEqual(['first:false', 'second:user-1']);
       expect(hasSignedInUser()).toBe(true);
       stopFirst();
@@ -230,7 +233,7 @@ describe('primeSignedInState', () => {
 
   it('keeps a real signed-in identity change over a later signed-out prime', () => {
     const registry = freshRegistry();
-    registry.notifyIdentityChange('user-1');
+    registry.notifyIdentityChange(USER_1);
 
     registry.primeSignedInState(false);
 
@@ -278,14 +281,14 @@ describe('primeSignedInState, after the first answer', () => {
     const registry = freshRegistry();
     registry.primeSignedInState(false);
 
-    registry.notifyIdentityChange('user-1');
+    registry.notifyIdentityChange(USER_1);
 
     expect(registry.hasSignedInUser()).toBe(true);
   });
 
   it('does not read as signed-in when primed signed-in after a sign-out cleanup ran', () => {
     const registry = freshRegistry();
-    registry.notifyIdentityChange('user-1');
+    registry.notifyIdentityChange(USER_1);
     registry.runSignOutCleanups();
     registry.notifyIdentityChange(null);
 

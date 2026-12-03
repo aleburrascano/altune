@@ -1,10 +1,10 @@
 function offlineDownloadsSupportedOn(os: string): boolean {
-  let loaded: boolean | undefined;
+  let loaded = false;
   jest.isolateModules(() => {
     require('react-native').Platform.OS = os;
     loaded = require('@features/offline/core/offlineSupport').offlineDownloadsSupported;
   });
-  return loaded as boolean;
+  return loaded;
 }
 
 describe('offlineDownloadsSupported', () => {

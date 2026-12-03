@@ -1,4 +1,5 @@
 import React from 'react';
+import { asTrackId } from '@shared/catalog';
 import { isCancelledError, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
 
@@ -31,9 +32,10 @@ async function sentEvents(type: string): Promise<SentEvent[]> {
   await act(async () => {
     await flushPromises();
   });
-  return (__http.requests as SentRequest[])
+  const requests: SentRequest[] = __http.requests;
+  return requests
     .filter((request) => isEventPath(request.path))
-    .map((request) => JSON.parse(request.body) as SentEvent)
+    .map((request): SentEvent => JSON.parse(request.body))
     .filter((event) => event.type === type);
 }
 
@@ -79,7 +81,7 @@ describe('useAppMutation()', () => {
       useAppMutation({
         action: 'demo.save',
         mutationFn: async (id: string) => id,
-        trackIdOf: (id) => id,
+        trackIdOf: (id) => asTrackId(id),
         onSuccess,
       }),
     );

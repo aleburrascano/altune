@@ -1,5 +1,5 @@
-import type { LucideIcon } from 'lucide-react-native';
-import type { ReactElement, ReactNode } from 'react';
+import type { LucideProps } from 'lucide-react-native';
+import type { ComponentType, ReactElement, ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -55,7 +55,7 @@ const cardStyles = StyleSheet.create({
 type SettingsRowTone = 'neutral' | 'accent' | 'danger' | 'success' | 'warning';
 
 type SettingsRowProps = {
-  icon: LucideIcon;
+  icon: ComponentType<LucideProps>;
   label: string;
   detail?: string | undefined;
   tone?: SettingsRowTone;

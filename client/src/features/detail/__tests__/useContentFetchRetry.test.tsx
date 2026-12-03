@@ -39,11 +39,11 @@ describe('useContentFetchRetry', () => {
   const RELATED_PATH = 'GET /v1/discovery/tracks/soundcloud/sc-1/related';
 
   const artistSources: DiscoverySource[] = [
-    { provider: 'spotify', external_id: 'artist-1' } as DiscoverySource,
+    { provider: 'spotify', external_id: 'artist-1', url: 'https://x' },
   ];
 
   const trackSources: DiscoverySource[] = [
-    { provider: 'soundcloud', external_id: 'sc-1' } as DiscoverySource,
+    { provider: 'soundcloud', external_id: 'sc-1', url: 'https://x' },
   ];
 
   const hooks = [

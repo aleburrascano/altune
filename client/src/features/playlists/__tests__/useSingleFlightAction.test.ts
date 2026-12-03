@@ -37,7 +37,7 @@ describe('useSingleFlightAction(): run', () => {
   });
 
   it('keeps the lock engaged after an empty resolve, dropping a replayed gesture', async () => {
-    const resolve = jest.fn(() => Promise.resolve([] as string[]));
+    const resolve = jest.fn(() => Promise.resolve<string[]>([]));
     const dispatch = jest.fn();
     const { result, onClose } = setup(resolve);
 

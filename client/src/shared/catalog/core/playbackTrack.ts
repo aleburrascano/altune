@@ -28,6 +28,12 @@ export function trackKey(track: PlaybackTrack): TrackKey {
   ) as TrackKey;
 }
 
+const TRACK_KEY_FORMAT = /^(library|preview):.+/;
+
+export function parseTrackKey(value: unknown): TrackKey | null {
+  return typeof value === 'string' && TRACK_KEY_FORMAT.test(value) ? (value as TrackKey) : null;
+}
+
 export function toPlaybackTrack(t: TrackResponse): PlaybackTrack {
   return {
     source: { kind: 'library', trackId: t.id },
@@ -45,7 +51,7 @@ export function canPlay(acquisitionStatus: string | undefined | null): boolean {
 
 export function buildPlayableQueue(
   tracks: readonly TrackResponse[],
-  targetTrackId: string,
+  targetTrackId: TrackId | null,
 ): { playable: PlaybackTrack[]; startIndex: number } {
   const playable: PlaybackTrack[] = [];
   for (const t of tracks) {

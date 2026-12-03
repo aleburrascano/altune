@@ -1,4 +1,5 @@
 import { fetchWithinAuthDeadline } from '@shared/auth/adapters/supabase/authFetch';
+import { fakeOf, presentOrFail } from '@testing/typedDoubles';
 
 const AUTH_FETCH_TIMEOUT_MS = 10_000;
 
@@ -86,16 +87,16 @@ describe('fetchWithinAuthDeadline() body read', () => {
       });
     const response: Partial<Response> = {
       status: 200,
-      body: {} as ReadableStream,
+      body: fakeOf<ReadableStream>({}),
       arrayBuffer: stall,
-      clone: () => response as Response,
+      clone: () => fakeOf<Response>(response),
     };
-    return response as Response;
+    return fakeOf<Response>(response);
   }
 
   it('rejects the body read once the deadline passes after headers arrived', async () => {
     const stalling = fetchWithinAuthDeadline((_input, init) =>
-      Promise.resolve(stalledBodyResponse(init?.signal as AbortSignal)),
+      Promise.resolve(stalledBodyResponse(presentOrFail(init?.signal))),
     );
     const response = await stalling(AUTH_TOKEN_URL, { method: 'POST' });
     const caught = response.arrayBuffer().catch((error: unknown) => error);

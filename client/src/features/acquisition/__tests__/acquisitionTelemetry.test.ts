@@ -1,4 +1,5 @@
 import { ApiError, HTTP_SERVER_ERROR_STATUS } from '@shared/failure';
+import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { asTrackId } from '@shared/catalog';
 import { flushOutbox } from '@shared/telemetry';
 import { signInTestUser } from '@testing/signInTestUser';
@@ -33,9 +34,9 @@ interface HttpRequest {
 }
 
 function sentEvents(): SentEvent[] {
-  return (__http.requests as HttpRequest[])
+  return recordedRequests<HttpRequest>()
     .filter((request) => isEventPath(request.path))
-    .map((request) => JSON.parse(request.body) as SentEvent);
+    .map((request) => parseJson<SentEvent>(request.body));
 }
 
 async function delivered(): Promise<SentEvent[]> {

@@ -2,7 +2,8 @@ import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { ApiError } from '@shared/failure';
 import { asTrackId, isFailed, isPending } from '@shared/catalog';
-import type { TrackResponse, DiscoveryResult } from '@shared/catalog';
+import type { CreateTrackRequest, TrackResponse, DiscoveryResult } from '@shared/catalog';
+import { trackResponseFactory } from '@testing/factories';
 import { discoveryKeys, libraryKeys } from '@shared/query';
 import { runSignOutCleanups } from '@shared/session';
 import { useSaveTrack, useTrackSave } from '@features/detail/view/useSaveTrack';
@@ -17,7 +18,23 @@ import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 beforeEach(() => {
   recordLogs();
 });
-const mockCreateTrack = jest.fn<Promise<TrackResponse>, [unknown]>();
+const mockCreateTrack = jest.fn<Promise<TrackResponse>, [CreateTrackRequest]>();
+
+function saveRequest(overrides: Partial<CreateTrackRequest> = {}): CreateTrackRequest {
+  return {
+    title: 'Idioteque',
+    artist: 'Radiohead',
+    album: null,
+    duration_seconds: null,
+    artwork_url: null,
+    isrc: null,
+    year: null,
+    genre: null,
+    album_artist: null,
+    track_number: null,
+    ...overrides,
+  };
+}
 
 const mockRetryAcquisition = jest.fn<Promise<void>, [unknown]>();
 
@@ -26,9 +43,13 @@ const { __http } = require('@testing/doubles/fetch.js');
 const EVENTS = EVENT_ROUTES;
 
 function postedEventTypes(): string[] {
-  return (__http.requests as { method: string; path: string; body: string }[])
+  const requests: { method: string; path: string; body: string }[] = __http.requests;
+  return requests
     .filter((request) => request.method === 'POST' && isEventPath(request.path))
-    .map((request) => (JSON.parse(request.body) as { type: string }).type);
+    .map((request) => {
+      const event: { type: string } = JSON.parse(request.body);
+      return event.type;
+    });
 }
 
 beforeEach(async () => {
@@ -43,9 +64,9 @@ describe('useSaveTrack', () => {
   ) {
     const detail = {
       ...base,
-      createTrack: (body: unknown) => mockCreateTrack(body),
+      createTrack: (body: CreateTrackRequest) => mockCreateTrack(body),
     };
-    return createPortWrapper(queryClient, { detail: detail as DetailPort });
+    return createPortWrapper(queryClient, { detail });
   }
 
   describe('seeding download meta', () => {
@@ -66,7 +87,7 @@ describe('useSaveTrack', () => {
         album_artist: null,
         isrc: null,
         audio_ref: null,
-      } as TrackResponse;
+      };
     }
 
     function setup() {
@@ -90,7 +111,7 @@ describe('useSaveTrack', () => {
 
         const { result } = renderHook(() => useSaveTrack(), { wrapper });
         await act(async () => {
-          await result.current.mutateAsync({ title: 'Idioteque', artist: 'Radiohead' } as never);
+          await result.current.mutateAsync(saveRequest());
         });
 
         testAcquisition.downloads.getState().start(asTrackId('server-1'));
@@ -110,9 +131,7 @@ describe('useSaveTrack', () => {
 
         const { result } = renderHook(() => useSaveTrack(), { wrapper });
         await act(async () => {
-          await result.current
-            .mutateAsync({ title: 'Idioteque', artist: 'Radiohead' } as never)
-            .catch(() => undefined);
+          await result.current.mutateAsync(saveRequest()).catch(() => undefined);
         });
 
         expect(testAcquisition.downloads.getState().remembered).toEqual({});
@@ -138,7 +157,7 @@ describe('useSaveTrack', () => {
         album_artist: null,
         isrc: null,
         audio_ref: null,
-      } as TrackResponse;
+      };
     }
 
     const derivedKeys = [
@@ -180,7 +199,7 @@ describe('useSaveTrack', () => {
 
         const { result } = renderHook(() => useSaveTrack(), { wrapper });
         await act(async () => {
-          await result.current.mutateAsync({ title: 'Idioteque', artist: 'Radiohead' } as never);
+          await result.current.mutateAsync(saveRequest());
         });
 
         expect(invalidatedKeys(queryClient)).toEqual([]);
@@ -192,9 +211,7 @@ describe('useSaveTrack', () => {
 
         const { result } = renderHook(() => useSaveTrack(), { wrapper });
         await act(async () => {
-          await result.current
-            .mutateAsync({ title: 'Idioteque', artist: 'Radiohead' } as never)
-            .catch(() => undefined);
+          await result.current.mutateAsync(saveRequest()).catch(() => undefined);
         });
 
         expect(invalidatedKeys(queryClient)).toEqual([]);
@@ -217,9 +234,7 @@ describe('useSaveTrack', () => {
         });
 
         await act(async () => {
-          await result.current
-            .mutateAsync({ title: 'Idioteque', artist: 'Radiohead' } as never)
-            .catch(() => {});
+          await result.current.mutateAsync(saveRequest()).catch(() => {});
         });
 
         expect(detail.warnings).toContainEqual([
@@ -251,21 +266,21 @@ describe('useSaveTrack', () => {
       });
       let pendingSave: Promise<unknown> = Promise.resolve();
       act(() => {
-        pendingSave = result.current
-          .mutateAsync({ title: 'Idioteque', artist: 'Radiohead' } as never)
-          .catch(() => undefined);
+        pendingSave = result.current.mutateAsync(saveRequest()).catch(() => undefined);
       });
       act(() => {
         runSignOutCleanups();
       });
       const statusesAfterSignOut = testAcquisition.trackStatus.getState().statuses;
       await act(async () => {
-        resolveSave({
-          id: asTrackId('server-1'),
-          title: 'Idioteque',
-          artist: 'Radiohead',
-          acquisition_status: 'pending',
-        } as TrackResponse);
+        resolveSave(
+          trackResponseFactory.build({
+            id: asTrackId('server-1'),
+            title: 'Idioteque',
+            artist: 'Radiohead',
+            acquisition_status: 'pending',
+          }),
+        );
         await pendingSave;
         await flushPromises();
       });
@@ -282,7 +297,7 @@ describe('useSaveTrack', () => {
       const settles: Record<string, Settle> = {};
       mockCreateTrack.mockReset();
       mockCreateTrack.mockImplementation((body) => {
-        const album = (body as { album: string }).album;
+        const album = String(body.album);
         return new Promise<TrackResponse>((resolve, reject) => {
           settles[album] = { resolve, reject };
         });
@@ -291,27 +306,27 @@ describe('useSaveTrack', () => {
       const queryClient = createTestQueryClient({ mutations: true });
       const { result } = renderHook(() => useSaveTrack(), { wrapper: createWrapper(queryClient) });
       await act(async () => {
-        result.current.mutate({ title: 'Song', artist: 'Artist', album: 'Album' } as never);
-        result.current.mutate({ title: 'Song', artist: 'Artist', album: 'Hits' } as never);
+        result.current.mutate(saveRequest({ title: 'Song', artist: 'Artist', album: 'Album' }));
+        result.current.mutate(saveRequest({ title: 'Song', artist: 'Artist', album: 'Hits' }));
       });
       return settles;
     }
 
     function savedOn(album: string): TrackResponse {
-      return {
+      return trackResponseFactory.build({
         id: asTrackId(`server-${album}`),
         title: 'Song',
         artist: 'Artist',
         album,
         acquisition_status: 'pending',
-      } as TrackResponse;
+      });
     }
 
     function failedIds(): string[] {
       const { statuses } = testAcquisition.trackStatus.getState();
-      return Object.keys(statuses).filter((id) =>
-        isFailed(statuses[id as keyof typeof statuses]?.acquisitionStatus),
-      );
+      return Object.entries(statuses)
+        .filter(([, status]) => isFailed(status.acquisitionStatus))
+        .map(([id]) => id);
     }
 
     it.each([
@@ -319,7 +334,7 @@ describe('useSaveTrack', () => {
       ['rejected last', ['Hits', 'Album']],
     ])('marks only the rejected save failed when it is %s', async (_label, order) => {
       const settles = await startBoth();
-      const [first, second] = order as [string, string];
+      const [first = '', second = ''] = order;
 
       await act(async () => {
         settles[first]!.reject(new Error('boom'));
@@ -345,15 +360,15 @@ describe('useSaveTrack', () => {
       expect(pendingBefore).toHaveLength(2);
       expect(failedIds()).toHaveLength(1);
       const statuses = testAcquisition.trackStatus.getState().statuses;
-      const survivors = Object.keys(statuses).filter((id) =>
-        isPending(statuses[id as keyof typeof statuses]?.acquisitionStatus),
+      const survivors = Object.values(statuses).filter((status) =>
+        isPending(status.acquisitionStatus),
       );
       expect(survivors).toHaveLength(1);
     });
   });
 
   describe('saving through the memory fake', () => {
-    const request = { title: 'Idioteque', artist: 'Radiohead' } as never;
+    const request = saveRequest();
 
     function setup(port: DetailPort) {
       const wrapper = createPortWrapper(createTestQueryClient({ mutations: true }), {
@@ -438,7 +453,7 @@ describe('useSaveTrack', () => {
         album_artist: null,
         isrc: null,
         audio_ref: null,
-      } as TrackResponse;
+      };
     }
 
     beforeEach(() => {
@@ -454,13 +469,18 @@ describe('useSaveTrack', () => {
       mockCreateTrack.mockImplementation(() => {
         testAcquisition.trackStatus
           .getState()
-          .patch(serverId, { acquisitionStatus: status, failureMessage: message } as never);
+          .patch(
+            serverId,
+            status === 'ready'
+              ? { acquisitionStatus: 'ready', failureMessage: null }
+              : { acquisitionStatus: 'failed', failureMessage: message ?? 'no match' },
+          );
         return Promise.resolve(pendingResponse());
       });
 
       const { result } = renderHook(() => useSaveTrack(), { wrapper: createWrapper(queryClient) });
       await act(async () => {
-        await result.current.mutateAsync({ title: 'Idioteque', artist: 'Radiohead' } as never);
+        await result.current.mutateAsync(saveRequest());
       });
 
       expect(testAcquisition.trackStatus.getState().statuses[serverId]).toEqual({
@@ -626,7 +646,7 @@ describe('useTrackSave', () => {
 
   function savedTrack(): TrackResponse {
     return {
-      id: 'srv-idioteque',
+      id: asTrackId('srv-idioteque'),
       title: 'Idioteque',
       artist: 'Radiohead',
       album: null,
@@ -641,7 +661,7 @@ describe('useTrackSave', () => {
       album_artist: null,
       isrc: null,
       audio_ref: null,
-    } as TrackResponse;
+    };
   }
 
   describe('useTrackSave repeated saves', () => {

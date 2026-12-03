@@ -5,9 +5,10 @@ import { renderHook, waitFor } from '@testing-library/react-native';
 
 import { installAuthClient, useSession } from '@shared/auth';
 import { scriptedAuth, type ScriptedAuth } from '@testing/scriptedAuth';
+import { rawUser } from '@testing/typedDoubles';
 
-const USER_A = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' } as Session['user'];
-const USER_B = { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' } as Session['user'];
+const USER_A = rawUser({ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' });
+const USER_B = rawUser({ id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' });
 const MS_PER_SECOND = 1000;
 const SESSION_SECONDS = 3600;
 
@@ -30,7 +31,7 @@ function sessionFor(user: Session['user'], token: string): Session {
     expires_in: SESSION_SECONDS,
     token_type: 'bearer',
     user,
-  } as Session;
+  };
 }
 
 export async function signInAsA(): Promise<SwitchableSession> {

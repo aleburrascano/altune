@@ -1,7 +1,7 @@
 import { getPreviewUrl } from '@shared/catalog';
 
 describe('getPreviewUrl', () => {
-  it.each([
+  it.each<[string, Record<string, unknown>, string | null]>([
     [
       'a valid string url',
       { preview_url: 'https://cdn.example.com/preview.mp3' },
@@ -35,10 +35,7 @@ describe('getPreviewUrl', () => {
       { preview_url: 'https://cdn.example.com/a\nfile:///etc/passwd' },
       null,
     ],
-  ] as [string, Record<string, unknown>, string | null][])(
-    '%s -> %j',
-    (_label, extras, expected) => {
-      expect(getPreviewUrl(extras)).toBe(expected);
-    },
-  );
+  ])('%s -> %j', (_label, extras, expected) => {
+    expect(getPreviewUrl(extras)).toBe(expected);
+  });
 });

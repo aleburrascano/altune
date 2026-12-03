@@ -7,6 +7,7 @@ import {
   HTTP_UNAUTHORIZED,
   NetworkError,
 } from '@shared/failure';
+import type { UserId } from '@shared/catalog';
 import { clampedExponent, equalJitterMs } from '@shared/timing';
 
 import type { ClientEvent } from '@shared/telemetry/core/operationalEvent';
@@ -59,7 +60,7 @@ function isPermanentlyRejected(error: unknown): boolean {
   return clientError && !RETRYABLE_CLIENT_STATUSES.has(error.status);
 }
 
-function withOwner(entry: OutboxEntry, owner: string | null): OutboxEntry {
+function withOwner(entry: OutboxEntry, owner: UserId | null): OutboxEntry {
   return owner === null ? entry : { ...entry, owner_user_id: owner };
 }
 
@@ -79,7 +80,7 @@ export function createOutbox(deps: OutboxDeps) {
   let failedPasses = 0;
   let retryAt = 0;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
-  let owner: string | null = null;
+  let owner: UserId | null = null;
   let disposed = false;
   const unsubscribes: (() => void)[] = [];
   const flushes = new Set<Promise<void>>();
@@ -230,7 +231,7 @@ export function createOutbox(deps: OutboxDeps) {
     else resetBackoff();
   }
 
-  function setOwner(userId: string | null): void {
+  function setOwner(userId: UserId | null): void {
     ensureRestored();
     owner = userId;
     if (userId === null) return;

@@ -40,24 +40,28 @@ import { libraryPinned } from '@testing/fakes/offline/testOffline';
 type AcquisitionPort = MemoryAcquisitionPort['port'];
 
 export function track(id: string, overrides: Partial<TrackResponse> = {}): TrackResponse {
-  return trackResponseFactory.build({
-    id: asTrackId(id),
-    title: `Track ${id}`,
-    artist: 'An Artist',
-    album: null,
-    duration_seconds: 180,
-    added_at: '2024-01-01T00:00:00Z',
-    acquisition_status: 'ready',
-    artwork_url: null,
-    failure_reason: null,
-    year: null,
-    genre: null,
-    track_number: null,
-    album_artist: null,
-    isrc: null,
-    audio_ref: null,
-    ...overrides,
-  } as TrackResponse);
+  return trackResponseFactory.build(
+    Object.assign(
+      {
+        id: asTrackId(id),
+        title: `Track ${id}`,
+        artist: 'An Artist',
+        album: null,
+        duration_seconds: 180,
+        added_at: '2024-01-01T00:00:00Z',
+        acquisition_status: 'ready',
+        artwork_url: null,
+        failure_reason: null,
+        year: null,
+        genre: null,
+        track_number: null,
+        album_artist: null,
+        isrc: null,
+        audio_ref: null,
+      },
+      overrides,
+    ),
+  );
 }
 
 export function page(items: TrackResponse[], total = items.length): ListTracksResponse {

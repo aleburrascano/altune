@@ -6,9 +6,10 @@ import {
 } from '@testing-library/react-native';
 import { QueryClient } from '@tanstack/react-query';
 import { makeWrapper } from '@testing/makeWrapper';
-import * as FileSystem from 'expo-file-system';
+import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
 
 import { testOffline, type PinnedEntry } from '@testing/fakes/offline/testOffline';
+import { partialOf } from '@testing/typedDoubles';
 import { useDownloadStats, useRemoveDownloads } from '@features/settings/view/useDownloads';
 import { downloadStats } from '@features/settings/core/downloadStatsModel';
 import {
@@ -29,13 +30,7 @@ function renderHook<Result, Props>(
 
 const { pinnedBytes, usePinnedStore } = testOffline;
 
-const { __fs } = FileSystem as unknown as {
-  __fs: {
-    seedFile(uri: string, contents: string): void;
-    readFile(uri: string): string | undefined;
-    failNext(kind: 'delete', error?: Error): void;
-  };
-};
+const __fs = fileSystemDouble;
 
 const audioUri = (trackId: string): string => `file:///document/offline-audio/${trackId}.mp3`;
 
@@ -157,7 +152,7 @@ describe('useDownloadStats measures the pinned directory only when entries chang
 
 describe('downloadStats — counts only ready entries', () => {
   const entry = (trackId: string, status: PinnedEntry['status']): PinnedEntry =>
-    ({ trackId, status }) as PinnedEntry;
+    partialOf<PinnedEntry>({ trackId, status });
 
   it('reports no downloads when nothing is ready, hiding the size detail', () => {
     const stats = downloadStats({ a: entry('a', 'queued'), b: entry('b', 'failed') }, 0);
@@ -223,13 +218,6 @@ describe('useRemoveDownloads', () => {
 });
 
 describe('useRemoveDownloads probe: outcomes a caller sees', () => {
-  const { __fs } = FileSystem as unknown as {
-    __fs: {
-      seedFile(uri: string, contents: string): void;
-      failNext(kind: 'delete', error?: Error): void;
-    };
-  };
-
   it('reports a partial outcome when a file survives removal through the hook', () => {
     const uri = 'file:///document/offline-audio/t1.mp3';
     __fs.seedFile(uri, 'audio-bytes');

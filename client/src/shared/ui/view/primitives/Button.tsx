@@ -6,6 +6,7 @@ import { usePressScale } from '@shared/ui/view/motion/useMotion';
 import type { Theme } from '@shared/ui/core/theme/theme';
 import { minInteractiveHeight, radius, spacing } from '@shared/ui/core/theme/tokens';
 import { useTheme } from '@shared/ui/view/theme/useTheme';
+import type { TrackId } from '@shared/catalog';
 import { recordUserAction } from '@shared/telemetry';
 import { tapAction } from '@shared/ui/core/telemetry/tapAction';
 import { Text } from '@shared/ui/view/primitives/Text';
@@ -15,7 +16,7 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 
 export type ButtonProps = {
   action: string;
-  trackId?: string;
+  trackId?: TrackId;
   label: string;
   onPress: () => void;
   variant?: ButtonVariant;

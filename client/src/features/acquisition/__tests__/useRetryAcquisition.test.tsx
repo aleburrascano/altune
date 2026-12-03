@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { recordedRequests } from '@testing/typedDoubles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
@@ -45,9 +46,7 @@ beforeEach(async () => {
 });
 
 function retryRequests(): unknown[] {
-  return (__http.requests as { path: string }[]).filter((request) =>
-    request.path.endsWith('/retry'),
-  );
+  return recordedRequests<{ path: string }>().filter((request) => request.path.endsWith('/retry'));
 }
 
 describe('useRetryAcquisition over the AcquisitionPort', () => {
@@ -70,7 +69,7 @@ describe('useRetryAcquisition over the AcquisitionPort', () => {
     });
 
     await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
-    const [failure] = onError.mock.calls[0] as [AcquisitionFailure];
+    const [failure]: [AcquisitionFailure] = onError.mock.calls[0];
     expect(failure.kind).toBe('not-found');
     expect(failure.status).toBe(NOT_FOUND_STATUS);
     expect(memory.retried).toEqual([]);

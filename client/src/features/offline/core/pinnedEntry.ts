@@ -1,3 +1,4 @@
+import { isRecord } from '@shared/apiClient';
 import { isSafeId, parseTrackId, type TrackId } from '@shared/catalog';
 import { unhandled } from '@shared/failure';
 
@@ -46,10 +47,6 @@ export function failedEntry(trackId: TrackId): PinnedEntry {
   return { trackId, status: 'failed' };
 }
 
-export function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 const PINNED_STATUSES: Record<PinnedStatus, true> = {
   queued: true,
   downloading: true,
@@ -58,7 +55,7 @@ const PINNED_STATUSES: Record<PinnedStatus, true> = {
 };
 
 function isPinnedStatus(value: unknown): value is PinnedStatus {
-  return typeof value === 'string' && PINNED_STATUSES[value as PinnedStatus] === true;
+  return typeof value === 'string' && Object.hasOwn(PINNED_STATUSES, value);
 }
 
 function entryOfStatus(
@@ -82,8 +79,8 @@ function entryOfStatus(
 }
 
 function narrowEntry(value: unknown): PinnedEntry | null {
-  if (typeof value !== 'object' || value === null) return null;
-  const { trackId: rawTrackId, status, uri, version } = value as Record<string, unknown>;
+  if (!isRecord(value)) return null;
+  const { trackId: rawTrackId, status, uri, version } = value;
   if (typeof rawTrackId !== 'string' || !isPinnedStatus(status)) return null;
   if (uri !== undefined && typeof uri !== 'string') return null;
   if (version !== undefined && typeof version !== 'string') return null;

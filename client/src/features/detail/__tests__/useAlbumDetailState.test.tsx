@@ -1,6 +1,7 @@
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { QueryClient } from '@tanstack/react-query';
+import { partialOf } from '@testing/typedDoubles';
 import {
   type DiscoveryResult,
   type CreateTrackRequest,
@@ -60,7 +61,7 @@ function unownedTrack(i: number, extras: Record<string, unknown> = {}): Discover
 }
 
 function libraryTrack(i: number): TrackResponse {
-  return {
+  return partialOf<TrackResponse>({
     id: asTrackId(`lib-${i}`),
     title: `Elsewhere ${i}`,
     artist: 'Someone',
@@ -68,7 +69,7 @@ function libraryTrack(i: number): TrackResponse {
     duration_seconds: null,
     added_at: '2024-01-01T00:00:00Z',
     acquisition_status: 'ready',
-  } as TrackResponse;
+  });
 }
 
 const LOOKUP_LIMIT = 200;

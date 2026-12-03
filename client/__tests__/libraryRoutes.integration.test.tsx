@@ -3,6 +3,7 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 
 import { FeaturingRoute, LibraryRoute, PlaylistRoute } from '@/mobile';
 import { trackResponseFactory } from '@testing/factories';
+import { recordedRequests } from '@testing/typedDoubles';
 import {
   createPlaybackWrapper,
   createTestQueryClient,
@@ -31,7 +32,7 @@ const ROUTES = {
 };
 
 function playlistRequests(): string[] {
-  return (__http.requests as { path: string }[])
+  return recordedRequests<{ path: string }>()
     .map((r) => r.path)
     .filter((path) => path.startsWith('/v1/playlists/'));
 }
@@ -70,7 +71,7 @@ describe('the playlist route', () => {
 });
 
 function featuringRequestQuery(): URLSearchParams {
-  const [request] = (__http.requests as { path: string; query: string }[]).filter(
+  const [request] = recordedRequests<{ path: string; query: string }>().filter(
     (r) => r.path === '/v1/tracks/featuring',
   );
   return new URLSearchParams(request?.query);

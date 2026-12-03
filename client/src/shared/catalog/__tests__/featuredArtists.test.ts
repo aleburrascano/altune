@@ -148,7 +148,7 @@ describe('featuredArtistsFromExtras — adversarial: malformed, tampered and thi
     expect(() => featuredArtistsFromExtras(raw)).not.toThrow();
     const out = featuredArtistsFromExtras(raw);
     expect(out).toEqual([{ name: 'safe', mbid: null, deezer_id: null }]);
-    expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
+    expect(Reflect.get({}, 'polluted')).toBeUndefined();
   });
 });
 

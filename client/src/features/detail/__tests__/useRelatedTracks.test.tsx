@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { lastRequest } from '@testing/typedDoubles';
 import { renderHook, waitFor } from '@testing-library/react-native';
-import type { DiscoverySource } from '@shared/catalog';
 import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
 import { useRelatedTracks } from '@features/detail/view/useRelatedTracks';
 import { createTestQueryClient, createWrapper, signInTestUser } from '@testing/queryHarness';
@@ -36,7 +36,7 @@ describe('aborting on unmount', () => {
       'GET /v1/discovery/tracks/soundcloud/sc-1/related',
       (): void =>
         void useRelatedTracks({
-          sources: [{ provider: 'soundcloud', external_id: 'sc-1' } as DiscoverySource],
+          sources: [{ provider: 'soundcloud', external_id: 'sc-1', url: 'https://x' }],
         }),
     ],
   ] as const)('%s, left before its request resolves', (_name, spec, useHook) => {
@@ -44,7 +44,7 @@ describe('aborting on unmount', () => {
       __http.hang(spec);
       const { unmount } = renderHook(useHook, { wrapper });
       await waitFor(() => expect(__http.last()).toBeDefined());
-      const { signal } = __http.last() as { signal: AbortSignal };
+      const { signal } = lastRequest<{ signal: AbortSignal }>();
       expect(signal.aborted).toBe(false);
 
       unmount();
@@ -56,7 +56,7 @@ describe('aborting on unmount', () => {
 
 describe('reopening related tracks against the 30-minute content cache window', () => {
   const RELATED_PATH = 'GET /v1/discovery/tracks/soundcloud/sc-cache/related';
-  const sources = [{ provider: 'soundcloud', external_id: 'sc-cache' } as DiscoverySource];
+  const sources = [{ provider: 'soundcloud', external_id: 'sc-cache', url: 'https://x' }];
   const { act } = require('@testing-library/react-native');
 
   beforeEach(async () => {

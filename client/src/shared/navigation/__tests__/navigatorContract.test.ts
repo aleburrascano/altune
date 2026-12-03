@@ -3,6 +3,7 @@ import { act, renderRouter } from 'expo-router/testing-library';
 
 import { useNavigator, type Navigator } from '@shared/navigation/index';
 import { createMemoryNavigator } from '@testing/fakes/navigation/inMemoryNavigator';
+import { presentOrFail } from '@testing/typedDoubles';
 
 function expoRouterNavigator(): Navigator {
   let captured: Navigator | undefined;
@@ -15,7 +16,7 @@ function expoRouterNavigator(): Navigator {
     library: () => null,
     detail: () => null,
   });
-  const navigator = captured as Navigator;
+  const navigator = presentOrFail(captured);
   const inAct = (fn: () => void) => () => act(fn);
   return {
     push: (href) => inAct(() => navigator.push(href))(),

@@ -1,4 +1,5 @@
 import React from 'react';
+import { rawUser } from '@testing/typedDoubles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, act } from '@testing-library/react-native';
 import fc from 'fast-check';
@@ -40,7 +41,7 @@ function makeSession(userId: string): Session {
     refresh_token: `refresh-${userId}`,
     expires_in: 3600,
     token_type: 'bearer',
-    user: { id: userId } as unknown as Session['user'],
+    user: rawUser({ id: userId }),
   };
 }
 

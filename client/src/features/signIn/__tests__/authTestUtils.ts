@@ -18,10 +18,9 @@ import type {
 } from '@features/signIn/ports/ports';
 import { supabaseAuthReasons } from '@features/signIn/adapters/supabase/authErrors';
 import type { AuthLinkIntent } from '@features/signIn/core/parseAuthLink';
+import { partialOf } from '@testing/typedDoubles';
 
-const { ensureAppAuthClient } = require('@testing/appAuthClient.js') as {
-  ensureAppAuthClient: () => void;
-};
+const ensureAppAuthClient: () => void = require('@testing/appAuthClient.js').ensureAppAuthClient;
 
 type SupabaseAuthClient = typeof supabase.auth;
 type AuthClient = ReturnType<typeof authIntentClient>;
@@ -72,7 +71,7 @@ export function createSupabaseAuthMock<M extends keyof SupabaseAuthClient>(
   ...methods: M[]
 ): Record<M, jest.Mock> {
   const mocked = methods.map((method) => [method, jest.fn()] as const);
-  const mockedByMethod = Object.fromEntries(mocked) as Record<M, jest.Mock>;
+  const mockedByMethod = partialOf<Record<M, jest.Mock>>(Object.fromEntries(mocked));
   ensureAppAuthClient();
   Object.assign(supabase.auth, mockedByMethod);
   beforeEach(() => {

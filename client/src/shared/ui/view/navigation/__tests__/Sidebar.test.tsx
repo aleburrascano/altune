@@ -1,4 +1,5 @@
 import { Text } from 'react-native';
+import { fieldOf } from '@testing/typedDoubles';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import { Sidebar } from '@shared/ui';
@@ -17,15 +18,10 @@ describe('Sidebar', () => {
     render(<Sidebar activeRoute="library" onNavigate={jest.fn()} />);
 
     expect(
-      (screen.getByTestId('sidebar-item-library').props.accessibilityState as { selected: boolean })
-        .selected,
+      fieldOf(screen.getByTestId('sidebar-item-library').props.accessibilityState, 'selected'),
     ).toBe(true);
     expect(
-      (
-        screen.getByTestId('sidebar-item-discover').props.accessibilityState as {
-          selected: boolean;
-        }
-      ).selected,
+      fieldOf(screen.getByTestId('sidebar-item-discover').props.accessibilityState, 'selected'),
     ).toBe(false);
   });
 

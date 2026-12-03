@@ -1,4 +1,5 @@
 import { useSessionExpired, useSession } from '@shared/auth';
+import { userIdOrNull } from '@shared/catalog';
 import { AppRedirect, useRouteSegments } from '@shared/navigation';
 import { Text, Wordmark } from '@shared/ui';
 import { useRecoveryUnlocked } from '@features/signIn/view/useRecoveryUnlocked';
@@ -15,7 +16,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const session = useSession();
   const recovery = useRecoveryUnlock();
   const sessionExpired = useSessionExpired();
-  const signedInUserId = session.status === 'signed-in' ? session.session.user.id : null;
+  const signedInUserId = userIdOrNull(
+    session.status === 'signed-in' ? session.session.user.id : null,
+  );
   const recoveryUnlocked = useRecoveryUnlocked(recovery, signedInUserId);
   const segments = useRouteSegments();
   const inAuthGroup = segments[0] === '(auth)';

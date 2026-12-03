@@ -7,6 +7,7 @@ import { httpAuthPort } from '@features/signIn/adapters/http/signInHttp';
 import { createSupabaseAuthMock } from '@features/signIn/__tests__/authTestUtils';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
+import { installFetch } from '@testing/typedDoubles';
 
 const { reportSignInFailure } = httpAuthPort;
 const { getSession } = createSupabaseAuthMock('getSession');
@@ -16,7 +17,7 @@ const fetchMock = jest.fn();
 
 beforeEach(() => {
   fetchMock.mockReset().mockResolvedValue({ status: 204 });
-  global.fetch = fetchMock as unknown as typeof fetch;
+  installFetch((url, init) => fetchMock(url, init));
   getSession.mockResolvedValue({ data: { session: { access_token: 'tok' } }, error: null });
 });
 

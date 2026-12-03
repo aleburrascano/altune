@@ -1,4 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
+import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { useResultTap } from '@features/discovery/view/useResultTap';
@@ -30,9 +31,9 @@ interface RecordedEvent {
 }
 
 function sentEvents(): RecordedEvent[] {
-  return (__http.requests as RecordedRequest[])
+  return recordedRequests<RecordedRequest>()
     .filter((request) => isEventPath(request.path))
-    .map((request) => JSON.parse(request.body) as RecordedEvent);
+    .map((request) => parseJson<RecordedEvent>(request.body));
 }
 
 let fake: TestEnv;
@@ -45,7 +46,8 @@ interface PushedDetailHref {
 }
 
 function pushedHref(call: number): PushedDetailHref {
-  return fake.navigator.push.mock.calls[call]![0] as PushedDetailHref;
+  const href: PushedDetailHref = fake.navigator.push.mock.calls[call]![0];
+  return href;
 }
 
 function pushedHandoff(call: number) {

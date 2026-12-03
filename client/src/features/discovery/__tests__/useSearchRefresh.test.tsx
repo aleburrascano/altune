@@ -1,4 +1,5 @@
 import React from 'react';
+import { recordedRequests } from '@testing/typedDoubles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { DiscoverySearchResponse } from '@shared/catalog';
@@ -24,7 +25,7 @@ const TWO_PAGES_AND_A_RESTART = 3;
 const RESTART_AND_ITS_RETRY = 4;
 
 function searchRequests(): SentRequest[] {
-  return (__http.requests as SentRequest[]).filter(
+  return recordedRequests<SentRequest>().filter(
     (request) => request.path === '/v1/discovery/search',
   );
 }

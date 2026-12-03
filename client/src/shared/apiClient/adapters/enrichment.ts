@@ -14,6 +14,7 @@ import {
   asRecord,
   asString,
   conformsTo,
+  isRecord,
   member,
   nullableBoolean,
   nullableNumber,
@@ -340,10 +341,6 @@ function isAudioProvider(value: unknown): value is string {
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value !== '';
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
 }
 
 function isAudioLink(value: unknown): value is UnreleasedAudioLink {

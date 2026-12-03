@@ -10,6 +10,7 @@ import {
 import { installBuild } from '@shared/device';
 import { ContractError, describeError, isNetworkError } from '@shared/failure';
 import { runSignOutCleanups } from '@shared/session';
+import { instanceOrFail } from '@testing/typedDoubles';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -32,6 +33,10 @@ beforeEach(() => {
 afterEach(() => {
   Platform.OS = originalOS;
 });
+
+const TIMEOUT_MESSAGE_PATTERN = /timed out after 15000ms$/;
+const BAD_REQUEST_STATUS = 400;
+const SERVICE_UNAVAILABLE_STATUS = 503;
 
 describe('authorization()', () => {
   it('throws NetworkError(transport) when the session refresh fails offline (AuthRetryableFetchError)', async () => {
@@ -187,9 +192,7 @@ describe('non-2xx status ladder throws ApiError(status)', () => {
   it.each(cases)('status %i throws ApiError with that status', async (status, spec) => {
     withSession();
     __http.reply(spec, { status, json: { message: 'nope' } });
-    const parts = spec.split(' ');
-    const method = parts[0] as string;
-    const path = parts[1] as string;
+    const [method = '', path = ''] = spec.split(' ');
 
     await expect(apiFetch(path, { method })).rejects.toMatchObject({ status });
   });
@@ -214,7 +217,7 @@ describe('the machine-readable error code (ADR-0021) surfaces on ApiError', () =
     const error = await apiFetch('/v1/tracks/t1').catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(ApiError);
-    expect((error as ApiError).code).toBe('catalog.track_not_found');
+    expect(instanceOrFail(error, ApiError).code).toBe('catalog.track_not_found');
 
     const branch =
       error instanceof ApiError && error.code === 'catalog.track_not_found'
@@ -233,7 +236,7 @@ describe('the machine-readable error code (ADR-0021) surfaces on ApiError', () =
     const error = await apiFetch('/v1/tracks/t1').catch((e: unknown) => e);
 
     expect(error).toMatchObject({ status: 503, rawCode: 'brand.new_code', detail: 'later' });
-    expect((error as ApiError).code).toBeUndefined();
+    expect(instanceOrFail(error, ApiError).code).toBeUndefined();
   });
 
   it('carries the problem instance as the correlation id and Retry-After as milliseconds', async () => {
@@ -261,8 +264,8 @@ describe('the machine-readable error code (ADR-0021) surfaces on ApiError', () =
     );
 
     expect(error).toBeInstanceOf(ApiError);
-    expect((error as ApiError).status).toBe(400);
-    expect((error as ApiError).code).toBeUndefined();
+    expect(instanceOrFail(error, ApiError).status).toBe(BAD_REQUEST_STATUS);
+    expect(instanceOrFail(error, ApiError).code).toBeUndefined();
   });
 
   it('leaves code undefined when the error body is not JSON, degrading to status-only branching', async () => {
@@ -272,8 +275,8 @@ describe('the machine-readable error code (ADR-0021) surfaces on ApiError', () =
     const error = await apiFetch('/v1/library/tracks').catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(ApiError);
-    expect((error as ApiError).status).toBe(503);
-    expect((error as ApiError).code).toBeUndefined();
+    expect(instanceOrFail(error, ApiError).status).toBe(SERVICE_UNAVAILABLE_STATUS);
+    expect(instanceOrFail(error, ApiError).code).toBeUndefined();
   });
 });
 
@@ -354,8 +357,8 @@ describe('security: the access token never leaks off the Authorization header', 
 
     expect(__http.last().url).not.toContain('leak-check-token');
     expect(__http.last().query).not.toContain('leak-check-token');
-    expect((thrown as Error).message).not.toContain('leak-check-token');
-    expect((thrown as Error).stack ?? '').not.toContain('leak-check-token');
+    expect(instanceOrFail(thrown, Error).message).not.toContain('leak-check-token');
+    expect(instanceOrFail(thrown, Error).stack ?? '').not.toContain('leak-check-token');
   });
 
   it('does not appear in the ApiError message thrown on a pre-flight 401 (stale refresh token)', async () => {
@@ -778,11 +781,11 @@ describe('stale session', () => {
   }
 
   function whileTheRequestIsInFlight(sessionChange: () => void): void {
-    global.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+    global.fetch = async (url: RequestInfo | URL, init?: RequestInit) => {
       const response = await fakeFetch(url, init);
       sessionChange();
       return response;
-    }) as typeof fetch;
+    };
   }
 
   function switchAccounts(): void {
@@ -876,7 +879,7 @@ describe('transport failures', () => {
 
       const error = await caught;
       expect(error).not.toBeInstanceOf(NetworkError);
-      expect((error as Error).name).toBe('AbortError');
+      expect(instanceOrFail(error, Error).name).toBe('AbortError');
     });
 
     it('rethrows immediately when the caller signal was already aborted before the request even started (a stale page cancelled by type-ahead debounce)', async () => {
@@ -889,7 +892,7 @@ describe('transport failures', () => {
       );
 
       expect(error).not.toBeInstanceOf(NetworkError);
-      expect((error as Error).name).toBe('AbortError');
+      expect(instanceOrFail(error, Error).name).toBe('AbortError');
     });
 
     it('has no effect when the caller aborts after the request already completed and release() ran', async () => {
@@ -920,7 +923,7 @@ describe('transport failures', () => {
 
       const error = await caught;
       expect(error).not.toMatchObject({ name: 'NetworkError', failure: 'timeout' });
-      expect((error as Error).name).toBe('AbortError');
+      expect(instanceOrFail(error, Error).name).toBe('AbortError');
     });
   });
 
@@ -1042,8 +1045,8 @@ describe('NetworkError messages never carry the query string', () => {
     const error = await caught;
 
     expect(error).toMatchObject({ failure: 'timeout' });
-    expect((error as Error).message).toContain('/v1/discovery/search');
-    expect((error as Error).message).not.toContain('secret');
+    expect(instanceOrFail(error, Error).message).toContain('/v1/discovery/search');
+    expect(instanceOrFail(error, Error).message).not.toContain('secret');
   });
 
   it('names only the path when a request with ?q=secret cannot reach the server', async () => {
@@ -1052,8 +1055,8 @@ describe('NetworkError messages never carry the query string', () => {
     const error = await apiFetch('/v1/discovery/search?q=secret').catch((e: unknown) => e);
 
     expect(error).toMatchObject({ failure: 'transport' });
-    expect((error as Error).message).toContain('/v1/discovery/search');
-    expect((error as Error).message).not.toContain('secret');
+    expect(instanceOrFail(error, Error).message).toContain('/v1/discovery/search');
+    expect(instanceOrFail(error, Error).message).not.toContain('secret');
   });
 
   it('names only the path in a non-2xx ApiError message', async () => {
@@ -1061,7 +1064,7 @@ describe('NetworkError messages never carry the query string', () => {
 
     const error = await apiFetch('/v1/discovery/search?q=secret').catch((e: unknown) => e);
 
-    expect((error as Error).message).not.toContain('secret');
+    expect(instanceOrFail(error, Error).message).not.toContain('secret');
   });
 });
 
@@ -1222,7 +1225,7 @@ describe('the NetworkError the apiClient throws', () => {
       const error = await settle(apiFetch('/v1/library'));
 
       expect(error).toBeInstanceOf(NetworkError);
-      expect((error as Error).message).toBe('API /v1/library is unreachable');
+      expect(instanceOrFail(error, Error).message).toBe('API /v1/library is unreachable');
       expect(isNetworkError(error)).toBe(true);
       expect(describeError(error).title).toBe('No connection');
     });
@@ -1239,7 +1242,7 @@ describe('the NetworkError the apiClient throws', () => {
       const error = await caught;
 
       expect(error).toMatchObject({ name: 'NetworkError', failure: 'timeout' });
-      expect((error as Error).message).toMatch(/timed out after 15000ms$/);
+      expect(instanceOrFail(error, Error).message).toMatch(TIMEOUT_MESSAGE_PATTERN);
       expect(isNetworkError(error)).toBe(true);
     });
 
@@ -1250,7 +1253,9 @@ describe('the NetworkError the apiClient throws', () => {
 
       const error = await settle(apiFetch('/v1/library'));
 
-      expect((error as Error).message).toBe('API /v1/library could not reach the auth server');
+      expect(instanceOrFail(error, Error).message).toBe(
+        'API /v1/library could not reach the auth server',
+      );
       expect(isNetworkError(error)).toBe(true);
     });
 

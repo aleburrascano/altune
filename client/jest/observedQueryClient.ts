@@ -1,4 +1,5 @@
 import { QueryClient, type QueryKey } from '@tanstack/react-query';
+import { partialOf } from './typedDoubles';
 
 type Filters = { queryKey?: QueryKey } | undefined;
 
@@ -12,10 +13,12 @@ export class ObservedQueryClient extends QueryClient {
   constructor() {
     super({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     const write = this.setQueryData.bind(this);
-    this.setQueryData = ((key: QueryKey, ...rest: [never, never?]) => {
-      this.written.push(key);
-      return write(key, ...rest);
-    }) as QueryClient['setQueryData'];
+    this.setQueryData = partialOf<QueryClient['setQueryData']>(
+      (key: QueryKey, ...rest: [never, never?]) => {
+        this.written.push(key);
+        return write(key, ...rest);
+      },
+    );
   }
 
   override cancelQueries(...args: Parameters<QueryClient['cancelQueries']>) {

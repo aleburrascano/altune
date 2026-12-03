@@ -1,5 +1,5 @@
 import { useCallback, useState, useEffect } from 'react';
-import type { TrackId, TrackResponse } from '@shared/catalog';
+import { parseTrackIds, type TrackId, type TrackResponse } from '@shared/catalog';
 
 export type Selection = {
   active: boolean;
@@ -69,7 +69,7 @@ type Actions = Pick<Selection, 'clear' | 'selectAll'>;
 
 function survivors(idsKey: string, tracks: TrackResponse[]): [TrackId[], TrackId[]] {
   const live = new Set<string>(tracks.map((t) => t.id));
-  const current = idsKey.split('\n') as TrackId[];
+  const current = parseTrackIds(idsKey.split('\n'));
   return [current, current.filter((id) => live.has(id))];
 }
 

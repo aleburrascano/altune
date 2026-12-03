@@ -7,7 +7,7 @@ import { createAuthStorage as createWebAuthStorage } from '@shared/auth/adapters
 
 type AuthClientParts = Parameters<typeof createAuthClient>[1];
 
-const { __secureStore } = require('expo-secure-store') as { __secureStore: { keys(): string[] } };
+const { __secureStore }: { __secureStore: { keys(): string[] } } = require('expo-secure-store');
 
 const FIXTURE = { url: 'https://fixture.supabase.co', anonKey: 'fixture-anon-key' };
 
@@ -44,11 +44,10 @@ function webStorageUnder(
   existingBacking: Map<string, string> = new Map(),
 ): WebStorageScenario {
   if (scenario === 'no-window') {
-    const globalWithWindow = global as unknown as { window?: unknown };
-    const originalWindow = globalWithWindow.window;
-    delete globalWithWindow.window;
+    const originalWindow = Reflect.get(globalThis, 'window');
+    Reflect.deleteProperty(globalThis, 'window');
     const storage = createWebAuthStorage();
-    globalWithWindow.window = originalWindow;
+    Reflect.set(globalThis, 'window', originalWindow);
     return { storage, backing: installWorkingLocalStorage() };
   }
   if (scenario === 'no-local-storage') {
@@ -252,13 +251,12 @@ describe('webStorage adapter — a localStorage method that throws (not the loca
 
   it('window disappearing after construction (not just before it) still resolves reads through the in-memory fallback', async () => {
     const { storage } = webStorageUnder('with-local-storage');
-    const globalWithWindow = global as unknown as { window?: unknown };
-    const originalWindow = globalWithWindow.window;
-    delete globalWithWindow.window;
+    const originalWindow = Reflect.get(globalThis, 'window');
+    Reflect.deleteProperty(globalThis, 'window');
 
     await expect(storage.getItem('sb-auth-token')).resolves.toBeNull();
 
-    globalWithWindow.window = originalWindow;
+    Reflect.set(globalThis, 'window', originalWindow);
   });
 });
 

@@ -1,4 +1,4 @@
-import { parseTrackResponseLenient } from '@shared/apiClient';
+import { parseTrackResponseLenient, textOrNull } from '@shared/apiClient';
 import {
   acquisitionOf,
   trackIdentityKey,
@@ -8,15 +8,13 @@ import {
   toTrackStatus,
 } from '@shared/catalog';
 import type { TrackId, TrackResponse } from '@shared/catalog';
-import type { JsonObject } from '@shared/files';
 import { libraryKeys } from '@shared/query';
 
 import type { EventCache } from '@shared/events/core/eventCache';
-import {
-  asString,
-  type DownloadEventMeta,
-  type EventEffects,
-  type ServerEventHandlers,
+import type {
+  DownloadEventMeta,
+  EventEffects,
+  ServerEventHandlers,
 } from '@shared/events/core/serverEventTypes';
 import type { ServerEvent } from '@shared/events/core/sseFrames';
 import { asTrackIdOrNull } from '@shared/events/shell/eventIds';
@@ -51,11 +49,18 @@ function nonEmpty(text: string | null): string | null {
   return text === '' ? null : text;
 }
 
-function eventMeta(payload: JsonObject): DownloadEventMeta {
-  return { title: nonEmpty(asString(payload.title)), artist: nonEmpty(asString(payload.artist)) };
+function eventMeta(payload: Record<string, unknown>): DownloadEventMeta {
+  return {
+    title: nonEmpty(textOrNull(payload.title)),
+    artist: nonEmpty(textOrNull(payload.artist)),
+  };
 }
 
-function downloadMeta(cache: EventCache, trackId: TrackId, payload: JsonObject): DownloadEventMeta {
+function downloadMeta(
+  cache: EventCache,
+  trackId: TrackId,
+  payload: Record<string, unknown>,
+): DownloadEventMeta {
   const cached = getTrackFromCaches(cache, trackId);
   return cached ? trackMeta(cached) : eventMeta(payload);
 }
@@ -115,7 +120,7 @@ function handleTrackAcquisitionProgress(
   if (trackId) {
     effects.downloadProgressed(
       trackId,
-      asString(event.data.stage),
+      textOrNull(event.data.stage),
       downloadMeta(cache, trackId, event.data),
     );
   }
@@ -133,7 +138,7 @@ function handleTrackAcquisitionCompleted(
 ): void {
   const trackId = asTrackIdOrNull(event.data.track_id);
   if (!trackId) return;
-  scheduleTrackPatch(cache, trackId, readyPatch(asString(event.data.audio_ref)));
+  scheduleTrackPatch(cache, trackId, readyPatch(textOrNull(event.data.audio_ref)));
   effects.statusReported(trackId, toTrackStatus(toReady()));
   effects.downloadCompleted(trackId);
   effects.audioInvalidated(trackId);
@@ -170,7 +175,7 @@ function handleTrackAcquisitionFailed(
 ): void {
   const trackId = asTrackIdOrNull(event.data.track_id);
   if (!trackId) return;
-  const failure = toFailed(asString(event.data.reason), asString(event.data.failure_message));
+  const failure = toFailed(textOrNull(event.data.reason), textOrNull(event.data.failure_message));
   const cachedMessage = getTrackFromCaches(cache, trackId)?.failure_message ?? null;
   scheduleTrackPatch(cache, trackId, failedPatch(failure, cachedMessage));
   effects.statusReported(trackId, toTrackStatus(failure));

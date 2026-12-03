@@ -15,11 +15,13 @@ export interface ApiErrorBody {
   instance?: string;
 }
 
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 export function asRecord(value: unknown, at: string): Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new ContractError(at, 'expected an object');
-  }
-  return value as Record<string, unknown>;
+  if (!isRecord(value)) throw new ContractError(at, 'expected an object');
+  return value;
 }
 
 export function asArray(value: unknown, at: string): unknown[] {
@@ -43,6 +45,30 @@ export function asHttpsUrl(value: unknown, at: string): string {
 export function asNumber(value: unknown, at: string): number {
   if (typeof value !== 'number') throw new ContractError(at, 'expected a number');
   return value;
+}
+
+export function asStringArray(value: unknown, at: string): string[] {
+  return asArray(value, at).map((item, i) => asString(item, `${at}[${i}]`));
+}
+
+export function asOptionalString(value: unknown, at: string): string | undefined {
+  return value === undefined ? undefined : asString(value, at);
+}
+
+export function textOrNull(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
+export function nonEmptyTextOrNull(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+export function finiteNumberOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+export function stringArrayOrNull(value: unknown): string[] | null {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : null;
 }
 
 export function asBoolean(value: unknown, at: string): boolean {
@@ -112,8 +138,8 @@ export function errorExtrasOf(
 }
 
 export function parseErrorBody(value: unknown): ApiErrorBody {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
-  const record = value as Record<string, unknown>;
+  if (!isRecord(value)) return {};
+  const record = value;
   const rawCode = optionalString(record, 'code');
   const known = isApiErrorCode(rawCode) ? rawCode : undefined;
   const fields = {
@@ -138,8 +164,7 @@ export function retryAfterMsOf(header: string | null): number | undefined {
 
 export function member<T extends string>(value: unknown, allowed: readonly T[], at: string): T {
   const text = asString(value, at);
-  if (!allowed.includes(text as T)) {
-    throw new ContractError(at, `not one of ${allowed.join(', ')}`);
-  }
-  return text as T;
+  const match = allowed.find((candidate) => candidate === text);
+  if (match === undefined) throw new ContractError(at, `not one of ${allowed.join(', ')}`);
+  return match;
 }

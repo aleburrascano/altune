@@ -60,9 +60,9 @@ describe('AlbumRail: compact (native, or web at a narrow width)', () => {
     setWindowWidth(WINDOW_WIDTH.desktop);
     renderRail();
 
-    const flattened = StyleSheet.flatten(
+    const flattened: Record<string, unknown> = StyleSheet.flatten(
       screen.getByTestId('detail-album-0').props.style,
-    ) as Record<string, unknown>;
+    );
 
     expect(flattened.borderWidth).toBeUndefined();
   });
@@ -242,18 +242,14 @@ describe('AlbumRail: grid edges on the web at a wide width', () => {
       nativeEvent: { layout: { width: 800, height: 400, x: 0, y: 0 } },
     });
 
-    const cardWidth = (
-      StyleSheet.flatten(screen.getByTestId('detail-album-0').props.style) as Record<
-        string,
-        unknown
-      >
-    ).width;
-    const seeAllWidth = (
-      StyleSheet.flatten(screen.getByTestId('detail-see-all-album').props.style) as Record<
-        string,
-        unknown
-      >
-    ).width;
+    const cardStyle: Record<string, unknown> = StyleSheet.flatten(
+      screen.getByTestId('detail-album-0').props.style,
+    );
+    const cardWidth = cardStyle.width;
+    const seeAllStyle: Record<string, unknown> = StyleSheet.flatten(
+      screen.getByTestId('detail-see-all-album').props.style,
+    );
+    const seeAllWidth = seeAllStyle.width;
 
     expect(seeAllWidth).toBe(cardWidth);
     expect(seeAllWidth).not.toBe(128);

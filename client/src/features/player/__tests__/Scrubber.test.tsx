@@ -1,4 +1,5 @@
 import React from 'react';
+import { fieldOf } from '@testing/typedDoubles';
 import { StyleSheet } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import { State } from 'react-native-gesture-handler';
@@ -22,7 +23,7 @@ function fillWidthPercent(): number {
   const track = screen.getByLabelText(/^Playback position/);
   const widths = track
     .findAll((node) => typeof node.type === 'string')
-    .map((node) => (StyleSheet.flatten(node.props.style) as { width?: unknown } | undefined)?.width)
+    .map((node) => fieldOf(StyleSheet.flatten(node.props.style), 'width'))
     .filter((width): width is string => typeof width === 'string' && width.endsWith('%'));
   return parseFloat(String(widths[0]));
 }

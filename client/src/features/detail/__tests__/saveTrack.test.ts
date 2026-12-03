@@ -286,7 +286,18 @@ describe('save cache', () => {
   });
 
   describe('optimisticTrackId', () => {
-    const base = { title: 'Song', artist: 'Artist' } as CreateTrackRequest;
+    const base: CreateTrackRequest = {
+      title: 'Song',
+      artist: 'Artist',
+      album: null,
+      duration_seconds: null,
+      artwork_url: null,
+      isrc: null,
+      year: null,
+      genre: null,
+      album_artist: null,
+      track_number: null,
+    };
 
     it('separates same-title same-artist saves that differ by album', () => {
       const onAlbum = optimisticTrackId({ ...base, album: 'Album' });

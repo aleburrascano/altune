@@ -1,4 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
+import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { useImpressionLogger } from '@features/discovery/view/useImpressionLogger';
@@ -28,9 +29,9 @@ interface RecordedEvent {
 }
 
 function sentEvents(): RecordedEvent[] {
-  return (__http.requests as RecordedRequest[])
+  return recordedRequests<RecordedRequest>()
     .filter((request) => isEventPath(request.path))
-    .map((request) => JSON.parse(request.body) as RecordedEvent);
+    .map((request) => parseJson<RecordedEvent>(request.body));
 }
 
 async function settle(): Promise<void> {
@@ -61,7 +62,7 @@ function responseFixture(
   };
 }
 
-const visible = [{ item: {}, key: 'k', index: 0, isViewable: true }] as unknown as ViewToken[];
+const visible: ViewToken[] = [{ item: {}, key: 'k', index: 0, isViewable: true }];
 
 beforeEach(async () => {
   queryClient = new QueryClient({

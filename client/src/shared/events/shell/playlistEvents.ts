@@ -1,12 +1,13 @@
 import type { EventCache } from '@shared/events/core/eventCache';
-import {
-  asString,
-  asStringArray,
-  type ServerEventHandlers,
-} from '@shared/events/core/serverEventTypes';
+import { textOrNull } from '@shared/apiClient';
+import type { ServerEventHandlers } from '@shared/events/core/serverEventTypes';
 import type { ServerEvent } from '@shared/events/core/sseFrames';
 import { invalidateForEvent, invalidatesOn } from '@shared/events/shell/invalidateOnEvent';
-import { asPlaylistIdOrNull, asTrackIdOrNull } from '@shared/events/shell/eventIds';
+import {
+  asPlaylistIdOrNull,
+  asTrackIdOrNull,
+  asTrackIdsOrNull,
+} from '@shared/events/shell/eventIds';
 import {
   patchPlaylistName,
   removeTrackFromPlaylistCache,
@@ -26,7 +27,7 @@ type PlaylistEventType =
 
 function handlePlaylistRenamed(cache: EventCache, event: ServerEvent): void {
   const playlistId = asPlaylistIdOrNull(event.data.playlist_id);
-  const name = asString(event.data.name);
+  const name = textOrNull(event.data.name);
   if (playlistId && name != null) patchPlaylistName(cache, playlistId, name);
 }
 
@@ -39,14 +40,14 @@ function handleTrackRemovedFromPlaylist(cache: EventCache, event: ServerEvent): 
 
 function handleTracksRemovedFromPlaylist(cache: EventCache, event: ServerEvent): void {
   const playlistId = asPlaylistIdOrNull(event.data.playlist_id);
-  const trackIds = asStringArray(event.data.track_ids);
+  const trackIds = asTrackIdsOrNull(event.data.track_ids);
   if (playlistId && trackIds) removeTracksFromPlaylistCache(cache, playlistId, trackIds);
   invalidateForEvent(cache, 'tracks_removed_from_playlist');
 }
 
 function handlePlaylistReordered(cache: EventCache, event: ServerEvent): void {
   const playlistId = asPlaylistIdOrNull(event.data.playlist_id);
-  const trackIds = asStringArray(event.data.track_ids);
+  const trackIds = asTrackIdsOrNull(event.data.track_ids);
   if (playlistId && trackIds) reorderPlaylistCache(cache, playlistId, trackIds);
 }
 

@@ -2,7 +2,8 @@ import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, act } from '@testing-library/react-native';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
-import * as FileSystem from 'expo-file-system';
+import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
+import { rawSession, rawUser } from '@testing/typedDoubles';
 
 import { asTrackId } from '@shared/catalog';
 import { testOffline, readyEntry } from '@testing/fakes/offline/testOffline';
@@ -21,9 +22,7 @@ import {
 
 const { usePinnedStore } = testOffline;
 
-const { __fs } = FileSystem as unknown as {
-  __fs: { seedFile(uri: string, contents: string): void; allFiles(): Record<string, string> };
-};
+const __fs = fileSystemDouble;
 
 type Listener = (event: AuthChangeEvent, session: Session | null) => void;
 type Subscription = { listener: Listener; unsubscribe: jest.Mock; active: boolean };
@@ -61,7 +60,7 @@ function makeSession(userId: string, overrides: Partial<Session> = {}): Session 
     refresh_token: `refresh-${userId}`,
     expires_in: 3600,
     token_type: 'bearer',
-    user: { id: userId } as unknown as Session['user'],
+    user: rawUser({ id: userId }),
     ...overrides,
   };
 }
@@ -526,12 +525,12 @@ describe('Adversarial: thin and malformed session payloads at the keychain/serve
     const auth = installAuth();
     const queryClient = new QueryClient();
     const { result } = renderSession(queryClient);
-    const malformed = {
+    const malformed = rawSession({
       access_token: 't',
       refresh_token: 'r',
       expires_in: 3600,
       token_type: 'bearer',
-    } as unknown as Session;
+    });
 
     expect(() => act(() => auth.emit('SIGNED_IN', malformed))).not.toThrow();
     expect(result.current).toEqual({ status: 'signed-out' });
@@ -542,11 +541,11 @@ describe('Adversarial: thin and malformed session payloads at the keychain/serve
     const queryClient = new QueryClient();
     const { result } = renderSession(queryClient);
     act(() => auth.emit('SIGNED_IN', makeSession('user-a')));
-    const malformed = {
+    const malformed = rawSession({
       access_token: 't',
       refresh_token: 'r',
       expires_at: 1,
-    } as unknown as Session;
+    });
 
     act(() => auth.emit('TOKEN_REFRESHED', malformed));
 
@@ -559,7 +558,7 @@ describe('Adversarial: thin and malformed session payloads at the keychain/serve
     renderSession(queryClient);
     act(() => auth.emit('SIGNED_IN', makeSession('user-a')));
     seedLocalData(queryClient);
-    const thin = makeSession('user-a', { user: {} as unknown as Session['user'] });
+    const thin = makeSession('user-a', { user: rawUser({}) });
 
     act(() => auth.emit('SIGNED_IN', thin));
 
@@ -572,7 +571,7 @@ describe('Adversarial: thin and malformed session payloads at the keychain/serve
     renderSession(queryClient);
     act(() => auth.emit('SIGNED_IN', makeSession('user-a')));
     seedLocalData(queryClient);
-    const thin = makeSession('user-a', { user: { id: '' } as unknown as Session['user'] });
+    const thin = makeSession('user-a', { user: rawUser({ id: '' }) });
 
     act(() => auth.emit('SIGNED_IN', thin));
 
@@ -665,7 +664,7 @@ describe('token refresh', () => {
       refresh_token: `refresh-${userId}`,
       expires_in: 3600,
       token_type: 'bearer',
-      user: { id: userId } as unknown as Session['user'],
+      user: rawUser({ id: userId }),
     };
   }
 

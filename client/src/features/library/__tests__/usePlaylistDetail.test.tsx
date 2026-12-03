@@ -5,7 +5,7 @@ import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisiti
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { asPlaylistId, NO_PLAYLIST_ID, type PlaylistDetailResponse } from '@shared/catalog';
+import { asPlaylistId, type PlaylistDetailResponse } from '@shared/catalog';
 import { playlistKeys } from '@shared/query';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { usePlaylistDetail } from '@features/library/view/usePlaylistDetail';
@@ -63,13 +63,6 @@ describe('usePlaylistDetail', () => {
     await waitFor(() => expect(result.current.data).toEqual(detail));
     expect(port.getPlaylist).toHaveBeenCalledWith('p1', expect.any(AbortSignal));
     expect(client.getQueryData(playlistKeys.detail(id))).toEqual(detail);
-  });
-
-  it('does not fetch when the id is empty', () => {
-    const { result } = renderHook(() => usePlaylistDetail(NO_PLAYLIST_ID), { wrapper });
-
-    expect(port.getPlaylist).not.toHaveBeenCalled();
-    expect(result.current.isLoading).toBe(false);
   });
 
   it('surfaces fetch errors', async () => {

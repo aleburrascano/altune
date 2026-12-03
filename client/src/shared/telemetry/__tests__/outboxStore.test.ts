@@ -1,4 +1,4 @@
-import * as FileSystem from 'expo-file-system';
+import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
 
 import { createOutboxStore, type OutboxEntry, type OutboxStore } from '@shared/telemetry';
 import { defaultFileStore, type FileStore, type StoredDirectory } from '@shared/files';
@@ -11,17 +11,7 @@ import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger
 
 const OUTBOX_SCHEMA_VERSION = 1;
 
-type FsFailureKind = 'write' | 'read' | 'delete' | 'createDirectory';
-
-const { __fs } = FileSystem as unknown as {
-  __fs: {
-    reset(): void;
-    seedFile(uri: string, contents: string): void;
-    readFile(uri: string): string | undefined;
-    allFiles(): Record<string, string>;
-    failNext(kind: FsFailureKind, error?: Error): void;
-  };
-};
+const __fs = fileSystemDouble;
 
 const OUTBOX_FILE_URI = 'file:///document/telemetry/critical-outbox.json';
 
@@ -261,7 +251,7 @@ describe('loadPersistedOutbox — adversarial: the on-disk file is a trust bound
 
     const result = loadPersistedOutbox();
 
-    expect((Object.prototype as Record<string, unknown>)['polluted']).toBeUndefined();
+    expect(Reflect.get(Object.prototype, 'polluted')).toBeUndefined();
     expect(result).toHaveLength(1);
     expect(result[0]?.event_id).toBe('e1');
   });

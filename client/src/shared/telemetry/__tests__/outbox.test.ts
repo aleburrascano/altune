@@ -1,4 +1,5 @@
 import { warn } from '@shared/log';
+import { asUserId } from '@shared/catalog';
 import { notifyIdentityChange, runSignOutCleanups } from '@shared/session';
 import { signInTestUser } from '@testing/signInTestUser';
 
@@ -44,7 +45,7 @@ function flushOutbox(): Promise<void> {
 }
 
 function setOutboxOwner(userId: string | null): void {
-  telemetry.setOutboxOwner(userId);
+  telemetry.setOutboxOwner(userId === null ? null : asUserId(userId));
 }
 
 type Reply = number | 'unreachable';
@@ -100,7 +101,7 @@ async function fakeServerFetch(input: RequestInfo | URL, init?: RequestInit): Pr
   if (init?.method !== 'POST' || !isEventPath(new URL(String(input)).pathname)) {
     return fakeFetch(input, init);
   }
-  const entry = JSON.parse(String(init.body)) as SearchTaggedEntry;
+  const entry: SearchTaggedEntry = JSON.parse(String(init.body));
   received.push(entry);
   const scripted = entry.type === 'outbox_flush_failed' ? undefined : onceReplies.shift();
   const reply = await (scripted ?? alwaysReply)(entry);
@@ -622,9 +623,9 @@ describe('Security: entries are owned by the user who queued them', () => {
 
   it('while it follows the signed-in user, a new identity owns what it queues next, and it stops when told', async () => {
     const stopFollowing = telemetry.followSignedInUser();
-    notifyIdentityChange('user-c');
+    notifyIdentityChange(asUserId('user-c'));
     stopFollowing();
-    notifyIdentityChange('user-d');
+    notifyIdentityChange(asUserId('user-d'));
     serverReplies(HTTP_UNAVAILABLE);
     await enqueueCritical(event({ search_id: 'theirs' }));
 
@@ -882,7 +883,7 @@ describe('Replacing the installed telemetry stops the instance it replaces', () 
     const before = lastPersisted();
 
     await old.enqueueCritical(event({ search_id: 'late' }));
-    old.setOutboxOwner('someone');
+    old.setOutboxOwner(asUserId('someone'));
 
     expect(lastPersisted()).toEqual(before);
     expect(sentEntries()).toHaveLength(0);

@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fakeOf, recordedRequests } from '@testing/typedDoubles';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useEffect, type ReactElement } from 'react';
 import { asPlaylistId, asTrackId } from '@shared/catalog';
@@ -52,7 +53,7 @@ function Harness({
   expose: (c: TrackSelectionController) => void;
 }): ReactElement {
   const current = useTrackSelection({
-    queue: { addToQueue } as unknown as TrackSelectionOptions['queue'],
+    queue: fakeOf<TrackSelectionOptions['queue']>({ addToQueue }),
     onViewDetails: jest.fn(),
     trackDanger: () => ({ label: 'Remove', onPress: jest.fn() }),
     selectionDanger: { label: 'Remove', onRemove },
@@ -155,7 +156,7 @@ describe('track selection reconciles against the live track list (#791)', () => 
     fireEvent.press(await screen.findByTestId('add-to-playlist-p1'));
 
     await waitFor(() => expect(__http.countFor(ADD_TO_P1)).toBe(1));
-    const add = (__http.requests as { path: string; body?: unknown }[]).find(
+    const add = recordedRequests<{ path: string; body?: unknown }>().find(
       (r) => r.path === '/v1/playlists/p1/tracks/batch',
     );
     expect(JSON.parse(String(add?.body))).toEqual(expect.objectContaining({ track_ids: ['c'] }));

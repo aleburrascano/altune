@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { parseTrackId, type TrackId } from '@shared/catalog';
+import { parseTrackId, type TrackId, type UserId } from '@shared/catalog';
 
 import { offlineDownloadsSupported } from '@features/offline/core/offlineSupport';
 import type { Offline, OfflinePort } from '@features/offline/ports/ports';
@@ -174,7 +174,7 @@ function warnUnpinIncomplete(requested: number, run: UnpinRun): void {
 }
 
 type SubscribeSignOut = (listener: () => void) => () => void;
-type SubscribeIdentity = (listener: (userId: string | null) => void) => () => void;
+type SubscribeIdentity = (listener: (userId: UserId | null) => void) => () => void;
 
 export type OfflineDeps = {
   port: OfflinePort;
@@ -340,7 +340,7 @@ export function createOffline({
     return 'survivors';
   }
 
-  function claimPinnedDownloads(userId: string): void {
+  function claimPinnedDownloads(userId: UserId): void {
     const alreadyOwner = index.readOwner() === userId;
     if (!alreadyOwner && unpinPreviousOwnersDownloads() === 'survivors') return;
     previousUserSurvivors = new Set();

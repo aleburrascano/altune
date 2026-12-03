@@ -1,10 +1,11 @@
 import { installAppErrorReporting } from '@shared/telemetry';
+import { partialOf } from '@testing/typedDoubles';
 
 type Handler = (error: unknown, isFatal?: boolean) => void;
 
 type Host = { ErrorUtils?: unknown; window?: unknown };
 
-const host = globalThis as Host;
+const host = partialOf<Host>(globalThis);
 const original = { ErrorUtils: host.ErrorUtils, window: host.window };
 
 afterEach(() => {

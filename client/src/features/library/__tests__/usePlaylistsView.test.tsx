@@ -4,7 +4,7 @@ import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
-import type { ReactElement, ReactNode } from 'react';
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { asPlaylistId, type PlaylistDetailResponse } from '@shared/catalog';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { GROUP_PAGE_SIZE } from '@features/library/core/listPaging';
@@ -108,8 +108,9 @@ function showsPlaylistCount(count: number): Promise<void> {
 
 function WarmUpPlaylistsScreen(): ReactElement {
   const pl = usePlaylistActions();
-  return usePlaylistsView({ pl, sort: 'recent', onPlaylistPress: noop }).view
-    .content as ReactElement;
+  const { content } = usePlaylistsView({ pl, sort: 'recent', onPlaylistPress: noop }).view;
+  if (!isValidElement(content)) throw new Error('playlists view content is not an element');
+  return content;
 }
 
 warmUpFirstRender(async () => {

@@ -3,7 +3,7 @@ const DISCRIMINANT_FIELDS = ['kind', 'type'] as const;
 function describeUnhandled(value: unknown): string {
   if (typeof value === 'object' && value !== null) {
     for (const field of DISCRIMINANT_FIELDS) {
-      const discriminant = (value as Partial<Record<string, unknown>>)[field];
+      const discriminant = field in value ? Reflect.get(value, field) : undefined;
       if (typeof discriminant === 'string') return `of ${field} ${JSON.stringify(discriminant)}`;
     }
   }

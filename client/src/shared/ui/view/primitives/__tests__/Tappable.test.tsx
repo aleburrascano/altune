@@ -1,4 +1,5 @@
 import { Text } from 'react-native';
+import { asTrackId } from '@shared/catalog';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { createAppTelemetry, installTelemetry, type ClientEvent } from '@shared/telemetry';
@@ -23,7 +24,7 @@ describe('Tappable', () => {
   it('records one tapped action with the track id, then calls onPress', () => {
     const onPress = jest.fn(() => order.push('press'));
     render(
-      <Tappable action="a.b" trackId="t1" onPress={onPress} testID="t">
+      <Tappable action="a.b" trackId={asTrackId('t1')} onPress={onPress} testID="t">
         <Text>x</Text>
       </Tappable>,
     );

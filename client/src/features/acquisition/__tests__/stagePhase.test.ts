@@ -37,14 +37,14 @@ describe('ACQUISITION_PHASES', () => {
 });
 
 describe('phaseLabel', () => {
-  it.each([
+  it.each<[AcquisitionPhase, string]>([
     ['finding', 'Finding source…'],
     ['downloading', 'Downloading…'],
     ['finishing', 'Finishing up…'],
     ['done', 'Done'],
     ['failed', 'Failed'],
     ['working', 'Working…'],
-  ] as [AcquisitionPhase, string][])('labels phase %s as %j', (phase, label) => {
+  ])('labels phase %s as %j', (phase, label) => {
     expect(phaseLabel(phase)).toBe(label);
   });
 });

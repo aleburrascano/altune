@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+
+import { userIdOrNull, type UserId } from '@shared/catalog';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { isSessionFetchFailure } from '@shared/failure';
@@ -15,7 +17,7 @@ export type SessionState =
 function renewsTheSignedInUser(
   event: string,
   incoming: AuthSession | null,
-  signedInUserId: string | null,
+  signedInUserId: UserId | null,
 ): boolean {
   return (
     event === 'TOKEN_REFRESHED' && signedInUserId !== null && incoming?.user?.id === signedInUserId
@@ -26,7 +28,7 @@ export function useSession(): SessionState {
   const [state, setState] = useState<SessionState>({ status: 'loading' });
   const queryClient = useQueryClient();
   const seededRef = useRef(false);
-  const userIdRef = useRef<string | null>(null);
+  const userIdRef = useRef<UserId | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -34,7 +36,7 @@ export function useSession(): SessionState {
     function apply(incoming: AuthSession | null): void {
       if (!active) return;
       const session = incoming?.user != null ? incoming : null;
-      const userId = session?.user.id ?? null;
+      const userId = userIdOrNull(session?.user.id);
       if (seededRef.current && userIdRef.current !== userId) {
         forgetPreviousUsersLocalData(queryClient);
       }

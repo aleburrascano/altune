@@ -1,7 +1,14 @@
 import TrackPlayer, { type AddTrack } from 'react-native-track-player';
 
 import type { ResolvedAudio } from '@features/player/core/media';
-import { type PlaybackTrack, trackKey, type TrackKey, isPlayablePreviewUrl } from '@shared/catalog';
+import {
+  type PlaybackTrack,
+  type TrackId,
+  parseTrackKey,
+  trackKey,
+  type TrackKey,
+  isPlayablePreviewUrl,
+} from '@shared/catalog';
 import { classifyPlaybackFailure, warnPlayback } from '@features/player/core/errors';
 import { recordPresignFailed, recordPresignOk } from '@features/player/core/playbackHealth';
 import { libraryTrackId } from '@features/player/core/playerStatus';
@@ -39,7 +46,7 @@ export function toNativeTrack(
 
 export function activeNativeTrackId(): Promise<TrackKey | undefined> {
   return TrackPlayer.getActiveTrack().then(
-    (active) => (typeof active?.id === 'string' ? (active.id as TrackKey) : undefined),
+    (active) => parseTrackKey(active?.id) ?? undefined,
     () => undefined,
   );
 }
@@ -54,13 +61,13 @@ function headersFor(
 }
 
 interface ResolvedUrls {
-  urls: Map<string, ResolvedAudio>;
+  urls: Map<TrackId, ResolvedAudio>;
   denied: boolean;
   presigned: boolean;
 }
 
-function libraryIdsToSign(tracks: readonly PlaybackTrack[]): string[] {
-  const ids: string[] = [];
+function libraryIdsToSign(tracks: readonly PlaybackTrack[]): TrackId[] {
+  const ids: TrackId[] = [];
   for (const t of tracks) {
     const id = libraryTrackId(t);
     if (id !== undefined) ids.push(id);
@@ -69,14 +76,14 @@ function libraryIdsToSign(tracks: readonly PlaybackTrack[]): string[] {
   return ids;
 }
 
-function presignFailed(session: NativeSession, ids: string[], err: unknown): ResolvedUrls {
+function presignFailed(session: NativeSession, ids: TrackId[], err: unknown): ResolvedUrls {
   const { stores } = session;
   warnPlayback('presign failed', { trackIds: ids }, err);
   recordPresignFailed(stores.health);
   return { urls: new Map(), denied: classifyPlaybackFailure(err) === 'auth', presigned: false };
 }
 
-async function fetchResolvedUrls(session: NativeSession, ids: string[]): Promise<ResolvedUrls> {
+async function fetchResolvedUrls(session: NativeSession, ids: TrackId[]): Promise<ResolvedUrls> {
   const { port, stores } = session;
   try {
     const resolved = await port.fetchAudioUrls(ids);

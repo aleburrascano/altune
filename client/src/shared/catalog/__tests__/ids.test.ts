@@ -4,16 +4,19 @@ import {
   asPlaylistId,
   asTrackId,
   idPathSegment,
-  NO_PLAYLIST_ID,
   parsePlaylistId,
   parseTrackId,
+  parseTrackIds,
   sourceIdList,
-  type PlaylistId,
-  type TrackId,
+  userIdOrNull,
+  asUserId,
 } from '@shared/catalog';
+import { unvalidatedTrackId } from '@testing/typedDoubles';
 
 const UUID = '0b7c9a4e-1f2d-4c3b-9a8e-7d6f5e4c3b2a';
 const HOSTILE = ['', '.', '..', '../x', 'a/b', 'a?b=1', 'a#frag', 'a%2Fb', 'a b', 'x'.repeat(129)];
+const MAX_FAVORITE_KEY_LENGTH = 512;
+const LONGEST_FAVORITE_KEY = 'x'.repeat(MAX_FAVORITE_KEY_LENGTH);
 const RESERVED_OBJECT_KEYS = ['__proto__', 'constructor', 'prototype'];
 
 describe.each([
@@ -49,11 +52,7 @@ describe('idPathSegment', () => {
   });
 
   it.each(HOSTILE)('refuses %p smuggled past the brand with a cast', (value) => {
-    expect(() => idPathSegment(value as TrackId)).toThrow(ContractError);
-  });
-
-  it('refuses the no-playlist sentinel', () => {
-    expect(() => idPathSegment(NO_PLAYLIST_ID as PlaylistId)).toThrow(ContractError);
+    expect(() => idPathSegment(unvalidatedTrackId(value))).toThrow(ContractError);
   });
 });
 
@@ -62,7 +61,7 @@ describe.each([
   ['asPlaylistId', asPlaylistId, 'PlaylistId', 'not a valid id shape'],
   [
     'idPathSegment',
-    (value: string) => idPathSegment(value as TrackId),
+    (value: string) => idPathSegment(unvalidatedTrackId(value)),
     'IdPathSegment',
     'not a safe URL path segment',
   ],
@@ -95,6 +94,42 @@ describe.each([
 describe('asFavoriteKey', () => {
   it('keeps the key it was given', () => {
     expect(asFavoriteKey('deezer:track:7')).toBe('deezer:track:7');
+    expect(asFavoriteKey(LONGEST_FAVORITE_KEY)).toBe(LONGEST_FAVORITE_KEY);
+  });
+
+  it.each(['', `${LONGEST_FAVORITE_KEY}x`])(
+    'refuses a key of length %#, naming the contract',
+    (value) => {
+      expect(() => asFavoriteKey(value)).toThrow(ContractError);
+    },
+  );
+});
+
+describe('userIdOrNull and asUserId', () => {
+  it('accept a UUID and a short opaque id unchanged', () => {
+    expect(userIdOrNull(UUID)).toBe(UUID);
+    expect(asUserId('u_1')).toBe('u_1');
+  });
+
+  it.each([...HOSTILE, ...RESERVED_OBJECT_KEYS, true, null, undefined, {}])(
+    'userIdOrNull reads nothing from %p',
+    (value) => {
+      expect(userIdOrNull(value)).toBeNull();
+    },
+  );
+
+  it.each(HOSTILE)('asUserId refuses %p at construction', (value) => {
+    expect(() => asUserId(value)).toThrow(ContractError);
+  });
+});
+
+describe('parseTrackIds', () => {
+  it('keeps the valid ids in order and drops the malformed ones', () => {
+    expect(parseTrackIds(['t1', 'a/b', '', UUID, '..'])).toEqual(['t1', UUID]);
+  });
+
+  it('is empty for no ids', () => {
+    expect(parseTrackIds([])).toEqual([]);
   });
 });
 

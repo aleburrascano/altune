@@ -19,6 +19,8 @@ import { installAuthClient } from '@shared/auth';
 import { useKeyboardShortcuts, useWideWebLayout } from '@shared/ui';
 import { authClientOver } from '@testing/fakeAuthClient';
 import { makeIdlePlayback } from '@testing/factories';
+import { asTrackId } from '@shared/catalog';
+import { fieldOf, partialOf, setGlobal } from '@testing/typedDoubles';
 import { setWindowWidth } from '@testing/setWindowWidth';
 
 import { AppChrome } from '@/mobile/view/AppChrome';
@@ -41,10 +43,10 @@ const NATIVE_OS: string = RN.Platform.OS;
 
 const IDLE = makeIdlePlayback();
 
-const PLAYING = {
+const PLAYING = partialOf<ReturnType<typeof usePlaybackHook>>({
   status: 'playing',
   track: {
-    source: { kind: 'library', trackId: 'trk-1' as never },
+    source: { kind: 'library', trackId: asTrackId('trk-1') },
     title: 'A Title',
     artist: 'An Artist',
     artworkUrl: null,
@@ -68,7 +70,7 @@ const PLAYING = {
   setRate: jest.fn(),
   stop: jest.fn(),
   retry: jest.fn(),
-} as unknown as ReturnType<typeof usePlaybackHook>;
+});
 
 const playerStores = createPlayerStores();
 const playerPort = createPlaybackHttp({ pinnedUri: () => undefined });
@@ -174,7 +176,7 @@ const ROUTES = {
 };
 
 function selected(testID: string): boolean {
-  return (screen.getByTestId(testID).props.accessibilityState as { selected: boolean }).selected;
+  return fieldOf(screen.getByTestId(testID).props.accessibilityState, 'selected') === true;
 }
 
 const LATE_NIGHT = {
@@ -349,13 +351,13 @@ describe('app chrome: the player bar reflects the live queue', () => {
     testQueue.getState().loadQueue(
       [
         {
-          source: { kind: 'library', trackId: 'trk-1' as never },
+          source: { kind: 'library', trackId: asTrackId('trk-1') },
           title: 'A Title',
           artist: 'An Artist',
           artworkUrl: null,
         },
         {
-          source: { kind: 'library', trackId: 'trk-2' as never },
+          source: { kind: 'library', trackId: asTrackId('trk-2') },
           title: 'B Title',
           artist: 'B Artist',
           artworkUrl: null,
@@ -405,18 +407,12 @@ describe('app chrome: the idle player bar stays on every screen in wide web layo
 type KeyListener = { type: string; listener: (event: unknown) => void };
 
 let keyListeners: KeyListener[] = [];
-(globalThis as { addEventListener?: unknown }).addEventListener = (
-  type: string,
-  listener: (event: unknown) => void,
-) => {
+setGlobal('addEventListener', (type: string, listener: (event: unknown) => void) => {
   keyListeners.push({ type, listener });
-};
-(globalThis as { removeEventListener?: unknown }).removeEventListener = (
-  type: string,
-  listener: (event: unknown) => void,
-) => {
+});
+setGlobal('removeEventListener', (type: string, listener: (event: unknown) => void) => {
   keyListeners = keyListeners.filter((l) => !(l.type === type && l.listener === listener));
-};
+});
 
 describe('app chrome: the web keyboard shortcuts bridge mounts once at the root', () => {
   beforeEach(() => {
@@ -439,11 +435,11 @@ describe('app chrome: the web keyboard shortcuts bridge mounts once at the root'
   }
 
   function playingControls(): ReturnType<typeof usePlaybackHook> {
-    return {
+    return partialOf<ReturnType<typeof usePlaybackHook>>({
       ...IDLE,
       status: 'playing',
       track: {
-        source: { kind: 'library', trackId: 'trk-1' as never },
+        source: { kind: 'library', trackId: asTrackId('trk-1') },
         title: 'A Title',
         artist: 'An Artist',
         artworkUrl: null,
@@ -455,7 +451,7 @@ describe('app chrome: the web keyboard shortcuts bridge mounts once at the root'
       seekTo: jest.fn(),
       skipNext: jest.fn(),
       skipPrevious: jest.fn(),
-    } as unknown as ReturnType<typeof usePlaybackHook>;
+    });
   }
 
   async function openApp(initialUrl: string, { os, width }: { os: string; width: number }) {

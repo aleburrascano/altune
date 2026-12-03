@@ -1,4 +1,6 @@
-import { asTrackId } from '@shared/catalog';
+import { asPlaylistId, asTrackId } from '@shared/catalog';
+import { asStringArray } from '@shared/apiClient';
+import { installFetch } from '@testing/typedDoubles';
 import type { PlaylistResponse } from '@shared/catalog';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
 import { signInTestUser } from '@testing/signInTestUser';
@@ -20,7 +22,8 @@ const t2 = asTrackId('t2');
 type FakeRow = { summary: PlaylistResponse; trackIds: string[] };
 
 function bodyOf(init: RequestInit | undefined): Record<string, unknown> {
-  return JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+  const body: Record<string, unknown> = JSON.parse(String(init?.body ?? '{}'));
+  return body;
 }
 
 function wireTrack(id: string): Record<string, unknown> {
@@ -53,7 +56,7 @@ function serveFakeServer(): PlaylistsPort {
     row.summary = { ...row.summary, track_count: row.trackIds.length };
   };
 
-  global.fetch = ((url: string, init?: RequestInit) => {
+  installFetch((url: string, init?: RequestInit) => {
     const [path = '', query = ''] = String(url)
       .replace(/^[a-z]+:\/\/[^/]+/, '')
       .split('?');
@@ -71,14 +74,14 @@ function serveFakeServer(): PlaylistsPort {
     } else if (path === PLAYLISTS_PATH && method === 'POST') {
       const id = `p${nextId++}`;
       const now = '2026-01-01T00:00:00Z';
-      const summary = {
-        id,
+      const summary: PlaylistResponse = {
+        id: asPlaylistId(id),
         name: String(bodyOf(init).name),
         track_count: 0,
         preview_artwork_urls: [],
         created_at: now,
         updated_at: now,
-      } as unknown as PlaylistResponse;
+      };
       rows.set(id, { summary, trackIds: [] });
       reply('POST', path, { json: summary });
     } else if (one !== undefined && method === 'GET') {
@@ -102,7 +105,7 @@ function serveFakeServer(): PlaylistsPort {
     } else if (tracksOf !== null && method === 'POST') {
       if (row === undefined) missing(method, path);
       else {
-        const requested = bodyOf(init).track_ids as string[];
+        const requested = asStringArray(bodyOf(init).track_ids, 'track_ids');
         const fresh = requested.filter((id) => !row.trackIds.includes(id));
         row.trackIds.push(...fresh);
         recount(row);
@@ -113,7 +116,7 @@ function serveFakeServer(): PlaylistsPort {
     } else if (tracksOf !== null && method === 'DELETE') {
       if (row === undefined) missing(method, path);
       else {
-        const gone = bodyOf(init).track_ids as string[];
+        const gone = asStringArray(bodyOf(init).track_ids, 'track_ids');
         const before = row.trackIds.length;
         row.trackIds = row.trackIds.filter((id) => !gone.includes(id));
         recount(row);
@@ -121,7 +124,7 @@ function serveFakeServer(): PlaylistsPort {
       }
     }
     return fakeFetch(url, init);
-  }) as typeof fetch;
+  });
   return apiClientPlaylistsPort;
 }
 

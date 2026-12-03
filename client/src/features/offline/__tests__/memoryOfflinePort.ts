@@ -1,8 +1,9 @@
+import type { TrackId } from '@shared/catalog';
 import type { OfflinePort, ResolvedAudio } from '@features/offline/ports/ports';
 
 export type SeededAudioUrls = Record<string, { url: string; version: string }>;
 
-function seededEntries(urls: SeededAudioUrls, trackIds: string[]): ResolvedAudio[] {
+function seededEntries(urls: SeededAudioUrls, trackIds: readonly TrackId[]): ResolvedAudio[] {
   const resolved: ResolvedAudio[] = [];
   for (const trackId of trackIds) {
     const seeded = Object.hasOwn(urls, trackId) ? urls[trackId] : undefined;

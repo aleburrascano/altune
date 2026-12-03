@@ -1,4 +1,5 @@
 import { testStores, playerContext } from '@features/player/__tests__/fakes';
+import { instanceOrFail } from '@testing/typedDoubles';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -84,7 +85,7 @@ describe('VolumeSlider on web', () => {
     setWindowWidth(WIDE_LAYOUT_MIN_WIDTH);
     renderSlider();
 
-    moveSliderTo(slider() as HTMLInputElement, CHOSEN);
+    moveSliderTo(instanceOrFail(slider(), HTMLInputElement), CHOSEN);
 
     expect(testStores().volume.getState().volume).toBe(CHOSEN);
   });

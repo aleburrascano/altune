@@ -10,16 +10,12 @@ export interface ShortcutPlayback {
   skipPrevious(): void;
 }
 
-interface MaybeFormField {
-  readonly tagName?: string;
-  readonly isContentEditable?: boolean;
-}
+const TYPING_TAGS: readonly unknown[] = ['INPUT', 'TEXTAREA', 'SELECT'];
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (target === null || typeof target !== 'object') return false;
-  const field = target as MaybeFormField;
-  if (field.isContentEditable === true) return true;
-  return field.tagName === 'INPUT' || field.tagName === 'TEXTAREA' || field.tagName === 'SELECT';
+  if ('isContentEditable' in target && target.isContentEditable === true) return true;
+  return 'tagName' in target && TYPING_TAGS.includes(target.tagName);
 }
 
 function hasBrowserModifier(event: KeyboardEvent): boolean {

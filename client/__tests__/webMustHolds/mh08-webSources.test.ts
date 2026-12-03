@@ -2,6 +2,7 @@ import React from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 
 import { signInTestUser } from '@testing/signInTestUser';
+import { partialOf } from '@testing/typedDoubles';
 import { asTrackId } from '@shared/catalog';
 import {
   usePlayback,
@@ -44,7 +45,7 @@ function fakeAudioElement(): HTMLAudioElement {
     pause: () => undefined,
     play: () => Promise.resolve(),
   };
-  return audio as unknown as HTMLAudioElement;
+  return partialOf<HTMLAudioElement>(audio);
 }
 
 describe('mh08: the web provider presigns every library source', () => {

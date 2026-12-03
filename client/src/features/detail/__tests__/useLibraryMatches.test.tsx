@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { lastRequest } from '@testing/typedDoubles';
 
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { libraryKeys } from '@shared/query';
@@ -104,7 +105,7 @@ describe('useLibraryTracks', () => {
         __http.hang(spec);
         const { unmount } = renderHook(useHook, { wrapper });
         await waitFor(() => expect(__http.countFor(spec)).toBeGreaterThan(0));
-        const { signal } = __http.last() as { signal: AbortSignal };
+        const { signal } = lastRequest<{ signal: AbortSignal }>();
 
         unmount();
 
@@ -189,7 +190,7 @@ describe('useLibraryAlbumsForArtist', () => {
         __http.hang(spec);
         const { unmount } = renderHook(useHook, { wrapper });
         await waitFor(() => expect(__http.countFor(spec)).toBeGreaterThan(0));
-        const { signal } = __http.last() as { signal: AbortSignal };
+        const { signal } = lastRequest<{ signal: AbortSignal }>();
 
         unmount();
 

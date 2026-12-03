@@ -89,14 +89,16 @@ export function isSessionRefusal(error: unknown): boolean {
   return error instanceof ApiError && error.status === HTTP_UNAUTHORIZED;
 }
 
+function hasName(error: unknown, name: string): boolean {
+  return typeof error === 'object' && error !== null && 'name' in error && error.name === name;
+}
+
 export function isSessionFetchFailure(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false;
-  return (error as { name?: string }).name === 'AuthRetryableFetchError';
+  return hasName(error, 'AuthRetryableFetchError');
 }
 
 export function isAbort(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false;
-  return (error as { name?: string }).name === 'AbortError';
+  return hasName(error, 'AbortError');
 }
 
 export function isRetryable(error: unknown): boolean {

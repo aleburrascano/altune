@@ -55,12 +55,12 @@ describe('detail-handoff — href carries a keyed handoff to the detail route', 
     expect(readDetailHandoff(params.handoff)).toBe(readDetailHandoff(params.handoff));
   });
 
-  it.each([
+  it.each<[string, string | string[] | undefined]>([
     ['a missing param', undefined],
     ['an unknown id', 'never-minted'],
     ['an array param', ['a', 'b']],
-  ] as const)('resolves %s to null so the screen redirects', (_label, id) => {
-    expect(readDetailHandoff(id as string | string[] | undefined)).toBeNull();
+  ])('resolves %s to null so the screen redirects', (_label, id) => {
+    expect(readDetailHandoff(id)).toBeNull();
   });
 });
 

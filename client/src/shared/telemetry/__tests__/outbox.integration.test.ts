@@ -1,4 +1,5 @@
 import { createAppTelemetry, type DiscoveryEvent, type OutboxEntry } from '@shared/telemetry';
+import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { driveAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { signInTestUser } from '@testing/signInTestUser';
 import { flushPromises } from '@testing/flushPromises';
@@ -20,7 +21,8 @@ const OUTBOX_URI = 'file:///document/telemetry/critical-outbox.json';
 const EVENTS_PATH = EVENT_ROUTES;
 
 function currentFs(): FakeFsDouble {
-  return (require('expo-file-system') as { __fs: FakeFsDouble }).__fs;
+  const { __fs }: { __fs: FakeFsDouble } = require('expo-file-system');
+  return __fs;
 }
 
 const booted: ReturnType<typeof createAppTelemetry>[] = [];
@@ -51,19 +53,19 @@ function libraryAdd(trackId: string): DiscoveryEvent {
 
 function readOutboxFile(): OutboxEntry[] | undefined {
   const raw = currentFs().readFile(OUTBOX_URI);
-  return raw === undefined ? undefined : (JSON.parse(raw) as { entries: OutboxEntry[] }).entries;
+  return raw === undefined ? undefined : parseJson<{ entries: OutboxEntry[] }>(raw).entries;
 }
 
 function deliveryRequests(): { body: unknown }[] {
-  return (__http.requests as { path: string; body: unknown }[]).filter(
+  return recordedRequests<{ path: string; body: unknown }>().filter(
     (request) =>
       !isEventPath(request.path) ||
-      (JSON.parse(String(request.body)) as OutboxEntry).type !== 'outbox_flush_failed',
+      parseJson<OutboxEntry>(String(request.body)).type !== 'outbox_flush_failed',
   );
 }
 
 function requestBody(index: number): OutboxEntry {
-  return JSON.parse(String(deliveryRequests()[index]!.body)) as OutboxEntry;
+  return parseJson<OutboxEntry>(String(deliveryRequests()[index]!.body));
 }
 
 describe('cold restart reads the queue from disk, not from memory', () => {

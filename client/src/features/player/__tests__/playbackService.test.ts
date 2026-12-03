@@ -1,8 +1,10 @@
 import { testQueue as useQueueStore } from '@testing/fakes/queue/testQueue';
-import * as FileSystem from 'expo-file-system';
-import TrackPlayer, { Event, type RemoteDuckEvent } from 'react-native-track-player';
+import { fileSystemDouble as __fs } from '@testing/fakes/files/expoFileSystemDouble';
+import { Event, type RemoteDuckEvent } from 'react-native-track-player';
+import { trackPlayerMocks } from '@testing/fakes/trackPlayerDouble';
+import { fieldOf, unvalidatedTrackId } from '@testing/typedDoubles';
 
-import { asTrackId, type TrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
+import { asTrackId, asUserId, type TrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
 import { notifyIdentityChange } from '@shared/session';
 
 import { redactPlaybackErrorMessage } from '@features/player/core/errors';
@@ -67,10 +69,6 @@ const { __player } = jest.requireMock('react-native-track-player');
 const { __http } = require('@testing/doubles/fetch.js');
 
 describe('the audio cache invalidator the service registers', () => {
-  const { __fs } = FileSystem as unknown as {
-    __fs: { seedFile(uri: string, contents: string): void; allFiles(): Record<string, string> };
-  };
-
   const CACHE_DIR_URI = 'file:///cache/audio-prefetch';
 
   function cachedNames(): string[] {
@@ -97,7 +95,7 @@ describe('the audio cache invalidator the service registers', () => {
     it('leaves the cache untouched for an id the brand rejects', () => {
       __fs.seedFile(`${CACHE_DIR_URI}/t1.v1.mp3`, 'a');
 
-      audioReplacements.replaced('../../t1' as TrackId);
+      audioReplacements.replaced(unvalidatedTrackId('../../t1'));
 
       expect(cachedNames()).toEqual(['t1.v1.mp3']);
     });
@@ -143,12 +141,18 @@ describe('native PlaybackError handling', () => {
   });
 
   describe('playbackService — a native PlaybackError is stored with a typed failure kind', () => {
-    async function kindFor(code: string, message: string): Promise<unknown> {
+    async function kindFor(
+      code: string | undefined,
+      message: string | undefined,
+    ): Promise<unknown> {
       const track = previewTrack();
       useQueueStore.getState().loadQueue([track], 0, null);
       const handler = await playbackErrorHandler();
 
-      handler({ code, message });
+      const nativeEvent: Parameters<typeof handler>[0] = JSON.parse(
+        JSON.stringify({ code, message }),
+      );
+      handler(nativeEvent);
 
       await flushPromises();
       expect(testStores().error.getState().key).toBe('preview:https://cdn.example/p.mp3');
@@ -169,7 +173,7 @@ describe('native PlaybackError handling', () => {
     });
 
     it('stores unknown when the native event carries no code or message', async () => {
-      const kind = await kindFor(undefined as unknown as string, undefined as unknown as string);
+      const kind = await kindFor(undefined, undefined);
 
       expect(kind).toBe('unknown');
       expect(testStores().error.getState().message).toBe('Playback failed');
@@ -187,7 +191,10 @@ describe('native PlaybackError handling', () => {
       const track = previewTrack();
       useQueueStore.getState().loadQueue([track], 0, null);
       const handler = await playbackErrorHandler();
-      handler({ code, message });
+      const nativeEvent: Parameters<typeof handler>[0] = JSON.parse(
+        JSON.stringify({ code, message }),
+      );
+      handler(nativeEvent);
       await flushPromises();
       return track;
     }
@@ -196,9 +203,7 @@ describe('native PlaybackError handling', () => {
       const track = await fire('android-audio-track-init-failed', 'AudioTrack init failed');
 
       const ours = recorded.warnings.filter(
-        ([, detail]) =>
-          (detail as { trackKey?: string } | undefined)?.trackKey ===
-          redactPlaybackErrorMessage(trackKey(track)),
+        ([, detail]) => fieldOf(detail, 'trackKey') === redactPlaybackErrorMessage(trackKey(track)),
       );
       expect(ours).toHaveLength(1);
       expect(ours[0]?.[1]).toEqual({
@@ -213,9 +218,7 @@ describe('native PlaybackError handling', () => {
       await fire('android-audio-track-init-failed', 'AudioTrack init failed');
       await fire('android-io-network-connection-failed', 'Source error');
 
-      const warnedCodes = recorded.warnings.map(
-        ([, detail]) => (detail as { code?: string } | undefined)?.code,
-      );
+      const warnedCodes = recorded.warnings.map(([, detail]) => fieldOf(detail, 'code'));
       expect(warnedCodes).toContain('android-audio-track-init-failed');
       expect(warnedCodes).not.toContain('android-io-network-connection-failed');
       expect(testStores().error.getState().kind).toBe('network');
@@ -347,7 +350,7 @@ describe('RemoteDuck interruption handling', () => {
 
   describe('playbackService — RemoteDuck resumes playback after an interruption', () => {
     beforeEach(() => {
-      notifyIdentityChange('user-1');
+      notifyIdentityChange(asUserId('user-1'));
     });
 
     it('does not resume when no user is signed in (#827)', async () => {
@@ -403,7 +406,7 @@ describe('RemoteDuck interruption handling', () => {
 });
 
 describe('remote skip commands', () => {
-  const player = TrackPlayer as unknown as { getProgress: jest.Mock };
+  const player = trackPlayerMocks;
 
   const RESTART_THRESHOLD_SECONDS = RESTART_THRESHOLD_MS / 1000;
 
@@ -434,7 +437,7 @@ describe('remote skip commands', () => {
   let recorded: RecordedLogs;
 
   beforeEach(() => {
-    notifyIdentityChange('user-1');
+    notifyIdentityChange(asUserId('user-1'));
     player.getProgress.mockResolvedValue({ position: 0, duration: 200, buffered: 0 });
     recorded = recordLogs();
   });
@@ -554,7 +557,7 @@ describe('playbackService — handler rejections are reported, not left unhandle
   }
 
   beforeEach(() => {
-    notifyIdentityChange('user-1');
+    notifyIdentityChange(asUserId('user-1'));
     unhandled.length = 0;
     process.on('unhandledRejection', onUnhandled);
     recorded = recordLogs();
@@ -584,7 +587,7 @@ describe('playbackService — handler rejections are reported, not left unhandle
           ? Promise.reject(new Error('headers unavailable'))
           : memory.audioRequestHeaders(),
     });
-    (TrackPlayer.getQueue as jest.Mock).mockResolvedValueOnce([
+    trackPlayerMocks.getQueue.mockResolvedValueOnce([
       { id: trackKey(first) },
       { id: trackKey(failing) },
     ]);
@@ -662,7 +665,7 @@ describe('the widget snapshot publisher the service starts at boot', () => {
       writeCoverFromUrl: () => Promise.resolve(),
       reloadWidget: () => undefined,
     };
-    notifyIdentityChange('user-1');
+    notifyIdentityChange(asUserId('user-1'));
     await createPlaybackService({
       session,
       widget,
@@ -679,7 +682,7 @@ describe('the widget snapshot publisher the service starts at boot', () => {
       );
     await flushPromises();
 
-    const published = snapshots.map((json) => JSON.parse(json) as unknown);
+    const published = snapshots.map((json) => JSON.parse(json));
     expect(published).toContainEqual(
       expect.objectContaining({
         signedIn: true,

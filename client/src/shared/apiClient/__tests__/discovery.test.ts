@@ -68,7 +68,7 @@ describe('Table: searchDiscovery query-string guards', () => {
     ['kinds single value', { q: 'x', kinds: ['artist'] }, { q: 'x', kinds: 'artist' }],
     [
       'kinds multiple values joined with a comma',
-      { q: 'x', kinds: ['artist', 'album', 'track'] as DiscoveryKind[] },
+      { q: 'x', kinds: new Array<DiscoveryKind>('artist', 'album', 'track') },
       { q: 'x', kinds: 'artist,album,track' },
     ],
     [
@@ -900,6 +900,23 @@ describe('wire parsing', () => {
       expect(parsed.results[0]!.result_signature).toBe('sig-1');
       expect(parsed.results[0]!.favorite_key).toBe('fav-1');
       expect(parsed.sections[0]!.items).toHaveLength(1);
+    });
+  });
+
+  describe('a symbol-only artist, whose normalized favorite_key is empty', () => {
+    it('is kept without a favorite_key instead of failing the whole search', async () => {
+      const parsed = await parsedSearch({
+        query: 'q',
+        query_norm: 'q',
+        providers: [],
+        partial: false,
+        cache: { hit: false, fetched_at: null },
+        results: [fullResult({ title: '!!!', favorite_key: '' })],
+      });
+
+      expect(parsed.results).toHaveLength(1);
+      expect(parsed.results[0]!.title).toBe('!!!');
+      expect(parsed.results[0]!.favorite_key).toBeUndefined();
     });
   });
 

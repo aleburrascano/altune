@@ -2,6 +2,7 @@ import { act, renderHook as renderHookBare } from '@testing-library/react-native
 
 import type { PlaybackContextValue } from '@features/player/ports/ports';
 import { makeIdlePlayback } from '@testing/factories';
+import { fakeOf, setGlobal } from '@testing/typedDoubles';
 
 import { useMediaSession } from '@features/player/view/useMediaSession';
 import { libraryTrack } from '@features/player/__tests__/fixtures';
@@ -31,8 +32,12 @@ class FakeMediaSession {
   }
 
   fire(action: MediaSessionAction, details: Partial<MediaSessionActionDetails> = {}): void {
-    this.handlers.get(action)?.({ action, ...details } as MediaSessionActionDetails);
+    this.handlers.get(action)?.(fakeOf<MediaSessionActionDetails>({ action, ...details }));
   }
+}
+
+function asSession(session: FakeMediaSession): MediaSession {
+  return fakeOf<MediaSession>(session);
 }
 
 function fakeMetadataInit(this: MediaMetadata, init: MediaMetadataInit) {
@@ -50,7 +55,7 @@ function playbackFixture(overrides: Partial<PlaybackContextValue> = {}): Playbac
 
 beforeEach(() => {
   testStores().rate.getState().setRate(1);
-  (global as unknown as { MediaMetadata: unknown }).MediaMetadata = fakeMetadataInit;
+  setGlobal('MediaMetadata', fakeMetadataInit);
 });
 
 describe('useMediaSession', () => {
@@ -66,9 +71,7 @@ describe('useMediaSession', () => {
       artworkUrl: 'https://cdn/art.png',
     });
 
-    renderHook(() =>
-      useMediaSession(playbackFixture({ track }), session as unknown as MediaSession),
-    );
+    renderHook(() => useMediaSession(playbackFixture({ track }), asSession(session)));
 
     expect(session.metadata).toMatchObject({
       title: 'A Song',
@@ -81,9 +84,7 @@ describe('useMediaSession', () => {
     const session = new FakeMediaSession();
     const track = libraryTrack({ artworkUrl: null });
 
-    renderHook(() =>
-      useMediaSession(playbackFixture({ track }), session as unknown as MediaSession),
-    );
+    renderHook(() => useMediaSession(playbackFixture({ track }), asSession(session)));
 
     expect(session.metadata).toMatchObject({ artwork: [] });
   });
@@ -97,9 +98,7 @@ describe('useMediaSession', () => {
     (status, expected) => {
       const session = new FakeMediaSession();
 
-      renderHook(() =>
-        useMediaSession(playbackFixture({ status }), session as unknown as MediaSession),
-      );
+      renderHook(() => useMediaSession(playbackFixture({ status }), asSession(session)));
 
       expect(session.playbackState).toBe(expected);
     },
@@ -108,9 +107,7 @@ describe('useMediaSession', () => {
   it('reports no active session once the track clears', () => {
     const session = new FakeMediaSession();
 
-    renderHook(() =>
-      useMediaSession(playbackFixture({ track: null }), session as unknown as MediaSession),
-    );
+    renderHook(() => useMediaSession(playbackFixture({ track: null }), asSession(session)));
 
     expect(session.metadata).toBeNull();
     expect(session.playbackState).toBe('none');
@@ -123,7 +120,7 @@ describe('useMediaSession', () => {
     renderHook(() =>
       useMediaSession(
         playbackFixture({ positionMs: 42_000, durationMs: 200_000 }),
-        session as unknown as MediaSession,
+        asSession(session),
       ),
     );
 
@@ -140,7 +137,7 @@ describe('useMediaSession', () => {
     renderHook(() =>
       useMediaSession(
         playbackFixture({ durationMs: Number.POSITIVE_INFINITY }),
-        session as unknown as MediaSession,
+        asSession(session),
       ),
     );
 
@@ -151,7 +148,7 @@ describe('useMediaSession', () => {
     const session = new FakeMediaSession();
     const playback = playbackFixture();
 
-    renderHook(() => useMediaSession(playback, session as unknown as MediaSession));
+    renderHook(() => useMediaSession(playback, asSession(session)));
     act(() => session.fire('play'));
     act(() => session.fire('pause'));
 
@@ -163,7 +160,7 @@ describe('useMediaSession', () => {
     const session = new FakeMediaSession();
     const playback = playbackFixture();
 
-    renderHook(() => useMediaSession(playback, session as unknown as MediaSession));
+    renderHook(() => useMediaSession(playback, asSession(session)));
     act(() => session.fire('previoustrack'));
     act(() => session.fire('nexttrack'));
 
@@ -175,7 +172,7 @@ describe('useMediaSession', () => {
     const session = new FakeMediaSession();
     const playback = playbackFixture();
 
-    renderHook(() => useMediaSession(playback, session as unknown as MediaSession));
+    renderHook(() => useMediaSession(playback, asSession(session)));
     act(() => session.fire('seekto', { seekTime: 30 }));
 
     expect(playback.seekTo).toHaveBeenCalledWith(30_000);
@@ -185,7 +182,7 @@ describe('useMediaSession', () => {
     const session = new FakeMediaSession();
     const playback = playbackFixture({ positionMs: 20_000 });
 
-    renderHook(() => useMediaSession(playback, session as unknown as MediaSession));
+    renderHook(() => useMediaSession(playback, asSession(session)));
     act(() => session.fire('seekbackward', {}));
     act(() => session.fire('seekforward', {}));
 
@@ -197,7 +194,7 @@ describe('useMediaSession', () => {
     const session = new FakeMediaSession();
     const playback = playbackFixture({ positionMs: 5_000 });
 
-    renderHook(() => useMediaSession(playback, session as unknown as MediaSession));
+    renderHook(() => useMediaSession(playback, asSession(session)));
     act(() => session.fire('seekbackward', { seekOffset: 20 }));
 
     expect(playback.seekTo).toHaveBeenCalledWith(0);
@@ -205,9 +202,7 @@ describe('useMediaSession', () => {
 
   it('clears its action handlers on unmount', () => {
     const session = new FakeMediaSession();
-    const { unmount } = renderHook(() =>
-      useMediaSession(playbackFixture(), session as unknown as MediaSession),
-    );
+    const { unmount } = renderHook(() => useMediaSession(playbackFixture(), asSession(session)));
     expect(session.handlers.get('play')).not.toBeNull();
 
     unmount();
@@ -217,8 +212,6 @@ describe('useMediaSession', () => {
 });
 
 describe('useMediaSession from the browser media hub', () => {
-  const asSession = (s: FakeMediaSession) => s as unknown as MediaSession;
-
   it('republishes metadata when the track changes', () => {
     const session = new FakeMediaSession();
     const { rerender } = renderHook(

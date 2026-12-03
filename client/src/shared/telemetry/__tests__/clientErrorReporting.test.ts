@@ -5,6 +5,7 @@ import { createAppTelemetry, type Telemetry } from '@shared/telemetry';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
 import { isEventPath } from '@testing/eventRoutes';
+import { readGlobal, setGlobal } from '@testing/typedDoubles';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -12,8 +13,7 @@ const chainUncaughtErrors = jest.fn<void, [(error: unknown) => void]>();
 const chainUnhandledRejections = jest.fn<void, [(reason: unknown) => void]>();
 
 const mockEnableRejectionTracking = jest.fn();
-const globalWithHermes = globalThis as unknown as { HermesInternal?: unknown; __DEV__: boolean };
-const devMode = globalWithHermes.__DEV__;
+const devMode = readGlobal('__DEV__');
 
 const START = 1_000_000;
 const HTTP_SERVER_ERROR = 500;
@@ -39,9 +39,10 @@ type DeliveredEvent = {
 };
 
 function delivered(): DeliveredEvent[] {
-  return (__http.requests as { method: string; path: string; body: string }[])
+  const requests: { method: string; path: string; body: string }[] = __http.requests;
+  return requests
     .filter((request) => request.method === 'POST' && isEventPath(request.path))
-    .map((request) => JSON.parse(request.body) as DeliveredEvent)
+    .map((request): DeliveredEvent => JSON.parse(request.body))
     .filter((event) => event.type === 'client_error');
 }
 
@@ -74,8 +75,8 @@ beforeEach(async () => {
   chainUncaughtErrors.mockReset();
   chainUnhandledRejections.mockReset();
   mockEnableRejectionTracking.mockReset();
-  globalWithHermes.HermesInternal = { enablePromiseRejectionTracker: mockEnableRejectionTracking };
-  globalWithHermes.__DEV__ = false;
+  setGlobal('HermesInternal', { enablePromiseRejectionTracker: mockEnableRejectionTracking });
+  setGlobal('__DEV__', false);
   configuredVersion = '1.2.3';
   now = START;
   telemetry = createAppTelemetry({
@@ -86,8 +87,8 @@ beforeEach(async () => {
 
 afterEach(() => {
   telemetry.dispose();
-  delete globalWithHermes.HermesInternal;
-  globalWithHermes.__DEV__ = devMode;
+  Reflect.deleteProperty(globalThis, 'HermesInternal');
+  setGlobal('__DEV__', devMode);
 });
 
 describe('reportClientError', () => {
@@ -107,7 +108,7 @@ describe('reportClientError', () => {
     reportClientError(new Error('x'.repeat(1000)), 'boundary');
 
     await settle();
-    const message = lastPayload()['message'] as string;
+    const message = String(lastPayload()['message']);
     expect(message.length).toBeLessThan(600);
     expect(message.endsWith('…')).toBe(true);
   });
@@ -341,10 +342,8 @@ describe('installGlobalErrorReporting', () => {
 
   it('reports an unhandled rejection', async () => {
     installGlobalErrorReporting(chainUncaughtErrors, chainUnhandledRejections);
-    const onUnhandled = mockEnableRejectionTracking.mock.calls[0]?.[0]?.onUnhandled as (
-      id: number,
-      error: unknown,
-    ) => void;
+    const onUnhandled: (id: number, error: unknown) => void =
+      mockEnableRejectionTracking.mock.calls[0]?.[0]?.onUnhandled;
 
     onUnhandled(1, new Error('dropped promise'));
 
@@ -353,7 +352,7 @@ describe('installGlobalErrorReporting', () => {
   });
 
   it('reports an unhandled rejection the platform delivers through its own listener', async () => {
-    delete globalWithHermes.HermesInternal;
+    Reflect.deleteProperty(globalThis, 'HermesInternal');
     installGlobalErrorReporting(chainUncaughtErrors, chainUnhandledRejections);
     const onRejection = chainUnhandledRejections.mock.calls[0]?.[0];
 
@@ -366,9 +365,8 @@ describe('installGlobalErrorReporting', () => {
 
   it('reports nothing when a rejection is handled late', async () => {
     installGlobalErrorReporting(chainUncaughtErrors, chainUnhandledRejections);
-    const onHandled = mockEnableRejectionTracking.mock.calls[0]?.[0]?.onHandled as (
-      id: number,
-    ) => void;
+    const onHandled: (id: number) => void =
+      mockEnableRejectionTracking.mock.calls[0]?.[0]?.onHandled;
 
     onHandled(1);
 
@@ -377,7 +375,7 @@ describe('installGlobalErrorReporting', () => {
   });
 
   it('leaves dev builds on the built-in rejection warnings', () => {
-    globalWithHermes.__DEV__ = true;
+    setGlobal('__DEV__', true);
 
     installGlobalErrorReporting(chainUncaughtErrors, chainUnhandledRejections);
 
@@ -387,7 +385,7 @@ describe('installGlobalErrorReporting', () => {
   });
 
   it('skips rejection tracking when the runtime is not Hermes', () => {
-    delete globalWithHermes.HermesInternal;
+    Reflect.deleteProperty(globalThis, 'HermesInternal');
 
     expect(() =>
       installGlobalErrorReporting(chainUncaughtErrors, chainUnhandledRejections),

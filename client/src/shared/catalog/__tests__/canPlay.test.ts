@@ -1,11 +1,11 @@
 import { type AcquisitionStatus, canPlay } from '@shared/catalog';
 
 describe('canPlay', () => {
-  it.each([
+  it.each<[AcquisitionStatus, boolean]>([
     ['pending', false],
     ['ready', true],
     ['failed', false],
-  ] as [AcquisitionStatus, boolean][])('acquisition status %s -> %s', (status, expected) => {
+  ])('acquisition status %s -> %s', (status, expected) => {
     expect(canPlay(status)).toBe(expected);
   });
 

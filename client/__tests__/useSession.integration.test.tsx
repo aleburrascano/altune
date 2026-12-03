@@ -36,15 +36,16 @@ import { createSearchStateStore } from '@features/discovery';
 import { appAuthConfig } from '@testing/appAuthConfig';
 import { scriptedAuth, type ScriptedAuth, type SignOutOutcome } from '@testing/scriptedAuth';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
+import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
+import { fieldOf, rawUser, setGlobal } from '@testing/typedDoubles';
 
 const { __http } = require('@testing/doubles/fetch.js');
-const secureStore = require('expo-secure-store') as typeof import('expo-secure-store') & {
+const secureStore: typeof import('expo-secure-store') & {
   __secureStore: { reset(): void };
-};
-const { __fs: outboxFs } = require('expo-file-system') as { __fs: never };
+} = require('expo-secure-store');
 
-const USER_A = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' } as Session['user'];
-const USER_B = { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' } as Session['user'];
+const USER_A = rawUser({ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' });
+const USER_B = rawUser({ id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' });
 
 const EVENTS = EVENT_ROUTES;
 
@@ -56,7 +57,7 @@ function sessionFor(user: Session['user'], token: string = `token-${user.id}`): 
     expires_in: 3600,
     token_type: 'bearer',
     user,
-  } as Session;
+  };
 }
 
 function makeWrapper(queryClient: QueryClient) {
@@ -274,7 +275,7 @@ describe('server event stream across an account switch', () => {
   beforeEach(() => {
     streams = [];
     driveAppState();
-    global.XMLHttpRequest = RecordedStreamRequest as unknown as typeof XMLHttpRequest;
+    setGlobal('XMLHttpRequest', RecordedStreamRequest);
     act(() => {
       testAcquisition.trackStatus.getState().reset();
     });
@@ -340,26 +341,18 @@ describe('acquisition and telemetry state across an account switch', () => {
   type SentEvent = { token: string | undefined; body: Record<string, unknown> };
 
   function sentEvents(): SentEvent[] {
-    return (
-      __http.requests as {
-        method: string;
-        path: string;
-        headers: Record<string, string>;
-        body: unknown;
-      }[]
-    )
+    const requests: {
+      method: string;
+      path: string;
+      headers: Record<string, string>;
+      body: unknown;
+    }[] = __http.requests;
+    return requests
       .filter((r) => EVENTS.includes(`${r.method} ${r.path}`))
       .map((r) => ({
         token: r.headers['Authorization']?.replace('Bearer ', ''),
-        body: JSON.parse(String(r.body)) as Record<string, unknown>,
+        body: JSON.parse(String(r.body)),
       }));
-  }
-
-  function fsDouble(): {
-    seedFile(uri: string, c: string): void;
-    readFile(uri: string): string | undefined;
-  } {
-    return outboxFs;
   }
 
   beforeEach(() => {
@@ -406,13 +399,13 @@ describe('acquisition and telemetry state across an account switch', () => {
 
       expect(testAcquisition.downloads.getState().entries).toEqual({});
       expect(sentEvents().filter((e) => e.token === 'token-b')).toEqual([]);
-      expect(fsDouble().readFile(OUTBOX_URI)).toBeUndefined();
+      expect(fileSystemDouble.readFile(OUTBOX_URI)).toBeUndefined();
 
       session.unmount();
     });
 
     it('a persisted outbox entry A left on disk is never sent when B is the account restored at launch', async () => {
-      fsDouble().seedFile(
+      fileSystemDouble.seedFile(
         OUTBOX_URI,
         JSON.stringify([
           {
@@ -442,9 +435,7 @@ describe('acquisition and telemetry state across an account switch', () => {
       });
 
       const sent = sentEvents();
-      expect(sent.map((e) => (e.body['payload'] as Record<string, unknown>)['track_id'])).toEqual([
-        'b-track',
-      ]);
+      expect(sent.map((e) => fieldOf(e.body['payload'], 'track_id'))).toEqual(['b-track']);
       expect(sent[0]?.body).not.toHaveProperty('owner_user_id');
 
       session.unmount();
@@ -460,11 +451,10 @@ describe('acquisition and telemetry state across an account switch', () => {
       await act(async () => {
         await enqueueCritical({ type: 'wrong_album', payload: { title: 'T', artist: 'A' } });
       });
-      const persisted = (
-        JSON.parse(fsDouble().readFile(OUTBOX_URI) ?? '{"entries":[]}') as {
-          entries: Record<string, unknown>[];
-        }
-      ).entries;
+      const outbox: { entries: Record<string, unknown>[] } = JSON.parse(
+        fileSystemDouble.readFile(OUTBOX_URI) ?? '{"entries":[]}',
+      );
+      const persisted = outbox.entries;
       expect(persisted.map((e) => e['owner_user_id'])).toEqual([USER_B.id]);
 
       __http.reset();

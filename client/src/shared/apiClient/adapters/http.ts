@@ -156,6 +156,13 @@ function tunnelWarningHeader(): Record<string, string> {
   return { 'ngrok-skip-browser-warning': '1' };
 }
 
+function headerRecord(headers: HeadersInit | undefined): Record<string, string> {
+  if (headers === undefined) return {};
+  if (Array.isArray(headers)) return Object.fromEntries(headers);
+  if (headers instanceof Headers) return Object.fromEntries(headers.entries());
+  return headers;
+}
+
 async function requestHeaders(
   path: string,
   correlationId: string | undefined,
@@ -166,7 +173,7 @@ async function requestHeaders(
     ...(correlationId === undefined ? {} : { [CORRELATION_HEADER]: correlationId }),
     'X-Altune-App-Version': telemetryVersion(),
     'X-Altune-Platform': platformName(),
-    ...((init?.headers ?? {}) as Record<string, string>),
+    ...headerRecord(init?.headers),
     Authorization: await authorization(path, correlationId),
   };
 }

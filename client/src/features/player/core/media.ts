@@ -1,3 +1,5 @@
+import type { TrackId } from '@shared/catalog';
+
 export interface SyncedLine {
   timecode: string;
   line: string;
@@ -18,7 +20,7 @@ export interface LyricsQuery {
 }
 
 export interface ResolvedAudio {
-  trackId: string;
+  trackId: TrackId;
   url: string;
   version: string;
 }

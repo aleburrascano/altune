@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
 import { makeIdlePlayback } from '@testing/factories';
+import { fakeOf } from '@testing/typedDoubles';
 
 import { useShortcutBindings } from '@shared/ui';
 
@@ -354,7 +355,7 @@ describe('useShortcutBindings caller edges', () => {
 
   it('refuses a look-alike target with no addEventListener', () => {
     const controls = controlsFixture({ status: 'playing' });
-    const target = {} as Window;
+    const target = fakeOf<Window>({});
     expect(() =>
       renderHook(() => useShortcutBindings(controls, target, focusSearch)).unmount(),
     ).not.toThrow();

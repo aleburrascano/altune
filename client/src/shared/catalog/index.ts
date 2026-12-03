@@ -1,16 +1,18 @@
 export {
-  NO_PLAYLIST_ID,
   asFavoriteKey,
   asPlaylistId,
   asTrackId,
+  asUserId,
   idPathSegment,
   isSafeId,
   parsePlaylistId,
   parseTrackId,
+  parseTrackIds,
   sourceIdList,
+  userIdOrNull,
 } from '@shared/catalog/core/ids';
-export type { FavoriteKey, PlaylistId, TrackId } from '@shared/catalog/core/ids';
-export { ACQUISITION_STATUSES } from '@shared/catalog/core/trackResponse';
+export type { FavoriteKey, PlaylistId, TrackId, UserId } from '@shared/catalog/core/ids';
+export { ACQUISITION_STATUSES, parseAcquisitionStatus } from '@shared/catalog/core/trackResponse';
 export type {
   AcquisitionStatus,
   CatalogSourceRef,
@@ -81,6 +83,7 @@ export {
   buildPlayableQueue,
   canPlay,
   toPlaybackTrack,
+  parseTrackKey,
   trackKey,
 } from '@shared/catalog/core/playbackTrack';
 export type { PlaybackSource, PlaybackTrack, TrackKey } from '@shared/catalog/core/playbackTrack';

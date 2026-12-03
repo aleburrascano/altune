@@ -8,24 +8,28 @@ import { buildSelectionActions } from '@features/library/view/selectionActions';
 import { flushPromises } from '@testing/flushPromises';
 
 function makeTrack(over: Partial<TrackResponse> = {}): TrackResponse {
-  return trackResponseFactory.build({
-    id: asTrackId('track-1'),
-    title: 'Aerodynamic',
-    artist: 'Daft Punk',
-    album: 'Discovery',
-    duration_seconds: 212,
-    added_at: '2026-01-01T00:00:00Z',
-    acquisition_status: 'ready',
-    artwork_url: null,
-    failure_reason: null,
-    year: 2001,
-    genre: null,
-    track_number: null,
-    album_artist: null,
-    isrc: null,
-    audio_ref: null,
-    ...over,
-  } as TrackResponse);
+  return trackResponseFactory.build(
+    Object.assign(
+      {
+        id: asTrackId('track-1'),
+        title: 'Aerodynamic',
+        artist: 'Daft Punk',
+        album: 'Discovery',
+        duration_seconds: 212,
+        added_at: '2026-01-01T00:00:00Z',
+        acquisition_status: 'ready',
+        artwork_url: null,
+        failure_reason: null,
+        year: 2001,
+        genre: null,
+        track_number: null,
+        album_artist: null,
+        isrc: null,
+        audio_ref: null,
+      },
+      over,
+    ),
+  );
 }
 
 const PINNED_BY_STATUS: Record<PinnedEntry['status'], PinnedEntry> = {

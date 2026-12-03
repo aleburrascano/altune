@@ -2,7 +2,12 @@ import { useQueueStore } from '@features/player/view/usePlayerQueue';
 import { useMemo, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ListMusic, Mic2, MoreHorizontal, Pause, Play, RotateCcw } from 'lucide-react-native';
-import { withFeaturing, type PlaybackErrorKind, type PlaybackStatus } from '@shared/catalog';
+import {
+  withFeaturing,
+  type PlaybackErrorKind,
+  type PlaybackStatus,
+  type TrackId,
+} from '@shared/catalog';
 import { usePlayerNavigation } from '@features/player/view/PlayerProvider';
 import { shouldRestartOnPrevious } from '@features/player/core/restartOnPrevious';
 import {
@@ -57,7 +62,7 @@ function PlayButton({
   isPlaying: boolean;
   isEnded: boolean;
   onPress: () => void;
-  trackId?: string | undefined;
+  trackId?: TrackId | undefined;
 }) {
   const theme = useTheme();
   return (

@@ -1,4 +1,5 @@
 import { testStores } from '@features/player/__tests__/fakes';
+import { fakeOf } from '@testing/typedDoubles';
 import { bindAudioVolume, toVolume } from '@features/player/core/playbackVolume';
 
 const QUIET = 0.25;
@@ -8,7 +9,7 @@ const ABOVE_MAX = 1.5;
 const BELOW_MIN = -0.2;
 
 function fakeAudio(): HTMLAudioElement {
-  return { volume: 1 } as HTMLAudioElement;
+  return fakeOf<HTMLAudioElement>({ volume: 1 });
 }
 
 afterEach(() => {

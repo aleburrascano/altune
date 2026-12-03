@@ -6,6 +6,7 @@ import type {
   PlaylistResponse,
   TrackResponse,
 } from '@shared/catalog';
+import { isRecord } from '@shared/apiClient';
 import { playlistKeys } from '@shared/query';
 
 import type { EventCache } from '@shared/events/core/eventCache';
@@ -57,7 +58,7 @@ function reviseTrackCountEverywhere(
 function dropTracksFromDetail(
   cache: EventCache,
   playlistId: PlaylistId,
-  removedIds: ReadonlySet<string>,
+  removedIds: ReadonlySet<TrackId>,
 ): void {
   cache.setQueryData<PlaylistDetailResponse>(playlistKeys.detail(playlistId), (prev) => {
     if (!prev) return prev;
@@ -66,15 +67,19 @@ function dropTracksFromDetail(
   });
 }
 
+function isPlaylistDetail(value: unknown): value is PlaylistDetailResponse {
+  return isRecord(value) && Array.isArray(value.tracks);
+}
+
 export function removeTracksFromPlaylistCache(
   cache: EventCache,
   playlistId: PlaylistId,
-  trackIds: readonly string[],
+  trackIds: readonly TrackId[],
 ): void {
   const removedIds = new Set(trackIds);
   if (removedIds.size === 0) return;
-  const before = cache.getQueryData(playlistKeys.detail(playlistId)) as
-    PlaylistDetailResponse | undefined;
+  const cached = cache.getQueryData(playlistKeys.detail(playlistId));
+  const before = isPlaylistDetail(cached) ? cached : undefined;
   dropTracksFromDetail(cache, playlistId, removedIds);
   if (!before) {
     reviseTrackCountEverywhere(cache, playlistId, (count) => Math.max(0, count - removedIds.size));
@@ -97,11 +102,11 @@ export function removeTrackFromPlaylistCache(
 export function reorderPlaylistCache(
   cache: EventCache,
   playlistId: PlaylistId,
-  trackIds: string[],
+  trackIds: readonly TrackId[],
 ): void {
   cache.setQueryData<PlaylistDetailResponse>(playlistKeys.detail(playlistId), (prev) => {
     if (!prev) return prev;
-    const byId = new Map<string, TrackResponse>(prev.tracks.map((t) => [t.id, t]));
+    const byId = new Map<TrackId, TrackResponse>(prev.tracks.map((t) => [t.id, t]));
     const namedIds = new Set(trackIds);
     const ordered = [...namedIds]
       .map((id) => byId.get(id))

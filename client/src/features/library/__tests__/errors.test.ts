@@ -5,7 +5,7 @@ import {
   logTrackMutationFailure,
   trackNotFoundAlert,
 } from '@features/library/core/errors';
-import { asTrackId, type TrackId } from '@shared/catalog';
+import { asTrackId } from '@shared/catalog';
 
 const CONFLICT = 409;
 
@@ -156,7 +156,7 @@ describe('logTrackMutationFailure carries triage fields and nothing the error dr
 
 describe('trackNotFoundAlert', () => {
   it('builds the exact payload for the track', () => {
-    expect(trackNotFoundAlert('track-1' as TrackId)).toEqual({
+    expect(trackNotFoundAlert(asTrackId('track-1'))).toEqual({
       surface: 'library.track_not_found',
       title: 'Track not found',
       message: 'This track is no longer in your library.',
@@ -165,7 +165,7 @@ describe('trackNotFoundAlert', () => {
   });
 
   it('carries the id it was given', () => {
-    expect(trackNotFoundAlert('track-2' as TrackId)).toEqual({
+    expect(trackNotFoundAlert(asTrackId('track-2'))).toEqual({
       surface: 'library.track_not_found',
       title: 'Track not found',
       message: 'This track is no longer in your library.',

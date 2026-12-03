@@ -69,11 +69,12 @@ function gridCardPressableProps(item: DiscoveryResult, position: number, grid: G
 
 const FULL_WIDTH_PERCENT = 100;
 
+function percentBasis(columns: number): `${number}%` {
+  return `${FULL_WIDTH_PERCENT / columns}%`;
+}
+
 function gridCardSlotStyle(columns: number) {
-  const slot = [
-    { flexBasis: `${FULL_WIDTH_PERCENT / columns}%` as ViewStyle['flexBasis'] },
-    styles.gridCardSlot,
-  ];
+  const slot = [{ flexBasis: percentBasis(columns) }, styles.gridCardSlot];
   return () => slot;
 }
 

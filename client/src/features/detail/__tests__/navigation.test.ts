@@ -1,4 +1,5 @@
 import { renderHook } from '@testing-library/react-native';
+import { fakeOf } from '@testing/typedDoubles';
 import type { ImperativeRouter } from 'expo-router';
 import type { DiscoveryResult } from '@shared/catalog';
 import { readDetailHandoff } from '@shared/navigation';
@@ -51,7 +52,7 @@ describe('featuringRouteFor', () => {
 describe('openDetail', () => {
   it('pushes the given route carrying the result, resolvable from the handoff', () => {
     const push = jest.fn();
-    const router = { push } as unknown as ImperativeRouter;
+    const router = fakeOf<ImperativeRouter>({ push });
     const result = track('Midnight City');
 
     openDetail(router, '/discover/detail', result);

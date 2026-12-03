@@ -1,4 +1,5 @@
 import React from 'react';
+import { fieldOf } from '@testing/typedDoubles';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react-native';
 
 import type { DiscoveryResult } from '@shared/catalog';
@@ -111,9 +112,10 @@ function collectTestIds(node: unknown, out: string[] = []): string[] {
     for (const child of node) collectTestIds(child, out);
     return out;
   }
-  const element = node as { props?: { testID?: string }; children?: unknown };
-  if (element.props?.testID) out.push(element.props.testID);
-  if (element.children !== undefined) collectTestIds(element.children, out);
+  const testID = fieldOf(fieldOf(node, 'props'), 'testID');
+  if (typeof testID === 'string' && testID) out.push(testID);
+  const children = fieldOf(node, 'children');
+  if (children !== undefined) collectTestIds(children, out);
   return out;
 }
 

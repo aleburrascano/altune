@@ -12,19 +12,23 @@ function reportUnrecognizedFailure(err: unknown): void {
 
 type ThrownAuthFailure = { kind: 'error'; reason: 'network' | 'unknown' };
 
-export function useAsyncAuthAction<
-  S extends { kind: 'idle' } | { kind: 'pending' } | ThrownAuthFailure | { kind: string },
-  A extends unknown[],
->(
-  attempt: (...args: A) => Promise<Exclude<S, { kind: 'idle' } | { kind: 'pending' }>>,
-): { state: S; run: (...args: A) => Promise<void> } {
-  const [state, setState] = useState<S>({ kind: 'idle' } as S);
+type AuthActionState<O> = { kind: 'idle' } | { kind: 'pending' } | ThrownAuthFailure | O;
+
+type AsyncAuthAction<O, A extends unknown[]> = {
+  state: AuthActionState<O>;
+  run: (...args: A) => Promise<void>;
+};
+
+export function useAsyncAuthAction<O extends { kind: string }, A extends unknown[]>(
+  attempt: (...args: A) => Promise<O>,
+): AsyncAuthAction<O, A> {
+  const [state, setState] = useState<AuthActionState<O>>({ kind: 'idle' });
   const inFlight = useRef(false);
 
   async function run(...args: A): Promise<void> {
     if (inFlight.current) return;
     inFlight.current = true;
-    setState({ kind: 'pending' } as S);
+    setState({ kind: 'pending' });
     let started: Promise<unknown> = Promise.resolve();
     try {
       const work = attempt(...args);
@@ -36,7 +40,7 @@ export function useAsyncAuthAction<
         reportUnrecognizedFailure(err);
       }
       const failure: ThrownAuthFailure = { kind: 'error', reason };
-      setState(failure as S);
+      setState(failure);
     } finally {
       const release = () => {
         inFlight.current = false;

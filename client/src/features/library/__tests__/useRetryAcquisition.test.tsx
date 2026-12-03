@@ -1,4 +1,5 @@
 import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
+import { parseJson, recordedRequests, unvalidatedTrackId } from '@testing/typedDoubles';
 import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
 import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 import { failureFromWire } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
@@ -486,10 +487,10 @@ describe('useRetryAcquisition', () => {
   };
 
   function payloadsFor(action: string): Record<string, unknown>[] {
-    return (__http.requests as { path: string; body: string }[])
+    return recordedRequests<{ path: string; body: string }>()
       .filter((request) => isEventPath(request.path))
       .map((request) => {
-        const { payload } = JSON.parse(request.body) as { payload: Record<string, unknown> };
+        const { payload } = parseJson<{ payload: Record<string, unknown> }>(request.body);
         delete payload['session_id'];
         return payload;
       })
@@ -775,7 +776,7 @@ describe('useRetryAcquisition', () => {
     it('records a skipped retry_request for an unsafe id without ever sending the request', async () => {
       const { wrapper } = setup(ports);
       const { result } = renderHook(() => useRetryAcquisition('playlist'), { wrapper });
-      const unsafeId = '../etc/passwd' as unknown as TrackId;
+      const unsafeId = unvalidatedTrackId('../etc/passwd');
 
       act(() => result.current.mutate(unsafeId));
 

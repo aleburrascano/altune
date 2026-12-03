@@ -143,7 +143,7 @@ describe('a webFileStore over the browser storage', () => {
     try {
       return await run(getter);
     } finally {
-      delete (globalThis as { localStorage?: Storage }).localStorage;
+      Reflect.deleteProperty(globalThis, 'localStorage');
     }
   }
 
@@ -195,7 +195,7 @@ describe('a webFileStore over the browser storage', () => {
 
       expect(storage.getItem('altune:file:contract/.dir')).toBe('1');
     } finally {
-      delete (globalThis as { localStorage?: Storage }).localStorage;
+      Reflect.deleteProperty(globalThis, 'localStorage');
     }
   });
 });

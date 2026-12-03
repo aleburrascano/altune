@@ -1,12 +1,14 @@
 import * as SecureStore from 'expo-secure-store';
 
-const { __secureStore } = SecureStore as unknown as {
+const {
+  __secureStore,
+}: {
   __secureStore: {
     read(key: string): string | undefined;
     failNext(op: string, e?: Error): void;
     optionsOf(op: 'get' | 'set' | 'delete'): unknown[];
   };
-};
+} = require('expo-secure-store');
 
 describe('secure-store double', () => {
   it('round-trips a token', async () => {

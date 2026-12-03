@@ -31,7 +31,7 @@ function makeTrack(id: string): TrackResponse {
     album_artist: null,
     isrc: null,
     audio_ref: null,
-  } as TrackResponse;
+  };
 }
 
 function makeTracks(count: number): TrackResponse[] {

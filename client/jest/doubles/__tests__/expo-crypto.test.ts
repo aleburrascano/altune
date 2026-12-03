@@ -1,8 +1,8 @@
 import * as Crypto from 'expo-crypto';
 
-const { __crypto } = Crypto as unknown as {
-  __crypto: { nextUuid(id: string): void; reset(): void };
-};
+const {
+  __crypto,
+}: { __crypto: { nextUuid(id: string): void; reset(): void } } = require('expo-crypto');
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 

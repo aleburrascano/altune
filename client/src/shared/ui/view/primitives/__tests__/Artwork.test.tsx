@@ -4,12 +4,10 @@ import { Artwork } from '@shared/ui';
 
 const COVER = 'https://cdn.altune.test/cover.jpg';
 
-function sourceUris(source: unknown): (string | undefined)[] {
+function sourceUris(source: unknown): unknown[] {
   const entries = Array.isArray(source) ? source : [source];
   return entries.map((entry) =>
-    entry != null && typeof entry === 'object' && 'uri' in entry
-      ? (entry as { uri?: string }).uri
-      : undefined,
+    entry != null && typeof entry === 'object' && 'uri' in entry ? entry.uri : undefined,
   );
 }
 

@@ -3,7 +3,9 @@ import TrackPlayer, { Event, State } from 'react-native-track-player';
 
 import { createWidgetSnapshotPublisher } from '@features/player/adapters/native/widgetSnapshot';
 import { altuneWidgetBridge } from '@features/player/adapters/native/altuneWidgetBridge';
-import { asTrackId, type PlaybackTrack } from '@shared/catalog';
+import { asPlaylistId, asTrackId, asUserId, type PlaybackTrack } from '@shared/catalog';
+import { fakeSubscription } from '@testing/fakes/trackPlayerDouble';
+import { fieldOf, mockMember } from '@testing/typedDoubles';
 import { notifyIdentityChange, runSignOutCleanups } from '@shared/session';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
@@ -55,8 +57,8 @@ describe('startWidgetSnapshotPublisher', () => {
     jest
       .mocked(TrackPlayer.getProgress)
       .mockResolvedValue({ position: 12.7, duration: 200, buffered: 0 });
-    jest.mocked(TrackPlayer.addEventListener).mockReturnValue({ remove: jest.fn() } as never);
-    notifyIdentityChange('user-1');
+    jest.mocked(TrackPlayer.addEventListener).mockReturnValue(fakeSubscription());
+    notifyIdentityChange(asUserId('user-1'));
     stop = startWidgetSnapshotPublisher();
     await settle();
     onPlaybackState = player
@@ -73,7 +75,7 @@ describe('startWidgetSnapshotPublisher', () => {
   it('publishes the now-playing snapshot with source read from the store, and reloads the widget', async () => {
     testQueue.getState().loadQueue([track('1', 'https://art/1.jpg')], 0, {
       kind: 'playlist',
-      playlistId: 'p1' as never,
+      playlistId: asPlaylistId('p1'),
       name: 'Road',
     });
     await settle();
@@ -184,9 +186,11 @@ const ART_1 = 'https://art/1.jpg';
 const ART_2 = 'https://art/2.jpg';
 const LAST_INDEX = 2;
 
+type StateEvent = { state: State.Stopped | State.Playing | State.Paused };
+
 describe('startWidgetSnapshotPublisher, from a caller', () => {
   let stopPublisher: () => void;
-  let playbackStateEvent: (event: unknown) => void;
+  let playbackStateEvent: (event: StateEvent) => void;
   let subscriptionRemovals: jest.Mock[];
 
   beforeEach(async () => {
@@ -200,18 +204,17 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
     jest
       .mocked(TrackPlayer.getProgress)
       .mockResolvedValue({ position: 42, duration: 200, buffered: 0 });
-    jest
-      .mocked(TrackPlayer.addEventListener)
-      .mockImplementation(() => ({ remove: jest.fn() }) as never);
-    notifyIdentityChange('user-1');
+    jest.mocked(TrackPlayer.addEventListener).mockImplementation(() => fakeSubscription());
+    notifyIdentityChange(asUserId('user-1'));
     stopPublisher = startWidgetSnapshotPublisher();
     await settle();
-    playbackStateEvent = jest
-      .mocked(TrackPlayer.addEventListener)
-      .mock.calls.find(([event]) => event === Event.PlaybackState)?.[1] as never;
+    playbackStateEvent =
+      jest
+        .mocked(TrackPlayer.addEventListener)
+        .mock.calls.find(([event]) => event === Event.PlaybackState)?.[1] ?? (() => undefined);
     subscriptionRemovals = jest
       .mocked(TrackPlayer.addEventListener)
-      .mock.results.map((result) => (result.value as { remove: jest.Mock }).remove);
+      .mock.results.map((result) => mockMember(result.value, 'remove'));
     jest.clearAllMocks();
     nativeWidget.forgetWrites();
   });
@@ -230,7 +233,7 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
     async (repeat, shuffle) => {
       testQueue.getState().loadQueue([track('1', ART_1)], 0, {
         kind: 'playlist',
-        playlistId: 'p1' as never,
+        playlistId: asPlaylistId('p1'),
         name: 'Road',
       });
       testQueue.getState().setRepeatMode(repeat);
@@ -409,7 +412,7 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
     signOut();
     await settle();
 
-    notifyIdentityChange('user-2');
+    notifyIdentityChange(asUserId('user-2'));
     testQueue.getState().loadQueue([track('2', null)], 0, null);
     await settle();
 
@@ -511,11 +514,9 @@ describe('startWidgetSnapshotPublisher, from a caller', () => {
     testQueue.getState().loadQueue([noLength], 0, null);
     await settle();
 
-    const snapshot = lastSnapshot() as {
-      nowPlaying: { durationSec: unknown; positionSec: unknown };
-    };
-    expect(typeof snapshot.nowPlaying.durationSec).toBe('number');
-    expect(typeof snapshot.nowPlaying.positionSec).toBe('number');
+    const nowPlaying = fieldOf(lastSnapshot(), 'nowPlaying');
+    expect(typeof fieldOf(nowPlaying, 'durationSec')).toBe('number');
+    expect(typeof fieldOf(nowPlaying, 'positionSec')).toBe('number');
   });
 });
 
@@ -531,7 +532,7 @@ describe('startWidgetSnapshotPublisher while signed out', () => {
     jest
       .mocked(TrackPlayer.getProgress)
       .mockResolvedValue({ position: 0, duration: 200, buffered: 0 });
-    jest.mocked(TrackPlayer.addEventListener).mockReturnValue({ remove: jest.fn() } as never);
+    jest.mocked(TrackPlayer.addEventListener).mockReturnValue(fakeSubscription());
     notifyIdentityChange(null);
     stopPublisher = startWidgetSnapshotPublisher();
     await settle();

@@ -1,4 +1,5 @@
 import { getLibraryAlbums, getLibraryArtists } from '@shared/apiClient';
+import { partialOf } from '@testing/typedDoubles';
 import type {
   LibraryQuery,
   LibrarySort,
@@ -82,7 +83,11 @@ describe('Table: libraryQueryString branches, reached through getLibraryAlbums',
 describe('Table: libraryQueryString branches, reached through getLibraryArtists', () => {
   it.each([
     ['neither q nor sort produces no query string at all', {}, ''],
-    ['both q and sort', { q: 'thom', sort: 'recent' as LibrarySort }, '?q=thom&sort=recent'],
+    [
+      'both q and sort',
+      { q: 'thom', sort: partialOf<LibrarySort>('recent') },
+      '?q=thom&sort=recent',
+    ],
   ])('%s', async (_label, query, expectedSuffix) => {
     __http.reply('GET /v1/library/artists', { status: 200, json: artistsPayload() });
 

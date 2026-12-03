@@ -1,4 +1,5 @@
 import { parseAuthLink } from '@features/signIn/core/parseAuthLink';
+import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { useSignIn } from '@features/signIn/view/useSignIn';
 import {
   completeAuthIntent,
@@ -22,9 +23,9 @@ const authPort = createAuthPortMock();
 type SentRequest = { method: string; path: string; body?: string };
 
 function sentHealth(): Record<string, unknown>[] {
-  return (__http.requests as SentRequest[])
+  return recordedRequests<SentRequest>()
     .filter((r) => r.method === 'POST' && isEventPath(r.path))
-    .map((r) => JSON.parse(r.body ?? '{}') as { type?: string; payload: Record<string, unknown> })
+    .map((r) => parseJson<{ type?: string; payload: Record<string, unknown> }>(r.body ?? '{}'))
     .filter((event) => event.type === 'playback_health')
     .map((event) => event.payload);
 }

@@ -3,6 +3,7 @@ import { testDetailQueue } from '@testing/fakes/queue/testQueues';
 import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 import { testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { Linking } from 'react-native';
+import { mockOf } from '@testing/typedDoubles';
 import { MotionPreferenceProvider } from '@shared/ui';
 import { fixedMotion } from '@testing/fixedMotionPreference';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -103,7 +104,7 @@ function renderSectionFor(artist: DiscoveryResult) {
 
 beforeEach(() => {
   navigator = recordingNavigator();
-  (Linking.openURL as jest.Mock).mockReset();
+  mockOf(Linking.openURL).mockReset();
   startQueue.mockClear();
   signInTestUser();
 });
@@ -156,7 +157,7 @@ describe('ArtistUnreleased', () => {
   });
 
   it('lists a row per track, flags the ones without audio, and opens Genius on tap', async () => {
-    const openURL = (Linking.openURL as jest.Mock).mockResolvedValue(true);
+    const openURL = mockOf(Linking.openURL).mockResolvedValue(true);
     __http.reply(UNRELEASED, { status: 200, json: { items: [CANCUN, SILENT] } });
     renderSection();
 
@@ -203,7 +204,7 @@ describe('ArtistUnreleased', () => {
 
   it('survives a rejected openURL', async () => {
     const logs = recordLogs();
-    (Linking.openURL as jest.Mock).mockRejectedValue(new Error('no handler'));
+    mockOf(Linking.openURL).mockRejectedValue(new Error('no handler'));
     __http.reply(UNRELEASED, { status: 200, json: { items: [CANCUN] } });
     renderSection();
 
@@ -486,7 +487,7 @@ describe('ArtistUnreleased', () => {
   });
 
   it('shows Open on <host> for a link-out track with no audio links and opens that URL on tap', async () => {
-    const openURL = (Linking.openURL as jest.Mock).mockResolvedValue(true);
+    const openURL = mockOf(Linking.openURL).mockResolvedValue(true);
     const linkOut = {
       ...CANCUN,
       genius_id: null,

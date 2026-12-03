@@ -1,4 +1,5 @@
 import React from 'react';
+import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { DiscoverySearchResponse } from '@shared/catalog';
@@ -61,9 +62,9 @@ interface RecordedEvent {
 }
 
 function degradedEvents(): RecordedEvent[] {
-  return (__http.requests as RecordedRequest[])
+  return recordedRequests<RecordedRequest>()
     .filter((request) => isEventPath(request.path))
-    .map((request) => JSON.parse(request.body) as RecordedEvent)
+    .map((request) => parseJson<RecordedEvent>(request.body))
     .filter((event) => event.type === 'search_degraded');
 }
 

@@ -32,6 +32,6 @@ export function webFileStoreOver(storage: Storage): FileStore {
     store.availableBytes();
     return store;
   } finally {
-    delete (globalThis as { localStorage?: Storage }).localStorage;
+    Reflect.deleteProperty(globalThis, 'localStorage');
   }
 }

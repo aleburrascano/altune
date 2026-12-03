@@ -1,4 +1,5 @@
 import type { UnreleasedAudioLink, UnreleasedTrack } from '@shared/catalog';
+import { partialOf } from '@testing/typedDoubles';
 import { unreleasedView } from '@features/detail/core/unreleasedView';
 
 function track(key: string, over: Partial<UnreleasedTrack> = {}): UnreleasedTrack {
@@ -29,7 +30,7 @@ const LINK: UnreleasedAudioLink = {
   external_id: 'x',
   url: 'https://pillows.su/f/x',
 };
-const VERSION = { title: 'v' } as UnreleasedTrack['versions'][number];
+const VERSION = partialOf<UnreleasedTrack['versions'][number]>({ title: 'v' });
 const A = track('A', { quality_rank: 1, audio_links: [LINK], versions: [VERSION] });
 const B = track('B', {
   quality_rank: 3,

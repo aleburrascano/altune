@@ -1,6 +1,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-export type Volume = number & { readonly brand: 'Volume' };
+declare const volumeBrand: unique symbol;
+export type Volume = number & { readonly [volumeBrand]: true };
 
 export function toVolume(value: number): Volume {
   const clamped = Number.isNaN(value) ? 0 : Math.min(1, Math.max(0, value));

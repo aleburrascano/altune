@@ -1,4 +1,5 @@
 import { testStores, playerContext } from '@features/player/__tests__/fakes';
+import { fakeOf } from '@testing/typedDoubles';
 import React from 'react';
 import { act, render } from '@testing-library/react-native';
 
@@ -22,7 +23,7 @@ const T0 = 1_700_000_000_000;
 const THIRTY_MIN_MS = 30 * 60_000;
 
 function renderBridge(pause: () => void, now: () => number): void {
-  const value = { pause } as unknown as PlaybackContextValue;
+  const value = fakeOf<PlaybackContextValue>({ pause });
   render(
     <WithPlayer>
       <PlaybackContext.Provider value={value}>
@@ -99,7 +100,7 @@ describe('SleepTimerBridge across a system clock jump', () => {
   const DAY_MS = 24 * 60 * 60_000;
 
   function renderDefaultBridge(pause: () => void): void {
-    const value = { pause } as unknown as PlaybackContextValue;
+    const value = fakeOf<PlaybackContextValue>({ pause });
     render(
       <WithPlayer>
         <PlaybackContext.Provider value={value}>

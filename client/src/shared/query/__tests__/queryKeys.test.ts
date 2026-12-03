@@ -1,4 +1,5 @@
 import fc from 'fast-check';
+import { partialOf } from '@testing/typedDoubles';
 import { QueryClient } from '@tanstack/react-query';
 import { asPlaylistId } from '@shared/catalog';
 import { expectType, type IsAssignable, type Not } from '@testing/typeAssertions';
@@ -348,9 +349,9 @@ function sampleOutputs(namespace: Namespace): (readonly unknown[])[] {
     if (typeof value === 'function') {
       const arity = value.length;
       const args = Array.from({ length: arity }, (_unused, i) => `sample-arg-${i}`);
-      return value(...args) as readonly unknown[];
+      return partialOf<readonly unknown[]>(value(...args));
     }
-    return value as readonly unknown[];
+    return partialOf<readonly unknown[]>(value);
   });
 }
 

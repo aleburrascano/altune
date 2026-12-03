@@ -1,4 +1,5 @@
 import React from 'react';
+import { heldAnswer, parseJson, recordedRequests } from '@testing/typedDoubles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { DiscoverySearchHistoryResponse } from '@shared/catalog';
@@ -60,11 +61,9 @@ function countHistoryInvalidations(client: QueryClient): () => number {
 }
 
 function failureEvents() {
-  return (__http.requests as { path: string; body: string }[])
+  return recordedRequests<{ path: string; body: string }>()
     .filter((request) => isEventPath(request.path))
-    .map(
-      (request) => JSON.parse(request.body) as { type: string; payload?: Record<string, unknown> },
-    )
+    .map((request) => parseJson<{ type: string; payload?: Record<string, unknown> }>(request.body))
     .filter((event) => event.type === 'search_failed');
 }
 
@@ -218,7 +217,7 @@ describe('useClearSearchHistory empties the cache at once and rolls it back on f
   });
 
   it('does not restore or refetch history when the failure settles after sign-out', async () => {
-    const answer = __http.hold(CLEAR_HISTORY, { status: BAD_REQUEST }) as () => void;
+    const answer = heldAnswer(CLEAR_HISTORY, { status: BAD_REQUEST });
     const { queryClient, historyInvalidations, clear } = setup();
 
     act(() => clear());
@@ -238,7 +237,7 @@ describe('useClearSearchHistory empties the cache at once and rolls it back on f
   });
 
   it('does not empty the history when the success settles after sign-out', async () => {
-    const answer = __http.hold(CLEAR_HISTORY, { status: NO_CONTENT }) as () => void;
+    const answer = heldAnswer(CLEAR_HISTORY, { status: NO_CONTENT });
     const { queryClient, clear } = setup();
 
     act(() => clear());
@@ -276,7 +275,7 @@ describe('discover clear-history racing an unrelated history invalidation', () =
     let history = PRE_CLEAR_HISTORY;
     let reads = 0;
     const answers = [...refetchAnswers];
-    const answerClear = __http.hold(CLEAR_HISTORY, { status: NO_CONTENT }) as () => void;
+    const answerClear = heldAnswer(CLEAR_HISTORY, { status: NO_CONTENT });
     function readHistory(): Promise<DiscoverySearchHistoryResponse> {
       reads += 1;
       if (reads > 1 && answers.length > 0) return answers.shift()!;

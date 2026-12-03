@@ -235,16 +235,25 @@ function track(id: string, status: AcquisitionStatus = 'ready'): LibraryTrack {
   };
 }
 
-function saved(overrides: Partial<SavedQueue> = {}): SavedQueue {
+type SavedOverrides = Omit<Partial<SavedQueue>, 'trackIds' | 'naturalOrder'> & {
+  trackIds?: string[];
+  naturalOrder?: string[];
+};
+
+function saved({
+  trackIds = [],
+  naturalOrder = [],
+  ...overrides
+}: SavedOverrides = {}): SavedQueue {
   return {
-    trackIds: [],
     currentIndex: 0,
     positionMs: 0,
     shuffled: false,
     repeatMode: 'off',
     source: null,
-    naturalOrder: [],
     ...overrides,
+    trackIds: trackIds.map(asTrackId),
+    naturalOrder: naturalOrder.map(asTrackId),
   };
 }
 
@@ -270,7 +279,7 @@ describe('showSavedTrackWhileRehydrating', () => {
     expect(showSavedTrackWhileRehydrating(testQueue, saved())).toBeNull();
     const pending = saved({
       currentTrack: {
-        id: 'a',
+        id: asTrackId('a'),
         title: 'A',
         artist: 'X',
         artworkUrl: null,
@@ -289,7 +298,7 @@ describe('showSavedTrackWhileRehydrating', () => {
         positionMs: 4200,
         source: { kind: 'search', query: 'q' },
         currentTrack: {
-          id: 'a',
+          id: asTrackId('a'),
           title: 'A',
           artist: 'X',
           artworkUrl: null,

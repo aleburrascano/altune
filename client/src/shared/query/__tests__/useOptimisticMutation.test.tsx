@@ -1,4 +1,5 @@
 import React from 'react';
+import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
 
@@ -440,9 +441,9 @@ describe('useOptimisticMutation(): failure_shown surface', () => {
     await act(async () => {
       await flushPromises();
     });
-    const failureShown = (__http.requests as SentRequest[])
+    const failureShown = recordedRequests<SentRequest>()
       .filter((request) => isEventPath(request.path))
-      .map((request) => JSON.parse(request.body) as { type: string; payload: object })
+      .map((request) => parseJson<{ type: string; payload: object }>(request.body))
       .filter((event) => event.type === 'failure_shown');
     expect(failureShown).toHaveLength(1);
     expect(failureShown[0]?.payload).toMatchObject({

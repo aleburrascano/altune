@@ -265,7 +265,7 @@ describe('the detail route under the library tab', () => {
     fireEvent.press(row);
 
     expect(push).toHaveBeenCalledTimes(1);
-    const href = push.mock.calls[0][0] as PushedHref;
+    const href: PushedHref = push.mock.calls[0][0];
     expect(href.pathname).toBe('/library/detail');
     expect(readDetailHandoff(href.params.handoff)?.result).toMatchObject({ title: 'Aerodynamic' });
   });
@@ -277,7 +277,7 @@ describe('the detail route under the library tab', () => {
     await tapExplore();
 
     await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
-    const href = push.mock.calls[0][0] as PushedHref;
+    const href: PushedHref = push.mock.calls[0][0];
     expect(href.pathname).toBe('/library/detail');
     expect(readDetailHandoff(href.params.handoff)?.result).toMatchObject({
       kind: 'artist',
@@ -335,7 +335,7 @@ describe('the featuring screen opened from the discover tab', () => {
 
     fireEvent.press(await screen.findByTestId(`library-row-${oddTrack.id}`));
 
-    const href = push.mock.calls[0][0] as { params: { handoff: string } };
+    const href: { params: { handoff: string } } = push.mock.calls[0][0];
     expect(readDetailHandoff(href.params.handoff)?.result).toMatchObject({
       title: 'Around the World / Harder, Better? #1 & "more"',
     });
@@ -366,7 +366,7 @@ describe('the featuring screen opened from the discover tab', () => {
     await tapExplore();
 
     await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
-    const href = push.mock.calls[0][0] as PushedHref;
+    const href: PushedHref = push.mock.calls[0][0];
     expect(href.pathname).toBe('/discover/detail');
     expect(readDetailHandoff(href.params.handoff)?.result).toMatchObject({
       kind: 'artist',

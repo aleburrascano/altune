@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type * as React from 'react';
 import type { Session } from '@supabase/supabase-js';
+import { rawSession } from '@testing/typedDoubles';
 import type * as ReactQuery from '@tanstack/react-query';
 import type * as RenderTesting from '@testing-library/react-native/pure';
 
@@ -33,17 +34,18 @@ describe('pinned downloads across a killed sign-out', () => {
   const INDEX_URI = 'file:///document/offline/pinned.json';
 
   function currentFs(): FsDouble {
-    return (require('expo-file-system') as { __fs: FsDouble }).__fs;
+    const { __fs }: { __fs: FsDouble } = require('expo-file-system');
+    return __fs;
   }
 
   function sessionFor(userId: string): Session {
-    return {
+    return rawSession({
       access_token: `token-${userId}`,
       refresh_token: `refresh-${userId}`,
       expires_in: 3600,
       token_type: 'bearer',
       user: { id: userId },
-    } as unknown as Session;
+    });
   }
 
   function createOfflineOver(): Offline {

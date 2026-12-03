@@ -2,6 +2,7 @@ import { fireEvent, render as baseRender, screen } from '@testing-library/react-
 import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
 import { trackResponseFactory } from '@testing/factories';
 import type { ListRefresh } from '@features/library/core/libraryView';
+import type { TrackResponse } from '@shared/catalog';
 import { TracksList } from '@features/library/view/TracksList';
 import { setPlatformOS } from '@testing/setPlatformOS';
 import { WINDOW_WIDTH, setWindowWidth } from '@features/library/__tests__/setWindowWidth';
@@ -79,10 +80,10 @@ const oneTrack = [
   }),
 ];
 
-function renderTracksList(refresh: ListRefresh, tracks: unknown[]) {
+function renderTracksList(refresh: ListRefresh, tracks: TrackResponse[]) {
   render(
     <TracksList
-      tracks={tracks as never}
+      tracks={tracks}
       emptyLabel="No tracks yet"
       refresh={refresh}
       onPlay={jest.fn()}
@@ -165,13 +166,13 @@ type ProbeListOverrides = {
     nextPageFailed: boolean;
     onRetryNextPage: jest.Mock;
   };
-  selection?: unknown;
+  selection?: ReturnType<typeof probeSelection>;
 };
 
-function renderProbeTracksList(tracks: unknown[], overrides: ProbeListOverrides = {}) {
+function renderProbeTracksList(tracks: TrackResponse[], overrides: ProbeListOverrides = {}) {
   return render(
     <TracksList
-      tracks={tracks as never}
+      tracks={tracks}
       emptyLabel="No tracks yet"
       refresh={idleRefresh()}
       onPlay={overrides.onPlay ?? jest.fn()}
@@ -180,8 +181,8 @@ function renderProbeTracksList(tracks: unknown[], overrides: ProbeListOverrides 
       onRetry={jest.fn()}
       isRetrying={() => false}
       isPlaying={() => false}
-      {...(overrides.paging ? { paging: overrides.paging } : {})}
-      {...(overrides.selection ? { selection: overrides.selection as never } : {})}
+      {...Object.assign({}, overrides.paging && { paging: overrides.paging })}
+      {...Object.assign({}, overrides.selection && { selection: overrides.selection })}
     />,
   );
 }
@@ -318,7 +319,7 @@ describe('TracksList — wide web table, from the outside (#2842)', () => {
 
     view.rerender(
       <TracksList
-        tracks={[probeTrack('a')] as never}
+        tracks={[probeTrack('a')]}
         emptyLabel="No tracks yet"
         refresh={idleRefresh()}
         onPlay={jest.fn()}

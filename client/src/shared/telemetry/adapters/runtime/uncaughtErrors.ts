@@ -5,17 +5,25 @@ type GlobalErrorHandlers = {
   setGlobalHandler: (onUncaught: ErrorHandler) => void;
 };
 
-type RuntimeHost = { ErrorUtils?: GlobalErrorHandlers };
-
 const noGlobalErrorHandlers: GlobalErrorHandlers = {
   getGlobalHandler: () => () => undefined,
   setGlobalHandler: () => undefined,
 };
 
-export function runtimeErrorHandlers(
-  host: RuntimeHost = globalThis as RuntimeHost,
-): GlobalErrorHandlers {
-  return host.ErrorUtils ?? noGlobalErrorHandlers;
+function isGlobalErrorHandlers(value: unknown): value is GlobalErrorHandlers {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'getGlobalHandler' in value &&
+    typeof value.getGlobalHandler === 'function' &&
+    'setGlobalHandler' in value &&
+    typeof value.setGlobalHandler === 'function'
+  );
+}
+
+export function runtimeErrorHandlers(host: object = globalThis): GlobalErrorHandlers {
+  const candidate: unknown = 'ErrorUtils' in host ? host.ErrorUtils : undefined;
+  return isGlobalErrorHandlers(candidate) ? candidate : noGlobalErrorHandlers;
 }
 
 export function chainUncaughtErrorHandler(

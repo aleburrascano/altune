@@ -45,13 +45,19 @@ import {
   createTestSession,
   playerContext,
 } from '@features/player/__tests__/fakes';
-import { libraryTrack, previewTrack } from '@features/player/__tests__/fixtures';
+import {
+  libraryTrack,
+  libraryTrackWithId,
+  previewTrack,
+} from '@features/player/__tests__/fixtures';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import {
   driveAppState,
   type AppStateDriver,
 } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { flushPromises } from '@testing/flushPromises';
+import { trackResponseFactory } from '@testing/factories';
+import { mocksOf } from '@testing/typedDoubles';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
 let currentPort: PlaybackPort;
@@ -86,7 +92,8 @@ async function sentEvents(): Promise<SentEvent[]> {
   await act(async () => {
     await flushPromises();
   });
-  return (__http.requests as { path: string; body: string }[])
+  const requests: { path: string; body: string }[] = __http.requests;
+  return requests
     .filter((request) => isEventPath(request.path))
     .map((request) => JSON.parse(request.body));
 }
@@ -148,7 +155,6 @@ beforeEach(() => {
 
 const { __player } = jest.requireMock('react-native-track-player');
 
-const nativePlayer = TrackPlayer as unknown as Record<string, jest.Mock>;
 const STUBBED_PLAYER_METHODS = [
   'add',
   'getActiveTrack',
@@ -157,6 +163,7 @@ const STUBBED_PLAYER_METHODS = [
   'seekTo',
   'skip',
 ] as const;
+const nativePlayer = mocksOf(TrackPlayer, STUBBED_PLAYER_METHODS);
 const defaultPlayerImpls = new Map(
   STUBBED_PLAYER_METHODS.map((name) => [name, nativePlayer[name]!.getMockImplementation()]),
 );
@@ -174,21 +181,21 @@ beforeEach(async () => {
 
 describe('restoring the saved queue', () => {
   beforeEach(() => {
-    (getQueueState as jest.Mock).mockReset();
-    (saveQueueState as jest.Mock).mockReset().mockImplementation(async () => undefined);
-    (fetchAudioUrls as jest.Mock).mockReset().mockImplementation(async () => []);
+    getQueueState.mockReset();
+    saveQueueState.mockReset().mockImplementation(async () => undefined);
+    fetchAudioUrls.mockReset().mockImplementation(async () => []);
   });
 
-  const mockedGetQueueState = getQueueState as jest.Mock;
-  const mockedGetTracks = getTracks as jest.Mock;
-  const mockedGetAllTracks = getAllTracks as jest.Mock;
+  const mockedGetQueueState = getQueueState;
+  const mockedGetTracks = getTracks;
+  const mockedGetAllTracks = getAllTracks;
 
   function trackResponse(
     id: string,
     acquisitionStatus: AcquisitionStatus = 'ready',
   ): TrackResponse {
     return {
-      id,
+      id: asTrackId(id),
       title: `Title ${id}`,
       artist: 'Artist',
       album: null,
@@ -203,7 +210,7 @@ describe('restoring the saved queue', () => {
       album_artist: null,
       isrc: null,
       audio_ref: null,
-    } as TrackResponse;
+    };
   }
 
   function validWire(): Record<string, unknown> {
@@ -480,14 +487,14 @@ describe('restoring the saved queue', () => {
 
 describe('a restore whose native load fails', () => {
   beforeEach(() => {
-    (getQueueState as jest.Mock).mockReset();
-    (saveQueueState as jest.Mock).mockReset().mockImplementation(async () => undefined);
-    (fetchAudioUrls as jest.Mock).mockReset().mockImplementation(async () => []);
+    getQueueState.mockReset();
+    saveQueueState.mockReset().mockImplementation(async () => undefined);
+    fetchAudioUrls.mockReset().mockImplementation(async () => []);
   });
 
   function trackResponse(id: string): TrackResponse {
     return {
-      id,
+      id: asTrackId(id),
       title: `Title ${id}`,
       artist: 'Artist',
       album: null,
@@ -502,7 +509,7 @@ describe('a restore whose native load fails', () => {
       album_artist: null,
       isrc: null,
       audio_ref: null,
-    } as TrackResponse;
+    };
   }
 
   const wire = {
@@ -516,7 +523,7 @@ describe('a restore whose native load fails', () => {
   };
 
   async function restore(): Promise<void> {
-    (getQueueState as jest.Mock).mockResolvedValue(wire);
+    getQueueState.mockResolvedValue(wire);
     renderHook(() => useQueueResume());
     await act(async () => {
       for (let i = 0; i < 40; i++) await Promise.resolve();
@@ -526,7 +533,7 @@ describe('a restore whose native load fails', () => {
   beforeEach(() => {
     useQueueStore.getState().clearQueue();
     testStores().error.getState().clear();
-    (getAllTracks as jest.Mock)
+    getAllTracks
       .mockReset()
       .mockResolvedValue({ items: ['x', 'y'].map(trackResponse), truncated: false });
     recordLogs();
@@ -538,11 +545,11 @@ describe('a restore whose native load fails', () => {
 
   describe('useQueueResume restore, saved current track unavailable', () => {
     it('resumes at 0 when the saved current track is gone from the library', async () => {
-      (getAllTracks as jest.Mock).mockResolvedValue({
+      getAllTracks.mockResolvedValue({
         items: ['x', 'z'].map((id) => trackResponse(id)),
         truncated: false,
       });
-      (getQueueState as jest.Mock).mockResolvedValue({
+      getQueueState.mockResolvedValue({
         ...wire,
         track_ids: ['x', 'y', 'z'],
         natural_order: ['x', 'y', 'z'],
@@ -586,8 +593,8 @@ describe('a restore whose native load fails', () => {
     });
 
     it('reports nothing when the queue is replaced during the native load that then rejects', async () => {
-      (TrackPlayer.add as jest.Mock).mockImplementationOnce(async () => {
-        useQueueStore.getState().loadQueue([{ ...trackResponse('z'), id: 'z' } as never], 0, null);
+      nativePlayer.add!.mockImplementationOnce(async () => {
+        useQueueStore.getState().loadQueue([libraryTrackWithId('z')], 0, null);
         throw new Error('native add rejected late');
       });
 
@@ -601,15 +608,15 @@ describe('a restore whose native load fails', () => {
 
 describe('saving the queue state', () => {
   beforeEach(() => {
-    (getQueueState as jest.Mock).mockReset();
-    (saveQueueState as jest.Mock).mockReset();
-    (fetchAudioUrls as jest.Mock).mockReset().mockImplementation(async () => []);
+    getQueueState.mockReset();
+    saveQueueState.mockReset();
+    fetchAudioUrls.mockReset().mockImplementation(async () => []);
   });
 
   type NativeItem = { id: string };
-  const player = TrackPlayer as unknown as Record<string, jest.Mock>;
-  const mockedSave = saveQueueState as jest.MockedFunction<typeof saveQueueState>;
-  const mockedFetchUrls = fetchAudioUrls as jest.MockedFunction<typeof fetchAudioUrls>;
+  const player = nativePlayer;
+  const mockedSave = saveQueueState;
+  const mockedFetchUrls = fetchAudioUrls;
 
   let nativeQueue: NativeItem[];
   let nativeIndex: number;
@@ -675,7 +682,7 @@ describe('saving the queue state', () => {
   beforeEach(async () => {
     modelNativePlayer();
     app = driveAppState();
-    (getQueueState as jest.Mock).mockResolvedValue({
+    getQueueState.mockResolvedValue({
       track_ids: [],
       current_index: 0,
       position_ms: 0,
@@ -1001,8 +1008,8 @@ describe('saving the queue state', () => {
     async function restore(body: QueueStateResponse): Promise<void> {
       useQueueStore.getState().clearQueue();
       modelNativePlayer();
-      (getQueueState as jest.Mock).mockResolvedValue(body);
-      (getAllTracks as jest.Mock).mockResolvedValue({
+      getQueueState.mockResolvedValue(body);
+      getAllTracks.mockResolvedValue({
         items: ['x', 'y', 'z'].map(trackResponse),
         truncated: false,
       });
@@ -1117,13 +1124,13 @@ describe('saving the queue state', () => {
 
 describe('a save issued while another drains', () => {
   beforeEach(() => {
-    (getQueueState as jest.Mock).mockReset().mockImplementation(async () => null);
-    (saveQueueState as jest.Mock).mockReset();
-    (fetchAudioUrls as jest.Mock).mockReset().mockImplementation(async () => []);
+    getQueueState.mockReset().mockImplementation(async () => null);
+    saveQueueState.mockReset();
+    fetchAudioUrls.mockReset().mockImplementation(async () => []);
   });
 
-  const player = TrackPlayer as unknown as Record<string, jest.Mock>;
-  const mockedSave = saveQueueState as jest.MockedFunction<typeof saveQueueState>;
+  const player = nativePlayer;
+  const mockedSave = saveQueueState;
 
   describe('useQueueResume save — a save issued as the drain finishes is not dropped', () => {
     it.each(Array.from({ length: 30 }, (_, offset) => offset))(
@@ -1176,10 +1183,11 @@ describe('restoring a saved queue when the library read hit its cap', () => {
 
   beforeEach(() => {
     useQueueStore.getState().clearQueue();
-    (getQueueState as jest.Mock).mockReset().mockResolvedValue(saved);
-    (getAllTracks as jest.Mock)
-      .mockReset()
-      .mockResolvedValue({ items: [{ id: 'x' }] as TrackResponse[], truncated: true });
+    getQueueState.mockReset().mockResolvedValue(saved);
+    getAllTracks.mockReset().mockResolvedValue({
+      items: [trackResponseFactory.build({ id: asTrackId('x') })],
+      truncated: true,
+    });
     capLogs = recordLogs();
   });
 
@@ -1210,7 +1218,12 @@ describe('queue save and restore failures move playback_health counters', () => 
   };
 
   function readyTrack(id: string): TrackResponse {
-    return { id, title: id, artist: 'A', acquisition_status: 'ready' } as TrackResponse;
+    return trackResponseFactory.build({
+      id: asTrackId(id),
+      title: id,
+      artist: 'A',
+      acquisition_status: 'ready',
+    });
   }
 
   async function settle(): Promise<void> {
@@ -1231,9 +1244,9 @@ describe('queue save and restore failures move playback_health counters', () => 
 
   beforeEach(() => {
     useQueueStore.getState().clearQueue();
-    (getQueueState as jest.Mock).mockReset().mockResolvedValue(wire);
-    (saveQueueState as jest.Mock).mockReset().mockResolvedValue(undefined);
-    (getAllTracks as jest.Mock)
+    getQueueState.mockReset().mockResolvedValue(wire);
+    saveQueueState.mockReset().mockResolvedValue(undefined);
+    getAllTracks
       .mockReset()
       .mockResolvedValue({ items: ['x', 'y'].map(readyTrack), truncated: false });
     recordLogs();
@@ -1248,8 +1261,8 @@ describe('queue save and restore failures move playback_health counters', () => 
     const queue = [libraryTrack(), libraryTrack()];
     useQueueStore.getState().loadQueue(queue, 0, null);
     nativePlayer.getActiveTrack!.mockResolvedValue({ id: trackKey(queue[0]!) });
-    (getQueueState as jest.Mock).mockResolvedValue({ ...wire, track_ids: [], natural_order: [] });
-    (saveQueueState as jest.Mock).mockRejectedValue(new Error('boom'));
+    getQueueState.mockResolvedValue({ ...wire, track_ids: [], natural_order: [] });
+    saveQueueState.mockRejectedValue(new Error('boom'));
 
     renderHook(() => useQueueResume());
     await settle();
@@ -1263,7 +1276,7 @@ describe('queue save and restore failures move playback_health counters', () => 
   });
 
   it('counts a failed state fetch as a fetch-stage restore failure', async () => {
-    (getQueueState as jest.Mock).mockRejectedValue(new Error('down'));
+    getQueueState.mockRejectedValue(new Error('down'));
     renderHook(() => useQueueResume());
     await settle();
 
@@ -1273,7 +1286,7 @@ describe('queue save and restore failures move playback_health counters', () => 
   });
 
   it('counts a failed library read as a tracks-stage restore failure', async () => {
-    (getAllTracks as jest.Mock).mockRejectedValue(new Error('down'));
+    getAllTracks.mockRejectedValue(new Error('down'));
     renderHook(() => useQueueResume());
     await settle();
 
@@ -1293,7 +1306,7 @@ describe('queue save and restore failures move playback_health counters', () => 
   });
 
   it('counts a malformed saved state as rejected, not as a restore failure', async () => {
-    (getQueueState as jest.Mock).mockResolvedValue({ ...wire, track_ids: 'x,y' });
+    getQueueState.mockResolvedValue({ ...wire, track_ids: 'x,y' });
     renderHook(() => useQueueResume());
     await settle();
 
@@ -1326,11 +1339,11 @@ describe('a queue save the server rejects as a client fault', () => {
   async function reportedMessages(): Promise<string[]> {
     return (await sentEvents())
       .filter((event) => event.type === 'client_error')
-      .map((event) => event.payload.message as string);
+      .map((event) => String(event.payload.message));
   }
 
   async function saveRejectedWith(error: Error): Promise<void> {
-    (saveQueueState as jest.Mock).mockRejectedValue(error);
+    saveQueueState.mockRejectedValue(error);
     renderHook(() => useQueueResume());
     await settle();
     await backgroundApp();
@@ -1339,7 +1352,7 @@ describe('a queue save the server rejects as a client fault', () => {
   beforeEach(() => {
     app = driveAppState();
     recordLogs();
-    (getQueueState as jest.Mock).mockReset().mockResolvedValue({
+    getQueueState.mockReset().mockResolvedValue({
       track_ids: [],
       current_index: 0,
       position_ms: 0,
@@ -1348,7 +1361,7 @@ describe('a queue save the server rejects as a client fault', () => {
       source: null,
       natural_order: [],
     });
-    (saveQueueState as jest.Mock).mockReset();
+    saveQueueState.mockReset();
     const queue = [libraryTrack(), libraryTrack()];
     useQueueStore.getState().loadQueue(queue, 0, null);
     nativePlayer.getActiveTrack!.mockResolvedValue({ id: trackKey(queue[0]!) });
@@ -1377,7 +1390,7 @@ describe('a queue save the server rejects as a client fault', () => {
 
   it('reports again once the queue changes', async () => {
     await saveRejectedWith(new ApiError(BAD_REQUEST, 'bad', 'playback.natural_order_mismatch'));
-    (saveQueueState as jest.Mock).mockRejectedValue(
+    saveQueueState.mockRejectedValue(
       new ApiError(BAD_REQUEST, 'bad', 'playback.malformed_track_id'),
     );
     useQueueStore.getState().loadQueue([libraryTrack(), libraryTrack(), libraryTrack()], 0, null);
@@ -1428,7 +1441,7 @@ describe('resuming through a memory playback port', () => {
 
   function libraryRow(id: string): TrackResponse {
     return {
-      id,
+      id: asTrackId(id),
       title: `Title ${id}`,
       artist: 'Artist',
       album: null,
@@ -1443,13 +1456,13 @@ describe('resuming through a memory playback port', () => {
       album_artist: null,
       isrc: null,
       audio_ref: null,
-    } as TrackResponse;
+    };
   }
 
   function queueState(ids: string[]): QueueToSave {
     return {
-      trackIds: ids,
-      naturalOrder: ids,
+      trackIds: ids.map(asTrackId),
+      naturalOrder: ids.map(asTrackId),
       currentIndex: 0,
       positionMs: 1000,
       shuffled: false,

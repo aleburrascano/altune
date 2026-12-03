@@ -1,5 +1,5 @@
 import { act, render } from '@testing-library/react-native';
-import * as FileSystem from 'expo-file-system';
+import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
 
 import type { PinnedEntry } from '@features/offline/core/pinnedEntry';
 import { OfflineReconcileBridge } from '@features/offline/view/OfflineReconcileBridge';
@@ -19,18 +19,7 @@ function ConnectedBridge() {
 
 const { __http } = require('@testing/doubles/fetch.js');
 
-type FsFailureKind = 'write' | 'read' | 'delete' | 'download' | 'createDirectory';
-
-const { __fs } = FileSystem as unknown as {
-  __fs: {
-    reset(): void;
-    seedDirectory(uri: string): void;
-    seedFile(uri: string, contents: string): void;
-    readFile(uri: string): string | undefined;
-    allFiles(): Record<string, string>;
-    failNext(kind: FsFailureKind, error?: Error): void;
-  };
-};
+const __fs = fileSystemDouble;
 
 const AUDIO_DIR = 'file:///document/offline-audio';
 

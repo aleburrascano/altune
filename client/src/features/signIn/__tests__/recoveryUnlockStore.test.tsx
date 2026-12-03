@@ -1,9 +1,11 @@
 import { act, renderHook } from '@testing-library/react-native';
+import { rawUser } from '@testing/typedDoubles';
 import React from 'react';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { useSession, useSignOut } from '@shared/auth';
+import { asUserId, type UserId } from '@shared/catalog';
 import { useRecoveryUnlocked } from '@features/signIn/view/useRecoveryUnlocked';
 import { createSupabaseAuthMock, recovery } from '@features/signIn/__tests__/authTestUtils';
 
@@ -13,10 +15,10 @@ const { getSession, onAuthStateChange, signOut } = createSupabaseAuthMock(
   'signOut',
 );
 
-const VERIFIED_USER = 'user-a';
-const OTHER_USER = 'user-b';
+const VERIFIED_USER = asUserId('user-a');
+const OTHER_USER = asUserId('user-b');
 
-type WatchedUser = { userId: string };
+type WatchedUser = { userId: UserId };
 
 beforeEach(() => {
   recovery.clear();
@@ -315,7 +317,7 @@ describe('recoveryUnlock demotes a mounted subscriber the moment the window elap
 });
 
 describe('closing the window on sign-out', () => {
-  const RECOVERING_USER = 'user-a';
+  const RECOVERING_USER = asUserId('user-a');
 
   type Listener = (event: AuthChangeEvent, session: Session | null) => void;
 
@@ -343,7 +345,7 @@ describe('closing the window on sign-out', () => {
       refresh_token: `refresh-${userId}`,
       expires_in: 3600,
       token_type: 'bearer',
-      user: { id: userId } as unknown as Session['user'],
+      user: rawUser({ id: userId }),
     };
   }
 

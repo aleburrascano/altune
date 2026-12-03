@@ -1,6 +1,7 @@
 import { testDiscoveryPlayer } from '@testing/fakes/player/testPlayers';
 import { TestDiscovery } from '@features/discovery/__tests__/fakes';
 import React from 'react';
+import { isRecord } from '@shared/apiClient';
 import { Dimensions, Platform } from 'react-native';
 import { act, fireEvent, render as renderBare, screen } from '@testing-library/react-native';
 
@@ -142,7 +143,7 @@ describe('clear history failure', () => {
           isFetchingNextPage: false,
         }}
         history={{
-          items: [{ query: 'old', query_norm: 'old' } as never],
+          items: [{ query: 'old', query_norm: 'old', executed_at: '2026-01-01T00:00:00Z' }],
           onTap: jest.fn(),
           onClear: jest.fn(),
           clearFailed: clearHistoryFailed,
@@ -296,7 +297,7 @@ function renderNoTrackFirstBody() {
 }
 
 function flatStyle(style: unknown): Record<string, unknown>[] {
-  return ([] as unknown[]).concat(style).flat(Infinity) as Record<string, unknown>[];
+  return new Array<unknown>().concat(style).flat(Infinity).filter(isRecord);
 }
 
 function lastMatchingBorderColor(style: unknown): unknown {
@@ -967,7 +968,7 @@ describe('recent search label', () => {
           isFetchingNextPage: false,
         }}
         history={{
-          items: [{ query, query_norm: query } as never],
+          items: [{ query, query_norm: query, executed_at: '2026-01-01T00:00:00Z' }],
           onTap: jest.fn(),
           onClear: jest.fn(),
         }}

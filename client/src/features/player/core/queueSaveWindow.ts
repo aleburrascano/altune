@@ -1,4 +1,4 @@
-import type { PlaybackTrack } from '@shared/catalog';
+import type { PlaybackTrack, TrackId } from '@shared/catalog';
 import { orderedQueueTracks, type PlayerQueueStore } from '@features/player/core/queueTypes';
 
 import { libraryTrackId } from '@features/player/core/playerStatus';
@@ -6,8 +6,8 @@ import type { QueueToSave } from '@features/player/core/savedQueue';
 
 const MAX_SAVED_QUEUE_IDS = 10_000;
 
-function libraryIds(tracks: readonly PlaybackTrack[]): string[] {
-  const ids: string[] = [];
+function libraryIds(tracks: readonly PlaybackTrack[]): TrackId[] {
+  const ids: TrackId[] = [];
   for (const t of tracks) {
     const id = libraryTrackId(t);
     if (id) ids.push(id);
@@ -29,8 +29,8 @@ function windowStart(currentIndex: number, length: number): number {
   return Math.max(Math.min(centered, length - MAX_SAVED_QUEUE_IDS), 0);
 }
 
-function naturalWithin(natural: readonly string[], window: readonly string[]): string[] {
-  const left = new Map<string, number>();
+function naturalWithin(natural: readonly TrackId[], window: readonly TrackId[]): TrackId[] {
+  const left = new Map<TrackId, number>();
   for (const id of window) left.set(id, (left.get(id) ?? 0) + 1);
   return natural.filter((id) => {
     const count = left.get(id) ?? 0;
@@ -39,7 +39,7 @@ function naturalWithin(natural: readonly string[], window: readonly string[]): s
   });
 }
 
-function windowOf(ordered: readonly string[], currentIndex: number) {
+function windowOf(ordered: readonly TrackId[], currentIndex: number) {
   const start = windowStart(currentIndex, ordered.length);
   return { ids: ordered.slice(start, start + MAX_SAVED_QUEUE_IDS), start };
 }

@@ -3,8 +3,10 @@ import {
   asTrackId,
   type PlaybackTrack,
   trackKey,
+  parseTrackKey,
   toPlaybackTrack,
 } from '@shared/catalog';
+import { partialOf } from '@testing/typedDoubles';
 
 function track(source: PlaybackTrack['source']): PlaybackTrack {
   return { source, title: 'Title', artist: 'Artist', artworkUrl: null };
@@ -32,7 +34,7 @@ describe('trackKey', () => {
 });
 
 function trackResponse(overrides: Partial<TrackResponse> = {}): TrackResponse {
-  return {
+  return partialOf<TrackResponse>({
     id: asTrackId('track-1'),
     title: 'Title',
     artist: 'Artist',
@@ -50,8 +52,25 @@ function trackResponse(overrides: Partial<TrackResponse> = {}): TrackResponse {
     audio_ref: 'ref-1',
     featured_artists: [{ name: 'Featured', mbid: null, deezer_id: null }],
     ...overrides,
-  } as TrackResponse;
+  });
 }
+
+describe('parseTrackKey', () => {
+  it('keeps a key built by trackKey for a library and a preview track', () => {
+    const library = trackKey(track({ kind: 'library', trackId: asTrackId('t1') }));
+    const preview = trackKey(track({ kind: 'preview', previewUrl: 'https://p/1.mp3' }));
+
+    expect(parseTrackKey(library)).toBe('library:t1');
+    expect(parseTrackKey(preview)).toBe('preview:https://p/1.mp3');
+  });
+
+  it.each(['', 't1', 'library:', 'preview:', 'other:t1', ' library:t1', true, null, undefined, {}])(
+    'reads nothing from %p',
+    (value) => {
+      expect(parseTrackKey(value)).toBeNull();
+    },
+  );
+});
 
 describe('toPlaybackTrack', () => {
   it('maps a fully populated library Track into a playback Track', () => {

@@ -1,7 +1,8 @@
 import { testQueue as useQueueStore } from '@testing/fakes/queue/testQueue';
 import { posix } from 'path';
 import { act, waitFor } from '@testing-library/react-native';
-import TrackPlayer from 'react-native-track-player';
+import { addedTracks, trackPlayerDouble, trackPlayerMocks } from '@testing/fakes/trackPlayerDouble';
+import { unvalidatedTrackId } from '@testing/typedDoubles';
 
 import {
   asTrackId,
@@ -84,7 +85,7 @@ function forgetAllSwaps(): void {
   session.swaps.clear();
 }
 
-const nativePlayer = TrackPlayer as unknown as Record<string, jest.Mock>;
+const nativePlayer = trackPlayerMocks;
 const STUBBED_PLAYER_METHODS = ['add', 'getQueue', 'load', 'remove'] as const;
 const defaultPlayerImpls = new Map(
   STUBBED_PLAYER_METHODS.map((name) => [name, nativePlayer[name]!.getMockImplementation()]),
@@ -99,7 +100,7 @@ beforeEach(() => {
 });
 
 describe('bounded downloads', () => {
-  const player = TrackPlayer as unknown as { getQueue: jest.Mock; add: jest.Mock };
+  const player = trackPlayerMocks;
 
   const CACHE_DIR_URI = 'file:///cache/audio-prefetch';
 
@@ -279,16 +280,13 @@ describe('bounded downloads', () => {
 });
 
 describe('eviction', () => {
-  const player = TrackPlayer as unknown as { getQueue: jest.Mock; add: jest.Mock };
-  type NativeAdd = [{ id: string; url: string }, number?];
+  const player = trackPlayerMocks;
 
   const CACHE_DIR_URI = 'file:///cache/audio-prefetch';
 
   function nativeUrlOf(track: PlaybackTrack): string | undefined {
-    const writes = (player.add.mock.calls as NativeAdd[]).filter(
-      ([native]) => native.id === trackKey(track),
-    );
-    return writes.at(-1)?.[0].url;
+    const writes = addedTracks().filter((native) => native.id === trackKey(track));
+    return writes.at(-1)?.url;
   }
 
   function cachedNames(): string[] {
@@ -474,10 +472,8 @@ describe('moving a finished download into the cache', () => {
 });
 
 describe('failure trace', () => {
-  const player = TrackPlayer as unknown as { getQueue: jest.Mock; add: jest.Mock; load: jest.Mock };
-  const { __player } = jest.requireMock('react-native-track-player') as {
-    __player: { failNext: (method: string, error: Error) => void };
-  };
+  const player = trackPlayerMocks;
+  const __player = trackPlayerDouble;
 
   let logged: RecordedLogs;
 
@@ -667,7 +663,7 @@ describe('cache path containment', () => {
   const { __http } = require('@testing/doubles/fetch.js');
 
   function libraryTrackWithId(trackId: string): PlaybackTrack {
-    return libraryTrack({ source: { kind: 'library', trackId: trackId as TrackId } });
+    return libraryTrack({ source: { kind: 'library', trackId: unvalidatedTrackId(trackId) } });
   }
 
   function normalizedPath(uri: string): string {
@@ -736,11 +732,7 @@ describe('cache path containment', () => {
 });
 
 describe('a download left unfinished by a killed app', () => {
-  const player = TrackPlayer as unknown as {
-    getQueue: jest.Mock;
-    remove: jest.Mock;
-    add: jest.Mock;
-  };
+  const player = trackPlayerMocks;
 
   const CACHE_DIR_URI = 'file:///cache/audio-prefetch';
   const FINAL_URI = `${CACHE_DIR_URI}/t1.v1.mp3`;
@@ -838,7 +830,7 @@ describe('a download left unfinished by a killed app', () => {
 });
 
 describe('prefetch health tally', () => {
-  const player = TrackPlayer as unknown as { getQueue: jest.Mock; add: jest.Mock };
+  const player = trackPlayerMocks;
   const { __http } = require('@testing/doubles/fetch.js');
   const HEALTH_ROUTE = EVENT_ROUTES;
   const HTTP_ACCEPTED = 202;
@@ -846,7 +838,7 @@ describe('prefetch health tally', () => {
   async function tally(): Promise<Record<string, number>> {
     flushPlaybackHealth();
     await waitFor(() => expect(__http.countFor(HEALTH_ROUTE)).toBe(1));
-    const { payload } = JSON.parse(__http.last().body) as { payload: Record<string, number> };
+    const { payload }: { payload: Record<string, number> } = JSON.parse(__http.last().body);
     return payload;
   }
 
@@ -914,7 +906,7 @@ describe('prefetch health tally', () => {
 
 describe('playback port wiring', () => {
   describe('against the memory port', () => {
-    const player = TrackPlayer as unknown as { getQueue: jest.Mock; add: jest.Mock };
+    const player = trackPlayerMocks;
 
     function queueOf(ids: readonly string[]): void {
       const tracks = ids.map((id) =>

@@ -1,10 +1,11 @@
 import { QueryClient, type InfiniteData } from '@tanstack/react-query';
 import { asPlaylistId, asTrackId } from '@shared/catalog';
+import { partialOf } from '@testing/typedDoubles';
 import type { ListTracksResponse, TrackResponse, PlaylistDetailResponse } from '@shared/catalog';
 import { libraryKeys } from '@shared/query';
 
 export function makeTrack(overrides: Partial<TrackResponse> = {}): TrackResponse {
-  return {
+  return partialOf<TrackResponse>({
     id: asTrackId('t1'),
     title: 'Track One',
     artist: 'Artist One',
@@ -21,7 +22,7 @@ export function makeTrack(overrides: Partial<TrackResponse> = {}): TrackResponse
     isrc: null,
     audio_ref: null,
     ...overrides,
-  } as TrackResponse;
+  });
 }
 
 export function makePage(

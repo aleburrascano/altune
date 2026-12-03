@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 
 import doctorConfig from '@/../doctor.config';
+import { parseJson, partialOf } from '@testing/typedDoubles';
 
 type Override = { files: string[]; rules: string[] };
 
@@ -10,14 +11,12 @@ const mobileRoot = join(__dirname, '..');
 const PLATFORM_SUFFIXES = ['web', 'android', 'ios', 'native'];
 
 function overridesFor(rule: string): Override[] {
-  const overrides = (doctorConfig as { ignore: { overrides: Override[] } }).ignore.overrides;
+  const overrides = partialOf<{ ignore: { overrides: Override[] } }>(doctorConfig).ignore.overrides;
   return overrides.filter((override) => override.rules.includes(rule));
 }
 
 function entryList(): string[] {
-  const knip = JSON.parse(readFileSync(join(mobileRoot, 'knip.json'), 'utf8')) as {
-    entry: string[];
-  };
+  const knip = parseJson<{ entry: string[] }>(readFileSync(join(mobileRoot, 'knip.json'), 'utf8'));
   return knip.entry;
 }
 

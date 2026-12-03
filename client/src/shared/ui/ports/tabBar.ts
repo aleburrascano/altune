@@ -1,5 +1,5 @@
 type TabRoute = { key: string; name: string };
-type TabDescriptor = { options: { title?: string | undefined } };
+type TabDescriptor = { options: { title?: string | undefined; href?: unknown } };
 type TabPressEvent = { type: 'tabPress'; target: string; canPreventDefault: true };
 type TabPressResult = { defaultPrevented: boolean };
 

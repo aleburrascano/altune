@@ -1,4 +1,5 @@
 import { renderHook, waitFor } from '@testing-library/react-native';
+import { partialOf } from '@testing/typedDoubles';
 import type { DiscoveryResult } from '@shared/catalog';
 
 import { useResolveMissingSources } from '@features/detail/view/useResolveMissingSources';
@@ -20,10 +21,10 @@ function track(overrides: Partial<DiscoveryResult> = {}): DiscoveryResult {
   };
 }
 
-const source = {
+const source = partialOf<DiscoveryResult['sources'][number]>({
   provider: 'youtube',
   external_id: 'abc',
-} as unknown as DiscoveryResult['sources'][number];
+});
 
 type Search = { q: string; kinds: readonly string[] | undefined };
 type Searches = Search[];

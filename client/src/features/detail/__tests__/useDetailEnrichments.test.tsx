@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { recordedRequests } from '@testing/typedDoubles';
 
 import { renderHook, waitFor } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
@@ -27,7 +28,7 @@ type AbortableRequest = { path: string; signal: AbortSignal };
 
 function requestFor(spec: string): AbortableRequest {
   const path = spec.slice(spec.indexOf(' ') + 1);
-  const requests = __http.requests as AbortableRequest[];
+  const requests = recordedRequests<AbortableRequest>();
   return requests.find((request) => request.path === path)!;
 }
 

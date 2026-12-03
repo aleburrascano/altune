@@ -24,13 +24,12 @@ const PUBLISHED: Record<ServerEventType, true> = {
   playlist_reordered: true,
 };
 
-export const SERVER_EVENT_TYPES = Object.keys(PUBLISHED) as readonly ServerEventType[];
-
-const KNOWN = new Set<string>(SERVER_EVENT_TYPES);
-
 export function isServerEventType(value: string): value is ServerEventType {
-  return KNOWN.has(value);
+  return Object.hasOwn(PUBLISHED, value);
 }
+
+export const SERVER_EVENT_TYPES: readonly ServerEventType[] =
+  Object.keys(PUBLISHED).filter(isServerEventType);
 
 export interface DownloadEventMeta {
   title?: string | null;
@@ -55,11 +54,3 @@ export interface EventEffects {
 export type ServerEventHandler = (cache: EventCache, event: ServerEvent) => void;
 
 export type ServerEventHandlers<K extends ServerEventType> = Record<K, ServerEventHandler>;
-
-export function asString(value: unknown): string | null {
-  return typeof value === 'string' ? value : null;
-}
-
-export function asStringArray(value: unknown): string[] | null {
-  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : null;
-}

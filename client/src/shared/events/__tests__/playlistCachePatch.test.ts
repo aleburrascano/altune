@@ -13,11 +13,19 @@ import { playlistKeys } from '@shared/query';
 import {
   patchPlaylistName,
   removeTrackFromPlaylistCache,
-  reorderPlaylistCache,
+  reorderPlaylistCache as reorderTrackIds,
 } from '@shared/events';
 
+function reorderPlaylistCache(
+  client: QueryClient,
+  playlistId: ReturnType<typeof asPlaylistId>,
+  sequence: readonly string[],
+): void {
+  reorderTrackIds(client, playlistId, sequence.map(asTrackId));
+}
+
 function makeTrack(overrides: Partial<TrackResponse> = {}): TrackResponse {
-  return {
+  const base: TrackResponse = {
     id: asTrackId('t1'),
     title: 'Track One',
     artist: 'Artist One',
@@ -33,8 +41,8 @@ function makeTrack(overrides: Partial<TrackResponse> = {}): TrackResponse {
     album_artist: null,
     isrc: null,
     audio_ref: null,
-    ...overrides,
-  } as TrackResponse;
+  };
+  return Object.assign({}, base, overrides);
 }
 
 function makePlaylistSummary(overrides: Partial<PlaylistResponse> = {}): PlaylistResponse {
@@ -504,7 +512,7 @@ describe('scale', () => {
       album_artist: null,
       isrc: null,
       audio_ref: null,
-    } as TrackResponse;
+    };
   }
 
   function makeTracks(count: number): TrackResponse[] {

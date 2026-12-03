@@ -1,3 +1,4 @@
+import { instanceOrFail } from '@testing/typedDoubles';
 import {
   createNativeQueueLock,
   NativeQueueTimeoutError,
@@ -40,6 +41,8 @@ function onNativeQueueTimeout(listener: () => void): () => void {
 
 const flush = flushPromises;
 const SECOND_OP_DURATION_MS = 1_000;
+
+const TIMED_OUT_PATTERN = /timed out/;
 
 describe('withNativeQueue — serialising native queue operations', () => {
   it('holds the second operation until the first one settles', async () => {
@@ -126,7 +129,7 @@ describe('withNativeQueue — serialising native queue operations', () => {
 
       const err = await hungOutcome;
       expect(err).toBeInstanceOf(NativeQueueTimeoutError);
-      expect((err as Error).message).toMatch(/timed out/);
+      expect(instanceOrFail(err, Error).message).toMatch(TIMED_OUT_PATTERN);
       await expect(next).resolves.toBe('ran');
       expect(order).toEqual(['next']);
     });

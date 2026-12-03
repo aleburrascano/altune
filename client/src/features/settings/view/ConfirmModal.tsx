@@ -1,5 +1,5 @@
-import type { LucideIcon } from 'lucide-react-native';
-import type { ReactElement } from 'react';
+import type { LucideProps } from 'lucide-react-native';
+import type { ComponentType, ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, IconBadge, Text, radius, spacing, useTheme, ModalFrame } from '@shared/ui';
@@ -8,7 +8,7 @@ type ConfirmModalProps = {
   title: string;
   body: string;
   confirmLabel: string;
-  icon: LucideIcon;
+  icon: ComponentType<LucideProps>;
   onConfirm: () => void;
   onClose: () => void;
   testID: string;

@@ -8,6 +8,7 @@ import { useTheme } from '@shared/ui/view/theme/useTheme';
 import { pressedStyle } from '@shared/ui/view/primitives/pressedStyle';
 import { Text } from '@shared/ui/view/primitives/Text';
 import type { TextTone } from '@shared/ui/view/primitives/Text';
+import type { TrackId } from '@shared/catalog';
 import { recordUserAction } from '@shared/telemetry';
 import { tapAction } from '@shared/ui/core/telemetry/tapAction';
 
@@ -20,9 +21,9 @@ type ChipBase = {
 
 export type ChipProps =
   | (ChipBase & { onPress?: undefined; action?: undefined; trackId?: undefined })
-  | (ChipBase & { onPress: () => void; action: string; trackId?: string });
+  | (ChipBase & { onPress: () => void; action: string; trackId?: TrackId });
 
-type PressableChipProps = ChipBase & { onPress: () => void; action: string; trackId?: string };
+type PressableChipProps = ChipBase & { onPress: () => void; action: string; trackId?: TrackId };
 
 const bodyStyle = {
   flexDirection: 'row',

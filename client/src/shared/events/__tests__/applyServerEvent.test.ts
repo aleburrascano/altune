@@ -1,4 +1,5 @@
 import { trackIdentityKey, asPlaylistId, asTrackId } from '@shared/catalog';
+import { parseJson, partialOf, recordedRequests } from '@testing/typedDoubles';
 import {
   testAcquisition,
   testAcquisitionEffects,
@@ -47,7 +48,7 @@ function serverEvent(type: string, data: JsonObject = {}): ServerEvent {
 }
 
 function trackFixture(overrides: Partial<TrackResponse> = {}): TrackResponse {
-  return {
+  return partialOf<TrackResponse>({
     id: asTrackId('t1'),
     title: 'Original Title',
     artist: 'Original Artist',
@@ -64,7 +65,7 @@ function trackFixture(overrides: Partial<TrackResponse> = {}): TrackResponse {
     isrc: null,
     audio_ref: null,
     ...overrides,
-  } as TrackResponse;
+  });
 }
 
 function seedTrackPages(
@@ -82,7 +83,7 @@ function seedTrackPages(
 }
 
 function readTrackPages(queryClient: QueryClient, key: readonly unknown[]): ListTracksResponse {
-  return (queryClient.getQueryData(key) as TrackPages).pages[0]!;
+  return partialOf<TrackPages>(queryClient.getQueryData(key)).pages[0]!;
 }
 
 function playlistDetailFixture(
@@ -1381,7 +1382,7 @@ describe('acquisition event bursts at scale', () => {
   type RowReads = { count: number };
 
   function trackFixture(id: string, overrides: Partial<TrackResponse> = {}): TrackResponse {
-    return {
+    return partialOf<TrackResponse>({
       id: asTrackId(id),
       title: `Title ${id}`,
       artist: 'Artist',
@@ -1398,7 +1399,7 @@ describe('acquisition event bursts at scale', () => {
       isrc: null,
       audio_ref: null,
       ...overrides,
-    } as TrackResponse;
+    });
   }
 
   function countedTrack(id: string, reads: RowReads): TrackResponse {
@@ -1669,9 +1670,9 @@ describe('status_changed telemetry', () => {
   async function sourcesSent(): Promise<unknown[]> {
     await flushOutbox();
     await flushPromises();
-    return (__http.requests as { path: string; body: string }[])
+    return recordedRequests<{ path: string; body: string }>()
       .filter((request) => isEventPath(request.path))
-      .map((request) => (JSON.parse(request.body) as SentEvent).payload)
+      .map((request) => parseJson<SentEvent>(request.body).payload)
       .filter((payload) => payload.action === 'status_changed')
       .map((payload) => payload.source);
   }
@@ -1688,7 +1689,7 @@ describe('status_changed telemetry', () => {
     ['track_replace_failed', { track_id: 't1' }],
     ['track_acquisition_failed', { track_id: 't1', reason: 'no_candidates' }],
   ])('names the event stream as the source of the %s status change', async (type, data) => {
-    applyServerEvent(makeClient(), serverEvent(type, data as JsonObject), effects);
+    applyServerEvent(makeClient(), serverEvent(type, data), effects);
 
     expect(await sourcesSent()).toEqual(['sse']);
   });

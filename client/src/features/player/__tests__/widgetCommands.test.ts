@@ -1,5 +1,6 @@
 import { nativeWidget } from '@testing/fakes/widget/nativeWidget';
 import { RepeatMode, State } from 'react-native-track-player';
+import { fieldOf } from '@testing/typedDoubles';
 
 import {
   startWidgetCommands as startWidgetCommandsOn,
@@ -7,7 +8,7 @@ import {
 } from '@features/player/adapters/native/widgetCommands';
 import type { NativeSession } from '@features/player/adapters/native/nativeSession';
 import { createMemoryPlaybackPort, createTestSession } from '@features/player/__tests__/fakes';
-import { asTrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
+import { asTrackId, asUserId, trackKey, type PlaybackTrack } from '@shared/catalog';
 import { orderedQueueTracks, type QueueStoreAccess } from '@features/player/core/queueTypes';
 import { notifyIdentityChange } from '@shared/session';
 import { authClientOver } from '@testing/fakeAuthClient';
@@ -16,6 +17,14 @@ import { flushPromises } from '@testing/flushPromises';
 import { testQueue } from '@testing/fakes/queue/testQueue';
 
 const player = require('react-native-track-player').__player;
+
+function addedTracks(): unknown[] {
+  const added: unknown[] = [];
+  for (const [tracks] of player.calls('add')) {
+    if (Array.isArray(tracks)) added.push(...tracks);
+  }
+  return added;
+}
 
 function libraryTrack(id: string): PlaybackTrack {
   return {
@@ -46,7 +55,7 @@ describe('startWidgetCommands', () => {
     player.reset();
     testQueue.getState().clearQueue();
     testQueue.getState().setRepeatMode('off');
-    notifyIdentityChange('user-1');
+    notifyIdentityChange(asUserId('user-1'));
     session = createTestSession();
     startWidgetCommands(testQueue, { playPrevious });
   });
@@ -220,7 +229,7 @@ describe('startWidgetCommands probe', () => {
     player.reset();
     testQueue.getState().clearQueue();
     testQueue.getState().setRepeatMode('off');
-    notifyIdentityChange('user-1');
+    notifyIdentityChange(asUserId('user-1'));
     session = createTestSession();
   });
 
@@ -306,10 +315,8 @@ describe('startWidgetCommands probe', () => {
     await settleMany();
 
     expect(player.calls('removeUpcomingTracks')).toHaveLength(1);
-    const added = (player.calls('add') as unknown[][]).flatMap(
-      ([tracks]) => tracks as { title?: string }[],
-    );
-    expect(added.map((track) => track.title)).toEqual(
+    const added = addedTracks();
+    expect(added.map((track) => fieldOf(track, 'title'))).toEqual(
       orderedQueueTracks(testQueue.getState())
         .slice(1)
         .map((track) => track.title),
@@ -330,10 +337,12 @@ describe('startWidgetCommands probe', () => {
 
     expect(testQueue.getState().currentIndex).toBe(0);
     expect(player.calls('remove')).toEqual([[[0, 1]]]);
-    const added = (player.calls('add') as unknown[][]).flatMap(
-      ([added]) => added as { title?: string }[],
-    );
-    expect(added.map((track) => track.title).sort()).toEqual(['Track a', 'Track b', 'Track d']);
+    const added = addedTracks();
+    expect(added.map((track) => fieldOf(track, 'title')).sort()).toEqual([
+      'Track a',
+      'Track b',
+      'Track d',
+    ]);
   });
 
   it('keeps handling later commands after the previous action rejects, without an unhandled rejection', async () => {

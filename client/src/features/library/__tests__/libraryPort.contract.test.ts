@@ -1,4 +1,5 @@
-import { asTrackId } from '@shared/catalog';
+import { asPlaylistId, asTrackId } from '@shared/catalog';
+import { installFetch } from '@testing/typedDoubles';
 import type { ListTracksResponse, TrackResponse } from '@shared/catalog';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { track } from '@features/library/__tests__/trackMutationFixtures';
@@ -38,7 +39,7 @@ function wirePage(tracks: readonly TrackResponse[], query: URLSearchParams): Lis
 
 function serveLibraryOverHttp(seeded: readonly TrackResponse[]): LibraryPort {
   let tracks = [...seeded];
-  global.fetch = ((url: string, init?: RequestInit) => {
+  installFetch((url: string, init?: RequestInit) => {
     const [path = '', query = ''] = String(url)
       .replace(/^[a-z]+:\/\/[^/]+/, '')
       .split('?');
@@ -54,7 +55,7 @@ function serveLibraryOverHttp(seeded: readonly TrackResponse[]): LibraryPort {
       __http.replyOnce(`DELETE ${path}`, { status: NO_CONTENT_STATUS });
     }
     return fakeFetch(url, init);
-  }) as typeof fetch;
+  });
   return httpLibraryPort;
 }
 
@@ -139,7 +140,7 @@ describe('httpLibraryPort', () => {
 
     await port.deleteTrack(asTrackId('t1'));
 
-    const sent = __http.last() as RecordedRequest;
+    const sent: RecordedRequest = __http.last();
     expect({ method: sent.method, path: sent.path }).toEqual({
       method: 'DELETE',
       path: '/v1/tracks/t1',
@@ -248,7 +249,7 @@ describe.each<[string, (tracks: TrackResponse[]) => LibraryPort]>([
       json: { error: { code: 'not_found', message: 'not found' } },
     });
 
-    await expect(port.getPlaylist('missing' as never)).rejects.toBeInstanceOf(Error);
+    await expect(port.getPlaylist(asPlaylistId('missing'))).rejects.toBeInstanceOf(Error);
   });
 
   it('rejects deleting a track that is not in the library', async () => {

@@ -2,7 +2,6 @@ import { testQueue } from '@testing/fakes/queue/testQueue';
 import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { ReactTestInstance } from 'react-test-renderer';
 import { asTrackId } from '@shared/catalog';
 import { PlaybackContext } from '@features/player/view/usePlayback';
 import type { PlaybackContextValue } from '@features/player/ports/ports';
@@ -103,7 +102,7 @@ describe('PlayerBar — the action offered for a failed track', () => {
       errorKind: 'network',
     });
 
-    fireEvent.press(screen.getByLabelText('Retry') as ReactTestInstance);
+    fireEvent.press(screen.getByLabelText('Retry'));
 
     expect(screen.queryByLabelText('Skip track')).toBeNull();
     expect(controls.retry).toHaveBeenCalledTimes(1);
@@ -117,7 +116,7 @@ describe('PlayerBar — the action offered for a failed track', () => {
       errorKind: 'not_found',
     });
 
-    fireEvent.press(screen.getByLabelText('Skip track') as ReactTestInstance);
+    fireEvent.press(screen.getByLabelText('Skip track'));
 
     expect(screen.queryByLabelText('Retry')).toBeNull();
     expect(controls.skipNext).toHaveBeenCalledTimes(1);

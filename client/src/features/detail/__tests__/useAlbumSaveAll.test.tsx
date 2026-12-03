@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
+import { fakeOf } from '@testing/typedDoubles';
 import type { DiscoveryResult } from '@shared/catalog';
 import { runSignOutCleanups } from '@shared/session';
 
@@ -28,6 +29,16 @@ function track(i: number): DiscoveryResult {
   };
 }
 
+function fakeSave(
+  mutateAsync: (request: never) => Promise<void>,
+): Parameters<typeof useAlbumSaveAll>[0]['save'] {
+  return fakeOf<Parameters<typeof useAlbumSaveAll>[0]['save']>({
+    mutate: jest.fn(),
+    mutateAsync,
+    isPending: false,
+  });
+}
+
 function saveDouble() {
   let active = 0;
   let maxConcurrent = 0;
@@ -43,7 +54,7 @@ function saveDouble() {
     });
   });
   return {
-    save: { mutate: jest.fn(), mutateAsync, isPending: false } as never,
+    save: fakeSave(mutateAsync),
     mutateAsync,
     pending,
     get maxConcurrent() {
@@ -133,7 +144,7 @@ describe('useAlbumSaveAll batch outcome', () => {
     const mutateAsync = jest.fn((req: { title: string }) =>
       failing.has(req.title) ? Promise.reject(new Error('boom')) : Promise.resolve(),
     );
-    const save = { mutate: jest.fn(), mutateAsync, isPending: false } as never;
+    const save = fakeSave(mutateAsync);
     const candidates = [track(0), track(1), track(2)];
     const { result } = renderHook(() =>
       useAlbumSaveAll({ album, candidates, libraryComplete: true, save }),
@@ -194,7 +205,7 @@ function recordingSave() {
   async function mutateAsync(request: SaveRequest): Promise<void> {
     titles.push(request.title);
   }
-  return { save: { mutate: jest.fn(), mutateAsync, isPending: false } as never, titles };
+  return { save: fakeSave(mutateAsync), titles };
 }
 
 describe('useAlbumSaveAll after the library catches up', () => {

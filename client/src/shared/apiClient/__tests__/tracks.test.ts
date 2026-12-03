@@ -10,6 +10,7 @@ import {
   parseTrackResponse,
   parseTrackResponseLenient,
 } from '@shared/apiClient';
+import { instanceOrFail, partialOf, unvalidatedTrackId } from '@testing/typedDoubles';
 import {
   type CreateTrackRequest,
   type FeaturedArtist,
@@ -34,7 +35,7 @@ beforeEach(() => {
 });
 
 function trackResponse(overrides: Partial<TrackResponse> = {}): TrackResponse {
-  return {
+  return partialOf<TrackResponse>({
     id: asTrackId('t1'),
     title: 'Kid A',
     artist: 'Radiohead',
@@ -51,7 +52,7 @@ function trackResponse(overrides: Partial<TrackResponse> = {}): TrackResponse {
     isrc: null,
     audio_ref: null,
     ...overrides,
-  } as TrackResponse;
+  });
 }
 
 function baseCreateBody(): CreateTrackRequest {
@@ -269,7 +270,7 @@ describe('track id path safety', () => {
       async (id) => {
         __http.replyAll({ status: 204 });
 
-        await expect(call(id as TrackId)).rejects.toBeInstanceOf(ContractError);
+        await expect(call(unvalidatedTrackId(id))).rejects.toBeInstanceOf(ContractError);
 
         expect(__http.requests).toHaveLength(0);
       },
@@ -435,7 +436,7 @@ describe('backfillFeaturedArtists timeout', () => {
       const error = await outcome;
 
       expect(error).toBeInstanceOf(NetworkError);
-      expect((error as NetworkError).failure).toBe('timeout');
+      expect(instanceOrFail(error, NetworkError).failure).toBe('timeout');
       expect(__http.last().signal.aborted).toBe(true);
     } finally {
       jest.useRealTimers();

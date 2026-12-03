@@ -5,15 +5,20 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
 import { asTrackId, type PlaybackErrorKind } from '@shared/catalog';
 import { PlaybackContext } from '@features/player/view/usePlayback';
-import type { PlaybackContextValue } from '@features/player/ports/ports';
 
 import { MiniPlayer } from '@features/player/view/MiniPlayer';
 import { libraryTrack } from '@features/player/__tests__/fixtures';
+import { makeIdlePlayback } from '@testing/factories';
 import { setPlatformOS } from '@testing/setPlatformOS';
 import { WINDOW_WIDTH, setWindowWidth } from '@testing/setWindowWidth';
 import { createRecordingPlayerNavigation } from '@testing/fakes/player/recordingPlayerNavigation';
 
 const navigation = createRecordingPlayerNavigation();
+
+function rendered(instance: ReactTestInstance | null): ReactTestInstance {
+  if (instance === null) throw new Error('the control is not rendered');
+  return instance;
+}
 
 const FAILED_TRACK = libraryTrack();
 const NEXT_TRACK = libraryTrack({ source: { kind: 'library', trackId: asTrackId('trk-2') } });
@@ -23,7 +28,7 @@ function renderPlayerInError(
   errorKind: PlaybackErrorKind,
 ): { retry: jest.Mock; skipNext: jest.Mock } {
   const commands = { retry: jest.fn(), skipNext: jest.fn() };
-  const value = {
+  const value = makeIdlePlayback({
     ...commands,
     status: 'error',
     track: FAILED_TRACK,
@@ -31,7 +36,7 @@ function renderPlayerInError(
     durationMs: 0,
     errorMessage: 'Could not load this track',
     errorKind,
-  } as unknown as PlaybackContextValue;
+  });
 
   render(
     <TestQueueProvider>
@@ -64,7 +69,7 @@ describe.each(PLAYERS)('$name — the action offered for a failed track', ({ Pla
   it('offers a retry for a network failure, which may succeed on a second try', () => {
     const { retry } = renderPlayerInError(Player, 'network');
 
-    fireEvent.press(cta('Retry') as ReactTestInstance);
+    fireEvent.press(rendered(cta('Retry')));
 
     expect(cta('Skip track')).toBeNull();
     expect(retry).toHaveBeenCalledTimes(1);
@@ -73,7 +78,7 @@ describe.each(PLAYERS)('$name — the action offered for a failed track', ({ Pla
   it('offers a skip instead of a retry for a track that is permanently gone', () => {
     const { skipNext } = renderPlayerInError(Player, 'not_found');
 
-    fireEvent.press(cta('Skip track') as ReactTestInstance);
+    fireEvent.press(rendered(cta('Skip track')));
 
     expect(cta('Retry')).toBeNull();
     expect(skipNext).toHaveBeenCalledTimes(1);
@@ -105,7 +110,7 @@ describe('MiniPlayer — hidden behind the persistent bar in wide web layout', (
 
   it('renders nothing on a wide web window even with a track playing', () => {
     setPlatformOS('web');
-    const value = { status: 'playing', track: FAILED_TRACK } as unknown as PlaybackContextValue;
+    const value = makeIdlePlayback({ status: 'playing', track: FAILED_TRACK });
 
     render(
       <TestQueueProvider>
@@ -122,7 +127,7 @@ describe('MiniPlayer — hidden behind the persistent bar in wide web layout', (
   it('still renders on a narrow web window', () => {
     setPlatformOS('web');
     setWindowWidth(WINDOW_WIDTH.phone);
-    const value = { status: 'playing', track: FAILED_TRACK } as unknown as PlaybackContextValue;
+    const value = makeIdlePlayback({ status: 'playing', track: FAILED_TRACK });
 
     render(
       <TestQueueProvider>
@@ -138,7 +143,7 @@ describe('MiniPlayer — hidden behind the persistent bar in wide web layout', (
 
   it('still renders on a wide native window', () => {
     setPlatformOS(NATIVE_OS);
-    const value = { status: 'playing', track: FAILED_TRACK } as unknown as PlaybackContextValue;
+    const value = makeIdlePlayback({ status: 'playing', track: FAILED_TRACK });
 
     render(
       <TestQueueProvider>
@@ -170,7 +175,7 @@ describe('MiniPlayer — at the wide breakpoint on web', () => {
   });
 
   function renderPlaying() {
-    const value = { status: 'playing', track: FAILED_TRACK } as unknown as PlaybackContextValue;
+    const value = makeIdlePlayback({ status: 'playing', track: FAILED_TRACK });
     render(
       <TestQueueProvider>
         <PlaybackContext.Provider value={value}>

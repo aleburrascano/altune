@@ -3,7 +3,8 @@ import React from 'react';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import TrackPlayer, { Event } from 'react-native-track-player';
+import { Event } from 'react-native-track-player';
+import { trackPlayerMocks } from '@testing/fakes/trackPlayerDouble';
 import { asTrackId } from '@shared/catalog';
 import { installAuthClient, useSession } from '@shared/auth';
 import { usePlayback } from '@features/player/view/usePlayback';
@@ -26,10 +27,11 @@ import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger
 import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
 import { scriptedAuth, type ScriptedAuth } from '@testing/scriptedAuth';
 import { flushPromises } from '@testing/flushPromises';
+import { rawUser } from '@testing/typedDoubles';
 const { __player } = jest.requireMock('react-native-track-player');
 
-const USER_A = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' } as Session['user'];
-const USER_B = { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' } as Session['user'];
+const USER_A = rawUser({ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' });
+const USER_B = rawUser({ id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' });
 
 const A_TRACK = libraryTrack({ title: 'Private Track Of A' });
 
@@ -41,7 +43,7 @@ function sessionFor(user: Session['user']): Session {
     expires_in: 3600,
     token_type: 'bearer',
     user,
-  } as Session;
+  };
 }
 
 let auth: ScriptedAuth;
@@ -239,7 +241,7 @@ describe('a native reset that fails during sign-out (#1728)', () => {
 
   it('reports a reset that never lands, classified, rather than discarding the rejection', async () => {
     const stuck = nativeError('player_not_initialized', 'not initialized');
-    const nativeReset = TrackPlayer.reset as jest.Mock;
+    const nativeReset = trackPlayerMocks.reset;
     nativeReset.mockRejectedValueOnce(stuck).mockRejectedValueOnce(stuck);
 
     const session = await signOutOfA();

@@ -18,6 +18,7 @@ import {
   SessionEndedError,
   isSameSession,
 } from '@shared/session';
+import type { TrackId } from '@shared/catalog';
 import { reportClientError, recordUserAction, type UserActionPayload } from '@shared/telemetry';
 import { showFailureAlert } from '@shared/ui';
 
@@ -28,37 +29,35 @@ export type AppMutationOptions<TData, TError extends Error, TVars, TCtx> = UseMu
   TCtx
 > & {
   action: string;
-  trackIdOf?: (vars: TVars) => string | undefined;
+  trackIdOf?: (vars: TVars) => TrackId | undefined;
 };
 
 function isExpectedFailure(error: unknown): boolean {
   return isCancelledError(error) || error instanceof SessionEndedError;
 }
 
-type UserActionFieldsBeforeJson = {
-  [K in keyof UserActionPayload]?: UserActionPayload[K] | undefined;
-};
-
-function failureFields(failure: Error): UserActionFieldsBeforeJson {
-  return {
-    status: httpStatusOf(failure),
-    correlation_id: correlationIdOf(failure),
-    error: failure.message,
-  };
+function failureFields(failure: Error): Partial<UserActionPayload> {
+  const status = httpStatusOf(failure);
+  const correlationId = correlationIdOf(failure);
+  return Object.assign(
+    { error: failure.message },
+    status === undefined ? undefined : { status },
+    correlationId === undefined ? undefined : { correlation_id: correlationId },
+  );
 }
 
-function recordOutcome(action: string, trackId: string | undefined, failure?: Error): void {
+function recordOutcome(action: string, trackId: TrackId | undefined, failure?: Error): void {
   if (failure instanceof SessionEndedError) return;
-  const fields: UserActionFieldsBeforeJson = {
-    action,
-    outcome: failure ? 'failed' : 'succeeded',
-    track_id: trackId,
-    ...(failure ? failureFields(failure) : {}),
-  };
-  recordUserAction(fields as UserActionPayload);
+  recordUserAction(
+    Object.assign(
+      { action, outcome: failure ? 'failed' : 'succeeded' },
+      trackId === undefined ? undefined : { track_id: trackId },
+      failure ? failureFields(failure) : undefined,
+    ),
+  );
 }
 
-type TrackIdOf<TVars> = ((vars: TVars) => string | undefined) | undefined;
+type TrackIdOf<TVars> = ((vars: TVars) => TrackId | undefined) | undefined;
 
 function recordingOnSuccess<TData, TError extends Error, TVars, TCtx>(
   action: string,

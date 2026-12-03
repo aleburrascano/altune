@@ -1,6 +1,5 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { Session } from '@supabase/supabase-js';
 import { makeWrapper } from '@testing/makeWrapper';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { signInTestUser } from '@testing/signInTestUser';
@@ -13,6 +12,7 @@ import { testOffline } from '@testing/fakes/offline/testOffline';
 import { useRemoveDownloads } from '@features/settings/view/useDownloads';
 import { downloadStats } from '@features/settings/core/downloadStatsModel';
 import { DangerZoneCard } from '@features/settings/view/DangerZoneCard';
+import { partialOf, rawSession } from '@testing/typedDoubles';
 import type { ClearHistoryState } from '@features/settings/core/dangerZoneActions';
 import { scriptedAuth, type SignOutOutcome } from '@testing/scriptedAuth';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
@@ -27,9 +27,11 @@ beforeEach(async () => {
 });
 
 function usageOf(count: number, bytes: number) {
-  const ready = Object.fromEntries(
-    Array.from({ length: count }, (_, i) => [`t${i}`, { trackId: `t${i}`, status: 'ready' }]),
-  ) as Parameters<typeof downloadStats>[0];
+  const ready = partialOf<Parameters<typeof downloadStats>[0]>(
+    Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [`t${i}`, { trackId: `t${i}`, status: 'ready' }]),
+    ),
+  );
   return downloadStats(ready, bytes).usage;
 }
 
@@ -254,7 +256,7 @@ describe('DangerZoneCard sign-out failure', () => {
   beforeEach(async () => {
     signOutCalls = 0;
     outcome = () => ({ error: null });
-    scriptedAuth(installAuthClient, { access_token: 'tok' } as Session, () => {
+    scriptedAuth(installAuthClient, rawSession({ access_token: 'tok' }), () => {
       signOutCalls += 1;
       return outcome();
     });

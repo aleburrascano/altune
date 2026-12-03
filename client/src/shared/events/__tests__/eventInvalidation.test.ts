@@ -12,7 +12,7 @@ import {
 import { recordingCache } from '@shared/events/__tests__/recordingCache';
 
 function serverEvent(type: string, data: ServerEvent['data'] = {}): ServerEvent {
-  return { id: 'e1', type, data } as ServerEvent;
+  return { id: 'e1', type, data };
 }
 
 function invalidatedBy(event: ServerEvent): unknown[] {
@@ -36,9 +36,7 @@ describe('EVENT_INVALIDATES', () => {
     ['tracks_removed_from_playlist', {}],
     ['resync', {}],
   ])('applying %s invalidates exactly the keys the table names', (type, data) => {
-    expect(invalidatedBy(serverEvent(type, data))).toEqual(
-      EVENT_INVALIDATES[type as keyof typeof EVENT_INVALIDATES],
-    );
+    expect(invalidatedBy(serverEvent(type, data))).toEqual(Reflect.get(EVENT_INVALIDATES, type));
   });
 
   it.each([
@@ -47,7 +45,7 @@ describe('EVENT_INVALIDATES', () => {
     'playlist_renamed',
     'playlist_reordered',
   ])('applying %s patches and invalidates nothing', (type) => {
-    expect(EVENT_INVALIDATES[type as keyof typeof EVENT_INVALIDATES]).toEqual([]);
+    expect(Reflect.get(EVENT_INVALIDATES, type)).toEqual([]);
     expect(invalidatedBy(serverEvent(type, {}))).toEqual([]);
   });
 

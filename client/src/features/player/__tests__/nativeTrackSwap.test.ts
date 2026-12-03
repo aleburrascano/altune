@@ -1,6 +1,6 @@
 import { testQueue } from '@testing/fakes/queue/testQueue';
 import { waitFor } from '@testing-library/react-native';
-import TrackPlayer from 'react-native-track-player';
+import { addedTracks, trackPlayerMocks } from '@testing/fakes/trackPlayerDouble';
 
 import type { ResolvedAudioUrl } from '@shared/apiClient';
 import { asTrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
@@ -37,6 +37,8 @@ const NATIVE_QUEUE_OP_TIMEOUT_MS = 15_000;
 
 let session: NativeSession;
 let stopReconciling: (() => void) | null = null;
+
+type NativeEntry = { id: string; url: string };
 
 function startSessionOver(port: PlaybackPort): PlaybackPort {
   stopReconciling?.();
@@ -90,7 +92,7 @@ function resetPlaybackForSignOut(queue: typeof testQueue): Promise<void> {
   return resetPlaybackForSignOutIn(session, queue);
 }
 
-const nativePlayer = TrackPlayer as unknown as Record<string, jest.Mock>;
+const nativePlayer = trackPlayerMocks;
 const STUBBED_PLAYER_METHODS = [
   'add',
   'getActiveTrackIndex',
@@ -157,12 +159,7 @@ describe('a native load failure surfaces a PlaybackError', () => {
 });
 
 describe('swapping an upcoming slot to a cached file', () => {
-  const player = TrackPlayer as unknown as {
-    getQueue: jest.Mock;
-    getActiveTrackIndex: jest.Mock;
-    remove: jest.Mock;
-    add: jest.Mock;
-  };
+  const player = trackPlayerMocks;
 
   interface NativeEntry {
     id: string;
@@ -331,7 +328,7 @@ describe('swapping an upcoming slot to a cached file', () => {
 });
 
 describe('presign failure trace', () => {
-  const player = TrackPlayer as unknown as { getQueue: jest.Mock; add: jest.Mock; load: jest.Mock };
+  const player = trackPlayerMocks;
 
   let logged: RecordedLogs;
 
@@ -383,7 +380,7 @@ describe('sign-out racing a streaming repair', () => {
     let release: (v: ResolvedAudioUrl[]) => void = () => undefined;
     const gate = new Promise<ResolvedAudioUrl[]>((resolve) => (release = resolve));
     installMemoryPort({}, { fetchAudioUrls: () => gate });
-    return (url: string) => release([{ trackId: 'trk-of-a', url, version: 'v1' }]);
+    return (url: string) => release([{ trackId: asTrackId('trk-of-a'), url, version: 'v1' }]);
   }
 
   describe('streaming repair in flight at sign-out (#2704)', () => {
@@ -427,7 +424,7 @@ describe('swap-path presign health tally', () => {
 
 describe('native slot ops that outlived the lock deadline', () => {
   const { __player } = jest.requireMock('react-native-track-player');
-  const player = TrackPlayer as unknown as Record<string, jest.Mock>;
+  const player = trackPlayerMocks;
   const RECONCILE_METHODS = ['getActiveTrack', 'removeUpcomingTracks'] as const;
   const defaultReconcileImpls = new Map(
     RECONCILE_METHODS.map((name) => [name, player[name]!.getMockImplementation()]),
@@ -482,8 +479,8 @@ describe('native slot ops that outlived the lock deadline', () => {
       player.removeUpcomingTracks!.mockImplementation(async () => {
         native.splice(1);
       });
-      player.add!.mockImplementation(async (added: { id: string } | { id: string }[]) => {
-        native.push(...([] as { id: string; url: string }[]).concat(added as never));
+      player.add!.mockImplementation(async (added: NativeEntry | NativeEntry[]) => {
+        native.push(...[added].flat());
       });
       const { release, stalled } = holdOpenPastDeadline();
       player.remove!.mockImplementation(async (index: number) => {
@@ -502,9 +499,7 @@ describe('native slot ops that outlived the lock deadline', () => {
       await swapOutcome;
 
       expect(native.map((n) => n.id)).toEqual([active, upcoming].map(trackKey));
-      const addedUrls = player.add!.mock.calls.flatMap(([added]) =>
-        ([] as { url: string }[]).concat(added).map((entry) => entry.url),
-      );
+      const addedUrls = addedTracks().map((entry) => entry.url);
       expect(addedUrls).not.toContain('file:///cache/trk-2.mp3');
     });
   });
