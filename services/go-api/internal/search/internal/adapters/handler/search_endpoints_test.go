@@ -368,7 +368,9 @@ func TestHandleSuggest(t *testing.T) {
 			t.Errorf("suggestion = %+v", got)
 		}
 	})
+}
 
+func TestHandleSuggest_Limit(t *testing.T) {
 	t.Run("an over-range limit is a 400 and never reaches the store", func(t *testing.T) {
 		vocab := &fakeVocabStore{}
 		router := buildSuggestRouter(t, vocab)

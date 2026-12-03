@@ -101,9 +101,7 @@ func (s *GetArtistContentService) admitIdentityJobs(ctx context.Context, identit
 		call, ok := AdmitProviderCall(ctx, s.breaker, name)
 		id := providerContentID(identity, name)
 		if !ok {
-			if id != "" {
-				partial = true
-			}
+			partial = partial || id != ""
 			continue
 		}
 		if id == "" {

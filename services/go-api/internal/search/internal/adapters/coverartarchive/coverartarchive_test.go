@@ -41,7 +41,9 @@ func TestCoverArtArchiveResolver_Resolve(t *testing.T) {
 			t.Errorf("Resolve = (%q, %v), want (\"\", nil)", url, err)
 		}
 	})
+}
 
+func TestCoverArtArchiveResolver_Resolve_FoundArtwork(t *testing.T) {
 	t.Run("redirect returns the CDN Location", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method != http.MethodHead {
@@ -80,7 +82,9 @@ func TestCoverArtArchiveResolver_Resolve(t *testing.T) {
 			t.Errorf("url = %q, want the canonical front-1200 URL", url)
 		}
 	})
+}
 
+func TestCoverArtArchiveResolver_Resolve_NoArtwork(t *testing.T) {
 	t.Run("404 is a clean miss", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusNotFound)

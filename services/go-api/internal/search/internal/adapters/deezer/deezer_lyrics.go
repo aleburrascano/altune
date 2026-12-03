@@ -63,30 +63,32 @@ func (a *DeezerLyricsAdapter) Lookup(ctx context.Context, trackID string) (domai
 		return domain.EmptyDeezerLyrics(), nil
 	}
 
-	jwt, err := a.jwt.Get(ctx)
-	if err != nil {
-		return domain.EmptyDeezerLyrics(), fmt.Errorf("deezer anonymous jwt: %w", err)
-	}
-	body, status, err := a.postLyrics(ctx, jwt, trackID)
+	body, status, err := a.postLyricsRefreshingJWT(ctx, trackID)
 	if err != nil {
 		return domain.EmptyDeezerLyrics(), err
-	}
-	if status == http.StatusUnauthorized {
-		a.jwt.Invalidate(jwt)
-		jwt, err = a.jwt.Get(ctx)
-		if err != nil {
-			return domain.EmptyDeezerLyrics(), fmt.Errorf("deezer anonymous jwt: %w", err)
-		}
-		body, status, err = a.postLyrics(ctx, jwt, trackID)
-		if err != nil {
-			return domain.EmptyDeezerLyrics(), err
-		}
 	}
 	if status != http.StatusOK {
 		return domain.EmptyDeezerLyrics(), fmt.Errorf("deezer pipe lyrics returned %d", status)
 	}
 
 	return parseSynchronizedLyrics(body)
+}
+
+func (a *DeezerLyricsAdapter) postLyricsRefreshingJWT(ctx context.Context, trackID string) ([]byte, int, error) {
+	jwt, err := a.jwt.Get(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("deezer anonymous jwt: %w", err)
+	}
+	body, status, err := a.postLyrics(ctx, jwt, trackID)
+	if err != nil || status != http.StatusUnauthorized {
+		return body, status, err
+	}
+	a.jwt.Invalidate(jwt)
+	jwt, err = a.jwt.Get(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("deezer anonymous jwt: %w", err)
+	}
+	return a.postLyrics(ctx, jwt, trackID)
 }
 
 func (a *DeezerLyricsAdapter) postLyrics(ctx context.Context, jwt, trackID string) ([]byte, int, error) {
@@ -185,13 +187,14 @@ const deezerJWTResolveTimeout = 10 * time.Second
 func (r *deezerJWTResolver) resolve(ctx context.Context) (string, time.Time, error) {
 	status, body, err := outbound.GetBytesCapped(ctx, r.client, r.authURL, deezerLyricsMaxBody)
 	if err != nil {
-		if status != 0 && status != http.StatusOK {
+		switch status {
+		case 0:
+			return "", time.Time{}, err
+		case http.StatusOK:
+			return "", time.Time{}, fmt.Errorf("decode deezer anonymous jwt: %w", err)
+		default:
 			return "", time.Time{}, fmt.Errorf("deezer anonymous auth returned %d", status)
 		}
-		if status == http.StatusOK {
-			return "", time.Time{}, fmt.Errorf("decode deezer anonymous jwt: %w", err)
-		}
-		return "", time.Time{}, err
 	}
 
 	var out struct {

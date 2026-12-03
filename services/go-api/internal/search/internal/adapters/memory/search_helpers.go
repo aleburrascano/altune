@@ -20,10 +20,11 @@ type FakeProvider struct {
 func (p *FakeProvider) Name() domain.ProviderName { return p.Provider }
 
 func (p *FakeProvider) Search(ctx context.Context, _ string, _ map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
-	if p.Delay > 0 {
-		if err := clock.Sleep(ctx, p.Delay); err != nil {
-			return nil, fmt.Errorf("sleep: %w", err)
-		}
+	if p.Delay <= 0 {
+		return p.Results, p.Err
+	}
+	if err := clock.Sleep(ctx, p.Delay); err != nil {
+		return nil, fmt.Errorf("sleep: %w", err)
 	}
 	return p.Results, p.Err
 }

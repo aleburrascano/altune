@@ -132,10 +132,10 @@ var eventTypesRequiringID = []domain.InteractionType{
 }
 
 func validateEventID(t domain.InteractionType, eventID domain.EventID) error {
+	if eventID == "" && requiresEventID(t) {
+		return domain.NewInvalidEventError(fmt.Sprintf("event_id is required for %q events", t))
+	}
 	if eventID == "" {
-		if requiresEventID(t) {
-			return domain.NewInvalidEventError(fmt.Sprintf("event_id is required for %q events", t))
-		}
 		return nil
 	}
 	if id, err := ids.ParseEntityId(string(eventID)); err != nil || id.IsZero() {

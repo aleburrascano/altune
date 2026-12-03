@@ -86,6 +86,15 @@ func TestMusicBrainzAdapter_Lookup_Artist(t *testing.T) {
 	if e.Rating != 4.3 || e.RatingVotes != 18 {
 		t.Errorf("rating = %v/%d, want 4.3/18", e.Rating, e.RatingVotes)
 	}
+	assertKendrickExternalIDs(t, e)
+	if e.Year != 0 || e.PrimaryType != "" || len(e.SecondaryTypes) != 0 {
+		t.Errorf("artist DTO must zero album fields, got year=%d primary=%q secondary=%v",
+			e.Year, e.PrimaryType, e.SecondaryTypes)
+	}
+}
+
+func assertKendrickExternalIDs(t *testing.T, e domain.MusicBrainzEnrichment) {
+	t.Helper()
 	wantIDs := map[domain.ProviderKey]string{
 		"discogs":    "1539549",
 		"wikidata":   "Q130798",
@@ -101,10 +110,6 @@ func TestMusicBrainzAdapter_Lookup_Artist(t *testing.T) {
 	}
 	if _, ok := e.ExternalIDs["last.fm"]; ok {
 		t.Error("last.fm relation should be ignored (not in the bridge set)")
-	}
-	if e.Year != 0 || e.PrimaryType != "" || len(e.SecondaryTypes) != 0 {
-		t.Errorf("artist DTO must zero album fields, got year=%d primary=%q secondary=%v",
-			e.Year, e.PrimaryType, e.SecondaryTypes)
 	}
 }
 

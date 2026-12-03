@@ -119,14 +119,14 @@ func MergeFeaturedArtists(mb, deezer []domain.FeaturedArtist) []domain.FeaturedA
 	}
 	for _, d := range deezer {
 		key := domain.NormalizeFeaturedName(d.Name)
-		if i, ok := indexByName[key]; ok {
-			if out[i].DeezerID == 0 {
-				out[i].DeezerID = d.DeezerID
-			}
-			continue
+		i, ok := indexByName[key]
+		switch {
+		case !ok:
+			indexByName[key] = len(out)
+			out = append(out, d)
+		case out[i].DeezerID == 0:
+			out[i].DeezerID = d.DeezerID
 		}
-		indexByName[key] = len(out)
-		out = append(out, d)
 	}
 	return out
 }

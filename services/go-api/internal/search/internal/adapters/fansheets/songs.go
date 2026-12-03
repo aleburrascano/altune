@@ -78,15 +78,15 @@ func slug(s string) string {
 	var b strings.Builder
 	pendingDash := false
 	for _, r := range music.NormalizeForIdentity(s) {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
-			if pendingDash && b.Len() > 0 {
-				b.WriteByte('-')
-			}
-			pendingDash = false
-			b.WriteRune(r)
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+			pendingDash = true
 			continue
 		}
-		pendingDash = true
+		if pendingDash && b.Len() > 0 {
+			b.WriteByte('-')
+		}
+		pendingDash = false
+		b.WriteRune(r)
 	}
 	return b.String()
 }

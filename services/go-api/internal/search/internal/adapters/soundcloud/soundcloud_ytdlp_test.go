@@ -71,17 +71,37 @@ func TestSoundCloudAdapter_Search_ContextCancelled(t *testing.T) {
 	}
 }
 
+func recordPeak(peak *atomic.Int32, n int32) {
+	for {
+		p := peak.Load()
+		if n <= p || peak.CompareAndSwap(p, n) {
+			return
+		}
+	}
+}
+
+func awaitShedCalls(t *testing.T, errs <-chan error, want int) {
+	t.Helper()
+	shed := 0
+	deadline := timingtest.After(2 * time.Second)
+	for shed < want {
+		select {
+		case err := <-errs:
+			if !errors.Is(err, domain.ErrYtdlpBusy) {
+				t.Fatalf("unexpected early result: %v", err)
+			}
+			shed++
+		case <-deadline:
+			t.Fatalf("only %d calls shed promptly, want %d", shed, want)
+		}
+	}
+}
+
 func TestSoundCloudAdapter_Search_CapsConcurrentYtdlp(t *testing.T) {
 	release := make(chan struct{})
 	var running, peak atomic.Int32
 	adapter := soundcloud.NewSoundCloudAdapterWithRunner(func(ctx context.Context, args []string) ([][]byte, string, error) {
-		n := running.Add(1)
-		for {
-			p := peak.Load()
-			if n <= p || peak.CompareAndSwap(p, n) {
-				break
-			}
-		}
+		recordPeak(&peak, running.Add(1))
 		<-release
 		running.Add(-1)
 		return nil, "", nil
@@ -98,19 +118,7 @@ func TestSoundCloudAdapter_Search_CapsConcurrentYtdlp(t *testing.T) {
 		}()
 	}
 
-	shed := 0
-	deadline := timingtest.After(2 * time.Second)
-	for shed < calls-slots {
-		select {
-		case err := <-errs:
-			if !errors.Is(err, domain.ErrYtdlpBusy) {
-				t.Fatalf("unexpected early result: %v", err)
-			}
-			shed++
-		case <-deadline:
-			t.Fatalf("only %d calls shed promptly, want %d", shed, calls-slots)
-		}
-	}
+	awaitShedCalls(t, errs, calls-slots)
 	if got := peak.Load(); got > slots {
 		t.Errorf("peak concurrency %d exceeds cap %d", got, slots)
 	}

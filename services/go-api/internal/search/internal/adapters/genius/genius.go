@@ -107,11 +107,12 @@ func findArtistImageInHits(hits []geniusHit, artistName string) string {
 	for _, hit := range hits {
 		artist := hit.Result.PrimaryArtist
 		name := strings.TrimSpace(artist.Name)
-		if strings.EqualFold(name, artistName) {
-			img := artist.ImageURL
-			if img != "" && !strings.Contains(img, "default") && !strings.Contains(img, "no_image") {
-				return img
-			}
+		if !strings.EqualFold(name, artistName) {
+			continue
+		}
+		img := artist.ImageURL
+		if img != "" && !strings.Contains(img, "default") && !strings.Contains(img, "no_image") {
+			return img
 		}
 	}
 	return ""

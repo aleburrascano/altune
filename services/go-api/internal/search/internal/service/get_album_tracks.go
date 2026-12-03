@@ -148,18 +148,23 @@ func (s *GetAlbumTracksService) mergeMusicBrainzFeaturing(ctx context.Context, m
 
 func (s *GetAlbumTracksService) fetchAlbumTracks(ctx context.Context, providerName domain.ProviderName, externalID, albumTitle, albumArtist string, limit int) (*ContentFetchResponse, error) {
 	results, partial, degraded := s.fetchFromProvider(ctx, providerName, externalID)
-	if degraded != nil || len(results) == 0 {
-		if fallback := s.fallbackAlbumTracks(ctx, providerName, albumTitle, albumArtist, limit); fallback != nil {
-			return fallback, nil
-		}
-		if degraded != nil {
-			return degraded, nil
-		}
+	if recovered := s.recoverAlbumTracks(ctx, providerName, albumTitle, albumArtist, limit, results, degraded); recovered != nil {
+		return recovered, nil
 	}
 
 	resp := OkContentResponse(providerName, results, limit)
 	resp.Partial = partial
 	return resp, nil
+}
+
+func (s *GetAlbumTracksService) recoverAlbumTracks(ctx context.Context, providerName domain.ProviderName, albumTitle, albumArtist string, limit int, results []domain.SearchResult, degraded *ContentFetchResponse) *ContentFetchResponse {
+	if degraded == nil && len(results) > 0 {
+		return nil
+	}
+	if fallback := s.fallbackAlbumTracks(ctx, providerName, albumTitle, albumArtist, limit); fallback != nil {
+		return fallback
+	}
+	return degraded
 }
 
 func (s *GetAlbumTracksService) fetchFromProvider(ctx context.Context, providerName domain.ProviderName, externalID string) ([]domain.SearchResult, bool, *ContentFetchResponse) {

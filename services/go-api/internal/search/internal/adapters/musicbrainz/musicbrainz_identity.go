@@ -26,11 +26,12 @@ func (a *MusicBrainzAdapter) ResolveArtistIdentity(ctx context.Context, name str
 	var first *mbArtistItem
 	candidateCount := 0
 	for i := range artists {
-		if music.NormalizeForMatch(artists[i].Name) == nameNorm {
-			candidateCount++
-			if first == nil {
-				first = &artists[i]
-			}
+		if music.NormalizeForMatch(artists[i].Name) != nameNorm {
+			continue
+		}
+		candidateCount++
+		if first == nil {
+			first = &artists[i]
 		}
 	}
 	if first == nil {

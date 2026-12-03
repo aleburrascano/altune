@@ -87,21 +87,24 @@ func TestFindRelated_TrackWithAlbumTriggersLibraryLookup(t *testing.T) {
 	if len(got) == 0 {
 		t.Fatal("expected at least 1 related group")
 	}
-	found := false
-	for _, g := range got {
-		if g.Relationship == "library_matches" {
-			found = true
-			if len(g.Items) == 0 {
-				t.Error("library_matches group has no items")
-			}
-			if g.RelatedTo != "Main Track" {
-				t.Errorf("RelatedTo = %q, want %q", g.RelatedTo, "Main Track")
-			}
+	g := relatedGroupFor(t, got, "library_matches")
+	if len(g.Items) == 0 {
+		t.Error("library_matches group has no items")
+	}
+	if g.RelatedTo != "Main Track" {
+		t.Errorf("RelatedTo = %q, want %q", g.RelatedTo, "Main Track")
+	}
+}
+
+func relatedGroupFor(t *testing.T, groups []domain.RelatedGroup, relationship domain.RelationshipKind) domain.RelatedGroup {
+	t.Helper()
+	for _, g := range groups {
+		if g.Relationship == relationship {
+			return g
 		}
 	}
-	if !found {
-		t.Error("expected a library_matches group")
-	}
+	t.Fatalf("expected a %s group", relationship)
+	return domain.RelatedGroup{}
 }
 
 func TestFindRelated_LibraryArtworkOnlyKeepsHTTPS(t *testing.T) {
@@ -124,15 +127,10 @@ func TestFindRelated_LibraryArtworkOnlyKeepsHTTPS(t *testing.T) {
 
 			got := svc.Execute(t.Context(), memory.NewUser(), []domain.SearchResult{main})
 
-			for _, g := range got {
-				if g.Relationship == "library_matches" {
-					if len(g.Items) != 1 || g.Items[0].ImageURL != want {
-						t.Fatalf("items = %+v, want one item with ImageURL %q", g.Items, want)
-					}
-					return
-				}
+			g := relatedGroupFor(t, got, "library_matches")
+			if len(g.Items) != 1 || g.Items[0].ImageURL != want {
+				t.Fatalf("items = %+v, want one item with ImageURL %q", g.Items, want)
 			}
-			t.Fatal("expected a library_matches group")
 		})
 	}
 }
@@ -152,17 +150,8 @@ func TestFindRelated_TrackWithDeezerAlbumIDTriggersAlbumTracks(t *testing.T) {
 
 	got := svc.Execute(t.Context(), memory.NewUser(), organic)
 
-	found := false
-	for _, g := range got {
-		if g.Relationship == "album_tracks" {
-			found = true
-			if len(g.Items) != 2 {
-				t.Errorf("expected 2 album tracks, got %d", len(g.Items))
-			}
-		}
-	}
-	if !found {
-		t.Error("expected an album_tracks group")
+	if g := relatedGroupFor(t, got, "album_tracks"); len(g.Items) != 2 {
+		t.Errorf("expected 2 album tracks, got %d", len(g.Items))
 	}
 }
 
@@ -181,17 +170,8 @@ func TestFindRelated_ArtistTriggersArtistAlbums(t *testing.T) {
 
 	got := svc.Execute(t.Context(), memory.NewUser(), organic)
 
-	found := false
-	for _, g := range got {
-		if g.Relationship == "artist_albums" {
-			found = true
-			if len(g.Items) != 2 {
-				t.Errorf("expected 2 artist albums, got %d", len(g.Items))
-			}
-		}
-	}
-	if !found {
-		t.Error("expected an artist_albums group")
+	if g := relatedGroupFor(t, got, "artist_albums"); len(g.Items) != 2 {
+		t.Errorf("expected 2 artist albums, got %d", len(g.Items))
 	}
 }
 
@@ -813,33 +793,43 @@ func TestFindRelatedSources_ASubsetDispatchesExactlyTheLookupsPresent(t *testing
 
 			got := svc.Execute(t.Context(), memory.NewUser(), organic)
 
-			want := map[domain.RelationshipKind]int{}
-			for _, kind := range tc.wantKinds {
-				want[kind] = 1
-			}
-			gotKinds := map[domain.RelationshipKind]int{}
-			for _, g := range got {
-				gotKinds[g.Relationship]++
-			}
-			if len(gotKinds) != len(want) {
-				t.Fatalf("groups by relationship = %v, want %v", gotKinds, want)
-			}
-			for kind, n := range want {
-				if gotKinds[kind] != n {
-					t.Errorf("groups by relationship = %v, want %v", gotKinds, want)
-				}
-			}
-			wantCalls := [3]int32{}
-			for i, present := range []bool{tc.library, tc.albums, tc.artists} {
-				if present {
-					wantCalls[i] = 1
-				}
-			}
-			gotCalls := [3]int32{counts.library.Load(), counts.albums.Load(), counts.artists.Load()}
-			if gotCalls != wantCalls {
-				t.Errorf("lookups (library, albums, artists) = %v, want %v", gotCalls, wantCalls)
-			}
+			assertOneGroupPerKind(t, got, tc.wantKinds)
+			assertOneLookupPerPresentSource(t, &counts, [3]bool{tc.library, tc.albums, tc.artists})
 		})
+	}
+}
+
+func assertOneGroupPerKind(t *testing.T, got []domain.RelatedGroup, wantKinds []domain.RelationshipKind) {
+	t.Helper()
+	want := map[domain.RelationshipKind]int{}
+	for _, kind := range wantKinds {
+		want[kind] = 1
+	}
+	gotKinds := map[domain.RelationshipKind]int{}
+	for _, g := range got {
+		gotKinds[g.Relationship]++
+	}
+	if len(gotKinds) != len(want) {
+		t.Fatalf("groups by relationship = %v, want %v", gotKinds, want)
+	}
+	for kind, n := range want {
+		if gotKinds[kind] != n {
+			t.Errorf("groups by relationship = %v, want %v", gotKinds, want)
+		}
+	}
+}
+
+func assertOneLookupPerPresentSource(t *testing.T, counts *lookupCounts, present [3]bool) {
+	t.Helper()
+	wantCalls := [3]int32{}
+	for i, isPresent := range present {
+		if isPresent {
+			wantCalls[i] = 1
+		}
+	}
+	gotCalls := [3]int32{counts.library.Load(), counts.albums.Load(), counts.artists.Load()}
+	if gotCalls != wantCalls {
+		t.Errorf("lookups (library, albums, artists) = %v, want %v", gotCalls, wantCalls)
 	}
 }
 

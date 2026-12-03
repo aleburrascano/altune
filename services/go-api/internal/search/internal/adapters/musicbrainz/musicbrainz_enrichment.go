@@ -153,9 +153,7 @@ func sortedGenres(genres []mbGenre) []string {
 			continue
 		}
 		if idx, ok := seen[name]; ok {
-			if raw.Count > deduped[idx].count {
-				deduped[idx].count = raw.Count
-			}
+			deduped[idx].count = max(deduped[idx].count, raw.Count)
 			continue
 		}
 		seen[name] = len(deduped)

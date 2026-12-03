@@ -87,47 +87,14 @@ func (s *CorrectionService) correctTokens(ctx context.Context, queryNorm string)
 	minScore := 1.0
 
 	for i, token := range tokens {
-		if len(token) < 2 {
-			corrected[i] = token
-			continue
-		}
-
-		matches, err := s.vocab.SuggestByPrefix(ctx, token, 1)
-		if err != nil {
-			slog.DebugContext(ctx, "correction.prefix_lookup_failed", "token", token, logging.KeyError, err)
-		}
-		if len(matches) > 0 && music.NormalizeForMatch(matches[0].Term) == token {
-			corrected[i] = token
-			continue
-		}
-
-		candidates, err := s.vocab.FindClosest(ctx, token, correctionCandidates)
-		if err != nil || len(candidates) == 0 {
-			corrected[i] = token
-			continue
-		}
-
-		if isExactVocabMatch(candidates, token) {
-			corrected[i] = token
-			continue
-		}
-
-		best := pickBestCorrection(ctx, token, candidates)
+		best := s.correctToken(ctx, token)
 		if best == nil {
 			corrected[i] = token
 			continue
 		}
-
-		slog.DebugContext(ctx, "correction.token",
-			logging.SearchTextAttr(token),
-			slog.Group("corrected", logging.SearchTextAttr(best.Corrected)),
-			"confidence", best.Confidence,
-		)
 		corrected[i] = music.NormalizeForMatch(best.Corrected)
 		anyChanged = true
-		if best.Confidence < minScore {
-			minScore = best.Confidence
-		}
+		minScore = min(minScore, best.Confidence)
 	}
 
 	if !anyChanged {
@@ -138,6 +105,36 @@ func (s *CorrectionService) correctTokens(ctx context.Context, queryNorm string)
 		Corrected:  strings.Join(corrected, " "),
 		Confidence: minScore,
 	}
+}
+
+func (s *CorrectionService) correctToken(ctx context.Context, token string) *CorrectionResult {
+	if len(token) < 2 {
+		return nil
+	}
+
+	matches, err := s.vocab.SuggestByPrefix(ctx, token, 1)
+	if err != nil {
+		slog.DebugContext(ctx, "correction.prefix_lookup_failed", "token", token, logging.KeyError, err)
+	}
+	if len(matches) > 0 && music.NormalizeForMatch(matches[0].Term) == token {
+		return nil
+	}
+
+	candidates, err := s.vocab.FindClosest(ctx, token, correctionCandidates)
+	if err != nil || len(candidates) == 0 || isExactVocabMatch(candidates, token) {
+		return nil
+	}
+
+	best := pickBestCorrection(ctx, token, candidates)
+	if best == nil {
+		return nil
+	}
+	slog.DebugContext(ctx, "correction.token",
+		logging.SearchTextAttr(token),
+		slog.Group("corrected", logging.SearchTextAttr(best.Corrected)),
+		"confidence", best.Confidence,
+	)
+	return best
 }
 
 func pickBestCorrection(ctx context.Context, queryNorm string, candidates []domain.SpellingHintsEntry) *CorrectionResult {

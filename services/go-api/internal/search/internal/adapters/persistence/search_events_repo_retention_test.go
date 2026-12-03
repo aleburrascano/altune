@@ -142,14 +142,16 @@ func TestPostgresEventStore_PruneEvents_LeavesDiscographyObserved(t *testing.T) 
 	}
 }
 
+var userTelemetryTypes = []domain.InteractionType{
+	domain.InteractionTypePlaybackHealth, domain.InteractionTypeUserAction, domain.InteractionTypeFailureShown,
+	domain.InteractionTypeSseReconnect, domain.InteractionTypeOutboxFlushFailed, domain.InteractionTypeDownloadFailed,
+}
+
 func TestPostgresEventStore_PruneEvents_UserTelemetryFollowsHealthRetention(t *testing.T) {
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
 	now := clock.Now().UTC()
-	types := []domain.InteractionType{
-		domain.InteractionTypePlaybackHealth, domain.InteractionTypeUserAction, domain.InteractionTypeFailureShown,
-		domain.InteractionTypeSseReconnect, domain.InteractionTypeOutboxFlushFailed, domain.InteractionTypeDownloadFailed,
-	}
+	types := userTelemetryTypes
 	owner := newEventOwner(t, pool)
 	clean := func() { deleteOwnEvents(t, pool, owner) }
 
@@ -177,19 +179,22 @@ func TestPostgresEventStore_PruneEvents_UserTelemetryFollowsHealthRetention(t *t
 			}
 		})
 	}
+}
 
-	t.Run("very old rows are evicted", func(t *testing.T) {
-		clean()
-		for _, et := range types[1:] {
-			seedEvent(t, store, owner, now.Add(-800*day), et)
+func TestPostgresEventStore_PruneEvents_VeryOldUserTelemetryIsEvicted(t *testing.T) {
+	pool := dbtest.Pool(t)
+	store := persistence.NewPostgresEventStore(pool, clock.Now)
+	now := clock.Now().UTC()
+	owner := newEventOwner(t, pool)
+	for _, et := range userTelemetryTypes[1:] {
+		seedEvent(t, store, owner, now.Add(-800*24*time.Hour), et)
+	}
+	if _, err := store.PruneEvents(t.Context(), now); err != nil {
+		t.Fatalf("PruneEvents: %v", err)
+	}
+	for _, et := range userTelemetryTypes[1:] {
+		if got := countEventsOfType(t, pool, owner, et); got != 0 {
+			t.Errorf("%s rows aged 800d after prune = %d, want 0", et, got)
 		}
-		if _, err := store.PruneEvents(t.Context(), now); err != nil {
-			t.Fatalf("PruneEvents: %v", err)
-		}
-		for _, et := range types[1:] {
-			if got := countEventsOfType(t, pool, owner, et); got != 0 {
-				t.Errorf("%s rows aged 800d after prune = %d, want 0", et, got)
-			}
-		}
-	})
+	}
 }

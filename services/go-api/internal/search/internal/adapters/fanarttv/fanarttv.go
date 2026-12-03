@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/platform/outbound"
 	"altune/go-api/internal/search/internal/adapters/providers"
 	"altune/go-api/internal/search/internal/domain"
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
@@ -48,13 +49,7 @@ func (r *FanartTvArtworkLookup) Resolve(ctx context.Context, kind domain.ResultK
 	}
 
 	if kind == domain.ResultKindArtist {
-		if img := bestFanartImage(payload.ArtistThumb); img != "" {
-			return img, nil
-		}
-		if img := bestFanartImage(payload.ArtistBackground); img != "" {
-			return img, nil
-		}
-		return "", nil
+		return cmp.Or(bestFanartImage(payload.ArtistThumb), bestFanartImage(payload.ArtistBackground)), nil
 	}
 
 	return albumCoverURL(payload, mbid), nil

@@ -55,6 +55,18 @@ const appendEventSQL = `INSERT INTO search_events
 		$4::uuid, $5, $6, $7, $8, $10)
 	ON CONFLICT (user_id, event_id) WHERE event_id IS NOT NULL DO NOTHING`
 
+func parseEventID(ctx context.Context, raw string) *uuid.UUID {
+	if raw == "" {
+		return nil
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		slog.DebugContext(ctx, "telemetry.event_id_unparseable", "event_id", raw, logging.KeyError, err)
+		return nil
+	}
+	return &id
+}
+
 func (r *PostgresEventStore) Append(ctx context.Context, event domain.InteractionEvent) error {
 	payload := event.Payload
 	if payload == nil {
@@ -71,21 +83,11 @@ func (r *PostgresEventStore) Append(ctx context.Context, event domain.Interactio
 	}
 
 	var searchID *uuid.UUID
-	if event.SearchId != "" {
-		if id, parseErr := uuid.Parse(string(event.SearchId)); parseErr == nil {
-			searchID = &id
-		}
+	if id, parseErr := uuid.Parse(string(event.SearchId)); parseErr == nil {
+		searchID = &id
 	}
 
-	var eventID *uuid.UUID
-	if event.EventId != "" {
-		if id, parseErr := uuid.Parse(string(event.EventId)); parseErr == nil {
-			eventID = &id
-		} else {
-			slog.DebugContext(ctx, "telemetry.event_id_unparseable",
-				"event_id", event.EventId, logging.KeyError, parseErr)
-		}
-	}
+	eventID := parseEventID(ctx, string(event.EventId))
 
 	var correlationID *string
 	if event.CorrelationId != "" {

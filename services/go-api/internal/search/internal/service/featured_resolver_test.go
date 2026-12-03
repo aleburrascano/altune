@@ -93,6 +93,10 @@ func TestFeaturedArtistResolver_Resolve(t *testing.T) {
 			t.Fatalf("got %+v", got)
 		}
 	})
+}
+
+func TestFeaturedArtistResolver_Resolve_ReportsFailuresOnlyWhenNoSourceAnswered(t *testing.T) {
+	ctx := t.Context()
 
 	t.Run("neither yields empty", func(t *testing.T) {
 		got, _ := memory.NewFeaturedResolver(t, fakeMBFeat{}, fakeDeezerFeat{}).Resolve(ctx, "A", "B")
@@ -117,6 +121,10 @@ func TestFeaturedArtistResolver_Resolve(t *testing.T) {
 			t.Fatal("want error")
 		}
 	})
+}
+
+func TestFeaturedArtistResolver_Resolve_ASilentSourceIsNotAFailure(t *testing.T) {
+	ctx := t.Context()
 
 	t.Run("one errors and other has none is a genuine none", func(t *testing.T) {
 		mb := fakeMBFeat{err: errors.New("mb down")}
@@ -217,7 +225,9 @@ func TestFeaturedArtistResolver_MergesMusicBrainzAndDeezerCredits(t *testing.T) 
 			t.Fatalf("got %+v", got)
 		}
 	})
+}
 
+func TestFeaturedArtistResolver_MergesMusicBrainzAndDeezerCredits_WhenBothAnswer(t *testing.T) {
 	t.Run("both agree — same name merges ids, MB order kept", func(t *testing.T) {
 		mb := []domain.FeaturedArtist{{Name: "SZA", MBID: "m1"}}
 		dz := []domain.FeaturedArtist{{Name: "sza", DeezerID: 7}}

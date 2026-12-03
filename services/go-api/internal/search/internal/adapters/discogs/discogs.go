@@ -104,16 +104,19 @@ func (a *DiscogsAdapter) ResolveDiscogsArtist(ctx context.Context, name string, 
 		return nil, domain.ErrDiscogsArtistNotFound
 	}
 	if len(artists) == 1 {
-		genre := strings.Join(artists[0].Genre, ", ")
-		country := artists[0].Country
-		detail, err := a.fetchArtistDetail(ctx, artists[0].ID)
-		if err != nil {
-			slog.WarnContext(ctx, "discogs.detail_enrichment_skipped", logging.KeyError, err)
-			return &ports.DiscogsArtistInfo{ID: artists[0].ID, Name: artists[0].Title, Genre: genre, Country: country}, nil
-		}
-		return &ports.DiscogsArtistInfo{ID: detail.ID, Name: detail.Name, Genre: genre, Country: country}, nil
+		return a.artistInfo(ctx, artists[0], 0), nil
 	}
 
+	bestArtist, bestOverlap := a.bestAlbumOverlap(ctx, artists, albumTitles)
+
+	slog.InfoContext(ctx, "discogs.artist_resolved",
+		"name", name, "discogs_id", bestArtist.ID,
+		"overlap", bestOverlap, "candidates", len(artists))
+
+	return a.artistInfo(ctx, bestArtist, bestOverlap), nil
+}
+
+func (a *DiscogsAdapter) bestAlbumOverlap(ctx context.Context, artists []discogsSearchResult, albumTitles []string) (discogsSearchResult, int) {
 	albumSet := make(map[string]bool, len(albumTitles))
 	for _, t := range albumTitles {
 		albumSet[music.NormalizeForMatch(t)] = true
@@ -141,20 +144,22 @@ func (a *DiscogsAdapter) ResolveDiscogsArtist(ctx context.Context, name string, 
 	if bestOverlap < 0 {
 		bestArtist = artists[0]
 	}
+	return bestArtist, bestOverlap
+}
 
-	slog.InfoContext(ctx, "discogs.artist_resolved",
-		"name", name, "discogs_id", bestArtist.ID,
-		"overlap", bestOverlap, "candidates", len(artists))
-
-	genre := strings.Join(bestArtist.Genre, ", ")
-	country := bestArtist.Country
-
-	detail, err := a.fetchArtistDetail(ctx, bestArtist.ID)
+func (a *DiscogsAdapter) artistInfo(ctx context.Context, artist discogsSearchResult, overlap int) *ports.DiscogsArtistInfo {
+	info := &ports.DiscogsArtistInfo{
+		ID: artist.ID, Name: artist.Title,
+		Genre: strings.Join(artist.Genre, ", "), Country: artist.Country, Overlap: overlap,
+	}
+	detail, err := a.fetchArtistDetail(ctx, artist.ID)
 	if err != nil {
 		slog.WarnContext(ctx, "discogs.detail_enrichment_skipped", logging.KeyError, err)
-		return &ports.DiscogsArtistInfo{ID: bestArtist.ID, Name: bestArtist.Title, Genre: genre, Country: country, Overlap: bestOverlap}, nil
+		return info
 	}
-	return &ports.DiscogsArtistInfo{ID: detail.ID, Name: detail.Name, Genre: genre, Country: country, Overlap: bestOverlap}, nil
+	info.ID = detail.ID
+	info.Name = detail.Name
+	return info
 }
 
 func (a *DiscogsAdapter) FetchArtistReleases(ctx context.Context, discogsID int) ([]ports.DiscogsRelease, error) {

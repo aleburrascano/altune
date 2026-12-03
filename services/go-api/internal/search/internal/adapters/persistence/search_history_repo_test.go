@@ -62,11 +62,12 @@ func TestPostgresSearchHistoryRepo_InsertAndListDistinctRecent(t *testing.T) {
 
 	foundBeatles := false
 	for _, e := range got {
-		if e.QueryNorm == "beatles" {
-			foundBeatles = true
-			if e.ID != entries[1].ID {
-				t.Errorf("beatles entry ID = %v, want %v (most recent)", e.ID, entries[1].ID)
-			}
+		if e.QueryNorm != "beatles" {
+			continue
+		}
+		foundBeatles = true
+		if e.ID != entries[1].ID {
+			t.Errorf("beatles entry ID = %v, want %v (most recent)", e.ID, entries[1].ID)
 		}
 	}
 	if !foundBeatles {

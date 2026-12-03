@@ -20,18 +20,15 @@ func TestSoundCloudDiscographyLive(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetArtistAlbums(handle): %v", err)
 	}
-	var eps, singles int
+	var singles int
 	var has14 bool
 	for _, r := range albums {
 		if r.RecordType == "single" {
 			singles++
-		} else {
-			eps++
 		}
-		if r.Title == "14 HAHAHA LOL" {
-			has14 = true
-		}
+		has14 = has14 || r.Title == "14 HAHAHA LOL"
 	}
+	eps := len(albums) - singles
 	t.Logf("discography: %d total (%d playlists/EPs, %d standalone singles); '14 HAHAHA LOL' present=%v",
 		len(albums), eps, singles, has14)
 	if !has14 {
@@ -53,15 +50,7 @@ func TestSoundCloudAlbumTracksLive(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetArtistAlbums: %v", err)
 	}
-	var singleID, epID domain.ProviderExternalID
-	for _, r := range albums {
-		if r.Title == "14 HAHAHA LOL" && len(r.Sources) > 0 {
-			singleID = r.Sources[0].ExternalID
-		}
-		if r.RecordType == "ep" && epID == "" && len(r.Sources) > 0 {
-			epID = r.Sources[0].ExternalID
-		}
-	}
+	singleID, epID := liveSingleAndEPIDs(albums)
 	if singleID == "" {
 		t.Fatal("did not find '14 HAHAHA LOL' to test")
 	}
@@ -75,15 +64,36 @@ func TestSoundCloudAlbumTracksLive(t *testing.T) {
 		t.Errorf("single tracklist = %+v, want just [14 HAHAHA LOL]", single)
 	}
 
-	if epID != "" {
-		ep, err := a.GetAlbumTracks(ctx, domain.ProviderSoundCloud, string(epID))
-		if err != nil {
-			t.Fatalf("GetAlbumTracks(ep): %v", err)
+	assertLiveEPHasTracks(t, a, epID)
+}
+
+func liveSingleAndEPIDs(albums []domain.SearchResult) (singleID, epID domain.ProviderExternalID) {
+	for _, r := range albums {
+		if len(r.Sources) == 0 {
+			continue
 		}
-		t.Logf("ep %s -> %d track(s); first %q", epID, len(ep), titleOf(ep))
-		if len(ep) == 0 {
-			t.Errorf("EP tracklist empty")
+		if r.Title == "14 HAHAHA LOL" {
+			singleID = r.Sources[0].ExternalID
 		}
+		if r.RecordType == "ep" && epID == "" {
+			epID = r.Sources[0].ExternalID
+		}
+	}
+	return singleID, epID
+}
+
+func assertLiveEPHasTracks(t *testing.T, a *soundcloud.SoundCloudAPIAdapter, epID domain.ProviderExternalID) {
+	t.Helper()
+	if epID == "" {
+		return
+	}
+	ep, err := a.GetAlbumTracks(t.Context(), domain.ProviderSoundCloud, string(epID))
+	if err != nil {
+		t.Fatalf("GetAlbumTracks(ep): %v", err)
+	}
+	t.Logf("ep %s -> %d track(s); first %q", epID, len(ep), titleOf(ep))
+	if len(ep) == 0 {
+		t.Errorf("EP tracklist empty")
 	}
 }
 

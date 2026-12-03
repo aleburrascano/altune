@@ -421,9 +421,9 @@ func TestSearch_PayloadFillsTrackAndAlbumContract(t *testing.T) {
 	for _, r := range results {
 		if r.Kind == domain.ResultKindTrack {
 			track = r
-		} else {
-			album = r
+			continue
 		}
+		album = r
 	}
 	checks := []struct {
 		field     string

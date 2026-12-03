@@ -64,28 +64,40 @@ func TestSpecLimits_TheServerRejectsJustAboveEachMaximumTheSpecNames(t *testing.
 		if !isGet || !strings.HasPrefix(path, discoveryPrefix) {
 			continue
 		}
-		for _, param := range get.Parameters {
-			if param.In != "query" || param.Schema.Type != "integer" || param.Schema.Maximum == nil {
-				continue
-			}
+		for _, param := range maximumBoundedParams(get) {
 			checked++
 			t.Run(path+"?"+param.Name, func(t *testing.T) {
-				router := buildSuggestRouter(t, &fakeVocabStore{})
-				maximum := *param.Schema.Maximum
-
-				atMax := discServe(t, router, http.MethodGet, specURL(path, get, param, maximum), nil)
-				aboveMax := discServe(t, router, http.MethodGet, specURL(path, get, param, maximum+1), nil)
-
-				if atMax.Code == http.StatusBadRequest {
-					t.Errorf("%d, the spec maximum: status = 400 (%s), want it accepted", maximum, atMax.Body)
-				}
-				if aboveMax.Code != http.StatusBadRequest {
-					t.Errorf("%d, one above the spec maximum: status = %d, want 400", maximum+1, aboveMax.Code)
-				}
+				assertRejectsJustAboveMaximum(t, path, get, param)
 			})
 		}
 	}
 	if checked != discoveryLimitCount {
 		t.Fatalf("checked %d discovery limits, want %d; a maximum went missing from the spec or a new one needs a place here", checked, discoveryLimitCount)
+	}
+}
+
+func maximumBoundedParams(op specOperation) []specParameter {
+	var bounded []specParameter
+	for _, param := range op.Parameters {
+		if param.In == "query" && param.Schema.Type == "integer" && param.Schema.Maximum != nil {
+			bounded = append(bounded, param)
+		}
+	}
+	return bounded
+}
+
+func assertRejectsJustAboveMaximum(t *testing.T, path string, get specOperation, param specParameter) {
+	t.Helper()
+	router := buildSuggestRouter(t, &fakeVocabStore{})
+	maximum := *param.Schema.Maximum
+
+	atMax := discServe(t, router, http.MethodGet, specURL(path, get, param, maximum), nil)
+	aboveMax := discServe(t, router, http.MethodGet, specURL(path, get, param, maximum+1), nil)
+
+	if atMax.Code == http.StatusBadRequest {
+		t.Errorf("%d, the spec maximum: status = 400 (%s), want it accepted", maximum, atMax.Body)
+	}
+	if aboveMax.Code != http.StatusBadRequest {
+		t.Errorf("%d, one above the spec maximum: status = %d, want 400", maximum+1, aboveMax.Code)
 	}
 }

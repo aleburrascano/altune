@@ -10,11 +10,11 @@ func FetchPaged[T any](
 	var all []T
 	for page := 0; page < maxPages; page++ {
 		items, more, err := fetch(page)
+		if err != nil && page > 0 {
+			onPartial(page, err)
+			return all, &domain.PartialResultError{Page: page, Err: err}
+		}
 		if err != nil {
-			if page > 0 {
-				onPartial(page, err)
-				return all, &domain.PartialResultError{Page: page, Err: err}
-			}
 			return nil, err
 		}
 		all = append(all, items...)

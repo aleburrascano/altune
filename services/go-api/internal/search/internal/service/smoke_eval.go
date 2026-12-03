@@ -73,11 +73,12 @@ func runChecks(ctx context.Context, svc searcher, user ids.UserId) (queries []Sm
 	queries = make([]SmokeQueryResult, 0, len(smokeChecks))
 	for _, check := range smokeChecks {
 		res, err := evalQuery(ctx, svc, user, check.query, check.expect, kinds)
-		if err != nil {
+		switch {
+		case err != nil:
 			errored++
 			slog.WarnContext(ctx, "eval.smoke.query_errored", "query", check.query, logging.KeyError, err)
 			res = SmokeQueryResult{Query: check.query, Expect: check.expect, Position: -1}
-		} else if res.Passed {
+		case res.Passed:
 			passed++
 		}
 		queries = append(queries, res)

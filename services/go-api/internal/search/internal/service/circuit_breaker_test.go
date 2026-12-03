@@ -212,6 +212,11 @@ func TestCircuitBreaker_LogsCarryCallerContext(t *testing.T) {
 			t.Fatalf("logs = %v, want none", got)
 		}
 	})
+}
+
+func TestCircuitBreaker_RecoveryLogsCarryCallerContext(t *testing.T) {
+	ctx := context.WithValue(t.Context(), breakerLogKey{}, "marker")
+	p := domain.ProviderDeezer
 
 	t.Run("recovery logs half-open then closed", func(t *testing.T) {
 		h := captureBreakerLogs(t)
@@ -243,6 +248,11 @@ func TestCircuitBreaker_LogsCarryCallerContext(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestCircuitBreaker_ProbeLeaseExpiryLogsCarryCallerContext(t *testing.T) {
+	ctx := context.WithValue(t.Context(), breakerLogKey{}, "marker")
+	p := domain.ProviderDeezer
 
 	t.Run("an expired probe lease logs the re-probe", func(t *testing.T) {
 		h := captureBreakerLogs(t)

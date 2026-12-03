@@ -110,6 +110,11 @@ func TestSpotifyAdapter_Search_mapsAllKinds(t *testing.T) {
 		t.Errorf("track source = %+v", track.Sources)
 	}
 
+	assertSpotifyAlbumAndArtist(t, byKind)
+}
+
+func assertSpotifyAlbumAndArtist(t *testing.T, byKind map[domain.ResultKind]domain.SearchResult) {
+	t.Helper()
 	album := byKind[domain.ResultKindAlbum]
 	if len(album.Sources) != 1 || album.Sources[0].ExternalID != "4yP0hdKOZPNshxUOjY0cZj" {
 		t.Errorf("album source = %+v", album.Sources)

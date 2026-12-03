@@ -560,22 +560,21 @@ func TestPostgresEventStore_AbandonedSearches(t *testing.T) {
 	}
 }
 
-func TestPostgresEventStore_Append_EventIDDedupAndMalformedIDs(t *testing.T) {
+func countEventRows(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId ids.UserId) int {
+	t.Helper()
+	var n int
+	if err := pool.QueryRow(ctx,
+		`SELECT COUNT(*) FROM search_events WHERE user_id = $1`, userId.UUID(),
+	).Scan(&n); err != nil {
+		t.Fatalf("count rows: %v", err)
+	}
+	return n
+}
+
+func TestPostgresEventStore_Append_EventIDDedup(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	ctx := t.Context()
-
-	countRows := func(t *testing.T, userId ids.UserId) int {
-		t.Helper()
-		var n int
-		if err := pool.QueryRow(ctx,
-			`SELECT COUNT(*) FROM search_events WHERE user_id = $1`, userId.UUID(),
-		).Scan(&n); err != nil {
-			t.Fatalf("count rows: %v", err)
-		}
-		return n
-	}
 
 	t.Run("valid event_id dedups the retry", func(t *testing.T) {
 		userId := newEventTestUser(t.Context(), t, pool)
@@ -586,7 +585,7 @@ func TestPostgresEventStore_Append_EventIDDedupAndMalformedIDs(t *testing.T) {
 		}
 		appendOrFatal(t.Context(), t, store, ev)
 		appendOrFatal(t.Context(), t, store, ev)
-		if n := countRows(t, userId); n != 1 {
+		if n := countEventRows(t.Context(), t, pool, userId); n != 1 {
 			t.Errorf("rows after retried critical event = %d, want 1 (ON CONFLICT no-op)", n)
 		}
 	})
@@ -605,10 +604,17 @@ func TestPostgresEventStore_Append_EventIDDedupAndMalformedIDs(t *testing.T) {
 			Payload: memory.Payload(map[string]any{"result_signature": "sig-own"}),
 		})
 
-		if n := countRows(t, victim); n != 1 {
+		if n := countEventRows(t.Context(), t, pool, victim); n != 1 {
 			t.Errorf("victim rows = %d, want 1 (another user's event_id must not swallow it)", n)
 		}
 	})
+}
+
+func TestPostgresEventStore_Append_MalformedIDs(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	store := persistence.NewPostgresEventStore(pool, clock.Now)
+	ctx := t.Context()
 
 	t.Run("malformed event_id inserts without dedup", func(t *testing.T) {
 		userId := newEventTestUser(ctx, t, pool)
@@ -617,7 +623,7 @@ func TestPostgresEventStore_Append_EventIDDedupAndMalformedIDs(t *testing.T) {
 		}
 		appendOrFatal(ctx, t, store, ev)
 		appendOrFatal(ctx, t, store, ev)
-		if n := countRows(t, userId); n != 2 {
+		if n := countEventRows(ctx, t, pool, userId); n != 2 {
 			t.Errorf("rows = %d, want 2 (unparseable event_id → NULL, no dedup)", n)
 		}
 		var nullIDs int

@@ -45,35 +45,47 @@ func NewArtistContent(t TB, providers map[domain.ProviderName]ports.ArtistConten
 	for _, part := range parts {
 		part(&p)
 	}
-	var identity service.ArtistIdentity = service.SeedPathIdentity{}
-	if p.identities != nil {
-		store, err := service.NewStoreIdentity(p.identities)
-		if err != nil {
-			t.Fatalf("artistpage.NewStoreIdentity: %v", err)
-		}
-		identity = store
-	}
-	var anchoring service.Anchoring = service.NoAnchoring{}
-	if p.anchor != nil {
-		musicBrainz, err := service.NewMusicBrainzAnchoring(p.anchor, p.breaker)
-		if err != nil {
-			t.Fatalf("artistpage.NewMusicBrainzAnchoring: %v", err)
-		}
-		anchoring = musicBrainz
-	}
-	var observer service.DiscographyObserver = service.NoDiscographyObserver{}
-	if p.events != nil {
-		telemetry, err := service.NewDiscographyTelemetry(p.events, p.tracker, clock.Now)
-		if err != nil {
-			t.Fatalf("artistpage.NewDiscographyTelemetry: %v", err)
-		}
-		observer = telemetry
-	}
-	svc, err := service.NewGetArtistContentService(providers, p.tracklists, identity, anchoring, observer, p.breaker)
+	svc, err := service.NewGetArtistContentService(providers, p.tracklists, p.identity(t), p.anchoring(t), p.observer(t), p.breaker)
 	if err != nil {
 		t.Fatalf("artistpage.NewGetArtistContentService: %v", err)
 	}
 	return svc
+}
+
+func (p artistContentParts) identity(t TB) service.ArtistIdentity {
+	t.Helper()
+	if p.identities == nil {
+		return service.SeedPathIdentity{}
+	}
+	store, err := service.NewStoreIdentity(p.identities)
+	if err != nil {
+		t.Fatalf("artistpage.NewStoreIdentity: %v", err)
+	}
+	return store
+}
+
+func (p artistContentParts) anchoring(t TB) service.Anchoring {
+	t.Helper()
+	if p.anchor == nil {
+		return service.NoAnchoring{}
+	}
+	musicBrainz, err := service.NewMusicBrainzAnchoring(p.anchor, p.breaker)
+	if err != nil {
+		t.Fatalf("artistpage.NewMusicBrainzAnchoring: %v", err)
+	}
+	return musicBrainz
+}
+
+func (p artistContentParts) observer(t TB) service.DiscographyObserver {
+	t.Helper()
+	if p.events == nil {
+		return service.NoDiscographyObserver{}
+	}
+	telemetry, err := service.NewDiscographyTelemetry(p.events, p.tracker, clock.Now)
+	if err != nil {
+		t.Fatalf("artistpage.NewDiscographyTelemetry: %v", err)
+	}
+	return telemetry
 }
 
 type albumTracksParts struct {
@@ -102,27 +114,35 @@ func NewAlbumTracks(t TB, providers map[domain.ProviderName]ports.AlbumContentPr
 	for _, part := range parts {
 		part(&p)
 	}
-	var featured service.FeaturedEnrichment = service.NoFeaturedEnrichment{}
-	if p.featured != nil {
-		deezer, err := service.NewDeezerFeaturedEnrichment(p.featured, p.breaker)
-		if err != nil {
-			t.Fatalf("artistpage.NewDeezerFeaturedEnrichment: %v", err)
-		}
-		featured = deezer
-	}
-	var fallback service.AlbumFallback = service.NoAlbumFallback{}
-	if p.fallback != nil {
-		search, err := service.NewSearchAlbumFallback(p.fallback, p.breaker)
-		if err != nil {
-			t.Fatalf("artistpage.NewSearchAlbumFallback: %v", err)
-		}
-		fallback = search
-	}
-	svc, err := service.NewGetAlbumTracksService(providers, featured, fallback, p.breaker)
+	svc, err := service.NewGetAlbumTracksService(providers, p.featuredEnrichment(t), p.albumFallback(t), p.breaker)
 	if err != nil {
 		t.Fatalf("artistpage.NewGetAlbumTracksService: %v", err)
 	}
 	return svc
+}
+
+func (p albumTracksParts) featuredEnrichment(t TB) service.FeaturedEnrichment {
+	t.Helper()
+	if p.featured == nil {
+		return service.NoFeaturedEnrichment{}
+	}
+	deezer, err := service.NewDeezerFeaturedEnrichment(p.featured, p.breaker)
+	if err != nil {
+		t.Fatalf("artistpage.NewDeezerFeaturedEnrichment: %v", err)
+	}
+	return deezer
+}
+
+func (p albumTracksParts) albumFallback(t TB) service.AlbumFallback {
+	t.Helper()
+	if p.fallback == nil {
+		return service.NoAlbumFallback{}
+	}
+	search, err := service.NewSearchAlbumFallback(p.fallback, p.breaker)
+	if err != nil {
+		t.Fatalf("artistpage.NewSearchAlbumFallback: %v", err)
+	}
+	return search
 }
 
 func NewFeaturedResolver(t TB, mb service.MBFeaturedSearcher, deezer service.DeezerFeaturedLookup) *service.FeaturedArtistResolver {

@@ -10,10 +10,8 @@ import (
 
 func ArtworkFailure(source domain.ProviderKey, err error) (string, error) {
 	var statusErr outbound.StatusError
-	if errors.As(err, &statusErr) {
-		if statusErr.UpstreamStatus() == http.StatusNotFound || statusErr.UpstreamStatus() == http.StatusBadRequest {
-			return "", nil
-		}
+	if errors.As(err, &statusErr) && (statusErr.UpstreamStatus() == http.StatusNotFound || statusErr.UpstreamStatus() == http.StatusBadRequest) {
+		return "", nil
 	}
 	return "", fmt.Errorf("%w: %s: %w", domain.ErrArtworkUnavailable, source, err)
 }

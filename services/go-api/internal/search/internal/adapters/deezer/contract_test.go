@@ -34,6 +34,11 @@ func TestProviderContracts(t *testing.T) {
 				}
 			},
 		},
+	})
+}
+
+func TestProviderContracts_ArtistAndAlbum(t *testing.T) {
+	contracttest.RunContracts(t, []contracttest.Contract{
 		{
 			Name:   "deezer artist",
 			Golden: "contract_deezer_artist.json",

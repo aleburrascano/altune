@@ -49,6 +49,10 @@ func TestDiscogsAdapter_Resolve_ArtistOnly(t *testing.T) {
 			t.Errorf("expected empty URL for track kind, got %q", url)
 		}
 	})
+}
+
+func TestDiscogsAdapter_Resolve_ArtistImage(t *testing.T) {
+	t.Parallel()
 
 	t.Run("returns primary image", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -266,7 +270,9 @@ func TestDiscogsAdapter_ResolveByIdentity(t *testing.T) {
 			t.Errorf("(%q, %v), want the first image", url, err)
 		}
 	})
+}
 
+func TestDiscogsAdapter_ResolveByIdentity_Misses(t *testing.T) {
 	t.Run("non-artist kind is a silent miss", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			t.Error("no HTTP request expected for a non-artist kind")

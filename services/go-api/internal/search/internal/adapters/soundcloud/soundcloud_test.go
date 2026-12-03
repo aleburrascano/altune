@@ -139,9 +139,9 @@ func TestSoundCloud_GetArtistAlbums_playlistsPlusStandaloneSingles(t *testing.T)
 	for _, r := range albums {
 		if r.RecordType == "single" {
 			single = r
-		} else {
-			ep = r
+			continue
 		}
+		ep = r
 	}
 	if ep.Title != "Empty Clip" || ep.RecordType != "ep" {
 		t.Errorf("EP = %+v", ep)
@@ -385,6 +385,11 @@ func TestSoundCloudAPIAdapter_Search_MapsRichMetadata(t *testing.T) {
 	if len(r.Sources) != 1 || r.Sources[0].Provider != domain.ProviderSoundCloud {
 		t.Fatalf("source not soundcloud: %+v", r.Sources)
 	}
+	assertRichSoundCloudMetadata(t, r)
+}
+
+func assertRichSoundCloudMetadata(t *testing.T, r domain.SearchResult) {
+	t.Helper()
 	if r.Sources[0].ExternalID != "12345" {
 		t.Errorf("external id = %q, want 12345", r.Sources[0].ExternalID)
 	}
@@ -1150,16 +1155,21 @@ func TestSoundCloudAPIAdapter_ConcurrentSearchesShareOneScrape(t *testing.T) {
 		close(release)
 		wg.Wait()
 
-		if scrapesInFlight != 1 {
-			t.Errorf("homepage scraped %d times while %d searches waited on it, want 1 (singleflight)", scrapesInFlight, callers)
-		}
-		if got := homeHits.Load(); got != 1 {
-			t.Errorf("homepage scraped %d times for %d concurrent searches, want 1", got, callers)
-		}
-		if got := wrongID.Load(); got != 0 {
-			t.Errorf("%d searches sent a client_id other than the scraped one", got)
-		}
+		assertOneScrape(t, scrapesInFlight, homeHits.Load(), wrongID.Load(), callers)
 	})
+}
+
+func assertOneScrape(t *testing.T, scrapesInFlight, homeHits, wrongID int32, callers int) {
+	t.Helper()
+	if scrapesInFlight != 1 {
+		t.Errorf("homepage scraped %d times while %d searches waited on it, want 1 (singleflight)", scrapesInFlight, callers)
+	}
+	if homeHits != 1 {
+		t.Errorf("homepage scraped %d times for %d concurrent searches, want 1", homeHits, callers)
+	}
+	if wrongID != 0 {
+		t.Errorf("%d searches sent a client_id other than the scraped one", wrongID)
+	}
 }
 
 func TestSoundCloudAPIAdapter_LateAuthFailureOnTheOldClientIDKeepsTheRefreshedOne(t *testing.T) {

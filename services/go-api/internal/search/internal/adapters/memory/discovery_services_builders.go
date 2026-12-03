@@ -10,6 +10,13 @@ import (
 
 func CompleteServices(t TB, given handler.DiscoveryServices) handler.DiscoveryServices {
 	t.Helper()
+	s := withNoOpStandIns(withFakeBackedServices(t, given))
+	s.RateLimits = withDefaultLimits(s.RateLimits)
+	return s
+}
+
+func withFakeBackedServices(t TB, given handler.DiscoveryServices) handler.DiscoveryServices {
+	t.Helper()
 	s := given
 	if s.Search == nil {
 		s.Search = NewSearchService(t, NewTracker(t), nil, service.NewCircuitBreaker(clock.Now))
@@ -32,9 +39,6 @@ func CompleteServices(t TB, given handler.DiscoveryServices) handler.DiscoverySe
 	if s.Related == nil {
 		s.Related = NewRelatedTracks(t, map[string]ports.RelatedTracksProvider{})
 	}
-	if s.Enrich == nil {
-		s.Enrich = handler.UnconfiguredEnrichment{}
-	}
 	if s.Suggest == nil {
 		s.Suggest = service.NewSuggestService(&FakeVocabularyStore{})
 	}
@@ -44,14 +48,22 @@ func CompleteServices(t TB, given handler.DiscoveryServices) handler.DiscoverySe
 	if s.Favorites == nil {
 		s.Favorites = NewFavorites(t, &FakeFavoritesRepo{})
 	}
-	if s.Unreleased == nil {
-		s.Unreleased = handler.NoUnreleased{}
-	}
 	if s.Enrichers.Deezer == nil {
 		s.Enrichers.Deezer = NewDeezerEnrichment(t, &DeezerEnricher{}, NewNameKeyedCache[domain.DeezerEnrichment]())
 	}
 	if s.Enrichers.Lyrics == nil {
 		s.Enrichers.Lyrics = NewLyrics(t, &LyricsProvider{}, NewNameKeyedCache[domain.DeezerLyrics]())
+	}
+	return s
+}
+
+func withNoOpStandIns(given handler.DiscoveryServices) handler.DiscoveryServices {
+	s := given
+	if s.Enrich == nil {
+		s.Enrich = handler.UnconfiguredEnrichment{}
+	}
+	if s.Unreleased == nil {
+		s.Unreleased = handler.NoUnreleased{}
 	}
 	if s.Ownership == nil {
 		s.Ownership = handler.NoOwnership{}
@@ -59,7 +71,6 @@ func CompleteServices(t TB, given handler.DiscoveryServices) handler.DiscoverySe
 	if s.ClientEvents == nil {
 		s.ClientEvents = handler.NoClientEvents{}
 	}
-	s.RateLimits = withDefaultLimits(s.RateLimits)
 	return s
 }
 

@@ -142,7 +142,13 @@ func TestAppleMusicAdapter_Search_mapsAllKinds(t *testing.T) {
 		byKind[r.Kind] = r
 	}
 
-	track := byKind[domain.ResultKindTrack]
+	assertMappedTrack(t, byKind[domain.ResultKindTrack])
+	assertMappedAlbum(t, byKind[domain.ResultKindAlbum])
+	assertMappedArtist(t, byKind[domain.ResultKindArtist])
+}
+
+func assertMappedTrack(t *testing.T, track domain.SearchResult) {
+	t.Helper()
 	if track.Title != "Blinding Lights" || track.Subtitle != "The Weeknd" {
 		t.Errorf("track = %+v", track)
 	}
@@ -170,8 +176,10 @@ func TestAppleMusicAdapter_Search_mapsAllKinds(t *testing.T) {
 	if len(track.Sources) != 1 || track.Sources[0].ExternalID != "1488408568" {
 		t.Errorf("track source = %+v", track.Sources)
 	}
+}
 
-	album := byKind[domain.ResultKindAlbum]
+func assertMappedAlbum(t *testing.T, album domain.SearchResult) {
+	t.Helper()
 	if album.TrackCount != 14 {
 		t.Errorf("album.TrackCount = %d, want 14", album.TrackCount)
 	}
@@ -184,8 +192,10 @@ func TestAppleMusicAdapter_Search_mapsAllKinds(t *testing.T) {
 	if album.Explicit == nil || !*album.Explicit {
 		t.Errorf("album Explicit = %v, want true", album.Explicit)
 	}
+}
 
-	artist := byKind[domain.ResultKindArtist]
+func assertMappedArtist(t *testing.T, artist domain.SearchResult) {
+	t.Helper()
 	if artist.Title != "The Weeknd" {
 		t.Errorf("artist.Title = %q", artist.Title)
 	}

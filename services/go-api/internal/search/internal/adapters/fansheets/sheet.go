@@ -46,9 +46,10 @@ func (c columns) parseRow(row gridRow) (trackerRow, bool) {
 	}
 	var openURL, openHost string
 	if len(links) == 0 {
-		if openURL, openHost = c.firstHTTPSLink(row); openURL == "" {
-			return trackerRow{}, false
-		}
+		openURL, openHost = c.firstHTTPSLink(row)
+	}
+	if len(links) == 0 && openURL == "" {
+		return trackerRow{}, false
 	}
 	quality := strings.TrimSpace(row.cell(c.quality).FormattedValue)
 	if c.quality < 0 {

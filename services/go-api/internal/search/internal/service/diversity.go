@@ -24,12 +24,12 @@ func EnforceDiversity(results []domain.SearchResult) []domain.SearchResult {
 
 	for _, r := range window {
 		artist := music.NormalizeForMatch(r.Subtitle)
-		if artist == "" || artistCount[artist] < maxPerArtistInTop {
-			artistCount[artist]++
-			kept = append(kept, r)
-		} else {
+		if artist != "" && artistCount[artist] >= maxPerArtistInTop {
 			overflow = append(overflow, r)
+			continue
 		}
+		artistCount[artist]++
+		kept = append(kept, r)
 	}
 
 	out := make([]domain.SearchResult, 0, len(results))
@@ -93,16 +93,15 @@ func CollapseArtistDuplicates(results []domain.SearchResult) []domain.SearchResu
 		key := music.NormalizeForMatch(r.Title)
 		pop := r.Popularity
 		g, exists := groups[key]
-		if !exists {
+		switch {
+		case !exists:
 			groups[key] = &group{primaryIdx: i, primaryPop: pop}
 			order = append(order, key)
-			continue
-		}
-		if pop > g.primaryPop {
+		case pop > g.primaryPop:
 			g.otherIdxs = append(g.otherIdxs, g.primaryIdx)
 			g.primaryIdx = i
 			g.primaryPop = pop
-		} else {
+		default:
 			g.otherIdxs = append(g.otherIdxs, i)
 		}
 	}

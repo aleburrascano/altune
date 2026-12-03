@@ -75,7 +75,9 @@ func TestCollapseArtistDuplicates(t *testing.T) {
 			t.Errorf("expected track result preserved, got kind=%s", got[1].Kind)
 		}
 	})
+}
 
+func TestCollapseArtistDuplicates_LeavesUniqueArtistsAlone(t *testing.T) {
 	t.Run("no grouping when names differ", func(t *testing.T) {
 		results := []domain.SearchResult{
 			memory.ArtistResult(domain.ProviderDeezer, "1", "Drake", memory.WithPopularity(90)),

@@ -88,9 +88,9 @@ func countProviders(merged []domain.MergedRelease) (providerCounts map[string]in
 	for _, m := range merged {
 		if len(m.Providers) == 1 {
 			singleProvider++
-			if !idBacked(m) {
-				singleProviderNoID++
-			}
+		}
+		if len(m.Providers) == 1 && !idBacked(m) {
+			singleProviderNoID++
 		}
 		for p := range m.Providers {
 			providerCounts[p.String()]++

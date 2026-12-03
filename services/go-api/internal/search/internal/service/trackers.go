@@ -81,11 +81,11 @@ func mergeTrackerSongs(genius, trackers []domain.UnreleasedSong) []domain.Unrele
 func splitDemos(songs []domain.UnreleasedSong) (others, demos []domain.UnreleasedSong) {
 	others = make([]domain.UnreleasedSong, 0, len(songs))
 	for _, song := range songs {
-		if demoBaseKey(song.Title) != "" {
-			demos = append(demos, song)
-		} else {
+		if demoBaseKey(song.Title) == "" {
 			others = append(others, song)
+			continue
 		}
+		demos = append(demos, song)
 	}
 	return others, demos
 }
@@ -212,17 +212,19 @@ func withoutReleasedVersions(songs []domain.UnreleasedSong, catalogTitles []stri
 	}
 	kept := make([]domain.UnreleasedSong, 0, len(songs))
 	for _, song := range songs {
-		if len(song.Versions) == 0 {
-			if _, isReleased := released[titleKey(song.Title)]; !isReleased {
-				kept = append(kept, song)
-			}
-			continue
-		}
-		if song, ok := withoutReleasedCopies(song, released); ok {
+		if song, ok := unreleasedRemainder(song, released); ok {
 			kept = append(kept, song)
 		}
 	}
 	return kept
+}
+
+func unreleasedRemainder(song domain.UnreleasedSong, released map[string]struct{}) (domain.UnreleasedSong, bool) {
+	if len(song.Versions) > 0 {
+		return withoutReleasedCopies(song, released)
+	}
+	_, isReleased := released[titleKey(song.Title)]
+	return song, !isReleased
 }
 
 func withoutReleasedCopies(song domain.UnreleasedSong, released map[string]struct{}) (domain.UnreleasedSong, bool) {
