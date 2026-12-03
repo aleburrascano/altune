@@ -16,43 +16,30 @@ import (
 	"github.com/google/uuid"
 )
 
-type validator struct{ *Config }
-
-func (c validator) validate() error {
-	if err := c.validateSupabase(); err != nil {
-		return err
-	}
-	if err := c.validateTuning(); err != nil {
-		return err
-	}
-	if err := c.validateSilentDefaults(); err != nil {
-		return err
-	}
-	if err := c.validateCORSOrigins(); err != nil {
-		return err
-	}
-	if err := c.validateOverseerPrincipal(); err != nil {
-		return err
-	}
-	if err := c.validateAudioKeyPrefix(); err != nil {
-		return err
-	}
-	if err := c.validateTransportSecurity(); err != nil {
-		return err
-	}
-	if err := c.validateAlerting(); err != nil {
-		return err
-	}
-	if err := c.validateDiscoverySearch(); err != nil {
-		return err
-	}
-	if err := c.validateUnreleasedSource(); err != nil {
-		return err
-	}
-	return c.validateRedis()
+var startupChecks = []func(*Config) error{
+	validateSupabase,
+	validateTuning,
+	validateSilentDefaults,
+	validateCORSOrigins,
+	validateOverseerPrincipal,
+	validateAudioKeyPrefix,
+	validateTransportSecurity,
+	validateAlerting,
+	validateDiscoverySearch,
+	validateUnreleasedSource,
+	validateRedis,
 }
 
-func (c validator) validateUnreleasedSource() error {
+func validate(c *Config) error {
+	for _, check := range startupChecks {
+		if err := check(c); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateUnreleasedSource(c *Config) error {
 	if c.UnreleasedSource != "store" && c.UnreleasedSource != "cache" {
 		return fmt.Errorf("UNRELEASED_SOURCE must be store or cache, got %q", c.UnreleasedSource)
 	}
@@ -63,7 +50,7 @@ var discoverySearchProviderNames = []string{
 	"deezer", "applemusic", "musicbrainz", "lastfm", "soundcloud", "youtube", "amazonmusic", "spotify",
 }
 
-func (c validator) validateDiscoverySearch() error {
+func validateDiscoverySearch(c *Config) error {
 	if c.DiscoverySearchDeadline < 0 {
 		return fmt.Errorf("DISCOVERY_SEARCH_DEADLINE must not be negative, got %s", c.DiscoverySearchDeadline)
 	}
@@ -75,10 +62,10 @@ func (c validator) validateDiscoverySearch() error {
 			return fmt.Errorf("%s must be positive, got %s", key, ttl)
 		}
 	}
-	return c.validateDiscoverySearchProviders()
+	return validateDiscoverySearchProviders(c)
 }
 
-func (c validator) validateDiscoverySearchProviders() error {
+func validateDiscoverySearchProviders(c *Config) error {
 	for _, name := range c.DiscoverySearchProviders {
 		if !slices.Contains(discoverySearchProviderNames, name) {
 			return fmt.Errorf("DISCOVERY_SEARCH_PROVIDERS: unknown provider %q (known: %s)",
@@ -88,11 +75,11 @@ func (c validator) validateDiscoverySearchProviders() error {
 	return nil
 }
 
-func (c validator) validateAlerting() error {
+func validateAlerting(c *Config) error {
 	if c.AlertZeroResultThreshold < 0 {
 		return fmt.Errorf("ALERT_ZERO_RESULT_THRESHOLD must be >= 0, got %d", c.AlertZeroResultThreshold)
 	}
-	if err := c.validateAlertEmail(); err != nil {
+	if err := validateAlertEmail(c); err != nil {
 		return err
 	}
 	if c.AlertWebhookURL == "" {
@@ -106,7 +93,7 @@ func (c validator) validateAlerting() error {
 
 var alertEmailPattern = regexp.MustCompile(`^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$`)
 
-func (c validator) validateAlertEmail() error {
+func validateAlertEmail(c *Config) error {
 	if c.ResendAPIKey != "" && c.AlertEmailTo == "" {
 		return errors.New("ALERT_EMAIL_TO must be set when RESEND_API_KEY is set")
 	}
@@ -122,8 +109,8 @@ func (c validator) validateAlertEmail() error {
 	return nil
 }
 
-func (c validator) validateTransportSecurity() error {
-	if c.Capabilities().isKnownNonProductionEnv() {
+func validateTransportSecurity(c *Config) error {
+	if c.Environment().isKnownNonProductionEnv() {
 		return nil
 	}
 	if err := validateDatabaseTLS(c.DatabaseURL); err != nil {
@@ -161,11 +148,11 @@ func validateObjectStorageEndpoint(endpoint string) error {
 
 var audioKeyPrefixPattern = regexp.MustCompile(`^[a-z0-9-]+/$`)
 
-func (c validator) validateAudioKeyPrefix() error {
+func validateAudioKeyPrefix(c *Config) error {
 	if c.AudioKeyPrefix == "" {
 		return nil
 	}
-	if !c.Capabilities().isKnownNonProductionEnv() {
+	if !c.Environment().isKnownNonProductionEnv() {
 		return fmt.Errorf("AUDIO_KEY_PREFIX may be set only when ENV is development, test or staging, got ENV=%q and prefix %q", c.Env, c.AudioKeyPrefix)
 	}
 	if !audioKeyPrefixPattern.MatchString(c.AudioKeyPrefix) {
@@ -180,7 +167,7 @@ const (
 	maxAcquisitionUpgradeRetryAfter = 30 * 24 * time.Hour
 )
 
-func (c validator) validateAcquisitionUpgrade() error {
+func validateAcquisitionUpgrade(c *Config) error {
 	if c.AcquisitionUpgradePerHour < 1 || c.AcquisitionUpgradePerHour > maxAcquisitionUpgradePerHour {
 		return fmt.Errorf("ACQUISITION_UPGRADE_PER_HOUR must be between 1 and %d, got %d", maxAcquisitionUpgradePerHour, c.AcquisitionUpgradePerHour)
 	}
@@ -209,7 +196,7 @@ func (c validator) validateAcquisitionUpgrade() error {
 	return nil
 }
 
-func (c validator) validateRedis() error {
+func validateRedis(c *Config) error {
 	if c.RedisURL == "" {
 		return nil
 	}
@@ -219,8 +206,8 @@ func (c validator) validateRedis() error {
 	return nil
 }
 
-func (c validator) validateTuning() error {
-	if c.MusicBrainzUserAgent == "" && !c.Capabilities().isKnownNonProductionEnv() {
+func validateTuning(c *Config) error {
+	if c.MusicBrainzUserAgent == "" && !c.Environment().isKnownNonProductionEnv() {
 		return fmt.Errorf("MUSICBRAINZ_USER_AGENT must be set unless ENV is development, test or staging, got ENV=%q", c.Env)
 	}
 	if c.MusicBrainzUserAgent != "" {
@@ -246,7 +233,7 @@ func (c validator) validateTuning() error {
 	if c.DetachedDrainBudgetSeconds < 1 {
 		return fmt.Errorf("DETACHED_DRAIN_BUDGET_SECONDS must be >= 1, got %d", c.DetachedDrainBudgetSeconds)
 	}
-	if err := c.validateAcquisitionUpgrade(); err != nil {
+	if err := validateAcquisitionUpgrade(c); err != nil {
 		return err
 	}
 	if c.PlaybackQueueRateEvery <= 0 {
@@ -270,13 +257,13 @@ func (c validator) validateTuning() error {
 	if c.MusicDirTimeout <= 0 {
 		return fmt.Errorf("MUSIC_DIR_TIMEOUT must be > 0, got %s", c.MusicDirTimeout)
 	}
-	if err := c.validateAudioSources(); err != nil {
+	if err := validateAudioSources(c); err != nil {
 		return err
 	}
-	if err := c.validateCookieFile(); err != nil {
+	if err := validateCookieFile(c); err != nil {
 		return err
 	}
-	if err := c.validateYtDLPRuntime(); err != nil {
+	if err := validateYtDLPRuntime(c); err != nil {
 		return err
 	}
 	if !isUnitFraction(c.ExplorationRate) {
@@ -285,20 +272,20 @@ func (c validator) validateTuning() error {
 	if !isUnitFraction(c.AcquisitionConfidenceFloor) {
 		return fmt.Errorf("ACQUISITION_CONFIDENCE_FLOOR must be between 0 and 1, got %v", c.AcquisitionConfidenceFloor)
 	}
-	if err := c.validateTrackers(); err != nil {
+	if err := validateTrackers(c); err != nil {
 		return err
 	}
-	return c.validateGeniusUnreleased()
+	return validateGeniusUnreleased(c)
 }
 
-func (c validator) validateTrackers() error {
+func validateTrackers(c *Config) error {
 	if c.Capabilities().HasTrackers() && strings.TrimSpace(c.TrackerHubSheetID) == "" {
 		return errors.New("TRACKER_HUB_SHEET_ID must be set when GOOGLE_SHEETS_API_KEY is set")
 	}
 	return nil
 }
 
-func (c validator) validateGeniusUnreleased() error {
+func validateGeniusUnreleased(c *Config) error {
 	if c.GeniusUnreleasedMaxPages < 1 {
 		return fmt.Errorf("GENIUS_UNRELEASED_MAX_PAGES must be >= 1, got %d", c.GeniusUnreleasedMaxPages)
 	}
@@ -323,17 +310,17 @@ func (c validator) validateGeniusUnreleased() error {
 	return nil
 }
 
-func (c validator) validateAudioSources() error {
+func validateAudioSources(c *Config) error {
 	if c.YtMusicEnabled || c.YtDLPEnabled {
 		return nil
 	}
-	if c.Capabilities().AcquisitionFixtureEnabled() || c.AcquisitionPaused {
+	if c.Environment().AcquisitionFixtureEnabled() || c.AcquisitionPaused {
 		return nil
 	}
 	return errors.New("no audio source enabled: enable YTMUSIC_ENABLED or YTDLP_ENABLED (or set ACQUISITION_PAUSED=true)")
 }
 
-func (c validator) validateCookieFile() error {
+func validateCookieFile(c *Config) error {
 	if c.YtDLPCookieFile == "" {
 		return nil
 	}
@@ -349,7 +336,7 @@ var potURLPattern = regexp.MustCompile(`^https?://[A-Za-z0-9.-]+(:\d+)?/?$`)
 
 var remoteComponentsPattern = regexp.MustCompile(`^[A-Za-z0-9_.:@/-]+(,[A-Za-z0-9_.:@/-]+)*$`)
 
-func (c validator) validateYtDLPRuntime() error {
+func validateYtDLPRuntime(c *Config) error {
 	if c.YtDLPJSRuntime != "" && !allowedJSRuntimes[c.YtDLPJSRuntime] {
 		return fmt.Errorf("YTDLP_JS_RUNTIME must be one of node, deno (or empty), got %q", c.YtDLPJSRuntime)
 	}
@@ -364,7 +351,7 @@ func (c validator) validateYtDLPRuntime() error {
 
 var knownLogLevels = map[string]bool{"DEBUG": true, "INFO": true, "WARN": true, "WARNING": true, "ERROR": true}
 
-func (c validator) validateSilentDefaults() error {
+func validateSilentDefaults(c *Config) error {
 	for _, p := range []struct {
 		name  string
 		value int
@@ -390,7 +377,7 @@ func isUnitFraction(v float64) bool {
 	return v >= 0 && v <= 1
 }
 
-func (c validator) validateCORSOrigins() error {
+func validateCORSOrigins(c *Config) error {
 	for _, origin := range c.CORSOrigins {
 		if err := validateCORSOrigin(origin); err != nil {
 			return err
@@ -414,7 +401,7 @@ func isBareOrigin(u *url.URL) bool {
 	return u.Path == "" && u.RawQuery == "" && u.Fragment == "" && u.User == nil
 }
 
-func (c validator) validateOverseerPrincipal() error {
+func validateOverseerPrincipal(c *Config) error {
 	id, err := canonicalUserID("OVERSEER_PRINCIPAL_ID", c.OverseerPrincipalID)
 	if err != nil {
 		return err
@@ -443,7 +430,7 @@ func parseAbsoluteURL(field, value string) (*url.URL, error) {
 	return u, nil
 }
 
-func (c validator) validateSupabase() error {
+func validateSupabase(c *Config) error {
 	if c.SupabaseJWTJWKSURL == "" {
 		return fmt.Errorf("SUPABASE_JWT_JWKS_URL must be set (HS256 mode is not supported)")
 	}

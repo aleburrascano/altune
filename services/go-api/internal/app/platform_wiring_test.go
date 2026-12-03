@@ -812,8 +812,12 @@ func TestLive_CarriesAuthCatalogAndPlaybackFailureCounters(t *testing.T) {
 func withRegistry(t *testing.T, base monitoring.LiveSources, metrics *telemetry.Registry, latency *requestmetrics.Registry) monitoring.LiveSources {
 	t.Helper()
 	s := app.LiveSourcesOf(metrics, latency)
-	s.PoolStats, s.EventBus, s.EventTap, s.EventFeed, s.AlertMonitor, s.Background =
-		base.PoolStats, base.EventBus, base.EventTap, base.EventFeed, base.AlertMonitor, base.Background
+	s.PoolStats = base.PoolStats
+	s.EventBus = base.EventBus
+	s.EventTap = base.EventTap
+	s.EventFeed = base.EventFeed
+	s.AlertMonitor = base.AlertMonitor
+	s.Background = base.Background
 	return s
 }
 

@@ -1,59 +1,9 @@
 package config
 
-import "strings"
-
 type capabilities struct{ cfg *Config }
 
 func (c *Config) Capabilities() capabilities {
 	return capabilities{cfg: c}
-}
-
-func (c *Config) HasOCIS3() bool {
-	return c.Capabilities().HasOCIS3()
-}
-
-func (k capabilities) normalizedEnv() string {
-	return strings.ToLower(strings.TrimSpace(k.cfg.Env))
-}
-
-var knownNonProductionEnvs = map[string]bool{
-	"development": true,
-	"test":        true,
-	"staging":     true,
-}
-
-func (k capabilities) isKnownNonProductionEnv() bool {
-	return knownNonProductionEnvs[k.normalizedEnv()]
-}
-
-func (k capabilities) IsDevelopment() bool {
-	return k.normalizedEnv() == "development"
-}
-
-var nonProdHookEnvs = map[string]bool{
-	"development": true,
-	"test":        true,
-}
-
-func (k capabilities) TestAuthEnabled() bool {
-	if !k.cfg.TestAuthOptIn || k.cfg.envDefaulted {
-		return false
-	}
-	return nonProdHookEnvs[k.normalizedEnv()]
-}
-
-func (k capabilities) ProviderReplayEnabled() bool {
-	if !k.cfg.ProviderReplayOptIn || k.cfg.ProviderReplayDir == "" {
-		return false
-	}
-	return nonProdHookEnvs[k.normalizedEnv()]
-}
-
-func (k capabilities) AcquisitionFixtureEnabled() bool {
-	if !k.cfg.AcquisitionFixtureOptIn && !k.ProviderReplayEnabled() {
-		return false
-	}
-	return nonProdHookEnvs[k.normalizedEnv()]
 }
 
 func (k capabilities) HasOCIS3() bool {
