@@ -106,14 +106,14 @@ func (r *running) awaitServing(ctx context.Context) error {
 		}
 		return isClosed(r.done)
 	}
-	if timingtest.Within(serveWait, served) {
-		if isClosed(r.done) {
-			return fmt.Errorf("Run returned before serving: %w", r.err)
-		}
-		return nil
+	if !timingtest.Within(serveWait, served) {
+		r.cancel()
+		return fmt.Errorf("the app did not answer /health within %v", serveWait)
 	}
-	r.cancel()
-	return fmt.Errorf("the app did not answer /health within %v", serveWait)
+	if isClosed(r.done) {
+		return fmt.Errorf("Run returned before serving: %w", r.err)
+	}
+	return nil
 }
 
 func (r *running) get(ctx context.Context, path, token string) (int, []byte, error) {
@@ -312,9 +312,10 @@ func failing(id domain.BucketID) *fakeBucket {
 
 func panicking(id domain.BucketID, where string) *fakeBucket {
 	b := &fakeBucket{id: id}
-	if where == "collect" {
+	switch where {
+	case "collect":
 		b.collect = func(context.Context, int32) ([]domain.Signal, error) { panic("collect blew up") }
-	} else {
+	default:
 		b.store = func([]domain.Signal) { panic("store blew up") }
 	}
 	return b

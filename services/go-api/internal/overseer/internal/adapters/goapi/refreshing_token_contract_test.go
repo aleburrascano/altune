@@ -378,13 +378,13 @@ func TestRefreshingRejectsExpiredAndBadExp(t *testing.T) {
 			clock := rtsClock()
 			stub := &rtsStub{clock: clock, lifetime: time.Hour, rawBody: raw}
 			src, _ := rtsNewSource(t, stub)
-			if _, err := src.Token(t.Context()); err == nil {
+			_, err := src.Token(t.Context())
+			if err == nil {
 				t.Fatalf("want a typed error for %s response", name)
-			} else {
-				var tre *goapi.TokenRefreshError
-				if !errors.As(err, &tre) {
-					t.Fatalf("error %v is not a *goapihttp.TokenRefreshError", err)
-				}
+			}
+			var tre *goapi.TokenRefreshError
+			if !errors.As(err, &tre) {
+				t.Fatalf("error %v is not a *goapihttp.TokenRefreshError", err)
 			}
 		})
 	}
@@ -939,6 +939,11 @@ func TestThrottled429TakesNoRetryAndClassifiesThrottled(t *testing.T) {
 	}
 }
 
+func holdLate(r *http.Request, arrived chan struct{}, release <-chan struct{}) bool {
+	close(arrived)
+	return awaitClosed(r, release)
+}
+
 func TestLate401OnSupersededTokenKeepsTheFreshToken(t *testing.T) {
 	stub := &rtsStub{clock: rtsClock(), lifetime: time.Hour}
 	src, _ := rtsNewSource(t, stub)
@@ -952,12 +957,9 @@ func TestLate401OnSupersededTokenKeepsTheFreshToken(t *testing.T) {
 			_, _ = io.WriteString(w, `{"db":"ok","redis":"ok","auth":"ok"}`)
 			return
 		}
-		if staleCalls.Add(1) == 1 {
-			close(lateArrived)
-			if !awaitClosed(r, releaseLate) {
-				w.WriteHeader(http.StatusGatewayTimeout)
-				return
-			}
+		if staleCalls.Add(1) == 1 && !holdLate(r, lateArrived, releaseLate) {
+			w.WriteHeader(http.StatusGatewayTimeout)
+			return
 		}
 		w.WriteHeader(http.StatusUnauthorized)
 	}))
@@ -1118,13 +1120,13 @@ func TestSpentRefreshTokenAdoptsTheNewerPersistedTokenWithoutBackoff(t *testing.
 	const newer = "newer-refresh-from-another-writer"
 	stub := &rtsRotatingStub{clock: clock}
 	stub.respond = func(presented string, n int) (int, string) {
-		if presented != newer {
-			if err := os.WriteFile(store.Path, []byte(newer), 0o600); err != nil {
-				t.Errorf("write newer token: %v", err)
-			}
-			return http.StatusBadRequest, ""
+		if presented == newer {
+			return http.StatusOK, fmt.Sprintf("rotated-refresh-%d", n)
 		}
-		return http.StatusOK, fmt.Sprintf("rotated-refresh-%d", n)
+		if err := os.WriteFile(store.Path, []byte(newer), 0o600); err != nil {
+			t.Errorf("write newer token: %v", err)
+		}
+		return http.StatusBadRequest, ""
 	}
 	srv := httptest.NewServer(stub)
 	t.Cleanup(srv.Close)
@@ -1494,44 +1496,47 @@ func TestSpentRefreshTokenWithoutCredentialsBacksOffWithoutSigningIn(t *testing.
 
 func TestFailingPasswordGrantBacksOffAndNeverLogsThePassword(t *testing.T) {
 	for _, status := range []int{http.StatusBadRequest, http.StatusTooManyRequests} {
-		t.Run(http.StatusText(status), func(t *testing.T) {
-			logs := pgCaptureLogs(t)
-			clock := rtsClock()
-			stub := newPGStub(clock)
-			stub.passwordStatus.Store(int64(status))
-			src := pgSource(t, stub, rtsSeedRefresh, rtsTokenFile(t), goapi.RefreshSettings{GrantEmail: pgEmail, GrantPassword: pgPassword})
+		t.Run(http.StatusText(status), func(t *testing.T) { requireFailingGrantBacksOffQuietly(t, status) })
+	}
+}
 
-			_, err := src.Token(t.Context())
-			var refreshErr *goapi.TokenRefreshError
-			if !errors.As(err, &refreshErr) || refreshErr.Stage != "password_grant" || refreshErr.Status != status {
-				t.Fatalf("Token = %v, want a password_grant failure with status %d", err, status)
-			}
-			for i := 0; i < 20; i++ {
-				if _, err := src.Token(t.Context()); err == nil {
-					t.Fatal("a backed-off source must keep failing closed")
-				}
-			}
-			if got := stub.passwordCalls.Load(); got != 1 {
-				t.Fatalf("password grants = %d, want 1 per backoff window", got)
-			}
+func requireFailingGrantBacksOffQuietly(t *testing.T, status int) {
+	t.Helper()
+	logs := pgCaptureLogs(t)
+	clock := rtsClock()
+	stub := newPGStub(clock)
+	stub.passwordStatus.Store(int64(status))
+	src := pgSource(t, stub, rtsSeedRefresh, rtsTokenFile(t), goapi.RefreshSettings{GrantEmail: pgEmail, GrantPassword: pgPassword})
 
-			clock.advance(rtsBackoffMax)
-			_, _ = src.Token(t.Context())
-			if got := stub.passwordCalls.Load(); got != 2 {
-				t.Fatalf("password grants = %d, want one more once the window elapsed", got)
-			}
+	_, err := src.Token(t.Context())
+	var refreshErr *goapi.TokenRefreshError
+	if !errors.As(err, &refreshErr) || refreshErr.Stage != "password_grant" || refreshErr.Status != status {
+		t.Fatalf("Token = %v, want a password_grant failure with status %d", err, status)
+	}
+	for i := 0; i < 20; i++ {
+		if _, err := src.Token(t.Context()); err == nil {
+			t.Fatal("a backed-off source must keep failing closed")
+		}
+	}
+	if got := stub.passwordCalls.Load(); got != 1 {
+		t.Fatalf("password grants = %d, want 1 per backoff window", got)
+	}
 
-			logs.WriteString(src.String())
-			slog.InfoContext(t.Context(), "wired", "source", src)
-			for _, secret := range []string{pgPassword, rtsSeedRefresh, "anon-key-SECRET"} {
-				if strings.Contains(logs.String(), secret) || strings.Contains(err.Error(), secret) {
-					t.Fatalf("secret %q leaked into logs or error: %s", secret, logs.String())
-				}
-			}
-			if !strings.Contains(logs.String(), "read-only token refresh failed at password_grant") {
-				t.Fatalf("failed sign-in not logged under the deploy gate's signature: %s", logs.String())
-			}
-		})
+	clock.advance(rtsBackoffMax)
+	_, _ = src.Token(t.Context())
+	if got := stub.passwordCalls.Load(); got != 2 {
+		t.Fatalf("password grants = %d, want one more once the window elapsed", got)
+	}
+
+	logs.WriteString(src.String())
+	slog.InfoContext(t.Context(), "wired", "source", src)
+	for _, secret := range []string{pgPassword, rtsSeedRefresh, "anon-key-SECRET"} {
+		if strings.Contains(logs.String(), secret) || strings.Contains(err.Error(), secret) {
+			t.Fatalf("secret %q leaked into logs or error: %s", secret, logs.String())
+		}
+	}
+	if !strings.Contains(logs.String(), "read-only token refresh failed at password_grant") {
+		t.Fatalf("failed sign-in not logged under the deploy gate's signature: %s", logs.String())
 	}
 }
 

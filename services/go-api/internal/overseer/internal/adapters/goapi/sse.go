@@ -33,10 +33,14 @@ func newSSEDecoder(r io.Reader) *sseDecoder {
 func (d *sseDecoder) next() (domain.Event, error) {
 	for d.sc.Scan() {
 		line := d.sc.Text()
+		var accumulateErr error
 		if line != "" {
-			if err := d.accumulate(line); err != nil {
-				return domain.Event{}, err
-			}
+			accumulateErr = d.accumulate(line)
+		}
+		if accumulateErr != nil {
+			return domain.Event{}, accumulateErr
+		}
+		if line != "" {
 			continue
 		}
 		if ev, ok := d.flush(); ok {

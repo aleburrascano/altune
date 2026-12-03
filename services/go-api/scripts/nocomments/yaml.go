@@ -162,15 +162,12 @@ func (sc *yamlScanner) consumeBody(ln yamlLine) bool {
 	}
 	indent := skipBlanks(sc.src, ln.start, ln.end) - ln.start
 	b := sc.open
-	if b.first == 0 {
-		if indent <= sc.openParent {
-			sc.closeBlock()
-			return false
-		}
-		b.first, b.indent = ln.number, indent
-	} else if indent < b.indent {
+	switch {
+	case b.first == 0 && indent <= sc.openParent, b.first != 0 && indent < b.indent:
 		sc.closeBlock()
 		return false
+	case b.first == 0:
+		b.first, b.indent = ln.number, indent
 	}
 	b.last = ln.number
 	return true
@@ -178,29 +175,31 @@ func (sc *yamlScanner) consumeBody(ln yamlLine) bool {
 
 func (sc *yamlScanner) scanLineHead(ln yamlLine) int {
 	i := skipBlanks(sc.src, ln.start, ln.end)
-	if sc.plainOpen && sc.flow == 0 {
-		if i >= ln.end {
-			return i
-		}
-		if i-ln.start > sc.plainParent {
-			sc.scalarStart = false
-			return i
-		}
+	continuing := sc.plainOpen && sc.flow == 0
+	if continuing && i >= ln.end {
+		return i
+	}
+	if continuing && i-ln.start > sc.plainParent {
+		sc.scalarStart = false
+		return i
+	}
+	if continuing {
 		sc.plainOpen = false
 	}
 	sc.parent = -1
 	sc.sawKey = false
-	if sc.flow == 0 {
-		sc.scalarStart = true
-		if isDocumentMarker(sc.src, ln, i) {
-			return skipBlanks(sc.src, i+documentMarkerLen, ln.end)
-		}
-		for i < ln.end && (sc.src[i] == '-' || sc.src[i] == '?') && indicatorEnd(sc.src, i, ln.end) {
-			sc.parent = i - ln.start
-			i = skipBlanks(sc.src, i+1, ln.end)
-		}
-		sc.entryCol = i - ln.start
+	if sc.flow != 0 {
+		return i
 	}
+	sc.scalarStart = true
+	if isDocumentMarker(sc.src, ln, i) {
+		return skipBlanks(sc.src, i+documentMarkerLen, ln.end)
+	}
+	for i < ln.end && (sc.src[i] == '-' || sc.src[i] == '?') && indicatorEnd(sc.src, i, ln.end) {
+		sc.parent = i - ln.start
+		i = skipBlanks(sc.src, i+1, ln.end)
+	}
+	sc.entryCol = i - ln.start
 	return i
 }
 
@@ -381,11 +380,11 @@ func workflowScan(src []byte) ([]span, []int, error) {
 		}
 		for _, h := range hits {
 			line := b.first + h.line - 1
-			if h.whole {
-				spans = append(spans, sourceLineSpan(src, starts, line))
-			} else {
+			if !h.whole {
 				leftovers = append(leftovers, line)
+				continue
 			}
+			spans = append(spans, sourceLineSpan(src, starts, line))
 		}
 	}
 	if err := ensureEveryRunHasBlock(runs, blocks); err != nil {
@@ -453,22 +452,22 @@ func collectStepRuns(n *yaml.Node, ctx stepContext, runs map[int]*yaml.Node) err
 		return collectChildRuns(n, childStepContext(n, ctx), runs)
 	}
 	for i := 0; i+1 < len(n.Content); i += 2 {
-		key, valueNode := n.Content[i], n.Content[i+1]
-		if ctx == stepMapping && key.Value == "run" {
-			if err := recordRun(valueNode, runs); err != nil {
-				return err
-			}
-			continue
-		}
-		next := noStepContext
-		if key.Value == "steps" && valueNode.Kind == yaml.SequenceNode {
-			next = stepsSequence
-		}
-		if err := collectStepRuns(valueNode, next, runs); err != nil {
+		if err := collectEntryRuns(n.Content[i], n.Content[i+1], ctx, runs); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func collectEntryRuns(key, valueNode *yaml.Node, ctx stepContext, runs map[int]*yaml.Node) error {
+	if ctx == stepMapping && key.Value == "run" {
+		return recordRun(valueNode, runs)
+	}
+	next := noStepContext
+	if key.Value == "steps" && valueNode.Kind == yaml.SequenceNode {
+		next = stepsSequence
+	}
+	return collectStepRuns(valueNode, next, runs)
 }
 
 func childStepContext(n *yaml.Node, ctx stepContext) stepContext {

@@ -8,17 +8,18 @@ import (
 )
 
 func ResolveBinary(name, dir string) string {
-	if dir != "" {
-		suffix := ""
-		if runtime.GOOS == "windows" {
-			suffix = ".exe"
-		}
-		full := filepath.Join(dir, name+suffix)
-		if _, err := os.Stat(full); err == nil {
-			return full
-		}
+	if dir == "" {
+		return name
 	}
-	return name
+	suffix := ""
+	if runtime.GOOS == "windows" {
+		suffix = ".exe"
+	}
+	full := filepath.Join(dir, name+suffix)
+	if _, err := os.Stat(full); err != nil {
+		return name
+	}
+	return full
 }
 
 func BinaryRunnable(path string) bool {

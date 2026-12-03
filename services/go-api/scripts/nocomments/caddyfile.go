@@ -179,21 +179,32 @@ func (st *caddyScanState) spaceChar(ch rune, pos int) error {
 	if ch == '\r' {
 		return nil
 	}
+	var err error
 	if ch == '\n' {
-		if t.escaped {
-			st.joinedNewline = pos
-			t.escaped = false
-		}
-		if t.comment {
-			if err := st.endComment(pos); err != nil {
-				return err
-			}
-			t.comment = false
-		}
+		err = st.endLine(pos)
+	}
+	if err != nil {
+		return err
 	}
 	if len(t.val) > 0 {
 		st.tok = caddyToken{}
 	}
+	return nil
+}
+
+func (st *caddyScanState) endLine(pos int) error {
+	t := &st.tok
+	if t.escaped {
+		st.joinedNewline = pos
+		t.escaped = false
+	}
+	if !t.comment {
+		return nil
+	}
+	if err := st.endComment(pos); err != nil {
+		return err
+	}
+	t.comment = false
 	return nil
 }
 
@@ -207,14 +218,13 @@ func (st *caddyScanState) plainChar(ch rune, pos int) {
 	if t.comment || st.openQuote(ch) {
 		return
 	}
-	if t.escaped {
-		if ch == '<' {
-			t.heredocEscaped = true
-		} else {
-			t.val = append(t.val, '\\')
-		}
-		t.escaped = false
+	if t.escaped && ch == '<' {
+		t.heredocEscaped = true
 	}
+	if t.escaped && ch != '<' {
+		t.val = append(t.val, '\\')
+	}
+	t.escaped = false
 	t.val = append(t.val, ch)
 }
 
@@ -231,10 +241,12 @@ func (st *caddyScanState) openQuote(ch rune) bool {
 
 func (st *caddyScanState) finish() error {
 	t := &st.tok
+	var err error
 	if t.comment {
-		if err := st.endComment(len(st.src)); err != nil {
-			return err
-		}
+		err = st.endComment(len(st.src))
+	}
+	if err != nil {
+		return err
 	}
 	if t.quoted || t.backtick {
 		return fmt.Errorf("unterminated quoted token starting at line %d", t.openLine)

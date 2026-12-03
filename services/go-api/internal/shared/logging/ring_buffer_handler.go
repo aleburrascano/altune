@@ -32,11 +32,11 @@ func (h *ringHandler) Handle(ctx context.Context, r slog.Record) error {
 		Message: capRingText(r.Message),
 		Attrs:   h.flattenedAttrs(r),
 	})
-	if h.inner.Enabled(ctx, r.Level) {
-		if err := h.inner.Handle(ctx, r); err != nil {
-			return fmt.Errorf("handle: %w", err)
-		}
+	if !h.inner.Enabled(ctx, r.Level) {
 		return nil
+	}
+	if err := h.inner.Handle(ctx, r); err != nil {
+		return fmt.Errorf("handle: %w", err)
 	}
 	return nil
 }

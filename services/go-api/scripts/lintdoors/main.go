@@ -92,17 +92,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if exports {
-		if err := s.addUnusedExports(); err != nil {
-			say(stderr, "lintdoors: %v\n", err)
-			return 2
-		}
+		err = s.addUnusedExports()
 	}
-	if summary {
-		if err := printSummary(stdout, s); err != nil {
-			say(stderr, "lintdoors: %v\n", err)
-			return 2
-		}
-	} else {
+	if err == nil && summary {
+		err = printSummary(stdout, s)
+	}
+	if err != nil {
+		say(stderr, "lintdoors: %v\n", err)
+		return 2
+	}
+	if !summary {
 		for _, v := range s.violations {
 			say(stdout, "%s\n", describe(v))
 		}
@@ -315,22 +314,26 @@ func (s *scan) scanFile(file string) error {
 			continue
 		}
 		v := violation{file: file, line: fset.Position(imp.Pos()).Line, pkg: target, module: module, importer: importer}
-		if kind, bad := s.importRule(ownModule, module, sub); bad {
-			v.kind = kind
-			s.violations = append(s.violations, v)
-			continue
-		}
-		switch {
-		case isTestSupport(target) && !isTest && !isTestSupport(importer):
-			v.kind = kindTestSupport
-			s.violations = append(s.violations, v)
-		case sub == "" && module != ownModule:
-			s.recordUse(f, imp, module, outsideFlag(file, importer))
-		case sub == "" && importer != "internal/"+module:
-			s.recordUse(f, imp, module, usedInside)
-		}
+		s.judgeImport(f, imp, v, ownModule, sub, isTest)
 	}
 	return nil
+}
+
+func (s *scan) judgeImport(f *ast.File, imp *ast.ImportSpec, v violation, ownModule, sub string, isTest bool) {
+	if kind, bad := s.importRule(ownModule, v.module, sub); bad {
+		v.kind = kind
+		s.violations = append(s.violations, v)
+		return
+	}
+	switch {
+	case isTestSupport(v.pkg) && !isTest && !isTestSupport(v.importer):
+		v.kind = kindTestSupport
+		s.violations = append(s.violations, v)
+	case sub == "" && v.module != ownModule:
+		s.recordUse(f, imp, v.module, outsideFlag(v.file, v.importer))
+	case sub == "" && v.importer != "internal/"+v.module:
+		s.recordUse(f, imp, v.module, usedInside)
+	}
 }
 
 func outsideFlag(file, importer string) int {
@@ -417,22 +420,8 @@ func (s *scan) addUnusedExports() error {
 	}
 	sort.Strings(modules)
 	for _, m := range modules {
-		names, err := rootExports(filepath.Join(s.root, "internal", filepath.FromSlash(m)))
-		if err != nil {
+		if err := s.addUnusedExportsOf(m); err != nil {
 			return err
-		}
-		flat, err := isFlattened(filepath.Join(s.root, "internal", filepath.FromSlash(m)), m)
-		if err != nil {
-			return err
-		}
-		for name, pos := range names {
-			unused := s.used[m][name] == 0
-			if flat {
-				unused = s.used[m][name]&usedByProduction == 0
-			}
-			if unused {
-				s.violations = append(s.violations, violation{file: pos.file, line: pos.line, col: pos.col, pkg: name, module: m, kind: kindUnusedExport, flat: flat})
-			}
 		}
 	}
 	sort.Slice(s.violations, func(i, j int) bool {
@@ -445,6 +434,28 @@ func (s *scan) addUnusedExports() error {
 		}
 		return a.col < b.col
 	})
+	return nil
+}
+
+func (s *scan) addUnusedExportsOf(m string) error {
+	dir := filepath.Join(s.root, "internal", filepath.FromSlash(m))
+	names, err := rootExports(dir)
+	if err != nil {
+		return err
+	}
+	flat, err := isFlattened(dir, m)
+	if err != nil {
+		return err
+	}
+	for name, pos := range names {
+		unused := s.used[m][name] == 0
+		if flat {
+			unused = s.used[m][name]&usedByProduction == 0
+		}
+		if unused {
+			s.violations = append(s.violations, violation{file: pos.file, line: pos.line, col: pos.col, pkg: name, module: m, kind: kindUnusedExport, flat: flat})
+		}
+	}
 	return nil
 }
 
@@ -502,15 +513,19 @@ func collectExported(fset *token.FileSet, file string, f *ast.File, names map[st
 				add(d.Name)
 			}
 		case *ast.GenDecl:
-			for _, spec := range d.Specs {
-				switch sp := spec.(type) {
-				case *ast.TypeSpec:
-					add(sp.Name)
-				case *ast.ValueSpec:
-					for _, n := range sp.Names {
-						add(n)
-					}
-				}
+			addSpecNames(d, add)
+		}
+	}
+}
+
+func addSpecNames(d *ast.GenDecl, add func(*ast.Ident)) {
+	for _, spec := range d.Specs {
+		switch sp := spec.(type) {
+		case *ast.TypeSpec:
+			add(sp.Name)
+		case *ast.ValueSpec:
+			for _, n := range sp.Names {
+				add(n)
 			}
 		}
 	}

@@ -236,14 +236,12 @@ func reportedLines(k kind, src []byte) ([]int, error) {
 	for _, s := range spans {
 		seen[s.line] = true
 	}
-	if k.leftovers != nil {
-		extra, err := k.leftovers(src)
-		if err != nil {
-			return nil, err
-		}
-		for _, line := range extra {
-			seen[line] = true
-		}
+	extra, err := leftoverLines(k, src)
+	if err != nil {
+		return nil, err
+	}
+	for _, line := range extra {
+		seen[line] = true
 	}
 	lines := make([]int, 0, len(seen))
 	for line := range seen {
@@ -251,6 +249,13 @@ func reportedLines(k kind, src []byte) ([]int, error) {
 	}
 	sort.Ints(lines)
 	return lines, nil
+}
+
+func leftoverLines(k kind, src []byte) ([]int, error) {
+	if k.leftovers == nil {
+		return nil, nil
+	}
+	return k.leftovers(src)
 }
 
 var hunkHeader = regexp.MustCompile(`^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@`)
@@ -349,13 +354,11 @@ const renameStatusFields = 3
 func parseNameStatusLine(line string) (change, error) {
 	fields := strings.Split(line, "\t")
 	status := fields[0]
-	if strings.HasPrefix(status, "R") || strings.HasPrefix(status, "C") {
-		if len(fields) != renameStatusFields {
-			return change{}, fmt.Errorf("unexpected name-status line: %q", line)
-		}
+	copiedOrRenamed := strings.HasPrefix(status, "R") || strings.HasPrefix(status, "C")
+	switch {
+	case copiedOrRenamed && len(fields) == renameStatusFields:
 		return change{path: fields[2], from: fields[1]}, nil
-	}
-	if len(fields) != 2 {
+	case copiedOrRenamed || len(fields) != 2:
 		return change{}, fmt.Errorf("unexpected name-status line: %q", line)
 	}
 	return change{path: fields[1]}, nil

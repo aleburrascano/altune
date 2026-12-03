@@ -39,11 +39,11 @@ func New[K comparable, V any](ttl time.Duration, maxEntries int, now clock.Func)
 
 func (m *Memo[K, V]) Get(key K) (V, bool) {
 	value, ok := m.Peek(key)
+	counter := &m.misses
 	if ok {
-		m.hits.Add(1)
-	} else {
-		m.misses.Add(1)
+		counter = &m.hits
 	}
+	counter.Add(1)
 	return value, ok
 }
 

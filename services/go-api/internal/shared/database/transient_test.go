@@ -118,6 +118,38 @@ func killSessionOf(ctx context.Context, t *testing.T, conn *pgxpool.Conn, killer
 	}
 }
 
+func acquireKilledSession(ctx context.Context, t *testing.T, pool, killer *pgxpool.Pool) *pgxpool.Conn {
+	t.Helper()
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("acquire: %v", err)
+	}
+	t.Cleanup(conn.Release)
+	killSessionOf(ctx, t, conn, killer)
+	return conn
+}
+
+func queryCancelledByCaller(ctx context.Context, pool, killer *pgxpool.Pool) error {
+	cancellable, cancel := context.WithCancel(ctx)
+	query := "SELECT pg_sleep(10) /* " + ids.Real().String() + " */"
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		defer cancel()
+		timingtest.Within(10*time.Second, func() bool {
+			var n int
+			err := killer.QueryRow(ctx, "SELECT count(*) FROM pg_stat_activity WHERE state = 'active' AND query = $1", query).Scan(&n)
+			return cancellable.Err() != nil || err == nil && n > 0
+		})
+	}()
+	defer func() {
+		cancel()
+		<-finished
+	}()
+	_, err := pool.Exec(cancellable, query)
+	return errtest.Surface(err)
+}
+
 func TestIsTransient_RealPostgresFailures(t *testing.T) {
 	ctx, pool := probePool(t)
 	_, killer := probePool(t)
@@ -132,29 +164,7 @@ func TestIsTransient_RealPostgresFailures(t *testing.T) {
 			_, err := pool.Exec(short, "SELECT pg_sleep(10)")
 			return errtest.Surface(err)
 		}, true},
-		"query cancelled by the caller": {func(t *testing.T) error {
-			cancellable, cancel := context.WithCancel(ctx)
-			query := "SELECT pg_sleep(10) /* " + ids.Real().String() + " */"
-			finished := make(chan struct{})
-			go func() {
-				defer close(finished)
-				defer cancel()
-				timingtest.Within(10*time.Second, func() bool {
-					if cancellable.Err() != nil {
-						return true
-					}
-					var n int
-					err := killer.QueryRow(ctx, "SELECT count(*) FROM pg_stat_activity WHERE state = 'active' AND query = $1", query).Scan(&n)
-					return err == nil && n > 0
-				})
-			}()
-			defer func() {
-				cancel()
-				<-finished
-			}()
-			_, err := pool.Exec(cancellable, query)
-			return errtest.Surface(err)
-		}, false},
+		"query cancelled by the caller": {func(*testing.T) error { return queryCancelledByCaller(ctx, pool, killer) }, false},
 		"query on an already cancelled context": {func(t *testing.T) error {
 			cancelled, cancel := context.WithCancel(ctx)
 			cancel()
@@ -162,24 +172,16 @@ func TestIsTransient_RealPostgresFailures(t *testing.T) {
 			return errtest.Surface(err)
 		}, false},
 		"session terminated by the server": {func(t *testing.T) error {
-			conn, err := pool.Acquire(ctx)
-			if err != nil {
-				t.Fatalf("acquire: %v", err)
-			}
+			conn := acquireKilledSession(ctx, t, pool, killer)
 			defer conn.Release()
-			killSessionOf(ctx, t, conn, killer)
-			_, err = conn.Exec(ctx, "SELECT 1")
+			_, err := conn.Exec(ctx, "SELECT 1")
 			return errtest.Surface(err)
 		}, true},
 		"statement on a session the server already closed": {func(t *testing.T) error {
-			conn, err := pool.Acquire(ctx)
-			if err != nil {
-				t.Fatalf("acquire: %v", err)
-			}
+			conn := acquireKilledSession(ctx, t, pool, killer)
 			defer conn.Release()
-			killSessionOf(ctx, t, conn, killer)
 			_, _ = conn.Exec(ctx, "SELECT 1")
-			_, err = conn.Exec(ctx, "SELECT 1")
+			_, err := conn.Exec(ctx, "SELECT 1")
 			return errtest.Surface(err)
 		}, true},
 		"second statement while rows are still open (conn busy)": {func(t *testing.T) error {

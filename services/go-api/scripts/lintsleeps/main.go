@@ -59,9 +59,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		found = append(found, hits...)
 	}
-	if summary {
+	switch {
+	case summary:
 		printSummary(stdout, found)
-	} else {
+	default:
 		for _, v := range found {
 			say(stdout, "%s:%d: wait outside a synctest bubble (sleep or timer); wait on the event itself, a condition with a deadline or a channel the test controls, or run the test inside synctest.Test\n", v.path, v.line)
 		}
@@ -98,10 +99,10 @@ func scanDir(root string) ([]violation, error) {
 		if err != nil {
 			return err
 		}
+		if d.IsDir() && path != resolved && skippedDirs[d.Name()] {
+			return filepath.SkipDir
+		}
 		if d.IsDir() {
-			if path != resolved && skippedDirs[d.Name()] {
-				return filepath.SkipDir
-			}
 			return nil
 		}
 		if !strings.HasSuffix(path, ".go") {
@@ -151,52 +152,83 @@ func scanFile(path string) ([]violation, error) {
 	if timePkg == "" && clockPkg == "" {
 		return nil, nil
 	}
-	synctestPkg := importName(file, "testing/synctest", "synctest")
-	isTest := strings.HasSuffix(path, "_test.go")
-	var found []violation
-	inSelect := map[ast.Stmt]bool{}
-	var walk func(n ast.Node)
-	walk = func(n ast.Node) {
-		ast.Inspect(n, func(m ast.Node) bool {
-			if timePkg != "" && isSelector(m, timePkg, "Sleep") {
-				found = append(found, violation{path, fset.Position(m.Pos()).Line})
-				return true
-			}
-			if clause, isClause := m.(*ast.CommClause); isClause && clause.Comm != nil {
-				inSelect[clause.Comm] = true
-				if isTest && timePkg != "" && receivesFromAfter(clause.Comm, timePkg) && !endsTheTest(clause.Body) {
-					found = append(found, violation{path, fset.Position(clause.Pos()).Line})
-				}
-			}
-			if stmt, isStmt := m.(ast.Stmt); isStmt && !inSelect[stmt] && isTest && timePkg != "" && receivesFromAfter(stmt, timePkg) {
-				found = append(found, violation{path, fset.Position(m.Pos()).Line})
-				return true
-			}
-			call, ok := m.(*ast.CallExpr)
-			if !ok {
-				return true
-			}
-			if clockPkg != "" && isSelector(call.Fun, clockPkg, "Sleep") {
-				found = append(found, violation{path, fset.Position(m.Pos()).Line})
-				return true
-			}
-			if isTest && timePkg != "" && isTimedTrigger(call.Fun, timePkg) {
-				found = append(found, violation{path, fset.Position(m.Pos()).Line})
-				return true
-			}
-			if synctestPkg != "" && (isSelector(call.Fun, synctestPkg, "Test") || isSelector(call.Fun, synctestPkg, "Run")) {
-				for _, arg := range call.Args {
-					if _, isLit := arg.(*ast.FuncLit); !isLit {
-						walk(arg)
-					}
-				}
-				return false
-			}
-			return true
-		})
+	scan := &sleepScan{
+		path:        path,
+		fset:        fset,
+		timePkg:     timePkg,
+		clockPkg:    clockPkg,
+		synctestPkg: importName(file, "testing/synctest", "synctest"),
+		isTest:      strings.HasSuffix(path, "_test.go"),
+		inSelect:    map[ast.Stmt]bool{},
 	}
-	walk(file)
-	return found, nil
+	scan.walk(file)
+	return scan.found, nil
+}
+
+type sleepScan struct {
+	path                           string
+	fset                           *token.FileSet
+	timePkg, clockPkg, synctestPkg string
+	isTest                         bool
+	found                          []violation
+	inSelect                       map[ast.Stmt]bool
+}
+
+func (c *sleepScan) report(pos token.Pos) {
+	c.found = append(c.found, violation{c.path, c.fset.Position(pos).Line})
+}
+
+func (c *sleepScan) walk(n ast.Node) {
+	ast.Inspect(n, c.visit)
+}
+
+func (c *sleepScan) visit(m ast.Node) bool {
+	if c.timePkg != "" && isSelector(m, c.timePkg, "Sleep") {
+		c.report(m.Pos())
+		return true
+	}
+	if clause, isClause := m.(*ast.CommClause); isClause {
+		c.checkClause(clause)
+	}
+	if stmt, isStmt := m.(ast.Stmt); isStmt && c.isBareTimerWait(stmt) {
+		c.report(m.Pos())
+		return true
+	}
+	call, ok := m.(*ast.CallExpr)
+	if !ok {
+		return true
+	}
+	return c.visitCall(call)
+}
+
+func (c *sleepScan) checkClause(clause *ast.CommClause) {
+	if clause.Comm == nil {
+		return
+	}
+	c.inSelect[clause.Comm] = true
+	if c.isTest && c.timePkg != "" && receivesFromAfter(clause.Comm, c.timePkg) && !endsTheTest(clause.Body) {
+		c.report(clause.Pos())
+	}
+}
+
+func (c *sleepScan) isBareTimerWait(stmt ast.Stmt) bool {
+	return !c.inSelect[stmt] && c.isTest && c.timePkg != "" && receivesFromAfter(stmt, c.timePkg)
+}
+
+func (c *sleepScan) visitCall(call *ast.CallExpr) bool {
+	switch {
+	case c.clockPkg != "" && isSelector(call.Fun, c.clockPkg, "Sleep"),
+		c.isTest && c.timePkg != "" && isTimedTrigger(call.Fun, c.timePkg):
+		c.report(call.Pos())
+	case c.synctestPkg != "" && (isSelector(call.Fun, c.synctestPkg, "Test") || isSelector(call.Fun, c.synctestPkg, "Run")):
+		for _, arg := range call.Args {
+			if _, isLit := arg.(*ast.FuncLit); !isLit {
+				c.walk(arg)
+			}
+		}
+		return false
+	}
+	return true
 }
 
 func endsTheTest(body []ast.Stmt) bool {

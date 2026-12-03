@@ -66,9 +66,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		found = append(found, hits...)
 	}
-	if summary {
+	switch {
+	case summary:
 		printSummary(stdout, found)
-	} else {
+	default:
 		for _, v := range found {
 			say(stdout, "%s:%d: inline duration literal; name it as a const or take it from config\n", v.path, v.line)
 		}
@@ -105,10 +106,10 @@ func scanDir(root string) ([]violation, error) {
 		if err != nil {
 			return err
 		}
+		if d.IsDir() && path != resolved && skippedDirs[d.Name()] {
+			return filepath.SkipDir
+		}
 		if d.IsDir() {
-			if path != resolved && skippedDirs[d.Name()] {
-				return filepath.SkipDir
-			}
 			return nil
 		}
 		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {

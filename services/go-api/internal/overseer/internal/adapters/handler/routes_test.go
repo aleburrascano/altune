@@ -139,15 +139,17 @@ func TestStreamEmitsFrames(t *testing.T) {
 	sc := bufio.NewScanner(strings.NewReader(rec.Body.String()))
 	sawData := false
 	for sc.Scan() {
-		if strings.HasPrefix(sc.Text(), "data: ") {
-			sawData = true
-			var snap stateBucketBody
-			if err := json.Unmarshal([]byte(strings.TrimPrefix(sc.Text(), "data: ")), &snap); err != nil {
-				t.Fatalf("frame is not a Snapshot JSON: %v", err)
-			}
-			if snap.ID != "liveactivity" {
-				t.Errorf("frame id = %q, want liveactivity", snap.ID)
-			}
+		payload, isData := strings.CutPrefix(sc.Text(), "data: ")
+		if !isData {
+			continue
+		}
+		sawData = true
+		var snap stateBucketBody
+		if err := json.Unmarshal([]byte(payload), &snap); err != nil {
+			t.Fatalf("frame is not a Snapshot JSON: %v", err)
+		}
+		if snap.ID != "liveactivity" {
+			t.Errorf("frame id = %q, want liveactivity", snap.ID)
 		}
 	}
 	if !sawData {
@@ -417,10 +419,11 @@ func getOwnerHealth(t *testing.T, srv http.Handler) (int, string, ownerHealthBod
 	t.Helper()
 	rec := do(srv, withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/health", nil)))
 	var body ownerHealthBody
-	if rec.Code == http.StatusOK {
-		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
-			t.Fatalf("owner health unmarshal: %v", err)
-		}
+	if rec.Code != http.StatusOK {
+		return rec.Code, rec.Body.String(), body
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("owner health unmarshal: %v", err)
 	}
 	return rec.Code, rec.Body.String(), body
 }
@@ -556,10 +559,11 @@ func getSeries(t *testing.T, srv http.Handler, path string) (*httptest.ResponseR
 	t.Helper()
 	rec := do(srv, withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)))
 	var body seriesBody
-	if rec.Code == http.StatusOK {
-		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
-			t.Fatalf("decode %s: %v (%s)", path, err, rec.Body.String())
-		}
+	if rec.Code != http.StatusOK {
+		return rec, body
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode %s: %v (%s)", path, err, rec.Body.String())
 	}
 	return rec, body
 }
@@ -794,10 +798,11 @@ func getBuckets(t *testing.T, srv http.Handler) (*httptest.ResponseRecorder, buc
 	t.Helper()
 	rec := do(srv, withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets", nil)))
 	var body bucketsBody
-	if rec.Code == http.StatusOK {
-		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
-			t.Fatalf("decode /api/buckets: %v (%s)", err, rec.Body.String())
-		}
+	if rec.Code != http.StatusOK {
+		return rec, body
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode /api/buckets: %v (%s)", err, rec.Body.String())
 	}
 	return rec, body
 }

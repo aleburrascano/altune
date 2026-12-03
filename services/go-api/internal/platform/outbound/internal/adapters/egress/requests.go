@@ -178,13 +178,13 @@ func GetBytesCapped(ctx context.Context, client *http.Client, rawURL string, lim
 
 func GetText(ctx context.Context, client *http.Client, rawURL string, limit int64, userAgent string) (string, error) {
 	status, body, err := GetBytesCapped(ctx, client, rawURL, limit, WithHeader("User-Agent", userAgent))
-	if err != nil {
-		if status != 0 {
-			return "", fmt.Errorf("GET %s: status %d", rawURL, status)
-		}
-		return "", err
+	if err == nil {
+		return string(body), nil
 	}
-	return string(body), nil
+	if status != 0 {
+		return "", fmt.Errorf("GET %s: status %d", rawURL, status)
+	}
+	return "", err
 }
 
 func PostBytesCappedOK(ctx context.Context, client *http.Client, rawURL string, body io.Reader, limit int64, opts ...ReqOption) (int, []byte, error) {

@@ -422,14 +422,11 @@ func TestLoad_YtDLPCookieFile(t *testing.T) {
 			setEnv(t, validConfigEnv(map[string]string{"YTDLP_COOKIE_FILE": tt.path}))
 
 			_, err := config.Load()
-			if !tt.wantErr {
-				if err != nil {
-					t.Fatalf("Load: unexpected error %v", err)
-				}
-				return
-			}
-			if err == nil || !searchString(err.Error(), "YTDLP_COOKIE_FILE") {
-				t.Fatalf("Load error = %v, want it to name YTDLP_COOKIE_FILE", err)
+			switch {
+			case tt.wantErr:
+				requireErrNaming(t, err, "YTDLP_COOKIE_FILE")
+			default:
+				requireLoaded(t, err)
 			}
 		})
 	}
@@ -547,6 +544,64 @@ func TestConfig_HasOCIS3(t *testing.T) {
 
 func contains(s, sub string) bool {
 	return len(s) >= len(sub) && searchString(s, sub)
+}
+
+func requireLoaded(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatalf("expected load to succeed, got: %v", err)
+	}
+}
+
+func requireErrNaming(t *testing.T, err error, keys ...string) {
+	t.Helper()
+	if err == nil {
+		t.Fatalf("expected an error naming %v, got nil", keys)
+	}
+	for _, key := range keys {
+		if !strings.Contains(err.Error(), key) {
+			t.Errorf("error %q does not name %s", err, key)
+		}
+	}
+}
+
+type killSwitch struct {
+	env string
+	has func(*config.Config) bool
+}
+
+func requireKillSwitchDisables(t *testing.T, base map[string]string, sw killSwitch, all []killSwitch) {
+	t.Helper()
+	for _, other := range all {
+		unsetEnv(t, other.env)
+	}
+	setEnv(t, base)
+	cfg, err := config.Load()
+	requireLoaded(t, err)
+	if !sw.has(cfg) {
+		t.Fatalf("expected %s to default to enabled", sw.env)
+	}
+
+	t.Setenv(sw.env, "false")
+	cfg, err = config.Load()
+	requireLoaded(t, err)
+	if sw.has(cfg) {
+		t.Errorf("expected %s=false to disable the provider", sw.env)
+	}
+}
+
+func requireBadDurationsRejected(t *testing.T, env string) {
+	t.Helper()
+	for _, bad := range []string{"0s", "-1s", "slow"} {
+		setEnv(t, validConfigEnv(map[string]string{env: bad}))
+		_, err := config.Load()
+		switch {
+		case err == nil:
+			t.Errorf("%s=%q loaded, want an error", env, bad)
+		case bad != "slow" && !strings.Contains(err.Error(), env):
+			t.Errorf("%s=%q error = %q, want it to name %s", env, bad, err, env)
+		}
+	}
 }
 
 func searchString(s, sub string) bool {
@@ -817,14 +872,11 @@ func TestLoad_RedisURL(t *testing.T) {
 			setEnv(t, env)
 
 			_, err := config.Load()
-			if !tc.wantErr {
-				if err != nil {
-					t.Fatalf("unexpected error: %v", err)
-				}
-				return
-			}
-			if err == nil || !strings.Contains(err.Error(), "REDIS_URL") {
-				t.Fatalf("err = %v, want one naming REDIS_URL", err)
+			switch {
+			case tc.wantErr:
+				requireErrNaming(t, err, "REDIS_URL")
+			default:
+				requireLoaded(t, err)
 			}
 		})
 	}
@@ -1101,10 +1153,7 @@ func TestLoad_YtProviderTogglesRespectEnv(t *testing.T) {
 
 func TestLoad_ScrapedProviderKillSwitches(t *testing.T) {
 	base := validConfigEnv(nil)
-	switches := []struct {
-		env string
-		has func(*config.Config) bool
-	}{
+	switches := []killSwitch{
 		{"SPOTIFY_ENABLED", func(c *config.Config) bool { return c.Capabilities().HasSpotify() }},
 		{"SOUNDCLOUD_ENABLED", func(c *config.Config) bool { return c.Capabilities().HasSoundCloud() }},
 		{"APPLEMUSIC_ENABLED", func(c *config.Config) bool { return c.Capabilities().HasAppleMusic() }},
@@ -1113,28 +1162,7 @@ func TestLoad_ScrapedProviderKillSwitches(t *testing.T) {
 	}
 
 	for _, sw := range switches {
-		t.Run(sw.env, func(t *testing.T) {
-			for _, other := range switches {
-				unsetEnv(t, other.env)
-			}
-			setEnv(t, base)
-			cfg, err := config.Load()
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if !sw.has(cfg) {
-				t.Fatalf("expected %s to default to enabled", sw.env)
-			}
-
-			t.Setenv(sw.env, "false")
-			cfg, err = config.Load()
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if sw.has(cfg) {
-				t.Errorf("expected %s=false to disable the provider", sw.env)
-			}
-		})
+		t.Run(sw.env, func(t *testing.T) { requireKillSwitchDisables(t, base, sw, switches) })
 	}
 }
 
@@ -1229,13 +1257,8 @@ func TestLoad_DisabledJobs(t *testing.T) {
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
-			if len(cfg.DisabledJobs) != len(tc.want) {
+			if !slices.Equal(cfg.DisabledJobs, tc.want) {
 				t.Fatalf("DisabledJobs = %v, want %v", cfg.DisabledJobs, tc.want)
-			}
-			for i, name := range tc.want {
-				if cfg.DisabledJobs[i] != name {
-					t.Fatalf("DisabledJobs = %v, want %v", cfg.DisabledJobs, tc.want)
-				}
 			}
 		})
 	}
@@ -1346,16 +1369,11 @@ func TestValidate_AudioKeyPrefixRequiresKnownNonProdEnv(t *testing.T) {
 				"MUSICBRAINZ_USER_AGENT": "altune/1.0 (ops@altune.app)",
 			}))
 			_, err := config.Load()
-			if err != nil && !tt.wantErr {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if tt.wantErr {
-				if err == nil {
-					t.Fatalf("expected error for ENV=%q with AUDIO_KEY_PREFIX", tt.env)
-				}
-				if !searchString(err.Error(), "AUDIO_KEY_PREFIX") {
-					t.Errorf("expected error to name AUDIO_KEY_PREFIX, got: %v", err)
-				}
+			switch {
+			case tt.wantErr:
+				requireErrNaming(t, err, "AUDIO_KEY_PREFIX")
+			default:
+				requireLoaded(t, err)
 			}
 		})
 	}
@@ -1548,14 +1566,10 @@ func TestLoad_AcquisitionConfidenceFloor(t *testing.T) {
 
 			cfg, err := config.Load()
 			if tt.wantErr {
-				if err == nil || !searchString(err.Error(), "ACQUISITION_CONFIDENCE_FLOOR") {
-					t.Fatalf("expected error naming ACQUISITION_CONFIDENCE_FLOOR, got: %v", err)
-				}
+				requireErrNaming(t, err, "ACQUISITION_CONFIDENCE_FLOOR")
 				return
 			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			requireLoaded(t, err)
 			if cfg.AcquisitionConfidenceFloor != tt.want {
 				t.Errorf("AcquisitionConfidenceFloor = %v, want %v", cfg.AcquisitionConfidenceFloor, tt.want)
 			}
@@ -1585,17 +1599,10 @@ func TestLoad_ProductionDatabaseURLRequiresTLS(t *testing.T) {
 
 			_, err := config.Load()
 			if !tt.wantErr {
-				if err != nil {
-					t.Fatalf("expected load to succeed, got: %v", err)
-				}
+				requireLoaded(t, err)
 				return
 			}
-			if err == nil {
-				t.Fatalf("expected %q to be rejected", tt.url)
-			}
-			if !strings.Contains(err.Error(), "DATABASE_URL") {
-				t.Errorf("error should name DATABASE_URL, got: %v", err)
-			}
+			requireErrNaming(t, err, "DATABASE_URL")
 			if strings.Contains(err.Error(), "sekret") || strings.Contains(err.Error(), "db.example.com") {
 				t.Errorf("error leaks the URL: %v", err)
 			}
@@ -1620,14 +1627,11 @@ func TestLoad_ProductionOCIEndpointRejectsPlaintext(t *testing.T) {
 			setEnv(t, validConfigEnv(map[string]string{"ENV": "production", "OCI_S3_ENDPOINT": tt.endpoint, "MUSICBRAINZ_USER_AGENT": "altune/1 (a@example.com)"}))
 
 			_, err := config.Load()
-			if !tt.wantErr {
-				if err != nil {
-					t.Fatalf("expected load to succeed, got: %v", err)
-				}
-				return
-			}
-			if err == nil || !strings.Contains(err.Error(), "OCI_S3_ENDPOINT") {
-				t.Fatalf("expected error naming OCI_S3_ENDPOINT, got: %v", err)
+			switch {
+			case tt.wantErr:
+				requireErrNaming(t, err, "OCI_S3_ENDPOINT")
+			default:
+				requireLoaded(t, err)
 			}
 		})
 	}
@@ -1775,19 +1779,11 @@ func TestValidate_NoAudioSources(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			setEnv(t, validConfigEnv(tc.env))
 			_, err := config.Load()
-			if !tc.wantErr {
-				if err != nil {
-					t.Fatalf("unexpected error: %v", err)
-				}
-				return
-			}
-			if err == nil {
-				t.Fatal("expected an error when no audio source is enabled")
-			}
-			for _, name := range []string{"YTMUSIC_ENABLED", "YTDLP_ENABLED"} {
-				if !strings.Contains(err.Error(), name) {
-					t.Errorf("error %q does not name %s", err, name)
-				}
+			switch {
+			case tc.wantErr:
+				requireErrNaming(t, err, "YTMUSIC_ENABLED", "YTDLP_ENABLED")
+			default:
+				requireLoaded(t, err)
 			}
 		})
 	}
@@ -2013,15 +2009,7 @@ func TestLoad_AcquisitionOutboundTimeouts(t *testing.T) {
 				t.Errorf("override = %s, want 45s", got)
 			}
 
-			for _, bad := range []string{"0s", "-1s", "slow"} {
-				setEnv(t, validConfigEnv(map[string]string{tt.env: bad}))
-				_, err := config.Load()
-				if err == nil {
-					t.Errorf("%s=%q loaded, want an error", tt.env, bad)
-				} else if bad != "slow" && !strings.Contains(err.Error(), tt.env) {
-					t.Errorf("%s=%q error = %q, want it to name %s", tt.env, bad, err, tt.env)
-				}
-			}
+			requireBadDurationsRejected(t, tt.env)
 		})
 	}
 }
@@ -2106,14 +2094,10 @@ func TestLoad_DiscoverySearchProviders(t *testing.T) {
 
 			cfg, err := config.Load()
 			if tc.wantErr {
-				if err == nil || !strings.Contains(err.Error(), "spotfy") {
-					t.Fatalf("err = %v, want an error naming the unknown provider", err)
-				}
+				requireErrNaming(t, err, "spotfy")
 				return
 			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			requireLoaded(t, err)
 			if !slices.Equal(cfg.DiscoverySearchProviders, tc.want) {
 				t.Fatalf("DiscoverySearchProviders = %q, want %q", cfg.DiscoverySearchProviders, tc.want)
 			}

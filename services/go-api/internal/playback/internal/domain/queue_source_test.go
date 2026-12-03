@@ -307,10 +307,10 @@ func assertReadMatchesNetURL(t *testing.T, encoded string) {
 	t.Helper()
 	want, err := url.QueryUnescape(encoded)
 	got := sourceRead(t, "search:"+encoded)
+	if err != nil && got != nil {
+		t.Fatalf("search:%s read as %+v, net/url rejects it: %v", encoded, got, err)
+	}
 	if err != nil {
-		if got != nil {
-			t.Fatalf("search:%s read as %+v, net/url rejects it: %v", encoded, got, err)
-		}
 		return
 	}
 	if got == nil || got.Query != readableOverJSON(t, want) {

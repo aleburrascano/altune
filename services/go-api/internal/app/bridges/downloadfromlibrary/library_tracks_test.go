@@ -586,13 +586,10 @@ func TestCompletePersistsTheResolvedISRCOnlyWhenTheTrackHasNone(t *testing.T) {
 			}
 
 			stored := storedTrack(t, store, track.ID()).ISRC()
-			if tt.want == "" {
-				if stored != nil {
-					t.Errorf("ISRC = %q, want none", *stored)
-				}
-				return
-			}
-			if stored == nil || *stored != tt.want {
+			switch {
+			case tt.want == "" && stored != nil:
+				t.Errorf("ISRC = %q, want none", *stored)
+			case tt.want != "" && (stored == nil || *stored != tt.want):
 				t.Errorf("ISRC = %v, want %q", stored, tt.want)
 			}
 		})
@@ -748,16 +745,17 @@ type reclaimingStore struct {
 }
 
 func (s *reclaimingStore) UpdateFenced(ctx context.Context, track *librarydoor.Track, expectedVersion, fence int) error {
-	if !s.reclaimed {
-		s.reclaimed = true
-		stored, ok := s.tracks[track.ID()]
-		if !ok || stored == nil {
-			return librarytest.ErrTrackMissing
-		}
-		current := *stored
-		librarytest.AmendTrack(&current, func(s *librarytest.TrackSnapshot) { s.AcquisitionFence++ })
-		s.tracks[track.ID()] = &current
+	if s.reclaimed {
+		return s.fakeStore.UpdateFenced(ctx, track, expectedVersion, fence)
 	}
+	s.reclaimed = true
+	stored, ok := s.tracks[track.ID()]
+	if !ok || stored == nil {
+		return librarytest.ErrTrackMissing
+	}
+	current := *stored
+	librarytest.AmendTrack(&current, func(s *librarytest.TrackSnapshot) { s.AcquisitionFence++ })
+	s.tracks[track.ID()] = &current
 	return s.fakeStore.UpdateFenced(ctx, track, expectedVersion, fence)
 }
 

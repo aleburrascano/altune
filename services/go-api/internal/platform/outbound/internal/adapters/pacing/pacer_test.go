@@ -339,19 +339,22 @@ func TestPacer_HoldsEachHostToItsStrictestRate(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.host, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				p := newPacer(t)
-				for i := range tc.burst {
-					if r := waitOn(t.Context(), t, p, tc.host); r.err != nil || r.elapsed != 0 {
-						t.Fatalf("request %d of the burst waited %v (err %v), want none", i+1, r.elapsed, r.err)
-					}
-				}
-
-				if r := waitOn(t.Context(), t, p, tc.host); r.err != nil || r.elapsed != tc.gap {
-					t.Errorf("first request past the burst waited %v (err %v), want %v", r.elapsed, r.err, tc.gap)
-				}
-			})
+			synctest.Test(t, func(t *testing.T) { requireBurstThenGap(t, tc.host, tc.burst, tc.gap) })
 		})
+	}
+}
+
+func requireBurstThenGap(t *testing.T, host string, burst int, gap time.Duration) {
+	t.Helper()
+	p := newPacer(t)
+	for i := range burst {
+		if r := waitOn(t.Context(), t, p, host); r.err != nil || r.elapsed != 0 {
+			t.Fatalf("request %d of the burst waited %v (err %v), want none", i+1, r.elapsed, r.err)
+		}
+	}
+
+	if r := waitOn(t.Context(), t, p, host); r.err != nil || r.elapsed != gap {
+		t.Errorf("first request past the burst waited %v (err %v), want %v", r.elapsed, r.err, gap)
 	}
 }
 

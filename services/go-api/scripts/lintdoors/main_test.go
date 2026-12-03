@@ -150,13 +150,10 @@ func TestModulesImportOnlyThemselvesAndShared(t *testing.T) {
 
 			code, out, _ := lint(t, dir)
 
-			if tc.want == "" {
-				if code != 0 {
-					t.Fatalf("exit = %d, want 0; output:\n%s", code, out)
-				}
-				return
-			}
-			if code != 1 || !strings.Contains(out, tc.want) || !strings.Contains(out, "unused root exports: 1") {
+			switch {
+			case tc.want == "" && code != 0:
+				t.Fatalf("exit = %d, want 0; output:\n%s", code, out)
+			case tc.want != "" && (code != 1 || !strings.Contains(out, tc.want) || !strings.Contains(out, "unused root exports: 1")):
 				t.Fatalf("exit = %d, want 1 with %q; output:\n%s", code, tc.want, out)
 			}
 		})

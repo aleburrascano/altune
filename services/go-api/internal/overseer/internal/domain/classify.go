@@ -33,21 +33,23 @@ func Classify(err error) string {
 	}
 	var apiErr *APIError
 	if errors.As(err, &apiErr) {
-		switch apiErr.StatusCode {
-		case statusUnauthorized, statusForbidden:
-			return ReasonAuth
-		case statusTooManyRequests:
-			return ReasonThrottled
-		case statusServiceUnavailable:
-			return ReasonDegraded
-		default:
-			if apiErr.StatusCode >= serverErrorFloor {
-				return ReasonDown
-			}
-			return ""
-		}
+		return classifyStatus(apiErr.StatusCode)
 	}
 	if IsSourceDown(err) {
+		return ReasonDown
+	}
+	return ""
+}
+
+func classifyStatus(code int) string {
+	switch {
+	case code == statusUnauthorized, code == statusForbidden:
+		return ReasonAuth
+	case code == statusTooManyRequests:
+		return ReasonThrottled
+	case code == statusServiceUnavailable:
+		return ReasonDegraded
+	case code >= serverErrorFloor:
 		return ReasonDown
 	}
 	return ""

@@ -309,13 +309,13 @@ func TestRunCapture_NeverPrintsACaseThatValidateCasesRejects(t *testing.T) {
 	for name, dump := range dumps {
 		t.Run(name, func(t *testing.T) {
 			code, out := probeCapture(t, []string{"-tier", "staging"}, dump)
-			if code != 0 {
-				if out != "" {
-					t.Fatalf("exit code = %d but stdout = %q, want nothing on failure", code, out)
-				}
+			if code == 0 {
+				probeDecodeAndValidate(t, out)
 				return
 			}
-			probeDecodeAndValidate(t, out)
+			if out != "" {
+				t.Fatalf("exit code = %d but stdout = %q, want nothing on failure", code, out)
+			}
 		})
 	}
 }

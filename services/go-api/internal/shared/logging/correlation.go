@@ -51,14 +51,7 @@ func (h *correlationHandler) Handle(ctx context.Context, r slog.Record) error {
 	if id := CorrelationIDFromContext(ctx); id != "" && !recordHasKey(r, KeyCorrelationID) {
 		stamps = append(stamps, slog.String(KeyCorrelationID, id))
 	}
-	if run, ok := ctx.Value(jobRunKey{}).(jobRun); ok {
-		if !recordHasKey(r, KeyJob) {
-			stamps = append(stamps, slog.String(KeyJob, run.job))
-		}
-		if !recordHasKey(r, keyRunID) {
-			stamps = append(stamps, slog.String(keyRunID, run.runID))
-		}
-	}
+	stamps = append(stamps, jobRunStamps(ctx, r)...)
 	if span := trace.SpanContextFromContext(ctx); span.HasTraceID() && !recordHasKey(r, keyTraceID) {
 		stamps = append(stamps, slog.String(keyTraceID, span.TraceID().String()))
 	}
@@ -69,6 +62,21 @@ func (h *correlationHandler) Handle(ctx context.Context, r slog.Record) error {
 		return fmt.Errorf("handle: %w", err)
 	}
 	return nil
+}
+
+func jobRunStamps(ctx context.Context, r slog.Record) []slog.Attr {
+	run, ok := ctx.Value(jobRunKey{}).(jobRun)
+	if !ok {
+		return nil
+	}
+	var stamps []slog.Attr
+	if !recordHasKey(r, KeyJob) {
+		stamps = append(stamps, slog.String(KeyJob, run.job))
+	}
+	if !recordHasKey(r, keyRunID) {
+		stamps = append(stamps, slog.String(keyRunID, run.runID))
+	}
+	return stamps
 }
 
 func (h *correlationHandler) WithAttrs(attrs []slog.Attr) slog.Handler {

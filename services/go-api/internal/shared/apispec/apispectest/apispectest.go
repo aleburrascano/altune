@@ -165,11 +165,10 @@ func (c *checker) matchesAny(options []any, value any, at string) bool {
 func (c *checker) validateObject(s, v map[string]any, at string) []string {
 	props, _ := s["properties"].(map[string]any)
 	var problems []string
-	if required, ok := s["required"].([]any); ok {
-		for _, name := range required {
-			if _, present := v[name.(string)]; !present {
-				problems = append(problems, at+"."+name.(string)+": missing")
-			}
+	required, _ := s["required"].([]any)
+	for _, name := range required {
+		if _, present := v[name.(string)]; !present {
+			problems = append(problems, at+"."+name.(string)+": missing")
 		}
 	}
 	keys := make([]string, 0, len(v))
@@ -179,13 +178,13 @@ func (c *checker) validateObject(s, v map[string]any, at string) []string {
 	sort.Strings(keys)
 	for _, key := range keys {
 		prop, known := props[key]
-		if !known {
-			if props != nil && s["additionalProperties"] == nil {
-				problems = append(problems, at+"."+key+": unexpected key")
-			}
+		if known {
+			problems = append(problems, c.validate(prop, v[key], at+"."+key)...)
 			continue
 		}
-		problems = append(problems, c.validate(prop, v[key], at+"."+key)...)
+		if props != nil && s["additionalProperties"] == nil {
+			problems = append(problems, at+"."+key+": unexpected key")
+		}
 	}
 	return problems
 }

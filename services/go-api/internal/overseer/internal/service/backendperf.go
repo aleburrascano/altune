@@ -172,10 +172,8 @@ func (b *BackendPerfBucket) advanceWindow(cur domain.LatencyMetrics, at time.Tim
 	}
 	requests := totalRequests(delta)
 	var perSecond float64
-	if b.havePrev {
-		if secs := at.Sub(b.prevAt).Seconds(); secs > 0 {
-			perSecond = float64(requests) / secs
-		}
+	if secs := at.Sub(b.prevAt).Seconds(); b.havePrev && secs > 0 {
+		perSecond = float64(requests) / secs
 	}
 	measured := b.havePrev
 	b.prev, b.prevAt, b.havePrev = cur, at, true

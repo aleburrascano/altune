@@ -57,14 +57,14 @@ type capWriter struct {
 }
 
 func (w *capWriter) Write(p []byte) (int, error) {
-	if room := w.limit - w.buf.Len(); room > 0 {
-		if len(p) <= room {
-			w.buf.Write(p)
-		} else {
-			w.buf.Write(p[:room])
-			w.dropped = true
-		}
-	} else if len(p) > 0 {
+	room := w.limit - w.buf.Len()
+	switch {
+	case room > 0 && len(p) <= room:
+		w.buf.Write(p)
+	case room > 0:
+		w.buf.Write(p[:room])
+		w.dropped = true
+	case len(p) > 0:
 		w.dropped = true
 	}
 	return len(p), nil

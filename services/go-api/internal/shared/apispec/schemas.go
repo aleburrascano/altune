@@ -96,9 +96,9 @@ func (g *generator) defName(t reflect.Type, def string) string {
 	name := schemaName(t, def)
 	if prev, taken := g.owners[name]; taken && prev != t {
 		g.clashes = append(g.clashes, fmt.Errorf("types %s and %s would share the schema name %s", describe(prev), describe(t), name))
-	} else {
-		g.owners[name] = t
+		return name
 	}
+	g.owners[name] = t
 	return name
 }
 

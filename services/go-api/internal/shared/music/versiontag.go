@@ -28,14 +28,15 @@ var versionNumberRe = regexp.MustCompile(`^v(\d{1,2})$`)
 
 func withoutVersionNumbers(tokens []string) (numbers, rest []string) {
 	for pos := 0; pos < len(tokens); pos++ {
-		if number := versionNumberAt(tokens, pos); number != "" {
-			numbers = append(numbers, number)
-			if !versionNumberRe.MatchString(tokens[pos]) {
-				pos++
-			}
+		number := versionNumberAt(tokens, pos)
+		if number == "" {
+			rest = append(rest, tokens[pos])
 			continue
 		}
-		rest = append(rest, tokens[pos])
+		numbers = append(numbers, number)
+		if !versionNumberRe.MatchString(tokens[pos]) {
+			pos++
+		}
 	}
 	return numbers, rest
 }

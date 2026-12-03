@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -223,23 +224,30 @@ func (s *shapeScan) checkRootShape(dir, name string) error {
 		return err
 	}
 	for _, e := range entries {
-		n := e.Name()
-		path := filepath.Join(dir, n)
-		switch {
-		case e.IsDir() && (n == "internal" || n == name+"test"):
-		case e.IsDir():
-			s.add(path, 0, sectionRoot, "folder %s at the module root; the root holds only %s.go, README.md, CLAUDE.md, internal/ and an optional %stest/, so move it under internal/", n, name, name)
-		case n == name+".go" || n == "README.md" || n == "CLAUDE.md" || n == name+"_test.go":
-		case strings.HasSuffix(n, ".go") && !strings.HasSuffix(n, "_test.go"):
-			s.add(path, 0, sectionDoor, "second door file %s; the door is the one file %s.go, so fold this into it or move it under internal/", n, name)
-		default:
-			s.add(path, 0, sectionRoot, "file %s at the module root; the root holds only %s.go, README.md, CLAUDE.md, internal/ and an optional %stest/", n, name, name)
-		}
+		s.checkRootEntry(dir, name, e)
 	}
 	if !isDir(filepath.Join(dir, "internal")) {
 		s.add(dir, 0, sectionRoot, "module %s has no internal/ folder", name)
 	}
-	door := filepath.Join(dir, name+".go")
+	return s.checkDoor(filepath.Join(dir, name+".go"), name)
+}
+
+func (s *shapeScan) checkRootEntry(dir, name string, e fs.DirEntry) {
+	n := e.Name()
+	path := filepath.Join(dir, n)
+	switch {
+	case e.IsDir() && (n == "internal" || n == name+"test"):
+	case e.IsDir():
+		s.add(path, 0, sectionRoot, "folder %s at the module root; the root holds only %s.go, README.md, CLAUDE.md, internal/ and an optional %stest/, so move it under internal/", n, name, name)
+	case n == name+".go" || n == "README.md" || n == "CLAUDE.md" || n == name+"_test.go":
+	case strings.HasSuffix(n, ".go") && !strings.HasSuffix(n, "_test.go"):
+		s.add(path, 0, sectionDoor, "second door file %s; the door is the one file %s.go, so fold this into it or move it under internal/", n, name)
+	default:
+		s.add(path, 0, sectionRoot, "file %s at the module root; the root holds only %s.go, README.md, CLAUDE.md, internal/ and an optional %stest/", n, name, name)
+	}
+}
+
+func (s *shapeScan) checkDoor(door, name string) error {
 	if !isFile(door) {
 		s.add(door, 0, sectionDoor, "module %s has no door file %s.go", name, name)
 		return nil
@@ -249,15 +257,22 @@ func (s *shapeScan) checkRootShape(dir, name string) error {
 	if err != nil {
 		return fmt.Errorf("parse %s: %w", door, err)
 	}
+	fn := doorNew(f)
+	switch {
+	case fn == nil:
+		s.add(door, 0, sectionDoor, "the door %s.go declares no func New", name)
+	case !takesDeps(fn.Type.Params):
+		s.add(door, fset.Position(fn.Pos()).Line, sectionDoor, "func New in %s.go must take one Deps value (after an optional context), so a new setting is a field in Deps and not another argument", name)
+	}
+	return nil
+}
+
+func doorNew(f *ast.File) *ast.FuncDecl {
 	for _, d := range f.Decls {
 		if fn, ok := d.(*ast.FuncDecl); ok && fn.Recv == nil && fn.Name.Name == "New" {
-			if !takesDeps(fn.Type.Params) {
-				s.add(door, fset.Position(fn.Pos()).Line, sectionDoor, "func New in %s.go must take one Deps value (after an optional context), so a new setting is a field in Deps and not another argument", name)
-			}
-			return nil
+			return fn
 		}
 	}
-	s.add(door, 0, sectionDoor, "the door %s.go declares no func New", name)
 	return nil
 }
 
@@ -355,15 +370,19 @@ func (s *shapeScan) checkFileMap(internal string) {
 	}
 	handler := filepath.Join(internal, "adapters", "handler")
 	if isDir(handler) {
-		routes, wire := handlerNeeds(handler)
-		wanted := map[string]bool{"errors.go": true, "routes.go": routes, "dto.go": wire}
-		for _, want := range []string{"routes.go", "dto.go", "errors.go"} {
-			if wanted[want] && !isFile(filepath.Join(handler, want)) {
-				s.add(handler, 0, sectionFileMap, "adapters/handler/ has no %s; routes, wire shapes and error mapping each have one file there", want)
-			}
-		}
+		s.checkHandlerFiles(handler)
 	}
 	s.checkRepoPairs(internal)
+}
+
+func (s *shapeScan) checkHandlerFiles(handler string) {
+	routes, wire := handlerNeeds(handler)
+	wanted := map[string]bool{"errors.go": true, "routes.go": routes, "dto.go": wire}
+	for _, want := range []string{"routes.go", "dto.go", "errors.go"} {
+		if wanted[want] && !isFile(filepath.Join(handler, want)) {
+			s.add(handler, 0, sectionFileMap, "adapters/handler/ has no %s; routes, wire shapes and error mapping each have one file there", want)
+		}
+	}
 }
 
 func handlerNeeds(handler string) (routes, wire bool) {
@@ -503,39 +522,65 @@ func (s *shapeScan) checkReadmeNames(path, body string) {
 	leaves := s.leafNames()
 	groupPath := s.groupPath()
 	for i, line := range strings.Split(body, "\n") {
-		var missing []string
-		if groupPath != nil {
-			for _, m := range groupPath.FindAllStringSubmatch(line, -1) {
-				if !isDir(filepath.Join(s.root, "internal", m[1], m[2])) {
-					missing = append(missing, m[1]+"/"+m[2])
-				}
-			}
-		}
-		for _, m := range internalPath.FindAllStringSubmatch(line, -1) {
-			name := m[1]
-			if s.groups[name] || layerDirs[name] || name == "internal" || isDir(filepath.Join(s.root, "internal", name)) || isDir(filepath.Join(dir, "internal", name)) {
-				continue
-			}
-			missing = append(missing, "internal/"+name)
-		}
-		for _, re := range []*regexp.Regexp{bridgePath, bridgeName} {
-			for _, m := range re.FindAllStringSubmatch(line, -1) {
-				if !isDir(filepath.Join(s.root, "internal", appModule, "bridges", m[1])) {
-					missing = append(missing, "app/bridges/"+m[1])
-				}
-			}
-		}
-		for _, re := range []*regexp.Regexp{moduleBeforeWord, moduleAfterWord} {
-			for _, m := range re.FindAllStringSubmatch(line, -1) {
-				if !leaves[m[1]] {
-					missing = append(missing, m[1])
-				}
-			}
-		}
+		missing := slices.Concat(
+			s.missingGroupPaths(groupPath, line),
+			s.missingInternalPaths(dir, line),
+			s.missingBridges(line),
+			missingModuleWords(leaves, line),
+		)
 		for _, name := range missing {
 			s.add(path, i+1, sectionReadme, "names %q as a module folder, but no such folder exists; name a module that is there, or drop the name", name)
 		}
 	}
+}
+
+func (s *shapeScan) missingGroupPaths(groupPath *regexp.Regexp, line string) []string {
+	if groupPath == nil {
+		return nil
+	}
+	var missing []string
+	for _, m := range groupPath.FindAllStringSubmatch(line, -1) {
+		if !isDir(filepath.Join(s.root, "internal", m[1], m[2])) {
+			missing = append(missing, m[1]+"/"+m[2])
+		}
+	}
+	return missing
+}
+
+func (s *shapeScan) missingInternalPaths(dir, line string) []string {
+	var missing []string
+	for _, m := range internalPath.FindAllStringSubmatch(line, -1) {
+		name := m[1]
+		if s.groups[name] || layerDirs[name] || name == "internal" || isDir(filepath.Join(s.root, "internal", name)) || isDir(filepath.Join(dir, "internal", name)) {
+			continue
+		}
+		missing = append(missing, "internal/"+name)
+	}
+	return missing
+}
+
+func (s *shapeScan) missingBridges(line string) []string {
+	var missing []string
+	for _, re := range []*regexp.Regexp{bridgePath, bridgeName} {
+		for _, m := range re.FindAllStringSubmatch(line, -1) {
+			if !isDir(filepath.Join(s.root, "internal", appModule, "bridges", m[1])) {
+				missing = append(missing, "app/bridges/"+m[1])
+			}
+		}
+	}
+	return missing
+}
+
+func missingModuleWords(leaves map[string]bool, line string) []string {
+	var missing []string
+	for _, re := range []*regexp.Regexp{moduleBeforeWord, moduleAfterWord} {
+		for _, m := range re.FindAllStringSubmatch(line, -1) {
+			if !leaves[m[1]] {
+				missing = append(missing, m[1])
+			}
+		}
+	}
+	return missing
 }
 
 func isSentence(line string) bool {
@@ -580,19 +625,42 @@ func (s *shapeScan) checkSources(dir string) error {
 }
 
 func (s *shapeScan) checkFile(path string, segs []string, fset *token.FileSet, f *ast.File, apierrorPath string) {
+	zone := zoneOf(segs)
+	s.checkImports(path, segs, zone, fset, f, apierrorPath)
+	s.checkTagsAndSetters(path, segs, zone, fset, f)
+}
+
+type fileZone struct {
+	inAdapter, inHandler, inCore bool
+}
+
+func zoneOf(segs []string) fileZone {
 	inAdapter := len(segs) >= 4 && segs[0] == "internal" && segs[1] == "adapters"
-	inHandler := inAdapter && segs[2] == "handler"
-	inCore := len(segs) >= 3 && segs[0] == "internal" && (segs[1] == "domain" || segs[1] == "service" || segs[1] == "ports")
+	return fileZone{
+		inAdapter: inAdapter,
+		inHandler: inAdapter && segs[2] == "handler",
+		inCore:    len(segs) >= 3 && segs[0] == "internal" && (segs[1] == "domain" || segs[1] == "service" || segs[1] == "ports"),
+	}
+}
+
+func (z fileZone) allowsJSON(segs []string) bool {
+	return z.inAdapter && (!z.inHandler || segs[len(segs)-1] == "dto.go")
+}
+
+func (s *shapeScan) checkImports(path string, segs []string, zone fileZone, fset *token.FileSet, f *ast.File, apierrorPath string) {
 	for _, imp := range f.Imports {
 		target, err := strconv.Unquote(imp.Path.Value)
-		if err == nil && inCore && strings.Contains(target, "/internal/adapters/") {
+		if err == nil && zone.inCore && strings.Contains(target, "/internal/adapters/") {
 			s.add(path, fset.Position(imp.Pos()).Line, sectionCore, "%s imports an adapter (%s); the inside never names the outside, so reach it through a port", segs[1], target)
 		}
-		if err == nil && target == apierrorPath && !inHandler {
+		if err == nil && target == apierrorPath && !zone.inHandler {
 			s.add(path, fset.Position(imp.Pos()).Line, sectionFileMap, "imports apierror outside adapters/handler; only the handler maps domain errors to HTTP, so return a domain error from here and map it in adapters/handler/errors.go")
 		}
 	}
-	jsonAllowed := inAdapter && (!inHandler || segs[len(segs)-1] == "dto.go")
+}
+
+func (s *shapeScan) checkTagsAndSetters(path string, segs []string, zone fileZone, fset *token.FileSet, f *ast.File) {
+	jsonAllowed := zone.allowsJSON(segs)
 	ast.Inspect(f, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.Field:
@@ -616,7 +684,7 @@ type pkgVar struct {
 	line  int
 }
 
-func (s *shapeScan) checkGlobals(dir string) error {
+func goFilesByDir(dir string) (map[string][]string, error) {
 	byDir := map[string][]string{}
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -631,7 +699,15 @@ func (s *shapeScan) checkGlobals(dir string) error {
 		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("walk dir: %w", err)
+		return nil, fmt.Errorf("walk dir: %w", err)
+	}
+	return byDir, nil
+}
+
+func (s *shapeScan) checkGlobals(dir string) error {
+	byDir, err := goFilesByDir(dir)
+	if err != nil {
+		return err
 	}
 	pkgs := map[string]*parsedPackage{}
 	for pkgDir, paths := range byDir {
@@ -677,22 +753,28 @@ func parsePackage(paths []string) (*parsedPackage, error) {
 			return nil, fmt.Errorf("parse %s: %w", p, err)
 		}
 		pkg.files = append(pkg.files, f)
-		for _, decl := range f.Decls {
-			gd, ok := decl.(*ast.GenDecl)
-			if !ok || gd.Tok != token.VAR {
-				continue
-			}
-			for _, spec := range gd.Specs {
-				vs := spec.(*ast.ValueSpec)
-				for _, id := range vs.Names {
-					if id.Name != "_" {
-						pkg.vars = append(pkg.vars, pkgVar{name: id.Name, spec: vs, ident: id, file: p, line: fset.Position(id.Pos()).Line})
-					}
+		pkg.vars = append(pkg.vars, fileVars(fset, p, f)...)
+	}
+	return pkg, nil
+}
+
+func fileVars(fset *token.FileSet, file string, f *ast.File) []pkgVar {
+	var vars []pkgVar
+	for _, decl := range f.Decls {
+		gd, ok := decl.(*ast.GenDecl)
+		if !ok || gd.Tok != token.VAR {
+			continue
+		}
+		for _, spec := range gd.Specs {
+			vs := spec.(*ast.ValueSpec)
+			for _, id := range vs.Names {
+				if id.Name != "_" {
+					vars = append(vars, pkgVar{name: id.Name, spec: vs, ident: id, file: file, line: fset.Position(id.Pos()).Line})
 				}
 			}
 		}
 	}
-	return pkg, nil
+	return vars
 }
 
 func (s *shapeScan) importedDirs(f *ast.File, pkgs map[string]*parsedPackage) map[string]string {
@@ -721,51 +803,66 @@ func (s *shapeScan) collectChanged(f *ast.File, pkgDir string, pkgs map[string]*
 	for _, v := range pkgs[pkgDir].vars {
 		own[v.name] = v.spec
 	}
-	imported := s.importedDirs(f, pkgs)
-	mark := func(e ast.Expr) {
-		for {
-			switch x := e.(type) {
-			case *ast.Ident:
-				if spec, ok := own[x.Name]; ok && (x.Obj == nil || x.Obj.Decl == spec) {
-					changed[pkgDir][x.Name] = true
-				}
-				return
-			case *ast.SelectorExpr:
-				if id, ok := x.X.(*ast.Ident); ok && id.Obj == nil {
-					if target, isImport := imported[id.Name]; isImport {
-						changed[target][x.Sel.Name] = true
-						return
-					}
-				}
-				e = x.X
-			case *ast.IndexExpr:
-				e = x.X
-			case *ast.StarExpr:
-				e = x.X
-			case *ast.ParenExpr:
-				e = x.X
-			default:
-				return
-			}
-		}
-	}
+	marker := &writeMarker{pkgDir: pkgDir, own: own, imported: s.importedDirs(f, pkgs), changed: changed}
 	ast.Inspect(f, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.AssignStmt:
 			if x.Tok != token.DEFINE {
 				for _, l := range x.Lhs {
-					mark(l)
+					marker.mark(l)
 				}
 			}
 		case *ast.IncDecStmt:
-			mark(x.X)
+			marker.mark(x.X)
 		case *ast.CallExpr:
 			if fun, ok := x.Fun.(*ast.Ident); ok && (fun.Name == "delete" || fun.Name == "clear") && len(x.Args) > 0 {
-				mark(x.Args[0])
+				marker.mark(x.Args[0])
 			}
 		}
 		return true
 	})
+}
+
+type writeMarker struct {
+	pkgDir   string
+	own      map[string]*ast.ValueSpec
+	imported map[string]string
+	changed  map[string]map[string]bool
+}
+
+func (m *writeMarker) importedTarget(sel *ast.SelectorExpr) (string, bool) {
+	id, ok := sel.X.(*ast.Ident)
+	if !ok || id.Obj != nil {
+		return "", false
+	}
+	target, isImport := m.imported[id.Name]
+	return target, isImport
+}
+
+func (m *writeMarker) mark(e ast.Expr) {
+	for {
+		switch x := e.(type) {
+		case *ast.Ident:
+			if spec, ok := m.own[x.Name]; ok && (x.Obj == nil || x.Obj.Decl == spec) {
+				m.changed[m.pkgDir][x.Name] = true
+			}
+			return
+		case *ast.SelectorExpr:
+			if target, ok := m.importedTarget(x); ok {
+				m.changed[target][x.Sel.Name] = true
+				return
+			}
+			e = x.X
+		case *ast.IndexExpr:
+			e = x.X
+		case *ast.StarExpr:
+			e = x.X
+		case *ast.ParenExpr:
+			e = x.X
+		default:
+			return
+		}
+	}
 }
 
 func holdsSyncState(spec *ast.ValueSpec) bool {

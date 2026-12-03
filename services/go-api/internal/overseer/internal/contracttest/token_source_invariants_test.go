@@ -23,6 +23,22 @@ func tokenUserDirs(t *testing.T) []string {
 	return dirs
 }
 
+func staticTokenSites(fset *token.FileSet, f *ast.File) []string {
+	var sites []string
+	ast.Inspect(f, func(n ast.Node) bool {
+		sel, ok := n.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		pkg, ok := sel.X.(*ast.Ident)
+		if ok && pkg.Name == "domain" && sel.Sel.Name == "StaticTokenSource" {
+			sites = append(sites, fset.Position(sel.Pos()).String())
+		}
+		return true
+	})
+	return sites
+}
+
 func TestBucketsDoNotConstructStaticTokenSource(t *testing.T) {
 	var (
 		scanned    int
@@ -44,20 +60,7 @@ func TestBucketsDoNotConstructStaticTokenSource(t *testing.T) {
 				t.Fatalf("parse %s: %v", file, err)
 			}
 			scanned++
-			ast.Inspect(f, func(n ast.Node) bool {
-				sel, ok := n.(*ast.SelectorExpr)
-				if !ok {
-					return true
-				}
-				pkg, ok := sel.X.(*ast.Ident)
-				if !ok || pkg.Name != "domain" {
-					return true
-				}
-				if sel.Sel.Name == "StaticTokenSource" {
-					usesStatic = append(usesStatic, fset.Position(sel.Pos()).String())
-				}
-				return true
-			})
+			usesStatic = append(usesStatic, staticTokenSites(fset, f)...)
 		}
 	}
 

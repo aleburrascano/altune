@@ -106,14 +106,11 @@ func subcommand(args []string) (name string, rest []string) {
 }
 
 func loadCases(goldenDir string) ([]download.EvalCase, error) {
-	if goldenDir == "" {
-		r0, err := download.LoadEmbeddedEvalCases()
-		if err != nil {
-			return r0, fmt.Errorf("call failed: %w", err)
-		}
-		return r0, nil
+	load := download.LoadEmbeddedEvalCases
+	if goldenDir != "" {
+		load = func() ([]download.EvalCase, error) { return download.LoadEvalDir(goldenDir) }
 	}
-	r0, err := download.LoadEvalDir(goldenDir)
+	r0, err := load()
 	if err != nil {
 		return r0, fmt.Errorf("call failed: %w", err)
 	}

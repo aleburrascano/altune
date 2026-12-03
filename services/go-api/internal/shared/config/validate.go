@@ -207,14 +207,37 @@ func validateRedis(c *Config) error {
 }
 
 func validateTuning(c *Config) error {
-	if c.MusicBrainzUserAgent == "" && !c.Environment().isKnownNonProductionEnv() {
-		return fmt.Errorf("MUSICBRAINZ_USER_AGENT must be set unless ENV is development, test or staging, got ENV=%q", c.Env)
-	}
-	if c.MusicBrainzUserAgent != "" {
-		if !strings.Contains(c.MusicBrainzUserAgent, "@") && !strings.Contains(strings.ToLower(c.MusicBrainzUserAgent), "http") {
-			return fmt.Errorf("MUSICBRAINZ_USER_AGENT must contain a contact form URL or email")
+	for _, check := range []func(*Config) error{
+		validateMusicBrainzUserAgent,
+		validateConcurrencyAndDrain,
+		validateAcquisitionUpgrade,
+		validatePlaybackAndFetchTimeouts,
+		validateAudioSources,
+		validateCookieFile,
+		validateYtDLPRuntime,
+		validateFractions,
+		validateTrackers,
+		validateGeniusUnreleased,
+	} {
+		if err := check(c); err != nil {
+			return err
 		}
 	}
+	return nil
+}
+
+func validateMusicBrainzUserAgent(c *Config) error {
+	agent := c.MusicBrainzUserAgent
+	if agent == "" && !c.Environment().isKnownNonProductionEnv() {
+		return fmt.Errorf("MUSICBRAINZ_USER_AGENT must be set unless ENV is development, test or staging, got ENV=%q", c.Env)
+	}
+	if agent != "" && !strings.Contains(agent, "@") && !strings.Contains(strings.ToLower(agent), "http") {
+		return fmt.Errorf("MUSICBRAINZ_USER_AGENT must contain a contact form URL or email")
+	}
+	return nil
+}
+
+func validateConcurrencyAndDrain(c *Config) error {
 	if c.AcquisitionConcurrency < 1 {
 		return fmt.Errorf("ACQUISITION_CONCURRENCY must be >= 1, got %d", c.AcquisitionConcurrency)
 	}
@@ -233,9 +256,10 @@ func validateTuning(c *Config) error {
 	if c.DetachedDrainBudgetSeconds < 1 {
 		return fmt.Errorf("DETACHED_DRAIN_BUDGET_SECONDS must be >= 1, got %d", c.DetachedDrainBudgetSeconds)
 	}
-	if err := validateAcquisitionUpgrade(c); err != nil {
-		return err
-	}
+	return nil
+}
+
+func validatePlaybackAndFetchTimeouts(c *Config) error {
 	if c.PlaybackQueueRateEvery <= 0 {
 		return fmt.Errorf("PLAYBACK_QUEUE_RATE_EVERY must be > 0, got %s", c.PlaybackQueueRateEvery)
 	}
@@ -257,25 +281,17 @@ func validateTuning(c *Config) error {
 	if c.MusicDirTimeout <= 0 {
 		return fmt.Errorf("MUSIC_DIR_TIMEOUT must be > 0, got %s", c.MusicDirTimeout)
 	}
-	if err := validateAudioSources(c); err != nil {
-		return err
-	}
-	if err := validateCookieFile(c); err != nil {
-		return err
-	}
-	if err := validateYtDLPRuntime(c); err != nil {
-		return err
-	}
+	return nil
+}
+
+func validateFractions(c *Config) error {
 	if !isUnitFraction(c.ExplorationRate) {
 		return fmt.Errorf("EXPLORATION_RATE must be between 0 and 1, got %v", c.ExplorationRate)
 	}
 	if !isUnitFraction(c.AcquisitionConfidenceFloor) {
 		return fmt.Errorf("ACQUISITION_CONFIDENCE_FLOOR must be between 0 and 1, got %v", c.AcquisitionConfidenceFloor)
 	}
-	if err := validateTrackers(c); err != nil {
-		return err
-	}
-	return validateGeniusUnreleased(c)
+	return nil
 }
 
 func validateTrackers(c *Config) error {

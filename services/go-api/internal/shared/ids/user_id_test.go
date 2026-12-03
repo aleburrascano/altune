@@ -43,13 +43,12 @@ func TestParseUserId(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			uid, err := ids.ParseUserId(tt.input)
-			if tt.wantErr {
-				if err == nil {
-					t.Fatalf("ParseUserId(%q): expected error, got nil", tt.input)
-				}
+			switch {
+			case tt.wantErr && err == nil:
+				t.Fatalf("ParseUserId(%q): expected error, got nil", tt.input)
+			case tt.wantErr:
 				return
-			}
-			if err != nil {
+			case err != nil:
 				t.Fatalf("ParseUserId(%q): unexpected error: %v", tt.input, err)
 			}
 			if uid.String() != tt.input {
@@ -99,10 +98,10 @@ func TestGuardNotSystem(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			err := ids.GuardNotSystem(tt.uid)
 
+			if !tt.wantReject && err != nil {
+				t.Fatalf("GuardNotSystem(%v): unexpected error: %v", tt.uid, err)
+			}
 			if !tt.wantReject {
-				if err != nil {
-					t.Fatalf("GuardNotSystem(%v): unexpected error: %v", tt.uid, err)
-				}
 				return
 			}
 			if err == nil || !strings.Contains(err.Error(), "the system user id has no personalization data") {

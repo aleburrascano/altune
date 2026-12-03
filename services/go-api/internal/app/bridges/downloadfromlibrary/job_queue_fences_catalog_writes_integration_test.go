@@ -398,14 +398,19 @@ func TestPostgresJobQueue_ClaimRacingACatalogWriteCannotTouchTheStartTime(t *tes
 		if updateErr != nil {
 			t.Fatalf("round %d: Update = %v, want nil (a claim writes only the job row)", i, updateErr)
 		}
-		reread, err := repo.GetByID(ctx, track.ID, track.UserId)
-		if err != nil {
-			t.Fatalf("round %d: re-read = %v", i, err)
-		}
-		if reread.AcquisitionStartedAt() == nil || !reread.AcquisitionStartedAt().Equal(want) {
-			t.Fatalf("round %d: AcquisitionStartedAt = %v, want %v untouched by the claim", i, reread.AcquisitionStartedAt(), want)
-		}
+		requireStartTimeUntouched(ctx, t, repo, track, want, i)
 		_, _ = pool.Exec(ctx, `DELETE FROM tracks WHERE id = $1`, track.ID.UUID())
+	}
+}
+
+func requireStartTimeUntouched(ctx context.Context, t *testing.T, repo *library.PostgresTrackRepository, track trackRow, want time.Time, round int) {
+	t.Helper()
+	reread, err := repo.GetByID(ctx, track.ID, track.UserId)
+	if err != nil {
+		t.Fatalf("round %d: re-read = %v", round, err)
+	}
+	if reread.AcquisitionStartedAt() == nil || !reread.AcquisitionStartedAt().Equal(want) {
+		t.Fatalf("round %d: AcquisitionStartedAt = %v, want %v untouched by the claim", round, reread.AcquisitionStartedAt(), want)
 	}
 }
 

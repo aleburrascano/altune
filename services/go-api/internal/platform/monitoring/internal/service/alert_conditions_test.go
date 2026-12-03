@@ -258,56 +258,61 @@ func TestCoverageCondition_MessageExcludesQueryText(t *testing.T) {
 }
 
 func TestCoverageConditions_QueryFailureIsNotHealthy(t *testing.T) {
+	t.Run("persistent failure escalates to its own signal", requirePersistentFailureEscalates)
+	t.Run("failure while a gap is firing does not resolve the gap", requireFailureKeepsFiringGap)
+	t.Run("a successful query resets the failure streak", requireRecoveryResetsStreak)
+}
+
+func requirePersistentFailureEscalates(t *testing.T) {
 	ctx := t.Context()
+	gap, queryFailing := coverageWatch(&fakeCoverageEvents{totalErr: errors.New("relation zero_result does not exist")})
 
-	t.Run("persistent failure escalates to its own signal", func(t *testing.T) {
-		gap, queryFailing := coverageWatch(&fakeCoverageEvents{totalErr: errors.New("relation zero_result does not exist")})
-
-		for i := 1; i < coverageQueryFailureEscalation; i++ {
-			if fired := evalTick(ctx, gap, queryFailing); len(fired) != 0 {
-				t.Fatalf("failure %d fired %v before escalation threshold %d", i, fired, coverageQueryFailureEscalation)
-			}
-		}
-		alert := evalTick(ctx, gap, queryFailing)[queryFailing.Key]
-		if alert == nil {
-			t.Fatalf("%d consecutive query failures resolved to healthy; want a failure signal", coverageQueryFailureEscalation)
-		}
-		if alert.Severity != domain.SeverityWatch || alert.Title != "altune coverage alert check failing" {
-			t.Errorf("alert = %+v, want the coverage-check-failing signal", alert)
-		}
-		if want := "coverage-gap query failed 3 consecutive times; gap status unknown"; alert.Message != want {
-			t.Errorf("message = %q, want %q", alert.Message, want)
-		}
-	})
-
-	t.Run("failure while a gap is firing does not resolve the gap", func(t *testing.T) {
-		events := &fakeCoverageEvents{total: 50}
-		gap, queryFailing := coverageWatch(events)
-		if evalTick(ctx, gap, queryFailing)[gap.Key] == nil {
-			t.Fatal("gap did not fire above threshold")
-		}
-		events.totalErr = errors.New("conn reset")
-		if evalTick(ctx, gap, queryFailing)[gap.Key] == nil {
-			t.Fatal("a query failure resolved a firing gap alert as healthy")
-		}
-	})
-
-	t.Run("a successful query resets the failure streak", func(t *testing.T) {
-		events := &fakeCoverageEvents{totalErr: errors.New("timeout")}
-		gap, queryFailing := coverageWatch(events)
-		for range coverageQueryFailureEscalation {
-			evalTick(ctx, gap, queryFailing)
-		}
-		events.totalErr = nil
-		events.total = 1
+	for i := 1; i < coverageQueryFailureEscalation; i++ {
 		if fired := evalTick(ctx, gap, queryFailing); len(fired) != 0 {
-			t.Fatalf("fired %v after the query recovered below threshold", fired)
+			t.Fatalf("failure %d fired %v before escalation threshold %d", i, fired, coverageQueryFailureEscalation)
 		}
-		events.totalErr = errors.New("timeout again")
-		if fired := evalTick(ctx, gap, queryFailing); len(fired) != 0 {
-			t.Fatalf("one failure after a recovery fired %v, want the streak to start over", fired)
-		}
-	})
+	}
+	alert := evalTick(ctx, gap, queryFailing)[queryFailing.Key]
+	if alert == nil {
+		t.Fatalf("%d consecutive query failures resolved to healthy; want a failure signal", coverageQueryFailureEscalation)
+	}
+	if alert.Severity != domain.SeverityWatch || alert.Title != "altune coverage alert check failing" {
+		t.Errorf("alert = %+v, want the coverage-check-failing signal", alert)
+	}
+	if want := "coverage-gap query failed 3 consecutive times; gap status unknown"; alert.Message != want {
+		t.Errorf("message = %q, want %q", alert.Message, want)
+	}
+}
+
+func requireFailureKeepsFiringGap(t *testing.T) {
+	ctx := t.Context()
+	events := &fakeCoverageEvents{total: 50}
+	gap, queryFailing := coverageWatch(events)
+	if evalTick(ctx, gap, queryFailing)[gap.Key] == nil {
+		t.Fatal("gap did not fire above threshold")
+	}
+	events.totalErr = errors.New("conn reset")
+	if evalTick(ctx, gap, queryFailing)[gap.Key] == nil {
+		t.Fatal("a query failure resolved a firing gap alert as healthy")
+	}
+}
+
+func requireRecoveryResetsStreak(t *testing.T) {
+	ctx := t.Context()
+	events := &fakeCoverageEvents{totalErr: errors.New("timeout")}
+	gap, queryFailing := coverageWatch(events)
+	for range coverageQueryFailureEscalation {
+		evalTick(ctx, gap, queryFailing)
+	}
+	events.totalErr = nil
+	events.total = 1
+	if fired := evalTick(ctx, gap, queryFailing); len(fired) != 0 {
+		t.Fatalf("fired %v after the query recovered below threshold", fired)
+	}
+	events.totalErr = errors.New("timeout again")
+	if fired := evalTick(ctx, gap, queryFailing); len(fired) != 0 {
+		t.Fatalf("one failure after a recovery fired %v, want the streak to start over", fired)
+	}
 }
 
 func TestDependencyCondition(t *testing.T) {

@@ -183,25 +183,28 @@ func TestTrackedCaddyConfigsStripToZeroCommentsAndAdaptUnchanged(t *testing.T) {
 		"services/go-api/deploy/Caddyfile",
 		"services/go-api/deploy/caddy/staging-upstream.conf",
 	} {
-		t.Run(rel, func(t *testing.T) {
-			src := repoFile(t, rel)
-			out, count, err := strip(src, caddyfileKind)
-			if err != nil {
-				t.Fatalf("strip: %v", err)
-			}
-			if count != 0 {
-				t.Fatalf("strip removed %d comments, want the tracked file already comment-free", count)
-			}
-			if !bytes.Equal(out, src) {
-				t.Fatal("strip changed a comment-free tracked file")
-			}
-			remaining, err := caddyfileComments(out)
-			if err != nil {
-				t.Fatalf("caddyfileComments stripped: %v", err)
-			}
-			if len(remaining) != 0 {
-				t.Fatalf("stripped output still has %d comments", len(remaining))
-			}
-		})
+		t.Run(rel, func(t *testing.T) { requireCommentFreeCaddyConfig(t, rel) })
+	}
+}
+
+func requireCommentFreeCaddyConfig(t *testing.T, rel string) {
+	t.Helper()
+	src := repoFile(t, rel)
+	out, count, err := strip(src, caddyfileKind)
+	if err != nil {
+		t.Fatalf("strip: %v", err)
+	}
+	if count != 0 {
+		t.Fatalf("strip removed %d comments, want the tracked file already comment-free", count)
+	}
+	if !bytes.Equal(out, src) {
+		t.Fatal("strip changed a comment-free tracked file")
+	}
+	remaining, err := caddyfileComments(out)
+	if err != nil {
+		t.Fatalf("caddyfileComments stripped: %v", err)
+	}
+	if len(remaining) != 0 {
+		t.Fatalf("stripped output still has %d comments", len(remaining))
 	}
 }

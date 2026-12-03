@@ -37,6 +37,21 @@ func (h *prettyHandler) Enabled(_ context.Context, level slog.Level) bool {
 	return level >= h.level
 }
 
+func writeSource(b *strings.Builder, pc uintptr) {
+	if pc == 0 {
+		return
+	}
+	frames := runtime.CallersFrames([]uintptr{pc})
+	f, _ := frames.Next()
+	if f.Function == "" {
+		return
+	}
+	fmt.Fprintf(b, " %s@%s%s %s%s:%d%s",
+		colorMagenta, shortFuncName(f.Function), colorReset,
+		colorGray, shortFilePath(f.File), f.Line, colorReset,
+	)
+}
+
 func (h *prettyHandler) Handle(_ context.Context, r slog.Record) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -53,19 +68,7 @@ func (h *prettyHandler) Handle(_ context.Context, r slog.Record) error {
 	)
 
 	if h.addSource {
-		fs := r.PC
-		if fs != 0 {
-			frames := runtime.CallersFrames([]uintptr{fs})
-			f, _ := frames.Next()
-			if f.Function != "" {
-				funcName := shortFuncName(f.Function)
-				file := shortFilePath(f.File)
-				fmt.Fprintf(&b, " %s@%s%s %s%s:%d%s",
-					colorMagenta, funcName, colorReset,
-					colorGray, file, f.Line, colorReset,
-				)
-			}
-		}
+		writeSource(&b, r.PC)
 	}
 
 	for _, a := range h.attrs {

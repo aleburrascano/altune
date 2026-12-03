@@ -150,42 +150,94 @@ func streamPanelReason(c streamConsumer) string {
 	return c.Status().PanelReason(domain.Classify(c.LastError()))
 }
 
+func startStreamCase(t *testing.T, tc consumerCase) (*pipeTransport, streamConsumer, func()) {
+	t.Helper()
+	transport := &pipeTransport{}
+	c := tc.build(t, transport)
+	return transport, c, runStreamConsumer(t, c)
+}
+
+func requireStatus(t *testing.T, c streamConsumer, want domain.Status, when string) {
+	t.Helper()
+	if got := c.Status(); got != want {
+		t.Fatalf("%s: status %v, want %v", when, got, want)
+	}
+}
+
+func requireStatusReason(t *testing.T, when string, gotStatus domain.Status, gotReason string, wantStatus domain.Status, wantReason string) {
+	t.Helper()
+	if gotStatus != wantStatus || gotReason != wantReason {
+		t.Fatalf("%s: status %v reason %q, want %v/%q", when, gotStatus, gotReason, wantStatus, wantReason)
+	}
+}
+
+func requirePanelState(t *testing.T, c streamConsumer, want string) {
+	t.Helper()
+	if got := c.Status().PanelState(); got != want {
+		t.Fatalf("panel state = %q, want %s", got, want)
+	}
+}
+
+func requireDials(t *testing.T, transport *pipeTransport, c streamConsumer, wantDials int, wantStatus domain.Status, when string) {
+	t.Helper()
+	if dials := transport.dialCount(); dials != wantDials || c.Status() != wantStatus {
+		t.Fatalf("%s: dials %d status %v, want %d/%v", when, dials, c.Status(), wantDials, wantStatus)
+	}
+}
+
+func requireRedialling(t *testing.T, transport *pipeTransport) {
+	t.Helper()
+	if transport.dialCount() < 3 {
+		t.Fatalf("dials = %d, want reconnect attempts during the outage", transport.dialCount())
+	}
+}
+
+func requireClosedByWatchdog(t *testing.T, silent *io.PipeWriter) {
+	t.Helper()
+	if _, err := silent.Write([]byte(": late\n")); !errors.Is(err, io.ErrClosedPipe) {
+		t.Fatalf("write to the silent stream = %v, want it closed by the watchdog", err)
+	}
+}
+
+func requireIdleReconnecting(t *testing.T, c streamConsumer) {
+	t.Helper()
+	got, err := c.Status(), c.LastError()
+	if got != domain.StatusConnecting || !errors.Is(err, goapi.ErrStreamIdle) {
+		t.Fatalf("after the idle timeout: status %v lastErr %v, want connecting/%v", got, err, goapi.ErrStreamIdle)
+	}
+}
+
+func writeKeepalive(t *testing.T, stream *io.PipeWriter) {
+	t.Helper()
+	if _, err := stream.Write([]byte(": keepalive\n\n")); err != nil {
+		t.Fatalf("keepalive write: %v", err)
+	}
+}
+
 func TestStreamDropReportsConnectingUntilReconnectedNeverSourceDown(t *testing.T) {
 	for _, tc := range streamConsumerCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				transport := &pipeTransport{}
-				c := tc.build(t, transport)
-				stop := runStreamConsumer(t, c)
+				transport, c, stop := startStreamCase(t, tc)
 				defer stop()
 
 				transport.refuse(true)
 				_ = transport.latestStream().Close()
 				synctest.Wait()
-				if got, reason := c.Status(), streamPanelReason(c); got != domain.StatusConnecting || reason != reasonConnecting {
-					t.Fatalf("right after the drop: status %v reason %q, want connecting/connecting", got, reason)
-				}
+				requireStatusReason(t, "right after the drop", c.Status(), streamPanelReason(c), domain.StatusConnecting, reasonConnecting)
 
 				for elapsed := time.Duration(0); elapsed < 8*time.Second; elapsed += 100 * time.Millisecond {
 					time.Sleep(100 * time.Millisecond)
 					synctest.Wait()
-					if got := c.Status(); got != domain.StatusConnecting {
-						t.Fatalf("%v into refused reconnects: status %v, want connecting", elapsed, got)
-					}
+					requireStatus(t, c, domain.StatusConnecting, elapsed.String()+" into refused reconnects")
 				}
-				if transport.dialCount() < 3 {
-					t.Fatalf("dials = %d, want reconnect attempts during the outage", transport.dialCount())
-				}
+				requireRedialling(t, transport)
 
 				transport.refuse(false)
 				time.Sleep(10 * time.Second)
 				synctest.Wait()
-				if got, reason := c.Status(), streamPanelReason(c); got != domain.StatusUp || reason != "" {
-					t.Fatalf("after go-api returns: status %v reason %q, want up with no reason", got, reason)
-				}
-				if c.Status().PanelState() != "live" {
-					t.Fatalf("panel state after reconnect = %q, want live", c.Status().PanelState())
-				}
+				requireStatusReason(t, "after go-api returns", c.Status(), streamPanelReason(c), domain.StatusUp, "")
+				requirePanelState(t, c, "live")
 			})
 		})
 	}
@@ -195,27 +247,19 @@ func TestStreamReconnectsFailingPastGraceReportDown(t *testing.T) {
 	for _, tc := range streamConsumerCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				transport := &pipeTransport{}
-				c := tc.build(t, transport)
-				stop := runStreamConsumer(t, c)
+				transport, c, stop := startStreamCase(t, tc)
 				defer stop()
 
 				transport.refuse(true)
 				_ = transport.latestStream().Close()
 				time.Sleep(reconnectGrace - time.Second)
 				synctest.Wait()
-				if got := c.Status(); got != domain.StatusConnecting {
-					t.Fatalf("inside the grace window: status %v, want connecting", got)
-				}
+				requireStatus(t, c, domain.StatusConnecting, "inside the grace window")
 
 				time.Sleep(20 * time.Second)
 				synctest.Wait()
-				if got, reason := c.Status(), streamPanelReason(c); got != domain.StatusDown || reason != domain.ReasonDown {
-					t.Fatalf("after reconnects failed past the grace: status %v reason %q, want down/down", got, reason)
-				}
-				if c.Status().PanelState() != "source_down" {
-					t.Fatalf("panel state = %q, want source_down", c.Status().PanelState())
-				}
+				requireStatusReason(t, "after reconnects failed past the grace", c.Status(), streamPanelReason(c), domain.StatusDown, domain.ReasonDown)
+				requirePanelState(t, c, "source_down")
 			})
 		})
 	}
@@ -225,32 +269,22 @@ func TestSilentStreamIsClosedAndRedialledAfterIdleTimeout(t *testing.T) {
 	for _, tc := range streamConsumerCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				transport := &pipeTransport{}
-				c := tc.build(t, transport)
-				stop := runStreamConsumer(t, c)
+				transport, c, stop := startStreamCase(t, tc)
 				defer stop()
 				silent := transport.latestStream()
 
 				time.Sleep(streamIdleTimeout - time.Second)
 				synctest.Wait()
-				if dials := transport.dialCount(); dials != 1 || c.Status() != domain.StatusUp {
-					t.Fatalf("before the idle timeout: dials %d status %v, want 1/up", dials, c.Status())
-				}
+				requireDials(t, transport, c, 1, domain.StatusUp, "before the idle timeout")
 
 				time.Sleep(time.Second + 100*time.Millisecond)
 				synctest.Wait()
-				if _, err := silent.Write([]byte(": late\n")); !errors.Is(err, io.ErrClosedPipe) {
-					t.Fatalf("write to the silent stream = %v, want it closed by the watchdog", err)
-				}
-				if got, err := c.Status(), c.LastError(); got != domain.StatusConnecting || !errors.Is(err, goapi.ErrStreamIdle) {
-					t.Fatalf("after the idle timeout: status %v lastErr %v, want connecting/%v", got, err, goapi.ErrStreamIdle)
-				}
+				requireClosedByWatchdog(t, silent)
+				requireIdleReconnecting(t, c)
 
 				time.Sleep(time.Second)
 				synctest.Wait()
-				if dials := transport.dialCount(); dials != 2 || c.Status() != domain.StatusUp {
-					t.Fatalf("after redial: dials %d status %v, want 2/up", dials, c.Status())
-				}
+				requireDials(t, transport, c, 2, domain.StatusUp, "after redial")
 			})
 		})
 	}
@@ -260,23 +294,17 @@ func TestKeepaliveCommentsKeepAStreamAlivePastIdleTimeout(t *testing.T) {
 	for _, tc := range streamConsumerCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				transport := &pipeTransport{}
-				c := tc.build(t, transport)
-				stop := runStreamConsumer(t, c)
+				transport, c, stop := startStreamCase(t, tc)
 				defer stop()
 				stream := transport.latestStream()
 
 				for range 6 {
 					time.Sleep(25 * time.Second)
-					if _, err := stream.Write([]byte(": keepalive\n\n")); err != nil {
-						t.Fatalf("keepalive write: %v", err)
-					}
+					writeKeepalive(t, stream)
 				}
 				synctest.Wait()
 
-				if dials := transport.dialCount(); dials != 1 || c.Status() != domain.StatusUp {
-					t.Fatalf("after 150s of keepalives only: dials %d status %v, want 1/up", dials, c.Status())
-				}
+				requireDials(t, transport, c, 1, domain.StatusUp, "after 150s of keepalives only")
 			})
 		})
 	}
@@ -286,48 +314,47 @@ func TestStreamThatDiesOnEveryReconnectReportsDownPastGrace(t *testing.T) {
 	for _, tc := range streamConsumerCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				transport := &pipeTransport{}
-				c := tc.build(t, transport)
-				stop := runStreamConsumer(t, c)
+				transport, c, stop := startStreamCase(t, tc)
 				defer stop()
 
 				transport.acceptThenHangUp()
 				_ = transport.latestStream().Close()
 				time.Sleep(reconnectGrace - time.Second)
 				synctest.Wait()
-				if got := c.Status(); got != domain.StatusConnecting {
-					t.Fatalf("inside the grace window: status %v, want connecting", got)
-				}
+				requireStatus(t, c, domain.StatusConnecting, "inside the grace window")
 
 				time.Sleep(20 * time.Second)
 				synctest.Wait()
-				if got, reason := c.Status(), domain.Classify(c.LastError()); got != domain.StatusDown || reason != domain.ReasonDown {
-					t.Fatalf("after every reconnect died for 20s: status %v reason %q, want down/down", got, reason)
-				}
+				requireStatusReason(t, "after every reconnect died for 20s", c.Status(), domain.Classify(c.LastError()), domain.StatusDown, domain.ReasonDown)
 			})
 		})
 	}
 }
 
+const redialBackoff = 30 * time.Second
+
+func newEventsConsumerWithRedial(t *testing.T, transport *pipeTransport) streamConsumer {
+	t.Helper()
+	c, err := goapi.NewConsumer("https://api.altune.test", domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(redialBackoff), goapi.StreamSettings{HTTPClient: &http.Client{Transport: transport}})
+	if err != nil {
+		t.Fatalf("NewConsumer: %v", err)
+	}
+	return c
+}
+
+func newLogsConsumerWithRedial(t *testing.T, transport *pipeTransport) streamConsumer {
+	t.Helper()
+	c, err := goapi.NewLogsConsumer("https://api.altune.test", domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(redialBackoff), goapi.StreamSettings{HTTPClient: &http.Client{Transport: transport}})
+	if err != nil {
+		t.Fatalf("NewLogsConsumer: %v", err)
+	}
+	return c
+}
+
 func TestOutageLongerThanGraceReportsDownBeforeTheNextRedial(t *testing.T) {
-	const redialBackoff = 30 * time.Second
 	builds := map[string]func(t *testing.T, transport *pipeTransport) streamConsumer{
-		"events": func(t *testing.T, transport *pipeTransport) streamConsumer {
-			t.Helper()
-			c, err := goapi.NewConsumer("https://api.altune.test", domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(redialBackoff), goapi.StreamSettings{HTTPClient: &http.Client{Transport: transport}})
-			if err != nil {
-				t.Fatalf("NewConsumer: %v", err)
-			}
-			return c
-		},
-		"logs": func(t *testing.T, transport *pipeTransport) streamConsumer {
-			t.Helper()
-			c, err := goapi.NewLogsConsumer("https://api.altune.test", domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(redialBackoff), goapi.StreamSettings{HTTPClient: &http.Client{Transport: transport}})
-			if err != nil {
-				t.Fatalf("NewLogsConsumer: %v", err)
-			}
-			return c
-		},
+		"events": newEventsConsumerWithRedial,
+		"logs":   newLogsConsumerWithRedial,
 	}
 	for name, build := range builds {
 		t.Run(name, func(t *testing.T) {
@@ -341,18 +368,13 @@ func TestOutageLongerThanGraceReportsDownBeforeTheNextRedial(t *testing.T) {
 				_ = transport.latestStream().Close()
 				time.Sleep(reconnectGrace - time.Second)
 				synctest.Wait()
-				if got := c.Status(); got != domain.StatusConnecting {
-					t.Fatalf("inside the grace window: status %v, want connecting", got)
-				}
+				requireStatus(t, c, domain.StatusConnecting, "inside the grace window")
 
 				time.Sleep(2 * time.Second)
 				synctest.Wait()
-				if dials := transport.dialCount(); dials != 1 {
-					t.Fatalf("dials = %d, want no redial yet under a %v backoff", dials, redialBackoff)
-				}
-				if got, reason := domain.StreamStatus(c); got != domain.StatusDown || reason != domain.ReasonDown {
-					t.Fatalf("past the grace with no redial: status %v reason %q, want down/down", got, reason)
-				}
+				requireDials(t, transport, c, 1, domain.StatusDown, "past the grace under a "+redialBackoff.String()+" backoff")
+				status, reason := domain.StreamStatus(c)
+				requireStatusReason(t, "past the grace with no redial", status, reason, domain.StatusDown, domain.ReasonDown)
 			})
 		})
 	}

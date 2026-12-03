@@ -194,10 +194,12 @@ func (q *QueueState) canonicalizeTrackIds() error {
 	if err != nil {
 		return err
 	}
+	var permuteErr error
 	if len(naturalOrder) > 0 || q.Shuffled {
-		if err := naturalOrderPermutes(trackIds, naturalOrder); err != nil {
-			return err
-		}
+		permuteErr = naturalOrderPermutes(trackIds, naturalOrder)
+	}
+	if permuteErr != nil {
+		return permuteErr
 	}
 	q.TrackIds = trackIds
 	q.NaturalOrder = naturalOrder

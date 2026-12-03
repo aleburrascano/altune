@@ -34,20 +34,24 @@ func (p *postgresProbe) read(ctx context.Context) (health domain.PostgresHealth,
 	defer p.mu.Unlock()
 	now := p.clock.UTC()
 	if p.attempted.IsZero() || now.Sub(p.attempted) >= postgresHealthReadTTL {
-		p.attempted = now
-		fresh, err := p.reader.PostgresHealth(ctx)
-		if err != nil {
-			p.failures++
-			slog.WarnContext(ctx, "postgres health alert read failed", logging.KeyError, err, "consecutive_failures", p.failures)
-		} else {
-			p.failures = 0
-			p.last = &fresh
-		}
+		p.refresh(ctx, now)
 	}
 	if p.last == nil {
 		return domain.PostgresHealth{}, false, p.failures
 	}
 	return *p.last, true, p.failures
+}
+
+func (p *postgresProbe) refresh(ctx context.Context, now time.Time) {
+	p.attempted = now
+	fresh, err := p.reader.PostgresHealth(ctx)
+	if err != nil {
+		p.failures++
+		slog.WarnContext(ctx, "postgres health alert read failed", logging.KeyError, err, "consecutive_failures", p.failures)
+		return
+	}
+	p.failures = 0
+	p.last = &fresh
 }
 
 func postgresConditions(reader ports.PostgresHealthReader, clk clock.Func) []domain.Condition {

@@ -98,11 +98,12 @@ func TestCorrelationID_AdoptsInboundHeader(t *testing.T) {
 	}
 	sawComplete := false
 	for _, r := range ring.Snapshot() {
-		if r.Message == "request.complete" {
-			sawComplete = true
-			if r.Attrs["corr_id"] != inbound {
-				t.Errorf("log corr_id = %q, want inbound %q", r.Attrs["corr_id"], inbound)
-			}
+		if r.Message != "request.complete" {
+			continue
+		}
+		sawComplete = true
+		if r.Attrs["corr_id"] != inbound {
+			t.Errorf("log corr_id = %q, want inbound %q", r.Attrs["corr_id"], inbound)
 		}
 	}
 	if !sawComplete {

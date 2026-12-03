@@ -212,31 +212,40 @@ func buildOperation(g *generator, rt route) (operationObject, error) {
 		s.AddType(jsonschema.String)
 		obj.Parameters = append(obj.Parameters, parameter{Name: match[1], In: "path", Required: true, Schema: s})
 	}
-	if op.query != nil {
-		params, err := queryParameters(g, op.query)
-		if err != nil {
-			return obj, err
-		}
-		obj.Parameters = append(obj.Parameters, params...)
+	params, err := queryParameters(g, op.query)
+	if err != nil {
+		return obj, err
 	}
+	obj.Parameters = append(obj.Parameters, params...)
 	if op.body == nil && !op.noBody && slices.Contains(writeMethods, op.method) {
 		return obj, errors.New("declares no request body, so add Body or NoBody")
 	}
-	if op.body != nil {
-		s, err := g.schema(op.body, bodyMode)
-		if err != nil {
-			return obj, err
-		}
-		obj.RequestBody = &requestBody{Required: true, Content: map[string]mediaType{jsonMedia: {Schema: s}}}
+	if err := addRequestBody(g, &obj, op.body); err != nil {
+		return obj, err
 	}
 	if err := addResponses(g, &obj, op); err != nil {
 		return obj, err
 	}
-	err := addErrors(&obj, op)
+	err = addErrors(&obj, op)
 	return obj, err
 }
 
+func addRequestBody(g *generator, obj *operationObject, t reflect.Type) error {
+	if t == nil {
+		return nil
+	}
+	s, err := g.schema(t, bodyMode)
+	if err != nil {
+		return err
+	}
+	obj.RequestBody = &requestBody{Required: true, Content: map[string]mediaType{jsonMedia: {Schema: s}}}
+	return nil
+}
+
 func queryParameters(g *generator, t reflect.Type) ([]parameter, error) {
+	if t == nil {
+		return nil, nil
+	}
 	s, err := g.schema(t, queryMode)
 	if err != nil {
 		return nil, err
@@ -273,31 +282,39 @@ func addResponses(g *generator, obj *operationObject, op operation) error {
 		if _, dup := obj.Responses[key]; dup {
 			return fmt.Errorf("status %d is declared twice", resp.status)
 		}
-		out := responseObject{Description: http.StatusText(resp.status)}
-		switch {
-		case resp.typ != nil:
-			s, err := g.schema(resp.typ, jsonMode)
-			if err != nil {
-				return err
-			}
-			out.Content = map[string]mediaType{jsonMedia: {Schema: s}}
-		case op.media != "" && resp.status == http.StatusOK && op.events != nil:
-			s, err := g.schema(op.events, jsonMode)
-			if err != nil {
-				return err
-			}
-			out.Content = map[string]mediaType{op.media: {Schema: s}}
-		case op.media != "" && (resp.status == http.StatusOK || resp.status == http.StatusPartialContent):
-			var s jsonschema.Schema
-			s.AddType(jsonschema.String)
-			s.WithFormat("binary")
-			out.Content = map[string]mediaType{op.media: {Schema: s}}
-		case slices.Contains(statusesWithABody, resp.status):
-			return fmt.Errorf("status %d has no schema, so add Returns", resp.status)
+		out, err := responseObjectFor(g, op, resp)
+		if err != nil {
+			return err
 		}
 		obj.Responses[key] = out
 	}
 	return nil
+}
+
+func responseObjectFor(g *generator, op operation, resp response) (responseObject, error) {
+	out := responseObject{Description: http.StatusText(resp.status)}
+	switch {
+	case resp.typ != nil:
+		s, err := g.schema(resp.typ, jsonMode)
+		if err != nil {
+			return out, err
+		}
+		out.Content = map[string]mediaType{jsonMedia: {Schema: s}}
+	case op.media != "" && resp.status == http.StatusOK && op.events != nil:
+		s, err := g.schema(op.events, jsonMode)
+		if err != nil {
+			return out, err
+		}
+		out.Content = map[string]mediaType{op.media: {Schema: s}}
+	case op.media != "" && (resp.status == http.StatusOK || resp.status == http.StatusPartialContent):
+		var s jsonschema.Schema
+		s.AddType(jsonschema.String)
+		s.WithFormat("binary")
+		out.Content = map[string]mediaType{op.media: {Schema: s}}
+	case slices.Contains(statusesWithABody, resp.status):
+		return out, fmt.Errorf("status %d has no schema, so add Returns", resp.status)
+	}
+	return out, nil
 }
 
 func addErrors(obj *operationObject, op operation) error {

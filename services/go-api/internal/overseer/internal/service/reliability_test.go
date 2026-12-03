@@ -316,9 +316,10 @@ func TestReliabilityConcurrentCollectAndSnapshot(t *testing.T) {
 
 	wg.Go(t.Context(), func() {
 		for i := range 500 {
-			if i%2 == 0 {
+			switch i % 2 {
+			case 0:
 				reader.set(domain.OperatorHealth{}, reliabilitySrcDown("GET /observe/health"))
-			} else {
+			default:
 				reader.set(healthyHealth(), nil)
 			}
 		}

@@ -200,10 +200,10 @@ func (d *Disk) insert(ctx context.Context, bucket, series string, p domain.Point
 }
 
 func (d *Disk) noteWrite(ctx context.Context, bucket, series string, err error) {
+	if err == nil && d.writeFailing.CompareAndSwap(true, false) {
+		slog.InfoContext(ctx, "history.write_recovered", "bucket", bucket, "series", series)
+	}
 	if err == nil {
-		if d.writeFailing.CompareAndSwap(true, false) {
-			slog.InfoContext(ctx, "history.write_recovered", "bucket", bucket, "series", series)
-		}
 		return
 	}
 	if d.writeFailing.CompareAndSwap(false, true) {

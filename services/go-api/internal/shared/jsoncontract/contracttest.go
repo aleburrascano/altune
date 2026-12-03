@@ -111,13 +111,11 @@ func AssertExactFile(t testing.TB, path string, body []byte) {
 func AssertExactText(t testing.TB, path string, body []byte) {
 	t.Helper()
 	current, err := os.ReadFile(path)
+	if *updateContract && err == nil && bytes.Equal(current, body) {
+		return
+	}
 	if *updateContract {
-		if err == nil && bytes.Equal(current, body) {
-			return
-		}
-		if err := os.WriteFile(path, body, 0o644); err != nil {
-			t.Fatalf("write %s: %v", path, err)
-		}
+		writeText(t, path, body)
 		return
 	}
 	if err != nil {
@@ -125,6 +123,13 @@ func AssertExactText(t testing.TB, path string, body []byte) {
 	}
 	if !bytes.Equal(current, body) {
 		t.Errorf("%s drifted: content changed (run -update-contract to accept it)", filepath.Base(path))
+	}
+}
+
+func writeText(t testing.TB, path string, body []byte) {
+	t.Helper()
+	if err := os.WriteFile(path, body, 0o644); err != nil {
+		t.Fatalf("write %s: %v", path, err)
 	}
 }
 
@@ -145,10 +150,10 @@ func exactDrift(fixture, body json.RawMessage) []string {
 func assertFixture(t testing.TB, path string, body []byte, compare func(fixture, body json.RawMessage) []string) {
 	t.Helper()
 	fixture, err := os.ReadFile(path)
+	if *updateContract && err == nil && len(compare(fixture, body)) == 0 {
+		return
+	}
 	if *updateContract {
-		if err == nil && len(compare(fixture, body)) == 0 {
-			return
-		}
 		rewriteFixture(t, path, body)
 		return
 	}

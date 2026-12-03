@@ -269,45 +269,44 @@ func TestBudgetTransport_TakesOneSlotWhenTheCallerReservedFirst(t *testing.T) {
 	const interval = 200 * time.Millisecond
 	cases := []struct {
 		name    string
-		reserve bool
+		prepare func(context.Context, *http.Client) (context.Context, error)
 	}{
-		{name: "caller reserved first", reserve: true},
-		{name: "caller did not reserve", reserve: false},
+		{name: "caller reserved first", prepare: youtubemusic.ReserveSlot},
+		{name: "caller did not reserve", prepare: func(ctx context.Context, _ *http.Client) (context.Context, error) { return ctx, nil }},
 	}
 	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			server := miniredis.RunT(t)
-			budget := budgetOn(t, server, youtubemusic.Settings{MinInterval: interval})
-			upstream := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-			t.Cleanup(upstream.Close)
-			client := &http.Client{Transport: budget.Transport(http.DefaultTransport)}
-			if err := budget.Wait(t.Context()); err != nil {
-				t.Fatal(err)
-			}
-			slotBefore := slotMillis(t, server)
+		t.Run(tc.name, func(t *testing.T) { requireOneSlotTaken(t, interval, tc.prepare) })
+	}
+}
 
-			ctx := t.Context()
-			if tc.reserve {
-				reserved, err := youtubemusic.ReserveSlot(ctx, client)
-				if err != nil {
-					t.Fatal(err)
-				}
-				ctx = reserved
-			}
-			req, err := http.NewRequestWithContext(ctx, http.MethodGet, upstream.URL, http.NoBody)
-			if err != nil {
-				t.Fatal(err)
-			}
-			resp, err := client.Do(req)
-			if err != nil {
-				t.Fatal(err)
-			}
-			_ = resp.Body.Close()
+func requireOneSlotTaken(t *testing.T, interval time.Duration, prepare func(context.Context, *http.Client) (context.Context, error)) {
+	t.Helper()
+	server := miniredis.RunT(t)
+	budget := budgetOn(t, server, youtubemusic.Settings{MinInterval: interval})
+	upstream := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	t.Cleanup(upstream.Close)
+	client := &http.Client{Transport: budget.Transport(http.DefaultTransport)}
+	if err := budget.Wait(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	slotBefore := slotMillis(t, server)
 
-			if taken := slotMillis(t, server) - slotBefore; taken != interval.Milliseconds() {
-				t.Fatalf("the call advanced the next slot by %dms, want exactly one interval of %v", taken, interval)
-			}
-		})
+	ctx, err := prepare(t.Context(), client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, upstream.URL, http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+
+	if taken := slotMillis(t, server) - slotBefore; taken != interval.Milliseconds() {
+		t.Fatalf("the call advanced the next slot by %dms, want exactly one interval of %v", taken, interval)
 	}
 }
 
