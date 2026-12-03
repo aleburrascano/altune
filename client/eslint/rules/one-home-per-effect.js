@@ -97,7 +97,8 @@ function isTypeOnlyDeclaration(node) {
 function isModuleSpecifierName(node) {
   const parent = node.parent;
   if (parent.type === 'ImportSpecifier' || parent.type === 'ImportDefaultSpecifier') return true;
-  return parent.type === 'ExportSpecifier' && parent.parent.source != null;
+  if (parent.type !== 'ExportSpecifier') return false;
+  return parent.parent.source != null || parent.exported === node;
 }
 
 function checkPattern(pattern, init, report, context) {
@@ -184,7 +185,7 @@ module.exports = {
         ) {
           report(node, 'http');
         }
-        if (node.arguments.length === 0 && isGlobalDate(context, callee)) report(node, 'clock');
+        if (isGlobalDate(context, callee)) report(node, 'clock');
         if (requireSource(node)) reportSource(node, node.arguments[0].value);
       },
       MemberExpression(node) {

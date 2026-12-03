@@ -79,6 +79,8 @@ ruleTester.run('one-home-per-effect', rule, {
     { code: 'const { a, ...rest } = globalThis;', ...outside },
     { code: 'function g({ fetch }) { return fetch; }', ...outside },
     { code: '(() => 1)(); (0, run)();', ...outside },
+    { code: 'const x = 1; export { x as fetch };', ...outside },
+    { code: 'const localStorage = 1; export { localStorage };', ...outside },
   ],
   invalid: [
     { code: 'const at = Date.now();', ...outside, errors: clock },
@@ -135,6 +137,7 @@ ruleTester.run('one-home-per-effect', rule, {
     { code: 'const x = window.localStorage;', ...inHome('clock'), errors: webStorage },
     { code: 'const x = window.localStorage;', ...inHome('secureStore'), errors: webStorage },
     { code: 'Date();', ...outside, errors: clock },
+    { code: 'Date(5);', ...outside, errors: clock },
     { code: 'await globalThis.window.fetch("u");', ...outside, errors: http },
     { code: '({ fetch: f } = globalThis);', ...outside, errors: http },
     { code: 'function g({ fetch } = globalThis) { return 1; }', ...outside, errors: http },
