@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Search } from 'lucide-react-native';
 
-import { Button, Chip, Text, pressedStyle, spacing, useTheme, Tappable } from '@shared/ui';
+import { Button, Chip, Text, PRESSED_STYLE, spacing, useTheme, Tappable } from '@shared/ui';
 import { sliceCodePoints } from '@features/discovery/core/searchPaging';
 import { SectionLabel } from '@features/discovery/view/SectionLabel';
 import type { SearchHistoryItem } from '@shared/catalog';
@@ -50,7 +50,7 @@ function NoHistory(): ReactElement {
 type PressState = { pressed: boolean };
 
 function clearStyle({ pressed }: PressState) {
-  return pressedStyle(pressed);
+  return pressed ? PRESSED_STYLE : null;
 }
 const CLEAR_A11Y = {
   accessibilityRole: 'button',

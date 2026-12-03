@@ -222,11 +222,9 @@ function rememberedFailure(owned: OwnedTrack | null): SaveFailure | null {
 }
 
 function deriveState(
-  canSave: boolean,
   save: { failure: SaveFailure | null; isPending: boolean },
   owned: OwnedTrack | null,
 ): SaveState {
-  if (!canSave) return 'disabled';
   if (save.failure !== null) return failureState(save.failure);
   if (save.isPending) return 'saving';
   const remembered = rememberedFailure(owned);
@@ -274,7 +272,7 @@ export function useTrackSave(track: DiscoveryResult, owned: OwnedTrack | null): 
   const save = useSaveTrack();
   const retry = useRetryTrack('detail');
   const canSave = (track.subtitle ?? '').length > 0;
-  const state = deriveState(canSave, save, owned);
+  const state = canSave ? deriveState(save, owned) : 'disabled';
   const failure =
     save.failure ?? (state === 'failed' || state === 'rejected' ? rememberedFailure(owned) : null);
   const onSave = buildOnSave(state, { owned, track, save, retry }, guarded);

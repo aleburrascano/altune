@@ -5,7 +5,7 @@ import type { TrackId, TrackResponse } from '@shared/catalog';
 import {
   Tappable,
   Text,
-  pressedStyle,
+  PRESSED_STYLE,
   spacing,
   useWideWebLayout,
   useTheme,
@@ -73,10 +73,12 @@ function shuffleAllProps(onPress: () => void, busy: boolean) {
   return { ...shuffleAllStatic, onPress, disabled: busy, accessibilityState: { busy } };
 }
 
+type PressState = { pressed: boolean };
+
 function useShuffleAllStyle() {
   const theme = useTheme();
   const colors = { backgroundColor: theme.color.surface1, borderColor: theme.color.border };
-  return ({ pressed }: { pressed: boolean }) => [styles.shuffleAll, colors, pressedStyle(pressed)];
+  return ({ pressed }: PressState) => [styles.shuffleAll, colors, pressed ? PRESSED_STYLE : null];
 }
 
 function ShuffleAllButton({ onPress, busy }: { onPress: () => void; busy: boolean }): ReactElement {
@@ -128,20 +130,25 @@ function rowCallbackProps(track: TrackResponse, calls: TrackCallbacks) {
   };
 }
 
-function rowSelectionProps(
+function browsingRowProps(
   trackId: TrackId,
   begin: Selection['begin'] | undefined,
   toggle: Selection['toggle'] | undefined,
-  selecting: boolean | undefined,
+) {
+  if (begin == null || toggle == null) return null;
+  return { onLongPress: () => begin(trackId), selectable: undefined };
+}
+
+function selectingRowProps(
+  trackId: TrackId,
+  begin: Selection['begin'] | undefined,
+  toggle: Selection['toggle'] | undefined,
   selected: boolean | undefined,
 ) {
   if (begin == null || toggle == null) return null;
   return {
     onLongPress: () => begin(trackId),
-    selectable:
-      selecting === true
-        ? { selected: selected === true, onToggle: () => toggle(trackId) }
-        : undefined,
+    selectable: { selected: selected === true, onToggle: () => toggle(trackId) },
   };
 }
 
@@ -171,7 +178,10 @@ function SelectableTrackRow({
   selected,
 }: SelectableTrackRowProps): ReactElement {
   const actions = rowActionProps(track, handlers);
-  const selection = rowSelectionProps(track.id, begin, toggle, selecting, selected);
+  const selection =
+    selecting === true
+      ? selectingRowProps(track.id, begin, toggle, selected)
+      : browsingRowProps(track.id, begin, toggle);
   return (
     <LibraryRow track={track} {...actions} {...selection} {...rowStatusProps(track, handlers)} />
   );

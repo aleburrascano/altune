@@ -181,15 +181,18 @@ describe('correctionForResponse carries a corrected search as one value or none'
 
 describe('searchAnnouncement tells screen readers when results may be incomplete', () => {
   it('appends the incomplete note to result and zero-result announcements', () => {
-    expect(searchAnnouncement('results', 3, true)).toBe('3 results. Some results may be missing');
-    expect(searchAnnouncement('zero-results', 0, true)).toBe(
+    const resultCount = 3;
+    expect(searchAnnouncement('results', resultCount, 'incomplete')).toBe(
+      '3 results. Some results may be missing',
+    );
+    expect(searchAnnouncement('zero-results', 0, 'incomplete')).toBe(
       'No matches. Some results may be missing',
     );
   });
 
   it('leaves healthy announcements unchanged', () => {
     expect(searchAnnouncement('results', 1)).toBe('1 result');
-    expect(searchAnnouncement('zero-results', 0, false)).toBe('No matches');
+    expect(searchAnnouncement('zero-results', 0, 'complete')).toBe('No matches');
   });
 });
 

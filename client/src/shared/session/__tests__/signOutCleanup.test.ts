@@ -209,7 +209,7 @@ describe('primeSignedInState', () => {
     const registry = freshRegistry();
     expect(registry.hasSignedInUser()).toBe(false);
 
-    registry.primeSignedInState(true);
+    registry.primeSignedInState('signed-in');
 
     expect(registry.hasSignedInUser()).toBe(true);
   });
@@ -217,7 +217,7 @@ describe('primeSignedInState', () => {
   it('reads as signed-out when primed signed-out while unknown', () => {
     const registry = freshRegistry();
 
-    registry.primeSignedInState(false);
+    registry.primeSignedInState('signed-out');
 
     expect(registry.hasSignedInUser()).toBe(false);
   });
@@ -226,7 +226,7 @@ describe('primeSignedInState', () => {
     const registry = freshRegistry();
     registry.notifyIdentityChange(null);
 
-    registry.primeSignedInState(true);
+    registry.primeSignedInState('signed-in');
 
     expect(registry.hasSignedInUser()).toBe(false);
   });
@@ -235,7 +235,7 @@ describe('primeSignedInState', () => {
     const registry = freshRegistry();
     registry.notifyIdentityChange(USER_1);
 
-    registry.primeSignedInState(false);
+    registry.primeSignedInState('signed-out');
 
     expect(registry.hasSignedInUser()).toBe(true);
   });
@@ -252,25 +252,25 @@ describe('primeSignedInState, after the first answer', () => {
 
   it('ignores a second prime once a first prime has answered signed-in', () => {
     const registry = freshRegistry();
-    registry.primeSignedInState(true);
+    registry.primeSignedInState('signed-in');
 
-    registry.primeSignedInState(false);
+    registry.primeSignedInState('signed-out');
 
     expect(registry.hasSignedInUser()).toBe(true);
   });
 
   it('ignores a second prime once a first prime has answered signed-out', () => {
     const registry = freshRegistry();
-    registry.primeSignedInState(false);
+    registry.primeSignedInState('signed-out');
 
-    registry.primeSignedInState(true);
+    registry.primeSignedInState('signed-in');
 
     expect(registry.hasSignedInUser()).toBe(false);
   });
 
   it('reads as signed-out when the user signs out after a signed-in prime', () => {
     const registry = freshRegistry();
-    registry.primeSignedInState(true);
+    registry.primeSignedInState('signed-in');
 
     registry.notifyIdentityChange(null);
 
@@ -279,7 +279,7 @@ describe('primeSignedInState, after the first answer', () => {
 
   it('reads as signed-in when the user signs in after a signed-out prime', () => {
     const registry = freshRegistry();
-    registry.primeSignedInState(false);
+    registry.primeSignedInState('signed-out');
 
     registry.notifyIdentityChange(USER_1);
 
@@ -292,7 +292,7 @@ describe('primeSignedInState, after the first answer', () => {
     registry.runSignOutCleanups();
     registry.notifyIdentityChange(null);
 
-    registry.primeSignedInState(true);
+    registry.primeSignedInState('signed-in');
 
     expect(registry.hasSignedInUser()).toBe(false);
   });

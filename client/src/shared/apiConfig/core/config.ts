@@ -17,8 +17,10 @@ function sendsPlaintextOffDevice(value: string): boolean {
   return !ON_DEVICE_AUTHORITY.test(value.slice(INSECURE_SCHEME.length));
 }
 
-function missingApiBase(isDev: boolean): string {
-  if (isDev) return DEFAULT_BASE;
+export type BuildMode = 'dev' | 'release';
+
+function missingApiBase(mode: BuildMode): string {
+  if (mode === 'dev') return DEFAULT_BASE;
   throw new Error(`Missing required environment variable ${API_URL_VAR}`);
 }
 
@@ -27,16 +29,16 @@ function assertWellFormed(value: string): void {
   throw new Error(`Invalid ${API_URL_VAR} "${value}": expected http(s)://host[:port][/path]`);
 }
 
-function assertSecure(value: string, isDev: boolean): void {
-  if (isDev || !sendsPlaintextOffDevice(value)) return;
+function assertSecure(value: string, mode: BuildMode): void {
+  if (mode === 'dev' || !sendsPlaintextOffDevice(value)) return;
   throw new Error(
     `Insecure ${API_URL_VAR} "${value}": a release build requires https:// for a remote host`,
   );
 }
 
-export function resolveApiBase(value: string | undefined, isDev: boolean): string {
-  if (value == null || value === '') return missingApiBase(isDev);
+export function resolveApiBase(value: string | undefined, mode: BuildMode): string {
+  if (value == null || value === '') return missingApiBase(mode);
   assertWellFormed(value);
-  assertSecure(value, isDev);
+  assertSecure(value, mode);
   return value;
 }

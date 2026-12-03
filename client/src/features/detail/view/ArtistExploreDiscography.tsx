@@ -11,10 +11,6 @@ import { AlbumCardsSkeleton } from '@features/detail/view/DetailSkeleton';
 import { CollapsibleSectionHeader } from '@features/detail/view/CollapsibleSectionHeader';
 import { DiscographySections } from '@features/detail/view/DiscographySections';
 
-function exploreAccessibilityLabel(expanded: boolean): string {
-  return expanded ? 'Collapse discography' : 'Explore full discography';
-}
-
 function toggleExplore(artist: ArtistDetailState) {
   return () => artist.setExploreExpanded((prev) => !prev);
 }
@@ -25,7 +21,9 @@ function exploreHeaderProps(artist: ArtistDetailState) {
     expanded: artist.exploreExpanded,
     onToggle: toggleExplore(artist),
     testID: 'detail-explore-discography',
-    accessibilityLabel: exploreAccessibilityLabel(artist.exploreExpanded),
+    accessibilityLabel: artist.exploreExpanded
+      ? 'Collapse discography'
+      : 'Explore full discography',
   };
 }
 

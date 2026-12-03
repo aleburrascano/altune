@@ -94,10 +94,6 @@ function EmptyResults({ hasQuery }: { hasQuery: boolean }): ReactElement {
   );
 }
 
-function listFooter(isFetchingNextPage: boolean): ReactElement | null {
-  return isFetchingNextPage ? <ActivityIndicator style={styles.footerSpinner} /> : null;
-}
-
 type LibraryRowProps = ComponentProps<typeof LibraryRow>;
 
 function libraryRowProps(item: TrackResponse, selection: Selection): LibraryRowProps {
@@ -122,7 +118,9 @@ function trackListProps(state: AddableTracksState) {
     ...TRACK_LIST_CONFIG,
     renderItem: renderTrackRow(state.existing, state.selection),
     onEndReached: state.query.onEndReached,
-    ListFooterComponent: listFooter(state.query.isFetchingNextPage),
+    ListFooterComponent: state.query.isFetchingNextPage ? (
+      <ActivityIndicator style={styles.footerSpinner} />
+    ) : null,
     ListEmptyComponent: <EmptyResults hasQuery={state.search.hasQuery} />,
   };
 }

@@ -43,7 +43,7 @@ interface SearchBarRefProps extends SearchBarProps {
   ref?: Ref<TextInput>;
 }
 
-function surfaceStyle(theme: SearchBarTheme, focused: boolean, suggestionsOpen: boolean) {
+function surfaceStyle({ theme, focused, suggestionsOpen }: SearchBarProps) {
   return {
     backgroundColor: theme.color.surface1,
     color: theme.color.textPrimary,
@@ -53,12 +53,8 @@ function surfaceStyle(theme: SearchBarTheme, focused: boolean, suggestionsOpen: 
   };
 }
 
-function inputStyle(
-  theme: SearchBarTheme,
-  focused: boolean,
-  suggestionsOpen: boolean,
-): TextInputProps['style'] {
-  return [styles.input, surfaceStyle(theme, focused, suggestionsOpen)];
+function inputStyle(props: SearchBarProps): TextInputProps['style'] {
+  return [styles.input, surfaceStyle(props)];
 }
 
 function fieldProps(props: SearchBarProps): TextInputProps {
@@ -109,11 +105,7 @@ function SearchField({ props, ref }: SearchFieldProps): ReactElement {
   return (
     <View style={styles.inputWrapper}>
       <Search size={16} color={props.theme.color.textTertiary} style={styles.searchIcon} />
-      <TextInput
-        ref={ref}
-        style={inputStyle(props.theme, !!props.focused, !!props.suggestionsOpen)}
-        {...fieldProps(props)}
-      />
+      <TextInput ref={ref} style={inputStyle(props)} {...fieldProps(props)} />
       {props.value.length > 0 ? (
         <ClearButton
           testID={testID}

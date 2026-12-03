@@ -81,8 +81,7 @@ type ShownTracks = Pick<AlbumDetailState, 'tracks' | 'isLoading' | 'failure'>;
 
 type LocalAlbumTracks = { tracks: DiscoveryResult[]; hasAny: boolean; discoveryLoading: boolean };
 
-function shownTracks(hasSources: boolean, api: ShownTracks, local: LocalAlbumTracks): ShownTracks {
-  if (hasSources) return api;
+function localShownTracks(local: LocalAlbumTracks): ShownTracks {
   const isLoading = local.hasAny && local.discoveryLoading;
   return { tracks: local.tracks, isLoading, failure: null };
 }
@@ -118,15 +117,13 @@ export function useAlbumDetailState(
   const ownedTitles = new Set(localTracks.map((t) => normalizeForCompare(t.title)));
   const moreTracks = discovery.tracks.filter((t) => !_isTrackOwned(t.title, ownedTitles));
 
-  const { tracks, isLoading, failure } = shownTracks(
-    hasSources,
-    { tracks: apiTracks, isLoading: apiLoading, failure: apiFailure },
-    {
-      tracks: localAsDiscovery,
-      hasAny: localTracks.length > 0,
-      discoveryLoading: discovery.isLoading,
-    },
-  );
+  const { tracks, isLoading, failure } = hasSources
+    ? { tracks: apiTracks, isLoading: apiLoading, failure: apiFailure }
+    : localShownTracks({
+        tracks: localAsDiscovery,
+        hasAny: localTracks.length > 0,
+        discoveryLoading: discovery.isLoading,
+      });
 
   const onTrackPress = (track: DiscoveryResult): void => {
     openDetail(enrichAlbumTrack(track, album));

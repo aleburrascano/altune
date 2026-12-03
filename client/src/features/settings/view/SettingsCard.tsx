@@ -26,14 +26,8 @@ function SettingsCardLabel({ label, danger }: { label: string; danger: boolean }
   );
 }
 
-function cardSurfaceStyle(theme: ReturnType<typeof useTheme>, danger: boolean) {
-  return [
-    cardStyles.card,
-    {
-      backgroundColor: theme.color.surface1,
-      borderColor: danger ? theme.color.danger : theme.color.border,
-    },
-  ];
+function cardSurfaceStyle(theme: ReturnType<typeof useTheme>, borderColor: string) {
+  return [cardStyles.card, { backgroundColor: theme.color.surface1, borderColor }];
 }
 
 export function SettingsCard({ label, danger = false, children }: SettingsCardProps): ReactElement {
@@ -41,7 +35,9 @@ export function SettingsCard({ label, danger = false, children }: SettingsCardPr
   return (
     <View style={cardStyles.group}>
       {label != null ? <SettingsCardLabel label={label} danger={danger} /> : null}
-      <View style={cardSurfaceStyle(theme, danger)}>{children}</View>
+      <View style={cardSurfaceStyle(theme, danger ? theme.color.danger : theme.color.border)}>
+        {children}
+      </View>
     </View>
   );
 }
@@ -84,8 +80,8 @@ export function SettingsRow({
     <View
       style={[
         rowStyles.row,
-        rowSeparatorStyle(first, theme.color.border),
-        rowDisabledStyle(disabled),
+        first ? null : rowSeparatorStyle(theme.color.border),
+        disabled ? rowStyles.disabled : null,
       ]}
     >
       <IconBadge size={32} radius={radius.sm} background={theme.color.surface2}>
@@ -125,12 +121,8 @@ export function SettingsRow({
   );
 }
 
-function rowSeparatorStyle(first: boolean, border: string) {
-  return first ? null : { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: border };
-}
-
-function rowDisabledStyle(disabled: boolean) {
-  return disabled ? rowStyles.disabled : null;
+function rowSeparatorStyle(border: string) {
+  return { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: border };
 }
 
 function rowLabelTone(tone: SettingsRowTone): 'danger' | 'primary' {
@@ -206,10 +198,6 @@ function isSegmentSelected<T>({ option, value }: SegmentOptionProps<T>): boolean
   return option.value === value;
 }
 
-function segmentOptionStyle(selected: boolean, canvas: string) {
-  return [segmentStyles.option, selected ? { backgroundColor: canvas } : null];
-}
-
 function segmentOptionIdentityProps<T>({ action, option, onSelect }: SegmentOptionProps<T>) {
   return {
     action,
@@ -225,7 +213,7 @@ function segmentOptionProps<T>(props: SegmentOptionProps<T>, canvas: string) {
     ...segmentOptionIdentityProps(props),
     accessibilityRole: 'radio' as const,
     accessibilityState: { selected },
-    style: segmentOptionStyle(selected, canvas),
+    style: [segmentStyles.option, selected ? { backgroundColor: canvas } : null],
   };
 }
 

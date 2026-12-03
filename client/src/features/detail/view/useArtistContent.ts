@@ -12,7 +12,7 @@ import {
   hasDegradedStatus,
   type ContentFailure,
 } from '@features/detail/core/contentStatus';
-import { outcomeOf, recordContentFetchOutcome } from '@features/detail/core/detailHealth';
+import { recordContentFetchOutcome } from '@features/detail/core/detailHealth';
 import type { DetailPort } from '@features/detail/ports/ports';
 import { useDetailPort } from '@features/detail/view/DetailProvider';
 import { useContentFetchRetry } from '@features/detail/view/useContentFetchRetry';
@@ -86,7 +86,7 @@ function contentParams(ctx: ContentFetchContext): ArtistContentOptions {
 
 function recordContent(report: ContentReport): void {
   logContentStatuses(report);
-  const outcome = outcomeOf(isFullyServed(report.content));
+  const outcome = isFullyServed(report.content) ? 'ok' : 'failed';
   recordContentFetchOutcome(report.port.health, 'artist_content', outcome);
 }
 

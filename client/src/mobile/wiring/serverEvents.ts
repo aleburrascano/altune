@@ -27,6 +27,6 @@ export function ServerEventsBridge(): null {
 export function ScreenViewsBridge(): null {
   const route = '/' + useRouteSegments().join('/');
   const { status } = useSession();
-  useScreenViews(route, status === 'signed-in', sendScreenView);
+  useScreenViews(route, status === 'signed-in' ? 'signed-in' : 'signed-out', sendScreenView);
   return null;
 }

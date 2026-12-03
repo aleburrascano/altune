@@ -101,7 +101,7 @@ export function MiniPlayer() {
             {isError
               ? (errorMessage ?? 'Playback error')
               : isEnded
-                ? endedLabel(isPreview)
+                ? endedLabel(track)
                 : isPreview
                   ? `${artistText} · Preview`
                   : artistText}

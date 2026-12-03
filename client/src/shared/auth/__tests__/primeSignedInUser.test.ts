@@ -72,7 +72,7 @@ describe('primeSignedInUser', () => {
 
     await expect(primeSignedInUser()).resolves.toBeUndefined();
     expect(registry.hasSignedInUser()).toBe(false);
-    registry.primeSignedInState(true);
+    registry.primeSignedInState('signed-in');
 
     expect(registry.hasSignedInUser()).toBe(true);
   });
@@ -96,7 +96,7 @@ describe('primeSignedInUser, failure and race paths', () => {
     });
 
     await expect(primeSignedInUser()).resolves.toBeUndefined();
-    registry.primeSignedInState(true);
+    registry.primeSignedInState('signed-in');
 
     expect(registry.hasSignedInUser()).toBe(true);
   });

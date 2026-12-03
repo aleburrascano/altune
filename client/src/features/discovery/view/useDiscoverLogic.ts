@@ -136,14 +136,9 @@ export function useDiscoverLogic(env: DiscoverEnv): DiscoverLogic {
     isShowingPrevious,
   } = useDiscoverSearch(search.committedQuery);
   const suggestionVisibility = useSuggestionVisibility(search);
-  const suggestions = useAutocompleteSuggestions(
-    search.inputValue,
-    suggestionVisibility.canShowSuggestions,
-  );
-  const suggestionItems = visibleSuggestions(
-    suggestionVisibility.canShowSuggestions,
-    suggestions.data,
-  );
+  const suggestionDisplay = suggestionVisibility.canShowSuggestions ? 'shown' : 'hidden';
+  const suggestions = useAutocompleteSuggestions(search.inputValue, suggestionDisplay);
+  const suggestionItems = visibleSuggestions(suggestionDisplay, suggestions.data);
   const unreleased = useUnreleasedSearch(search.committedQuery);
   const history = useSearchHistory();
   const impression = useImpressionLogger(searchData);
@@ -162,7 +157,7 @@ export function useDiscoverLogic(env: DiscoverEnv): DiscoverLogic {
   const isSearchPending =
     (isSearchableQuery(trimmedInput) && trimmedInput !== search.committedQuery) ||
     isShowingPrevious;
-  useDegradedSearchTelemetry(searchData, resultsIncomplete);
+  useDegradedSearchTelemetry(resultsIncomplete ? searchData : undefined);
 
   const onRetry = (): void => {
     refetch();

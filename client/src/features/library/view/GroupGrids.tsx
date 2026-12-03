@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import type { ListRenderItemInfo } from 'react-native';
 import { StyleSheet, View } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { Text, pressedStyle, radius, spacing, useTheme, Tappable } from '@shared/ui';
+import { Text, PRESSED_STYLE, radius, spacing, useTheme, Tappable } from '@shared/ui';
 import type { AlbumGroup, ArtistGroup } from '@features/library/core/libraryGroups';
 import { LibraryGrid } from '@features/library/view/LibraryGrid';
 import { useLibraryGridLayout, GRID_GAP } from '@features/library/view/useLibraryGridLayout';
@@ -21,7 +21,7 @@ type AlbumTileProps = { album: AlbumGroup; onPress: (album: AlbumGroup) => void 
 type PressState = { pressed: boolean };
 
 function albumTileStyle({ pressed }: PressState) {
-  return [styles.gridItem, pressedStyle(pressed)];
+  return [styles.gridItem, pressed ? PRESSED_STYLE : null];
 }
 
 type AlbumCoverProps = { uri: AlbumGroup['artwork_url'] };

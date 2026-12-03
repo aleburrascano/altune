@@ -108,17 +108,13 @@ function MoreTracksExpanded(props: AlbumMoreTracksProps): ReactElement {
   );
 }
 
-function moreTracksAccessibilityLabel(expanded: boolean): string {
-  return expanded ? 'Collapse more tracks' : 'Show more from this album';
-}
-
 function moreTracksHeaderProps(props: AlbumMoreTracksProps) {
   return {
     label: 'More from this album',
     expanded: props.expanded,
     onToggle: props.onToggle,
     testID: 'detail-more-from-album',
-    accessibilityLabel: moreTracksAccessibilityLabel(props.expanded),
+    accessibilityLabel: props.expanded ? 'Collapse more tracks' : 'Show more from this album',
   };
 }
 

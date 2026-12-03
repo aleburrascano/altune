@@ -5,7 +5,7 @@ import type { TapFeedback } from '@shared/ui/ports/tapFeedback';
 import { useTapFeedback } from '@shared/ui/view/haptics/TapFeedbackProvider';
 import { radius, spacing } from '@shared/ui/core/theme/tokens';
 import { useTheme } from '@shared/ui/view/theme/useTheme';
-import { pressedStyle } from '@shared/ui/view/primitives/pressedStyle';
+import { PRESSED_STYLE } from '@shared/ui/view/primitives/pressedStyle';
 import { Text } from '@shared/ui/view/primitives/Text';
 import type { TextTone } from '@shared/ui/view/primitives/Text';
 import type { TrackId } from '@shared/catalog';
@@ -35,12 +35,14 @@ const bodyStyle = {
   minHeight: 44,
 } as const;
 
-function useChipColors(selected: boolean) {
-  const theme = useTheme();
-  return {
-    backgroundColor: selected ? theme.color.accent : theme.color.surface2,
-    tone: selected ? ('onAccent' as const) : ('secondary' as const),
-  };
+type ChipTheme = ReturnType<typeof useTheme>;
+
+function selectedChipColors(theme: ChipTheme) {
+  return { backgroundColor: theme.color.accent, tone: 'onAccent' as const };
+}
+
+function idleChipColors(theme: ChipTheme) {
+  return { backgroundColor: theme.color.surface2, tone: 'secondary' as const };
 }
 
 function ChipLabel({ label, tone }: { label: string; tone: TextTone }) {
@@ -52,7 +54,8 @@ function ChipLabel({ label, tone }: { label: string; tone: TextTone }) {
 }
 
 function ChipBody({ label, selected = false, icon }: ChipBase) {
-  const { backgroundColor, tone } = useChipColors(selected);
+  const theme = useTheme();
+  const { backgroundColor, tone } = selected ? selectedChipColors(theme) : idleChipColors(theme);
   return (
     <View style={[bodyStyle, { backgroundColor }]}>
       {icon ?? null}
@@ -70,10 +73,12 @@ function handleChipPress(
   onPress();
 }
 
+type PressState = { pressed: boolean };
+
 const pressableBase = {
   accessibilityRole: 'button',
   hitSlop: 8,
-  style: ({ pressed }: { pressed: boolean }) => pressedStyle(pressed),
+  style: ({ pressed }: PressState) => (pressed ? PRESSED_STYLE : null),
 } as const;
 
 function chipPressProps(props: PressableChipProps, tapFeedback: TapFeedback) {

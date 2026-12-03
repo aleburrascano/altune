@@ -42,25 +42,17 @@ export type ArtistDetailState = {
   onPlayOwned: () => void;
 };
 
-function contentSourcesFor(
+function discoveredSourcesOrOwn(
   artist: DiscoveryResult,
-  hasSources: boolean,
   discoverySources: DiscoveryResult['sources'],
 ): DiscoveryResult['sources'] {
-  if (hasSources) return artist.sources;
   return discoverySources.length > 0 ? discoverySources : artist.sources;
 }
 
 type ShownTopTracks = Pick<ArtistDetailState, 'topTracks' | 'isLoadingTracks' | 'tracksFailure'>;
 
-function shownTopTracks(
-  hasSources: boolean,
-  api: ShownTopTracks,
-  libraryTracks: DiscoveryResult[],
-): ShownTopTracks {
-  return hasSources
-    ? api
-    : { topTracks: libraryTracks, isLoadingTracks: false, tracksFailure: null };
+function libraryTopTracks(libraryTracks: DiscoveryResult[]): ShownTopTracks {
+  return { topTracks: libraryTracks, isLoadingTracks: false, tracksFailure: null };
 }
 
 export function useArtistDetailState(
@@ -81,7 +73,9 @@ export function useArtistDetailState(
     enabled: !hasSources && (exploreExpanded || hasLibraryTracks),
   });
 
-  const effectiveSources = contentSourcesFor(artist, hasSources, discoverySearch.sources);
+  const effectiveSources = hasSources
+    ? artist.sources
+    : discoveredSourcesOrOwn(artist, discoverySearch.sources);
   const shouldFetchContent = effectiveSources.length > 0 && (hasSources || exploreExpanded);
 
   const {
@@ -100,15 +94,13 @@ export function useArtistDetailState(
   const libraryTracksAsDiscovery = localTracks.map(trackToDiscoveryResult);
   const libraryAlbums = useLibraryAlbumsForArtist(artist.title, !hasSources);
 
-  const { topTracks, isLoadingTracks, tracksFailure } = shownTopTracks(
-    hasSources,
-    {
-      topTracks: apiTopTracks,
-      isLoadingTracks: apiContentLoading,
-      tracksFailure: apiTracksFailure,
-    },
-    libraryTracksAsDiscovery,
-  );
+  const { topTracks, isLoadingTracks, tracksFailure } = hasSources
+    ? {
+        topTracks: apiTopTracks,
+        isLoadingTracks: apiContentLoading,
+        tracksFailure: apiTracksFailure,
+      }
+    : libraryTopTracks(libraryTracksAsDiscovery);
 
   const onTrackPress = (track: DiscoveryResult): void => {
     openDetail({

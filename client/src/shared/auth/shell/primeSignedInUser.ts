@@ -5,7 +5,7 @@ import { warn } from '@shared/log';
 export async function primeSignedInUser(): Promise<void> {
   try {
     const { data: sessionData } = await supabase.auth.getSession();
-    primeSignedInState(Boolean(sessionData.session));
+    primeSignedInState(sessionData.session ? 'signed-in' : 'signed-out');
   } catch (error) {
     warn('[auth] headless sign-in prime failed', error);
   }

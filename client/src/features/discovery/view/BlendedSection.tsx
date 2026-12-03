@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react-native';
 
 import {
   Text,
-  pressedStyle,
+  PRESSED_STYLE,
   spacing,
   useTheme,
   useWideWebLayout,
@@ -36,7 +36,7 @@ function seeAllPressableProps({ kind, title, onSeeAll }: SeeAllLinkProps) {
     accessibilityRole: 'button' as const,
     accessibilityLabel: `See all ${title.toLowerCase()}`,
     hitSlop: 8,
-    style: ({ pressed }: PressState) => [seeAllStyles.seeAll, pressedStyle(pressed)],
+    style: ({ pressed }: PressState) => [seeAllStyles.seeAll, pressed ? PRESSED_STYLE : null],
   };
 }
 
@@ -122,24 +122,15 @@ function sectionBlockFacts(section: ResultSection) {
   return { title, renderedItems, hasMoreThanRendered };
 }
 
-function seeAllOrNull(
-  hasMoreThanRendered: boolean,
-  section: ResultSection,
-  title: string,
-  actions: SectionActions,
-) {
-  return hasMoreThanRendered ? (
-    <SeeAllLink kind={section.kind} title={title} onSeeAll={actions.onSeeAll} />
-  ) : null;
-}
-
 function SectionBlock({ section, asGrid, actions }: SectionBlockProps): ReactElement {
   const { title, renderedItems, hasMoreThanRendered } = sectionBlockFacts(section);
   return (
     <View style={styles.section}>
       <SectionLabel style={styles.sectionHeaderSpacing}>{title.toUpperCase()}</SectionLabel>
       <SectionItemsView asGrid={asGrid} renderedItems={renderedItems} actions={actions} />
-      {seeAllOrNull(hasMoreThanRendered, section, title, actions)}
+      {hasMoreThanRendered ? (
+        <SeeAllLink kind={section.kind} title={title} onSeeAll={actions.onSeeAll} />
+      ) : null}
     </View>
   );
 }

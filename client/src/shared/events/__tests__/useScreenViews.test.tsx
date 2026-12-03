@@ -13,7 +13,8 @@ function mount(first: Screen) {
     sent.push(route);
   }
   const hook = renderHook(
-    ({ route, signedIn }: Screen) => useScreenViews(route, signedIn, onScreenView),
+    ({ route, signedIn }: Screen) =>
+      useScreenViews(route, signedIn ? 'signed-in' : 'signed-out', onScreenView),
     { initialProps: first },
   );
   return { sent, rerender: hook.rerender };

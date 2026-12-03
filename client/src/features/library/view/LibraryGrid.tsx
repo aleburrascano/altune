@@ -25,11 +25,6 @@ type LibraryGridProps<TItem> = {
   onLayout?: (event: LayoutChangeEvent) => void;
 };
 
-function gridRowStyle(isWide: boolean, columnWrapperStyle: StyleProp<ViewStyle> | undefined) {
-  if (columnWrapperStyle != null) return columnWrapperStyle;
-  return isWide ? styles.gridRowWide : styles.gridRow;
-}
-
 export function LibraryGrid<TItem>({
   testID,
   data,
@@ -51,7 +46,7 @@ export function LibraryGrid<TItem>({
       key={`cols-${columns}`}
       numColumns={columns}
       onLayout={onLayout}
-      columnWrapperStyle={gridRowStyle(isWide, columnWrapperStyle)}
+      columnWrapperStyle={columnWrapperStyle ?? (isWide ? styles.gridRowWide : styles.gridRow)}
       contentContainerStyle={data.length === 0 ? listContent.empty : listContent.padded}
       showsVerticalScrollIndicator={false}
       onRefresh={refresh.onRefresh}

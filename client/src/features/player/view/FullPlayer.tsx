@@ -6,6 +6,7 @@ import {
   withFeaturing,
   type PlaybackErrorKind,
   type PlaybackStatus,
+  type PlaybackTrack,
   type TrackId,
 } from '@shared/catalog';
 import { usePlayerNavigation } from '@features/player/view/PlayerProvider';
@@ -41,11 +42,12 @@ import {
 
 function getStatusDisplay(
   status: PlaybackStatus,
-  isPreview: boolean,
+  track: PlaybackTrack,
 ): { label: string; tone: 'danger' | 'warning' | 'secondary' } {
+  const isPreview = isPreviewTrack(track);
   if (status === 'error') return { label: 'Error', tone: 'danger' };
   if (status === 'ended') {
-    return { label: endedLabel(isPreview), tone: 'warning' };
+    return { label: endedLabel(track), tone: 'warning' };
   }
   return {
     label: isPreview ? 'Preview' : 'Now Playing',
@@ -133,7 +135,7 @@ export function FullPlayer() {
 
   const isPreview = isPreviewTrack(track);
 
-  const { label: statusLabel, tone: statusTone } = getStatusDisplay(status, isPreview);
+  const { label: statusLabel, tone: statusTone } = getStatusDisplay(status, track);
 
   const dimColor = theme.color.textTertiary;
   const activeColor = theme.color.accent;

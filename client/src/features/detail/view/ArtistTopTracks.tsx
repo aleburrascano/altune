@@ -15,7 +15,8 @@ import { TrackSaveControl } from '@features/detail/view/SaveControls';
 const TRACK_CAP = 5;
 
 type TopTracksProps = { artist: ArtistDetailState; artistResult: DiscoveryResult };
-type TopTrackRowsProps = TopTracksProps & { showAllTracks: boolean };
+type TopTracksShown = 'capped' | 'all';
+type TopTrackRowsProps = TopTracksProps & { shown: TopTracksShown };
 
 type ArtistTopTrackRowProps = {
   track: DiscoveryResult;
@@ -26,25 +27,25 @@ type ArtistTopTrackRowProps = {
   onQuickSave: () => void;
 };
 
-function visibleTopTracks(artist: ArtistDetailState, showAllTracks: boolean): DiscoveryResult[] {
-  if (artist.hasSources || showAllTracks) return artist.topTracks;
+function visibleTopTracks(artist: ArtistDetailState, shown: TopTracksShown): DiscoveryResult[] {
+  if (artist.hasSources || shown === 'all') return artist.topTracks;
   return artist.topTracks.slice(0, TRACK_CAP);
 }
 
-function showAllAction(artist: ArtistDetailState, showAllTracks: boolean, onShowAll: () => void) {
-  if (artist.hasSources || showAllTracks || artist.topTracks.length <= TRACK_CAP) return {};
+function showAllAction(artist: ArtistDetailState, shown: TopTracksShown, onShowAll: () => void) {
+  if (artist.hasSources || shown === 'all' || artist.topTracks.length <= TRACK_CAP) return {};
   const label = `Show all ${artist.topTracks.length}`;
   return { action: { label, onPress: onShowAll, testID: 'detail-show-all-tracks' } };
 }
 
 function topTracksSectionProps(
   artist: ArtistDetailState,
-  showAllTracks: boolean,
+  shown: TopTracksShown,
   onShowAll: () => void,
 ) {
   return {
     label: artist.hasSources ? 'Popular tracks' : 'Your tracks',
-    ...showAllAction(artist, showAllTracks, onShowAll),
+    ...showAllAction(artist, shown, onShowAll),
   };
 }
 
@@ -102,8 +103,8 @@ function topTrackRowProps({ artist, artistResult, track, index }: TopTrackRowArg
   };
 }
 
-function TopTrackRows({ artist, artistResult, showAllTracks }: TopTrackRowsProps): ReactElement[] {
-  return visibleTopTracks(artist, showAllTracks).map((track, index) => (
+function TopTrackRows({ artist, artistResult, shown }: TopTrackRowsProps): ReactElement[] {
+  return visibleTopTracks(artist, shown).map((track, index) => (
     <ArtistTopTrackRow
       key={track.sources[0]?.external_id ?? index}
       {...topTrackRowProps({ artist, artistResult, track, index })}
@@ -120,15 +121,13 @@ function TopTracksAsyncList(props: TopTrackRowsProps): ReactElement {
 }
 
 export function ArtistTopTracks({ artist, artistResult }: TopTracksProps): ReactElement {
-  const [showAllTracks, setShowAllTracks] = useState(false);
-  const onShowAll = () => setShowAllTracks(true);
+  const [shown, setShown] = useState<TopTracksShown>('capped');
+  function onShowAll() {
+    setShown('all');
+  }
   return (
-    <Section {...topTracksSectionProps(artist, showAllTracks, onShowAll)}>
-      <TopTracksAsyncList
-        artist={artist}
-        artistResult={artistResult}
-        showAllTracks={showAllTracks}
-      />
+    <Section {...topTracksSectionProps(artist, shown, onShowAll)}>
+      <TopTracksAsyncList artist={artist} artistResult={artistResult} shown={shown} />
     </Section>
   );
 }

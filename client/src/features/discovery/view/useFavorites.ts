@@ -71,7 +71,7 @@ export function useFavorites(): FavoritesApi {
   function toggle(target: FavoriteTarget): void {
     const cached = queryClient.getQueryData<FavoritesResponse>(discoveryKeys.favorites);
     const favorite = !isCached(cached, target);
-    showFavorite(queryClient, target, favorite);
+    showFavorite(queryClient, target, favorite ? 'add' : 'remove');
     const lane = joinLane(lanes, target, favorite);
     if (lane) void drainLane({ queryClient, lanes, target, lane, send: mutateAsync });
   }
@@ -118,12 +118,13 @@ async function sendLatest(run: LaneRun): Promise<void> {
 
 function afterFailure(run: LaneRun, sent: FavoriteLane): void {
   run.lane.confirmed = undefined;
-  if (run.lane.taps === sent.taps) rollBack(run, sent.confirmed ?? !sent.desired);
+  const lastKnown = sent.confirmed ?? !sent.desired;
+  if (run.lane.taps === sent.taps) rollBack(run, lastKnown ? 'add' : 'remove');
 }
 
-function rollBack({ queryClient, target, lane }: LaneRun, lastKnown: boolean): void {
-  lane.confirmed = lastKnown;
-  lane.desired = lastKnown;
+function rollBack({ queryClient, target, lane }: LaneRun, lastKnown: FavoriteChange): void {
+  lane.confirmed = lastKnown === 'add';
+  lane.desired = lastKnown === 'add';
   if (!isSameSession(lane.epoch)) return;
   showFavorite(queryClient, target, lastKnown);
   showFailureAlert({ surface: ACTION, title: 'Update failed', message: FAILURE_MESSAGE });
@@ -141,19 +142,25 @@ async function sendFavorite(port: FavoritesPort, { target, favorite }: SendReque
   await send({ kind, title, subtitle, image_url });
 }
 
-function showFavorite(queryClient: QueryClient, target: FavoriteTarget, favorite: boolean): void {
+type FavoriteChange = 'add' | 'remove';
+
+function showFavorite(
+  queryClient: QueryClient,
+  target: FavoriteTarget,
+  change: FavoriteChange,
+): void {
   queryClient.setQueryData<FavoritesResponse>(discoveryKeys.favorites, (current) =>
-    withFavorite(current, target, favorite),
+    withFavorite(current, target, change),
   );
 }
 
 function withFavorite(
   current: FavoritesResponse | undefined,
   target: FavoriteTarget,
-  favorite: boolean,
+  change: FavoriteChange,
 ): FavoritesResponse {
   const others = othersThan(current, target);
-  const next = favorite ? [entryFor(target), ...others] : others;
+  const next = change === 'add' ? [entryFor(target), ...others] : others;
   return { items: next, total: next.length };
 }
 

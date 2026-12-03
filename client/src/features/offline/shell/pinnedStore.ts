@@ -53,11 +53,6 @@ function refuseForStorage(count: number): void {
   warn(`[offline] refused to pin ${count} track(s): pinned storage is full`);
 }
 
-function setMembership(members: Set<string>, id: string, isMember: boolean): void {
-  if (isMember) members.add(id);
-  else members.delete(id);
-}
-
 function awaitBatchSettled(
   store: PinnedStore,
   trackIds: readonly TrackId[],
@@ -68,8 +63,10 @@ function awaitBatchSettled(
     const failed = new Set<string>();
     const classify = (entries: Record<string, PinnedEntry>, id: string): void => {
       const status = entries[id]?.status;
-      setMembership(pending, id, status === 'queued' || status === 'downloading');
-      setMembership(failed, id, status === 'failed');
+      if (status === 'queued' || status === 'downloading') pending.add(id);
+      else pending.delete(id);
+      if (status === 'failed') failed.add(id);
+      else failed.delete(id);
     };
     const settleIfDone = (): boolean => {
       if (pending.size > 0) return false;

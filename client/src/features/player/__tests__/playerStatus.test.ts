@@ -9,8 +9,11 @@ import {
 
 describe('playerStatus', () => {
   it('labels an ended preview and an ended full track differently', () => {
-    expect(endedLabel(true)).toBe('Preview ended');
-    expect(endedLabel(false)).toBe('Finished');
+    const preview = partialOf<PlaybackTrack>({ source: { kind: 'preview', previewUrl: 'x' } });
+    const library = partialOf<PlaybackTrack>({ source: { kind: 'library', trackId: 't1' } });
+    expect(endedLabel(preview)).toBe('Preview ended');
+    expect(endedLabel(library)).toBe('Finished');
+    expect(endedLabel(null)).toBe('Finished');
   });
 
   it('derives exactly one flag from the status', () => {

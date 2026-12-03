@@ -42,7 +42,7 @@ export function onIdentityChange(listener: IdentityListener): () => void {
 
 export function notifyIdentityChange(userId: UserId | null): void {
   for (const listener of identityListeners) listener(userId);
-  setSignedInUser(userId !== null);
+  signedInState = userId !== null ? 'signed-in' : 'signed-out';
 }
 
 export function runSignOutCleanups(): void {
@@ -68,10 +68,6 @@ export function hasSignedInUser(): boolean {
   return signedInState === 'signed-in';
 }
 
-function setSignedInUser(isSignedIn: boolean): void {
-  signedInState = isSignedIn ? 'signed-in' : 'signed-out';
-}
-
-export function primeSignedInState(isSignedIn: boolean): void {
-  if (signedInState === 'unknown') setSignedInUser(isSignedIn);
+export function primeSignedInState(state: Exclude<SignedInState, 'unknown'>): void {
+  if (signedInState === 'unknown') signedInState = state;
 }

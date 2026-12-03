@@ -38,8 +38,11 @@ function useMeasuredWidth() {
   return { measuredWidth, onLayout };
 }
 
-function gridSpan(isWideWeb: boolean, windowWidth: number, measuredWidth: number | null) {
-  if (!isWideWeb) return { width: windowWidth, horizontalPadding: SCREEN_HORIZONTAL_PADDING };
+function narrowGridSpan(windowWidth: number) {
+  return { width: windowWidth, horizontalPadding: SCREEN_HORIZONTAL_PADDING };
+}
+
+function wideGridSpan(windowWidth: number, measuredWidth: number | null) {
   if (measuredWidth == null) {
     return {
       width: Math.min(windowWidth, CONTENT_MAX_WIDTH),
@@ -49,17 +52,22 @@ function gridSpan(isWideWeb: boolean, windowWidth: number, measuredWidth: number
   return { width: measuredWidth, horizontalPadding: 0 };
 }
 
-function gridColumns(kind: LibraryGridKind, isWideWeb: boolean, width: number): number {
-  if (kind !== 'cover') return avatarColumns(width);
-  return isWideWeb ? wideCoverColumns(width) : coverColumns(width);
+function gridColumns(
+  kind: LibraryGridKind,
+  coverColumnsFor: (width: number) => number,
+  width: number,
+): number {
+  return kind === 'cover' ? coverColumnsFor(width) : avatarColumns(width);
 }
 
 export function useLibraryGridLayout(kind: LibraryGridKind): LibraryGridLayout {
   const { width: windowWidth } = useWindowDimensions();
   const { measuredWidth, onLayout } = useMeasuredWidth();
   const isWideWeb = useWideWebLayout();
-  const { width, horizontalPadding } = gridSpan(isWideWeb, windowWidth, measuredWidth);
-  const columns = gridColumns(kind, isWideWeb, width);
+  const { width, horizontalPadding } = isWideWeb
+    ? wideGridSpan(windowWidth, measuredWidth)
+    : narrowGridSpan(windowWidth);
+  const columns = gridColumns(kind, isWideWeb ? wideCoverColumns : coverColumns, width);
   const measuredCell = cellSize({ width, columns, gap: GRID_GAP, horizontalPadding });
 
   return { columns, cellSize: clampedAtZero(measuredCell), onLayout };

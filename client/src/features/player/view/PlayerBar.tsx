@@ -35,9 +35,10 @@ function statusLine(
   { isError, isEnded, isPreview }: Flags,
   errorMessage: string | null,
   artistText: string,
+  endedText: string,
 ) {
   if (isError) return errorMessage ?? 'Playback error';
-  if (isEnded) return endedLabel(isPreview);
+  if (isEnded) return endedText;
   return isPreview ? `${artistText} · Preview` : artistText;
 }
 
@@ -48,6 +49,7 @@ function barStatus(transport: Transport) {
     { isError: transport.isError, isEnded: transport.isEnded, isPreview },
     transport.errorMessage,
     artistText,
+    endedLabel(transport.track),
   );
 }
 
