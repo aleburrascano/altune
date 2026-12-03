@@ -3,6 +3,7 @@ package contracttest
 import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	sharedids "altune/go-api/internal/shared/ids"
 	"slices"
 	"strconv"
@@ -32,7 +33,7 @@ type libraryLensSuite struct {
 }
 
 func LibraryLensContract(t *testing.T, newRepo func(t *testing.T) LibraryLensUnderTest) {
-	suite := &libraryLensSuite{newRepo: newRepo, base: time.Now().UTC().Truncate(time.Second)}
+	suite := &libraryLensSuite{newRepo: newRepo, base: clock.Now().UTC().Truncate(time.Second)}
 
 	t.Run("tracks sort by recency, case-insensitive title and year with unknown years last", suite.tracksSortByEachOrder)
 	t.Run("tracks that tie on the sort key are ordered by id descending", suite.tracksTiedOnSortKeyOrderByIdDescending)
@@ -72,7 +73,7 @@ func (s *libraryLensSuite) minutesAgo(n int) time.Time {
 
 func lensAdd(t *testing.T, repo LibraryLensUnderTest, userId sharedids.UserId, spec lensTrack) *domain.Track {
 	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: spec.title, Artist: spec.artist, Album: spec.album}, time.Now, randomIDs)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: spec.title, Artist: spec.artist, Album: spec.album}, clock.Now, randomIDs)
 	if err != nil {
 		t.Fatalf("NewTrack(%q): %v", spec.title, err)
 	}
