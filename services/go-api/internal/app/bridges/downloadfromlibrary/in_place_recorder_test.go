@@ -3,7 +3,9 @@ package downloadfromlibrary_test
 import (
 	"altune/go-api/internal/app/bridges/downloadfromlibrary"
 	"altune/go-api/internal/download"
+	"altune/go-api/internal/download/downloadtest"
 	"altune/go-api/internal/library"
+	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"errors"
@@ -90,11 +92,11 @@ func TestInPlaceVerdicts_ALibraryErrorIsReturned(t *testing.T) {
 
 type gradeCase struct {
 	wire  string
-	grade download.Grade
+	grade downloadtest.Grade
 }
 
 func knownGradeCases() []gradeCase {
-	grades := append(download.WorstFirst(), download.BestAvailable)
+	grades := append(downloadtest.WorstFirst(), downloadtest.BestAvailable)
 	cases := make([]gradeCase, 0, len(grades))
 	for _, g := range grades {
 		cases = append(cases, gradeCase{wire: string(g), grade: g})
@@ -103,7 +105,7 @@ func knownGradeCases() []gradeCase {
 }
 
 func storedGradeCases() []gradeCase {
-	return append([]gradeCase{{wire: "", grade: download.Ungraded}}, knownGradeCases()...)
+	return append([]gradeCase{{wire: "", grade: downloadtest.Ungraded}}, knownGradeCases()...)
 }
 
 func proposedGradeCases() []gradeCase {
@@ -115,7 +117,7 @@ func TestInPlaceVerdicts_LibraryRaisesAGradeExactlyWhenDownloadBeatsIt(t *testin
 
 	for _, stored := range storedGradeCases() {
 		for _, proposed := range proposedGradeCases() {
-			got := library.ResolveEvidenceGrade(stored.wire, proposed.wire, false)
+			got := librarytest.ResolveEvidenceGrade(stored.wire, proposed.wire, false)
 			raised := got != ""
 			wantRaise := proposed.grade.Beats(stored.grade)
 
@@ -127,19 +129,23 @@ func TestInPlaceVerdicts_LibraryRaisesAGradeExactlyWhenDownloadBeatsIt(t *testin
 	}
 }
 
-func TestInPlaceVerdicts_MayLowerLetsLibraryTakeAnyProposedGrade(t *testing.T) {
+func TestInPlaceVerdicts_TheStoredGradeIsTheGradeDownloadKeeps(t *testing.T) {
 	t.Parallel()
 
-	for _, stored := range storedGradeCases() {
-		if stored.grade == download.BestAvailable {
-			continue
-		}
-		for _, proposed := range proposedGradeCases() {
-			got := library.ResolveEvidenceGrade(stored.wire, proposed.wire, true)
+	for _, mayLower := range []bool{false, true} {
+		for _, stored := range storedGradeCases() {
+			for _, proposed := range proposedGradeCases() {
+				got := librarytest.ResolveEvidenceGrade(stored.wire, proposed.wire, mayLower)
+				libraryAfter := stored.grade
+				if got != "" {
+					libraryAfter = downloadtest.Grade(got)
+				}
+				downloadAfter := downloadtest.GradeAfterInPlace(stored.grade, download.InPlaceRecord{Grade: proposed.wire, MayLower: mayLower})
 
-			if got != proposed.wire {
-				t.Errorf("stored %q, proposed %q with mayLower: library = %q, want the proposal",
-					stored.wire, proposed.wire, got)
+				if libraryAfter != downloadAfter {
+					t.Errorf("stored %q, proposed %q, mayLower %v: library stores %q, download keeps %q",
+						stored.wire, proposed.wire, mayLower, libraryAfter, downloadAfter)
+				}
 			}
 		}
 	}

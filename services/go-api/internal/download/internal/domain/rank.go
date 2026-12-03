@@ -21,6 +21,14 @@ func (g Grade) Beats(other Grade) bool {
 	return g.IsKnown() && other.IsKnown() && g.rank() > other.rank()
 }
 
+func GradeAfterInPlace(stored Grade, record InPlaceRecord) Grade {
+	recorded := Grade(record.Grade)
+	if recorded == "" || stored.IsBestAvailable() || (!record.MayLower && !recorded.Beats(stored)) {
+		return stored
+	}
+	return recorded
+}
+
 func (g Grade) IsTop() bool { return g == GradeA || g == GradeAUser }
 
 func (g Grade) IsBestAvailable() bool { return g == BestAvailable }

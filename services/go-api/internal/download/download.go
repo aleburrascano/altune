@@ -65,16 +65,11 @@ type (
 	Settings = wiring.Settings
 	Deps     = wiring.Deps
 	Module   = wiring.Module
-
-	Grade = domain.Grade
 )
 
 const (
 	VideoTypeOfficialVideo = ytmsearch.VideoTypeOfficialVideo
 	VideoTypeUserUpload    = ytmsearch.VideoTypeUserUpload
-
-	Ungraded      = domain.Ungraded
-	BestAvailable = domain.BestAvailable
 )
 
 var (
@@ -82,8 +77,6 @@ var (
 	ErrLeaseLost     = domain.ErrLeaseLost
 
 	NewDatabase = persistence.NewDatabase
-
-	WorstFirst = domain.WorstFirst
 
 	NewRecordingResolver  = service.NewMusicBrainzResolver
 	NoopISRCLookup        = memory.NoopISRCLookup

@@ -165,16 +165,8 @@ func (r *Runner) settleFinding(ctx context.Context, track *domain.TrackSnapshot,
 	if err := r.recordInPlace(ctx, track, record); err != nil {
 		return inPlaceOutcome{}, err
 	}
-	after := gradeAfter(stored.Grade, record)
+	after := domain.GradeAfterInPlace(stored.Grade, record)
 	return inPlaceOutcome{grade: after, settled: isUserUpload(track) || after.IsTop()}, nil
-}
-
-func gradeAfter(stored domain.Grade, record domain.InPlaceRecord) domain.Grade {
-	recorded := domain.Grade(record.Grade)
-	if recorded == "" || (!record.MayLower && !recorded.Beats(stored)) {
-		return stored
-	}
-	return recorded
 }
 
 func inPlaceVerdictOf(track *domain.TrackSnapshot, stored domain.InPlaceEvidence, finding Finding) domain.InPlaceRecord {

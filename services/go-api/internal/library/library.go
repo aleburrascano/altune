@@ -63,8 +63,6 @@ var (
 	NewDBCallMetrics                   = telemetry.NewDBCallMetrics
 	NewFSCallMetrics                   = telemetry.NewFSCallMetrics
 	ReadSnapshot                       = telemetry.ReadSnapshot
-
-	ResolveEvidenceGrade = domain.ResolveEvidenceGrade
 )
 
 func New(d Deps) (*Module, error) {
