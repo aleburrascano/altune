@@ -1,5 +1,9 @@
 export { ApiError, NetworkError } from '@shared/failure';
-export { apiFetch, apiSendWithoutSession } from '@shared/apiClient/adapters/http';
+export {
+  apiFetch,
+  apiSendWithoutSession,
+  openStreamRequest,
+} from '@shared/apiClient/adapters/http';
 export { ENDPOINT_LIMITS } from '@shared/apiClient/core/endpointLimits';
 
 export {
