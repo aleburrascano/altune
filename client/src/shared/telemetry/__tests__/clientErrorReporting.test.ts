@@ -2,6 +2,7 @@ import { apiFetch } from '@shared/apiClient';
 import { signInTestUser } from '@testing/signInTestUser';
 import { ApiError } from '@shared/failure';
 import { createAppTelemetry, type Telemetry } from '@shared/telemetry';
+import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
 import { isEventPath } from '@testing/eventRoutes';
@@ -83,6 +84,7 @@ beforeEach(async () => {
   configuredVersion = '1.2.3';
   now = START;
   telemetry = createAppTelemetry({
+    store: memoryOutboxStore(),
     clock: { now: () => now },
     appVersion: () => configuredVersion ?? 'dev',
   });

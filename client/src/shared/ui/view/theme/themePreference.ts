@@ -11,11 +11,13 @@ type ThemeLog = { warn: (message: string, ...details: unknown[]) => void };
 
 type ThemePreferenceDeps = { files: FileStore; log: ThemeLog };
 
-type ThemePreferenceState = {
+export type ThemePreferenceState = {
   scheme: ColorScheme;
   setScheme: (scheme: ColorScheme) => void;
   toggle: () => void;
 };
+
+export type ThemePreferenceStore = ReturnType<typeof createThemePreference>;
 
 export function createThemePreference({ files, log }: ThemePreferenceDeps) {
   function prefFile(): StoredFile {

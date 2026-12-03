@@ -23,6 +23,7 @@ import {
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { SettingsScreen } from '@features/settings';
+import { MemoryThemePreference } from '@testing/fakes/ui/MemoryThemePreference';
 import { createMemorySettingsPort } from '@testing/fakes/settings/inMemorySettingsPort';
 import { signInTestUser } from '@testing/signInTestUser';
 import { testOffline } from '@testing/fakes/offline/testOffline';
@@ -145,7 +146,9 @@ describe('FeaturePorts', () => {
     render(<SettingsScreen retryOptions={retryOptionsWithJitter()} />, {
       wrapper: ({ children }: PropsWithChildren) => (
         <QueryClientProvider client={new QueryClient()}>
-          <Ports>{children}</Ports>
+          <MemoryThemePreference>
+            <Ports>{children}</Ports>
+          </MemoryThemePreference>
         </QueryClientProvider>
       ),
     });

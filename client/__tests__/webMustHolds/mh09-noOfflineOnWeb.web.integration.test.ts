@@ -15,6 +15,7 @@ import { testQueue } from '@testing/fakes/queue/testQueue';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
 import { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
 import { SettingsScreen } from '@features/settings';
+import { MemoryThemePreference } from '@testing/fakes/ui/MemoryThemePreference';
 
 const INDEX_URI = 'file:///document/offline/pinned.json';
 
@@ -36,6 +37,7 @@ describe('mh09: the pinned-store machinery never starts on web', () => {
         JSON.stringify({ old: { trackId: 'old', status: 'failed' } }),
       );
       const { createOffline } = require('@features/offline');
+      const { deviceFileStore } = require('@shared/files');
       const { onIdentityChange, onSignOut } = require('@shared/session');
       const store = createOffline({
         port: { fetchAudioUrls: () => new Promise<never>(() => undefined) },
@@ -43,6 +45,7 @@ describe('mh09: the pinned-store machinery never starts on web', () => {
         random: () => 0.5,
         onSignOut,
         onIdentityChange,
+        fileStore: deviceFileStore,
       }).pinnedStore;
       loaded = { ...store.getState().entries };
       store.getState().pin(asTrackId('t1'));
@@ -117,7 +120,11 @@ describe('mh09: the settings screen omits the offline downloads card on web', ()
             acquisition: testAcquisition,
             queueStore: testQueue,
           },
-          React.createElement(SettingsScreen, { retryOptions: transientRetryOptions }),
+          React.createElement(
+            MemoryThemePreference,
+            null,
+            React.createElement(SettingsScreen, { retryOptions: transientRetryOptions }),
+          ),
         ),
       ),
     );

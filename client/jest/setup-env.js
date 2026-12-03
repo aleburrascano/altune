@@ -12,7 +12,3 @@ process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY =
 const hermesAbortPolyfill = require('abort-controller/dist/abort-controller');
 global.AbortController = hermesAbortPolyfill.AbortController;
 global.AbortSignal = hermesAbortPolyfill.AbortSignal;
-
-const files = require('@shared/files');
-
-files.setDeviceFileStore(files.deviceFileStore);

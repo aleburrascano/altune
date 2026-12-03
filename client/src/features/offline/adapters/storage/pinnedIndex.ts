@@ -1,5 +1,4 @@
 import {
-  defaultFileStore,
   readVersionedEntries,
   writeDocumentAtomically,
   type SchemaSpec,
@@ -24,8 +23,8 @@ const INDEX_SCHEMA: SchemaSpec = {
   migrations: [(bareMap) => ({ schemaVersion: 1, entries: bareMap })],
 };
 
-export function createPinnedIndex() {
-  const fileStore = createFileStoreSlot(defaultFileStore);
+export function createPinnedIndex(files: FileStore) {
+  const fileStore = createFileStoreSlot(files);
   let pendingEntries: Record<string, PinnedEntry> | null = null;
   let pendingTimer: ReturnType<typeof setTimeout> | null = null;
 

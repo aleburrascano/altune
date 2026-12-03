@@ -22,8 +22,12 @@ export * from '@shared/ui/view/primitives';
 export * from '@shared/ui/view/layout';
 export * from '@shared/ui/shell/failure/showFailure';
 export { ScreenBoundary } from '@shared/ui/view/failure/ScreenBoundary';
-export { useThemePreference } from '@shared/ui/view/theme/appThemePreference';
+export {
+  ThemePreferenceProvider,
+  useThemePreference,
+} from '@shared/ui/view/theme/ThemePreferenceProvider';
 export { createThemePreference } from '@shared/ui/view/theme/themePreference';
+export type { ThemePreferenceStore } from '@shared/ui/view/theme/themePreference';
 export { ArtworkBackground } from '@shared/ui/view/hero/ArtworkBackground';
 export { TabBar } from '@shared/ui/view/navigation/TabBar';
 export { TAB_ROUTES, pageTitleFor } from '@shared/ui/view/navigation/tabRoutes';

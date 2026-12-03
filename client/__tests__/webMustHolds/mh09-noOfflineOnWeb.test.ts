@@ -6,11 +6,11 @@ import { OfflineReconcileBridge } from '@features/offline';
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import { transientRetryOptions } from '@shared/query';
-import { setDeviceFileStoreIn } from '@testing/deviceFileStore';
 import { testQueue } from '@testing/fakes/queue/testQueue';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
 import { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
 import { SettingsScreen } from '@features/settings';
+import { MemoryThemePreference } from '@testing/fakes/ui/MemoryThemePreference';
 
 const ensureAppAuthClient: () => void = require('@testing/appAuthClient.js').ensureAppAuthClient;
 
@@ -21,7 +21,7 @@ const hangingOfflinePort = {
 };
 
 function freshOffline() {
-  setDeviceFileStoreIn(require('@shared/files'));
+  const { deviceFileStore } = require('@shared/files');
   const { createOffline } = require('@features/offline');
   const { onIdentityChange, onSignOut } = require('@shared/session');
   return createOffline({
@@ -30,6 +30,7 @@ function freshOffline() {
     random: () => 0.5,
     onSignOut,
     onIdentityChange,
+    fileStore: deviceFileStore,
   });
 }
 
@@ -39,7 +40,8 @@ function loadFresh<T>(load: () => T): T {
     ensureAppAuthClient();
     loaded = load();
     const { createAppTelemetry, installTelemetry } = require('@shared/telemetry');
-    const StoppedTelemetry = createAppTelemetry();
+    const { memoryOutboxStore } = require('@testing/fakes/telemetry/memoryOutbox');
+    const StoppedTelemetry = createAppTelemetry({ store: memoryOutboxStore() });
     StoppedTelemetry.dispose();
     installTelemetry(StoppedTelemetry);
   });
@@ -157,7 +159,11 @@ describe('mh09: the settings screen omits the offline downloads card on web', ()
             acquisition: testAcquisition,
             queueStore: testQueue,
           },
-          React.createElement(SettingsScreen, { retryOptions: transientRetryOptions }),
+          React.createElement(
+            MemoryThemePreference,
+            null,
+            React.createElement(SettingsScreen, { retryOptions: transientRetryOptions }),
+          ),
         ),
       ),
     );

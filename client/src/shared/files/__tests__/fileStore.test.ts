@@ -1,23 +1,5 @@
-import { type FileStore, createFileStoreSlot } from '@shared/files';
+import { createFileStoreSlot } from '@shared/files';
 import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
-
-function onProgress(): void {}
-
-type FilesDoor = {
-  defaultFileStore: FileStore;
-  setDeviceFileStore(store: FileStore): void;
-};
-
-function filesBeforeTheAppSetsAStore(): FilesDoor {
-  let files!: FilesDoor;
-  jest.isolateModules(() => {
-    files = jest.requireActual('@shared/files');
-  });
-  return files;
-}
-
-const NO_STORE = /no device file store/;
-const FREE_BYTES = 1234;
 
 describe('createFileStoreSlot', () => {
   describe('a file store slot', () => {
@@ -68,67 +50,5 @@ describe('createFileStoreSlot', () => {
 
       expect(slot.get()).toBe(fallback);
     });
-  });
-});
-
-describe('the default file store', () => {
-  it('refuses every call until the app sets the device file store', () => {
-    const { defaultFileStore } = filesBeforeTheAppSetsAStore();
-    const dest = createMemoryFileStore().openDirectory('a').openFile('t1.mp3');
-
-    expect(() => defaultFileStore.openDirectory('preferences')).toThrow(NO_STORE);
-    expect(() => defaultFileStore.availableBytes()).toThrow(NO_STORE);
-    expect(() =>
-      defaultFileStore.download(
-        'https://cdn.example.com/t1.mp3',
-        dest,
-        new AbortController().signal,
-      ),
-    ).toThrow(NO_STORE);
-  });
-
-  it('reads and writes the device file store the app set', () => {
-    const { defaultFileStore, setDeviceFileStore } = filesBeforeTheAppSetsAStore();
-    const device = createMemoryFileStore();
-    device.freeBytes = FREE_BYTES;
-
-    setDeviceFileStore(device);
-    defaultFileStore.openDirectory('preferences').create();
-
-    expect(device.openDirectory('preferences').exists).toBe(true);
-    expect(defaultFileStore.availableBytes()).toBe(FREE_BYTES);
-  });
-
-  it('hands download() every argument, progress listener included', async () => {
-    const { defaultFileStore, setDeviceFileStore } = filesBeforeTheAppSetsAStore();
-    const calls: Parameters<FileStore['download']>[] = [];
-    setDeviceFileStore({
-      ...createMemoryFileStore(),
-      download: (...args) => {
-        calls.push(args);
-        return Promise.resolve('file:///t1.mp3');
-      },
-    });
-    const dest = createMemoryFileStore().openDirectory('a').openFile('t1.mp3');
-    const { signal } = new AbortController();
-
-    await expect(
-      defaultFileStore.download('https://cdn.example.com/t1.mp3', dest, signal, onProgress),
-    ).resolves.toBe('file:///t1.mp3');
-
-    expect(calls).toEqual([['https://cdn.example.com/t1.mp3', dest, signal, onProgress]]);
-  });
-
-  it('follows the store set last', () => {
-    const { defaultFileStore, setDeviceFileStore } = filesBeforeTheAppSetsAStore();
-    const first = createMemoryFileStore();
-    const second = createMemoryFileStore();
-
-    setDeviceFileStore(first);
-    setDeviceFileStore(second);
-    defaultFileStore.openDirectory('preferences').create();
-
-    expect(second.openDirectory('preferences').exists).toBe(true);
-    expect(first.openDirectory('preferences').exists).toBe(false);
   });
 });

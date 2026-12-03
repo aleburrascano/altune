@@ -18,30 +18,28 @@ export function queuePlaybackOn(
     insertNext,
   } = transport;
 
-  const live = store.getState;
-
   function playFromList(
     tracks: readonly PlaybackTrack[],
     startIndex: number,
     source: QueueSource | null,
   ) {
-    const { ordered, currentIndex } = live().loadQueue(tracks, startIndex, source);
+    const { ordered, currentIndex } = store.getState().loadQueue(tracks, startIndex, source);
     void startQueue(ordered, currentIndex);
   }
 
   function shuffleFromList(tracks: readonly PlaybackTrack[], source: QueueSource | null) {
-    const { ordered, currentIndex } = live().loadShuffled(tracks, source);
+    const { ordered, currentIndex } = store.getState().loadShuffled(tracks, source);
     if (ordered.length === 0) return;
     void startQueue(ordered, currentIndex);
   }
 
   function playTrack(track: PlaybackTrack) {
-    live().loadQueue([track], 0, null);
+    store.getState().loadQueue([track], 0, null);
     void startQueue([track], 0);
   }
 
   function addToQueue(track: PlaybackTrack) {
-    const s = live();
+    const s = store.getState();
     if (orderedQueueTracks(s).length === 0) {
       playTrack(track);
       return;
@@ -52,7 +50,7 @@ export function queuePlaybackOn(
 
   function addToQueueMany(tracks: readonly PlaybackTrack[]) {
     if (tracks.length === 0) return;
-    const s = live();
+    const s = store.getState();
     if (orderedQueueTracks(s).length === 0) {
       playFromList(tracks, 0, null);
       return;
@@ -61,7 +59,7 @@ export function queuePlaybackOn(
   }
 
   function playNext(track: PlaybackTrack) {
-    const s = live();
+    const s = store.getState();
     const queueLength = orderedQueueTracks(s).length;
     if (queueLength === 0) {
       playTrack(track);
@@ -85,30 +83,30 @@ export function queuePlaybackOn(
   }
 
   function skipToIndex(index: number) {
-    live().skipToIndex(index);
+    store.getState().skipToIndex(index);
     void skipToQueueIndex(index);
   }
 
   function removeFromQueue(index: number) {
-    live().removeFromQueue(index);
+    store.getState().removeFromQueue(index);
     void removeQueueIndex(index);
   }
 
   function moveQueueItem(fromIndex: number, toIndex: number) {
-    void reorderUpcoming(live().reorderQueue(fromIndex, toIndex));
+    void reorderUpcoming(store.getState().reorderQueue(fromIndex, toIndex));
   }
 
   function clearUpcoming() {
-    live().clearUpcoming();
+    store.getState().clearUpcoming();
     void reorderUpcoming([]);
   }
 
   function toggleShuffle() {
-    void reorderUpcoming(live().toggleShuffle());
+    void reorderUpcoming(store.getState().toggleShuffle());
   }
 
   function cycleRepeatMode() {
-    live().cycleRepeatMode();
+    store.getState().cycleRepeatMode();
   }
 
   return {

@@ -3,6 +3,7 @@ import fc from 'fast-check';
 import { runSignOutCleanups } from '@shared/session';
 import * as telemetryDoor from '@shared/telemetry';
 import { createAppTelemetry } from '@shared/telemetry';
+import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
 import { driveAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 
 const SESSION_INACTIVITY_MS = 1_800_000;
@@ -29,7 +30,10 @@ function fakeClock(initialNow: number) {
 function loadFreshSession(initialNow: number) {
   const appState = driveAppState('active');
   const clock = fakeClock(initialNow);
-  const telemetry = createAppTelemetry({ clock: { now: clock.now, tick: clock.monotonic } });
+  const telemetry = createAppTelemetry({
+    store: memoryOutboxStore(),
+    clock: { now: clock.now, tick: clock.monotonic },
+  });
   const session = { getSessionId: () => telemetry.getSessionId() };
 
   session.getSessionId();

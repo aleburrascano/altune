@@ -2,9 +2,10 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { asTrackId } from '@shared/catalog';
+import { deviceFileStore } from '@shared/files';
 import { createPinnedFiles } from '@features/offline/adapters/storage/pinnedFiles';
 
-const { downloadPinned } = createPinnedFiles();
+const { downloadPinned } = createPinnedFiles(deviceFileStore);
 
 const OFFLINE_DIR = path.resolve(__dirname, '..');
 const FILE_STORE_DIR = path.resolve(__dirname, '..', '..', '..', 'shared', 'files');

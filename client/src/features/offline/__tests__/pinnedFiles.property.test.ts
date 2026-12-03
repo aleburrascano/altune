@@ -1,9 +1,10 @@
 import fc from 'fast-check';
 import { asTrackId } from '@shared/catalog';
+import { deviceFileStore } from '@shared/files';
 import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
 import { createPinnedFiles } from '@features/offline/adapters/storage/pinnedFiles';
 
-const { deleteAllPinned, downloadPinned, setPinnedFileStore } = createPinnedFiles();
+const { deleteAllPinned, downloadPinned, setPinnedFileStore } = createPinnedFiles(deviceFileStore);
 
 const PINNED_T1 = 'memory://document/offline-audio/t1';
 

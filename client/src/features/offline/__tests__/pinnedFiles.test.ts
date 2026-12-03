@@ -7,7 +7,7 @@ import { NetworkError } from '@shared/failure';
 import { expectType, type IsAssignable, type Not } from '@testing/typeAssertions';
 
 import { createPinnedFiles } from '@features/offline/adapters/storage/pinnedFiles';
-import { type StoredDirectory, type StoredFile } from '@shared/files';
+import { deviceFileStore, type StoredDirectory, type StoredFile } from '@shared/files';
 import {
   createMemoryFileStore,
   type MemoryFileStore,
@@ -23,7 +23,7 @@ const {
   pinnedFilesByTrackId,
   setPinnedFileStore,
   withPinnedBytesCached,
-} = createPinnedFiles();
+} = createPinnedFiles(deviceFileStore);
 
 const __fs = fileSystemDouble;
 

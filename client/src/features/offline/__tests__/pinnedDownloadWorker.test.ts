@@ -15,11 +15,12 @@ import type { PinnedEntry } from '@features/offline/core/pinnedEntry';
 import type { OfflinePort } from '@features/offline/ports/ports';
 import { signInTestUser } from '@testing/signInTestUser';
 import { asTrackId, type TrackId } from '@shared/catalog';
+import { deviceFileStore } from '@shared/files';
 import { captureWarnings } from '@testing/fakes/log/inMemoryLogger';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
-const files = createPinnedFiles();
-const index = createPinnedIndex();
+const files = createPinnedFiles(deviceFileStore);
+const index = createPinnedIndex(deviceFileStore);
 const storage = { files, index };
 const { setPinnedFileStore } = files;
 

@@ -10,6 +10,7 @@ import { asTrackId, type CreateTrackRequest, type DiscoveryResult } from '@share
 import type { OwnedTrack } from '@features/detail/core/ownedTrack';
 import { SaveAllPill, TrackSaveControl, TrackSavePill } from '@features/detail/view/SaveControls';
 import { createAppTelemetry, followSignedInUser, installTelemetry } from '@shared/telemetry';
+import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
 import { signInAsA } from '@features/detail/__tests__/switchableSession';
 import {
   useOwnedPlayback,
@@ -633,7 +634,7 @@ describe('TrackSavePill', () => {
 
 describe('cross-account acquisition-status leak on a shared device', () => {
   beforeEach(() => {
-    installTelemetry(createAppTelemetry());
+    installTelemetry(createAppTelemetry({ store: memoryOutboxStore() }));
     followSignedInUser();
     act(() => {
       testAcquisition.trackStatus.getState().reset();

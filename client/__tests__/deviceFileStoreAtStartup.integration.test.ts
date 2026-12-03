@@ -13,10 +13,11 @@ function freshApp<T>(start: (fs: FsDouble) => T): T {
   return result;
 }
 
-const storedThroughTheDefault = freshApp((fs) => {
-  require('@/mobile/wiring/installDeviceFileStore');
-  const { defaultFileStore } = require('@shared/files');
-  const dir = defaultFileStore.openDirectory('preferences');
+function ignoreWarning(): void {}
+
+const storedThroughTheDeviceStore = freshApp((fs) => {
+  const { deviceFileStore } = require('@shared/files');
+  const dir = deviceFileStore.openDirectory('preferences');
   dir.create();
   dir.openFile('theme.json').write('"light"');
   return fs.readFile(THEME_URI);
@@ -24,16 +25,20 @@ const storedThroughTheDefault = freshApp((fs) => {
 
 const schemeAtLaunch = freshApp((fs) => {
   fs.seedFile(THEME_URI, JSON.stringify('light'));
-  require('@/app/_layout');
-  return require('@shared/ui').useThemePreference.getState().scheme;
+  const { deviceFileStore } = require('@shared/files');
+  const { createThemePreference } = require('@shared/ui');
+  return createThemePreference({
+    files: deviceFileStore,
+    log: { warn: ignoreWarning },
+  }).getState().scheme;
 });
 
-describe('the device file store the app sets at startup', () => {
+describe('the device file store the app builds its stores over', () => {
   it('is the device filesystem natively', () => {
-    expect(storedThroughTheDefault).toBe('"light"');
+    expect(storedThroughTheDeviceStore).toBe('"light"');
   });
 
-  it('is set before any module the root layout imports reads what it stored', () => {
+  it('holds what a store built over it reads back at launch', () => {
     expect(schemeAtLaunch).toBe('light');
   });
 });

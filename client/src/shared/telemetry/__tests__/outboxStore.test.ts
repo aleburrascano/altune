@@ -1,7 +1,7 @@
 import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
 
 import { createOutboxStore, type OutboxEntry, type OutboxStore } from '@shared/telemetry';
-import { defaultFileStore, type FileStore, type StoredDirectory } from '@shared/files';
+import { deviceFileStore, type FileStore, type StoredDirectory } from '@shared/files';
 import { warn as logWarn } from '@shared/log';
 import {
   createMemoryFileStore,
@@ -22,7 +22,7 @@ function useFileStore(files: FileStore): void {
 }
 
 beforeEach(() => {
-  useFileStore(defaultFileStore);
+  useFileStore(deviceFileStore);
 });
 
 function loadPersistedOutbox(): OutboxEntry[] {

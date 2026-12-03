@@ -1,10 +1,11 @@
-import { createAppTelemetry } from '@shared/telemetry/shell/appTelemetry';
 import type { Telemetry } from '@shared/telemetry/shell/telemetry';
 
 let installed: Telemetry | undefined;
 
 function current(): Telemetry {
-  installed ??= createAppTelemetry();
+  if (installed === undefined) {
+    throw new Error('telemetry has no instance: the app installs one at startup');
+  }
   return installed;
 }
 

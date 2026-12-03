@@ -1,4 +1,5 @@
 import type { TrackId } from '@shared/catalog';
+import { deviceFileStore } from '@shared/files';
 import { systemRandom } from '@shared/id';
 import { onIdentityChange, onSignOut } from '@shared/session';
 import { monotonicNow } from '@shared/timing';
@@ -10,6 +11,7 @@ export const testOffline = createOffline({
   random: systemRandom,
   onSignOut,
   onIdentityChange,
+  fileStore: deviceFileStore,
 });
 
 afterAll(() => {

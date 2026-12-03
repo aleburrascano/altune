@@ -8,7 +8,6 @@ import type * as RenderTesting from '@testing-library/react-native/pure';
 import type * as AuthDoor from '@shared/auth';
 import { asTrackId } from '@shared/catalog';
 import type { Offline } from '@features/offline';
-import { setDeviceFileStoreIn } from '@testing/deviceFileStore';
 import { scriptedAuth } from '@testing/scriptedAuth';
 
 const { __http } = require('@testing/doubles/fetch.js');
@@ -49,7 +48,7 @@ describe('pinned downloads across a killed sign-out', () => {
   }
 
   function createOfflineOver(): Offline {
-    setDeviceFileStoreIn(require('@shared/files'));
+    const { deviceFileStore } = require('@shared/files');
     const { createOffline, httpOfflinePort } = require('@features/offline');
     const { onIdentityChange, onSignOut } = require('@shared/session');
     const { systemRandom } = require('@shared/id');
@@ -60,6 +59,7 @@ describe('pinned downloads across a killed sign-out', () => {
       random: systemRandom,
       onSignOut,
       onIdentityChange,
+      fileStore: deviceFileStore,
     });
   }
 

@@ -6,7 +6,7 @@ import {
   type PinnedEntry,
 } from '@features/offline/core/pinnedEntry';
 import { createPinnedIndex } from '@features/offline/adapters/storage/pinnedIndex';
-import { type StoredDirectory } from '@shared/files';
+import { deviceFileStore, type StoredDirectory } from '@shared/files';
 import {
   createMemoryFileStore,
   type MemoryFileStore,
@@ -16,7 +16,7 @@ import { expectType, type IsExactlyAssignable, type Not } from '@testing/typeAss
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 
 const { loadIndex, saveIndex, setPinnedIndexFileStore, readOwner, writeOwner } =
-  createPinnedIndex();
+  createPinnedIndex(deviceFileStore);
 
 const TOO_LONG_ID_LENGTH = 129;
 const OWNER_URI = 'memory://document/offline/pinned-owner';
