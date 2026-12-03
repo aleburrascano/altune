@@ -1,4 +1,3 @@
-import { playbackPort } from '@features/player/core/playerRuntime';
 import TrackPlayer from 'react-native-track-player';
 
 import { trackKey } from '@shared/catalog';
@@ -6,7 +5,7 @@ import type { PlayerQueueStore, QueueStoreAccess } from '@features/player/core/q
 import { reportClientError } from '@shared/telemetry';
 import { currentSessionEpoch, isSameSession } from '@shared/session';
 
-import { withNativeQueue } from '@features/player/adapters/native/nativeQueueLock';
+import type { NativeSession } from '@features/player/adapters/native/nativeSession';
 import { activeNativeTrackId } from '@features/player/adapters/native/nativeTrack';
 import type { IsSkippable } from '@features/player/ports/ports';
 import { recordQueueSaveFailure } from '@features/player/core/playbackHealth';
@@ -28,20 +27,26 @@ interface ConsistentSnapshot {
   positionMs: number;
 }
 
-function readConsistentSnapshot(queue: QueueStoreAccess): Promise<ConsistentSnapshot | null> {
-  return withNativeQueue(async () => {
-    const [activeKey, positionMs] = await Promise.all([
-      activeNativeTrackId(),
-      currentPositionMsOrZero(),
-    ]);
-    const state = queue.getState();
-    const current = state.currentTrack();
-    if (!current || activeKey !== trackKey(current)) return null;
-    return { state, positionMs };
-  }).catch((err: unknown) => {
-    warnPlayback('failed to read queue snapshot', {}, err);
-    return null;
-  });
+function readConsistentSnapshot(
+  session: NativeSession,
+  queue: QueueStoreAccess,
+): Promise<ConsistentSnapshot | null> {
+  const { queueLock } = session;
+  return queueLock
+    .run(async () => {
+      const [activeKey, positionMs] = await Promise.all([
+        activeNativeTrackId(),
+        currentPositionMsOrZero(),
+      ]);
+      const state = queue.getState();
+      const current = state.currentTrack();
+      if (!current || activeKey !== trackKey(current)) return null;
+      return { state, positionMs };
+    })
+    .catch((err: unknown) => {
+      warnPlayback('failed to read queue snapshot', {}, err);
+      return null;
+    });
 }
 
 type SaveFingerprint = readonly [
@@ -62,8 +67,13 @@ function sameFingerprint(a: SaveFingerprint | null, b: SaveFingerprint): boolean
   return a !== null && a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
 }
 
-async function sendSave(s: PlayerQueueStore, positionMs: number): Promise<void> {
-  await playbackPort().saveQueueState({
+async function sendSave(
+  session: NativeSession,
+  s: PlayerQueueStore,
+  positionMs: number,
+): Promise<void> {
+  const { port } = session;
+  await port.saveQueueState({
     ...savedQueueLists(s),
     positionMs,
     shuffled: s.shuffled,
@@ -73,12 +83,13 @@ async function sendSave(s: PlayerQueueStore, positionMs: number): Promise<void> 
 }
 
 async function readSaveSnapshot(
+  session: NativeSession,
   queue: QueueStoreAccess,
   isSkippable: IsSkippable,
 ): Promise<ConsistentSnapshot | null> {
   if (isSkippable(queue.getState())) return null;
   const epoch = currentSessionEpoch();
-  const snapshot = await readConsistentSnapshot(queue);
+  const snapshot = await readConsistentSnapshot(session, queue);
   if (!snapshot || isSkippable(snapshot.state) || !isSameSession(epoch)) return null;
   return snapshot;
 }
@@ -103,31 +114,44 @@ function reportRejectedQueueOnce(
   reportClientError(new Error(`queue save rejected: ${err.code}`), 'playback');
 }
 
-function handleSaveFailure(err: unknown, state: PlayerQueueStore, reported: FingerprintRef): false {
+function handleSaveFailure(
+  session: NativeSession,
+  err: unknown,
+  state: PlayerQueueStore,
+  reported: FingerprintRef,
+): false {
+  const { stores } = session;
   warnPlayback('failed to save queue state', {}, err);
-  recordQueueSaveFailure();
+  recordQueueSaveFailure(stores.health);
   reportRejectedQueueOnce(err, state, reported);
   return false;
 }
 
-function sendSaveReportingFailure(s: ConsistentSnapshot, seen: FingerprintRef): Promise<boolean> {
-  return sendSave(s.state, s.positionMs).then(
+function sendSaveReportingFailure(
+  session: NativeSession,
+  s: ConsistentSnapshot,
+  seen: FingerprintRef,
+): Promise<boolean> {
+  return sendSave(session, s.state, s.positionMs).then(
     () => true,
-    (err: unknown) => handleSaveFailure(err, s.state, seen),
+    (err: unknown) => handleSaveFailure(session, err, s.state, seen),
   );
 }
 
 async function saveOnce(
+  session: NativeSession,
   queue: QueueStoreAccess,
   isSkippable: IsSkippable,
   lastSaved: { current: SaveFingerprint | null },
   lastReported: FingerprintRef,
 ): Promise<void> {
-  const snapshot = await readSaveSnapshot(queue, isSkippable);
+  const snapshot = await readSaveSnapshot(session, queue, isSkippable);
   if (!snapshot) return;
   const fingerprint = fingerprintOf(snapshot.state, snapshot.positionMs);
   if (sameFingerprint(lastSaved.current, fingerprint)) return;
-  if (await sendSaveReportingFailure(snapshot, lastReported)) lastSaved.current = fingerprint;
+  if (await sendSaveReportingFailure(session, snapshot, lastReported)) {
+    lastSaved.current = fingerprint;
+  }
 }
 
 interface SingleFlightState {
@@ -168,10 +192,11 @@ function createSingleFlight(work: () => Promise<void>): () => Promise<void> {
 }
 
 export function createQueueSaver(
+  session: NativeSession,
   queue: QueueStoreAccess,
   isSkippable: IsSkippable,
 ): () => Promise<void> {
   const lastSaved: FingerprintRef = { current: null };
   const lastReported: FingerprintRef = { current: null };
-  return createSingleFlight(() => saveOnce(queue, isSkippable, lastSaved, lastReported));
+  return createSingleFlight(() => saveOnce(session, queue, isSkippable, lastSaved, lastReported));
 }

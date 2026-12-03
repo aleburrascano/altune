@@ -1,7 +1,8 @@
 import {
+  createNativeQueueLock,
   NativeQueueTimeoutError,
-  onNativeQueueTimeout,
-  withNativeQueue,
+  type Fence,
+  type NativeQueueLock,
 } from '@features/player/adapters/native/nativeQueueLock';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { resolveAfter } from '@testing/delays';
@@ -21,6 +22,20 @@ function deferred<T>(): {
     reject = rej;
   });
   return { promise, resolve, reject };
+}
+
+let lock: NativeQueueLock;
+
+beforeEach(() => {
+  lock = createNativeQueueLock();
+});
+
+function withNativeQueue<T>(op: (fence: Fence) => Promise<T>): Promise<T> {
+  return lock.run(op);
+}
+
+function onNativeQueueTimeout(listener: () => void): () => void {
+  return lock.onTimeout(listener);
 }
 
 const flush = flushPromises;

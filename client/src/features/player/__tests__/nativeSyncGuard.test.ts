@@ -2,15 +2,27 @@ import { testQueue as useQueueStore } from '@testing/fakes/queue/testQueue';
 import { trackKey, type PlaybackTrack } from '@shared/catalog';
 import { orderedQueueTracks } from '@features/player/core/queueTypes';
 import { loadNativeQueue } from '@features/player/adapters/native/loadNativeTrack';
-import {
-  beginNativeLoad,
-  endNativeLoad,
-  shouldApplyActiveIndex,
-} from '@features/player/adapters/native/nativeSyncGuard';
+import type { NativeSession } from '@features/player/adapters/native/nativeSession';
+import { createTestSession } from '@features/player/__tests__/fakes';
 import { previewTrackList } from '@features/player/__tests__/fixtures';
+
+let session: NativeSession;
+
 beforeEach(() => {
-  endNativeLoad();
+  session = createTestSession();
 });
+
+function beginNativeLoad(targetIndex: number): number {
+  return session.syncGuard.beginNativeLoad(targetIndex);
+}
+
+function endNativeLoad(generation?: number): void {
+  session.syncGuard.endNativeLoad(generation);
+}
+
+function shouldApplyActiveIndex(index: number): boolean {
+  return session.syncGuard.shouldApplyActiveIndex(index);
+}
 
 describe('shouldApplyActiveIndex — with no native load in flight', () => {
   it('applies whatever index the native player reports', () => {
@@ -88,7 +100,6 @@ describe('the sync guard under rapid skips and overlapping loads', () => {
   }
 
   beforeEach(() => {
-    endNativeLoad();
     useQueueStore.getState().clearQueue();
   });
 
@@ -96,7 +107,7 @@ describe('the sync guard under rapid skips and overlapping loads', () => {
     it('tracks every native skip in a fast burst and ends in sync', async () => {
       const tracks = previewTrackList(10);
       useQueueStore.getState().loadQueue(tracks, 0, null);
-      await loadNativeQueue(tracks, 0, { autoplay: false });
+      await loadNativeQueue(session, tracks, 0, { autoplay: false });
 
       const native = nativePlayer(tracks);
       for (let i = 0; i < 6; i++) native.skipNext();
@@ -110,9 +121,10 @@ describe('the sync guard under rapid skips and overlapping loads', () => {
   describe('a load whose target event is lost to a skip burst — no wedge', () => {
     it('still applies a later skip-to-top index-0 event instead of suppressing it', async () => {
       const tracks = previewTrackList(10);
-      useQueueStore.getState().loadQueue(tracks, 5, null);
+      const startIndex = 5;
+      useQueueStore.getState().loadQueue(tracks, startIndex, null);
 
-      await loadNativeQueue(tracks, 5, { autoplay: false });
+      await loadNativeQueue(session, tracks, startIndex, { autoplay: false });
 
       fireActiveTrackChanged(0, trackKey(tracks[0]!));
 

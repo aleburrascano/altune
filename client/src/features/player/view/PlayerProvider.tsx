@@ -2,9 +2,15 @@ import { createContext, use, useMemo } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
 import type { PlayerStores } from '@features/player/core/playerStores';
-import type { NativePlayback, PlayerNavigation, PlayerQueue } from '@features/player/ports/ports';
+import type {
+  NativePlayback,
+  PlaybackPort,
+  PlayerNavigation,
+  PlayerQueue,
+} from '@features/player/ports/ports';
 
 interface PlayerContextValue {
+  port: PlaybackPort;
   native: NativePlayback;
   navigation: PlayerNavigation;
   stores: PlayerStores;
@@ -14,6 +20,7 @@ interface PlayerContextValue {
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 
 interface PlayerProviderProps {
+  port: PlaybackPort;
   native: NativePlayback;
   navigation: PlayerNavigation;
   stores: PlayerStores;
@@ -22,6 +29,7 @@ interface PlayerProviderProps {
 }
 
 export function PlayerProvider({
+  port,
   native,
   navigation,
   stores,
@@ -29,8 +37,8 @@ export function PlayerProvider({
   children,
 }: PlayerProviderProps): ReactElement {
   const value = useMemo(
-    () => ({ native, navigation, stores, queue }),
-    [native, navigation, stores, queue],
+    () => ({ port, native, navigation, stores, queue }),
+    [port, native, navigation, stores, queue],
   );
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
 }
@@ -39,6 +47,10 @@ function usePlayerContext(): PlayerContextValue {
   const value = use(PlayerContext);
   if (value === null) throw new Error('no player provided: mount PlayerProvider');
   return value;
+}
+
+export function usePlaybackPort(): PlaybackPort {
+  return usePlayerContext().port;
 }
 
 export function useNativePlayback(): NativePlayback {

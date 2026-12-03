@@ -1,11 +1,14 @@
 import { nativeWidget } from '@testing/fakes/widget/nativeWidget';
 import { RepeatMode, State } from 'react-native-track-player';
 
-import { installPlaybackPort } from '@features/player/core/playerRuntime';
-import { startWidgetCommands } from '@features/player/adapters/native/widgetCommands';
-import { createMemoryPlaybackPort } from '@features/player/__tests__/fakes';
+import {
+  startWidgetCommands as startWidgetCommandsOn,
+  type WidgetCommandActions,
+} from '@features/player/adapters/native/widgetCommands';
+import type { NativeSession } from '@features/player/adapters/native/nativeSession';
+import { createMemoryPlaybackPort, createTestSession } from '@features/player/__tests__/fakes';
 import { asTrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
-import { orderedQueueTracks } from '@features/player/core/queueTypes';
+import { orderedQueueTracks, type QueueStoreAccess } from '@features/player/core/queueTypes';
 import { notifyIdentityChange } from '@shared/session';
 import { authClientOver } from '@testing/fakeAuthClient';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
@@ -30,7 +33,11 @@ function sendWidgetCommand(command: string): Promise<void> {
 
 const playPrevious = jest.fn(() => Promise.resolve());
 
-let restorePort: () => void;
+let session: NativeSession;
+
+function startWidgetCommands(queue: QueueStoreAccess, actions: WidgetCommandActions): () => void {
+  return startWidgetCommandsOn(session, queue, actions);
+}
 
 describe('startWidgetCommands', () => {
   beforeEach(() => {
@@ -40,12 +47,8 @@ describe('startWidgetCommands', () => {
     testQueue.getState().clearQueue();
     testQueue.getState().setRepeatMode('off');
     notifyIdentityChange('user-1');
-    restorePort = installPlaybackPort(createMemoryPlaybackPort());
+    session = createTestSession();
     startWidgetCommands(testQueue, { playPrevious });
-  });
-
-  afterEach(() => {
-    restorePort();
   });
 
   it('pauses a playing player on play-pause and reloads the widget once', async () => {
@@ -189,9 +192,16 @@ function bootHeadless(
     const playback = jest.requireActual('@testing/fakes/queue/testQueue');
     const isolatedPlayer = jest.requireMock('react-native-track-player').__player;
     nativeWidget.hold(...bufferedAtBoot);
+    const isolatedSession = jest
+      .requireActual('@features/player/adapters/native/nativeSession')
+      .createNativeSession({
+        port: createMemoryPlaybackPort(),
+        stores: jest.requireActual('@features/player/core/playerStores').createPlayerStores(),
+        artworkPlaceholderUri: () => '',
+      });
     jest
       .requireActual('@features/player/adapters/native/widgetCommands')
-      .startWidgetCommands(playback.testQueue, { playPrevious });
+      .startWidgetCommands(isolatedSession, playback.testQueue, { playPrevious });
     boot = {
       send: (command) => nativeWidget.send(command),
       calls: (method) => isolatedPlayer.calls(method),
@@ -204,8 +214,6 @@ function bootHeadless(
 }
 
 describe('startWidgetCommands probe', () => {
-  let restore: () => void;
-
   beforeEach(() => {
     jest.clearAllMocks();
     nativeWidget.reset();
@@ -213,11 +221,7 @@ describe('startWidgetCommands probe', () => {
     testQueue.getState().clearQueue();
     testQueue.getState().setRepeatMode('off');
     notifyIdentityChange('user-1');
-    restore = installPlaybackPort(createMemoryPlaybackPort());
-  });
-
-  afterEach(() => {
-    restore();
+    session = createTestSession();
   });
 
   it('runs every command in a quick burst exactly once', async () => {

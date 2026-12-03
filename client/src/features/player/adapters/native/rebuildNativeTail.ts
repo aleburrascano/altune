@@ -1,12 +1,12 @@
 import TrackPlayer, { type AddTrack } from 'react-native-track-player';
 
-import { ensurePlayerSetup } from '@features/player/adapters/native/ensurePlayerSetup';
-import { withNativeQueue, type Fence } from '@features/player/adapters/native/nativeQueueLock';
+import type { Fence } from '@features/player/adapters/native/nativeQueueLock';
+import type { NativeSession, RequestedTail } from '@features/player/adapters/native/nativeSession';
 import {
   activeNativeTrackId,
   nativeTrackBuilder,
 } from '@features/player/adapters/native/nativeTrack';
-import { currentLoadToken, isStale, type LoadToken } from '@features/player/core/loadToken';
+import type { LoadToken } from '@features/player/core/loadToken';
 import { warnPlayback } from '@features/player/core/errors';
 import { NATIVE_QUEUE_WINDOW } from '@features/player/core/presignWindow';
 import { trackKey, type PlaybackTrack } from '@shared/catalog';
@@ -57,51 +57,47 @@ async function trimHistoryToStore(
   await TrackPlayer.remove(Array.from({ length: activeIndex - position }, (_, i) => i));
 }
 
-interface RequestedTail {
-  queue: QueueStoreAccess;
-  upcoming: readonly PlaybackTrack[];
-  token: LoadToken;
-}
-
-let requestedTail: RequestedTail | null = null;
-function takeRequestedTail(): RequestedTail | null {
-  const tail = requestedTail;
-  requestedTail = null;
+function takeRequestedTail(session: NativeSession): RequestedTail | null {
+  const { tails } = session;
+  const tail = tails.requested;
+  tails.requested = null;
   return tail;
 }
 
-let rebuildInFlight: Promise<boolean> | null = null;
-
 export function reorderUpcomingPresigned(
+  session: NativeSession,
   queue: QueueStoreAccess,
   upcoming: readonly PlaybackTrack[],
 ): Promise<boolean> {
-  requestedTail = { queue, upcoming, token: currentLoadToken() };
-  rebuildInFlight ??= Promise.resolve().then(rebuildRequestedTails);
-  return rebuildInFlight;
+  const { tails, loadTokens } = session;
+  tails.requested = { queue, upcoming, token: loadTokens.current() };
+  tails.inFlight ??= Promise.resolve().then(() => rebuildRequestedTails(session));
+  return tails.inFlight;
 }
 
 export async function reorderUpcomingNative(
+  session: NativeSession,
   queue: QueueStoreAccess,
   upcoming: readonly PlaybackTrack[],
 ): Promise<void> {
-  await reorderUpcomingPresigned(queue, upcoming);
+  await reorderUpcomingPresigned(session, queue, upcoming);
 }
 
-async function drainRequestedTails(): Promise<boolean> {
+async function drainRequestedTails(session: NativeSession): Promise<boolean> {
   let applied = false;
-  for (let tail = takeRequestedTail(); tail !== null; tail = takeRequestedTail()) {
-    applied = await rebuildNativeTail(tail.queue, tail.upcoming, tail.token);
+  for (let tail = takeRequestedTail(session); tail !== null; tail = takeRequestedTail(session)) {
+    applied = await rebuildNativeTail(session, tail.queue, tail.upcoming, tail.token);
   }
   return applied;
 }
 
-async function rebuildRequestedTails(): Promise<boolean> {
+async function rebuildRequestedTails(session: NativeSession): Promise<boolean> {
+  const { tails } = session;
   try {
-    return await drainRequestedTails();
+    return await drainRequestedTails(session);
   } finally {
-    requestedTail = null;
-    rebuildInFlight = null;
+    tails.requested = null;
+    tails.inFlight = null;
   }
 }
 
@@ -146,7 +142,7 @@ async function replaceUpcomingOrRestore(
   fence: Fence,
 ): Promise<boolean> {
   const previous = await detachUpcoming(fence);
-  if (!isStale(token)) return addWindow(window, previous, fence);
+  if (!token.isStale()) return addWindow(window, previous, fence);
   await restoreUpcoming(previous, fence);
   return false;
 }
@@ -158,10 +154,13 @@ interface TailInputs {
   presigned: boolean;
 }
 
-async function tailInputs(upcoming: readonly PlaybackTrack[]): Promise<TailInputs> {
+async function tailInputs(
+  session: NativeSession,
+  upcoming: readonly PlaybackTrack[],
+): Promise<TailInputs> {
   const [keyAtCall, { build, presigned }] = await Promise.all([
     activeNativeTrackId(),
-    nativeTrackBuilder(upcoming),
+    nativeTrackBuilder(session, upcoming),
   ]);
   return { upcoming, keyAtCall, build, presigned };
 }
@@ -182,21 +181,37 @@ async function applyTailLocked(
   token: LoadToken,
   fence: Fence,
 ): Promise<boolean> {
-  if (isStale(token)) return false;
+  if (token.isStale()) return false;
   const keyNow = await activeNativeTrackId();
-  if (isStale(token)) return false;
+  return token.isStale() ? false : applyTailOver(queue, { inputs, keyNow }, token, fence);
+}
+
+interface TailOver {
+  inputs: TailInputs;
+  keyNow: string | undefined;
+}
+
+async function applyTailOver(
+  queue: QueueStoreAccess,
+  { inputs, keyNow }: TailOver,
+  token: LoadToken,
+  fence: Fence,
+): Promise<boolean> {
   await trimHistoryToStore(queue, keyNow, fence);
-  if (isStale(token)) return false;
-  return replaceUpcomingOrRestore(windowFor(queue, inputs, keyNow), token, fence);
+  return token.isStale()
+    ? false
+    : replaceUpcomingOrRestore(windowFor(queue, inputs, keyNow), token, fence);
 }
 
 export async function rebuildNativeTail(
+  session: NativeSession,
   queue: QueueStoreAccess,
   upcoming: readonly PlaybackTrack[],
   token: LoadToken,
 ): Promise<boolean> {
-  await ensurePlayerSetup();
-  const inputs = await tailInputs(upcoming);
-  const applied = await withNativeQueue((fence) => applyTailLocked(queue, inputs, token, fence));
+  const { ensureSetup, queueLock } = session;
+  await ensureSetup();
+  const inputs = await tailInputs(session, upcoming);
+  const applied = await queueLock.run((fence) => applyTailLocked(queue, inputs, token, fence));
   return applied && inputs.presigned;
 }

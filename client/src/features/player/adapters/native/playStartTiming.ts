@@ -3,7 +3,11 @@ import { State } from 'react-native-track-player';
 import type { JsonObject } from '@shared/files';
 import { recordEvent } from '@shared/telemetry';
 
-import { recordPlayAttempt, recordPlayStarted } from '@features/player/core/playbackHealth';
+import {
+  recordPlayAttempt,
+  recordPlayStarted,
+  type PlaybackHealth,
+} from '@features/player/core/playbackHealth';
 import { warnPlayback } from '@features/player/core/errors';
 
 export type PlayTrigger = 'play' | 'queue' | 'resume' | 'remote';
@@ -17,45 +21,14 @@ interface PendingStart {
   giveUp: ReturnType<typeof setTimeout>;
 }
 
-let pending: PendingStart | null = null;
-let isAudible = false;
-let hasBeenAudible = false;
+type PlayStartOutcome = 'playing' | 'never_started';
 
 const LOADS_NEW_AUDIO: ReadonlySet<PlayTrigger> = new Set(['play', 'queue']);
 
-function changesWhatIsHeard(trigger: PlayTrigger): boolean {
-  return !isAudible || LOADS_NEW_AUDIO.has(trigger);
-}
-
-export function markPlayRequested(trigger: PlayTrigger): void {
-  const isRetryWhileSilent = pending !== null;
-  if (isRetryWhileSilent || !changesWhatIsHeard(trigger)) return;
-  pending = {
-    trigger,
-    requestedAt: Date.now(),
-    cold: !hasBeenAudible,
-    giveUp: setTimeout(() => settle('never_started'), GIVE_UP_MS),
-  };
-  recordPlayAttempt();
-}
-
-export function notePlaybackState(state: State | undefined): void {
-  isAudible = state === State.Playing;
-  if (isAudible) settle('playing');
-}
-
-type PlayStartOutcome = 'playing' | 'never_started';
-
-function settle(outcome: PlayStartOutcome): void {
-  const start = pending;
-  if (start === null) return;
-  pending = null;
-  clearTimeout(start.giveUp);
-  if (outcome === 'playing') {
-    hasBeenAudible = true;
-    recordPlayStarted(Date.now() - start.requestedAt);
-  }
-  sendPlayStart(start, outcome);
+export interface PlayStartTiming {
+  markPlayRequested(trigger: PlayTrigger): void;
+  notePlaybackState(state: State | undefined): void;
+  reset(): void;
 }
 
 function playStartPayload(start: PendingStart, outcome: PlayStartOutcome): JsonObject {
@@ -72,9 +45,50 @@ function sendPlayStart(start: PendingStart, outcome: PlayStartOutcome): void {
   recordEvent({ type: 'play_start', payload }).catch(warnRecordFailed);
 }
 
-export function resetPlayStartTiming(): void {
-  if (pending !== null) clearTimeout(pending.giveUp);
-  pending = null;
-  isAudible = false;
-  hasBeenAudible = false;
+export function createPlayStartTiming(health: PlaybackHealth): PlayStartTiming {
+  let pending: PendingStart | null = null;
+  let isAudible = false;
+  let hasBeenAudible = false;
+
+  function changesWhatIsHeard(trigger: PlayTrigger): boolean {
+    return !isAudible || LOADS_NEW_AUDIO.has(trigger);
+  }
+
+  function settle(outcome: PlayStartOutcome): void {
+    const start = pending;
+    if (start === null) return;
+    pending = null;
+    clearTimeout(start.giveUp);
+    if (outcome === 'playing') {
+      hasBeenAudible = true;
+      recordPlayStarted(health, Date.now() - start.requestedAt);
+    }
+    sendPlayStart(start, outcome);
+  }
+
+  function markPlayRequested(trigger: PlayTrigger): void {
+    const isRetryWhileSilent = pending !== null;
+    if (isRetryWhileSilent || !changesWhatIsHeard(trigger)) return;
+    pending = {
+      trigger,
+      requestedAt: Date.now(),
+      cold: !hasBeenAudible,
+      giveUp: setTimeout(() => settle('never_started'), GIVE_UP_MS),
+    };
+    recordPlayAttempt(health);
+  }
+
+  function notePlaybackState(state: State | undefined): void {
+    isAudible = state === State.Playing;
+    if (isAudible) settle('playing');
+  }
+
+  function reset(): void {
+    if (pending !== null) clearTimeout(pending.giveUp);
+    pending = null;
+    isAudible = false;
+    hasBeenAudible = false;
+  }
+
+  return { markPlayRequested, notePlaybackState, reset };
 }

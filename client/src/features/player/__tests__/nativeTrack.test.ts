@@ -2,19 +2,36 @@ import TrackPlayer from 'react-native-track-player';
 import { asTrackId, type TrackId } from '@shared/catalog';
 import { apiBase } from '@shared/apiConfig';
 import { ContractError } from '@shared/failure';
-import { activeNativeTrackId, toNativeTrack } from '@features/player/adapters/native/nativeTrack';
-import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
 import {
-  installArtworkPlaceholder,
-  installPlaybackPort,
-} from '@features/player/core/playerRuntime';
+  activeNativeTrackId,
+  toNativeTrack as toNativeTrackIn,
+} from '@features/player/adapters/native/nativeTrack';
+import { createPlaybackHttp } from '@features/player/adapters/http/playbackHttp';
+import {
+  createNativeSession,
+  type NativeSession,
+} from '@features/player/adapters/native/nativeSession';
+import { testStores } from '@features/player/__tests__/fakes';
 import { libraryTrack, previewTrack } from '@features/player/__tests__/fixtures';
 
 const PLACEHOLDER_URI = 'file:///assets/artwork-placeholder.png';
 
-beforeAll(() => {
-  installPlaybackPort(playbackHttp);
+let session: NativeSession;
+
+beforeEach(() => {
+  session = createNativeSession({
+    port: createPlaybackHttp({ pinnedUri: () => undefined }),
+    stores: testStores(),
+    artworkPlaceholderUri: () => PLACEHOLDER_URI,
+  });
 });
+
+function toNativeTrack(
+  track: Parameters<typeof toNativeTrackIn>[1],
+  opts?: Parameters<typeof toNativeTrackIn>[2],
+): ReturnType<typeof toNativeTrackIn> {
+  return toNativeTrackIn(session, track, opts);
+}
 
 const player = TrackPlayer as unknown as Record<string, jest.Mock>;
 
@@ -44,8 +61,6 @@ describe('toNativeTrack — identity and metadata', () => {
   });
 
   it('uses the placeholder the app installed when the track has no artwork', () => {
-    installArtworkPlaceholder(() => PLACEHOLDER_URI);
-
     const native = toNativeTrack(libraryTrack({ artworkUrl: null }));
 
     expect(native.artwork).toBe(PLACEHOLDER_URI);

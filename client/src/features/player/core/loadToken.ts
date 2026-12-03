@@ -1,19 +1,23 @@
-export type LoadToken = number & { readonly __brand: 'LoadToken' };
-
-let loadToken = 0;
-
-export function claimLoad(): LoadToken {
-  return ++loadToken as LoadToken;
+export interface LoadToken {
+  isStale(): boolean;
 }
 
-export function isStale(token: LoadToken): boolean {
-  return token !== loadToken;
+export interface LoadTokens {
+  claim(): LoadToken;
+  current(): LoadToken;
+  invalidate(): void;
 }
 
-export function currentLoadToken(): LoadToken {
-  return loadToken as LoadToken;
-}
-
-export function claimSessionReset(): void {
-  claimLoad();
+export function createLoadTokens(): LoadTokens {
+  let generation = 0;
+  function tokenFor(issued: number): LoadToken {
+    return { isStale: () => issued !== generation };
+  }
+  return {
+    claim: () => tokenFor(++generation),
+    current: () => tokenFor(generation),
+    invalidate: () => {
+      generation += 1;
+    },
+  };
 }

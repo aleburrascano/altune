@@ -6,27 +6,32 @@ import { trackKey } from '@shared/catalog';
 import { signInTestUser } from '@testing/signInTestUser';
 
 import type { PlaybackPort } from '@features/player/ports/ports';
-import { prefetchNext } from '@features/player/adapters/native/audioPrefetch';
-import { reportQueueFailure } from '@features/player/adapters/native/queueFailureReport';
-import { loadNativeQueue } from '@features/player/adapters/native/loadNativeTrack';
-import { forgetAllSwaps } from '@features/player/adapters/native/nativeTrackSwap';
+import type { QueueStoreAccess } from '@features/player/core/queueTypes';
+import { prefetchNext as prefetchNextOn } from '@features/player/adapters/native/audioPrefetch';
+import { reportQueueFailure as reportQueueFailureOn } from '@features/player/adapters/native/queueFailureReport';
 import {
-  recordPresignFailed,
-  recordPresignOk,
-  recordQueueRestoreFailure,
-  recordQueueSaveFailure,
-  recordQueueStateRejected,
+  loadNativeQueue as loadNativeQueueOn,
+  type LoadNativeTrackOptions,
+} from '@features/player/adapters/native/loadNativeTrack';
+import type { NativeSession } from '@features/player/adapters/native/nativeSession';
+import {
+  recordPresignFailed as recordPresignFailedOn,
+  recordPresignOk as recordPresignOkOn,
+  recordQueueRestoreFailure as recordQueueRestoreFailureOn,
+  recordQueueSaveFailure as recordQueueSaveFailureOn,
+  recordQueueStateRejected as recordQueueStateRejectedOn,
   type QueueRestoreStage,
 } from '@features/player/core/playbackHealth';
 import {
   PLAYBACK_HEALTH_BATCH,
   resetPlaybackHealth,
   flushPlaybackHealth,
-  playbackService,
+  createTestPlaybackService,
+  createTestSession,
   createMemoryPlaybackPort,
+  testStores,
   type MemoryPlaybackSeed,
 } from '@features/player/__tests__/fakes';
-import { installPlaybackPort } from '@features/player/core/playerRuntime';
 import {
   previewTrack,
   libraryTrackWithId,
@@ -44,22 +49,60 @@ const player = TrackPlayer as unknown as { getQueue: jest.Mock };
 const { __player } = jest.requireMock('react-native-track-player') as {
   __player: { calls: (method: string) => unknown[][] };
 };
-let restorePort: (() => void) | null = null;
+let session: NativeSession;
 
 function installMemoryPort(
   seed: MemoryPlaybackSeed = {},
   override: Partial<PlaybackPort> = {},
 ): PlaybackPort {
-  restorePort?.();
   const fake = { ...createMemoryPlaybackPort(seed), ...override };
-  restorePort = installPlaybackPort(fake);
+  session = createTestSession(fake);
   return fake;
 }
 
-afterEach(() => {
-  restorePort?.();
-  restorePort = null;
-});
+function prefetchNext(queue: QueueStoreAccess, activeIndex: number): Promise<void> {
+  return prefetchNextOn(session, queue, activeIndex);
+}
+
+function loadNativeQueue(
+  tracks: Parameters<typeof loadNativeQueueOn>[1],
+  startIndex: number,
+  options?: LoadNativeTrackOptions,
+): Promise<void> {
+  return loadNativeQueueOn(session, tracks, startIndex, options);
+}
+
+function playbackService(): Promise<void> {
+  return createTestPlaybackService(session)();
+}
+
+function reportQueueFailure(
+  key: Parameters<typeof reportQueueFailureOn>[1],
+  op: string,
+  err: unknown,
+): void {
+  reportQueueFailureOn(testStores(), key, op, err);
+}
+
+function recordPresignFailed(): void {
+  recordPresignFailedOn(testStores().health);
+}
+
+function recordPresignOk(): void {
+  recordPresignOkOn(testStores().health);
+}
+
+function recordQueueSaveFailure(): void {
+  recordQueueSaveFailureOn(testStores().health);
+}
+
+function recordQueueStateRejected(): void {
+  recordQueueStateRejectedOn(testStores().health);
+}
+
+function recordQueueRestoreFailure(stage: QueueRestoreStage): void {
+  recordQueueRestoreFailureOn(testStores().health, stage);
+}
 const { __http } = require('@testing/doubles/fetch.js');
 const HEALTH_ROUTE = EVENT_ROUTES;
 const HTTP_ACCEPTED = 202;
@@ -95,7 +138,6 @@ async function sentPayloads(expected = 1): Promise<Record<string, unknown>[]> {
 beforeEach(async () => {
   await signInTestUser();
   resetPlaybackHealth();
-  forgetAllSwaps();
   testQueue.getState().clearQueue();
   __http.reply(HEALTH_ROUTE, { status: HTTP_ACCEPTED });
   installMemoryPort({ audioUrls: cdnAudioUrls(['t0', 't1', 't2', 't3']) });

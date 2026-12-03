@@ -5,6 +5,8 @@ import { TestPlaybackProvider } from '@testing/fakes/player/TestPlaybackProvider
 import {
   type usePlayback as usePlaybackHook,
   usePlayback,
+  createNativeSession,
+  createPlaybackHttp,
   createPlayerStores,
 } from '@features/player';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -69,6 +71,12 @@ const PLAYING = {
 } as unknown as ReturnType<typeof usePlaybackHook>;
 
 const playerStores = createPlayerStores();
+const playerPort = createPlaybackHttp({ pinnedUri: () => undefined });
+const nativeSession = createNativeSession({
+  port: playerPort,
+  stores: playerStores,
+  artworkPlaceholderUri: () => '',
+});
 
 let client: QueryClient;
 
@@ -132,7 +140,12 @@ function WebPlaybackShortcutsBridgeStandIn() {
 function RootTestLayout() {
   const isWideWeb = useWideWebLayout();
   return (
-    <PlayerNavigationBridge stores={playerStores} queue={testPlayerQueue}>
+    <PlayerNavigationBridge
+      port={playerPort}
+      session={nativeSession}
+      stores={playerStores}
+      queue={testPlayerQueue}
+    >
       {RN.Platform.OS === 'web' && <WebPlaybackShortcutsBridgeStandIn />}
       <AppChrome isWideWeb={isWideWeb}>
         <Stack screenOptions={{ headerShown: false }}>

@@ -44,9 +44,10 @@ import {
   reportOtaLaunchFailures,
 } from '@shared/telemetry';
 import {
+  createNativeSession,
+  createPlaybackHttp,
   createPlayerStores,
   usePlayback,
-  installArtworkPlaceholder,
   PlaybackProvider,
   SleepTimerBridge,
   startPlaybackService,
@@ -120,13 +121,13 @@ function artworkPlaceholderUri(): string {
   return asset.localUri ?? asset.uri;
 }
 
-installArtworkPlaceholder(artworkPlaceholderUri);
-startPlaybackService(
-  playerStores,
-  playerPinnedAudio(offline),
-  playerAudioReplacements(acquisition),
-  queueForPlayer.store,
-);
+const playbackPort = createPlaybackHttp(playerPinnedAudio(offline));
+const nativeSession = createNativeSession({
+  port: playbackPort,
+  stores: playerStores,
+  artworkPlaceholderUri,
+});
+startPlaybackService(nativeSession, playerAudioReplacements(acquisition), queueForPlayer.store);
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -166,7 +167,12 @@ interface PlayerProvidersProps {
 
 function PlayerProviders({ children }: PlayerProvidersProps) {
   return (
-    <PlayerNavigationBridge stores={playerStores} queue={queueForPlayer}>
+    <PlayerNavigationBridge
+      port={playbackPort}
+      session={nativeSession}
+      stores={playerStores}
+      queue={queueForPlayer}
+    >
       <PlaybackProvider>{children}</PlaybackProvider>
     </PlayerNavigationBridge>
   );

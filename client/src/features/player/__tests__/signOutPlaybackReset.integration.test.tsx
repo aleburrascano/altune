@@ -7,16 +7,20 @@ import TrackPlayer, { Event } from 'react-native-track-player';
 import { asTrackId } from '@shared/catalog';
 import { installAuthClient, useSession } from '@shared/auth';
 import { usePlayback } from '@features/player/view/usePlayback';
-import { prefetchNext } from '@features/player/adapters/native/audioPrefetch';
+import { prefetchNext as prefetchNextOn } from '@features/player/adapters/native/audioPrefetch';
 import { TrackPlayerPlaybackProvider } from '@features/player/view/TrackPlayerPlaybackProvider';
-import { registerPlaybackService } from '@features/player/adapters/native/registerPlaybackService';
+import { registerPlaybackService as registerPlaybackServiceOn } from '@features/player/adapters/native/registerPlaybackService';
+import type { NativeSession } from '@features/player/adapters/native/nativeSession';
+import { createTrackPlayerPlayback } from '@features/player/adapters/native/trackPlayerPlayback';
+import type { PlaybackPort, AudioReplacements } from '@features/player/ports/ports';
+import type { QueueStoreAccess } from '@features/player/core/queueTypes';
 import {
-  playbackService,
+  createTestPlaybackService,
+  createTestSession,
   createMemoryPlaybackPort,
-  withNativePlayback as Player,
+  playerContext,
   audioReplacements,
 } from '@features/player/__tests__/fakes';
-import { installPlaybackPort } from '@features/player/core/playerRuntime';
 import { libraryTrack } from '@features/player/__tests__/fixtures';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
@@ -73,8 +77,38 @@ async function flushNativeQueue(): Promise<void> {
 }
 
 let stopService: (() => void) | null = null;
+let currentPort: PlaybackPort;
+let nativeSession: NativeSession;
+
+function useMemoryPort(port: PlaybackPort): void {
+  currentPort = port;
+  nativeSession = createTestSession(port);
+}
+
+function registerPlaybackService(
+  replacements: AudioReplacements,
+  queue: QueueStoreAccess,
+): () => void {
+  return registerPlaybackServiceOn(nativeSession, replacements, queue);
+}
+
+function prefetchNext(queue: QueueStoreAccess, activeIndex: number): Promise<void> {
+  return prefetchNextOn(nativeSession, queue, activeIndex);
+}
+
+function playbackService(): Promise<void> {
+  return createTestPlaybackService(nativeSession)();
+}
+
+function Player({ children }: React.PropsWithChildren): React.ReactElement {
+  const [Wrapper] = React.useState(() =>
+    playerContext(createTrackPlayerPlayback(nativeSession, testQueue), undefined, currentPort),
+  );
+  return <Wrapper>{children}</Wrapper>;
+}
 
 beforeEach(() => {
+  useMemoryPort(createMemoryPlaybackPort());
   act(() => {
     testQueue.getState().clearQueue();
   });
@@ -245,18 +279,12 @@ describe("A's prefetched audio leaves the device with A (#1722)", () => {
     return { promise, resolve };
   }
 
-  let restorePort: () => void;
-
   beforeEach(() => {
-    restorePort = installPlaybackPort(
+    useMemoryPort(
       createMemoryPlaybackPort({
         audioUrls: { [NEXT_ID]: { url: `https://cdn.example/${NEXT_ID}.mp3`, version: 'v1' } },
       }),
     );
-  });
-
-  afterEach(() => {
-    restorePort();
   });
 
   it('wipes the audio-prefetch directory when A signs out', async () => {

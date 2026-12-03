@@ -1,4 +1,3 @@
-import { playbackPort } from '@features/player/core/playerRuntime';
 import {
   isPlayablePreviewUrl,
   trackKey,
@@ -7,6 +6,7 @@ import {
   type PlaybackTrack,
 } from '@shared/catalog';
 import { orderedQueueTracks } from '@features/player/core/queueTypes';
+import type { PlaybackPort } from '@features/player/ports/ports';
 import {
   redactedPlaybackFailure,
   type RedactedPlaybackFailure,
@@ -43,7 +43,7 @@ export async function prefetchNextTrack(player: WebAudioPlayer): Promise<void> {
   if (isNextPresignFresh(player, trackKey(next))) return;
   const issuedAt = player.now();
   const seq = player.loadSeq;
-  const outcome = await resolveSource(next.source);
+  const outcome = await resolveSource(player.port, next.source);
   if (seq === player.loadSeq && 'url' in outcome)
     player.nextPresign = { key: trackKey(next), url: outcome.url, issuedAt };
 }
@@ -59,14 +59,17 @@ export function takeNextPresign(
   return cached;
 }
 
-export async function resolveSource(source: PlaybackSource): Promise<SourceOutcome> {
+export async function resolveSource(
+  port: PlaybackPort,
+  source: PlaybackSource,
+): Promise<SourceOutcome> {
   if (source.kind === 'preview') {
     return isPlayablePreviewUrl(source.previewUrl)
       ? { url: source.previewUrl }
       : { failure: NO_AUDIO_URL };
   }
   try {
-    const urls = await playbackPort().fetchAudioUrls([source.trackId]);
+    const urls = await port.fetchAudioUrls([source.trackId]);
     const match = urls.find((resolved) => resolved.trackId === source.trackId);
     return match ? { url: match.url } : { failure: NO_AUDIO_URL };
   } catch (err) {

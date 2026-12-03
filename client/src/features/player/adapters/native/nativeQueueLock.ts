@@ -12,23 +12,9 @@ export class NativeQueueTimeoutError extends Error {
 
 export type Fence = () => void;
 
-let chain: Promise<unknown> = Promise.resolve();
-
-const timeoutListeners = new Set<() => void>();
-
-export function onNativeQueueTimeout(listener: () => void): () => void {
-  timeoutListeners.add(listener);
-  return () => timeoutListeners.delete(listener);
-}
-
-function notifyTimeoutListeners(): void {
-  for (const listener of timeoutListeners) {
-    try {
-      listener();
-    } catch (err) {
-      warnPlayback('native queue timeout listener failed', {}, err);
-    }
-  }
+export interface NativeQueueLock {
+  run<T>(op: (fence: Fence) => Promise<T>): Promise<T>;
+  onTimeout(listener: () => void): () => void;
 }
 
 interface DeadlineState {
@@ -41,26 +27,48 @@ function fenceOf(state: DeadlineState): Fence {
   };
 }
 
-function runWithinDeadline<T>(op: (fence: Fence) => Promise<T>): Promise<T> {
-  const state: DeadlineState = { hasExpired: false };
-  const pending = new Promise<T>((resolve) => resolve(op(fenceOf(state))));
-  return withDeadline(pending, NATIVE_QUEUE_OP_TIMEOUT_MS, {
-    onExpire: () => {
-      state.hasExpired = true;
-      notifyTimeoutListeners();
-      return new NativeQueueTimeoutError(NATIVE_QUEUE_OP_TIMEOUT_MS);
-    },
-    onLate: (err) => warnPlayback('native queue operation failed after its deadline', {}, err),
-  });
-}
-
 function advanceChain(): void {}
 
-export function withNativeQueue<T>(op: (fence: Fence) => Promise<T>): Promise<T> {
-  function start(): Promise<T> {
-    return runWithinDeadline(op);
+export function createNativeQueueLock(): NativeQueueLock {
+  let chain: Promise<unknown> = Promise.resolve();
+  const timeoutListeners = new Set<() => void>();
+
+  function notifyTimeoutListeners(): void {
+    for (const listener of timeoutListeners) {
+      try {
+        listener();
+      } catch (err) {
+        warnPlayback('native queue timeout listener failed', {}, err);
+      }
+    }
   }
-  const run = chain.then(start, start);
-  chain = run.then(advanceChain, advanceChain);
-  return run;
+
+  function runWithinDeadline<T>(op: (fence: Fence) => Promise<T>): Promise<T> {
+    const state: DeadlineState = { hasExpired: false };
+    const pending = new Promise<T>((resolve) => resolve(op(fenceOf(state))));
+    return withDeadline(pending, NATIVE_QUEUE_OP_TIMEOUT_MS, {
+      onExpire: () => {
+        state.hasExpired = true;
+        notifyTimeoutListeners();
+        return new NativeQueueTimeoutError(NATIVE_QUEUE_OP_TIMEOUT_MS);
+      },
+      onLate: (err) => warnPlayback('native queue operation failed after its deadline', {}, err),
+    });
+  }
+
+  function run<T>(op: (fence: Fence) => Promise<T>): Promise<T> {
+    function start(): Promise<T> {
+      return runWithinDeadline(op);
+    }
+    const next = chain.then(start, start);
+    chain = next.then(advanceChain, advanceChain);
+    return next;
+  }
+
+  function onTimeout(listener: () => void): () => void {
+    timeoutListeners.add(listener);
+    return () => timeoutListeners.delete(listener);
+  }
+
+  return { run, onTimeout };
 }

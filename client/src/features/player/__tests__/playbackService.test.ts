@@ -7,20 +7,21 @@ import { notifyIdentityChange } from '@shared/session';
 
 import { redactPlaybackErrorMessage } from '@features/player/core/errors';
 import {
-  resetPlaybackForSignOut,
+  resetPlaybackForSignOut as resetPlaybackForSignOutOn,
   createPlaybackService,
 } from '@features/player/adapters/native/playbackService';
 import {
   audioReplacements,
   createAudioReplacements,
-  playbackService,
+  createTestPlaybackService,
+  createTestSession,
   createMemoryPlaybackPort,
   testStores,
 } from '@features/player/__tests__/fakes';
-import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
-import { installPlaybackPort } from '@features/player/core/playerRuntime';
-import { prefetchNext } from '@features/player/adapters/native/audioPrefetch';
-import { wasSwappedToLocal } from '@features/player/adapters/native/nativeTrackSwap';
+import { createPlaybackHttp } from '@features/player/adapters/http/playbackHttp';
+import { prefetchNext as prefetchNextOn } from '@features/player/adapters/native/audioPrefetch';
+import type { NativeSession } from '@features/player/adapters/native/nativeSession';
+import type { QueueStoreAccess } from '@features/player/core/queueTypes';
 import type { WidgetBridge } from '@features/player/ports/ports';
 import {
   previewTrack,
@@ -39,13 +40,28 @@ const RECOVERY_ATTEMPTS_PER_TRACK = 2;
 const SIGNED_URL_PATTERN = /deadbeef|X-Amz-Signature/;
 const RECOVERY_COOLDOWN_BASE_MS = 30_000;
 
-beforeAll(() => {
-  installPlaybackPort(playbackHttp);
-});
+let session: NativeSession;
 
 beforeEach(async () => {
   await signInTestUser();
+  session = createTestSession(createPlaybackHttp({ pinnedUri: () => undefined }));
 });
+
+function playbackService(): Promise<void> {
+  return createTestPlaybackService(session)();
+}
+
+function resetPlaybackForSignOut(queue: QueueStoreAccess): Promise<void> {
+  return resetPlaybackForSignOutOn(session, queue);
+}
+
+function prefetchNext(queue: QueueStoreAccess, activeIndex: number): Promise<void> {
+  return prefetchNextOn(session, queue, activeIndex);
+}
+
+function wasSwappedToLocal(trackId: TrackId): boolean {
+  return session.swaps.has(trackId);
+}
 
 const { __player } = jest.requireMock('react-native-track-player');
 const { __http } = require('@testing/doubles/fetch.js');
@@ -557,7 +573,7 @@ describe('playbackService — handler rejections are reported, not left unhandle
     useQueueStore.getState().loadQueue([first, failing], 0, null);
     const memory = createMemoryPlaybackPort({ audioUrls: cdnAudioUrls(['trk-1']) });
     let streamingUnavailable = false;
-    const restorePort = installPlaybackPort({
+    session = createTestSession({
       ...memory,
       fetchAudioUrls: (ids) =>
         streamingUnavailable
@@ -580,7 +596,6 @@ describe('playbackService — handler rejections are reported, not left unhandle
 
     onError({ code: 'android-io-bad-http-status', message: 'Response code: 403' });
     await settle();
-    restorePort();
 
     expect(unhandled).toEqual([]);
     expect(recorded.warnings).toContainEqual([
@@ -649,6 +664,7 @@ describe('the widget snapshot publisher the service starts at boot', () => {
     };
     notifyIdentityChange('user-1');
     await createPlaybackService({
+      session,
       widget,
       audioReplaced: createAudioReplacements(),
       queue: useQueueStore,

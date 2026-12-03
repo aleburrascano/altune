@@ -6,26 +6,23 @@ import { asTrackId } from '@shared/catalog';
 import {
   usePlayback,
   PlayerProvider,
+  createNativeSession,
+  createPlaybackHttp,
   createPlayerStores,
   createTrackPlayerPlayback,
 } from '@features/player';
 import { testPlayerQueue, testQueue } from '@testing/fakes/queue/testQueue';
 import { WebPlaybackProvider } from '@features/player/view/WebPlaybackProvider';
-import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
-import { installPlaybackPort, installPlayerStores } from '@features/player/core/playerRuntime';
 
 const stores = createPlayerStores();
+const port = createPlaybackHttp({ pinnedUri: () => undefined });
+const session = createNativeSession({ port, stores, artworkPlaceholderUri: () => '' });
 const navigation = {
   openPlayer: () => undefined,
   openLyrics: () => undefined,
   openQueue: () => undefined,
   close: () => undefined,
 };
-
-beforeAll(() => {
-  installPlaybackPort(playbackHttp);
-  installPlayerStores(stores);
-});
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -62,7 +59,8 @@ describe('mh08: the web provider presigns every library source', () => {
       React.createElement(
         PlayerProvider,
         {
-          native: createTrackPlayerPlayback(testQueue),
+          port,
+          native: createTrackPlayerPlayback(session, testQueue),
           navigation,
           stores,
           queue: testPlayerQueue,

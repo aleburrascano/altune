@@ -1,4 +1,3 @@
-import { playbackPort } from '@features/player/core/playerRuntime';
 import TrackPlayer, {
   Event,
   type PlaybackErrorEvent,
@@ -17,27 +16,12 @@ import {
   prefetchNext,
 } from '@features/player/adapters/native/audioPrefetch';
 import { refreshUpcomingPresign } from '@features/player/adapters/native/loadNativeTrack';
-import {
-  claimRecoveryAttempt,
-  resetRecoveryBudget,
-} from '@features/player/adapters/native/recoveryBudget';
-import { claimSessionReset } from '@features/player/core/loadToken';
-import {
-  markPlayRequested,
-  notePlaybackState,
-  resetPlayStartTiming,
-} from '@features/player/adapters/native/playStartTiming';
 import { startWidgetCommands } from '@features/player/adapters/native/widgetCommands';
 import { createWidgetSnapshotPublisher } from '@features/player/adapters/native/widgetSnapshot';
 import type { AudioReplacements, WidgetBridge } from '@features/player/ports/ports';
-import { withNativeQueue } from '@features/player/adapters/native/nativeQueueLock';
-import { shouldApplyActiveIndex } from '@features/player/adapters/native/nativeSyncGuard';
+import type { NativeSession } from '@features/player/adapters/native/nativeSession';
 import { activeNativeTrackId } from '@features/player/adapters/native/nativeTrack';
-import {
-  forgetAllSwaps,
-  repairActiveToStreaming,
-  wasSwappedToLocal,
-} from '@features/player/adapters/native/nativeTrackSwap';
+import { repairActiveToStreaming } from '@features/player/adapters/native/nativeTrackSwap';
 import {
   classifyNativePlaybackError,
   redactedPlaybackFailure,
@@ -47,6 +31,7 @@ import { clearPlaybackError, reportPlaybackError } from '@features/player/core/p
 import {
   recordAudioRecoveryFailure,
   recordPlaybackFailure,
+  type PlaybackHealth,
 } from '@features/player/core/playbackHealth';
 import { progressSecondsToMs } from '@features/player/core/time';
 import {
@@ -55,37 +40,44 @@ import {
 } from '@features/player/adapters/native/queueFailureReport';
 import { warn } from '@shared/log';
 
-export async function resetPlaybackForSignOut(queue: QueueStoreAccess): Promise<void> {
-  claimSessionReset();
+export async function resetPlaybackForSignOut(
+  session: NativeSession,
+  queue: QueueStoreAccess,
+): Promise<void> {
+  const { loadTokens, playStart, recoveryBudget, stores } = session;
+  loadTokens.invalidate();
   queue.getState().clearQueue();
-  clearPlaybackError();
-  resetRecoveryBudget();
-  resetPlayStartTiming();
-  discardPrefetchedAudio();
-  await resetNativeQueueForSignOut();
+  clearPlaybackError(stores.error);
+  recoveryBudget.reset();
+  playStart.reset();
+  discardPrefetchedAudio(session);
+  await resetNativeQueueForSignOut(session);
 }
 
-function resetNativeQueue(): Promise<void> {
-  return withNativeQueue(async () => {
+function resetNativeQueue(session: NativeSession): Promise<void> {
+  const { queueLock, swaps } = session;
+  return queueLock.run(async () => {
     await TrackPlayer.reset();
-    forgetAllSwaps();
+    swaps.clear();
   });
 }
 
-async function resetNativeQueueForSignOut(): Promise<void> {
+async function resetNativeQueueForSignOut(session: NativeSession): Promise<void> {
+  const { stores } = session;
   try {
-    await resetNativeQueue();
+    await resetNativeQueue(session);
   } catch (err) {
-    reportQueueFailure(null, 'signOutReset', err);
-    await retryNativeQueueReset();
+    reportQueueFailure(stores, null, 'signOutReset', err);
+    await retryNativeQueueReset(session);
   }
 }
 
-async function retryNativeQueueReset(): Promise<void> {
+async function retryNativeQueueReset(session: NativeSession): Promise<void> {
+  const { stores } = session;
   try {
-    await resetNativeQueue();
+    await resetNativeQueue(session);
   } catch (err) {
-    reportQueueFailure(null, 'signOutResetRetry', err);
+    reportQueueFailure(stores, null, 'signOutResetRetry', err);
     throw err;
   }
 }
@@ -106,11 +98,17 @@ function currentQueueTrackKey(queue: QueueStoreAccess): TrackKey | null {
   return current === null ? null : trackKey(current);
 }
 
-function slidePresignWindow(queue: QueueStoreAccess, index: number): Promise<void> {
+function slidePresignWindow(
+  session: NativeSession,
+  queue: QueueStoreAccess,
+  index: number,
+): Promise<void> {
+  const { stores } = session;
   return reportingQueueFailure(
+    stores,
     () => currentQueueTrackKey(queue),
     'refreshUpcomingPresign',
-    () => refreshUpcomingPresign(queue, index),
+    () => refreshUpcomingPresign(session, queue, index),
   );
 }
 
@@ -122,31 +120,45 @@ async function failedTrackAndKey(
   return [failed, key ?? (failed ? trackKey(failed) : null)];
 }
 
-function recordNativeFailure(event: PlaybackErrorEvent, failedKey: TrackKey | null): void {
+function recordNativeFailure(
+  session: NativeSession,
+  event: PlaybackErrorEvent,
+  failedKey: TrackKey | null,
+): void {
+  const { stores } = session;
   const { code, message } = event;
   const kind = classifyNativePlaybackError(code ?? '', message ?? '');
-  recordPlaybackFailure(kind);
+  recordPlaybackFailure(stores.health, kind);
   if (kind === 'unknown') warnUnmappedPlaybackError(event, failedKey);
-  if (failedKey !== null) reportPlaybackError(failedKey, kind, message || 'Playback failed');
+  if (failedKey !== null) {
+    reportPlaybackError(stores.error, failedKey, kind, message || 'Playback failed');
+  }
 }
 
-async function recoverFailedTrack(failed: PlaybackTrack | null): Promise<void> {
+async function recoverFailedTrack(
+  session: NativeSession,
+  failed: PlaybackTrack | null,
+): Promise<void> {
+  const { port, recoveryBudget, stores, swaps } = session;
   if (!failed || failed.source.kind !== 'library') return;
-  if (!claimRecoveryAttempt(trackKey(failed), Date.now())) return;
-  if (wasSwappedToLocal(failed.source.trackId)) {
-    await repairActiveToStreaming(failed);
+  if (!recoveryBudget.claim(trackKey(failed), Date.now())) return;
+  if (swaps.has(failed.source.trackId)) {
+    await repairActiveToStreaming(session, failed);
     return;
   }
-  await playbackPort().recoverAudio(failed.source.trackId).catch(warnAudioRecoveryFailed);
+  await port
+    .recoverAudio(failed.source.trackId)
+    .catch((err: unknown) => warnAudioRecoveryFailed(stores.health, err));
 }
 
 async function handlePlaybackError(
+  session: NativeSession,
   queue: QueueStoreAccess,
   event: PlaybackErrorEvent,
 ): Promise<void> {
   const [failed, failedKey] = await failedTrackAndKey(queue);
-  recordNativeFailure(event, failedKey);
-  await recoverFailedTrack(failed);
+  recordNativeFailure(session, event, failedKey);
+  await recoverFailedTrack(session, failed);
 }
 
 function warnUnmappedPlaybackError(
@@ -160,44 +172,52 @@ function warnUnmappedPlaybackError(
   });
 }
 
-function warnAudioRecoveryFailed(err: unknown): void {
+function warnAudioRecoveryFailed(health: PlaybackHealth, err: unknown): void {
   warn('[playback] audio recovery failed', { error: redactedPlaybackFailure(err) });
-  recordAudioRecoveryFailure();
+  recordAudioRecoveryFailure(health);
 }
 
 function reportingRemoteCommand(
+  session: NativeSession,
   queue: QueueStoreAccess,
   op: string,
   run: () => Promise<unknown>,
 ): void {
-  void reportingQueueFailure(() => currentQueueTrackKey(queue), op, run);
+  const { stores } = session;
+  void reportingQueueFailure(stores, () => currentQueueTrackKey(queue), op, run);
 }
 
-function handleRemoteDuck(queue: QueueStoreAccess, duck: RemoteDuckEvent): void {
+function handleRemoteDuck(
+  session: NativeSession,
+  queue: QueueStoreAccess,
+  duck: RemoteDuckEvent,
+): void {
   if (duck.permanent) return;
   if (duck.paused) {
-    reportingRemoteCommand(queue, 'remoteDuckPause', () => TrackPlayer.pause());
+    reportingRemoteCommand(session, queue, 'remoteDuckPause', () => TrackPlayer.pause());
     return;
   }
   if (!hasSignedInUser()) return;
-  reportingRemoteCommand(queue, 'remoteDuckPlay', () => TrackPlayer.play());
+  reportingRemoteCommand(session, queue, 'remoteDuckPlay', () => TrackPlayer.play());
 }
 
-async function playPreviousRemotely(): Promise<void> {
+async function playPreviousRemotely(session: NativeSession): Promise<void> {
+  const { queueLock } = session;
   const { position } = await TrackPlayer.getProgress();
   if (shouldRestartOnPrevious(progressSecondsToMs(position))) {
     await TrackPlayer.seekTo(0);
     return;
   }
-  await withNativeQueue(() => TrackPlayer.skipToPrevious());
+  await queueLock.run(() => TrackPlayer.skipToPrevious());
 }
 
-function evictCachedIfParsable(trackId: string): void {
+function evictCachedIfParsable(session: NativeSession, trackId: string): void {
   const parsed = parseTrackId(trackId);
-  if (parsed.ok) evictCached(parsed.value);
+  if (parsed.ok) evictCached(session, parsed.value);
 }
 
 interface PlaybackServiceDeps {
+  session: NativeSession;
   widget: WidgetBridge;
   audioReplaced: AudioReplacements;
   queue: QueueStoreAccess;
@@ -206,6 +226,7 @@ interface PlaybackServiceDeps {
 export function createPlaybackService(deps: PlaybackServiceDeps): () => Promise<void> {
   return () =>
     bootPlaybackService(
+      deps.session,
       createWidgetSnapshotPublisher(deps.widget, deps.queue),
       deps.audioReplaced,
       deps.queue,
@@ -213,34 +234,37 @@ export function createPlaybackService(deps: PlaybackServiceDeps): () => Promise<
 }
 
 async function bootPlaybackService(
+  session: NativeSession,
   startSnapshotPublisher: () => () => void,
   audioReplaced: AudioReplacements,
   queue: QueueStoreAccess,
 ): Promise<void> {
-  audioReplaced.subscribe(evictCachedIfParsable);
+  const { playStart, queueLock, stores, syncGuard } = session;
+  audioReplaced.subscribe((trackId) => evictCachedIfParsable(session, trackId));
   void primeSignedInUser();
-  startWidgetCommands(queue, { playPrevious: playPreviousRemotely });
+  startWidgetCommands(session, queue, { playPrevious: () => playPreviousRemotely(session) });
   startSnapshotPublisher();
 
-  TrackPlayer.addEventListener(Event.RemoteDuck, (data) => handleRemoteDuck(queue, data));
+  TrackPlayer.addEventListener(Event.RemoteDuck, (data) => handleRemoteDuck(session, queue, data));
 
   TrackPlayer.addEventListener(Event.RemotePause, () => {
-    reportingRemoteCommand(queue, 'remotePause', () => TrackPlayer.pause());
+    reportingRemoteCommand(session, queue, 'remotePause', () => TrackPlayer.pause());
   });
   TrackPlayer.addEventListener(
     Event.RemotePlay,
     whenSignedIn(() => {
-      markPlayRequested('remote');
-      reportingRemoteCommand(queue, 'remotePlay', () => TrackPlayer.play());
+      playStart.markPlayRequested('remote');
+      reportingRemoteCommand(session, queue, 'remotePlay', () => TrackPlayer.play());
     }),
   );
   TrackPlayer.addEventListener(
     Event.RemoteNext,
     whenSignedIn(() => {
       void reportingQueueFailure(
+        stores,
         () => currentQueueTrackKey(queue),
         'remoteSkipNext',
-        () => withNativeQueue(() => TrackPlayer.skipToNext()),
+        () => queueLock.run(() => TrackPlayer.skipToNext()),
       );
     }),
   );
@@ -248,34 +272,37 @@ async function bootPlaybackService(
     Event.RemotePrevious,
     whenSignedIn(() => {
       void reportingQueueFailure(
+        stores,
         () => currentQueueTrackKey(queue),
         'remoteSkipPrevious',
-        playPreviousRemotely,
+        () => playPreviousRemotely(session),
       );
     }),
   );
   TrackPlayer.addEventListener(
     Event.RemoteSeek,
     whenSignedIn((data: RemoteSeekEvent) => {
-      reportingRemoteCommand(queue, 'remoteSeek', () => TrackPlayer.seekTo(data.position));
+      reportingRemoteCommand(session, queue, 'remoteSeek', () => TrackPlayer.seekTo(data.position));
     }),
   );
 
   TrackPlayer.addEventListener(Event.PlaybackState, ({ state }) => {
-    notePlaybackState(state);
+    playStart.notePlaybackState(state);
   });
 
   TrackPlayer.addEventListener(Event.PlaybackError, (data) => {
-    reportingRemoteCommand(queue, 'handlePlaybackError', () => handlePlaybackError(queue, data));
+    reportingRemoteCommand(session, queue, 'handlePlaybackError', () =>
+      handlePlaybackError(session, queue, data),
+    );
   });
 
   TrackPlayer.addEventListener(Event.PlaybackActiveTrackChanged, (data) => {
     if (typeof data.index !== 'number') return;
-    if (!shouldApplyActiveIndex(data.index)) return;
+    if (!syncGuard.shouldApplyActiveIndex(data.index)) return;
     const key = typeof data.track?.id === 'string' ? data.track.id : undefined;
     queue.getState().syncCurrentIndex(data.index, key);
     const idx = queue.getState().currentIndex;
-    void prefetchNext(queue, idx);
-    void slidePresignWindow(queue, idx);
+    void prefetchNext(session, queue, idx);
+    void slidePresignWindow(session, queue, idx);
   });
 }

@@ -1,15 +1,21 @@
 import { act, renderHook as renderHookBare, waitFor } from '@testing-library/react-native';
 
 import { NetworkError } from '@shared/failure';
-import { asTrackId, trackKey } from '@shared/catalog';
+import {
+  asTrackId,
+  trackKey,
+  type PlaybackErrorKind,
+  type PlaybackTrack,
+  type TrackKey,
+} from '@shared/catalog';
 
 import { signInTestUser } from '@testing/signInTestUser';
 import { expectType, type IsAssignable, type Not } from '@testing/typeAssertions';
 
 import {
-  clearPlaybackError,
-  reportLoadFailure,
-  reportPlaybackError,
+  clearPlaybackError as clearPlaybackErrorOn,
+  reportLoadFailure as reportLoadFailureOn,
+  reportPlaybackError as reportPlaybackErrorOn,
 } from '@features/player/core/playbackErrorStore';
 import { usePlaybackErrorFor } from '@features/player/view/usePlaybackErrorFor';
 import {
@@ -23,6 +29,19 @@ import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 function renderHook<Result>(callback: () => Result) {
   return renderHookBare(callback, { wrapper: withNativePlayback });
+}
+
+function reportPlaybackError(key: TrackKey, kind: PlaybackErrorKind, message: string): void {
+  reportPlaybackErrorOn(testStores().error, key, kind, message);
+}
+
+function clearPlaybackError(): void {
+  clearPlaybackErrorOn(testStores().error);
+}
+
+function reportLoadFailure(track: PlaybackTrack, err: unknown, message?: string): void {
+  if (message === undefined) reportLoadFailureOn(testStores(), track, err);
+  else reportLoadFailureOn(testStores(), track, err, message);
 }
 
 const { __http } = require('@testing/doubles/fetch.js');

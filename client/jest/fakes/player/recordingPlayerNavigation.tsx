@@ -2,6 +2,8 @@ import type { PropsWithChildren, ReactElement } from 'react';
 
 import {
   PlayerProvider,
+  createNativeSession,
+  createPlaybackHttp,
   createPlayerStores,
   createTrackPlayerPlayback,
   type PlayerNavigation,
@@ -19,6 +21,8 @@ export type RecordingPlayerNavigation = {
 export function createRecordingPlayerNavigation(): RecordingPlayerNavigation {
   const steps: NavigationStep[] = [];
   const stores = createPlayerStores();
+  const port = createPlaybackHttp({ pinnedUri: () => undefined });
+  const session = createNativeSession({ port, stores, artworkPlaceholderUri: () => '' });
   const navigation: PlayerNavigation = {
     openPlayer: () => {
       steps.push('player');
@@ -36,7 +40,8 @@ export function createRecordingPlayerNavigation(): RecordingPlayerNavigation {
   function wrapper({ children }: PropsWithChildren): ReactElement {
     return (
       <PlayerProvider
-        native={createTrackPlayerPlayback(testQueue)}
+        port={port}
+        native={createTrackPlayerPlayback(session, testQueue)}
         navigation={navigation}
         stores={stores}
         queue={testPlayerQueue}

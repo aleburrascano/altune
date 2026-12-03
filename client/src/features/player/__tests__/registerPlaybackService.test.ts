@@ -2,10 +2,15 @@ import { trackKey } from '@shared/catalog';
 import { testQueue } from '@testing/fakes/queue/testQueue';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import { signInTestUser } from '@testing/signInTestUser';
-import { registerPlaybackService } from '@features/player/adapters/native/registerPlaybackService';
-import { withNativeQueue } from '@features/player/adapters/native/nativeQueueLock';
-import { installPlaybackPort } from '@features/player/core/playerRuntime';
-import { audioReplacements, createMemoryPlaybackPort } from '@features/player/__tests__/fakes';
+import { registerPlaybackService as registerPlaybackServiceOn } from '@features/player/adapters/native/registerPlaybackService';
+import type { NativeSession } from '@features/player/adapters/native/nativeSession';
+import type { AudioReplacements } from '@features/player/ports/ports';
+import type { QueueStoreAccess } from '@features/player/core/queueTypes';
+import {
+  audioReplacements,
+  createMemoryPlaybackPort,
+  createTestSession,
+} from '@features/player/__tests__/fakes';
 import { libraryTrackWithId } from '@features/player/__tests__/fixtures';
 
 const { __player } = jest.requireMock('react-native-track-player');
@@ -17,11 +22,18 @@ const A = libraryTrackWithId('a');
 const B = libraryTrackWithId('b');
 const C = libraryTrackWithId('c');
 
-let restorePort: (() => void) | null = null;
+let session: NativeSession;
 let stopService: (() => void) | null = null;
 
+function registerPlaybackService(
+  replacements: AudioReplacements,
+  queue: QueueStoreAccess,
+): () => void {
+  return registerPlaybackServiceOn(session, replacements, queue);
+}
+
 function holdNativeQueueOpsPastTheirDeadline(): void {
-  withNativeQueue(() => new Promise<void>(() => undefined)).catch(() => undefined);
+  session.queueLock.run(() => new Promise<void>(() => undefined)).catch(() => undefined);
 }
 
 async function passDeadlines(): Promise<void> {
@@ -40,7 +52,7 @@ function nativeHoldsQueue(): void {
 beforeEach(async () => {
   __player.reset();
   await signInTestUser();
-  restorePort = installPlaybackPort({
+  session = createTestSession({
     ...createMemoryPlaybackPort(),
     pinnedUri: testOffline.resolvePinnedUri,
   });
@@ -53,8 +65,6 @@ afterEach(() => {
   jest.useRealTimers();
   stopService?.();
   stopService = null;
-  restorePort?.();
-  restorePort = null;
 });
 
 describe('registerPlaybackService repairs the native queue after a queue timeout', () => {

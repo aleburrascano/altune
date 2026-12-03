@@ -3,25 +3,33 @@ interface PendingLoad {
   readonly targetIndex: number;
 }
 
-let generationSeq = 0;
-let pending: readonly PendingLoad[] = [];
-
-export function beginNativeLoad(targetIndex: number): number {
-  const generation = ++generationSeq;
-  pending = [...pending, { generation, targetIndex }];
-  return generation;
+export interface NativeSyncGuard {
+  beginNativeLoad(targetIndex: number): number;
+  endNativeLoad(generation?: number): void;
+  shouldApplyActiveIndex(index: number): boolean;
 }
 
-export function endNativeLoad(generation?: number): void {
-  pending = generation == null ? [] : pending.filter((p) => p.generation !== generation);
-}
+export function createNativeSyncGuard(): NativeSyncGuard {
+  let generationSeq = 0;
+  let pending: readonly PendingLoad[] = [];
 
-export function shouldApplyActiveIndex(index: number): boolean {
-  if (pending.length === 0) return true;
+  return {
+    beginNativeLoad: (targetIndex) => {
+      const generation = ++generationSeq;
+      pending = [...pending, { generation, targetIndex }];
+      return generation;
+    },
+    endNativeLoad: (generation) => {
+      pending = generation == null ? [] : pending.filter((p) => p.generation !== generation);
+    },
+    shouldApplyActiveIndex: (index) => {
+      if (pending.length === 0) return true;
 
-  const isPrimingTransient = index === 0 && pending.some((p) => p.targetIndex !== 0);
-  if (isPrimingTransient) return false;
+      const isPrimingTransient = index === 0 && pending.some((p) => p.targetIndex !== 0);
+      if (isPrimingTransient) return false;
 
-  pending = [];
-  return true;
+      pending = [];
+      return true;
+    },
+  };
 }

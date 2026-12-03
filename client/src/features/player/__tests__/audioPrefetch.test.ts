@@ -11,27 +11,24 @@ import {
   type PlaybackTrack,
 } from '@shared/catalog';
 import type { PlaybackPort } from '@features/player/ports/ports';
-import { installPlaybackPort } from '@features/player/core/playerRuntime';
 import {
   MAX_PREFETCH_FILE_BYTES,
   cacheDir,
   findCached,
 } from '@features/player/adapters/native/audioCache';
 import {
-  evictCached,
+  evictCached as evictCachedOn,
   prefetchNext as prefetchNextOn,
 } from '@features/player/adapters/native/audioPrefetch';
-import {
-  forgetAllSwaps,
-  wasSwappedToLocal,
-} from '@features/player/adapters/native/nativeTrackSwap';
+import type { NativeSession } from '@features/player/adapters/native/nativeSession';
 import {
   resetPlaybackHealth,
   flushPlaybackHealth,
   createMemoryPlaybackPort,
+  createTestSession,
   type MemoryPlaybackSeed,
 } from '@features/player/__tests__/fakes';
-import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
+import { createPlaybackHttp } from '@features/player/adapters/http/playbackHttp';
 import {
   libraryTrack,
   libraryTrackWithId,
@@ -53,36 +50,39 @@ const __fs = fileSystemDouble;
 const PREFETCH_STALL_TIMEOUT_MS = 15_000;
 const DOWNLOAD_ATTEMPTS_AFTER_A_TIMEOUT = 2;
 
-function prefetchNext(activeIndex: number): Promise<void> {
-  return prefetchNextOn(useQueueStore, activeIndex);
-}
+let session: NativeSession;
 
-beforeAll(() => {
-  installPlaybackPort(playbackHttp);
-});
+function prefetchNext(activeIndex: number): Promise<void> {
+  return prefetchNextOn(session, useQueueStore, activeIndex);
+}
 
 beforeEach(async () => {
   await signInTestUser();
+  session = createTestSession(createPlaybackHttp({ pinnedUri: () => undefined }));
 });
 
 const UPCOMING_IDS = ['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7'];
-
-let restorePort: (() => void) | null = null;
 
 function installMemoryPort(
   seed: MemoryPlaybackSeed = { audioUrls: cdnAudioUrls(UPCOMING_IDS) },
   override: Partial<PlaybackPort> = {},
 ): PlaybackPort {
-  restorePort?.();
   const fake = { ...createMemoryPlaybackPort(seed), ...override };
-  restorePort = installPlaybackPort(fake);
+  session = createTestSession(fake);
   return fake;
 }
 
-afterEach(() => {
-  restorePort?.();
-  restorePort = null;
-});
+function evictCached(trackId: TrackId): void {
+  evictCachedOn(session, trackId);
+}
+
+function wasSwappedToLocal(trackId: TrackId): boolean {
+  return session.swaps.has(trackId);
+}
+
+function forgetAllSwaps(): void {
+  session.swaps.clear();
+}
 
 const nativePlayer = TrackPlayer as unknown as Record<string, jest.Mock>;
 const STUBBED_PLAYER_METHODS = ['add', 'getQueue', 'load', 'remove'] as const;

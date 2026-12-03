@@ -23,7 +23,11 @@ import {
 } from '@features/player/core/webPlayer';
 import { createWebControls } from '@features/player/core/createWebControls';
 import { bindAudioVolume, type PlaybackVolumeStore } from '@features/player/core/playbackVolume';
-import { usePlayerQueue, usePlayerStores } from '@features/player/view/PlayerProvider';
+import {
+  usePlaybackPort,
+  usePlayerQueue,
+  usePlayerStores,
+} from '@features/player/view/PlayerProvider';
 import { secondsToMs } from '@features/player/core/time';
 
 const PHASE_EVENTS = ['play', 'pause', 'waiting', 'seeked'];
@@ -74,9 +78,12 @@ function useWebPlayback(
 ): PlaybackContextValue {
   const [playback, setPlayback] = useState<WebPlayback>(IDLE_PLAYBACK);
   const queue = usePlayerQueue().store;
-  const [player] = useState(() => createWebAudioPlayer(createAudio(), setPlayback, now, queue));
+  const port = usePlaybackPort();
+  const { health, volume } = usePlayerStores();
+  const [player] = useState(() =>
+    createWebAudioPlayer(createAudio(), setPlayback, now, queue, port, health),
+  );
   const [controls] = useState(() => createWebControls(player));
-  const volume = usePlayerStores().volume;
   useEffect(() => attachPlayer(player, volume), [player, volume]);
   return useMemo(() => ({ ...stateOf(playback), ...controls }), [playback, controls]);
 }

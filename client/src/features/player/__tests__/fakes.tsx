@@ -1,4 +1,4 @@
-import type { PropsWithChildren, ReactElement } from 'react';
+import { useState, type PropsWithChildren, type ReactElement } from 'react';
 
 import { HEALTH_BATCH } from '@shared/telemetry';
 import { ApiError } from '@shared/failure';
@@ -7,9 +7,12 @@ import { testPlayerQueue, testQueue } from '@testing/fakes/queue/testQueue';
 import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 
 import type { Lyrics, ResolvedAudio } from '@features/player/core/media';
-import { installPlayerStores } from '@features/player/core/playerRuntime';
 import { createPlayerStores, type PlayerStores } from '@features/player/core/playerStores';
 import type { SavedQueue } from '@features/player/core/savedQueue';
+import {
+  createNativeSession,
+  type NativeSession,
+} from '@features/player/adapters/native/nativeSession';
 import { createTrackPlayerPlayback } from '@features/player/adapters/native/trackPlayerPlayback';
 import type {
   AudioReplacements,
@@ -22,17 +25,10 @@ import { createPlaybackService } from '@features/player/adapters/native/playback
 import { altuneWidgetBridge } from '@features/player/adapters/native/altuneWidgetBridge';
 
 let current: PlayerStores | null = null;
-let restoreStores: (() => void) | null = null;
 
 beforeEach(() => {
   current?.health.reset();
   current = createPlayerStores();
-  restoreStores = installPlayerStores(current);
-});
-
-afterEach(() => {
-  restoreStores?.();
-  restoreStores = null;
 });
 
 export function testStores(): PlayerStores {
@@ -57,15 +53,33 @@ const silentNavigation: PlayerNavigation = {
   close: () => undefined,
 };
 
+const TEST_ARTWORK_PLACEHOLDER = 'file:///artwork-placeholder.png';
+
+export function createTestSession(
+  port: PlaybackPort = createMemoryPlaybackPort(),
+  stores: PlayerStores = testStores(),
+): NativeSession {
+  return createNativeSession({
+    port,
+    stores,
+    artworkPlaceholderUri: () => TEST_ARTWORK_PLACEHOLDER,
+  });
+}
+
 export function playerContext(
-  native: NativePlayback = createTrackPlayerPlayback(testQueue),
+  native?: NativePlayback,
   navigation: PlayerNavigation = silentNavigation,
+  port: PlaybackPort = createMemoryPlaybackPort(),
 ): (props: PropsWithChildren) => ReactElement {
   return function PlayerContextWrapper({ children }: PropsWithChildren): ReactElement {
+    const [playback] = useState(
+      () => native ?? createTrackPlayerPlayback(createTestSession(port), testQueue),
+    );
     return (
       <TestQueueProvider>
         <PlayerProvider
-          native={native}
+          port={port}
+          native={playback}
           navigation={navigation}
           stores={testStores()}
           queue={testPlayerQueue}
@@ -98,11 +112,14 @@ export function createAudioReplacements(): RecordingAudioReplacements {
 
 export const audioReplacements = createAudioReplacements();
 
-export const playbackService = createPlaybackService({
-  widget: altuneWidgetBridge,
-  audioReplaced: audioReplacements,
-  queue: testQueue,
-});
+export function createTestPlaybackService(session: NativeSession): () => Promise<void> {
+  return createPlaybackService({
+    session,
+    widget: altuneWidgetBridge,
+    audioReplaced: audioReplacements,
+    queue: testQueue,
+  });
+}
 
 const MAX_ALL_TRACKS = 10_000;
 const NOT_FOUND_STATUS = 404;

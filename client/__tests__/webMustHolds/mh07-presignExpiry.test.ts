@@ -6,6 +6,8 @@ import { asTrackId } from '@shared/catalog';
 import {
   usePlayback,
   PlayerProvider,
+  createNativeSession,
+  createPlaybackHttp,
   createPlayerStores,
   createTrackPlayerPlayback,
 } from '@features/player';
@@ -13,21 +15,16 @@ import { testPlayerQueue, testQueue } from '@testing/fakes/queue/testQueue';
 
 import { libraryTrack } from '@features/player/__tests__/fixtures';
 import { WebPlaybackProvider } from '@features/player/view/WebPlaybackProvider';
-import { playbackHttp } from '@features/player/adapters/http/playbackHttp';
-import { installPlaybackPort, installPlayerStores } from '@features/player/core/playerRuntime';
 
 const stores = createPlayerStores();
+const port = createPlaybackHttp({ pinnedUri: () => undefined });
+const session = createNativeSession({ port, stores, artworkPlaceholderUri: () => '' });
 const navigation = {
   openPlayer: () => undefined,
   openLyrics: () => undefined,
   openQueue: () => undefined,
   close: () => undefined,
 };
-
-beforeAll(() => {
-  installPlaybackPort(playbackHttp);
-  installPlayerStores(stores);
-});
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -111,7 +108,13 @@ function renderWebPlayback(now: () => number) {
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(
       PlayerProvider,
-      { native: createTrackPlayerPlayback(testQueue), navigation, stores, queue: testPlayerQueue },
+      {
+        port,
+        native: createTrackPlayerPlayback(session, testQueue),
+        navigation,
+        stores,
+        queue: testPlayerQueue,
+      },
       createElement(
         WebPlaybackProvider,
         { createAudio: () => audio as unknown as HTMLAudioElement, now },
