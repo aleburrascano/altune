@@ -124,6 +124,7 @@ func acquireKilledSession(ctx context.Context, t *testing.T, pool, killer *pgxpo
 	if err != nil {
 		t.Fatalf("acquire: %v", err)
 	}
+	t.Cleanup(conn.Release)
 	killSessionOf(ctx, t, conn, killer)
 	return conn
 }

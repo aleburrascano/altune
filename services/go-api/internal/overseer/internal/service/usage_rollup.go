@@ -58,7 +58,10 @@ func (c *countMap) evictMin() {
 		return
 	}
 	delete(c.counts, minKey)
-	c.evicted = min(c.evicted+1, math.MaxInt)
+	if c.evicted == math.MaxInt {
+		return
+	}
+	c.evicted++
 }
 
 func (c *countMap) evictions() int { return c.evicted }
