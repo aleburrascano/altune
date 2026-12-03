@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/music"
 	"encoding/json"
@@ -97,7 +98,7 @@ type NewTrackInput struct {
 	AlbumArtist     *string
 }
 
-func NewTrack(in NewTrackInput, wallClock func() time.Time, source ids.Source) (*Track, error) {
+func NewTrack(in NewTrackInput, wallClock clock.Func, source ids.Source) (*Track, error) {
 	if wallClock == nil {
 		return nil, ErrTrackTimestampClockRequired
 	}
@@ -388,7 +389,7 @@ func validateRecordingLabel(mbid MBID, title, album string) (recordingLabel, err
 	return recordingLabel{mbid: normalizedMBID, title: title, album: resolved}, nil
 }
 
-func (t *Track) RelabelAsRecording(mbid MBID, title, album string, year int, isrc string, duration music.TrackLength, wallClock func() time.Time) error {
+func (t *Track) RelabelAsRecording(mbid MBID, title, album string, year int, isrc string, duration music.TrackLength, wallClock clock.Func) error {
 	if wallClock == nil {
 		return ErrTrackTimestampClockRequired
 	}
@@ -464,7 +465,7 @@ func (t *Track) FailAcquisition(reason string) error {
 	return t.MarkFailed(reason)
 }
 
-func (t *Track) RevertToPending(wallClock func() time.Time) error {
+func (t *Track) RevertToPending(wallClock clock.Func) error {
 	if wallClock == nil {
 		return ErrTrackTimestampClockRequired
 	}

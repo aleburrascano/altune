@@ -88,8 +88,8 @@ func TestNewClient_WithoutABodyCapReadsTheWholeBody(t *testing.T) {
 
 func TestNewCappedClient_RefusesANonPositiveBodyCap(t *testing.T) {
 	for _, limit := range []int64{0, -1} {
-		if _, err := egress.NewCappedClient(time.Second, nil, limit); err == nil {
-			t.Fatalf("body cap %d was accepted", limit)
+		if client, err := egress.NewCappedClient(time.Second, nil, limit); !errors.Is(err, egress.ErrBodyCapNotPositive) || client != nil {
+			t.Fatalf("body cap %d = (%v, %v), want ErrBodyCapNotPositive and no client", limit, client, err)
 		}
 	}
 }

@@ -91,7 +91,7 @@ func TestServicesDependOnNarrowTrackPorts(t *testing.T) {
 		stubUpdater
 	}{}, memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real)
 	_ = service.MustNewAudioURLService(stubBatchGetter{}, storage.NoAudioLinks{}, clock.Now, &librarytest.Metrics{})
-	_ = service.MustNewBackfillFeaturedService(stubLister{}, nil, nil, clock.Now)
+	_ = service.MustNewBackfillFeaturedService(stubLister{}, nil, nil, clock.Now, service.BackfillSettings{})
 	_ = service.NewStreamTrackService(struct {
 		stubGetter
 		stubUpdater

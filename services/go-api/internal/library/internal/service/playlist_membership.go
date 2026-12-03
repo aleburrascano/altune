@@ -3,6 +3,7 @@ package service
 import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/events"
 	sharedids "altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
@@ -10,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"time"
 )
 
 const MaxPlaylistBatchSize = 500
@@ -19,10 +19,10 @@ type PlaylistMembershipService struct {
 	playlistRepo ports.PlaylistMembershipRepository
 	trackRepo    ports.TrackLookup
 	events       events.Publisher
-	now          func() time.Time
+	now          clock.Func
 }
 
-func NewPlaylistMembershipService(playlistRepo ports.PlaylistMembershipRepository, trackRepo ports.TrackLookup, publisher events.Publisher, now func() time.Time) (*PlaylistMembershipService, error) {
+func NewPlaylistMembershipService(playlistRepo ports.PlaylistMembershipRepository, trackRepo ports.TrackLookup, publisher events.Publisher, now clock.Func) (*PlaylistMembershipService, error) {
 	switch {
 	case playlistRepo == nil:
 		return nil, fmt.Errorf("NewPlaylistMembershipService: the playlist repository: %w", domain.ErrPlaylistCollaboratorRequired)
@@ -36,7 +36,7 @@ func NewPlaylistMembershipService(playlistRepo ports.PlaylistMembershipRepositor
 	return &PlaylistMembershipService{playlistRepo: playlistRepo, trackRepo: trackRepo, events: publisher, now: now}, nil
 }
 
-func MustNewPlaylistMembershipService(playlistRepo ports.PlaylistMembershipRepository, trackRepo ports.TrackLookup, publisher events.Publisher, now func() time.Time) *PlaylistMembershipService {
+func MustNewPlaylistMembershipService(playlistRepo ports.PlaylistMembershipRepository, trackRepo ports.TrackLookup, publisher events.Publisher, now clock.Func) *PlaylistMembershipService {
 	s, err := NewPlaylistMembershipService(playlistRepo, trackRepo, publisher, now)
 	if err != nil {
 		panic(err)

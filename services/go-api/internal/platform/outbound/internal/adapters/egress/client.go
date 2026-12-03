@@ -18,7 +18,7 @@ func NewClient(timeout time.Duration, transport http.RoundTripper) (*http.Client
 
 func NewCappedClient(timeout time.Duration, transport http.RoundTripper, bodyCap int64) (*http.Client, error) {
 	if bodyCap <= 0 {
-		return nil, errBodyCapNotPositive
+		return nil, ErrBodyCapNotPositive
 	}
 	if timeout <= 0 {
 		return nil, ErrClientTimeoutRequired

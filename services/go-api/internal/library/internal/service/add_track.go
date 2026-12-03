@@ -3,6 +3,7 @@ package service
 import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
@@ -44,11 +45,11 @@ type AddTrackService struct {
 	trackRepo ports.TrackAddUpdater
 	events    ports.TrackEvents
 	scheduler ports.AcquisitionScheduler
-	now       func() time.Time
+	now       clock.Func
 	source    ids.Source
 }
 
-func NewAddTrackService(trackRepo ports.TrackAddUpdater, publisher ports.TrackEvents, scheduler ports.AcquisitionScheduler, now func() time.Time, source ids.Source) (*AddTrackService, error) {
+func NewAddTrackService(trackRepo ports.TrackAddUpdater, publisher ports.TrackEvents, scheduler ports.AcquisitionScheduler, now clock.Func, source ids.Source) (*AddTrackService, error) {
 	switch {
 	case trackRepo == nil:
 		return nil, fmt.Errorf("NewAddTrackService: the track repository: %w", domain.ErrTrackCollaboratorRequired)
@@ -64,7 +65,7 @@ func NewAddTrackService(trackRepo ports.TrackAddUpdater, publisher ports.TrackEv
 	return &AddTrackService{trackRepo: trackRepo, events: publisher, scheduler: scheduler, now: now, source: source}, nil
 }
 
-func MustNewAddTrackService(trackRepo ports.TrackAddUpdater, publisher ports.TrackEvents, scheduler ports.AcquisitionScheduler, now func() time.Time, source ids.Source) *AddTrackService {
+func MustNewAddTrackService(trackRepo ports.TrackAddUpdater, publisher ports.TrackEvents, scheduler ports.AcquisitionScheduler, now clock.Func, source ids.Source) *AddTrackService {
 	s, err := NewAddTrackService(trackRepo, publisher, scheduler, now, source)
 	if err != nil {
 		panic(err)

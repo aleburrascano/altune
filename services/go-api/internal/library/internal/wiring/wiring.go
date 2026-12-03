@@ -67,7 +67,7 @@ func New(d Deps) (*Module, error) {
 	listTracks := service.NewListTracksService(catalogTracks)
 	trackStatus := service.NewGetTrackStatusService(catalogTracks)
 	deleteTrack := service.NewDeleteTrackService(catalogTracks, d.AudioStore, d.Events, d.AudioMetrics, orphanedAudio)
-	backfillFeatured := service.MustNewBackfillFeaturedService(catalogTracks, catalogTracks, d.Featured, clock.Now)
+	backfillFeatured := service.MustNewBackfillFeaturedService(catalogTracks, catalogTracks, d.Featured, clock.Now, service.BackfillSettings{})
 	listFeaturing := service.NewListFeaturingService(catalogTracks)
 	streamTrack := service.NewStreamTrackService(catalogTracks, d.AudioStore, d.Scheduler, d.AudioMetrics, d.StreamRecovery, clock.Now)
 	audioLink := service.MustNewAudioURLService(catalogTracks, d.AudioLinks, clock.Now, d.AudioMetrics)
