@@ -542,6 +542,21 @@ describe('correlation id', () => {
       expect(second).not.toBe(first);
     });
 
+    it('draws the id from the Random the client was built with, for a request and for a bare id', async () => {
+      const ZERO_ID = '0000000000000000';
+      const fromZero = createApiClient({
+        baseUrl: TEST_API_BASE,
+        fetch: fakeFetch,
+        random: () => 0,
+      });
+      __http.reply('GET /v1/playlists', { status: 200, json: { items: [] } });
+
+      await fromZero.apiFetch('/v1/playlists');
+
+      expect(sentCorrelationId()).toBe(ZERO_ID);
+      expect(fromZero.newCorrelationId()).toBe(ZERO_ID);
+    });
+
     it('pairs a failed request with the id it sent, in the failure log line', async () => {
       __http.reply('GET /v1/playlists', { status: 503, json: { code: 'unavailable' } });
 
