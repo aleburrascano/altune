@@ -16,10 +16,15 @@ if git merge-base --is-ancestor "$target" HEAD; then
   echo "land/sync: in sync with $target $(git rev-parse --short "$target")"
   exit 0
 fi
-if git rebase -q "$target" >/dev/null 2>&1; then
+if out=$(git rebase -q "$target" 2>&1); then
   echo "land/sync: rebased onto $target; in sync with $target $(git rev-parse --short "$target")"
   exit 0
 fi
 conflicts=$(git diff --name-only --diff-filter=U | tr '\n' ' ')
-echo "land/sync: the rebase onto $target stopped on conflicts in: ${conflicts:-(see git status)}. Resolve each, git add it, git rebase --continue, then run this script again." >&2
+if [ -z "$conflicts" ]; then
+  git rebase --abort >/dev/null 2>&1 || true
+  echo "land/sync: the rebase onto $target failed without a conflict and was aborted; git said: $out" >&2
+  exit 1
+fi
+echo "land/sync: the rebase onto $target stopped on conflicts in: $conflicts. Resolve each, git add it, git rebase --continue, then run this script again." >&2
 exit 1

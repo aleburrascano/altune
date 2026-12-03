@@ -3,6 +3,7 @@ set -uo pipefail
 
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 FAILURES=0
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
@@ -44,6 +45,9 @@ g dev checkout -q -- feat.txt
 
 commit up other.txt moved
 g up push -q origin HEAD:main
+OUT=$(cd "$WORK/dev" && GIT_COMMITTER_NAME='' bash "$HERE/sync.sh" 2>&1); CODE=$?
+expect 1 "failed without a conflict and was aborted" "a rebase that fails for another reason should say so"
+[ ! -d "$(g dev rev-parse --git-path rebase-merge)" ] || fail "a failed rebase should be aborted, not left in progress"
 OUT=$(sync dev); CODE=$?
 expect 0 "rebased onto gitea/main" "a branch behind main should rebase"
 g dev merge-base --is-ancestor gitea/main HEAD || fail "after sync the branch should contain gitea/main"
