@@ -11,6 +11,7 @@ import {
   signInTestUser,
 } from '@testing/queryHarness';
 import { freezeDate } from '@testing/freezeDate';
+import { discoveryResultFactory, discoverySearchResponseFactory } from '@testing/factories';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
 
@@ -55,11 +56,11 @@ describe('useAlbumDiscovery', () => {
       it('caps the discovery-driven track request with an explicit limit', async () => {
         __http.reply('GET /v1/discovery/search', {
           status: 200,
-          json: {
+          json: discoverySearchResponseFactory.build({
             query: 'rumours fleetwood mac',
             query_norm: 'rumours fleetwood mac',
             results: [
-              {
+              discoveryResultFactory.build({
                 kind: 'album',
                 title: 'Rumours',
                 subtitle: 'Fleetwood Mac',
@@ -69,16 +70,9 @@ describe('useAlbumDiscovery', () => {
                   { provider: 'spotify', external_id: 'album-1', url: 'https://s.example/1' },
                 ],
                 extras: {},
-              },
+              }),
             ],
-            sections: [],
-            providers: [],
-            partial: false,
-            cache: { hit: false, fetched_at: null },
-            total: 1,
-            offset: 0,
-            has_more: false,
-          },
+          }),
         });
         __http.reply(ALBUM_TRACKS_PATH, { status: 200, json: emptyContent });
         const queryClient = createTestQueryClient();
@@ -150,11 +144,11 @@ describe('useAlbumDiscovery', () => {
       const clock = freezeDate(CLOCK_START);
       __http.reply('GET /v1/discovery/search', {
         status: 200,
-        json: {
+        json: discoverySearchResponseFactory.build({
           query: 'tusk fleetwood mac',
           query_norm: 'tusk fleetwood mac',
           results: [
-            {
+            discoveryResultFactory.build({
               kind: 'album',
               title: 'Tusk',
               subtitle: 'Fleetwood Mac',
@@ -164,16 +158,9 @@ describe('useAlbumDiscovery', () => {
                 { provider: 'spotify', external_id: 'album-cache', url: 'https://s.example/c' },
               ],
               extras: {},
-            },
+            }),
           ],
-          sections: [],
-          providers: [],
-          partial: false,
-          cache: { hit: false, fetched_at: null },
-          total: 1,
-          offset: 0,
-          has_more: false,
-        },
+        }),
       });
       __http.reply(DISCOVERED_TRACKS_PATH, {
         status: 200,

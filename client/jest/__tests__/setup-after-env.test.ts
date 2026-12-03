@@ -1,10 +1,13 @@
+import { getConfig } from '@testing-library/react-native/build/config';
+import { supabase } from '@shared/auth';
+import { warn } from '@shared/log';
+import { subscribeAppState, type AppLifecycleState } from '@shared/lifecycle';
+import { enqueueCritical } from '@shared/telemetry';
+import { __http } from '@testing/doubles/fetch.js';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
-const { getConfig } = require('@testing-library/react-native/build/config');
-
-const { __http } = require('../doubles/fetch.js');
-const { supabase } = require('../../src/shared/auth');
-const { signInTestUser } = require('../signInTestUser');
-const { recordLogs } = require('../fakes/log/inMemoryLogger');
+import { driveAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
+import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
+import { signInTestUser } from '@testing/signInTestUser';
 
 beforeEach(async () => {
   recordLogs();
@@ -13,7 +16,8 @@ beforeEach(async () => {
 
 describe('setup-after-env', () => {
   it('installs the app auth client, so code that reads the session has one', () => {
-    expect(supabase.auth.storageKey).toBe('sb-fixture-auth-token');
+    const storageKey: unknown = Reflect.get(supabase.auth, 'storageKey');
+    expect(storageKey).toBe('sb-fixture-auth-token');
   });
 
   it('raises the RNTL asyncUtilTimeout so waitFor tolerates a loaded machine', () => {
@@ -21,8 +25,6 @@ describe('setup-after-env', () => {
   });
 
   describe('outbox reset between tests', () => {
-    const { enqueueCritical } = require('../../src/shared/telemetry');
-
     beforeAll(async () => {
       __http.fail(EVENT_ROUTES);
       await enqueueCritical({ type: 'user_action' });
@@ -36,8 +38,6 @@ describe('setup-after-env', () => {
   });
 
   describe('logger reset between tests', () => {
-    const { warn } = require('../../src/shared/log');
-    const { recordLogs } = require('../fakes/log/inMemoryLogger');
     let earlier: { warnings: unknown[] };
 
     beforeAll(() => {
@@ -51,14 +51,12 @@ describe('setup-after-env', () => {
   });
 
   describe('app state reset between tests', () => {
-    const { subscribeAppState } = require('../../src/shared/lifecycle');
-    const { driveAppState } = require('../fakes/lifecycle/inMemoryAppStateSource');
-    const heard: string[] = [];
-    let earlier: { change(state: string): void };
+    const heard: AppLifecycleState[] = [];
+    let earlier: { change(state: AppLifecycleState): void };
 
     beforeAll(() => {
       earlier = driveAppState();
-      subscribeAppState((state: string) => heard.push(state));
+      subscribeAppState((state) => heard.push(state));
     });
 
     it('starts the next test on the native app state, not on a driver an earlier one installed', () => {

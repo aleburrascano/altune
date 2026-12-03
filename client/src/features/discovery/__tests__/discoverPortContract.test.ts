@@ -14,6 +14,7 @@ import { useDiscoverPort } from '@features/discovery/view/DiscoveryProvider';
 import { TestDiscovery } from '@features/discovery/__tests__/fakes';
 import { createMemoryDiscoverPort } from '@testing/fakes/discovery/inMemoryDiscoverPort';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
+import { discoverySearchResponseFactory } from '@testing/factories';
 import type { DiscoverPort } from '@features/discovery/ports/ports';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 
@@ -45,18 +46,11 @@ function seedOf(overrides: Partial<PortSeed> = {}): PortSeed {
 
 function serveDiscoverOverHttp(seed: PortSeed): DiscoverPort {
   __http.reply(`GET ${SEARCH_PATH}`, {
-    json: {
+    json: discoverySearchResponseFactory.build({
       query: 'q',
       query_norm: 'q',
       results: seed.results,
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      total: seed.results.length,
-      offset: 0,
-      has_more: false,
-    },
+    }),
   });
   __http.reply(`GET ${SUGGEST_PATH}`, {
     json: {

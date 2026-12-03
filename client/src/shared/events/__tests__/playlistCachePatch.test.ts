@@ -9,6 +9,11 @@ import type {
   TrackResponse,
 } from '@shared/catalog';
 import { playlistKeys } from '@shared/query';
+import {
+  playlistDetailResponseFactory,
+  playlistResponseFactory,
+  trackResponseFactory,
+} from '@testing/factories';
 
 import {
   patchPlaylistName,
@@ -25,7 +30,7 @@ function reorderPlaylistCache(
 }
 
 function makeTrack(overrides: Partial<TrackResponse> = {}): TrackResponse {
-  const base: TrackResponse = {
+  const base = trackResponseFactory.build({
     id: asTrackId('t1'),
     title: 'Track One',
     artist: 'Artist One',
@@ -41,20 +46,20 @@ function makeTrack(overrides: Partial<TrackResponse> = {}): TrackResponse {
     album_artist: null,
     isrc: null,
     audio_ref: null,
-  };
+  });
   return Object.assign({}, base, overrides);
 }
 
 function makePlaylistSummary(overrides: Partial<PlaylistResponse> = {}): PlaylistResponse {
-  return {
+  const defaults = playlistResponseFactory.build({
     id: asPlaylistId('p1'),
     name: 'My Playlist',
     track_count: 0,
     preview_artwork_urls: [],
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z',
-    ...overrides,
-  };
+  });
+  return { ...defaults, ...overrides };
 }
 
 function makePlaylistDetail(
@@ -62,17 +67,14 @@ function makePlaylistDetail(
   tracks: TrackResponse[],
   overrides: Partial<PlaylistDetailResponse> = {},
 ): PlaylistDetailResponse {
-  return {
+  const defaults = playlistDetailResponseFactory.build({
     id: asPlaylistId(id),
     name: 'My Playlist',
-    track_count: tracks.length,
-    preview_artwork_urls: [],
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z',
-    total_duration_seconds: 0,
     tracks,
-    ...overrides,
-  };
+  });
+  return { ...defaults, ...overrides };
 }
 
 function makeList(
@@ -496,7 +498,7 @@ describe('scale', () => {
   const TOLERATED_GROWTH = 3;
 
   function makeTrack(id: string): TrackResponse {
-    return {
+    return trackResponseFactory.build({
       id: asTrackId(id),
       title: `Track ${id}`,
       artist: 'Artist One',
@@ -512,7 +514,7 @@ describe('scale', () => {
       album_artist: null,
       isrc: null,
       audio_ref: null,
-    };
+    });
   }
 
   function makeTracks(count: number): TrackResponse[] {
@@ -520,26 +522,25 @@ describe('scale', () => {
   }
 
   function seedPlaylist(queryClient: QueryClient, tracks: TrackResponse[]): void {
-    queryClient.setQueryData<PlaylistDetailResponse>(playlistKeys.detail(asPlaylistId('p1')), {
-      id: asPlaylistId('p1'),
-      name: 'Everything',
-      track_count: tracks.length,
-      preview_artwork_urls: [],
-      created_at: '2024-01-01T00:00:00Z',
-      updated_at: '2024-01-01T00:00:00Z',
-      total_duration_seconds: 0,
-      tracks,
-    });
+    queryClient.setQueryData<PlaylistDetailResponse>(
+      playlistKeys.detail(asPlaylistId('p1')),
+      playlistDetailResponseFactory.build({
+        id: asPlaylistId('p1'),
+        name: 'Everything',
+        created_at: '2024-01-01T00:00:00Z',
+        updated_at: '2024-01-01T00:00:00Z',
+        tracks,
+      }),
+    );
     queryClient.setQueryData<ListPlaylistsResponse>(playlistKeys.list, {
       items: [
-        {
+        playlistResponseFactory.build({
           id: asPlaylistId('p1'),
           name: 'Everything',
           track_count: tracks.length,
-          preview_artwork_urls: [],
           created_at: '2024-01-01T00:00:00Z',
           updated_at: '2024-01-01T00:00:00Z',
-        },
+        }),
       ],
       total: 1,
     });

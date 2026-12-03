@@ -7,6 +7,7 @@ import { useDiscoverLogic } from '@features/discovery/view/useDiscoverLogic';
 import { TestDiscovery, memorySearchState } from '@features/discovery/__tests__/fakes';
 import { httpDiscoverPort } from '@features/discovery/adapters/http/discoveryHttp';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
+import { discoverySearchResponseFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/signInTestUser';
 import { discoverEnv, type TestEnv } from '@features/discovery/__tests__/discoverEnv';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
@@ -34,22 +35,17 @@ function wrapper({ children }: { children: React.ReactNode }) {
 }
 
 function searchResponse(partial: boolean): DiscoverySearchResponse {
-  return {
+  return discoverySearchResponseFactory.build({
     query: 'radiohead',
     query_norm: 'radiohead',
     search_id: 'search-1',
     results: [resultFixture()],
-    sections: [],
     providers: [
       { provider: 'spotify', status: 'ok', result_count: 1, latency_ms: 80 },
       { provider: 'deezer', status: partial ? 'timeout' : 'ok', result_count: 0, latency_ms: 3000 },
     ],
     partial,
-    cache: { hit: false, fetched_at: null },
-    total: 1,
-    offset: 0,
-    has_more: false,
-  };
+  });
 }
 
 interface RecordedRequest {

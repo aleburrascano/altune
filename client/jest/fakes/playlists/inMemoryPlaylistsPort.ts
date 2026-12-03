@@ -7,6 +7,7 @@ import type {
 } from '@shared/catalog';
 import { asPlaylistId } from '@shared/catalog';
 import { ApiError } from '@shared/failure';
+import { playlistResponseFactory, trackResponseFactory } from '@testing/factories';
 
 import type { PlaylistsPort } from '@features/playlists';
 
@@ -36,7 +37,7 @@ async function resolveOnLaterTick<T>(
 }
 
 function storedTrack(id: TrackId, addedAt: string): TrackResponse {
-  return {
+  return trackResponseFactory.build({
     id,
     title: id,
     artist: 'Artist',
@@ -51,7 +52,7 @@ function storedTrack(id: TrackId, addedAt: string): TrackResponse {
     isrc: null,
     acquisition_status: 'ready',
     failure_reason: null,
-  };
+  });
 }
 
 function detailOf({ summary, trackIds }: StoredPlaylist): PlaylistDetailResponse {
@@ -92,14 +93,14 @@ export function createMemoryPlaylistsPort(): PlaylistsPort {
     getPlaylist: async (id) => detailOf(find(id)),
     createPlaylist: async ({ name }) => {
       const now = new Date().toISOString();
-      const summary: PlaylistResponse = {
+      const summary = playlistResponseFactory.build({
         id: asPlaylistId(`p${nextId++}`),
         name,
         track_count: 0,
         preview_artwork_urls: [],
         created_at: now,
         updated_at: now,
-      };
+      });
       stored.set(summary.id, { summary, trackIds: [] });
       return summary;
     },

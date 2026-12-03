@@ -8,7 +8,11 @@ import {
   canPlay,
   type PlaybackTrack,
 } from '@shared/catalog';
-import { makeIdlePlayback, trackResponseFactory } from '@testing/factories';
+import {
+  makeIdlePlayback,
+  playlistDetailResponseFactory,
+  trackResponseFactory,
+} from '@testing/factories';
 import { useQueuePlayback, testQueue } from '@testing/fakes/queue/testQueue';
 import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 
@@ -27,16 +31,13 @@ function playlistOf(statuses: readonly TrackResponse['acquisition_status'][]) {
   const tracks = statuses.map((status, i) =>
     trackResponseFactory.build({ id: asTrackId(`t${i}`), acquisition_status: status }),
   );
-  const playlist: PlaylistDetailResponse = {
+  const playlist: PlaylistDetailResponse = playlistDetailResponseFactory.build({
     id: PLAYLIST_ID,
     name: 'Road Trip',
-    track_count: tracks.length,
-    preview_artwork_urls: [],
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z',
-    total_duration_seconds: 0,
     tracks,
-  };
+  });
   return playlist;
 }
 

@@ -8,22 +8,17 @@ import {
   type DiscoverView,
 } from '@features/discovery/core/discoverView';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
+import { discoverySearchResponseFactory } from '@testing/factories';
 import type { DiscoveryResult, DiscoverySearchResponse } from '@shared/catalog';
 import type { AsyncView } from '@shared/ui';
 
 function responseFixture(results: DiscoveryResult[], partial = false): DiscoverySearchResponse {
-  return {
+  return discoverySearchResponseFactory.build({
     query: 'q',
     query_norm: 'q',
     results,
-    sections: [],
-    providers: [],
     partial,
-    cache: { hit: false, fetched_at: null },
-    total: results.length,
-    offset: 0,
-    has_more: false,
-  };
+  });
 }
 
 function hookState(overrides: Partial<DiscoverHookState> = {}): DiscoverHookState {

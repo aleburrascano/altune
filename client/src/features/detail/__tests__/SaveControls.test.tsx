@@ -7,6 +7,7 @@ import { Text } from 'react-native';
 
 import { fireEvent, render, screen, waitFor, act, within } from '@testing-library/react-native';
 import { asTrackId, type CreateTrackRequest, type DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory, trackResponseFactory } from '@testing/factories';
 import type { OwnedTrack } from '@features/detail/core/ownedTrack';
 import { SaveAllPill, TrackSaveControl, TrackSavePill } from '@features/detail/view/SaveControls';
 import { createAppTelemetry, followSignedInUser, installTelemetry } from '@shared/telemetry';
@@ -147,7 +148,7 @@ describe('TrackSaveControl', () => {
   };
 
   function quickSaveTrack(): DiscoveryResult {
-    return {
+    return discoveryResultFactory.build({
       kind: 'track',
       title: TITLE,
       subtitle: ARTIST,
@@ -155,7 +156,7 @@ describe('TrackSaveControl', () => {
       confidence: 'high',
       sources: [],
       extras: {},
-    };
+    });
   }
 
   function QuickSaveRow(): React.ReactElement {
@@ -243,8 +244,8 @@ describe('TrackSaveControl', () => {
     const OTHER_ARTIST = 'Interlude';
 
     function trackResponse() {
-      return {
-        id: 'srv-encore',
+      return trackResponseFactory.build({
+        id: asTrackId('srv-encore'),
         title: SAVED_TITLE,
         artist: SAVED_ARTIST,
         album: null,
@@ -259,7 +260,7 @@ describe('TrackSaveControl', () => {
         album_artist: null,
         isrc: null,
         audio_ref: null,
-      };
+      });
     }
 
     it('does not show a different, unsaved track as saved when its title/artist space-collides', async () => {

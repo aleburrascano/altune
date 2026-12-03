@@ -61,16 +61,7 @@ describe('resultKey builds a stable key with source-aware fallbacks', () => {
 });
 
 function lineFixture(overrides: Partial<DiscoveryResult> = {}): DiscoveryResult {
-  return {
-    kind: 'track',
-    title: 'The Title',
-    subtitle: null,
-    image_url: null,
-    confidence: 'high',
-    sources: [{ provider: 'spotify', external_id: 'ext-1', url: 'https://x' }],
-    extras: {},
-    ...overrides,
-  };
+  return resultFixture(overrides);
 }
 
 describe('resultSecondaryLine', () => {

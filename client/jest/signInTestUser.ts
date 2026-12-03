@@ -1,6 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
-
-const ensureAppAuthClient: () => void = require('./appAuthClient.js').ensureAppAuthClient;
+import { ensureAppAuthClient } from '@testing/appAuthClient.js';
 
 const SESSION_SECONDS = 3600;
 const MS_PER_SECOND = 1000;

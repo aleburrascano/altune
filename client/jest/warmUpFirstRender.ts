@@ -1,7 +1,6 @@
 import { cleanupAsync } from '@testing-library/react-native';
-
-const ReactNative = require('react-native');
-const { __http } = require('./doubles/fetch.js');
+import * as ReactNative from 'react-native';
+import { __http } from '@testing/doubles/fetch.js';
 
 const WARM_UP_TIMEOUT_MS = 30000;
 

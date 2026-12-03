@@ -1,6 +1,7 @@
 import { expectType, type IsAssignable, type Not } from '@testing/typeAssertions';
 import { QueryClient, type InfiniteData } from '@tanstack/react-query';
 import { partialOf } from '@testing/typedDoubles';
+import { trackResponseFactory } from '@testing/factories';
 import { asPlaylistId, asTrackId } from '@shared/catalog';
 import type { PlaylistDetailResponse, ListTracksResponse, TrackResponse } from '@shared/catalog';
 import { libraryKeys, playlistKeys } from '@shared/query';
@@ -542,7 +543,7 @@ describe('track id branding', () => {
 });
 
 describe('the loadAll array cache', () => {
-  const track = partialOf<TrackResponse>({
+  const track = trackResponseFactory.build({
     id: asTrackId('t1'),
     title: 'Track One',
     artist: 'Artist One',

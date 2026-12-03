@@ -3,16 +3,17 @@ import { asPlaylistId } from '@shared/catalog';
 import type { PlaylistResponse } from '@shared/catalog';
 import { createMemoryNavigator } from '@testing/fakes/navigation/inMemoryNavigator';
 import { libraryNavigation } from '@features/library/view/libraryNavigation';
+import { playlistResponseFactory } from '@testing/factories';
 
 function playlist(id: string): PlaylistResponse {
-  return {
+  return playlistResponseFactory.build({
     id: asPlaylistId(id),
     name: 'A Playlist',
     track_count: 0,
     preview_artwork_urls: [],
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
-  };
+  });
 }
 
 describe('libraryNavigation — navigateToPlaylist', () => {

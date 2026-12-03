@@ -2,6 +2,24 @@ const expoConfig = require('eslint-config-expo/flat');
 const tsPlugin = require('@typescript-eslint/eslint-plugin');
 const tsParser = require('@typescript-eslint/parser');
 const house = require('eslint-config-house-ts');
+function noUnsafeRulesFor(files) {
+  return {
+    files,
+    plugins: { '@typescript-eslint': tsPlugin },
+    languageOptions: {
+      parser: tsParser,
+      parserOptions: { projectService: true, tsconfigRootDir: __dirname },
+    },
+    rules: {
+      '@typescript-eslint/no-unsafe-assignment': 'error',
+      '@typescript-eslint/no-unsafe-member-access': 'error',
+      '@typescript-eslint/no-unsafe-return': 'error',
+      '@typescript-eslint/no-unsafe-argument': 'error',
+      '@typescript-eslint/no-unsafe-call': 'error',
+    },
+  };
+}
+
 const typedLinting = [
   {
     files: ['src/**/*.{ts,tsx}'],
@@ -78,21 +96,7 @@ const typedLinting = [
       '@typescript-eslint/no-unnecessary-type-parameters': 'error',
     },
   },
-  {
-    files: ['src/**/*.{ts,tsx}'],
-    plugins: { '@typescript-eslint': tsPlugin },
-    languageOptions: {
-      parser: tsParser,
-      parserOptions: { projectService: true, tsconfigRootDir: __dirname },
-    },
-    rules: {
-      '@typescript-eslint/no-unsafe-assignment': 'error',
-      '@typescript-eslint/no-unsafe-member-access': 'error',
-      '@typescript-eslint/no-unsafe-return': 'error',
-      '@typescript-eslint/no-unsafe-argument': 'error',
-      '@typescript-eslint/no-unsafe-call': 'error',
-    },
-  },
+  noUnsafeRulesFor(['src/**/*.{ts,tsx}']),
 ];
 
 const WITHOUT_TYPE_INFO = process.env.ESLINT_WITHOUT_TYPES === '1';
@@ -358,6 +362,56 @@ const localPlugin = {
     'one-home-per-effect': require('./eslint/rules/one-home-per-effect'),
     'no-type-assertions': require('./eslint/rules/no-type-assertions'),
     'no-boolean-flag-parameter': require('./eslint/rules/no-boolean-flag-parameter'),
+    'no-handwritten-wire-literals': require('./eslint/rules/no-handwritten-wire-literals'),
+  },
+};
+
+const WIRE_AGGREGATES_BUILT_IN_JEST_FACTORIES = {
+  TrackResponse: {
+    keys: ['id', 'title', 'artist', 'added_at', 'acquisition_status'],
+    builder: 'trackResponseFactory',
+  },
+  ListTracksResponse: {
+    keys: ['items', 'total', 'limit', 'offset', 'has_more'],
+    builder: 'listTracksResponseFactory',
+  },
+  PlaylistResponse: {
+    keys: ['id', 'name', 'track_count', 'preview_artwork_urls', 'created_at', 'updated_at'],
+    builder: 'playlistResponseFactory',
+  },
+  PlaylistDetailResponse: {
+    keys: [
+      'id',
+      'name',
+      'track_count',
+      'preview_artwork_urls',
+      'created_at',
+      'updated_at',
+      'tracks',
+      'total_duration_seconds',
+    ],
+    builder: 'playlistDetailResponseFactory',
+  },
+  DiscoveryResult: {
+    keys: ['kind', 'title', 'confidence', 'sources', 'extras'],
+    builder: 'discoveryResultFactory',
+  },
+  DiscoverySearchResponse: {
+    keys: ['query', 'query_norm', 'results', 'sections', 'providers'],
+    builder: 'discoverySearchResponseFactory',
+  },
+};
+
+const testsBuildWireAggregatesThroughFactories = {
+  name: 'testsBuildWireAggregatesThroughFactories',
+  files: ['**/__tests__/**/*.{ts,tsx,js}', 'jest/**/*.{ts,tsx}'],
+  plugins: { local: localPlugin },
+  languageOptions: { parser: tsParser, parserOptions: { ecmaFeatures: { jsx: true } } },
+  rules: {
+    'local/no-handwritten-wire-literals': [
+      'error',
+      { types: WIRE_AGGREGATES_BUILT_IN_JEST_FACTORIES },
+    ],
   },
 };
 
@@ -732,8 +786,11 @@ const styleRulesConfig = [
   ...mechanicalStyleEnforcedOnChangedCodeOnly,
 ];
 
+const typedHelpersCheckedLikeSrc = withoutTypeInfo(noUnsafeRulesFor(['jest/**/*.{ts,tsx}']));
+
 module.exports = [
   ...styleRulesConfig.map(onlyWithinSrc),
+  typedHelpersCheckedLikeSrc,
   importsResolveFromThisFolder,
   noCommentsAnywhere,
   noTypeAssertionsAnywhere,
@@ -755,6 +812,7 @@ module.exports = [
   jsxOnlyInView,
   testsImportThroughDoors,
   testsPassFakesInNeverPatch,
+  testsBuildWireAggregatesThroughFactories,
   testsNeverWaitOnTheClock,
   setupTestsNeverWaitOnTheClock,
   invalidationOnlyInItsHomes,

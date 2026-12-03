@@ -18,6 +18,7 @@ import {
   parsePlaylistId,
 } from '@shared/catalog';
 import { instanceOrFail, partialOf } from '@testing/typedDoubles';
+import { playlistResponseFactory, trackResponseFactory } from '@testing/factories';
 import { apiBase } from '@shared/apiConfig';
 import { ApiError, ContractError, NetworkError } from '@shared/failure';
 import { expectAbortsInFlight } from '@shared/apiClient/__tests__/abortInFlight';
@@ -29,19 +30,19 @@ beforeEach(() => {
 });
 
 function playlist(overrides: Partial<PlaylistResponse> = {}): PlaylistResponse {
-  return {
+  const defaults = playlistResponseFactory.build({
     id: asPlaylistId('p1'),
     name: 'Focus',
     track_count: 0,
     preview_artwork_urls: [],
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z',
-    ...overrides,
-  };
+  });
+  return { ...defaults, ...overrides };
 }
 
 function track(overrides: Partial<TrackResponse> = {}): TrackResponse {
-  return partialOf<TrackResponse>({
+  const defaults = trackResponseFactory.build({
     id: asTrackId('t1'),
     title: 'Kid A',
     artist: 'Radiohead',
@@ -57,8 +58,8 @@ function track(overrides: Partial<TrackResponse> = {}): TrackResponse {
     album_artist: null,
     isrc: null,
     audio_ref: null,
-    ...overrides,
   });
+  return partialOf<TrackResponse>({ ...defaults, ...overrides });
 }
 
 function detail(overrides: Partial<PlaylistDetailResponse> = {}): PlaylistDetailResponse {

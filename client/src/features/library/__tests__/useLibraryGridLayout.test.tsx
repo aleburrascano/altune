@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import type { ReactTestInstance } from 'react-test-renderer';
 import { Platform } from 'react-native';
 import { asPlaylistId } from '@shared/catalog';
+import { playlistResponseFactory } from '@testing/factories';
 import type { AlbumGroup, ArtistGroup } from '@features/library/core/libraryGroups';
 import type { PlaylistResponse } from '@shared/catalog';
 import type { ListRefresh } from '@features/library/core/libraryView';
@@ -18,14 +19,16 @@ function idleRefresh(): ListRefresh {
   return { onRefresh: jest.fn(), refreshing: false };
 }
 
-const playlists: PlaylistResponse[] = Array.from({ length: 11 }, (_, i) => ({
-  id: asPlaylistId(`pl-${i + 1}`),
-  name: `Road Trip ${i + 1}`,
-  track_count: 12,
-  preview_artwork_urls: [],
-  created_at: '2026-01-01T00:00:00Z',
-  updated_at: '2026-01-01T00:00:00Z',
-}));
+const playlists: PlaylistResponse[] = Array.from({ length: 11 }, (_, i) =>
+  playlistResponseFactory.build({
+    id: asPlaylistId(`pl-${i + 1}`),
+    name: `Road Trip ${i + 1}`,
+    track_count: 12,
+    preview_artwork_urls: [],
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  }),
+);
 
 const albums: AlbumGroup[] = Array.from({ length: 12 }, (_, i) => ({
   key: `al-${i}`,

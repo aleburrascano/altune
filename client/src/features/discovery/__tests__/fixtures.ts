@@ -1,7 +1,8 @@
 import type { DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 
 export function resultFixture(overrides: Partial<DiscoveryResult> = {}): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'track',
     title: 'The Title',
     subtitle: null,
@@ -11,5 +12,5 @@ export function resultFixture(overrides: Partial<DiscoveryResult> = {}): Discove
     sources: [{ provider: 'spotify', external_id: 'ext-1', url: 'https://x' }],
     extras: {},
     ...overrides,
-  };
+  });
 }

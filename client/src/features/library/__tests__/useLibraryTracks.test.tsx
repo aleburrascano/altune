@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { asTrackId, type ListTracksResponse, type TrackResponse } from '@shared/catalog';
+import { listTracksResponseFactory } from '@testing/factories';
 import { ApiError } from '@shared/failure';
 import { libraryKeys } from '@shared/query';
 import {
@@ -74,7 +75,13 @@ afterEach(() => client.clear());
 
 describe('useLibraryTracks on a page that reports more tracks than it serves', () => {
   function page(offset: number, items: TrackResponse[], hasMore: boolean): ListTracksResponse {
-    return { items, total: 3, limit: TRACKS_PAGE_SIZE, offset, has_more: hasMore };
+    return listTracksResponseFactory.build({
+      items,
+      total: 3,
+      limit: TRACKS_PAGE_SIZE,
+      offset,
+      has_more: hasMore,
+    });
   }
 
   const FIRST_AND_EMPTY_PAGE = 2;

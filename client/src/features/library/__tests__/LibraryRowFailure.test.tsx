@@ -20,31 +20,25 @@ const HTTP_ACCEPTED = 202;
 type FailedTrack = TrackFields & FailedAcquisition;
 
 function failedTrack(overrides: Partial<FailedTrack> = {}): FailedTrack {
-  return partialOf<FailedTrack>(
-    trackResponseFactory.build(
-      Object.assign(
-        {
-          id: asTrackId('t-1'),
-          title: 'Idioteque',
-          artist: 'Radiohead',
-          album: null,
-          duration_seconds: 300,
-          added_at: '2026-01-01T00:00:00Z',
-          artwork_url: null,
-          year: null,
-          genre: null,
-          track_number: null,
-          album_artist: null,
-          isrc: null,
-          audio_ref: null,
-          acquisition_status: 'failed',
-          failure_reason: 'no_source',
-          failure_message: 'No source found',
-        },
-        overrides,
-      ),
-    ),
-  );
+  const defaults = trackResponseFactory.build({
+    id: asTrackId('t-1'),
+    title: 'Idioteque',
+    artist: 'Radiohead',
+    album: null,
+    duration_seconds: 300,
+    added_at: '2026-01-01T00:00:00Z',
+    artwork_url: null,
+    year: null,
+    genre: null,
+    track_number: null,
+    album_artist: null,
+    isrc: null,
+    audio_ref: null,
+    acquisition_status: 'failed',
+    failure_reason: 'no_source',
+    failure_message: 'No source found',
+  });
+  return partialOf<FailedTrack>({ ...defaults, ...overrides });
 }
 
 interface SentEvent {

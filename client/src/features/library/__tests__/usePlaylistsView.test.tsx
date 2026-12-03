@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { asPlaylistId, type PlaylistDetailResponse } from '@shared/catalog';
+import { playlistDetailResponseFactory } from '@testing/factories';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { GROUP_PAGE_SIZE } from '@features/library/core/listPaging';
 import { usePlaylistActions } from '@features/library/view/usePlaylistActions';
@@ -23,17 +24,12 @@ const PARTIAL_PAGE = 20;
 const PLAYLIST_COUNT = GROUP_PAGE_SIZE * FULL_PAGES + PARTIAL_PAGE;
 const FITS_IN_ONE_PAGE = 2;
 
-const playlists: PlaylistDetailResponse[] = Array.from(
-  { length: PLAYLIST_COUNT },
-  (_unused, i) => ({
+const playlists: PlaylistDetailResponse[] = Array.from({ length: PLAYLIST_COUNT }, (_unused, i) =>
+  playlistDetailResponseFactory.build({
     id: asPlaylistId(`pl-${i}`),
     name: `Playlist ${i}`,
-    track_count: 0,
-    preview_artwork_urls: [],
     created_at: new Date(Date.UTC(2026, 0, 1) - i * 1000).toISOString(),
     updated_at: new Date(Date.UTC(2026, 0, 1) - i * 1000).toISOString(),
-    total_duration_seconds: 0,
-    tracks: [],
   }),
 );
 

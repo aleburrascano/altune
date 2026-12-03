@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 import type { DetailPort } from '@features/detail/ports/ports';
 import { resolveEntityQuery } from '@features/detail/core/resolveEntityQuery';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
 import { createTestQueryClient, createWrapper } from '@testing/queryHarness';
 
 function artist(title: string): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'artist',
     title,
     subtitle: null,
@@ -15,7 +16,7 @@ function artist(title: string): DiscoveryResult {
     confidence: 'high',
     sources: [],
     extras: {},
-  };
+  });
 }
 
 function render(port: DetailPort, q: string) {

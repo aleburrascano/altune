@@ -3,6 +3,7 @@ import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 
 import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
 import { DetailProvider } from '@features/detail/view/DetailProvider';
@@ -31,7 +32,7 @@ const OTHER_OFF_STREAMING_ID = 9103;
 const OTHER_ON_STREAMING_ID = 9104;
 const ROW_TEST_ID = /^detail-unreleased-\d+$/;
 
-const ARTIST: DiscoveryResult = {
+const ARTIST: DiscoveryResult = discoveryResultFactory.build({
   kind: 'artist',
   title: 'Full List Artist',
   subtitle: null,
@@ -39,7 +40,7 @@ const ARTIST: DiscoveryResult = {
   confidence: 'high',
   sources: [{ provider: 'spotify', external_id: 'artist-1', url: 'https://s.example/1' }],
   extras: {},
-};
+});
 
 function genius(index: number, offStreaming: boolean) {
   return {

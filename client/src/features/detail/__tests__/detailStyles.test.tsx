@@ -3,6 +3,7 @@ import { flatStyle, propOf } from '@testing/nodeProps';
 import { render, screen } from '@testing-library/react-native';
 import type { ReactTestRendererJSON } from 'react-test-renderer';
 import type { DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 import { AlbumCardsSkeleton } from '@features/detail/view/DetailSkeleton';
 import { DetailScaffold } from '@features/detail/view/DetailScaffold';
 import { DiscographySections } from '@features/detail/view/DiscographySections';
@@ -17,7 +18,7 @@ import {
 const { __http } = require('@testing/doubles/fetch.js');
 
 function relatedTrack(title: string): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'track',
     title,
     subtitle: null,
@@ -25,14 +26,14 @@ function relatedTrack(title: string): DiscoveryResult {
     confidence: 'high',
     sources: [{ provider: 'test', external_id: title, url: `https://altune.test/${title}` }],
     extras: {},
-  };
+  });
 }
 
 function album(
   title: string,
   extras: Record<string, unknown> = { record_type: 'album' },
 ): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'album',
     title,
     subtitle: null,
@@ -40,7 +41,7 @@ function album(
     confidence: 'high',
     sources: [{ provider: 'test', external_id: title, url: `https://altune.test/${title}` }],
     extras,
-  };
+  });
 }
 
 function styleOf(testID: string): Record<string, unknown> {

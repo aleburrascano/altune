@@ -892,6 +892,38 @@ describe('mobile eslint config bans waiting on the real clock in a test', () => 
   });
 });
 
+describe('mobile eslint config lints jest/ like src and keeps wire literals out of tests', () => {
+  const configOf = (filePath) => new ESLint({ cwd: __dirname }).calculateConfigForFile(filePath);
+  const NO_UNSAFE = [
+    '@typescript-eslint/no-unsafe-assignment',
+    '@typescript-eslint/no-unsafe-member-access',
+    '@typescript-eslint/no-unsafe-return',
+    '@typescript-eslint/no-unsafe-argument',
+    '@typescript-eslint/no-unsafe-call',
+  ];
+
+  for (const file of ['jest/signInTestUser.ts', 'src/shared/apiClient/core/wireDecoders.ts']) {
+    it(`fails the no-unsafe rules in ${file}`, async () => {
+      const { rules } = await configOf(file);
+      for (const name of NO_UNSAFE) {
+        assert.strictEqual(rules[name][0], 2, `${name} is not an error in ${file}`);
+      }
+    });
+  }
+
+  for (const file of ['jest/factories.ts', 'src/features/library/__tests__/x.test.tsx']) {
+    it(`fails a hand-written wire literal in ${file}`, async () => {
+      const { rules } = await configOf(file);
+      assert.strictEqual(rules['local/no-handwritten-wire-literals'][0], 2);
+    });
+  }
+
+  it('leaves production code free to build wire objects', async () => {
+    const { rules } = await configOf('src/shared/apiClient/core/wireDecoders.ts');
+    assert.strictEqual(rules['local/no-handwritten-wire-literals'], undefined);
+  });
+});
+
 describe('mobile eslint config asks the acquisition predicate, not the raw status', () => {
   const PATH = 'src/features/library/view/useTrackMenu.ts';
   const rawStatusErrors = async (code, filePath = PATH) => {

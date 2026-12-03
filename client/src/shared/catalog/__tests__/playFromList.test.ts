@@ -1,8 +1,9 @@
 import { type TrackResponse, asTrackId, buildPlayableQueue } from '@shared/catalog';
 import { partialOf } from '@testing/typedDoubles';
+import { trackResponseFactory } from '@testing/factories';
 
 function trackResponse(overrides: Partial<TrackResponse> = {}): TrackResponse {
-  return partialOf<TrackResponse>({
+  const defaults = trackResponseFactory.build({
     id: asTrackId('track-1'),
     title: 'Title',
     artist: 'Artist',
@@ -18,8 +19,8 @@ function trackResponse(overrides: Partial<TrackResponse> = {}): TrackResponse {
     album_artist: null,
     isrc: null,
     audio_ref: null,
-    ...overrides,
   });
+  return partialOf<TrackResponse>({ ...defaults, ...overrides });
 }
 
 describe('buildPlayableQueue', () => {

@@ -57,9 +57,8 @@
     "src/**/*",
     "modules/**/*",
     "scripts/genWireTypes.ts",
-    "jest/*.ts",
-    "jest/__tests__/**/*.ts",
-    "jest/fakes/**/*.ts",
+    "jest/**/*.ts",
+    "jest/**/*.tsx",
     ".expo/types/**/*.ts",
     "expo-env.d.ts"
   ],

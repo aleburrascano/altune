@@ -3,6 +3,7 @@ import { recordedRequests } from '@testing/typedDoubles';
 
 import { renderHook, waitFor } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
 import { useDetailEnrichments } from '@features/detail/view/useDetailEnrichments';
 import type { DetailPort } from '@features/detail/ports/ports';
@@ -21,7 +22,15 @@ function resultOf(
   title: string,
   subtitle: string | null,
 ): DiscoveryResult {
-  return { kind, title, subtitle, image_url: null, confidence: 'high', sources: [], extras: {} };
+  return discoveryResultFactory.build({
+    kind,
+    title,
+    subtitle,
+    image_url: null,
+    confidence: 'high',
+    sources: [],
+    extras: {},
+  });
 }
 
 type AbortableRequest = { path: string; signal: AbortSignal };

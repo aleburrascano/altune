@@ -1,4 +1,9 @@
-import { trackIdentityKey, asTrackId } from '@shared/catalog';
+import { trackIdentityKey, asTrackId, asPlaylistId } from '@shared/catalog';
+import {
+  discoveryResultFactory,
+  playlistResponseFactory,
+  trackResponseFactory,
+} from '@testing/factories';
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { stateOf } from '@testing/nodeProps';
 import { parseJson, pushedHref, requestWhere } from '@testing/typedDoubles';
@@ -38,7 +43,7 @@ const TITLE = 'Midnight City';
 const ARTIST = 'M83';
 
 function trackResult(): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'track',
     title: TITLE,
     subtitle: ARTIST,
@@ -46,7 +51,7 @@ function trackResult(): DiscoveryResult {
     confidence: 'high',
     sources: [],
     extras: {},
-  };
+  });
 }
 
 const lateralNav: LateralNavHandle = {
@@ -232,8 +237,8 @@ function renderDetailOf(result: DiscoveryResult, title: string = result.title): 
 }
 
 function savedTrackResponse(acquisitionStatus: 'pending' | 'ready') {
-  return {
-    id: 'srv-midnight-city',
+  return trackResponseFactory.build({
+    id: asTrackId('srv-midnight-city'),
     title: TITLE,
     artist: ARTIST,
     album: null,
@@ -248,7 +253,7 @@ function savedTrackResponse(acquisitionStatus: 'pending' | 'ready') {
     album_artist: null,
     isrc: null,
     audio_ref: null,
-  };
+  });
 }
 
 describe('TrackDetailBody save tap guard', () => {
@@ -364,7 +369,7 @@ describe('TrackDetailBody pins its router calls', () => {
       status: 200,
       json: {
         items: [
-          {
+          discoveryResultFactory.build({
             kind: 'track',
             title: 'Related One',
             subtitle: 'Someone Else',
@@ -372,7 +377,7 @@ describe('TrackDetailBody pins its router calls', () => {
             confidence: 'high',
             sources: [],
             extras: {},
-          },
+          }),
         ],
         provider_name: 'soundcloud',
         status: 'ok',
@@ -413,14 +418,14 @@ describe('TrackDetailBody add to playlist during a pending save', () => {
       status: 200,
       json: {
         items: [
-          {
-            id: 'pl-1',
+          playlistResponseFactory.build({
+            id: asPlaylistId('pl-1'),
             name: 'Night Drive',
             track_count: 0,
             preview_artwork_urls: [],
             created_at: '2024-01-01T00:00:00Z',
             updated_at: '2024-01-01T00:00:00Z',
-          },
+          }),
         ],
         total: 1,
       },

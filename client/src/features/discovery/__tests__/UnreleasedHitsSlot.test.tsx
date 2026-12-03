@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import type { DiscoverySearchResponse } from '@shared/catalog';
 import { DiscoverScreen } from '@features/discovery/view/DiscoverScreen';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
+import { discoverySearchResponseFactory } from '@testing/factories';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 import { fixedMotion } from '@testing/fixedMotionPreference';
 import {
@@ -33,7 +34,7 @@ function mainResponse(tracks: number): DiscoverySearchResponse {
   const items = Array.from({ length: tracks }, (_, i) =>
     resultFixture({ title: `Main ${i}`, subtitle: 'Main Artist' }),
   );
-  return {
+  return discoverySearchResponseFactory.build({
     query: 'leak title',
     query_norm: 'leak title',
     results: items,
@@ -41,12 +42,8 @@ function mainResponse(tracks: number): DiscoverySearchResponse {
       (section) => section.items.length > 0,
     ),
     providers: [{ provider: 'spotify', status: 'ok', result_count: tracks, latency_ms: 10 }],
-    partial: false,
-    cache: { hit: false, fetched_at: null },
     total: tracks,
-    offset: 0,
-    has_more: false,
-  };
+  });
 }
 
 function leakHit(index: number, overrides: Record<string, unknown> = {}) {

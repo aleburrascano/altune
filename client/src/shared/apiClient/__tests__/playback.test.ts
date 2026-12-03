@@ -1,6 +1,8 @@
 import { getQueueState, saveQueueState, ApiError, NetworkError } from '@shared/apiClient';
 import type { QueueStateResponse, SaveQueueStateRequest } from '@shared/apiClient';
-import { partialOf } from '@testing/typedDoubles';
+import { partialOf, pick } from '@testing/typedDoubles';
+import { asTrackId } from '@shared/catalog';
+import { trackResponseFactory } from '@testing/factories';
 import {
   installSessionLookup,
   type SessionLookup,
@@ -31,14 +33,17 @@ function fullQueueStateWire() {
     repeat_mode: 'off',
     source: { kind: 'library' },
     natural_order: ['t1', 't2'],
-    current_track: {
-      id: 't1',
-      title: 'Track One',
-      artist: 'Artist One',
-      artwork_url: null,
-      duration_seconds: 180,
-      acquisition_status: 'ready',
-    },
+    current_track: pick(
+      trackResponseFactory.build({
+        id: asTrackId('t1'),
+        title: 'Track One',
+        artist: 'Artist One',
+        artwork_url: null,
+        duration_seconds: 180,
+        acquisition_status: 'ready',
+      }),
+      ['id', 'title', 'artist', 'artwork_url', 'duration_seconds', 'acquisition_status'],
+    ),
   };
 }
 

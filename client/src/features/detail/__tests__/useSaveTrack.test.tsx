@@ -4,7 +4,7 @@ import { parseJson } from '@testing/typedDoubles';
 import { ApiError } from '@shared/failure';
 import { asTrackId, isFailed, isPending } from '@shared/catalog';
 import type { CreateTrackRequest, TrackResponse, DiscoveryResult } from '@shared/catalog';
-import { trackResponseFactory } from '@testing/factories';
+import { discoveryResultFactory, trackResponseFactory } from '@testing/factories';
 import { discoveryKeys, libraryKeys } from '@shared/query';
 import { runSignOutCleanups } from '@shared/session';
 import { useSaveTrack, useTrackSave } from '@features/detail/view/useSaveTrack';
@@ -72,7 +72,7 @@ describe('useSaveTrack', () => {
 
   describe('seeding download meta', () => {
     function saved(): TrackResponse {
-      return {
+      return trackResponseFactory.build({
         id: asTrackId('server-1'),
         title: 'Idioteque',
         artist: 'Radiohead',
@@ -88,7 +88,7 @@ describe('useSaveTrack', () => {
         album_artist: null,
         isrc: null,
         audio_ref: null,
-      };
+      });
     }
 
     function setup() {
@@ -142,7 +142,7 @@ describe('useSaveTrack', () => {
 
   describe('invalidating derived caches', () => {
     function saved(): TrackResponse {
-      return {
+      return trackResponseFactory.build({
         id: asTrackId('server-1'),
         title: 'Idioteque',
         artist: 'Radiohead',
@@ -158,7 +158,7 @@ describe('useSaveTrack', () => {
         album_artist: null,
         isrc: null,
         audio_ref: null,
-      };
+      });
     }
 
     const derivedKeys = [
@@ -438,7 +438,7 @@ describe('useSaveTrack', () => {
     const serverId = asTrackId('server-race');
 
     function pendingResponse(): TrackResponse {
-      return {
+      return trackResponseFactory.build({
         id: serverId,
         title: 'Idioteque',
         artist: 'Radiohead',
@@ -454,7 +454,7 @@ describe('useSaveTrack', () => {
         album_artist: null,
         isrc: null,
         audio_ref: null,
-      };
+      });
     }
 
     beforeEach(() => {
@@ -503,7 +503,7 @@ describe('useTrackSave', () => {
   });
 
   function track(subtitle: string | null = 'Radiohead'): DiscoveryResult {
-    return {
+    return discoveryResultFactory.build({
       kind: 'track',
       title: 'Idioteque',
       subtitle,
@@ -511,7 +511,7 @@ describe('useTrackSave', () => {
       confidence: 'high',
       sources: [],
       extras: {},
-    };
+    });
   }
 
   beforeEach(() => {
@@ -646,7 +646,7 @@ describe('useTrackSave', () => {
   });
 
   function savedTrack(): TrackResponse {
-    return {
+    return trackResponseFactory.build({
       id: asTrackId('srv-idioteque'),
       title: 'Idioteque',
       artist: 'Radiohead',
@@ -662,7 +662,7 @@ describe('useTrackSave', () => {
       album_artist: null,
       isrc: null,
       audio_ref: null,
-    };
+    });
   }
 
   describe('useTrackSave repeated saves', () => {

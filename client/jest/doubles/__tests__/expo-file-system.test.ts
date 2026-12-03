@@ -1,4 +1,5 @@
-import { Directory, File, Paths, __fs } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
+import { fileSystemDouble as __fs } from '@testing/fakes/files/expoFileSystemDouble';
 
 describe('filesystem double', () => {
   it('round-trips a write through a read', () => {
@@ -103,7 +104,7 @@ describe('filesystem double', () => {
 
     it('runs a persistent script until it is cleared, and hands over the default', async () => {
       const dest = new File(Paths.cache, 't1.mp3');
-      __fs.scriptDownloads((url: string, target: File, options?: object) =>
+      __fs.scriptDownloads((url, target, options) =>
         __fs.completeDownload(`wrapped:${url}`, target, options),
       );
 

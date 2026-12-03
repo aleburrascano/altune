@@ -3,10 +3,11 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import { styleOf } from '@testing/nodeProps';
 import type { DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 import { AlbumMoreTracks } from '@features/detail/view/AlbumMoreTracks';
 
 function track(title: string): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'track',
     title,
     subtitle: 'Fleetwood Mac',
@@ -14,7 +15,7 @@ function track(title: string): DiscoveryResult {
     confidence: 'high',
     sources: [{ provider: 'deezer', external_id: `d-${title}`, url: `https://d/${title}` }],
     extras: {},
-  };
+  });
 }
 
 type RowActionOverrides = {

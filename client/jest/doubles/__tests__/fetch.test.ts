@@ -1,28 +1,5 @@
 import { flushPromises } from '@testing/flushPromises';
-
-const {
-  __http,
-}: {
-  __http: {
-    reply(spec: string, response?: { status?: number; json?: unknown; malformed?: boolean }): void;
-    replyOnce(
-      spec: string,
-      response?: { status?: number; json?: unknown; malformed?: boolean },
-    ): void;
-    hang(spec: string): void;
-    hold(spec: string, response?: { status?: number; json?: unknown }): () => void;
-    fail(spec: string, error?: Error): void;
-    last(): {
-      method: string;
-      path: string;
-      query: string;
-      headers: Record<string, string>;
-      body: string;
-      signal: AbortSignal;
-    };
-    requests: unknown[];
-  };
-} = require('../fetch.js');
+import { __http } from '@testing/doubles/fetch.js';
 
 describe('http double', () => {
   it('answers a registered route and records the request that reached it', async () => {

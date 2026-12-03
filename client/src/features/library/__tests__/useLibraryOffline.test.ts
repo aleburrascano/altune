@@ -25,28 +25,24 @@ function renderHook<Result, Props>(
 const { pinnedStore } = testOffline;
 
 function makeTrack(over: Partial<TrackResponse> = {}): TrackResponse {
-  return trackResponseFactory.build(
-    Object.assign(
-      {
-        id: asTrackId('track-1'),
-        title: 'Aerodynamic',
-        artist: 'Daft Punk',
-        album: 'Discovery',
-        duration_seconds: 212,
-        added_at: '2026-01-01T00:00:00Z',
-        acquisition_status: 'ready',
-        artwork_url: null,
-        failure_reason: null,
-        year: 2001,
-        genre: null,
-        track_number: null,
-        album_artist: null,
-        isrc: null,
-        audio_ref: null,
-      },
-      over,
-    ),
-  );
+  const defaults = trackResponseFactory.build({
+    id: asTrackId('track-1'),
+    title: 'Aerodynamic',
+    artist: 'Daft Punk',
+    album: 'Discovery',
+    duration_seconds: 212,
+    added_at: '2026-01-01T00:00:00Z',
+    acquisition_status: 'ready',
+    artwork_url: null,
+    failure_reason: null,
+    year: 2001,
+    genre: null,
+    track_number: null,
+    album_artist: null,
+    isrc: null,
+    audio_ref: null,
+  });
+  return Object.assign(defaults, over);
 }
 
 beforeEach(() => {

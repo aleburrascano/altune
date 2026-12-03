@@ -6,6 +6,7 @@ import { parseJson } from '@testing/typedDoubles';
 
 import type { ArtistContentResponse } from '@features/detail/core/content';
 import type { DiscoverySource } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 import { detailKeys } from '@shared/query';
 import { useArtistContent } from '@features/detail/view/useArtistContent';
 import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
@@ -284,7 +285,7 @@ type ArtistContentProps = { sources: DiscoverySource[] };
 
 describe('useArtistContent through the detail port', () => {
   function track(title: string): ArtistContentResponse['top_tracks']['items'][number] {
-    return {
+    return discoveryResultFactory.build({
       kind: 'track',
       title,
       subtitle: null,
@@ -292,7 +293,7 @@ describe('useArtistContent through the detail port', () => {
       confidence: 'high',
       sources: [],
       extras: {},
-    };
+    });
   }
   const served = (title: string): ArtistContentResponse => ({
     top_tracks: { items: [track(title)], provider_name: 'memory', status: 'ok' },
@@ -396,7 +397,7 @@ describe('useArtistContent tallies each fetch for the detail health metric', () 
 
 describe('useArtistContent albums', () => {
   const spotifyArtist = [{ provider: 'spotify', external_id: 'artist-1', url: '' }];
-  const album = {
+  const album = discoveryResultFactory.build({
     kind: 'album',
     title: 'Kid A',
     subtitle: 'Radiohead',
@@ -404,7 +405,7 @@ describe('useArtistContent albums', () => {
     confidence: 'high',
     sources: [{ provider: 'spotify', external_id: 'kid-a', url: '' }],
     extras: {},
-  };
+  });
 
   function replyAlbums(status: string): void {
     __http.reply(ARTIST_CONTENT_PATH, {

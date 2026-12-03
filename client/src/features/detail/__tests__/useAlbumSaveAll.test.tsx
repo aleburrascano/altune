@@ -1,13 +1,14 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { fakeOf } from '@testing/typedDoubles';
 import type { DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 import { runSignOutCleanups } from '@shared/session';
 
 import { useAlbumSaveAll } from '@features/detail/view/useAlbumSaveAll';
 import { SAVE_ALL_CONCURRENCY } from '@features/detail/core/saveTrack';
 const SENT_TWICE = 2;
 
-const album: DiscoveryResult = {
+const album: DiscoveryResult = discoveryResultFactory.build({
   kind: 'album',
   title: 'Album',
   subtitle: 'Artist',
@@ -15,10 +16,10 @@ const album: DiscoveryResult = {
   confidence: 'high',
   sources: [],
   extras: {},
-};
+});
 
 function track(i: number): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'track',
     title: `Track ${i}`,
     subtitle: 'Artist',
@@ -26,7 +27,7 @@ function track(i: number): DiscoveryResult {
     confidence: 'high',
     sources: [],
     extras: {},
-  };
+  });
 }
 
 function fakeSave(

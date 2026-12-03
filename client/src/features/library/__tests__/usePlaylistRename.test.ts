@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { asPlaylistId, type PlaylistResponse } from '@shared/catalog';
+import { playlistResponseFactory } from '@testing/factories';
 import { parseJson } from '@testing/typedDoubles';
 import { playlistKeys } from '@shared/query';
 import { signInTestUser } from '@testing/signInTestUser';
@@ -39,14 +40,14 @@ interface CachedDetail {
 }
 
 function renamed(name: string): PlaylistResponse {
-  return {
+  return playlistResponseFactory.build({
     id: PLAYLIST_ID,
     name,
     track_count: 0,
     preview_artwork_urls: [],
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z',
-  };
+  });
 }
 
 let queryClient: QueryClient;

@@ -1,4 +1,5 @@
 import { asTrackId, canPlay, type AcquisitionStatus, type DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 
 import { playButtonState, splitOwned, toPlaybackQueue } from '@features/detail/core/ownedTrack';
 
@@ -11,7 +12,7 @@ describe('owned playback', () => {
   };
 
   function trackResult(overrides: ResultOverrides = {}): DiscoveryResult {
-    return {
+    return discoveryResultFactory.build({
       kind: 'track',
       title: overrides.title ?? 'Title',
       subtitle: overrides.subtitle === undefined ? 'Artist' : overrides.subtitle,
@@ -19,7 +20,7 @@ describe('owned playback', () => {
       confidence: 'high',
       sources: [],
       extras: overrides.extras ?? {},
-    };
+    });
   }
 
   function ownedExtras(status: AcquisitionStatus, trackId = 'track-a'): Record<string, unknown> {

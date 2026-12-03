@@ -1,6 +1,6 @@
 import TrackPlayer from 'react-native-track-player';
 import { trackPlayerDoubleOf } from '@testing/fakes/trackPlayerDoubleOf';
-import { fakeOf, mockOf } from '@testing/typedDoubles';
+import { fakeOf, mockOf, trusted } from '@testing/typedDoubles';
 
 export type TrackPlayerMethod =
   | 'add'
@@ -67,6 +67,9 @@ export function fakeSubscription(
   return fakeOf<ReturnType<typeof TrackPlayer.addEventListener>>({ remove });
 }
 
-export const trackPlayerMocks = new Proxy<TrackPlayerMocks>(Object.create(null), {
-  get: (_target, name) => mockOf(Reflect.get(TrackPlayer, name)),
-});
+export const trackPlayerMocks = new Proxy<TrackPlayerMocks>(
+  trusted<TrackPlayerMocks>(Object.create(null)),
+  {
+    get: (_target, name) => mockOf(Reflect.get(TrackPlayer, name)),
+  },
+);

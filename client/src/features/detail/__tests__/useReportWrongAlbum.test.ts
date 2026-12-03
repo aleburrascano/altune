@@ -6,6 +6,7 @@ import { createElement, type ReactElement, type ReactNode } from 'react';
 import { DetailHandoffProvider } from '@features/detail/view/useDetailHandoff';
 import { useReportWrongAlbum } from '@features/detail/view/useReportWrongAlbum';
 import type { DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/queryHarness';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
@@ -31,7 +32,7 @@ function withHandoff(searchId: string | null) {
 }
 
 function resultFixture(overrides: Partial<DiscoveryResult> = {}): DiscoveryResult {
-  return {
+  const defaults = discoveryResultFactory.build({
     kind: 'album',
     title: 'The Title',
     subtitle: 'The Artist',
@@ -40,8 +41,8 @@ function resultFixture(overrides: Partial<DiscoveryResult> = {}): DiscoveryResul
     result_signature: 'sig',
     sources: [{ provider: 'spotify', external_id: 'ext-1', url: 'https://x' }],
     extras: { album: 'Wrong Album' },
-    ...overrides,
-  };
+  });
+  return { ...defaults, ...overrides };
 }
 
 beforeEach(async () => {

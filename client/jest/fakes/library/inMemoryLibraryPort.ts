@@ -3,12 +3,12 @@ import type {
   DiscoveryResult,
   DiscoverySearchResponse,
   FeaturedArtist,
-  ListTracksResponse,
   TrackResponse,
   PlaylistDetailResponse,
   PlaylistResponse,
 } from '@shared/catalog';
 import { ApiError } from '@shared/failure';
+import { discoverySearchResponseFactory, listTracksResponseFactory } from '@testing/factories';
 
 import type { LibraryPort } from '@features/library';
 
@@ -67,14 +67,13 @@ interface TrackWindow {
 
 function trackPage(items: readonly TrackResponse[], window: TrackWindow) {
   const served = windowOf(items, window);
-  const response: ListTracksResponse = {
-    items: served,
+  return listTracksResponseFactory.build({
+    items: [...served],
     total: items.length,
     limit: window.limit,
     offset: window.offset,
     has_more: window.offset + served.length < items.length,
-  };
-  return response;
+  });
 }
 
 function isSameArtist(artist: FeaturedArtist, wanted: FeaturedArtist): boolean {
@@ -106,18 +105,14 @@ function discoveryPage(
 ): DiscoverySearchResponse {
   const offset = params.offset ?? 0;
   const results = windowOf(discovery, { limit: params.limit, offset });
-  return {
+  return discoverySearchResponseFactory.build({
     query: params.q,
     query_norm: params.q.trim().toLowerCase(),
-    results,
-    sections: [],
-    providers: [],
-    partial: false,
-    cache: { hit: false, fetched_at: null },
+    results: [...results],
     total: discovery.length,
     offset,
     has_more: offset + results.length < discovery.length,
-  };
+  });
 }
 
 export function createMemoryLibraryPort(seed: MemoryLibrarySeed = {}): LibraryPort {

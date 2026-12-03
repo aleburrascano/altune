@@ -4,6 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { useImpressionLogger } from '@features/discovery/view/useImpressionLogger';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
+import { discoverySearchResponseFactory } from '@testing/factories';
 import { makeWrapper } from '@testing/makeWrapper';
 import { signInTestUser } from '@testing/signInTestUser';
 
@@ -46,20 +47,13 @@ let wrapper: ReturnType<typeof makeWrapper>;
 function responseFixture(
   overrides: Partial<DiscoverySearchResponse> = {},
 ): DiscoverySearchResponse {
-  return {
+  const defaults = discoverySearchResponseFactory.build({
     query: 'radiohead',
     query_norm: 'radiohead',
     search_id: 'search-1',
     results: [resultFixture()],
-    sections: [],
-    providers: [],
-    partial: false,
-    cache: { hit: false, fetched_at: null },
-    total: 1,
-    offset: 0,
-    has_more: false,
-    ...overrides,
-  };
+  });
+  return { ...defaults, ...overrides };
 }
 
 const visible: ViewToken[] = [{ item: {}, key: 'k', index: 0, isViewable: true }];

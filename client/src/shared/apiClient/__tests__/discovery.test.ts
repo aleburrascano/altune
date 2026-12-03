@@ -12,6 +12,8 @@ import { ContractError } from '@shared/failure';
 import { expectAbortsInFlight } from '@shared/apiClient/__tests__/abortInFlight';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
+import { discoveryResultFactory, discoverySearchResponseFactory } from '@testing/factories';
+import { without } from '@testing/typedDoubles';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -20,34 +22,31 @@ beforeEach(() => {
 });
 
 function discoveryResult(overrides: Partial<DiscoveryResult> = {}): DiscoveryResult {
-  return {
+  const defaults = discoveryResultFactory.build({
     kind: 'track',
     title: 'Fake Plastic Trees',
     subtitle: 'Radiohead',
     image_url: 'https://img.example/rh.png',
     confidence: 'high',
     sources: [{ provider: 'musicbrainz', external_id: 'mb-1', url: 'https://mb.example/1' }],
-    extras: {},
-    ...overrides,
-  };
+  });
+  return { ...defaults, ...overrides };
 }
 
 function fullSearchResponse(
   overrides: Partial<DiscoverySearchResponse> = {},
 ): DiscoverySearchResponse {
-  return {
+  const defaults = discoverySearchResponseFactory.build({
     query: 'radiohead',
     query_norm: 'radiohead',
     results: [discoveryResult()],
     sections: [{ kind: 'artist', items: [discoveryResult()], has_more: false }],
-    providers: [],
-    partial: false,
-    cache: { hit: false, fetched_at: null },
-    total: 1,
-    offset: 0,
-    has_more: false,
-    ...overrides,
-  };
+  });
+  return { ...defaults, ...overrides };
+}
+
+function bareSearchResponse(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return { ...discoverySearchResponseFactory.build({ query: 'q', query_norm: 'q' }), ...overrides };
 }
 
 function questionMarkCount(url: string): number {
@@ -179,25 +178,18 @@ describe('AbortSignal threading through suggestDiscovery (a keystroke supersedes
 
 describe('response normalization', () => {
   it('normalizes a present top_result through normalizeResult (subtitle/image_url defaulted)', async () => {
-    const raw = {
-      query: 'q',
-      query_norm: 'q',
-      results: [],
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      total: 0,
-      offset: 0,
-      has_more: false,
-      top_result: {
-        kind: 'artist',
-        title: 'Radiohead',
-        confidence: 'high',
-        sources: [],
-        extras: {},
-      },
-    };
+    const raw = bareSearchResponse({
+      top_result: without(
+        discoveryResultFactory.build({
+          kind: 'artist',
+          title: 'Radiohead',
+          confidence: 'high',
+          sources: [],
+        }),
+        'subtitle',
+        'image_url',
+      ),
+    });
     __http.reply('GET /v1/discovery/search', { status: 200, json: raw });
 
     const result = await searchDiscovery({ q: 'q' });
@@ -214,18 +206,7 @@ describe('response normalization', () => {
   });
 
   it('an absent top_result stays absent on the normalized response (no top_result key at all)', async () => {
-    const raw = {
-      query: 'q',
-      query_norm: 'q',
-      results: [],
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      total: 0,
-      offset: 0,
-      has_more: false,
-    };
+    const raw = bareSearchResponse();
     __http.reply('GET /v1/discovery/search', { status: 200, json: raw });
 
     const result = await searchDiscovery({ q: 'q' });
@@ -234,26 +215,26 @@ describe('response normalization', () => {
   });
 
   it('maps every item in every section through normalizeResult, defaulting an omitted-from-the-wire subtitle/image_url to null', async () => {
-    const raw = {
-      query: 'q',
-      query_norm: 'q',
-      results: [],
+    const raw = bareSearchResponse({
       sections: [
         {
           kind: 'album',
           has_more: true,
           items: [
-            { kind: 'track', title: 'In Rainbows', confidence: 'high', sources: [], extras: {} },
+            without(
+              discoveryResultFactory.build({
+                kind: 'track',
+                title: 'In Rainbows',
+                confidence: 'high',
+                sources: [],
+              }),
+              'subtitle',
+              'image_url',
+            ),
           ],
         },
       ],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      total: 0,
-      offset: 0,
-      has_more: false,
-    };
+    });
     __http.reply('GET /v1/discovery/search', { status: 200, json: raw });
 
     const result = await searchDiscovery({ q: 'q' });
@@ -302,30 +283,22 @@ describe('response normalization', () => {
 });
 
 describe('Legacy/compat: an older server response missing newer fields', () => {
-  function legacyResult(title: string): unknown {
-    return {
+  function legacyResult(title: string): DiscoveryResult {
+    return discoveryResultFactory.build({
       kind: 'track',
       title,
       subtitle: null,
       image_url: null,
       confidence: 'medium',
       sources: [],
-      extras: {},
-    };
+    });
   }
 
   it('omits total -> coerces to results.length (a full page), not zero', async () => {
-    const raw = {
-      query: 'q',
-      query_norm: 'q',
-      results: [legacyResult('a'), legacyResult('b'), legacyResult('c')],
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      offset: 0,
-      has_more: false,
-    };
+    const raw = without(
+      bareSearchResponse({ results: [legacyResult('a'), legacyResult('b'), legacyResult('c')] }),
+      'total',
+    );
     __http.reply('GET /v1/discovery/search', { status: 200, json: raw });
 
     const result = await searchDiscovery({ q: 'q' });
@@ -335,16 +308,13 @@ describe('Legacy/compat: an older server response missing newer fields', () => {
   });
 
   it('omits both total and results (only sections carried) -> coerces to total 0 and results [] rather than throwing', async () => {
-    const raw = {
-      query: 'q',
-      query_norm: 'q',
-      sections: [{ kind: 'artist', has_more: false, items: [legacyResult('a')] }],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      offset: 0,
-      has_more: false,
-    };
+    const raw = without(
+      bareSearchResponse({
+        sections: [{ kind: 'artist', has_more: false, items: [legacyResult('a')] }],
+      }),
+      'total',
+      'results',
+    );
     __http.reply('GET /v1/discovery/search', { status: 200, json: raw });
 
     const result = await searchDiscovery({ q: 'q' });
@@ -354,17 +324,7 @@ describe('Legacy/compat: an older server response missing newer fields', () => {
   });
 
   it('omits offset -> coerces to 0', async () => {
-    const raw = {
-      query: 'q',
-      query_norm: 'q',
-      results: [legacyResult('a')],
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      total: 1,
-      has_more: false,
-    };
+    const raw = without(bareSearchResponse({ results: [legacyResult('a')], total: 1 }), 'offset');
     __http.reply('GET /v1/discovery/search', { status: 200, json: raw });
 
     const result = await searchDiscovery({ q: 'q' });
@@ -373,17 +333,7 @@ describe('Legacy/compat: an older server response missing newer fields', () => {
   });
 
   it('omits has_more -> coerces to false', async () => {
-    const raw = {
-      query: 'q',
-      query_norm: 'q',
-      results: [legacyResult('a')],
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      total: 1,
-      offset: 0,
-    };
+    const raw = without(bareSearchResponse({ results: [legacyResult('a')], total: 1 }), 'has_more');
     __http.reply('GET /v1/discovery/search', { status: 200, json: raw });
 
     const result = await searchDiscovery({ q: 'q' });
@@ -392,17 +342,7 @@ describe('Legacy/compat: an older server response missing newer fields', () => {
   });
 
   it('omits results entirely -> coerces to an empty array, not a crash', async () => {
-    const raw = {
-      query: 'q',
-      query_norm: 'q',
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      total: 0,
-      offset: 0,
-      has_more: false,
-    };
+    const raw = without(bareSearchResponse(), 'results');
     __http.reply('GET /v1/discovery/search', { status: 200, json: raw });
 
     const result = await searchDiscovery({ q: 'q' });
@@ -411,17 +351,7 @@ describe('Legacy/compat: an older server response missing newer fields', () => {
   });
 
   it('omits sections entirely -> coerces to an empty array, not a crash', async () => {
-    const raw = {
-      query: 'q',
-      query_norm: 'q',
-      results: [legacyResult('a')],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      total: 1,
-      offset: 0,
-      has_more: false,
-    };
+    const raw = without(bareSearchResponse({ results: [legacyResult('a')], total: 1 }), 'sections');
     __http.reply('GET /v1/discovery/search', { status: 200, json: raw });
 
     const result = await searchDiscovery({ q: 'q' });
@@ -430,20 +360,16 @@ describe('Legacy/compat: an older server response missing newer fields', () => {
   });
 
   it('a result with subtitle/image_url absent (Go omitempty) normalizes the same as explicit null', async () => {
-    const raw = {
-      query: 'q',
-      query_norm: 'q',
+    const raw = bareSearchResponse({
       results: [
-        { kind: 'track', title: 'Absent Fields', confidence: 'high', sources: [], extras: {} },
+        without(
+          discoveryResultFactory.build({ title: 'Absent Fields', confidence: 'high', sources: [] }),
+          'subtitle',
+          'image_url',
+        ),
       ],
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
       total: 1,
-      offset: 0,
-      has_more: false,
-    };
+    });
     __http.reply('GET /v1/discovery/search', { status: 200, json: raw });
 
     const result = await searchDiscovery({ q: 'q' });
@@ -453,28 +379,18 @@ describe('Legacy/compat: an older server response missing newer fields', () => {
   });
 
   it('a result with explicit null subtitle/image_url normalizes the same way', async () => {
-    const raw = {
-      query: 'q',
-      query_norm: 'q',
+    const raw = bareSearchResponse({
       results: [
-        {
-          kind: 'track',
+        discoveryResultFactory.build({
           title: 'Explicit Nulls',
           subtitle: null,
           image_url: null,
           confidence: 'high',
           sources: [],
-          extras: {},
-        },
+        }),
       ],
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
       total: 1,
-      offset: 0,
-      has_more: false,
-    };
+    });
     __http.reply('GET /v1/discovery/search', { status: 200, json: raw });
 
     const result = await searchDiscovery({ q: 'q' });
@@ -486,27 +402,15 @@ describe('Legacy/compat: an older server response missing newer fields', () => {
 
 describe('Adversarial: malformed/off-contract discovery payloads fail as a typed ContractError', () => {
   it('a DiscoveryResult missing its required sources array is a ContractError, not a pass-through', async () => {
-    const raw = {
-      query: 'q',
-      query_norm: 'q',
+    const raw = bareSearchResponse({
       results: [
-        {
-          kind: 'track',
-          title: 'No Sources',
-          subtitle: null,
-          image_url: null,
-          confidence: 'high',
-          extras: {},
-        },
+        without(
+          discoveryResultFactory.build({ title: 'No Sources', subtitle: null, image_url: null }),
+          'sources',
+        ),
       ],
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
       total: 1,
-      offset: 0,
-      has_more: false,
-    };
+    });
     __http.reply('GET /v1/discovery/search', { status: 200, json: raw });
 
     await expect(searchDiscovery({ q: 'q' })).rejects.toBeInstanceOf(ContractError);
@@ -526,18 +430,7 @@ describe('Adversarial: malformed/off-contract discovery payloads fail as a typed
 
   for (const [label, value] of wrongTypeResultsCases) {
     it(`results as ${label} is a ContractError`, async () => {
-      const raw = {
-        query: 'q',
-        query_norm: 'q',
-        results: value,
-        sections: [],
-        providers: [],
-        partial: false,
-        cache: { hit: false, fetched_at: null },
-        total: 0,
-        offset: 0,
-        has_more: false,
-      };
+      const raw = { ...bareSearchResponse(), results: value };
       __http.reply('GET /v1/discovery/search', { status: 200, json: raw });
 
       await expect(searchDiscovery({ q: 'q' })).rejects.toBeInstanceOf(ContractError);
@@ -545,18 +438,7 @@ describe('Adversarial: malformed/off-contract discovery payloads fail as a typed
   }
 
   it('a section whose entries have no items is a ContractError', async () => {
-    const raw = {
-      query: 'q',
-      query_norm: 'q',
-      results: [],
-      sections: [{ kind: 'artist', has_more: false }],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      total: 0,
-      offset: 0,
-      has_more: false,
-    };
+    const raw = { ...bareSearchResponse(), sections: [{ kind: 'artist', has_more: false }] };
     __http.reply('GET /v1/discovery/search', { status: 200, json: raw });
 
     await expect(searchDiscovery({ q: 'q' })).rejects.toBeInstanceOf(ContractError);
@@ -571,30 +453,18 @@ describe('Adversarial: malformed/off-contract discovery payloads fail as a typed
 
 describe('Off-contract union values fail at the boundary rather than flowing on (the highlighted gap)', () => {
   function responseWith(result: Record<string, unknown>): unknown {
-    return {
-      query: 'q',
-      query_norm: 'q',
-      results: [result],
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      total: 1,
-      offset: 0,
-      has_more: false,
-    };
+    return { ...bareSearchResponse(), results: [result], total: 1 };
   }
 
   function baseResult(): Record<string, unknown> {
-    return {
+    return discoveryResultFactory.build({
       kind: 'track',
       title: 'Weird Fishes',
       subtitle: null,
       image_url: null,
       confidence: 'high',
       sources: [],
-      extras: {},
-    };
+    });
   }
 
   it("a confidence outside 'high'|'medium'|'low' is coerced to 'low'", async () => {
@@ -620,16 +490,8 @@ describe('Off-contract union values fail at the boundary rather than flowing on 
 
   it("a provider status outside the declared set is coerced to 'error'", async () => {
     const raw = {
-      query: 'q',
-      query_norm: 'q',
-      results: [],
-      sections: [],
+      ...bareSearchResponse(),
       providers: [{ provider: 'musicbrainz', status: 'exploded', result_count: 0, latency_ms: 5 }],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      total: 0,
-      offset: 0,
-      has_more: false,
     };
     __http.reply('GET /v1/discovery/search', { status: 200, json: raw });
 
@@ -796,18 +658,7 @@ describe('search_id', () => {
   });
 
   function fullSearchResponse() {
-    return {
-      query: 'radiohead',
-      query_norm: 'radiohead',
-      results: [],
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      total: 0,
-      offset: 0,
-      has_more: false,
-    };
+    return discoverySearchResponseFactory.build({ query: 'radiohead', query_norm: 'radiohead' });
   }
 
   describe('searchDiscovery sends search_id so a later page reads the held slate', () => {
@@ -839,13 +690,14 @@ describe('search_id', () => {
 describe('wire parsing', () => {
   function fullResult(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     return {
-      kind: 'track',
-      title: 'Reckoner',
-      subtitle: 'Radiohead',
-      image_url: 'https://img/reckoner.png',
-      confidence: 'high',
-      sources: [{ provider: 'musicbrainz', external_id: 'mb-1', url: 'https://mb/1' }],
-      extras: {},
+      ...discoveryResultFactory.build({
+        kind: 'track',
+        title: 'Reckoner',
+        subtitle: 'Radiohead',
+        image_url: 'https://img/reckoner.png',
+        confidence: 'high',
+        sources: [{ provider: 'musicbrainz', external_id: 'mb-1', url: 'https://mb/1' }],
+      }),
       result_signature: 'sig-1',
       favorite_key: 'fav-1',
       ...overrides,
@@ -862,16 +714,18 @@ describe('wire parsing', () => {
 
     beforeEach(async () => {
       parsed = await parsedSearch({
-        query: 'radiohead',
-        query_norm: 'radiohead',
+        ...discoverySearchResponseFactory.build({
+          query: 'radiohead',
+          query_norm: 'radiohead',
+          providers: [{ provider: 'musicbrainz', status: 'ok', result_count: 3, latency_ms: 12 }],
+          partial: false,
+          cache: { hit: true, fetched_at: '2024-01-01T00:00:00Z' },
+          total: 500,
+          offset: 20,
+          has_more: true,
+        }),
         results: [fullResult()],
         sections: [{ kind: 'album', items: [fullResult()], has_more: true }],
-        providers: [{ provider: 'musicbrainz', status: 'ok', result_count: 3, latency_ms: 12 }],
-        partial: false,
-        cache: { hit: true, fetched_at: '2024-01-01T00:00:00Z' },
-        total: 500,
-        offset: 20,
-        has_more: true,
         search_id: 'srch-1',
         top_result: fullResult({ kind: 'artist', title: 'Radiohead' }),
         corrected_query: 'radiohead',
@@ -983,18 +837,7 @@ describe('wire parsing', () => {
 
   describe('the search page searchDiscovery parses — off-contract enum values are tolerated, other bodies fail as a ContractError', () => {
     function base(): Record<string, unknown> {
-      return {
-        query: 'q',
-        query_norm: 'q',
-        results: [],
-        sections: [],
-        providers: [],
-        partial: false,
-        cache: { hit: false, fetched_at: null },
-        total: 0,
-        offset: 0,
-        has_more: false,
-      };
+      return bareSearchResponse();
     }
 
     it('rejects a null body', async () => {

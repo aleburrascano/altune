@@ -1,4 +1,5 @@
-import TrackPlayer, { __player } from 'react-native-track-player';
+import TrackPlayer, { usePlaybackState, useProgress } from 'react-native-track-player';
+import { trackPlayerDouble as __player } from '@testing/fakes/trackPlayerDouble';
 
 describe('track-player double', () => {
   it('exposes a stable mock per method, so call assertions hold', async () => {
@@ -17,8 +18,6 @@ describe('track-player double', () => {
   it('drives playback state and progress', () => {
     __player.setState('playing');
     __player.setProgress({ position: 42, duration: 180 });
-
-    const { usePlaybackState, useProgress } = require('react-native-track-player');
 
     expect(usePlaybackState().state).toBe('playing');
     expect(useProgress()).toEqual({ position: 42, duration: 180, buffered: 0 });

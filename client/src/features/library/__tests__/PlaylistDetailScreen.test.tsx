@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { asPlaylistId, asTrackId } from '@shared/catalog';
 import type { Navigator } from '@shared/navigation';
-import { trackResponseFactory } from '@testing/factories';
+import { playlistDetailResponseFactory, trackResponseFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/signInTestUser';
 import { PlaylistDetailScreen } from '@features/library/view/PlaylistDetailScreen';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
@@ -62,16 +62,12 @@ warmUpFirstRender(async () => {
 const SERVER_MESSAGE = 'playlist shard 7 is down for daft punk homework';
 const LOG_LINE = '[library] playlist detail query failed';
 
-const playlistBody = {
-  id: 'p1',
+const playlistBody = playlistDetailResponseFactory.build({
+  id: asPlaylistId('p1'),
   name: 'Road Trip',
-  track_count: 0,
-  preview_artwork_urls: [],
   created_at: '2024-01-01T00:00:00Z',
   updated_at: '2024-01-01T00:00:00Z',
-  total_duration_seconds: 0,
-  tracks: [],
-};
+});
 
 let logs: RecordedLogs;
 

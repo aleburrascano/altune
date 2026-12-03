@@ -1,7 +1,8 @@
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { QueryClient } from '@tanstack/react-query';
-import { partialOf, pushedHref } from '@testing/typedDoubles';
+import { pushedHref } from '@testing/typedDoubles';
+import { discoveryResultFactory, trackResponseFactory } from '@testing/factories';
 import {
   type DiscoveryResult,
   type CreateTrackRequest,
@@ -38,7 +39,7 @@ beforeEach(() => {
   navigator = recordingNavigator();
 });
 
-const albumResult: DiscoveryResult = {
+const albumResult: DiscoveryResult = discoveryResultFactory.build({
   kind: 'album',
   title: 'Album',
   subtitle: 'Artist',
@@ -46,10 +47,10 @@ const albumResult: DiscoveryResult = {
   confidence: 'high',
   sources: [{ provider: 'deezer', external_id: 'alb1', url: 'https://deezer/alb1' }],
   extras: {},
-};
+});
 
 function unownedTrack(i: number, extras: Record<string, unknown> = {}): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'track',
     title: `Track ${i}`,
     subtitle: 'Artist',
@@ -57,11 +58,11 @@ function unownedTrack(i: number, extras: Record<string, unknown> = {}): Discover
     confidence: 'high',
     sources: [],
     extras,
-  };
+  });
 }
 
 function libraryTrack(i: number): TrackResponse {
-  return partialOf<TrackResponse>({
+  return trackResponseFactory.build({
     id: asTrackId(`lib-${i}`),
     title: `Elsewhere ${i}`,
     artist: 'Someone',
@@ -281,7 +282,7 @@ describe('useAlbumDetailState — onSaveAll', () => {
 });
 
 describe('saving all with a partial library lookup', () => {
-  const oneTrack: DiscoveryResult = {
+  const oneTrack: DiscoveryResult = discoveryResultFactory.build({
     kind: 'track',
     title: 'A',
     subtitle: 'Artist',
@@ -289,7 +290,7 @@ describe('saving all with a partial library lookup', () => {
     confidence: 'high',
     sources: [],
     extras: {},
-  };
+  });
 
   describe('onSaveAll with a partial library lookup', () => {
     it('does not re-save when ownership is unknown', async () => {

@@ -1,5 +1,6 @@
 import { ContractError } from '@shared/failure';
-import { partialOf } from '@testing/typedDoubles';
+import { partialOf, pick } from '@testing/typedDoubles';
+import { trackResponseFactory } from '@testing/factories';
 import { asPlaylistId, canPlay } from '@shared/catalog';
 import { type QueueSource } from '@features/player/core/queueTypes';
 
@@ -7,6 +8,19 @@ import type { QueueSourceWire, QueueStateResponse } from '@shared/apiClient';
 import { parseQueueState, toSavedQueue, toWireQueue } from '@features/player/adapters/http/mapping';
 import { asRepeatMode, type QueueToSave } from '@features/player/core/savedQueue';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
+
+function currentTrackWire(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  const track = pick(
+    trackResponseFactory.build({
+      artist: 'Artist',
+      artwork_url: null,
+      duration_seconds: 120,
+      acquisition_status: 'ready',
+    }),
+    ['id', 'title', 'artist', 'artwork_url', 'duration_seconds', 'acquisition_status'],
+  );
+  return { ...track, ...overrides };
+}
 
 const NO_QUEUE: Omit<QueueToSave, 'source'> = {
   trackIds: [],
@@ -118,14 +132,7 @@ describe('parseQueueState — the queue-state parse boundary', () => {
     repeat_mode: 'all',
     source: { kind: 'search', query: 'jazz' },
     natural_order: ['t2', 't1'],
-    current_track: {
-      id: 't2',
-      title: 'Two',
-      artist: 'Artist',
-      artwork_url: null,
-      duration_seconds: 120,
-      acquisition_status: 'ready',
-    },
+    current_track: currentTrackWire({ id: 't2', title: 'Two' }),
   });
 
   it('returns the typed state for a well-formed body', () => {
@@ -224,14 +231,7 @@ function acquisitionStatusParsedFrom(value: unknown) {
     repeat_mode: 'off',
     source: null,
     natural_order: [],
-    current_track: {
-      id: 't1',
-      title: 'One',
-      artist: 'Artist',
-      artwork_url: null,
-      duration_seconds: 120,
-      acquisition_status: value,
-    },
+    current_track: currentTrackWire({ id: 't1', title: 'One', acquisition_status: value }),
   });
   if (!result.ok) throw result.error;
   return result.value.current_track?.acquisition_status;

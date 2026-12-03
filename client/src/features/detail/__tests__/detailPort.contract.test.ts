@@ -1,4 +1,5 @@
 import { asTrackId } from '@shared/catalog';
+import { listTracksResponseFactory } from '@testing/factories';
 import { installFetch, parseJson } from '@testing/typedDoubles';
 import type { CreateTrackRequest, ListTracksResponse, TrackResponse } from '@shared/catalog';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
@@ -45,13 +46,13 @@ function wirePage(tracks: readonly TrackResponse[], query: URLSearchParams): Lis
   const limit = Number(query.get('limit'));
   const offset = Number(query.get('offset'));
   const items = tracks.slice(offset, offset + limit);
-  return {
+  return listTracksResponseFactory.build({
     items,
     total: tracks.length,
     limit,
     offset,
     has_more: offset + items.length < tracks.length,
-  };
+  });
 }
 
 function serveDetailOverHttp(): DetailPort {

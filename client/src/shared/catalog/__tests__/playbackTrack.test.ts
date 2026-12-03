@@ -7,6 +7,7 @@ import {
   toPlaybackTrack,
 } from '@shared/catalog';
 import { partialOf } from '@testing/typedDoubles';
+import { trackResponseFactory } from '@testing/factories';
 
 function track(source: PlaybackTrack['source']): PlaybackTrack {
   return { source, title: 'Title', artist: 'Artist', artworkUrl: null };
@@ -34,7 +35,7 @@ describe('trackKey', () => {
 });
 
 function trackResponse(overrides: Partial<TrackResponse> = {}): TrackResponse {
-  return partialOf<TrackResponse>({
+  const defaults = trackResponseFactory.build({
     id: asTrackId('track-1'),
     title: 'Title',
     artist: 'Artist',
@@ -51,8 +52,8 @@ function trackResponse(overrides: Partial<TrackResponse> = {}): TrackResponse {
     isrc: 'US1234567890',
     audio_ref: 'ref-1',
     featured_artists: [{ name: 'Featured', mbid: null, deezer_id: null }],
-    ...overrides,
   });
+  return partialOf<TrackResponse>({ ...defaults, ...overrides });
 }
 
 describe('parseTrackKey', () => {

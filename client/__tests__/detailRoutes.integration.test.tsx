@@ -2,6 +2,7 @@ import { Text } from 'react-native';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
 import type { DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 import { detailHref } from '@shared/navigation';
 import { DetailRoute, UnreleasedRoute } from '@/mobile';
 import {
@@ -20,7 +21,7 @@ const ROUTES = {
   '(tabs)/discover/unreleased': UnreleasedRoute,
 };
 
-const ARTIST: DiscoveryResult = {
+const ARTIST: DiscoveryResult = discoveryResultFactory.build({
   kind: 'artist',
   title: 'Route Artist',
   subtitle: null,
@@ -28,7 +29,7 @@ const ARTIST: DiscoveryResult = {
   confidence: 'high',
   sources: [{ provider: 'spotify', external_id: 'artist-1', url: 'https://s.example/1' }],
   extras: {},
-};
+});
 
 function geniusEntry(id: number, offStreaming: boolean) {
   return {

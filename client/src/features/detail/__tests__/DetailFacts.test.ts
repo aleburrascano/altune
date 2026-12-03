@@ -1,8 +1,9 @@
 import type { DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 import { buildAlbumFacts } from '@features/detail/core/buildDetailFacts';
 
 function track(title: string, durationSeconds?: number): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'track',
     title,
     subtitle: 'Fleetwood Mac',
@@ -10,7 +11,7 @@ function track(title: string, durationSeconds?: number): DiscoveryResult {
     confidence: 'high',
     sources: [],
     extras: durationSeconds === undefined ? {} : { duration_seconds: durationSeconds },
-  };
+  });
 }
 
 function shownValues(tracks: DiscoveryResult[], year: string | null): string[] {
