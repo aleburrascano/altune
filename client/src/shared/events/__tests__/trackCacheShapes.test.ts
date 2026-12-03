@@ -1,4 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
+import { partialOf } from '@testing/typedDoubles';
 import { asPlaylistId, asTrackId } from '@shared/catalog';
 import type { ListTracksResponse, TrackResponse, PlaylistDetailResponse } from '@shared/catalog';
 import { libraryKeys, playlistKeys } from '@shared/query';
@@ -14,12 +15,12 @@ import {
 } from '@shared/events';
 
 function makeTrack(id: string): TrackResponse {
-  return {
+  return partialOf<TrackResponse>({
     id: asTrackId(id),
     title: id,
     artist: 'A',
     acquisition_status: 'ready',
-  } as TrackResponse;
+  });
 }
 
 function makePage(items: TrackResponse[]): ListTracksResponse {
@@ -27,12 +28,12 @@ function makePage(items: TrackResponse[]): ListTracksResponse {
 }
 
 function makePlaylist(tracks: TrackResponse[]): PlaylistDetailResponse {
-  return {
+  return partialOf<PlaylistDetailResponse>({
     id: asPlaylistId('p1'),
     name: 'P',
     track_count: tracks.length,
     tracks,
-  } as PlaylistDetailResponse;
+  });
 }
 
 function dropAll(): TrackResponse[] {
@@ -65,36 +66,30 @@ describe('TRACK_SHAPES', () => {
 describe('RESIZE_POLICY', () => {
   it('removing the only track of a one-page paged cache leaves total 0', () => {
     const prev = { pages: [makePage([makeTrack('a')])], pageParams: [0] };
-    const next = TRACK_SHAPES.paged.write(prev, dropAll, RESIZE_POLICY) as typeof prev;
+    const next = partialOf<typeof prev>(TRACK_SHAPES.paged.write(prev, dropAll, RESIZE_POLICY));
     expect(next.pages[0]?.items).toEqual([]);
     expect(next.pages[0]?.total).toBe(0);
   });
 
   it('removing the only track of a playlist leaves track_count 0', () => {
-    const next = TRACK_SHAPES.playlistDetails.write(
-      makePlaylist([makeTrack('a')]),
-      dropAll,
-      RESIZE_POLICY,
-    ) as PlaylistDetailResponse;
+    const next = partialOf<PlaylistDetailResponse>(
+      TRACK_SHAPES.playlistDetails.write(makePlaylist([makeTrack('a')]), dropAll, RESIZE_POLICY),
+    );
     expect(next.track_count).toBe(0);
   });
 });
 
 describe('PATCH_POLICY', () => {
   it('keeps total and track_count unchanged', () => {
-    const list = TRACK_SHAPES.flat.write(
-      makePage([makeTrack('a')]),
-      retitle,
-      PATCH_POLICY,
-    ) as ListTracksResponse;
+    const list = partialOf<ListTracksResponse>(
+      TRACK_SHAPES.flat.write(makePage([makeTrack('a')]), retitle, PATCH_POLICY),
+    );
     expect(list.total).toBe(1);
     expect(list.items[0]?.title).toBe('patched');
 
-    const playlist = TRACK_SHAPES.playlistDetails.write(
-      makePlaylist([makeTrack('a')]),
-      retitle,
-      PATCH_POLICY,
-    ) as PlaylistDetailResponse;
+    const playlist = partialOf<PlaylistDetailResponse>(
+      TRACK_SHAPES.playlistDetails.write(makePlaylist([makeTrack('a')]), retitle, PATCH_POLICY),
+    );
     expect(playlist.track_count).toBe(1);
     expect(playlist.tracks[0]?.title).toBe('patched');
   });

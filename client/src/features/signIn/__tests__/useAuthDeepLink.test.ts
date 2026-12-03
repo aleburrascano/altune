@@ -7,6 +7,7 @@ import { createMemoryNavigator } from '@testing/fakes/navigation/inMemoryNavigat
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { recordDialogs, type RecordedDialogs } from '@testing/recordDialogs';
 import { flushPromises } from '@testing/flushPromises';
+import { fakeOf } from '@testing/typedDoubles';
 
 type AuthStub = ReturnType<Parameters<typeof createAuthIntents>[0]['authClient']>;
 type UrlListener = (url: string) => void;
@@ -28,7 +29,7 @@ let linkCounter = 0;
 const intents = createAuthIntents({
   recovery,
   health: createSignInHealth(),
-  authClient: () => auth as AuthStub,
+  authClient: () => fakeOf<AuthStub>(auth),
 });
 
 beforeEach(() => {

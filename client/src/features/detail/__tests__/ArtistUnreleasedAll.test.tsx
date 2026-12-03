@@ -1,4 +1,5 @@
 import { testDetailPlayer } from '@testing/fakes/player/testPlayers';
+import { recordedRequests } from '@testing/typedDoubles';
 import { testDetailQueue } from '@testing/fakes/queue/testQueues';
 import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 import { testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
@@ -72,11 +73,11 @@ function ranked(index: number, rank: number, isPlayable: boolean) {
 }
 
 function shownTitles(): string[] {
-  return screen.getAllByText(ENTRY_TITLE).map((node) => node.props.children as string);
+  return screen.getAllByText(ENTRY_TITLE).map((node) => String(node.props.children));
 }
 
 function recordedActions(): unknown[] {
-  return (__http.requests as { path: string; body: string }[])
+  return recordedRequests<{ path: string; body: string }>()
     .filter((request) => isEventPath(request.path))
     .map((request) => JSON.parse(request.body))
     .filter((event) => event.type === 'user_action')

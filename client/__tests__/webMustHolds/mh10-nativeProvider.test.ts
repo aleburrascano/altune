@@ -1,12 +1,12 @@
 import type { ReactElement } from 'react';
 
 function onPlatform<T>(os: string, load: () => T): T {
-  let loaded: T | undefined;
+  const loaded: T[] = [];
   jest.isolateModules(() => {
     require('react-native').Platform.OS = os;
-    loaded = load();
+    loaded.push(load());
   });
-  return loaded as T;
+  return loaded[0]!;
 }
 
 function selectedProviderName(

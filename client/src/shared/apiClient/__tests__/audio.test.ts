@@ -10,7 +10,8 @@ import {
   NetworkError,
 } from '@shared/apiClient';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
-import { asTrackId, type TrackId } from '@shared/catalog';
+import { asTrackId } from '@shared/catalog';
+import { instanceOrFail, unvalidatedTrackId } from '@testing/typedDoubles';
 import { apiBase } from '@shared/apiConfig';
 import { ContractError } from '@shared/failure';
 import { clearSessionExpired, getSessionExpired } from '@shared/auth';
@@ -24,6 +25,8 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 let getSession: SessionLookup;
 const SERVER_ACCEPTED_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const TRACKS_T1 = [asTrackId('t1')];
+const TRACKS_T1_T2 = [asTrackId('t1'), asTrackId('t2')];
 
 function withSession(accessToken: string | null | undefined = 'tok') {
   getSession.mockResolvedValue({
@@ -45,7 +48,7 @@ describe('audioStreamUrl', () => {
   it.each(['a/b', '.', '..', 'a?b=1', 'a#frag', ''])(
     'refuses a trackId %p smuggled past the brand instead of building another route',
     (id) => {
-      expect(() => audioStreamUrl(id as TrackId)).toThrow(ContractError);
+      expect(() => audioStreamUrl(unvalidatedTrackId(id))).toThrow(ContractError);
     },
   );
 
@@ -196,7 +199,7 @@ describe('fetchAudioUrls', () => {
       },
     });
 
-    await expect(fetchAudioUrls(['t1'])).resolves.toEqual([
+    await expect(fetchAudioUrls(TRACKS_T1)).resolves.toEqual([
       { trackId: 't1', url: 'https://cdn.example/t1.mp3', version: '1770000000000' },
     ]);
   });
@@ -210,7 +213,7 @@ describe('fetchAudioUrls', () => {
       },
     });
 
-    await expect(fetchAudioUrls(['t1'])).resolves.toEqual([
+    await expect(fetchAudioUrls(TRACKS_T1)).resolves.toEqual([
       { trackId: 't1', url: 'https://cdn.example/t1.mp3', version: 'not-a-number' },
     ]);
   });
@@ -222,7 +225,7 @@ describe('fetchAudioUrls', () => {
       json: { urls: [{ track_id: 't1', url: 'https://cdn.example/t1.mp3' }] },
     });
 
-    await expect(fetchAudioUrls(['t1'])).resolves.toEqual([
+    await expect(fetchAudioUrls(TRACKS_T1)).resolves.toEqual([
       { trackId: 't1', url: 'https://cdn.example/t1.mp3', version: '' },
     ]);
   });
@@ -239,7 +242,7 @@ describe('fetchAudioUrls', () => {
       },
     });
 
-    await expect(fetchAudioUrls(['t1', 't2'])).resolves.toEqual([
+    await expect(fetchAudioUrls(TRACKS_T1_T2)).resolves.toEqual([
       { trackId: 't1', url: 'https://cdn.example/t1.mp3', version: 'v1' },
       { trackId: 't2', url: 'https://cdn.example/t2.mp3', version: 'v2' },
     ]);
@@ -256,7 +259,7 @@ describe('fetchAudioUrls', () => {
     withSession();
     __http.reply('POST /v1/audio-urls', { status: 200, json: { urls: [] } });
 
-    await fetchAudioUrls(['t1', 't2']);
+    await fetchAudioUrls(TRACKS_T1_T2);
 
     const request = __http.last();
     expect(request.method).toBe('POST');
@@ -268,28 +271,28 @@ describe('fetchAudioUrls', () => {
     withSession();
     __http.reply('POST /v1/audio-urls', { status: 500, json: {} });
 
-    await expect(fetchAudioUrls(['t1'])).rejects.toBeInstanceOf(ApiError);
+    await expect(fetchAudioUrls(TRACKS_T1)).rejects.toBeInstanceOf(ApiError);
   });
 
   it('rejects with NetworkError on a truncated body', async () => {
     withSession();
     __http.reply('POST /v1/audio-urls', { status: 200, malformed: true });
 
-    await expect(fetchAudioUrls(['t1'])).rejects.toBeInstanceOf(NetworkError);
+    await expect(fetchAudioUrls(TRACKS_T1)).rejects.toBeInstanceOf(NetworkError);
   });
 
   it('rejects with NetworkError on a dropped connection', async () => {
     withSession();
     __http.fail('POST /v1/audio-urls');
 
-    await expect(fetchAudioUrls(['t1'])).rejects.toBeInstanceOf(NetworkError);
+    await expect(fetchAudioUrls(TRACKS_T1)).rejects.toBeInstanceOf(NetworkError);
   });
 
   it('never leaks the access token into the request URL', async () => {
     withSession('leak-check-token');
     __http.reply('POST /v1/audio-urls', { status: 200, json: { urls: [] } });
 
-    await fetchAudioUrls(['t1']);
+    await fetchAudioUrls(TRACKS_T1);
 
     expect(__http.last().url).not.toContain('leak-check-token');
   });
@@ -302,7 +305,7 @@ describe('fetchAudioUrls', () => {
       withSession();
       __http.hang('POST /v1/audio-urls');
 
-      const pending = fetchAudioUrls(['t1']);
+      const pending = fetchAudioUrls(TRACKS_T1);
       const caught = pending.catch((e: unknown) => e);
       await Promise.resolve();
       await Promise.resolve();
@@ -321,7 +324,7 @@ describe('fetchAudioUrls', () => {
       withSession();
       __http.hang('POST /v1/audio-urls');
 
-      const pending = fetchAudioUrls(['t1']);
+      const pending = fetchAudioUrls(TRACKS_T1);
       const caught = pending.catch((e: unknown) => e);
       await Promise.resolve();
       await Promise.resolve();
@@ -330,14 +333,14 @@ describe('fetchAudioUrls', () => {
       jest.advanceTimersByTime(2500);
 
       const error = await caught;
-      expect((error as Error).name).toBe('AbortError');
+      expect(instanceOrFail(error, Error).name).toBe('AbortError');
     });
 
     it('clears the timeout on a success well inside the window (no leaked timer)', async () => {
       withSession();
       __http.reply('POST /v1/audio-urls', { status: 200, json: { urls: [] } });
 
-      await fetchAudioUrls(['t1']);
+      await fetchAudioUrls(TRACKS_T1);
 
       expect(jest.getTimerCount()).toBe(0);
     });
@@ -346,7 +349,7 @@ describe('fetchAudioUrls', () => {
       withSession();
       __http.reply('POST /v1/audio-urls', { status: 500, json: {} });
 
-      await expect(fetchAudioUrls(['t1'])).rejects.toBeInstanceOf(ApiError);
+      await expect(fetchAudioUrls(TRACKS_T1)).rejects.toBeInstanceOf(ApiError);
 
       expect(jest.getTimerCount()).toBe(0);
     });
@@ -383,7 +386,7 @@ describe('response decoding', () => {
     ])('rejects %s with a ContractError, not a TypeError', async (_label, body) => {
       replyWith(body);
 
-      await expect(fetchAudioUrls(['t1'])).rejects.toBeInstanceOf(ContractError);
+      await expect(fetchAudioUrls(TRACKS_T1)).rejects.toBeInstanceOf(ContractError);
     });
 
     it.each([
@@ -399,7 +402,7 @@ describe('response decoding', () => {
     ])('refuses a url %p that is not a plain https link', async (url) => {
       replyWithEntry({ url });
 
-      await expect(fetchAudioUrls(['t1'])).rejects.toThrow(
+      await expect(fetchAudioUrls(TRACKS_T1)).rejects.toThrow(
         new ContractError('audio-urls.urls[0].url', 'expected an https url'),
       );
     });
@@ -409,7 +412,7 @@ describe('response decoding', () => {
       async (url) => {
         replyWithEntry({ url });
 
-        await expect(fetchAudioUrls(['t1'])).rejects.toBeInstanceOf(ContractError);
+        await expect(fetchAudioUrls(TRACKS_T1)).rejects.toBeInstanceOf(ContractError);
       },
     );
 
@@ -418,7 +421,7 @@ describe('response decoding', () => {
       async (trackId) => {
         replyWithEntry({ track_id: trackId });
 
-        await expect(fetchAudioUrls(['t1'])).rejects.toThrow(
+        await expect(fetchAudioUrls(TRACKS_T1)).rejects.toThrow(
           new ContractError('audio-urls.urls[0].track_id', 'not a valid id shape'),
         );
       },
@@ -427,19 +430,19 @@ describe('response decoding', () => {
     it.each([7, null, undefined, ['t1']])('refuses a non-string track_id %p', async (trackId) => {
       replyWithEntry({ track_id: trackId });
 
-      await expect(fetchAudioUrls(['t1'])).rejects.toBeInstanceOf(ContractError);
+      await expect(fetchAudioUrls(TRACKS_T1)).rejects.toBeInstanceOf(ContractError);
     });
 
     it.each([1770000000000, true, { v: 1 }])('refuses a non-string version %p', async (version) => {
       replyWithEntry({ version });
 
-      await expect(fetchAudioUrls(['t1'])).rejects.toBeInstanceOf(ContractError);
+      await expect(fetchAudioUrls(TRACKS_T1)).rejects.toBeInstanceOf(ContractError);
     });
 
     it('reads a null version as the unknown version, like an omitted one', async () => {
       replyWithEntry({ version: null });
 
-      await expect(fetchAudioUrls(['t1'])).resolves.toEqual([
+      await expect(fetchAudioUrls(TRACKS_T1)).resolves.toEqual([
         { trackId: 't1', url: 'https://cdn.example/t1.mp3', version: '' },
       ]);
     });
@@ -447,7 +450,7 @@ describe('response decoding', () => {
     it('rejects the whole batch when one entry is bad, pointing at that entry', async () => {
       replyWith({ urls: [VALID_ENTRY, { ...VALID_ENTRY, track_id: 't2', url: 'http://x/t2' }] });
 
-      await expect(fetchAudioUrls(['t1', 't2'])).rejects.toThrow(
+      await expect(fetchAudioUrls(TRACKS_T1_T2)).rejects.toThrow(
         new ContractError('audio-urls.urls[1].url', 'expected an https url'),
       );
     });
@@ -455,7 +458,7 @@ describe('response decoding', () => {
     it('accepts an https url in any letter case', async () => {
       replyWithEntry({ url: 'HTTPS://cdn.example/t1.mp3?X-Amz-Signature=abc%2F' });
 
-      await expect(fetchAudioUrls(['t1'])).resolves.toEqual([
+      await expect(fetchAudioUrls(TRACKS_T1)).resolves.toEqual([
         { trackId: 't1', url: 'HTTPS://cdn.example/t1.mp3?X-Amz-Signature=abc%2F', version: 'v1' },
       ]);
     });

@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { recordedRequests } from '@testing/typedDoubles';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { signInTestUser } from '@testing/signInTestUser';
@@ -26,7 +27,7 @@ afterEach(() => client.clear());
 type RecordedRequest = { query: string; signal: AbortSignal };
 
 const requestFor = (q: string): RecordedRequest | undefined =>
-  (__http.requests as RecordedRequest[]).find((r) => new URLSearchParams(r.query).get('q') === q);
+  recordedRequests<RecordedRequest>().find((r) => new URLSearchParams(r.query).get('q') === q);
 
 describe.each([
   ['tracks', 'GET /v1/tracks', useLibraryTracks],

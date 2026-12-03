@@ -1,9 +1,10 @@
+import type { TrackId } from '@shared/catalog';
 import { recordFailureShown } from '@shared/telemetry';
 import { showAlert } from '@shared/ui/shell/dialogs';
 
 const MAX_MESSAGE_LENGTH = 200;
 
-export type FailureAlert = { surface: string; title: string; message: string; trackId?: string };
+export type FailureAlert = { surface: string; title: string; message: string; trackId?: TrackId };
 
 export function showFailureAlert({ surface, title, message, trackId }: FailureAlert): void {
   recordFailureShown({

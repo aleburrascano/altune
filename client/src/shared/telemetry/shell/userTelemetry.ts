@@ -1,3 +1,4 @@
+import type { TrackId } from '@shared/catalog';
 import type { TelemetryLog } from '@shared/telemetry/ports/telemetry';
 import type { RecordEvent } from '@shared/telemetry/shell/recordEvent';
 
@@ -18,7 +19,7 @@ export type UserActionOutcome = 'tapped' | 'succeeded' | 'failed';
 export type UserActionPayload = {
   action: string;
   outcome: UserActionOutcome;
-  track_id?: string;
+  track_id?: TrackId;
   status?: number;
   correlation_id?: string;
   error?: string;
@@ -27,7 +28,7 @@ export type UserActionPayload = {
 type FailureShownPayload = {
   surface: string;
   message: string;
-  track_id?: string;
+  track_id?: TrackId;
 };
 
 type UserTelemetryDeps = { recordEvent: RecordEvent; log: TelemetryLog };

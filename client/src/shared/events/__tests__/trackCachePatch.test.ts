@@ -1,5 +1,6 @@
 import { expectType, type IsAssignable, type Not } from '@testing/typeAssertions';
 import { QueryClient, type InfiniteData } from '@tanstack/react-query';
+import { partialOf } from '@testing/typedDoubles';
 import { asPlaylistId, asTrackId } from '@shared/catalog';
 import type { PlaylistDetailResponse, ListTracksResponse, TrackResponse } from '@shared/catalog';
 import { libraryKeys, playlistKeys } from '@shared/query';
@@ -541,7 +542,7 @@ describe('track id branding', () => {
 });
 
 describe('the loadAll array cache', () => {
-  const track = {
+  const track = partialOf<TrackResponse>({
     id: asTrackId('t1'),
     title: 'Track One',
     artist: 'Artist One',
@@ -549,7 +550,7 @@ describe('the loadAll array cache', () => {
     duration_seconds: 180,
     added_at: '2024-01-01T00:00:00Z',
     acquisition_status: 'ready',
-  } as unknown as TrackResponse;
+  });
 
   describe('the loadAll array cache', () => {
     it('lives outside the paged-tracks prefix', () => {
@@ -678,12 +679,12 @@ describe('removeTrackFromCaches', () => {
   it('clears the track from every query cache', () => {
     const client = new QueryClient();
     const id = asTrackId('target');
-    client.setQueryData<ListTracksResponse>(libraryKeys.lookup('q'), {
-      items: [{ id }],
-      total: 1,
-    } as unknown as ListTracksResponse);
+    client.setQueryData<ListTracksResponse>(
+      libraryKeys.lookup('q'),
+      partialOf<ListTracksResponse>({ items: [{ id }], total: 1 }),
+    );
     client.setQueryData<InfiniteData<ListTracksResponse>>(libraryKeys.tracks('q', 'sort'), {
-      pages: [{ items: [{ id }], total: 1 } as unknown as ListTracksResponse],
+      pages: [partialOf<ListTracksResponse>({ items: [{ id }], total: 1 })],
       pageParams: [0],
     });
     removeTrackFromCaches(client, id);

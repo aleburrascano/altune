@@ -1,4 +1,5 @@
 import { waitFor } from '@testing-library/react-native';
+import { recordedRequests } from '@testing/typedDoubles';
 import { showFailureAlert } from '@shared/ui';
 
 import { signInTestUser } from '@testing/signInTestUser';
@@ -24,7 +25,7 @@ beforeEach(async () => {
 
 describe('pin batch summaries show the user an alert', () => {
   it('reports failed downloads with the count', () => {
-    reportPinBatch(showFailure, { requested: 3, failed: 2, refused: null } as never);
+    reportPinBatch(showFailure, { requested: 3, failed: 2 });
 
     expect(showFailure.mock.calls).toEqual([
       [
@@ -38,7 +39,7 @@ describe('pin batch summaries show the user an alert', () => {
   });
 
   it('reports downloads that could not be removed', () => {
-    reportUnpinBatch(showFailure, { requested: 4, failed: 1 } as never);
+    reportUnpinBatch(showFailure, { requested: 4, failed: 1 });
 
     expect(showFailure.mock.calls).toEqual([
       [
@@ -69,13 +70,13 @@ describe('pin batch summaries show the user an alert', () => {
 
 describe('pin batch summaries record failure_shown', () => {
   it('records one surface per summary', async () => {
-    reportPinBatch(showFailureAlert, { requested: 3, failed: 2, refused: null } as never);
-    reportUnpinBatch(showFailureAlert, { requested: 4, failed: 1 } as never);
+    reportPinBatch(showFailureAlert, { requested: 3, failed: 2 });
+    reportUnpinBatch(showFailureAlert, { requested: 4, failed: 1 });
     reportStorageFull(showFailureAlert);
 
     const expected = ['library.pin_batch', 'library.unpin_batch', 'library.storage_full'];
     await waitFor(() => expect(__http.countFor(EVENTS)).toBe(expected.length));
-    const surfaces = (__http.requests as { body: string }[]).map(
+    const surfaces = recordedRequests<{ body: string }>().map(
       (r) => JSON.parse(r.body).payload.surface,
     );
     expect(surfaces).toEqual(expected);

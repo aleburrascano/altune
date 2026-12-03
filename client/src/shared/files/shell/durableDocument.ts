@@ -54,7 +54,7 @@ function parseFile(tag: string, file: StoredFile, next: string): ReadDocumentRes
   try {
     const text = file.textSync();
     failure = 'is corrupt';
-    return { status: 'read', document: JSON.parse(text) as DocumentValue };
+    return { status: 'read', document: JSON.parse(text) };
   } catch (error) {
     warn(`${tag} ${fileName(file)} ${failure} (${errorName(error)}); ${next}`);
     return UNREADABLE;
@@ -83,6 +83,13 @@ export type SchemaSpec = {
   current: number;
   migrations: readonly Migration[];
 };
+
+function entriesOf(document: DocumentValue): DocumentValue | undefined {
+  if (typeof document !== 'object' || document === null || Array.isArray(document)) {
+    return undefined;
+  }
+  return document['entries'];
+}
 
 function schemaVersionOf(document: DocumentValue): number {
   if (typeof document !== 'object' || document === null || Array.isArray(document)) return 0;
@@ -127,5 +134,5 @@ export function readVersionedEntries(
       `${tag} ${name} has schema version ${migrated.version}, newer than ${spec.current}; reading what this version understands`,
     );
   }
-  return { status: 'read', entries: (migrated.document as { entries?: DocumentValue }).entries };
+  return { status: 'read', entries: entriesOf(migrated.document) };
 }

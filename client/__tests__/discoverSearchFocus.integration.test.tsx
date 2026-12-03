@@ -5,6 +5,7 @@ import { act, renderRouter, screen } from 'expo-router/testing-library';
 import { DiscoverRoute } from '@/mobile';
 import { useKeyboardShortcuts } from '@shared/ui';
 import { makeIdlePlayback } from '@testing/factories';
+import { mockOf, partialOf } from '@testing/typedDoubles';
 import {
   createPlaybackWrapper,
   createTestQueryClient,
@@ -15,14 +16,14 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 const WINDOW_EVENTS = new Map<string, (event: unknown) => void>();
 
-const fakeWindow = {
+const fakeWindow = partialOf<Window>({
   addEventListener: (type: string, listener: (event: unknown) => void) => {
     WINDOW_EVENTS.set(type, listener);
   },
   removeEventListener: (type: string) => {
     WINDOW_EVENTS.delete(type);
   },
-} as unknown as Window;
+});
 
 function pressSlash(): void {
   WINDOW_EVENTS.get('keydown')?.({
@@ -68,7 +69,7 @@ async function openAt(url: string) {
   return rendered;
 }
 
-const searchInputFocus = TextInput.prototype.focus as jest.Mock;
+const searchInputFocus = mockOf(TextInput.prototype.focus);
 
 beforeEach(async () => {
   WINDOW_EVENTS.clear();

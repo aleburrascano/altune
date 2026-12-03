@@ -1,4 +1,5 @@
 import type { Session } from '@supabase/supabase-js';
+import { installFetch, instanceOrFail, rawSession, rawUser } from '@testing/typedDoubles';
 import { QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
@@ -38,7 +39,7 @@ function clearRequests(): WireRequest[] {
 const retryOptions = retryOptionsWithJitter();
 
 function signedIn() {
-  scriptedAuth(installAuthClient, { access_token: 'tok' } as Session);
+  scriptedAuth(installAuthClient, rawSession({ access_token: 'tok' }));
 }
 
 function deferred<T>() {
@@ -53,10 +54,10 @@ function deferred<T>() {
 
 function holdResponses() {
   const gate = deferred<void>();
-  global.fetch = ((url: string, init: RequestInit) => {
+  installFetch((url: string, init?: RequestInit) => {
     const response = fakeFetch(url, init);
     return gate.promise.then(() => response);
-  }) as typeof fetch;
+  });
   return gate.resolve;
 }
 
@@ -171,7 +172,7 @@ describe('settings mutations retry transient failures', () => {
 
     await waitFor(() => expect(hook.result.current.isError).toBe(true));
     expect(hook.result.current.error).toBeInstanceOf(ApiError);
-    expect((hook.result.current.error as ApiError).status).toBe(BAD_REQUEST.status);
+    expect(instanceOrFail(hook.result.current.error, ApiError).status).toBe(BAD_REQUEST.status);
     expect(clearRequests()).toHaveLength(1);
     hook.unmount();
   });
@@ -225,8 +226,8 @@ describe('the jittered retry backoff', () => {
 });
 
 describe('settings mutations racing a sign-out', () => {
-  const USER_A = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' } as Session['user'];
-  const USER_B = { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' } as Session['user'];
+  const USER_A = rawUser({ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' });
+  const USER_B = rawUser({ id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' });
 
   function sessionFor(user: Session['user'], token: string): Session {
     return {
@@ -236,7 +237,7 @@ describe('settings mutations racing a sign-out', () => {
       expires_in: 3600,
       token_type: 'bearer',
       user,
-    } as Session;
+    };
   }
 
   let auth: ScriptedAuth;

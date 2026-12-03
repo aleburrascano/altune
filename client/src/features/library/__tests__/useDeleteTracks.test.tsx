@@ -1,4 +1,5 @@
 import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
+import { fieldOf, partialOf, recordedRequests } from '@testing/typedDoubles';
 import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
 import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 import {
@@ -69,7 +70,7 @@ const BULK_DELETE_DEADLINE_MS = 60_000;
 const { __http } = require('@testing/doubles/fetch.js');
 
 function recordedUserActions(): Record<string, unknown>[] {
-  return (__http.requests as { body: string }[])
+  return recordedRequests<{ body: string }>()
     .map((r) => JSON.parse(r.body))
     .filter((e) => e.type === 'user_action')
     .map((e) => e.payload);
@@ -212,7 +213,9 @@ describe('useDeleteTracks', () => {
         await act(async () => {
           await jest.advanceTimersByTimeAsync(BULK_DELETE_DEADLINE_MS + REQUEST_TIMEOUT_MS);
         });
-        const outcome = (await run) as { deleted: number; failures: unknown[]; skipped: number };
+        const outcome: { deleted: number; failures: unknown[]; skipped: number } = partialOf(
+          await run,
+        );
 
         expect(mockDeleteTrack.mock.calls.length).toBeLessThan(100);
         expect(outcome.deleted).toBe(0);
@@ -246,7 +249,7 @@ describe('useDeleteTracks', () => {
 
       unmount();
       await act(async () => pending.forEach((resolve) => resolve()));
-      const outcome = (await run) as { deleted: number; skipped: number };
+      const outcome = partialOf<{ deleted: number; skipped: number }>(await run);
 
       expect(mockDeleteTrack).toHaveBeenCalledTimes(BULK_DELETE_CONCURRENCY);
       expect(outcome.deleted).toBe(BULK_DELETE_CONCURRENCY);
@@ -279,7 +282,7 @@ describe('useDeleteTracks', () => {
       expect(cancelled).toEqual([]);
       expect(settled).not.toHaveBeenCalled();
       await act(async () => pending.forEach((resolve) => resolve()));
-      expect(((await run) as { deleted: number }).deleted).toBe(BULK_DELETE_CONCURRENCY);
+      expect(fieldOf(await run, 'deleted')).toBe(BULK_DELETE_CONCURRENCY);
     });
   });
 

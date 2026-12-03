@@ -275,7 +275,7 @@ function measureDiscographyGrid(width: number) {
   });
 }
 
-function renderedWidth(testID: string): unknown {
+function renderedWidth(testID: string): number {
   return StyleSheet.flatten(screen.getByTestId(testID).props.style).width;
 }
 
@@ -312,19 +312,19 @@ describe('DiscographySections(): the grid on the web at 1440px', () => {
 
     expect(screen.getAllByTestId(/^detail-album-\d+$/)).toHaveLength(3);
     expect(renderedWidth('detail-album-0')).toEqual(expect.any(Number));
-    expect(renderedWidth('detail-album-0') as number).toBeGreaterThan(0);
+    expect(renderedWidth('detail-album-0')).toBeGreaterThan(0);
   });
 
   it('sizes cards so 4 to 6 fit the measured width, and resizes them when it changes', () => {
     render(<DiscographySections albums={releases(8, 'album', 'A')} onAlbumPress={jest.fn()} />);
 
     measureDiscographyGrid(640);
-    const at640 = renderedWidth('detail-album-0') as number;
+    const at640 = renderedWidth('detail-album-0');
     expect(at640 * 4).toBeLessThanOrEqual(640);
     expect(at640 * 7).toBeGreaterThan(640);
 
     measureDiscographyGrid(1200);
-    const at1200 = renderedWidth('detail-album-0') as number;
+    const at1200 = renderedWidth('detail-album-0');
     expect(at1200 * 4).toBeLessThanOrEqual(1200);
     expect(at1200 * 7).toBeGreaterThan(1200);
     expect(at1200).toBeGreaterThan(at640);
@@ -346,10 +346,10 @@ describe('DiscographySections(): the grid on the web at 1440px', () => {
     render(<DiscographySections albums={releases(8, 'album', 'A')} onAlbumPress={jest.fn()} />);
 
     measureDiscographyGrid(0);
-    expect(renderedWidth('detail-album-0') as number).toBeGreaterThanOrEqual(0);
+    expect(renderedWidth('detail-album-0')).toBeGreaterThanOrEqual(0);
 
     measureDiscographyGrid(120);
-    const narrow = renderedWidth('detail-album-0') as number;
+    const narrow = renderedWidth('detail-album-0');
     expect(narrow).toBeGreaterThanOrEqual(0);
     expect(narrow * 4).toBeLessThanOrEqual(120);
   });

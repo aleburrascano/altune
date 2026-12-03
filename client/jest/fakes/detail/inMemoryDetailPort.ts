@@ -6,6 +6,7 @@ import type {
   TrackResponse,
 } from '@shared/catalog';
 import { asTrackId } from '@shared/catalog';
+import { partialOf } from '../../typedDoubles';
 import type { DetailPort } from '@features/detail';
 
 type ArtistContentResponse = Awaited<ReturnType<DetailPort['getArtistContent']>>;
@@ -86,7 +87,7 @@ function emptyDeezer(): DeezerEnrichmentResponse {
 }
 
 function trackFrom(body: CreateTrackRequest, id: string): TrackResponse {
-  return {
+  return partialOf<TrackResponse>({
     id: asTrackId(id),
     title: body.title,
     artist: body.artist,
@@ -101,7 +102,7 @@ function trackFrom(body: CreateTrackRequest, id: string): TrackResponse {
     album_artist: body.album_artist,
     isrc: body.isrc,
     ...(body.featured_artists === undefined ? {} : { featured_artists: body.featured_artists }),
-  } as TrackResponse;
+  });
 }
 
 function trackPage(items: readonly TrackResponse[], limit: number, offset: number) {

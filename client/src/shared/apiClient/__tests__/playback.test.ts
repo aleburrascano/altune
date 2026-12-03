@@ -1,5 +1,6 @@
 import { getQueueState, saveQueueState, ApiError, NetworkError } from '@shared/apiClient';
 import type { QueueStateResponse, SaveQueueStateRequest } from '@shared/apiClient';
+import { partialOf } from '@testing/typedDoubles';
 import {
   installSessionLookup,
   type SessionLookup,
@@ -88,7 +89,7 @@ describe('getQueueState', () => {
       };
       __http.reply('GET /v1/playback/queue-state', { status: 200, json: wire });
 
-      const result = (await getQueueState()) as QueueStateResponse;
+      const result = partialOf<QueueStateResponse>(await getQueueState());
       expect(result.natural_order).toBeUndefined();
       expect(result.track_ids).toEqual(['t1']);
     });
@@ -105,7 +106,7 @@ describe('getQueueState', () => {
       delete wire.current_track;
       __http.reply('GET /v1/playback/queue-state', { status: 200, json: wire });
 
-      const result = (await getQueueState()) as QueueStateResponse;
+      const result = partialOf<QueueStateResponse>(await getQueueState());
       expect(result.current_track).toBeUndefined();
     });
 
@@ -120,7 +121,7 @@ describe('getQueueState', () => {
       const wire = { ...fullQueueStateWire(), source: null, source_id: 'playlist:p1' };
       __http.reply('GET /v1/playback/queue-state', { status: 200, json: wire });
 
-      const result = (await getQueueState()) as typeof wire;
+      const result = partialOf<typeof wire>(await getQueueState());
       expect(result.source).toBeNull();
       expect(result.source_id).toBe('playlist:p1');
     });

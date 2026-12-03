@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react';
 
+import type { UserId } from '@shared/catalog';
 import type { RecoveryUnlockSource } from '@features/signIn/core/recoveryUnlockSource';
 
 export function useRecoveryUnlocked(
   recovery: RecoveryUnlockSource,
-  userId: string | null,
+  userId: UserId | null,
 ): boolean {
   function isUnlocked(): boolean {
     return recovery.isUnlocked(userId);

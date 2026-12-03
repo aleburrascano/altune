@@ -1,5 +1,13 @@
 import { testQueue as useQueueStore } from '@testing/fakes/queue/testQueue';
 import TrackPlayer, { Event } from 'react-native-track-player';
+import {
+  addCalls,
+  addedTracks,
+  lastAddCall,
+  trackPlayerDouble,
+  trackPlayerMocks,
+} from '@testing/fakes/trackPlayerDouble';
+import { mockOf } from '@testing/typedDoubles';
 import { asTrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
 import { orderedQueueTracks } from '@features/player/core/queueTypes';
 import { ApiError } from '@shared/failure';
@@ -125,7 +133,7 @@ beforeAll(() => {
   loadImageAndArtworkBeforeAnyTestStartsItsClock();
 }, FIRST_TRACK_BUILD_LOADS_IMAGE_AND_ARTWORK_TIMEOUT_MS);
 
-const { __player } = jest.requireMock('react-native-track-player');
+const __player = trackPlayerDouble;
 const { __http } = require('@testing/doubles/fetch.js');
 
 function installMemoryPort(
@@ -160,7 +168,7 @@ function holdFirstUrlFetch(): () => void {
   return release;
 }
 
-const nativePlayer = TrackPlayer as unknown as Record<string, jest.Mock>;
+const nativePlayer = trackPlayerMocks;
 const STUBBED_PLAYER_METHODS = [
   'add',
   'getActiveTrack',
@@ -174,11 +182,11 @@ const STUBBED_PLAYER_METHODS = [
   'skip',
 ] as const;
 const defaultPlayerImpls = new Map(
-  STUBBED_PLAYER_METHODS.map((name) => [name, nativePlayer[name]!.getMockImplementation()]),
+  STUBBED_PLAYER_METHODS.map((name) => [name, nativePlayer[name].getMockImplementation()]),
 );
 
 function restorePlayerDefault(name: (typeof STUBBED_PLAYER_METHODS)[number]): void {
-  nativePlayer[name]!.mockReset().mockImplementation(defaultPlayerImpls.get(name));
+  nativePlayer[name].mockReset().mockImplementation(defaultPlayerImpls.get(name));
 }
 
 beforeEach(async () => {
@@ -195,7 +203,7 @@ afterEach(() => {
 
 describe('loadNativeQueue rollback of a failed add', () => {
   function lastCallOrder(fn: unknown): number {
-    const order = (fn as jest.Mock).mock.invocationCallOrder;
+    const order = mockOf(fn).mock.invocationCallOrder;
     return order[order.length - 1] ?? -1;
   }
 
@@ -216,7 +224,7 @@ describe('loadNativeQueue rollback of a failed add', () => {
 
     it('surfaces the add error even when the rollback reset also fails', async () => {
       const addError = new Error('add failed');
-      (TrackPlayer.add as jest.Mock).mockImplementationOnce(async () => {
+      trackPlayerMocks.add.mockImplementationOnce(async () => {
         __player.failNext('reset', new Error('reset failed'));
         throw addError;
       });
@@ -229,7 +237,7 @@ describe('loadNativeQueue rollback of a failed add', () => {
 
     it('skips the rollback when a newer load superseded it before the add rejected', async () => {
       const addError = new Error('late add rejection');
-      (TrackPlayer.add as jest.Mock).mockImplementationOnce(async () => {
+      trackPlayerMocks.add.mockImplementationOnce(async () => {
         claimLoad();
         throw addError;
       });
@@ -251,7 +259,7 @@ describe('loadNativeQueue rollback of a failed add', () => {
 
 describe('native ops superseded by a newer load', () => {
   function supersedeDuring(fn: unknown): void {
-    (fn as jest.Mock).mockImplementationOnce(async () => {
+    mockOf(fn).mockImplementationOnce(async () => {
       claimLoad();
     });
   }
@@ -294,7 +302,7 @@ describe('native ops superseded by a newer load', () => {
     });
 
     it('tail rebuild: no add after a newer load claimed the token during the active-track lookup', async () => {
-      const getActive = TrackPlayer.getActiveTrack as jest.Mock;
+      const getActive = trackPlayerMocks.getActiveTrack;
       getActive.mockImplementationOnce(async () => undefined);
       supersedeDuring(getActive);
 
@@ -324,9 +332,7 @@ describe('presign failure and pinned audio', () => {
   }
 
   function addedUrls(): string[] {
-    return (__player.calls('add') as unknown[][]).flatMap(([arg]) =>
-      (Array.isArray(arg) ? arg : [arg]).map((t: { url: string }) => t.url),
-    );
+    return addedTracks().map((t) => t.url);
   }
 
   beforeEach(() => {
@@ -408,8 +414,7 @@ describe('native queue ops superseded by a sign-out or queue switch', () => {
   const B_TRACK = libraryTrackWithId('trk-of-b');
 
   function nativeAddedIds(): string[] {
-    const addCalls = __player.calls('add') as [{ id: string } | { id: string }[]][];
-    return addCalls.flatMap(([added]) => (Array.isArray(added) ? added : [added])).map((t) => t.id);
+    return addedTracks().map((t) => t.id);
   }
 
   describe('native queue ops in flight at sign-out (#827)', () => {
@@ -487,18 +492,17 @@ describe('native queue ops superseded by a sign-out or queue switch', () => {
 describe('the presign window', () => {
   function presignedTrackIds(): Set<string> {
     const ids = new Set<string>();
-    for (const req of __http.requests as { path: string; body?: string }[]) {
+    const requests: { path: string; body?: string }[] = __http.requests;
+    for (const req of requests) {
       if (req.path !== '/v1/audio-urls' || typeof req.body !== 'string') continue;
-      const parsed = JSON.parse(req.body) as { track_ids?: string[] };
+      const parsed: { track_ids?: string[] } = JSON.parse(req.body);
       for (const id of parsed.track_ids ?? []) ids.add(id);
     }
     return ids;
   }
 
   function addedTrackKeys(): string[][] {
-    return (__player.calls('add') as unknown[][]).map(([arg]) =>
-      (Array.isArray(arg) ? arg : [arg]).map((t) => (t as { id: string }).id),
-    );
+    return addCalls().map((call) => call.map((t) => t.id));
   }
 
   function loadedQueue(count: number, startIndex: number): Promise<void> {
@@ -652,9 +656,12 @@ describe('the presign window', () => {
     function onActiveTrackChanged(): (data: { index: number; track: { id: string } }) => void {
       const registration = __player
         .calls('addEventListener')
-        .find(([event]: [unknown]) => event === Event.PlaybackActiveTrackChanged);
-      if (!registration) throw new Error('no PlaybackActiveTrackChanged listener was registered');
-      return registration[1];
+        .find(([event]) => event === Event.PlaybackActiveTrackChanged);
+      const listener = registration?.[1];
+      if (typeof listener !== 'function') {
+        throw new Error('no PlaybackActiveTrackChanged listener was registered');
+      }
+      return (data) => listener(data);
     }
 
     afterEach(() => {
@@ -678,7 +685,7 @@ describe('the presign window', () => {
 });
 
 describe('presign failure trace', () => {
-  const player = TrackPlayer as unknown as { getQueue: jest.Mock; add: jest.Mock; load: jest.Mock };
+  const player = trackPlayerMocks;
 
   let logged: RecordedLogs;
 
@@ -753,7 +760,7 @@ describe('insertNativeTrackNext', () => {
     installMemoryPort();
   });
 
-  const player = TrackPlayer as unknown as Record<string, jest.Mock>;
+  const player = trackPlayerMocks;
 
   const A = libraryTrackWithId('a');
   const B = libraryTrackWithId('b');
@@ -788,7 +795,7 @@ describe('reorderUpcomingNative against native auto-advance and reorder bursts',
   });
 
   type NativeItem = { id: string };
-  const player = TrackPlayer as unknown as Record<string, jest.Mock>;
+  const player = trackPlayerMocks;
 
   let nativeQueue: NativeItem[];
   let nativeIndex: number;
@@ -958,7 +965,7 @@ describe('reorderUpcomingNative against the live store queue', () => {
   });
 
   type NativeItem = { id: string };
-  const player = TrackPlayer as unknown as Record<string, jest.Mock>;
+  const player = trackPlayerMocks;
 
   let nativeQueue: NativeItem[];
   let nativeIndex: number;
@@ -1136,10 +1143,7 @@ describe('loadNativeQueue presign window', () => {
 
     await loadNativeQueue(tracks, 1, { autoplay: false });
 
-    const added = (TrackPlayer.add as jest.Mock).mock.calls.at(-1)?.[0] as {
-      id: string;
-      url: string;
-    }[];
+    const added = lastAddCall();
     expect(added.map((t) => t.id)).toEqual(tracks.map(trackKey));
     expect(added.map((t) => t.url)).toEqual([
       expect.not.stringContaining('cdn.example'),
@@ -1154,7 +1158,7 @@ describe('loadNativeQueue presign window', () => {
 
     await loadNativeQueue(tracks, 7, { autoplay: false });
 
-    const added = (TrackPlayer.add as jest.Mock).mock.calls.at(-1)?.[0] as { url: string }[];
+    const added = lastAddCall();
     expect(added.at(-1)?.url).toBe('https://cdn.example/c.mp3');
   });
 
@@ -1164,7 +1168,7 @@ describe('loadNativeQueue presign window', () => {
 
     await loadNativeQueue(tracks, -1, { autoplay: false });
 
-    const added = (TrackPlayer.add as jest.Mock).mock.calls.at(-1)?.[0] as { url: string }[];
+    const added = lastAddCall();
     expect(added[0]?.url).toBe('https://cdn.example/a.mp3');
   });
 
@@ -1174,15 +1178,13 @@ describe('loadNativeQueue presign window', () => {
 
     await loadNativeQueue(tracks, 1, { autoplay: false });
 
-    const added = (TrackPlayer.add as jest.Mock).mock.calls.at(-1)?.[0] as {
-      headers?: Record<string, string>;
-    }[];
+    const added = lastAddCall();
     expect(Object.keys(added[0]?.headers ?? {}).length).toBeGreaterThan(0);
   });
 });
 
 describe('a tail rebuild that outlived the lock deadline', () => {
-  const player = TrackPlayer as unknown as Record<string, jest.Mock>;
+  const player = trackPlayerMocks;
 
   const A = libraryTrackWithId('a');
   const B = libraryTrackWithId('b');
@@ -1370,10 +1372,9 @@ describe('a failed presign leaves the presign window unmarked', () => {
   }
 
   function lastAddedUrlOf(key: string): string | undefined {
-    const adds = (__player.calls('add') as unknown[][]).flatMap(([arg]) =>
-      Array.isArray(arg) ? arg : [arg],
-    ) as { id: string; url: string }[];
-    return adds.filter((t) => t.id === key).at(-1)?.url;
+    return addedTracks()
+      .filter((t) => t.id === key)
+      .at(-1)?.url;
   }
 
   beforeEach(() => {

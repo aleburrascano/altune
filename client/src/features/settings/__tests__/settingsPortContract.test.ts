@@ -1,4 +1,5 @@
 import React from 'react';
+import { instanceOrFail } from '@testing/typedDoubles';
 import { QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
@@ -19,6 +20,7 @@ const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 
 const BACKFILL_PATH = '/v1/tracks/featured-backfill';
 const SERVER_ERROR_STATUS = 500;
+const BAD_REQUEST_STATUS = 400;
 
 const donePage: BackfillFeaturedResult = {
   scanned: 3,
@@ -148,7 +150,7 @@ describe('httpSettingsPort on the wire', () => {
       const error = await outcome;
 
       expect(error).toBeInstanceOf(NetworkError);
-      expect((error as NetworkError).failure).toBe('timeout');
+      expect(instanceOrFail(error, NetworkError).failure).toBe('timeout');
       expect(__http.last().signal.aborted).toBe(true);
       expect(__http.countFor(`POST ${BACKFILL_PATH}`)).toBe(1);
     } finally {
@@ -194,7 +196,7 @@ describe('useBackfillFeatured on the HTTP port the composition root provides', (
 
     await waitFor(() => expect(hook.result.current.isError).toBe(true));
     expect(hook.result.current.error).toBeInstanceOf(ApiError);
-    expect((hook.result.current.error as ApiError).status).toBe(400);
+    expect(instanceOrFail(hook.result.current.error, ApiError).status).toBe(BAD_REQUEST_STATUS);
     expect(hook.result.current.data).toBeUndefined();
     const backfillQueries = __http.requests
       .filter((r: { path: string }) => r.path === BACKFILL_PATH)

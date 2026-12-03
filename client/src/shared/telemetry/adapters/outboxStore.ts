@@ -1,3 +1,4 @@
+import { isRecord } from '@shared/apiClient';
 import {
   createFileStoreSlot,
   deleteDocument,
@@ -42,8 +43,8 @@ function isClientEventType(value: unknown): value is ClientEventType {
 }
 
 function isPersistedEntry(e: unknown): e is OutboxEntry {
-  if (typeof e !== 'object' || e === null) return false;
-  const record = e as Record<string, unknown>;
+  if (!isRecord(e)) return false;
+  const record = e;
   if (!isClientEventType(record['type'])) return false;
   if (typeof record['event_id'] !== 'string' || record['event_id'].length === 0) return false;
   if (record['owner_user_id'] !== undefined && typeof record['owner_user_id'] !== 'string') {

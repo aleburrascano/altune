@@ -1,4 +1,5 @@
 import type { TrackKey } from '@shared/catalog';
+import { trackKeyOf } from '@testing/typedDoubles';
 
 import {
   createRecoveryBudget,
@@ -9,8 +10,8 @@ const MAX_TRACKED_RECOVERIES = 64;
 const RECOVERY_ATTEMPTS_PER_TRACK = 2;
 const RECOVERY_COOLDOWN_BASE_MS = 30_000;
 
-const KEY = 'library:trk-1' as TrackKey;
-const OTHER_KEY = 'library:trk-2' as TrackKey;
+const KEY = trackKeyOf('library:trk-1');
+const OTHER_KEY = trackKeyOf('library:trk-2');
 const START = Date.parse('2026-09-19T10:00:00Z');
 const MEMORY_WINDOW_MS = 10 * 60_000;
 
@@ -85,7 +86,7 @@ describe('claimRecoveryAttempt', () => {
 
   it('refuses a new key once it tracks the maximum number of failing tracks', () => {
     for (let i = 0; i < MAX_TRACKED_RECOVERIES; i += 1) {
-      claimRecoveryAttempt(`library:f${i}` as TrackKey, START);
+      claimRecoveryAttempt(trackKeyOf(`library:f${i}`), START);
     }
 
     expect(claimRecoveryAttempt(OTHER_KEY, START)).toBe(false);
@@ -94,7 +95,7 @@ describe('claimRecoveryAttempt', () => {
   it('still serves a tracked key when the table is full', () => {
     claimRecoveryAttempt(KEY, START);
     for (let i = 1; i < MAX_TRACKED_RECOVERIES; i += 1) {
-      claimRecoveryAttempt(`library:f${i}` as TrackKey, START);
+      claimRecoveryAttempt(trackKeyOf(`library:f${i}`), START);
     }
 
     expect(claimRecoveryAttempt(KEY, START)).toBe(true);

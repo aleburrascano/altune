@@ -1,4 +1,5 @@
-import type { PlaybackTrack, TrackId } from '@shared/catalog';
+import type { PlaybackTrack } from '@shared/catalog';
+import { partialOf } from '@testing/typedDoubles';
 import {
   canRetryPlaybackError,
   endedLabel,
@@ -19,12 +20,12 @@ describe('playerStatus', () => {
   });
 
   it('returns the library track id from a library source', () => {
-    const track = { source: { kind: 'library', trackId: 't1' as TrackId } } as PlaybackTrack;
+    const track = partialOf<PlaybackTrack>({ source: { kind: 'library', trackId: 't1' } });
     expect(libraryTrackId(track)).toBe('t1');
   });
 
   it('returns undefined for a preview source', () => {
-    const track = { source: { kind: 'preview', previewUrl: 'x' } } as PlaybackTrack;
+    const track = partialOf<PlaybackTrack>({ source: { kind: 'preview', previewUrl: 'x' } });
     expect(libraryTrackId(track)).toBeUndefined();
   });
 });

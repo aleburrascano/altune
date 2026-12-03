@@ -1,4 +1,5 @@
 import type { Favorite, FavoriteRef } from '@features/discovery/core/favorites';
+import { installFetch } from '@testing/typedDoubles';
 import { asFavoriteKey } from '@shared/catalog';
 import { signInTestUser } from '@testing/signInTestUser';
 import { httpFavoritesPort } from '@features/discovery/adapters/http/discoveryHttp';
@@ -24,7 +25,7 @@ function wireFavorite(ref: FavoriteRef): Favorite {
 
 function serveFavoritesOverHttp(): FavoritesPort {
   let stored: Favorite[] = [];
-  global.fetch = ((url: string, init?: RequestInit) => {
+  installFetch((url: string, init?: RequestInit) => {
     const method = String(init?.method ?? 'GET').toUpperCase();
     const path = String(url).replace(/^[a-z]+:\/\/[^/]+/, '');
     if (path === FAVORITES_PATH) {
@@ -46,7 +47,7 @@ function serveFavoritesOverHttp(): FavoritesPort {
       }
     }
     return fakeFetch(url, init);
-  }) as typeof fetch;
+  });
   return httpFavoritesPort;
 }
 

@@ -1,8 +1,9 @@
 import { trackToDiscoveryResult, asTrackId } from '@shared/catalog';
 import type { FeaturedArtist, TrackResponse } from '@shared/catalog';
+import { partialOf } from '@testing/typedDoubles';
 
 function makeTrack(overrides: Partial<TrackResponse> = {}): TrackResponse {
-  return {
+  return partialOf<TrackResponse>({
     id: asTrackId('track-1'),
     title: 'Midnight City',
     artist: 'M83',
@@ -19,7 +20,7 @@ function makeTrack(overrides: Partial<TrackResponse> = {}): TrackResponse {
     isrc: null,
     audio_ref: null,
     ...overrides,
-  } as TrackResponse;
+  });
 }
 
 describe('trackToDiscoveryResult — fixed shape', () => {
@@ -109,7 +110,7 @@ describe('trackToDiscoveryResult — track_number spread arm: != null, so 0 surv
 describe('trackToDiscoveryResult — featured_artists spread arm: truthiness + length > 0, unlike the other three', () => {
   it('omits featured_artists when the field is absent (undefined), a real optional-field arrival shape', () => {
     const track = makeTrack();
-    delete (track as { featured_artists?: FeaturedArtist[] }).featured_artists;
+    Reflect.deleteProperty(track, 'featured_artists');
     expect(trackToDiscoveryResult(track).extras).not.toHaveProperty('featured_artists');
   });
 

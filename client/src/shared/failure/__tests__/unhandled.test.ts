@@ -1,11 +1,12 @@
 import { unhandled } from '@shared/failure';
+import { partialOf } from '@testing/typedDoubles';
 
 const FAKE_SECRET = 'otp-9f3a1c-not-a-real-credential';
 const NUMERIC_VALUE = 42;
 
 function messageOf(value: unknown): string {
   try {
-    unhandled(value as never);
+    unhandled(partialOf<never>(value));
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
   }
@@ -14,7 +15,7 @@ function messageOf(value: unknown): string {
 
 describe('unhandled', () => {
   it('throws an Error', () => {
-    expect(() => unhandled('surprise' as never)).toThrow(Error);
+    expect(() => unhandled(partialOf<never>('surprise'))).toThrow(Error);
   });
 
   it('names the kind of an object that has one', () => {

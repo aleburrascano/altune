@@ -1,10 +1,11 @@
 import { renderHook } from '@testing-library/react-native';
+import { fakeOf } from '@testing/typedDoubles';
 import { asPlaylistId } from '@shared/catalog';
 import type { PlaylistResponse } from '@shared/catalog';
 import { useLibraryNavigation } from '@features/library/view/useLibraryNavigation';
 
 function makeRouter() {
-  return { push: jest.fn() } as unknown as Parameters<typeof useLibraryNavigation>[0];
+  return fakeOf<Parameters<typeof useLibraryNavigation>[0]>({ push: jest.fn() });
 }
 
 function playlist(id: string): PlaylistResponse {

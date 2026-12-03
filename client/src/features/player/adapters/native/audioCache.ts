@@ -1,6 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
-import type { TrackId, PlaybackTrack } from '@shared/catalog';
+import { parseTrackId, type TrackId, type PlaybackTrack } from '@shared/catalog';
 
 import { warnPlayback } from '@features/player/core/errors';
 import { libraryTrackId } from '@features/player/core/playerStatus';
@@ -21,17 +21,24 @@ function baseName(uri: string): string {
   return uri.split('/').pop() ?? '';
 }
 
-export function buildCacheFileName(trackId: string, version: string, ext: string): string {
+export function buildCacheFileName(trackId: TrackId, version: string, ext: string): string {
   return `${trackId}.${version}${ext}`;
 }
 
-export function buildPartialCacheFileName(trackId: string, version: string, ext: string): string {
+export function buildPartialCacheFileName(trackId: TrackId, version: string, ext: string): string {
   return `${buildCacheFileName(trackId, version, ext)}.part`;
 }
 
-function parseCacheFileName(name: string): { trackId: string; version: string; finished: boolean } {
-  const [trackId = '', version = '', ...extension] = name.split('.');
-  return { trackId, version, finished: extension.length === 1 };
+type ParsedCacheFileName = { trackId: TrackId | null; version: string; finished: boolean };
+
+function parseCacheFileName(name: string): ParsedCacheFileName {
+  const [rawTrackId = '', version = '', ...extension] = name.split('.');
+  const parsed = parseTrackId(rawTrackId);
+  return {
+    trackId: parsed.ok ? parsed.value : null,
+    version,
+    finished: extension.length === 1,
+  };
 }
 
 export function findCached(trackId: TrackId, version: string): File | null {
@@ -74,7 +81,7 @@ export function evictAllCached(): void {
   deleteEach(cacheEntries());
 }
 
-function trackIdOf(file: File): string {
+function trackIdOf(file: File): TrackId | null {
   return parseCacheFileName(baseName(file.uri)).trackId;
 }
 
@@ -87,7 +94,7 @@ function sizeOf(file: File): number {
   }
 }
 
-function libraryIdAt(ordered: readonly PlaybackTrack[], index: number): string | undefined {
+function libraryIdAt(ordered: readonly PlaybackTrack[], index: number): TrackId | undefined {
   const track = ordered[index];
   return track ? libraryTrackId(track) : undefined;
 }
@@ -142,7 +149,10 @@ export function evict(
     }),
   );
   enforceByteCap(
-    files.filter((file) => keep.has(trackIdOf(file))),
+    files.filter((file) => {
+      const id = trackIdOf(file);
+      return id !== null && keep.has(id);
+    }),
     ordered,
     currentIndex,
     maxBytes,

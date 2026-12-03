@@ -1,3 +1,4 @@
+import { asUserId } from '@shared/catalog';
 import { type AuthLinkIntent, parseAuthLink } from '@features/signIn/core/parseAuthLink';
 import {
   completeAuthIntent,
@@ -198,7 +199,7 @@ describe('the outcome it reports', () => {
 });
 
 describe('PKCE-only credential exchange', () => {
-  const VERIFIED_USER = 'user-a';
+  const VERIFIED_USER = asUserId('user-a');
 
   const VERIFIED = { data: { user: { id: VERIFIED_USER }, session: {} }, error: null };
 
@@ -294,7 +295,7 @@ describe('PKCE-only credential exchange', () => {
 });
 
 describe('binding the OTP type to the link path', () => {
-  const VERIFIED_USER = 'user-a';
+  const VERIFIED_USER = asUserId('user-a');
 
   const VERIFIED = { data: { user: { id: VERIFIED_USER }, session: {} }, error: null };
 
@@ -392,9 +393,9 @@ describe('binding the OTP type to the link path', () => {
 });
 
 describe('unlocking the reset-password screen', () => {
-  const VERIFIED_USER = 'user-a';
+  const VERIFIED_USER = asUserId('user-a');
 
-  const OTHER_USER = 'user-b';
+  const OTHER_USER = asUserId('user-b');
 
   function verified(userId: string | null) {
     return { data: { user: userId === null ? null : { id: userId }, session: {} }, error: null };
@@ -803,7 +804,7 @@ describe('refusing to swap a signed-in session', () => {
     expect(result).toEqual({ kind: 'failure', cause: 'session_already_active' });
     expect(auth.verifyOtp).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
-    expect(recovery.isUnlocked('attacker')).toBe(false);
+    expect(recovery.isUnlocked(asUserId('attacker'))).toBe(false);
   });
 
   it('spends a recovery link as before when no session exists', async () => {

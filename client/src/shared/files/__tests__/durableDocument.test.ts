@@ -7,6 +7,7 @@ import {
   type SchemaSpec,
 } from '@shared/files';
 import { setLogger } from '@shared/log';
+import { partialOf } from '@testing/typedDoubles';
 import {
   createMemoryFileStore,
   type MemoryFileStore,
@@ -180,7 +181,7 @@ describe('reading a versioned document', () => {
     migrations: [
       (bare) => ({ schemaVersion: 1, entries: { items: bare } }),
       (v1) => {
-        const doc = v1 as { entries: object };
+        const doc = partialOf<{ entries: object }>(v1);
         return { ...doc, schemaVersion: 2, entries: { ...doc.entries, extra: true } };
       },
     ],

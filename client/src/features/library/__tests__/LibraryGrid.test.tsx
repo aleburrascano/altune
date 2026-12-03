@@ -140,14 +140,15 @@ const probePlaylistList = Array.from({ length: 11 }, (_, i) => ({
   updated_at: '2026-01-01T00:00:00Z',
 }));
 
-function probeAlbums(paging?: unknown) {
+function probeAlbums(paging?: ReturnType<typeof probePaging>) {
+  const pagingProps = paging ? { paging } : undefined;
   return render(
     <AlbumsGrid
       albums={probeAlbumList}
       emptyLabel="No albums yet"
       refresh={idleRefresh()}
       onAlbumPress={jest.fn()}
-      {...(paging ? { paging: paging as never } : {})}
+      {...pagingProps}
     />,
   );
 }
@@ -163,14 +164,15 @@ function probeArtists() {
   );
 }
 
-function probePlaylists(paging?: unknown) {
+function probePlaylists(paging?: ReturnType<typeof probePaging>) {
+  const pagingProps = paging ? { paging } : undefined;
   return render(
     <PlaylistsGrid
       playlists={probePlaylistList}
       refresh={idleRefresh()}
       onPlaylistPress={jest.fn()}
       onCreatePress={jest.fn()}
-      {...(paging ? { paging: paging as never } : {})}
+      {...pagingProps}
     />,
   );
 }
@@ -200,7 +202,8 @@ function playlistCover(): ReactTestInstance {
 }
 
 function playlistCoverSize(): number {
-  return StyleSheet.flatten(playlistCover().props.style).width as number;
+  const { width }: { width: number } = StyleSheet.flatten(playlistCover().props.style);
+  return width;
 }
 
 describe('library grids — wide web layout', () => {

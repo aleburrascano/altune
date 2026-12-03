@@ -1,13 +1,14 @@
+import type { UserId } from '@shared/catalog';
 import { monotonicNow, wallNow } from '@shared/timing';
 import type { RecoveryUnlockSource } from '@features/signIn/core/recoveryUnlockSource';
 
 const RECOVERY_UNLOCK_WINDOW_MS = 300_000;
 
-type RecoveryUnlock = { userId: string; openedAt: number; openedTick: number };
+type RecoveryUnlock = { userId: UserId; openedAt: number; openedTick: number };
 
 export interface RecoveryUnlockStore extends RecoveryUnlockSource {
-  mark(userId: string, now?: number, tick?: number): void;
-  isUnlocked(userId: string | null, now?: number, tick?: number): boolean;
+  mark(userId: UserId, now?: number, tick?: number): void;
+  isUnlocked(userId: UserId | null, now?: number, tick?: number): boolean;
 }
 
 type OnSignOut = (listener: () => void) => () => void;
@@ -43,7 +44,7 @@ export function createRecoveryUnlockStore(onSignOut: OnSignOut): RecoveryUnlockS
     windowTimer = setTimeout(() => closeWindowWhenSpent(wallNow(), monotonicNow()), remaining);
   }
 
-  function mark(userId: string, now: number = wallNow(), tick: number = monotonicNow()): void {
+  function mark(userId: UserId, now: number = wallNow(), tick: number = monotonicNow()): void {
     unlock = { userId, openedAt: now, openedTick: tick };
     closeWindowWhenSpent(now, tick);
     emit();
@@ -57,7 +58,7 @@ export function createRecoveryUnlockStore(onSignOut: OnSignOut): RecoveryUnlockS
   }
 
   function isUnlocked(
-    userId: string | null,
+    userId: UserId | null,
     now: number = wallNow(),
     tick: number = monotonicNow(),
   ): boolean {

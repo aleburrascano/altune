@@ -1,6 +1,7 @@
 import { createMemoryAuthPort } from '@features/signIn/__tests__/fakes';
 import { httpAuthPort } from '@features/signIn/adapters/http/signInHttp';
 import { type AuthPort } from '@features/signIn/ports/ports';
+import { installFetch, parseJson } from '@testing/typedDoubles';
 
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 
@@ -35,11 +36,11 @@ describe('http adapter', () =>
   authPortContract(() => {
     const posted: string[] = [];
     __http.reply(`POST ${AUTH_FAILURES_PATH}`, { status: 204 });
-    global.fetch = ((url: string, init?: RequestInit) => {
+    installFetch((url, init) => {
       if (String(url).endsWith(AUTH_FAILURES_PATH)) {
-        posted.push((JSON.parse(String(init?.body)) as { reason: string }).reason);
+        posted.push(parseJson<{ reason: string }>(String(init?.body)).reason);
       }
       return fakeFetch(url, init);
-    }) as typeof fetch;
+    });
     return { port: httpAuthPort, reported: () => posted };
   }));

@@ -1,11 +1,11 @@
-import type { Session } from '@supabase/supabase-js';
+import { rawSession } from '@testing/typedDoubles';
 
 import { accountEmail } from '@features/settings/core/accountEmail';
 
 describe('accountEmail', () => {
   const signedIn = (email: string | undefined) => ({
     status: 'signed-in' as const,
-    session: { user: { email } } as Session,
+    session: rawSession({ user: { email } }),
   });
 
   it('is the signed-in user email', () => {

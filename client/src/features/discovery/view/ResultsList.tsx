@@ -81,13 +81,13 @@ type ResultsHeaderProps<T> = {
   common: ResultsCommonProps;
   paired: boolean;
   headerExtra: ReactNode;
-  firstItem: T;
+  firstItem: T | undefined;
   renderItem: ListRenderItem<T>;
 };
 
 function pairedOrExtra<T>(props: ResultsHeaderProps<T>): ReactNode {
   const { paired, headerExtra, firstItem, renderItem } = props;
-  if (!paired) return headerExtra;
+  if (!paired || firstItem === undefined) return headerExtra;
   return <PairedHeader headerExtra={headerExtra} item={firstItem} renderItem={renderItem} />;
 }
 
@@ -169,7 +169,7 @@ function usePairedFirstItem<T>(
 
 function resultsHeaderProps<T>(props: ResultsListProps<T>, paired: boolean): ResultsHeaderProps<T> {
   const { common, headerExtra, renderItem } = props;
-  return { common, paired, headerExtra, firstItem: props.data[0] as T, renderItem };
+  return { common, paired, headerExtra, firstItem: props.data[0], renderItem };
 }
 
 function resultsFlatListProps<T>(props: ResultsListProps<T>, listItems: T[], header: ReactElement) {

@@ -1,4 +1,6 @@
 import type * as signOutCleanup from '@shared/session';
+import { asUserId } from '@shared/catalog';
+import { presentOrFail } from '@testing/typedDoubles';
 import type * as authDoor from '@shared/auth';
 import { authClientOver } from '@testing/fakeAuthClient';
 
@@ -106,7 +108,7 @@ describe('primeSignedInUser, failure and race paths', () => {
     );
     const priming = primeSignedInUser();
 
-    registry.notifyIdentityChange('user-1');
+    registry.notifyIdentityChange(asUserId('user-1'));
     resolveSession(await sessionOf(false));
     await priming;
 
@@ -117,7 +119,7 @@ describe('primeSignedInUser, failure and race paths', () => {
     const { registry, primeSignedInUser } = freshModules(() => new Promise(() => undefined));
 
     void primeSignedInUser();
-    registry.notifyIdentityChange('user-1');
+    registry.notifyIdentityChange(asUserId('user-1'));
 
     expect(registry.hasSignedInUser()).toBe(true);
   });
@@ -129,10 +131,8 @@ describe('primeSignedInUser, failure and race paths', () => {
     );
     const first = primeSignedInUser();
     const second = primeSignedInUser();
-    const [resolveFirst, resolveSecond] = resolvers as [
-      (value: unknown) => void,
-      (value: unknown) => void,
-    ];
+    const resolveFirst = presentOrFail(resolvers[0]);
+    const resolveSecond = presentOrFail(resolvers[1]);
 
     resolveSecond(await sessionOf(true));
     await second;

@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 
 import { signInTestUser } from '@testing/signInTestUser';
+import { partialOf } from '@testing/typedDoubles';
 import { asTrackId } from '@shared/catalog';
 import {
   usePlayback,
@@ -117,7 +118,7 @@ function renderWebPlayback(now: () => number) {
       },
       createElement(
         WebPlaybackProvider,
-        { createAudio: () => audio as unknown as HTMLAudioElement, now },
+        { createAudio: () => partialOf<HTMLAudioElement>(audio), now },
         children,
       ),
     );

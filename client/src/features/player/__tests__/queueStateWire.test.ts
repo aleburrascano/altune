@@ -1,4 +1,5 @@
 import { ContractError } from '@shared/failure';
+import { partialOf } from '@testing/typedDoubles';
 import { asPlaylistId, canPlay } from '@shared/catalog';
 import { type QueueSource } from '@features/player/core/queueTypes';
 
@@ -21,7 +22,7 @@ function toWireSource(source: QueueSource | null) {
 }
 
 function fromWireSource(source: QueueSourceWire | null | undefined): QueueSource | null {
-  const wire = {
+  const wire = partialOf<QueueStateResponse>({
     track_ids: [],
     natural_order: [],
     current_index: 0,
@@ -29,7 +30,7 @@ function fromWireSource(source: QueueSourceWire | null | undefined): QueueSource
     shuffled: false,
     repeat_mode: 'off',
     source,
-  } as unknown as QueueStateResponse;
+  });
   return toSavedQueue(wire).source;
 }
 
@@ -68,12 +69,19 @@ describe('fromWireSource — wire shape back to a store source', () => {
   });
 
   it('defaults a missing name and query to empty strings', () => {
-    expect(fromWireSource({ kind: 'playlist', playlist_id: '' })).toEqual({
+    expect(fromWireSource({ kind: 'playlist', playlist_id: 'p1' })).toEqual({
       kind: 'playlist',
-      playlistId: '',
+      playlistId: 'p1',
       name: '',
     });
     expect(fromWireSource({ kind: 'search' })).toEqual({ kind: 'search', query: '' });
+  });
+
+  it('logs and drops a playlist source whose id is malformed instead of keeping an empty id', () => {
+    const logged = recordLogs();
+
+    expect(fromWireSource({ kind: 'playlist', playlist_id: '' })).toBeNull();
+    expect(logged.warnings).toContainEqual([expect.stringContaining('malformed playlist id')]);
   });
 
   it('maps library', () => {
@@ -94,7 +102,7 @@ describe('asRepeatMode — narrowing an untrusted repeat mode', () => {
 describe('fromWireSource — unrecognized kind', () => {
   it('logs and drops an unrecognized kind instead of reporting the library', () => {
     const logged = recordLogs();
-    const wire = { kind: 'album' } as unknown as Parameters<typeof fromWireSource>[0];
+    const wire = partialOf<Parameters<typeof fromWireSource>[0]>({ kind: 'album' });
 
     expect(fromWireSource(wire)).toBeNull();
     expect(logged.warnings).toContainEqual([expect.stringContaining('unrecognized kind')]);
@@ -122,6 +130,18 @@ describe('parseQueueState — the queue-state parse boundary', () => {
 
   it('returns the typed state for a well-formed body', () => {
     expect(parseQueueState(wire())).toEqual({ ok: true, value: wire() });
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['track_ids', { track_ids: ['t1', 'a/b'] }],
+    ['natural_order', { natural_order: ['t2', ''] }],
+    ['current_track.id', { current_track: { ...wire().current_track, id: '../x' } }],
+  ])('refuses the whole state when %s holds a malformed id', (field, override) => {
+    const result = parseQueueState({ ...wire(), ...override });
+
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.error).toBeInstanceOf(ContractError);
+    expect(!result.ok && result.error.message).toContain(field);
   });
 
   it('keeps playlist source fields and drops unknown extra fields', () => {

@@ -1,5 +1,6 @@
-import TrackPlayer from 'react-native-track-player';
-import { asTrackId, type TrackId } from '@shared/catalog';
+import { trackPlayerMocks } from '@testing/fakes/trackPlayerDouble';
+import { unvalidatedTrackId } from '@testing/typedDoubles';
+import { asTrackId } from '@shared/catalog';
 import { apiBase } from '@shared/apiConfig';
 import { ContractError } from '@shared/failure';
 import {
@@ -33,7 +34,7 @@ function toNativeTrack(
   return toNativeTrackIn(session, track, opts);
 }
 
-const player = TrackPlayer as unknown as Record<string, jest.Mock>;
+const player = trackPlayerMocks;
 
 describe('toNativeTrack — identity and metadata', () => {
   it('carries the track key as the native id and the display metadata', () => {
@@ -117,7 +118,9 @@ describe('toNativeTrack — url resolution', () => {
   it.each(['a/b', 'a?b=1', 'a#frag', '../x/y?z#w'])(
     'refuses trackId %p smuggled past the brand rather than building another route (#944)',
     (trackId) => {
-      const track = libraryTrack({ source: { kind: 'library', trackId: trackId as TrackId } });
+      const track = libraryTrack({
+        source: { kind: 'library', trackId: unvalidatedTrackId(trackId) },
+      });
 
       expect(() => toNativeTrack(track)).toThrow(ContractError);
     },

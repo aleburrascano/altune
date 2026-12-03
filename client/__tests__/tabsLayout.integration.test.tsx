@@ -19,6 +19,7 @@ import { authClientOver } from '@testing/fakeAuthClient';
 import { setPlatformOS } from '@testing/setPlatformOS';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { createRecordingPlayerNavigation } from '@testing/fakes/player/recordingPlayerNavigation';
+import { partialOf } from '@testing/typedDoubles';
 
 const { wrapper: PlayerNavigation } = createRecordingPlayerNavigation();
 
@@ -152,10 +153,10 @@ describe('tabs layout: the sidebar is web-only, whatever the native width', () =
 });
 
 function playingFixture(): ReturnType<typeof usePlaybackHook> {
-  return {
+  return partialOf<ReturnType<typeof usePlaybackHook>>({
     status: 'playing',
     track: {
-      source: { kind: 'library', trackId: 'trk-1' as never },
+      source: { kind: 'library', trackId: asTrackId('trk-1') },
       title: 'A Title',
       artist: 'An Artist',
       artworkUrl: null,
@@ -179,7 +180,7 @@ function playingFixture(): ReturnType<typeof usePlaybackHook> {
     setRate: jest.fn(),
     stop: jest.fn(),
     retry: jest.fn(),
-  } as unknown as ReturnType<typeof usePlaybackHook>;
+  });
 }
 
 async function openTabsPlaying(

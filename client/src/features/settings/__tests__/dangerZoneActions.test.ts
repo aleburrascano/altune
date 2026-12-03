@@ -1,9 +1,10 @@
-import * as FileSystem from 'expo-file-system';
+import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
 
 import { NetworkError } from '@shared/apiClient';
 import { asTrackId } from '@shared/catalog';
 import type { SignOutResult } from '@shared/auth';
 import { testOffline } from '@testing/fakes/offline/testOffline';
+import { partialOf } from '@testing/typedDoubles';
 
 import { expectType, type IsAssignable, type Not } from '@testing/typeAssertions';
 
@@ -19,10 +20,14 @@ import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 const { usePinnedStore } = testOffline;
 type Opts = Parameters<typeof buildDangerZoneActions>[0];
 
+const IDLE_SIGN_OUT: SignOutResult = { status: 'idle' };
+
 function usageOf(count: number, bytes: number) {
-  const ready = Object.fromEntries(
-    Array.from({ length: count }, (_, i) => [`t${i}`, { trackId: `t${i}`, status: 'ready' }]),
-  ) as Parameters<typeof downloadStats>[0];
+  const ready = partialOf<Parameters<typeof downloadStats>[0]>(
+    Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [`t${i}`, { trackId: `t${i}`, status: 'ready' }]),
+    ),
+  );
   return downloadStats(ready, bytes).usage;
 }
 
@@ -62,7 +67,7 @@ function makeOpts(
       ...(lastUnpinAll === undefined ? {} : { lastUnpinAll }),
       unpinAll: jest.fn(),
     },
-    signOutState: over.signOutState ?? ({ status: 'idle' } as SignOutResult),
+    signOutState: over.signOutState ?? IDLE_SIGN_OUT,
     clearHistory: {
       mutate: jest.fn(),
       isPending: false,
@@ -75,12 +80,7 @@ function makeOpts(
   };
 }
 
-const { __fs } = FileSystem as unknown as {
-  __fs: {
-    seedFile(uri: string, contents: string): void;
-    failNext(kind: 'delete', error?: Error): void;
-  };
-};
+const __fs = fileSystemDouble;
 
 function seedReadyDownload(trackId: string): void {
   const uri = `file:///document/offline-audio/${trackId}.mp3`;

@@ -1,6 +1,8 @@
 import { flushPromises } from '@testing/flushPromises';
 
-const { __http } = require('../fetch.js') as {
+const {
+  __http,
+}: {
   __http: {
     reply(spec: string, response?: { status?: number; json?: unknown; malformed?: boolean }): void;
     replyOnce(
@@ -13,7 +15,7 @@ const { __http } = require('../fetch.js') as {
     last(): { method: string; path: string; query: string; headers: Record<string, string> };
     requests: unknown[];
   };
-};
+} = require('../fetch.js');
 
 describe('http double', () => {
   it('answers a registered route and records the request that reached it', async () => {

@@ -1,4 +1,5 @@
-import type { PlaybackErrorKind, PlaybackStatus, PlaybackTrack } from '@shared/catalog';
+import type { PlaybackErrorKind, PlaybackStatus, PlaybackTrack, TrackId } from '@shared/catalog';
+
 const UNPLAYABLE_KINDS: ReadonlySet<PlaybackErrorKind> = new Set<PlaybackErrorKind>([
   'not_found',
   'decode',
@@ -12,7 +13,7 @@ export function isPreviewTrack(track: PlaybackTrack) {
   return track.source.kind === 'preview';
 }
 
-export function libraryTrackId(track: PlaybackTrack): string | undefined {
+export function libraryTrackId(track: PlaybackTrack): TrackId | undefined {
   return track.source.kind === 'library' ? track.source.trackId : undefined;
 }
 

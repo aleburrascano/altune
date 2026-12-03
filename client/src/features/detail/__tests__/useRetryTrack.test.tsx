@@ -1,4 +1,5 @@
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
 import { runSignOutCleanups } from '@shared/session';
@@ -19,9 +20,9 @@ interface PostedEvent {
 }
 
 function postedEvents(): PostedEvent[] {
-  return (__http.requests as { method: string; path: string; body: string }[])
+  return recordedRequests<{ method: string; path: string; body: string }>()
     .filter((request) => request.method === 'POST' && isEventPath(request.path))
-    .map((request) => JSON.parse(request.body) as PostedEvent);
+    .map((request) => parseJson<PostedEvent>(request.body));
 }
 
 const mockRetryAcquisition = jest.fn<Promise<void>, [unknown]>();

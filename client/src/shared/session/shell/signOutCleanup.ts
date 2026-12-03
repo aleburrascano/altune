@@ -1,3 +1,4 @@
+import type { UserId } from '@shared/catalog';
 import { warn } from '@shared/log';
 
 let sessionEpoch = 0;
@@ -16,7 +17,7 @@ function bumpSessionEpoch(): void {
 
 export type SignOutCleanup = () => void | Promise<void>;
 
-export type IdentityListener = (userId: string | null) => void;
+export type IdentityListener = (userId: UserId | null) => void;
 
 const cleanups = new Set<SignOutCleanup>();
 type SignedInState = 'unknown' | 'signed-in' | 'signed-out';
@@ -39,7 +40,7 @@ export function onIdentityChange(listener: IdentityListener): () => void {
   };
 }
 
-export function notifyIdentityChange(userId: string | null): void {
+export function notifyIdentityChange(userId: UserId | null): void {
   for (const listener of identityListeners) listener(userId);
   setSignedInUser(userId !== null);
 }

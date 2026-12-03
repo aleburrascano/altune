@@ -1,5 +1,6 @@
 import { ApiError, NetworkError } from '@shared/apiClient';
 import * as SecureStore from 'expo-secure-store';
+import { partialOf } from '@testing/typedDoubles';
 
 import { signInTestUser } from '@testing/signInTestUser';
 
@@ -36,7 +37,7 @@ describe('recordEvent(): payload merge with the stamped session_id', () => {
   it('stamps session_id alone when payload is explicitly undefined', async () => {
     __http.reply(EVENT_ROUTES, { status: 202 });
 
-    const event = { type: 'play', payload: undefined } as unknown as DiscoveryEvent;
+    const event = partialOf<DiscoveryEvent>({ type: 'play', payload: undefined });
 
     await recordEvent(event);
 
@@ -45,7 +46,7 @@ describe('recordEvent(): payload merge with the stamped session_id', () => {
 
   it('stamps session_id alone when payload is null', async () => {
     __http.reply(EVENT_ROUTES, { status: 202 });
-    const event = { type: 'play', payload: null } as unknown as DiscoveryEvent;
+    const event = partialOf<DiscoveryEvent>({ type: 'play', payload: null });
 
     await recordEvent(event);
 

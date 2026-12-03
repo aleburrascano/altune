@@ -111,29 +111,36 @@ describe('useArtistContent sends the ids the search card knows', () => {
   });
 });
 
+type ContentOverrides = { topStatus?: string; albumsStatus?: string };
+
+type SentEvent = { type: string; payload: Record<string, unknown> };
+
 describe('logging degraded content', () => {
-  function contentResponse(overrides: { topStatus?: string; albumsStatus?: string }): unknown {
-    return {
-      top_tracks: {
-        items: [],
-        provider: 'spotify',
-        status: overrides.topStatus ?? 'ok',
-        latency_ms: 1,
-      },
-      albums: {
-        items: [],
-        provider: 'spotify',
-        status: overrides.albumsStatus ?? 'ok',
-        latency_ms: 1,
-      },
-    };
+  function contentResponse(overrides: ContentOverrides): ArtistContentResponse {
+    const response: ArtistContentResponse = JSON.parse(
+      JSON.stringify({
+        top_tracks: {
+          items: [],
+          provider: 'spotify',
+          status: overrides.topStatus ?? 'ok',
+          latency_ms: 1,
+        },
+        albums: {
+          items: [],
+          provider: 'spotify',
+          status: overrides.albumsStatus ?? 'ok',
+          latency_ms: 1,
+        },
+      }),
+    );
+    return response;
   }
 
   describe('useArtistContent logs degraded per-provider content statuses', () => {
     it('logs which side/provider/artist failed when top_tracks status is not ok', async () => {
       const port = createMemoryDetailPort({
         artistContent: {
-          'artist-1': contentResponse({ topStatus: 'timeout' }) as ArtistContentResponse,
+          'artist-1': contentResponse({ topStatus: 'timeout' }),
         },
       });
 
@@ -186,7 +193,7 @@ describe('logging degraded content', () => {
 
     it('does not log when both statuses are ok', async () => {
       const port = createMemoryDetailPort({
-        artistContent: { 'artist-3': contentResponse({}) as ArtistContentResponse },
+        artistContent: { 'artist-3': contentResponse({}) },
       });
 
       const { result } = renderHook(
@@ -224,7 +231,7 @@ describe('aborting on unmount', () => {
       'GET /v1/discovery/artists/spotify/a-1/content',
       (): void =>
         void useArtistContent({
-          sources: [{ provider: 'spotify', external_id: 'a-1' } as DiscoverySource],
+          sources: [{ provider: 'spotify', external_id: 'a-1', url: 'https://x' }],
         }),
     ],
   ] as const)('%s, left before its request resolves', (_name, spec, useHook) => {
@@ -232,7 +239,8 @@ describe('aborting on unmount', () => {
       __http.hang(spec);
       const { unmount } = renderHook(useHook, { wrapper });
       await waitFor(() => expect(__http.countFor(spec)).toBeGreaterThan(0));
-      const { signal } = __http.last() as { signal: AbortSignal };
+      const lastRequest: { signal: AbortSignal } = __http.last();
+      const { signal } = lastRequest;
       expect(signal.aborted).toBe(false);
 
       unmount();
@@ -279,8 +287,17 @@ describe('useArtistContent reopened against the 30-minute content cache window',
 type ArtistContentProps = { sources: DiscoverySource[] };
 
 describe('useArtistContent through the detail port', () => {
-  const track = (title: string) =>
-    ({ title }) as unknown as ArtistContentResponse['top_tracks']['items'][number];
+  function track(title: string): ArtistContentResponse['top_tracks']['items'][number] {
+    return {
+      kind: 'track',
+      title,
+      subtitle: null,
+      image_url: null,
+      confidence: 'high',
+      sources: [],
+      extras: {},
+    };
+  }
   const served = (title: string): ArtistContentResponse => ({
     top_tracks: { items: [track(title)], provider_name: 'memory', status: 'ok' },
     albums: { items: [], provider_name: 'memory', status: 'ok' },
@@ -329,11 +346,10 @@ describe('useArtistContent tallies each fetch for the detail health metric', () 
   const spotifyArtist = [{ provider: 'spotify', external_id: 'artist-1', url: '' }];
 
   function sentHealth(): Record<string, unknown>[] {
-    return (__http.requests as { method: string; path: string; body: string }[])
+    const requests: { method: string; path: string; body: string }[] = __http.requests;
+    return requests
       .filter((request) => request.method === 'POST' && isEventPath(request.path))
-      .map(
-        (request) => JSON.parse(request.body) as { type: string; payload: Record<string, unknown> },
-      )
+      .map((request): SentEvent => JSON.parse(request.body))
       .filter((event) => event.type === 'detail_health')
       .map((event) => event.payload);
   }

@@ -11,11 +11,15 @@ import {
   createMemoryFileStore,
   type MemoryFileStore,
 } from '@testing/fakes/files/inMemoryFileStore';
-import { asTrackId, type TrackId } from '@shared/catalog';
+import { asTrackId, asUserId, type TrackId } from '@shared/catalog';
 import { expectType, type IsExactlyAssignable, type Not } from '@testing/typeAssertions';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 
-const { loadIndex, saveIndex, setPinnedIndexFileStore } = createPinnedIndex();
+const { loadIndex, saveIndex, setPinnedIndexFileStore, readOwner, writeOwner } =
+  createPinnedIndex();
+
+const TOO_LONG_ID_LENGTH = 129;
+const OWNER_URI = 'memory://document/offline/pinned-owner';
 
 const INDEX_SCHEMA_VERSION = 1;
 
@@ -191,4 +195,25 @@ describe('a pinned entry carries only the fields its status has', () => {
     expect(downloadingEntry(TRACK_ID)).toStrictEqual({ trackId: TRACK_ID, status: 'downloading' });
     expect(failedEntry(TRACK_ID)).toStrictEqual({ trackId: TRACK_ID, status: 'failed' });
   });
+});
+
+describe('the pinned owner', () => {
+  it('reads back the user id that was written', () => {
+    writeOwner(asUserId('user-1'));
+
+    expect(readOwner()).toBe('user-1');
+  });
+
+  it('reads nothing when no owner was written', () => {
+    expect(readOwner()).toBeNull();
+  });
+
+  it.each(['', 'a/b', '../x', 'x'.repeat(TOO_LONG_ID_LENGTH)])(
+    'reads nothing from an owner file holding %p, so the downloads are cleared',
+    (garbage) => {
+      store.files.set(OWNER_URI, garbage);
+
+      expect(readOwner()).toBeNull();
+    },
+  );
 });

@@ -27,7 +27,7 @@ export interface PlaybackPort extends PinnedAudio {
   audioStreamUrl(trackId: TrackId): string;
   audioRequestHeaders(): Promise<Record<string, string>>;
   recoverAudio(trackId: TrackId): Promise<void>;
-  fetchAudioUrls(trackIds: string[]): Promise<ResolvedAudio[]>;
+  fetchAudioUrls(trackIds: readonly TrackId[]): Promise<ResolvedAudio[]>;
   getQueueState(): Promise<Result<SavedQueue, ContractError>>;
   saveQueueState(queue: QueueToSave): Promise<void>;
   getLyrics(query: LyricsQuery, signal?: AbortSignal): Promise<Lyrics>;

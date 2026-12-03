@@ -1,3 +1,4 @@
+import type { UserId } from '@shared/catalog';
 import type { ClientEvent } from '@shared/telemetry/core/operationalEvent';
 import type { OutboxEntry } from '@shared/telemetry/core/outboxEntries';
 
@@ -26,7 +27,7 @@ export interface TelemetryLog {
 
 export interface TelemetrySession {
   onSignOut: (listener: () => void) => () => void;
-  onIdentityChange: (listener: (userId: string | null) => void) => () => void;
+  onIdentityChange: (listener: (userId: UserId | null) => void) => () => void;
 }
 
 export interface TelemetryDeps {

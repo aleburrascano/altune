@@ -1,4 +1,5 @@
 import { Text } from 'react-native';
+import { asTrackId } from '@shared/catalog';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { signInTestUser } from '@testing/signInTestUser';
@@ -34,7 +35,15 @@ beforeEach(async () => {
 describe('Button', () => {
   it('records one tapped action with the track id and calls onPress', async () => {
     const onPress = jest.fn();
-    render(<Button label="Go" action="auth.sign_in" trackId="t1" onPress={onPress} testID="b" />);
+    render(
+      <Button
+        label="Go"
+        action="auth.sign_in"
+        trackId={asTrackId('t1')}
+        onPress={onPress}
+        testID="b"
+      />,
+    );
     fireEvent.press(screen.getByTestId('b'));
     await waitFor(() => expect(sent()).toHaveLength(1));
     expect(sent()[0]).toMatchObject({
@@ -75,7 +84,7 @@ describe('IconButton', () => {
         icon={Icon}
         accessibilityLabel="x"
         action="playback.mini.play_pause"
-        trackId="t2"
+        trackId={asTrackId('t2')}
         onPress={onPress}
         testID="i"
       />,

@@ -37,7 +37,7 @@ describe('chainUncaughtErrorHandler', () => {
 
   it('wires the native runtime handlers where the runtime has them', () => {
     expect(runtimeErrorHandlers().getGlobalHandler()).toEqual(expect.any(Function));
-    expect(runtimeErrorHandlers()).toBe((globalThis as { ErrorUtils?: unknown }).ErrorUtils);
+    expect(runtimeErrorHandlers()).toBe(Reflect.get(globalThis, 'ErrorUtils'));
   });
 
   it('passes an uncaught error to the listener, then to the handler it replaced', () => {

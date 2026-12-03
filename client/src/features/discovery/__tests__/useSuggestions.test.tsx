@@ -1,4 +1,5 @@
 import React from 'react';
+import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
@@ -30,7 +31,7 @@ type SentRequest = {
 };
 
 function suggestRequests(): SentRequest[] {
-  return (__http.requests as SentRequest[]).filter(
+  return recordedRequests<SentRequest>().filter(
     (request) => request.path === '/v1/discovery/suggest',
   );
 }
@@ -168,11 +169,10 @@ describe('useAutocompleteSuggestions cancels a suggest request its successor sup
 
 describe('discover query failures emit a search_failed telemetry event tagged with its source', () => {
   function failureEvents() {
-    return (__http.requests as { path: string; body: string }[])
+    return recordedRequests<{ path: string; body: string }>()
       .filter((request) => isEventPath(request.path))
-      .map(
-        (request) =>
-          JSON.parse(request.body) as { type: string; payload?: Record<string, unknown> },
+      .map((request) =>
+        parseJson<{ type: string; payload?: Record<string, unknown> }>(request.body),
       )
       .filter((event) => event.type === 'search_failed');
   }

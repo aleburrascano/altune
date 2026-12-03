@@ -18,7 +18,8 @@ function asSignOutFailure(error: unknown): unknown {
   if (isSessionFetchFailure(error)) {
     return new NetworkError('transport', 'sign-out could not reach the auth server');
   }
-  const status = (error as { status?: unknown } | null | undefined)?.status;
+  const status =
+    typeof error === 'object' && error !== null && 'status' in error ? error.status : null;
   if (typeof status !== 'number' || status === 0) return error;
   return new ApiError(status, `sign-out was refused with ${status}`);
 }

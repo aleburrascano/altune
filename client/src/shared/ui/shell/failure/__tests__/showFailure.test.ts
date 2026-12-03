@@ -1,5 +1,6 @@
 import { recordDialogs, type RecordedDialogs } from '@testing/recordDialogs';
 import { signInTestUser } from '@testing/signInTestUser';
+import { asTrackId } from '@shared/catalog';
 
 import { showFailureAlert, showFailureAlert as showFailureAlertFromUi } from '@shared/ui';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
@@ -34,7 +35,12 @@ afterEach(() => {
 
 describe('showFailureAlert', () => {
   it('records one failure_shown then shows the alert once', async () => {
-    showFailureAlert({ surface: 'library.retry', title: 'Oops', message: 'Nope', trackId: 't1' });
+    showFailureAlert({
+      surface: 'library.retry',
+      title: 'Oops',
+      message: 'Nope',
+      trackId: asTrackId('t1'),
+    });
     expect(dialogs.alerts).toEqual([['Oops', 'Nope']]);
     await settle();
 
@@ -54,7 +60,7 @@ describe('showFailureAlert', () => {
     showFailureAlert({ surface: 's', title: 'T', message });
     await settle();
 
-    expect((recordedEvents()[0]?.payload.message as string).length).toBe(MAX_RECORDED_MESSAGE);
+    expect(String(recordedEvents()[0]?.payload.message).length).toBe(MAX_RECORDED_MESSAGE);
     expect(dialogs.alerts).toEqual([['T', message]]);
   });
 

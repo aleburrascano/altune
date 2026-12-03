@@ -8,6 +8,8 @@ const playlist = {
   preview_artwork_urls: [],
 };
 
+const TWELVE_TRACKS_PATTERN = /^12 tracks/;
+
 function renderedMeta(totalDurationSeconds?: number): string {
   const total =
     totalDurationSeconds === undefined ? {} : { total_duration_seconds: totalDurationSeconds };
@@ -24,7 +26,8 @@ function renderedMeta(totalDurationSeconds?: number): string {
       onAddTracks={jest.fn()}
     />,
   );
-  return screen.getByText(/^12 tracks/).props.children as string;
+  const text: string = screen.getByText(TWELVE_TRACKS_PATTERN).props.children;
+  return text;
 }
 
 describe('playlist hero — a minutes remainder that rounds up to an hour carries', () => {

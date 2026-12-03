@@ -1,8 +1,8 @@
 import { testQueue } from '@testing/fakes/queue/testQueue';
+import { fakeOf, presentOrFail } from '@testing/typedDoubles';
 import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { ReactTestInstance } from 'react-test-renderer';
 import { asTrackId, type PlaybackErrorKind } from '@shared/catalog';
 import { PlaybackContext } from '@features/player/view/usePlayback';
 import type { PlaybackContextValue } from '@features/player/ports/ports';
@@ -20,7 +20,7 @@ function renderPlayerInError(
   errorKind: PlaybackErrorKind,
 ): { retry: jest.Mock; skipNext: jest.Mock } {
   const commands = { retry: jest.fn(), skipNext: jest.fn() };
-  const value = {
+  const value = fakeOf<PlaybackContextValue>({
     ...commands,
     status: 'error',
     track: FAILED_TRACK,
@@ -28,7 +28,7 @@ function renderPlayerInError(
     durationMs: 0,
     errorMessage: 'Could not load this track',
     errorKind,
-  } as unknown as PlaybackContextValue;
+  });
 
   render(
     <TestQueueProvider>
@@ -58,7 +58,7 @@ describe.each(PLAYERS)('$name — the action offered for a failed track', ({ Pla
   it('offers a retry for a network failure, which may succeed on a second try', () => {
     const { retry } = renderPlayerInError(Player, 'network');
 
-    fireEvent.press(cta('Retry') as ReactTestInstance);
+    fireEvent.press(presentOrFail(cta('Retry')));
 
     expect(cta('Skip track')).toBeNull();
     expect(retry).toHaveBeenCalledTimes(1);
@@ -67,7 +67,7 @@ describe.each(PLAYERS)('$name — the action offered for a failed track', ({ Pla
   it('offers a skip instead of a retry for a track that is permanently gone', () => {
     const { skipNext } = renderPlayerInError(Player, 'not_found');
 
-    fireEvent.press(cta('Skip track') as ReactTestInstance);
+    fireEvent.press(presentOrFail(cta('Skip track')));
 
     expect(cta('Retry')).toBeNull();
     expect(skipNext).toHaveBeenCalledTimes(1);
@@ -105,7 +105,7 @@ describe('FullPlayer — navigation', () => {
 
 describe('FullPlayer — transport controls', () => {
   function renderPlaying(overrides: Partial<PlaybackContextValue>) {
-    const value = {
+    const value = fakeOf<PlaybackContextValue>({
       status: 'playing',
       track: FAILED_TRACK,
       positionMs: 30000,
@@ -119,7 +119,7 @@ describe('FullPlayer — transport controls', () => {
       resume: jest.fn(),
       reorderUpcoming: jest.fn(),
       ...overrides,
-    } as unknown as PlaybackContextValue;
+    });
     render(
       <TestQueueProvider>
         <PlaybackContext.Provider value={value}>

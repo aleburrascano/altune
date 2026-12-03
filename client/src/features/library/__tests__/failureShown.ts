@@ -1,4 +1,5 @@
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
+import { parseJson, recordedRequests } from '@testing/typedDoubles';
 const { __http } = require('@testing/doubles/fetch.js');
 
 const NO_CONTENT = 204;
@@ -15,9 +16,9 @@ function isTelemetryPost(request: LoggedRequest): boolean {
 }
 
 export function shownFailureSurfaces(): string[] {
-  return (__http.requests as LoggedRequest[])
+  return recordedRequests<LoggedRequest>()
     .filter(isTelemetryPost)
-    .map((request) => JSON.parse(request.body) as RecordedEvent)
+    .map((request) => parseJson<RecordedEvent>(request.body))
     .filter((event) => event.type === 'failure_shown')
     .map((event) => String(event.payload.surface));
 }

@@ -1,4 +1,4 @@
-import * as FileSystem from 'expo-file-system';
+import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
 import { asTrackId } from '@shared/catalog';
 import {
   buildCacheFileName,
@@ -9,14 +9,7 @@ import {
   findCached,
 } from '@features/player/adapters/native/audioCache';
 import { previewTrack, libraryTrackWithId } from '@features/player/__tests__/fixtures';
-const { __fs } = FileSystem as unknown as {
-  __fs: {
-    seedDirectory(uri: string): void;
-    seedFile(uri: string, contents: string): void;
-    allFiles(): Record<string, string>;
-    failNext(kind: 'list' | 'delete', error?: Error): void;
-  };
-};
+const __fs = fileSystemDouble;
 
 const CACHE_DIR_URI = 'file:///cache/audio-prefetch';
 
@@ -43,13 +36,13 @@ describe('buildCacheFileName', () => {
     ['v2', '.flac', 't1.v2.flac'],
     ['', '.mp3', 't1..mp3'],
   ])('a name written for version %p and ext %p is found back', (version, ext, name) => {
-    __fs.seedFile(cachedUri(buildCacheFileName('t1', version, ext)), 'audio');
+    __fs.seedFile(cachedUri(buildCacheFileName(asTrackId('t1'), version, ext)), 'audio');
 
     expect(findCached(asTrackId('t1'), version)?.uri).toBe(cachedUri(name));
   });
 
   it('writes a name evictCachedFile deletes', () => {
-    __fs.seedFile(cachedUri(buildCacheFileName('t1', 'v2', '.flac')), 'audio');
+    __fs.seedFile(cachedUri(buildCacheFileName(asTrackId('t1'), 'v2', '.flac')), 'audio');
 
     evictCachedFile(asTrackId('t1'));
 

@@ -115,7 +115,7 @@ function lintCleanNodes(nodes: ts.Node[]): ts.Node[] {
   return ts.transform(nodes, [(context) => (node) => lintClean(node, context) ?? node]).transformed;
 }
 
-function isRepeatable(node: ts.Node): boolean {
+function isRepeatable(node: ts.Node): node is ts.TypeLiteralNode | ts.UnionTypeNode {
   return ts.isTypeLiteralNode(node) || ts.isUnionTypeNode(node);
 }
 
@@ -127,7 +127,7 @@ function textOf(node: ts.Node): string {
 }
 
 function hoistRepeatedShapes(nodes: ts.Node[]): ts.Node[] {
-  const isLarge = (node: ts.Node): boolean =>
+  const isLarge = (node: ts.Node): node is ts.TypeLiteralNode | ts.UnionTypeNode =>
     isRepeatable(node) && textOf(node).length >= HOIST_MIN_CHARS;
 
   const counts = new Map<string, number>();
@@ -152,9 +152,7 @@ function hoistRepeatedShapes(nodes: ts.Node[]): ts.Node[] {
       const name = `${SHARED_SHAPE}${aliases.size + 1}`;
       aliases.set(text, name);
       const body = ts.visitEachChild(node, (child) => hoist(child, context), context);
-      declarations.push(
-        ts.factory.createTypeAliasDeclaration(undefined, name, undefined, body as ts.TypeNode),
-      );
+      declarations.push(ts.factory.createTypeAliasDeclaration(undefined, name, undefined, body));
       return ts.factory.createTypeReferenceNode(name);
     }
     return ts.visitEachChild(node, (child) => hoist(child, context), context);
@@ -316,7 +314,7 @@ async function main(args: readonly string[]): Promise<number> {
     console.error(`genWireTypes: unknown argument ${unknown.join(' ')}; the only flag is --check`);
     return 2;
   }
-  const spec = JSON.parse(readFileSync(SPEC_URL, 'utf8')) as OpenAPI3;
+  const spec: OpenAPI3 = JSON.parse(readFileSync(SPEC_URL, 'utf8'));
   const outputs = [
     { url: OUTPUT_URL, path: OUTPUT_PATH, text: await generate(spec) },
     { url: CODES_URL, path: CODES_PATH, text: renderErrorCodes(spec) },

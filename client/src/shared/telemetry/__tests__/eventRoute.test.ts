@@ -1,4 +1,5 @@
 import { enqueueCritical, flushOutbox, recordEvent } from '@shared/telemetry';
+import { lastRequest, parseJson, partialOf } from '@testing/typedDoubles';
 import type { DiscoveryEventType } from '@shared/telemetry';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { flushPromises } from '@testing/flushPromises';
@@ -24,7 +25,7 @@ const SEARCH_TYPES: DiscoveryEventType[] = [
   'search_degraded',
 ];
 
-const OPERATIONAL_TYPES = schemaEnum('ClientEventType') as DiscoveryEventType[];
+const OPERATIONAL_TYPES = partialOf<DiscoveryEventType[]>(schemaEnum('ClientEventType'));
 
 beforeEach(async () => {
   await signInTestUser();
@@ -91,7 +92,7 @@ describe('the events that need an id carry one on the telemetry route', () => {
     await flushOutbox();
     await flushPromises();
 
-    const sent = JSON.parse(__http.last().body) as { event_id?: string };
+    const sent = parseJson<{ event_id?: string }>(lastRequest().body);
     expect(__http.last().path).toBe(TELEMETRY_PATH);
     expect(sent.event_id).toMatch(UUID_PATTERN);
   });

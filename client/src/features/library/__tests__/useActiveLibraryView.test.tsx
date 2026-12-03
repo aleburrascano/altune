@@ -6,6 +6,7 @@ import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisit
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
+import { fieldOf, partialOf } from '@testing/typedDoubles';
 import {
   asPlaylistId,
   asTrackId,
@@ -92,7 +93,7 @@ const onlyPlaylist = playlist('p1', 'Only Playlist', '2026-01-01T00:00:00Z');
 type FakeDeps = Omit<Deps, 'selection'>;
 
 function asDeps(fake: unknown): FakeDeps {
-  return fake as FakeDeps;
+  return partialOf<FakeDeps>(fake);
 }
 
 function makeDeps(over: Record<string, unknown> = {}): FakeDeps {
@@ -135,7 +136,7 @@ function renderActive(
   const seen: { current: ActiveLibraryView | null } = { current: null };
   function Library(): ReactElement {
     const selection = useSelection();
-    const view = useActiveLibraryView(chip, sorts, '', { ...deps, selection } as Deps);
+    const view = useActiveLibraryView(chip, sorts, '', { ...deps, selection });
     seen.current = view;
     return <>{view.active.content}</>;
   }
@@ -324,7 +325,7 @@ describe('useActiveLibraryView — shuffleWholeLibrary', () => {
     const [playable, source] = shuffleFromList.mock.calls[0]!;
     expect(playable).toHaveLength(fullLibrary.length);
     expect(source).toEqual({ kind: 'library' });
-    const seededIds = (playable as { source: { trackId: string } }[]).map((t) => t.source.trackId);
+    const seededIds = playable.map((t: unknown) => fieldOf(fieldOf(t, 'source'), 'trackId'));
     expect(seededIds).toContain(fullLibrary[fullLibrary.length - 1]!.id);
   });
 
@@ -357,7 +358,7 @@ describe('useActiveLibraryView — playlist press', () => {
       ...deps,
       navigation,
       selection,
-    } as Deps);
+    });
     return <>{active.content}</>;
   }
 

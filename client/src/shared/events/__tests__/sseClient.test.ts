@@ -1,4 +1,5 @@
 import type { ServerEvent } from '@shared/events';
+import { instanceOrFail } from '@testing/typedDoubles';
 import { SSEClient, type StreamIO, type StreamRequest } from '@shared/events/shell/sseClient';
 import { clearSessionExpired, getSessionExpired, renewSessionCredentials } from '@shared/auth';
 
@@ -319,8 +320,8 @@ describe('SSEClient', () => {
         eventType: 'track_added_to_library',
         payloadLength: 21,
       });
-      expect(String((error as Error).message)).not.toContain('secret-abc');
-      expect((error as Error).cause).toBeUndefined();
+      expect(instanceOrFail(error, Error).message).not.toContain('secret-abc');
+      expect(instanceOrFail(error, Error).cause).toBeUndefined();
     });
 
     it('dispatches the rest of a chunk after one handler throws', async () => {
@@ -358,8 +359,10 @@ describe('SSEClient', () => {
         eventId: '7',
         eventType: 'resync',
       });
-      expect((error as Error).cause).toBe(thrown);
-      expect((error as Error).message).toBe('SSE event handler threw (type=resync, id=7)');
+      expect(instanceOrFail(error, Error).cause).toBe(thrown);
+      expect(instanceOrFail(error, Error).message).toBe(
+        'SSE event handler threw (type=resync, id=7)',
+      );
     });
 
     it('names an id-less event <none> when its handler throws', async () => {
@@ -1096,7 +1099,9 @@ describe('HTTP status handling', () => {
       expect(onError).toHaveBeenCalledTimes(1);
       const error = onError.mock.calls[0]?.[0];
       expect(error).toMatchObject({ name: 'SSEHttpError', status: 502, correlationId: sent });
-      expect((error as Error).message).toBe(`SSE stream refused (status=502, corr_id=${sent})`);
+      expect(instanceOrFail(error, Error).message).toBe(
+        `SSE stream refused (status=502, corr_id=${sent})`,
+      );
     });
 
     it('does not feed an error body to the event parser', async () => {

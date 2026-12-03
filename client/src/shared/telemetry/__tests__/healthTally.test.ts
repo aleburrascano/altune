@@ -1,4 +1,5 @@
 import { signInTestUser } from '@testing/signInTestUser';
+import { parseJson, recordedRequests } from '@testing/typedDoubles';
 
 import {
   driveAppState,
@@ -36,13 +37,13 @@ type SentEvent = { type: string; payload: Record<string, unknown> };
 
 async function sentEvents(): Promise<SentEvent[]> {
   await settle();
-  return (__http.requests as { path: string; method: string; body: string }[])
+  return recordedRequests<{ path: string; method: string; body: string }>()
     .filter((request) => request.method === 'POST' && isEventPath(request.path))
     .map((request) => {
-      const event = JSON.parse(request.body) as {
+      const event = parseJson<{
         type: string;
         payload: Record<string, unknown>;
-      };
+      }>(request.body);
       const counts = Object.fromEntries(
         Object.entries(event.payload).filter(([key]) => key !== 'session_id'),
       );

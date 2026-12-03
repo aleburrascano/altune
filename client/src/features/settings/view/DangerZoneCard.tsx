@@ -1,5 +1,5 @@
 import { Eraser, LogOut, Trash2, type LucideIcon, type LucideProps } from 'lucide-react-native';
-import { useState, type ReactElement, type Ref } from 'react';
+import { useState, type ComponentType, type ReactElement } from 'react';
 import { View } from 'react-native';
 
 import { Text } from '@shared/ui';
@@ -10,10 +10,8 @@ import {
 } from '@features/settings/core/dangerZoneActions';
 import { SettingsCard, SettingsRow } from '@features/settings/view/SettingsCard';
 
-type TaggedIconProps = LucideProps & { ref?: Ref<SVGSVGElement> };
-
-function taggedIcon(Icon: LucideIcon, testID: string): LucideIcon {
-  function Tagged({ ref: _ref, ...props }: TaggedIconProps): ReactElement {
+function taggedIcon(Icon: LucideIcon, testID: string): ComponentType<LucideProps> {
+  function Tagged(props: LucideProps): ReactElement {
     return (
       <View testID={testID}>
         <Icon {...props} />
@@ -21,10 +19,10 @@ function taggedIcon(Icon: LucideIcon, testID: string): LucideIcon {
     );
   }
   Tagged.displayName = testID;
-  return Tagged as LucideIcon;
+  return Tagged;
 }
 
-const DANGER_ZONE_ICONS: Record<DangerZoneActionKey, LucideIcon> = {
+const DANGER_ZONE_ICONS: Record<DangerZoneActionKey, ComponentType<LucideProps>> = {
   downloads: taggedIcon(Trash2, 'settings-icon-trash'),
   history: taggedIcon(Eraser, 'settings-icon-eraser'),
   'sign-out': taggedIcon(LogOut, 'settings-icon-log-out'),

@@ -17,6 +17,7 @@ import {
   asTrackId,
   parsePlaylistId,
 } from '@shared/catalog';
+import { instanceOrFail, partialOf } from '@testing/typedDoubles';
 import { apiBase } from '@shared/apiConfig';
 import { ApiError, ContractError, NetworkError } from '@shared/failure';
 import { expectAbortsInFlight } from '@shared/apiClient/__tests__/abortInFlight';
@@ -40,7 +41,7 @@ function playlist(overrides: Partial<PlaylistResponse> = {}): PlaylistResponse {
 }
 
 function track(overrides: Partial<TrackResponse> = {}): TrackResponse {
-  return {
+  return partialOf<TrackResponse>({
     id: asTrackId('t1'),
     title: 'Kid A',
     artist: 'Radiohead',
@@ -57,7 +58,7 @@ function track(overrides: Partial<TrackResponse> = {}): TrackResponse {
     isrc: null,
     audio_ref: null,
     ...overrides,
-  } as TrackResponse;
+  });
 }
 
 function detail(overrides: Partial<PlaylistDetailResponse> = {}): PlaylistDetailResponse {
@@ -100,7 +101,9 @@ describe('getPlaylists', () => {
     const error = await getPlaylists().catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(ContractError);
-    expect((error as ContractError).at).toBe('ListPlaylistsResponse.items[0].track_count');
+    expect(instanceOrFail(error, ContractError).at).toBe(
+      'ListPlaylistsResponse.items[0].track_count',
+    );
   });
 
   it('rejects with a ContractError when items is null', async () => {
@@ -154,7 +157,7 @@ describe('getPlaylist', () => {
   it('rejects with a ContractError when a nested track drifts from the contract', async () => {
     __http.reply('GET /v1/playlists/p1', {
       status: 200,
-      json: detail({ tracks: [{ ...track(), title: 42 } as unknown as TrackResponse] }),
+      json: detail({ tracks: [partialOf<TrackResponse>({ ...track(), title: 42 })] }),
     });
 
     await expect(getPlaylist(asPlaylistId('p1'))).rejects.toMatchObject({
@@ -395,7 +398,7 @@ describe('playlist id path safety (#786)', () => {
     it.each(hostileIds)('refuses the id %p without sending a request', async (id) => {
       __http.replyAll({ status: 200, json: {} });
 
-      await expect(call(id as PlaylistId)).rejects.toBeInstanceOf(ContractError);
+      await expect(call(partialOf<PlaylistId>(id))).rejects.toBeInstanceOf(ContractError);
 
       expect(__http.requests).toHaveLength(0);
     });

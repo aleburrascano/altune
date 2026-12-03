@@ -72,7 +72,7 @@ describe('usePlaylistPlayback', () => {
     const { queue, controls } = setup(playlist([track('a'), track('b'), track('c')]));
     controls.play();
     expect(queue.playFromList).toHaveBeenLastCalledWith(expect.any(Array), 0, source);
-    controls.playFrom('c');
+    controls.playFrom(asTrackId('c'));
     expect(queue.playFromList).toHaveBeenLastCalledWith(expect.any(Array), 2, source);
     expect(queue.playFromList.mock.calls[1][0]).toHaveLength(3);
   });
@@ -82,9 +82,8 @@ describe('usePlaylistPlayback', () => {
     const { queue, controls } = setup(playlist([track('a'), track('b', 'failed'), track('c')]));
     controls.shuffle();
     const [tracks, passedSource] = queue.shuffleFromList.mock.calls[0];
-    const ids = (tracks as PlaybackTrack[]).map((t) =>
-      t.source.kind === 'library' ? t.source.trackId : null,
-    );
+    const shuffled: PlaybackTrack[] = tracks;
+    const ids = shuffled.map((t) => (t.source.kind === 'library' ? t.source.trackId : null));
     expect(ids).toEqual(playableIds);
     expect(passedSource).toEqual(source);
     expect(queue.playFromList).not.toHaveBeenCalled();

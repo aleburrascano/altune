@@ -54,13 +54,19 @@ const failedTrack = trackResponseFactory.build({
   failure_reason: 'no_source',
   failure_message: 'No source found',
 });
-const albumlessTrack = { ...readyTrack, album: null } as TrackResponse;
+const albumlessTrack: TrackResponse = { ...readyTrack, album: null };
 
-const rowLabel = () => screen.getByTestId(`library-row-${ID}`).props.accessibilityLabel as string;
-const rowRole = () => screen.getByTestId(`library-row-${ID}`).props.accessibilityRole as string;
-const rowChecked = () =>
-  (screen.getByTestId(`library-row-${ID}`).props.accessibilityState as { checked?: boolean })
-    .checked;
+function rowLabel(): string {
+  return screen.getByTestId(`library-row-${ID}`).props.accessibilityLabel;
+}
+function rowRole(): string {
+  return screen.getByTestId(`library-row-${ID}`).props.accessibilityRole;
+}
+function rowChecked(): boolean | undefined {
+  const state: { checked?: boolean } = screen.getByTestId(`library-row-${ID}`).props
+    .accessibilityState;
+  return state.checked;
+}
 
 beforeEach(() => {
   usePinnedStore.setState({ entries: {} });

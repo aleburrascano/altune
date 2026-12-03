@@ -3,6 +3,10 @@ import type { TrackId } from '@shared/catalog/core/ids';
 export const ACQUISITION_STATUSES = ['pending', 'ready', 'failed'] as const;
 export type AcquisitionStatus = (typeof ACQUISITION_STATUSES)[number];
 
+export function parseAcquisitionStatus(value: unknown): AcquisitionStatus | null {
+  return ACQUISITION_STATUSES.find((status) => status === value) ?? null;
+}
+
 export type FeaturedArtist = {
   name: string;
   mbid: string | null;

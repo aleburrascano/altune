@@ -98,7 +98,7 @@ export function useTracksView({
   const shuffleWholeLibrary = (): Promise<void> =>
     exclusively(async () => {
       const all = await loadAllOrWarn();
-      const { playable } = buildPlayableQueue(all, '');
+      const { playable } = buildPlayableQueue(all, null);
       queue.shuffleFromList(playable, { kind: 'library' });
     });
 

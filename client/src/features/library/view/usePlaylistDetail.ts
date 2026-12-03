@@ -10,7 +10,6 @@ export function usePlaylistDetail(playlistId: PlaylistId) {
   return useQuery({
     queryKey: playlistKeys.detail(playlistId),
     queryFn: ({ signal }) => port.getPlaylist(playlistId, signal),
-    enabled: playlistId.length > 0,
     staleTime: STALE.untilEvent,
   });
 }

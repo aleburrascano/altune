@@ -1,11 +1,16 @@
 import type { LibraryQueueControls, LibraryQueueSource } from '@features/library/core/queueTypes';
-import { type PlaylistId, type PlaylistDetailResponse, buildPlayableQueue } from '@shared/catalog';
+import {
+  type PlaylistId,
+  type PlaylistDetailResponse,
+  type TrackId,
+  buildPlayableQueue,
+} from '@shared/catalog';
 type QueueControls = Pick<LibraryQueueControls, 'playFromList' | 'shuffleFromList'>;
 
 type PlaylistPlayback = {
   play: () => void;
   shuffle: () => void;
-  playFrom: (trackId: string) => void;
+  playFrom: (trackId: TrackId) => void;
 };
 
 export function usePlaylistPlayback(
@@ -17,7 +22,7 @@ export function usePlaylistPlayback(
     return { kind: 'playlist', playlistId, name };
   }
 
-  function startAt(trackId: string): void {
+  function startAt(trackId: TrackId | null): void {
     if (!playlist) return;
     const { playable, startIndex } = buildPlayableQueue(playlist.tracks, trackId);
     if (playable.length === 0) return;
@@ -26,11 +31,11 @@ export function usePlaylistPlayback(
 
   return {
     play: () => {
-      startAt(playlist?.tracks[0]?.id ?? '');
+      startAt(playlist?.tracks[0]?.id ?? null);
     },
     shuffle: () => {
       if (!playlist) return;
-      const { playable } = buildPlayableQueue(playlist.tracks, '');
+      const { playable } = buildPlayableQueue(playlist.tracks, null);
       if (playable.length === 0) return;
       queue.shuffleFromList(playable, source(playlist.name));
     },

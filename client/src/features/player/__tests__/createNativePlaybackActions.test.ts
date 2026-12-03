@@ -1,5 +1,6 @@
 import { testQueue as useQueueStore } from '@testing/fakes/queue/testQueue';
-import TrackPlayer from 'react-native-track-player';
+import { lastAddCall, trackPlayerMocks } from '@testing/fakes/trackPlayerDouble';
+import { fieldOf } from '@testing/typedDoubles';
 
 import { audioStreamUrl } from '@shared/apiClient';
 import {
@@ -180,8 +181,7 @@ describe('createNativePlaybackActions', () => {
     function classifiedAs(err: unknown): unknown {
       logged = recordLogs();
       reportQueueFailure(null, 'probe', err);
-      const detail = logged.warnings[0]?.[1] as { kind?: unknown } | undefined;
-      return detail?.kind;
+      return fieldOf(logged.warnings[0]?.[1], 'kind');
     }
 
     function nativeError(code: string, message: string): Error {
@@ -377,7 +377,7 @@ describe('createNativePlaybackActions', () => {
     it('leaves the player paused when a pause lands during a seek in flight', async () => {
       const native = createNativePlaybackActions(useQueueStore, jest.fn(), true);
       let releaseSeek = (): void => undefined;
-      (TrackPlayer.seekTo as jest.Mock).mockImplementationOnce(
+      trackPlayerMocks.seekTo.mockImplementationOnce(
         () =>
           new Promise<void>((resolve) => {
             releaseSeek = resolve;
@@ -390,8 +390,8 @@ describe('createNativePlaybackActions', () => {
       releaseSeek();
       await flushPromises();
 
-      const play = (TrackPlayer.play as jest.Mock).mock.invocationCallOrder;
-      const pause = (TrackPlayer.pause as jest.Mock).mock.invocationCallOrder;
+      const play = trackPlayerMocks.play.mock.invocationCallOrder;
+      const pause = trackPlayerMocks.pause.mock.invocationCallOrder;
       expect(pause).toHaveLength(1);
       expect(Math.max(...play, 0)).toBeLessThan(pause[0] ?? 0);
     });
@@ -399,7 +399,7 @@ describe('createNativePlaybackActions', () => {
     it('holds a resume until a seek in flight has settled natively', async () => {
       const native = createNativePlaybackActions(useQueueStore, jest.fn());
       let releaseSeek = (): void => undefined;
-      (TrackPlayer.seekTo as jest.Mock).mockImplementationOnce(
+      trackPlayerMocks.seekTo.mockImplementationOnce(
         () =>
           new Promise<void>((resolve) => {
             releaseSeek = resolve;
@@ -422,7 +422,7 @@ describe('createNativePlaybackActions', () => {
     it('holds a second seek until the first has settled natively', async () => {
       const native = createNativePlaybackActions(useQueueStore, jest.fn());
       let releaseFirstSeek = (): void => undefined;
-      (TrackPlayer.seekTo as jest.Mock).mockImplementationOnce(
+      trackPlayerMocks.seekTo.mockImplementationOnce(
         () =>
           new Promise<void>((resolve) => {
             releaseFirstSeek = resolve;
@@ -456,7 +456,7 @@ describe('createNativePlaybackActions', () => {
 
     it('forgets tracks swapped to local so the bookkeeping matches the emptied player', async () => {
       const track = previewTrack({ source: { kind: 'library', trackId: asTrackId('trk-1') } });
-      (TrackPlayer.getQueue as jest.Mock).mockResolvedValueOnce([{ id: trackKey(track) }]);
+      trackPlayerMocks.getQueue.mockResolvedValueOnce([{ id: trackKey(track) }]);
       await swapUpcomingToLocal(track, 'file:///cache/trk-1.mp3');
       expect(wasSwappedToLocal(asTrackId('trk-1'))).toBe(true);
       const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
@@ -545,7 +545,7 @@ describe('isIndexOutOfBounds', () => {
   });
 });
 
-const nativePlay = TrackPlayer.play as jest.Mock;
+const nativePlay = trackPlayerMocks.play;
 
 function installSlowMemoryPort(): void {
   const port = createMemoryPlaybackPort({
@@ -610,7 +610,6 @@ describe('time from tapping play to TrackPlayer.play, with simulated network lat
     const elapsed = await msUntilNativePlay(playThroughControls(track));
 
     expect(elapsed).toBe(AUDIO_URLS_DEADLINE_MS);
-    const [added] = (TrackPlayer.add as jest.Mock).mock.calls.at(-1)!;
-    expect(added.url).toBe(audioStreamUrl(asTrackId('trk-1')));
+    expect(lastAddCall()[0]?.url).toBe(audioStreamUrl(asTrackId('trk-1')));
   });
 });

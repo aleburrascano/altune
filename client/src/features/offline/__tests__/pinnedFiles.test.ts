@@ -1,5 +1,7 @@
 import * as FileSystem from 'expo-file-system';
-import { asTrackId, type TrackId } from '@shared/catalog';
+import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
+import { asTrackId } from '@shared/catalog';
+import { instanceOrFail, unvalidatedTrackId } from '@testing/typedDoubles';
 import { NetworkError } from '@shared/failure';
 
 import { expectType, type IsAssignable, type Not } from '@testing/typeAssertions';
@@ -23,18 +25,7 @@ const {
   withPinnedBytesCached,
 } = createPinnedFiles();
 
-type FsFailureKind = 'write' | 'read' | 'delete' | 'download' | 'createDirectory' | 'list';
-
-const { __fs } = FileSystem as unknown as {
-  __fs: {
-    reset(): void;
-    seedDirectory(uri: string): void;
-    seedFile(uri: string, contents: string): void;
-    readFile(uri: string): string | undefined;
-    allFiles(): Record<string, string>;
-    failNext(kind: FsFailureKind, error?: Error): void;
-  };
-};
+const __fs = fileSystemDouble;
 
 const PINNED_DIR_URI = 'file:///document/offline-audio';
 const PIN_DOWNLOAD_TIMEOUT_MS = 120_000;
@@ -183,7 +174,7 @@ describe('the file deletePinned finds for a track', () => {
   it('an empty trackId is refused instead of prefix-matching a dotfile (#944)', () => {
     __fs.seedFile(pinnedUri('.DS_Store'), 'junk');
 
-    expect(deletePinned('' as TrackId)).toBe(true);
+    expect(deletePinned(unvalidatedTrackId(''))).toBe(true);
     expect(__fs.readFile(pinnedUri('.DS_Store'))).toBe('junk');
   });
 
@@ -327,7 +318,7 @@ describe('track id shape guard (#944)', () => {
     __fs.seedFile(pinnedUri('t1.mp3'), 'audio');
     const before = __fs.allFiles();
 
-    expect(deletePinned(trackId as TrackId)).toBe(true);
+    expect(deletePinned(unvalidatedTrackId(trackId))).toBe(true);
     expect(__fs.allFiles()).toEqual(before);
   });
 
@@ -335,7 +326,7 @@ describe('track id shape guard (#944)', () => {
     const before = __fs.allFiles();
 
     await expect(
-      downloadPinned(trackId as TrackId, 'https://cdn.example.com/a.mp3'),
+      downloadPinned(unvalidatedTrackId(trackId), 'https://cdn.example.com/a.mp3'),
     ).rejects.toThrow('invalid track id');
     expect(__fs.allFiles()).toEqual(before);
   });
@@ -562,7 +553,7 @@ describe('a pinned download in progress', () => {
 
     expect(error).toBeInstanceOf(NetworkError);
     expect(error).toMatchObject({ failure: 'transport' });
-    expect((error as Error).message).toContain('connection reset');
+    expect(instanceOrFail(error, Error).message).toContain('connection reset');
   });
 
   it('is never pinned by an adapter that keeps writing after its deadline expired', async () => {

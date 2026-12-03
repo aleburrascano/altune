@@ -1,10 +1,11 @@
 import { ApiError, ContractError, fail, ok, type Result } from '@shared/failure';
 import {
-  asArray,
   asBoolean,
   asNumber,
+  asOptionalString,
   asRecord,
   asString,
+  asStringArray,
   nullableNumber,
   nullableString,
   type QueueSourceRequestWire,
@@ -17,9 +18,10 @@ import {
 import {
   type AcquisitionStatus,
   asTrackId,
-  NO_PLAYLIST_ID,
+  parseAcquisitionStatus,
   parsePlaylistId,
   parseTrackId,
+  parseTrackIds,
 } from '@shared/catalog';
 import { warn } from '@shared/log';
 
@@ -56,11 +58,8 @@ function fromWireSource(source: QueueSourceWire | null | undefined): QueueSource
   switch (source.kind) {
     case 'playlist': {
       const parsed = parsePlaylistId(source.playlist_id);
-      return {
-        kind: 'playlist',
-        playlistId: parsed.ok ? parsed.value : NO_PLAYLIST_ID,
-        name: source.name ?? '',
-      };
+      if (!parsed.ok) return dropMalformedPlaylistSource();
+      return { kind: 'playlist', playlistId: parsed.value, name: source.name ?? '' };
     }
     case 'search':
       return { kind: 'search', query: source.query ?? '' };
@@ -71,6 +70,11 @@ function fromWireSource(source: QueueSourceWire | null | undefined): QueueSource
   }
 }
 
+function dropMalformedPlaylistSource(): null {
+  warn('[playback] ignored a playlist queue source with a malformed playlist id');
+  return null;
+}
+
 function dropUnrecognizedSource(source: never): null {
   warn(`[playback] ignored a queue source with an unrecognized kind: ${JSON.stringify(source)}`);
   return null;
@@ -79,17 +83,17 @@ function dropUnrecognizedSource(source: never): null {
 export function toSavedQueue(wire: QueueStateResponse): SavedQueue {
   const track = wire.current_track;
   const queue: SavedQueue = {
-    trackIds: wire.track_ids,
+    trackIds: parseTrackIds(wire.track_ids),
     currentIndex: wire.current_index,
     positionMs: wire.position_ms,
     shuffled: wire.shuffled,
     repeatMode: wire.repeat_mode,
     source: fromWireSource(wire.source),
-    naturalOrder: wire.natural_order,
+    naturalOrder: parseTrackIds(wire.natural_order),
   };
   if (track) {
     queue.currentTrack = {
-      id: track.id,
+      id: asTrackId(track.id),
       title: track.title,
       artist: track.artist,
       artworkUrl: track.artwork_url,
@@ -138,7 +142,7 @@ export function toWireQueue(queue: QueueToSave): SaveQueueStateRequest {
 }
 
 function asAcquisitionStatus(value: unknown, at: string): AcquisitionStatus {
-  const status = asString(value, at);
+  const status = parseAcquisitionStatus(asString(value, at));
   return status === 'pending' || status === 'ready' ? status : 'failed';
 }
 
@@ -150,14 +154,6 @@ function asIndex(value: unknown, at: string): number {
   return n;
 }
 
-function asStringArray(value: unknown, at: string): string[] {
-  return asArray(value, at).map((item, i) => asString(item, `${at}[${i}]`));
-}
-
-function optionalString(value: unknown, at: string): string | undefined {
-  return value === undefined ? undefined : asString(value, at);
-}
-
 function parseSource(value: unknown, at: string): QueueSourceWire | null {
   if (value == null) return null;
   const r = asRecord(value, at);
@@ -165,7 +161,7 @@ function parseSource(value: unknown, at: string): QueueSourceWire | null {
     case 'library':
       return { kind: 'library' };
     case 'playlist': {
-      const name = optionalString(r.name, `${at}.name`);
+      const name = asOptionalString(r.name, `${at}.name`);
       const playlist = {
         kind: 'playlist',
         playlist_id: asString(r.playlist_id, `${at}.playlist_id`),
@@ -173,7 +169,7 @@ function parseSource(value: unknown, at: string): QueueSourceWire | null {
       return name === undefined ? playlist : { ...playlist, name };
     }
     case 'search': {
-      const query = optionalString(r.query, `${at}.query`);
+      const query = asOptionalString(r.query, `${at}.query`);
       const search = { kind: 'search' } as const;
       return query === undefined ? search : { ...search, query };
     }
@@ -187,6 +183,10 @@ function safeId(value: unknown, at: string): string {
   const id = asString(value, at);
   if (!parseTrackId(id).ok) throw new ContractError(at, 'not a valid id shape');
   return id;
+}
+
+function safeIds(value: unknown, at: string): string[] {
+  return asStringArray(value, at).map((id, index) => safeId(id, `${at}[${index}]`));
 }
 
 function parseCurrentTrack(value: unknown, at: string): QueueStateCurrentTrack {
@@ -204,14 +204,16 @@ function parseCurrentTrack(value: unknown, at: string): QueueStateCurrentTrack {
 function buildQueueState(value: unknown, at: string): QueueStateResponse {
   const r = asRecord(value, at);
   return {
-    track_ids: asStringArray(r.track_ids, `${at}.track_ids`),
+    track_ids: safeIds(r.track_ids, `${at}.track_ids`),
     current_index: asIndex(r.current_index, `${at}.current_index`),
     position_ms: asIndex(r.position_ms, `${at}.position_ms`),
     shuffled: asBoolean(r.shuffled, `${at}.shuffled`),
     repeat_mode: asString(r.repeat_mode, `${at}.repeat_mode`),
     source: parseSource(r.source, `${at}.source`),
     natural_order:
-      r.natural_order == null ? [] : asStringArray(r.natural_order, `${at}.natural_order`),
+      r.natural_order == null
+        ? Array.of<string>()
+        : safeIds(r.natural_order, `${at}.natural_order`),
     ...(r.current_track != null
       ? { current_track: parseCurrentTrack(r.current_track, `${at}.current_track`) }
       : {}),

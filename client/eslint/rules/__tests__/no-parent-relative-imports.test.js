@@ -20,7 +20,7 @@ ruleTester.run('no-parent-relative-imports', rule, {
     { code: "jest.mock('@shared/apiClient/tracks');" },
     { code: "const { a } = require('@testing/doubles/fetch.js');" },
     { code: "const unsafeId = '../etc/passwd';" },
-    { code: "expect(forbidden(\"import { x } from '../hooks/useThing';\")).toEqual([]);" },
+    { code: 'expect(forbidden("import { x } from \'../hooks/useThing\';")).toEqual([]);' },
     { code: "somethingElse.mock('../x');" },
   ],
   invalid: [

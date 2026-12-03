@@ -1,4 +1,5 @@
 import { signInTestUser } from '@testing/signInTestUser';
+import { asTrackId } from '@shared/catalog';
 
 import { recordFailureShown, recordUserAction } from '@shared/telemetry';
 import { flushPromises } from '@testing/flushPromises';
@@ -25,11 +26,13 @@ beforeEach(async () => {
   await signInTestUser();
 });
 
+const MAX_MESSAGE_LENGTH = 300;
+
 describe('recordUserAction()', () => {
   it('POSTs a user_action event carrying the action, outcome and track id', async () => {
     __http.reply(EVENT_ROUTES, { status: 202 });
 
-    recordUserAction({ action: 'library.retry', outcome: 'tapped', track_id: 't-1' });
+    recordUserAction({ action: 'library.retry', outcome: 'tapped', track_id: asTrackId('t-1') });
     await settle();
 
     const body = sentBody();
@@ -37,7 +40,7 @@ describe('recordUserAction()', () => {
     expect(body.payload).toMatchObject({
       action: 'library.retry',
       outcome: 'tapped',
-      track_id: 't-1',
+      track_id: asTrackId('t-1'),
     });
   });
 
@@ -62,7 +65,7 @@ describe('recordUserAction()', () => {
     recordUserAction({ action: 'detail.save', outcome: 'failed', error: 'x'.repeat(400) });
     await settle();
 
-    expect((sentBody().payload.error as string).length).toBe(300);
+    expect(String(sentBody().payload.error).length).toBe(MAX_MESSAGE_LENGTH);
   });
 
   it('never throws when the request rejects', async () => {
@@ -89,7 +92,7 @@ describe('recordFailureShown()', () => {
     recordFailureShown({
       surface: 'alert.delete_track',
       message: 'could not delete',
-      track_id: 't-2',
+      track_id: asTrackId('t-2'),
     });
     await settle();
 
@@ -98,7 +101,7 @@ describe('recordFailureShown()', () => {
     expect(body.payload).toMatchObject({
       surface: 'alert.delete_track',
       message: 'could not delete',
-      track_id: 't-2',
+      track_id: asTrackId('t-2'),
     });
   });
 
@@ -108,7 +111,7 @@ describe('recordFailureShown()', () => {
     recordFailureShown({ surface: 'banner.track_status', message: 'y'.repeat(400) });
     await settle();
 
-    expect((sentBody().payload.message as string).length).toBe(300);
+    expect(String(sentBody().payload.message).length).toBe(MAX_MESSAGE_LENGTH);
   });
 
   it('never throws when the request rejects', async () => {
@@ -219,7 +222,7 @@ describe('user telemetry: trim boundaries (message / error trimmed to 300 chars)
     recordFailureShown({ surface: 'banner.track_status', message });
     await settle();
 
-    const sent = sentBody().payload.message as string;
+    const sent = String(sentBody().payload.message);
     expect(sent).toBe('a'.repeat(299));
     expect(
       /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(sent),
@@ -232,7 +235,7 @@ describe('user telemetry: trim boundaries (message / error trimmed to 300 chars)
     recordFailureShown({ surface: 'banner.track_status', message: 'a'.repeat(299) + '😀😀😀' });
     await settle();
 
-    const sent = sentBody().payload.message as string;
+    const sent = String(sentBody().payload.message);
     expect(sent.startsWith('a'.repeat(299))).toBe(true);
     expect(
       /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(sent),
@@ -249,7 +252,7 @@ describe('user telemetry: trim boundaries (message / error trimmed to 300 chars)
     });
     await settle();
 
-    const sent = sentBody().payload.error as string;
+    const sent = String(sentBody().payload.error);
     expect(sent.startsWith('a'.repeat(299))).toBe(true);
     expect(
       /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(sent),
@@ -289,7 +292,7 @@ describe('user telemetry: envelope and privacy (small flat payloads, session_id 
     recordUserAction({
       action: 'detail.save',
       outcome: 'failed',
-      track_id: 't-9',
+      track_id: asTrackId('t-9'),
       status: 503,
       correlation_id: 'corr-9',
       error: 'service unavailable',
@@ -301,7 +304,7 @@ describe('user telemetry: envelope and privacy (small flat payloads, session_id 
     expect(body.payload).toEqual({
       action: 'detail.save',
       outcome: 'failed',
-      track_id: 't-9',
+      track_id: asTrackId('t-9'),
       status: 503,
       error: 'service unavailable',
       session_id: expect.any(String),

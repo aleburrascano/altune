@@ -1,6 +1,8 @@
 import { testQueue } from '@testing/fakes/queue/testQueue';
+import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { act, waitFor } from '@testing-library/react-native';
-import TrackPlayer, { Event } from 'react-native-track-player';
+import { Event } from 'react-native-track-player';
+import { trackPlayerDouble, trackPlayerMocks } from '@testing/fakes/trackPlayerDouble';
 
 import { trackKey } from '@shared/catalog';
 import { signInTestUser } from '@testing/signInTestUser';
@@ -45,10 +47,8 @@ import {
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
-const player = TrackPlayer as unknown as { getQueue: jest.Mock };
-const { __player } = jest.requireMock('react-native-track-player') as {
-  __player: { calls: (method: string) => unknown[][] };
-};
+const player = trackPlayerMocks;
+const __player = trackPlayerDouble;
 let session: NativeSession;
 
 function installMemoryPort(
@@ -120,14 +120,14 @@ const EXTRA_OUTCOMES = 3;
 const FAILURE_EVERY = 5;
 
 function healthRequests(): SentRequest[] {
-  return (__http.requests as SentRequest[]).filter((request) => isEventPath(request.path));
+  return recordedRequests<SentRequest>().filter((request) => isEventPath(request.path));
 }
 
 async function sentPayloads(expected = 1): Promise<Record<string, unknown>[]> {
   await settleRequests();
   await waitFor(() => expect(healthRequests().length).toBeGreaterThanOrEqual(expected));
   return healthRequests().map((request) => {
-    const event = JSON.parse(request.body) as { type: string; payload?: Record<string, unknown> };
+    const event = parseJson<{ type: string; payload?: Record<string, unknown> }>(request.body);
     expect(event.type).toBe('playback_health');
     const counts = { ...event.payload };
     delete counts.session_id;
@@ -257,13 +257,19 @@ describe('playback health metric', () => {
 describe('playback health metric — user-visible failures', () => {
   type PlaybackErrorHandler = (data: { code: string; message: string }) => void;
 
+  function isPlaybackErrorHandler(value: unknown): value is PlaybackErrorHandler {
+    return typeof value === 'function';
+  }
+
   async function firePlaybackError(code: string, message: string): Promise<void> {
     await playbackService();
     const registration = __player
       .calls('addEventListener')
       .find(([event]) => event === Event.PlaybackError);
     if (!registration) throw new Error('no PlaybackError listener was registered');
-    (registration[1] as PlaybackErrorHandler)({ code, message });
+    const handler: PlaybackErrorHandler | unknown = registration[1];
+    if (!isPlaybackErrorHandler(handler)) throw new Error('PlaybackError listener is not callable');
+    handler({ code, message });
     await flushPromises();
   }
 

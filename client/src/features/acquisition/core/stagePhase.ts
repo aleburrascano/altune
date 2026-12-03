@@ -29,9 +29,7 @@ export const ACQUISITION_PHASES: readonly AcquisitionPhase[] = [
 
 export function stageToPhase(stage: string | null | undefined): AcquisitionPhase {
   if (!stage) return 'working';
-  return Object.hasOwn(STAGE_TO_PHASE, stage)
-    ? STAGE_TO_PHASE[stage as keyof typeof STAGE_TO_PHASE]
-    : 'working';
+  return Object.entries(STAGE_TO_PHASE).find(([known]) => known === stage)?.[1] ?? 'working';
 }
 
 export function phaseLabel(phase: AcquisitionPhase): string {

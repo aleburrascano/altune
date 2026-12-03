@@ -11,13 +11,14 @@ function runtimeIn(executionEnvironment: string): Device.AppRuntime {
 }
 
 function loadIsExpoGo(executionEnvironment: string): boolean {
-  let isExpoGo: boolean | undefined;
+  let isExpoGo = false;
   jest.isolateModules(() => {
-    const { installAppRuntime } = require('@shared/device') as typeof Device;
-    installAppRuntime(runtimeIn(executionEnvironment));
-    ({ isExpoGo } = require('@features/player/core/isExpoGo') as typeof Player);
+    const device: typeof Device = require('@shared/device');
+    device.installAppRuntime(runtimeIn(executionEnvironment));
+    const player: typeof Player = require('@features/player/core/isExpoGo');
+    isExpoGo = player.isExpoGo;
   });
-  return isExpoGo as boolean;
+  return isExpoGo;
 }
 
 describe('isExpoGo', () => {

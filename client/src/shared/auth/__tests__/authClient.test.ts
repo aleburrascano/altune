@@ -15,7 +15,7 @@ type SecureStoreDouble = {
   optionsOf(operation: 'get' | 'set' | 'delete'): unknown[];
 };
 
-const { __secureStore } = require('expo-secure-store') as { __secureStore: SecureStoreDouble };
+const { __secureStore }: { __secureStore: SecureStoreDouble } = require('expo-secure-store');
 
 const AUTH_FETCH_TIMEOUT_MS = 10_000;
 const MICROTASKS_BEFORE_THE_REQUEST = 10;

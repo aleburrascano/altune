@@ -77,7 +77,12 @@ function optionalPayloadFields(error: unknown, stack: string | undefined): Clien
 }
 
 function hermesRuntime(): HermesRuntime | undefined {
-  return (globalThis as { HermesInternal?: HermesRuntime }).HermesInternal;
+  const candidate: unknown = Reflect.get(globalThis, 'HermesInternal');
+  return isHermesRuntime(candidate) ? candidate : undefined;
+}
+
+function isHermesRuntime(value: unknown): value is HermesRuntime {
+  return typeof value === 'object' && value !== null;
 }
 
 export function createClientErrorReporter(deps: ClientErrorReporterDeps) {

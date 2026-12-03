@@ -1,4 +1,5 @@
 import { testStores, playerContext } from '@features/player/__tests__/fakes';
+import { fakeOf } from '@testing/typedDoubles';
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
@@ -14,7 +15,7 @@ const SLEEP_MINUTES = 30;
 const WithPlayer = playerContext();
 
 function renderSheets(setRate = jest.fn(), onClose = jest.fn()): void {
-  const value = { setRate } as unknown as PlaybackContextValue;
+  const value = fakeOf<PlaybackContextValue>({ setRate });
   render(
     <WithPlayer>
       <PlaybackContext.Provider value={value}>

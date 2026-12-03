@@ -38,7 +38,7 @@ describe('the auth client slot', () => {
 
   it('refuses to act before the app installs a client, naming the missing step', () => {
     jest.isolateModules(() => {
-      const fresh = require('@shared/auth') as { supabase: { auth: unknown } };
+      const fresh: { supabase: { auth: unknown } } = require('@shared/auth');
 
       expect(() => fresh.supabase.auth).toThrow(
         'auth has no client: the app installs one at startup, a test passes in a fake',

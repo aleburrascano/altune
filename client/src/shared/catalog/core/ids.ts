@@ -9,6 +9,9 @@ export type PlaylistId = string & { readonly [playlistIdBrand]: true };
 declare const favoriteKeyBrand: unique symbol;
 export type FavoriteKey = string & { readonly [favoriteKeyBrand]: true };
 
+declare const userIdBrand: unique symbol;
+export type UserId = string & { readonly [userIdBrand]: true };
+
 const SAFE_ID_FORMAT = /^[A-Za-z0-9_-]{1,128}$/;
 
 const RESERVED_OBJECT_KEYS: ReadonlySet<string> = new Set([
@@ -30,6 +33,15 @@ export type TrackIdResult = Result<TrackId, InvalidTrackId>;
 
 export function parseTrackId(value: string): TrackIdResult {
   return isSafeId(value) ? ok(value as TrackId) : fail({ kind: 'invalid-track-id', value });
+}
+
+export function parseTrackIds(values: readonly string[]): TrackId[] {
+  const ids: TrackId[] = [];
+  for (const value of values) {
+    const parsed = parseTrackId(value);
+    if (parsed.ok) ids.push(parsed.value);
+  }
+  return ids;
 }
 
 export function asTrackId(value: string): TrackId {
@@ -55,14 +67,27 @@ export function asPlaylistId(value: string): PlaylistId {
   return parsed.value;
 }
 
-export const NO_PLAYLIST_ID = '' as PlaylistId;
+export function userIdOrNull(value: unknown): UserId | null {
+  return typeof value === 'string' && isSafeId(value) ? (value as UserId) : null;
+}
+
+export function asUserId(value: string): UserId {
+  const parsed = userIdOrNull(value);
+  if (parsed === null) throw new ContractError('UserId', 'not a valid id shape');
+  return parsed;
+}
 
 export function idPathSegment(id: TrackId | PlaylistId): string {
   if (!isSafeId(id)) throw new ContractError('IdPathSegment', 'not a safe URL path segment');
   return encodeURIComponent(id);
 }
 
+const MAX_FAVORITE_KEY_LENGTH = 512;
+
 export function asFavoriteKey(value: string): FavoriteKey {
+  if (value.length === 0 || value.length > MAX_FAVORITE_KEY_LENGTH) {
+    throw new ContractError('FavoriteKey', 'not a valid favorite key');
+  }
   return value as FavoriteKey;
 }
 

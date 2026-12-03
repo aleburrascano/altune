@@ -1,4 +1,5 @@
 import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
+import { fakeOf } from '@testing/typedDoubles';
 import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
 import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
@@ -51,7 +52,9 @@ function library(ids: string[]): TrackResponse[] {
   return ids.map(row);
 }
 
-type TracksScreenProps = { queue?: unknown };
+type TracksViewDeps = Parameters<typeof useTracksView>[0];
+
+type TracksScreenProps = { queue?: object };
 
 function TracksScreen({ queue = {} }: TracksScreenProps): ReactElement {
   const selection = useSelection();
@@ -60,9 +63,9 @@ function TracksScreen({ queue = {} }: TracksScreenProps): ReactElement {
     sort: 'recent',
     isActive: true,
     selection,
-    queue: queue as never,
-    playback: {} as never,
-    retryMutation: { isInFlight: () => false } as never,
+    queue: fakeOf<TracksViewDeps['queue']>(queue),
+    playback: fakeOf<TracksViewDeps['playback']>({}),
+    retryMutation: fakeOf<TracksViewDeps['retryMutation']>({ isInFlight: () => false }),
     onTrackPress: noop,
     onTrackMore: noop,
     showFailure,
@@ -74,7 +77,7 @@ function Screen({ view }: { view: ActiveView }): ReactElement {
   return view.error ? <View testID="library-error" /> : <>{view.content}</>;
 }
 
-function renderTracks(port: LibraryPort, queue: unknown = {}) {
+function renderTracks(port: LibraryPort, queue: object = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   function wrapper({ children }: { children: ReactNode }) {
     return (
@@ -151,10 +154,8 @@ describe('playing a row from a library larger than the whole-library cap', () =>
     fireEvent.press(screen.getByTestId('library-row-tapped'));
 
     await waitFor(() => expect(playFromList).toHaveBeenCalledTimes(1));
-    const [playable, startIndex] = playFromList.mock.calls[0] as [
-      { source: { trackId: string } }[],
-      number,
-    ];
+    const [playable, startIndex]: [{ source: { trackId: string } }[], number] =
+      playFromList.mock.calls[0];
     expect(playable[startIndex]?.source.trackId).toBe('tapped');
     client.clear();
   });
@@ -194,7 +195,7 @@ describe('whole-library play and shuffle', () => {
         },
       ],
     ]);
-    const [shuffled] = shuffleFromList.mock.calls[0] as [{ source: { trackId: string } }[]];
+    const [shuffled]: [{ source: { trackId: string } }[]] = shuffleFromList.mock.calls[0];
     expect(shuffled.map((t) => t.source.trackId).sort()).toEqual(['a', 'b']);
     client.clear();
   });

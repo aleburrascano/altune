@@ -1,4 +1,5 @@
 import React from 'react';
+import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import fc from 'fast-check';
@@ -74,24 +75,26 @@ function makeList(items: PlaylistResponse[]): ListPlaylistsResponse {
 }
 
 function makeTrack(overrides: Partial<TrackResponse> = {}): TrackResponse {
-  return {
-    id: asTrackId('t1'),
-    title: 'Track One',
-    artist: 'Artist One',
-    album: null,
-    duration_seconds: 180,
-    added_at: '2024-01-01T00:00:00Z',
-    acquisition_status: 'ready',
-    artwork_url: null,
-    failure_reason: null,
-    year: null,
-    genre: null,
-    track_number: null,
-    album_artist: null,
-    isrc: null,
-    audio_ref: null,
-    ...overrides,
-  } as TrackResponse;
+  return Object.assign(
+    {
+      id: asTrackId('t1'),
+      title: 'Track One',
+      artist: 'Artist One',
+      album: null,
+      duration_seconds: 180,
+      added_at: '2024-01-01T00:00:00Z',
+      acquisition_status: 'ready',
+      artwork_url: null,
+      failure_reason: null,
+      year: null,
+      genre: null,
+      track_number: null,
+      album_artist: null,
+      isrc: null,
+      audio_ref: null,
+    },
+    overrides,
+  );
 }
 
 function makeDetail(
@@ -1632,7 +1635,7 @@ describe('create', () => {
 
   describe('a create that is tried again sends the same idempotency key', () => {
     function keysSent(): (string | undefined)[] {
-      return (__http.requests as PlaylistCreateRequest[])
+      return recordedRequests<PlaylistCreateRequest>()
         .filter((request) => request.method === 'POST' && request.path === '/v1/playlists')
         .map((request) => request.headers['Idempotency-Key']);
     }
@@ -1799,7 +1802,10 @@ describe('create', () => {
 
 describe('after sign-out', () => {
   const mockCreatePlaylist = jest.fn<Promise<PlaylistResponse>, [{ name: string }]>();
-  const mockAddTracks = jest.fn<Promise<{ added: number }>, [PlaylistId, unknown]>();
+  const mockAddTracks = jest.fn<
+    Promise<{ added: number; skipped: number }>,
+    [PlaylistId, unknown]
+  >();
   const mockDeletePlaylist = jest.fn<Promise<void>, [PlaylistId]>();
 
   type Deferred<T> = { promise: Promise<T>; resolve: (v: T) => void; reject: (e: Error) => void };
@@ -1822,7 +1828,7 @@ describe('after sign-out', () => {
       preview_artwork_urls: [],
       created_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-01-01T00:00:00Z',
-    } as PlaylistResponse;
+    };
   }
 
   const USER_B_PLAYLISTS = { items: [playlist('b1', 'B Mix', 3)] };
@@ -1830,7 +1836,7 @@ describe('after sign-out', () => {
   const port: PlaylistsPort = {
     ...createMemoryPlaylistsPort(),
     createPlaylist: (body) => mockCreatePlaylist(body),
-    addTracksToPlaylist: (id, body) => mockAddTracks(id, body) as never,
+    addTracksToPlaylist: (id, body) => mockAddTracks(id, body),
     deletePlaylist: (id) => mockDeletePlaylist(id),
   };
 
@@ -1887,7 +1893,7 @@ describe('after sign-out', () => {
       const { queryClient, wrapper } = setup();
       const create = deferred<PlaylistResponse>();
       mockCreatePlaylist.mockReturnValue(create.promise);
-      mockAddTracks.mockResolvedValue({ added: 1 });
+      mockAddTracks.mockResolvedValue({ added: 1, skipped: 0 });
       const { result } = renderHook(() => useCreatePlaylistWithTracks(), { wrapper });
       act(() => result.current.mutate({ name: 'A Mix', trackIds: [asTrackId('a1')] }));
       await waitFor(() => expect(mockCreatePlaylist).toHaveBeenCalledTimes(1));
@@ -1904,7 +1910,7 @@ describe('after sign-out', () => {
     it("useCreatePlaylistWithTracks: an add failing after sign-out does not roll back under the next user's session", async () => {
       const { queryClient, wrapper } = setup();
       mockCreatePlaylist.mockResolvedValue(playlist('a-new', 'A Mix'));
-      const add = deferred<{ added: number }>();
+      const add = deferred<{ added: number; skipped: number }>();
       mockAddTracks.mockReturnValue(add.promise);
       const { result } = renderHook(() => useCreatePlaylistWithTracks(), { wrapper });
       act(() => result.current.mutate({ name: 'A Mix', trackIds: [asTrackId('a1')] }));
@@ -1951,7 +1957,7 @@ describe('after sign-out', () => {
     it("useAddTracksToPlaylist: an add answering after sign-out does not tell user B about user A's playlist", async () => {
       const { queryClient, wrapper } = setup();
       queryClient.setQueryData(playlistKeys.list, { items: [playlist('a1', 'A Mix', 2)] });
-      const request = deferred<{ added: number }>();
+      const request = deferred<{ added: number; skipped: number }>();
       mockAddTracks.mockReturnValue(request.promise);
       const { result } = renderHook(() => useAddTracksToPlaylist(), { wrapper });
       const trackIds = [asTrackId('t1'), asTrackId('t2')];
@@ -1959,7 +1965,7 @@ describe('after sign-out', () => {
       await waitFor(() => expect(mockAddTracks).toHaveBeenCalledTimes(1));
 
       signOutThenLoadUserB(queryClient);
-      await act(async () => request.resolve({ added: 0 }));
+      await act(async () => request.resolve({ added: 0, skipped: 0 }));
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
       expect(dialogs.alerts).toEqual([]);
@@ -1971,9 +1977,9 @@ describe('after sign-out', () => {
 describe('failure_shown surfaces recorded by the playlist mutations', () => {
   type SentRequest = { path: string; body: string };
   function surfacesOf(): string[] {
-    return (__http.requests as SentRequest[])
+    return recordedRequests<SentRequest>()
       .filter((request) => isEventPath(request.path))
-      .map((request) => JSON.parse(request.body) as { type: string; payload: { surface: string } })
+      .map((request) => parseJson<{ type: string; payload: { surface: string } }>(request.body))
       .filter((event) => event.type === 'failure_shown')
       .map((event) => event.payload.surface);
   }

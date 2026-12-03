@@ -2,12 +2,13 @@ import type { ComponentType } from 'react';
 import { Pressable } from 'react-native';
 
 import { useTheme } from '@shared/ui/view/theme/useTheme';
+import type { TrackId } from '@shared/catalog';
 import { recordUserAction } from '@shared/telemetry';
 import { tapAction } from '@shared/ui/core/telemetry/tapAction';
 
 export type IconButtonProps = {
   action: string;
-  trackId?: string | undefined;
+  trackId?: TrackId | undefined;
   icon: ComponentType<{ size?: number; color?: string }>;
   onPress: () => void;
   accessibilityLabel: string;

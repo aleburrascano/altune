@@ -6,17 +6,6 @@ function fileSize(file: File): number | null {
   return file.exists ? file.size : null;
 }
 
-function fileState(file: File): Pick<StoredFile, 'exists' | 'size'> {
-  return {
-    get exists() {
-      return file.exists;
-    },
-    get size() {
-      return fileSize(file);
-    },
-  };
-}
-
 function fileOperations(file: File): Omit<StoredFile, 'exists' | 'size'> {
   return {
     uri: file.uri,
@@ -28,8 +17,17 @@ function fileOperations(file: File): Omit<StoredFile, 'exists' | 'size'> {
 }
 
 function fileHandle(file: File): StoredFile {
-  const state = Object.getOwnPropertyDescriptors(fileState(file));
-  return Object.defineProperties({ ...fileOperations(file) }, state) as StoredFile;
+  return Object.assign(
+    {
+      get exists() {
+        return file.exists;
+      },
+      get size() {
+        return fileSize(file);
+      },
+    },
+    fileOperations(file),
+  );
 }
 
 function listFiles(dir: Directory): StoredFile[] {
@@ -37,15 +35,6 @@ function listFiles(dir: Directory): StoredFile[] {
     .list()
     .filter((entry): entry is File => entry instanceof File)
     .map(fileHandle);
-}
-
-function directoryState(dir: Directory): Pick<StoredDirectory, 'uri' | 'exists'> {
-  return {
-    uri: dir.uri,
-    get exists() {
-      return dir.exists;
-    },
-  };
 }
 
 function directoryOperations(dir: Directory): Omit<StoredDirectory, 'uri' | 'exists'> {
@@ -57,8 +46,15 @@ function directoryOperations(dir: Directory): Omit<StoredDirectory, 'uri' | 'exi
 }
 
 function directoryHandle(dir: Directory): StoredDirectory {
-  const state = Object.getOwnPropertyDescriptors(directoryState(dir));
-  return Object.defineProperties({ ...directoryOperations(dir) }, state) as StoredDirectory;
+  return Object.assign(
+    {
+      uri: dir.uri,
+      get exists() {
+        return dir.exists;
+      },
+    },
+    directoryOperations(dir),
+  );
 }
 
 export const nativeFileStore: FileStore = {

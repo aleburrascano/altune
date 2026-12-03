@@ -5,13 +5,13 @@ type Json = Record<string, unknown>;
 
 const SPEC_PATH = path.join(__dirname, '..', '..', 'services', 'go-api', 'openapi.json');
 
-const spec = JSON.parse(fs.readFileSync(SPEC_PATH, 'utf8')) as Json;
+const spec: Json = JSON.parse(fs.readFileSync(SPEC_PATH, 'utf8'));
 
 function member(value: unknown, key: string, where: string): unknown {
   if (typeof value !== 'object' || value === null || !(key in value)) {
     throw new Error(`openapi.json has no ${where}`);
   }
-  return (value as Json)[key];
+  return Reflect.get(value, key);
 }
 
 export function schemaEnum(name: string): string[] {
@@ -21,7 +21,11 @@ export function schemaEnum(name: string): string[] {
     name,
   );
   const values = member(list, 'enum', `${name}.enum`);
-  return values as string[];
+  if (!Array.isArray(values)) throw new Error(`openapi.json ${name}.enum is not a list`);
+  return values.map((value) => {
+    if (typeof value !== 'string') throw new Error(`openapi.json ${name}.enum has a non-string`);
+    return value;
+  });
 }
 
 export function queryParameterSchema(route: string, name: string): Json {
@@ -29,7 +33,8 @@ export function queryParameterSchema(route: string, name: string): Json {
     member(member(member(spec, 'paths', 'paths'), route, route), 'get', `GET ${route}`),
     'parameters',
     `parameters of GET ${route}`,
-  ) as { name: string; in: string; schema: Json }[];
+  );
+  if (!Array.isArray(parameters)) throw new Error(`openapi.json parameters of GET ${route}`);
   const found = parameters.find((parameter) => parameter.in === 'query' && parameter.name === name);
   if (!found) throw new Error(`openapi.json has no query parameter ${name} on GET ${route}`);
   return found.schema;
@@ -41,9 +46,9 @@ export function schemaPropertyTypes(name: string): Record<string, string[]> {
     name,
     name,
   );
-  const properties = member(schema, 'properties', `${name}.properties`) as Record<
-    string,
-    { type: string }
-  >;
+  const properties = member(schema, 'properties', `${name}.properties`);
+  if (typeof properties !== 'object' || properties === null) {
+    throw new Error(`openapi.json ${name}.properties is not an object`);
+  }
   return Object.fromEntries(Object.entries(properties).map(([key, prop]) => [key, [prop.type]]));
 }

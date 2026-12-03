@@ -9,7 +9,9 @@ import {
   type StoredFile,
 } from '@shared/files';
 import { warn } from '@shared/log';
-import { isPlainObject, narrowIndex, type PinnedEntry } from '@features/offline/core/pinnedEntry';
+import { isRecord } from '@shared/apiClient';
+import { userIdOrNull, type UserId } from '@shared/catalog';
+import { narrowIndex, type PinnedEntry } from '@features/offline/core/pinnedEntry';
 
 const INDEX_DIR = 'offline';
 const INDEX_FILE = 'pinned.json';
@@ -42,7 +44,7 @@ export function createPinnedIndex() {
   function loadIndex(): Record<string, PinnedEntry> {
     const read = readVersionedEntries('[offline]', INDEX_FILE, offlineDir, INDEX_SCHEMA);
     if (read.status !== 'read') return {};
-    if (!isPlainObject(read.entries)) {
+    if (!isRecord(read.entries)) {
       warn(`[offline] ${INDEX_FILE} is not a pinned index; treating it as empty`);
       return {};
     }
@@ -80,17 +82,17 @@ export function createPinnedIndex() {
     }
   }
 
-  function readOwner(): string | null {
+  function readOwner(): UserId | null {
     try {
       const file = offlineFile(OWNER_FILE);
-      return file.exists ? file.textSync() : null;
+      return file.exists ? userIdOrNull(file.textSync()) : null;
     } catch (error) {
       warn('[offline] could not read the pinned owner', error);
       return null;
     }
   }
 
-  function writeOwner(userId: string): void {
+  function writeOwner(userId: UserId): void {
     try {
       offlineFile(OWNER_FILE).write(userId);
     } catch (error) {

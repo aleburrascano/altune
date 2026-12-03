@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { renderHook, waitFor } from '@testing-library/react-native';
-import type { DiscoveryResult, DiscoverySource } from '@shared/catalog';
+import type { DiscoveryResult } from '@shared/catalog';
 import {
   driveAppState,
   type AppStateDriver,
@@ -60,13 +61,13 @@ function emptyTallyPayload(): Record<string, number> {
 }
 
 function sentPayloads(): Record<string, unknown>[] {
-  return (__http.requests as { path: string; method: string; body: string }[])
+  return recordedRequests<{ path: string; method: string; body: string }>()
     .filter((request) => request.method === 'POST' && isEventPath(request.path))
     .map((request) => {
-      const event = JSON.parse(request.body) as {
+      const event = parseJson<{
         type: string;
         payload: Record<string, unknown>;
-      };
+      }>(request.body);
       expect(event.type).toBe('detail_health');
       return Object.fromEntries(
         Object.entries(event.payload).filter(([key]) => key !== 'session_id'),
@@ -250,7 +251,7 @@ describe('an aborted fetch', () => {
         () => {
           useDetailEnrichments(albumResult());
           useArtistContent({
-            sources: [{ provider: 'spotify', external_id: 'a-1' } as DiscoverySource],
+            sources: [{ provider: 'spotify', external_id: 'a-1', url: 'https://x' }],
           });
         },
         { wrapper },
@@ -259,7 +260,7 @@ describe('an aborted fetch', () => {
 
       unmount();
       await waitFor(() =>
-        expect((__http.requests as { signal: AbortSignal }[]).every((r) => r.signal.aborted)).toBe(
+        expect(recordedRequests<{ signal: AbortSignal }>().every((r) => r.signal.aborted)).toBe(
           true,
         ),
       );

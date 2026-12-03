@@ -1,4 +1,5 @@
 import { asTrackId } from '@shared/catalog';
+import { installFetch } from '@testing/typedDoubles';
 import type { QueueToSave } from '@features/player/core/savedQueue';
 import { ContractError } from '@shared/failure';
 
@@ -19,19 +20,19 @@ const LYRICS = { plain: 'la la', synced_lines: [], writers: [], copyright: 'c' }
 
 function queueState(trackIds: string[]): QueueToSave {
   return {
-    trackIds: trackIds,
+    trackIds: trackIds.map(asTrackId),
     currentIndex: 0,
     positionMs: 0,
     shuffled: false,
     repeatMode: 'off',
     source: null,
-    naturalOrder: trackIds,
+    naturalOrder: trackIds.map(asTrackId),
   };
 }
 
 function servePlaybackOverHttp(): PlaybackPort {
   let saved: unknown;
-  global.fetch = ((url: string, init?: RequestInit) => {
+  installFetch((url: string, init?: RequestInit) => {
     const path =
       String(url)
         .replace(/^[a-z]+:\/\/[^/]+/, '')
@@ -50,7 +51,7 @@ function servePlaybackOverHttp(): PlaybackPort {
       __http.replyOnce(`${method} ${path}`, { status: NOT_FOUND_STATUS });
     }
     return fakeFetch(url, init);
-  }) as typeof fetch;
+  });
   return playbackHttp;
 }
 
@@ -88,7 +89,7 @@ describe.each<[string, () => PlaybackPort, boolean]>([
   it('serves the url and version of a requested track', async () => {
     const port = portFor();
 
-    await expect(port.fetchAudioUrls(['t1'])).resolves.toEqual([{ trackId: 't1', ...T1_AUDIO }]);
+    await expect(port.fetchAudioUrls([T1])).resolves.toEqual([{ trackId: 't1', ...T1_AUDIO }]);
   });
 
   it('serves back the saved queue state and replaces it on a second save', async () => {
@@ -129,7 +130,7 @@ describe('playbackHttp wire', () => {
       json: { urls: [{ track_id: 't1', url: 'http://cdn.test/t1.mp3', version: 'v1' }] },
     });
 
-    await expect(playbackHttp.fetchAudioUrls(['t1'])).rejects.toBeInstanceOf(ContractError);
+    await expect(playbackHttp.fetchAudioUrls([T1])).rejects.toBeInstanceOf(ContractError);
   });
 
   it('sends no subtitle param for an empty subtitle', async () => {

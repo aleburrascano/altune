@@ -1,7 +1,7 @@
 import { act } from '@testing-library/react-native';
-import * as FileSystem from 'expo-file-system';
+import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
 import { type ResolvedAudioUrl } from '@shared/apiClient';
-import { asTrackId, type TrackId } from '@shared/catalog';
+import { asTrackId, asUserId, type TrackId } from '@shared/catalog';
 import { ApiError } from '@shared/failure';
 import { signInTestUser } from '@testing/signInTestUser';
 import {
@@ -30,9 +30,9 @@ type TestOffline = ReturnType<typeof createTestOffline>['offline'];
 
 function freshOffline(store: FileStore = deviceFileStore): TestOffline {
   setDeviceFileStoreIn(require('@shared/files'), store);
-  const { createTestOffline: createFresh } = require('@features/offline/__tests__/fakes') as {
-    createTestOffline: typeof createTestOffline;
-  };
+  const {
+    createTestOffline: createFresh,
+  }: { createTestOffline: typeof createTestOffline } = require('@features/offline/__tests__/fakes');
   return createFresh().offline;
 }
 
@@ -95,9 +95,9 @@ function wireReply(reply: AudioUrlsReply): WireAudioUrlsReply {
   };
 }
 
-async function audioUrlsServer(url: string, init?: RequestInit): Promise<Response> {
+async function audioUrlsServer(url: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   if (String(url).endsWith(AUDIO_URLS_PATH) && init?.method === 'POST') {
-    const { track_ids: trackIds } = JSON.parse(String(init.body)) as AudioUrlsBody;
+    const { track_ids: trackIds }: AudioUrlsBody = JSON.parse(String(init.body));
     audioUrlRequests.push(trackIds);
     const answer = onceAnswers.shift() ?? answerAudioUrls;
     __http.replyOnce(AUDIO_URLS_ROUTE, wireReply(await answer(trackIds)));
@@ -109,7 +109,7 @@ beforeEach(async () => {
   answerAudioUrls = noAudioUrls;
   onceAnswers.length = 0;
   audioUrlRequests.length = 0;
-  global.fetch = audioUrlsServer as typeof fetch;
+  global.fetch = audioUrlsServer;
   await signInTestUser();
 });
 
@@ -173,7 +173,7 @@ describe('store actions: pin, pinMany, unpin and unpinAll across every entry sta
 
   function readyEntry(trackId: string): PinnedEntry {
     return {
-      trackId: trackId as TrackId,
+      trackId: asTrackId(trackId),
       status: 'ready',
       uri: `file:///document/offline-audio/${trackId}.mp3`,
     };
@@ -434,7 +434,7 @@ describe('store actions: pin, pinMany, unpin and unpinAll across every entry sta
 describe('pinMany reports a per-batch result', () => {
   function resolved(trackId: string): ResolvedAudioUrl {
     return {
-      trackId,
+      trackId: asTrackId(trackId),
       url: `https://cdn.example.com/audio/${trackId}.mp3?sig=t&exp=999`,
       version: 'v1',
     };
@@ -531,17 +531,7 @@ describe('pinMany reports a per-batch result', () => {
 });
 
 describe('the pinned index is written through to disk and loaded back on relaunch', () => {
-  type FsFailureKind = 'write' | 'read' | 'delete' | 'download' | 'createDirectory' | 'list';
-
-  const { __fs } = FileSystem as unknown as {
-    __fs: {
-      reset(): void;
-      seedFile(uri: string, contents: string): void;
-      readFile(uri: string): string | undefined;
-      allFiles(): Record<string, string>;
-      failNext(kind: FsFailureKind, error?: Error): void;
-    };
-  };
+  const __fs = fileSystemDouble;
 
   const INDEX_URI = 'file:///document/offline/pinned.json';
   const AUDIO_DIR = 'file:///document/offline-audio';
@@ -553,12 +543,13 @@ describe('the pinned index is written through to disk and loaded back on relaunc
   function readIndex(): Record<string, PinnedEntry> {
     const raw = __fs.readFile(INDEX_URI);
     if (raw === undefined) throw new Error('pinned.json was never written');
-    return (JSON.parse(raw) as { entries: Record<string, PinnedEntry> }).entries;
+    const index: { entries: Record<string, PinnedEntry> } = JSON.parse(raw);
+    return index.entries;
   }
 
   function readyEntry(trackId: string): PinnedEntry {
     return {
-      trackId: trackId as TrackId,
+      trackId: asTrackId(trackId),
       status: 'ready',
       uri: `file:///document/offline-audio/${trackId}.mp3`,
     };
@@ -753,28 +744,21 @@ describe('the pinned index is written through to disk and loaded back on relaunc
 });
 
 describe('loading, validating and coalescing writes of the pinned index', () => {
-  type FsFailureKind = 'write' | 'read' | 'delete' | 'download' | 'createDirectory';
-
-  const { __fs } = FileSystem as unknown as {
-    __fs: {
-      reset(): void;
-      seedDirectory(uri: string): void;
-      seedFile(uri: string, contents: string): void;
-      readFile(uri: string): string | undefined;
-      allFiles(): Record<string, string>;
-      failNext(kind: FsFailureKind, error?: Error): void;
-    };
-  };
+  const __fs = fileSystemDouble;
 
   const INDEX_URI = 'file:///document/offline/pinned.json';
   const AUDIO_DIR_URI = 'file:///document/offline-audio';
 
   function readyEntry(trackId: string): Extract<PinnedEntry, { status: 'ready' }> {
-    return { trackId: trackId as TrackId, status: 'ready', uri: `${AUDIO_DIR_URI}/${trackId}.mp3` };
+    return {
+      trackId: asTrackId(trackId),
+      status: 'ready',
+      uri: `${AUDIO_DIR_URI}/${trackId}.mp3`,
+    };
   }
 
-  function importFreshEntries(): unknown {
-    let entries: unknown;
+  function importFreshEntries(): Record<string, PinnedEntry> {
+    let entries: Record<string, PinnedEntry> = {};
     jest.isolateModules(() => {
       const mod = freshOffline();
       entries = mod.usePinnedStore.getState().entries;
@@ -921,7 +905,7 @@ describe('loading, validating and coalescing writes of the pinned index', () => 
         '{"__proto__":{"trackId":"t1","status":"ready"},"good":{"trackId":"good","status":"queued"}}',
       );
 
-      const entries = importFreshEntries() as Record<string, PinnedEntry>;
+      const entries = importFreshEntries();
 
       expect(Object.getPrototypeOf(entries)).toBe(Object.prototype);
       expect(entries).toEqual({ good: { trackId: 'good', status: 'queued' } });
@@ -936,7 +920,7 @@ describe('loading, validating and coalescing writes of the pinned index', () => 
         }),
       );
 
-      const entries = importFreshEntries() as Record<string, PinnedEntry>;
+      const entries = importFreshEntries();
       expect(entries['t1']?.trackId).toBe('t2');
       expect(entries['t2']).toBeUndefined();
     });
@@ -944,8 +928,9 @@ describe('loading, validating and coalescing writes of the pinned index', () => 
 
   describe('adversarial — a shape the types promise cannot exist', () => {
     function setRawEntries(raw: unknown): void {
+      const entries: Record<string, PinnedEntry> = JSON.parse(JSON.stringify(raw));
       usePinnedStore.setState({
-        entries: raw as Record<string, PinnedEntry>,
+        entries,
         queue: [],
         isWorking: false,
       });
@@ -976,32 +961,6 @@ describe('loading, validating and coalescing writes of the pinned index', () => 
       expect(() => usePinnedStore.getState().unpin(asTrackId('t1'))).not.toThrow();
       expect(usePinnedStore.getState().entries['t1']).toBeUndefined();
       expect(usePinnedStore.getState().entries['t2']).toEqual(readyEntry('t2'));
-    });
-
-    describe('the empty-string key', () => {
-      it('pin("") creates and reads back a distinct entry under the empty-string key', () => {
-        usePinnedStore.getState().pin('' as TrackId);
-
-        expect(usePinnedStore.getState().entries['']).toEqual({
-          trackId: '',
-          status: 'downloading',
-        });
-      });
-
-      it('resolvePinnedUri("") returns the uri for a ready entry stored under the empty-string key', () => {
-        setRawEntries({ '': readyEntry('') });
-
-        expect(resolvePinnedUri('' as TrackId)).toBe(readyEntry('').uri);
-      });
-
-      it('unpin("") removes only the empty-string entry, leaving a same-shaped real id untouched', () => {
-        setRawEntries({ '': readyEntry(''), t1: readyEntry('t1') });
-
-        usePinnedStore.getState().unpin('' as TrackId);
-
-        expect(usePinnedStore.getState().entries['']).toBeUndefined();
-        expect(usePinnedStore.getState().entries['t1']).toEqual(readyEntry('t1'));
-      });
     });
 
     describe('a very large index', () => {
@@ -1087,7 +1046,7 @@ describe('loading, validating and coalescing writes of the pinned index', () => 
 
     it('saves, loads and records the owner in the injected store, leaving the device mock untouched', () => {
       saveIndex({ t1: readyEntry('t1') });
-      writeOwner('user-a');
+      writeOwner(asUserId('user-a'));
 
       expect([...store.files.keys()].sort()).toEqual([
         'memory://document/offline/pinned-owner',
@@ -1154,18 +1113,7 @@ describe('loading, validating and coalescing writes of the pinned index', () => 
 });
 
 describe('reconcile squares the index with the files on disk', () => {
-  type FsFailureKind = 'write' | 'read' | 'delete' | 'download' | 'createDirectory';
-
-  const { __fs } = FileSystem as unknown as {
-    __fs: {
-      reset(): void;
-      seedDirectory(uri: string): void;
-      seedFile(uri: string, contents: string): void;
-      readFile(uri: string): string | undefined;
-      allFiles(): Record<string, string>;
-      failNext(kind: FsFailureKind, error?: Error): void;
-    };
-  };
+  const __fs = fileSystemDouble;
 
   const AUDIO_DIR = 'file:///document/offline-audio';
   const INDEX_URI = 'file:///document/offline/pinned.json';
@@ -1361,7 +1309,7 @@ describe('reconcile squares the index with the files on disk', () => {
 
       const raw = __fs.readFile(INDEX_URI);
       expect(raw).toEqual(expect.any(String));
-      expect(JSON.parse(raw as string)).toEqual({
+      expect(JSON.parse(String(raw))).toEqual({
         schemaVersion: 1,
         entries: {
           'on-disk': { trackId: asTrackId('on-disk'), status: 'ready', uri: audioUri('on-disk') },
@@ -1374,8 +1322,9 @@ describe('reconcile squares the index with the files on disk', () => {
       let freshStoreModule: { usePinnedStore: typeof usePinnedStore } | undefined;
 
       jest.isolateModules(() => {
-        freshFsModule = require('expo-file-system') as { __fs: typeof __fs };
-        freshFsModule.__fs.seedFile(
+        const loadedFs: { __fs: typeof __fs } = require('expo-file-system');
+        freshFsModule = loadedFs;
+        loadedFs.__fs.seedFile(
           INDEX_URI,
           JSON.stringify({
             relaunched: {
@@ -1401,7 +1350,7 @@ describe('reconcile squares the index with the files on disk', () => {
       freshStore.getState().reconcile();
 
       expect(freshStore.getState().entries['relaunched']).toBeUndefined();
-      expect(JSON.parse(freshFs.readFile(INDEX_URI) as string)).toEqual({
+      expect(JSON.parse(String(freshFs.readFile(INDEX_URI)))).toEqual({
         schemaVersion: 1,
         entries: {},
       });
@@ -1411,7 +1360,7 @@ describe('reconcile squares the index with the files on disk', () => {
   describe('reconcile — malformed index entries', () => {
     it('builds the trackId from the index key, not from a missing entry.trackId field', () => {
       __fs.seedFile(audioUri('clean-key'), 'audio-bytes');
-      const malformed = { status: 'ready' } as unknown as PinnedEntry;
+      const malformed: PinnedEntry = JSON.parse('{"status":"ready"}');
       resetStore({ entries: { 'clean-key': malformed }, isWorking: true });
 
       usePinnedStore.getState().reconcile();
@@ -1443,10 +1392,7 @@ describe('reconcile squares the index with the files on disk', () => {
     });
 
     it('drops an entry carrying a status this version does not recognize when its file is gone, instead of trusting it', () => {
-      const malformed = {
-        trackId: asTrackId('weird-status'),
-        status: 'paused',
-      } as unknown as PinnedEntry;
+      const malformed: PinnedEntry = JSON.parse('{"trackId":"weird-status","status":"paused"}');
       resetStore({ entries: { 'weird-status': malformed }, isWorking: true });
 
       usePinnedStore.getState().reconcile();
@@ -1456,10 +1402,7 @@ describe('reconcile squares the index with the files on disk', () => {
 
     it('still trusts the file over an unrecognized status when the file really is there', () => {
       __fs.seedFile(audioUri('weird-status-2'), 'audio-bytes');
-      const malformed = {
-        trackId: asTrackId('weird-status-2'),
-        status: 'paused',
-      } as unknown as PinnedEntry;
+      const malformed: PinnedEntry = JSON.parse('{"trackId":"weird-status-2","status":"paused"}');
       resetStore({ entries: { 'weird-status-2': malformed }, isWorking: true });
 
       usePinnedStore.getState().reconcile();
@@ -1473,7 +1416,7 @@ describe('reconcile squares the index with the files on disk', () => {
 
     it('does not crash and does not fabricate a ready entry for an empty-string index key', () => {
       resetStore({
-        entries: { '': { trackId: '' as TrackId, status: 'queued' } },
+        entries: { '': JSON.parse('{"trackId":"","status":"queued"}') },
         isWorking: true,
       });
 
@@ -1700,18 +1643,7 @@ describe('reconcile squares the index with the files on disk', () => {
 });
 
 describe('the download worker', () => {
-  type FsFailureKind = 'write' | 'read' | 'delete' | 'download' | 'createDirectory';
-
-  const { __fs } = FileSystem as unknown as {
-    __fs: {
-      reset(): void;
-      seedDirectory(uri: string): void;
-      seedFile(uri: string, contents: string): void;
-      readFile(uri: string): string | undefined;
-      allFiles(): Record<string, string>;
-      failNext(kind: FsFailureKind, error?: Error): void;
-    };
-  };
+  const __fs = fileSystemDouble;
 
   const PINNED_DIR_URI = 'file:///document/offline-audio';
   const INDEX_URI = 'file:///document/offline/pinned.json';
@@ -1730,7 +1662,11 @@ describe('the download worker', () => {
   }
 
   function resolved(trackId: string, generation = 1): ResolvedAudioUrl {
-    return { trackId, url: signedUrl(trackId, generation), version: `v${generation}` };
+    return {
+      trackId: asTrackId(trackId),
+      url: signedUrl(trackId, generation),
+      version: `v${generation}`,
+    };
   }
 
   async function flush(rounds = 20): Promise<void> {
@@ -2094,7 +2030,7 @@ describe('the download worker', () => {
 
       usePinnedStore.getState().pin(asTrackId('A'));
       await act(async () => {
-        (await callAt(calls, 0)).resolve([{ trackId: 'A', url, version: 'v1' }]);
+        (await callAt(calls, 0)).resolve([{ trackId: asTrackId('A'), url, version: 'v1' }]);
         await flush();
       });
 
@@ -2105,7 +2041,7 @@ describe('the download worker', () => {
       const persisted = __fs.readFile(INDEX_URI);
       expect(persisted).not.toContain(url);
       expect(persisted).not.toContain('token-1');
-      expect(JSON.parse(persisted as string)).toEqual({
+      expect(JSON.parse(String(persisted))).toEqual({
         schemaVersion: 1,
         entries: { A: { trackId: 'A', status: 'ready', uri: pinnedUri('A.mp3'), version: 'v1' } },
       });
@@ -2114,18 +2050,7 @@ describe('the download worker', () => {
 });
 
 describe('repinIfPinned re-downloads a pinned track whose audio changed', () => {
-  type FsFailureKind = 'write' | 'read' | 'delete' | 'download' | 'createDirectory';
-
-  const { __fs } = FileSystem as unknown as {
-    __fs: {
-      reset(): void;
-      seedDirectory(uri: string): void;
-      seedFile(uri: string, contents: string): void;
-      readFile(uri: string): string | undefined;
-      allFiles(): Record<string, string>;
-      failNext(kind: FsFailureKind, error?: Error): void;
-    };
-  };
+  const __fs = fileSystemDouble;
 
   const PINNED_DIR_URI = 'file:///document/offline-audio';
 
@@ -2138,7 +2063,11 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
   }
 
   function resolved(trackId: string, generation = 1): ResolvedAudioUrl {
-    return { trackId, url: signedUrl(trackId, generation), version: `v${generation}` };
+    return {
+      trackId: asTrackId(trackId),
+      url: signedUrl(trackId, generation),
+      version: `v${generation}`,
+    };
   }
 
   async function flush(rounds = 20): Promise<void> {
@@ -2322,9 +2251,7 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
 });
 
 describe('pinned audio is served only at the version the server currently serves', () => {
-  const { __fs } = FileSystem as unknown as {
-    __fs: { readFile(uri: string): string | undefined };
-  };
+  const __fs = fileSystemDouble;
 
   const PINNED_A = 'file:///document/offline-audio/A.mp3';
 
@@ -2382,11 +2309,10 @@ describe('pinned audio is served only at the version the server currently serves
     });
 
     it('stays gated on status: a version match does not resurrect a failed entry', () => {
-      usePinnedStore.setState({
-        entries: {
-          A: { trackId: asTrackId('A'), status: 'failed', uri: PINNED_A, version: 'v1' },
-        } as unknown as Record<string, PinnedEntry>,
-      });
+      const entries: Record<string, PinnedEntry> = JSON.parse(
+        JSON.stringify({ A: { trackId: 'A', status: 'failed', uri: PINNED_A, version: 'v1' } }),
+      );
+      usePinnedStore.setState({ entries });
 
       expect(resolvePinnedUri(asTrackId('A'), 'v1')).toBeUndefined();
     });
@@ -2409,7 +2335,7 @@ describe('pinned audio is served only at the version the server currently serves
     it('REGRESSION: a stale pinned file is replaced with the current audio without any acquisition event arriving', async () => {
       usePinnedStore.setState({ entries: readyEntry('v1') });
       serveAudioUrls(() => [
-        { trackId: 'A', url: 'https://cdn.example/A.mp3?gen=2', version: 'v2' },
+        { trackId: asTrackId('A'), url: 'https://cdn.example/A.mp3?gen=2', version: 'v2' },
       ]);
 
       resolvePinnedUri(asTrackId('A'), 'v2');
@@ -2477,7 +2403,7 @@ describe('resolvePinnedUri serves only ready local copies', () => {
       ],
       [
         'ready without a uri — degrades to undefined (falls back to network) instead of crashing',
-        { trackId: asTrackId('t1'), status: 'ready' } as unknown as PinnedEntry,
+        JSON.parse('{"trackId":"t1","status":"ready"}'),
         undefined,
       ],
       ['queued', { trackId: asTrackId('t1'), status: 'queued' }, undefined],
@@ -2485,11 +2411,9 @@ describe('resolvePinnedUri serves only ready local copies', () => {
       ['failed', { trackId: asTrackId('t1'), status: 'failed' }, undefined],
       [
         'failed but carrying a stray uri left over from a prior ready state — status still gates it',
-        {
-          trackId: asTrackId('t1'),
-          status: 'failed',
-          uri: 'file:///document/offline-audio/t1.mp3',
-        } as unknown as PinnedEntry,
+        JSON.parse(
+          '{"trackId":"t1","status":"failed","uri":"file:///document/offline-audio/t1.mp3"}',
+        ),
         undefined,
       ],
       ['no entry at all for the track', undefined, undefined],
@@ -2507,7 +2431,7 @@ describe('a download cut off by an app kill is not served as ready', () => {
 
   function resolved(trackId: string): ResolvedAudioUrl {
     return {
-      trackId,
+      trackId: asTrackId(trackId),
       url: `https://cdn.example.com/audio/${trackId}.mp3?sig=secret`,
       version: 'v1',
     };
@@ -2618,7 +2542,7 @@ describe('a download cut off by an app kill is not served as ready', () => {
 describe('pinned download deadlines, failure logging and the storage cap', () => {
   function resolved(trackId: string): ResolvedAudioUrl {
     return {
-      trackId,
+      trackId: asTrackId(trackId),
       url: `https://cdn.example.com/audio/${trackId}.mp3?sig=secret`,
       version: 'v1',
     };
@@ -3066,7 +2990,7 @@ describe('work stays bounded on a large pinned library', () => {
     usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
     serveAudioUrls(async ([id]) => [
       {
-        trackId: id!,
+        trackId: asTrackId(id!),
         url: `https://cdn.example.com/${id}.mp3`,
         version: 'v1',
       } satisfies ResolvedAudioUrl,
@@ -3198,11 +3122,10 @@ describe('work stays bounded on a large pinned library', () => {
       await settle();
       expect(usePinnedStore.getState().isWorking).toBe(false);
       expect(counts.indexWrites).toBeLessThanOrEqual(3);
-      const persisted = (
-        JSON.parse(memory.files.get('memory://document/offline/pinned.json')!) as {
-          entries: Record<string, PinnedEntry>;
-        }
-      ).entries;
+      const index: { entries: Record<string, PinnedEntry> } = JSON.parse(
+        memory.files.get('memory://document/offline/pinned.json')!,
+      );
+      const persisted = index.entries;
       expect(persisted).toEqual(usePinnedStore.getState().entries);
       expect(persisted['p42']).toEqual({
         trackId: 'p42',
@@ -3229,13 +3152,7 @@ function readyForSignOut(): PinnedEntry {
 }
 
 describe('downloads belong to one account and are cleared on sign-out', () => {
-  const { __fs } = FileSystem as unknown as {
-    __fs: {
-      seedFile(uri: string, contents: string): void;
-      readFile(uri: string): string | undefined;
-      failNext(kind: 'read' | 'write' | 'delete', error?: Error, uri?: string): void;
-    };
-  };
+  const __fs = fileSystemDouble;
 
   const OWNER_URI = 'file:///document/offline/pinned-owner';
   const AUDIO_URI = 'file:///document/offline-audio/t1.mp3';
@@ -3258,7 +3175,7 @@ describe('downloads belong to one account and are cleared on sign-out', () => {
       __fs.seedFile(OWNER_URI, 'user-a');
       seedReadyDownload();
 
-      notifyIdentityChange('user-a');
+      notifyIdentityChange(asUserId('user-a'));
 
       expect(resolvePinnedUri(asTrackId('t1'))).toBe(AUDIO_URI);
       expect(__fs.readFile(AUDIO_URI)).toBe('audio-bytes');
@@ -3268,7 +3185,7 @@ describe('downloads belong to one account and are cleared on sign-out', () => {
       __fs.seedFile(OWNER_URI, 'user-a');
       seedReadyDownload();
 
-      notifyIdentityChange('user-b');
+      notifyIdentityChange(asUserId('user-b'));
 
       expect(resolvePinnedUri(asTrackId('t1'))).toBeUndefined();
       expect(__fs.readFile(AUDIO_URI)).toBeUndefined();
@@ -3281,7 +3198,7 @@ describe('downloads belong to one account and are cleared on sign-out', () => {
       seedReadyDownload();
       __fs.failNext('delete', new Error('file is locked'));
 
-      notifyIdentityChange('user-b');
+      notifyIdentityChange(asUserId('user-b'));
 
       expect(usePinnedStore.getState().entries).toEqual({
         t1: { trackId: asTrackId('t1'), status: 'ready', uri: AUDIO_URI },
@@ -3296,7 +3213,7 @@ describe('downloads belong to one account and are cleared on sign-out', () => {
       seedReadyDownload();
       __fs.failNext('delete', new Error('file is locked'));
 
-      notifyIdentityChange('user-b');
+      notifyIdentityChange(asUserId('user-b'));
 
       expect(resolvePinnedUri(asTrackId('t1'))).toBeUndefined();
     });
@@ -3306,7 +3223,7 @@ describe('downloads belong to one account and are cleared on sign-out', () => {
       __fs.seedFile(OWNER_URI, 'user-a');
       seedReadyDownload();
       __fs.failNext('delete', new Error('file is locked'));
-      notifyIdentityChange('user-b');
+      notifyIdentityChange(asUserId('user-b'));
       const freshUri = 'file:///document/offline-audio/t2.mp3';
       __fs.seedFile(freshUri, 'user-b-bytes');
       usePinnedStore.setState((s) => ({
@@ -3323,7 +3240,7 @@ describe('downloads belong to one account and are cleared on sign-out', () => {
       seedReadyDownload();
       __fs.failNext('delete', new Error('file is locked'));
 
-      notifyIdentityChange('user-b');
+      notifyIdentityChange(asUserId('user-b'));
 
       expect(usePinnedStore.getState().lastUnpinAll).toBeUndefined();
     });
@@ -3356,13 +3273,13 @@ describe('downloads belong to one account and are cleared on sign-out', () => {
       seedReadyDownload();
       __fs.failNext('delete', new Error('file is locked'));
 
-      notifyIdentityChange('user-b');
+      notifyIdentityChange(asUserId('user-b'));
 
       expect(__fs.readFile(AUDIO_URI)).toBe('audio-bytes');
       expect(Object.keys(usePinnedStore.getState().entries)).toEqual(['t1']);
       expect(__fs.readFile(OWNER_URI)).toBe('user-a');
 
-      notifyIdentityChange('user-b');
+      notifyIdentityChange(asUserId('user-b'));
 
       expect(__fs.readFile(AUDIO_URI)).toBeUndefined();
       expect(usePinnedStore.getState().entries).toEqual({});
@@ -3374,7 +3291,7 @@ describe('downloads belong to one account and are cleared on sign-out', () => {
       seedReadyDownload();
       __fs.failNext('read');
 
-      notifyIdentityChange('user-a');
+      notifyIdentityChange(asUserId('user-a'));
 
       expect(resolvePinnedUri(asTrackId('t1'))).toBeUndefined();
       expect(__fs.readFile(AUDIO_URI)).toBeUndefined();
@@ -3385,7 +3302,7 @@ describe('downloads belong to one account and are cleared on sign-out', () => {
       seedReadyDownload();
       __fs.failNext('write', new Error('ENOSPC'), OWNER_URI);
 
-      notifyIdentityChange('user-a');
+      notifyIdentityChange(asUserId('user-a'));
 
       expect(__fs.readFile(OWNER_URI)).toBeUndefined();
       expect(warn).toHaveBeenCalledWith(

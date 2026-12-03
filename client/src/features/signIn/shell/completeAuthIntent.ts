@@ -21,6 +21,7 @@ import {
   type ConsumedCredentialStore,
   type CredentialConsumption,
 } from '@features/signIn/core/consumedCredentialStore';
+import { userIdOrNull, type UserId } from '@shared/catalog';
 import { isPresent } from '@features/signIn/core/isPresent';
 
 type AuthClient = ReturnType<typeof authIntentClient>;
@@ -64,7 +65,7 @@ function spendableOtpType(
   return OTP_TYPES_BY_LINK_KIND[kind].find((spendable) => spendable === claimed);
 }
 
-type VerifiedOtp = { kind: 'success'; userId: string | null } | AuthIntentFailure;
+type VerifiedOtp = { kind: 'success'; userId: UserId | null } | AuthIntentFailure;
 
 async function verifyRecoveryOrConfirm(
   kind: OtpLinkKind,
@@ -79,15 +80,15 @@ async function verifyRecoveryOrConfirm(
     return refused('otp_type_not_allowed_for_path');
   }
   const { data, error } = await auth.verifyOtp({ type, token_hash: params.token_hash });
-  return error ? rejectedByGoTrue(error) : { kind: 'success', userId: data.user?.id ?? null };
+  return error ? rejectedByGoTrue(error) : { kind: 'success', userId: userIdOrNull(data.user?.id) };
 }
 
 function openResetPasswordScreenFor(
-  userId: string | null,
+  userId: UserId | null,
   router: AuthRouter,
   recovery: Recovery,
 ): AuthIntentResult {
-  if (!isPresent(userId)) {
+  if (userId === null) {
     return refused('verification_named_no_user');
   }
   recovery.mark(userId);

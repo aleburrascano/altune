@@ -30,9 +30,16 @@ export function chainWindowUnhandledRejections(
   };
 }
 
+function isWindowEvents(value: unknown): value is WindowEvents {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'addEventListener' in value &&
+    typeof value.addEventListener === 'function'
+  );
+}
+
 export function runtimeWindow(): WindowEvents | undefined {
-  const candidate = (globalThis as { window?: Partial<WindowEvents> }).window;
-  return typeof candidate?.addEventListener === 'function'
-    ? (candidate as WindowEvents)
-    : undefined;
+  const candidate: unknown = 'window' in globalThis ? globalThis.window : undefined;
+  return isWindowEvents(candidate) ? candidate : undefined;
 }

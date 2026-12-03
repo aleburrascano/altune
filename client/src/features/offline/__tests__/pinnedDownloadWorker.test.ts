@@ -1,4 +1,4 @@
-import * as FileSystem from 'expo-file-system';
+import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
 
 import { ApiError, NetworkError } from '@shared/failure';
 import {
@@ -40,9 +40,7 @@ const memoryPort = createMemoryOfflinePort({ urls: seededUrls });
 const fetchAudioUrlsMock = jest.fn(memoryPort.fetchAudioUrls);
 const port: OfflinePort = { fetchAudioUrls: fetchAudioUrlsMock };
 
-const { __fs } = FileSystem as unknown as {
-  __fs: { reset(): void; readFile(uri: string): string | undefined };
-};
+const __fs = fileSystemDouble;
 
 const INDEX_URI = 'file:///document/offline/pinned.json';
 

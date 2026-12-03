@@ -16,23 +16,23 @@ type HealthTally<K extends string> = {
   reset: () => void;
 };
 
-type TallyState<K extends string> = {
-  tally: Record<K, number>;
+type TallyState = {
+  tally: Record<string, number>;
   outcomes: number;
   listening: boolean;
 };
 
-function emptyTally<K extends string>(keys: readonly K[]): Record<K, number> {
-  return Object.fromEntries(keys.map((key) => [key, 0])) as Record<K, number>;
+function emptyTally(keys: readonly string[]): Record<string, number> {
+  return Object.fromEntries(keys.map((key) => [key, 0]));
 }
 
-function resetState<K extends string>(state: TallyState<K>, keys: readonly K[]): void {
+function resetState(state: TallyState, keys: readonly string[]): void {
   state.tally = emptyTally(keys);
   state.outcomes = 0;
 }
 
 function flushState<K extends string>(
-  state: TallyState<K>,
+  state: TallyState,
   { eventType, keys, onFlushFailure }: HealthTallyOptions<K>,
 ): void {
   if (state.outcomes === 0) return;
@@ -42,7 +42,7 @@ function flushState<K extends string>(
 }
 
 function flushOnBackground<K extends string>(
-  state: TallyState<K>,
+  state: TallyState,
   options: HealthTallyOptions<K>,
 ): void {
   if (state.listening) return;
@@ -53,17 +53,17 @@ function flushOnBackground<K extends string>(
 }
 
 function countOutcome<K extends string>(
-  state: TallyState<K>,
+  state: TallyState,
   options: HealthTallyOptions<K>,
   key: K,
 ): void {
   flushOnBackground(state, options);
-  state.tally[key] += 1;
+  state.tally[key] = (state.tally[key] ?? 0) + 1;
   state.outcomes += 1;
   if (state.outcomes >= HEALTH_BATCH) flushState(state, options);
 }
 
-function newState<K extends string>(keys: readonly K[]): TallyState<K> {
+function newState(keys: readonly string[]): TallyState {
   return { tally: emptyTally(keys), outcomes: 0, listening: false };
 }
 

@@ -2,12 +2,13 @@ import type { Ref } from 'react';
 import { Pressable } from 'react-native';
 import type { GestureResponderEvent, PressableProps, View } from 'react-native';
 
+import type { TrackId } from '@shared/catalog';
 import { recordUserAction } from '@shared/telemetry';
 import { tapAction } from '@shared/ui/core/telemetry/tapAction';
 
 export type TappableProps = Omit<PressableProps, 'onPress'> & {
   action: string;
-  trackId?: string;
+  trackId?: TrackId;
   ref?: Ref<View>;
   onPress: (event: GestureResponderEvent) => void;
 };

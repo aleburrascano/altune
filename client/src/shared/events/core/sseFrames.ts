@@ -1,10 +1,10 @@
-import type { JsonObject } from '@shared/files';
+import { isRecord } from '@shared/apiClient';
 import { warn } from '@shared/log';
 
 export interface ServerEvent {
   id: string;
   type: string;
-  data: JsonObject;
+  data: Record<string, unknown>;
 }
 
 class MalformedSSEEventError extends Error {
@@ -68,13 +68,10 @@ function collectFields(block: string): BlockFields {
   return fields;
 }
 
-function objectOrNull(value: unknown): JsonObject | null {
-  return typeof value !== 'object' || Array.isArray(value) ? null : (value as JsonObject | null);
-}
-
-function parsedObject(payload: string): JsonObject | null {
+function parsedObject(payload: string): Record<string, unknown> | null {
   try {
-    return objectOrNull(JSON.parse(payload));
+    const parsed: unknown = JSON.parse(payload);
+    return isRecord(parsed) ? parsed : null;
   } catch (error) {
     warn('[events] dropped a frame with a malformed payload', error);
     return null;
@@ -104,7 +101,7 @@ function latestEventId(blocks: ParsedBlock[], fallback: string): string {
 
 export function parseChunk(buffer: string, chunk: string, lastEventId: string): ParsedChunk {
   const rawBlocks = (buffer + withUnixLineEndings(chunk)).split('\n\n');
-  const remainder = rawBlocks.pop() as string;
+  const remainder = rawBlocks.pop() ?? '';
   const blocks: ParsedBlock[] = [];
   for (const raw of rawBlocks) {
     const block = parseBlock(raw);

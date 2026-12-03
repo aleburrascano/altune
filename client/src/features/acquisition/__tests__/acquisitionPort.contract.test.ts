@@ -1,17 +1,17 @@
-import { asTrackId, type TrackId } from '@shared/catalog';
+import { asTrackId } from '@shared/catalog';
+import { fieldOf, installFetch, unvalidatedTrackId } from '@testing/typedDoubles';
 import { signInTestUser } from '@testing/signInTestUser';
 
 import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
 import { httpAcquisitionPort } from '@features/acquisition/adapters/http/acquisitionHttp';
 import type { AcquisitionPort } from '@features/acquisition/ports/ports';
-import type { AcquisitionFailure } from '@features/acquisition/core/errors';
 
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 
 const RETRY_PATH_PATTERN = /^\/v1\/tracks\/([^/]+)\/retry$/;
 const NO_CONTENT_STATUS = 204;
 const NOT_FOUND_STATUS = 404;
-const LOOK_ALIKE_ID = 't1 ' as TrackId;
+const LOOK_ALIKE_ID = unvalidatedTrackId('t1 ');
 
 interface SeededPort {
   port: AcquisitionPort;
@@ -20,10 +20,10 @@ interface SeededPort {
 
 function serveAcquisitionOverHttp(trackIds: readonly string[]): SeededPort {
   const retried: string[] = [];
-  global.fetch = ((url: string, init?: RequestInit) => {
+  installFetch((url: string, init?: RequestInit) => {
     const path = String(url)
       .replace(/^[a-z]+:\/\/[^/]+/, '')
-      .split('?')[0] as string;
+      .split('?')[0]!;
     const method = String(init?.method ?? 'GET').toUpperCase();
     const encodedId = RETRY_PATH_PATTERN.exec(path)?.[1];
     if (method === 'POST' && encodedId !== undefined) {
@@ -36,7 +36,7 @@ function serveAcquisitionOverHttp(trackIds: readonly string[]): SeededPort {
       }
     }
     return fakeFetch(url, init);
-  }) as typeof fetch;
+  });
   return { port: httpAcquisitionPort, retried: () => retried };
 }
 
@@ -108,7 +108,7 @@ describe('look-alike id refusal, per implementation', () => {
 
     const failure = await port.retryAcquisition(LOOK_ALIKE_ID).catch((error: unknown) => error);
 
-    expect((failure as AcquisitionFailure).kind).toBe('not-found');
+    expect(fieldOf(failure, 'kind')).toBe('not-found');
   });
 
   it('apiClient port refuses the look-alike client-side with a server failure, sending nothing', async () => {

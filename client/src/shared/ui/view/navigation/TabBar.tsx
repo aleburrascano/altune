@@ -5,11 +5,7 @@ import type { TabBarProps } from '@shared/ui/ports/tabBar';
 import { Text } from '@shared/ui/view/primitives/Text';
 import { spacing, opacity } from '@shared/ui/core/theme/tokens';
 import { useTheme } from '@shared/ui/view/theme/useTheme';
-import {
-  TAB_ROUTE_INFO_BY_ROUTE,
-  TAB_ROUTES,
-  type TabRoute,
-} from '@shared/ui/view/navigation/tabRoutes';
+import { TAB_ROUTE_INFO_BY_ROUTE, TAB_ROUTES } from '@shared/ui/view/navigation/tabRoutes';
 
 export function TabBar({ state, descriptors, navigation }: TabBarProps) {
   const theme = useTheme();
@@ -17,12 +13,11 @@ export function TabBar({ state, descriptors, navigation }: TabBarProps) {
 
   const items = state.routes.flatMap((route, index) => {
     const descriptor = descriptors[route.key];
-    const opts = descriptor?.options as { href?: string | null } | undefined;
-    const isTabRoute = TAB_ROUTES.includes(route.name as TabRoute);
-    if (opts?.href === null || !isTabRoute) {
+    const tabRoute = TAB_ROUTES.find((known) => known === route.name);
+    if (descriptor?.options.href === null || tabRoute === undefined) {
       return [];
     }
-    const routeInfo = TAB_ROUTE_INFO_BY_ROUTE[route.name as TabRoute];
+    const routeInfo = TAB_ROUTE_INFO_BY_ROUTE[tabRoute];
 
     const focused = state.index === index;
     const label =

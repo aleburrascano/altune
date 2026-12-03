@@ -71,8 +71,8 @@ function saveWrites(): SaveWrite[] {
   return __http.requests
     .filter((r: { method: string; path: string }) => r.method === 'POST' && r.path === '/v1/tracks')
     .map((r: { body: string; headers: Record<string, string> }) => ({
-      title: JSON.parse(r.body).title as string,
-      key: r.headers['Idempotency-Key'] as string,
+      title: String(JSON.parse(r.body).title),
+      key: String(r.headers['Idempotency-Key']),
     }));
 }
 

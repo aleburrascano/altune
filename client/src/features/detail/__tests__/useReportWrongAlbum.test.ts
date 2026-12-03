@@ -1,4 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { parseJson, recordedRequests } from '@testing/typedDoubles';
 
 import { createElement, type ReactElement, type ReactNode } from 'react';
 
@@ -14,9 +15,9 @@ const { __http } = require('@testing/doubles/fetch.js');
 const EVENTS = EVENT_ROUTES;
 
 function postedEvents(): Record<string, unknown>[] {
-  return (__http.requests as { method: string; path: string; body: string }[])
+  return recordedRequests<{ method: string; path: string; body: string }>()
     .filter((request) => request.method === 'POST' && isEventPath(request.path))
-    .map((request) => JSON.parse(request.body) as Record<string, unknown>);
+    .map((request) => parseJson<Record<string, unknown>>(request.body));
 }
 
 function withHandoff(searchId: string | null) {

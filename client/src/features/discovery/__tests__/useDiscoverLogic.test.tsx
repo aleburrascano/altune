@@ -11,7 +11,8 @@ import { TestDiscovery, memorySearchState } from '@features/discovery/__tests__/
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
 import { signInTestUser } from '@testing/signInTestUser';
 import type { DiscoverPort } from '@features/discovery/ports/ports';
-import type { DiscoverySearchResponse } from '@shared/catalog';
+import type { DiscoverySearchResponse, SearchHistoryItem } from '@shared/catalog';
+import { fieldOf } from '@testing/typedDoubles';
 import { discoverEnv, type TestEnv } from '@features/discovery/__tests__/discoverEnv';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
@@ -32,10 +33,16 @@ const MIN_QUERY_LENGTH = 2;
 
 type SearchParams = { q: string };
 
+type ClearHistoryEvent = { payload?: { source?: string } };
+
 type LogicResult = { current: ReturnType<typeof useDiscoverLogic> };
 
 interface PageRequest {
   offset: number;
+}
+
+function historyItem(query: string): SearchHistoryItem {
+  return { query, query_norm: query.trim(), executed_at: '2026-01-01T00:00:00Z' };
 }
 
 const portSearch = jest.fn();
@@ -265,9 +272,10 @@ describe('useDiscoverLogic recovers from failures', () => {
   }
 
   function clearFailureEvents() {
-    return (__http.requests as { path: string; body: string }[])
+    const requests: { path: string; body: string }[] = __http.requests;
+    return requests
       .filter((request) => isEventPath(request.path))
-      .map((request) => JSON.parse(request.body) as { payload?: { source?: string } })
+      .map((request): ClearHistoryEvent => JSON.parse(request.body))
       .filter((event) => event.payload?.source === 'clear_history');
   }
 
@@ -406,7 +414,7 @@ describe('useDiscoverLogic history tap', () => {
     const { result } = renderHook(() => useDiscoverLogic(fake.env), { wrapper });
 
     act(() => {
-      result.current.history.onTap({ query: 'ab ' } as never);
+      result.current.history.onTap(historyItem('ab '));
     });
 
     expect(result.current.pending).toBe(false);
@@ -424,7 +432,7 @@ describe('useDiscoverLogic history tap', () => {
 
     await waitFor(() => expect(portSearch).toHaveBeenCalledTimes(1));
     for (const [args] of portSearch.mock.calls) {
-      expect((args as { q: string }).q.length).toBeLessThanOrEqual(MAX_QUERY_LENGTH);
+      expect(String(fieldOf(args, 'q')).length).toBeLessThanOrEqual(MAX_QUERY_LENGTH);
     }
   });
 });
@@ -629,7 +637,7 @@ async function settle(ms: number = DEBOUNCE_SETTLED_MS) {
   });
 }
 function searchedQueries(): string[] {
-  return portSearch.mock.calls.map(([params]) => (params as { q: string }).q);
+  return portSearch.mock.calls.map(([params]) => String(fieldOf(params, 'q')));
 }
 
 describe('useDiscoverLogic submit and history', () => {
@@ -724,7 +732,7 @@ describe('useDiscoverLogic submit and history', () => {
     await settle();
 
     for (const [params] of portSearch.mock.calls) {
-      expect((params as { saveHistory?: boolean }).saveHistory).toBe(false);
+      expect(fieldOf(params, 'saveHistory')).toBe(false);
     }
   });
 
@@ -944,7 +952,7 @@ describe('useDiscoverLogic asks for suggestions only while they can be shown', (
   it('tapping a history item does not fetch suggestions', async () => {
     const { result } = renderHook(() => useDiscoverLogic(fake.env), { wrapper });
     act(() => result.current.setIsFocused(true));
-    act(() => result.current.history.onTap({ query: 'radiohead' } as never));
+    act(() => result.current.history.onTap(historyItem('radiohead')));
     await settle(SUGGEST_SETTLED_MS);
 
     expect(suggestedQueries()).toEqual([]);

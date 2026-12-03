@@ -43,18 +43,21 @@ function album(
 }
 
 function styleOf(testID: string): Record<string, unknown> {
-  return (
-    (StyleSheet.flatten(screen.getByTestId(testID).props.style) as Record<string, unknown>) ?? {}
+  const style: Record<string, unknown> | undefined = StyleSheet.flatten(
+    screen.getByTestId(testID).props.style,
   );
+  return Object.assign({}, style);
 }
 
 function widthsInSubtree(node: ReactTestRendererJSON): number[] {
-  const style = StyleSheet.flatten(node.props?.style) as Record<string, unknown> | undefined;
-  const own = typeof style?.width === 'number' ? [style.width as number] : [];
-  const children = (node.children ?? []).filter(
-    (child): child is ReactTestRendererJSON => typeof child === 'object' && child !== null,
-  );
-  return own.concat(...children.map(widthsInSubtree));
+  const style: Record<string, unknown> | undefined = StyleSheet.flatten(node.props?.style);
+  const width = style?.width;
+  const widths: number[] = [];
+  if (typeof width === 'number') widths.push(width);
+  node.children?.forEach((child) => {
+    if (typeof child === 'object' && child !== null) widths.push(...widthsInSubtree(child));
+  });
+  return widths;
 }
 
 function findByTestId(

@@ -70,8 +70,7 @@ export function guardedMutationOptions<
     mutationFn: onlyWhileTheStartingSessionLasts(mutationFn),
     onMutate: (variables, run) => {
       const epoch = pinStartingSession(run);
-      const context = onMutate?.(variables) ?? ({} as TContext);
-      return { ...context, epoch };
+      return Object.assign({}, onMutate?.(variables), { epoch });
     },
     ...(onSuccess ? { onSuccess: onlyInTheSameSession(onSuccess) } : {}),
     ...(onError ? { onError: onlyInTheSameSession(onError) } : {}),

@@ -1,7 +1,8 @@
 import { type TrackResponse, asTrackId, buildPlayableQueue } from '@shared/catalog';
+import { partialOf } from '@testing/typedDoubles';
 
 function trackResponse(overrides: Partial<TrackResponse> = {}): TrackResponse {
-  return {
+  return partialOf<TrackResponse>({
     id: asTrackId('track-1'),
     title: 'Title',
     artist: 'Artist',
@@ -18,7 +19,7 @@ function trackResponse(overrides: Partial<TrackResponse> = {}): TrackResponse {
     isrc: null,
     audio_ref: null,
     ...overrides,
-  } as TrackResponse;
+  });
 }
 
 describe('buildPlayableQueue', () => {
@@ -30,7 +31,7 @@ describe('buildPlayableQueue', () => {
       trackResponse({ id: asTrackId('d'), acquisition_status: 'ready' }),
     ];
 
-    const { playable } = buildPlayableQueue(tracks, 'a');
+    const { playable } = buildPlayableQueue(tracks, asTrackId('a'));
 
     expect(playable.map((t) => t.source)).toEqual([
       { kind: 'library', trackId: 'a' },
@@ -45,7 +46,7 @@ describe('buildPlayableQueue', () => {
       trackResponse({ id: asTrackId('c'), acquisition_status: 'ready' }),
     ];
 
-    expect(buildPlayableQueue(tracks, 'c').startIndex).toBe(1);
+    expect(buildPlayableQueue(tracks, asTrackId('c')).startIndex).toBe(1);
   });
 
   it('falls back to index 0 when the tapped Track became unacquirable between render and tap', () => {
@@ -54,7 +55,7 @@ describe('buildPlayableQueue', () => {
       trackResponse({ id: asTrackId('b'), acquisition_status: 'ready' }),
     ];
 
-    const { startIndex } = buildPlayableQueue(tracks, 'no-longer-ready');
+    const { startIndex } = buildPlayableQueue(tracks, asTrackId('no-longer-ready'));
 
     expect(startIndex).toBe(0);
   });
@@ -65,7 +66,7 @@ describe('buildPlayableQueue', () => {
       trackResponse({ id: asTrackId('b'), acquisition_status: 'ready' }),
     ];
 
-    const { startIndex } = buildPlayableQueue(tracks, '');
+    const { startIndex } = buildPlayableQueue(tracks, null);
 
     expect(startIndex).toBe(0);
   });
@@ -76,14 +77,14 @@ describe('buildPlayableQueue', () => {
       trackResponse({ id: asTrackId('b'), acquisition_status: 'failed' }),
     ];
 
-    const { playable, startIndex } = buildPlayableQueue(tracks, 'a');
+    const { playable, startIndex } = buildPlayableQueue(tracks, asTrackId('a'));
 
     expect(playable).toEqual([]);
     expect(startIndex).toBe(0);
   });
 
   it('returns an empty playable list for an empty Track list', () => {
-    const { playable, startIndex } = buildPlayableQueue([], 'anything');
+    const { playable, startIndex } = buildPlayableQueue([], asTrackId('anything'));
 
     expect(playable).toEqual([]);
     expect(startIndex).toBe(0);

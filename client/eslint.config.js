@@ -341,7 +341,15 @@ const localPlugin = {
     'test-imports-through-doors': require('./eslint/rules/test-imports-through-doors'),
     'no-dropped-catch-error': require('./eslint/rules/no-dropped-catch-error'),
     'one-home-per-effect': require('./eslint/rules/one-home-per-effect'),
+    'no-type-assertions': require('./eslint/rules/no-type-assertions'),
   },
+};
+
+const noTypeAssertionsAnywhere = {
+  files: ['**/*.{ts,tsx}'],
+  plugins: { local: localPlugin },
+  languageOptions: { parser: tsParser },
+  rules: { 'local/no-type-assertions': 'error' },
 };
 
 const noCommentsAnywhere = {
@@ -690,6 +698,7 @@ const styleRulesConfig = [
 module.exports = [
   ...styleRulesConfig.map(onlyWithinSrc),
   noCommentsAnywhere,
+  noTypeAssertionsAnywhere,
   noEmptyBlocks,
   theNounIsTrackNeverSong,
   oneAliasPerFolder,

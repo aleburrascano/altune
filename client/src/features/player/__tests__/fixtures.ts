@@ -1,4 +1,4 @@
-import { asTrackId, type PlaybackTrack } from '@shared/catalog';
+import { asTrackId, type PlaybackTrack, type TrackId } from '@shared/catalog';
 import type { ResolvedAudioUrl } from '@shared/apiClient';
 
 export function libraryTrack(overrides: Partial<PlaybackTrack> = {}): PlaybackTrack {
@@ -43,7 +43,7 @@ export function previewTrackList(count: number): PlaybackTrack[] {
   );
 }
 
-function resolvedAudio(trackId: string): ResolvedAudioUrl {
+function resolvedAudio(trackId: TrackId): ResolvedAudioUrl {
   return { trackId, url: `https://cdn.example/${trackId}.mp3`, version: 'v1' };
 }
 
@@ -52,7 +52,7 @@ export function cdnAudioUrls(
 ): Record<string, { url: string; version: string }> {
   return Object.fromEntries(
     ids.map((id) => {
-      const { url, version } = resolvedAudio(id);
+      const { url, version } = resolvedAudio(asTrackId(id));
       return [id, { url, version }];
     }),
   );

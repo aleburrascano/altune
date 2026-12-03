@@ -1,4 +1,5 @@
 import { downloadStats } from '@features/settings/core/downloadStatsModel';
+import { partialOf } from '@testing/typedDoubles';
 import {
   buildDangerZoneActions,
   type ClearHistoryState,
@@ -8,7 +9,7 @@ const LEFTOVER_BYTES = 2048;
 type PinnedEntry = Parameters<typeof downloadStats>[0][string];
 
 const entry = (trackId: string, status: PinnedEntry['status']): PinnedEntry =>
-  ({ trackId, status }) as PinnedEntry;
+  partialOf<PinnedEntry>({ trackId, status });
 
 const clearHistory: ClearHistoryState = {
   mutate: jest.fn(),
@@ -19,9 +20,11 @@ const clearHistory: ClearHistoryState = {
 };
 
 function usageOf(count: number, bytes: number) {
-  const ready = Object.fromEntries(
-    Array.from({ length: count }, (_, i) => [`t${i}`, { trackId: `t${i}`, status: 'ready' }]),
-  ) as Parameters<typeof downloadStats>[0];
+  const ready = partialOf<Parameters<typeof downloadStats>[0]>(
+    Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [`t${i}`, { trackId: `t${i}`, status: 'ready' }]),
+    ),
+  );
   return downloadStats(ready, bytes).usage;
 }
 
@@ -108,9 +111,9 @@ describe("downloadStatsModel pins today's downloadStats and dangerZoneActions be
 
 describe('download usage at the count and byte boundaries', () => {
   const readyEntries = (n: number) =>
-    Object.fromEntries(
-      Array.from({ length: n }, (_, i) => [`t${i}`, entry(`t${i}`, 'ready')]),
-    ) as Parameters<typeof downloadStats>[0];
+    partialOf<Parameters<typeof downloadStats>[0]>(
+      Object.fromEntries(Array.from({ length: n }, (_, i) => [`t${i}`, entry(`t${i}`, 'ready')])),
+    );
 
   it.each([
     { count: 0, bytes: 0, usage: 'none', label: 'No downloads on this device', hidden: true },

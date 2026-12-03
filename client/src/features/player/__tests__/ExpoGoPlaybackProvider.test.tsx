@@ -1,4 +1,5 @@
 import React from 'react';
+import { readGlobal, setGlobal } from '@testing/typedDoubles';
 import { act, renderHook } from '@testing-library/react-native';
 import { asTrackId, type PlaybackTrack } from '@shared/catalog';
 import { usePlayback } from '@features/player/view/usePlayback';
@@ -6,8 +7,6 @@ import type { PlaybackContextValue } from '@features/player/ports/ports';
 import { ExpoGoPlaybackProvider } from '@features/player/view/ExpoGoPlaybackProvider';
 import { playerContext } from '@features/player/__tests__/fakes';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
-
-const devFlag = globalThis as unknown as { __DEV__: boolean };
 
 function buildTrack(): PlaybackTrack {
   return {
@@ -91,8 +90,8 @@ describe('ExpoGoPlaybackProvider', () => {
   });
 
   it('stays silent in a production build, where __DEV__ is false', async () => {
-    const wasDev = devFlag.__DEV__;
-    devFlag.__DEV__ = false;
+    const wasDev = readGlobal('__DEV__');
+    setGlobal('__DEV__', false);
     try {
       const controls = renderControls();
 
@@ -102,7 +101,7 @@ describe('ExpoGoPlaybackProvider', () => {
 
       expect(logs.warnings).toEqual([]);
     } finally {
-      devFlag.__DEV__ = wasDev;
+      setGlobal('__DEV__', wasDev);
     }
   });
 });

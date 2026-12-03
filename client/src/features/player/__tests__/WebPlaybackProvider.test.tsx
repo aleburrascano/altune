@@ -3,7 +3,7 @@ import React from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 
 import { type ResolvedAudioUrl, ApiError } from '@shared/apiClient';
-import { asTrackId, type PlaybackTrack } from '@shared/catalog';
+import { asTrackId, type PlaybackTrack, type TrackId } from '@shared/catalog';
 import { orderedQueueTracks } from '@features/player/core/queueTypes';
 import { usePlayback } from '@features/player/view/usePlayback';
 import { runSignOutCleanups } from '@shared/session';
@@ -24,6 +24,7 @@ import { toVolume } from '@features/player/core/playbackVolume';
 import { libraryTrack, previewTrack } from '@features/player/__tests__/fixtures';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
+import { fakeOf, setGlobal } from '@testing/typedDoubles';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -35,23 +36,29 @@ async function recordedFailures(): Promise<string[]> {
   await act(async () => {
     await flushPromises();
   });
-  return (__http.requests as { path: string; body: string }[])
+  const requests: { path: string; body: string }[] = __http.requests;
+  return requests
     .filter((request) => isEventPath(request.path))
     .flatMap((request) => {
-      const { payload } = JSON.parse(request.body) as { payload: Record<string, number> };
+      const { payload }: { payload: Record<string, number> } = JSON.parse(request.body);
       return Object.entries(payload)
         .filter(([key, n]) => key.startsWith('playback_failed_') && n > 0)
         .flatMap(([key, n]) => Array<string>(n).fill(key.slice('playback_failed_'.length)));
     });
 }
 
-const presign = jest.fn<Promise<ResolvedAudioUrl[]>, [readonly string[]]>();
+function asAudioElement(audio: object): HTMLAudioElement {
+  return fakeOf<HTMLAudioElement>(audio);
+}
+
+const presign = jest.fn<Promise<ResolvedAudioUrl[]>, [readonly TrackId[]]>();
 const presigningPort: PlaybackPort = { ...createMemoryPlaybackPort(), fetchAudioUrls: presign };
 const WithPlayer = playerContext(undefined, undefined, presigningPort);
 
 const HAVE_ENOUGH_DATA = 4;
 
 class FakeAudio {
+  defaultPlaybackRate: number | undefined = undefined;
   currentSrc = '';
   private srcAttribute = '';
   currentTime = 0;
@@ -139,7 +146,8 @@ class FakeAudio {
   }
 }
 
-function presignedUrl(trackId: string, attempt = 1): ResolvedAudioUrl {
+function presignedUrl(id: string, attempt = 1): ResolvedAudioUrl {
+  const trackId = asTrackId(id);
   return { trackId, url: `https://bucket.example/${trackId}.mp3?sig=${attempt}`, version: 'v1' };
 }
 
@@ -164,7 +172,7 @@ function renderWebPlayback() {
   const audio = new FakeAudio();
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <WithPlayer>
-      <WebPlaybackProvider createAudio={() => audio as unknown as HTMLAudioElement}>
+      <WebPlaybackProvider createAudio={() => asAudioElement(audio)}>
         {children}
       </WebPlaybackProvider>
     </WithPlayer>
@@ -184,7 +192,7 @@ function renderWebPlaybackWithClock(now: () => number) {
   const audio = new FakeAudio();
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <WithPlayer>
-      <WebPlaybackProvider createAudio={() => audio as unknown as HTMLAudioElement} now={now}>
+      <WebPlaybackProvider createAudio={() => asAudioElement(audio)} now={now}>
         {children}
       </WebPlaybackProvider>
     </WithPlayer>
@@ -557,13 +565,15 @@ describe('WebPlaybackProvider', () => {
 
   it('creates its own audio element when none is injected', async () => {
     const created: FakeAudio[] = [];
-    const globalAudio = globalThis as unknown as { Audio?: new () => FakeAudio };
-    globalAudio.Audio = class extends FakeAudio {
-      constructor() {
-        super();
-        created.push(this);
-      }
-    };
+    setGlobal(
+      'Audio',
+      class extends FakeAudio {
+        constructor() {
+          super();
+          created.push(this);
+        }
+      },
+    );
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <WithPlayer>
         <WebPlaybackProvider>{children}</WebPlaybackProvider>
@@ -572,7 +582,7 @@ describe('WebPlaybackProvider', () => {
     const { result } = renderHook(() => usePlayback(), { wrapper });
 
     await act(() => result.current.play(libraryTrack()));
-    delete globalAudio.Audio;
+    Reflect.deleteProperty(globalThis, 'Audio');
 
     expect(created).toHaveLength(1);
     expect(created[0]?.src).toBe(presignedUrl('trk-1').url);
@@ -923,7 +933,7 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
     const audio = new FakeAudio();
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <WithPlayer>
-        <WebPlaybackProvider createAudio={() => audio as unknown as HTMLAudioElement} now={now}>
+        <WebPlaybackProvider createAudio={() => asAudioElement(audio)} now={now}>
           {children}
         </WebPlaybackProvider>
       </WithPlayer>
@@ -1175,8 +1185,7 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
     const specLoad = audio.load.bind(audio);
     audio.load = () => {
       specLoad();
-      const withDefault = audio as unknown as { defaultPlaybackRate?: number };
-      audio.playbackRate = withDefault.defaultPlaybackRate ?? 1;
+      audio.playbackRate = audio.defaultPlaybackRate ?? 1;
     };
     await act(async () => queue().playFromList(album(2), 0, null));
     act(() => audio.bufferEnough());
@@ -1252,7 +1261,7 @@ describe('WebPlaybackProvider queue re-presign fixes for PR #2923', () => {
     const audio = new FakeAudio();
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <WithPlayer>
-        <WebPlaybackProvider createAudio={() => audio as unknown as HTMLAudioElement} now={now}>
+        <WebPlaybackProvider createAudio={() => asAudioElement(audio)} now={now}>
           {children}
         </WebPlaybackProvider>
       </WithPlayer>
@@ -1330,7 +1339,7 @@ describe('WebPlaybackProvider repeat-one prefetch suppression for PR #2923', () 
     const audio = new FakeAudio();
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <WithPlayer>
-        <WebPlaybackProvider createAudio={() => audio as unknown as HTMLAudioElement} now={now}>
+        <WebPlaybackProvider createAudio={() => asAudioElement(audio)} now={now}>
           {children}
         </WebPlaybackProvider>
       </WithPlayer>
@@ -1367,7 +1376,7 @@ function renderWebQueueForHealth() {
   const audio = new FakeAudio();
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <WithPlayer>
-      <WebPlaybackProvider createAudio={() => audio as unknown as HTMLAudioElement}>
+      <WebPlaybackProvider createAudio={() => asAudioElement(audio)}>
         {children}
       </WebPlaybackProvider>
     </WithPlayer>

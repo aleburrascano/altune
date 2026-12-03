@@ -1,9 +1,9 @@
-import type { PlaybackTrack } from '@shared/catalog';
+import type { PlaybackTrack, TrackId } from '@shared/catalog';
 
 import type { QueueSource, RepeatMode } from '@features/player/core/queueTypes';
 
 export interface SavedQueueTrack {
-  id: string;
+  id: TrackId;
   title: string;
   artist: string;
   artworkUrl: string | null;
@@ -18,19 +18,19 @@ export interface LibraryTrack {
 }
 
 export interface SavedQueue {
-  trackIds: string[];
+  trackIds: TrackId[];
   currentIndex: number;
   positionMs: number;
   shuffled: boolean;
   repeatMode: string;
   source: QueueSource | null;
-  naturalOrder: string[];
+  naturalOrder: TrackId[];
   currentTrack?: SavedQueueTrack;
 }
 
 export interface QueueToSave {
-  trackIds: string[];
-  naturalOrder: string[];
+  trackIds: TrackId[];
+  naturalOrder: TrackId[];
   currentIndex: number;
   positionMs: number;
   shuffled: boolean;

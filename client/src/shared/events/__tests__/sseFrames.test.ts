@@ -1,4 +1,5 @@
 import { isServerEvent, parseChunk } from '@shared/events';
+import { instanceOrFail, presentOrFail } from '@testing/typedDoubles';
 import type { ParsedBlock } from '@shared/events';
 
 describe('parseChunk', () => {
@@ -32,7 +33,7 @@ describe('parseChunk', () => {
   it('reports malformed JSON without advancing lastEventId', () => {
     const parsed = parseChunk('', 'id: 9\nevent: resync\ndata: {not json}\n\n', '4');
     expect(parsed.blocks).toHaveLength(1);
-    const block = parsed.blocks[0] as ParsedBlock;
+    const block: ParsedBlock = presentOrFail(parsed.blocks[0]);
     expect(block).toBeInstanceOf(Error);
     expect(block).toMatchObject({
       name: 'MalformedSSEEventError',
@@ -49,7 +50,7 @@ describe('parseChunk', () => {
     (payload) => {
       const parsed = parseChunk('', `id: 9\nevent: resync\ndata: ${payload}\n\n`, '4');
       expect(parsed.blocks).toHaveLength(1);
-      const block = parsed.blocks[0] as ParsedBlock;
+      const block: ParsedBlock = presentOrFail(parsed.blocks[0]);
       expect(block).toMatchObject({
         name: 'MalformedSSEEventError',
         eventId: '9',
@@ -89,14 +90,14 @@ describe('parseChunk', () => {
 
   it('names the malformed event by type, id and length', () => {
     const [block] = parseChunk('', 'id: 9\nevent: resync\ndata: nope\n\n', '').blocks;
-    expect((block as Error).message).toBe(
+    expect(instanceOrFail(block, Error).message).toBe(
       'malformed SSE event payload (type=resync, id=9, length=4)',
     );
   });
 
   it('names an id-less malformed event <none>, counting the newline between data lines', () => {
     const [block] = parseChunk('', 'data: no\ndata: pe\n\n', '').blocks;
-    expect((block as Error).message).toBe(
+    expect(instanceOrFail(block, Error).message).toBe(
       'malformed SSE event payload (type=message, id=<none>, length=5)',
     );
   });

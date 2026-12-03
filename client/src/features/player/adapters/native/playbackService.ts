@@ -6,7 +6,7 @@ import TrackPlayer, {
 } from 'react-native-track-player';
 
 import { shouldRestartOnPrevious } from '@features/player/core/restartOnPrevious';
-import { parseTrackId, type TrackKey, trackKey, type PlaybackTrack } from '@shared/catalog';
+import { type TrackKey, trackKey, type PlaybackTrack } from '@shared/catalog';
 import { orderedQueueTracks, type QueueStoreAccess } from '@features/player/core/queueTypes';
 import { primeSignedInUser } from '@shared/auth';
 import { hasSignedInUser } from '@shared/session';
@@ -212,11 +212,6 @@ async function playPreviousRemotely(session: NativeSession): Promise<void> {
   await queueLock.run(() => TrackPlayer.skipToPrevious());
 }
 
-function evictCachedIfParsable(session: NativeSession, trackId: string): void {
-  const parsed = parseTrackId(trackId);
-  if (parsed.ok) evictCached(session, parsed.value);
-}
-
 interface PlaybackServiceDeps {
   session: NativeSession;
   widget: WidgetBridge;
@@ -241,7 +236,7 @@ async function bootPlaybackService(
   queue: QueueStoreAccess,
 ): Promise<void> {
   const { playStart, queueLock, stores, syncGuard } = session;
-  audioReplaced.subscribe((trackId) => evictCachedIfParsable(session, trackId));
+  audioReplaced.subscribe((trackId) => evictCached(session, trackId));
   void primeSignedInUser();
   startWidgetCommands(session, queue, { playPrevious: () => playPreviousRemotely(session) });
   startSnapshotPublisher();

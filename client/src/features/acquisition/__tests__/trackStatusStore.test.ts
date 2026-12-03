@@ -1,4 +1,5 @@
 import { expectType, type IsAssignable, type Not } from '@testing/typeAssertions';
+import { parseJson, recordedRequests } from '@testing/typedDoubles';
 
 import {
   useTrackIdForIdentity,
@@ -62,9 +63,9 @@ interface HttpRequest {
 async function delivered(): Promise<SentEvent[]> {
   await flushOutbox();
   await flushPromises();
-  return (__http.requests as HttpRequest[])
+  return recordedRequests<HttpRequest>()
     .filter((request) => isEventPath(request.path))
-    .map((request) => JSON.parse(request.body) as SentEvent);
+    .map((request) => parseJson<SentEvent>(request.body));
 }
 
 type StatusFields = { acquisitionStatus: AcquisitionStatus; failureMessage: string | null };

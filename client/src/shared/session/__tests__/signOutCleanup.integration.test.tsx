@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { rawSession } from '@testing/typedDoubles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { Session } from '@supabase/supabase-js';
@@ -24,7 +25,7 @@ const USER_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const OUTBOX_UNREACHABLE = new Error('outbox target unreachable');
 
 function sessionFor(userId: string): Session {
-  return { access_token: 't', refresh_token: 'r', user: { id: userId } } as unknown as Session;
+  return rawSession({ access_token: 't', refresh_token: 'r', user: { id: userId } });
 }
 
 type WrapperProps = { children: ReactNode };

@@ -1,4 +1,4 @@
-import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, type ViewStyle } from 'react-native';
 import { render } from '@testing-library/react-native';
 
 import { radius } from '@shared/ui';
@@ -15,8 +15,9 @@ const ARTWORK = [
 function renderedCornerRadius(artworkUrls: string[]): number | undefined {
   const tree = render(<PlaylistCover artworkUrls={artworkUrls} size={120} />).toJSON();
   const root = Array.isArray(tree) ? tree[0] : tree;
-  const style = StyleSheet.flatten(root?.props.style as StyleProp<ViewStyle>);
-  return style?.borderRadius as number | undefined;
+  const style: ViewStyle | undefined = StyleSheet.flatten(root?.props.style);
+  const borderRadius = style?.borderRadius;
+  return typeof borderRadius === 'number' ? borderRadius : undefined;
 }
 
 describe('playlist cover corners track the shared radius token, not a loose literal', () => {

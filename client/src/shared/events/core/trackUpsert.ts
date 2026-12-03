@@ -7,9 +7,9 @@ import {
 } from '@shared/events/core/trackCacheShapes';
 
 function mergeTrack(prev: TrackResponse, next: TrackResponse): TrackResponse {
-  const merged = { ...prev, ...next };
-  if (next.failure_message === undefined) delete merged.failure_message;
-  return merged as TrackResponse;
+  const merged: TrackResponse = Object.assign({}, prev, next);
+  if (next.failure_message === undefined) Reflect.deleteProperty(merged, 'failure_message');
+  return merged;
 }
 
 function holds(pages: TrackPages, track: TrackResponse): boolean {

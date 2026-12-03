@@ -13,6 +13,8 @@ import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisit
 
 import PlayerLayout from '@/app/player/_layout';
 import { createRecordingPlayerNavigation } from '@testing/fakes/player/recordingPlayerNavigation';
+import { partialOf } from '@testing/typedDoubles';
+import { asTrackId } from '@shared/catalog';
 
 const { wrapper: PlayerNavigation } = createRecordingPlayerNavigation();
 
@@ -120,10 +122,10 @@ describe('player layout: does not mount keyboard shortcuts on its own', () => {
   const RootStack = () => <Stack screenOptions={{ headerShown: false }} />;
 
   type KeyListener = { type: string; listener: (event: unknown) => void };
-  const host = globalThis as unknown as {
+  const host = partialOf<{
     addEventListener?: unknown;
     removeEventListener?: unknown;
-  };
+  }>(globalThis);
   let listeners: KeyListener[] = [];
   let originalAdd: unknown;
   let originalRemove: unknown;
@@ -164,11 +166,11 @@ describe('player layout: does not mount keyboard shortcuts on its own', () => {
   }
 
   function playingControls(): ReturnType<typeof usePlaybackHook> {
-    return {
+    return partialOf<ReturnType<typeof usePlaybackHook>>({
       ...IDLE,
       status: 'playing',
       track: {
-        source: { kind: 'library', trackId: 'trk-1' as never },
+        source: { kind: 'library', trackId: asTrackId('trk-1') },
         title: 'A Title',
         artist: 'An Artist',
         artworkUrl: null,
@@ -180,7 +182,7 @@ describe('player layout: does not mount keyboard shortcuts on its own', () => {
       seekTo: jest.fn(),
       skipNext: jest.fn(),
       skipPrevious: jest.fn(),
-    } as unknown as ReturnType<typeof usePlaybackHook>;
+    });
   }
 
   async function openApp(initialUrl: string, { os, width }: { os: string; width: number }) {

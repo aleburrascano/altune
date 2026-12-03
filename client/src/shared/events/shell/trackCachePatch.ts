@@ -99,7 +99,7 @@ function pagedLists(queryKey: CacheKey, cached: TrackPages): TrackList[] {
 }
 
 function listsOf(queryKey: CacheKey, shape: TrackCacheShape, cached: TrackCacheValue): TrackList[] {
-  if (shape === 'paged') return pagedLists(queryKey, cached as TrackPages);
+  if (shape === 'paged' && 'pages' in cached) return pagedLists(queryKey, cached);
   return [{ queryKey, shape, pageIndex: 0, items: TRACK_SHAPES[shape].items(cached) }];
 }
 

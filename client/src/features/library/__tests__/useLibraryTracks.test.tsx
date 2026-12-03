@@ -1,4 +1,5 @@
 import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
+import { partialOf } from '@testing/typedDoubles';
 import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
 import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
@@ -295,7 +296,7 @@ describe('useLibraryTracks pending poll', () => {
     return async (params, signal) => {
       const served = await memory.getTracks(params, signal);
       const items = served.items.map((t) =>
-        t.id === PENDING_ID ? ({ ...t, acquisition_status: status } as TrackResponse) : t,
+        t.id === PENDING_ID ? partialOf<TrackResponse>({ ...t, acquisition_status: status }) : t,
       );
       return { ...served, items };
     };

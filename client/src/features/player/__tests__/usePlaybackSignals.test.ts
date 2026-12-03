@@ -1,4 +1,5 @@
 import { testQueue } from '@testing/fakes/queue/testQueue';
+import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
@@ -66,9 +67,9 @@ async function recordedTypes(): Promise<string[]> {
   await act(async () => {
     await flushPromises();
   });
-  return (__http.requests as { path: string; body: string }[])
+  return recordedRequests<{ path: string; body: string }>()
     .filter((request) => isEventPath(request.path))
-    .map((request) => (JSON.parse(request.body) as { type: string }).type);
+    .map((request) => parseJson<{ type: string }>(request.body).type);
 }
 
 describe('usePlaybackSignals — one telemetry event per track that stops playing', () => {

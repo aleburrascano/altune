@@ -61,7 +61,13 @@ function inputs(
     showEmpty: boolean;
   }> = {},
 ) {
-  return { isLoading: false, error: null as Error | null, count: 1, showEmpty: true, ...over };
+  const base: { isLoading: boolean; error: Error | null; count: number; showEmpty: boolean } = {
+    isLoading: false,
+    error: null,
+    count: 1,
+    showEmpty: true,
+  };
+  return { ...base, ...over };
 }
 
 const viewOf = (over: Parameters<typeof inputs>[0]) => librarySection(inputs(over));

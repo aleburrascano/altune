@@ -14,9 +14,7 @@ import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
 import { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
 import { SettingsScreen } from '@features/settings';
 
-const { ensureAppAuthClient } = require('@testing/appAuthClient.js') as {
-  ensureAppAuthClient: () => void;
-};
+const ensureAppAuthClient: () => void = require('@testing/appAuthClient.js').ensureAppAuthClient;
 
 const INDEX_URI = 'file:///document/offline/pinned.json';
 

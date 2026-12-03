@@ -15,6 +15,7 @@ import {
   acquisitionOf,
   isPending,
   isSafeId,
+  parseTrackId,
   toPending,
 } from '@shared/catalog';
 import { useAppMutation } from '@shared/query';
@@ -50,8 +51,11 @@ function pendingRunsOf(mutationKey: TrackMutationKey): MutationFilters {
   return { mutationKey, status: 'pending' };
 }
 
-function asRunTrackId(run: Mutation): TrackId {
-  return run.state.variables as TrackId;
+function runTrackId(run: Mutation): TrackId | null {
+  const { variables } = run.state;
+  if (typeof variables !== 'string') return null;
+  const parsed = parseTrackId(variables);
+  return parsed.ok ? parsed.value : null;
 }
 
 function hasPendingRun(
@@ -59,7 +63,7 @@ function hasPendingRun(
   mutationKey: TrackMutationKey,
   trackId: TrackId,
 ): boolean {
-  return cache.findAll(pendingRunsOf(mutationKey)).some((run) => asRunTrackId(run) === trackId);
+  return cache.findAll(pendingRunsOf(mutationKey)).some((run) => runTrackId(run) === trackId);
 }
 
 function useMutateUnlessPending(
@@ -75,9 +79,9 @@ function useMutateUnlessPending(
 function useIsInFlight(mutationKey: TrackMutationKey): (trackId: TrackId) => boolean {
   const pendingIds = useMutationState({
     filters: pendingRunsOf(mutationKey),
-    select: asRunTrackId,
+    select: runTrackId,
   });
-  const inFlight = useMemo(() => new Set<TrackId>(pendingIds), [pendingIds]);
+  const inFlight = useMemo(() => new Set<TrackId | null>(pendingIds), [pendingIds]);
   return (trackId) => inFlight.has(trackId);
 }
 

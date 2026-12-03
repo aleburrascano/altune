@@ -1,5 +1,6 @@
 import { featuringDetailRoute, goBackOrToLibrary } from '@features/library/core/libraryRoutes';
 import { createMemoryNavigator } from '@testing/fakes/navigation/inMemoryNavigator';
+import { fakeOf } from '@testing/typedDoubles';
 
 describe('featuringDetailRoute', () => {
   it('routes to the discover detail screen under the discover tab', () => {
@@ -22,11 +23,11 @@ describe('featuringDetailRoute before the router has resolved a route', () => {
 });
 
 function routerWithHistory(hasHistory: boolean) {
-  return {
+  return fakeOf<Parameters<typeof goBackOrToLibrary>[0]>({
     canGoBack: () => hasHistory,
     back: jest.fn(),
     replace: jest.fn(),
-  } as unknown as Parameters<typeof goBackOrToLibrary>[0];
+  });
 }
 
 describe('goBackOrToLibrary', () => {

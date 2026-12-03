@@ -9,7 +9,7 @@ import {
   RotateCcw,
   SkipForward,
 } from 'lucide-react-native';
-import { withFeaturing, type PlaybackTrack } from '@shared/catalog';
+import { withFeaturing, type PlaybackTrack, type TrackId } from '@shared/catalog';
 import { shouldRestartOnPrevious } from '@features/player/core/restartOnPrevious';
 import { Artwork, Text, IconButton, Tappable, useTheme, radius, spacing } from '@shared/ui';
 import {
@@ -151,7 +151,7 @@ type PlayPauseProps = {
   isPlaying: boolean;
   isEnded: boolean;
   onPlayPause: () => void;
-  trackId?: string | undefined;
+  trackId?: TrackId | undefined;
 };
 
 function playPausePress(p: PlayPauseProps) {

@@ -12,7 +12,7 @@ function activeTabRouteFor(pathname: string): TabRoute {
 
 function useShowWideChrome(isWideWeb: boolean): boolean {
   const segments = useSegments();
-  const first = segments[0] as string | undefined;
+  const first: string | undefined = segments[0];
   const isChromeRoute = first === '(tabs)' || first === 'player';
   return isWideWeb && isChromeRoute;
 }

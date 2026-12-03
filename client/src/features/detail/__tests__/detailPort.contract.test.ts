@@ -1,4 +1,5 @@
 import { asTrackId } from '@shared/catalog';
+import { installFetch } from '@testing/typedDoubles';
 import type { CreateTrackRequest, ListTracksResponse, TrackResponse } from '@shared/catalog';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
 import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
@@ -32,12 +33,12 @@ function newTrack(title: string): CreateTrackRequest {
 }
 
 function storedTrack(body: CreateTrackRequest, id: string): TrackResponse {
-  return {
-    ...body,
+  return Object.assign({}, body, {
     id: asTrackId(id),
     added_at: '2024-01-01T00:00:00Z',
-    acquisition_status: 'pending',
-  } as TrackResponse;
+    acquisition_status: 'pending' as const,
+    failure_reason: null,
+  });
 }
 
 function wirePage(tracks: readonly TrackResponse[], query: URLSearchParams): ListTracksResponse {
@@ -55,7 +56,7 @@ function wirePage(tracks: readonly TrackResponse[], query: URLSearchParams): Lis
 
 function serveDetailOverHttp(): DetailPort {
   const tracks: TrackResponse[] = [];
-  global.fetch = ((url: string, init?: RequestInit) => {
+  installFetch((url: string, init?: RequestInit) => {
     const [path = '', query = ''] = String(url)
       .replace(/^[a-z]+:\/\/[^/]+/, '')
       .split('?');
@@ -71,7 +72,7 @@ function serveDetailOverHttp(): DetailPort {
       __http.replyOnce(`POST ${TRACKS_PATH}`, { status: 201, json: created });
     }
     return fakeFetch(url, init);
-  }) as typeof fetch;
+  });
   return httpDetailPort;
 }
 
@@ -193,7 +194,7 @@ describe('httpDetailPort', () => {
 
     await port.createTrack(newTrack('keyed'), 'k1');
 
-    const sent = __http.last() as RecordedRequest;
+    const sent: RecordedRequest = __http.last();
     expect({ method: sent.method, path: sent.path }).toEqual({
       method: 'POST',
       path: TRACKS_PATH,

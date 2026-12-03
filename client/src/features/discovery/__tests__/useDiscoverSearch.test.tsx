@@ -1,4 +1,5 @@
 import React from 'react';
+import { installFetch, instanceOrFail, parseJson, recordedRequests } from '@testing/typedDoubles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
@@ -30,7 +31,7 @@ const THIRD_PAGE_OFFSET = SEARCH_PAGE_SIZE + SEARCH_PAGE_SIZE;
 type SentRequest = { path: string; query: string; headers: Record<string, string> };
 
 function searchRequests(): SentRequest[] {
-  return (__http.requests as SentRequest[]).filter(
+  return recordedRequests<SentRequest>().filter(
     (request) => request.path === '/v1/discovery/search',
   );
 }
@@ -60,8 +61,7 @@ function holdSearchesUntilReleased(): () => void {
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  global.fetch = ((...args: Parameters<typeof fetch>) =>
-    gate.then(() => fakeFetch(...args))) as typeof fetch;
+  installFetch((url: string, init?: RequestInit) => gate.then(() => fakeFetch(url, init)));
   return release;
 }
 
@@ -362,11 +362,10 @@ describe('next page failure', () => {
 
 describe('discover query failures emit a search_failed telemetry event tagged with its source', () => {
   function failureEvents() {
-    return (__http.requests as { path: string; body: string }[])
+    return recordedRequests<{ path: string; body: string }>()
       .filter((request) => isEventPath(request.path))
-      .map(
-        (request) =>
-          JSON.parse(request.body) as { type: string; payload?: Record<string, unknown> },
+      .map((request) =>
+        parseJson<{ type: string; payload?: Record<string, unknown> }>(request.body),
       )
       .filter((event) => event.type === 'search_failed');
   }
@@ -436,7 +435,7 @@ describe('a search backend that never answers reaches the error state quickly', 
     });
 
     expect(result.current.error).toBeInstanceOf(NetworkError);
-    expect((result.current.error as NetworkError).failure).toBe('timeout');
+    expect(instanceOrFail(result.current.error, NetworkError).failure).toBe('timeout');
     expect(searchRequests()).toHaveLength(TWO_REQUESTS);
   });
 });

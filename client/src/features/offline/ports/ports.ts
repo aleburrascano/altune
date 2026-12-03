@@ -3,13 +3,13 @@ import type { TrackId } from '@shared/catalog';
 import type { PinnedStore } from '@features/offline/core/pinnedState';
 
 export interface ResolvedAudio {
-  trackId: string;
+  trackId: TrackId;
   url: string;
   version: string;
 }
 
 export interface OfflinePort {
-  fetchAudioUrls(trackIds: string[]): Promise<ResolvedAudio[]>;
+  fetchAudioUrls(trackIds: readonly TrackId[]): Promise<ResolvedAudio[]>;
 }
 
 export interface Offline {

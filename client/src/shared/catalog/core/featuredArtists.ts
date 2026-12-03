@@ -3,24 +3,28 @@ import type { FeaturedArtist } from '@shared/catalog/core/trackResponse';
 export function featuredArtistsFromExtras(raw: unknown): FeaturedArtist[] {
   if (!Array.isArray(raw)) return [];
   const out: FeaturedArtist[] = [];
-  for (const item of raw as unknown[]) {
+  for (const item of raw) {
     if (typeof item === 'string') {
       if (item.length > 0) out.push({ name: item, mbid: null, deezer_id: null });
       continue;
     }
     if (item !== null && typeof item === 'object') {
-      const rec = item as Record<string, unknown>;
-      const name = typeof rec['name'] === 'string' ? rec['name'] : '';
-      if (name.length === 0) continue;
-      const deezerId = rec['deezer_id'];
+      const name = fieldOf(item, 'name');
+      if (typeof name !== 'string' || name.length === 0) continue;
+      const mbid = fieldOf(item, 'mbid');
+      const deezerId = fieldOf(item, 'deezer_id');
       out.push({
         name,
-        mbid: typeof rec['mbid'] === 'string' ? rec['mbid'] : null,
-        deezer_id: Number.isFinite(deezerId) ? (deezerId as number) : null,
+        mbid: typeof mbid === 'string' ? mbid : null,
+        deezer_id: typeof deezerId === 'number' && Number.isFinite(deezerId) ? deezerId : null,
       });
     }
   }
   return out;
+}
+
+function fieldOf(item: object, key: string): unknown {
+  return key in item ? Reflect.get(item, key) : undefined;
 }
 
 export function withFeaturing(

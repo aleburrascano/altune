@@ -1,4 +1,5 @@
 import React from 'react';
+import { parseJson, partialOf, recordedRequests } from '@testing/typedDoubles';
 import { act, render, waitFor } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
 import { freshLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
@@ -19,25 +20,31 @@ const HTTP_ACCEPTED = 202;
 type FailedTrack = TrackFields & FailedAcquisition;
 
 function failedTrack(overrides: Partial<FailedTrack> = {}): FailedTrack {
-  return trackResponseFactory.build({
-    id: asTrackId('t-1'),
-    title: 'Idioteque',
-    artist: 'Radiohead',
-    album: null,
-    duration_seconds: 300,
-    added_at: '2026-01-01T00:00:00Z',
-    artwork_url: null,
-    year: null,
-    genre: null,
-    track_number: null,
-    album_artist: null,
-    isrc: null,
-    audio_ref: null,
-    acquisition_status: 'failed',
-    failure_reason: 'no_source',
-    failure_message: 'No source found',
-    ...overrides,
-  }) as FailedTrack;
+  return partialOf<FailedTrack>(
+    trackResponseFactory.build(
+      Object.assign(
+        {
+          id: asTrackId('t-1'),
+          title: 'Idioteque',
+          artist: 'Radiohead',
+          album: null,
+          duration_seconds: 300,
+          added_at: '2026-01-01T00:00:00Z',
+          artwork_url: null,
+          year: null,
+          genre: null,
+          track_number: null,
+          album_artist: null,
+          isrc: null,
+          audio_ref: null,
+          acquisition_status: 'failed',
+          failure_reason: 'no_source',
+          failure_message: 'No source found',
+        },
+        overrides,
+      ),
+    ),
+  );
 }
 
 interface SentEvent {
@@ -46,10 +53,10 @@ interface SentEvent {
 }
 
 function sentEvents(): SentEvent[] {
-  return (__http.requests as { path: string; body: string }[])
+  return recordedRequests<{ path: string; body: string }>()
     .filter((request) => isEventPath(request.path))
     .map((request) => {
-      const { type, payload } = JSON.parse(request.body) as SentEvent;
+      const { type, payload } = parseJson<SentEvent>(request.body);
       delete payload['session_id'];
       return { type, payload };
     });

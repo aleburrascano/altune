@@ -1,3 +1,4 @@
+import { partialOf } from '@testing/typedDoubles';
 import type {
   DeezerEnrichmentResponse as WireDeezerEnrichment,
   ListAlbumsResponse as WireAlbumsPage,
@@ -64,7 +65,9 @@ describe('toUnreleasedTracks', () => {
   it('drops a field the core type does not name', () => {
     const wire = { ...WIRE_UNRELEASED, items: [{ ...WIRE_UNRELEASED.items[0], stray: 1 }] };
 
-    expect(toUnreleasedTracks(wire as WireUnreleasedTracks).items[0]).not.toHaveProperty('stray');
+    expect(toUnreleasedTracks(partialOf<WireUnreleasedTracks>(wire)).items[0]).not.toHaveProperty(
+      'stray',
+    );
   });
 });
 
@@ -118,10 +121,9 @@ describe('toDeezerEnrichment', () => {
 
   it('carries featured_artists when the wire has them', () => {
     const featured = [{ name: 'Guest', id: '1' }];
-    const mapped = toDeezerEnrichment({
-      ...base,
-      featured_artists: featured,
-    } as WireDeezerEnrichment);
+    const mapped = toDeezerEnrichment(
+      partialOf<WireDeezerEnrichment>({ ...base, featured_artists: featured }),
+    );
 
     expect(mapped.featured_artists).toEqual(featured);
   });

@@ -1,4 +1,5 @@
 import type { Session } from '@supabase/supabase-js';
+import { installFetch, instanceOrFail, rawSession, rawUser } from '@testing/typedDoubles';
 import { QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
@@ -41,7 +42,7 @@ function backfillQueries(): string[] {
 const retryOptions = retryOptionsWithJitter();
 
 function signedIn() {
-  scriptedAuth(installAuthClient, { access_token: 'tok' } as Session);
+  scriptedAuth(installAuthClient, rawSession({ access_token: 'tok' }));
 }
 
 function deferred() {
@@ -54,10 +55,10 @@ function deferred() {
 
 function holdResponses(when: (url: string) => boolean) {
   const gate = deferred();
-  global.fetch = ((url: string, init: RequestInit) => {
+  installFetch((url: string, init?: RequestInit) => {
     const response = fakeFetch(url, init);
     return when(String(url)) ? gate.promise.then(() => response) : response;
-  }) as typeof fetch;
+  });
   return gate.resolve;
 }
 
@@ -144,8 +145,8 @@ describe('the jittered retry backoff', () => {
 });
 
 describe('settings mutations racing a sign-out', () => {
-  const USER_A = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' } as Session['user'];
-  const USER_B = { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' } as Session['user'];
+  const USER_A = rawUser({ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' });
+  const USER_B = rawUser({ id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' });
 
   function sessionFor(user: Session['user'], token: string): Session {
     return {
@@ -155,7 +156,7 @@ describe('settings mutations racing a sign-out', () => {
       expires_in: 3600,
       token_type: 'bearer',
       user,
-    } as Session;
+    };
   }
 
   let auth: ScriptedAuth;
@@ -310,7 +311,7 @@ describe('backfill over a library larger than one server call', () => {
 
     expect(hook.result.current.isError).toBe(true);
     expect(hook.result.current.error).toBeInstanceOf(NetworkError);
-    expect((hook.result.current.error as NetworkError).failure).toBe('timeout');
+    expect(instanceOrFail(hook.result.current.error, NetworkError).failure).toBe('timeout');
     expect(__http.countFor(BACKFILL)).toBe(1);
     hook.unmount();
     jest.useRealTimers();

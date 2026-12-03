@@ -5,12 +5,7 @@ import React from 'react';
 import { Text, StyleSheet } from 'react-native';
 
 import { fireEvent, render, screen, waitFor, act, within } from '@testing-library/react-native';
-import {
-  asTrackId,
-  type CreateTrackRequest,
-  type TrackId,
-  type DiscoveryResult,
-} from '@shared/catalog';
+import { asTrackId, type CreateTrackRequest, type DiscoveryResult } from '@shared/catalog';
 import type { OwnedTrack } from '@features/detail/core/ownedTrack';
 import { SaveAllPill, TrackSaveControl, TrackSavePill } from '@features/detail/view/SaveControls';
 import { createAppTelemetry, followSignedInUser, installTelemetry } from '@shared/telemetry';
@@ -344,8 +339,8 @@ describe('TrackSaveControl', () => {
   describe('TrackSaveControl stamped-owned vs identity-only agreement', () => {
     const OWNED_TITLE = 'Ivy';
     const OWNED_ARTIST = 'Frank Ocean';
-    const STAMPED_ID = 'stamped-ivy' as TrackId;
-    const FOREIGN_ID = 'foreign-ivy' as TrackId;
+    const STAMPED_ID = asTrackId('stamped-ivy');
+    const FOREIGN_ID = asTrackId('foreign-ivy');
 
     const stamped: OwnedTrack = { trackId: STAMPED_ID, acquisitionStatus: 'ready' };
     const identity: TrackIdentity = { title: OWNED_TITLE, artist: OWNED_ARTIST };
@@ -410,9 +405,9 @@ describe('TrackSaveControl', () => {
 
     function opacityWhileHeld(testID: string): number | undefined {
       holdDown(testID);
-      const style = StyleSheet.flatten(screen.getByTestId(testID).props.style) as {
-        opacity?: number;
-      };
+      const style: { opacity?: number } = StyleSheet.flatten(
+        screen.getByTestId(testID).props.style,
+      );
       return style.opacity;
     }
 
@@ -435,7 +430,7 @@ describe('TrackSaveControl', () => {
       render(
         <TrackSaveControl
           testID="dim-probe"
-          owned={{ trackId: 'owned-nightcall' as TrackId, acquisitionStatus: 'ready' }}
+          owned={{ trackId: asTrackId('owned-nightcall'), acquisitionStatus: 'ready' }}
           title={DIM_TITLE}
           artist={DIM_ARTIST}
           onPress={() => {}}
@@ -474,7 +469,7 @@ describe('TrackSaveControl', () => {
 
     it('retries a failed track when its row control is tapped', () => {
       const onPress = renderRow({
-        trackId: 'failed-oblivion' as TrackId,
+        trackId: asTrackId('failed-oblivion'),
         acquisitionStatus: 'failed',
         retryable: true,
         failureMessage: 'network error',
@@ -486,7 +481,7 @@ describe('TrackSaveControl', () => {
 
     it('ignores a tap while the track is downloading', () => {
       const onPress = renderRow({
-        trackId: 'pending-oblivion' as TrackId,
+        trackId: asTrackId('pending-oblivion'),
         acquisitionStatus: 'pending',
       });
 
@@ -496,7 +491,7 @@ describe('TrackSaveControl', () => {
 
     it('ignores a tap once the track is in the library', () => {
       const onPress = renderRow({
-        trackId: 'ready-oblivion' as TrackId,
+        trackId: asTrackId('ready-oblivion'),
         acquisitionStatus: 'ready',
       });
 
@@ -507,7 +502,7 @@ describe('TrackSaveControl', () => {
 
   describe('TrackSaveControl after a fast-failing retry', () => {
     it('lets a failed track be pressed again once a retry patched pending then failed in one act', () => {
-      const trackId = 'failed-again' as TrackId;
+      const trackId = asTrackId('failed-again');
       const failed = {
         acquisitionStatus: 'failed' as const,
         failureMessage: 'boom',

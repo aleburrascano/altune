@@ -53,7 +53,7 @@ function parseDiscoverySource(value: unknown, at: string): DiscoverySource {
 }
 
 function isMember<T extends string>(text: string, allowed: readonly T[]): text is T {
-  return (allowed as readonly string[]).includes(text);
+  return allowed.some((candidate) => candidate === text);
 }
 
 export function parseDiscoveryResult(value: unknown, at: string): DiscoveryResult {
@@ -71,7 +71,7 @@ export function parseDiscoveryResult(value: unknown, at: string): DiscoveryResul
     ...(r.result_signature != null
       ? { result_signature: asString(r.result_signature, `${at}.result_signature`) }
       : {}),
-    ...(r.favorite_key != null
+    ...(r.favorite_key != null && r.favorite_key !== ''
       ? { favorite_key: asFavoriteKey(asString(r.favorite_key, `${at}.favorite_key`)) }
       : {}),
   };

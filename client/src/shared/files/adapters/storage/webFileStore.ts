@@ -53,14 +53,6 @@ function moveFile(storage: KeyValueStore, sourceKey: string, destPath: string, u
   storage.removeItem(sourceKey);
 }
 
-function attachFileGetters(target: object, { storage, key }: FileCtx): void {
-  Object.defineProperty(target, 'exists', {
-    get: () => storage.getItem(key) !== null,
-    enumerable: true,
-  });
-  Object.defineProperty(target, 'size', { get: () => fileSize(storage, key), enumerable: true });
-}
-
 function fileMethods({ storage, key, uri }: FileCtx) {
   return {
     textSync: () => readFileText(storage, key, uri),
@@ -72,9 +64,18 @@ function fileMethods({ storage, key, uri }: FileCtx) {
 
 function fileHandle(storage: KeyValueStore, uri: string): StoredFile {
   const ctx: FileCtx = { storage, key: fileKey(relativePath(uri)), uri };
-  const handle = { uri, ...fileMethods(ctx) } as StoredFile;
-  attachFileGetters(handle, ctx);
-  return handle;
+  return Object.assign(
+    {
+      uri,
+      get exists() {
+        return storage.getItem(ctx.key) !== null;
+      },
+      get size() {
+        return fileSize(storage, ctx.key);
+      },
+    },
+    fileMethods(ctx),
+  );
 }
 
 function directChildName(key: string, prefix: string): string | null {
@@ -85,20 +86,13 @@ function directChildName(key: string, prefix: string): string | null {
 
 function namesDirectlyUnder(storage: KeyValueStore, path: string): readonly string[] {
   const prefix = fileKey(`${path}/`);
-  const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i) as string);
   const names: string[] = [];
-  for (const key of keys) {
-    const name = directChildName(key, prefix);
+  for (let i = 0; i < storage.length; i += 1) {
+    const key = storage.key(i);
+    const name = key == null ? null : directChildName(key, prefix);
     if (name !== null) names.push(name);
   }
   return names;
-}
-
-function attachDirGetter(target: object, { storage, marker }: DirCtx): void {
-  Object.defineProperty(target, 'exists', {
-    get: () => storage.getItem(marker) !== null,
-    enumerable: true,
-  });
 }
 
 function listFiles({ storage, uri, path, marker }: DirCtx): readonly StoredFile[] {
@@ -117,9 +111,15 @@ function dirMethods(ctx: DirCtx) {
 function directoryHandle(storage: KeyValueStore, uri: string): StoredDirectory {
   const path = relativePath(uri);
   const ctx: DirCtx = { storage, uri, path, marker: dirMarkerKey(path) };
-  const handle = { uri, ...dirMethods(ctx) } as StoredDirectory;
-  attachDirGetter(handle, ctx);
-  return handle;
+  return Object.assign(
+    {
+      uri,
+      get exists() {
+        return storage.getItem(ctx.marker) !== null;
+      },
+    },
+    dirMethods(ctx),
+  );
 }
 
 function createWebFileStore(storage: KeyValueStore): FileStore {

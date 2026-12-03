@@ -42,7 +42,7 @@ async function authorizationHeaderOrNone(
 }
 
 export interface ResolvedAudioUrl {
-  trackId: string;
+  trackId: TrackId;
   url: string;
   version: string;
 }
@@ -77,12 +77,14 @@ function decodeAudioUrls(value: unknown, at: string): ResolvedAudioUrl[] {
   );
 }
 
-function postAudioUrls(trackIds: string[], signal: AbortSignal): Promise<unknown> {
-  const body = { track_ids: trackIds } satisfies components['schemas']['ResolveAudioURLsRequest'];
+function postAudioUrls(trackIds: readonly TrackId[], signal: AbortSignal): Promise<unknown> {
+  const body = {
+    track_ids: [...trackIds],
+  } satisfies components['schemas']['ResolveAudioURLsRequest'];
   return apiSend('/v1/audio-urls', 'POST', body, { signal });
 }
 
-export async function fetchAudioUrls(trackIds: string[]): Promise<ResolvedAudioUrl[]> {
+export async function fetchAudioUrls(trackIds: readonly TrackId[]): Promise<ResolvedAudioUrl[]> {
   if (trackIds.length === 0) return [];
   const deadline = startDeadline(undefined, AUDIO_URLS_TIMEOUT_MS);
   try {
