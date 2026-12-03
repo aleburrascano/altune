@@ -25,7 +25,9 @@ dir=${1:-services/go-api/internal}
 }
 dir=$(realpath --relative-to="$root" "$dir")
 
-declared=$(git grep -nE '^func Noop[A-Za-z0-9_]*\(' -- "$dir/*.go" ':!*_test.go' || true)
+declared_rc=0
+declared=$(git grep -nE '^func Noop[A-Za-z0-9_]*\(' -- "$dir/*.go" ':!*_test.go') || declared_rc=$?
+[ "$declared_rc" -le 1 ] || { echo "noop-reachable: git grep failed with exit $declared_rc, so nothing was checked" >&2; exit 2; }
 status=0
 while IFS= read -r line; do
   [ -n "$line" ] || continue

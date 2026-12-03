@@ -76,6 +76,15 @@ set -e
 assert "a gopls refusal exits 1 and says why" "1" "$code"
 assert "the gopls reason is reported" "1" "$(grep -c 'refused by stub' "$work/err")"
 
+printf 'package lib\n\nfunc (\n' >"$work/api/internal/lib/broken.go"
+set +e
+run lib >/dev/null
+code=$?
+set -e
+rm "$work/api/internal/lib/broken.go"
+assert "a lintdoors that cannot read the tree exits 2 and names the step" "2" "$code"
+assert "the failure says the modules could not be listed, not that the module is unknown" "1" "$(grep -c 'could not list the modules' "$work/err")"
+
 rm "$work/api/go.mod"
 set +e
 run lib >/dev/null
