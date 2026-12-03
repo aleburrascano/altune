@@ -14,6 +14,7 @@ type PostgresLimits struct {
 }
 
 type PostgresHealth struct {
+	Enabled         bool
 	CheckedAt       time.Time
 	WALBytes        int64
 	ArchiveReady    int

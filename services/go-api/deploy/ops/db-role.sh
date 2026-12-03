@@ -104,6 +104,7 @@ do_create() {
 
 grant_health_role() {
     if [ "$(migrator_psql -c "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '$HEALTH_ROLE')")" != t ]; then
+        log "$HEALTH_ROLE does not exist on this cluster, so the postgres health monitor cannot read it; on the in-house cluster run pg-up.sh and then this again"
         return 0
     fi
     if [ "$(migrator_psql -c "SELECT pg_has_role(current_user, '$HEALTH_ROLE', 'MEMBER WITH ADMIN OPTION')")" != t ]; then
@@ -227,6 +228,8 @@ do_check() {
     fi
     expect_value "the app role is a member of no role but $HEALTH_ROLE" 0 \
         "$(migrator_psql -c "SELECT count(*) FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member JOIN pg_roles g ON g.oid = m.roleid WHERE r.rolname = '$APP_ROLE' AND g.rolname <> '$HEALTH_ROLE'")"
+    expect_value "the app role holds $HEALTH_ROLE wherever that role exists" t \
+        "$(migrator_psql -c "SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '$HEALTH_ROLE') OR pg_has_role('$APP_ROLE', '$HEALTH_ROLE', 'USAGE')")"
     expect_value "the app role does not replicate" f \
         "$(migrator_psql -c "SELECT rolreplication FROM pg_roles WHERE rolname = '$APP_ROLE'")"
     expect_value "the app role bypasses row level security" t \

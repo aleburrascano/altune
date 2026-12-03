@@ -67,6 +67,9 @@ func (b *PostgresBucket) Collect(ctx context.Context) ([]domain.Signal, error) {
 	b.mu.Lock()
 	b.last, b.stale, b.reason, b.updated = &health, false, "", at
 	b.mu.Unlock()
+	if !health.Enabled {
+		return nil, nil
+	}
 	b.series.Record(ctx, postgresBucketID, seriesPostgresWAL, domain.Point{At: at, Value: float64(health.WALBytes)})
 	b.series.Record(ctx, postgresBucketID, seriesPostgresReady, domain.Point{At: at, Value: float64(health.ArchiveReady)})
 	return nil, nil
@@ -106,6 +109,9 @@ func (b *PostgresBucket) Snapshot() domain.Snapshot {
 func postgresGrade(h *domain.PostgresHealth) (domain.Severity, string) {
 	if h == nil {
 		return domain.SeverityOK, "no postgres reading yet"
+	}
+	if !h.Enabled {
+		return domain.SeverityOK, "postgres monitor off on this go-api"
 	}
 	archiver := "ok"
 	if h.ArchiverFailing {

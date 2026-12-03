@@ -139,6 +139,7 @@ func TestContract_PostgresHealthFixtureDecodes(t *testing.T) {
 	}
 
 	want := domain.PostgresHealth{
+		Enabled:         true,
 		CheckedAt:       time.UnixMilli(1796205600000).UTC(),
 		WALBytes:        637534208,
 		ArchiveReady:    5,
@@ -146,7 +147,7 @@ func TestContract_PostgresHealthFixtureDecodes(t *testing.T) {
 		Limits:          domain.PostgresLimits{WALBytes: 536870912, ArchiveReady: 3},
 		Breaches:        []string{"wal_size", "archive_backlog", "archiver_failing"},
 	}
-	if !got.CheckedAt.Equal(want.CheckedAt) || got.WALBytes != want.WALBytes || got.ArchiveReady != want.ArchiveReady ||
+	if got.Enabled != want.Enabled || !got.CheckedAt.Equal(want.CheckedAt) || got.WALBytes != want.WALBytes || got.ArchiveReady != want.ArchiveReady ||
 		got.ArchiverFailing != want.ArchiverFailing || got.Limits != want.Limits || !slices.Equal(got.Breaches, want.Breaches) {
 		t.Errorf("health = %+v, want %+v", got, want)
 	}

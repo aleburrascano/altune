@@ -547,6 +547,7 @@ type postgresLimitsDTO struct {
 }
 
 type postgresHealthDTO struct {
+	Enabled         bool              `json:"enabled"`
 	CheckedAt       time.Time         `json:"checkedAt"`
 	WALBytes        int64             `json:"walBytes"`
 	ArchiveReady    int               `json:"archiveReady"`
@@ -568,6 +569,7 @@ func toPostgresDataDTO(v service.PostgresData) postgresDataDTO {
 
 func toPostgresHealthDTO(v domain.PostgresHealth) postgresHealthDTO {
 	return postgresHealthDTO{
+		Enabled:         v.Enabled,
 		CheckedAt:       v.CheckedAt,
 		WALBytes:        v.WALBytes,
 		ArchiveReady:    v.ArchiveReady,

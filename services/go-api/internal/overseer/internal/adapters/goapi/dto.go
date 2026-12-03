@@ -90,6 +90,7 @@ func fromClientSLI(d ClientSLIResponse) domain.ClientSLICounts {
 
 func fromPostgresHealth(d PostgresHealthResponse) domain.PostgresHealth {
 	return domain.PostgresHealth{
+		Enabled:         d.Enabled,
 		CheckedAt:       time.UnixMilli(d.CheckedAtMs).UTC(),
 		WALBytes:        d.WalBytes,
 		ArchiveReady:    int(d.ArchiveReady),

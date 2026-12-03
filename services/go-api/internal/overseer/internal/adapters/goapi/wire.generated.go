@@ -130,6 +130,7 @@ type PostgresHealthResponse struct {
 	ArchiverFailing bool              `json:"archiver_failing"`
 	Breaches        []string          `json:"breaches"`
 	CheckedAtMs     int64             `json:"checked_at_ms"`
+	Enabled         bool              `json:"enabled"`
 	Limits          PostgresLimitsDTO `json:"limits"`
 	WalBytes        int64             `json:"wal_bytes"`
 }

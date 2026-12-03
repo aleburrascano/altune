@@ -13519,6 +13519,7 @@
       },
       "PostgresHealthResponse": {
         "required": [
+          "enabled",
           "checked_at_ms",
           "wal_bytes",
           "archive_ready",
@@ -13541,6 +13542,9 @@
           },
           "checked_at_ms": {
             "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
           },
           "limits": {
             "$ref": "#/components/schemas/PostgresLimitsDTO"

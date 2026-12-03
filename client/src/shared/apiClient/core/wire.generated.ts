@@ -1807,6 +1807,7 @@ export interface components {
       archiver_failing: boolean;
       breaches: string[];
       checked_at_ms: number;
+      enabled: boolean;
       limits: components['schemas']['PostgresLimitsDTO'];
       wal_bytes: number;
     };

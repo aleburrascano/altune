@@ -107,9 +107,9 @@ BEGIN
     END IF;
 END \$\$;
 GRANT EXECUTE ON FUNCTION pg_catalog.pg_ls_waldir(), pg_catalog.pg_ls_archive_statusdir() TO "$HEALTH_ROLE";
-GRANT "$HEALTH_ROLE" TO "$OWNER_ROLE" WITH ADMIN OPTION;
+GRANT "$HEALTH_ROLE" TO "$OWNER_ROLE" WITH ADMIN OPTION, INHERIT FALSE, SET FALSE;
 SQL
-    log "$HEALTH_ROLE can run pg_ls_waldir and pg_ls_archive_statusdir and nothing else; $OWNER_ROLE may hand it to the app role"
+    log "$HEALTH_ROLE can run pg_ls_waldir and pg_ls_archive_statusdir and nothing else; $OWNER_ROLE may hand it to the app role but not use it"
 }
 
 ensure_database() {

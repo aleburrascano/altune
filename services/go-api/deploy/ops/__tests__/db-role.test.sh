@@ -133,7 +133,8 @@ test_create() {
     check_out "a second create re-applies the idempotent grants" "applied migrations/052_app_role_grants.sql"
     after=$(grep '^APP_DATABASE_URL=' "$WORK/api/.env.migrate.staging")
     check "a second create keeps the password" "$before" "$after"
-    check_out_absent "a cluster without the health role gets no health grant" "altune_pg_health"
+    check_out "a cluster without the health role says the monitor cannot read it" "altune_pg_health does not exist on this cluster"
+    check_out_absent "a cluster without the health role gets no health grant" "may read the WAL directory"
 
     as_migrator -c "CREATE ROLE altune_pg_health NOLOGIN" >/dev/null
     in_vm create staging
@@ -170,6 +171,12 @@ test_grants_then_switch_then_check() {
     check_out "check ends green" "db role check passed on staging"
     check "the app role still holds the health role while the check passes" t \
         "$(as_migrator -c "SELECT pg_has_role('$APP', 'altune_pg_health', 'MEMBER')")"
+
+    as_migrator -c "REVOKE altune_pg_health FROM $APP" >/dev/null
+    in_vm check staging
+    check "check fails when the health role exists and the app role does not hold it" 1 "$?"
+    check_out "the refusal names the missing health role" "holds altune_pg_health wherever that role exists"
+    as_migrator -c "GRANT altune_pg_health TO $APP" >/dev/null
 
     as_migrator -c "CREATE ROLE sneaky NOLOGIN" -c "GRANT sneaky TO $APP" >/dev/null
     in_vm check staging

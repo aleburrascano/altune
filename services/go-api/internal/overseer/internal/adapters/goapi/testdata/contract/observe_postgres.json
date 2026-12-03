@@ -1,4 +1,5 @@
 {
+  "enabled": true,
   "checked_at_ms": 1796205600000,
   "wal_bytes": 637534208,
   "archive_ready": 5,

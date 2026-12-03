@@ -12,7 +12,7 @@ const postgresHealthTimeout = 5 * time.Second
 
 func (h *Handler) servePostgresHealth(w http.ResponseWriter, r *http.Request) {
 	if h.deps.Postgres == nil {
-		httpserver.HandleServiceError(w, r, domain.ErrPostgresHealthUnavailable)
+		httpserver.WriteJSON(w, http.StatusOK, postgresHealthResponse{Breaches: []string{}})
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), postgresHealthTimeout)
@@ -27,6 +27,7 @@ func (h *Handler) servePostgresHealth(w http.ResponseWriter, r *http.Request) {
 		breaches = append(breaches, string(b))
 	}
 	httpserver.WriteJSON(w, http.StatusOK, postgresHealthResponse{
+		Enabled:         true,
 		CheckedAtMs:     h.now().UTC().UnixMilli(),
 		WALBytes:        health.WALBytes,
 		ArchiveReady:    health.ArchiveReady,

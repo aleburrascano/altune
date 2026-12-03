@@ -50,6 +50,7 @@ func (p *pointLog) Query(context.Context, string, string, time.Time, time.Time) 
 
 func postgresHealthyReading() domain.PostgresHealth {
 	return domain.PostgresHealth{
+		Enabled:   true,
 		CheckedAt: time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC),
 		WALBytes:  48 << 20,
 		Limits:    domain.PostgresLimits{WALBytes: 512 << 20, ArchiveReady: 3},
@@ -88,6 +89,29 @@ func TestPostgresBucket_HealthyReadingIsLiveAndOK(t *testing.T) {
 	}
 	if data := postgresSnapData(t, snap); data.Health == nil || data.Stale {
 		t.Errorf("data = %+v, want a fresh reading", data)
+	}
+}
+
+func TestPostgresBucket_AMonitorThatIsOffIsLiveAndOKAndRecordsNothing(t *testing.T) {
+	reader := &fakePostgresReader{}
+	reader.set(domain.PostgresHealth{Enabled: false, Breaches: []string{}}, nil)
+	b := postgresBucketOver(reader)
+	log := &pointLog{}
+	b.UseSeries(log)
+
+	if _, err := b.Collect(context.Background()); err != nil {
+		t.Fatalf("Collect: %v", err)
+	}
+
+	snap := b.Snapshot()
+	if snap.State != domain.StateLive || snap.Severity != domain.SeverityOK || snap.Reason != "" {
+		t.Errorf("state = %q severity = %q reason = %q, want live, ok and no reason", snap.State, snap.Severity, snap.Reason)
+	}
+	if !strings.Contains(snap.Headline, "monitor off") {
+		t.Errorf("headline = %q, want it to say the monitor is off", snap.Headline)
+	}
+	if len(log.points) != 0 {
+		t.Errorf("recorded %v for a monitor that is off, want no series points", log.points)
 	}
 }
 

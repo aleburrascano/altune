@@ -1,1 +1,1 @@
-{"health":{"checkedAt":"2026-01-01T00:00:01Z","walBytes":2,"archiveReady":3,"archiverFailing":true,"limits":{"walBytes":4,"archiveReady":5},"breaches":["s6","s7"]},"stale":true}
+{"health":{"enabled":true,"checkedAt":"2026-01-01T00:00:01Z","walBytes":2,"archiveReady":3,"archiverFailing":true,"limits":{"walBytes":4,"archiveReady":5},"breaches":["s6","s7"]},"stale":true}

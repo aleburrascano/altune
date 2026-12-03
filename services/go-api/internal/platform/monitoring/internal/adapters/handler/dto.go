@@ -34,6 +34,7 @@ type postgresLimitsDTO struct {
 }
 
 type postgresHealthResponse struct {
+	Enabled         bool              `json:"enabled"`
 	CheckedAtMs     int64             `json:"checked_at_ms"`
 	WALBytes        int64             `json:"wal_bytes"`
 	ArchiveReady    int               `json:"archive_ready"`

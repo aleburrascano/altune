@@ -68,6 +68,8 @@ test_first_run_creates_everything() {
         "$(sql -c "SELECT has_function_privilege('altune_pg_health', 'pg_ls_waldir()', 'EXECUTE'), has_function_privilege('altune_pg_health', 'pg_ls_archive_statusdir()', 'EXECUTE')")"
     check "the health role cannot list arbitrary directories" f \
         "$(sql -c "SELECT has_function_privilege('altune_pg_health', 'pg_ls_dir(text)', 'EXECUTE')")"
+    check "the owner cannot run the WAL reads itself" f \
+        "$(sql -c "SELECT has_function_privilege('altune_staging_owner', 'pg_ls_waldir()', 'EXECUTE')")"
     check "the owner may hand the health role to the app role" t \
         "$(sql -c "SELECT admin_option FROM pg_auth_members WHERE roleid = 'altune_pg_health'::regrole AND member = 'altune_staging_owner'::regrole")"
     check "the tier database exists and belongs to the owner" altune_staging_owner \

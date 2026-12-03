@@ -4,8 +4,11 @@ import (
 	"altune/go-api/internal/platform/monitoring/internal/adapters/handler"
 	"altune/go-api/internal/platform/monitoring/internal/domain"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/logging"
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -69,10 +72,27 @@ func TestPostgresHealth_ReportsAnUnreadableSourceAsAServerError(t *testing.T) {
 	}
 }
 
-func TestPostgresHealth_ReportsAServerErrorWhenTheMonitorIsOff(t *testing.T) {
+func TestPostgresHealth_AnswersEnabledFalseWithoutAnErrorWhenTheMonitorIsOff(t *testing.T) {
+	var logs bytes.Buffer
+	t.Cleanup(logging.Swap(slog.New(slog.NewTextHandler(&logs, nil))))
+
 	rec := servePostgres(t, handler.Deps{})
 
-	if rec.Code < http.StatusInternalServerError {
-		t.Errorf("status = %d, want a 5xx when the monitor is off", rec.Code)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 when the monitor is off (body %s)", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), `"enabled":false`) || !strings.Contains(rec.Body.String(), `"breaches":[]`) {
+		t.Errorf("body = %s, want enabled false and no breaches", rec.Body.String())
+	}
+	if logs.Len() != 0 {
+		t.Errorf("an off monitor logged %q, want nothing: overseer polls every few seconds", logs.String())
+	}
+}
+
+func TestPostgresHealth_SaysEnabledWhenItReads(t *testing.T) {
+	rec := servePostgres(t, handler.Deps{Postgres: fakePostgresHealth{}})
+
+	if !strings.Contains(rec.Body.String(), `"enabled":true`) {
+		t.Errorf("body = %s, want enabled true", rec.Body.String())
 	}
 }
