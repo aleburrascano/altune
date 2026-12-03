@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/download/internal/adapters/memory"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/music"
@@ -84,7 +85,7 @@ func (a *holdingAcquirer) RefuseQueued(context.Context, domain.AcquisitionJob) {
 func TestScheduler_ABurstOfAddsStartsOnEveryIdleAcquireWorker(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acquirer := &holdingAcquirer{release: make(chan struct{})}
-		scheduler := newTestScheduler(acquirer, 4, time.Now)
+		scheduler := newTestScheduler(acquirer, 4, clock.Now)
 		defer scheduler.Shutdown(context.Background())
 		defer close(acquirer.release)
 		user := ids.NewUserId(uuid.New())
@@ -106,7 +107,7 @@ func TestScheduler_ABurstOfAddsStartsOnEveryIdleAcquireWorker(t *testing.T) {
 func TestScheduler_ResumeRunsAJobThatWaitedWhilePaused(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acquirer := &holdingAcquirer{release: make(chan struct{})}
-		scheduler := newTestScheduler(acquirer, 1, time.Now)
+		scheduler := newTestScheduler(acquirer, 1, clock.Now)
 		defer scheduler.Shutdown(context.Background())
 		user := ids.NewUserId(uuid.New())
 		running, waiting := ids.NewTrackId(), ids.NewTrackId()
@@ -137,7 +138,7 @@ func TestScheduler_ResumeRunsAJobThatWaitedWhilePaused(t *testing.T) {
 func TestScheduler_ResumeStartsTheWholeBacklogOnEveryIdleWorker(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acquirer := &holdingAcquirer{release: make(chan struct{})}
-		scheduler := newTestScheduler(acquirer, 4, time.Now)
+		scheduler := newTestScheduler(acquirer, 4, clock.Now)
 		defer scheduler.Shutdown(context.Background())
 		defer close(acquirer.release)
 		user := ids.NewUserId(uuid.New())
@@ -170,7 +171,7 @@ func TestScheduler_ResumeStartsTheWholeBacklogOnEveryIdleWorker(t *testing.T) {
 func TestScheduler_AnUpgradeRunsAtOnceWhileAcquireWorkersAreIdle(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		upgrader := &recordingUpgrader{}
-		scheduler := newTestScheduler(&recordingAcquirer{}, 4, time.Now,
+		scheduler := newTestScheduler(&recordingAcquirer{}, 4, clock.Now,
 			withTestUpgrades(upgrader, 1))
 		defer scheduler.Shutdown(context.Background())
 		user := ids.NewUserId(uuid.New())
@@ -192,7 +193,7 @@ func TestScheduler_AnUpgradeRunsAtOnceWhileAcquireWorkersAreIdle(t *testing.T) {
 func TestScheduler_AnAddRunsAtOnceWhileUpgradeWorkersAreIdle(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acquirer := &recordingAcquirer{}
-		scheduler := newTestScheduler(acquirer, 1, time.Now,
+		scheduler := newTestScheduler(acquirer, 1, clock.Now,
 			withTestUpgrades(&recordingUpgrader{}, 4))
 		defer scheduler.Shutdown(context.Background())
 		user := ids.NewUserId(uuid.New())
@@ -254,8 +255,8 @@ func (h panicOnMessage) Handle(ctx context.Context, r slog.Record) error {
 
 func TestScheduler_AJobWhoseCompletionPanicsAfterItIsRecordedIsRecordedOnce(t *testing.T) {
 	logging.UseHandler(t, panicOnMessage{Handler: slog.NewTextHandler(io.Discard, nil), message: "background acquisition failed"})
-	queue := &firstOutcomeQueue{Queue: memory.New(make(chan struct{}, 1), time.Now), outcome: make(chan jobOutcome, 1)}
-	scheduler := newTestScheduler(failingAcquirer{}, 1, time.Now, withTestQueue(queue))
+	queue := &firstOutcomeQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), outcome: make(chan jobOutcome, 1)}
+	scheduler := newTestScheduler(failingAcquirer{}, 1, clock.Now, withTestQueue(queue))
 	defer scheduler.Shutdown(context.Background())
 	trackID := ids.NewTrackId()
 
@@ -309,8 +310,8 @@ func logsOfOneJob(t *testing.T, acquirer interface {
 	t.Helper()
 	var records []slog.Record
 	logging.UseHandler(t, capturedLogs{mu: &sync.Mutex{}, records: &records})
-	queue := &firstOutcomeQueue{Queue: memory.New(make(chan struct{}, 1), time.Now), outcome: make(chan jobOutcome, 1)}
-	scheduler := newTestScheduler(acquirer, 1, time.Now, withTestQueue(queue))
+	queue := &firstOutcomeQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), outcome: make(chan jobOutcome, 1)}
+	scheduler := newTestScheduler(acquirer, 1, clock.Now, withTestQueue(queue))
 	if err := scheduler.Schedule(context.Background(), ids.NewUserId(uuid.New()), ids.NewTrackId(), ""); err != nil {
 		t.Fatalf("Schedule = %v, want nil", err)
 	}
@@ -353,7 +354,7 @@ func TestScheduler_ASucceededJobLogsNoCompletionRecord(t *testing.T) {
 func TestScheduler_ShutdownWaitsForAnInFlightJobToFinishAndDoesNotCancelIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acquirer := &holdingAcquirer{release: make(chan struct{})}
-		scheduler := newTestScheduler(acquirer, 1, time.Now)
+		scheduler := newTestScheduler(acquirer, 1, clock.Now)
 		if err := scheduler.Schedule(context.Background(), ids.NewUserId(uuid.New()), ids.NewTrackId(), ""); err != nil {
 			t.Fatalf("Schedule = %v, want nil", err)
 		}
@@ -450,9 +451,9 @@ func (a *alwaysPanickingAcquirer) RefuseQueued(ctx context.Context, job domain.A
 
 func TestScheduler_ATrackThatKeepsPanickingIsRefusedAndSettledWithinABudgetAtTheAttemptCap(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		queue := &callRecordingQueue{Queue: memory.New(make(chan struct{}, 1), time.Now), settledCh: make(chan queueCall, 1)}
+		queue := &callRecordingQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), settledCh: make(chan queueCall, 1)}
 		acquirer := &alwaysPanickingAcquirer{}
-		scheduler := newTestScheduler(acquirer, 1, time.Now, withTestQueue(queue))
+		scheduler := newTestScheduler(acquirer, 1, clock.Now, withTestQueue(queue))
 		defer scheduler.Shutdown(context.Background())
 
 		ctx := logging.ContextWithCorrelationID(context.Background(), "corr-panic-cap")
@@ -480,8 +481,8 @@ func TestScheduler_ATrackThatKeepsPanickingIsRefusedAndSettledWithinABudgetAtThe
 
 func TestScheduler_TheQueueReleaseOfARetryableJobCarriesTheCorrelationIDAndABudget(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		queue := &callRecordingQueue{Queue: memory.New(make(chan struct{}, 1), time.Now), releasedCh: make(chan queueCall, 1)}
-		scheduler := newTestScheduler(retryingAcquirer{}, 1, time.Now, withTestQueue(queue))
+		queue := &callRecordingQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), releasedCh: make(chan queueCall, 1)}
+		scheduler := newTestScheduler(retryingAcquirer{}, 1, clock.Now, withTestQueue(queue))
 		defer scheduler.Shutdown(context.Background())
 		ctx := logging.ContextWithCorrelationID(context.Background(), "corr-release")
 
@@ -523,8 +524,8 @@ func (q *callRecordingQueue) calls() (settles, heartbeats []queueCall) {
 
 func TestScheduler_TheQueueSettleCarriesTheCorrelationIDAndABudget(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		queue := &callRecordingQueue{Queue: memory.New(make(chan struct{}, 1), time.Now), settledCh: make(chan queueCall, 1)}
-		scheduler := newTestScheduler(&recordingAcquirer{}, 1, time.Now, withTestQueue(queue))
+		queue := &callRecordingQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), settledCh: make(chan queueCall, 1)}
+		scheduler := newTestScheduler(&recordingAcquirer{}, 1, clock.Now, withTestQueue(queue))
 		defer scheduler.Shutdown(context.Background())
 		ctx := logging.ContextWithCorrelationID(context.Background(), "corr-settle")
 
@@ -543,9 +544,9 @@ func TestScheduler_TheQueueSettleCarriesTheCorrelationIDAndABudget(t *testing.T)
 
 func TestScheduler_TheHeartbeatCarriesTheCorrelationIDAndABudget(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		queue := &callRecordingQueue{Queue: memory.New(make(chan struct{}, 1), time.Now), beatCh: make(chan queueCall, 8)}
+		queue := &callRecordingQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), beatCh: make(chan queueCall, 8)}
 		acquirer := &holdingAcquirer{release: make(chan struct{})}
-		scheduler := newTestScheduler(acquirer, 1, time.Now,
+		scheduler := newTestScheduler(acquirer, 1, clock.Now,
 			withTestQueue(queue), service.WithHeartbeatInterval(time.Second))
 		defer scheduler.Shutdown(context.Background())
 		defer close(acquirer.release)
@@ -604,7 +605,7 @@ func (a *correlationNotingAcquirer) seen() []string {
 func TestScheduler_EveryRetryOfAJobRunsUnderTheRequestsCorrelationID(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acquirer := &correlationNotingAcquirer{retries: 2, finished: make(chan struct{})}
-		scheduler := newTestScheduler(acquirer, 1, time.Now)
+		scheduler := newTestScheduler(acquirer, 1, clock.Now)
 		defer scheduler.Shutdown(context.Background())
 		ctx := logging.ContextWithCorrelationID(context.Background(), "corr-retries")
 

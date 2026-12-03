@@ -6,12 +6,12 @@ import (
 	"altune/go-api/internal/download/downloadtest"
 	"altune/go-api/internal/library"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -19,7 +19,7 @@ import (
 
 func insertUnqueuedTrack(t *testing.T, pool *pgxpool.Pool) *library.Track {
 	t.Helper()
-	track, err := librarytest.NewTrack(librarytest.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"}, time.Now, ids.Real)
+	track, err := librarytest.NewTrack(librarytest.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("new track: %v", err)
 	}
@@ -61,7 +61,7 @@ func rowState(t *testing.T, pool *pgxpool.Pool, trackID library.TrackId) (string
 
 func TestTrackLedger_OnPostgresAReclaimedTrackRefusesTheOldOwnerAndAcceptsTheNew(t *testing.T) {
 	pool := dbtest.Pool(t)
-	ledger := downloadfromlibrary.NewLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), time.Now, ids.Real)
+	ledger := downloadfromlibrary.NewLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), clock.Now, ids.Real)
 	ctx := context.Background()
 	track := insertUnqueuedTrack(t, pool)
 
@@ -109,7 +109,7 @@ func TestTrackLedger_OnPostgresAClaimBetweenReadAndUpdateFencesOutTheWriter(t *t
 	held := reclaimTrack(t, pool, track.ID())
 	store := &claimDuringUpdateStore{PostgresTrackRepository: library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), pool: pool, t: t}
 
-	err := downloadfromlibrary.NewLibraryTracks(store, time.Now, ids.Real).Complete(context.Background(), track.ID(), track.UserId(), held, download.Completion{AudioRef: "old-owner-ref"})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real).Complete(context.Background(), track.ID(), track.UserId(), held, download.Completion{AudioRef: "old-owner-ref"})
 
 	if !errors.Is(err, download.ErrLeaseLost) {
 		t.Fatalf("err = %v, want ErrLeaseLost from the fenced write", err)
@@ -127,7 +127,7 @@ type postgresLedger struct {
 
 func (l postgresLedger) AddTrack(t *testing.T, snapshot download.TrackSnapshot) {
 	t.Helper()
-	track, err := librarytest.NewTrack(librarytest.NewTrackInput{UserId: snapshot.UserId, Title: snapshot.Title, Artist: snapshot.Artist, Album: snapshot.Album}, time.Now, ids.Real)
+	track, err := librarytest.NewTrack(librarytest.NewTrackInput{UserId: snapshot.UserId, Title: snapshot.Title, Artist: snapshot.Artist, Album: snapshot.Album}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("new track: %v", err)
 	}
@@ -150,6 +150,6 @@ func (l postgresLedger) AddTrack(t *testing.T, snapshot download.TrackSnapshot) 
 func TestTrackLedger_OnPostgresMeetsTheLedgerContract(t *testing.T) {
 	store := library.NewPostgresTrackRepository(dbtest.Pool(t), librarytest.DiscardDBCallMetrics())
 	downloadtest.LedgerContract(t, func(*testing.T) downloadtest.LedgerUnderTest {
-		return postgresLedger{LibraryTracks: downloadfromlibrary.NewLibraryTracks(store, time.Now, ids.Real), store: store}
+		return postgresLedger{LibraryTracks: downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real), store: store}
 	})
 }

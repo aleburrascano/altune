@@ -3,6 +3,7 @@ package persistence_test
 import (
 	"altune/go-api/internal/search/internal/adapters/persistence"
 	"altune/go-api/internal/search/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	sharedids "altune/go-api/internal/shared/ids"
 	"context"
@@ -24,21 +25,21 @@ func TestPostgresSearchHistoryRepo_InsertAndListDistinctRecent(t *testing.T) {
 			UserId:     userId,
 			Query:      "Beatles",
 			QueryNorm:  "beatles",
-			ExecutedAt: time.Now().UTC().Add(-3 * time.Minute),
+			ExecutedAt: clock.Now().UTC().Add(-3 * time.Minute),
 		},
 		{
 			ID:         sharedids.NewEntityId(),
 			UserId:     userId,
 			Query:      "beatles",
 			QueryNorm:  "beatles",
-			ExecutedAt: time.Now().UTC().Add(-1 * time.Minute),
+			ExecutedAt: clock.Now().UTC().Add(-1 * time.Minute),
 		},
 		{
 			ID:         sharedids.NewEntityId(),
 			UserId:     userId,
 			Query:      "Pink Floyd",
 			QueryNorm:  "pink floyd",
-			ExecutedAt: time.Now().UTC().Add(-2 * time.Minute),
+			ExecutedAt: clock.Now().UTC().Add(-2 * time.Minute),
 		},
 	}
 
@@ -93,7 +94,7 @@ func TestPostgresSearchHistoryRepo_TrimToN(t *testing.T) {
 			UserId:     userId,
 			Query:      "query-" + ids[i].String()[:8],
 			QueryNorm:  "query" + ids[i].String()[:8],
-			ExecutedAt: time.Now().UTC().Add(time.Duration(i) * time.Second),
+			ExecutedAt: clock.Now().UTC().Add(time.Duration(i) * time.Second),
 		}
 		t.Cleanup(func() {
 			_, _ = pool.Exec(context.Background(),

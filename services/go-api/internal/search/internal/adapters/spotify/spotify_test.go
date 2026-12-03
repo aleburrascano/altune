@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/search/internal/adapters/spotify"
 	"altune/go-api/internal/search/internal/contracttest"
 	"altune/go-api/internal/search/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -190,7 +191,7 @@ func TestSpotifyAdapter_Search_reResolvesSessionOnAuthFailure(t *testing.T) {
 	defer srv.Close()
 	tokens := serveTokens(t, tokenEndpoints{accessToken: grantAccessInTurn(farFutureExpiry, "stale-token", "fresh-access-token")})
 
-	a := newSpotifyAdapterWithTokens(tokens, srv, time.Now)
+	a := newSpotifyAdapterWithTokens(tokens, srv, clock.Now)
 	results, err := a.Search(t.Context(), "Blinding Lights", contracttest.AllKinds())
 	if err != nil {
 		t.Fatalf("Search() error = %v", err)
@@ -224,7 +225,7 @@ func TestSpotifyAdapter_Search_filtersByRequestedKinds(t *testing.T) {
 }
 
 func TestSpotifyAdapter_Name(t *testing.T) {
-	a := spotify.NewSpotifyAdapter(http.DefaultClient, time.Now)
+	a := spotify.NewSpotifyAdapter(http.DefaultClient, clock.Now)
 	if got := a.Name(); got != domain.ProviderSpotify {
 		t.Errorf("Name() = %v, want %v", got, domain.ProviderSpotify)
 	}
@@ -247,7 +248,7 @@ func TestSpotifyAdapter_Search_resolvesASessionAndSendsBothTokens(t *testing.T) 
 		clientToken: grantClient("resolved-client-token", longClientLifetimeSec),
 	})
 
-	if _, err := newSpotifyAdapterWithTokens(tokens, srv, time.Now).Search(t.Context(), "x", contracttest.AllKinds()); err != nil {
+	if _, err := newSpotifyAdapterWithTokens(tokens, srv, clock.Now).Search(t.Context(), "x", contracttest.AllKinds()); err != nil {
 		t.Fatalf("Search() error = %v", err)
 	}
 }
@@ -272,7 +273,7 @@ func TestSpotifyAdapter_Search_fallsBackOnTotpVerExpired(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := newSpotifyAdapterWithTokens(tokens, srv, time.Now).Search(t.Context(), "x", contracttest.AllKinds()); err != nil {
+	if _, err := newSpotifyAdapterWithTokens(tokens, srv, clock.Now).Search(t.Context(), "x", contracttest.AllKinds()); err != nil {
 		t.Fatalf("Search() error = %v", err)
 	}
 	if len(seenVersions) < 2 || seenVersions[0] != "61" {
@@ -284,7 +285,7 @@ func TestSpotifyContentLive_E2E(t *testing.T) {
 	if os.Getenv("SPOTIFY_LIVE") != "1" {
 		t.Skip("set SPOTIFY_LIVE=1 to run the live Spotify content E2E")
 	}
-	a := spotify.NewSpotifyAdapter(&http.Client{Timeout: 15 * time.Second}, time.Now)
+	a := spotify.NewSpotifyAdapter(&http.Client{Timeout: 15 * time.Second}, clock.Now)
 	ctx := context.Background()
 	const weeknd = "1Xyo4u8uXC1ZmMpatF05PJ"
 
@@ -404,7 +405,7 @@ func TestAlbumTracksLive_E2E(t *testing.T) {
 	ctx := context.Background()
 	client := &http.Client{Timeout: 15 * time.Second}
 
-	sp := spotify.NewSpotifyAdapter(client, time.Now)
+	sp := spotify.NewSpotifyAdapter(client, clock.Now)
 	spTracks, err := sp.GetAlbumTracks(ctx, domain.ProviderSpotify, "6HBXwJApSdQ7qjr4Komyst")
 	if err != nil {
 		t.Fatalf("spotify GetAlbumTracks: %v", err)

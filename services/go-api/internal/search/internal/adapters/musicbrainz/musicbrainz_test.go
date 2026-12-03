@@ -19,7 +19,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
-	"time"
 )
 
 func mbReleaseGroupJSON(rgID, title, artistName, artistMBID string) string {
@@ -296,13 +295,13 @@ func notFoundClient() *http.Client {
 func TestMusicBrainzAdapter_PacesNothingItself(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		lookup := lookupRecording(musicbrainz.NewMusicBrainzAdapter(notFoundClient(), "test", clock.Now))
-		start := time.Now()
+		start := clock.Now()
 
 		for range 5 {
 			_ = lookup(context.Background())
 		}
 
-		if elapsed := time.Since(start); elapsed != 0 {
+		if elapsed := clock.Now().Sub(start); elapsed != 0 {
 			t.Fatalf("five back-to-back lookups took %v, want no wait of the adapter's own because the transport paces the host", elapsed)
 		}
 	})

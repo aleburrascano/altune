@@ -3,6 +3,7 @@ package catalog_test
 import (
 	"altune/go-api/internal/playback/internal/domain"
 	"altune/go-api/internal/playback/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
 	"context"
@@ -101,9 +102,9 @@ func (s *scriptedReader) degraded() bool {
 
 func (s *scriptedReader) awaitDegraded(t *testing.T) {
 	t.Helper()
-	deadline := time.Now().Add(time.Second)
+	deadline := clock.Now().Add(time.Second)
 	for !s.degraded() {
-		if time.Now().After(deadline) {
+		if clock.Now().After(deadline) {
 			t.Error("breaker never tripped on a full run of dependency failures")
 			return
 		}
@@ -122,7 +123,7 @@ func TestBreaker_GaugeMatchesStateWhenASuccessRacesTheTrippingFailure(t *testing
 	captureLogs(t)
 
 	for attempt := 0; attempt < gaugeRaceAttempts; attempt++ {
-		s := newScriptedReader(time.Now)
+		s := newScriptedReader(clock.Now)
 
 		var wg sync.WaitGroup
 		wg.Add(2)
@@ -258,7 +259,7 @@ func TestEnrichmentBreaker_AFailureRecordedWhileOpenLogsNothing(t *testing.T) {
 			<-release
 		}
 		return nil, domain.ErrTrackSourceUnavailable
-	}), noopEnrichmentMetrics{}, time.Now, defaultLookupTimeout)
+	}), noopEnrichmentMetrics{}, clock.Now, defaultLookupTimeout)
 	user := testUser()
 	firstDone := make(chan struct{})
 	go func() {

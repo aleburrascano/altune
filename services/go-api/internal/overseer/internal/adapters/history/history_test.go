@@ -37,7 +37,7 @@ func keepsAPoint(t *testing.T, store ports.Database) bool {
 
 func TestAShortSchemaTimeoutMakesOpenFallBackToUnavailable(t *testing.T) {
 	logs := doorCaptureLog(t)
-	store := history.Open(t.Context(), filepath.Join(t.TempDir(), "history.db"), clock.Now, clock.NewTicker, history.WithSchemaTimeout(time.Nanosecond))
+	store := history.Open(t.Context(), filepath.Join(t.TempDir(), "history.db"), clock.Now, clock.NewTicker, history.Settings{SchemaTimeout: time.Nanosecond})
 	t.Cleanup(func() { _ = store.Close() })
 
 	if keepsAPoint(t, store) {
@@ -49,7 +49,7 @@ func TestAShortSchemaTimeoutMakesOpenFallBackToUnavailable(t *testing.T) {
 }
 
 func TestTheDefaultSchemaTimeoutKeepsHistoryAvailable(t *testing.T) {
-	store := history.Open(t.Context(), filepath.Join(t.TempDir(), "history.db"), clock.Now, clock.NewTicker)
+	store := history.Open(t.Context(), filepath.Join(t.TempDir(), "history.db"), clock.Now, clock.NewTicker, history.Settings{})
 	t.Cleanup(func() { _ = store.Close() })
 
 	if !keepsAPoint(t, store) {
@@ -58,7 +58,7 @@ func TestTheDefaultSchemaTimeoutKeepsHistoryAvailable(t *testing.T) {
 }
 
 func TestANonPositiveSchemaTimeoutKeepsTheDefault(t *testing.T) {
-	store := history.Open(t.Context(), filepath.Join(t.TempDir(), "history.db"), clock.Now, clock.NewTicker, history.WithSchemaTimeout(0))
+	store := history.Open(t.Context(), filepath.Join(t.TempDir(), "history.db"), clock.Now, clock.NewTicker, history.Settings{SchemaTimeout: 0})
 	t.Cleanup(func() { _ = store.Close() })
 
 	if !keepsAPoint(t, store) {
@@ -68,13 +68,13 @@ func TestANonPositiveSchemaTimeoutKeepsTheDefault(t *testing.T) {
 
 func TestPointsSurviveReopen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "history.db")
-	first := history.Open(t.Context(), path, clock.Now, clock.NewTicker)
+	first := history.Open(t.Context(), path, clock.Now, clock.NewTicker, history.Settings{})
 	first.Record(context.Background(), "reliability", "latency_ms", domain.Point{At: doorBase, Value: 42.5})
 	if err := first.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
 
-	second := history.Open(t.Context(), path, clock.Now, clock.NewTicker)
+	second := history.Open(t.Context(), path, clock.Now, clock.NewTicker, history.Settings{})
 	t.Cleanup(func() { _ = second.Close() })
 	points, err := second.Query(context.Background(), "reliability", "latency_ms", doorBase.Add(-time.Minute), doorBase.Add(time.Minute))
 	if err != nil {
@@ -92,7 +92,7 @@ func TestCorruptFileStartsUnavailableAndSaysSo(t *testing.T) {
 	}
 	logs := doorCaptureLog(t)
 
-	store := history.Open(t.Context(), path, clock.Now, clock.NewTicker)
+	store := history.Open(t.Context(), path, clock.Now, clock.NewTicker, history.Settings{})
 	store.Record(context.Background(), "reliability", "up", domain.Point{At: doorBase, Value: 1})
 
 	if !strings.Contains(logs.String(), "history: unavailable") {
@@ -110,7 +110,7 @@ func TestCorruptFileStartsUnavailableAndSaysSo(t *testing.T) {
 
 func TestMissingDirectoryStartsUnavailable(t *testing.T) {
 	logs := doorCaptureLog(t)
-	store := history.Open(t.Context(), filepath.Join(t.TempDir(), "absent", "history.db"), clock.Now, clock.NewTicker)
+	store := history.Open(t.Context(), filepath.Join(t.TempDir(), "absent", "history.db"), clock.Now, clock.NewTicker, history.Settings{})
 
 	if keepsAPoint(t, store) {
 		t.Fatal("Open on a missing directory kept a point, want the unavailable store")
@@ -121,7 +121,7 @@ func TestMissingDirectoryStartsUnavailable(t *testing.T) {
 }
 
 func TestMissingFileStartsEmptyOnDisk(t *testing.T) {
-	store := history.Open(t.Context(), filepath.Join(t.TempDir(), "history.db"), clock.Now, clock.NewTicker)
+	store := history.Open(t.Context(), filepath.Join(t.TempDir(), "history.db"), clock.Now, clock.NewTicker, history.Settings{})
 	t.Cleanup(func() { _ = store.Close() })
 
 	names, err := store.Names(context.Background(), "reliability")
@@ -135,7 +135,7 @@ func TestMissingFileStartsEmptyOnDisk(t *testing.T) {
 
 func TestAnUnavailableHistoryRestoresNothingAndAcceptsWrites(t *testing.T) {
 	doorCaptureLog(t)
-	store := history.Open(t.Context(), filepath.Join(t.TempDir(), "absent", "history.db"), clock.Now, clock.NewTicker)
+	store := history.Open(t.Context(), filepath.Join(t.TempDir(), "absent", "history.db"), clock.Now, clock.NewTicker, history.Settings{})
 
 	store.AppendSignals(context.Background(), "heartbeat", "ticks", 10, []domain.Signal{{At: doorBase, Kind: "tick", Text: "tick-0"}})
 	loaded, err := store.LoadSignals(context.Background(), "heartbeat", "ticks", 10)

@@ -3,11 +3,11 @@ package persistence_test
 import (
 	"altune/go-api/internal/search/internal/adapters/persistence"
 	"altune/go-api/internal/search/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -24,7 +24,7 @@ func seedTrackRowWithAlbumArtist(ctx context.Context, t *testing.T, pool *pgxpoo
 	_, err := pool.Exec(ctx,
 		`INSERT INTO tracks (id, user_id, title, artist, album, album_artist, added_at, acquisition_status, dedup_key)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', $8)`,
-		id, userId, title, artist, album, albumArtist, time.Now().UTC(), id.String(),
+		id, userId, title, artist, album, albumArtist, clock.Now().UTC(), id.String(),
 	)
 	if err != nil {
 		t.Fatalf("seed track: %v", err)

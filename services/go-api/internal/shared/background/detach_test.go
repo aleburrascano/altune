@@ -2,6 +2,7 @@ package background_test
 
 import (
 	"altune/go-api/internal/shared/background"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/logging"
 	"context"
 	"errors"
@@ -41,7 +42,7 @@ func TestDetach_EndsAtItsOwnBudget(t *testing.T) {
 func TestDetach_DeadlineIsTheBudgetNotTheRequests(t *testing.T) {
 	request, cancelRequest := context.WithTimeout(context.Background(), time.Millisecond)
 	defer cancelRequest()
-	before := time.Now()
+	before := clock.Now()
 	detached, cancel := background.Detach(request, time.Hour)
 	defer cancel()
 

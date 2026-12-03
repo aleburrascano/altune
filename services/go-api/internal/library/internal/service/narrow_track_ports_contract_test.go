@@ -14,7 +14,6 @@ import (
 	"errors"
 	"fmt"
 	"testing"
-	"time"
 )
 
 type stubAdder struct{}
@@ -90,9 +89,9 @@ func TestServicesDependOnNarrowTrackPorts(t *testing.T) {
 		stubAdder
 		stubCounter
 		stubUpdater
-	}{}, memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, time.Now, ids.Real)
-	_ = service.MustNewAudioURLService(stubBatchGetter{}, storage.NoAudioLinks{}, time.Now, &librarytest.Metrics{})
-	_ = service.MustNewBackfillFeaturedService(stubLister{}, nil, nil, time.Now)
+	}{}, memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real)
+	_ = service.MustNewAudioURLService(stubBatchGetter{}, storage.NoAudioLinks{}, clock.Now, &librarytest.Metrics{})
+	_ = service.MustNewBackfillFeaturedService(stubLister{}, nil, nil, clock.Now)
 	_ = service.NewStreamTrackService(struct {
 		stubGetter
 		stubUpdater
@@ -100,7 +99,7 @@ func TestServicesDependOnNarrowTrackPorts(t *testing.T) {
 	_ = service.MustNewPlaylistMembershipService(memory.NewPlaylistRepo(), struct {
 		stubGetter
 		stubBatchGetter
-	}{}, events.NoopPublisher(), time.Now)
+	}{}, events.NoopPublisher(), clock.Now)
 }
 
 func TestHotPaths_ClassifyTransientDBFailures(t *testing.T) {
@@ -177,20 +176,20 @@ func TestPlaylistAndLibraryPaths_ClassifyTransientDBFailures(t *testing.T) {
 		{"playlist list", func(e error) error {
 			repo := memory.NewPlaylistRepo()
 			repo.ErrOnList = e
-			_, err := service.MustNewPlaylistLifecycleService(repo, events.NoopPublisher(), time.Now, ids.Real).List(ctx, userId, 10, 0)
+			_, err := service.MustNewPlaylistLifecycleService(repo, events.NoopPublisher(), clock.Now, ids.Real).List(ctx, userId, 10, 0)
 			return err
 		}},
 		{"playlist get", func(e error) error {
 			repo := memory.NewPlaylistRepo()
 			repo.ErrOnGetWithTracks = e
-			_, _, err := service.MustNewPlaylistLifecycleService(repo, events.NoopPublisher(), time.Now, ids.Real).Get(ctx, userId, playlistId)
+			_, _, err := service.MustNewPlaylistLifecycleService(repo, events.NoopPublisher(), clock.Now, ids.Real).Get(ctx, userId, playlistId)
 			return err
 		}},
 		{"playlist rename write", func(e error) error {
 			repo := memory.NewPlaylistRepo()
 			p := librarytest.SeedPlaylist(t, repo, userId, "before")
 			repo.ErrOnUpdate = e
-			_, _, err := service.MustNewPlaylistLifecycleService(repo, events.NoopPublisher(), time.Now, ids.Real).Rename(ctx, userId, p.ID, "after")
+			_, _, err := service.MustNewPlaylistLifecycleService(repo, events.NoopPublisher(), clock.Now, ids.Real).Rename(ctx, userId, p.ID, "after")
 			return err
 		}},
 		{"membership add track", func(e error) error {
@@ -199,12 +198,12 @@ func TestPlaylistAndLibraryPaths_ClassifyTransientDBFailures(t *testing.T) {
 			trRepo := memory.NewTrackRepo()
 			track := librarytest.SeedTrack(t, trRepo, userId, "T", "A", "B")
 			plRepo.ErrOnAddTrack = e
-			return service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now).AddTrack(ctx, userId, p.ID, track.ID())
+			return service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now).AddTrack(ctx, userId, p.ID, track.ID())
 		}},
 		{"membership reorder", func(e error) error {
 			plRepo := memory.NewPlaylistRepo()
 			plRepo.ErrOnGetTrackOrder = e
-			return service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), events.NoopPublisher(), time.Now).Reorder(ctx, userId, playlistId, nil)
+			return service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), events.NoopPublisher(), clock.Now).Reorder(ctx, userId, playlistId, nil)
 		}},
 		{"library albums", func(e error) error {
 			_, err := service.NewLibraryLensService(lensErrRepo{err: e}).Albums(ctx, userId, domain.LibraryQuery{})

@@ -8,7 +8,6 @@ import (
 	"altune/go-api/internal/shared/requestuser"
 	"fmt"
 	"net/http"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -16,7 +15,7 @@ import (
 type PlaylistHandler struct {
 	lifecycle    *service.PlaylistLifecycleService
 	membership   *service.PlaylistMembershipService
-	now          func() time.Time
+	now          clock.Func
 	writeLimiter rateLimitMiddleware
 }
 

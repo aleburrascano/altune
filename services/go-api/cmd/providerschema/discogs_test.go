@@ -72,13 +72,13 @@ func TestDiscogsFailsOnAnErrorStatusWithoutTheToken(t *testing.T) {
 func TestDiscogsPacesItsRequests(t *testing.T) {
 	srv, got := discogsServer(t, http.StatusOK)
 	src := newDiscogsSource(srv.Client(), srv.URL, "tok", newIntervalGate(clock.Now, 50*time.Millisecond))
-	start := time.Now()
+	start := clock.Now()
 	for range 3 {
 		if _, err := src.Resource(context.Background(), "artist", "1"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if elapsed := time.Since(start); elapsed < 100*time.Millisecond || len(*got) != 3 {
+	if elapsed := clock.Now().Sub(start); elapsed < 100*time.Millisecond || len(*got) != 3 {
 		t.Fatalf("%d requests took %v", len(*got), elapsed)
 	}
 }

@@ -3,6 +3,7 @@ package contracttest
 import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"reflect"
@@ -17,7 +18,7 @@ type RejectionRepoUnderTest interface {
 func RejectionRepoContract(t *testing.T, newRepo func(t *testing.T) RejectionRepoUnderTest) {
 	t.Helper()
 	ctx := context.Background()
-	anHourAgo := func() time.Time { return time.Now().Add(-time.Hour) }
+	anHourAgo := func() time.Time { return clock.Now().Add(-time.Hour) }
 	basis := domain.RejectionBasis{ExpectedSeconds: 204, ReferenceMBID: "11111111-2222-3333-4444-555555555555"}
 	record := func(trackID ids.TrackId, key string, b domain.RejectionBasis) domain.CandidateRejectionRecord {
 		return domain.CandidateRejectionRecord{TrackID: domain.TrackID(trackID.String()), SourceKey: key, Reason: "duration", Detail: "off", Basis: b}
@@ -62,7 +63,7 @@ func RejectionRepoContract(t *testing.T, newRepo func(t *testing.T) RejectionRep
 			t.Fatalf("Record: %v", err)
 		}
 
-		if got := active(t, repo, trackID, time.Now().Add(time.Hour)); len(got) != 0 {
+		if got := active(t, repo, trackID, clock.Now().Add(time.Hour)); len(got) != 0 {
 			t.Errorf("Active since an hour from now = %+v, want none", got)
 		}
 	})

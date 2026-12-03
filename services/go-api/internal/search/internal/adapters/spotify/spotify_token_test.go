@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/platform/outbound"
 	"altune/go-api/internal/search/internal/adapters/spotify"
 	"altune/go-api/internal/search/internal/contracttest"
+	"altune/go-api/internal/shared/clock"
 	"errors"
 	"io"
 	"math"
@@ -40,7 +41,7 @@ func TestSpotifyAdapter_Search_transportErrorDoesNotLeakTOTP(t *testing.T) {
 		return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
 	})}
 
-	_, err := spotify.NewSpotifyAdapter(client, time.Now).Search(t.Context(), "x", contracttest.AllKinds())
+	_, err := spotify.NewSpotifyAdapter(client, clock.Now).Search(t.Context(), "x", contracttest.AllKinds())
 	if err == nil {
 		t.Fatal("Search() error = nil, want the transport failure")
 	}
@@ -108,7 +109,7 @@ func TestSpotifyAdapter_Search_rejectsAnOversizedClientTokenBody(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	_, err := newSpotifyAdapterWithTokens(tokens, srv, time.Now).Search(t.Context(), "x", contracttest.AllKinds())
+	_, err := newSpotifyAdapterWithTokens(tokens, srv, clock.Now).Search(t.Context(), "x", contracttest.AllKinds())
 	if err == nil {
 		t.Fatalf("Search took a client token off a %d-byte body; want the body capped at %d and the decode rejected",
 			len(oversized), outbound.BodyCap)
@@ -123,7 +124,7 @@ func TestSpotifyAdapter_Search_clientTokenStatusReachesBreaker(t *testing.T) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}})
 
-	_, err := newSpotifyAdapterWithTokens(tokens, servePathfinder(t, spotifyFixtureResponse), time.Now).
+	_, err := newSpotifyAdapterWithTokens(tokens, servePathfinder(t, spotifyFixtureResponse), clock.Now).
 		Search(t.Context(), "x", contracttest.AllKinds())
 	if err == nil {
 		t.Fatal("Search() error = nil, want the client-token 503")

@@ -22,7 +22,7 @@ type jobRunner struct {
 	finisher          *jobFinisher
 	upgrades          UpgradeLane
 	ticker            clock.TickerFunc
-	now               func() time.Time
+	now               clock.Func
 	heartbeatInterval time.Duration
 	leaseDuration     time.Duration
 	inflightCount     atomic.Int64

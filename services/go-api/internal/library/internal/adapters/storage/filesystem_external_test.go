@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/library/internal/adapters/storage"
 	"altune/go-api/internal/library/internal/ports"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/logging"
 	"context"
 	"errors"
@@ -263,7 +264,7 @@ func TestFilesystemAudioStore_ListWithAge(t *testing.T) {
 		if obj.LastModified.IsZero() {
 			t.Errorf("%q: LastModified is zero", obj.AudioRef)
 		}
-		if obj.LastModified.After(time.Now()) {
+		if obj.LastModified.After(clock.Now()) {
 			t.Errorf("%q: LastModified %s is in the future", obj.AudioRef, obj.LastModified)
 		}
 	}
@@ -351,12 +352,12 @@ func TestFilesystemAudioStore_Stream_StalledOpenHonoursCallerDeadline(t *testing
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
 
-	start := time.Now()
+	start := clock.Now()
 	err := streamWithHangGuard(t, ctx, store, "stalled.opus")
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("expected context.DeadlineExceeded, got %v", err)
 	}
-	if elapsed := time.Since(start); elapsed > 2*time.Second {
+	if elapsed := clock.Now().Sub(start); elapsed > 2*time.Second {
 		t.Errorf("Stream returned after %s, want roughly the 100ms caller deadline", elapsed)
 	}
 }

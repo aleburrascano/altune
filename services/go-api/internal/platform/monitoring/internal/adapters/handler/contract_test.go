@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -23,7 +22,7 @@ func everyDependencyDown(context.Context) handler.DependencyHealth {
 			DBError:    "db refused",
 			RedisError: "redis refused",
 			AuthError:  "jwks refused",
-			CheckedAt:  time.Now(),
+			CheckedAt:  clock.Now(),
 		},
 	}
 }

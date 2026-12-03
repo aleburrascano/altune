@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/download/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"context"
 	"errors"
 	"os"
@@ -30,9 +31,9 @@ func (r *recordingWorkspace) SweepAbandoned(_ context.Context, abandonedBefore t
 func TestSweepStaleTempDirsSweepsOnceWithLiveJobCutoff(t *testing.T) {
 	fake := &recordingWorkspace{}
 
-	before := time.Now()
-	service.SweepStaleTempDirs(context.Background(), fake, time.Now)
-	after := time.Now()
+	before := clock.Now()
+	service.SweepStaleTempDirs(context.Background(), fake, clock.Now)
+	after := clock.Now()
 
 	if len(fake.cutoffs) != 1 {
 		t.Fatalf("SweepAbandoned calls = %d, want 1", len(fake.cutoffs))
@@ -46,12 +47,12 @@ func TestSweepStaleTempDirsSweepsOnceWithLiveJobCutoff(t *testing.T) {
 func TestSweepStaleTempDirsCutoffSparesJobsStillInsideAcquireTimeout(t *testing.T) {
 	fake := &recordingWorkspace{}
 
-	service.SweepStaleTempDirs(context.Background(), fake, time.Now)
+	service.SweepStaleTempDirs(context.Background(), fake, clock.Now)
 
 	if len(fake.cutoffs) != 1 {
 		t.Fatalf("SweepAbandoned calls = %d, want 1", len(fake.cutoffs))
 	}
-	if age := time.Since(fake.cutoffs[0]); age < service.AcquireTimeout {
+	if age := clock.Now().Sub(fake.cutoffs[0]); age < service.AcquireTimeout {
 		t.Errorf("cutoff is %v in the past, want at least AcquireTimeout %v", age, service.AcquireTimeout)
 	}
 }
@@ -59,8 +60,8 @@ func TestSweepStaleTempDirsCutoffSparesJobsStillInsideAcquireTimeout(t *testing.
 func TestSweepStaleTempDirsRepeatedCallsNeverMoveCutoffBack(t *testing.T) {
 	fake := &recordingWorkspace{}
 
-	service.SweepStaleTempDirs(context.Background(), fake, time.Now)
-	service.SweepStaleTempDirs(context.Background(), fake, time.Now)
+	service.SweepStaleTempDirs(context.Background(), fake, clock.Now)
+	service.SweepStaleTempDirs(context.Background(), fake, clock.Now)
 
 	if len(fake.cutoffs) != 2 {
 		t.Fatalf("SweepAbandoned calls = %d, want 2", len(fake.cutoffs))

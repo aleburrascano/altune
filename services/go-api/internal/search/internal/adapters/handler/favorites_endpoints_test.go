@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
 	apierror "altune/go-api/internal/shared/apierror"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"errors"
@@ -35,7 +36,7 @@ func (r erroringFavoritesRepo) ListForUser(context.Context, ids.UserId) ([]domai
 
 func buildFavoritesRouter(t *testing.T, err error) chi.Router {
 	svc := memory.NewFavorites(t, erroringFavoritesRepo{err: err})
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Favorites: svc}), time.Now)
+	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Favorites: svc}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
 	r.Mount("/discovery", h.Routes())
@@ -134,7 +135,7 @@ func buildFavoritesLimitedRouter(t *testing.T, limits handler.DiscoveryRateLimit
 	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{
 		Favorites:  memory.NewFavorites(t, erroringFavoritesRepo{}),
 		RateLimits: limits,
-	}), time.Now)
+	}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
 	r.Mount("/discovery", h.Routes())

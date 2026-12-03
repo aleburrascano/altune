@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/download/internal/contracttest"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
 	"context"
@@ -41,7 +42,7 @@ type contractPgxUnqueued struct {
 	pool *pgxpool.Pool
 }
 
-func (u contractPgxUnqueued) Now() time.Time { return time.Now() }
+func (u contractPgxUnqueued) Now() time.Time { return clock.Now() }
 
 func (u contractPgxUnqueued) AddPendingWithoutJob(t *testing.T, userID ids.UserId, age time.Duration) ids.TrackId {
 	return insertTrackWithNoJobRow(t, u.pool, userID, "pending", age)
@@ -62,7 +63,7 @@ func TestRequeueUnqueuedTracks_ATrackWhoseAddWasKilledBeforeScheduleIsClaimableO
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	queue := persistence.MustNewPostgresJobQueue(pool, tracksRequeuer{pool: pool})
-	requeue := service.RequeueUnqueuedTracks(persistence.NewPostgresUnqueuedTracks(pool), enqueueingScheduler{queue: queue}, time.Now)
+	requeue := service.RequeueUnqueuedTracks(persistence.NewPostgresUnqueuedTracks(pool), enqueueingScheduler{queue: queue}, clock.Now)
 	ctx := context.Background()
 	userID := ids.NewUserId(uuid.New())
 	killed := insertTrackWithNoJobRow(t, pool, userID, "pending", time.Hour)

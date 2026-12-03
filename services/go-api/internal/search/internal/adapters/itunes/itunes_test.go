@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/search/internal/adapters/itunes"
 	"altune/go-api/internal/search/internal/contracttest"
 	"altune/go-api/internal/search/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/resilience"
 	"context"
 	"errors"
@@ -435,7 +436,7 @@ func TestITunesAdapter_PacesNothingItself(t *testing.T) {
 				Request:    r,
 			}, nil
 		}}})
-		start := time.Now()
+		start := clock.Now()
 
 		for i := range 10 {
 			if err := lookup(context.Background()); err != nil {
@@ -443,7 +444,7 @@ func TestITunesAdapter_PacesNothingItself(t *testing.T) {
 			}
 		}
 
-		if elapsed := time.Since(start); elapsed != 0 {
+		if elapsed := clock.Now().Sub(start); elapsed != 0 {
 			t.Fatalf("ten back-to-back lookups took %v, want no wait of the adapter's own because the transport paces the host", elapsed)
 		}
 	})

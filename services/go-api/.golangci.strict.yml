@@ -252,7 +252,7 @@ linters:
       - path: _test\.go
         linters:
           - forbidigo
-        text: 'use of `(http\.|os\.|exec\.|slog\.(Debug|Info|Warn|Error)|recover|sync\.WaitGroup|context\.|time\.)'
+        text: 'use of `(http\.|os\.|exec\.|slog\.(Debug|Info|Warn|Error)|recover|sync\.WaitGroup|context\.|time\.(After|AfterFunc|NewTimer|NewTicker|Tick))'
       - path: internal/shared/httpserver/
         linters:
           - forbidigo
@@ -269,10 +269,14 @@ linters:
         linters:
           - forbidigo
         text: 'use of `(recover|sync\.WaitGroup|context\.WithoutCancel)` forbidden'
-      - path: (^internal/shared/clock/|/[^/]*test/)
+      - path: ^internal/shared/clock/
         linters:
           - forbidigo
         text: 'use of `time\.'
+      - path: /[^/]*test/
+        linters:
+          - forbidigo
+        text: 'use of `time\.(After|AfterFunc|NewTimer|NewTicker|Tick)`'
       - path: (^internal/shared/ids/|/[^/]*test/|_test\.go$)
         linters:
           - forbidigo

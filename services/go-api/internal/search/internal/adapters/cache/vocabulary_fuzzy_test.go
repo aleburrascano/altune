@@ -3,6 +3,7 @@ package cache_test
 import (
 	"altune/go-api/internal/search/internal/adapters/cache"
 	"altune/go-api/internal/search/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	"context"
 	"fmt"
 	"slices"
@@ -314,9 +315,9 @@ func TestFindClosest_CommonTrigramLoadsBoundedCandidatesInThreeRoundTrips(t *tes
 	seedSharedTrigramVocabulary(t, store, target)
 	stub.reset()
 
-	start := time.Now()
+	start := clock.Now()
 	got, err := store.FindClosest(context.Background(), "themesonh", 5)
-	elapsed := time.Since(start)
+	elapsed := clock.Now().Sub(start)
 
 	if err != nil {
 		t.Fatalf("FindClosest: %v", err)

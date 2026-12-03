@@ -55,7 +55,7 @@ func (a goAPI) eventStream(ctx context.Context, bucket string) eventStream {
 	if a.base == "" {
 		return nil
 	}
-	c, err := goapi.NewConsumer(a.base, a.tokens, a.clk, goapi.DefaultBackoff())
+	c, err := goapi.NewConsumer(a.base, a.tokens, a.clk, goapi.DefaultBackoff(), goapi.StreamSettings{})
 	if err != nil {
 		slog.WarnContext(ctx, bucket+": invalid OVERSEER_GOAPI_URL, degrading to source-down", logging.KeyError, err)
 		return nil
@@ -76,7 +76,7 @@ func (a goAPI) logStream(ctx context.Context) logStream {
 	if a.base == "" {
 		return nil
 	}
-	c, err := goapi.NewLogsConsumer(a.base, a.tokens, a.clk, goapi.DefaultBackoff())
+	c, err := goapi.NewLogsConsumer(a.base, a.tokens, a.clk, goapi.DefaultBackoff(), goapi.StreamSettings{})
 	if err != nil {
 		slog.WarnContext(ctx, "logs: invalid OVERSEER_GOAPI_URL, degrading to source-down", logging.KeyError, err)
 		return nil
@@ -88,7 +88,7 @@ func (a goAPI) client(ctx context.Context, warning string) *goapi.Client {
 	if a.base == "" {
 		return nil
 	}
-	c, err := goapi.New(a.base, a.tokens)
+	c, err := goapi.New(a.base, a.tokens, goapi.ClientSettings{})
 	if err != nil {
 		slog.WarnContext(ctx, warning, logging.KeyError, err)
 		return nil

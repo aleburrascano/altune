@@ -11,6 +11,7 @@ import (
 	"altune/go-api/internal/platform/monitoring"
 	"altune/go-api/internal/platform/monitoring/monitoringtest"
 	"altune/go-api/internal/platform/outbound"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/config"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/events"
@@ -40,7 +41,7 @@ func fixtureTiers() downloadtest.SourceOrder {
 
 func acquisitionEventTap(t *testing.T) *monitoring.EventTap {
 	t.Helper()
-	return monitoringtest.MustNewEventTap(events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor")), time.Now)
+	return monitoringtest.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 }
 
 func newOutboundClient(timeout time.Duration, transport http.RoundTripper) *http.Client {
@@ -59,7 +60,7 @@ func downloadOnPostgres(t *testing.T, cfg *config.Config, pool *pgxpool.Pool, re
 		Database:          download.NewDatabase(pool),
 		Events:            acquisitionEventTap(t),
 		NewClient:         newOutboundClient,
-		Library:           downloadfromlibrary.NewLibraryTracks(repo, time.Now, ids.Real),
+		Library:           downloadfromlibrary.NewLibraryTracks(repo, clock.Now, ids.Real),
 		InPlaceVerdicts:   downloadfromlibrary.NewInPlaceVerdicts(repo),
 		AudioStore:        store,
 		StoredAudio:       downloadfromlibrary.NewStoredAudioReader(store),
@@ -81,7 +82,7 @@ func downloadOnPostgres(t *testing.T, cfg *config.Config, pool *pgxpool.Pool, re
 func insertPendingTrack(t *testing.T, pool *pgxpool.Pool, repo *library.PostgresTrackRepository, title string, duration float64) (ids.UserId, *library.Track) {
 	t.Helper()
 	userID := ids.NewUserId(uuid.New())
-	track, err := librarytest.NewTrack(librarytest.NewTrackInput{UserId: userID, Title: title, Artist: "Fixture Artist", Album: ""}, time.Now, ids.Real)
+	track, err := librarytest.NewTrack(librarytest.NewTrackInput{UserId: userID, Title: title, Artist: "Fixture Artist", Album: ""}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("new track: %v", err)
 	}
@@ -317,9 +318,9 @@ func TestCatalogAcquisition_ShutdownCancelsAJobThatOutlivesTheConfiguredDrainBud
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	start := time.Now()
+	start := clock.Now()
 	shutdown.Do(func() { scheduler.Shutdown(ctx) })
-	elapsed := time.Since(start)
+	elapsed := clock.Now().Sub(start)
 
 	if elapsed < time.Second {
 		t.Errorf("Shutdown returned after %s, want it to give the in-flight job its 1s drain budget first", elapsed)

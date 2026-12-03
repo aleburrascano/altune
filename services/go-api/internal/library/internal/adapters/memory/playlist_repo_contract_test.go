@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/library/internal/contracttest"
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"errors"
@@ -12,7 +13,6 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -24,7 +24,7 @@ type playlistRepoWithTracks struct {
 
 func (r *playlistRepoWithTracks) SeedTrack(t *testing.T, userId ids.UserId) domain.TrackId {
 	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title-" + uuid.NewString()[:8], Artist: "Artist-" + uuid.NewString()[:8], Album: "Album"}, time.Now, ids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title-" + uuid.NewString()[:8], Artist: "Artist-" + uuid.NewString()[:8], Album: "Album"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}
@@ -46,7 +46,7 @@ func TestPlaylistRepoFake_Contract(t *testing.T) {
 func fullPlaylistRepo(t *testing.T, userId ids.UserId, size int) (*memory.PlaylistRepo, *domain.Playlist) {
 	t.Helper()
 	repo := memory.NewPlaylistRepo()
-	pl, err := domain.NewPlaylist(userId, "Full", time.Now(), ids.Real)
+	pl, err := domain.NewPlaylist(userId, "Full", clock.Now(), ids.Real)
 	if err != nil {
 		t.Fatalf("NewPlaylist: %v", err)
 	}

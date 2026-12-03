@@ -240,8 +240,8 @@ func signedTokenWithKeyID(t *testing.T, key *rsa.PrivateKey, keyID string, userI
 	_ = tok.Set("sub", userID.String())
 	_ = tok.Set("iss", "https://p.supabase.co/auth/v1")
 	_ = tok.Set("aud", "authenticated")
-	_ = tok.Set("iat", time.Now().Add(-time.Minute))
-	_ = tok.Set("exp", time.Now().Add(30*time.Minute))
+	_ = tok.Set("iat", clock.Now().Add(-time.Minute))
+	_ = tok.Set("exp", clock.Now().Add(30*time.Minute))
 	priv, err := jwk.FromRaw(key)
 	if err != nil {
 		t.Fatalf("jwk from private key: %v", err)
@@ -687,15 +687,15 @@ func TestObserveLiveMetrics_CarriesTheLatencyTheAssembledRouterRecorded(t *testi
 
 func liveSources(t *testing.T) monitoring.LiveSources {
 	t.Helper()
-	bus := events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor"))
-	alertMonitor, err := monitoring.NewAlertMonitor(monitoringtest.SilentNotifier{}, time.Second, time.Now)
+	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	alertMonitor, err := monitoring.NewAlertMonitor(monitoringtest.SilentNotifier{}, time.Second, clock.Now)
 	if err != nil {
 		t.Fatalf("NewAlertMonitor: %v", err)
 	}
 	s := app.LiveSourcesOf(telemetry.NewRegistry(), requestmetrics.New())
 	s.PoolStats = func() database.PoolStats { return database.PoolStats{} }
 	s.EventBus = bus
-	s.EventTap = monitoringtest.MustNewEventTap(bus, time.Now)
+	s.EventTap = monitoringtest.MustNewEventTap(bus, clock.Now)
 	s.EventFeed = monitoring.NewEventFeed()
 	s.AlertMonitor = alertMonitor
 	s.Background = &background.Tracker{}

@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/download/internal/adapters/scratchfiles"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/music"
 	"context"
 	"errors"
@@ -16,7 +17,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 )
 
 type offeringSource struct {
@@ -231,7 +231,7 @@ func TestExecute_AnUnmeasuredLengthSkipCountsInTheSummaryButOnlyTheProbedRejecti
 	offered[0].Duration = music.KnownTrackLength(30)
 	short, probed := offered[0].URL, offered[1].URL
 	source := &offeringSource{found: offered}
-	remembered := memory.NewRejectionRepo(time.Now)
+	remembered := memory.NewRejectionRepo(clock.Now)
 	svc := mustAcquisitionServices(ledger, service.NewSourceRegistry(source), &objectStore{objects: map[string]string{}},
 		scratchfiles.New(), resolving(resolvedTo(mbid), noVerification()), noStages(rejectingInto(remembered), probedBy(lengthProber(30))))
 

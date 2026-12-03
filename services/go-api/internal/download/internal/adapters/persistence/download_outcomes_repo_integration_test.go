@@ -3,6 +3,7 @@ package persistence_test
 import (
 	"altune/go-api/internal/download/internal/adapters/persistence"
 	"altune/go-api/internal/download/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"context"
 	"errors"
@@ -59,13 +60,13 @@ func TestPostgresOutcomeStore_RecordsFieldsAndServerTimestamp(t *testing.T) {
 		{TrackID: domain.TrackID(uuid.NewString()), Outcome: "cancelled", Reason: "user-cancelled", ElapsedMs: 15},
 	}
 
-	before := time.Now().Add(-time.Second)
+	before := clock.Now().Add(-time.Second)
 	for _, c := range cases {
 		if err := store.Record(ctx, c); err != nil {
 			t.Fatalf("Record(%+v) = %v, want nil", c, err)
 		}
 	}
-	after := time.Now().Add(time.Second)
+	after := clock.Now().Add(time.Second)
 
 	for _, c := range cases {
 		rows := queryOutcomeRows(t, pool, string(c.TrackID))
@@ -299,7 +300,7 @@ func TestPostgresOutcomeStore_PruneDeletesOutcomesOlderThanRetentionAndKeepsNewe
 		}
 	}
 
-	if _, err := store.Prune(ctx, time.Now()); err != nil {
+	if _, err := store.Prune(ctx, clock.Now()); err != nil {
 		t.Fatalf("Prune(...) = %v, want nil", err)
 	}
 
@@ -410,7 +411,7 @@ func TestPostgresOutcomeStore_PruneRemovesRowsOfADeletedTrack(t *testing.T) {
 		t.Fatalf("delete track: %v", err)
 	}
 
-	pruned, err := store.Prune(ctx, time.Now())
+	pruned, err := store.Prune(ctx, clock.Now())
 	if err != nil {
 		t.Fatalf("Prune(...) = %v, want nil", err)
 	}
@@ -440,7 +441,7 @@ func TestPostgresOutcomeStore_PruneKeepsAnOutcomeStoredUnderTheUppercaseIDOfALiv
 		t.Fatalf("seed outcome: %v", err)
 	}
 
-	if _, err := store.Prune(ctx, time.Now()); err != nil {
+	if _, err := store.Prune(ctx, clock.Now()); err != nil {
 		t.Fatalf("Prune(...) = %v, want nil", err)
 	}
 
@@ -462,7 +463,7 @@ func TestPostgresOutcomeStore_PruneSucceedsWhenATrackIDIsNotAUUID(t *testing.T) 
 		}
 	}
 
-	if _, err := store.Prune(ctx, time.Now()); err != nil {
+	if _, err := store.Prune(ctx, clock.Now()); err != nil {
 		t.Fatalf("Prune(...) with a non-uuid track id stored = %v, want nil", err)
 	}
 
@@ -491,7 +492,7 @@ func TestPostgresOutcomeStore_PruneKeepsRowsOfATrackDeletedAndRecreatedWithTheSa
 		t.Fatalf("re-create track: %v", err)
 	}
 
-	if _, err := store.Prune(ctx, time.Now()); err != nil {
+	if _, err := store.Prune(ctx, clock.Now()); err != nil {
 		t.Fatalf("Prune(...) = %v, want nil", err)
 	}
 
@@ -521,7 +522,7 @@ func TestPostgresOutcomeStore_PruneRemovesOrphansFillingExactlyTwoBatchesAndKeep
 		t.Fatalf("delete track: %v", err)
 	}
 
-	if _, err := store.Prune(ctx, time.Now()); err != nil {
+	if _, err := store.Prune(ctx, clock.Now()); err != nil {
 		t.Fatalf("Prune(...) = %v, want nil", err)
 	}
 
@@ -539,7 +540,7 @@ func TestPostgresOutcomeStore_PruneCountsAnOrphanOlderThanRetentionOnce(t *testi
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresOutcomeStore(pool)
 	ctx := context.Background()
-	if _, err := store.Prune(ctx, time.Now()); err != nil {
+	if _, err := store.Prune(ctx, clock.Now()); err != nil {
 		t.Fatalf("draining Prune(...) = %v, want nil", err)
 	}
 	live := insertFailedTrack(t, pool).ID.UUID().String()
@@ -562,7 +563,7 @@ func TestPostgresOutcomeStore_PruneCountsAnOrphanOlderThanRetentionOnce(t *testi
 		}
 	}
 
-	pruned, err := store.Prune(ctx, time.Now())
+	pruned, err := store.Prune(ctx, clock.Now())
 	if err != nil {
 		t.Fatalf("Prune(...) = %v, want nil", err)
 	}

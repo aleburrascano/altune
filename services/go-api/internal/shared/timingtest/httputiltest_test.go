@@ -1,6 +1,7 @@
 package timingtest_test
 
 import (
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/timingtest"
 	"io"
 	"net/http"
@@ -39,7 +40,7 @@ func TestGet_SendsPathAndHeadersAndReadResponseReadsTheReply(t *testing.T) {
 func TestNewServer_WriteDeadlineFiresWhenTheClientStopsReading(t *testing.T) {
 	writeErr := make(chan error, 1)
 	srv := timingtest.NewSmallBufferServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(200 * time.Millisecond))
+		_ = http.NewResponseController(w).SetWriteDeadline(clock.Now().Add(200 * time.Millisecond))
 		chunk := make([]byte, 32<<10)
 		var err error
 		for written := 0; written < 1<<20 && err == nil; written += len(chunk) {

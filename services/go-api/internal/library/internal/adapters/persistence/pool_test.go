@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/internal/ports"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	sharedids "altune/go-api/internal/shared/ids"
 	"context"
@@ -157,7 +158,7 @@ type repoCall struct {
 func unansweredCalls(t *testing.T, metrics ports.DBCallMetrics) []repoCall {
 	userId := sharedids.NewUserId(uuid.New())
 	track := newTestTrackForDB(t, userId)
-	playlist, err := domain.NewPlaylist(userId, "stuck", time.Now(), sharedids.Real)
+	playlist, err := domain.NewPlaylist(userId, "stuck", clock.Now(), sharedids.Real)
 	if err != nil {
 		t.Fatalf("NewPlaylist: %v", err)
 	}
@@ -205,9 +206,9 @@ func runConcurrently(t *testing.T, calls []repoCall) []callResult {
 	for i, tc := range calls {
 		pool := poolAt(t, hungAddr(t))
 		wg.Go(func() {
-			start := time.Now()
+			start := clock.Now()
 			err := tc.call(context.Background(), pool)
-			results[i] = callResult{err: err, elapsed: time.Since(start)}
+			results[i] = callResult{err: err, elapsed: clock.Now().Sub(start)}
 		})
 	}
 	done := make(chan struct{})
@@ -509,7 +510,7 @@ type repoFixture struct {
 func everyRepoMethod(t *testing.T) []repoCall {
 	t.Helper()
 	userId := sharedids.NewUserId(uuid.New())
-	playlist, err := domain.NewPlaylist(userId, "refused", time.Now(), sharedids.Real)
+	playlist, err := domain.NewPlaylist(userId, "refused", clock.Now(), sharedids.Real)
 	if err != nil {
 		t.Fatalf("NewPlaylist: %v", err)
 	}

@@ -33,14 +33,19 @@ func rawConn(t testing.TB, path string) *sql.DB {
 	return raw
 }
 
-func openStore(t testing.TB, path string, opts ...history.Option) *store {
+func openStore(t testing.TB, path string) *store {
 	t.Helper()
-	return openStoreAt(t, path, clock.Now, opts...)
+	return openStoreAt(t, path, clock.Now)
 }
 
-func openStoreAt(t testing.TB, path string, now clock.Func, opts ...history.Option) *store {
+func openStoreAt(t testing.TB, path string, now clock.Func) *store {
 	t.Helper()
-	d, err := history.OpenStore(context.Background(), path, now, clock.NewTicker, opts...)
+	return openStoreAtWith(t, path, now, history.Settings{})
+}
+
+func openStoreAtWith(t testing.TB, path string, now clock.Func, settings history.Settings) *store {
+	t.Helper()
+	d, err := history.OpenStore(context.Background(), path, now, clock.NewTicker, settings)
 	if err != nil {
 		t.Fatalf("sqlite.Open: %v", err)
 	}
@@ -48,22 +53,32 @@ func openStoreAt(t testing.TB, path string, now clock.Func, opts ...history.Opti
 	return &store{Disk: d, raw: rawConn(t, path)}
 }
 
-func openTemp(t *testing.T, opts ...history.Option) (*store, string) {
+func openTemp(t *testing.T) (*store, string) {
 	t.Helper()
-	return openTempAt(t, clock.Now, opts...)
+	return openTempAt(t, clock.Now)
 }
 
-func openTempAt(t *testing.T, now clock.Func, opts ...history.Option) (*store, string) {
+func openTempWith(t *testing.T, settings history.Settings) (*store, string) {
+	t.Helper()
+	return openTempAtWith(t, clock.Now, settings)
+}
+
+func openTempAt(t *testing.T, now clock.Func) (*store, string) {
+	t.Helper()
+	return openTempAtWith(t, now, history.Settings{})
+}
+
+func openTempAtWith(t *testing.T, now clock.Func, settings history.Settings) (*store, string) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "history.db")
-	deadline := time.Now().Add(2 * time.Minute)
+	deadline := clock.Now().Add(2 * time.Minute)
 	for {
-		d, err := history.OpenStore(context.Background(), path, now, clock.NewTicker, opts...)
+		d, err := history.OpenStore(context.Background(), path, now, clock.NewTicker, settings)
 		if err == nil {
 			t.Cleanup(func() { _ = d.Close() })
 			return &store{Disk: d, raw: rawConn(t, path)}, path
 		}
-		if time.Now().After(deadline) {
+		if clock.Now().After(deadline) {
 			t.Fatalf("sqlite.Open: %v", err)
 		}
 	}
@@ -87,7 +102,7 @@ func sQLiteCaptureLog(t *testing.T) *bytes.Buffer {
 
 func TestWritingPastTheCapLeavesExactlyTheCapNewestPoints(t *testing.T) {
 	const rowCap, extra = 50, 17
-	d, _ := openTemp(t, history.WithCap(rowCap))
+	d, _ := openTempWith(t, history.Settings{Cap: rowCap})
 
 	for i := range rowCap + extra {
 		d.Record(context.Background(), "reliability", "up", domain.Point{At: sQLiteBase.Add(time.Duration(i) * time.Second), Value: float64(i)})
@@ -109,7 +124,7 @@ func TestWritingPastTheCapLeavesExactlyTheCapNewestPoints(t *testing.T) {
 }
 
 func TestCapIsPerSeries(t *testing.T) {
-	d, _ := openTemp(t, history.WithCap(5))
+	d, _ := openTempWith(t, history.Settings{Cap: 5})
 	for i := range 8 {
 		d.Record(context.Background(), "reliability", "up", domain.Point{At: sQLiteBase.Add(time.Duration(i) * time.Second), Value: 1})
 	}
@@ -141,7 +156,7 @@ func TestPruneDropsPointsOlderThanRetention(t *testing.T) {
 
 func TestPruneTrimsASeriesLeftOverALoweredCap(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "history.db")
-	wide, err := history.OpenStore(context.Background(), path, clock.Now, clock.NewTicker, history.WithCap(20))
+	wide, err := history.OpenStore(context.Background(), path, clock.Now, clock.NewTicker, history.Settings{Cap: 20})
 	if err != nil {
 		t.Fatalf("sqlite.Open: %v", err)
 	}
@@ -152,7 +167,7 @@ func TestPruneTrimsASeriesLeftOverALoweredCap(t *testing.T) {
 		t.Fatalf("Close: %v", err)
 	}
 
-	narrow := openStoreAt(t, path, func() time.Time { return sQLiteBase }, history.WithCap(5))
+	narrow := openStoreAtWith(t, path, func() time.Time { return sQLiteBase }, history.Settings{Cap: 5})
 	if err := narrow.Prune(context.Background()); err != nil {
 		t.Fatalf("prune: %v", err)
 	}

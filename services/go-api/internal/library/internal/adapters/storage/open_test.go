@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/internal/ports"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/clock"
 	"context"
 	"errors"
 	"log/slog"
@@ -88,13 +89,13 @@ func TestNewAudioStore_MusicDirTimeoutCapsAStalledOpenWithoutACallerDeadline(t *
 	}
 	makeStalledAudio(t, dir, "stalled.opus")
 
-	start := time.Now()
+	start := clock.Now()
 	err = streamWithHangGuard(t, context.Background(), store, "stalled.opus")
 
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("expected MUSIC_DIR_TIMEOUT to cap the open with context.DeadlineExceeded, got %v", err)
 	}
-	if elapsed := time.Since(start); elapsed > 2*time.Second {
+	if elapsed := clock.Now().Sub(start); elapsed > 2*time.Second {
 		t.Errorf("Stream returned after %s, want roughly the 100ms MUSIC_DIR_TIMEOUT", elapsed)
 	}
 }

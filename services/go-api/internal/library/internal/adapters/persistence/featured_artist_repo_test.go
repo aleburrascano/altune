@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/library/internal/adapters/persistence"
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	sharedids "altune/go-api/internal/shared/ids"
 	"bytes"
@@ -270,7 +271,7 @@ func TestPostgresFeaturedArtistRepo_ListTracksFeaturing_LeavesOutAnotherUsersTra
 	cleanupFeaturedArtists(t, pool, other)
 	fa := domain.FeaturedArtist{Name: "Shared Guest", MBID: domain.MBID("mb-shared-guest-" + uuid.NewString()), Role: domain.RoleFeatured}
 	ids := ascendingTrackIds(2)
-	addedAt := time.Now().UTC().Truncate(time.Second)
+	addedAt := clock.Now().UTC().Truncate(time.Second)
 	addFeaturedTrackAt(ctx, t, pool, owner, ids[0], addedAt, fa)
 	addFeaturedTrackAt(ctx, t, pool, other, ids[1], addedAt, fa)
 
@@ -288,7 +289,7 @@ func TestPostgresFeaturedArtistRepo_ListTracksFeaturing_NewestAddedComesFirst(t 
 	cleanupFeaturedArtists(t, pool, userId)
 	fa := domain.FeaturedArtist{Name: "Ordered Guest", MBID: domain.MBID("mb-ordered-guest-" + uuid.NewString()), Role: domain.RoleFeatured}
 	ids := ascendingTrackIds(2)
-	addedAt := time.Now().UTC().Truncate(time.Second)
+	addedAt := clock.Now().UTC().Truncate(time.Second)
 	addFeaturedTrackAt(ctx, t, pool, userId, ids[0], addedAt, fa)
 	addFeaturedTrackAt(ctx, t, pool, userId, ids[1], addedAt.Add(-time.Hour), fa)
 

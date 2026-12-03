@@ -1,6 +1,7 @@
 package dbtest_test
 
 import (
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"context"
 	"fmt"
@@ -136,8 +137,8 @@ func TestPool_ANewPackageDropsTestSchemasOlderThanSixHoursAndKeepsRecentOnes(t *
 	}
 	t.Cleanup(func() { _ = shared.Close(context.Background()) })
 
-	stale := fmt.Sprintf("testdb_%d_1", time.Now().Add(-7*time.Hour).Unix())
-	recent := fmt.Sprintf("testdb_%d_2", time.Now().Add(-time.Hour).Unix())
+	stale := fmt.Sprintf("testdb_%d_1", clock.Now().Add(-7*time.Hour).Unix())
+	recent := fmt.Sprintf("testdb_%d_2", clock.Now().Add(-time.Hour).Unix())
 	for _, name := range []string{stale, recent} {
 		if _, err := shared.Exec(ctx, "CREATE SCHEMA "+pgx.Identifier{name}.Sanitize()); err != nil {
 			t.Fatalf("create schema %s: %v", name, err)

@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/contracttest"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"context"
 	"testing"
@@ -64,7 +65,7 @@ func TestUnreleasedStoreWrite(t *testing.T) {
 		t.Fatalf("Read before any write: built=%v err=%v", built, err)
 	}
 
-	t0 := time.Now().Add(-time.Hour).UTC().Truncate(time.Microsecond)
+	t0 := clock.Now().Add(-time.Hour).UTC().Truncate(time.Microsecond)
 	first := []domain.UnreleasedSong{{Title: "A"}, {Title: "B"}, {Title: "C"}}
 	if err := store.Write(ctx, key, first, true, t0, 1); err != nil {
 		t.Fatalf("Write: %v", err)
@@ -95,7 +96,7 @@ func TestUnreleasedStoreDue(t *testing.T) {
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresUnreleasedStore(pool)
 	ctx := context.Background()
-	now := time.Now().UTC()
+	now := clock.Now().UTC()
 
 	if _, err := pool.Exec(ctx, `UPDATE unreleased_artists SET last_requested_at = now() - interval '60 days'`); err != nil {
 		t.Fatalf("park existing artists: %v", err)
@@ -147,7 +148,7 @@ func TestUnreleasedStoreBuildVersion(t *testing.T) {
 	ctx := context.Background()
 	key := newUnreleasedArtist(t.Context(), t, pool, store)
 
-	t0 := time.Now().Add(-time.Hour).UTC().Truncate(time.Microsecond)
+	t0 := clock.Now().Add(-time.Hour).UTC().Truncate(time.Microsecond)
 	if err := store.Write(ctx, key, []domain.UnreleasedSong{{Title: "A"}}, true, t0, 3); err != nil {
 		t.Fatalf("Write: %v", err)
 	}
@@ -188,7 +189,7 @@ func TestUnreleasedSearch_RanksBySimilarityAndMatchesTyposAndAccents(t *testing.
 		{Title: "Magnólia"},
 		{Title: "Unrelated Title"},
 	}
-	if err := store.Write(ctx, key, songs, true, time.Now().UTC(), 1); err != nil {
+	if err := store.Write(ctx, key, songs, true, clock.Now().UTC(), 1); err != nil {
 		t.Fatalf("Write: %v", err)
 	}
 

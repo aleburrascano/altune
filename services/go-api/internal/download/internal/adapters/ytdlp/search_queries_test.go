@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 var searchSpec = regexp.MustCompile(`^\w+search\d*:(.+)$`)
@@ -31,7 +30,7 @@ func fakeYtDlpLoggingArgs(t *testing.T) string {
 func searchedQueries(t *testing.T, req domain.FindRequest) []string {
 	t.Helper()
 	log := fakeYtDlpLoggingArgs(t)
-	source := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", time.Now, clock.Sleep))
+	source := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep))
 	if _, err := source.Find(context.Background(), req); err != nil {
 		t.Fatalf("Find: %v", err)
 	}

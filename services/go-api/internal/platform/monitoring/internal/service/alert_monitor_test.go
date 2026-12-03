@@ -74,7 +74,7 @@ func newMonitor(t *testing.T, n ports.AlertNotifier, interval time.Duration, now
 
 func steppedMonitor(t *testing.T, n ports.AlertNotifier, conds ...domain.Condition) (*service.AlertMonitor, passes) {
 	t.Helper()
-	m := newMonitor(t, n, testInterval, time.Now, conds...)
+	m := newMonitor(t, n, testInterval, clock.Now, conds...)
 	return m, passes{m: m}
 }
 
@@ -184,9 +184,9 @@ func (d *deadlineProbe) condition(key string) domain.Condition {
 	return domain.Condition{
 		Key: key,
 		Eval: func(ctx context.Context) *domain.Alert {
-			d.start = time.Now()
+			d.start = clock.Now()
 			d.deadline, d.hasDeadline = ctx.Deadline()
-			for !time.Now().After(d.start) {
+			for !clock.Now().After(d.start) {
 				runtime.Gosched()
 			}
 			return nil
@@ -355,7 +355,7 @@ func TestMonitorStatus_SilentNotifierIsReported(t *testing.T) {
 
 func TestNewAlertMonitor_RefusesAnIntervalThatIsNotPositive(t *testing.T) {
 	for _, interval := range []time.Duration{0, -time.Second} {
-		m, err := service.NewAlertMonitor(notifier.SilentNotifier{}, interval, time.Now)
+		m, err := service.NewAlertMonitor(notifier.SilentNotifier{}, interval, clock.Now)
 		if !errors.Is(err, service.ErrInvalidInterval) {
 			t.Errorf("NewAlertMonitor(interval %v) error = %v, want ErrInvalidInterval", interval, err)
 		}
@@ -456,9 +456,9 @@ func TestMonitor_RetriesOfOneFiringResendTheFirstPageWithItsKeyAndFiringTime(t *
 	n := &pageLog{failures: 1}
 	_, p := steppedMonitor(t, n, countingCond("dep", &firing))
 
-	before := time.Now()
+	before := clock.Now()
 	p.step(t)
-	after := time.Now()
+	after := clock.Now()
 	p.step(t)
 
 	if len(n.pages) != 2 {

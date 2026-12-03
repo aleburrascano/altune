@@ -16,7 +16,6 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -68,7 +67,7 @@ func errorContractRouter(t *testing.T) chi.Router {
 		Related: memory.NewRelatedTracksWithBreaker(t, map[string]ports.RelatedTracksProvider{
 			domain.ProviderITunes.String(): timingOut, domain.ProviderSoundCloud.String(): healthy,
 		}, breaker),
-	}), time.Now)
+	}), clock.Now)
 	router := chi.NewRouter()
 	router.Use(discAsTestUser)
 	router.Mount("/discovery", h.Routes())
@@ -196,7 +195,7 @@ func TestArtistContent_OutcomeFollowsBothHalves(t *testing.T) {
 				Artist: memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{
 					domain.ProviderDeezer: scriptedArtistProvider{tracksErr: tc.tracksErr, albumsErr: tc.albumsErr},
 				}),
-			}), time.Now)
+			}), clock.Now)
 			router := chi.NewRouter()
 			router.Use(discAsTestUser)
 			router.Mount("/discovery", h.Routes())

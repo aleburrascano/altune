@@ -11,7 +11,6 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -103,7 +102,7 @@ func seedEveryDiscoveryTableFor(t *testing.T, pool *pgxpool.Pool, owner ids.User
 		UserId:     owner,
 		Query:      "Mac DeMarco",
 		QueryNorm:  seededQuery,
-		ExecutedAt: time.Now().UTC(),
+		ExecutedAt: clock.Now().UTC(),
 	}); err != nil {
 		t.Fatalf("seed search history: %v", err)
 	}
@@ -119,7 +118,7 @@ func seedEveryDiscoveryTableFor(t *testing.T, pool *pgxpool.Pool, owner ids.User
 
 	events := persistence.NewPostgresEventStore(pool, clock.Now)
 	if err := events.Append(ctx, domain.InteractionEvent{
-		OccurredAt: time.Now().UTC(),
+		OccurredAt: clock.Now().UTC(),
 		UserId:     owner,
 		Type:       domain.InteractionTypeSearchPerformed,
 		QueryNorm:  seededQuery,

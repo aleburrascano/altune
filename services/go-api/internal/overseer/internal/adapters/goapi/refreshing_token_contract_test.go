@@ -3,6 +3,7 @@ package goapi_test
 import (
 	"altune/go-api/internal/overseer/internal/adapters/goapi"
 	"altune/go-api/internal/overseer/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/timingtest"
 	"bytes"
@@ -54,12 +55,12 @@ func rtsHTTPClient(srv *httptest.Server) *http.Client {
 	return client
 }
 
-func rtsSource(t testing.TB, base, anon, seed string, now func() time.Time, store goapi.RefreshTokenStore, opts ...goapi.RefreshingOption) (*goapi.RefreshingTokenSource, error) {
+func rtsSource(t testing.TB, base, anon, seed string, now func() time.Time, store goapi.RefreshTokenStore, settings goapi.RefreshSettings) (*goapi.RefreshingTokenSource, error) {
 	t.Helper()
 	if store == nil {
 		store = goapi.FileRefreshTokenStore{Path: filepath.Join(t.TempDir(), "refresh-token")}
 	}
-	return goapi.NewRefreshingTokenSource(context.Background(), base, anon, seed, now, store, opts...)
+	return goapi.NewRefreshingTokenSource(context.Background(), base, anon, seed, now, store, settings)
 }
 
 type rtsFakeClock struct {
@@ -149,7 +150,7 @@ func rtsNewSource(t *testing.T, stub *rtsStub) (*goapi.RefreshingTokenSource, *h
 	t.Helper()
 	srv := httptest.NewServer(stub)
 	t.Cleanup(srv.Close)
-	src, err := rtsSource(t, srv.URL, "anon-key-SECRET", rtsSeedRefresh, stub.clock.now, nil, goapi.WithRefreshHTTPClient(rtsHTTPClient(srv)))
+	src, err := rtsSource(t, srv.URL, "anon-key-SECRET", rtsSeedRefresh, stub.clock.now, nil, goapi.RefreshSettings{HTTPClient: rtsHTTPClient(srv)})
 	if err != nil {
 		t.Fatalf("NewRefreshingTokenSource: %v", err)
 	}
@@ -280,7 +281,7 @@ func rejectToken(t *testing.T, src domain.TokenSource, rejected string) {
 		_, _ = io.WriteString(w, `{"db":"ok","redis":"ok","auth":"ok"}`)
 	}))
 	defer api.Close()
-	client, err := goapi.New(api.URL, src)
+	client, err := goapi.New(api.URL, src, goapi.ClientSettings{})
 	if err != nil {
 		t.Fatalf("New client: %v", err)
 	}
@@ -328,7 +329,7 @@ func TestRefreshingRefreshOn401ViaClient(t *testing.T) {
 	t.Cleanup(api.Close)
 	_ = tokenSrv
 
-	client, err := goapi.New(api.URL, src)
+	client, err := goapi.New(api.URL, src, goapi.ClientSettings{})
 	if err != nil {
 		t.Fatalf("New client: %v", err)
 	}
@@ -538,7 +539,7 @@ func TestRefreshingDoesNotFollowRedirectLeakingSecrets(t *testing.T) {
 	}))
 	t.Cleanup(token.Close)
 
-	src, err := rtsSource(t, token.URL, "anon-key-SECRET", rtsSeedRefresh, rtsClock().now, nil)
+	src, err := rtsSource(t, token.URL, "anon-key-SECRET", rtsSeedRefresh, rtsClock().now, nil, goapi.RefreshSettings{})
 	if err != nil {
 		t.Fatalf("NewRefreshingTokenSource: %v", err)
 	}
@@ -586,11 +587,17 @@ func (s *rtsSwitchStub) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 	})
 }
 
-func rtsNewSwitchSource(t *testing.T, stub *rtsSwitchStub, opts ...goapi.RefreshingOption) *goapi.RefreshingTokenSource {
+func rtsNewSwitchSource(t *testing.T, stub *rtsSwitchStub) *goapi.RefreshingTokenSource {
+	t.Helper()
+	return rtsNewSwitchSourceWith(t, stub, goapi.RefreshSettings{})
+}
+
+func rtsNewSwitchSourceWith(t *testing.T, stub *rtsSwitchStub, settings goapi.RefreshSettings) *goapi.RefreshingTokenSource {
 	t.Helper()
 	srv := httptest.NewServer(stub)
 	t.Cleanup(srv.Close)
-	src, err := rtsSource(t, srv.URL, "anon-key-SECRET", rtsSeedRefresh, stub.clock.now, nil, append([]goapi.RefreshingOption{goapi.WithRefreshHTTPClient(rtsHTTPClient(srv))}, opts...)...)
+	settings.HTTPClient = rtsHTTPClient(srv)
+	src, err := rtsSource(t, srv.URL, "anon-key-SECRET", rtsSeedRefresh, stub.clock.now, nil, settings)
 	if err != nil {
 		t.Fatalf("NewRefreshingTokenSource: %v", err)
 	}
@@ -707,7 +714,7 @@ func rtsSourceWithStore(t *testing.T, store goapi.RefreshTokenStore) (*goapi.Ref
 	stub := &rtsStub{clock: clock, lifetime: time.Hour, rotate: true}
 	srv := httptest.NewServer(stub)
 	t.Cleanup(srv.Close)
-	src, err := rtsSource(t, srv.URL, "anon-key-SECRET", rtsSeedRefresh, clock.now, store, goapi.WithRefreshHTTPClient(rtsHTTPClient(srv)))
+	src, err := rtsSource(t, srv.URL, "anon-key-SECRET", rtsSeedRefresh, clock.now, store, goapi.RefreshSettings{HTTPClient: rtsHTTPClient(srv)})
 	if err != nil {
 		t.Fatalf("NewRefreshingTokenSource: %v", err)
 	}
@@ -760,7 +767,7 @@ func TestRefreshTokenFirstBootSeedsFromEnv(t *testing.T) {
 	stub := &rtsStub{clock: clock, lifetime: time.Hour}
 	srv := httptest.NewServer(stub)
 	t.Cleanup(srv.Close)
-	src, err := rtsSource(t, srv.URL, "anon-key-SECRET", rtsSeedRefresh, clock.now, store, goapi.WithRefreshHTTPClient(srv.Client()))
+	src, err := rtsSource(t, srv.URL, "anon-key-SECRET", rtsSeedRefresh, clock.now, store, goapi.RefreshSettings{HTTPClient: srv.Client()})
 	if err != nil {
 		t.Fatalf("NewRefreshingTokenSource: %v", err)
 	}
@@ -781,7 +788,7 @@ func TestFileRefreshTokenStoreLoadErrorContinuesFromSeed(t *testing.T) {
 	srv := httptest.NewServer(stub)
 	t.Cleanup(srv.Close)
 	store := goapi.FileRefreshTokenStore{Path: t.TempDir()}
-	src, err := rtsSource(t, srv.URL, "anon", rtsSeedRefresh, clock.now, store, goapi.WithRefreshHTTPClient(rtsHTTPClient(srv)))
+	src, err := rtsSource(t, srv.URL, "anon", rtsSeedRefresh, clock.now, store, goapi.RefreshSettings{HTTPClient: rtsHTTPClient(srv)})
 	if err != nil {
 		t.Fatalf("an unreadable persistence path must not fail construction, got %v", err)
 	}
@@ -881,7 +888,7 @@ func TestConcurrent401sOnOneTokenShareOneRefreshExchange(t *testing.T) {
 	api := newStaleTokenBurstAPI(stale, burst)
 	apiSrv := httptest.NewServer(api)
 	t.Cleanup(apiSrv.Close)
-	client, err := goapi.New(apiSrv.URL, src)
+	client, err := goapi.New(apiSrv.URL, src, goapi.ClientSettings{})
 	if err != nil {
 		t.Fatalf("New client: %v", err)
 	}
@@ -917,7 +924,7 @@ func TestThrottled429TakesNoRetryAndClassifiesThrottled(t *testing.T) {
 		w.WriteHeader(http.StatusTooManyRequests)
 	}))
 	t.Cleanup(apiSrv.Close)
-	client, err := goapi.New(apiSrv.URL, src)
+	client, err := goapi.New(apiSrv.URL, src, goapi.ClientSettings{})
 	if err != nil {
 		t.Fatalf("New client: %v", err)
 	}
@@ -958,7 +965,7 @@ func TestLate401OnSupersededTokenKeepsTheFreshToken(t *testing.T) {
 		w.WriteHeader(http.StatusUnauthorized)
 	}))
 	t.Cleanup(api.Close)
-	client, err := goapi.New(api.URL, src)
+	client, err := goapi.New(api.URL, src, goapi.ClientSettings{})
 	if err != nil {
 		t.Fatalf("New client: %v", err)
 	}
@@ -1000,10 +1007,10 @@ func TestStreamConnect401DiscardsThePresentedToken(t *testing.T) {
 	})
 	consumers := map[string]func(base string, tokens domain.TokenSource) (streamConsumer, error){
 		"events": func(base string, tokens domain.TokenSource) (streamConsumer, error) {
-			return goapi.NewConsumer(base, tokens, testClock(), fixedBackoff(time.Hour))
+			return goapi.NewConsumer(base, tokens, testClock(), fixedBackoff(time.Hour), goapi.StreamSettings{})
 		},
 		"logs": func(base string, tokens domain.TokenSource) (streamConsumer, error) {
-			return goapi.NewLogsConsumer(base, tokens, testClock(), fixedBackoff(time.Hour))
+			return goapi.NewLogsConsumer(base, tokens, testClock(), fixedBackoff(time.Hour), goapi.StreamSettings{})
 		},
 	}
 	for name, build := range consumers {
@@ -1096,7 +1103,7 @@ func (s *rtsRotatingStub) presentedTokens() []string {
 
 func rtsSourceOnFile(t *testing.T, srv *httptest.Server, clock *rtsFakeClock, store goapi.RefreshTokenStore) *goapi.RefreshingTokenSource {
 	t.Helper()
-	src, err := rtsSource(t, srv.URL, "anon-key-SECRET", rtsSeedRefresh, clock.now, store, goapi.WithRefreshHTTPClient(rtsHTTPClient(srv)))
+	src, err := rtsSource(t, srv.URL, "anon-key-SECRET", rtsSeedRefresh, clock.now, store, goapi.RefreshSettings{HTTPClient: rtsHTTPClient(srv)})
 	if err != nil {
 		t.Fatalf("NewRefreshingTokenSource: %v", err)
 	}
@@ -1407,11 +1414,12 @@ func (s *pgStub) signInBodies() []pgSignInGrant {
 	return append([]pgSignInGrant(nil), s.signIns...)
 }
 
-func pgSource(t *testing.T, stub *pgStub, seed string, store goapi.RefreshTokenStore, opts ...goapi.RefreshingOption) *goapi.RefreshingTokenSource {
+func pgSource(t *testing.T, stub *pgStub, seed string, store goapi.RefreshTokenStore, settings goapi.RefreshSettings) *goapi.RefreshingTokenSource {
 	t.Helper()
 	srv := httptest.NewServer(stub)
 	t.Cleanup(srv.Close)
-	src, err := rtsSource(t, srv.URL, "anon-key-SECRET", seed, stub.clock.now, store, append([]goapi.RefreshingOption{goapi.WithRefreshHTTPClient(rtsHTTPClient(srv))}, opts...)...)
+	settings.HTTPClient = rtsHTTPClient(srv)
+	src, err := rtsSource(t, srv.URL, "anon-key-SECRET", seed, stub.clock.now, store, settings)
 	if err != nil {
 		t.Fatalf("NewRefreshingTokenSource: %v", err)
 	}
@@ -1429,7 +1437,7 @@ func TestSpentRefreshTokenSignsInAgainAndPersistsTheNewChain(t *testing.T) {
 	clock := rtsClock()
 	stub := newPGStub(clock)
 	store := rtsTokenFile(t)
-	src := pgSource(t, stub, rtsSeedRefresh, store, goapi.WithPasswordGrant(pgEmail, pgPassword))
+	src := pgSource(t, stub, rtsSeedRefresh, store, goapi.RefreshSettings{GrantEmail: pgEmail, GrantPassword: pgPassword})
 
 	tok, err := src.Token(context.Background())
 	if err != nil {
@@ -1471,7 +1479,7 @@ func TestSpentRefreshTokenSignsInAgainAndPersistsTheNewChain(t *testing.T) {
 func TestSpentRefreshTokenWithoutCredentialsBacksOffWithoutSigningIn(t *testing.T) {
 	clock := rtsClock()
 	stub := newPGStub(clock)
-	src := pgSource(t, stub, rtsSeedRefresh, nil, goapi.WithPasswordGrant("", ""))
+	src := pgSource(t, stub, rtsSeedRefresh, nil, goapi.RefreshSettings{})
 
 	var refreshErr *goapi.TokenRefreshError
 	if _, err := src.Token(context.Background()); !errors.As(err, &refreshErr) || refreshErr.Status != http.StatusBadRequest {
@@ -1495,7 +1503,7 @@ func TestFailingPasswordGrantBacksOffAndNeverLogsThePassword(t *testing.T) {
 			clock := rtsClock()
 			stub := newPGStub(clock)
 			stub.passwordStatus.Store(int64(status))
-			src := pgSource(t, stub, rtsSeedRefresh, rtsTokenFile(t), goapi.WithPasswordGrant(pgEmail, pgPassword))
+			src := pgSource(t, stub, rtsSeedRefresh, rtsTokenFile(t), goapi.RefreshSettings{GrantEmail: pgEmail, GrantPassword: pgPassword})
 
 			_, err := src.Token(context.Background())
 			var refreshErr *goapi.TokenRefreshError
@@ -1534,7 +1542,7 @@ func TestFailingPasswordGrantBacksOffAndNeverLogsThePassword(t *testing.T) {
 func TestSignInRunsOnceForAConcurrentFleet(t *testing.T) {
 	clock := rtsClock()
 	stub := newPGStub(clock)
-	src := pgSource(t, stub, rtsSeedRefresh, rtsTokenFile(t), goapi.WithPasswordGrant(pgEmail, pgPassword))
+	src := pgSource(t, stub, rtsSeedRefresh, rtsTokenFile(t), goapi.RefreshSettings{GrantEmail: pgEmail, GrantPassword: pgPassword})
 
 	const fleet = 64
 	var wg sync.WaitGroup
@@ -1559,7 +1567,7 @@ func TestPasswordGrantAloneStartsTheChainWithoutASeed(t *testing.T) {
 	clock := rtsClock()
 	stub := newPGStub(clock)
 	store := rtsTokenFile(t)
-	src := pgSource(t, stub, "", store, goapi.WithPasswordGrant(pgEmail, pgPassword))
+	src := pgSource(t, stub, "", store, goapi.RefreshSettings{GrantEmail: pgEmail, GrantPassword: pgPassword})
 
 	if _, err := src.Token(context.Background()); err != nil {
 		t.Fatalf("Token with credentials and no seed: %v", err)
@@ -1574,7 +1582,7 @@ func TestPasswordGrantAloneStartsTheChainWithoutASeed(t *testing.T) {
 }
 
 func TestNoSeedAndNoCredentialsStillFailsConstruction(t *testing.T) {
-	if _, err := rtsSource(t, "https://ref.supabase.co", "anon", "", time.Now, nil, goapi.WithPasswordGrant(pgEmail, "")); err == nil {
+	if _, err := rtsSource(t, "https://ref.supabase.co", "anon", "", clock.Now, nil, goapi.RefreshSettings{GrantEmail: pgEmail}); err == nil {
 		t.Fatal("a source with neither a refresh token nor a full credential pair must fail construction")
 	}
 }

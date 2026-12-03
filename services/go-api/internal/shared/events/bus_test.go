@@ -1,6 +1,7 @@
 package events_test
 
 import (
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/events/eventstest"
 	"altune/go-api/internal/shared/ids"
@@ -59,7 +60,7 @@ func isTracked(bus *events.InProcessBus, user ids.UserId) bool {
 }
 
 func TestPublish_EpochSeedsEventIDs(t *testing.T) {
-	bus := events.NewInProcessBus(context.Background(), time.Now, testFloorPath(t))
+	bus := events.NewInProcessBus(context.Background(), clock.Now, testFloorPath(t))
 	user := newUser()
 
 	ch, cancel := bus.Subscribe(user)
@@ -372,7 +373,7 @@ func TestPublish_ConcurrentSameUserDeliversIDsInOrder(t *testing.T) {
 	const publishers = 4
 	const perPublisher = subscriberChanSize / publishers
 	const rounds = 300
-	bus := events.NewInProcessBus(context.Background(), time.Now, testFloorPath(t))
+	bus := events.NewInProcessBus(context.Background(), clock.Now, testFloorPath(t))
 	user := newUser()
 	ch, cancel := bus.Subscribe(user)
 	defer cancel()
@@ -518,7 +519,7 @@ func TestEvictIdleUsers_SubscribeQueuedBehindTheEvictionIsNotOrphaned(t *testing
 }
 
 func TestLatestID_TracksLastPublishedIDEvenWhenSubscriberDropped(t *testing.T) {
-	bus := events.NewInProcessBus(context.Background(), time.Now, testFloorPath(t))
+	bus := events.NewInProcessBus(context.Background(), clock.Now, testFloorPath(t))
 	uid := newUser()
 	if got := bus.LatestID(uid); got != 0 {
 		t.Fatalf("LatestID for unknown user = %d, want 0", got)
@@ -594,7 +595,7 @@ func TestResumeGapped_AfterRestart_ReportsGap(t *testing.T) {
 }
 
 func TestResumeGapped_CaughtUpOrFresh_ReportsNoGap(t *testing.T) {
-	bus := events.NewInProcessBus(context.Background(), time.Now, testFloorPath(t))
+	bus := events.NewInProcessBus(context.Background(), clock.Now, testFloorPath(t))
 	user := newUser()
 	bus.Publish(context.Background(), user, eventstest.Named("e"))
 	lastSeenID := bus.Replay(context.Background(), user, 0)[0].ID

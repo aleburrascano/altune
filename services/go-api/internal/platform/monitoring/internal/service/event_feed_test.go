@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"altune/go-api/internal/platform/monitoring/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/events/eventstest"
 	"altune/go-api/internal/shared/ids"
@@ -23,7 +24,7 @@ const (
 func startFeed(t *testing.T) (*service.EventFeed, *service.EventTap, context.CancelFunc) {
 	t.Helper()
 	f := service.NewEventFeed()
-	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor")), time.Now)
+	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	ctx, stop := context.WithCancel(context.Background())
 	f.Start(ctx, tp)
 	t.Cleanup(func() {
@@ -165,7 +166,7 @@ func TestFeed_AvailableOnlyWhileDraining(t *testing.T) {
 	})
 
 	t.Run("tap already has a subscriber", func(t *testing.T) {
-		tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor")), time.Now)
+		tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 		_, releaseTap, err := tp.SubscribeAll()
 		if err != nil {
 			t.Fatalf("occupy the tap: %v", err)

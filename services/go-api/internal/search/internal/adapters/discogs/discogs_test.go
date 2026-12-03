@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/search/internal/contracttest"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/resilience"
 	"context"
@@ -18,7 +19,6 @@ import (
 	"strings"
 	"testing"
 	"testing/synctest"
-	"time"
 )
 
 func newTestDiscogsAdapter(server *httptest.Server) *discogs.DiscogsAdapter {
@@ -617,7 +617,7 @@ func inMemoryLookup() func(context.Context) error {
 func TestDiscogsAdapter_PacesNothingItself(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		lookup := inMemoryLookup()
-		start := time.Now()
+		start := clock.Now()
 
 		for i := range 5 {
 			if err := lookup(context.Background()); err != nil {
@@ -625,7 +625,7 @@ func TestDiscogsAdapter_PacesNothingItself(t *testing.T) {
 			}
 		}
 
-		if elapsed := time.Since(start); elapsed != 0 {
+		if elapsed := clock.Now().Sub(start); elapsed != 0 {
 			t.Fatalf("five back-to-back lookups took %v, want no wait of the adapter's own because the transport paces the host", elapsed)
 		}
 	})

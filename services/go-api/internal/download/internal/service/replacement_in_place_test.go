@@ -14,7 +14,6 @@ import (
 	"fmt"
 	"sync"
 	"testing"
-	"time"
 )
 
 const verifyPerHour = 3600
@@ -66,7 +65,7 @@ func (w *world) storedEvidence(evidence string) {
 
 func (w *world) checkedRunner(cfg service.RunnerConfig, checker service.InPlaceProbe, recorder ports.InPlaceStore) *service.Runner {
 	return w.runnerChecking(cfg, events.NoopPublisher(), func(*service.AcquireTrackAudioService) service.InPlace {
-		inPlace, err := service.InPlaceCheckOf(checker, recorder, verifyPerHour, time.Now, clock.Sleep)
+		inPlace, err := service.InPlaceCheckOf(checker, recorder, verifyPerHour, clock.Now, clock.Sleep)
 		if err != nil {
 			w.t.Fatalf("InPlaceCheckOf: %v", err)
 		}
@@ -75,16 +74,16 @@ func (w *world) checkedRunner(cfg service.RunnerConfig, checker service.InPlaceP
 }
 
 func TestInPlaceCheckOf_RefusesAMissingCheckerOrRecorder(t *testing.T) {
-	if _, err := service.InPlaceCheckOf(nil, &recordingInPlaceStore{}, verifyPerHour, time.Now, clock.Sleep); !errors.Is(err, service.ErrMissingInPlacePort) {
+	if _, err := service.InPlaceCheckOf(nil, &recordingInPlaceStore{}, verifyPerHour, clock.Now, clock.Sleep); !errors.Is(err, service.ErrMissingInPlacePort) {
 		t.Errorf("nil checker: err = %v, want ErrMissingInPlacePort", err)
 	}
-	if _, err := service.InPlaceCheckOf(&fixedChecker{}, nil, verifyPerHour, time.Now, clock.Sleep); !errors.Is(err, service.ErrMissingInPlacePort) {
+	if _, err := service.InPlaceCheckOf(&fixedChecker{}, nil, verifyPerHour, clock.Now, clock.Sleep); !errors.Is(err, service.ErrMissingInPlacePort) {
 		t.Errorf("nil recorder: err = %v, want ErrMissingInPlacePort", err)
 	}
 	if _, err := service.InPlaceCheckOf(&fixedChecker{}, &recordingInPlaceStore{}, verifyPerHour, nil, clock.Sleep); !errors.Is(err, service.ErrMissingInPlacePort) {
 		t.Errorf("nil clock: err = %v, want ErrMissingInPlacePort", err)
 	}
-	if _, err := service.InPlaceCheckOf(&fixedChecker{}, &recordingInPlaceStore{}, verifyPerHour, time.Now, nil); !errors.Is(err, service.ErrMissingInPlacePort) {
+	if _, err := service.InPlaceCheckOf(&fixedChecker{}, &recordingInPlaceStore{}, verifyPerHour, clock.Now, nil); !errors.Is(err, service.ErrMissingInPlacePort) {
 		t.Errorf("nil sleeper: err = %v, want ErrMissingInPlacePort", err)
 	}
 }

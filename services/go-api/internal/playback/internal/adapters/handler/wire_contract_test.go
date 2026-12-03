@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/playback/internal/ports"
 	"altune/go-api/internal/playback/internal/service"
 	"altune/go-api/internal/shared/apispec/apispectest"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/requestuser"
 	"context"
@@ -14,7 +15,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -49,7 +49,7 @@ func wireGet(t *testing.T, sourceId string, nowPlaying nowPlayingReader) []byte 
 		SourceId:     domain.SourceID(sourceId),
 		NaturalOrder: []domain.TrackID{wireTrackB, wireTrackA},
 	}}
-	h := handler.MustNewQueueHandler(service.MustNewQueueService(repo, nowPlaying, time.Now), handler.DefaultQueueSaveLimit(), time.Now, noopRateLimitMetrics{})
+	h := handler.MustNewQueueHandler(service.MustNewQueueService(repo, nowPlaying, clock.Now), handler.DefaultQueueSaveLimit(), clock.Now, noopRateLimitMetrics{})
 	req := httptest.NewRequest(http.MethodGet, "/queue-state", nil)
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(uuid.New())))
 	rec := httptest.NewRecorder()

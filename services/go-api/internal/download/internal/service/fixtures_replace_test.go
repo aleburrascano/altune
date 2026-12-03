@@ -17,7 +17,6 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -140,7 +139,7 @@ func noStages(mods ...stageMod) service.StagePorts {
 		DownloadLimit: service.Unlimited(),
 		Observer:      service.NoObserver(),
 		Sleep:         clock.Sleep,
-		Now:           time.Now,
+		Now:           clock.Now,
 		Unit:          random.Real,
 	}
 	for _, mod := range mods {

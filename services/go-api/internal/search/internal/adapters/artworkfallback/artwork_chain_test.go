@@ -49,9 +49,9 @@ func TestChainedArtworkResolver_AggregateTimeoutCapsFullMiss(t *testing.T) {
 	const aggregate = 500 * time.Millisecond
 	chain := artworkfallback.NewChainedArtworkResolverWithin(aggregate, resolvers...)
 
-	start := time.Now()
+	start := clock.Now()
 	url, _, err := chain.ResolveTagged(context.Background(), domain.ResultKindTrack, "Song", "Artist", "mbid")
-	elapsed := time.Since(start)
+	elapsed := clock.Now().Sub(start)
 
 	if !errors.Is(err, domain.ErrArtworkDegraded) {
 		t.Fatalf("a miss cut short by the deadline must report ErrArtworkDegraded, got %v", err)
@@ -79,9 +79,9 @@ func TestChainedArtworkResolver_ShorterCallerDeadlineWins(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
 
-	start := time.Now()
+	start := clock.Now()
 	_, _, _ = chain.ResolveTagged(ctx, domain.ResultKindTrack, "Song", "Artist", "mbid")
-	elapsed := time.Since(start)
+	elapsed := clock.Now().Sub(start)
 
 	if elapsed > time.Second {
 		t.Fatalf("shorter caller deadline did not win: elapsed %v", elapsed)

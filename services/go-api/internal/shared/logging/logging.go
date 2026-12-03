@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"os"
 	"strings"
-	"time"
 )
 
 func Setup(logLevel string) *RingBuffer {
@@ -31,7 +30,7 @@ func prettyHandlerFor(level slog.Level) slog.Handler {
 	}
 }
 
-func install(logLevel string, newBase func(slog.Level) slog.Handler, now func() time.Time) *RingBuffer {
+func install(logLevel string, newBase func(slog.Level) slog.Handler, now clock.Func) *RingBuffer {
 	base := newBase(parseLevel(logLevel))
 
 	ring := mustNewRingBuffer(logRingCapacity, now)

@@ -24,7 +24,7 @@ const shortDeadline = 50 * time.Millisecond
 
 func newPacer(t testing.TB) *pacing.Pacer {
 	t.Helper()
-	p, err := pacing.New(time.Now, clock.Sleep)
+	p, err := pacing.New(clock.Now, clock.Sleep)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestPacer_RefusesAMissingClock(t *testing.T) {
 }
 
 func TestPacer_RefusesAMissingSleeper(t *testing.T) {
-	p, err := pacing.New(time.Now, nil)
+	p, err := pacing.New(clock.Now, nil)
 
 	if p != nil || !errors.Is(err, pacing.ErrSleeperRequired) || !strings.Contains(err.Error(), "pacing.New") {
 		t.Fatalf("got (%v, %v), want a refusal naming pacing.New wrapping ErrSleeperRequired", p, err)
@@ -123,9 +123,9 @@ func waitOn(ctx context.Context, t *testing.T, p *pacing.Pacer, host string) pac
 	if err != nil {
 		t.Fatal(err)
 	}
-	start := time.Now()
+	start := clock.Now()
 	err = p.Wait(req)
-	return paced{err: err, elapsed: time.Since(start)}
+	return paced{err: err, elapsed: clock.Now().Sub(start)}
 }
 
 func waitTogether(t *testing.T, p *pacing.Pacer, host string, callers int) []paced {
@@ -271,12 +271,12 @@ func TestPacer_AWaitPastTheQueueCapThroughAClientWithATimeoutIsAQueueTimeoutNotA
 	synctest.Test(t, func(t *testing.T) {
 		client := &http.Client{Transport: pacedTransport{pacer: newPacer(t)}, Timeout: 10 * time.Second}
 		get := func() (time.Duration, error) {
-			start := time.Now()
+			start := clock.Now()
 			resp, err := client.Get("https://itunes.apple.com/search")
 			if err == nil {
 				_ = resp.Body.Close()
 			}
-			return time.Since(start), err
+			return clock.Now().Sub(start), err
 		}
 		for range 4 {
 			get()
@@ -386,7 +386,7 @@ func TestPacer_WaitsWhenTheDeadlineCoversTheWait(t *testing.T) {
 }
 
 func TestPacer_AnExpiredCallerIsADeadlineErrorNotAQueueTimeout(t *testing.T) {
-	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	ctx, cancel := context.WithDeadline(context.Background(), clock.Now().Add(-time.Second))
 	defer cancel()
 
 	err := waitOn(ctx, t, newPacer(t), "musicbrainz.org").err

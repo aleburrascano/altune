@@ -3,6 +3,7 @@ package persistence_test
 import (
 	"altune/go-api/internal/platform/monitoring/internal/adapters/persistence"
 	"altune/go-api/internal/platform/monitoring/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
 	"context"
@@ -65,7 +66,7 @@ func TestPostgresClientEventStore_EventsWithoutAnIdAreAllKept(t *testing.T) {
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresClientEventStore(pool)
 	owner := newOwner()
-	event := domain.ClientEvent{UserId: owner, Type: domain.ClientEventScreenView, OccurredAt: time.Now()}
+	event := domain.ClientEvent{UserId: owner, Type: domain.ClientEventScreenView, OccurredAt: clock.Now()}
 
 	for range 3 {
 		if err := store.Append(ctx, event); err != nil {
@@ -113,7 +114,7 @@ func TestPostgresClientEventStore_ErasesOnlyTheRowsOfDeletedIdentities(t *testin
 	store := persistence.NewPostgresClientEventStore(pool)
 	kept, gone := newOwner(), newOwner()
 	for _, owner := range []ids.UserId{kept, gone} {
-		if err := store.Append(ctx, domain.ClientEvent{UserId: owner, Type: domain.ClientEventScreenView, OccurredAt: time.Now()}); err != nil {
+		if err := store.Append(ctx, domain.ClientEvent{UserId: owner, Type: domain.ClientEventScreenView, OccurredAt: clock.Now()}); err != nil {
 			t.Fatalf("Append: %v", err)
 		}
 	}

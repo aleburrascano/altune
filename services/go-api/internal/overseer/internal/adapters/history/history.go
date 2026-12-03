@@ -10,8 +10,8 @@ import (
 	"time"
 )
 
-func Open(ctx context.Context, path string, now clock.Func, newTicker clock.TickerFunc, opts ...Option) ports.Database {
-	store, err := OpenStore(ctx, path, now, newTicker, opts...)
+func Open(ctx context.Context, path string, now clock.Func, newTicker clock.TickerFunc, settings Settings) ports.Database {
+	store, err := OpenStore(ctx, path, now, newTicker, settings)
 	if err != nil {
 		slog.ErrorContext(ctx, "history: unavailable", logging.KeyPath, path, logging.KeyError, err)
 		return unavailable{}

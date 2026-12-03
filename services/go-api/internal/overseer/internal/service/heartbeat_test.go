@@ -11,7 +11,7 @@ import (
 )
 
 func newHeartbeat() *service.HeartbeatBucket {
-	return service.NewHeartbeatBucket(service.HeartbeatDeps{Now: time.Now})
+	return service.NewHeartbeatBucket(service.HeartbeatDeps{Now: clock.Now})
 }
 
 func snapshotData(t *testing.T, snap domain.Snapshot) service.HeartbeatData {
@@ -86,13 +86,13 @@ func TestHeartbeatStaysBounded(t *testing.T) {
 }
 
 func TestHeartbeatWithNoClockUsesTheWallClock(t *testing.T) {
-	before := time.Now()
+	before := clock.Now()
 	signals, err := service.NewHeartbeatBucket(service.HeartbeatDeps{Now: clock.Now}).Collect(context.Background())
 	if err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 
-	if len(signals) != 1 || signals[0].At.Before(before) || signals[0].At.After(time.Now()) {
+	if len(signals) != 1 || signals[0].At.Before(before) || signals[0].At.After(clock.Now()) {
 		t.Fatalf("signals = %+v, want one tick stamped by the wall clock", signals)
 	}
 }

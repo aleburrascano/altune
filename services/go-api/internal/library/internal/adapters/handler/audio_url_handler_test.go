@@ -33,7 +33,7 @@ func audioURLRoutes(store ports.AudioLinkSigner, opts ...func(*handler.AudioURLH
 	repo := memory.NewTrackRepo()
 	router := chi.NewRouter()
 	router.Use(asBearer)
-	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, store, time.Now, &librarytest.Metrics{}), time.Now, opts...).Routes(router)
+	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, store, clock.Now, &librarytest.Metrics{}), clock.Now, opts...).Routes(router)
 	return repo, router
 }
 
@@ -121,7 +121,7 @@ func TestCorrelationID_ReachesCatalogServiceLogs(t *testing.T) {
 	router.Use(httpserver.CorrelationID)
 	router.Use(httpserver.RequestLogger(clock.Now))
 	router.Use(asBearer)
-	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, failingSigner{memory.NewAudioStore()}, time.Now, &librarytest.Metrics{}), time.Now).Routes(router)
+	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, failingSigner{memory.NewAudioStore()}, clock.Now, &librarytest.Metrics{}), clock.Now).Routes(router)
 
 	const inbound = "trace-abc12345"
 	req := httptest.NewRequest(http.MethodPost, "/audio-urls", jsonBody(t, resolveRequest{TrackIDs: []string{track.ID().UUID().String()}}))
@@ -154,7 +154,7 @@ func TestAudioURLs_ARefusedCatalogDatabaseAnswersTemporarilyUnavailable(t *testi
 	router.Use(asBearer)
 	repo := persistence.NewPostgresTrackRepository(refusedPool(t), librarytest.DiscardDBCallMetrics())
 	signer := &countingAudioStore{AudioStore: memory.NewAudioStore()}
-	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, signer, time.Now, &librarytest.Metrics{}), time.Now).Routes(router)
+	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, signer, clock.Now, &librarytest.Metrics{}), clock.Now).Routes(router)
 
 	rec := request(t, router, http.MethodPost, "/audio-urls", jsonBody(t, resolveRequest{TrackIDs: []string{uuid.NewString()}}))
 

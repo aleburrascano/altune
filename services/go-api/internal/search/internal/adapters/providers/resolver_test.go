@@ -29,12 +29,12 @@ func TestCachedResolver_waiterHonoursOwnDeadline(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
-	start := time.Now()
+	start := clock.Now()
 	_, err := r.Get(ctx)
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want DeadlineExceeded", err)
 	}
-	if d := time.Since(start); d > time.Second {
+	if d := clock.Now().Sub(start); d > time.Second {
 		t.Fatalf("get took %v, want prompt return at the caller deadline", d)
 	}
 

@@ -188,7 +188,7 @@ func (s *session) AdvisoryUnlock(ctx context.Context, _ int64) error {
 	defer s.mu.Unlock()
 	s.unlockAttempted = true
 	if deadline, ok := ctx.Deadline(); ok {
-		s.unlockBudget = time.Until(deadline)
+		s.unlockBudget = deadline.Sub(clock.Now())
 	}
 	s.unlockValue = ctx.Value(budgetKey{})
 	if err := ctx.Err(); err != nil {
@@ -602,10 +602,10 @@ func TestElection_ShutdownKeepsTheLockWhenTheLoopNeverStops(t *testing.T) {
 
 	budget, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
-	start := time.Now()
+	start := clock.Now()
 	e.Shutdown(budget)
 
-	if waited := time.Since(start); waited < shutdownLoopBudget {
+	if waited := clock.Now().Sub(start); waited < shutdownLoopBudget {
 		t.Fatalf("Shutdown gave up after %v, before the loop had its %v", waited, shutdownLoopBudget)
 	}
 	if conn.touchedAtAll() {
@@ -621,7 +621,7 @@ func TestElection_WonLockSettlesBeforeLeadership(t *testing.T) {
 	conn := newSession()
 	e := startElection(t, storeOf(conn).locks(), interval)
 	conn.locked.wait(t, 2*time.Second, "winning the lock")
-	won := time.Now()
+	won := clock.Now()
 
 	if _, _, ok := e.LeaderContext(context.Background()); ok {
 		t.Fatal("LeaderContext issued inside the settle window")
@@ -630,7 +630,7 @@ func TestElection_WonLockSettlesBeforeLeadership(t *testing.T) {
 		t.Fatal("election never settled into leadership after winning the lock")
 	}
 
-	if settled := time.Since(won); settled <= predecessorDetectionIntervals*interval {
+	if settled := clock.Now().Sub(won); settled <= predecessorDetectionIntervals*interval {
 		t.Fatalf("leadership came %v after the lock, want longer than the predecessor's %v detection window", settled, predecessorDetectionIntervals*interval)
 	}
 	if !isLeader(e) {

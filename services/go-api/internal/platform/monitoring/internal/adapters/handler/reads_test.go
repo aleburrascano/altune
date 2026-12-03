@@ -297,16 +297,16 @@ func TestReadsQuality_ServesTheWindowedCases(t *testing.T) {
 	if got.Cases[0].ProviderCounts["spotify"] != 4 {
 		t.Errorf("provider_counts = %v, want spotify: 4", got.Cases[0].ProviderCounts)
 	}
-	if d := time.Since(reader.gotSince); d < 6*24*time.Hour || d > 8*24*time.Hour {
+	if d := clock.Now().Sub(reader.gotSince); d < 6*24*time.Hour || d > 8*24*time.Hour {
 		t.Errorf("store window since = %v (%v ago), want ~7 days", reader.gotSince, d)
 	}
 }
 
 func TestReadsQuality_QueryDeadlineIsFiveSeconds(t *testing.T) {
 	reader := &fakeDiscographyReader{}
-	before := time.Now()
+	before := clock.Now()
 	rec := serveRead(t, handler.Deps{Discography: reader}, "/quality/discography")
-	after := time.Now()
+	after := clock.Now()
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200 (body %s)", rec.Code, rec.Body.String())

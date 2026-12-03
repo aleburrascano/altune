@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/ids/idstest"
@@ -16,7 +17,7 @@ import (
 )
 
 func TestRecordHistory_RefusesAMissingRepository(t *testing.T) {
-	if _, err := service.NewRecordSearchHistoryService(nil, time.Now, ids.Real); !errors.Is(err, domain.ErrHistoryCollaboratorRequired) {
+	if _, err := service.NewRecordSearchHistoryService(nil, clock.Now, ids.Real); !errors.Is(err, domain.ErrHistoryCollaboratorRequired) {
 		t.Fatalf("err = %v, want history.ErrCollaboratorRequired", err)
 	}
 }
@@ -31,7 +32,7 @@ func TestRecordHistory_InsertFailureLogsUserAndSearchFingerprint(t *testing.T) {
 	const raw = "zqxj private diagnosis clinic"
 	ring := memory.CaptureDetachedLogs(t)
 
-	memory.NewHistoryRecorder(t, repo).Record(logging.ContextWithSubjectUser(context.Background(), user.String()), user, memory.NewQuery(t, raw), raw, time.Now())
+	memory.NewHistoryRecorder(t, repo).Record(logging.ContextWithSubjectUser(context.Background(), user.String()), user, memory.NewQuery(t, raw), raw, clock.Now())
 
 	rec := memory.OnlyRecord(t, ring, "search.v2.history_persist_failed")
 	if rec.Attrs["user_id"] != user.String() {
@@ -76,7 +77,7 @@ func TestNewRecordSearchHistoryService_RefusesANilClock(t *testing.T) {
 }
 
 func TestNewRecordSearchHistoryService_RefusesANilIDSource(t *testing.T) {
-	svc, err := service.NewRecordSearchHistoryService(&memory.FakeHistoryWriter{}, time.Now, nil)
+	svc, err := service.NewRecordSearchHistoryService(&memory.FakeHistoryWriter{}, clock.Now, nil)
 
 	if !errors.Is(err, domain.ErrHistoryIDSourceRequired) || svc != nil {
 		t.Fatalf("NewRecordSearchHistoryService(nil id source) = (%v, %v), want history.ErrIDSourceRequired and no service", svc, err)
@@ -92,9 +93,9 @@ func TestRecordHistory_EntryIdComesFromTheInjectedSource(t *testing.T) {
 		},
 	}
 	sequence := idstest.Sequence()
-	svc := service.MustNewRecordSearchHistoryService(repo, time.Now, sequence)
+	svc := service.MustNewRecordSearchHistoryService(repo, clock.Now, sequence)
 
-	svc.Record(context.Background(), memory.NewUser(), memory.NewQuery(t, "humble"), "humble", time.Now())
+	svc.Record(context.Background(), memory.NewUser(), memory.NewQuery(t, "humble"), "humble", clock.Now())
 
 	if stored == nil || stored.ID != idstest.Sequence().NewEntityId() {
 		t.Errorf("entry id = %v, want the first id of the injected sequence", stored)

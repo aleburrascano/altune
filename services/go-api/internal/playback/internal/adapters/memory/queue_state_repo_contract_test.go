@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/playback/internal/adapters/persistence"
 	"altune/go-api/internal/playback/internal/domain"
 	"altune/go-api/internal/playback/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
 	"context"
@@ -37,7 +38,7 @@ func queueStateSubjects() map[string]func(t *testing.T) subject {
 			dbtest.RequireIntegration(t)
 			pool := dbtest.Pool(t)
 			return subject{
-				repo: persistence.NewPostgresQueueStateRepository(pool, noMetrics{}, time.Now),
+				repo: persistence.NewPostgresQueueStateRepository(pool, noMetrics{}, clock.Now),
 				forget: func(t *testing.T, user ids.UserId) {
 					t.Helper()
 					if _, err := pool.Exec(context.Background(), `DELETE FROM playback_queue_state WHERE user_id = $1`, user.UUID()); err != nil {
@@ -83,7 +84,7 @@ func TestQueueStateRepo_KeepsTheRepositoryContract(t *testing.T) {
 		},
 		"a saved state reads back whole": func(t *testing.T, s subject) {
 			user := newUser(t, s)
-			want := stateOf(t, user, time.Now(), aTrack(), aTrack(), aTrack())
+			want := stateOf(t, user, clock.Now(), aTrack(), aTrack(), aTrack())
 
 			if err := s.repo.Upsert(context.Background(), want); err != nil {
 				t.Fatalf("Upsert: %v", err)
@@ -99,7 +100,7 @@ func TestQueueStateRepo_KeepsTheRepositoryContract(t *testing.T) {
 		},
 		"a newer save replaces the stored state": func(t *testing.T, s subject) {
 			user := newUser(t, s)
-			now := time.Now()
+			now := clock.Now()
 			first := stateOf(t, user, now.Add(-time.Second), aTrack(), aTrack())
 			second := stateOf(t, user, now, aTrack(), aTrack(), aTrack())
 
@@ -116,7 +117,7 @@ func TestQueueStateRepo_KeepsTheRepositoryContract(t *testing.T) {
 		},
 		"an older save is refused as stale and changes nothing": func(t *testing.T, s subject) {
 			user := newUser(t, s)
-			now := time.Now()
+			now := clock.Now()
 			stored := stateOf(t, user, now, aTrack(), aTrack())
 			older := stateOf(t, user, now.Add(-time.Minute), aTrack(), aTrack(), aTrack())
 			if err := s.repo.Upsert(context.Background(), stored); err != nil {
@@ -136,10 +137,10 @@ func TestQueueStateRepo_KeepsTheRepositoryContract(t *testing.T) {
 		"a position moves within the stored queue and keeps its tracks": func(t *testing.T, s subject) {
 			user := newUser(t, s)
 			tracks := []domain.TrackID{aTrack(), aTrack(), aTrack()}
-			if err := s.repo.Upsert(context.Background(), stateOf(t, user, time.Now().Add(-time.Second), tracks...)); err != nil {
+			if err := s.repo.Upsert(context.Background(), stateOf(t, user, clock.Now().Add(-time.Second), tracks...)); err != nil {
 				t.Fatalf("Upsert: %v", err)
 			}
-			position, err := domain.NewQueuePosition(domain.QueuePositionInput{UserId: user, CurrentIdx: 2, CurrentTrackId: tracks[2], PositionMs: 9000}, time.Now())
+			position, err := domain.NewQueuePosition(domain.QueuePositionInput{UserId: user, CurrentIdx: 2, CurrentTrackId: tracks[2], PositionMs: 9000}, clock.Now())
 			if err != nil {
 				t.Fatalf("build a position: %v", err)
 			}
@@ -156,10 +157,10 @@ func TestQueueStateRepo_KeepsTheRepositoryContract(t *testing.T) {
 		"a position for a track not at that index is a mismatch": func(t *testing.T, s subject) {
 			user := newUser(t, s)
 			tracks := []domain.TrackID{aTrack(), aTrack()}
-			if err := s.repo.Upsert(context.Background(), stateOf(t, user, time.Now().Add(-time.Second), tracks...)); err != nil {
+			if err := s.repo.Upsert(context.Background(), stateOf(t, user, clock.Now().Add(-time.Second), tracks...)); err != nil {
 				t.Fatalf("Upsert: %v", err)
 			}
-			position, err := domain.NewQueuePosition(domain.QueuePositionInput{UserId: user, CurrentIdx: 0, CurrentTrackId: tracks[1], PositionMs: 1}, time.Now())
+			position, err := domain.NewQueuePosition(domain.QueuePositionInput{UserId: user, CurrentIdx: 0, CurrentTrackId: tracks[1], PositionMs: 1}, clock.Now())
 			if err != nil {
 				t.Fatalf("build a position: %v", err)
 			}
@@ -170,7 +171,7 @@ func TestQueueStateRepo_KeepsTheRepositoryContract(t *testing.T) {
 		},
 		"a position for a user with nothing stored is a mismatch": func(t *testing.T, s subject) {
 			user := newUser(t, s)
-			position, err := domain.NewQueuePosition(domain.QueuePositionInput{UserId: user, CurrentIdx: 0, CurrentTrackId: aTrack(), PositionMs: 1}, time.Now())
+			position, err := domain.NewQueuePosition(domain.QueuePositionInput{UserId: user, CurrentIdx: 0, CurrentTrackId: aTrack(), PositionMs: 1}, clock.Now())
 			if err != nil {
 				t.Fatalf("build a position: %v", err)
 			}
@@ -181,7 +182,7 @@ func TestQueueStateRepo_KeepsTheRepositoryContract(t *testing.T) {
 		},
 		"a deleted state is not found and deleting twice is fine": func(t *testing.T, s subject) {
 			user := newUser(t, s)
-			if err := s.repo.Upsert(context.Background(), stateOf(t, user, time.Now(), aTrack(), aTrack())); err != nil {
+			if err := s.repo.Upsert(context.Background(), stateOf(t, user, clock.Now(), aTrack(), aTrack())); err != nil {
 				t.Fatalf("Upsert: %v", err)
 			}
 
@@ -202,7 +203,7 @@ func TestQueueStateRepo_KeepsTheRepositoryContract(t *testing.T) {
 				t.Fatalf("DeleteForUser: %v", err)
 			}
 
-			err := s.repo.Upsert(context.Background(), stateOf(t, user, time.Now().Add(-10*time.Second), aTrack(), aTrack()))
+			err := s.repo.Upsert(context.Background(), stateOf(t, user, clock.Now().Add(-10*time.Second), aTrack(), aTrack()))
 			_, got := s.repo.GetForUser(context.Background(), user)
 
 			if !errors.Is(err, domain.ErrStaleQueueWrite) {
@@ -214,7 +215,7 @@ func TestQueueStateRepo_KeepsTheRepositoryContract(t *testing.T) {
 		},
 		"users do not see each other's state": func(t *testing.T, s subject) {
 			mine, theirs := newUser(t, s), newUser(t, s)
-			if err := s.repo.Upsert(context.Background(), stateOf(t, mine, time.Now(), aTrack(), aTrack())); err != nil {
+			if err := s.repo.Upsert(context.Background(), stateOf(t, mine, clock.Now(), aTrack(), aTrack())); err != nil {
 				t.Fatalf("Upsert: %v", err)
 			}
 

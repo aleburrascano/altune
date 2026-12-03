@@ -34,10 +34,10 @@ func TestStreamPathCannotChangeHost(t *testing.T) {
 	}
 	builds := map[string]func(path string) (streamConsumer, error){
 		"events": func(path string) (streamConsumer, error) {
-			return goapi.NewConsumer(good.URL, domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(time.Hour), goapi.WithStreamPath(path))
+			return goapi.NewConsumer(good.URL, domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(time.Hour), goapi.StreamSettings{StreamPath: path})
 		},
 		"logs": func(path string) (streamConsumer, error) {
-			return goapi.NewLogsConsumer(good.URL, domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(time.Hour), goapi.WithLogsStreamPath(path))
+			return goapi.NewLogsConsumer(good.URL, domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(time.Hour), goapi.StreamSettings{StreamPath: path})
 		},
 	}
 	for name, build := range builds {
@@ -81,7 +81,7 @@ func TestClientDoesNotFollowRedirectLeakingBearer(t *testing.T) {
 	}))
 	t.Cleanup(api.Close)
 
-	client, err := goapi.New(api.URL, domain.StaticTokenSource("operator-bearer-SECRET"))
+	client, err := goapi.New(api.URL, domain.StaticTokenSource("operator-bearer-SECRET"), goapi.ClientSettings{})
 	if err != nil {
 		t.Fatalf("New client: %v", err)
 	}

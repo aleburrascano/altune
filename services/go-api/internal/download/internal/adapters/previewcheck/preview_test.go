@@ -59,7 +59,7 @@ func (s *deezerStub) RoundTrip(r *http.Request) (*http.Response, error) {
 	if r.URL.Path == "/preview.mp3" {
 		s.previews++
 	} else {
-		s.tracks = append(s.tracks, trackRequest{path: r.URL.Path, at: time.Now()})
+		s.tracks = append(s.tracks, trackRequest{path: r.URL.Path, at: clock.Now()})
 		body = s.trackBody(len(s.tracks))
 	}
 	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
@@ -90,7 +90,7 @@ type previewSource interface {
 }
 
 func (s *deezerStub) serve() previewSource {
-	return previewcheck.MustNew(&http.Client{Transport: s}, deezer, fixedPrinter{print: []uint32{7, 8, 9}}, clock.Sleep, time.Now)
+	return previewcheck.MustNew(&http.Client{Transport: s}, deezer, fixedPrinter{print: []uint32{7, 8, 9}}, clock.Sleep, clock.Now)
 }
 
 func TestNewDeezerPreview_RefusesAMissingClock(t *testing.T) {
@@ -104,7 +104,7 @@ func TestNewDeezerPreview_RefusesAMissingClock(t *testing.T) {
 const trackJSON = `{"id":132201194,"title":"outside","isrc":"USSM11607554","preview":"` + deezer + `/preview.mp3"}`
 
 func TestNewDeezerPreview_RefusesAMissingSleeper(t *testing.T) {
-	previews, err := previewcheck.New(&http.Client{}, deezer, fixedPrinter{}, nil, time.Now)
+	previews, err := previewcheck.New(&http.Client{}, deezer, fixedPrinter{}, nil, clock.Now)
 
 	if previews != nil || !errors.Is(err, previewcheck.ErrSleeperRequired) || !strings.Contains(err.Error(), "NewDeezerPreview") {
 		t.Fatalf("got (%v, %v), want a nil client and an error naming NewDeezerPreview wrapping ErrDeezerSleeperRequired", previews, err)
@@ -170,7 +170,7 @@ func TestDeezerPreviews_BacksOffTenSecondsThenTwentyOnQuotaErrorsAndThenSucceeds
 			}
 			return trackJSON
 		}}
-		started := time.Now()
+		started := clock.Now()
 
 		clip, err := stub.serve().Clip(context.Background(), previewcheck.Target{ISRC: "USSM11607554"})
 
@@ -208,8 +208,8 @@ func TestDeezerPreviews_GivesUpAfterFiveAttemptsWhenQuotaNeverLifts(t *testing.T
 func TestDeezerPreviews_AnHTTP429EndsTheCallAtOnceAndHoldsTheNextCallerToTheCooldown(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		stub := &throttlingOnce{deezerStub: deezerStub{trackBody: func(int) string { return noPreview }}}
-		previews := previewcheck.MustNew(&http.Client{Transport: stub}, deezer, fixedPrinter{}, clock.Sleep, time.Now)
-		started := time.Now()
+		previews := previewcheck.MustNew(&http.Client{Transport: stub}, deezer, fixedPrinter{}, clock.Sleep, clock.Now)
+		started := clock.Now()
 
 		_, err := previews.Clip(context.Background(), previewcheck.Target{ISRC: "USSM11607554"})
 
@@ -253,7 +253,7 @@ func TestDeezerPreviews_HoldsEveryRequestWhileAnotherCallerIsBackingOff(t *testi
 			return noPreview
 		}}
 		previews := stub.serve()
-		started := time.Now()
+		started := clock.Now()
 		backingOff := make(chan struct{})
 		go func() {
 			defer close(backingOff)

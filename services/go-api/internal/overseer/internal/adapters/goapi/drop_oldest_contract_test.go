@@ -22,7 +22,7 @@ func serveFrames(t *testing.T, frames string) string {
 
 func TestDrainPendingTakesAConsumersOwnDrainNotTheChannelItIsHanded(t *testing.T) {
 	url := serveFrames(t, "data: {\"type\":\"streamed\",\"subject\":\"1\"}\n\ndata: {\"type\":\"streamed\",\"subject\":\"2\"}\n\n")
-	c, err := goapi.NewConsumer(url, domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(time.Hour))
+	c, err := goapi.NewConsumer(url, domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(time.Hour), goapi.StreamSettings{})
 	if err != nil {
 		t.Fatalf("NewConsumer: %v", err)
 	}
@@ -42,7 +42,7 @@ func TestDrainPendingTakesAConsumersOwnDrainNotTheChannelItIsHanded(t *testing.T
 
 func TestDrainPendingTakesALogsConsumersOwnDrainNotTheChannelItIsHanded(t *testing.T) {
 	url := serveFrames(t, "data: {\"level\":\"INFO\",\"msg\":\"one\"}\n\ndata: {\"level\":\"WARN\",\"msg\":\"two\"}\n\n")
-	c, err := goapi.NewLogsConsumer(url, domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(time.Hour))
+	c, err := goapi.NewLogsConsumer(url, domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(time.Hour), goapi.StreamSettings{})
 	if err != nil {
 		t.Fatalf("NewLogsConsumer: %v", err)
 	}

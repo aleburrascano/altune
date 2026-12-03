@@ -261,7 +261,7 @@ func TestFindRelated_TimeoutReturnsPartialResults(t *testing.T) {
 		},
 	}
 
-	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	ctx, cancel := context.WithDeadline(context.Background(), clock.Now().Add(-time.Second))
 	defer cancel()
 
 	svc := memory.NewFindRelated(t, memory.RelatedAlbumTracks(slowProvider))
@@ -479,7 +479,7 @@ func TestFindRelatedDispatch_LookupsReceiveBoundedCallerContext(t *testing.T) {
 	svc := memory.NewFindRelated(t, memory.RelatedLibrary(querier))
 
 	parent := context.WithValue(context.Background(), ctxKey{}, "marker")
-	start := time.Now()
+	start := clock.Now()
 	svc.Execute(parent, memory.NewUser(), []domain.SearchResult{trackWithAlbum(0)})
 
 	if querier.calls.Load() != 1 {

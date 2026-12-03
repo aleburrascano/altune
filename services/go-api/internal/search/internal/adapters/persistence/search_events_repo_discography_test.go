@@ -63,7 +63,7 @@ func TestPostgresEventStore_DiscographyQuality_WorstFirstAndRegroup(t *testing.T
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
 	claimDiscographyObservations(t, pool)
 
-	now := time.Now().UTC()
+	now := clock.Now().UTC()
 	seedObservation(t, store, now.Add(-1*time.Hour), "spotify:clean", 10, 0, map[string]int{"spotify": 10, "musicbrainz": 10})
 	seedObservation(t, store, now.Add(-2*time.Hour), "spotify:worst", 10, 9, map[string]int{"spotify": 10, "musicbrainz": 1})
 	seedObservation(t, store, now.Add(-48*time.Hour), "spotify:worst", 4, 0, map[string]int{"spotify": 4})
@@ -99,7 +99,7 @@ func TestPostgresEventStore_DiscographyQuality_IDAnchoredRanking(t *testing.T) {
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
 	claimDiscographyObservations(t, pool)
 
-	now := time.Now().UTC()
+	now := clock.Now().UTC()
 	seedObservationWithNoID(t, store, now.Add(-1*time.Hour), "spotify:id-verified", 10, 10, 0, map[string]int{"spotify": 10})
 	seedObservationWithNoID(t, store, now.Add(-2*time.Hour), "deezer:no-id", 10, 3, 3, map[string]int{"deezer": 7, "musicbrainz": 3})
 
@@ -132,7 +132,7 @@ func TestPostgresEventStore_SuspectRate_WindowedRealOpens(t *testing.T) {
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
 	claimDiscographyObservations(t, pool)
 
-	now := time.Now().UTC()
+	now := clock.Now().UTC()
 	newest := now.Add(-1 * time.Hour)
 	seedObservationWithNoID(t, store, newest, "a", 10, 3, 3, map[string]int{"deezer": 7, "musicbrainz": 3})
 	seedObservationWithNoID(t, store, now.Add(-2*time.Hour), "b", 8, 2, 1, map[string]int{"spotify": 6, "deezer": 2})
@@ -178,7 +178,7 @@ func TestPostgresEventStore_SuspectRate_EvalRunDoesNotMoveIt(t *testing.T) {
 	t.Cleanup(func() { clearSystemNonDiscographyEvents(t, pool) })
 	claimDiscographyObservations(t, pool)
 
-	now := time.Now().UTC()
+	now := clock.Now().UTC()
 	since := now.AddDate(0, 0, -30)
 	seedObservationWithNoID(t, store, now.Add(-1*time.Hour), "suspect", 4, 4, 4, map[string]int{"deezer": 4})
 	seedObservationWithNoID(t, store, now.Add(-2*time.Hour), "clean", 4, 0, 0, map[string]int{"spotify": 2, "deezer": 2})
@@ -209,7 +209,7 @@ func TestPostgresEventStore_SuspectRate_EmptyWindowIsZero(t *testing.T) {
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
 	claimDiscographyObservations(t, pool)
 
-	got, err := store.SuspectRate(context.Background(), time.Now().UTC().AddDate(0, 0, -30))
+	got, err := store.SuspectRate(context.Background(), clock.Now().UTC().AddDate(0, 0, -30))
 	if err != nil {
 		t.Fatalf("SuspectRate: %v", err)
 	}
@@ -272,7 +272,7 @@ func TestPostgresEventStore_PruneDiscographyObserved(t *testing.T) {
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
 	claimDiscographyObservations(t, pool)
 
-	now := time.Now().UTC()
+	now := clock.Now().UTC()
 	counts := map[string]int{"spotify": 10, "musicbrainz": 2}
 
 	seedObservation(t, store, now.Add(-1*time.Hour), "spotify:fresh", 10, 8, counts)
@@ -316,7 +316,7 @@ func TestPostgresEventStore_PruneDiscographyObserved_Idempotent(t *testing.T) {
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
 	claimDiscographyObservations(t, pool)
 
-	now := time.Now().UTC()
+	now := clock.Now().UTC()
 	seedObservation(t, store, now.Add(-1*time.Hour), "spotify:fresh", 10, 8, map[string]int{"spotify": 10})
 
 	first, err := store.PruneDiscographyObserved(context.Background(), now)

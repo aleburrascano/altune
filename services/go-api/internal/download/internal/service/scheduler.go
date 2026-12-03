@@ -59,7 +59,7 @@ type BackgroundAcquisitionScheduler struct {
 	skipCount           func() uint64
 	fingerprintVerified func() bool
 	log                 *jobLog
-	now                 func() time.Time
+	now                 clock.Func
 	finisher            *jobFinisher
 	runner              *jobRunner
 	claimer             *claimer

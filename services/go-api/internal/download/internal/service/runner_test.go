@@ -22,7 +22,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -118,7 +117,7 @@ func seed(t *testing.T, stored domain.Grade) *world {
 		tracks:   memory.NewLedger(track),
 		audio:    &audioStore{objects: map[string]string{originalRef: "original bytes"}},
 		source:   &source{},
-		upgrades: memory.NewUpgradeState(time.Now),
+		upgrades: memory.NewUpgradeState(clock.Now),
 		userId:   track.UserId,
 		trackId:  track.ID,
 	}
@@ -233,7 +232,7 @@ func replaceNoStages(store replaceAudioDeleter) service.StagePorts {
 		DownloadLimit: service.Unlimited(),
 		Observer:      service.NoObserver(),
 		Sleep:         clock.Sleep,
-		Now:           time.Now,
+		Now:           clock.Now,
 		Unit:          random.Real,
 	}
 }
@@ -452,7 +451,7 @@ func (f *failingGiveUpStore) GiveUp(context.Context, ids.TrackId, int, string) e
 
 func TestRunner_AFailedGiveUpStillSettlesTheKeptFile(t *testing.T) {
 	w := seed(t, domain.GradeD)
-	store := &failingGiveUpStore{UpgradeState: memory.NewUpgradeState(time.Now)}
+	store := &failingGiveUpStore{UpgradeState: memory.NewUpgradeState(clock.Now)}
 	svc := service.MustNewAcquireTrackAudioService(w.tracks, service.NewSourceRegistry(w.source), w.audio, scratchfiles.New(), replaceNoVerification(), replaceNoStages(w.audio))
 	runner := newRunner(t, w.tracks, service.NewReplaceService(svc), store, service.RunnerConfig{MaxTries: 1})
 

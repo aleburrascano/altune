@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/download/internal/adapters/scratchfiles"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"errors"
@@ -46,7 +47,7 @@ func TestExecuteReplace_FailedOldAudioDeleteIsQueuedForTheSweep(t *testing.T) {
 	grace := 24 * time.Hour
 	svc := track.serviceStaged(noStages(orphaningInto(queue)), service.WithSupersededAudioGrace(grace))
 
-	before := time.Now()
+	before := clock.Now()
 	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
@@ -62,7 +63,7 @@ func TestExecuteReplace_FailedOldAudioDeleteIsQueuedForTheSweep(t *testing.T) {
 	if got != want {
 		t.Errorf("recorded = %+v, want %+v", got, want)
 	}
-	if notBefore.Before(before.Add(grace)) || notBefore.After(time.Now().Add(grace)) {
+	if notBefore.Before(before.Add(grace)) || notBefore.After(clock.Now().Add(grace)) {
 		t.Errorf("not before = %s, want now plus %s", notBefore, grace)
 	}
 }
@@ -73,7 +74,7 @@ func TestExecuteReplace_SupersededAudioIsQueuedAfterTheGraceAndKept(t *testing.T
 	grace := 168 * time.Hour
 	svc := track.serviceStaged(noStages(orphaningInto(queue)), service.WithSupersededAudioGrace(grace))
 
-	before := time.Now()
+	before := clock.Now()
 	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
@@ -86,7 +87,7 @@ func TestExecuteReplace_SupersededAudioIsQueuedAfterTheGraceAndKept(t *testing.T
 	if got.AudioRef != track.originalRef || got.UserId != track.userID || got.TrackId != track.trackID {
 		t.Errorf("recorded = %+v, want the superseded ref %s for user %s track %s", got, track.originalRef, track.userID, track.trackID)
 	}
-	if got.NotBefore.Before(before.Add(grace)) || got.NotBefore.After(time.Now().Add(grace)) {
+	if got.NotBefore.Before(before.Add(grace)) || got.NotBefore.After(clock.Now().Add(grace)) {
 		t.Errorf("not before = %s, want now plus %s", got.NotBefore, grace)
 	}
 	if !track.store.holds(track.originalRef) {
@@ -146,7 +147,7 @@ func TestDirectDeleteOrphans_DeleteTheRefAtOnceWhateverTheGrace(t *testing.T) {
 	store := &objectStore{objects: map[string]string{"u/old.mp3": "old bytes"}}
 	recorder := service.MustDirectDeleteOrphans(store)
 
-	err := recorder.RecordOrphanedAudio(context.Background(), domain.OrphanedAudio{AudioRef: "u/old.mp3", NotBefore: time.Now().Add(time.Hour)})
+	err := recorder.RecordOrphanedAudio(context.Background(), domain.OrphanedAudio{AudioRef: "u/old.mp3", NotBefore: clock.Now().Add(time.Hour)})
 
 	if err != nil || store.holds("u/old.mp3") {
 		t.Errorf("RecordOrphanedAudio = %v, holds = %v, want the ref deleted now and no error", err, store.holds("u/old.mp3"))

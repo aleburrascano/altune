@@ -2,6 +2,7 @@ package goapi_test
 
 import (
 	"altune/go-api/internal/overseer/internal/adapters/goapi"
+	"altune/go-api/internal/shared/clock"
 	"context"
 	"errors"
 	"fmt"
@@ -74,7 +75,7 @@ func TestCredentialHealthIsNotOKBeforeAnyRefresh(t *testing.T) {
 
 func TestCredentialHealthReportsPasswordGrantAndPersistFailure(t *testing.T) {
 	store := &unreadableStore{}
-	src, err := rtsSource(t, "https://x.supabase.co", "anon-key-SECRET", rtsSeedRefresh, time.Now, store, goapi.WithPasswordGrant(pgEmail, pgPassword))
+	src, err := rtsSource(t, "https://x.supabase.co", "anon-key-SECRET", rtsSeedRefresh, clock.Now, store, goapi.RefreshSettings{GrantEmail: pgEmail, GrantPassword: pgPassword})
 	if err != nil {
 		t.Fatalf("NewRefreshingTokenSource: %v", err)
 	}
@@ -92,7 +93,7 @@ func TestCredentialHealthReportsPasswordGrantAndPersistFailure(t *testing.T) {
 func TestCredentialHealthCarriesNoSecret(t *testing.T) {
 	clock := rtsClock()
 	stub := &rtsSwitchStub{clock: clock, lifetime: time.Hour}
-	src := rtsNewSwitchSource(t, stub, goapi.WithPasswordGrant(pgEmail, pgPassword))
+	src := rtsNewSwitchSourceWith(t, stub, goapi.RefreshSettings{GrantEmail: pgEmail, GrantPassword: pgPassword})
 	access, err := src.Token(context.Background())
 	if err != nil {
 		t.Fatalf("Token: %v", err)
@@ -118,7 +119,7 @@ func failedSource(t *testing.T, stage string) *goapi.RefreshingTokenSource {
 	case "password_grant":
 		stub := newPGStub(clock)
 		stub.passwordStatus.Store(http.StatusUnauthorized)
-		return pgSource(t, stub, rtsSeedRefresh, nil, goapi.WithPasswordGrant(pgEmail, pgPassword))
+		return pgSource(t, stub, rtsSeedRefresh, nil, goapi.RefreshSettings{GrantEmail: pgEmail, GrantPassword: pgPassword})
 	case "transport":
 		srv := httptest.NewServer(http.NotFoundHandler())
 		srv.Close()
@@ -130,9 +131,9 @@ func failedSource(t *testing.T, stage string) *goapi.RefreshingTokenSource {
 	}
 }
 
-func rtsSourceOn(t *testing.T, endpoint string, clock *rtsFakeClock, store goapi.RefreshTokenStore, opts ...goapi.RefreshingOption) *goapi.RefreshingTokenSource {
+func rtsSourceOn(t *testing.T, endpoint string, clock *rtsFakeClock, store goapi.RefreshTokenStore) *goapi.RefreshingTokenSource {
 	t.Helper()
-	src, err := rtsSource(t, endpoint, "anon-key-SECRET", rtsSeedRefresh, clock.now, store, opts...)
+	src, err := rtsSource(t, endpoint, "anon-key-SECRET", rtsSeedRefresh, clock.now, store, goapi.RefreshSettings{})
 	if err != nil {
 		t.Fatalf("NewRefreshingTokenSource: %v", err)
 	}

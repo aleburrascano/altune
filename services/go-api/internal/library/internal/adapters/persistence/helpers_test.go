@@ -4,10 +4,10 @@ import (
 	"altune/go-api/internal/library/internal/adapters/persistence"
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/clock"
 	sharedids "altune/go-api/internal/shared/ids"
 	"context"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -15,7 +15,7 @@ import (
 
 func newTestTrackForDB(t *testing.T, userId sharedids.UserId) *domain.Track {
 	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title-" + uuid.New().String()[:8], Artist: "Artist-" + uuid.New().String()[:8], Album: "Album"}, time.Now, sharedids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title-" + uuid.New().String()[:8], Artist: "Artist-" + uuid.New().String()[:8], Album: "Album"}, clock.Now, sharedids.Real)
 	if err != nil {
 		t.Fatalf("newTestTrackForDB: %v", err)
 	}
@@ -43,7 +43,7 @@ func unreachablePool(t *testing.T) *pgxpool.Pool {
 
 func newTestPlaylistForDB(t *testing.T, userId sharedids.UserId) *domain.Playlist {
 	t.Helper()
-	pl, err := domain.NewPlaylist(userId, "Playlist-"+uuid.New().String()[:8], time.Now(), sharedids.Real)
+	pl, err := domain.NewPlaylist(userId, "Playlist-"+uuid.New().String()[:8], clock.Now(), sharedids.Real)
 	if err != nil {
 		t.Fatalf("newTestPlaylistForDB: %v", err)
 	}

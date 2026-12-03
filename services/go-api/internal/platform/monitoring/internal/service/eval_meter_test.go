@@ -130,7 +130,7 @@ func TestMeter_RunnerRunsUnderAFiveMinuteDeadline(t *testing.T) {
 	m := mustMeter(t, func(ctx context.Context) (service.EvalMeterResult, error) {
 		var deadline time.Time
 		deadline, hasDeadline = ctx.Deadline()
-		remaining = time.Until(deadline)
+		remaining = deadline.Sub(clock.Now())
 		return service.EvalMeterResult{}, context.DeadlineExceeded
 	})
 

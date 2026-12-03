@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/platform/monitoring"
 	"altune/go-api/internal/platform/monitoring/monitoringtest"
 	"altune/go-api/internal/search/searchtest"
+	"altune/go-api/internal/shared/clock"
 	"context"
 	"errors"
 	"reflect"
@@ -72,7 +73,7 @@ func TestDiscographyQualityReader_CarriesEveryCaseField(t *testing.T) {
 func TestDiscographyQualityReader_AGroupingDiscoveryLacksFailsWithoutAskingTheStore(t *testing.T) {
 	store := &recordingQualityStore{}
 
-	_, err := monitoringfromsearch.NewDiscographyQualityReader(store).DiscographyQuality(t.Context(), time.Now(), monitoring.DiscographyGroupBy("genre"), 10)
+	_, err := monitoringfromsearch.NewDiscographyQualityReader(store).DiscographyQuality(t.Context(), clock.Now(), monitoring.DiscographyGroupBy("genre"), 10)
 
 	if err == nil || store.calls != 0 {
 		t.Fatalf("err = %v after %d store calls, want an error before any call", err, store.calls)
@@ -82,8 +83,8 @@ func TestDiscographyQualityReader_AGroupingDiscoveryLacksFailsWithoutAskingTheSt
 func TestDiscographyQualityReader_StoreErrorsKeepTheirIdentity(t *testing.T) {
 	reader := monitoringfromsearch.NewDiscographyQualityReader(&recordingQualityStore{casesErr: context.DeadlineExceeded, rateErr: context.DeadlineExceeded})
 
-	cases, casesErr := reader.DiscographyQuality(t.Context(), time.Now(), monitoringtest.GroupByArtist, 10)
-	_, rateErr := reader.SuspectRate(t.Context(), time.Now())
+	cases, casesErr := reader.DiscographyQuality(t.Context(), clock.Now(), monitoringtest.GroupByArtist, 10)
+	_, rateErr := reader.SuspectRate(t.Context(), clock.Now())
 
 	if cases != nil || !errors.Is(casesErr, context.DeadlineExceeded) || !errors.Is(rateErr, context.DeadlineExceeded) {
 		t.Fatalf("cases %v err %v / %v, want no cases and the store's deadline errors", cases, casesErr, rateErr)
@@ -105,7 +106,7 @@ func TestDiscographyQualityReader_SuspectRateCarriesTheStoresRate(t *testing.T) 
 func TestDiscographyQualityReader_SuspectRateErrorGivesAZeroRate(t *testing.T) {
 	store := &recordingQualityStore{rate: searchtest.DiscographySuspectRate{Rate: 0.25}, rateErr: errors.New("boom")}
 
-	got, err := monitoringfromsearch.NewDiscographyQualityReader(store).SuspectRate(t.Context(), time.Now())
+	got, err := monitoringfromsearch.NewDiscographyQualityReader(store).SuspectRate(t.Context(), clock.Now())
 
 	if err == nil || got != (monitoring.DiscographySuspectRate{}) {
 		t.Fatalf("rate = %+v err %v, want a zero rate and the error", got, err)

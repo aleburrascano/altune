@@ -598,7 +598,7 @@ func TestTicker_TheAlertMonitorEvaluatesOnlyDuringItsTerm(t *testing.T) {
 		r := app.JobRunner{Now: clock.Now, NewTicker: clock.NewTicker}
 
 		var evaluations atomic.Int32
-		monitor, err := monitoring.NewAlertMonitor(monitoringtest.SilentNotifier{}, leaderLoopTick, time.Now, monitoring.Condition{
+		monitor, err := monitoring.NewAlertMonitor(monitoringtest.SilentNotifier{}, leaderLoopTick, clock.Now, monitoring.Condition{
 			Key: "dependency_down",
 			Eval: func(context.Context) *monitoringtest.Alert {
 				evaluations.Add(1)
@@ -675,7 +675,7 @@ func TestSwitch_TheStreamRecoveryKillSwitchSuppressesReschedule(t *testing.T) {
 	store.ErrOnStream = errors.New("not found")
 	sched := &librarytest.Scheduler{}
 	svc := librarytest.NewStreamTrackService(repo, store, sched, &librarytest.Metrics{}, r.Switch(app.JobStreamRecovery), clock.Now)
-	track, err := librarytest.NewTrack(librarytest.NewTrackInput{UserId: user, Title: "Track", Artist: "Artist", Album: "Album"}, time.Now, ids.Real)
+	track, err := librarytest.NewTrack(librarytest.NewTrackInput{UserId: user, Title: "Track", Artist: "Artist", Album: "Album"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatal(err)
 	}

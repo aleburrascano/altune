@@ -2,6 +2,7 @@ package main
 
 import (
 	"altune/go-api/internal/download"
+	"altune/go-api/internal/shared/clock"
 	"bytes"
 	"encoding/json"
 	"os"
@@ -79,7 +80,7 @@ func TestRunCapture_PrintsCaseThatValidateCasesAccepts(t *testing.T) {
 
 func TestRunCapture_ExitsTwoOnUnparseableInput(t *testing.T) {
 	var out bytes.Buffer
-	code := runCapture(nil, strings.NewReader("not json"), &out, time.Now())
+	code := runCapture(nil, strings.NewReader("not json"), &out, clock.Now())
 	if code != 2 {
 		t.Fatalf("exit code = %d, want 2 for unparseable input", code)
 	}
@@ -91,7 +92,7 @@ func TestRunCapture_ExitsTwoOnUnparseableInput(t *testing.T) {
 func TestRunCapture_ExitsTwoWhenNoCandidateLogsPresent(t *testing.T) {
 	var out bytes.Buffer
 	dump := `{"track":{"id":"t1","title":"T","artist":"A","duration_seconds":100},"logs":[]}`
-	code := runCapture(nil, strings.NewReader(dump), &out, time.Now())
+	code := runCapture(nil, strings.NewReader(dump), &out, clock.Now())
 	if code != 2 {
 		t.Fatalf("exit code = %d, want 2 when the dump has no candidate_evaluated lines", code)
 	}

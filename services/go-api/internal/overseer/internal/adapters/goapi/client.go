@@ -54,17 +54,11 @@ type Client struct {
 	http   *http.Client
 }
 
-type Option func(*Client)
-
-func WithTimeout(d time.Duration) Option {
-	return func(c *Client) {
-		if d > 0 {
-			c.http.Timeout = d
-		}
-	}
+type ClientSettings struct {
+	Timeout time.Duration
 }
 
-func New(baseURL string, tokens domain.TokenSource, opts ...Option) (*Client, error) {
+func New(baseURL string, tokens domain.TokenSource, settings ClientSettings) (*Client, error) {
 	if tokens == nil {
 		return nil, errors.New("goapi: nil TokenSource")
 	}
@@ -77,11 +71,8 @@ func New(baseURL string, tokens domain.TokenSource, opts ...Option) (*Client, er
 		tokens: tokens,
 		http:   newHTTPClient(defaultTimeout),
 	}
-	for _, opt := range opts {
-		opt(c)
-	}
-	if c.http.Timeout <= 0 {
-		c.http.Timeout = defaultTimeout
+	if settings.Timeout > 0 {
+		c.http.Timeout = settings.Timeout
 	}
 	return c, nil
 }

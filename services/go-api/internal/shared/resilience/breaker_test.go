@@ -1,6 +1,7 @@
 package resilience_test
 
 import (
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
 	"altune/go-api/internal/shared/resilience"
 	"context"
@@ -335,7 +336,7 @@ func TestBreaker_AFailureFromAProbeThatLostItsLeaseStillReopens(t *testing.T) {
 }
 
 func TestBreaker_AThresholdBelowOneCountsAsOne(t *testing.T) {
-	b := resilience.MustNewCircuitBreaker(resilience.CircuitBreakerConfig{Threshold: 0, OpenFor: openFor, ProbeLease: lease, Now: time.Now})
+	b := resilience.MustNewCircuitBreaker(resilience.CircuitBreakerConfig{Threshold: 0, OpenFor: openFor, ProbeLease: lease, Now: clock.Now})
 
 	b.Failure(context.Background(), resilience.CircuitAdmission{})
 

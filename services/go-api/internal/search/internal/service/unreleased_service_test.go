@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/background"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
 	"context"
 	"errors"
@@ -484,7 +485,7 @@ func TestService_Lookup_StoreAnswersABuiltArtistWithoutCallingGenius(t *testing.
 func TestService_Lookup_StoreRecordsTheArtistBeforeBuildingAndWritesTheFinishedBuild(t *testing.T) {
 	store := &memory.UnreleasedStore{}
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: songs("Leak")}
-	before := time.Now()
+	before := clock.Now()
 	got, err := storeService(t, genius, store).Lookup(context.Background(), domain.ProviderDeezer, "27", "Drake", nil)
 	if err != nil || !slices.Equal(titlesOf(got.Songs), []string{"Leak"}) {
 		t.Fatalf("Lookup = (%+v, %v), want the built song", got, err)

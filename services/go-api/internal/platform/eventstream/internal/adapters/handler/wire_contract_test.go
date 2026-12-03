@@ -2,6 +2,7 @@ package handler_test
 
 import (
 	"altune/go-api/internal/shared/apispec/apispectest"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
 	"bufio"
@@ -109,7 +110,7 @@ func committedSpec(t *testing.T) []byte {
 
 func TestWire_EveryFrameTheStreamSendsMatchesItsSchemaInTheSpec(t *testing.T) {
 	spec := committedSpec(t)
-	bus := events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	uid := ids.NewUserId(uuid.New())
 	srv := newTestSSEServer(t, bus, uid, 50*time.Millisecond)
 	stream := openWireStream(t, srv.URL, "")
@@ -133,7 +134,7 @@ func TestWire_EveryFrameTheStreamSendsMatchesItsSchemaInTheSpec(t *testing.T) {
 }
 
 func TestWire_TheResyncFrameMatchesItsSchemaInTheSpec(t *testing.T) {
-	bus := events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	srv := newTestSSEServer(t, bus, ids.NewUserId(uuid.New()), 50*time.Millisecond)
 
 	resync := readFrame(t, openWireStream(t, srv.URL, "not-an-id"))

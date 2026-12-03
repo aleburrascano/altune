@@ -110,7 +110,7 @@ func streamConsumerCases() []consumerCase {
 	return []consumerCase{
 		{"events", func(t *testing.T, transport *pipeTransport) streamConsumer {
 			t.Helper()
-			c, err := goapi.NewConsumer("https://api.altune.test", domain.StaticTokenSource("op-token"), testClock(), goapi.DefaultBackoff(), goapi.WithConsumerHTTPClient(&http.Client{Transport: transport}))
+			c, err := goapi.NewConsumer("https://api.altune.test", domain.StaticTokenSource("op-token"), testClock(), goapi.DefaultBackoff(), goapi.StreamSettings{HTTPClient: &http.Client{Transport: transport}})
 			if err != nil {
 				t.Fatalf("NewConsumer: %v", err)
 			}
@@ -118,7 +118,7 @@ func streamConsumerCases() []consumerCase {
 		}},
 		{"logs", func(t *testing.T, transport *pipeTransport) streamConsumer {
 			t.Helper()
-			c, err := goapi.NewLogsConsumer("https://api.altune.test", domain.StaticTokenSource("op-token"), testClock(), goapi.DefaultBackoff(), goapi.WithLogsHTTPClient(&http.Client{Transport: transport}))
+			c, err := goapi.NewLogsConsumer("https://api.altune.test", domain.StaticTokenSource("op-token"), testClock(), goapi.DefaultBackoff(), goapi.StreamSettings{HTTPClient: &http.Client{Transport: transport}})
 			if err != nil {
 				t.Fatalf("NewLogsConsumer: %v", err)
 			}
@@ -313,7 +313,7 @@ func TestOutageLongerThanGraceReportsDownBeforeTheNextRedial(t *testing.T) {
 	builds := map[string]func(t *testing.T, transport *pipeTransport) streamConsumer{
 		"events": func(t *testing.T, transport *pipeTransport) streamConsumer {
 			t.Helper()
-			c, err := goapi.NewConsumer("https://api.altune.test", domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(redialBackoff), goapi.WithConsumerHTTPClient(&http.Client{Transport: transport}))
+			c, err := goapi.NewConsumer("https://api.altune.test", domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(redialBackoff), goapi.StreamSettings{HTTPClient: &http.Client{Transport: transport}})
 			if err != nil {
 				t.Fatalf("NewConsumer: %v", err)
 			}
@@ -321,7 +321,7 @@ func TestOutageLongerThanGraceReportsDownBeforeTheNextRedial(t *testing.T) {
 		},
 		"logs": func(t *testing.T, transport *pipeTransport) streamConsumer {
 			t.Helper()
-			c, err := goapi.NewLogsConsumer("https://api.altune.test", domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(redialBackoff), goapi.WithLogsHTTPClient(&http.Client{Transport: transport}))
+			c, err := goapi.NewLogsConsumer("https://api.altune.test", domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(redialBackoff), goapi.StreamSettings{HTTPClient: &http.Client{Transport: transport}})
 			if err != nil {
 				t.Fatalf("NewLogsConsumer: %v", err)
 			}

@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/platform/monitoring/internal/adapters/handler"
 	"altune/go-api/internal/platform/monitoring/internal/domain"
 	"altune/go-api/internal/shared/apierror"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/requestuser"
 	"altune/go-api/internal/shared/telemetry"
@@ -37,7 +38,7 @@ func (s *stubSink) Emit(_ context.Context, e telemetry.ClientEvent) { s.emitted 
 
 func clientEventsRouter(t *testing.T, rec *stubRecorder, sink *stubSink, limit handler.ClientEventLimit) http.Handler {
 	t.Helper()
-	return handler.NewClientEventHandler(rec, sink, limit, time.Now).Routes()
+	return handler.NewClientEventHandler(rec, sink, limit, clock.Now).Routes()
 }
 
 func postClientEvent(t *testing.T, h http.Handler, owner ids.UserId, body string) *httptest.ResponseRecorder {

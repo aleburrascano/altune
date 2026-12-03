@@ -97,7 +97,7 @@ func TestHandlers_RefuseANilClock(t *testing.T) {
 
 func firstClock(clocks []func() time.Time) func() time.Time {
 	if len(clocks) == 0 {
-		return time.Now
+		return clock.Now
 	}
 	return clocks[0]
 }

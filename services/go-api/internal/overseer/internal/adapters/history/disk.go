@@ -104,26 +104,10 @@ DELETE FROM points WHERE rowid IN (
 
 var errNonFinite = errors.New("history: point value is not a finite number")
 
-type Option func(*Disk)
-
-func WithCap(rows int) Option {
-	return func(d *Disk) {
-		if rows > 0 {
-			d.rowCap = rows
-		}
-	}
-}
-
-func WithSchemaTimeout(timeout time.Duration) Option {
-	return func(d *Disk) {
-		if timeout > 0 {
-			d.schemaTimeout = timeout
-		}
-	}
-}
-
-func WithCheckTimeout(timeout time.Duration) Option {
-	return func(d *Disk) { d.checkTimeout = timeout }
+type Settings struct {
+	Cap           int
+	SchemaTimeout time.Duration
+	CheckTimeout  time.Duration
 }
 
 type Disk struct {
@@ -137,15 +121,21 @@ type Disk struct {
 	writeFailing  atomic.Bool
 }
 
-func OpenStore(ctx context.Context, path string, now clock.Func, newTicker clock.TickerFunc, opts ...Option) (*Disk, error) {
+func OpenStore(ctx context.Context, path string, now clock.Func, newTicker clock.TickerFunc, settings Settings) (*Disk, error) {
 	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
 	if err != nil {
 		return nil, fmt.Errorf("open %s: %w", path, err)
 	}
 	db.SetMaxOpenConns(1)
 	d := &Disk{db: db, checkTimeout: checkTimeout, schemaTimeout: schemaTimeout, rowCap: DefaultCap, retention: DefaultRetention, now: now, newTicker: newTicker}
-	for _, opt := range opts {
-		opt(d)
+	if settings.Cap > 0 {
+		d.rowCap = settings.Cap
+	}
+	if settings.SchemaTimeout > 0 {
+		d.schemaTimeout = settings.SchemaTimeout
+	}
+	if settings.CheckTimeout > 0 {
+		d.checkTimeout = settings.CheckTimeout
 	}
 	if err := d.prepare(ctx); err != nil {
 		return nil, errors.Join(err, db.Close())

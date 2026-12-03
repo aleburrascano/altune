@@ -108,7 +108,7 @@ func TestPruneKeepsRawForTheLastDayAndFoldsOlderPointsIntoMinuteRollups(t *testi
 
 func TestRollupRowsPerSeriesNeverExceedTheCap(t *testing.T) {
 	const rowCap = 100
-	d, _ := openTempAt(t, fixedClock(rollupNow), history.WithCap(rowCap))
+	d, _ := openTempAtWith(t, fixedClock(rollupNow), history.Settings{Cap: rowCap})
 	oldest := rollupNow.Add(-3 * 24 * time.Hour)
 
 	for round := range 3 {

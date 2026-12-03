@@ -3,11 +3,11 @@ package persistence_test
 import (
 	"altune/go-api/internal/search/internal/adapters/persistence"
 	"altune/go-api/internal/search/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"context"
 	"reflect"
 	"testing"
-	"time"
 )
 
 func TestUnreleasedStore_SongsRoundTripEveryField(t *testing.T) {
@@ -35,7 +35,7 @@ func TestUnreleasedStore_SongsRoundTripEveryField(t *testing.T) {
 	for name, want := range cases {
 		t.Run(name, func(t *testing.T) {
 			key := newUnreleasedArtist(ctx, t, pool, store)
-			if err := store.Write(ctx, key, []domain.UnreleasedSong{want}, true, time.Now().UTC(), 1); err != nil {
+			if err := store.Write(ctx, key, []domain.UnreleasedSong{want}, true, clock.Now().UTC(), 1); err != nil {
 				t.Fatalf("Write: %v", err)
 			}
 			songs, _, _, _, err := store.Read(ctx, key)
@@ -62,7 +62,7 @@ func TestUnreleasedStore_DueReturnsTheRecordedKnownIDs(t *testing.T) {
 		t.Fatalf("Record: %v", err)
 	}
 
-	due, err := store.Due(ctx, time.Now().UTC(), 10)
+	due, err := store.Due(ctx, clock.Now().UTC(), 10)
 	if err != nil {
 		t.Fatalf("Due: %v", err)
 	}

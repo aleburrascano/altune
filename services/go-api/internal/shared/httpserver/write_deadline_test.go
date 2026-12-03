@@ -20,8 +20,8 @@ const (
 
 func writeUntilError(w io.Writer, giveUp time.Duration) error {
 	chunk := bytes.Repeat([]byte("x"), 16<<10)
-	stop := time.Now().Add(giveUp)
-	for time.Now().Before(stop) {
+	stop := clock.Now().Add(giveUp)
+	for clock.Now().Before(stop) {
 		if _, err := w.Write(chunk); err != nil {
 			return err
 		}
@@ -49,7 +49,7 @@ func TestWriteDeadline_CutsOffClientThatStopsReading(t *testing.T) {
 	errs := make(chan error, 1)
 	start := make(chan time.Time, 1)
 	srv := timingtest.NewSmallBufferServer(t, deadlineStack(func(w http.ResponseWriter, _ *http.Request) {
-		start <- time.Now()
+		start <- clock.Now()
 		errs <- writeUntilError(w, 2*cutoffWait)
 	}))
 
@@ -57,7 +57,7 @@ func TestWriteDeadline_CutsOffClientThatStopsReading(t *testing.T) {
 
 	began := <-start
 	awaitWriteError(t, errs)
-	if elapsed := time.Since(began); elapsed < testWriteDeadline-deadlineSlack {
+	if elapsed := clock.Now().Sub(began); elapsed < testWriteDeadline-deadlineSlack {
 		t.Errorf("write cut off after %s, more than %s before the %s deadline", elapsed, deadlineSlack, testWriteDeadline)
 	}
 }
@@ -103,7 +103,7 @@ func TestExtendWriteDeadlineOnWrite_SlowButSteadyClientGetsWholeBody(t *testing.
 	conn, br := timingtest.SendGet(t, srv, "/", nil)
 	resp := timingtest.ReadResponse(t, conn, br)
 	defer func() { _ = resp.Body.Close() }()
-	began := time.Now()
+	began := clock.Now()
 	got := 0
 	buf := make([]byte, 32<<10)
 	pace := time.NewTicker(20 * time.Millisecond)
@@ -117,9 +117,9 @@ func TestExtendWriteDeadlineOnWrite_SlowButSteadyClientGetsWholeBody(t *testing.
 		<-pace.C
 	}
 	if got != size {
-		t.Fatalf("received %d of %d bytes after %s: steady slow client was cut off", got, size, time.Since(began))
+		t.Fatalf("received %d of %d bytes after %s: steady slow client was cut off", got, size, clock.Now().Sub(began))
 	}
-	if elapsed := time.Since(began); elapsed <= 3*testWriteDeadline {
+	if elapsed := clock.Now().Sub(began); elapsed <= 3*testWriteDeadline {
 		t.Fatalf("transfer took %s, not longer than the %s route deadline, so it proves nothing", elapsed, testWriteDeadline)
 	}
 }

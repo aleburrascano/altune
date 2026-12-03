@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/platform/outbound"
 	"altune/go-api/internal/search/internal/adapters/providers"
 	"altune/go-api/internal/search/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/music"
 	"context"
 	"encoding/json"
@@ -27,7 +28,7 @@ const (
 	spotifySearchQueryHash   = "db61238974d27839a136c9dc02bfdbe3fab7635f21cf85976ebff9a1ee281345"
 )
 
-func NewSpotifyAdapter(client *http.Client, now func() time.Time) *SpotifyAdapter {
+func NewSpotifyAdapter(client *http.Client, now clock.Func) *SpotifyAdapter {
 	return &SpotifyAdapter{client: client, resolver: newSpotifyTokenResolver(client, now)}
 }
 

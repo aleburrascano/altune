@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/download/internal/adapters/memory"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
 	"altune/go-api/internal/shared/ids"
 	"context"
@@ -60,7 +61,7 @@ func (s *scheduleSpy) schedule() error {
 func TestRetryAdmission_AdmitsTheFirstRetryOfAFailedTrack(t *testing.T) {
 	spy := &scheduleSpy{}
 
-	err := service.NewRetryAdmission(memory.MustNewCooldownStore(time.Now)).Admit(context.Background(), failedTrack(), spy.schedule)
+	err := service.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now)).Admit(context.Background(), failedTrack(), spy.schedule)
 
 	if err != nil || spy.calls != 1 {
 		t.Fatalf("Admit = %v with %d schedules, want nil and one schedule", err, spy.calls)
@@ -68,7 +69,7 @@ func TestRetryAdmission_AdmitsTheFirstRetryOfAFailedTrack(t *testing.T) {
 }
 
 func TestRetryAdmission_RefusesASecondRetryInsideTheCooldownWithoutScheduling(t *testing.T) {
-	admission := service.NewRetryAdmission(memory.MustNewCooldownStore(time.Now))
+	admission := service.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now))
 	track := failedTrack()
 	if err := admission.Admit(context.Background(), track, scheduleQueued); err != nil {
 		t.Fatalf("first Admit = %v, want nil", err)
@@ -101,7 +102,7 @@ func TestRetryAdmission_AdmitsAgainOnceTheOneMinuteCooldownElapsed(t *testing.T)
 }
 
 func TestRetryAdmission_AdmitsDistinctTracksIndependently(t *testing.T) {
-	admission := service.NewRetryAdmission(memory.MustNewCooldownStore(time.Now))
+	admission := service.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now))
 
 	if err := admission.Admit(context.Background(), failedTrack(), scheduleQueued); err != nil {
 		t.Errorf("first track Admit = %v, want nil", err)
@@ -117,7 +118,7 @@ func TestRetryAdmission_RefusesATrackThatHasNotFailed(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			spy := &scheduleSpy{}
 
-			err := service.NewRetryAdmission(memory.MustNewCooldownStore(time.Now)).Admit(context.Background(), track, spy.schedule)
+			err := service.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now)).Admit(context.Background(), track, spy.schedule)
 
 			if !errors.Is(err, domain.ErrRetryNotFailed) || spy.calls != 0 {
 				t.Errorf("Admit = %v with %d schedules, want ErrRetryNotFailed and none", err, spy.calls)
@@ -132,7 +133,7 @@ func TestReacquireAdmission_RefusesATrackThatIsNotStreamable(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			spy := &scheduleSpy{}
 
-			err := service.NewReacquireAdmission(memory.MustNewCooldownStore(time.Now)).Admit(context.Background(), track, spy.schedule)
+			err := service.NewReacquireAdmission(memory.MustNewCooldownStore(clock.Now)).Admit(context.Background(), track, spy.schedule)
 
 			if !errors.Is(err, domain.ErrReacquireNotReady) || spy.calls != 0 {
 				t.Errorf("Admit = %v with %d schedules, want ErrReacquireNotReady and none", err, spy.calls)
@@ -142,7 +143,7 @@ func TestReacquireAdmission_RefusesATrackThatIsNotStreamable(t *testing.T) {
 }
 
 func TestReacquireAdmission_AdmitsAStreamableTrackOnceThenHoldsTheCooldown(t *testing.T) {
-	admission := service.NewReacquireAdmission(memory.MustNewCooldownStore(time.Now))
+	admission := service.NewReacquireAdmission(memory.MustNewCooldownStore(clock.Now))
 	track := readyTrack()
 
 	if err := admission.Admit(context.Background(), track, scheduleQueued); err != nil {
@@ -154,7 +155,7 @@ func TestReacquireAdmission_AdmitsAStreamableTrackOnceThenHoldsTheCooldown(t *te
 }
 
 func TestAdmission_RetryAndReacquireWindowsAreIndependent(t *testing.T) {
-	store := memory.MustNewCooldownStore(time.Now)
+	store := memory.MustNewCooldownStore(clock.Now)
 	track := failedTrack()
 	if err := service.NewRetryAdmission(store).Admit(context.Background(), track, scheduleQueued); err != nil {
 		t.Fatalf("retry Admit = %v, want nil", err)
@@ -167,7 +168,7 @@ func TestAdmission_RetryAndReacquireWindowsAreIndependent(t *testing.T) {
 }
 
 func TestAdmission_TheCooldownLivesInTheStoreAndSurvivesARestart(t *testing.T) {
-	store := memory.MustNewCooldownStore(time.Now)
+	store := memory.MustNewCooldownStore(clock.Now)
 	retryTrack, reacquireTrack := failedTrack(), readyTrack()
 	if err := service.NewRetryAdmission(store).Admit(context.Background(), retryTrack, scheduleQueued); err != nil {
 		t.Fatalf("first retry Admit = %v, want nil", err)
@@ -185,7 +186,7 @@ func TestAdmission_TheCooldownLivesInTheStoreAndSurvivesARestart(t *testing.T) {
 }
 
 func TestRetryAdmission_AStoreErrorRefusesWithoutSchedulingAndKeepsTheCause(t *testing.T) {
-	store := memory.MustNewCooldownStore(time.Now)
+	store := memory.MustNewCooldownStore(clock.Now)
 	reserveErr := fmt.Errorf("reserve cooldown: %w", &pgconn.PgError{
 		Code:    "42P01",
 		Message: `relation "download_cooldowns" does not exist`,
@@ -205,7 +206,7 @@ func TestRetryAdmission_AStoreErrorRefusesWithoutSchedulingAndKeepsTheCause(t *t
 }
 
 func TestRetryAdmission_ARefusedScheduleRefundsTheCooldownAfterTheCallerHasGone(t *testing.T) {
-	admission := service.NewRetryAdmission(memory.MustNewCooldownStore(time.Now))
+	admission := service.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now))
 	track := failedTrack()
 	gone, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -219,7 +220,7 @@ func TestRetryAdmission_ARefusedScheduleRefundsTheCooldownAfterTheCallerHasGone(
 }
 
 func TestRetryAdmission_AFailedRefundStillReturnsTheScheduleError(t *testing.T) {
-	store := memory.MustNewCooldownStore(time.Now)
+	store := memory.MustNewCooldownStore(clock.Now)
 	releaseErr := errors.New("db down")
 	store.FailRelease(releaseErr)
 

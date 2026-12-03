@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"context"
 	"testing"
 	"testing/synctest"
@@ -29,12 +30,12 @@ func TestFanOutByIdentity_SlowProviderIsCutOffAtTheTenSecondDeadline(t *testing.
 			domain.ProviderITunes: slow,
 		}, memory.ArtistIdentities(store))
 
-		start := time.Now()
+		start := clock.Now()
 		resp, err := svc.GetAlbums(context.Background(), domain.ProviderDeezer, "d1", nil, 50)
 		if err != nil {
 			t.Fatalf("GetAlbums error = %v", err)
 		}
-		if elapsed := time.Since(start); elapsed != 10*time.Second {
+		if elapsed := clock.Now().Sub(start); elapsed != 10*time.Second {
 			t.Errorf("fan-out took %v, want the slow provider cut off at the 10s deadline", elapsed)
 		}
 		if len(resp.Items) != 1 || resp.Items[0].Title != "Fully Loaded" {

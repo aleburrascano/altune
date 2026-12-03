@@ -116,7 +116,7 @@ func TestPostgresTrackRepo_Add_DedupConflict(t *testing.T) {
 		t.Fatal("first Add() created = false, want true")
 	}
 
-	track2, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: track1.Title(), Artist: track1.Artist(), Album: track1.Album()}, time.Now, ids.Real)
+	track2, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: track1.Title(), Artist: track1.Artist(), Album: track1.Album()}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("NewTrack for dedup: %v", err)
 	}
@@ -141,7 +141,7 @@ func TestPostgresTrackRepo_ListForUser(t *testing.T) {
 	tracks := make([]*domain.Track, 3)
 	for i := 0; i < 3; i++ {
 		tracks[i] = newTestTrackForDB(t, userId)
-		librarytest.AmendTrack(tracks[i], func(s *librarytest.TrackSnapshot) { s.AddedAt = time.Now().UTC().Add(time.Duration(i) * time.Second) })
+		librarytest.AmendTrack(tracks[i], func(s *librarytest.TrackSnapshot) { s.AddedAt = clock.Now().UTC().Add(time.Duration(i) * time.Second) })
 		cleanupTrack(t, pool, tracks[i].ID(), userId)
 		if _, _, err := repo.Add(ctx, tracks[i]); err != nil {
 			t.Fatalf("Add track %d: %v", i, err)
@@ -1192,12 +1192,12 @@ func TestPostgresTrackRepo_ARelabelOntoAnotherOfTheUsersTracksFailsAndLandsNothi
 	ctx := context.Background()
 	userId := ids.NewUserId(uuid.New())
 
-	existing, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It’s Only Love (classic version)", Artist: "Bryan Adams", Album: "It’s Only Love"}, time.Now, ids.Real)
+	existing, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It’s Only Love (classic version)", Artist: "Bryan Adams", Album: "It’s Only Love"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatal(err)
 	}
 	addAndLoadForRelabel(ctx, t, repo, pool, existing)
-	studio, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It's Only Love", Artist: "Bryan Adams", Album: "Reckless"}, time.Now, ids.Real)
+	studio, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It's Only Love", Artist: "Bryan Adams", Album: "Reckless"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1231,7 +1231,7 @@ func TestPostgresTrackRepo_AStaleRelabelWritesNoLabelColumns(t *testing.T) {
 	ctx := context.Background()
 	userId := ids.NewUserId(uuid.New())
 
-	studio, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It's Only Love " + uuid.New().String()[:8], Artist: "Bryan Adams", Album: "Reckless"}, time.Now, ids.Real)
+	studio, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It's Only Love " + uuid.New().String()[:8], Artist: "Bryan Adams", Album: "Reckless"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1262,7 +1262,7 @@ func TestPostgresTrackRepo_ARelabelThatClearsYearISRCAndLengthStoresNulls(t *tes
 	ctx := context.Background()
 	userId := ids.NewUserId(uuid.New())
 
-	studio, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It's Only Love " + uuid.New().String()[:8], Artist: "Bryan Adams", Album: "Reckless"}, time.Now, ids.Real)
+	studio, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It's Only Love " + uuid.New().String()[:8], Artist: "Bryan Adams", Album: "Reckless"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1308,7 +1308,7 @@ func TestPostgresTrackRepo_AReloadedRelabelledTrackDoesNotRewriteLabelsOnItsNext
 	ctx := context.Background()
 	userId := ids.NewUserId(uuid.New())
 
-	studio, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It's Only Love " + uuid.New().String()[:8], Artist: "Bryan Adams", Album: "Reckless"}, time.Now, ids.Real)
+	studio, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It's Only Love " + uuid.New().String()[:8], Artist: "Bryan Adams", Album: "Reckless"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatal(err)
 	}

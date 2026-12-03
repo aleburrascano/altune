@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -23,12 +22,12 @@ func TestWire_TrackAddedToLibraryEventCarriesTheTrackResponseShape(t *testing.T)
 	repo := memory.NewTrackRepo()
 	published := &memory.RecordingPlaylistPublisher{}
 	tracks := handler.MustNewTrackHandler(
-		service.MustNewAddTrackService(repo, handler.NewWireEvents(published), &memory.Scheduler{}, time.Now, ids.Real),
+		service.MustNewAddTrackService(repo, handler.NewWireEvents(published), &memory.Scheduler{}, clock.Now, ids.Real),
 		service.NewListTracksService(repo),
 		service.NewGetTrackStatusService(repo),
 		service.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)),
 		service.NewSetTrackNumberService(repo),
-		handler.NewFeaturedArtistHandler(service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, time.Now), service.NewListFeaturingService(repo)), time.Now)
+		handler.NewFeaturedArtistHandler(service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now), service.NewListFeaturingService(repo)), clock.Now)
 	router := newRouter()
 	router.Route("/tracks", func(r chi.Router) { r.Mount("/", tracks.Routes()) })
 

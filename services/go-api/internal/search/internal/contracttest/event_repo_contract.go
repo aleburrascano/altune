@@ -3,6 +3,7 @@ package contracttest
 import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"encoding/json"
@@ -82,10 +83,10 @@ func countsFor(t *testing.T, counts []ports.QueryCount, err error, queries ...st
 
 const eventWindowSpan = time.Hour
 
-func eventWindow() time.Time { return time.Now().Add(-eventWindowSpan) }
+func eventWindow() time.Time { return clock.Now().Add(-eventWindowSpan) }
 
 func contractNoResultSearchesAreCounted(t *testing.T, r EventRepoUnderTest) {
-	user, now := r.NewUser(t), time.Now()
+	user, now := r.NewUser(t), clock.Now()
 	rare, common := uniqueQuery(), uniqueQuery()
 	appendEventOrFail(t, r, searchEvent(user, rare, true, now))
 	for range 2 {
@@ -113,7 +114,7 @@ func positionOf(counts []ports.QueryCount, query string) int {
 
 func contractFoundSearchIsNotNoResult(t *testing.T, r EventRepoUnderTest) {
 	user, query := r.NewUser(t), uniqueQuery()
-	appendEventOrFail(t, r, searchEvent(user, query, false, time.Now()))
+	appendEventOrFail(t, r, searchEvent(user, query, false, clock.Now()))
 
 	counts, err := r.NoResultSearches(t.Context(), eventWindow(), eventQueryLimit)
 
@@ -124,7 +125,7 @@ func contractFoundSearchIsNotNoResult(t *testing.T, r EventRepoUnderTest) {
 
 func contractOldSearchIsOutsideTheWindow(t *testing.T, r EventRepoUnderTest) {
 	user, query := r.NewUser(t), uniqueQuery()
-	appendEventOrFail(t, r, searchEvent(user, query, true, time.Now().Add(-2*eventWindowSpan)))
+	appendEventOrFail(t, r, searchEvent(user, query, true, clock.Now().Add(-2*eventWindowSpan)))
 
 	counts, err := r.NoResultSearches(t.Context(), eventWindow(), eventQueryLimit)
 
@@ -135,7 +136,7 @@ func contractOldSearchIsOutsideTheWindow(t *testing.T, r EventRepoUnderTest) {
 
 func contractEventIdIsIdempotent(t *testing.T, r EventRepoUnderTest) {
 	user, query := r.NewUser(t), uniqueQuery()
-	event := searchEvent(user, query, true, time.Now())
+	event := searchEvent(user, query, true, clock.Now())
 	event.EventId = domain.EventID(uuid.NewString())
 
 	appendEventOrFail(t, r, event)
@@ -149,7 +150,7 @@ func contractEventIdIsIdempotent(t *testing.T, r EventRepoUnderTest) {
 
 func contractUnclickedSearchIsReported(t *testing.T, r EventRepoUnderTest) {
 	user, query := r.NewUser(t), uniqueQuery()
-	appendEventOrFail(t, r, searchEvent(user, query, false, time.Now()))
+	appendEventOrFail(t, r, searchEvent(user, query, false, clock.Now()))
 
 	counts, err := r.NonZeroNoClickQueries(t.Context(), eventWindow(), eventQueryLimit)
 
@@ -160,13 +161,13 @@ func contractUnclickedSearchIsReported(t *testing.T, r EventRepoUnderTest) {
 
 func contractClickedSearchIsNotReported(t *testing.T, r EventRepoUnderTest) {
 	user, query := r.NewUser(t), uniqueQuery()
-	search := searchEvent(user, query, false, time.Now())
+	search := searchEvent(user, query, false, clock.Now())
 	appendEventOrFail(t, r, search)
 	appendEventOrFail(t, r, domain.InteractionEvent{
 		UserId:     user,
 		Type:       domain.InteractionTypeResultClicked,
 		SearchId:   search.SearchId,
-		OccurredAt: time.Now(),
+		OccurredAt: clock.Now(),
 	})
 
 	counts, err := r.NonZeroNoClickQueries(t.Context(), eventWindow(), eventQueryLimit)
@@ -186,7 +187,7 @@ const (
 	otherUserFollowUp   = 10 * time.Second
 )
 
-func abandonedStart() time.Time { return time.Now().Add(-abandonedSearchAge) }
+func abandonedStart() time.Time { return clock.Now().Add(-abandonedSearchAge) }
 
 func abandonedCounts(t *testing.T, r EventRepoUnderTest, queries ...string) map[string]int {
 	t.Helper()

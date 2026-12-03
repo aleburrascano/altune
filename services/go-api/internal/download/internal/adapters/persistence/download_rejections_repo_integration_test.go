@@ -3,6 +3,7 @@ package persistence_test
 import (
 	"altune/go-api/internal/download/internal/adapters/persistence"
 	"altune/go-api/internal/download/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
 	"context"
@@ -52,7 +53,7 @@ func TestPostgresRejectionStore_ActiveReturnsTheRecordedBasis(t *testing.T) {
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
 
-	prior, err := store.Active(ctx, mustTrackId(trackID), time.Now().Add(-30*24*time.Hour))
+	prior, err := store.Active(ctx, mustTrackId(trackID), clock.Now().Add(-30*24*time.Hour))
 	if err != nil {
 		t.Fatalf("Active(...) = %v, want nil", err)
 	}
@@ -83,7 +84,7 @@ func TestPostgresRejectionStore_RecordThenActiveKeysReturnsRecordedKeys(t *testi
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
 
-	keys, err := activeKeys(store, ctx, trackID, time.Now().Add(-30*24*time.Hour))
+	keys, err := activeKeys(store, ctx, trackID, clock.Now().Add(-30*24*time.Hour))
 	if err != nil {
 		t.Fatalf("ActiveKeys(...) = %v, want nil", err)
 	}
@@ -106,7 +107,7 @@ func TestPostgresRejectionStore_AnUpperCaseTrackIdFindsTheRowRecordedFromTheType
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
 
-	keys, err := activeKeys(store, ctx, strings.ToUpper(lower), time.Now().Add(-30*24*time.Hour))
+	keys, err := activeKeys(store, ctx, strings.ToUpper(lower), clock.Now().Add(-30*24*time.Hour))
 	if err != nil {
 		t.Fatalf("Active(...) = %v, want nil", err)
 	}
@@ -178,7 +179,7 @@ func TestPostgresRejectionStore_ActiveKeysExcludesKeysRejectedBeforeSince(t *tes
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
 
-	keys, err := activeKeys(store, ctx, trackID, time.Now().Add(-30*24*time.Hour))
+	keys, err := activeKeys(store, ctx, trackID, clock.Now().Add(-30*24*time.Hour))
 	if err != nil {
 		t.Fatalf("ActiveKeys(...) = %v, want nil", err)
 	}
@@ -266,7 +267,7 @@ func TestPostgresRejectionStore_ReRecordingAStaleKeyMakesItActiveAgain(t *testin
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
 
-	keys, err := activeKeys(store, ctx, trackID, time.Now().Add(-30*24*time.Hour))
+	keys, err := activeKeys(store, ctx, trackID, clock.Now().Add(-30*24*time.Hour))
 	if err != nil {
 		t.Fatalf("ActiveKeys(...) = %v, want nil", err)
 	}
@@ -292,7 +293,7 @@ func TestPostgresRejectionStore_ActiveKeysOnlyReturnsTheRequestedTracksKeys(t *t
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
 
-	keys, err := activeKeys(store, ctx, trackA, time.Now().Add(-30*24*time.Hour))
+	keys, err := activeKeys(store, ctx, trackA, clock.Now().Add(-30*24*time.Hour))
 	if err != nil {
 		t.Fatalf("ActiveKeys(...) = %v, want nil", err)
 	}
@@ -307,7 +308,7 @@ func TestPostgresRejectionStore_ActiveKeysForATrackWithNoRejectionsIsEmpty(t *te
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresRejectionStore(pool)
 
-	keys, err := activeKeys(store, context.Background(), uuid.NewString(), time.Now().Add(-30*24*time.Hour))
+	keys, err := activeKeys(store, context.Background(), uuid.NewString(), clock.Now().Add(-30*24*time.Hour))
 	if err != nil {
 		t.Fatalf("ActiveKeys(...) = %v, want nil", err)
 	}
@@ -331,7 +332,7 @@ func TestPostgresRejectionStore_SourceKeyWithQuotesAndUnicodeRoundTripsVerbatim(
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
 
-	keys, err := activeKeys(store, ctx, trackID, time.Now().Add(-30*24*time.Hour))
+	keys, err := activeKeys(store, ctx, trackID, clock.Now().Add(-30*24*time.Hour))
 	if err != nil {
 		t.Fatalf("ActiveKeys(...) = %v, want nil", err)
 	}
@@ -348,7 +349,7 @@ func TestPostgresRejectionStore_ActiveKeysWithCancelledContextReturnsError(t *te
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	_, err := activeKeys(store, ctx, uuid.NewString(), time.Now().Add(-30*24*time.Hour))
+	_, err := activeKeys(store, ctx, uuid.NewString(), clock.Now().Add(-30*24*time.Hour))
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("ActiveKeys with a cancelled context = %v, want an error wrapping context.Canceled", err)
 	}
@@ -380,7 +381,7 @@ func TestPostgresRejectionStore_RecordBatchWithOneInvalidRecordStoresNothing(t *
 	if err == nil {
 		t.Fatal("Record with an empty SourceKey in the batch = nil, want an error")
 	}
-	keys, err := activeKeys(store, ctx, trackID, time.Now().Add(-30*24*time.Hour))
+	keys, err := activeKeys(store, ctx, trackID, clock.Now().Add(-30*24*time.Hour))
 	if err != nil {
 		t.Fatalf("ActiveKeys(...) = %v, want nil", err)
 	}
@@ -461,7 +462,7 @@ func TestPostgresRejectionStore_ConcurrentRecordsOfTheSameKeysAllSucceed(t *test
 			t.Errorf("concurrent Record(...) = %v, want nil", err)
 		}
 	}
-	keys, err := activeKeys(store, ctx, trackID, time.Now().Add(-30*24*time.Hour))
+	keys, err := activeKeys(store, ctx, trackID, clock.Now().Add(-30*24*time.Hour))
 	if err != nil {
 		t.Fatalf("ActiveKeys(...) = %v, want nil", err)
 	}
@@ -489,11 +490,11 @@ func TestPostgresRejectionStore_PruneDeletesRowsOlderThanRetentionAndKeepsNewer(
 		}
 	}
 
-	if _, err := store.Prune(ctx, time.Now()); err != nil {
+	if _, err := store.Prune(ctx, clock.Now()); err != nil {
 		t.Fatalf("Prune(...) = %v, want nil", err)
 	}
 
-	keys, err := activeKeys(store, ctx, trackID, time.Now().Add(-90*24*time.Hour))
+	keys, err := activeKeys(store, ctx, trackID, clock.Now().Add(-90*24*time.Hour))
 	if err != nil {
 		t.Fatalf("ActiveKeys(...) = %v, want nil", err)
 	}
@@ -520,7 +521,7 @@ func TestPostgresRejectionStore_PruneRemovesMoreRowsThanOneBatch(t *testing.T) {
 		t.Fatalf("seed rejections: %v", err)
 	}
 
-	if _, err := store.Prune(ctx, time.Now()); err != nil {
+	if _, err := store.Prune(ctx, clock.Now()); err != nil {
 		t.Fatalf("Prune(...) = %v, want nil", err)
 	}
 
@@ -547,7 +548,7 @@ func TestPostgresRejectionStore_ARejectionJudgedWithNoLengthOrMBIDKeepsAnEmptyBa
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
 
-	prior, err := store.Active(ctx, mustTrackId(trackID), time.Now().Add(-30*24*time.Hour))
+	prior, err := store.Active(ctx, mustTrackId(trackID), clock.Now().Add(-30*24*time.Hour))
 	if err != nil {
 		t.Fatalf("Active(...) = %v, want nil", err)
 	}
@@ -579,7 +580,7 @@ func TestPostgresRejectionStore_ReRecordingALegacyRowWritesItsBasis(t *testing.T
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
 
-	prior, err := store.Active(ctx, mustTrackId(trackID), time.Now().Add(-30*24*time.Hour))
+	prior, err := store.Active(ctx, mustTrackId(trackID), clock.Now().Add(-30*24*time.Hour))
 	if err != nil {
 		t.Fatalf("Active(...) = %v, want nil", err)
 	}
@@ -608,7 +609,7 @@ func TestPostgresRejectionStore_ReRecordingOnANewBasisReplacesTheOldOne(t *testi
 		t.Fatalf("second Record(...) = %v, want nil", err)
 	}
 
-	prior, err := store.Active(ctx, mustTrackId(trackID), time.Now().Add(-30*24*time.Hour))
+	prior, err := store.Active(ctx, mustTrackId(trackID), clock.Now().Add(-30*24*time.Hour))
 	if err != nil {
 		t.Fatalf("Active(...) = %v, want nil", err)
 	}
@@ -634,12 +635,12 @@ func TestPostgresRejectionStore_PruneRemovesRowsOfADeletedTrack(t *testing.T) {
 		t.Fatalf("delete track: %v", err)
 	}
 
-	pruned, err := store.Prune(ctx, time.Now())
+	pruned, err := store.Prune(ctx, clock.Now())
 	if err != nil {
 		t.Fatalf("Prune(...) = %v, want nil", err)
 	}
 
-	since := time.Now().Add(-30 * 24 * time.Hour)
+	since := clock.Now().Add(-30 * 24 * time.Hour)
 	if keys, _ := activeKeys(store, ctx, deleted, since); len(keys) != 0 {
 		t.Errorf("rejections of the deleted track after Prune = %v, want none", keys)
 	}
@@ -674,7 +675,7 @@ func TestPostgresRejectionStore_PruneKeepsARejectionStoredUnderTheUppercaseIDOfA
 		t.Fatalf("seed rejection: %v", err)
 	}
 
-	if _, err := store.Prune(ctx, time.Now()); err != nil {
+	if _, err := store.Prune(ctx, clock.Now()); err != nil {
 		t.Fatalf("Prune(...) = %v, want nil", err)
 	}
 
@@ -699,7 +700,7 @@ func TestPostgresRejectionStore_PruneSucceedsWhenATrackIDIsNotAUUID(t *testing.T
 		}
 	}
 
-	if _, err := store.Prune(ctx, time.Now()); err != nil {
+	if _, err := store.Prune(ctx, clock.Now()); err != nil {
 		t.Fatalf("Prune(...) with a non-uuid track id stored = %v, want nil", err)
 	}
 
@@ -728,7 +729,7 @@ func TestPostgresRejectionStore_PruneKeepsRowsOfATrackDeletedAndRecreatedWithThe
 		t.Fatalf("re-create track: %v", err)
 	}
 
-	if _, err := store.Prune(ctx, time.Now()); err != nil {
+	if _, err := store.Prune(ctx, clock.Now()); err != nil {
 		t.Fatalf("Prune(...) = %v, want nil", err)
 	}
 
@@ -758,7 +759,7 @@ func TestPostgresRejectionStore_PruneRemovesOrphansFillingExactlyTwoBatchesAndKe
 		t.Fatalf("delete track: %v", err)
 	}
 
-	if _, err := store.Prune(ctx, time.Now()); err != nil {
+	if _, err := store.Prune(ctx, clock.Now()); err != nil {
 		t.Fatalf("Prune(...) = %v, want nil", err)
 	}
 
@@ -776,7 +777,7 @@ func TestPostgresRejectionStore_PruneCountsAnOrphanOlderThanRetentionOnce(t *tes
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresRejectionStore(pool)
 	ctx := context.Background()
-	if _, err := store.Prune(ctx, time.Now()); err != nil {
+	if _, err := store.Prune(ctx, clock.Now()); err != nil {
 		t.Fatalf("draining Prune(...) = %v, want nil", err)
 	}
 	live := insertFailedTrack(t, pool).ID.UUID().String()
@@ -800,7 +801,7 @@ func TestPostgresRejectionStore_PruneCountsAnOrphanOlderThanRetentionOnce(t *tes
 		}
 	}
 
-	pruned, err := store.Prune(ctx, time.Now())
+	pruned, err := store.Prune(ctx, clock.Now())
 	if err != nil {
 		t.Fatalf("Prune(...) = %v, want nil", err)
 	}
@@ -811,7 +812,7 @@ func TestPostgresRejectionStore_PruneCountsAnOrphanOlderThanRetentionOnce(t *tes
 	if got := countRejectionsOf(t, pool, orphan); got != 0 {
 		t.Errorf("orphan rejections after Prune = %d, want 0", got)
 	}
-	if keys, _ := activeKeys(store, ctx, live, time.Now().Add(-365*24*time.Hour)); len(keys) != 1 || keys[0] != "live-fresh" {
+	if keys, _ := activeKeys(store, ctx, live, clock.Now().Add(-365*24*time.Hour)); len(keys) != 1 || keys[0] != "live-fresh" {
 		t.Errorf("live track keys after Prune = %v, want [live-fresh]", keys)
 	}
 }

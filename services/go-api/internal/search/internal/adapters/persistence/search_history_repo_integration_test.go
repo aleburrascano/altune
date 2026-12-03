@@ -51,7 +51,7 @@ func TestPostgresSearchHistoryRepo_EraseSearchTextForUser(t *testing.T) {
 	})
 
 	suffix := uuid.New().String()[:8]
-	now := time.Now().UTC()
+	now := clock.Now().UTC()
 	seedHistoryEntry(t, repo, userA, "hist a1 "+suffix, now.Add(-3*time.Minute))
 	seedHistoryEntry(t, repo, userA, "hist a2 "+suffix, now.Add(-2*time.Minute))
 	seedHistoryEntry(t, repo, userA, "hist a3 "+suffix, now.Add(-1*time.Minute))
@@ -95,7 +95,7 @@ func TestPostgresSearchHistoryRepo_ListDistinctRecent_LimitBoundary(t *testing.T
 	})
 
 	suffix := uuid.New().String()[:8]
-	now := time.Now().UTC()
+	now := clock.Now().UTC()
 	for i := 0; i < 3; i++ {
 		seedHistoryEntry(t, repo, userId, "limit q"+string(rune('a'+i))+" "+suffix,
 			now.Add(time.Duration(i)*time.Second))
@@ -133,7 +133,7 @@ func seedSearchTextOf(t *testing.T, pool *pgxpool.Pool, owner ids.UserId, queryN
 		UserId: owner, Type: domain.InteractionTypeResultClicked, SearchId: domain.SearchID(searchID),
 		Payload: memory.Payload(map[string]any{domain.PayloadKeyResultSignature: "sig " + queryNorm}),
 	})
-	seedHistoryEntry(t, persistence.NewPostgresSearchHistoryRepository(pool), owner, queryNorm, time.Now().UTC())
+	seedHistoryEntry(t, persistence.NewPostgresSearchHistoryRepository(pool), owner, queryNorm, clock.Now().UTC())
 	return searchID
 }
 
@@ -212,7 +212,7 @@ func TestClearSearchHistory_ALateInsertOfASearchBegunBeforeTheClearLeavesNoRow(t
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	owner := newClearHistoryTestUser(t, pool)
-	began := time.Now().UTC().Add(-time.Second)
+	began := clock.Now().UTC().Add(-time.Second)
 
 	clearSearchHistoryOf(t, pool, owner)
 	seedHistoryEntry(t, persistence.NewPostgresSearchHistoryRepository(pool), owner, "late insert "+uuid.New().String()[:8], began)
@@ -227,7 +227,7 @@ func TestClearSearchHistory_ALateSearchPerformedEventKeepsNoSearchText(t *testin
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	owner := newClearHistoryTestUser(t, pool)
-	began := time.Now().UTC().Add(-time.Second)
+	began := clock.Now().UTC().Add(-time.Second)
 
 	clearSearchHistoryOf(t, pool, owner)
 	appendOrFatal(t.Context(), t, persistence.NewPostgresEventStore(pool, clock.Now), domain.InteractionEvent{
@@ -251,13 +251,13 @@ func TestClearSearchHistory_ASearchBeginningAfterTheEraseStillRecords(t *testing
 		t.Fatalf("NewSearchQuery: %v", err)
 	}
 
-	recorder, err := service.NewRecordSearchHistoryService(persistence.NewPostgresSearchHistoryRepository(pool), time.Now, ids.Real)
+	recorder, err := service.NewRecordSearchHistoryService(persistence.NewPostgresSearchHistoryRepository(pool), clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("NewRecordSearchHistoryService: %v", err)
 	}
-	recorder.Record(context.Background(), owner, query, "after erase", time.Now().UTC())
+	recorder.Record(context.Background(), owner, query, "after erase", clock.Now().UTC())
 	appendOrFatal(t.Context(), t, persistence.NewPostgresEventStore(pool, clock.Now), domain.InteractionEvent{
-		UserId: owner, Type: domain.InteractionTypeSearchPerformed, OccurredAt: time.Now().UTC(),
+		UserId: owner, Type: domain.InteractionTypeSearchPerformed, OccurredAt: clock.Now().UTC(),
 		QueryNorm: "after erase", SearchId: domain.SearchID(uuid.New().String()),
 		Payload: memory.Payload(map[string]any{"zero_result": false}),
 	})
@@ -303,7 +303,7 @@ func TestClearSearchHistory_AnInsertRacingAnOpenEraseLeavesNoSearchText(t *testi
 	pool := dbtest.Pool(t)
 	owner := newClearHistoryTestUser(t, pool)
 	ctx := context.Background()
-	began := time.Now().UTC().Add(-time.Second)
+	began := clock.Now().UTC().Add(-time.Second)
 	suffix := uuid.New().String()[:8]
 
 	gate := newCommitGate()
@@ -394,7 +394,7 @@ func TestPostgresSearchHistoryRepo_Insert_AResendWithinTheWindowInsertsOnce(t *t
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresSearchHistoryRepository(pool)
 	owner := newResendTestUser(t, pool)
-	first := time.Now().UTC()
+	first := clock.Now().UTC()
 
 	seedHistoryEntry(t, repo, owner, "resend radiohead", first)
 	seedHistoryEntry(t, repo, owner, "resend radiohead", first.Add(resendWithinWindow))
@@ -409,7 +409,7 @@ func TestPostgresSearchHistoryRepo_Insert_TheSameQueryAfterTheWindowInsertsAgain
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresSearchHistoryRepository(pool)
 	owner := newResendTestUser(t, pool)
-	first := time.Now().UTC().Add(-pastTheWindow)
+	first := clock.Now().UTC().Add(-pastTheWindow)
 
 	seedHistoryEntry(t, repo, owner, "again radiohead", first)
 	seedHistoryEntry(t, repo, owner, "again radiohead", first.Add(pastTheWindow))
@@ -424,7 +424,7 @@ func TestPostgresSearchHistoryRepo_Insert_ADifferentQueryWithinTheWindowInserts(
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresSearchHistoryRepository(pool)
 	owner := newResendTestUser(t, pool)
-	first := time.Now().UTC()
+	first := clock.Now().UTC()
 
 	seedHistoryEntry(t, repo, owner, "radiohead", first)
 	seedHistoryEntry(t, repo, owner, "the national", first.Add(resendWithinWindow))
@@ -439,7 +439,7 @@ func TestPostgresSearchHistoryRepo_Insert_ConcurrentResendsOfOneQueryLeaveOneRow
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresSearchHistoryRepository(pool)
 	owner := newResendTestUser(t, pool)
-	at := time.Now().UTC()
+	at := clock.Now().UTC()
 
 	errs := make(chan error, concurrentResends)
 	var wg sync.WaitGroup

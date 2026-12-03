@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/library/internal/adapters/persistence"
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
 	"context"
@@ -16,7 +17,7 @@ import (
 
 func seedLibraryTrack(t *testing.T, repo *persistence.PostgresCatalogTrackRepository, userId ids.UserId, spec libraryTrackSpec) *domain.Track {
 	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: spec.title, Artist: spec.artist, Album: spec.album}, time.Now, ids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: spec.title, Artist: spec.artist, Album: spec.album}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("NewTrack(%q): %v", spec.title, err)
 	}
@@ -74,7 +75,7 @@ func TestPostgresTrackRepo_ListFilteredForUser_SortOrder(t *testing.T) {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
-	base := time.Now().UTC().Truncate(time.Second)
+	base := clock.Now().UTC().Truncate(time.Second)
 	seedLibraryTrack(t, repo, userId, libraryTrackSpec{
 		title: "Alpha", artist: "Artist A", album: "Alpha Album",
 		year: new(2000), addedAt: base.Add(-3 * time.Hour),
@@ -118,7 +119,7 @@ func TestPostgresTrackRepo_ListFilteredForUser_IlikeMatching(t *testing.T) {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
-	base := time.Now().UTC().Truncate(time.Second)
+	base := clock.Now().UTC().Truncate(time.Second)
 	seedLibraryTrack(t, repo, userId, libraryTrackSpec{
 		title: "Concert 50% Discount", artist: "Promo", album: "Deals",
 		addedAt: base.Add(-3 * time.Hour),
@@ -183,7 +184,7 @@ func TestPostgresTrackRepo_ListAlbumsForUser_SortOrder(t *testing.T) {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
-	base := time.Now().UTC().Truncate(time.Second)
+	base := clock.Now().UTC().Truncate(time.Second)
 	seedLibraryTrack(t, repo, userId, libraryTrackSpec{
 		title: "t1", artist: "Zed", album: "Avenue",
 		year: new(1990), addedAt: base.Add(-3 * time.Hour),
@@ -224,7 +225,7 @@ func TestPostgresTrackRepo_ListAlbumsForUser_RespectsLimit(t *testing.T) {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
-	base := time.Now().UTC().Truncate(time.Second)
+	base := clock.Now().UTC().Truncate(time.Second)
 	seedLibraryTrack(t, repo, userId, libraryTrackSpec{
 		title: "l1", artist: "Ann", album: "Album One", addedAt: base.Add(-3 * time.Hour),
 	})
@@ -265,7 +266,7 @@ func TestPostgresTrackRepo_ListArtistsForUser_RespectsLimit(t *testing.T) {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
-	base := time.Now().UTC().Truncate(time.Second)
+	base := clock.Now().UTC().Truncate(time.Second)
 	seedLibraryTrack(t, repo, userId, libraryTrackSpec{
 		title: "r1", artist: "Ann", album: "a1", addedAt: base.Add(-3 * time.Hour),
 	})
@@ -295,7 +296,7 @@ func TestPostgresTrackRepo_ListAlbumsForUser_IlikeMatching(t *testing.T) {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
-	base := time.Now().UTC().Truncate(time.Second)
+	base := clock.Now().UTC().Truncate(time.Second)
 	seedLibraryTrack(t, repo, userId, libraryTrackSpec{
 		title: "s1", artist: "Solo Artist", album: "Blue Skies",
 		addedAt: base.Add(-2 * time.Hour),
@@ -340,7 +341,7 @@ func TestPostgresTrackRepo_LibraryGrouping_CoalescesCanonicalVariants(t *testing
 		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
-	base := time.Now().UTC().Truncate(time.Second)
+	base := clock.Now().UTC().Truncate(time.Second)
 	seedLibraryTrack(t, repo, userId, libraryTrackSpec{
 		title: "Halo", artist: "Beyoncé", album: "I Am... Sasha Fierce",
 		addedAt: base.Add(-2 * time.Hour),
@@ -391,7 +392,7 @@ func TestPostgresTrackRepo_ListArtistsForUser_SortOrder(t *testing.T) {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
-	base := time.Now().UTC().Truncate(time.Second)
+	base := clock.Now().UTC().Truncate(time.Second)
 	seedLibraryTrack(t, repo, userId, libraryTrackSpec{
 		title: "a1", artist: "Alpha Artist", album: "x1",
 		addedAt: base.Add(-3 * time.Hour),
@@ -431,7 +432,7 @@ func TestPostgresTrackRepo_ListArtistsForUser_IlikeMatching(t *testing.T) {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
-	base := time.Now().UTC().Truncate(time.Second)
+	base := clock.Now().UTC().Truncate(time.Second)
 	seedLibraryTrack(t, repo, userId, libraryTrackSpec{
 		title: "n1", artist: "The BEATLES", album: "y1",
 		addedAt: base.Add(-2 * time.Hour),
@@ -459,7 +460,7 @@ func TestPostgresTrackRepo_ListFilteredForUser_TotalIsExactOnEveryPage(t *testin
 		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
-	base := time.Now().UTC().Truncate(time.Second)
+	base := clock.Now().UTC().Truncate(time.Second)
 	for i, title := range []string{"Moon One", "Sun Two", "Moon Three", "Sun Four", "Moon Five"} {
 		seedLibraryTrack(t, repo, userId, libraryTrackSpec{
 			title: title, artist: "Artist", album: "Album",
@@ -519,7 +520,7 @@ func TestPostgresTrackRepo_ListAlbumsForUser_PagesCoverEveryTiedGroupOnce(t *tes
 		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
-	addedAt := time.Now().UTC().Truncate(time.Second)
+	addedAt := clock.Now().UTC().Truncate(time.Second)
 	for i, artist := range tiedArtistNames() {
 		seedLibraryTrack(t, repo, userId, libraryTrackSpec{
 			title: "t" + strconv.Itoa(i), artist: artist, album: "Greatest Hits",
@@ -559,7 +560,7 @@ func TestPostgresTrackRepo_ListArtistsForUser_PagesCoverEveryTiedGroupOnce(t *te
 		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
-	addedAt := time.Now().UTC().Truncate(time.Second)
+	addedAt := clock.Now().UTC().Truncate(time.Second)
 	for i, artist := range tiedArtistNames() {
 		seedLibraryTrack(t, repo, userId, libraryTrackSpec{
 			title: "t" + strconv.Itoa(i), artist: artist, album: "x" + strconv.Itoa(i), addedAt: addedAt,
@@ -594,7 +595,7 @@ func TestPostgresTrackRepo_ListAlbumsForUser_GroupsACompilationByItsAlbumArtist(
 		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 
-	base := time.Now().UTC().Truncate(time.Second)
+	base := clock.Now().UTC().Truncate(time.Second)
 	for i, artist := range []string{"Adele", "Drake"} {
 		seedLibraryTrack(t, repo, userId, libraryTrackSpec{
 			title: "c" + strconv.Itoa(i), artist: artist, album: "Now 100",

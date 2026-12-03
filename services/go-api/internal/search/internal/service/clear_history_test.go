@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
 	"altune/go-api/internal/shared/ids"
 	"context"
@@ -82,7 +83,7 @@ func TestNewClearSearchHistoryService_RefusesANilClock(t *testing.T) {
 }
 
 func TestNewClearSearchHistoryService_RefusesAMissingRepository(t *testing.T) {
-	svc, err := service.NewClearSearchHistoryService(nil, time.Now)
+	svc, err := service.NewClearSearchHistoryService(nil, clock.Now)
 
 	if svc != nil || !errors.Is(err, domain.ErrHistoryCollaboratorRequired) {
 		t.Fatalf("got (%v, %v), want a refusal wrapping history.ErrCollaboratorRequired", svc, err)

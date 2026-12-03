@@ -23,7 +23,7 @@ type API interface {
 type Client struct {
 	api     API
 	tenancy string
-	now     func() time.Time
+	now     clock.Func
 }
 
 func NewFromInstancePrincipal(now clock.Func) (*Client, error) {

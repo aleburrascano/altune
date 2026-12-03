@@ -1,6 +1,7 @@
 package httpserver_test
 
 import (
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/httpserver"
 	"net/http"
 	"net/http/httptest"
@@ -49,7 +50,7 @@ func TestObserveRequests_EveryObserverReadsTheSameOutcomeFromOneMeasurement(t *t
 func TestObserveRoutes_OnlyTheRoutesUnderItAreObservedAndShareTheOneMeasurement(t *testing.T) {
 	var global, routed []httpserver.Outcome
 	router := chi.NewRouter()
-	router.Use(httpserver.ObserveRequests(time.Now, recordingObserver(&global)))
+	router.Use(httpserver.ObserveRequests(clock.Now, recordingObserver(&global)))
 	router.Group(func(r chi.Router) {
 		r.Use(httpserver.ObserveRoutes(recordingObserver(&routed)))
 		r.Get("/observed", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) })
@@ -82,7 +83,7 @@ func TestObserveRequests_FinishersRunInReverseOrderAndAPanickingOneDoesNotStopTh
 			}
 		}
 	}
-	handler := httpserver.ObserveRequests(time.Now, observer("outer", false), observer("middle", true), observer("inner", false))(
+	handler := httpserver.ObserveRequests(clock.Now, observer("outer", false), observer("middle", true), observer("inner", false))(
 		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
 	rec := httptest.NewRecorder()
 
@@ -98,7 +99,7 @@ func TestObserveRequests_FinishersRunInReverseOrderAndAPanickingOneDoesNotStopTh
 
 func TestObserveRequests_AnObserverMayDeclineARequest(t *testing.T) {
 	declining := func(r *http.Request) (*http.Request, func(httpserver.Outcome)) { return r, nil }
-	handler := httpserver.ObserveRequests(time.Now, declining)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	handler := httpserver.ObserveRequests(clock.Now, declining)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 
 	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
 }

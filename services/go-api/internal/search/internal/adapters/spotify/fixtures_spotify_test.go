@@ -3,6 +3,7 @@ package spotify_test
 import (
 	"altune/go-api/internal/search/internal/adapters/spotify"
 	"altune/go-api/internal/search/internal/contracttest"
+	"altune/go-api/internal/shared/clock"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -141,7 +142,7 @@ func newSpotifyAdapterWithTokens(tokens *tokenServer, pathfinder *httptest.Serve
 
 func newTestSpotifyAdapter(t *testing.T, pathfinder *httptest.Server) *spotify.SpotifyAdapter {
 	t.Helper()
-	return newSpotifyAdapterWithTokens(serveTokens(t, tokenEndpoints{}), pathfinder, time.Now)
+	return newSpotifyAdapterWithTokens(serveTokens(t, tokenEndpoints{}), pathfinder, clock.Now)
 }
 
 func servePathfinder(t *testing.T, body string) *httptest.Server {

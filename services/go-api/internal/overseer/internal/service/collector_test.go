@@ -181,7 +181,7 @@ func ownerToken(cfg *env.Config) (string, error) {
 		Subject:   cfg.OwnerUserID,
 		Issuer:    cfg.IssuerURL(),
 		Audience:  jwt.ClaimStrings{"authenticated"},
-		ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+		ExpiresAt: jwt.NewNumericDate(clock.Now().Add(time.Hour)),
 	}
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(cfg.SupabaseJWTSecret))
 }
@@ -660,7 +660,7 @@ func (s seriesBucket) UseSeries(series domain.Series) {
 	if s.panics {
 		panic("UseSeries blew up")
 	}
-	series.Record(context.Background(), string(s.id), "up", domain.Point{At: time.Now(), Value: 1})
+	series.Record(context.Background(), string(s.id), "up", domain.Point{At: clock.Now(), Value: 1})
 }
 
 func wantOnePoint(t *testing.T, r *running, bucket string) {
@@ -731,7 +731,7 @@ func (b *lateWriterBucket) Start(ctx context.Context) {
 	b.running.Go(func() {
 		<-ctx.Done()
 		yield()
-		b.series.Record(context.Background(), string(b.id), "late", domain.Point{At: time.Now(), Value: 1})
+		b.series.Record(context.Background(), string(b.id), "late", domain.Point{At: clock.Now(), Value: 1})
 	})
 }
 
@@ -740,13 +740,13 @@ func (b *lateWriterBucket) Wait() { b.running.Wait() }
 func TestRunJoinsStartedBucketsBeforeClosingHistory(t *testing.T) {
 	logs := captureLog(t)
 	cfg := newConfig(t)
-	since := time.Now().Add(-time.Minute)
+	since := clock.Now().Add(-time.Minute)
 
 	boot(t, cfg, &lateWriterBucket{fakeBucket: plain("late")}).halt(t)
 
-	store := history.Open(t.Context(), cfg.HistoryPath, clock.Now, clock.NewTicker, history.WithSchemaTimeout(time.Minute))
+	store := history.Open(t.Context(), cfg.HistoryPath, clock.Now, clock.NewTicker, history.Settings{SchemaTimeout: time.Minute})
 	t.Cleanup(func() { _ = store.Close() })
-	points, err := store.Query(context.Background(), "late", "late", since, time.Now().Add(time.Minute))
+	points, err := store.Query(context.Background(), "late", "late", since, clock.Now().Add(time.Minute))
 	if err != nil || len(points) != 1 {
 		t.Fatalf("the started bucket's shutdown write = %+v, %v; want 1 point stored before history closed", points, err)
 	}
@@ -844,7 +844,7 @@ func newApp(ctx context.Context, cfg *env.Config, buckets []domain.Bucket) *serv
 	if err != nil {
 		static = embed.FS{}
 	}
-	store := history.Open(ctx, cfg.HistoryPath, clock.Now, clock.NewTicker, history.WithSchemaTimeout(cfg.HistorySchemaTimeout))
+	store := history.Open(ctx, cfg.HistoryPath, clock.Now, clock.NewTicker, history.Settings{SchemaTimeout: cfg.HistorySchemaTimeout})
 	server := &http.Server{Addr: fmt.Sprintf("%s:%d", cfg.Host, cfg.Port), ReadHeaderTimeout: time.Second}
 	collector := service.NewCollector(service.CollectorDeps{
 		Registry:       registry,

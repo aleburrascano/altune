@@ -3,6 +3,7 @@ package domain_test
 import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/ids/idstest"
 	"errors"
@@ -444,10 +445,10 @@ func newTestPlaylist(t *testing.T) *domain.Playlist {
 func TestNewPlaylist_RefusesANilIDSourceAndMintsFromTheGivenOne(t *testing.T) {
 	user := ids.NewUserId(uuid.New())
 
-	if pl, err := domain.NewPlaylist(user, "Mix", time.Now(), nil); !errors.Is(err, domain.ErrIDSourceRequired) || pl != nil {
+	if pl, err := domain.NewPlaylist(user, "Mix", clock.Now(), nil); !errors.Is(err, domain.ErrIDSourceRequired) || pl != nil {
 		t.Fatalf("NewPlaylist(nil id source) = (%v, %v), want ErrIDSourceRequired and no playlist", pl, err)
 	}
-	pl, err := domain.NewPlaylist(user, "Mix", time.Now(), idstest.Sequence())
+	pl, err := domain.NewPlaylist(user, "Mix", clock.Now(), idstest.Sequence())
 	if err != nil {
 		t.Fatalf("NewPlaylist: %v", err)
 	}

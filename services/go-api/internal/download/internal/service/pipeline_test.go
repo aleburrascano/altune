@@ -29,7 +29,7 @@ import (
 func coreStepsOver(sources *service.SourceRegistry, store *objectStore, workspace ports.ScratchFolder) service.Pipeline {
 	steps, err := service.CoreSteps(sources, memory.NoopAudioTagger(), store, downloadtest.SilentAudioProber(),
 		memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), memory.NoopVerifySkipRecorder(),
-		service.MustDirectDeleteOrphans(store), downloadtest.SilentAudioRefLookup(), clock.Sleep, random.Real, time.Now, workspace, service.Unlimited(), nil)
+		service.MustDirectDeleteOrphans(store), downloadtest.SilentAudioRefLookup(), clock.Sleep, random.Real, clock.Now, workspace, service.Unlimited(), nil)
 	if err != nil {
 		panic(err)
 	}
@@ -292,13 +292,13 @@ func runJobWaitingOnItsCommit(t *testing.T, leaseLost bool) storedAndOrphaned {
 		svc := mustAcquisitionServices(waitingCommitLedger{memory.NewLedger(track)}, sourceFor(track), store,
 			scratchfiles.New(), noVerification(), noStages(orphaningInto(orphans)))
 		opts := []any{}
-		queue := &firstOutcomeQueue{Queue: memory.New(make(chan struct{}, 1), time.Now), outcome: make(chan jobOutcome, 1)}
+		queue := &firstOutcomeQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), outcome: make(chan jobOutcome, 1)}
 		if leaseLost {
 			opts = append(opts, withTestQueue(lostLeaseQueue{queue}), service.WithHeartbeatInterval(time.Second))
 		} else {
 			opts = append(opts, withTestQueue(queue))
 		}
-		scheduler := newTestScheduler(svc, 1, time.Now, opts...)
+		scheduler := newTestScheduler(svc, 1, clock.Now, opts...)
 		defer scheduler.Shutdown(context.Background())
 		if err := scheduler.Schedule(context.Background(), track.UserId, track.ID, ""); err != nil {
 			t.Fatalf("Schedule = %v, want nil", err)
