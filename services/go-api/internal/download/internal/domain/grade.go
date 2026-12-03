@@ -27,7 +27,7 @@ const (
 	FingerprintUnsupported
 )
 
-func GradeOf(fingerprint FingerprintResult, provenance music.AcquisitionProvenance, kind SourceKind) Grade {
+func GradeOf(fingerprint FingerprintResult, provenance music.DownloadProvenance, kind SourceKind) Grade {
 	switch fingerprint {
 	case FingerprintContradicts:
 		return GradeF

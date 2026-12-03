@@ -962,17 +962,17 @@ func TestTrack_LegalAcquisitionTransitionsSucceed(t *testing.T) {
 	}
 }
 
-func TestSetAcquisitionProvenance_RejectsUnknownValues(t *testing.T) {
+func TestSetDownloadProvenance_RejectsUnknownValues(t *testing.T) {
 	track := &domain.Track{}
 
-	track.SetAcquisitionProvenance("nonsense")
-	if track.AcquisitionProvenance() != nil {
-		t.Errorf("an unknown provenance must not be written, got %q", *track.AcquisitionProvenance())
+	track.SetDownloadProvenance("nonsense")
+	if track.DownloadProvenance() != nil {
+		t.Errorf("an unknown provenance must not be written, got %q", *track.DownloadProvenance())
 	}
 
-	track.SetAcquisitionProvenance(domain.ProvenanceVerified)
-	if track.AcquisitionProvenance() == nil || *track.AcquisitionProvenance() != "verified" {
-		t.Errorf("provenance = %v, want verified", track.AcquisitionProvenance())
+	track.SetDownloadProvenance(domain.ProvenanceVerified)
+	if track.DownloadProvenance() == nil || *track.DownloadProvenance() != "verified" {
+		t.Errorf("provenance = %v, want verified", track.DownloadProvenance())
 	}
 }
 
@@ -1411,7 +1411,7 @@ func TestTrack_SnapshotRoundTripsEveryPersistedField(t *testing.T) {
 	track := librarytest.AmendTrack(studioLabelledTrack(t), func(s *librarytest.TrackSnapshot) {
 		s.DurationSeconds = &duration
 		s.ArtworkURL, s.Genre, s.AlbumArtist, s.AudioRef, s.FailureReason = &artwork, &genre, &albumArtist, &audioRef, &failure
-		s.IdempotencyKey, s.AcquisitionProvenance, s.AudioSourceURL, s.TrackNumber = &idempotencyKey, &provenance, &sourceURL, &trackNumber
+		s.IdempotencyKey, s.DownloadProvenance, s.AudioSourceURL, s.TrackNumber = &idempotencyKey, &provenance, &sourceURL, &trackNumber
 		s.ConfidenceScore, s.CatalogExplicit, s.AcquisitionStartedAt = &confidence, &explicit, &started
 		s.DownloadStatus = domain.AcquisitionFailed
 		s.AudioVersion = "v2"

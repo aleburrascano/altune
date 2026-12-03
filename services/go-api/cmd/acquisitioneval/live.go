@@ -43,14 +43,14 @@ type liveEvidence struct {
 }
 
 type liveTrack struct {
-	ID                    string        `json:"id"`
-	Title                 string        `json:"title"`
-	Artist                string        `json:"artist"`
-	Album                 string        `json:"album"`
-	DurationSeconds       float64       `json:"duration_seconds"`
-	AudioSourceURL        string        `json:"audio_source_url"`
-	AcquisitionProvenance string        `json:"acquisition_provenance"`
-	Evidence              *liveEvidence `json:"acquisition_evidence"`
+	ID                 string        `json:"id"`
+	Title              string        `json:"title"`
+	Artist             string        `json:"artist"`
+	Album              string        `json:"album"`
+	DurationSeconds    float64       `json:"duration_seconds"`
+	AudioSourceURL     string        `json:"audio_source_url"`
+	DownloadProvenance string        `json:"acquisition_provenance"`
+	Evidence           *liveEvidence `json:"acquisition_evidence"`
 }
 
 type judgedRow struct {

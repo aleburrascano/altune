@@ -400,7 +400,7 @@ func (ac *AcquisitionContext) stillJudgedOnTheSameBasis(recorded *domain.Rejecti
 	return SameRecording(recorded.ExpectedSeconds, current)
 }
 
-func (ac *AcquisitionContext) Provenance() music.AcquisitionProvenance {
+func (ac *AcquisitionContext) Provenance() music.DownloadProvenance {
 	switch {
 	case ac.BestEffort:
 		return music.ProvenanceBestEffort

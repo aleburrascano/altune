@@ -152,7 +152,7 @@ func TestProvenance(t *testing.T) {
 	tests := []struct {
 		name string
 		ac   service.AcquisitionContext
-		want music.AcquisitionProvenance
+		want music.DownloadProvenance
 	}{
 		{
 			name: "fingerprint match is the strongest claim",

@@ -2360,7 +2360,7 @@ func TestDownloadStep_ASoftVerdictIsAcceptedButNotIdentityVerified(t *testing.T)
 	tests := []struct {
 		name        string
 		catalog     float64
-		wantProvens music.AcquisitionProvenance
+		wantProvens music.DownloadProvenance
 	}{
 		{"a corroborated length is corroborated", 180, music.ProvenanceCorroborated},
 		{"an uncorroborated length is best effort", 0, music.ProvenanceBestEffort},

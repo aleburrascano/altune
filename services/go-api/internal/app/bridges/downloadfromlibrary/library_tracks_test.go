@@ -255,8 +255,8 @@ func TestCompleteMarksPendingTrackReady(t *testing.T) {
 	if got.DurationSeconds() == nil || *got.DurationSeconds() != 215.5 {
 		t.Fatalf("duration not set: %v", got.DurationSeconds())
 	}
-	if got.AcquisitionProvenance() == nil || *got.AcquisitionProvenance() != string(music.ProvenanceVerified) {
-		t.Fatalf("provenance not set: %v", got.AcquisitionProvenance())
+	if got.DownloadProvenance() == nil || *got.DownloadProvenance() != string(music.ProvenanceVerified) {
+		t.Fatalf("provenance not set: %v", got.DownloadProvenance())
 	}
 	if got.AudioSourceURL() == nil || *got.AudioSourceURL() != "https://example.test/a" {
 		t.Fatalf("source url not set: %v", got.AudioSourceURL())

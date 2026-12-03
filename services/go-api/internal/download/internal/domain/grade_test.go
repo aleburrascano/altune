@@ -11,7 +11,7 @@ func TestOf(t *testing.T) {
 	cases := []struct {
 		name        string
 		fingerprint domain.FingerprintResult
-		provenance  music.AcquisitionProvenance
+		provenance  music.DownloadProvenance
 		kind        domain.SourceKind
 		want        domain.Grade
 	}{
