@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"altune/go-api/internal/app"
 	"altune/go-api/internal/app/bridges/downloadfromlibrary"
 	"altune/go-api/internal/app/bridges/downloadfromsearch"
 	"altune/go-api/internal/download"
@@ -52,7 +53,7 @@ func downloadOnPostgres(t *testing.T, cfg *config.Config, pool *pgxpool.Pool, re
 	store := librarytest.NewFilesystemAudioStore(cfg.MusicDir, librarytest.DiscardFSCallMetrics())
 	recording := downloadfromsearch.NoRecording()
 	module, err := download.New(t.Context(), download.Deps{
-		Config:            cfg,
+		Settings:          app.DownloadSettings(cfg),
 		Transport:         http.DefaultTransport,
 		Database:          download.NewDatabase(pool),
 		Events:            acquisitionEventTap(t),

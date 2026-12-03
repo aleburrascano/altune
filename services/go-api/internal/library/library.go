@@ -13,6 +13,7 @@ import (
 )
 
 type (
+	AudioStoreSettings              = storage.Settings
 	Track                           = domain.Track
 	TrackId                         = domain.TrackId
 	DownloadStatus                  = domain.DownloadStatus
@@ -72,7 +73,7 @@ var (
 	NewReconcileOrphanedAudioService   = service.NewReconcileOrphanedAudioService
 	NewPostgresTrackRepository         = persistence.NewPostgresTrackRepository
 	NewPostgresOrphanedAudioRepository = persistence.NewPostgresOrphanedAudioRepository
-	NewAudioStoreFromConfig            = storage.NewAudioStoreFromConfig
+	NewAudioStore                      = storage.NewAudioStore
 	NewAudioStoreMetrics               = telemetry.NewAudioStoreMetrics
 	NewDBCallMetrics                   = telemetry.NewDBCallMetrics
 	NewFSCallMetrics                   = telemetry.NewFSCallMetrics

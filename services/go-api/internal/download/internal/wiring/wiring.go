@@ -19,7 +19,6 @@ import (
 	"altune/go-api/internal/platform/outbound"
 	"altune/go-api/internal/shared/childprocess"
 	"altune/go-api/internal/shared/clock"
-	"altune/go-api/internal/shared/config"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/random"
 	"context"
@@ -39,13 +38,43 @@ const (
 
 var (
 	errTransportRequired = errors.New("download: Deps.Transport is required, so acquisition calls never fall back to an unpaced transport")
-	errDepsIncomplete    = errors.New("download: New needs a config, an events publisher, a client builder, the library half (Library), the orphaned-audio recorder, the stored-audio reader and the three recording ports")
+	errDepsIncomplete    = errors.New("download: New needs an events publisher, a client builder, the library half (Library), the orphaned-audio recorder, the stored-audio reader and the three recording ports")
 	errVerdictsRequired  = errors.New("download: Deps.InPlaceVerdicts is required, so in-place verdicts are never dropped")
 	errDatabaseRequired  = errors.New("download: Deps.Database is required, so job, upgrade and outcome state is never silently kept in memory only")
 )
 
+type Settings struct {
+	Env                              string
+	AudioKeyPrefix                   string
+	FFmpegLocation                   string
+	YtDLPCookieFile                  string
+	YtDLPJSRuntime                   string
+	YtDLPRemoteComponents            string
+	YtDLPPOTokenURL                  string
+	YtDLPEnabled                     bool
+	YtMusicEnabled                   bool
+	YtmInnerTubeMinInterval          time.Duration
+	YtmInnerTubeCooldown             time.Duration
+	AcoustIDAPIKey                   string
+	AcquisitionPaused                bool
+	AcquisitionConcurrency           int
+	AcquisitionDownloadConcurrency   int
+	AcquisitionDrainBudgetSeconds    int
+	AcquisitionConfidenceFloor       float64
+	AcquisitionSupersededAudioGrace  time.Duration
+	AcquisitionFileHostPageTimeout   time.Duration
+	AcquisitionDeezerPreviewTimeout  time.Duration
+	AcquisitionLowBitrateFloorKbps   int
+	AcquisitionUpgradeConcurrency    int
+	AcquisitionUpgradeMaxTries       int
+	AcquisitionUpgradePerHour        int
+	AcquisitionUpgradeVerifyPerHour  int
+	AcquisitionUpgradePreviewAMaxBER float64
+	AcquisitionUpgradeRetryAfter     time.Duration
+}
+
 type Deps struct {
-	Config    *config.Config
+	Settings  Settings
 	Transport http.RoundTripper
 	Database  ports.Database
 	Redis     *goredis.Client
@@ -69,7 +98,7 @@ func (d Deps) validate() error {
 	if d.Transport == nil {
 		return errTransportRequired
 	}
-	if d.Config == nil || d.Events == nil || d.NewClient == nil || d.Library == nil || d.Orphans == nil || d.StoredAudio == nil ||
+	if d.Events == nil || d.NewClient == nil || d.Library == nil || d.Orphans == nil || d.StoredAudio == nil ||
 		d.RecordingResolver == nil || d.RecordingLookup == nil || d.Rerecordings == nil {
 		return errDepsIncomplete
 	}
@@ -136,17 +165,17 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	}
 	service.SweepStaleTempDirs(ctx, scratchfiles.New(), clock.Now)
 
-	inner, err := ytmsearch.ForClient(innerTubeClient(ctx, d.Config, d.Redis, d.Transport, d.NewClient))
+	inner, err := ytmsearch.ForClient(innerTubeClient(ctx, d.Settings, d.Redis, d.Transport, d.NewClient))
 	if err != nil {
 		return nil, fmt.Errorf("build the ytmusic canary client: %w", err)
 	}
-	canarySearcher := YtDlpSearcher(d.Config)
+	canarySearcher := YtDlpSearcher(d.Settings)
 	ytDlpInstalled := canarySearcher.Available()
 	outcomes, rejections := d.Database.Retention()
 	m := &Module{
 		checks: sourceChecks(sourceProbes{
 			ytDlp: canarySearcher, ytDlpAvailable: ytDlpInstalled, innerTube: inner,
-			ytMusicEnabled: d.Config.YtMusicEnabled, ytDlpEnabled: d.Config.YtDLPEnabled,
+			ytMusicEnabled: d.Settings.YtMusicEnabled, ytDlpEnabled: d.Settings.YtDLPEnabled,
 		}),
 		signedOutSince: canarySearcher.SignedOutSince,
 		outcomes:       outcomes,
@@ -159,14 +188,14 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	return m.startAcquisition(ctx, d, domain.Verification{YtDlp: ytDlpInstalled})
 }
 
-func YtDlpSearcher(cfg *config.Config) *ytdlp.YouTubeAudioSearcher {
+func YtDlpSearcher(cfg Settings) *ytdlp.YouTubeAudioSearcher {
 	return ytdlp.MustNewYtDlpAudioSearcher(cfg.FFmpegLocation, cfg.YtDLPCookieFile, cfg.YtDLPJSRuntime, clock.Now, clock.Sleep,
 		ytdlp.WithRemoteComponents(cfg.YtDLPRemoteComponents),
 		ytdlp.WithPOTokenURL(cfg.YtDLPPOTokenURL),
 		ytdlp.WithEnvironment(cfg.Env))
 }
 
-func innerTubeClient(ctx context.Context, cfg *config.Config, redis *goredis.Client, transport http.RoundTripper, newClient func(time.Duration, http.RoundTripper) *http.Client) *http.Client {
+func innerTubeClient(ctx context.Context, cfg Settings, redis *goredis.Client, transport http.RoundTripper, newClient func(time.Duration, http.RoundTripper) *http.Client) *http.Client {
 	settings := outbound.YouTubeMusicBudgetSettings{MinInterval: cfg.YtmInnerTubeMinInterval, Cooldown: cfg.YtmInnerTubeCooldown}
 	budget, err := outbound.NewYouTubeMusicBudget(redis, settings, clock.Now, clock.Sleep)
 	if err != nil {
@@ -176,7 +205,7 @@ func innerTubeClient(ctx context.Context, cfg *config.Config, redis *goredis.Cli
 	return newClient(ytmSearchTimeout, budget.Transport(transport))
 }
 
-func LiveSources(ctx context.Context, cfg *config.Config, redis *goredis.Client, transport http.RoundTripper, newClient func(time.Duration, http.RoundTripper) *http.Client) (ports.SourceOrder, error) {
+func LiveSources(ctx context.Context, cfg Settings, redis *goredis.Client, transport http.RoundTripper, newClient func(time.Duration, http.RoundTripper) *http.Client) (ports.SourceOrder, error) {
 	searcher := YtDlpSearcher(cfg)
 	var tiers ports.SourceOrder
 	switch {
@@ -241,7 +270,7 @@ type acquisitionWorker struct {
 type acquireOption = func(*service.AcquireTrackAudioService)
 
 func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Verification) (*Module, error) {
-	cfg := d.Config
+	cfg := d.Settings
 	sources := d.Sources
 	upgrades := d.Database.Upgrades()
 	ledger, err := service.NewTrackLedger(d.Library, upgrades)
@@ -308,7 +337,7 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Veri
 }
 
 func fingerprinting(ctx context.Context, d Deps, tools *domain.Verification) (*service.FingerprintHealth, ports.AudioIdentifier, ports.StoredAudioReader) {
-	cfg := d.Config
+	cfg := d.Settings
 	if cfg.AcoustIDAPIKey == "" {
 		slog.WarnContext(ctx, "acquisition: fingerprint verification disabled", "reason", "ACOUSTID_API_KEY is empty")
 		return service.NewFingerprintHealth(memory.NoopAudioIdentifier()), memory.NoopAudioIdentifier(), memory.NoopStoredAudioReader()
@@ -321,14 +350,14 @@ func fingerprinting(ctx context.Context, d Deps, tools *domain.Verification) (*s
 }
 
 func upgradePreviewMatcher(d Deps) ports.PreviewMatcher {
-	cfg := d.Config
+	cfg := d.Settings
 	printer := previewcheck.NewFpcalcPrinter(childprocess.ResolveBinary("fpcalc", cfg.FFmpegLocation))
 	previews := previewcheck.MustNew(d.NewClient(cfg.AcquisitionDeezerPreviewTimeout, d.Transport), previewcheck.BaseURL, printer, clock.Sleep, clock.Now)
 	return previewcheck.NewMatcher(previews, printer, previewcheck.DefaultMatchMaxBitErrorRate)
 }
 
 func upgradeLane(d Deps, store ports.UpgradeRecords, ledger ports.LibraryTracks, replace *service.ReplaceService, checker *service.InPlaceChecker) (service.UpgradeLane, error) {
-	cfg := d.Config
+	cfg := d.Settings
 	if cfg.AcquisitionUpgradeConcurrency < 1 {
 		return service.NoUpgradeLane(), nil
 	}

@@ -2,6 +2,7 @@ package commands
 
 import (
 	"altune/go-api/cmd/api/commands/journey"
+	"altune/go-api/internal/app"
 	"altune/go-api/internal/download"
 	"altune/go-api/internal/shared/config"
 	"context"
@@ -24,5 +25,5 @@ func runJourneyCheckWithConfig(cfg *config.Config) error {
 	if err != nil {
 		return journey.StepFailed("search", err)
 	}
-	return journey.Run(ctx, searcher, download.YtDlpSearcher(cfg), os.Stdout)
+	return journey.Run(ctx, searcher, download.YtDlpSearcher(app.DownloadSettings(cfg)), os.Stdout)
 }

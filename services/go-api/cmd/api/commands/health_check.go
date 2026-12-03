@@ -2,6 +2,7 @@ package commands
 
 import (
 	"altune/go-api/cmd/api/commands/orphans"
+	"altune/go-api/internal/app"
 	"altune/go-api/internal/library"
 	"altune/go-api/internal/shared/config"
 	"altune/go-api/internal/shared/telemetry"
@@ -33,7 +34,7 @@ func healthCheck(ctx context.Context, cfg *config.Config, repo *library.Postgres
 	totalChecked := len(tracks)
 	fmt.Printf("\nChecking %d tracks with status=ready...\n\n", totalChecked)
 
-	audioStore, err := library.NewAudioStoreFromConfig(cfg, slog.Default(), library.NewFSCallMetrics(telemetry.NewRegistry()))
+	audioStore, err := library.NewAudioStore(app.AudioStoreSettings(cfg), slog.Default(), library.NewFSCallMetrics(telemetry.NewRegistry()))
 	if err != nil {
 		return fmt.Errorf("call failed: %w", err)
 	}

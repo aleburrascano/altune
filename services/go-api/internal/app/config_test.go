@@ -128,3 +128,51 @@ func TestClientEvents_FollowTheTelemetryExportSetting(t *testing.T) {
 		t.Error("an OTLP endpoint, yet discovery got no client events")
 	}
 }
+
+func setNonZero(t *testing.T, field reflect.Value, name string) {
+	t.Helper()
+	setters := map[reflect.Kind]func(){
+		reflect.String:  func() { field.SetString("x") },
+		reflect.Bool:    func() { field.SetBool(true) },
+		reflect.Int:     func() { field.SetInt(7) },
+		reflect.Int64:   func() { field.SetInt(7) },
+		reflect.Float64: func() { field.SetFloat(0.5) },
+	}
+	set, ok := setters[field.Kind()]
+	if !ok {
+		t.Fatalf("field %s has kind %s, teach setNonZero about it", name, field.Kind())
+	}
+	set()
+}
+
+func requireEverySettingCopied(t *testing.T, settingsType reflect.Type, build func(*config.Config) reflect.Value) {
+	t.Helper()
+	cfg := &config.Config{}
+	cfgValue := reflect.ValueOf(cfg).Elem()
+	for i := range settingsType.NumField() {
+		name := settingsType.Field(i).Name
+		source := cfgValue.FieldByName(name)
+		if !source.IsValid() {
+			t.Fatalf("Settings field %s has no config field of the same name", name)
+		}
+		setNonZero(t, source, name)
+	}
+	got := build(cfg)
+	for i := range settingsType.NumField() {
+		if got.Field(i).IsZero() {
+			t.Errorf("Settings field %s stays zero when its config field is set, so app/config.go does not copy it", settingsType.Field(i).Name)
+		}
+	}
+}
+
+func TestDownloadSettings_CopiesEveryField(t *testing.T) {
+	requireEverySettingCopied(t, reflect.TypeOf(app.DownloadSettings(&config.Config{})), func(cfg *config.Config) reflect.Value {
+		return reflect.ValueOf(app.DownloadSettings(cfg))
+	})
+}
+
+func TestAudioStoreSettings_CopiesEveryField(t *testing.T) {
+	requireEverySettingCopied(t, reflect.TypeOf(app.AudioStoreSettings(&config.Config{})), func(cfg *config.Config) reflect.Value {
+		return reflect.ValueOf(app.AudioStoreSettings(cfg))
+	})
+}

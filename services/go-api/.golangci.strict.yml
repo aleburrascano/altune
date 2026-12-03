@@ -151,6 +151,19 @@ linters:
           deny:
             - pkg: github.com/jackc/pgx
               desc: the composition root, its home for the driver, names only the pool type pgxpool, so reach everything else through shared/database
+        module-config:
+          list-mode: lax
+          files:
+            - "**/internal/download/**"
+            - "**/internal/library/**"
+            - "**/internal/overseer/**"
+            - "**/internal/playback/**"
+            - "**/internal/search/**"
+            - "**/internal/platform/**"
+            - "!$test"
+          deny:
+            - pkg: altune/go-api/internal/shared/config
+              desc: a module takes its own part of the settings through Deps and never imports shared/config, so add a Settings type to the module and fill it in app/config.go
         random:
           list-mode: lax
           files:

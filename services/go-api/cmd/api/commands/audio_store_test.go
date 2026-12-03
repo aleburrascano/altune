@@ -3,7 +3,6 @@ package commands_test
 import (
 	"altune/go-api/internal/library"
 	"altune/go-api/internal/library/librarytest"
-	"altune/go-api/internal/shared/config"
 	"context"
 	"go/ast"
 	"go/parser"
@@ -17,7 +16,7 @@ import (
 	"testing"
 )
 
-func TestNewAudioStoreFromConfigKeepsCommandsInsideTheKeyPrefix(t *testing.T) {
+func TestNewAudioStoreKeepsCommandsInsideTheKeyPrefix(t *testing.T) {
 	musicDir := t.TempDir()
 	prodRef := "11111111-1111-1111-1111-111111111111/Artist/Album/Song.mp3"
 	prodFile := filepath.Join(musicDir, prodRef)
@@ -32,9 +31,9 @@ func TestNewAudioStoreFromConfigKeepsCommandsInsideTheKeyPrefix(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	store, err := library.NewAudioStoreFromConfig(&config.Config{MusicDir: musicDir, AudioKeyPrefix: "staging/"}, slog.Default(), librarytest.DiscardFSCallMetrics())
+	store, err := library.NewAudioStore(library.AudioStoreSettings{MusicDir: musicDir, AudioKeyPrefix: "staging/"}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
-		t.Fatalf("storage.FromConfig: %v", err)
+		t.Fatalf("library.NewAudioStore: %v", err)
 	}
 	ctx := context.Background()
 
@@ -52,22 +51,22 @@ func TestNewAudioStoreFromConfigKeepsCommandsInsideTheKeyPrefix(t *testing.T) {
 	}
 }
 
-func TestNewAudioStoreFromConfigLeavesAnUnprefixedStoreUnscoped(t *testing.T) {
+func TestNewAudioStoreLeavesAnUnprefixedStoreUnscoped(t *testing.T) {
 	musicDir := t.TempDir()
 	source := filepath.Join(t.TempDir(), "new.mp3")
 	if err := os.WriteFile(source, []byte("new audio"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	store, err := library.NewAudioStoreFromConfig(&config.Config{MusicDir: musicDir}, slog.Default(), librarytest.DiscardFSCallMetrics())
+	store, err := library.NewAudioStore(library.AudioStoreSettings{MusicDir: musicDir}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
-		t.Fatalf("storage.FromConfig: %v", err)
+		t.Fatalf("library.NewAudioStore: %v", err)
 	}
 	if err := store.Store(context.Background(), source, "33333333-3333-3333-3333-333333333333/A/B/C.mp3"); err != nil {
 		t.Fatalf("Store without a prefix = %v, want nil", err)
 	}
 }
 
-func TestNewAudioStoreFromConfigForwardsAudioAgeListerForSweep(t *testing.T) {
+func TestNewAudioStoreForwardsAudioAgeListerForSweep(t *testing.T) {
 	musicDir := t.TempDir()
 	stagingRef := "staging/11111111-1111-1111-1111-111111111111/Artist/Album/Song.mp3"
 	stagingFile := filepath.Join(musicDir, stagingRef)
@@ -78,9 +77,9 @@ func TestNewAudioStoreFromConfigForwardsAudioAgeListerForSweep(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	backend, err := library.NewAudioStoreFromConfig(&config.Config{MusicDir: musicDir, AudioKeyPrefix: "staging/"}, slog.Default(), librarytest.DiscardFSCallMetrics())
+	backend, err := library.NewAudioStore(library.AudioStoreSettings{MusicDir: musicDir, AudioKeyPrefix: "staging/"}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
-		t.Fatalf("storage.FromConfig: %v", err)
+		t.Fatalf("library.NewAudioStore: %v", err)
 	}
 
 	objects, err := backend.Ages.ListWithAge(context.Background(), "staging/")

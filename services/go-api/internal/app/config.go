@@ -1,6 +1,8 @@
 package app
 
 import (
+	"altune/go-api/internal/download"
+	"altune/go-api/internal/library"
 	"altune/go-api/internal/platform/monitoring"
 	"altune/go-api/internal/search"
 	"altune/go-api/internal/shared/clock"
@@ -32,6 +34,51 @@ func searchBaseDeps(ctx context.Context, cfg *config.Config, transport http.Roun
 		Search:          searchSettings(cfg),
 		RateLimits:      search.DefaultDiscoveryRateLimits,
 		Unreleased:      search.UnreleasedSettings{ServeFromCache: cfg.UnreleasedSource == "cache", Tuning: searchUnreleasedConfig(cfg)},
+	}
+}
+
+func AudioStoreSettings(cfg *config.Config) library.AudioStoreSettings {
+	return library.AudioStoreSettings{
+		OCIS3Endpoint:   cfg.OCIS3Endpoint,
+		OCIS3AccessKey:  cfg.OCIS3AccessKey,
+		OCIS3SecretKey:  cfg.OCIS3SecretKey,
+		OCIS3Bucket:     cfg.OCIS3Bucket,
+		OCIS3Region:     cfg.OCIS3Region,
+		MusicDir:        cfg.MusicDir,
+		MusicDirTimeout: cfg.MusicDirTimeout,
+		AudioKeyPrefix:  cfg.AudioKeyPrefix,
+	}
+}
+
+func DownloadSettings(cfg *config.Config) download.Settings {
+	return download.Settings{
+		Env:                              cfg.Env,
+		AudioKeyPrefix:                   cfg.AudioKeyPrefix,
+		FFmpegLocation:                   cfg.FFmpegLocation,
+		YtDLPCookieFile:                  cfg.YtDLPCookieFile,
+		YtDLPJSRuntime:                   cfg.YtDLPJSRuntime,
+		YtDLPRemoteComponents:            cfg.YtDLPRemoteComponents,
+		YtDLPPOTokenURL:                  cfg.YtDLPPOTokenURL,
+		YtDLPEnabled:                     cfg.YtDLPEnabled,
+		YtMusicEnabled:                   cfg.YtMusicEnabled,
+		YtmInnerTubeMinInterval:          cfg.YtmInnerTubeMinInterval,
+		YtmInnerTubeCooldown:             cfg.YtmInnerTubeCooldown,
+		AcoustIDAPIKey:                   cfg.AcoustIDAPIKey,
+		AcquisitionPaused:                cfg.AcquisitionPaused,
+		AcquisitionConcurrency:           cfg.AcquisitionConcurrency,
+		AcquisitionDownloadConcurrency:   cfg.AcquisitionDownloadConcurrency,
+		AcquisitionDrainBudgetSeconds:    cfg.AcquisitionDrainBudgetSeconds,
+		AcquisitionConfidenceFloor:       cfg.AcquisitionConfidenceFloor,
+		AcquisitionSupersededAudioGrace:  cfg.AcquisitionSupersededAudioGrace,
+		AcquisitionFileHostPageTimeout:   cfg.AcquisitionFileHostPageTimeout,
+		AcquisitionDeezerPreviewTimeout:  cfg.AcquisitionDeezerPreviewTimeout,
+		AcquisitionLowBitrateFloorKbps:   cfg.AcquisitionLowBitrateFloorKbps,
+		AcquisitionUpgradeConcurrency:    cfg.AcquisitionUpgradeConcurrency,
+		AcquisitionUpgradeMaxTries:       cfg.AcquisitionUpgradeMaxTries,
+		AcquisitionUpgradePerHour:        cfg.AcquisitionUpgradePerHour,
+		AcquisitionUpgradeVerifyPerHour:  cfg.AcquisitionUpgradeVerifyPerHour,
+		AcquisitionUpgradePreviewAMaxBER: cfg.AcquisitionUpgradePreviewAMaxBER,
+		AcquisitionUpgradeRetryAfter:     cfg.AcquisitionUpgradeRetryAfter,
 	}
 }
 

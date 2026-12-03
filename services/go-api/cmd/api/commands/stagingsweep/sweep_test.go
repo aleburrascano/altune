@@ -4,7 +4,6 @@ import (
 	"altune/go-api/cmd/api/commands/stagingsweep"
 	"altune/go-api/internal/library"
 	"altune/go-api/internal/library/librarytest"
-	"altune/go-api/internal/shared/config"
 	"context"
 	"errors"
 	"log/slog"
@@ -54,7 +53,7 @@ func (f *fakeRefLister) AudioRefsUnderPrefix(context.Context, string) (map[strin
 	return f.refs, nil
 }
 
-func newSweepFixture(t *testing.T, mtime time.Time, refs ...string) (*config.Config, func(string) string) {
+func newSweepFixture(t *testing.T, mtime time.Time, refs ...string) (library.AudioStoreSettings, func(string) string) {
 	t.Helper()
 	dir := t.TempDir()
 	for _, ref := range refs {
@@ -69,14 +68,14 @@ func newSweepFixture(t *testing.T, mtime time.Time, refs ...string) (*config.Con
 			t.Fatal(err)
 		}
 	}
-	return &config.Config{MusicDir: dir, AudioKeyPrefix: "staging/"}, func(ref string) string { return filepath.Join(dir, ref) }
+	return library.AudioStoreSettings{MusicDir: dir, AudioKeyPrefix: "staging/"}, func(ref string) string { return filepath.Join(dir, ref) }
 }
 
-func runSweepFixture(t *testing.T, cfg *config.Config, refs *fakeRefLister, execute bool, now time.Time) stagingsweep.Tally {
+func runSweepFixture(t *testing.T, cfg library.AudioStoreSettings, refs *fakeRefLister, execute bool, now time.Time) stagingsweep.Tally {
 	t.Helper()
-	store, err := library.NewAudioStoreFromConfig(cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
+	store, err := library.NewAudioStore(cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
-		t.Fatalf("storage.FromConfig: %v", err)
+		t.Fatalf("library.NewAudioStore: %v", err)
 	}
 	lister := store.Ages
 	run := func() (stagingsweep.Tally, error) {
@@ -203,9 +202,9 @@ func TestSweepCountsADeleteTheStoreRefusesAsFailedAndKeepsTheObject(t *testing.T
 	const ref = "staging/a.mp3"
 	mtime := time.Now()
 	cfg, path := newSweepFixture(t, mtime, ref)
-	store, err := library.NewAudioStoreFromConfig(cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
+	store, err := library.NewAudioStore(cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
-		t.Fatalf("storage.FromConfig: %v", err)
+		t.Fatalf("library.NewAudioStore: %v", err)
 	}
 	lister := store.Ages
 

@@ -12,7 +12,6 @@ import (
 	"altune/go-api/internal/platform/outbound"
 	"altune/go-api/internal/platform/outbound/outboundtest"
 	"altune/go-api/internal/shared/clock"
-	"altune/go-api/internal/shared/config"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
 	"context"
@@ -54,10 +53,10 @@ func newClient(timeout time.Duration, transport http.RoundTripper) *http.Client 
 	return &http.Client{Timeout: timeout, Transport: transport}
 }
 
-func offlineDeps(cfg *config.Config, sources downloadtest.SourceOrder) download.Deps {
+func offlineDeps(cfg download.Settings, sources downloadtest.SourceOrder) download.Deps {
 	cfg.AcquisitionDeezerPreviewTimeout = time.Second
 	return download.Deps{
-		Config:            cfg,
+		Settings:          cfg,
 		Transport:         http.DefaultTransport,
 		Database:          memory.NewDatabase(clock.Now),
 		InPlaceVerdicts:   verdictSink{},
@@ -74,7 +73,7 @@ func offlineDeps(cfg *config.Config, sources downloadtest.SourceOrder) download.
 	}
 }
 
-func newOfflineModule(t *testing.T, cfg *config.Config, sources downloadtest.SourceOrder) *download.Module {
+func newOfflineModule(t *testing.T, cfg download.Settings, sources downloadtest.SourceOrder) *download.Module {
 	t.Helper()
 	module, err := download.New(t.Context(), offlineDeps(cfg, sources))
 	if err != nil {
@@ -88,7 +87,7 @@ func newOfflineModule(t *testing.T, cfg *config.Config, sources downloadtest.Sou
 }
 
 func TestNew_RefusesAMissingTransport(t *testing.T) {
-	deps := offlineDeps(&config.Config{Env: "test", AcquisitionDownloadConcurrency: 1}, fixtureTiers())
+	deps := offlineDeps(download.Settings{Env: "test", AcquisitionDownloadConcurrency: 1}, fixtureTiers())
 	deps.Transport = nil
 
 	module, err := download.New(t.Context(), deps)
@@ -100,7 +99,6 @@ func TestNew_RefusesAMissingTransport(t *testing.T) {
 
 func TestNew_RefusesAMissingCollaboratorInsteadOfPanickingLater(t *testing.T) {
 	cases := map[string]func(*download.Deps){
-		"config":      func(d *download.Deps) { d.Config = nil },
 		"events":      func(d *download.Deps) { d.Events = nil },
 		"client":      func(d *download.Deps) { d.NewClient = nil },
 		"library":     func(d *download.Deps) { d.Library = nil },
@@ -112,7 +110,7 @@ func TestNew_RefusesAMissingCollaboratorInsteadOfPanickingLater(t *testing.T) {
 	}
 	for name, drop := range cases {
 		t.Run(name, func(t *testing.T) {
-			deps := offlineDeps(&config.Config{Env: "test", AcquisitionDownloadConcurrency: 1}, fixtureTiers())
+			deps := offlineDeps(download.Settings{Env: "test", AcquisitionDownloadConcurrency: 1}, fixtureTiers())
 			drop(&deps)
 
 			if module, err := download.New(t.Context(), deps); err == nil || module != nil {
@@ -133,7 +131,7 @@ func TestNew_RefusesAMissingDatabaseOrVerdictsAndNamesIt(t *testing.T) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			deps := offlineDeps(&config.Config{Env: "test", AcquisitionDownloadConcurrency: 1}, fixtureTiers())
+			deps := offlineDeps(download.Settings{Env: "test", AcquisitionDownloadConcurrency: 1}, fixtureTiers())
 			c.drop(&deps)
 
 			module, err := download.New(t.Context(), deps)
@@ -146,7 +144,7 @@ func TestNew_RefusesAMissingDatabaseOrVerdictsAndNamesIt(t *testing.T) {
 }
 
 func TestNew_WithoutAnAudioStoreBuildsAModuleWithAcquisitionOff(t *testing.T) {
-	deps := offlineDeps(&config.Config{Env: "test", AcquisitionDownloadConcurrency: 1}, fixtureTiers())
+	deps := offlineDeps(download.Settings{Env: "test", AcquisitionDownloadConcurrency: 1}, fixtureTiers())
 	deps.AudioStore = nil
 
 	module, err := download.New(t.Context(), deps)
@@ -170,7 +168,7 @@ func TestNew_WithoutAnAudioStoreBuildsAModuleWithAcquisitionOff(t *testing.T) {
 
 func TestNew_OneUserMayQueuePastTheOldGlobalDepth(t *testing.T) {
 	const concurrency = 2
-	s := newOfflineModule(t, &config.Config{AcquisitionDownloadConcurrency: 1, AcquisitionConcurrency: concurrency}, fixtureTiers()).Scheduler()
+	s := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1, AcquisitionConcurrency: concurrency}, fixtureTiers()).Scheduler()
 
 	userA := ids.NewUserId(uuid.New())
 	const pastOldGlobalDepth = concurrency*4 + 5
@@ -184,7 +182,7 @@ func TestNew_OneUserMayQueuePastTheOldGlobalDepth(t *testing.T) {
 func TestNew_DoesNotCapAPrincipalsQueue(t *testing.T) {
 	const concurrency = 2
 	const principalCap = concurrency
-	s := newOfflineModule(t, &config.Config{AcquisitionDownloadConcurrency: 1, AcquisitionConcurrency: concurrency}, fixtureTiers()).Scheduler()
+	s := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1, AcquisitionConcurrency: concurrency}, fixtureTiers()).Scheduler()
 
 	userA := ids.NewUserId(uuid.New())
 	for i := 0; i < principalCap+2; i++ {
@@ -198,7 +196,7 @@ func TestNew_DoesNotCapAPrincipalsQueue(t *testing.T) {
 }
 
 func TestNew_AcquisitionPausedStartsPaused(t *testing.T) {
-	s := newOfflineModule(t, &config.Config{AcquisitionDownloadConcurrency: 1, AcquisitionPaused: true}, fixtureTiers()).Scheduler()
+	s := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1, AcquisitionPaused: true}, fixtureTiers()).Scheduler()
 
 	if !s.Status(t.Context()).Paused {
 		t.Fatal("Status().Paused = false straight out of New, want true so no worker claims before the startup switches apply")
@@ -220,7 +218,7 @@ func TestNew_ReportsFingerprintingReadyOnlyWithAnAcoustIDKey(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := newOfflineModule(t, &config.Config{AcquisitionDownloadConcurrency: 1, FFmpegLocation: binDir, AcoustIDAPIKey: tt.key}, fixtureTiers()).Scheduler()
+			s := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1, FFmpegLocation: binDir, AcoustIDAPIKey: tt.key}, fixtureTiers()).Scheduler()
 
 			if got := s.Status(t.Context()).Verification.Fpcalc; got != tt.want {
 				t.Errorf("Status().Verification.Fpcalc = %v with fpcalc installed and AcoustID key %q, want %v", got, tt.key, tt.want)
@@ -229,7 +227,7 @@ func TestNew_ReportsFingerprintingReadyOnlyWithAnAcoustIDKey(t *testing.T) {
 	}
 }
 
-func liveSources(t *testing.T, cfg *config.Config) downloadtest.SourceOrder {
+func liveSources(t *testing.T, cfg download.Settings) downloadtest.SourceOrder {
 	t.Helper()
 	cfg.AcquisitionFileHostPageTimeout = time.Second
 	sources, err := download.LiveSources(t.Context(), cfg, nil, http.DefaultTransport, newClient)
@@ -255,7 +253,7 @@ func TestLiveSources_EachSourceFollowsItsSwitch(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			sources := liveSources(t, &config.Config{YtMusicEnabled: tt.ytMusic, YtDLPEnabled: tt.ytDlp})
+			sources := liveSources(t, download.Settings{YtMusicEnabled: tt.ytMusic, YtDLPEnabled: tt.ytDlp})
 			names := sourceNames(sources.All())
 
 			if got := containsSource(names, youtubemusic.SourceName); got != tt.wantYtMusic {
@@ -269,7 +267,7 @@ func TestLiveSources_EachSourceFollowsItsSwitch(t *testing.T) {
 }
 
 func TestLiveSources_WithEverySourceSwitchedOffTheCatalogLinkIsNotAddedAlone(t *testing.T) {
-	tiers := liveSources(t, &config.Config{})
+	tiers := liveSources(t, download.Settings{})
 
 	if names := sourceNames(tiers.All()); len(names) != 0 {
 		t.Errorf("sources = %v with YTMUSIC_ENABLED and YTDLP_ENABLED off, want none", names)
@@ -277,7 +275,7 @@ func TestLiveSources_WithEverySourceSwitchedOffTheCatalogLinkIsNotAddedAlone(t *
 }
 
 func TestLiveSources_YouTubeMusicSearchRunsFirstAndYtDlpIsTheFallback(t *testing.T) {
-	tiers := liveSources(t, &config.Config{YtMusicEnabled: true, YtDLPEnabled: true})
+	tiers := liveSources(t, download.Settings{YtMusicEnabled: true, YtDLPEnabled: true})
 
 	first, fallback := sourceNames(tiers.First), sourceNames(tiers.Fallback)
 	if !containsSource(first, youtubemusic.SourceName) || !containsSource(first, ytmsearch.SourceName) {
@@ -289,7 +287,7 @@ func TestLiveSources_YouTubeMusicSearchRunsFirstAndYtDlpIsTheFallback(t *testing
 }
 
 func TestLiveSources_TheSongsSearchOutranksTheCatalogLinkForTheSameVideo(t *testing.T) {
-	tiers := liveSources(t, &config.Config{YtMusicEnabled: true, YtDLPEnabled: true})
+	tiers := liveSources(t, download.Settings{YtMusicEnabled: true, YtDLPEnabled: true})
 	first := sourceNames(tiers.First)
 
 	if len(first) != 3 || first[0] != savedlink.SourceName || first[1] != ytmsearch.SourceName || first[2] != youtubemusic.SourceName {
@@ -315,11 +313,11 @@ func TestNew_ReportsWhetherYtDlpIsInstalled(t *testing.T) {
 			}
 			t.Setenv("PATH", bin)
 
-			tiers := liveSources(t, &config.Config{YtDLPEnabled: true})
+			tiers := liveSources(t, download.Settings{YtDLPEnabled: true})
 			if names := sourceNames(tiers.All()); !containsSource(names, ytdlp.SourceName) {
 				t.Errorf("sources %v, want the yt-dlp source wired whether or not the binary is found", names)
 			}
-			s := newOfflineModule(t, &config.Config{AcquisitionDownloadConcurrency: 1}, tiers).Scheduler()
+			s := newOfflineModule(t, download.Settings{AcquisitionDownloadConcurrency: 1}, tiers).Scheduler()
 
 			if got := s.Status(t.Context()).Verification.YtDlp; got != tt.installed {
 				t.Errorf("Status().Verification.YtDlp = %v, want %v", got, tt.installed)
@@ -337,7 +335,7 @@ func TestYtDlpSearcher_PassesTheConfiguredRemoteComponentsToYtDlp(t *testing.T) 
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-	_, _ = download.YtDlpSearcher(&config.Config{YtDLPJSRuntime: "node", YtDLPRemoteComponents: "ejs:npm"}).Download(context.Background(), "https://youtube.com/watch?v=1", t.TempDir())
+	_, _ = download.YtDlpSearcher(download.Settings{YtDLPJSRuntime: "node", YtDLPRemoteComponents: "ejs:npm"}).Download(context.Background(), "https://youtube.com/watch?v=1", t.TempDir())
 
 	raw, err := os.ReadFile(argv)
 	if err != nil {
@@ -385,7 +383,7 @@ func readFirstSignInFailure(t *testing.T, jar string) *firstSignInFailure {
 func TestYtDlpSearcher_RecordsADownloadsBotCheckUnderTheConfiguredEnvironment(t *testing.T) {
 	jar := botCheckedJar(t)
 
-	_, err := download.YtDlpSearcher(&config.Config{YtDLPCookieFile: jar, Env: "production"}).Download(context.Background(), "https://youtube.com/watch?v=1", t.TempDir())
+	_, err := download.YtDlpSearcher(download.Settings{YtDLPCookieFile: jar, Env: "production"}).Download(context.Background(), "https://youtube.com/watch?v=1", t.TempDir())
 
 	if err == nil {
 		t.Fatal("Download() = nil, want the bot check's failure")
@@ -397,7 +395,7 @@ func TestYtDlpSearcher_RecordsADownloadsBotCheckUnderTheConfiguredEnvironment(t 
 
 func TestYtDlpSearcher_RecordsAJarsFirstBotCheckUnderTheConfiguredEnvironment(t *testing.T) {
 	jar := botCheckedJar(t)
-	searcher := download.YtDlpSearcher(&config.Config{YtDLPCookieFile: jar, Env: "staging"})
+	searcher := download.YtDlpSearcher(download.Settings{YtDLPCookieFile: jar, Env: "staging"})
 
 	_ = searcher.Canary(context.Background(), download.YouTubeCanary)
 
@@ -423,7 +421,7 @@ func (r *recordingTransport) RoundTrip(req *http.Request) (*http.Response, error
 
 func TestLiveSources_TheSavedLinkReadsFileHostPagesThroughTheInjectedTransport(t *testing.T) {
 	transport := &recordingTransport{}
-	tiers, err := download.LiveSources(t.Context(), &config.Config{YtMusicEnabled: true, AcquisitionFileHostPageTimeout: time.Second}, nil, transport, newClient)
+	tiers, err := download.LiveSources(t.Context(), download.Settings{YtMusicEnabled: true, AcquisitionFileHostPageTimeout: time.Second}, nil, transport, newClient)
 	if err != nil {
 		t.Fatalf("LiveSources: %v", err)
 	}
@@ -471,7 +469,7 @@ func TestCanaryYTMClient_BoundsEveryCall(t *testing.T) {
 		return newClient(timeout, transport)
 	}
 
-	cfg := &config.Config{YtMusicEnabled: true, AcquisitionFileHostPageTimeout: time.Second}
+	cfg := download.Settings{YtMusicEnabled: true, AcquisitionFileHostPageTimeout: time.Second}
 	if _, err := download.LiveSources(t.Context(), cfg, nil, http.DefaultTransport, recording); err != nil {
 		t.Fatalf("LiveSources without redis: %v", err)
 	}
@@ -502,7 +500,7 @@ func TestCanaryYTMClient_ACooldownAnotherInstanceRecordedInRedisHoldsItsSearches
 	if err := otherInstance.CoolDown(t.Context()); err != nil {
 		t.Fatalf("record the cooldown: %v", err)
 	}
-	sources, err := download.LiveSources(t.Context(), &config.Config{YtMusicEnabled: true, AcquisitionFileHostPageTimeout: time.Second}, redis, http.DefaultTransport, newClient)
+	sources, err := download.LiveSources(t.Context(), download.Settings{YtMusicEnabled: true, AcquisitionFileHostPageTimeout: time.Second}, redis, http.DefaultTransport, newClient)
 	if err != nil {
 		t.Fatalf("LiveSources with redis: %v", err)
 	}
@@ -536,7 +534,7 @@ func (failingTransport) RoundTrip(*http.Request) (*http.Response, error) {
 
 var darkSourceName = regexp.MustCompile(`(\w+) \("`)
 
-func checkedSources(t *testing.T, cfg *config.Config, ytDlpInstalled bool) string {
+func checkedSources(t *testing.T, cfg download.Settings, ytDlpInstalled bool) string {
 	t.Helper()
 	bin := t.TempDir()
 	if ytDlpInstalled {
@@ -574,7 +572,7 @@ func TestChecks_OnlyProbeEnabledSources(t *testing.T) {
 		{false, false, ""},
 	}
 	for _, tt := range tests {
-		got := checkedSources(t, &config.Config{Env: "test", YtMusicEnabled: tt.ytMusic, YtDLPEnabled: tt.ytDlp}, true)
+		got := checkedSources(t, download.Settings{Env: "test", YtMusicEnabled: tt.ytMusic, YtDLPEnabled: tt.ytDlp}, true)
 		if got != tt.want {
 			t.Errorf("checks(ytMusic=%v, ytDlp=%v) = %q, want %q", tt.ytMusic, tt.ytDlp, got, tt.want)
 		}
@@ -582,10 +580,10 @@ func TestChecks_OnlyProbeEnabledSources(t *testing.T) {
 }
 
 func TestChecks_ProbeInnerTubeWithoutYtDlp(t *testing.T) {
-	if got := checkedSources(t, &config.Config{Env: "test", YtMusicEnabled: true, YtDLPEnabled: true}, false); got != "ytmsearch" {
+	if got := checkedSources(t, download.Settings{Env: "test", YtMusicEnabled: true, YtDLPEnabled: true}, false); got != "ytmsearch" {
 		t.Errorf("checks with yt-dlp not installed = %q, want only ytmsearch", got)
 	}
-	if got := checkedSources(t, &config.Config{Env: "test", YtDLPEnabled: true}, false); got != "" {
+	if got := checkedSources(t, download.Settings{Env: "test", YtDLPEnabled: true}, false); got != "" {
 		t.Errorf("checks with ytmusic disabled and yt-dlp not installed = %q, want none", got)
 	}
 }
@@ -595,7 +593,7 @@ func TestModule_ReportsSourceChecksOnlyWhenOneExists(t *testing.T) {
 		ytMusic bool
 		want    bool
 	}{{true, true}, {false, false}} {
-		deps := offlineDeps(&config.Config{Env: "test", YtMusicEnabled: tt.ytMusic}, downloadtest.SourceOrder{})
+		deps := offlineDeps(download.Settings{Env: "test", YtMusicEnabled: tt.ytMusic}, downloadtest.SourceOrder{})
 		deps.AudioStore = nil
 
 		module, err := download.New(t.Context(), deps)
