@@ -156,6 +156,7 @@ linters:
           files:
             - "**/internal/download/**"
             - "**/internal/library/**"
+            - "**/internal/overseer/**"
             - "**/internal/playback/**"
             - "**/internal/search/**"
             - "**/internal/platform/**"

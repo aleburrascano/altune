@@ -75,7 +75,7 @@ func runSweepFixture(t *testing.T, cfg library.AudioStoreSettings, refs *fakeRef
 	t.Helper()
 	store, err := library.NewAudioStore(cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
-		t.Fatalf("storage.FromConfig: %v", err)
+		t.Fatalf("library.NewAudioStore: %v", err)
 	}
 	lister := store.Ages
 	run := func() (stagingsweep.Tally, error) {
@@ -204,7 +204,7 @@ func TestSweepCountsADeleteTheStoreRefusesAsFailedAndKeepsTheObject(t *testing.T
 	cfg, path := newSweepFixture(t, mtime, ref)
 	store, err := library.NewAudioStore(cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
-		t.Fatalf("storage.FromConfig: %v", err)
+		t.Fatalf("library.NewAudioStore: %v", err)
 	}
 	lister := store.Ages
 

@@ -15,11 +15,11 @@ import (
 	"time"
 )
 
-func TestFromConfigScopesKeysWhenPrefixSet(t *testing.T) {
+func TestNewAudioStoreScopesKeysWhenPrefixSet(t *testing.T) {
 	dir := t.TempDir()
 	store, err := storage.NewAudioStore(storage.Settings{MusicDir: dir, AudioKeyPrefix: "staging/"}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
-		t.Fatalf("FromConfig: %v", err)
+		t.Fatalf("NewAudioStore: %v", err)
 	}
 
 	outsideRef := "prod-user/a/b/c.mp3"
@@ -39,7 +39,7 @@ func TestFromConfigScopesKeysWhenPrefixSet(t *testing.T) {
 	}
 }
 
-func TestFromConfigFailsWhenOCIConfigIsBroken(t *testing.T) {
+func TestNewAudioStoreFailsWhenOCISettingsAreBroken(t *testing.T) {
 	cfg := storage.Settings{
 		OCIS3Endpoint:  "https://objectstorage.example.com/with/a/path",
 		OCIS3AccessKey: "key",
@@ -60,7 +60,7 @@ func TestFromConfigFailsWhenOCIConfigIsBroken(t *testing.T) {
 	}
 }
 
-func TestFromConfigRejectsMisconfiguration(t *testing.T) {
+func TestNewAudioStoreRejectsMisconfiguration(t *testing.T) {
 	tests := []struct {
 		name string
 		cfg  storage.Settings
@@ -79,11 +79,11 @@ func TestFromConfigRejectsMisconfiguration(t *testing.T) {
 	}
 }
 
-func TestFromConfig_MusicDirTimeoutCapsAStalledOpenWithoutACallerDeadline(t *testing.T) {
+func TestNewAudioStore_MusicDirTimeoutCapsAStalledOpenWithoutACallerDeadline(t *testing.T) {
 	dir := t.TempDir()
 	store, err := storage.NewAudioStore(storage.Settings{MusicDir: dir, MusicDirTimeout: 100 * time.Millisecond}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
-		t.Fatalf("FromConfig: %v", err)
+		t.Fatalf("NewAudioStore: %v", err)
 	}
 	makeStalledAudio(t, dir, "stalled.opus")
 
@@ -103,12 +103,12 @@ type countingFSCallMetrics struct{ refused, abandoned atomic.Int64 }
 func (m *countingFSCallMetrics) FSCallRefused()   { m.refused.Add(1) }
 func (m *countingFSCallMetrics) FSCallAbandoned() { m.abandoned.Add(1) }
 
-func TestFromConfig_AStalledMountRefusesNewCallsInsteadOfPilingUpGoroutines(t *testing.T) {
+func TestNewAudioStore_AStalledMountRefusesNewCallsInsteadOfPilingUpGoroutines(t *testing.T) {
 	dir := t.TempDir()
 	metrics := &countingFSCallMetrics{}
 	store, err := storage.NewAudioStore(storage.Settings{MusicDir: dir, MusicDirTimeout: 50 * time.Millisecond}, slog.Default(), metrics)
 	if err != nil {
-		t.Fatalf("FromConfig: %v", err)
+		t.Fatalf("NewAudioStore: %v", err)
 	}
 	makeStalledAudio(t, dir, "stalled.opus")
 	const callers = storage.MaxInFlightFilesystemCalls + 5
@@ -161,14 +161,14 @@ func TestNewFilesystemAudioStore_RefusesNilFSCallMetrics(t *testing.T) {
 	storage.NewFilesystemAudioStore(t.TempDir(), nil)
 }
 
-func TestFromConfig_AnUnsetMusicDirTimeoutKeepsTheDefaultCap(t *testing.T) {
+func TestNewAudioStore_AnUnsetMusicDirTimeoutKeepsTheDefaultCap(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "song.opus"), []byte("audio"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	store, err := storage.NewAudioStore(storage.Settings{MusicDir: dir}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
-		t.Fatalf("FromConfig: %v", err)
+		t.Fatalf("NewAudioStore: %v", err)
 	}
 
 	exists, err := store.Exists(context.Background(), "song.opus")
@@ -178,7 +178,7 @@ func TestFromConfig_AnUnsetMusicDirTimeoutKeepsTheDefaultCap(t *testing.T) {
 	}
 }
 
-func TestFromConfig_AMisconfiguredStoreFailsFastNamingWhatIsMissing(t *testing.T) {
+func TestNewAudioStore_AMisconfiguredStoreFailsFastNamingWhatIsMissing(t *testing.T) {
 	tests := []struct {
 		name         string
 		cfg          storage.Settings
@@ -218,7 +218,7 @@ func TestFromConfig_AMisconfiguredStoreFailsFastNamingWhatIsMissing(t *testing.T
 	}
 }
 
-func TestFromConfig_AnEmptyKeyPrefixLeavesTheStoreUnscoped(t *testing.T) {
+func TestNewAudioStore_AnEmptyKeyPrefixLeavesTheStoreUnscoped(t *testing.T) {
 	dir := t.TempDir()
 	store, err := storage.NewAudioStore(storage.Settings{MusicDir: dir}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
