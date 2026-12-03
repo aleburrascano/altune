@@ -23,7 +23,7 @@ func main() {
 	}
 
 	setupLogging := logging.Setup
-	if cfg.Capabilities().IsDevelopment() {
+	if cfg.Environment().IsDevelopment() {
 		setupLogging = logging.SetupDevelopment
 	}
 	logRing := setupLogging(cfg.LogLevel)

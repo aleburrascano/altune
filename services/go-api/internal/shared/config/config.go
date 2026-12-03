@@ -169,7 +169,7 @@ func Load() (*Config, error) {
 		cfg.YtDLPRemoteComponents = defaultYtDLPRemoteComponents
 	}
 	cfg.normalize()
-	if err := (validator{cfg}).validate(); err != nil {
+	if err := validate(cfg); err != nil {
 		return nil, fmt.Errorf("validate config: %w", err)
 	}
 	return cfg, nil

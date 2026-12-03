@@ -535,12 +535,12 @@ func TestConfig_HasOCIS3(t *testing.T) {
 		OCIS3SecretKey: "secret",
 		OCIS3Bucket:    "bucket",
 	}
-	if !cfg.HasOCIS3() {
+	if !cfg.Capabilities().HasOCIS3() {
 		t.Error("expected HasOCIS3=true when all fields set")
 	}
 
 	cfg.OCIS3Bucket = ""
-	if cfg.HasOCIS3() {
+	if cfg.Capabilities().HasOCIS3() {
 		t.Error("expected HasOCIS3=false when bucket is empty")
 	}
 }
@@ -724,7 +724,7 @@ func TestConfig_IsDevelopment(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := &config.Config{Env: tt.env}
-			if got := cfg.Capabilities().IsDevelopment(); got != tt.want {
+			if got := cfg.Environment().IsDevelopment(); got != tt.want {
 				t.Errorf("IsDevelopment() = %v, want %v", got, tt.want)
 			}
 		})
@@ -755,7 +755,7 @@ func TestConfig_HasOCIS3_AllCombinations(t *testing.T) {
 				OCIS3SecretKey: tt.secret,
 				OCIS3Bucket:    tt.bucket,
 			}
-			if got := cfg.HasOCIS3(); got != tt.want {
+			if got := cfg.Capabilities().HasOCIS3(); got != tt.want {
 				t.Errorf("HasOCIS3() = %v, want %v", got, tt.want)
 			}
 		})
@@ -982,7 +982,7 @@ func TestTestAuthEnabled_RequiresOptInAndNonProdEnv(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := &config.Config{Env: tt.env, TestAuthOptIn: tt.optIn}
-			if got := cfg.Capabilities().TestAuthEnabled(); got != tt.want {
+			if got := cfg.Environment().TestAuthEnabled(); got != tt.want {
 				t.Errorf("TestAuthEnabled() with Env=%q optIn=%v = %v, want %v",
 					tt.env, tt.optIn, got, tt.want)
 			}
@@ -1010,10 +1010,10 @@ func TestNonProdHooks_NormalizeEnv(t *testing.T) {
 				ProviderReplayDir:       "/tmp/replay",
 				AcquisitionFixtureOptIn: true,
 			}
-			if got := cfg.Capabilities().ProviderReplayEnabled(); got != tt.want {
+			if got := cfg.Environment().ProviderReplayEnabled(); got != tt.want {
 				t.Errorf("ProviderReplayEnabled() with Env=%q = %v, want %v", tt.env, got, tt.want)
 			}
-			if got := cfg.Capabilities().AcquisitionFixtureEnabled(); got != tt.want {
+			if got := cfg.Environment().AcquisitionFixtureEnabled(); got != tt.want {
 				t.Errorf("AcquisitionFixtureEnabled() with Env=%q = %v, want %v", tt.env, got, tt.want)
 			}
 		})
@@ -1021,7 +1021,7 @@ func TestNonProdHooks_NormalizeEnv(t *testing.T) {
 }
 
 func TestTestAuthEnabled_ZeroValueFailsClosed(t *testing.T) {
-	if (&config.Config{}).Capabilities().TestAuthEnabled() {
+	if (&config.Config{}).Environment().TestAuthEnabled() {
 		t.Fatal("zero-value Config enabled test auth; must fail closed to DISABLED")
 	}
 }
@@ -1364,7 +1364,7 @@ func TestValidate_AudioKeyPrefixRequiresKnownNonProdEnv(t *testing.T) {
 func TestConfig_IsDevelopmentNormalizesEnv(t *testing.T) {
 	for _, env := range []string{"Development", " development "} {
 		cfg := &config.Config{Env: env}
-		if !cfg.Capabilities().IsDevelopment() {
+		if !cfg.Environment().IsDevelopment() {
 			t.Errorf("IsDevelopment() = false for ENV=%q", env)
 		}
 	}
@@ -1704,7 +1704,7 @@ func TestLoad_TestAuthClosedWhenEnvNotSetExplicitly(t *testing.T) {
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
-			if got := cfg.Capabilities().TestAuthEnabled(); got != tc.want {
+			if got := cfg.Environment().TestAuthEnabled(); got != tc.want {
 				t.Errorf("TestAuthEnabled() = %v, want %v", got, tc.want)
 			}
 		})
@@ -1807,7 +1807,7 @@ func TestAcquisitionFixtureEnabled_ProviderReplayImpliesFixture(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.cfg.Capabilities().AcquisitionFixtureEnabled(); got != tt.want {
+			if got := tt.cfg.Environment().AcquisitionFixtureEnabled(); got != tt.want {
 				t.Errorf("AcquisitionFixtureEnabled() = %v, want %v", got, tt.want)
 			}
 		})
