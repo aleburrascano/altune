@@ -1,16 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, renderHook, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 
 import { useAcquisition } from '@features/acquisition';
+import { AddToPlaylistSheet } from '@features/playlists';
+import { trackResponseFactory } from '@testing/factories';
+import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
 import { DetailScreen } from '@features/detail';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
 import { DiscoverScreen, createSearchStateStore } from '@features/discovery';
 import { createMemoryDiscoverPort } from '@testing/fakes/discovery/inMemoryDiscoverPort';
 import { createMemoryFavoritesPort } from '@testing/fakes/discovery/inMemoryFavoritesPort';
-import { SidebarPlaylists } from '@features/library';
-import { asPlaylistId, type DiscoveryResult } from '@shared/catalog';
+import { LibraryScreen, SidebarPlaylists, usePlaylistActions } from '@features/library';
+import { asPlaylistId, asTrackId, type DiscoveryResult } from '@shared/catalog';
 import {
   createFocusControl,
   detailHref,
@@ -58,16 +61,79 @@ function providing(ports: FeaturePortSet) {
 }
 
 describe('FeaturePorts', () => {
-  it('hands the acquisition the in-memory port it was given', () => {
+  it('hands the library retry the acquisition port it was given', async () => {
+    await signInTestUser();
     const memoryAcquisition = createMemoryAcquisitionPort({ trackIds: ['t1'] });
+    const failed = trackResponseFactory.build({
+      id: asTrackId('t1'),
+      acquisition_status: 'failed',
+    });
     const memory: FeaturePortSet = {
       ...httpFeaturePorts,
       acquisition: memoryAcquisition.port,
+      library: createMemoryLibraryPort({ tracks: [failed] }),
     };
+    const Ports = providing(memory);
+    render(<LibraryScreen navigator={navigator} />, {
+      wrapper: ({ children }: PropsWithChildren) => (
+        <Ports>
+          <TestPlaybackPorts>{children}</TestPlaybackPorts>
+        </Ports>
+      ),
+    });
 
-    const { result } = renderHook(() => useAcquisition(), { wrapper: providing(memory) });
+    fireEvent.press(screen.getByTestId('library-chip-tracks'));
+    fireEvent.press(await screen.findByTestId('library-row-retry-t1'));
 
-    expect(result.current).toBe(testAcquisition);
+    await waitFor(() => expect(memoryAcquisition.retried).toEqual(['t1']));
+  });
+
+  it('hands the library playlist actions the playlists port it was given', async () => {
+    await signInTestUser();
+    const memoryPlaylists = createMemoryPlaylistsPort();
+    const memory: FeaturePortSet = {
+      ...httpFeaturePorts,
+      library: createMemoryLibraryPort(),
+      playlists: memoryPlaylists,
+    };
+    const Ports = providing(memory);
+    const { result } = renderHook(() => usePlaylistActions(), {
+      wrapper: ({ children }: PropsWithChildren) => <Ports>{children}</Ports>,
+    });
+
+    act(() => result.current.createPlaylist('Road Trip'));
+
+    await waitFor(async () =>
+      expect((await memoryPlaylists.getPlaylists()).items.map((p) => p.name)).toEqual([
+        'Road Trip',
+      ]),
+    );
+  });
+
+  it('hands the add-to-playlist sheet the playlists port it was given', async () => {
+    await signInTestUser();
+    const memoryPlaylists = createMemoryPlaylistsPort();
+    const memory: FeaturePortSet = { ...httpFeaturePorts, playlists: memoryPlaylists };
+    const Ports = providing(memory);
+    render(
+      <AddToPlaylistSheet
+        visible
+        label="1 track"
+        resolveTrackIds={() => Promise.resolve([asTrackId('t1')])}
+        onClose={jest.fn()}
+      />,
+      { wrapper: ({ children }: PropsWithChildren) => <Ports>{children}</Ports> },
+    );
+
+    fireEvent.press(await screen.findByTestId('add-to-playlist-create-new'));
+    fireEvent.changeText(screen.getByTestId('create-playlist-input'), 'Late Night');
+    fireEvent.press(screen.getByTestId('create-playlist-confirm'));
+
+    await waitFor(async () =>
+      expect((await memoryPlaylists.getPlaylists()).items.map((p) => p.name)).toEqual([
+        'Late Night',
+      ]),
+    );
   });
 
   it('hands the settings screen the settings port it was given', async () => {

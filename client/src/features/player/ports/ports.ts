@@ -55,6 +55,18 @@ export interface PlaybackControls {
   retry(): void;
 }
 
+export type QueueTransportControls = Pick<
+  PlaybackControls,
+  | 'startQueue'
+  | 'skipToQueueIndex'
+  | 'reorderUpcoming'
+  | 'appendToQueue'
+  | 'insertNext'
+  | 'skipNext'
+  | 'skipPrevious'
+  | 'removeQueueIndex'
+>;
+
 export type PlaybackContextValue = PlaybackState & PlaybackControls;
 
 export interface PlayerQueueControls {
@@ -70,7 +82,7 @@ export interface PlayerQueueControls {
 
 export interface PlayerQueue {
   store: QueueStoreAccess;
-  controlsOn(transport: PlaybackControls): PlayerQueueControls;
+  controlsOn(transport: QueueTransportControls): PlayerQueueControls;
 }
 
 export interface NativePlaybackActions {

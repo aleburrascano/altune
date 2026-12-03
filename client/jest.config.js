@@ -59,11 +59,7 @@ const nativeProject = {
   testPathIgnorePatterns: [...(preset.testPathIgnorePatterns ?? []), WEB_INTEGRATION_TESTS],
   setupFiles: [...(preset.setupFiles ?? []), '<rootDir>/jest/setup-env.js'],
   setupFilesAfterEnv: [...(preset.setupFilesAfterEnv ?? []), '<rootDir>/jest/setup-after-env.js'],
-  moduleNameMapper: {
-    '^@shared/device/core/isWebPlatform$': '<rootDir>/jest/doubles/isWebPlatform.js',
-    ...(preset.moduleNameMapper ?? {}),
-    ...houseModuleNameMapper,
-  },
+  moduleNameMapper: { ...(preset.moduleNameMapper ?? {}), ...houseModuleNameMapper },
 };
 
 const webProject = {

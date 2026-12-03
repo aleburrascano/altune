@@ -51,6 +51,14 @@ describe('useResolvedOwnedTrack', () => {
     expect(resolve(null, { title: IDENTITY.title, artist: null })).toBeNull();
   });
 
+  it('finds nothing when the row has neither a stamped track nor an identity', () => {
+    testAcquisition.trackStatus
+      .getState()
+      .link(trackIdentityKey(IDENTITY.title, 'Radiohead'), SAVED_ID);
+
+    expect(resolve(null)).toBeNull();
+  });
+
   it('keeps the stamped track when no identity is given and nothing is live', () => {
     const stamped = ownedTrack(SAVED_ID, 'ready', null);
 

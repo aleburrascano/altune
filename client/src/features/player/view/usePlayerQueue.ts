@@ -13,5 +13,24 @@ export function useQueueStore<T>(selector: (state: PlayerQueueStore) => T): T {
 }
 
 export function useQueuePlayback(transport: PlaybackControls): PlayerQueueControls {
-  return usePlayerQueue().controlsOn(transport);
+  const {
+    startQueue,
+    skipToQueueIndex,
+    reorderUpcoming,
+    appendToQueue,
+    insertNext,
+    skipNext,
+    skipPrevious,
+    removeQueueIndex,
+  } = transport;
+  return usePlayerQueue().controlsOn({
+    startQueue,
+    skipToQueueIndex,
+    reorderUpcoming,
+    appendToQueue,
+    insertNext,
+    skipNext,
+    skipPrevious,
+    removeQueueIndex,
+  });
 }

@@ -1,7 +1,8 @@
 import type { PlaybackState, PlaybackTrack } from '@shared/catalog';
+import type { PlaybackPhase } from '@shared/trackPlayer';
 import type { RedactedPlaybackFailure } from '@features/player/core/errors';
 
-export type PlayerPhase = 'loading' | 'playing' | 'paused' | 'ended';
+export type PlayerPhase = PlaybackPhase;
 
 export interface DerivePlaybackStateInput {
   track: PlaybackTrack | null;
