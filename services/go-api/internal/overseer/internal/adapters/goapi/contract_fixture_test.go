@@ -132,7 +132,6 @@ func TestContract_QualityFixtureDecodes(t *testing.T) {
 }
 
 func TestContract_ClientSLIFixtureDecodesAndTheRequestCarriesTheWindow(t *testing.T) {
-	assertWireCovers(t, "observe_slis_client.json", "clientSLI", true)
 	body := loadContractFixture(t, "observe_slis_client.json")
 	var gotPath, gotQuery string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -79,8 +79,8 @@ func fromAcquisitionStatus(d AcquisitionStatusDTO) domain.AcquisitionStatus {
 func fromClientSLI(d ClientSLIResponse) domain.ClientSLICounts {
 	return domain.ClientSLICounts{
 		PlayAttempt: d.PlayAttempt,
-		PlayOK:      d.PlayOK,
-		SignInOK:    d.SignInOK,
+		PlayOK:      d.PlayOk,
+		SignInOK:    d.SigninOk,
 		AuthFailed:  d.AuthFailed,
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/platform/monitoring/internal/ports"
 	"altune/go-api/internal/shared/ids"
 	"context"
+	"encoding/json"
 	"math"
 	"sync"
 	"time"
@@ -62,14 +63,12 @@ func (r *ClientEventRepo) HealthTotals(_ context.Context, eventType domain.Clien
 	return totals, nil
 }
 
-func healthCount(v any) (uint64, bool) {
+func healthCount(raw json.RawMessage) (uint64, bool) {
 	var n float64
-	switch t := v.(type) {
-	case float64:
-		n = t
-	case int:
-		n = float64(t)
-	default:
+	if string(raw) == "null" {
+		return 0, false
+	}
+	if err := json.Unmarshal(raw, &n); err != nil {
 		return 0, false
 	}
 	n = math.Floor(max(n, 0))
