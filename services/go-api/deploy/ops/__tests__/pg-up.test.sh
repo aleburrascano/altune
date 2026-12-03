@@ -17,8 +17,11 @@ setup_tree() {
     mkdir -p "$WORK/api/deploy/ops" "$WORK/bin" "$WORK/secrets"
     cp "$HERE/deploy/prod_host.sh" "$HERE/deploy/compose.postgres.yml" "$WORK/api/deploy/"
     cp "$HERE/deploy/ops/pg-up.sh" "$HERE/deploy/ops/pg-lib.sh" "$WORK/api/deploy/ops/"
-    printf '#!/usr/bin/env bash\n[ "$1" = compose ] && { echo "docker $*" >>"%s/compose.log"; exit 0; }\nexec "%s" "$@"\n' \
-        "$WORK" "$REAL_DOCKER" >"$WORK/bin/docker"
+    cat >"$WORK/bin/docker" <<STUB
+#!/usr/bin/env bash
+[ "\$1" = compose ] && { echo "docker \$*" >>"$WORK/compose.log"; exit 0; }
+exec "$REAL_DOCKER" "\$@"
+STUB
     chmod +x "$WORK/bin/docker"
     chmod 700 "$WORK/secrets"
     printf 'AWS_ACCESS_KEY_ID=access-id\nAWS_SECRET_ACCESS_KEY=secret-value\n' >"$WORK/secrets/oci.env"

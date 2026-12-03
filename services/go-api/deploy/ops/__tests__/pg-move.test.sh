@@ -19,9 +19,8 @@ old_sql() {
 }
 
 start_old_database() {
-    local attempt
     docker run -d --label altune-ci=1 --name "$OLD" -e POSTGRES_PASSWORD=pw postgres:17.6-bookworm >/dev/null || exit 1
-    for attempt in $(seq 1 120); do
+    for _ in $(seq 1 120); do
         docker exec "$OLD" pg_isready -q -h 127.0.0.1 -U postgres && break
         sleep 0.5
     done
@@ -48,8 +47,13 @@ setup_tree() {
     chmod 700 "$WORK/secrets"
     cp "$HERE/deploy/prod_host.sh" "$WORK/api/deploy/"
     cp "$HERE/deploy/ops/pg-move.sh" "$HERE/deploy/ops/pg-lib.sh" "$WORK/api/deploy/ops/"
-    printf '#!/usr/bin/env bash\necho "db-role $*" >>"%s/calls.log"\n[ "$1" = create ] && ! grep -q ^APP_DATABASE_URL ".env.migrate.$2" && echo "APP_DATABASE_URL=stub-$2" >>".env.migrate.$2"\n[ "$1" = "$(cat "%s/fail-on" 2>/dev/null)" ] && exit 1\nexit 0\n' "$WORK" "$WORK" \
-        >"$WORK/api/deploy/ops/db-role.sh"
+    cat >"$WORK/api/deploy/ops/db-role.sh" <<STUB
+#!/usr/bin/env bash
+echo "db-role \$*" >>"$WORK/calls.log"
+[ "\$1" = create ] && ! grep -q ^APP_DATABASE_URL ".env.migrate.\$2" && echo "APP_DATABASE_URL=stub-\$2" >>".env.migrate.\$2"
+[ "\$1" = "\$(cat "$WORK/fail-on" 2>/dev/null)" ] && exit 1
+exit 0
+STUB
     chmod +x "$WORK/api/deploy/ops/db-role.sh"
 }
 
@@ -103,12 +107,12 @@ test_move() {
     check "the migrator env now holds the new URL" 1 "$(grep -c '^MIGRATE_DATABASE_URL=postgresql://altune_staging_owner:' "$WORK/api/.env.migrate.staging")"
     check "the migrator env names the app role" 1 "$(grep -c '^APP_ROLE=altune_staging_app$' "$WORK/api/.env.migrate.staging")"
     check "the migrator env keeps mode 600" 600 "$(mode "$WORK/api/.env.migrate.staging")"
-    check "the old migrator env is kept" 1 "$(ls "$WORK"/api/.env.migrate.staging.bak-pg-* | wc -l | tr -d ' ')"
+    check "the old migrator env is kept" 1 "$(count_files "$WORK/api" '.env.migrate.staging.bak-pg-*')"
     check "the old migrator env still holds the old URL" 1 "$(grep -c "@$OLD_IP:" "$WORK"/api/.env.migrate.staging.bak-pg-*)"
-    check "the old app env is kept" 1 "$(ls "$WORK"/api/.env.staging.bak-pg-* | wc -l | tr -d ' ')"
+    check "the old app env is kept" 1 "$(count_files "$WORK/api" '.env.staging.bak-pg-*')"
     check "the app role was created, switched to and checked, in that order" "db-role create staging|db-role switch staging|db-role check staging" \
         "$(paste -sd'|' "$WORK/calls.log")"
-    check "no dump file is left in the secrets dir" 0 "$(ls -A "$WORK/secrets" | wc -l | tr -d ' ')"
+    check "no dump file is left in the secrets dir" 0 "$(count_entries "$WORK/secrets")"
     check "no password hash reaches the output" 0 "$(grep -c 'hash-.*-do-not-print' "$WORK/out")"
     check "the source database is untouched" 250 "$(old_sql -c 'SELECT count(*) FROM public.tracks')"
 }
@@ -157,7 +161,7 @@ test_rerun_after_a_late_failure_resumes() {
     check "the migrator env now holds the new URL" 1 "$(grep -c '^MIGRATE_DATABASE_URL=postgresql://altune_staging_owner:' "$WORK/api/.env.migrate.staging")"
     check "the role setup ran in order" "db-role create staging|db-role switch staging|db-role check staging" "$(paste -sd'|' "$WORK/calls.log")"
     check "the app URL from the failed attempt is in the live env" 1 "$(grep -c '^APP_DATABASE_URL=stub-staging$' "$WORK/api/.env.migrate.staging")"
-    check "no dump file was made" 0 "$(ls -A "$WORK/secrets" | wc -l | tr -d ' ')"
+    check "no dump file was made" 0 "$(count_entries "$WORK/secrets")"
 }
 
 test_a_restore_that_errored_is_never_resumed() {
@@ -189,7 +193,7 @@ test_unreachable_source_leaves_everything() {
     check "an unreachable source fails" 1 "$?"
     check_out "the failure names the dump" "pg_dump of the old staging database"
     check "the env is untouched" "$before" "$(cat "$WORK/api/.env.migrate.staging")"
-    check "no dump file is left behind" 0 "$(ls -A "$WORK/secrets" | wc -l | tr -d ' ')"
+    check "no dump file is left behind" 0 "$(count_entries "$WORK/secrets")"
     check "the target stayed empty" 0 "$(sql -d altune_staging -c "SELECT count(*) FROM pg_tables WHERE schemaname IN ('public', 'auth')")"
 }
 

@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 IMAGE=altune-postgres:test
 FAILURES=${FAILURES:-0}
 
@@ -7,14 +8,14 @@ build_image() {
 }
 
 start_cluster() {
-    local name=$1 store=$2 attempt
+    local name=$1 store=$2
     mkdir -p "$store"
     chmod 777 "$store"
     docker run -d --label altune-ci=1 --name "$name" -m 512m -e POSTGRES_PASSWORD=pw \
         -e WALG_FILE_PREFIX=/store -e WALG_COMPRESSION_METHOD=zstd \
         --health-cmd 'pg_isready -q -h 127.0.0.1 -U postgres' --health-interval 1s \
         -v "$store:/store" "$IMAGE" >/dev/null || exit 1
-    for attempt in $(seq 1 120); do
+    for _ in $(seq 1 120); do
         [ "$(docker inspect -f '{{.State.Health.Status}}' "$name")" = healthy ] && return 0
         sleep 0.5
     done
@@ -51,6 +52,14 @@ check() {
         printf 'FAIL: %s\n      want [%s], got [%s]\n' "$label" "$want" "$got"
         FAILURES=$((FAILURES + 1))
     fi
+}
+
+count_files() {
+    find "$1" -maxdepth 1 -name "$2" | wc -l | tr -d ' '
+}
+
+count_entries() {
+    find "$1" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' '
 }
 
 check_out() {

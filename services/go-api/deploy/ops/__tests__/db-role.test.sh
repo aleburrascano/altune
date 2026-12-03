@@ -70,8 +70,7 @@ start_postgres() {
     cp -r "$HERE/../migrations" "$WORK/api/migrations"
     docker run -d --label altune-ci=1 --name "$RUN_ID" -e POSTGRES_PASSWORD=pw \
         -v "$WORK/api:/api" "$IMAGE" >/dev/null || exit 1
-    local attempt
-    for attempt in $(seq 1 60); do
+    for _ in $(seq 1 60); do
         docker exec "$RUN_ID" pg_isready -q -U postgres -h 127.0.0.1 && return 0
         sleep 0.5
     done
@@ -156,14 +155,14 @@ test_grants_then_switch_then_check() {
     check "the app env keeps its other lines" 2 "$(grep -cE '^(PORT=8000|OTHER=keep-me)$' "$WORK/api/.env.staging")"
     check "the app env keeps its mode" 600 "$(stat -c %a "$WORK/api/.env.staging")"
     local backup
-    backup=$(ls "$WORK"/api/.env.staging.bak-approle-* | head -1)
+    backup=$(find "$WORK/api" -maxdepth 1 -name '.env.staging.bak-approle-*' | sort | head -1)
     check "the backup comments out the old URL" 1 "$(grep -c "^#DATABASE_URL(pre-altune_app)=postgresql://$MIGRATOR:" "$backup")"
     check "the backup has no live DATABASE_URL" 0 "$(grep -c '^DATABASE_URL=' "$backup")"
     check "the backup is mode 600" 600 "$(stat -c %a "$backup")"
     check "the password never reaches the switch output" 0 "$(leaked_secret)"
     in_vm switch staging
     check_out "a second switch is a no-op" "nothing to do"
-    check "a second switch makes no second backup" 1 "$(ls "$WORK"/api/.env.staging.bak-approle-* | wc -l | tr -d ' ')"
+    check "a second switch makes no second backup" 1 "$(find "$WORK/api" -maxdepth 1 -name '.env.staging.bak-approle-*' | wc -l | tr -d ' ')"
 
     in_vm check staging
     check "check passes for the app role" 0 "$?"
