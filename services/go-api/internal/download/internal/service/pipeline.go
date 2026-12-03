@@ -5,7 +5,6 @@ import (
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/clock"
-	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/random"
@@ -460,13 +459,6 @@ func (t TrackRef) RecordingIdentity() music.RecordingIdentity {
 		identity.Sources = append(identity.Sources, music.ProviderRef{Provider: src.Provider, ExternalID: string(src.ExternalID), URL: src.URL})
 	}
 	return identity
-}
-
-func (s *pipeline) buildSteps(userId ids.UserId, trackId ids.TrackId) Pipeline {
-	return buildCoreSteps(s.sources, s.audioTagger, s.audioStore, s.audioProber, s.identifier, s.recordingLookup, s.verifySkips, s.orphans, s.ledger, s.sleep, s.unit, s.now, s.workspace, s.downloadLimiter,
-		DownloadSettings{Cuts: s.cuts, VerifyWidth: ProdVerifyWidth, CandidateTimeout: DefaultCandidateTimeout, ConfidenceFloor: s.confidenceFloor},
-		StoreSettings{OwnerID: userId, OwnTrackID: trackId, KeyPrefix: s.storeKeyPrefix}).
-		withUpdateTrack(NewUpdateTrackStep(s.ledger, s.evidence, userId, trackId))
 }
 
 func CoreSteps(

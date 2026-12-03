@@ -16,20 +16,27 @@ type SchedulerSettings struct {
 	PollInterval      time.Duration
 }
 
-func (s *BackgroundAcquisitionScheduler) applySettings(settings SchedulerSettings) {
-	s.gate.paused.Store(settings.Paused)
-	if settings.DrainBudget > 0 {
-		s.drainBudget = settings.DrainBudget
+type schedulerTimings struct {
+	drainBudget       time.Duration
+	leaseDuration     time.Duration
+	heartbeatInterval time.Duration
+	pollInterval      time.Duration
+}
+
+func schedulerTimingsOf(settings SchedulerSettings) schedulerTimings {
+	return schedulerTimings{
+		drainBudget:       positiveOr(settings.DrainBudget, defaultDrainBudget),
+		leaseDuration:     positiveOr(settings.LeaseDuration, defaultLeaseDuration),
+		heartbeatInterval: positiveOr(settings.HeartbeatInterval, defaultHeartbeatInterval),
+		pollInterval:      positiveOr(settings.PollInterval, defaultPollInterval),
 	}
-	if settings.LeaseDuration > 0 {
-		s.leaseDuration = settings.LeaseDuration
+}
+
+func positiveOr(value, fallback time.Duration) time.Duration {
+	if value > 0 {
+		return value
 	}
-	if settings.HeartbeatInterval > 0 {
-		s.heartbeatInterval = settings.HeartbeatInterval
-	}
-	if settings.PollInterval > 0 {
-		s.pollInterval = settings.PollInterval
-	}
+	return fallback
 }
 
 const fingerprintLookupUnverified = "unverified until the first successful lookup"

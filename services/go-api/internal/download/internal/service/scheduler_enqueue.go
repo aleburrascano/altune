@@ -2,26 +2,47 @@ package service
 
 import (
 	"altune/go-api/internal/download/internal/domain"
+	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
 	"context"
 	"errors"
 	"log/slog"
+	"sync/atomic"
 )
 
-func (s *BackgroundAcquisitionScheduler) ScheduleReplace(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error {
+type intakeDeps struct {
+	Queue   ports.DownloadQueue
+	Gate    *admission
+	Pending *pendingTracker
+}
+
+type intake struct {
+	queue    ports.DownloadQueue
+	gate     *admission
+	pending  *pendingTracker
+	rejected atomic.Uint64
+}
+
+func newIntake(deps intakeDeps) *intake {
+	return &intake{queue: deps.Queue, gate: deps.Gate, pending: deps.Pending}
+}
+
+func (s *intake) rejections() uint64 { return s.rejected.Load() }
+
+func (s *intake) ScheduleReplace(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error {
 	return s.enqueue(ctx, userId, trackId, domain.JobKindReplace)
 }
 
-func (s *BackgroundAcquisitionScheduler) ScheduleUpgrade(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error {
+func (s *intake) ScheduleUpgrade(ctx context.Context, userId ids.UserId, trackId ids.TrackId) error {
 	return s.enqueue(ctx, userId, trackId, domain.JobKindUpgrade)
 }
 
-func (s *BackgroundAcquisitionScheduler) Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId, _ string) error {
+func (s *intake) Schedule(ctx context.Context, userId ids.UserId, trackId ids.TrackId, _ string) error {
 	return s.enqueue(ctx, userId, trackId, domain.JobKindAcquire)
 }
 
-func (s *BackgroundAcquisitionScheduler) enqueue(ctx context.Context, userId ids.UserId, trackId ids.TrackId, kind domain.JobKind) error {
+func (s *intake) enqueue(ctx context.Context, userId ids.UserId, trackId ids.TrackId, kind domain.JobKind) error {
 	ctx = logging.ContextWithSubjectUser(ctx, userId.String())
 	if s.gate.closed.Load() {
 		s.rejected.Add(1)
@@ -51,13 +72,13 @@ type userRememberer interface {
 	RememberUser(trackId ids.TrackId, userId ids.UserId)
 }
 
-func (s *BackgroundAcquisitionScheduler) primeEnqueue(trackId ids.TrackId, userId ids.UserId) {
+func (s *intake) primeEnqueue(trackId ids.TrackId, userId ids.UserId) {
 	if r, ok := s.queue.(userRememberer); ok {
 		r.RememberUser(trackId, userId)
 	}
 }
 
-func (s *BackgroundAcquisitionScheduler) finishEnqueue(ctx context.Context, trackId ids.TrackId, userId ids.UserId, kind domain.JobKind) error {
+func (s *intake) finishEnqueue(ctx context.Context, trackId ids.TrackId, userId ids.UserId, kind domain.JobKind) error {
 	if s.gate.closed.Load() {
 		s.pending.untrack(trackId.String())
 	}
@@ -65,7 +86,7 @@ func (s *BackgroundAcquisitionScheduler) finishEnqueue(ctx context.Context, trac
 	return nil
 }
 
-func (s *BackgroundAcquisitionScheduler) enqueueFailed(ctx context.Context, trackId ids.TrackId, kind domain.JobKind, err error) error {
+func (s *intake) enqueueFailed(ctx context.Context, trackId ids.TrackId, kind domain.JobKind, err error) error {
 	if errors.Is(err, domain.ErrJobKindConflict) {
 		s.rejected.Add(1)
 		slog.WarnContext(ctx, "acquisition.job_in_flight",

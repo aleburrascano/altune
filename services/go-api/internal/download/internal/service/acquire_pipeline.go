@@ -7,7 +7,6 @@ import (
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
-	"altune/go-api/internal/shared/random"
 	"context"
 	"errors"
 	"fmt"
@@ -17,45 +16,24 @@ import (
 
 type pipeline struct {
 	ledger          ports.LibraryTracks
-	sources         *SourceRegistry
-	audioStore      ports.AudioWriter
-	audioProber     ports.AudioProber
-	audioTagger     ports.AudioTagger
-	identifier      ports.AudioIdentifier
+	events          events.Publisher
 	recordings      ports.RecordingResolver
 	rerecordings    ports.RerecordingFinder
-	events          events.Publisher
-	orphans         ports.OrphanedAudioRecorder
-	storeKeyPrefix  string
-	rejections      ports.RejectionStore
-	downloadLimiter *ConcurrencyLimit
-	recordingLookup ports.RecordingLookup
-	verifySkips     ports.VerifySkipRecorder
 	evidence        ports.EvidenceCodec
-	confidenceFloor float64
 	workspace       ports.ScratchFolder
-	storedAudio     ports.StoredAudioReader
 	contextObserver func(*AcquisitionContext)
-	sleep           clock.Sleeper
 	now             clock.Func
-	unit            random.Unit
-	previews        ports.PreviewMatcher
 
-	cuts            Cuts
-	acquireTimeout  time.Duration
-	supersededGrace time.Duration
+	acquireTimeout time.Duration
+
+	steps       stepFactory
+	rejections  rejectionMemory
+	storedFiles storedFileFingerprinter
+	superseded  supersededAudio
 }
 
 func (s *pipeline) outcomes() outcomeReporter {
 	return outcomeReporter{ledger: s.ledger, events: s.events}
-}
-
-func (s *pipeline) supersededAudio() supersededAudio {
-	return supersededAudio{ledger: s.ledger, orphans: s.orphans, grace: s.supersededGrace, now: s.now}
-}
-
-func (s *pipeline) storedFiles() storedFileFingerprinter {
-	return storedFileFingerprinter{workspace: s.workspace, reader: s.storedAudio, identifier: s.identifier}
 }
 
 func (s *pipeline) observe(ac *AcquisitionContext) {
@@ -99,12 +77,12 @@ func (s *pipeline) startAcquisition(ctx context.Context, job domain.AcquisitionJ
 }
 
 func (s *pipeline) runAcquisition(ctx context.Context, ac *AcquisitionContext) error {
-	defer s.recordRejections(ctx, ac)
+	defer s.rejections.record(ctx, ac)
 	defer reportDecision(ac)
 	identityCtx, identityDone := startStage(ctx, ac, s.now, "identity")
 	s.resolveIdentity(identityCtx, ac)
 	identityDone(nil)
-	steps := s.buildSteps(ac.Job.UserID, ac.Job.TrackID)
+	steps := s.steps.build(ac.Job.UserID, ac.Job.TrackID)
 	failure := RunPipeline(ctx, steps, ac)
 	if failure != nil {
 		failure = s.rerecording().take(ctx, steps, ac, failure)

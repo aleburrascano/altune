@@ -69,12 +69,12 @@ func (s *ReplaceService) replaceLoaded(ctx context.Context, job domain.Acquisiti
 	if err := configureReplaceExclusion(ctx, ac, track, trackId); err != nil {
 		return ac, s.outcomes().settleReplace(ctx, err, retry, ac)
 	}
-	s.storedFiles().fingerprint(ctx, ac, track)
-	s.loadPriorRejections(ctx, trackId, ac)
+	s.storedFiles.fingerprint(ctx, ac, track)
+	s.rejections.loadPrior(ctx, trackId, ac)
 	if err := s.runAcquisition(ctx, ac); err != nil {
 		return ac, s.outcomes().settleReplace(ctx, err, retry, ac)
 	}
-	s.supersededAudio().release(ctx, job.UserID, trackId, ac)
+	s.superseded.release(ctx, job.UserID, trackId, ac)
 	return ac, nil
 }
 

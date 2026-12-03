@@ -11,6 +11,8 @@ import (
 
 type AcquireTrackAudioService struct {
 	*pipeline
+	reacquire reacquirePolicy
+	inPlace   *InPlaceChecker
 }
 
 func NewAcquireTrackAudioService(
@@ -32,36 +34,55 @@ func NewAcquireTrackAudioService(
 	); err != nil {
 		return nil, err
 	}
-	s := &AcquireTrackAudioService{pipeline: &pipeline{
-		ledger:          ledger,
-		sources:         sources,
-		audioStore:      audioStore,
-		workspace:       workspace,
-		identifier:      wiring.Identifier,
-		recordingLookup: wiring.RecordingLookup,
-		rerecordings:    wiring.Rerecordings,
-		previews:        wiring.Previews,
-		audioProber:     stages.Prober,
-		audioTagger:     stages.Tagger,
-		rejections:      stages.Rejections,
-		storedAudio:     stages.StoredAudio,
-		orphans:         stages.Orphans,
-		verifySkips:     stages.Skips,
-		evidence:        stages.Evidence,
-		recordings:      wiring.Recordings,
-		events:          stages.Events,
-		downloadLimiter: stages.DownloadLimit,
-		contextObserver: stages.Observer,
-		sleep:           stages.Sleep,
-		now:             stages.Now,
-		unit:            stages.Unit,
-		cuts:            CutsWithProvenMax(settings.ProvenMaxBitErrorRate),
-
-		confidenceFloor: settings.ConfidenceFloor,
-		acquireTimeout:  settings.Timeout,
-		supersededGrace: settings.SupersededAudioGrace,
-		storeKeyPrefix:  settings.StoreKeyPrefix,
-	}}
+	cuts := CutsWithProvenMax(settings.ProvenMaxBitErrorRate)
+	s := &AcquireTrackAudioService{
+		pipeline: &pipeline{
+			ledger:          ledger,
+			events:          stages.Events,
+			recordings:      wiring.Recordings,
+			rerecordings:    wiring.Rerecordings,
+			evidence:        stages.Evidence,
+			workspace:       workspace,
+			contextObserver: stages.Observer,
+			now:             stages.Now,
+			acquireTimeout:  settings.Timeout,
+			steps: newStepFactory(stepFactoryDeps{
+				Sources:         sources,
+				Tagger:          stages.Tagger,
+				Store:           audioStore,
+				Prober:          stages.Prober,
+				Identifier:      wiring.Identifier,
+				Lookup:          wiring.RecordingLookup,
+				Skips:           stages.Skips,
+				Orphans:         stages.Orphans,
+				Ledger:          ledger,
+				Evidence:        stages.Evidence,
+				Workspace:       workspace,
+				Limit:           stages.DownloadLimit,
+				Sleep:           stages.Sleep,
+				Unit:            stages.Unit,
+				Now:             stages.Now,
+				Cuts:            cuts,
+				ConfidenceFloor: settings.ConfidenceFloor,
+				StoreKeyPrefix:  settings.StoreKeyPrefix,
+			}),
+			rejections:  newRejectionMemory(rejectionMemoryDeps{Store: stages.Rejections, Now: stages.Now}),
+			storedFiles: storedFileFingerprinter{workspace: workspace, reader: stages.StoredAudio, identifier: wiring.Identifier},
+			superseded:  supersededAudio{ledger: ledger, orphans: stages.Orphans, grace: settings.SupersededAudioGrace, now: stages.Now},
+		},
+		reacquire: reacquirePolicy{ledger: ledger, audioStore: audioStore},
+		inPlace: &InPlaceChecker{
+			workspace:       workspace,
+			storedAudio:     stages.StoredAudio,
+			recordings:      wiring.Recordings,
+			identifier:      wiring.Identifier,
+			previews:        wiring.Previews,
+			recordingLookup: wiring.RecordingLookup,
+			evidence:        stages.Evidence,
+			now:             stages.Now,
+			cuts:            cuts,
+		},
+	}
 	return s, nil
 }
 
@@ -90,22 +111,18 @@ func (s *AcquireTrackAudioService) Execute(ctx context.Context, job domain.Acqui
 	if err != nil || !found {
 		return err
 	}
-	proceed, err := s.reconcileForReacquire(ctx, track)
+	proceed, err := s.reacquire.reconcile(ctx, track)
 	if err != nil || !proceed {
 		return err
 	}
 	ac := s.startAcquisition(ctx, job, track)
 	defer s.observe(ac)
 	defer CleanupTemp(ctx, s.workspace, ac)
-	s.loadPriorRejections(ctx, job.TrackID, ac)
+	s.rejections.loadPrior(ctx, job.TrackID, ac)
 	if err := s.runAcquisition(ctx, ac); err != nil {
 		return s.outcomes().settleExecute(ctx, err, ac)
 	}
 	return nil
-}
-
-func (s *AcquireTrackAudioService) reconcileForReacquire(ctx context.Context, track *domain.TrackSnapshot) (proceed bool, err error) {
-	return reacquirePolicy{ledger: s.ledger, audioStore: s.audioStore}.reconcile(ctx, track)
 }
 
 func (s *AcquireTrackAudioService) RefuseQueued(ctx context.Context, job domain.AcquisitionJob) {
