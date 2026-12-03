@@ -42,7 +42,7 @@ const (
 	acqSampleCapacity = 300
 )
 
-const domainQualitySources = 3
+const domainQualitySources = 4
 
 var errDomainQualityUnconfigured = errors.New("domainquality: go-api not configured")
 
@@ -60,6 +60,7 @@ type DomainQualityBucket struct {
 	discoTrend domain.Store
 	series     domain.Series
 	acqSLO     *domain.SLOWindow
+	clientSLIs *clientSLIs
 
 	now clock.Func
 
@@ -78,8 +79,9 @@ type DomainQualityBucket struct {
 }
 
 type DomainQualityDeps struct {
-	Reader reader
-	Now    clock.Func
+	Reader    reader
+	ClientSLI clientSLIReader
+	Now       clock.Func
 }
 
 func NewDomainQualityBucket(deps DomainQualityDeps) *DomainQualityBucket {
@@ -92,6 +94,7 @@ func NewDomainQualityBucket(deps DomainQualityDeps) *DomainQualityBucket {
 		discoTrend: domain.NewRingStore(discoTrendCapacity),
 		series:     domain.DiscardSeries{},
 		acqSLO:     domain.NewSLOWindow(domain.SongAcquiredSLO),
+		clientSLIs: newClientSLIs(deps.ClientSLI),
 		now:        deps.Now,
 	}
 	return b
@@ -130,6 +133,9 @@ func (b *DomainQualityBucket) Collect(ctx context.Context) ([]domain.Signal, err
 			b.collectDisco(ctx)
 			return nil
 		})
+	})
+	group.Go(ctx, func() {
+		b.collectClientSLI(ctx)
 	})
 	if err := group.Wait(); err != nil {
 		slog.ErrorContext(ctx, "domainquality: a source read panicked past its recovery", logging.KeyError, err)
@@ -190,6 +196,19 @@ func (b *DomainQualityBucket) collectDisco(ctx context.Context) {
 	}
 	b.recordDisco(disco)
 	b.recordDiscoTrend(ctx, disco)
+}
+
+func (b *DomainQualityBucket) collectClientSLI(ctx context.Context) {
+	readCtx, cancel := context.WithTimeout(ctx, perReadTimeout(ctx, b.now))
+	defer cancel()
+	perr := background.SafeRun(ctx, "domainquality: source read panicked", func() {
+		if err := b.clientSLIs.collect(readCtx, b.now); err != nil {
+			b.logSourceUnreachable(ctx, "client_sli", "GET /observe/slis/client", true, err)
+		}
+	}, "source", "client_sli")
+	if perr != nil {
+		b.logSourceUnreachable(ctx, "client_sli", "GET /observe/slis/client", true, fmt.Errorf("recovered panic: %v", panicValue(perr)))
+	}
 }
 
 func perReadTimeout(ctx context.Context, now clock.Func) time.Duration {
@@ -254,7 +273,7 @@ func (b *DomainQualityBucket) Snapshot() domain.Snapshot {
 			Discography:  disco,
 			DiscoStale:   discoStale,
 			DiscoTrend:   b.discoTrend.Snapshot(),
-			SLOs:         []domain.SLOStatus{b.acqSLO.Status(now)},
+			SLOs:         append([]domain.SLOStatus{b.acqSLO.Status(now)}, b.clientSLIs.statuses(now)...),
 		},
 	}
 }

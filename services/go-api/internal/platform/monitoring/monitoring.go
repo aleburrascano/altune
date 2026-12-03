@@ -20,7 +20,10 @@ type (
 	AcquisitionReader        = ports.AcquisitionReader
 	AcquisitionTools         = ports.AcquisitionTools
 	AlertNotifier            = ports.AlertNotifier
+	AuthFailureCounter       = ports.AuthFailureCounter
 	ClientEventStore         = ports.ClientEventStore
+	ClientHealthReader       = ports.ClientHealthReader
+	ClientSLIReader          = ports.ClientSLIReader
 	CoverageEvents           = ports.CoverageEvents
 	DiscographyCase          = ports.DiscographyCase
 	DiscographyGroupBy       = ports.DiscographyGroupBy
@@ -64,6 +67,7 @@ var (
 	EraseClientEventsOfDeletedIdentities = service.EraseClientEventsOfDeletedIdentities
 	Gate                                 = handler.Gate
 	NewAlertMonitor                      = service.NewAlertMonitor
+	NewClientSLI                         = service.NewClientSLI
 	NewEvalMeter                         = service.NewEvalMeter
 	NewEventFeed                         = service.NewEventFeed
 	NewEventTap                          = service.NewEventTap

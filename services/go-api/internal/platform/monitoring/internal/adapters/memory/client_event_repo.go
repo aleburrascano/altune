@@ -5,11 +5,15 @@ import (
 	"altune/go-api/internal/platform/monitoring/internal/ports"
 	"altune/go-api/internal/shared/ids"
 	"context"
+	"math"
 	"sync"
 	"time"
 )
 
-var _ ports.ClientEventStore = (*ClientEventRepo)(nil)
+var (
+	_ ports.ClientEventStore   = (*ClientEventRepo)(nil)
+	_ ports.ClientHealthReader = (*ClientEventRepo)(nil)
+)
 
 type eventKey struct {
 	user    ids.UserId
@@ -39,6 +43,37 @@ func (r *ClientEventRepo) Append(_ context.Context, event domain.ClientEvent) er
 	}
 	r.rows = append(r.rows, event)
 	return nil
+}
+
+func (r *ClientEventRepo) HealthTotals(_ context.Context, eventType domain.ClientEventType, keys []string, since, until time.Time) (map[string]uint64, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	totals := make(map[string]uint64, len(keys))
+	for _, e := range r.rows {
+		if e.Type != eventType || e.OccurredAt.Before(since) || !e.OccurredAt.Before(until) {
+			continue
+		}
+		for _, key := range keys {
+			if n, ok := healthCount(e.Payload[key]); ok {
+				totals[key] += n
+			}
+		}
+	}
+	return totals, nil
+}
+
+func healthCount(v any) (uint64, bool) {
+	var n float64
+	switch t := v.(type) {
+	case float64:
+		n = t
+	case int:
+		n = float64(t)
+	default:
+		return 0, false
+	}
+	n = math.Floor(max(n, 0))
+	return uint64(min(n, domain.MaxHealthCountPerEvent)), true
 }
 
 func (r *ClientEventRepo) Prune(_ context.Context, now time.Time) (int64, error) {

@@ -346,6 +346,39 @@ func TestPostgresEventStore_ZeroResultQueries(t *testing.T) {
 	}
 }
 
+func TestPostgresEventStore_AuthFailureTotalCountsOnlyAuthFailuresInsideTheWindow(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	store := persistence.NewPostgresEventStore(pool, clock.Now)
+	userId := newEventTestUser(t.Context(), t, pool)
+	since := time.Date(2001, 3, 4, 10, 0, 0, 0, time.UTC)
+	until := since.Add(time.Hour)
+
+	failAt := func(at time.Time, eventType domain.InteractionType) {
+		appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
+			UserId: userId, Type: eventType, OccurredAt: at,
+			Payload: memory.Payload(map[string]any{"reason": "bad_password"}),
+		})
+	}
+	failAt(since.Add(-time.Second), domain.InteractionTypeAuthFailed)
+	failAt(since, domain.InteractionTypeAuthFailed)
+	failAt(since.Add(30*time.Minute), domain.InteractionTypeAuthFailed)
+	failAt(since.Add(30*time.Minute), domain.InteractionTypeSearchPerformed)
+	failAt(until, domain.InteractionTypeAuthFailed)
+
+	total, err := store.AuthFailureTotal(t.Context(), since, until)
+	if err != nil {
+		t.Fatalf("AuthFailureTotal: %v", err)
+	}
+	if total != 2 {
+		t.Errorf("AuthFailureTotal = %d, want 2: the window is [since, until) and only auth failures count", total)
+	}
+	empty, err := store.AuthFailureTotal(t.Context(), until.Add(time.Hour), until.Add(2*time.Hour))
+	if err != nil || empty != 0 {
+		t.Errorf("AuthFailureTotal over an empty window = (%d, %v), want (0, nil)", empty, err)
+	}
+}
+
 func TestPostgresEventStore_ZeroResultTotal(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)

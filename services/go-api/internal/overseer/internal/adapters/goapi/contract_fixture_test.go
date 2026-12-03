@@ -340,6 +340,36 @@ func TestContract_QualityFixtureDecodes(t *testing.T) {
 	}
 }
 
+func TestContract_ClientSLIFixtureDecodesAndTheRequestCarriesTheWindow(t *testing.T) {
+	assertWireCovers(t, "observe_slis_client.json", "clientSLI", true)
+	body := loadContractFixture(t, "observe_slis_client.json")
+	var gotPath, gotQuery string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath, gotQuery = r.URL.Path, r.URL.RawQuery
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(body)
+	}))
+	t.Cleanup(srv.Close)
+	c, err := goapi.New(srv.URL, domain.StaticTokenSource(testToken))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	since := time.UnixMilli(1796205600000)
+
+	got, err := c.AdminClientSLI(context.Background(), since, since.Add(time.Minute))
+	if err != nil {
+		t.Fatalf("AdminClientSLI: %v", err)
+	}
+
+	want := domain.ClientSLICounts{PlayAttempt: 40, PlayOK: 38, SignInOK: 12, AuthFailed: 3}
+	if got != want {
+		t.Errorf("counts = %+v, want %+v", got, want)
+	}
+	if gotPath != "/observe/slis/client" || gotQuery != "since_ms=1796205600000&until_ms=1796205660000" {
+		t.Errorf("request = %s?%s, want the observe route with the window in milliseconds", gotPath, gotQuery)
+	}
+}
+
 func sseFrame(t *testing.T, name string) string {
 	t.Helper()
 	var buf bytes.Buffer

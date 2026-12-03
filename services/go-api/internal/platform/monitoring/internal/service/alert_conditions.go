@@ -18,6 +18,7 @@ type AlertSources struct {
 	Sessions         ports.SourceSessions
 	Jobs             ports.JobHealthReader
 	Requests         ports.RequestLatencyReader
+	ClientSLI        ports.ClientSLIReader
 	Clock            clock.Func
 }
 
@@ -38,6 +39,7 @@ func AlertConditions(s AlertSources) ([]domain.Condition, error) {
 		dependencyCondition(s.DependencyHealth), gap, queryFailing,
 		youTubeCookiesCondition(s.Sessions),
 	}
+	conditions = append(conditions, sloBurnConditions(s.Requests, s.ClientSLI, s.Clock)...)
 	for _, name := range s.Jobs.Alertable() {
 		conditions = append(conditions, jobCondition(name, s.Jobs))
 	}

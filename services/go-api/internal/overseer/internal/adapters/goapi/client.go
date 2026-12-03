@@ -184,8 +184,10 @@ func isOKStatus(status int, readableStatus []int) bool {
 }
 
 func (c *Client) newRequest(ctx context.Context, path string) (*http.Request, error) {
-	reqURL := c.base.JoinPath(path).String()
-	return bearerRequest(ctx, c.tokens, reqURL, "application/json")
+	route, query, _ := strings.Cut(path, "?")
+	target := c.base.JoinPath(route)
+	target.RawQuery = query
+	return bearerRequest(ctx, c.tokens, target.String(), "application/json")
 }
 
 func (c *Client) newPublicRequest(ctx context.Context, path string) (*http.Request, error) {

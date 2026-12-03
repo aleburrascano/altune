@@ -1,3 +1,5 @@
 find music	availability	overseer backendperf slos: non-5xx share of /v1/discovery/search responses	99.5%	28d	200	measuring	-	2026-11-26	-
 find music	latency	overseer backendperf slos: share of /v1/discovery/search responses within 1000 ms	95%	28d	200	measuring	-	2026-11-26	-
 get a song	availability	overseer domainquality slos: succeeded over succeeded plus failed acquisitions	90%	28d	200	measuring	-	2026-11-26	-
+play a song	availability	overseer domainquality slos: good is play_ok, total is play_attempt, summed from the playback_health client events (client playStartTiming); native only, web playback is not counted because play_start is native-only	95%	28d	200	measuring	-	2026-12-02	-
+sign in	availability	overseer domainquality slos: good is signin_ok from the playback_health client events, total is signin_ok plus the anonymous auth_failed events; a mistyped password counts as a failure	95%	28d	200	measuring	-	2026-12-02	-

@@ -183,6 +183,24 @@ func fromAcquisitionStatusDTO(d acquisitionStatusDTO) domain.AcquisitionStatus {
 	}
 }
 
+type clientSLIDTO struct {
+	SinceMs     int64  `json:"since_ms"`
+	UntilMs     int64  `json:"until_ms"`
+	PlayAttempt uint64 `json:"play_attempt"`
+	PlayOK      uint64 `json:"play_ok"`
+	SignInOK    uint64 `json:"signin_ok"`
+	AuthFailed  uint64 `json:"auth_failed"`
+}
+
+func fromClientSLIDTO(d clientSLIDTO) domain.ClientSLICounts {
+	return domain.ClientSLICounts{
+		PlayAttempt: d.PlayAttempt,
+		PlayOK:      d.PlayOK,
+		SignInOK:    d.SignInOK,
+		AuthFailed:  d.AuthFailed,
+	}
+}
+
 type discographyQualityDTO struct {
 	WindowDays   int                  `json:"window_days"`
 	GroupBy      string               `json:"group_by"`
