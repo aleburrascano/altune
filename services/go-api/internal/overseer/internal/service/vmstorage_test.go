@@ -399,8 +399,8 @@ func TestVMStorageBucket_AnUnreadableFileDoesNotClearABreachItCannotSee(t *testi
 	reader.set(facts, nil)
 	vmCollect(t, b)
 
-	if strings.Contains(buf.String(), `"kind":"disk_free"`) && strings.Count(buf.String(), `"kind":"disk_free"`) != 1 {
-		t.Errorf("disk_free was logged more than once:\n%s", buf.String())
+	if got := strings.Count(buf.String(), `"kind":"disk_free"`); got != 1 {
+		t.Errorf("disk_free was logged %d times, want once:\n%s", got, buf.String())
 	}
 	if got := strings.Count(buf.String(), `"msg":"overseer.vmstorage.alert_cleared"`); got != 1 {
 		t.Errorf("cleared lines = %d, want only facts_unreadable cleared:\n%s", got, buf.String())
