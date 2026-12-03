@@ -3,11 +3,10 @@ import { randomUuid } from '@shared/id';
 import { clampLimit } from '@shared/apiClient/core/endpointLimits';
 import { ContractError, fail, ok, type Result } from '@shared/failure';
 import {
-  apiFetch,
-  apiSend,
   setQueryParam,
   signalInit,
   withQuery,
+  type ApiClient,
 } from '@shared/apiClient/adapters/http';
 import { LONG_REQUEST_TIMEOUT_MS } from '@shared/apiConfig';
 import type { components } from '@shared/apiClient/core/wire.generated';
@@ -143,90 +142,15 @@ function parseListTracksResponse(value: unknown, at = 'ListTracksResponse'): Lis
   };
 }
 
-export async function getTracks(
-  params: {
-    limit: number;
-    offset: number;
-    q?: string;
-    sort?: LibrarySort;
-  },
-  signal?: AbortSignal,
-): Promise<ListTracksResponse> {
-  const qs = new URLSearchParams({
-    limit: String(clampLimit('library_page', params.limit)),
-    offset: String(params.offset),
-  });
-  setQueryParam(qs, 'q', params.q);
-  if (params.sort) qs.set('sort', params.sort);
-  return parseListTracksResponse(await apiFetch(withQuery('/v1/tracks', qs), signalInit(signal)));
-}
-
 const MAX_PAGE = 2000;
 
 const MAX_ALL_TRACKS = 10_000;
-
-export async function getAllTracks(params: {
-  q?: string;
-  sort?: LibrarySort;
-  signal?: AbortSignal;
-}): Promise<{ items: TrackResponse[]; truncated: boolean }> {
-  const { signal, ...filter } = params;
-  const items: TrackResponse[] = [];
-  while (items.length < MAX_ALL_TRACKS) {
-    if (signal?.aborted === true) throw Object.assign(new Error('Aborted'), { name: 'AbortError' });
-    const page = await getTracks({ ...filter, limit: MAX_PAGE, offset: items.length }, signal);
-    items.push(...page.items);
-    if (!page.has_more || page.items.length === 0) return { items, truncated: false };
-  }
-  warn('[library] whole-library fetch hit its cap; truncating', { cap: MAX_ALL_TRACKS });
-  return { items: items.slice(0, MAX_ALL_TRACKS), truncated: true };
-}
 
 function makeIdempotencyKey(): string {
   return randomUuid();
 }
 
-export async function createTrack(
-  body: CreateTrackRequest,
-  idempotencyKey: string = makeIdempotencyKey(),
-): Promise<TrackResponse> {
-  return parseTrackResponse(
-    await apiSend(
-      '/v1/tracks',
-      'POST',
-      body satisfies OmitsUndefined<components['schemas']['CreateTrackRequest']>,
-      {
-        headers: { 'Idempotency-Key': idempotencyKey },
-      },
-    ),
-  );
-}
-
-export async function deleteTrack(trackId: TrackId): Promise<void> {
-  await apiFetch(`/v1/tracks/${idPathSegment(trackId)}`, { method: 'DELETE' });
-}
-
-export async function retryAcquisition(trackId: TrackId): Promise<void> {
-  await apiFetch(`/v1/tracks/${idPathSegment(trackId)}/retry`, { method: 'POST' });
-}
-
 type FeaturingTracksResponse = Pick<ListTracksResponse, 'items' | 'total'>;
-
-export async function listTracksFeaturing(
-  fa: FeaturedArtist,
-  signal?: AbortSignal,
-): Promise<FeaturingTracksResponse> {
-  const qs = new URLSearchParams();
-  setQueryParam(qs, 'mbid', fa.mbid);
-  if (fa.deezer_id != null) qs.set('deezer_id', String(fa.deezer_id));
-  if (fa.name) qs.set('name', fa.name);
-  const at = 'FeaturingTracksResponse';
-  return parseListEnvelope(
-    asRecord(await apiFetch(withQuery('/v1/tracks/featuring', qs), signalInit(signal)), at),
-    at,
-    parseTrackResponse,
-  );
-}
 
 export type BackfillFeaturedResult = {
   scanned: number;
@@ -248,17 +172,114 @@ function parseBackfillFeaturedResult(
   return { scanned, updated, truncated, nextOffset };
 }
 
-export async function backfillFeaturedArtists(offset?: number): Promise<BackfillFeaturedResult> {
-  const qs = new URLSearchParams();
-  if (offset != null) qs.set('offset', String(offset));
-  return parseBackfillFeaturedResult(
-    await apiFetch(withQuery('/v1/tracks/featured-backfill', qs), {
-      method: 'POST',
-      timeoutMs: LONG_REQUEST_TIMEOUT_MS,
-    }),
-  );
+interface AllTracksParams {
+  q?: string;
+  sort?: LibrarySort;
+  signal?: AbortSignal;
 }
 
-export async function reacquireTrack(trackId: TrackId): Promise<void> {
-  await apiFetch(`/v1/tracks/${idPathSegment(trackId)}/reacquire`, { method: 'POST' });
+interface AllTracksResult {
+  items: TrackResponse[];
+  truncated: boolean;
+}
+
+export function createTracksApi({ apiFetch, apiSend }: Pick<ApiClient, 'apiFetch' | 'apiSend'>) {
+  async function getTracks(
+    params: {
+      limit: number;
+      offset: number;
+      q?: string;
+      sort?: LibrarySort;
+    },
+    signal?: AbortSignal,
+  ): Promise<ListTracksResponse> {
+    const qs = new URLSearchParams({
+      limit: String(clampLimit('library_page', params.limit)),
+      offset: String(params.offset),
+    });
+    setQueryParam(qs, 'q', params.q);
+    if (params.sort) qs.set('sort', params.sort);
+    return parseListTracksResponse(await apiFetch(withQuery('/v1/tracks', qs), signalInit(signal)));
+  }
+
+  async function getAllTracks(params: AllTracksParams): Promise<AllTracksResult> {
+    const { signal, ...filter } = params;
+    const items: TrackResponse[] = [];
+    while (items.length < MAX_ALL_TRACKS) {
+      if (signal?.aborted === true) {
+        throw Object.assign(new Error('Aborted'), { name: 'AbortError' });
+      }
+      const page = await getTracks({ ...filter, limit: MAX_PAGE, offset: items.length }, signal);
+      items.push(...page.items);
+      if (!page.has_more || page.items.length === 0) return { items, truncated: false };
+    }
+    warn('[library] whole-library fetch hit its cap; truncating', { cap: MAX_ALL_TRACKS });
+    return { items: items.slice(0, MAX_ALL_TRACKS), truncated: true };
+  }
+
+  async function createTrack(
+    body: CreateTrackRequest,
+    idempotencyKey: string = makeIdempotencyKey(),
+  ): Promise<TrackResponse> {
+    return parseTrackResponse(
+      await apiSend(
+        '/v1/tracks',
+        'POST',
+        body satisfies OmitsUndefined<components['schemas']['CreateTrackRequest']>,
+        {
+          headers: { 'Idempotency-Key': idempotencyKey },
+        },
+      ),
+    );
+  }
+
+  async function deleteTrack(trackId: TrackId): Promise<void> {
+    await apiFetch(`/v1/tracks/${idPathSegment(trackId)}`, { method: 'DELETE' });
+  }
+
+  async function retryAcquisition(trackId: TrackId): Promise<void> {
+    await apiFetch(`/v1/tracks/${idPathSegment(trackId)}/retry`, { method: 'POST' });
+  }
+
+  async function listTracksFeaturing(
+    fa: FeaturedArtist,
+    signal?: AbortSignal,
+  ): Promise<FeaturingTracksResponse> {
+    const qs = new URLSearchParams();
+    setQueryParam(qs, 'mbid', fa.mbid);
+    if (fa.deezer_id != null) qs.set('deezer_id', String(fa.deezer_id));
+    if (fa.name) qs.set('name', fa.name);
+    const at = 'FeaturingTracksResponse';
+    return parseListEnvelope(
+      asRecord(await apiFetch(withQuery('/v1/tracks/featuring', qs), signalInit(signal)), at),
+      at,
+      parseTrackResponse,
+    );
+  }
+
+  async function backfillFeaturedArtists(offset?: number): Promise<BackfillFeaturedResult> {
+    const qs = new URLSearchParams();
+    if (offset != null) qs.set('offset', String(offset));
+    return parseBackfillFeaturedResult(
+      await apiFetch(withQuery('/v1/tracks/featured-backfill', qs), {
+        method: 'POST',
+        timeoutMs: LONG_REQUEST_TIMEOUT_MS,
+      }),
+    );
+  }
+
+  async function reacquireTrack(trackId: TrackId): Promise<void> {
+    await apiFetch(`/v1/tracks/${idPathSegment(trackId)}/reacquire`, { method: 'POST' });
+  }
+
+  return {
+    getTracks,
+    getAllTracks,
+    createTrack,
+    deleteTrack,
+    retryAcquisition,
+    listTracksFeaturing,
+    backfillFeaturedArtists,
+    reacquireTrack,
+  };
 }

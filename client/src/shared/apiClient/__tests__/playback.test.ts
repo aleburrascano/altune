@@ -1,4 +1,5 @@
-import { getQueueState, saveQueueState, ApiError, NetworkError } from '@shared/apiClient';
+import { ApiError, NetworkError } from '@shared/apiClient';
+import { testApis } from '@testing/testApi';
 import type { QueueStateResponse, SaveQueueStateRequest } from '@shared/apiClient';
 import { partialOf, pick } from '@testing/typedDoubles';
 import { asTrackId } from '@shared/catalog';
@@ -9,6 +10,7 @@ import {
 } from '@shared/apiClient/__tests__/sessionLookup';
 
 const { __http } = require('@testing/doubles/fetch.js');
+const { getQueueState, saveQueueState } = testApis.playback;
 
 let getSession: SessionLookup;
 

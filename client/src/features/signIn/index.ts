@@ -10,6 +10,6 @@ export { createRecoveryUnlockStore } from '@features/signIn/core/recoveryUnlockS
 export { createSignInHealth } from '@features/signIn/core/signInHealth';
 export { createAuthIntents } from '@features/signIn/shell/completeAuthIntent';
 export { startAppAuthDeepLinks } from '@features/signIn/shell/authDeepLinks';
-export { httpAuthPort } from '@features/signIn/adapters/http/signInHttp';
+export { createHttpAuthPort } from '@features/signIn/adapters/http/signInHttp';
 export { nativeAuthBrowser } from '@features/signIn/adapters/native/authBrowser';
 export { nativeLinkEvents } from '@features/signIn/adapters/native/nativeLinkEvents';

@@ -5,7 +5,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { DiscoverySearchResponse } from '@shared/catalog';
 import { useDiscoverLogic } from '@features/discovery/view/useDiscoverLogic';
 import { TestDiscovery, memorySearchState } from '@features/discovery/__tests__/fakes';
-import { httpDiscoverPort } from '@features/discovery/adapters/http/discoveryHttp';
+import { httpDiscoverPort } from '@testing/testApi';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
 import { discoverySearchResponseFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/signInTestUser';

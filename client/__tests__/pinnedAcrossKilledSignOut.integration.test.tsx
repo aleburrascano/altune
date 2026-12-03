@@ -10,7 +10,7 @@ import { asTrackId } from '@shared/catalog';
 import type { Offline } from '@features/offline';
 import { scriptedAuth } from '@testing/scriptedAuth';
 
-const { __http } = require('@testing/doubles/fetch.js');
+const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 
 describe('pinned downloads across a killed sign-out', () => {
   type FsDouble = {
@@ -49,12 +49,18 @@ describe('pinned downloads across a killed sign-out', () => {
 
   function createOfflineOver(): Offline {
     const { deviceFileStore } = require('@shared/files');
-    const { createOffline, httpOfflinePort } = require('@features/offline');
+    const { createOffline, createHttpOfflinePort } = require('@features/offline');
+    const { createApiClient, createAudioApi } = require('@shared/apiClient');
     const { onIdentityChange, onSignOut } = require('@shared/session');
     const { systemRandom } = require('@shared/id');
     const { monotonicNow } = require('@shared/timing');
+    const client = createApiClient({
+      baseUrl: 'http://127.0.0.1:8000',
+      fetch: fakeFetch,
+      random: systemRandom,
+    });
     return createOffline({
-      port: httpOfflinePort,
+      port: createHttpOfflinePort({ audio: createAudioApi(client) }),
       now: monotonicNow,
       random: systemRandom,
       onSignOut,

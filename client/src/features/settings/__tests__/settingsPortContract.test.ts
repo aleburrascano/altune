@@ -6,7 +6,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { makeWrapper } from '@testing/makeWrapper';
 import { retryOptionsWithJitter } from '@testing/retryOptions';
 import { signInTestUser } from '@testing/signInTestUser';
-import { httpSettingsPort } from '@features/settings/adapters/http/settingsHttp';
+import { httpSettingsPort } from '@testing/testApi';
 import type { BackfillFeaturedResult } from '@features/settings/core/backfillResult';
 import { useBackfillFeatured } from '@features/settings/view/useBackfillFeatured';
 import { SettingsProvider, useSettingsPort } from '@features/settings/view/SettingsProvider';

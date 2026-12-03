@@ -5,9 +5,9 @@ import {
   type usePlayback as usePlaybackHook,
   usePlayback,
   createNativeSession,
-  createPlaybackHttp,
   createPlayerStores,
 } from '@features/player';
+import { createTestPlaybackHttp } from '@testing/testApi';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { Text } from 'react-native';
@@ -25,7 +25,7 @@ import { setWindowWidth } from '@testing/setWindowWidth';
 import { AppChrome } from '@/mobile/view/AppChrome';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
 import { PlayerNavigationBridge } from '@/mobile/wiring/PlayerNavigationBridge';
-import { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
+import { httpFeaturePorts } from '@testing/testApi';
 import TabsLayout from '@/app/(tabs)/_layout';
 import DiscoverLayout from '@/app/(tabs)/discover/_layout';
 import LibraryLayout from '@/app/(tabs)/library/_layout';
@@ -72,7 +72,7 @@ const PLAYING = partialOf<ReturnType<typeof usePlaybackHook>>({
 });
 
 const playerStores = createPlayerStores();
-const playerPort = createPlaybackHttp({ pinnedUri: () => undefined });
+const playerPort = createTestPlaybackHttp({ pinnedUri: () => undefined });
 const nativeSession = createNativeSession({
   port: playerPort,
   stores: playerStores,

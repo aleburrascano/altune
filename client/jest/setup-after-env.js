@@ -42,7 +42,8 @@ function freshTelemetry() {
   const { createMemoryFileStore } = require('./fakes/files/inMemoryFileStore');
   const { warn } = require('../src/shared/log');
   const store = telemetry.createOutboxStore(createMemoryFileStore(), { warn });
-  return telemetry.createAppTelemetry({ store });
+  const { sendTestTelemetry } = require('./testApi');
+  return telemetry.createAppTelemetry({ store, send: sendTestTelemetry });
 }
 
 function installFreshTelemetry() {

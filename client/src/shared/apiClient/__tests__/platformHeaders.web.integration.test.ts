@@ -1,8 +1,10 @@
-import { audioRequestHeaders, apiFetch } from '@shared/apiClient';
+import { testApiClient, testApis } from '@testing/testApi';
 import { clearSessionExpired } from '@shared/auth';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
 const { __http } = require('@testing/doubles/fetch.js');
+const { apiFetch } = testApiClient;
+const { audioRequestHeaders } = testApis.audio;
 
 const CORRELATION_ID_SHAPE = /^[0-9a-f]{16}$/;
 

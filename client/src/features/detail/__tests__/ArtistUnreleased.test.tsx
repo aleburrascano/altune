@@ -10,7 +10,7 @@ import { discoveryResultFactory, trackResponseFactory } from '@testing/factories
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { readDetailHandoff } from '@shared/navigation';
 
-import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
+import { httpDetailPort } from '@testing/testApi';
 import { DetailNavigatorProvider } from '@features/detail/view/DetailNavigatorProvider';
 import { DetailProvider } from '@features/detail/view/DetailProvider';
 import { ArtistUnreleased } from '@features/detail/view/ArtistUnreleased';

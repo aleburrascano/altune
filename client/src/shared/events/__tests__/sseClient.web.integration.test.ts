@@ -1,4 +1,5 @@
 import { SSEClient, type StreamRequest } from '@shared/events/shell/sseClient';
+import { testApiClient } from '@testing/testApi';
 
 const BAD_GATEWAY = 502;
 
@@ -33,7 +34,12 @@ async function connectedClient(request: StreamRequest, onError: (error: unknown)
     async () => 'token-1',
     () => undefined,
     onError,
-    { openRequest: () => request, random: () => 0, warn: () => undefined },
+    {
+      openRequest: () => request,
+      random: () => 0,
+      newCorrelationId: testApiClient.newCorrelationId,
+      warn: () => undefined,
+    },
   );
   await client.connect();
   return client;

@@ -9,7 +9,7 @@ import type { DiscoverySource } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
 import { detailKeys } from '@shared/query';
 import { useArtistContent } from '@features/detail/view/useArtistContent';
-import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
+import { httpDetailPort } from '@testing/testApi';
 import { DetailProvider } from '@features/detail/view/DetailProvider';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
 import type { DetailPort } from '@features/detail/ports/ports';

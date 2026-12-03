@@ -1,13 +1,12 @@
 import { trackPlayerMocks } from '@testing/fakes/trackPlayerDouble';
 import { unvalidatedTrackId } from '@testing/typedDoubles';
 import { asTrackId } from '@shared/catalog';
-import { apiBase } from '@shared/apiConfig';
 import { ContractError } from '@shared/failure';
 import {
   activeNativeTrackId,
   toNativeTrack as toNativeTrackIn,
 } from '@features/player/adapters/native/nativeTrack';
-import { createPlaybackHttp } from '@features/player/adapters/http/playbackHttp';
+import { createTestPlaybackHttp, TEST_API_BASE } from '@testing/testApi';
 import {
   createNativeSession,
   type NativeSession,
@@ -21,7 +20,7 @@ let session: NativeSession;
 
 beforeEach(() => {
   session = createNativeSession({
-    port: createPlaybackHttp({ pinnedUri: () => undefined }),
+    port: createTestPlaybackHttp({ pinnedUri: () => undefined }),
     stores: testStores(),
     artworkPlaceholderUri: () => PLACEHOLDER_URI,
   });
@@ -112,7 +111,7 @@ describe('toNativeTrack — url resolution', () => {
 
     const native = toNativeTrack(track);
 
-    expect(native.url).toBe(`${apiBase()}/v1/tracks/trk-42/audio`);
+    expect(native.url).toBe(`${TEST_API_BASE}/v1/tracks/trk-42/audio`);
   });
 
   it.each(['a/b', 'a?b=1', 'a#frag', '../x/y?z#w'])(

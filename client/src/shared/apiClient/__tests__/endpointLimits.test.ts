@@ -1,18 +1,13 @@
-import {
-  ENDPOINT_LIMITS,
-  getAlbumTracks,
-  getArtistContent,
-  getPlaylists,
-  getRelatedTracks,
-  getTracks,
-  listSearchHistory,
-  searchDiscovery,
-  suggestDiscovery,
-} from '@shared/apiClient';
+import { ENDPOINT_LIMITS } from '@shared/apiClient';
+import { testApis } from '@testing/testApi';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
 import { queryParameterSchema } from '@testing/wireSpec';
 
 const { __http } = require('@testing/doubles/fetch.js');
+const { getAlbumTracks, getArtistContent, getRelatedTracks } = testApis.enrichment;
+const { getPlaylists } = testApis.playlists;
+const { getTracks } = testApis.tracks;
+const { listSearchHistory, searchDiscovery, suggestDiscovery } = testApis.discovery;
 
 beforeEach(() => {
   signedInWith();

@@ -7,6 +7,7 @@ import {
   type CredentialStamp,
 } from '@shared/auth';
 import { CORRELATION_HEADER, newCorrelationId } from '@shared/apiClient/adapters/correlationId';
+import type { Random } from '@shared/id';
 import { warn } from '@shared/log';
 import { startDeadline } from '@shared/timing';
 import type { Deadline } from '@shared/timing';
@@ -27,9 +28,21 @@ import {
   retryAfterMsOf,
   type ApiErrorBody,
 } from '@shared/apiClient/core/wireDecoders';
-import { apiBase, REQUEST_TIMEOUT_MS } from '@shared/apiConfig';
+import { REQUEST_TIMEOUT_MS } from '@shared/apiConfig';
 
 type CorrelationId = string | undefined;
+
+type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
+
+interface Transport {
+  readonly baseUrl: string;
+  readonly fetch: FetchFn;
+  readonly newCorrelationId: () => string;
+}
+
+export function systemFetch(input: string, init?: RequestInit): Promise<Response> {
+  return fetch(input, init);
+}
 
 declare global {
   interface RequestInit {
@@ -66,6 +79,7 @@ export async function authorization(
 }
 
 async function send(
+  transport: Transport,
   url: string,
   route: string,
   init: RequestInit,
@@ -74,7 +88,7 @@ async function send(
   correlationId: string | undefined,
 ): Promise<Response> {
   try {
-    return await fetch(url, { ...init, signal: deadline.signal });
+    return await transport.fetch(url, { ...init, signal: deadline.signal });
   } catch (cause) {
     if (deadline.cancelled()) throw cause;
     if (deadline.expired()) {
@@ -212,6 +226,7 @@ function timeoutOf(init: RequestInit | undefined): number {
 }
 
 async function transmit(
+  transport: Transport,
   path: string,
   id: CorrelationId,
   init: RequestInit | undefined,
@@ -219,24 +234,37 @@ async function transmit(
 ): Promise<Response> {
   const route = routeOf(path);
   const headers = await requestHeaders(route, id, init);
-  return send(`${apiBase()}${path}`, route, { ...init, headers }, deadline, timeoutOf(init), id);
+  return send(
+    transport,
+    `${transport.baseUrl}${path}`,
+    route,
+    { ...init, headers },
+    deadline,
+    timeoutOf(init),
+    id,
+  );
 }
 
-async function dispatch(path: string, id: CorrelationId, init?: RequestInit): Promise<unknown> {
+async function dispatch(
+  transport: Transport,
+  path: string,
+  id: CorrelationId,
+  init?: RequestInit,
+): Promise<unknown> {
   const sentWith = stampCredentials();
   const deadline = startDeadline(init?.signal ?? undefined, timeoutOf(init));
   try {
-    const response = await transmit(path, id, init, deadline);
+    const response = await transmit(transport, path, id, init, deadline);
     return await receive(response, routeOf(path), id, sentWith);
   } finally {
     deadline.release();
   }
 }
 
-export async function apiFetch(path: string, init?: RequestInit): Promise<unknown> {
-  const id = newCorrelationId();
+async function fetchJson(transport: Transport, path: string, init?: RequestInit): Promise<unknown> {
+  const id = transport.newCorrelationId();
   try {
-    return await dispatch(path, id, init);
+    return await dispatch(transport, path, id, init);
   } catch (error) {
     logFailure((init?.method ?? 'GET').toUpperCase(), path, id, error);
     throw error;
@@ -263,25 +291,18 @@ function jsonRequest(method: MutationMethod, body: unknown, init?: MutationInit)
   };
 }
 
-export function apiSend(
-  path: string,
-  method: MutationMethod,
-  body: unknown,
-  init?: MutationInit,
-): Promise<unknown> {
-  return apiFetch(path, jsonRequest(method, body, init));
-}
-
-export async function apiSendWithoutSession(
+async function sendWithoutSession(
+  transport: Transport,
   path: string,
   body: unknown,
   timeoutMs: number,
 ): Promise<void> {
-  const id = newCorrelationId();
+  const id = transport.newCorrelationId();
   const deadline = startDeadline(undefined, timeoutMs);
   try {
     await send(
-      `${apiBase()}${path}`,
+      transport,
+      `${transport.baseUrl}${path}`,
       routeOf(path),
       {
         method: 'POST',
@@ -295,6 +316,44 @@ export async function apiSendWithoutSession(
   } finally {
     deadline.release();
   }
+}
+
+export interface ApiClientConfig {
+  readonly baseUrl: string;
+  readonly fetch: FetchFn;
+  readonly random: Random;
+}
+
+export interface ApiClient {
+  apiFetch(path: string, init?: RequestInit): Promise<unknown>;
+  apiSend(
+    path: string,
+    method: MutationMethod,
+    body: unknown,
+    init?: MutationInit,
+  ): Promise<unknown>;
+  apiSendWithoutSession(path: string, body: unknown, timeoutMs: number): Promise<void>;
+  newCorrelationId(): string;
+  url(path: string): string;
+}
+
+export function createApiClient({ baseUrl, fetch: fetchFn, random }: ApiClientConfig): ApiClient {
+  const transport: Transport = {
+    baseUrl,
+    fetch: fetchFn,
+    newCorrelationId: () => newCorrelationId(random),
+  };
+  function apiFetch(path: string, init?: RequestInit): Promise<unknown> {
+    return fetchJson(transport, path, init);
+  }
+  return {
+    apiFetch,
+    apiSend: (path, method, body, init) => apiFetch(path, jsonRequest(method, body, init)),
+    apiSendWithoutSession: (path, body, timeoutMs) =>
+      sendWithoutSession(transport, path, body, timeoutMs),
+    newCorrelationId: transport.newCorrelationId,
+    url: (path) => `${baseUrl}${path}`,
+  };
 }
 
 export function openStreamRequest(): XMLHttpRequest {

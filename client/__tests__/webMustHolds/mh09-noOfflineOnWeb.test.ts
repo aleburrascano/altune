@@ -5,10 +5,10 @@ import { asTrackId } from '@shared/catalog';
 import { OfflineReconcileBridge } from '@features/offline';
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { testOffline } from '@testing/fakes/offline/testOffline';
-import { transientRetryOptions } from '@shared/query';
+import { transientRetryOptions } from '@testing/transientRetryOptions';
 import { testQueue } from '@testing/fakes/queue/testQueue';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
-import { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
+import { httpFeaturePorts } from '@testing/testApi';
 import { SettingsScreen } from '@features/settings';
 import { MemoryThemePreference } from '@testing/fakes/ui/MemoryThemePreference';
 
@@ -41,7 +41,11 @@ function loadFresh<T>(load: () => T): T {
     loaded = load();
     const { createAppTelemetry, installTelemetry } = require('@shared/telemetry');
     const { memoryOutboxStore } = require('@testing/fakes/telemetry/memoryOutbox');
-    const StoppedTelemetry = createAppTelemetry({ store: memoryOutboxStore() });
+    const { sendTestTelemetry } = require('@testing/testApi');
+    const StoppedTelemetry = createAppTelemetry({
+      store: memoryOutboxStore(),
+      send: sendTestTelemetry,
+    });
     StoppedTelemetry.dispose();
     installTelemetry(StoppedTelemetry);
   });

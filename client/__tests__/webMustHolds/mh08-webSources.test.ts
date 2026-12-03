@@ -8,15 +8,15 @@ import {
   usePlayback,
   PlayerProvider,
   createNativeSession,
-  createPlaybackHttp,
   createPlayerStores,
   createTrackPlayerPlayback,
 } from '@features/player';
+import { createTestPlaybackHttp } from '@testing/testApi';
 import { testPlayerQueue, testQueue } from '@testing/fakes/queue/testQueue';
 import { WebPlaybackProvider } from '@features/player/view/WebPlaybackProvider';
 
 const stores = createPlayerStores();
-const port = createPlaybackHttp({ pinnedUri: () => undefined });
+const port = createTestPlaybackHttp({ pinnedUri: () => undefined });
 const session = createNativeSession({ port, stores, artworkPlaceholderUri: () => '' });
 const navigation = {
   openPlayer: () => undefined,

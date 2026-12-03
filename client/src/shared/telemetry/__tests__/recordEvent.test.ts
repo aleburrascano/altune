@@ -10,6 +10,7 @@ import {
   type DiscoveryEvent,
   getSessionId,
 } from '@shared/telemetry';
+import { sendTestTelemetry } from '@testing/testApi';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
 const { __http } = require('@testing/doubles/fetch.js');
@@ -184,6 +185,7 @@ describe('recordEvent(): a failure while stamping the session never throws into 
   it('rejects instead of throwing when the app state cannot be read', async () => {
     const telemetry = createAppTelemetry({
       store: memoryOutboxStore(),
+      send: sendTestTelemetry,
       appState: {
         isActive: () => {
           throw new Error('app state is gone');

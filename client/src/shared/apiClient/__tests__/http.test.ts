@@ -1,8 +1,9 @@
-import { apiSendWithoutSession, NetworkError } from '@shared/apiClient';
-import { apiBase } from '@shared/apiConfig';
+import { NetworkError } from '@shared/apiClient';
+import { TEST_API_BASE, testApiClient } from '@testing/testApi';
 import { installSessionLookup } from '@shared/apiClient/__tests__/sessionLookup';
 
 const { __http } = require('@testing/doubles/fetch.js');
+const { apiSendWithoutSession } = testApiClient;
 
 const PATH = '/v1/public/auth-failures';
 const TIMEOUT_MS = 5_000;
@@ -22,7 +23,7 @@ describe('apiSendWithoutSession', () => {
     await sendReport();
 
     const request = __http.last();
-    expect(request.url).toBe(`${apiBase()}${PATH}`);
+    expect(request.url).toBe(`${TEST_API_BASE}${PATH}`);
     expect(request.method).toBe('POST');
     expect(JSON.parse(request.body)).toEqual({ reason: 'network' });
     expect(Object.keys(request.headers).map((name) => name.toLowerCase())).toEqual([

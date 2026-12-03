@@ -1,13 +1,5 @@
-import {
-  addTracksToPlaylist,
-  createPlaylist,
-  deletePlaylist,
-  getPlaylist,
-  getPlaylists,
-  removeTracksFromPlaylist,
-  renamePlaylist,
-  type PlaylistPage,
-} from '@shared/apiClient';
+import type { PlaylistPage } from '@shared/apiClient';
+import { TEST_API_BASE, testApis } from '@testing/testApi';
 import {
   type PlaylistId,
   type PlaylistDetailResponse,
@@ -19,11 +11,19 @@ import {
 } from '@shared/catalog';
 import { instanceOrFail, partialOf } from '@testing/typedDoubles';
 import { playlistResponseFactory, trackResponseFactory } from '@testing/factories';
-import { apiBase } from '@shared/apiConfig';
 import { ApiError, ContractError, NetworkError } from '@shared/failure';
 import { expectAbortsInFlight } from '@shared/apiClient/__tests__/abortInFlight';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
 const { __http } = require('@testing/doubles/fetch.js');
+const {
+  addTracksToPlaylist,
+  createPlaylist,
+  deletePlaylist,
+  getPlaylist,
+  getPlaylists,
+  removeTracksFromPlaylist,
+  renamePlaylist,
+} = testApis.playlists;
 
 beforeEach(() => {
   signedInWith();
@@ -90,7 +90,7 @@ describe('getPlaylists', () => {
 
     await getPlaylists(page);
 
-    expect(__http.last().url).toBe(`${apiBase()}/v1/playlists${expectedSuffix}`);
+    expect(__http.last().url).toBe(`${TEST_API_BASE}/v1/playlists${expectedSuffix}`);
   });
 
   it('rejects with a ContractError naming the field when an item drifts from the contract', async () => {

@@ -1,9 +1,11 @@
-import { getLyrics, type LyricsResponse } from '@shared/apiClient';
+import type { LyricsResponse } from '@shared/apiClient';
+import { testApis } from '@testing/testApi';
 import { ContractError } from '@shared/failure';
 import { expectAbortsInFlight } from '@shared/apiClient/__tests__/abortInFlight';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
 
 const { __http } = require('@testing/doubles/fetch.js');
+const { getLyrics } = testApis.lyrics;
 
 const filledResponse: LyricsResponse = {
   plain: 'Now here you go again\nYou say you want your freedom',

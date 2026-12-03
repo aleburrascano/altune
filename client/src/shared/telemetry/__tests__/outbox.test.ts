@@ -17,6 +17,7 @@ import {
   type Telemetry,
   type TelemetryClock,
 } from '@shared/telemetry';
+import { sendTestTelemetry } from '@testing/testApi';
 import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import {
@@ -32,7 +33,7 @@ let telemetry: Telemetry;
 const booted: Telemetry[] = [];
 
 function boot(clock: Partial<TelemetryClock> = {}): Telemetry {
-  telemetry = createAppTelemetry({ store, clock });
+  telemetry = createAppTelemetry({ store, clock, send: sendTestTelemetry });
   booted.push(telemetry);
   return telemetry;
 }
@@ -892,7 +893,9 @@ describe('Replacing the installed telemetry stops the instance it replaces', () 
 
   it('stops answering sign-out, so the old instance leaves its own outbox file alone', async () => {
     const oldStore = createOutboxStore(createMemoryFileStore(), { warn });
-    telemetryDoor.installTelemetry(createAppTelemetry({ store: oldStore }));
+    telemetryDoor.installTelemetry(
+      createAppTelemetry({ store: oldStore, send: sendTestTelemetry }),
+    );
     serverReplies(HTTP_UNAVAILABLE);
     await telemetryDoor.enqueueCritical(event({ search_id: 'a' }));
     installBooted();

@@ -1,4 +1,4 @@
-import { CORRELATION_HEADER, newCorrelationId } from '@shared/apiClient';
+import { CORRELATION_HEADER } from '@shared/apiClient';
 import { markSessionExpired, stampCredentials, type CredentialStamp } from '@shared/auth';
 import { HTTP_UNAUTHORIZED } from '@shared/failure';
 import { recordEvent } from '@shared/telemetry';
@@ -35,6 +35,7 @@ export interface StreamRequest {
 export interface StreamIO {
   openRequest(): StreamRequest;
   random(): number;
+  newCorrelationId(): string;
   warn(message: string, error: unknown): void;
 }
 
@@ -145,12 +146,12 @@ export class SSEClient {
     };
   }
 
-  private sendHeaders(xhr: StreamRequest, token: string): string | null {
+  private sendHeaders(xhr: StreamRequest, token: string): string {
     xhr.open('GET', this.url);
     xhr.setRequestHeader('Authorization', `Bearer ${token}`);
     xhr.setRequestHeader('Accept', 'text/event-stream');
-    const correlationId = newCorrelationId();
-    if (correlationId !== null) xhr.setRequestHeader(CORRELATION_HEADER, correlationId);
+    const correlationId = this.io.newCorrelationId();
+    xhr.setRequestHeader(CORRELATION_HEADER, correlationId);
     if (this.lastEventId) xhr.setRequestHeader('Last-Event-ID', this.lastEventId);
     return correlationId;
   }

@@ -4,7 +4,7 @@ import type { QueueToSave } from '@features/player/core/savedQueue';
 import { ContractError } from '@shared/failure';
 
 import { createMemoryPlaybackPort } from '@features/player/__tests__/fakes';
-import { createPlaybackHttp } from '@features/player/adapters/http/playbackHttp';
+import { createTestPlaybackHttp } from '@testing/testApi';
 import type { PlaybackPort } from '@features/player/ports/ports';
 import { signInTestUser } from '@testing/signInTestUser';
 
@@ -55,7 +55,7 @@ function servePlaybackOverHttp(): PlaybackPort {
   return playbackHttp;
 }
 
-const playbackHttp = createPlaybackHttp({ pinnedUri: () => undefined });
+const playbackHttp = createTestPlaybackHttp({ pinnedUri: () => undefined });
 
 beforeEach(async () => {
   __http.reset();

@@ -1,15 +1,5 @@
-import {
-  backfillFeaturedArtists,
-  createTrack,
-  deleteTrack,
-  getAllTracks,
-  getTracks,
-  listTracksFeaturing,
-  reacquireTrack,
-  retryAcquisition,
-  parseTrackResponse,
-  parseTrackResponseLenient,
-} from '@shared/apiClient';
+import { parseTrackResponse, parseTrackResponseLenient } from '@shared/apiClient';
+import { testApis } from '@testing/testApi';
 import { cryptoDouble } from '@testing/fakes/cryptoDouble';
 import { instanceOrFail, parseJson, partialOf, unvalidatedTrackId } from '@testing/typedDoubles';
 import {
@@ -27,6 +17,16 @@ import { flushPromises } from '@testing/flushPromises';
 import { listTracksResponseFactory, trackResponseFactory } from '@testing/factories';
 
 const { __http } = require('@testing/doubles/fetch.js');
+const {
+  backfillFeaturedArtists,
+  createTrack,
+  deleteTrack,
+  getAllTracks,
+  getTracks,
+  listTracksFeaturing,
+  reacquireTrack,
+  retryAcquisition,
+} = testApis.tracks;
 const __crypto = cryptoDouble;
 
 const MAX_ALL_TRACKS = 10_000;

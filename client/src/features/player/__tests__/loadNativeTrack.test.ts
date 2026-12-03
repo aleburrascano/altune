@@ -36,7 +36,7 @@ import {
   type MemoryPlaybackSeed,
   testStores,
 } from '@features/player/__tests__/fakes';
-import { createPlaybackHttp } from '@features/player/adapters/http/playbackHttp';
+import { createTestPlaybackHttp } from '@testing/testApi';
 import {
   libraryTrack,
   previewTrack,
@@ -57,7 +57,7 @@ const FIRST_TRACK_BUILD_LOADS_IMAGE_AND_ARTWORK_TIMEOUT_MS = 30_000;
 
 function loadImageAndArtworkBeforeAnyTestStartsItsClock(): void {
   const warmup = createTestSession(
-    createPlaybackHttp({ pinnedUri: testOffline.resolvePinnedUri }),
+    createTestPlaybackHttp({ pinnedUri: testOffline.resolvePinnedUri }),
     createPlayerStores(),
   );
   toNativeTrack(warmup, previewTrack());
@@ -192,7 +192,7 @@ function restorePlayerDefault(name: (typeof STUBBED_PLAYER_METHODS)[number]): vo
 beforeEach(async () => {
   await signInTestUser();
   for (const name of STUBBED_PLAYER_METHODS) restorePlayerDefault(name);
-  startSessionOver(createPlaybackHttp({ pinnedUri: testOffline.resolvePinnedUri }));
+  startSessionOver(createTestPlaybackHttp({ pinnedUri: testOffline.resolvePinnedUri }));
   useQueueStore.getState().clearQueue();
 });
 

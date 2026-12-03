@@ -1,13 +1,4 @@
-import {
-  audioRequestHeaders,
-  audioStreamUrl,
-  fetchAudioUrls,
-  getAllTracks,
-  getLyrics,
-  getQueueState,
-  recoverAudio,
-  saveQueueState,
-} from '@shared/apiClient';
+import type { AudioApi, LyricsApi, PlaybackApi, TracksApi } from '@shared/apiClient';
 
 import {
   parseQueueState,
@@ -18,7 +9,21 @@ import {
 } from '@features/player/adapters/http/mapping';
 import type { PinnedAudio, PlaybackPort } from '@features/player/ports/ports';
 
-export function createPlaybackHttp(pinned: PinnedAudio): PlaybackPort {
+interface PlaybackHttpDeps {
+  audio: AudioApi;
+  lyrics: LyricsApi;
+  playback: PlaybackApi;
+  tracks: Pick<TracksApi, 'getAllTracks'>;
+}
+
+export function createPlaybackHttp(
+  pinned: PinnedAudio,
+  { audio, lyrics, playback, tracks }: PlaybackHttpDeps,
+): PlaybackPort {
+  const { audioRequestHeaders, audioStreamUrl, fetchAudioUrls, recoverAudio } = audio;
+  const { getLyrics } = lyrics;
+  const { getQueueState, saveQueueState } = playback;
+  const { getAllTracks } = tracks;
   return {
     pinnedUri: (trackId, expectedVersion) => pinned.pinnedUri(trackId, expectedVersion),
     audioStreamUrl: (trackId) => audioStreamUrl(trackId),

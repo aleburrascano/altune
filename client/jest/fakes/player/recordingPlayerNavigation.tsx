@@ -3,11 +3,11 @@ import type { PropsWithChildren, ReactElement } from 'react';
 import {
   PlayerProvider,
   createNativeSession,
-  createPlaybackHttp,
   createPlayerStores,
   createTrackPlayerPlayback,
   type PlayerNavigation,
 } from '@features/player';
+import { createTestPlaybackHttp } from '@testing/testApi';
 import { testPlayerQueue, testQueue } from '@testing/fakes/queue/testQueue';
 
 type NavigationStep = 'player' | 'lyrics' | 'queue' | 'close';
@@ -21,7 +21,7 @@ export type RecordingPlayerNavigation = {
 export function createRecordingPlayerNavigation(): RecordingPlayerNavigation {
   const steps: NavigationStep[] = [];
   const stores = createPlayerStores();
-  const port = createPlaybackHttp({ pinnedUri: () => undefined });
+  const port = createTestPlaybackHttp({ pinnedUri: () => undefined });
   const session = createNativeSession({ port, stores, artworkPlaceholderUri: () => '' });
   const navigation: PlayerNavigation = {
     openPlayer: () => {

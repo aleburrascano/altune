@@ -4,7 +4,12 @@ import { clampLimit } from '@shared/apiClient/core/endpointLimits';
 import { parseDiscoveryResult } from '@shared/apiClient/adapters/discovery';
 import { emptyKeyReporter } from '@shared/apiClient/adapters/emptyFavoriteKey';
 import { PROVIDER_STATUSES, sourceIdList } from '@shared/catalog';
-import { apiFetch, setQueryParam, signalInit, withQuery } from '@shared/apiClient/adapters/http';
+import {
+  setQueryParam,
+  signalInit,
+  withQuery,
+  type ApiClient,
+} from '@shared/apiClient/adapters/http';
 import { LONG_REQUEST_TIMEOUT_MS } from '@shared/apiConfig';
 import {
   asArray,
@@ -107,38 +112,6 @@ export type AlbumTracksRequest = {
   signal?: AbortSignal | undefined;
 };
 
-export async function getAlbumTracks({
-  provider,
-  externalId,
-  limit,
-  albumTitle,
-  albumArtist,
-  mbExternalId,
-  knownIds,
-  signal,
-}: AlbumTracksRequest): Promise<ContentFetchResponse> {
-  const params = new URLSearchParams();
-  if (limit !== undefined) params.set('limit', String(clampLimit('album_tracks', limit)));
-  setQueryParam(params, 'title', albumTitle);
-  setQueryParam(params, 'artist', albumArtist);
-  setQueryParam(params, 'mbid', mbExternalId);
-  setIdsParam(params, knownIds);
-  const path = discoveryEntityPath('albums', provider, externalId, 'tracks');
-  return parseContentFetchResponse(await apiFetch(withQuery(path, params), signalInit(signal)));
-}
-
-export async function getRelatedTracks(
-  provider: string,
-  externalId: string,
-  limit?: number,
-  signal?: AbortSignal,
-): Promise<ContentFetchResponse> {
-  const params = new URLSearchParams();
-  if (limit !== undefined) params.set('limit', String(clampLimit('related_tracks', limit)));
-  const path = discoveryEntityPath('tracks', provider, externalId, 'related');
-  return parseContentFetchResponse(await apiFetch(withQuery(path, params), signalInit(signal)));
-}
-
 export type EnrichmentResponse = {
   has_content: boolean;
   mbid: string;
@@ -166,22 +139,6 @@ function parseEnrichmentResponse(value: unknown, at = 'EnrichmentResponse'): Enr
     external_ids: parseStringMap(r.external_ids, `${at}.external_ids`),
     artwork_url: asString(r.artwork_url, `${at}.artwork_url`),
   });
-}
-
-export async function getEnrichment(params: {
-  kind: DiscoveryKind;
-  title?: string | undefined;
-  subtitle?: string | null | undefined;
-  mbid?: string | undefined;
-  signal?: AbortSignal | undefined;
-}): Promise<EnrichmentResponse> {
-  const qs = new URLSearchParams({ kind: params.kind });
-  setQueryParam(qs, 'title', params.title);
-  setQueryParam(qs, 'subtitle', params.subtitle);
-  setQueryParam(qs, 'mbid', params.mbid);
-  return parseEnrichmentResponse(
-    await apiFetch(withQuery('/v1/discovery/enrichment', qs), signalInit(params.signal)),
-  );
 }
 
 function kindTitleQs(
@@ -228,23 +185,6 @@ function parseDeezerEnrichmentResponse(
   };
 }
 
-export async function getDeezerEnrichment(params: {
-  kind: DiscoveryKind;
-  title: string;
-  subtitle?: string | null | undefined;
-  signal?: AbortSignal | undefined;
-}): Promise<DeezerEnrichmentResponse> {
-  return parseDeezerEnrichmentResponse(
-    await apiFetch(
-      withQuery(
-        '/v1/discovery/enrichment/deezer',
-        kindTitleQs(params.kind, params.title, params.subtitle),
-      ),
-      signalInit(params.signal),
-    ),
-  );
-}
-
 export type ArtistContentResponse = {
   top_tracks: ContentFetchResponse;
   albums: ContentFetchResponse;
@@ -266,22 +206,6 @@ export type ArtistContentOptions = {
   albumsLimit?: number;
   knownIds?: readonly DiscoverySource[];
 };
-
-export async function getArtistContent(
-  provider: string,
-  externalId: string,
-  opts: ArtistContentOptions = {},
-  signal?: AbortSignal,
-): Promise<ArtistContentResponse> {
-  const params = new URLSearchParams();
-  if (opts.tracksLimit !== undefined)
-    params.set('tracks_limit', String(clampLimit('artist_content_tracks', opts.tracksLimit)));
-  if (opts.albumsLimit !== undefined)
-    params.set('albums_limit', String(clampLimit('artist_content_albums', opts.albumsLimit)));
-  setIdsParam(params, opts.knownIds);
-  const path = discoveryEntityPath('artists', provider, externalId, 'content');
-  return parseArtistContentResponse(await apiFetch(withQuery(path, params), signalInit(signal)));
-}
 
 const AUDIO_PROVIDER = /^[a-z][a-z0-9]{1,31}$/;
 
@@ -488,24 +412,6 @@ function parseUnreleasedTracksResponse(value: unknown): UnreleasedTracksResponse
   };
 }
 
-async function fetchUnreleasedTracks(
-  url: string,
-  signal: AbortSignal | undefined,
-): Promise<UnreleasedTracksResponse> {
-  const init = { ...signalInit(signal), timeoutMs: LONG_REQUEST_TIMEOUT_MS };
-  return parseUnreleasedTracksResponse(await apiFetch(url, init));
-}
-
-export async function getUnreleasedTracks(
-  provider: string,
-  externalId: string,
-  request: UnreleasedTracksRequest,
-  signal?: AbortSignal,
-): Promise<UnreleasedTracksResponse> {
-  const path = discoveryEntityPath('artists', provider, externalId, 'unreleased');
-  return fetchUnreleasedTracks(withQuery(path, unreleasedParams(request)), signal);
-}
-
 export type UnreleasedArtist = { provider: string; external_id: string; name: string };
 
 export type UnreleasedSearchHit = UnreleasedTrack & { artist: UnreleasedArtist };
@@ -535,10 +441,122 @@ function parseUnreleasedSearchResponse(value: unknown): UnreleasedSearchResponse
   return { items: rows.filter(isParsed) };
 }
 
-export async function searchUnreleasedTracks(
-  query: string,
-  signal?: AbortSignal,
-): Promise<UnreleasedSearchResponse> {
-  const path = withQuery('/v1/discovery/unreleased/search', new URLSearchParams({ q: query }));
-  return parseUnreleasedSearchResponse(await apiFetch(path, signalInit(signal)));
+interface EnrichmentParams {
+  kind: DiscoveryKind;
+  title?: string | undefined;
+  subtitle?: string | null | undefined;
+  mbid?: string | undefined;
+  signal?: AbortSignal | undefined;
+}
+
+interface DeezerEnrichmentParams {
+  kind: DiscoveryKind;
+  title: string;
+  subtitle?: string | null | undefined;
+  signal?: AbortSignal | undefined;
+}
+
+export function createEnrichmentApi({ apiFetch }: Pick<ApiClient, 'apiFetch'>) {
+  async function getAlbumTracks({
+    provider,
+    externalId,
+    limit,
+    albumTitle,
+    albumArtist,
+    mbExternalId,
+    knownIds,
+    signal,
+  }: AlbumTracksRequest): Promise<ContentFetchResponse> {
+    const params = new URLSearchParams();
+    if (limit !== undefined) params.set('limit', String(clampLimit('album_tracks', limit)));
+    setQueryParam(params, 'title', albumTitle);
+    setQueryParam(params, 'artist', albumArtist);
+    setQueryParam(params, 'mbid', mbExternalId);
+    setIdsParam(params, knownIds);
+    const path = discoveryEntityPath('albums', provider, externalId, 'tracks');
+    return parseContentFetchResponse(await apiFetch(withQuery(path, params), signalInit(signal)));
+  }
+
+  async function getRelatedTracks(
+    provider: string,
+    externalId: string,
+    limit?: number,
+    signal?: AbortSignal,
+  ): Promise<ContentFetchResponse> {
+    const params = new URLSearchParams();
+    if (limit !== undefined) params.set('limit', String(clampLimit('related_tracks', limit)));
+    const path = discoveryEntityPath('tracks', provider, externalId, 'related');
+    return parseContentFetchResponse(await apiFetch(withQuery(path, params), signalInit(signal)));
+  }
+
+  async function getEnrichment(params: EnrichmentParams): Promise<EnrichmentResponse> {
+    const qs = new URLSearchParams({ kind: params.kind });
+    setQueryParam(qs, 'title', params.title);
+    setQueryParam(qs, 'subtitle', params.subtitle);
+    setQueryParam(qs, 'mbid', params.mbid);
+    return parseEnrichmentResponse(
+      await apiFetch(withQuery('/v1/discovery/enrichment', qs), signalInit(params.signal)),
+    );
+  }
+
+  async function getDeezerEnrichment(
+    params: DeezerEnrichmentParams,
+  ): Promise<DeezerEnrichmentResponse> {
+    return parseDeezerEnrichmentResponse(
+      await apiFetch(
+        withQuery(
+          '/v1/discovery/enrichment/deezer',
+          kindTitleQs(params.kind, params.title, params.subtitle),
+        ),
+        signalInit(params.signal),
+      ),
+    );
+  }
+
+  async function getArtistContent(
+    provider: string,
+    externalId: string,
+    opts: ArtistContentOptions = {},
+    signal?: AbortSignal,
+  ): Promise<ArtistContentResponse> {
+    const params = new URLSearchParams();
+    if (opts.tracksLimit !== undefined)
+      params.set('tracks_limit', String(clampLimit('artist_content_tracks', opts.tracksLimit)));
+    if (opts.albumsLimit !== undefined)
+      params.set('albums_limit', String(clampLimit('artist_content_albums', opts.albumsLimit)));
+    setIdsParam(params, opts.knownIds);
+    const path = discoveryEntityPath('artists', provider, externalId, 'content');
+    return parseArtistContentResponse(await apiFetch(withQuery(path, params), signalInit(signal)));
+  }
+
+  async function getUnreleasedTracks(
+    provider: string,
+    externalId: string,
+    request: UnreleasedTracksRequest,
+    signal?: AbortSignal,
+  ): Promise<UnreleasedTracksResponse> {
+    const path = discoveryEntityPath('artists', provider, externalId, 'unreleased');
+    const init = { ...signalInit(signal), timeoutMs: LONG_REQUEST_TIMEOUT_MS };
+    return parseUnreleasedTracksResponse(
+      await apiFetch(withQuery(path, unreleasedParams(request)), init),
+    );
+  }
+
+  async function searchUnreleasedTracks(
+    query: string,
+    signal?: AbortSignal,
+  ): Promise<UnreleasedSearchResponse> {
+    const path = withQuery('/v1/discovery/unreleased/search', new URLSearchParams({ q: query }));
+    return parseUnreleasedSearchResponse(await apiFetch(path, signalInit(signal)));
+  }
+
+  return {
+    getAlbumTracks,
+    getRelatedTracks,
+    getEnrichment,
+    getDeezerEnrichment,
+    getArtistContent,
+    getUnreleasedTracks,
+    searchUnreleasedTracks,
+  };
 }

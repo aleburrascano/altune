@@ -4,7 +4,7 @@ import {
   emptyKeyReporter,
   type EmptyKeyReporter,
 } from '@shared/apiClient/adapters/emptyFavoriteKey';
-import { apiFetch, apiSend, signalInit } from '@shared/apiClient/adapters/http';
+import { signalInit, type ApiClient } from '@shared/apiClient/adapters/http';
 import {
   asRecord,
   asString,
@@ -82,16 +82,20 @@ function parseFavoritesResponse(value: unknown, at = 'FavoritesResponse'): Favor
   return { items: items.filter((item) => item !== null), total };
 }
 
-export async function listFavorites(signal?: AbortSignal): Promise<FavoritesResponse> {
-  return parseFavoritesResponse(await apiFetch('/v1/discovery/favorites', signalInit(signal)));
-}
+export function createFavoritesApi({ apiFetch, apiSend }: Pick<ApiClient, 'apiFetch' | 'apiSend'>) {
+  async function listFavorites(signal?: AbortSignal): Promise<FavoritesResponse> {
+    return parseFavoritesResponse(await apiFetch('/v1/discovery/favorites', signalInit(signal)));
+  }
 
-export async function addFavorite(ref: FavoriteRef): Promise<Favorite> {
-  return parseAddedFavorite(
-    await apiSend('/v1/discovery/favorites', 'PUT', asWireFavoriteRequest(ref)),
-  );
-}
+  async function addFavorite(ref: FavoriteRef): Promise<Favorite> {
+    return parseAddedFavorite(
+      await apiSend('/v1/discovery/favorites', 'PUT', asWireFavoriteRequest(ref)),
+    );
+  }
 
-export async function removeFavorite(ref: FavoriteRef): Promise<void> {
-  await apiSend('/v1/discovery/favorites', 'DELETE', asWireFavoriteRequest(ref));
+  async function removeFavorite(ref: FavoriteRef): Promise<void> {
+    await apiSend('/v1/discovery/favorites', 'DELETE', asWireFavoriteRequest(ref));
+  }
+
+  return { listFavorites, addFavorite, removeFavorite };
 }

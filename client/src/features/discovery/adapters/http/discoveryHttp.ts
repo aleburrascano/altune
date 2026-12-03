@@ -1,13 +1,4 @@
-import {
-  addFavorite,
-  listFavorites,
-  listSearchHistory,
-  recordSearchHistory,
-  removeFavorite,
-  searchDiscovery,
-  searchUnreleasedTracks,
-  suggestDiscovery,
-} from '@shared/apiClient';
+import type { DiscoveryApi, EnrichmentApi, FavoritesApi } from '@shared/apiClient';
 import {
   toFavorite,
   toFavorites,
@@ -15,17 +6,33 @@ import {
 } from '@features/discovery/adapters/http/mapping';
 import type { DiscoverPort, FavoritesPort } from '@features/discovery/ports/ports';
 
-export const httpDiscoverPort: DiscoverPort = {
-  searchDiscovery: (...args) => searchDiscovery(...args),
-  suggestDiscovery: (...args) => suggestDiscovery(...args),
-  listSearchHistory: (...args) => listSearchHistory(...args),
-  recordSearchHistory: (...args) => recordSearchHistory(...args),
-  searchUnreleasedTracks: async (...args) =>
-    toUnreleasedSearch(await searchUnreleasedTracks(...args)),
-};
+interface DiscoverHttpDeps {
+  discovery: DiscoveryApi;
+  enrichment: Pick<EnrichmentApi, 'searchUnreleasedTracks'>;
+}
 
-export const httpFavoritesPort: FavoritesPort = {
-  listFavorites: async (...args) => toFavorites(await listFavorites(...args)),
-  addFavorite: async (...args) => toFavorite(await addFavorite(...args)),
-  removeFavorite: (...args) => removeFavorite(...args),
-};
+export function createHttpDiscoverPort({ discovery, enrichment }: DiscoverHttpDeps): DiscoverPort {
+  const { searchDiscovery, suggestDiscovery, listSearchHistory, recordSearchHistory } = discovery;
+  const { searchUnreleasedTracks } = enrichment;
+  return {
+    searchDiscovery: (...args) => searchDiscovery(...args),
+    suggestDiscovery: (...args) => suggestDiscovery(...args),
+    listSearchHistory: (...args) => listSearchHistory(...args),
+    recordSearchHistory: (...args) => recordSearchHistory(...args),
+    searchUnreleasedTracks: async (...args) =>
+      toUnreleasedSearch(await searchUnreleasedTracks(...args)),
+  };
+}
+
+interface FavoritesPortDeps {
+  favorites: FavoritesApi;
+}
+
+export function createHttpFavoritesPort({ favorites }: FavoritesPortDeps): FavoritesPort {
+  const { listFavorites, addFavorite, removeFavorite } = favorites;
+  return {
+    listFavorites: async (...args) => toFavorites(await listFavorites(...args)),
+    addFavorite: async (...args) => toFavorite(await addFavorite(...args)),
+    removeFavorite: (...args) => removeFavorite(...args),
+  };
+}

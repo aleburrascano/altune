@@ -5,8 +5,8 @@ export {
 } from '@features/discovery/view/DiscoveryProvider';
 export { createSearchStateStore } from '@features/discovery/core/searchStateStore';
 export {
-  httpDiscoverPort,
-  httpFavoritesPort,
+  createHttpDiscoverPort,
+  createHttpFavoritesPort,
 } from '@features/discovery/adapters/http/discoveryHttp';
 export type { SearchStateStore } from '@features/discovery/core/searchStateStore';
 export type {

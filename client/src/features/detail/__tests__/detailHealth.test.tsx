@@ -10,7 +10,7 @@ import {
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { HEALTH_BATCH } from '@shared/telemetry';
 
-import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
+import { httpDetailPort } from '@testing/testApi';
 import {
   fetchTallyingOutcome,
   recordContentFetchOutcome,

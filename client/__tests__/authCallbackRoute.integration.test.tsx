@@ -15,10 +15,10 @@ import {
   createAuthIntents,
   createRecoveryUnlockStore,
   createSignInHealth,
-  httpAuthPort,
   SignInProvider,
   startAppAuthDeepLinks,
 } from '@features/signIn';
+import { httpAuthPort } from '@testing/testApi';
 import IndexScreen from '@/app/index';
 import AuthCallbackRoute from '@/app/auth/callback';
 import AuthConfirmRoute from '@/app/auth/confirm';

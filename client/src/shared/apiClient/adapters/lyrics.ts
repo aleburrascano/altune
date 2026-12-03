@@ -1,4 +1,4 @@
-import { apiFetch, signalInit, withQuery } from '@shared/apiClient/adapters/http';
+import { signalInit, withQuery, type ApiClient } from '@shared/apiClient/adapters/http';
 import type { components } from '@shared/apiClient/core/wire.generated';
 import {
   asNumber,
@@ -55,15 +55,16 @@ type LyricsParams = {
   subtitle?: string | null | undefined;
 };
 
-export async function getLyrics(
-  params: LyricsParams,
-  signal?: AbortSignal,
-): Promise<LyricsResponse> {
-  const qs = new URLSearchParams({ title: params.title });
-  if (params.subtitle != null && params.subtitle.length > 0) {
-    qs.set('subtitle', params.subtitle);
+export function createLyricsApi({ apiFetch }: Pick<ApiClient, 'apiFetch'>) {
+  async function getLyrics(params: LyricsParams, signal?: AbortSignal): Promise<LyricsResponse> {
+    const qs = new URLSearchParams({ title: params.title });
+    if (params.subtitle != null && params.subtitle.length > 0) {
+      qs.set('subtitle', params.subtitle);
+    }
+    return parseLyricsResponse(
+      await apiFetch(withQuery('/v1/discovery/lyrics', qs), signalInit(signal)),
+    );
   }
-  return parseLyricsResponse(
-    await apiFetch(withQuery('/v1/discovery/lyrics', qs), signalInit(signal)),
-  );
+
+  return { getLyrics };
 }

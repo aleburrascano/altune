@@ -1,13 +1,6 @@
-import {
-  searchDiscovery,
-  suggestDiscovery,
-  listSearchHistory,
-  clearSearchHistory,
-  recordSearchHistory,
-  ApiError,
-} from '@shared/apiClient';
+import { ApiError } from '@shared/apiClient';
+import { TEST_API_BASE, testApis } from '@testing/testApi';
 import type { DiscoveryKind, DiscoveryResult, DiscoverySearchResponse } from '@shared/catalog';
-import { apiBase } from '@shared/apiConfig';
 import { ContractError } from '@shared/failure';
 import { expectAbortsInFlight } from '@shared/apiClient/__tests__/abortInFlight';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
@@ -16,6 +9,13 @@ import { discoveryResultFactory, discoverySearchResponseFactory } from '@testing
 import { without } from '@testing/typedDoubles';
 
 const { __http } = require('@testing/doubles/fetch.js');
+const {
+  searchDiscovery,
+  suggestDiscovery,
+  listSearchHistory,
+  clearSearchHistory,
+  recordSearchHistory,
+} = testApis.discovery;
 
 beforeEach(() => {
   signedInWith();
@@ -532,7 +532,7 @@ describe('Table: listSearchHistory query-string guard', () => {
 
     await listSearchHistory({ limit: 10 });
 
-    expect(__http.last().url).toBe(`${apiBase()}/v1/discovery/search-history?limit=10`);
+    expect(__http.last().url).toBe(`${TEST_API_BASE}/v1/discovery/search-history?limit=10`);
   });
 
   it(
@@ -546,7 +546,7 @@ describe('Table: listSearchHistory query-string guard', () => {
 
       await listSearchHistory();
 
-      expect(__http.last().url).toBe(`${apiBase()}/v1/discovery/search-history`);
+      expect(__http.last().url).toBe(`${TEST_API_BASE}/v1/discovery/search-history`);
     },
   );
 
@@ -558,7 +558,7 @@ describe('Table: listSearchHistory query-string guard', () => {
 
     await listSearchHistory({});
 
-    expect(__http.last().url).toBe(`${apiBase()}/v1/discovery/search-history`);
+    expect(__http.last().url).toBe(`${TEST_API_BASE}/v1/discovery/search-history`);
   });
 });
 

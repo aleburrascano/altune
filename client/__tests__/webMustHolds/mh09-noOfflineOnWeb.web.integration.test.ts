@@ -2,7 +2,7 @@ import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
-import { transientRetryOptions } from '@shared/query';
+import { transientRetryOptions } from '@testing/transientRetryOptions';
 import { applyServerEvent } from '@shared/events';
 import { notifyIdentityChange } from '@shared/session';
 import { OfflineReconcileBridge } from '@features/offline';
@@ -13,7 +13,7 @@ import { noEventEffects } from '@testing/fakes/events/noEventEffects';
 import { eventEffects } from '@/mobile/bridges/eventsToOffline';
 import { testQueue } from '@testing/fakes/queue/testQueue';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
-import { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
+import { httpFeaturePorts } from '@testing/testApi';
 import { SettingsScreen } from '@features/settings';
 import { MemoryThemePreference } from '@testing/fakes/ui/MemoryThemePreference';
 

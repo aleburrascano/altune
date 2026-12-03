@@ -5,7 +5,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
 
-import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
+import { httpDetailPort } from '@testing/testApi';
 import { DetailProvider } from '@features/detail/view/DetailProvider';
 import { UnreleasedAllScreen } from '@features/detail/view/ArtistUnreleasedAll';
 import {

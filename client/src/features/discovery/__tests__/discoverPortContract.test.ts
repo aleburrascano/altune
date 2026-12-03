@@ -6,7 +6,7 @@ import type { DiscoveryResult } from '@shared/catalog';
 import { ApiError } from '@shared/failure';
 
 import { signInTestUser } from '@testing/signInTestUser';
-import { httpDiscoverPort } from '@features/discovery/adapters/http/discoveryHttp';
+import { httpDiscoverPort } from '@testing/testApi';
 import { useAutocompleteSuggestions } from '@features/discovery/view/useSuggestions';
 import { useDiscoverSearch } from '@features/discovery/view/useDiscoverSearch';
 import { useSearchHistory } from '@features/discovery/view/useSearchHistory';

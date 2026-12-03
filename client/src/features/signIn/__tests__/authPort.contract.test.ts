@@ -1,5 +1,5 @@
 import { createMemoryAuthPort } from '@features/signIn/__tests__/fakes';
-import { httpAuthPort } from '@features/signIn/adapters/http/signInHttp';
+import { httpAuthPort } from '@testing/testApi';
 import { type AuthPort } from '@features/signIn/ports/ports';
 import { installFetch, parseJson } from '@testing/typedDoubles';
 

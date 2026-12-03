@@ -1,9 +1,8 @@
-import { apiBase } from '@shared/apiConfig';
 import { appVersion } from '@shared/device';
 import { setLogger } from '@shared/log';
 import { flushOutbox } from '@shared/telemetry';
 
-import { httpAuthPort } from '@features/signIn/adapters/http/signInHttp';
+import { TEST_API_BASE, httpAuthPort } from '@testing/testApi';
 import { createSupabaseAuthMock } from '@features/signIn/__tests__/authTestUtils';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
@@ -31,7 +30,7 @@ describe('reportSignInFailure: the anonymous pre-session report', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = presentOrFail(fetchMock.mock.calls[0]);
-    expect(url).toBe(`${apiBase()}/v1/public/auth-failures`);
+    expect(url).toBe(`${TEST_API_BASE}/v1/public/auth-failures`);
     expect(init?.method).toBe('POST');
     expect(parseJson(String(init?.body))).toEqual({
       reason: 'invalid_credentials',

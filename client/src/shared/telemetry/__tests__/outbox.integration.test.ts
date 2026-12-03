@@ -4,6 +4,7 @@ import {
   type DiscoveryEvent,
   type OutboxEntry,
 } from '@shared/telemetry';
+import { sendTestTelemetry } from '@testing/testApi';
 import { deviceFileStore } from '@shared/files';
 import { warn } from '@shared/log';
 import { parseJson, recordedRequests } from '@testing/typedDoubles';
@@ -30,7 +31,10 @@ const booted: ReturnType<typeof createAppTelemetry>[] = [];
 function bootApp() {
   void signInTestUser();
   driveAppState();
-  const app = createAppTelemetry({ store: createOutboxStore(deviceFileStore, { warn }) });
+  const app = createAppTelemetry({
+    store: createOutboxStore(deviceFileStore, { warn }),
+    send: sendTestTelemetry,
+  });
   booted.push(app);
   return app;
 }

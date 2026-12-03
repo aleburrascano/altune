@@ -4,13 +4,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { NetworkError, CORRELATION_HEADER } from '@shared/apiClient';
-import { transientRetryOptions } from '@shared/query';
+import { transientRetryOptions } from '@testing/transientRetryOptions';
 import {
   useAutocompleteSuggestions,
   useSuggestionVisibility,
 } from '@features/discovery/view/useSuggestions';
 import { TestDiscovery, memorySearchState } from '@features/discovery/__tests__/fakes';
-import { httpDiscoverPort } from '@features/discovery/adapters/http/discoveryHttp';
+import { httpDiscoverPort } from '@testing/testApi';
 import { signInTestUser } from '@testing/signInTestUser';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';

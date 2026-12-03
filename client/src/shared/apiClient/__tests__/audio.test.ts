@@ -1,18 +1,10 @@
 import { Platform } from 'react-native';
 
-import {
-  audioStreamUrl,
-  audioRequestHeaders,
-  recoverAudio,
-  fetchAudioUrls,
-  CORRELATION_HEADER,
-  ApiError,
-  NetworkError,
-} from '@shared/apiClient';
+import { CORRELATION_HEADER, ApiError, NetworkError } from '@shared/apiClient';
+import { TEST_API_BASE, testApis } from '@testing/testApi';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { asTrackId } from '@shared/catalog';
 import { instanceOrFail, unvalidatedTrackId } from '@testing/typedDoubles';
-import { apiBase } from '@shared/apiConfig';
 import { ContractError } from '@shared/failure';
 import { clearSessionExpired, getSessionExpired } from '@shared/auth';
 import {
@@ -22,6 +14,7 @@ import {
 import { runSignOutCleanups } from '@shared/session';
 
 const { __http } = require('@testing/doubles/fetch.js');
+const { audioStreamUrl, audioRequestHeaders, recoverAudio, fetchAudioUrls } = testApis.audio;
 
 let getSession: SessionLookup;
 const SERVER_ACCEPTED_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -42,7 +35,7 @@ beforeEach(() => {
 
 describe('audioStreamUrl', () => {
   it('builds the fallback stream URL from apiBase and the trackId', () => {
-    expect(audioStreamUrl(asTrackId('t1'))).toBe(`${apiBase()}/v1/tracks/t1/audio`);
+    expect(audioStreamUrl(asTrackId('t1'))).toBe(`${TEST_API_BASE}/v1/tracks/t1/audio`);
   });
 
   it.each(['a/b', '.', '..', 'a?b=1', 'a#frag', ''])(

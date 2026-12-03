@@ -24,7 +24,7 @@ import { reconcileAfterQueueTimeouts } from '@features/player/adapters/native/lo
 import { resetPlaybackForSignOut as resetPlaybackForSignOutIn } from '@features/player/adapters/native/playbackService';
 import type { Fence } from '@features/player/adapters/native/nativeQueueLock';
 import type { NativeSession } from '@features/player/adapters/native/nativeSession';
-import { createPlaybackHttp } from '@features/player/adapters/http/playbackHttp';
+import { createTestPlaybackHttp } from '@testing/testApi';
 import {
   libraryTrack,
   previewTrack,
@@ -51,7 +51,7 @@ function startSessionOver(port: PlaybackPort): PlaybackPort {
 
 beforeEach(async () => {
   await signInTestUser();
-  startSessionOver(createPlaybackHttp({ pinnedUri: () => undefined }));
+  startSessionOver(createTestPlaybackHttp({ pinnedUri: () => undefined }));
 });
 
 const { __http } = require('@testing/doubles/fetch.js');
