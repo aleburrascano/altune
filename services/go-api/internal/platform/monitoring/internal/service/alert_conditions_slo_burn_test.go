@@ -85,7 +85,7 @@ func TestFastBurn_FiresAtTheThresholdAndNotBelowIt(t *testing.T) {
 				t.Fatalf("alert = %+v, want fires=%v", alert, tc.wantFires)
 			}
 			if alert != nil && alert.Severity != domain.SeverityWatch {
-				t.Errorf("severity = %v, want a paging alert", alert.Severity)
+				t.Errorf("severity = %v, want the signal severity the other paging conditions use", alert.Severity)
 			}
 		})
 	}

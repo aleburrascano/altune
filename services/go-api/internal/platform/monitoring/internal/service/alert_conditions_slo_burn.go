@@ -13,7 +13,7 @@ import (
 
 const (
 	searchSLORoute      = "/v1/discovery/search"
-	maxBurnSampleKept   = 512
+	maxBurnSampleKept   = 1024
 	burnSampleRetention = domain.FastBurnLongWindow + time.Minute
 )
 
