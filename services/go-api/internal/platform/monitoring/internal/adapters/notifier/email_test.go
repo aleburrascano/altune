@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/platform/monitoring/internal/adapters/notifier"
 	"altune/go-api/internal/platform/monitoring/internal/domain"
 	"altune/go-api/internal/platform/monitoring/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"context"
 	"encoding/json"
 	"errors"
@@ -237,14 +238,14 @@ func TestEmailNotifier_GivesUpOnAResendThatNeverAnswersAfterTenSeconds(t *testin
 			<-r.Context().Done()
 			return nil, r.Context().Err()
 		})
-		start := time.Now()
+		start := clock.Now()
 
 		err := notifier.NewEmailNotifier(testResendKey, "ops@example.com", hanging).Notify(context.Background(), domain.Alert{})
 
 		if err == nil {
 			t.Fatal("Notify against a silent Resend = nil, want an error")
 		}
-		if waited := time.Since(start); waited != 10*time.Second {
+		if waited := clock.Now().Sub(start); waited != 10*time.Second {
 			t.Errorf("gave up after %s, want 10s", waited)
 		}
 	})

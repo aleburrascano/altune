@@ -3,6 +3,7 @@ package persistence_test
 import (
 	"altune/go-api/internal/playback/internal/adapters/persistence"
 	"altune/go-api/internal/playback/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
 	"context"
@@ -45,11 +46,11 @@ func readStoredRow(t *testing.T, row storedQueueRow) (*domain.QueueState, error)
 		user.UUID(), row.trackIds, row.currentIdx, row.shuffled, row.naturalOrder, row.updatedAt); err != nil {
 		t.Fatalf("store row: %v", err)
 	}
-	return persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, time.Now).GetForUser(ctx, user)
+	return persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now).GetForUser(ctx, user)
 }
 
 func TestGetForUser_StoredRowWithCurrentIdxPastEndIsCorrupt(t *testing.T) {
-	_, err := readStoredRow(t, storedQueueRow{trackIds: []string{"a", "b"}, currentIdx: 9, updatedAt: time.Now()})
+	_, err := readStoredRow(t, storedQueueRow{trackIds: []string{"a", "b"}, currentIdx: 9, updatedAt: clock.Now()})
 
 	if !errors.Is(err, domain.ErrCorruptStoredState) {
 		t.Fatalf("GetForUser = %v, want an out-of-range current_idx read as corrupt stored state", err)
@@ -69,7 +70,7 @@ func TestGetForUser_KeepsTheStoredUpdatedAt(t *testing.T) {
 }
 
 func TestGetForUser_KeepsAStoredRowWithEmptyCurrentTrackId(t *testing.T) {
-	state, err := readStoredRow(t, storedQueueRow{trackIds: []string{"a", ""}, currentIdx: 1, updatedAt: time.Now()})
+	state, err := readStoredRow(t, storedQueueRow{trackIds: []string{"a", ""}, currentIdx: 1, updatedAt: clock.Now()})
 	if err != nil {
 		t.Fatalf("stored row must still load: %v", err)
 	}
@@ -81,7 +82,7 @@ func TestGetForUser_KeepsAStoredRowWithEmptyCurrentTrackId(t *testing.T) {
 func TestGetForUser_LoadsALegacyNonCanonicalRowUnchanged(t *testing.T) {
 	legacy := []string{"3F2504E0-4F89-11D3-9A0C-0305E82C3301", "not-a-uuid", ""}
 
-	state, err := readStoredRow(t, storedQueueRow{trackIds: legacy, naturalOrder: []string{"x"}, shuffled: true, updatedAt: time.Now()})
+	state, err := readStoredRow(t, storedQueueRow{trackIds: legacy, naturalOrder: []string{"x"}, shuffled: true, updatedAt: clock.Now()})
 	if err != nil {
 		t.Fatalf("a legacy stored row must still load: %v", err)
 	}

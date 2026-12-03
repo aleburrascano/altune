@@ -7,10 +7,10 @@ import (
 	"altune/go-api/internal/download/internal/service"
 	"altune/go-api/internal/shared/apierror"
 	"altune/go-api/internal/shared/apispec"
+	"altune/go-api/internal/shared/clock"
 	"encoding/json"
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -28,7 +28,7 @@ func mountedRoutes(rt handler.Routes) []string {
 
 func TestRoutes_BoundedMountsReacquireAndRetryAndLongLivedMountsNothing(t *testing.T) {
 	repo := memory.NewLedger()
-	store := memory.MustNewCooldownStore(time.Now)
+	store := memory.MustNewCooldownStore(clock.Now)
 	rt := handler.NewRoutes(
 		handler.NewRetryHandler(repo, &retryFakeScheduler{}, service.NewRetryAdmission(store)),
 		handler.NewReacquireHandler(repo, &reacquireFakeScheduler{}, service.NewReacquireAdmission(store)),
@@ -89,7 +89,7 @@ func mappedCode(t *testing.T, err error) string {
 
 func TestRoutes_TheSpecListsEveryCodeTheHandlersAnswer(t *testing.T) {
 	repo := memory.NewLedger()
-	store := memory.MustNewCooldownStore(time.Now)
+	store := memory.MustNewCooldownStore(clock.Now)
 	rt := handler.NewRoutes(
 		handler.NewRetryHandler(repo, &retryFakeScheduler{}, service.NewRetryAdmission(store)),
 		handler.NewReacquireHandler(repo, &reacquireFakeScheduler{}, service.NewReacquireAdmission(store)),

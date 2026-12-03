@@ -3,6 +3,7 @@ package supabase_test
 import (
 	"altune/go-api/internal/platform/auth/internal/adapters/supabase"
 	"altune/go-api/internal/platform/auth/internal/ports"
+	wallclock "altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/random"
 	"context"
 	"strings"
@@ -22,9 +23,9 @@ func TestJWKSRefresher_ForcedFetchStaysBoundedOnceTheVerifierContextEnds(t *test
 
 	for attempt := range 5 {
 		caller, done := context.WithTimeout(context.Background(), 3*time.Second)
-		start := time.Now()
+		start := wallclock.Now()
 		_, err := verifier.Verify(caller, "any-token")
-		elapsed := time.Since(start)
+		elapsed := wallclock.Now().Sub(start)
 		done()
 		if err == nil || elapsed > time.Second {
 			t.Fatalf("attempt %d after the verifier context ended: err %v after %s, want a fetch failure within the 200ms fetch timeout", attempt+1, err, elapsed)

@@ -3,6 +3,7 @@ package contracttest
 import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"slices"
 	"testing"
@@ -41,7 +42,7 @@ const (
 	historyWithinSend = 20 * time.Second
 )
 
-func historyBase() time.Time { return time.Now().Truncate(time.Second).Add(-time.Hour) }
+func historyBase() time.Time { return clock.Now().Truncate(time.Second).Add(-time.Hour) }
 
 func insertHistoryOrFail(t *testing.T, r HistoryRepoUnderTest, user ids.UserId, query string, at time.Time) {
 	t.Helper()
@@ -157,7 +158,7 @@ func contractHistoryRefusesAStaleInsert(t *testing.T, r HistoryRepoUnderTest) {
 		t.Fatalf("EraseSearchTextForUser: %v", err)
 	}
 
-	insertHistoryOrFail(t, r, user, "started-before", time.Now().Add(-time.Hour))
+	insertHistoryOrFail(t, r, user, "started-before", clock.Now().Add(-time.Hour))
 
 	if got := recentQueries(t, r, user, 10); len(got) != 0 {
 		t.Errorf("recent = %v, want the pre-erase search dropped", got)
@@ -170,7 +171,7 @@ func contractHistoryRecordsAfterErase(t *testing.T, r HistoryRepoUnderTest) {
 		t.Fatalf("EraseSearchTextForUser: %v", err)
 	}
 
-	insertHistoryOrFail(t, r, user, "started-after", time.Now().Add(time.Hour))
+	insertHistoryOrFail(t, r, user, "started-after", clock.Now().Add(time.Hour))
 
 	if got, want := recentQueries(t, r, user, 10), []string{"started-after"}; !slices.Equal(got, want) {
 		t.Errorf("recent = %v, want %v", got, want)

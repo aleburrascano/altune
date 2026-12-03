@@ -60,7 +60,7 @@ func deezerServing(t *testing.T, trackBody func(server string) string) *httptest
 }
 
 func matcherFor(server *httptest.Server, prints previewcheck.RawFingerprint) ports.PreviewMatcher {
-	return previewcheck.NewMatcher(previewcheck.MustNew(server.Client(), server.URL, prints, clock.Sleep, time.Now), prints, previewcheck.DefaultMatchMaxBitErrorRate)
+	return previewcheck.NewMatcher(previewcheck.MustNew(server.Client(), server.URL, prints, clock.Sleep, clock.Now), prints, previewcheck.DefaultMatchMaxBitErrorRate)
 }
 
 func previewTrackBody(server string) string {

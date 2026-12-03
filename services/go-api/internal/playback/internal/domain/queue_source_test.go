@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/playback/internal/adapters/handler"
 	"altune/go-api/internal/playback/internal/domain"
 	"altune/go-api/internal/playback/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/requestuser"
 	"encoding/json"
 	"net/http"
@@ -11,7 +12,6 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-	"time"
 )
 
 type sourceDTO struct {
@@ -33,7 +33,7 @@ func sourceRead(t *testing.T, storedSourceId string) *sourceDTO {
 	t.Helper()
 	user := testUser()
 	store := &storeSpy{stored: &domain.QueueState{UserId: user, TrackIds: []domain.TrackID{}, NaturalOrder: []domain.TrackID{}, SourceId: domain.SourceID(storedSourceId)}}
-	routes := handler.MustNewQueueHandler(service.MustNewQueueService(store, nil, time.Now), handler.DefaultQueueSaveLimit(), time.Now, noopRateLimitMetrics{}).Routes()
+	routes := handler.MustNewQueueHandler(service.MustNewQueueService(store, nil, clock.Now), handler.DefaultQueueSaveLimit(), clock.Now, noopRateLimitMetrics{}).Routes()
 	req := httptest.NewRequest(http.MethodGet, "/queue-state", nil)
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), user))
 	rec := httptest.NewRecorder()

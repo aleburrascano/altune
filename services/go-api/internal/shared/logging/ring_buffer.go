@@ -1,6 +1,7 @@
 package logging
 
 import (
+	"altune/go-api/internal/shared/clock"
 	"errors"
 	"fmt"
 	"sync"
@@ -32,7 +33,7 @@ type RingBuffer struct {
 	head       int
 	count      int
 	retention  time.Duration
-	now        func() time.Time
+	now        clock.Func
 	subs       map[int]chan CapturedRecord
 	nextSub    int
 	maxSubs    int
@@ -43,7 +44,7 @@ func (rb *RingBuffer) Dropped() uint64 { return rb.dropped.Load() }
 
 var errClockRequired = errors.New("logging: the ring buffer requires a clock")
 
-func mustNewRingBuffer(capacity int, now func() time.Time) *RingBuffer {
+func mustNewRingBuffer(capacity int, now clock.Func) *RingBuffer {
 	rb, err := newRingBuffer(capacity, now)
 	if err != nil {
 		panic(err)
@@ -51,7 +52,7 @@ func mustNewRingBuffer(capacity int, now func() time.Time) *RingBuffer {
 	return rb
 }
 
-func newRingBuffer(capacity int, now func() time.Time) (*RingBuffer, error) {
+func newRingBuffer(capacity int, now clock.Func) (*RingBuffer, error) {
 	if now == nil {
 		return nil, fmt.Errorf("NewRingBuffer: %w", errClockRequired)
 	}

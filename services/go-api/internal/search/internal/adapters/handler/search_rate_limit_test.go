@@ -29,7 +29,7 @@ func TestNewDiscoveryHandler_RefusesANilClock(t *testing.T) {
 }
 
 func TestNewDiscoveryHandler_NamesEveryMissingService(t *testing.T) {
-	h, err := handler.NewDiscoveryHandler(handler.DiscoveryServices{}, time.Now)
+	h, err := handler.NewDiscoveryHandler(handler.DiscoveryServices{}, clock.Now)
 
 	if !errors.Is(err, domain.ErrHandlerServiceRequired) || h != nil {
 		t.Fatalf("NewDiscoveryHandler(no services) = (%v, %v), want handler.ErrServiceRequired and no handler", h, err)
@@ -45,7 +45,7 @@ func TestNewDiscoveryHandler_RefusesOneMissingService(t *testing.T) {
 	services := memory.CompleteServices(t, handler.DiscoveryServices{})
 	services.ClientEvents = nil
 
-	_, err := handler.NewDiscoveryHandler(services, time.Now)
+	_, err := handler.NewDiscoveryHandler(services, clock.Now)
 
 	if !errors.Is(err, domain.ErrHandlerServiceRequired) || !strings.Contains(err.Error(), "missing client events") {
 		t.Fatalf("err = %v, want only client events named", err)
@@ -53,7 +53,7 @@ func TestNewDiscoveryHandler_RefusesOneMissingService(t *testing.T) {
 }
 
 func TestDiscoveryHandler_AttachOwnershipRefusesNil(t *testing.T) {
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{}), time.Now)
+	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{}), clock.Now)
 
 	if err := h.AttachOwnership(nil); !errors.Is(err, domain.ErrOwnershipRequired) {
 		t.Fatalf("AttachOwnership(nil) = %v, want handler.ErrOwnershipRequired", err)
@@ -185,7 +185,7 @@ func TestSearchRateLimit_BudgetsArePerUserAndPerRoute(t *testing.T) {
 			Search:  handler.RequestLimit{Max: 2, Window: time.Hour},
 			Suggest: handler.RequestLimit{Max: 2, Window: time.Hour},
 		},
-	}), time.Now)
+	}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTokenUser)
 	r.Mount("/discovery", h.Routes())
@@ -259,7 +259,7 @@ func buildRateLimitedRouter(t *testing.T, limits handler.DiscoveryRateLimits) ch
 	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{
 		Search:     memory.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
 		RateLimits: limits,
-	}), time.Now)
+	}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
 	r.Mount("/discovery", h.Routes())
@@ -309,7 +309,7 @@ func TestUnmeteredUserRoutes_AreThrottledPerUser(t *testing.T) {
 					History:   handler.RequestLimit{Max: 1, Window: time.Hour},
 					Favorites: handler.RequestLimit{Max: 1, Window: time.Hour},
 				},
-			}), time.Now)
+			}), clock.Now)
 			r := chi.NewRouter()
 			r.Use(discAsTokenUser)
 			r.Mount("/discovery", h.Routes())

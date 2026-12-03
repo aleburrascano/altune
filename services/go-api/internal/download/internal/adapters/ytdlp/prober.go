@@ -32,17 +32,13 @@ type FfprobeProber struct {
 	skips         ports.VerifySkipRecorder
 }
 
-func WithDecodeTimeout(timeout time.Duration) func(*FfprobeProber) {
-	return func(p *FfprobeProber) {
-		if timeout > 0 {
-			p.decodeTimeout = timeout
-		}
-	}
+type ProberSettings struct {
+	DecodeTimeout time.Duration
 }
 
 var ErrSkipRecorderRequired = errors.New("ytdlp: a verify-skip recorder is required")
 
-func NewFfprobeProber(ffmpegLocation string, skips ports.VerifySkipRecorder, opts ...func(*FfprobeProber)) (*FfprobeProber, error) {
+func NewFfprobeProber(ffmpegLocation string, skips ports.VerifySkipRecorder, settings ProberSettings) (*FfprobeProber, error) {
 	if skips == nil {
 		return nil, ErrSkipRecorderRequired
 	}
@@ -52,14 +48,14 @@ func NewFfprobeProber(ffmpegLocation string, skips ports.VerifySkipRecorder, opt
 		decodeTimeout: defaultDecodeTimeout,
 		skips:         skips,
 	}
-	for _, opt := range opts {
-		opt(p)
+	if settings.DecodeTimeout > 0 {
+		p.decodeTimeout = settings.DecodeTimeout
 	}
 	return p, nil
 }
 
-func MustNewFfprobeProber(ffmpegLocation string, skips ports.VerifySkipRecorder, opts ...func(*FfprobeProber)) *FfprobeProber {
-	p, err := NewFfprobeProber(ffmpegLocation, skips, opts...)
+func MustNewFfprobeProber(ffmpegLocation string, skips ports.VerifySkipRecorder, settings ProberSettings) *FfprobeProber {
+	p, err := NewFfprobeProber(ffmpegLocation, skips, settings)
 	if err != nil {
 		panic(err)
 	}

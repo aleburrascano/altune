@@ -164,7 +164,7 @@ func TestNewTrack(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: tt.title, Artist: tt.artist, Album: tt.album}, time.Now, ids.Real)
+			track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: tt.title, Artist: tt.artist, Album: tt.album}, clock.Now, ids.Real)
 			if tt.wantErr != "" {
 				if err == nil {
 					t.Fatalf("expected error %q, got nil", tt.wantErr)
@@ -215,7 +215,7 @@ func TestNewTrack_AcceptsAlbumAtCap(t *testing.T) {
 	t.Parallel()
 	album := strings.Repeat("c", 300)
 
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Track Title", Artist: "Artist Name", Album: album}, time.Now, ids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Track Title", Artist: "Artist Name", Album: album}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -228,7 +228,7 @@ func TestNewTrack_StoresTrimmedTitleAndArtist(t *testing.T) {
 	t.Parallel()
 	userId := ids.NewUserId(uuid.New())
 
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "  Track Title  ", Artist: "\tArtist Name\n", Album: "Album Name"}, time.Now, ids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "  Track Title  ", Artist: "\tArtist Name\n", Album: "Album Name"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -247,11 +247,11 @@ func TestNewTrack_CanonicalizesAlbumAndArtistForGrouping(t *testing.T) {
 	t.Parallel()
 	userId := ids.NewUserId(uuid.New())
 
-	clean, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Halo", Artist: "Beyoncé", Album: "I Am... Sasha Fierce"}, time.Now, ids.Real)
+	clean, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Halo", Artist: "Beyoncé", Album: "I Am... Sasha Fierce"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("NewTrack(clean): %v", err)
 	}
-	variant, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Other Song", Artist: "  Beyoncé  ", Album: "  I Am...   Sasha Fierce  "}, time.Now, ids.Real)
+	variant, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Other Song", Artist: "  Beyoncé  ", Album: "  I Am...   Sasha Fierce  "}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("NewTrack(variant): %v", err)
 	}
@@ -270,7 +270,7 @@ func TestNewTrack_CanonicalizesAlbumAndArtistForGrouping(t *testing.T) {
 func TestSetAlbumArtist_Canonicalizes(t *testing.T) {
 	t.Parallel()
 	userId := ids.NewUserId(uuid.New())
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"}, time.Now, ids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}
@@ -450,7 +450,7 @@ func TestTrack_RevertToPending(t *testing.T) {
 		t.Fatalf("setup: MarkReady failed: %v", err)
 	}
 
-	if err := track.RevertToPending(time.Now); err != nil {
+	if err := track.RevertToPending(clock.Now); err != nil {
 		t.Fatalf("RevertToPending: %v", err)
 	}
 
@@ -482,7 +482,7 @@ func TestTrack_SetAcquisitionConfidence(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Song", Artist: "Artist", Album: "Album"}, time.Now, ids.Real)
+			track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Song", Artist: "Artist", Album: "Album"}, clock.Now, ids.Real)
 			if err != nil {
 				t.Fatalf("NewTrack: %v", err)
 			}
@@ -566,7 +566,7 @@ func TestTrack_IsStreamable(t *testing.T) {
 func newTestTrack(t *testing.T) *domain.Track {
 	t.Helper()
 	userId := ids.NewUserId(uuid.New())
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Test Title", Artist: "Test Artist", Album: "Test Album"}, time.Now, ids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Test Title", Artist: "Test Artist", Album: "Test Album"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("newTestTrack: unexpected error: %v", err)
 	}
@@ -576,7 +576,7 @@ func newTestTrack(t *testing.T) *domain.Track {
 func TestSetAlbum_KeepsTheDedupKeyInStep(t *testing.T) {
 	t.Parallel()
 	userId := ids.NewUserId(uuid.New())
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Crook", Artist: "Raf Saperra", Album: "Some Album"}, time.Now, ids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Crook", Artist: "Raf Saperra", Album: "Some Album"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("new track: %v", err)
 	}
@@ -608,7 +608,7 @@ func TestSetAlbum_BlankFallsBackToTheTitle(t *testing.T) {
 func newTrackWith(mutate func(*domain.NewTrackInput)) (*domain.Track, error) {
 	in := domain.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Title", Artist: "Artist", Album: "Album"}
 	mutate(&in)
-	return domain.NewTrack(in, time.Now, ids.Real)
+	return domain.NewTrack(in, clock.Now, ids.Real)
 }
 
 func TestNewTrack_RefusesWhatTheAddPathUsedToCheckInTheService(t *testing.T) {
@@ -668,7 +668,7 @@ func TestTrackTextLengthMessages(t *testing.T) {
 	overlong := strings.Repeat("x", 301)
 	newTrackErr := func(in domain.NewTrackInput) error {
 		in.UserId, in.Title, in.Artist, in.Album = ids.NewUserId(uuid.New()), "Title", "Artist", "Album"
-		_, err := domain.NewTrack(in, time.Now, ids.Real)
+		_, err := domain.NewTrack(in, clock.Now, ids.Real)
 		return err
 	}
 	tests := []struct {
@@ -694,7 +694,7 @@ func TestNulByteRefusedByEveryTextEntryPoint(t *testing.T) {
 	t.Parallel()
 	userId := ids.NewUserId(uuid.New())
 	newTrackErr := func(title, artist, album string) error {
-		_, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: title, Artist: artist, Album: album}, time.Now, ids.Real)
+		_, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: title, Artist: artist, Album: album}, clock.Now, ids.Real)
 		return err
 	}
 	tests := []struct {
@@ -720,7 +720,7 @@ func TestNulByteRefusedByEveryTextEntryPoint(t *testing.T) {
 		{
 			"optional track text",
 			func(s string) error {
-				_, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title", Artist: "Artist", Album: "Album", Genre: &s}, time.Now, ids.Real)
+				_, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title", Artist: "Artist", Album: "Album", Genre: &s}, clock.Now, ids.Real)
 				return err
 			},
 			"validate optional track text: track genre must not contain a NUL byte",
@@ -773,7 +773,7 @@ func markerUserId(t *testing.T) ids.UserId {
 
 func TestNewTrack_SetsInFlightMarker(t *testing.T) {
 	t.Parallel()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: markerUserId(t), Title: "Title", Artist: "Artist", Album: "Album"}, time.Now, ids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: markerUserId(t), Title: "Title", Artist: "Artist", Album: "Album"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}
@@ -790,7 +790,7 @@ func TestNewTrack_SetsInFlightMarker(t *testing.T) {
 
 func TestTrack_MarkReady_ClearsInFlightMarker(t *testing.T) {
 	t.Parallel()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: markerUserId(t), Title: "Title", Artist: "Artist", Album: "Album"}, time.Now, ids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: markerUserId(t), Title: "Title", Artist: "Artist", Album: "Album"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}
@@ -804,7 +804,7 @@ func TestTrack_MarkReady_ClearsInFlightMarker(t *testing.T) {
 
 func TestTrack_MarkFailed_ClearsInFlightMarker(t *testing.T) {
 	t.Parallel()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: markerUserId(t), Title: "Title", Artist: "Artist", Album: "Album"}, time.Now, ids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: markerUserId(t), Title: "Title", Artist: "Artist", Album: "Album"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}
@@ -818,7 +818,7 @@ func TestTrack_MarkFailed_ClearsInFlightMarker(t *testing.T) {
 
 func TestTrack_RevertToPending_RefreshesInFlightMarker(t *testing.T) {
 	t.Parallel()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: markerUserId(t), Title: "Title", Artist: "Artist", Album: "Album"}, time.Now, ids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: markerUserId(t), Title: "Title", Artist: "Artist", Album: "Album"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}
@@ -826,7 +826,7 @@ func TestTrack_RevertToPending_RefreshesInFlightMarker(t *testing.T) {
 		t.Fatalf("MarkFailed: %v", err)
 	}
 
-	if err := track.RevertToPending(time.Now); err != nil {
+	if err := track.RevertToPending(clock.Now); err != nil {
 		t.Fatalf("RevertToPending: %v", err)
 	}
 
@@ -969,7 +969,7 @@ var transitions = map[string]func(*domain.Track) error{
 	"ReplaceAudio":     func(tr *domain.Track) error { return tr.ReplaceAudio("s3://bucket/other.opus", ids.Real) },
 	"MarkFailed":       func(tr *domain.Track) error { return tr.MarkFailed("audio file missing from storage") },
 	"FailAcquisition":  func(tr *domain.Track) error { return tr.FailAcquisition("no_match_found") },
-	"RevertToPending":  func(tr *domain.Track) error { return tr.RevertToPending(time.Now) },
+	"RevertToPending":  func(tr *domain.Track) error { return tr.RevertToPending(clock.Now) },
 }
 
 func TestTrack_IllegalAcquisitionTransitionsAreRefusedAndLeaveTheTrackUnchanged(t *testing.T) {
@@ -1057,7 +1057,7 @@ const reRecordingMBID = "25d68187-ee71-4f06-9e58-0b49d66bf8a8"
 
 func studioLabelledTrack(t *testing.T) *domain.Track {
 	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "It's Only Love", Artist: "Bryan Adams", Album: "Reckless"}, time.Now, ids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "It's Only Love", Artist: "Bryan Adams", Album: "Reckless"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1163,7 +1163,7 @@ func TestTrack_ARelabelledTrackKeepsItsArtistAndDedupsLikeOneAddedUnderTheNewLab
 	if track.DedupKey() == studioKey {
 		t.Error("DedupKey still names the studio recording after a relabel")
 	}
-	addedFresh, err := domain.NewTrack(domain.NewTrackInput{UserId: track.UserId(), Title: "It’s Only Love (classic version)", Artist: "Bryan Adams", Album: "It’s Only Love"}, time.Now, ids.Real)
+	addedFresh, err := domain.NewTrack(domain.NewTrackInput{UserId: track.UserId(), Title: "It’s Only Love (classic version)", Artist: "Bryan Adams", Album: "It’s Only Love"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1284,7 +1284,7 @@ func TestNewTrack_RefusesANilClock(t *testing.T) {
 }
 
 func TestNewTrack_RefusesANilIDSource(t *testing.T) {
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Title", Artist: "Artist", Album: "Album"}, time.Now, nil)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Title", Artist: "Artist", Album: "Album"}, clock.Now, nil)
 
 	if !errors.Is(err, domain.ErrIDSourceRequired) || track != nil {
 		t.Fatalf("NewTrack(nil id source) = (%v, %v), want ErrIDSourceRequired and no track", track, err)
@@ -1292,7 +1292,7 @@ func TestNewTrack_RefusesANilIDSource(t *testing.T) {
 }
 
 func TestMarkReadyAndReplaceAudio_RefuseANilIDSource(t *testing.T) {
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Title", Artist: "Artist", Album: "Album"}, time.Now, ids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Title", Artist: "Artist", Album: "Album"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}
@@ -1309,7 +1309,7 @@ func TestMarkReadyAndReplaceAudio_RefuseANilIDSource(t *testing.T) {
 }
 
 func TestMarkReady_MintsTheAudioVersionFromTheInjectedSource(t *testing.T) {
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Title", Artist: "Artist", Album: "Album"}, time.Now, idstest.Sequence())
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Title", Artist: "Artist", Album: "Album"}, clock.Now, idstest.Sequence())
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}
@@ -1326,7 +1326,7 @@ func TestMarkReady_MintsTheAudioVersionFromTheInjectedSource(t *testing.T) {
 }
 
 func TestRevertToPending_RefusesANilClock(t *testing.T) {
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Title", Artist: "Artist", Album: "Album"}, time.Now, ids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Title", Artist: "Artist", Album: "Album"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}
@@ -1353,7 +1353,7 @@ func TestNewTrack_StampsAddedAtFromTheInjectedClock(t *testing.T) {
 
 func TestRevertToPending_StampsTheStartFromTheInjectedClock(t *testing.T) {
 	pinned := time.Date(2026, 11, 26, 11, 0, 0, 0, time.UTC)
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Title", Artist: "Artist", Album: "Album"}, time.Now, ids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Title", Artist: "Artist", Album: "Album"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}

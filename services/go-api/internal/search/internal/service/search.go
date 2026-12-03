@@ -123,52 +123,32 @@ type serviceConfig struct {
 	timeouts      map[domain.ProviderName]time.Duration
 }
 
-type Option func(*serviceConfig) error
-
-func WithTailDemotion() Option {
-	return func(c *serviceConfig) error {
-		c.ranking.TailDemotion = true
-		return nil
-	}
+type SearchSettings struct {
+	TailDemotion        bool
+	CrossKindProminence bool
+	ExplorationRate     float64
+	Deadline            time.Duration
+	ProviderTimeouts    map[domain.ProviderName]time.Duration
 }
 
-func WithCrossKindProminence() Option {
-	return func(c *serviceConfig) error {
-		c.ranking.CrossKindProminence = true
-		return nil
+func (s SearchSettings) apply(cfg *serviceConfig) error {
+	if s.ExplorationRate < 0 {
+		return fmt.Errorf("%w: exploration rate must not be negative, got %v", domain.ErrInvalidSearchOption, s.ExplorationRate)
 	}
-}
-
-func WithExploration(rate float64) Option {
-	return func(c *serviceConfig) error {
-		if rate <= 0 {
-			return fmt.Errorf("%w: exploration rate must be positive, got %v", domain.ErrInvalidSearchOption, rate)
-		}
-		c.ranking.ExplorationRate = rate
-		return nil
+	if s.Deadline < 0 {
+		return fmt.Errorf("%w: search deadline must not be negative, got %s", domain.ErrInvalidSearchOption, s.Deadline)
 	}
-}
-
-func WithSearchDeadline(d time.Duration) Option {
-	return func(c *serviceConfig) error {
+	for name, d := range s.ProviderTimeouts {
 		if d <= 0 {
-			return fmt.Errorf("%w: search deadline must be positive, got %s", domain.ErrInvalidSearchOption, d)
+			return fmt.Errorf("%w: provider %s timeout must be positive, got %s", domain.ErrInvalidSearchOption, name, d)
 		}
-		c.deadline = d
-		return nil
 	}
-}
-
-func WithProviderTimeouts(timeouts map[domain.ProviderName]time.Duration) Option {
-	return func(c *serviceConfig) error {
-		for name, d := range timeouts {
-			if d <= 0 {
-				return fmt.Errorf("%w: provider %s timeout must be positive, got %s", domain.ErrInvalidSearchOption, name, d)
-			}
-		}
-		c.timeouts = timeouts
-		return nil
-	}
+	cfg.ranking.TailDemotion = s.TailDemotion
+	cfg.ranking.CrossKindProminence = s.CrossKindProminence
+	cfg.ranking.ExplorationRate = s.ExplorationRate
+	cfg.deadline = s.Deadline
+	cfg.timeouts = s.ProviderTimeouts
+	return nil
 }
 
 func (s *SearchService) MaybeExplore(ranked []domain.SearchResult) ([]domain.SearchResult, bool) {
@@ -179,15 +159,13 @@ func (s *SearchService) CircuitBreaker() *CircuitBreaker {
 	return s.circuitBreaker
 }
 
-func NewSearchService(bg *background.Tracker, providers []ports.SearchProvider, circuitBreaker *CircuitBreaker, c Collaborators, opts ...Option) (*SearchService, error) {
+func NewSearchService(bg *background.Tracker, providers []ports.SearchProvider, circuitBreaker *CircuitBreaker, c Collaborators, settings SearchSettings) (*SearchService, error) {
 	if missing := c.missing(bg, circuitBreaker); len(missing) > 0 {
 		return nil, fmt.Errorf("%w: %s", domain.ErrSearchCollaboratorRequired, strings.Join(missing, ", "))
 	}
 	cfg := serviceConfig{awaitDeadline: noDeadline, ranking: RankingConfig{Behavior: c.Behavior, ExplorationDraw: c.ExplorationDraw}}
-	for _, opt := range opts {
-		if err := opt(&cfg); err != nil {
-			return nil, err
-		}
+	if err := settings.apply(&cfg); err != nil {
+		return nil, err
 	}
 	if cfg.deadline > 0 {
 		cfg.awaitDeadline = deadlineAfter(cfg.deadline, c.DeadlineTimer)

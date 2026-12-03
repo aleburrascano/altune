@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/background"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/requestuser"
@@ -851,7 +852,7 @@ func (rt *recordingTransport) RoundTrip(req *http.Request) (*http.Response, erro
 func (rt *recordingTransport) record(req *http.Request) {
 	var timeout time.Duration
 	if deadline, ok := req.Context().Deadline(); ok {
-		timeout = time.Duration(math.Round(time.Until(deadline).Seconds())) * time.Second
+		timeout = time.Duration(math.Round(deadline.Sub(clock.Now()).Seconds())) * time.Second
 	}
 	rt.mu.Lock()
 	defer rt.mu.Unlock()

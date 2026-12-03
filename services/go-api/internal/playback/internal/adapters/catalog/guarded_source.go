@@ -3,6 +3,7 @@ package catalog
 import (
 	"altune/go-api/internal/playback/internal/domain"
 	"altune/go-api/internal/playback/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/resilience"
 	"context"
@@ -20,7 +21,7 @@ type GuardedSource struct {
 	timeout time.Duration
 }
 
-func NewGuardedSource(next ports.TrackSource, metrics ports.EnrichmentMetrics, now func() time.Time, lookupTimeout time.Duration) (*GuardedSource, error) {
+func NewGuardedSource(next ports.TrackSource, metrics ports.EnrichmentMetrics, now clock.Func, lookupTimeout time.Duration) (*GuardedSource, error) {
 	switch {
 	case next == nil:
 		return nil, fmt.Errorf("NewGuardedSource: the track source: %w", domain.ErrCollaboratorRequired)
@@ -34,7 +35,7 @@ func NewGuardedSource(next ports.TrackSource, metrics ports.EnrichmentMetrics, n
 	return &GuardedSource{next: next, breaker: newEnrichmentBreaker(metrics, now), metrics: metrics, timeout: lookupTimeout}, nil
 }
 
-func MustNewGuardedSource(next ports.TrackSource, metrics ports.EnrichmentMetrics, now func() time.Time, lookupTimeout time.Duration) *GuardedSource {
+func MustNewGuardedSource(next ports.TrackSource, metrics ports.EnrichmentMetrics, now clock.Func, lookupTimeout time.Duration) *GuardedSource {
 	g, err := NewGuardedSource(next, metrics, now, lookupTimeout)
 	if err != nil {
 		panic(err)

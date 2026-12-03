@@ -37,7 +37,7 @@ func TestEvery_PanickingRunIsOneFailureAndLoopKeepsTicking(t *testing.T) {
 		var jobs background.JobRegistry
 		jc := jobs.Control("explode")
 		var calls atomic.Int32
-		clk := clocktest.NewManual(time.Now())
+		clk := clocktest.NewManual(clock.Now())
 
 		err := background.Every(ctx, &bg, time.Millisecond, clk.Ticker(), func() {
 			background.RunJob(ctx, jc, clk.Func(), "explode", time.Second, func(context.Context) error {
@@ -85,7 +85,7 @@ func TestEvery_RunsAtAFixedRateEvenWhenARunIsSlow(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		var bg background.Tracker
-		clk := clocktest.NewManual(time.Now())
+		clk := clocktest.NewManual(clock.Now())
 		var starts []time.Time
 
 		err := background.Every(ctx, &bg, 10*time.Second, clk.Ticker(), func() {
@@ -173,7 +173,7 @@ func TestEvery_JobDisabledBetweenTicksIsSkipped(t *testing.T) {
 		var jobs background.JobRegistry
 		jc := jobs.Control("j")
 		var runs atomic.Int32
-		clk := clocktest.NewManual(time.Now())
+		clk := clocktest.NewManual(clock.Now())
 
 		err := background.Every(ctx, &bg, time.Millisecond, clk.Ticker(), func() {
 			if jc.Admit() {

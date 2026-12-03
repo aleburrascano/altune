@@ -1,6 +1,7 @@
 package timingtest_test
 
 import (
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/timingtest"
 	"fmt"
 	"strings"
@@ -22,11 +23,11 @@ func TestWithinReturnsAsSoonAsTheConditionHolds(t *testing.T) {
 }
 
 func TestWithinChecksOnceBeforeWaiting(t *testing.T) {
-	start := time.Now()
+	start := clock.Now()
 	if !timingtest.Within(time.Hour, func() bool { return true }) {
 		t.Fatal("Within = false for a condition that already holds")
 	}
-	if time.Since(start) > time.Second {
+	if clock.Now().Sub(start) > time.Second {
 		t.Fatal("Within waited although the condition already held")
 	}
 }

@@ -1,6 +1,7 @@
 package logging_test
 
 import (
+	"altune/go-api/internal/shared/clock"
 	"context"
 	"errors"
 	"log/slog"
@@ -112,7 +113,7 @@ func TestPrettyHandler_HandleReportsAWriteFailureAndNothingOnSuccess(t *testing.
 	}
 	setupWritingTo(stdout, "debug", true)
 	handler := slog.Default().Handler()
-	record := slog.NewRecord(time.Now(), slog.LevelInfo, "hello", 0)
+	record := slog.NewRecord(clock.Now(), slog.LevelInfo, "hello", 0)
 
 	if err := handler.Handle(context.Background(), record); err != nil {
 		t.Fatalf("Handle on a writable stdout = %v, want nil", err)

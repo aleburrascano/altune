@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -37,7 +36,7 @@ func paramValidationRouter(t *testing.T) chi.Router {
 		Album:        memory.NewAlbumTracks(t, albumProviders),
 		Artist:       memory.NewArtistContent(t, artistProviders),
 		Enrich:       mustEnrichment(service.NewEnrichmentService(&fakeMetadataEnricher{}, service.NoArtwork{}, service.NoEnrichmentCache{}, service.NoDetailsMBIDIndex{})),
-	}), time.Now)
+	}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
 	r.Mount("/discovery", h.Routes())

@@ -36,9 +36,9 @@ func readAll(t *testing.T, client *http.Client, target string) ([]byte, error) {
 	return io.ReadAll(resp.Body)
 }
 
-func TestNewClient_WithBodyCapFailsAStreamedBodyOverTheCap(t *testing.T) {
+func TestNewCappedClient_FailsAStreamedBodyOverTheCap(t *testing.T) {
 	srv := chunkedServer(t, 100)
-	client := egress.MustNewClient(time.Second, nil, egress.WithBodyCap(64))
+	client := egress.MustNewCappedClient(time.Second, nil, 64)
 
 	got, err := readAll(t, client, srv.URL)
 
@@ -50,9 +50,9 @@ func TestNewClient_WithBodyCapFailsAStreamedBodyOverTheCap(t *testing.T) {
 	}
 }
 
-func TestNewClient_WithBodyCapPassesABodyAtTheCap(t *testing.T) {
+func TestNewCappedClient_PassesABodyAtTheCap(t *testing.T) {
 	srv := chunkedServer(t, 64)
-	client := egress.MustNewClient(time.Second, nil, egress.WithBodyCap(64))
+	client := egress.MustNewCappedClient(time.Second, nil, 64)
 
 	got, err := readAll(t, client, srv.URL)
 
@@ -61,12 +61,12 @@ func TestNewClient_WithBodyCapPassesABodyAtTheCap(t *testing.T) {
 	}
 }
 
-func TestNewClient_WithBodyCapRefusesAnAnnouncedLengthOverTheCap(t *testing.T) {
+func TestNewCappedClient_RefusesAnAnnouncedLengthOverTheCap(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, strings.Repeat("x", 100))
 	}))
 	t.Cleanup(srv.Close)
-	client := egress.MustNewClient(time.Second, nil, egress.WithBodyCap(64))
+	client := egress.MustNewCappedClient(time.Second, nil, 64)
 
 	_, err := readAll(t, client, srv.URL)
 
@@ -86,9 +86,9 @@ func TestNewClient_WithoutABodyCapReadsTheWholeBody(t *testing.T) {
 	}
 }
 
-func TestNewClient_RefusesANonPositiveBodyCap(t *testing.T) {
+func TestNewCappedClient_RefusesANonPositiveBodyCap(t *testing.T) {
 	for _, limit := range []int64{0, -1} {
-		if _, err := egress.NewClient(time.Second, nil, egress.WithBodyCap(limit)); err == nil {
+		if _, err := egress.NewCappedClient(time.Second, nil, limit); err == nil {
 			t.Fatalf("body cap %d was accepted", limit)
 		}
 	}

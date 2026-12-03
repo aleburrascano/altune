@@ -10,7 +10,7 @@ func TestOverCapTrimByMoreThanOneBatchStillTrimsToTheCap(t *testing.T) {
 	const rowCap = 50
 	const excess = history.PruneBatch + 200
 	const total = rowCap + excess
-	d, _ := openTempAt(t, fixedClock(rollupNow), history.WithCap(rowCap))
+	d, _ := openTempAtWith(t, fixedClock(rollupNow), history.Settings{Cap: rowCap})
 	seedRollups(t, d, "up", rollupNow.Add(-time.Duration(total)*time.Minute), total)
 
 	mustPrune(t, d)

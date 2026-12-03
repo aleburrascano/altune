@@ -66,9 +66,9 @@ func runOneJobAs(t *testing.T, acquirer jobRunner, track memory.LedgerTrack, run
 
 func scheduleOnce(t *testing.T, acquirer jobRunner, track memory.LedgerTrack, run *int, opts ...any) jobOutcome {
 	t.Helper()
-	queue := &firstOutcomeQueue{Queue: memory.New(make(chan struct{}, 1), time.Now), run: run, outcome: make(chan jobOutcome, 1)}
+	queue := &firstOutcomeQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), run: run, outcome: make(chan jobOutcome, 1)}
 	opts = append([]any{withTestQueue(queue)}, opts...)
-	scheduler := newTestScheduler(acquirer, 1, time.Now, opts...)
+	scheduler := newTestScheduler(acquirer, 1, clock.Now, opts...)
 	defer scheduler.Shutdown(context.Background())
 	if err := scheduler.Schedule(context.Background(), track.UserId, track.ID, ""); err != nil {
 		t.Fatalf("Schedule = %v, want nil", err)
@@ -96,18 +96,40 @@ func testSchedulerPorts() service.SchedulerPorts {
 
 func newTestScheduler(acquirer jobRunner, workers int, now func() time.Time, opts ...any) *service.BackgroundAcquisitionScheduler {
 	wiring := testSchedulerPorts()
-	var public []func(*service.BackgroundAcquisitionScheduler)
+	var settings service.SchedulerSettings
 	for _, opt := range opts {
 		switch opt := opt.(type) {
 		case schedulerPortsOption:
 			opt(&wiring)
-		case func(*service.BackgroundAcquisitionScheduler):
-			public = append(public, opt)
+		case schedulerSettingsOption:
+			opt(&settings)
 		default:
 			panic(fmt.Sprintf("newTestScheduler: unsupported option %T", opt))
 		}
 	}
-	return service.MustNewBackgroundAcquisitionScheduler(context.Background(), acquirer, workers, now, wiring, public...)
+	return service.MustNewBackgroundAcquisitionScheduler(context.Background(), acquirer, workers, now, wiring, settings)
+}
+
+type schedulerSettingsOption func(*service.SchedulerSettings)
+
+func withTestPollInterval(d time.Duration) schedulerSettingsOption {
+	return func(s *service.SchedulerSettings) { s.PollInterval = d }
+}
+
+func withTestDrainBudget(d time.Duration) schedulerSettingsOption {
+	return func(s *service.SchedulerSettings) { s.DrainBudget = d }
+}
+
+func withTestHeartbeatInterval(d time.Duration) schedulerSettingsOption {
+	return func(s *service.SchedulerSettings) { s.HeartbeatInterval = d }
+}
+
+func withTestLeaseDuration(d time.Duration) schedulerSettingsOption {
+	return func(s *service.SchedulerSettings) { s.LeaseDuration = d }
+}
+
+func withTestSchedulerPaused(paused bool) schedulerSettingsOption {
+	return func(s *service.SchedulerSettings) { s.Paused = paused }
 }
 
 func withTestOutcomes(r ports.OutcomeRecorder) schedulerPortsOption {

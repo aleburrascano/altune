@@ -49,9 +49,9 @@ func TestChainedArtworkResolver_AggregateTimeoutCapsFullMiss(t *testing.T) {
 	const aggregate = 500 * time.Millisecond
 	chain := artworkfallback.NewChainedArtworkResolverWithin(aggregate, resolvers...)
 
-	start := time.Now()
+	start := clock.Now()
 	url, _, err := chain.ResolveTagged(context.Background(), domain.ResultKindTrack, "Song", "Artist", "mbid")
-	elapsed := time.Since(start)
+	elapsed := clock.Now().Sub(start)
 
 	if !errors.Is(err, domain.ErrArtworkDegraded) {
 		t.Fatalf("a miss cut short by the deadline must report ErrArtworkDegraded, got %v", err)
@@ -79,9 +79,9 @@ func TestChainedArtworkResolver_ShorterCallerDeadlineWins(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
 
-	start := time.Now()
+	start := clock.Now()
 	_, _, _ = chain.ResolveTagged(ctx, domain.ResultKindTrack, "Song", "Artist", "mbid")
-	elapsed := time.Since(start)
+	elapsed := clock.Now().Sub(start)
 
 	if elapsed > time.Second {
 		t.Fatalf("shorter caller deadline did not win: elapsed %v", elapsed)
@@ -365,7 +365,7 @@ func failingArtworkProviders(srv *httptest.Server) map[string]ports.ArtworkLooku
 	return map[string]ports.ArtworkLookup{
 		"genius":     genius.NewGeniusArtworkLookup(contracttest.NewClient(srv.URL), "token"),
 		"ytmusic":    ytmusic.MustNewYouTubeMusicArtworkLookup(&contracttest.RedirectTransport{TargetURL: srv.URL}, clock.Sleep, random.Real),
-		"theaudiodb": theaudiodb.New(contracttest.NewClient(srv.URL), theaudiodb.WithAPIKey("k")),
+		"theaudiodb": theaudiodb.New(contracttest.NewClient(srv.URL), "k"),
 	}
 }
 
@@ -383,7 +383,7 @@ func TestChainedArtworkResolver_NextProviderStillReturnsArtworkAfterAProviderFai
 
 	for name, broken := range failingArtworkProviders(failing) {
 		t.Run(name, func(t *testing.T) {
-			chain := artworkfallback.NewChainedArtworkLookup(broken, theaudiodb.New(contracttest.NewClient(healthy.URL), theaudiodb.WithAPIKey("k")))
+			chain := artworkfallback.NewChainedArtworkLookup(broken, theaudiodb.New(contracttest.NewClient(healthy.URL), "k"))
 			url, source, err := chain.ResolveTagged(context.Background(), domain.ResultKindArtist, "sombr", "", "")
 			if err != nil {
 				t.Fatalf("ResolveTagged after %s fails = (%q, %q, %v), want no error", name, url, source, err)

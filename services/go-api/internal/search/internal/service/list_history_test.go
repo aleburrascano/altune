@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"errors"
@@ -22,14 +23,14 @@ func TestListSearchHistoryService_Execute(t *testing.T) {
 			UserId:     userID,
 			Query:      "radiohead",
 			QueryNorm:  "radiohead",
-			ExecutedAt: time.Now().UTC(),
+			ExecutedAt: clock.Now().UTC(),
 		},
 		{
 			ID:         ids.NewEntityId(),
 			UserId:     userID,
 			Query:      "queen",
 			QueryNorm:  "queen",
-			ExecutedAt: time.Now().UTC().Add(-time.Hour),
+			ExecutedAt: clock.Now().UTC().Add(-time.Hour),
 		},
 	}
 

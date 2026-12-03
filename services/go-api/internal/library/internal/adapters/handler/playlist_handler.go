@@ -8,7 +8,6 @@ import (
 	"altune/go-api/internal/shared/requestuser"
 	"fmt"
 	"net/http"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -16,11 +15,11 @@ import (
 type PlaylistHandler struct {
 	lifecycle    *service.PlaylistLifecycleService
 	membership   *service.PlaylistMembershipService
-	now          func() time.Time
+	now          clock.Func
 	writeLimiter rateLimitMiddleware
 }
 
-func NewPlaylistHandler(lifecycle *service.PlaylistLifecycleService, membership *service.PlaylistMembershipService, now clock.Func, opts ...func(*PlaylistHandler)) (*PlaylistHandler, error) {
+func NewPlaylistHandler(lifecycle *service.PlaylistLifecycleService, membership *service.PlaylistMembershipService, now clock.Func) (*PlaylistHandler, error) {
 	if now == nil {
 		return nil, fmt.Errorf("NewPlaylistHandler: %w", domain.ErrHandlerClockRequired)
 	}
@@ -29,15 +28,12 @@ func NewPlaylistHandler(lifecycle *service.PlaylistLifecycleService, membership 
 		membership: membership,
 		now:        now,
 	}
-	for _, opt := range opts {
-		opt(h)
-	}
 	h.writeLimiter = newWriteRateLimiter(playlistWriteRateLimit, h.now)
 	return h, nil
 }
 
-func MustNewPlaylistHandler(lifecycle *service.PlaylistLifecycleService, membership *service.PlaylistMembershipService, now clock.Func, opts ...func(*PlaylistHandler)) *PlaylistHandler {
-	h, err := NewPlaylistHandler(lifecycle, membership, now, opts...)
+func MustNewPlaylistHandler(lifecycle *service.PlaylistLifecycleService, membership *service.PlaylistMembershipService, now clock.Func) *PlaylistHandler {
+	h, err := NewPlaylistHandler(lifecycle, membership, now)
 	if err != nil {
 		panic(err)
 	}

@@ -51,7 +51,7 @@ func (f *goAPIFlappingTransport) RoundTrip(req *http.Request) (*http.Response, e
 func TestLogsStreamStatusNeverPairsAStatusWithTheWrongReason(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		transport := goAPINewFlappingTransport()
-		c, err := goapi.NewLogsConsumer("https://api.altune.test", domain.StaticTokenSource("op-token"), testClock(), transport.backoff, goapi.WithLogsHTTPClient(&http.Client{Transport: transport}))
+		c, err := goapi.NewLogsConsumer("https://api.altune.test", domain.StaticTokenSource("op-token"), testClock(), transport.backoff, goapi.StreamSettings{HTTPClient: &http.Client{Transport: transport}})
 		if err != nil {
 			t.Fatalf("NewLogsConsumer: %v", err)
 		}

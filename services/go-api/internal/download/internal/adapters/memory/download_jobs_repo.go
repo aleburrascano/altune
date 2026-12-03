@@ -22,7 +22,7 @@ type Queue struct {
 	jobs         map[ids.TrackId]*job
 	pendingUsers map[ids.TrackId]ids.UserId
 	wake         chan<- struct{}
-	now          func() time.Time
+	now          clock.Func
 }
 
 type job struct {
@@ -44,7 +44,7 @@ var (
 	_ ports.UpgradeJobQueue  = (*Queue)(nil)
 )
 
-func New(wake chan<- struct{}, now func() time.Time) *Queue {
+func New(wake chan<- struct{}, now clock.Func) *Queue {
 	return &Queue{
 		jobs:         make(map[ids.TrackId]*job),
 		pendingUsers: make(map[ids.TrackId]ids.UserId),

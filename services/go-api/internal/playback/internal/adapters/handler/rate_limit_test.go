@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/playback/internal/domain"
 	"altune/go-api/internal/playback/internal/ports"
 	"altune/go-api/internal/playback/internal/service"
+	wallclock "altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/requestuser"
 	"context"
@@ -86,7 +87,7 @@ func TestQueueStateRateLimit_RapidPutsFromOnePrincipalAreThrottled(t *testing.T)
 	clock := newFakeClock()
 	repo := &countingRepo{}
 	limit := handler.QueueSaveLimit{Every: 2 * time.Second, Burst: 5}
-	h := handler.MustNewQueueHandler(service.MustNewQueueService(repo, absentNowPlaying{}, time.Now), limit, clock.now, noopRateLimitMetrics{})
+	h := handler.MustNewQueueHandler(service.MustNewQueueService(repo, absentNowPlaying{}, wallclock.Now), limit, clock.now, noopRateLimitMetrics{})
 	user := ids.NewUserId(uuid.New())
 
 	for i := range limit.Burst {
@@ -122,7 +123,7 @@ func TestQueueStateRateLimit_CountsEveryRefusal(t *testing.T) {
 	clock := newFakeClock()
 	metrics := &countingRateLimitMetrics{}
 	limit := handler.QueueSaveLimit{Every: 2 * time.Second, Burst: 3}
-	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, time.Now), limit, clock.now, metrics)
+	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, wallclock.Now), limit, clock.now, metrics)
 	user := ids.NewUserId(uuid.New())
 
 	for range limit.Burst {
@@ -146,7 +147,7 @@ func TestQueueStateRateLimit_CountsEveryRefusal(t *testing.T) {
 
 func TestQueueStateRateLimit_IsPerPrincipal(t *testing.T) {
 	clock := newFakeClock()
-	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, time.Now), handler.QueueSaveLimit{Every: time.Minute, Burst: 1}, clock.now, noopRateLimitMetrics{})
+	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, wallclock.Now), handler.QueueSaveLimit{Every: time.Minute, Burst: 1}, clock.now, noopRateLimitMetrics{})
 	noisy, quiet := ids.NewUserId(uuid.New()), ids.NewUserId(uuid.New())
 
 	serve(h, requestAs(http.MethodPut, noisy, validSaveBody))
@@ -160,7 +161,7 @@ func TestQueueStateRateLimit_IsPerPrincipal(t *testing.T) {
 
 func TestQueueStateRateLimit_DefaultAdmitsAutosaveCadence(t *testing.T) {
 	clock := newFakeClock()
-	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, time.Now), handler.DefaultQueueSaveLimit(), clock.now, noopRateLimitMetrics{})
+	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, wallclock.Now), handler.DefaultQueueSaveLimit(), clock.now, noopRateLimitMetrics{})
 	user := ids.NewUserId(uuid.New())
 
 	for range 3 {
@@ -184,7 +185,7 @@ func TestQueueStateRateLimit_DefaultAdmitsAutosaveCadence(t *testing.T) {
 
 func TestQueueStateRateLimit_ForgetIsNeverThrottled(t *testing.T) {
 	clock := newFakeClock()
-	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, time.Now), handler.QueueSaveLimit{Every: time.Hour, Burst: 1}, clock.now, noopRateLimitMetrics{})
+	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, wallclock.Now), handler.QueueSaveLimit{Every: time.Hour, Burst: 1}, clock.now, noopRateLimitMetrics{})
 	user := ids.NewUserId(uuid.New())
 
 	serve(h, requestAs(http.MethodPut, user, validSaveBody))
@@ -199,7 +200,7 @@ func TestQueueStateRateLimit_ForgetIsNeverThrottled(t *testing.T) {
 func TestQueueStateRateLimit_RefusalWireFormat(t *testing.T) {
 	clock := newFakeClock()
 	limit := handler.QueueSaveLimit{Every: 2 * time.Second, Burst: 1}
-	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, time.Now), limit, clock.now, noopRateLimitMetrics{})
+	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, wallclock.Now), limit, clock.now, noopRateLimitMetrics{})
 	user := ids.NewUserId(uuid.New())
 
 	if rec := serve(h, requestAs(http.MethodPut, user, validSaveBody)); rec.Code != http.StatusNoContent {

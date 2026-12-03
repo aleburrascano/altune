@@ -29,17 +29,17 @@ type resolveRequest struct {
 	TrackIDs []string `json:"track_ids"`
 }
 
-func audioURLRoutes(store ports.AudioLinkSigner, opts ...func(*handler.AudioURLHandler)) (*memory.TrackRepo, chi.Router) {
+func audioURLRoutes(store ports.AudioLinkSigner, settings handler.AudioURLSettings) (*memory.TrackRepo, chi.Router) {
 	repo := memory.NewTrackRepo()
 	router := chi.NewRouter()
 	router.Use(asBearer)
-	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, store, time.Now, &librarytest.Metrics{}), time.Now, opts...).Routes(router)
+	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, store, clock.Now, &librarytest.Metrics{}), clock.Now, settings).Routes(router)
 	return repo, router
 }
 
-func resolveOneReadyTrack(t *testing.T, opts ...func(*handler.AudioURLHandler)) map[string]any {
+func resolveOneReadyTrack(t *testing.T, settings handler.AudioURLSettings) map[string]any {
 	t.Helper()
-	repo, router := audioURLRoutes(storage.NoAudioLinks{}, opts...)
+	repo, router := audioURLRoutes(storage.NoAudioLinks{}, settings)
 	track := librarytest.SeedReadyTrack(t, repo, librarytest.UserId(), "Track", "Artist", "Album", "audio/ok.opus")
 
 	rec := request(t, router, http.MethodPost, "/audio-urls", jsonBody(t, resolveRequest{TrackIDs: []string{track.ID().UUID().String()}}))
@@ -53,13 +53,13 @@ func resolveOneReadyTrack(t *testing.T, opts ...func(*handler.AudioURLHandler)) 
 }
 
 func TestAudioURLs_ReportPrefetchKillSwitch(t *testing.T) {
-	if got := resolveOneReadyTrack(t)["prefetch_enabled"]; got != true {
+	if got := resolveOneReadyTrack(t, handler.AudioURLSettings{})["prefetch_enabled"]; got != true {
 		t.Errorf("default prefetch_enabled = %v, want true (preserve current behavior)", got)
 	}
-	if got := resolveOneReadyTrack(t, handler.WithPrefetchEnabled(true))["prefetch_enabled"]; got != true {
+	if got := resolveOneReadyTrack(t, handler.AudioURLSettings{PrefetchDisabled: false})["prefetch_enabled"]; got != true {
 		t.Errorf("enabled prefetch_enabled = %v, want true", got)
 	}
-	if got := resolveOneReadyTrack(t, handler.WithPrefetchEnabled(false))["prefetch_enabled"]; got != false {
+	if got := resolveOneReadyTrack(t, handler.AudioURLSettings{PrefetchDisabled: true})["prefetch_enabled"]; got != false {
 		t.Errorf("disabled prefetch_enabled = %v, want false so clients stop prefetching", got)
 	}
 }
@@ -73,7 +73,7 @@ func unknownTrackIDs(n int) []string {
 }
 
 func TestAudioURLs_TheBatchCapIsTwoHundred(t *testing.T) {
-	_, router := audioURLRoutes(storage.NoAudioLinks{})
+	_, router := audioURLRoutes(storage.NoAudioLinks{}, handler.AudioURLSettings{})
 
 	atCap := request(t, router, http.MethodPost, "/audio-urls", jsonBody(t, resolveRequest{TrackIDs: unknownTrackIDs(audioURLBatchCap)}))
 	assertStatus(t, atCap, http.StatusOK)
@@ -84,7 +84,7 @@ func TestAudioURLs_TheBatchCapIsTwoHundred(t *testing.T) {
 }
 
 func TestAudioURLs_RejectsAMalformedTrackIDWithItsOwnCode(t *testing.T) {
-	_, router := audioURLRoutes(storage.NoAudioLinks{})
+	_, router := audioURLRoutes(storage.NoAudioLinks{}, handler.AudioURLSettings{})
 
 	rec := request(t, router, http.MethodPost, "/audio-urls", jsonBody(t, resolveRequest{TrackIDs: []string{"not-a-uuid"}}))
 
@@ -93,7 +93,7 @@ func TestAudioURLs_RejectsAMalformedTrackIDWithItsOwnCode(t *testing.T) {
 }
 
 func TestAudioURLs_ResponseIsNeverCached(t *testing.T) {
-	repo, router := audioURLRoutes(storage.NoAudioLinks{})
+	repo, router := audioURLRoutes(storage.NoAudioLinks{}, handler.AudioURLSettings{})
 	track := librarytest.SeedReadyTrack(t, repo, librarytest.UserId(), "Track", "Artist", "Album", "audio/ok.opus")
 
 	rec := request(t, router, http.MethodPost, "/audio-urls", jsonBody(t, resolveRequest{TrackIDs: []string{track.ID().UUID().String()}}))
@@ -121,7 +121,7 @@ func TestCorrelationID_ReachesCatalogServiceLogs(t *testing.T) {
 	router.Use(httpserver.CorrelationID)
 	router.Use(httpserver.RequestLogger(clock.Now))
 	router.Use(asBearer)
-	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, failingSigner{memory.NewAudioStore()}, time.Now, &librarytest.Metrics{}), time.Now).Routes(router)
+	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, failingSigner{memory.NewAudioStore()}, clock.Now, &librarytest.Metrics{}), clock.Now, handler.AudioURLSettings{}).Routes(router)
 
 	const inbound = "trace-abc12345"
 	req := httptest.NewRequest(http.MethodPost, "/audio-urls", jsonBody(t, resolveRequest{TrackIDs: []string{track.ID().UUID().String()}}))
@@ -154,7 +154,7 @@ func TestAudioURLs_ARefusedCatalogDatabaseAnswersTemporarilyUnavailable(t *testi
 	router.Use(asBearer)
 	repo := persistence.NewPostgresTrackRepository(refusedPool(t), librarytest.DiscardDBCallMetrics())
 	signer := &countingAudioStore{AudioStore: memory.NewAudioStore()}
-	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, signer, time.Now, &librarytest.Metrics{}), time.Now).Routes(router)
+	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, signer, clock.Now, &librarytest.Metrics{}), clock.Now, handler.AudioURLSettings{}).Routes(router)
 
 	rec := request(t, router, http.MethodPost, "/audio-urls", jsonBody(t, resolveRequest{TrackIDs: []string{uuid.NewString()}}))
 

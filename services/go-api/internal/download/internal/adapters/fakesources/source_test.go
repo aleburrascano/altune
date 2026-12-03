@@ -19,7 +19,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 )
 
 const (
@@ -151,7 +150,7 @@ func fakeYtDlpPrinting(t *testing.T, entry map[string]any) {
 func prodUpload(t *testing.T, req domain.FindRequest, entry map[string]any) domain.AudioCandidate {
 	t.Helper()
 	fakeYtDlpPrinting(t, entry)
-	source := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", time.Now, clock.Sleep))
+	source := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}))
 	found, err := source.Find(context.Background(), req)
 	if err != nil || len(found) == 0 {
 		t.Fatalf("yt-dlp source found %v err %v, want a candidate", found, err)

@@ -3,6 +3,7 @@ package contracttest
 import (
 	"altune/go-api/internal/platform/monitoring/internal/domain"
 	"altune/go-api/internal/platform/monitoring/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"encoding/json"
 	"testing"
@@ -45,7 +46,7 @@ func appendOrFail(t *testing.T, r ClientEventRepoUnderTest, event domain.ClientE
 
 func contractRepeatedEventIDIsStoredOnce(t *testing.T, r ClientEventRepoUnderTest) {
 	user := r.NewUser(t)
-	event := domain.ClientEvent{UserId: user, Type: domain.ClientEventClientError, EventId: domain.ClientEventID(uuid.NewString()), OccurredAt: time.Now()}
+	event := domain.ClientEvent{UserId: user, Type: domain.ClientEventClientError, EventId: domain.ClientEventID(uuid.NewString()), OccurredAt: clock.Now()}
 
 	for range 2 {
 		appendOrFail(t, r, event)
@@ -58,7 +59,7 @@ func contractRepeatedEventIDIsStoredOnce(t *testing.T, r ClientEventRepoUnderTes
 
 func contractEventsWithoutAnIDAreAllKept(t *testing.T, r ClientEventRepoUnderTest) {
 	user := r.NewUser(t)
-	event := domain.ClientEvent{UserId: user, Type: domain.ClientEventScreenView, OccurredAt: time.Now()}
+	event := domain.ClientEvent{UserId: user, Type: domain.ClientEventScreenView, OccurredAt: clock.Now()}
 
 	for range 3 {
 		appendOrFail(t, r, event)
@@ -73,8 +74,8 @@ func contractEventIDIsScopedToTheUser(t *testing.T, r ClientEventRepoUnderTest) 
 	first, second := r.NewUser(t), r.NewUser(t)
 	id := uuid.NewString()
 
-	appendOrFail(t, r, domain.ClientEvent{UserId: first, Type: domain.ClientEventClientError, EventId: domain.ClientEventID(id), OccurredAt: time.Now()})
-	appendOrFail(t, r, domain.ClientEvent{UserId: second, Type: domain.ClientEventClientError, EventId: domain.ClientEventID(id), OccurredAt: time.Now()})
+	appendOrFail(t, r, domain.ClientEvent{UserId: first, Type: domain.ClientEventClientError, EventId: domain.ClientEventID(id), OccurredAt: clock.Now()})
+	appendOrFail(t, r, domain.ClientEvent{UserId: second, Type: domain.ClientEventClientError, EventId: domain.ClientEventID(id), OccurredAt: clock.Now()})
 
 	if r.Count(t, first) != 1 || r.Count(t, second) != 1 {
 		t.Fatalf("rows first=%d second=%d, want 1 and 1", r.Count(t, first), r.Count(t, second))
@@ -149,7 +150,7 @@ func contractHealthTotalsSumTheWindow(t *testing.T, r ClientEventRepoUnderTest) 
 func contractEraseKeepsTheRowsOfLiveIdentities(t *testing.T, r ClientEventRepoUnderTest) {
 	kept, gone := r.NewUser(t), r.NewUser(t)
 	for _, user := range []ids.UserId{kept, gone} {
-		appendOrFail(t, r, domain.ClientEvent{UserId: user, Type: domain.ClientEventScreenView, OccurredAt: time.Now()})
+		appendOrFail(t, r, domain.ClientEvent{UserId: user, Type: domain.ClientEventScreenView, OccurredAt: clock.Now()})
 	}
 	r.RegisterIdentity(t, kept)
 

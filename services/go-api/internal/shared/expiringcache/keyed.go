@@ -1,6 +1,7 @@
 package expiringcache
 
 import (
+	"altune/go-api/internal/shared/clock"
 	"cmp"
 	"slices"
 	"sync"
@@ -16,13 +17,13 @@ type Keyed[K comparable, V bucket] struct {
 	mu        sync.Mutex
 	ttl       time.Duration
 	max       int
-	now       func() time.Time
+	now       clock.Func
 	active    map[K]V
 	cooling   map[K]V
 	rotatedAt time.Time
 }
 
-func NewKeyed[K comparable, V bucket](idleAfter time.Duration, maxKeys int, now func() time.Time) *Keyed[K, V] {
+func NewKeyed[K comparable, V bucket](idleAfter time.Duration, maxKeys int, now clock.Func) *Keyed[K, V] {
 	return &Keyed[K, V]{
 		ttl:     max(idleAfter, time.Nanosecond),
 		max:     max(maxKeys, 1),

@@ -45,9 +45,10 @@ type DownloadStep struct {
 
 const ProdVerifyWidth = 2
 
-func NewDownloadStep(fetcher candidateFetcher, workspace ports.ScratchFolder, identifier ports.AudioIdentifier, lookup ports.RecordingLookup, prober ports.AudioProber, skips ports.VerifySkipRecorder, limit *ConcurrencyLimit, now clock.Func, opts ...func(*DownloadStep)) (*DownloadStep, error) {
+func NewDownloadStep(fetcher candidateFetcher, workspace ports.ScratchFolder, identifier ports.AudioIdentifier, lookup ports.RecordingLookup, prober ports.AudioProber, skips ports.VerifySkipRecorder, limit *ConcurrencyLimit, now clock.Func, settings DownloadSettings) (*DownloadStep, error) {
 	const owner = "NewDownloadStep"
 	if err := errors.Join(
+		settings.validate(owner),
 		missingPort(owner, "fetcher", fetcher),
 		missingPort(owner, "identifier", identifier),
 		missingPort(owner, "recording lookup", lookup),
@@ -59,35 +60,19 @@ func NewDownloadStep(fetcher candidateFetcher, workspace ports.ScratchFolder, id
 	); err != nil {
 		return nil, err
 	}
-	return buildDownloadStep(fetcher, workspace, identifier, lookup, prober, skips, limit, now, opts...), nil
+	return buildDownloadStep(fetcher, workspace, identifier, lookup, prober, skips, limit, now, settings), nil
 }
 
-func buildDownloadStep(fetcher candidateFetcher, workspace ports.ScratchFolder, identifier ports.AudioIdentifier, lookup ports.RecordingLookup, prober ports.AudioProber, skips ports.VerifySkipRecorder, limit *ConcurrencyLimit, now clock.Func, opts ...func(*DownloadStep)) *DownloadStep {
-	s := &DownloadStep{fetcher: fetcher, workspace: workspace, identifier: identifier, recordingLookup: lookup, now: now, factsCache: newRecordingFactsCache(now), limiter: limit, prober: prober, skips: skips, width: ProdVerifyWidth, candidateTimeout: DefaultCandidateTimeout, floor: defaultConfidenceFloor, cuts: DefaultCuts()}
-	for _, opt := range opts {
-		opt(s)
+func buildDownloadStep(fetcher candidateFetcher, workspace ports.ScratchFolder, identifier ports.AudioIdentifier, lookup ports.RecordingLookup, prober ports.AudioProber, skips ports.VerifySkipRecorder, limit *ConcurrencyLimit, now clock.Func, settings DownloadSettings) *DownloadStep {
+	return &DownloadStep{
+		fetcher: fetcher, workspace: workspace, identifier: identifier, recordingLookup: lookup, now: now,
+		factsCache: newRecordingFactsCache(now), limiter: limit, prober: prober, skips: skips,
+		width: settings.VerifyWidth, candidateTimeout: settings.CandidateTimeout, floor: settings.ConfidenceFloor, cuts: settings.Cuts,
 	}
-	return s
 }
 
 func (s *DownloadStep) recordSkip(gate string) {
 	s.skips.RecordVerifySkip(gate)
-}
-
-func WithJudgeCuts(cuts Cuts) func(*DownloadStep) {
-	return func(s *DownloadStep) { s.cuts = cuts }
-}
-
-func WithVerifyWidth(n int) func(*DownloadStep) {
-	return func(s *DownloadStep) { s.width = max(n, 1) }
-}
-
-func WithCandidateTimeout(d time.Duration) func(*DownloadStep) {
-	return func(s *DownloadStep) { s.candidateTimeout = d }
-}
-
-func WithConfidenceFloor(floor float64) func(*DownloadStep) {
-	return func(s *DownloadStep) { s.floor = floor }
 }
 
 func (s *DownloadStep) Name() StepName { return StepNameDownload }

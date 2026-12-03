@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/download/internal/adapters/persistence"
 	"altune/go-api/internal/download/internal/contracttest"
 	"altune/go-api/internal/download/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"context"
 	"errors"
@@ -21,7 +22,7 @@ func TestPostgresUpgradeStore_RandomRowsAreSelectedExactlyWhenTheGoSpecification
 	store := persistence.NewPostgresUpgradeStore(pool)
 
 	rapid.Check(t, func(rt *rapid.T) {
-		now := time.Now()
+		now := clock.Now()
 		tried := rapid.SampledFrom([]time.Duration{0, 10 * time.Minute, 5 * time.Hour}).Draw(rt, "triedAgo")
 		row := domain.UpgradeRow{
 			Ready:                   rapid.Bool().Draw(rt, "ready"),

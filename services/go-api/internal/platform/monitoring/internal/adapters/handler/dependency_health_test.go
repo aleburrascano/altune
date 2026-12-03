@@ -2,6 +2,7 @@ package handler_test
 
 import (
 	"altune/go-api/internal/platform/monitoring/internal/adapters/handler"
+	"altune/go-api/internal/shared/clock"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -49,7 +50,7 @@ func TestHealth_ProbeRunsUnderADeadline(t *testing.T) {
 	if !hasDeadline {
 		t.Fatal("probe ran with no deadline, so a stalled dependency would park the request")
 	}
-	if remaining := time.Until(deadline); remaining > probeBudget {
+	if remaining := deadline.Sub(clock.Now()); remaining > probeBudget {
 		t.Errorf("probe deadline %v away, want at most %v", remaining, probeBudget)
 	}
 }
@@ -88,7 +89,7 @@ func TestHealth_ProbeBudgetIsFiveSeconds(t *testing.T) {
 	}
 	serveObserveHealth(t, probe)
 
-	if remaining := time.Until(deadline); remaining <= probeBudget-time.Second || remaining > probeBudget {
+	if remaining := deadline.Sub(clock.Now()); remaining <= probeBudget-time.Second || remaining > probeBudget {
 		t.Errorf("probe deadline %v away, want just under %v", remaining, probeBudget)
 	}
 }

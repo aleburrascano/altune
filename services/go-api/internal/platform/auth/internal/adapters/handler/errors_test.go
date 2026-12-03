@@ -3,12 +3,12 @@ package handler_test
 import (
 	"altune/go-api/internal/platform/auth/internal/adapters/handler"
 	"altune/go-api/internal/platform/auth/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"errors"
 	"fmt"
 	"slices"
 	"testing"
-	"time"
 )
 
 var everyRejectReason = []domain.TokenRejectReason{
@@ -24,7 +24,7 @@ func TestErrorCodes_NameEveryCodeTheMiddlewareCanAnswer(t *testing.T) {
 	}
 	next, _ := noopHandler()
 	for i, reason := range everyRejectReason {
-		mw := handler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reason}), time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+		mw := handler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reason}), clock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
 
 		rec := serveBearer(mw, fmt.Sprintf("203.0.113.%d:1", i+10), "token")
 
@@ -33,7 +33,7 @@ func TestErrorCodes_NameEveryCodeTheMiddlewareCanAnswer(t *testing.T) {
 		}
 	}
 
-	unavailable := handler.MustMiddleware(stubVerifier(ids.UserId{}, errors.New("jwks fetch failed")), time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	unavailable := handler.MustMiddleware(stubVerifier(ids.UserId{}, errors.New("jwks fetch failed")), clock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
 	if code, _ := decodeRejectBody(t, serveBearer(unavailable, "203.0.113.8:1", "token"))["code"].(string); !slices.Contains(listed, code) {
 		t.Errorf("an unreachable verifier answers %q, which ErrorCodes does not list", code)
 	}

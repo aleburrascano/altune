@@ -3,12 +3,12 @@ package domain_test
 import (
 	"altune/go-api/internal/playback/internal/domain"
 	"altune/go-api/internal/playback/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"errors"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -64,13 +64,13 @@ func (s *storeSpy) DeleteForUser(context.Context, ids.UserId) error {
 
 func saveQueue(in service.SaveQueueStateInput) (*domain.QueueState, error) {
 	store := &storeSpy{}
-	err := service.MustNewQueueService(store, nil, time.Now).Save(context.Background(), testUser(), in)
+	err := service.MustNewQueueService(store, nil, clock.Now).Save(context.Background(), testUser(), in)
 	return store.saved, err
 }
 
 func savePosition(in service.SaveQueuePositionInput) (*domain.QueuePosition, error) {
 	store := &storeSpy{}
-	err := service.MustNewQueueService(store, nil, time.Now).SavePosition(context.Background(), testUser(), in)
+	err := service.MustNewQueueService(store, nil, clock.Now).SavePosition(context.Background(), testUser(), in)
 	return store.position, err
 }
 

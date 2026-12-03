@@ -72,7 +72,7 @@ func Run(ctx context.Context, now clock.Func, newIDs ids.Source, kase Case) Outc
 		Now:           now,
 		Unit:          random.Real,
 	}
-	svc := service.MustNewAcquireTrackAudioService(ledger, p.registry(), p, scratchfiles.New(), wiring, stages)
+	svc := service.MustNewAcquireTrackAudioService(ledger, p.registry(), p, scratchfiles.New(), wiring, stages, service.DefaultAcquireSettings())
 	runErr := executeFor(ctx, svc, kase, track)
 	if observed == nil && runErr == nil {
 		runErr = errors.New("eval: the service never started an acquisition")

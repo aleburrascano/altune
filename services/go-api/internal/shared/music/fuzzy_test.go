@@ -1,6 +1,7 @@
 package music_test
 
 import (
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/music"
 	"math"
 	"strings"
@@ -145,10 +146,10 @@ func TestFuzzyBoundedForHugeInput(t *testing.T) {
 	const runeCap = 512
 	huge := strings.Repeat("a", 900_000)
 	other := strings.Repeat("b", 900_000)
-	start := time.Now()
+	start := clock.Now()
 	d := music.LevenshteinDistance(huge, other)
 	r := music.TokenSortRatio(huge, other)
-	if el := time.Since(start); el > 2*time.Second {
+	if el := clock.Now().Sub(start); el > 2*time.Second {
 		t.Fatalf("took %v", el)
 	}
 	if d != runeCap {

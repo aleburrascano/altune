@@ -47,13 +47,13 @@ func TestBudget_TwoCallersShareOneBucket(t *testing.T) {
 	app := budgetOn(t, server, youtubemusic.Settings{MinInterval: interval})
 	tool := budgetOn(t, server, youtubemusic.Settings{MinInterval: interval})
 
-	start := time.Now()
+	start := clock.Now()
 	for _, caller := range []budgetCaller{app, tool, app, tool} {
 		if err := caller.Wait(context.Background()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if elapsed := time.Since(start); elapsed < 3*interval-50*time.Millisecond {
+	if elapsed := clock.Now().Sub(start); elapsed < 3*interval-50*time.Millisecond {
 		t.Fatalf("four calls from two callers took %v, want at least %v", elapsed, 3*interval)
 	}
 }
@@ -82,9 +82,9 @@ func TestBudgetTransport_A403MakesTheNextCallWaitForTheCooldown(t *testing.T) {
 	if status := get(); status != http.StatusForbidden {
 		t.Fatalf("first status %d, want 403", status)
 	}
-	start := time.Now()
+	start := clock.Now()
 	get()
-	if elapsed := time.Since(start); elapsed < cooldown-50*time.Millisecond {
+	if elapsed := clock.Now().Sub(start); elapsed < cooldown-50*time.Millisecond {
 		t.Fatalf("next call went out after %v, want at least %v", elapsed, cooldown)
 	}
 }
@@ -167,7 +167,7 @@ func TestToolClient_PacesThroughTheSharedBucket(t *testing.T) {
 	if err := app.Wait(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	start := time.Now()
+	start := clock.Now()
 	resp, err := client.Get(upstream.URL)
 	if err == nil {
 		_ = resp.Body.Close()
@@ -175,7 +175,7 @@ func TestToolClient_PacesThroughTheSharedBucket(t *testing.T) {
 	if !errors.Is(err, egress.ErrNonPublicAddr) {
 		t.Fatalf("err = %v, want the tool client to refuse a loopback dial", err)
 	}
-	if elapsed := time.Since(start); elapsed < 250*time.Millisecond {
+	if elapsed := clock.Now().Sub(start); elapsed < 250*time.Millisecond {
 		t.Fatalf("tool call went out %v after the app's, want the shared 300ms spacing", elapsed)
 	}
 }

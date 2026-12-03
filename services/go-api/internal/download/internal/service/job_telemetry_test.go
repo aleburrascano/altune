@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/download/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
@@ -44,17 +45,17 @@ type finishedJob struct {
 	stages []string
 }
 
-func scheduleAndFinish(t *testing.T, source ports.AudioSource, opts ...func(*service.AcquireTrackAudioService)) finishedJob {
+func scheduleAndFinish(t *testing.T, source ports.AudioSource, opts ...acquireTweak) finishedJob {
 	t.Helper()
 	return scheduleAndFinishWith(t, source, noVerification(), opts...)
 }
 
-func scheduleAndFinishWith(t *testing.T, source ports.AudioSource, wiring service.VerificationPorts, opts ...func(*service.AcquireTrackAudioService)) finishedJob {
+func scheduleAndFinishWith(t *testing.T, source ports.AudioSource, wiring service.VerificationPorts, opts ...acquireTweak) finishedJob {
 	t.Helper()
 	return scheduleAndFinishStaged(t, source, wiring, noStages(), opts...)
 }
 
-func scheduleAndFinishStaged(t *testing.T, source ports.AudioSource, wiring service.VerificationPorts, stages service.StagePorts, opts ...func(*service.AcquireTrackAudioService)) finishedJob {
+func scheduleAndFinishStaged(t *testing.T, source ports.AudioSource, wiring service.VerificationPorts, stages service.StagePorts, opts ...acquireTweak) finishedJob {
 	t.Helper()
 	var job finishedJob
 	synctest.Test(t, func(t *testing.T) {
@@ -63,7 +64,7 @@ func scheduleAndFinishStaged(t *testing.T, source ports.AudioSource, wiring serv
 		ledger := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: track})
 		svc := mustAcquisitionServices(ledger, service.NewSourceRegistry(source), &objectStore{objects: map[string]string{}}, scratchfiles.New(), wiring, stages, opts...)
 		progress := &progressStages{}
-		scheduler := newTestScheduler(svc, 1, time.Now, withTestSchedulerEvents(progress))
+		scheduler := newTestScheduler(svc, 1, clock.Now, withTestSchedulerEvents(progress))
 		defer scheduler.Shutdown(context.Background())
 		if err := scheduler.Schedule(context.Background(), track.UserId, track.ID, ""); err != nil {
 			t.Fatalf("Schedule = %v, want nil", err)

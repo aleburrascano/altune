@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/library/internal/adapters/memory"
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/httpserver"
 	sharedids "altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/music"
@@ -14,14 +15,13 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 )
 
 func TestHandleCreatePlaylist_IdempotencyKey(t *testing.T) {
-	rig := newWriteRig(time.Now)
+	rig := newWriteRig(clock.Now)
 	user := librarytest.UserId()
 	send := func(key string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, "/playlists/", jsonBody(t, map[string]string{"name": "Road trip"}))
@@ -475,7 +475,7 @@ func TestHandleAddTrack(t *testing.T) {
 			setup: func(t *testing.T, plRepo *memory.PlaylistRepo, trRepo *memory.TrackRepo) (string, uuid.UUID) {
 				pl := librarytest.SeedPlaylist(t, plRepo, librarytest.UserId(), "My List")
 				track := librarytest.SeedTrack(t, trRepo, librarytest.UserId(), "Track", "Artist", "Album")
-				_ = pl.AddTrack(track.ID(), time.Now())
+				_ = pl.AddTrack(track.ID(), clock.Now())
 				return pl.ID.UUID().String(), track.ID().UUID()
 			},
 			wantStatus: http.StatusConflict,
@@ -539,7 +539,7 @@ func TestHandleAddTracks(t *testing.T) {
 				pl := librarytest.SeedPlaylist(t, plRepo, librarytest.UserId(), "My List")
 				existing := librarytest.SeedTrack(t, trRepo, librarytest.UserId(), "Existing", "Artist", "Album")
 				fresh := librarytest.SeedTrack(t, trRepo, librarytest.UserId(), "Fresh", "Artist", "Album")
-				_ = pl.AddTrack(existing.ID(), time.Now())
+				_ = pl.AddTrack(existing.ID(), clock.Now())
 				return pl.ID.UUID().String(), []uuid.UUID{existing.ID().UUID(), fresh.ID().UUID()}
 			},
 			wantStatus:  http.StatusOK,
@@ -668,8 +668,8 @@ func TestHandleRemoveTracks(t *testing.T) {
 				pl := librarytest.SeedPlaylist(t, plRepo, librarytest.UserId(), "My List")
 				first := librarytest.SeedTrack(t, trRepo, librarytest.UserId(), "First", "Artist", "Album")
 				second := librarytest.SeedTrack(t, trRepo, librarytest.UserId(), "Second", "Artist", "Album")
-				_ = pl.AddTrack(first.ID(), time.Now())
-				_ = pl.AddTrack(second.ID(), time.Now())
+				_ = pl.AddTrack(first.ID(), clock.Now())
+				_ = pl.AddTrack(second.ID(), clock.Now())
 				return pl.ID.UUID().String(), []uuid.UUID{first.ID().UUID(), second.ID().UUID()}
 			},
 			wantStatus:  http.StatusOK,
@@ -680,7 +680,7 @@ func TestHandleRemoveTracks(t *testing.T) {
 			setup: func(t *testing.T, plRepo *memory.PlaylistRepo, trRepo *memory.TrackRepo) (string, []uuid.UUID) {
 				pl := librarytest.SeedPlaylist(t, plRepo, librarytest.UserId(), "My List")
 				member := librarytest.SeedTrack(t, trRepo, librarytest.UserId(), "Member", "Artist", "Album")
-				_ = pl.AddTrack(member.ID(), time.Now())
+				_ = pl.AddTrack(member.ID(), clock.Now())
 				return pl.ID.UUID().String(), []uuid.UUID{member.ID().UUID(), uuid.New()}
 			},
 			wantStatus:  http.StatusOK,
@@ -733,8 +733,8 @@ func TestHandleRemoveTracks(t *testing.T) {
 		pl := librarytest.SeedPlaylist(t, plRepo, librarytest.UserId(), "My List")
 		keep := librarytest.SeedTrack(t, trRepo, librarytest.UserId(), "Keep", "Artist", "Album")
 		drop := librarytest.SeedTrack(t, trRepo, librarytest.UserId(), "Drop", "Artist", "Album")
-		_ = pl.AddTrack(keep.ID(), time.Now())
-		_ = pl.AddTrack(drop.ID(), time.Now())
+		_ = pl.AddTrack(keep.ID(), clock.Now())
+		_ = pl.AddTrack(drop.ID(), clock.Now())
 		router := playlistRoutes(plRepo, trRepo)
 
 		rec := request(t, router, http.MethodDelete,

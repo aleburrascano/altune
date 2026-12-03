@@ -45,12 +45,6 @@ const (
 	verdictPreview = "preview"
 )
 
-func WithProvenMaxBitErrorRate(provenMaxBitErrorRate float64) func(*AcquireTrackAudioService) {
-	return func(s *AcquireTrackAudioService) {
-		s.cuts = CutsWithProvenMax(provenMaxBitErrorRate)
-	}
-}
-
 func findingOf(verdict Verdict, basis string, score, bitErrorRate float64) Finding {
 	if verdict.Kind == JudgedUnknown {
 		return Finding{}

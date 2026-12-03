@@ -100,7 +100,7 @@ func TestRetentionPolicy_NamesEveryEventTypeButDiscographyObserved(t *testing.T)
 func TestPostgresEventStore_PruneEvents_PerTypeWindow(t *testing.T) {
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	now := time.Now().UTC()
+	now := clock.Now().UTC()
 
 	for _, ret := range retentionPolicy {
 		t.Run(ret.eventType.String(), func(t *testing.T) {
@@ -131,7 +131,7 @@ func TestPostgresEventStore_PruneEvents_LeavesDiscographyObserved(t *testing.T) 
 	dbtest.ExclusiveDiscographyObservations(t, pool)
 	owner := newEventOwner(t, pool)
 
-	now := time.Now().UTC()
+	now := clock.Now().UTC()
 	seedEvent(t, store, owner, now.Add(-persistence.AggregateEventRetention-30*24*time.Hour), domain.InteractionTypeDiscographyObserved)
 	seedEvent(t, store, newEventOwner(t, pool), now.Add(-time.Hour), domain.InteractionTypeDiscographyObserved)
 
@@ -146,7 +146,7 @@ func TestPostgresEventStore_PruneEvents_LeavesDiscographyObserved(t *testing.T) 
 func TestPostgresEventStore_PruneEvents_UserTelemetryFollowsHealthRetention(t *testing.T) {
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	now := time.Now().UTC()
+	now := clock.Now().UTC()
 	types := []domain.InteractionType{
 		domain.InteractionTypePlaybackHealth, domain.InteractionTypeUserAction, domain.InteractionTypeFailureShown,
 		domain.InteractionTypeSseReconnect, domain.InteractionTypeOutboxFlushFailed, domain.InteractionTypeDownloadFailed,

@@ -2,6 +2,7 @@ package background_test
 
 import (
 	"altune/go-api/internal/shared/background"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
@@ -110,14 +111,14 @@ func TestLaunchWithin_RunsPastTheRequestUnderItsOwnBudget(t *testing.T) {
 	bg := newTracker(t, 1)
 	parent, cancel := context.WithCancel(logging.ContextWithCorrelationID(context.Background(), "corr-bg-77"))
 	seen := make(chan launchedCtx, 1)
-	before := time.Now()
+	before := clock.Now()
 	mustLaunch(t, bg, parent, "telemetry.emit", 2*time.Second, func(ctx context.Context) {
 		cancel()
 		deadline, _ := ctx.Deadline()
 		seen <- launchedCtx{deadline: deadline, err: ctx.Err(), corrID: logging.CorrelationIDFromContext(ctx)}
 	})
 	got := <-seen
-	after := time.Now()
+	after := clock.Now()
 	if got.err != nil {
 		t.Errorf("task ctx err = %v after the request was canceled, want nil", got.err)
 	}

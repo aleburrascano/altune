@@ -168,13 +168,13 @@ func TestClient_TimeoutBoundsAHungEndpoint(t *testing.T) {
 	defer close(release)
 	client := clientFor(srv, 30*time.Millisecond)
 
-	start := time.Now()
+	start := clock.Now()
 	_, err := client.SearchSongs(context.Background(), "anything")
 
 	if err == nil {
 		t.Fatal("want a timeout error")
 	}
-	if elapsed := time.Since(start); elapsed > 2*time.Second {
+	if elapsed := clock.Now().Sub(start); elapsed > 2*time.Second {
 		t.Fatalf("took %v, the timeout did not bound the call", elapsed)
 	}
 }

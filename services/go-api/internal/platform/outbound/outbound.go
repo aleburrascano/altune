@@ -54,7 +54,7 @@ var (
 	PostBytesCappedOK   = egress.PostBytesCappedOK
 	PostJSON            = egress.PostJSON
 	Send                = egress.Send
-	WithBodyCap         = egress.WithBodyCap
+	NewCappedClient     = egress.NewCappedClient
 	WithHeader          = egress.WithHeader
 
 	NewYouTubeMusicBudget        = youtubemusic.NewBudget

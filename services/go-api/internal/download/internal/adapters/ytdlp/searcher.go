@@ -58,34 +58,12 @@ type YouTubeAudioSearcher struct {
 	canaryTimeout    time.Duration
 }
 
-const defaultRemoteComponents = "ejs:github"
-
-func WithRemoteComponents(spec string) func(*YouTubeAudioSearcher) {
-	return func(s *YouTubeAudioSearcher) { s.remoteComponents = spec }
-}
-
-func WithPOTokenURL(url string) func(*YouTubeAudioSearcher) {
-	return func(s *YouTubeAudioSearcher) { s.potURL = url }
-}
-
-func WithEnvironment(name string) func(*YouTubeAudioSearcher) {
-	return func(s *YouTubeAudioSearcher) { s.environment = name }
-}
-
-func WithDownloadTimeout(timeout time.Duration) func(*YouTubeAudioSearcher) {
-	return func(s *YouTubeAudioSearcher) {
-		if timeout > 0 {
-			s.downloadTimeout = timeout
-		}
-	}
-}
-
-func WithCanaryTimeout(timeout time.Duration) func(*YouTubeAudioSearcher) {
-	return func(s *YouTubeAudioSearcher) {
-		if timeout > 0 {
-			s.canaryTimeout = timeout
-		}
-	}
+type SearcherSettings struct {
+	RemoteComponents string
+	POTokenURL       string
+	Environment      string
+	DownloadTimeout  time.Duration
+	CanaryTimeout    time.Duration
 }
 
 var (
@@ -93,7 +71,7 @@ var (
 	ErrSearcherSleeperRequired = errors.New("the yt-dlp searcher needs a sleeper")
 )
 
-func NewYtDlpAudioSearcher(ffmpegLocation, cookieFile, jsRuntime string, now clock.Func, sleep clock.Sleeper, opts ...func(*YouTubeAudioSearcher)) (*YouTubeAudioSearcher, error) {
+func NewYtDlpAudioSearcher(ffmpegLocation, cookieFile, jsRuntime string, now clock.Func, sleep clock.Sleeper, settings SearcherSettings) (*YouTubeAudioSearcher, error) {
 	if err := requirePorts(now, sleep); err != nil {
 		return nil, err
 	}
@@ -101,7 +79,9 @@ func NewYtDlpAudioSearcher(ffmpegLocation, cookieFile, jsRuntime string, now clo
 		ffmpegLocation:   ffmpegLocation,
 		cookieFile:       cookieFile,
 		jsRuntime:        jsRuntime,
-		remoteComponents: defaultRemoteComponents,
+		environment:      settings.Environment,
+		remoteComponents: settings.RemoteComponents,
+		potURL:           settings.POTokenURL,
 		now:              now,
 		sleep:            sleep,
 		searchTimeout:    searchTimeout,
@@ -109,15 +89,18 @@ func NewYtDlpAudioSearcher(ffmpegLocation, cookieFile, jsRuntime string, now clo
 		previewTimeout:   previewTimeout,
 		canaryTimeout:    canaryTimeout,
 	}
-	for _, opt := range opts {
-		opt(s)
+	if settings.DownloadTimeout > 0 {
+		s.downloadTimeout = settings.DownloadTimeout
+	}
+	if settings.CanaryTimeout > 0 {
+		s.canaryTimeout = settings.CanaryTimeout
 	}
 	s.inspections = expiringcache.New[string, inspection](inspectCacheTTL, inspectCacheMax, now)
 	return s, nil
 }
 
-func MustNewYtDlpAudioSearcher(ffmpegLocation, cookieFile, jsRuntime string, now clock.Func, sleep clock.Sleeper, opts ...func(*YouTubeAudioSearcher)) *YouTubeAudioSearcher {
-	s, err := NewYtDlpAudioSearcher(ffmpegLocation, cookieFile, jsRuntime, now, sleep, opts...)
+func MustNewYtDlpAudioSearcher(ffmpegLocation, cookieFile, jsRuntime string, now clock.Func, sleep clock.Sleeper, settings SearcherSettings) *YouTubeAudioSearcher {
+	s, err := NewYtDlpAudioSearcher(ffmpegLocation, cookieFile, jsRuntime, now, sleep, settings)
 	if err != nil {
 		panic(err)
 	}

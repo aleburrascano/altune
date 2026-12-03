@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"altune/go-api/internal/platform/monitoring/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/events/eventstest"
@@ -19,7 +20,7 @@ import (
 const tapBufferSize = 256
 
 func TestSubscribeAll_CapturesNeverSeenUser(t *testing.T) {
-	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor")), time.Now)
+	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	tap, cancel, err := tp.SubscribeAll()
 	if err != nil {
 		t.Fatalf("SubscribeAll: %v", err)
@@ -43,7 +44,7 @@ func TestSubscribeAll_CapturesNeverSeenUser(t *testing.T) {
 }
 
 func TestPublish_StampsCorrelationIDFromContext(t *testing.T) {
-	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor")), time.Now)
+	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	tap, cancel, err := tp.SubscribeAll()
 	if err != nil {
 		t.Fatalf("SubscribeAll: %v", err)
@@ -64,7 +65,7 @@ func TestPublish_StampsCorrelationIDFromContext(t *testing.T) {
 }
 
 func TestPublish_ContextWithoutCorrelationIDYieldsEmptyCorrID(t *testing.T) {
-	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor")), time.Now)
+	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	tap, cancel, err := tp.SubscribeAll()
 	if err != nil {
 		t.Fatalf("SubscribeAll: %v", err)
@@ -84,7 +85,7 @@ func TestPublish_ContextWithoutCorrelationIDYieldsEmptyCorrID(t *testing.T) {
 }
 
 func TestSubscribeAll_SingleConsumer(t *testing.T) {
-	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor")), time.Now)
+	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	_, cancel, err := tp.SubscribeAll()
 	if err != nil {
 		t.Fatalf("first SubscribeAll: %v", err)
@@ -97,7 +98,7 @@ func TestSubscribeAll_SingleConsumer(t *testing.T) {
 }
 
 func TestSubscribeAll_SlowConsumerDropsNotBlocks(t *testing.T) {
-	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor")), time.Now)
+	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	_, cancel, err := tp.SubscribeAll()
 	if err != nil {
 		t.Fatalf("SubscribeAll: %v", err)
@@ -114,7 +115,7 @@ func TestSubscribeAll_SlowConsumerDropsNotBlocks(t *testing.T) {
 }
 
 func TestTap_ReleasedAfterCancel(t *testing.T) {
-	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor")), time.Now)
+	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	_, cancel, err := tp.SubscribeAll()
 	if err != nil {
 		t.Fatalf("SubscribeAll: %v", err)
@@ -128,7 +129,7 @@ func TestTap_ReleasedAfterCancel(t *testing.T) {
 }
 
 func TestPublish_SubjectOmitsUserAuthoredText(t *testing.T) {
-	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor")), time.Now)
+	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	tap, cancel, err := tp.SubscribeAll()
 	if err != nil {
 		t.Fatalf("SubscribeAll: %v", err)
@@ -144,8 +145,8 @@ func TestPublish_SubjectOmitsUserAuthoredText(t *testing.T) {
 }
 
 func TestTap_EmitReachesSubscriberWithoutTouchingInnerPublisher(t *testing.T) {
-	bus := events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor"))
-	tp := service.MustNewEventTap(bus, time.Now)
+	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	tp := service.MustNewEventTap(bus, clock.Now)
 	ch, cancel, err := tp.SubscribeAll()
 	if err != nil {
 		t.Fatalf("SubscribeAll: %v", err)
@@ -177,7 +178,7 @@ func TestTap_EmitReachesSubscriberWithoutTouchingInnerPublisher(t *testing.T) {
 
 func newTap(t *testing.T, now func() time.Time) *service.EventTap {
 	t.Helper()
-	bus := events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	return service.MustNewEventTap(bus, now)
 }
 
@@ -216,7 +217,7 @@ func TestTapClock_ActivityEventCarriesTheInjectedTime(t *testing.T) {
 }
 
 func TestNewEventTap_RefusesANilClock(t *testing.T) {
-	bus := events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 
 	tp, err := service.NewEventTap(bus, nil)
 

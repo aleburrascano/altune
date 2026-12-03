@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/search/internal/adapters/spotify"
 	"altune/go-api/internal/search/internal/contracttest"
 	"altune/go-api/internal/search/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -54,7 +55,7 @@ func TestAdapterSearchTimeouts(t *testing.T) {
 		got  time.Duration
 		want time.Duration
 	}{
-		{"spotify", spotify.NewSpotifyAdapter(http.DefaultClient, time.Now).SearchTimeout(), 5 * time.Second},
+		{"spotify", spotify.NewSpotifyAdapter(http.DefaultClient, clock.Now).SearchTimeout(), 5 * time.Second},
 	}
 	for _, tt := range tests {
 		if tt.got != tt.want {
@@ -65,7 +66,7 @@ func TestAdapterSearchTimeouts(t *testing.T) {
 
 func TestAdapterSupportedKinds_allThree(t *testing.T) {
 	for name, kinds := range map[string]map[domain.ResultKind]bool{
-		"spotify": spotify.NewSpotifyAdapter(http.DefaultClient, time.Now).SupportedKinds(),
+		"spotify": spotify.NewSpotifyAdapter(http.DefaultClient, clock.Now).SupportedKinds(),
 	} {
 		if !kinds[domain.ResultKindTrack] || !kinds[domain.ResultKindAlbum] || !kinds[domain.ResultKindArtist] {
 			t.Errorf("%s SupportedKinds = %v, want track+album+artist", name, kinds)
@@ -78,7 +79,7 @@ func TestArtworkSourceTags(t *testing.T) {
 		got  domain.ProviderKey
 		want string
 	}{
-		{spotify.NewSpotifyAdapter(http.DefaultClient, time.Now).ArtworkSource(), "spotify"},
+		{spotify.NewSpotifyAdapter(http.DefaultClient, clock.Now).ArtworkSource(), "spotify"},
 		{spotify.NewSpotifyArtworkLookup(http.DefaultClient).ArtworkSource(), "spotify"},
 	}
 	for _, tt := range tests {

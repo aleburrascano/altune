@@ -3,6 +3,7 @@ package contracttest
 import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	sharedids "altune/go-api/internal/shared/ids"
 	"context"
 	"errors"
@@ -23,7 +24,7 @@ type TrackRepositoryUnderTest interface {
 
 func contractTrack(t *testing.T, userId sharedids.UserId) *domain.Track {
 	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title-" + randomIDs.NewString()[:8], Artist: "Artist-" + randomIDs.NewString()[:8], Album: "Album"}, time.Now, randomIDs)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title-" + randomIDs.NewString()[:8], Artist: "Artist-" + randomIDs.NewString()[:8], Album: "Album"}, clock.Now, randomIDs)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}
@@ -119,7 +120,7 @@ func (s *trackRepositorySuite) secondAddWithSameDedupKeyReturnsStoredTrack(t *te
 	first := contractTrack(t, userId)
 	contractAdd(t, repo, first)
 
-	second, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: first.Title(), Artist: first.Artist(), Album: first.Album()}, time.Now, randomIDs)
+	second, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: first.Title(), Artist: first.Artist(), Album: first.Album()}, clock.Now, randomIDs)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}
@@ -202,7 +203,7 @@ func (s *trackRepositorySuite) listByIDsReturnsOwnersRequestedTracks(t *testing.
 func (s *trackRepositorySuite) listPagesWithLimitOffsetAndTotal(t *testing.T) {
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
-	base := time.Now().UTC()
+	base := clock.Now().UTC()
 	ids := make([]domain.TrackId, 3)
 	for i := range ids {
 		track := contractTrack(t, userId)
@@ -475,7 +476,7 @@ func (s *trackRepositoryLibraryCapSuite) dedupReplayAtCapReturnsStoredTrack(t *t
 	for range contractLibraryCap - 1 {
 		contractAdd(t, repo, contractTrack(t, userId))
 	}
-	replay, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: first.Title(), Artist: first.Artist(), Album: first.Album()}, time.Now, randomIDs)
+	replay, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: first.Title(), Artist: first.Artist(), Album: first.Album()}, clock.Now, randomIDs)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}

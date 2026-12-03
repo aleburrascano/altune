@@ -147,8 +147,8 @@ func validClaims(sub string) jwt.RegisteredClaims {
 		Subject:   sub,
 		Issuer:    testIssuer,
 		Audience:  jwt.ClaimStrings{testAudience},
-		ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
-		IssuedAt:  jwt.NewNumericDate(time.Now()),
+		ExpiresAt: jwt.NewNumericDate(clock.Now().Add(time.Hour)),
+		IssuedAt:  jwt.NewNumericDate(clock.Now()),
 	}
 }
 
@@ -175,7 +175,7 @@ func TestRejectsExpiredToken(t *testing.T) {
 	v := jwksVerifier(srv)
 
 	claims := validClaims("owner-sub")
-	claims.ExpiresAt = jwt.NewNumericDate(time.Now().Add(-time.Hour))
+	claims.ExpiresAt = jwt.NewNumericDate(clock.Now().Add(-time.Hour))
 	token := es256Token(t, key, "kid-1", claims)
 	if _, err := v.Verify(context.Background(), token); err == nil {
 		t.Fatal("expired token verified, want error")
@@ -304,7 +304,7 @@ func TestVerifiesTokenWithStringEncodedAudience(t *testing.T) {
 		"sub": "owner-sub",
 		"iss": testIssuer,
 		"aud": testAudience,
-		"exp": time.Now().Add(time.Hour).Unix(),
+		"exp": clock.Now().Add(time.Hour).Unix(),
 	}
 	tok := jwt.NewWithClaims(jwt.SigningMethodES256, wireClaims)
 	tok.Header["kid"] = "kid-1"

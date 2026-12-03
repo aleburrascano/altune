@@ -297,7 +297,7 @@ func TestEmitSearchEvent_PayloadShape(t *testing.T) {
 		results = append(results, memory.DeezerTrack("Humble Take "+string(rune('A'+i)), "Artist", float64(100-i)))
 	}
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: results}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Events = store }, service.WithExploration(1.0))
+	svc := memory.NewSearchServiceConfigured(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Events = store }, service.SearchSettings{ExplorationRate: 1.0})
 
 	user := memory.NewUser()
 	out, err := svc.Execute(context.Background(), user, memory.NewQuery(t, "humble"))
@@ -439,7 +439,7 @@ func TestInspectSearch_BypassesResultCacheAndTruncates(t *testing.T) {
 
 func TestMaybeExplore_FewerThanTwoResultsNeverExplores(t *testing.T) {
 	bg := memory.NewTracker(t)
-	svc := memory.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now), service.WithExploration(1.0))
+	svc := memory.NewSearchServiceSettings(t, bg, nil, service.NewCircuitBreaker(clock.Now), service.SearchSettings{ExplorationRate: 1.0})
 	one := []domain.SearchResult{memory.NewResult(0, "solo")}
 	if _, explored := svc.MaybeExplore(one); explored {
 		t.Error("a single result cannot be reordered — must not count as explored")
@@ -469,7 +469,7 @@ func TestMaybeExplore_ShufflesByTheGivenDrawsAndStaysPutWhenTheDrawMissesTheRate
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			svc := memory.NewSearchServiceWith(t, bg, nil, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ExplorationDraw = tc.draws }, service.WithExploration(0.5))
+			svc := memory.NewSearchServiceConfigured(t, bg, nil, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ExplorationDraw = tc.draws }, service.SearchSettings{ExplorationRate: 0.5})
 
 			got, explored := svc.MaybeExplore(three)
 
@@ -480,14 +480,14 @@ func TestMaybeExplore_ShufflesByTheGivenDrawsAndStaysPutWhenTheDrawMissesTheRate
 	}
 }
 
-func TestOptions_OutOfRangeValuesAreRefused(t *testing.T) {
-	for name, opt := range map[string]service.Option{
-		"zero exploration rate":     service.WithExploration(0),
-		"negative exploration rate": service.WithExploration(-0.5),
-		"zero deadline":             service.WithSearchDeadline(0),
-		"negative deadline":         service.WithSearchDeadline(-time.Second),
+func TestSettings_OutOfRangeValuesAreRefused(t *testing.T) {
+	for name, settings := range map[string]service.SearchSettings{
+		"negative exploration rate": {ExplorationRate: -0.5},
+		"negative deadline":         {Deadline: -time.Second},
+		"zero provider timeout":     {ProviderTimeouts: map[domain.ProviderName]time.Duration{domain.ProviderDeezer: 0}},
+		"negative provider timeout": {ProviderTimeouts: map[domain.ProviderName]time.Duration{domain.ProviderDeezer: -time.Second}},
 	} {
-		_, err := service.NewSearchService(memory.NewTracker(t), nil, service.NewCircuitBreaker(clock.Now), service.AbsentCollaborators(), opt)
+		_, err := service.NewSearchService(memory.NewTracker(t), nil, service.NewCircuitBreaker(clock.Now), service.AbsentCollaborators(), settings)
 		if !errors.Is(err, domain.ErrInvalidSearchOption) {
 			t.Errorf("%s: err = %v, want query.ErrInvalidOption", name, err)
 		}
@@ -499,10 +499,10 @@ func TestNewService_RefusesEveryMissingCollaborator(t *testing.T) {
 	cb := service.NewCircuitBreaker(clock.Now)
 	for name, build := range map[string]func() (*service.SearchService, error){
 		"tracker": func() (*service.SearchService, error) {
-			return service.NewSearchService(nil, nil, cb, service.AbsentCollaborators())
+			return service.NewSearchService(nil, nil, cb, service.AbsentCollaborators(), service.SearchSettings{})
 		},
 		"circuitBreaker": func() (*service.SearchService, error) {
-			return service.NewSearchService(bg, nil, nil, service.AbsentCollaborators())
+			return service.NewSearchService(bg, nil, nil, service.AbsentCollaborators(), service.SearchSettings{})
 		},
 		"artwork":         withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.Artwork = nil }),
 		"related":         withoutCollaborator(bg, cb, func(c *service.Collaborators) { c.Related = nil }),
@@ -535,14 +535,14 @@ func withoutCollaborator(bg *background.Tracker, cb *service.CircuitBreaker, dro
 	return func() (*service.SearchService, error) {
 		c := service.AbsentCollaborators()
 		drop(&c)
-		return service.NewSearchService(bg, nil, cb, c)
+		return service.NewSearchService(bg, nil, cb, c, service.SearchSettings{})
 	}
 }
 
 func TestNewService_AllAbsentCollaboratorsServeASearchUnchanged(t *testing.T) {
 	bg := memory.NewTracker(t)
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 90)}}
-	svc, err := service.NewSearchService(bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), service.AbsentCollaborators())
+	svc, err := service.NewSearchService(bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), service.AbsentCollaborators(), service.SearchSettings{})
 	if err != nil {
 		t.Fatalf("NewSearchService: %v", err)
 	}
@@ -552,10 +552,10 @@ func TestNewService_AllAbsentCollaboratorsServeASearchUnchanged(t *testing.T) {
 	}
 }
 
-func rankedArtists(t *testing.T, providers []ports.SearchProvider, opts ...service.Option) []string {
+func rankedArtists(t *testing.T, providers []ports.SearchProvider, settings service.SearchSettings) []string {
 	t.Helper()
 	bg := memory.NewTracker(t)
-	return memory.Subtitles(runSearch(t, memory.NewSearchService(t, bg, providers, service.NewCircuitBreaker(clock.Now), opts...), "humble").Results)
+	return memory.Subtitles(runSearch(t, memory.NewSearchServiceSettings(t, bg, providers, service.NewCircuitBreaker(clock.Now), settings), "humble").Results)
 }
 
 func TestWithTailDemotion_RanksAnUnidentifiedSoundCloudTrackLast(t *testing.T) {
@@ -569,10 +569,10 @@ func TestWithTailDemotion_RanksAnUnidentifiedSoundCloudTrackLast(t *testing.T) {
 			}},
 		}
 	}
-	if got, want := rankedArtists(t, providers()), []string{"Tail Artist", "Solid Artist"}; !slices.Equal(got, want) {
+	if got, want := rankedArtists(t, providers(), service.SearchSettings{}), []string{"Tail Artist", "Solid Artist"}; !slices.Equal(got, want) {
 		t.Fatalf("without the option: %v, want %v (the more popular track first)", got, want)
 	}
-	if got, want := rankedArtists(t, providers(), service.WithTailDemotion()), []string{"Solid Artist", "Tail Artist"}; !slices.Equal(got, want) {
+	if got, want := rankedArtists(t, providers(), service.SearchSettings{TailDemotion: true}), []string{"Solid Artist", "Tail Artist"}; !slices.Equal(got, want) {
 		t.Errorf("with tail demotion: %v, want %v", got, want)
 	}
 }
@@ -585,10 +585,10 @@ func TestWithCrossKindProminence_RanksTheMoreProminentTrackFirst(t *testing.T) {
 	providers := func() []ports.SearchProvider {
 		return []ports.SearchProvider{&memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{popular, prominent}}}
 	}
-	if got, want := rankedArtists(t, providers()), []string{"Popular Artist", "Prominent Artist"}; !slices.Equal(got, want) {
+	if got, want := rankedArtists(t, providers(), service.SearchSettings{}), []string{"Popular Artist", "Prominent Artist"}; !slices.Equal(got, want) {
 		t.Fatalf("without the option: %v, want %v (the more popular track first)", got, want)
 	}
-	if got, want := rankedArtists(t, providers(), service.WithCrossKindProminence()), []string{"Prominent Artist", "Popular Artist"}; !slices.Equal(got, want) {
+	if got, want := rankedArtists(t, providers(), service.SearchSettings{CrossKindProminence: true}), []string{"Prominent Artist", "Popular Artist"}; !slices.Equal(got, want) {
 		t.Errorf("with cross-kind prominence: %v, want %v", got, want)
 	}
 }
@@ -827,9 +827,9 @@ func TestIngestVocabulary_UsesOrganicOrderNotExploredShuffle(t *testing.T) {
 	for i := 0; i < 20; i++ {
 		results = append(results, memory.DeezerTrack("Humble Take "+string(rune('A'+i)), "Artist "+string(rune('A'+i)), float64(100-i)))
 	}
-	newSvc := func(store *memory.FakeVocabularyStore, opts ...service.Option) *service.SearchService {
+	newSvc := func(store *memory.FakeVocabularyStore, settings service.SearchSettings) *service.SearchService {
 		p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: results}
-		return memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = store }, opts...)
+		return memory.NewSearchServiceConfigured(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = store }, settings)
 	}
 	capture := func(store *memory.FakeVocabularyStore) *[]string {
 		var mu sync.Mutex
@@ -848,8 +848,8 @@ func TestIngestVocabulary_UsesOrganicOrderNotExploredShuffle(t *testing.T) {
 		organicTerms := capture(organicStore)
 		exploredTerms := capture(exploredStore)
 
-		organicSvc := newSvc(organicStore)
-		exploredSvc := newSvc(exploredStore, service.WithExploration(1.0))
+		organicSvc := newSvc(organicStore, service.SearchSettings{})
+		exploredSvc := newSvc(exploredStore, service.SearchSettings{ExplorationRate: 1.0})
 
 		runSearch(t, organicSvc, "humble")
 		bg.Wait()
@@ -876,7 +876,7 @@ func TestIngestVocabulary_UsesOrganicOrderNotExploredShuffle(t *testing.T) {
 
 func TestMaybeExplore_AlwaysExploresClonesAndKeepsMembers(t *testing.T) {
 	bg := memory.NewTracker(t)
-	svc := memory.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now), service.WithExploration(1.0))
+	svc := memory.NewSearchServiceSettings(t, bg, nil, service.NewCircuitBreaker(clock.Now), service.SearchSettings{ExplorationRate: 1.0})
 	in := []domain.SearchResult{memory.NewResult(0, "a"), memory.NewResult(0, "b"), memory.NewResult(0, "c")}
 	out, explored := svc.MaybeExplore(in)
 

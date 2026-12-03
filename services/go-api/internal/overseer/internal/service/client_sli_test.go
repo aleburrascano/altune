@@ -3,6 +3,7 @@ package service_test
 import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"context"
 	"errors"
 	"testing"
@@ -135,7 +136,7 @@ func TestClientSLIs_AFailedReadKeepsTheCursorSoNothingIsLost(t *testing.T) {
 }
 
 func TestClientSLIs_AreAbsentWithoutAClientSLIReader(t *testing.T) {
-	b := service.NewDomainQualityBucket(service.DomainQualityDeps{Reader: domainQualityFakeReader{}, Now: time.Now})
+	b := service.NewDomainQualityBucket(service.DomainQualityDeps{Reader: domainQualityFakeReader{}, Now: clock.Now})
 
 	slos := domainQualitySnapData(t, b.Snapshot()).SLOs
 

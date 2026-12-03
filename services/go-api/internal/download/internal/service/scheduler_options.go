@@ -8,39 +8,27 @@ import (
 	"time"
 )
 
-func WithSchedulerPaused(paused bool) func(*BackgroundAcquisitionScheduler) {
-	return func(s *BackgroundAcquisitionScheduler) { s.gate.paused.Store(paused) }
+type SchedulerSettings struct {
+	Paused            bool
+	DrainBudget       time.Duration
+	LeaseDuration     time.Duration
+	HeartbeatInterval time.Duration
+	PollInterval      time.Duration
 }
 
-func WithDrainBudget(d time.Duration) func(*BackgroundAcquisitionScheduler) {
-	return func(s *BackgroundAcquisitionScheduler) {
-		if d > 0 {
-			s.drainBudget = d
-		}
+func (s *BackgroundAcquisitionScheduler) applySettings(settings SchedulerSettings) {
+	s.gate.paused.Store(settings.Paused)
+	if settings.DrainBudget > 0 {
+		s.drainBudget = settings.DrainBudget
 	}
-}
-
-func WithLeaseDuration(d time.Duration) func(*BackgroundAcquisitionScheduler) {
-	return func(s *BackgroundAcquisitionScheduler) {
-		if d > 0 {
-			s.leaseDuration = d
-		}
+	if settings.LeaseDuration > 0 {
+		s.leaseDuration = settings.LeaseDuration
 	}
-}
-
-func WithHeartbeatInterval(d time.Duration) func(*BackgroundAcquisitionScheduler) {
-	return func(s *BackgroundAcquisitionScheduler) {
-		if d > 0 {
-			s.heartbeatInterval = d
-		}
+	if settings.HeartbeatInterval > 0 {
+		s.heartbeatInterval = settings.HeartbeatInterval
 	}
-}
-
-func WithPollInterval(d time.Duration) func(*BackgroundAcquisitionScheduler) {
-	return func(s *BackgroundAcquisitionScheduler) {
-		if d > 0 {
-			s.pollInterval = d
-		}
+	if settings.PollInterval > 0 {
+		s.pollInterval = settings.PollInterval
 	}
 }
 

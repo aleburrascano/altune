@@ -93,25 +93,7 @@ type LogsConsumer struct {
 	outage  outage
 }
 
-type LogsConsumerOption func(*LogsConsumer)
-
-func WithLogsHTTPClient(h *http.Client) LogsConsumerOption {
-	return func(c *LogsConsumer) {
-		if h != nil {
-			c.http = h
-		}
-	}
-}
-
-func WithLogsStreamPath(p string) LogsConsumerOption {
-	return func(c *LogsConsumer) {
-		if strings.TrimSpace(p) != "" {
-			c.path = p
-		}
-	}
-}
-
-func NewLogsConsumer(baseURL string, tokens domain.TokenSource, clk Clock, backoff Backoff, opts ...LogsConsumerOption) (*LogsConsumer, error) {
+func NewLogsConsumer(baseURL string, tokens domain.TokenSource, clk Clock, backoff Backoff, settings StreamSettings) (*LogsConsumer, error) {
 	if tokens == nil {
 		return nil, errors.New("goapi: nil TokenSource")
 	}
@@ -129,8 +111,11 @@ func NewLogsConsumer(baseURL string, tokens domain.TokenSource, clk Clock, backo
 		outage:  outage{clk: clk},
 		bufSize: defaultEventBuffer,
 	}
-	for _, opt := range opts {
-		opt(c)
+	if settings.HTTPClient != nil {
+		c.http = settings.HTTPClient
+	}
+	if strings.TrimSpace(settings.StreamPath) != "" {
+		c.path = settings.StreamPath
 	}
 	c.records = NewDropOldestQueue[domain.LogRecord](c.bufSize)
 	return c, nil

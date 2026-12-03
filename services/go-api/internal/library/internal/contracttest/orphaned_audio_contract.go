@@ -3,6 +3,7 @@ package contracttest
 import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"testing"
 	"time"
@@ -68,7 +69,7 @@ func (c *orphanedAudioSuite) usage(t *testing.T, q ports.OrphanedAudioQueue, ref
 
 func (c *orphanedAudioSuite) newTrack(t *testing.T, userId ids.UserId, audioRef string) *domain.Track {
 	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title-" + randomIDs.NewString()[:8], Artist: "Artist-" + randomIDs.NewString()[:8], Album: "Album"}, time.Now, randomIDs)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title-" + randomIDs.NewString()[:8], Artist: "Artist-" + randomIDs.NewString()[:8], Album: "Album"}, clock.Now, randomIDs)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}
@@ -95,7 +96,7 @@ func (c *orphanedAudioSuite) futureNotBeforeIsListedOnlyOncePassed(t *testing.T)
 	q, _ := c.newQueue(t)
 	userId := randomIDs.NewUserId()
 	held, due := c.refFor(userId), c.refFor(userId)
-	for ref, notBefore := range map[string]time.Time{held: time.Now().Add(time.Hour), due: time.Now().Add(-time.Minute)} {
+	for ref, notBefore := range map[string]time.Time{held: clock.Now().Add(time.Hour), due: clock.Now().Add(-time.Minute)} {
 		orphan := ports.OrphanedAudio{AudioRef: ref, UserId: userId, TrackId: randomIDs.NewTrackId(), NotBefore: notBefore}
 		if err := q.RecordOrphanedAudio(t.Context(), orphan); err != nil {
 			t.Fatalf("RecordOrphanedAudio: %v", err)

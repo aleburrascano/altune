@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/playback/internal/service"
 	"altune/go-api/internal/shared/apispec"
 	"altune/go-api/internal/shared/apispec/apispectest"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/requestuser"
 	"encoding/json"
@@ -13,7 +14,6 @@ import (
 	"net/http/httptest"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -202,7 +202,7 @@ func TestOpenAPI_TheRealHandlerNeverSendsANilArrayWhateverIsStored(t *testing.T)
 			NaturalOrder: maybeNil(rt, "natural_order"),
 		}}
 		lookup := rapid.SampledFrom(lookups).Draw(rt, "lookup")
-		h := handler.MustNewQueueHandler(service.MustNewQueueService(repo, lookup, time.Now), handler.DefaultQueueSaveLimit(), time.Now, noopRateLimitMetrics{})
+		h := handler.MustNewQueueHandler(service.MustNewQueueService(repo, lookup, clock.Now), handler.DefaultQueueSaveLimit(), clock.Now, noopRateLimitMetrics{})
 		req := httptest.NewRequest(http.MethodGet, "/queue-state", nil)
 		req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(uuid.New())))
 		rec := httptest.NewRecorder()

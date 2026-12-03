@@ -2,6 +2,7 @@ package contracttest
 
 import (
 	"altune/go-api/internal/library/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	sharedids "altune/go-api/internal/shared/ids"
 	"context"
 	"errors"
@@ -81,7 +82,7 @@ func contractSameIds(t *testing.T, label string, got, want []domain.TrackId) {
 
 func PlaylistRepositoryContract(t *testing.T, newRepo func(t *testing.T) PlaylistRepositoryUnderTest) {
 	suite := &playlistContractSuite{
-		now:     time.Now().UTC(),
+		now:     clock.Now().UTC(),
 		newRepo: newRepo,
 	}
 

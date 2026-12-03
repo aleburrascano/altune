@@ -103,7 +103,7 @@ type RefreshingTokenSource struct {
 	signIn         *passwordCredentials
 	anonKey        string
 	http           *http.Client
-	now            func() time.Time
+	now            clock.Func
 
 	store RefreshTokenStore
 
@@ -130,28 +130,15 @@ type refreshCall struct {
 	err   error
 }
 
-type RefreshingOption func(*RefreshingTokenSource)
-
-func WithRefreshHTTPClient(h *http.Client) RefreshingOption {
-	return func(s *RefreshingTokenSource) {
-		if h != nil {
-			s.http = h
-		}
-	}
+type RefreshSettings struct {
+	HTTPClient    *http.Client
+	GrantEmail    string
+	GrantPassword string
 }
 
 type passwordCredentials struct {
 	email    string
 	password string
-}
-
-func WithPasswordGrant(email, password string) RefreshingOption {
-	return func(s *RefreshingTokenSource) {
-		if !passwordGrantComplete(email, password) {
-			return
-		}
-		s.signIn = &passwordCredentials{email: strings.TrimSpace(email), password: password}
-	}
 }
 
 func passwordGrantComplete(email, password string) bool {
@@ -229,7 +216,7 @@ func writeTokenFile(f *os.File, token string) error {
 	return nil
 }
 
-func NewRefreshingTokenSource(ctx context.Context, supabaseURL, anonKey, refreshToken string, now clock.Func, store RefreshTokenStore, opts ...RefreshingOption) (*RefreshingTokenSource, error) {
+func NewRefreshingTokenSource(ctx context.Context, supabaseURL, anonKey, refreshToken string, now clock.Func, store RefreshTokenStore, settings RefreshSettings) (*RefreshingTokenSource, error) {
 	base, err := parseBaseURL(supabaseURL)
 	if err != nil {
 		return nil, err
@@ -248,8 +235,11 @@ func NewRefreshingTokenSource(ctx context.Context, supabaseURL, anonKey, refresh
 		store:          store,
 		backoff:        newExpBackoff(refreshBackoffBase, refreshBackoffMax),
 	}
-	for _, opt := range opts {
-		opt(s)
+	if settings.HTTPClient != nil {
+		s.http = settings.HTTPClient
+	}
+	if passwordGrantComplete(settings.GrantEmail, settings.GrantPassword) {
+		s.signIn = &passwordCredentials{email: strings.TrimSpace(settings.GrantEmail), password: settings.GrantPassword}
 	}
 	if s.refreshTok == "" && s.signIn == nil {
 		return nil, errors.New("goapi: empty Supabase refresh token")
@@ -707,12 +697,12 @@ func SelectTokenSource(ctx context.Context, getenv func(string) string, clk Cloc
 	supaURL := strings.TrimSpace(getenv(envSupabaseURL))
 	anonKey := strings.TrimSpace(getenv(envSupabaseAnon))
 	refreshTok := strings.TrimSpace(getenv(envReadOnlyRefreshToken))
-	signIn := WithPasswordGrant(getenv(envReadOnlyEmail), getenv(envReadOnlyPassword))
-	hasSignIn := passwordGrantComplete(getenv(envReadOnlyEmail), getenv(envReadOnlyPassword))
+	settings := RefreshSettings{GrantEmail: getenv(envReadOnlyEmail), GrantPassword: getenv(envReadOnlyPassword)}
+	hasSignIn := passwordGrantComplete(settings.GrantEmail, settings.GrantPassword)
 
 	if supaURL != "" && anonKey != "" && (refreshTok != "" || hasSignIn) {
 		store := FileRefreshTokenStore{Path: RefreshTokenPath(getenv)}
-		src, err := NewRefreshingTokenSource(ctx, supaURL, anonKey, refreshTok, clk.Now, store, signIn)
+		src, err := NewRefreshingTokenSource(ctx, supaURL, anonKey, refreshTok, clk.Now, store, settings)
 		if err != nil {
 			slog.WarnContext(ctx, logRefreshSource, "mode", "refreshing", logging.KeyStatus, "invalid config, degrading to source-down", logging.KeyError, err)
 			return Credentials{Source: nullTokenSource{}, Health: noHealth}

@@ -108,7 +108,7 @@ func goldenRouter(t *testing.T, svcs handler.DiscoveryServices, filler ports.Tra
 
 func goldenRouterTracked(t *testing.T, svcs handler.DiscoveryServices, filler ports.TrackNumberFiller) (chi.Router, *background.Tracker) {
 	bg := memory.NewTracker(t)
-	h := wireGoldenOwnership(t, bg, handler.MustNewDiscoveryHandler(svcs, time.Now), goldenOwned(), filler)
+	h := wireGoldenOwnership(t, bg, handler.MustNewDiscoveryHandler(svcs, clock.Now), goldenOwned(), filler)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
 	r.Mount("/discovery", h.Routes())

@@ -3,6 +3,7 @@ package app_test
 import (
 	"altune/go-api/internal/app"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/clock"
 	"context"
 	"encoding/json"
 	"net"
@@ -97,12 +98,12 @@ func TestCatalog_ADBCallTimeoutReachesOperatorLiveMetrics(t *testing.T) {
 	h, token := assembly.Handler(), signedToken(t, fixture.key, fixture.operator)
 
 	before := librarytest.MetricsSnapshot{}.DBCallTimeouts
-	start := time.Now()
+	start := clock.Now()
 	code, body := getAs(t, h, "/v1/library/albums", token)
 	if code < http.StatusInternalServerError {
 		t.Fatalf("library read against a wedged DB: status %d, want 5xx; body %s", code, body)
 	}
-	if elapsed := time.Since(start); elapsed > 15*time.Second {
+	if elapsed := clock.Now().Sub(start); elapsed > 15*time.Second {
 		t.Fatalf("library read took %v, the DB-call deadline did not bound it", elapsed)
 	}
 

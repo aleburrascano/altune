@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/background"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"errors"
@@ -170,11 +171,11 @@ func TestEnrichAlbumTracks_StalledFillIsAbandonedAtItsTenSecondDeadline(t *testi
 		bg := memory.NewTracker(t)
 		filler := stallingFiller()
 		svc := memory.NewOwnership(t, bg, fillableReader(), filler)
-		start := time.Now()
+		start := clock.Now()
 
 		<-svc.EnrichAlbumTracks(context.Background(), ids.UserId{}, []service.OwnableItem{fillableItem()})
 
-		if elapsed := time.Since(start); elapsed != 10*time.Second {
+		if elapsed := clock.Now().Sub(start); elapsed != 10*time.Second {
 			t.Errorf("stalled fill returned after %v, want it abandoned at its 10s deadline", elapsed)
 		}
 	})

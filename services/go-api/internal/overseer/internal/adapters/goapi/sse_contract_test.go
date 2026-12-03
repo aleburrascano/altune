@@ -21,7 +21,7 @@ func consumeStream(t *testing.T, stream string) (*goapi.Consumer, func()) {
 		_, _ = io.WriteString(w, stream)
 	}))
 	t.Cleanup(srv.Close)
-	c, err := goapi.NewConsumer(srv.URL, domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(time.Hour))
+	c, err := goapi.NewConsumer(srv.URL, domain.StaticTokenSource("op-token"), testClock(), fixedBackoff(time.Hour), goapi.StreamSettings{})
 	if err != nil {
 		t.Fatalf("NewConsumer: %v", err)
 	}

@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"altune/go-api/internal/download/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"testing"
@@ -33,7 +34,7 @@ func (slowAcquirer) RefuseQueued(context.Context, domain.AcquisitionJob) {}
 func TestStatus_ARunningJobReportsTheTimeSinceItWasScheduled(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acquirer := &holdingAcquirer{release: make(chan struct{})}
-		scheduler := newTestScheduler(acquirer, 1, time.Now)
+		scheduler := newTestScheduler(acquirer, 1, clock.Now)
 		defer scheduler.Shutdown(context.Background())
 		defer close(acquirer.release)
 		track := ids.NewTrackId()
@@ -57,7 +58,7 @@ func TestStatus_ARunningJobReportsTheTimeSinceItWasScheduled(t *testing.T) {
 func TestStatus_AFinishedJobReportsHowLongItRan(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acquirer := slowAcquirer{finish: make(chan struct{})}
-		scheduler := newTestScheduler(acquirer, 1, time.Now)
+		scheduler := newTestScheduler(acquirer, 1, clock.Now)
 		defer scheduler.Shutdown(context.Background())
 		track := ids.NewTrackId()
 		if err := scheduler.Schedule(context.Background(), ids.NewUserId(uuid.New()), track, ""); err != nil {

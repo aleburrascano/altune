@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/playback/internal/adapters/catalog"
 	"altune/go-api/internal/playback/internal/domain"
 	"altune/go-api/internal/playback/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
 	"context"
@@ -87,7 +88,7 @@ type testClock struct {
 	now time.Time
 }
 
-func newTestClock() *testClock { return &testClock{now: time.Now()} }
+func newTestClock() *testClock { return &testClock{now: clock.Now()} }
 
 func (c *testClock) read() time.Time {
 	c.mu.Lock()
@@ -148,7 +149,7 @@ func TestLookup_MalformedTrackId_EmitsDistinguishableSignal(t *testing.T) {
 	reader := newReader(sourceFunc(func(context.Context) (*ports.NowPlayingTrack, error) {
 		called = true
 		return &ports.NowPlayingTrack{}, nil
-	}), noopEnrichmentMetrics{}, time.Now, defaultLookupTimeout)
+	}), noopEnrichmentMetrics{}, clock.Now, defaultLookupTimeout)
 	user := testUser()
 
 	track, err := reader.Lookup(logging.ContextWithSubjectUser(context.Background(), user.String()), user, "not-a-uuid")
@@ -184,11 +185,11 @@ func TestNewNowPlayingReader_RequiresItsMetricsClockAndTimeout(t *testing.T) {
 		want  error
 	}{
 		"track source": {func() error {
-			_, err := catalog.NewGuardedSource(nil, noopEnrichmentMetrics{}, time.Now, defaultLookupTimeout)
+			_, err := catalog.NewGuardedSource(nil, noopEnrichmentMetrics{}, clock.Now, defaultLookupTimeout)
 			return err
 		}, domain.ErrCollaboratorRequired},
 		"metrics": {func() error {
-			_, err := catalog.NewGuardedSource(absentSource(), nil, time.Now, defaultLookupTimeout)
+			_, err := catalog.NewGuardedSource(absentSource(), nil, clock.Now, defaultLookupTimeout)
 			return err
 		}, domain.ErrCollaboratorRequired},
 		"clock": {func() error {
@@ -196,7 +197,7 @@ func TestNewNowPlayingReader_RequiresItsMetricsClockAndTimeout(t *testing.T) {
 			return err
 		}, domain.ErrClockRequired},
 		"timeout": {func() error {
-			_, err := catalog.NewGuardedSource(absentSource(), noopEnrichmentMetrics{}, time.Now, 0)
+			_, err := catalog.NewGuardedSource(absentSource(), noopEnrichmentMetrics{}, clock.Now, 0)
 			return err
 		}, domain.ErrInvalidTimeout},
 	}
@@ -226,7 +227,7 @@ func TestMustNewNowPlayingReader_PanicsOnANilClock(t *testing.T) {
 
 func TestLookup_ValidButAbsentTrack_StaysSilent(t *testing.T) {
 	logs := captureLogs(t)
-	reader := newReader(absentSource(), noopEnrichmentMetrics{}, time.Now, defaultLookupTimeout)
+	reader := newReader(absentSource(), noopEnrichmentMetrics{}, clock.Now, defaultLookupTimeout)
 
 	track, err := lookup(context.Background(), reader, testUser())
 	if !errors.Is(err, domain.ErrNowPlayingTrackNotFound) || track != nil {
@@ -239,7 +240,7 @@ func TestLookup_ValidButAbsentTrack_StaysSilent(t *testing.T) {
 
 func TestLookup_AbsentTrackIsNotAnEnrichmentFailureAndNeverTripsTheBreaker(t *testing.T) {
 	m := &recordingMetrics{}
-	reader := newReader(absentSource(), m, time.Now, defaultLookupTimeout)
+	reader := newReader(absentSource(), m, clock.Now, defaultLookupTimeout)
 
 	for range 20 {
 		if _, err := lookup(context.Background(), reader, testUser()); !errors.Is(err, domain.ErrNowPlayingTrackNotFound) {
@@ -253,7 +254,7 @@ func TestLookup_AbsentTrackIsNotAnEnrichmentFailureAndNeverTripsTheBreaker(t *te
 
 func TestLookup_ReturnsTheSourcesTrack(t *testing.T) {
 	want := &ports.NowPlayingTrack{Id: uuid.NewString(), Title: "Track Y", Artist: "Artist", AcquisitionStatus: "ready"}
-	reader := newReader(sourceFunc(func(context.Context) (*ports.NowPlayingTrack, error) { return want, nil }), noopEnrichmentMetrics{}, time.Now, defaultLookupTimeout)
+	reader := newReader(sourceFunc(func(context.Context) (*ports.NowPlayingTrack, error) { return want, nil }), noopEnrichmentMetrics{}, clock.Now, defaultLookupTimeout)
 
 	got, err := lookup(context.Background(), reader, testUser())
 	if err != nil || got != want {
@@ -268,7 +269,7 @@ func TestLookup_PassesTheParsedIdAndUserToTheSource(t *testing.T) {
 	var gotId ids.TrackId
 	reader := newReader(trackSourceFunc(func(userId ids.UserId, trackId ids.TrackId) {
 		gotUser, gotId = userId, trackId
-	}), noopEnrichmentMetrics{}, time.Now, defaultLookupTimeout)
+	}), noopEnrichmentMetrics{}, clock.Now, defaultLookupTimeout)
 
 	if _, err := reader.Lookup(context.Background(), user, strings.ToUpper(id.String())); err != nil {
 		t.Fatalf("Lookup: %v", err)
@@ -287,7 +288,7 @@ func (f trackSourceFunc) NowPlayingTrack(_ context.Context, userId ids.UserId, i
 
 func TestLookup_EnrichmentFailure_IncrementsMetric(t *testing.T) {
 	m := &recordingMetrics{}
-	reader := newReader(failingSource(), m, time.Now, defaultLookupTimeout)
+	reader := newReader(failingSource(), m, clock.Now, defaultLookupTimeout)
 
 	if _, err := lookup(context.Background(), reader, testUser()); !errors.Is(err, domain.ErrTrackSourceUnavailable) {
 		t.Fatalf("precondition: a failing catalog lookup must surface its error, got %v", err)
@@ -302,7 +303,7 @@ func TestLookup_EnrichmentFailure_IncrementsMetric(t *testing.T) {
 
 func TestLookup_Timeout_IncrementsBothMetrics(t *testing.T) {
 	m := &recordingMetrics{}
-	reader := newReader(blockingSource(nil), m, time.Now, testLookupTimeout)
+	reader := newReader(blockingSource(nil), m, clock.Now, testLookupTimeout)
 
 	if _, err := lookup(context.Background(), reader, testUser()); err == nil {
 		t.Fatal("precondition: a stalled catalog lookup must time out with an error")
@@ -317,7 +318,7 @@ func TestLookup_Timeout_IncrementsBothMetrics(t *testing.T) {
 
 func TestLookup_ClientCancellation_RecordsNoMetric(t *testing.T) {
 	m := &recordingMetrics{}
-	reader := newReader(blockingSource(nil), m, time.Now, testLookupTimeout)
+	reader := newReader(blockingSource(nil), m, clock.Now, testLookupTimeout)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -332,7 +333,7 @@ func TestLookup_ClientCancellation_RecordsNoMetric(t *testing.T) {
 }
 
 func TestLookup_DerivesDeadlineWhenDependencyBlocks(t *testing.T) {
-	reader := newReader(blockingSource(make(chan struct{})), noopEnrichmentMetrics{}, time.Now, testLookupTimeout)
+	reader := newReader(blockingSource(make(chan struct{})), noopEnrichmentMetrics{}, clock.Now, testLookupTimeout)
 
 	done := make(chan error, 1)
 	go func() {
@@ -354,11 +355,11 @@ func TestLookup_DefaultDeadlineIsThreeSeconds(t *testing.T) {
 	if testing.Short() {
 		t.Skip("waits out the 3s production now-playing lookup deadline")
 	}
-	reader := newReader(blockingSource(nil), noopEnrichmentMetrics{}, time.Now, defaultLookupTimeout)
+	reader := newReader(blockingSource(nil), noopEnrichmentMetrics{}, clock.Now, defaultLookupTimeout)
 
-	start := time.Now()
+	start := clock.Now()
 	_, err := lookup(context.Background(), reader, testUser())
-	elapsed := time.Since(start)
+	elapsed := clock.Now().Sub(start)
 
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
@@ -370,7 +371,7 @@ func TestLookup_DefaultDeadlineIsThreeSeconds(t *testing.T) {
 
 func TestLookup_FastFailsAfterSustainedCatalogOutage(t *testing.T) {
 	m := &recordingMetrics{}
-	reader := newReader(blockingSource(nil), m, time.Now, testLookupTimeout)
+	reader := newReader(blockingSource(nil), m, clock.Now, testLookupTimeout)
 	user := testUser()
 
 	for i := 0; i < enrichmentFailureThreshold; i++ {
@@ -379,9 +380,9 @@ func TestLookup_FastFailsAfterSustainedCatalogOutage(t *testing.T) {
 		}
 	}
 
-	start := time.Now()
+	start := clock.Now()
 	_, err := lookup(context.Background(), reader, user)
-	elapsed := time.Since(start)
+	elapsed := clock.Now().Sub(start)
 
 	if err == nil || m.read(&m.breakerRejected) != 1 {
 		t.Fatalf("err = %v with %d rejections, want the open breaker to fast-fail the call", err, m.read(&m.breakerRejected))
@@ -447,7 +448,7 @@ func TestLookup_AnAbsentTrackAsTheRecoveryProbeClosesTheBreaker(t *testing.T) {
 func TestLookup_AnAbsentTrackResetsTheConsecutiveFailureCount(t *testing.T) {
 	m := &recordingMetrics{}
 	catalog := &switchableSource{current: failingSource()}
-	reader := newReader(catalog, m, time.Now, defaultLookupTimeout)
+	reader := newReader(catalog, m, clock.Now, defaultLookupTimeout)
 	user := testUser()
 
 	for i := 0; i < enrichmentFailureThreshold-1; i++ {
@@ -487,7 +488,7 @@ func tripBreakerOpen(t *testing.T, reader nowPlayingLookup, user ids.UserId) {
 
 func TestLookup_BreakerRejection_CountsApartFromFailures(t *testing.T) {
 	m := &recordingMetrics{}
-	reader := newReader(failingSource(), m, time.Now, defaultLookupTimeout)
+	reader := newReader(failingSource(), m, clock.Now, defaultLookupTimeout)
 	user := testUser()
 	tripBreakerOpen(t, reader, user)
 
@@ -615,7 +616,7 @@ func TestLookup_AProbeThatNeverSettlesLosesItsLeaseAfterThirtySeconds(t *testing
 
 func TestLookup_ClientCancellationDoesNotTripBreaker(t *testing.T) {
 	m := &recordingMetrics{}
-	reader := newReader(blockingSource(nil), m, time.Now, testLookupTimeout)
+	reader := newReader(blockingSource(nil), m, clock.Now, testLookupTimeout)
 	user := testUser()
 
 	for i := 0; i < enrichmentFailureThreshold+2; i++ {
@@ -633,7 +634,7 @@ func TestLookup_ClientCancellationDoesNotTripBreaker(t *testing.T) {
 
 func TestLookup_PermanentRowErrorsLeaveBreakerClosed(t *testing.T) {
 	m := &recordingMetrics{}
-	reader := newReader(permanentRowErrorSource(), m, time.Now, defaultLookupTimeout)
+	reader := newReader(permanentRowErrorSource(), m, clock.Now, defaultLookupTimeout)
 	user := testUser()
 
 	for i := 0; i < enrichmentFailureThreshold; i++ {
@@ -674,7 +675,7 @@ func (s *staleSuccessSource) NowPlayingTrack(context.Context, ids.UserId, ids.Tr
 func TestLookup_StaleSuccessDoesNotCloseAnOpenBreaker(t *testing.T) {
 	m := &recordingMetrics{}
 	catalog := &staleSuccessSource{firstCallAdmitted: make(chan struct{}), releaseFirstCall: make(chan struct{})}
-	reader := newReader(catalog, m, time.Now, testLookupTimeout)
+	reader := newReader(catalog, m, clock.Now, testLookupTimeout)
 	user := testUser()
 
 	firstDone := make(chan error)

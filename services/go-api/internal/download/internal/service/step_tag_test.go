@@ -46,20 +46,20 @@ func pendingBlindingLights() domain.TrackSnapshot {
 	}
 }
 
-func acquireWith(t *testing.T, track domain.TrackSnapshot, source ports.AudioSource, opts ...func(*service.AcquireTrackAudioService)) (*memory.Ledger, error) {
+func acquireWith(t *testing.T, track domain.TrackSnapshot, source ports.AudioSource, opts ...acquireTweak) (*memory.Ledger, error) {
 	t.Helper()
 	return acquireVerified(t, track, source, noVerification(), noStages(), opts...)
 }
 
-func acquireStaged(t *testing.T, track domain.TrackSnapshot, source ports.AudioSource, stages service.StagePorts, opts ...func(*service.AcquireTrackAudioService)) (*memory.Ledger, error) {
+func acquireStaged(t *testing.T, track domain.TrackSnapshot, source ports.AudioSource, stages service.StagePorts, opts ...acquireTweak) (*memory.Ledger, error) {
 	t.Helper()
 	return acquireVerified(t, track, source, noVerification(), stages, opts...)
 }
 
-func acquireVerified(t *testing.T, track domain.TrackSnapshot, source ports.AudioSource, wiring service.VerificationPorts, stages service.StagePorts, opts ...func(*service.AcquireTrackAudioService)) (*memory.Ledger, error) {
+func acquireVerified(t *testing.T, track domain.TrackSnapshot, source ports.AudioSource, wiring service.VerificationPorts, stages service.StagePorts, opts ...acquireTweak) (*memory.Ledger, error) {
 	t.Helper()
 	ledger := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: track})
-	svc := service.MustNewAcquireTrackAudioService(ledger, service.NewSourceRegistry(source), &objectStore{objects: map[string]string{}}, scratchfiles.New(), wiring, stages, opts...)
+	svc := service.MustNewAcquireTrackAudioService(ledger, service.NewSourceRegistry(source), &objectStore{objects: map[string]string{}}, scratchfiles.New(), wiring, stages, tweakedAcquireSettings(opts))
 	return ledger, svc.Execute(context.Background(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 }
 

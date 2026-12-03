@@ -4,6 +4,7 @@ import (
 	"altune/go-api/cmd/api/commands/stagingsweep"
 	"altune/go-api/internal/library"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/clock"
 	"context"
 	"errors"
 	"log/slog"
@@ -28,7 +29,7 @@ func TestSweepDeletesAnUnreferencedObjectOnceItIsAnHourOld(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			const ref = "staging/a.mp3"
-			mtime := time.Now().Truncate(time.Second)
+			mtime := clock.Now().Truncate(time.Second)
 			cfg, path := newSweepFixture(t, mtime, ref)
 
 			got := runSweepFixture(t, cfg, &fakeRefLister{}, true, mtime.Add(tc.age))
@@ -99,8 +100,8 @@ func fileExists(path string) bool {
 }
 
 func TestSweepStagingNoObjects(t *testing.T) {
-	cfg, _ := newSweepFixture(t, time.Now())
-	got := runSweepFixture(t, cfg, &fakeRefLister{}, true, time.Now())
+	cfg, _ := newSweepFixture(t, clock.Now())
+	got := runSweepFixture(t, cfg, &fakeRefLister{}, true, clock.Now())
 	if want := (stagingsweep.Tally{}); got != want {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
@@ -108,7 +109,7 @@ func TestSweepStagingNoObjects(t *testing.T) {
 
 func TestSweepStagingKeepsReferencedOldObject(t *testing.T) {
 	const ref = "staging/a.mp3"
-	mtime := time.Now()
+	mtime := clock.Now()
 	cfg, path := newSweepFixture(t, mtime, ref)
 	got := runSweepFixture(t, cfg, &fakeRefLister{refs: map[string]bool{ref: true}}, true, mtime.Add(2*time.Hour))
 	if want := (stagingsweep.Tally{KeptReferenced: 1}); got != want {
@@ -121,7 +122,7 @@ func TestSweepStagingKeepsReferencedOldObject(t *testing.T) {
 
 func TestSweepStagingUnreferencedOldObject(t *testing.T) {
 	const ref = "staging/a.mp3"
-	mtime := time.Now()
+	mtime := clock.Now()
 	now := mtime.Add(2 * time.Hour)
 
 	t.Run("execute deletes", func(t *testing.T) {
@@ -148,7 +149,7 @@ func TestSweepStagingUnreferencedOldObject(t *testing.T) {
 
 func TestSweepStagingKeepsFreshUnreferencedObject(t *testing.T) {
 	const ref = "staging/a.mp3"
-	mtime := time.Now()
+	mtime := clock.Now()
 	cfg, path := newSweepFixture(t, mtime, ref)
 	got := runSweepFixture(t, cfg, &fakeRefLister{}, true, mtime.Add(59*time.Minute))
 	if want := (stagingsweep.Tally{KeptFresh: 1}); got != want {
@@ -161,7 +162,7 @@ func TestSweepStagingKeepsFreshUnreferencedObject(t *testing.T) {
 
 func TestSweepStagingLookAlikeRefDoesNotProtectObject(t *testing.T) {
 	const ref = "staging/a.mp3"
-	mtime := time.Now()
+	mtime := clock.Now()
 	cfg, path := newSweepFixture(t, mtime, ref)
 	refs := &fakeRefLister{refs: map[string]bool{"staging/a.mp3.part": true}}
 	got := runSweepFixture(t, cfg, refs, true, mtime.Add(2*time.Hour))
@@ -175,7 +176,7 @@ func TestSweepStagingLookAlikeRefDoesNotProtectObject(t *testing.T) {
 
 func TestSweepStagingFollowsRefChangesBetweenCalls(t *testing.T) {
 	const ref = "staging/a.mp3"
-	mtime := time.Now()
+	mtime := clock.Now()
 	now := mtime.Add(2 * time.Hour)
 	cfg, path := newSweepFixture(t, mtime, ref)
 	refs := &fakeRefLister{refs: map[string]bool{ref: true}}
@@ -200,7 +201,7 @@ func (refusingDeleteStore) Delete(context.Context, string) error {
 
 func TestSweepCountsADeleteTheStoreRefusesAsFailedAndKeepsTheObject(t *testing.T) {
 	const ref = "staging/a.mp3"
-	mtime := time.Now()
+	mtime := clock.Now()
 	cfg, path := newSweepFixture(t, mtime, ref)
 	store, err := library.NewAudioStore(cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {

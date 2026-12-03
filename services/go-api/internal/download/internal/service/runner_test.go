@@ -22,7 +22,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -118,7 +117,7 @@ func seed(t *testing.T, stored domain.Grade) *world {
 		tracks:   memory.NewLedger(track),
 		audio:    &audioStore{objects: map[string]string{originalRef: "original bytes"}},
 		source:   &source{},
-		upgrades: memory.NewUpgradeState(time.Now),
+		upgrades: memory.NewUpgradeState(clock.Now),
 		userId:   track.UserId,
 		trackId:  track.ID,
 	}
@@ -177,7 +176,7 @@ func (w *world) runnerPublishingTo(cfg service.RunnerConfig, pub events.Publishe
 func (w *world) runnerChecking(cfg service.RunnerConfig, pub events.Publisher, inPlace func(*service.AcquireTrackAudioService) service.InPlace) *service.Runner {
 	stages := replaceNoStages(w.audio)
 	stages.Events = pub
-	svc := service.MustNewAcquireTrackAudioService(w.tracks, service.NewSourceRegistry(w.source), w.audio, scratchfiles.New(), replaceNoVerification(), stages)
+	svc := service.MustNewAcquireTrackAudioService(w.tracks, service.NewSourceRegistry(w.source), w.audio, scratchfiles.New(), replaceNoVerification(), stages, service.DefaultAcquireSettings())
 	runner, err := service.NewRunner(w.tracks, service.NewReplaceService(svc), w.upgrades, evidence.NewCodec(), cfg, inPlace(svc))
 	if err != nil {
 		w.t.Fatalf("NewUpgradeRunner: %v", err)
@@ -233,7 +232,7 @@ func replaceNoStages(store replaceAudioDeleter) service.StagePorts {
 		DownloadLimit: service.Unlimited(),
 		Observer:      service.NoObserver(),
 		Sleep:         clock.Sleep,
-		Now:           time.Now,
+		Now:           clock.Now,
 		Unit:          random.Real,
 	}
 }
@@ -429,7 +428,7 @@ func TestRunner_PublishesNothingToTheUser(t *testing.T) {
 func TestReplace_IsNotHeldToTheRatchet(t *testing.T) {
 	w := seed(t, domain.GradeB)
 	svc := service.MustNewAcquireTrackAudioService(w.tracks, service.NewSourceRegistry(w.source), w.audio,
-		scratchfiles.New(), replaceNoVerification(), replaceNoStages(w.audio))
+		scratchfiles.New(), replaceNoVerification(), replaceNoStages(w.audio), service.DefaultAcquireSettings())
 
 	if err := service.NewReplaceService(svc).ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
@@ -452,8 +451,8 @@ func (f *failingGiveUpStore) GiveUp(context.Context, ids.TrackId, int, string) e
 
 func TestRunner_AFailedGiveUpStillSettlesTheKeptFile(t *testing.T) {
 	w := seed(t, domain.GradeD)
-	store := &failingGiveUpStore{UpgradeState: memory.NewUpgradeState(time.Now)}
-	svc := service.MustNewAcquireTrackAudioService(w.tracks, service.NewSourceRegistry(w.source), w.audio, scratchfiles.New(), replaceNoVerification(), replaceNoStages(w.audio))
+	store := &failingGiveUpStore{UpgradeState: memory.NewUpgradeState(clock.Now)}
+	svc := service.MustNewAcquireTrackAudioService(w.tracks, service.NewSourceRegistry(w.source), w.audio, scratchfiles.New(), replaceNoVerification(), replaceNoStages(w.audio), service.DefaultAcquireSettings())
 	runner := newRunner(t, w.tracks, service.NewReplaceService(svc), store, service.RunnerConfig{MaxTries: 1})
 
 	err := runner.ExecuteUpgrade(context.Background(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})

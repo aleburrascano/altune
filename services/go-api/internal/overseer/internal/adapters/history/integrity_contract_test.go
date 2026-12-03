@@ -16,7 +16,7 @@ import (
 func TestSlowIntegrityCheckKeepsHistoryOnDisk(t *testing.T) {
 	logs := sQLiteCaptureLog(t)
 
-	d, _ := openTemp(t, history.WithCheckTimeout(time.Nanosecond))
+	d, _ := openTempWith(t, history.Settings{CheckTimeout: time.Nanosecond})
 	d.Record(context.Background(), "reliability", "up", domain.Point{At: sQLiteBase, Value: 1})
 
 	if got := countRows(t, d, "reliability", "up"); got != 1 {
@@ -33,7 +33,7 @@ func TestCorruptFileStillFailsUnderTheIntegrityTimeout(t *testing.T) {
 		t.Fatalf("write corrupt file: %v", err)
 	}
 
-	if _, err := history.OpenStore(context.Background(), path, clock.Now, clock.NewTicker); err == nil {
+	if _, err := history.OpenStore(context.Background(), path, clock.Now, clock.NewTicker, history.Settings{}); err == nil {
 		t.Fatal("sqlite.Open accepted a corrupt file")
 	}
 }

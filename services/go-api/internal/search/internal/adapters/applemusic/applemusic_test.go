@@ -268,7 +268,7 @@ func TestAppleMusicAdapter_unexpiredTokenIsScrapedOnceAndReused(t *testing.T) {
 }
 
 func TestAppleMusicAdapter_expiredTokenIsReScraped(t *testing.T) {
-	expired := appleMusicJWT(time.Now().Add(-time.Minute).Unix(), "expired")
+	expired := appleMusicJWT(clock.Now().Add(-time.Minute).Unix(), "expired")
 	site := newAppleMusicSite(t, emptyCatalog, expired)
 	searchTwice(t, site.adapter)
 	if site.scrapes.Load() != 2 {

@@ -42,24 +42,18 @@ var (
 	_ ports.FeaturedArtistRepository = (*TrackRepo)(nil)
 )
 
-func NewTrackRepo(opts ...func(*TrackRepo)) *TrackRepo {
-	r := &TrackRepo{
-		Tracks:     make(map[string]*domain.Track),
-		claimable:  make(map[string]bool),
-		libraryCap: domain.MaxTracksPerUser,
-	}
-	for _, opt := range opts {
-		opt(r)
-	}
-	return r
+func NewTrackRepo() *TrackRepo {
+	return NewCappedTrackRepo(domain.MaxTracksPerUser)
 }
 
-func WithLibraryCap(libraryCap int) func(*TrackRepo) {
-	return func(r *TrackRepo) {
-		if libraryCap < 1 {
-			panic("memory: WithLibraryCap requires a positive cap")
-		}
-		r.libraryCap = libraryCap
+func NewCappedTrackRepo(libraryCap int) *TrackRepo {
+	if libraryCap < 1 {
+		panic("memory: NewCappedTrackRepo requires a positive cap")
+	}
+	return &TrackRepo{
+		Tracks:     make(map[string]*domain.Track),
+		claimable:  make(map[string]bool),
+		libraryCap: libraryCap,
 	}
 }
 

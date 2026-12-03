@@ -141,7 +141,7 @@ func TestCheck_LatencyIsTheProbesOwnDuration(t *testing.T) {
 }
 
 func TestCheck_StampsTheCheckInUTC(t *testing.T) {
-	before := time.Now()
+	before := clock.Now()
 
 	got := monitoring.CheckDependencies(context.Background(), clock.Now, monitoring.Probes{}, time.Second)
 
@@ -171,8 +171,8 @@ func checkWith(status monitoring.DependencyHealth) func(context.Context) monitor
 }
 
 func TestEndpoint_ReportsTheVersionHealthyOrDegraded(t *testing.T) {
-	healthy := monitoring.NewHealthEndpoint(checkWith(monitoring.DependencyHealth{DB: monitoringtest.DepUp}), "abc123deadbeef", time.Now)
-	degraded := monitoring.NewHealthEndpoint(checkWith(monitoring.DependencyHealth{DB: monitoringtest.DepDown}), "abc123deadbeef", time.Now)
+	healthy := monitoring.NewHealthEndpoint(checkWith(monitoring.DependencyHealth{DB: monitoringtest.DepUp}), "abc123deadbeef", clock.Now)
+	degraded := monitoring.NewHealthEndpoint(checkWith(monitoring.DependencyHealth{DB: monitoringtest.DepDown}), "abc123deadbeef", clock.Now)
 
 	if code, body := serve(t, healthy); code != http.StatusOK || body != (healthBody{Status: "ok", Version: "abc123deadbeef"}) {
 		t.Errorf("healthy = %d %+v, want 200 ok with the version", code, body)
@@ -194,7 +194,7 @@ func TestEndpoint_OnlyADownDatabaseFailsTheCheck(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			if code, _ := serve(t, monitoring.NewHealthEndpoint(checkWith(tc.status), "v", time.Now)); code != tc.want {
+			if code, _ := serve(t, monitoring.NewHealthEndpoint(checkWith(tc.status), "v", clock.Now)); code != tc.want {
 				t.Errorf("status = %d, want %d", code, tc.want)
 			}
 		})
@@ -206,7 +206,7 @@ func TestEndpoint_ConcurrentRequestsShareOneCheck(t *testing.T) {
 	endpoint := monitoring.NewHealthEndpoint(func(context.Context) monitoring.DependencyHealth {
 		checks.Add(1)
 		return monitoring.DependencyHealth{DB: monitoringtest.DepUp}
-	}, "v", time.Now)
+	}, "v", clock.Now)
 
 	var wg sync.WaitGroup
 	for range 50 {
@@ -252,7 +252,7 @@ func TestEndpoint_TheCheckOutlivesACanceledRequest(t *testing.T) {
 	endpoint := monitoring.NewHealthEndpoint(func(ctx context.Context) monitoring.DependencyHealth {
 		checkErr = ctx.Err()
 		return monitoring.DependencyHealth{DB: monitoringtest.DepUp}
-	}, "v", time.Now)
+	}, "v", clock.Now)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
@@ -269,9 +269,9 @@ func TestEndpoint_TheDetachedCheckIsBoundedAtThreeProbeTimeouts(t *testing.T) {
 	endpoint := monitoring.NewHealthEndpoint(func(ctx context.Context) monitoring.DependencyHealth {
 		var deadline time.Time
 		deadline, hasDeadline = ctx.Deadline()
-		remaining = time.Until(deadline)
+		remaining = deadline.Sub(clock.Now())
 		return monitoring.DependencyHealth{DB: monitoringtest.DepUp}
-	}, "v", time.Now)
+	}, "v", clock.Now)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
@@ -291,7 +291,7 @@ func TestEndpoint_TheDetachedCheckKeepsTheRequestsCorrelationID(t *testing.T) {
 	endpoint := monitoring.NewHealthEndpoint(func(ctx context.Context) monitoring.DependencyHealth {
 		seen = logging.CorrelationIDFromContext(ctx)
 		return monitoring.DependencyHealth{DB: monitoringtest.DepUp}
-	}, "v", time.Now)
+	}, "v", clock.Now)
 	ctx, cancel := context.WithCancel(logging.ContextWithCorrelationID(context.Background(), "corr-health-1"))
 	cancel()
 

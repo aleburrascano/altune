@@ -233,7 +233,7 @@ func TestHealthIsNon200WhenTheCollectLoopStalled(t *testing.T) {
 func TestHealthStaysOKWhenEveryBucketFailedButTheLoopRan(t *testing.T) {
 	srv := newServer(fixedRegistry{}, fixedCollectStatus(domain.CollectStatus{
 		Healthy:   true,
-		LastCycle: time.Now(),
+		LastCycle: clock.Now(),
 		OK:        0,
 		Failed:    3,
 	}))
@@ -405,7 +405,7 @@ func rejectingTokenSource(t *testing.T) *goapi.RefreshingTokenSource {
 		_, _ = io.WriteString(w, `{"error":"refresh_token_already_used"}`)
 	}))
 	t.Cleanup(endpoint.Close)
-	src, err := goapi.NewRefreshingTokenSource(context.Background(), endpoint.URL, healthAnonKey, healthSeedRefresh, clock.Now, goapi.FileRefreshTokenStore{Path: filepath.Join(t.TempDir(), "refresh-token")}, goapi.WithRefreshHTTPClient(endpoint.Client()), goapi.WithPasswordGrant("readonly@altune.test", healthPassword))
+	src, err := goapi.NewRefreshingTokenSource(context.Background(), endpoint.URL, healthAnonKey, healthSeedRefresh, clock.Now, goapi.FileRefreshTokenStore{Path: filepath.Join(t.TempDir(), "refresh-token")}, goapi.RefreshSettings{HTTPClient: endpoint.Client(), GrantEmail: "readonly@altune.test", GrantPassword: healthPassword})
 	if err != nil {
 		t.Fatalf("NewRefreshingTokenSource: %v", err)
 	}
@@ -500,7 +500,7 @@ func TestPublicHealthStaysMinimalWithACredentialWired(t *testing.T) {
 	_, _ = tokens.Token(context.Background())
 	srv := newServer(fixedRegistry{},
 		withCredentialHealth(tokens.Health),
-		fixedCollectStatus(domain.CollectStatus{Healthy: true, LastCycle: time.Now(), OK: 1, Failed: 2}))
+		fixedCollectStatus(domain.CollectStatus{Healthy: true, LastCycle: clock.Now(), OK: 1, Failed: 2}))
 
 	rec := do(srv, httptest.NewRequest(http.MethodGet, "/health", nil))
 
@@ -747,9 +747,9 @@ func TestDaySeriesServesRawPointsWithoutMinOrMax(t *testing.T) {
 }
 
 func TestSevenDaySeriesFromTheHistoryStoreCarriesMinAndMax(t *testing.T) {
-	store := history.Open(t.Context(), filepath.Join(t.TempDir(), "history.db"), clock.Now, clock.NewTicker, history.WithSchemaTimeout(time.Minute))
+	store := history.Open(t.Context(), filepath.Join(t.TempDir(), "history.db"), clock.Now, clock.NewTicker, history.Settings{SchemaTimeout: time.Minute})
 	t.Cleanup(func() { _ = store.Close() })
-	minute := time.Now().UTC().Add(-time.Hour).Truncate(time.Minute)
+	minute := clock.Now().UTC().Add(-time.Hour).Truncate(time.Minute)
 	for i, value := range []float64{20, 60, 40} {
 		store.Record(context.Background(), "reliability", "latency_ms", domain.Point{At: minute.Add(time.Duration(i) * 10 * time.Second), Value: value})
 	}
@@ -835,7 +835,7 @@ func TestBucketsSparkHoldsAtMostThirtyPointsFromTheTail(t *testing.T) {
 
 func TestBucketsOmitSparkWhenTheBucketHasNoKeySeries(t *testing.T) {
 	reg := fixedRegistry{buckets: []domain.Bucket{stubBucket{id: "cost", state: domain.StateLive}}}
-	source := &fakeSeries{points: map[string][]domain.Point{"anything": {{At: time.Now(), Value: 1}}}}
+	source := &fakeSeries{points: map[string][]domain.Point{"anything": {{At: clock.Now(), Value: 1}}}}
 	srv := newServer(reg, withSeries(source))
 
 	rec, _ := getBuckets(t, srv)
@@ -954,12 +954,12 @@ func (r *recordingTailReader) Names(context.Context, string) ([]string, error) {
 
 func (r *recordingTailReader) Query(context.Context, string, string, time.Time, time.Time) ([]domain.Point, error) {
 	r.calls++
-	return []domain.Point{{At: time.Now(), Value: -1}}, nil
+	return []domain.Point{{At: clock.Now(), Value: -1}}, nil
 }
 
 func (r *recordingTailReader) Tail(_ context.Context, _, _ string, _, _ time.Time, limit int) ([]domain.Point, error) {
 	r.limit = limit
-	return []domain.Point{{At: time.Now(), Value: 1}}, nil
+	return []domain.Point{{At: clock.Now(), Value: 1}}, nil
 }
 
 func TestBucketsSparkPrefersTheTailReaderPushDown(t *testing.T) {

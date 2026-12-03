@@ -4,13 +4,13 @@ import (
 	"altune/go-api/internal/download/internal/adapters/memory"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"encoding/json"
 	"errors"
 	"reflect"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -38,7 +38,7 @@ func newLedgerFixture(t *testing.T, accepts bool, seed func(*domain.TrackSnapsho
 		seed(&snapshot)
 	}
 	library := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: snapshot})
-	state := memory.NewUpgradeState(time.Now)
+	state := memory.NewUpgradeState(clock.Now)
 	ledger, err := service.NewTrackLedger(libraryHalf{Ledger: library, accepts: accepts}, state)
 	if err != nil {
 		t.Fatal(err)
@@ -200,7 +200,7 @@ func TestNewTrackLedgerRefusesAMissingLibraryHalfOrUpgradeState(t *testing.T) {
 	library := libraryHalf{Ledger: memory.NewLedger()}
 	cases := map[string]func() (*service.TrackLedger, error){
 		"no library half": func() (*service.TrackLedger, error) {
-			return service.NewTrackLedger(nil, memory.NewUpgradeState(time.Now))
+			return service.NewTrackLedger(nil, memory.NewUpgradeState(clock.Now))
 		},
 		"no upgrade state": func() (*service.TrackLedger, error) { return service.NewTrackLedger(library, nil) },
 	}
@@ -217,7 +217,7 @@ func TestTrackLedgerKeepsTheUpgradeStateOfAMemoryStateAcrossGetAndComplete(t *te
 	user := ids.NewUserId(uuid.New())
 	id := ids.NewTrackId()
 	library := libraryHalf{Ledger: memory.NewLedger(memory.LedgerTrack{TrackSnapshot: domain.TrackSnapshot{ID: id, UserId: user, Status: domain.TrackPending}}), accepts: true}
-	ledger, err := service.NewTrackLedger(library, memory.NewUpgradeState(time.Now))
+	ledger, err := service.NewTrackLedger(library, memory.NewUpgradeState(clock.Now))
 	if err != nil {
 		t.Fatal(err)
 	}

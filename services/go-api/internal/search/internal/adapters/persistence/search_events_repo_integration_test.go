@@ -68,7 +68,7 @@ func TestPostgresEventStore_NonZeroNoClickQueries_IgnoresClientQueryNorm(t *test
 		})
 	}
 
-	counts, err := store.NonZeroNoClickQueries(ctx, time.Now().UTC().Add(-time.Minute), 1000)
+	counts, err := store.NonZeroNoClickQueries(ctx, clock.Now().UTC().Add(-time.Minute), 1000)
 	if err != nil {
 		t.Fatalf("NonZeroNoClickQueries: %v", err)
 	}
@@ -162,7 +162,7 @@ func TestPostgresEventStore_SatisfactionSignals_RequiresShownResult(t *testing.T
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
 	ctx := context.Background()
-	now := time.Now().UTC()
+	now := clock.Now().UTC()
 
 	attacker := newEventTestUser(t.Context(), t, pool)
 	viewer := newEventTestUser(t.Context(), t, pool)
@@ -232,7 +232,7 @@ func TestPostgresEventStore_SatisfactionSignals(t *testing.T) {
 	sigPoisoned := "sig-poison-" + suffix
 	sigZeroNet := "sig-zeronet-" + suffix
 
-	shownAt := time.Now().UTC().Add(-time.Second)
+	shownAt := clock.Now().UTC().Add(-time.Second)
 	showResults(t, store, userA, shownAt, sigCapped, sigMixed)
 	showResults(t, store, userB, shownAt, sigMixed, sigPoisoned)
 	showResults(t, store, userC, shownAt, sigZeroNet)
@@ -280,7 +280,7 @@ func TestPostgresEventStore_SatisfactionSignals(t *testing.T) {
 		Payload: memory.Payload(map[string]any{"result_signature": sigZeroNet, "dwell_ms": 100}),
 	})
 
-	signals, err := store.SatisfactionSignals(ctx, time.Now().UTC().Add(-time.Minute))
+	signals, err := store.SatisfactionSignals(ctx, clock.Now().UTC().Add(-time.Minute))
 	if err != nil {
 		t.Fatalf("SatisfactionSignals: %v (poisoned payloads must not error the window)", err)
 	}
@@ -328,7 +328,7 @@ func TestPostgresEventStore_ZeroResultQueries(t *testing.T) {
 	search(qAbsent, map[string]any{})
 	search(qFalse, map[string]any{"zero_result": false})
 
-	counts, err := store.NoResultSearches(ctx, time.Now().UTC().Add(-time.Minute), 1000)
+	counts, err := store.NoResultSearches(ctx, clock.Now().UTC().Add(-time.Minute), 1000)
 	if err != nil {
 		t.Fatalf("ZeroResultQueries: %v (poisoned zero_result must not error)", err)
 	}
@@ -387,7 +387,7 @@ func TestPostgresEventStore_ZeroResultTotal(t *testing.T) {
 	userId := newEventTestUser(t.Context(), t, pool)
 
 	suffix := uuid.New().String()[:8]
-	since := time.Now().UTC().Add(-time.Minute)
+	since := clock.Now().UTC().Add(-time.Minute)
 
 	search := func(queryNorm string, payload map[string]any) {
 		appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
@@ -460,7 +460,7 @@ func TestPostgresEventStore_NonZeroNoClickQueries(t *testing.T) {
 		QueryNorm: qPoison, Payload: memory.Payload(map[string]any{"zero_result": "nope"}),
 	})
 
-	counts, err := store.NonZeroNoClickQueries(ctx, time.Now().UTC().Add(-time.Minute), 1000)
+	counts, err := store.NonZeroNoClickQueries(ctx, clock.Now().UTC().Add(-time.Minute), 1000)
 	if err != nil {
 		t.Fatalf("NonZeroNoClickQueries: %v (poisoned zero_result must not error)", err)
 	}
@@ -485,7 +485,7 @@ func TestPostgresEventStore_AbandonedSearches(t *testing.T) {
 	ctx := context.Background()
 
 	suffix := uuid.New().String()[:8]
-	base := time.Now().UTC().Add(-10 * time.Minute)
+	base := clock.Now().UTC().Add(-10 * time.Minute)
 
 	search := func(userId ids.UserId, queryNorm, searchID string, at time.Time) {
 		appendOrFatal(t.Context(), t, store, domain.InteractionEvent{

@@ -34,25 +34,12 @@ type Consumer struct {
 	outage  outage
 }
 
-type ConsumerOption func(*Consumer)
-
-func WithConsumerHTTPClient(h *http.Client) ConsumerOption {
-	return func(c *Consumer) {
-		if h != nil {
-			c.http = h
-		}
-	}
+type StreamSettings struct {
+	HTTPClient *http.Client
+	StreamPath string
 }
 
-func WithStreamPath(p string) ConsumerOption {
-	return func(c *Consumer) {
-		if strings.TrimSpace(p) != "" {
-			c.path = p
-		}
-	}
-}
-
-func NewConsumer(baseURL string, tokens domain.TokenSource, clk Clock, backoff Backoff, opts ...ConsumerOption) (*Consumer, error) {
+func NewConsumer(baseURL string, tokens domain.TokenSource, clk Clock, backoff Backoff, settings StreamSettings) (*Consumer, error) {
 	if tokens == nil {
 		return nil, errors.New("goapi: nil TokenSource")
 	}
@@ -70,8 +57,11 @@ func NewConsumer(baseURL string, tokens domain.TokenSource, clk Clock, backoff B
 		outage:  outage{clk: clk},
 		bufSize: defaultEventBuffer,
 	}
-	for _, opt := range opts {
-		opt(c)
+	if settings.HTTPClient != nil {
+		c.http = settings.HTTPClient
+	}
+	if strings.TrimSpace(settings.StreamPath) != "" {
+		c.path = settings.StreamPath
 	}
 	c.events = NewDropOldestQueue[domain.Event](c.bufSize)
 	return c, nil

@@ -176,7 +176,7 @@ const (
 	backoffSpread = 0.2
 )
 
-var retryBackoff = resilience.MustCappedBackoff(backoffBase, backoffBase<<(maxAttempts-2), resilience.WithBackoffSpread(backoffSpread))
+var retryBackoff = resilience.MustCappedBackoff(backoffBase, backoffBase<<(maxAttempts-2), resilience.BackoffSettings{Spread: backoffSpread})
 
 func (t *Transport) backoff(attempt int) time.Duration {
 	return retryBackoff.DelayAt(attempt, t.jitter())

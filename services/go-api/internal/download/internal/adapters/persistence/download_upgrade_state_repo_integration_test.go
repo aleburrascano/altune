@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/download/internal/adapters/persistence"
 	"altune/go-api/internal/download/internal/contracttest"
 	"altune/go-api/internal/download/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"context"
 	"encoding/json"
@@ -679,8 +680,8 @@ func eligibleBaseline() domain.UpgradeRow {
 }
 
 func rowsAroundTheBaseline() map[string]domain.UpgradeRow {
-	long := time.Now().Add(-48 * time.Hour)
-	recent := time.Now().Add(-time.Minute)
+	long := clock.Now().Add(-48 * time.Hour)
+	recent := clock.Now().Add(-time.Minute)
 	variants := map[string]func(*domain.UpgradeRow){
 		"baseline":               func(*domain.UpgradeRow) {},
 		"not ready":              func(r *domain.UpgradeRow) { r.Ready = false },
@@ -747,7 +748,7 @@ func TestPostgresUpgradeStore_CandidatesAgreeWithTheGoSpecification(t *testing.T
 		t.Run(selectionName, func(t *testing.T) {
 			rules := domain.UpgradeRules{
 				Generation: selection.Generation, RetryAfter: selection.RetryAfter, MaxQueued: selection.MaxQueued,
-				CheckInPlace: selection.CheckInPlace, LowBitrateFloorKbps: selection.LowBitrateFloorKbps, Now: time.Now(),
+				CheckInPlace: selection.CheckInPlace, LowBitrateFloorKbps: selection.LowBitrateFloorKbps, Now: clock.Now(),
 			}
 			inSQL := make(map[sharedids.TrackId]bool)
 			for _, id := range candidatesAmong(t, store, selection, mine...) {
@@ -774,7 +775,7 @@ func TestPostgresUpgradeStore_CandidatesFollowTheGradeOrderOfTheGradeList(t *tes
 		row.Grade = grade
 		id := insertRow(t, pool, row)
 		mine = append(mine, id)
-		if domain.UpgradeEligible(row, domain.UpgradeRules{Generation: domain.PipelineGeneration, MaxQueued: 1, Now: time.Now()}) {
+		if domain.UpgradeEligible(row, domain.UpgradeRules{Generation: domain.PipelineGeneration, MaxQueued: 1, Now: clock.Now()}) {
 			want = append(want, id)
 		}
 	}

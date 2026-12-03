@@ -71,7 +71,7 @@ func bootAndStop(t *testing.T, path string, b *ringBucket, others ...domain.Buck
 
 func storedEvents(t *testing.T, path string) []domain.Signal {
 	t.Helper()
-	store := history.Open(t.Context(), path, clock.Now, clock.NewTicker, history.WithSchemaTimeout(time.Minute))
+	store := history.Open(t.Context(), path, clock.Now, clock.NewTicker, history.Settings{SchemaTimeout: time.Minute})
 	t.Cleanup(func() { _ = store.Close() })
 	signals, err := store.LoadSignals(context.Background(), "ringed", eventsRing, 1_000_000)
 	if err != nil {
@@ -211,7 +211,7 @@ func TestStoredRowsPerRingNeverExceedItsCapacityAcrossCycles(t *testing.T) {
 
 func TestAPanickingRingsHookDoesNotStopTheOtherBucketsRestoring(t *testing.T) {
 	path := historyPath(t)
-	seed := history.Open(t.Context(), path, clock.Now, clock.NewTicker, history.WithSchemaTimeout(time.Minute))
+	seed := history.Open(t.Context(), path, clock.Now, clock.NewTicker, history.Settings{SchemaTimeout: time.Minute})
 	seed.AppendSignals(context.Background(), "ringed", eventsRing, 10, []domain.Signal{event(0, "a")})
 	if err := seed.Close(); err != nil {
 		t.Fatalf("close seeded history: %v", err)

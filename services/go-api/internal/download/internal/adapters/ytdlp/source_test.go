@@ -45,7 +45,7 @@ func findWithYtDlp(t *testing.T, s *ytdlp.YouTubeAudioSearcher) ([]domain.AudioC
 
 func find(t *testing.T) ([]domain.AudioCandidate, error) {
 	t.Helper()
-	return findWithYtDlp(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "", time.Now, clock.Sleep))
+	return findWithYtDlp(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}))
 }
 
 func TestSource_Find_RunsEveryQueryEvenAfterEnoughCandidatesAreFound(t *testing.T) {
@@ -67,7 +67,7 @@ func TestSource_Find_RunsEveryQueryEvenAfterEnoughCandidatesAreFound(t *testing.
 func TestSource_Find_QueryFailureLogRedactsTheCookiePath(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 
-	if _, err := findWithYtDlp(t, ytdlp.MustNewYtDlpAudioSearcher("", secretCookiePath, "", time.Now, clock.Sleep)); err == nil {
+	if _, err := findWithYtDlp(t, ytdlp.MustNewYtDlpAudioSearcher("", secretCookiePath, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{})); err == nil {
 		t.Fatal("every query failed, Find reported no error")
 	}
 
@@ -215,7 +215,7 @@ func soundCloudOnlySearch(flatDuration float64, inspect string) string {
 func findUnplayable(t *testing.T, flatDuration float64, inspect string) string {
 	t.Helper()
 	installYtDlp(t, soundCloudOnlySearch(flatDuration, inspect))
-	got, err := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", time.Now, clock.Sleep)).
+	got, err := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{})).
 		Find(context.Background(), domain.FindRequest{Title: "Drinking in L.A.", Artist: "Bran Van 3000"})
 	if err != nil {
 		t.Fatalf("Find error: %v", err)
@@ -312,7 +312,7 @@ func inspectedURLs(t *testing.T, calls string) []string {
 func TestSource_Find_InspectsOnlySoundCloudURLsAndOncePerURL(t *testing.T) {
 	bothSources := `printf '%s\n%s\n' '{"title":"yt","webpage_url":"https://www.youtube.com/watch?v=aaaaaaaaaaa","duration":240}' '{"title":"sc","webpage_url":"` + soundCloudTrackURL + `","duration":240}'`
 	calls := installYtDlp(t, ytDlpByMode(bothSources, inspected(`{"duration":240}`), ""))
-	src := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", time.Now, clock.Sleep))
+	src := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}))
 
 	for range 2 {
 		if _, err := src.Find(context.Background(), domain.FindRequest{Title: "Drinking in L.A.", Artist: "Bran Van 3000"}); err != nil {
@@ -335,7 +335,7 @@ func soundCloudTracks(from, to int) []domain.AudioCandidate {
 
 func TestMarkUnplayable_RemembersTheLatest500InspectionsAndForgetsTheOldest(t *testing.T) {
 	calls := installYtDlp(t, inspectedAs(`{"duration":240}`))
-	s := ytdlp.MustNewYtDlpAudioSearcher("", "", "", time.Now, clock.Sleep)
+	s := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{})
 	mark := func(tracks []domain.AudioCandidate) { s.MarkUnplayable(context.Background(), tracks) }
 
 	mark(soundCloudTracks(0, 0))
@@ -355,7 +355,7 @@ func TestMarkUnplayable_ReinspectsAURLOnceItsDayIsUp(t *testing.T) {
 	calls := installYtDlp(t, inspectedAs(`{"duration":240}`))
 	inspectedAt := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	now := inspectedAt
-	s := ytdlp.MustNewYtDlpAudioSearcher("", "", "", func() time.Time { return now }, clock.Sleep)
+	s := ytdlp.MustNewYtDlpAudioSearcher("", "", "", func() time.Time { return now }, clock.Sleep, ytdlp.SearcherSettings{})
 	inspectionsAt := func(at time.Time) int {
 		now = at
 		s.MarkUnplayable(context.Background(), soundCloudTracks(0, 0))
@@ -372,10 +372,10 @@ func TestMarkUnplayable_ReinspectsAURLOnceItsDayIsUp(t *testing.T) {
 }
 
 func TestNewYtDlpAudioSearcher_RefusesAMissingClockOrSleeper(t *testing.T) {
-	if s, err := ytdlp.NewYtDlpAudioSearcher("", "", "", nil, clock.Sleep); s != nil || !errors.Is(err, ytdlp.ErrSearcherClockRequired) {
+	if s, err := ytdlp.NewYtDlpAudioSearcher("", "", "", nil, clock.Sleep, ytdlp.SearcherSettings{}); s != nil || !errors.Is(err, ytdlp.ErrSearcherClockRequired) {
 		t.Errorf("nil clock: got (%v, %v), want ErrSearcherClockRequired", s, err)
 	}
-	if s, err := ytdlp.NewYtDlpAudioSearcher("", "", "", time.Now, nil); s != nil || !errors.Is(err, ytdlp.ErrSearcherSleeperRequired) {
+	if s, err := ytdlp.NewYtDlpAudioSearcher("", "", "", clock.Now, nil, ytdlp.SearcherSettings{}); s != nil || !errors.Is(err, ytdlp.ErrSearcherSleeperRequired) {
 		t.Errorf("nil sleeper: got (%v, %v), want ErrSearcherSleeperRequired", s, err)
 	}
 }

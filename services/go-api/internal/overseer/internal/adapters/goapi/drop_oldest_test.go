@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/overseer/internal/adapters/goapi"
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"context"
 	"errors"
 	"io"
@@ -58,7 +59,7 @@ func (f *racedFeed) send(n int) {
 func pipedConsumer(t *testing.T) (*racedFeed, *goapi.Consumer) {
 	t.Helper()
 	body, writer := io.Pipe()
-	c, err := goapi.NewConsumer("https://api.altune.test", domain.StaticTokenSource(testToken), testClock(), &fastBackoff{wait: time.Hour}, goapi.WithConsumerHTTPClient(&http.Client{Transport: &pipeOnce{body: body}}))
+	c, err := goapi.NewConsumer("https://api.altune.test", domain.StaticTokenSource(testToken), testClock(), &fastBackoff{wait: time.Hour}, goapi.StreamSettings{HTTPClient: &http.Client{Transport: &pipeOnce{body: body}}})
 	if err != nil {
 		t.Fatalf("NewConsumer: %v", err)
 	}
@@ -109,7 +110,7 @@ const (
 func TestConsumerKeepsNewestEventsWhenNobodyDrains(t *testing.T) {
 	stub := &stubSSE{holdOpen: true}
 	for i := range undrainedBurst {
-		stub.events = append(stub.events, domain.Event{Type: "burst", Timestamp: time.Now().UTC(), Subject: strconv.Itoa(i)})
+		stub.events = append(stub.events, domain.Event{Type: "burst", Timestamp: clock.Now().UTC(), Subject: strconv.Itoa(i)})
 	}
 	srv := httptest.NewServer(stub)
 	defer srv.Close()

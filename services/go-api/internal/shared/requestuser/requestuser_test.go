@@ -1,6 +1,7 @@
 package requestuser_test
 
 import (
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/requestuser"
@@ -63,7 +64,7 @@ func TestTokenExpiryFromContext(t *testing.T) {
 }
 
 func TestUntilTokenExpiry_EndsAtExpiryWithCause(t *testing.T) {
-	parent := requestuser.ContextWithTokenExpiry(context.Background(), time.Now().Add(20*time.Millisecond))
+	parent := requestuser.ContextWithTokenExpiry(context.Background(), clock.Now().Add(20*time.Millisecond))
 
 	ctx, cancel := requestuser.UntilTokenExpiry(parent)
 	defer cancel()
@@ -115,7 +116,7 @@ func TestUntilTokenExpiry_UnknownExpiryEndsWithParent(t *testing.T) {
 
 func TestUntilTokenExpiry_ExpiryPassingBetweenTicks(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		parent := requestuser.ContextWithTokenExpiry(context.Background(), time.Now().Add(60*time.Millisecond))
+		parent := requestuser.ContextWithTokenExpiry(context.Background(), clock.Now().Add(60*time.Millisecond))
 		ctx, cancel := requestuser.UntilTokenExpiry(parent)
 		defer cancel()
 

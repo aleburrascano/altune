@@ -60,7 +60,7 @@ func TestADownCollectorNeitherFailsNorSlowsARequest(t *testing.T) {
 	router := chi.NewRouter()
 	router.Use(httpserver.ObserveRequests(clock.Now, telemetry.RequestSpan(never)))
 	router.Get("/health", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	start := time.Now()
+	start := clock.Now()
 	for range 50 {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
@@ -68,7 +68,7 @@ func TestADownCollectorNeitherFailsNorSlowsARequest(t *testing.T) {
 			t.Fatalf("status = %d", rec.Code)
 		}
 	}
-	if elapsed := time.Since(start); elapsed > time.Second {
+	if elapsed := clock.Now().Sub(start); elapsed > time.Second {
 		t.Fatalf("50 requests took %v with the collector down", elapsed)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

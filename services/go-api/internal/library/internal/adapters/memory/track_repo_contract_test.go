@@ -8,7 +8,7 @@ import (
 
 func TestTrackRepoFake_LibraryCapContract(t *testing.T) {
 	contracttest.TrackRepositoryLibraryCapContract(t, func(_ *testing.T, libraryCap int) contracttest.TrackRepositoryUnderTest {
-		return memory.NewTrackRepo(memory.WithLibraryCap(libraryCap))
+		return memory.NewCappedTrackRepo(libraryCap)
 	})
 }
 

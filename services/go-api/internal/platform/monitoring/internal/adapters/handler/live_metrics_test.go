@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/platform/monitoring/internal/domain"
 	"altune/go-api/internal/platform/monitoring/internal/service"
 	"altune/go-api/internal/shared/background"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/database"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/events/eventstest"
@@ -41,9 +42,9 @@ type liveSources struct {
 
 func newLiveSources(t *testing.T) liveSources {
 	t.Helper()
-	bus := events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor"))
-	tap := service.MustNewEventTap(bus, time.Now)
-	alertMonitor, err := service.NewAlertMonitor(notifier.SilentNotifier{}, time.Second, time.Now)
+	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	tap := service.MustNewEventTap(bus, clock.Now)
+	alertMonitor, err := service.NewAlertMonitor(notifier.SilentNotifier{}, time.Second, clock.Now)
 	if err != nil {
 		t.Fatalf("NewAlertMonitor: %v", err)
 	}
@@ -269,8 +270,8 @@ func TestLive_ReportsEventTapAndFeedDrops(t *testing.T) {
 	}
 	t.Cleanup(cancel)
 	user := ids.NewUserId(uuid.New())
-	deadline := time.Now().Add(5 * time.Second)
-	for s.EventFeed.Dropped() == 0 && time.Now().Before(deadline) {
+	deadline := clock.Now().Add(5 * time.Second)
+	for s.EventFeed.Dropped() == 0 && clock.Now().Before(deadline) {
 		s.EventTap.Publish(context.Background(), user, eventstest.Named("flood"))
 	}
 	if s.EventFeed.Dropped() == 0 {

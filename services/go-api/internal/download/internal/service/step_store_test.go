@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/download/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/music"
 	"context"
@@ -162,12 +163,12 @@ type storing struct {
 	track  memory.LedgerTrack
 }
 
-func (s storing) execute(opts ...func(*service.AcquireTrackAudioService)) error {
+func (s storing) execute(opts ...acquireTweak) error {
 	s.t.Helper()
 	return s.executeStaged(noStages(deletingFrom(s.store)), opts...)
 }
 
-func (s storing) executeStaged(stages service.StagePorts, opts ...func(*service.AcquireTrackAudioService)) error {
+func (s storing) executeStaged(stages service.StagePorts, opts ...acquireTweak) error {
 	s.t.Helper()
 	svc := mustAcquisitionServices(s.ledger, sourceFor(s.track), s.store, scratchfiles.New(), noVerification(), stages, opts...)
 	return svc.Execute(context.Background(), domain.AcquisitionJob{UserID: s.track.UserId, TrackID: s.track.ID})
@@ -224,7 +225,7 @@ func TestStore_TheKeyPrefixLeadsTheStoredRef(t *testing.T) {
 	track := pending("Song Title", "Artist Name", "Album Name")
 	ledger, store := memory.NewLedger(track), newRecordingStore()
 
-	if err := (storing{t, ledger, store, track}).execute(service.WithAcquireStoreKeyPrefix("staging/")); err != nil {
+	if err := (storing{t, ledger, store, track}).execute(withTestStoreKeyPrefix("staging/")); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 
@@ -241,7 +242,7 @@ func TestStore_AReplaceStagesItsOwnPrefixedRef(t *testing.T) {
 	ledger, store := served.ledger, newRecordingStore(served.originalRef)
 
 	svc := mustAcquisitionServices(ledger, service.NewSourceRegistry(freshAudioSource{}), store,
-		scratchfiles.New(), noVerification(), noStages(), service.WithAcquireStoreKeyPrefix("staging/"))
+		scratchfiles.New(), noVerification(), noStages(), withTestStoreKeyPrefix("staging/"))
 	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: served.userID, TrackID: served.trackID}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
@@ -439,7 +440,7 @@ func TestStore_ScopesThePrefixedRefAnotherTrackServes(t *testing.T) {
 	serving := servedBy(track, canonical)
 	ledger, store := memory.NewLedger(track, serving), newRecordingStore(canonical)
 
-	if err := (storing{t, ledger, store, track}).execute(service.WithAcquireStoreKeyPrefix("staging/")); err != nil {
+	if err := (storing{t, ledger, store, track}).execute(withTestStoreKeyPrefix("staging/")); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 
@@ -596,14 +597,14 @@ func TestStoreRollback_StopsWaitingBetweenDeleteRetriesWhenTheContextIsCancelled
 		step := mustNewStoreStep(store, scratchfiles.New(), downloadtest.SilentAudioProber(), service.MustDirectDeleteOrphans(store), downloadtest.SilentAudioRefLookup())
 		ctx, cancel := context.WithCancel(context.Background())
 		time.AfterFunc(10*time.Millisecond, cancel)
-		start := time.Now()
+		start := clock.Now()
 
 		err := step.Rollback(ctx, &service.AcquisitionContext{AudioRef: "u/song.mp3"})
 
 		if err == nil {
 			t.Fatal("Rollback succeeded, want the delete failure")
 		}
-		if waited := time.Since(start); waited > 50*time.Millisecond {
+		if waited := clock.Now().Sub(start); waited > 50*time.Millisecond {
 			t.Errorf("Rollback took %v after a cancel at 10ms, want it to stop waiting at once", waited)
 		}
 		for i, at := range store.at {
@@ -620,7 +621,7 @@ type timingStore struct {
 }
 
 func (s *timingStore) Delete(ctx context.Context, audioRef string) error {
-	s.at = append(s.at, time.Now())
+	s.at = append(s.at, clock.Now())
 	return s.recordingStore.Delete(ctx, audioRef)
 }
 

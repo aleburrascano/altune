@@ -61,7 +61,7 @@ func New(ctx context.Context, deps Deps) *Overseer {
 		slog.ErrorContext(ctx, "overseer: embedded SPA unavailable", logging.KeyError, err)
 		static = embed.FS{}
 	}
-	store := history.Open(ctx, cfg.HistoryPath, deps.Now, deps.NewTicker, history.WithSchemaTimeout(cfg.HistorySchemaTimeout))
+	store := history.Open(ctx, cfg.HistoryPath, deps.Now, deps.NewTicker, history.Settings{SchemaTimeout: cfg.HistorySchemaTimeout})
 
 	server := &httpServer{cfg: cfg}
 	collector := service.NewCollector(service.CollectorDeps{

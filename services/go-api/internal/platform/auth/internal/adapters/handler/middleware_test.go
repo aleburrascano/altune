@@ -5,7 +5,7 @@ import (
 	authtelemetry "altune/go-api/internal/platform/auth/internal/adapters/telemetry"
 	"altune/go-api/internal/platform/auth/internal/domain"
 	"altune/go-api/internal/platform/auth/internal/ports"
-	"altune/go-api/internal/shared/clock"
+	wallclock "altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
@@ -45,7 +45,7 @@ func (silentAuthMetrics) JWKSFetchFailed()     {}
 
 func stubVerifier(userID ids.UserId, err error) ports.VerifierFunc {
 	return func(context.Context, string) (domain.VerifiedToken, error) {
-		return domain.VerifiedToken{UserID: userID, ExpiresAt: time.Now().Add(time.Hour)}, err
+		return domain.VerifiedToken{UserID: userID, ExpiresAt: wallclock.Now().Add(time.Hour)}, err
 	}
 }
 
@@ -69,7 +69,7 @@ func decodeRejectBody(t *testing.T, rec *httptest.ResponseRecorder) map[string]a
 
 func TestMiddleware_MissingHeader(t *testing.T) {
 	next, called := noopHandler()
-	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, nil), time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, nil), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	rec := httptest.NewRecorder()
@@ -101,7 +101,7 @@ func TestMiddleware_MalformedHeader(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			next, called := noopHandler()
-			handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, nil), time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+			handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, nil), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
 
 			req := httptest.NewRequest(http.MethodGet, "/", nil)
 			req.Header.Set("Authorization", tt.header)
@@ -128,10 +128,10 @@ func TestMiddleware_OversizedBearerIsMalformedAndNeverVerified(t *testing.T) {
 		verified := false
 		verifier := ports.VerifierFunc(func(context.Context, string) (domain.VerifiedToken, error) {
 			verified = true
-			return domain.VerifiedToken{UserID: ids.NewUserId(uuid.New()), ExpiresAt: time.Now().Add(time.Hour)}, nil
+			return domain.VerifiedToken{UserID: ids.NewUserId(uuid.New()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
 		})
 		next, called := noopHandler()
-		handler := handler.MustMiddleware(verifier, time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+		handler := handler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
 
 		rec := serveBearer(handler, "203.0.113.7:1", strings.Repeat("a", size))
 
@@ -151,12 +151,12 @@ func TestMiddleware_BearerAtTheBoundStillReachesTheVerifier(t *testing.T) {
 	var got string
 	verifier := ports.VerifierFunc(func(_ context.Context, token string) (domain.VerifiedToken, error) {
 		got = token
-		return domain.VerifiedToken{UserID: ids.NewUserId(uuid.New()), ExpiresAt: time.Now().Add(time.Hour)}, nil
+		return domain.VerifiedToken{UserID: ids.NewUserId(uuid.New()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
 	})
 	next, _ := noopHandler()
 	token := strings.Repeat("a", maxBearerBytes)
 
-	rec := serveBearer(handler.MustMiddleware(verifier, time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next), "203.0.113.7:1", token)
+	rec := serveBearer(handler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next), "203.0.113.7:1", token)
 
 	if rec.Code != http.StatusOK || got != token {
 		t.Fatalf("%d-byte bearer: status %d, verifier got %d bytes; want 200 and the full token", len(token), rec.Code, len(got))
@@ -178,7 +178,7 @@ func TestMiddleware_TheVerifiedUserReachesTheRequestCompleteLine(t *testing.T) {
 	uid := ids.NewUserId(uuid.New())
 	next, _ := noopHandler()
 
-	serveBearer(httpserver.RequestLogger(clock.Now)(handler.MustMiddleware(stubVerifier(uid, nil), time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)), "203.0.113.7:1", "valid")
+	serveBearer(httpserver.RequestLogger(wallclock.Now)(handler.MustMiddleware(stubVerifier(uid, nil), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)), "203.0.113.7:1", "valid")
 
 	var complete []logging.CapturedRecord
 	for _, rec := range ring.Snapshot() {
@@ -202,7 +202,7 @@ func TestMiddleware_ValidToken(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 
-	handler := handler.MustMiddleware(verifier, time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := handler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Header.Set("Authorization", "Bearer valid-token")
@@ -225,7 +225,7 @@ func TestMiddleware_InvalidToken(t *testing.T) {
 	verifier := stubVerifier(ids.UserId{},
 		&domain.InvalidTokenError{Reason: reasonExpired, Detail: "token expired"})
 	next, called := noopHandler()
-	handler := handler.MustMiddleware(verifier, time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := handler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Header.Set("Authorization", "Bearer expired-token")
@@ -272,7 +272,7 @@ func TestMiddleware_TokenRejectedLogNamesTheCallerAndRoute(t *testing.T) {
 	const bearer = "gqxz-token-value-that-must-not-be-logged"
 	buf := captureJSONLog(t)
 	next, _ := noopHandler()
-	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}), time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
 	req := httptest.NewRequest(http.MethodGet, "/v1/tracks", nil)
 	req.RemoteAddr = "203.0.113.42:5555"
 	req.Header.Set("Authorization", "Bearer "+bearer)
@@ -293,7 +293,7 @@ func TestMiddleware_TokenRejectedLogNamesTheCallerAndRoute(t *testing.T) {
 func TestMiddleware_UnreachableVerifierIs503NotTokenRejection(t *testing.T) {
 	verifierThatCouldNotRun := stubVerifier(ids.UserId{}, errors.New("fetch JWKS: connection refused"))
 	next, called := noopHandler()
-	handler := handler.MustMiddleware(verifierThatCouldNotRun, time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := handler.MustMiddleware(verifierThatCouldNotRun, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Header.Set("Authorization", "Bearer some-token")
@@ -320,7 +320,7 @@ func TestMiddleware_RepeatedFailedVerificationsFromOneCallerAreThrottled(t *test
 		return domain.VerifiedToken{}, &domain.InvalidTokenError{Reason: domain.ReasonSignatureInvalid}
 	})
 	next, _ := noopHandler()
-	handler := handler.MustMiddleware(verifier, time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := handler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
 
 	throttled := 0
 	for range 200 {
@@ -392,7 +392,7 @@ func TestMiddleware_SuccessfulVerificationsAreNeverThrottled(t *testing.T) {
 	clock := &fakeClock{t: time.Unix(1_700_000_000, 0)}
 	verifier := ports.VerifierFunc(func(context.Context, string) (domain.VerifiedToken, error) {
 		clock.advance(time.Millisecond)
-		return domain.VerifiedToken{UserID: ids.NewUserId(uuid.New()), ExpiresAt: time.Now().Add(time.Hour)}, nil
+		return domain.VerifiedToken{UserID: ids.NewUserId(uuid.New()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
 	})
 	next, _ := noopHandler()
 	handler := handler.MustMiddleware(verifier, clock.now, silentAuthMetrics{}, testFailureLimits)(next)
@@ -426,7 +426,7 @@ func TestMiddleware_AnOutageStaysAnOutageWhenTheClientAlsoLeft(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer t")
 	rec := httptest.NewRecorder()
 
-	handler.MustMiddleware(verifier, time.Now, metrics, handler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
+	handler.MustMiddleware(verifier, wallclock.Now, metrics, handler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("status %d, want 503: the verifier failed, the client leaving does not change that", rec.Code)
@@ -544,7 +544,7 @@ func serveThroughMiddleware(t *testing.T, verifier ports.TokenVerifier) (time.Ti
 	})
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Header.Set("Authorization", "Bearer token")
-	handler.MustMiddleware(verifier, time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next).ServeHTTP(httptest.NewRecorder(), req)
+	handler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next).ServeHTTP(httptest.NewRecorder(), req)
 	return expiresAt, known
 }
 
@@ -565,7 +565,7 @@ func TestMiddleware_RejectsVerifiedTokenWithoutExpiry(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer token")
 	rec := httptest.NewRecorder()
 
-	handler.MustMiddleware(verifies(domain.VerifiedToken{UserID: ids.NewUserId(uuid.New())}), time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
+	handler.MustMiddleware(verifies(domain.VerifiedToken{UserID: ids.NewUserId(uuid.New())}), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d, want 401 for a token with no expiry", rec.Code)
@@ -627,7 +627,7 @@ func TestMiddleware_CountsEveryRejectionAndOutage(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			metrics := &recordingMetrics{}
 			next, _ := noopHandler()
-			handler := handler.MustMiddleware(stubVerifier(ids.NewUserId(uuid.New()), tt.verifyErr), time.Now, metrics, handler.DefaultFailureLimits)(next)
+			handler := handler.MustMiddleware(stubVerifier(ids.NewUserId(uuid.New()), tt.verifyErr), wallclock.Now, metrics, handler.DefaultFailureLimits)(next)
 
 			req := httptest.NewRequest(http.MethodGet, "/", nil)
 			if tt.header != "" {
@@ -693,8 +693,8 @@ func TestMiddleware_RegistryCountersIncrementThroughRealMiddleware(t *testing.T)
 	reg := telemetry.NewRegistry()
 	metrics := authtelemetry.NewAuthMetrics(reg)
 	next, _ := noopHandler()
-	rejecting := handler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}), time.Now, metrics, handler.DefaultFailureLimits)(next)
-	unavailable := handler.MustMiddleware(stubVerifier(ids.UserId{}, errors.New("fetch JWKS: timeout")), time.Now, metrics, handler.DefaultFailureLimits)(next)
+	rejecting := handler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}), wallclock.Now, metrics, handler.DefaultFailureLimits)(next)
+	unavailable := handler.MustMiddleware(stubVerifier(ids.UserId{}, errors.New("fetch JWKS: timeout")), wallclock.Now, metrics, handler.DefaultFailureLimits)(next)
 
 	before := authtelemetry.ReadSnapshot(reg)
 	serveBearer(rejecting, "203.0.113.8:1", "t")
@@ -742,7 +742,7 @@ func requireExactResponse(t *testing.T, rec *httptest.ResponseRecorder, status i
 
 func TestMiddleware_MissingHeaderBodyIsPinned(t *testing.T) {
 	next, called := noopHandler()
-	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, nil), time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, nil), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
 	rec := httptest.NewRecorder()
 
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
@@ -766,7 +766,7 @@ func TestMiddleware_LookAlikeSchemesArePinnedAsMalformed(t *testing.T) {
 			req.Header.Set("Authorization", header)
 			rec := httptest.NewRecorder()
 
-			handler.MustMiddleware(verifier, time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
+			handler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
 
 			requireExactResponse(t, rec, http.StatusUnauthorized, "Bearer", `{"type":"urn:altune:problem:auth.token_malformed","title":"Malformed authorization header","status":401,"detail":"malformed authorization header","code":"auth.token_malformed"}`+"\n")
 			if verified || *called {
@@ -780,14 +780,14 @@ func TestMiddleware_LowerCaseSchemeReachesTheVerifier(t *testing.T) {
 	var got string
 	verifier := ports.VerifierFunc(func(_ context.Context, token string) (domain.VerifiedToken, error) {
 		got = token
-		return domain.VerifiedToken{UserID: ids.NewUserId(uuid.New()), ExpiresAt: time.Now().Add(time.Hour)}, nil
+		return domain.VerifiedToken{UserID: ids.NewUserId(uuid.New()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
 	})
 	next, called := noopHandler()
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Header.Set("Authorization", "bearer abc")
 	rec := httptest.NewRecorder()
 
-	handler.MustMiddleware(verifier, time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
+	handler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK || got != "abc" || !*called {
 		t.Fatalf("status %d, verifier token %q, next ran %v; want 200, %q, true", rec.Code, got, *called, "abc")
@@ -796,7 +796,7 @@ func TestMiddleware_LowerCaseSchemeReachesTheVerifier(t *testing.T) {
 
 func TestMiddleware_InvalidTokenBodyIsPinned(t *testing.T) {
 	next, called := noopHandler()
-	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}), time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reasonExpired}), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
 
 	rec := serveBearer(handler, "203.0.113.7:1", "expired-token")
 
@@ -808,7 +808,7 @@ func TestMiddleware_InvalidTokenBodyIsPinned(t *testing.T) {
 
 func TestMiddleware_VerifierUnavailableBodyIsPinned(t *testing.T) {
 	next, called := noopHandler()
-	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, errors.New("fetch JWKS: connection refused")), time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, errors.New("fetch JWKS: connection refused")), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
 
 	rec := serveBearer(handler, "203.0.113.7:1", "some-token")
 
@@ -861,7 +861,7 @@ func TestMiddleware_AClientThatLeftDuringVerificationGets499WithNoBody(t *testin
 	req.Header.Set("Authorization", "Bearer t")
 	rec := httptest.NewRecorder()
 
-	handler.MustMiddleware(verifier, time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
+	handler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
 
 	if rec.Code != 499 || rec.Body.Len() != 0 {
 		t.Errorf("answered %d with %q, want 499 and no body", rec.Code, rec.Body.String())
@@ -882,7 +882,7 @@ func TestMiddleware_EachRejectionReasonAnswersItsOwnCode(t *testing.T) {
 	for _, rejection := range rejections {
 		reason := string(rejection.Reason)
 		next, _ := noopHandler()
-		handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, rejection), time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+		handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, rejection), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
 
 		rec := serveBearer(handler, "203.0.113.7:1", "t")
 
@@ -898,7 +898,7 @@ func TestMiddleware_EachRejectionReasonAnswersItsOwnCode(t *testing.T) {
 
 func TestMiddleware_AnUnknownRejectionReasonAnswersTheGenericInvalidTokenCode(t *testing.T) {
 	next, _ := noopHandler()
-	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: "from_a_future_verifier"}), time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: "from_a_future_verifier"}), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
 
 	rec := serveBearer(handler, "203.0.113.7:1", "t")
 
@@ -910,7 +910,7 @@ func TestMiddleware_AnUnknownRejectionReasonAnswersTheGenericInvalidTokenCode(t 
 func TestMiddleware_AVerifierOutageIsLoggedOnceAtErrorWithItsCause(t *testing.T) {
 	logs := captureJSONLog(t)
 	next, _ := noopHandler()
-	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, errors.New("fetch JWKS: connection refused")), time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
+	handler := handler.MustMiddleware(stubVerifier(ids.UserId{}, errors.New("fetch JWKS: connection refused")), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
 
 	serveBearer(handler, "203.0.113.7:1", "t")
 
@@ -1108,17 +1108,17 @@ func benchmarkChurn(b *testing.B, step time.Duration) {
 	var worst time.Duration
 	for i := 0; b.Loop(); i++ {
 		clock.advance(step)
-		start := time.Now()
+		start := wallclock.Now()
 		serveBearer(handler, churnAddr(i), "garbage")
-		worst = max(worst, time.Since(start))
+		worst = max(worst, wallclock.Now().Sub(start))
 	}
 	b.ReportMetric(float64(worst.Microseconds()), "worst-µs")
 }
 
 func TestMiddleware_RefusesAMissingVerifierOrMetrics(t *testing.T) {
 	for name, build := range map[string]func(){
-		"no verifier": func() { handler.MustMiddleware(nil, time.Now, silentAuthMetrics{}, handler.DefaultFailureLimits) },
-		"no metrics":  func() { handler.MustMiddleware(failingVerifier(), time.Now, nil, handler.DefaultFailureLimits) },
+		"no verifier": func() { handler.MustMiddleware(nil, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits) },
+		"no metrics":  func() { handler.MustMiddleware(failingVerifier(), wallclock.Now, nil, handler.DefaultFailureLimits) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			defer func() {

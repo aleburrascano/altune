@@ -49,7 +49,7 @@ type streamFixture struct {
 func newStreamFixture(t *testing.T) streamFixture {
 	t.Helper()
 	ring := logging.CaptureRing(t, "error")
-	tap := service.MustNewEventTap(events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor")), time.Now)
+	tap := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	feed := service.NewEventFeed()
 	ctx, stopFeed := context.WithCancel(context.Background())
 	feed.Start(ctx, tap)
@@ -446,7 +446,7 @@ func TestStreams_EndAtTokenExpiry(t *testing.T) {
 	for _, path := range observeStreamPaths {
 		t.Run(path, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, path, nil)
-			req = req.WithContext(requestuser.ContextWithTokenExpiry(req.Context(), time.Now().Add(50*time.Millisecond)))
+			req = req.WithContext(requestuser.ContextWithTokenExpiry(req.Context(), clock.Now().Add(50*time.Millisecond)))
 
 			returned := serveStream(t, fx.deps, req)
 
@@ -546,7 +546,7 @@ func TestStreams_SubscriberPastTheCeilingGets429(t *testing.T) {
 }
 
 func TestStreams_SubscribeFailureOtherThanTheCeilingIs503(t *testing.T) {
-	tap := service.MustNewEventTap(events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor")), time.Now)
+	tap := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	feed := service.NewEventFeed()
 	feed.Start(context.Background(), tap)
 	feed.Shutdown(context.Background())
@@ -781,7 +781,7 @@ func TestStreams_StalledClientReleasesItsSlotAtTheWriteDeadline(t *testing.T) {
 
 func stoppableEventsDeps(t *testing.T) (handler.Deps, *service.EventTap, func()) {
 	t.Helper()
-	tap := service.MustNewEventTap(events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor")), time.Now)
+	tap := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	feed := service.NewEventFeed()
 	ctx, cancel := context.WithCancel(context.Background())
 	feed.Start(ctx, tap)

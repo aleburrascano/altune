@@ -5,11 +5,11 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/download/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"errors"
 	"testing"
-	"time"
 )
 
 type fakeVerdicts struct {
@@ -34,7 +34,7 @@ func newInPlaceRecorder(t *testing.T, verdicts ports.InPlaceVerdicts, state port
 
 func TestInPlaceRecorder_AStateFailureAfterTheVerdictIsReturnedAndRetryRewritesTheSameVerdict(t *testing.T) {
 	verdicts := &fakeVerdicts{recorded: true}
-	state := memory.NewUpgradeState(time.Now)
+	state := memory.NewUpgradeState(clock.Now)
 	state.FailWith(errors.New("state unavailable"))
 	recorder := newInPlaceRecorder(t, verdicts, state)
 	id := ids.NewTrackId()
@@ -57,7 +57,7 @@ func TestInPlaceRecorder_AStateFailureAfterTheVerdictIsReturnedAndRetryRewritesT
 
 func TestInPlaceRecorder_AVerdictOnAFileThatChangedWritesNoState(t *testing.T) {
 	verdicts := &fakeVerdicts{recorded: false}
-	state := memory.NewUpgradeState(time.Now)
+	state := memory.NewUpgradeState(clock.Now)
 
 	recorded, err := newInPlaceRecorder(t, verdicts, state).RecordInPlace(context.Background(), ids.NewTrackId(), domain.InPlaceRecord{AudioRef: "old"})
 
@@ -68,7 +68,7 @@ func TestInPlaceRecorder_AVerdictOnAFileThatChangedWritesNoState(t *testing.T) {
 
 func TestInPlaceRecorder_AVerdictErrorWritesNoState(t *testing.T) {
 	verdicts := &fakeVerdicts{err: errors.New("library down")}
-	state := memory.NewUpgradeState(time.Now)
+	state := memory.NewUpgradeState(clock.Now)
 
 	_, err := newInPlaceRecorder(t, verdicts, state).RecordInPlace(context.Background(), ids.NewTrackId(), domain.InPlaceRecord{})
 
@@ -80,7 +80,7 @@ func TestInPlaceRecorder_AVerdictErrorWritesNoState(t *testing.T) {
 func TestNewInPlaceRecorderRefusesAMissingVerdictsOrState(t *testing.T) {
 	cases := map[string]func() (*service.InPlaceRecorder, error){
 		"no verdicts": func() (*service.InPlaceRecorder, error) {
-			return service.NewInPlaceRecorder(nil, memory.NewUpgradeState(time.Now))
+			return service.NewInPlaceRecorder(nil, memory.NewUpgradeState(clock.Now))
 		},
 		"no state": func() (*service.InPlaceRecorder, error) { return service.NewInPlaceRecorder(&fakeVerdicts{}, nil) },
 	}

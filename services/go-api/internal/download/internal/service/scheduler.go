@@ -59,7 +59,7 @@ type BackgroundAcquisitionScheduler struct {
 	skipCount           func() uint64
 	fingerprintVerified func() bool
 	log                 *jobLog
-	now                 func() time.Time
+	now                 clock.Func
 	finisher            *jobFinisher
 	runner              *jobRunner
 	claimer             *claimer
@@ -144,7 +144,7 @@ func NewBackgroundAcquisitionScheduler(
 	workers int,
 	now clock.Func,
 	wiring SchedulerPorts,
-	opts ...func(*BackgroundAcquisitionScheduler),
+	settings SchedulerSettings,
 ) (*BackgroundAcquisitionScheduler, error) {
 	const owner = "NewBackgroundAcquisitionScheduler"
 	if err := errors.Join(missingPort(owner, "clock", now), wiring.validate(owner)); err != nil {
@@ -171,9 +171,7 @@ func NewBackgroundAcquisitionScheduler(
 		pollInterval:        defaultPollInterval,
 		drainBudget:         defaultDrainBudget,
 	}
-	for _, opt := range opts {
-		opt(s)
-	}
+	s.applySettings(settings)
 	logVerification(ctx, s.verification)
 	s.queue = wiring.Queue(s.wake, s.now)
 	s.finisher = newJobFinisher(s.queue, s.pending, s.log, s.svc, wiring.Outcomes, wiring.Unit)
@@ -215,9 +213,9 @@ func MustNewBackgroundAcquisitionScheduler(
 	workers int,
 	now clock.Func,
 	wiring SchedulerPorts,
-	opts ...func(*BackgroundAcquisitionScheduler),
+	settings SchedulerSettings,
 ) *BackgroundAcquisitionScheduler {
-	s, err := NewBackgroundAcquisitionScheduler(parent, svc, workers, now, wiring, opts...)
+	s, err := NewBackgroundAcquisitionScheduler(parent, svc, workers, now, wiring, settings)
 	if err != nil {
 		panic(err)
 	}

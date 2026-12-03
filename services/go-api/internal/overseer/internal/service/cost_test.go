@@ -258,7 +258,7 @@ func TestSpendNotFetchedOnEveryCollect(t *testing.T) {
 func TestSpendServedWithItsAge(t *testing.T) {
 	b, spend, _ := liveBucket()
 
-	before := time.Now().UTC()
+	before := clock.Now().UTC()
 	refreshSpend(t, b, spend)
 
 	d := costSnapData(t, b.Snapshot())

@@ -8,16 +8,26 @@ import (
 	"altune/go-api/internal/shared/ids"
 )
 
-func NewSearchService(t TB, bg *background.Tracker, providers []ports.SearchProvider, breaker *service.CircuitBreaker, opts ...service.Option) *service.SearchService {
+func NewSearchService(t TB, bg *background.Tracker, providers []ports.SearchProvider, breaker *service.CircuitBreaker) *service.SearchService {
 	t.Helper()
-	return NewSearchServiceWith(t, bg, providers, breaker, func(*service.Collaborators) {}, opts...)
+	return NewSearchServiceConfigured(t, bg, providers, breaker, func(*service.Collaborators) {}, service.SearchSettings{})
 }
 
-func NewSearchServiceWith(t TB, bg *background.Tracker, providers []ports.SearchProvider, breaker *service.CircuitBreaker, with func(*service.Collaborators), opts ...service.Option) *service.SearchService {
+func NewSearchServiceSettings(t TB, bg *background.Tracker, providers []ports.SearchProvider, breaker *service.CircuitBreaker, settings service.SearchSettings) *service.SearchService {
+	t.Helper()
+	return NewSearchServiceConfigured(t, bg, providers, breaker, func(*service.Collaborators) {}, settings)
+}
+
+func NewSearchServiceWith(t TB, bg *background.Tracker, providers []ports.SearchProvider, breaker *service.CircuitBreaker, with func(*service.Collaborators)) *service.SearchService {
+	t.Helper()
+	return NewSearchServiceConfigured(t, bg, providers, breaker, with, service.SearchSettings{})
+}
+
+func NewSearchServiceConfigured(t TB, bg *background.Tracker, providers []ports.SearchProvider, breaker *service.CircuitBreaker, with func(*service.Collaborators), settings service.SearchSettings) *service.SearchService {
 	t.Helper()
 	collaborators := service.AbsentCollaborators()
 	with(&collaborators)
-	svc, err := service.NewSearchService(bg, providers, breaker, collaborators, opts...)
+	svc, err := service.NewSearchService(bg, providers, breaker, collaborators, settings)
 	if err != nil {
 		t.Fatalf("query.NewService: %v", err)
 	}

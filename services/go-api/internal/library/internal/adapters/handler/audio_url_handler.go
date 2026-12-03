@@ -22,30 +22,25 @@ type AudioURLHandler struct {
 	limiter         rateLimitMiddleware
 }
 
-func NewAudioURLHandler(svc *service.AudioLinkService, now clock.Func, opts ...func(*AudioURLHandler)) (*AudioURLHandler, error) {
+type AudioURLSettings struct {
+	PrefetchDisabled bool
+}
+
+func NewAudioURLHandler(svc *service.AudioLinkService, now clock.Func, settings AudioURLSettings) (*AudioURLHandler, error) {
 	if now == nil {
 		return nil, fmt.Errorf("NewAudioURLHandler: %w", domain.ErrHandlerClockRequired)
 	}
-	h := &AudioURLHandler{svc: svc, prefetchEnabled: true, now: now}
-	for _, opt := range opts {
-		opt(h)
-	}
+	h := &AudioURLHandler{svc: svc, prefetchEnabled: !settings.PrefetchDisabled, now: now}
 	h.limiter = newAudioRateLimiter(audioURLRateLimit, h.now)
 	return h, nil
 }
 
-func MustNewAudioURLHandler(svc *service.AudioLinkService, now clock.Func, opts ...func(*AudioURLHandler)) *AudioURLHandler {
-	h, err := NewAudioURLHandler(svc, now, opts...)
+func MustNewAudioURLHandler(svc *service.AudioLinkService, now clock.Func, settings AudioURLSettings) *AudioURLHandler {
+	h, err := NewAudioURLHandler(svc, now, settings)
 	if err != nil {
 		panic(err)
 	}
 	return h
-}
-
-func WithPrefetchEnabled(enabled bool) func(*AudioURLHandler) {
-	return func(h *AudioURLHandler) {
-		h.prefetchEnabled = enabled
-	}
 }
 
 func (h *AudioURLHandler) HandleResolve(w http.ResponseWriter, r *http.Request) {

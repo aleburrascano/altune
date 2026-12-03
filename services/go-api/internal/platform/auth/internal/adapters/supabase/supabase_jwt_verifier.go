@@ -144,7 +144,7 @@ func (v *SupabaseJWTVerifier) registerJWKS(ctx context.Context) error {
 		jwk.WithRefreshWindow(v.schedule.refreshWindow),
 		jwk.WithErrSink(jwksErrSink(func(err error) { v.onBackgroundRefreshError(ctx, err) })),
 	)
-	httpClient, err := outbound.NewClient(v.schedule.fetchTimeout, nil, outbound.WithBodyCap(maxJWKSBodyBytes))
+	httpClient, err := outbound.NewCappedClient(v.schedule.fetchTimeout, nil, maxJWKSBodyBytes)
 	if err != nil {
 		return fmt.Errorf("build JWKS client: %w", err)
 	}

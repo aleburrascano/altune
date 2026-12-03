@@ -105,8 +105,8 @@ func newDeadlineRouter(uid ids.UserId, streamRoutes func(chi.Router), bulkErrs c
 	r := newRouter(app.RouterSettings{WriteTimeout: routeWriteDeadline})
 	r.Get("/v1/bulk", func(w http.ResponseWriter, _ *http.Request) {
 		chunk := bytes.Repeat([]byte("x"), 16<<10)
-		giveUp := time.Now().Add(10 * time.Second)
-		for time.Now().Before(giveUp) {
+		giveUp := clock.Now().Add(10 * time.Second)
+		for clock.Now().Before(giveUp) {
 			if _, err := w.Write(chunk); err != nil {
 				bulkErrs <- err
 				return
@@ -127,10 +127,10 @@ func newDeadlineRouter(uid ids.UserId, streamRoutes func(chi.Router), bulkErrs c
 
 func TestRouter_WriteDeadlineCutsOffSlowReaderOnNonSSERoute(t *testing.T) {
 	bulkErrs := make(chan error, 1)
-	sse := newStream(t, eventstream.Deps{Bus: events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor"))})
+	sse := newStream(t, eventstream.Deps{Bus: events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))})
 	srv := timingtest.NewSmallBufferServer(t, newDeadlineRouter(ids.NewUserId(uuid.New()), sse, bulkErrs))
 
-	began := time.Now()
+	began := clock.Now()
 	timingtest.SendGet(t, srv, "/v1/bulk", nil)
 
 	select {
@@ -141,13 +141,13 @@ func TestRouter_WriteDeadlineCutsOffSlowReaderOnNonSSERoute(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("bulk handler still blocked in Write after 3s: no write deadline on non-SSE route")
 	}
-	if elapsed := time.Since(began); elapsed < routeWriteDeadline {
+	if elapsed := clock.Now().Sub(began); elapsed < routeWriteDeadline {
 		t.Errorf("cut off after %s, before the %s deadline", elapsed, routeWriteDeadline)
 	}
 }
 
 func TestRouter_SSEStreamOutlivesRouteWriteDeadline(t *testing.T) {
-	bus := events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	uid := ids.NewUserId(uuid.New())
 	sse := newStream(t, eventstream.Deps{Bus: bus, Heartbeat: routeWriteDeadline / 3})
 	srv := timingtest.NewSmallBufferServer(t, newDeadlineRouter(uid, sse, make(chan error, 1)))
@@ -160,8 +160,8 @@ func TestRouter_SSEStreamOutlivesRouteWriteDeadline(t *testing.T) {
 	}
 	body := bufio.NewReader(resp.Body)
 
-	began := time.Now()
-	readUntil(t, body, func(string) bool { return time.Since(began) > 4*routeWriteDeadline })
+	began := clock.Now()
+	readUntil(t, body, func(string) bool { return clock.Now().Sub(began) > 4*routeWriteDeadline })
 	bus.Publish(context.Background(), uid, eventstest.Fielded("late.event", map[string]any{"k": "v"}))
 	readUntil(t, body, func(l string) bool { return strings.HasPrefix(l, "event: late.event") })
 }
@@ -169,7 +169,7 @@ func TestRouter_SSEStreamOutlivesRouteWriteDeadline(t *testing.T) {
 func TestRouter_SSEPerFrameDeadlineReachesConnection(t *testing.T) {
 	logging.Silence(t)
 
-	bus := events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	uid := ids.NewUserId(uuid.New())
 	sse := newStream(t, eventstream.Deps{Bus: bus, WriteTimeout: routeWriteDeadline, Heartbeat: time.Hour})
 	done := make(chan struct{})
@@ -357,8 +357,8 @@ func TestRouter_CORSPreflightRefusesTheRetiredAnalyticsHeader(t *testing.T) {
 
 func readUntil(t *testing.T, r *bufio.Reader, match func(string) bool) string {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
+	deadline := clock.Now().Add(2 * time.Second)
+	for clock.Now().Before(deadline) {
 		line, err := r.ReadString('\n')
 		if err != nil {
 			t.Fatalf("reading stream: %v", err)

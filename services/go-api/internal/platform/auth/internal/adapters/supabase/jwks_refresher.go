@@ -2,6 +2,7 @@ package supabase
 
 import (
 	"altune/go-api/internal/shared/background"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/random"
 	"altune/go-api/internal/shared/resilience"
 	"context"
@@ -37,7 +38,7 @@ var ErrJWKSRefreshBackoff = errors.New("JWKS refresh backing off after failure")
 
 type jwksRefresher struct {
 	fetch        func(context.Context) error
-	now          func() time.Time
+	now          clock.Func
 	jitter       random.Unit
 	fetchTimeout time.Duration
 
@@ -54,7 +55,7 @@ type jwksRefresher struct {
 	bgErr      error
 }
 
-func newJWKSRefresher(fetch func(context.Context) error, now func() time.Time, jitter random.Unit, fetchTimeout time.Duration) *jwksRefresher {
+func newJWKSRefresher(fetch func(context.Context) error, now clock.Func, jitter random.Unit, fetchTimeout time.Duration) *jwksRefresher {
 	return &jwksRefresher{fetch: fetch, now: now, jitter: jitter, fetchTimeout: fetchTimeout}
 }
 
@@ -151,4 +152,4 @@ func (r *jwksRefresher) checkFresh() error {
 	return err
 }
 
-var jwksRefreshBackoff = resilience.MustCappedBackoff(jwksRefreshBackoffBase, jwksRefreshBackoffCap)
+var jwksRefreshBackoff = resilience.MustCappedBackoff(jwksRefreshBackoffBase, jwksRefreshBackoffCap, resilience.BackoffSettings{})

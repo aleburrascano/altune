@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/internal/ports"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/clock"
 	"context"
 	"errors"
 	"log/slog"
@@ -88,13 +89,13 @@ func TestNewAudioStore_MusicDirTimeoutCapsAStalledOpenWithoutACallerDeadline(t *
 	}
 	makeStalledAudio(t, dir, "stalled.opus")
 
-	start := time.Now()
+	start := clock.Now()
 	err = streamWithHangGuard(t, context.Background(), store, "stalled.opus")
 
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("expected MUSIC_DIR_TIMEOUT to cap the open with context.DeadlineExceeded, got %v", err)
 	}
-	if elapsed := time.Since(start); elapsed > 2*time.Second {
+	if elapsed := clock.Now().Sub(start); elapsed > 2*time.Second {
 		t.Errorf("Stream returned after %s, want roughly the 100ms MUSIC_DIR_TIMEOUT", elapsed)
 	}
 }
@@ -158,9 +159,9 @@ func TestNewAudioStore_AStalledMountRefusesNewCallsInsteadOfPilingUpGoroutines(t
 
 func fillGateWithStalledCalls(t *testing.T, store ports.AudioStore, metrics *countingFSCallMetrics) {
 	t.Helper()
-	deadline := time.Now().Add(stallHangGuard)
+	deadline := clock.Now().Add(stallHangGuard)
 	for held := metrics.abandoned.Load(); held < storage.MaxInFlightFilesystemCalls; held = metrics.abandoned.Load() {
-		if time.Now().After(deadline) {
+		if clock.Now().After(deadline) {
 			t.Fatalf("only %d of %d slots are held by stalled calls", held, storage.MaxInFlightFilesystemCalls)
 		}
 		missing := int(storage.MaxInFlightFilesystemCalls - held)
@@ -210,7 +211,7 @@ func TestNewAudioStore_AFullGateRefusesALiveCallWithoutTakingASlot(t *testing.T)
 func TestNewAudioStore_ACallWhoseDeadlinePassedBeforeTheGateTimesOutWithoutHoldingASlot(t *testing.T) {
 	store, metrics := fullGateStore(t)
 	abandonedBefore, refusedBefore := metrics.abandoned.Load(), metrics.refused.Load()
-	expired, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	expired, cancel := context.WithDeadline(context.Background(), clock.Now().Add(-time.Second))
 	defer cancel()
 
 	_, _, err := store.Stream(expired, "stalled.opus")

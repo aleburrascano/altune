@@ -76,7 +76,7 @@ func acquireIdentifiedAs(t *testing.T, results []domain.AcoustIDResult) {
 	}
 	svc := service.MustNewAcquireTrackAudioService(&pendingLedger{track: track}, service.NewSourceRegistry(topicUpload{}), storedAudio{},
 		scratchfiles.New(),
-		resolving(resolvedTo("mbid-a"), verifiedBy(&identifier{match: domain.RecordingMatch{AcoustID: "ac-1", Results: results}})), noStages())
+		resolving(resolvedTo("mbid-a"), verifiedBy(&identifier{match: domain.RecordingMatch{AcoustID: "ac-1", Results: results}})), noStages(), service.DefaultAcquireSettings())
 
 	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 }

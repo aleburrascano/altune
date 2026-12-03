@@ -3,6 +3,7 @@ package supabase_test
 import (
 	"altune/go-api/internal/platform/auth/internal/adapters/supabase"
 	"altune/go-api/internal/platform/auth/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/random"
 	"bytes"
 	"compress/gzip"
@@ -14,7 +15,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/lestrrat-go/jwx/v2/jwk"
 )
@@ -29,7 +29,7 @@ func TestNewSupabaseJWTVerifier_RejectsPlaintextJWKSURL(t *testing.T) {
 		"test-project.supabase.co/jwks",
 	} {
 		t.Run(raw, func(t *testing.T) {
-			v, err := supabase.NewSupabaseJWTVerifier(t.Context(), raw, testProjectURL, testAudience, time.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), supabase.DefaultJWKSSchedule())
+			v, err := supabase.NewSupabaseJWTVerifier(t.Context(), raw, testProjectURL, testAudience, clock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), supabase.DefaultJWKSSchedule())
 			if err == nil || v != nil {
 				t.Fatalf("NewSupabaseJWTVerifier(%q) = %v, %v; want nil verifier and error", raw, v, err)
 			}
@@ -50,7 +50,7 @@ func TestNewSupabaseJWTVerifier_AllowsHTTPSAndLoopbackHTTP(t *testing.T) {
 		t.Run(raw, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			cancel()
-			if v, err := supabase.NewSupabaseJWTVerifier(ctx, raw, testProjectURL, testAudience, time.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), supabase.DefaultJWKSSchedule()); err != nil || v == nil {
+			if v, err := supabase.NewSupabaseJWTVerifier(ctx, raw, testProjectURL, testAudience, clock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), supabase.DefaultJWKSSchedule()); err != nil || v == nil {
 				t.Fatalf("NewSupabaseJWTVerifier(%q) = %v, %v; want a verifier", raw, v, err)
 			}
 		})
@@ -70,7 +70,7 @@ func redirectingServer(t *testing.T, target func(*http.Request) string) (*httpte
 
 func TestJWKSRedirect_RefusesPlaintextDowngrade(t *testing.T) {
 	server, _ := redirectingServer(t, func(*http.Request) string { return "http://attacker.example/jwks" })
-	verifier := newVerifier(t, server.URL, time.Now)
+	verifier := newVerifier(t, server.URL, clock.Now)
 
 	_, err := verifier.Verify(t.Context(), "any-token")
 
@@ -81,7 +81,7 @@ func TestJWKSRedirect_RefusesPlaintextDowngrade(t *testing.T) {
 func TestJWKSRedirect_FollowsASecureTarget(t *testing.T) {
 	f := newTestJWTFixture(t)
 	server, _ := redirectingServer(t, func(*http.Request) string { return f.jwksServer.URL })
-	verifier := newVerifier(t, server.URL, time.Now)
+	verifier := newVerifier(t, server.URL, clock.Now)
 
 	if _, err := verifier.Verify(t.Context(), f.validToken(t)); err != nil {
 		t.Fatalf("Verify through a redirect to a secure JWKS host: %v", err)
@@ -90,7 +90,7 @@ func TestJWKSRedirect_FollowsASecureTarget(t *testing.T) {
 
 func TestJWKSRedirect_ChainIsBounded(t *testing.T) {
 	server, hits := redirectingServer(t, func(r *http.Request) string { return "http://" + r.Host + r.URL.Path + "x" })
-	verifier := newVerifier(t, server.URL+"/", time.Now)
+	verifier := newVerifier(t, server.URL+"/", clock.Now)
 	hits.Store(0)
 
 	_, err := verifier.Verify(t.Context(), "any-token")
@@ -143,7 +143,7 @@ func TestCappedJWKSBody_ReadsUpToTheCapAndFailsPastIt(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f, _ := newRotatingFixture(t)
-			verifier := newVerifier(t, servingJWKS(t, paddedKeySet(t, f, tc.size), false), time.Now)
+			verifier := newVerifier(t, servingJWKS(t, paddedKeySet(t, f, tc.size), false), clock.Now)
 
 			_, err := verifier.Verify(t.Context(), f.validToken(t))
 
@@ -167,7 +167,7 @@ func TestCappedJWKSBodyTransport_CapsDecompressedBytes(t *testing.T) {
 	if err := zw.Close(); err != nil {
 		t.Fatalf("close compressed body: %v", err)
 	}
-	verifier := newVerifier(t, servingJWKS(t, compressed.Bytes(), true), time.Now)
+	verifier := newVerifier(t, servingJWKS(t, compressed.Bytes(), true), clock.Now)
 
 	_, err := verifier.Verify(t.Context(), f.validToken(t))
 
@@ -190,7 +190,7 @@ func TestSupabaseJWTVerifier_OversizedJWKSBodyKeepsCachedKeys(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	metrics := &countingAuthMetrics{}
-	verifier := newVerifier(t, server.URL, time.Now, withJWKSMetrics(metrics))
+	verifier := newVerifier(t, server.URL, clock.Now, withJWKSMetrics(metrics))
 	known := f.validToken(t)
 	if _, err := verifier.Verify(t.Context(), known); err != nil {
 		t.Fatalf("Verify with the key set fetched at startup: %v", err)

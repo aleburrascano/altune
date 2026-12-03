@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/search/internal/adapters/handler"
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"net/http"
 	"net/http/httptest"
@@ -18,7 +19,7 @@ import (
 const validAuthFailureBody = `{"reason":"invalid_credentials","app_version":"1.2.3"}`
 
 func buildAuthFailureRouter(t *testing.T, store *recordingEventStore, limit handler.RequestLimit) chi.Router {
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Event: memory.NewRecordEvent(t, store)}), time.Now)
+	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Event: memory.NewRecordEvent(t, store)}), clock.Now)
 	r := chi.NewRouter()
 	h.PublicRoutes(r, limit)
 	return r

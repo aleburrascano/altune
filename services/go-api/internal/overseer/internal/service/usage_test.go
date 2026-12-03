@@ -291,13 +291,13 @@ func TestUsageUnconfiguredDegradesNotCrashes(t *testing.T) {
 func TestFutureTimestampDoesNotFreezeTimeline(t *testing.T) {
 	src := usageNewFakeSource(8)
 	b := usageNewBucket(src)
-	before := time.Now()
+	before := clock.Now()
 
 	src.push(domain.Event{Type: "play", Timestamp: before.Add(1000 * time.Hour)})
 	usageCollectStore(t, b)
 	src.push(domain.Event{Type: "play"})
 	usageCollectStore(t, b)
-	after := time.Now()
+	after := clock.Now()
 
 	now := map[string]bool{before.Format("15:04"): true, after.Format("15:04"): true}
 	total := 0

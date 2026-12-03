@@ -86,7 +86,7 @@ func TestExecute_ReconcilesTheTracksStatusBeforeItSearches(t *testing.T) {
 			ledger.FailWrites(tt.writeErr)
 			source := &reacquireSource{}
 			svc := service.MustNewAcquireTrackAudioService(ledger, service.NewSourceRegistry(source), tt.store,
-				scratchfiles.New(), noVerification(), noStages())
+				scratchfiles.New(), noVerification(), noStages(), service.DefaultAcquireSettings())
 
 			err := svc.Execute(context.Background(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 

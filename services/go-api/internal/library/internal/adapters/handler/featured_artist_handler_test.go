@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
 	"context"
@@ -104,7 +105,7 @@ func TestHandleBackfillFeatured_LogsTheFailedRunsProgressOnceAtError(t *testing.
 
 	repo := &listFailsAfterFirstPage{TrackRepo: memory.NewTrackRepo()}
 	seedTracks(t, repo.TrackRepo, "Song")
-	router := trackRoutesWith(repo.TrackRepo, trackDeps{backfill: service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, time.Now)})
+	router := trackRoutesWith(repo.TrackRepo, trackDeps{backfill: service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now)})
 
 	rec := request(t, router, http.MethodPost, "/tracks/featured-backfill", nil)
 
@@ -183,12 +184,12 @@ func (r *stallsAfterFirstResolver) Resolve(ctx context.Context, _, _ string) ([]
 func TestHandleBackfillFeatured_AnswersWithinTheBudgetAndResumesWithoutCooldown(t *testing.T) {
 	repo := memory.NewTrackRepo()
 	seedTracks(t, repo, "One", "Two", "Three")
-	backfill := service.MustNewBackfillFeaturedService(repo, repo, &stallsAfterFirstResolver{}, time.Now, service.WithBackfillTimeBudget(50*time.Millisecond))
+	backfill := service.MustNewBackfillFeaturedService(repo, repo, &stallsAfterFirstResolver{}, clock.Now, service.WithBackfillTimeBudget(50*time.Millisecond))
 	router := trackRoutesWith(repo, trackDeps{backfill: backfill})
 
-	start := time.Now()
+	start := clock.Now()
 	first := request(t, router, http.MethodPost, "/tracks/featured-backfill", nil)
-	if elapsed := time.Since(start); elapsed > 2*time.Second {
+	if elapsed := clock.Now().Sub(start); elapsed > 2*time.Second {
 		t.Fatalf("response took %v, want it inside the budget", elapsed)
 	}
 	assertStatus(t, first, http.StatusOK)

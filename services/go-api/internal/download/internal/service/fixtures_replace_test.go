@@ -17,7 +17,6 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -109,7 +108,7 @@ func seedReadyTrack(t *testing.T) servedTrack {
 	return servedTrack{ledger: ledger, store: store, userID: userID, trackID: trackID, originalRef: originalRef}
 }
 
-func (r servedTrack) service(opts ...func(*service.AcquireTrackAudioService)) *acquisitionServices {
+func (r servedTrack) service(opts ...acquireTweak) *acquisitionServices {
 	return r.serviceStaged(noStages(deletingFrom(r.store)), opts...)
 }
 
@@ -121,7 +120,7 @@ func deletingFrom(store audioDeleter) stageMod {
 	return func(s *service.StagePorts) { s.Orphans = service.MustDirectDeleteOrphans(store) }
 }
 
-func (r servedTrack) serviceStaged(stages service.StagePorts, opts ...func(*service.AcquireTrackAudioService)) *acquisitionServices {
+func (r servedTrack) serviceStaged(stages service.StagePorts, opts ...acquireTweak) *acquisitionServices {
 	return mustAcquisitionServices(r.ledger, service.NewSourceRegistry(freshAudioSource{}), r.store, scratchfiles.New(), noVerification(), stages, opts...)
 }
 
@@ -140,7 +139,7 @@ func noStages(mods ...stageMod) service.StagePorts {
 		DownloadLimit: service.Unlimited(),
 		Observer:      service.NoObserver(),
 		Sleep:         clock.Sleep,
-		Now:           time.Now,
+		Now:           clock.Now,
 		Unit:          random.Real,
 	}
 	for _, mod := range mods {

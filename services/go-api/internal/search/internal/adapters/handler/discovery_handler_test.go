@@ -20,7 +20,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -195,7 +194,7 @@ func buildDiscoveryRouter(t *testing.T,
 		ClearHistory:  clearHistorySvc,
 		Album:         albumSvc,
 		Artist:        artistSvc,
-	}), time.Now)
+	}), clock.Now)
 
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
@@ -233,7 +232,7 @@ func TestHandleRecordEvent_ServiceValidation(t *testing.T) {
 	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{
 		Search: memory.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
 		Event:  memory.NewRecordEvent(t, nopEventStore{}),
-	}), time.Now)
+	}), clock.Now)
 	router := chi.NewRouter()
 	router.Use(discAsTestUser)
 	router.Mount("/discovery", h.Routes())
@@ -263,7 +262,7 @@ func TestHandleRecordEvent_StoresTheCorrelationId(t *testing.T) {
 	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{
 		Search: memory.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
 		Event:  memory.NewRecordEvent(t, store),
-	}), time.Now)
+	}), clock.Now)
 	router := chi.NewRouter()
 	router.Use(discAsTestUser)
 	router.Mount("/discovery", h.Routes())
@@ -283,7 +282,7 @@ func TestHandleRecordEvent_DropsAnOversizedCorrelationId(t *testing.T) {
 	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{
 		Search: memory.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
 		Event:  memory.NewRecordEvent(t, store),
-	}), time.Now)
+	}), clock.Now)
 	router := chi.NewRouter()
 	router.Use(discAsTestUser)
 	router.Mount("/discovery", h.Routes())
@@ -432,7 +431,7 @@ func TestHandleSearchHistory(t *testing.T) {
 					UserId:     discTestUserId,
 					Query:      "test query",
 					QueryNorm:  "test query",
-					ExecutedAt: time.Now().UTC(),
+					ExecutedAt: clock.Now().UTC(),
 				})
 			}
 			router := buildDiscoveryRouter(t, nil, historyRepo, nil, nil)
@@ -462,7 +461,7 @@ func TestHandleClearSearchHistory(t *testing.T) {
 			UserId:     discTestUserId,
 			Query:      "test query",
 			QueryNorm:  "test query",
-			ExecutedAt: time.Now().UTC(),
+			ExecutedAt: clock.Now().UTC(),
 		})
 	}
 	router := buildDiscoveryRouter(t, nil, historyRepo, nil, nil)
@@ -664,7 +663,7 @@ func mustEnrichment(svc *service.DetailsService, err error) *service.DetailsServ
 }
 
 func buildEnrichmentRouter(t *testing.T, svc handler.Enricher) chi.Router {
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Enrich: svc}), time.Now)
+	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Enrich: svc}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
 	r.Mount("/discovery", h.Routes())
@@ -745,7 +744,7 @@ func buildRelatedRouter(t testing.TB, provider *fakeRelatedTracksProvider) chi.R
 	svc := memory.NewRelatedTracks(t, map[string]ports.RelatedTracksProvider{
 		"soundcloud": provider,
 	})
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Related: svc}), time.Now)
+	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Related: svc}), clock.Now)
 
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)

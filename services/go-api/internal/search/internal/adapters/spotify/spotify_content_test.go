@@ -2,6 +2,7 @@ package spotify_test
 
 import (
 	"altune/go-api/internal/search/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	"encoding/json"
 	"errors"
 	"io"
@@ -12,7 +13,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 )
 
 func operationNameOf(t *testing.T, r *http.Request) string {
@@ -179,7 +179,7 @@ func TestSpotifyAdapter_Content_non200ErrorTextPinnedAndNotAnAuthRetry(t *testin
 	defer srv.Close()
 	tokens := serveTokens(t, tokenEndpoints{})
 
-	_, err := newSpotifyAdapterWithTokens(tokens, srv, time.Now).GetArtistTopTracks(t.Context(), domain.ProviderSpotify, "artist-1")
+	_, err := newSpotifyAdapterWithTokens(tokens, srv, clock.Now).GetArtistTopTracks(t.Context(), domain.ProviderSpotify, "artist-1")
 	if err == nil || err.Error() != "http status 429" {
 		t.Fatalf("err = %v, want exactly %q (status gate runs before the GraphQL envelope)", err, "http status 429")
 	}
@@ -354,7 +354,7 @@ func TestSpotifyAdapter_GetArtistAlbums_reResolvesSessionOnAuthFailure(t *testin
 	defer srv.Close()
 
 	tokens := serveTokens(t, tokenEndpoints{accessToken: grantAccessInTurn(farFutureExpiry, "stale-token", "fresh-access-token")})
-	a := newSpotifyAdapterWithTokens(tokens, srv, time.Now)
+	a := newSpotifyAdapterWithTokens(tokens, srv, clock.Now)
 
 	albums, err := a.GetArtistAlbums(t.Context(), domain.ProviderSpotify, "artist-1")
 	if err != nil {

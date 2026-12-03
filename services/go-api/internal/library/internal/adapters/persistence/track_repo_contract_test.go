@@ -26,7 +26,7 @@ func (r *cleaningTrackRepo) Add(ctx context.Context, track *domain.Track) (*doma
 func TestPostgresTrackRepo_LibraryCapContract(t *testing.T) {
 	pool := dbtest.Pool(t)
 	contracttest.TrackRepositoryLibraryCapContract(t, func(t *testing.T, libraryCap int) contracttest.TrackRepositoryUnderTest {
-		repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics(), persistence.WithLibraryCap(libraryCap))
+		repo := persistence.NewCappedPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics(), libraryCap)
 		return &cleaningTrackRepo{PostgresTrackRepository: repo, t: t, pool: pool}
 	})
 }

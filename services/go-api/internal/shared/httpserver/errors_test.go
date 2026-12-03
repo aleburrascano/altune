@@ -2,6 +2,7 @@ package httpserver_test
 
 import (
 	"altune/go-api/internal/shared/apierror"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/logging"
 	"context"
@@ -225,7 +226,7 @@ func TestHandleServiceError_ClientThatLeftGetsNoBodyAndNoErrorLine(t *testing.T)
 
 func TestHandleServiceError_RequestPastItsDeadlineGets504Timeout(t *testing.T) {
 	ring := captureLogs(t)
-	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	ctx, cancel := context.WithDeadline(context.Background(), clock.Now().Add(-time.Second))
 	defer cancel()
 	r := httptest.NewRequest(http.MethodGet, "/v1/search", nil).WithContext(ctx)
 	rec := httptest.NewRecorder()
@@ -245,7 +246,7 @@ func TestHandleServiceError_RequestPastItsDeadlineGets504Timeout(t *testing.T) {
 }
 
 func TestHandleServiceError_CodedErrorWinsOverAnExpiredDeadline(t *testing.T) {
-	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	ctx, cancel := context.WithDeadline(context.Background(), clock.Now().Add(-time.Second))
 	defer cancel()
 	r := httptest.NewRequest(http.MethodGet, "/x", nil).WithContext(ctx)
 	rec := httptest.NewRecorder()

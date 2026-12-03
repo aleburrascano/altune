@@ -69,7 +69,7 @@ func TestTransport_RefusesAMissingPacer(t *testing.T) {
 
 func newTransport(t *testing.T, base http.RoundTripper, opts retry.Options) *retry.Transport {
 	t.Helper()
-	pacer, err := pacing.New(time.Now, clock.Sleep)
+	pacer, err := pacing.New(clock.Now, clock.Sleep)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -352,7 +352,7 @@ func TestTransport_HonorsRetryAfterSeconds(t *testing.T) {
 }
 
 func TestTransport_HonorsRetryAfterHTTPDate(t *testing.T) {
-	when := time.Now().Add(5 * time.Second).UTC().Format(http.TimeFormat)
+	when := clock.Now().Add(5 * time.Second).UTC().Format(http.TimeFormat)
 
 	delays := retryAfterDelays(t, http.Header{"Retry-After": []string{when}})
 
@@ -362,7 +362,7 @@ func TestTransport_HonorsRetryAfterHTTPDate(t *testing.T) {
 }
 
 func TestTransport_CapsRetryAfter(t *testing.T) {
-	far := time.Now().Add(time.Hour).UTC().Format(http.TimeFormat)
+	far := clock.Now().Add(time.Hour).UTC().Format(http.TimeFormat)
 	for _, value := range []string{"31", "100000", "10000000000", "18446744074", far} {
 		delays := retryAfterDelays(t, http.Header{"Retry-After": []string{value}})
 
@@ -381,7 +381,7 @@ func TestTransport_KeepsARetryAfterAtTheCap(t *testing.T) {
 }
 
 func TestTransport_FallsBackWithoutAUsableRetryAfter(t *testing.T) {
-	past := time.Now().Add(-time.Hour).UTC().Format(http.TimeFormat)
+	past := clock.Now().Add(-time.Hour).UTC().Format(http.TimeFormat)
 	cases := map[string]http.Header{
 		"absent":   nil,
 		"blank":    {"Retry-After": []string{"  "}},
@@ -526,11 +526,11 @@ func TestTransport_PacesAProviderHostBeforeEveryAttempt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := &fakeRT{steps: []fakeStep{{status: 503}, {status: 200}}}
 		rt := newTransport(t, f, retry.Options{Now: clock.Now, Sleep: recordingSleep(&[]time.Duration{})})
-		start := time.Now()
+		start := clock.Now()
 
 		status := statusOf(t, rt, musicBrainzReq(t))
 
-		if waited := time.Since(start); status != 200 || waited != musicBrainzPacingGap {
+		if waited := clock.Now().Sub(start); status != 200 || waited != musicBrainzPacingGap {
 			t.Fatalf("status=%d after %v, want 200 with the retry held %v for musicbrainz.org's pace", status, waited, musicBrainzPacingGap)
 		}
 	})
@@ -610,11 +610,11 @@ func TestTransport_LeavesAnUnlistedHostUnpaced(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := &fakeRT{steps: []fakeStep{{status: 503}, {status: 503}, {status: 200}}}
 		rt := newTransport(t, f, retry.Options{Now: clock.Now, Sleep: recordingSleep(&[]time.Duration{})})
-		start := time.Now()
+		start := clock.Now()
 
 		statusOf(t, rt, getReq(t))
 
-		if waited := time.Since(start); waited != 0 {
+		if waited := clock.Now().Sub(start); waited != 0 {
 			t.Fatalf("an unlisted host waited %v across its attempts, want no pacing", waited)
 		}
 	})

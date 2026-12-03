@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"time"
 )
 
 type TrackHandler struct {
@@ -20,7 +19,7 @@ type TrackHandler struct {
 	deleteTrack    *service.DeleteTrackService
 	setTrackNumber *service.SetTrackNumberService
 	featuredArtist *FeaturedArtistHandler
-	now            func() time.Time
+	now            clock.Func
 	writeLimiter   rateLimitMiddleware
 }
 
@@ -32,7 +31,6 @@ func NewTrackHandler(
 	setTrackNumber *service.SetTrackNumberService,
 	featuredArtist *FeaturedArtistHandler,
 	now clock.Func,
-	opts ...func(*TrackHandler),
 ) (*TrackHandler, error) {
 	if now == nil {
 		return nil, fmt.Errorf("NewTrackHandler: %w", domain.ErrHandlerClockRequired)
@@ -46,9 +44,6 @@ func NewTrackHandler(
 		featuredArtist: featuredArtist,
 		now:            now,
 	}
-	for _, opt := range opts {
-		opt(h)
-	}
 	h.writeLimiter = newWriteRateLimiter(trackWriteRateLimit, h.now)
 	return h, nil
 }
@@ -61,9 +56,8 @@ func MustNewTrackHandler(
 	setTrackNumber *service.SetTrackNumberService,
 	featuredArtist *FeaturedArtistHandler,
 	now clock.Func,
-	opts ...func(*TrackHandler),
 ) *TrackHandler {
-	h, err := NewTrackHandler(addTrack, listTracks, getTrackStatus, deleteTrack, setTrackNumber, featuredArtist, now, opts...)
+	h, err := NewTrackHandler(addTrack, listTracks, getTrackStatus, deleteTrack, setTrackNumber, featuredArtist, now)
 	if err != nil {
 		panic(err)
 	}

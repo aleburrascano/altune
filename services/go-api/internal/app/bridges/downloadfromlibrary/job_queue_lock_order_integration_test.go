@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/download/downloadtest"
 	"altune/go-api/internal/library"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
 	"context"
@@ -41,7 +42,7 @@ func TestPostgresJobQueue_QueueWritesRacingACatalogWriteNeverDeadlock(t *testing
 	for _, op := range ops {
 		t.Run(op.name, func(t *testing.T) {
 			for i := 0; i < 30; i++ {
-				track := insertPendingTrack(t, pool, time.Now().Add(-time.Minute))
+				track := insertPendingTrack(t, pool, clock.Now().Add(-time.Minute))
 				if op.name != "claim" && op.name != "enqueue" {
 					if _, err := queue.Claim(ctx, time.Minute); err != nil {
 						t.Fatalf("round %d: Claim = %v", i, err)
@@ -51,7 +52,7 @@ func TestPostgresJobQueue_QueueWritesRacingACatalogWriteNeverDeadlock(t *testing
 				if err != nil {
 					t.Fatalf("GetByID = %v", err)
 				}
-				changed := time.Now().Add(-time.Duration(i+1) * time.Second)
+				changed := clock.Now().Add(-time.Duration(i+1) * time.Second)
 				librarytest.AmendTrack(loaded, func(s *librarytest.TrackSnapshot) { s.AcquisitionStartedAt = &changed })
 
 				var wg sync.WaitGroup

@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"errors"
@@ -52,7 +53,7 @@ func TestAudioURLService_Resolve(t *testing.T) {
 		repo := memory.NewTrackRepo()
 		ready := librarytest.SeedReadyTrack(t, repo, userId, "Track", "Artist", "Album", "audio/ok.opus")
 		pending := librarytest.SeedTrack(t, repo, userId, "Pending", "Artist", "Album")
-		svc := service.MustNewAudioURLService(repo, newRecordingSigner(), time.Now, &librarytest.Metrics{})
+		svc := service.MustNewAudioURLService(repo, newRecordingSigner(), clock.Now, &librarytest.Metrics{})
 
 		out, err := svc.Resolve(ctx, userId, []domain.TrackId{ready.ID(), pending.ID(), librarytest.NewTrackId()})
 		if err != nil {
@@ -67,7 +68,7 @@ func TestAudioURLService_Resolve(t *testing.T) {
 		if out[0].URL != "https://signed.example/audio/ok.opus" {
 			t.Errorf("url = %q, unexpected", out[0].URL)
 		}
-		if !out[0].ExpiresAt.After(time.Now()) {
+		if !out[0].ExpiresAt.After(clock.Now()) {
 			t.Error("expires_at should be in the future")
 		}
 		if out[0].Version != ready.AudioVersion() {
@@ -81,7 +82,7 @@ func TestAudioURLService_Resolve(t *testing.T) {
 	t.Run("a re-acquired track resolves under a new version so a cached client copy stops matching", func(t *testing.T) {
 		repo := memory.NewTrackRepo()
 		ready := librarytest.SeedReadyTrack(t, repo, userId, "Track", "Artist", "Album", "audio/ok.opus")
-		svc := service.MustNewAudioURLService(repo, newRecordingSigner(), time.Now, &librarytest.Metrics{})
+		svc := service.MustNewAudioURLService(repo, newRecordingSigner(), clock.Now, &librarytest.Metrics{})
 
 		before, err := svc.Resolve(ctx, userId, []domain.TrackId{ready.ID()})
 		if err != nil {
@@ -114,7 +115,7 @@ func TestAudioURLService_Resolve(t *testing.T) {
 		if err := repo.Update(ctx, ready, ready.Version()); err != nil {
 			t.Fatalf("update: %v", err)
 		}
-		svc := service.MustNewAudioURLService(repo, newRecordingSigner(), time.Now, &librarytest.Metrics{})
+		svc := service.MustNewAudioURLService(repo, newRecordingSigner(), clock.Now, &librarytest.Metrics{})
 
 		out, err := svc.Resolve(ctx, userId, []domain.TrackId{ready.ID()})
 		if err != nil {
@@ -131,7 +132,7 @@ func TestAudioURLService_Resolve(t *testing.T) {
 	t.Run("a failed track lookup surfaces the error instead of an empty result", func(t *testing.T) {
 		errLookup := errors.New("track lookup down")
 		repo := failingTrackLister{TrackRepo: memory.NewTrackRepo(), err: errLookup}
-		svc := service.MustNewAudioURLService(repo, newRecordingSigner(), time.Now, &librarytest.Metrics{})
+		svc := service.MustNewAudioURLService(repo, newRecordingSigner(), clock.Now, &librarytest.Metrics{})
 
 		out, err := svc.Resolve(ctx, userId, []domain.TrackId{librarytest.NewTrackId()})
 
@@ -146,7 +147,7 @@ func TestAudioURLService_Resolve(t *testing.T) {
 	t.Run("no signer returns nothing (client proxies)", func(t *testing.T) {
 		repo := memory.NewTrackRepo()
 		ready := librarytest.SeedReadyTrack(t, repo, userId, "Track", "Artist", "Album", "audio/ok.opus")
-		svc := service.MustNewAudioURLService(repo, storage.NoAudioLinks{}, time.Now, &librarytest.Metrics{})
+		svc := service.MustNewAudioURLService(repo, storage.NoAudioLinks{}, clock.Now, &librarytest.Metrics{})
 
 		out, err := svc.Resolve(ctx, userId, []domain.TrackId{ready.ID()})
 		if err != nil {
@@ -163,7 +164,7 @@ func TestAudioURLService_Resolve(t *testing.T) {
 		metrics := &memory.Metrics{}
 		signer := newRecordingSigner()
 		signer.err = errors.New("boom")
-		svc := service.MustNewAudioURLService(repo, signer, time.Now, metrics)
+		svc := service.MustNewAudioURLService(repo, signer, clock.Now, metrics)
 
 		out, err := svc.Resolve(ctx, userId, []domain.TrackId{ready.ID()})
 		if err != nil {
@@ -212,5 +213,5 @@ func TestNewAudioURLService_RefusesNilMetrics(t *testing.T) {
 		}
 	}()
 
-	_, _ = service.NewAudioURLService(memory.NewTrackRepo(), newRecordingSigner(), time.Now, nil)
+	_, _ = service.NewAudioURLService(memory.NewTrackRepo(), newRecordingSigner(), clock.Now, nil)
 }

@@ -27,7 +27,7 @@ const (
 	rollbackDeleteBackoffLimit = time.Second
 )
 
-var rollbackDeleteBackoff = resilience.MustCappedBackoff(rollbackDeleteBackoffBase, rollbackDeleteBackoffLimit)
+var rollbackDeleteBackoff = resilience.MustCappedBackoff(rollbackDeleteBackoffBase, rollbackDeleteBackoffLimit, resilience.BackoffSettings{})
 
 type StoreStep struct {
 	audioStore  ports.AudioWriter
@@ -44,7 +44,7 @@ type StoreStep struct {
 	unit        random.Unit
 }
 
-func NewStoreStep(audioStore ports.AudioWriter, workspace ports.ScratchFolder, prober ports.AudioProber, orphans ports.OrphanedAudioRecorder, refs ports.AudioRefLookup, sleep clock.Sleeper, unit random.Unit, opts ...func(*StoreStep)) (*StoreStep, error) {
+func NewStoreStep(audioStore ports.AudioWriter, workspace ports.ScratchFolder, prober ports.AudioProber, orphans ports.OrphanedAudioRecorder, refs ports.AudioRefLookup, sleep clock.Sleeper, unit random.Unit, settings StoreSettings) (*StoreStep, error) {
 	const owner = "NewStoreStep"
 	if err := errors.Join(
 		missingPort(owner, "audio store", audioStore),
@@ -57,11 +57,11 @@ func NewStoreStep(audioStore ports.AudioWriter, workspace ports.ScratchFolder, p
 	); err != nil {
 		return nil, err
 	}
-	return buildStoreStep(audioStore, workspace, prober, orphans, refs, sleep, unit, opts...), nil
+	return buildStoreStep(audioStore, workspace, prober, orphans, refs, sleep, unit, settings), nil
 }
 
-func buildStoreStep(audioStore ports.AudioWriter, workspace ports.ScratchFolder, prober ports.AudioProber, orphans ports.OrphanedAudioRecorder, refs ports.AudioRefLookup, sleep clock.Sleeper, unit random.Unit, opts ...func(*StoreStep)) *StoreStep {
-	s := &StoreStep{
+func buildStoreStep(audioStore ports.AudioWriter, workspace ports.ScratchFolder, prober ports.AudioProber, orphans ports.OrphanedAudioRecorder, refs ports.AudioRefLookup, sleep clock.Sleeper, unit random.Unit, settings StoreSettings) *StoreStep {
+	return &StoreStep{
 		audioStore:  audioStore,
 		workspace:   workspace,
 		prober:      prober,
@@ -71,22 +71,10 @@ func buildStoreStep(audioStore ports.AudioWriter, workspace ports.ScratchFolder,
 		deleteTries: rollbackDeleteTries,
 		sleep:       sleep,
 		unit:        unit,
+		userID:      settings.OwnerID,
+		ownTrackID:  settings.OwnTrackID,
+		keyPrefix:   settings.KeyPrefix,
 	}
-	for _, opt := range opts {
-		opt(s)
-	}
-	return s
-}
-
-func WithStoreOwner(userID ids.UserId, ownTrackID ids.TrackId) func(*StoreStep) {
-	return func(s *StoreStep) {
-		s.userID = userID
-		s.ownTrackID = ownTrackID
-	}
-}
-
-func WithStoreKeyPrefix(prefix string) func(*StoreStep) {
-	return func(s *StoreStep) { s.keyPrefix = prefix }
 }
 
 func (s *StoreStep) Name() StepName { return stepNameStore }

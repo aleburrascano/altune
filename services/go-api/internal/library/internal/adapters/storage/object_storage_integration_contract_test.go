@@ -3,6 +3,7 @@ package storage_test
 import (
 	"altune/go-api/internal/library/internal/adapters/storage"
 	"altune/go-api/internal/library/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"context"
 	"fmt"
 	"io"
@@ -176,7 +177,7 @@ func TestObjectStorageAudioStore_ListWithAge(t *testing.T) {
 	if err := os.WriteFile(srcPath, []byte("list-with-age-data"), 0o644); err != nil {
 		t.Fatalf("write source: %v", err)
 	}
-	before := time.Now().Add(-time.Minute)
+	before := clock.Now().Add(-time.Minute)
 	if err := store.Store(ctx, srcPath, audioRef); err != nil {
 		t.Fatalf("Store: %v", err)
 	}

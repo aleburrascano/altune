@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/library/internal/ports"
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
@@ -35,7 +36,7 @@ func newManualClock() *clocktest.Manual {
 
 func newTrackFeat(t *testing.T, userId ids.UserId, title string) *domain.Track {
 	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: title, Artist: "Artist", Album: "Album"}, time.Now, ids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: title, Artist: "Artist", Album: "Album"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}
@@ -83,7 +84,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 	t.Run("per-track resolver error is skipped, not fatal", func(t *testing.T) {
 		repo := memory.NewTrackRepo()
 		repo.Seed(newTrackFeat(t, userId, "X"))
-		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{Err: errors.New("provider down")}, time.Now)
+		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{Err: errors.New("provider down")}, clock.Now)
 		res, err := svc.Execute(ctx, userId, 0)
 		if err != nil {
 			t.Fatalf("expected nil error, got %v", err)
@@ -96,7 +97,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 	t.Run("resolver error is counted as failed", func(t *testing.T) {
 		repo := memory.NewTrackRepo()
 		repo.Seed(newTrackFeat(t, userId, "X"))
-		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{Err: errors.New("provider down")}, time.Now)
+		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{Err: errors.New("provider down")}, clock.Now)
 		res, err := svc.Execute(ctx, userId, 0)
 		if err != nil {
 			t.Fatalf("expected nil error, got %v", err)
@@ -125,7 +126,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 			"Track 2": {domain.NewFeaturedArtistIdentityOnly("Guest 2", "m2", 0)},
 			"Track 3": {domain.NewFeaturedArtistIdentityOnly("Guest 3", "m3", 0)},
 		}}
-		svc := service.MustNewBackfillFeaturedService(repo, repo, resolver, time.Now)
+		svc := service.MustNewBackfillFeaturedService(repo, repo, resolver, clock.Now)
 
 		res, err := svc.Execute(ctx, userId, 0)
 		if err != nil {
@@ -151,7 +152,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 			page[i] = newTrackFeat(t, userId, "Untagged")
 		}
 		repo := &unboundedTrackRepo{TrackRepo: memory.NewTrackRepo(), page: page}
-		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, time.Now)
+		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now)
 
 		res, err := svc.Execute(ctx, userId, 0)
 		if err != nil {
@@ -182,7 +183,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 		repo.Seed(t1)
 		repo.Seed(t2)
 		resolver := &cancelingResolver{cancelOn: "Track 1", cancel: cancel}
-		svc := service.MustNewBackfillFeaturedService(repo, repo, resolver, time.Now)
+		svc := service.MustNewBackfillFeaturedService(repo, repo, resolver, clock.Now)
 
 		res, err := svc.Execute(cctx, userId, 0)
 		if !errors.Is(err, context.Canceled) {
@@ -202,7 +203,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 		}
 		repo := &orderedTrackRepo{TrackRepo: memory.NewTrackRepo(), order: tracks}
 		resolver := &cancelingResolver{cancelOn: "Track 1", cancel: cancel}
-		svc := service.MustNewBackfillFeaturedService(repo, repo, resolver, time.Now)
+		svc := service.MustNewBackfillFeaturedService(repo, repo, resolver, clock.Now)
 
 		res, err := svc.Execute(cctx, userId, 0)
 		if !errors.Is(err, context.Canceled) {
@@ -219,14 +220,14 @@ func TestBackfillFeaturedService(t *testing.T) {
 			newTrackFeat(t, userId, "Fine"),
 		}}
 		resolver := &hangingResolver{hangOn: "Hangs"}
-		svc := service.MustNewBackfillFeaturedService(repo, repo, resolver, time.Now, service.WithBackfillItemTimeout(20*time.Millisecond))
+		svc := service.MustNewBackfillFeaturedService(repo, repo, resolver, clock.Now, service.WithBackfillItemTimeout(20*time.Millisecond))
 
-		start := time.Now()
+		start := clock.Now()
 		res, err := svc.Execute(ctx, userId, 0)
 		if err != nil {
 			t.Fatalf("a hung lookup must not abort the job, got %v", err)
 		}
-		if elapsed := time.Since(start); elapsed > 2*time.Second {
+		if elapsed := clock.Now().Sub(start); elapsed > 2*time.Second {
 			t.Fatalf("Execute took %v; the per-item timeout did not bound the hung lookup", elapsed)
 		}
 		if res.Scanned != 2 || res.Failed != 1 {
@@ -241,7 +242,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 		release := make(chan struct{})
 		entered := make(chan struct{})
 		repo := &orderedTrackRepo{TrackRepo: memory.NewTrackRepo(), order: []*domain.Track{newTrackFeat(t, userId, "T")}}
-		svc := service.MustNewBackfillFeaturedService(repo, repo, &blockingResolver{entered: entered, release: release}, time.Now)
+		svc := service.MustNewBackfillFeaturedService(repo, repo, &blockingResolver{entered: entered, release: release}, clock.Now)
 
 		done := make(chan error, 1)
 		go func() {
@@ -286,7 +287,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 	t.Run("a negative offset is refused without spending the cooldown", func(t *testing.T) {
 		repo := memory.NewTrackRepo()
 		repo.Seed(newTrackFeat(t, userId, "T"))
-		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, time.Now)
+		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now)
 
 		res, err := svc.Execute(ctx, userId, -1)
 		if res != nil {
@@ -301,7 +302,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 	t.Run("canceled run still starts the cooldown", func(t *testing.T) {
 		repo := memory.NewTrackRepo()
 		repo.Seed(newTrackFeat(t, userId, "T"))
-		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, time.Now)
+		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now)
 		cctx, cancel := context.WithCancel(ctx)
 		cancel()
 
@@ -504,14 +505,14 @@ func TestBackfill_TimeBudgetSpent_TruncatesAndSkipsCooldown(t *testing.T) {
 	ctx := context.Background()
 	userId := ids.NewUserId(uuid.New())
 	repo := newNumberedTrackRepo(t, userId, 3)
-	svc := service.MustNewBackfillFeaturedService(repo, repo, &stallsAfterFirstResolver{}, time.Now, service.WithBackfillTimeBudget(50*time.Millisecond))
+	svc := service.MustNewBackfillFeaturedService(repo, repo, &stallsAfterFirstResolver{}, clock.Now, service.WithBackfillTimeBudget(50*time.Millisecond))
 
-	start := time.Now()
+	start := clock.Now()
 	res, err := svc.Execute(ctx, userId, 0)
 	if err != nil {
 		t.Fatalf("a spent time budget must not fail the run, got %v", err)
 	}
-	if elapsed := time.Since(start); elapsed > 2*time.Second {
+	if elapsed := clock.Now().Sub(start); elapsed > 2*time.Second {
 		t.Fatalf("Execute took %v; the time budget did not bound the run", elapsed)
 	}
 	if !res.Truncated || res.NextOffset != 1 || res.Scanned != 1 {
@@ -540,7 +541,7 @@ func TestBackfill_TimeBudgetSpentInsideListing_TruncatesAndSkipsCooldown(t *test
 	ctx := context.Background()
 	userId := ids.NewUserId(uuid.New())
 	repo := &stallingListRepo{TrackRepo: memory.NewTrackRepo()}
-	svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, time.Now, service.WithBackfillTimeBudget(50*time.Millisecond))
+	svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, service.WithBackfillTimeBudget(50*time.Millisecond))
 
 	res, err := svc.Execute(ctx, userId, 7)
 	if err != nil {
@@ -692,13 +693,13 @@ func TestBackfill_BoundsEachLookupAndTheWholeRun(t *testing.T) {
 		build func(*deadlineRecordingRepo, *deadlineRecordingResolver) *service.FillFeaturedArtistsService
 	}{
 		{"defaults", func(repo *deadlineRecordingRepo, res *deadlineRecordingResolver) *service.FillFeaturedArtistsService {
-			return service.MustNewBackfillFeaturedService(repo, repo, res, time.Now)
+			return service.MustNewBackfillFeaturedService(repo, repo, res, clock.Now)
 		}},
 		{"zero overrides keep the defaults", func(repo *deadlineRecordingRepo, res *deadlineRecordingResolver) *service.FillFeaturedArtistsService {
-			return service.MustNewBackfillFeaturedService(repo, repo, res, time.Now, service.WithBackfillItemTimeout(0), service.WithBackfillTimeBudget(0))
+			return service.MustNewBackfillFeaturedService(repo, repo, res, clock.Now, service.WithBackfillItemTimeout(0), service.WithBackfillTimeBudget(0))
 		}},
 		{"negative overrides keep the defaults", func(repo *deadlineRecordingRepo, res *deadlineRecordingResolver) *service.FillFeaturedArtistsService {
-			return service.MustNewBackfillFeaturedService(repo, repo, res, time.Now, service.WithBackfillItemTimeout(-time.Second), service.WithBackfillTimeBudget(-time.Second))
+			return service.MustNewBackfillFeaturedService(repo, repo, res, clock.Now, service.WithBackfillItemTimeout(-time.Second), service.WithBackfillTimeBudget(-time.Second))
 		}},
 	}
 	for _, tc := range cases {
@@ -708,11 +709,11 @@ func TestBackfill_BoundsEachLookupAndTheWholeRun(t *testing.T) {
 			resolver := &deadlineRecordingResolver{}
 			svc := tc.build(repo, resolver)
 
-			before := time.Now()
+			before := clock.Now()
 			if _, err := svc.Execute(context.Background(), userId, 0); err != nil {
 				t.Fatalf("Execute: %v", err)
 			}
-			after := time.Now()
+			after := clock.Now()
 
 			assertOneDeadline(t, "lookup", resolver.deadlines, before, after, backfillItemTimeout)
 			assertOneDeadline(t, "listing", repo.deadlines, before, after, backfillTimeBudget)
@@ -757,7 +758,7 @@ func TestBackfill_ARunCanceledDuringAWriteStillLandsThatWrite(t *testing.T) {
 		"Track 1": {domain.NewFeaturedArtistIdentityOnly("Guest 1", "m1", 0)},
 		"Track 2": {domain.NewFeaturedArtistIdentityOnly("Guest 2", "m2", 0)},
 	}}
-	svc := service.MustNewBackfillFeaturedService(repo, writes, resolver, time.Now)
+	svc := service.MustNewBackfillFeaturedService(repo, writes, resolver, clock.Now)
 
 	res, err := svc.Execute(runCtx, userId, 0)
 
@@ -796,14 +797,14 @@ func TestBackfill_TheDetachedWriteHasItsOwnBudgetAndKeepsTheRunsCorrelationID(t 
 	resolver := memory.FeaturedResolver{ByTitle: map[string][]domain.FeaturedArtist{
 		"Track 1": {domain.NewFeaturedArtistIdentityOnly("Guest 1", "m1", 0)},
 	}}
-	svc := service.MustNewBackfillFeaturedService(repo, writes, resolver, time.Now)
+	svc := service.MustNewBackfillFeaturedService(repo, writes, resolver, clock.Now)
 	ctx := logging.ContextWithCorrelationID(context.Background(), "corr-backfill-9")
 
-	before := time.Now()
+	before := clock.Now()
 	if _, err := svc.Execute(ctx, userId, 0); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	assertOneDeadline(t, "featured write", writes.deadlines, before, time.Now(), backfillWriteTimeout)
+	assertOneDeadline(t, "featured write", writes.deadlines, before, clock.Now(), backfillWriteTimeout)
 	if writes.corrID != "corr-backfill-9" {
 		t.Errorf("corr id on the write = %q, want the run's", writes.corrID)
 	}

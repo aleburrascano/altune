@@ -1,6 +1,7 @@
 package httpserver_test
 
 import (
+	wallclock "altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/ids"
 	"context"
@@ -107,7 +108,7 @@ func TestUserRateLimiter_ReclaimsNoBucketBeforeItCouldHaveRefilled(t *testing.T)
 }
 
 func TestUserRateLimiter_ZeroBurstStillAdmitsOne(t *testing.T) {
-	l := httpserver.MustNewUserRateLimiter(httpserver.RateLimit{Every: time.Hour}, time.Now)
+	l := httpserver.MustNewUserRateLimiter(httpserver.RateLimit{Every: time.Hour}, wallclock.Now)
 
 	if allowed, _ := l.Allow("user"); !allowed {
 		t.Fatal("a zero burst must be raised to one admitted request")
@@ -176,9 +177,9 @@ func rotatingCallDuration(idleBuckets int) time.Duration {
 		l.Allow(strconv.Itoa(i))
 	}
 	clock.advance(limit.Every * time.Duration(limit.Burst))
-	start := time.Now()
+	start := wallclock.Now()
 	l.Allow("caller")
-	return time.Since(start)
+	return wallclock.Now().Sub(start)
 }
 
 func fastestRotatingCall(idleBuckets, trials int) time.Duration {
@@ -253,7 +254,7 @@ func TestUserKey_ReadsTheUserFromTheRequestContext(t *testing.T) {
 }
 
 func TestUserRateLimiter_MiddlewarePassesAnonymousRequests(t *testing.T) {
-	l := httpserver.MustNewUserRateLimiter(httpserver.RateLimit{Every: time.Hour, Burst: 1}, time.Now)
+	l := httpserver.MustNewUserRateLimiter(httpserver.RateLimit{Every: time.Hour, Burst: 1}, wallclock.Now)
 	handler := l.Middleware(func(*http.Request) (string, bool) { return "", false }, errors.New("refused"), nil)(
 		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
 

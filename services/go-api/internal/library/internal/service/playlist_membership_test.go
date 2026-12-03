@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/events"
 	sharedids "altune/go-api/internal/shared/ids"
 	"context"
@@ -12,7 +13,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -29,13 +29,13 @@ func TestNewPlaylistMembershipService_RefusesAMissingCollaborator(t *testing.T) 
 		want error
 	}{
 		{"playlist repository", func() (*service.PlaylistMembershipService, error) {
-			return service.NewPlaylistMembershipService(nil, tracks, pub, time.Now)
+			return service.NewPlaylistMembershipService(nil, tracks, pub, clock.Now)
 		}, domain.ErrPlaylistCollaboratorRequired},
 		{"track lookup", func() (*service.PlaylistMembershipService, error) {
-			return service.NewPlaylistMembershipService(repo, nil, pub, time.Now)
+			return service.NewPlaylistMembershipService(repo, nil, pub, clock.Now)
 		}, domain.ErrPlaylistCollaboratorRequired},
 		{"events", func() (*service.PlaylistMembershipService, error) {
-			return service.NewPlaylistMembershipService(repo, tracks, nil, time.Now)
+			return service.NewPlaylistMembershipService(repo, tracks, nil, clock.Now)
 		}, domain.ErrPlaylistCollaboratorRequired},
 		{"clock", func() (*service.PlaylistMembershipService, error) {
 			return service.NewPlaylistMembershipService(repo, tracks, pub, nil)
@@ -114,7 +114,7 @@ func TestPlaylistMembershipService_AddTrack(t *testing.T) {
 			setup: func(plRepo *memory.PlaylistRepo, trRepo *memory.TrackRepo) (domain.PlaylistId, domain.TrackId) {
 				pl := librarytest.SeedPlaylist(t, plRepo, userId, "My Playlist")
 				track := librarytest.SeedTrack(t, trRepo, userId, "Track", "Artist", "Album")
-				_ = pl.AddTrack(track.ID(), time.Now())
+				_ = pl.AddTrack(track.ID(), clock.Now())
 				return pl.ID, track.ID()
 			},
 			wantErr: domain.ErrTrackAlreadyInPlaylist,
@@ -144,7 +144,7 @@ func TestPlaylistMembershipService_AddTrack(t *testing.T) {
 			plRepo := memory.NewPlaylistRepo()
 			trRepo := memory.NewTrackRepo()
 			playlistId, trackId := tt.setup(plRepo, trRepo)
-			svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+			svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 			err := svc.AddTrack(ctx, userId, playlistId, trackId)
 
@@ -175,7 +175,7 @@ func TestPlaylistMembershipService_AddTracks(t *testing.T) {
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "My Playlist")
 		first := librarytest.SeedTrack(t, trRepo, userId, "First", "Artist", "Album")
 		second := librarytest.SeedTrack(t, trRepo, userId, "Second", "Artist", "Album")
-		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 		added, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{first.ID(), second.ID()})
 		if err != nil {
@@ -199,10 +199,10 @@ func TestPlaylistMembershipService_AddTracks(t *testing.T) {
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "My Playlist")
 		existing := librarytest.SeedTrack(t, trRepo, userId, "Existing", "Artist", "Album")
 		fresh := librarytest.SeedTrack(t, trRepo, userId, "Fresh", "Artist", "Album")
-		if err := pl.AddTrack(existing.ID(), time.Now()); err != nil {
+		if err := pl.AddTrack(existing.ID(), clock.Now()); err != nil {
 			t.Fatalf("seed AddTrack: %v", err)
 		}
-		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 		added, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{fresh.ID()})
 		if err != nil {
@@ -223,10 +223,10 @@ func TestPlaylistMembershipService_AddTracks(t *testing.T) {
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "My Playlist")
 		existing := librarytest.SeedTrack(t, trRepo, userId, "Existing", "Artist", "Album")
 		fresh := librarytest.SeedTrack(t, trRepo, userId, "Fresh", "Artist", "Album")
-		if err := pl.AddTrack(existing.ID(), time.Now()); err != nil {
+		if err := pl.AddTrack(existing.ID(), clock.Now()); err != nil {
 			t.Fatalf("seed AddTrack: %v", err)
 		}
-		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 		added, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{existing.ID(), fresh.ID()})
 		if err != nil {
@@ -246,7 +246,7 @@ func TestPlaylistMembershipService_AddTracks(t *testing.T) {
 		trRepo := memory.NewTrackRepo()
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "My Playlist")
 		track := librarytest.SeedTrack(t, trRepo, userId, "Repeated", "Artist", "Album")
-		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 		added, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{track.ID(), track.ID()})
 		if err != nil {
@@ -262,7 +262,7 @@ func TestPlaylistMembershipService_AddTracks(t *testing.T) {
 		trRepo := memory.NewTrackRepo()
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "My Playlist")
 		owned := librarytest.SeedTrack(t, trRepo, userId, "Owned", "Artist", "Album")
-		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 		added, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{owned.ID(), librarytest.NewTrackId()})
 		if err != nil {
@@ -282,7 +282,7 @@ func TestPlaylistMembershipService_AddTracks(t *testing.T) {
 		trRepo := memory.NewTrackRepo()
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "My Playlist")
 		plRepo.ErrOnAddTracks = errRepo
-		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 		added, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{librarytest.NewTrackId()})
 		if err != nil {
@@ -296,7 +296,7 @@ func TestPlaylistMembershipService_AddTracks(t *testing.T) {
 	t.Run("takes a batch at the cap and rejects one past it", func(t *testing.T) {
 		plRepo := memory.NewPlaylistRepo()
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "My Playlist")
-		svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), events.NoopPublisher(), time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), events.NoopPublisher(), clock.Now)
 
 		assertBatchCap(t, func(ids []domain.TrackId) error {
 			_, err := svc.AddTracks(ctx, userId, pl.ID, ids)
@@ -307,7 +307,7 @@ func TestPlaylistMembershipService_AddTracks(t *testing.T) {
 	t.Run("playlist not found returns ErrPlaylistNotFound", func(t *testing.T) {
 		plRepo := memory.NewPlaylistRepo()
 		trRepo := memory.NewTrackRepo()
-		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 		_, err := svc.AddTracks(ctx, userId, librarytest.NewPlaylistId(), []domain.TrackId{librarytest.NewTrackId()})
 
@@ -322,7 +322,7 @@ func TestPlaylistMembershipService_AddTracks(t *testing.T) {
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "My Playlist")
 		track := librarytest.SeedTrack(t, trRepo, userId, "Track", "Artist", "Album")
 		plRepo.ErrOnAddTracks = errRepo
-		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 		_, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{track.ID()})
 
@@ -337,7 +337,7 @@ func TestPlaylistMembershipService_AddTracks(t *testing.T) {
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "My Playlist")
 		track := librarytest.SeedTrack(t, trRepo, userId, "Track", "Artist", "Album")
 		plRepo.ErrOnAddTracks = domain.ErrTrackMissing
-		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 		_, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{track.ID()})
 
@@ -390,7 +390,7 @@ func TestPlaylistMembershipService_AddPastTheCap_SurfacesTheRefusalWhole(t *test
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "My Playlist")
 		track := librarytest.SeedTrack(t, trRepo, userId, "Track", "Artist", "Album")
 		plRepo.ErrOnAddTrack = domain.ErrPlaylistFull
-		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 		err := svc.AddTrack(ctx, userId, pl.ID, track.ID())
 
@@ -403,7 +403,7 @@ func TestPlaylistMembershipService_AddPastTheCap_SurfacesTheRefusalWhole(t *test
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "My Playlist")
 		track := librarytest.SeedTrack(t, trRepo, userId, "Track", "Artist", "Album")
 		plRepo.ErrOnAddTracks = domain.ErrPlaylistFull
-		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 		_, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{track.ID()})
 
@@ -418,10 +418,10 @@ func TestPlaylistMembershipService_AddTrack_SurfacesTheDuplicateRefusalWhole(t *
 	trRepo := memory.NewTrackRepo()
 	pl := librarytest.SeedPlaylist(t, plRepo, userId, "My Playlist")
 	track := librarytest.SeedTrack(t, trRepo, userId, "Track", "Artist", "Album")
-	if err := pl.AddTrack(track.ID(), time.Now()); err != nil {
+	if err := pl.AddTrack(track.ID(), clock.Now()); err != nil {
 		t.Fatalf("seed AddTrack: %v", err)
 	}
-	svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+	svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 	err := svc.AddTrack(ctx, userId, pl.ID, track.ID())
 
@@ -448,7 +448,7 @@ func TestPlaylistMembershipService_AddTracks_SendsEachRepeatedTrackOnce(t *testi
 	pl := librarytest.SeedPlaylist(t, plRepo.PlaylistRepo, userId, "My Playlist")
 	a := librarytest.SeedTrack(t, trRepo, userId, "A", "Artist", "Album")
 	b := librarytest.SeedTrack(t, trRepo, userId, "B", "Artist", "Album")
-	svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+	svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 	added, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{a.ID(), b.ID(), a.ID(), b.ID()})
 	if err != nil {
@@ -504,7 +504,7 @@ func TestPlaylistMembershipService_RemoveTrack(t *testing.T) {
 			plRepo := memory.NewPlaylistRepo()
 			trRepo := memory.NewTrackRepo()
 			playlistId, trackId := tt.setup(plRepo)
-			svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+			svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 			err := svc.RemoveTrack(ctx, userId, playlistId, trackId)
 
@@ -533,7 +533,7 @@ func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 		t.Helper()
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "My Playlist")
 		for _, id := range trackIds {
-			if err := pl.AddTrack(id, time.Now()); err != nil {
+			if err := pl.AddTrack(id, clock.Now()); err != nil {
 				t.Fatalf("seed AddTrack: %v", err)
 			}
 		}
@@ -545,7 +545,7 @@ func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 		trRepo := memory.NewTrackRepo()
 		first, second, third := librarytest.NewTrackId(), librarytest.NewTrackId(), librarytest.NewTrackId()
 		pl := seedPlaylistWithTracks(t, plRepo, first, second, third)
-		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 		removed, err := svc.RemoveTracks(ctx, userId, pl.ID, []domain.TrackId{first, third})
 		if err != nil {
@@ -564,7 +564,7 @@ func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 		trRepo := memory.NewTrackRepo()
 		first, second, third := librarytest.NewTrackId(), librarytest.NewTrackId(), librarytest.NewTrackId()
 		pl := seedPlaylistWithTracks(t, plRepo, first, second, third)
-		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 		if _, err := svc.RemoveTracks(ctx, userId, pl.ID, []domain.TrackId{first}); err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -584,7 +584,7 @@ func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 		trRepo := memory.NewTrackRepo()
 		member := librarytest.NewTrackId()
 		pl := seedPlaylistWithTracks(t, plRepo, member)
-		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 		removed, err := svc.RemoveTracks(ctx, userId, pl.ID, []domain.TrackId{member, librarytest.NewTrackId()})
 		if err != nil {
@@ -600,7 +600,7 @@ func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 		trRepo := memory.NewTrackRepo()
 		member := librarytest.NewTrackId()
 		pl := seedPlaylistWithTracks(t, plRepo, member)
-		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 		removed, err := svc.RemoveTracks(ctx, userId, pl.ID, []domain.TrackId{librarytest.NewTrackId()})
 		if err != nil {
@@ -621,7 +621,7 @@ func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 		pl := seedPlaylistWithTracks(t, plRepo, first, second)
 		plRepo.ErrOnGetWithTracks = errRepo
 		plRepo.ErrOnGetTrackOrder = errRepo
-		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 		if _, err := svc.RemoveTracks(ctx, userId, pl.ID, []domain.TrackId{first}); err != nil {
 			t.Fatalf("RemoveTracks: %v", err)
@@ -637,7 +637,7 @@ func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 	t.Run("takes a batch at the cap and rejects one past it", func(t *testing.T) {
 		plRepo := memory.NewPlaylistRepo()
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "My Playlist")
-		svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), events.NoopPublisher(), time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), events.NoopPublisher(), clock.Now)
 
 		assertBatchCap(t, func(ids []domain.TrackId) error {
 			_, err := svc.RemoveTracks(ctx, userId, pl.ID, ids)
@@ -648,7 +648,7 @@ func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 	t.Run("playlist not found returns ErrPlaylistNotFound", func(t *testing.T) {
 		plRepo := memory.NewPlaylistRepo()
 		trRepo := memory.NewTrackRepo()
-		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 		_, err := svc.RemoveTracks(ctx, userId, librarytest.NewPlaylistId(), []domain.TrackId{librarytest.NewTrackId()})
 
@@ -663,7 +663,7 @@ func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 		member := librarytest.NewTrackId()
 		pl := seedPlaylistWithTracks(t, plRepo, member)
 		plRepo.ErrOnRemoveTracks = errRepo
-		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 		_, err := svc.RemoveTracks(ctx, userId, pl.ID, []domain.TrackId{member})
 
@@ -720,7 +720,7 @@ func TestPlaylistMembershipService_Reorder(t *testing.T) {
 			plRepo := memory.NewPlaylistRepo()
 			trRepo := memory.NewTrackRepo()
 			playlistId, trackIds := tt.setup(plRepo)
-			svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), time.Now)
+			svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
 			err := svc.Reorder(ctx, userId, playlistId, trackIds)
 
@@ -758,11 +758,11 @@ func TestPlaylistMembershipService_Reorder_RefusesAnOrderThatIsNotThePlaylist(t 
 			plRepo := memory.NewPlaylistRepo()
 			pl := librarytest.SeedPlaylist(t, plRepo, userId, "My Playlist")
 			for _, id := range []domain.TrackId{first, second} {
-				if err := pl.AddTrack(id, time.Now()); err != nil {
+				if err := pl.AddTrack(id, clock.Now()); err != nil {
 					t.Fatalf("seed AddTrack: %v", err)
 				}
 			}
-			svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), events.NoopPublisher(), time.Now)
+			svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), events.NoopPublisher(), clock.Now)
 
 			err := svc.Reorder(ctx, userId, pl.ID, tc.order)
 
@@ -778,7 +778,7 @@ func TestPlaylistMembershipService_Reorder_RefusesAnOrderThatIsNotThePlaylist(t 
 }
 
 func TestPlaylistMembershipService_Reorder_AnUnknownPlaylistIsNotFoundWhateverTheOrder(t *testing.T) {
-	svc := service.MustNewPlaylistMembershipService(memory.NewPlaylistRepo(), memory.NewTrackRepo(), events.NoopPublisher(), time.Now)
+	svc := service.MustNewPlaylistMembershipService(memory.NewPlaylistRepo(), memory.NewTrackRepo(), events.NoopPublisher(), clock.Now)
 
 	err := svc.Reorder(context.Background(), librarytest.UserId(), librarytest.NewPlaylistId(), []domain.TrackId{librarytest.NewTrackId()})
 
@@ -819,7 +819,7 @@ func TestPlaylistMembershipService_Reorder_RefusesAPlanInvalidatedAfterTheRead(t
 	}
 	plRepo.Seed(pl)
 	racing := &playlistEditedAfterRead{PlaylistRepo: plRepo, added: librarytest.NewTrackId()}
-	svc := service.MustNewPlaylistMembershipService(racing, memory.NewTrackRepo(), events.NoopPublisher(), time.Now)
+	svc := service.MustNewPlaylistMembershipService(racing, memory.NewTrackRepo(), events.NoopPublisher(), clock.Now)
 
 	err := svc.Reorder(ctx, userId, pl.ID, []domain.TrackId{third, second, first})
 
@@ -909,13 +909,13 @@ func TestPlaylistMembershipService_ForeignWriteRefusedBelowLoadCheck(t *testing.
 			pl := librarytest.SeedPlaylist(t, plRepo, victim, "Victim's Playlist")
 			members := []domain.TrackId{librarytest.NewTrackId(), librarytest.NewTrackId()}
 			for _, id := range members {
-				if err := pl.AddTrack(id, time.Now()); err != nil {
+				if err := pl.AddTrack(id, clock.Now()); err != nil {
 					t.Fatalf("seed AddTrack: %v", err)
 				}
 			}
 			own := librarytest.SeedTrack(t, trRepo, attacker, "Attacker Track", "Artist", "Album")
 			pub := &recordingPublisher{}
-			svc := service.MustNewPlaylistMembershipService(ownerBlindReadRepo{plRepo}, trRepo, pub, time.Now)
+			svc := service.MustNewPlaylistMembershipService(ownerBlindReadRepo{plRepo}, trRepo, pub, clock.Now)
 
 			err := tc.call(svc, pl.ID, members, own.ID())
 
@@ -938,11 +938,11 @@ func TestPlaylistMembershipService_RemoveTrack_LogsThePlaylistAndTrack(t *testin
 	plRepo := memory.NewPlaylistRepo()
 	pl := librarytest.SeedPlaylist(t, plRepo, userId, "Mix")
 	trackId := librarytest.NewTrackId()
-	if err := pl.AddTrack(trackId, time.Now()); err != nil {
+	if err := pl.AddTrack(trackId, clock.Now()); err != nil {
 		t.Fatalf("seed track: %v", err)
 	}
 
-	svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), events.NoopPublisher(), time.Now)
+	svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), events.NoopPublisher(), clock.Now)
 	if err := svc.RemoveTrack(context.Background(), userId, pl.ID, trackId); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -960,13 +960,13 @@ func TestPlaylistMembershipService_RemoveTracks_LogsThePlaylistAndTrack(t *testi
 	pl := librarytest.SeedPlaylist(t, plRepo, userId, "Mix")
 	a, b := librarytest.NewTrackId(), librarytest.NewTrackId()
 	for _, id := range []domain.TrackId{a, b} {
-		if err := pl.AddTrack(id, time.Now()); err != nil {
+		if err := pl.AddTrack(id, clock.Now()); err != nil {
 			t.Fatalf("seed track: %v", err)
 		}
 	}
 	absent := librarytest.NewTrackId()
 
-	svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), events.NoopPublisher(), time.Now)
+	svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), events.NoopPublisher(), clock.Now)
 	n, err := svc.RemoveTracks(context.Background(), userId, pl.ID, []domain.TrackId{a, absent, b})
 	if err != nil || n != 2 {
 		t.Fatalf("RemoveTracks = %d, %v; want 2, nil", n, err)
@@ -991,11 +991,11 @@ func TestPlaylistMembershipService_PublishesMutationEvents(t *testing.T) {
 	t.Run("remove track", func(t *testing.T) {
 		pub := &memory.RecordingPlaylistPublisher{}
 		plRepo := memory.NewPlaylistRepo()
-		track, _ := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "T", Artist: "A", Album: ""}, time.Now, sharedids.Real)
+		track, _ := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "T", Artist: "A", Album: ""}, clock.Now, sharedids.Real)
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "PL")
-		_ = pl.AddTrack(track.ID(), time.Now())
+		_ = pl.AddTrack(track.ID(), clock.Now())
 		plRepo.SeedWithTracks(t, pl, []*domain.Track{track})
-		svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), pub, time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), pub, clock.Now)
 
 		if err := svc.RemoveTrack(ctx, userId, pl.ID, track.ID()); err != nil {
 			t.Fatalf("remove track: %v", err)
@@ -1009,13 +1009,13 @@ func TestPlaylistMembershipService_PublishesMutationEvents(t *testing.T) {
 	t.Run("reorder", func(t *testing.T) {
 		pub := &memory.RecordingPlaylistPublisher{}
 		plRepo := memory.NewPlaylistRepo()
-		t1, _ := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "T1", Artist: "A", Album: ""}, time.Now, sharedids.Real)
-		t2, _ := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "T2", Artist: "A", Album: ""}, time.Now, sharedids.Real)
+		t1, _ := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "T1", Artist: "A", Album: ""}, clock.Now, sharedids.Real)
+		t2, _ := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "T2", Artist: "A", Album: ""}, clock.Now, sharedids.Real)
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "PL")
-		_ = pl.AddTrack(t1.ID(), time.Now())
-		_ = pl.AddTrack(t2.ID(), time.Now())
+		_ = pl.AddTrack(t1.ID(), clock.Now())
+		_ = pl.AddTrack(t2.ID(), clock.Now())
 		plRepo.SeedWithTracks(t, pl, []*domain.Track{t1, t2})
-		svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), pub, time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), pub, clock.Now)
 
 		if err := svc.Reorder(ctx, userId, pl.ID, []domain.TrackId{t2.ID(), t1.ID()}); err != nil {
 			t.Fatalf("reorder: %v", err)
@@ -1038,8 +1038,8 @@ func TestPlaylistMembershipService_PublishesMutationEvents(t *testing.T) {
 		b := librarytest.SeedTrack(t, trRepo, userId, "B", "A", "")
 		a := librarytest.SeedTrack(t, trRepo, userId, "A", "A", "")
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "PL")
-		_ = pl.AddTrack(member.ID(), time.Now())
-		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, pub, time.Now)
+		_ = pl.AddTrack(member.ID(), clock.Now())
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, pub, clock.Now)
 
 		if _, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{b.ID(), member.ID(), a.ID(), b.ID()}); err != nil {
 			t.Fatalf("add tracks: %v", err)
@@ -1057,9 +1057,9 @@ func TestPlaylistMembershipService_PublishesMutationEvents(t *testing.T) {
 		first, second, third := librarytest.NewTrackId(), librarytest.NewTrackId(), librarytest.NewTrackId()
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "PL")
 		for _, id := range []domain.TrackId{first, second, third} {
-			_ = pl.AddTrack(id, time.Now())
+			_ = pl.AddTrack(id, clock.Now())
 		}
-		svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), pub, time.Now)
+		svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), pub, clock.Now)
 
 		if _, err := svc.RemoveTracks(ctx, userId, pl.ID, []domain.TrackId{third, librarytest.NewTrackId(), first, third}); err != nil {
 			t.Fatalf("remove tracks: %v", err)
@@ -1077,8 +1077,8 @@ func TestPlaylistMembershipService_PublishesMutationEvents(t *testing.T) {
 		trRepo := memory.NewTrackRepo()
 		member := librarytest.SeedTrack(t, trRepo, userId, "Member", "A", "")
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "PL")
-		_ = pl.AddTrack(member.ID(), time.Now())
-		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, pub, time.Now)
+		_ = pl.AddTrack(member.ID(), clock.Now())
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, pub, clock.Now)
 
 		_ = svc.AddTrack(ctx, userId, pl.ID, member.ID())
 		_, _ = svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{member.ID()})

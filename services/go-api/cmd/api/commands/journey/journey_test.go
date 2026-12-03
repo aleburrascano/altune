@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/download"
 	"altune/go-api/internal/search"
 	"altune/go-api/internal/shared/background"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/config"
 	"altune/go-api/internal/shared/ids"
 	"bytes"
@@ -130,7 +131,7 @@ type deadlineRecordingSearcher struct {
 
 func (d *deadlineRecordingSearcher) Execute(ctx context.Context, userId ids.UserId, query *search.SearchQuery) (*search.SearchOutput, error) {
 	deadline, ok := ctx.Deadline()
-	d.hasDeadline, d.remaining = ok, time.Until(deadline)
+	d.hasDeadline, d.remaining = ok, deadline.Sub(clock.Now())
 	return d.fakeJourneySearcher.Execute(ctx, userId, query)
 }
 

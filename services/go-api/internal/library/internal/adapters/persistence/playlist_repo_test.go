@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/events"
 	sharedids "altune/go-api/internal/shared/ids"
@@ -149,7 +150,7 @@ func TestPostgresPlaylistRepo_ListForUser(t *testing.T) {
 
 	for i := 0; i < 3; i++ {
 		pl := newTestPlaylistForDB(t, userId)
-		pl.CreatedAt = time.Now().UTC().Add(time.Duration(i) * time.Second)
+		pl.CreatedAt = clock.Now().UTC().Add(time.Duration(i) * time.Second)
 		pl.UpdatedAt = pl.CreatedAt
 		cleanupPlaylist(t, pool, pl.ID, userId)
 		if err := repo.Create(ctx, pl); err != nil {
@@ -179,7 +180,7 @@ func TestPostgresPlaylistRepo_ListForUserPagesWithoutRepeatingARow(t *testing.T)
 	ctx := context.Background()
 	userId := sharedids.NewUserId(uuid.New())
 
-	createdAt := time.Now().UTC()
+	createdAt := clock.Now().UTC()
 	for i := 0; i < 3; i++ {
 		pl := newTestPlaylistForDB(t, userId)
 		pl.CreatedAt = createdAt
@@ -1164,7 +1165,7 @@ func TestPlaylistMembership_SingleTrackMutationCost_IsBoundedByTheChange(t *test
 
 	const n = 40
 	pl, ids := seedPlaylistWithTracks(ctx, t, pool, userId, n)
-	svc := service.MustNewPlaylistMembershipService(persistence.NewPostgresPlaylistRepository(countedPool, librarytest.DiscardDBCallMetrics()), persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), events.NoopPublisher(), time.Now)
+	svc := service.MustNewPlaylistMembershipService(persistence.NewPostgresPlaylistRepository(countedPool, librarytest.DiscardDBCallMetrics()), persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), events.NoopPublisher(), clock.Now)
 	trackRepo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 
 	parent := t
@@ -1411,7 +1412,7 @@ func TestPostgresPlaylistRepo_TransientFailuresAreClassified(t *testing.T) {
 	repo := persistence.NewPostgresPlaylistRepository(unreachablePool(t), librarytest.DiscardDBCallMetrics())
 	userId := sharedids.NewUserId(uuid.New())
 	playlistId := librarytest.NewPlaylistId()
-	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	ctx, cancel := context.WithDeadline(context.Background(), clock.Now().Add(-time.Second))
 	t.Cleanup(cancel)
 
 	cases := []struct {

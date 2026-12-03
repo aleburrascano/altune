@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/download/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"errors"
@@ -16,7 +17,7 @@ import (
 )
 
 func picking(picks ...domain.UpgradeCandidate) *memory.UpgradeState {
-	store := memory.NewUpgradeState(time.Now)
+	store := memory.NewUpgradeState(clock.Now)
 	store.PickCandidates(picks, nil)
 	return store
 }
@@ -94,7 +95,7 @@ func TestPlanner_SchedulesNothingWhenNothingIsPicked(t *testing.T) {
 
 func TestPlanner_ReportsAFailedPickOrSchedule(t *testing.T) {
 	pickErr := errors.New("db down")
-	pickFails := memory.NewUpgradeState(time.Now)
+	pickFails := memory.NewUpgradeState(clock.Now)
 	pickFails.PickCandidates(nil, pickErr)
 	if err := service.NewReplacementPlanner(pickFails, &recordingScheduler{}, 1, time.Hour).PlanNext(context.Background()); !errors.Is(err, pickErr) {
 		t.Errorf("PlanNext with a failing pick = %v, want the pick error", err)

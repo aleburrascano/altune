@@ -3,6 +3,7 @@ package service_test
 import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"context"
 	"strings"
 	"testing"
@@ -108,8 +109,8 @@ func TestLogsStartKeepsPumpFeedingPastFirstTick(t *testing.T) {
 
 func TestCollectStoreSnapshotRoundTrip(t *testing.T) {
 	src := logsNewFakeSource(domain.StatusUp, 8)
-	src.ch <- domain.LogRecord{Time: time.Now().UTC(), Level: "INFO", Message: "queue resumed", Fields: map[string]string{"queue": "q1"}}
-	src.ch <- domain.LogRecord{Time: time.Now().UTC(), Level: "ERROR", Message: "boom", Fields: map[string]string{"err": "x"}}
+	src.ch <- domain.LogRecord{Time: clock.Now().UTC(), Level: "INFO", Message: "queue resumed", Fields: map[string]string{"queue": "q1"}}
+	src.ch <- domain.LogRecord{Time: clock.Now().UTC(), Level: "ERROR", Message: "boom", Fields: map[string]string{"err": "x"}}
 	b := service.NewLogsBucket(service.LogsDeps{Source: src})
 
 	drive(t, b)
@@ -247,8 +248,8 @@ func TestDegradeToSourceDown(t *testing.T) {
 
 func TestSeverityCriticalWhenTheTailHoldsAnError(t *testing.T) {
 	src := logsNewFakeSource(domain.StatusUp, 4)
-	src.ch <- domain.LogRecord{Time: time.Now().UTC(), Level: "INFO", Message: "started"}
-	src.ch <- domain.LogRecord{Time: time.Now().UTC(), Level: "ERROR", Message: "boom"}
+	src.ch <- domain.LogRecord{Time: clock.Now().UTC(), Level: "INFO", Message: "started"}
+	src.ch <- domain.LogRecord{Time: clock.Now().UTC(), Level: "ERROR", Message: "boom"}
 	b := service.NewLogsBucket(service.LogsDeps{Source: src})
 	drive(t, b)
 
@@ -267,7 +268,7 @@ func TestSeverityCriticalWhenTheTailHoldsAnError(t *testing.T) {
 
 func TestSeverityWarnsWhenTheTailHoldsOnlyWarnings(t *testing.T) {
 	src := logsNewFakeSource(domain.StatusUp, 4)
-	src.ch <- domain.LogRecord{Time: time.Now().UTC(), Level: "WARN", Message: "retrying"}
+	src.ch <- domain.LogRecord{Time: clock.Now().UTC(), Level: "WARN", Message: "retrying"}
 	b := service.NewLogsBucket(service.LogsDeps{Source: src})
 	drive(t, b)
 
@@ -278,7 +279,7 @@ func TestSeverityWarnsWhenTheTailHoldsOnlyWarnings(t *testing.T) {
 
 func TestSeverityOKWhenTheTailIsClean(t *testing.T) {
 	src := logsNewFakeSource(domain.StatusUp, 4)
-	src.ch <- domain.LogRecord{Time: time.Now().UTC(), Level: "INFO", Message: "started"}
+	src.ch <- domain.LogRecord{Time: clock.Now().UTC(), Level: "INFO", Message: "started"}
 	b := service.NewLogsBucket(service.LogsDeps{Source: src})
 	drive(t, b)
 

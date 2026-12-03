@@ -13,7 +13,6 @@ import (
 	"altune/go-api/internal/shared/random"
 	"context"
 	"fmt"
-	"time"
 )
 
 type (
@@ -55,9 +54,9 @@ func AcquireWithNoSource(ctx context.Context, ledger *memory.Ledger, recording R
 			DownloadLimit: service.Unlimited(),
 			Observer:      service.NoObserver(),
 			Sleep:         clock.Sleep,
-			Now:           time.Now,
+			Now:           clock.Now,
 			Unit:          random.Real,
-		})
+		}, service.DefaultAcquireSettings())
 	if err := svc.Execute(ctx, domain.AcquisitionJob{UserID: userID, TrackID: trackID}); err != nil {
 		return fmt.Errorf("execute the acquisition job: %w", err)
 	}

@@ -339,7 +339,7 @@ func TestStreamTrackService_ReacquireBoundedByTimeout(t *testing.T) {
 		track := librarytest.SeedReadyTrack(t, repo, userId, "Track", "Artist", "Album", "audio/gone.opus")
 		svc := service.NewStreamTrackService(repo, memory.NewAudioStore(), sched, &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now)
 
-		start := time.Now()
+		start := clock.Now()
 		ctx, cancel := context.WithCancel(context.Background())
 		go func() { time.Sleep(20 * time.Millisecond); cancel() }()
 		_ = svc.RecoverIfMissing(ctx, userId, track.ID())

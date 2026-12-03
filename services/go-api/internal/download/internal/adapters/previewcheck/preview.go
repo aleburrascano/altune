@@ -33,7 +33,7 @@ const (
 	previewFilePrefix = "deezerpreview-"
 )
 
-var deezerPause = resilience.MustCappedBackoff(deezerBackoff, deezerBackoff<<(deezerAttempts-1))
+var deezerPause = resilience.MustCappedBackoff(deezerBackoff, deezerBackoff<<(deezerAttempts-1), resilience.BackoffSettings{})
 
 var ErrDeezerThrottled = errors.New("deezer is still throttling after retries")
 

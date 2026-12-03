@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
+	"altune/go-api/internal/shared/clock"
 	"context"
 	"errors"
 	"slices"
@@ -79,7 +80,7 @@ func TestService_RefreshDue_AFailedRebuildDoesNotStopTheNextArtist(t *testing.T)
 	logs := captureLogs(t)
 	store := recordedDueStore(dueArtist("1", "Drake"), dueArtist("2", "Future"))
 	genius := &failingForName{GeniusSongCatalog: memory.GeniusSongCatalog{ArtistFound: true, Songs: songs("Leak")}, failName: "Drake"}
-	if err := refreshService(t, genius, store).RefreshDue(context.Background(), time.Now(), 2); err != nil {
+	if err := refreshService(t, genius, store).RefreshDue(context.Background(), clock.Now(), 2); err != nil {
 		t.Fatalf("RefreshDue: %v", err)
 	}
 	writes := store.Writes()
@@ -94,7 +95,7 @@ func TestService_RefreshDue_AFailedRebuildDoesNotStopTheNextArtist(t *testing.T)
 func TestService_RefreshDue_ADueQueryFailureIsReturnedAndBuildsNothing(t *testing.T) {
 	store := &dueStore{err: errors.New("db down"), due: []ports.UnreleasedDueArtist{dueArtist("1", "Drake")}}
 	genius := &memory.GeniusSongCatalog{ArtistFound: true}
-	if err := refreshService(t, genius, store).RefreshDue(context.Background(), time.Now(), 2); err == nil {
+	if err := refreshService(t, genius, store).RefreshDue(context.Background(), clock.Now(), 2); err == nil {
 		t.Fatal("RefreshDue returned nil, want the Due error")
 	}
 	if len(genius.SearchedFor) != 0 {
@@ -105,7 +106,7 @@ func TestService_RefreshDue_ADueQueryFailureIsReturnedAndBuildsNothing(t *testin
 func TestService_RefreshDue_NeverRebuildsMoreThanTheLimitEvenIfTheStoreReturnsMore(t *testing.T) {
 	store := &dueStore{due: []ports.UnreleasedDueArtist{dueArtist("1", "Drake"), dueArtist("2", "Future"), dueArtist("3", "Kanye")}}
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: songs("Leak")}
-	if err := refreshService(t, genius, store).RefreshDue(context.Background(), time.Now(), 2); err != nil {
+	if err := refreshService(t, genius, store).RefreshDue(context.Background(), clock.Now(), 2); err != nil {
 		t.Fatalf("RefreshDue: %v", err)
 	}
 	if !slices.Equal(genius.SearchedFor, []string{"Drake", "Future"}) {

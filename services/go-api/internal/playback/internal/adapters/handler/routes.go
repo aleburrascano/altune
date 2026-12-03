@@ -6,12 +6,12 @@ import (
 	"altune/go-api/internal/playback/internal/service"
 	"altune/go-api/internal/shared/apierror"
 	"altune/go-api/internal/shared/apispec"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/requestuser"
 	"errors"
 	"fmt"
 	"net/http"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -26,7 +26,7 @@ var (
 	ErrClockRequired        = errors.New("handler: the queue handler requires a clock")
 )
 
-func NewQueueHandler(svc *service.QueueService, limit QueueSaveLimit, now func() time.Time, metrics ports.RateLimitMetrics) (*QueueHandler, error) {
+func NewQueueHandler(svc *service.QueueService, limit QueueSaveLimit, now clock.Func, metrics ports.RateLimitMetrics) (*QueueHandler, error) {
 	switch {
 	case svc == nil:
 		return nil, fmt.Errorf("NewQueueHandler: the queue service: %w", ErrCollaboratorRequired)
@@ -38,7 +38,7 @@ func NewQueueHandler(svc *service.QueueService, limit QueueSaveLimit, now func()
 	return &QueueHandler{svc: svc, limiter: newUserRateLimiter(limit, now, metrics)}, nil
 }
 
-func MustNewQueueHandler(svc *service.QueueService, limit QueueSaveLimit, now func() time.Time, metrics ports.RateLimitMetrics) *QueueHandler {
+func MustNewQueueHandler(svc *service.QueueService, limit QueueSaveLimit, now clock.Func, metrics ports.RateLimitMetrics) *QueueHandler {
 	h, err := NewQueueHandler(svc, limit, now, metrics)
 	if err != nil {
 		panic(err)

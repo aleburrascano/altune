@@ -1,6 +1,7 @@
 package dbtest
 
 import (
+	"altune/go-api/internal/shared/clock"
 	"context"
 	"fmt"
 	"net/url"
@@ -50,7 +51,7 @@ func createPackageSchema(base string) (string, error) {
 	if err := dropStaleSchemas(ctx, conn); err != nil {
 		return "", err
 	}
-	name := fmt.Sprintf("%s%d_%d", schemaPrefix, time.Now().Unix(), os.Getpid())
+	name := fmt.Sprintf("%s%d_%d", schemaPrefix, clock.Now().Unix(), os.Getpid())
 	quoted := pgx.Identifier{name}.Sanitize()
 	if _, err := conn.Exec(ctx, "CREATE SCHEMA "+quoted); err != nil {
 		return "", fmt.Errorf("create schema %s: %w", name, err)
@@ -119,7 +120,7 @@ func dropStaleSchemas(ctx context.Context, conn *pgx.Conn) error {
 		return fmt.Errorf("list test schemas: %w", err)
 	}
 	for _, name := range names {
-		if !schemaIsStale(name, time.Now()) {
+		if !schemaIsStale(name, clock.Now()) {
 			continue
 		}
 		if _, err := conn.Exec(ctx, "DROP SCHEMA IF EXISTS "+pgx.Identifier{name}.Sanitize()+" CASCADE"); err != nil {

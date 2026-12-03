@@ -26,32 +26,28 @@ type StreamHandler struct {
 	limiter          rateLimitMiddleware
 }
 
-func NewStreamHandler(svc *service.StreamTrackService, now clock.Func, opts ...func(*StreamHandler)) (*StreamHandler, error) {
+type StreamSettings struct {
+	WriteIdleTimeout time.Duration
+}
+
+func NewStreamHandler(svc *service.StreamTrackService, now clock.Func, settings StreamSettings) (*StreamHandler, error) {
 	if now == nil {
 		return nil, fmt.Errorf("NewStreamHandler: %w", domain.ErrHandlerClockRequired)
 	}
 	h := &StreamHandler{svc: svc, writeIdleTimeout: audioWriteIdleTimeout, now: now}
-	for _, opt := range opts {
-		opt(h)
+	if settings.WriteIdleTimeout > 0 {
+		h.writeIdleTimeout = settings.WriteIdleTimeout
 	}
 	h.limiter = newAudioRateLimiter(streamRateLimit, h.now)
 	return h, nil
 }
 
-func MustNewStreamHandler(svc *service.StreamTrackService, now clock.Func, opts ...func(*StreamHandler)) *StreamHandler {
-	h, err := NewStreamHandler(svc, now, opts...)
+func MustNewStreamHandler(svc *service.StreamTrackService, now clock.Func, settings StreamSettings) *StreamHandler {
+	h, err := NewStreamHandler(svc, now, settings)
 	if err != nil {
 		panic(err)
 	}
 	return h
-}
-
-func WithStreamWriteIdleTimeout(idle time.Duration) func(*StreamHandler) {
-	return func(h *StreamHandler) {
-		if idle > 0 {
-			h.writeIdleTimeout = idle
-		}
-	}
 }
 
 func (h *StreamHandler) HandleStreamAudio(w http.ResponseWriter, r *http.Request) {

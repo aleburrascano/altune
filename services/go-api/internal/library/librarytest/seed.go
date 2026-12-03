@@ -3,8 +3,8 @@ package librarytest
 import (
 	"altune/go-api/internal/library/internal/adapters/memory"
 	"altune/go-api/internal/library/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -25,7 +25,7 @@ func OtherUserId() ids.UserId { return fixedUserId(0xbb) }
 
 func SeedTrack(t memory.TB, repo *memory.TrackRepo, userId ids.UserId, title, artist, album string) *domain.Track {
 	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: title, Artist: artist, Album: album}, time.Now, randomIDs)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: title, Artist: artist, Album: album}, clock.Now, randomIDs)
 	if err != nil {
 		t.Fatalf("seedTrack: %v", err)
 	}
@@ -44,7 +44,7 @@ func SeedReadyTrack(t memory.TB, repo *memory.TrackRepo, userId ids.UserId, titl
 
 func SeedPlaylist(t memory.TB, repo *memory.PlaylistRepo, userId ids.UserId, name string) *domain.Playlist {
 	t.Helper()
-	playlist, err := domain.NewPlaylist(userId, name, time.Now(), randomIDs)
+	playlist, err := domain.NewPlaylist(userId, name, clock.Now(), randomIDs)
 	if err != nil {
 		t.Fatalf("seedPlaylist: %v", err)
 	}

@@ -72,7 +72,7 @@ func TestReconcile_SupersededAudioInsideTheGraceIsKeptAndReusedAudioIsReleasedAf
 	ctx := context.Background()
 	userId := librarytest.UserId()
 	f.store.Seed(orphanRef, []byte("audio"))
-	held := ports.OrphanedAudio{AudioRef: orphanRef, UserId: userId, TrackId: librarytest.NewTrackId(), NotBefore: time.Now().Add(time.Hour)}
+	held := ports.OrphanedAudio{AudioRef: orphanRef, UserId: userId, TrackId: librarytest.NewTrackId(), NotBefore: clock.Now().Add(time.Hour)}
 	if err := f.queue.RecordOrphanedAudio(ctx, held); err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestReconcile_SupersededAudioInsideTheGraceIsKeptAndReusedAudioIsReleasedAf
 	}
 
 	librarytest.SeedReadyTrack(t, f.repo, userId, "Title", "Artist", "Album", orphanRef)
-	held.NotBefore = time.Now().Add(-time.Minute)
+	held.NotBefore = clock.Now().Add(-time.Minute)
 	if err := f.queue.RecordOrphanedAudio(ctx, held); err != nil {
 		t.Fatal(err)
 	}

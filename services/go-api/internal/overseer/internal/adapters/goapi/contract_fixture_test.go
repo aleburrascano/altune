@@ -70,7 +70,7 @@ func fixtureClient(t *testing.T, name string) *goapi.Client {
 		_, _ = w.Write(body)
 	}))
 	t.Cleanup(srv.Close)
-	c, err := goapi.New(srv.URL, domain.StaticTokenSource(testToken))
+	c, err := goapi.New(srv.URL, domain.StaticTokenSource(testToken), goapi.ClientSettings{})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -162,7 +162,7 @@ func TestContract_ClientSLIFixtureDecodesAndTheRequestCarriesTheWindow(t *testin
 		_, _ = w.Write(body)
 	}))
 	t.Cleanup(srv.Close)
-	c, err := goapi.New(srv.URL, domain.StaticTokenSource(testToken))
+	c, err := goapi.New(srv.URL, domain.StaticTokenSource(testToken), goapi.ClientSettings{})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

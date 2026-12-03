@@ -1,6 +1,7 @@
 package expiringcache
 
 import (
+	"altune/go-api/internal/shared/clock"
 	"container/list"
 	"sync"
 	"sync/atomic"
@@ -11,7 +12,7 @@ type Memo[K comparable, V any] struct {
 	mu        sync.Mutex
 	ttl       time.Duration
 	max       int
-	now       func() time.Time
+	now       clock.Func
 	entries   map[K]*list.Element
 	order     *list.List
 	lastSweep time.Time
@@ -25,7 +26,7 @@ type entry[K comparable, V any] struct {
 	expires time.Time
 }
 
-func New[K comparable, V any](ttl time.Duration, maxEntries int, now func() time.Time) *Memo[K, V] {
+func New[K comparable, V any](ttl time.Duration, maxEntries int, now clock.Func) *Memo[K, V] {
 	return &Memo[K, V]{
 		ttl:       ttl,
 		max:       max(maxEntries, 1),

@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,7 +14,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -153,7 +153,7 @@ func TestHandleRelatedTracks_LimitClamping(t *testing.T) {
 	svc := memory.NewRelatedTracks(t, map[string]ports.RelatedTracksProvider{
 		"soundcloud": provider,
 	})
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Related: svc}), time.Now)
+	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Related: svc}), clock.Now)
 	router := chi.NewRouter()
 	router.Use(discAsTestUser)
 	router.Mount("/discovery", h.Routes())
@@ -224,7 +224,7 @@ func identityContentRouter(t testing.TB, down map[domain.ProviderName]bool) chi.
 		xref[pn.Key()] = "id-" + pn.String()
 	}
 	svc := memory.NewArtistContent(t, providers, memory.ArtistIdentities(stubIdentityStore{xref: xref}))
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Artist: svc}), time.Now)
+	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Artist: svc}), clock.Now)
 	router := chi.NewRouter()
 	router.Use(discAsTestUser)
 	router.Mount("/discovery", h.Routes())
@@ -347,7 +347,7 @@ func TestArtistContentEndpoints_AskTheProvidersTheSearchCardKnows(t *testing.T) 
 	})
 	router := chi.NewRouter()
 	router.Use(discAsTestUser)
-	router.Mount("/discovery", handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Artist: svc}), time.Now).Routes())
+	router.Mount("/discovery", handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Artist: svc}), clock.Now).Routes())
 
 	for _, path := range []string{"content", "albums", "top-tracks"} {
 		asked = map[string]bool{}
@@ -366,7 +366,7 @@ func TestArtistContentEndpoints_IgnoreTheArtistName(t *testing.T) {
 	})
 	router := chi.NewRouter()
 	router.Use(discAsTestUser)
-	router.Mount("/discovery", handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Artist: svc}), time.Now).Routes())
+	router.Mount("/discovery", handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Artist: svc}), clock.Now).Routes())
 
 	for _, path := range []string{"content", "albums", "top-tracks"} {
 		rec := discServe(t, router, http.MethodGet, "/discovery/artists/deezer/d1/"+path+"?name="+strings.Repeat("a", 5000), nil)
@@ -388,7 +388,7 @@ func TestAlbumTracks_ServesLongAlbumsWholeAndPassesTheCardIDs(t *testing.T) {
 	})
 	router := chi.NewRouter()
 	router.Use(discAsTestUser)
-	router.Mount("/discovery", handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Album: svc}), time.Now).Routes())
+	router.Mount("/discovery", handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Album: svc}), clock.Now).Routes())
 
 	rec := discServe(t, router, http.MethodGet, "/discovery/albums/deezer/d1/tracks?ids=spotify:sp1", nil)
 
@@ -427,7 +427,7 @@ func TestHandleArtistAlbums_LimitDefaultsAndCap(t *testing.T) {
 			})
 			router := chi.NewRouter()
 			router.Use(discAsTestUser)
-			router.Mount("/discovery", handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Artist: svc}), time.Now).Routes())
+			router.Mount("/discovery", handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Artist: svc}), clock.Now).Routes())
 
 			rec := discServe(t, router, http.MethodGet, "/discovery/artists/deezer/1/albums"+c.query, nil)
 

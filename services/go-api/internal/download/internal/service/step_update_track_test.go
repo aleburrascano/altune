@@ -170,12 +170,12 @@ type storedAcquisition struct {
 	keys     map[string]json.RawMessage
 }
 
-func acquireStoring(t *testing.T, candidate domain.AudioCandidate, opts ...func(*service.AcquireTrackAudioService)) storedAcquisition {
+func acquireStoring(t *testing.T, candidate domain.AudioCandidate, opts ...acquireTweak) storedAcquisition {
 	t.Helper()
 	return acquireStoringVerified(t, candidate, noVerification(), opts...)
 }
 
-func acquireStoringVerified(t *testing.T, candidate domain.AudioCandidate, wiring service.VerificationPorts, opts ...func(*service.AcquireTrackAudioService)) storedAcquisition {
+func acquireStoringVerified(t *testing.T, candidate domain.AudioCandidate, wiring service.VerificationPorts, opts ...acquireTweak) storedAcquisition {
 	t.Helper()
 	track := pendingBlindingLights()
 	track.CatalogDuration = music.KnownTrackLength(blindingLightsLength)

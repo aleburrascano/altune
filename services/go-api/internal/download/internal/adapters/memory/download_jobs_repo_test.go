@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/download/internal/adapters/memory"
 	"altune/go-api/internal/download/internal/contracttest"
 	"altune/go-api/internal/download/internal/domain"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
 	"altune/go-api/internal/shared/ids"
 	"context"
@@ -267,7 +268,7 @@ func TestQueue_RememberUserNamesTheOwnerOfAJobAlreadyQueued(t *testing.T) {
 
 func TestQueue_EnqueueWakesTheWorkersWithoutBlockingOnAFullWakeChannel(t *testing.T) {
 	wake := make(chan struct{}, 1)
-	q := memory.New(wake, time.Now)
+	q := memory.New(wake, clock.Now)
 	ctx := context.Background()
 	trackID := ids.NewTrackId()
 
