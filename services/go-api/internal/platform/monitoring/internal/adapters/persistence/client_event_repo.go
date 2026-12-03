@@ -38,7 +38,7 @@ const appendClientEventSQL = `INSERT INTO client_events
 func (s *PostgresClientEventStore) Append(ctx context.Context, event domain.ClientEvent) error {
 	payload := event.Payload
 	if payload == nil {
-		payload = map[string]any{}
+		payload = domain.Payload{}
 	}
 	payloadJSON, err := json.Marshal(payload)
 	if err != nil {
@@ -47,7 +47,7 @@ func (s *PostgresClientEventStore) Append(ctx context.Context, event domain.Clie
 
 	var eventID *uuid.UUID
 	if event.EventId != "" {
-		id, parseErr := uuid.Parse(event.EventId)
+		id, parseErr := uuid.Parse(string(event.EventId))
 		if parseErr != nil {
 			return fmt.Errorf("parse client event id: %w", parseErr)
 		}
@@ -55,7 +55,8 @@ func (s *PostgresClientEventStore) Append(ctx context.Context, event domain.Clie
 	}
 	var correlationID *string
 	if event.CorrelationId != "" {
-		correlationID = &event.CorrelationId
+		raw := string(event.CorrelationId)
+		correlationID = &raw
 	}
 	var clientOccurredAt *time.Time
 	if !event.ClientOccurredAt.IsZero() {

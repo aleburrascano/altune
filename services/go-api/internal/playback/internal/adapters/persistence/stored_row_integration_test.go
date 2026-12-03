@@ -85,7 +85,7 @@ func TestGetForUser_LoadsALegacyNonCanonicalRowUnchanged(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a legacy stored row must still load: %v", err)
 	}
-	if !slices.Equal(state.TrackIds, legacy) {
+	if !slices.Equal(state.TrackIds, []domain.TrackID{"3F2504E0-4F89-11D3-9A0C-0305E82C3301", "not-a-uuid", ""}) {
 		t.Errorf("TrackIds = %q, want the stored ids untouched", state.TrackIds)
 	}
 	if err := state.Validate(); err != nil {

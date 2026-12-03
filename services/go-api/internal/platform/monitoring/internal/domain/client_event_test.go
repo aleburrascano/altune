@@ -2,19 +2,11 @@ package domain_test
 
 import (
 	"altune/go-api/internal/platform/monitoring/internal/domain"
-	"altune/go-api/internal/shared/jsoncontract"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 )
-
-func TestWire_TelemetryEventTypes(t *testing.T) {
-	body, err := json.Marshal(domain.ClientEventTypeNames())
-	if err != nil {
-		t.Fatalf("encode: %v", err)
-	}
-	jsoncontract.AssertWireExact(t, "telemetry_event_types", body)
-}
 
 func TestParseClientEventType_OnlyOperationalTypesAreOurs(t *testing.T) {
 	for _, name := range []string{"client_error", "acquisition_ui", "playback_health", "screen_view"} {
@@ -42,9 +34,9 @@ func TestClientEvent_Validate(t *testing.T) {
 		"a nil uuid is refused":                    {domain.ClientEvent{Type: domain.ClientEventScreenView, EventId: "00000000-0000-0000-0000-000000000000"}, "non-nil UUID"},
 		"too many payload keys":                    {domain.ClientEvent{Type: domain.ClientEventScreenView, Payload: manyKeys(domain.MaxClientEventPayloadKeys + 1)}, "at most 32 keys"},
 		"a payload at the key limit is fine":       {domain.ClientEvent{Type: domain.ClientEventScreenView, Payload: manyKeys(domain.MaxClientEventPayloadKeys)}, ""},
-		"a NUL in a payload string is refused":     {domain.ClientEvent{Type: domain.ClientEventScreenView, Payload: map[string]any{"k": "a\x00b"}}, "valid UTF-8 without NUL"},
-		"invalid UTF-8 in a nested key is refused": {domain.ClientEvent{Type: domain.ClientEventScreenView, Payload: map[string]any{"k": map[string]any{"\xff": 1}}}, "valid UTF-8 without NUL"},
-		"an oversized payload is refused":          {domain.ClientEvent{Type: domain.ClientEventScreenView, Payload: map[string]any{"k": strings.Repeat("x", domain.MaxClientEventPayloadBytes)}}, "at most 8192 bytes"},
+		"a NUL in a payload string is refused":     {domain.ClientEvent{Type: domain.ClientEventScreenView, Payload: domain.Payload{"k": json.RawMessage(`"a\u0000b"`)}}, "valid UTF-8 without NUL"},
+		"invalid UTF-8 in a nested key is refused": {domain.ClientEvent{Type: domain.ClientEventScreenView, Payload: domain.Payload{"k": json.RawMessage("{\"\xff\":1}")}}, "valid UTF-8 without NUL"},
+		"an oversized payload is refused":          {domain.ClientEvent{Type: domain.ClientEventScreenView, Payload: domain.Payload{"k": json.RawMessage(`"` + strings.Repeat("x", domain.MaxClientEventPayloadBytes) + `"`)}}, "at most 8192 bytes"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -60,10 +52,10 @@ func TestClientEvent_Validate(t *testing.T) {
 	}
 }
 
-func manyKeys(n int) map[string]any {
-	m := make(map[string]any, n)
+func manyKeys(n int) domain.Payload {
+	m := make(domain.Payload, n)
 	for i := range n {
-		m[strings.Repeat("k", i+1)] = i
+		m[strings.Repeat("k", i+1)] = json.RawMessage(strconv.Itoa(i))
 	}
 	return m
 }

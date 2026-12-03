@@ -1,5 +1,5 @@
 import type { ContractError, Result } from '@shared/failure';
-import type { PlaybackState, PlaybackTrack, TrackId, TrackResponse } from '@shared/catalog';
+import type { PlaybackState, PlaybackTrack, TrackId } from '@shared/catalog';
 
 import type { PlayerPhase } from '@features/player/core/derivePlaybackState';
 import type { Lyrics, LyricsQuery, ResolvedAudio } from '@features/player/core/media';
@@ -8,10 +8,10 @@ import type {
   QueueStoreAccess,
   RepeatMode,
 } from '@features/player/core/queueTypes';
-import type { QueueToSave, SavedQueue } from '@features/player/core/savedQueue';
+import type { LibraryTrack, QueueToSave, SavedQueue } from '@features/player/core/savedQueue';
 
 export interface AllTracks {
-  items: TrackResponse[];
+  items: LibraryTrack[];
   truncated: boolean;
 }
 

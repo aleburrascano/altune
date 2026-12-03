@@ -1,0 +1,91 @@
+package handler_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const (
+	discoveryPrefix     = "/v1/discovery"
+	discoveryLimitCount = 10
+)
+
+type specParameter struct {
+	Name     string `json:"name"`
+	In       string `json:"in"`
+	Required bool   `json:"required"`
+	Schema   struct {
+		Type    string `json:"type"`
+		Maximum *int   `json:"maximum"`
+	} `json:"schema"`
+}
+
+type specOperation struct {
+	Parameters []specParameter `json:"parameters"`
+}
+
+func readSpecPaths(t *testing.T) map[string]map[string]specOperation {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "openapi.json"))
+	if err != nil {
+		t.Fatalf("read the spec: %v", err)
+	}
+	var spec struct {
+		Paths map[string]map[string]specOperation `json:"paths"`
+	}
+	if err := json.Unmarshal(raw, &spec); err != nil {
+		t.Fatalf("parse the spec: %v", err)
+	}
+	return spec.Paths
+}
+
+func specURL(path string, op specOperation, param specParameter, value int) string {
+	filled := strings.NewReplacer("{provider}", "deezer", "{externalId}", "1").Replace(strings.TrimPrefix(path, "/v1"))
+	query := url.Values{}
+	for _, p := range op.Parameters {
+		if p.In == "query" && p.Required {
+			query.Set(p.Name, "x")
+		}
+	}
+	query.Set(param.Name, fmt.Sprint(value))
+	return filled + "?" + query.Encode()
+}
+
+func TestSpecLimits_TheServerRejectsJustAboveEachMaximumTheSpecNames(t *testing.T) {
+	checked := 0
+	for path, operations := range readSpecPaths(t) {
+		get, isGet := operations["get"]
+		if !isGet || !strings.HasPrefix(path, discoveryPrefix) {
+			continue
+		}
+		for _, param := range get.Parameters {
+			if param.In != "query" || param.Schema.Type != "integer" || param.Schema.Maximum == nil {
+				continue
+			}
+			checked++
+			t.Run(path+"?"+param.Name, func(t *testing.T) {
+				router := buildSuggestRouter(t, &fakeVocabStore{})
+				max := *param.Schema.Maximum
+
+				atMax := discServe(t, router, http.MethodGet, specURL(path, get, param, max), nil)
+				aboveMax := discServe(t, router, http.MethodGet, specURL(path, get, param, max+1), nil)
+
+				if atMax.Code == http.StatusBadRequest {
+					t.Errorf("%d, the spec maximum: status = 400 (%s), want it accepted", max, atMax.Body)
+				}
+				if aboveMax.Code != http.StatusBadRequest {
+					t.Errorf("%d, one above the spec maximum: status = %d, want 400", max+1, aboveMax.Code)
+				}
+			})
+		}
+	}
+	if checked != discoveryLimitCount {
+		t.Fatalf("checked %d discovery limits, want %d; a maximum went missing from the spec or a new one needs a place here", checked, discoveryLimitCount)
+	}
+}

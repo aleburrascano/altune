@@ -12,4 +12,4 @@ if [ "${#pkgs[@]}" -eq 0 ]; then
 fi
 
 go test -count=1 -run 'TestWire_' "${pkgs[@]}" -update-contract
-echo "update-wire-contracts: rewrote contracts/wire and services/go-api/openapi.json from ${#pkgs[@]} packages; review it with: git diff contracts/wire services/go-api/openapi.json"
+echo "update-wire-contracts: rewrote services/go-api/openapi.json and the golden fixtures from ${#pkgs[@]} packages; review it with: git diff services/go-api"

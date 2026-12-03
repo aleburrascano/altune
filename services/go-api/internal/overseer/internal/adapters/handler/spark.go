@@ -18,19 +18,19 @@ const (
 	sparkRefresh = time.Minute
 )
 
-func (h *Handler) spark(ctx context.Context, b domain.Bucket, id string) []domain.SparkPoint {
+func (h *Handler) spark(ctx context.Context, b domain.Bucket, id domain.BucketID) []domain.SparkPoint {
 	var spark []domain.SparkPoint
 	_ = background.SafeRun(ctx, "overseer.shell.spark_panic", func() { spark = h.loadSpark(ctx, b, id) }, "bucket", id)
 	return spark
 }
 
-func (h *Handler) loadSpark(ctx context.Context, b domain.Bucket, id string) []domain.SparkPoint {
+func (h *Handler) loadSpark(ctx context.Context, b domain.Bucket, id domain.BucketID) []domain.SparkPoint {
 	name := b.KeySeries()
 	if name == "" {
 		return nil
 	}
-	return h.sparkCache.Load(ctx, id, func() ([]domain.SparkPoint, error) {
-		return h.readSpark(ctx, id, name)
+	return h.sparkCache.Load(ctx, string(id), func() ([]domain.SparkPoint, error) {
+		return h.readSpark(ctx, string(id), name)
 	})
 }
 

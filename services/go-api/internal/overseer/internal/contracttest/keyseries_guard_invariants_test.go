@@ -75,13 +75,13 @@ func TestRealBucketsWriteUnderTheirDeclaredKeySeries(t *testing.T) {
 			t.Logf("bucket %q has no key series: opted out of the spark feature", id)
 			continue
 		}
-		t.Run(id, func(t *testing.T) {
+		t.Run(string(id), func(t *testing.T) {
 			series := &recordingSeries{}
 			b.UseSeries(series)
 
-			cleanCollect := runBucketOnce(b, func() bool { return series.seriesNames(id)[name] })
+			cleanCollect := runBucketOnce(b, func() bool { return series.seriesNames(string(id))[name] })
 
-			names := series.seriesNames(id)
+			names := series.seriesNames(string(id))
 			if names[name] {
 				return
 			}
@@ -89,7 +89,7 @@ func TestRealBucketsWriteUnderTheirDeclaredKeySeries(t *testing.T) {
 				t.Errorf("bucket %q reported a clean Collect cycle but never wrote its declared KeySeries() = %q (wrote %v instead)", id, name, names)
 				return
 			}
-			proof, hasProof := offlineProofByBucket[id]
+			proof, hasProof := offlineProofByBucket[string(id)]
 			if !hasProof {
 				t.Fatalf("bucket %q needs a live reach to prove KeySeries() = %q here and has no entry in offlineProofByBucket naming the package test that proves it offline instead", id, name)
 			}

@@ -7,6 +7,9 @@ import ts from 'typescript';
 const SPEC_URL = new URL('../../services/go-api/openapi.json', import.meta.url);
 const OUTPUT_URL = new URL('../src/shared/apiClient/core/wire.generated.ts', import.meta.url);
 const OUTPUT_PATH = fileURLToPath(OUTPUT_URL);
+const CODES_URL = new URL('../src/shared/failure/core/apiErrorCodes.generated.ts', import.meta.url);
+const CODES_PATH = fileURLToPath(CODES_URL);
+const PLAIN_KEY = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 const REGENERATE = 'npm run gen:wire';
 const EMPTY_TABLES = new Set(['webhooks', '$defs', 'operations']);
 const PROBLEM_CODE_LIST_MIN = 20;
@@ -244,8 +247,53 @@ function usesApiErrorCode(source: string): boolean {
   return new RegExp(`\\b${API_ERROR_CODE}\\b`).test(source);
 }
 
-async function generate(): Promise<string> {
-  const spec = JSON.parse(readFileSync(SPEC_URL, 'utf8')) as OpenAPI3;
+type Rec = Record<string, unknown>;
+
+function isRec(value: unknown): value is Rec {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function schemaNamed(spec: OpenAPI3, name: string): Rec {
+  const schema: unknown = spec.components?.schemas?.[name];
+  if (!isRec(schema)) throw new Error(`genWireTypes: the spec has no ${name} schema`);
+  return schema;
+}
+
+function problemCodes(spec: OpenAPI3): string[] {
+  const code = schemaNamed(spec, 'Problem').properties;
+  const list = isRec(code) && isRec(code.code) ? code.code.enum : undefined;
+  if (!Array.isArray(list) || !list.every((item) => typeof item === 'string')) {
+    throw new Error('genWireTypes: Problem.code is not an enum of strings');
+  }
+  return list;
+}
+
+function codeKinds(spec: OpenAPI3, codes: readonly string[]): Map<string, string> {
+  const properties = schemaNamed(spec, 'ErrorCodeKinds').properties;
+  const kinds = new Map<string, string>();
+  for (const code of codes) {
+    const entry = isRec(properties) ? properties[code] : undefined;
+    if (!isRec(entry) || typeof entry.const !== 'string') {
+      throw new Error(`genWireTypes: ErrorCodeKinds has no kind for ${code}`);
+    }
+    kinds.set(code, entry.const);
+  }
+  return kinds;
+}
+
+function renderErrorCodes(spec: OpenAPI3): string {
+  const codes = problemCodes(spec);
+  const kinds = codeKinds(spec, codes);
+  const key = (name: string): string => (PLAIN_KEY.test(name) ? name : `'${name}'`);
+  const lines = ['export const API_ERROR_CODES = ['];
+  for (const code of codes) lines.push(`  '${code}',`);
+  lines.push('] as const;', '', 'export const API_ERROR_CODE_KINDS = {');
+  for (const code of codes) lines.push(`  ${key(code)}: '${kinds.get(code)}',`);
+  lines.push('} as const satisfies Record<(typeof API_ERROR_CODES)[number], string>;', '');
+  return lines.join('\n');
+}
+
+async function generate(spec: OpenAPI3): Promise<string> {
   const generated = (await openapiTS(spec)).filter((node) => !isEmptyTable(node));
   const ast = hoistRepeatedShapes(composeSupersets(lintCleanNodes(generated)));
   const printed = astToString(ast, { formatOptions: { removeComments: true } });
@@ -254,9 +302,9 @@ async function generate(): Promise<string> {
   return format(source, { ...options, parser: 'typescript' });
 }
 
-function readCurrent(): string | null {
+function readCurrent(url: URL): string | null {
   try {
-    return readFileSync(OUTPUT_URL, 'utf8');
+    return readFileSync(url, 'utf8');
   } catch {
     return null;
   }
@@ -268,16 +316,24 @@ async function main(args: readonly string[]): Promise<number> {
     console.error(`genWireTypes: unknown argument ${unknown.join(' ')}; the only flag is --check`);
     return 2;
   }
-  const generated = await generate();
+  const spec = JSON.parse(readFileSync(SPEC_URL, 'utf8')) as OpenAPI3;
+  const outputs = [
+    { url: OUTPUT_URL, path: OUTPUT_PATH, text: await generate(spec) },
+    { url: CODES_URL, path: CODES_PATH, text: renderErrorCodes(spec) },
+  ];
   if (args.includes('--check')) {
-    if (readCurrent() === generated) return 0;
-    console.error(
-      `genWireTypes: ${OUTPUT_PATH} is stale against services/go-api/openapi.json. Run ${REGENERATE} in client/ and commit the result.`,
-    );
-    return 1;
+    const stale = outputs.filter((output) => readCurrent(output.url) !== output.text);
+    for (const output of stale) {
+      console.error(
+        `genWireTypes: ${output.path} is stale against services/go-api/openapi.json. Run ${REGENERATE} in client/ and commit the result.`,
+      );
+    }
+    return stale.length === 0 ? 0 : 1;
   }
-  writeFileSync(OUTPUT_URL, generated);
-  console.log(`genWireTypes: wrote ${OUTPUT_PATH}`);
+  for (const output of outputs) {
+    writeFileSync(output.url, output.text);
+    console.log(`genWireTypes: wrote ${output.path}`);
+  }
   return 0;
 }
 

@@ -83,14 +83,14 @@ type bucketsDTO struct {
 }
 
 type snapshotDTO struct {
-	ID        string          `json:"id"`
+	ID        domain.BucketID `json:"id"`
 	Title     string          `json:"title"`
 	State     domain.State    `json:"state"`
 	Severity  domain.Severity `json:"severity"`
 	Headline  string          `json:"headline"`
 	Reason    string          `json:"reason,omitempty"`
 	UpdatedAt time.Time       `json:"updatedAt"`
-	Data      any             `json:"data"`
+	Data      bucketDataDTO   `json:"data"`
 	Spark     []sparkPointDTO `json:"spark,omitempty"`
 }
 
@@ -141,7 +141,15 @@ type seriesDTO struct {
 	Series map[string][]seriesPointDTO `json:"series"`
 }
 
-func dataDTO(payload any) any {
+type bucketDataDTO interface{ isBucketDataDTO() }
+
+type unavailableDataDTO struct {
+	Error string `json:"error"`
+}
+
+func (unavailableDataDTO) isBucketDataDTO() {}
+
+func dataDTO(payload domain.BucketData) bucketDataDTO {
 	switch v := payload.(type) {
 	case service.BackendPerfData:
 		return toBackendPerfDataDTO(v)
@@ -161,9 +169,10 @@ func dataDTO(payload any) any {
 		return toSecurityDataDTO(v)
 	case service.UsageData:
 		return toUsageDataDTO(v)
-	default:
-		return payload
+	case service.UnavailableData:
+		return unavailableDataDTO{Error: service.PanelUnavailable}
 	}
+	return unavailableDataDTO{Error: service.PanelUnavailable}
 }
 
 type backendPerfDataDTO struct {
@@ -171,6 +180,8 @@ type backendPerfDataDTO struct {
 	Throughput []signalDTO    `json:"throughput"`
 	SLOs       []sloStatusDTO `json:"slos"`
 }
+
+func (backendPerfDataDTO) isBucketDataDTO() {}
 
 func toBackendPerfDataDTO(v service.BackendPerfData) backendPerfDataDTO {
 	return backendPerfDataDTO{
@@ -215,10 +226,10 @@ func toPercentileDTO(v service.Percentile) percentileDTO {
 }
 
 type signalDTO struct {
-	At     time.Time `json:"at"`
-	Kind   string    `json:"kind"`
-	Text   string    `json:"text"`
-	CorrID string    `json:"corrId,omitempty"`
+	At     time.Time            `json:"at"`
+	Kind   string               `json:"kind"`
+	Text   string               `json:"text"`
+	CorrID domain.CorrelationID `json:"corrId,omitempty"`
 }
 
 func toSignalDTO(v domain.Signal) signalDTO {
@@ -265,6 +276,8 @@ type costDataDTO struct {
 	Usage          *providerUsageDTO `json:"usage"`
 	UsageStale     bool              `json:"usageStale"`
 }
+
+func (costDataDTO) isBucketDataDTO() {}
 
 func toCostDataDTO(v service.CostData) costDataDTO {
 	return costDataDTO{
@@ -334,6 +347,8 @@ type domainQualityDataDTO struct {
 	DiscoTrend   []signalDTO            `json:"discoTrend"`
 	SLOs         []sloStatusDTO         `json:"slos"`
 }
+
+func (domainQualityDataDTO) isBucketDataDTO() {}
 
 func toDomainQualityDataDTO(v service.DomainQualityData) domainQualityDataDTO {
 	return domainQualityDataDTO{
@@ -441,30 +456,32 @@ func toDiscographyQualityDTO(v domain.DiscographyQuality) discographyQualityDTO 
 }
 
 type discographyCaseDTO struct {
-	Artist             string         `json:"artist"`
-	ArtistRef          string         `json:"artist_ref"`
-	Releases           int            `json:"releases"`
-	SingleProvider     int            `json:"single_provider"`
-	SingleProviderNoID int            `json:"single_provider_no_id"`
-	ProviderCounts     map[string]int `json:"provider_counts"`
-	LastSeen           time.Time      `json:"last_seen"`
+	Artist                     string         `json:"artist"`
+	ArtistRef                  string         `json:"artist_ref"`
+	Releases                   int            `json:"releases"`
+	SingleProvider             int            `json:"single_provider"`
+	SingleProviderUnidentified int            `json:"single_provider_no_id"`
+	ProviderCounts             map[string]int `json:"provider_counts"`
+	LastSeen                   time.Time      `json:"last_seen"`
 }
 
 func toDiscographyCaseDTO(v domain.DiscographyCase) discographyCaseDTO {
 	return discographyCaseDTO{
-		Artist:             v.Artist,
-		ArtistRef:          v.ArtistRef,
-		Releases:           v.Releases,
-		SingleProvider:     v.SingleProvider,
-		SingleProviderNoID: v.SingleProviderNoID,
-		ProviderCounts:     v.ProviderCounts,
-		LastSeen:           v.LastSeen,
+		Artist:                     v.Artist,
+		ArtistRef:                  v.ArtistRef,
+		Releases:                   v.Releases,
+		SingleProvider:             v.SingleProvider,
+		SingleProviderUnidentified: v.SingleProviderUnidentified,
+		ProviderCounts:             v.ProviderCounts,
+		LastSeen:                   v.LastSeen,
 	}
 }
 
 type heartbeatDataDTO struct {
 	Ticks []signalDTO `json:"ticks"`
 }
+
+func (heartbeatDataDTO) isBucketDataDTO() {}
 
 func toHeartbeatDataDTO(v service.HeartbeatData) heartbeatDataDTO {
 	return heartbeatDataDTO{
@@ -478,6 +495,8 @@ type liveActivityDataDTO struct {
 	InFlightAvailable bool        `json:"inFlightAvailable"`
 	Dropped           int         `json:"dropped"`
 }
+
+func (liveActivityDataDTO) isBucketDataDTO() {}
 
 func toLiveActivityDataDTO(v service.LiveActivityData) liveActivityDataDTO {
 	return liveActivityDataDTO{
@@ -493,6 +512,8 @@ type logsDataDTO struct {
 	MinLevel string         `json:"minLevel"`
 	Dropped  int            `json:"dropped"`
 }
+
+func (logsDataDTO) isBucketDataDTO() {}
 
 func toLogsDataDTO(v service.LogsData) logsDataDTO {
 	return logsDataDTO{
@@ -525,6 +546,8 @@ type reliabilityDataDTO struct {
 	History      []signalDTO        `json:"history"`
 	Poll         []signalDTO        `json:"poll"`
 }
+
+func (reliabilityDataDTO) isBucketDataDTO() {}
 
 func toReliabilityDataDTO(v service.ReliabilityData) reliabilityDataDTO {
 	return reliabilityDataDTO{
@@ -587,6 +610,8 @@ type securityDataDTO struct {
 	History []signalDTO    `json:"history"`
 }
 
+func (securityDataDTO) isBucketDataDTO() {}
+
 func toSecurityDataDTO(v service.SecurityData) securityDataDTO {
 	return securityDataDTO{
 		HasRun:  v.HasRun,
@@ -625,6 +650,8 @@ type usageDataDTO struct {
 	DroppedKeys int        `json:"droppedKeys"`
 	Dropped     int        `json:"dropped"`
 }
+
+func (usageDataDTO) isBucketDataDTO() {}
 
 func toUsageDataDTO(v service.UsageData) usageDataDTO {
 	return usageDataDTO{

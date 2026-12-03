@@ -27,7 +27,7 @@ func newAcquisitionJobDTOs(jobs []ports.AcquisitionJob) []acquisitionJobDTO {
 	out := make([]acquisitionJobDTO, len(jobs))
 	for i, j := range jobs {
 		out[i] = acquisitionJobDTO{
-			TrackID:        j.TrackID,
+			TrackID:        acquisitionTrackID(j.TrackID),
 			Title:          j.Title,
 			Artist:         j.Artist,
 			Album:          j.Album,

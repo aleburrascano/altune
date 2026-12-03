@@ -42,12 +42,12 @@ func (artworkNowPlaying) Lookup(_ context.Context, _ ids.UserId, trackId string)
 func wireGet(t *testing.T, sourceId string, nowPlaying nowPlayingReader) []byte {
 	t.Helper()
 	repo := &recordingRepo{saved: &domain.QueueState{
-		TrackIds:     []string{wireTrackA, wireTrackB},
+		TrackIds:     []domain.TrackID{wireTrackA, wireTrackB},
 		CurrentIdx:   1,
 		PositionMs:   42000,
 		Shuffled:     true,
-		SourceId:     sourceId,
-		NaturalOrder: []string{wireTrackB, wireTrackA},
+		SourceId:     domain.SourceID(sourceId),
+		NaturalOrder: []domain.TrackID{wireTrackB, wireTrackA},
 	}}
 	h := handler.MustNewQueueHandler(service.MustNewQueueService(repo, nowPlaying, time.Now), handler.DefaultQueueSaveLimit(), time.Now, noopRateLimitMetrics{})
 	req := httptest.NewRequest(http.MethodGet, "/queue-state", nil)

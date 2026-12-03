@@ -3,12 +3,16 @@ package handler
 import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/shared/httpserver"
+	"encoding/json"
+	"fmt"
+
+	"github.com/swaggest/jsonschema-go"
 )
 
 type searchQuery struct {
-	Q           string          `query:"q" required:"true"`
-	Limit       int             `query:"limit"`
-	Offset      int             `query:"offset"`
+	Q           string          `query:"q" required:"true" maxLength:"200" maxWords:"32"`
+	Limit       int             `query:"limit" default:"20" maximum:"50"`
+	Offset      int             `query:"offset" default:"0" maximum:"200"`
 	Kinds       string          `query:"kinds"`
 	SaveHistory string          `query:"save_history"`
 	SearchID    domain.SearchID `query:"search_id"`
@@ -16,11 +20,15 @@ type searchQuery struct {
 
 type suggestQuery struct {
 	Q     string `query:"q" required:"true"`
-	Limit int    `query:"limit"`
+	Limit int    `query:"limit" default:"5" maximum:"10"`
 }
 
-type limitQuery struct {
-	Limit int `query:"limit"`
+type searchHistoryQuery struct {
+	Limit int `query:"limit" default:"10" maximum:"100"`
+}
+
+type relatedTracksQuery struct {
+	Limit int `query:"limit" default:"20" maximum:"50"`
 }
 
 type textQuery struct {
@@ -30,7 +38,7 @@ type textQuery struct {
 type providerRefs string
 
 type albumTracksQuery struct {
-	Limit  int                  `query:"limit"`
+	Limit  int                  `query:"limit" default:"250" maximum:"250"`
 	Title  string               `query:"title"`
 	Artist string               `query:"artist"`
 	MBID   domain.MusicBrainzID `query:"mbid"`
@@ -39,12 +47,17 @@ type albumTracksQuery struct {
 
 type artistContentQuery struct {
 	IDs         providerRefs `query:"ids"`
-	TracksLimit int          `query:"tracks_limit"`
-	AlbumsLimit int          `query:"albums_limit"`
+	TracksLimit int          `query:"tracks_limit" default:"5" maximum:"50"`
+	AlbumsLimit int          `query:"albums_limit" default:"100" maximum:"200"`
 }
 
-type artistListQuery struct {
-	Limit int          `query:"limit"`
+type topTracksQuery struct {
+	Limit int          `query:"limit" default:"5" maximum:"50"`
+	IDs   providerRefs `query:"ids"`
+}
+
+type artistAlbumsQuery struct {
+	Limit int          `query:"limit" default:"50" maximum:"100"`
 	IDs   providerRefs `query:"ids"`
 }
 
@@ -207,12 +220,47 @@ type SearchHistoryItemDTO struct {
 
 type EventPayloadDTO domain.EventPayload
 
+type payloadKind struct {
+	Type string `json:"type"`
+}
+
+type payloadSchema struct {
+	Type                 string                 `json:"type"`
+	AdditionalProperties bool                   `json:"additionalProperties"`
+	Properties           map[string]payloadKind `json:"properties"`
+}
+
 func (EventPayloadDTO) JSONSchemaBytes() ([]byte, error) {
-	return []byte(`{"type":"object","additionalProperties":true}`), nil
+	raw, err := json.Marshal(payloadSchema{
+		Type:                 "object",
+		AdditionalProperties: true,
+		Properties: map[string]payloadKind{
+			domain.PayloadKeySessionId:       {Type: "string"},
+			domain.PayloadKeyResultSignature: {Type: "string"},
+			domain.PayloadKeyDwellMs:         {Type: "number"},
+			domain.PayloadKeyTailNoiseTop5:   {Type: "number"},
+			domain.PayloadKeyZeroResult:      {Type: "boolean"},
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("encode the event payload schema: %w", err)
+	}
+	return raw, nil
+}
+
+type EventTypeName string
+
+func (EventTypeName) JSONSchema() (jsonschema.Schema, error) {
+	var s jsonschema.Schema
+	s.AddType(jsonschema.String)
+	for _, name := range domain.ClientSubmittableTypeNames() {
+		s.Enum = append(s.Enum, name)
+	}
+	return s, nil
 }
 
 type DiscoveryEventRequest struct {
-	Type             string               `json:"type"`
+	Type             EventTypeName        `json:"type"`
 	SearchID         domain.SearchID      `json:"search_id"`
 	EventID          domain.EventID       `json:"event_id"`
 	CorrelationID    domain.CorrelationID `json:"correlation_id"`

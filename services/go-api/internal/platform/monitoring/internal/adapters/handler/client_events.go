@@ -8,6 +8,8 @@ import (
 	"altune/go-api/internal/shared/requestuser"
 	"altune/go-api/internal/shared/telemetry"
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -61,9 +63,15 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 	if !httpserver.DecodeJSONWithCode(w, r, &req, apierror.CodeDiscoveryInvalidBody) {
 		return
 	}
-	eventType, ok := domain.ParseClientEventType(req.Type)
+	eventType, ok := domain.ParseClientEventType(string(req.Type))
 	if !ok {
 		httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeDiscoveryInvalidEventType, "invalid event type"))
+		return
+	}
+
+	payload, err := cleanedPayload(req.Payload)
+	if err != nil {
+		httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeDiscoveryInvalidBody, "invalid payload"))
 		return
 	}
 
@@ -73,7 +81,7 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 		EventId:          req.EventID,
 		CorrelationId:    boundedCorrelationID(req.CorrelationID),
 		ClientOccurredAt: parseClientTime(req.ClientOccurredAt),
-		Payload:          req.Payload,
+		Payload:          payload,
 	}
 	if err := h.recorder.Record(r.Context(), event); err != nil {
 		httpserver.HandleServiceError(w, r, mapClientEventError(err))
@@ -82,21 +90,49 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 
 	h.sink.Emit(r.Context(), telemetry.ClientEvent{
 		Type:          string(eventType),
-		EventID:       req.EventID,
-		CorrelationID: event.CorrelationId,
+		EventID:       string(req.EventID),
+		CorrelationID: string(event.CorrelationId),
 		AppVersion:    r.Header.Get(telemetry.AppVersionHeader),
 		Platform:      r.Header.Get(telemetry.PlatformHeader),
 		UserID:        userId.String(),
-		Payload:       req.Payload,
+		Payload:       sinkPayload(event.Payload),
 	})
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func boundedCorrelationID(raw string) string {
-	if len(raw) > maxCorrelationIDLength || strings.ContainsRune(raw, 0) {
+func cleanedPayload(p clientEventPayload) (domain.Payload, error) {
+	out := make(domain.Payload, len(p))
+	for key, raw := range p {
+		var value any
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return nil, fmt.Errorf("decode payload key: %w", err)
+		}
+		cleaned, err := json.Marshal(value)
+		if err != nil {
+			return nil, fmt.Errorf("encode payload key: %w", err)
+		}
+		out[key] = cleaned
+	}
+	return out, nil
+}
+
+func boundedCorrelationID(raw domain.ClientCorrelationID) domain.ClientCorrelationID {
+	if len(raw) > maxCorrelationIDLength || strings.ContainsRune(string(raw), 0) {
 		return ""
 	}
 	return raw
+}
+
+func sinkPayload(p domain.Payload) map[string]any {
+	out := make(map[string]any, len(p))
+	for key, raw := range p {
+		var value any
+		if err := json.Unmarshal(raw, &value); err != nil {
+			continue
+		}
+		out[key] = value
+	}
+	return out
 }
 
 func parseClientTime(raw string) time.Time {

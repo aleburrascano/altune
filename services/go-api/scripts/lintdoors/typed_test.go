@@ -138,13 +138,18 @@ func TestShapeAcceptsTypedValuesInATypedModule(t *testing.T) {
 	}
 }
 
-func TestShapeLeavesAModuleOutsideTheTypedListAlone(t *testing.T) {
+func TestShapeRefusesAnUntypedValueInAnyModule(t *testing.T) {
 	dir := shapeTree(t)
 	writeFile(t, dir, "internal/lib/internal/domain/t.go", "package domain\n\ntype T struct {\n\tTrackID string\n\tExtra   any\n}\n")
 
 	code, out := shape(t, dir)
 
-	if code != 0 {
-		t.Fatalf("exit = %d, want 0; output:\n%s", code, out)
+	if code != 1 {
+		t.Fatalf("exit = %d, want 1; output:\n%s", code, out)
+	}
+	for _, want := range []string{"field TrackID is an id held as a bare string", "any carries no type"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output does not say %q:\n%s", want, out)
+		}
 	}
 }

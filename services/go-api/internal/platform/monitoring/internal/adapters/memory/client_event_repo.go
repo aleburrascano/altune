@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/platform/monitoring/internal/ports"
 	"altune/go-api/internal/shared/ids"
 	"context"
+	"encoding/json"
 	"math"
 	"sync"
 	"time"
@@ -35,7 +36,7 @@ func (r *ClientEventRepo) Append(_ context.Context, event domain.ClientEvent) er
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if event.EventId != "" {
-		key := eventKey{user: event.UserId, eventID: event.EventId}
+		key := eventKey{user: event.UserId, eventID: string(event.EventId)}
 		if _, dup := r.seen[key]; dup {
 			return nil
 		}
@@ -62,14 +63,12 @@ func (r *ClientEventRepo) HealthTotals(_ context.Context, eventType domain.Clien
 	return totals, nil
 }
 
-func healthCount(v any) (uint64, bool) {
+func healthCount(raw json.RawMessage) (uint64, bool) {
 	var n float64
-	switch t := v.(type) {
-	case float64:
-		n = t
-	case int:
-		n = float64(t)
-	default:
+	if string(raw) == "null" {
+		return 0, false
+	}
+	if err := json.Unmarshal(raw, &n); err != nil {
 		return 0, false
 	}
 	n = math.Floor(max(n, 0))
@@ -121,7 +120,7 @@ func (r *ClientEventRepo) deleteWhere(drop func(domain.ClientEvent) bool) int64 
 		if drop(e) {
 			removed++
 			if e.EventId != "" {
-				delete(r.seen, eventKey{user: e.UserId, eventID: e.EventId})
+				delete(r.seen, eventKey{user: e.UserId, eventID: string(e.EventId)})
 			}
 			continue
 		}

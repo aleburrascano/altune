@@ -8,10 +8,10 @@ import (
 
 type fakeBucket struct {
 	domain.Inert
-	id string
+	id domain.BucketID
 }
 
-func (f fakeBucket) Meta() domain.Meta                                { return domain.Meta{ID: f.id, Title: f.id} }
+func (f fakeBucket) Meta() domain.Meta                                { return domain.Meta{ID: f.id, Title: string(f.id)} }
 func (f fakeBucket) Collect(context.Context) ([]domain.Signal, error) { return nil, nil }
 func (f fakeBucket) Store(context.Context, []domain.Signal)           {}
 func (f fakeBucket) Snapshot() domain.Snapshot                        { return domain.Snapshot{ID: f.id} }

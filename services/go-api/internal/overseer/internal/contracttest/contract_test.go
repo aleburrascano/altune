@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/overseer/internal/adapters/handler"
 	"altune/go-api/internal/overseer/internal/adapters/supabase"
 	"altune/go-api/internal/overseer/internal/domain"
+	"altune/go-api/internal/overseer/internal/service"
 	"altune/go-api/internal/shared/clock"
 	"bytes"
 	"context"
@@ -52,7 +53,7 @@ func (contractBucket) Snapshot() domain.Snapshot {
 		Headline:  "p95 latency 240ms",
 		Reason:    domain.ReasonDegraded,
 		UpdatedAt: contractTime,
-		Data:      json.RawMessage(`{"p50":80,"p95":240,"p99":410}`),
+		Data:      service.ReliabilityData{Reachability: "reachable"},
 	}
 }
 
@@ -60,7 +61,7 @@ type contractRegistry struct{ bucket domain.Bucket }
 
 func (r contractRegistry) Buckets() []domain.Bucket { return []domain.Bucket{r.bucket} }
 
-func (r contractRegistry) Get(id string) (domain.Bucket, bool) {
+func (r contractRegistry) Get(id domain.BucketID) (domain.Bucket, bool) {
 	if id == r.bucket.Meta().ID {
 		return r.bucket, true
 	}

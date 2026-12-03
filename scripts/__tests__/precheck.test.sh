@@ -720,7 +720,7 @@ case "\$*" in
 "run ./scripts/lintdurations"*) exit "\${GO_LINTDURATIONS_STUB_RC:-0}" ;;
 "run ./scripts/lintarch"*) exit "\${GO_LINTARCH_STUB_RC:-0}" ;;
 "run ./scripts/lintsleeps"*) exit "\${GO_LINTSLEEPS_STUB_RC:-0}" ;;
-"run ./scripts/genclientcodes"*) exit "\${GO_GENCLIENTCODES_STUB_RC:-0}" ;;
+"run ./scripts/genoverseertypes"*) exit "\${GO_GENOVERSEERTYPES_STUB_RC:-0}" ;;
 "run ./scripts/lintcomments"*|"run ./scripts/lintnames"*) exit 0 ;;
 "test "*) if [ -n "\${GO_TEST_STUB_OUT:-}" ]; then printf "%b" "\$GO_TEST_STUB_OUT"; exit 1; fi; [ -n "\${GO_REAL:-}" ] || exit 0 ;;
 "mod tidy"*) exit "\${GO_MOD_TIDY_STUB_RC:-0}" ;;
@@ -1176,21 +1176,21 @@ GO_LINTDURATIONS_STUB_RC=1 run_with_tools
 expect_rc 1
 expect_out "FAIL  go-api no inline duration literals"
 
-CASE="an edit to only the generated client codes file runs the genclientcodes check, and a stale file turns a push red"
+CASE="an edit to only the generated overseer types runs the genoverseertypes check, and a stale file turns a push red"
 new_repo
 add_go_fixture
-mkdir -p "$WORK/repo/services/go-api/scripts/genclientcodes" "$WORK/repo/client/src/shared/failure/core"
+mkdir -p "$WORK/repo/services/go-api/scripts/genoverseertypes" "$WORK/repo/services/go-api/internal/overseer/internal/adapters/goapi"
 (
     cd "$WORK/repo" || exit 1
-    printf 'export const API_ERROR_CODES = [] as const;\n' >client/src/shared/failure/core/apiErrorCodes.generated.ts
+    printf 'package goapi\n' >services/go-api/internal/overseer/internal/adapters/goapi/wire.generated.go
     git add -A
-    git commit -qm "edit generated codes"
+    git commit -qm "edit generated overseer types"
 )
 run_push_scoped
-expect_log "go run ./scripts/genclientcodes --check"
-GO_GENCLIENTCODES_STUB_RC=1 run_push_scoped
+expect_log "go run ./scripts/genoverseertypes --check"
+GO_GENOVERSEERTYPES_STUB_RC=1 run_push_scoped
 expect_rc 1
-expect_out "FAIL  client error codes match the go-api catalog"
+expect_out "FAIL  overseer wire types match the go-api spec"
 
 CASE="an edit to only the OpenAPI spec runs the breaking-change check, and a break turns a push red"
 new_repo
@@ -1684,23 +1684,8 @@ add_contract_tests
 add_go_fixture
 edit_go_file internal/search/adapters/x/x.go
 run_with_tools
-expect_out "ok    mobile contract tests (go-api or contracts changed)"
+expect_out "ok    mobile contract tests (go-api changed)"
 expect_npx "(\\.contract|Contract)\\.test\\.tsx?\$"
-
-CASE="a change to a wire fixture alone runs the client contract tests"
-new_repo
-add_mobile_stubs
-add_jest_stub
-add_contract_tests
-(
-    cd "$WORK/repo" || exit 1
-    mkdir -p contracts/wire
-    printf '{}\n' >contracts/wire/x.json
-    git add -A
-    git commit -qm "wire fixture"
-)
-run_with_tools
-expect_out "ok    mobile contract tests (go-api or contracts changed)"
 
 CASE="a go-api change that breaks a client contract test fails precheck"
 new_repo
@@ -1711,7 +1696,7 @@ add_go_fixture
 edit_go_file internal/search/adapters/x/x.go
 STUB_JEST=fail run_with_tools
 expect_rc 1
-expect_out "FAIL  mobile contract tests (go-api or contracts changed)"
+expect_out "FAIL  mobile contract tests (go-api changed)"
 
 CASE="a client-only change does not run the contract tests"
 new_repo

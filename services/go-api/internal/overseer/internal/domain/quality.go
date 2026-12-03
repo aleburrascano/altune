@@ -13,11 +13,11 @@ type DiscographyQuality struct {
 }
 
 type DiscographyCase struct {
-	Artist             string
-	ArtistRef          string
-	Releases           int
-	SingleProvider     int
-	SingleProviderNoID int
-	ProviderCounts     map[string]int
-	LastSeen           time.Time
+	Artist                     string
+	ArtistRef                  string
+	Releases                   int
+	SingleProvider             int
+	SingleProviderUnidentified int
+	ProviderCounts             map[string]int
+	LastSeen                   time.Time
 }

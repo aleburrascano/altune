@@ -12,9 +12,11 @@ import {
   type QueueStateCurrentTrack,
   type QueueStateResponse,
   type SaveQueueStateRequest,
+  type WireComponents,
 } from '@shared/apiClient';
 import {
   type AcquisitionStatus,
+  asTrackId,
   NO_PLAYLIST_ID,
   parsePlaylistId,
   parseTrackId,
@@ -23,7 +25,18 @@ import { warn } from '@shared/log';
 
 import { QueueRejectedError } from '@features/player/core/errors';
 import type { QueueSource } from '@features/player/core/queueTypes';
-import type { QueueToSave, SavedQueue } from '@features/player/core/savedQueue';
+import type { LibraryTrack, QueueToSave, SavedQueue } from '@features/player/core/savedQueue';
+
+type LibraryWireTrack = Pick<
+  WireComponents['schemas']['TrackDTO'],
+  | 'id'
+  | 'acquisition_status'
+  | 'title'
+  | 'artist'
+  | 'artwork_url'
+  | 'duration_seconds'
+  | 'featured_artists'
+>;
 
 const HTTP_BAD_REQUEST = 400;
 const HTTP_UNPROCESSABLE = 422;
@@ -85,6 +98,25 @@ export function toSavedQueue(wire: QueueStateResponse): SavedQueue {
     };
   }
   return queue;
+}
+
+export function toLibraryTrack(t: LibraryWireTrack): LibraryTrack {
+  return {
+    id: t.id,
+    acquisitionStatus: t.acquisition_status,
+    playback: {
+      source: { kind: 'library', trackId: asTrackId(t.id) },
+      title: t.title,
+      artist: t.artist,
+      artworkUrl: t.artwork_url ?? null,
+      durationSeconds: t.duration_seconds ?? undefined,
+      featuredArtists: t.featured_artists?.map((a) => ({
+        name: a.name,
+        mbid: a.mbid ?? null,
+        deezer_id: a.deezer_id ?? null,
+      })),
+    },
+  };
 }
 
 export function queueRejection(err: unknown): QueueRejectedError | null {

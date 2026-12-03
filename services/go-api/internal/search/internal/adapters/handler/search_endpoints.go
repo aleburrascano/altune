@@ -215,7 +215,7 @@ func (h *DiscoveryHandler) handleRecordEvent(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	eventType := domain.ParseInteractionType(req.Type)
+	eventType := domain.ParseInteractionType(string(req.Type))
 	if eventType == domain.InteractionTypeUnknown {
 		httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeDiscoveryInvalidEventType, "invalid event type"))
 		return

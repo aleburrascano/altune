@@ -38,15 +38,20 @@ func playbackSpec(t *testing.T) []byte {
 	return spec
 }
 
-func drawStrings(t *rapid.T, label string) []string {
-	return append([]string{}, rapid.SliceOf(rapid.String()).Draw(t, label)...)
+func drawStrings(t *rapid.T, label string) []domain.TrackID {
+	raw := rapid.SliceOf(rapid.String()).Draw(t, label)
+	out := make([]domain.TrackID, len(raw))
+	for i, id := range raw {
+		out[i] = domain.TrackID(id)
+	}
+	return out
 }
 
 func drawSource(t *rapid.T) handler.QueueSourceRequest {
 	kinds := []handler.QueueSourceKind{handler.QueueSourceKindLibrary, handler.QueueSourceKindPlaylist, handler.QueueSourceKindSearch}
 	return handler.QueueSourceRequest{
 		Kind:       rapid.SampledFrom(kinds).Draw(t, "kind"),
-		PlaylistId: rapid.String().Draw(t, "playlist_id"),
+		PlaylistId: domain.PlaylistID(rapid.String().Draw(t, "playlist_id")),
 		Name:       rapid.String().Draw(t, "name"),
 		Query:      rapid.String().Draw(t, "query"),
 	}
@@ -59,7 +64,7 @@ func drawSaveRequest(t *rapid.T) handler.SaveQueueRequest {
 		PositionMs:   rapid.Int64().Draw(t, "position_ms"),
 		Shuffled:     rapid.Bool().Draw(t, "shuffled"),
 		RepeatMode:   rapid.SampledFrom([]string{"", "off", "all", "one"}).Draw(t, "repeat_mode"),
-		SourceId:     rapid.String().Draw(t, "source_id"),
+		SourceId:     domain.SourceID(rapid.String().Draw(t, "source_id")),
 		NaturalOrder: drawStrings(t, "natural_order"),
 	}
 	if rapid.Bool().Draw(t, "has_source") {
@@ -71,7 +76,7 @@ func drawSaveRequest(t *rapid.T) handler.SaveQueueRequest {
 
 func drawCurrentTrack(t *rapid.T) *handler.CurrentTrackResponse {
 	track := handler.CurrentTrackResponse{
-		Id:                rapid.String().Draw(t, "id"),
+		Id:                domain.TrackID(rapid.String().Draw(t, "id")),
 		Title:             rapid.String().Draw(t, "title"),
 		Artist:            rapid.String().Draw(t, "artist"),
 		AcquisitionStatus: rapid.String().Draw(t, "acquisition_status"),
@@ -94,7 +99,7 @@ func drawResponse(t *rapid.T) handler.QueueStateResponse {
 		PositionMs:              rapid.Int64().Draw(t, "position_ms"),
 		Shuffled:                rapid.Bool().Draw(t, "shuffled"),
 		RepeatMode:              rapid.SampledFrom([]string{"off", "all", "one"}).Draw(t, "repeat_mode"),
-		SourceId:                rapid.String().Draw(t, "source_id"),
+		SourceId:                domain.SourceID(rapid.String().Draw(t, "source_id")),
 		NaturalOrder:            drawStrings(t, "natural_order"),
 		CurrentTrackUnavailable: rapid.Bool().Draw(t, "unavailable"),
 	}
@@ -142,7 +147,7 @@ func TestOpenAPI_RandomPositionRequestsMatchTheSchema(t *testing.T) {
 	rapid.Check(t, func(rt *rapid.T) {
 		body, err := json.Marshal(handler.SaveQueuePositionRequest{
 			CurrentIdx:     rapid.Int().Draw(rt, "current_index"),
-			CurrentTrackId: rapid.String().Draw(rt, "current_track_id"),
+			CurrentTrackId: domain.TrackID(rapid.String().Draw(rt, "current_track_id")),
 			PositionMs:     rapid.Int64().Draw(rt, "position_ms"),
 		})
 		if err != nil {
@@ -174,7 +179,7 @@ func (r *failureRecorder) Errorf(format string, args ...any) {
 
 func (r *failureRecorder) Fatalf(format string, args ...any) { panic(format) }
 
-func maybeNil(t *rapid.T, label string) []string {
+func maybeNil(t *rapid.T, label string) []domain.TrackID {
 	if rapid.Bool().Draw(t, label+"_nil") {
 		return nil
 	}
@@ -193,7 +198,7 @@ func TestOpenAPI_TheRealHandlerNeverSendsANilArrayWhateverIsStored(t *testing.T)
 			PositionMs:   rapid.Int64Range(0, 1e9).Draw(rt, "position_ms"),
 			Shuffled:     rapid.Bool().Draw(rt, "shuffled"),
 			RepeatMode:   rapid.SampledFrom([]domain.RepeatMode{domain.RepeatOff, domain.RepeatAll, domain.RepeatOne}).Draw(rt, "repeat"),
-			SourceId:     rapid.SampledFrom(sources).Draw(rt, "source_id"),
+			SourceId:     domain.SourceID(rapid.SampledFrom(sources).Draw(rt, "source_id")),
 			NaturalOrder: maybeNil(rt, "natural_order"),
 		}}
 		lookup := rapid.SampledFrom(lookups).Draw(rt, "lookup")

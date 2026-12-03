@@ -101,7 +101,7 @@ func (h *FeaturedArtistHandler) Routes(r chi.Router) {
 	apispec.Get(r, "/featuring", h.handleListFeaturing, apispec.Query[featuringQuery](),
 		apispec.Returns[ListFeaturingResponse](http.StatusOK),
 		readErrors(apierror.CodeCatalogFeaturedArtistKeyRequired, apierror.CodeCatalogInvalidDeezerID))
-	apispec.Post(r, "/featured-backfill", h.handleBackfillFeatured, apispec.Query[backfillQuery](),
+	apispec.Post(r, "/featured-backfill", h.handleBackfillFeatured, apispec.NoBody(), apispec.Query[backfillQuery](),
 		apispec.Returns[BackfillFeaturedResponse](http.StatusOK),
 		readErrors(apierror.CodeCatalogBackfillInProgress, apierror.CodeCatalogBackfillCoolingDown))
 }
@@ -171,5 +171,5 @@ func (h *StreamHandler) StreamRoute(r chi.Router) {
 
 func (h *StreamHandler) RecoverRoute(r chi.Router) {
 	apispec.Post(r.With(h.limiter), "/tracks/{trackId}/audio/recover", h.HandleRecover,
-		apispec.Status(http.StatusAccepted), audioErrors())
+		apispec.NoBody(), apispec.Status(http.StatusAccepted), audioErrors())
 }

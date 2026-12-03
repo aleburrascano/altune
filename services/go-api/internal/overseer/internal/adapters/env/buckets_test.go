@@ -48,12 +48,12 @@ func (l *tickerLog) requested(d time.Duration) bool {
 	return slices.Contains(l.intervals, d)
 }
 
-func built(t *testing.T, getenv func(string) string, id string) domain.Bucket {
+func built(t *testing.T, getenv func(string) string, id domain.BucketID) domain.Bucket {
 	t.Helper()
 	return builtTicking(t, getenv, id, clock.NewTicker)
 }
 
-func builtTicking(t *testing.T, getenv func(string) string, id string, newTicker clock.TickerFunc) domain.Bucket {
+func builtTicking(t *testing.T, getenv func(string) string, id domain.BucketID, newTicker clock.TickerFunc) domain.Bucket {
 	t.Helper()
 	for _, b := range buildBucketsTicking(t, getenv, newTicker) {
 		if b.Meta().ID == id {
@@ -65,21 +65,21 @@ func builtTicking(t *testing.T, getenv func(string) string, id string, newTicker
 }
 
 func TestTheOverseerBuildsExactlyItsNineBuckets(t *testing.T) {
-	var ids []string
+	var ids []domain.BucketID
 	for _, b := range buildBuckets(t, noEnv) {
 		ids = append(ids, b.Meta().ID)
 	}
 	slices.Sort(ids)
 
-	want := []string{"backendperf", "cost", "domainquality", "heartbeat", "liveactivity", "logs", "reliability", "security", "usage"}
+	want := []domain.BucketID{"backendperf", "cost", "domainquality", "heartbeat", "liveactivity", "logs", "reliability", "security", "usage"}
 	if !slices.Equal(ids, want) {
 		t.Fatalf("app.Buckets() = %v, want exactly %v", ids, want)
 	}
 }
 
 func TestTheGoAPIURLReachesTheEventStreams(t *testing.T) {
-	for _, id := range []string{"liveactivity", "usage"} {
-		t.Run(id, func(t *testing.T) {
+	for _, id := range []domain.BucketID{"liveactivity", "usage"} {
+		t.Run(string(id), func(t *testing.T) {
 			configured := built(t, envWith(map[string]string{"OVERSEER_GOAPI_URL": " http://127.0.0.1:1 "}), id)
 			if state := configured.Snapshot().State; state == domain.StateSourceDown {
 				t.Fatalf("%s with OVERSEER_GOAPI_URL set is %q, want a stream that is connecting", id, state)
@@ -129,8 +129,8 @@ func collectErr(t *testing.T, b domain.Bucket) error {
 }
 
 func TestTheGoAPIURLReachesTheClients(t *testing.T) {
-	for _, id := range []string{"backendperf", "cost", "domainquality", "reliability"} {
-		t.Run(id, func(t *testing.T) {
+	for _, id := range []domain.BucketID{"backendperf", "cost", "domainquality", "reliability"} {
+		t.Run(string(id), func(t *testing.T) {
 			configured := built(t, envWith(map[string]string{"OVERSEER_GOAPI_URL": " http://127.0.0.1:1 "}), id)
 			if err := collectErr(t, configured); err != nil && strings.Contains(err.Error(), "not configured") {
 				t.Fatalf("%s with OVERSEER_GOAPI_URL set collects %v, want a go-api client", id, err)

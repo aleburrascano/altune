@@ -35,13 +35,13 @@ func toDiscographyCaseDTOs(cases []ports.DiscographyCase) []discographyCaseDTO {
 			counts = map[string]int{}
 		}
 		out = append(out, discographyCaseDTO{
-			Artist:             c.ArtistRef,
-			ArtistRef:          c.ArtistRef,
-			Releases:           c.Releases,
-			SingleProvider:     c.SingleProvider,
-			SingleProviderNoID: c.SingleProviderNoID,
-			ProviderCounts:     counts,
-			LastSeen:           c.LastSeen.UTC(),
+			Artist:                     c.ArtistRef,
+			ArtistRef:                  c.ArtistRef,
+			Releases:                   c.Releases,
+			SingleProvider:             c.SingleProvider,
+			SingleProviderUnidentified: c.SingleProviderNoID,
+			ProviderCounts:             counts,
+			LastSeen:                   c.LastSeen.UTC(),
 		})
 	}
 	return out

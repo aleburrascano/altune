@@ -39,7 +39,7 @@ type History interface {
 }
 
 func (h *Handler) handleSeries(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
+	id := domain.BucketID(chi.URLParam(r, "id"))
 	if _, ok := h.deps.Registry.Get(id); !ok {
 		writeError(w, http.StatusNotFound, "unknown bucket")
 		return
@@ -50,13 +50,13 @@ func (h *Handler) handleSeries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	to := h.deps.Now().UTC()
-	series, err := h.readSeries(r.Context(), id, h.pointReader(span), to.Add(-span.window), to)
+	series, err := h.readSeries(r.Context(), string(id), h.pointReader(span), to.Add(-span.window), to)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "overseer.shell.series_read_failed", "bucket", id, "range", rangeName, logging.KeyError, err)
 		writeError(w, http.StatusServiceUnavailable, "history read failed")
 		return
 	}
-	writeJSON(w, http.StatusOK, seriesDTO{Bucket: id, Range: rangeName, Series: series})
+	writeJSON(w, http.StatusOK, seriesDTO{Bucket: string(id), Range: rangeName, Series: series})
 }
 
 func parseSeriesRange(rawQuery string) (string, seriesRange, bool) {

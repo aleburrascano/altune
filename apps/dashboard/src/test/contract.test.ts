@@ -81,7 +81,13 @@ describe("contract: Go wire JSON pinned against web/src/types.ts", () => {
     expect(reason).toBe("degraded");
     expect(headline).toBe("p95 latency 240ms");
     expect(updatedAt).toBe("2026-09-01T12:00:00Z");
-    expect(data).toEqual({ p50: 80, p95: 240, p99: 410 });
+    expect(data).toEqual({
+      reachability: "reachable",
+      health: null,
+      adminStale: false,
+      history: null,
+      poll: null,
+    });
     expect(spark).toEqual([{ at: "2026-09-01T12:00:00Z", v: 240 }]);
   });
 

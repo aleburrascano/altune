@@ -56,7 +56,7 @@ func newUser(t *testing.T, s subject) ids.UserId {
 	return user
 }
 
-func stateOf(t *testing.T, user ids.UserId, at time.Time, tracks ...string) *domain.QueueState {
+func stateOf(t *testing.T, user ids.UserId, at time.Time, tracks ...domain.TrackID) *domain.QueueState {
 	t.Helper()
 	state, err := domain.NewQueueState(domain.QueueStateInput{
 		UserId:     user,
@@ -71,7 +71,7 @@ func stateOf(t *testing.T, user ids.UserId, at time.Time, tracks ...string) *dom
 	return state
 }
 
-func aTrack() string { return uuid.NewString() }
+func aTrack() domain.TrackID { return domain.TrackID(uuid.NewString()) }
 
 func TestQueueStateRepo_KeepsTheRepositoryContract(t *testing.T) {
 	contract := map[string]func(t *testing.T, s subject){
@@ -135,7 +135,7 @@ func TestQueueStateRepo_KeepsTheRepositoryContract(t *testing.T) {
 		},
 		"a position moves within the stored queue and keeps its tracks": func(t *testing.T, s subject) {
 			user := newUser(t, s)
-			tracks := []string{aTrack(), aTrack(), aTrack()}
+			tracks := []domain.TrackID{aTrack(), aTrack(), aTrack()}
 			if err := s.repo.Upsert(context.Background(), stateOf(t, user, time.Now().Add(-time.Second), tracks...)); err != nil {
 				t.Fatalf("Upsert: %v", err)
 			}
@@ -155,7 +155,7 @@ func TestQueueStateRepo_KeepsTheRepositoryContract(t *testing.T) {
 		},
 		"a position for a track not at that index is a mismatch": func(t *testing.T, s subject) {
 			user := newUser(t, s)
-			tracks := []string{aTrack(), aTrack()}
+			tracks := []domain.TrackID{aTrack(), aTrack()}
 			if err := s.repo.Upsert(context.Background(), stateOf(t, user, time.Now().Add(-time.Second), tracks...)); err != nil {
 				t.Fatalf("Upsert: %v", err)
 			}

@@ -20,8 +20,16 @@ func captureLogs(t *testing.T) *logging.Capture {
 	return logging.CaptureJSON(t, slog.LevelDebug)
 }
 
-func trk(name string) string {
-	return uuid.NewSHA1(uuid.NameSpaceOID, []byte(name)).String()
+func trk(name string) domain.TrackID {
+	return domain.TrackID(uuid.NewSHA1(uuid.NameSpaceOID, []byte(name)).String())
+}
+
+func joinIDs(trackIds []domain.TrackID) string {
+	parts := make([]string, len(trackIds))
+	for i, id := range trackIds {
+		parts[i] = string(id)
+	}
+	return strings.Join(parts, ",")
 }
 
 func testUser() ids.UserId {

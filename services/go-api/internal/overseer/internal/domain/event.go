@@ -9,7 +9,7 @@ type Event struct {
 	Timestamp time.Time
 	User      string
 	Subject   string
-	CorrID    string
+	CorrID    CorrelationID
 }
 
 type LogRecord struct {

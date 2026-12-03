@@ -136,7 +136,7 @@ func TestBuild_RecordsMethodPathStatusAndParameters(t *testing.T) {
 	r := v1(t, func(r chi.Router) {
 		apispec.Get(r.With(func(h http.Handler) http.Handler { return h }), "/paints/{paintId}", noop,
 			apispec.Query[paintQuery](), apispec.Returns[paint](http.StatusOK))
-		apispec.Post(r, "/paints", noop, apispec.Body[paintInput](), apispec.Returns[paint](http.StatusCreated), apispec.Status(http.StatusOK))
+		apispec.Post(r, "/paints", noop, apispec.Body[paintInput](), apispec.Returns[paint](http.StatusCreated), apispec.Returns[paint](http.StatusOK))
 		apispec.Delete(r, "/paints/{paintId}", noop, apispec.Status(http.StatusNoContent))
 	})
 
@@ -209,7 +209,7 @@ func toStrings(v any) []string {
 
 func TestBuild_ListsTheErrorCodesAsOneProblemSchema(t *testing.T) {
 	r := v1(t, func(r chi.Router) {
-		apispec.Get(r, "/paints", noop, apispec.Status(http.StatusOK),
+		apispec.Get(r, "/paints", noop, apispec.Returns[paint](http.StatusOK),
 			apispec.Errors(apierror.CodeRequestInvalid, apierror.CodeRequestInvalidID, apierror.CodeInternal))
 	})
 
@@ -243,7 +243,7 @@ func TestBuild_DescribesAStreamByItsMediaType(t *testing.T) {
 }
 
 func TestBuild_IgnoresRoutesOutsideV1(t *testing.T) {
-	r := v1(t, func(r chi.Router) { apispec.Get(r, "/paints", noop, apispec.Status(http.StatusOK)) })
+	r := v1(t, func(r chi.Router) { apispec.Get(r, "/paints", noop, apispec.Returns[paint](http.StatusOK)) })
 	r.Get("/health", noop)
 
 	doc := build(t, r)
@@ -435,4 +435,61 @@ func returnsSecondDup() apispec.Option {
 		B string `json:"b"`
 	}
 	return apispec.Returns[dup](http.StatusOK)
+}
+
+func TestBuild_FailsOnAWriteThatSaysNothingAboutItsBody(t *testing.T) {
+	r := v1(t, func(r chi.Router) { apispec.Post(r, "/paints", noop, apispec.Status(http.StatusNoContent)) })
+
+	if msg := buildErr(t, r); !strings.Contains(msg, "POST /v1/paints") || !strings.Contains(msg, "NoBody") {
+		t.Errorf("error = %q, want it to name the route and NoBody", msg)
+	}
+}
+
+func TestBuild_AcceptsAWriteThatDeclaresItTakesNoBody(t *testing.T) {
+	r := v1(t, func(r chi.Router) {
+		apispec.Post(r, "/paints/{paintId}/retry", noop, apispec.NoBody(), apispec.Status(http.StatusAccepted))
+	})
+
+	doc := build(t, r)
+
+	if _, held := at(t, doc, "paths", "/v1/paints/{paintId}/retry", "post").(map[string]any)["requestBody"]; held {
+		t.Error("a route that takes no body lists a request body")
+	}
+}
+
+func TestBuild_FailsOnASuccessStatusThatCarriesABodyButNoSchema(t *testing.T) {
+	for _, status := range []int{http.StatusOK, http.StatusCreated} {
+		r := v1(t, func(r chi.Router) { apispec.Get(r, "/paints", noop, apispec.Status(status)) })
+
+		if msg := buildErr(t, r); !strings.Contains(msg, "GET /v1/paints") || !strings.Contains(msg, "no schema") {
+			t.Errorf("status %d: error = %q, want it to name the route and say it has no schema", status, msg)
+		}
+	}
+}
+
+func TestBuild_GivesAPartialContentStreamItsMediaType(t *testing.T) {
+	r := v1(t, func(r chi.Router) {
+		apispec.Stream(r, "/clip", noop, "audio/*", apispec.Status(http.StatusPartialContent))
+	})
+
+	doc := build(t, r)
+
+	schema := at(t, doc, "paths", "/v1/clip", "get", "responses", "206", "content", "audio/*", "schema").(map[string]any)
+	if schema["format"] != "binary" {
+		t.Errorf("206 schema = %v, want binary", schema)
+	}
+}
+
+func TestBuild_DocumentsAnObserveRouteAndTheTypeOfEachStreamFrame(t *testing.T) {
+	r := chi.NewRouter()
+	r.Route("/observe", func(r chi.Router) {
+		apispec.Stream(r, "/feed", noop, "text/event-stream", apispec.Frame[paint]())
+	})
+
+	doc := build(t, r)
+
+	schema := at(t, doc, "paths", "/observe/feed", "get", "responses", "200", "content", "text/event-stream", "schema").(map[string]any)
+	if schema["$ref"] != "#/components/schemas/Paint" {
+		t.Errorf("frame schema = %v, want a reference to Paint", schema)
+	}
 }

@@ -22,6 +22,7 @@ import type { QueueToSave } from '@features/player/core/savedQueue';
 import {
   parseQueueState,
   queueRejection,
+  toLibraryTrack,
   toSavedQueue,
   toWireQueue,
 } from '@features/player/adapters/http/mapping';
@@ -133,7 +134,10 @@ const wiredPort: PlaybackPort = {
       throw queueRejection(err) ?? err;
     }
   },
-  getAllTracks,
+  getAllTracks: async () => {
+    const { items, truncated } = await getAllTracks();
+    return { items: items.map(toLibraryTrack), truncated };
+  },
   fetchAudioUrls,
 };
 

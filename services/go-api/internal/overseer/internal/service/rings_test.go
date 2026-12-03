@@ -47,7 +47,7 @@ func (panickingRingsBucket) Rings() map[string]*domain.RingStore { panic("Rings 
 var restartBase = time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 
 func event(i int, text string) domain.Signal {
-	return domain.Signal{At: restartBase.Add(time.Duration(i) * time.Second), Kind: "event", Text: text, CorrID: "corr-" + text}
+	return domain.Signal{At: restartBase.Add(time.Duration(i) * time.Second), Kind: "event", Text: text, CorrID: domain.CorrelationID("corr-" + text)}
 }
 
 func firstSeen(t *testing.T, b *ringBucket) []domain.Signal {

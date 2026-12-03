@@ -92,10 +92,10 @@ func saveQueueOf(t *testing.T, svc *service.QueueService, identities *identitySt
 	t.Helper()
 	user := testUser()
 	if err := svc.Save(context.Background(), user, service.SaveQueueStateInput{
-		TrackIds:       []string{trk("a"), trk("b")},
+		TrackIds:       []domain.TrackID{trk("a"), trk("b")},
 		CurrentIdx:     1,
 		RepeatMode:     "off",
-		LegacySourceId: sourceId,
+		LegacySourceId: domain.SourceID(sourceId),
 	}); err != nil {
 		t.Fatalf("save: %v", err)
 	}

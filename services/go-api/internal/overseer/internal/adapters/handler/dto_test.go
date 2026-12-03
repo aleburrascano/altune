@@ -70,15 +70,15 @@ func (f *filler) fill(v reflect.Value) {
 
 type payloadBucket struct {
 	domain.Inert
-	id   string
-	data any
+	id   domain.BucketID
+	data domain.BucketData
 }
 
-func (b payloadBucket) Meta() domain.Meta                                { return domain.Meta{ID: b.id, Title: b.id} }
+func (b payloadBucket) Meta() domain.Meta                                { return domain.Meta{ID: b.id, Title: string(b.id)} }
 func (b payloadBucket) Collect(context.Context) ([]domain.Signal, error) { return nil, nil }
 func (b payloadBucket) Store(context.Context, []domain.Signal)           {}
 func (b payloadBucket) Snapshot() domain.Snapshot {
-	return domain.Snapshot{ID: b.id, Title: b.id, State: domain.StateLive, Data: b.data}
+	return domain.Snapshot{ID: b.id, Title: string(b.id), State: domain.StateLive, Data: b.data}
 }
 
 func TestEveryBucketPayloadKeepsItsWireJSONByteForByte(t *testing.T) {
@@ -96,8 +96,8 @@ func TestEveryBucketPayloadKeepsItsWireJSONByteForByte(t *testing.T) {
 	for id, target := range payloads {
 		t.Run(id, func(t *testing.T) {
 			(&filler{}).fill(reflect.ValueOf(target).Elem())
-			value := reflect.ValueOf(target).Elem().Interface()
-			srv := newServer(fixedRegistry{buckets: []domain.Bucket{payloadBucket{id: id, data: value}}})
+			value := reflect.ValueOf(target).Elem().Interface().(domain.BucketData)
+			srv := newServer(fixedRegistry{buckets: []domain.Bucket{payloadBucket{id: domain.BucketID(id), data: value}}})
 			rec := do(srv, withOwner(httptest.NewRequest(http.MethodGet, "/api/buckets", nil)))
 			if rec.Code != http.StatusOK {
 				t.Fatalf("GET /api/buckets = %d", rec.Code)

@@ -31,13 +31,13 @@ func (f *erroringNowPlaying) Lookup(_ context.Context, _ ids.UserId, _ string) (
 func TestQueueService_ResumeView_EmbedsCurrentTrack(t *testing.T) {
 	repo := memory.NewQueueStateRepo()
 	reader := &fakeNowPlaying{Tracks: map[string]*ports.NowPlayingTrack{
-		trk("y"): {Id: trk("y"), Title: "Track Y", Artist: "Artist", AcquisitionStatus: "ready"},
+		string(trk("y")): {Id: string(trk("y")), Title: "Track Y", Artist: "Artist", AcquisitionStatus: "ready"},
 	}}
 	svc := service.MustNewQueueService(repo, reader, time.Now)
 	user := testUser()
 
 	if err := svc.Save(context.Background(), user, service.SaveQueueStateInput{
-		TrackIds:   []string{trk("x"), trk("y")},
+		TrackIds:   []domain.TrackID{trk("x"), trk("y")},
 		CurrentIdx: 1,
 		RepeatMode: "off",
 	}); err != nil {
@@ -51,7 +51,7 @@ func TestQueueService_ResumeView_EmbedsCurrentTrack(t *testing.T) {
 	if view.CurrentTrack == nil {
 		t.Fatal("expected current track to be embedded")
 	}
-	if view.CurrentTrack.Id != trk("y") || view.CurrentTrack.Title != "Track Y" {
+	if domain.TrackID(view.CurrentTrack.Id) != trk("y") || view.CurrentTrack.Title != "Track Y" {
 		t.Errorf("wrong current track embedded: %+v", view.CurrentTrack)
 	}
 }
@@ -63,7 +63,7 @@ func TestQueueService_ResumeView_UnknownTrackOmitsCurrentTrackWithoutFailing(t *
 	user := testUser()
 
 	if err := svc.Save(context.Background(), user, service.SaveQueueStateInput{
-		TrackIds:   []string{trk("x"), trk("y")},
+		TrackIds:   []domain.TrackID{trk("x"), trk("y")},
 		CurrentIdx: 1,
 		RepeatMode: "off",
 	}); err != nil {
@@ -92,7 +92,7 @@ func TestQueueService_ResumeView_CatalogErrorDegradesButKeepsResume(t *testing.T
 	user := testUser()
 
 	if err := svc.Save(context.Background(), user, service.SaveQueueStateInput{
-		TrackIds:   []string{trk("x"), trk("y")},
+		TrackIds:   []domain.TrackID{trk("x"), trk("y")},
 		CurrentIdx: 1,
 		RepeatMode: "off",
 	}); err != nil {
@@ -122,7 +122,7 @@ func TestQueueService_ResumeView_EnrichmentFailureLogsUserId(t *testing.T) {
 	const nowPlayingId = "5f0c1a52-8d3e-4b6a-9f21-0c7e4d2a9b18"
 
 	if err := svc.Save(context.Background(), user, service.SaveQueueStateInput{
-		TrackIds:   []string{trk("x"), nowPlayingId},
+		TrackIds:   []domain.TrackID{trk("x"), nowPlayingId},
 		CurrentIdx: 1,
 		RepeatMode: "off",
 	}); err != nil {
@@ -152,7 +152,7 @@ func TestQueueService_ResumeView_CanceledLookupDegradesButKeepsResume(t *testing
 	user := testUser()
 
 	if err := svc.Save(context.Background(), user, service.SaveQueueStateInput{
-		TrackIds:   []string{trk("x"), trk("y")},
+		TrackIds:   []domain.TrackID{trk("x"), trk("y")},
 		CurrentIdx: 1,
 		RepeatMode: "off",
 	}); err != nil {
@@ -186,12 +186,12 @@ func TestQueueService_ResumeView_UnsavedEmptyQueueOmitsCurrentTrack(t *testing.T
 func TestQueueService_ResumeView_OutOfRangeIdxOmitsCurrentTrack(t *testing.T) {
 	for _, tt := range []struct {
 		name     string
-		trackIds []string
+		trackIds []domain.TrackID
 		idx      int
 	}{
-		{name: "empty queue non-zero idx", trackIds: []string{}, idx: 3},
-		{name: "idx past end", trackIds: []string{trk("x")}, idx: 1},
-		{name: "negative idx", trackIds: []string{trk("x")}, idx: -1},
+		{name: "empty queue non-zero idx", trackIds: []domain.TrackID{}, idx: 3},
+		{name: "idx past end", trackIds: []domain.TrackID{domain.TrackID(string(trk("x")))}, idx: 1},
+		{name: "negative idx", trackIds: []domain.TrackID{domain.TrackID(string(trk("x")))}, idx: -1},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := memory.NewQueueStateRepo()
@@ -217,7 +217,7 @@ func TestQueueService_Save_PersistsValidState(t *testing.T) {
 	user := testUser()
 
 	err := svc.Save(context.Background(), user, service.SaveQueueStateInput{
-		TrackIds:       []string{trk("a"), trk("b"), trk("c")},
+		TrackIds:       []domain.TrackID{trk("a"), trk("b"), trk("c")},
 		CurrentIdx:     2,
 		PositionMs:     1000,
 		RepeatMode:     "all",
@@ -239,7 +239,7 @@ func TestQueueService_Save_PersistsValidState(t *testing.T) {
 func TestQueueService_Save_RejectsInvalidRepeatMode(t *testing.T) {
 	svc := service.MustNewQueueService(memory.NewQueueStateRepo(), &fakeNowPlaying{}, time.Now)
 	err := svc.Save(context.Background(), testUser(), service.SaveQueueStateInput{
-		TrackIds:   []string{trk("a")},
+		TrackIds:   []domain.TrackID{trk("a")},
 		RepeatMode: "bogus",
 	})
 	if err == nil {
@@ -294,7 +294,7 @@ func TestQueueService_StampsEveryStateWithTheInjectedClock(t *testing.T) {
 		t.Fatalf("Resume of an unknown user = %v/%v, want an empty state stamped %v", empty, err, clock)
 	}
 	clock = clock.Add(time.Minute)
-	if err := svc.Save(ctx, user, service.SaveQueueStateInput{TrackIds: []string{trk("a"), trk("b")}, NaturalOrder: []string{trk("a"), trk("b")}, RepeatMode: "off"}); err != nil {
+	if err := svc.Save(ctx, user, service.SaveQueueStateInput{TrackIds: []domain.TrackID{trk("a"), trk("b")}, NaturalOrder: []domain.TrackID{trk("a"), trk("b")}, RepeatMode: "off"}); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 	saved, _ := repo.GetForUser(ctx, user)
@@ -338,7 +338,7 @@ func TestQueueService_SavePosition_MovesPositionWithinStoredQueue(t *testing.T) 
 	user := testUser()
 	ctx := context.Background()
 	if err := svc.Save(ctx, user, service.SaveQueueStateInput{
-		TrackIds: []string{trk("a"), trk("b"), trk("c")}, NaturalOrder: []string{trk("c"), trk("b"), trk("a")}, CurrentIdx: 0, PositionMs: 1000, RepeatMode: "all",
+		TrackIds: []domain.TrackID{trk("a"), trk("b"), trk("c")}, NaturalOrder: []domain.TrackID{trk("c"), trk("b"), trk("a")}, CurrentIdx: 0, PositionMs: 1000, RepeatMode: "all",
 	}); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
@@ -354,7 +354,7 @@ func TestQueueService_SavePosition_MovesPositionWithinStoredQueue(t *testing.T) 
 	if got.CurrentIdx != 1 || got.PositionMs != 42000 {
 		t.Errorf("position not saved: idx=%d position=%d", got.CurrentIdx, got.PositionMs)
 	}
-	if strings.Join(got.TrackIds, ",") != strings.Join([]string{trk("a"), trk("b"), trk("c")}, ",") || strings.Join(got.NaturalOrder, ",") != strings.Join([]string{trk("c"), trk("b"), trk("a")}, ",") || got.RepeatMode != domain.RepeatAll {
+	if joinIDs(got.TrackIds) != strings.Join([]string{string(trk("a")), string(trk("b")), string(trk("c"))}, ",") || joinIDs(got.NaturalOrder) != strings.Join([]string{string(trk("c")), string(trk("b")), string(trk("a"))}, ",") || got.RepeatMode != domain.RepeatAll {
 		t.Errorf("a position-only save changed the rest of the queue: %+v", got)
 	}
 }
@@ -369,7 +369,7 @@ func TestQueueService_SavePosition_RejectsInvalidInputWithoutWriting(t *testing.
 		{name: "negative index", input: service.SaveQueuePositionInput{CurrentIdx: -1, CurrentTrackId: trk("a")}},
 		{name: "index past max queue", input: service.SaveQueuePositionInput{CurrentIdx: maxQueueLength, CurrentTrackId: trk("a")}},
 		{name: "NUL in track id", input: service.SaveQueuePositionInput{CurrentTrackId: "a\x00"}},
-		{name: "oversized track id", input: service.SaveQueuePositionInput{CurrentTrackId: strings.Repeat("a", maxQueueStringBytes+1)}},
+		{name: "oversized track id", input: service.SaveQueuePositionInput{CurrentTrackId: domain.TrackID(strings.Repeat("a", maxQueueStringBytes+1))}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -420,7 +420,7 @@ func TestQueueService_Forget_ErasesPersistedState(t *testing.T) {
 	user := testUser()
 
 	if err := svc.Save(context.Background(), user, service.SaveQueueStateInput{
-		TrackIds:       []string{trk("a"), trk("b")},
+		TrackIds:       []domain.TrackID{trk("a"), trk("b")},
 		CurrentIdx:     1,
 		RepeatMode:     "off",
 		LegacySourceId: "search:mac demarco",
@@ -458,7 +458,7 @@ func TestQueueService_Forget_LeavesAnAuditRecord(t *testing.T) {
 	const privateSourceId = "search:mac demarco"
 	const privateTrackId = "3b9c77e4-5d1a-4f0e-9c2b-7a6e1f4d8c30"
 	if err := svc.Save(context.Background(), user, service.SaveQueueStateInput{
-		TrackIds:       []string{trk("a"), privateTrackId},
+		TrackIds:       []domain.TrackID{trk("a"), privateTrackId},
 		CurrentIdx:     1,
 		RepeatMode:     "off",
 		LegacySourceId: privateSourceId,
@@ -516,7 +516,7 @@ func TestQueueService_Resume_ReturnsStored(t *testing.T) {
 	user := testUser()
 
 	if err := svc.Save(context.Background(), user, service.SaveQueueStateInput{
-		TrackIds:   []string{trk("x"), trk("y")},
+		TrackIds:   []domain.TrackID{trk("x"), trk("y")},
 		CurrentIdx: 1,
 		RepeatMode: "one",
 	}); err != nil {
@@ -606,7 +606,7 @@ func TestQueueService_ResumeView_LooksUpTheNowPlayingTrackWhilePlaying(t *testin
 	svc := service.MustNewQueueService(memory.NewQueueStateRepo(), reader, time.Now)
 	user := testUser()
 	if err := svc.Save(context.Background(), user, service.SaveQueueStateInput{
-		TrackIds: []string{trk("x"), trk("y")}, CurrentIdx: 1, RepeatMode: "off",
+		TrackIds: []domain.TrackID{trk("x"), trk("y")}, CurrentIdx: 1, RepeatMode: "off",
 	}); err != nil {
 		t.Fatalf("save: %v", err)
 	}
@@ -618,7 +618,7 @@ func TestQueueService_ResumeView_LooksUpTheNowPlayingTrackWhilePlaying(t *testin
 	if reader.calls != 1 {
 		t.Errorf("nowPlaying.Lookup calls = %d, want 1 while a track is playing", reader.calls)
 	}
-	if view.CurrentTrack == nil || view.CurrentTrack.Id != trk("y") {
+	if view.CurrentTrack == nil || domain.TrackID(view.CurrentTrack.Id) != trk("y") {
 		t.Errorf("current track = %+v, want the playing track %s embedded", view.CurrentTrack, trk("y"))
 	}
 	if view.CurrentTrackUnavailable {

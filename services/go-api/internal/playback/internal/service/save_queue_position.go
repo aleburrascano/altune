@@ -9,7 +9,7 @@ import (
 
 type SaveQueuePositionInput struct {
 	CurrentIdx     int
-	CurrentTrackId string
+	CurrentTrackId domain.TrackID
 	PositionMs     int64
 }
 

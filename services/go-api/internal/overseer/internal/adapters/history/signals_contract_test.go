@@ -23,7 +23,7 @@ func ticks(from, to int) []domain.Signal {
 	return signals
 }
 
-func loadAll(t *testing.T, d *store, bucket, ring string) []domain.Signal {
+func loadAll(t *testing.T, d *store, bucket domain.BucketID, ring string) []domain.Signal {
 	t.Helper()
 	signals, err := d.LoadSignals(context.Background(), bucket, ring, 1_000_000)
 	if err != nil {

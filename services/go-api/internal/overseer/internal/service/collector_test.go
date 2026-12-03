@@ -267,14 +267,14 @@ func isClosed(ch <-chan struct{}) bool {
 
 type fakeBucket struct {
 	domain.Inert
-	id       string
+	id       domain.BucketID
 	collect  func(ctx context.Context, call int32) ([]domain.Signal, error)
 	store    func([]domain.Signal)
 	collects atomic.Int32
 	stores   atomic.Int32
 }
 
-func plain(id string) *fakeBucket { return &fakeBucket{id: id} }
+func plain(id domain.BucketID) *fakeBucket { return &fakeBucket{id: id} }
 
 func (b *fakeBucket) Meta() domain.Meta { return domain.Meta{ID: b.id} }
 
@@ -299,13 +299,13 @@ func (b *fakeBucket) collectedAtLeast(n int32) func() bool {
 	return func() bool { return b.collects.Load() >= n }
 }
 
-func failing(id string) *fakeBucket {
+func failing(id domain.BucketID) *fakeBucket {
 	return &fakeBucket{id: id, collect: func(context.Context, int32) ([]domain.Signal, error) {
 		return nil, errors.New("source down")
 	}}
 }
 
-func panicking(id, where string) *fakeBucket {
+func panicking(id domain.BucketID, where string) *fakeBucket {
 	b := &fakeBucket{id: id}
 	if where == "collect" {
 		b.collect = func(context.Context, int32) ([]domain.Signal, error) { panic("collect blew up") }
@@ -660,7 +660,7 @@ func (s seriesBucket) UseSeries(series domain.Series) {
 	if s.panics {
 		panic("UseSeries blew up")
 	}
-	series.Record(context.Background(), s.id, "up", domain.Point{At: time.Now(), Value: 1})
+	series.Record(context.Background(), string(s.id), "up", domain.Point{At: time.Now(), Value: 1})
 }
 
 func wantOnePoint(t *testing.T, r *running, bucket string) {
@@ -731,7 +731,7 @@ func (b *lateWriterBucket) Start(ctx context.Context) {
 	b.running.Go(func() {
 		<-ctx.Done()
 		yield()
-		b.series.Record(context.Background(), b.id, "late", domain.Point{At: time.Now(), Value: 1})
+		b.series.Record(context.Background(), string(b.id), "late", domain.Point{At: time.Now(), Value: 1})
 	})
 }
 

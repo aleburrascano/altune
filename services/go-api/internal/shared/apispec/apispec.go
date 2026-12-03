@@ -26,6 +26,7 @@ type operation struct {
 	responses []response
 	codes     []apierror.Code
 	public    bool
+	noBody    bool
 }
 
 type response struct {
@@ -53,6 +54,14 @@ func Returns[T any](status int) Option {
 }
 
 func Events[T Union]() Option {
+	return func(o *operation) { o.events = reflect.TypeFor[T]() }
+}
+
+func NoBody() Option {
+	return func(o *operation) { o.noBody = true }
+}
+
+func Frame[T any]() Option {
 	return func(o *operation) { o.events = reflect.TypeFor[T]() }
 }
 

@@ -71,11 +71,11 @@ func (d *logSSEDecoder) flush() (domain.LogRecord, bool) {
 	if raw == "" {
 		return domain.LogRecord{}, false
 	}
-	var wire logRecordDTO
+	var wire CapturedRecord
 	if err := json.Unmarshal([]byte(raw), &wire); err != nil {
 		return domain.LogRecord{}, false
 	}
-	return fromLogRecordDTO(wire), true
+	return fromCapturedRecord(wire), true
 }
 
 type LogsConsumer struct {

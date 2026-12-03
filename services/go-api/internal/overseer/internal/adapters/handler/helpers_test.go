@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/overseer/internal/adapters/handler"
 	"altune/go-api/internal/overseer/internal/adapters/supabase"
 	"altune/go-api/internal/overseer/internal/domain"
+	"altune/go-api/internal/overseer/internal/service"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/logging"
 	"bytes"
@@ -45,15 +46,15 @@ func (v fakeVerifier) Verify(_ context.Context, token string) (supabase.Claims, 
 
 type stubBucket struct {
 	domain.Inert
-	id    string
+	id    domain.BucketID
 	state domain.State
 }
 
-func (s stubBucket) Meta() domain.Meta                                { return domain.Meta{ID: s.id, Title: s.id} }
+func (s stubBucket) Meta() domain.Meta                                { return domain.Meta{ID: s.id, Title: string(s.id)} }
 func (s stubBucket) Collect(context.Context) ([]domain.Signal, error) { return nil, nil }
 func (s stubBucket) Store(context.Context, []domain.Signal)           {}
 func (s stubBucket) Snapshot() domain.Snapshot {
-	return domain.Snapshot{ID: s.id, Title: s.id, State: s.state, Data: json.RawMessage(`{"ok":true}`)}
+	return domain.Snapshot{ID: s.id, Title: string(s.id), State: s.state, Data: service.HeartbeatData{}}
 }
 
 type panicBucket struct{ domain.Inert }

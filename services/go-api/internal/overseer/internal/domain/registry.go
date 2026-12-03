@@ -8,12 +8,12 @@ import (
 
 type Registry struct {
 	mu      sync.RWMutex
-	byID    map[string]Bucket
+	byID    map[BucketID]Bucket
 	ordered []Bucket
 }
 
 func NewRegistry() *Registry {
-	return &Registry{byID: make(map[string]Bucket)}
+	return &Registry{byID: make(map[BucketID]Bucket)}
 }
 
 func (r *Registry) Register(b Bucket) {
@@ -41,7 +41,7 @@ func (r *Registry) Buckets() []Bucket {
 	return out
 }
 
-func (r *Registry) Get(id string) (Bucket, bool) {
+func (r *Registry) Get(id BucketID) (Bucket, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	b, ok := r.byID[id]

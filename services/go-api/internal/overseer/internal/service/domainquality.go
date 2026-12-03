@@ -518,7 +518,7 @@ func discoTrendSignal(d domain.DiscographyQuality, now clock.Func) (domain.Signa
 		if c.Releases <= 0 {
 			continue
 		}
-		ratio := float64(c.SingleProviderNoID) / float64(c.Releases)
+		ratio := float64(c.SingleProviderUnidentified) / float64(c.Releases)
 		if !found || ratio > bestR {
 			best, bestR, found = c, ratio, true
 		}
@@ -537,7 +537,7 @@ func discoTrendSignal(d domain.DiscographyQuality, now clock.Func) (domain.Signa
 		label = best.ArtistRef
 	}
 	text := fmt.Sprintf("top no-id suspects %.0f%% — %s (%d/%d single-provider, %d without a shared id)",
-		bestR*100, label, best.SingleProvider, best.Releases, best.SingleProviderNoID)
+		bestR*100, label, best.SingleProvider, best.Releases, best.SingleProviderUnidentified)
 	return domain.Signal{At: at, Kind: "discography", Text: text}, true
 }
 

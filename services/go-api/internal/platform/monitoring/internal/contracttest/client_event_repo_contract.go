@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/platform/monitoring/internal/domain"
 	"altune/go-api/internal/platform/monitoring/internal/ports"
 	"altune/go-api/internal/shared/ids"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -44,7 +45,7 @@ func appendOrFail(t *testing.T, r ClientEventRepoUnderTest, event domain.ClientE
 
 func contractRepeatedEventIDIsStoredOnce(t *testing.T, r ClientEventRepoUnderTest) {
 	user := r.NewUser(t)
-	event := domain.ClientEvent{UserId: user, Type: domain.ClientEventClientError, EventId: uuid.NewString(), OccurredAt: time.Now()}
+	event := domain.ClientEvent{UserId: user, Type: domain.ClientEventClientError, EventId: domain.ClientEventID(uuid.NewString()), OccurredAt: time.Now()}
 
 	for range 2 {
 		appendOrFail(t, r, event)
@@ -72,8 +73,8 @@ func contractEventIDIsScopedToTheUser(t *testing.T, r ClientEventRepoUnderTest) 
 	first, second := r.NewUser(t), r.NewUser(t)
 	id := uuid.NewString()
 
-	appendOrFail(t, r, domain.ClientEvent{UserId: first, Type: domain.ClientEventClientError, EventId: id, OccurredAt: time.Now()})
-	appendOrFail(t, r, domain.ClientEvent{UserId: second, Type: domain.ClientEventClientError, EventId: id, OccurredAt: time.Now()})
+	appendOrFail(t, r, domain.ClientEvent{UserId: first, Type: domain.ClientEventClientError, EventId: domain.ClientEventID(id), OccurredAt: time.Now()})
+	appendOrFail(t, r, domain.ClientEvent{UserId: second, Type: domain.ClientEventClientError, EventId: domain.ClientEventID(id), OccurredAt: time.Now()})
 
 	if r.Count(t, first) != 1 || r.Count(t, second) != 1 {
 		t.Fatalf("rows first=%d second=%d, want 1 and 1", r.Count(t, first), r.Count(t, second))
@@ -103,7 +104,15 @@ func contractHealthTotalsSumTheWindow(t *testing.T, r ClientEventRepoUnderTest) 
 	since := time.Date(2002, 5, 6, 10, 0, 0, 0, time.UTC)
 	until := since.Add(healthWindow)
 	user := r.NewUser(t)
-	health := func(at time.Time, eventType domain.ClientEventType, payload map[string]any) {
+	health := func(at time.Time, eventType domain.ClientEventType, fields map[string]any) {
+		payload := domain.Payload{}
+		for name, value := range fields {
+			raw, err := json.Marshal(value)
+			if err != nil {
+				t.Fatalf("marshal %s: %v", name, err)
+			}
+			payload[name] = raw
+		}
 		appendOrFail(t, r, domain.ClientEvent{UserId: user, Type: eventType, OccurredAt: at, Payload: payload})
 	}
 	health(since.Add(-time.Second), domain.ClientEventPlaybackHealth, map[string]any{"play_attempt": 50})

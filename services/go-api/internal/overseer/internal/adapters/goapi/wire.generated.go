@@ -1,0 +1,153 @@
+package goapi
+
+import "time"
+
+type AcquisitionJobDTO struct {
+	Album       string    `json:"album,omitempty"`
+	Artist      string    `json:"artist,omitempty"`
+	ElapsedMs   int64     `json:"elapsed_ms"`
+	Provenance  string    `json:"provenance,omitempty"`
+	Reason      string    `json:"reason,omitempty"`
+	ScheduledAt time.Time `json:"scheduled_at"`
+	Source      string    `json:"source,omitempty"`
+	SourceURL   string    `json:"source_url,omitempty"`
+	Stage       string    `json:"stage,omitempty"`
+	State       string    `json:"state"`
+	Title       string    `json:"title,omitempty"`
+	TrackID     string    `json:"track_id"`
+}
+
+type AcquisitionStatusDTO struct {
+	Failed             uint64              `json:"failed"`
+	InFlight           int64               `json:"in_flight"`
+	Jobs               []AcquisitionJobDTO `json:"jobs"`
+	OldestPendingAgeMs int64               `json:"oldest_pending_age_ms"`
+	Paused             bool                `json:"paused"`
+	QueueCapacity      int64               `json:"queue_capacity"`
+	QueueDepth         int64               `json:"queue_depth"`
+	QueueDepthKnown    bool                `json:"queue_depth_known"`
+	Recent             []AcquisitionJobDTO `json:"recent"`
+	Rejected           uint64              `json:"rejected"`
+	Succeeded          uint64              `json:"succeeded"`
+	Verification       AcquisitionToolsDTO `json:"verification"`
+}
+
+type AcquisitionToolsDTO struct {
+	Ffmpeg  bool `json:"ffmpeg"`
+	Ffprobe bool `json:"ffprobe"`
+	Fpcalc  bool `json:"fpcalc"`
+	YtDlp   bool `json:"yt_dlp"`
+}
+
+type BucketCountStats struct {
+	Count uint64 `json:"count"`
+	LeMs  string `json:"le_ms"`
+}
+
+type CapturedRecord struct {
+	Attrs map[string]string `json:"attrs,omitempty"`
+	Level string            `json:"level"`
+	Msg   string            `json:"msg"`
+	Time  time.Time         `json:"time"`
+}
+
+type ClientSLIResponse struct {
+	AuthFailed  uint64 `json:"auth_failed"`
+	PlayAttempt uint64 `json:"play_attempt"`
+	PlayOk      uint64 `json:"play_ok"`
+	SigninOk    uint64 `json:"signin_ok"`
+	SinceMs     int64  `json:"since_ms"`
+	UntilMs     int64  `json:"until_ms"`
+}
+
+type DependencyDetailDTO struct {
+	AuthError      string    `json:"auth_error,omitempty"`
+	AuthLatencyMs  int64     `json:"auth_latency_ms"`
+	CheckedAt      time.Time `json:"checked_at"`
+	DBError        string    `json:"db_error,omitempty"`
+	DBLatencyMs    int64     `json:"db_latency_ms"`
+	RedisError     string    `json:"redis_error,omitempty"`
+	RedisLatencyMs int64     `json:"redis_latency_ms"`
+}
+
+type DiscographyCaseDTO struct {
+	Artist             string           `json:"artist"`
+	ArtistRef          string           `json:"artist_ref"`
+	LastSeen           time.Time        `json:"last_seen"`
+	ProviderCounts     map[string]int64 `json:"provider_counts"`
+	Releases           int64            `json:"releases"`
+	SingleProvider     int64            `json:"single_provider"`
+	SingleProviderNoID int64            `json:"single_provider_no_id"`
+}
+
+type DiscographyQualityResponse struct {
+	Cases        []DiscographyCaseDTO `json:"cases"`
+	GroupBy      string               `json:"group_by"`
+	LastSampleAt time.Time            `json:"last_sample_at"`
+	SuspectRate  float64              `json:"suspect_rate"`
+	WindowDays   int64                `json:"window_days"`
+}
+
+type EvalQueryDTO struct {
+	Expect   string `json:"expect"`
+	Passed   bool   `json:"passed"`
+	Position int64  `json:"position"`
+	Query    string `json:"query"`
+}
+
+type EvalStatusDTO struct {
+	Baseline *float64       `json:"baseline,omitempty"`
+	Enabled  bool           `json:"enabled"`
+	Error    string         `json:"error,omitempty"`
+	Errored  int64          `json:"errored,omitempty"`
+	LastRun  *time.Time     `json:"last_run,omitempty"`
+	Paused   bool           `json:"paused"`
+	Queries  []EvalQueryDTO `json:"queries,omitempty"`
+	Score    *float64       `json:"score,omitempty"`
+	State    string         `json:"state"`
+}
+
+type HealthResponse struct {
+	Auth       string              `json:"auth"`
+	DB         string              `json:"db"`
+	Detail     DependencyDetailDTO `json:"detail"`
+	Goroutines int64               `json:"goroutines"`
+	HeapMb     uint64              `json:"heap_mb"`
+	Redis      string              `json:"redis"`
+}
+
+type LatencyStats struct {
+	Routes map[string]RouteLatencyStats `json:"routes"`
+}
+
+type LiveMetricsResponse struct {
+	Latency   LatencyStats                   `json:"latency"`
+	Providers map[string]ProviderOutcomesDTO `json:"providers"`
+}
+
+type ProviderOutcomesDTO struct {
+	Error int64 `json:"error"`
+	Ok    int64 `json:"ok"`
+	Quota int64 `json:"quota"`
+}
+
+type RouteLatencyStats struct {
+	Buckets []BucketCountStats `json:"buckets"`
+	Count   uint64             `json:"count"`
+	Status  StatusClassStats   `json:"status"`
+	SumMs   uint64             `json:"sum_ms"`
+}
+
+type StatusClassStats struct {
+	X2xx uint64 `json:"2xx"`
+	X4xx uint64 `json:"4xx"`
+	X5xx uint64 `json:"5xx"`
+}
+
+type TapEventDTO struct {
+	CorrID    string    `json:"corr_id,omitempty"`
+	Subject   string    `json:"subject,omitempty"`
+	Timestamp time.Time `json:"timestamp"`
+	Type      string    `json:"type"`
+	User      string    `json:"user,omitempty"`
+}

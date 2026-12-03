@@ -23,7 +23,7 @@ type Collector struct {
 	deps    CollectorDeps
 	collect cycleRecord
 	rings   ringJournal
-	down    map[string]bool
+	down    map[domain.BucketID]bool
 }
 
 type CollectorDeps struct {
@@ -60,7 +60,7 @@ func NewCollector(deps CollectorDeps) *Collector {
 	return &Collector{
 		deps:  deps,
 		rings: ringJournal{log: deps.History},
-		down:  map[string]bool{},
+		down:  map[domain.BucketID]bool{},
 	}
 }
 
@@ -190,7 +190,7 @@ func (a *Collector) collectAll(ctx context.Context) {
 	slog.DebugContext(ctx, "overseer.collect.cycle", "ok", ok, "failed", failed)
 }
 
-func (a *Collector) noteDown(ctx context.Context, id string, err error) {
+func (a *Collector) noteDown(ctx context.Context, id domain.BucketID, err error) {
 	if a.down[id] {
 		return
 	}
@@ -204,7 +204,7 @@ func (a *Collector) noteDown(ctx context.Context, id string, err error) {
 	slog.WarnContext(ctx, "overseer.collect.source_down", "bucket", id, logging.KeyError, err)
 }
 
-func (a *Collector) noteUp(ctx context.Context, id string) {
+func (a *Collector) noteUp(ctx context.Context, id domain.BucketID) {
 	if !a.down[id] {
 		return
 	}

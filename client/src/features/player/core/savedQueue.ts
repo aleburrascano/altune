@@ -1,3 +1,5 @@
+import type { PlaybackTrack } from '@shared/catalog';
+
 import type { QueueSource, RepeatMode } from '@features/player/core/queueTypes';
 
 export interface SavedQueueTrack {
@@ -7,6 +9,12 @@ export interface SavedQueueTrack {
   artworkUrl: string | null;
   durationSeconds: number | null;
   acquisitionStatus: string;
+}
+
+export interface LibraryTrack {
+  id: string;
+  acquisitionStatus: string;
+  playback: PlaybackTrack;
 }
 
 export interface SavedQueue {
