@@ -32,7 +32,7 @@ func TestAppleMusicAdapter_SongsByISRC(t *testing.T) {
 	if len(songs) != 2 {
 		t.Fatalf("songs = %d, want 2", len(songs))
 	}
-	if songs[0].Sources[0].ExternalID != "s1" || songs[0].Duration != 298 || songs[0].Album != "Celebrate!" || songs[0].ISRC != "USPR18000001" {
+	if songs[0].Sources[0].ExternalID != "s1" || songs[0].Duration.WholeSeconds() != 298 || songs[0].Album != "Celebrate!" || songs[0].ISRC != "USPR18000001" {
 		t.Errorf("song[0] = %+v", songs[0])
 	}
 }
@@ -99,7 +99,7 @@ func TestAppleMusicAdapter_GetArtistTopTracks(t *testing.T) {
 	if tr.Title != "Blinding Lights" || tr.Subtitle != "The Weeknd" {
 		t.Errorf("track = %+v", tr)
 	}
-	if tr.ISRC != "USUG12000123" || tr.Album != "After Hours" || tr.Duration != 200 {
+	if tr.ISRC != "USUG12000123" || tr.Album != "After Hours" || tr.Duration.WholeSeconds() != 200 {
 		t.Errorf("track metadata = %+v", tr)
 	}
 }

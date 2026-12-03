@@ -1,15 +1,15 @@
 package domain
 
-type TrackEvent int
+import "altune/go-api/internal/shared/music"
+
+type TrackEvent = music.AcquisitionEvent
 
 const (
-	EventMarkReady TrackEvent = iota
-	EventReplaceAudio
-	EventMarkFailed
-	EventFailPending
-	EventRevertToPending
+	EventMarkReady       = music.EventMarkReady
+	EventReplaceAudio    = music.EventReplaceAudio
+	EventMarkFailed      = music.EventMarkFailed
+	EventFailPending     = music.EventFailPending
+	EventRevertToPending = music.EventRevertToPending
 )
 
-func TrackEvents() []TrackEvent {
-	return []TrackEvent{EventMarkReady, EventReplaceAudio, EventMarkFailed, EventFailPending, EventRevertToPending}
-}
+var TrackEvents = music.AcquisitionEvents

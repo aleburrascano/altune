@@ -3,6 +3,7 @@ package musicbrainz
 import (
 	"altune/go-api/internal/platform/outbound"
 	"altune/go-api/internal/search/internal/ports"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -147,7 +148,7 @@ func workRecording(rec *mbRecording, live bool) ports.MusicBrainzWorkRecording {
 		Title:          rec.Title,
 		Disambiguation: strings.TrimSpace(rec.Disambiguation),
 		ArtistIDs:      artistIDs(rec.ArtistCredit),
-		Duration:       float64(rec.LengthMs) / msPerSecond,
+		Duration:       music.TrackLengthFromMillis(int64(rec.LengthMs)),
 		Live:           live,
 	}
 }
@@ -172,7 +173,7 @@ func recordingDetail(rec mbRecordingDetailResponse) ports.MusicBrainzRecordingDe
 		Title:            rec.Title,
 		ArtistIDs:        artistIDs(rec.ArtistCredit),
 		ISRCs:            rec.ISRCs,
-		Duration:         float64(rec.LengthMs) / msPerSecond,
+		Duration:         music.TrackLengthFromMillis(int64(rec.LengthMs)),
 		FirstReleaseDate: rec.FirstReleaseDate,
 	}
 	for _, r := range rec.Releases {

@@ -12,6 +12,7 @@ import (
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/telemetry"
 	"context"
 	"encoding/json"
@@ -804,7 +805,7 @@ func TestSearchResultToDTO_TypedFieldsMirroredIntoExtras(t *testing.T) {
 		memory.WithTrackCount(14),
 		memory.WithProviderRank(3),
 		memory.WithFanCount(1_000_000),
-		memory.WithExtras(domain.Extras{Duration: 180}),
+		memory.WithExtras(domain.Extras{Duration: music.KnownTrackLength(180)}),
 		memory.WithSources([]domain.ProviderLink{
 			{Provider: domain.ProviderDeezer, ExternalID: "1", URL: "https://deezer.com/1"},
 		}),

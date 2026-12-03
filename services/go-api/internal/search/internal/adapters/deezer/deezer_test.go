@@ -81,8 +81,8 @@ func TestDeezerAdapter_Search_Tracks(t *testing.T) {
 	if r.Extras.Album != "A Night at the Opera" {
 		t.Errorf("extras.album: got %v, want %q", r.Extras.Album, "A Night at the Opera")
 	}
-	if r.Duration != 355 {
-		t.Errorf("Duration: got %d, want 355", r.Duration)
+	if r.Duration.WholeSeconds() != 355 {
+		t.Errorf("Duration: got %d, want 355", r.Duration.WholeSeconds())
 	}
 	if r.ProviderRank != 150000 {
 		t.Errorf("ProviderRank: got %d, want 150000", r.ProviderRank)
@@ -768,7 +768,7 @@ func TestSearch_RecordedTrackPayloadFillsTheTypedContract(t *testing.T) {
 	}{
 		{"ISRC", r.ISRC, "GBARL1600460"},
 		{"TrackPosition", r.TrackPosition, domain.TrackPosition{Disc: 1, Track: 1}},
-		{"Duration", r.Duration, 222},
+		{"Duration", r.Duration.WholeSeconds(), 222},
 		{"Contributors", r.Contributors, wantContributors},
 		{"Explicit", r.Explicit != nil && !*r.Explicit, true},
 		{"Album", r.Album, "This Is What You Came For"},

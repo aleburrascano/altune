@@ -21,7 +21,7 @@ func (r SearchResult) RecordingIdentity() music.RecordingIdentity {
 		TrackCount:       r.TrackCount,
 		Contributors:     contributorsOf(r.Contributors),
 		Explicit:         explicitOf(r.Explicit),
-		DurationSeconds:  float64(r.Duration),
+		DurationSeconds:  r.Duration.Seconds(),
 		Sources:          sourcesOf(r.Sources),
 		Xref:             xrefOf(r.Xref),
 	}

@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/platform/outbound"
 	"altune/go-api/internal/search/internal/adapters/providers"
 	"altune/go-api/internal/search/internal/domain"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"fmt"
 	"net/http"
@@ -108,7 +109,7 @@ func mapITunesResult(item itunesItem, kind domain.ResultKind) domain.SearchResul
 			r.Explicit = domain.BoolPtr(true)
 		}
 		if item.TrackTimeMillis > 0 {
-			r.Duration = int(item.TrackTimeMillis / 1000)
+			r.Duration = music.TrackLengthFromMillis(item.TrackTimeMillis)
 		}
 	}
 	return r

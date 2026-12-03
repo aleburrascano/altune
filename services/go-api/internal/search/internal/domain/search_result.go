@@ -33,7 +33,7 @@ type SearchResult struct {
 	ProviderRank     int64
 	FanCount         int64
 	Album            string
-	Duration         int
+	Duration         music.TrackLength
 	DeezerAlbumID    DeezerAlbumID
 	Signature        string
 	RecordType       RecordType

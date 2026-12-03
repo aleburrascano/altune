@@ -3,6 +3,7 @@ package ports
 import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"fmt"
 	"time"
@@ -161,7 +162,7 @@ type LyricsCache = NameKeyedCache[domain.DeezerLyrics]
 
 type ISRCRecording struct {
 	MBID     string
-	Duration int
+	Duration music.TrackLength
 }
 
 type MusicBrainzRecording struct {
@@ -170,7 +171,7 @@ type MusicBrainzRecording struct {
 	Disambiguation string
 	Artists        []string
 	ISRCs          []string
-	Duration       float64
+	Duration       music.TrackLength
 }
 
 type MusicBrainzWorkRecording struct {
@@ -178,7 +179,7 @@ type MusicBrainzWorkRecording struct {
 	Title          string
 	Disambiguation string
 	ArtistIDs      []string
-	Duration       float64
+	Duration       music.TrackLength
 	Live           bool
 }
 
@@ -193,7 +194,7 @@ type MusicBrainzRecordingDetail struct {
 	Title            string
 	ArtistIDs        []string
 	ISRCs            []string
-	Duration         float64
+	Duration         music.TrackLength
 	FirstReleaseDate string
 	Releases         []MusicBrainzRelease
 }

@@ -22,7 +22,7 @@ func TestProviderContracts(t *testing.T) {
 				if r.Explicit == nil || !*r.Explicit {
 					t.Error("Explicit missing — explicit badge consumes it")
 				}
-				if r.Duration == 0 {
+				if !r.Duration.Known() {
 					t.Error("Duration zero — track detail consumes it")
 				}
 			},

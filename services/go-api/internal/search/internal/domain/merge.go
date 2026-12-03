@@ -136,7 +136,9 @@ func bestOfRelease(a, b SearchResult) SearchResult {
 	a.ReleaseDate = bestReleaseDate(a.ReleaseDate, b.ReleaseDate)
 	a.Year = yearOfDate(a.ReleaseDate, FirstNonZero(a.Year, b.Year))
 	a.TrackCount = maxInt(a.TrackCount, b.TrackCount)
-	a.Duration = FirstNonZero(a.Duration, b.Duration)
+	if !a.Duration.Known() {
+		a.Duration = b.Duration
+	}
 	a.Album = FirstNonEmpty(a.Album, b.Album)
 	a.ISRC = FirstNonEmpty(a.ISRC, b.ISRC)
 	a.UPC = FirstNonEmpty(a.UPC, b.UPC)

@@ -1,7 +1,9 @@
 package music
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 )
 
@@ -9,6 +11,7 @@ var ErrImplausibleTrackLength = errors.New("track length must be a finite number
 
 const (
 	maxTrackLengthSeconds      = 7 * 24 * 60 * 60
+	millisPerSecond            = 1000
 	sameRecordingSlackSeconds  = 5
 	sameRecordingShareOfLength = 0.03
 )
@@ -20,6 +23,37 @@ func TrackLengthOf(seconds float64) (TrackLength, error) {
 		return TrackLength{}, ErrImplausibleTrackLength
 	}
 	return TrackLength{seconds: seconds}, nil
+}
+
+func KnownTrackLength(seconds float64) TrackLength {
+	length, err := TrackLengthOf(seconds)
+	if err != nil {
+		return TrackLength{}
+	}
+	return length
+}
+
+func TrackLengthFromMillis(millis int64) TrackLength {
+	return KnownTrackLength(float64(millis) / millisPerSecond)
+}
+
+func (l TrackLength) WholeSeconds() int { return int(l.seconds) }
+
+func (l TrackLength) MarshalJSON() ([]byte, error) {
+	out, err := json.Marshal(l.seconds)
+	if err != nil {
+		return nil, fmt.Errorf("marshal track length: %w", err)
+	}
+	return out, nil
+}
+
+func (l *TrackLength) UnmarshalJSON(encoded []byte) error {
+	var seconds float64
+	if err := json.Unmarshal(encoded, &seconds); err != nil {
+		return fmt.Errorf("unmarshal track length: %w", err)
+	}
+	*l = KnownTrackLength(seconds)
+	return nil
 }
 
 func (l TrackLength) Known() bool { return l.seconds > 0 }

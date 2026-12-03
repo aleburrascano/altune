@@ -128,7 +128,7 @@ func TestMerge_AlbumUPCTier(t *testing.T) {
 func TestMergeInto_CoalescesTypedContentFields(t *testing.T) {
 	a := memory.Track("HUMBLE.", "Kendrick Lamar", domain.ProviderDeezer)
 	a.Album = "DAMN."
-	a.Duration = 177
+	memory.WithDuration(177)(&a)
 	a.DeezerAlbumID = "13114014"
 	b := memory.Track("HUMBLE.", "Kendrick Lamar", domain.ProviderITunes)
 	entities := service.Merge([][]domain.SearchResult{{a}, {b}})
@@ -136,9 +136,9 @@ func TestMergeInto_CoalescesTypedContentFields(t *testing.T) {
 		t.Fatalf("got %d entities, want 1", len(entities))
 	}
 	r := entities[0].Result
-	if r.Album != "DAMN." || r.Duration != 177 || r.DeezerAlbumID != "13114014" {
+	if r.Album != "DAMN." || r.Duration.WholeSeconds() != 177 || r.DeezerAlbumID != "13114014" {
 		t.Errorf("typed content fields dropped on merge: album=%q duration=%d deezerAlbumID=%q",
-			r.Album, r.Duration, r.DeezerAlbumID)
+			r.Album, r.Duration.WholeSeconds(), r.DeezerAlbumID)
 	}
 }
 
@@ -273,7 +273,7 @@ func TestMergeInto_KeepsStrongestResolutionTier(t *testing.T) {
 func moreCompleteTrack(title string, duration int) domain.SearchResult {
 	r := withAlbum(memory.Track(title, "Some Artist", domain.ProviderDeezer), "Some Album")
 	r.ImageURL = "https://x/art.jpg"
-	r.Duration = duration
+	memory.WithDuration(duration)(&r)
 	return r
 }
 
@@ -296,7 +296,7 @@ func TestMergeInto_TitleTierCarriesTheOtherSidesISRCOnlyWhenItIsTheSameVersion(t
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			other := memory.WithISRC(memory.Track(tt.other, "Some Artist", domain.ProviderSpotify), "ISRC-OTHER")
-			other.Duration = tt.otherDur
+			memory.WithDuration(tt.otherDur)(&other)
 
 			entities := service.Merge([][]domain.SearchResult{{moreCompleteTrack(tt.title, tt.dur)}, {other}})
 
@@ -375,9 +375,9 @@ func TestMerge_BestRankTracksMinAcrossProviders(t *testing.T) {
 func TestMerge_TitleTierCarriesTheAlbumISRCPastARejectedRemix(t *testing.T) {
 	deezer := moreCompleteTrack("Drinking in L.A.", 236)
 	remix := memory.WithISRC(memory.Track("Drinking in L.A. (Who Mix?)", "Some Artist", domain.ProviderSpotify), "ISRC-REMIX")
-	remix.Duration = 307
+	memory.WithDuration(307)(&remix)
 	album := memory.WithISRC(memory.Track("Drinking in L.A.", "Some Artist", domain.ProviderSpotify), "ISRC-ALBUM")
-	album.Duration = 236
+	memory.WithDuration(236)(&album)
 
 	entities := service.Merge([][]domain.SearchResult{{deezer}, {remix, album}})
 
@@ -393,7 +393,7 @@ func TestMerge_TitleTierKeepsProvenIdentityOverALaterMoreCompleteCandidate(t *te
 	extended.Album = "Some Album"
 	extended.ImageURL = "https://x/art.jpg"
 	extended.UPC = "000000000000"
-	extended.Duration = 400
+	memory.WithDuration(400)(&extended)
 
 	entities := service.Merge([][]domain.SearchResult{{deezer}, {mb}, {extended}})
 	if len(entities) != 1 {
@@ -470,7 +470,7 @@ var (
 func recordedDeezerResult(recorded recordedDeezerTrack, known bool) domain.SearchResult {
 	r := memory.WithISRC(memory.Track("Been Waiting!", "Autumn!", domain.ProviderDeezer), recorded.isrc)
 	r.Album = "##R3 ##R3"
-	r.Duration = 123
+	memory.WithDuration(123)(&r)
 	r.Sources[0].ExternalID = domain.ProviderExternalID(recorded.id)
 	if known {
 		r.Explicit = domain.BoolPtr(recorded.explicit)
@@ -637,7 +637,8 @@ func TestMerge_SameTitleByADifferentLeadArtistStaysApart(t *testing.T) {
 
 func TestMerge_TheCatalogCreditBeatsASoundCloudAccountName(t *testing.T) {
 	upload := memory.Track("Yacht Club (feat. Juice WRLD)", "Lil Yachty, RD, Lil Boat", domain.ProviderSoundCloud)
-	upload.ImageURL, upload.Duration, upload.Album = "https://img/sc.jpg", 180, "Lil Boat"
+	upload.ImageURL, upload.Album = "https://img/sc.jpg", "Lil Boat"
+	memory.WithDuration(180)(&upload)
 
 	for _, order := range [][][]domain.SearchResult{
 		{{memory.Track("Yacht Club (feat. Juice WRLD)", "Lil Yachty", domain.ProviderDeezer)}, {upload}},
@@ -695,7 +696,7 @@ func TestMerge_AnotherProviderJoinsTheMostPopularSameNameArtistWhicheverComesFir
 func explicitProbeTrack(provider domain.ProviderName, id string, explicit *bool) domain.SearchResult {
 	r := memory.WithISRC(memory.Track("Been Waiting!", "Autumn!", provider), "QM42K1903228")
 	r.Album = "##R3 ##R3"
-	r.Duration = 123
+	memory.WithDuration(123)(&r)
 	r.Sources[0].ExternalID = domain.ProviderExternalID(id)
 	r.Explicit = explicit
 	return r

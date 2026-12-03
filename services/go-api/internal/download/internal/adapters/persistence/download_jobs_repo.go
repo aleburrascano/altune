@@ -475,7 +475,7 @@ func (u *PostgresUnqueuedTracks) FindUnqueued(ctx context.Context, startedBefore
 	ctx, cancel := context.WithTimeout(ctx, dbCallTimeout)
 	defer cancel()
 
-	rows, err := u.pool.Query(ctx, findUnqueuedSQL, domain.TrackPending.Wire(), startedBefore, limit)
+	rows, err := u.pool.Query(ctx, findUnqueuedSQL, domain.TrackPending.String(), startedBefore, limit)
 	if err != nil {
 		return nil, fmt.Errorf("find pending tracks with no job: %w", err)
 	}

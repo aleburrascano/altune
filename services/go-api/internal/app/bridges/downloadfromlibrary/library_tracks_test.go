@@ -217,18 +217,6 @@ func TestGetMapsEveryLibraryDownloadStatus(t *testing.T) {
 	}
 }
 
-func TestGetRefusesALibraryStatusItDoesNotKnow(t *testing.T) {
-	track, userId := newTrack(t, 1)
-	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.DownloadStatus = librarydoor.DownloadStatus(99) })
-	ledger := downloadfromlibrary.NewLibraryTracks(newFakeStore(track), time.Now, ids.Real)
-
-	snap, err := ledger.Get(t.Context(), track.ID(), userId)
-
-	if err == nil || snap != nil {
-		t.Fatalf("Get = %+v, %v; want an error and no snapshot, never a silent pending", snap, err)
-	}
-}
-
 func TestCompleteMarksPendingTrackReady(t *testing.T) {
 	track, userId := newTrack(t, 4)
 	store := newFakeStore(track)

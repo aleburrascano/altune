@@ -3,6 +3,7 @@ package musicbrainz_test
 import (
 	"altune/go-api/internal/search/internal/adapters/musicbrainz"
 	"altune/go-api/internal/search/internal/ports"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"net/http"
 	"reflect"
@@ -46,7 +47,7 @@ func TestMusicBrainzAdapter_RecordingByMBID(t *testing.T) {
 			want: ports.MusicBrainzRecording{
 				MBID: bohemianMBID, Title: "Bohemian Rhapsody", Artists: []string{"Queen"},
 				ISRCs:    []string{"GBCEE0100112", "GBCEE0500364", "GBUM71029604"},
-				Duration: 355.106,
+				Duration: music.KnownTrackLength(355.106),
 			},
 		},
 		{
@@ -56,7 +57,7 @@ func TestMusicBrainzAdapter_RecordingByMBID(t *testing.T) {
 				MBID: cureLiveMBID, Title: "Boys Don’t Cry", Artists: []string{"The Cure"},
 				Disambiguation: "live, 1991-03-03: The Limehouse, London, UK",
 				ISRCs:          []string{},
-				Duration:       187,
+				Duration:       music.KnownTrackLength(187),
 			},
 		},
 	}

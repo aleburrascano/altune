@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/search/internal/adapters/providers"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"fmt"
 	"net/http"
@@ -238,7 +239,7 @@ func mapAppleMusicSong(s appleMusicSong) domain.SearchResult {
 		r.Explicit = domain.BoolPtr(true)
 	}
 	if a.DurationInMillis > 0 {
-		r.Duration = int(a.DurationInMillis / 1000)
+		r.Duration = music.TrackLengthFromMillis(a.DurationInMillis)
 	}
 	return r
 }

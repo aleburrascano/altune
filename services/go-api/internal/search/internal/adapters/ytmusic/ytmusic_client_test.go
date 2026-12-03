@@ -114,8 +114,8 @@ func TestYouTubeMusicAdapter_Search_DurationIsTheTrailingBylineRun(t *testing.T)
 		t.Run(tt.name, func(t *testing.T) {
 			byline := []any{ytmBrowseRun("Artist", "UCa", "MUSIC_PAGE_TYPE_ARTIST"), ytmRun(" • "), ytmRun(tt.in)}
 			got := searchTrack(t, ytmPlayable("MUSIC_VIDEO_TYPE_ATV", "Song", "v1", byline, nil))
-			if got.Duration != tt.want {
-				t.Errorf("duration run %q = %d, want %d", tt.in, got.Duration, tt.want)
+			if got.Duration.WholeSeconds() != tt.want {
+				t.Errorf("duration run %q = %d, want %d", tt.in, got.Duration.WholeSeconds(), tt.want)
 			}
 		})
 	}
@@ -160,8 +160,8 @@ func TestYouTubeMusicAdapter_Search_MapsAMusicVideo(t *testing.T) {
 	if src.URL != "https://music.youtube.com/watch?v=abc123" {
 		t.Errorf("source URL = %q", src.URL)
 	}
-	if got.Duration != 200 {
-		t.Errorf("Duration = %d, want 200", got.Duration)
+	if got.Duration.WholeSeconds() != 200 {
+		t.Errorf("Duration = %d, want 200", got.Duration.WholeSeconds())
 	}
 }
 
@@ -182,8 +182,8 @@ func TestYouTubeMusicAdapter_Search_FallsBackToThePlainThirdBylineRun(t *testing
 			if got.Subtitle != tt.want {
 				t.Errorf("Subtitle = %q, want %q", got.Subtitle, tt.want)
 			}
-			if got.Duration != 0 {
-				t.Errorf("Duration = %d, want 0 without a duration run", got.Duration)
+			if got.Duration.Known() {
+				t.Errorf("Duration = %d, want 0 without a duration run", got.Duration.WholeSeconds())
 			}
 		})
 	}

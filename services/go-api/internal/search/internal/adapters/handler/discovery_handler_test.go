@@ -10,6 +10,7 @@ import (
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/requestuser"
 	"bytes"
 	"context"
@@ -381,7 +382,7 @@ func TestHandleSearch_ResponseShape(t *testing.T) {
 				memory.WithSources([]domain.ProviderLink{
 					{Provider: domain.ProviderDeezer, ExternalID: "456", URL: "https://deezer.com/456"},
 				}),
-				memory.WithExtras(domain.Extras{Duration: 180}),
+				memory.WithExtras(domain.Extras{Duration: music.KnownTrackLength(180)}),
 			),
 		},
 	}

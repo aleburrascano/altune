@@ -3,6 +3,7 @@ package soundcloud
 import (
 	"altune/go-api/internal/platform/outbound"
 	"altune/go-api/internal/search/internal/domain"
+	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/parallel"
 	"context"
 	"encoding/json"
@@ -89,7 +90,7 @@ func (a *SoundCloudAdapter) Search(ctx context.Context, query string, kinds map[
 		r := domain.NewProviderResult(domain.ResultKindTrack, entry.Title, entry.Uploader, entry.Thumbnail,
 			domain.ProviderLink{Provider: domain.ProviderSoundCloud, ExternalID: domain.ProviderExternalID(entry.ID), URL: entry.WebpageURL},
 			extras)
-		r.Duration = int(entry.Duration)
+		r.Duration = music.KnownTrackLength(entry.Duration)
 		results = append(results, r)
 	}
 

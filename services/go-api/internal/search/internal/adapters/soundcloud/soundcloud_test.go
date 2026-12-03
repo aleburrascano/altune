@@ -387,8 +387,8 @@ func TestSoundCloudAPIAdapter_Search_MapsRichMetadata(t *testing.T) {
 	if r.Sources[0].ExternalID != "12345" {
 		t.Errorf("external id = %q, want 12345", r.Sources[0].ExternalID)
 	}
-	if r.Duration != 180 {
-		t.Errorf("Duration = %d, want 180 seconds", r.Duration)
+	if r.Duration.WholeSeconds() != 180 {
+		t.Errorf("Duration = %d, want 180 seconds", r.Duration.WholeSeconds())
 	}
 	if got := r.Extras.PlaybackCount; got != 999000 {
 		t.Errorf("playback_count = %v, want 999000", got)

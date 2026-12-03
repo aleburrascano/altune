@@ -1,6 +1,9 @@
 package domain
 
-import "reflect"
+import (
+	"altune/go-api/internal/shared/music"
+	"reflect"
+)
 
 type OwnedTrackID string
 
@@ -18,7 +21,7 @@ type Extras struct {
 	Copyright              string
 	Disambiguation         string
 	DiscNumber             int
-	Duration               int
+	Duration               music.TrackLength
 	Explicit               *bool
 	FeaturedArtists        []FeaturedArtist
 	Genre                  string

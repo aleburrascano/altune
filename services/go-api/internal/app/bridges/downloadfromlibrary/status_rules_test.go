@@ -5,19 +5,25 @@ import (
 	"altune/go-api/internal/download"
 	"altune/go-api/internal/download/downloadtest"
 	"altune/go-api/internal/library"
+	"altune/go-api/internal/shared/music"
 	"testing"
 )
 
-type fakeLedgerOnLibraryRules struct{ *downloadtest.Ledger }
+func TestFakeLedger_AnswersLikeTheBridgeForEveryStatusAndEvent(t *testing.T) {
+	t.Parallel()
 
-func (l fakeLedgerOnLibraryRules) AddTrack(_ *testing.T, snapshot download.TrackSnapshot) {
-	l.Seed(downloadtest.LedgerTrack{TrackSnapshot: snapshot})
-}
+	fake := downloadtest.NewLedger()
+	for _, event := range music.AcquisitionEvents() {
+		for _, from := range music.AcquisitionStatuses() {
+			wantNext, wantErr := downloadfromlibrary.Rules{}.Next(from, event)
 
-func TestFakeLedger_OnTheLibrarysRealRulesMeetsTheLedgerContract(t *testing.T) {
-	downloadtest.LedgerContract(t, func(*testing.T) downloadtest.LedgerUnderTest {
-		return fakeLedgerOnLibraryRules{downloadtest.NewLedger().UsingRules(downloadfromlibrary.Rules{})}
-	})
+			next, err := fake.Next(from, event)
+
+			if next != wantNext || (err == nil) != (wantErr == nil) {
+				t.Errorf("event %d from %s: fake = %s, %v; bridge = %s, %v", event, from, next, err, wantNext, wantErr)
+			}
+		}
+	}
 }
 
 func TestRules_AnswerLikeTheLibraryForEveryStatusAndEvent(t *testing.T) {

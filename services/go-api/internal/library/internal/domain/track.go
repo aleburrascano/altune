@@ -18,46 +18,6 @@ var ParseTrackId = ids.ParseTrackId
 
 func TrackIdFromUUID(id [16]byte) TrackId { return ids.TrackIdFromUUID(id) }
 
-type DownloadStatus int
-
-const (
-	AcquisitionPending DownloadStatus = iota
-	AcquisitionReady
-	AcquisitionFailed
-)
-
-const (
-	acquisitionPendingWire = "pending"
-	acquisitionReadyWire   = "ready"
-	acquisitionFailedWire  = "failed"
-)
-
-func (s DownloadStatus) String() string {
-	switch s {
-	case AcquisitionPending:
-		return acquisitionPendingWire
-	case AcquisitionReady:
-		return acquisitionReadyWire
-	case AcquisitionFailed:
-		return acquisitionFailedWire
-	default:
-		return "unknown"
-	}
-}
-
-func ParseAcquisitionStatus(s string) (DownloadStatus, error) {
-	switch s {
-	case acquisitionPendingWire:
-		return AcquisitionPending, nil
-	case acquisitionReadyWire:
-		return AcquisitionReady, nil
-	case acquisitionFailedWire:
-		return AcquisitionFailed, nil
-	default:
-		return 0, fmt.Errorf("unknown acquisition status: %s", s)
-	}
-}
-
 type Track struct {
 	id              TrackId
 	userId          ids.UserId
@@ -134,6 +94,7 @@ type NewTrackInput struct {
 	ISRC            *string
 	FeaturedArtists []FeaturedArtist
 	IdempotencyKey  *string
+	AlbumArtist     *string
 }
 
 func NewTrack(in NewTrackInput, wallClock func() time.Time, source ids.Source) (*Track, error) {
@@ -155,8 +116,11 @@ func NewTrack(in NewTrackInput, wallClock func() time.Time, source ids.Source) (
 	if err := validateTrackText(resolved, "album"); err != nil {
 		return nil, err
 	}
+	if err := validateNewTrackExtras(in); err != nil {
+		return nil, err
+	}
 	now := wallClock().UTC()
-	return &Track{
+	track := &Track{
 		id:                   source.NewTrackId(),
 		userId:               in.UserId,
 		title:                title,
@@ -173,7 +137,35 @@ func NewTrack(in NewTrackInput, wallClock func() time.Time, source ids.Source) (
 		isrc:                 in.ISRC,
 		featuredArtists:      in.FeaturedArtists,
 		idempotencyKey:       in.IdempotencyKey,
-	}, nil
+	}
+	if in.AlbumArtist != nil {
+		track.SetAlbumArtist(*in.AlbumArtist)
+	}
+	return track, nil
+}
+
+func validateNewTrackExtras(in NewTrackInput) error {
+	optionalText := []struct {
+		value *string
+		name  string
+	}{
+		{in.ArtworkURL, "artwork_url"},
+		{in.Genre, "genre"},
+		{in.AlbumArtist, "album_artist"},
+		{in.ISRC, "isrc"},
+	}
+	for _, f := range optionalText {
+		if err := validateOptionalTrackText(f.value, f.name); err != nil {
+			return fmt.Errorf("validate optional track text: %w", err)
+		}
+	}
+	if err := ValidateFeaturedArtists(in.FeaturedArtists); err != nil {
+		return fmt.Errorf("validate featured artists: %w", err)
+	}
+	if in.IdempotencyKey != nil {
+		return ValidateIdempotencyKey(*in.IdempotencyKey)
+	}
+	return nil
 }
 
 func validateTrackText(value, field string) error {
@@ -189,7 +181,7 @@ func validateTrackText(value, field string) error {
 	return nil
 }
 
-func ValidateOptionalTrackText(value *string, field string) error {
+func validateOptionalTrackText(value *string, field string) error {
 	if value == nil {
 		return nil
 	}
@@ -231,10 +223,6 @@ const (
 	ProvenanceCorroborated = music.ProvenanceCorroborated
 	ProvenanceBestEffort   = music.ProvenanceBestEffort
 )
-
-func illegalTransition(op string, from DownloadStatus) error {
-	return fmt.Errorf("%w: %s from %s", ErrIllegalAcquisitionTransition, op, from)
-}
 
 func (t *Track) MarkReady(audioRef string, source ids.Source) error {
 	if audioRef == "" {

@@ -72,7 +72,7 @@ func TestRedisResultCache_RoundTripAndFreshCopies(t *testing.T) {
 	first := got[0]
 	if first.Title != "Cached Track" || first.Subtitle != "Cached Artist" ||
 		first.Kind != domain.ResultKindTrack || first.RecordingMBID != "mbid-1" ||
-		first.Album != "Cached Album" || first.Duration != 200 || first.ImageURL != "https://img/1.jpg" {
+		first.Album != "Cached Album" || first.Duration.WholeSeconds() != 200 || first.ImageURL != "https://img/1.jpg" {
 		t.Errorf("first result did not round-trip: %+v", first)
 	}
 	if first.Xref["deezer"] != "42" {

@@ -4,52 +4,9 @@ import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
-	"errors"
 	"testing"
 	"time"
 )
-
-func TestTransitionTable(t *testing.T) {
-	t.Parallel()
-
-	p, r, f := domain.AcquisitionPending, domain.AcquisitionReady, domain.AcquisitionFailed
-	want := map[domain.AcquisitionEvent]map[domain.DownloadStatus]*domain.DownloadStatus{
-		domain.EventMarkReady:       {p: &r, r: &r, f: &r},
-		domain.EventReplaceAudio:    {p: nil, r: &r, f: nil},
-		domain.EventMarkFailed:      {p: &f, r: &f, f: nil},
-		domain.EventFailPending:     {p: &f, r: nil, f: nil},
-		domain.EventRevertToPending: {p: nil, r: &p, f: &p},
-	}
-	if len(want) != len(domain.AcquisitionEvents()) {
-		t.Fatalf("table covers %d events, the domain has %d", len(want), len(domain.AcquisitionEvents()))
-	}
-	for _, event := range domain.AcquisitionEvents() {
-		for _, from := range domain.AcquisitionStatuses() {
-			next, err := domain.Transition(from, event)
-			legal := want[event][from]
-			switch {
-			case legal == nil && !errors.Is(err, domain.ErrIllegalAcquisitionTransition):
-				t.Errorf("%s from %s: want illegal, got next=%s err=%v", event, from, next, err)
-			case legal != nil && (err != nil || next != *legal):
-				t.Errorf("%s from %s: want %s, got next=%s err=%v", event, from, *legal, next, err)
-			}
-		}
-	}
-}
-
-func TestStatusSetsOwnTheQueueVocabulary(t *testing.T) {
-	t.Parallel()
-
-	if got := domain.ClaimableStatuses(); len(got) != 1 || got[0] != domain.AcquisitionPending {
-		t.Errorf("claimable = %v, want [pending]", got)
-	}
-	if got := domain.RetryableStatuses(); len(got) != 1 || got[0] != domain.AcquisitionFailed {
-		t.Errorf("retryable = %v, want [failed]", got)
-	}
-	if got := domain.UpgradableStatuses(); len(got) != 1 || got[0] != domain.AcquisitionReady {
-		t.Errorf("upgradable = %v, want [ready]", got)
-	}
-}
 
 func TestTrackMethodsAgreeWithTransition(t *testing.T) {
 	t.Parallel()

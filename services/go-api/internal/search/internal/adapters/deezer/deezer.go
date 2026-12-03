@@ -3,6 +3,7 @@ package deezer
 import (
 	"altune/go-api/internal/search/internal/adapters/providers"
 	"altune/go-api/internal/search/internal/domain"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"fmt"
 	"net/http"
@@ -148,7 +149,7 @@ func mapDeezerResult(item deezerItem, kind domain.ResultKind) domain.SearchResul
 			r.Album = item.Album.Title
 			r.DeezerAlbumID = domain.DeezerAlbumID(fmt.Sprintf("%d", item.Album.ID))
 		}
-		r.Duration = item.Duration
+		r.Duration = music.KnownTrackLength(float64(item.Duration))
 	}
 	if kind == domain.ResultKindAlbum {
 		r.RecordType = deezerRecordTypes.Parse(item.RecordType)

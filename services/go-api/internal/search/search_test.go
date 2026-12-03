@@ -1090,9 +1090,11 @@ func TestMerge_OfTwoSameNameArtistsWithEqualFansTheFirstListedWins(t *testing.T)
 
 func TestMerge_ATitleWithNoLettersCannotProveTwoTakesAreOneVersion(t *testing.T) {
 	complete := sourced(domain.ResultKindTrack, "÷", "Ed Sheeran", domain.ProviderDeezer, "1")
-	complete.Album, complete.ImageURL, complete.Duration = "÷", "https://x/art.jpg", 200
+	complete.Album, complete.ImageURL = "÷", "https://x/art.jpg"
+	memory.WithDuration(200)(&complete)
 	coded := sourced(domain.ResultKindTrack, "÷", "Ed Sheeran", domain.ProviderSpotify, "2")
-	coded.ISRC, coded.Duration = "GBAHS1700001", 200
+	coded.ISRC = "GBAHS1700001"
+	memory.WithDuration(200)(&coded)
 
 	got := merged([]domain.SearchResult{complete}, []domain.SearchResult{coded})
 

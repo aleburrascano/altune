@@ -196,16 +196,16 @@ func contractTheStatusRulesAnswerTheSameTableForEveryStatusAndEvent(t *testing.T
 			want, ok := legal[event][from]
 			switch {
 			case !ok && !errors.Is(err, domain.ErrIllegalTransition):
-				t.Errorf("event %d from %s: err = %v, want an illegal transition", event, from.Wire(), err)
+				t.Errorf("event %d from %s: err = %v, want an illegal transition", event, from, err)
 			case ok && (err != nil || next != want):
-				t.Errorf("event %d from %s: next = %s, %v; want %s", event, from.Wire(), next.Wire(), err, want.Wire())
+				t.Errorf("event %d from %s: next = %s, %v; want %s", event, from, next, err, want)
 			}
 		}
 	}
 	for name, got := range map[string][]domain.TrackStatus{"claimable": l.Claimable(), "retryable": l.Retryable(), "upgradable": l.Upgradable()} {
 		want := map[string]domain.TrackStatus{"claimable": p, "retryable": f, "upgradable": r}[name]
 		if len(got) != 1 || got[0] != want {
-			t.Errorf("%s = %v, want [%s]", name, domain.StatusWires(got), want.Wire())
+			t.Errorf("%s = %v, want [%s]", name, domain.StatusWires(got), want)
 		}
 	}
 }
@@ -238,16 +238,16 @@ func contractEveryWriteIsLegalExactlyWhenTheRulesAllowTheEvent(t *testing.T, l L
 			next, legal := l.Next(from, write.event)
 			if legal != nil {
 				if !errors.Is(err, domain.ErrIllegalTransition) {
-					t.Errorf("%s from %s: err = %v, want an illegal transition", write.name, from.Wire(), err)
+					t.Errorf("%s from %s: err = %v, want an illegal transition", write.name, from, err)
 				}
 				continue
 			}
 			if err != nil {
-				t.Errorf("%s from %s: err = %v, want it applied", write.name, from.Wire(), err)
+				t.Errorf("%s from %s: err = %v, want it applied", write.name, from, err)
 				continue
 			}
 			if got := ownersView(t, l, track); got.Status != next {
-				t.Errorf("%s from %s: status = %s, want %s", write.name, from.Wire(), got.Status.Wire(), next.Wire())
+				t.Errorf("%s from %s: status = %s, want %s", write.name, from, got.Status, next)
 			}
 		}
 	}

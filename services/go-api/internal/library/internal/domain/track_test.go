@@ -605,16 +605,79 @@ func TestSetAlbum_BlankFallsBackToTheTitle(t *testing.T) {
 	}
 }
 
+func newTrackWith(mutate func(*domain.NewTrackInput)) (*domain.Track, error) {
+	in := domain.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Title", Artist: "Artist", Album: "Album"}
+	mutate(&in)
+	return domain.NewTrack(in, time.Now, ids.Real)
+}
+
+func TestNewTrack_RefusesWhatTheAddPathUsedToCheckInTheService(t *testing.T) {
+	t.Parallel()
+
+	tooMany := make([]domain.FeaturedArtist, domain.MaxFeaturedArtistsPerTrack+1)
+	for i := range tooMany {
+		tooMany[i] = domain.FeaturedArtist{Name: "Guest"}
+	}
+	emptyKey := ""
+	longKey := strings.Repeat("k", domain.MaxIdempotencyKeyLength+1)
+	overlong := strings.Repeat("x", 301)
+	nul := "a\x00b"
+	tests := []struct {
+		name   string
+		mutate func(*domain.NewTrackInput)
+	}{
+		{"too many featured artists", func(in *domain.NewTrackInput) { in.FeaturedArtists = tooMany }},
+		{"featured artist with a NUL byte", func(in *domain.NewTrackInput) {
+			in.FeaturedArtists = []domain.FeaturedArtist{{Name: nul}}
+		}},
+		{"empty idempotency key", func(in *domain.NewTrackInput) { in.IdempotencyKey = &emptyKey }},
+		{"overlong idempotency key", func(in *domain.NewTrackInput) { in.IdempotencyKey = &longKey }},
+		{"overlong artwork url", func(in *domain.NewTrackInput) { in.ArtworkURL = &overlong }},
+		{"NUL byte in isrc", func(in *domain.NewTrackInput) { in.ISRC = &nul }},
+		{"overlong album artist", func(in *domain.NewTrackInput) { in.AlbumArtist = &overlong }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			track, err := newTrackWith(tt.mutate)
+
+			var validation *domain.ValidationError
+			if !errors.As(err, &validation) || track != nil {
+				t.Fatalf("NewTrack = %v, %v, want a validation error and no track", track, err)
+			}
+		})
+	}
+}
+
+func TestNewTrack_KeepsAnAlbumArtistInCanonicalForm(t *testing.T) {
+	t.Parallel()
+	artist := "  Various   Artists "
+
+	track, err := newTrackWith(func(in *domain.NewTrackInput) { in.AlbumArtist = &artist })
+	if err != nil {
+		t.Fatalf("NewTrack: %v", err)
+	}
+	if got := track.AlbumArtist(); got == nil || *got != "Various Artists" {
+		t.Fatalf("AlbumArtist = %v, want Various Artists", got)
+	}
+}
+
 func TestTrackTextLengthMessages(t *testing.T) {
 	t.Parallel()
 	overlong := strings.Repeat("x", 301)
+	newTrackErr := func(in domain.NewTrackInput) error {
+		in.UserId, in.Title, in.Artist, in.Album = ids.NewUserId(uuid.New()), "Title", "Artist", "Album"
+		_, err := domain.NewTrack(in, time.Now, ids.Real)
+		return err
+	}
 	tests := []struct {
 		name string
 		err  error
 		want string
 	}{
-		{"optional album", domain.ValidateOptionalTrackText(&overlong, "album"), "track album exceeds 300 characters"},
-		{"optional genre", domain.ValidateOptionalTrackText(&overlong, "genre"), "track genre exceeds 300 characters"},
+		{"optional album artist", newTrackErr(domain.NewTrackInput{AlbumArtist: &overlong}), "validate optional track text: track album_artist exceeds 300 characters"},
+		{"optional genre", newTrackErr(domain.NewTrackInput{Genre: &overlong}), "validate optional track text: track genre exceeds 300 characters"},
 		{"source url", domain.ValidateSourceURL("https://example.com/" + overlong), "track source_url exceeds 300 characters"},
 	}
 	for _, tt := range tests {
@@ -656,8 +719,11 @@ func TestNulByteRefusedByEveryTextEntryPoint(t *testing.T) {
 		},
 		{
 			"optional track text",
-			func(s string) error { return domain.ValidateOptionalTrackText(&s, "genre") },
-			"track genre must not contain a NUL byte",
+			func(s string) error {
+				_, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title", Artist: "Artist", Album: "Album", Genre: &s}, time.Now, ids.Real)
+				return err
+			},
+			"validate optional track text: track genre must not contain a NUL byte",
 		},
 		{
 			"playlist name",

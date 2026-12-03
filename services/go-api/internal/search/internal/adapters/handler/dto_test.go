@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/service"
+	"altune/go-api/internal/shared/music"
 	"bytes"
 	"encoding/json"
 	"net/http"
@@ -141,6 +142,10 @@ func TestSearchResultToDTO_FeaturedArtistsKeepTheKeysTheClientReads(t *testing.T
 }
 
 func fillEveryField(v reflect.Value) {
+	if v.Type() == reflect.TypeFor[music.TrackLength]() {
+		v.Set(reflect.ValueOf(music.KnownTrackLength(1)))
+		return
+	}
 	fillers := map[reflect.Kind]func(){
 		reflect.String:  func() { v.SetString("x") },
 		reflect.Int:     func() { v.SetInt(1) },

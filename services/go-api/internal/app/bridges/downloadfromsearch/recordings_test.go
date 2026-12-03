@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/app/bridges/downloadfromsearch"
 	"altune/go-api/internal/download"
 	"altune/go-api/internal/search"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"errors"
 	"reflect"
@@ -43,7 +44,7 @@ func (s *stubMusicBrainz) RecordingDetail(_ context.Context, mbid string) (searc
 const cureLiveMBID = "95ccd64c-5b38-43e0-827d-bb14b271372a"
 
 func TestRecordingsByISRC_CarriesEachRecordingAndItsLength(t *testing.T) {
-	mb := &stubMusicBrainz{isrc: []search.ISRCRecording{{MBID: "single-edit", Duration: 220}, {MBID: "album", Duration: 237}}}
+	mb := &stubMusicBrainz{isrc: []search.ISRCRecording{{MBID: "single-edit", Duration: music.KnownTrackLength(220)}, {MBID: "album", Duration: music.KnownTrackLength(237)}}}
 
 	got, err := downloadfromsearch.NewRecordings(mb).RecordingsByISRC(context.Background(), "CAA509814003")
 
@@ -56,7 +57,7 @@ func TestRecordingsByISRC_CarriesEachRecordingAndItsLength(t *testing.T) {
 func TestRecordingByMBID_CarriesEveryFactAcrossTheDiscoveryBoundary(t *testing.T) {
 	mb := &stubMusicBrainz{found: true, recording: search.MusicBrainzRecording{
 		MBID: cureLiveMBID, Title: "Boys Don’t Cry", Disambiguation: "live, 1991-03-03: The Limehouse, London, UK",
-		Artists: []string{"The Cure"}, ISRCs: []string{"GBAAA8000001"}, Duration: 187,
+		Artists: []string{"The Cure"}, ISRCs: []string{"GBAAA8000001"}, Duration: music.KnownTrackLength(187),
 	}}
 
 	facts, found, err := downloadfromsearch.NewRecordings(mb).RecordingByMBID(context.Background(), cureLiveMBID)
@@ -73,7 +74,7 @@ func TestRecordingByMBID_CarriesEveryFactAcrossTheDiscoveryBoundary(t *testing.T
 func TestWorkRecordings_CarriesEveryFactTheRerecordingSearchReads(t *testing.T) {
 	mb := &stubMusicBrainz{work: []search.MusicBrainzWorkRecording{{
 		MBID: "classic", Title: "It’s Only Love (classic version)", Disambiguation: "2025 re-recording",
-		ArtistIDs: []string{"bryan-adams"}, Duration: 194, Live: true,
+		ArtistIDs: []string{"bryan-adams"}, Duration: music.KnownTrackLength(194), Live: true,
 	}}}
 
 	got, err := downloadfromsearch.NewRecordings(mb).WorkRecordings(context.Background(), "original")
@@ -90,7 +91,7 @@ func TestWorkRecordings_CarriesEveryFactTheRerecordingSearchReads(t *testing.T) 
 func TestRecordingDetail_CarriesEveryFactAndRelease(t *testing.T) {
 	mb := &stubMusicBrainz{found: true, detail: search.MusicBrainzRecordingDetail{
 		MBID: "classic", Title: "It’s Only Love (classic version)", ArtistIDs: []string{"bryan-adams"},
-		ISRCs: []string{"IETLH2500023"}, Duration: 194, FirstReleaseDate: "2025-04-25",
+		ISRCs: []string{"IETLH2500023"}, Duration: music.KnownTrackLength(194), FirstReleaseDate: "2025-04-25",
 		Releases: []search.MusicBrainzRelease{{Title: "It’s Only Love", Date: "2025-04-25", Status: "Official"}},
 	}}
 

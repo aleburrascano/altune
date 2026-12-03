@@ -100,8 +100,8 @@ func TestSpotifyAdapter_Search_mapsAllKinds(t *testing.T) {
 	if track.Album != "After Hours" {
 		t.Errorf("track.Album = %q, want After Hours", track.Album)
 	}
-	if track.Duration != 200 {
-		t.Errorf("track.Duration = %d, want 200", track.Duration)
+	if track.Duration.WholeSeconds() != 200 {
+		t.Errorf("track.Duration = %d, want 200", track.Duration.WholeSeconds())
 	}
 	if track.ImageURL != "https://example.com/640.jpg" {
 		t.Errorf("track.ImageURL = %q, want the widest source (640.jpg)", track.ImageURL)
@@ -307,7 +307,7 @@ func TestSpotifyContentLive_E2E(t *testing.T) {
 		t.Fatal("GetArtistTopTracks returned 0 tracks")
 	}
 	t.Logf("topTracks: %d; first: %q by %q dur=%ds img=%t",
-		len(tracks), tracks[0].Title, tracks[0].Subtitle, tracks[0].Duration, tracks[0].ImageURL != "")
+		len(tracks), tracks[0].Title, tracks[0].Subtitle, tracks[0].Duration.WholeSeconds(), tracks[0].ImageURL != "")
 }
 
 func TestSpotifyAdapter_Search_marksSpotifysTopResult(t *testing.T) {
