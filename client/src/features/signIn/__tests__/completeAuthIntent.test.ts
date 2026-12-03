@@ -1,4 +1,5 @@
 import { asUserId } from '@shared/catalog';
+import { parseJson } from '@testing/typedDoubles';
 import { type AuthLinkIntent, parseAuthLink } from '@features/signIn/core/parseAuthLink';
 import {
   completeAuthIntent,
@@ -111,7 +112,7 @@ describe('the outcome it reports', () => {
     });
 
     it('throws on an intent kind it has no branch for instead of exchanging it as OAuth (#1644)', async () => {
-      const unplannedKind: AuthLinkIntent = JSON.parse(
+      const unplannedKind = parseJson<AuthLinkIntent>(
         '{"kind":"magiclink","params":{"code":"not-an-oauth-code"}}',
       );
 

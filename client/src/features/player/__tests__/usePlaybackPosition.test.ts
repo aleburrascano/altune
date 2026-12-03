@@ -1,5 +1,6 @@
 import { testQueue as useQueueStore } from '@testing/fakes/queue/testQueue';
 import { act, renderHook as renderHookBare } from '@testing-library/react-native';
+import { trackPlayerDoubleOf } from '@testing/fakes/trackPlayerDoubleOf';
 
 import type { PlaybackTrack } from '@shared/catalog';
 
@@ -11,7 +12,7 @@ import {
 
 import { withNativePlayback } from '@features/player/__tests__/fakes';
 
-const { __player } = jest.requireMock('react-native-track-player');
+const __player = trackPlayerDoubleOf(jest.requireMock('react-native-track-player'));
 
 function renderHook<T>(callback: () => T) {
   return renderHookBare(callback, { wrapper: withNativePlayback });

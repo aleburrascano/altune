@@ -1,5 +1,5 @@
 import { asTrackId } from '@shared/catalog';
-import { installFetch } from '@testing/typedDoubles';
+import { installFetch, parseJson } from '@testing/typedDoubles';
 import type { CreateTrackRequest, ListTracksResponse, TrackResponse } from '@shared/catalog';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
 import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
@@ -67,7 +67,10 @@ function serveDetailOverHttp(): DetailPort {
       });
     }
     if (method === 'POST' && path === TRACKS_PATH) {
-      const created = storedTrack(JSON.parse(String(init?.body)), `created-${tracks.length + 1}`);
+      const created = storedTrack(
+        parseJson<CreateTrackRequest>(String(init?.body)),
+        `created-${tracks.length + 1}`,
+      );
       tracks.push(created);
       __http.replyOnce(`POST ${TRACKS_PATH}`, { status: 201, json: created });
     }

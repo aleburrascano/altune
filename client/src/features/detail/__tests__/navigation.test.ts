@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react-native';
-import { fakeOf } from '@testing/typedDoubles';
+import { fakeOf, pushedHref } from '@testing/typedDoubles';
 import type { ImperativeRouter } from 'expo-router';
 import type { DiscoveryResult } from '@shared/catalog';
 import { readDetailHandoff } from '@shared/navigation';
@@ -58,7 +58,7 @@ describe('openDetail', () => {
     openDetail(router, '/discover/detail', result);
 
     expect(push).toHaveBeenCalledTimes(1);
-    const [href] = push.mock.calls[0]!;
+    const href = pushedHref(push);
     expect(href.pathname).toBe('/discover/detail');
     expect(readDetailHandoff(href.params.handoff)?.result).toEqual(result);
   });
@@ -76,7 +76,7 @@ describe('useOpenDetail', () => {
     hook.current(result);
 
     expect(push).toHaveBeenCalledTimes(1);
-    const [href] = push.mock.calls[0]!;
+    const href = pushedHref(push);
     expect(href.pathname).toBe('/library/detail');
     expect(readDetailHandoff(href.params.handoff)?.result).toEqual(result);
   });

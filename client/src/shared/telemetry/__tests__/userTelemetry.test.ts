@@ -4,9 +4,10 @@ import { asTrackId } from '@shared/catalog';
 import { recordFailureShown, recordUserAction } from '@shared/telemetry';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
+import { secureStoreDouble } from '@testing/fakes/secureStoreDouble';
+import { parseJson } from '@testing/typedDoubles';
 
 const { __http } = require('@testing/doubles/fetch.js');
-const SecureStore = require('expo-secure-store');
 
 interface SentBody {
   type: string;
@@ -15,7 +16,7 @@ interface SentBody {
 }
 
 function sentBody(): SentBody {
-  return JSON.parse(__http.last().body);
+  return parseJson<SentBody>(__http.last().body);
 }
 
 async function settle(): Promise<void> {
@@ -330,7 +331,7 @@ describe('user telemetry: errors are swallowed (fire-and-forget, never throws)',
   }
 
   it('does not throw when reading the stored session fails', async () => {
-    SecureStore.__secureStore.failNext('get', new Error('session store exploded'));
+    secureStoreDouble.failNext('get', new Error('session store exploded'));
     const unhandled = collectUnhandled();
 
     expect(() => recordUserAction({ action: 'library.retry', outcome: 'tapped' })).not.toThrow();

@@ -1,4 +1,5 @@
 import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
+import { parseJson } from '@testing/typedDoubles';
 
 import { ApiError, NetworkError } from '@shared/failure';
 import {
@@ -319,7 +320,9 @@ describe('download_failed telemetry', () => {
     return __http.requests
       .filter((request: SentRequest) => isEventPath(request.path))
       .map((request: SentRequest) => {
-        const { type, payload } = JSON.parse(request.body);
+        const { type, payload } = parseJson<{ type: string; payload: Record<string, unknown> }>(
+          request.body,
+        );
         return { type, payload: { ...payload, session_id: undefined } };
       });
   }

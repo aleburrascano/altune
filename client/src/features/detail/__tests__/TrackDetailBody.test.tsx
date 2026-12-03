@@ -1,5 +1,7 @@
 import { trackIdentityKey, asTrackId } from '@shared/catalog';
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import { stateOf } from '@testing/nodeProps';
+import { parseJson, pushedHref, requestWhere } from '@testing/typedDoubles';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
@@ -30,10 +32,6 @@ jest.setTimeout(20000);
 
 function resultCarriedBy(handoffId: string | string[] | undefined): string | null {
   return readDetailHandoff(handoffId)?.result.title ?? null;
-}
-
-interface RecordedRequest {
-  path: string;
 }
 
 const TITLE = 'Midnight City';
@@ -83,7 +81,7 @@ function banner(): ReturnType<typeof within> {
 }
 
 function saveIsInteractive(): boolean {
-  return screen.getByTestId('detail-save').props.accessibilityState.disabled === false;
+  return stateOf(screen.getByTestId('detail-save')).disabled === false;
 }
 
 beforeEach(async () => {
@@ -396,7 +394,7 @@ describe('TrackDetailBody pins its router calls', () => {
     fireEvent.press(await screen.findByTestId('detail-related-0'));
 
     expect(push).toHaveBeenCalledTimes(1);
-    const [href] = push.mock.calls[0]!;
+    const href = pushedHref(push);
     expect(href.pathname).toBe('/discover/detail');
     expect(readDetailHandoff(href.params.handoff)?.result.title).toBe('Related One');
     expect(resultCarriedBy(href.params.handoff)).toBe('Related One');
@@ -437,9 +435,7 @@ describe('TrackDetailBody add to playlist during a pending save', () => {
     fireEvent.press(await screen.findByTestId('add-to-playlist-pl-1'));
 
     await waitFor(() => expect(__http.countFor('POST /v1/playlists/pl-1/tracks/batch')).toBe(1));
-    const batch = __http.requests.find(
-      (request: RecordedRequest) => request.path === '/v1/playlists/pl-1/tracks/batch',
-    );
-    expect(JSON.parse(batch.body)).toEqual({ track_ids: ['srv-midnight-city'] });
+    const batch = requestWhere((r) => r.path === '/v1/playlists/pl-1/tracks/batch');
+    expect(parseJson(batch.body)).toEqual({ track_ids: ['srv-midnight-city'] });
   });
 });

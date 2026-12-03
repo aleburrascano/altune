@@ -5,7 +5,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import type { Navigator } from '@shared/navigation';
-import { StyleSheet } from 'react-native';
+import { styleOf } from '@testing/nodeProps';
 import { asPlaylistId, type PlaylistDetailResponse } from '@shared/catalog';
 import { Sidebar, darkTheme } from '@shared/ui';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
@@ -83,7 +83,7 @@ function renderSidebar(): void {
 }
 
 function restingStyleOf(testId: string) {
-  return StyleSheet.flatten(screen.getByTestId(testId).props.style);
+  return styleOf(screen.getByTestId(testId));
 }
 
 beforeEach(() => {

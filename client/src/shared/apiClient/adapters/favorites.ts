@@ -1,4 +1,9 @@
 import { DISCOVERY_KINDS, asFavoriteKey } from '@shared/catalog';
+import { ContractError } from '@shared/failure';
+import {
+  emptyKeyReporter,
+  type EmptyKeyReporter,
+} from '@shared/apiClient/adapters/emptyFavoriteKey';
 import { apiFetch, apiSend, signalInit } from '@shared/apiClient/adapters/http';
 import {
   asRecord,
@@ -39,23 +44,42 @@ export type FavoriteRef = {
 
 export type FavoriteTarget = FavoriteRef & { favorite_key: FavoriteKey };
 
-function parseFavorite(value: unknown, at = 'Favorite'): Favorite {
+function parseFavorite(
+  value: unknown,
+  at = 'Favorite',
+  reportEmptyKey: EmptyKeyReporter = emptyKeyReporter(),
+): Favorite | null {
   const r = asRecord(value, at);
+  const key = asString(r.key, `${at}.key`);
+  if (key === '') {
+    reportEmptyKey(`${at}.key`);
+    return null;
+  }
   return {
     ...asWireFavorite({
       kind: member(r.kind, DISCOVERY_KINDS, `${at}.kind`),
-      key: asString(r.key, `${at}.key`),
+      key,
       title: asString(r.title, `${at}.title`),
     }),
-    key: asFavoriteKey(asString(r.key, `${at}.key`)),
+    key: asFavoriteKey(key),
     ...(r.subtitle != null ? { subtitle: asString(r.subtitle, `${at}.subtitle`) } : {}),
     ...(r.image_url != null ? { image_url: asString(r.image_url, `${at}.image_url`) } : {}),
   };
 }
 
+function parseAddedFavorite(value: unknown): Favorite {
+  const favorite = parseFavorite(value, 'Favorite', () => undefined);
+  if (favorite === null) throw new ContractError('Favorite', 'the server returned an empty key');
+  return favorite;
+}
+
 function parseFavoritesResponse(value: unknown, at = 'FavoritesResponse'): FavoritesResponse {
   const r = asRecord(value, at);
-  return parseListEnvelope(r, at, parseFavorite);
+  const reportEmptyKey = emptyKeyReporter();
+  const { items, total } = parseListEnvelope(r, at, (item, itemAt) =>
+    parseFavorite(item, itemAt, reportEmptyKey),
+  );
+  return { items: items.filter((item) => item !== null), total };
 }
 
 export async function listFavorites(signal?: AbortSignal): Promise<FavoritesResponse> {
@@ -63,7 +87,9 @@ export async function listFavorites(signal?: AbortSignal): Promise<FavoritesResp
 }
 
 export async function addFavorite(ref: FavoriteRef): Promise<Favorite> {
-  return parseFavorite(await apiSend('/v1/discovery/favorites', 'PUT', asWireFavoriteRequest(ref)));
+  return parseAddedFavorite(
+    await apiSend('/v1/discovery/favorites', 'PUT', asWireFavoriteRequest(ref)),
+  );
 }
 
 export async function removeFavorite(ref: FavoriteRef): Promise<void> {

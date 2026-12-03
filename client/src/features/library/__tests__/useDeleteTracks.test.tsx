@@ -1,4 +1,4 @@
-import { fieldOf, partialOf, recordedRequests } from '@testing/typedDoubles';
+import { fieldOf, parseJson, partialOf, recordedRequests } from '@testing/typedDoubles';
 import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import {
   testLibraryAcquisition,
@@ -69,7 +69,7 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 function recordedUserActions(): Record<string, unknown>[] {
   return recordedRequests<{ body: string }>()
-    .map((r) => JSON.parse(r.body))
+    .map((r) => parseJson<{ type: string; payload: Record<string, unknown> }>(r.body))
     .filter((e) => e.type === 'user_action')
     .map((e) => e.payload);
 }

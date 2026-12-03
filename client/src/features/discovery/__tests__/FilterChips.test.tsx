@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { stateOf } from '@testing/nodeProps';
 
 import { FilterChips } from '@features/discovery/view/FilterChips';
 
@@ -16,10 +17,8 @@ describe('the discover filter row offers all and one chip per kind', () => {
   it('marks only the active chip selected', () => {
     render(<FilterChips active="album" onSelect={jest.fn()} />);
 
-    expect(screen.getByTestId('discover-filter-album').props.accessibilityState.selected).toBe(
-      true,
-    );
-    expect(screen.getByTestId('discover-filter-all').props.accessibilityState.selected).toBe(false);
+    expect(stateOf(screen.getByTestId('discover-filter-album')).selected).toBe(true);
+    expect(stateOf(screen.getByTestId('discover-filter-all')).selected).toBe(false);
   });
 
   it('reports the tapped chip’s filter to its caller', () => {

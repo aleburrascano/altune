@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { parseJson, recordedRequests } from '@testing/typedDoubles';
+import { parseJson, pushedHref as pushedHrefOf, recordedRequests } from '@testing/typedDoubles';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { useResultTap } from '@features/discovery/view/useResultTap';
@@ -46,8 +46,7 @@ interface PushedDetailHref {
 }
 
 function pushedHref(call: number): PushedDetailHref {
-  const href: PushedDetailHref = fake.navigator.push.mock.calls[call]![0];
-  return href;
+  return pushedHrefOf(fake.navigator.push, call);
 }
 
 function pushedHandoff(call: number) {

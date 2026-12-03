@@ -349,7 +349,7 @@ function sampleOutputs(namespace: Namespace): (readonly unknown[])[] {
     if (typeof value === 'function') {
       const arity = value.length;
       const args = Array.from({ length: arity }, (_unused, i) => `sample-arg-${i}`);
-      return partialOf<readonly unknown[]>(value(...args));
+      return partialOf<readonly unknown[]>(Reflect.apply(value, undefined, args));
     }
     return partialOf<readonly unknown[]>(value);
   });

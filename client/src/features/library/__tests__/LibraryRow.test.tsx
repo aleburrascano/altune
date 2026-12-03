@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { propOf, stateOf } from '@testing/nodeProps';
 import { fireEvent, render as baseRender, screen } from '@testing-library/react-native';
 import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
 import { asTrackId } from '@shared/catalog';
@@ -56,16 +57,14 @@ const failedTrack = trackResponseFactory.build({
 });
 const albumlessTrack: TrackResponse = { ...readyTrack, album: null };
 
-function rowLabel(): string {
-  return screen.getByTestId(`library-row-${ID}`).props.accessibilityLabel;
+function rowLabel(): unknown {
+  return propOf(screen.getByTestId(`library-row-${ID}`), 'accessibilityLabel');
 }
-function rowRole(): string {
-  return screen.getByTestId(`library-row-${ID}`).props.accessibilityRole;
+function rowRole(): unknown {
+  return propOf(screen.getByTestId(`library-row-${ID}`), 'accessibilityRole');
 }
-function rowChecked(): boolean | undefined {
-  const state: { checked?: boolean } = screen.getByTestId(`library-row-${ID}`).props
-    .accessibilityState;
-  return state.checked;
+function rowChecked(): unknown {
+  return stateOf(screen.getByTestId(`library-row-${ID}`)).checked;
 }
 
 beforeEach(() => {

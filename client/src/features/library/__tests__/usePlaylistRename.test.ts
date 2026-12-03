@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { asPlaylistId, type PlaylistResponse } from '@shared/catalog';
+import { parseJson } from '@testing/typedDoubles';
 import { playlistKeys } from '@shared/query';
 import { signInTestUser } from '@testing/signInTestUser';
 
@@ -85,7 +86,7 @@ function sentNames(): string[] {
   const requests: RecordedRequest[] = __http.requests;
   return requests
     .filter((request) => request.method === 'PATCH')
-    .map((request) => JSON.parse(request.body).name);
+    .map((request) => parseJson<{ name: string }>(request.body).name);
 }
 
 function cachedName(): string | undefined {

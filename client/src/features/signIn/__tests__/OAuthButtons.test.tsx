@@ -2,6 +2,7 @@ import { fireEvent, waitFor } from '@testing-library/react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
 
 import { OAuthButtons } from '@features/signIn/view/OAuthButtons';
+import { stateOf } from '@testing/nodeProps';
 import {
   authPortWrapper,
   createAuthBrowserMock,
@@ -56,9 +57,7 @@ describe('OAuthButtons: telling the user which failure they hit (#1642)', () => 
     pressGoogle();
 
     await waitFor(() => expect(browser.openAuthSession).toHaveBeenCalledTimes(1));
-    await waitFor(() =>
-      expect(screen.getByTestId('oauth-google').props.accessibilityState.disabled).toBe(false),
-    );
+    await waitFor(() => expect(stateOf(screen.getByTestId('oauth-google')).disabled).toBe(false));
     expect(screen.queryByTestId('oauth-error')).toBeNull();
   });
 });

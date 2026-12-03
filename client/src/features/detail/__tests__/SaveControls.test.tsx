@@ -1,8 +1,9 @@
 import { TestDetailProvider } from '@testing/fakes/detail/TestDetailProvider';
 import { trackIdentityKey } from '@shared/catalog';
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import { stateOf, styleOf } from '@testing/nodeProps';
 import React from 'react';
-import { Text, StyleSheet } from 'react-native';
+import { Text } from 'react-native';
 
 import { fireEvent, render, screen, waitFor, act, within } from '@testing-library/react-native';
 import { asTrackId, type CreateTrackRequest, type DiscoveryResult } from '@shared/catalog';
@@ -63,9 +64,9 @@ describe('SaveAllPill', () => {
     it('announces disabled but never busy while saving', () => {
       renderPill(2, true);
 
-      const state = screen.getByTestId('detail-save-all').props.accessibilityState;
-      expect(state?.disabled).toBe(true);
-      expect(state?.busy).not.toBe(true);
+      const state = stateOf(screen.getByTestId('detail-save-all'));
+      expect(state.disabled).toBe(true);
+      expect(state.busy).not.toBe(true);
     });
 
     it('renders nothing when every track is already owned', () => {
@@ -89,9 +90,9 @@ describe('SavePillShell', () => {
     it('announces exactly the accessibility state the caller passes', () => {
       render(<TrackSavePill save="saving" onSave={jest.fn()} title="Midnight City" />);
 
-      const state = screen.getByTestId('detail-save').props.accessibilityState;
-      expect(state?.disabled).toBe(true);
-      expect(state?.busy).toBe(true);
+      const state = stateOf(screen.getByTestId('detail-save'));
+      expect(state.disabled).toBe(true);
+      expect(state.busy).toBe(true);
     });
 
     it('calls onPress when tapped while enabled and interactive', () => {
@@ -403,12 +404,9 @@ describe('TrackSaveControl', () => {
       });
     }
 
-    function opacityWhileHeld(testID: string): number | undefined {
+    function opacityWhileHeld(testID: string): unknown {
       holdDown(testID);
-      const style: { opacity?: number } = StyleSheet.flatten(
-        screen.getByTestId(testID).props.style,
-      );
-      return style.opacity;
+      return styleOf(screen.getByTestId(testID)).opacity;
     }
 
     it('dims while held down when the track can still be saved', () => {
@@ -549,7 +547,7 @@ describe('TrackSavePill', () => {
   }
 
   function pillIsDisabled(): boolean {
-    return pill().props.accessibilityState?.disabled === true;
+    return stateOf(pill()).disabled === true;
   }
 
   describe('TrackSavePill labels', () => {

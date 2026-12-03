@@ -1,5 +1,6 @@
 import { type FileStore } from '@shared/files';
 import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
+import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
 
 import { nativeFileStore } from '@shared/files/adapters/storage/nativeFileStore';
 
@@ -11,11 +12,7 @@ import {
 
 type DownloadProgress = { bytesWritten: number; totalBytes: number };
 
-const {
-  __fs,
-}: {
-  __fs: { reportNextDownloadProgress(...progress: DownloadProgress[]): void };
-} = require('expo-file-system');
+const __fs = fileSystemDouble;
 
 describe.each<[string, () => FileStore]>([
   ['nativeFileStore', () => nativeFileStore],

@@ -1,6 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react-native';
 
 import { CreatePlaylistModal } from '@features/playlists';
+import { stateOf } from '@testing/nodeProps';
 
 type RenderOptions = {
   visible?: boolean;
@@ -32,9 +33,7 @@ describe('CreatePlaylistModal(): the confirm button is disabled exactly where na
     renderModal();
     fireEvent.changeText(screen.getByTestId('create-playlist-input'), value);
 
-    expect(screen.getByTestId('create-playlist-confirm').props.accessibilityState.disabled).toBe(
-      expectedDisabled,
-    );
+    expect(stateOf(screen.getByTestId('create-playlist-confirm')).disabled).toBe(expectedDisabled);
   });
 });
 
@@ -140,8 +139,8 @@ describe('CreatePlaylistModal(): the loading prop', () => {
     fireEvent.changeText(screen.getByTestId('create-playlist-input'), 'Road Trip Mix');
 
     const confirm = screen.getByTestId('create-playlist-confirm');
-    expect(confirm.props.accessibilityState.busy).toBe(false);
-    expect(confirm.props.accessibilityState.disabled).toBe(false);
+    expect(stateOf(confirm).busy).toBe(false);
+    expect(stateOf(confirm).disabled).toBe(false);
     expect(screen.getByText('Create')).toBeTruthy();
   });
 
@@ -150,8 +149,8 @@ describe('CreatePlaylistModal(): the loading prop', () => {
     fireEvent.changeText(screen.getByTestId('create-playlist-input'), 'Road Trip Mix');
 
     const confirm = screen.getByTestId('create-playlist-confirm');
-    expect(confirm.props.accessibilityState.busy).toBe(true);
-    expect(confirm.props.accessibilityState.disabled).toBe(true);
+    expect(stateOf(confirm).busy).toBe(true);
+    expect(stateOf(confirm).disabled).toBe(true);
     expect(screen.queryByText('Create')).toBeNull();
   });
 });

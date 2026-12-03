@@ -1,5 +1,6 @@
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { parseJson } from '@testing/typedDoubles';
 import { ApiError } from '@shared/failure';
 import { asTrackId, isFailed, isPending } from '@shared/catalog';
 import type { CreateTrackRequest, TrackResponse, DiscoveryResult } from '@shared/catalog';
@@ -47,7 +48,7 @@ function postedEventTypes(): string[] {
   return requests
     .filter((request) => request.method === 'POST' && isEventPath(request.path))
     .map((request) => {
-      const event: { type: string } = JSON.parse(request.body);
+      const event = parseJson<{ type: string }>(request.body);
       return event.type;
     });
 }

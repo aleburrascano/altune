@@ -1,6 +1,7 @@
 import { addFavorite, listFavorites, removeFavorite } from '@shared/apiClient';
 import { expectAbortsInFlight } from '@shared/apiClient/__tests__/abortInFlight';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
+import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -72,6 +73,82 @@ describe('listFavorites', () => {
       });
     },
   );
+
+  describe('an entry whose key is empty, as discovery treats a result with an empty favorite_key', () => {
+    it('is left out of the list instead of failing the whole response', async () => {
+      __http.reply('GET /v1/discovery/favorites', {
+        status: 200,
+        json: {
+          items: [
+            { kind: 'artist', key: '', title: '!!!' },
+            { kind: 'artist', key: 'don toliver', title: 'Don Toliver' },
+          ],
+          total: 2,
+        },
+      });
+
+      await expect(listFavorites()).resolves.toEqual({
+        items: [{ kind: 'artist', key: 'don toliver', title: 'Don Toliver' }],
+        total: 2,
+      });
+    });
+
+    it('is logged once per skipped entry, naming the field and the running count and nothing the user typed', async () => {
+      const logs = recordLogs();
+      __http.reply('GET /v1/discovery/favorites', {
+        status: 200,
+        json: {
+          items: [
+            { kind: 'artist', key: '', title: 'Secret Title' },
+            { kind: 'artist', key: 'kept', title: 'Kept' },
+            { kind: 'track', key: '', title: 'Another Secret', subtitle: 'Private Artist' },
+          ],
+          total: 3,
+        },
+      });
+
+      await listFavorites();
+
+      expect(logs.warnings).toEqual([
+        [
+          '[api] ignored an empty favorite key',
+          { field: 'FavoritesResponse.items[0].key', count: 1 },
+        ],
+        [
+          '[api] ignored an empty favorite key',
+          { field: 'FavoritesResponse.items[2].key', count: 2 },
+        ],
+      ]);
+      const USER_TEXT_PATTERN = /Secret|Private/;
+      expect(logs.text()).not.toMatch(USER_TEXT_PATTERN);
+    });
+
+    it('logs nothing when every key is present', async () => {
+      const logs = recordLogs();
+      __http.reply('GET /v1/discovery/favorites', {
+        status: 200,
+        json: { items: [{ kind: 'artist', key: 'k', title: 'T' }], total: 1 },
+      });
+
+      await listFavorites();
+
+      expect(logs.warnings).toEqual([]);
+    });
+
+    it('is refused as a ContractError when the server hands it back for a favorite just added', async () => {
+      __http.reply('PUT /v1/discovery/favorites', {
+        status: 200,
+        json: { kind: 'artist', key: '', title: '!!!' },
+      });
+
+      const logs = recordLogs();
+
+      await expect(
+        addFavorite({ kind: 'artist', title: '!!!', subtitle: '' }),
+      ).rejects.toMatchObject({ name: 'ContractError' });
+      expect(logs.warnings).toEqual([]);
+    });
+  });
 
   it('rejects a body whose items is null with a ContractError', async () => {
     __http.reply('GET /v1/discovery/favorites', { status: 200, json: { items: null, total: 0 } });

@@ -11,6 +11,7 @@ import { apiBase } from '@shared/apiConfig';
 import { ContractError } from '@shared/failure';
 import { expectAbortsInFlight } from '@shared/apiClient/__tests__/abortInFlight';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
+import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -917,6 +918,36 @@ describe('wire parsing', () => {
       expect(parsed.results).toHaveLength(1);
       expect(parsed.results[0]!.title).toBe('!!!');
       expect(parsed.results[0]!.favorite_key).toBeUndefined();
+    });
+
+    it('is logged once per such result, naming the field and the running count and not the title', async () => {
+      const logs = recordLogs();
+
+      await parsedSearch({
+        query: 'q',
+        query_norm: 'q',
+        providers: [],
+        partial: false,
+        cache: { hit: false, fetched_at: null },
+        results: [
+          fullResult({ title: 'Hidden Title One', favorite_key: '' }),
+          fullResult({ title: 'Kept', favorite_key: 'kept' }),
+          fullResult({ title: 'Hidden Title Two', favorite_key: '' }),
+        ],
+      });
+
+      expect(logs.warnings).toEqual([
+        [
+          '[api] ignored an empty favorite key',
+          { field: 'DiscoverySearchResponse.results[0].favorite_key', count: 1 },
+        ],
+        [
+          '[api] ignored an empty favorite key',
+          { field: 'DiscoverySearchResponse.results[2].favorite_key', count: 2 },
+        ],
+      ]);
+      const HIDDEN_TITLE_PATTERN = /Hidden/;
+      expect(logs.text()).not.toMatch(HIDDEN_TITLE_PATTERN);
     });
   });
 

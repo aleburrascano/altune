@@ -78,6 +78,21 @@ const typedLinting = [
       '@typescript-eslint/no-unnecessary-type-parameters': 'error',
     },
   },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    plugins: { '@typescript-eslint': tsPlugin },
+    languageOptions: {
+      parser: tsParser,
+      parserOptions: { projectService: true, tsconfigRootDir: __dirname },
+    },
+    rules: {
+      '@typescript-eslint/no-unsafe-assignment': 'error',
+      '@typescript-eslint/no-unsafe-member-access': 'error',
+      '@typescript-eslint/no-unsafe-return': 'error',
+      '@typescript-eslint/no-unsafe-argument': 'error',
+      '@typescript-eslint/no-unsafe-call': 'error',
+    },
+  },
 ];
 
 const WITHOUT_TYPE_INFO = process.env.ESLINT_WITHOUT_TYPES === '1';

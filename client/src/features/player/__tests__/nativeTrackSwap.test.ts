@@ -1,6 +1,8 @@
 import { testQueue } from '@testing/fakes/queue/testQueue';
 import { waitFor } from '@testing-library/react-native';
 import { addedTracks, trackPlayerMocks } from '@testing/fakes/trackPlayerDouble';
+import { trackPlayerDoubleOf } from '@testing/fakes/trackPlayerDoubleOf';
+import { callArg, fieldOf, parseJson } from '@testing/typedDoubles';
 
 import type { ResolvedAudioUrl } from '@shared/apiClient';
 import { asTrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
@@ -114,7 +116,7 @@ beforeEach(() => {
 });
 
 describe('a native load failure surfaces a PlaybackError', () => {
-  const { __player } = jest.requireMock('react-native-track-player');
+  const __player = trackPlayerDoubleOf(jest.requireMock('react-native-track-player'));
 
   beforeEach(() => {
     testStores().error.getState().clear();
@@ -213,8 +215,8 @@ describe('swapping an upcoming slot to a cached file', () => {
       await swapUpcomingToLocal(track, 'file:///cache/trk-1.mp3');
 
       expect(player.remove).toHaveBeenCalledWith(1);
-      expect(player.add.mock.calls[0][0]).toMatchObject({ url: 'file:///cache/trk-1.mp3' });
-      expect(player.add.mock.calls[0][1]).toBe(1);
+      expect(callArg(player.add, 0, 0)).toMatchObject({ url: 'file:///cache/trk-1.mp3' });
+      expect(callArg(player.add, 0, 1)).toBe(1);
       expect(wasSwappedToLocal(asTrackId('trk-1'))).toBe(true);
     });
 
@@ -225,7 +227,7 @@ describe('swapping an upcoming slot to a cached file', () => {
       await swapUpcomingToLocal(track, 'file:///cache/trk-1.mp3');
 
       expect(player.remove).toHaveBeenCalledWith(0);
-      expect(player.add.mock.calls[0][1]).toBe(0);
+      expect(callArg(player.add, 0, 1)).toBe(0);
     });
 
     it('falls through to a streaming re-add when the local re-add fails, without surfacing an error', async () => {
@@ -364,7 +366,7 @@ describe('presign failure trace', () => {
           error: { kind: 'unknown', message: 'presign 503' },
         },
       ]);
-      expect(player.load.mock.calls[0][0]).toMatchObject({
+      expect(callArg(player.load, 0, 0)).toMatchObject({
         headers: { Authorization: 'Bearer tok' },
       });
     });
@@ -372,7 +374,7 @@ describe('presign failure trace', () => {
 });
 
 describe('sign-out racing a streaming repair', () => {
-  const { __player } = jest.requireMock('react-native-track-player');
+  const __player = trackPlayerDoubleOf(jest.requireMock('react-native-track-player'));
 
   const A_TRACK = libraryTrackWithId('trk-of-a');
 
@@ -418,12 +420,14 @@ describe('swap-path presign health tally', () => {
     await repairActiveToStreaming(libraryTrackWithId('t1'));
     flushPlaybackHealth();
     await waitFor(() => expect(__http.countFor(HEALTH_ROUTE)).toBe(1));
-    expect(JSON.parse(__http.last().body).payload).toMatchObject({ presign_failed: 1 });
+    expect(fieldOf(parseJson(__http.last().body), 'payload')).toMatchObject({
+      presign_failed: 1,
+    });
   });
 });
 
 describe('native slot ops that outlived the lock deadline', () => {
-  const { __player } = jest.requireMock('react-native-track-player');
+  const __player = trackPlayerDoubleOf(jest.requireMock('react-native-track-player'));
   const player = trackPlayerMocks;
   const RECONCILE_METHODS = ['getActiveTrack', 'removeUpcomingTracks'] as const;
   const defaultReconcileImpls = new Map(

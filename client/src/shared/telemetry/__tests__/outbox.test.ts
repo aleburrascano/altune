@@ -2,6 +2,7 @@ import { warn } from '@shared/log';
 import { asUserId } from '@shared/catalog';
 import { notifyIdentityChange, runSignOutCleanups } from '@shared/session';
 import { signInTestUser } from '@testing/signInTestUser';
+import { parseJson } from '@testing/typedDoubles';
 
 import * as telemetryDoor from '@shared/telemetry';
 import {
@@ -101,7 +102,7 @@ async function fakeServerFetch(input: RequestInfo | URL, init?: RequestInit): Pr
   if (init?.method !== 'POST' || !isEventPath(new URL(String(input)).pathname)) {
     return fakeFetch(input, init);
   }
-  const entry: SearchTaggedEntry = JSON.parse(String(init.body));
+  const entry = parseJson<SearchTaggedEntry>(String(init.body));
   received.push(entry);
   const scripted = entry.type === 'outbox_flush_failed' ? undefined : onceReplies.shift();
   const reply = await (scripted ?? alwaysReply)(entry);

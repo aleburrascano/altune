@@ -7,7 +7,7 @@ import {
   trackPlayerDouble,
   trackPlayerMocks,
 } from '@testing/fakes/trackPlayerDouble';
-import { mockOf } from '@testing/typedDoubles';
+import { mockOf, parseJson } from '@testing/typedDoubles';
 import { asTrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
 import { orderedQueueTracks } from '@features/player/core/queueTypes';
 import { ApiError } from '@shared/failure';
@@ -495,7 +495,7 @@ describe('the presign window', () => {
     const requests: { path: string; body?: string }[] = __http.requests;
     for (const req of requests) {
       if (req.path !== '/v1/audio-urls' || typeof req.body !== 'string') continue;
-      const parsed: { track_ids?: string[] } = JSON.parse(req.body);
+      const parsed = parseJson<{ track_ids?: string[] }>(req.body);
       for (const id of parsed.track_ids ?? []) ids.add(id);
     }
     return ids;
@@ -661,7 +661,9 @@ describe('the presign window', () => {
       if (typeof listener !== 'function') {
         throw new Error('no PlaybackActiveTrackChanged listener was registered');
       }
-      return (data) => listener(data);
+      return (data) => {
+        Reflect.apply(listener, undefined, [data]);
+      };
     }
 
     afterEach(() => {

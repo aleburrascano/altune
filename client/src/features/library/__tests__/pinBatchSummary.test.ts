@@ -1,5 +1,5 @@
 import { waitFor } from '@testing-library/react-native';
-import { recordedRequests } from '@testing/typedDoubles';
+import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { showFailureAlert } from '@shared/ui';
 
 import { signInTestUser } from '@testing/signInTestUser';
@@ -77,7 +77,7 @@ describe('pin batch summaries record failure_shown', () => {
     const expected = ['library.pin_batch', 'library.unpin_batch', 'library.storage_full'];
     await waitFor(() => expect(__http.countFor(EVENTS)).toBe(expected.length));
     const surfaces = recordedRequests<{ body: string }>().map(
-      (r) => JSON.parse(r.body).payload.surface,
+      (r) => parseJson<{ payload: { surface: unknown } }>(r.body).payload.surface,
     );
     expect(surfaces).toEqual(expected);
   });

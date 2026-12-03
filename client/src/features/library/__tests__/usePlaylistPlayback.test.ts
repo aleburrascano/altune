@@ -4,10 +4,10 @@ import {
   type TrackResponse,
   asPlaylistId,
   asTrackId,
-  type PlaybackTrack,
 } from '@shared/catalog';
 import { trackResponseFactory } from '@testing/factories';
 
+import type { LibraryQueueControls } from '@features/library/core/queueTypes';
 import { usePlaylistPlayback } from '@features/library/view/usePlaylistPlayback';
 
 const PLAYLIST_ID = asPlaylistId('pl1');
@@ -53,7 +53,10 @@ describe('usePlaylistPlayback', () => {
   const source = { kind: 'playlist', playlistId: PLAYLIST_ID, name: 'Road Trip' };
 
   function setup(data: PlaylistDetailResponse | undefined) {
-    const queue = { playFromList: jest.fn(), shuffleFromList: jest.fn() };
+    const queue = {
+      playFromList: jest.fn<void, Parameters<LibraryQueueControls['playFromList']>>(),
+      shuffleFromList: jest.fn<void, Parameters<LibraryQueueControls['shuffleFromList']>>(),
+    };
     const { result } = renderHook(() => usePlaylistPlayback(PLAYLIST_ID, data, queue));
     return { queue, controls: result.current };
   }
@@ -74,15 +77,15 @@ describe('usePlaylistPlayback', () => {
     expect(queue.playFromList).toHaveBeenLastCalledWith(expect.any(Array), 0, source);
     controls.playFrom(asTrackId('c'));
     expect(queue.playFromList).toHaveBeenLastCalledWith(expect.any(Array), 2, source);
-    expect(queue.playFromList.mock.calls[1][0]).toHaveLength(3);
+    const TRACKS_IN_THE_PLAYLIST = 3;
+    expect(queue.playFromList.mock.calls[1]?.[0]).toHaveLength(TRACKS_IN_THE_PLAYLIST);
   });
 
   it('shuffle hands every playable track to one shuffled load', () => {
     const playableIds = ['a', 'c'];
     const { queue, controls } = setup(playlist([track('a'), track('b', 'failed'), track('c')]));
     controls.shuffle();
-    const [tracks, passedSource] = queue.shuffleFromList.mock.calls[0];
-    const shuffled: PlaybackTrack[] = tracks;
+    const [shuffled, passedSource] = queue.shuffleFromList.mock.calls[0]!;
     const ids = shuffled.map((t) => (t.source.kind === 'library' ? t.source.trackId : null));
     expect(ids).toEqual(playableIds);
     expect(passedSource).toEqual(source);

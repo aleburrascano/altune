@@ -15,6 +15,7 @@ import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { FeaturingScreen } from '@features/library/view/FeaturingScreen';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
+import { partialOf, pushedHref } from '@testing/typedDoubles';
 import {
   recordingDialogs,
   type RecordingDialogs,
@@ -31,8 +32,22 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 const EVENTS = EVENT_ROUTES;
 
-const mockSearchDiscovery = jest.fn();
-const mockListTracksFeaturing = jest.fn();
+const mockSearchDiscovery = jest.fn<
+  ReturnType<LibraryPort['searchDiscovery']>,
+  Parameters<LibraryPort['searchDiscovery']>
+>();
+const mockListTracksFeaturing = jest.fn<
+  ReturnType<LibraryPort['listTracksFeaturing']>,
+  Parameters<LibraryPort['listTracksFeaturing']>
+>();
+
+function featuringReply(items: unknown[]): Awaited<ReturnType<LibraryPort['listTracksFeaturing']>> {
+  return partialOf<Awaited<ReturnType<LibraryPort['listTracksFeaturing']>>>({ items });
+}
+
+function searchReply(results: unknown[]): Awaited<ReturnType<LibraryPort['searchDiscovery']>> {
+  return partialOf<Awaited<ReturnType<LibraryPort['searchDiscovery']>>>({ results });
+}
 
 function portRecordingInto(dialogs: RecordingDialogs): LibraryPort {
   return {
@@ -95,7 +110,7 @@ beforeEach(async () => {
   __http.reply(EVENTS, { status: 204 });
   mockSearchDiscovery.mockReset();
   mockListTracksFeaturing.mockReset();
-  mockListTracksFeaturing.mockResolvedValue({ items: [] });
+  mockListTracksFeaturing.mockResolvedValue(featuringReply([]));
 });
 
 afterEach(() => {
@@ -168,7 +183,7 @@ describe('a failed "Explore artist" search', () => {
   });
 
   it('logs nothing and alerts nothing when the search answers', async () => {
-    mockSearchDiscovery.mockResolvedValue({ results: [] });
+    mockSearchDiscovery.mockResolvedValue(searchReply([]));
     render(<FeaturingScreen {...featuringProps()} />, { wrapper });
 
     await tapExplore();
@@ -224,8 +239,6 @@ describe('a failed featuring load', () => {
   });
 });
 
-type PushedHref = { pathname: string; params: { handoff: string } };
-
 describe('the detail route under the library tab', () => {
   const pendingTrack = trackResponseFactory.build({
     id: asTrackId('t1'),
@@ -254,26 +267,26 @@ describe('the detail route under the library tab', () => {
   });
 
   it('opens a track at the library detail path, not the discover one', async () => {
-    mockListTracksFeaturing.mockResolvedValue({ items: [pendingTrack] });
+    mockListTracksFeaturing.mockResolvedValue(featuringReply([pendingTrack]));
     render(<FeaturingScreen {...featuringProps({ navigator })} />, { wrapper });
 
     const row = await screen.findByTestId(`library-row-${pendingTrack.id}`);
     fireEvent.press(row);
 
     expect(push).toHaveBeenCalledTimes(1);
-    const href: PushedHref = push.mock.calls[0][0];
+    const href = pushedHref(push);
     expect(href.pathname).toBe('/library/detail');
     expect(readDetailHandoff(href.params.handoff)?.result).toMatchObject({ title: 'Aerodynamic' });
   });
 
   it('sends the explore search to the library detail path, not the discover one', async () => {
-    mockSearchDiscovery.mockResolvedValue({ results: [{ kind: 'artist', title: 'Guest Star' }] });
+    mockSearchDiscovery.mockResolvedValue(searchReply([{ kind: 'artist', title: 'Guest Star' }]));
     render(<FeaturingScreen {...featuringProps({ navigator })} />, { wrapper });
 
     await tapExplore();
 
     await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
-    const href: PushedHref = push.mock.calls[0][0];
+    const href = pushedHref(push);
     expect(href.pathname).toBe('/library/detail');
     expect(readDetailHandoff(href.params.handoff)?.result).toMatchObject({
       kind: 'artist',
@@ -312,7 +325,7 @@ describe('the featuring screen opened from the discover tab', () => {
   });
 
   it('opens a tapped track on the discover detail screen', async () => {
-    mockListTracksFeaturing.mockResolvedValue({ items: [oddTrack] });
+    mockListTracksFeaturing.mockResolvedValue(featuringReply([oddTrack]));
     render(<FeaturingScreen {...featuringProps({ navigator, segments: discoverTab })} />, {
       wrapper,
     });
@@ -320,25 +333,25 @@ describe('the featuring screen opened from the discover tab', () => {
     fireEvent.press(await screen.findByTestId(`library-row-${oddTrack.id}`));
 
     expect(push).toHaveBeenCalledTimes(1);
-    expect(push.mock.calls[0][0]).toMatchObject({ pathname: '/discover/detail' });
+    expect(pushedHref(push)).toMatchObject({ pathname: '/discover/detail' });
   });
 
   it('hands the detail screen a track whose title has slashes, query and hash characters intact', async () => {
-    mockListTracksFeaturing.mockResolvedValue({ items: [oddTrack] });
+    mockListTracksFeaturing.mockResolvedValue(featuringReply([oddTrack]));
     render(<FeaturingScreen {...featuringProps({ navigator, segments: discoverTab })} />, {
       wrapper,
     });
 
     fireEvent.press(await screen.findByTestId(`library-row-${oddTrack.id}`));
 
-    const href: { params: { handoff: string } } = push.mock.calls[0][0];
+    const href = pushedHref(push);
     expect(readDetailHandoff(href.params.handoff)?.result).toMatchObject({
       title: 'Around the World / Harder, Better? #1 & "more"',
     });
   });
 
   it('sends the explore search result to the discover detail screen', async () => {
-    mockSearchDiscovery.mockResolvedValue({ results: [{ kind: 'artist', title: 'Guest Star' }] });
+    mockSearchDiscovery.mockResolvedValue(searchReply([{ kind: 'artist', title: 'Guest Star' }]));
     render(<FeaturingScreen {...featuringProps({ navigator, segments: discoverTab })} />, {
       wrapper,
     });
@@ -346,12 +359,12 @@ describe('the featuring screen opened from the discover tab', () => {
     await tapExplore();
 
     await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
-    expect(push.mock.calls[0][0]).toMatchObject({ pathname: '/discover/detail' });
+    expect(pushedHref(push)).toMatchObject({ pathname: '/discover/detail' });
   });
 
   it('searches for an artist name with special characters and opens it on the discover detail screen', async () => {
     const name = 'AC/DC & Friends? #1';
-    mockSearchDiscovery.mockResolvedValue({ results: [{ kind: 'artist', title: name }] });
+    mockSearchDiscovery.mockResolvedValue(searchReply([{ kind: 'artist', title: name }]));
     render(
       <FeaturingScreen
         {...featuringProps({ navigator, segments: discoverTab, params: { name } })}
@@ -362,7 +375,7 @@ describe('the featuring screen opened from the discover tab', () => {
     await tapExplore();
 
     await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
-    const href: PushedHref = push.mock.calls[0][0];
+    const href = pushedHref(push);
     expect(href.pathname).toBe('/discover/detail');
     expect(readDetailHandoff(href.params.handoff)?.result).toMatchObject({
       kind: 'artist',

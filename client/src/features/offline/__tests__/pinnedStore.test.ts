@@ -1,5 +1,10 @@
 import { act } from '@testing-library/react-native';
-import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
+import {
+  fileSystemDouble,
+  fileSystemDoubleOf,
+  type FileSystemDouble,
+} from '@testing/fakes/files/expoFileSystemDouble';
+import { parseJson } from '@testing/typedDoubles';
 import { type ResolvedAudioUrl } from '@shared/apiClient';
 import { asTrackId, asUserId, type TrackId } from '@shared/catalog';
 import { ApiError } from '@shared/failure';
@@ -30,9 +35,7 @@ type TestOffline = ReturnType<typeof createTestOffline>['offline'];
 
 function freshOffline(store: FileStore = deviceFileStore): TestOffline {
   setDeviceFileStoreIn(require('@shared/files'), store);
-  const {
-    createTestOffline: createFresh,
-  }: { createTestOffline: typeof createTestOffline } = require('@features/offline/__tests__/fakes');
+  const { createTestOffline: createFresh } = require('@features/offline/__tests__/fakes');
   return createFresh().offline;
 }
 
@@ -97,7 +100,7 @@ function wireReply(reply: AudioUrlsReply): WireAudioUrlsReply {
 
 async function audioUrlsServer(url: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   if (String(url).endsWith(AUDIO_URLS_PATH) && init?.method === 'POST') {
-    const { track_ids: trackIds }: AudioUrlsBody = JSON.parse(String(init.body));
+    const { track_ids: trackIds } = parseJson<AudioUrlsBody>(String(init.body));
     audioUrlRequests.push(trackIds);
     const answer = onceAnswers.shift() ?? answerAudioUrls;
     __http.replyOnce(AUDIO_URLS_ROUTE, wireReply(await answer(trackIds)));
@@ -547,8 +550,7 @@ describe('the pinned index is written through to disk and loaded back on relaunc
   function readIndex(): Record<string, PinnedEntry> {
     const raw = __fs.readFile(INDEX_URI);
     if (raw === undefined) throw new Error('pinned.json was never written');
-    const index: { entries: Record<string, PinnedEntry> } = JSON.parse(raw);
-    return index.entries;
+    return parseJson<{ entries: Record<string, PinnedEntry> }>(raw).entries;
   }
 
   function readyEntry(trackId: string): PinnedEntry {
@@ -932,7 +934,7 @@ describe('loading, validating and coalescing writes of the pinned index', () => 
 
   describe('adversarial — a shape the types promise cannot exist', () => {
     function setRawEntries(raw: unknown): void {
-      const entries: Record<string, PinnedEntry> = JSON.parse(JSON.stringify(raw));
+      const entries = parseJson<Record<string, PinnedEntry>>(JSON.stringify(raw));
       pinnedStore.setState({
         entries,
         queue: [],
@@ -1330,13 +1332,13 @@ describe('reconcile squares the index with the files on disk', () => {
     });
 
     it('a fresh launch reads the stale persisted index, and reconcile then corrects it and overwrites the stale file', () => {
-      let freshFsModule: { __fs: typeof __fs } | undefined;
+      let freshFs: FileSystemDouble | undefined;
       let freshStoreModule: { pinnedStore: typeof pinnedStore } | undefined;
 
       jest.isolateModules(() => {
-        const loadedFs: { __fs: typeof __fs } = require('expo-file-system');
-        freshFsModule = loadedFs;
-        loadedFs.__fs.seedFile(
+        const loadedFs = fileSystemDoubleOf(require('expo-file-system'));
+        freshFs = loadedFs;
+        loadedFs.seedFile(
           INDEX_URI,
           JSON.stringify({
             relaunched: {
@@ -1349,7 +1351,6 @@ describe('reconcile squares the index with the files on disk', () => {
         freshStoreModule = freshOffline(require('@shared/files').deviceFileStore);
       });
 
-      const freshFs = freshFsModule!.__fs;
       const freshStore = freshStoreModule!.pinnedStore;
 
       expect(freshStore.getState().entries['relaunched']).toEqual({
@@ -1362,7 +1363,7 @@ describe('reconcile squares the index with the files on disk', () => {
       freshStore.getState().reconcile();
 
       expect(freshStore.getState().entries['relaunched']).toBeUndefined();
-      expect(JSON.parse(String(freshFs.readFile(INDEX_URI)))).toEqual({
+      expect(JSON.parse(String(freshFs!.readFile(INDEX_URI)))).toEqual({
         schemaVersion: 1,
         entries: {},
       });
@@ -1372,7 +1373,7 @@ describe('reconcile squares the index with the files on disk', () => {
   describe('reconcile — malformed index entries', () => {
     it('builds the trackId from the index key, not from a missing entry.trackId field', () => {
       __fs.seedFile(audioUri('clean-key'), 'audio-bytes');
-      const malformed: PinnedEntry = JSON.parse('{"status":"ready"}');
+      const malformed = parseJson<PinnedEntry>('{"status":"ready"}');
       resetStore({ entries: { 'clean-key': malformed }, isWorking: true });
 
       pinnedStore.getState().reconcile();
@@ -1404,7 +1405,7 @@ describe('reconcile squares the index with the files on disk', () => {
     });
 
     it('drops an entry carrying a status this version does not recognize when its file is gone, instead of trusting it', () => {
-      const malformed: PinnedEntry = JSON.parse('{"trackId":"weird-status","status":"paused"}');
+      const malformed = parseJson<PinnedEntry>('{"trackId":"weird-status","status":"paused"}');
       resetStore({ entries: { 'weird-status': malformed }, isWorking: true });
 
       pinnedStore.getState().reconcile();
@@ -1414,7 +1415,7 @@ describe('reconcile squares the index with the files on disk', () => {
 
     it('still trusts the file over an unrecognized status when the file really is there', () => {
       __fs.seedFile(audioUri('weird-status-2'), 'audio-bytes');
-      const malformed: PinnedEntry = JSON.parse('{"trackId":"weird-status-2","status":"paused"}');
+      const malformed = parseJson<PinnedEntry>('{"trackId":"weird-status-2","status":"paused"}');
       resetStore({ entries: { 'weird-status-2': malformed }, isWorking: true });
 
       pinnedStore.getState().reconcile();
@@ -1428,7 +1429,7 @@ describe('reconcile squares the index with the files on disk', () => {
 
     it('does not crash and does not fabricate a ready entry for an empty-string index key', () => {
       resetStore({
-        entries: { '': JSON.parse('{"trackId":"","status":"queued"}') },
+        entries: { '': parseJson<PinnedEntry>('{"trackId":"","status":"queued"}') },
         isWorking: true,
       });
 
@@ -2321,7 +2322,7 @@ describe('pinned audio is served only at the version the server currently serves
     });
 
     it('stays gated on status: a version match does not resurrect a failed entry', () => {
-      const entries: Record<string, PinnedEntry> = JSON.parse(
+      const entries = parseJson<Record<string, PinnedEntry>>(
         JSON.stringify({ A: { trackId: 'A', status: 'failed', uri: PINNED_A, version: 'v1' } }),
       );
       pinnedStore.setState({ entries });
@@ -3135,10 +3136,9 @@ describe('work stays bounded on a large pinned library', () => {
       await settle();
       expect(pinnedStore.getState().isWorking).toBe(false);
       expect(counts.indexWrites).toBeLessThanOrEqual(3);
-      const index: { entries: Record<string, PinnedEntry> } = JSON.parse(
+      const persisted = parseJson<{ entries: Record<string, PinnedEntry> }>(
         memory.files.get('memory://document/offline/pinned.json')!,
-      );
-      const persisted = index.entries;
+      ).entries;
       expect(persisted).toEqual(pinnedStore.getState().entries);
       expect(persisted['p42']).toEqual({
         trackId: 'p42',

@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
 import { render, screen, fireEvent } from '@testing-library/react-native';
+import { styleOf } from '@testing/nodeProps';
 
 import { CollapsibleSectionHeader } from '@features/detail/view/CollapsibleSectionHeader';
 
@@ -52,7 +52,7 @@ describe('CollapsibleSectionHeader with a toggle', () => {
       />,
     );
 
-    const style = StyleSheet.flatten(screen.getByTestId('probe-header').props.style) ?? {};
+    const style = styleOf(screen.getByTestId('probe-header'));
     expect(style.minHeight).toBeGreaterThanOrEqual(48);
   });
 });

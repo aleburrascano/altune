@@ -4,6 +4,7 @@ import { asTrackId } from '@shared/catalog';
 
 import { showFailureAlert, showFailureAlert as showFailureAlertFromUi } from '@shared/ui';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
+import { parseJson } from '@testing/typedDoubles';
 const { __http } = require('@testing/doubles/fetch.js');
 
 const SETTLE_TICKS = 20;
@@ -20,7 +21,7 @@ async function settle(): Promise<void> {
 }
 
 function recordedEvents(): RecordedEvent[] {
-  return __http.requests.map((request: RecordedRequest) => JSON.parse(request.body));
+  return __http.requests.map((request: RecordedRequest) => parseJson<RecordedEvent>(request.body));
 }
 
 beforeEach(async () => {

@@ -44,6 +44,10 @@ export function recordedRequests<T = RecordedHttpRequest>(): T[] {
   return requests;
 }
 
+export function requestWhere<T = RecordedHttpRequest>(matches: (request: T) => boolean): T {
+  return presentOrFail(recordedRequests<T>().find(matches));
+}
+
 export function lastRequest<T = RecordedHttpRequest>(): T {
   const request: T = require('./doubles/fetch.js').__http.last();
   return request;
@@ -82,6 +86,28 @@ export function installFetch(impl: (url: string, init?: RequestInit) => Promise<
 
 export function fieldOf(value: unknown, name: string): unknown {
   return typeof value === 'object' && value !== null ? Reflect.get(value, name) : undefined;
+}
+
+export type PushedHref = { pathname: string; params: { handoff: string; where?: string } };
+
+export function pushedHref(push: jest.Mock, call = 0): PushedHref {
+  const href: unknown = push.mock.calls[call]?.[0];
+  const params = fieldOf(href, 'params');
+  const pathname = fieldOf(href, 'pathname');
+  const handoff = fieldOf(params, 'handoff');
+  const where = fieldOf(params, 'where');
+  if (typeof pathname !== 'string' || typeof handoff !== 'string') {
+    throw new Error(`push call ${call} was not a detail href`);
+  }
+  return typeof where === 'string'
+    ? { pathname, params: { handoff, where } }
+    : { pathname, params: { handoff } };
+}
+
+export function callArg(mock: jest.Mock, call: number, arg: number): unknown {
+  const args: unknown = mock.mock.calls[call];
+  const found: unknown = Array.isArray(args) ? args[arg] : undefined;
+  return found;
 }
 
 export function mockMember(host: unknown, name: string): jest.Mock {

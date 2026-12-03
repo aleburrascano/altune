@@ -2,10 +2,11 @@ import { act, renderHook } from '@testing-library/react-native';
 import { Event, State } from 'react-native-track-player';
 
 import { usePhase, useTransitions, type PlaybackPhase } from '@shared/trackPlayer';
+import { trackPlayerDoubleOf } from '@testing/fakes/trackPlayerDoubleOf';
 
 type PlaybackTransition = Parameters<Parameters<typeof useTransitions>[0]>[0];
 
-const { __player } = jest.requireMock('react-native-track-player');
+const __player = trackPlayerDoubleOf(jest.requireMock('react-native-track-player'));
 
 describe('usePhase', () => {
   it.each<[string, string | undefined, PlaybackPhase]>([

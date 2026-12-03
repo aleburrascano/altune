@@ -1,5 +1,5 @@
-import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { styleOf } from '@testing/nodeProps';
 import type { DiscoveryResult } from '@shared/catalog';
 import { darkTheme } from '@shared/ui';
 
@@ -60,9 +60,7 @@ describe('AlbumRail: compact (native, or web at a narrow width)', () => {
     setWindowWidth(WINDOW_WIDTH.desktop);
     renderRail();
 
-    const flattened: Record<string, unknown> = StyleSheet.flatten(
-      screen.getByTestId('detail-album-0').props.style,
-    );
+    const flattened = styleOf(screen.getByTestId('detail-album-0'));
 
     expect(flattened.borderWidth).toBeUndefined();
   });
@@ -242,13 +240,9 @@ describe('AlbumRail: grid edges on the web at a wide width', () => {
       nativeEvent: { layout: { width: 800, height: 400, x: 0, y: 0 } },
     });
 
-    const cardStyle: Record<string, unknown> = StyleSheet.flatten(
-      screen.getByTestId('detail-album-0').props.style,
-    );
+    const cardStyle = styleOf(screen.getByTestId('detail-album-0'));
     const cardWidth = cardStyle.width;
-    const seeAllStyle: Record<string, unknown> = StyleSheet.flatten(
-      screen.getByTestId('detail-see-all-album').props.style,
-    );
+    const seeAllStyle = styleOf(screen.getByTestId('detail-see-all-album'));
     const seeAllWidth = seeAllStyle.width;
 
     expect(seeAllWidth).toBe(cardWidth);

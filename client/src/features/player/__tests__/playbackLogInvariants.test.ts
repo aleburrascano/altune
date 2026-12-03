@@ -20,6 +20,7 @@ import { libraryTrack } from '@features/player/__tests__/fixtures';
 import { signInTestUser } from '@testing/signInTestUser';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
+import { trackPlayerDoubleOf } from '@testing/fakes/trackPlayerDoubleOf';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 const { __http } = require('@testing/doubles/fetch.js');
 const HEALTH_ROUTE = EVENT_ROUTES;
@@ -150,15 +151,16 @@ describe('source guard', () => {
 
 describe('unmapped native playback error log', () => {
   it('redacts a tokenized URL in the native message', async () => {
-    const { __player } = jest.requireMock('react-native-track-player');
+    const __player = trackPlayerDoubleOf(jest.requireMock('react-native-track-player'));
     await playbackService();
     const registration = __player
       .calls('addEventListener')
-      .find(([event]: [unknown]) => event === Event.PlaybackError);
-    registration[1]({
-      code: 'android-audio-track-init-failed',
-      message: leaky().message,
-    });
+      .find(([event]) => event === Event.PlaybackError);
+    const listener = registration?.[1];
+    if (typeof listener !== 'function') throw new Error('no PlaybackError listener was registered');
+    Reflect.apply(listener, undefined, [
+      { code: 'android-audio-track-init-failed', message: leaky().message },
+    ]);
     await flushPromises();
     expectLoggedClean();
   });

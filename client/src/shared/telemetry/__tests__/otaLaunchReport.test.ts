@@ -35,7 +35,7 @@ function fakeUpdateLog(
   };
 }
 
-const report = jest.fn();
+const report = jest.fn<void, [string]>();
 
 beforeEach(() => {
   report.mockReset();

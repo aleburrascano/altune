@@ -1,5 +1,6 @@
 import { testQueue } from '@testing/fakes/queue/testQueue';
 import { parseJson, recordedRequests } from '@testing/typedDoubles';
+import { trackPlayerDoubleOf } from '@testing/fakes/trackPlayerDoubleOf';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
@@ -31,7 +32,7 @@ function wrapper({ children }: WrapperProps) {
   );
 }
 
-const { __player } = jest.requireMock('react-native-track-player');
+const __player = trackPlayerDoubleOf(jest.requireMock('react-native-track-player'));
 
 const first = previewTrack({
   source: { kind: 'preview', previewUrl: 'https://cdn.example/1.mp3' },

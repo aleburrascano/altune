@@ -9,6 +9,7 @@ import {
   type ContentFetchResponse,
 } from '@shared/apiClient';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
+import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -481,6 +482,30 @@ describe('content fetch responses are parsed, not cast', () => {
         extras: {},
       },
     ]);
+  });
+
+  it('logs each item with an empty favorite key once, with a running count and no title', async () => {
+    const logs = recordLogs();
+    const hidden = { ...trackItem, title: 'Hidden Song', favorite_key: '' };
+    __http.reply('GET /v1/discovery/albums/musicbrainz/mb-1/tracks', {
+      status: 200,
+      json: { ...emptyContent, items: [hidden, trackItem, hidden] },
+    });
+
+    await getAlbumTracks({ provider: 'musicbrainz', externalId: 'mb-1' });
+
+    expect(logs.warnings).toEqual([
+      [
+        '[api] ignored an empty favorite key',
+        { field: 'ContentFetchResponse.items[0].favorite_key', count: 1 },
+      ],
+      [
+        '[api] ignored an empty favorite key',
+        { field: 'ContentFetchResponse.items[2].favorite_key', count: 2 },
+      ],
+    ]);
+    const HIDDEN_TITLE_PATTERN = /Hidden/;
+    expect(logs.text()).not.toMatch(HIDDEN_TITLE_PATTERN);
   });
 
   it.each([

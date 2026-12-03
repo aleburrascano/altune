@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react-native';
+import { stateOf } from '@testing/nodeProps';
 import type { DiscoveryResult } from '@shared/catalog';
 import { AlbumDetailBody } from '@features/detail/view/AlbumDetailBody';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
@@ -367,8 +368,6 @@ describe('the tracklist error', () => {
 });
 
 describe('AlbumDetailBody: the Save N pill', () => {
-  const { within } = require('@testing-library/react-native');
-
   function sourcedAlbum(): DiscoveryResult {
     return {
       kind: 'album',
@@ -486,7 +485,7 @@ describe('AlbumDetailBody: the Save N pill', () => {
       screen.getByLabelText(`Save ${UNOWNED_TRACK_COUNT} tracks to your library`),
     ).toBeTruthy();
     expect(within(pill).getByText(`Save ${UNOWNED_TRACK_COUNT}`)).toBeTruthy();
-    expect(pill.props.accessibilityState?.disabled).toBe(false);
+    expect(stateOf(pill).disabled).toBe(false);
   });
 
   it('disables the pill and shows "Saving…" once a save-all run starts', async () => {
@@ -497,7 +496,7 @@ describe('AlbumDetailBody: the Save N pill', () => {
     fireEvent.press(pill);
 
     expect(within(pill).getByText('Saving…')).toBeTruthy();
-    expect(pill.props.accessibilityState?.disabled).toBe(true);
+    expect(stateOf(pill).disabled).toBe(true);
   });
 
   it('shows how many tracks could not be saved while More is collapsed', async () => {
@@ -544,8 +543,6 @@ describe('AlbumDetailBody: the facts row', () => {
       },
     });
   });
-
-  const { within } = require('@testing-library/react-native');
 
   function sourcedAlbum(): DiscoveryResult {
     return {

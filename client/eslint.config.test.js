@@ -131,6 +131,29 @@ function typeAwareSetting(filePath, withTypes) {
   );
 }
 
+const UNSAFE_RULES = [
+  'no-explicit-any',
+  'no-unsafe-argument',
+  'no-unsafe-assignment',
+  'no-unsafe-call',
+  'no-unsafe-member-access',
+  'no-unsafe-return',
+];
+
+function unsafeRuleLevels(filePath, withTypes) {
+  return inFreshConfig(
+    `async (eslint, filePath) => {
+      const { rules } = await eslint.calculateConfigForFile(filePath);
+      const names = ${JSON.stringify(UNSAFE_RULES)};
+      return Object.fromEntries(
+        names.map((name) => [name, [rules['@typescript-eslint/' + name]].flat()[0] ?? 0]),
+      );
+    }`,
+    filePath,
+    { ESLINT_WITHOUT_TYPES: withTypes ? '0' : '1' },
+  );
+}
+
 async function restrictedImportMessages(filePath, code) {
   const [result] = await lintExisting(eslint, code, { filePath });
   return result.messages.filter((m) => m.ruleId === 'no-restricted-imports').map((m) => m.message);
@@ -228,6 +251,28 @@ describe('mobile eslint without type info (commit stage)', () => {
     const on = typeAwareSetting(path, true);
     assert.strictEqual([on.floatingPromises].flat()[0], 2);
     assert.ok(on.projectService);
+  });
+});
+
+describe('mobile eslint config fails every unsafe use of any under src', () => {
+  for (const file of [
+    'src/shared/failure/core/errors.ts',
+    'src/features/library/view/LibraryScreen.tsx',
+    'src/features/library/__tests__/gridColumns.test.ts',
+    'src/mobile/__tests__/RootLayout.test.ts',
+  ]) {
+    it(`sets all six rules to error in ${file} when type info is on`, () => {
+      const levels = unsafeRuleLevels(file, true);
+      for (const name of UNSAFE_RULES) assert.strictEqual(levels[name], 2, name);
+    });
+  }
+
+  it('leaves only the untyped no-explicit-any when type info is off', () => {
+    const levels = unsafeRuleLevels('src/shared/failure/core/errors.ts', false);
+    assert.strictEqual(levels['no-explicit-any'], 2);
+    for (const name of UNSAFE_RULES.filter((rule) => rule !== 'no-explicit-any')) {
+      assert.strictEqual(levels[name], 0, name);
+    }
   });
 });
 

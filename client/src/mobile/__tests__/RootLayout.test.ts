@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 
 import { supabase } from '@shared/auth';
 import { RootLayout } from '@/mobile';
+import { publicEnv } from '@/mobile/wiring/publicEnv';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -30,7 +31,9 @@ describe('RootLayout — the app installs its own auth client at startup', () =>
 const STARTS_WITH_THE_SHORT_COMMIT = /^0123456789ab\//;
 
 function afterStartupWith<T>(env: Record<string, string>, read: () => T): T {
-  const previous = Object.fromEntries(Object.keys(env).map((name) => [name, process.env[name]]));
+  const previous = Object.fromEntries(
+    Object.keys(env).map((name) => [name, publicEnv(process.env[name])]),
+  );
   Object.assign(process.env, env);
   let value!: T;
   try {

@@ -1,5 +1,6 @@
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { parseJson } from '@testing/typedDoubles';
 import type { DiscoveryResult } from '@shared/catalog';
 
 import { useAlbumDetailState } from '@features/detail/view/useAlbumDetailState';
@@ -71,7 +72,7 @@ function saveWrites(): SaveWrite[] {
   return __http.requests
     .filter((r: { method: string; path: string }) => r.method === 'POST' && r.path === '/v1/tracks')
     .map((r: { body: string; headers: Record<string, string> }) => ({
-      title: String(JSON.parse(r.body).title),
+      title: String(parseJson<{ title: unknown }>(r.body).title),
       key: String(r.headers['Idempotency-Key']),
     }));
 }

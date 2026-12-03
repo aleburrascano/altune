@@ -1,7 +1,7 @@
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { QueryClient } from '@tanstack/react-query';
-import { partialOf } from '@testing/typedDoubles';
+import { partialOf, pushedHref } from '@testing/typedDoubles';
 import {
   type DiscoveryResult,
   type CreateTrackRequest,
@@ -346,7 +346,7 @@ describe('useAlbumDetailState — onTrackPress', () => {
     result.current.onTrackPress(track);
 
     expect(push).toHaveBeenCalledTimes(1);
-    const [href] = push.mock.calls[0]!;
+    const href = pushedHref(push);
     expect(href.pathname).toBe('/discover/detail');
     expect(readDetailHandoff(href.params.handoff)?.result.title).toBe(track.title);
   });

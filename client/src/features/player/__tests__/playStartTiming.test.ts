@@ -1,6 +1,7 @@
 import { State } from 'react-native-track-player';
 
 import { signInTestUser } from '@testing/signInTestUser';
+import { parseJson } from '@testing/typedDoubles';
 
 import {
   resetPlaybackHealth,
@@ -48,7 +49,7 @@ interface SentEvent {
 function sentPlayStarts(): Record<string, unknown>[] {
   return __http.requests
     .filter((r: SentRequest) => r.method === 'POST' && isEventPath(r.path))
-    .map((r: SentRequest) => JSON.parse(r.body ?? '{}'))
+    .map((r: SentRequest) => parseJson<SentEvent>(r.body ?? '{}'))
     .filter((body: SentEvent) => body.type === 'play_start')
     .map((body: SentEvent) => body.payload);
 }
@@ -56,7 +57,7 @@ function sentPlayStarts(): Record<string, unknown>[] {
 function sentHealth(): Record<string, unknown>[] {
   return __http.requests
     .filter((r: SentRequest) => r.method === 'POST' && isEventPath(r.path))
-    .map((r: SentRequest) => JSON.parse(r.body ?? '{}'))
+    .map((r: SentRequest) => parseJson<SentEvent>(r.body ?? '{}'))
     .filter((body: SentEvent) => body.type === 'playback_health')
     .map((body: SentEvent) => body.payload);
 }

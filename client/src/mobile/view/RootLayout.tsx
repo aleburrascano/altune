@@ -16,6 +16,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
 
+import { publicEnv } from '@/mobile/wiring/publicEnv';
 import { installApiBase } from '@shared/apiConfig';
 import { appAuthParts, authIntentClient, createAuthClient, installAuthClient } from '@shared/auth';
 import { onIdentityChange, onSignOut } from '@shared/session';
@@ -63,6 +64,7 @@ import {
   useOffline,
 } from '@features/offline';
 import {
+  ARTWORK_PLACEHOLDER,
   useWideWebLayout,
   ScreenBoundary,
   TapFeedbackProvider,
@@ -82,13 +84,13 @@ import { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
 import { PlaybackShortcuts, SystemNavigationBar } from '@/mobile/view/platformExtras';
 import { ScreenViewsBridge, ServerEventsBridge } from '@/mobile/wiring/serverEvents';
 
-installApiBase(process.env.EXPO_PUBLIC_API_URL, __DEV__ ? 'dev' : 'release');
-installBuild({ platform: Platform.OS, commit: process.env.EXPO_PUBLIC_BUILD_COMMIT });
+installApiBase(publicEnv(process.env.EXPO_PUBLIC_API_URL), __DEV__ ? 'dev' : 'release');
+installBuild({ platform: Platform.OS, commit: publicEnv(process.env.EXPO_PUBLIC_BUILD_COMMIT) });
 installAuthClient(
   createAuthClient(
     {
-      url: process.env.EXPO_PUBLIC_SUPABASE_URL,
-      anonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
+      url: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_URL),
+      anonKey: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY),
     },
     appAuthParts(),
   ),
@@ -116,7 +118,8 @@ const authIntents = createAuthIntents({
 });
 
 function artworkPlaceholderUri(): string {
-  const asset = Asset.fromModule(require('@assets/artwork-placeholder.png'));
+  if (typeof ARTWORK_PLACEHOLDER !== 'number') return ARTWORK_PLACEHOLDER.uri;
+  const asset = Asset.fromModule(ARTWORK_PLACEHOLDER);
   return asset.localUri ?? asset.uri;
 }
 
@@ -226,7 +229,7 @@ export default function RootLayout() {
                   <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
                   <SystemNavigationBar scheme={scheme} />
                   <AuthDeepLinkBridge />
-                  <StagingBanner supabaseUrl={process.env.EXPO_PUBLIC_SUPABASE_URL} />
+                  <StagingBanner supabaseUrl={publicEnv(process.env.EXPO_PUBLIC_SUPABASE_URL)} />
                   <AuthGate>
                     <ServerEventsBridge />
                     <ScreenViewsBridge />

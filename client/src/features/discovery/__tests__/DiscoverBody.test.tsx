@@ -2,6 +2,7 @@ import { TestDiscovery } from '@features/discovery/__tests__/fakes';
 import React from 'react';
 import { isRecord } from '@shared/apiClient';
 import { Dimensions, Platform } from 'react-native';
+import { propOf } from '@testing/nodeProps';
 import { act, fireEvent, render as renderBare, screen } from '@testing-library/react-native';
 
 import { DiscoverBody } from '@features/discovery/view/DiscoverBody';
@@ -789,8 +790,8 @@ describe('wide cards keep focus and hover visible and still open on press', () =
     render(probeBody(probeStandardSections(), probeItem('track', 9)));
 
     const role = (testID: string) => {
-      const props = screen.getByTestId(testID).props;
-      return props.accessibilityRole ?? props.role;
+      const node = screen.getByTestId(testID);
+      return propOf(node, 'accessibilityRole') ?? propOf(node, 'role');
     };
     expect(role('discover-grid-card-album-1')).toBe('button');
     expect(role('discover-grid-card-artist-0')).toBe('button');

@@ -51,7 +51,7 @@ function isFileSystemDouble(value: unknown): value is FileSystemDouble {
   return typeof value === 'object' && value !== null && 'seedFile' in value && 'failNext' in value;
 }
 
-function fileSystemDoubleOf(module: unknown): FileSystemDouble {
+export function fileSystemDoubleOf(module: unknown): FileSystemDouble {
   const candidate: unknown = Reflect.get(Object(module), '__fs');
   if (isFileSystemDouble(candidate)) return candidate;
   throw new Error('expo-file-system is not the jest double');

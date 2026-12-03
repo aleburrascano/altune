@@ -4,7 +4,8 @@ import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { Event } from 'react-native-track-player';
-import { trackPlayerMocks } from '@testing/fakes/trackPlayerDouble';
+import { listenerFor, trackPlayerMocks } from '@testing/fakes/trackPlayerDouble';
+import { trackPlayerDoubleOf } from '@testing/fakes/trackPlayerDoubleOf';
 import { asTrackId } from '@shared/catalog';
 import { installAuthClient, useSession } from '@shared/auth';
 import { usePlayback } from '@features/player/view/usePlayback';
@@ -28,7 +29,7 @@ import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
 import { scriptedAuth, type ScriptedAuth } from '@testing/scriptedAuth';
 import { flushPromises } from '@testing/flushPromises';
 import { rawUser } from '@testing/typedDoubles';
-const { __player } = jest.requireMock('react-native-track-player');
+const __player = trackPlayerDoubleOf(jest.requireMock('react-native-track-player'));
 
 const USER_A = rawUser({ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' });
 const USER_B = rawUser({ id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' });
@@ -65,11 +66,7 @@ function emitAuth(event: AuthChangeEvent, session: Session | null): void {
 }
 
 function remoteHandler(event: string): (data?: unknown) => void {
-  const registration = __player
-    .calls('addEventListener')
-    .find(([registered]: [unknown]) => registered === event);
-  if (!registration) throw new Error(`no ${event} listener was registered`);
-  return registration[1];
+  return listenerFor(event);
 }
 
 async function flushNativeQueue(): Promise<void> {

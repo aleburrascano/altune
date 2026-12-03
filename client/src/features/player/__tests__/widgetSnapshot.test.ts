@@ -4,7 +4,7 @@ import TrackPlayer, { Event, State } from 'react-native-track-player';
 import { createWidgetSnapshotPublisher } from '@features/player/adapters/native/widgetSnapshot';
 import { altuneWidgetBridge } from '@features/player/adapters/native/altuneWidgetBridge';
 import { asPlaylistId, asTrackId, asUserId, type PlaybackTrack } from '@shared/catalog';
-import { fakeSubscription } from '@testing/fakes/trackPlayerDouble';
+import { fakeSubscription, listenerFor, trackPlayerDouble } from '@testing/fakes/trackPlayerDouble';
 import { fieldOf, mockMember } from '@testing/typedDoubles';
 import { notifyIdentityChange, runSignOutCleanups } from '@shared/session';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
@@ -13,7 +13,7 @@ import { testQueue } from '@testing/fakes/queue/testQueue';
 
 const startWidgetSnapshotPublisher = createWidgetSnapshotPublisher(altuneWidgetBridge, testQueue);
 
-const player = require('react-native-track-player').__player;
+const player = trackPlayerDouble;
 
 function track(id: string, artworkUrl: string | null): PlaybackTrack {
   return {
@@ -61,9 +61,7 @@ describe('startWidgetSnapshotPublisher', () => {
     notifyIdentityChange(asUserId('user-1'));
     stop = startWidgetSnapshotPublisher();
     await settle();
-    onPlaybackState = player
-      .calls('addEventListener')
-      .find(([event]: [unknown]) => event === Event.PlaybackState)[1];
+    onPlaybackState = listenerFor(Event.PlaybackState);
     jest.clearAllMocks();
     nativeWidget.forgetWrites();
   });

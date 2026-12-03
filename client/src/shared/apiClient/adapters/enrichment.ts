@@ -2,6 +2,7 @@ import { ContractError, fail, ok, type Result } from '@shared/failure';
 import { warn } from '@shared/log';
 import { clampLimit } from '@shared/apiClient/core/endpointLimits';
 import { parseDiscoveryResult } from '@shared/apiClient/adapters/discovery';
+import { emptyKeyReporter } from '@shared/apiClient/adapters/emptyFavoriteKey';
 import { PROVIDER_STATUSES, sourceIdList } from '@shared/catalog';
 import { apiFetch, setQueryParam, signalInit, withQuery } from '@shared/apiClient/adapters/http';
 import { LONG_REQUEST_TIMEOUT_MS } from '@shared/apiConfig';
@@ -67,6 +68,13 @@ function parseStringMap(value: unknown, at: string): Record<string, string> {
   );
 }
 
+function parseContentItems(value: unknown, at: string): DiscoveryResult[] {
+  const reportEmptyKey = emptyKeyReporter();
+  return parseArray(value, at, (item, itemAt) =>
+    parseDiscoveryResult(item, itemAt, reportEmptyKey),
+  );
+}
+
 function parseContentFetchResponse(
   value: unknown,
   at = 'ContentFetchResponse',
@@ -77,7 +85,7 @@ function parseContentFetchResponse(
       provider_name: asString(r.provider_name, `${at}.provider_name`),
       status: member(r.status, PROVIDER_STATUSES, `${at}.status`),
     }),
-    items: parseArray(r.items, `${at}.items`, parseDiscoveryResult),
+    items: parseContentItems(r.items, `${at}.items`),
   };
 }
 

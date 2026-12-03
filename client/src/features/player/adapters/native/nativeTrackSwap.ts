@@ -1,6 +1,6 @@
 import TrackPlayer, { type AddTrack, type Track } from 'react-native-track-player';
 
-import { type TrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
+import { type TrackId, parseTrackKey, trackKey, type PlaybackTrack } from '@shared/catalog';
 
 import {
   NativeQueueTimeoutError,
@@ -182,7 +182,7 @@ async function refilledWithLocalFile(
 }
 
 function warnRestoreFailed(entry: Track, err: unknown): void {
-  warnPlayback('swap slot restore failed', { trackId: entry.id }, err);
+  warnPlayback('swap slot restore failed', { trackId: parseTrackKey(entry.id) }, err);
 }
 
 async function restoreSlot({ index, entry }: UpcomingSlot, fence: Fence): Promise<void> {

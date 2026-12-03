@@ -5,6 +5,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
 import { useAppMutation } from '@shared/query';
 import { detailAcquisition } from '@/mobile/bridges/detailToAcquisition';
+import { callArg } from '@testing/typedDoubles';
 import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
 import { testAcquisition, testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
@@ -111,7 +112,7 @@ describe('the detail bridge to acquisition', () => {
     act(() => result.current.mutate(TRACK));
 
     await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
-    expect(onError.mock.calls[0]?.[0]).toMatchObject({
+    expect(callArg(onError, 0, 0)).toMatchObject({
       message: 'track not found',
       retryable: false,
     });

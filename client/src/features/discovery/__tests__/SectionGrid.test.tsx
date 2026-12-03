@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { styleOf } from '@testing/nodeProps';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { SectionGrid } from '@features/discovery/view/SectionGrid';
@@ -21,7 +21,7 @@ function renderGrid() {
 }
 
 function ringColor(testID: string): unknown {
-  return StyleSheet.flatten(screen.getByTestId(testID).props.style).borderColor;
+  return styleOf(screen.getByTestId(testID)).borderColor;
 }
 
 describe('SectionGrid', () => {
@@ -48,8 +48,6 @@ describe('SectionGrid', () => {
 
   it('keeps the column slot width on the pressable', () => {
     renderGrid();
-    expect(
-      StyleSheet.flatten(screen.getByTestId('discover-grid-card-album-0').props.style).flexBasis,
-    ).toBe('25%');
+    expect(styleOf(screen.getByTestId('discover-grid-card-album-0')).flexBasis).toBe('25%');
   });
 });

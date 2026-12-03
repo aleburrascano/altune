@@ -1,4 +1,5 @@
-import { fakeOf } from '@testing/typedDoubles';
+import { fakeOf, fieldOf } from '@testing/typedDoubles';
+import type { LibraryQueueControls } from '@features/library/core/queueTypes';
 import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
@@ -138,7 +139,7 @@ describe('playing a row from a library larger than the whole-library cap', () =>
   const CAP = 10_000;
 
   it('starts the tapped track when the capped whole-library fetch omits it', async () => {
-    const playFromList = jest.fn();
+    const playFromList = jest.fn<void, Parameters<LibraryQueueControls['playFromList']>>();
     const port = spiedPort(library(['a', 'b', 'tapped']));
     port.getAllTracks.mockResolvedValue({
       items: Array.from({ length: CAP }, (_, i) => row(`cap${i}`)),
@@ -150,9 +151,8 @@ describe('playing a row from a library larger than the whole-library cap', () =>
     fireEvent.press(screen.getByTestId('library-row-tapped'));
 
     await waitFor(() => expect(playFromList).toHaveBeenCalledTimes(1));
-    const [playable, startIndex]: [{ source: { trackId: string } }[], number] =
-      playFromList.mock.calls[0];
-    expect(playable[startIndex]?.source.trackId).toBe('tapped');
+    const [playable, startIndex] = playFromList.mock.calls[0]!;
+    expect(fieldOf(playable[startIndex]?.source, 'trackId')).toBe('tapped');
     client.clear();
   });
 });
@@ -173,7 +173,7 @@ describe('whole-library play and shuffle', () => {
   }
 
   it('tells the user only the loaded tracks play when the whole-library fetch fails', async () => {
-    const shuffleFromList = jest.fn();
+    const shuffleFromList = jest.fn<void, Parameters<LibraryQueueControls['shuffleFromList']>>();
     const port = spiedPort(library(['a', 'b']));
     port.getAllTracks.mockRejectedValue(new Error('offline'));
     const client = renderTracks(port, { shuffleFromList });
@@ -191,13 +191,13 @@ describe('whole-library play and shuffle', () => {
         },
       ],
     ]);
-    const [shuffled]: [{ source: { trackId: string } }[]] = shuffleFromList.mock.calls[0];
-    expect(shuffled.map((t) => t.source.trackId).sort()).toEqual(['a', 'b']);
+    const [shuffled] = shuffleFromList.mock.calls[0]!;
+    expect(shuffled.map((t) => fieldOf(t.source, 'trackId')).sort()).toEqual(['a', 'b']);
     client.clear();
   });
 
   it('shows a busy control and shuffles once when Shuffle All is tapped twice', async () => {
-    const shuffleFromList = jest.fn();
+    const shuffleFromList = jest.fn<void, Parameters<LibraryQueueControls['shuffleFromList']>>();
     const port = spiedPort(library(['a', 'b']));
     const finish = pendingWholeLibrary(port);
     const client = renderTracks(port, { shuffleFromList });
@@ -215,7 +215,7 @@ describe('whole-library play and shuffle', () => {
   });
 
   it('plays once when a row is tapped twice while the whole library loads', async () => {
-    const playFromList = jest.fn();
+    const playFromList = jest.fn<void, Parameters<LibraryQueueControls['playFromList']>>();
     const port = spiedPort(library(['a', 'b']));
     const finish = pendingWholeLibrary(port);
     const client = renderTracks(port, { playFromList });

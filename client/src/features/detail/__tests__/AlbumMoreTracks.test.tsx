@@ -1,7 +1,7 @@
 import { TestDetailProvider } from '@testing/fakes/detail/TestDetailProvider';
 import React from 'react';
-import { StyleSheet } from 'react-native';
 import { render, screen, fireEvent } from '@testing-library/react-native';
+import { styleOf } from '@testing/nodeProps';
 import type { DiscoveryResult } from '@shared/catalog';
 import { AlbumMoreTracks } from '@features/detail/view/AlbumMoreTracks';
 
@@ -72,7 +72,8 @@ describe('AlbumMoreTracks: the interactive header', () => {
 
     const header = screen.getByTestId('detail-more-from-album');
     expect(header.props.accessibilityRole).toBe('button');
-    expect(StyleSheet.flatten(header.props.style)?.minHeight).toBeGreaterThanOrEqual(48);
+    const MIN_TAP_TARGET_HEIGHT = 48;
+    expect(styleOf(header).minHeight).toBeGreaterThanOrEqual(MIN_TAP_TARGET_HEIGHT);
   });
 
   it('renders nothing when there are no extra tracks and no failure', () => {

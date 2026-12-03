@@ -1,5 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
+import { propOf } from '@testing/nodeProps';
 import { SetNewPasswordScreen } from '@features/signIn/view/SetNewPasswordScreen';
 import { SignUpScreen } from '@features/signIn/view/SignUpScreen';
 import { authPortWrapper } from '@features/signIn/__tests__/authTestUtils';
@@ -11,9 +12,15 @@ const offersAGeneratedPassword = {
 };
 
 function inputProps(testID: string) {
-  const { secureTextEntry, autoCapitalize, textContentType, autoComplete, placeholder, value } =
-    screen.getByTestId(testID).props;
-  return { secureTextEntry, autoCapitalize, textContentType, autoComplete, placeholder, value };
+  const node = screen.getByTestId(testID);
+  return {
+    secureTextEntry: propOf(node, 'secureTextEntry'),
+    autoCapitalize: propOf(node, 'autoCapitalize'),
+    textContentType: propOf(node, 'textContentType'),
+    autoComplete: propOf(node, 'autoComplete'),
+    placeholder: propOf(node, 'placeholder'),
+    value: propOf(node, 'value'),
+  };
 }
 
 describe('the new-password fields share one autofill contract', () => {

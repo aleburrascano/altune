@@ -1,10 +1,11 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import { AddToPlaylistSheet, PlaylistsProvider } from '@features/playlists';
 import { playlistKeys } from '@shared/query';
+import { stateOf, styleOf } from '@testing/nodeProps';
+import { parseJson, requestWhere } from '@testing/typedDoubles';
 import { type PlaylistResponse, asPlaylistId, asTrackId, type TrackId } from '@shared/catalog';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { recordDialogs, type RecordedDialogs } from '@testing/recordDialogs';
@@ -193,10 +194,8 @@ describe('AddToPlaylistSheet(): functional — picking a playlist adds exactly t
     fireEvent.press(screen.getByTestId('add-to-playlist-p1'));
 
     await waitFor(() => expect(__http.countFor('POST /v1/playlists/p1/tracks/batch')).toBe(1));
-    const addRequest = __http.requests.find(
-      (r: { path: string }) => r.path === '/v1/playlists/p1/tracks/batch',
-    );
-    expect(JSON.parse(addRequest.body)).toEqual({ track_ids: ['track-saved-just-now'] });
+    const addRequest = requestWhere((r) => r.path === '/v1/playlists/p1/tracks/batch');
+    expect(parseJson(addRequest.body)).toEqual({ track_ids: ['track-saved-just-now'] });
   });
 
   it('one gesture over a bulk selection of many Tracks produces exactly one batch request, not one per track', async () => {
@@ -215,10 +214,8 @@ describe('AddToPlaylistSheet(): functional — picking a playlist adds exactly t
     fireEvent.press(screen.getByTestId('add-to-playlist-p1'));
 
     await waitFor(() => expect(__http.countFor('POST /v1/playlists/p1/tracks/batch')).toBe(1));
-    const addRequest = __http.requests.find(
-      (r: { path: string }) => r.path === '/v1/playlists/p1/tracks/batch',
-    );
-    expect(JSON.parse(addRequest.body)).toEqual({ track_ids: ids });
+    const addRequest = requestWhere((r) => r.path === '/v1/playlists/p1/tracks/batch');
+    expect(parseJson(addRequest.body)).toEqual({ track_ids: ids });
   });
 });
 
@@ -266,10 +263,8 @@ describe('AddToPlaylistSheet(): busy = resolving || addMut.isPending || createMu
     fireEvent.press(screen.getByTestId('add-to-playlist-p1'));
 
     await waitFor(() => expect(screen.getByTestId('add-to-playlist-busy')).toBeTruthy());
-    expect(screen.getByTestId('add-to-playlist-p1').props.accessibilityState.disabled).toBe(true);
-    expect(screen.getByTestId('add-to-playlist-create-new').props.accessibilityState.disabled).toBe(
-      true,
-    );
+    expect(stateOf(screen.getByTestId('add-to-playlist-p1')).disabled).toBe(true);
+    expect(stateOf(screen.getByTestId('add-to-playlist-create-new')).disabled).toBe(true);
 
     await act(async () => {
       resolveIds([asTrackId('t1')]);
@@ -298,7 +293,7 @@ describe('AddToPlaylistSheet(): busy = resolving || addMut.isPending || createMu
       });
 
       expect(screen.getByTestId('add-to-playlist-busy')).toBeTruthy();
-      expect(screen.getByTestId('add-to-playlist-p1').props.accessibilityState.disabled).toBe(true);
+      expect(stateOf(screen.getByTestId('add-to-playlist-p1')).disabled).toBe(true);
 
       await act(async () => {
         await jest.advanceTimersByTimeAsync(15_000);
@@ -325,9 +320,7 @@ describe('AddToPlaylistSheet(): busy = resolving || addMut.isPending || createMu
         await jest.advanceTimersByTimeAsync(0);
       });
 
-      expect(screen.getByTestId('create-playlist-confirm').props.accessibilityState.busy).toBe(
-        true,
-      );
+      expect(stateOf(screen.getByTestId('create-playlist-confirm')).busy).toBe(true);
 
       await act(async () => {
         await jest.advanceTimersByTimeAsync(15_000);
@@ -460,7 +453,7 @@ describe('AddToPlaylistSheet(): renderPlaylistItem accessibility and pluralisati
 
     expect(await screen.findByRole('button', { name: 'Add to Focus, 1 track' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add to Chill, 4 tracks' })).toBeTruthy();
-    expect(screen.getByTestId('add-to-playlist-p1').props.accessibilityState.disabled).toBe(false);
+    expect(stateOf(screen.getByTestId('add-to-playlist-p1')).disabled).toBe(false);
   });
 
   it("marks the row's accessibilityState.disabled true while its own add is in flight, not just its disabled prop", async () => {
@@ -475,12 +468,12 @@ describe('AddToPlaylistSheet(): renderPlaylistItem accessibility and pluralisati
     renderSheet({ resolveTrackIds: () => pending });
 
     await waitFor(() => screen.getByTestId('add-to-playlist-p1'));
-    expect(screen.getByTestId('add-to-playlist-p1').props.accessibilityState.disabled).toBe(false);
+    expect(stateOf(screen.getByTestId('add-to-playlist-p1')).disabled).toBe(false);
 
     fireEvent.press(screen.getByTestId('add-to-playlist-p1'));
 
     await waitFor(() =>
-      expect(screen.getByTestId('add-to-playlist-p1').props.accessibilityState.disabled).toBe(true),
+      expect(stateOf(screen.getByTestId('add-to-playlist-p1')).disabled).toBe(true),
     );
 
     await act(async () => {
@@ -827,7 +820,7 @@ describe('AddToPlaylistSheet(): pressed rows dim', () => {
       renderSheet({ queryClient });
 
       const row = await screen.findByTestId(testID);
-      expect(StyleSheet.flatten(row.props.style).opacity).toBeUndefined();
+      expect(styleOf(row).opacity).toBeUndefined();
 
       await act(async () => {
         fireEvent(row, 'responderGrant', {
@@ -843,7 +836,8 @@ describe('AddToPlaylistSheet(): pressed rows dim', () => {
         });
       });
 
-      expect(StyleSheet.flatten(screen.getByTestId(testID).props.style).opacity).toBe(0.7);
+      const PRESSED_OPACITY = 0.7;
+      expect(styleOf(screen.getByTestId(testID)).opacity).toBe(PRESSED_OPACITY);
     },
   );
 });

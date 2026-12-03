@@ -1,6 +1,7 @@
 import { nativeWidget } from '@testing/fakes/widget/nativeWidget';
 import { RepeatMode, State } from 'react-native-track-player';
 import { fieldOf } from '@testing/typedDoubles';
+import { trackPlayerDoubleOf } from '@testing/fakes/trackPlayerDoubleOf';
 
 import {
   startWidgetCommands as startWidgetCommandsOn,
@@ -16,12 +17,13 @@ import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
 import { testQueue } from '@testing/fakes/queue/testQueue';
 
-const player = require('react-native-track-player').__player;
+const player = trackPlayerDoubleOf(require('react-native-track-player'));
 
 function addedTracks(): unknown[] {
   const added: unknown[] = [];
   for (const [tracks] of player.calls('add')) {
-    if (Array.isArray(tracks)) added.push(...tracks);
+    const batch: unknown = tracks;
+    if (Array.isArray(batch)) added.push(...batch.map((track: unknown) => track));
   }
   return added;
 }
@@ -199,7 +201,7 @@ function bootHeadless(
     jest.requireActual('@shared/auth').installAuthClient(authClientOver({ getSession }));
     const session = jest.requireActual('@shared/session');
     const playback = jest.requireActual('@testing/fakes/queue/testQueue');
-    const isolatedPlayer = jest.requireMock('react-native-track-player').__player;
+    const isolatedPlayer = trackPlayerDoubleOf(jest.requireMock('react-native-track-player'));
     nativeWidget.hold(...bufferedAtBoot);
     const isolatedSession = jest
       .requireActual('@features/player/adapters/native/nativeSession')

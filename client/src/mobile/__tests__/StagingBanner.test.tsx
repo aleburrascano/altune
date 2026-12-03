@@ -8,6 +8,7 @@ import { authClientOver } from '@testing/fakeAuthClient';
 
 import { RootLayout } from '@/mobile';
 import { StagingBanner } from '@/mobile/view/StagingBanner';
+import { publicEnv } from '@/mobile/wiring/publicEnv';
 
 const STAGING_URL = 'https://ijyjoyxhwmbmriwzazbx.supabase.co';
 const PROD_URL = 'https://ellvexundmgvbbfqbzau.supabase.co';
@@ -42,10 +43,11 @@ describe('StagingBanner', () => {
 });
 
 describe('the root layout on the staging build', () => {
-  const originalUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+  const originalUrl = publicEnv(process.env.EXPO_PUBLIC_SUPABASE_URL);
 
   afterEach(() => {
-    process.env.EXPO_PUBLIC_SUPABASE_URL = originalUrl;
+    if (originalUrl === undefined) delete process.env.EXPO_PUBLIC_SUPABASE_URL;
+    else process.env.EXPO_PUBLIC_SUPABASE_URL = originalUrl;
   });
 
   it('shows the banner above the auth gate even while the gate shows a screen of its own', async () => {

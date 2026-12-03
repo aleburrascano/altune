@@ -2,6 +2,7 @@ import { trackKey } from '@shared/catalog';
 import { testQueue } from '@testing/fakes/queue/testQueue';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import { signInTestUser } from '@testing/signInTestUser';
+import { trackPlayerDoubleOf } from '@testing/fakes/trackPlayerDoubleOf';
 import { registerPlaybackService as registerPlaybackServiceOn } from '@features/player/adapters/native/registerPlaybackService';
 import type { NativeSession } from '@features/player/adapters/native/nativeSession';
 import type { AudioReplacements } from '@features/player/ports/ports';
@@ -13,7 +14,7 @@ import {
 } from '@features/player/__tests__/fakes';
 import { libraryTrackWithId } from '@features/player/__tests__/fixtures';
 
-const { __player } = jest.requireMock('react-native-track-player');
+const __player = trackPlayerDoubleOf(jest.requireMock('react-native-track-player'));
 
 const NATIVE_QUEUE_OP_TIMEOUT_MS = 15_000;
 const DEADLINES_TO_SETTLE = 3;

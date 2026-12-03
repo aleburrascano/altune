@@ -1,6 +1,6 @@
 import { trackToDiscoveryResult, asTrackId } from '@shared/catalog';
 import type { FeaturedArtist, TrackResponse } from '@shared/catalog';
-import { partialOf } from '@testing/typedDoubles';
+import { parseJson, partialOf } from '@testing/typedDoubles';
 
 function makeTrack(overrides: Partial<TrackResponse> = {}): TrackResponse {
   return partialOf<TrackResponse>({
@@ -146,7 +146,7 @@ describe('trackToDiscoveryResult — idempotence / replay, no input mutation', (
 
   it('does not mutate the input track object', () => {
     const track = makeTrack({ album: 'Rumours', featured_artists: [] });
-    const before = JSON.parse(JSON.stringify(track));
+    const before = parseJson(JSON.stringify(track));
     trackToDiscoveryResult(track);
     expect(track).toEqual(before);
   });

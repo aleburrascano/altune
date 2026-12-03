@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
 import { useAlbumDiscovery, useArtistDiscovery } from '@features/detail/view/useEntityDiscovery';
@@ -138,7 +138,6 @@ describe('useAlbumDiscovery', () => {
 
   describe('useAlbumDiscovery reopened against the 30-minute content cache window', () => {
     const DISCOVERED_TRACKS_PATH = 'GET /v1/discovery/albums/spotify/album-cache/tracks';
-    const { act } = require('@testing-library/react-native');
 
     beforeEach(async () => {
       await signInTestUser();

@@ -1,6 +1,7 @@
 import { fireEvent, render as baseRender, screen } from '@testing-library/react-native';
 import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
 import { trackResponseFactory } from '@testing/factories';
+import { callArg, fieldOf } from '@testing/typedDoubles';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import type { LibraryOfflineSlot } from '@features/library/core/offlineTypes';
 import { useSelection } from '@features/library/view/useSelection';
@@ -228,7 +229,7 @@ describe('TracksList — wide web table, from the outside (#2842)', () => {
     fireEvent.press(screen.getByTestId('library-row-b'));
 
     expect(onPlay).toHaveBeenCalledTimes(1);
-    expect(onPlay.mock.calls[0][0].id).toBe('b');
+    expect(fieldOf(callArg(onPlay, 0, 0), 'id')).toBe('b');
   });
 
   it('toggles the pressed row, not its neighbour, while selecting', () => {

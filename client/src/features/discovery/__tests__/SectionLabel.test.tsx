@@ -1,6 +1,6 @@
 import { TestDiscovery } from '@features/discovery/__tests__/fakes';
 import React from 'react';
-import { StyleSheet, type TextStyle } from 'react-native';
+import { styleOf } from '@testing/nodeProps';
 import { render as renderBare, screen } from '@testing-library/react-native';
 
 import { darkTheme, spacing } from '@shared/ui';
@@ -33,8 +33,8 @@ function commonProps(): ResultsCommonProps {
   };
 }
 
-function styleOfLabel(text: string): TextStyle {
-  return StyleSheet.flatten(screen.getByText(text).props.style) ?? {};
+function styleOfLabel(text: string): Record<string, unknown> {
+  return styleOf(screen.getByText(text));
 }
 
 function renderHistoryBody(): void {

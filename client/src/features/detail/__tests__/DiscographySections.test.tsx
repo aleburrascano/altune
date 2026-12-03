@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
 import { DiscographySections } from '@features/detail/view/DiscographySections';
 
-import { StyleSheet } from 'react-native';
+import { propOf, styleOf } from '@testing/nodeProps';
 import { setPlatformOS } from '@testing/setPlatformOS';
 import { WINDOW_WIDTH, setWindowWidth } from '@testing/setWindowWidth';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
@@ -50,7 +50,7 @@ describe('DiscographySections(): a track_count of 0 is announced exactly as it i
 
     expect(screen.getByText('0 tracks')).toBeTruthy();
 
-    const label = screen.getByTestId('detail-album-0').props.accessibilityLabel;
+    const label = propOf(screen.getByTestId('detail-album-0'), 'accessibilityLabel');
     expect(label).toContain('0 tracks');
   });
 });
@@ -126,12 +126,12 @@ describe('DiscographySections(): which record-type chips show', () => {
     );
 
     const chips = screen.getAllByTestId(/^detail-discography-(album|single|ep)$/);
-    expect(chips.map((chip) => chip.props.testID)).toEqual([
+    expect(chips.map((chip) => propOf(chip, 'testID'))).toEqual([
       'detail-discography-album',
       'detail-discography-single',
       'detail-discography-ep',
     ]);
-    expect(chips.map((chip) => chip.props.accessibilityLabel)).toEqual([
+    expect(chips.map((chip) => propOf(chip, 'accessibilityLabel'))).toEqual([
       'Albums, 2',
       'Singles, 1',
       'EPs, 1',
@@ -264,7 +264,7 @@ describe('DiscographySections(): "See all" announces the true total, not the cap
   it('says the full count of releases behind the cap, not the 10 shown', () => {
     render(<DiscographySections albums={releases(15, 'album', 'A')} onAlbumPress={jest.fn()} />);
 
-    const label = screen.getByTestId('detail-see-all-album').props.accessibilityLabel;
+    const label = propOf(screen.getByTestId('detail-see-all-album'), 'accessibilityLabel');
     expect(label).toBe('See all 15 albums');
   });
 });
@@ -276,7 +276,9 @@ function measureDiscographyGrid(width: number) {
 }
 
 function renderedWidth(testID: string): number {
-  return StyleSheet.flatten(screen.getByTestId(testID).props.style).width;
+  const { width } = styleOf(screen.getByTestId(testID));
+  if (typeof width !== 'number') throw new Error(`${testID} has no numeric width`);
+  return width;
 }
 
 describe('DiscographySections(): on native at 1440px nothing changes', () => {

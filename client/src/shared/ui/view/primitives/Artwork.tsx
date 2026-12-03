@@ -1,9 +1,8 @@
 import { Image } from 'expo-image';
 
 import { radius as radiusTokens } from '@shared/ui/core/theme/tokens';
+import { ARTWORK_PLACEHOLDER } from '@shared/ui/view/primitives/artworkPlaceholder';
 import { useTheme } from '@shared/ui/view/theme/useTheme';
-
-const ARTWORK_PLACEHOLDER = require('@assets/artwork-placeholder.png');
 
 export type ArtworkProps = {
   uri: string | null;

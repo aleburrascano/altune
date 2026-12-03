@@ -5,6 +5,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { DetailBodyLayout } from '@features/detail/view/DetailBodyLayout';
 import { DetailScaffold } from '@features/detail/view/DetailScaffold';
 import { DiscographySections } from '@features/detail/view/DiscographySections';
+import { propOf } from '@testing/nodeProps';
+import { fieldOf } from '@testing/typedDoubles';
 import { setPlatformOS } from '@testing/setPlatformOS';
 import { WINDOW_WIDTH, setWindowWidth } from '@testing/setWindowWidth';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
@@ -22,14 +24,14 @@ const ANY_TEXT = /.+/;
 function textsIn(testID: string): unknown[] {
   return within(screen.getByTestId(testID))
     .getAllByText(ANY_TEXT)
-    .map((node) => node.props.children);
+    .map((node) => propOf(node, 'children'));
 }
 
 function artworkUris(scope: Pick<typeof screen, 'queryAllByTestId'> = screen): string[] {
   return scope
     .queryAllByTestId('detail-artwork')
-    .map((node) => [node.props.source].flat()[0]?.uri)
-    .filter((uri): uri is string => uri != null);
+    .map((node) => fieldOf([propOf(node, 'source')].flat()[0], 'uri'))
+    .filter((uri): uri is string => typeof uri === 'string');
 }
 
 describe('DetailScaffold', () => {

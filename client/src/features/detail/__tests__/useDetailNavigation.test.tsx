@@ -7,6 +7,7 @@ import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort
 import type { DetailPort } from '@features/detail/ports/ports';
 import type { DetailWarning, RecordingDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
 import { createPortWrapper, createTestQueryClient } from '@testing/queryHarness';
+import { pushedHref } from '@testing/typedDoubles';
 
 import {
   navigatorWrapper,
@@ -72,7 +73,9 @@ function renderLateralNav(port: DetailPort) {
 }
 
 function pushedResults(): (DiscoveryResult | undefined)[] {
-  return navigator.push.mock.calls.map(([href]) => readDetailHandoff(href.params.handoff)?.result);
+  return navigator.push.mock.calls.map(
+    (_call, index) => readDetailHandoff(pushedHref(navigator.push, index).params.handoff)?.result,
+  );
 }
 
 describe('useLateralNav', () => {
@@ -133,7 +136,7 @@ describe('useLateralNav', () => {
 
       expect(searches).toEqual([{ q: 'Boom', kinds: ['artist'], limit: 1 }]);
       expect(navigator.push).toHaveBeenCalledTimes(1);
-      expect(navigator.push.mock.calls[0][0].pathname).toBe('/discover/detail');
+      expect(pushedHref(navigator.push).pathname).toBe('/discover/detail');
       expect(pushedResults()).toEqual([first]);
     });
   });

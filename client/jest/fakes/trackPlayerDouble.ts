@@ -1,4 +1,5 @@
 import TrackPlayer from 'react-native-track-player';
+import { trackPlayerDoubleOf } from '@testing/fakes/trackPlayerDoubleOf';
 import { fakeOf, mockOf } from '@testing/typedDoubles';
 
 export type TrackPlayerMethod =
@@ -20,27 +21,16 @@ export type TrackPlayerMethod =
 
 export type TrackPlayerMocks = Record<TrackPlayerMethod, jest.Mock>;
 
-export interface TrackPlayerDouble {
-  reset(): void;
-  failNext(method: string, error?: unknown): void;
-  answer(method: string, value: unknown): void;
-  setState(state: string): void;
-  setProgress(next: { position?: number; duration?: number; buffered?: number }): void;
-  emit(event: string, payload?: unknown): void;
-  calls(method: string): unknown[][];
-}
-
-function isTrackPlayerDouble(value: unknown): value is TrackPlayerDouble {
-  return typeof value === 'object' && value !== null && 'failNext' in value && 'calls' in value;
-}
-
-function trackPlayerDoubleOf(module: unknown): TrackPlayerDouble {
-  const candidate: unknown = Reflect.get(Object(module), '__player');
-  if (isTrackPlayerDouble(candidate)) return candidate;
-  throw new Error('react-native-track-player is not the jest double');
-}
-
 export const trackPlayerDouble = trackPlayerDoubleOf(jest.requireMock('react-native-track-player'));
+
+export function listenerFor(event: string): (payload?: unknown) => void {
+  const registration = trackPlayerDouble.calls('addEventListener').find(([name]) => name === event);
+  const listener = registration?.[1];
+  if (typeof listener !== 'function') throw new Error(`no ${event} listener was registered`);
+  return (payload) => {
+    Reflect.apply(listener, undefined, [payload]);
+  };
+}
 
 export interface AddedTrack {
   id: string;

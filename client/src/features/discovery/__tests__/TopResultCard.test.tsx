@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { styleOf } from '@testing/nodeProps';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { TopResultCard } from '@features/discovery/view/TopResultCard';
@@ -10,7 +10,7 @@ function renderCard() {
 }
 
 function ringColor(): unknown {
-  return StyleSheet.flatten(screen.getByTestId('discover-top-result-card').props.style).borderColor;
+  return styleOf(screen.getByTestId('discover-top-result-card')).borderColor;
 }
 
 describe('TopResultCard', () => {
