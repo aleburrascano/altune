@@ -1,7 +1,7 @@
 {
   "entry": [
-    "src/app/**/*.{ts,tsx}",
-    "src/{features,shared}/*/index.ts",
+    "src/features/*/index.ts",
+    "src/shared/{apiClient,apiConfig,auth,catalog,concurrency,device,events,failure,files,id,lifecycle,log,math,navigation,query,session,telemetry,timing,ui}/index.ts",
     "src/mobile/index.ts",
     "doctor.config.ts",
     "fingerprint.config.js",
