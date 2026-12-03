@@ -204,7 +204,7 @@ describe('mobile eslint without type info (commit stage)', () => {
     assert.strictEqual(off.projectService, false);
   });
 
-  it('turns the type-aware rule and the project service on once type info is on', () => {
+  it('configures the type-aware rule and the project service once type info is on', () => {
     const on = typeAwareSetting(path, true);
     assert.strictEqual([on.floatingPromises].flat()[0], 2);
     assert.ok(on.projectService);
@@ -293,8 +293,23 @@ describe('browser globals', () => {
   });
 
   it('finds no offender anywhere under src', async () => {
-    const { rules } = await eslint.calculateConfigForFile('src/shared/x.ts');
-    const names = rules['no-restricted-globals'].slice(1).map((entry) => entry.name ?? entry);
+    const configured = await Promise.all(
+      [
+        'src/shared/x.ts',
+        'src/shared/a/core/x.ts',
+        'src/shared/a/view/X.tsx',
+        'src/features/a/view/X.tsx',
+        'src/mobile/x.ts',
+        'src/app/x.tsx',
+      ].map((file) => eslint.calculateConfigForFile(file)),
+    );
+    const names = [
+      ...new Set(
+        configured.flatMap(({ rules }) =>
+          (rules['no-restricted-globals'] ?? []).slice(1).map((entry) => entry.name ?? entry),
+        ),
+      ),
+    ];
     assert.ok(names.length > 0);
     const mentionsAName = new RegExp(`\\b(${names.join('|')})\\b`);
     const candidates = fs
@@ -627,7 +642,7 @@ describe('mobile eslint config has no warnings', () => {
     'scripts/lint-changed-lines.mjs',
   ]) {
     it(`sets no rule to warn for ${file}`, async () => {
-      const { rules } = await eslint.calculateConfigForFile(file);
+      const { rules } = await new ESLint({ cwd: __dirname }).calculateConfigForFile(file);
       const warned = Object.entries(rules)
         .filter(([, setting]) => [setting].flat()[0] === 1 || [setting].flat()[0] === 'warn')
         .map(([name]) => name);

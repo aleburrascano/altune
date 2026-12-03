@@ -53,6 +53,8 @@ ruleTester.run('one-home-per-effect', rule, {
     { code: 'let es: EventSource | null = null;', ...outside },
     { code: 'interface P extends EventSource {}', ...outside },
     { code: 'class C implements EventTarget {}', ...outside },
+    { code: 'interface P extends globalThis.EventSource {}', ...outside },
+    { code: 'class C implements globalThis.window.WebSocket {}', ...outside },
     { code: 'const WebSocket = makeSocket(); new WebSocket(u);', ...outside },
     { code: 'function f(EventSource) { return new EventSource(u); }', ...outside },
     { code: 'const o = { WebSocket: 1 }; o.WebSocket;', ...outside },

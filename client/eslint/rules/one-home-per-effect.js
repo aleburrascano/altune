@@ -133,6 +133,13 @@ function isTypeLevel(node) {
   return TYPE_LEVEL_PARENTS.has(node.parent.type);
 }
 
+function isTypeHeritage(node) {
+  let current = node;
+  while (current.parent.type === 'MemberExpression') current = current.parent;
+  const { type } = current.parent;
+  return type === 'TSInterfaceHeritage' || type === 'TSClassImplements';
+}
+
 function isCallee(node) {
   return node.parent.type === 'CallExpression' && node.parent.callee === node;
 }
@@ -198,6 +205,7 @@ module.exports = {
         if (requireSource(node)) reportSource(node, node.arguments[0].value);
       },
       MemberExpression(node) {
+        if (isTypeHeritage(node)) return;
         if (isDateNow(context, node)) report(node, 'clock');
         const name = propertyName(node);
         if (HTTP_NAMES.has(name) && isGlobalHost(context, node.object)) report(node, 'http');
