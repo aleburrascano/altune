@@ -27,7 +27,7 @@ body() { (cd "$WORK/dev" && bash "$HERE/pr-body.sh" "$WORK/summary.md" "$1" "$WO
 
 cat >"$WORK/forge" <<'STUB'
 #!/usr/bin/env bash
-if [ "$1 $2" = "pr edit" ]; then printf '%s\n' "$*" >>"$FORGE_LOG"; exit 0; fi
+if [ "$1 $2" = "pr edit" ]; then [ -z "${FORGE_EDIT_FAILS:-}" ] || exit 1; printf '%s\n' "$*" >>"$FORGE_LOG"; exit 0; fi
 [ "$1 $2" = "issue view" ] || exit 1
 jq -n --arg b "${ISSUE_BODY:-}" '{body:$b,labels:[]}'
 STUB
@@ -83,7 +83,7 @@ expect 1 "push first" "an unpushed head should refuse"
 g dev push -q gitea feat
 
 OUT=$(body "$WORK/good.md"); CODE=$?
-expect 0 "covers the pushed head" "a report of the pushed head should pass"
+expect 0 "covers HEAD" "a report of the pushed head should pass"
 [ "$(awk 'NF{v=$0} END{print v}' "$WORK/body.md")" = "VERDICT: approve" ] || fail "the body should end on the verdict: $(cat "$WORK/body.md")"
 grep -q '^## Review$' "$WORK/body.md" || fail "the body should have a ## Review heading"
 grep -q '^Closes #1$' "$WORK/body.md" || fail "the body should keep the summary"
@@ -154,6 +154,17 @@ expect 1 "review the new head" "update with a report of another head should refu
 OUT=$(update "$WORK/red.md"); CODE=$?
 expect 1 "not 'VERDICT: approve'" "update without approve should refuse before pushing"
 [ "$(remote_feat)" = "$before" ] || fail "update should not push an unapproved head"
+
+printf 'Summary.\n\n## Review\n\nold\n' >"$WORK/summary.md"
+OUT=$(update "$WORK/good.md"); CODE=$?
+expect 1 "its own ## Review" "update with a bad summary should refuse before pushing"
+[ "$(remote_feat)" = "$before" ] || fail "update should not push when the body would fail its checks"
+[ ! -s "$WORK/forge.log" ] || fail "update should not edit the PR when the body fails its checks"
+printf 'Summary of the change and why.\n\nCloses #1\n' >"$WORK/summary.md"
+
+OUT=$(FORGE_EDIT_FAILS=1 update "$WORK/good.md"); CODE=$?
+expect 1 "run this script again" "update whose PR edit fails should say a rerun fixes it"
+[ "$(remote_feat)" = "$head" ] || fail "update should have pushed before the failed edit"
 
 OUT=$(update "$WORK/good.md"); CODE=$?
 expect 0 "PR #7 now carries the review" "update with a report of HEAD should push and edit the PR"

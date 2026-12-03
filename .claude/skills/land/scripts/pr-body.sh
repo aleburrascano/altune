@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
-usage="usage: pr-body.sh <summary file> <review report file> <body file to write> <PR title>"
+usage="usage: pr-body.sh [--before-push] <summary file> <review report file> <body file to write> <PR title>"
+before_push=0
+if [ "${1:-}" = --before-push ]; then before_push=1; shift; fi
 [ $# = 4 ] || { echo "$usage" >&2; exit 2; }
 summary=$1 report=$2 out=$3 title=$4
 remote=${LAND_REMOTE:-gitea}
@@ -16,8 +18,10 @@ if grep -q '^## Review[[:space:]]*$' <<<"$summary_text"; then
 fi
 head=$(git rev-parse HEAD)
 branch=$(git branch --show-current)
-pushed=$(git ls-remote "$remote" "refs/heads/$branch" | cut -f1)
-[ "$pushed" = "$head" ] || { echo "land/pr-body: $remote/$branch is at '${pushed:-nothing}', not HEAD $head: push first" >&2; exit 1; }
+if [ "$before_push" = 0 ]; then
+  pushed=$(git ls-remote "$remote" "refs/heads/$branch" | cut -f1)
+  [ "$pushed" = "$head" ] || { echo "land/pr-body: $remote/$branch is at '${pushed:-nothing}', not HEAD $head: push first" >&2; exit 1; }
+fi
 {
   printf '%s\n' "$summary_text"
   printf '\n## Review\n\n'
@@ -28,4 +32,4 @@ if ! bash "$shape" --draft "$title" "$out" "$remote/main"; then
   echo "land/pr-body: CI's pr-shape check would fail this PR; fix the title or the summary (DONE-WHEN: <bullet> → <file>::<test> lines, ## Coverage) and run again" >&2
   exit 1
 fi
-echo "land/pr-body: wrote $out; the review covers the pushed head $head and the draft passes pr-shape"
+echo "land/pr-body: wrote $out; the review covers HEAD $head and the draft passes pr-shape"
