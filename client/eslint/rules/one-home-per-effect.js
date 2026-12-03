@@ -47,6 +47,9 @@ function packageEffect(source) {
 }
 
 function isGlobalHost(context, node) {
+  if (node.type === 'MemberExpression') {
+    return GLOBAL_HOSTS.has(propertyName(node)) && isGlobalHost(context, node.object);
+  }
   return (
     node.type === 'Identifier' && GLOBAL_HOSTS.has(node.name) && isGlobalReference(context, node)
   );
@@ -58,7 +61,10 @@ function isGlobalConsole(context, node) {
 
 function isGlobalDate(context, node) {
   if (node.type === 'Identifier') return node.name === 'Date' && isGlobalReference(context, node);
-  return propertyName(node) === 'Date' && isGlobalHost(context, node.object);
+  if (node.type === 'MemberExpression') {
+    return propertyName(node) === 'Date' && isGlobalHost(context, node.object);
+  }
+  return false;
 }
 
 function isDateNow(context, node) {
@@ -73,9 +79,39 @@ const KEYED_NODES = new Set([
   'Property',
   'PropertyDefinition',
   'MethodDefinition',
+  'TSAbstractMethodDefinition',
+  'TSAbstractPropertyDefinition',
+  'TSEnumMember',
   'TSPropertySignature',
   'TSMethodSignature',
 ]);
+
+function isTypeOnly(node) {
+  return node.importKind === 'type' || node.exportKind === 'type';
+}
+
+function isTypeOnlyDeclaration(node) {
+  return isTypeOnly(node) || (node.specifiers?.length > 0 && node.specifiers.every(isTypeOnly));
+}
+
+function isModuleSpecifierName(node) {
+  const parent = node.parent;
+  if (parent.type === 'ImportSpecifier' || parent.type === 'ImportDefaultSpecifier') return true;
+  return parent.type === 'ExportSpecifier' && parent.parent.source != null;
+}
+
+function checkPattern(pattern, init, report, context) {
+  if (isGlobalConsole(context, init)) {
+    for (const property of pattern.properties) report(property, 'console');
+    return;
+  }
+  if (!isGlobalHost(context, init)) return;
+  for (const property of pattern.properties) {
+    if (property.type !== 'Property') continue;
+    const effect = effectOfGlobalName(keyName(property.key, property.computed));
+    if (effect !== undefined) report(property, effect);
+  }
+}
 
 function isPropertyKey(node) {
   const parent = node.parent;
@@ -148,6 +184,7 @@ module.exports = {
         ) {
           report(node, 'http');
         }
+        if (node.arguments.length === 0 && isGlobalDate(context, callee)) report(node, 'clock');
         if (requireSource(node)) reportSource(node, node.arguments[0].value);
       },
       MemberExpression(node) {
@@ -166,27 +203,28 @@ module.exports = {
       },
       Identifier(node) {
         if (isPropertyKey(node) || isCallee(node) || isTypeLevel(node)) return;
+        if (isModuleSpecifierName(node)) return;
         const effect = effectOfGlobalName(node.name);
         if (effect !== undefined && isGlobalReference(context, node)) report(node, effect);
       },
       VariableDeclarator(node) {
-        const { id, init } = node;
-        if (id.type !== 'ObjectPattern' || init == null) return;
-        if (isGlobalConsole(context, init)) {
-          for (const property of id.properties) report(property, 'console');
-          return;
+        if (node.id.type === 'ObjectPattern' && node.init != null) {
+          checkPattern(node.id, node.init, report, context);
         }
-        if (!isGlobalHost(context, init)) return;
-        for (const property of id.properties) {
-          const effect = effectOfGlobalName(keyName(property.key, property.computed));
-          if (effect !== undefined) report(property, effect);
-        }
+      },
+      AssignmentExpression(node) {
+        if (node.left.type === 'ObjectPattern')
+          checkPattern(node.left, node.right, report, context);
+      },
+      AssignmentPattern(node) {
+        if (node.left.type === 'ObjectPattern')
+          checkPattern(node.left, node.right, report, context);
       },
       ImportDeclaration(node) {
-        if (node.importKind !== 'type') reportSource(node, node.source.value);
+        if (!isTypeOnlyDeclaration(node)) reportSource(node, node.source.value);
       },
       ExportNamedDeclaration(node) {
-        if (node.source != null && node.exportKind !== 'type') {
+        if (node.source != null && !isTypeOnlyDeclaration(node)) {
           reportSource(node, node.source.value);
         }
       },

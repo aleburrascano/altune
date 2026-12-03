@@ -67,6 +67,18 @@ ruleTester.run('one-home-per-effect', rule, {
     { code: 'type Config = { fetch: (x: number) => Promise<number> };', ...outside },
     { code: 'interface Port { fetch(x: number): number; }', ...outside },
     { code: 'type Args = Parameters<typeof fetch>[0];', ...outside },
+    { code: 'import { fetch as f2 } from "./api";', ...outside },
+    { code: 'export { fetch } from "./api";', ...outside },
+    { code: 'export { fetch as get } from "./api";', ...outside },
+    {
+      code: 'abstract class Port { abstract fetch(): void; abstract localStorage: number; }',
+      ...outside,
+    },
+    { code: 'enum Verb { fetch, localStorage }', ...outside },
+    { code: 'import { type SecureStoreOptions } from "expo-secure-store";', ...outside },
+    { code: 'const { a, ...rest } = globalThis;', ...outside },
+    { code: 'function g({ fetch }) { return fetch; }', ...outside },
+    { code: '(() => 1)(); (0, run)();', ...outside },
   ],
   invalid: [
     { code: 'const at = Date.now();', ...outside, errors: clock },
@@ -122,5 +134,9 @@ ruleTester.run('one-home-per-effect', rule, {
     { code: 'localStorage.getItem("k");', filename: 'src/a.web.ts', errors: webStorage },
     { code: 'const x = window.localStorage;', ...inHome('clock'), errors: webStorage },
     { code: 'const x = window.localStorage;', ...inHome('secureStore'), errors: webStorage },
+    { code: 'Date();', ...outside, errors: clock },
+    { code: 'await globalThis.window.fetch("u");', ...outside, errors: http },
+    { code: '({ fetch: f } = globalThis);', ...outside, errors: http },
+    { code: 'function g({ fetch } = globalThis) { return 1; }', ...outside, errors: http },
   ],
 });
