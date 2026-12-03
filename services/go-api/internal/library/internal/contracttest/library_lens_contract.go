@@ -281,6 +281,7 @@ func (s *libraryLensSuite) tracksPageWithExactTotal(t *testing.T) {
 		wantLen       int
 		wantTotal     int
 	}{
+		{"zero limit is an empty page with the full total", "", 0, 0, 0, 5},
 		{"unfiltered full page", "", 2, 0, 2, 5},
 		{"unfiltered middle page", "", 2, 2, 2, 5},
 		{"unfiltered short last page", "", 2, 4, 1, 5},

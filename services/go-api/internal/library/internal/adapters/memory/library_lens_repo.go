@@ -40,14 +40,13 @@ func containsFold(text, loweredNeedle string) bool {
 
 func trackOrder(sort domain.LibrarySort) func(a, b *domain.Track) int {
 	return func(a, b *domain.Track) int {
-		var primary int
+		primary := b.AddedAt().Compare(a.AddedAt())
 		switch sort {
 		case domain.SortAlphabetical:
 			primary = cmp.Compare(strings.ToLower(a.Title()), strings.ToLower(b.Title()))
 		case domain.SortYear:
 			primary = yearsDescendingUnknownLast(a.Year(), b.Year())
 		case domain.SortRecent:
-			primary = b.AddedAt().Compare(a.AddedAt())
 		}
 		return cmp.Or(primary, cmp.Compare(b.ID().String(), a.ID().String()))
 	}
@@ -144,14 +143,13 @@ func (r *TrackRepo) ListAlbumsForUser(_ context.Context, userId sharedids.UserId
 
 func albumGroupOrder(sort domain.LibrarySort) func(a, b *lensGroup) int {
 	return func(a, b *lensGroup) int {
-		var primary int
+		primary := b.latest.Compare(a.latest)
 		switch sort {
 		case domain.SortAlphabetical:
 			primary = cmp.Compare(a.album, b.album)
 		case domain.SortYear:
 			primary = yearsDescendingUnknownLast(a.year, b.year)
 		case domain.SortRecent:
-			primary = b.latest.Compare(a.latest)
 		}
 		return cmp.Or(primary, cmp.Compare(a.key, b.key))
 	}
