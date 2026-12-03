@@ -26,7 +26,7 @@ rule_reports=$(awk '
   }
 ' "${rule_files[@]}")
 mapfile -t rules < <(awk -F'\t' '$1 != "" { print $1 }' <<<"$rule_reports" | sort -u)
-[ ${#rules[@]} -gt 0 ] || { echo "ruleguard-selftest: no rule function (func name(m dsl.Matcher)) in ${rule_files[*]}" >&2; exit 3; }
+[ ${#rules[@]} -gt 0 ] || { echo "ruleguard-selftest: no rule function (a top-level func taking a dsl.Matcher) in ${rule_files[*]}" >&2; exit 3; }
 mapfile -t signatures < <(grep -hE '^func .*Matcher\)' "${rule_files[@]}")
 declared=${#signatures[@]}
 [ "$declared" = "${#rules[@]}" ] || { echo "ruleguard-selftest: ${rule_files[*]} declare $declared functions taking a Matcher but ${#rules[@]} distinct rules were read from them, so a rule would go untested (a duplicate name or an unusual signature)" >&2; exit 3; }

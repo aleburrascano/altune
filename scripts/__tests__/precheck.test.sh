@@ -2191,6 +2191,20 @@ run_push_scoped
 forbid_log "golangci-lint run"
 forbid_log "testdata"
 
+CASE="a push that changes only a fixture in a package's own testdata runs the ruleguard self-test"
+new_repo
+add_go_fixture
+add_rules_fixture
+(
+    cd "$WORK/repo" || exit 1
+    mkdir -p services/go-api/internal/shared/s/testdata/ruleguard/a/probe
+    printf 'package probe\n\nvar Fixture = 1\n' >services/go-api/internal/shared/s/testdata/ruleguard/a/probe/p.go
+    git add -A
+    git commit -qm "add a fixture"
+)
+run_push_scoped
+expect_log "ruleguard-selftest"
+
 CASE="--full runs the ruleguard self-test and a failing one fails precheck"
 new_repo
 add_go_fixture

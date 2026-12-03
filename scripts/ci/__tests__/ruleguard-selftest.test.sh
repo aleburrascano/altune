@@ -169,6 +169,23 @@ RULES
 t 1 "a rule whose Matcher parameter is not named m is still found, and still needs fixtures" "rule gamma: no probe"
 
 new_repo
+finding _rules/testdata/ruleguard/alpha/probe/p.go "use alpha"
+finding _rules/testdata/ruleguard/beta/probe/p.go "x"
+cat >>"$repo/services/go-api/_rules/r.rules" <<'RULES'
+
+func helper() {
+	Report("x")
+}
+RULES
+t 1 "a Report text in a plain function after a rule is not that rule's message" "rule beta: probe _rules/testdata/ruleguard/beta/probe/p.go is not flagged by it"
+
+new_repo
+finding _rules/testdata/ruleguard/alpha/probe/p.go "use alpha"
+finding _rules/testdata/ruleguard/beta/probe/p.go "z"
+printf '\tReport("z")\n' >"$repo/services/go-api/_rules/s.rules"
+t 1 "a Report text at the top of the next rules file is not the last rule's message" "rule beta: probe _rules/testdata/ruleguard/beta/probe/p.go is not flagged by it"
+
+new_repo
 both_flagged
 cat >>"$repo/services/go-api/_rules/r.rules" <<'RULES'
 
