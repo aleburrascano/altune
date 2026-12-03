@@ -31,7 +31,7 @@ func TestRunBudget(t *testing.T) {
 
 func TestEvery_PanickingRunIsOneFailureAndLoopKeepsTicking(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		var bg background.Tracker
 		var jobs background.JobRegistry
@@ -69,7 +69,7 @@ func TestEvery_RefusesAMissingTicker(t *testing.T) {
 	var bg background.Tracker
 	var ran atomic.Bool
 
-	err := background.Every(context.Background(), &bg, time.Second, nil, func() { ran.Store(true) })
+	err := background.Every(t.Context(), &bg, time.Second, nil, func() { ran.Store(true) })
 	bg.Wait()
 
 	if err == nil || !strings.Contains(err.Error(), "background.Every") || !strings.Contains(err.Error(), "a repeating job needs a ticker") {
@@ -82,7 +82,7 @@ func TestEvery_RefusesAMissingTicker(t *testing.T) {
 
 func TestEvery_RunsAtAFixedRateEvenWhenARunIsSlow(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		var bg background.Tracker
 		clk := clocktest.NewManual(clock.Now())
@@ -117,7 +117,7 @@ func TestEvery_RunsAtAFixedRateEvenWhenARunIsSlow(t *testing.T) {
 func TestRunJob_OverBudgetIsCanceledAndCounted(t *testing.T) {
 	var jc background.JobControl
 	var cause error
-	background.RunJob(context.Background(), &jc, clock.Now, "wedged", 10*time.Millisecond, func(ctx context.Context) error {
+	background.RunJob(t.Context(), &jc, clock.Now, "wedged", 10*time.Millisecond, func(ctx context.Context) error {
 		<-ctx.Done()
 		cause = context.Cause(ctx)
 		return ctx.Err()
@@ -141,7 +141,7 @@ func TestRunJob_RefusesAMissingClock(t *testing.T) {
 			t.Errorf("panic = %q, ran = %v, want a refusal naming RunJob before the job runs", msg, ran.Load())
 		}
 	}()
-	background.RunJob(context.Background(), &jc, nil, "x", time.Second, func(context.Context) error {
+	background.RunJob(t.Context(), &jc, nil, "x", time.Second, func(context.Context) error {
 		ran.Store(true)
 		return nil
 	})
@@ -150,7 +150,7 @@ func TestRunJob_RefusesAMissingClock(t *testing.T) {
 func TestRunJob_ParentCanceledIsNotAFailure(t *testing.T) {
 	var jobs background.JobRegistry
 	jc := jobs.Control("cut")
-	parent, cancel := context.WithCancel(context.Background())
+	parent, cancel := context.WithCancel(t.Context())
 	background.RunJob(parent, jc, clock.Now, "cut", time.Minute, func(ctx context.Context) error {
 		cancel()
 		<-ctx.Done()
@@ -167,7 +167,7 @@ func TestRunJob_ParentCanceledIsNotAFailure(t *testing.T) {
 
 func TestEvery_JobDisabledBetweenTicksIsSkipped(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		var bg background.Tracker
 		var jobs background.JobRegistry
@@ -204,7 +204,7 @@ func TestEvery_JobDisabledBetweenTicksIsSkipped(t *testing.T) {
 func TestStartWhenLeader_AwaitFalseStartsNothing(t *testing.T) {
 	var bg background.Tracker
 	var started atomic.Int32
-	background.StartWhenLeader(context.Background(), &bg, func(context.Context) bool { return false }, []background.NamedStart{
+	background.StartWhenLeader(t.Context(), &bg, func(context.Context) bool { return false }, []background.NamedStart{
 		{Name: "a", Start: func(context.Context) { started.Add(1) }},
 		{Name: "b", Start: func(context.Context) { started.Add(1) }},
 	})
@@ -218,7 +218,7 @@ func TestStartWhenLeader_AwaitFalseStartsNothing(t *testing.T) {
 func TestStartWhenLeader_PanicInOneStartDoesNotStopTheNext(t *testing.T) {
 	var bg background.Tracker
 	var second atomic.Bool
-	background.StartWhenLeader(context.Background(), &bg, func(context.Context) bool { return true }, []background.NamedStart{
+	background.StartWhenLeader(t.Context(), &bg, func(context.Context) bool { return true }, []background.NamedStart{
 		{Name: "panicky", Start: func(context.Context) { panic("boom") }},
 		{Name: "survivor", Start: func(context.Context) { second.Store(true) }},
 	})
@@ -243,7 +243,7 @@ func healthOf(t *testing.T, jobs *background.JobRegistry, name string) backgroun
 func TestRunJob_PanicIsOneFailureLoggedWithTheJobAndItsContext(t *testing.T) {
 	ring := captureDetachedLogs(t)
 	var jc background.JobControl
-	ctx := logging.ContextWithCorrelationID(context.Background(), "corr-job-5")
+	ctx := logging.ContextWithCorrelationID(t.Context(), "corr-job-5")
 
 	background.RunJob(ctx, &jc, clock.Now, "explode", time.Second, func(context.Context) error { panic("boom") })
 
@@ -260,7 +260,7 @@ func TestRunJob_EveryLogInARunCarriesTheJobAndAFreshRunID(t *testing.T) {
 	ring := captureLogsAt(t, "info")
 	var jc background.JobControl
 	run := func(msg string) {
-		background.RunJob(context.Background(), &jc, clock.Now, "reconcile", time.Second, func(ctx context.Context) error {
+		background.RunJob(t.Context(), &jc, clock.Now, "reconcile", time.Second, func(ctx context.Context) error {
 			slog.InfoContext(ctx, msg)
 			return nil
 		})
@@ -284,7 +284,7 @@ func TestRunJob_TheBudgetWarningCarriesTheSameRunIDAsTheRunsOwnLogs(t *testing.T
 	ring := captureLogsAt(t, "info")
 	var jc background.JobControl
 
-	background.RunJob(context.Background(), &jc, clock.Now, "wedged", 10*time.Millisecond, func(ctx context.Context) error {
+	background.RunJob(t.Context(), &jc, clock.Now, "wedged", 10*time.Millisecond, func(ctx context.Context) error {
 		slog.InfoContext(ctx, "run started")
 		<-ctx.Done()
 		return ctx.Err()
@@ -302,8 +302,8 @@ func TestRunJob_RecordsTheOutcomeAtTheGivenClocksTime(t *testing.T) {
 	clk := clocktest.NewManual(at)
 	var jobs background.JobRegistry
 
-	background.RunJob(context.Background(), jobs.Control("ok"), clk.Func(), "ok", time.Minute, func(context.Context) error { return nil })
-	background.RunJob(context.Background(), jobs.Control("bad"), clk.Func(), "bad", time.Minute, func(context.Context) error { return errors.New("boom") })
+	background.RunJob(t.Context(), jobs.Control("ok"), clk.Func(), "ok", time.Minute, func(context.Context) error { return nil })
+	background.RunJob(t.Context(), jobs.Control("bad"), clk.Func(), "bad", time.Minute, func(context.Context) error { return errors.New("boom") })
 
 	if got := healthOf(t, &jobs, "ok").LastSuccess; !got.Equal(at) {
 		t.Errorf("LastSuccess = %v, want %v", got, at)

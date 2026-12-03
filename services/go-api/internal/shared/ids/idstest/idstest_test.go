@@ -2,11 +2,23 @@ package idstest_test
 
 import (
 	"altune/go-api/internal/shared/ids/idstest"
+	"altune/go-api/internal/shared/timingtest"
 	"sync"
 	"testing"
 
 	"github.com/google/uuid"
 )
+
+func TestNamed_GivesTheSameIdForTheSameNameAndADifferentOneForAnother(t *testing.T) {
+	first, again := idstest.Named("a"), idstest.Named("a")
+
+	if first != again {
+		t.Error("the same name gave two ids")
+	}
+	if first == idstest.Named("b") {
+		t.Error("two names gave one id")
+	}
+}
 
 func TestSequence_CountsUpFromOne(t *testing.T) {
 	src := idstest.Sequence()
@@ -38,11 +50,11 @@ func TestSequence_EachSourceStartsOver(t *testing.T) {
 func TestSequence_IsSafeAndUniqueAcrossGoroutines(t *testing.T) {
 	src := idstest.Sequence()
 	var mu sync.Mutex
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	seen := map[uuid.UUID]bool{}
 
 	for range 8 {
-		wg.Go(func() {
+		wg.Go(t.Context(), func() {
 			for range 500 {
 				id := src()
 				mu.Lock()

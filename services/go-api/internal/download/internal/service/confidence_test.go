@@ -178,7 +178,7 @@ func TestScoreConfidence_ATopicChannelTrackSixSecondsShortClearsTheFloor(t *test
 		Artist:         "I Santo California",
 		CatalogSources: []domain.CatalogSource{{Provider: "youtube", ExternalID: "UeGkPDoLKjI"}},
 	}
-	found, err := youtubemusic.NewSource(nil, tornerWatch{}).Find(context.Background(), req)
+	found, err := youtubemusic.NewSource(nil, tornerWatch{}).Find(t.Context(), req)
 	if err != nil || len(found) != 1 {
 		t.Fatalf("Find = %+v, %v", found, err)
 	}

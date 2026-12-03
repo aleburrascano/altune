@@ -10,6 +10,7 @@ import (
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/random"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
 	"errors"
@@ -77,7 +78,7 @@ func TestDownloadStep_Execute_Success(t *testing.T) {
 	step := newTestDownloadStep(searcher)
 	ac := &service.AcquisitionContext{Ranked: []domain.AudioCandidate{downloadtest.Candidate("https://example.com/x")}}
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute error: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -95,7 +96,7 @@ func TestDownloadStep_Execute_Success(t *testing.T) {
 
 func TestDownloadStep_Execute_NoSelected(t *testing.T) {
 	step := newTestDownloadStep(&fileWritingSearcher{})
-	if _, err := step.Execute(context.Background(), &service.AcquisitionContext{}, service.AfterSelect{}); err == nil {
+	if _, err := step.Execute(t.Context(), &service.AcquisitionContext{}, service.AfterSelect{}); err == nil {
 		t.Fatal("expected error when no candidate is selected")
 	}
 }
@@ -298,7 +299,7 @@ func TestDownloadStep_Execute_DownloadError_CleansTempDir(t *testing.T) {
 	step := newTestDownloadStep(searcher)
 	ac := &service.AcquisitionContext{Ranked: []domain.AudioCandidate{downloadtest.Candidate("https://example.com/x")}}
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err == nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err == nil {
 		t.Fatal("expected download error")
 	}
 	if ac.TempPath != "" {
@@ -319,7 +320,7 @@ func TestDownloadStep_Rollback_RemovesTempFile(t *testing.T) {
 	}
 
 	step := newTestDownloadStep(&fileWritingSearcher{})
-	if err := step.Rollback(context.Background(), &service.AcquisitionContext{TempPath: file}); err != nil {
+	if err := step.Rollback(t.Context(), &service.AcquisitionContext{TempPath: file}); err != nil {
 		t.Fatalf("Rollback error: %v", err)
 	}
 	if _, err := os.Stat(file); !os.IsNotExist(err) {
@@ -353,7 +354,7 @@ func TestDownloadStep_CancelledMidLoop_ReportsCancellationAndStops(t *testing.T)
 			name:  "cancel mid-loop, adapter drops ctx cause",
 			fetch: errors.New("yt-dlp: exit 1"),
 			newCtx: func() (context.Context, context.CancelFunc) {
-				return context.WithCancel(context.Background())
+				return context.WithCancel(t.Context())
 			},
 			wantMax: service.ProdVerifyWidth,
 		},
@@ -361,7 +362,7 @@ func TestDownloadStep_CancelledMidLoop_ReportsCancellationAndStops(t *testing.T)
 			name:  "cancel mid-loop, adapter wraps ctx cause",
 			fetch: context.Canceled,
 			newCtx: func() (context.Context, context.CancelFunc) {
-				return context.WithCancel(context.Background())
+				return context.WithCancel(t.Context())
 			},
 			wantMax: service.ProdVerifyWidth,
 		},
@@ -392,7 +393,7 @@ func TestDownloadStep_CancelledMidLoop_ReportsCancellationAndStops(t *testing.T)
 }
 
 func TestDownloadStep_CancelledOnLastCandidate_ReportsCancellation(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	fetcher := &cancellingFetcher{cancel: cancel, err: errors.New("connection reset")}
 	step := newTestDownloadStep(fetcher)
@@ -408,7 +409,7 @@ func TestDownloadStep_CancelledOnLastCandidate_ReportsCancellation(t *testing.T)
 }
 
 func TestDownloadStep_DeadlineExpiredBeforeStart_ReportsCancellation(t *testing.T) {
-	ctx, cancel := context.WithDeadline(context.Background(), clock.Now().Add(-time.Second))
+	ctx, cancel := context.WithDeadline(t.Context(), clock.Now().Add(-time.Second))
 	defer cancel()
 	fetcher := &cancellingFetcher{err: errors.New("unused")}
 	step := newTestDownloadStep(fetcher)
@@ -434,7 +435,7 @@ func TestDownloadStep_GenuineFailure_KeepsDownloadReasonAndTriesAll(t *testing.T
 		downloadtest.Candidate("https://example.com/b"),
 	}}
 
-	_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
+	_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
 	if err == nil {
 		t.Fatal("expected a download error")
 	}
@@ -458,7 +459,7 @@ func TestDownloadStep_ImplausibleSearchDuration_IsSkippedBeforeFetch(t *testing.
 		},
 	}
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute error: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -499,7 +500,7 @@ func TestDownloadStep_CandidateSearchDurationCannotDisqualify_IsStillFetched(t *
 			step := newTestDownloadStep(searcher)
 			ac := &service.AcquisitionContext{Track: tt.track, Ranked: []domain.AudioCandidate{tt.candidate}}
 
-			if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+			if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 				t.Fatalf("Execute error: %v", err)
 			}
 			removeTempDirAfter(t, ac)
@@ -526,7 +527,7 @@ func TestDownloadStep_AResolvedCandidateFarFromTheTargetLength_IsSkippedBeforeFe
 		},
 	}
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute error: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -553,7 +554,7 @@ func TestDownloadStep_SkippedCandidatesDoNotSpendTheAttemptBudget(t *testing.T) 
 	step := newTestDownloadStep(searcher)
 	ac := &service.AcquisitionContext{Track: service.TrackRef{CatalogDuration: music.KnownTrackLength(200)}, Ranked: ranked}
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute error: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -581,7 +582,7 @@ func TestDownloadStep_WidthOne_EarlierUnavailableSurvivesADifferentLastFailure(t
 	}}
 	ac := &service.AcquisitionContext{Ranked: []domain.AudioCandidate{downloadtest.Candidate("u1"), downloadtest.Candidate("u2")}}
 
-	_, err := newTestDownloadStep(fetcher, withTestVerifyWidth(1)).Execute(context.Background(), ac, service.AfterSelect{})
+	_, err := newTestDownloadStep(fetcher, withTestVerifyWidth(1)).Execute(t.Context(), ac, service.AfterSelect{})
 
 	if code := failureCodeOf(&service.StepError{Step: service.StepNameDownload, Err: err}); code != music.FailureSourceUnavailable {
 		t.Fatalf("failure code = %s, want %s", code, music.FailureSourceUnavailable)
@@ -628,7 +629,7 @@ func TestDownloadStep_WidthOne_ProbeQueueVerifiesAndFallsBack(t *testing.T) {
 		},
 	}
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute error: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -654,7 +655,7 @@ func TestDownloadStep_AllCandidatesWrongDuration_Errors(t *testing.T) {
 		Ranked: []domain.AudioCandidate{downloadtest.Candidate("https://youtube.com/watch?v=bloated", downloadtest.WithDuration(840))},
 	}
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err == nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err == nil {
 		t.Fatal("expected an error when no candidate matches the expected duration")
 	}
 	if ac.TempPath != "" {
@@ -687,7 +688,7 @@ func TestDownloadStep_AnOfficialTrackIsCheckedAgainstItsOwnLength(t *testing.T) 
 				},
 			}
 
-			_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
+			_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
 			if ac.TempPath != "" {
 				removeTempDirAfter(t, ac)
 			}
@@ -722,7 +723,7 @@ func TestDownloadStep_AResolvedTrackMustMatchTheTargetLength(t *testing.T) {
 				},
 			}
 
-			_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
+			_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
 			if ac.TempPath != "" {
 				removeTempDirAfter(t, ac)
 			}
@@ -746,7 +747,7 @@ func TestDownloadStep_AProbedFileOffTheTargetLengthIsRejectedAfterDownload(t *te
 		Ranked: []domain.AudioCandidate{art},
 	}
 
-	_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
+	_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
 	if ac.TempPath != "" {
 		removeTempDirAfter(t, ac)
 	}
@@ -772,7 +773,7 @@ func TestDownloadStep_NoExpectedDuration_SkipsVerification(t *testing.T) {
 		Ranked: []domain.AudioCandidate{downloadtest.Candidate("https://youtube.com/watch?v=whatever", downloadtest.WithDuration(840))},
 	}
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute error: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -801,7 +802,7 @@ func TestDownloadStep_WidthOne_DecodeQueueRejectsUndecodableAudio(t *testing.T) 
 		},
 	}
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute error: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -844,7 +845,7 @@ func provenISRCOf(ac *service.AcquisitionContext) (string, domain.ProofSource) {
 }
 
 func TestDownloadStep_DecodeCancelled_RecordsNoLastingRejection(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestProber(cancellingProber{cancel: cancel}))
 	ac := &service.AcquisitionContext{
@@ -873,7 +874,7 @@ func TestDownloadStep_DecodeFailureWithLiveContext_RecordsUndecodable(t *testing
 		Ranked: []domain.AudioCandidate{downloadtest.Candidate("https://youtube.com/watch?v=abcabcabcab", downloadtest.WithDuration(226))},
 	}
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err == nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err == nil {
 		t.Fatal("expected an error when the only candidate is undecodable")
 	}
 	recs := service.LastingRejections(ac.Rejections, domain.TrackID(ac.Track.ID), rejectionBasisOf(ac))
@@ -895,7 +896,7 @@ func TestDownloadStep_AllUndecodable_Errors(t *testing.T) {
 		Ranked: []domain.AudioCandidate{downloadtest.Candidate("https://youtube.com/watch?v=corruptAAAA", downloadtest.WithDuration(226))},
 	}
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err == nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err == nil {
 		t.Fatal("expected an error when the only candidate is undecodable")
 	}
 	if ac.TempPath != "" {
@@ -1078,7 +1079,7 @@ func TestCandidateLogs_StampTrackIDAndSource(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			logs := logging.CaptureJSON(t, slog.LevelDebug)
-			tt.run(context.Background(), t)
+			tt.run(t.Context(), t)
 
 			rec := findLogRecord(t, logs, tt.msg)
 			want := tt.attrs
@@ -1150,7 +1151,7 @@ func TestDownloadStep_RejectsAudioFingerprintedAsADifferentSong(t *testing.T) {
 		ac.Ranked[i].Title = "Corey Hart - Sunglasses at Night (Live)"
 	}
 
-	_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
+	_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
 	if err == nil {
 		t.Fatal("expected every candidate rejected: the fingerprint links a different song and the title names another version")
 	}
@@ -1170,7 +1171,7 @@ func TestDownloadStep_AcceptsAudioFingerprintedAsTheReferenceRecording(t *testin
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestIdentifier(identifier))
 	ac := downloadContext("mb-master")
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("audio linked to the reference recording must be accepted: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -1193,7 +1194,7 @@ func TestDownloadStep_NeverRejectsAudioTheFingerprintCannotLink(t *testing.T) {
 		downloadtest.WithDuration(236),
 	)}
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("an unlinked fingerprint is Unknown, never a rejection; the long tail must stay acquirable: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -1217,7 +1218,7 @@ func TestDownloadStep_UnknownAudioIsAccepted(t *testing.T) {
 		downloadtest.WithDuration(236),
 	)}
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("AcoustID coverage is crowd-sourced; unknown audio must be accepted: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -1232,7 +1233,7 @@ func TestDownloadStep_IdentifierErrorIsFailOpen(t *testing.T) {
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestIdentifier(identifier))
 	ac := downloadContext("mb-master")
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("acquisition must never block on a broken validator: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -1243,7 +1244,7 @@ func TestDownloadStep_NoExpectedMBIDSkipsIdentificationEntirely(t *testing.T) {
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestIdentifier(identifier))
 	ac := downloadContext("")
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -1258,7 +1259,7 @@ func TestDownloadStep_WidthOne_RejectionWalksToTheNextCandidate(t *testing.T) {
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestIdentifier(identifier), withTestVerifyWidth(1))
 	ac := downloadContext("mb-master")
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("a rejected candidate must not end the walk: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -1301,7 +1302,7 @@ func TestDownloadStep_WidthOne_LiveOnlyLinksRejectedThenCleanCandidateVerified(t
 	ac.Ranked[0].Title = "Nessun dorma (Live)"
 	ac.Ranked[1].Title = "Nessun dorma"
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -1325,7 +1326,7 @@ func TestDownloadStep_LinksToAnotherSongAreRejected(t *testing.T) {
 		ac.Ranked[i].Title = "Corey Hart - Sunglasses at Night (Live)"
 	}
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err == nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err == nil {
 		t.Fatal("expected every candidate rejected: another song linked and another version titled")
 	}
 	if len(ac.Rejections) == 0 || !strings.HasPrefix(ac.Rejections[0].Reason, "contradicted") {
@@ -1342,7 +1343,7 @@ func TestDownloadStep_LogsAudioVerdictForEveryDecision(t *testing.T) {
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestIdentifier(&stubIdentifier{match: match}))
 	ac := downloadContext("mb-master")
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -1416,7 +1417,7 @@ func TestDownloadStep_PreviewOtherVersionRejectsWithoutFullFetch(t *testing.T) {
 	ac := previewContext()
 	ac.Ranked[0].Title = "Nessun dorma (Live)"
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err == nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err == nil {
 		t.Fatal("expected the live preview to reject the only candidate")
 	}
 
@@ -1434,7 +1435,7 @@ func TestDownloadStep_AcceptedPreviewIsFollowedByOneFullFetchAndNoSecondIdentify
 	step := newTestDownloadStep(fetcher, withTestIdentifier(identifier))
 	ac := previewContext()
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -1456,7 +1457,7 @@ func TestDownloadStep_FailedPreviewFallsBackToTheFullPath(t *testing.T) {
 	step := newTestDownloadStep(fetcher, withTestIdentifier(identifier))
 	ac := previewContext()
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -1472,7 +1473,7 @@ func TestDownloadStep_PreviewIdentifyCarriesTheCandidatesFullDuration(t *testing
 	step := newTestDownloadStep(fetcher, withTestIdentifier(identifier))
 	ac := previewContext()
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -1532,7 +1533,7 @@ func TestDownloadStep_WindowedKeepsBestRankedAcceptedEvenWhenLowerRankFinishesFi
 	done := make(chan error, 1)
 
 	go func() {
-		_, err := newTestDownloadStep(fetcher, withTestVerifyWidth(2)).Execute(context.Background(), ac, service.AfterSelect{})
+		_, err := newTestDownloadStep(fetcher, withTestVerifyWidth(2)).Execute(t.Context(), ac, service.AfterSelect{})
 		done <- err
 	}()
 	for range 2 {
@@ -1561,28 +1562,27 @@ func sharedLimiterCapsInFlightFetches(t *testing.T) {
 	gate := make(chan struct{})
 	fetcher := newGatedFetcher(map[string]chan struct{}{"a": gate, "b": gate})
 	limiter := service.MustLimitedTo(6)
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	execute := func(step *service.DownloadStep, urls ...string) {
-		defer wg.Done()
 		ranked := make([]domain.AudioCandidate, 0, len(urls))
 		for _, u := range urls {
 			ranked = append(ranked, downloadtest.Candidate(u))
 		}
 		ac := &service.AcquisitionContext{Ranked: ranked}
-		if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err == nil {
+		if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err == nil {
 			_ = os.RemoveAll(filepath.Dir(ac.TempPath))
 		}
 	}
 
-	wg.Add(3)
 	for range 3 {
-		go execute(newTestDownloadStep(fetcher, withTestVerifyWidth(2), withTestLimit(limiter)), "a", "b")
+		wg.Go(t.Context(), func() {
+			execute(newTestDownloadStep(fetcher, withTestVerifyWidth(2), withTestLimit(limiter)), "a", "b")
+		})
 	}
 	for range 6 {
 		<-fetcher.started
 	}
-	wg.Add(1)
-	go execute(newTestDownloadStep(fetcher, withTestLimit(limiter)), "seventh")
+	wg.Go(t.Context(), func() { execute(newTestDownloadStep(fetcher, withTestLimit(limiter)), "seventh") })
 
 	synctest.Wait()
 	select {
@@ -1629,7 +1629,7 @@ func TestDownloadStep_IdentifierErrorRecordsAnIdentifyFailedSkip(t *testing.T) {
 	ac := downloadContext("mb-master")
 	ac.Track.CatalogDuration = music.KnownTrackLength(200)
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -1645,7 +1645,7 @@ func TestDownloadStep_FailedPreviewIdentifyRecordsAPreviewFallbackSkip(t *testin
 	ac := previewContext()
 	ac.Track.CatalogDuration = music.KnownTrackLength(250)
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -1662,7 +1662,7 @@ func TestDownloadStep_ThrottledIdentifyLogsThrottledAndLeavesIdentityUnverified(
 	ac.Identity = domain.ResolvedRecording{MBID: "mb-want"}
 	throttled := fmt.Errorf("acoustid lookup: %w", domain.ErrIdentifyThrottled)
 
-	runDownloadForLog(context.Background(), t, ac,
+	runDownloadForLog(t.Context(), t, ac,
 		withTestIdentifier(&stubIdentifier{err: throttled}))
 
 	findLogRecord(t, logs, "acquisition.identify_throttled")
@@ -1681,7 +1681,7 @@ func TestDownloadStep_ThrottledPreviewLogsThrottledNotPreviewFallback(t *testing
 	step := newTestDownloadStep(fetcher, withTestIdentifier(identifier))
 	ac := previewContext()
 
-	_, _ = step.Execute(context.Background(), ac, service.AfterSelect{})
+	_, _ = step.Execute(t.Context(), ac, service.AfterSelect{})
 	if ac.TempPath != "" {
 		_ = os.RemoveAll(filepath.Dir(ac.TempPath))
 	}
@@ -1707,7 +1707,7 @@ func TestDownloadStep_Execute_NestedLayout_RollbackLeavesNoTempRoot(t *testing.T
 	step := newTestDownloadStep(nestedLayoutFetcher{})
 	ac := &service.AcquisitionContext{Ranked: []domain.AudioCandidate{downloadtest.Candidate("https://example.com/x")}}
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute error: %v", err)
 	}
 	root := ac.TempDir
@@ -1715,7 +1715,7 @@ func TestDownloadStep_Execute_NestedLayout_RollbackLeavesNoTempRoot(t *testing.T
 		t.Fatalf("TempDir = %q, want the %s* MkdirTemp root", root, domain.TempDirPrefix)
 	}
 
-	if err := step.Rollback(context.Background(), ac); err != nil {
+	if err := step.Rollback(t.Context(), ac); err != nil {
 		t.Fatalf("Rollback error: %v", err)
 	}
 	if _, err := os.Stat(root); !os.IsNotExist(err) {
@@ -1748,7 +1748,7 @@ func searchThenDownloadRejectingAll(t *testing.T, down findOnlySource) (domain.A
 		fetchErr:   errors.New("exit 1"),
 	}
 	registry := service.NewSourceRegistry(down, healthy)
-	ctx := context.Background()
+	ctx := t.Context()
 	job := domain.AcquisitionJob{Attempt: 1}
 	ac := &service.AcquisitionContext{Job: job}
 	if _, err := service.NewSearchStep(registry).Execute(ctx, ac, service.PipelineStart{}); err != nil {
@@ -1826,7 +1826,7 @@ func TestDownloadStep_WalksPastUnknownFingerprintToALaterHardMatch(t *testing.T)
 			)
 			step := newTestDownloadStep(fetcher, withTestIdentifier(identifier), withTestVerifyWidth(width))
 
-			if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+			if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 				t.Fatalf("Execute: %v", err)
 			}
 			removeTempDirAfter(t, ac)
@@ -1863,7 +1863,7 @@ func TestDownloadStep_CleanHoldBeatsAHigherRankedOtherVersionHold(t *testing.T) 
 	)
 	step := newTestDownloadStep(fetcher, withTestIdentifier(identifier))
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -1884,7 +1884,7 @@ func TestDownloadStep_HeldCandidateBelowTheFloorFailsAsNoConfidentMatch(t *testi
 	ac := heldTrackContext(downloadtest.Candidate("reupload", downloadtest.WithChannel("chill uploads"), downloadtest.WithDuration(256)))
 	step := newTestDownloadStep(fetcher, withTestIdentifier(&urlIdentifier{fetcher: fetcher}))
 
-	_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
+	_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
 
 	if !errors.Is(err, service.ErrNoConfidentMatch) {
 		t.Fatalf("err = %v, want ErrNoConfidentMatch", err)
@@ -1905,7 +1905,7 @@ func TestDownloadStep_OtherVersionOfTheWrongLengthIsNeverStored(t *testing.T) {
 	prober := scriptedProber{duration: 245}
 	step := newTestDownloadStep(fetcher, withTestProber(prober))
 
-	_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
+	_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
 
 	if !errors.Is(err, service.ErrNoConfidentMatch) {
 		t.Fatalf("err = %v, want ErrNoConfidentMatch", err)
@@ -1916,7 +1916,7 @@ func TestDownloadStep_EveryCandidateImplausibleFailsAsNoConfidentMatch(t *testin
 	ac := heldTrackContext(downloadtest.Candidate("far", downloadtest.WithDuration(100)))
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true})
 
-	_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
+	_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
 
 	if !errors.Is(err, service.ErrNoConfidentMatch) {
 		t.Fatalf("err = %v, want ErrNoConfidentMatch", err)
@@ -1943,7 +1943,7 @@ func TestDownloadStep_WindowedPanickingAttemptIsRejectedAndOthersStillWin(t *tes
 	fetcher := &panickingFetcher{inner: inner, url: "rank1"}
 	ac := &service.AcquisitionContext{Ranked: []domain.AudioCandidate{downloadtest.Candidate("rank1"), downloadtest.Candidate("rank2")}}
 
-	_, err := newTestDownloadStep(fetcher, withTestVerifyWidth(2)).Execute(context.Background(), ac, service.AfterSelect{})
+	_, err := newTestDownloadStep(fetcher, withTestVerifyWidth(2)).Execute(t.Context(), ac, service.AfterSelect{})
 	if err != nil {
 		t.Fatalf("Execute error: %v", err)
 	}
@@ -1961,7 +1961,7 @@ func TestDownloadStep_WindowedAllAttemptsPanickingReturnsErrorNotCrash(t *testin
 	fetcher := &panickingFetcher{inner: inner, url: "only"}
 	ac := &service.AcquisitionContext{Ranked: []domain.AudioCandidate{downloadtest.Candidate("only")}}
 
-	_, err := newTestDownloadStep(fetcher, withTestVerifyWidth(2)).Execute(context.Background(), ac, service.AfterSelect{})
+	_, err := newTestDownloadStep(fetcher, withTestVerifyWidth(2)).Execute(t.Context(), ac, service.AfterSelect{})
 
 	if err == nil {
 		t.Fatal("Execute should fail when every attempt panics")
@@ -1981,7 +1981,7 @@ func TestDownloadStep_ProbeErrorIsAcceptedAndRecordsAProbeFailedSkip(t *testing.
 	ac := downloadContext("")
 	ac.Track.CatalogDuration = music.KnownTrackLength(200)
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -2001,7 +2001,7 @@ func TestDownloadStep_AProbeNoRecordingCanHaveIsAProbeFailureAndNothingIsRecorde
 			ac := downloadContext("")
 			ac.Track.CatalogDuration = music.KnownTrackLength(200)
 
-			if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+			if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 				t.Fatalf("Execute: %v", err)
 			}
 			removeTempDirAfter(t, ac)
@@ -2022,7 +2022,7 @@ func TestDownloadStep_APlausibleProbeIsRecordedAsTheProbedLength(t *testing.T) {
 	ac := downloadContext("")
 	ac.Track.CatalogDuration = music.KnownTrackLength(200)
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -2039,7 +2039,7 @@ func TestDownloadStep_UnknownDurationIsAcceptedAndRecordsANoDurationSkip(t *test
 	ac := downloadContext("")
 	ac.Track.CatalogDuration = music.TrackLength{}
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -2057,7 +2057,7 @@ func TestDownloadStep_SuccessfulProbeRecordsNoSkip(t *testing.T) {
 	ac := downloadContext("")
 	ac.Track.CatalogDuration = music.KnownTrackLength(200)
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -2095,7 +2095,7 @@ func TestDownloadStep_HungFirstCandidateDoesNotStarveFallbackSource(t *testing.T
 		downloadtest.Candidate("u1", downloadtest.WithSource("ytmusic")),
 		downloadtest.Candidate("u2", downloadtest.WithSource("ytdlp")),
 	}}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 
 	_, err := newTestDownloadStep(fetcher, withTestCandidateTimeout(50*time.Millisecond)).Execute(ctx, ac, service.AfterSelect{})
@@ -2111,7 +2111,7 @@ func TestDownloadStep_HungFirstCandidateDoesNotStarveFallbackSource(t *testing.T
 func TestDownloadStep_EveryCandidateTimingOutIsTransient(t *testing.T) {
 	fetcher := &scriptedSourceFetcher{hangURL: "u1", calls: map[domain.SourceName]int{}}
 	ac := &service.AcquisitionContext{Ranked: []domain.AudioCandidate{downloadtest.Candidate("u1", downloadtest.WithSource("ytmusic"))}}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 
 	_, err := newTestDownloadStep(fetcher, withTestCandidateTimeout(20*time.Millisecond)).Execute(ctx, ac, service.AfterSelect{})
@@ -2134,7 +2134,7 @@ func TestDownloadStep_UnavailableSourceIsFetchedOncePerJob(t *testing.T) {
 			}
 			ac := &service.AcquisitionContext{Ranked: ranked}
 
-			_, err := newTestDownloadStep(fetcher, withTestVerifyWidth(width)).Execute(context.Background(), ac, service.AfterSelect{})
+			_, err := newTestDownloadStep(fetcher, withTestVerifyWidth(width)).Execute(t.Context(), ac, service.AfterSelect{})
 
 			if code := failureCodeOf(&service.StepError{Step: service.StepNameDownload, Err: err}); code != music.FailureSourceUnavailable {
 				t.Fatalf("failure code = %s, want %s", code, music.FailureSourceUnavailable)
@@ -2152,7 +2152,7 @@ func TestDownloadStep_WorkspaceRejectedCandidateLeavesNoLiveDir(t *testing.T) {
 	step := mustNewDownloadStep(&fileWritingSearcher{err: errors.New("boom")}, ws, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited())
 	ac := &service.AcquisitionContext{Ranked: []domain.AudioCandidate{downloadtest.Candidate("https://example.com/x")}}
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err == nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err == nil {
 		t.Fatal("expected download error")
 	}
 
@@ -2172,7 +2172,7 @@ func TestDownloadStep_WorkspaceWindowRemovesLoserAndKeepsWinnerUntilCleanup(t *t
 	done := make(chan error, 1)
 
 	go func() {
-		_, err := mustNewDownloadStep(fetcher, ws, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited(), withTestVerifyWidth(2)).Execute(context.Background(), ac, service.AfterSelect{})
+		_, err := mustNewDownloadStep(fetcher, ws, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited(), withTestVerifyWidth(2)).Execute(t.Context(), ac, service.AfterSelect{})
 		done <- err
 	}()
 	for range 2 {
@@ -2198,7 +2198,7 @@ func TestDownloadStep_WorkspaceWindowRemovesLoserAndKeepsWinnerUntilCleanup(t *t
 		t.Errorf("winner dir should survive until cleanup: %v", err)
 	}
 
-	service.CleanupTemp(context.Background(), ws, ac)
+	service.CleanupTemp(t.Context(), ws, ac)
 
 	if ws.removedCount(winner) != 1 {
 		t.Errorf("winner dir removed %d times by CleanupTemp, want 1", ws.removedCount(winner))
@@ -2214,7 +2214,7 @@ func TestDownloadStep_WorkspacePreviewDirCreatedAndRemovedAfterIdentify(t *testi
 	identifier := &durationRecordingIdentifier{match: previewMatch("mb-live", "Nessun dorma (live)")}
 	step := mustNewDownloadStep(fetcher, ws, identifier, memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited())
 
-	if _, err := step.Execute(context.Background(), previewContext(), service.AfterSelect{}); err == nil {
+	if _, err := step.Execute(t.Context(), previewContext(), service.AfterSelect{}); err == nil {
 		t.Fatal("expected the live preview to reject the only candidate")
 	}
 
@@ -2241,7 +2241,7 @@ func TestDownloadStep_WorkspaceRollbackWithOnlyTempPathRemovesThatFile(t *testin
 	}
 
 	step := mustNewDownloadStep(&fileWritingSearcher{}, ws, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited())
-	if err := step.Rollback(context.Background(), &service.AcquisitionContext{TempPath: file}); err != nil {
+	if err := step.Rollback(t.Context(), &service.AcquisitionContext{TempPath: file}); err != nil {
 		t.Fatalf("Rollback error: %v", err)
 	}
 
@@ -2268,7 +2268,7 @@ func TestDownloadStep_CandidateDownloadFailedLogRedactsCookiePath(t *testing.T) 
 	step := newTestDownloadStep(&fileWritingSearcher{err: ytdlpCookieErr()})
 	ac := &service.AcquisitionContext{Ranked: []domain.AudioCandidate{downloadtest.Candidate("https://example.com/x", downloadtest.WithSource("youtube"))}}
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err == nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err == nil {
 		t.Fatal("expected download error")
 	}
 
@@ -2337,7 +2337,7 @@ func TestDownloadStep_SoftNeedsTheSameVersionLabels(t *testing.T) {
 				ac.Ranked[i].Title = tt.title
 			}
 
-			_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
+			_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
 			if tt.wantReject != "" {
 				if err == nil || len(ac.Rejections) == 0 || !strings.HasPrefix(ac.Rejections[0].Reason, tt.wantReject) {
 					t.Fatalf("err = %v, rejections = %+v, want every candidate rejected as %q", err, ac.Rejections, tt.wantReject)
@@ -2388,7 +2388,7 @@ func TestDownloadStep_ASoftVerdictIsAcceptedButNotIdentityVerified(t *testing.T)
 				ac.Ranked[i].Title = ""
 			}
 
-			if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+			if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 				t.Fatalf("Execute: %v", err)
 			}
 			removeTempDirAfter(t, ac)
@@ -2425,7 +2425,7 @@ func TestDownloadStep_WidthOne_VersionLookupsAreCappedAndCachedPerJob(t *testing
 		ac.Ranked[i].Title = "Sunglasses at Night (Acoustic)"
 	}
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err == nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err == nil {
 		t.Fatal("expected every candidate rejected as another version")
 	}
 	if len(ac.Rejections) != 2 {
@@ -2450,7 +2450,7 @@ func versionLookupsFor(t *testing.T, match domain.RecordingMatch, otherTitled ..
 	ac.Ranked = ac.Ranked[:1]
 	t.Cleanup(func() { _ = os.RemoveAll(filepath.Dir(ac.TempPath)) })
 
-	_, _ = step.Execute(context.Background(), ac, service.AfterSelect{})
+	_, _ = step.Execute(t.Context(), ac, service.AfterSelect{})
 	return lookup.calls
 }
 
@@ -2485,7 +2485,7 @@ func TestDownloadStep_AnOtherVersionWithNoKnownLengthIsNeverStored(t *testing.T)
 	ac.Track.CatalogDuration = music.TrackLength{}
 	step := newTestDownloadStep(fetcher, withTestProber(scriptedProber{duration: 236}))
 
-	_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
+	_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
 
 	if !errors.Is(err, service.ErrNoConfidentMatch) {
 		t.Fatalf("err = %v, want ErrNoConfidentMatch", err)
@@ -2504,7 +2504,7 @@ func TestDownloadStep_AFingerprintedOtherVersionWithNoKnownLengthIsNeverStored(t
 	ac.Track.CatalogDuration = music.TrackLength{}
 	step := newTestDownloadStep(fetcher, withTestIdentifier(identifier), withTestProber(scriptedProber{duration: 236}))
 
-	_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
+	_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
 
 	if !errors.Is(err, service.ErrNoConfidentMatch) {
 		t.Fatalf("err = %v, want ErrNoConfidentMatch", err)
@@ -2516,7 +2516,7 @@ func TestDownloadStep_AFingerprintNamingAnotherSongIsOneSourceSoItIsHeldAndNever
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestIdentifier(identifier))
 	ac := downloadContext("mb-master")
 
-	_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
+	_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
 
 	if !errors.Is(err, service.ErrNoConfidentMatch) || len(ac.Rejections) != 0 || identifier.calls != 2 {
 		t.Errorf("err = %v, rejections = %+v, identify calls = %d, want both candidates fingerprinted and held, none rejected", err, ac.Rejections, identifier.calls)
@@ -2532,7 +2532,7 @@ func TestDownloadStep_AFingerprintNamingAnotherSongAndATitleWithOtherVersionTags
 		downloadtest.WithTitle("Corey Hart - Sunglasses at Night (Live)"),
 	)}
 
-	_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
+	_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
 
 	if err == nil || len(ac.Rejections) != 1 || ac.Rejections[0].Stage != service.RejectFingerprint || !strings.HasPrefix(ac.Rejections[0].Reason, "contradicted") {
 		t.Errorf("err = %v, rejections = %+v, want one fingerprint rejection: two sources agree the file is something else", err, ac.Rejections)
@@ -2562,7 +2562,7 @@ func TestDownloadStep_TheGradeOfAVerifiedFileIsTheJudgesAndFollowsTheSource(t *t
 			ac := downloadContext("mb-master")
 			ac.Ranked = []domain.AudioCandidate{tc.candidate}
 
-			if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+			if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 				t.Fatalf("Execute: %v", err)
 			}
 			removeTempDirAfter(t, ac)
@@ -2585,7 +2585,7 @@ func TestDownloadStep_ATrackWithNoCatalogIdentityIsGradedBestAvailable(t *testin
 		)},
 	}
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -2600,7 +2600,7 @@ func TestDownloadStep_ASameTitleLinkWhoseVersionWasNeverLookedUpIsNeverLikely(t 
 	step := newTestDownloadStep(&fileWritingSearcher{writeFile: true}, withTestIdentifier(&stubIdentifier{match: match}))
 	ac := downloadContext("mb-master")
 
-	_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
+	_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
 
 	if !errors.Is(err, service.ErrNoConfidentMatch) || ac.IdentityVerified {
 		t.Errorf("err = %v, identity verified = %v, want the unverifiable duplicate held as unknown", err, ac.IdentityVerified)
@@ -2619,7 +2619,7 @@ func TestDownloadStep_ALinkWithNoMBIDNamesNothingSoItNeverContradicts(t *testing
 		downloadtest.WithTitle("Corey Hart - Sunglasses at Night (Live)"),
 	)}
 
-	_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
+	_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
 
 	if len(ac.Rejections) != 0 || !errors.Is(err, service.ErrNoConfidentMatch) {
 		t.Errorf("err = %v, rejections = %+v, want the nameless link ignored and the lone title tag held as unknown", err, ac.Rejections)
@@ -2631,7 +2631,7 @@ func TestDownloadStep_AZeroFloorIsUsedAsGiven(t *testing.T) {
 	ac := heldTrackContext(downloadtest.Candidate("reupload", downloadtest.WithChannel("chill uploads"), downloadtest.WithDuration(236)))
 	step := newTestDownloadStep(fetcher, withTestIdentifier(&urlIdentifier{fetcher: fetcher}), withTestStepFloor(0))
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("a floor of 0 should store the held candidate, got %v", err)
 	}
 }
@@ -2663,7 +2663,7 @@ func TestDownloadStep_AnOtherVersionIsStoredOrRejectedByItsProbedLength(t *testi
 			ac.Track = service.TrackRef{Title: "Song", Artist: "Artist", CatalogDuration: music.KnownTrackLength(200)}
 			step := newTestDownloadStep(newGatedFetcher(nil), withTestProber(scriptedProber{duration: tt.probed}), withTestStepFloor(0))
 
-			_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
+			_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
 
 			if !tt.rejected {
 				if err != nil {
@@ -2744,7 +2744,7 @@ func TestDownloadStep_ACancelledWindowSiblingRecordsNoVerifySkip(t *testing.T) {
 		withTestSkips(rec), withTestVerifyWidth(2))
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -2771,7 +2771,7 @@ func TestDownloadStep_AProbeFailureOnALiveAttemptIsStillASkip(t *testing.T) {
 		withTestProber(prober), withTestSkips(rec), withTestVerifyWidth(1))
 	ac := heldTrackContext(downloadtest.Candidate("only", downloadtest.WithDuration(236)))
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -2790,7 +2790,7 @@ func TestDownloadStep_ConcurrentCandidatesShareOneVersionLookup(t *testing.T) {
 		}
 		done := make(chan error, 1)
 		go func() {
-			_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
+			_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
 			done <- err
 		}()
 		<-lookup.started
@@ -2846,11 +2846,11 @@ func TestDownloadStep_ALookupSharedWithACancelledJobStillAnswersTheOtherJob(t *t
 			}()
 			return done
 		}
-		leaderCtx, cancelLeader := context.WithCancel(context.Background())
+		leaderCtx, cancelLeader := context.WithCancel(t.Context())
 		leader := run(leaderCtx)
 		<-lookup.started
 		synctest.Wait()
-		follower := run(context.Background())
+		follower := run(t.Context())
 		synctest.Wait()
 
 		cancelLeader()
@@ -2882,7 +2882,7 @@ func TestDownloadStep_APanickingVersionLookupFailsOnlyThatLookup(t *testing.T) {
 	ac.Ranked[0].Title = ""
 	removeTempDirAfter(t, ac)
 
-	_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
+	_, err := step.Execute(t.Context(), ac, service.AfterSelect{})
 
 	if err != nil && strings.Contains(err.Error(), "panic") {
 		t.Fatalf("Execute: %v, want the lookup's panic contained as a missing fact", err)
@@ -2898,7 +2898,7 @@ func TestDownloadStep_AnEmptyFingerprintIsAVerifySkip(t *testing.T) {
 	ac := downloadContext("mb-master")
 	ac.Track.CatalogDuration = music.KnownTrackLength(200)
 
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -2932,7 +2932,7 @@ func selectedAmongMuxedAndAudioOnly(t *testing.T, width int, muxedKind domain.Ca
 	step := mustNewDownloadStep(fetcher, osWorkspace{}, &stubIdentifier{match: referenceMatch()}, memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited(), withTestVerifyWidth(width))
 	ac := downloadContext("mb-master")
 	ac.Ranked = []domain.AudioCandidate{downloadtest.Candidate(muxedURL, downloadtest.WithKind(muxedKind)), downloadtest.Candidate(audioOnlyURL, downloadtest.WithKind(domain.KindUpload))}
-	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+	if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute error: %v", err)
 	}
 	removeTempDirAfter(t, ac)
@@ -2965,7 +2965,7 @@ func TestDownloadStep_WhenEveryCandidateIsMuxedTheFirstAcceptedFileIsStored(t *t
 		step := mustNewDownloadStep(fetcher, osWorkspace{}, &stubIdentifier{match: referenceMatch()}, memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited(), withTestVerifyWidth(width))
 		ac := downloadContext("mb-master")
 		ac.Ranked = []domain.AudioCandidate{downloadtest.Candidate(firstURL, downloadtest.WithKind(domain.KindUpload)), downloadtest.Candidate(secondURL, downloadtest.WithKind(domain.KindUpload))}
-		if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
+		if _, err := step.Execute(t.Context(), ac, service.AfterSelect{}); err != nil {
 			t.Fatalf("width %d: Execute error: %v", width, err)
 		}
 		if ac.Selected.URL != firstURL {
@@ -2988,7 +2988,7 @@ func TestResolvedIdentity_StandingInTheDarkCatalogLengthConflictReachesTheReader
 		Verdict: service.AudioVerdict{Kind: service.VerdictHard, Surviving: []domain.LinkedRecording{{MBID: mbid}}},
 	}
 
-	service.ResolveIdentity(context.Background(), resolver, ac)
+	service.ResolveIdentity(t.Context(), resolver, ac)
 
 	if ac.Identity.ReferenceDoubted || ac.Identity.Duration != music.KnownTrackLength(197) {
 		t.Fatalf("identity = %+v, want the 197s reference undoubted", ac.Identity)
@@ -3009,7 +3009,7 @@ func TestDownloadStep_RollbackLogsAScratchFolderItCouldNotRemove(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelDebug)
 	step := mustNewDownloadStep(&fileWritingSearcher{}, failingRemoveWorkspace{}, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited())
 
-	if err := step.Rollback(context.Background(), &service.AcquisitionContext{TempDir: "/tmp/altune-acquire-x"}); err != nil {
+	if err := step.Rollback(t.Context(), &service.AcquisitionContext{TempDir: "/tmp/altune-acquire-x"}); err != nil {
 		t.Fatalf("Rollback: %v, want nil", err)
 	}
 

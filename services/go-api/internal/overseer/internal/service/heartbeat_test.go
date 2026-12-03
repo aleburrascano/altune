@@ -35,11 +35,11 @@ func TestHeartbeatCollectStoreSnapshot(t *testing.T) {
 	}
 
 	for i := 0; i < 3; i++ {
-		signals, err := b.Collect(context.Background())
+		signals, err := b.Collect(t.Context())
 		if err != nil {
 			t.Fatalf("Collect: %v", err)
 		}
-		b.Store(context.Background(), signals)
+		b.Store(t.Context(), signals)
 	}
 
 	if got := len(snapshotData(t, b.Snapshot()).Ticks); got != 3 {
@@ -58,11 +58,11 @@ func TestHeartbeatHeadlineTracksTheTicks(t *testing.T) {
 	}
 
 	for i := 0; i < 3; i++ {
-		signals, err := b.Collect(context.Background())
+		signals, err := b.Collect(t.Context())
 		if err != nil {
 			t.Fatalf("Collect: %v", err)
 		}
-		b.Store(context.Background(), signals)
+		b.Store(t.Context(), signals)
 	}
 
 	snap := b.Snapshot()
@@ -77,8 +77,8 @@ func TestHeartbeatHeadlineTracksTheTicks(t *testing.T) {
 func TestHeartbeatStaysBounded(t *testing.T) {
 	b := newHeartbeat()
 	for i := 0; i < 500; i++ {
-		signals, _ := b.Collect(context.Background())
-		b.Store(context.Background(), signals)
+		signals, _ := b.Collect(t.Context())
+		b.Store(t.Context(), signals)
 	}
 	if got := len(snapshotData(t, b.Snapshot()).Ticks); got != 60 {
 		t.Errorf("ticks = %d, want cap 60", got)
@@ -87,7 +87,7 @@ func TestHeartbeatStaysBounded(t *testing.T) {
 
 func TestHeartbeatWithNoClockUsesTheWallClock(t *testing.T) {
 	before := clock.Now()
-	signals, err := service.NewHeartbeatBucket(service.HeartbeatDeps{Now: clock.Now}).Collect(context.Background())
+	signals, err := service.NewHeartbeatBucket(service.HeartbeatDeps{Now: clock.Now}).Collect(t.Context())
 	if err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
@@ -169,11 +169,11 @@ func TestCollectRecordsTickGapOncePerTickAfterTheFirst(t *testing.T) {
 	b.UseSeries(series)
 
 	for i := 0; i < 3; i++ {
-		signals, err := b.Collect(context.Background())
+		signals, err := b.Collect(t.Context())
 		if err != nil {
 			t.Fatalf("Collect: %v", err)
 		}
-		b.Store(context.Background(), signals)
+		b.Store(t.Context(), signals)
 	}
 
 	got := series.named("tick_gap_ms")
@@ -197,7 +197,7 @@ func TestKeySeriesIsTickGapMS(t *testing.T) {
 
 func TestHeartbeatCollectWithoutSeriesStillCollects(t *testing.T) {
 	b := newHeartbeat()
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect with no series wired: %v", err)
 	}
 }

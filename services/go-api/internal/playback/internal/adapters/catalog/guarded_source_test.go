@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"fmt"
@@ -14,8 +15,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 const (
@@ -134,12 +133,13 @@ type nowPlayingLookup interface {
 }
 
 func lookup(ctx context.Context, reader nowPlayingLookup, user ids.UserId) (*ports.NowPlayingTrack, error) {
-	return reader.Lookup(ctx, user, uuid.New().String())
+	return reader.Lookup(ctx, user, ids.Real().String())
 }
 
-func rejected(reader nowPlayingLookup, m *recordingMetrics, user ids.UserId) bool {
+func rejected(t *testing.T, reader nowPlayingLookup, m *recordingMetrics, user ids.UserId) bool {
+	t.Helper()
 	before := m.read(&m.breakerRejected)
-	_, _ = lookup(context.Background(), reader, user)
+	_, _ = lookup(t.Context(), reader, user)
 	return m.read(&m.breakerRejected) > before
 }
 
@@ -152,7 +152,7 @@ func TestLookup_MalformedTrackId_EmitsDistinguishableSignal(t *testing.T) {
 	}), noopEnrichmentMetrics{}, clock.Now, defaultLookupTimeout)
 	user := testUser()
 
-	track, err := reader.Lookup(logging.ContextWithSubjectUser(context.Background(), user.String()), user, "not-a-uuid")
+	track, err := reader.Lookup(logging.ContextWithSubjectUser(t.Context(), user.String()), user, "not-a-uuid")
 	if !errors.Is(err, domain.ErrNowPlayingTrackNotFound) || track != nil {
 		t.Fatalf("malformed id must degrade to track-absent, got track=%v err=%v", track, err)
 	}
@@ -216,20 +216,16 @@ func TestNewNowPlayingReader_RequiresItsMetricsClockAndTimeout(t *testing.T) {
 }
 
 func TestMustNewNowPlayingReader_PanicsOnANilClock(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Fatal("MustNewNowPlayingReader accepted a nil clock")
-		}
-	}()
-
-	newReader(absentSource(), noopEnrichmentMetrics{}, nil, defaultLookupTimeout)
+	timingtest.ExpectPanic(t, "MustNewNowPlayingReader accepted a nil clock", func() {
+		newReader(absentSource(), noopEnrichmentMetrics{}, nil, defaultLookupTimeout)
+	})
 }
 
 func TestLookup_ValidButAbsentTrack_StaysSilent(t *testing.T) {
 	logs := captureLogs(t)
 	reader := newReader(absentSource(), noopEnrichmentMetrics{}, clock.Now, defaultLookupTimeout)
 
-	track, err := lookup(context.Background(), reader, testUser())
+	track, err := lookup(t.Context(), reader, testUser())
 	if !errors.Is(err, domain.ErrNowPlayingTrackNotFound) || track != nil {
 		t.Fatalf("valid but absent track must be reported as not found, got track=%v err=%v", track, err)
 	}
@@ -243,7 +239,7 @@ func TestLookup_AbsentTrackIsNotAnEnrichmentFailureAndNeverTripsTheBreaker(t *te
 	reader := newReader(absentSource(), m, clock.Now, defaultLookupTimeout)
 
 	for range 20 {
-		if _, err := lookup(context.Background(), reader, testUser()); !errors.Is(err, domain.ErrNowPlayingTrackNotFound) {
+		if _, err := lookup(t.Context(), reader, testUser()); !errors.Is(err, domain.ErrNowPlayingTrackNotFound) {
 			t.Fatalf("Lookup error = %v, want ErrNowPlayingTrackNotFound every time", err)
 		}
 	}
@@ -253,10 +249,10 @@ func TestLookup_AbsentTrackIsNotAnEnrichmentFailureAndNeverTripsTheBreaker(t *te
 }
 
 func TestLookup_ReturnsTheSourcesTrack(t *testing.T) {
-	want := &ports.NowPlayingTrack{Id: uuid.NewString(), Title: "Track Y", Artist: "Artist", AcquisitionStatus: "ready"}
+	want := &ports.NowPlayingTrack{Id: ids.Real().String(), Title: "Track Y", Artist: "Artist", AcquisitionStatus: "ready"}
 	reader := newReader(sourceFunc(func(context.Context) (*ports.NowPlayingTrack, error) { return want, nil }), noopEnrichmentMetrics{}, clock.Now, defaultLookupTimeout)
 
-	got, err := lookup(context.Background(), reader, testUser())
+	got, err := lookup(t.Context(), reader, testUser())
 	if err != nil || got != want {
 		t.Fatalf("Lookup = (%+v, %v), want the source's track", got, err)
 	}
@@ -264,14 +260,14 @@ func TestLookup_ReturnsTheSourcesTrack(t *testing.T) {
 
 func TestLookup_PassesTheParsedIdAndUserToTheSource(t *testing.T) {
 	user := testUser()
-	id := uuid.New()
+	id := ids.Real()
 	var gotUser ids.UserId
 	var gotId ids.TrackId
 	reader := newReader(trackSourceFunc(func(userId ids.UserId, trackId ids.TrackId) {
 		gotUser, gotId = userId, trackId
 	}), noopEnrichmentMetrics{}, clock.Now, defaultLookupTimeout)
 
-	if _, err := reader.Lookup(context.Background(), user, strings.ToUpper(id.String())); err != nil {
+	if _, err := reader.Lookup(t.Context(), user, strings.ToUpper(id.String())); err != nil {
 		t.Fatalf("Lookup: %v", err)
 	}
 	if gotUser != user || gotId.String() != id.String() {
@@ -290,7 +286,7 @@ func TestLookup_EnrichmentFailure_IncrementsMetric(t *testing.T) {
 	m := &recordingMetrics{}
 	reader := newReader(failingSource(), m, clock.Now, defaultLookupTimeout)
 
-	if _, err := lookup(context.Background(), reader, testUser()); !errors.Is(err, domain.ErrTrackSourceUnavailable) {
+	if _, err := lookup(t.Context(), reader, testUser()); !errors.Is(err, domain.ErrTrackSourceUnavailable) {
 		t.Fatalf("precondition: a failing catalog lookup must surface its error, got %v", err)
 	}
 	if m.enrichmentFailed != 1 {
@@ -305,7 +301,7 @@ func TestLookup_Timeout_IncrementsBothMetrics(t *testing.T) {
 	m := &recordingMetrics{}
 	reader := newReader(blockingSource(nil), m, clock.Now, testLookupTimeout)
 
-	if _, err := lookup(context.Background(), reader, testUser()); err == nil {
+	if _, err := lookup(t.Context(), reader, testUser()); err == nil {
 		t.Fatal("precondition: a stalled catalog lookup must time out with an error")
 	}
 	if m.enrichmentFailed != 1 {
@@ -320,7 +316,7 @@ func TestLookup_ClientCancellation_RecordsNoMetric(t *testing.T) {
 	m := &recordingMetrics{}
 	reader := newReader(blockingSource(nil), m, clock.Now, testLookupTimeout)
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	if _, err := lookup(ctx, reader, testUser()); err == nil {
@@ -337,7 +333,7 @@ func TestLookup_DerivesDeadlineWhenDependencyBlocks(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, err := lookup(context.Background(), reader, testUser())
+		_, err := lookup(t.Context(), reader, testUser())
 		done <- err
 	}()
 
@@ -346,7 +342,7 @@ func TestLookup_DerivesDeadlineWhenDependencyBlocks(t *testing.T) {
 		if !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatalf("err = %v, want context.DeadlineExceeded", err)
 		}
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("Lookup did not return; no per-call deadline was derived from the request context")
 	}
 }
@@ -358,7 +354,7 @@ func TestLookup_DefaultDeadlineIsThreeSeconds(t *testing.T) {
 	reader := newReader(blockingSource(nil), noopEnrichmentMetrics{}, clock.Now, defaultLookupTimeout)
 
 	start := clock.Now()
-	_, err := lookup(context.Background(), reader, testUser())
+	_, err := lookup(t.Context(), reader, testUser())
 	elapsed := clock.Now().Sub(start)
 
 	if !errors.Is(err, context.DeadlineExceeded) {
@@ -375,13 +371,13 @@ func TestLookup_FastFailsAfterSustainedCatalogOutage(t *testing.T) {
 	user := testUser()
 
 	for i := 0; i < enrichmentFailureThreshold; i++ {
-		if _, err := lookup(context.Background(), reader, user); err == nil {
+		if _, err := lookup(t.Context(), reader, user); err == nil {
 			t.Fatalf("call %d: expected a catalog-outage error", i)
 		}
 	}
 
 	start := clock.Now()
-	_, err := lookup(context.Background(), reader, user)
+	_, err := lookup(t.Context(), reader, user)
 	elapsed := clock.Now().Sub(start)
 
 	if err == nil || m.read(&m.breakerRejected) != 1 {
@@ -400,19 +396,19 @@ func TestLookup_BreakerRecoversAfterCatalogHeals(t *testing.T) {
 	user := testUser()
 
 	for i := 0; i < enrichmentFailureThreshold; i++ {
-		_, _ = lookup(context.Background(), reader, user)
+		_, _ = lookup(t.Context(), reader, user)
 	}
-	if !rejected(reader, m, user) {
+	if !rejected(t, reader, m, user) {
 		t.Fatal("precondition: breaker should be open")
 	}
 
 	catalog.use(healthySource())
 	clock.advance(enrichmentOpenDuration + time.Second)
 
-	if _, err := lookup(context.Background(), reader, user); err != nil {
+	if _, err := lookup(t.Context(), reader, user); err != nil {
 		t.Fatalf("expected recovery once catalog healed, got err = %v", err)
 	}
-	if _, err := lookup(context.Background(), reader, user); err != nil {
+	if _, err := lookup(t.Context(), reader, user); err != nil {
 		t.Fatalf("expected breaker closed after recovery, got err = %v", err)
 	}
 }
@@ -425,22 +421,22 @@ func TestLookup_AnAbsentTrackAsTheRecoveryProbeClosesTheBreaker(t *testing.T) {
 	user := testUser()
 
 	for i := 0; i < enrichmentFailureThreshold; i++ {
-		_, _ = lookup(context.Background(), reader, user)
+		_, _ = lookup(t.Context(), reader, user)
 	}
-	if !rejected(reader, m, user) {
+	if !rejected(t, reader, m, user) {
 		t.Fatal("precondition: breaker should be open")
 	}
 
 	catalog.use(absentSource())
 	clock.advance(enrichmentOpenDuration + time.Second)
 
-	if _, err := lookup(context.Background(), reader, user); !errors.Is(err, domain.ErrNowPlayingTrackNotFound) {
+	if _, err := lookup(t.Context(), reader, user); !errors.Is(err, domain.ErrNowPlayingTrackNotFound) {
 		t.Fatalf("probe err = %v, want ErrNowPlayingTrackNotFound", err)
 	}
 	if m.breakerClosed != 1 {
 		t.Fatalf("breakerClosed = %d, want 1: an absent track answers the probe, so the catalog is up", m.breakerClosed)
 	}
-	if rejected(reader, m, user) {
+	if rejected(t, reader, m, user) {
 		t.Fatal("the next lookup was rejected: the breaker did not close")
 	}
 }
@@ -452,12 +448,12 @@ func TestLookup_AnAbsentTrackResetsTheConsecutiveFailureCount(t *testing.T) {
 	user := testUser()
 
 	for i := 0; i < enrichmentFailureThreshold-1; i++ {
-		_, _ = lookup(context.Background(), reader, user)
+		_, _ = lookup(t.Context(), reader, user)
 	}
 	catalog.use(absentSource())
-	_, _ = lookup(context.Background(), reader, user)
+	_, _ = lookup(t.Context(), reader, user)
 	catalog.use(failingSource())
-	_, _ = lookup(context.Background(), reader, user)
+	_, _ = lookup(t.Context(), reader, user)
 
 	if m.breakerOpened != 0 {
 		t.Fatalf("breakerOpened = %d, want 0: the absent track in between ended the failure streak", m.breakerOpened)
@@ -472,7 +468,7 @@ func TestLookup_BreakerStaysOpenForItsWholeWindow(t *testing.T) {
 	tripBreakerOpen(t, reader, user)
 
 	clock.advance(enrichmentOpenDuration)
-	if !rejected(reader, m, user) {
+	if !rejected(t, reader, m, user) {
 		t.Fatalf("breaker admitted a call %s after it opened, want it open for longer than that", enrichmentOpenDuration)
 	}
 }
@@ -480,7 +476,7 @@ func TestLookup_BreakerStaysOpenForItsWholeWindow(t *testing.T) {
 func tripBreakerOpen(t *testing.T, reader nowPlayingLookup, user ids.UserId) {
 	t.Helper()
 	for i := 0; i < enrichmentFailureThreshold; i++ {
-		if _, err := lookup(context.Background(), reader, user); err == nil {
+		if _, err := lookup(t.Context(), reader, user); err == nil {
 			t.Fatalf("call %d: expected a catalog-outage error", i)
 		}
 	}
@@ -493,7 +489,7 @@ func TestLookup_BreakerRejection_CountsApartFromFailures(t *testing.T) {
 	tripBreakerOpen(t, reader, user)
 
 	for i := 0; i < 2; i++ {
-		if _, err := lookup(context.Background(), reader, user); err == nil || errors.Is(err, domain.ErrTrackSourceUnavailable) {
+		if _, err := lookup(t.Context(), reader, user); err == nil || errors.Is(err, domain.ErrTrackSourceUnavailable) {
 			t.Fatalf("rejected call %d: err = %v, want the breaker's own fast-fail", i, err)
 		}
 	}
@@ -522,7 +518,7 @@ func TestLookup_BreakerStateChangesAreReported(t *testing.T) {
 	catalog.use(healthySource())
 	clock.advance(enrichmentOpenDuration + time.Second)
 
-	if _, err := lookup(context.Background(), reader, user); err != nil {
+	if _, err := lookup(t.Context(), reader, user); err != nil {
 		t.Fatalf("expected the recovery probe to succeed, got err = %v", err)
 	}
 	if m.breakerClosed != 1 {
@@ -549,14 +545,14 @@ func TestLookup_ProbeAbandonedByItsClientDoesNotWedgeBreaker(t *testing.T) {
 	user := testUser()
 
 	for i := 0; i < enrichmentFailureThreshold; i++ {
-		_, _ = lookup(context.Background(), reader, user)
+		_, _ = lookup(t.Context(), reader, user)
 	}
-	if !rejected(reader, m, user) {
+	if !rejected(t, reader, m, user) {
 		t.Fatal("precondition: breaker should be open")
 	}
 
 	clock.advance(enrichmentOpenDuration + time.Second)
-	clientCtx, disconnect := context.WithCancel(context.Background())
+	clientCtx, disconnect := context.WithCancel(t.Context())
 	defer disconnect()
 	catalog.use(clientVanishingSource(disconnect))
 	if _, err := lookup(clientCtx, reader, user); !errors.Is(err, context.Canceled) {
@@ -566,10 +562,10 @@ func TestLookup_ProbeAbandonedByItsClientDoesNotWedgeBreaker(t *testing.T) {
 	catalog.use(healthySource())
 	clock.advance(enrichmentOpenDuration + time.Second)
 
-	if _, err := lookup(context.Background(), reader, user); err != nil {
+	if _, err := lookup(t.Context(), reader, user); err != nil {
 		t.Fatalf("breaker wedged after a probe its client abandoned: %v", err)
 	}
-	if _, err := lookup(context.Background(), reader, user); err != nil {
+	if _, err := lookup(t.Context(), reader, user); err != nil {
 		t.Fatalf("expected breaker closed after the recovery probe succeeded, got err = %v", err)
 	}
 }
@@ -581,7 +577,7 @@ func TestLookup_AProbeThatNeverSettlesLosesItsLeaseAfterThirtySeconds(t *testing
 	reader := newReader(catalog, m, clock.read, time.Minute)
 	user := testUser()
 	for i := 0; i < enrichmentFailureThreshold; i++ {
-		_, _ = lookup(context.Background(), reader, user)
+		_, _ = lookup(t.Context(), reader, user)
 	}
 	clock.advance(enrichmentOpenDuration + time.Second)
 
@@ -594,7 +590,7 @@ func TestLookup_AProbeThatNeverSettlesLosesItsLeaseAfterThirtySeconds(t *testing
 	probeDone := make(chan struct{})
 	go func() {
 		defer close(probeDone)
-		_, _ = lookup(context.Background(), reader, user)
+		_, _ = lookup(t.Context(), reader, user)
 	}()
 	<-started
 	defer func() {
@@ -604,12 +600,12 @@ func TestLookup_AProbeThatNeverSettlesLosesItsLeaseAfterThirtySeconds(t *testing
 
 	catalog.use(healthySource())
 	clock.advance(enrichmentProbeLease)
-	if !rejected(reader, m, user) {
+	if !rejected(t, reader, m, user) {
 		t.Fatal("a second probe was admitted at exactly the lease, want it refused while the first probe is in flight")
 	}
 
 	clock.advance(time.Nanosecond)
-	if _, err := lookup(context.Background(), reader, user); err != nil {
+	if _, err := lookup(t.Context(), reader, user); err != nil {
 		t.Fatalf("breaker still refusing after the probe lease expired: %v", err)
 	}
 }
@@ -620,14 +616,14 @@ func TestLookup_ClientCancellationDoesNotTripBreaker(t *testing.T) {
 	user := testUser()
 
 	for i := 0; i < enrichmentFailureThreshold+2; i++ {
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		if _, err := lookup(ctx, reader, user); err == nil {
 			t.Fatalf("call %d: expected a canceled-context error", i)
 		}
 	}
 
-	if rejected(reader, m, user) {
+	if rejected(t, reader, m, user) {
 		t.Fatal("client cancellations must not trip the enrichment breaker")
 	}
 }
@@ -638,7 +634,7 @@ func TestLookup_PermanentRowErrorsLeaveBreakerClosed(t *testing.T) {
 	user := testUser()
 
 	for i := 0; i < enrichmentFailureThreshold; i++ {
-		if _, err := lookup(context.Background(), reader, user); err == nil {
+		if _, err := lookup(t.Context(), reader, user); err == nil {
 			t.Fatalf("call %d: expected the row error to surface", i)
 		}
 	}
@@ -647,7 +643,7 @@ func TestLookup_PermanentRowErrorsLeaveBreakerClosed(t *testing.T) {
 		t.Errorf("EnrichmentFailed = %d, want %d: row errors still count as failed lookups",
 			m.enrichmentFailed, enrichmentFailureThreshold)
 	}
-	if rejected(reader, m, user) {
+	if rejected(t, reader, m, user) {
 		t.Fatal("permanent per-row errors must not open the breaker for every user")
 	}
 }
@@ -680,20 +676,20 @@ func TestLookup_StaleSuccessDoesNotCloseAnOpenBreaker(t *testing.T) {
 
 	firstDone := make(chan error)
 	go func() {
-		_, err := lookup(context.Background(), reader, user)
+		_, err := lookup(t.Context(), reader, user)
 		firstDone <- err
 	}()
 	<-catalog.firstCallAdmitted
 
 	for i := 0; i < enrichmentFailureThreshold; i++ {
-		_, _ = lookup(context.Background(), reader, user)
+		_, _ = lookup(t.Context(), reader, user)
 	}
 	close(catalog.releaseFirstCall)
 	if err := <-firstDone; err != nil {
 		t.Fatalf("first call: %v", err)
 	}
 
-	if !rejected(reader, m, user) {
+	if !rejected(t, reader, m, user) {
 		t.Fatal("a stale success closed the open breaker without a probe")
 	}
 }

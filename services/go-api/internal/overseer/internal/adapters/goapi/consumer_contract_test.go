@@ -2,7 +2,6 @@ package goapi_test
 
 import (
 	"altune/go-api/internal/overseer/internal/domain"
-	"context"
 	"errors"
 	"testing"
 	"time"
@@ -68,7 +67,7 @@ func TestCredentialHealthIsOKOnlyAfterARefreshWithNoFailureSince(t *testing.T) {
 }
 
 func TestStaticTokenSourceReturnsToken(t *testing.T) {
-	got, err := domain.StaticTokenSource("op-token").Token(context.Background())
+	got, err := domain.StaticTokenSource("op-token").Token(t.Context())
 	if err != nil {
 		t.Fatalf("Token: %v", err)
 	}
@@ -78,7 +77,7 @@ func TestStaticTokenSourceReturnsToken(t *testing.T) {
 }
 
 func TestStaticTokenSourceEmptyFailsClosed(t *testing.T) {
-	_, err := domain.StaticTokenSource("").Token(context.Background())
+	_, err := domain.StaticTokenSource("").Token(t.Context())
 	if !errors.Is(err, domain.ErrNoToken) {
 		t.Fatalf("empty token error = %v, want ErrNoToken", err)
 	}

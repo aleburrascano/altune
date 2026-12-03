@@ -42,14 +42,14 @@ func lastfmURLError(t *testing.T) error {
 		<-r.Context().Done()
 	}))
 	t.Cleanup(srv.Close)
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
 		srv.URL+"/2.0/?method=artist.search&artist=x&api_key="+leakedAPIKey+"&format=json", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := (&http.Client{}).Do(req)
 	if err == nil {
 		_ = resp.Body.Close()
 		t.Fatal("expected the request to time out")
@@ -267,9 +267,9 @@ func TestSetup_RingBufferDropsRecordsOlderThanItsRetentionWindow(t *testing.T) {
 		t.Cleanup(func() { slog.SetDefault(prev) })
 		ring := logging.Setup("info")
 
-		slog.Info("old")
+		slog.InfoContext(t.Context(), "old")
 		time.Sleep(30*time.Minute + time.Nanosecond)
-		slog.Info("fresh")
+		slog.InfoContext(t.Context(), "fresh")
 
 		snap := ring.Snapshot()
 		if len(snap) != 1 || snap[0].Message != "fresh" {

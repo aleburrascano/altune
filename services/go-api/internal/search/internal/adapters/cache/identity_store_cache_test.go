@@ -4,7 +4,6 @@ import (
 	"altune/go-api/internal/search/internal/adapters/cache"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/shared/logging"
-	"context"
 	"log/slog"
 	"strings"
 	"testing"
@@ -19,7 +18,7 @@ func TestRedisIdentityStore_Lookup_ReadThroughBackfill(t *testing.T) {
 		mbid: "qa-mbid-backfill", xref: map[domain.ProviderKey]string{"deezer": "dz-1"}, found: true,
 	}
 	store := built(cache.NewRedisIdentityStore(inner, client, testSignal()))
-	ctx := context.Background()
+	ctx := t.Context()
 
 	for i := 1; i <= 2; i++ {
 		mbid, xref, ok := store.LookupByProviderID(ctx, domain.ResultKindAlbum, "deezer", "dz-1")
@@ -48,7 +47,7 @@ func TestRedisIdentityStore_BackfillsUnderTheV1KeyForThirtyDays(t *testing.T) {
 	inner := &recordingIdentityStore{mbid: "mbid-27", xref: map[domain.ProviderKey]string{"deezer": "27"}, found: true}
 	store := built(cache.NewRedisIdentityStore(inner, client, testSignal()))
 
-	store.LookupByProviderID(context.Background(), domain.ResultKindArtist, domain.ProviderKeyDeezer, "27")
+	store.LookupByProviderID(t.Context(), domain.ResultKindArtist, domain.ProviderKeyDeezer, "27")
 
 	assertStored(t, server, deezerArtist27IdentityKey, 30*24*time.Hour)
 	if got, _ := server.Get(deezerArtist27IdentityKey); got != `{"mbid":"mbid-27","xref":{"deezer":"27"}}` {
@@ -65,7 +64,7 @@ func TestRedisIdentityStore_ReadsACachedEntryWrittenUnderTheV1Key(t *testing.T) 
 	inner := &recordingIdentityStore{}
 	store := built(cache.NewRedisIdentityStore(inner, client, testSignal()))
 
-	mbid, xref, ok := store.LookupByProviderID(context.Background(), domain.ResultKindAlbum, domain.ProviderKeyITunes, "1440818839")
+	mbid, xref, ok := store.LookupByProviderID(t.Context(), domain.ResultKindAlbum, domain.ProviderKeyITunes, "1440818839")
 	if !ok || mbid != "mbid-itunes" || xref["itunes"] != "1440818839" {
 		t.Errorf("lookup = (%q,%v,%v), want the cached entry", mbid, xref, ok)
 	}
@@ -82,7 +81,7 @@ func TestRedisIdentityStore_ACachedEntryWithoutAnMBIDFallsThroughToTheDurableSto
 	inner := &recordingIdentityStore{mbid: "mbid-27", found: true}
 	store := built(cache.NewRedisIdentityStore(inner, client, testSignal()))
 
-	mbid, _, ok := store.LookupByProviderID(context.Background(), domain.ResultKindArtist, domain.ProviderKeyDeezer, "27")
+	mbid, _, ok := store.LookupByProviderID(t.Context(), domain.ResultKindArtist, domain.ProviderKeyDeezer, "27")
 	if !ok || mbid != "mbid-27" || inner.calls() != 1 {
 		t.Errorf("lookup = (%q,%v) after %d durable lookups, want the durable mbid-27 after 1", mbid, ok, inner.calls())
 	}
@@ -92,7 +91,7 @@ func TestRedisIdentityStore_AnEmptyProviderOrIDIsAMissWithoutALookup(t *testing.
 	_, client := newRedis(t)
 	inner := &recordingIdentityStore{mbid: "mbid-1", found: true}
 	store := built(cache.NewRedisIdentityStore(inner, client, testSignal()))
-	ctx := context.Background()
+	ctx := t.Context()
 
 	if _, _, ok := store.LookupByProviderID(ctx, domain.ResultKindArtist, "", "27"); ok {
 		t.Error("an empty provider hit, want a miss")
@@ -111,7 +110,7 @@ func TestRedisIdentityStore_NilClient_DelegatesToInner(t *testing.T) {
 	}
 	store := built(cache.NewRedisIdentityStore(inner, nil, testSignal()))
 
-	mbid, xref, ok := store.LookupByProviderID(context.Background(), domain.ResultKindArtist, "deezer", "9")
+	mbid, xref, ok := store.LookupByProviderID(t.Context(), domain.ResultKindArtist, "deezer", "9")
 	if !ok || mbid != "mbid-1" || xref["deezer"] != "9" {
 		t.Errorf("nil-client lookup = (%q,%v,%v), want durable-store value", mbid, xref, ok)
 	}
@@ -125,7 +124,7 @@ func TestRedisIdentityStore_Lookup_AFailedBackfillIsLoggedAndStillAnswers(t *tes
 	inner := &recordingIdentityStore{mbid: "mbid-1", xref: map[domain.ProviderKey]string{"deezer": "9"}, found: true}
 	store := built(cache.NewRedisIdentityStore(inner, unreachableRedisClient(t), testSignal()))
 
-	mbid, _, ok := store.LookupByProviderID(context.Background(), domain.ResultKindArtist, "deezer", "9")
+	mbid, _, ok := store.LookupByProviderID(t.Context(), domain.ResultKindArtist, "deezer", "9")
 
 	if !ok || mbid != "mbid-1" {
 		t.Fatalf("lookup = (%q, %v), want the durable answer although Redis is down", mbid, ok)

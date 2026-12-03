@@ -3,13 +3,13 @@ package goapi_test
 import (
 	"altune/go-api/internal/overseer/internal/adapters/goapi"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 )
@@ -19,9 +19,9 @@ func TestCredentialHealthReportsConsecutiveRefreshFailures(t *testing.T) {
 	stub := &rtsSwitchStub{clock: clock, lifetime: time.Hour}
 	stub.failWith.Store(http.StatusBadRequest)
 	src := rtsNewSwitchSource(t, stub)
-	_, _ = src.Token(context.Background())
+	_, _ = src.Token(t.Context())
 	clock.advance(rtsBackoffBase + time.Second)
-	_, _ = src.Token(context.Background())
+	_, _ = src.Token(t.Context())
 
 	health := src.Health()
 
@@ -44,11 +44,11 @@ func TestCredentialHealthRecoversOnASuccessfulRefresh(t *testing.T) {
 	stub := &rtsSwitchStub{clock: clock, lifetime: time.Hour}
 	stub.failWith.Store(http.StatusServiceUnavailable)
 	src := rtsNewSwitchSource(t, stub)
-	_, _ = src.Token(context.Background())
+	_, _ = src.Token(t.Context())
 	clock.advance(rtsBackoffBase + time.Second)
 	stub.failWith.Store(0)
 	refreshedAt := clock.now()
-	if _, err := src.Token(context.Background()); err != nil {
+	if _, err := src.Token(t.Context()); err != nil {
 		t.Fatalf("Token after recovery: %v", err)
 	}
 
@@ -94,7 +94,7 @@ func TestCredentialHealthCarriesNoSecret(t *testing.T) {
 	clock := rtsClock()
 	stub := &rtsSwitchStub{clock: clock, lifetime: time.Hour}
 	src := rtsNewSwitchSourceWith(t, stub, goapi.RefreshSettings{GrantEmail: pgEmail, GrantPassword: pgPassword})
-	access, err := src.Token(context.Background())
+	access, err := src.Token(t.Context())
 	if err != nil {
 		t.Fatalf("Token: %v", err)
 	}
@@ -156,7 +156,7 @@ func TestRefreshFailureClassNamesTheStageNeverTheMessage(t *testing.T) {
 			if got := src.Health().LastError; got != "" {
 				t.Fatalf("LastError before any refresh = %q, want empty", got)
 			}
-			if _, err := src.Token(context.Background()); err == nil {
+			if _, err := src.Token(t.Context()); err == nil {
 				t.Fatalf("Token succeeded, want a %s failure", tc.stage)
 			}
 			if got := src.Health().LastError; got != tc.want {
@@ -169,18 +169,17 @@ func TestRefreshFailureClassNamesTheStageNeverTheMessage(t *testing.T) {
 func TestCredentialHealthReadsSafelyDuringRefresh(t *testing.T) {
 	clock := rtsClock()
 	src := rtsNewSwitchSource(t, &rtsSwitchStub{clock: clock, lifetime: time.Hour})
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 
-	for i := 0; i < 8; i++ {
-		wg.Add(2)
-		go func() {
-			defer wg.Done()
-			_, _ = src.Token(context.Background())
-		}()
-		go func() {
-			defer wg.Done()
+	for range 8 {
+		wg.Go(t.Context(), func() {
+			_, _ = src.Token(t.Context())
+		})
+
+		wg.Go(t.Context(), func() {
 			_ = src.Health()
-		}()
+		})
+
 	}
 	wg.Wait()
 

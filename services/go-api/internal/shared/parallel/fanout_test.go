@@ -4,7 +4,7 @@ import (
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/parallel"
-	"context"
+	"altune/go-api/internal/shared/timingtest"
 	"errors"
 	"sync/atomic"
 	"testing"
@@ -26,7 +26,7 @@ func runsAllWithinLimit(t *testing.T) {
 	go func() {
 		defer close(submitted)
 		for i := 0; i < n; i++ {
-			g.Go(context.Background(), func() {
+			g.Go(t.Context(), func() {
 				cur := atomic.AddInt32(&running, 1)
 				for {
 					p := atomic.LoadInt32(&peak)
@@ -45,7 +45,7 @@ func runsAllWithinLimit(t *testing.T) {
 	for i := 0; i < limit; i++ {
 		select {
 		case <-started:
-		case <-time.After(5 * time.Second):
+		case <-timingtest.After(5 * time.Second):
 			t.Fatalf("only %d tasks started, want %d overlapping", i, limit)
 		}
 	}
@@ -71,7 +71,7 @@ func sumOnGroup(t *testing.T, g *parallel.Limited, values []int64) int64 {
 	t.Helper()
 	var total atomic.Int64
 	for _, v := range values {
-		g.Go(context.Background(), func() { total.Add(v) })
+		g.Go(t.Context(), func() { total.Add(v) })
 	}
 	if err := g.Wait(); err != nil {
 		t.Fatalf("Wait() = %v, want nil", err)
@@ -93,7 +93,7 @@ func TestGroupWaitReturnsAfterEveryTaskHasRun(t *testing.T) {
 
 func TestGroupPanickingTaskReachesWaitAsAnErrorAndSiblingsFinish(t *testing.T) {
 	ring := captureLogs(t)
-	ctx := logging.ContextWithCorrelationID(context.Background(), "corr-fanout-1")
+	ctx := logging.ContextWithCorrelationID(t.Context(), "corr-fanout-1")
 	var finished atomic.Int32
 	g := parallel.New("test.fanout_task_panic", 2)
 	g.Go(ctx, func() { panic("provider exploded") })
@@ -121,7 +121,7 @@ func TestGroupPanickingTaskReachesWaitAsAnErrorAndSiblingsFinish(t *testing.T) {
 
 func TestGroupWaitIsNilWhenNoTaskPanics(t *testing.T) {
 	g := parallel.New("test.fanout", 1)
-	g.Go(context.Background(), func() {})
+	g.Go(t.Context(), func() {})
 	if err := g.Wait(); err != nil {
 		t.Fatalf("Wait() = %v, want nil", err)
 	}
@@ -150,7 +150,7 @@ func TestGroupPanicLogCarriesTheTasksAttributes(t *testing.T) {
 	ring := captureLogs(t)
 	g := parallel.New("test.fanout_attrs_panic", 1)
 
-	g.Go(context.Background(), func() { panic("boom") }, "provider", "deezer")
+	g.Go(t.Context(), func() { panic("boom") }, "provider", "deezer")
 	_ = g.Wait()
 
 	if got := onlyRecord(t, ring, "test.fanout_attrs_panic").Attrs["provider"]; got != "deezer" {

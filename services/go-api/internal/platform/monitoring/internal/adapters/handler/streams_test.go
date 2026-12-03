@@ -29,7 +29,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 )
 
 const (
@@ -49,9 +48,9 @@ type streamFixture struct {
 func newStreamFixture(t *testing.T) streamFixture {
 	t.Helper()
 	ring := logging.CaptureRing(t, "error")
-	tap := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
+	tap := service.MustNewEventTap(events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	feed := service.NewEventFeed()
-	ctx, stopFeed := context.WithCancel(context.Background())
+	ctx, stopFeed := context.WithCancel(t.Context())
 	feed.Start(ctx, tap)
 	t.Cleanup(func() {
 		stopFeed()
@@ -91,7 +90,7 @@ func (c *sseConn) close() { c.cancel() }
 
 func (c *sseConn) awaitData(t *testing.T, want string) string {
 	t.Helper()
-	deadline := time.After(streamWait)
+	deadline := timingtest.After(streamWait)
 	for {
 		select {
 		case line, open := <-c.lines:
@@ -109,7 +108,7 @@ func (c *sseConn) awaitData(t *testing.T, want string) string {
 
 func dialStream(t *testing.T, srv *httptest.Server, path string) (int, *sseConn, string) {
 	t.Helper()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+path, nil)
 	if err != nil {
 		cancel()
@@ -162,8 +161,9 @@ func decodeFrame(t *testing.T, frame string) map[string]json.RawMessage {
 	return fields
 }
 
-func withCorrelation(id string) context.Context {
-	return logging.ContextWithCorrelationID(context.Background(), id)
+func withCorrelation(t *testing.T, id string) context.Context {
+	t.Helper()
+	return logging.ContextWithCorrelationID(t.Context(), id)
 }
 
 func assertCode(t *testing.T, rec *httptest.ResponseRecorder, wantStatus int, wantCode string) {
@@ -182,8 +182,9 @@ func assertCode(t *testing.T, rec *httptest.ResponseRecorder, wantStatus int, wa
 	}
 }
 
-func serveOnce(deps handler.Deps, path string) *httptest.ResponseRecorder {
-	ctx, cancel := context.WithCancel(context.Background())
+func serveOnce(t *testing.T, deps handler.Deps, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	rec := httptest.NewRecorder()
 	streamRouter(deps).ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, path, nil))
@@ -196,8 +197,8 @@ func TestStreamEvents_ForwardsEachPublishedEventAsADataFrame(t *testing.T) {
 	t.Cleanup(srv.Close)
 	conn := openStream(t, srv, "/events/stream")
 
-	marker := "event-" + uuid.NewString()
-	fx.tap.Publish(context.Background(), ids.NewUserId(uuid.New()), eventstest.Fielded(events.EventType(marker), map[string]any{"track_id": "trk-1"}))
+	marker := "event-" + ids.Real().String()
+	fx.tap.Publish(t.Context(), ids.NewUserId(ids.Real()), eventstest.Fielded(events.EventType(marker), map[string]any{"track_id": "trk-1"}))
 
 	fields := decodeFrame(t, conn.awaitData(t, marker))
 	if string(fields["type"]) != `"`+marker+`"` || string(fields["subject"]) != `"trk-1"` {
@@ -211,8 +212,8 @@ func TestStreamLogs_ForwardsEachRingRecordAsADataFrame(t *testing.T) {
 	t.Cleanup(srv.Close)
 	conn := openStream(t, srv, "/logs/stream")
 
-	marker := "log-" + uuid.NewString()
-	slog.Warn(marker, slog.String("stage", "resolve"))
+	marker := "log-" + ids.Real().String()
+	slog.WarnContext(t.Context(), marker, slog.String("stage", "resolve"))
 
 	fields := decodeFrame(t, conn.awaitData(t, marker))
 	if string(fields["level"]) != `"WARN"` || !strings.Contains(string(fields["attrs"]), `"stage":"resolve"`) {
@@ -225,10 +226,10 @@ func TestStreamEvents_FrameCarriesTheUserDigestNeverTheRawID(t *testing.T) {
 	srv := httptest.NewServer(streamRouter(fx.deps))
 	t.Cleanup(srv.Close)
 	conn := openStream(t, srv, "/events/stream")
-	user := ids.NewUserId(uuid.New())
+	user := ids.NewUserId(ids.Real())
 
-	marker := "private-" + uuid.NewString()
-	fx.tap.Publish(context.Background(), user, eventstest.Fielded(events.EventType(marker), map[string]any{"query": "my private query"}))
+	marker := "private-" + ids.Real().String()
+	fx.tap.Publish(t.Context(), user, eventstest.Fielded(events.EventType(marker), map[string]any{"query": "my private query"}))
 
 	frame := conn.awaitData(t, marker)
 	if strings.Contains(frame, user.String()) || strings.Contains(frame, "my private query") {
@@ -246,8 +247,8 @@ func TestStreamEvents_FrameCarriesTheOriginatingCorrID(t *testing.T) {
 	t.Cleanup(srv.Close)
 	conn := openStream(t, srv, "/events/stream")
 
-	marker := "corr-" + uuid.NewString()
-	fx.tap.Publish(withCorrelation("evt-corr-1"), ids.NewUserId(uuid.New()), eventstest.Named(events.EventType(marker)))
+	marker := "corr-" + ids.Real().String()
+	fx.tap.Publish(withCorrelation(t, "evt-corr-1"), ids.NewUserId(ids.Real()), eventstest.Named(events.EventType(marker)))
 
 	if frame := conn.awaitData(t, marker); !strings.Contains(frame, `"corr_id":"evt-corr-1"`) {
 		t.Errorf("frame %s lacks the originating corr_id", frame)
@@ -260,8 +261,8 @@ func TestStreamLogs_FrameIsTheRedactedRecordWithItsCorrID(t *testing.T) {
 	t.Cleanup(srv.Close)
 	conn := openStream(t, srv, "/logs/stream")
 
-	marker := "redacted-" + uuid.NewString()
-	slog.InfoContext(withCorrelation("log-corr-1"), marker,
+	marker := "redacted-" + ids.Real().String()
+	slog.InfoContext(withCorrelation(t, "log-corr-1"), marker,
 		slog.String("password", "hunter2"),
 		slog.String("query", "my private query"),
 	)
@@ -285,7 +286,7 @@ func TestStreamEvents_AbsentOrIdleFeedIsUnavailable(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			rec := serveOnce(handler.Deps{Events: tc.feed}, "/events/stream")
+			rec := serveOnce(t, handler.Deps{Events: tc.feed}, "/events/stream")
 
 			assertCode(t, rec, http.StatusServiceUnavailable, "observe.event_feed_unavailable")
 		})
@@ -293,7 +294,7 @@ func TestStreamEvents_AbsentOrIdleFeedIsUnavailable(t *testing.T) {
 }
 
 func TestStreamLogs_AbsentRingIsUnavailable(t *testing.T) {
-	rec := serveOnce(handler.Deps{}, "/logs/stream")
+	rec := serveOnce(t, handler.Deps{}, "/logs/stream")
 
 	assertCode(t, rec, http.StatusServiceUnavailable, "observe.stream_unavailable")
 	if !strings.Contains(rec.Body.String(), `"detail":"logs stream unavailable"`) {
@@ -306,7 +307,7 @@ func TestStreams_SendEventStreamNoCacheHeaders(t *testing.T) {
 	for _, path := range observeStreamPaths {
 		t.Run(path, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			ctx, cancel := context.WithCancel(context.Background())
+			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
 
 			streamRouter(fx.deps).ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, path, nil))
@@ -329,8 +330,8 @@ func TestStreams_OpenWritesOneObserveReadAuditLine(t *testing.T) {
 	for _, path := range observeStreamPaths {
 		t.Run(path, func(t *testing.T) {
 			logs := logging.CaptureJSON(t, slog.LevelInfo)
-			principal := ids.NewUserId(uuid.New())
-			ctx, cancel := context.WithCancel(requestuser.ContextWithUserID(withCorrelation("audit-corr-1"), principal))
+			principal := ids.NewUserId(ids.Real())
+			ctx, cancel := context.WithCancel(requestuser.ContextWithUserID(withCorrelation(t, "audit-corr-1"), principal))
 			cancel()
 
 			streamRouter(fx.deps).ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, http.MethodGet, path, nil))
@@ -350,7 +351,7 @@ func TestStreams_OpenWritesOneObserveReadAuditLine(t *testing.T) {
 func TestStreams_AuditNamesAnUnknownActorWhenNoSubjectReachedIt(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelInfo)
 
-	serveOnce(handler.Deps{}, "/logs/stream")
+	serveOnce(t, handler.Deps{}, "/logs/stream")
 
 	if !strings.Contains(logs.String(), `"actor":"unknown"`) {
 		t.Errorf("audit line %s does not name the actor unknown", logs.String())
@@ -381,7 +382,7 @@ func assertEndsWithin(t *testing.T, returned <-chan struct{}, limit time.Duratio
 	t.Helper()
 	select {
 	case <-returned:
-	case <-time.After(limit):
+	case <-timingtest.After(limit):
 		t.Fatal(why)
 	}
 }
@@ -431,12 +432,12 @@ func TestStreams_KeepForwardingAfterTheFirstFrame(t *testing.T) {
 	srv := httptest.NewServer(streamRouter(fx.deps))
 	t.Cleanup(srv.Close)
 	conn := openStream(t, srv, "/events/stream")
-	user := ids.NewUserId(uuid.New())
+	user := ids.NewUserId(ids.Real())
 
-	first, second := "first-"+uuid.NewString(), "second-"+uuid.NewString()
-	fx.tap.Publish(context.Background(), user, eventstest.Named(events.EventType(first)))
+	first, second := "first-"+ids.Real().String(), "second-"+ids.Real().String()
+	fx.tap.Publish(t.Context(), user, eventstest.Named(events.EventType(first)))
 	conn.awaitData(t, first)
-	fx.tap.Publish(context.Background(), user, eventstest.Named(events.EventType(second)))
+	fx.tap.Publish(t.Context(), user, eventstest.Named(events.EventType(second)))
 
 	conn.awaitData(t, second)
 }
@@ -495,7 +496,7 @@ func TestStreams_WithoutShutdownRunUntilTheRequestEnds(t *testing.T) {
 		t.Run(path, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				fx := newStreamFixture(t)
-				ctx, endRequest := context.WithCancel(context.Background())
+				ctx, endRequest := context.WithCancel(t.Context())
 				returned := serveStream(t, fx.deps, httptest.NewRequestWithContext(ctx, http.MethodGet, path, nil))
 				assertStillOpen(t, returned, "stream with no shutdown channel ended on its own")
 
@@ -538,7 +539,7 @@ func TestStreams_SubscriberPastTheCeilingGets429(t *testing.T) {
 			fx := newStreamFixture(t)
 			fillSubscriberSlots(t, fx, path)
 
-			rec := serveOnce(fx.deps, path)
+			rec := serveOnce(t, fx.deps, path)
 
 			assertCode(t, rec, http.StatusTooManyRequests, "observe.stream_subscriber_limit")
 		})
@@ -546,14 +547,14 @@ func TestStreams_SubscriberPastTheCeilingGets429(t *testing.T) {
 }
 
 func TestStreams_SubscribeFailureOtherThanTheCeilingIs503(t *testing.T) {
-	tap := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
+	tap := service.MustNewEventTap(events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	feed := service.NewEventFeed()
-	feed.Start(context.Background(), tap)
+	feed.Start(t.Context(), tap)
 	feed.Shutdown(timingtest.CleanupContext(t))
-	feed.Start(context.Background(), tap)
+	feed.Start(t.Context(), tap)
 	t.Cleanup(func() { feed.Shutdown(timingtest.CleanupContext(t)) })
 
-	rec := serveOnce(handler.Deps{Events: feed}, "/events/stream")
+	rec := serveOnce(t, handler.Deps{Events: feed}, "/events/stream")
 
 	assertCode(t, rec, http.StatusServiceUnavailable, "observe.stream_unavailable")
 }
@@ -630,7 +631,7 @@ func TestStreams_EndOnAWriteFailure(t *testing.T) {
 	}()
 	<-w.accepted
 
-	fx.tap.Publish(context.Background(), ids.NewUserId(uuid.New()), eventstest.Named("after-reset"))
+	fx.tap.Publish(t.Context(), ids.NewUserId(ids.Real()), eventstest.Named("after-reset"))
 
 	assertEndsWithin(t, returned, 2*time.Second, "stream held its slot after every write failed")
 }
@@ -644,7 +645,7 @@ func idleBounds(idle, heartbeat time.Duration) handler.StreamBounds {
 
 func awaitKeepalives(t *testing.T, conn *sseConn, want int) {
 	t.Helper()
-	deadline := time.After(streamWait)
+	deadline := timingtest.After(streamWait)
 	for seen := 0; seen < want; {
 		select {
 		case line, open := <-conn.lines:
@@ -667,7 +668,7 @@ func TestStreams_IdleStreamEmitsKeepalives(t *testing.T) {
 	t.Cleanup(srv.Close)
 	conn := openStream(t, srv, "/events/stream")
 
-	deadline := time.After(6 * heartbeat)
+	deadline := timingtest.After(6 * heartbeat)
 	for seen := 0; seen < 3; {
 		select {
 		case line := <-conn.lines:
@@ -687,8 +688,8 @@ func TestStreams_NonPositiveBoundsKeepTheDefaults(t *testing.T) {
 	t.Cleanup(srv.Close)
 	conn := openStream(t, srv, "/events/stream")
 
-	marker := "bounded-" + uuid.NewString()
-	fx.tap.Publish(context.Background(), ids.NewUserId(uuid.New()), eventstest.Named(events.EventType(marker)))
+	marker := "bounded-" + ids.Real().String()
+	fx.tap.Publish(t.Context(), ids.NewUserId(ids.Real()), eventstest.Named(events.EventType(marker)))
 
 	conn.awaitData(t, marker)
 }
@@ -712,16 +713,16 @@ func TestStreams_OutliveTheRouteWriteDeadline(t *testing.T) {
 	t.Cleanup(srv.Close)
 	emit := map[string]func(string){
 		"/events/stream": func(marker string) {
-			fx.tap.Publish(context.Background(), ids.NewUserId(uuid.New()), eventstest.Named(events.EventType(marker)))
+			fx.tap.Publish(t.Context(), ids.NewUserId(ids.Real()), eventstest.Named(events.EventType(marker)))
 		},
-		"/logs/stream": func(marker string) { slog.Error(marker) },
+		"/logs/stream": func(marker string) { slog.ErrorContext(t.Context(), marker) },
 	}
 	for _, path := range observeStreamPaths {
 		t.Run(path, func(t *testing.T) {
 			conn := openStream(t, srv, path)
 			awaitKeepalives(t, conn, 4)
 
-			marker := "late-" + uuid.NewString()
+			marker := "late-" + ids.Real().String()
 			emit[path](marker)
 
 			conn.awaitData(t, marker)
@@ -739,11 +740,12 @@ func openStalledStream(t *testing.T, srv *httptest.Server) {
 	}
 }
 
-func stallClients(tap *service.EventTap) {
-	user := ids.NewUserId(uuid.New())
+func stallClients(t *testing.T, tap *service.EventTap) {
+	t.Helper()
+	user := ids.NewUserId(ids.Real())
 	payload := map[string]any{"track_id": strings.Repeat("x", 16<<10)}
 	for i := 0; i < 4*eventFeedCeiling; i++ {
-		tap.Publish(context.Background(), user, eventstest.Fielded("stall.filler", payload))
+		tap.Publish(t.Context(), user, eventstest.Fielded("stall.filler", payload))
 	}
 }
 
@@ -772,7 +774,7 @@ func TestStreams_StalledClientReleasesItsSlotAtTheWriteDeadline(t *testing.T) {
 		t.Fatalf("status with every slot taken = %d, want 429", status)
 	}
 
-	stallClients(fx.tap)
+	stallClients(t, fx.tap)
 
 	if !slotReleasedWithin(t, srv, 20*idle) {
 		t.Fatalf("no subscriber slot came back within %s: a stalled client still holds it", 20*idle)
@@ -781,9 +783,9 @@ func TestStreams_StalledClientReleasesItsSlotAtTheWriteDeadline(t *testing.T) {
 
 func stoppableEventsDeps(t *testing.T) (handler.Deps, *service.EventTap, func()) {
 	t.Helper()
-	tap := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
+	tap := service.MustNewEventTap(events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	feed := service.NewEventFeed()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	feed.Start(ctx, tap)
 	stop := func() {
 		cancel()
@@ -814,13 +816,13 @@ func TestStreamEvents_EndsWhenTheFeedStopsMidSend(t *testing.T) {
 		quit := make(chan struct{})
 		go func() {
 			defer close(publishing)
-			user := ids.NewUserId(uuid.New())
+			user := ids.NewUserId(ids.Real())
 			for {
 				select {
 				case <-quit:
 					return
 				default:
-					tap.Publish(context.Background(), user, eventstest.Named("mid-send"))
+					tap.Publish(t.Context(), user, eventstest.Named("mid-send"))
 				}
 			}
 		}()

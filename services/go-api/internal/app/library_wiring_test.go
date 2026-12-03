@@ -43,7 +43,7 @@ func blackHoleDatabase(t *testing.T) string {
 
 func blackHolePool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	pool, err := pgxpool.New(context.Background(), blackHoleDatabase(t))
+	pool, err := pgxpool.New(t.Context(), blackHoleDatabase(t))
 	if err != nil {
 		t.Fatalf("pgxpool.New: %v", err)
 	}

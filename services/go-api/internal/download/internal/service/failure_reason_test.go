@@ -17,8 +17,6 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 func TestFailureReason(t *testing.T) {
@@ -113,7 +111,7 @@ func (s *answeringSource) Fetch(context.Context, domain.AudioCandidate, string) 
 
 func pendingSong() memory.LedgerTrack {
 	return memory.LedgerTrack{TrackSnapshot: domain.TrackSnapshot{
-		ID: ids.NewTrackId(), UserId: ids.NewUserId(uuid.New()),
+		ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real()),
 		Title: "Song", Artist: "Artist", Album: "Album", Status: domain.TrackPending,
 	}}
 }
@@ -164,7 +162,7 @@ func TestExecute_SourceThatCouldNotAnswer_IsNotReportedAsNoMatch(t *testing.T) {
 			ledger := memory.NewLedger(track)
 			svc := acquireService(ledger, service.NewSourceRegistry(&answeringSource{name: "ytdlp", findErr: tt.searchErr}), &objectStore{objects: map[string]string{}})
 
-			_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
+			_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 
 			if code := persistedCode(t, ledger, track.ID); code != tt.want {
 				t.Errorf("persisted failure code = %q, want %q", code, tt.want)
@@ -174,14 +172,14 @@ func TestExecute_SourceThatCouldNotAnswer_IsNotReportedAsNoMatch(t *testing.T) {
 }
 
 func TestExecute_AStoreThatFailsWithTheContextLiveKeepsTheStorageReason(t *testing.T) {
-	userID, trackID := ids.NewUserId(uuid.New()), ids.NewTrackId()
+	userID, trackID := ids.NewUserId(ids.Real()), ids.NewTrackId()
 	ledger := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: domain.TrackSnapshot{
 		ID: trackID, UserId: userID, Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours", Status: domain.TrackPending,
 	}})
 	store := &objectStore{objects: map[string]string{}, storeErr: errors.New("put object: connection reset")}
 	svc := acquireService(ledger, service.NewSourceRegistry(freshAudioSource{}), store)
 
-	err := svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userID, TrackID: trackID})
+	err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userID, TrackID: trackID})
 
 	if got := service.FailureCodeOf(err); got != string(music.FailureStorageFailed) {
 		t.Errorf("FailureCodeOf(%v) = %q, want %q", err, got, music.FailureStorageFailed)
@@ -271,7 +269,7 @@ func TestExecute_AFirstTierOutageSurvivesAnEmptyFallback(t *testing.T) {
 	ledger := memory.NewLedger(track)
 	svc := acquireService(ledger, firstTierOutage(), &objectStore{objects: map[string]string{}})
 
-	execErr := svc.Execute(context.Background(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
+	execErr := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 
 	if got := service.FailureCodeOf(execErr); got != string(music.FailureSourceUnavailable) {
 		t.Errorf("failure code = %q, want source_unavailable: the first tier was down, not empty", got)
@@ -283,7 +281,7 @@ func TestExecute_ABrokenSearchBesideEmptyResultsIsNotNoMatch(t *testing.T) {
 	ledger := memory.NewLedger(track)
 	svc := acquireService(ledger, brokenSearchBesideEmptyResults(), &objectStore{objects: map[string]string{}})
 
-	execErr := svc.Execute(context.Background(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
+	execErr := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 
 	if got := service.FailureCodeOf(execErr); got != string(music.FailureAcquisitionFailed) {
 		t.Errorf("failure code = %q, want acquisition_failed", got)

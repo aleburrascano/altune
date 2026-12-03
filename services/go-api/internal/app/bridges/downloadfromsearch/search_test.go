@@ -34,7 +34,7 @@ func searching(results ...search.SearchResult) *recordingSearcher {
 func TestSearchRecordings_AsksDiscoveryForTracksAloneAsNoUser(t *testing.T) {
 	searcher := searching()
 
-	if _, err := downloadfromsearch.NewSearch(searcher).SearchRecordings(context.Background(), "The Cure Boys Don't Cry", 10); err != nil {
+	if _, err := downloadfromsearch.NewSearch(searcher).SearchRecordings(t.Context(), "The Cure Boys Don't Cry", 10); err != nil {
 		t.Fatalf("SearchRecordings: %v", err)
 	}
 
@@ -65,7 +65,7 @@ func TestSearchRecordings_CarriesEveryFactOfATrackHit(t *testing.T) {
 	)
 	searcher := searching(hit)
 
-	got, err := downloadfromsearch.NewSearch(searcher).SearchRecordings(context.Background(), "q", 10)
+	got, err := downloadfromsearch.NewSearch(searcher).SearchRecordings(t.Context(), "q", 10)
 
 	want := []music.RecordingIdentity{hit.RecordingIdentity()}
 	if len(got) != 1 || got[0].Album != "Glee" || got[0].Year != 1997 || got[0].ReleaseMBID != "release-mbid" ||
@@ -83,7 +83,7 @@ func TestSearchRecordings_KeepsOnlyTrackHits(t *testing.T) {
 		searchtest.NewResult(search.ResultKindTrack, "Track"),
 	)
 
-	got, err := downloadfromsearch.NewSearch(searcher).SearchRecordings(context.Background(), "q", 10)
+	got, err := downloadfromsearch.NewSearch(searcher).SearchRecordings(t.Context(), "q", 10)
 
 	if err != nil || len(got) != 1 || got[0].Title != "Track" {
 		t.Errorf("recordings = %+v, err %v; want the track alone", got, err)
@@ -97,7 +97,7 @@ func TestSearchRecordings_KeepsEveryDiscoveryProviderNameByteForByte(t *testing.
 	}
 	searcher := searching(searchtest.NewResult(search.ResultKindTrack, "Song", searchtest.WithSources(sources)))
 
-	got, err := downloadfromsearch.NewSearch(searcher).SearchRecordings(context.Background(), "q", 10)
+	got, err := downloadfromsearch.NewSearch(searcher).SearchRecordings(t.Context(), "q", 10)
 
 	if err != nil || len(got) != 1 || len(got[0].Sources) != len(sources) {
 		t.Fatalf("recordings %+v, err %v; want one source per provider", got, err)
@@ -130,7 +130,7 @@ func TestSearchRecordings_KeysSourcesByAcquisitionsProviderConstants(t *testing.
 		t.Fatalf("NewRecordingResolver: %v", err)
 	}
 
-	identity, err := resolver.Resolve(context.Background(), music.RecordingIdentity{Title: "Song", Artist: "Artist"})
+	identity, err := resolver.Resolve(t.Context(), music.RecordingIdentity{Title: "Song", Artist: "Artist"})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -150,7 +150,7 @@ func TestSearchRecordings_KeysSourcesByAcquisitionsProviderConstants(t *testing.
 func TestSearchRecordings_PassesASearchFailureThrough(t *testing.T) {
 	boom := errors.New("search down")
 
-	got, err := downloadfromsearch.NewSearch(&recordingSearcher{err: boom}).SearchRecordings(context.Background(), "q", 10)
+	got, err := downloadfromsearch.NewSearch(&recordingSearcher{err: boom}).SearchRecordings(t.Context(), "q", 10)
 
 	if !errors.Is(err, boom) || got != nil {
 		t.Errorf("recordings %+v, err %v; want the search failure", got, err)
@@ -158,7 +158,7 @@ func TestSearchRecordings_PassesASearchFailureThrough(t *testing.T) {
 }
 
 func TestSearchRecordings_NoOutputIsNoRecordings(t *testing.T) {
-	got, err := downloadfromsearch.NewSearch(&recordingSearcher{}).SearchRecordings(context.Background(), "q", 10)
+	got, err := downloadfromsearch.NewSearch(&recordingSearcher{}).SearchRecordings(t.Context(), "q", 10)
 
 	if err != nil || got != nil {
 		t.Errorf("recordings %+v, err %v; want none", got, err)
@@ -168,7 +168,7 @@ func TestSearchRecordings_NoOutputIsNoRecordings(t *testing.T) {
 func TestSearchRecordings_RefusesAQueryDiscoveryCannotRunWithoutAskingIt(t *testing.T) {
 	searcher := searching()
 
-	_, err := downloadfromsearch.NewSearch(searcher).SearchRecordings(context.Background(), "", 10)
+	_, err := downloadfromsearch.NewSearch(searcher).SearchRecordings(t.Context(), "", 10)
 
 	if err == nil || !strings.Contains(err.Error(), "build resolve query") || searcher.query != nil {
 		t.Errorf("err %v, asked %+v; want the query refused before discovery runs it", err, searcher.query)

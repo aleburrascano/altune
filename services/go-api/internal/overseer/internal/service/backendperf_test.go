@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"fmt"
@@ -55,8 +56,8 @@ func liveWith(routes map[string]domain.RouteLatency) domain.LiveMetrics {
 
 func backendPerfCollectStore(t *testing.T, b *service.BackendPerfBucket) error {
 	t.Helper()
-	signals, err := b.Collect(context.Background())
-	b.Store(context.Background(), signals)
+	signals, err := b.Collect(t.Context())
+	b.Store(t.Context(), signals)
 	return err
 }
 
@@ -191,20 +192,19 @@ func TestBackendPerfConcurrentCollectAndSnapshot(t *testing.T) {
 	}), nil)
 	b := backendPerfNewBucket(reader)
 
-	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		for i := 0; i < 500; i++ {
+	wg := timingtest.NewGroup(t)
+	wg.Go(t.Context(), func() {
+		for range 500 {
 			_ = backendPerfCollectStore(t, b)
 		}
-	}()
-	go func() {
-		defer wg.Done()
-		for i := 0; i < 500; i++ {
+	})
+
+	wg.Go(t.Context(), func() {
+		for range 500 {
 			_ = b.Snapshot()
 		}
-	}()
+	})
+
 	wg.Wait()
 }
 
@@ -436,7 +436,7 @@ func TestWindowsErrorRateAcrossSuccessiveReads(t *testing.T) {
 func TestBackendPerfUnconfiguredDegradesNotCrashes(t *testing.T) {
 	b := service.NewBackendPerfBucket(service.BackendPerfDeps{Now: clock.Now})
 
-	if _, err := b.Collect(context.Background()); !domain.IsSourceDown(err) {
+	if _, err := b.Collect(t.Context()); !domain.IsSourceDown(err) {
 		t.Fatalf("unconfigured Collect error = %v, want source-down", err)
 	}
 	if snap := b.Snapshot(); snap.State != domain.StateSourceDown {
@@ -700,7 +700,7 @@ func TestBackendPerfCollectWithoutSeriesStillCollects(t *testing.T) {
 	}), nil)
 	b := backendPerfNewBucket(reader)
 
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect with no series wired: %v", err)
 	}
 }

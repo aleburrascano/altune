@@ -21,7 +21,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 )
 
 const (
@@ -149,7 +148,7 @@ func assertAudioThrottled(t *testing.T, rec *httptest.ResponseRecorder, wantRetr
 func TestAudioRateLimit_IsPerPrincipalAndPerEndpoint(t *testing.T) {
 	clock := newFakeClock()
 	rig := newAudioRig(clock.now)
-	noisy, quiet := sharedids.NewUserId(uuid.New()), sharedids.NewUserId(uuid.New())
+	noisy, quiet := sharedids.NewUserId(sharedids.Real()), sharedids.NewUserId(sharedids.Real())
 	noisyTrack := rig.seedTracks(t, noisy, 1)[0]
 	quietTrack := rig.seedTracks(t, quiet, 1)[0]
 
@@ -169,7 +168,7 @@ func TestAudioRateLimit_IsPerPrincipalAndPerEndpoint(t *testing.T) {
 func TestAudioRateLimit_DefaultsAdmitRealClientTraffic(t *testing.T) {
 	clock := newFakeClock()
 	rig := newAudioRig(clock.now)
-	user := sharedids.NewUserId(uuid.New())
+	user := sharedids.NewUserId(sharedids.Real())
 	tracks := rig.seedTracks(t, user, 200)
 
 	mustResolve := func(what string, batch ...*domain.Track) {
@@ -224,7 +223,7 @@ func TestAudioRateLimit_DefaultsAdmitRealClientTraffic(t *testing.T) {
 func TestWriteRateLimits_DefaultsAdmitRealClientTraffic(t *testing.T) {
 	clock := newFakeClock()
 	rig := newWriteRig(clock.now)
-	user := sharedids.NewUserId(uuid.New())
+	user := sharedids.NewUserId(sharedids.Real())
 	playlist := librarytest.SeedPlaylist(t, rig.playlists, user, "Seeded")
 	track := librarytest.SeedTrack(t, rig.tracks, user, "Seeded Track", "Artist", "Album")
 
@@ -295,7 +294,7 @@ func openPlaylistWrites(t *testing.T, clocks ...func() time.Time) endpointProbe 
 
 func countHeld(t *testing.T, count func(context.Context, sharedids.UserId, int) (int, error)) int {
 	t.Helper()
-	held, err := count(context.Background(), librarytest.UserId(), 1<<20)
+	held, err := count(t.Context(), librarytest.UserId(), 1<<20)
 	if err != nil {
 		t.Fatalf("count stored rows: %v", err)
 	}

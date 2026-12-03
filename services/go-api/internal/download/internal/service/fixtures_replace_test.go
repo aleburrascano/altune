@@ -17,8 +17,6 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
 type objectStore struct {
@@ -94,7 +92,7 @@ type servedTrack struct {
 
 func seedReadyTrack(t *testing.T) servedTrack {
 	t.Helper()
-	userID, trackID := ids.NewUserId(uuid.New()), ids.NewTrackId()
+	userID, trackID := ids.NewUserId(ids.Real()), ids.NewTrackId()
 	originalRef := service.BuildAudioRef(service.TrackRef{
 		ID: trackID.String(), UserID: domain.UserID(userID.String()),
 		Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours",

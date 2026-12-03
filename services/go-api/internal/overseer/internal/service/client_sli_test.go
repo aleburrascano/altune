@@ -37,7 +37,7 @@ func clientSLIBucket(sli *fakeClientSLI, clk *stepClock) *service.DomainQualityB
 func collectTwice(t *testing.T, b *service.DomainQualityBucket, clk *stepClock) {
 	t.Helper()
 	for range 2 {
-		if _, err := b.Collect(context.Background()); err != nil {
+		if _, err := b.Collect(t.Context()); err != nil {
 			t.Fatalf("Collect: %v", err)
 		}
 		clk.now = clk.now.Add(time.Minute)
@@ -116,13 +116,13 @@ func TestClientSLIs_AFailedReadKeepsTheCursorSoNothingIsLost(t *testing.T) {
 	collectTwice(t, b, clk)
 	sli.err = errors.New("go-api down")
 	clk.now = clk.now.Add(time.Minute)
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect during the outage: %v", err)
 	}
 	sli.err = nil
 	clk.now = clk.now.Add(time.Minute)
 
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect after the outage: %v", err)
 	}
 

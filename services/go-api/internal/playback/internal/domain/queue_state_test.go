@@ -4,7 +4,6 @@ import (
 	"altune/go-api/internal/playback/internal/domain"
 	"altune/go-api/internal/playback/internal/service"
 	"altune/go-api/internal/shared/clock"
-	"context"
 	"strings"
 	"testing"
 )
@@ -50,7 +49,7 @@ func TestNewQueueState_Validation(t *testing.T) {
 }
 
 func TestResume_WithNothingStoredIsAnEmptyQueue(t *testing.T) {
-	state, err := service.MustNewQueueService(&storeSpy{}, nil, clock.Now).Resume(context.Background(), testUser())
+	state, err := service.MustNewQueueService(&storeSpy{}, nil, clock.Now).Resume(t.Context(), testUser())
 	if err != nil {
 		t.Fatalf("Resume: %v", err)
 	}
@@ -365,7 +364,7 @@ func TestQueueStateValidation_EachCauseHasItsOwnCode(t *testing.T) {
 		},
 		{
 			name:     "unknown repeat mode",
-			reject:   func() error { _, err := saveQueue(service.SaveQueueStateInput{RepeatMode: "sometimes"}); return err },
+			reject:   func() error { _, err := saveQueue(t, service.SaveQueueStateInput{RepeatMode: "sometimes"}); return err },
 			wantCode: "playback.unknown_repeat_mode",
 		},
 	}

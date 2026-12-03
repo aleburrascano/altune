@@ -70,7 +70,7 @@ func TestSearchStep_CancelledMidSearch_ReportsCancellation(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx, cancel := context.WithCancel(context.Background())
+			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			source := &searchSource{name: "ytdlp", err: tt.err, onFind: cancel}
 
@@ -107,7 +107,7 @@ func TestSearchStep_Execute(t *testing.T) {
 	}}
 	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "Song Title", Artist: "Artist"}}
 
-	_ = runPipeline(context.Background(), service.NewSourceRegistry(source), ac)
+	_ = runPipeline(t.Context(), service.NewSourceRegistry(source), ac)
 
 	if len(ac.Candidates) != 2 {
 		t.Fatalf("expected 2 candidates, got %d", len(ac.Candidates))
@@ -123,7 +123,7 @@ func TestSearchStep_Execute(t *testing.T) {
 func TestSearchStep_Execute_NoCandidates(t *testing.T) {
 	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "Nonexistent Song", Artist: "Nobody"}}
 
-	err := runPipeline(context.Background(), service.NewSourceRegistry(&searchSource{name: "ytdlp", found: []domain.AudioCandidate{}}), ac)
+	err := runPipeline(t.Context(), service.NewSourceRegistry(&searchSource{name: "ytdlp", found: []domain.AudioCandidate{}}), ac)
 
 	step := failedStep(t, err)
 	if step.Step != "search" || step.Err.Error() != "no candidates found" {
@@ -134,7 +134,7 @@ func TestSearchStep_Execute_NoCandidates(t *testing.T) {
 func TestSearchStep_Execute_SearchError_NoCandidates(t *testing.T) {
 	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "Some Song", Artist: "Some Artist"}}
 
-	err := runPipeline(context.Background(), service.NewSourceRegistry(&searchSource{name: "ytdlp", err: errors.New("network timeout")}), ac)
+	err := runPipeline(t.Context(), service.NewSourceRegistry(&searchSource{name: "ytdlp", err: errors.New("network timeout")}), ac)
 
 	if failedStep(t, err).Step != "search" {
 		t.Fatalf("err = %v, want the search step to fail", err)
@@ -159,7 +159,7 @@ func TestSearchStep_Execute_DeduplicatesByURL(t *testing.T) {
 	}}
 	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "Song", Artist: "Artist", Album: "Album", ISRC: "US1234567890"}}
 
-	_ = runPipeline(context.Background(), service.NewSourceRegistry(source), ac)
+	_ = runPipeline(t.Context(), service.NewSourceRegistry(source), ac)
 
 	if len(ac.Candidates) != 1 {
 		t.Errorf("expected 1 deduplicated candidate, got %d", len(ac.Candidates))
@@ -177,7 +177,7 @@ func searchWithAllExcluded(t *testing.T, down *searchSource) error {
 	const url = "https://example.com/a"
 	healthy := &searchSource{name: "healthy", found: []domain.AudioCandidate{downloadtest.Candidate(url)}}
 	ac := &service.AcquisitionContext{Replace: service.ReplaceState{ExcludeKeys: []string{domain.SourceKey(url)}}}
-	err := runPipeline(context.Background(), service.NewSourceRegistry(down, healthy), ac)
+	err := runPipeline(t.Context(), service.NewSourceRegistry(down, healthy), ac)
 	if failedStep(t, err).Step != "search" {
 		t.Fatalf("err = %v, want the search step to fail", err)
 	}
@@ -218,7 +218,7 @@ func TestSearchStep_HealthyAllExcluded_StaysNoMatchFound(t *testing.T) {
 func searchedWith(t *testing.T, ac *service.AcquisitionContext) domain.FindRequest {
 	t.Helper()
 	source := &searchSource{name: "ytdlp"}
-	_ = runPipeline(context.Background(), service.NewSourceRegistry(source), ac)
+	_ = runPipeline(t.Context(), service.NewSourceRegistry(source), ac)
 	seen := source.seen()
 	if len(seen) == 0 {
 		t.Fatal("the source was never searched")
@@ -263,7 +263,7 @@ func TestSearchStep_AFallbackOnlyPassStaysAFallbackOnlyPass(t *testing.T) {
 	fallback := &searchSource{name: "fallback", found: []domain.AudioCandidate{downloadtest.Candidate("u2", downloadtest.WithTitle("Blinding Lights"))}}
 	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "Song Title", Artist: "Artist"}, Pass: service.PassFallbackOnly}
 
-	_ = runPipeline(context.Background(), service.NewSourceRegistryWithFallback([]ports.AudioSource{first}, []ports.AudioSource{fallback}), ac)
+	_ = runPipeline(t.Context(), service.NewSourceRegistryWithFallback([]ports.AudioSource{first}, []ports.AudioSource{fallback}), ac)
 
 	if got := len(first.seen()); got != 0 {
 		t.Errorf("first tier finds = %d, want 0: a fallback-only pass skips the first tier", got)
@@ -282,7 +282,7 @@ func TestSearchStep_AResolvedFallbackHitDoesNotMarkTheFallbackSkipped(t *testing
 	)}}
 	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "Song Title", Artist: "Artist"}}
 
-	err := runPipeline(context.Background(), service.NewSourceRegistryWithFallback([]ports.AudioSource{first}, []ports.AudioSource{fallback}), ac)
+	err := runPipeline(t.Context(), service.NewSourceRegistryWithFallback([]ports.AudioSource{first}, []ports.AudioSource{fallback}), ac)
 
 	if step := failedStep(t, err).Step; step == "search" {
 		t.Fatalf("failed step = %v, want the search to succeed and a later step to stop the run", err)

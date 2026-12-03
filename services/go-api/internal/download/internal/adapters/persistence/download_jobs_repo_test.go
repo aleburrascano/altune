@@ -25,12 +25,12 @@ func TestPostgresJobNotifier_RefusesAMissingSleeper(t *testing.T) {
 
 func TestPostgresJobNotifier_LogsWhenItCannotListen(t *testing.T) {
 	logs := logging.CaptureText(t, slog.LevelInfo)
-	pool, err := pgxpool.New(context.Background(), "postgres://altune:altune@127.0.0.1:1/altune?sslmode=disable")
+	pool, err := pgxpool.New(t.Context(), "postgres://altune:altune@127.0.0.1:1/altune?sslmode=disable")
 	if err != nil {
 		t.Fatalf("pool: %v", err)
 	}
 	t.Cleanup(pool.Close)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() {
 		persistence.MustNewPostgresJobNotifier(pool, clock.Sleep).Listen(ctx, make(chan struct{}, 1))

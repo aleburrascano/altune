@@ -55,7 +55,7 @@ func mustLaunch(t *testing.T, bg *background.Tracker, parent context.Context, la
 
 func drainWithin(t *testing.T, bg *background.Tracker, wait time.Duration) bool {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), wait)
+	ctx, cancel := context.WithTimeout(t.Context(), wait)
 	defer cancel()
 	return bg.Drain(ctx)
 }
@@ -71,11 +71,11 @@ func TestNewTracker_RefusesACapBelowOne(t *testing.T) {
 func TestLaunchWithin_AtTheCapDropsAndCountsTheTask(t *testing.T) {
 	bg := newTracker(t, 1)
 	release := make(chan struct{})
-	if !bg.LaunchWithin(context.Background(), "first", time.Minute, func(context.Context) { <-release }) {
+	if !bg.LaunchWithin(t.Context(), "first", time.Minute, func(context.Context) { <-release }) {
 		t.Fatal("the first task was refused below the cap")
 	}
 	var ranSecond atomic.Bool
-	if bg.LaunchWithin(context.Background(), "second", time.Minute, func(context.Context) { ranSecond.Store(true) }) {
+	if bg.LaunchWithin(t.Context(), "second", time.Minute, func(context.Context) { ranSecond.Store(true) }) {
 		t.Fatal("a second task was accepted at a cap of 1")
 	}
 	if got := bg.Dropped(); got != 1 {
@@ -92,9 +92,9 @@ func TestLaunchWithin_AtTheCapDropsAndCountsTheTask(t *testing.T) {
 
 func TestLaunchWithin_AFinishedTaskFreesItsSlot(t *testing.T) {
 	bg := newTracker(t, 1)
-	mustLaunch(t, bg, context.Background(), "first", time.Minute, func(context.Context) {})
+	mustLaunch(t, bg, t.Context(), "first", time.Minute, func(context.Context) {})
 	timingtest.Until(t, 5*time.Second, "the first task to free its slot", func() bool {
-		return bg.LaunchWithin(context.Background(), "next", time.Minute, func(context.Context) {})
+		return bg.LaunchWithin(t.Context(), "next", time.Minute, func(context.Context) {})
 	})
 	if !drainWithin(t, bg, 5*time.Second) {
 		t.Fatal("Drain timed out")
@@ -109,7 +109,7 @@ type launchedCtx struct {
 
 func TestLaunchWithin_RunsPastTheRequestUnderItsOwnBudget(t *testing.T) {
 	bg := newTracker(t, 1)
-	parent, cancel := context.WithCancel(logging.ContextWithCorrelationID(context.Background(), "corr-bg-77"))
+	parent, cancel := context.WithCancel(logging.ContextWithCorrelationID(t.Context(), "corr-bg-77"))
 	seen := make(chan launchedCtx, 1)
 	before := clock.Now()
 	mustLaunch(t, bg, parent, "telemetry.emit", 2*time.Second, func(ctx context.Context) {
@@ -134,7 +134,7 @@ func TestLaunchWithin_RunsPastTheRequestUnderItsOwnBudget(t *testing.T) {
 func TestLaunchWithin_APanicIsLoggedWithItsLabelAndTheTaskStillEnds(t *testing.T) {
 	ring := captureDetachedLogs(t)
 	bg := newTracker(t, 1)
-	ctx := logging.ContextWithCorrelationID(context.Background(), "corr-bg-88")
+	ctx := logging.ContextWithCorrelationID(t.Context(), "corr-bg-88")
 	mustLaunch(t, bg, ctx, "vocab.ingest", time.Minute, func(context.Context) { panic("store exploded") })
 	if !drainWithin(t, bg, 5*time.Second) {
 		t.Fatal("Drain timed out: a panicking task must still end")
@@ -148,13 +148,13 @@ func TestLaunchWithin_APanicIsLoggedWithItsLabelAndTheTaskStillEnds(t *testing.T
 func TestLaunchWithin_APanicIsCountedAndFreesItsSlot(t *testing.T) {
 	captureDetachedLogs(t)
 	bg := newTracker(t, 1)
-	mustLaunch(t, bg, context.Background(), "boom", time.Minute, func(context.Context) { panic("store exploded") })
+	mustLaunch(t, bg, t.Context(), "boom", time.Minute, func(context.Context) { panic("store exploded") })
 	bg.Wait()
 
 	if got := bg.Panicked(); got != 1 {
 		t.Errorf("Panicked() = %d, want 1", got)
 	}
-	mustLaunch(t, bg, context.Background(), "after", time.Minute, func(context.Context) {})
+	mustLaunch(t, bg, t.Context(), "after", time.Minute, func(context.Context) {})
 	bg.Wait()
 	if got := bg.Panicked(); got != 1 {
 		t.Errorf("Panicked() = %d after a clean task, want still 1", got)
@@ -164,7 +164,7 @@ func TestLaunchWithin_APanicIsCountedAndFreesItsSlot(t *testing.T) {
 func TestDrain_IsFalseWhileATaskRunsPastTheDeadline(t *testing.T) {
 	bg := newTracker(t, 2)
 	release := make(chan struct{})
-	mustLaunch(t, bg, context.Background(), "slow", time.Minute, func(context.Context) { <-release })
+	mustLaunch(t, bg, t.Context(), "slow", time.Minute, func(context.Context) { <-release })
 	if drainWithin(t, bg, 50*time.Millisecond) {
 		t.Error("Drain = true with a task still running")
 	}
@@ -180,7 +180,7 @@ func TestDrain_RefusesTasksLaunchedAfterItStarts(t *testing.T) {
 		t.Fatal("Drain of an idle tracker = false")
 	}
 	var ran atomic.Bool
-	if bg.LaunchWithin(context.Background(), "late", time.Minute, func(context.Context) { ran.Store(true) }) {
+	if bg.LaunchWithin(t.Context(), "late", time.Minute, func(context.Context) { ran.Store(true) }) {
 		t.Error("a task launched after Drain was accepted")
 	}
 	if got := bg.Dropped(); got != 1 {
@@ -194,12 +194,12 @@ func TestDrain_RefusesTasksLaunchedAfterItStarts(t *testing.T) {
 func TestTrack_RunsEvenWhenTheLaunchCapIsFull(t *testing.T) {
 	bg := newTracker(t, 1)
 	release := make(chan struct{})
-	mustLaunch(t, bg, context.Background(), "slow", time.Minute, func(context.Context) { <-release })
+	mustLaunch(t, bg, t.Context(), "slow", time.Minute, func(context.Context) { <-release })
 	ran := make(chan struct{})
 	bg.Track(func() { close(ran) })
 	select {
 	case <-ran:
-	case <-time.After(5 * time.Second):
+	case <-timingtest.After(5 * time.Second):
 		t.Error("Track did not run while the launch cap was full")
 	}
 	close(release)
@@ -213,7 +213,7 @@ func TestTrack_StillRunsAfterDrain(t *testing.T) {
 	bg.Track(func() { close(ran) })
 	select {
 	case <-ran:
-	case <-time.After(5 * time.Second):
+	case <-timingtest.After(5 * time.Second):
 		t.Error("Track after Drain did not run: in-request work must not be dropped")
 	}
 }
@@ -222,9 +222,9 @@ func TestLaunchWithin_ADroppedTaskIsLoggedAtWarnWithItsLabel(t *testing.T) {
 	ring := captureLogsAt(t, "warn")
 	bg := newTracker(t, 1)
 	release := make(chan struct{})
-	mustLaunch(t, bg, context.Background(), "slow", time.Minute, func(context.Context) { <-release })
+	mustLaunch(t, bg, t.Context(), "slow", time.Minute, func(context.Context) { <-release })
 
-	bg.LaunchWithin(logging.ContextWithCorrelationID(context.Background(), "corr-bg-99"), "artwork_fill", time.Minute, func(context.Context) {})
+	bg.LaunchWithin(logging.ContextWithCorrelationID(t.Context(), "corr-bg-99"), "artwork_fill", time.Minute, func(context.Context) {})
 
 	rec := onlyRecord(t, ring, "background.task_dropped")
 	if rec.Level != slog.LevelWarn.String() || rec.Attrs["label"] != "artwork_fill" || rec.Attrs["corr_id"] != "corr-bg-99" {
@@ -238,7 +238,7 @@ func TestTrack_HoldsNoLaunchSlot(t *testing.T) {
 	bg := newTracker(t, 1)
 	release := make(chan struct{})
 	bg.Track(func() { <-release })
-	mustLaunch(t, bg, context.Background(), "next", time.Minute, func(context.Context) {})
+	mustLaunch(t, bg, t.Context(), "next", time.Minute, func(context.Context) {})
 	close(release)
 	if !drainWithin(t, bg, 5*time.Second) {
 		t.Error("Drain timed out")

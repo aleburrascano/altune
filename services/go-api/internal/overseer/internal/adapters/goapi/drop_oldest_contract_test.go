@@ -26,7 +26,7 @@ func TestDrainPendingTakesAConsumersOwnDrainNotTheChannelItIsHanded(t *testing.T
 	if err != nil {
 		t.Fatalf("NewConsumer: %v", err)
 	}
-	stop := startConsumer(c)
+	stop := startConsumer(t, c)
 	defer stop()
 	waitUntil(t, func() bool { return len(c.Events()) == 2 }, "both frames to be buffered")
 
@@ -46,7 +46,7 @@ func TestDrainPendingTakesALogsConsumersOwnDrainNotTheChannelItIsHanded(t *testi
 	if err != nil {
 		t.Fatalf("NewLogsConsumer: %v", err)
 	}
-	stop := startConsumer(c)
+	stop := startConsumer(t, c)
 	defer stop()
 	waitUntil(t, func() bool { return len(c.Records()) == 2 }, "both records to be buffered")
 

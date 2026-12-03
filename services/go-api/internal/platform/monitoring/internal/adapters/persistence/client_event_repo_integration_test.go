@@ -7,35 +7,33 @@ import (
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/timingtest"
-	"context"
 	"encoding/json"
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func newOwner() ids.UserId { return ids.NewUserId(uuid.New()) }
+func newOwner() ids.UserId { return ids.NewUserId(ids.Real()) }
 
 func countClientEvents(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) int {
 	t.Helper()
 	var n int
-	if err := pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM client_events WHERE user_id = $1`, owner.UUID()).Scan(&n); err != nil {
+	if err := pool.QueryRow(t.Context(), `SELECT COUNT(*) FROM client_events WHERE user_id = $1`, owner.UUID()).Scan(&n); err != nil {
 		t.Fatalf("count client events: %v", err)
 	}
 	return n
 }
 
 func TestPostgresClientEventStore_AppendStoresTheEventAndIgnoresARepeatedEventId(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresClientEventStore(pool)
 	owner := newOwner()
 	event := domain.ClientEvent{
 		UserId:           owner,
 		Type:             domain.ClientEventClientError,
-		EventId:          domain.ClientEventID(uuid.NewString()),
+		EventId:          domain.ClientEventID(ids.Real().String()),
 		CorrelationId:    "corr-1",
 		ClientOccurredAt: time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC),
 		OccurredAt:       time.Date(2026, 11, 27, 10, 0, 1, 0, time.UTC),
@@ -63,7 +61,7 @@ func TestPostgresClientEventStore_AppendStoresTheEventAndIgnoresARepeatedEventId
 }
 
 func TestPostgresClientEventStore_EventsWithoutAnIdAreAllKept(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresClientEventStore(pool)
 	owner := newOwner()
@@ -81,7 +79,7 @@ func TestPostgresClientEventStore_EventsWithoutAnIdAreAllKept(t *testing.T) {
 }
 
 func TestPostgresClientEventStore_PruneRemovesOnlyRowsOlderThanTheRetention(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresClientEventStore(pool)
 	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
@@ -109,7 +107,7 @@ func TestPostgresClientEventStore_PruneRemovesOnlyRowsOlderThanTheRetention(t *t
 }
 
 func TestPostgresClientEventStore_ErasesOnlyTheRowsOfDeletedIdentities(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	pool := dbtest.Pool(t)
 	standUpIdentityStore(t, pool)
 	store := persistence.NewPostgresClientEventStore(pool)
@@ -138,7 +136,7 @@ func TestPostgresClientEventStore_ErasesOnlyTheRowsOfDeletedIdentities(t *testin
 
 func standUpIdentityStore(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	ctx := context.Background()
+	ctx := t.Context()
 	var existing *string
 	if err := pool.QueryRow(ctx, `SELECT to_regclass('auth.users')::text`).Scan(&existing); err != nil {
 		t.Fatalf("look up the identity store: %v", err)

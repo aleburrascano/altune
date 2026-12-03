@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/overseer/internal/service"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/timingtest"
 	"bytes"
 	"context"
 	"errors"
@@ -76,7 +77,7 @@ func domainQualitySnapData(t *testing.T, snap domain.Snapshot) service.DomainQua
 
 func TestSnapshotScoreAndRate(t *testing.T) {
 	b := domainQualityNewBucket(domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq()})
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 
@@ -97,12 +98,12 @@ func TestDegradeToSourceDownPreservesLastKnown(t *testing.T) {
 	reader := &togglingReader{domainQualityFakeReader: domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq()}}
 	b := domainQualityNewBucket(reader)
 
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("first Collect: %v", err)
 	}
 
 	reader.down = true
-	if _, err := b.Collect(context.Background()); !errors.Is(err, service.ErrDomainQualityBothDown) {
+	if _, err := b.Collect(t.Context()); !errors.Is(err, service.ErrDomainQualityBothDown) {
 		t.Fatalf("second Collect err = %v, want domainquality.ErrBothDown", err)
 	}
 
@@ -124,7 +125,7 @@ func TestIndependentDegrade(t *testing.T) {
 		evalErr: &domain.SourceDownError{Op: "GET /observe/eval", Err: errors.New("boom")},
 		acq:     healthyAcq(),
 	})
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect errored though acquisition was live: %v", err)
 	}
 
@@ -151,7 +152,7 @@ func TestNeverSucceededSourceIsLogged(t *testing.T) {
 		eval:   scoredEval(),
 		acqErr: &domain.SourceDownError{Op: "GET /observe/acquisition", Err: errors.New("404")},
 	})
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect errored though eval was live: %v", err)
 	}
 
@@ -174,7 +175,7 @@ func TestDomainQualitySnapshotCarriesRawText(t *testing.T) {
 		Queries: []domain.EvalQuery{{Query: `<img src=x onerror=alert(1)>`, Passed: false}},
 	}
 	b := domainQualityNewBucket(domainQualityFakeReader{eval: evil, acq: healthyAcq()})
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 	d := domainQualitySnapData(t, b.Snapshot())
@@ -195,7 +196,7 @@ func TestMetaIsStable(t *testing.T) {
 
 func TestUnconfiguredDegradesNotCrash(t *testing.T) {
 	b := service.NewDomainQualityBucket(service.DomainQualityDeps{Now: clock.Now})
-	if _, err := b.Collect(context.Background()); !errors.Is(err, service.ErrDomainQualityBothDown) {
+	if _, err := b.Collect(t.Context()); !errors.Is(err, service.ErrDomainQualityBothDown) {
 		t.Fatalf("unconfigured Collect err = %v, want domainquality.ErrBothDown", err)
 	}
 	snap := b.Snapshot()
@@ -219,7 +220,7 @@ func radioheadDisco() domain.DiscographyQuality {
 
 func TestSuspectRateRidesIntoSnapshot(t *testing.T) {
 	b := domainQualityNewBucket(domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq(), disco: radioheadDisco()})
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 	d := domainQualitySnapData(t, b.Snapshot())
@@ -237,7 +238,7 @@ func TestSuspectRateRidesIntoSnapshot(t *testing.T) {
 
 func TestDiscographyCaseInSnapshot(t *testing.T) {
 	b := domainQualityNewBucket(domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq(), disco: radioheadDisco()})
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 	d := domainQualitySnapData(t, b.Snapshot())
@@ -265,7 +266,7 @@ func TestDiscoTrendSignalIDAnchoredAndEvidenced(t *testing.T) {
 		},
 	}
 	b := domainQualityNewBucket(domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq(), disco: d})
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 	trend := domainQualitySnapData(t, b.Snapshot()).DiscoTrend
@@ -287,7 +288,7 @@ func TestDiscographyIndependentDegrade(t *testing.T) {
 		acq:      healthyAcq(),
 		discoErr: &domain.SourceDownError{Op: "GET /observe/quality/discography", Err: errors.New("boom")},
 	})
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect errored though eval + acquisition were live: %v", err)
 	}
 	d := domainQualitySnapData(t, b.Snapshot())
@@ -301,14 +302,14 @@ func TestDiscographyIndependentDegrade(t *testing.T) {
 
 func TestDiscographyTrendBounded(t *testing.T) {
 	b := domainQualityNewBucket(domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq(), disco: radioheadDisco()})
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("first Collect: %v", err)
 	}
 	if len(domainQualitySnapData(t, b.Snapshot()).DiscoTrend) == 0 {
 		t.Fatal("contamination trend empty, want a sample")
 	}
 	for i := 0; i < discoTrendCapacity*3; i++ {
-		if _, err := b.Collect(context.Background()); err != nil {
+		if _, err := b.Collect(t.Context()); err != nil {
 			t.Fatalf("Collect #%d: %v", i, err)
 		}
 	}
@@ -322,12 +323,12 @@ func TestDiscographyStaleGoodThenDown(t *testing.T) {
 		eval: scoredEval(), acq: healthyAcq(), disco: radioheadDisco(),
 	}}
 	b := domainQualityNewBucket(reader)
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("first Collect: %v", err)
 	}
 
 	reader.discoDown = true
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect errored though eval + acquisition were live: %v", err)
 	}
 
@@ -361,7 +362,7 @@ func TestSeverityCriticalWhenSuspectRateHigh(t *testing.T) {
 		acq:   healthyAcq(),
 		disco: domain.DiscographyQuality{SuspectRate: 0.62},
 	})
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 
@@ -425,7 +426,7 @@ func TestAcquisitionRateReflectsRecentWindow(t *testing.T) {
 
 func TestAcquisitionWindowUndefinedOnFirstCollect(t *testing.T) {
 	b := domainQualityNewBucket(domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq(), disco: domain.DiscographyQuality{SuspectRate: 0.01}})
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 	d := domainQualitySnapData(t, b.Snapshot())
@@ -441,7 +442,7 @@ func TestEvalScoreFlaggedStaleByAge(t *testing.T) {
 	stale.LastRun = &ranLongAgo
 
 	b := bucketAt(domainQualityFakeReader{eval: stale, acq: healthyAcq()}, now)
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 
@@ -461,7 +462,7 @@ func TestFreshEvalScoreNotFlaggedStaleByAge(t *testing.T) {
 	fresh.LastRun = &ranJustNow
 
 	b := bucketAt(domainQualityFakeReader{eval: fresh, acq: healthyAcq()}, now)
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 
@@ -478,7 +479,7 @@ func TestSeverityWarnsWhenEvalBelowBaseline(t *testing.T) {
 		acq:   healthyAcq(),
 		disco: domain.DiscographyQuality{SuspectRate: 0.01},
 	})
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 
@@ -498,7 +499,7 @@ func TestSeverityOKWhenEveryMeasureHealthy(t *testing.T) {
 		acq:   healthyAcq(),
 		disco: domain.DiscographyQuality{SuspectRate: 0.01},
 	})
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 
@@ -601,7 +602,7 @@ func (r *steppingAcqReader) AdminAcquisition(context.Context) (domain.Acquisitio
 func collectN(t *testing.T, b *service.DomainQualityBucket, n int) {
 	t.Helper()
 	for i := 0; i < n; i++ {
-		if _, err := b.Collect(context.Background()); err != nil {
+		if _, err := b.Collect(t.Context()); err != nil {
 			t.Fatalf("Collect #%d: %v", i, err)
 		}
 	}
@@ -643,7 +644,7 @@ func assertSnapshotUnblocked(t *testing.T, b *service.DomainQualityBucket, serie
 
 	select {
 	case <-series.entered:
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("series.Record was never entered")
 	}
 
@@ -655,7 +656,7 @@ func assertSnapshotUnblocked(t *testing.T, b *service.DomainQualityBucket, serie
 
 	select {
 	case <-snapshotDone:
-	case <-time.After(200 * time.Millisecond):
+	case <-timingtest.After(200 * time.Millisecond):
 		t.Fatal("Snapshot blocked behind an in-flight series.Record call")
 	}
 
@@ -671,7 +672,7 @@ func TestSnapshotDoesNotBlockOnInFlightEvalSeriesRecord(t *testing.T) {
 	b.UseSeries(series)
 
 	assertSnapshotUnblocked(t, b, series, func() error {
-		_, err := b.Collect(context.Background())
+		_, err := b.Collect(t.Context())
 		return err
 	})
 }
@@ -688,12 +689,12 @@ func TestSnapshotDoesNotBlockOnInFlightAcquisitionSeriesRecord(t *testing.T) {
 	series := newBlockingSeries("acquisition_rate")
 	b.UseSeries(series)
 
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("seed collect: %v", err)
 	}
 
 	assertSnapshotUnblocked(t, b, series, func() error {
-		_, err := b.Collect(context.Background())
+		_, err := b.Collect(t.Context())
 		return err
 	})
 }
@@ -749,7 +750,7 @@ func TestParallelReadPanicDoesNotCrashProcess(t *testing.T) {
 	}
 	b := domainQualityNewBucket(reader)
 
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect errored though acquisition and discography were live: %v", err)
 	}
 
@@ -775,7 +776,7 @@ func TestParallelReadsIsolateASlowOne(t *testing.T) {
 	}
 	b := domainQualityNewBucket(reader)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
 	if _, err := b.Collect(ctx); err != nil {
 		t.Fatalf("Collect errored though acquisition and discography were live: %v", err)
@@ -835,7 +836,7 @@ func domainQualityBucketWithSeries(r reader) (*service.DomainQualityBucket, *dom
 
 func TestCollectRecordsEvalScoreSeries(t *testing.T) {
 	b, series := domainQualityBucketWithSeries(domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq()})
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 
@@ -854,7 +855,7 @@ func TestCollectRecordsDiscoSuccessRateSeries(t *testing.T) {
 		acq:   healthyAcq(),
 		disco: domain.DiscographyQuality{SuspectRate: 0.25},
 	})
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 
@@ -889,7 +890,7 @@ func TestCollectRecordsAcquisitionRateOnceWindowed(t *testing.T) {
 
 func TestCollectRecordsNoAcquisitionRateOnFirstCollect(t *testing.T) {
 	b, series := domainQualityBucketWithSeries(domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq(), disco: domain.DiscographyQuality{SuspectRate: 0.01}})
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 
@@ -907,7 +908,7 @@ func TestKeySeriesIsDiscoSuccessRate(t *testing.T) {
 
 func TestDomainQualityCollectWithoutSeriesStillCollects(t *testing.T) {
 	b := domainQualityNewBucket(domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq(), disco: domain.DiscographyQuality{SuspectRate: 0.01}})
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect with no series wired: %v", err)
 	}
 }

@@ -4,7 +4,6 @@ import (
 	"altune/go-api/internal/playback/internal/adapters/persistence"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
-	"context"
 	"testing"
 
 	"github.com/google/uuid"
@@ -13,7 +12,7 @@ import (
 
 func identityStoreTx(t *testing.T) pgx.Tx {
 	t.Helper()
-	ctx := context.Background()
+	ctx := t.Context()
 	tx := dbtest.Tx(t)
 
 	var existing *string
@@ -32,7 +31,7 @@ func identityStoreTx(t *testing.T) pgx.Tx {
 
 func storeQueueOf(t *testing.T, tx pgx.Tx, owner ids.UserId) {
 	t.Helper()
-	_, err := tx.Exec(context.Background(),
+	_, err := tx.Exec(t.Context(),
 		`INSERT INTO playback_queue_state (user_id, track_ids, source_id) VALUES ($1, $2, $3)`,
 		owner.UUID(), []string{"a", "b"}, "search:mac demarco")
 	if err != nil {
@@ -42,7 +41,7 @@ func storeQueueOf(t *testing.T, tx pgx.Tx, owner ids.UserId) {
 
 func registerIdentity(t *testing.T, tx pgx.Tx, owner ids.UserId) {
 	t.Helper()
-	if _, err := tx.Exec(context.Background(), `INSERT INTO auth.users (id) VALUES ($1)`, owner.UUID()); err != nil {
+	if _, err := tx.Exec(t.Context(), `INSERT INTO auth.users (id) VALUES ($1)`, owner.UUID()); err != nil {
 		t.Fatalf("register identity: %v", err)
 	}
 }
@@ -52,7 +51,7 @@ func orphanedOwners(t *testing.T, repo *persistence.PostgresDeletedIdentityRepos
 	var owners []ids.UserId
 	var after ids.UserId
 	for {
-		page, err := repo.ListOwnersWithoutIdentity(context.Background(), after, 1000)
+		page, err := repo.ListOwnersWithoutIdentity(t.Context(), after, 1000)
 		if err != nil {
 			t.Fatalf("ListOwnersWithoutIdentity: %v", err)
 		}
@@ -77,8 +76,8 @@ func TestListOwnersWithoutIdentity_FindsOnlyOwnersWhoseAccountIsGone(t *testing.
 	dbtest.RequireIntegration(t)
 	tx := identityStoreTx(t)
 	repo := persistence.NewPostgresDeletedIdentityRepository(tx)
-	deleted := ids.NewUserId(uuid.New())
-	stillRegistered := ids.NewUserId(uuid.New())
+	deleted := ids.NewUserId(ids.Real())
+	stillRegistered := ids.NewUserId(ids.Real())
 	storeQueueOf(t, tx, deleted)
 	storeQueueOf(t, tx, stillRegistered)
 	registerIdentity(t, tx, stillRegistered)
@@ -97,7 +96,7 @@ func TestListOwnersWithoutIdentity_EmptyIdentityStoreOffersNoOne(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	tx := identityStoreTx(t)
 	repo := persistence.NewPostgresDeletedIdentityRepository(tx)
-	storeQueueOf(t, tx, ids.NewUserId(uuid.New()))
+	storeQueueOf(t, tx, ids.NewUserId(ids.Real()))
 
 	owners := orphanedOwners(t, repo)
 
@@ -110,7 +109,7 @@ func TestListOwnersWithoutIdentity_PagesThroughOwnersInKeyOrder(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	tx := identityStoreTx(t)
 	repo := persistence.NewPostgresDeletedIdentityRepository(tx)
-	if _, err := tx.Exec(context.Background(), `DELETE FROM playback_queue_state`); err != nil {
+	if _, err := tx.Exec(t.Context(), `DELETE FROM playback_queue_state`); err != nil {
 		t.Fatalf("clear queue states: %v", err)
 	}
 	owners := []ids.UserId{
@@ -123,7 +122,7 @@ func TestListOwnersWithoutIdentity_PagesThroughOwnersInKeyOrder(t *testing.T) {
 	}
 	registerIdentity(t, tx, owners[0])
 
-	first, err := repo.ListOwnersWithoutIdentity(context.Background(), ids.UserId{}, 2)
+	first, err := repo.ListOwnersWithoutIdentity(t.Context(), ids.UserId{}, 2)
 	if err != nil {
 		t.Fatalf("ListOwnersWithoutIdentity(first page): %v", err)
 	}
@@ -131,7 +130,7 @@ func TestListOwnersWithoutIdentity_PagesThroughOwnersInKeyOrder(t *testing.T) {
 		t.Fatalf("first page = %+v, want owner 2 orphaned, the cursor on owner 2 and more to scan", first)
 	}
 
-	second, err := repo.ListOwnersWithoutIdentity(context.Background(), first.Next, 2)
+	second, err := repo.ListOwnersWithoutIdentity(t.Context(), first.Next, 2)
 	if err != nil {
 		t.Fatalf("ListOwnersWithoutIdentity(second page): %v", err)
 	}

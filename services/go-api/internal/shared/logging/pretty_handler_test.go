@@ -3,7 +3,6 @@ package logging_test
 import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/logging"
-	"context"
 	"errors"
 	"log/slog"
 	"os"
@@ -116,11 +115,11 @@ func TestPrettyHandler_HandleReportsAWriteFailureAndNothingOnSuccess(t *testing.
 	handler := slog.Default().Handler()
 	record := slog.NewRecord(clock.Now(), slog.LevelInfo, "hello", 0)
 
-	if err := handler.Handle(context.Background(), record); err != nil {
+	if err := handler.Handle(t.Context(), record); err != nil {
 		t.Fatalf("Handle on a writable stdout = %v, want nil", err)
 	}
 	_ = stdout.Close()
-	err = handler.Handle(context.Background(), record)
+	err = handler.Handle(t.Context(), record)
 	if err == nil || !strings.Contains(err.Error(), "write log record") || !errors.Is(err, os.ErrClosed) {
 		t.Fatalf("Handle on a closed stdout = %v, want a write error wrapping os.ErrClosed", err)
 	}

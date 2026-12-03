@@ -68,9 +68,9 @@ func scheduleOnce(t *testing.T, acquirer jobRunner, track memory.LedgerTrack, ru
 	t.Helper()
 	queue := &firstOutcomeQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), run: run, outcome: make(chan jobOutcome, 1)}
 	opts = append([]any{withTestQueue(queue)}, opts...)
-	scheduler := newTestScheduler(acquirer, 1, clock.Now, opts...)
-	defer scheduler.Shutdown(context.Background())
-	if err := scheduler.Schedule(context.Background(), track.UserId, track.ID, ""); err != nil {
+	scheduler := newTestScheduler(t, acquirer, 1, clock.Now, opts...)
+	defer scheduler.Shutdown(t.Context())
+	if err := scheduler.Schedule(t.Context(), track.UserId, track.ID, ""); err != nil {
 		t.Fatalf("Schedule = %v, want nil", err)
 	}
 	return <-queue.outcome
@@ -94,7 +94,7 @@ func testSchedulerPorts() service.SchedulerPorts {
 	}
 }
 
-func newTestScheduler(acquirer jobRunner, workers int, now func() time.Time, opts ...any) *service.BackgroundAcquisitionScheduler {
+func newTestScheduler(t *testing.T, acquirer jobRunner, workers int, now func() time.Time, opts ...any) *service.BackgroundAcquisitionScheduler {
 	wiring := testSchedulerPorts()
 	var settings service.SchedulerSettings
 	for _, opt := range opts {
@@ -107,7 +107,7 @@ func newTestScheduler(acquirer jobRunner, workers int, now func() time.Time, opt
 			panic(fmt.Sprintf("newTestScheduler: unsupported option %T", opt))
 		}
 	}
-	return service.MustNewBackgroundAcquisitionScheduler(context.Background(), acquirer, workers, now, wiring, settings)
+	return service.MustNewBackgroundAcquisitionScheduler(t.Context(), acquirer, workers, now, wiring, settings)
 }
 
 type schedulerSettingsOption func(*service.SchedulerSettings)

@@ -63,7 +63,7 @@ func (stubAudioRefLookup) AudioRefInUse(context.Context, string, domain.TrackId)
 }
 
 func TestServicesDependOnNarrowTrackPorts(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	store := memory.NewAudioStore()
 	want := librarytest.RestoreTrack(librarytest.TrackSnapshot{Title: "Narrow"})
@@ -113,14 +113,14 @@ func TestHotPaths_ClassifyTransientDBFailures(t *testing.T) {
 		call func(repo *memory.TrackRepo) error
 	}{
 		{"stream", func(repo *memory.TrackRepo) error {
-			_, err := service.NewStreamTrackService(repo, memory.NewAudioStore(), ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now).Execute(context.Background(), userId, librarytest.NewTrackId())
+			_, err := service.NewStreamTrackService(repo, memory.NewAudioStore(), ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now).Execute(t.Context(), userId, librarytest.NewTrackId())
 			return err
 		}},
 		{"recover", func(repo *memory.TrackRepo) error {
-			return service.NewStreamTrackService(repo, memory.NewAudioStore(), ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now).RecoverIfMissing(context.Background(), userId, librarytest.NewTrackId())
+			return service.NewStreamTrackService(repo, memory.NewAudioStore(), ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now).RecoverIfMissing(t.Context(), userId, librarytest.NewTrackId())
 		}},
 		{"status", func(repo *memory.TrackRepo) error {
-			_, err := service.NewGetTrackStatusService(repo).Execute(context.Background(), userId, librarytest.NewTrackId())
+			_, err := service.NewGetTrackStatusService(repo).Execute(t.Context(), userId, librarytest.NewTrackId())
 			return err
 		}},
 	}
@@ -161,7 +161,7 @@ func (l lensErrRepo) ListArtistsForUser(context.Context, ids.UserId, domain.Libr
 }
 
 func TestPlaylistAndLibraryPaths_ClassifyTransientDBFailures(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	playlistId := librarytest.NewPlaylistId()
 	cause := context.DeadlineExceeded

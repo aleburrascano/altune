@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
 	"errors"
@@ -205,7 +206,7 @@ func TestHandleServiceError_HidesAnUntypedErrorBehindInternal(t *testing.T) {
 
 func TestHandleServiceError_ClientThatLeftGetsNoBodyAndNoErrorLine(t *testing.T) {
 	ring := captureLogs(t)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/library", nil).WithContext(ctx)
 	rec := httptest.NewRecorder()
@@ -226,7 +227,7 @@ func TestHandleServiceError_ClientThatLeftGetsNoBodyAndNoErrorLine(t *testing.T)
 
 func TestHandleServiceError_RequestPastItsDeadlineGets504Timeout(t *testing.T) {
 	ring := captureLogs(t)
-	ctx, cancel := context.WithDeadline(context.Background(), clock.Now().Add(-time.Second))
+	ctx, cancel := context.WithDeadline(t.Context(), clock.Now().Add(-time.Second))
 	defer cancel()
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/search", nil).WithContext(ctx)
 	rec := httptest.NewRecorder()
@@ -246,7 +247,7 @@ func TestHandleServiceError_RequestPastItsDeadlineGets504Timeout(t *testing.T) {
 }
 
 func TestHandleServiceError_CodedErrorWinsOverAnExpiredDeadline(t *testing.T) {
-	ctx, cancel := context.WithDeadline(context.Background(), clock.Now().Add(-time.Second))
+	ctx, cancel := context.WithDeadline(t.Context(), clock.Now().Add(-time.Second))
 	defer cancel()
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", nil).WithContext(ctx)
 	rec := httptest.NewRecorder()
@@ -259,7 +260,7 @@ func TestHandleServiceError_CodedErrorWinsOverAnExpiredDeadline(t *testing.T) {
 }
 
 func TestHandleServiceError_ARefusalStaysARefusalAfterTheClientLeft(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", nil).WithContext(ctx)
 	rec := httptest.NewRecorder()
@@ -381,14 +382,11 @@ func (e *selfDescribedTestError) ClientDetail() string { return "upstream unavai
 
 func TestWriteJSON_RefusesAValueItCannotEncodeBeforeWritingAnything(t *testing.T) {
 	rec := httptest.NewRecorder()
-	defer func() {
-		if recover() == nil {
-			t.Error("WriteJSON of a channel did not panic")
-		}
-		if rec.Body.Len() != 0 || rec.Header().Get("Content-Type") != "" {
-			t.Errorf("WriteJSON wrote %q before failing, want nothing", rec.Body.String())
-		}
-	}()
+	timingtest.ExpectPanic(t, "WriteJSON of a channel did not panic", func() {
+		httpserver.WriteJSON(rec, http.StatusOK, map[string]any{"c": make(chan int)})
+	})
 
-	httpserver.WriteJSON(rec, http.StatusOK, map[string]any{"c": make(chan int)})
+	if rec.Body.Len() != 0 || rec.Header().Get("Content-Type") != "" {
+		t.Errorf("WriteJSON wrote %q before failing, want nothing", rec.Body.String())
+	}
 }

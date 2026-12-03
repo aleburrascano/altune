@@ -3,7 +3,6 @@ package ytmsearch_test
 import (
 	"altune/go-api/internal/download/internal/adapters/ytmsearch"
 	"altune/go-api/internal/shared/music"
-	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -53,7 +52,7 @@ func TestClientWatch_ReadsTypeTitleArtistsAndExplicitBadge(t *testing.T) {
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			var requests []recordedRequest
-			got, err := clientFor(fixtureServer(t, &requests), time.Second).Watch(context.Background(), tc.videoID)
+			got, err := clientFor(fixtureServer(t, &requests), time.Second).Watch(t.Context(), tc.videoID)
 			if err != nil {
 				t.Fatalf("Watch: %v", err)
 			}
@@ -72,7 +71,7 @@ func watchAnswering(t *testing.T, body string) *ytmsearch.Client {
 }
 
 func TestClientWatch_ResponseWithoutATrackIsAnError(t *testing.T) {
-	_, err := watchAnswering(t, "{}").Watch(context.Background(), "XDC3uH1FSgw")
+	_, err := watchAnswering(t, "{}").Watch(t.Context(), "XDC3uH1FSgw")
 
 	if !errors.Is(err, ytmsearch.ErrNoWatchTrack) {
 		t.Fatalf("err = %v, want ErrNoWatchTrack", err)
@@ -80,7 +79,7 @@ func TestClientWatch_ResponseWithoutATrackIsAnError(t *testing.T) {
 }
 
 func TestClientWatch_NonJSONIsAnError(t *testing.T) {
-	if _, err := watchAnswering(t, "<html>consent</html>").Watch(context.Background(), "XDC3uH1FSgw"); err == nil {
+	if _, err := watchAnswering(t, "<html>consent</html>").Watch(t.Context(), "XDC3uH1FSgw"); err == nil {
 		t.Fatal("want a decode error")
 	}
 }

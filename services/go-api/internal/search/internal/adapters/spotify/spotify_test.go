@@ -5,10 +5,9 @@ import (
 	"altune/go-api/internal/search/internal/contracttest"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/shared/clock"
-	"context"
+	"altune/go-api/internal/shared/dbtest"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -225,7 +224,7 @@ func TestSpotifyAdapter_Search_filtersByRequestedKinds(t *testing.T) {
 }
 
 func TestSpotifyAdapter_Name(t *testing.T) {
-	a := spotify.NewSpotifyAdapter(http.DefaultClient, clock.Now)
+	a := spotify.NewSpotifyAdapter((&http.Client{}), clock.Now)
 	if got := a.Name(); got != domain.ProviderSpotify {
 		t.Errorf("Name() = %v, want %v", got, domain.ProviderSpotify)
 	}
@@ -282,11 +281,11 @@ func TestSpotifyAdapter_Search_fallsBackOnTotpVerExpired(t *testing.T) {
 }
 
 func TestSpotifyContentLive_E2E(t *testing.T) {
-	if os.Getenv("SPOTIFY_LIVE") != "1" {
+	if dbtest.Getenv("SPOTIFY_LIVE") != "1" {
 		t.Skip("set SPOTIFY_LIVE=1 to run the live Spotify content E2E")
 	}
 	a := spotify.NewSpotifyAdapter(&http.Client{Timeout: 15 * time.Second}, clock.Now)
-	ctx := context.Background()
+	ctx := t.Context()
 	const weeknd = "1Xyo4u8uXC1ZmMpatF05PJ"
 
 	albums, err := a.GetArtistAlbums(ctx, domain.ProviderSpotify, weeknd)
@@ -399,10 +398,10 @@ func TestSpotifyAdapter_Search_skipsTopResultsMissingFromTheResults(t *testing.T
 }
 
 func TestAlbumTracksLive_E2E(t *testing.T) {
-	if os.Getenv("SPOTIFY_LIVE") != "1" {
+	if dbtest.Getenv("SPOTIFY_LIVE") != "1" {
 		t.Skip("set SPOTIFY_LIVE=1")
 	}
-	ctx := context.Background()
+	ctx := t.Context()
 	client := &http.Client{Timeout: 15 * time.Second}
 
 	sp := spotify.NewSpotifyAdapter(client, clock.Now)

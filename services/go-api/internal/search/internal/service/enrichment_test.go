@@ -43,7 +43,7 @@ func TestEnrichmentService_NullCacheRemembersNoMissBetweenCalls(t *testing.T) {
 	svc := newService(t, enr, service.NoArtwork{}, service.NoEnrichmentCache{}, service.NoDetailsMBIDIndex{})
 
 	for range 2 {
-		got, err := svc.Execute(context.Background(), domain.ResultKindAlbum, "Unknown", "Nobody", "")
+		got, err := svc.Execute(t.Context(), domain.ResultKindAlbum, "Unknown", "Nobody", "")
 		if err != nil || !got.IsZero() {
 			t.Fatalf("Execute = %#v, %v; want an empty enrichment and no error", got, err)
 		}
@@ -112,7 +112,7 @@ func TestEnrichmentService_ResolveWarmsMBIDMemo(t *testing.T) {
 	memo := &fakeMBIDMemo{remembered: map[string]string{}}
 	svc := newService(t, enr, &fakeArtwork{}, newMemEnrichmentCache(), memo)
 
-	if _, err := svc.Execute(context.Background(), domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", ""); err != nil {
+	if _, err := svc.Execute(t.Context(), domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", ""); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	if len(memo.remembered) != 1 {
@@ -139,7 +139,7 @@ func TestEnrichmentService_PassedMBID_CachesWholeValue(t *testing.T) {
 	cache := newMemEnrichmentCache()
 	svc := newService(t, enr, art, cache, service.NoDetailsMBIDIndex{})
 
-	got, err := svc.Execute(context.Background(), domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", "mbid-1")
+	got, err := svc.Execute(t.Context(), domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", "mbid-1")
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -147,7 +147,7 @@ func TestEnrichmentService_PassedMBID_CachesWholeValue(t *testing.T) {
 		t.Errorf("merged result wrong: %#v", got)
 	}
 
-	got2, _ := svc.Execute(context.Background(), domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", "mbid-1")
+	got2, _ := svc.Execute(t.Context(), domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", "mbid-1")
 	if got2.ArtworkURL != "https://caa/1200.jpg" {
 		t.Errorf("cached value lost artwork: %#v", got2)
 	}
@@ -164,14 +164,14 @@ func TestEnrichmentService_LookupError_DegradesToEmpty(t *testing.T) {
 	cache := newMemEnrichmentCache()
 	svc := newService(t, enr, &fakeArtwork{}, cache, service.NoDetailsMBIDIndex{})
 
-	got, err := svc.Execute(context.Background(), domain.ResultKindArtist, "X", "", "mbid-err")
+	got, err := svc.Execute(t.Context(), domain.ResultKindArtist, "X", "", "mbid-err")
 	if !errors.Is(err, domain.ErrEnrichmentDegraded) {
 		t.Fatalf("a lookup error must surface as ErrDegraded, got %v", err)
 	}
 	if !got.IsZero() {
 		t.Errorf("want empty enrichment on lookup error, got %#v", got)
 	}
-	if _, found, _ := cache.Get(context.Background(), domain.ResultKindArtist, "mbid-err"); found {
+	if _, found, _ := cache.Get(t.Context(), domain.ResultKindArtist, "mbid-err"); found {
 		t.Error("lookup error must not be cached")
 	}
 }
@@ -180,7 +180,7 @@ func TestEnrichmentService_PassedMBID_404DegradesToEmpty(t *testing.T) {
 	enr := &fakeEnricher{lookupErr: errors.New("musicbrainz returned 404")}
 	svc := newService(t, enr, service.NoArtwork{}, service.NoEnrichmentCache{}, service.NoDetailsMBIDIndex{})
 
-	got, err := svc.Execute(context.Background(), domain.ResultKindAlbum, "Stale", "", "stale-mbid")
+	got, err := svc.Execute(t.Context(), domain.ResultKindAlbum, "Stale", "", "stale-mbid")
 	if !errors.Is(err, domain.ErrEnrichmentDegraded) || !got.IsZero() {
 		t.Errorf("404 lookup must degrade to empty+ErrDegraded, got %#v err=%v", got, err)
 	}
@@ -191,7 +191,7 @@ func TestEnrichmentService_ArtworkMerged(t *testing.T) {
 	art := &fakeArtwork{url: "https://caa/front-1200.jpg"}
 	svc := newService(t, enr, art, service.NoEnrichmentCache{}, service.NoDetailsMBIDIndex{})
 
-	got, _ := svc.Execute(context.Background(), domain.ResultKindAlbum, "T", "A", "mbid-art")
+	got, _ := svc.Execute(t.Context(), domain.ResultKindAlbum, "T", "A", "mbid-art")
 	if got.ArtworkURL != "https://caa/front-1200.jpg" {
 		t.Errorf("artwork_url = %q, want chain result", got.ArtworkURL)
 	}
@@ -203,19 +203,19 @@ func TestEnrichmentService_CoverlessEntryFromADownChainIsNotCached(t *testing.T)
 	cache := newMemEnrichmentCache()
 	svc := newService(t, enr, art, cache, service.NoDetailsMBIDIndex{})
 
-	got, err := svc.Execute(context.Background(), domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", "mbid-1")
+	got, err := svc.Execute(t.Context(), domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", "mbid-1")
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	if got.Year != 2017 {
 		t.Errorf("want the MB data returned despite the artwork outage, got %#v", got)
 	}
-	if _, found, _ := cache.Get(context.Background(), domain.ResultKindAlbum, "mbid-1"); found {
+	if _, found, _ := cache.Get(t.Context(), domain.ResultKindAlbum, "mbid-1"); found {
 		t.Error("a coverless entry from a failing artwork chain must not be cached")
 	}
 
 	art.url, art.err = "https://caa/1200.jpg", nil
-	recovered, _ := svc.Execute(context.Background(), domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", "mbid-1")
+	recovered, _ := svc.Execute(t.Context(), domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", "mbid-1")
 
 	if recovered.ArtworkURL != "https://caa/1200.jpg" {
 		t.Errorf("artwork_url after recovery = %q, want the resolved cover", recovered.ArtworkURL)
@@ -227,11 +227,11 @@ func TestEnrichmentService_Unresolved_NegativeCached(t *testing.T) {
 	cache := newMemEnrichmentCache()
 	svc := newService(t, enr, &fakeArtwork{}, cache, service.NoDetailsMBIDIndex{})
 
-	got, _ := svc.Execute(context.Background(), domain.ResultKindAlbum, "Unknown", "Nobody", "")
+	got, _ := svc.Execute(t.Context(), domain.ResultKindAlbum, "Unknown", "Nobody", "")
 	if !got.IsZero() {
 		t.Errorf("want empty on no resolve, got %#v", got)
 	}
-	_, _ = svc.Execute(context.Background(), domain.ResultKindAlbum, "Unknown", "Nobody", "")
+	_, _ = svc.Execute(t.Context(), domain.ResultKindAlbum, "Unknown", "Nobody", "")
 	if enr.resolves != 1 {
 		t.Errorf("resolves = %d, want 1 (miss negatively cached)", enr.resolves)
 	}
@@ -270,7 +270,7 @@ func TestEnrichmentService_CallerSuppliedMBID_DoesNotMergeNameDerivedArtwork(t *
 	cache := newMemEnrichmentCache()
 	svc := newService(t, enr, art, cache, service.NoDetailsMBIDIndex{})
 
-	got, err := svc.Execute(context.Background(), domain.ResultKindAlbum,
+	got, err := svc.Execute(t.Context(), domain.ResultKindAlbum,
 		"Some Other Album", "Other Artist", "mbid-1")
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -285,7 +285,7 @@ func TestEnrichmentService_CallerSuppliedMBID_DoesNotMergeNameDerivedArtwork(t *
 		t.Errorf("identity-based artwork resolver called %d times, want 1", art.identityCalls)
 	}
 
-	cached, found, _ := cache.Get(context.Background(), domain.ResultKindAlbum, "mbid-1")
+	cached, found, _ := cache.Get(t.Context(), domain.ResultKindAlbum, "mbid-1")
 	if !found {
 		t.Fatalf("expected the mbid-keyed entry to be cached")
 	}
@@ -302,7 +302,7 @@ func TestEnrichmentService_CallerSuppliedMBID_UsesIdentityArtworkWhenAvailable(t
 	}
 	svc := newService(t, enr, art, newMemEnrichmentCache(), service.NoDetailsMBIDIndex{})
 
-	got, err := svc.Execute(context.Background(), domain.ResultKindAlbum,
+	got, err := svc.Execute(t.Context(), domain.ResultKindAlbum,
 		"Some Other Album", "Other Artist", "mbid-1")
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -318,7 +318,7 @@ func TestEnrichmentService_ResolvedFromTitle_FallsBackToNameSearchWhenIdentityMi
 	cache := newMemEnrichmentCache()
 	svc := newService(t, enr, art, cache, service.NoDetailsMBIDIndex{})
 
-	got, err := svc.Execute(context.Background(), domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", "")
+	got, err := svc.Execute(t.Context(), domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", "")
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -339,7 +339,7 @@ func TestEnrichmentService_NameVerifiedMissWithIdentityError_CachesVerifiedMiss(
 	cache := newMemEnrichmentCache()
 	svc := newService(t, enr, art, cache, service.NoDetailsMBIDIndex{})
 
-	got, err := svc.Execute(context.Background(), domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", "")
+	got, err := svc.Execute(t.Context(), domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", "")
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -347,7 +347,7 @@ func TestEnrichmentService_NameVerifiedMissWithIdentityError_CachesVerifiedMiss(
 		t.Errorf("artwork_url = %q, want empty (the name walk verified no art)", got.ArtworkURL)
 	}
 
-	cached, found, _ := cache.Get(context.Background(), domain.ResultKindAlbum, "mbid-verified-miss")
+	cached, found, _ := cache.Get(t.Context(), domain.ResultKindAlbum, "mbid-verified-miss")
 	if !found {
 		t.Fatalf("a name-verified miss must be cached even though the identity walk errored first")
 	}
@@ -376,7 +376,7 @@ func TestEnrichmentService_TitleResolvedLookup_SharesOneArtworkDeadline(t *testi
 	art := &deadlineCapturingArtwork{}
 	svc := newService(t, enr, art, newMemEnrichmentCache(), service.NoDetailsMBIDIndex{})
 
-	if _, err := svc.Execute(context.Background(), domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", ""); err != nil {
+	if _, err := svc.Execute(t.Context(), domain.ResultKindAlbum, "DAMN.", "Kendrick Lamar", ""); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	if art.identityDeadline.IsZero() || art.nameDeadline.IsZero() {

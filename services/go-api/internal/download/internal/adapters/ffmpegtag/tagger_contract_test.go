@@ -53,7 +53,7 @@ func TestTagger_WritesTagsInACopyPassAndReplacesTheFile(t *testing.T) {
 	binary, argvFile := fakeFfmpeg(t, `printf tagged > "$last"`)
 	path := audioFile(t, "audio.m4a", "original")
 
-	if err := ffmpegtag.NewTagger(binary, &recordingTagger{}).Tag(context.Background(), path, fullTags); err != nil {
+	if err := ffmpegtag.NewTagger(binary, &recordingTagger{}).Tag(t.Context(), path, fullTags); err != nil {
 		t.Fatalf("Tag() = %v", err)
 	}
 
@@ -85,7 +85,7 @@ func TestTagger_LeavesOptionalTagsOutWhenUnknown(t *testing.T) {
 	path := audioFile(t, "audio.m4a", "original")
 
 	tags := domain.TrackTags{Title: "Gorah", Artist: "Nitefreak"}
-	if err := ffmpegtag.NewTagger(binary, &recordingTagger{}).Tag(context.Background(), path, tags); err != nil {
+	if err := ffmpegtag.NewTagger(binary, &recordingTagger{}).Tag(t.Context(), path, tags); err != nil {
 		t.Fatalf("Tag() = %v", err)
 	}
 	raw, _ := os.ReadFile(argvFile)
@@ -100,7 +100,7 @@ func TestTagger_KeepsTheOriginalWhenFfmpegFails(t *testing.T) {
 	binary, _ := fakeFfmpeg(t, `printf partial > "$last"; echo 'moov atom not found' >&2; exit 1`)
 	path := audioFile(t, "audio.m4a", "original")
 
-	err := ffmpegtag.NewTagger(binary, &recordingTagger{}).Tag(context.Background(), path, fullTags)
+	err := ffmpegtag.NewTagger(binary, &recordingTagger{}).Tag(t.Context(), path, fullTags)
 	if err == nil || !strings.Contains(err.Error(), "moov atom not found") {
 		t.Fatalf("Tag() = %v, want ffmpeg's error", err)
 	}
@@ -117,7 +117,7 @@ func TestTagger_HandsNonM4AFilesToTheFallback(t *testing.T) {
 	path := audioFile(t, "audio.mp3", "mp3 bytes")
 	fallback := &recordingTagger{}
 
-	if err := ffmpegtag.NewTagger(binary, fallback).Tag(context.Background(), path, fullTags); err != nil {
+	if err := ffmpegtag.NewTagger(binary, fallback).Tag(t.Context(), path, fullTags); err != nil {
 		t.Fatalf("Tag() = %v", err)
 	}
 	if len(fallback.paths) != 1 || fallback.paths[0] != path {
@@ -132,7 +132,7 @@ func TestTagger_AnUntaggableContainerSurfacesThroughTheFallback(t *testing.T) {
 	binary, argvFile := fakeFfmpeg(t, "exit 1")
 	path := audioFile(t, "audio.opus", "opus bytes")
 
-	err := ffmpegtag.NewTagger(binary, id3.NewTagger()).Tag(context.Background(), path, fullTags)
+	err := ffmpegtag.NewTagger(binary, id3.NewTagger()).Tag(t.Context(), path, fullTags)
 	if !errors.Is(err, id3.ErrUnsupportedContainer) {
 		t.Fatalf("Tag() = %v, want ErrUnsupportedContainer", err)
 	}
@@ -169,11 +169,11 @@ func TestTagger_EmbedsTheISRCWithoutMovingTheStandardTags(t *testing.T) {
 	}
 	tagger := ffmpegtag.NewTagger(ffmpeg, &recordingTagger{})
 	tags := fullTags
-	if err := tagger.Tag(context.Background(), without, tags); err != nil {
+	if err := tagger.Tag(t.Context(), without, tags); err != nil {
 		t.Fatalf("Tag() = %v", err)
 	}
 	tags.ISRC = "USRC17607839"
-	if err := tagger.Tag(context.Background(), withISRC, tags); err != nil {
+	if err := tagger.Tag(t.Context(), withISRC, tags); err != nil {
 		t.Fatalf("Tag() = %v", err)
 	}
 
@@ -279,7 +279,7 @@ func TestTagger_EmbeddingTheISRCKeepsEveryM4AShapePlayableAndTheAudioIdentical(t
 			tags := fullTags
 			tags.ISRC = "USRC17607839"
 
-			if err := ffmpegtag.NewTagger(ffmpeg, &recordingTagger{}).Tag(context.Background(), path, tags); err != nil {
+			if err := ffmpegtag.NewTagger(ffmpeg, &recordingTagger{}).Tag(t.Context(), path, tags); err != nil {
 				t.Fatalf("Tag() = %v", err)
 			}
 
@@ -303,7 +303,7 @@ func TestTagger_LeavesAFragmentedM4AEitherUntouchedOrPlayable(t *testing.T) {
 	tags := fullTags
 	tags.ISRC = "USRC17607839"
 
-	err := ffmpegtag.NewTagger(ffmpeg, &recordingTagger{}).Tag(context.Background(), path, tags)
+	err := ffmpegtag.NewTagger(ffmpeg, &recordingTagger{}).Tag(t.Context(), path, tags)
 
 	t.Logf("Tag() on a fragmented m4a = %v", err)
 	if err != nil {
@@ -330,7 +330,7 @@ func TestTagger_RetaggingAFileHoldsOneISRCAtomWithTheLatestValue(t *testing.T) {
 
 	for _, isrc := range []string{"USRC17607839", "USRC17607839", "GBAYE0601498"} {
 		tags.ISRC = isrc
-		if err := tagger.Tag(context.Background(), path, tags); err != nil {
+		if err := tagger.Tag(t.Context(), path, tags); err != nil {
 			t.Fatalf("Tag(%s) = %v", isrc, err)
 		}
 	}
@@ -363,7 +363,7 @@ func TestTagger_WithoutAnISRCWritesTheSameBytesAsATagPassWithoutOne(t *testing.T
 		if err := os.WriteFile(path, raw, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := tagger.Tag(context.Background(), path, fullTags); err != nil {
+		if err := tagger.Tag(t.Context(), path, fullTags); err != nil {
 			t.Fatalf("Tag() = %v", err)
 		}
 		out, _ := os.ReadFile(path)

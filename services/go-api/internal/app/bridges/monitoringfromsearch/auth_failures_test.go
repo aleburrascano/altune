@@ -20,11 +20,11 @@ func (f fakeAuthFailureStore) AuthFailureTotal(context.Context, time.Time, time.
 func TestAuthFailures_PassesTheTotalAndItsFailureThrough(t *testing.T) {
 	boom := errors.New("boom")
 
-	got, err := monitoringfromsearch.NewAuthFailures(fakeAuthFailureStore{total: 7}).AuthFailureTotal(context.Background(), time.Time{}, time.Time{})
+	got, err := monitoringfromsearch.NewAuthFailures(fakeAuthFailureStore{total: 7}).AuthFailureTotal(t.Context(), time.Time{}, time.Time{})
 	if err != nil || got != 7 {
 		t.Fatalf("AuthFailureTotal = (%d, %v), want (7, nil)", got, err)
 	}
-	if _, err := monitoringfromsearch.NewAuthFailures(fakeAuthFailureStore{err: boom}).AuthFailureTotal(context.Background(), time.Time{}, time.Time{}); !errors.Is(err, boom) {
+	if _, err := monitoringfromsearch.NewAuthFailures(fakeAuthFailureStore{err: boom}).AuthFailureTotal(t.Context(), time.Time{}, time.Time{}); !errors.Is(err, boom) {
 		t.Fatalf("AuthFailureTotal error = %v, want the store's failure", err)
 	}
 }

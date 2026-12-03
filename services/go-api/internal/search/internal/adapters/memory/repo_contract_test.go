@@ -7,11 +7,9 @@ import (
 	"altune/go-api/internal/shared/ids"
 	"strconv"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
-func newUser(*testing.T) ids.UserId { return ids.NewUserId(uuid.New()) }
+func newUser(*testing.T) ids.UserId { return ids.NewUserId(ids.Real()) }
 
 type favoritesUnderContract struct{ *memory.FavoritesRepo }
 

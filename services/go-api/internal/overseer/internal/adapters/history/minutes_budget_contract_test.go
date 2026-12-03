@@ -3,7 +3,6 @@ package history_test
 import (
 	"altune/go-api/internal/overseer/internal/adapters/history"
 	"altune/go-api/internal/overseer/internal/domain"
-	"context"
 	"testing"
 	"time"
 )
@@ -48,7 +47,7 @@ func seedRollups(t testing.TB, d *store, series string, from time.Time, minutes 
 
 func sevenDayMinutes(t testing.TB, d *store) []domain.Minute {
 	t.Helper()
-	minutes, err := d.Minutes(context.Background(), "reliability", "latency_ms", rollupNow.Add(-history.DefaultRetention), rollupNow)
+	minutes, err := d.Minutes(t.Context(), "reliability", "latency_ms", rollupNow.Add(-history.DefaultRetention), rollupNow)
 	if err != nil {
 		t.Fatalf("Minutes: %v", err)
 	}

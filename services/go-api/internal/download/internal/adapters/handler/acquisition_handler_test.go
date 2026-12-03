@@ -266,7 +266,7 @@ func TestHandleReacquire(t *testing.T) {
 		{
 			name: "not found returns 404",
 			setup: func(repo *memory.Ledger) string {
-				return uuid.New().String()
+				return ids.Real().String()
 			},
 			wantStatus: http.StatusNotFound,
 		},
@@ -461,7 +461,7 @@ func TestHandleRetryAcquisition(t *testing.T) {
 		{
 			name: "not found returns 404",
 			setup: func(repo *memory.Ledger) string {
-				return uuid.New().String()
+				return ids.Real().String()
 			},
 			wantStatus: http.StatusNotFound,
 		},
@@ -552,13 +552,13 @@ func ownedRoutes() []ownedRoute {
 func TestHandlers_AnotherUsersTrackIsAnsweredExactlyLikeAMissingOne(t *testing.T) {
 	for _, route := range ownedRoutes() {
 		t.Run(route.name, func(t *testing.T) {
-			owner, intruder := ids.NewUserId(uuid.New()), ids.NewUserId(uuid.New())
+			owner, intruder := ids.NewUserId(ids.Real()), ids.NewUserId(ids.Real())
 			track := route.actionable(owner)
 			ledger := memory.NewLedger(track)
 			cooldowns := memory.MustNewCooldownStore(clock.Now)
 			asIntruder, intruderScheduled := route.mount(ledger, cooldowns, intruder)
 
-			missing := retryServe(t, asIntruder, http.MethodPost, "/tracks/"+uuid.New().String()+route.path)
+			missing := retryServe(t, asIntruder, http.MethodPost, "/tracks/"+ids.Real().String()+route.path)
 			theirs := retryServe(t, asIntruder, http.MethodPost, "/tracks/"+track.ID.UUID().String()+route.path)
 
 			retryAssertStatus(t, theirs, http.StatusNotFound)
@@ -594,7 +594,7 @@ func TestHandlers_RefusalsAreProblemDocumentsWithACode(t *testing.T) {
 		wantCode   string
 	}{
 		"malformed id":  {"not-a-uuid", http.StatusBadRequest, "catalog.invalid_track_id"},
-		"unknown track": {uuid.New().String(), http.StatusNotFound, "catalog.track_not_found"},
+		"unknown track": {ids.Real().String(), http.StatusNotFound, "catalog.track_not_found"},
 	}
 	for routeName, build := range routes {
 		for refusalName, want := range refusals {
@@ -663,7 +663,7 @@ func TestHandleRetryAcquisition_AMissingTrackIsLoggedOnceByTheBoundaryAsARejecti
 	out := captureDefaultLog(t)
 	router := buildRetryRouter(memory.NewLedger(), &retryFakeScheduler{})
 
-	rec := retryServe(t, router, http.MethodPost, "/tracks/"+uuid.NewString()+"/retry")
+	rec := retryServe(t, router, http.MethodPost, "/tracks/"+ids.Real().String()+"/retry")
 
 	retryAssertStatus(t, rec, http.StatusNotFound)
 	records := logRecords(t, out)

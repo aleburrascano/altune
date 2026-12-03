@@ -25,7 +25,7 @@ func (noLinks) PresignGet(context.Context, string, time.Duration) (string, error
 
 func completeDeps(t *testing.T) library.Deps {
 	t.Helper()
-	pool, err := pgxpool.New(context.Background(), "postgres://library@127.0.0.1:1/library?connect_timeout=1")
+	pool, err := pgxpool.New(t.Context(), "postgres://library@127.0.0.1:1/library?connect_timeout=1")
 	if err != nil {
 		t.Fatalf("configure an unreachable pool: %v", err)
 	}

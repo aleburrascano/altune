@@ -4,13 +4,13 @@ import (
 	wallclock "altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"runtime"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -119,17 +119,9 @@ func TestUserRateLimiter_ZeroBurstStillAdmitsOne(t *testing.T) {
 }
 
 func TestMustNewUserRateLimiter_PanicsOnANilClock(t *testing.T) {
-	defer func() {
-		r := recover()
-		err, isErr := r.(error)
-		if !isErr || !strings.Contains(err.Error(), "the rate limiter requires a clock") {
-			t.Fatalf("MustNewUserRateLimiter(nil clock) panicked with %v, want the clock-required error", r)
-		}
-	}()
-
-	httpserver.MustNewUserRateLimiter(httpserver.RateLimit{Every: time.Hour, Burst: 1}, nil)
-
-	t.Fatal("MustNewUserRateLimiter(nil clock) returned a limiter, want a panic")
+	timingtest.ExpectPanicContaining(t, "the rate limiter requires a clock", func() {
+		httpserver.MustNewUserRateLimiter(httpserver.RateLimit{Every: time.Hour, Burst: 1}, nil)
+	})
 }
 
 func heapInUse() uint64 {
@@ -148,7 +140,7 @@ func TestUserRateLimiter_ReclaimsIdleBucketsWithinTwoIdlePeriods(t *testing.T) {
 	l.Allow("fresh")
 	empty := heapInUse()
 	for range idleBuckets {
-		l.Allow(uuid.NewString())
+		l.Allow(ids.Real().String())
 	}
 	held := heapInUse()
 

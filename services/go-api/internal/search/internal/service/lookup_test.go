@@ -5,7 +5,6 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/background"
-	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -14,7 +13,7 @@ import (
 func TestService_Warm_RecordsEachArtistOnce(t *testing.T) {
 	store := &memory.UnreleasedStore{}
 	var jobs background.Tracker
-	svc := memory.MustUnreleased(service.NewUnreleasedService(service.NoGenius{}, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{}, memory.UnreleasedStored(store), memory.UnreleasedLifecycle(context.Background(), &jobs))))
+	svc := memory.MustUnreleased(service.NewUnreleasedService(service.NoGenius{}, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{}, memory.UnreleasedStored(store), memory.UnreleasedLifecycle(t.Context(), &jobs))))
 
 	svc.Warm(t.Context(), []service.ArtistToRefresh{
 		{Provider: domain.ProviderDeezer, ExternalID: "27", Name: "Drake"},
@@ -32,7 +31,7 @@ func TestService_Warm_RecordsEachArtistOnce(t *testing.T) {
 func TestService_Warm_StoreErrorIsOnlyLogged(t *testing.T) {
 	store := &memory.UnreleasedStore{RecordErr: errors.New("db down")}
 	var jobs background.Tracker
-	svc := memory.MustUnreleased(service.NewUnreleasedService(service.NoGenius{}, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{}, memory.UnreleasedStored(store), memory.UnreleasedLifecycle(context.Background(), &jobs))))
+	svc := memory.MustUnreleased(service.NewUnreleasedService(service.NoGenius{}, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{}, memory.UnreleasedStored(store), memory.UnreleasedLifecycle(t.Context(), &jobs))))
 
 	svc.Warm(t.Context(), []service.ArtistToRefresh{{Provider: domain.ProviderDeezer, ExternalID: "27", Name: "Drake"}})
 	jobs.Wait()

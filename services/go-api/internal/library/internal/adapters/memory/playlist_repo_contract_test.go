@@ -7,14 +7,11 @@ import (
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
-	"context"
 	"errors"
 	"fmt"
 	"runtime"
 	"strings"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
 type playlistRepoWithTracks struct {
@@ -24,11 +21,11 @@ type playlistRepoWithTracks struct {
 
 func (r *playlistRepoWithTracks) SeedTrack(t *testing.T, userId ids.UserId) domain.TrackId {
 	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title-" + uuid.NewString()[:8], Artist: "Artist-" + uuid.NewString()[:8], Album: "Album"}, clock.Now, ids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title-" + ids.Real().String()[:8], Artist: "Artist-" + ids.Real().String()[:8], Album: "Album"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}
-	if _, _, err := r.tracks.Add(context.Background(), track); err != nil {
+	if _, _, err := r.tracks.Add(t.Context(), track); err != nil {
 		t.Fatalf("Add track: %v", err)
 	}
 	return track.ID()
@@ -55,7 +52,7 @@ func fullPlaylistRepo(t *testing.T, userId ids.UserId, size int) (*memory.Playli
 			t.Fatalf("fill: %v", err)
 		}
 	}
-	if err := repo.Create(context.Background(), pl); err != nil {
+	if err := repo.Create(t.Context(), pl); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 	return repo, pl
@@ -74,7 +71,7 @@ func (s *stoppingTB) Fatalf(format string, args ...any) {
 }
 
 func TestPlaylistRepoFake_SeedWithTracksFailsWhenATrackDoesNotFit(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	repo, pl := fullPlaylistRepo(t, userId, domain.MaxPlaylistTracks)
 	tb := &stoppingTB{}
 	done := make(chan struct{})
@@ -91,10 +88,10 @@ func TestPlaylistRepoFake_SeedWithTracksFailsWhenATrackDoesNotFit(t *testing.T) 
 }
 
 func TestPlaylistRepoFake_AddTrackRefusesPastTheCap(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	repo, pl := fullPlaylistRepo(t, userId, domain.MaxPlaylistTracks)
 
-	err := repo.AddTrack(context.Background(), userId, pl.ID, librarytest.NewTrackId())
+	err := repo.AddTrack(t.Context(), userId, pl.ID, librarytest.NewTrackId())
 
 	if !errors.Is(err, domain.ErrPlaylistFull) {
 		t.Fatalf("AddTrack past the cap: err = %v, want ErrPlaylistFull", err)
@@ -102,11 +99,11 @@ func TestPlaylistRepoFake_AddTrackRefusesPastTheCap(t *testing.T) {
 }
 
 func TestPlaylistRepoFake_AddTracksRefusesTheWholeBatchPastTheCap(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	repo, pl := fullPlaylistRepo(t, userId, domain.MaxPlaylistTracks-1)
 	batch := []domain.TrackId{librarytest.NewTrackId(), librarytest.NewTrackId()}
 
-	added, err := repo.AddTracks(context.Background(), userId, pl.ID, batch)
+	added, err := repo.AddTracks(t.Context(), userId, pl.ID, batch)
 
 	if !errors.Is(err, domain.ErrPlaylistFull) {
 		t.Fatalf("AddTracks past the cap: err = %v, want ErrPlaylistFull", err)

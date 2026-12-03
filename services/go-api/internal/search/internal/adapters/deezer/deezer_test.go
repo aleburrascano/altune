@@ -4,7 +4,6 @@ import (
 	"altune/go-api/internal/search/internal/adapters/deezer"
 	"altune/go-api/internal/search/internal/contracttest"
 	"altune/go-api/internal/search/internal/domain"
-	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -40,7 +39,7 @@ func TestDeezerAdapter_Search_Tracks(t *testing.T) {
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	results, err := adapter.Search(context.Background(), "bohemian rhapsody", map[domain.ResultKind]bool{
+	results, err := adapter.Search(t.Context(), "bohemian rhapsody", map[domain.ResultKind]bool{
 		domain.ResultKindTrack: true,
 	})
 	if err != nil {
@@ -109,7 +108,7 @@ func TestDeezerAdapter_Search_Artists(t *testing.T) {
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	results, err := adapter.Search(context.Background(), "radiohead", map[domain.ResultKind]bool{
+	results, err := adapter.Search(t.Context(), "radiohead", map[domain.ResultKind]bool{
 		domain.ResultKindArtist: true,
 	})
 	if err != nil {
@@ -159,7 +158,7 @@ func TestDeezerAdapter_Search_Albums(t *testing.T) {
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	results, err := adapter.Search(context.Background(), "ok computer", map[domain.ResultKind]bool{
+	results, err := adapter.Search(t.Context(), "ok computer", map[domain.ResultKind]bool{
 		domain.ResultKindAlbum: true,
 	})
 	if err != nil {
@@ -206,7 +205,7 @@ func TestDeezerAdapter_Search_HTTPError(t *testing.T) {
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	results, err := adapter.Search(context.Background(), "anything", map[domain.ResultKind]bool{
+	results, err := adapter.Search(t.Context(), "anything", map[domain.ResultKind]bool{
 		domain.ResultKindTrack: true,
 	})
 	if err == nil {
@@ -233,7 +232,7 @@ func TestDeezerAdapter_Search_Track_MissingPopularity(t *testing.T) {
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	results, err := adapter.Search(context.Background(), "unknown", map[domain.ResultKind]bool{
+	results, err := adapter.Search(t.Context(), "unknown", map[domain.ResultKind]bool{
 		domain.ResultKindTrack: true,
 	})
 	if err != nil {
@@ -281,7 +280,7 @@ func TestDeezerAdapter_GetAlbumTracks(t *testing.T) {
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	results, err := adapter.GetAlbumTracks(context.Background(), domain.ProviderDeezer, "99")
+	results, err := adapter.GetAlbumTracks(t.Context(), domain.ProviderDeezer, "99")
 	if err != nil {
 		t.Fatalf("GetAlbumTracks: %v", err)
 	}
@@ -319,7 +318,7 @@ func TestDeezerAdapter_GetArtistTopTracks(t *testing.T) {
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	results, err := adapter.GetArtistTopTracks(context.Background(), domain.ProviderDeezer, "42")
+	results, err := adapter.GetArtistTopTracks(t.Context(), domain.ProviderDeezer, "42")
 	if err != nil {
 		t.Fatalf("GetArtistTopTracks: %v", err)
 	}
@@ -365,7 +364,7 @@ func TestDeezerAdapter_GetArtistAlbums_paginates(t *testing.T) {
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	results, err := adapter.GetArtistAlbums(context.Background(), domain.ProviderDeezer, "42")
+	results, err := adapter.GetArtistAlbums(t.Context(), domain.ProviderDeezer, "42")
 	if err != nil {
 		t.Fatalf("GetArtistAlbums: %v", err)
 	}
@@ -392,7 +391,7 @@ func TestDeezerAdapter_Search_QuotaErrorBodySurfaces(t *testing.T) {
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	results, err := adapter.Search(context.Background(), "anything", map[domain.ResultKind]bool{
+	results, err := adapter.Search(t.Context(), "anything", map[domain.ResultKind]bool{
 		domain.ResultKindTrack: true,
 	})
 	if err == nil {
@@ -414,7 +413,7 @@ func TestDeezerAdapter_GetArtistAlbums_QuotaErrorBodySurfaces(t *testing.T) {
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	albums, err := adapter.GetArtistAlbums(context.Background(), domain.ProviderDeezer, "42")
+	albums, err := adapter.GetArtistAlbums(t.Context(), domain.ProviderDeezer, "42")
 	if err == nil {
 		t.Fatal("expected an error on a 200 quota-error body, got nil (empty discography as truth)")
 	}
@@ -445,7 +444,7 @@ func TestDeezerAdapter_GetArtistAlbums_laterPageErrorKeepsEarlierPages(t *testin
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	results, err := adapter.GetArtistAlbums(context.Background(), domain.ProviderDeezer, "42")
+	results, err := adapter.GetArtistAlbums(t.Context(), domain.ProviderDeezer, "42")
 	var partial *domain.PartialResultError
 	if !errors.As(err, &partial) || partial.Page != 1 {
 		t.Fatalf("expected a PartialResultError for page 1 alongside the earlier pages, got: %v", err)
@@ -491,7 +490,7 @@ func TestDeezerAdapter_FetchCharts(t *testing.T) {
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	entries, err := adapter.FetchCharts(context.Background(), 10)
+	entries, err := adapter.FetchCharts(t.Context(), 10)
 	if err != nil {
 		t.Fatalf("FetchCharts: %v", err)
 	}
@@ -528,7 +527,7 @@ func TestDeezerAdapter_FetchCharts_failedKindSkipped(t *testing.T) {
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	entries, err := adapter.FetchCharts(context.Background(), 10)
+	entries, err := adapter.FetchCharts(t.Context(), 10)
 	if err != nil {
 		t.Fatalf("FetchCharts must not fail when one chart kind fails: %v", err)
 	}
@@ -552,7 +551,7 @@ func TestDeezerAdapter_SearchStructured_sendsAdvancedQuery(t *testing.T) {
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	results, err := adapter.SearchStructured(context.Background(), "Adele", "Hello", map[domain.ResultKind]bool{
+	results, err := adapter.SearchStructured(t.Context(), "Adele", "Hello", map[domain.ResultKind]bool{
 		domain.ResultKindTrack: true,
 	})
 	if err != nil {
@@ -578,7 +577,7 @@ func TestDeezerAdapter_SearchStructured_failedKindSkipped(t *testing.T) {
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	results, err := adapter.SearchStructured(context.Background(), "Adele", "Hello", map[domain.ResultKind]bool{
+	results, err := adapter.SearchStructured(t.Context(), "Adele", "Hello", map[domain.ResultKind]bool{
 		domain.ResultKindTrack: true,
 		domain.ResultKindAlbum: true,
 	})
@@ -601,7 +600,7 @@ func TestDeezerAdapter_LookupTrackFeatured(t *testing.T) {
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	feats, err := adapter.LookupTrackFeatured(context.Background(), "123")
+	feats, err := adapter.LookupTrackFeatured(t.Context(), "123")
 	if err != nil {
 		t.Fatalf("LookupTrackFeatured: %v", err)
 	}
@@ -618,7 +617,7 @@ func TestDeezerAdapter_LookupTrackFeatured_quotaErrorSurfaces(t *testing.T) {
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	if _, err := adapter.LookupTrackFeatured(context.Background(), "123"); err == nil {
+	if _, err := adapter.LookupTrackFeatured(t.Context(), "123"); err == nil {
 		t.Fatal("expected the in-band quota error to surface (200 envelope must not decode as empty success)")
 	}
 }
@@ -640,7 +639,7 @@ func TestDeezerAdapter_GetArtistAlbums_nextDrivenPagination(t *testing.T) {
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	results, err := adapter.GetArtistAlbums(context.Background(), domain.ProviderDeezer, "42")
+	results, err := adapter.GetArtistAlbums(t.Context(), domain.ProviderDeezer, "42")
 	if err != nil {
 		t.Fatalf("GetArtistAlbums: %v", err)
 	}
@@ -666,7 +665,7 @@ func TestDeezerAdapter_GetArtistAlbums_capsAtMaxPages(t *testing.T) {
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	results, err := adapter.GetArtistAlbums(context.Background(), domain.ProviderDeezer, "42")
+	results, err := adapter.GetArtistAlbums(t.Context(), domain.ProviderDeezer, "42")
 	if err != nil {
 		t.Fatalf("GetArtistAlbums: %v", err)
 	}
@@ -859,7 +858,7 @@ func featuredFrom(t *testing.T, contributors string) []domain.FeaturedArtist {
 		_, _ = w.Write([]byte(`{"contributors":` + contributors + `}`))
 	}))
 	defer server.Close()
-	got, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).LookupTrackFeatured(context.Background(), "1")
+	got, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).LookupTrackFeatured(t.Context(), "1")
 	if err != nil {
 		t.Fatalf("LookupTrackFeatured: %v", err)
 	}

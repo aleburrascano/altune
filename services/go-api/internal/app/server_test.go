@@ -31,7 +31,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/otel"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -127,8 +126,8 @@ func newDeadlineRouter(uid ids.UserId, streamRoutes func(chi.Router), bulkErrs c
 
 func TestRouter_WriteDeadlineCutsOffSlowReaderOnNonSSERoute(t *testing.T) {
 	bulkErrs := make(chan error, 1)
-	sse := newStream(t, eventstream.Deps{Bus: events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))})
-	srv := timingtest.NewSmallBufferServer(t, newDeadlineRouter(ids.NewUserId(uuid.New()), sse, bulkErrs))
+	sse := newStream(t, eventstream.Deps{Bus: events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))})
+	srv := timingtest.NewSmallBufferServer(t, newDeadlineRouter(ids.NewUserId(ids.Real()), sse, bulkErrs))
 
 	began := clock.Now()
 	timingtest.SendGet(t, srv, "/v1/bulk", nil)
@@ -138,7 +137,7 @@ func TestRouter_WriteDeadlineCutsOffSlowReaderOnNonSSERoute(t *testing.T) {
 		if err == nil {
 			t.Fatal("bulk writes never failed: slow reader held the handler open")
 		}
-	case <-time.After(3 * time.Second):
+	case <-timingtest.After(3 * time.Second):
 		t.Fatal("bulk handler still blocked in Write after 3s: no write deadline on non-SSE route")
 	}
 	if elapsed := clock.Now().Sub(began); elapsed < routeWriteDeadline {
@@ -147,8 +146,8 @@ func TestRouter_WriteDeadlineCutsOffSlowReaderOnNonSSERoute(t *testing.T) {
 }
 
 func TestRouter_SSEStreamOutlivesRouteWriteDeadline(t *testing.T) {
-	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
-	uid := ids.NewUserId(uuid.New())
+	bus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	uid := ids.NewUserId(ids.Real())
 	sse := newStream(t, eventstream.Deps{Bus: bus, Heartbeat: routeWriteDeadline / 3})
 	srv := timingtest.NewSmallBufferServer(t, newDeadlineRouter(uid, sse, make(chan error, 1)))
 
@@ -162,15 +161,15 @@ func TestRouter_SSEStreamOutlivesRouteWriteDeadline(t *testing.T) {
 
 	began := clock.Now()
 	readUntil(t, body, func(string) bool { return clock.Now().Sub(began) > 4*routeWriteDeadline })
-	bus.Publish(context.Background(), uid, eventstest.Fielded("late.event", map[string]any{"k": "v"}))
+	bus.Publish(t.Context(), uid, eventstest.Fielded("late.event", map[string]any{"k": "v"}))
 	readUntil(t, body, func(l string) bool { return strings.HasPrefix(l, "event: late.event") })
 }
 
 func TestRouter_SSEPerFrameDeadlineReachesConnection(t *testing.T) {
 	logging.Silence(t)
 
-	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
-	uid := ids.NewUserId(uuid.New())
+	bus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	uid := ids.NewUserId(ids.Real())
 	sse := newStream(t, eventstream.Deps{Bus: bus, WriteTimeout: routeWriteDeadline, Heartbeat: time.Hour})
 	done := make(chan struct{})
 	router := newDeadlineRouter(uid, sse, make(chan error, 1))
@@ -187,7 +186,7 @@ func TestRouter_SSEPerFrameDeadlineReachesConnection(t *testing.T) {
 		case <-done:
 			return true
 		default:
-			bus.Publish(context.Background(), uid, eventstest.Fielded("bulk", payload))
+			bus.Publish(t.Context(), uid, eventstest.Fielded("bulk", payload))
 			return false
 		}
 	})
@@ -212,7 +211,7 @@ func TestMountV1_TheRequestTimeoutBoundsTheBoundedGroupAndLeavesTheLongLivedOneA
 					select {
 					case <-req.Context().Done():
 						w.WriteHeader(http.StatusGatewayTimeout)
-					case <-time.After(3 * budget):
+					case <-timingtest.After(3 * budget):
 						w.WriteHeader(http.StatusOK)
 					}
 				}
@@ -495,7 +494,7 @@ func TestNew_AnInFlightRequestFinishesWithALiveContextWhileTheServerDrains(t *te
 	<-started
 
 	drained := make(chan error, 1)
-	drainCtx, cancelDrain := context.WithTimeout(context.Background(), 2*time.Second)
+	drainCtx, cancelDrain := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancelDrain()
 	go func() { drained <- srv.Shutdown(drainCtx) }()
 	timingtest.Until(t, 2*time.Second, "Shutdown to stop accepting connections", func() bool {
@@ -513,7 +512,7 @@ func TestNew_AnInFlightRequestFinishesWithALiveContextWhileTheServerDrains(t *te
 		if err != nil {
 			t.Fatalf("in-flight request context cancelled while the server drained: %v", err)
 		}
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("handler did not finish")
 	}
 	if err := <-drained; err != nil {
@@ -838,7 +837,7 @@ func TestRoutes_OnlyAWiredSchedulerMountsRetryAndReacquire(t *testing.T) {
 			token := signedToken(t, f.key, f.operator)
 
 			for _, action := range []string{"retry", "reacquire"} {
-				req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/tracks/"+uuid.NewString()+"/"+action, nil)
+				req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/tracks/"+ids.Real().String()+"/"+action, nil)
 				req.RemoteAddr = "192.0.2.1:1234"
 				req.Header.Set("Authorization", "Bearer "+token)
 				rec := httptest.NewRecorder()

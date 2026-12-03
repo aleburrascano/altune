@@ -2,7 +2,6 @@ package fansheets_test
 
 import (
 	"altune/go-api/internal/search/internal/domain"
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -67,7 +66,7 @@ func trackerSongs(t *testing.T, tabs string, unreleased, released []byte) []doma
 	if released != nil {
 		srv.released, srv.releasedCode = released, http.StatusOK
 	}
-	songs, err := srv.client(t, nil).ArtistSongs(context.Background(), "Ken Carson")
+	songs, err := srv.client(t, nil).ArtistSongs(t.Context(), "Ken Carson")
 	if err != nil {
 		t.Fatalf("ArtistSongs: %v", err)
 	}

@@ -28,7 +28,7 @@ func TestExecute_MarksTheTrackReadyOnTheFileItStored(t *testing.T) {
 	svc := mustAcquisitionServices(ledger, service.NewSourceRegistry(freshAudioSource{}), store,
 		scratchfiles.New(), noVerification(), noStages())
 
-	err := svc.Execute(context.Background(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
+	err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 
 	requireReady(t, ledger, track.ID, err)
 	want := service.BuildAudioRef(service.TrackRef{
@@ -45,7 +45,7 @@ func TestExecute_MarksTheTrackReadyOnTheFileItStored(t *testing.T) {
 func TestExecuteReplace_SwapsTheServingFileForTheOneItStored(t *testing.T) {
 	served := seedReadyTrack(t)
 
-	if err := served.service().ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: served.userID, TrackID: served.trackID}); err != nil {
+	if err := served.service().ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: served.userID, TrackID: served.trackID}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
 
@@ -70,7 +70,7 @@ func TestExecute_ATrackGoneAtTheCommitFailsTheRunAsAcquisitionFailed(t *testing.
 	svc := mustAcquisitionServices(vanishingLedger{ledger}, service.NewSourceRegistry(freshAudioSource{}),
 		&objectStore{objects: map[string]string{}}, scratchfiles.New(), noVerification(), noStages())
 
-	err := svc.Execute(context.Background(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
+	err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 
 	if err == nil || !strings.Contains(err.Error(), "track not found for update") {
 		t.Fatalf("Execute = %v, want the update step's track-not-found failure", err)
@@ -134,13 +134,13 @@ func TestReplaceGated_AnUnprobedFileGetsNoLengthRescue(t *testing.T) {
 			verifiedBy(&identifier{match: domain.RecordingMatch{AcoustID: "ac-1", Results: []domain.AcoustIDResult{
 				{Score: 0.97, Recordings: []domain.LinkedRecording{{MBID: recording}}},
 			}}})), noStages(deletingFrom(served.store)))
-	snapshot, err := served.ledger.Get(context.Background(), served.trackID, served.userID)
+	snapshot, err := served.ledger.Get(t.Context(), served.trackID, served.userID)
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
 	gate := service.ReplacementGate{Current: domain.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(231)}
 
-	_, err = svc.ReplaceGated(context.Background(), domain.AcquisitionJob{UserID: served.userID}, snapshot, gate)
+	_, err = svc.ReplaceGated(t.Context(), domain.AcquisitionJob{UserID: served.userID}, snapshot, gate)
 
 	if !errors.Is(err, service.ErrNotAnUpgrade) {
 		t.Fatalf("ReplaceGated = %v, want ErrNotAnUpgrade: the source's claimed 285 s was never measured", err)

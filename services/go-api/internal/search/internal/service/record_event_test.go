@@ -15,8 +15,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 func TestNewRecordEventService_RefusesAMissingCollaborator(t *testing.T) {
@@ -53,9 +51,9 @@ func (failingEventStore) Append(context.Context, domain.InteractionEvent) error 
 func TestRecordEventService_Execute_AppendsEvent(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	svc := memory.NewRecordEvent(t, store)
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 
-	err := svc.Execute(context.Background(), userId, service.RecordEventInput{
+	err := svc.Execute(t.Context(), userId, service.RecordEventInput{
 		Type:    domain.InteractionTypePlay,
 		Payload: memory.Payload(map[string]any{"video_id": "abc"}),
 	})
@@ -78,10 +76,10 @@ func TestRecordEventService_Execute_AppendsEvent(t *testing.T) {
 func TestRecordEventService_Execute_ThreadsSearchId(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	svc := memory.NewRecordEvent(t, store)
-	userId := ids.NewUserId(uuid.New())
-	searchId := domain.SearchID(uuid.New().String())
+	userId := ids.NewUserId(ids.Real())
+	searchId := domain.SearchID(ids.Real().String())
 
-	err := svc.Execute(context.Background(), userId, service.RecordEventInput{
+	err := svc.Execute(t.Context(), userId, service.RecordEventInput{
 		Type:     domain.InteractionTypeResultClicked,
 		SearchId: searchId,
 		Payload:  memory.Payload(map[string]any{"position": 0}),
@@ -103,7 +101,7 @@ func TestRecordEventService_Execute_RejectsUnknownType(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	svc := memory.NewRecordEvent(t, store)
 
-	err := svc.Execute(context.Background(), ids.NewUserId(uuid.New()), service.RecordEventInput{
+	err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
 		Type: domain.InteractionTypeUnknown,
 	})
 	if err == nil {
@@ -132,7 +130,7 @@ func TestRecordEventService_Execute_RejectsServerReservedTypes(t *testing.T) {
 	for _, typ := range []domain.InteractionType{domain.InteractionTypeSearchPerformed} {
 		store := &memory.FakeEventStore{}
 		svc := memory.NewRecordEvent(t, store)
-		err := svc.Execute(context.Background(), ids.NewUserId(uuid.New()), service.RecordEventInput{Type: typ})
+		err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{Type: typ})
 		assertRejected400(t, store, err)
 	}
 }
@@ -140,7 +138,7 @@ func TestRecordEventService_Execute_RejectsServerReservedTypes(t *testing.T) {
 func TestRecordEventService_Execute_AcceptsResultsShown(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	svc := memory.NewRecordEvent(t, store)
-	err := svc.Execute(context.Background(), ids.NewUserId(uuid.New()), service.RecordEventInput{
+	err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
 		Type:    domain.InteractionTypeResultsShown,
 		Payload: memory.Payload(map[string]any{"results": []any{}}),
 	})
@@ -155,7 +153,7 @@ func TestRecordEventService_Execute_AcceptsResultsShown(t *testing.T) {
 func TestRecordEventService_Execute_RejectsNonNumericDwell(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	svc := memory.NewRecordEvent(t, store)
-	err := svc.Execute(context.Background(), ids.NewUserId(uuid.New()), service.RecordEventInput{
+	err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
 		Type:    domain.InteractionTypeSkip,
 		Payload: memory.Payload(map[string]any{"dwell_ms": "abc"}),
 	})
@@ -165,7 +163,7 @@ func TestRecordEventService_Execute_RejectsNonNumericDwell(t *testing.T) {
 func TestRecordEventService_Execute_RejectsNonBooleanZeroResult(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	svc := memory.NewRecordEvent(t, store)
-	err := svc.Execute(context.Background(), ids.NewUserId(uuid.New()), service.RecordEventInput{
+	err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
 		Type:    domain.InteractionTypePlay,
 		Payload: memory.Payload(map[string]any{"zero_result": "false"}),
 	})
@@ -176,7 +174,7 @@ func TestRecordEventService_Execute_RejectsNonStringSignatureAndSession(t *testi
 	for _, key := range []string{"result_signature", "session_id"} {
 		store := &memory.FakeEventStore{}
 		svc := memory.NewRecordEvent(t, store)
-		err := svc.Execute(context.Background(), ids.NewUserId(uuid.New()), service.RecordEventInput{
+		err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
 			Type:    domain.InteractionTypePlay,
 			Payload: memory.Payload(map[string]any{key: 42.0}),
 		})
@@ -187,7 +185,7 @@ func TestRecordEventService_Execute_RejectsNonStringSignatureAndSession(t *testi
 func TestRecordEventService_Execute_AcceptsWellTypedPayload(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	svc := memory.NewRecordEvent(t, store)
-	err := svc.Execute(context.Background(), ids.NewUserId(uuid.New()), service.RecordEventInput{
+	err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
 		Type:    domain.InteractionTypeSkip,
 		Payload: memory.Payload(map[string]any{"dwell_ms": 1500.0, "result_signature": "sig", "session_id": "s1"}),
 	})
@@ -202,7 +200,7 @@ func TestRecordEventService_Execute_AcceptsWellTypedPayload(t *testing.T) {
 func TestRecordEventService_Execute_RejectsPayloadOverTheSizeCap(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	svc := memory.NewRecordEvent(t, store)
-	err := svc.Execute(context.Background(), ids.NewUserId(uuid.New()), service.RecordEventInput{
+	err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
 		Type:    domain.InteractionTypePlay,
 		Payload: memory.Payload(map[string]any{"junk": strings.Repeat("x", payloadByteCap+1)}),
 	})
@@ -216,7 +214,7 @@ func TestRecordEventService_Execute_RejectsPayloadOverTheKeyCap(t *testing.T) {
 	for i := range payloadKeyCap + 1 {
 		payload[fmt.Sprintf("k%d", i)] = 1.0
 	}
-	err := svc.Execute(context.Background(), ids.NewUserId(uuid.New()), service.RecordEventInput{
+	err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
 		Type:    domain.InteractionTypePlay,
 		Payload: memory.Payload(payload),
 	})
@@ -229,7 +227,7 @@ func TestRecordEventService_Execute_AcceptsPayloadAtTheKeyCap(t *testing.T) {
 	for i := range payloadKeyCap {
 		payload[fmt.Sprintf("k%d", i)] = 1.0
 	}
-	err := memory.NewRecordEvent(t, store).Execute(context.Background(), ids.NewUserId(uuid.New()), service.RecordEventInput{
+	err := memory.NewRecordEvent(t, store).Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
 		Type:    domain.InteractionTypePlay,
 		Payload: memory.Payload(payload),
 	})
@@ -251,7 +249,7 @@ func TestRecordEventService_Execute_RejectsNULOrInvalidUTF8InPayloadStrings(t *t
 	for name, payload := range cases {
 		t.Run(name, func(t *testing.T) {
 			store := &memory.FakeEventStore{}
-			err := memory.NewRecordEvent(t, store).Execute(context.Background(), ids.NewUserId(uuid.New()), service.RecordEventInput{
+			err := memory.NewRecordEvent(t, store).Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
 				Type:    domain.InteractionTypePlay,
 				Payload: payload,
 			})
@@ -263,7 +261,7 @@ func TestRecordEventService_Execute_RejectsNULOrInvalidUTF8InPayloadStrings(t *t
 func TestRecordEventService_Execute_AcceptsPayloadUnderTheSizeCap(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	svc := memory.NewRecordEvent(t, store)
-	err := svc.Execute(context.Background(), ids.NewUserId(uuid.New()), service.RecordEventInput{
+	err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
 		Type:    domain.InteractionTypePlay,
 		Payload: memory.Payload(map[string]any{"junk": strings.Repeat("x", payloadByteCap-100)}),
 	})
@@ -287,7 +285,7 @@ func TestRecordEventService_Execute_SizeCapCountsTheSerializedPayloadBytes(t *te
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := &memory.FakeEventStore{}
-			err := memory.NewRecordEvent(t, store).Execute(context.Background(), ids.NewUserId(uuid.New()), service.RecordEventInput{
+			err := memory.NewRecordEvent(t, store).Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
 				Type:    domain.InteractionTypePlay,
 				Payload: memory.Payload(map[string]any{"junk": strings.Repeat("x", tc.bytes-envelope)}),
 			})
@@ -305,7 +303,7 @@ func TestRecordEventService_Execute_SizeCapCountsTheSerializedPayloadBytes(t *te
 func TestRecordEventService_Execute_WrapsStoreError(t *testing.T) {
 	svc := memory.NewRecordEvent(t, failingEventStore{})
 
-	err := svc.Execute(context.Background(), ids.NewUserId(uuid.New()), service.RecordEventInput{
+	err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
 		Type: domain.InteractionTypePlay,
 	})
 	if err == nil {
@@ -330,9 +328,9 @@ func TestRecordEventService_EmitsActivityOnRecordedEvent(t *testing.T) {
 	feed := &memory.RecordingActivityFeed{}
 	svc := memory.NewRecordEventWithFeed(t, store, feed)
 
-	err := svc.Execute(context.Background(), ids.NewUserId(uuid.New()), service.RecordEventInput{
+	err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
 		Type:    domain.InteractionTypeLibraryAdd,
-		EventId: domain.EventID(uuid.New().String()),
+		EventId: domain.EventID(ids.Real().String()),
 		Payload: memory.Payload(map[string]any{"track_id": "abc"}),
 	})
 	if err != nil {
@@ -348,7 +346,7 @@ func TestRecordEventService_SkipsActivityOnStoreFailure(t *testing.T) {
 	feed := &memory.RecordingActivityFeed{}
 	svc := memory.NewRecordEventWithFeed(t, failingEventStore{}, feed)
 
-	err := svc.Execute(context.Background(), ids.NewUserId(uuid.New()), service.RecordEventInput{
+	err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
 		Type: domain.InteractionTypePlay,
 	})
 	if err == nil {
@@ -363,7 +361,7 @@ func TestRecordEvent_NonClientSubmittableRenders400(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	svc := memory.NewRecordEvent(t, store)
 
-	err := svc.Execute(context.Background(), memory.NewUser(), service.RecordEventInput{
+	err := svc.Execute(t.Context(), memory.NewUser(), service.RecordEventInput{
 		Type: domain.InteractionTypeSearchPerformed,
 	})
 	if err == nil {
@@ -387,7 +385,7 @@ func TestRecordEventService_Execute_RequiresEventIdForAcquisitionUiAndClientErro
 			store := &memory.FakeEventStore{}
 			svc := memory.NewRecordEvent(t, store)
 
-			err := svc.Execute(context.Background(), ids.NewUserId(uuid.New()), service.RecordEventInput{
+			err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
 				Type:    eventType,
 				Payload: memory.Payload(map[string]any{}),
 			})
@@ -398,9 +396,9 @@ func TestRecordEventService_Execute_RequiresEventIdForAcquisitionUiAndClientErro
 				t.Errorf("error = %q, want it to mention event_id", err.Error())
 			}
 
-			err = svc.Execute(context.Background(), ids.NewUserId(uuid.New()), service.RecordEventInput{
+			err = svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
 				Type:    eventType,
-				EventId: domain.EventID(uuid.New().String()),
+				EventId: domain.EventID(ids.Real().String()),
 				Payload: memory.Payload(map[string]any{}),
 			})
 			if err != nil {
@@ -427,7 +425,7 @@ func TestRecordEventService_StampsEventsFromTheInjectedClock(t *testing.T) {
 		t.Fatalf("NewRecordEventService: %v", err)
 	}
 
-	if err := svc.Execute(t.Context(), ids.NewUserId(uuid.New()), service.RecordEventInput{Type: domain.InteractionTypePlay}); err != nil {
+	if err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{Type: domain.InteractionTypePlay}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	manual.Advance(90 * time.Second)

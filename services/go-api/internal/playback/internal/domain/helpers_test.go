@@ -9,8 +9,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
 func joinIDs(trackIds []domain.TrackID) string {
@@ -32,7 +30,7 @@ const (
 )
 
 func testUser() ids.UserId {
-	return ids.NewUserId(uuid.New())
+	return ids.NewUserId(ids.Real())
 }
 
 type storeSpy struct {
@@ -62,15 +60,17 @@ func (s *storeSpy) DeleteForUser(context.Context, ids.UserId) error {
 	return nil
 }
 
-func saveQueue(in service.SaveQueueStateInput) (*domain.QueueState, error) {
+func saveQueue(t *testing.T, in service.SaveQueueStateInput) (*domain.QueueState, error) {
+	t.Helper()
 	store := &storeSpy{}
-	err := service.MustNewQueueService(store, nil, clock.Now).Save(context.Background(), testUser(), in)
+	err := service.MustNewQueueService(store, nil, clock.Now).Save(t.Context(), testUser(), in)
 	return store.saved, err
 }
 
-func savePosition(in service.SaveQueuePositionInput) (*domain.QueuePosition, error) {
+func savePosition(t *testing.T, in service.SaveQueuePositionInput) (*domain.QueuePosition, error) {
+	t.Helper()
 	store := &storeSpy{}
-	err := service.MustNewQueueService(store, nil, clock.Now).SavePosition(context.Background(), testUser(), in)
+	err := service.MustNewQueueService(store, nil, clock.Now).SavePosition(t.Context(), testUser(), in)
 	return store.position, err
 }
 

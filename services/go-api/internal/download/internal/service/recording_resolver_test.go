@@ -116,7 +116,7 @@ func TestResolve_ISRCRecordingReplacesMismatchedSearchMBID(t *testing.T) {
 	}}
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
 
-	identity, err := resolver.Resolve(context.Background(), drinkingQuery)
+	identity, err := resolver.Resolve(t.Context(), drinkingQuery)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -135,7 +135,7 @@ func TestResolve_SearchMBIDKeptWhenISRCAgrees(t *testing.T) {
 	}}
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
 
-	identity, _ := resolver.Resolve(context.Background(), drinkingQuery)
+	identity, _ := resolver.Resolve(t.Context(), drinkingQuery)
 	if identity.MBID != "remix-mbid" || identity.Duration != music.KnownTrackLength(236) {
 		t.Errorf("identity = %+v, want the search's MBID and length untouched", identity)
 	}
@@ -145,7 +145,7 @@ func TestResolve_ISRCLookupFailureKeepsSearchIdentity(t *testing.T) {
 	authority := &stubISRCLookup{err: errors.New("503")}
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
 
-	identity, err := resolver.Resolve(context.Background(), drinkingQuery)
+	identity, err := resolver.Resolve(t.Context(), drinkingQuery)
 	if err != nil || identity.MBID != "remix-mbid" {
 		t.Errorf("identity = %+v, err = %v; want the search identity and no error", identity, err)
 	}
@@ -157,7 +157,7 @@ func TestResolve_NoISRCSkipsTheLookup(t *testing.T) {
 
 	q := drinkingQuery
 	q.ISRC = ""
-	_, _ = resolver.Resolve(context.Background(), q)
+	_, _ = resolver.Resolve(t.Context(), q)
 	if authority.calls != 0 {
 		t.Errorf("RecordingsByISRC called %d times without an ISRC", authority.calls)
 	}
@@ -167,7 +167,7 @@ func TestResolve_ISRCAnchorsIdentityWhenSearchFails(t *testing.T) {
 	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "album-version", Duration: music.KnownTrackLength(237)}}}
 	resolver := newResolver(t, failingSearcher{}, lookups{isrc: authority})
 
-	identity, err := resolver.Resolve(context.Background(), drinkingQuery)
+	identity, err := resolver.Resolve(t.Context(), drinkingQuery)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -178,7 +178,7 @@ func TestResolve_ISRCAnchorsIdentityWhenSearchFails(t *testing.T) {
 
 func TestResolve_SearchErrorSurfacesWithoutISRCAnswer(t *testing.T) {
 	resolver := newResolver(t, failingSearcher{}, lookups{isrc: &stubISRCLookup{}})
-	if _, err := resolver.Resolve(context.Background(), drinkingQuery); err == nil {
+	if _, err := resolver.Resolve(t.Context(), drinkingQuery); err == nil {
 		t.Error("a search error with no ISRC recording to fall back on must surface")
 	}
 }
@@ -230,7 +230,7 @@ func TestResolve_ISRCAnchor_DurationEdges(t *testing.T) {
 			search.results[0].DurationSeconds = tc.searchLength
 			resolver := newResolver(t, search, lookups{isrc: &stubISRCLookup{recordings: tc.recordings}})
 
-			identity, err := resolver.Resolve(context.Background(), drinkingQuery)
+			identity, err := resolver.Resolve(t.Context(), drinkingQuery)
 			if err != nil {
 				t.Fatalf("Resolve: %v", err)
 			}
@@ -247,7 +247,7 @@ func TestResolve_ISRCAnchorsIdentityWhenSearchFindsNothing(t *testing.T) {
 	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "album-version", Duration: music.KnownTrackLength(237)}}}
 	resolver := newResolver(t, empty, lookups{isrc: authority})
 
-	identity, err := resolver.Resolve(context.Background(), drinkingQuery)
+	identity, err := resolver.Resolve(t.Context(), drinkingQuery)
 	if err != nil || identity.MBID != "album-version" || identity.ISRC != "CAA509814003" {
 		t.Errorf("identity = %+v, err = %v; want one built from the lone ISRC recording", identity, err)
 	}
@@ -258,7 +258,7 @@ func TestResolve_SoleISRCRecordingMismatchDoubtsTheReference(t *testing.T) {
 	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "5d6efd30", Duration: music.KnownTrackLength(235)}}}
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
 
-	identity, err := resolver.Resolve(context.Background(), drinkingQuery)
+	identity, err := resolver.Resolve(t.Context(), drinkingQuery)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -284,7 +284,7 @@ func TestResolve_ISRCReferenceSetKeepsAllRegisteredRecordingsWhenSearchMBIDAgree
 	}}
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
 
-	identity, err := resolver.Resolve(context.Background(), drinkingQuery)
+	identity, err := resolver.Resolve(t.Context(), drinkingQuery)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -306,7 +306,7 @@ func TestResolve_FailedISRCLookupYieldsSearchMBIDAsTheOnlyReference(t *testing.T
 	authority := &stubISRCLookup{err: errors.New("503")}
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
 
-	identity, err := resolver.Resolve(context.Background(), drinkingQuery)
+	identity, err := resolver.Resolve(t.Context(), drinkingQuery)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -319,7 +319,7 @@ func TestResolve_NoISRCRecordingsYieldsEmptyMBIDsWhenSearchFindsNothing(t *testi
 	empty := stubSearcher{}
 	resolver := newResolver(t, empty, lookups{isrc: &stubISRCLookup{}})
 
-	identity, err := resolver.Resolve(context.Background(), drinkingQuery)
+	identity, err := resolver.Resolve(t.Context(), drinkingQuery)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -340,7 +340,7 @@ func TestResolve_ISRCReferenceSetKeepsEveryRegisteredRecording(t *testing.T) {
 	}}
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
 
-	identity, err := resolver.Resolve(context.Background(), drinkingQuery)
+	identity, err := resolver.Resolve(t.Context(), drinkingQuery)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -354,7 +354,7 @@ func TestResolve_SearchDurationDisagreementDoubtsTheReferenceWithNoISRC(t *testi
 	q.DurationSeconds = 300
 
 	resolver := newResolver(t, search, lookups{isrc: &stubISRCLookup{}})
-	identity, err := resolver.Resolve(context.Background(), q)
+	identity, err := resolver.Resolve(t.Context(), q)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -373,7 +373,7 @@ func TestResolve_SearchDurationWithinToleranceIsNotDoubted(t *testing.T) {
 	q.DurationSeconds = 238
 
 	resolver := newResolver(t, search, lookups{isrc: &stubISRCLookup{}})
-	identity, err := resolver.Resolve(context.Background(), q)
+	identity, err := resolver.Resolve(t.Context(), q)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -404,7 +404,7 @@ func TestResolve_ReferenceIsDoubtedOnlyPastTheLengthTolerance(t *testing.T) {
 			q.ISRC = ""
 			q.DurationSeconds = tc.catalog
 
-			identity, err := newResolver(t, search, lookups{isrc: &stubISRCLookup{}}).Resolve(context.Background(), q)
+			identity, err := newResolver(t, search, lookups{isrc: &stubISRCLookup{}}).Resolve(t.Context(), q)
 
 			if err != nil || identity.MBID != "remix-mbid" {
 				t.Fatalf("identity %+v, err %v; want the searched recording", identity, err)
@@ -433,7 +433,7 @@ func TestResolve_ReferenceDoubtedLogCarriesSearchAnchoredAndISRC(t *testing.T) {
 	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "5d6efd30", Duration: music.KnownTrackLength(235)}}}
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
 
-	if _, err := resolver.Resolve(context.Background(), drinkingQuery); err != nil {
+	if _, err := resolver.Resolve(t.Context(), drinkingQuery); err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
 	var line string
@@ -459,7 +459,7 @@ func TestResolve_AnchoredReferenceSetListsAnchorFirstAndDropsTheSearchMBID(t *te
 	}}
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
 
-	identity, err := resolver.Resolve(context.Background(), drinkingQuery)
+	identity, err := resolver.Resolve(t.Context(), drinkingQuery)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -478,7 +478,7 @@ func TestResolve_AmbiguousAnchorStillDoubtsTheUnregisteredSearchMBID(t *testing.
 	}}
 	resolver := newResolver(t, search, lookups{isrc: authority})
 
-	identity, err := resolver.Resolve(context.Background(), drinkingQuery)
+	identity, err := resolver.Resolve(t.Context(), drinkingQuery)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -497,7 +497,7 @@ func TestResolve_ReferenceSetListsARepeatedISRCRecordingOnce(t *testing.T) {
 	}}
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
 
-	identity, err := resolver.Resolve(context.Background(), drinkingQuery)
+	identity, err := resolver.Resolve(t.Context(), drinkingQuery)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -512,7 +512,7 @@ func TestResolve_ISRCRecordingWithoutAnMBIDIsNotAReference(t *testing.T) {
 	}}
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: authority})
 
-	identity, err := resolver.Resolve(context.Background(), drinkingQuery)
+	identity, err := resolver.Resolve(t.Context(), drinkingQuery)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -528,7 +528,7 @@ func TestResolve_SearchLengthOffByMoreThanFiveSecondsIsLoggedNotDoubtedWhenISRCA
 	resolver := newResolver(t, search, lookups{isrc: authority})
 	logs := logging.CaptureText(t, slog.LevelDebug)
 
-	identity, err := resolver.Resolve(context.Background(), q)
+	identity, err := resolver.Resolve(t.Context(), q)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -555,7 +555,7 @@ func TestResolve_SearchLengthExactlyFiveSecondsOffIsNotDoubted(t *testing.T) {
 	q.DurationSeconds = 105
 	resolver := newResolver(t, search, lookups{isrc: &stubISRCLookup{}})
 
-	identity, err := resolver.Resolve(context.Background(), q)
+	identity, err := resolver.Resolve(t.Context(), q)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -572,7 +572,7 @@ func TestResolve_SearchLengthWithinThreePercentOfALongTrackIsNotDoubted(t *testi
 	q.DurationSeconds = 612
 	resolver := newResolver(t, search, lookups{isrc: &stubISRCLookup{}})
 
-	identity, err := resolver.Resolve(context.Background(), q)
+	identity, err := resolver.Resolve(t.Context(), q)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -587,7 +587,7 @@ func TestResolve_UnknownTrackLengthNeverDoubtsTheReference(t *testing.T) {
 	q.DurationSeconds = 0
 	resolver := newResolver(t, drinkingInLA(), lookups{isrc: &stubISRCLookup{}})
 
-	identity, err := resolver.Resolve(context.Background(), q)
+	identity, err := resolver.Resolve(t.Context(), q)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -601,7 +601,7 @@ func TestResolve_ISRCAnchoredAfterSearchFailureReferencesTheISRCRecording(t *tes
 	authority := &stubISRCLookup{recordings: []domain.ISRCRecording{{MBID: "album-version", Duration: music.KnownTrackLength(237)}}}
 	resolver := newResolver(t, failingSearcher{}, lookups{isrc: authority})
 
-	identity, err := resolver.Resolve(context.Background(), drinkingQuery)
+	identity, err := resolver.Resolve(t.Context(), drinkingQuery)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -614,7 +614,7 @@ func TestResolve_AnotherVersionIsNotTheSavedSong(t *testing.T) {
 	takeOnMe := music.RecordingIdentity{Title: "Take on Me", Artist: "a-ha"}
 	resolve := func(results ...music.RecordingIdentity) domain.ResolvedRecording {
 		t.Helper()
-		identity, err := newResolver(t, stubSearcher{results: results}, lookups{}).Resolve(context.Background(), takeOnMe)
+		identity, err := newResolver(t, stubSearcher{results: results}, lookups{}).Resolve(t.Context(), takeOnMe)
 		if err != nil {
 			t.Fatalf("Resolve: %v", err)
 		}
@@ -637,7 +637,7 @@ func TestResolve_ISRCAnchorPicksTheRecordingNearestTheCatalogLength(t *testing.T
 	query := drinkingQuery
 	query.DurationSeconds = 139
 
-	identity, err := resolver.Resolve(context.Background(), query)
+	identity, err := resolver.Resolve(t.Context(), query)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -696,7 +696,7 @@ func TestResolve_TheCatalogPinIsTheIdentity(t *testing.T) {
 	liveSource := domain.ProviderRef{Provider: domain.ProviderYouTube, ExternalID: "live-video"}
 	resolver := newResolver(t, searchRanking(cureLiveMBID, 187, liveSource), lookups{recording: cureLookup()})
 
-	identity, err := resolver.Resolve(context.Background(), pinnedCureQuery)
+	identity, err := resolver.Resolve(t.Context(), pinnedCureQuery)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -730,7 +730,7 @@ func TestResolve_PinnedIdentityHoldsWhateverTheTextSearchDoes(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			resolver := newResolver(t, tt.searcher, lookups{recording: cureLookup()})
 
-			identity, err := resolver.Resolve(context.Background(), pinnedCureQuery)
+			identity, err := resolver.Resolve(t.Context(), pinnedCureQuery)
 
 			if err != nil || identity.MBID != cureStudioMBID || identity.Duration != music.KnownTrackLength(157.306) {
 				t.Errorf("identity %+v, err %v; want the pinned recording and its length", identity, err)
@@ -744,7 +744,7 @@ func TestResolve_SearchAgreeingWithThePinKeepsItsSourcesAndLogsNoDisagreement(t 
 	studioSource := domain.ProviderRef{Provider: domain.ProviderYouTube, ExternalID: "studio-video"}
 	resolver := newResolver(t, searchRanking(cureStudioMBID, 157, studioSource), lookups{recording: cureLookup()})
 
-	identity, _ := resolver.Resolve(context.Background(), pinnedCureQuery)
+	identity, _ := resolver.Resolve(t.Context(), pinnedCureQuery)
 
 	if got, ok := identity.SourceFor(domain.ProviderYouTube); !ok || got.ExternalID != "studio-video" {
 		t.Errorf("youtube source = %+v, %v; want the agreeing search's video", got, ok)
@@ -763,7 +763,7 @@ func TestResolve_PinnedRecordingWithOneISRCAnchorsTheReferenceSet(t *testing.T) 
 	lookup := &stubRecordingLookup{facts: map[string]domain.RecordingFacts{cureStudioMBID: facts}}
 	resolver := newResolver(t, searchRanking(cureLiveMBID, 187), lookups{recording: lookup, isrc: authority})
 
-	identity, _ := resolver.Resolve(context.Background(), pinnedCureQuery)
+	identity, _ := resolver.Resolve(t.Context(), pinnedCureQuery)
 
 	if identity.ISRC != "GBAAA8000001" {
 		t.Errorf("ISRC = %q, want the pinned recording's only ISRC", identity.ISRC)
@@ -780,7 +780,7 @@ func TestResolve_PinnedRecordingWithSeveralISRCsLeavesTheISRCEmpty(t *testing.T)
 	lookup := &stubRecordingLookup{facts: map[string]domain.RecordingFacts{cureStudioMBID: facts}}
 	resolver := newResolver(t, stubSearcher{}, lookups{recording: lookup, isrc: authority})
 
-	identity, _ := resolver.Resolve(context.Background(), pinnedCureQuery)
+	identity, _ := resolver.Resolve(t.Context(), pinnedCureQuery)
 
 	if identity.ISRC != "" || !slices.Equal(identity.MBIDs, []domain.MBID{cureStudioMBID}) || authority.calls != 0 {
 		t.Errorf("identity %+v isrc lookups %d; want no ISRC claimed and the pin alone", identity, authority.calls)
@@ -802,7 +802,7 @@ func TestResolve_PinSurvivesAnUnknownOrUnreachablePinnedRecording(t *testing.T) 
 			logs := logging.CaptureText(t, slog.LevelDebug)
 			resolver := newResolver(t, searchRanking(cureLiveMBID, 187), lookups{recording: tt.lookup})
 
-			identity, err := resolver.Resolve(context.Background(), pinnedCureQuery)
+			identity, err := resolver.Resolve(t.Context(), pinnedCureQuery)
 
 			if err != nil || identity.MBID != cureStudioMBID || !slices.Equal(identity.MBIDs, []domain.MBID{cureStudioMBID}) {
 				t.Errorf("identity %+v, err %v; want the bare pin", identity, err)
@@ -820,11 +820,11 @@ func TestResolve_PinSurvivesAnUnknownOrUnreachablePinnedRecording(t *testing.T) 
 func TestResolver_RecordingByMBIDServesTheWiredLookup(t *testing.T) {
 	resolver := newResolver(t, downloadtest.SilentRecordingSearch(), lookups{recording: cureLookup()})
 
-	facts, found, err := resolver.RecordingByMBID(context.Background(), cureLiveMBID)
+	facts, found, err := resolver.RecordingByMBID(t.Context(), cureLiveMBID)
 	if err != nil || !found || facts.Disambiguation != cureLiveFacts.Disambiguation {
 		t.Errorf("facts %+v found %v err %v; want the live recording's facts", facts, found, err)
 	}
-	if _, found, _ := newResolver(t, downloadtest.SilentRecordingSearch(), lookups{}).RecordingByMBID(context.Background(), cureLiveMBID); found {
+	if _, found, _ := newResolver(t, downloadtest.SilentRecordingSearch(), lookups{}).RecordingByMBID(t.Context(), cureLiveMBID); found {
 		t.Error("a resolver without a lookup must report not found")
 	}
 }
@@ -835,7 +835,7 @@ func TestResolve_UnpinnedQueryNeverAsksTheRecordingLookup(t *testing.T) {
 	query := pinnedCureQuery
 	query.RecordingMBID = ""
 
-	identity, _ := resolver.Resolve(context.Background(), query)
+	identity, _ := resolver.Resolve(t.Context(), query)
 
 	if identity.MBID != cureLiveMBID || len(lookup.asked) != 0 {
 		t.Errorf("identity %+v lookups %v; want the search pick and no lookup without a pin", identity, lookup.asked)
@@ -851,7 +851,7 @@ func TestResolve_CatalogLengthConflictWithISRCRegisteredReferenceIsNotDoubted(t 
 	resolver := newResolver(t, search, lookups{isrc: authority})
 	logs := logging.CaptureText(t, slog.LevelDebug)
 
-	identity, err := resolver.Resolve(context.Background(), q)
+	identity, err := resolver.Resolve(t.Context(), q)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -877,7 +877,7 @@ func TestResolve_CatalogLengthAgreeingWithISRCRegisteredReferenceLogsNoConflict(
 	resolver := newResolver(t, search, lookups{isrc: authority})
 	logs := logging.CaptureText(t, slog.LevelDebug)
 
-	if _, err := resolver.Resolve(context.Background(), q); err != nil {
+	if _, err := resolver.Resolve(t.Context(), q); err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
 	if strings.Contains(logs.String(), "acquisition.catalog_length_conflict") {
@@ -894,7 +894,7 @@ func TestResolve_CatalogLengthConflictWithOtherISRCRecordingsStillDoubts(t *test
 	resolver := newResolver(t, search, lookups{isrc: authority})
 	logs := logging.CaptureText(t, slog.LevelDebug)
 
-	identity, err := resolver.Resolve(context.Background(), q)
+	identity, err := resolver.Resolve(t.Context(), q)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -915,7 +915,7 @@ func TestResolve_CatalogLengthConflictStillDoubtsWhenTheISRCLookupFails(t *testi
 	resolver := newResolver(t, search, lookups{isrc: authority})
 	logs := logging.CaptureText(t, slog.LevelDebug)
 
-	identity, err := resolver.Resolve(context.Background(), q)
+	identity, err := resolver.Resolve(t.Context(), q)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -940,7 +940,7 @@ func TestResolve_CatalogLengthConflictIsNotDoubtedWhenTheISRCRegistersTheReferen
 	resolver := newResolver(t, search, lookups{isrc: authority})
 	logs := logging.CaptureText(t, slog.LevelDebug)
 
-	identity, err := resolver.Resolve(context.Background(), q)
+	identity, err := resolver.Resolve(t.Context(), q)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -972,7 +972,7 @@ func TestResolve_UnknownCatalogLengthWithISRCRegisteredReferenceLogsNoConflict(t
 	resolver := newResolver(t, search, lookups{isrc: authority})
 	logs := logging.CaptureText(t, slog.LevelDebug)
 
-	identity, err := resolver.Resolve(context.Background(), q)
+	identity, err := resolver.Resolve(t.Context(), q)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -993,7 +993,7 @@ func TestResolve_UnknownReferenceLengthWithISRCRegisteredReferenceLogsNoConflict
 	resolver := newResolver(t, search, lookups{isrc: authority})
 	logs := logging.CaptureText(t, slog.LevelDebug)
 
-	identity, err := resolver.Resolve(context.Background(), q)
+	identity, err := resolver.Resolve(t.Context(), q)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -1014,7 +1014,7 @@ func TestResolve_CatalogLengthExactlyFiveSecondsOffISRCRegisteredReferenceLogsNo
 	resolver := newResolver(t, search, lookups{isrc: authority})
 	logs := logging.CaptureText(t, slog.LevelDebug)
 
-	identity, err := resolver.Resolve(context.Background(), q)
+	identity, err := resolver.Resolve(t.Context(), q)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -1031,7 +1031,7 @@ func TestResolve_PinnedReferenceIsNotDoubtedByAWrongCatalogLength(t *testing.T) 
 	q.DurationSeconds = 300
 	resolver := newResolver(t, searchRanking(cureStudioMBID, 157), lookups{recording: cureLookup()})
 
-	identity, err := resolver.Resolve(context.Background(), q)
+	identity, err := resolver.Resolve(t.Context(), q)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -1043,7 +1043,7 @@ func TestResolve_PinnedReferenceIsNotDoubtedByAWrongCatalogLength(t *testing.T) 
 func TestResolve_AnArtistOfSymbolsAloneMatchesTheTitleWhoeverIsCredited(t *testing.T) {
 	search := stubSearcher{results: []music.RecordingIdentity{{Title: "Me and Giuliani Down by the School Yard", Artist: "Chk Chk Chk", RecordingMBID: "chk-mbid"}}}
 
-	identity, err := newResolver(t, search, lookups{}).Resolve(context.Background(),
+	identity, err := newResolver(t, search, lookups{}).Resolve(t.Context(),
 		music.RecordingIdentity{Title: "Me and Giuliani Down by the School Yard", Artist: "!!!"})
 
 	if err != nil || identity.MBID != "chk-mbid" {
@@ -1057,7 +1057,7 @@ func TestResolve_AQueryWithoutAnISRCNeverMatchesAHitThatAlsoLacksOne(t *testing.
 		{Title: "Drinking in L.A.", Artist: "Bran Van 3000", RecordingMBID: "right-mbid"},
 	}}
 
-	identity, err := newResolver(t, search, lookups{}).Resolve(context.Background(),
+	identity, err := newResolver(t, search, lookups{}).Resolve(t.Context(),
 		music.RecordingIdentity{Title: "Drinking in L.A.", Artist: "Bran Van 3000"})
 
 	if err != nil || identity.MBID != "right-mbid" {
@@ -1069,7 +1069,7 @@ func TestResolve_DropsASearchedSourceWithNoExternalID(t *testing.T) {
 	keep := domain.ProviderRef{Provider: domain.ProviderDeezer, ExternalID: "3135556"}
 	resolver := newResolver(t, searchRanking(cureStudioMBID, 157, domain.ProviderRef{Provider: domain.ProviderYouTube}, keep), lookups{})
 
-	identity, err := resolver.Resolve(context.Background(), music.RecordingIdentity{Title: "Boys Don't Cry", Artist: "The Cure"})
+	identity, err := resolver.Resolve(t.Context(), music.RecordingIdentity{Title: "Boys Don't Cry", Artist: "The Cure"})
 
 	if err != nil || !slices.Equal(identity.Sources, []domain.ProviderRef{keep}) {
 		t.Errorf("sources %+v, err %v; want only the source that names its external id", identity.Sources, err)
@@ -1081,7 +1081,7 @@ func TestResolve_TheAlbumOfTheSavedTrackPicksBetweenEqualTitleAndArtistHits(t *t
 	album := music.RecordingIdentity{Title: "Circles", Artist: "Post Malone", Album: "Hollywood's Bleeding", RecordingMBID: "album-mbid"}
 	want := music.RecordingIdentity{Title: "Circles", Artist: "Post Malone", Album: "Hollywood's Bleeding"}
 
-	got, err := newResolver(t, stubSearcher{results: []music.RecordingIdentity{single, album}}, lookups{}).Resolve(context.Background(), want)
+	got, err := newResolver(t, stubSearcher{results: []music.RecordingIdentity{single, album}}, lookups{}).Resolve(t.Context(), want)
 
 	if err != nil || got.MBID != "album-mbid" {
 		t.Errorf("identity %+v, err %v; want the album recording, not the first equal hit", got, err)
@@ -1094,7 +1094,7 @@ func TestResolve_TheExplicitFlagOfTheSavedTrackPicksBetweenEqualTitleAndArtistHi
 	explicit := music.RecordingIdentity{Title: "Song", Artist: "Artist", Explicit: &yes, RecordingMBID: "explicit-mbid"}
 
 	got, err := newResolver(t, stubSearcher{results: []music.RecordingIdentity{clean, explicit}}, lookups{}).
-		Resolve(context.Background(), music.RecordingIdentity{Title: "Song", Artist: "Artist", Explicit: &yes})
+		Resolve(t.Context(), music.RecordingIdentity{Title: "Song", Artist: "Artist", Explicit: &yes})
 
 	if err != nil || got.MBID != "explicit-mbid" {
 		t.Errorf("identity %+v, err %v; want the explicit recording, not the first equal hit", got, err)
@@ -1106,7 +1106,7 @@ func TestResolve_TheTrackNumberOfTheSavedTrackPicksBetweenEqualHitsWhateverTheDi
 	right := music.RecordingIdentity{Title: "Song", Artist: "Artist", Position: music.TrackPosition{Disc: 1, Track: 3}, RecordingMBID: "track-3"}
 
 	got, err := newResolver(t, stubSearcher{results: []music.RecordingIdentity{other, right}}, lookups{}).
-		Resolve(context.Background(), music.RecordingIdentity{Title: "Song", Artist: "Artist", Position: music.TrackPosition{Track: 3}})
+		Resolve(t.Context(), music.RecordingIdentity{Title: "Song", Artist: "Artist", Position: music.TrackPosition{Track: 3}})
 
 	if err != nil || got.MBID != "track-3" {
 		t.Errorf("identity %+v, err %v; want the hit on track 3 though the saved track has no disc", got, err)
@@ -1118,7 +1118,7 @@ func TestResolve_ASavedTrackThatKnowsNothingExtraTakesTheFirstEqualHit(t *testin
 	second := music.RecordingIdentity{Title: "Song", Artist: "Artist", Album: "B", RecordingMBID: "second-mbid"}
 
 	got, err := newResolver(t, stubSearcher{results: []music.RecordingIdentity{first, second}}, lookups{}).
-		Resolve(context.Background(), music.RecordingIdentity{Title: "Song", Artist: "Artist"})
+		Resolve(t.Context(), music.RecordingIdentity{Title: "Song", Artist: "Artist"})
 
 	if err != nil || got.MBID != "first-mbid" {
 		t.Errorf("identity %+v, err %v; want the first hit when nothing else tells them apart", got, err)
@@ -1130,7 +1130,7 @@ func TestResolve_TheISRCStillBeatsAnAlbumMatch(t *testing.T) {
 	byAlbum := music.RecordingIdentity{Title: "Circles", Artist: "Post Malone", Album: "Hollywood's Bleeding", RecordingMBID: "album-mbid"}
 
 	got, err := newResolver(t, stubSearcher{results: []music.RecordingIdentity{byAlbum, byISRC}}, lookups{}).
-		Resolve(context.Background(), music.RecordingIdentity{Title: "Circles", Artist: "Post Malone", Album: "Hollywood's Bleeding", ISRC: "USUM71915000"})
+		Resolve(t.Context(), music.RecordingIdentity{Title: "Circles", Artist: "Post Malone", Album: "Hollywood's Bleeding", ISRC: "USUM71915000"})
 
 	if err != nil || got.MBID != "isrc-mbid" {
 		t.Errorf("identity %+v, err %v; want the ISRC match to win over an album match", got, err)

@@ -14,7 +14,6 @@ import (
 
 	sharedids "altune/go-api/internal/shared/ids"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -36,7 +35,7 @@ func newInPlaceRecorder(pool *pgxpool.Pool) inPlaceRecorder {
 
 func insertUpgradableTrack(t *testing.T, pool *pgxpool.Pool, spec readyTrackSpec) sharedids.TrackId {
 	t.Helper()
-	id := sharedids.TrackIdFromUUID(uuid.New())
+	id := sharedids.TrackIdFromUUID(sharedids.Real())
 	var evidence, state any
 	if spec.evidence != "" {
 		evidence = spec.evidence
@@ -45,14 +44,14 @@ func insertUpgradableTrack(t *testing.T, pool *pgxpool.Pool, spec readyTrackSpec
 	if spec.state != "" {
 		state = spec.state
 	}
-	if _, err := pool.Exec(context.Background(),
+	if _, err := pool.Exec(t.Context(),
 		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status, audio_ref, audio_source_url, acquisition_evidence)
 		 VALUES ($1, $2, 'Blinding Lights', 'The Weeknd', 'After Hours', $3, 'ready', $4, $5, $6::jsonb)`,
-		id.UUID(), uuid.New(), uuid.NewString(), "u/"+id.String()+".mp3", spec.sourceURL, evidence); err != nil {
+		id.UUID(), sharedids.Real(), sharedids.Real().String(), "u/"+id.String()+".mp3", spec.sourceURL, evidence); err != nil {
 		t.Fatalf("insert ready track: %v", err)
 	}
 	if state != nil {
-		if _, err := pool.Exec(context.Background(),
+		if _, err := pool.Exec(t.Context(),
 			`INSERT INTO download_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)
 			 ON CONFLICT (track_id) DO UPDATE SET evidence = EXCLUDED.evidence`, id.UUID(), state); err != nil {
 			t.Fatalf("insert upgrade state: %v", err)
@@ -84,7 +83,7 @@ type recordedEvidence struct {
 func readEvidence(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) recordedEvidence {
 	t.Helper()
 	var evidence recordedEvidence
-	err := pool.QueryRow(context.Background(), `
+	err := pool.QueryRow(t.Context(), `
 		SELECT COALESCE(t.acquisition_evidence->>'grade', ''),
 			COALESCE(t.acquisition_evidence->>'verdict', ''),
 			COALESCE(s.evidence->>'in_place_basis', ''),
@@ -107,7 +106,7 @@ func TestInPlaceRecorder_RecordInPlaceWritesTheVerdictAndGradeAndKeepsTheRestOfT
 	recorder := newInPlaceRecorder(pool)
 	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: `{"grade":"C","verdict":"unknown","channel":"topic"}`, sourceURL: sourceURL("art")})
 
-	recorded, err := recorder.RecordInPlace(context.Background(), id, download.InPlaceRecord{
+	recorded, err := recorder.RecordInPlace(t.Context(), id, download.InPlaceRecord{
 		AudioRef: "u/" + id.String() + ".mp3", Generation: 1, Verdict: "hard", Basis: "acoustid", Score: 0.97, Grade: "A",
 	})
 
@@ -127,7 +126,7 @@ func TestInPlaceRecorder_RecordInPlaceWithNoGradeOrVerdictOnlyStampsTheGeneratio
 	recorder := newInPlaceRecorder(pool)
 	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: `{"grade":"C","verdict":"unknown"}`, sourceURL: sourceURL("art")})
 
-	if _, err := recorder.RecordInPlace(context.Background(), id, download.InPlaceRecord{AudioRef: "u/" + id.String() + ".mp3", Generation: 1}); err != nil {
+	if _, err := recorder.RecordInPlace(t.Context(), id, download.InPlaceRecord{AudioRef: "u/" + id.String() + ".mp3", Generation: 1}); err != nil {
 		t.Fatalf("RecordInPlace: %v", err)
 	}
 
@@ -144,7 +143,7 @@ func TestInPlaceRecorder_RecordInPlaceFlagsAMismatchedUserUploadWithoutRegrading
 	recorder := newInPlaceRecorder(pool)
 	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("D")})
 
-	if _, err := recorder.RecordInPlace(context.Background(), id, download.InPlaceRecord{
+	if _, err := recorder.RecordInPlace(t.Context(), id, download.InPlaceRecord{
 		AudioRef: "u/" + id.String() + ".mp3", Generation: 1, Verdict: "other_version", Basis: "acoustid", Score: 0.9, UserUploadMismatch: true,
 	}); err != nil {
 		t.Fatalf("RecordInPlace: %v", err)
@@ -162,7 +161,7 @@ func TestInPlaceRecorder_RecordInPlaceNeverLowersTheStoredGrade(t *testing.T) {
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	recorder := newInPlaceRecorder(pool)
 	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("C"), sourceURL: sourceURL("art")})
-	ctx := context.Background()
+	ctx := t.Context()
 	ref := "u/" + id.String() + ".mp3"
 
 	for _, grade := range []string{"F", "D", "C"} {
@@ -192,7 +191,7 @@ func TestInPlaceRecorder_RecordInPlaceLowersTheGradeOnlyForAContradictionThatSta
 	recorder := newInPlaceRecorder(pool)
 	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("C"), sourceURL: sourceURL("art")})
 
-	recorded, err := recorder.RecordInPlace(context.Background(), id, download.InPlaceRecord{
+	recorded, err := recorder.RecordInPlace(t.Context(), id, download.InPlaceRecord{
 		AudioRef: "u/" + id.String() + ".mp3", Generation: 1, Verdict: "other_version", Basis: "acoustid", Grade: "F", MayLower: true,
 	})
 
@@ -211,7 +210,7 @@ func TestInPlaceRecorder_RecordInPlaceIgnoresAFileThatChangedMeanwhile(t *testin
 	recorder := newInPlaceRecorder(pool)
 	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("C"), sourceURL: sourceURL("art")})
 
-	recorded, err := recorder.RecordInPlace(context.Background(), id, download.InPlaceRecord{AudioRef: "u/replaced-since.mp3", Generation: 1, Verdict: "hard", Grade: "A"})
+	recorded, err := recorder.RecordInPlace(t.Context(), id, download.InPlaceRecord{AudioRef: "u/replaced-since.mp3", Generation: 1, Verdict: "hard", Grade: "A"})
 
 	if err != nil || recorded {
 		t.Fatalf("RecordInPlace = %v, %v, want a verdict on an old file to be dropped", recorded, err)
@@ -228,7 +227,7 @@ func TestInPlaceRecorder_RecordInPlaceNeverReplacesAStoredBestAvailableGrade(t *
 	recorder := newInPlaceRecorder(pool)
 	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("best_available"), sourceURL: sourceURL("leak")})
 
-	if _, err := recorder.RecordInPlace(context.Background(), id, download.InPlaceRecord{
+	if _, err := recorder.RecordInPlace(t.Context(), id, download.InPlaceRecord{
 		AudioRef: "u/" + id.String() + ".mp3", Generation: 1, Verdict: "contradicted", Basis: "acoustid", Grade: "F", MayLower: true,
 	}); err != nil {
 		t.Fatalf("RecordInPlace: %v", err)
@@ -247,13 +246,13 @@ func TestInPlaceRecorder_RecordInPlaceLowersAWrongLengthGradeAToB(t *testing.T) 
 	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("A"), sourceURL: sourceURL("art")})
 	ref := "u/" + id.String() + ".mp3"
 
-	if _, err := recorder.RecordInPlace(context.Background(), id, download.InPlaceRecord{AudioRef: ref, Generation: 2, Verdict: "hard", Grade: "B"}); err != nil {
+	if _, err := recorder.RecordInPlace(t.Context(), id, download.InPlaceRecord{AudioRef: ref, Generation: 2, Verdict: "hard", Grade: "B"}); err != nil {
 		t.Fatalf("RecordInPlace: %v", err)
 	}
 	if got := readEvidence(t, pool, id); got.Grade != "A" {
 		t.Fatalf("grade = %q, want A kept: weaker evidence alone never lowers", got.Grade)
 	}
-	if _, err := recorder.RecordInPlace(context.Background(), id, download.InPlaceRecord{AudioRef: ref, Generation: 2, Verdict: "hard", Grade: "B", MayLower: true}); err != nil {
+	if _, err := recorder.RecordInPlace(t.Context(), id, download.InPlaceRecord{AudioRef: ref, Generation: 2, Verdict: "hard", Grade: "B", MayLower: true}); err != nil {
 		t.Fatalf("RecordInPlace: %v", err)
 	}
 
@@ -269,10 +268,10 @@ func TestInPlaceRecorder_RecordInPlaceClearsTheFailureCountSoANewGenerationStart
 	recorder := newInPlaceRecorder(pool)
 	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("C"), state: `{"in_place_failures":2}`, sourceURL: sourceURL("art")})
 
-	if _, err := recorder.RecordInPlace(context.Background(), id, download.InPlaceRecord{AudioRef: "u/" + id.String() + ".mp3", Generation: 2, Verdict: "hard", Grade: "A"}); err != nil {
+	if _, err := recorder.RecordInPlace(t.Context(), id, download.InPlaceRecord{AudioRef: "u/" + id.String() + ".mp3", Generation: 2, Verdict: "hard", Grade: "A"}); err != nil {
 		t.Fatalf("RecordInPlace: %v", err)
 	}
-	failures, err := recorder.NoteInPlaceFailure(context.Background(), id)
+	failures, err := recorder.NoteInPlaceFailure(t.Context(), id)
 
 	if err != nil || failures != 1 {
 		t.Errorf("failures after a recorded verdict = %d, %v, want 1: the count starts over", failures, err)
@@ -286,7 +285,7 @@ func TestInPlaceRecorder_RecordInPlaceClearsAStaleAcoustIDScoreOnAPreviewVerdict
 	recorder := newInPlaceRecorder(pool)
 	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: `{"grade":"C","acoustid_score":0.9}`, sourceURL: sourceURL("art")})
 
-	if _, err := recorder.RecordInPlace(context.Background(), id, download.InPlaceRecord{
+	if _, err := recorder.RecordInPlace(t.Context(), id, download.InPlaceRecord{
 		AudioRef: "u/" + id.String() + ".mp3", Generation: 2, Verdict: "preview", Basis: "preview", BitErrorRate: 0.06,
 	}); err != nil {
 		t.Fatalf("RecordInPlace: %v", err)

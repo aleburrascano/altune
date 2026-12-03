@@ -18,8 +18,6 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 type ranTracks struct {
@@ -85,14 +83,14 @@ func (a *holdingAcquirer) RefuseQueued(context.Context, domain.AcquisitionJob) {
 func TestScheduler_ABurstOfAddsStartsOnEveryIdleAcquireWorker(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acquirer := &holdingAcquirer{release: make(chan struct{})}
-		scheduler := newTestScheduler(acquirer, 4, clock.Now)
-		defer scheduler.Shutdown(context.Background())
+		scheduler := newTestScheduler(t, acquirer, 4, clock.Now)
+		defer scheduler.Shutdown(t.Context())
 		defer close(acquirer.release)
-		user := ids.NewUserId(uuid.New())
+		user := ids.NewUserId(ids.Real())
 
 		synctest.Wait()
 		for range 4 {
-			if err := scheduler.Schedule(context.Background(), user, ids.NewTrackId(), ""); err != nil {
+			if err := scheduler.Schedule(t.Context(), user, ids.NewTrackId(), ""); err != nil {
 				t.Fatalf("Schedule = %v, want nil", err)
 			}
 		}
@@ -107,14 +105,14 @@ func TestScheduler_ABurstOfAddsStartsOnEveryIdleAcquireWorker(t *testing.T) {
 func TestScheduler_ResumeRunsAJobThatWaitedWhilePaused(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acquirer := &holdingAcquirer{release: make(chan struct{})}
-		scheduler := newTestScheduler(acquirer, 1, clock.Now)
-		defer scheduler.Shutdown(context.Background())
-		user := ids.NewUserId(uuid.New())
+		scheduler := newTestScheduler(t, acquirer, 1, clock.Now)
+		defer scheduler.Shutdown(t.Context())
+		user := ids.NewUserId(ids.Real())
 		running, waiting := ids.NewTrackId(), ids.NewTrackId()
 
 		synctest.Wait()
 		for _, track := range []ids.TrackId{running, waiting} {
-			if err := scheduler.Schedule(context.Background(), user, track, ""); err != nil {
+			if err := scheduler.Schedule(t.Context(), user, track, ""); err != nil {
 				t.Fatalf("Schedule(%s) = %v, want nil", track, err)
 			}
 			synctest.Wait()
@@ -138,14 +136,14 @@ func TestScheduler_ResumeRunsAJobThatWaitedWhilePaused(t *testing.T) {
 func TestScheduler_ResumeStartsTheWholeBacklogOnEveryIdleWorker(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acquirer := &holdingAcquirer{release: make(chan struct{})}
-		scheduler := newTestScheduler(acquirer, 4, clock.Now)
-		defer scheduler.Shutdown(context.Background())
+		scheduler := newTestScheduler(t, acquirer, 4, clock.Now)
+		defer scheduler.Shutdown(t.Context())
 		defer close(acquirer.release)
-		user := ids.NewUserId(uuid.New())
+		user := ids.NewUserId(ids.Real())
 
 		synctest.Wait()
 		for range 8 {
-			if err := scheduler.Schedule(context.Background(), user, ids.NewTrackId(), ""); err != nil {
+			if err := scheduler.Schedule(t.Context(), user, ids.NewTrackId(), ""); err != nil {
 				t.Fatalf("Schedule = %v, want nil", err)
 			}
 			synctest.Wait()
@@ -171,15 +169,16 @@ func TestScheduler_ResumeStartsTheWholeBacklogOnEveryIdleWorker(t *testing.T) {
 func TestScheduler_AnUpgradeRunsAtOnceWhileAcquireWorkersAreIdle(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		upgrader := &recordingUpgrader{}
-		scheduler := newTestScheduler(&recordingAcquirer{}, 4, clock.Now,
+		scheduler := newTestScheduler(t, &recordingAcquirer{}, 4, clock.Now,
 			withTestUpgrades(upgrader, 1))
-		defer scheduler.Shutdown(context.Background())
-		user := ids.NewUserId(uuid.New())
+
+		defer scheduler.Shutdown(t.Context())
+		user := ids.NewUserId(ids.Real())
 
 		for round := range 3 {
 			synctest.Wait()
 			track := ids.NewTrackId()
-			if err := scheduler.ScheduleUpgrade(context.Background(), user, track); err != nil {
+			if err := scheduler.ScheduleUpgrade(t.Context(), user, track); err != nil {
 				t.Fatalf("round %d: ScheduleUpgrade = %v, want nil", round, err)
 			}
 			synctest.Wait()
@@ -193,15 +192,16 @@ func TestScheduler_AnUpgradeRunsAtOnceWhileAcquireWorkersAreIdle(t *testing.T) {
 func TestScheduler_AnAddRunsAtOnceWhileUpgradeWorkersAreIdle(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acquirer := &recordingAcquirer{}
-		scheduler := newTestScheduler(acquirer, 1, clock.Now,
+		scheduler := newTestScheduler(t, acquirer, 1, clock.Now,
 			withTestUpgrades(&recordingUpgrader{}, 4))
-		defer scheduler.Shutdown(context.Background())
-		user := ids.NewUserId(uuid.New())
+
+		defer scheduler.Shutdown(t.Context())
+		user := ids.NewUserId(ids.Real())
 
 		for round := range 3 {
 			synctest.Wait()
 			track := ids.NewTrackId()
-			if err := scheduler.Schedule(context.Background(), user, track, ""); err != nil {
+			if err := scheduler.Schedule(t.Context(), user, track, ""); err != nil {
 				t.Fatalf("round %d: Schedule = %v, want nil", round, err)
 			}
 			synctest.Wait()
@@ -256,11 +256,11 @@ func (h panicOnMessage) Handle(ctx context.Context, r slog.Record) error {
 func TestScheduler_AJobWhoseCompletionPanicsAfterItIsRecordedIsRecordedOnce(t *testing.T) {
 	logging.UseHandler(t, panicOnMessage{Handler: slog.NewTextHandler(io.Discard, nil), message: "background acquisition failed"})
 	queue := &firstOutcomeQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), outcome: make(chan jobOutcome, 1)}
-	scheduler := newTestScheduler(failingAcquirer{}, 1, clock.Now, withTestQueue(queue))
-	defer scheduler.Shutdown(context.Background())
+	scheduler := newTestScheduler(t, failingAcquirer{}, 1, clock.Now, withTestQueue(queue))
+	defer scheduler.Shutdown(t.Context())
 	trackID := ids.NewTrackId()
 
-	if err := scheduler.Schedule(context.Background(), ids.NewUserId(uuid.New()), trackID, ""); err != nil {
+	if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), trackID, ""); err != nil {
 		t.Fatalf("Schedule = %v, want nil", err)
 	}
 	<-queue.outcome
@@ -311,12 +311,12 @@ func logsOfOneJob(t *testing.T, acquirer interface {
 	var records []slog.Record
 	logging.UseHandler(t, capturedLogs{mu: &sync.Mutex{}, records: &records})
 	queue := &firstOutcomeQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), outcome: make(chan jobOutcome, 1)}
-	scheduler := newTestScheduler(acquirer, 1, clock.Now, withTestQueue(queue))
-	if err := scheduler.Schedule(context.Background(), ids.NewUserId(uuid.New()), ids.NewTrackId(), ""); err != nil {
+	scheduler := newTestScheduler(t, acquirer, 1, clock.Now, withTestQueue(queue))
+	if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId(), ""); err != nil {
 		t.Fatalf("Schedule = %v, want nil", err)
 	}
 	<-queue.outcome
-	scheduler.Shutdown(context.Background())
+	scheduler.Shutdown(t.Context())
 	return records
 }
 
@@ -354,15 +354,15 @@ func TestScheduler_ASucceededJobLogsNoCompletionRecord(t *testing.T) {
 func TestScheduler_ShutdownWaitsForAnInFlightJobToFinishAndDoesNotCancelIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acquirer := &holdingAcquirer{release: make(chan struct{})}
-		scheduler := newTestScheduler(acquirer, 1, clock.Now)
-		if err := scheduler.Schedule(context.Background(), ids.NewUserId(uuid.New()), ids.NewTrackId(), ""); err != nil {
+		scheduler := newTestScheduler(t, acquirer, 1, clock.Now)
+		if err := scheduler.Schedule(t.Context(), ids.NewUserId(ids.Real()), ids.NewTrackId(), ""); err != nil {
 			t.Fatalf("Schedule = %v, want nil", err)
 		}
 		synctest.Wait()
 
 		returned := make(chan struct{})
 		go func() {
-			scheduler.Shutdown(context.Background())
+			scheduler.Shutdown(t.Context())
 			close(returned)
 		}()
 		synctest.Wait()
@@ -453,11 +453,11 @@ func TestScheduler_ATrackThatKeepsPanickingIsRefusedAndSettledWithinABudgetAtThe
 	synctest.Test(t, func(t *testing.T) {
 		queue := &callRecordingQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), settledCh: make(chan queueCall, 1)}
 		acquirer := &alwaysPanickingAcquirer{}
-		scheduler := newTestScheduler(acquirer, 1, clock.Now, withTestQueue(queue))
-		defer scheduler.Shutdown(context.Background())
+		scheduler := newTestScheduler(t, acquirer, 1, clock.Now, withTestQueue(queue))
+		defer scheduler.Shutdown(t.Context())
 
-		ctx := logging.ContextWithCorrelationID(context.Background(), "corr-panic-cap")
-		if err := scheduler.Schedule(ctx, ids.NewUserId(uuid.New()), ids.NewTrackId(), ""); err != nil {
+		ctx := logging.ContextWithCorrelationID(t.Context(), "corr-panic-cap")
+		if err := scheduler.Schedule(ctx, ids.NewUserId(ids.Real()), ids.NewTrackId(), ""); err != nil {
 			t.Fatalf("Schedule = %v, want nil", err)
 		}
 		<-queue.settledCh
@@ -482,11 +482,11 @@ func TestScheduler_ATrackThatKeepsPanickingIsRefusedAndSettledWithinABudgetAtThe
 func TestScheduler_TheQueueReleaseOfARetryableJobCarriesTheCorrelationIDAndABudget(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		queue := &callRecordingQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), releasedCh: make(chan queueCall, 1)}
-		scheduler := newTestScheduler(retryingAcquirer{}, 1, clock.Now, withTestQueue(queue))
-		defer scheduler.Shutdown(context.Background())
-		ctx := logging.ContextWithCorrelationID(context.Background(), "corr-release")
+		scheduler := newTestScheduler(t, retryingAcquirer{}, 1, clock.Now, withTestQueue(queue))
+		defer scheduler.Shutdown(t.Context())
+		ctx := logging.ContextWithCorrelationID(t.Context(), "corr-release")
 
-		if err := scheduler.Schedule(ctx, ids.NewUserId(uuid.New()), ids.NewTrackId(), ""); err != nil {
+		if err := scheduler.Schedule(ctx, ids.NewUserId(ids.Real()), ids.NewTrackId(), ""); err != nil {
 			t.Fatalf("Schedule = %v, want nil", err)
 		}
 
@@ -525,11 +525,11 @@ func (q *callRecordingQueue) calls() (settles, heartbeats []queueCall) {
 func TestScheduler_TheQueueSettleCarriesTheCorrelationIDAndABudget(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		queue := &callRecordingQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), settledCh: make(chan queueCall, 1)}
-		scheduler := newTestScheduler(&recordingAcquirer{}, 1, clock.Now, withTestQueue(queue))
-		defer scheduler.Shutdown(context.Background())
-		ctx := logging.ContextWithCorrelationID(context.Background(), "corr-settle")
+		scheduler := newTestScheduler(t, &recordingAcquirer{}, 1, clock.Now, withTestQueue(queue))
+		defer scheduler.Shutdown(t.Context())
+		ctx := logging.ContextWithCorrelationID(t.Context(), "corr-settle")
 
-		if err := scheduler.Schedule(ctx, ids.NewUserId(uuid.New()), ids.NewTrackId(), ""); err != nil {
+		if err := scheduler.Schedule(ctx, ids.NewUserId(ids.Real()), ids.NewTrackId(), ""); err != nil {
 			t.Fatalf("Schedule = %v, want nil", err)
 		}
 		<-queue.settledCh
@@ -546,13 +546,14 @@ func TestScheduler_TheHeartbeatCarriesTheCorrelationIDAndABudget(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		queue := &callRecordingQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), beatCh: make(chan queueCall, 8)}
 		acquirer := &holdingAcquirer{release: make(chan struct{})}
-		scheduler := newTestScheduler(acquirer, 1, clock.Now,
+		scheduler := newTestScheduler(t, acquirer, 1, clock.Now,
 			withTestQueue(queue), withTestHeartbeatInterval(time.Second))
-		defer scheduler.Shutdown(context.Background())
-		defer close(acquirer.release)
-		ctx := logging.ContextWithCorrelationID(context.Background(), "corr-beat")
 
-		if err := scheduler.Schedule(ctx, ids.NewUserId(uuid.New()), ids.NewTrackId(), ""); err != nil {
+		defer scheduler.Shutdown(t.Context())
+		defer close(acquirer.release)
+		ctx := logging.ContextWithCorrelationID(t.Context(), "corr-beat")
+
+		if err := scheduler.Schedule(ctx, ids.NewUserId(ids.Real()), ids.NewTrackId(), ""); err != nil {
 			t.Fatalf("Schedule = %v, want nil", err)
 		}
 		for range 3 {
@@ -605,11 +606,11 @@ func (a *correlationNotingAcquirer) seen() []string {
 func TestScheduler_EveryRetryOfAJobRunsUnderTheRequestsCorrelationID(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		acquirer := &correlationNotingAcquirer{retries: 2, finished: make(chan struct{})}
-		scheduler := newTestScheduler(acquirer, 1, clock.Now)
-		defer scheduler.Shutdown(context.Background())
-		ctx := logging.ContextWithCorrelationID(context.Background(), "corr-retries")
+		scheduler := newTestScheduler(t, acquirer, 1, clock.Now)
+		defer scheduler.Shutdown(t.Context())
+		ctx := logging.ContextWithCorrelationID(t.Context(), "corr-retries")
 
-		if err := scheduler.Schedule(ctx, ids.NewUserId(uuid.New()), ids.NewTrackId(), ""); err != nil {
+		if err := scheduler.Schedule(ctx, ids.NewUserId(ids.Real()), ids.NewTrackId(), ""); err != nil {
 			t.Fatalf("Schedule = %v, want nil", err)
 		}
 		<-acquirer.finished

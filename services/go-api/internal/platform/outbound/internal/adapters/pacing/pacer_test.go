@@ -15,7 +15,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -50,7 +49,7 @@ func TestPacer_RefusesAMissingSleeper(t *testing.T) {
 
 func waitsWithin(t *testing.T, p *pacing.Pacer, host string, requests int) []error {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), shortDeadline)
+	ctx, cancel := context.WithTimeout(t.Context(), shortDeadline)
 	defer cancel()
 	errs := make([]error, requests)
 	for i := range errs {
@@ -101,7 +100,7 @@ func TestPacer_KeepsEachHostsBudgetApart(t *testing.T) {
 }
 
 func TestPacer_StopsWaitingWhenTheRequestIsCancelled(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://musicbrainz.org/x", nil)
 	if err != nil {
@@ -132,9 +131,9 @@ func waitOn(ctx context.Context, t *testing.T, p *pacing.Pacer, host string) pac
 func waitTogether(t *testing.T, p *pacing.Pacer, host string, callers int) []paced {
 	t.Helper()
 	results := make([]paced, callers)
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	for i := range results {
-		wg.Go(func() { results[i] = waitOn(context.Background(), t, p, host) })
+		wg.Go(t.Context(), func() { results[i] = waitOn(t.Context(), t, p, host) })
 	}
 	wg.Wait()
 	return results
@@ -175,7 +174,7 @@ func TestPacer_QueuesUpToThreeIntervalsThenFailsFastWithTheQueueTimeout(t *testi
 		if shed != callers-len(wantAdmitted) {
 			t.Errorf("shed %d callers, want %d", shed, callers-len(wantAdmitted))
 		}
-		if next := waitOn(context.Background(), t, p, "musicbrainz.org"); next.err != nil || next.elapsed != time.Second {
+		if next := waitOn(t.Context(), t, p, "musicbrainz.org"); next.err != nil || next.elapsed != time.Second {
 			t.Errorf("the next caller waited %v (err %v), want 1s because the shed callers kept no slot", next.elapsed, next.err)
 		}
 	})
@@ -185,16 +184,16 @@ func TestPacer_TwoShedCallersBackToBackKeepNoSlotSoTheNextCallerWaitsOneInterval
 	synctest.Test(t, func(t *testing.T) {
 		p := newPacer(t)
 		const host = "musicbrainz.org"
-		var queued sync.WaitGroup
+		queued := timingtest.NewGroup(t)
 		for range 4 {
-			queued.Go(func() { waitOn(context.Background(), t, p, host) })
+			queued.Go(t.Context(), func() { waitOn(t.Context(), t, p, host) })
 		}
 		synctest.Wait()
 
-		first := waitOn(context.Background(), t, p, host)
-		second := waitOn(context.Background(), t, p, host)
+		first := waitOn(t.Context(), t, p, host)
+		second := waitOn(t.Context(), t, p, host)
 		queued.Wait()
-		next := waitOn(context.Background(), t, p, host)
+		next := waitOn(t.Context(), t, p, host)
 
 		assertQueueTimeout(t, first.err)
 		assertQueueTimeout(t, second.err)
@@ -207,11 +206,11 @@ func TestPacer_TwoShedCallersBackToBackKeepNoSlotSoTheNextCallerWaitsOneInterval
 func TestPacer_ARetryWaitIsNeverShedByTheQueueCap(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := newPacer(t)
-		var wg sync.WaitGroup
+		wg := timingtest.NewGroup(t)
 		errs := make([]error, 8)
 		for i := range errs {
-			wg.Go(func() {
-				req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://musicbrainz.org/x", nil)
+			wg.Go(t.Context(), func() {
+				req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://musicbrainz.org/x", nil)
 				if err != nil {
 					t.Error(err)
 					return
@@ -248,7 +247,7 @@ func TestPacer_AnUnboundedHostsShortDeadlineIsNeverClassifiedAsAQueueTimeout(t *
 	synctest.Test(t, func(t *testing.T) {
 		p := newPacer(t)
 		waitTogether(t, p, "krakenfiles.com", 4)
-		ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond)
+		ctx, cancel := context.WithTimeout(t.Context(), time.Millisecond)
 		defer cancel()
 
 		err := waitOn(ctx, t, p, "krakenfiles.com").err
@@ -342,12 +341,12 @@ func TestPacer_HoldsEachHostToItsStrictestRate(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				p := newPacer(t)
 				for i := range tc.burst {
-					if r := waitOn(context.Background(), t, p, tc.host); r.err != nil || r.elapsed != 0 {
+					if r := waitOn(t.Context(), t, p, tc.host); r.err != nil || r.elapsed != 0 {
 						t.Fatalf("request %d of the burst waited %v (err %v), want none", i+1, r.elapsed, r.err)
 					}
 				}
 
-				if r := waitOn(context.Background(), t, p, tc.host); r.err != nil || r.elapsed != tc.gap {
+				if r := waitOn(t.Context(), t, p, tc.host); r.err != nil || r.elapsed != tc.gap {
 					t.Errorf("first request past the burst waited %v (err %v), want %v", r.elapsed, r.err, tc.gap)
 				}
 			})
@@ -358,8 +357,8 @@ func TestPacer_HoldsEachHostToItsStrictestRate(t *testing.T) {
 func TestPacer_FailsFastWhenTheDeadlineIsShorterThanTheWait(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := newPacer(t)
-		waitOn(context.Background(), t, p, "musicbrainz.org")
-		ctx, cancel := context.WithTimeout(context.Background(), time.Second/2)
+		waitOn(t.Context(), t, p, "musicbrainz.org")
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second/2)
 		defer cancel()
 
 		r := waitOn(ctx, t, p, "musicbrainz.org")
@@ -374,8 +373,8 @@ func TestPacer_FailsFastWhenTheDeadlineIsShorterThanTheWait(t *testing.T) {
 func TestPacer_WaitsWhenTheDeadlineCoversTheWait(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := newPacer(t)
-		waitOn(context.Background(), t, p, "musicbrainz.org")
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		waitOn(t.Context(), t, p, "musicbrainz.org")
+		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 		defer cancel()
 
 		r := waitOn(ctx, t, p, "musicbrainz.org")
@@ -387,7 +386,7 @@ func TestPacer_WaitsWhenTheDeadlineCoversTheWait(t *testing.T) {
 }
 
 func TestPacer_AnExpiredCallerIsADeadlineErrorNotAQueueTimeout(t *testing.T) {
-	ctx, cancel := context.WithDeadline(context.Background(), clock.Now().Add(-time.Second))
+	ctx, cancel := context.WithDeadline(t.Context(), clock.Now().Add(-time.Second))
 	defer cancel()
 
 	err := waitOn(ctx, t, newPacer(t), "musicbrainz.org").err
@@ -400,16 +399,15 @@ func TestPacer_AnExpiredCallerIsADeadlineErrorNotAQueueTimeout(t *testing.T) {
 func TestPacer_ACancelledWaitIsCanceledNotAQueueTimeoutAndFreesItsSlot(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := newPacer(t)
-		waitOn(context.Background(), t, p, "musicbrainz.org")
-		ctx, cancel := context.WithCancel(context.Background())
-		time.AfterFunc(time.Second/2, cancel)
+		waitOn(t.Context(), t, p, "musicbrainz.org")
+		ctx := timingtest.CancelAfter(t.Context(), t, time.Second/2)
 
 		r := waitOn(ctx, t, p, "musicbrainz.org")
 
 		if !errors.Is(r.err, context.Canceled) || errors.Is(r.err, resilience.ErrQueueTimeout) || r.elapsed != time.Second/2 {
 			t.Fatalf("err = %v after %v, want Canceled after 500ms", r.err, r.elapsed)
 		}
-		if next := waitOn(context.Background(), t, p, "musicbrainz.org"); next.err != nil || next.elapsed != time.Second/2 {
+		if next := waitOn(t.Context(), t, p, "musicbrainz.org"); next.err != nil || next.elapsed != time.Second/2 {
 			t.Errorf("the next caller waited %v (err %v), want the 500ms left of the first interval, so the cancelled caller kept no slot", next.elapsed, next.err)
 		}
 	})

@@ -21,7 +21,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgproto3"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -37,7 +36,7 @@ func poolAt(t *testing.T, addr string) *pgxpool.Pool {
 
 func poolWith(t *testing.T, addr, params string) *pgxpool.Pool {
 	t.Helper()
-	pool, err := pgxpool.New(context.Background(), fmt.Sprintf("postgres://altune:secret@%s/altune?sslmode=disable%s", addr, params))
+	pool, err := pgxpool.New(t.Context(), fmt.Sprintf("postgres://altune:secret@%s/altune?sslmode=disable%s", addr, params))
 	if err != nil {
 		t.Fatalf("pgxpool.New: %v", err)
 	}
@@ -46,7 +45,7 @@ func poolWith(t *testing.T, addr, params string) *pgxpool.Pool {
 }
 
 func getMissingTrack(ctx context.Context, pool *pgxpool.Pool, metrics ports.DBCallMetrics) error {
-	_, err := persistence.NewPostgresTrackRepository(pool, metrics).GetByID(ctx, librarytest.NewTrackId(), sharedids.NewUserId(uuid.New()))
+	_, err := persistence.NewPostgresTrackRepository(pool, metrics).GetByID(ctx, librarytest.NewTrackId(), sharedids.NewUserId(sharedids.Real()))
 	return err
 }
 
@@ -54,16 +53,16 @@ func TestPostgresRepos_EachFailureShapeIsClassifiedTransientOrNot(t *testing.T) 
 	cases := []struct {
 		name      string
 		addr      func(t *testing.T) string
-		ctx       func(addr string) (context.Context, context.CancelFunc)
+		ctx       func(t *testing.T, addr string) (context.Context, context.CancelFunc)
 		transient bool
 	}{
 		{"connection refused", refusedAddr, nil, true},
-		{"caller deadline passes while the server hangs", hungAddr, func(string) (context.Context, context.CancelFunc) {
-			return context.WithTimeout(context.Background(), 200*time.Millisecond)
+		{"caller deadline passes while the server hangs", hungAddr, func(t *testing.T, _ string) (context.Context, context.CancelFunc) {
+			return context.WithTimeout(t.Context(), 200*time.Millisecond)
 		}, true},
 		{"caller cancels while the server hangs", hungAddr, cancelledOnceEngaged, false},
-		{"caller deadline passes mid-query", silentAfterStartupAddr, func(string) (context.Context, context.CancelFunc) {
-			return context.WithTimeout(context.Background(), 200*time.Millisecond)
+		{"caller deadline passes mid-query", silentAfterStartupAddr, func(t *testing.T, _ string) (context.Context, context.CancelFunc) {
+			return context.WithTimeout(t.Context(), 200*time.Millisecond)
 		}, true},
 		{"caller cancels mid-query", silentAfterStartupAddr, cancelledOnceEngaged, false},
 		{"unreadable reply to the startup", garbledStartupAddr, nil, true},
@@ -84,9 +83,9 @@ func TestPostgresRepos_EachFailureShapeIsClassifiedTransientOrNot(t *testing.T) 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			addr := tc.addr(t)
-			ctx, cancel := context.Background(), context.CancelFunc(func() {})
+			ctx, cancel := t.Context(), context.CancelFunc(func() {})
 			if tc.ctx != nil {
-				ctx, cancel = tc.ctx(addr)
+				ctx, cancel = tc.ctx(t, addr)
 			}
 			defer cancel()
 
@@ -104,12 +103,12 @@ func TestPostgresRepos_EachFailureShapeIsClassifiedTransientOrNot(t *testing.T) 
 
 func TestPostgresTrackRepo_ADeadlineWhileWaitingForAPooledConnectionIsTransient(t *testing.T) {
 	pool := poolWith(t, silentAfterStartupAddr(t), "&pool_max_conns=1")
-	held, err := pool.Acquire(context.Background())
+	held, err := pool.Acquire(t.Context())
 	if err != nil {
 		t.Fatalf("acquire the only connection: %v", err)
 	}
 	defer held.Release()
-	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
 
 	err = getMissingTrack(ctx, pool, librarytest.DiscardDBCallMetrics())
@@ -120,9 +119,9 @@ func TestPostgresTrackRepo_ADeadlineWhileWaitingForAPooledConnectionIsTransient(
 }
 
 func TestPostgresPlaylistRepo_AddTrack_ACancelInsideItsTransactionIsNotTransient(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	userId := sharedids.NewUserId(uuid.New())
+	userId := sharedids.NewUserId(sharedids.Real())
 	playlistId := seedPlaylistForDB(ctx, t, dbtest.Pool(t), userId)
 	pool, trace := tracedPool(t)
 	trace.afterNextQuery(cancel)
@@ -137,7 +136,7 @@ func TestPostgresPlaylistRepo_AddTrack_ACancelInsideItsTransactionIsNotTransient
 func TestPostgresPlaylistRepo_GetWithTracks_NamesATransientFailureOnce(t *testing.T) {
 	pool := poolAt(t, refusedAddr(t))
 
-	_, _, err := persistence.NewPostgresPlaylistRepository(pool, librarytest.DiscardDBCallMetrics()).GetWithTracks(context.Background(), librarytest.NewPlaylistId(), sharedids.NewUserId(uuid.New()))
+	_, _, err := persistence.NewPostgresPlaylistRepository(pool, librarytest.DiscardDBCallMetrics()).GetWithTracks(t.Context(), librarytest.NewPlaylistId(), sharedids.NewUserId(sharedids.Real()))
 
 	if !errors.Is(err, domain.ErrDBTransient) {
 		t.Fatalf("err = %v, want ErrDBTransient", err)
@@ -157,7 +156,7 @@ type repoCall struct {
 }
 
 func unansweredCalls(t *testing.T, metrics ports.DBCallMetrics) []repoCall {
-	userId := sharedids.NewUserId(uuid.New())
+	userId := sharedids.NewUserId(sharedids.Real())
 	track := newTestTrackForDB(t, userId)
 	playlist, err := domain.NewPlaylist(userId, "stuck", clock.Now(), sharedids.Real)
 	if err != nil {
@@ -203,14 +202,15 @@ type callResult struct {
 func runConcurrently(t *testing.T, calls []repoCall) []callResult {
 	t.Helper()
 	results := make([]callResult, len(calls))
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	for i, tc := range calls {
 		pool := poolAt(t, hungAddr(t))
-		wg.Go(func() {
+		wg.Go(t.Context(), func() {
 			start := clock.Now()
-			err := tc.call(context.Background(), pool)
+			err := tc.call(t.Context(), pool)
 			results[i] = callResult{err: err, elapsed: clock.Now().Sub(start)}
 		})
+
 	}
 	done := make(chan struct{})
 	go func() {
@@ -220,7 +220,7 @@ func runConcurrently(t *testing.T, calls []repoCall) []callResult {
 	select {
 	case <-done:
 		return results
-	case <-time.After(dbCallTimeout + 4*dbCallTimeoutSlack):
+	case <-timingtest.After(dbCallTimeout + 4*dbCallTimeoutSlack):
 		t.Fatalf("calls still running after %v: an unanswered call was not cut", dbCallTimeout+4*dbCallTimeoutSlack)
 		return nil
 	}
@@ -262,10 +262,10 @@ func TestDBCallMetrics_ACallThatEndsBeforeItsOwnDeadlineIsNotCounted(t *testing.
 		ctx  func() (context.Context, context.CancelFunc)
 	}{
 		{"the caller's deadline", hungAddr, func() (context.Context, context.CancelFunc) {
-			return context.WithTimeout(context.Background(), 200*time.Millisecond)
+			return context.WithTimeout(t.Context(), 200*time.Millisecond)
 		}},
 		{"a fast failure", refusedAddr, func() (context.Context, context.CancelFunc) {
-			return context.WithCancel(context.Background())
+			return context.WithCancel(t.Context())
 		}},
 	}
 	for _, tc := range cases {
@@ -309,9 +309,10 @@ func markEngaged(conn net.Conn) {
 	e.once.Do(func() { close(e.done) })
 }
 
-func cancelledOnceEngaged(addr string) (context.Context, context.CancelFunc) {
+func cancelledOnceEngaged(t *testing.T, addr string) (context.Context, context.CancelFunc) {
+	t.Helper()
 	engagements.Delete(addr)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	go func() {
 		select {
 		case <-engagementOf(addr).done:
@@ -447,7 +448,7 @@ func TestPostgresRepos_EveryMethodNamesARefusedConnectionTransient(t *testing.T)
 
 	for _, tc := range everyRepoMethod(t) {
 		t.Run(tc.name, func(t *testing.T) {
-			err := tc.call(context.Background(), pool)
+			err := tc.call(t.Context(), pool)
 
 			if !errors.Is(err, domain.ErrDBTransient) {
 				t.Fatalf("err = %v, want catalog.ErrDBTransient", err)
@@ -458,7 +459,7 @@ func TestPostgresRepos_EveryMethodNamesARefusedConnectionTransient(t *testing.T)
 
 func TestPostgresRepos_ABackendTerminatedInsideATransactionIsTransient(t *testing.T) {
 	pool := poolAt(t, fakePGAddr(t, terminateAfterBegin))
-	id, userId := librarytest.NewTrackId(), sharedids.NewUserId(uuid.New())
+	id, userId := librarytest.NewTrackId(), sharedids.NewUserId(sharedids.Real())
 	calls := []repoCall{
 		{"PostgresCatalogTrackRepository.ReplaceFeaturedArtists", func(ctx context.Context, p *pgxpool.Pool) error {
 			return persistence.NewPostgresCatalogTrackRepository(p, librarytest.DiscardDBCallMetrics()).ReplaceFeaturedArtists(ctx, id, userId, nil)
@@ -467,7 +468,7 @@ func TestPostgresRepos_ABackendTerminatedInsideATransactionIsTransient(t *testin
 
 	for _, tc := range calls {
 		t.Run(tc.name, func(t *testing.T) {
-			err := tc.call(context.Background(), pool)
+			err := tc.call(t.Context(), pool)
 
 			if !errors.Is(err, domain.ErrDBTransient) {
 				t.Fatalf("err = %v, want catalog.ErrDBTransient", err)
@@ -504,7 +505,7 @@ type repoFixture struct {
 
 func everyRepoMethod(t *testing.T) []repoCall {
 	t.Helper()
-	userId := sharedids.NewUserId(uuid.New())
+	userId := sharedids.NewUserId(sharedids.Real())
 	playlist, err := domain.NewPlaylist(userId, "refused", clock.Now(), sharedids.Real)
 	if err != nil {
 		t.Fatalf("NewPlaylist: %v", err)
@@ -729,13 +730,7 @@ func TestPostgresRepos_RefuseNilDBCallMetricsAtConstruction(t *testing.T) {
 	}
 	for name, construct := range constructors {
 		t.Run(name, func(t *testing.T) {
-			defer func() {
-				if recover() == nil {
-					t.Error("construction without db call metrics succeeded, want a panic at construction")
-				}
-			}()
-
-			construct()
+			timingtest.ExpectPanic(t, "construction without db call metrics succeeded, want a panic at construction", construct)
 		})
 	}
 }

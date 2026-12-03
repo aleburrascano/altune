@@ -87,7 +87,7 @@ func TestCacheSignal_RedisNilIsCountedMissAndNotLogged(t *testing.T) {
 	probe := newSignalProbe(t)
 	c := built(cache.NewRedisDeezerEnrichmentCache(scriptedClient(t, replyErr(goredis.Nil)), probe.signal()))
 
-	_, hit, err := c.Get(context.Background(), "some query")
+	_, hit, err := c.Get(t.Context(), "some query")
 	if hit || err != nil {
 		t.Fatalf("Get = hit %v err %v, want clean miss", hit, err)
 	}
@@ -106,7 +106,7 @@ func TestCacheSignal_RedisFailureIsLoggedAndCountedWithoutLeakingKey(t *testing.
 	probe := newSignalProbe(t)
 	c := built(cache.NewRedisDeezerEnrichmentCache(scriptedClient(t, replyErr(errors.New("connection refused"))), probe.signal()))
 
-	_, hit, err := c.Get(context.Background(), "secret query")
+	_, hit, err := c.Get(t.Context(), "secret query")
 	if hit || err != nil {
 		t.Fatalf("Get = hit %v err %v, want degraded miss", hit, err)
 	}
@@ -125,7 +125,7 @@ func TestCacheSignal_CorruptEntryIsLoggedAsDecodeErrorAndMisses(t *testing.T) {
 	probe := newSignalProbe(t)
 	c := built(cache.NewRedisDeezerEnrichmentCache(scriptedClient(t, replyString("{not json")), probe.signal()))
 
-	_, hit, err := c.Get(context.Background(), "some query")
+	_, hit, err := c.Get(t.Context(), "some query")
 	if hit || err != nil {
 		t.Fatalf("Get = hit %v err %v, want miss", hit, err)
 	}
@@ -141,7 +141,7 @@ func TestCacheSignal_SetFailureReturnsErrorAndIsLogged(t *testing.T) {
 	probe := newSignalProbe(t)
 	c := built(cache.NewRedisDeezerEnrichmentCache(scriptedClient(t, replyErr(errors.New("readonly replica"))), probe.signal()))
 
-	if err := c.SetNegative(context.Background(), "some query"); err == nil {
+	if err := c.SetNegative(t.Context(), "some query"); err == nil {
 		t.Fatal("SetNegative swallowed the redis error")
 	}
 	if !strings.Contains(probe.logs.String(), "op=set") {
@@ -155,11 +155,11 @@ func TestCacheSignal_SetFailureReturnsErrorAndIsLogged(t *testing.T) {
 func TestCacheSignal_GetNegativeSurfacesErrorButNotRedisNil(t *testing.T) {
 	probe := newSignalProbe(t)
 	failing := built(cache.NewRedisEnrichmentCache(scriptedClient(t, replyErr(errors.New("timeout"))), probe.signal()))
-	if _, err := failing.GetNegative(context.Background(), domain.ResultKindAlbum, "x"); err == nil {
+	if _, err := failing.GetNegative(t.Context(), domain.ResultKindAlbum, "x"); err == nil {
 		t.Error("GetNegative swallowed the redis error")
 	}
 	missing := built(cache.NewRedisEnrichmentCache(scriptedClient(t, replyErr(goredis.Nil)), probe.signal()))
-	if got, err := missing.GetNegative(context.Background(), domain.ResultKindAlbum, "x"); got || err != nil {
+	if got, err := missing.GetNegative(t.Context(), domain.ResultKindAlbum, "x"); got || err != nil {
 		t.Errorf("GetNegative on redis.Nil = %v, %v, want false, nil", got, err)
 	}
 }
@@ -170,7 +170,7 @@ func TestCacheSignal_ErrorLogRateLimitedPerCacheAndOpThenResumes(t *testing.T) {
 	failing := scriptedClient(t, replyErr(errors.New("connection refused")))
 	enrichment := built(cache.NewRedisDeezerEnrichmentCache(failing, sig))
 	lyrics := built(cache.NewRedisDeezerLyricsCache(failing, sig))
-	ctx := context.Background()
+	ctx := t.Context()
 	start := probe.clock
 	logged := func() int { return strings.Count(probe.logs.String(), "discovery.cache_error") }
 
@@ -213,7 +213,7 @@ func TestCacheSignal_VocabularyTrigramReadFailureIsLoggedAndCounted(t *testing.T
 	}
 	store := newSignalledVocabularyStore(t, scriptedClient(t, hook), probe.signal(), identityNormalize, cache.NoMetaphone)
 
-	if _, err := store.FindClosest(context.Background(), "abcd", 5); err != nil {
+	if _, err := store.FindClosest(t.Context(), "abcd", 5); err != nil {
 		t.Fatalf("FindClosest err = %v, want degraded nil", err)
 	}
 	if !strings.Contains(probe.logs.String(), "cache=discovery:vocab") {
@@ -229,7 +229,7 @@ func TestCacheSignal_VocabularyMetaphoneReadFailureIsLoggedAndCounted(t *testing
 	hook := scriptedRedis{single: func(cmd goredis.Cmder) { cmd.SetErr(errors.New("smembers broke")) }}
 	store := newSignalledVocabularyStore(t, scriptedClient(t, hook), probe.signal(), identityNormalize, func(string) string { return "ABCT" })
 
-	if _, err := store.FindClosest(context.Background(), "abcd", 5); err != nil {
+	if _, err := store.FindClosest(t.Context(), "abcd", 5); err != nil {
 		t.Fatalf("FindClosest err = %v, want degraded nil", err)
 	}
 	if got := probe.counter("discovery:vocab.error"); got != "1" {

@@ -4,9 +4,8 @@ import (
 	"altune/go-api/internal/search/internal/adapters/cache"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
-	"context"
+	"altune/go-api/internal/shared/timingtest"
 	"fmt"
-	"sync"
 	"testing"
 	"time"
 )
@@ -17,7 +16,7 @@ func TestRedisArtworkCache_StoresTheEntryUnderTheV3KeyAsCompactJSON(t *testing.T
 	server, client := newRedis(t)
 	c := built(cache.NewRedisArtworkCache(client, testSignal()))
 
-	if err := c.Set(context.Background(), domain.ResultKindTrack, "Humble", "Kendrick Lamar", "mbid-1",
+	if err := c.Set(t.Context(), domain.ResultKindTrack, "Humble", "Kendrick Lamar", "mbid-1",
 		"https://x/a.jpg", domain.ProviderKeyDiscogs, ports.ArtworkConfidenceIdentity); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
@@ -54,7 +53,7 @@ func TestRedisArtworkCache_StoredTTLFollowsKindAndConfidence(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			server, client := newRedis(t)
 			c := built(cache.NewRedisArtworkCache(client, testSignal()))
-			if err := c.Set(context.Background(), tt.kind, "Title", "Sub", "", tt.url, "src", tt.conf); err != nil {
+			if err := c.Set(t.Context(), tt.kind, "Title", "Sub", "", tt.url, "src", tt.conf); err != nil {
 				t.Fatalf("Set: %v", err)
 			}
 			keys := storedKeys(server)
@@ -69,7 +68,7 @@ func TestRedisArtworkCache_StoredTTLFollowsKindAndConfidence(t *testing.T) {
 func TestRedisArtworkCache_SetAndGet_CacheHit(t *testing.T) {
 	_, client := newRedis(t)
 	c := built(cache.NewRedisArtworkCache(client, testSignal()))
-	ctx := context.Background()
+	ctx := t.Context()
 
 	url := "https://example.com/artwork.jpg"
 	if err := c.Set(ctx, domain.ResultKindAlbum, "Test Album", "Test Artist", "", url, "fanart", ports.ArtworkConfidenceIdentity); err != nil {
@@ -88,7 +87,7 @@ func TestRedisArtworkCache_SetAndGet_CacheHit(t *testing.T) {
 func TestRedisArtworkCache_KeyDependsOnKindTitleSubtitleAndMBID(t *testing.T) {
 	_, client := newRedis(t)
 	c := built(cache.NewRedisArtworkCache(client, testSignal()))
-	ctx := context.Background()
+	ctx := t.Context()
 
 	if err := c.Set(ctx, domain.ResultKindAlbum, "Title", "Sub", "mbid", "https://img/1.jpg", "src", ports.ArtworkConfidenceName); err != nil {
 		t.Fatalf("Set: %v", err)
@@ -112,7 +111,7 @@ func TestRedisArtworkCache_KeyDependsOnKindTitleSubtitleAndMBID(t *testing.T) {
 func TestRedisArtworkCache_SetEmpty_NegativeCache(t *testing.T) {
 	_, client := newRedis(t)
 	c := built(cache.NewRedisArtworkCache(client, testSignal()))
-	ctx := context.Background()
+	ctx := t.Context()
 
 	if err := c.Set(ctx, domain.ResultKindTrack, "No Artwork", "Unknown", "", "", "", ports.ArtworkConfidenceNone); err != nil {
 		t.Fatalf("Set: %v", err)
@@ -131,7 +130,7 @@ func TestRedisArtworkCache_Get_CacheMiss(t *testing.T) {
 	_, client := newRedis(t)
 	c := built(cache.NewRedisArtworkCache(client, testSignal()))
 
-	got, source, hit, err := c.Get(context.Background(), domain.ResultKindArtist, "Nonexistent", "nobody", "")
+	got, source, hit, err := c.Get(t.Context(), domain.ResultKindArtist, "Nonexistent", "nobody", "")
 	if err != nil || hit || got != "" || source != "" {
 		t.Errorf("Get = (%q,%q,%v,%v), want a clean miss", got, source, hit, err)
 	}
@@ -140,7 +139,7 @@ func TestRedisArtworkCache_Get_CacheMiss(t *testing.T) {
 func TestRedisArtworkCache_NameThenIdentity_Upgrades(t *testing.T) {
 	_, client := newRedis(t)
 	c := built(cache.NewRedisArtworkCache(client, testSignal()))
-	ctx := context.Background()
+	ctx := t.Context()
 	kind := domain.ResultKindArtist
 
 	if err := c.Set(ctx, kind, "Upgrade Artist", "", "mbid-upgrade", "https://name/guess.jpg", "deezer", ports.ArtworkConfidenceName); err != nil {
@@ -159,7 +158,7 @@ func TestRedisArtworkCache_NameThenIdentity_Upgrades(t *testing.T) {
 func TestRedisArtworkCache_NegativeThenName_Overwrites(t *testing.T) {
 	_, client := newRedis(t)
 	c := built(cache.NewRedisArtworkCache(client, testSignal()))
-	ctx := context.Background()
+	ctx := t.Context()
 	kind := domain.ResultKindTrack
 
 	if err := c.Set(ctx, kind, "Late Artwork", "artist", "", "", "", ports.ArtworkConfidenceNone); err != nil {
@@ -180,11 +179,11 @@ func TestRedisArtworkCache_AnEntryWithoutAnImageNeverBlocksALowerConfidenceImage
 		t.Fatalf("seed entry: %v", err)
 	}
 
-	if err := c.Set(context.Background(), domain.ResultKindTrack, "Humble", "Kendrick Lamar", "mbid-1",
+	if err := c.Set(t.Context(), domain.ResultKindTrack, "Humble", "Kendrick Lamar", "mbid-1",
 		"https://name/guess.jpg", "deezer", ports.ArtworkConfidenceName); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
-	if got, _, _, _ := c.Get(context.Background(), domain.ResultKindTrack, "Humble", "Kendrick Lamar", "mbid-1"); got != "https://name/guess.jpg" {
+	if got, _, _, _ := c.Get(t.Context(), domain.ResultKindTrack, "Humble", "Kendrick Lamar", "mbid-1"); got != "https://name/guess.jpg" {
 		t.Errorf("an imageless entry blocked the image: got %q", got)
 	}
 }
@@ -196,11 +195,11 @@ func TestRedisArtworkCache_ACorruptEntryIsOverwritten(t *testing.T) {
 		t.Fatalf("seed entry: %v", err)
 	}
 
-	if err := c.Set(context.Background(), domain.ResultKindTrack, "Humble", "Kendrick Lamar", "mbid-1",
+	if err := c.Set(t.Context(), domain.ResultKindTrack, "Humble", "Kendrick Lamar", "mbid-1",
 		"https://name/guess.jpg", "deezer", ports.ArtworkConfidenceNone); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
-	if got, _, _, _ := c.Get(context.Background(), domain.ResultKindTrack, "Humble", "Kendrick Lamar", "mbid-1"); got != "https://name/guess.jpg" {
+	if got, _, _, _ := c.Get(t.Context(), domain.ResultKindTrack, "Humble", "Kendrick Lamar", "mbid-1"); got != "https://name/guess.jpg" {
 		t.Errorf("a corrupt entry blocked the image: got %q", got)
 	}
 }
@@ -212,7 +211,7 @@ func TestRedisArtworkCache_SetReturnsTheErrorWhenTheExistingEntryCannotBeRead(t 
 		t.Fatalf("seed wrong type: %v", err)
 	}
 
-	err := c.Set(context.Background(), domain.ResultKindTrack, "Humble", "Kendrick Lamar", "mbid-1",
+	err := c.Set(t.Context(), domain.ResultKindTrack, "Humble", "Kendrick Lamar", "mbid-1",
 		"https://name/guess.jpg", "deezer", ports.ArtworkConfidenceIdentity)
 	if err == nil {
 		t.Fatal("Set overwrote an entry it could not read, want the read error")
@@ -222,7 +221,7 @@ func TestRedisArtworkCache_SetReturnsTheErrorWhenTheExistingEntryCannotBeRead(t 
 func TestRedisArtworkCache_IdentityNotOverwrittenByName(t *testing.T) {
 	_, client := newRedis(t)
 	c := built(cache.NewRedisArtworkCache(client, testSignal()))
-	ctx := context.Background()
+	ctx := t.Context()
 	kind, title, mbid := domain.ResultKindArtist, "Guarded Artist", "mbid-guard"
 
 	identityURL := "https://caa/identity.jpg"
@@ -256,13 +255,13 @@ func TestRedisArtworkCache_IdentityNotOverwrittenByName(t *testing.T) {
 func TestRedisArtworkCache_ConcurrentIdentityAndNameKeepsIdentity(t *testing.T) {
 	_, client := newRedis(t)
 	c := built(cache.NewRedisArtworkCache(client, testSignal()))
-	ctx := context.Background()
+	ctx := t.Context()
 	kind, title, mbid := domain.ResultKindArtist, "Raced Artist", "mbid-race"
 
 	identityURL := "https://caa/identity.jpg"
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	for i := range 40 {
-		wg.Go(func() {
+		wg.Go(t.Context(), func() {
 			if i%2 == 0 {
 				_ = c.Set(ctx, kind, title, "", mbid, identityURL, "discogs", ports.ArtworkConfidenceIdentity)
 				return
@@ -280,7 +279,7 @@ func TestRedisArtworkCache_ConcurrentIdentityAndNameKeepsIdentity(t *testing.T) 
 
 func TestRedisArtworkCache_NilClient_NoOps(t *testing.T) {
 	c := built(cache.NewRedisArtworkCache(nil, testSignal()))
-	ctx := context.Background()
+	ctx := t.Context()
 
 	url, source, hit, err := c.Get(ctx, domain.ResultKindTrack, "t", "s", "")
 	if url != "" || source != "" || hit || err != nil {

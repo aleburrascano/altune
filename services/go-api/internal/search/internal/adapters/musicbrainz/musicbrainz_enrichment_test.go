@@ -5,7 +5,6 @@ import (
 	"altune/go-api/internal/search/internal/contracttest"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/shared/clock"
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -70,7 +69,7 @@ func TestMusicBrainzAdapter_Lookup_Artist(t *testing.T) {
 		_, _ = w.Write([]byte(kendrickArtistLookup))
 	})
 
-	e, err := a.Lookup(context.Background(), domain.ResultKindArtist, "381086ea-mbid")
+	e, err := a.Lookup(t.Context(), domain.ResultKindArtist, "381086ea-mbid")
 	if err != nil {
 		t.Fatalf("Lookup: %v", err)
 	}
@@ -120,7 +119,7 @@ func TestMusicBrainzAdapter_Lookup_ReleaseGroup(t *testing.T) {
 		_, _ = w.Write([]byte(damnReleaseGroupLookup))
 	})
 
-	e, err := a.Lookup(context.Background(), domain.ResultKindAlbum, "b88655ba-mbid")
+	e, err := a.Lookup(t.Context(), domain.ResultKindAlbum, "b88655ba-mbid")
 	if err != nil {
 		t.Fatalf("Lookup: %v", err)
 	}
@@ -142,7 +141,7 @@ func TestMusicBrainzAdapter_Lookup_404IsError(t *testing.T) {
 	a := mbServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 	})
-	if _, err := a.Lookup(context.Background(), domain.ResultKindAlbum, "stale-mbid"); err == nil {
+	if _, err := a.Lookup(t.Context(), domain.ResultKindAlbum, "stale-mbid"); err == nil {
 		t.Error("a 404 on the lookup must return an error (service degrades it to empty)")
 	}
 }
@@ -151,7 +150,7 @@ func TestMusicBrainzAdapter_Lookup_UnsupportedKindEmpty(t *testing.T) {
 	a := mbServer(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Error("track lookup must not hit the network in v1")
 	})
-	e, err := a.Lookup(context.Background(), domain.ResultKindTrack, "rec-mbid")
+	e, err := a.Lookup(t.Context(), domain.ResultKindTrack, "rec-mbid")
 	if err != nil {
 		t.Fatalf("Lookup(track): %v", err)
 	}
@@ -190,7 +189,7 @@ func TestMusicBrainzAdapter_ResolveMBID(t *testing.T) {
 			a := mbServer(t, func(w http.ResponseWriter, r *http.Request) {
 				_, _ = w.Write([]byte(tt.body))
 			})
-			got, err := a.ResolveMBID(context.Background(), tt.kind, tt.title, tt.subtitle)
+			got, err := a.ResolveMBID(t.Context(), tt.kind, tt.title, tt.subtitle)
 			if err != nil {
 				t.Fatalf("ResolveMBID: %v", err)
 			}
@@ -216,7 +215,7 @@ func TestMusicBrainzAdapter_ResolveMBID_track(t *testing.T) {
 	defer server.Close()
 
 	adapter := musicbrainz.NewMusicBrainzAdapter(contracttest.NewClient(server.URL), "altune-test/1.0", clock.Now)
-	mbid, err := adapter.ResolveMBID(context.Background(), domain.ResultKindTrack, "Paranoid Android", "Radiohead")
+	mbid, err := adapter.ResolveMBID(t.Context(), domain.ResultKindTrack, "Paranoid Android", "Radiohead")
 	if err != nil {
 		t.Fatalf("ResolveMBID: %v", err)
 	}

@@ -6,7 +6,6 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
-	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -65,7 +64,7 @@ func TestPostgresUpgradeStore_ASelectionWithoutUpgradableStatusesIsRefusedNotEmp
 	dbtest.RequireIntegration(t)
 	store := persistence.NewPostgresUpgradeStore(dbtest.Pool(t))
 
-	_, err := store.Candidates(context.Background(), domain.UpgradeSelection{Limit: 1, Generation: domain.PipelineGeneration})
+	_, err := store.Candidates(t.Context(), domain.UpgradeSelection{Limit: 1, Generation: domain.PipelineGeneration})
 
 	if !errors.Is(err, persistence.ErrNoUpgradableStatuses) {
 		t.Errorf("Candidates = %v, want ErrNoUpgradableStatuses", err)

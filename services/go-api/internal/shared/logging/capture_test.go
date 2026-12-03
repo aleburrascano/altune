@@ -2,7 +2,6 @@ package logging_test
 
 import (
 	"altune/go-api/internal/shared/logging"
-	"context"
 	"log/slog"
 	"strings"
 	"testing"
@@ -27,8 +26,8 @@ func TestCaptureText_RecordsLinesAtOrAboveTheLevelUntilCleanup(t *testing.T) {
 	before := slog.Default()
 
 	logs := logging.CaptureText(tb, slog.LevelWarn)
-	slog.InfoContext(context.Background(), "too.quiet")
-	slog.WarnContext(context.Background(), "loud.enough")
+	slog.InfoContext(t.Context(), "too.quiet")
+	slog.WarnContext(t.Context(), "loud.enough")
 	got := logs.String()
 	tb.finish()
 
@@ -45,7 +44,7 @@ func TestCaptureJSON_WritesOneJSONObjectPerLine(t *testing.T) {
 	logs := logging.CaptureJSON(tb, slog.LevelDebug)
 	defer tb.finish()
 
-	slog.DebugContext(context.Background(), "event", logging.KeyTrackID, "t-1")
+	slog.DebugContext(t.Context(), "event", logging.KeyTrackID, "t-1")
 
 	if got := logs.String(); !strings.Contains(got, `"track_id":"t-1"`) {
 		t.Errorf("captured %q, want a JSON line carrying track_id", got)
@@ -57,7 +56,7 @@ func TestSilence_DropsLinesUntilCleanup(t *testing.T) {
 	before := slog.Default()
 
 	logging.Silence(tb)
-	if slog.Default().Enabled(context.Background(), slog.LevelError) {
+	if slog.Default().Enabled(t.Context(), slog.LevelError) {
 		t.Error("silenced logger is still enabled")
 	}
 	tb.finish()

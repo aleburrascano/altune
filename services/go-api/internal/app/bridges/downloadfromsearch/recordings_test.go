@@ -46,7 +46,7 @@ const cureLiveMBID = "95ccd64c-5b38-43e0-827d-bb14b271372a"
 func TestRecordingsByISRC_CarriesEachRecordingAndItsLength(t *testing.T) {
 	mb := &stubMusicBrainz{isrc: []search.ISRCRecording{{MBID: "single-edit", Duration: music.KnownTrackLength(220)}, {MBID: "album", Duration: music.KnownTrackLength(237)}}}
 
-	got, err := downloadfromsearch.NewRecordings(mb).RecordingsByISRC(context.Background(), "CAA509814003")
+	got, err := downloadfromsearch.NewRecordings(mb).RecordingsByISRC(t.Context(), "CAA509814003")
 
 	want := []download.ISRCRecording{{MBID: "single-edit", Duration: music.KnownTrackLength(220)}, {MBID: "album", Duration: music.KnownTrackLength(237)}}
 	if err != nil || !reflect.DeepEqual(got, want) || mb.asked != "CAA509814003" {
@@ -60,7 +60,7 @@ func TestRecordingByMBID_CarriesEveryFactAcrossTheDiscoveryBoundary(t *testing.T
 		Artists: []string{"The Cure"}, ISRCs: []string{"GBAAA8000001"}, Duration: music.KnownTrackLength(187),
 	}}
 
-	facts, found, err := downloadfromsearch.NewRecordings(mb).RecordingByMBID(context.Background(), cureLiveMBID)
+	facts, found, err := downloadfromsearch.NewRecordings(mb).RecordingByMBID(t.Context(), cureLiveMBID)
 
 	want := download.RecordingFacts{
 		MBID: cureLiveMBID, Title: "Boys Don’t Cry", Disambiguation: "live, 1991-03-03: The Limehouse, London, UK",
@@ -77,7 +77,7 @@ func TestWorkRecordings_CarriesEveryFactTheRerecordingSearchReads(t *testing.T) 
 		ArtistIDs: []string{"bryan-adams"}, Duration: music.KnownTrackLength(194), Live: true,
 	}}}
 
-	got, err := downloadfromsearch.NewRecordings(mb).WorkRecordings(context.Background(), "original")
+	got, err := downloadfromsearch.NewRecordings(mb).WorkRecordings(t.Context(), "original")
 
 	want := []download.WorkRecording{{
 		MBID: "classic", Title: "It’s Only Love (classic version)", Disambiguation: "2025 re-recording",
@@ -95,7 +95,7 @@ func TestRecordingDetail_CarriesEveryFactAndRelease(t *testing.T) {
 		Releases: []search.MusicBrainzRelease{{Title: "It’s Only Love", Date: "2025-04-25", Status: "Official"}},
 	}}
 
-	got, found, err := downloadfromsearch.NewRecordings(mb).RecordingDetail(context.Background(), "classic")
+	got, found, err := downloadfromsearch.NewRecordings(mb).RecordingDetail(t.Context(), "classic")
 
 	want := download.RecordingDetail{
 		MBID: "classic", Title: "It’s Only Love (classic version)", ArtistIDs: []download.MBID{"bryan-adams"},
@@ -110,10 +110,10 @@ func TestRecordingDetail_CarriesEveryFactAndRelease(t *testing.T) {
 func TestRecordings_PassNotFoundThrough(t *testing.T) {
 	recordings := downloadfromsearch.NewRecordings(&stubMusicBrainz{recording: search.MusicBrainzRecording{MBID: "stale"}})
 
-	if _, found, err := recordings.RecordingByMBID(context.Background(), cureLiveMBID); found || err != nil {
+	if _, found, err := recordings.RecordingByMBID(t.Context(), cureLiveMBID); found || err != nil {
 		t.Errorf("unknown recording = found %v err %v; want not found without error", found, err)
 	}
-	if detail, found, err := recordings.RecordingDetail(context.Background(), cureLiveMBID); found || err != nil || detail.MBID != "" {
+	if detail, found, err := recordings.RecordingDetail(t.Context(), cureLiveMBID); found || err != nil || detail.MBID != "" {
 		t.Errorf("unknown detail = %+v found %v err %v; want an empty not found", detail, found, err)
 	}
 }
@@ -124,7 +124,7 @@ func TestRecordings_PassFailuresThrough(t *testing.T) {
 		err: boom, found: true,
 		isrc: []search.ISRCRecording{{MBID: "partial"}}, work: []search.MusicBrainzWorkRecording{{MBID: "partial"}},
 	})
-	ctx := context.Background()
+	ctx := t.Context()
 
 	if got, err := recordings.RecordingsByISRC(ctx, "isrc"); !errors.Is(err, boom) || got != nil {
 		t.Errorf("RecordingsByISRC = %+v, %v; want only the failure", got, err)

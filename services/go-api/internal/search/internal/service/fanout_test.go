@@ -42,7 +42,7 @@ func TestFanOut_PerProviderTimeoutOverride(t *testing.T) {
 	}
 	svc := memory.NewSearchServiceSettings(t, bg, []ports.SearchProvider{slow, normal}, service.NewCircuitBreaker(clock.Now), slow.timeouts())
 
-	results, statuses := inspect(t, svc, context.Background())
+	results, statuses := inspect(t, svc, t.Context())
 
 	if statuses[0].Status != domain.ProviderStatusTimeout {
 		t.Errorf("overriding provider status = %v, want timeout (its own 20ms budget fired)", statuses[0].Status)
@@ -64,7 +64,7 @@ func TestFanOut_TimeoutRecordsBreakerFailure(t *testing.T) {
 	cb := service.NewCircuitBreaker(clock.Now)
 	svc := memory.NewSearchServiceSettings(t, bg, []ports.SearchProvider{slow}, cb, slow.timeouts())
 
-	inspect(t, svc, context.Background())
+	inspect(t, svc, t.Context())
 
 	entry := cb.Snapshot(domain.ProviderITunes)
 	if entry.Failures != 1 {
@@ -86,7 +86,7 @@ func TestFanOut_OpenBreakerSkipsProviderEntirely(t *testing.T) {
 	openBreaker(t, cb, domain.ProviderITunes)
 	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{skipped, good}, cb)
 
-	results, statuses := inspect(t, svc, context.Background())
+	results, statuses := inspect(t, svc, t.Context())
 
 	if skipped.Calls != 0 {
 		t.Errorf("open-breaker provider was called %d times, want 0", skipped.Calls)
@@ -121,7 +121,7 @@ func TestFanOut_ManyProvidersDeterministicSlotOrder(t *testing.T) {
 	}
 	svc := memory.NewSearchService(t, bg, providers, service.NewCircuitBreaker(clock.Now))
 
-	results, statuses := inspect(t, svc, context.Background())
+	results, statuses := inspect(t, svc, t.Context())
 
 	if len(statuses) != len(names) || len(results) != len(names) {
 		t.Fatalf("statuses=%d results=%d, want %d each", len(statuses), len(results), len(names))
@@ -151,7 +151,7 @@ func openBreaker(t *testing.T, cb *service.CircuitBreaker, provider domain.Provi
 		if cb.GetStatus(provider) == domain.ProviderStatusCircuitOpen {
 			t.Fatalf("%s breaker opened before %d failures", provider, breakerTripsAfter)
 		}
-		cb.RecordFailure(context.Background(), provider, service.Admission{})
+		cb.RecordFailure(t.Context(), provider, service.Admission{})
 	}
 	if cb.GetStatus(provider) != domain.ProviderStatusCircuitOpen {
 		t.Fatalf("%s breaker still closed after %d failures", provider, breakerTripsAfter)
@@ -180,7 +180,7 @@ func TestFanOut_BreakerCountsOnlyHealthFailures(t *testing.T) {
 			cb := service.NewCircuitBreaker(clock.Now)
 			svc := memory.NewSearchService(t, bg, []ports.SearchProvider{&memory.FakeProvider{Provider: domain.ProviderITunes, Err: tc.err}}, cb)
 
-			_, statuses := inspect(t, svc, context.Background())
+			_, statuses := inspect(t, svc, t.Context())
 
 			if got := breakerFailures(cb, domain.ProviderITunes); got != tc.want {
 				t.Errorf("recorded failures = %d, want %d", got, tc.want)
@@ -196,7 +196,7 @@ func TestFanOut_QueueShedReportsTimeout(t *testing.T) {
 	bg := memory.NewTracker(t)
 	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{&memory.FakeProvider{Provider: domain.ProviderITunes, Err: errQueueShed}}, service.NewCircuitBreaker(clock.Now))
 
-	_, statuses := inspect(t, svc, context.Background())
+	_, statuses := inspect(t, svc, t.Context())
 
 	if statuses[0].Status != domain.ProviderStatusTimeout {
 		t.Errorf("status = %v, want timeout", statuses[0].Status)
@@ -209,12 +209,12 @@ func TestFanOut_QueueShedProbeReleasesSlot(t *testing.T) {
 	tripToHalfOpenWindow(t, cb, domain.ProviderITunes)
 	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{&memory.FakeProvider{Provider: domain.ProviderITunes, Err: errQueueShed}}, cb)
 
-	_, statuses := inspect(t, svc, context.Background())
+	_, statuses := inspect(t, svc, t.Context())
 
 	if statuses[0].Status == domain.ProviderStatusCircuitOpen {
 		t.Fatalf("setup: probe not admitted")
 	}
-	if _, ok := cb.AllowRequest(context.Background(), domain.ProviderITunes); !ok {
+	if _, ok := cb.AllowRequest(t.Context(), domain.ProviderITunes); !ok {
 		t.Errorf("next request refused: the shed probe held its slot or re-opened the circuit")
 	}
 }
@@ -231,7 +231,7 @@ func TestFanOut_BudgetCutOffUnclassifiedErrorStillCounts(t *testing.T) {
 	cb := service.NewCircuitBreaker(clock.Now)
 	svc := memory.NewSearchServiceSettings(t, bg, []ports.SearchProvider{&ignoresCtxProvider{memory.FakeProvider{Provider: domain.ProviderITunes}}}, cb, service.SearchSettings{ProviderTimeouts: map[domain.ProviderName]time.Duration{domain.ProviderITunes: 5 * time.Millisecond}})
 
-	inspect(t, svc, context.Background())
+	inspect(t, svc, t.Context())
 
 	if got := breakerFailures(cb, domain.ProviderITunes); got != 1 {
 		t.Errorf("recorded failures = %d, want 1 for a search cut off by its own budget", got)
@@ -388,7 +388,7 @@ func TestDeadline_WaitsPastItUntilSomethingArrives(t *testing.T) {
 			if len(out.Results) != 1 {
 				t.Fatalf("results = %v, want the first answer that arrived", memory.Titles(out.Results))
 			}
-		case <-time.After(time.Second):
+		case <-timingtest.After(time.Second):
 			t.Fatal("search did not answer once the provider did")
 		}
 	})
@@ -398,7 +398,7 @@ func TestDeadline_CallerGoneBeforeTheAnswerStopsTheProviders(t *testing.T) {
 	bg := memory.NewTracker(t)
 	slow := newLateProvider(domain.ProviderSpotify)
 	svc := memory.NewSearchServiceSettings(t, bg, []ports.SearchProvider{slow}, service.NewCircuitBreaker(clock.Now), service.SearchSettings{Deadline: time.Second, ProviderTimeouts: lateProviderTimeouts})
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	returned := make(chan struct{})
 	go func() {
 		defer close(returned)
@@ -431,7 +431,7 @@ func TestFanOut_CanceledHalfOpenProbeDoesNotBlackholeProvider(t *testing.T) {
 	}
 	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{p}, cb)
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -444,7 +444,7 @@ func TestFanOut_CanceledHalfOpenProbeDoesNotBlackholeProvider(t *testing.T) {
 	cancel()
 	<-done
 
-	if _, ok := cb.AllowRequest(context.Background(), domain.ProviderDeezer); !ok {
+	if _, ok := cb.AllowRequest(t.Context(), domain.ProviderDeezer); !ok {
 		t.Fatal("provider blackholed: AllowRequest = false after the half-open probe was canceled, want a new probe admitted")
 	}
 	if got := cb.GetStatus(domain.ProviderDeezer); got != domain.ProviderStatusOK {

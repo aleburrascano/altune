@@ -6,7 +6,6 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/logging"
-	"context"
 	"log/slog"
 	"math"
 	"net/http"
@@ -56,7 +55,7 @@ func TestObserver_RecordPanicIsLoggedOnceWithTheRequestID(t *testing.T) {
 	ring := logging.CaptureRing(t, "error")
 	panicRec := func(string, time.Duration, int) { panic("histogram exploded") }
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/42", nil)
-	req = req.WithContext(logging.ContextWithCorrelationID(context.Background(), "corr-reqm-3"))
+	req = req.WithContext(logging.ContextWithCorrelationID(t.Context(), "corr-reqm-3"))
 
 	routerRecordingWith(panicRec, http.StatusOK).ServeHTTP(httptest.NewRecorder(), req)
 

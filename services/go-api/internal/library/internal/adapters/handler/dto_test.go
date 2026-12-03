@@ -10,7 +10,6 @@ import (
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/requestuser"
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -89,7 +88,7 @@ func TestTrackToDTO_EmptyAlbumIsNull(t *testing.T) {
 	repo := memory.NewTrackRepo()
 	userId := librarytest.UserId()
 	stored := librarytest.RestoreTrack(librarytest.TrackSnapshot{ID: librarytest.NewTrackId(), UserId: userId, Title: "Single", Artist: "Artist", Album: ""})
-	if _, _, err := repo.Add(context.Background(), stored); err != nil {
+	if _, _, err := repo.Add(t.Context(), stored); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 
@@ -117,7 +116,7 @@ func addWithRecordedEvents(t *testing.T, input service.AddTrackInput) (*domain.T
 	t.Helper()
 	pub := &memory.RecordingPlaylistPublisher{}
 	svc := service.MustNewAddTrackService(memory.NewTrackRepo(), handler.NewWireEvents(pub), &memory.Scheduler{}, clock.Now, ids.Real)
-	out, err := svc.Execute(context.Background(), librarytest.UserId(), input)
+	out, err := svc.Execute(t.Context(), librarytest.UserId(), input)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}

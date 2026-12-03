@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/library/internal/ports"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
+	"altune/go-api/internal/shared/timingtest"
 	"testing"
 	"time"
 )
@@ -19,12 +20,9 @@ func TestOrphanedAudioFake_Contract(t *testing.T) {
 }
 
 func TestOrphanedAudioFake_RefusesANilClock(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Error("NewOrphanedAudioQueue with a nil clock did not panic, want a refusal at construction")
-		}
-	}()
-	memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), nil)
+	timingtest.ExpectPanic(t, "NewOrphanedAudioQueue with a nil clock did not panic, want a refusal at construction", func() {
+		memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), nil)
+	})
 }
 
 func TestOrphanedAudioFake_StampsRecordsWithTheInjectedClock(t *testing.T) {

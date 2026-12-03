@@ -25,7 +25,7 @@ func (r *cleaningPlaylistRepo) Create(ctx context.Context, playlist *domain.Play
 }
 
 func (r *cleaningPlaylistRepo) SeedTrack(t *testing.T, userId ids.UserId) domain.TrackId {
-	return seedTrackForDB(context.Background(), t, r.pool, userId)
+	return seedTrackForDB(t.Context(), t, r.pool, userId)
 }
 
 func TestPostgresPlaylistRepo_Contract(t *testing.T) {

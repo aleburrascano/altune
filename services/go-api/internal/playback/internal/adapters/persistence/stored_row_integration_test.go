@@ -7,13 +7,11 @@ import (
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/timingtest"
-	"context"
 	"errors"
 	"slices"
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -29,13 +27,13 @@ func readStoredRow(t *testing.T, row storedQueueRow) (*domain.QueueState, error)
 	t.Helper()
 	dbtest.RequireIntegration(t)
 	dbURL := dbtest.DatabaseURL(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	pool, err := pgxpool.New(ctx, dbURL)
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
 	t.Cleanup(pool.Close)
-	user := ids.NewUserId(uuid.New())
+	user := ids.NewUserId(ids.Real())
 	t.Cleanup(func() {
 		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM playback_queue_state WHERE user_id = $1`, user.UUID())
 	})

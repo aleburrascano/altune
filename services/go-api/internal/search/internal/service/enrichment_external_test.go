@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"altune/go-api/internal/platform/outbound"
 	"altune/go-api/internal/search/internal/adapters/artworkfallback"
 	"altune/go-api/internal/search/internal/adapters/coverartarchive"
 	"altune/go-api/internal/search/internal/adapters/discogs"
@@ -21,7 +22,7 @@ type toServer struct {
 func (t toServer) RoundTrip(req *http.Request) (*http.Response, error) {
 	req = req.Clone(req.Context())
 	req.URL.Scheme, req.URL.Host = "http", t.host
-	return http.DefaultTransport.RoundTrip(req)
+	return outbound.DefaultTransport().RoundTrip(req)
 }
 
 func serverClient(serverURL string) *http.Client {
@@ -88,7 +89,7 @@ func TestEnrichmentService_CallerSuppliedMBID_RealChainReachesCoverArtArchive(t 
 	enrichment.MBID, enrichment.Genres, enrichment.Year = "mbid-1", []string{"hip hop"}, 2017
 	svc := newService(t, &callerMBIDEnricher{enrichment: enrichment}, chain, newMemEnrichmentCache(), service.NoDetailsMBIDIndex{})
 
-	got, err := svc.Execute(context.Background(), domain.ResultKindAlbum, "Some Other Album", "Other Artist", "mbid-1")
+	got, err := svc.Execute(t.Context(), domain.ResultKindAlbum, "Some Other Album", "Other Artist", "mbid-1")
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -113,7 +114,7 @@ func TestEnrichmentService_CallerSuppliedMBID_RealChainForwardsBridgedExternalID
 	enrichment.ExternalIDs = map[domain.ProviderKey]string{"discogs": "38"}
 	svc := newService(t, &callerMBIDEnricher{enrichment: enrichment}, chain, newMemEnrichmentCache(), service.NoDetailsMBIDIndex{})
 
-	got, err := svc.Execute(context.Background(), domain.ResultKindArtist, "Some Other Artist Name", "", "mbid-artist-1")
+	got, err := svc.Execute(t.Context(), domain.ResultKindArtist, "Some Other Artist Name", "", "mbid-artist-1")
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}

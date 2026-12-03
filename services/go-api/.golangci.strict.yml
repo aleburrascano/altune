@@ -244,10 +244,6 @@ linters:
         linters:
           - gocritic
         text: '^(?:[^r]|r[^u]|ruleguard: [^D])'
-      - path: _test\.go
-        linters:
-          - forbidigo
-        text: 'use of `(http\.|os\.|exec\.|slog\.(Debug|Info|Warn|Error)|recover|sync\.WaitGroup|context\.|time\.(After|AfterFunc|NewTimer|NewTicker|Tick))'
       - path: internal/shared/httpserver/
         linters:
           - forbidigo
@@ -272,7 +268,7 @@ linters:
         linters:
           - forbidigo
         text: 'use of `time\.(After|AfterFunc|NewTimer|NewTicker|Tick)`'
-      - path: (^internal/shared/ids/|/[^/]*test/|_test\.go$)
+      - path: (^internal/shared/ids/|/[^/]*test/)
         linters:
           - forbidigo
         text: 'use of `uuid\.'

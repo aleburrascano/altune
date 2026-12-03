@@ -6,12 +6,12 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -28,7 +28,7 @@ func failing(msg string) func(context.Context) error {
 func TestCheck_ReportsTheRealDBError(t *testing.T) {
 	wantErr := "connection refused: pool exhausted"
 
-	got := monitoring.CheckDependencies(context.Background(), clock.Now, monitoring.Probes{DB: failing(wantErr)}, time.Second)
+	got := monitoring.CheckDependencies(t.Context(), clock.Now, monitoring.Probes{DB: failing(wantErr)}, time.Second)
 
 	if got.DB != monitoringtest.DepDown || got.Detail.DBError != wantErr {
 		t.Errorf("db = %q error %q, want down with %q", got.DB, got.Detail.DBError, wantErr)
@@ -46,7 +46,7 @@ func TestCheck_AHangingProbeIsCutOffAtTheTimeout(t *testing.T) {
 	done := make(chan monitoring.DependencyHealth, 1)
 
 	go func() {
-		done <- monitoring.CheckDependencies(context.Background(), clock.Now, monitoring.Probes{DB: hang, Redis: hang, Auth: hang}, 50*time.Millisecond)
+		done <- monitoring.CheckDependencies(t.Context(), clock.Now, monitoring.Probes{DB: hang, Redis: hang, Auth: hang}, 50*time.Millisecond)
 	}()
 
 	select {
@@ -54,7 +54,7 @@ func TestCheck_AHangingProbeIsCutOffAtTheTimeout(t *testing.T) {
 		if got.DB != monitoringtest.DepDown || got.Redis != monitoringtest.DepDown || got.Auth != monitoringtest.DepDown {
 			t.Errorf("statuses = %q/%q/%q, want every hung probe down", got.DB, got.Redis, got.Auth)
 		}
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("Check did not return within 2s: a probe is unbounded")
 	}
 }
@@ -64,7 +64,7 @@ func TestCheck_TheDefaultTimeoutGivesEachProbeTwoSeconds(t *testing.T) {
 		takes := func(d time.Duration) func(context.Context) error {
 			return func(ctx context.Context) error {
 				select {
-				case <-time.After(d):
+				case <-timingtest.After(d):
 					return nil
 				case <-ctx.Done():
 					return ctx.Err()
@@ -72,7 +72,7 @@ func TestCheck_TheDefaultTimeoutGivesEachProbeTwoSeconds(t *testing.T) {
 			}
 		}
 
-		got := monitoring.CheckDependencies(context.Background(), clock.Now, monitoring.Probes{
+		got := monitoring.CheckDependencies(t.Context(), clock.Now, monitoring.Probes{
 			DB:    takes(2*time.Second - time.Millisecond),
 			Redis: takes(2*time.Second + time.Millisecond),
 		}, monitoring.DefaultProbeTimeout)
@@ -84,7 +84,7 @@ func TestCheck_TheDefaultTimeoutGivesEachProbeTwoSeconds(t *testing.T) {
 }
 
 func TestCheck_HealthyProbesAreUpWithNoError(t *testing.T) {
-	got := monitoring.CheckDependencies(context.Background(), clock.Now, monitoring.Probes{DB: up, Redis: up, Auth: up}, time.Second)
+	got := monitoring.CheckDependencies(t.Context(), clock.Now, monitoring.Probes{DB: up, Redis: up, Auth: up}, time.Second)
 
 	if got.DB != monitoringtest.DepUp || got.Redis != monitoringtest.DepUp || got.Auth != monitoringtest.DepUp {
 		t.Errorf("statuses = %q/%q/%q, want all ok", got.DB, got.Redis, got.Auth)
@@ -95,7 +95,7 @@ func TestCheck_HealthyProbesAreUpWithNoError(t *testing.T) {
 }
 
 func TestCheck_AnAbsentProbeIsNotConfiguredAndHealthy(t *testing.T) {
-	got := monitoring.CheckDependencies(context.Background(), clock.Now, monitoring.Probes{}, time.Second)
+	got := monitoring.CheckDependencies(t.Context(), clock.Now, monitoring.Probes{}, time.Second)
 
 	if got.DB != monitoringtest.DepNotConfigured || got.Redis != monitoringtest.DepNotConfigured || got.Auth != monitoringtest.DepNotConfigured {
 		t.Errorf("statuses = %q/%q/%q, want all not_configured", got.DB, got.Redis, got.Auth)
@@ -106,7 +106,7 @@ func TestCheck_AnAbsentProbeIsNotConfiguredAndHealthy(t *testing.T) {
 }
 
 func TestCheck_EachDependencyReportsItsOwnFailure(t *testing.T) {
-	got := monitoring.CheckDependencies(context.Background(), clock.Now, monitoring.Probes{DB: up, Redis: failing("redis refused"), Auth: failing("fetch JWKS: boom")}, time.Second)
+	got := monitoring.CheckDependencies(t.Context(), clock.Now, monitoring.Probes{DB: up, Redis: failing("redis refused"), Auth: failing("fetch JWKS: boom")}, time.Second)
 
 	if got.DB != monitoringtest.DepUp || got.Redis != monitoringtest.DepDown || got.Auth != monitoringtest.DepDown {
 		t.Errorf("statuses = %q/%q/%q, want ok/down/down", got.DB, got.Redis, got.Auth)
@@ -131,7 +131,7 @@ func TestCheck_LatencyIsTheProbesOwnDuration(t *testing.T) {
 		return nil
 	}
 
-	got := monitoring.CheckDependencies(context.Background(), clockNow, monitoring.Probes{DB: slow, Redis: slow, Auth: slow}, time.Second)
+	got := monitoring.CheckDependencies(t.Context(), clockNow, monitoring.Probes{DB: slow, Redis: slow, Auth: slow}, time.Second)
 
 	for name, ms := range map[string]int64{"db": got.Detail.DBLatencyMs, "redis": got.Detail.RedisLatencyMs, "auth": got.Detail.AuthLatencyMs} {
 		if ms != 30 {
@@ -143,7 +143,7 @@ func TestCheck_LatencyIsTheProbesOwnDuration(t *testing.T) {
 func TestCheck_StampsTheCheckInUTC(t *testing.T) {
 	before := clock.Now()
 
-	got := monitoring.CheckDependencies(context.Background(), clock.Now, monitoring.Probes{}, time.Second)
+	got := monitoring.CheckDependencies(t.Context(), clock.Now, monitoring.Probes{}, time.Second)
 
 	if got.Detail.CheckedAt.Location() != time.UTC || got.Detail.CheckedAt.Before(before.Add(-time.Second)) {
 		t.Errorf("checked at = %v, want now in UTC", got.Detail.CheckedAt)
@@ -208,9 +208,9 @@ func TestEndpoint_ConcurrentRequestsShareOneCheck(t *testing.T) {
 		return monitoring.DependencyHealth{DB: monitoringtest.DepUp}
 	}, "v", clock.Now)
 
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	for range 50 {
-		wg.Go(func() {
+		wg.Go(t.Context(), func() {
 			rec := httptest.NewRecorder()
 			endpoint.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil))
 			if rec.Code != http.StatusOK {
@@ -253,7 +253,7 @@ func TestEndpoint_TheCheckOutlivesACanceledRequest(t *testing.T) {
 		checkErr = ctx.Err()
 		return monitoring.DependencyHealth{DB: monitoringtest.DepUp}
 	}, "v", clock.Now)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	endpoint.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil).WithContext(ctx))
@@ -272,7 +272,7 @@ func TestEndpoint_TheDetachedCheckIsBoundedAtThreeProbeTimeouts(t *testing.T) {
 		remaining = deadline.Sub(clock.Now())
 		return monitoring.DependencyHealth{DB: monitoringtest.DepUp}
 	}, "v", clock.Now)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	endpoint.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil).WithContext(ctx))
@@ -292,7 +292,7 @@ func TestEndpoint_TheDetachedCheckKeepsTheRequestsCorrelationID(t *testing.T) {
 		seen = logging.CorrelationIDFromContext(ctx)
 		return monitoring.DependencyHealth{DB: monitoringtest.DepUp}
 	}, "v", clock.Now)
-	ctx, cancel := context.WithCancel(logging.ContextWithCorrelationID(context.Background(), "corr-health-1"))
+	ctx, cancel := context.WithCancel(logging.ContextWithCorrelationID(t.Context(), "corr-health-1"))
 	cancel()
 
 	endpoint.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil).WithContext(ctx))
@@ -303,19 +303,16 @@ func TestEndpoint_TheDetachedCheckKeepsTheRequestsCorrelationID(t *testing.T) {
 }
 
 func TestCheck_RefusesAMissingClock(t *testing.T) {
-	defer func() {
-		if msg, _ := recover().(string); !strings.Contains(msg, "health.Check") {
-			t.Errorf("panic = %q, want a refusal naming health.Check", msg)
-		}
-	}()
-	monitoring.CheckDependencies(context.Background(), nil, monitoring.Probes{}, time.Second)
+	timingtest.ExpectPanicContaining(t, "health.Check", func() {
+		monitoring.CheckDependencies(t.Context(), nil, monitoring.Probes{}, time.Second)
+	})
 }
 
 func TestCheck_StampsTheReadingWithTheGivenClock(t *testing.T) {
 	at := time.Date(2031, 4, 5, 6, 7, 8, 0, time.UTC)
 	clk := clocktest.NewManual(at)
 
-	got := monitoring.CheckDependencies(context.Background(), clk.Func(), monitoring.Probes{DB: up}, time.Second)
+	got := monitoring.CheckDependencies(t.Context(), clk.Func(), monitoring.Probes{DB: up}, time.Second)
 
 	if !got.Detail.CheckedAt.Equal(at) {
 		t.Errorf("CheckedAt = %v, want the injected clock's %v", got.Detail.CheckedAt, at)

@@ -48,7 +48,7 @@ func TestNewSupabaseJWTVerifier_AllowsHTTPSAndLoopbackHTTP(t *testing.T) {
 		"http://[::1]:54321/jwks",
 	} {
 		t.Run(raw, func(t *testing.T) {
-			ctx, cancel := context.WithCancel(context.Background())
+			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
 			if v, err := supabase.NewSupabaseJWTVerifier(ctx, raw, testProjectURL, testAudience, clock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), supabase.DefaultJWKSSchedule()); err != nil || v == nil {
 				t.Fatalf("NewSupabaseJWTVerifier(%q) = %v, %v; want a verifier", raw, v, err)

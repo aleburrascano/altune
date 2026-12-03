@@ -14,8 +14,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
 const (
@@ -93,7 +91,7 @@ func acquireUnfoundTrack(t *testing.T, disc *search.Module, catalogMBID *downloa
 	t.Helper()
 	isrc := unfoundISRC
 	track := download.TrackSnapshot{
-		ID: ids.NewTrackId(), UserId: ids.NewUserId(uuid.New()),
+		ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real()),
 		Title: unfoundTitle, Artist: unfoundArtist, ISRC: &isrc, CatalogMBID: catalogMBID, Status: music.AcquisitionPending,
 	}
 	ledger := downloadtest.NewLedger(downloadtest.LedgerTrack{TrackSnapshot: track})
@@ -101,11 +99,11 @@ func acquireUnfoundTrack(t *testing.T, disc *search.Module, catalogMBID *downloa
 	if err != nil {
 		t.Fatalf("RecordingOptions: %v", err)
 	}
-	_ = downloadtest.AcquireWithNoSource(context.Background(), ledger,
+	_ = downloadtest.AcquireWithNoSource(t.Context(), ledger,
 		downloadtest.RecordingPorts{Lookup: recording.Lookup, Rerecordings: recording.Rerecordings, Resolver: recording.Resolver},
 		track.UserId, track.ID)
 
-	got, err := ledger.Get(context.Background(), track.ID, track.UserId)
+	got, err := ledger.Get(t.Context(), track.ID, track.UserId)
 	if err != nil || got == nil || got.Status != music.AcquisitionFailed {
 		t.Fatalf("after a run with no audio source the track is %+v, %v; want it failed", got, err)
 	}

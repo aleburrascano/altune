@@ -3,6 +3,7 @@ package goapi_test
 import (
 	"altune/go-api/internal/overseer/internal/adapters/goapi"
 	"altune/go-api/internal/overseer/internal/domain"
+	"altune/go-api/internal/shared/timingtest"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -26,7 +27,7 @@ func loadContractFixture(t *testing.T, name string) []byte {
 }
 
 func TestContract_HealthFixtureDecodesIntoOperatorHealth(t *testing.T) {
-	got, err := fixtureClient(t, "observe_health.json").AdminHealth(context.Background())
+	got, err := fixtureClient(t, "observe_health.json").AdminHealth(t.Context())
 	if err != nil {
 		t.Fatalf("AdminHealth: %v", err)
 	}
@@ -46,14 +47,14 @@ func TestContract_HealthFixtureDecodesIntoOperatorHealth(t *testing.T) {
 
 func TestContract_MetricsLiveFixtureDecodes(t *testing.T) {
 	c := fixtureClient(t, "observe_metrics_live.json")
-	live, err := c.AdminMetricsLive(context.Background())
+	live, err := c.AdminMetricsLive(t.Context())
 	if err != nil {
 		t.Fatalf("AdminMetricsLive: %v", err)
 	}
 	if got := live.Latency.Routes["/v1/tracks/{trackId}"].Count; got < 1 {
 		t.Errorf("track route count = %d, want >= 1", got)
 	}
-	usage, err := c.AdminProviderUsage(context.Background())
+	usage, err := c.AdminProviderUsage(t.Context())
 	if err != nil {
 		t.Fatalf("AdminProviderUsage: %v", err)
 	}
@@ -90,7 +91,7 @@ func frameServer(t *testing.T, frame string) string {
 }
 
 func TestContract_EvalFixtureDecodes(t *testing.T) {
-	got, err := fixtureClient(t, "observe_eval.json").AdminEval(context.Background())
+	got, err := fixtureClient(t, "observe_eval.json").AdminEval(t.Context())
 	if err != nil {
 		t.Fatalf("AdminEval: %v", err)
 	}
@@ -109,7 +110,7 @@ func TestContract_EvalFixtureDecodes(t *testing.T) {
 }
 
 func TestContract_AcquisitionFixtureDecodes(t *testing.T) {
-	got, err := fixtureClient(t, "observe_acquisition.json").AdminAcquisition(context.Background())
+	got, err := fixtureClient(t, "observe_acquisition.json").AdminAcquisition(t.Context())
 	if err != nil {
 		t.Fatalf("AdminAcquisition: %v", err)
 	}
@@ -120,7 +121,7 @@ func TestContract_AcquisitionFixtureDecodes(t *testing.T) {
 }
 
 func TestContract_QualityFixtureDecodes(t *testing.T) {
-	got, err := fixtureClient(t, "observe_quality_discography.json").AdminDiscographyQuality(context.Background())
+	got, err := fixtureClient(t, "observe_quality_discography.json").AdminDiscographyQuality(t.Context())
 	if err != nil {
 		t.Fatalf("AdminDiscographyQuality: %v", err)
 	}
@@ -133,7 +134,7 @@ func TestContract_QualityFixtureDecodes(t *testing.T) {
 }
 
 func TestContract_PostgresHealthFixtureDecodes(t *testing.T) {
-	got, err := fixtureClient(t, "observe_postgres.json").AdminPgHealth(context.Background())
+	got, err := fixtureClient(t, "observe_postgres.json").AdminPgHealth(t.Context())
 	if err != nil {
 		t.Fatalf("AdminPgHealth: %v", err)
 	}
@@ -168,7 +169,7 @@ func TestContract_ClientSLIFixtureDecodesAndTheRequestCarriesTheWindow(t *testin
 	}
 	since := time.UnixMilli(1796205600000)
 
-	got, err := c.AdminClientSLI(context.Background(), since, since.Add(time.Minute))
+	got, err := c.AdminClientSLI(t.Context(), since, since.Add(time.Minute))
 	if err != nil {
 		t.Fatalf("AdminClientSLI: %v", err)
 	}
@@ -193,7 +194,7 @@ func sseFrame(t *testing.T, name string) string {
 
 func TestContract_EventFrameFixtureDecodes(t *testing.T) {
 	c, _ := newConsumer(t, frameServer(t, sseFrame(t, "observe_events_frame.json")))
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 	viaSSE := recv(t, c.Events())
@@ -228,13 +229,13 @@ func assertLogFields(t *testing.T, rec domain.LogRecord) {
 
 func TestContract_LogFrameFixtureDecodes(t *testing.T) {
 	c, _ := newLogsConsumer(t, frameServer(t, sseFrame(t, "observe_logs_frame.json")))
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	done := runLogsConsumer(t, c, ctx)
 	defer func() { cancel(); <-done }()
 	var viaSSE domain.LogRecord
 	select {
 	case viaSSE = <-c.Records():
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("no log record streamed from the fixture frame")
 	}
 	assertLogFields(t, viaSSE)

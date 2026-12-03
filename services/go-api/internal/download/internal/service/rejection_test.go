@@ -101,7 +101,7 @@ func TestExecuteReplace_SeedsExclusionsFromMemoryAndTheCurrentSource(t *testing.
 	svc := mustAcquisitionServices(track.ledger, service.NewSourceRegistry(source), track.store,
 		scratchfiles.New(), noVerification(), noStages())
 
-	_ = svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: track.userID, TrackID: track.trackID})
+	_ = svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: track.userID, TrackID: track.trackID})
 
 	if !source.tried("https://www.youtube.com/watch?v=freshAAAAAA") {
 		t.Fatalf("the replace never reached an unexcluded candidate; tried %v", source.fetches())
@@ -117,7 +117,7 @@ func TestExecuteReplace_SeedsExclusionsFromMemoryAndTheCurrentSource(t *testing.
 func TestExecuteReplace_RemembersTheReplacedSourceBesideTheEarlierRejectedOnes(t *testing.T) {
 	track := readyTrackRejecting(t, "https://www.youtube.com/watch?v=currentAAAA", "youtube:previousAAA")
 
-	if err := track.service().ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
+	if err := track.service().ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
 
@@ -134,7 +134,7 @@ func cuttingCrewRunOffered(t *testing.T, candidate domain.AudioCandidate) *servi
 	t.Helper()
 	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "I've Been in Love Before", Artist: "Cutting Crew", CatalogDuration: music.KnownTrackLength(253)}}
 	source := &searchSource{name: "ytdlp", found: []domain.AudioCandidate{candidate}}
-	_ = runPipeline(context.Background(), service.NewSourceRegistry(source), ac)
+	_ = runPipeline(t.Context(), service.NewSourceRegistry(source), ac)
 	return ac
 }
 
@@ -187,7 +187,7 @@ func TestExecute_PersistsRejectionSummaryInFailureReason(t *testing.T) {
 	)}}
 
 	_ = acquireService(ledger, service.NewSourceRegistry(source), &objectStore{objects: map[string]string{}}).
-		Execute(context.Background(), domain.AcquisitionJob{UserID: song.UserId, TrackID: song.ID})
+		Execute(t.Context(), domain.AcquisitionJob{UserID: song.UserId, TrackID: song.ID})
 
 	if code := persistedCode(t, ledger, song.ID); code != music.FailureNoMatchFound {
 		t.Fatalf("failure code = %q, want %q", code, music.FailureNoMatchFound)
@@ -211,7 +211,7 @@ func TestExecute_AttemptCapReportsUntriedCandidatesApart(t *testing.T) {
 	}
 
 	_ = acquireService(ledger, service.NewSourceRegistry(source), &objectStore{objects: map[string]string{}}).
-		Execute(context.Background(), domain.AcquisitionJob{UserID: song.UserId, TrackID: song.ID})
+		Execute(t.Context(), domain.AcquisitionJob{UserID: song.UserId, TrackID: song.ID})
 
 	if got := len(source.fetches()); got != attemptCap {
 		t.Fatalf("download attempts = %d, want the cap %d", got, attemptCap)
@@ -235,7 +235,7 @@ func TestExecute_AnUnmeasuredLengthSkipCountsInTheSummaryButOnlyTheProbedRejecti
 	svc := mustAcquisitionServices(ledger, service.NewSourceRegistry(source), &objectStore{objects: map[string]string{}},
 		scratchfiles.New(), resolving(resolvedTo(mbid), noVerification()), noStages(rejectingInto(remembered), probedBy(lengthProber(30))))
 
-	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: song.UserId, TrackID: song.ID})
+	_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: song.UserId, TrackID: song.ID})
 
 	if source.tried(short) {
 		t.Fatalf("download attempts = %v, the search-length candidate must never be downloaded", source.fetches())

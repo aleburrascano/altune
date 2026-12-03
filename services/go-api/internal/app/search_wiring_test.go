@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/config"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/telemetry"
 	"altune/go-api/internal/shared/timingtest"
@@ -24,7 +25,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
@@ -268,11 +268,11 @@ func TestDiscovery_AStoredClientEventReachesTheObserveStreamAndTheTelemetryExpor
 	t.Cleanup(srv.Close)
 	token := signedToken(t, f.key, f.operator)
 	lines := eventStreamLines(t, srv, token)
-	eventID := uuid.NewString()
+	eventID := ids.Real().String()
 
 	postScreenView(t, srv, token, eventID)
 
-	timeout := time.After(10 * time.Second)
+	timeout := timingtest.After(10 * time.Second)
 	for streamed := false; !streamed; {
 		select {
 		case line, open := <-lines:

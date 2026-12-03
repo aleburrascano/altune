@@ -16,7 +16,6 @@ import (
 	"testing"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 	"pgregory.net/rapid"
 )
 
@@ -204,7 +203,7 @@ func TestOpenAPI_TheRealHandlerNeverSendsANilArrayWhateverIsStored(t *testing.T)
 		lookup := rapid.SampledFrom(lookups).Draw(rt, "lookup")
 		h := handler.MustNewQueueHandler(service.MustNewQueueService(repo, lookup, clock.Now), handler.DefaultQueueSaveLimit(), clock.Now, noopRateLimitMetrics{})
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
-		req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(uuid.New())))
+		req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
 		rec := httptest.NewRecorder()
 
 		h.Routes().ServeHTTP(rec, req)

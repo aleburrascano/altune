@@ -27,7 +27,7 @@ func TestGetArtistContentService_CatalogTitles_CoversTopTracksAndAlbums(t *testi
 		},
 	})
 
-	titles, err := svc.CatalogTitles(context.Background(), domain.ProviderDeezer, "artist-1", nil)
+	titles, err := svc.CatalogTitles(t.Context(), domain.ProviderDeezer, "artist-1", nil)
 	if err != nil {
 		t.Fatalf("CatalogTitles: %v", err)
 	}
@@ -84,7 +84,7 @@ func newTracklistProvider(failing map[string]bool) *tracklistProvider {
 }
 
 func TestGetArtistContentService_CatalogTitles_IncludesEveryAlbumTracklist(t *testing.T) {
-	titles, err := tracklistService(t, nil).CatalogTitles(context.Background(), domain.ProviderDeezer, "artist-1", nil)
+	titles, err := tracklistService(t, nil).CatalogTitles(t.Context(), domain.ProviderDeezer, "artist-1", nil)
 	if err != nil {
 		t.Fatalf("CatalogTitles: %v", err)
 	}
@@ -96,7 +96,7 @@ func TestGetArtistContentService_CatalogTitles_IncludesEveryAlbumTracklist(t *te
 }
 
 func TestGetArtistContentService_CatalogTitles_FailedTracklistIsPartialButKeepsTheRest(t *testing.T) {
-	titles, err := tracklistService(t, map[string]bool{"a1": true}).CatalogTitles(context.Background(), domain.ProviderDeezer, "artist-1", nil)
+	titles, err := tracklistService(t, map[string]bool{"a1": true}).CatalogTitles(t.Context(), domain.ProviderDeezer, "artist-1", nil)
 	if !errors.Is(err, domain.ErrPartialCatalog) {
 		t.Fatalf("err = %v, want ErrPartialCatalog", err)
 	}
@@ -123,7 +123,7 @@ func TestGetArtistContentService_CatalogTitles_PanickingTracklistIsPartialNotACr
 		map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: provider},
 		memory.ArtistTracklists(map[domain.ProviderName]ports.AlbumContentProvider{domain.ProviderDeezer: provider}))
 
-	titles, err := svc.CatalogTitles(context.Background(), domain.ProviderDeezer, "artist-1", nil)
+	titles, err := svc.CatalogTitles(t.Context(), domain.ProviderDeezer, "artist-1", nil)
 
 	if !errors.Is(err, domain.ErrPartialCatalog) {
 		t.Fatalf("err = %v, want ErrPartialCatalog", err)

@@ -26,9 +26,9 @@ import (
 func TestPostgresTrackRepo_CountForUser_CountsOwnedRowsAndStopsAtTheBound(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
-	otherId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
+	otherId := ids.NewUserId(ids.Real())
 
 	for range 3 {
 		seedTrackForDB(ctx, t, pool, userId)
@@ -55,8 +55,8 @@ func TestPostgresTrackRepo_CountForUser_CountsOwnedRowsAndStopsAtTheBound(t *tes
 func TestPostgresTrackRepo_AddAndGetByID(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	track := newTestTrackForDB(t, userId)
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
@@ -103,8 +103,8 @@ func TestPostgresTrackRepo_AddAndGetByID(t *testing.T) {
 func TestPostgresTrackRepo_Add_DedupConflict(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	track1 := newTestTrackForDB(t, userId)
 	cleanupTrack(t.Context(), t, pool, track1.ID(), userId)
@@ -136,8 +136,8 @@ func TestPostgresTrackRepo_Add_DedupConflict(t *testing.T) {
 func TestPostgresTrackRepo_ListForUser(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	tracks := make([]*domain.Track, 3)
 	for i := 0; i < 3; i++ {
@@ -180,8 +180,8 @@ func TestPostgresTrackRepo_ListForUser(t *testing.T) {
 func TestPostgresTrackRepo_Update(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	track := newTestTrackForDB(t, userId)
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
@@ -190,7 +190,7 @@ func TestPostgresTrackRepo_Update(t *testing.T) {
 		t.Fatalf("Add() error = %v", err)
 	}
 
-	audioRef := "s3://bucket/test-" + uuid.New().String() + ".opus"
+	audioRef := "s3://bucket/test-" + ids.Real().String() + ".opus"
 	if err := track.MarkReady(audioRef, ids.Real); err != nil {
 		t.Fatalf("MarkReady: %v", err)
 	}
@@ -216,8 +216,8 @@ func TestPostgresTrackRepo_Update(t *testing.T) {
 func TestPostgresTrackRepo_UpdateDoesNotClobberConcurrentMetadataEdit(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	track := newTestTrackForDB(t, userId)
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
@@ -242,7 +242,7 @@ func TestPostgresTrackRepo_UpdateDoesNotClobberConcurrentMetadataEdit(t *testing
 		t.Fatalf("concurrent metadata edit failed: %v", err)
 	}
 
-	audioRef := "s3://bucket/test-" + uuid.New().String() + ".opus"
+	audioRef := "s3://bucket/test-" + ids.Real().String() + ".opus"
 	if err := loaded.MarkReady(audioRef, ids.Real); err != nil {
 		t.Fatalf("MarkReady: %v", err)
 	}
@@ -271,8 +271,8 @@ func TestPostgresTrackRepo_UpdateDoesNotClobberConcurrentMetadataEdit(t *testing
 func TestPostgresTrackRepo_Update_SameColumnCASMiss(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	track := newTestTrackForDB(t, userId)
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
@@ -292,7 +292,7 @@ func TestPostgresTrackRepo_Update_SameColumnCASMiss(t *testing.T) {
 		t.Fatalf("writers read different versions: A=%d B=%d", writerA.Version(), writerB.Version())
 	}
 
-	refA := "s3://bucket/winner-" + uuid.New().String() + ".opus"
+	refA := "s3://bucket/winner-" + ids.Real().String() + ".opus"
 	if err := writerA.MarkReady(refA, ids.Real); err != nil {
 		t.Fatalf("writer A MarkReady: %v", err)
 	}
@@ -326,8 +326,8 @@ func TestPostgresTrackRepo_Update_SameColumnCASMiss(t *testing.T) {
 func TestPostgresTrackRepo_Update_DeletedRowIsNotAConflict(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	track := newTestTrackForDB(t, userId)
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
@@ -344,7 +344,7 @@ func TestPostgresTrackRepo_Update_DeletedRowIsNotAConflict(t *testing.T) {
 		t.Fatalf("Delete() error = %v", err)
 	}
 
-	if err := loaded.MarkReady("s3://bucket/gone-"+uuid.New().String()+".opus", ids.Real); err != nil {
+	if err := loaded.MarkReady("s3://bucket/gone-"+ids.Real().String()+".opus", ids.Real); err != nil {
 		t.Fatalf("MarkReady: %v", err)
 	}
 	err = repo.Update(ctx, loaded, loaded.Version())
@@ -362,8 +362,8 @@ func TestPostgresTrackRepo_Update_DeletedRowIsNotAConflict(t *testing.T) {
 func TestPostgresTrackRepo_UpdateFenced_DeletedRowIsNotFound(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	track := newTestTrackForDB(t, userId)
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
@@ -377,7 +377,7 @@ func TestPostgresTrackRepo_UpdateFenced_DeletedRowIsNotFound(t *testing.T) {
 	if _, _, err := repo.Delete(ctx, track.ID(), userId); err != nil {
 		t.Fatalf("Delete() error = %v", err)
 	}
-	if err := loaded.MarkReady("s3://bucket/gone-"+uuid.New().String()+".opus", ids.Real); err != nil {
+	if err := loaded.MarkReady("s3://bucket/gone-"+ids.Real().String()+".opus", ids.Real); err != nil {
 		t.Fatalf("MarkReady: %v", err)
 	}
 
@@ -391,8 +391,8 @@ func TestPostgresTrackRepo_UpdateFenced_DeletedRowIsNotFound(t *testing.T) {
 func TestPostgresTrackRepo_Delete(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	track := newTestTrackForDB(t, userId)
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
@@ -430,10 +430,10 @@ func TestPostgresTrackRepo_Delete_CrossTenantIDOR(t *testing.T) {
 	pool := dbtest.Pool(t)
 	trackRepo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	playlistRepo := persistence.NewPostgresPlaylistRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
+	ctx := t.Context()
 
-	userB := ids.NewUserId(uuid.New())
-	userA := ids.NewUserId(uuid.New())
+	userB := ids.NewUserId(ids.Real())
+	userA := ids.NewUserId(ids.Real())
 
 	trackB := newTestTrackForDB(t, userB)
 	cleanupTrack(t.Context(), t, pool, trackB.ID(), userB)
@@ -480,7 +480,7 @@ func TestPostgresTrackRepo_Delete_CrossTenantIDOR(t *testing.T) {
 
 func rawPlaylistPositions(t *testing.T, pool *pgxpool.Pool, playlistId domain.PlaylistId) map[uuid.UUID]int {
 	t.Helper()
-	rows, err := pool.Query(context.Background(),
+	rows, err := pool.Query(t.Context(),
 		`SELECT track_id, position FROM playlist_tracks WHERE playlist_id = $1`,
 		playlistId.UUID())
 	if err != nil {
@@ -509,8 +509,8 @@ func TestPostgresTrackRepo_Delete_EvictsFromAllPlaylists(t *testing.T) {
 	pool := dbtest.Pool(t)
 	trackRepo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	playlistRepo := persistence.NewPostgresPlaylistRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	trackA := newTestTrackForDB(t, userId)
 	trackB := newTestTrackForDB(t, userId)
@@ -581,8 +581,8 @@ func TestPostgresTrackRepo_Delete_EvictsFromAllPlaylists(t *testing.T) {
 func TestPostgresTrackRepo_GetByID_NotFound(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	got, err := repo.GetByID(ctx, librarytest.NewTrackId(), userId)
 	if !errors.Is(err, domain.ErrTrackNotFound) {
@@ -596,8 +596,8 @@ func TestPostgresTrackRepo_GetByID_NotFound(t *testing.T) {
 func TestPostgresTrackRepo_GetByDedupAndIdempotencyKey_UnknownKeyIsNotFound(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	if got, err := repo.GetByDedupKey(ctx, userId, "no-such-dedup-key"); !errors.Is(err, domain.ErrTrackNotFound) || got != nil {
 		t.Errorf("GetByDedupKey = (%v, %v), want nil and ErrTrackNotFound", got, err)
@@ -610,8 +610,8 @@ func TestPostgresTrackRepo_GetByDedupAndIdempotencyKey_UnknownKeyIsNotFound(t *t
 func TestPostgresTrackRepo_ListForUser_TotalPastTheEnd(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 	t.Cleanup(func() {
 		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
@@ -641,9 +641,9 @@ func keyed(t *testing.T, userId ids.UserId, key string) *domain.Track {
 func TestPostgresTrackRepo_ConcurrentAddSameKey(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
-	key := "idem-" + uuid.NewString()
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
+	key := "idem-" + ids.Real().String()
 
 	const concurrent = 8
 	tracks := make([]*domain.Track, concurrent)
@@ -657,14 +657,12 @@ func TestPostgresTrackRepo_ConcurrentAddSameKey(t *testing.T) {
 	stored := make([]*domain.Track, concurrent)
 	createdFlags := make([]bool, concurrent)
 	errs := make([]error, concurrent)
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	for i, tr := range tracks {
-		wg.Add(1)
-		go func(i int, tr *domain.Track) {
-			defer wg.Done()
+		wg.Go(t.Context(), func() {
 			<-start
 			stored[i], createdFlags[i], errs[i] = repo.Add(ctx, tr)
-		}(i, tr)
+		})
 	}
 	close(start)
 	wg.Wait()
@@ -701,8 +699,8 @@ func TestPostgresTrackRepo_ConcurrentAddsNeverPassTheLibraryCap(t *testing.T) {
 	const libraryCap, concurrent = 3, 12
 	pool := dbtest.Pool(t)
 	repo := persistence.NewCappedPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics(), libraryCap)
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 	tracks := make([]*domain.Track, concurrent)
 	for i := range tracks {
 		tracks[i] = newTestTrackForDB(t, userId)
@@ -712,14 +710,12 @@ func TestPostgresTrackRepo_ConcurrentAddsNeverPassTheLibraryCap(t *testing.T) {
 	start := make(chan struct{})
 	errs := make([]error, concurrent)
 	created := make([]bool, concurrent)
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	for i, tr := range tracks {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(t.Context(), func() {
 			<-start
 			_, created[i], errs[i] = repo.Add(ctx, tr)
-		}()
+		})
 	}
 	close(start)
 	wg.Wait()
@@ -746,9 +742,9 @@ func TestPostgresTrackRepo_ConcurrentAddsNeverPassTheLibraryCap(t *testing.T) {
 func TestPostgresTrackRepo_AddSameKeyAfterCommit(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
-	key := "idem-" + uuid.NewString()
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
+	key := "idem-" + ids.Real().String()
 
 	first := keyed(t, userId, key)
 	cleanupTrack(t.Context(), t, pool, first.ID(), userId)
@@ -781,8 +777,8 @@ func TestPostgresTrackRepo_AddSameKeyAfterCommit(t *testing.T) {
 func TestPostgresTrackRepo_Update_RoundTripsAcquisitionConfidenceAndEvidence(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	track := newTestTrackForDB(t, userId)
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
@@ -833,8 +829,8 @@ func countTracksForUser(ctx context.Context, t *testing.T, pool *pgxpool.Pool, u
 func TestPostgresTrackRepo_Add_LeavesTheJobRowToDownloadsEnqueue(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	track := newTestTrackForDB(t, userId)
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
@@ -878,8 +874,8 @@ func setAudioRef(ctx context.Context, t *testing.T, pool *pgxpool.Pool, id domai
 func TestPostgresTrackRepo_ListReadyAudioTracks_ReturnsOnlyReadyTracksWithAudio(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	var readyBefore int
 	if err := pool.QueryRow(ctx,
@@ -898,8 +894,8 @@ func TestPostgresTrackRepo_ListReadyAudioTracks_ReturnsOnlyReadyTracksWithAudio(
 		t.Fatalf("len = %d with no matching rows, want 0", len(empty))
 	}
 
-	readyId := seedTrackWithAudio(ctx, t, pool, userId, "ready", uuid.NewString()+"/a.mp3")
-	pendingId := seedTrackWithAudio(ctx, t, pool, userId, "pending", uuid.NewString()+"/b.mp3")
+	readyId := seedTrackWithAudio(ctx, t, pool, userId, "ready", ids.Real().String()+"/a.mp3")
+	pendingId := seedTrackWithAudio(ctx, t, pool, userId, "pending", ids.Real().String()+"/b.mp3")
 	noRefId := seedTrackWithAudio(ctx, t, pool, userId, "ready", "")
 
 	got, err := repo.ListReadyAudioTracks(ctx)
@@ -928,9 +924,9 @@ func TestPostgresTrackRepo_ListReadyAudioTracks_ReturnsOnlyReadyTracksWithAudio(
 func TestPostgresTrackRepo_AudioRefsUnderPrefix_MatchesLiteralPrefixOnly(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
-	u := uuid.NewString()
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
+	u := ids.Real().String()
 
 	staged := "staging/" + u + "/a.mp3"
 	lookalikes := []string{"stagingX/" + u + "/a.mp3", "prod/staging/" + u + "/a.mp3", u + "/a.mp3"}
@@ -964,9 +960,9 @@ func TestPostgresTrackRepo_AudioRefsUnderPrefix_MatchesLiteralPrefixOnly(t *test
 func TestPostgresTrackRepo_AudioRefsUnderPrefix_DropsRefsThatChangeAway(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
-	u := uuid.NewString()
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
+	u := ids.Real().String()
 
 	staged := "staging/" + u + "/x.mp3"
 	id := seedTrackWithAudio(ctx, t, pool, userId, "ready", staged)
@@ -993,8 +989,8 @@ func TestPostgresTrackRepo_AudioRefsUnderPrefix_DropsRefsThatChangeAway(t *testi
 func TestPostgresTrackRepo_UpdateKeepsISRCCatalogLengthAndLengthFlag(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 	track := newTestTrackForDB(t, userId)
 	track.SetCatalogDuration(music.KnownTrackLength(235))
 	stored, _, err := repo.Add(ctx, track)
@@ -1037,8 +1033,8 @@ func TestPostgresTrackRepo_UpdateKeepsISRCCatalogLengthAndLengthFlag(t *testing.
 func TestPostgresTrackRepo_RoundTripsTheCatalogIdentity(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	pinned := newTestTrackForDB(t, userId)
 	cleanupTrack(t.Context(), t, pool, pinned.ID(), userId)
@@ -1084,8 +1080,8 @@ func TestPostgresTrackRepo_RoundTripsTheCatalogIdentity(t *testing.T) {
 func TestPostgresTrackRepo_GetByIDCarriesTheAcquisitionLeaseGeneration(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	track := newTestTrackForDB(t, userId)
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
@@ -1107,7 +1103,7 @@ func TestPostgresTrackRepo_GetByIDCarriesTheAcquisitionLeaseGeneration(t *testin
 	}
 
 	librarytest.AmendTrack(loaded, func(s *librarytest.TrackSnapshot) {
-		s.Title = "renamed " + uuid.New().String()
+		s.Title = "renamed " + ids.Real().String()
 		s.AcquisitionFence = 99
 	})
 	if err := repo.Update(ctx, loaded, loaded.Version()); err != nil {
@@ -1126,8 +1122,8 @@ func TestPostgresTrackRepo_GetByIDCarriesTheAcquisitionLeaseGeneration(t *testin
 func TestPostgresTrackRepo_UpdateOfARelabelledTrackPersistsTheSixLabelColumns(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	track := newTestTrackForDB(t, userId)
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
@@ -1143,7 +1139,7 @@ func TestPostgresTrackRepo_UpdateOfARelabelledTrackPersistsTheSixLabelColumns(t 
 	if err := loaded.RelabelAsRecording(mbid, "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", music.KnownTrackLength(194), clock.Now); err != nil {
 		t.Fatal(err)
 	}
-	if err := loaded.MarkReady("s3://bucket/test-"+uuid.New().String()+".opus", ids.Real); err != nil {
+	if err := loaded.MarkReady("s3://bucket/test-"+ids.Real().String()+".opus", ids.Real); err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.Update(ctx, loaded, loaded.Version()); err != nil {
@@ -1190,8 +1186,8 @@ func addAndLoadForRelabel(ctx context.Context, t *testing.T, repo *persistence.P
 func TestPostgresTrackRepo_ARelabelOntoAnotherOfTheUsersTracksFailsAndLandsNothing(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	existing, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It’s Only Love (classic version)", Artist: "Bryan Adams", Album: "It’s Only Love"}, clock.Now, ids.Real)
 	if err != nil {
@@ -1207,7 +1203,7 @@ func TestPostgresTrackRepo_ARelabelOntoAnotherOfTheUsersTracksFailsAndLandsNothi
 	if err := loaded.RelabelAsRecording("25d68187-ee71-4f06-9e58-0b49d66bf8a8", "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", music.KnownTrackLength(194), clock.Now); err != nil {
 		t.Fatal(err)
 	}
-	if err := loaded.MarkReady("s3://bucket/test-"+uuid.New().String()+".opus", ids.Real); err != nil {
+	if err := loaded.MarkReady("s3://bucket/test-"+ids.Real().String()+".opus", ids.Real); err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.Update(ctx, loaded, loaded.Version()); err == nil {
@@ -1229,10 +1225,10 @@ func TestPostgresTrackRepo_ARelabelOntoAnotherOfTheUsersTracksFailsAndLandsNothi
 func TestPostgresTrackRepo_AStaleRelabelWritesNoLabelColumns(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
-	studio, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It's Only Love " + uuid.New().String()[:8], Artist: "Bryan Adams", Album: "Reckless"}, clock.Now, ids.Real)
+	studio, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It's Only Love " + ids.Real().String()[:8], Artist: "Bryan Adams", Album: "Reckless"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1241,7 +1237,7 @@ func TestPostgresTrackRepo_AStaleRelabelWritesNoLabelColumns(t *testing.T) {
 	if err := loaded.RelabelAsRecording("25d68187-ee71-4f06-9e58-0b49d66bf8a8", "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", music.KnownTrackLength(194), clock.Now); err != nil {
 		t.Fatal(err)
 	}
-	if err := loaded.MarkReady("s3://bucket/test-"+uuid.New().String()+".opus", ids.Real); err != nil {
+	if err := loaded.MarkReady("s3://bucket/test-"+ids.Real().String()+".opus", ids.Real); err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.Update(ctx, loaded, loaded.Version()+1); !errors.Is(err, domain.ErrTrackVersionConflict) {
@@ -1260,10 +1256,10 @@ func TestPostgresTrackRepo_AStaleRelabelWritesNoLabelColumns(t *testing.T) {
 func TestPostgresTrackRepo_ARelabelThatClearsYearISRCAndLengthStoresNulls(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
-	studio, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It's Only Love " + uuid.New().String()[:8], Artist: "Bryan Adams", Album: "Reckless"}, clock.Now, ids.Real)
+	studio, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It's Only Love " + ids.Real().String()[:8], Artist: "Bryan Adams", Album: "Reckless"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1306,10 +1302,10 @@ func TestPostgresTrackRepo_ARelabelThatClearsYearISRCAndLengthStoresNulls(t *tes
 func TestPostgresTrackRepo_AReloadedRelabelledTrackDoesNotRewriteLabelsOnItsNextWrite(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
-	studio, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It's Only Love " + uuid.New().String()[:8], Artist: "Bryan Adams", Album: "Reckless"}, clock.Now, ids.Real)
+	studio, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It's Only Love " + ids.Real().String()[:8], Artist: "Bryan Adams", Album: "Reckless"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1317,7 +1313,7 @@ func TestPostgresTrackRepo_AReloadedRelabelledTrackDoesNotRewriteLabelsOnItsNext
 	if err := loaded.RelabelAsRecording("25d68187-ee71-4f06-9e58-0b49d66bf8a8", "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", music.KnownTrackLength(194), clock.Now); err != nil {
 		t.Fatal(err)
 	}
-	if err := loaded.MarkReady("s3://bucket/test-"+uuid.New().String()+".opus", ids.Real); err != nil {
+	if err := loaded.MarkReady("s3://bucket/test-"+ids.Real().String()+".opus", ids.Real); err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.Update(ctx, loaded, loaded.Version()); err != nil {
@@ -1336,7 +1332,7 @@ func TestPostgresTrackRepo_AReloadedRelabelledTrackDoesNotRewriteLabelsOnItsNext
 		studio.ID().UUID(), userId.UUID(), editedTitle); err != nil {
 		t.Fatalf("concurrent metadata edit failed: %v", err)
 	}
-	if err := reloaded.ReplaceAudio("s3://bucket/test-"+uuid.New().String()+".opus", ids.Real); err != nil {
+	if err := reloaded.ReplaceAudio("s3://bucket/test-"+ids.Real().String()+".opus", ids.Real); err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.Update(ctx, reloaded, reloaded.Version()); err != nil {
@@ -1408,8 +1404,8 @@ const ownedRefsPageSQL = "FROM tracks WHERE user_id = $1 AND id > $2"
 const readyAudioPageSQL = "WHERE acquisition_status = $3 AND audio_ref IS NOT NULL AND id > $1"
 
 func TestPostgresTrackRepo_TrackListsStopAtTheirCeilingInLibraryPages(t *testing.T) {
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 	seedBulkTracks(ctx, t, dbtest.Pool(t), userId, trackListCeiling+1)
 	pool, trace := tracedPool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
@@ -1477,7 +1473,7 @@ func TestPostgresTrackRepo_ListForUser_CountsOnlyWhenThePageCannotProveTheTotal(
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			userId := ids.NewUserId(uuid.New())
+			userId := ids.NewUserId(ids.Real())
 			seedBulkTracks(t.Context(), t, plain, userId, tc.seeded)
 			pool, trace := tracedPool(t)
 			if tc.betweenPageAndCount != nil {
@@ -1497,9 +1493,9 @@ func TestPostgresTrackRepo_ListForUser_CountsOnlyWhenThePageCannotProveTheTotal(
 }
 
 func TestPostgresTrackRepo_ListForUser_ReturnsTheCountsFailure(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	seedBulkTracks(ctx, t, dbtest.Pool(t), userId, 60)
 	pool, trace := tracedPool(t)
 	trace.afterNextQuery(cancel)

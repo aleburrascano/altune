@@ -3,6 +3,7 @@ package timingtest
 import (
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/clock"
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -13,6 +14,21 @@ import (
 func After(d time.Duration) <-chan time.Time {
 	fired, _ := clock.NewTimer(d)
 	return fired
+}
+
+func CancelAfter(ctx context.Context, t testing.TB, d time.Duration) context.Context {
+	cancelled, cancel := context.WithCancel(ctx)
+	t.Cleanup(cancel)
+	fired, stop := clock.NewTimer(d)
+	t.Cleanup(func() { stop() })
+	background.Go(ctx, "cancel after", func() {
+		select {
+		case <-fired:
+			cancel()
+		case <-cancelled.Done():
+		}
+	})
+	return cancelled
 }
 
 func ExpectPanic(t testing.TB, what string, fn func()) {

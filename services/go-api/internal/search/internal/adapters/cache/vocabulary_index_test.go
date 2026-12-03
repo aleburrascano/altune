@@ -52,7 +52,7 @@ func newRecordingVocabStore(t *testing.T) (*cache.RedisVocabularyStore, *pipelin
 }
 
 func TestVocabularyStore_OversizedTerm_NotIndexed(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	oversized := strings.Repeat("a", domain.MaxVocabularyTermRunes+1)
 
 	store, rec := newRecordingVocabStore(t)

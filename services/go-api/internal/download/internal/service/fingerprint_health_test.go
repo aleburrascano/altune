@@ -24,8 +24,8 @@ func TestTracker_VerifiedStaysFalseUntilALookupSucceeds(t *testing.T) {
 	failing := service.NewFingerprintHealth(scriptedIdentifier{err: errors.New("invalid api key")})
 	working := service.NewFingerprintHealth(scriptedIdentifier{})
 
-	_, _ = failing.Identify(context.Background(), "a.opus", music.TrackLength{})
-	_, _ = working.Identify(context.Background(), "a.opus", music.TrackLength{})
+	_, _ = failing.Identify(t.Context(), "a.opus", music.TrackLength{})
+	_, _ = working.Identify(t.Context(), "a.opus", music.TrackLength{})
 
 	if failing.Verified() {
 		t.Error("Verified() = true after only failed lookups, want false")
@@ -63,7 +63,7 @@ func TestTracker_VerifiedFollowsTheLatestLookup(t *testing.T) {
 		{"success after failure", true},
 	}
 	for _, step := range steps {
-		_, _ = tracker.Identify(context.Background(), "a.opus", music.TrackLength{})
+		_, _ = tracker.Identify(t.Context(), "a.opus", music.TrackLength{})
 		if got := tracker.Verified(); got != step.want {
 			t.Errorf("Verified() after %s = %v, want %v", step.name, got, step.want)
 		}

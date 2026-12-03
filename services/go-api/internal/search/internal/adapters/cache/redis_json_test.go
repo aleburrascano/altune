@@ -3,7 +3,6 @@ package cache_test
 import (
 	"altune/go-api/internal/search/internal/adapters/cache"
 	"altune/go-api/internal/search/internal/domain"
-	"context"
 	"errors"
 	"testing"
 )
@@ -19,7 +18,7 @@ func TestCaches_RefuseAMissingSignal(t *testing.T) {
 
 func TestCaches_UnreachableRedis_ReadsDegrade(t *testing.T) {
 	client := unreachableRedisClient(t)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	t.Run("artwork Get is a clean miss", func(t *testing.T) {
 		c := built(cache.NewRedisArtworkCache(client, testSignal()))

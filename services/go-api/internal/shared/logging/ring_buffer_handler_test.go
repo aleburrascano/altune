@@ -2,11 +2,11 @@ package logging_test
 
 import (
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/timingtest"
 	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 )
@@ -155,7 +155,7 @@ func TestRingBuffer_SlowSubscriberDropsNotBlocks(t *testing.T) {
 	}()
 	select {
 	case <-done:
-	case <-time.After(10 * time.Second):
+	case <-timingtest.After(10 * time.Second):
 		t.Fatal("logging blocked on a subscriber that never drains")
 	}
 }
@@ -198,15 +198,13 @@ func TestRingBuffer_CountsNoDropWhileTheSubscriberKeepsUp(t *testing.T) {
 
 func TestRingBuffer_ConcurrentAppends(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	for range 8 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(t.Context(), func() {
 			for range 150 {
 				logger.Info("c")
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	if got := len(ring.Snapshot()); got != ringCapacity {

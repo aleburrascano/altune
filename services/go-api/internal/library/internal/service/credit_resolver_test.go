@@ -39,7 +39,7 @@ func TestFeaturedArtistResolver_SkipsOversizedCredits(t *testing.T) {
 		{Name: "Deezer Only", DeezerID: 259},
 	}})
 
-	got, err := resolver.Resolve(context.Background(), "Artist", "Title")
+	got, err := resolver.Resolve(t.Context(), "Artist", "Title")
 	if err != nil {
 		t.Fatalf("Resolve error = %v", err)
 	}
@@ -51,7 +51,7 @@ func TestFeaturedArtistResolver_SkipsOversizedCredits(t *testing.T) {
 func TestFeaturedArtistResolver_SkipsBlankNamedCredits(t *testing.T) {
 	resolver := service.NewFeaturedArtistResolver(fakeCredits{credits: []ports.FeaturedArtistCredit{{Name: "   ", DeezerID: 7}, {Name: "Guest"}}})
 
-	got, err := resolver.Resolve(context.Background(), "Artist", "Title")
+	got, err := resolver.Resolve(t.Context(), "Artist", "Title")
 	if err != nil {
 		t.Fatalf("Resolve error = %v", err)
 	}
@@ -65,7 +65,7 @@ func TestFeaturedArtistResolver_KeepsEachCreditsIdentityAsAFeaturedRole(t *testi
 		{Name: "  Guest  ", MBID: " f27ec8db-af05-4f36-916e-3d57f91ecf5e ", DeezerID: 259},
 	}})
 
-	got, err := resolver.Resolve(context.Background(), "Artist", "Title")
+	got, err := resolver.Resolve(t.Context(), "Artist", "Title")
 	if err != nil {
 		t.Fatalf("Resolve error = %v", err)
 	}

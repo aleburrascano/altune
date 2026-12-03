@@ -3,6 +3,7 @@ package httpserver_test
 import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/httpserver"
+	"altune/go-api/internal/shared/timingtest"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -105,10 +106,7 @@ func TestObserveRequests_AnObserverMayDeclineARequest(t *testing.T) {
 }
 
 func TestObserveRequests_RefusesANilClock(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Error("ObserveRequests(nil) did not panic, want a refusal at construction")
-		}
-	}()
-	httpserver.ObserveRequests(nil)
+	timingtest.ExpectPanic(t, "ObserveRequests(nil) did not panic, want a refusal at construction", func() {
+		httpserver.ObserveRequests(nil)
+	})
 }

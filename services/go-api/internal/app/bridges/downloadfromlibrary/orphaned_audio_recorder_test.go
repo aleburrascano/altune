@@ -9,8 +9,6 @@ import (
 	"errors"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 type stubQueue struct {
@@ -26,11 +24,11 @@ func (q *stubQueue) RecordOrphanedAudio(_ context.Context, o library.OrphanedAud
 func TestOrphanedAudioRecorderPassesFieldsThrough(t *testing.T) {
 	q := &stubQueue{}
 	orphan := download.OrphanedAudio{
-		AudioRef: "u/a.mp3", UserId: ids.NewUserId(uuid.New()), TrackId: ids.NewTrackId(),
+		AudioRef: "u/a.mp3", UserId: ids.NewUserId(ids.Real()), TrackId: ids.NewTrackId(),
 		NotBefore: time.Date(2026, 11, 28, 9, 30, 0, 0, time.UTC),
 	}
 
-	if err := downloadfromlibrary.NewOrphanedAudioRecorder(q).RecordOrphanedAudio(context.Background(), orphan); err != nil {
+	if err := downloadfromlibrary.NewOrphanedAudioRecorder(q).RecordOrphanedAudio(t.Context(), orphan); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -44,7 +42,7 @@ func TestOrphanedAudioRecorderReturnsQueueError(t *testing.T) {
 	boom := errors.New("queue down")
 	q := &stubQueue{err: boom}
 
-	err := downloadfromlibrary.NewOrphanedAudioRecorder(q).RecordOrphanedAudio(context.Background(), download.OrphanedAudio{})
+	err := downloadfromlibrary.NewOrphanedAudioRecorder(q).RecordOrphanedAudio(t.Context(), download.OrphanedAudio{})
 	if !errors.Is(err, boom) {
 		t.Errorf("got %v, want %v", err, boom)
 	}

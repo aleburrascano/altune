@@ -9,6 +9,7 @@ import (
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/requestuser"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
 	"errors"
@@ -21,8 +22,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 type recordingRepo struct {
@@ -78,13 +77,13 @@ func newHandler(repo ports.QueueStateRepository) *handler.QueueHandler {
 
 func savePut(t *testing.T, body string) *http.Request {
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/queue-state", strings.NewReader(body))
-	ctx := requestuser.ContextWithUserID(req.Context(), ids.NewUserId(uuid.New()))
+	ctx := requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real()))
 	return req.WithContext(ctx)
 }
 
 func deleteReq(t *testing.T) *http.Request {
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodDelete, "/queue-state", nil)
-	ctx := requestuser.ContextWithUserID(req.Context(), ids.NewUserId(uuid.New()))
+	ctx := requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real()))
 	return req.WithContext(ctx)
 }
 
@@ -248,7 +247,7 @@ func resavedSource(t *testing.T, resumed json.RawMessage) string {
 func resumedSource(t *testing.T, h *handler.QueueHandler) json.RawMessage {
 	t.Helper()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
-	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(uuid.New())))
+	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
 	rec := httptest.NewRecorder()
 
 	h.Routes().ServeHTTP(rec, req)
@@ -342,7 +341,7 @@ func getResume(t *testing.T, nowPlaying nowPlayingReader) (int, map[string]json.
 	}}
 	h := handler.MustNewQueueHandler(service.MustNewQueueService(repo, nowPlaying, clock.Now), handler.DefaultQueueSaveLimit(), clock.Now, noopRateLimitMetrics{})
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
-	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(uuid.New())))
+	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
 	rec := httptest.NewRecorder()
 
 	h.Routes().ServeHTTP(rec, req)
@@ -377,7 +376,7 @@ func TestHandleGet_FailedNowPlayingLookupIsDistinguishableFromAbsentTrack(t *tes
 
 func positionPut(t *testing.T, body string) *http.Request {
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/queue-state/position", strings.NewReader(body))
-	return req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(uuid.New())))
+	return req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
 }
 
 func TestHandleSavePosition_WritesPositionWithoutTheQueue(t *testing.T) {
@@ -475,18 +474,14 @@ func TestNewQueueHandler_RequiresItsClockAndMetrics(t *testing.T) {
 
 func TestMustNewQueueHandler_PanicsOnANilClock(t *testing.T) {
 	svc := service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, clock.Now)
-	defer func() {
-		if recover() == nil {
-			t.Fatal("MustNewQueueHandler accepted a nil clock")
-		}
-	}()
-
-	handler.MustNewQueueHandler(svc, handler.DefaultQueueSaveLimit(), nil, noopRateLimitMetrics{})
+	timingtest.ExpectPanic(t, "MustNewQueueHandler accepted a nil clock", func() {
+		handler.MustNewQueueHandler(svc, handler.DefaultQueueSaveLimit(), nil, noopRateLimitMetrics{})
+	})
 }
 
 func TestHandleSavePosition_SharesTheQueueStateRateLimit(t *testing.T) {
 	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, clock.Now), handler.QueueSaveLimit{Every: time.Hour, Burst: 1}, clock.Now, noopRateLimitMetrics{})
-	user := ids.NewUserId(uuid.New())
+	user := ids.NewUserId(ids.Real())
 	as := func(req *http.Request) *http.Request {
 		return req.WithContext(requestuser.ContextWithUserID(req.Context(), user))
 	}
@@ -507,7 +502,7 @@ func TestHandleGet_ResponseIsUncached(t *testing.T) {
 		NaturalOrder: []domain.TrackID{"00000000-0000-4000-8000-000000000001"},
 	}}, absentNowPlaying{}, clock.Now), handler.DefaultQueueSaveLimit(), clock.Now, noopRateLimitMetrics{})
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
-	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(uuid.New())))
+	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
 	rec := httptest.NewRecorder()
 
 	h.Routes().ServeHTTP(rec, req)
@@ -695,7 +690,7 @@ func asUser(req *http.Request, user ids.UserId) *http.Request {
 
 func TestHandleSavePosition_CaseDifferingTrackIdIsNotAConflict(t *testing.T) {
 	h := newHandler(&exactPositionRepo{})
-	user := ids.NewUserId(uuid.New())
+	user := ids.NewUserId(ids.Real())
 	saved := httptest.NewRecorder()
 	h.Routes().ServeHTTP(saved, asUser(savePut(t, `{"track_ids":["3F2504E0-4F89-11D3-9A0C-0305E82C3301"],"current_index":0,"repeat_mode":"off"}`), user))
 	if saved.Code != http.StatusNoContent {

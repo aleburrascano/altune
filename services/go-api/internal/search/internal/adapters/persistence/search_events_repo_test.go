@@ -9,19 +9,16 @@ import (
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/timingtest"
-	"context"
 	"encoding/json"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 func TestPostgresEventStore_AppendAndRead(t *testing.T) {
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	t.Cleanup(func() {
 		_, _ = pool.Exec(timingtest.CleanupContext(t),
@@ -74,8 +71,8 @@ func TestPostgresEventStore_AppendAndRead(t *testing.T) {
 func TestPostgresEventStore_Append_StoresTheCorrelationIdOnlyWhenGiven(t *testing.T) {
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 	t.Cleanup(func() {
 		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM search_events WHERE user_id = $1`, userId.UUID())
 	})
@@ -107,8 +104,8 @@ func TestPostgresEventStore_Append_StoresTheCorrelationIdOnlyWhenGiven(t *testin
 func TestPostgresEventStore_NilPayloadAndQuery(t *testing.T) {
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	t.Cleanup(func() {
 		_, _ = pool.Exec(timingtest.CleanupContext(t),
@@ -153,9 +150,9 @@ func TestPostgresEventStore_Append_StampsAnEventWithoutATimeFromTheInjectedClock
 	pool := dbtest.Pool(t)
 	manual := clocktest.NewManual(time.Date(2026, time.March, 4, 10, 0, 0, 0, time.UTC))
 	store := persistence.NewPostgresEventStore(pool, manual.Func())
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.WithoutCancel(t.Context()), `DELETE FROM search_events WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM search_events WHERE user_id = $1`, userId.UUID())
 	})
 
 	if err := store.Append(t.Context(), domain.InteractionEvent{UserId: userId, Type: domain.InteractionTypePlay}); err != nil {
@@ -172,11 +169,7 @@ func TestPostgresEventStore_Append_StampsAnEventWithoutATimeFromTheInjectedClock
 }
 
 func TestNewPostgresEventStore_PanicsOnANilClock(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Fatal("NewPostgresEventStore without a clock did not panic")
-		}
-	}()
-
-	persistence.NewPostgresEventStore(nil, nil)
+	timingtest.ExpectPanic(t, "NewPostgresEventStore without a clock did not panic", func() {
+		persistence.NewPostgresEventStore(nil, nil)
+	})
 }

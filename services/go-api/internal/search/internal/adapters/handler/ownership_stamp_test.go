@@ -9,6 +9,7 @@ import (
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"net/http"
 	"regexp"
@@ -166,7 +167,7 @@ func TestOwnershipGolden_AlbumTracksStampsAndFills(t *testing.T) {
 
 	select {
 	case <-filler.done:
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("track number fill never ran")
 	}
 	bg.Wait()

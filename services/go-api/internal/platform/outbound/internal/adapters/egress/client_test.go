@@ -19,13 +19,9 @@ func TestNewClient_RefusesANonPositiveTimeout(t *testing.T) {
 }
 
 func TestMustNewClient_PanicsOnANonPositiveTimeout(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Fatal("MustNewClient(0) did not panic")
-		}
-	}()
-
-	egress.MustNewClient(0, nil)
+	timingtest.ExpectPanic(t, "MustNewClient(0) did not panic", func() {
+		egress.MustNewClient(0, nil)
+	})
 }
 
 func TestNewClient_NilTransportKeepsTheNetHTTPDefault(t *testing.T) {

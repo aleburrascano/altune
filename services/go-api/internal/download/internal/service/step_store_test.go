@@ -10,6 +10,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/music"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"regexp"
@@ -19,8 +20,6 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 var errDeleteFailed = errors.New("object store unavailable")
@@ -171,12 +170,12 @@ func (s storing) execute(opts ...acquireTweak) error {
 func (s storing) executeStaged(stages service.StagePorts, opts ...acquireTweak) error {
 	s.t.Helper()
 	svc := mustAcquisitionServices(s.ledger, sourceFor(s.track), s.store, scratchfiles.New(), noVerification(), stages, opts...)
-	return svc.Execute(context.Background(), domain.AcquisitionJob{UserID: s.track.UserId, TrackID: s.track.ID})
+	return svc.Execute(s.t.Context(), domain.AcquisitionJob{UserID: s.track.UserId, TrackID: s.track.ID})
 }
 
 func pending(title, artist, album string) memory.LedgerTrack {
 	return memory.LedgerTrack{TrackSnapshot: domain.TrackSnapshot{
-		ID: ids.NewTrackId(), UserId: ids.NewUserId(uuid.New()),
+		ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real()),
 		Title: title, Artist: artist, Album: album, Status: domain.TrackPending,
 	}}
 }
@@ -243,7 +242,7 @@ func TestStore_AReplaceStagesItsOwnPrefixedRef(t *testing.T) {
 
 	svc := mustAcquisitionServices(ledger, service.NewSourceRegistry(freshAudioSource{}), store,
 		scratchfiles.New(), noVerification(), noStages(), withTestStoreKeyPrefix("staging/"))
-	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: served.userID, TrackID: served.trackID}); err != nil {
+	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: served.userID, TrackID: served.trackID}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
 
@@ -286,7 +285,7 @@ func TestStore_AFailedStoreWriteIsReportedAsTheStoreStep(t *testing.T) {
 func TestStore_ACancelledWriteSettlesTheTrackAsCancelled(t *testing.T) {
 	track := pending("Song", "Artist", "Album")
 	ledger := memory.NewLedger(track)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	store := cancellingStore{objectStore: &objectStore{objects: map[string]string{}}, cancel: cancel}
 	svc := mustAcquisitionServices(ledger, sourceFor(track), store,
@@ -487,7 +486,7 @@ func TestStore_AReplaceStagesItsOwnRefEvenWhenAnotherTrackServesTheCanonicalRef(
 	svc := mustAcquisitionServices(served.ledger, service.NewSourceRegistry(freshAudioSource{}), store,
 		scratchfiles.New(), noVerification(), noStages())
 
-	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: served.userID, TrackID: served.trackID}); err != nil {
+	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: served.userID, TrackID: served.trackID}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
 
@@ -521,7 +520,7 @@ func TestStoreRollback_DeletesAFreshlyStagedReplaceAndKeepsTheServedAudio(t *tes
 	svc := mustAcquisitionServices(served.ledger, service.NewSourceRegistry(freshAudioSource{}), store,
 		scratchfiles.New(), noVerification(), noStages())
 
-	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: served.userID, TrackID: served.trackID}); err == nil {
+	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: served.userID, TrackID: served.trackID}); err == nil {
 		t.Fatal("ExecuteReplace succeeded, want the failed commit")
 	}
 
@@ -572,7 +571,7 @@ func TestStoreRollback_WaitsLongerBeforeEachRetryOfTheDelete(t *testing.T) {
 		store.failDeletes = 1 << 30
 		step := mustNewStoreStep(store, scratchfiles.New(), downloadtest.SilentAudioProber(), service.MustDirectDeleteOrphans(store), downloadtest.SilentAudioRefLookup())
 
-		err := step.Rollback(context.Background(), &service.AcquisitionContext{AudioRef: "u/song.mp3"})
+		err := step.Rollback(t.Context(), &service.AcquisitionContext{AudioRef: "u/song.mp3"})
 
 		if err == nil {
 			t.Fatal("Rollback succeeded, want the permanent delete failure")
@@ -595,8 +594,7 @@ func TestStoreRollback_StopsWaitingBetweenDeleteRetriesWhenTheContextIsCancelled
 		store := &timingStore{recordingStore: newRecordingStore()}
 		store.failDeletes = 1 << 30
 		step := mustNewStoreStep(store, scratchfiles.New(), downloadtest.SilentAudioProber(), service.MustDirectDeleteOrphans(store), downloadtest.SilentAudioRefLookup())
-		ctx, cancel := context.WithCancel(context.Background())
-		time.AfterFunc(10*time.Millisecond, cancel)
+		ctx := timingtest.CancelAfter(t.Context(), t, 10*time.Millisecond)
 		start := clock.Now()
 
 		err := step.Rollback(ctx, &service.AcquisitionContext{AudioRef: "u/song.mp3"})
@@ -682,7 +680,7 @@ func TestStoreRollback_KeepsAudioWhenTheReferenceCheckFails(t *testing.T) {
 
 func TestStoreRollback_DeletesTheAudioAfterTheJobContextIsCancelled(t *testing.T) {
 	track := pending("Song", "Artist", "Album")
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	ledger := cancellingCompleteLedger{Ledger: memory.NewLedger(track), cancel: cancel}
 	store := newRecordingStore()

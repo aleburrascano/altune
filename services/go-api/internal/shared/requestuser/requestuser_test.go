@@ -5,23 +5,20 @@ import (
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/requestuser"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 func TestUserIDFromContext(t *testing.T) {
 	t.Run("present", func(t *testing.T) {
-		uid := ids.NewUserId(uuid.New())
-		ctx := requestuser.ContextWithUserID(context.Background(), uid)
+		uid := ids.NewUserId(ids.Real())
+		ctx := requestuser.ContextWithUserID(t.Context(), uid)
 
 		got, ok := requestuser.UserIDFromContext(ctx)
 		if !ok {
@@ -33,7 +30,7 @@ func TestUserIDFromContext(t *testing.T) {
 	})
 
 	t.Run("absent", func(t *testing.T) {
-		got, ok := requestuser.UserIDFromContext(context.Background())
+		got, ok := requestuser.UserIDFromContext(t.Context())
 		if ok {
 			t.Fatal("expected ok=false, got true")
 		}
@@ -47,7 +44,7 @@ func TestTokenExpiryFromContext(t *testing.T) {
 	t.Run("present", func(t *testing.T) {
 		want := time.Date(2026, 9, 25, 12, 0, 0, 0, time.UTC)
 
-		got, ok := requestuser.TokenExpiryFromContext(requestuser.ContextWithTokenExpiry(context.Background(), want))
+		got, ok := requestuser.TokenExpiryFromContext(requestuser.ContextWithTokenExpiry(t.Context(), want))
 
 		if !ok || !got.Equal(want) {
 			t.Fatalf("got %v, %v; want %v, true", got, ok, want)
@@ -55,7 +52,7 @@ func TestTokenExpiryFromContext(t *testing.T) {
 	})
 
 	t.Run("absent", func(t *testing.T) {
-		got, ok := requestuser.TokenExpiryFromContext(context.Background())
+		got, ok := requestuser.TokenExpiryFromContext(t.Context())
 
 		if ok || !got.IsZero() {
 			t.Fatalf("got %v, %v; want zero time, false", got, ok)
@@ -64,14 +61,14 @@ func TestTokenExpiryFromContext(t *testing.T) {
 }
 
 func TestUntilTokenExpiry_EndsAtExpiryWithCause(t *testing.T) {
-	parent := requestuser.ContextWithTokenExpiry(context.Background(), clock.Now().Add(20*time.Millisecond))
+	parent := requestuser.ContextWithTokenExpiry(t.Context(), clock.Now().Add(20*time.Millisecond))
 
 	ctx, cancel := requestuser.UntilTokenExpiry(parent)
 	defer cancel()
 
 	select {
 	case <-ctx.Done():
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("context outlived the token expiry")
 	}
 	if cause := context.Cause(ctx); !errors.Is(cause, requestuser.ErrTokenExpired) {
@@ -81,7 +78,7 @@ func TestUntilTokenExpiry_EndsAtExpiryWithCause(t *testing.T) {
 
 func TestUntilTokenExpiry_UnknownExpiryEndsOnlyWithParent(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		ctx, cancel := requestuser.UntilTokenExpiry(context.Background())
+		ctx, cancel := requestuser.UntilTokenExpiry(t.Context())
 		defer cancel()
 
 		time.Sleep(time.Hour)
@@ -98,7 +95,7 @@ func TestUntilTokenExpiry_UnknownExpiryEndsOnlyWithParent(t *testing.T) {
 }
 
 func TestUntilTokenExpiry_UnknownExpiryEndsWithParent(t *testing.T) {
-	parent, cancelParent := context.WithCancel(context.Background())
+	parent, cancelParent := context.WithCancel(t.Context())
 	ctx, cancel := requestuser.UntilTokenExpiry(parent)
 	defer cancel()
 
@@ -106,7 +103,7 @@ func TestUntilTokenExpiry_UnknownExpiryEndsWithParent(t *testing.T) {
 
 	select {
 	case <-ctx.Done():
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("context outlived its parent")
 	}
 	if errors.Is(context.Cause(ctx), requestuser.ErrTokenExpired) {
@@ -116,7 +113,7 @@ func TestUntilTokenExpiry_UnknownExpiryEndsWithParent(t *testing.T) {
 
 func TestUntilTokenExpiry_ExpiryPassingBetweenTicks(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		parent := requestuser.ContextWithTokenExpiry(context.Background(), clock.Now().Add(60*time.Millisecond))
+		parent := requestuser.ContextWithTokenExpiry(t.Context(), clock.Now().Add(60*time.Millisecond))
 		ctx, cancel := requestuser.UntilTokenExpiry(parent)
 		defer cancel()
 
@@ -149,8 +146,8 @@ func TestErrTokenExpired_LookAlikeIsNotTheSentinel(t *testing.T) {
 
 func TestUserID(t *testing.T) {
 	t.Run("returns the signed-in user", func(t *testing.T) {
-		uid := ids.NewUserId(uuid.New())
-		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil).WithContext(requestuser.ContextWithUserID(context.Background(), uid))
+		uid := ids.NewUserId(ids.Real())
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil).WithContext(requestuser.ContextWithUserID(t.Context(), uid))
 
 		if got := requestuser.UserID(req); got.UUID() != uid.UUID() {
 			t.Errorf("UserID = %v, want %v", got.UUID(), uid.UUID())
@@ -158,15 +155,9 @@ func TestUserID(t *testing.T) {
 	})
 
 	t.Run("a route without the auth middleware fails closed", func(t *testing.T) {
-		defer func() {
-			if got := recover(); !strings.Contains(fmt.Sprint(got), "no signed-in user") {
-				t.Errorf("recovered %v, want the no-signed-in-user panic", got)
-			}
-		}()
-
-		requestuser.UserID(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
-
-		t.Error("UserID returned for a request with no user")
+		timingtest.ExpectPanicContaining(t, "no signed-in user", func() {
+			requestuser.UserID(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
+		})
 	})
 }
 
@@ -216,7 +207,7 @@ func TestLimitPerUser_GivesEachUserTheirOwnBucketAndSkipsTheAnonymous(t *testing
 		handler.ServeHTTP(rec, req)
 		return rec.Code
 	}
-	alice, bob := ids.NewUserId(uuid.New()), ids.NewUserId(uuid.New())
+	alice, bob := ids.NewUserId(ids.Real()), ids.NewUserId(ids.Real())
 
 	first, again, other := call(&alice), call(&alice), call(&bob)
 	anonymous := []int{call(nil), call(nil)}

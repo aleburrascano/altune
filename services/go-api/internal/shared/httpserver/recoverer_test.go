@@ -1,6 +1,7 @@
 package httpserver_test
 
 import (
+	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/httpserver"
 	"encoding/json"
@@ -68,16 +69,18 @@ func TestRecoverer_RepanicsErrAbortHandler(t *testing.T) {
 	}))
 	rec := httptest.NewRecorder()
 
-	defer func() {
-		got, _ := recover().(error)
-		if !errors.Is(got, http.ErrAbortHandler) {
-			t.Fatalf("recovered %v, want http.ErrAbortHandler re-panicked", got)
-		}
-		if rec.Body.Len() != 0 {
-			t.Errorf("body = %q, want no error body on abort", rec.Body.String())
-		}
-	}()
-	handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/abort", nil))
+	var panicked *background.PanicError
+	if !errors.As(background.Try("serve", func() {
+		handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/abort", nil))
+	}), &panicked) {
+		t.Fatal("no panic, want http.ErrAbortHandler re-panicked")
+	}
+	if got, _ := panicked.Value.(error); !errors.Is(got, http.ErrAbortHandler) {
+		t.Fatalf("recovered %v, want http.ErrAbortHandler re-panicked", panicked.Value)
+	}
+	if rec.Body.Len() != 0 {
+		t.Errorf("body = %q, want no error body on abort", rec.Body.String())
+	}
 }
 
 func TestRecoverer_PanicAfterHeadersSentKeepsTheSentResponse(t *testing.T) {

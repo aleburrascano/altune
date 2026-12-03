@@ -24,8 +24,9 @@ type fixedBackoff time.Duration
 
 func (b fixedBackoff) Backoff(int) time.Duration { return time.Duration(b) }
 
-func startConsumer(c streamConsumer) func() {
-	ctx, cancel := context.WithCancel(context.Background())
+func startConsumer(t *testing.T, c streamConsumer) func() {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() {
 		defer close(done)

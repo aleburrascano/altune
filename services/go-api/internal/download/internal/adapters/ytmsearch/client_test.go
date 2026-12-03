@@ -42,7 +42,7 @@ func fixtureServer(t *testing.T, requests *[]recordedRequest) *httptest.Server {
 		if len(raw) > 0 {
 			if err := json.Unmarshal(raw, &body); err != nil {
 				t.Errorf("decode the request body %q: %v", raw, err)
-				http.Error(w, "bad request body", http.StatusBadRequest)
+				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
 		}
@@ -94,7 +94,7 @@ func TestClientWatch_PostsTheWebRemixNextRequestAndParsesIt(t *testing.T) {
 	var requests []recordedRequest
 	client := clientFor(fixtureServer(t, &requests), time.Second)
 
-	got, err := client.Watch(context.Background(), "u4GAeAYGAqE")
+	got, err := client.Watch(t.Context(), "u4GAeAYGAqE")
 	if err != nil {
 		t.Fatalf("Watch: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestClientSearchSongs_PostsTheQueryWithTheSongsFilter(t *testing.T) {
 	var requests []recordedRequest
 	client := clientFor(fixtureServer(t, &requests), time.Second)
 
-	songs, err := client.SearchSongs(context.Background(), "2021 Vibes LUCKI")
+	songs, err := client.SearchSongs(t.Context(), "2021 Vibes LUCKI")
 	if err != nil {
 		t.Fatalf("SearchSongs: %v", err)
 	}
@@ -136,7 +136,7 @@ func TestClientOEmbed_FetchesTheWatchURL(t *testing.T) {
 	var requests []recordedRequest
 	client := clientFor(fixtureServer(t, &requests), time.Second)
 
-	got, err := client.OEmbed(context.Background(), "XDC3uH1FSgw")
+	got, err := client.OEmbed(t.Context(), "XDC3uH1FSgw")
 	if err != nil {
 		t.Fatalf("OEmbed: %v", err)
 	}
@@ -148,15 +148,15 @@ func TestClientOEmbed_FetchesTheWatchURL(t *testing.T) {
 
 func TestClient_NonOKStatusIsAnError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		http.Error(w, "nope", http.StatusTooManyRequests)
+		w.WriteHeader(http.StatusTooManyRequests)
 	}))
 	defer srv.Close()
 	client := clientFor(srv, time.Second)
 
-	if _, err := client.Watch(context.Background(), "XDC3uH1FSgw"); err == nil || !strings.Contains(err.Error(), "429") {
+	if _, err := client.Watch(t.Context(), "XDC3uH1FSgw"); err == nil || !strings.Contains(err.Error(), "429") {
 		t.Fatalf("err = %v, want a 429 error", err)
 	}
-	if _, err := client.OEmbed(context.Background(), "XDC3uH1FSgw"); err == nil {
+	if _, err := client.OEmbed(t.Context(), "XDC3uH1FSgw"); err == nil {
 		t.Fatal("want an oembed status error")
 	}
 }
@@ -169,7 +169,7 @@ func TestClient_TimeoutBoundsAHungEndpoint(t *testing.T) {
 	client := clientFor(srv, 30*time.Millisecond)
 
 	start := clock.Now()
-	_, err := client.SearchSongs(context.Background(), "anything")
+	_, err := client.SearchSongs(t.Context(), "anything")
 
 	if err == nil {
 		t.Fatal("want a timeout error")
@@ -210,8 +210,8 @@ func TestClient_AnOutageIsSourceUnavailable(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			client := clientFor(tc.srv, tc.timeout)
 
-			_, searchErr := client.SearchSongs(context.Background(), "anything")
-			_, watchErr := client.Watch(context.Background(), "XDC3uH1FSgw")
+			_, searchErr := client.SearchSongs(t.Context(), "anything")
+			_, watchErr := client.Watch(t.Context(), "XDC3uH1FSgw")
 
 			for name, err := range map[string]error{"SearchSongs": searchErr, "Watch": watchErr} {
 				if !isSourceUnavailable(err) {
@@ -238,7 +238,7 @@ func TestClient_ACancelledCallerIsNotAnOutage(t *testing.T) {
 	t.Cleanup(srv.Close)
 	t.Cleanup(func() { close(hung) })
 	client := clientFor(srv, time.Minute)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	go func() {
 		select {
@@ -264,8 +264,8 @@ func TestClient_AnOutageNamesYtmsearchAsTheUnavailableSource(t *testing.T) {
 		t.Cleanup(srv.Close)
 		client := clientFor(srv, time.Second)
 
-		_, searchErr := client.SearchSongs(context.Background(), "anything")
-		_, watchErr := client.Watch(context.Background(), "XDC3uH1FSgw")
+		_, searchErr := client.SearchSongs(t.Context(), "anything")
+		_, watchErr := client.Watch(t.Context(), "XDC3uH1FSgw")
 
 		for name, err := range map[string]error{"SearchSongs": searchErr, "Watch": watchErr} {
 			var unavailable *domain.SourceUnavailableError
@@ -287,7 +287,7 @@ func TestClient_ACallerDeadlineIsNotAnOutage(t *testing.T) {
 		"SearchSongs": func(ctx context.Context) error { _, err := client.SearchSongs(ctx, "anything"); return err },
 		"Watch":       func(ctx context.Context) error { _, err := client.Watch(ctx, "XDC3uH1FSgw"); return err },
 	} {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Millisecond)
 		err := call(ctx)
 		cancel()
 		if !errors.Is(err, context.DeadlineExceeded) || isSourceUnavailable(err) {
@@ -300,7 +300,7 @@ func TestClient_AnAlreadyCancelledCallerIsNotAnOutageEvenWhenTheServerIsDown(t *
 	refused := httptest.NewServer(http.NotFoundHandler())
 	refused.Close()
 	client := clientFor(refused, time.Second)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	_, searchErr := client.SearchSongs(ctx, "anything")
@@ -327,8 +327,8 @@ func TestClient_AConnectionDroppedMidResponseIsSourceUnavailable(t *testing.T) {
 	t.Cleanup(srv.Close)
 	client := clientFor(srv, time.Second)
 
-	_, searchErr := client.SearchSongs(context.Background(), "anything")
-	_, watchErr := client.Watch(context.Background(), "XDC3uH1FSgw")
+	_, searchErr := client.SearchSongs(t.Context(), "anything")
+	_, watchErr := client.Watch(t.Context(), "XDC3uH1FSgw")
 
 	for name, err := range map[string]error{"SearchSongs": searchErr, "Watch": watchErr} {
 		if !isSourceUnavailable(err) || errors.Is(err, context.Canceled) {
@@ -344,8 +344,8 @@ func TestClient_ItsOwnTimeoutSaysItTimedOut(t *testing.T) {
 	t.Cleanup(func() { close(hung) })
 	client := clientFor(srv, 30*time.Millisecond)
 
-	_, searchErr := client.SearchSongs(context.Background(), "anything")
-	_, watchErr := client.Watch(context.Background(), "XDC3uH1FSgw")
+	_, searchErr := client.SearchSongs(t.Context(), "anything")
+	_, watchErr := client.Watch(t.Context(), "XDC3uH1FSgw")
 
 	for name, err := range map[string]error{"SearchSongs": searchErr, "Watch": watchErr} {
 		if err == nil || !strings.Contains(err.Error(), "timed out after 30ms") {
@@ -364,7 +364,7 @@ func TestClient_WaitsForASharedBudgetSlotBeyondTheTimeout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := budget.Wait(context.Background()); err != nil {
+	if err := budget.Wait(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	slotBefore := budgetSlot(t, redisServer, budgetKey)
@@ -372,7 +372,7 @@ func TestClient_WaitsForASharedBudgetSlotBeyondTheTimeout(t *testing.T) {
 	var requests []recordedRequest
 	srv := fixtureServer(t, &requests)
 	client, err := ytmsearch.New(ytmsearch.Config{
-		HTTP:      &http.Client{Transport: budget.Transport(http.DefaultTransport)},
+		HTTP:      &http.Client{Transport: budget.Transport(outbound.DefaultTransport())},
 		MusicURL:  srv.URL,
 		OEmbedURL: srv.URL + "/oembed",
 		Timeout:   timeout,
@@ -381,7 +381,7 @@ func TestClient_WaitsForASharedBudgetSlotBeyondTheTimeout(t *testing.T) {
 		t.Fatalf("build the client: %v", err)
 	}
 
-	if _, err := client.SearchSongs(context.Background(), "waits for the shared budget"); err != nil {
+	if _, err := client.SearchSongs(t.Context(), "waits for the shared budget"); err != nil {
 		if errors.Is(err, outboundtest.ErrYouTubeMusicBudgetRefused) {
 			t.Fatalf("slot %v out under a %v timeout was refused: %v", interval, timeout, err)
 		}

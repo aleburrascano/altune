@@ -29,10 +29,10 @@ const redacted = "[REDACTED]"
 
 func drive(t *testing.T, b *service.LogsBucket) {
 	t.Helper()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	signals, _ := b.Collect(ctx)
-	b.Store(context.Background(), signals)
+	b.Store(t.Context(), signals)
 }
 
 func logsSnapData(t *testing.T, snap domain.Snapshot) service.LogsData {
@@ -55,13 +55,13 @@ func logsNewPumpSource() *logsPumpSource {
 
 func (p *logsPumpSource) Run(ctx context.Context) error {
 	defer close(p.stopped)
-	ticker := time.NewTicker(time.Millisecond)
-	defer ticker.Stop()
+	ticks, stop := clock.NewTicker(time.Millisecond)
+	defer stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-ticker.C:
+		case <-ticks:
 			select {
 			case p.ch <- domain.LogRecord{Level: "INFO", Message: "tick"}:
 			default:
@@ -203,7 +203,7 @@ func TestDegradeToSourceDown(t *testing.T) {
 	drive(t, b)
 	src.status = domain.StatusDown
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	if _, err := b.Collect(ctx); err == nil || !strings.Contains(err.Error(), "log source unreachable") {
 		t.Fatalf("Collect with down source returned %v, want the log-source-unreachable error", err)

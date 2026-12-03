@@ -9,6 +9,7 @@ import (
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"database/sql/driver"
 	"encoding/json"
@@ -86,7 +87,7 @@ const (
 )
 
 func testUser() ids.UserId {
-	return ids.NewUserId(uuid.New())
+	return ids.NewUserId(ids.Real())
 }
 
 func emptyQueueState(user ids.UserId) *domain.QueueState {
@@ -165,7 +166,7 @@ func TestGetForUser_CorruptRow_IncrementsMetric(t *testing.T) {
 	m := &recordingMetrics{}
 	repo := persistence.NewPostgresQueueStateRepository(rowQuerier{row: corruptRow{repeatMode: "sideways"}}, m, clock.Now)
 
-	if _, err := repo.GetForUser(context.Background(), testUser()); err == nil {
+	if _, err := repo.GetForUser(t.Context(), testUser()); err == nil {
 		t.Fatal("precondition: a corrupt stored row must still return an error")
 	}
 	if m.corruptStoredState != 1 {
@@ -185,7 +186,7 @@ func TestGetForUser_NullSourceReadsAsNoSource(t *testing.T) {
 	}
 	repo := persistence.NewPostgresQueueStateRepository(store, silentQueueStateMetrics{}, clock.Now)
 
-	got, err := repo.GetForUser(context.Background(), user)
+	got, err := repo.GetForUser(t.Context(), user)
 	if err != nil {
 		t.Fatalf("a NULL source_id must read back, got %v", err)
 	}
@@ -199,10 +200,10 @@ func TestGetForUser_HealthyRow_RecordsNoCorruption(t *testing.T) {
 	repo := persistence.NewPostgresQueueStateRepository(newFakeStore(), m, clock.Now)
 	user := testUser()
 
-	if err := repo.Upsert(context.Background(), emptyQueueState(user)); err != nil {
+	if err := repo.Upsert(t.Context(), emptyQueueState(user)); err != nil {
 		t.Fatalf("Upsert: %v", err)
 	}
-	if _, err := repo.GetForUser(context.Background(), user); err != nil {
+	if _, err := repo.GetForUser(t.Context(), user); err != nil {
 		t.Fatalf("GetForUser: %v", err)
 	}
 	if m.corruptStoredState != 0 {
@@ -215,7 +216,7 @@ func TestGetForUser_Timeout_IncrementsMetric(t *testing.T) {
 	repo := persistence.NewPostgresQueueStateRepository(timingOutQuerier{}, m, clock.Now)
 
 	err := runWithGuard(t, func() error {
-		_, err := repo.GetForUser(context.Background(), testUser())
+		_, err := repo.GetForUser(t.Context(), testUser())
 		return err
 	})
 	if !errors.Is(err, context.DeadlineExceeded) {
@@ -230,7 +231,7 @@ func TestDeleteForUser_ClientCancel_RecordsNoTimeout(t *testing.T) {
 	m := &recordingMetrics{}
 	repo := persistence.NewPostgresQueueStateRepository(timingOutQuerier{}, m, clock.Now)
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	if err := repo.DeleteForUser(ctx, testUser()); err == nil {
@@ -244,7 +245,7 @@ func TestDeleteForUser_ClientCancel_RecordsNoTimeout(t *testing.T) {
 func TestGetForUser_CorruptStoredRepeatMode_MapsToServerFault(t *testing.T) {
 	repo := persistence.NewPostgresQueueStateRepository(rowQuerier{row: corruptRow{repeatMode: "sideways"}}, silentQueueStateMetrics{}, clock.Now)
 
-	_, err := repo.GetForUser(context.Background(), testUser())
+	_, err := repo.GetForUser(t.Context(), testUser())
 	assertServerFault(t, err)
 }
 
@@ -252,7 +253,7 @@ func TestGetForUser_StoredQueueExceedsMax_MapsToServerFault(t *testing.T) {
 	oversized := make([]string, maxQueueLength+1)
 	repo := persistence.NewPostgresQueueStateRepository(rowQuerier{row: corruptRow{repeatMode: "off", trackIds: oversized}}, silentQueueStateMetrics{}, clock.Now)
 
-	_, err := repo.GetForUser(context.Background(), testUser())
+	_, err := repo.GetForUser(t.Context(), testUser())
 	assertServerFault(t, err)
 }
 
@@ -278,7 +279,7 @@ func TestUpsert_RejectsInvariantViolatingLiteral(t *testing.T) {
 		UpdatedAt:    clock.Now().UTC(),
 	}
 
-	err := repo.Upsert(context.Background(), invalid)
+	err := repo.Upsert(t.Context(), invalid)
 	if err == nil {
 		t.Fatal("Upsert accepted a QueueState whose CurrentIdx is out of range; a struct-literal bypass reached the database")
 	}
@@ -291,7 +292,7 @@ func TestUpsert_GuardsAgainstStaleClobber(t *testing.T) {
 	q := &capturingQuerier{}
 	repo := persistence.NewPostgresQueueStateRepository(q, silentQueueStateMetrics{}, clock.Now)
 
-	if err := repo.Upsert(context.Background(), emptyQueueState(testUser())); err != nil {
+	if err := repo.Upsert(t.Context(), emptyQueueState(testUser())); err != nil {
 		t.Fatalf("Upsert: %v", err)
 	}
 
@@ -322,7 +323,7 @@ func TestUpsert_OrdersSavesOnDatabaseClock(t *testing.T) {
 	fastClock := emptyQueueState(testUser())
 	fastClock.UpdatedAt = clock.Now().UTC().Add(time.Hour)
 
-	if err := repo.Upsert(context.Background(), fastClock); err != nil {
+	if err := repo.Upsert(t.Context(), fastClock); err != nil {
 		t.Fatalf("Upsert: %v", err)
 	}
 
@@ -342,7 +343,7 @@ var handlingEpoch = time.Date(2026, time.November, 26, 12, 0, 0, 0, time.UTC)
 func boundHandlingAge(t *testing.T, now clock.Func, state *domain.QueueState) driver.Valuer {
 	t.Helper()
 	q := &argsQuerier{}
-	if err := persistence.NewPostgresQueueStateRepository(q, silentQueueStateMetrics{}, now).Upsert(context.Background(), state); err != nil {
+	if err := persistence.NewPostgresQueueStateRepository(q, silentQueueStateMetrics{}, now).Upsert(t.Context(), state); err != nil {
 		t.Fatalf("Upsert: %v", err)
 	}
 	age, ok := q.args[8].(driver.Valuer)
@@ -384,7 +385,7 @@ func TestHandlingAge_FutureStampClampsToZero(t *testing.T) {
 func boundSaveGrace(t *testing.T) any {
 	t.Helper()
 	q := &argsQuerier{}
-	if err := persistence.NewPostgresQueueStateRepository(q, silentQueueStateMetrics{}, clock.Now).Upsert(context.Background(), emptyQueueState(testUser())); err != nil {
+	if err := persistence.NewPostgresQueueStateRepository(q, silentQueueStateMetrics{}, clock.Now).Upsert(t.Context(), emptyQueueState(testUser())); err != nil {
 		t.Fatalf("Upsert: %v", err)
 	}
 	return q.args[9]
@@ -429,7 +430,7 @@ func TestQueueStateOp_Deadline(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			q := &deadlineQuerier{}
-			if err := persistence.NewPostgresQueueStateRepository(q, silentQueueStateMetrics{}, clock.Now).DeleteForUser(context.Background(), testUser()); err != nil {
+			if err := persistence.NewPostgresQueueStateRepository(q, silentQueueStateMetrics{}, clock.Now).DeleteForUser(t.Context(), testUser()); err != nil {
 				t.Fatalf("DeleteForUser: %v", err)
 			}
 			if q.left > tt.want || q.left < tt.want-time.Second {
@@ -454,7 +455,7 @@ func (tagQuerier) QueryRow(_ context.Context, _ string, _ ...any) pgx.Row {
 func TestUpsert_GuardRejectedWriteIsReportedNotSilent(t *testing.T) {
 	repo := persistence.NewPostgresQueueStateRepository(tagQuerier{tag: "INSERT 0 0"}, silentQueueStateMetrics{}, clock.Now)
 
-	err := repo.Upsert(context.Background(), emptyQueueState(testUser()))
+	err := repo.Upsert(t.Context(), emptyQueueState(testUser()))
 
 	if !errors.Is(err, domain.ErrStaleQueueWrite) {
 		t.Fatalf("a write the stale guard rejected (0 rows) must return ErrStaleQueueWrite, got %v", err)
@@ -464,7 +465,7 @@ func TestUpsert_GuardRejectedWriteIsReportedNotSilent(t *testing.T) {
 func TestUpsert_AppliedWriteReportsSuccess(t *testing.T) {
 	repo := persistence.NewPostgresQueueStateRepository(tagQuerier{tag: "INSERT 0 1"}, silentQueueStateMetrics{}, clock.Now)
 
-	if err := repo.Upsert(context.Background(), emptyQueueState(testUser())); err != nil {
+	if err := repo.Upsert(t.Context(), emptyQueueState(testUser())); err != nil {
 		t.Fatalf("a write that affected one row must succeed, got %v", err)
 	}
 }
@@ -539,7 +540,7 @@ func (r storeRow) Scan(dest ...any) error {
 
 func TestDeleteForUser_ErasesStoredState(t *testing.T) {
 	repo := persistence.NewPostgresQueueStateRepository(newFakeStore(), silentQueueStateMetrics{}, clock.Now)
-	ctx := context.Background()
+	ctx := t.Context()
 	user := testUser()
 
 	state, err := domain.NewQueueState(domain.QueueStateInput{
@@ -575,7 +576,7 @@ func TestDeleteForUser_ErasesStoredState(t *testing.T) {
 func TestDeleteForUser_IsScopedToUser(t *testing.T) {
 	store := newFakeStore()
 	repo := persistence.NewPostgresQueueStateRepository(store, silentQueueStateMetrics{}, clock.Now)
-	ctx := context.Background()
+	ctx := t.Context()
 	target, other := testUser(), testUser()
 
 	for _, u := range []ids.UserId{target, other} {
@@ -600,7 +601,7 @@ func TestDeleteForUser_DerivesDeadlineWhenPoolBlocks(t *testing.T) {
 	repo := persistence.NewPostgresQueueStateRepository(timingOutQuerier{}, silentQueueStateMetrics{}, clock.Now)
 
 	err := runWithGuard(t, func() error {
-		return repo.DeleteForUser(context.Background(), testUser())
+		return repo.DeleteForUser(t.Context(), testUser())
 	})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
@@ -614,7 +615,7 @@ func runWithGuard(t *testing.T, call func() error) error {
 	select {
 	case err := <-done:
 		return err
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("call did not return; no per-call deadline was derived from the request context")
 		return nil
 	}
@@ -624,7 +625,7 @@ func TestUpsert_DerivesDeadlineWhenPoolBlocks(t *testing.T) {
 	repo := persistence.NewPostgresQueueStateRepository(timingOutQuerier{}, silentQueueStateMetrics{}, clock.Now)
 
 	err := runWithGuard(t, func() error {
-		return repo.Upsert(context.Background(), emptyQueueState(testUser()))
+		return repo.Upsert(t.Context(), emptyQueueState(testUser()))
 	})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
@@ -674,7 +675,7 @@ func TestUpdatePosition_BindsNoTrackList(t *testing.T) {
 	q := &positionQuerier{applied: true, matched: true}
 	repo := persistence.NewPostgresQueueStateRepository(q, silentQueueStateMetrics{}, clock.Now)
 
-	if err := repo.UpdatePosition(context.Background(), testPosition(t)); err != nil {
+	if err := repo.UpdatePosition(t.Context(), testPosition(t)); err != nil {
 		t.Fatalf("UpdatePosition: %v", err)
 	}
 
@@ -715,7 +716,7 @@ func TestUpdatePosition_ClassifiesUnappliedSaves(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := persistence.NewPostgresQueueStateRepository(&positionQuerier{applied: tt.applied, matched: tt.matched}, silentQueueStateMetrics{}, clock.Now)
 
-			err := repo.UpdatePosition(context.Background(), testPosition(t))
+			err := repo.UpdatePosition(t.Context(), testPosition(t))
 
 			if tt.want == nil {
 				if err != nil {
@@ -734,7 +735,7 @@ func TestUpdatePosition_RejectsInvariantViolatingLiteral(t *testing.T) {
 	q := &positionQuerier{applied: true, matched: true}
 	repo := persistence.NewPostgresQueueStateRepository(q, silentQueueStateMetrics{}, clock.Now)
 
-	err := repo.UpdatePosition(context.Background(), &domain.QueuePosition{UserId: testUser(), CurrentIdx: -1, CurrentTrackId: "t1"})
+	err := repo.UpdatePosition(t.Context(), &domain.QueuePosition{UserId: testUser(), CurrentIdx: -1, CurrentTrackId: "t1"})
 
 	var invalid *domain.ValidationError
 	if !errors.As(err, &invalid) {
@@ -750,7 +751,7 @@ func TestUpdatePosition_Timeout_IncrementsMetric(t *testing.T) {
 	repo := persistence.NewPostgresQueueStateRepository(timingOutQuerier{}, m, clock.Now)
 
 	err := runWithGuard(t, func() error {
-		return repo.UpdatePosition(context.Background(), testPosition(t))
+		return repo.UpdatePosition(t.Context(), testPosition(t))
 	})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
@@ -764,7 +765,7 @@ func TestGetForUser_DerivesDeadlineWhenPoolBlocks(t *testing.T) {
 	repo := persistence.NewPostgresQueueStateRepository(timingOutQuerier{}, silentQueueStateMetrics{}, clock.Now)
 
 	err := runWithGuard(t, func() error {
-		_, err := repo.GetForUser(context.Background(), testUser())
+		_, err := repo.GetForUser(t.Context(), testUser())
 		return err
 	})
 	if !errors.Is(err, context.DeadlineExceeded) {
@@ -823,18 +824,18 @@ var queueStateOps = []struct {
 	op   string
 	call func(*testing.T, ports.QueueStateRepository, ids.UserId) error
 }{
-	{op: "upsert", call: func(_ *testing.T, repo ports.QueueStateRepository, user ids.UserId) error {
-		return repo.Upsert(context.Background(), emptyQueueState(user))
+	{op: "upsert", call: func(t *testing.T, repo ports.QueueStateRepository, user ids.UserId) error {
+		return repo.Upsert(t.Context(), emptyQueueState(user))
 	}},
 	{op: "update_position", call: func(t *testing.T, repo ports.QueueStateRepository, user ids.UserId) error {
-		return repo.UpdatePosition(context.Background(), userPosition(t, user))
+		return repo.UpdatePosition(t.Context(), userPosition(t, user))
 	}},
-	{op: "get_for_user", call: func(_ *testing.T, repo ports.QueueStateRepository, user ids.UserId) error {
-		_, err := repo.GetForUser(context.Background(), user)
+	{op: "get_for_user", call: func(t *testing.T, repo ports.QueueStateRepository, user ids.UserId) error {
+		_, err := repo.GetForUser(t.Context(), user)
 		return err
 	}},
-	{op: "delete_for_user", call: func(_ *testing.T, repo ports.QueueStateRepository, user ids.UserId) error {
-		return repo.DeleteForUser(context.Background(), user)
+	{op: "delete_for_user", call: func(t *testing.T, repo ports.QueueStateRepository, user ids.UserId) error {
+		return repo.DeleteForUser(t.Context(), user)
 	}},
 }
 
@@ -872,7 +873,7 @@ func TestQueueStateOp_ClassifiedOutcome_EmitsNoFaultLine(t *testing.T) {
 		{outcome: "op timeout", act: func(t *testing.T) {
 			repo := persistence.NewPostgresQueueStateRepository(timingOutQuerier{}, silentQueueStateMetrics{}, clock.Now)
 			err := runWithGuard(t, func() error {
-				return repo.Upsert(context.Background(), emptyQueueState(testUser()))
+				return repo.Upsert(t.Context(), emptyQueueState(testUser()))
 			})
 			if !errors.Is(err, context.DeadlineExceeded) {
 				t.Fatalf("precondition: err = %v, want context.DeadlineExceeded", err)
@@ -880,7 +881,7 @@ func TestQueueStateOp_ClassifiedOutcome_EmitsNoFaultLine(t *testing.T) {
 		}},
 		{outcome: "client cancel", act: func(t *testing.T) {
 			repo := persistence.NewPostgresQueueStateRepository(timingOutQuerier{}, silentQueueStateMetrics{}, clock.Now)
-			ctx, cancel := context.WithCancel(context.Background())
+			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
 			if err := repo.DeleteForUser(ctx, testUser()); !errors.Is(err, context.Canceled) {
 				t.Fatalf("precondition: err = %v, want context.Canceled", err)
@@ -888,7 +889,7 @@ func TestQueueStateOp_ClassifiedOutcome_EmitsNoFaultLine(t *testing.T) {
 		}},
 		{outcome: "no stored queue", act: func(t *testing.T) {
 			repo := persistence.NewPostgresQueueStateRepository(newFakeStore(), silentQueueStateMetrics{}, clock.Now)
-			state, err := repo.GetForUser(context.Background(), testUser())
+			state, err := repo.GetForUser(t.Context(), testUser())
 			if state != nil || !errors.Is(err, domain.ErrQueueStateNotFound) {
 				t.Fatalf("precondition: an absent queue reads as ErrQueueStateNotFound, got (%v, %v)", state, err)
 			}
@@ -923,7 +924,7 @@ func TestUpsert_FailureLogNamesTheUserNotTheQueue(t *testing.T) {
 		t.Fatalf("build state: %v", err)
 	}
 
-	if err := repo.Upsert(context.Background(), state); err == nil {
+	if err := repo.Upsert(t.Context(), state); err == nil {
 		t.Fatal("precondition: a refused connection must surface an error")
 	}
 
@@ -952,7 +953,7 @@ func failingRepo(err error) ports.QueueStateRepository {
 }
 
 func TestDeleteForUser_DeadlineExceeded_IsUnavailable(t *testing.T) {
-	err := failingRepo(context.DeadlineExceeded).DeleteForUser(context.Background(), testUser())
+	err := failingRepo(context.DeadlineExceeded).DeleteForUser(t.Context(), testUser())
 
 	if !errors.Is(err, domain.ErrQueueStateUnavailable) {
 		t.Fatalf("err = %v, want ErrQueueStateUnavailable", err)
@@ -978,7 +979,7 @@ func TestQueueStateOp_TransientClassification(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := failingRepo(tc.err).DeleteForUser(context.Background(), testUser())
+			err := failingRepo(tc.err).DeleteForUser(t.Context(), testUser())
 			if got := errors.Is(err, domain.ErrQueueStateUnavailable); got != tc.want {
 				t.Fatalf("unavailable = %v, want %v (err %v)", got, tc.want, err)
 			}
@@ -987,7 +988,7 @@ func TestQueueStateOp_TransientClassification(t *testing.T) {
 }
 
 func TestGetForUser_TransientFailureIsNotCorruptState(t *testing.T) {
-	_, err := failingRepo(context.DeadlineExceeded).GetForUser(context.Background(), testUser())
+	_, err := failingRepo(context.DeadlineExceeded).GetForUser(t.Context(), testUser())
 
 	if errors.Is(err, domain.ErrCorruptStoredState) || !errors.Is(err, domain.ErrQueueStateUnavailable) {
 		t.Fatalf("err = %v, want unavailable and not corrupt", err)
@@ -1006,10 +1007,10 @@ func TestRunOp_TransientFault_CountsTransientNotTimeout(t *testing.T) {
 	m := &recordingMetrics{}
 	repo := persistence.NewPostgresQueueStateRepository(failingStore{err: &pgconn.PgError{Code: "57P01"}}, m, clock.Now)
 
-	if err := repo.Upsert(context.Background(), emptyQueueState(testUser())); !errors.Is(err, domain.ErrQueueStateUnavailable) {
+	if err := repo.Upsert(t.Context(), emptyQueueState(testUser())); !errors.Is(err, domain.ErrQueueStateUnavailable) {
 		t.Fatalf("Upsert = %v, want ErrQueueStateUnavailable", err)
 	}
-	if _, err := repo.GetForUser(context.Background(), testUser()); !errors.Is(err, domain.ErrQueueStateUnavailable) {
+	if _, err := repo.GetForUser(t.Context(), testUser()); !errors.Is(err, domain.ErrQueueStateUnavailable) {
 		t.Fatalf("GetForUser = %v, want ErrQueueStateUnavailable", err)
 	}
 	if m.transientFailures != 2 || m.queueStateOpTimedOut != 0 {
@@ -1023,7 +1024,7 @@ func TestRunOp_ClientCancelAndNoRows_MoveNoFailureCounter(t *testing.T) {
 			m := &recordingMetrics{}
 			repo := persistence.NewPostgresQueueStateRepository(failingStore{err: cause}, m, clock.Now)
 
-			_, _ = repo.GetForUser(context.Background(), testUser())
+			_, _ = repo.GetForUser(t.Context(), testUser())
 
 			if m.transientFailures != 0 || m.staleWrites != 0 {
 				t.Fatalf("transient = %d, stale = %d; want 0 and 0", m.transientFailures, m.staleWrites)
@@ -1035,11 +1036,11 @@ func TestRunOp_ClientCancelAndNoRows_MoveNoFailureCounter(t *testing.T) {
 func TestStaleAndMismatchedSaves_CountStaleWrites(t *testing.T) {
 	m := &recordingMetrics{}
 	stale := persistence.NewPostgresQueueStateRepository(tagQuerier{tag: "INSERT 0 0"}, m, clock.Now)
-	if err := stale.Upsert(context.Background(), emptyQueueState(testUser())); !errors.Is(err, domain.ErrStaleQueueWrite) {
+	if err := stale.Upsert(t.Context(), emptyQueueState(testUser())); !errors.Is(err, domain.ErrStaleQueueWrite) {
 		t.Fatalf("Upsert = %v, want ErrStaleQueueWrite", err)
 	}
 	mismatch := persistence.NewPostgresQueueStateRepository(&positionQuerier{}, m, clock.Now)
-	if err := mismatch.UpdatePosition(context.Background(), testPosition(t)); !errors.Is(err, domain.ErrQueuePositionMismatch) {
+	if err := mismatch.UpdatePosition(t.Context(), testPosition(t)); !errors.Is(err, domain.ErrQueuePositionMismatch) {
 		t.Fatalf("UpdatePosition = %v, want ErrQueuePositionMismatch", err)
 	}
 	if m.staleWrites != 2 {
@@ -1048,23 +1049,15 @@ func TestStaleAndMismatchedSaves_CountStaleWrites(t *testing.T) {
 }
 
 func TestNewPostgresQueueStateRepository_RefusesMissingMetrics(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Fatal("construction without metrics succeeded, want a panic at construction")
-		}
-	}()
-
-	persistence.NewPostgresQueueStateRepository(newFakeStore(), nil, clock.Now)
+	timingtest.ExpectPanic(t, "construction without metrics succeeded, want a panic at construction", func() {
+		persistence.NewPostgresQueueStateRepository(newFakeStore(), nil, clock.Now)
+	})
 }
 
 func TestNewPostgresQueueStateRepository_RefusesMissingClock(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Fatal("construction without a clock succeeded, want a panic at construction")
-		}
-	}()
-
-	persistence.NewPostgresQueueStateRepository(newFakeStore(), silentQueueStateMetrics{}, nil)
+	timingtest.ExpectPanic(t, "construction without a clock succeeded, want a panic at construction", func() {
+		persistence.NewPostgresQueueStateRepository(newFakeStore(), silentQueueStateMetrics{}, nil)
+	})
 }
 
 type failingQuerier struct {
@@ -1084,7 +1077,7 @@ func TestListOwnersWithoutIdentity_UnreadableIdentityStoreIsNotDeletedAccounts(t
 		t.Run(name, func(t *testing.T) {
 			repo := persistence.NewPostgresDeletedIdentityRepository(failingQuerier{err: &pgconn.PgError{Code: sqlState}})
 
-			page, err := repo.ListOwnersWithoutIdentity(context.Background(), ids.UserId{}, 10)
+			page, err := repo.ListOwnersWithoutIdentity(t.Context(), ids.UserId{}, 10)
 
 			if !errors.Is(err, domain.ErrIdentityStoreUnavailable) {
 				t.Fatalf("SQLSTATE %s = %v, want domain.ErrIdentityStoreUnavailable so the sweep idles", sqlState, err)
@@ -1100,7 +1093,7 @@ func TestListOwnersWithoutIdentity_QueryFailureStaysAFailure(t *testing.T) {
 	connectionRefused := errors.New("connection refused")
 	repo := persistence.NewPostgresDeletedIdentityRepository(failingQuerier{err: connectionRefused})
 
-	_, err := repo.ListOwnersWithoutIdentity(context.Background(), ids.UserId{}, 10)
+	_, err := repo.ListOwnersWithoutIdentity(t.Context(), ids.UserId{}, 10)
 
 	if !errors.Is(err, connectionRefused) {
 		t.Fatalf("err = %v, want the underlying failure propagated", err)
@@ -1122,7 +1115,7 @@ func TestListOwnersWithoutIdentity_DerivesDeadlineWhenPoolBlocks(t *testing.T) {
 	repo := persistence.NewPostgresDeletedIdentityRepository(timingOutRowsQuerier{})
 
 	err := runWithGuard(t, func() error {
-		_, err := repo.ListOwnersWithoutIdentity(context.Background(), ids.UserId{}, 10)
+		_, err := repo.ListOwnersWithoutIdentity(t.Context(), ids.UserId{}, 10)
 		return err
 	})
 	if !errors.Is(err, context.DeadlineExceeded) {
@@ -1141,20 +1134,22 @@ func (q *deadlineRowsQuerier) Query(ctx context.Context, _ string, _ ...any) (pg
 	return nil, errors.New("no rows here")
 }
 
-func ownerScanDeadline(opts ...func(*persistence.PostgresDeletedIdentityRepository)) time.Duration {
+func ownerScanDeadline(t *testing.T, opts ...func(*persistence.PostgresDeletedIdentityRepository)) time.Duration {
+	t.Helper()
 	q := &deadlineRowsQuerier{}
-	_, _ = persistence.NewPostgresDeletedIdentityRepository(q, opts...).ListOwnersWithoutIdentity(context.Background(), ids.UserId{}, 10)
+	_, _ = persistence.NewPostgresDeletedIdentityRepository(q, opts...).ListOwnersWithoutIdentity(t.Context(), ids.UserId{}, 10)
 	return q.left
 }
 
-func requestDeadline() time.Duration {
+func requestDeadline(t *testing.T) time.Duration {
+	t.Helper()
 	q := &deadlineQuerier{}
-	_ = persistence.NewPostgresQueueStateRepository(q, silentQueueStateMetrics{}, clock.Now).DeleteForUser(context.Background(), testUser())
+	_ = persistence.NewPostgresQueueStateRepository(q, silentQueueStateMetrics{}, clock.Now).DeleteForUser(t.Context(), testUser())
 	return q.left
 }
 
 func TestNewPgxDeletedIdentityRepository_OwnerScanPageOutlastsTheRequestTimeout(t *testing.T) {
-	got, request := ownerScanDeadline(), requestDeadline()
+	got, request := ownerScanDeadline(t), requestDeadline(t)
 
 	if got > defaultOwnerScanPageTimeout || got < defaultOwnerScanPageTimeout-time.Second || got <= request {
 		t.Fatalf("owner scan page deadline %s away, want %s, longer than the %s request deadline", got, defaultOwnerScanPageTimeout, request)

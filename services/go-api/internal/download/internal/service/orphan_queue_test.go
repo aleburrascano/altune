@@ -14,8 +14,6 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 type recordingOrphanQueue struct {
@@ -48,7 +46,7 @@ func TestExecuteReplace_FailedOldAudioDeleteIsQueuedForTheSweep(t *testing.T) {
 	svc := track.serviceStaged(noStages(orphaningInto(queue)), withTestSupersededGrace(grace))
 
 	before := clock.Now()
-	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
+	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
 
@@ -75,7 +73,7 @@ func TestExecuteReplace_SupersededAudioIsQueuedAfterTheGraceAndKept(t *testing.T
 	svc := track.serviceStaged(noStages(orphaningInto(queue)), withTestSupersededGrace(grace))
 
 	before := clock.Now()
-	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
+	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
 
@@ -101,7 +99,7 @@ func TestExecuteReplace_QueueFailureDoesNotFailTheJob(t *testing.T) {
 	queue := &recordingOrphanQueue{err: errors.New("queue down")}
 	svc := track.serviceStaged(noStages(orphaningInto(queue)))
 
-	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
+	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
 		t.Fatalf("ExecuteReplace: %v, want success despite the queue failing", err)
 	}
 }
@@ -111,7 +109,7 @@ func TestExecuteReplace_NothingIsDeletedAtCommitAndExactlyOneEntryIsQueued(t *te
 	queue := &recordingOrphanQueue{}
 	svc := track.serviceStaged(noStages(orphaningInto(queue)), withTestSupersededGrace(time.Hour))
 
-	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
+	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
 	if !track.store.holds(track.originalRef) {
@@ -129,7 +127,7 @@ func TestExecuteReplace_FailedRollbackDeleteIsQueuedForTheSweep(t *testing.T) {
 	queue := &recordingOrphanQueue{}
 	svc := track.serviceStaged(noStages(orphaningInto(queue)))
 
-	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err == nil {
+	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err == nil {
 		t.Fatal("expected the replace to fail")
 	}
 
@@ -147,7 +145,7 @@ func TestDirectDeleteOrphans_DeleteTheRefAtOnceWhateverTheGrace(t *testing.T) {
 	store := &objectStore{objects: map[string]string{"u/old.mp3": "old bytes"}}
 	recorder := service.MustDirectDeleteOrphans(store)
 
-	err := recorder.RecordOrphanedAudio(context.Background(), domain.OrphanedAudio{AudioRef: "u/old.mp3", NotBefore: clock.Now().Add(time.Hour)})
+	err := recorder.RecordOrphanedAudio(t.Context(), domain.OrphanedAudio{AudioRef: "u/old.mp3", NotBefore: clock.Now().Add(time.Hour)})
 
 	if err != nil || store.holds("u/old.mp3") {
 		t.Errorf("RecordOrphanedAudio = %v, holds = %v, want the ref deleted now and no error", err, store.holds("u/old.mp3"))
@@ -157,7 +155,7 @@ func TestDirectDeleteOrphans_DeleteTheRefAtOnceWhateverTheGrace(t *testing.T) {
 func TestDirectDeleteOrphans_SurfacesAFailedDelete(t *testing.T) {
 	store := &objectStore{objects: map[string]string{"u/old.mp3": "old bytes"}, deleteErr: errors.New("down")}
 
-	err := service.MustDirectDeleteOrphans(store).RecordOrphanedAudio(context.Background(), domain.OrphanedAudio{AudioRef: "u/old.mp3"})
+	err := service.MustDirectDeleteOrphans(store).RecordOrphanedAudio(t.Context(), domain.OrphanedAudio{AudioRef: "u/old.mp3"})
 
 	if err == nil {
 		t.Error("RecordOrphanedAudio = nil, want the delete failure so the caller can log it")
@@ -166,13 +164,13 @@ func TestDirectDeleteOrphans_SurfacesAFailedDelete(t *testing.T) {
 
 func TestStoreRollback_ExhaustedDeleteQueuesTheOrphan(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		userID, trackID := ids.NewUserId(uuid.New()), ids.NewTrackId()
+		userID, trackID := ids.NewUserId(ids.Real()), ids.NewTrackId()
 		store := &objectStore{objects: map[string]string{"u/new.mp3": "new bytes"}, deleteErr: errors.New("down")}
 		queue := &recordingOrphanQueue{}
 		step := mustNewStoreStep(store, scratchfiles.New(), downloadtest.SilentAudioProber(), queue, memory.NewLedger(),
 			withTestStoreOwner(userID, trackID))
 
-		if err := step.Rollback(context.Background(), &service.AcquisitionContext{AudioRef: "u/new.mp3"}); err == nil {
+		if err := step.Rollback(t.Context(), &service.AcquisitionContext{AudioRef: "u/new.mp3"}); err == nil {
 			t.Fatal("want the delete failure surfaced")
 		}
 
@@ -185,7 +183,7 @@ func TestStoreRollback_ExhaustedDeleteQueuesTheOrphan(t *testing.T) {
 
 func TestStoreRollback_SharedRefIsNeverQueued(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		userID, own := ids.NewUserId(uuid.New()), ids.NewTrackId()
+		userID, own := ids.NewUserId(ids.Real()), ids.NewTrackId()
 		sharedRef := "u/shared.mp3"
 		refs := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: domain.TrackSnapshot{
 			ID: ids.NewTrackId(), UserId: userID, Status: domain.TrackReady, Streamable: true, AudioRef: &sharedRef,
@@ -194,7 +192,7 @@ func TestStoreRollback_SharedRefIsNeverQueued(t *testing.T) {
 		store := &objectStore{objects: map[string]string{}, deleteErr: errors.New("down")}
 		step := mustNewStoreStep(store, scratchfiles.New(), downloadtest.SilentAudioProber(), queue, refs, withTestStoreOwner(userID, own))
 
-		if err := step.Rollback(context.Background(), &service.AcquisitionContext{AudioRef: sharedRef}); err != nil {
+		if err := step.Rollback(t.Context(), &service.AcquisitionContext{AudioRef: sharedRef}); err != nil {
 			t.Fatalf("Rollback: %v", err)
 		}
 		if recorded := queue.entries(); len(recorded) != 0 {

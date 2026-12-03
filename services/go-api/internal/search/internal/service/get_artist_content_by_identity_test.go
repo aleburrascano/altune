@@ -31,7 +31,7 @@ func TestFanOutByIdentity_SlowProviderIsCutOffAtTheTenSecondDeadline(t *testing.
 		}, memory.ArtistIdentities(store))
 
 		start := clock.Now()
-		resp, err := svc.GetAlbums(context.Background(), domain.ProviderDeezer, "d1", nil, 50)
+		resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "d1", nil, 50)
 		if err != nil {
 			t.Fatalf("GetAlbums error = %v", err)
 		}

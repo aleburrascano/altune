@@ -17,6 +17,7 @@ import (
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/httpserver"
+	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/jsoncontract"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/telemetry"
@@ -77,7 +78,7 @@ func awaitPass(t *testing.T, passed <-chan struct{}) {
 	t.Helper()
 	select {
 	case <-passed:
-	case <-time.After(5 * time.Second):
+	case <-timingtest.After(5 * time.Second):
 		t.Fatal("the loop never ran a pass")
 	}
 }
@@ -205,7 +206,7 @@ func newJWKSFixture(t *testing.T) jwksFixture {
 		_, _ = w.Write(setJSON)
 	}))
 	t.Cleanup(srv.Close)
-	operator := uuid.New()
+	operator := ids.Real()
 	return jwksFixture{key: key, operator: operator, jwks: srv, keysDown: keysDown, cfg: &config.Config{
 		MusicDir:                       t.TempDir(),
 		AcquisitionDownloadConcurrency: 1,
@@ -398,13 +399,13 @@ func observeFixtureOver(t *testing.T, f jwksFixture) observeFixture {
 	return observeFixture{
 		tree:      productionRouterFor(t, f.cfg),
 		principal: signedToken(t, f.key, f.operator),
-		stranger:  signedToken(t, f.key, uuid.New()),
+		stranger:  signedToken(t, f.key, ids.Real()),
 	}
 }
 
 func callObserve(t *testing.T, h http.Handler, method, path, token string) *httptest.ResponseRecorder {
 	t.Helper()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	req := httptest.NewRequestWithContext(ctx, method, path, nil)
 	if token != "" {
@@ -695,7 +696,7 @@ func TestObserveLiveMetrics_CarriesTheLatencyTheAssembledRouterRecorded(t *testi
 
 func liveSources(t *testing.T) monitoring.LiveSources {
 	t.Helper()
-	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	bus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	alertMonitor, err := monitoring.NewAlertMonitor(monitoringtest.SilentNotifier{}, time.Second, clock.Now)
 	if err != nil {
 		t.Fatalf("NewAlertMonitor: %v", err)

@@ -6,7 +6,6 @@ import (
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/ids"
-	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -15,7 +14,7 @@ import (
 )
 
 func TestGetTrackStatusService_Execute(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	errRepo := errors.New("db error")
 
@@ -95,7 +94,7 @@ func TestGetTrackStatusService_Execute(t *testing.T) {
 func TestListTracksService_RejectsNegativeOffset(t *testing.T) {
 	svc := service.NewListTracksService(memory.NewTrackRepo())
 
-	out, err := svc.Execute(context.Background(), librarytest.UserId(), domain.LibraryQuery{Offset: -1})
+	out, err := svc.Execute(t.Context(), librarytest.UserId(), domain.LibraryQuery{Offset: -1})
 
 	if err == nil {
 		t.Fatalf("expected a validation error for a negative offset, got nil (out=%+v)", out)
@@ -107,7 +106,7 @@ func TestListTracksService_RejectsNegativeOffset(t *testing.T) {
 }
 
 func TestListTracksService_Execute(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	errRepo := errors.New("db timeout")
 

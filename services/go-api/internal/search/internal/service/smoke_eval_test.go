@@ -12,8 +12,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
 type answering []domain.SearchResult
@@ -24,7 +22,7 @@ func (a answering) Execute(context.Context, ids.UserId, *domain.SearchQuery) (*s
 
 func listedChecks(t *testing.T) []service.SmokeQueryResult {
 	t.Helper()
-	res, err := service.RunSmokeEval(context.Background(), answering(nil), ids.SystemUserId())
+	res, err := service.RunSmokeEval(t.Context(), answering(nil), ids.SystemUserId())
 	if err != nil || len(res.Queries) == 0 {
 		t.Fatalf("listing the smoke checks: %+v, %v", res, err)
 	}
@@ -33,7 +31,7 @@ func listedChecks(t *testing.T) []service.SmokeQueryResult {
 
 func positionFor(t *testing.T, query string, results []domain.SearchResult) int {
 	t.Helper()
-	res, err := service.RunSmokeEval(context.Background(), answering(results), ids.SystemUserId())
+	res, err := service.RunSmokeEval(t.Context(), answering(results), ids.SystemUserId())
 	if err != nil {
 		t.Fatalf("RunSmokeEval: %v", err)
 	}
@@ -107,7 +105,7 @@ func runSmokeEvalRecording(t *testing.T, user ids.UserId) int {
 	bg := memory.NewTracker(t)
 	store := &recordingEventStore{}
 	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{stubSearchProvider{}}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Events = store })
-	if _, err := service.RunSmokeEval(context.Background(), svc, user); err != nil {
+	if _, err := service.RunSmokeEval(t.Context(), svc, user); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
 	bg.Wait()
@@ -119,7 +117,7 @@ func TestSmokeEval_RunsUnderSyntheticIdentity(t *testing.T) {
 		t.Fatal("smoke eval must run under the synthetic system identity")
 	}
 
-	if n := runSmokeEvalRecording(t, ids.NewUserId(uuid.New())); n == 0 {
+	if n := runSmokeEvalRecording(t, ids.NewUserId(ids.Real())); n == 0 {
 		t.Fatal("real identity should persist InteractionEvents (control)")
 	}
 
@@ -165,7 +163,7 @@ func TestSmokeEval_OneErroringQueryDoesNotDiscardOthers(t *testing.T) {
 	const failing = "Drake"
 	svc := searcherFailing(failing)
 
-	res, err := service.RunSmokeEval(context.Background(), svc, ids.SystemUserId())
+	res, err := service.RunSmokeEval(t.Context(), svc, ids.SystemUserId())
 	if err != nil {
 		t.Fatalf("one erroring query made the whole eval fatal: %v", err)
 	}
@@ -202,7 +200,7 @@ func TestSmokeEval_OneErroringQueryDoesNotDiscardOthers(t *testing.T) {
 func TestSmokeEval_EveryQueryErroringIsAFailedRunNotAZeroScore(t *testing.T) {
 	svc := searcherFailingEveryQuery(t)
 
-	res, err := service.RunSmokeEval(context.Background(), svc, ids.SystemUserId())
+	res, err := service.RunSmokeEval(t.Context(), svc, ids.SystemUserId())
 
 	if err == nil || !strings.Contains(err.Error(), "every smoke-eval query errored") {
 		t.Fatalf("err = %v, want the every-query-errored failure so the meter reports an error state", err)
@@ -215,7 +213,7 @@ func TestSmokeEval_EveryQueryErroringIsAFailedRunNotAZeroScore(t *testing.T) {
 func TestSmokeEval_PartialOutageIsNotReportedAsARegression(t *testing.T) {
 	svc := searcherFailing("Drake", "Bad Bunny")
 
-	res, err := service.RunSmokeEval(context.Background(), svc, ids.SystemUserId())
+	res, err := service.RunSmokeEval(t.Context(), svc, ids.SystemUserId())
 	if err != nil {
 		t.Fatalf("a partial outage must still return a scorecard: %v", err)
 	}

@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"io"
 	"net/http"
-	"strings"
 	"testing"
 	"time"
 )
@@ -40,7 +39,7 @@ func awaitWriteError(t *testing.T, errs <-chan error) {
 		if err == nil {
 			t.Fatal("handler write never failed: slow-reading client held it open")
 		}
-	case <-time.After(cutoffWait):
+	case <-timingtest.After(cutoffWait):
 		t.Fatalf("handler write still blocked after %s: no write deadline applied", cutoffWait)
 	}
 }
@@ -106,15 +105,15 @@ func TestExtendWriteDeadlineOnWrite_SlowButSteadyClientGetsWholeBody(t *testing.
 	began := clock.Now()
 	got := 0
 	buf := make([]byte, 32<<10)
-	pace := time.NewTicker(20 * time.Millisecond)
-	defer pace.Stop()
+	pace, stopPace := clock.NewTicker(20 * time.Millisecond)
+	defer stopPace()
 	for {
 		n, err := resp.Body.Read(buf)
 		got += n
 		if err != nil {
 			break
 		}
-		<-pace.C
+		<-pace
 	}
 	if got != size {
 		t.Fatalf("received %d of %d bytes after %s: steady slow client was cut off", got, size, clock.Now().Sub(began))
@@ -143,19 +142,13 @@ func (zeroReader) Read(p []byte) (int, error) {
 }
 
 func TestWriteDeadline_RefusesAMissingClock(t *testing.T) {
-	defer func() {
-		if msg, _ := recover().(string); !strings.Contains(msg, "WriteDeadline") {
-			t.Errorf("panic = %q, want a refusal naming WriteDeadline", msg)
-		}
-	}()
-	httpserver.WriteDeadline(nil, time.Second)
+	timingtest.ExpectPanicContaining(t, "WriteDeadline", func() {
+		httpserver.WriteDeadline(nil, time.Second)
+	})
 }
 
 func TestExtendWriteDeadlineOnWrite_RefusesAMissingClock(t *testing.T) {
-	defer func() {
-		if msg, _ := recover().(string); !strings.Contains(msg, "ExtendWriteDeadlineOnWrite") {
-			t.Errorf("panic = %q, want a refusal naming ExtendWriteDeadlineOnWrite", msg)
-		}
-	}()
-	httpserver.ExtendWriteDeadlineOnWrite(nil, nil, time.Second)
+	timingtest.ExpectPanicContaining(t, "ExtendWriteDeadlineOnWrite", func() {
+		httpserver.ExtendWriteDeadlineOnWrite(nil, nil, time.Second)
+	})
 }

@@ -81,7 +81,7 @@ func itsOnlyLoveWork() *stubRerecordingLookup {
 func findRerecording(t *testing.T, authority *stubRerecordingLookup) (domain.TrackLabel, bool) {
 	t.Helper()
 	resolver := newResolver(t, downloadtest.SilentRecordingSearch(), lookups{rerecording: authority})
-	label, found, err := resolver.FindRerecording(context.Background(), domain.RerecordingQuery{OriginalMBID: itsOnlyLove})
+	label, found, err := resolver.FindRerecording(t.Context(), domain.RerecordingQuery{OriginalMBID: itsOnlyLove})
 	if err != nil {
 		t.Fatalf("FindRerecording: %v", err)
 	}
@@ -166,7 +166,7 @@ func TestFindRerecording_NoneWhenNoOtherRecordingIsALabelledLaterStudioRerecordi
 func TestFindRerecording_NoneWithoutARerecordingLookup(t *testing.T) {
 	resolver := newResolver(t, downloadtest.SilentRecordingSearch(), lookups{})
 
-	label, found, err := resolver.FindRerecording(context.Background(), domain.RerecordingQuery{OriginalMBID: itsOnlyLove})
+	label, found, err := resolver.FindRerecording(t.Context(), domain.RerecordingQuery{OriginalMBID: itsOnlyLove})
 
 	if err != nil || found || label != (domain.TrackLabel{}) {
 		t.Fatalf("FindRerecording = %+v, %v, %v; want zero, false, nil", label, found, err)
@@ -261,7 +261,7 @@ func TestFindRerecording_MusicBrainzErrorsAreReturned(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			resolver := newResolver(t, downloadtest.SilentRecordingSearch(), lookups{rerecording: authority})
-			_, found, err := resolver.FindRerecording(context.Background(), domain.RerecordingQuery{OriginalMBID: itsOnlyLove})
+			_, found, err := resolver.FindRerecording(t.Context(), domain.RerecordingQuery{OriginalMBID: itsOnlyLove})
 			if !errors.Is(err, boom) || found {
 				t.Fatalf("FindRerecording = found %v, err %v; want the MusicBrainz error", found, err)
 			}

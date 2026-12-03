@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"strings"
@@ -53,17 +54,13 @@ func TestNewPlaylistLifecycleService_RefusesAMissingCollaborator(t *testing.T) {
 }
 
 func TestMustNewPlaylistLifecycleService_PanicsOnANilClock(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Fatal("MustNewPlaylistLifecycleService accepted a nil clock")
-		}
-	}()
-
-	service.MustNewPlaylistLifecycleService(memory.NewPlaylistRepo(), events.NoopPublisher(), nil, ids.Real)
+	timingtest.ExpectPanic(t, "MustNewPlaylistLifecycleService accepted a nil clock", func() {
+		service.MustNewPlaylistLifecycleService(memory.NewPlaylistRepo(), events.NoopPublisher(), nil, ids.Real)
+	})
 }
 
 func TestPlaylistLifecycleService_Create(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	errRepo := errors.New("db error")
 
@@ -162,7 +159,7 @@ func (r *heldPlaylistsRepo) assertAskedForTheCap(t *testing.T) {
 }
 
 func TestPlaylistLifecycleService_Create_RejectsPastUserCap(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	plRepo := newHeldPlaylistsRepo(userId, playlistCap)
 	svc := service.MustNewPlaylistLifecycleService(plRepo, events.NoopPublisher(), clock.Now, ids.Real)
@@ -182,7 +179,7 @@ func TestPlaylistLifecycleService_Create_RejectsPastUserCap(t *testing.T) {
 }
 
 func TestPlaylistLifecycleService_Create_AllowsTheLastPlaylistUnderTheCap(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	plRepo := newHeldPlaylistsRepo(userId, playlistCap-1)
 	svc := service.MustNewPlaylistLifecycleService(plRepo, events.NoopPublisher(), clock.Now, ids.Real)
@@ -198,7 +195,7 @@ func TestPlaylistLifecycleService_Create_AllowsTheLastPlaylistUnderTheCap(t *tes
 }
 
 func TestPlaylistLifecycleService_Create_CapCountsOnlyTheCallersPlaylists(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	plRepo := newHeldPlaylistsRepo(librarytest.OtherUserId(), playlistCap)
 	svc := service.MustNewPlaylistLifecycleService(plRepo, events.NoopPublisher(), clock.Now, ids.Real)
 
@@ -213,7 +210,7 @@ func TestPlaylistLifecycleService_Create_CapCountsOnlyTheCallersPlaylists(t *tes
 }
 
 func TestPlaylistLifecycleService_Create_ARepeatedKeyReturnsTheFirstPlaylist(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	plRepo := newHeldPlaylistsRepo(userId, 0)
 	svc := service.MustNewPlaylistLifecycleService(plRepo, events.NoopPublisher(), clock.Now, ids.Real)
@@ -239,7 +236,7 @@ func TestPlaylistLifecycleService_Create_ARepeatedKeyReturnsTheFirstPlaylist(t *
 }
 
 func TestPlaylistLifecycleService_Create_ARepeatAtTheCapStillReturnsTheExisting(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	plRepo := newHeldPlaylistsRepo(userId, playlistCap-1)
 	svc := service.MustNewPlaylistLifecycleService(plRepo, events.NoopPublisher(), clock.Now, ids.Real)
@@ -257,7 +254,7 @@ func TestPlaylistLifecycleService_Create_ARepeatAtTheCapStillReturnsTheExisting(
 }
 
 func TestPlaylistLifecycleService_Create_PublishesPlaylistCreatedOnlyWhenCreated(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	pub := &memory.RecordingPlaylistPublisher{}
 	svc := service.MustNewPlaylistLifecycleService(memory.NewPlaylistRepo(), pub, clock.Now, ids.Real)
@@ -281,7 +278,7 @@ func (missingLookupRepo) GetByIdempotencyKey(context.Context, ids.UserId, string
 }
 
 func TestPlaylistLifecycleService_Create_ALostRaceReturnsTheWinnerWithoutAnEvent(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	repo := missingLookupRepo{memory.NewPlaylistRepo()}
 	pub := &memory.RecordingPlaylistPublisher{}
@@ -304,7 +301,7 @@ func TestPlaylistLifecycleService_Create_ALostRaceReturnsTheWinnerWithoutAnEvent
 }
 
 func TestPlaylistLifecycleService_Create_KeysAreScopedPerUser(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	plRepo := memory.NewPlaylistRepo()
 	svc := service.MustNewPlaylistLifecycleService(plRepo, events.NoopPublisher(), clock.Now, ids.Real)
 	key := "same"
@@ -321,7 +318,7 @@ func TestPlaylistLifecycleService_Create_RefusesAMalformedKey(t *testing.T) {
 	svc := service.MustNewPlaylistLifecycleService(memory.NewPlaylistRepo(), events.NoopPublisher(), clock.Now, ids.Real)
 	key := strings.Repeat("k", 201)
 
-	pl, _, err := svc.Create(context.Background(), librarytest.UserId(), "X", &key)
+	pl, _, err := svc.Create(t.Context(), librarytest.UserId(), "X", &key)
 
 	if err == nil || pl != nil {
 		t.Fatalf("Create with a 201-char key = (%v, %v), want a validation error", pl, err)
@@ -332,7 +329,7 @@ func TestPlaylistLifecycleService_Create_StampsWallClockInUTC(t *testing.T) {
 	svc := service.MustNewPlaylistLifecycleService(memory.NewPlaylistRepo(), events.NoopPublisher(), clock.Now, ids.Real)
 
 	before := clock.Now()
-	pl, _, err := svc.Create(context.Background(), librarytest.UserId(), "Clocked", nil)
+	pl, _, err := svc.Create(t.Context(), librarytest.UserId(), "Clocked", nil)
 	after := clock.Now()
 	if err != nil {
 		t.Fatalf("Create: %v", err)
@@ -346,7 +343,7 @@ func TestPlaylistLifecycleService_Create_StampsWallClockInUTC(t *testing.T) {
 }
 
 func TestPlaylistLifecycleService_Get(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	errRepo := errors.New("db error")
 
@@ -414,7 +411,7 @@ func TestPlaylistLifecycleService_Get(t *testing.T) {
 }
 
 func TestPlaylistLifecycleService_Delete(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	errRepo := errors.New("db error")
 
@@ -473,7 +470,7 @@ func TestPlaylistLifecycleService_Delete(t *testing.T) {
 }
 
 func TestPlaylistLifecycleService_Rename(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	errRepo := errors.New("db error")
 
@@ -566,7 +563,7 @@ func (r *playlistDeletedAfterRead) GetByID(ctx context.Context, id domain.Playli
 }
 
 func TestPlaylistLifecycleService_Rename_RefusesAPlaylistDeletedAfterTheRead(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	plRepo := memory.NewPlaylistRepo()
 	pl := librarytest.SeedPlaylist(t, plRepo, userId, "Old Name")
@@ -584,7 +581,7 @@ func TestPlaylistLifecycleService_Rename_RefusesAPlaylistDeletedAfterTheRead(t *
 }
 
 func TestPlaylistLifecycleService_Rename_PublishesTheNewName(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	plRepo := memory.NewPlaylistRepo()
 	pl := librarytest.SeedPlaylist(t, plRepo, userId, "Old")

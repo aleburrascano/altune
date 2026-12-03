@@ -14,20 +14,19 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func insertUnqueuedTrack(t *testing.T, pool *pgxpool.Pool) *library.Track {
 	t.Helper()
-	track, err := librarytest.NewTrack(librarytest.NewTrackInput{UserId: ids.NewUserId(uuid.New()), Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"}, clock.Now, ids.Real)
+	track, err := librarytest.NewTrack(librarytest.NewTrackInput{UserId: ids.NewUserId(ids.Real()), Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"}, clock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("new track: %v", err)
 	}
-	_, err = pool.Exec(context.Background(),
+	_, err = pool.Exec(t.Context(),
 		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status)
 		 VALUES ($1, $2, $3, $4, $5, $6, 'pending')`,
-		track.ID().UUID(), track.UserId().UUID(), track.Title(), track.Artist(), track.Album(), uuid.NewString())
+		track.ID().UUID(), track.UserId().UUID(), track.Title(), track.Artist(), track.Album(), ids.Real().String())
 	if err != nil {
 		t.Fatalf("insert track: %v", err)
 	}
@@ -53,7 +52,7 @@ func rowState(t *testing.T, pool *pgxpool.Pool, trackID library.TrackId) (string
 	t.Helper()
 	var status string
 	var audioRef, reason *string
-	if err := pool.QueryRow(context.Background(),
+	if err := pool.QueryRow(t.Context(),
 		`SELECT acquisition_status, audio_ref, failure_reason FROM tracks WHERE id = $1`, trackID.UUID()).Scan(&status, &audioRef, &reason); err != nil {
 		t.Fatalf("select row: %v", err)
 	}
@@ -63,7 +62,7 @@ func rowState(t *testing.T, pool *pgxpool.Pool, trackID library.TrackId) (string
 func TestTrackLedger_OnPostgresAReclaimedTrackRefusesTheOldOwnerAndAcceptsTheNew(t *testing.T) {
 	pool := dbtest.Pool(t)
 	ledger := downloadfromlibrary.NewLibraryTracks(library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), clock.Now, ids.Real)
-	ctx := context.Background()
+	ctx := t.Context()
 	track := insertUnqueuedTrack(t, pool)
 
 	old := reclaimTrack(ctx, t, pool, track.ID())
@@ -110,7 +109,7 @@ func TestTrackLedger_OnPostgresAClaimBetweenReadAndUpdateFencesOutTheWriter(t *t
 	held := reclaimTrack(t.Context(), t, pool, track.ID())
 	store := &claimDuringUpdateStore{PostgresTrackRepository: library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), pool: pool, t: t}
 
-	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real).Complete(context.Background(), track.ID(), track.UserId(), held, download.Completion{AudioRef: "old-owner-ref"})
+	err := downloadfromlibrary.NewLibraryTracks(store, clock.Now, ids.Real).Complete(t.Context(), track.ID(), track.UserId(), held, download.Completion{AudioRef: "old-owner-ref"})
 
 	if !errors.Is(err, download.ErrLeaseLost) {
 		t.Fatalf("err = %v, want ErrLeaseLost from the fenced write", err)
@@ -138,7 +137,7 @@ func (l postgresLedger) AddTrack(t *testing.T, snapshot download.TrackSnapshot) 
 		s.AudioRef = snapshot.AudioRef
 		s.Duration = snapshot.StoredDuration
 	})
-	if _, created, err := l.store.Add(context.Background(), track); err != nil || !created {
+	if _, created, err := l.store.Add(t.Context(), track); err != nil || !created {
 		t.Fatalf("Add = created %v, %v; want the track stored", created, err)
 	}
 	t.Cleanup(func() {

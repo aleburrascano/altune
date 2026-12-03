@@ -9,6 +9,7 @@ import (
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/httpserver"
+	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/timingtest"
 	"bytes"
@@ -24,7 +25,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 )
 
 func streamOnlyRoute(repo *memory.TrackRepo, store ports.AudioStore, scheduler ports.AcquisitionScheduler) chi.Router {
@@ -103,7 +103,7 @@ func TestHandleStreamAudio(t *testing.T) {
 		{
 			name: "track not found returns 404",
 			setup: func(t *testing.T, repo *memory.TrackRepo, store *memory.AudioStore) string {
-				return uuid.New().String()
+				return ids.Real().String()
 			},
 			wantStatus: http.StatusNotFound,
 		},
@@ -180,7 +180,7 @@ func TestHandleRecover(t *testing.T) {
 		trackId    string
 		wantStatus int
 	}{
-		{"nonexistent track returns 404", uuid.New().String(), http.StatusNotFound},
+		{"nonexistent track returns 404", ids.Real().String(), http.StatusNotFound},
 		{"foreign track returns 404", foreign.ID().UUID().String(), http.StatusNotFound},
 		{"owned non-streamable track is an accepted no-op", pending.ID().UUID().String(), http.StatusAccepted},
 		{"owned track with missing audio is accepted", gone.ID().UUID().String(), http.StatusAccepted},
@@ -332,7 +332,7 @@ func TestHandleStreamAudio_ClientAbortIsNotAServerError(t *testing.T) {
 	track := seedReady(t, repo, "Skipped", "audio/skipped.opus")
 	store.Seed("audio/skipped.opus", bytes.Repeat([]byte{0x5a}, 4096))
 
-	ctx, abort := context.WithCancel(context.Background())
+	ctx, abort := context.WithCancel(t.Context())
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/tracks/"+track.ID().UUID().String()+"/audio", nil).WithContext(ctx)
 	abort()
 	sendAs(router, req, librarytest.UserId())

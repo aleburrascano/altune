@@ -10,8 +10,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 func TestParsePlaylistId(t *testing.T) {
@@ -63,7 +61,7 @@ func TestParsePlaylistId(t *testing.T) {
 
 func TestNewPlaylist(t *testing.T) {
 	t.Parallel()
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 
 	tests := []struct {
 		name     string
@@ -415,7 +413,7 @@ func TestPlaylist_StampsInjectedTimeAsUTC(t *testing.T) {
 	t.Parallel()
 	local := time.Date(2026, time.March, 4, 5, 6, 7, 0, time.FixedZone("UTC+2", 2*60*60))
 
-	pl, err := domain.NewPlaylist(ids.NewUserId(uuid.New()), "Zoned", local, ids.Real)
+	pl, err := domain.NewPlaylist(ids.NewUserId(ids.Real()), "Zoned", local, ids.Real)
 	if err != nil {
 		t.Fatalf("NewPlaylist: %v", err)
 	}
@@ -434,7 +432,7 @@ var testPlaylistCreatedAt = time.Date(2026, time.January, 2, 3, 4, 5, 0, time.UT
 
 func newTestPlaylist(t *testing.T) *domain.Playlist {
 	t.Helper()
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	pl, err := domain.NewPlaylist(userId, "Test Playlist", testPlaylistCreatedAt, ids.Real)
 	if err != nil {
 		t.Fatalf("newTestPlaylist: unexpected error: %v", err)
@@ -443,7 +441,7 @@ func newTestPlaylist(t *testing.T) *domain.Playlist {
 }
 
 func TestNewPlaylist_RefusesANilIDSourceAndMintsFromTheGivenOne(t *testing.T) {
-	user := ids.NewUserId(uuid.New())
+	user := ids.NewUserId(ids.Real())
 
 	if pl, err := domain.NewPlaylist(user, "Mix", clock.Now(), nil); !errors.Is(err, domain.ErrIDSourceRequired) || pl != nil {
 		t.Fatalf("NewPlaylist(nil id source) = (%v, %v), want ErrIDSourceRequired and no playlist", pl, err)

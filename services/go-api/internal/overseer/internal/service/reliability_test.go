@@ -96,7 +96,7 @@ func (p *probes) Health(ctx context.Context) (domain.Health, error) {
 
 func (p *probes) start(b *service.ReliabilityBucket) {
 	p.t.Helper()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(p.t.Context())
 	p.t.Cleanup(func() {
 		cancel()
 		b.Wait()
@@ -110,7 +110,7 @@ func (p *probes) await() {
 	t.Helper()
 	select {
 	case <-p.waiting:
-	case <-time.After(waitLimit):
+	case <-timingtest.After(waitLimit):
 		t.Fatal("the poller never reached its next go-api probe")
 	}
 }
@@ -120,7 +120,7 @@ func (p *probes) answer(h domain.Health, err error) {
 	t.Helper()
 	select {
 	case p.replies <- reply{health: h, err: err}:
-	case <-time.After(waitLimit):
+	case <-timingtest.After(waitLimit):
 		t.Fatal("the poller never took the probe answer")
 	}
 	p.await()
@@ -164,8 +164,8 @@ func reliabilitySrcDown(op string) error {
 
 func reliabilityCollectStore(t *testing.T, b *service.ReliabilityBucket) error {
 	t.Helper()
-	signals, err := b.Collect(context.Background())
-	b.Store(context.Background(), signals)
+	signals, err := b.Collect(t.Context())
+	b.Store(t.Context(), signals)
 	return err
 }
 
@@ -292,38 +292,37 @@ func TestReliabilityConcurrentCollectAndSnapshot(t *testing.T) {
 	checker.set(up())
 	b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: clock.Now, NewTicker: clock.NewTicker, Reader: reader, Checker: checker, Interval: time.Millisecond})
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(func() {
 		cancel()
 		b.Wait()
 	})
 	b.Start(ctx)
 
-	var wg sync.WaitGroup
-	wg.Add(3)
-	go func() {
-		defer wg.Done()
-		for i := 0; i < 500; i++ {
+	wg := timingtest.NewGroup(t)
+	wg.Go(t.Context(), func() {
+		for range 500 {
 			signals, _ := b.Collect(ctx)
 			b.Store(ctx, signals)
 		}
-	}()
-	go func() {
-		defer wg.Done()
-		for i := 0; i < 500; i++ {
+	})
+
+	wg.Go(t.Context(), func() {
+		for range 500 {
 			_ = b.Snapshot()
 		}
-	}()
-	go func() {
-		defer wg.Done()
-		for i := 0; i < 500; i++ {
+	})
+
+	wg.Go(t.Context(), func() {
+		for i := range 500 {
 			if i%2 == 0 {
 				reader.set(domain.OperatorHealth{}, reliabilitySrcDown("GET /observe/health"))
 			} else {
 				reader.set(healthyHealth(), nil)
 			}
 		}
-	}()
+	})
+
 	wg.Wait()
 }
 
@@ -336,7 +335,7 @@ func TestReliabilityUnconfiguredDegradesNotCrashes(t *testing.T) {
 		t.Fatalf("Collect with no go-api = %v, want the not-configured source-down error", err)
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(func() {
 		cancel()
 		b.Wait()
@@ -444,12 +443,12 @@ func TestStartKeepsPollerRunningPastFirstTick(t *testing.T) {
 	checker.set(up())
 	b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: clock.Now, NewTicker: clock.NewTicker, Reader: reader, Checker: checker, Interval: time.Millisecond})
 
-	appCtx, cancel := context.WithCancel(context.Background())
+	appCtx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 
 	b.Start(appCtx)
 
-	firstCtx, firstCancel := context.WithCancel(context.Background())
+	firstCtx, firstCancel := context.WithCancel(t.Context())
 	_, _ = b.Collect(firstCtx)
 	firstCancel()
 
@@ -472,7 +471,7 @@ func TestANonPositiveIntervalPollsAtTheDefaultCadence(t *testing.T) {
 			checker.set(up())
 			probe := &tickerProbe{}
 			b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: clock.Now, NewTicker: probe.newTicker, Checker: checker, Interval: interval})
-			ctx, cancel := context.WithCancel(context.Background())
+			ctx, cancel := context.WithCancel(t.Context())
 			t.Cleanup(func() {
 				cancel()
 				b.Wait()
@@ -775,7 +774,7 @@ func TestProbeWithoutSeriesStillPolls(t *testing.T) {
 
 func TestWaitReturnsOnceThePollerHasStopped(t *testing.T) {
 	b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: clock.Now, NewTicker: clock.NewTicker, Interval: time.Hour})
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	b.Start(ctx)
 	cancel()
 
@@ -786,7 +785,7 @@ func TestWaitReturnsOnceThePollerHasStopped(t *testing.T) {
 	}()
 	select {
 	case <-joined:
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("Wait did not return after the poller's ctx was cancelled")
 	}
 }

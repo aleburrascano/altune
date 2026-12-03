@@ -67,7 +67,7 @@ func TestGeniusFailsOnAnErrorStatusWithoutTheToken(t *testing.T) {
 
 func TestGeniusProviderNeedsTheToken(t *testing.T) {
 	t.Setenv("GENIUS_ACCESS_TOKEN", "")
-	if _, err := geniusProvider().source(http.DefaultClient); err == nil {
+	if _, err := geniusProvider().source((&http.Client{})); err == nil {
 		t.Fatal("want an error")
 	}
 }

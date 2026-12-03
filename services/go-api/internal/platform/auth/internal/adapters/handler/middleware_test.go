@@ -11,6 +11,7 @@ import (
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/requestuser"
 	"altune/go-api/internal/shared/telemetry"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
 	"errors"
@@ -24,8 +25,6 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 const (
@@ -128,7 +127,7 @@ func TestMiddleware_OversizedBearerIsMalformedAndNeverVerified(t *testing.T) {
 		verified := false
 		verifier := ports.VerifierFunc(func(context.Context, string) (domain.VerifiedToken, error) {
 			verified = true
-			return domain.VerifiedToken{UserID: ids.NewUserId(uuid.New()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
+			return domain.VerifiedToken{UserID: ids.NewUserId(ids.Real()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
 		})
 		next, called := noopHandler()
 		handler := handler.MustMiddleware(verifier, wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
@@ -151,7 +150,7 @@ func TestMiddleware_BearerAtTheBoundStillReachesTheVerifier(t *testing.T) {
 	var got string
 	verifier := ports.VerifierFunc(func(_ context.Context, token string) (domain.VerifiedToken, error) {
 		got = token
-		return domain.VerifiedToken{UserID: ids.NewUserId(uuid.New()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
+		return domain.VerifiedToken{UserID: ids.NewUserId(ids.Real()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
 	})
 	next, _ := noopHandler()
 	token := strings.Repeat("a", maxBearerBytes)
@@ -164,7 +163,7 @@ func TestMiddleware_BearerAtTheBoundStillReachesTheVerifier(t *testing.T) {
 }
 
 func TestMiddleware_OversizedBearerDoesNotSpendFailureBudget(t *testing.T) {
-	handler, _ := throttledMiddleware(stubVerifier(ids.NewUserId(uuid.New()), nil))
+	handler, _ := throttledMiddleware(stubVerifier(ids.NewUserId(ids.Real()), nil))
 	for range testFailureLimits.Burst * 5 {
 		serveBearer(t, handler, "203.0.113.7:1", strings.Repeat("a", maxBearerBytes+1))
 	}
@@ -175,7 +174,7 @@ func TestMiddleware_OversizedBearerDoesNotSpendFailureBudget(t *testing.T) {
 
 func TestMiddleware_TheVerifiedUserReachesTheRequestCompleteLine(t *testing.T) {
 	ring := logging.CaptureRing(t, "info")
-	uid := ids.NewUserId(uuid.New())
+	uid := ids.NewUserId(ids.Real())
 	next, _ := noopHandler()
 
 	serveBearer(t, httpserver.RequestLogger(wallclock.Now)(handler.MustMiddleware(stubVerifier(uid, nil), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)), "203.0.113.7:1", "valid")
@@ -192,7 +191,7 @@ func TestMiddleware_TheVerifiedUserReachesTheRequestCompleteLine(t *testing.T) {
 }
 
 func TestMiddleware_ValidToken(t *testing.T) {
-	uid := ids.NewUserId(uuid.New())
+	uid := ids.NewUserId(ids.Real())
 	verifier := stubVerifier(uid, nil)
 
 	var capturedUID ids.UserId
@@ -392,7 +391,7 @@ func TestMiddleware_SuccessfulVerificationsAreNeverThrottled(t *testing.T) {
 	clock := &fakeClock{t: time.Unix(1_700_000_000, 0)}
 	verifier := ports.VerifierFunc(func(context.Context, string) (domain.VerifiedToken, error) {
 		clock.advance(time.Millisecond)
-		return domain.VerifiedToken{UserID: ids.NewUserId(uuid.New()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
+		return domain.VerifiedToken{UserID: ids.NewUserId(ids.Real()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
 	})
 	next, _ := noopHandler()
 	handler := handler.MustMiddleware(verifier, clock.now, silentAuthMetrics{}, testFailureLimits)(next)
@@ -417,7 +416,7 @@ func TestMiddleware_VerifierUnavailableCountsAsFailedAttempt(t *testing.T) {
 func TestMiddleware_AnOutageStaysAnOutageWhenTheClientAlsoLeft(t *testing.T) {
 	metrics := &recordingMetrics{}
 	next, _ := noopHandler()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	verifier := ports.VerifierFunc(func(context.Context, string) (domain.VerifiedToken, error) {
 		cancel()
 		return domain.VerifiedToken{}, errors.New("fetch JWKS: dial tcp 10.0.0.9:443: connection refused")
@@ -445,7 +444,7 @@ func TestMiddleware_ClientCancelledDuringVerifyIsNotAnOutage(t *testing.T) {
 	handler := handler.MustMiddleware(cancelled, clock.now, metrics, testFailureLimits)(next)
 
 	serve := func() *httptest.ResponseRecorder {
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil).WithContext(ctx)
 		req.RemoteAddr = "203.0.113.7:1"
@@ -506,9 +505,9 @@ func TestMiddleware_ConcurrentFailuresCannotOvershootBurst(t *testing.T) {
 		})
 		handler, _ := throttledMiddleware(verifier)
 
-		var wg sync.WaitGroup
+		wg := timingtest.NewGroup(t)
 		for range 50 {
-			wg.Go(func() { serveBearer(t, handler, "203.0.113.7:1", "garbage") })
+			wg.Go(t.Context(), func() { serveBearer(t, handler, "203.0.113.7:1", "garbage") })
 		}
 		synctest.Wait()
 		close(release)
@@ -550,7 +549,7 @@ func serveThroughMiddleware(t *testing.T, verifier ports.TokenVerifier) (time.Ti
 
 func TestMiddleware_TokenExpiryReachesHandler(t *testing.T) {
 	want := time.Date(2026, 9, 25, 12, 0, 0, 0, time.UTC)
-	verifier := verifies(domain.VerifiedToken{UserID: ids.NewUserId(uuid.New()), ExpiresAt: want})
+	verifier := verifies(domain.VerifiedToken{UserID: ids.NewUserId(ids.Real()), ExpiresAt: want})
 
 	got, known := serveThroughMiddleware(t, verifier)
 
@@ -565,7 +564,7 @@ func TestMiddleware_RejectsVerifiedTokenWithoutExpiry(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer token")
 	rec := httptest.NewRecorder()
 
-	handler.MustMiddleware(verifies(domain.VerifiedToken{UserID: ids.NewUserId(uuid.New())}), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
+	handler.MustMiddleware(verifies(domain.VerifiedToken{UserID: ids.NewUserId(ids.Real())}), wallclock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d, want 401 for a token with no expiry", rec.Code)
@@ -627,7 +626,7 @@ func TestMiddleware_CountsEveryRejectionAndOutage(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			metrics := &recordingMetrics{}
 			next, _ := noopHandler()
-			handler := handler.MustMiddleware(stubVerifier(ids.NewUserId(uuid.New()), tt.verifyErr), wallclock.Now, metrics, handler.DefaultFailureLimits)(next)
+			handler := handler.MustMiddleware(stubVerifier(ids.NewUserId(ids.Real()), tt.verifyErr), wallclock.Now, metrics, handler.DefaultFailureLimits)(next)
 
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 			if tt.header != "" {
@@ -780,7 +779,7 @@ func TestMiddleware_LowerCaseSchemeReachesTheVerifier(t *testing.T) {
 	var got string
 	verifier := ports.VerifierFunc(func(_ context.Context, token string) (domain.VerifiedToken, error) {
 		got = token
-		return domain.VerifiedToken{UserID: ids.NewUserId(uuid.New()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
+		return domain.VerifiedToken{UserID: ids.NewUserId(ids.Real()), ExpiresAt: wallclock.Now().Add(time.Hour)}, nil
 	})
 	next, called := noopHandler()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
@@ -852,7 +851,7 @@ func TestMiddleware_ThrottledRetryAfterIsNeverZero(t *testing.T) {
 
 func TestMiddleware_AClientThatLeftDuringVerificationGets499WithNoBody(t *testing.T) {
 	next, _ := noopHandler()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	verifier := ports.VerifierFunc(func(context.Context, string) (domain.VerifiedToken, error) {
 		cancel()
 		return domain.VerifiedToken{}, context.Canceled
@@ -1121,12 +1120,7 @@ func TestMiddleware_RefusesAMissingVerifierOrMetrics(t *testing.T) {
 		"no metrics":  func() { handler.MustMiddleware(failingVerifier(), wallclock.Now, nil, handler.DefaultFailureLimits) },
 	} {
 		t.Run(name, func(t *testing.T) {
-			defer func() {
-				if recover() == nil {
-					t.Fatal("construction succeeded, want a panic at construction")
-				}
-			}()
-			build()
+			timingtest.ExpectPanic(t, "construction succeeded, want a panic at construction", build)
 		})
 	}
 }

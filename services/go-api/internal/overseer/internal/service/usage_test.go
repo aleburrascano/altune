@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"fmt"
 	"sync"
@@ -44,11 +45,11 @@ func usageNewBucket(src eventSource) *service.UsageBucket {
 
 func usageCollectStore(t *testing.T, b *service.UsageBucket) {
 	t.Helper()
-	signals, err := b.Collect(context.Background())
+	signals, err := b.Collect(t.Context())
 	if err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
-	b.Store(context.Background(), signals)
+	b.Store(t.Context(), signals)
 }
 
 func usageSnapData(t *testing.T, snap domain.Snapshot) service.UsageData {
@@ -175,12 +176,12 @@ func TestUsageCollectReportsSourceDownWithNoFreshEvents(t *testing.T) {
 	b := usageNewBucket(src)
 
 	src.setStatus(domain.StatusDown)
-	if _, err := b.Collect(context.Background()); err == nil {
+	if _, err := b.Collect(t.Context()); err == nil {
 		t.Error("Collect returned nil while source down with no events, want an error")
 	}
 
 	src.setStatus(domain.StatusUp)
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Errorf("Collect while up = %v, want nil", err)
 	}
 }
@@ -188,15 +189,13 @@ func TestUsageCollectReportsSourceDownWithNoFreshEvents(t *testing.T) {
 func TestUsageConcurrentCollectAndSnapshot(t *testing.T) {
 	src := usageNewFakeSource(512)
 	b := usageNewBucket(src)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
 	kinds := []string{"search_performed", "play", "skip", "completed", "misc"}
-	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		for i := 0; i < 1000; i++ {
+	wg := timingtest.NewGroup(t)
+	wg.Go(t.Context(), func() {
+		for i := range 1000 {
 			select {
 			case src.events <- domain.Event{Type: kinds[i%len(kinds)], Subject: "q", Timestamp: time.Unix(int64(i), 0)}:
 			default:
@@ -204,13 +203,14 @@ func TestUsageConcurrentCollectAndSnapshot(t *testing.T) {
 			signals, _ := b.Collect(ctx)
 			b.Store(ctx, signals)
 		}
-	}()
-	go func() {
-		defer wg.Done()
-		for i := 0; i < 1000; i++ {
+	})
+
+	wg.Go(t.Context(), func() {
+		for range 1000 {
 			_ = b.Snapshot()
 		}
-	}()
+	})
+
 	wg.Wait()
 }
 
@@ -225,13 +225,13 @@ func usageNewPumpSource() *usagePumpSource {
 
 func (p *usagePumpSource) Run(ctx context.Context) error {
 	defer close(p.stopped)
-	ticker := time.NewTicker(time.Millisecond)
-	defer ticker.Stop()
+	ticks, stop := clock.NewTicker(time.Millisecond)
+	defer stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-ticker.C:
+		case <-ticks:
 			select {
 			case p.events <- domain.Event{Type: "play", Subject: "song"}:
 			default:
@@ -246,33 +246,33 @@ func (p *usagePumpSource) Status() domain.Status       { return domain.StatusUp 
 func TestUsageStartKeepsPumpFeedingPastFirstTick(t *testing.T) {
 	src := usageNewPumpSource()
 	b := usageNewBucket(src)
-	appCtx, cancel := context.WithCancel(context.Background())
+	appCtx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 
 	b.Start(appCtx)
 
-	firstCtx, firstCancel := context.WithCancel(context.Background())
+	firstCtx, firstCancel := context.WithCancel(t.Context())
 	first, _ := b.Collect(firstCtx)
-	b.Store(context.Background(), first)
+	b.Store(t.Context(), first)
 	firstCancel()
 
 	seen := len(first)
-	deadline := time.After(2 * time.Second)
+	deadline := timingtest.After(2 * time.Second)
 	for seen < len(first)+256 {
 		select {
 		case <-deadline:
 			t.Fatalf("pump delivered %d events then froze after the first tick's ctx was cancelled — the #1812 regression", seen)
 		default:
 		}
-		s, _ := b.Collect(context.Background())
-		b.Store(context.Background(), s)
+		s, _ := b.Collect(t.Context())
+		b.Store(t.Context(), s)
 		seen += len(s)
 	}
 
 	cancel()
 	select {
 	case <-src.stopped:
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("pump goroutine did not exit after app ctx cancel — leaked past shutdown")
 	}
 }
@@ -283,7 +283,7 @@ func TestUsageUnconfiguredDegradesNotCrashes(t *testing.T) {
 	if snap := b.Snapshot(); snap.State != domain.StateSourceDown {
 		t.Errorf("unconfigured state = %q, want source_down", snap.State)
 	}
-	if _, err := b.Collect(context.Background()); err == nil {
+	if _, err := b.Collect(t.Context()); err == nil {
 		t.Error("unconfigured Collect returned nil, want the source-down error")
 	}
 }
@@ -425,7 +425,7 @@ func TestUsageCollectWithoutSeriesStillCollects(t *testing.T) {
 	b := usageNewBucket(src)
 	src.push(domain.Event{Type: "play", Subject: "song"})
 
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect with no series wired: %v", err)
 	}
 }

@@ -7,18 +7,15 @@ import (
 	"altune/go-api/internal/shared/dbtest"
 	sharedids "altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/timingtest"
-	"context"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 func TestPostgresSearchHistoryRepo_InsertAndListDistinctRecent(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresSearchHistoryRepository(pool)
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 
 	entries := []*domain.SearchHistoryEntry{
 		{
@@ -84,8 +81,8 @@ func TestPostgresSearchHistoryRepo_InsertAndListDistinctRecent(t *testing.T) {
 func TestPostgresSearchHistoryRepo_TrimToN(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresSearchHistoryRepository(pool)
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 
 	ids := make([]sharedids.EntityId, 5)
 	for i := 0; i < 5; i++ {

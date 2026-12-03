@@ -176,13 +176,13 @@ func TestConditions_RefuseAMissingRequestSnapshotAtConstruction(t *testing.T) {
 }
 
 func TestConditions_NothingFiresWhileAllIsWell(t *testing.T) {
-	if fired := evalTick(context.Background(), mustConditions(sources())...); len(fired) != 0 {
+	if fired := evalTick(t.Context(), mustConditions(sources())...); len(fired) != 0 {
 		t.Fatalf("fired %v with every source healthy", fired)
 	}
 }
 
 func TestCoverageCondition(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 
 	t.Run("fires on the true total even when the listed queries sum below the threshold", func(t *testing.T) {
 		events := &fakeCoverageEvents{topN: []queryCount{{QueryNorm: "q", Count: 1}}, total: 25}
@@ -228,7 +228,7 @@ func TestCoverageCondition_CountsTheLast24Hours(t *testing.T) {
 	events := &fakeCoverageEvents{total: 30}
 	gap, _ := coverageWatch(events)
 
-	gap.Eval(context.Background())
+	gap.Eval(t.Context())
 
 	if want := testNow.UTC().Add(-24 * time.Hour); !events.since.Equal(want) || events.since.Location() != time.UTC {
 		t.Fatalf("zero-result total counted since %v, want exactly %v (the last 24h in UTC)", events.since, want)
@@ -241,7 +241,7 @@ func TestCoverageCondition_MessageExcludesQueryText(t *testing.T) {
 		topN:  []queryCount{{QueryNorm: query, Count: 42}},
 		total: 50,
 	})
-	alert := gap.Eval(context.Background())
+	alert := gap.Eval(t.Context())
 	if alert == nil {
 		t.Fatal("alert did not fire above threshold")
 	}
@@ -258,7 +258,7 @@ func TestCoverageCondition_MessageExcludesQueryText(t *testing.T) {
 }
 
 func TestCoverageConditions_QueryFailureIsNotHealthy(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 
 	t.Run("persistent failure escalates to its own signal", func(t *testing.T) {
 		gap, queryFailing := coverageWatch(&fakeCoverageEvents{totalErr: errors.New("relation zero_result does not exist")})
@@ -311,7 +311,7 @@ func TestCoverageConditions_QueryFailureIsNotHealthy(t *testing.T) {
 }
 
 func TestDependencyCondition(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 
 	cases := []struct {
 		name    string
@@ -350,7 +350,7 @@ func TestYouTubeCookiesCondition(t *testing.T) {
 	t.Run("a signed-out jar pages with the moment and the drop-in command", func(t *testing.T) {
 		s := sources()
 		s.Sessions = fakeSessions{since: since, signedOut: true}
-		alert := condition(t, s, "youtube_cookies_signed_out").Eval(context.Background())
+		alert := condition(t, s, "youtube_cookies_signed_out").Eval(t.Context())
 		if alert == nil {
 			t.Fatal("alert = nil, want it to fire")
 		}
@@ -363,14 +363,14 @@ func TestYouTubeCookiesCondition(t *testing.T) {
 	})
 
 	t.Run("a signed-in jar does not fire", func(t *testing.T) {
-		if alert := condition(t, sources(), "youtube_cookies_signed_out").Eval(context.Background()); alert != nil {
+		if alert := condition(t, sources(), "youtube_cookies_signed_out").Eval(t.Context()); alert != nil {
 			t.Fatalf("alert = %+v, want nil", alert)
 		}
 	})
 }
 
 func TestJobFailingCondition(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	s := sources()
 	runner := newFakeJobs()
 	s.Jobs = runner
@@ -411,7 +411,7 @@ func TestJobFailingCondition_UnreadableIdentityStoreFiresAfterEscalation(t *test
 
 	runner.states["deleted identity erasure"].ConsecutiveFailures = jobFailureEscalation
 
-	if got := cond.Eval(context.Background()); got == nil {
+	if got := cond.Eval(t.Context()); got == nil {
 		t.Fatal("unreadable identity store for consecutive runs produced no alert")
 	}
 }

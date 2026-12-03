@@ -2,6 +2,7 @@ package httpserver_test
 
 import (
 	"altune/go-api/internal/shared/httpserver"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"net/http"
@@ -19,7 +20,7 @@ func TestRequestTimeout_CancelsRequestContextAfterBudget(t *testing.T) {
 			select {
 			case <-r.Context().Done():
 				cause = r.Context().Err()
-			case <-time.After(cutoffWait):
+			case <-timingtest.After(cutoffWait):
 			}
 		}))
 

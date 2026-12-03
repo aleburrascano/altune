@@ -4,7 +4,7 @@ import (
 	"altune/go-api/internal/search/internal/adapters/deezer"
 	"altune/go-api/internal/search/internal/contracttest"
 	"altune/go-api/internal/shared/clock"
-	"context"
+	"altune/go-api/internal/shared/timingtest"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -28,7 +28,7 @@ func deezerLyricsServer(jwtHits, pipeHits *int32) *httptest.Server {
 				atomic.AddInt32(pipeHits, 1)
 			}
 			if r.Header.Get("Authorization") != "Bearer anon-test-jwt" {
-				http.Error(w, "missing bearer", http.StatusUnauthorized)
+				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}
 			_, _ = w.Write([]byte(`{"data":{"track":{"id":"3135556","lyrics":{"id":"2","copyright":"Universal","text":"Hello, it's me\nI was wondering","writers":"Adele Laurie Blue Adkins, Gregory Allen Kurstin","synchronizedLines":[{"lrcTimestamp":"[00:12.34]","line":"Hello, it's me","milliseconds":12340,"duration":2000},{"lrcTimestamp":"[00:15.00]","line":"I was wondering","milliseconds":15000,"duration":2500},{"lrcTimestamp":"","line":"","milliseconds":0,"duration":0}]}}}}`))
@@ -44,7 +44,7 @@ func TestDeezerLyricsAdapter_ResolveAndLookup(t *testing.T) {
 	defer server.Close()
 	adapter := deezer.NewDeezerLyricsAdapter(contracttest.NewClient(server.URL), clock.Now)
 
-	id, err := adapter.ResolveTrackID(context.Background(), "Adele", "Hello")
+	id, err := adapter.ResolveTrackID(t.Context(), "Adele", "Hello")
 	if err != nil {
 		t.Fatalf("ResolveTrackID: %v", err)
 	}
@@ -52,7 +52,7 @@ func TestDeezerLyricsAdapter_ResolveAndLookup(t *testing.T) {
 		t.Fatalf("ResolveTrackID: got %q, want 3135556", id)
 	}
 
-	lyrics, err := adapter.Lookup(context.Background(), id)
+	lyrics, err := adapter.Lookup(t.Context(), id)
 	if err != nil {
 		t.Fatalf("Lookup: %v", err)
 	}
@@ -81,7 +81,7 @@ func TestDeezerLyricsAdapter_JWTCachedAcrossLookups(t *testing.T) {
 	adapter := deezer.NewDeezerLyricsAdapter(contracttest.NewClient(server.URL), clock.Now)
 
 	for range 3 {
-		if _, err := adapter.Lookup(context.Background(), "3135556"); err != nil {
+		if _, err := adapter.Lookup(t.Context(), "3135556"); err != nil {
 			t.Fatalf("Lookup: %v", err)
 		}
 	}
@@ -106,7 +106,7 @@ func TestDeezerLyricsAdapter_SelfHealsOn401(t *testing.T) {
 		case "/api":
 			atomic.AddInt32(&pipeHits, 1)
 			if r.Header.Get("Authorization") != "Bearer fresh-jwt" {
-				http.Error(w, "expired", http.StatusUnauthorized)
+				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}
 			_, _ = w.Write([]byte(`{"data":{"track":{"id":"1","lyrics":{"text":"ok","writers":"","synchronizedLines":[]}}}}`))
@@ -117,7 +117,7 @@ func TestDeezerLyricsAdapter_SelfHealsOn401(t *testing.T) {
 	defer server.Close()
 	adapter := deezer.NewDeezerLyricsAdapter(contracttest.NewClient(server.URL), clock.Now)
 
-	lyrics, err := adapter.Lookup(context.Background(), "1")
+	lyrics, err := adapter.Lookup(t.Context(), "1")
 	if err != nil {
 		t.Fatalf("Lookup: %v", err)
 	}
@@ -144,7 +144,7 @@ func TestDeezerLyricsAdapter_NoLyricsIsEmptyNotError(t *testing.T) {
 	defer server.Close()
 	adapter := deezer.NewDeezerLyricsAdapter(contracttest.NewClient(server.URL), clock.Now)
 
-	lyrics, err := adapter.Lookup(context.Background(), "1")
+	lyrics, err := adapter.Lookup(t.Context(), "1")
 	if err != nil {
 		t.Fatalf("a structured no-lyrics miss must not be an error, got %v", err)
 	}
@@ -171,7 +171,7 @@ func TestDeezerLyricsAdapter_OversizedJWTBodyIsRejected(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := deezer.NewDeezerLyricsAdapter(contracttest.NewClient(server.URL), clock.Now).Lookup(context.Background(), "1")
+	_, err := deezer.NewDeezerLyricsAdapter(contracttest.NewClient(server.URL), clock.Now).Lookup(t.Context(), "1")
 	if err == nil {
 		t.Fatalf("Lookup took a jwt off a %d-byte body; want the body capped at %d and the decode rejected",
 			len(oversized), bodyCap)
@@ -183,18 +183,14 @@ func TestDeezerLyricsAdapter_OversizedJWTBodyIsRejected(t *testing.T) {
 
 func TestDeezerLyricsAdapter_EmptyTrackIDReturnsEmpty(t *testing.T) {
 	adapter := deezer.NewDeezerLyricsAdapter(contracttest.NewClient("http://unused"), clock.Now)
-	lyrics, err := adapter.Lookup(context.Background(), "")
+	lyrics, err := adapter.Lookup(t.Context(), "")
 	if err != nil || !lyrics.IsZero() {
 		t.Errorf("empty track id should return empty + nil, got %+v err=%v", lyrics, err)
 	}
 }
 
 func TestNewDeezerLyricsAdapter_PanicsOnANilClock(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Fatal("NewDeezerLyricsAdapter without a clock did not panic")
-		}
-	}()
-
-	deezer.NewDeezerLyricsAdapter(http.DefaultClient, nil)
+	timingtest.ExpectPanic(t, "NewDeezerLyricsAdapter without a clock did not panic", func() {
+		deezer.NewDeezerLyricsAdapter((&http.Client{}), nil)
+	})
 }

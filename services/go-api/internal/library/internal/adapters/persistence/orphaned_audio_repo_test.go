@@ -13,12 +13,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func orphanRefFor(userId ids.UserId) string {
-	return userId.String() + "/artist/album/title-" + uuid.NewString()[:8] + ".mp3"
+	return userId.String() + "/artist/album/title-" + ids.Real().String()[:8] + ".mp3"
 }
 
 func cleanupOrphan(ctx context.Context, t *testing.T, pool *pgxpool.Pool, audioRef string) {
@@ -37,14 +36,14 @@ func addTrackAt(t *testing.T, pool *pgxpool.Pool, userId ids.UserId, audioRef st
 		}
 	}
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
-	if _, _, err := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()).Add(context.Background(), track); err != nil {
+	if _, _, err := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()).Add(t.Context(), track); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 }
 
 func findOrphan(t *testing.T, repo *persistence.PostgresOrphanedAudioRepository, audioRef string) (ports.OrphanedAudio, bool) {
 	t.Helper()
-	all, err := repo.ListOrphanedAudio(context.Background(), 10_000)
+	all, err := repo.ListOrphanedAudio(t.Context(), 10_000)
 	if err != nil {
 		t.Fatalf("ListOrphanedAudio: %v", err)
 	}
@@ -59,8 +58,8 @@ func findOrphan(t *testing.T, repo *persistence.PostgresOrphanedAudioRepository,
 func TestPostgresOrphanedAudioRepo_RecordMarkResolve(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresOrphanedAudioRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 	trackId := librarytest.NewTrackId()
 	ref := orphanRefFor(userId)
 	cleanupOrphan(t.Context(), t, pool, ref)
@@ -99,8 +98,8 @@ func TestPostgresOrphanedAudioRepo_RecordMarkResolve(t *testing.T) {
 func TestPostgresOrphanedAudioRepo_ListPutsAttemptedLast(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresOrphanedAudioRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 	stuck, fresh := orphanRefFor(userId), orphanRefFor(userId)
 	for _, ref := range []string{stuck, fresh} {
 		cleanupOrphan(t.Context(), t, pool, ref)
@@ -127,7 +126,7 @@ func TestPostgresOrphanedAudioRepo_ListPutsAttemptedLast(t *testing.T) {
 func TestPostgresOrphanedAudioRepo_AudioUsage(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresOrphanedAudioRepository(pool, librarytest.DiscardDBCallMetrics())
-	ctx := context.Background()
+	ctx := t.Context()
 
 	usage := func(ref string, owner ids.UserId) ports.AudioUsage {
 		t.Helper()
@@ -138,19 +137,19 @@ func TestPostgresOrphanedAudioRepo_AudioUsage(t *testing.T) {
 		return got
 	}
 
-	owner := ids.NewUserId(uuid.New())
+	owner := ids.NewUserId(ids.Real())
 	ref := orphanRefFor(owner)
 	if got := usage(ref, owner); got != ports.AudioUnused {
 		t.Errorf("unreferenced key usage = %v, want unused", got)
 	}
 
-	other := ids.NewUserId(uuid.New())
+	other := ids.NewUserId(ids.Real())
 	addTrackAt(t, pool, other, ref)
 	if got := usage(ref, owner); got != ports.AudioReferenced {
 		t.Errorf("key referenced by another user's track usage = %v, want referenced", got)
 	}
 
-	busyOwner := ids.NewUserId(uuid.New())
+	busyOwner := ids.NewUserId(ids.Real())
 	busyRef := orphanRefFor(busyOwner)
 	addTrackAt(t, pool, busyOwner, "")
 	if got := usage(busyRef, busyOwner); got != ports.AudioOwnerAcquiring {
@@ -160,7 +159,7 @@ func TestPostgresOrphanedAudioRepo_AudioUsage(t *testing.T) {
 		t.Errorf("another user's pending acquisition blocked the key: usage = %v, want unused", got)
 	}
 
-	replaceRef := strings.TrimSuffix(ref, ".mp3") + ".replace-" + uuid.NewString() + ".mp3"
+	replaceRef := strings.TrimSuffix(ref, ".mp3") + ".replace-" + ids.Real().String() + ".mp3"
 	if got := usage(replaceRef, owner); got != ports.AudioUnused {
 		t.Errorf("replace key usage = %v, want unused (only the canonical key is referenced)", got)
 	}
@@ -168,8 +167,8 @@ func TestPostgresOrphanedAudioRepo_AudioUsage(t *testing.T) {
 
 func TestPostgresOrphanedAudioRepo_MissingTableIsUnavailable(t *testing.T) {
 	admin := dbtest.Pool(t)
-	ctx := context.Background()
-	schema := "orphan_nomig_" + strings.ReplaceAll(uuid.NewString()[:8], "-", "")
+	ctx := t.Context()
+	schema := "orphan_nomig_" + strings.ReplaceAll(ids.Real().String()[:8], "-", "")
 	if _, err := admin.Exec(ctx, `CREATE SCHEMA `+schema); err != nil {
 		t.Fatalf("create schema: %v", err)
 	}
@@ -187,7 +186,7 @@ func TestPostgresOrphanedAudioRepo_MissingTableIsUnavailable(t *testing.T) {
 	t.Cleanup(pool.Close)
 	repo := persistence.NewPostgresOrphanedAudioRepository(pool, librarytest.DiscardDBCallMetrics())
 
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	orphan := ports.OrphanedAudio{AudioRef: orphanRefFor(userId), UserId: userId, TrackId: librarytest.NewTrackId()}
 	_, listErr := repo.ListOrphanedAudio(ctx, 10)
 	for name, err := range map[string]error{

@@ -4,7 +4,7 @@ import (
 	"altune/go-api/internal/download/internal/adapters/ytdlp"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/clock"
-	"context"
+	"altune/go-api/internal/shared/dbtest"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -23,7 +23,7 @@ func fakeYtDlpLoggingArgs(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(dir, "yt-dlp"), []byte(script), 0o755); err != nil {
 		t.Fatalf("write fake yt-dlp: %v", err)
 	}
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	dbtest.PrependPath(t, dir)
 	return log
 }
 
@@ -31,7 +31,7 @@ func searchedQueries(t *testing.T, req domain.FindRequest) []string {
 	t.Helper()
 	log := fakeYtDlpLoggingArgs(t)
 	source := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}))
-	if _, err := source.Find(context.Background(), req); err != nil {
+	if _, err := source.Find(t.Context(), req); err != nil {
 		t.Fatalf("Find: %v", err)
 	}
 	raw, err := os.ReadFile(log)

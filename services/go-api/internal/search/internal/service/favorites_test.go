@@ -7,7 +7,6 @@ import (
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
-	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -41,7 +40,7 @@ func searchFor(t *testing.T, svc *service.SearchService, user ids.UserId) []stri
 	if err != nil {
 		t.Fatalf("NewSearchQuery: %v", err)
 	}
-	out, err := svc.Execute(context.Background(), user, q)
+	out, err := svc.Execute(t.Context(), user, q)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -151,7 +150,7 @@ func TestFavoritesService_AddNormalizesKey(t *testing.T) {
 	repo := &memory.FakeFavoritesRepo{}
 	svc := memory.NewFavorites(t, repo)
 
-	err := svc.Add(context.Background(), ids.UserId{}, domain.Favorite{
+	err := svc.Add(t.Context(), ids.UserId{}, domain.Favorite{
 		Kind:  domain.ResultKindArtist,
 		Title: "  Don  Tóliver ",
 	})
@@ -173,7 +172,7 @@ func TestFavoritesService_RefusesAMissingRepository(t *testing.T) {
 
 func TestFavoritesService_AddRejectsEmptyTitle(t *testing.T) {
 	svc := memory.NewFavorites(t, &memory.FakeFavoritesRepo{})
-	if err := svc.Add(context.Background(), ids.UserId{}, domain.Favorite{Kind: domain.ResultKindArtist}); err == nil {
+	if err := svc.Add(t.Context(), ids.UserId{}, domain.Favorite{Kind: domain.ResultKindArtist}); err == nil {
 		t.Error("expected an error for a favorite with no title")
 	}
 }
@@ -197,7 +196,7 @@ func assertFavoritesFull(t *testing.T, err error) {
 func assertRejectedWithoutWriting(t *testing.T, fav domain.Favorite) {
 	t.Helper()
 	repo := &memory.FakeFavoritesRepo{}
-	err := memory.NewFavorites(t, repo).Add(context.Background(), ids.UserId{}, fav)
+	err := memory.NewFavorites(t, repo).Add(t.Context(), ids.UserId{}, fav)
 
 	assertInvalidFavorite(t, err)
 	if len(repo.Added) != 0 {
@@ -238,7 +237,7 @@ func TestFavoritesAdd_AcceptsFieldsAtTheirCaps(t *testing.T) {
 		ImageURL: "https://img.example/" + strings.Repeat("a", maxFavoriteImageURLBytes-len("https://img.example/")),
 	}
 
-	if err := memory.NewFavorites(t, repo).Add(context.Background(), ids.UserId{}, fav); err != nil {
+	if err := memory.NewFavorites(t, repo).Add(t.Context(), ids.UserId{}, fav); err != nil {
 		t.Fatalf("Add at the caps: %v", err)
 	}
 	if len(repo.Added) != 1 {
@@ -266,7 +265,7 @@ func TestFavoritesAdd_StoresExactlyTheImageURLsSearchWouldShow(t *testing.T) {
 		t.Run(imageURL, func(t *testing.T) {
 			repo := &memory.FakeFavoritesRepo{}
 			fav := domain.Favorite{Kind: domain.ResultKindAlbum, Title: "DAMN.", ImageURL: imageURL}
-			if err := memory.NewFavorites(t, repo).Add(context.Background(), ids.UserId{}, fav); err != nil {
+			if err := memory.NewFavorites(t, repo).Add(t.Context(), ids.UserId{}, fav); err != nil {
 				t.Fatalf("Add rejected an image_url search shows: %v", err)
 			}
 		})
@@ -280,7 +279,7 @@ func TestFavoritesAdd_StoresExactlyTheImageURLsSearchWouldShow(t *testing.T) {
 
 func TestFavoritesRemove_OversizeTitleStillDeletes(t *testing.T) {
 	repo := &memory.FakeFavoritesRepo{}
-	err := memory.NewFavorites(t, repo).Remove(context.Background(), ids.UserId{},
+	err := memory.NewFavorites(t, repo).Remove(t.Context(), ids.UserId{},
 		domain.ResultKindAlbum, strings.Repeat("a", maxFavoriteTextRunes+1), "")
 	if err != nil {
 		t.Fatalf("Remove: %v", err)
@@ -292,7 +291,7 @@ func TestFavoritesRemove_OversizeTitleStillDeletes(t *testing.T) {
 
 func TestFavoritesAdd_OverThePerUserCapIsATypedConflict(t *testing.T) {
 	repo := &memory.FakeFavoritesRepo{Err: fmt.Errorf("insert favorite: %w", domain.ErrFavoritesFull)}
-	err := memory.NewFavorites(t, repo).Add(context.Background(), ids.UserId{},
+	err := memory.NewFavorites(t, repo).Add(t.Context(), ids.UserId{},
 		domain.Favorite{Kind: domain.ResultKindAlbum, Title: "DAMN.", Subtitle: "Kendrick Lamar"})
 
 	assertFavoritesFull(t, err)

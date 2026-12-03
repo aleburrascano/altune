@@ -5,7 +5,6 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
-	"context"
 	"reflect"
 	"testing"
 )
@@ -13,7 +12,7 @@ import (
 func TestUnreleasedStore_SongsRoundTripEveryField(t *testing.T) {
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresUnreleasedStore(pool)
-	ctx := context.Background()
+	ctx := t.Context()
 	hasMedia := true
 	cases := map[string]domain.UnreleasedSong{
 		"every field": {
@@ -52,7 +51,7 @@ func TestUnreleasedStore_SongsRoundTripEveryField(t *testing.T) {
 func TestUnreleasedStore_DueReturnsTheRecordedKnownIDs(t *testing.T) {
 	pool := dbtest.Pool(t)
 	store := persistence.NewPostgresUnreleasedStore(pool)
-	ctx := context.Background()
+	ctx := t.Context()
 	if _, err := pool.Exec(ctx, `UPDATE unreleased_artists SET last_requested_at = now() - interval '60 days'`); err != nil {
 		t.Fatalf("park existing artists: %v", err)
 	}

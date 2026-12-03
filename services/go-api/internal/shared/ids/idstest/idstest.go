@@ -8,6 +8,10 @@ import (
 	"github.com/google/uuid"
 )
 
+func Named(name string) uuid.UUID {
+	return uuid.NewSHA1(uuid.NameSpaceOID, []byte(name))
+}
+
 func Sequence() ids.Source {
 	var next atomic.Uint64
 	return func() uuid.UUID {

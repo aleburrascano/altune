@@ -13,8 +13,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 const (
@@ -25,8 +23,8 @@ const (
 func startFeed(t *testing.T) (*service.EventFeed, *service.EventTap, context.CancelFunc) {
 	t.Helper()
 	f := service.NewEventFeed()
-	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
-	ctx, stop := context.WithCancel(context.Background())
+	tp := service.MustNewEventTap(events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
+	ctx, stop := context.WithCancel(t.Context())
 	f.Start(ctx, tp)
 	t.Cleanup(func() {
 		stop()
@@ -35,10 +33,11 @@ func startFeed(t *testing.T) (*service.EventFeed, *service.EventTap, context.Can
 	return f, tp, stop
 }
 
-var publisher = ids.NewUserId(uuid.New())
+var publisher = ids.NewUserId(ids.Real())
 
-func publish(tp *service.EventTap, eventType string) {
-	tp.Publish(context.Background(), publisher, eventstest.Named(events.EventType(eventType)))
+func publish(t *testing.T, tp *service.EventTap, eventType string) {
+	t.Helper()
+	tp.Publish(t.Context(), publisher, eventstest.Named(events.EventType(eventType)))
 }
 
 func awaitType[T any](t *testing.T, ch <-chan T) string {
@@ -49,7 +48,7 @@ func awaitType[T any](t *testing.T, ch <-chan T) string {
 			t.Fatal("subscriber channel closed instead of delivering the event")
 		}
 		return eventType(t, evt)
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("subscriber did not receive the event within 2s")
 	}
 	return ""
@@ -71,7 +70,7 @@ func eventType[T any](t *testing.T, evt T) string {
 }
 
 func closesWithin[T any](ch <-chan T, limit time.Duration) bool {
-	deadline := time.After(limit)
+	deadline := timingtest.After(limit)
 	for {
 		select {
 		case _, open := <-ch:
@@ -106,14 +105,14 @@ func TestFeed_FanOutToSubscribers(t *testing.T) {
 	}
 	defer cancel()
 
-	publish(tp, "live")
+	publish(t, tp, "live")
 
 	select {
 	case evt := <-ch:
 		if evt.Type != "live" || evt.Timestamp.IsZero() {
 			t.Errorf("event = %+v, want type live with a timestamp", evt)
 		}
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("subscriber did not receive the event")
 	}
 }
@@ -136,7 +135,7 @@ func TestFeed_SubscribeRejectsPastCeiling(t *testing.T) {
 		t.Fatalf("subscribe past ceiling = (%v, %v, %v), want ErrTooManySubscribers and no channel", ch, cancel != nil, err)
 	}
 
-	publish(tp, "still-live")
+	publish(t, tp, "still-live")
 	for i, nextType := range nextTypes {
 		if got := nextType(); got != "still-live" {
 			t.Fatalf("subscriber %d got %q, want still-live", i+1, got)
@@ -167,7 +166,7 @@ func TestFeed_AvailableOnlyWhileDraining(t *testing.T) {
 	})
 
 	t.Run("tap already has a subscriber", func(t *testing.T) {
-		tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
+		tp := service.MustNewEventTap(events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 		_, releaseTap, err := tp.SubscribeAll()
 		if err != nil {
 			t.Fatalf("occupy the tap: %v", err)
@@ -175,7 +174,7 @@ func TestFeed_AvailableOnlyWhileDraining(t *testing.T) {
 		defer releaseTap()
 		f := service.NewEventFeed()
 
-		f.Start(context.Background(), tp)
+		f.Start(t.Context(), tp)
 
 		if f.Available() {
 			t.Error("Available() after Start could not subscribe = true, want false")
@@ -199,7 +198,7 @@ func TestFeed_ClosesSubscriberChannelsWhenLoopStops(t *testing.T) {
 		if open {
 			t.Fatal("subscriber channel delivered a value instead of closing")
 		}
-	case <-time.After(time.Second):
+	case <-timingtest.After(time.Second):
 		t.Fatal("subscriber channel did not close after the feed stopped")
 	}
 	if f.Available() {
@@ -240,11 +239,11 @@ func TestFeed_SlowSubscriberDoesNotStallShutdownAndStillSeesClose(t *testing.T) 
 	}
 	t.Cleanup(cancel)
 	for i := 0; i < 5000; i++ {
-		publish(tp, "flood")
+		publish(t, tp, "flood")
 	}
 
 	stop()
-	ctx, cancelWait := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancelWait := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancelWait()
 	f.Shutdown(ctx)
 	if ctx.Err() != nil {
@@ -267,7 +266,7 @@ func TestFeed_StopWhileEventsAreInFlightNeverPanicsAndClosesSubscribers(t *testi
 		go func() {
 			defer close(publishing)
 			for i := 0; i < 500; i++ {
-				publish(tp, "in-flight")
+				publish(t, tp, "in-flight")
 			}
 		}()
 
@@ -383,7 +382,7 @@ func TestFeed_OverflowingSubscriberRaisesDropped(t *testing.T) {
 	defer cancelReader()
 
 	for i := 0; i < feedBufferSize+5; i++ {
-		publish(tp, "flood")
+		publish(t, tp, "flood")
 		awaitType(t, reader)
 	}
 	_, settled, err := f.Subscribe()

@@ -85,7 +85,7 @@ func TestSetup_dropsAuthorizationAndJWTAttrsFromRingAndStdout(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(prev) })
 
 	ring := logging.Setup("info")
-	slog.Info("outbound", "authorization", "Bearer abc123secret", "jwt", "eyJjwtvalue", "path", "/x")
+	slog.InfoContext(t.Context(), "outbound", "authorization", "Bearer abc123secret", "jwt", "eyJjwtvalue", "path", "/x")
 	_ = w.Close()
 	out, _ := io.ReadAll(r)
 

@@ -68,7 +68,7 @@ func liveTransport(t *testing.T) http.RoundTripper {
 
 func roundTrip(t *testing.T, rt http.RoundTripper, hostPort string, within time.Duration) error {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), within)
+	ctx, cancel := context.WithTimeout(t.Context(), within)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+hostPort+"/", nil)
 	if err != nil {
@@ -93,7 +93,7 @@ func TestNewLiveTransport_RefusesToDialALoopbackUpstreamAndRecordsEachRetry(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, upstream.URL, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, upstream.URL, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestNewLiveTransport_RefusesAMissingRetryRecorder(t *testing.T) {
 func TestNewLiveTransport_WorksWithAnIgnoringRetryRecorder(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}))
 	defer upstream.Close()
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, upstream.URL, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, upstream.URL, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

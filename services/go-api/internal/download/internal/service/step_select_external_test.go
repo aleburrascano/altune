@@ -12,8 +12,6 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
 type artTracks struct {
@@ -52,14 +50,14 @@ func TestSelect_RanksArtTracksByTheResolvedLengthWhenTheTrackHasNone(t *testing.
 		artTrack("https://music.youtube.com/watch?v=bbbbbbbbbbb", 128),
 	}}
 	track := domain.TrackSnapshot{
-		ID: ids.NewTrackId(), UserId: ids.NewUserId(uuid.New()),
+		ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real()),
 		Title: "Phone (Interlude)", Artist: "SLAYR", Album: "Phone", Status: domain.TrackPending,
 	}
 	svc := service.MustNewAcquireTrackAudioService(&pendingLedger{track: track}, service.NewSourceRegistry(source), storedAudio{},
 		scratchfiles.New(),
 		resolving(&resolver{identity: domain.ResolvedRecording{Duration: music.KnownTrackLength(128)}}, noVerification()), noStages(), service.DefaultAcquireSettings())
 
-	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
+	_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 
 	if len(source.fetched) == 0 || source.fetched[0] != "https://music.youtube.com/watch?v=bbbbbbbbbbb" {
 		t.Errorf("fetched %v, want the 128 s art track first: it is the closest to the resolved length", source.fetched)

@@ -30,7 +30,7 @@ func TestPostgresOrphanedAudioRepo_Contract(t *testing.T) {
 		seed := func(track *domain.Track) {
 			t.Helper()
 			cleanupTrack(t.Context(), t, pool, track.ID(), track.UserId())
-			if _, _, err := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()).Add(context.Background(), track); err != nil {
+			if _, _, err := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()).Add(t.Context(), track); err != nil {
 				t.Fatalf("Add: %v", err)
 			}
 		}

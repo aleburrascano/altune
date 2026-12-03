@@ -11,8 +11,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
 func gatedAs(t *testing.T, principalID string, caller *ids.UserId) (*httptest.ResponseRecorder, bool) {
@@ -28,7 +26,7 @@ func gatedAs(t *testing.T, principalID string, caller *ids.UserId) (*httptest.Re
 }
 
 func TestOperatorGate_AdmitsThePrincipal(t *testing.T) {
-	principal := ids.NewUserId(uuid.New())
+	principal := ids.NewUserId(ids.Real())
 
 	rec, reached := gatedAs(t, principal.String(), &principal)
 
@@ -38,9 +36,9 @@ func TestOperatorGate_AdmitsThePrincipal(t *testing.T) {
 }
 
 func TestOperatorGate_RefusesAnotherSubjectWithACodedError(t *testing.T) {
-	stranger := ids.NewUserId(uuid.New())
+	stranger := ids.NewUserId(ids.Real())
 
-	rec, reached := gatedAs(t, ids.NewUserId(uuid.New()).String(), &stranger)
+	rec, reached := gatedAs(t, ids.NewUserId(ids.Real()).String(), &stranger)
 
 	if reached || rec.Code != http.StatusForbidden {
 		t.Fatalf("stranger: reached=%v status=%d, want 403 before the route", reached, rec.Code)
@@ -68,9 +66,9 @@ func TestOperatorGate_EmptyPrincipalAdmitsNobody(t *testing.T) {
 
 func TestOperatorGate_DenialLogsActorPathAndCode(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelInfo)
-	stranger := ids.NewUserId(uuid.New())
+	stranger := ids.NewUserId(ids.Real())
 
-	gatedAs(t, ids.NewUserId(uuid.New()).String(), &stranger)
+	gatedAs(t, ids.NewUserId(ids.Real()).String(), &stranger)
 
 	line := logs.String()
 	for _, want := range []string{`"msg":"observe.access_denied"`, stranger.String(), `"path":"/observe/health"`, `"code":"observe.principal_required"`} {

@@ -2,7 +2,7 @@ package env_test
 
 import (
 	"altune/go-api/internal/overseer/internal/adapters/env"
-	"os"
+	"altune/go-api/internal/shared/dbtest"
 	"strings"
 	"testing"
 	"time"
@@ -34,7 +34,7 @@ func TestLoadRejectsMissingOwnerUserID(t *testing.T) {
 	vars := validEnv()
 	vars["OVERSEER_OWNER_USER_ID"] = ""
 	setEnv(t, vars)
-	if _, err := env.Load(os.Getenv); err == nil {
+	if _, err := env.Load(dbtest.Getenv); err == nil {
 		t.Fatal("expected error with no owner user id, got nil")
 	}
 }
@@ -43,7 +43,7 @@ func TestLoadRejectsMissingSupabaseURL(t *testing.T) {
 	vars := validEnv()
 	vars["OVERSEER_SUPABASE_URL"] = ""
 	setEnv(t, vars)
-	if _, err := env.Load(os.Getenv); err == nil {
+	if _, err := env.Load(dbtest.Getenv); err == nil {
 		t.Fatal("expected error with no supabase url, got nil")
 	}
 }
@@ -52,14 +52,14 @@ func TestLoadRejectsMissingAnonKey(t *testing.T) {
 	vars := validEnv()
 	vars["OVERSEER_SUPABASE_ANON_KEY"] = ""
 	setEnv(t, vars)
-	if _, err := env.Load(os.Getenv); err == nil {
+	if _, err := env.Load(dbtest.Getenv); err == nil {
 		t.Fatal("expected error with no anon key, got nil")
 	}
 }
 
 func TestLoadDefaults(t *testing.T) {
 	setEnv(t, validEnv())
-	cfg, err := env.Load(os.Getenv)
+	cfg, err := env.Load(dbtest.Getenv)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -79,7 +79,7 @@ func TestLoadDefaults(t *testing.T) {
 
 func TestJWKSURL(t *testing.T) {
 	setEnv(t, validEnv())
-	cfg, err := env.Load(os.Getenv)
+	cfg, err := env.Load(dbtest.Getenv)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -90,7 +90,7 @@ func TestJWKSURL(t *testing.T) {
 	vars := validEnv()
 	vars["OVERSEER_SUPABASE_JWKS_URL"] = "https://override.example/jwks"
 	setEnv(t, vars)
-	cfg, err = env.Load(os.Getenv)
+	cfg, err = env.Load(dbtest.Getenv)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -104,7 +104,7 @@ func TestIssuerURL(t *testing.T) {
 	vars["OVERSEER_SUPABASE_URL"] = supaURL + "/"
 	vars["OVERSEER_SUPABASE_JWKS_URL"] = "https://override.example/jwks"
 	setEnv(t, vars)
-	cfg, err := env.Load(os.Getenv)
+	cfg, err := env.Load(dbtest.Getenv)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -117,7 +117,7 @@ func TestLoadRejectsBadPort(t *testing.T) {
 	vars := validEnv()
 	vars["OVERSEER_PORT"] = "70000"
 	setEnv(t, vars)
-	if _, err := env.Load(os.Getenv); err == nil {
+	if _, err := env.Load(dbtest.Getenv); err == nil {
 		t.Fatal("expected error for out-of-range port")
 	}
 }
@@ -126,14 +126,14 @@ func TestLoadRejectsBadTick(t *testing.T) {
 	vars := validEnv()
 	vars["OVERSEER_TICK_INTERVAL"] = "-1s"
 	setEnv(t, vars)
-	if _, err := env.Load(os.Getenv); err == nil {
+	if _, err := env.Load(dbtest.Getenv); err == nil {
 		t.Fatal("expected error for non-positive tick interval")
 	}
 }
 
 func TestBucketTimeout(t *testing.T) {
 	setEnv(t, validEnv())
-	cfg, err := env.Load(os.Getenv)
+	cfg, err := env.Load(dbtest.Getenv)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -144,7 +144,7 @@ func TestBucketTimeout(t *testing.T) {
 	vars := validEnv()
 	vars["OVERSEER_BUCKET_TIMEOUT"] = "2s"
 	setEnv(t, vars)
-	cfg, err = env.Load(os.Getenv)
+	cfg, err = env.Load(dbtest.Getenv)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -154,14 +154,14 @@ func TestBucketTimeout(t *testing.T) {
 
 	vars["OVERSEER_BUCKET_TIMEOUT"] = "0s"
 	setEnv(t, vars)
-	if _, err := env.Load(os.Getenv); err == nil {
+	if _, err := env.Load(dbtest.Getenv); err == nil {
 		t.Fatal("expected error for a non-positive bucket timeout")
 	}
 }
 
 func TestCostSpendInterval(t *testing.T) {
 	setEnv(t, validEnv())
-	cfg, err := env.Load(os.Getenv)
+	cfg, err := env.Load(dbtest.Getenv)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -172,7 +172,7 @@ func TestCostSpendInterval(t *testing.T) {
 	vars := validEnv()
 	vars["OVERSEER_COST_SPEND_INTERVAL"] = "30m"
 	setEnv(t, vars)
-	cfg, err = env.Load(os.Getenv)
+	cfg, err = env.Load(dbtest.Getenv)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -182,7 +182,7 @@ func TestCostSpendInterval(t *testing.T) {
 
 	vars["OVERSEER_COST_SPEND_INTERVAL"] = "-1s"
 	setEnv(t, vars)
-	if _, err := env.Load(os.Getenv); err == nil {
+	if _, err := env.Load(dbtest.Getenv); err == nil {
 		t.Fatal("expected error for a non-positive cost spend interval")
 	}
 }
@@ -208,7 +208,7 @@ func TestLoadNormalizesBasePath(t *testing.T) {
 			vars := validEnv()
 			vars["OVERSEER_BASE_PATH"] = tc.raw
 			setEnv(t, vars)
-			cfg, err := env.Load(os.Getenv)
+			cfg, err := env.Load(dbtest.Getenv)
 			if err != nil {
 				t.Fatalf("Load: %v", err)
 			}
@@ -223,7 +223,7 @@ func TestLogValueRedactsJWTSecret(t *testing.T) {
 	vars := validEnv()
 	vars["OVERSEER_SUPABASE_JWT_SECRET"] = jwtSecret
 	setEnv(t, vars)
-	cfg, err := env.Load(os.Getenv)
+	cfg, err := env.Load(dbtest.Getenv)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -240,7 +240,7 @@ func TestOCIEnabledParsing(t *testing.T) {
 		vars := validEnv()
 		vars["OVERSEER_OCI_ENABLED"] = tc.val
 		setEnv(t, vars)
-		cfg, err := env.Load(os.Getenv)
+		cfg, err := env.Load(dbtest.Getenv)
 		if err != nil {
 			t.Fatalf("Load: %v", err)
 		}
@@ -252,7 +252,7 @@ func TestOCIEnabledParsing(t *testing.T) {
 
 func TestHistoryPathDefaultsToTheOverseerVolume(t *testing.T) {
 	setEnv(t, validEnv())
-	cfg, err := env.Load(os.Getenv)
+	cfg, err := env.Load(dbtest.Getenv)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -265,7 +265,7 @@ func TestHistoryPathReadsTheEnvironment(t *testing.T) {
 	vars := validEnv()
 	vars["OVERSEER_HISTORY_PATH"] = "  /tmp/h.db "
 	setEnv(t, vars)
-	cfg, err := env.Load(os.Getenv)
+	cfg, err := env.Load(dbtest.Getenv)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}

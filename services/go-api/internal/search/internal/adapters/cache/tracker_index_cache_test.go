@@ -2,7 +2,6 @@ package cache_test
 
 import (
 	"altune/go-api/internal/search/internal/adapters/cache"
-	"context"
 	"reflect"
 	"testing"
 	"time"
@@ -10,7 +9,7 @@ import (
 
 func TestRedisTrackerIndexCache_DisabledClientNeverHits(t *testing.T) {
 	c := built(cache.NewRedisTrackerIndexCache(nil, testSignal()))
-	ctx := context.Background()
+	ctx := t.Context()
 	if err := c.Set(ctx, map[string]string{"a": "b"}, time.Hour); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
@@ -22,7 +21,7 @@ func TestRedisTrackerIndexCache_DisabledClientNeverHits(t *testing.T) {
 func TestRedisTrackerIndexCache_RoundTripsWithTheGivenTTL(t *testing.T) {
 	server, client := newRedis(t)
 	c := built(cache.NewRedisTrackerIndexCache(client, testSignal()))
-	ctx := context.Background()
+	ctx := t.Context()
 	want := map[string]string{"ken carson": "1OARID98"}
 
 	if err := c.Set(ctx, want, 24*time.Hour); err != nil {
@@ -37,7 +36,7 @@ func TestRedisTrackerIndexCache_RoundTripsWithTheGivenTTL(t *testing.T) {
 
 func TestRedisTrackerIndexCache_AnEmptyCacheIsAMiss(t *testing.T) {
 	_, client := newRedis(t)
-	if got, ok := built(cache.NewRedisTrackerIndexCache(client, testSignal())).Get(context.Background()); ok {
+	if got, ok := built(cache.NewRedisTrackerIndexCache(client, testSignal())).Get(t.Context()); ok {
 		t.Errorf("Get = (%v, true) on an empty Redis, want a miss", got)
 	}
 }

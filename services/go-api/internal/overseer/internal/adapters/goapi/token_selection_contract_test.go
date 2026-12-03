@@ -4,7 +4,6 @@ import (
 	"altune/go-api/internal/overseer/internal/adapters/goapi"
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/shared/clock"
-	"context"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -22,12 +21,13 @@ const (
 	envLegacyOperatorToken        = "OVERSEER_GOAPI_TOKEN"
 )
 
-func isNullSource(src domain.TokenSource) bool {
+func isNullSource(t *testing.T, src domain.TokenSource) bool {
+	t.Helper()
 	switch src.(type) {
 	case *goapi.RefreshingTokenSource, domain.StaticTokenSource:
 		return false
 	}
-	_, err := src.Token(context.Background())
+	_, err := src.Token(t.Context())
 	return errors.Is(err, domain.ErrNoToken)
 }
 
@@ -61,7 +61,7 @@ func TestSelectTokenSource(t *testing.T) {
 		t.Fatalf("only static token set should select StaticTokenSource, got %T", selectSource(t, staticEnv))
 	}
 
-	if src := selectSource(t, func(string) string { return "" }); !isNullSource(src) {
+	if src := selectSource(t, func(string) string { return "" }); !isNullSource(t, src) {
 		t.Fatalf("no vars set should select the null source, got %T", src)
 	}
 
@@ -77,7 +77,7 @@ func TestSelectTokenSource(t *testing.T) {
 			return ""
 		}
 	}
-	if src := selectSource(t, badURLEnv); !isNullSource(src) {
+	if src := selectSource(t, badURLEnv); !isNullSource(t, src) {
 		t.Fatalf("refresh vars set but malformed URL should fail closed to the null source, got %T", src)
 	}
 }
@@ -97,7 +97,7 @@ func TestSelectTokenSource_NoOperatorFallback(t *testing.T) {
 			return ""
 		}
 	}
-	if src := selectSource(t, operatorEnv); !isNullSource(src) {
+	if src := selectSource(t, operatorEnv); !isNullSource(t, src) {
 		t.Fatalf("operator credentials must not be adopted, got %T", src)
 	}
 }
@@ -120,7 +120,7 @@ func TestRefreshTokenPathIsPrincipalScoped(t *testing.T) {
 }
 
 func TestNullTokenSourceFailsClosed(t *testing.T) {
-	_, err := selectSource(t, func(string) string { return "" }).Token(context.Background())
+	_, err := selectSource(t, func(string) string { return "" }).Token(t.Context())
 	if !errors.Is(err, domain.ErrNoToken) {
 		t.Fatalf("null source error = %v, want ErrNoToken", err)
 	}
@@ -158,7 +158,7 @@ func TestSelectTokenSourceRefreshesWithCredentialsAndNoSeed(t *testing.T) {
 		}
 		return credentialsEnv(k)
 	}
-	if !isNullSource(selectSource(t, halfEnv)) {
+	if !isNullSource(t, selectSource(t, halfEnv)) {
 		t.Fatal("an email without a password and no seed must stay source-down")
 	}
 }

@@ -8,27 +8,24 @@ import (
 	"altune/go-api/internal/shared/events/eventstest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
-	"context"
 	"errors"
 	"path/filepath"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 const tapBufferSize = 256
 
 func TestSubscribeAll_CapturesNeverSeenUser(t *testing.T) {
-	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
+	tp := service.MustNewEventTap(events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	tap, cancel, err := tp.SubscribeAll()
 	if err != nil {
 		t.Fatalf("SubscribeAll: %v", err)
 	}
 	defer cancel()
 
-	freshUser := ids.NewUserId(uuid.New())
-	tp.Publish(context.Background(), freshUser, eventstest.Fielded("track_added", map[string]any{"track_id": "secret"}))
+	freshUser := ids.NewUserId(ids.Real())
+	tp.Publish(t.Context(), freshUser, eventstest.Fielded("track_added", map[string]any{"track_id": "secret"}))
 
 	select {
 	case evt := <-tap:
@@ -44,15 +41,15 @@ func TestSubscribeAll_CapturesNeverSeenUser(t *testing.T) {
 }
 
 func TestPublish_StampsCorrelationIDFromContext(t *testing.T) {
-	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
+	tp := service.MustNewEventTap(events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	tap, cancel, err := tp.SubscribeAll()
 	if err != nil {
 		t.Fatalf("SubscribeAll: %v", err)
 	}
 	defer cancel()
 
-	ctx := logging.ContextWithCorrelationID(context.Background(), "req-abc123")
-	tp.Publish(ctx, ids.NewUserId(uuid.New()), eventstest.Named("track_added"))
+	ctx := logging.ContextWithCorrelationID(t.Context(), "req-abc123")
+	tp.Publish(ctx, ids.NewUserId(ids.Real()), eventstest.Named("track_added"))
 
 	select {
 	case evt := <-tap:
@@ -65,14 +62,14 @@ func TestPublish_StampsCorrelationIDFromContext(t *testing.T) {
 }
 
 func TestPublish_ContextWithoutCorrelationIDYieldsEmptyCorrID(t *testing.T) {
-	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
+	tp := service.MustNewEventTap(events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	tap, cancel, err := tp.SubscribeAll()
 	if err != nil {
 		t.Fatalf("SubscribeAll: %v", err)
 	}
 	defer cancel()
 
-	tp.Publish(context.Background(), ids.NewUserId(uuid.New()), eventstest.Named("track_added"))
+	tp.Publish(t.Context(), ids.NewUserId(ids.Real()), eventstest.Named("track_added"))
 
 	select {
 	case evt := <-tap:
@@ -85,7 +82,7 @@ func TestPublish_ContextWithoutCorrelationIDYieldsEmptyCorrID(t *testing.T) {
 }
 
 func TestSubscribeAll_SingleConsumer(t *testing.T) {
-	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
+	tp := service.MustNewEventTap(events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	_, cancel, err := tp.SubscribeAll()
 	if err != nil {
 		t.Fatalf("first SubscribeAll: %v", err)
@@ -98,16 +95,16 @@ func TestSubscribeAll_SingleConsumer(t *testing.T) {
 }
 
 func TestSubscribeAll_SlowConsumerDropsNotBlocks(t *testing.T) {
-	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
+	tp := service.MustNewEventTap(events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	_, cancel, err := tp.SubscribeAll()
 	if err != nil {
 		t.Fatalf("SubscribeAll: %v", err)
 	}
 	defer cancel()
 
-	user := ids.NewUserId(uuid.New())
+	user := ids.NewUserId(ids.Real())
 	for i := 0; i < 3*tapBufferSize; i++ {
-		tp.Publish(context.Background(), user, eventstest.Named("spam"))
+		tp.Publish(t.Context(), user, eventstest.Named("spam"))
 	}
 	if tp.Dropped() == 0 {
 		t.Error("expected some tap drops once the consumer buffer filled")
@@ -115,7 +112,7 @@ func TestSubscribeAll_SlowConsumerDropsNotBlocks(t *testing.T) {
 }
 
 func TestTap_ReleasedAfterCancel(t *testing.T) {
-	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
+	tp := service.MustNewEventTap(events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	_, cancel, err := tp.SubscribeAll()
 	if err != nil {
 		t.Fatalf("SubscribeAll: %v", err)
@@ -129,14 +126,14 @@ func TestTap_ReleasedAfterCancel(t *testing.T) {
 }
 
 func TestPublish_SubjectOmitsUserAuthoredText(t *testing.T) {
-	tp := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
+	tp := service.MustNewEventTap(events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	tap, cancel, err := tp.SubscribeAll()
 	if err != nil {
 		t.Fatalf("SubscribeAll: %v", err)
 	}
 	defer cancel()
 
-	tp.Publish(context.Background(), ids.NewUserId(uuid.New()), eventstest.Fielded("playlist_created", map[string]any{"name": "my private playlist", "title": "a title"}))
+	tp.Publish(t.Context(), ids.NewUserId(ids.Real()), eventstest.Fielded("playlist_created", map[string]any{"name": "my private playlist", "title": "a title"}))
 
 	evt := <-tap
 	if evt.Subject != "" {
@@ -145,7 +142,7 @@ func TestPublish_SubjectOmitsUserAuthoredText(t *testing.T) {
 }
 
 func TestTap_EmitReachesSubscriberWithoutTouchingInnerPublisher(t *testing.T) {
-	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	bus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	tp := service.MustNewEventTap(bus, clock.Now)
 	ch, cancel, err := tp.SubscribeAll()
 	if err != nil {
@@ -178,7 +175,7 @@ func TestTap_EmitReachesSubscriberWithoutTouchingInnerPublisher(t *testing.T) {
 
 func newTap(t *testing.T, now func() time.Time) *service.EventTap {
 	t.Helper()
-	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	bus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	return service.MustNewEventTap(bus, now)
 }
 
@@ -192,7 +189,7 @@ func TestTapClock_PublishedEventCarriesTheInjectedTimeInUTC(t *testing.T) {
 	}
 	defer cancel()
 
-	tp.Publish(context.Background(), ids.NewUserId(uuid.New()), eventstest.Named("track_added"))
+	tp.Publish(t.Context(), ids.NewUserId(ids.Real()), eventstest.Named("track_added"))
 
 	evt := <-tap
 	if !evt.Timestamp.Equal(at) || evt.Timestamp.Location() != time.UTC {
@@ -217,7 +214,7 @@ func TestTapClock_ActivityEventCarriesTheInjectedTime(t *testing.T) {
 }
 
 func TestNewEventTap_RefusesANilClock(t *testing.T) {
-	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	bus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 
 	tp, err := service.NewEventTap(bus, nil)
 

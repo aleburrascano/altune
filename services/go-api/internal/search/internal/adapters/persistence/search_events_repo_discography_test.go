@@ -8,7 +8,6 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
-	"context"
 	"testing"
 	"time"
 
@@ -17,7 +16,7 @@ import (
 
 func seedObservation(t *testing.T, store *persistence.PostgresEventStore, at time.Time, artistRef string, releases, single int, counts map[string]int) {
 	t.Helper()
-	if err := store.Append(context.Background(), domain.InteractionEvent{
+	if err := store.Append(t.Context(), domain.InteractionEvent{
 		OccurredAt: at,
 		UserId:     ids.SystemUserId(),
 		Type:       domain.InteractionTypeDiscographyObserved,
@@ -34,7 +33,7 @@ func seedObservation(t *testing.T, store *persistence.PostgresEventStore, at tim
 
 func seedObservationWithNoID(t *testing.T, store *persistence.PostgresEventStore, at time.Time, artistRef string, releases, single, noID int, counts map[string]int) {
 	t.Helper()
-	if err := store.Append(context.Background(), domain.InteractionEvent{
+	if err := store.Append(t.Context(), domain.InteractionEvent{
 		OccurredAt: at,
 		UserId:     ids.SystemUserId(),
 		Type:       domain.InteractionTypeDiscographyObserved,
@@ -71,7 +70,7 @@ func TestPostgresEventStore_DiscographyQuality_WorstFirstAndRegroup(t *testing.T
 
 	since := now.AddDate(0, 0, -30)
 
-	byArtist, err := store.DiscographyQuality(context.Background(), since, ports.GroupByArtist, 200)
+	byArtist, err := store.DiscographyQuality(t.Context(), since, ports.GroupByArtist, 200)
 	if err != nil {
 		t.Fatalf("DiscographyQuality(artist): %v", err)
 	}
@@ -85,7 +84,7 @@ func TestPostgresEventStore_DiscographyQuality_WorstFirstAndRegroup(t *testing.T
 		t.Fatalf("by=artist order = %v, want %v", got, want)
 	}
 
-	byProvider, err := store.DiscographyQuality(context.Background(), since, ports.GroupByProvider, 200)
+	byProvider, err := store.DiscographyQuality(t.Context(), since, ports.GroupByProvider, 200)
 	if err != nil {
 		t.Fatalf("DiscographyQuality(provider): %v", err)
 	}
@@ -104,7 +103,7 @@ func TestPostgresEventStore_DiscographyQuality_IDAnchoredRanking(t *testing.T) {
 	seedObservationWithNoID(t, store, now.Add(-2*time.Hour), "deezer:no-id", 10, 3, 3, map[string]int{"deezer": 7, "musicbrainz": 3})
 
 	since := now.AddDate(0, 0, -30)
-	cases, err := store.DiscographyQuality(context.Background(), since, ports.GroupByArtist, 200)
+	cases, err := store.DiscographyQuality(t.Context(), since, ports.GroupByArtist, 200)
 	if err != nil {
 		t.Fatalf("DiscographyQuality: %v", err)
 	}
@@ -120,7 +119,7 @@ func claimDiscographyObservations(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	dbtest.ExclusiveDiscographyObservations(t, pool)
 	clearDiscographyObserved := func() {
-		_, _ = pool.Exec(context.Background(),
+		_, _ = pool.Exec(t.Context(),
 			`DELETE FROM search_events WHERE event_type = 'discography_observed'`)
 	}
 	clearDiscographyObserved()
@@ -138,7 +137,7 @@ func TestPostgresEventStore_SuspectRate_WindowedRealOpens(t *testing.T) {
 	seedObservationWithNoID(t, store, now.Add(-2*time.Hour), "b", 8, 2, 1, map[string]int{"spotify": 6, "deezer": 2})
 	seedObservationWithNoID(t, store, now.Add(-3*time.Hour), "c", 5, 5, 0, map[string]int{"spotify": 5})
 
-	got, err := store.SuspectRate(context.Background(), now.AddDate(0, 0, -30))
+	got, err := store.SuspectRate(t.Context(), now.AddDate(0, 0, -30))
 	if err != nil {
 		t.Fatalf("SuspectRate: %v", err)
 	}
@@ -152,7 +151,7 @@ func TestPostgresEventStore_SuspectRate_WindowedRealOpens(t *testing.T) {
 
 func clearSystemNonDiscographyEvents(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	_, _ = pool.Exec(context.Background(),
+	_, _ = pool.Exec(t.Context(),
 		`DELETE FROM search_events WHERE user_id = $1 AND event_type IN ('search_performed', 'play')`,
 		ids.SystemUserId())
 }
@@ -162,7 +161,7 @@ func TestPostgresEventStore_SuspectRate_EvalRunLeavesNoSystemEvents(t *testing.T
 	t.Run("eval run", TestPostgresEventStore_SuspectRate_EvalRunDoesNotMoveIt)
 
 	var left int
-	if err := pool.QueryRow(context.Background(),
+	if err := pool.QueryRow(t.Context(),
 		`SELECT count(*) FROM search_events WHERE user_id = $1 AND event_type IN ('search_performed', 'play')`,
 		ids.SystemUserId()).Scan(&left); err != nil {
 		t.Fatalf("count leftovers: %v", err)
@@ -183,7 +182,7 @@ func TestPostgresEventStore_SuspectRate_EvalRunDoesNotMoveIt(t *testing.T) {
 	seedObservationWithNoID(t, store, now.Add(-1*time.Hour), "suspect", 4, 4, 4, map[string]int{"deezer": 4})
 	seedObservationWithNoID(t, store, now.Add(-2*time.Hour), "clean", 4, 0, 0, map[string]int{"spotify": 2, "deezer": 2})
 
-	before, err := store.SuspectRate(context.Background(), since)
+	before, err := store.SuspectRate(t.Context(), since)
 	if err != nil {
 		t.Fatalf("SuspectRate before: %v", err)
 	}
@@ -194,7 +193,7 @@ func TestPostgresEventStore_SuspectRate_EvalRunDoesNotMoveIt(t *testing.T) {
 		seedNonDiscographyEvent(t, store, at, domain.InteractionTypePlay)
 	}
 
-	after, err := store.SuspectRate(context.Background(), since)
+	after, err := store.SuspectRate(t.Context(), since)
 	if err != nil {
 		t.Fatalf("SuspectRate after: %v", err)
 	}
@@ -209,7 +208,7 @@ func TestPostgresEventStore_SuspectRate_EmptyWindowIsZero(t *testing.T) {
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
 	claimDiscographyObservations(t, pool)
 
-	got, err := store.SuspectRate(context.Background(), clock.Now().UTC().AddDate(0, 0, -30))
+	got, err := store.SuspectRate(t.Context(), clock.Now().UTC().AddDate(0, 0, -30))
 	if err != nil {
 		t.Fatalf("SuspectRate: %v", err)
 	}
@@ -223,7 +222,7 @@ func TestPostgresEventStore_SuspectRate_EmptyWindowIsZero(t *testing.T) {
 
 func seedNonDiscographyEvent(t *testing.T, store *persistence.PostgresEventStore, at time.Time, eventType domain.InteractionType) {
 	t.Helper()
-	if err := store.Append(context.Background(), domain.InteractionEvent{
+	if err := store.Append(t.Context(), domain.InteractionEvent{
 		OccurredAt: at,
 		UserId:     ids.SystemUserId(),
 		Type:       eventType,
@@ -247,7 +246,7 @@ func sameOrder(a, b []string) bool {
 
 func remainingDiscographyRefs(t *testing.T, pool *pgxpool.Pool) map[string]bool {
 	t.Helper()
-	rows, err := pool.Query(context.Background(),
+	rows, err := pool.Query(t.Context(),
 		`SELECT payload->>'artist_ref' FROM search_events WHERE event_type = 'discography_observed'`)
 	if err != nil {
 		t.Fatalf("list remaining rows: %v", err)
@@ -281,7 +280,7 @@ func TestPostgresEventStore_PruneDiscographyObserved(t *testing.T) {
 	seedObservation(t, store, now.Add(-discographyRetentionWindow), "spotify:boundary", 10, 8, counts)
 	seedObservation(t, store, now.Add(-discographyRetentionWindow-24*time.Hour), "spotify:ancient", 10, 8, counts)
 
-	pruned, err := store.PruneDiscographyObserved(context.Background(), now)
+	pruned, err := store.PruneDiscographyObserved(t.Context(), now)
 	if err != nil {
 		t.Fatalf("PruneDiscographyObserved: %v", err)
 	}
@@ -300,7 +299,7 @@ func TestPostgresEventStore_PruneDiscographyObserved(t *testing.T) {
 	}
 
 	since := now.AddDate(0, 0, -365)
-	cases, err := store.DiscographyQuality(context.Background(), since, ports.GroupByArtist, 200)
+	cases, err := store.DiscographyQuality(t.Context(), since, ports.GroupByArtist, 200)
 	if err != nil {
 		t.Fatalf("DiscographyQuality: %v", err)
 	}
@@ -319,11 +318,11 @@ func TestPostgresEventStore_PruneDiscographyObserved_Idempotent(t *testing.T) {
 	now := clock.Now().UTC()
 	seedObservation(t, store, now.Add(-1*time.Hour), "spotify:fresh", 10, 8, map[string]int{"spotify": 10})
 
-	first, err := store.PruneDiscographyObserved(context.Background(), now)
+	first, err := store.PruneDiscographyObserved(t.Context(), now)
 	if err != nil {
 		t.Fatalf("first prune: %v", err)
 	}
-	second, err := store.PruneDiscographyObserved(context.Background(), now)
+	second, err := store.PruneDiscographyObserved(t.Context(), now)
 	if err != nil {
 		t.Fatalf("second prune: %v", err)
 	}

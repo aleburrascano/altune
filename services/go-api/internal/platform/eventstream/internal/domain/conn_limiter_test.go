@@ -2,12 +2,11 @@ package domain_test
 
 import (
 	"altune/go-api/internal/platform/eventstream/internal/domain"
+	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"errors"
-	"sync"
 	"sync/atomic"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
 func TestConnLimiter(t *testing.T) {
@@ -58,15 +57,13 @@ func TestConnLimiter_GlobalCapHoldsUnderConcurrency(t *testing.T) {
 	const limit, attempts = 5, 200
 	l := domain.NewLimiter(8, limit)
 	var granted atomic.Int64
-	var wg sync.WaitGroup
-	for i := 0; i < attempts; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			if l.Acquire(uuid.NewString()) == nil {
+	wg := timingtest.NewGroup(t)
+	for range attempts {
+		wg.Go(t.Context(), func() {
+			if l.Acquire(ids.Real().String()) == nil {
 				granted.Add(1)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	if got := granted.Load(); got != limit {

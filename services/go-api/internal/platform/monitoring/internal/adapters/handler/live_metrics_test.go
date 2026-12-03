@@ -21,7 +21,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 )
 
 type fixedSnapshot struct{ value any }
@@ -43,7 +42,7 @@ type liveSources struct {
 
 func newLiveSources(t *testing.T) liveSources {
 	t.Helper()
-	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	bus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	tap := service.MustNewEventTap(bus, clock.Now)
 	alertMonitor, err := service.NewAlertMonitor(notifier.SilentNotifier{}, time.Second, clock.Now)
 	if err != nil {
@@ -188,7 +187,7 @@ func TestLive_ReportsPanickedBackgroundTasks(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Background = bg
-	if !bg.LaunchWithin(context.Background(), "boom", time.Minute, func(context.Context) { panic("store exploded") }) {
+	if !bg.LaunchWithin(t.Context(), "boom", time.Minute, func(context.Context) { panic("store exploded") }) {
 		t.Fatal("precondition: the task was refused")
 	}
 	bg.Wait()
@@ -213,12 +212,12 @@ func TestLive_ReportsDroppedBackgroundTasks(t *testing.T) {
 	release := make(chan struct{})
 	started := make(chan struct{})
 	t.Cleanup(func() { close(release); bg.Wait() })
-	if !bg.LaunchWithin(context.Background(), "hold", time.Minute, func(context.Context) { close(started); <-release }) {
+	if !bg.LaunchWithin(t.Context(), "hold", time.Minute, func(context.Context) { close(started); <-release }) {
 		t.Fatal("precondition: the first task was refused")
 	}
 	<-started
 	for range 3 {
-		if bg.LaunchWithin(context.Background(), "over the cap", time.Minute, func(context.Context) {}) {
+		if bg.LaunchWithin(t.Context(), "over the cap", time.Minute, func(context.Context) {}) {
 			t.Fatal("precondition: a task over the cap was admitted")
 		}
 	}
@@ -235,11 +234,11 @@ func TestLive_ReportsDroppedBackgroundTasks(t *testing.T) {
 
 func TestLive_ReportsEventBusDrops(t *testing.T) {
 	s := newLiveSources(t)
-	user := ids.NewUserId(uuid.New())
+	user := ids.NewUserId(ids.Real())
 	_, unsubscribe := s.bus.Subscribe(user)
 	t.Cleanup(unsubscribe)
 	for i := 0; i < 10000 && s.bus.Dropped() == 0; i++ {
-		s.bus.Publish(context.Background(), user, eventstest.Named("probe"))
+		s.bus.Publish(t.Context(), user, eventstest.Named("probe"))
 	}
 	if s.bus.Dropped() == 0 {
 		t.Fatal("precondition: an unread subscriber never overflowed, so the bus dropped nothing")
@@ -259,7 +258,7 @@ func TestLive_ReportsEventBusDrops(t *testing.T) {
 
 func TestLive_ReportsEventTapAndFeedDrops(t *testing.T) {
 	s := newLiveSources(t)
-	ctx, stop := context.WithCancel(context.Background())
+	ctx, stop := context.WithCancel(t.Context())
 	s.EventFeed.Start(ctx, s.EventTap)
 	t.Cleanup(func() {
 		stop()
@@ -270,10 +269,10 @@ func TestLive_ReportsEventTapAndFeedDrops(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(cancel)
-	user := ids.NewUserId(uuid.New())
+	user := ids.NewUserId(ids.Real())
 	deadline := clock.Now().Add(5 * time.Second)
 	for s.EventFeed.Dropped() == 0 && clock.Now().Before(deadline) {
-		s.EventTap.Publish(context.Background(), user, eventstest.Named("flood"))
+		s.EventTap.Publish(t.Context(), user, eventstest.Named("flood"))
 	}
 	if s.EventFeed.Dropped() == 0 {
 		t.Fatal("precondition: an unread subscriber never overflowed, so the feed dropped nothing")

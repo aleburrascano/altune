@@ -23,7 +23,7 @@ func TestNewEvalMeterRunner_AFailedRunPassesItsErrorWithAZeroResult(t *testing.T
 		return search.SmokeResult{Score: 1}, wantErr
 	})
 
-	res, err := run(context.Background())
+	res, err := run(t.Context())
 
 	if !errors.Is(err, wantErr) {
 		t.Errorf("err = %v, want %v", err, wantErr)
@@ -47,7 +47,7 @@ func TestNewEvalMeterRunner_CarriesEveryScorecardField(t *testing.T) {
 		}, nil
 	})
 
-	got, err := run(context.Background())
+	got, err := run(t.Context())
 	if err != nil {
 		t.Fatalf("run: %v", err)
 	}

@@ -4,7 +4,6 @@ import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/service"
-	"context"
 	"strings"
 	"testing"
 )
@@ -24,7 +23,7 @@ func TestCoverage_BuildLogsHowManySongsArePlayableLinkOutOrSilent(t *testing.T) 
 		DetailByID:  map[int]domain.GeniusSongDetail{1: {AudioLinks: link}, 2: {AudioLinks: link}},
 	}
 	svc := memory.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 2, DetailConcurrency: 2}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{})))
-	if _, err := svc.List(context.Background(), domain.ProviderDeezer, "27", "Drake", nil); err != nil {
+	if _, err := svc.List(t.Context(), domain.ProviderDeezer, "27", "Drake", nil); err != nil {
 		t.Fatalf("List: %v", err)
 	}
 	out := logs.String()
@@ -42,7 +41,7 @@ func TestCoverage_StoreRebuildLogsOneEvent(t *testing.T) {
 	logs := captureLogs(t)
 	store := &memory.UnreleasedStore{}
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: songs("Leak")}
-	if _, err := storeService(t, genius, store).Rebuild(context.Background(), drakeKey, "Drake", nil); err != nil {
+	if _, err := storeService(t, genius, store).Rebuild(t.Context(), drakeKey, "Drake", nil); err != nil {
 		t.Fatalf("Rebuild: %v", err)
 	}
 	if n := strings.Count(logs.String(), "unreleased.coverage"); n != 1 {
@@ -56,7 +55,7 @@ func TestCoverage_EventCarriesTheTotalNumberOfVersions(t *testing.T) {
 	list[0].Versions = []domain.UnreleasedVersion{{Title: "A [V1]"}, {Title: "A [V2]"}, {Title: "A [V3]"}}
 	list[1].Versions = []domain.UnreleasedVersion{{Title: "B [V1]"}, {Title: "B (Demo)"}}
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: list}
-	if _, err := storeService(t, genius, &memory.UnreleasedStore{}).Rebuild(context.Background(), drakeKey, "Drake", nil); err != nil {
+	if _, err := storeService(t, genius, &memory.UnreleasedStore{}).Rebuild(t.Context(), drakeKey, "Drake", nil); err != nil {
 		t.Fatalf("Rebuild: %v", err)
 	}
 	out := logs.String()

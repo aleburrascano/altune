@@ -9,8 +9,6 @@ import (
 	"errors"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 type scriptedFinder struct {
@@ -39,7 +37,7 @@ func (s *requeueScheduler) Schedule(_ context.Context, _ ids.UserId, trackID ids
 }
 
 func unqueuedTrack() domain.UnqueuedTrack {
-	return domain.UnqueuedTrack{TrackID: ids.NewTrackId(), UserID: ids.NewUserId(uuid.New())}
+	return domain.UnqueuedTrack{TrackID: ids.NewTrackId(), UserID: ids.NewUserId(ids.Real())}
 }
 
 func TestRequeueUnqueuedTracks_AsksForTracksStartedBeforeTheGraceAndSchedulesEach(t *testing.T) {
@@ -48,7 +46,7 @@ func TestRequeueUnqueuedTracks_AsksForTracksStartedBeforeTheGraceAndSchedulesEac
 	finder := &scriptedFinder{found: []domain.UnqueuedTrack{first, second}}
 	scheduler := &requeueScheduler{}
 
-	err := service.RequeueUnqueuedTracks(finder, scheduler, func() time.Time { return now })(context.Background())
+	err := service.RequeueUnqueuedTracks(finder, scheduler, func() time.Time { return now })(t.Context())
 	if err != nil {
 		t.Fatalf("run = %v, want nil", err)
 	}
@@ -66,7 +64,7 @@ func TestRequeueUnqueuedTracks_AFailedScheduleDoesNotStopTheRestAndIsReported(t 
 	finder := &scriptedFinder{found: []domain.UnqueuedTrack{refused, accepted}}
 	scheduler := &requeueScheduler{refuse: map[ids.TrackId]error{refused.TrackID: boom}}
 
-	err := service.RequeueUnqueuedTracks(finder, scheduler, clock.Now)(context.Background())
+	err := service.RequeueUnqueuedTracks(finder, scheduler, clock.Now)(t.Context())
 
 	if !errors.Is(err, boom) {
 		t.Errorf("run = %v, want the schedule failure", err)
@@ -81,7 +79,7 @@ func TestRequeueUnqueuedTracks_APausedSchedulerEndsTheTickWithoutAnError(t *test
 	finder := &scriptedFinder{found: []domain.UnqueuedTrack{first, second}}
 	scheduler := &requeueScheduler{refuse: map[ids.TrackId]error{first.TrackID: domain.ErrAcquisitionPaused, second.TrackID: domain.ErrAcquisitionPaused}}
 
-	err := service.RequeueUnqueuedTracks(finder, scheduler, clock.Now)(context.Background())
+	err := service.RequeueUnqueuedTracks(finder, scheduler, clock.Now)(t.Context())
 
 	if err != nil || len(scheduler.scheduled) != 0 {
 		t.Errorf("run = %v, scheduled = %v, want no error and nothing scheduled while paused", err, scheduler.scheduled)
@@ -92,7 +90,7 @@ func TestRequeueUnqueuedTracks_AFindFailureIsReportedAndSchedulesNothing(t *test
 	boom := errors.New("database down")
 	scheduler := &requeueScheduler{}
 
-	err := service.RequeueUnqueuedTracks(&scriptedFinder{err: boom}, scheduler, clock.Now)(context.Background())
+	err := service.RequeueUnqueuedTracks(&scriptedFinder{err: boom}, scheduler, clock.Now)(t.Context())
 
 	if !errors.Is(err, boom) || len(scheduler.scheduled) != 0 {
 		t.Errorf("run = %v, scheduled = %v, want the find failure and nothing scheduled", err, scheduler.scheduled)

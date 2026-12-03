@@ -10,7 +10,7 @@ import (
 
 func TestAdvisoryLocks_SessionLocksPingsUnlocksAndNamesWhatFailsOnceReleased(t *testing.T) {
 	dbtest.RequireIntegration(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	session, err := database.NewAdvisoryLocks(dbtest.Pool(t)).Acquire(ctx)
 	if err != nil {
 		t.Fatalf("Acquire = %v", err)

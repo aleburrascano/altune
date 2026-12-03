@@ -16,7 +16,7 @@ import (
 
 func newTestTrackForDB(t *testing.T, userId sharedids.UserId) *domain.Track {
 	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title-" + uuid.New().String()[:8], Artist: "Artist-" + uuid.New().String()[:8], Album: "Album"}, clock.Now, sharedids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title-" + sharedids.Real().String()[:8], Artist: "Artist-" + sharedids.Real().String()[:8], Album: "Album"}, clock.Now, sharedids.Real)
 	if err != nil {
 		t.Fatalf("newTestTrackForDB: %v", err)
 	}
@@ -34,7 +34,7 @@ func cleanupTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool, id doma
 
 func unreachablePool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	pool, err := pgxpool.New(context.Background(), "postgres://catalog@127.0.0.1:1/catalog?connect_timeout=1")
+	pool, err := pgxpool.New(t.Context(), "postgres://catalog@127.0.0.1:1/catalog?connect_timeout=1")
 	if err != nil {
 		t.Fatalf("configure an unreachable pool: %v", err)
 	}
@@ -44,7 +44,7 @@ func unreachablePool(t *testing.T) *pgxpool.Pool {
 
 func newTestPlaylistForDB(t *testing.T, userId sharedids.UserId) *domain.Playlist {
 	t.Helper()
-	pl, err := domain.NewPlaylist(userId, "Playlist-"+uuid.New().String()[:8], clock.Now(), sharedids.Real)
+	pl, err := domain.NewPlaylist(userId, "Playlist-"+sharedids.Real().String()[:8], clock.Now(), sharedids.Real)
 	if err != nil {
 		t.Fatalf("newTestPlaylistForDB: %v", err)
 	}

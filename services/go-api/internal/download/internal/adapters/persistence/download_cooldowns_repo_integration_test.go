@@ -8,30 +8,27 @@ import (
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/timingtest"
-	"context"
 	"errors"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func insertFailedTrack(t *testing.T, pool *pgxpool.Pool) *domain.TrackSnapshot {
 	t.Helper()
 	track := failedTrack(t)
-	_, err := pool.Exec(context.Background(),
+	_, err := pool.Exec(t.Context(),
 		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status) VALUES ($1, $2, $3, $4, $5, $6, 'failed')`,
-		track.ID.UUID(), track.UserId.UUID(), track.Title, track.Artist, track.Album, uuid.NewString())
+		track.ID.UUID(), track.UserId.UUID(), track.Title, track.Artist, track.Album, ids.Real().String())
 	if err != nil {
 		t.Fatalf("insert track: %v", err)
 	}
 	t.Cleanup(func() {
 		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE id = $1`, track.ID.UUID())
 	})
-	if _, err := pool.Exec(context.Background(), `INSERT INTO download_jobs (track_id) VALUES ($1) ON CONFLICT (track_id) DO NOTHING`, track.ID.UUID()); err != nil {
+	if _, err := pool.Exec(t.Context(), `INSERT INTO download_jobs (track_id) VALUES ($1) ON CONFLICT (track_id) DO NOTHING`, track.ID.UUID()); err != nil {
 		t.Fatalf("insert job row: %v", err)
 	}
 	return track
@@ -55,7 +52,7 @@ func (c contractPgxCooldowns) PassCooldown(t *testing.T, d time.Duration) {
 
 func passCooldown(t *testing.T, pool *pgxpool.Pool, d time.Duration) {
 	t.Helper()
-	if _, err := pool.Exec(context.Background(), `UPDATE download_cooldowns SET admitted_at = admitted_at - make_interval(secs => $1)`, d.Seconds()); err != nil {
+	if _, err := pool.Exec(t.Context(), `UPDATE download_cooldowns SET admitted_at = admitted_at - make_interval(secs => $1)`, d.Seconds()); err != nil {
 		t.Fatalf("age the admissions by %v: %v", d, err)
 	}
 }
@@ -75,7 +72,7 @@ func TestPostgresCooldownStore_SurvivesRestart(t *testing.T) {
 	dbtest.ExclusiveAcquisitionQueue(t, first)
 	second := dbtest.Pool(t)
 	track := insertFailedTrack(t, first)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	if err := service.NewRetryAdmission(persistence.NewPostgresCooldownStore(first)).Admit(ctx, track, queued); err != nil {
 		t.Fatalf("first Admit = %v, want nil", err)
@@ -92,7 +89,7 @@ func TestPostgresCooldownStore_AdmitsAfterWindowAndReleasesOnlyItsOwn(t *testing
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresCooldownStore(pool)
 	track := insertFailedTrack(t, pool)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	old, ok, _, err := store.Reserve(ctx, track.ID, domain.CooldownRetry, time.Minute)
 	if err != nil || !ok {
@@ -129,22 +126,20 @@ func TestPostgresCooldownStore_ConcurrentReservesAdmitOne(t *testing.T) {
 	track := insertFailedTrack(t, pool)
 	const racers = 16
 	var wins atomic.Int32
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	start := make(chan struct{})
 	for range racers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(t.Context(), func() {
 			<-start
 			store := persistence.NewPostgresCooldownStore(pool)
-			_, ok, _, err := store.Reserve(context.Background(), track.ID, domain.CooldownRetry, time.Minute)
+			_, ok, _, err := store.Reserve(t.Context(), track.ID, domain.CooldownRetry, time.Minute)
 			if err != nil {
 				t.Errorf("Reserve: %v", err)
 			}
 			if ok {
 				wins.Add(1)
 			}
-		}()
+		})
 	}
 	close(start)
 	wg.Wait()

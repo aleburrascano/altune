@@ -79,7 +79,7 @@ func TestFastBurn_FiresAtTheThresholdAndNotBelowIt(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			cond := playBurnCondition(t, &windowedSLI{long: tc.long, short: tc.short})
 
-			alert := cond.Eval(context.Background())
+			alert := cond.Eval(t.Context())
 
 			if (alert != nil) != tc.wantFires {
 				t.Fatalf("alert = %+v, want fires=%v", alert, tc.wantFires)
@@ -94,7 +94,7 @@ func TestFastBurn_FiresAtTheThresholdAndNotBelowIt(t *testing.T) {
 func TestFastBurn_MessageSaysWhichJourneyBurnsHowFastAndAgainstWhichThreshold(t *testing.T) {
 	cond := playBurnCondition(t, &windowedSLI{long: playCounts(1000, 800), short: playCounts(100, 90)})
 
-	alert := cond.Eval(context.Background())
+	alert := cond.Eval(t.Context())
 
 	if alert == nil {
 		t.Fatal("did not fire")
@@ -113,7 +113,7 @@ func TestFastBurn_SignInUsesSuccessesOverSuccessesPlusFailures(t *testing.T) {
 		short: domain.ClientSLICounts{SignInOK: 1, AuthFailed: 9},
 	}
 
-	alert := condition(t, s, domain.SignInAvailabilitySLO.AlertKey()).Eval(context.Background())
+	alert := condition(t, s, domain.SignInAvailabilitySLO.AlertKey()).Eval(t.Context())
 
 	if alert == nil || !strings.Contains(alert.Message, "90 of 100") {
 		t.Fatalf("alert = %+v, want a sign-in burn over 90 of 100", alert)
@@ -124,22 +124,22 @@ func TestFastBurn_AReadFailureKeepsTheAlertThatWasFiringAndStaysQuietOtherwise(t
 	sli := &windowedSLI{long: playCounts(1000, 1000), short: playCounts(100, 100)}
 	cond := playBurnCondition(t, sli)
 	sli.err = errors.New("db down")
-	if cond.Eval(context.Background()) != nil {
+	if cond.Eval(t.Context()) != nil {
 		t.Fatal("fired on a failed read with nothing firing before")
 	}
 
 	sli.err = nil
-	if cond.Eval(context.Background()) == nil {
+	if cond.Eval(t.Context()) == nil {
 		t.Fatal("did not fire on a total outage")
 	}
 	sli.err = errors.New("db down")
-	if cond.Eval(context.Background()) == nil {
+	if cond.Eval(t.Context()) == nil {
 		t.Error("a failed read cleared a firing alert, so the recovery would page again")
 	}
 
 	sli.err = nil
 	sli.long, sli.short = playCounts(1000, 0), playCounts(100, 0)
-	if cond.Eval(context.Background()) != nil {
+	if cond.Eval(t.Context()) != nil {
 		t.Error("still firing after the burn stopped")
 	}
 }
@@ -168,19 +168,19 @@ func TestFastBurn_SearchBurnsFromTheRequestCountersOverBothWindows(t *testing.T)
 	tr := &traffic{}
 	clk := clocktest.NewManual(testNow)
 	cond := searchBurnCondition(t, tr, clk)
-	cond.Eval(context.Background())
+	cond.Eval(t.Context())
 
 	for range 11 {
 		clk.Advance(5 * time.Minute)
 		tr.serve(searchRoute, 100, 0)
-		if a := cond.Eval(context.Background()); a != nil {
+		if a := cond.Eval(t.Context()); a != nil {
 			t.Fatalf("fired during healthy traffic: %+v", a)
 		}
 	}
 
 	clk.Advance(5 * time.Minute)
 	tr.serve(searchRoute, 50, 50)
-	if a := cond.Eval(context.Background()); a != nil {
+	if a := cond.Eval(t.Context()); a != nil {
 		t.Fatalf("fired when only the short window was burning (50 of 1200 bad in the hour): %+v", a)
 	}
 
@@ -188,7 +188,7 @@ func TestFastBurn_SearchBurnsFromTheRequestCountersOverBothWindows(t *testing.T)
 		clk.Advance(5 * time.Minute)
 		tr.serve(searchRoute, 0, 100)
 	}
-	alert := cond.Eval(context.Background())
+	alert := cond.Eval(t.Context())
 
 	if alert == nil || !strings.Contains(alert.Message, "find music") {
 		t.Fatalf("alert = %+v, want a find music burn once the outage fills the long window", alert)
@@ -199,13 +199,13 @@ func TestFastBurn_SearchIgnoresOtherRoutesAndClientErrors(t *testing.T) {
 	tr := &traffic{}
 	clk := clocktest.NewManual(testNow)
 	cond := searchBurnCondition(t, tr, clk)
-	cond.Eval(context.Background())
+	cond.Eval(t.Context())
 
 	clk.Advance(time.Minute)
 	tr.serve("/v1/tracks/{id}", 0, 500)
 	tr.routes["/v1/discovery/search"] = domain.RouteLatency{Count: 300, Status: domain.StatusClasses{Count2xx: 100, Count4xx: 200}}
 
-	if a := cond.Eval(context.Background()); a != nil {
+	if a := cond.Eval(t.Context()); a != nil {
 		t.Fatalf("fired for other routes' 5xx or for 4xx on search: %+v", a)
 	}
 }

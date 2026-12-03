@@ -3,19 +3,18 @@ package soundcloud_test
 import (
 	"altune/go-api/internal/search/internal/adapters/soundcloud"
 	"altune/go-api/internal/search/internal/domain"
-	"context"
+	"altune/go-api/internal/shared/dbtest"
 	"net/http"
-	"os"
 	"testing"
 	"time"
 )
 
 func TestSoundCloudDiscographyLive(t *testing.T) {
-	if os.Getenv("SC_LIVE") != "1" {
+	if dbtest.Getenv("SC_LIVE") != "1" {
 		t.Skip("set SC_LIVE=1")
 	}
 	a := mustSoundCloudAPI(t, &http.Client{Timeout: 20 * time.Second}, soundcloud.NoFallback{})
-	ctx := context.Background()
+	ctx := t.Context()
 
 	albums, err := a.GetArtistAlbums(ctx, domain.ProviderSoundCloud, "che")
 	if err != nil {
@@ -44,11 +43,11 @@ func TestSoundCloudDiscographyLive(t *testing.T) {
 }
 
 func TestSoundCloudAlbumTracksLive(t *testing.T) {
-	if os.Getenv("SC_LIVE") != "1" {
+	if dbtest.Getenv("SC_LIVE") != "1" {
 		t.Skip("set SC_LIVE=1")
 	}
 	a := mustSoundCloudAPI(t, &http.Client{Timeout: 20 * time.Second}, soundcloud.NoFallback{})
-	ctx := context.Background()
+	ctx := t.Context()
 
 	albums, err := a.GetArtistAlbums(ctx, domain.ProviderSoundCloud, "che")
 	if err != nil {

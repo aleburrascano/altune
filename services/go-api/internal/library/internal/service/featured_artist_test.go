@@ -44,8 +44,8 @@ func newTrackFeat(t *testing.T, userId ids.UserId, title string) *domain.Track {
 }
 
 func TestBackfillFeaturedService(t *testing.T) {
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	t.Run("resolves and persists, idempotent", func(t *testing.T) {
 		repo := memory.NewTrackRepo()
@@ -254,7 +254,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 		if _, err := svc.Execute(ctx, userId, 0); !errors.Is(err, domain.ErrBackfillInProgress) {
 			t.Fatalf("concurrent run: want catalog.ErrBackfillInProgress, got %v", err)
 		}
-		otherUser := ids.NewUserId(uuid.New())
+		otherUser := ids.NewUserId(ids.Real())
 		if _, err := svc.Execute(ctx, otherUser, 0); err != nil {
 			t.Fatalf("another user's run must not be blocked, got %v", err)
 		}
@@ -316,8 +316,8 @@ func TestBackfillFeaturedService(t *testing.T) {
 }
 
 func TestBackfill_LibraryOverCap_ReportsTruncated(t *testing.T) {
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 	const capTracks = backfillMaxPages * backfillPageSize
 	const pastTheCap = "Track 10001"
 	const tail = 5
@@ -502,8 +502,8 @@ func (r *stallsAfterFirstResolver) Resolve(ctx context.Context, _, _ string) ([]
 }
 
 func TestBackfill_TimeBudgetSpent_TruncatesAndSkipsCooldown(t *testing.T) {
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 	repo := newNumberedTrackRepo(t, userId, 3)
 	svc := service.MustNewBackfillFeaturedService(repo, repo, &stallsAfterFirstResolver{}, clock.Now, service.BackfillSettings{TimeBudget: 50 * time.Millisecond})
 
@@ -538,8 +538,8 @@ func (r *stallingListRepo) ListForUser(ctx context.Context, _ ids.UserId, _, _ i
 }
 
 func TestBackfill_TimeBudgetSpentInsideListing_TruncatesAndSkipsCooldown(t *testing.T) {
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 	repo := &stallingListRepo{TrackRepo: memory.NewTrackRepo()}
 	svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, service.BackfillSettings{TimeBudget: 50 * time.Millisecond})
 
@@ -566,7 +566,7 @@ func (f featuringErrLister) ListTracksFeaturing(_ context.Context, _ ids.UserId,
 }
 
 func TestListFeaturingService_Execute(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	sza := domain.NewFeaturedArtistIdentityOnly("SZA", "", 0)
 	drake := domain.NewFeaturedArtistIdentityOnly("Drake", "", 0)
@@ -710,7 +710,7 @@ func TestBackfill_BoundsEachLookupAndTheWholeRun(t *testing.T) {
 			svc := tc.build(repo, resolver)
 
 			before := clock.Now()
-			if _, err := svc.Execute(context.Background(), userId, 0); err != nil {
+			if _, err := svc.Execute(t.Context(), userId, 0); err != nil {
 				t.Fatalf("Execute: %v", err)
 			}
 			after := clock.Now()
@@ -746,7 +746,7 @@ func (r *canceledDuringWriteRepo) ReplaceFeaturedArtists(ctx context.Context, id
 
 func TestBackfill_ARunCanceledDuringAWriteStillLandsThatWrite(t *testing.T) {
 	userId := librarytest.UserId()
-	runCtx, cancel := context.WithCancel(context.Background())
+	runCtx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	first := newTrackFeat(t, userId, "Track 1")
 	second := newTrackFeat(t, userId, "Track 2")
@@ -790,7 +790,7 @@ func (r *writeRecordingRepo) ReplaceFeaturedArtists(ctx context.Context, id doma
 }
 
 func TestBackfill_TheDetachedWriteHasItsOwnBudgetAndKeepsTheRunsCorrelationID(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	repo := memory.NewTrackRepo()
 	repo.Seed(newTrackFeat(t, userId, "Track 1"))
 	writes := &writeRecordingRepo{TrackRepo: repo}
@@ -798,7 +798,7 @@ func TestBackfill_TheDetachedWriteHasItsOwnBudgetAndKeepsTheRunsCorrelationID(t 
 		"Track 1": {domain.NewFeaturedArtistIdentityOnly("Guest 1", "m1", 0)},
 	}}
 	svc := service.MustNewBackfillFeaturedService(repo, writes, resolver, clock.Now, service.BackfillSettings{})
-	ctx := logging.ContextWithCorrelationID(context.Background(), "corr-backfill-9")
+	ctx := logging.ContextWithCorrelationID(t.Context(), "corr-backfill-9")
 
 	before := clock.Now()
 	if _, err := svc.Execute(ctx, userId, 0); err != nil {

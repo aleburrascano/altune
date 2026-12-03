@@ -2,6 +2,7 @@ package domain_test
 
 import (
 	"altune/go-api/internal/overseer/internal/domain"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"testing"
 )
@@ -33,22 +34,16 @@ func TestRegistryIsAdditive(t *testing.T) {
 func TestRegistryRejectsDuplicateID(t *testing.T) {
 	r := domain.NewRegistry()
 	r.Register(fakeBucket{id: "dup"})
-	defer func() {
-		if recover() == nil {
-			t.Fatal("expected panic on duplicate registration")
-		}
-	}()
-	r.Register(fakeBucket{id: "dup"})
+	timingtest.ExpectPanic(t, "expected panic on duplicate registration", func() {
+		r.Register(fakeBucket{id: "dup"})
+	})
 }
 
 func TestRegistryRejectsEmptyID(t *testing.T) {
 	r := domain.NewRegistry()
-	defer func() {
-		if recover() == nil {
-			t.Fatal("expected panic on empty ID")
-		}
-	}()
-	r.Register(fakeBucket{id: ""})
+	timingtest.ExpectPanic(t, "expected panic on empty ID", func() {
+		r.Register(fakeBucket{id: ""})
+	})
 }
 
 func TestRegistryGetReturnsTheRegisteredBucket(t *testing.T) {

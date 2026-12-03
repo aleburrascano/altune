@@ -5,7 +5,6 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
-	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -23,7 +22,7 @@ func TestLyricsService_TranslatesNames(t *testing.T) {
 	provider := &memory.LyricsProvider{ResolvedID: "3135556", Lyrics: sampleLyrics()}
 	svc := memory.NewLyrics(t, provider, memory.NewNameKeyedCache[domain.DeezerLyrics]())
 
-	_, err := svc.Execute(context.Background(), "Hello", "Adele")
+	_, err := svc.Execute(t.Context(), "Hello", "Adele")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -37,11 +36,11 @@ func TestLyricsService_CacheHitShortCircuits(t *testing.T) {
 	cache := memory.NewNameKeyedCache[domain.DeezerLyrics]()
 	svc := memory.NewLyrics(t, provider, cache)
 
-	_, _ = svc.Execute(context.Background(), "Hello", "Adele")
+	_, _ = svc.Execute(t.Context(), "Hello", "Adele")
 	if provider.Lookups != 1 || cache.Sets() != 1 {
 		t.Fatalf("setup: lookups=%d sets=%d", provider.Lookups, cache.Sets())
 	}
-	_, _ = svc.Execute(context.Background(), "Hello", "Adele")
+	_, _ = svc.Execute(t.Context(), "Hello", "Adele")
 	if provider.Resolves != 1 || provider.Lookups != 1 {
 		t.Errorf("expected cache hit (no extra resolve/lookup), got resolves=%d lookups=%d",
 			provider.Resolves, provider.Lookups)
@@ -53,7 +52,7 @@ func TestLyricsService_UnresolvedCachedNegative(t *testing.T) {
 	cache := memory.NewNameKeyedCache[domain.DeezerLyrics]()
 	svc := memory.NewLyrics(t, provider, cache)
 
-	l, err := svc.Execute(context.Background(), "Nonexistent", "Nobody")
+	l, err := svc.Execute(t.Context(), "Nonexistent", "Nobody")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -73,7 +72,7 @@ func TestLyricsService_NoLyricsCachedNegative(t *testing.T) {
 	cache := memory.NewNameKeyedCache[domain.DeezerLyrics]()
 	svc := memory.NewLyrics(t, provider, cache)
 
-	l, err := svc.Execute(context.Background(), "Instrumental", "Someone")
+	l, err := svc.Execute(t.Context(), "Instrumental", "Someone")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -90,7 +89,7 @@ func TestLyricsService_LookupErrorDegradesWithoutPoisoning(t *testing.T) {
 	cache := memory.NewNameKeyedCache[domain.DeezerLyrics]()
 	svc := memory.NewLyrics(t, provider, cache)
 
-	l, err := svc.Execute(context.Background(), "Hello", "Adele")
+	l, err := svc.Execute(t.Context(), "Hello", "Adele")
 	if !errors.Is(err, domain.ErrEnrichmentDegraded) {
 		t.Fatalf("a fetch error must surface as ErrDegraded (distinct from no data), got %v", err)
 	}

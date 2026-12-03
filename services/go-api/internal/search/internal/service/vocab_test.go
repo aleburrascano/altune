@@ -6,7 +6,6 @@ import (
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/clock"
-	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -41,7 +40,7 @@ func searchAndIngest(t *testing.T, query string, kinds map[domain.ResultKind]boo
 	if err != nil {
 		t.Fatalf("NewSearchQuery: %v", err)
 	}
-	out, err := svc.Execute(context.Background(), memory.NewUser(), q)
+	out, err := svc.Execute(t.Context(), memory.NewUser(), q)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -178,7 +177,7 @@ func searchWithVocabularyStore(t *testing.T, store *memory.FakeVocabularyStore) 
 	if err != nil {
 		t.Fatalf("NewSearchQuery: %v", err)
 	}
-	if _, err := svc.Execute(context.Background(), memory.NewUser(), q); err != nil {
+	if _, err := svc.Execute(t.Context(), memory.NewUser(), q); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	bg.Wait()

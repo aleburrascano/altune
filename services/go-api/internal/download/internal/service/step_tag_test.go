@@ -14,8 +14,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
 type recordingTagger struct {
@@ -41,7 +39,7 @@ func (r *recordingTagger) calls() ([]string, []domain.TrackTags) {
 
 func pendingBlindingLights() domain.TrackSnapshot {
 	return domain.TrackSnapshot{
-		ID: ids.NewTrackId(), UserId: ids.NewUserId(uuid.New()),
+		ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real()),
 		Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours", Status: domain.TrackPending,
 	}
 }
@@ -60,7 +58,7 @@ func acquireVerified(t *testing.T, track domain.TrackSnapshot, source ports.Audi
 	t.Helper()
 	ledger := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: track})
 	svc := service.MustNewAcquireTrackAudioService(ledger, service.NewSourceRegistry(source), &objectStore{objects: map[string]string{}}, scratchfiles.New(), wiring, stages, tweakedAcquireSettings(opts))
-	return ledger, svc.Execute(context.Background(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
+	return ledger, svc.Execute(t.Context(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 }
 
 func requireReady(t *testing.T, ledger *memory.Ledger, id ids.TrackId, err error) {

@@ -28,7 +28,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/log"
 	"go.opentelemetry.io/otel/log/embedded"
 )
@@ -1204,7 +1203,7 @@ func TestSearchPaging_MalformedValueIsRejectedRatherThanDefaulted(t *testing.T) 
 		{"non-numeric limit", "/discovery/search?q=x&limit=abc", http.StatusBadRequest},
 		{"offset overflows int", "/discovery/search?q=x&offset=99999999999999999999", http.StatusBadRequest},
 		{"well-formed paging still serves", "/discovery/search?q=x&offset=10&limit=5", http.StatusOK},
-		{"search_id of an expired search still serves", "/discovery/search?q=x&offset=5&search_id=" + uuid.NewString(), http.StatusOK},
+		{"search_id of an expired search still serves", "/discovery/search?q=x&offset=5&search_id=" + ids.Real().String(), http.StatusOK},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -1773,7 +1772,7 @@ func searchAsWarmUp(t *testing.T, store ports.UnreleasedStore, results []domain.
 	t.Helper()
 	bg := memory.NewTracker(t)
 	var jobs background.Tracker
-	svc := memory.MustUnreleased(service.NewUnreleasedService(service.NoGenius{}, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{}, memory.UnreleasedStored(store), memory.UnreleasedLifecycle(context.Background(), &jobs))))
+	svc := memory.MustUnreleased(service.NewUnreleasedService(service.NoGenius{}, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{}, memory.UnreleasedStored(store), memory.UnreleasedLifecycle(t.Context(), &jobs))))
 	p := &fakeSearchProvider{name: domain.ProviderDeezer, results: results}
 	searchSvc := memory.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
 	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Search: searchSvc, Unreleased: svc}), clock.Now)

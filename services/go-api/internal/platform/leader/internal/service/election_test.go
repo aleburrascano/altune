@@ -37,14 +37,16 @@ const (
 	predecessorDetectionIntervals = 2
 )
 
-func awaitLeader(e *service.Election, within time.Duration) bool {
-	ctx, cancel := context.WithTimeout(context.Background(), within)
+func awaitLeader(t *testing.T, e *service.Election, within time.Duration) bool {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), within)
 	defer cancel()
 	return e.Await(ctx)
 }
 
-func isLeader(e *service.Election) bool {
-	_, release, ok := e.LeaderContext(context.Background())
+func isLeader(t *testing.T, e *service.Election) bool {
+	t.Helper()
+	_, release, ok := e.LeaderContext(t.Context())
 	if ok {
 		release()
 	}
@@ -87,7 +89,7 @@ func TestNewElection_RefusesAMissingTimer(t *testing.T) {
 func startElection(t *testing.T, locks ports.LockStore, interval time.Duration) *service.Election {
 	t.Helper()
 	e := newElection(t, locks, testKey, interval)
-	e.Start(context.Background())
+	e.Start(t.Context())
 	t.Cleanup(func() { e.Shutdown(timingtest.CleanupContext(t)) })
 	return e
 }
@@ -110,7 +112,7 @@ func (s *signal) wait(t *testing.T, within time.Duration, what string) {
 	t.Helper()
 	select {
 	case <-s.ch:
-	case <-time.After(within):
+	case <-timingtest.After(within):
 		t.Fatalf("%s did not happen within %v", what, within)
 	}
 }
@@ -239,9 +241,9 @@ func captureLogs(t *testing.T, level slog.Level) *logging.Capture {
 func runOneTick(t *testing.T, s *store) *service.Election {
 	t.Helper()
 	e := newElection(t, s.locks(), testKey, singleTick)
-	e.Start(context.Background())
+	e.Start(t.Context())
 	s.acquired.wait(t, 2*time.Second, "the first lock attempt")
-	e.Shutdown(context.Background())
+	e.Shutdown(t.Context())
 	return e
 }
 
@@ -249,34 +251,34 @@ func TestElection_OnlyOneInstanceWins(t *testing.T) {
 	pool := dbtest.Pool(t)
 
 	first := fastElection(t, pool, databaseInterval)
-	if !awaitLeader(first, 5*time.Second) {
+	if !awaitLeader(t, first, 5*time.Second) {
 		t.Fatal("first election never acquired the lock")
 	}
 
 	second := fastElection(t, pool, databaseInterval)
-	if awaitLeader(second, time.Second) {
+	if awaitLeader(t, second, time.Second) {
 		t.Fatal("second election acquired a lock the first already holds")
 	}
 }
 
 func TestElection_SuccessorTakesOverAfterShutdown(t *testing.T) {
 	pool := dbtest.Pool(t)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	outgoing := newElection(t, service.AdaptLocks(database.NewAdvisoryLocks(pool).Acquire), testKey, databaseInterval)
 	outgoing.Start(ctx)
-	if !awaitLeader(outgoing, 5*time.Second) {
+	if !awaitLeader(t, outgoing, 5*time.Second) {
 		t.Fatal("outgoing election never acquired the lock")
 	}
 
 	incoming := fastElection(t, pool, databaseInterval)
-	if isLeader(incoming) {
+	if isLeader(t, incoming) {
 		t.Fatal("incoming election is leader while the outgoing one still holds the lock")
 	}
 
 	outgoing.Shutdown(ctx)
 
-	if !awaitLeader(incoming, 5*time.Second) {
+	if !awaitLeader(t, incoming, 5*time.Second) {
 		t.Fatal("incoming election never took over after the outgoing one released")
 	}
 }
@@ -284,7 +286,7 @@ func TestElection_SuccessorTakesOverAfterShutdown(t *testing.T) {
 func TestElection_AwaitUnblocksOnAcquire(t *testing.T) {
 	e := fastElection(t, dbtest.Pool(t), databaseInterval)
 
-	if !awaitLeader(e, 5*time.Second) {
+	if !awaitLeader(t, e, 5*time.Second) {
 		t.Fatal("Await did not unblock after the lock was acquired")
 	}
 }
@@ -293,19 +295,19 @@ func TestElection_AwaitReturnsFalseWhenNeverLeader(t *testing.T) {
 	pool := dbtest.Pool(t)
 
 	holder := fastElection(t, pool, databaseInterval)
-	if !awaitLeader(holder, 5*time.Second) {
+	if !awaitLeader(t, holder, 5*time.Second) {
 		t.Fatal("holder never acquired the lock")
 	}
 
 	standby := fastElection(t, pool, databaseInterval)
-	if awaitLeader(standby, time.Second) {
+	if awaitLeader(t, standby, time.Second) {
 		t.Fatal("Await reported leadership the standby never held")
 	}
 }
 
 func TestElection_ShutdownWithoutStartIsSafe(t *testing.T) {
 	e := newElection(t, (&store{}).locks(), testKey, singleTick)
-	e.Shutdown(context.Background())
+	e.Shutdown(t.Context())
 }
 
 func TestElection_PoolFailureIsLoggedAndCounted(t *testing.T) {
@@ -376,13 +378,13 @@ func TestElection_WinningTheLockIsCountedAndHeldUntilShutdown(t *testing.T) {
 func TestElection_CountsWinsAndTermEnds(t *testing.T) {
 	conn := newSession()
 	e := startElection(t, storeOf(conn).locks(), fastInterval)
-	if !awaitLeader(e, 5*time.Second) {
+	if !awaitLeader(t, e, 5*time.Second) {
 		t.Fatal("election never settled into leadership")
 	}
 
 	conn.fail(errors.New("session terminated"))
 	conn.releasedAt.wait(t, 2*time.Second, "releasing the dead session")
-	e.Shutdown(context.Background())
+	e.Shutdown(t.Context())
 
 	if c := e.Counters(); c.Wins != 1 || c.TermEnds != 1 || c.HoldsLost != 1 {
 		t.Errorf("counters = %+v, want one win followed by one lost hold that ended the term", c)
@@ -394,9 +396,9 @@ type budgetKey struct{}
 func TestElection_ShutdownReleaseKeepsItsFullBudgetAndTheCallersValues(t *testing.T) {
 	conn := newSession()
 	e := newElection(t, storeOf(conn).locks(), testKey, singleTick)
-	e.Start(context.Background())
+	e.Start(t.Context())
 	conn.locked.wait(t, 2*time.Second, "winning the lock")
-	parent, cancel := context.WithTimeout(context.WithValue(context.Background(), budgetKey{}, "caller"), time.Nanosecond)
+	parent, cancel := context.WithTimeout(context.WithValue(t.Context(), budgetKey{}, "caller"), time.Nanosecond)
 	defer cancel()
 
 	e.Shutdown(parent)
@@ -419,10 +421,10 @@ func TestElection_ShutdownReleasesLockWithFreshDeadline(t *testing.T) {
 	conn := newSession()
 	s := storeOf(conn)
 	e := newElection(t, s.locks(), testKey, singleTick)
-	e.Start(context.Background())
+	e.Start(t.Context())
 	conn.locked.wait(t, 2*time.Second, "winning the lock")
 
-	expired, cancel := context.WithCancel(context.Background())
+	expired, cancel := context.WithCancel(t.Context())
 	cancel()
 	e.Shutdown(expired)
 
@@ -444,14 +446,14 @@ func TestElection_ShutdownReleasesLockWithFreshDeadline(t *testing.T) {
 func TestElection_VerifyDoesNotFreezeOnStuckPing(t *testing.T) {
 	conn := newSession()
 	e := startElection(t, storeOf(conn).locks(), fastInterval)
-	if !awaitLeader(e, 5*time.Second) {
+	if !awaitLeader(t, e, 5*time.Second) {
 		t.Fatal("election never settled into leadership")
 	}
 
 	conn.hang()
 
 	conn.releasedAt.wait(t, 2*time.Second, "giving up on the unresponsive connection")
-	if isLeader(e) {
+	if isLeader(t, e) {
 		t.Fatal("the election kept leadership despite an unresponsive connection")
 	}
 	if got := e.Counters().HoldsLost; got != 1 {
@@ -526,10 +528,10 @@ func TestElection_ShutdownReleasesOnlyAfterInFlightVerifyFinishes(t *testing.T) 
 	synctest.Test(t, func(t *testing.T) {
 		conn := newBlockingPingConn()
 		e := newElection(t, storeOf(conn).locks(), testKey, fastInterval)
-		e.Start(context.Background())
+		e.Start(t.Context())
 		conn.pinging.wait(t, 2*time.Second, "the first verify ping")
 
-		budget, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		budget, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 		defer cancel()
 		returned := make(chan struct{})
 		go func() { defer close(returned); e.Shutdown(budget) }()
@@ -549,7 +551,7 @@ func TestElection_ShutdownReleasesOnlyAfterInFlightVerifyFinishes(t *testing.T) 
 
 		select {
 		case <-returned:
-		case <-time.After(shutdownLoopBudget):
+		case <-timingtest.After(shutdownLoopBudget):
 			t.Fatal("Shutdown never returned after the in-flight verify finished")
 		}
 		if conn.usedWhilePinging() {
@@ -579,10 +581,10 @@ func TestElection_ShutdownReleasesALockWonWhileItWasRunning(t *testing.T) {
 	conn := newSession()
 	db := &lateStore{conn: conn, acquiring: newSignal(), unblock: make(chan struct{})}
 	e := newElection(t, db.locks(), testKey, fastInterval)
-	e.Start(context.Background())
+	e.Start(t.Context())
 	db.acquiring.wait(t, 2*time.Second, "the first lock attempt")
 
-	budget, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	budget, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer cancel()
 	go func() { <-budget.Done(); close(db.unblock) }()
 	e.Shutdown(budget)
@@ -597,10 +599,10 @@ func TestElection_ShutdownKeepsTheLockWhenTheLoopNeverStops(t *testing.T) {
 	conn := newBlockingPingConn()
 	t.Cleanup(func() { close(conn.unblock) })
 	e := newElection(t, storeOf(conn).locks(), testKey, fastInterval)
-	e.Start(context.Background())
+	e.Start(t.Context())
 	conn.pinging.wait(t, 2*time.Second, "the verify ping that wedges the loop")
 
-	budget, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	budget, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
 	start := clock.Now()
 	e.Shutdown(budget)
@@ -623,17 +625,17 @@ func TestElection_WonLockSettlesBeforeLeadership(t *testing.T) {
 	conn.locked.wait(t, 2*time.Second, "winning the lock")
 	won := clock.Now()
 
-	if _, _, ok := e.LeaderContext(context.Background()); ok {
+	if _, _, ok := e.LeaderContext(t.Context()); ok {
 		t.Fatal("LeaderContext issued inside the settle window")
 	}
-	if !awaitLeader(e, 5*time.Second) {
+	if !awaitLeader(t, e, 5*time.Second) {
 		t.Fatal("election never settled into leadership after winning the lock")
 	}
 
 	if settled := clock.Now().Sub(won); settled <= predecessorDetectionIntervals*interval {
 		t.Fatalf("leadership came %v after the lock, want longer than the predecessor's %v detection window", settled, predecessorDetectionIntervals*interval)
 	}
-	if !isLeader(e) {
+	if !isLeader(t, e) {
 		t.Fatal("a settled leader was refused a LeaderContext")
 	}
 }
@@ -643,11 +645,11 @@ var loggedSettle = regexp.MustCompile(`msg=leader\.lock_won .*settle=(\S+)`)
 func TestElection_SettleWindowOutlastsPredecessorDetection(t *testing.T) {
 	logged := captureLogs(t, slog.LevelInfo)
 	e := newElection(t, storeOf(newSession()).locks(), testKey, fastInterval)
-	e.Start(context.Background())
-	if !awaitLeader(e, 5*time.Second) {
+	e.Start(t.Context())
+	if !awaitLeader(t, e, 5*time.Second) {
 		t.Fatal("election never settled into leadership")
 	}
-	e.Shutdown(context.Background())
+	e.Shutdown(t.Context())
 
 	m := loggedSettle.FindStringSubmatch(logged.String())
 	if m == nil {
@@ -662,10 +664,10 @@ func TestElection_SettleWindowOutlastsPredecessorDetection(t *testing.T) {
 func TestElection_SessionDeathCancelsInFlightLeaderContext(t *testing.T) {
 	conn := newSession()
 	e := startElection(t, storeOf(conn).locks(), fastInterval)
-	if !awaitLeader(e, 5*time.Second) {
+	if !awaitLeader(t, e, 5*time.Second) {
 		t.Fatal("election never settled into leadership")
 	}
-	jobCtx, release, ok := e.LeaderContext(context.Background())
+	jobCtx, release, ok := e.LeaderContext(t.Context())
 	if !ok {
 		t.Fatal("settled leader was refused a LeaderContext")
 	}
@@ -675,28 +677,28 @@ func TestElection_SessionDeathCancelsInFlightLeaderContext(t *testing.T) {
 
 	select {
 	case <-jobCtx.Done():
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("in-flight job context survived the loss of leadership")
 	}
 	if cause := context.Cause(jobCtx); !errors.Is(cause, domain.ErrLeadershipLost) {
 		t.Fatalf("job context cause = %v, want ErrLeadershipLost", cause)
 	}
-	if _, _, ok := e.LeaderContext(context.Background()); ok {
+	if _, _, ok := e.LeaderContext(t.Context()); ok {
 		t.Fatal("a LeaderContext was issued after the term ended")
 	}
 }
 
 func TestElection_ReleasedLeaderContextEndsOnlyThatJob(t *testing.T) {
 	e := startElection(t, storeOf(newSession()).locks(), fastInterval)
-	if !awaitLeader(e, 5*time.Second) {
+	if !awaitLeader(t, e, 5*time.Second) {
 		t.Fatal("election never settled into leadership")
 	}
 
-	jobCtx, release, ok := e.LeaderContext(context.Background())
+	jobCtx, release, ok := e.LeaderContext(t.Context())
 	if !ok {
 		t.Fatal("settled leader was refused a LeaderContext")
 	}
-	otherCtx, releaseOther, ok := e.LeaderContext(context.Background())
+	otherCtx, releaseOther, ok := e.LeaderContext(t.Context())
 	if !ok {
 		t.Fatal("settled leader was refused a second LeaderContext")
 	}
@@ -709,20 +711,22 @@ func TestElection_ReleasedLeaderContextEndsOnlyThatJob(t *testing.T) {
 	if otherCtx.Err() != nil {
 		t.Fatalf("releasing one job context ended another: %v", context.Cause(otherCtx))
 	}
-	if !isLeader(e) {
+	if !isLeader(t, e) {
 		t.Fatal("releasing one job context ended the whole term")
 	}
 }
 
 func TestElection_SessionKilledMidJob_StaleWriteNotApplied(t *testing.T) {
 	admin := dbtest.Pool(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	mustExec(t, admin, "create table if not exists leader_fencing_1016 (writer text not null)")
 	mustExec(t, admin, "truncate leader_fencing_1016")
-	t.Cleanup(func() { _, _ = admin.Exec(ctx, "drop table if exists leader_fencing_1016") })
+	t.Cleanup(func() {
+		_, _ = admin.Exec(timingtest.CleanupContextOf(ctx, t), "drop table if exists leader_fencing_1016")
+	})
 
 	a := fastElection(t, dbtest.Pool(t), databaseInterval)
-	if !awaitLeader(a, 5*time.Second) {
+	if !awaitLeader(t, a, 5*time.Second) {
 		t.Fatal("instance A never became leader")
 	}
 	staleCtx, releaseStale, ok := a.LeaderContext(ctx)
@@ -734,7 +738,7 @@ func TestElection_SessionKilledMidJob_StaleWriteNotApplied(t *testing.T) {
 	terminateLockHolder(t, admin)
 
 	b := fastElection(t, dbtest.Pool(t), databaseInterval)
-	if !awaitLeader(b, 5*time.Second) {
+	if !awaitLeader(t, b, 5*time.Second) {
 		t.Fatal("instance B never took over after A's session died")
 	}
 	if staleCtx.Err() == nil {
@@ -769,7 +773,7 @@ func TestElection_SessionKilledMidJob_StaleWriteNotApplied(t *testing.T) {
 
 func mustExec(t *testing.T, pool *pgxpool.Pool, sql string) {
 	t.Helper()
-	if _, err := pool.Exec(context.Background(), sql); err != nil {
+	if _, err := pool.Exec(t.Context(), sql); err != nil {
 		t.Fatalf("%s: %v", sql, err)
 	}
 }
@@ -777,7 +781,7 @@ func mustExec(t *testing.T, pool *pgxpool.Pool, sql string) {
 func terminateLockHolder(t *testing.T, admin *pgxpool.Pool) {
 	t.Helper()
 	var killed bool
-	err := admin.QueryRow(context.Background(), `
+	err := admin.QueryRow(t.Context(), `
 		select coalesce(bool_or(pg_terminate_backend(pid)), false) from pg_locks
 		where locktype = 'advisory' and granted and objsubid = 1
 		  and ((classid::bigint << 32) | objid::bigint) = $1`, testKey).Scan(&killed)
@@ -786,7 +790,7 @@ func terminateLockHolder(t *testing.T, admin *pgxpool.Pool) {
 	}
 	timingtest.Until(t, 2*time.Second, "the advisory lock to be released after its session was terminated", func() bool {
 		var held bool
-		err := admin.QueryRow(context.Background(), `
+		err := admin.QueryRow(t.Context(), `
 			select exists(select 1 from pg_locks
 			where locktype = 'advisory' and granted and objsubid = 1
 			  and ((classid::bigint << 32) | objid::bigint) = $1)`, testKey).Scan(&held)
@@ -807,15 +811,15 @@ func TestElection_FailedPingIsLoggedWithCauseAndCounted(t *testing.T) {
 			logged := captureWarnings(t)
 			conn := newSession()
 			e := newElection(t, storeOf(conn).locks(), testKey, fastInterval)
-			e.Start(context.Background())
+			e.Start(t.Context())
 			conn.locked.wait(t, 2*time.Second, "winning the lock")
-			if tc.settled && !awaitLeader(e, 5*time.Second) {
+			if tc.settled && !awaitLeader(t, e, 5*time.Second) {
 				t.Fatal("election never settled into leadership")
 			}
 
 			conn.fail(errors.New("connection reset by peer"))
 			conn.releasedAt.wait(t, 2*time.Second, "releasing the failed session")
-			e.Shutdown(context.Background())
+			e.Shutdown(t.Context())
 
 			if got := e.Counters().HoldsLost; got != 1 {
 				t.Errorf("HoldsLost = %d, want 1", got)
@@ -833,10 +837,10 @@ func TestElection_ShutdownDuringVerifyReleasesLockWithoutLostWarning(t *testing.
 	conn := newSession()
 	conn.pingWaitsForDeadline = true
 	e := newElection(t, storeOf(conn).locks(), testKey, interval)
-	e.Start(context.Background())
+	e.Start(t.Context())
 	conn.pinged.wait(t, 2*time.Second, "the first verify ping")
 
-	e.Shutdown(context.Background())
+	e.Shutdown(t.Context())
 
 	if _, unlocked, _, unlockErr := conn.state(); !unlocked {
 		t.Fatalf("advisory lock not unlocked on a live context (unlock error: %v)", unlockErr)

@@ -7,18 +7,16 @@ import (
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/timingtest"
-	"context"
 	"errors"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func favoritesRepoForUser(t *testing.T) (*pgxpool.Pool, *persistence.PostgresFavoritesRepository, ids.UserId) {
 	t.Helper()
 	pool := dbtest.Pool(t)
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	t.Cleanup(func() {
 		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM search_favorites WHERE user_id = $1`, userId.UUID())
 	})
@@ -27,7 +25,7 @@ func favoritesRepoForUser(t *testing.T) (*pgxpool.Pool, *persistence.PostgresFav
 
 func seedFavorites(t *testing.T, pool *pgxpool.Pool, userId ids.UserId, count int) {
 	t.Helper()
-	_, err := pool.Exec(context.Background(),
+	_, err := pool.Exec(t.Context(),
 		`INSERT INTO search_favorites (user_id, kind, entity_key, title)
 		SELECT $1, 'album', 'seed|' || n, 'seed ' || n FROM generate_series(1, $2::int) AS n`,
 		userId.UUID(), count,
@@ -40,7 +38,7 @@ func seedFavorites(t *testing.T, pool *pgxpool.Pool, userId ids.UserId, count in
 func countFavorites(t *testing.T, pool *pgxpool.Pool, userId ids.UserId) int {
 	t.Helper()
 	var n int
-	if err := pool.QueryRow(context.Background(),
+	if err := pool.QueryRow(t.Context(),
 		`SELECT count(*) FROM search_favorites WHERE user_id = $1`, userId.UUID()).Scan(&n); err != nil {
 		t.Fatalf("count favorites: %v", err)
 	}
@@ -60,7 +58,7 @@ func TestPostgresFavoritesRepo_AddRefusesANewRowAtThePerUserCap(t *testing.T) {
 	pool, repo, userId := favoritesRepoForUser(t)
 	seedFavorites(t, pool, userId, ports.MaxFavoritesPerUser)
 
-	err := repo.Add(context.Background(), userId, albumFavorite("one too many"))
+	err := repo.Add(t.Context(), userId, albumFavorite("one too many"))
 
 	if !errors.Is(err, domain.ErrFavoritesFull) {
 		t.Fatalf("Add at the cap = %v, want ErrFavoritesFull", err)
@@ -73,7 +71,7 @@ func TestPostgresFavoritesRepo_AddRefusesANewRowAtThePerUserCap(t *testing.T) {
 func TestPostgresFavoritesRepo_AddUpdatesAnExistingRowAtTheCap(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool, repo, userId := favoritesRepoForUser(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	fav := albumFavorite("kept")
 	if err := repo.Add(ctx, userId, fav); err != nil {
 		t.Fatalf("first Add: %v", err)
@@ -100,7 +98,7 @@ func TestPostgresFavoritesRepo_AddBelowTheCapInserts(t *testing.T) {
 	pool, repo, userId := favoritesRepoForUser(t)
 	seedFavorites(t, pool, userId, ports.MaxFavoritesPerUser-1)
 
-	if err := repo.Add(context.Background(), userId, albumFavorite("last slot")); err != nil {
+	if err := repo.Add(t.Context(), userId, albumFavorite("last slot")); err != nil {
 		t.Fatalf("Add below the cap: %v", err)
 	}
 	if got := countFavorites(t, pool, userId); got != ports.MaxFavoritesPerUser {
@@ -113,7 +111,7 @@ func TestPostgresFavoritesRepo_ListForUserReadsAtMostTheCap(t *testing.T) {
 	pool, repo, userId := favoritesRepoForUser(t)
 	seedFavorites(t, pool, userId, ports.MaxFavoritesPerUser+5)
 
-	got, err := repo.ListForUser(context.Background(), userId)
+	got, err := repo.ListForUser(t.Context(), userId)
 	if err != nil {
 		t.Fatalf("ListForUser: %v", err)
 	}
@@ -124,7 +122,7 @@ func TestPostgresFavoritesRepo_ListForUserReadsAtMostTheCap(t *testing.T) {
 
 func TestPostgresFavoritesRepo_ListForUserSkipsAKindItDoesNotKnowAndKeepsNewestFirst(t *testing.T) {
 	pool, repo, userId := favoritesRepoForUser(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	if got, err := repo.ListForUser(ctx, userId); err != nil || got == nil || len(got) != 0 {
 		t.Fatalf("ListForUser with no favorites = %#v, %v; want an empty, non-nil list", got, err)
 	}

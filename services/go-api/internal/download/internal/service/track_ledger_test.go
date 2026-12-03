@@ -6,13 +6,10 @@ import (
 	"altune/go-api/internal/download/internal/service"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
-	"context"
 	"encoding/json"
 	"errors"
 	"reflect"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
 type libraryHalf struct {
@@ -32,7 +29,7 @@ type ledgerFixture struct {
 
 func newLedgerFixture(t *testing.T, accepts bool, seed func(*domain.TrackSnapshot)) ledgerFixture {
 	t.Helper()
-	user := ids.NewUserId(uuid.New())
+	user := ids.NewUserId(ids.Real())
 	snapshot := domain.TrackSnapshot{ID: ids.NewTrackId(), UserId: user, Title: "Title", Artist: "Artist", Status: domain.TrackPending}
 	if seed != nil {
 		seed(&snapshot)
@@ -52,7 +49,7 @@ func TestGetOverlaysTheUpgradeStateOnTheTrackEvidence(t *testing.T) {
 	})
 	f.state.Seed(f.id, domain.UpgradeStateSnapshot{Evidence: json.RawMessage(`{"upgrade_tries":2}`), RejectedSourceKeys: []string{"bad"}})
 
-	snap, err := f.ledger.Get(context.Background(), f.id, f.user)
+	snap, err := f.ledger.Get(t.Context(), f.id, f.user)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +70,7 @@ func TestGetReturnsTheTrackNotFoundOfTheLibraryHalfWithoutReadingTheState(t *tes
 	f := newLedgerFixture(t, true, nil)
 	f.state.FailWith(errors.New("state must not be read"))
 
-	_, err := f.ledger.Get(context.Background(), f.id, ids.NewUserId(uuid.New()))
+	_, err := f.ledger.Get(t.Context(), f.id, ids.NewUserId(ids.Real()))
 
 	if !errors.Is(err, domain.ErrTrackNotFound) {
 		t.Fatalf("Get = %v, want ErrTrackNotFound", err)
@@ -83,7 +80,7 @@ func TestGetReturnsTheTrackNotFoundOfTheLibraryHalfWithoutReadingTheState(t *tes
 func TestCompleteMarksPendingTrackReadyAndSettlesTheRejectedKeys(t *testing.T) {
 	f := newLedgerFixture(t, true, nil)
 
-	err := f.ledger.Complete(context.Background(), f.id, f.user, 0, domain.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad-key"}})
+	err := f.ledger.Complete(t.Context(), f.id, f.user, 0, domain.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad-key"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +96,7 @@ func TestCompleteMarksPendingTrackReadyAndSettlesTheRejectedKeys(t *testing.T) {
 func TestCompleteSettlesNothingWhenThereIsNoRejectionAndNoNewEvidence(t *testing.T) {
 	f := newLedgerFixture(t, false, nil)
 
-	err := f.ledger.Complete(context.Background(), f.id, f.user, 0, domain.Completion{AudioRef: "ref-1"})
+	err := f.ledger.Complete(t.Context(), f.id, f.user, 0, domain.Completion{AudioRef: "ref-1"})
 
 	if err != nil || len(f.state.Settled()) != 0 {
 		t.Errorf("Complete = %v, settled = %+v, want success and no state write", err, f.state.Settled())
@@ -111,7 +108,7 @@ func TestCompleteReturnsTheStateErrorAndLeavesTheTrackUntouchedSoTheSchedulerRet
 	stateErr := errors.New("state unavailable")
 	f.state.FailWith(stateErr)
 
-	err := f.ledger.Complete(context.Background(), f.id, f.user, 0, domain.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad"}})
+	err := f.ledger.Complete(t.Context(), f.id, f.user, 0, domain.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad"}})
 
 	if !errors.Is(err, stateErr) {
 		t.Fatalf("Complete = %v, want the state error", err)
@@ -126,11 +123,11 @@ func TestCompleteThatFailsAfterTheStateWriteIsRetriedWithTheSameStateWrite(t *te
 	completion := domain.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad"}, Confidence: 0.5, Evidence: json.RawMessage(`{"k":1}`)}
 	f.library.FailWrites(errors.New("library down"))
 
-	if err := f.ledger.Complete(context.Background(), f.id, f.user, 0, completion); err == nil {
+	if err := f.ledger.Complete(t.Context(), f.id, f.user, 0, completion); err == nil {
 		t.Fatal("Complete = nil, want the library write error")
 	}
 	f.library.FailWrites(nil)
-	if err := f.ledger.Complete(context.Background(), f.id, f.user, 0, completion); err != nil {
+	if err := f.ledger.Complete(t.Context(), f.id, f.user, 0, completion); err != nil {
 		t.Fatalf("retried Complete = %v", err)
 	}
 
@@ -146,7 +143,7 @@ func TestCompleteHandsTheClaimFenceToTheStateWriteAndReturnsALostLease(t *testin
 	f := newLedgerFixture(t, true, nil)
 	f.state.FailWith(domain.ErrLeaseLost)
 
-	err := f.ledger.Complete(context.Background(), f.id, f.user, 4, domain.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad"}})
+	err := f.ledger.Complete(t.Context(), f.id, f.user, 4, domain.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad"}})
 
 	if !errors.Is(err, domain.ErrLeaseLost) {
 		t.Fatalf("Complete = %v, want ErrLeaseLost from the fenced state write", err)
@@ -172,7 +169,7 @@ func TestCompleteResetsTheUpgradeEvidenceOnlyWhenTheLibraryAcceptsTheNewEvidence
 		t.Run(tc.name, func(t *testing.T) {
 			f := newLedgerFixture(t, tc.accepts, nil)
 
-			err := f.ledger.Complete(context.Background(), f.id, f.user, 0, domain.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad"}})
+			err := f.ledger.Complete(t.Context(), f.id, f.user, 0, domain.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad"}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -186,7 +183,7 @@ func TestCompleteResetsTheUpgradeEvidenceOnlyWhenTheLibraryAcceptsTheNewEvidence
 func TestCompleteByAnotherOwnerWritesNoUpgradeState(t *testing.T) {
 	f := newLedgerFixture(t, true, nil)
 
-	err := f.ledger.Complete(context.Background(), f.id, ids.NewUserId(uuid.New()), 1, domain.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad"}})
+	err := f.ledger.Complete(t.Context(), f.id, ids.NewUserId(ids.Real()), 1, domain.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad"}})
 
 	if !errors.Is(err, domain.ErrTrackNotFound) {
 		t.Fatalf("Complete = %v, want ErrTrackNotFound", err)
@@ -214,7 +211,7 @@ func TestNewTrackLedgerRefusesAMissingLibraryHalfOrUpgradeState(t *testing.T) {
 }
 
 func TestTrackLedgerKeepsTheUpgradeStateOfAMemoryStateAcrossGetAndComplete(t *testing.T) {
-	user := ids.NewUserId(uuid.New())
+	user := ids.NewUserId(ids.Real())
 	id := ids.NewTrackId()
 	library := libraryHalf{Ledger: memory.NewLedger(memory.LedgerTrack{TrackSnapshot: domain.TrackSnapshot{ID: id, UserId: user, Status: domain.TrackPending}}), accepts: true}
 	ledger, err := service.NewTrackLedger(library, memory.NewUpgradeState(clock.Now))
@@ -222,10 +219,10 @@ func TestTrackLedgerKeepsTheUpgradeStateOfAMemoryStateAcrossGetAndComplete(t *te
 		t.Fatal(err)
 	}
 
-	if err := ledger.Complete(context.Background(), id, user, 0, domain.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad"}}); err != nil {
+	if err := ledger.Complete(t.Context(), id, user, 0, domain.Completion{AudioRef: "ref-1", RejectedSourceKeys: []string{"bad"}}); err != nil {
 		t.Fatal(err)
 	}
-	snap, err := ledger.Get(context.Background(), id, user)
+	snap, err := ledger.Get(t.Context(), id, user)
 	if err != nil {
 		t.Fatal(err)
 	}

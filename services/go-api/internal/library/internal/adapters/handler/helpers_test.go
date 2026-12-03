@@ -300,7 +300,7 @@ func refusedPool(t *testing.T) *pgxpool.Pool {
 
 func poolAt(t *testing.T, dbURL string) *pgxpool.Pool {
 	t.Helper()
-	pool, err := pgxpool.New(context.Background(), dbURL)
+	pool, err := pgxpool.New(t.Context(), dbURL)
 	if err != nil {
 		t.Fatalf("pgxpool.New: %v", err)
 	}

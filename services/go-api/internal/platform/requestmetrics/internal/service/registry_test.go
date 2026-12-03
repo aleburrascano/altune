@@ -2,8 +2,8 @@ package service_test
 
 import (
 	"altune/go-api/internal/platform/requestmetrics/internal/service"
+	"altune/go-api/internal/shared/timingtest"
 	"strconv"
-	"sync"
 	"testing"
 	"time"
 )
@@ -181,16 +181,14 @@ func TestRegistry_ConcurrentObservationsLoseNoUpdate(t *testing.T) {
 	reg := service.New()
 	const goroutines, perG = 32, 500
 	statuses := [...]int{200, 404, 500}
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	for g := range goroutines {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(t.Context(), func() {
 			for i := range perG {
 				reg.Observe("/shared", time.Millisecond, statuses[i%len(statuses)])
 				reg.Observe("/g/"+strconv.Itoa(g), 2*time.Millisecond, 200)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 

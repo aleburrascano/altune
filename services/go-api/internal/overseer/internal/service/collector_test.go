@@ -12,6 +12,7 @@ import (
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/childprocess"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/timingtest"
 	"bytes"
@@ -134,7 +135,7 @@ func (r *running) stop(within time.Duration) error {
 	select {
 	case <-r.done:
 		return r.err
-	case <-time.After(within):
+	case <-timingtest.After(within):
 		return fmt.Errorf("Run did not return within %v of its context being cancelled", within)
 	}
 }
@@ -511,7 +512,7 @@ func TestStartedBackgroundWorkKeepsRunningUntilRunStops(t *testing.T) {
 
 	select {
 	case <-scheduler.stopped:
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("background work did not drain within 2s of Run returning; the goroutine leaked past shutdown")
 	}
 }
@@ -537,13 +538,13 @@ type startedBucket struct {
 func (s *startedBucket) Start(ctx context.Context) {
 	go func() {
 		defer close(s.stopped)
-		ticker := time.NewTicker(time.Millisecond)
-		defer ticker.Stop()
+		ticks, stop := clock.NewTicker(time.Millisecond)
+		defer stop()
 		for {
 			select {
 			case <-ctx.Done():
 				return
-			case <-ticker.C:
+			case <-ticks:
 				s.refreshes.Add(1)
 			}
 		}
@@ -640,6 +641,7 @@ func TestOwnerHealthOmitsCredentialsForAStaticToken(t *testing.T) {
 
 type seriesBucket struct {
 	*fakeBucket
+	t      *testing.T
 	panics bool
 }
 
@@ -647,7 +649,7 @@ func (s seriesBucket) UseSeries(series domain.Series) {
 	if s.panics {
 		panic("UseSeries blew up")
 	}
-	series.Record(context.Background(), string(s.id), "up", domain.Point{At: clock.Now(), Value: 1})
+	series.Record(s.t.Context(), string(s.id), "up", domain.Point{At: clock.Now(), Value: 1})
 }
 
 func wantOnePoint(t *testing.T, r *running, bucket string) {
@@ -680,7 +682,7 @@ func TestACorruptHistoryFileStillBootsAndSaysSo(t *testing.T) {
 func TestEverySeriesWriterIsHandedTheHistoryStore(t *testing.T) {
 	captureLog(t)
 
-	r := boot(t, newConfig(t), seriesBucket{fakeBucket: plain("writer")}, plain("plain"))
+	r := boot(t, newConfig(t), seriesBucket{t: t, fakeBucket: plain("writer")}, plain("plain"))
 
 	wantOnePoint(t, r, "writer")
 }
@@ -688,7 +690,7 @@ func TestEverySeriesWriterIsHandedTheHistoryStore(t *testing.T) {
 func TestAPanickingSeriesWriterDoesNotStopTheNextOneGettingTheStore(t *testing.T) {
 	logs := captureLog(t)
 
-	r := boot(t, newConfig(t), seriesBucket{fakeBucket: plain("a-boom"), panics: true}, seriesBucket{fakeBucket: plain("b-writer")})
+	r := boot(t, newConfig(t), seriesBucket{t: t, fakeBucket: plain("a-boom"), panics: true}, seriesBucket{t: t, fakeBucket: plain("b-writer")})
 
 	wantOnePoint(t, r, "b-writer")
 	panics := logs.named("overseer.start.bucket_panic")
@@ -709,13 +711,13 @@ func TestRunReturnsNilSoonAfterItsContextIsCancelled(t *testing.T) {
 type lateWriterBucket struct {
 	*fakeBucket
 	series  domain.Series
-	running sync.WaitGroup
+	running *timingtest.Group
 }
 
 func (b *lateWriterBucket) UseSeries(series domain.Series) { b.series = series }
 
 func (b *lateWriterBucket) Start(ctx context.Context) {
-	b.running.Go(func() {
+	b.running.Go(ctx, func() {
 		<-ctx.Done()
 		yield()
 		late, cancel := background.Detach(ctx, time.Second)
@@ -731,11 +733,11 @@ func TestRunJoinsStartedBucketsBeforeClosingHistory(t *testing.T) {
 	cfg := newConfig(t)
 	since := clock.Now().Add(-time.Minute)
 
-	boot(t, cfg, &lateWriterBucket{fakeBucket: plain("late")}).halt(t)
+	boot(t, cfg, &lateWriterBucket{fakeBucket: plain("late"), running: timingtest.NewGroup(t)}).halt(t)
 
 	store := history.Open(t.Context(), cfg.HistoryPath, clock.Now, clock.NewTicker, history.Settings{SchemaTimeout: time.Minute})
 	t.Cleanup(func() { _ = store.Close() })
-	points, err := store.Query(context.Background(), "late", "late", since, clock.Now().Add(time.Minute))
+	points, err := store.Query(t.Context(), "late", "late", since, clock.Now().Add(time.Minute))
 	if err != nil || len(points) != 1 {
 		t.Fatalf("the started bucket's shutdown write = %+v, %v; want 1 point stored before history closed", points, err)
 	}
@@ -765,7 +767,7 @@ func TestRunReturnsWithinTheShutdownBudgetWhenTheTickLoopIgnoresCtxAndBlocks(t *
 	r := boot(t, cfg, wedged)
 	select {
 	case <-entered:
-	case <-time.After(settleWait):
+	case <-timingtest.After(settleWait):
 		t.Fatal("the wedged bucket never entered its second, ctx-ignoring Collect call")
 	}
 
@@ -801,7 +803,7 @@ func TestAnUnsetBudgetWaitsForAWedgedTickLoopInsteadOfGivingUpAtOnce(t *testing.
 	t.Cleanup(releaseOnce)
 	select {
 	case <-entered:
-	case <-time.After(settleWait):
+	case <-timingtest.After(settleWait):
 		t.Fatal("the wedged bucket never entered its second Collect call")
 	}
 
@@ -824,7 +826,7 @@ func (s testServer) Serve() error { return s.srv.ListenAndServe() }
 func (s testServer) Shutdown(ctx context.Context) error { return s.srv.Shutdown(ctx) }
 
 func newApp(ctx context.Context, cfg *env.Config, buckets []domain.Bucket) *service.Collector {
-	credentials := goapi.SelectTokenSource(ctx, os.Getenv, goapi.Clock{Now: clock.Now, NewTimer: clock.NewTimer})
+	credentials := goapi.SelectTokenSource(ctx, dbtest.Getenv, goapi.Clock{Now: clock.Now, NewTimer: clock.NewTimer})
 	registry := domain.NewRegistry()
 	for _, b := range buckets {
 		registry.Register(b)

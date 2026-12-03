@@ -3,7 +3,6 @@ package egress_test
 import (
 	"altune/go-api/internal/platform/outbound/internal/adapters/egress"
 	"altune/go-api/internal/shared/timingtest"
-	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -101,7 +100,7 @@ func TestDoCapped_ReturnsAnErrorStatusWithItsBodyAndNoError(t *testing.T) {
 		_, _ = io.WriteString(w, "short and stout")
 	}))
 	t.Cleanup(srv.Close)
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, nil)
 	if err != nil {
 		t.Fatalf("NewRequestWithContext: %v", err)
 	}

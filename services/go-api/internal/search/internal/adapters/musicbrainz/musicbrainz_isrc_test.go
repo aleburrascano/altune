@@ -1,7 +1,6 @@
 package musicbrainz_test
 
 import (
-	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -17,7 +16,7 @@ func TestMusicBrainzAdapter_RecordingsByISRC(t *testing.T) {
 			{"id":"no-length","title":"Drinking in L.A."}]}`))
 	})
 
-	got, err := a.RecordingsByISRC(context.Background(), " caa509814003 ")
+	got, err := a.RecordingsByISRC(t.Context(), " caa509814003 ")
 	if err != nil {
 		t.Fatalf("RecordingsByISRC: %v", err)
 	}
@@ -36,7 +35,7 @@ func TestMusicBrainzAdapter_RecordingsByISRC_UnknownISRCIsEmpty(t *testing.T) {
 	a := mbServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 	})
-	got, err := a.RecordingsByISRC(context.Background(), "XX0000000000")
+	got, err := a.RecordingsByISRC(t.Context(), "XX0000000000")
 	if err != nil || len(got) != 0 {
 		t.Errorf("unknown ISRC = %+v, %v; want empty, nil", got, err)
 	}
@@ -46,7 +45,7 @@ func TestMusicBrainzAdapter_RecordingsByISRC_ServerErrorIsError(t *testing.T) {
 	a := mbServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 	})
-	if _, err := a.RecordingsByISRC(context.Background(), "CAA509814003"); err == nil {
+	if _, err := a.RecordingsByISRC(t.Context(), "CAA509814003"); err == nil {
 		t.Error("a 503 must surface as an error")
 	}
 }

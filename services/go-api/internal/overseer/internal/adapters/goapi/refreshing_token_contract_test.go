@@ -7,7 +7,6 @@ import (
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/timingtest"
 	"bytes"
-	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -60,7 +59,7 @@ func rtsSource(t testing.TB, base, anon, seed string, now func() time.Time, stor
 	if store == nil {
 		store = goapi.FileRefreshTokenStore{Path: filepath.Join(t.TempDir(), "refresh-token")}
 	}
-	return goapi.NewRefreshingTokenSource(context.Background(), base, anon, seed, now, store, settings)
+	return goapi.NewRefreshingTokenSource(t.Context(), base, anon, seed, now, store, settings)
 }
 
 type rtsFakeClock struct {
@@ -140,7 +139,7 @@ func (s *rtsStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func rtsWriteJSON(w http.ResponseWriter, v map[string]any) {
 	body, err := json.Marshal(v)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 	_, _ = w.Write(body)
@@ -166,7 +165,7 @@ func TestRefreshingExchangesRefreshForAccess(t *testing.T) {
 	stub := &rtsStub{clock: clock, lifetime: time.Hour}
 	src, _ := rtsNewSource(t, stub)
 
-	tok, err := src.Token(context.Background())
+	tok, err := src.Token(t.Context())
 	if err != nil {
 		t.Fatalf("Token: %v", err)
 	}
@@ -191,9 +190,9 @@ func TestRefreshingCachesWithinWindow(t *testing.T) {
 	stub := &rtsStub{clock: clock, lifetime: time.Hour}
 	src, _ := rtsNewSource(t, stub)
 
-	first, _ := src.Token(context.Background())
+	first, _ := src.Token(t.Context())
 	clock.advance(30 * time.Minute)
-	second, err := src.Token(context.Background())
+	second, err := src.Token(t.Context())
 	if err != nil {
 		t.Fatalf("Token: %v", err)
 	}
@@ -210,14 +209,14 @@ func TestRefreshingProactiveRefreshBeforeExpiry(t *testing.T) {
 	stub := &rtsStub{clock: clock, lifetime: time.Hour}
 	src, _ := rtsNewSource(t, stub)
 
-	first, _ := src.Token(context.Background())
+	first, _ := src.Token(t.Context())
 	clock.advance(47 * time.Minute)
-	again, _ := src.Token(context.Background())
+	again, _ := src.Token(t.Context())
 	if again != first || stub.calls.Load() != 1 {
 		t.Fatalf("token refreshed too early: calls=%d", stub.calls.Load())
 	}
 	clock.advance(2 * time.Minute)
-	refreshed, err := src.Token(context.Background())
+	refreshed, err := src.Token(t.Context())
 	if err != nil {
 		t.Fatalf("Token: %v", err)
 	}
@@ -235,17 +234,15 @@ func TestRefreshingSingleFlightUnderConcurrency(t *testing.T) {
 	src, _ := rtsNewSource(t, stub)
 
 	const n = 32
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	start := make(chan struct{})
 	tokens := make([]string, n)
 	errs := make([]error, n)
-	for i := 0; i < n; i++ {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
+	for i := range n {
+		wg.Go(t.Context(), func() {
 			<-start
-			tokens[i], errs[i] = src.Token(context.Background())
-		}(i)
+			tokens[i], errs[i] = src.Token(t.Context())
+		})
 	}
 	close(start)
 	timingtest.Until(t, 5*time.Second, "one exchange in flight", func() bool { return stub.arrived.Load() >= 1 })
@@ -285,7 +282,7 @@ func rejectToken(t *testing.T, src domain.TokenSource, rejected string) {
 	if err != nil {
 		t.Fatalf("New client: %v", err)
 	}
-	if _, err := client.AdminHealth(context.Background()); err != nil {
+	if _, err := client.AdminHealth(t.Context()); err != nil {
 		t.Fatalf("AdminHealth after go-api rejected the token: %v", err)
 	}
 	if rejections.Load() != 1 {
@@ -298,9 +295,9 @@ func TestRefreshingRefreshOnInvalidate(t *testing.T) {
 	stub := &rtsStub{clock: clock, lifetime: time.Hour}
 	src, _ := rtsNewSource(t, stub)
 
-	first, _ := src.Token(context.Background())
+	first, _ := src.Token(t.Context())
 	rejectToken(t, src, first)
-	second, err := src.Token(context.Background())
+	second, err := src.Token(t.Context())
 	if err != nil {
 		t.Fatalf("Token after invalidate: %v", err)
 	}
@@ -333,7 +330,7 @@ func TestRefreshingRefreshOn401ViaClient(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New client: %v", err)
 	}
-	health, err := client.AdminHealth(context.Background())
+	health, err := client.AdminHealth(t.Context())
 	if err != nil {
 		t.Fatalf("AdminHealth after 401 retry: %v", err)
 	}
@@ -353,7 +350,7 @@ func TestRefreshingStatusFailureTypedError(t *testing.T) {
 	stub := &rtsStub{clock: clock, lifetime: time.Hour, status: http.StatusInternalServerError, rawBody: "boom"}
 	src, _ := rtsNewSource(t, stub)
 
-	_, err := src.Token(context.Background())
+	_, err := src.Token(t.Context())
 	if err == nil {
 		t.Fatal("want a refresh error on a 500 from the token endpoint")
 	}
@@ -379,7 +376,7 @@ func TestRefreshingRejectsExpiredAndBadExp(t *testing.T) {
 			clock := rtsClock()
 			stub := &rtsStub{clock: clock, lifetime: time.Hour, rawBody: raw}
 			src, _ := rtsNewSource(t, stub)
-			if _, err := src.Token(context.Background()); err == nil {
+			if _, err := src.Token(t.Context()); err == nil {
 				t.Fatalf("want a typed error for %s response", name)
 			} else {
 				var tre *goapi.TokenRefreshError
@@ -403,13 +400,13 @@ func TestRefreshingHostileHugeBodyIsBounded(t *testing.T) {
 	stub := &rtsStub{clock: clock, lifetime: time.Hour, rawBody: huge}
 	src, _ := rtsNewSource(t, stub)
 	done := make(chan error, 1)
-	go func() { _, e := src.Token(context.Background()); done <- e }()
+	go func() { _, e := src.Token(t.Context()); done <- e }()
 	select {
 	case err := <-done:
 		if err == nil {
 			t.Fatal("want an error on a truncated huge body")
 		}
-	case <-time.After(3 * time.Second):
+	case <-timingtest.After(3 * time.Second):
 		t.Fatal("Token hung on a huge body")
 	}
 }
@@ -420,15 +417,15 @@ func TestRefreshingHugeExpDoesNotOverflow(t *testing.T) {
 	stub := &rtsStub{clock: clock, lifetime: time.Hour, rawBody: huge}
 	src, _ := rtsNewSource(t, stub)
 
-	if _, err := src.Token(context.Background()); err != nil {
+	if _, err := src.Token(t.Context()); err != nil {
 		t.Fatalf("huge exp should be accepted with a capped window, got %v", err)
 	}
 	clock.advance(19 * time.Hour)
-	if _, err := src.Token(context.Background()); err != nil || stub.calls.Load() != 1 {
+	if _, err := src.Token(t.Context()); err != nil || stub.calls.Load() != 1 {
 		t.Fatalf("19h in: err %v exchanges %d, want the cached token inside 4/5 of the 24h cap", err, stub.calls.Load())
 	}
 	clock.advance(time.Hour)
-	if _, err := src.Token(context.Background()); err != nil {
+	if _, err := src.Token(t.Context()); err != nil {
 		t.Fatalf("Token past the capped window: %v", err)
 	}
 	if got := stub.calls.Load(); got != 2 {
@@ -441,11 +438,11 @@ func TestRefreshingRotationPersistsAndNeverBricks(t *testing.T) {
 	stub := &rtsStub{clock: clock, lifetime: time.Hour, rotate: true}
 	src, _ := rtsNewSource(t, stub)
 
-	if _, err := src.Token(context.Background()); err != nil {
+	if _, err := src.Token(t.Context()); err != nil {
 		t.Fatalf("first Token: %v", err)
 	}
 	clock.advance(50 * time.Minute)
-	if _, err := src.Token(context.Background()); err != nil {
+	if _, err := src.Token(t.Context()); err != nil {
 		t.Fatalf("second Token: %v", err)
 	}
 	stub.mu.Lock()
@@ -463,9 +460,9 @@ func TestRefreshingOmittedRotationKeepsSeed(t *testing.T) {
 	stub := &rtsStub{clock: clock, lifetime: time.Hour, rotate: false}
 	src, _ := rtsNewSource(t, stub)
 
-	_, _ = src.Token(context.Background())
+	_, _ = src.Token(t.Context())
 	clock.advance(50 * time.Minute)
-	if _, err := src.Token(context.Background()); err != nil {
+	if _, err := src.Token(t.Context()); err != nil {
 		t.Fatalf("second Token: %v", err)
 	}
 	stub.mu.Lock()
@@ -479,7 +476,7 @@ func TestRefreshingNoSecretsInRenderOrLogs(t *testing.T) {
 	clock := rtsClock()
 	stub := &rtsStub{clock: clock, lifetime: time.Hour}
 	src, _ := rtsNewSource(t, stub)
-	tok, _ := src.Token(context.Background())
+	tok, _ := src.Token(t.Context())
 
 	renders := []string{
 		src.String(),
@@ -506,7 +503,7 @@ func TestRefreshingErrorNeverCarriesSecrets(t *testing.T) {
 	clock := rtsClock()
 	stub := &rtsStub{clock: clock, lifetime: time.Hour, status: http.StatusBadRequest, rawBody: `{"error":"invalid_grant","refresh_token":"` + rtsSeedRefresh + `"}`}
 	src, _ := rtsNewSource(t, stub)
-	_, err := src.Token(context.Background())
+	_, err := src.Token(t.Context())
 	if err == nil {
 		t.Fatal("want an error")
 	}
@@ -544,7 +541,7 @@ func TestRefreshingDoesNotFollowRedirectLeakingSecrets(t *testing.T) {
 		t.Fatalf("NewRefreshingTokenSource: %v", err)
 	}
 
-	tok, err := src.Token(context.Background())
+	tok, err := src.Token(t.Context())
 	if err == nil {
 		t.Fatalf("a redirect from the token endpoint must fail the exchange, got token %q", tok)
 	}
@@ -560,7 +557,7 @@ func TestRefreshingDoesNotFollowRedirectLeakingSecrets(t *testing.T) {
 	if !errors.As(err, &tre) {
 		t.Fatalf("error %v is not a *goapihttp.TokenRefreshError", err)
 	}
-	if cached, err := src.Token(context.Background()); err == nil || cached != "" {
+	if cached, err := src.Token(t.Context()); err == nil || cached != "" {
 		t.Fatalf("a refused redirect must leave no cached token, got %q (err %v)", cached, err)
 	}
 }
@@ -610,7 +607,7 @@ func TestRefreshingTerminalFailureBacksOffNotStorms(t *testing.T) {
 	stub.failWith.Store(http.StatusBadRequest)
 	src := rtsNewSwitchSource(t, stub)
 
-	_, err := src.Token(context.Background())
+	_, err := src.Token(t.Context())
 	if err == nil {
 		t.Fatal("want a refresh error on a 400 from the token endpoint")
 	}
@@ -620,7 +617,7 @@ func TestRefreshingTerminalFailureBacksOffNotStorms(t *testing.T) {
 	}
 
 	for i := 0; i < 20; i++ {
-		if _, err := src.Token(context.Background()); err == nil {
+		if _, err := src.Token(t.Context()); err == nil {
 			t.Fatal("a backed-off source must keep failing closed, not return a token")
 		}
 	}
@@ -629,7 +626,7 @@ func TestRefreshingTerminalFailureBacksOffNotStorms(t *testing.T) {
 	}
 
 	clock.advance(rtsBackoffBase + time.Second)
-	if _, err := src.Token(context.Background()); err == nil {
+	if _, err := src.Token(t.Context()); err == nil {
 		t.Fatal("still 400: want an error")
 	}
 	if got := stub.calls.Load(); got != 2 {
@@ -643,13 +640,13 @@ func TestRefreshingRecoversPromptlyAfterReseed(t *testing.T) {
 	stub.failWith.Store(http.StatusBadRequest)
 	src := rtsNewSwitchSource(t, stub)
 
-	if _, err := src.Token(context.Background()); err == nil {
+	if _, err := src.Token(t.Context()); err == nil {
 		t.Fatal("want the initial 400 to fail")
 	}
 
 	stub.failWith.Store(0)
 	clock.advance(rtsBackoffBase + time.Second)
-	tok, err := src.Token(context.Background())
+	tok, err := src.Token(t.Context())
 	if err != nil {
 		t.Fatalf("Token after recovery: %v", err)
 	}
@@ -668,13 +665,13 @@ func TestRefreshingTransientFailureRecoversNotWedged(t *testing.T) {
 	stub.failWith.Store(http.StatusInternalServerError)
 	src := rtsNewSwitchSource(t, stub)
 
-	if _, err := src.Token(context.Background()); err == nil {
+	if _, err := src.Token(t.Context()); err == nil {
 		t.Fatal("want the 5xx to fail the first exchange")
 	}
 
 	stub.failWith.Store(0)
 	clock.advance(rtsBackoffBase + time.Second)
-	if _, err := src.Token(context.Background()); err != nil {
+	if _, err := src.Token(t.Context()); err != nil {
 		t.Fatalf("a transient 5xx must recover on retry, not wedge: %v", err)
 	}
 }
@@ -685,20 +682,18 @@ func TestRefreshingBackoffHoldsUnderConcurrency(t *testing.T) {
 	stub.failWith.Store(http.StatusBadRequest)
 	src := rtsNewSwitchSource(t, stub)
 
-	if _, err := src.Token(context.Background()); err == nil {
+	if _, err := src.Token(t.Context()); err == nil {
 		t.Fatal("want the initial 400 to fail")
 	}
 
 	const n = 64
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	start := make(chan struct{})
-	for i := 0; i < n; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range n {
+		wg.Go(t.Context(), func() {
 			<-start
-			_, _ = src.Token(context.Background())
-		}()
+			_, _ = src.Token(t.Context())
+		})
 	}
 	close(start)
 	wg.Wait()
@@ -725,7 +720,7 @@ func TestRefreshTokenPersistsAcrossRestart(t *testing.T) {
 	store := goapi.FileRefreshTokenStore{Path: filepath.Join(t.TempDir(), "refresh_token")}
 
 	first, firstStub := rtsSourceWithStore(t, store)
-	if _, err := first.Token(context.Background()); err != nil {
+	if _, err := first.Token(t.Context()); err != nil {
 		t.Fatalf("first process Token: %v", err)
 	}
 	firstStub.mu.Lock()
@@ -750,7 +745,7 @@ func TestRefreshTokenPersistsAcrossRestart(t *testing.T) {
 	}
 
 	second, secondStub := rtsSourceWithStore(t, store)
-	if _, err := second.Token(context.Background()); err != nil {
+	if _, err := second.Token(t.Context()); err != nil {
 		t.Fatalf("restart Token: %v", err)
 	}
 	secondStub.mu.Lock()
@@ -772,7 +767,7 @@ func TestRefreshTokenFirstBootSeedsFromEnv(t *testing.T) {
 		t.Fatalf("NewRefreshingTokenSource: %v", err)
 	}
 
-	if _, err := src.Token(context.Background()); err != nil {
+	if _, err := src.Token(t.Context()); err != nil {
 		t.Fatalf("Token: %v", err)
 	}
 	stub.mu.Lock()
@@ -795,7 +790,7 @@ func TestFileRefreshTokenStoreLoadErrorContinuesFromSeed(t *testing.T) {
 	if !src.Health().PersistFailed {
 		t.Fatal("PersistFailed must be set when the persisted token cannot be read")
 	}
-	if _, err := src.Token(context.Background()); err != nil {
+	if _, err := src.Token(t.Context()); err != nil {
 		t.Fatalf("Token: %v", err)
 	}
 	stub.mu.Lock()
@@ -808,7 +803,7 @@ func TestFileRefreshTokenStoreLoadErrorContinuesFromSeed(t *testing.T) {
 func TestFileRefreshTokenStoreNeverLeaksToken(t *testing.T) {
 	store := goapi.FileRefreshTokenStore{Path: filepath.Join(t.TempDir(), "refresh_token")}
 	src, _ := rtsSourceWithStore(t, store)
-	if _, err := src.Token(context.Background()); err != nil {
+	if _, err := src.Token(t.Context()); err != nil {
 		t.Fatalf("Token: %v", err)
 	}
 
@@ -830,7 +825,7 @@ func awaitClosed(r *http.Request, ch <-chan struct{}) bool {
 		return true
 	case <-r.Context().Done():
 		return false
-	case <-time.After(burstWaitLimit):
+	case <-timingtest.After(burstWaitLimit):
 		return false
 	}
 }
@@ -881,7 +876,7 @@ func TestConcurrent401sOnOneTokenShareOneRefreshExchange(t *testing.T) {
 	const burst = 10
 	stub := &rtsStub{clock: rtsClock(), lifetime: time.Hour}
 	src, _ := rtsNewSource(t, stub)
-	stale, err := src.Token(context.Background())
+	stale, err := src.Token(t.Context())
 	if err != nil {
 		t.Fatalf("prime token: %v", err)
 	}
@@ -894,10 +889,10 @@ func TestConcurrent401sOnOneTokenShareOneRefreshExchange(t *testing.T) {
 	}
 
 	errs := make([]error, burst)
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	for i := range burst {
-		wg.Go(func() {
-			_, errs[i] = client.AdminHealth(context.Background())
+		wg.Go(t.Context(), func() {
+			_, errs[i] = client.AdminHealth(t.Context())
 		})
 	}
 	wg.Wait()
@@ -929,7 +924,7 @@ func TestThrottled429TakesNoRetryAndClassifiesThrottled(t *testing.T) {
 		t.Fatalf("New client: %v", err)
 	}
 
-	_, err = client.AdminHealth(context.Background())
+	_, err = client.AdminHealth(t.Context())
 
 	if reason := domain.Classify(err); reason != domain.ReasonThrottled {
 		t.Fatalf("goapi.Classify(%v) = %q, want %q", err, reason, domain.ReasonThrottled)
@@ -945,7 +940,7 @@ func TestThrottled429TakesNoRetryAndClassifiesThrottled(t *testing.T) {
 func TestLate401OnSupersededTokenKeepsTheFreshToken(t *testing.T) {
 	stub := &rtsStub{clock: rtsClock(), lifetime: time.Hour}
 	src, _ := rtsNewSource(t, stub)
-	stale, _ := src.Token(context.Background())
+	stale, _ := src.Token(t.Context())
 	lateArrived := make(chan struct{})
 	releaseLate := make(chan struct{})
 	var staleCalls atomic.Int64
@@ -971,24 +966,24 @@ func TestLate401OnSupersededTokenKeepsTheFreshToken(t *testing.T) {
 	}
 	lateErr := make(chan error, 1)
 	go func() {
-		_, err := client.AdminHealth(context.Background())
+		_, err := client.AdminHealth(t.Context())
 		lateErr <- err
 	}()
 	select {
 	case <-lateArrived:
-	case <-time.After(burstWaitLimit):
+	case <-timingtest.After(burstWaitLimit):
 		t.Fatal("the late request never reached go-api")
 	}
 
-	if _, err := client.AdminHealth(context.Background()); err != nil {
+	if _, err := client.AdminHealth(t.Context()); err != nil {
 		t.Fatalf("request rejected on the stale token: %v", err)
 	}
-	fresh, _ := src.Token(context.Background())
+	fresh, _ := src.Token(t.Context())
 	close(releaseLate)
 	if err := <-lateErr; err != nil {
 		t.Fatalf("late request after its 401: %v", err)
 	}
-	after, err := src.Token(context.Background())
+	after, err := src.Token(t.Context())
 	if err != nil {
 		t.Fatalf("Token after late 401: %v", err)
 	}
@@ -1017,7 +1012,7 @@ func TestStreamConnect401DiscardsThePresentedToken(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			stub := &rtsStub{clock: rtsClock(), lifetime: time.Hour}
 			src, _ := rtsNewSource(t, stub)
-			rejected, _ := src.Token(context.Background())
+			rejected, _ := src.Token(t.Context())
 			apiSrv := httptest.NewServer(always401)
 			t.Cleanup(apiSrv.Close)
 			consumer, err := build(apiSrv.URL, src)
@@ -1025,14 +1020,14 @@ func TestStreamConnect401DiscardsThePresentedToken(t *testing.T) {
 				t.Fatalf("build consumer: %v", err)
 			}
 
-			stop := startConsumer(consumer)
+			stop := startConsumer(t, consumer)
 			waitUntil(t, func() bool { return consumer.LastError() != nil }, "the first connect to fail")
 			stop()
 
 			if err := consumer.LastError(); domain.Classify(err) != domain.ReasonAuth {
 				t.Fatalf("connect err = %v, want an auth rejection", err)
 			}
-			next, _ := src.Token(context.Background())
+			next, _ := src.Token(t.Context())
 			if next == rejected || next == "" {
 				t.Fatal("the reconnect would re-present the token go-api just rejected")
 			}
@@ -1045,7 +1040,7 @@ func TestRefreshingServesCachedTokenPastRefreshAtDuringBackoff(t *testing.T) {
 	stub := &rtsSwitchStub{clock: clock, lifetime: time.Hour}
 	src := rtsNewSwitchSource(t, stub)
 
-	first, err := src.Token(context.Background())
+	first, err := src.Token(t.Context())
 	if err != nil {
 		t.Fatalf("initial Token: %v", err)
 	}
@@ -1053,7 +1048,7 @@ func TestRefreshingServesCachedTokenPastRefreshAtDuringBackoff(t *testing.T) {
 	stub.failWith.Store(http.StatusInternalServerError)
 	clock.advance(49 * time.Minute)
 
-	tok, err := src.Token(context.Background())
+	tok, err := src.Token(t.Context())
 	if err != nil {
 		t.Fatalf("Token past refreshAt but before exp, refresh failing: %v", err)
 	}
@@ -1062,7 +1057,7 @@ func TestRefreshingServesCachedTokenPastRefreshAtDuringBackoff(t *testing.T) {
 	}
 
 	clock.advance(12 * time.Minute)
-	if _, err := src.Token(context.Background()); err == nil {
+	if _, err := src.Token(t.Context()); err == nil {
 		t.Fatal("want an error once the cached token has actually expired")
 	}
 }
@@ -1133,7 +1128,7 @@ func TestSpentRefreshTokenAdoptsTheNewerPersistedTokenWithoutBackoff(t *testing.
 	t.Cleanup(srv.Close)
 	src := rtsSourceOnFile(t, srv, clock, store)
 
-	tok, err := src.Token(context.Background())
+	tok, err := src.Token(t.Context())
 	if err != nil {
 		t.Fatalf("Token: %v, want the newer persisted token exchanged", err)
 	}
@@ -1156,7 +1151,7 @@ func TestSpentRefreshTokenWithNothingNewerPersistedBacksOffAfterOneExchange(t *t
 	t.Cleanup(srv.Close)
 	src := rtsSourceOnFile(t, srv, clock, rtsTokenFile(t))
 
-	_, err := src.Token(context.Background())
+	_, err := src.Token(t.Context())
 
 	var refreshErr *goapi.TokenRefreshError
 	if !errors.As(err, &refreshErr) || refreshErr.Status != http.StatusBadRequest {
@@ -1165,7 +1160,7 @@ func TestSpentRefreshTokenWithNothingNewerPersistedBacksOffAfterOneExchange(t *t
 	if got := stub.presentedTokens(); len(got) != 1 {
 		t.Fatalf("presented %q, want exactly one exchange when the file holds nothing newer", got)
 	}
-	if _, err := src.Token(context.Background()); err == nil || len(stub.presentedTokens()) != 1 {
+	if _, err := src.Token(t.Context()); err == nil || len(stub.presentedTokens()) != 1 {
 		t.Fatalf("Token = %v after %d exchanges, want backoff after a 400 with no newer persisted token", err, len(stub.presentedTokens()))
 	}
 }
@@ -1190,15 +1185,13 @@ func TestTwoSourcesOnOneFileNeverExchangeTheSameRefreshToken(t *testing.T) {
 
 	for round := 0; round < rounds; round++ {
 		clock.advance(2 * time.Hour)
-		var wg sync.WaitGroup
+		wg := timingtest.NewGroup(t)
 		for _, src := range sources {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				if _, err := src.Token(context.Background()); err != nil {
+			wg.Go(t.Context(), func() {
+				if _, err := src.Token(t.Context()); err != nil {
 					t.Errorf("round %d Token: %v", round, err)
 				}
-			}()
+			})
 		}
 		wg.Wait()
 	}
@@ -1237,7 +1230,7 @@ func (s rtsFirstLoadFailingStore) Load() (string, error) {
 func TestFailedSaveSetsPersistFailed(t *testing.T) {
 	src, _ := rtsSourceWithStore(t, rtsSaveFailingStore{rtsTokenFile(t)})
 
-	if _, err := src.Token(context.Background()); err != nil {
+	if _, err := src.Token(t.Context()); err != nil {
 		t.Fatalf("Token: %v, a failed save must not fail the exchange", err)
 	}
 
@@ -1252,7 +1245,7 @@ func TestFailedSaveKeepsPresentingTheInMemoryRotation(t *testing.T) {
 		t.Fatalf("seed token file: %v", err)
 	}
 	src, stub := rtsSourceWithStore(t, rtsSaveFailingStore{store})
-	first, err := src.Token(context.Background())
+	first, err := src.Token(t.Context())
 	if err != nil {
 		t.Fatalf("first Token: %v", err)
 	}
@@ -1272,7 +1265,7 @@ func TestSuccessfulSaveClearsPersistFailed(t *testing.T) {
 		t.Fatal("PersistFailed = false although the seed-time read failed")
 	}
 
-	if _, err := src.Token(context.Background()); err != nil {
+	if _, err := src.Token(t.Context()); err != nil {
 		t.Fatalf("Token: %v", err)
 	}
 
@@ -1285,7 +1278,7 @@ func TestLockFileSitsBesideTheTokenAtOwnerOnlyMode(t *testing.T) {
 	store := rtsTokenFile(t)
 	src, _ := rtsSourceWithStore(t, store)
 
-	if _, err := src.Token(context.Background()); err != nil {
+	if _, err := src.Token(t.Context()); err != nil {
 		t.Fatalf("Token: %v", err)
 	}
 
@@ -1311,7 +1304,7 @@ func TestUncreatableTokenDirAtStartupStillServesFromTheEnvSeed(t *testing.T) {
 	t.Cleanup(srv.Close)
 	src := rtsSourceOnFile(t, srv, clock, store)
 
-	token, err := src.Token(context.Background())
+	token, err := src.Token(t.Context())
 
 	if err != nil || token == "" {
 		t.Fatalf("Token = %q, %v; want an access token from the env seed", token, err)
@@ -1439,7 +1432,7 @@ func TestSpentRefreshTokenSignsInAgainAndPersistsTheNewChain(t *testing.T) {
 	store := rtsTokenFile(t)
 	src := pgSource(t, stub, rtsSeedRefresh, store, goapi.RefreshSettings{GrantEmail: pgEmail, GrantPassword: pgPassword})
 
-	tok, err := src.Token(context.Background())
+	tok, err := src.Token(t.Context())
 	if err != nil {
 		t.Fatalf("Token after a spent refresh token with credentials set: %v", err)
 	}
@@ -1459,7 +1452,7 @@ func TestSpentRefreshTokenSignsInAgainAndPersistsTheNewChain(t *testing.T) {
 	}
 
 	clock.advance(50 * time.Minute)
-	if _, err := src.Token(context.Background()); err != nil {
+	if _, err := src.Token(t.Context()); err != nil {
 		t.Fatalf("next Token after the sign-in: %v", err)
 	}
 	presented := stub.presentedTokens()
@@ -1482,11 +1475,11 @@ func TestSpentRefreshTokenWithoutCredentialsBacksOffWithoutSigningIn(t *testing.
 	src := pgSource(t, stub, rtsSeedRefresh, nil, goapi.RefreshSettings{})
 
 	var refreshErr *goapi.TokenRefreshError
-	if _, err := src.Token(context.Background()); !errors.As(err, &refreshErr) || refreshErr.Status != http.StatusBadRequest {
+	if _, err := src.Token(t.Context()); !errors.As(err, &refreshErr) || refreshErr.Status != http.StatusBadRequest {
 		t.Fatalf("Token = %v, want the refresh 400", err)
 	}
 	for i := 0; i < 10; i++ {
-		_, _ = src.Token(context.Background())
+		_, _ = src.Token(t.Context())
 	}
 	if got := stub.refreshCalls.Load(); got != 1 {
 		t.Fatalf("refresh exchanges = %d, want 1 inside the backoff window", got)
@@ -1505,13 +1498,13 @@ func TestFailingPasswordGrantBacksOffAndNeverLogsThePassword(t *testing.T) {
 			stub.passwordStatus.Store(int64(status))
 			src := pgSource(t, stub, rtsSeedRefresh, rtsTokenFile(t), goapi.RefreshSettings{GrantEmail: pgEmail, GrantPassword: pgPassword})
 
-			_, err := src.Token(context.Background())
+			_, err := src.Token(t.Context())
 			var refreshErr *goapi.TokenRefreshError
 			if !errors.As(err, &refreshErr) || refreshErr.Stage != "password_grant" || refreshErr.Status != status {
 				t.Fatalf("Token = %v, want a password_grant failure with status %d", err, status)
 			}
 			for i := 0; i < 20; i++ {
-				if _, err := src.Token(context.Background()); err == nil {
+				if _, err := src.Token(t.Context()); err == nil {
 					t.Fatal("a backed-off source must keep failing closed")
 				}
 			}
@@ -1520,13 +1513,13 @@ func TestFailingPasswordGrantBacksOffAndNeverLogsThePassword(t *testing.T) {
 			}
 
 			clock.advance(rtsBackoffMax)
-			_, _ = src.Token(context.Background())
+			_, _ = src.Token(t.Context())
 			if got := stub.passwordCalls.Load(); got != 2 {
 				t.Fatalf("password grants = %d, want one more once the window elapsed", got)
 			}
 
 			logs.WriteString(src.String())
-			slog.Info("wired", "source", src)
+			slog.InfoContext(t.Context(), "wired", "source", src)
 			for _, secret := range []string{pgPassword, rtsSeedRefresh, "anon-key-SECRET"} {
 				if strings.Contains(logs.String(), secret) || strings.Contains(err.Error(), secret) {
 					t.Fatalf("secret %q leaked into logs or error: %s", secret, logs.String())
@@ -1545,15 +1538,13 @@ func TestSignInRunsOnceForAConcurrentFleet(t *testing.T) {
 	src := pgSource(t, stub, rtsSeedRefresh, rtsTokenFile(t), goapi.RefreshSettings{GrantEmail: pgEmail, GrantPassword: pgPassword})
 
 	const fleet = 64
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	start := make(chan struct{})
-	for i := 0; i < fleet; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range fleet {
+		wg.Go(t.Context(), func() {
 			<-start
-			_, _ = src.Token(context.Background())
-		}()
+			_, _ = src.Token(t.Context())
+		})
 	}
 	close(start)
 	wg.Wait()
@@ -1569,7 +1560,7 @@ func TestPasswordGrantAloneStartsTheChainWithoutASeed(t *testing.T) {
 	store := rtsTokenFile(t)
 	src := pgSource(t, stub, "", store, goapi.RefreshSettings{GrantEmail: pgEmail, GrantPassword: pgPassword})
 
-	if _, err := src.Token(context.Background()); err != nil {
+	if _, err := src.Token(t.Context()); err != nil {
 		t.Fatalf("Token with credentials and no seed: %v", err)
 	}
 	if got := stub.refreshCalls.Load(); got != 0 {
@@ -1604,7 +1595,7 @@ func TestUnreadableTokenFileAtStartupStillServesFromTheEnvSeed(t *testing.T) {
 		t.Fatal("PersistFailed = false right after construction although the persisted token file could not be read")
 	}
 
-	token, err := src.Token(context.Background())
+	token, err := src.Token(t.Context())
 
 	if err != nil || token == "" {
 		t.Fatalf("Token = %q, %v; want an access token from the env seed", token, err)

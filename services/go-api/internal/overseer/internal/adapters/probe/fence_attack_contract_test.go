@@ -2,7 +2,6 @@ package probe_test
 
 import (
 	"altune/go-api/internal/overseer/internal/adapters/probe"
-	"context"
 	"errors"
 	"net/http"
 	"net/url"
@@ -51,7 +50,7 @@ func TestFenceHostConfusionRefused(t *testing.T) {
 		{"empty-host", &url.URL{Scheme: "https", Host: "", Path: "/v1/library"}},
 	}
 	for _, tc := range offAllowlist {
-		_, err := c.Do(context.Background(), tc.u)
+		_, err := c.Do(t.Context(), tc.u)
 		if !errors.Is(err, probe.ErrOffAllowlist) {
 			t.Errorf("%s: Do(%q) err = %v, want ErrOffAllowlist", tc.name, tc.u.Host, err)
 		}
@@ -65,7 +64,7 @@ func TestFenceCaseFoldedHostAllowed(t *testing.T) {
 	rt := &recordingTransport{}
 	c := newTestClient(t, rt)
 
-	_, err := c.Do(context.Background(), &url.URL{Scheme: "https", Host: "ALLOWED.TEST", Path: "/v1/library"})
+	_, err := c.Do(t.Context(), &url.URL{Scheme: "https", Host: "ALLOWED.TEST", Path: "/v1/library"})
 	if err != nil {
 		t.Fatalf("case-folded owned host refused: %v", err)
 	}
@@ -88,7 +87,7 @@ func TestHostilePathCannotMoveHost(t *testing.T) {
 		rt := &recordingTransport{}
 		c := newTestClient(t, rt)
 
-		if _, err := c.Probe(context.Background(), hp.path, hp.query); err != nil {
+		if _, err := c.Probe(t.Context(), hp.path, hp.query); err != nil {
 			t.Fatalf("path=%q query=%q errored (expected a clean reach to base): %v", hp.path, hp.query, err)
 		}
 		hosts := rt.seen()

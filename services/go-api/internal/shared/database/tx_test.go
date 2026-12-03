@@ -1,6 +1,7 @@
 package database_test
 
 import (
+	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/database"
 	"altune/go-api/internal/shared/dbtest"
 	"context"
@@ -16,7 +17,7 @@ import (
 func probePool(t *testing.T) (context.Context, *pgxpool.Pool) {
 	t.Helper()
 	dbURL := dbtest.DatabaseURL(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	cfg, err := pgxpool.ParseConfig(dbURL)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
@@ -90,16 +91,18 @@ func TestInTx_FnErrorRollsBackAndReachesCaller(t *testing.T) {
 func TestInTx_PanicRollsBackReachesCallerAndFreesTheConnection(t *testing.T) {
 	ctx, pool := txProbeTable(t)
 
-	recovered := func() (r any) {
-		defer func() { r = recover() }()
+	var recovered any
+	var panicked *background.PanicError
+	if errors.As(background.Try("tx", func() {
 		_ = database.InTx(ctx, pool, func(tx pgx.Tx) error {
 			if err := insertProbeRow(ctx, 1)(tx); err != nil {
 				return err
 			}
 			panic("boom after a write")
 		})
-		return nil
-	}()
+	}), &panicked) {
+		recovered = panicked.Value
+	}
 
 	if recovered != "boom after a write" {
 		t.Fatalf("recovered = %v, want the fn's panic to reach the caller", recovered)

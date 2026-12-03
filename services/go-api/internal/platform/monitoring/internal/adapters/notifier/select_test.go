@@ -29,9 +29,9 @@ func TestNewNotifier_AWebhookURLSendsAlertsToThatWebhook(t *testing.T) {
 	hook := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { posts.Add(1) }))
 	defer hook.Close()
 
-	n := notifier.Select(context.Background(), notifier.Settings{WebhookURL: hook.URL})
+	n := notifier.Select(t.Context(), notifier.Settings{WebhookURL: hook.URL})
 
-	if err := n.Notify(context.Background(), domain.Alert{Title: "t"}); err != nil {
+	if err := n.Notify(t.Context(), domain.Alert{Title: "t"}); err != nil {
 		t.Fatalf("Notify = %v, want nil", err)
 	}
 	if posts.Load() != 1 {
@@ -42,7 +42,7 @@ func TestNewNotifier_AWebhookURLSendsAlertsToThatWebhook(t *testing.T) {
 func TestNewNotifier_EmailSettingsBuildARealNotifierWithoutTheLogOnlyWarning(t *testing.T) {
 	logged := captureLogs(t)
 
-	n := notifier.Select(context.Background(), notifier.Settings{ResendAPIKey: "re_TESTKEY_never_in_output", EmailTo: "ops@example.com"})
+	n := notifier.Select(t.Context(), notifier.Settings{ResendAPIKey: "re_TESTKEY_never_in_output", EmailTo: "ops@example.com"})
 
 	if isLogOnly(n) {
 		t.Fatal("notifier is log-only although RESEND_API_KEY and ALERT_EMAIL_TO are set")
@@ -57,8 +57,8 @@ func TestNewNotifier_EmailWinsOverAWebhook(t *testing.T) {
 	hook := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { posts.Add(1) }))
 	defer hook.Close()
 
-	n := notifier.Select(context.Background(), notifier.Settings{ResendAPIKey: "re_x", EmailTo: "ops@example.com", WebhookURL: hook.URL})
-	ctx, cancel := context.WithCancel(context.Background())
+	n := notifier.Select(t.Context(), notifier.Settings{ResendAPIKey: "re_x", EmailTo: "ops@example.com", WebhookURL: hook.URL})
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	_ = n.Notify(ctx, domain.Alert{Title: "t"})
 
@@ -70,7 +70,7 @@ func TestNewNotifier_EmailWinsOverAWebhook(t *testing.T) {
 func TestNewNotifier_NoAlertChannelWarnsOnceThatAlertsAreLogOnly(t *testing.T) {
 	logged := captureLogs(t)
 
-	n := notifier.Select(context.Background(), notifier.Settings{})
+	n := notifier.Select(t.Context(), notifier.Settings{})
 
 	if !isLogOnly(n) {
 		t.Fatal("notifier is real without any alert channel")

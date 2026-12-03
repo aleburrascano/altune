@@ -22,8 +22,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
 const (
@@ -105,7 +103,7 @@ func seed(t *testing.T, stored domain.Grade) *world {
 	ref, sourceURL, isrc := originalRef, currentURL, "USUG11904206"
 	track := memory.LedgerTrack{
 		TrackSnapshot: domain.TrackSnapshot{
-			ID: ids.NewTrackId(), UserId: ids.NewUserId(uuid.New()),
+			ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real()),
 			Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours",
 			Status: domain.TrackReady, Streamable: true, AudioRef: &ref, AudioSourceURL: &sourceURL, ISRC: &isrc,
 			Evidence: json.RawMessage(fmt.Sprintf(`{"grade":%q,"pipeline_generation":1}`, stored)),
@@ -140,7 +138,7 @@ func TestRunner_TrustsTheLedgersStreamableAndSkipsAFileItCallsUnplayable(t *test
 	replacer := &replaceGateRecorder{}
 	runner := newRunner(t, unstreamableLedger{w.tracks}, replacer, w.upgrades, service.RunnerConfig{MaxTries: 3})
 
-	if err := runner.ExecuteUpgrade(context.Background(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
+	if err := runner.ExecuteUpgrade(t.Context(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
 		t.Fatalf("ExecuteUpgrade: %v", err)
 	}
 
@@ -266,7 +264,7 @@ func (w *world) committedGrade(t *testing.T) domain.Grade {
 func TestRunner_ALowerGradeTrackGetsTheBetterFile(t *testing.T) {
 	w := seed(t, domain.GradeF)
 
-	if err := w.runner(service.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(context.Background(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
+	if err := w.runner(service.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(t.Context(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
 		t.Fatalf("ExecuteUpgrade: %v", err)
 	}
 
@@ -288,7 +286,7 @@ func TestRunner_ALowerGradeTrackGetsTheBetterFile(t *testing.T) {
 func TestRunner_AnEqualGradeKeepsTheOldFileAndRejectsTheTriedSource(t *testing.T) {
 	w := seed(t, domain.GradeD)
 
-	if err := w.runner(service.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(context.Background(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); !errors.Is(err, service.ErrKept) {
+	if err := w.runner(service.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(t.Context(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); !errors.Is(err, service.ErrKept) {
 		t.Fatalf("ExecuteUpgrade: %v, want a kept file to be a settled job", err)
 	}
 
@@ -307,7 +305,7 @@ func TestRunner_AnEqualGradeKeepsTheOldFileAndRejectsTheTriedSource(t *testing.T
 func TestRunner_ALowerGradeKeepsTheOldFile(t *testing.T) {
 	w := seed(t, domain.GradeB)
 
-	if err := w.runner(service.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(context.Background(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); !errors.Is(err, service.ErrKept) {
+	if err := w.runner(service.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(t.Context(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); !errors.Is(err, service.ErrKept) {
 		t.Fatalf("ExecuteUpgrade: %v", err)
 	}
 
@@ -323,7 +321,7 @@ func TestRunner_AUserUploadIsNeverReplaced(t *testing.T) {
 	w := seed(t, domain.GradeF)
 	w.asUserUpload()
 
-	if err := w.runner(service.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(context.Background(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
+	if err := w.runner(service.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(t.Context(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
 		t.Fatalf("ExecuteUpgrade: %v", err)
 	}
 
@@ -338,14 +336,14 @@ func TestRunner_AUserUploadIsNeverReplaced(t *testing.T) {
 func TestRunner_ATrackThatIsGoneOrNotTheCallersIsSkippedWithoutError(t *testing.T) {
 	cases := map[string]func(w *world) (ids.UserId, ids.TrackId){
 		"an unknown track":     func(w *world) (ids.UserId, ids.TrackId) { return w.userId, ids.NewTrackId() },
-		"another user's track": func(w *world) (ids.UserId, ids.TrackId) { return ids.NewUserId(uuid.New()), w.trackId },
+		"another user's track": func(w *world) (ids.UserId, ids.TrackId) { return ids.NewUserId(ids.Real()), w.trackId },
 	}
 	for name, pick := range cases {
 		t.Run(name, func(t *testing.T) {
 			w := seed(t, domain.GradeF)
 			userId, trackId := pick(w)
 
-			if err := w.runner(service.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
+			if err := w.runner(service.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
 				t.Fatalf("ExecuteUpgrade = %v, want nil: a missing track is skipped, not a failure", err)
 			}
 
@@ -362,7 +360,7 @@ func TestRunner_ATrackThatIsGoneOrNotTheCallersIsSkippedWithoutError(t *testing.
 func TestRunner_AGradeATrackIsLeftAlone(t *testing.T) {
 	w := seed(t, domain.GradeA)
 
-	if err := w.runner(service.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(context.Background(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
+	if err := w.runner(service.RunnerConfig{MaxTries: 3}).ExecuteUpgrade(t.Context(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
 		t.Fatalf("ExecuteUpgrade: %v", err)
 	}
 
@@ -376,7 +374,7 @@ func TestRunner_GivesUpAfterTheMaximumTriesWithNothingBetter(t *testing.T) {
 	runner := w.runner(service.RunnerConfig{MaxTries: 3})
 
 	for try := 1; try <= 3; try++ {
-		if err := runner.ExecuteUpgrade(context.Background(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); !errors.Is(err, service.ErrKept) {
+		if err := runner.ExecuteUpgrade(t.Context(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); !errors.Is(err, service.ErrKept) {
 			t.Fatalf("ExecuteUpgrade try %d: %v", try, err)
 		}
 		if try < 3 && len(w.upgrades.GaveUp()) != 0 {
@@ -396,7 +394,7 @@ func TestRunner_ASwapThatFailsToCommitKeepsTheOldFileAndCountsNoTry(t *testing.T
 	w := seed(t, domain.GradeF)
 	w.tracks.FailWrites(errors.New("transient db error"))
 
-	err := w.runner(service.RunnerConfig{MaxTries: 1}).ExecuteUpgrade(context.Background(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
+	err := w.runner(service.RunnerConfig{MaxTries: 1}).ExecuteUpgrade(t.Context(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
 
 	if err == nil {
 		t.Fatal("ExecuteUpgrade = nil, want the failed commit reported")
@@ -416,7 +414,7 @@ func TestRunner_PublishesNothingToTheUser(t *testing.T) {
 	w := seed(t, domain.GradeF)
 	pub := &publisher{}
 
-	if err := w.runnerPublishingTo(service.RunnerConfig{MaxTries: 3}, pub).ExecuteUpgrade(context.Background(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
+	if err := w.runnerPublishingTo(service.RunnerConfig{MaxTries: 3}, pub).ExecuteUpgrade(t.Context(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
 		t.Fatalf("ExecuteUpgrade: %v", err)
 	}
 
@@ -430,7 +428,7 @@ func TestReplace_IsNotHeldToTheRatchet(t *testing.T) {
 	svc := service.MustNewAcquireTrackAudioService(w.tracks, service.NewSourceRegistry(w.source), w.audio,
 		scratchfiles.New(), replaceNoVerification(), replaceNoStages(w.audio), service.DefaultAcquireSettings())
 
-	if err := service.NewReplaceService(svc).ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
+	if err := service.NewReplaceService(svc).ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
 
@@ -455,7 +453,7 @@ func TestRunner_AFailedGiveUpStillSettlesTheKeptFile(t *testing.T) {
 	svc := service.MustNewAcquireTrackAudioService(w.tracks, service.NewSourceRegistry(w.source), w.audio, scratchfiles.New(), replaceNoVerification(), replaceNoStages(w.audio), service.DefaultAcquireSettings())
 	runner := newRunner(t, w.tracks, service.NewReplaceService(svc), store, service.RunnerConfig{MaxTries: 1})
 
-	err := runner.ExecuteUpgrade(context.Background(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
+	err := runner.ExecuteUpgrade(t.Context(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId})
 
 	if !errors.Is(err, service.ErrKept) {
 		t.Errorf("ExecuteUpgrade = %v, want the kept outcome even though the give-up could not be written", err)
@@ -493,7 +491,7 @@ func TestRunner_ALowBitrateFileAtAIsNotSettled(t *testing.T) {
 			replacer := &replaceGateRecorder{}
 			runner := newRunner(t, w.tracks, replacer, w.upgrades, service.RunnerConfig{MaxTries: 3, LowBitrateFloorKbps: 112})
 
-			if err := runner.ExecuteUpgrade(context.Background(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
+			if err := runner.ExecuteUpgrade(t.Context(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
 				t.Fatalf("ExecuteUpgrade: %v", err)
 			}
 
@@ -516,7 +514,7 @@ func TestRunner_TheGateCarriesTheCatalogAndStoredLengths(t *testing.T) {
 	replacer := &replaceGateRecorder{}
 	runner := newRunner(t, w.tracks, replacer, w.upgrades, service.RunnerConfig{MaxTries: 3})
 
-	if err := runner.ExecuteUpgrade(context.Background(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
+	if err := runner.ExecuteUpgrade(t.Context(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
 		t.Fatalf("ExecuteUpgrade: %v", err)
 	}
 
@@ -532,7 +530,7 @@ func TestRunner_ALowBitrateGateAlsoCarriesTheCatalogAndStoredLengths(t *testing.
 	replacer := &replaceGateRecorder{}
 	runner := newRunner(t, w.tracks, replacer, w.upgrades, service.RunnerConfig{MaxTries: 3, LowBitrateFloorKbps: 112})
 
-	if err := runner.ExecuteUpgrade(context.Background(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
+	if err := runner.ExecuteUpgrade(t.Context(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
 		t.Fatalf("ExecuteUpgrade: %v", err)
 	}
 
@@ -550,7 +548,7 @@ func TestRunner_ATrackWithNoKnownLengthsGetsAGateWithTheLengthRescueOff(t *testi
 	replacer := &replaceGateRecorder{}
 	runner := newRunner(t, w.tracks, replacer, w.upgrades, service.RunnerConfig{MaxTries: 3})
 
-	if err := runner.ExecuteUpgrade(context.Background(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
+	if err := runner.ExecuteUpgrade(t.Context(), domain.AcquisitionJob{UserID: w.userId, TrackID: w.trackId}); err != nil {
 		t.Fatalf("ExecuteUpgrade: %v", err)
 	}
 

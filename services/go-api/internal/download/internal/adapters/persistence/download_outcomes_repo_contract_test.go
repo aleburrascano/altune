@@ -5,7 +5,6 @@ import (
 	"altune/go-api/internal/download/internal/contracttest"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/dbtest"
-	"context"
 	"encoding/json"
 	"testing"
 
@@ -26,7 +25,7 @@ FROM download_outcomes WHERE track_id = $1 ORDER BY id`
 
 func (r readableOutcomes) Recorded(t *testing.T, trackID domain.TrackID) []domain.AcquisitionOutcome {
 	t.Helper()
-	rows, err := r.pool.Query(context.Background(), readOutcomesSQL, trackID)
+	rows, err := r.pool.Query(t.Context(), readOutcomesSQL, trackID)
 	if err != nil {
 		t.Fatalf("query download_outcomes: %v", err)
 	}

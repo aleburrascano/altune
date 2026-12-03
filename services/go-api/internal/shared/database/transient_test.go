@@ -2,6 +2,7 @@ package database_test
 
 import (
 	"altune/go-api/internal/shared/database"
+	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
@@ -12,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -62,13 +62,13 @@ func TestIsTransient_RefusedConnectionIsTransient(t *testing.T) {
 	ln := timingtest.Listen(t)
 	addr := ln.Addr().String()
 	_ = ln.Close()
-	pool, err := pgxpool.New(context.Background(), "postgres://u:p@"+addr+"/db?sslmode=disable&connect_timeout=5")
+	pool, err := pgxpool.New(t.Context(), "postgres://u:p@"+addr+"/db?sslmode=disable&connect_timeout=5")
 	if err != nil {
 		t.Fatalf("pool: %v", err)
 	}
 	t.Cleanup(pool.Close)
 
-	err = pool.Ping(context.Background())
+	err = pool.Ping(t.Context())
 
 	var connectErr *pgconn.ConnectError
 	if !errors.As(err, &connectErr) || !database.IsTransient(err) {
@@ -80,13 +80,13 @@ func TestIsTransient_AConnectThatFailsForAnyReasonIsTransient(t *testing.T) {
 	ln := timingtest.Listen(t)
 	t.Cleanup(func() { _ = ln.Close() })
 	go answerEverySSLRequestWithNo(ln)
-	pool, err := pgxpool.New(context.Background(), "postgres://u:p@"+ln.Addr().String()+"/db?sslmode=require&connect_timeout=5")
+	pool, err := pgxpool.New(t.Context(), "postgres://u:p@"+ln.Addr().String()+"/db?sslmode=require&connect_timeout=5")
 	if err != nil {
 		t.Fatalf("pool: %v", err)
 	}
 	t.Cleanup(pool.Close)
 
-	err = pool.Ping(context.Background())
+	err = pool.Ping(t.Context())
 
 	var connectErr *pgconn.ConnectError
 	if !errors.As(err, &connectErr) || !database.IsTransient(err) {
@@ -133,7 +133,7 @@ func TestIsTransient_RealPostgresFailures(t *testing.T) {
 		}, true},
 		"query cancelled by the caller": {func(t *testing.T) error {
 			cancellable, cancel := context.WithCancel(ctx)
-			query := "SELECT pg_sleep(10) /* " + uuid.NewString() + " */"
+			query := "SELECT pg_sleep(10) /* " + ids.Real().String() + " */"
 			finished := make(chan struct{})
 			go func() {
 				defer close(finished)

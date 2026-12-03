@@ -2,7 +2,6 @@ package savedlink_test
 
 import (
 	"altune/go-api/internal/download/internal/adapters/savedlink"
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -21,11 +20,11 @@ func TestHTTPPageReader_ReadsAPageButRefusesARedirect(t *testing.T) {
 	t.Cleanup(srv.Close)
 	reader := savedlink.NewHTTPPageReader(srv.Client().Transport, time.Second)
 
-	body, err := reader.ReadPage(context.Background(), srv.URL+"/f/x")
+	body, err := reader.ReadPage(t.Context(), srv.URL+"/f/x")
 	if err != nil || string(body) != "page body" {
 		t.Fatalf("ReadPage = %q, %v", body, err)
 	}
-	if _, err := reader.ReadPage(context.Background(), srv.URL+"/hop"); err == nil || !strings.Contains(err.Error(), "redirected") {
+	if _, err := reader.ReadPage(t.Context(), srv.URL+"/hop"); err == nil || !strings.Contains(err.Error(), "redirected") {
 		t.Errorf("ReadPage followed a redirect, err = %v", err)
 	}
 }

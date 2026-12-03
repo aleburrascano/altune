@@ -7,7 +7,7 @@ import (
 )
 
 func TestMarked_IsFalseUntilAContextIsMarked(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	if resilience.IsRetrySafe(ctx) {
 		t.Fatal("a fresh context reads as marked, so every POST would be repeated")
 	}
@@ -17,7 +17,7 @@ func TestMarked_IsFalseUntilAContextIsMarked(t *testing.T) {
 }
 
 func TestMarked_SurvivesDerivedContexts(t *testing.T) {
-	derived, cancel := context.WithCancel(resilience.MarkRetrySafe(context.Background()))
+	derived, cancel := context.WithCancel(resilience.MarkRetrySafe(t.Context()))
 	defer cancel()
 	if !resilience.IsRetrySafe(derived) {
 		t.Fatal("the mark is lost on a derived context, so a timeout wrapper would disable the retry")

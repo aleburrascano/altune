@@ -3,6 +3,7 @@ package handler_test
 import (
 	"altune/go-api/internal/platform/monitoring/internal/adapters/handler"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -61,7 +62,7 @@ func TestHealth_StalledProbeIsReleasedWhenTheRequestEnds(t *testing.T) {
 		<-ctx.Done()
 		return handler.DependencyHealth{DB: handler.DepDown}
 	}}).Register(r)
-	ctx, endRequest := context.WithCancel(context.Background())
+	ctx, endRequest := context.WithCancel(t.Context())
 	rec := httptest.NewRecorder()
 
 	done := make(chan struct{})
@@ -76,7 +77,7 @@ func TestHealth_StalledProbeIsReleasedWhenTheRequestEnds(t *testing.T) {
 		if rec.Code != http.StatusServiceUnavailable {
 			t.Errorf("status = %d, want 503 from the stalled probe's down report", rec.Code)
 		}
-	case <-time.After(time.Second):
+	case <-timingtest.After(time.Second):
 		t.Fatal("a stalled probe was never cancelled when its request ended")
 	}
 }

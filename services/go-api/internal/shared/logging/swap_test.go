@@ -13,7 +13,7 @@ func TestSwap_RoutesDefaultLoggingToTheGivenLoggerUntilRestored(t *testing.T) {
 	before := slog.Default()
 
 	restore := logging.Swap(slog.New(slog.NewTextHandler(&buf, nil)))
-	slog.Info("while swapped")
+	slog.InfoContext(t.Context(), "while swapped")
 	restore()
 
 	if !strings.Contains(buf.String(), "while swapped") {

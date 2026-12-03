@@ -32,7 +32,7 @@ func TestSatisfactionConsumer_RefreshPublishesScores(t *testing.T) {
 	if got := ranking.RankOptions().Behavioral; got != nil {
 		t.Fatalf("snapshot should be nil before first refresh, got %v", got)
 	}
-	if err := ranking.RefreshBehavioralScores(context.Background()); err != nil {
+	if err := ranking.RefreshBehavioralScores(t.Context()); err != nil {
 		t.Fatalf("refresh: %v", err)
 	}
 
@@ -78,7 +78,7 @@ func TestNewBehavioralScoring_RefusesAMissingConsumer(t *testing.T) {
 
 func TestBehavioralRankingOff_SnapshotNilAndRefreshIsInert(t *testing.T) {
 	ranking := newRanking(t, service.NoBehavioralScoring{})
-	if err := ranking.RefreshBehavioralScores(context.Background()); err != nil {
+	if err := ranking.RefreshBehavioralScores(t.Context()); err != nil {
 		t.Fatalf("refresh: %v", err)
 	}
 	if got := ranking.RankOptions().Behavioral; got != nil {
@@ -108,11 +108,11 @@ func TestRefreshBehavioralScores_ErrorKeepsLastSnapshot(t *testing.T) {
 	store := &mutableSignalStore{signals: []ports.BehavioralSignal{{ResultSignature: "sig", Score: 2}}}
 	ranking := newRanking(t, scoringFor(t, store))
 
-	if err := ranking.RefreshBehavioralScores(context.Background()); err != nil {
+	if err := ranking.RefreshBehavioralScores(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	store.set(nil, errors.New("db down"))
-	if err := ranking.RefreshBehavioralScores(context.Background()); err == nil {
+	if err := ranking.RefreshBehavioralScores(t.Context()); err == nil {
 		t.Fatal("refresh must surface the consumer error to its caller")
 	}
 	if got := ranking.RankOptions().Behavioral; got["sig"] != 2 {

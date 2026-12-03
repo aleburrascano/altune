@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"slices"
@@ -53,7 +54,7 @@ func TestService_List_FiltersByExactCatalogMatch(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := memory.MustUnreleased(service.NewUnreleasedService(&memory.GeniusSongCatalog{ArtistID: 7, ArtistFound: true, Songs: songs(tt.genius...)}, &memory.ArtistCatalogTitles{Titles: tt.catalog}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 50}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{})))
-			got, err := svc.List(context.Background(), domain.ProviderDeezer, "1", "Artist", nil)
+			got, err := svc.List(t.Context(), domain.ProviderDeezer, "1", "Artist", nil)
 			if err != nil {
 				t.Fatalf("List: %v", err)
 			}
@@ -66,7 +67,7 @@ func TestService_List_FiltersByExactCatalogMatch(t *testing.T) {
 
 func TestService_List_NoGeniusMatchIsAnEmptyList(t *testing.T) {
 	svc := memory.MustUnreleased(service.NewUnreleasedService(&memory.GeniusSongCatalog{ArtistFound: false}, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 50}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{})))
-	got, err := svc.List(context.Background(), domain.ProviderDeezer, "1", "Nobody", nil)
+	got, err := svc.List(t.Context(), domain.ProviderDeezer, "1", "Nobody", nil)
 	if err != nil || got == nil || len(got) != 0 {
 		t.Errorf("List = (%v, %v), want empty non-nil list and no error", got, err)
 	}
@@ -79,7 +80,7 @@ func TestService_List_MarksMediaOnlyWithinTheDetailCap(t *testing.T) {
 		MediaByID:   map[int]bool{1: true, 3: true},
 	}
 	svc := memory.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 2}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{})))
-	got, err := svc.List(context.Background(), domain.ProviderDeezer, "1", "Artist", nil)
+	got, err := svc.List(t.Context(), domain.ProviderDeezer, "1", "Artist", nil)
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -100,7 +101,7 @@ func TestService_List_MarksMediaOnlyWithinTheDetailCap(t *testing.T) {
 func TestService_List_CatalogFailureIsAnError(t *testing.T) {
 	boom := errors.New("catalog down")
 	svc := memory.MustUnreleased(service.NewUnreleasedService(&memory.GeniusSongCatalog{}, &memory.ArtistCatalogTitles{Err: boom}, service.UnreleasedConfig{MaxPages: 1}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{})))
-	if _, err := svc.List(context.Background(), domain.ProviderDeezer, "1", "Artist", nil); !errors.Is(err, boom) {
+	if _, err := svc.List(t.Context(), domain.ProviderDeezer, "1", "Artist", nil); !errors.Is(err, boom) {
 		t.Errorf("err = %v, want %v", err, boom)
 	}
 }
@@ -136,7 +137,7 @@ func TestService_List_SecondCallIsServedFromCache(t *testing.T) {
 	genius := &memory.GeniusSongCatalog{ArtistID: 7, ArtistFound: true, Songs: songs("Leak")}
 	svc := memory.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, cachedConfig, memory.UnreleasedWiring(t, newMemoryCache())))
 	for range 2 {
-		if _, err := svc.List(context.Background(), domain.ProviderDeezer, "1", "Artist", nil); err != nil {
+		if _, err := svc.List(t.Context(), domain.ProviderDeezer, "1", "Artist", nil); err != nil {
 			t.Fatalf("List: %v", err)
 		}
 	}
@@ -149,7 +150,7 @@ func TestService_List_CacheIsKeyedOnTheNormalizedArtistName(t *testing.T) {
 	genius := &memory.GeniusSongCatalog{ArtistID: 7, ArtistFound: true, Songs: songs("Leak")}
 	svc := memory.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, cachedConfig, memory.UnreleasedWiring(t, newMemoryCache())))
 	for _, name := range []string{"Wrong Name", "Right Name", "  RIGHT name "} {
-		if _, err := svc.List(context.Background(), domain.ProviderDeezer, "1", name, nil); err != nil {
+		if _, err := svc.List(t.Context(), domain.ProviderDeezer, "1", name, nil); err != nil {
 			t.Fatalf("List(%q): %v", name, err)
 		}
 	}
@@ -176,7 +177,7 @@ func TestService_List_DropsTranslationPagesButKeepsRealUnreleasedMaterial(t *tes
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := memory.MustUnreleased(service.NewUnreleasedService(&memory.GeniusSongCatalog{ArtistID: 7, ArtistFound: true, Songs: songs(tt.genius...)}, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 50}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{})))
-			got, err := svc.List(context.Background(), domain.ProviderDeezer, "1", "Artist", nil)
+			got, err := svc.List(t.Context(), domain.ProviderDeezer, "1", "Artist", nil)
 			if err != nil {
 				t.Fatalf("List: %v", err)
 			}
@@ -201,7 +202,7 @@ func TestService_List_CacheTTLDependsOnHowTrustworthyTheAnswerIs(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			cache := newMemoryCache()
 			svc := memory.MustUnreleased(service.NewUnreleasedService(tt.genius, &memory.ArtistCatalogTitles{}, cachedConfig, memory.UnreleasedWiring(t, cache)))
-			if _, err := svc.List(context.Background(), domain.ProviderDeezer, "1", "Artist", nil); err != nil {
+			if _, err := svc.List(t.Context(), domain.ProviderDeezer, "1", "Artist", nil); err != nil {
 				t.Fatalf("List: %v", err)
 			}
 			if got := cache.ttls["1|artist"]; got != tt.want {
@@ -231,7 +232,7 @@ func TestService_List_HidesSongsWithReleasedEvidenceFromGenius(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: songs(tt.title), DetailByID: map[int]domain.GeniusSongDetail{1: tt.detail}}
 			svc := memory.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{Titles: tt.catalog}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 10, DetailConcurrency: 2}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{})))
-			got, err := svc.List(context.Background(), domain.ProviderDeezer, "1", "Artist", nil)
+			got, err := svc.List(t.Context(), domain.ProviderDeezer, "1", "Artist", nil)
 			if err != nil {
 				t.Fatalf("List: %v", err)
 			}
@@ -245,7 +246,7 @@ func TestService_List_HidesSongsWithReleasedEvidenceFromGenius(t *testing.T) {
 func TestService_List_LooksUpDetailsOnlyForSongsTheCatalogDidNotHide(t *testing.T) {
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: songs("Released", "Leak")}
 	svc := memory.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{Titles: []string{"Released"}}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 10, DetailConcurrency: 2}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{})))
-	if _, err := svc.List(context.Background(), domain.ProviderDeezer, "1", "Artist", nil); err != nil {
+	if _, err := svc.List(t.Context(), domain.ProviderDeezer, "1", "Artist", nil); err != nil {
 		t.Fatalf("List: %v", err)
 	}
 	if got := genius.DetailLookups(); !slices.Equal(got, []int{2}) {
@@ -258,7 +259,7 @@ func TestService_List_PartialCatalogGetsTheShortTTLAndStillFilters(t *testing.T)
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: songs("Released", "Leak")}
 	catalog := &memory.ArtistCatalogTitles{Titles: []string{"Released"}, Err: domain.ErrPartialCatalog}
 	svc := memory.MustUnreleased(service.NewUnreleasedService(genius, catalog, cachedConfig, memory.UnreleasedWiring(t, cache)))
-	got, err := svc.List(context.Background(), domain.ProviderDeezer, "1", "Artist", nil)
+	got, err := svc.List(t.Context(), domain.ProviderDeezer, "1", "Artist", nil)
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -278,7 +279,7 @@ func TestService_List_HasMediaIsUnknownUntilLookedUp(t *testing.T) {
 		DetailByID:  map[int]domain.GeniusSongDetail{},
 	}
 	svc := memory.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 2, DetailConcurrency: 2}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{})))
-	got, err := svc.List(context.Background(), domain.ProviderDeezer, "1", "Artist", nil)
+	got, err := svc.List(t.Context(), domain.ProviderDeezer, "1", "Artist", nil)
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -293,7 +294,7 @@ func TestService_List_HasMediaIsUnknownUntilLookedUp(t *testing.T) {
 func TestService_List_FailedDetailLookupLeavesHasMediaUnknown(t *testing.T) {
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: songs("A"), MediaErr: errors.New("429")}
 	svc := memory.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 5, DetailConcurrency: 1}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{})))
-	got, err := svc.List(context.Background(), domain.ProviderDeezer, "1", "Artist", nil)
+	got, err := svc.List(t.Context(), domain.ProviderDeezer, "1", "Artist", nil)
 	if err != nil || len(got) != 1 || got[0].HasMedia != nil {
 		t.Errorf("List = (%v, %v), want one song with unknown has_media", got, err)
 	}
@@ -303,7 +304,7 @@ func TestService_List_ReleasedRemixesNeedTheExactRemixOnACatalogRelease(t *testi
 	catalog := []string{"After Party", "After Party (CHOPNOTSLOP REMIX)", "No Idea - CHOPNOTSLOP REMIX", "Up & Down"}
 	genius := []string{"After Party (CHOPNOTSLOP REMIX)", "After Party (Crooked Colours Remix)", "No Idea (CHOPNOTSLOP REMIX)", "Up & Down (Physical Version)", "After Party (Demo)"}
 	svc := memory.MustUnreleased(service.NewUnreleasedService(&memory.GeniusSongCatalog{ArtistFound: true, Songs: songs(genius...)}, &memory.ArtistCatalogTitles{Titles: catalog}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 10, DetailConcurrency: 2}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{})))
-	got, err := svc.List(context.Background(), domain.ProviderDeezer, "1", "Artist", nil)
+	got, err := svc.List(t.Context(), domain.ProviderDeezer, "1", "Artist", nil)
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -347,16 +348,16 @@ func backgroundService(t *testing.T, ctx context.Context, genius *memory.GeniusS
 func TestService_Lookup_SlowJobIsPendingThenTheNextCallIsCached(t *testing.T) {
 	gate := make(chan struct{})
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: songs("Leak"), Gate: gate}
-	svc, jobs := backgroundService(t, context.Background(), genius, newLockedCache(), 20*time.Millisecond)
+	svc, jobs := backgroundService(t, t.Context(), genius, newLockedCache(), 20*time.Millisecond)
 
-	first, err := svc.Lookup(context.Background(), domain.ProviderDeezer, "1", "Artist", nil)
+	first, err := svc.Lookup(t.Context(), domain.ProviderDeezer, "1", "Artist", nil)
 	if err != nil || !first.Pending || first.Songs == nil || len(first.Songs) != 0 {
 		t.Fatalf("first Lookup = (%+v, %v), want pending with an empty non-nil list", first, err)
 	}
 	close(gate)
 	jobs.Wait()
 
-	second, err := svc.Lookup(context.Background(), domain.ProviderDeezer, "1", "Artist", nil)
+	second, err := svc.Lookup(t.Context(), domain.ProviderDeezer, "1", "Artist", nil)
 	if err != nil || second.Pending || !slices.Equal(titlesOf(second.Songs), []string{"Leak"}) {
 		t.Errorf("second Lookup = (%+v, %v), want the cached item and not pending", second, err)
 	}
@@ -369,13 +370,13 @@ func TestService_Lookup_ConcurrentCallsShareOneJob(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		gate := make(chan struct{})
 		genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: songs("Leak"), Gate: gate}
-		svc, jobs := backgroundService(t, context.Background(), genius, newLockedCache(), 0)
+		svc, jobs := backgroundService(t, t.Context(), genius, newLockedCache(), 0)
 
 		const callers = 8
 		results := make(chan service.Lookup, callers)
 		for range callers {
 			go func() {
-				found, _ := svc.Lookup(context.Background(), domain.ProviderDeezer, "1", "Artist", nil)
+				found, _ := svc.Lookup(t.Context(), domain.ProviderDeezer, "1", "Artist", nil)
 				results <- found
 			}()
 		}
@@ -397,9 +398,9 @@ func TestService_Lookup_FailedJobLeavesNoCacheEntry(t *testing.T) {
 	boom := errors.New("genius down")
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Err: boom}
 	cache := newLockedCache()
-	svc, jobs := backgroundService(t, context.Background(), genius, cache, 0)
+	svc, jobs := backgroundService(t, t.Context(), genius, cache, 0)
 
-	if _, err := svc.Lookup(context.Background(), domain.ProviderDeezer, "1", "Artist", nil); !errors.Is(err, boom) {
+	if _, err := svc.Lookup(t.Context(), domain.ProviderDeezer, "1", "Artist", nil); !errors.Is(err, boom) {
 		t.Errorf("err = %v, want %v", err, boom)
 	}
 	jobs.Wait()
@@ -409,11 +410,11 @@ func TestService_Lookup_FailedJobLeavesNoCacheEntry(t *testing.T) {
 }
 
 func TestService_Lookup_ServerShutdownStopsTheJob(t *testing.T) {
-	lifecycle, shutdown := context.WithCancel(context.Background())
+	lifecycle, shutdown := context.WithCancel(t.Context())
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Gate: make(chan struct{})}
 	svc, jobs := backgroundService(t, lifecycle, genius, newLockedCache(), 10*time.Millisecond)
 
-	if _, err := svc.Lookup(context.Background(), domain.ProviderDeezer, "1", "Artist", nil); err != nil {
+	if _, err := svc.Lookup(t.Context(), domain.ProviderDeezer, "1", "Artist", nil); err != nil {
 		t.Fatalf("Lookup: %v", err)
 	}
 	shutdown()
@@ -421,7 +422,7 @@ func TestService_Lookup_ServerShutdownStopsTheJob(t *testing.T) {
 	go func() { jobs.Wait(); close(stopped) }()
 	select {
 	case <-stopped:
-	case <-time.After(2 * time.Second):
+	case <-timingtest.After(2 * time.Second):
 		t.Fatal("the job outlived the lifecycle context")
 	}
 }
@@ -438,7 +439,7 @@ func TestService_List_SongWithoutOwnArtTakesItsAlbumCover(t *testing.T) {
 		},
 	}
 	svc := memory.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 2, DetailConcurrency: 2}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{})))
-	got, err := svc.List(context.Background(), domain.ProviderDeezer, "1", "Artist", nil)
+	got, err := svc.List(t.Context(), domain.ProviderDeezer, "1", "Artist", nil)
 	if err != nil || len(got) != 2 {
 		t.Fatalf("List = (%d songs, %v), want 2 songs", len(got), err)
 	}
@@ -458,7 +459,7 @@ func writtenBuildVersion(t *testing.T) int {
 	t.Helper()
 	store := &memory.UnreleasedStore{Artists: map[ports.UnreleasedArtistKey]memory.StoredArtist{drakeKey: {}}}
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: songs("Leak")}
-	if _, err := storeService(t, genius, store).Rebuild(context.Background(), drakeKey, "Drake", nil); err != nil {
+	if _, err := storeService(t, genius, store).Rebuild(t.Context(), drakeKey, "Drake", nil); err != nil {
 		t.Fatalf("Rebuild: %v", err)
 	}
 	writes := store.Writes()
@@ -473,7 +474,7 @@ func TestService_Lookup_StoreAnswersABuiltArtistWithoutCallingGenius(t *testing.
 		drakeKey: {Songs: songs("A", "B", "C"), Complete: true, Built: true, BuildVersion: writtenBuildVersion(t)},
 	}}
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: songs("Other")}
-	got, err := storeService(t, genius, store).Lookup(context.Background(), domain.ProviderDeezer, "27", "Drake", nil)
+	got, err := storeService(t, genius, store).Lookup(t.Context(), domain.ProviderDeezer, "27", "Drake", nil)
 	if err != nil || got.Pending || !slices.Equal(titlesOf(got.Songs), []string{"A", "B", "C"}) {
 		t.Fatalf("Lookup = (%+v, %v), want the 3 stored songs, not pending", got, err)
 	}
@@ -486,7 +487,7 @@ func TestService_Lookup_StoreRecordsTheArtistBeforeBuildingAndWritesTheFinishedB
 	store := &memory.UnreleasedStore{}
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: songs("Leak")}
 	before := clock.Now()
-	got, err := storeService(t, genius, store).Lookup(context.Background(), domain.ProviderDeezer, "27", "Drake", nil)
+	got, err := storeService(t, genius, store).Lookup(t.Context(), domain.ProviderDeezer, "27", "Drake", nil)
 	if err != nil || !slices.Equal(titlesOf(got.Songs), []string{"Leak"}) {
 		t.Fatalf("Lookup = (%+v, %v), want the built song", got, err)
 	}
@@ -504,7 +505,7 @@ func TestService_Lookup_StoreRecordAndReadFailuresFallBackToALiveBuild(t *testin
 	logs := captureLogs(t)
 	store := &memory.UnreleasedStore{RecordErr: errors.New("record down"), ReadErr: errors.New("read down")}
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: songs("Leak")}
-	got, err := storeService(t, genius, store).Lookup(context.Background(), domain.ProviderDeezer, "27", "Drake", nil)
+	got, err := storeService(t, genius, store).Lookup(t.Context(), domain.ProviderDeezer, "27", "Drake", nil)
 	if err != nil || got.Pending || !slices.Equal(titlesOf(got.Songs), []string{"Leak"}) {
 		t.Fatalf("Lookup = (%+v, %v), want the live-built song", got, err)
 	}
@@ -520,7 +521,7 @@ func TestService_List_StoreAlwaysBuildsEvenWhenTheArtistIsBuilt(t *testing.T) {
 		drakeKey: {Songs: songs("Old"), Complete: true, Built: true},
 	}}
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: songs("New")}
-	got, err := storeService(t, genius, store).List(context.Background(), domain.ProviderDeezer, "27", "Drake", nil)
+	got, err := storeService(t, genius, store).List(t.Context(), domain.ProviderDeezer, "27", "Drake", nil)
 	if err != nil || !slices.Equal(titlesOf(got), []string{"New"}) {
 		t.Fatalf("List = (%v, %v), want the fresh build", titlesOf(got), err)
 	}
@@ -534,7 +535,7 @@ func TestService_Rebuild_StoreWritesIncompleteWhenTheCatalogIsPartial(t *testing
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: songs("Leak")}
 	catalog := &memory.ArtistCatalogTitles{Err: domain.ErrPartialCatalog}
 	svc := memory.MustUnreleased(service.NewUnreleasedService(genius, catalog, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 10}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{}, memory.UnreleasedStored(store))))
-	if _, err := svc.Rebuild(context.Background(), drakeKey, "Drake", nil); err != nil {
+	if _, err := svc.Rebuild(t.Context(), drakeKey, "Drake", nil); err != nil {
 		t.Fatalf("Rebuild: %v", err)
 	}
 	if writes := store.Writes(); len(writes) != 1 || writes[0].Complete {
@@ -546,7 +547,7 @@ func TestService_Rebuild_StoreWriteFailureLogsAndStillReturnsTheSongs(t *testing
 	logs := captureLogs(t)
 	store := &memory.UnreleasedStore{WriteErr: errors.New("db down")}
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: songs("Leak")}
-	got, err := storeService(t, genius, store).Rebuild(context.Background(), drakeKey, "Drake", nil)
+	got, err := storeService(t, genius, store).Rebuild(t.Context(), drakeKey, "Drake", nil)
 	if err != nil || !slices.Equal(titlesOf(got), []string{"Leak"}) {
 		t.Fatalf("Rebuild = (%v, %v), want the built song and no error", titlesOf(got), err)
 	}
@@ -558,7 +559,7 @@ func TestService_Rebuild_StoreWriteFailureLogsAndStillReturnsTheSongs(t *testing
 func TestService_Lookup_StoreWriteFailureStillAnswersTheBuiltSongs(t *testing.T) {
 	store := &memory.UnreleasedStore{WriteErr: errors.New("db down")}
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: songs("Leak")}
-	got, err := storeService(t, genius, store).Lookup(context.Background(), domain.ProviderDeezer, "27", "Drake", nil)
+	got, err := storeService(t, genius, store).Lookup(t.Context(), domain.ProviderDeezer, "27", "Drake", nil)
 	if err != nil || !slices.Equal(titlesOf(got.Songs), []string{"Leak"}) {
 		t.Errorf("Lookup = (%+v, %v), want the built song", got, err)
 	}
@@ -571,9 +572,9 @@ func TestService_Lookup_BuildVersionOlderStoredArtistIsServedAtOnceAndRebuiltOnc
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: songs("New"), Gate: make(chan struct{})}
 	var jobs background.Tracker
 	cfg := service.UnreleasedConfig{MaxPages: 1, MaxDetails: 10, DetailConcurrency: 2, Wait: time.Second}
-	svc := memory.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, cfg, memory.UnreleasedWiring(t, service.NoUnreleasedCache{}, memory.UnreleasedStored(store), memory.UnreleasedLifecycle(context.Background(), &jobs))))
+	svc := memory.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, cfg, memory.UnreleasedWiring(t, service.NoUnreleasedCache{}, memory.UnreleasedStored(store), memory.UnreleasedLifecycle(t.Context(), &jobs))))
 	for range 2 {
-		got, err := svc.Lookup(context.Background(), domain.ProviderDeezer, "27", "Drake", nil)
+		got, err := svc.Lookup(t.Context(), domain.ProviderDeezer, "27", "Drake", nil)
 		if err != nil || got.Pending || !slices.Equal(titlesOf(got.Songs), []string{"Old"}) {
 			t.Fatalf("Lookup = (%+v, %v), want the stored song, not pending", got, err)
 		}
@@ -597,8 +598,8 @@ func TestService_Lookup_BuildVersionCurrentStoredArtistStartsNoRebuild(t *testin
 	genius := &memory.GeniusSongCatalog{ArtistFound: true, Songs: songs("Other")}
 	var jobs background.Tracker
 	cfg := service.UnreleasedConfig{MaxPages: 1, MaxDetails: 10, DetailConcurrency: 2, Wait: time.Second}
-	svc := memory.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, cfg, memory.UnreleasedWiring(t, service.NoUnreleasedCache{}, memory.UnreleasedStored(store), memory.UnreleasedLifecycle(context.Background(), &jobs))))
-	got, err := svc.Lookup(context.Background(), domain.ProviderDeezer, "27", "Drake", nil)
+	svc := memory.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, cfg, memory.UnreleasedWiring(t, service.NoUnreleasedCache{}, memory.UnreleasedStored(store), memory.UnreleasedLifecycle(t.Context(), &jobs))))
+	got, err := svc.Lookup(t.Context(), domain.ProviderDeezer, "27", "Drake", nil)
 	jobs.Wait()
 	if err != nil || !slices.Equal(titlesOf(got.Songs), []string{"A"}) || len(genius.SearchedFor) != 0 || len(store.Writes()) != 0 {
 		t.Errorf("Lookup = (%+v, %v), searched %v, writes %v; want A and no rebuild", got, err, genius.SearchedFor, store.Writes())
@@ -618,7 +619,7 @@ func TestService_List_PanickingDetailLookupIsAnIncompleteAnswerNotACrash(t *test
 	cache := newMemoryCache()
 	svc := memory.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, cachedConfig, memory.UnreleasedWiring(t, cache)))
 
-	got, err := svc.List(context.Background(), domain.ProviderDeezer, "1", "Artist", nil)
+	got, err := svc.List(t.Context(), domain.ProviderDeezer, "1", "Artist", nil)
 
 	if err != nil || len(got) != 1 || got[0].HasMedia != nil {
 		t.Fatalf("List = (%v, %v), want the song kept with unknown has_media", got, err)
@@ -687,7 +688,7 @@ func TestUnreleasedStorage_RefusesAMissingBackend(t *testing.T) {
 func TestUnreleasedService_ANullGeniusIsASourceThatIsNotConfigured(t *testing.T) {
 	svc := memory.MustUnreleased(service.NewUnreleasedService(service.NoGenius{}, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{})))
 
-	songs, err := svc.List(context.Background(), domain.ProviderDeezer, "1", "Artist", nil)
+	songs, err := svc.List(t.Context(), domain.ProviderDeezer, "1", "Artist", nil)
 
 	if err != nil || len(songs) != 0 {
 		t.Errorf("List = %v, %v; want no songs and no error, the same as a source that was never configured", songs, err)

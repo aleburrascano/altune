@@ -295,7 +295,7 @@ func TestHandleGetPlaylist(t *testing.T) {
 		{
 			name: "not found returns 404",
 			setup: func(t *testing.T, plRepo *memory.PlaylistRepo, trRepo *memory.TrackRepo) string {
-				return uuid.New().String()
+				return sharedids.Real().String()
 			},
 			wantStatus: http.StatusNotFound,
 		},
@@ -353,7 +353,7 @@ func TestHandleDeletePlaylist(t *testing.T) {
 		{
 			name: "not found returns 404",
 			setup: func(t *testing.T, repo *memory.PlaylistRepo) string {
-				return uuid.New().String()
+				return sharedids.Real().String()
 			},
 			wantStatus: http.StatusNotFound,
 		},
@@ -399,7 +399,7 @@ func TestHandleRenamePlaylist(t *testing.T) {
 		{
 			name: "not found returns 404",
 			setup: func(t *testing.T, repo *memory.PlaylistRepo) string {
-				return uuid.New().String()
+				return sharedids.Real().String()
 			},
 			body:       handler.RenamePlaylistRequest{Name: "New Name"},
 			wantStatus: http.StatusNotFound,
@@ -484,7 +484,7 @@ func TestHandleAddTrack(t *testing.T) {
 			name: "playlist not found returns 404",
 			setup: func(t *testing.T, plRepo *memory.PlaylistRepo, trRepo *memory.TrackRepo) (string, uuid.UUID) {
 				track := librarytest.SeedTrack(t, trRepo, librarytest.UserId(), "Track", "Artist", "Album")
-				return uuid.New().String(), track.ID().UUID()
+				return sharedids.Real().String(), track.ID().UUID()
 			},
 			wantStatus: http.StatusNotFound,
 		},
@@ -492,7 +492,7 @@ func TestHandleAddTrack(t *testing.T) {
 			name: "track not found returns 404",
 			setup: func(t *testing.T, plRepo *memory.PlaylistRepo, trRepo *memory.TrackRepo) (string, uuid.UUID) {
 				pl := librarytest.SeedPlaylist(t, plRepo, librarytest.UserId(), "My List")
-				return pl.ID.UUID().String(), uuid.New()
+				return pl.ID.UUID().String(), sharedids.Real()
 			},
 			wantStatus: http.StatusNotFound,
 		},
@@ -551,7 +551,7 @@ func TestHandleAddTracks(t *testing.T) {
 			setup: func(t *testing.T, plRepo *memory.PlaylistRepo, trRepo *memory.TrackRepo) (string, []uuid.UUID) {
 				pl := librarytest.SeedPlaylist(t, plRepo, librarytest.UserId(), "My List")
 				owned := librarytest.SeedTrack(t, trRepo, librarytest.UserId(), "Owned", "Artist", "Album")
-				return pl.ID.UUID().String(), []uuid.UUID{owned.ID().UUID(), uuid.New()}
+				return pl.ID.UUID().String(), []uuid.UUID{owned.ID().UUID(), sharedids.Real()}
 			},
 			wantStatus:  http.StatusOK,
 			wantAdded:   1,
@@ -569,7 +569,7 @@ func TestHandleAddTracks(t *testing.T) {
 			name: "playlist not found returns 404",
 			setup: func(t *testing.T, plRepo *memory.PlaylistRepo, trRepo *memory.TrackRepo) (string, []uuid.UUID) {
 				track := librarytest.SeedTrack(t, trRepo, librarytest.UserId(), "Track", "Artist", "Album")
-				return uuid.New().String(), []uuid.UUID{track.ID().UUID()}
+				return sharedids.Real().String(), []uuid.UUID{track.ID().UUID()}
 			},
 			wantStatus: http.StatusNotFound,
 		},
@@ -613,21 +613,21 @@ func TestHandleRemoveTrack(t *testing.T) {
 			name: "existing track returns 204",
 			setup: func(t *testing.T, repo *memory.PlaylistRepo) (string, string) {
 				pl := librarytest.SeedPlaylist(t, repo, librarytest.UserId(), "My List")
-				return pl.ID.UUID().String(), uuid.New().String()
+				return pl.ID.UUID().String(), sharedids.Real().String()
 			},
 			wantStatus: http.StatusNoContent,
 		},
 		{
 			name: "playlist not found returns 404",
 			setup: func(t *testing.T, repo *memory.PlaylistRepo) (string, string) {
-				return uuid.New().String(), uuid.New().String()
+				return sharedids.Real().String(), sharedids.Real().String()
 			},
 			wantStatus: http.StatusNotFound,
 		},
 		{
 			name: "invalid playlist ID returns 400",
 			setup: func(t *testing.T, repo *memory.PlaylistRepo) (string, string) {
-				return "bad-id", uuid.New().String()
+				return "bad-id", sharedids.Real().String()
 			},
 			wantStatus: http.StatusBadRequest,
 		},
@@ -681,7 +681,7 @@ func TestHandleRemoveTracks(t *testing.T) {
 				pl := librarytest.SeedPlaylist(t, plRepo, librarytest.UserId(), "My List")
 				member := librarytest.SeedTrack(t, trRepo, librarytest.UserId(), "Member", "Artist", "Album")
 				_ = pl.AddTrack(member.ID(), clock.Now())
-				return pl.ID.UUID().String(), []uuid.UUID{member.ID().UUID(), uuid.New()}
+				return pl.ID.UUID().String(), []uuid.UUID{member.ID().UUID(), sharedids.Real()}
 			},
 			wantStatus:  http.StatusOK,
 			wantRemoved: 1,
@@ -697,7 +697,7 @@ func TestHandleRemoveTracks(t *testing.T) {
 		{
 			name: "playlist not found returns 404",
 			setup: func(t *testing.T, plRepo *memory.PlaylistRepo, trRepo *memory.TrackRepo) (string, []uuid.UUID) {
-				return uuid.New().String(), []uuid.UUID{uuid.New()}
+				return sharedids.Real().String(), []uuid.UUID{sharedids.Real()}
 			},
 			wantStatus: http.StatusNotFound,
 		},
@@ -766,7 +766,7 @@ func TestHandleReorder(t *testing.T) {
 		{
 			name: "playlist not found returns 404",
 			setup: func(t *testing.T, repo *memory.PlaylistRepo) string {
-				return uuid.New().String()
+				return sharedids.Real().String()
 			},
 			body:       handler.ReorderTracksRequest{TrackIDs: []uuid.UUID{}},
 			wantStatus: http.StatusNotFound,
@@ -837,7 +837,7 @@ func TestHandleGetPlaylist_EncodesAfterHugeDurationsSubmitted(t *testing.T) {
 func TestPlaylistWrites_ThrottlePerUser(t *testing.T) {
 	clock := newFakeClock()
 	rig := newThrottledWriteRig(clock.now)
-	noisy, quiet := sharedids.NewUserId(uuid.New()), sharedids.NewUserId(uuid.New())
+	noisy, quiet := sharedids.NewUserId(sharedids.Real()), sharedids.NewUserId(sharedids.Real())
 	playlistId, trackId := rig.seedPlaylistAndTrack(t, noisy)
 
 	if rec := rig.createPlaylist(t, noisy, "First"); rec.Code != http.StatusCreated {
@@ -867,7 +867,7 @@ func TestPlaylistWrites_ThrottlePerUser(t *testing.T) {
 func TestPlaylistWrites_LeaveReadsAndRemovalsUnthrottled(t *testing.T) {
 	clock := newFakeClock()
 	rig := newThrottledWriteRig(clock.now)
-	user := sharedids.NewUserId(uuid.New())
+	user := sharedids.NewUserId(sharedids.Real())
 	playlistId, trackId := rig.seedPlaylistAndTrack(t, user)
 
 	if rec := rig.addTrackToPlaylist(t, user, playlistId, trackId); rec.Code != http.StatusNoContent {

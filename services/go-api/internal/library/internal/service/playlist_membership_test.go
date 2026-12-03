@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/events"
 	sharedids "altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"reflect"
@@ -56,17 +57,13 @@ func TestNewPlaylistMembershipService_RefusesAMissingCollaborator(t *testing.T) 
 }
 
 func TestMustNewPlaylistMembershipService_PanicsOnANilClock(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Fatal("MustNewPlaylistMembershipService accepted a nil clock")
-		}
-	}()
-
-	service.MustNewPlaylistMembershipService(memory.NewPlaylistRepo(), memory.NewTrackRepo(), events.NoopPublisher(), nil)
+	timingtest.ExpectPanic(t, "MustNewPlaylistMembershipService accepted a nil clock", func() {
+		service.MustNewPlaylistMembershipService(memory.NewPlaylistRepo(), memory.NewTrackRepo(), events.NoopPublisher(), nil)
+	})
 }
 
 func TestPlaylistMembershipService_AddTrack(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	errRepo := errors.New("db error")
 
@@ -165,7 +162,7 @@ func TestPlaylistMembershipService_AddTrack(t *testing.T) {
 }
 
 func TestPlaylistMembershipService_AddTracks(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	errRepo := errors.New("db error")
 
@@ -381,7 +378,7 @@ func assertPlaylistFull(t *testing.T, err error) {
 }
 
 func TestPlaylistMembershipService_AddPastTheCap_SurfacesTheRefusalWhole(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 
 	t.Run("AddTrack", func(t *testing.T) {
@@ -412,7 +409,7 @@ func TestPlaylistMembershipService_AddPastTheCap_SurfacesTheRefusalWhole(t *test
 }
 
 func TestPlaylistMembershipService_AddTrack_SurfacesTheDuplicateRefusalWhole(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	plRepo := memory.NewPlaylistRepo()
 	trRepo := memory.NewTrackRepo()
@@ -441,7 +438,7 @@ func (r *addTracksRecorder) AddTracks(ctx context.Context, userId sharedids.User
 }
 
 func TestPlaylistMembershipService_AddTracks_SendsEachRepeatedTrackOnce(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	plRepo := &addTracksRecorder{PlaylistRepo: memory.NewPlaylistRepo()}
 	trRepo := memory.NewTrackRepo()
@@ -464,7 +461,7 @@ func TestPlaylistMembershipService_AddTracks_SendsEachRepeatedTrackOnce(t *testi
 }
 
 func TestPlaylistMembershipService_RemoveTrack(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	errRepo := errors.New("db error")
 
@@ -525,7 +522,7 @@ func TestPlaylistMembershipService_RemoveTrack(t *testing.T) {
 }
 
 func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	errRepo := errors.New("db error")
 
@@ -674,7 +671,7 @@ func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 }
 
 func TestPlaylistMembershipService_Reorder(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	errRepo := errors.New("db error")
 
@@ -741,7 +738,7 @@ func TestPlaylistMembershipService_Reorder(t *testing.T) {
 }
 
 func TestPlaylistMembershipService_Reorder_RefusesAnOrderThatIsNotThePlaylist(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	first, second := librarytest.NewTrackId(), librarytest.NewTrackId()
 
@@ -780,7 +777,7 @@ func TestPlaylistMembershipService_Reorder_RefusesAnOrderThatIsNotThePlaylist(t 
 func TestPlaylistMembershipService_Reorder_AnUnknownPlaylistIsNotFoundWhateverTheOrder(t *testing.T) {
 	svc := service.MustNewPlaylistMembershipService(memory.NewPlaylistRepo(), memory.NewTrackRepo(), events.NoopPublisher(), clock.Now)
 
-	err := svc.Reorder(context.Background(), librarytest.UserId(), librarytest.NewPlaylistId(), []domain.TrackId{librarytest.NewTrackId()})
+	err := svc.Reorder(t.Context(), librarytest.UserId(), librarytest.NewPlaylistId(), []domain.TrackId{librarytest.NewTrackId()})
 
 	if !errors.Is(err, domain.ErrPlaylistNotFound) {
 		t.Fatalf("error = %v, want ErrPlaylistNotFound rather than a complaint about the order", err)
@@ -807,7 +804,7 @@ func (r *playlistEditedAfterRead) GetTrackOrder(ctx context.Context, playlistId 
 }
 
 func TestPlaylistMembershipService_Reorder_RefusesAPlanInvalidatedAfterTheRead(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	plRepo := memory.NewPlaylistRepo()
 	pl := librarytest.SeedPlaylist(t, plRepo, userId, "My Playlist")
@@ -875,7 +872,7 @@ func (p *recordingPublisher) Publish(_ context.Context, _ sharedids.UserId, payl
 }
 
 func TestPlaylistMembershipService_ForeignWriteRefusedBelowLoadCheck(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	victim := librarytest.UserId()
 	attacker := sharedids.NewUserId(uuid.MustParse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"))
 
@@ -943,7 +940,7 @@ func TestPlaylistMembershipService_RemoveTrack_LogsThePlaylistAndTrack(t *testin
 	}
 
 	svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), events.NoopPublisher(), clock.Now)
-	if err := svc.RemoveTrack(context.Background(), userId, pl.ID, trackId); err != nil {
+	if err := svc.RemoveTrack(t.Context(), userId, pl.ID, trackId); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -967,7 +964,7 @@ func TestPlaylistMembershipService_RemoveTracks_LogsThePlaylistAndTrack(t *testi
 	absent := librarytest.NewTrackId()
 
 	svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), events.NoopPublisher(), clock.Now)
-	n, err := svc.RemoveTracks(context.Background(), userId, pl.ID, []domain.TrackId{a, absent, b})
+	n, err := svc.RemoveTracks(t.Context(), userId, pl.ID, []domain.TrackId{a, absent, b})
 	if err != nil || n != 2 {
 		t.Fatalf("RemoveTracks = %d, %v; want 2, nil", n, err)
 	}
@@ -985,8 +982,8 @@ func TestPlaylistMembershipService_RemoveTracks_LogsThePlaylistAndTrack(t *testi
 }
 
 func TestPlaylistMembershipService_PublishesMutationEvents(t *testing.T) {
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 
 	t.Run("remove track", func(t *testing.T) {
 		pub := &memory.RecordingPlaylistPublisher{}

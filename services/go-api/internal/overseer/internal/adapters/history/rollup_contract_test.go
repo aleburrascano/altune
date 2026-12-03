@@ -4,7 +4,6 @@ import (
 	"altune/go-api/internal/overseer/internal/adapters/history"
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/shared/clock"
-	"context"
 	"database/sql"
 	"path/filepath"
 	"strings"
@@ -20,7 +19,7 @@ func fixedClock(now time.Time) clock.Func {
 
 func mustPrune(t *testing.T, d *store) {
 	t.Helper()
-	if err := d.Prune(context.Background()); err != nil {
+	if err := d.Prune(t.Context()); err != nil {
 		t.Fatalf("prune: %v", err)
 	}
 }
@@ -36,7 +35,7 @@ func countWhere(t *testing.T, d *store, query string, args ...any) int {
 
 func mustMinutes(t *testing.T, d *store, series string, from, to time.Time) []domain.Minute {
 	t.Helper()
-	minutes, err := d.Minutes(context.Background(), "reliability", series, from, to)
+	minutes, err := d.Minutes(t.Context(), "reliability", series, from, to)
 	if err != nil {
 		t.Fatalf("Minutes: %v", err)
 	}
@@ -137,8 +136,8 @@ func TestRollupRowsPerSeriesNeverExceedTheCap(t *testing.T) {
 func TestPruneDropsRollupsThatAgePastRetention(t *testing.T) {
 	now := rollupNow.Add(-5 * 24 * time.Hour)
 	d, _ := openTempAt(t, func() time.Time { return now })
-	d.Record(context.Background(), "reliability", "up", domain.Point{At: rollupNow.Add(-history.DefaultRetention - time.Minute), Value: 1})
-	d.Record(context.Background(), "reliability", "up", domain.Point{At: rollupNow.Add(-history.DefaultRetention + time.Minute), Value: 2})
+	d.Record(t.Context(), "reliability", "up", domain.Point{At: rollupNow.Add(-history.DefaultRetention - time.Minute), Value: 1})
+	d.Record(t.Context(), "reliability", "up", domain.Point{At: rollupNow.Add(-history.DefaultRetention + time.Minute), Value: 2})
 	mustPrune(t, d)
 	now = rollupNow
 
@@ -170,10 +169,10 @@ func TestPruningTwiceLeavesTheSameRollups(t *testing.T) {
 func TestALatePointMergesIntoItsAlreadyFoldedMinute(t *testing.T) {
 	d, _ := openTempAt(t, fixedClock(rollupNow))
 	minute := rollupNow.Add(-2 * 24 * time.Hour)
-	d.Record(context.Background(), "reliability", "up", domain.Point{At: minute, Value: 4})
-	d.Record(context.Background(), "reliability", "up", domain.Point{At: minute.Add(10 * time.Second), Value: 6})
+	d.Record(t.Context(), "reliability", "up", domain.Point{At: minute, Value: 4})
+	d.Record(t.Context(), "reliability", "up", domain.Point{At: minute.Add(10 * time.Second), Value: 6})
 	mustPrune(t, d)
-	d.Record(context.Background(), "reliability", "up", domain.Point{At: minute.Add(50 * time.Second), Value: 20})
+	d.Record(t.Context(), "reliability", "up", domain.Point{At: minute.Add(50 * time.Second), Value: 20})
 
 	mustPrune(t, d)
 
@@ -189,7 +188,7 @@ func TestAMinuteSplitByThePruneCutoffReadsAsOneMinute(t *testing.T) {
 	d, _ := openTempAt(t, fixedClock(now))
 	minute := rollupNow.Add(-history.RawRetention)
 	for i, value := range []float64{1, 2, 3, 4, 5} {
-		d.Record(context.Background(), "reliability", "up", domain.Point{At: minute.Add(time.Duration(i) * 12 * time.Second), Value: value})
+		d.Record(t.Context(), "reliability", "up", domain.Point{At: minute.Add(time.Duration(i) * 12 * time.Second), Value: value})
 	}
 
 	mustPrune(t, d)
@@ -206,12 +205,12 @@ func TestAMinuteSplitByThePruneCutoffReadsAsOneMinute(t *testing.T) {
 func TestQueryReturnsRolledUpAveragesBeforeRawPoints(t *testing.T) {
 	d, _ := openTempAt(t, fixedClock(rollupNow))
 	old := rollupNow.Add(-2 * 24 * time.Hour)
-	d.Record(context.Background(), "reliability", "up", domain.Point{At: old, Value: 2})
-	d.Record(context.Background(), "reliability", "up", domain.Point{At: old.Add(30 * time.Second), Value: 4})
-	d.Record(context.Background(), "reliability", "up", domain.Point{At: rollupNow.Add(-time.Hour), Value: 9})
+	d.Record(t.Context(), "reliability", "up", domain.Point{At: old, Value: 2})
+	d.Record(t.Context(), "reliability", "up", domain.Point{At: old.Add(30 * time.Second), Value: 4})
+	d.Record(t.Context(), "reliability", "up", domain.Point{At: rollupNow.Add(-time.Hour), Value: 9})
 	mustPrune(t, d)
 
-	points, err := d.Query(context.Background(), "reliability", "up", old, rollupNow)
+	points, err := d.Query(t.Context(), "reliability", "up", old, rollupNow)
 	if err != nil {
 		t.Fatalf("Query: %v", err)
 	}
@@ -223,11 +222,11 @@ func TestQueryReturnsRolledUpAveragesBeforeRawPoints(t *testing.T) {
 
 func TestNamesListsASeriesHeldOnlyInRollups(t *testing.T) {
 	d, _ := openTempAt(t, fixedClock(rollupNow))
-	d.Record(context.Background(), "reliability", "up", domain.Point{At: rollupNow.Add(-2 * 24 * time.Hour), Value: 1})
-	d.Record(context.Background(), "reliability", "latency_ms", domain.Point{At: rollupNow, Value: 1})
+	d.Record(t.Context(), "reliability", "up", domain.Point{At: rollupNow.Add(-2 * 24 * time.Hour), Value: 1})
+	d.Record(t.Context(), "reliability", "latency_ms", domain.Point{At: rollupNow, Value: 1})
 	mustPrune(t, d)
 
-	names, err := d.Names(context.Background(), "reliability")
+	names, err := d.Names(t.Context(), "reliability")
 	if err != nil {
 		t.Fatalf("Names: %v", err)
 	}
@@ -272,7 +271,7 @@ func TestPruningWhileRecordingNeitherLosesNorDoubleCountsAPoint(t *testing.T) {
 	go func() {
 		defer close(done)
 		for i := range writes {
-			d.Record(context.Background(), "reliability", "up", domain.Point{At: old.Add(time.Duration(i) * time.Second), Value: 1})
+			d.Record(t.Context(), "reliability", "up", domain.Point{At: old.Add(time.Duration(i) * time.Second), Value: 1})
 		}
 	}()
 	for pruning := true; pruning; {

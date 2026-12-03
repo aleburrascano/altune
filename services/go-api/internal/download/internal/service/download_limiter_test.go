@@ -9,10 +9,10 @@ import (
 
 func TestDownloadLimiter_AcquireReturnsCtxErrWhenCancelledWhileFull(t *testing.T) {
 	limiter := service.MustLimitedTo(1)
-	if err := limiter.Acquire(context.Background()); err != nil {
+	if err := limiter.Acquire(t.Context()); err != nil {
 		t.Fatalf("first Acquire: %v", err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	if err := limiter.Acquire(ctx); !errors.Is(err, context.Canceled) {
@@ -22,12 +22,12 @@ func TestDownloadLimiter_AcquireReturnsCtxErrWhenCancelledWhileFull(t *testing.T
 
 func TestDownloadLimiter_ReleaseFreesASlot(t *testing.T) {
 	limiter := service.MustLimitedTo(1)
-	if err := limiter.Acquire(context.Background()); err != nil {
+	if err := limiter.Acquire(t.Context()); err != nil {
 		t.Fatalf("first Acquire: %v", err)
 	}
 	limiter.Release()
 
-	if err := limiter.Acquire(context.Background()); err != nil {
+	if err := limiter.Acquire(t.Context()); err != nil {
 		t.Fatalf("Acquire after Release: %v", err)
 	}
 }
@@ -36,7 +36,7 @@ func TestDownloadLimiter_UnlimitedNeverBlocks(t *testing.T) {
 	limiter := service.Unlimited()
 
 	for range 100 {
-		if err := limiter.Acquire(context.Background()); err != nil {
+		if err := limiter.Acquire(t.Context()); err != nil {
 			t.Fatalf("Acquire on an unlimited limiter: %v", err)
 		}
 	}
@@ -46,7 +46,7 @@ func TestDownloadLimiter_UnlimitedNeverBlocks(t *testing.T) {
 func TestDownloadLimiter_ZeroValueRefusesToAcquire(t *testing.T) {
 	var limiter service.ConcurrencyLimit
 
-	if err := limiter.Acquire(context.Background()); !errors.Is(err, service.ErrLimitNotConfigured) {
+	if err := limiter.Acquire(t.Context()); !errors.Is(err, service.ErrLimitNotConfigured) {
 		t.Fatalf("zero limiter Acquire = %v, want ErrLimitNotConfigured", err)
 	}
 	limiter.Release()

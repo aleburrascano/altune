@@ -53,7 +53,7 @@ func workServer(t *testing.T, status int) *musicbrainz.MusicBrainzAdapter {
 func TestMusicBrainzAdapter_WorkRecordings(t *testing.T) {
 	a := workServer(t, http.StatusOK)
 
-	got, err := a.WorkRecordings(context.Background(), itsOnlyLoveRecording)
+	got, err := a.WorkRecordings(t.Context(), itsOnlyLoveRecording)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestMusicBrainzAdapter_WorkRecordings(t *testing.T) {
 
 func TestMusicBrainzAdapter_WorkRecordings_unknownRecording(t *testing.T) {
 	a := workServer(t, http.StatusOK)
-	got, err := a.WorkRecordings(context.Background(), classicDupMBID)
+	got, err := a.WorkRecordings(t.Context(), classicDupMBID)
 	if got != nil || err != nil {
 		t.Fatalf("got %v, %v; want nil, nil", got, err)
 	}
@@ -76,7 +76,7 @@ func TestMusicBrainzAdapter_WorkRecordings_unknownRecording(t *testing.T) {
 
 func TestMusicBrainzAdapter_WorkRecordings_serverError(t *testing.T) {
 	a := workServer(t, http.StatusInternalServerError)
-	if _, err := a.WorkRecordings(context.Background(), itsOnlyLoveRecording); err == nil {
+	if _, err := a.WorkRecordings(t.Context(), itsOnlyLoveRecording); err == nil {
 		t.Fatal("want an error for a 5xx")
 	}
 }
@@ -84,7 +84,7 @@ func TestMusicBrainzAdapter_WorkRecordings_serverError(t *testing.T) {
 func TestMusicBrainzAdapter_RecordingDetail(t *testing.T) {
 	a := workServer(t, http.StatusOK)
 
-	got, ok, err := a.RecordingDetail(context.Background(), classicVersionMBID)
+	got, ok, err := a.RecordingDetail(t.Context(), classicVersionMBID)
 	if err != nil || !ok {
 		t.Fatalf("got ok=%v err=%v", ok, err)
 	}
@@ -98,7 +98,7 @@ func TestMusicBrainzAdapter_RecordingDetail(t *testing.T) {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
 
-	if _, ok, err := a.RecordingDetail(context.Background(), classicDupMBID); ok || err != nil {
+	if _, ok, err := a.RecordingDetail(t.Context(), classicDupMBID); ok || err != nil {
 		t.Fatalf("unknown: ok=%v err=%v", ok, err)
 	}
 }
@@ -154,7 +154,7 @@ func TestMusicBrainzAdapter_WorkRecordings_listsEveryPerformanceWorkOnceEach(t *
 		"/ws/2/work/" + probeWorkC + "?recording-rels artist-credits": "500",
 	})
 
-	got, err := a.WorkRecordings(context.Background(), probeRec)
+	got, err := a.WorkRecordings(t.Context(), probeRec)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestMusicBrainzAdapter_WorkRecordings_recordingWithNoWorkHasNoOtherRecordin
 	a := probeServer(t, map[string]string{
 		recordingLookup + probeRec + "?work-rels artist-credits": `{"id":"` + probeRec + `","title":"T","relations":[]}`,
 	})
-	got, err := a.WorkRecordings(context.Background(), probeRec)
+	got, err := a.WorkRecordings(t.Context(), probeRec)
 	if err != nil || len(got) != 0 {
 		t.Fatalf("got %v, %v; want none, nil", got, err)
 	}
@@ -187,7 +187,7 @@ func TestMusicBrainzAdapter_WorkRecordings_malformedResponseIsAnError(t *testing
 	}
 	for name, bodies := range cases {
 		t.Run(name, func(t *testing.T) {
-			if _, err := probeServer(t, bodies).WorkRecordings(context.Background(), probeRec); err == nil {
+			if _, err := probeServer(t, bodies).WorkRecordings(t.Context(), probeRec); err == nil {
 				t.Fatal("want an error for a malformed body")
 			}
 		})
@@ -199,14 +199,14 @@ func TestMusicBrainzAdapter_WorkRecordings_workServerErrorIsAnError(t *testing.T
 		probeRecPath:   probeRecOneWork,
 		probeWorkAPath: "500",
 	})
-	if _, err := a.WorkRecordings(context.Background(), probeRec); err == nil {
+	if _, err := a.WorkRecordings(t.Context(), probeRec); err == nil {
 		t.Fatal("want an error when the work lookup 5xxs")
 	}
 }
 
 func TestMusicBrainzAdapter_cancelledContextIsAnError(t *testing.T) {
 	a := workServer(t, http.StatusOK)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if got, err := a.WorkRecordings(ctx, itsOnlyLoveRecording); err == nil {
 		t.Fatalf("WorkRecordings: got %v, nil; want an error", got)
@@ -220,7 +220,7 @@ func TestMusicBrainzAdapter_RecordingDetail_recordingWithoutISRCOrLength(t *test
 	a := probeServer(t, map[string]string{
 		recordingLookup + classicDupMBID + "?isrcs artist-credits releases": `{"id":"e5cdd7d1-727a-4a5d-9318-11a1cb8e19dc","title":"It’s Only Love (classic version)","length":null,"isrcs":[],"artist-credit":[{"name":"Bryan Adams","artist":{"id":"4dbf5678-7a31-406a-abbe-232f8ac2cd63"}}],"releases":[{"title":"Bryan Adams: Classic","date":"2025-05-09","status":"Official"}]}`,
 	})
-	got, ok, err := a.RecordingDetail(context.Background(), classicDupMBID)
+	got, ok, err := a.RecordingDetail(t.Context(), classicDupMBID)
 	if err != nil || !ok {
 		t.Fatalf("ok=%v err=%v", ok, err)
 	}
@@ -239,7 +239,7 @@ func TestMusicBrainzAdapter_RecordingDetail_serverErrorOrMalformedIsAnError(t *t
 	for name, body := range map[string]string{"5xx": "500", "malformed": `{"isrcs":`} {
 		t.Run(name, func(t *testing.T) {
 			a := probeServer(t, map[string]string{recordingLookup + classicVersionMBID + "?isrcs artist-credits releases": body})
-			if _, ok, err := a.RecordingDetail(context.Background(), classicVersionMBID); err == nil || ok {
+			if _, ok, err := a.RecordingDetail(t.Context(), classicVersionMBID); err == nil || ok {
 				t.Fatalf("ok=%v err=%v; want an error", ok, err)
 			}
 		})

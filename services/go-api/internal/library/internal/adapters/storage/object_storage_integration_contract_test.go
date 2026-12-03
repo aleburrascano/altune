@@ -4,8 +4,8 @@ import (
 	"altune/go-api/internal/library/internal/adapters/storage"
 	"altune/go-api/internal/library/internal/ports"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/timingtest"
-	"context"
 	"fmt"
 	"io"
 	"os"
@@ -24,11 +24,11 @@ type s3Env struct {
 
 func testS3Env(t *testing.T) s3Env {
 	t.Helper()
-	endpoint := os.Getenv("OCI_S3_ENDPOINT")
-	accessKey := os.Getenv("OCI_S3_ACCESS_KEY")
-	secretKey := os.Getenv("OCI_S3_SECRET_KEY")
-	bucket := os.Getenv("OCI_S3_BUCKET")
-	region := os.Getenv("OCI_S3_REGION")
+	endpoint := dbtest.Getenv("OCI_S3_ENDPOINT")
+	accessKey := dbtest.Getenv("OCI_S3_ACCESS_KEY")
+	secretKey := dbtest.Getenv("OCI_S3_SECRET_KEY")
+	bucket := dbtest.Getenv("OCI_S3_BUCKET")
+	region := dbtest.Getenv("OCI_S3_REGION")
 
 	if endpoint == "" || accessKey == "" || secretKey == "" || bucket == "" {
 		t.Skip("OCI_S3_* env vars not set, skipping S3 integration test")
@@ -66,7 +66,7 @@ func testAudioRef(t *testing.T) string {
 
 func TestObjectStorageAudioStore_StoreAndStream(t *testing.T) {
 	store := testObjectStore(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	audioRef := testAudioRef(t)
 
 	t.Cleanup(func() {
@@ -104,7 +104,7 @@ func TestObjectStorageAudioStore_StoreAndStream(t *testing.T) {
 
 func TestObjectStorageAudioStore_Exists(t *testing.T) {
 	store := testObjectStore(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	audioRef := testAudioRef(t)
 
 	t.Cleanup(func() {
@@ -139,7 +139,7 @@ func TestObjectStorageAudioStore_Exists(t *testing.T) {
 
 func TestObjectStorageAudioStore_Delete(t *testing.T) {
 	store := testObjectStore(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	audioRef := testAudioRef(t)
 
 	dir := t.TempDir()
@@ -166,7 +166,7 @@ func TestObjectStorageAudioStore_Delete(t *testing.T) {
 
 func TestObjectStorageAudioStore_ListWithAge(t *testing.T) {
 	store := testObjectStore(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	audioRef := testAudioRef(t)
 
 	t.Cleanup(func() {
@@ -203,7 +203,7 @@ func TestObjectStorageAudioStore_ListWithAge(t *testing.T) {
 
 func TestObjectStorageAudioStore_Stream_NotFound(t *testing.T) {
 	store := testObjectStore(t)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	rc, _, err := store.Stream(ctx, "integration-test/nonexistent-stream-test.opus")
 	if err == nil {

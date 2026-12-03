@@ -9,6 +9,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"fmt"
@@ -63,10 +64,10 @@ func TestNewSoundCloudAPIAdapter_RefusesAMissingCollaborator(t *testing.T) {
 			return soundcloud.NewSoundCloudAPIAdapter(nil, soundcloud.NoFallback{}, clock.Now)
 		},
 		"fallback": func() (*soundcloud.SoundCloudAPIAdapter, error) {
-			return soundcloud.NewSoundCloudAPIAdapter(http.DefaultClient, nil, clock.Now)
+			return soundcloud.NewSoundCloudAPIAdapter((&http.Client{}), nil, clock.Now)
 		},
 		"clock": func() (*soundcloud.SoundCloudAPIAdapter, error) {
-			return soundcloud.NewSoundCloudAPIAdapter(http.DefaultClient, soundcloud.NoFallback{}, nil)
+			return soundcloud.NewSoundCloudAPIAdapter((&http.Client{}), soundcloud.NoFallback{}, nil)
 		},
 	} {
 		adapter, err := build()
@@ -227,14 +228,14 @@ func TestSoundCloud_GetArtistAlbums_resolvesBridgeHandle(t *testing.T) {
 }
 
 func TestSoundCloudAPIAdapter_Name(t *testing.T) {
-	a := mustSoundCloudAPI(t, http.DefaultClient, soundcloud.NoFallback{})
+	a := mustSoundCloudAPI(t, (&http.Client{}), soundcloud.NoFallback{})
 	if got := a.Name(); got != domain.ProviderSoundCloud {
 		t.Errorf("Name() = %v, want %v", got, domain.ProviderSoundCloud)
 	}
 }
 
 func TestSoundCloudAPIAdapter_SupportedKinds(t *testing.T) {
-	a := mustSoundCloudAPI(t, http.DefaultClient, soundcloud.NoFallback{})
+	a := mustSoundCloudAPI(t, (&http.Client{}), soundcloud.NoFallback{})
 	kinds := a.SupportedKinds()
 	if !kinds[domain.ResultKindTrack] || !kinds[domain.ResultKindAlbum] || !kinds[domain.ResultKindArtist] {
 		t.Errorf("expected track+album+artist supported, got %+v", kinds)
@@ -242,15 +243,15 @@ func TestSoundCloudAPIAdapter_SupportedKinds(t *testing.T) {
 }
 
 func TestSoundCloudAPIAdapter_SearchTimeout(t *testing.T) {
-	a := mustSoundCloudAPI(t, http.DefaultClient, soundcloud.NoFallback{})
+	a := mustSoundCloudAPI(t, (&http.Client{}), soundcloud.NoFallback{})
 	if got := a.SearchTimeout(); got != 3*time.Second {
 		t.Errorf("SearchTimeout() = %v, want 3s", got)
 	}
 }
 
 func TestSoundCloudAPIAdapter_Search_NoKindsRequested(t *testing.T) {
-	a := mustSoundCloudAPI(t, http.DefaultClient, soundcloud.NoFallback{})
-	results, err := a.Search(context.Background(), "q", map[domain.ResultKind]bool{})
+	a := mustSoundCloudAPI(t, (&http.Client{}), soundcloud.NoFallback{})
+	results, err := a.Search(t.Context(), "q", map[domain.ResultKind]bool{})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -283,7 +284,7 @@ func TestSoundCloudAPIAdapter_Search_AlbumsAndArtists(t *testing.T) {
 	})
 
 	a := newTestSoundCloudAPI(t, api, nil)
-	results, err := a.Search(context.Background(), "Ken Carson", map[domain.ResultKind]bool{
+	results, err := a.Search(t.Context(), "Ken Carson", map[domain.ResultKind]bool{
 		domain.ResultKindTrack:  true,
 		domain.ResultKindAlbum:  true,
 		domain.ResultKindArtist: true,
@@ -360,7 +361,7 @@ func TestSoundCloudAPIAdapter_Search_MapsRichMetadata(t *testing.T) {
 	})
 
 	a := newTestSoundCloudAPI(t, api, nil)
-	results, err := a.Search(context.Background(), "Ken Carson Olympics", contracttest.TrackKinds())
+	results, err := a.Search(t.Context(), "Ken Carson Olympics", contracttest.TrackKinds())
 	if err != nil {
 		t.Fatalf("Search error: %v", err)
 	}
@@ -423,7 +424,7 @@ func TestSoundCloudAPIAdapter_Search_Paginates(t *testing.T) {
 	})
 
 	a := newTestSoundCloudAPI(t, api, nil)
-	results, err := a.Search(context.Background(), "x", contracttest.TrackKinds())
+	results, err := a.Search(t.Context(), "x", contracttest.TrackKinds())
 	if err != nil {
 		t.Fatalf("Search error: %v", err)
 	}
@@ -459,7 +460,7 @@ func TestSoundCloudAPIAdapter_Search_RejectsForeignHostNextHref(t *testing.T) {
 	})
 
 	a := newTestSoundCloudAPI(t, api, nil)
-	results, err := a.Search(context.Background(), "x", contracttest.TrackKinds())
+	results, err := a.Search(t.Context(), "x", contracttest.TrackKinds())
 	if err != nil {
 		t.Fatalf("Search error: %v", err)
 	}
@@ -495,7 +496,7 @@ func TestSoundCloudAPIAdapter_AuthFailure_ReResolvesClientID(t *testing.T) {
 		}
 	}, nil)
 
-	results, err := a.Search(context.Background(), "q", contracttest.TrackKinds())
+	results, err := a.Search(t.Context(), "q", contracttest.TrackKinds())
 	if err != nil {
 		t.Fatalf("Search error: %v", err)
 	}
@@ -513,7 +514,7 @@ func TestSoundCloudAPIAdapter_FallsBackOnResolveFailure(t *testing.T) {
 	}}
 	a := newSoundCloudAdapter(t, scHomeDown, fb)
 
-	results, err := a.Search(context.Background(), "q", contracttest.TrackKinds())
+	results, err := a.Search(t.Context(), "q", contracttest.TrackKinds())
 	if err != nil {
 		t.Fatalf("expected fallback success, got error: %v", err)
 	}
@@ -528,7 +529,7 @@ func TestSoundCloudAPIAdapter_FallsBackOnResolveFailure(t *testing.T) {
 func TestSoundCloudAPIAdapter_NoFallback_ReturnsError(t *testing.T) {
 	a := newSoundCloudAdapter(t, scHomeDown, nil)
 
-	_, err := a.Search(context.Background(), "q", contracttest.TrackKinds())
+	_, err := a.Search(t.Context(), "q", contracttest.TrackKinds())
 	if err == nil {
 		t.Fatal("expected error when resolution fails and no fallback set")
 	}
@@ -557,7 +558,7 @@ func TestSoundCloudAPIAdapter_ResolveArtwork(t *testing.T) {
 				"artwork_url":"https://i1.sndcdn.com/artworks-q-large.jpg","user":{"username":"Some Artist"}}],"next_href":""}`)
 	a := newTestSoundCloudAPI(t, api, nil)
 
-	got, err := a.Resolve(context.Background(), domain.ResultKindArtist, "Underground Artist", "", "")
+	got, err := a.Resolve(t.Context(), domain.ResultKindArtist, "Underground Artist", "", "")
 	if err != nil {
 		t.Fatalf("Resolve(artist) error: %v", err)
 	}
@@ -565,7 +566,7 @@ func TestSoundCloudAPIAdapter_ResolveArtwork(t *testing.T) {
 		t.Errorf("artist artwork = %q", got)
 	}
 
-	got, err = a.Resolve(context.Background(), domain.ResultKindTrack, "Leak", "Some Artist", "")
+	got, err = a.Resolve(t.Context(), domain.ResultKindTrack, "Leak", "Some Artist", "")
 	if err != nil {
 		t.Fatalf("Resolve(track) error: %v", err)
 	}
@@ -583,7 +584,7 @@ func TestSoundCloudAPIAdapter_ResolveArtwork_RejectsUnrelatedUpload(t *testing.T
 				"next_href":""}`)
 	a := newTestSoundCloudAPI(t, api, nil)
 
-	got, err := a.Resolve(context.Background(), domain.ResultKindTrack, "No Idea", "Don Toliver", "")
+	got, err := a.Resolve(t.Context(), domain.ResultKindTrack, "No Idea", "Don Toliver", "")
 	if err != nil {
 		t.Fatalf("Resolve(track) error: %v", err)
 	}
@@ -591,7 +592,7 @@ func TestSoundCloudAPIAdapter_ResolveArtwork_RejectsUnrelatedUpload(t *testing.T
 		t.Errorf("unrelated upload accepted as track artwork: %q", got)
 	}
 
-	got, err = a.Resolve(context.Background(), domain.ResultKindArtist, "Don Toliver", "", "")
+	got, err = a.Resolve(t.Context(), domain.ResultKindArtist, "Don Toliver", "", "")
 	if err != nil {
 		t.Fatalf("Resolve(artist) error: %v", err)
 	}
@@ -609,7 +610,7 @@ func TestSoundCloudAPIAdapter_ResolveArtwork_AcceptsUploaderCreditedInTitle(t *t
 	})
 	a := newTestSoundCloudAPI(t, api, nil)
 
-	got, err := a.Resolve(context.Background(), domain.ResultKindTrack, "No Idea", "Don Toliver", "")
+	got, err := a.Resolve(t.Context(), domain.ResultKindTrack, "No Idea", "Don Toliver", "")
 	if err != nil {
 		t.Fatalf("Resolve(track) error: %v", err)
 	}
@@ -625,7 +626,7 @@ func TestSoundCloudAPIAdapter_ResolveArtwork_MissReturnsEmpty(t *testing.T) {
 	})
 	a := newTestSoundCloudAPI(t, api, nil)
 
-	got, err := a.Resolve(context.Background(), domain.ResultKindTrack, "Nothing Here", "", "")
+	got, err := a.Resolve(t.Context(), domain.ResultKindTrack, "Nothing Here", "", "")
 	if err != nil || got != "" {
 		t.Fatalf("expected empty+nil on miss, got %q / %v", got, err)
 	}
@@ -637,7 +638,7 @@ func TestSoundCloudAPIAdapter_Resolve_SearchErrorIsUnavailable(t *testing.T) {
 	})
 	a := newTestSoundCloudAPI(t, api, nil)
 
-	got, err := a.Resolve(context.Background(), domain.ResultKindTrack, "Nothing Here", "", "")
+	got, err := a.Resolve(t.Context(), domain.ResultKindTrack, "Nothing Here", "", "")
 	if !errors.Is(err, domain.ErrArtworkUnavailable) {
 		t.Fatalf("Resolve on search failure = %v, want discovery.ErrArtworkUnavailable", err)
 	}
@@ -667,7 +668,7 @@ func TestSoundCloudAPIAdapter_ArtistContent(t *testing.T) {
 	})
 	a := newTestSoundCloudAPI(t, api, nil)
 
-	tracks, err := a.GetArtistTopTracks(context.Background(), domain.ProviderSoundCloud, "659062284")
+	tracks, err := a.GetArtistTopTracks(t.Context(), domain.ProviderSoundCloud, "659062284")
 	if err != nil {
 		t.Fatalf("GetArtistTopTracks error: %v", err)
 	}
@@ -675,7 +676,7 @@ func TestSoundCloudAPIAdapter_ArtistContent(t *testing.T) {
 		t.Fatalf("unexpected top tracks: %+v", tracks)
 	}
 
-	albums, err := a.GetArtistAlbums(context.Background(), domain.ProviderSoundCloud, "659062284")
+	albums, err := a.GetArtistAlbums(t.Context(), domain.ProviderSoundCloud, "659062284")
 	if err != nil {
 		t.Fatalf("GetArtistAlbums error: %v", err)
 	}
@@ -706,7 +707,7 @@ func TestSoundCloudAPIAdapter_ScrapesTheClientIDOnceAndReusesIt(t *testing.T) {
 	}, nil)
 
 	for range 2 {
-		if _, err := a.Search(context.Background(), "q", contracttest.TrackKinds()); err != nil {
+		if _, err := a.Search(t.Context(), "q", contracttest.TrackKinds()); err != nil {
 			t.Fatalf("Search: %v", err)
 		}
 	}
@@ -733,7 +734,7 @@ func TestSoundCloudAPIAdapter_Search_UpgradesArtworkToTheLargestSize(t *testing.
 			a := newTestSoundCloudAPI(t, func(w http.ResponseWriter, _ *http.Request) {
 				_, _ = fmt.Fprintf(w, `{"collection":[{"id":1,"kind":"track","title":"T","artwork_url":%q,"user":{"username":"u"}}],"next_href":""}`, tt.in)
 			}, nil)
-			results, err := a.Search(context.Background(), "q", contracttest.TrackKinds())
+			results, err := a.Search(t.Context(), "q", contracttest.TrackKinds())
 			if err != nil || len(results) != 1 {
 				t.Fatalf("Search = (%d results, %v), want 1 track", len(results), err)
 			}
@@ -786,7 +787,7 @@ func TestSoundCloudAPIAdapter_Search_capsEmptyPageWalk(t *testing.T) {
 		_, _ = w.Write([]byte(`{"collection":[],"next_href":"` + scAPIOrigin + `/search/tracks?offset=next"}`))
 	}, nil)
 
-	results, err := a.Search(context.Background(), "query", contracttest.TrackKinds())
+	results, err := a.Search(t.Context(), "query", contracttest.TrackKinds())
 	if err != nil {
 		t.Fatalf("Search: %v", err)
 	}
@@ -850,7 +851,7 @@ func TestSoundCloudAPIAdapter_Search_capsAtMaxResults(t *testing.T) {
 			scAPIOrigin + `/search/tracks?offset=next"}`))
 	}, nil)
 
-	results, err := a.Search(context.Background(), "prolific", contracttest.TrackKinds())
+	results, err := a.Search(t.Context(), "prolific", contracttest.TrackKinds())
 	if err != nil {
 		t.Fatalf("Search: %v", err)
 	}
@@ -940,7 +941,7 @@ func TestSoundCloudAPIAdapter_GetRelatedTracks_MapsCollection(t *testing.T) {
 	})
 
 	a := newTestSoundCloudAPI(t, api, nil)
-	results, err := a.GetRelatedTracks(context.Background(), domain.ProviderSoundCloud, "12345")
+	results, err := a.GetRelatedTracks(t.Context(), domain.ProviderSoundCloud, "12345")
 	if err != nil {
 		t.Fatalf("GetRelatedTracks error: %v", err)
 	}
@@ -975,7 +976,7 @@ func TestSoundCloudAPIAdapter_GetRelatedTracks_Empty(t *testing.T) {
 	})
 
 	a := newTestSoundCloudAPI(t, api, nil)
-	results, err := a.GetRelatedTracks(context.Background(), domain.ProviderSoundCloud, "999")
+	results, err := a.GetRelatedTracks(t.Context(), domain.ProviderSoundCloud, "999")
 	if err != nil {
 		t.Fatalf("GetRelatedTracks error: %v", err)
 	}
@@ -1054,7 +1055,7 @@ func TestSoundCloudAPIAdapter_Resolve_ProviderFailureIsUnavailable(t *testing.T)
 		t.Run(name, func(t *testing.T) {
 			a := newTestSoundCloudAPI(t, handler, nil)
 
-			url, err := a.Resolve(context.Background(), domain.ResultKindTrack, "Creep", "Radiohead", "")
+			url, err := a.Resolve(t.Context(), domain.ResultKindTrack, "Creep", "Radiohead", "")
 			if url != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
 				t.Fatalf("Resolve on %s = (%q, %v), want (\"\", ErrArtworkUnavailable)", name, url, err)
 			}
@@ -1070,7 +1071,7 @@ func TestSoundCloudAPIAdapter_Resolve_VerifiedMissIsEmptyWithoutError(t *testing
 		t.Run(name, func(t *testing.T) {
 			a := newTestSoundCloudAPI(t, handler, nil)
 
-			url, err := a.Resolve(context.Background(), domain.ResultKindTrack, "Creep", "Radiohead", "")
+			url, err := a.Resolve(t.Context(), domain.ResultKindTrack, "Creep", "Radiohead", "")
 			if url != "" || err != nil {
 				t.Errorf("Resolve on %s = (%q, %v), want (\"\", nil)", name, url, err)
 			}
@@ -1094,7 +1095,7 @@ func TestSoundCloudAPIAdapter_Resolve_AlreadyCancelledContextIsUnavailableNotAMi
 		_, _ = w.Write([]byte(`{"collection":[],"next_href":""}`))
 	})
 	a := newTestSoundCloudAPI(t, api, nil)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	url, err := a.Resolve(ctx, domain.ResultKindTrack, "Creep", "Radiohead", "")
@@ -1136,10 +1137,10 @@ func TestSoundCloudAPIAdapter_ConcurrentSearchesShareOneScrape(t *testing.T) {
 		})
 
 		const callers = 8
-		var wg sync.WaitGroup
+		wg := timingtest.NewGroup(t)
 		for range callers {
-			wg.Go(func() {
-				if _, err := a.Search(context.Background(), "q", contracttest.TrackKinds()); err != nil {
+			wg.Go(t.Context(), func() {
+				if _, err := a.Search(t.Context(), "q", contracttest.TrackKinds()); err != nil {
 					t.Errorf("Search: %v", err)
 				}
 			})
@@ -1185,15 +1186,13 @@ func TestSoundCloudAPIAdapter_LateAuthFailureOnTheOldClientIDKeepsTheRefreshedOn
 		}
 	}, nil)
 
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	for range 2 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			if _, err := a.Search(context.Background(), "q", contracttest.TrackKinds()); err != nil {
+		wg.Go(t.Context(), func() {
+			if _, err := a.Search(t.Context(), "q", contracttest.TrackKinds()); err != nil {
 				t.Errorf("Search: %v", err)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 
@@ -1217,7 +1216,7 @@ func awaitRelease(t *testing.T, ch <-chan struct{}, what string) {
 	t.Helper()
 	select {
 	case <-ch:
-	case <-time.After(5 * time.Second):
+	case <-timingtest.After(5 * time.Second):
 		t.Errorf("never released: %s", what)
 	}
 }
@@ -1236,7 +1235,7 @@ func TestChainedArtworkResolver_NextProviderStillReturnsArtworkAfterAProviderFai
 	for name, broken := range map[string]ports.ArtworkLookup{"soundcloud": newTestSoundCloudAPI(t, failing, nil)} {
 		t.Run(name, func(t *testing.T) {
 			chain := artworkfallback.NewChainedArtworkLookup(broken, theaudiodb.New(contracttest.NewClient(healthy.URL), "k"))
-			url, source, err := chain.ResolveTagged(context.Background(), domain.ResultKindArtist, "sombr", "", "")
+			url, source, err := chain.ResolveTagged(t.Context(), domain.ResultKindArtist, "sombr", "", "")
 			if err != nil {
 				t.Fatalf("ResolveTagged after %s fails = (%q, %q, %v), want no error", name, url, source, err)
 			}
@@ -1255,7 +1254,7 @@ func TestChainedArtworkResolver_MissAfterAProviderFailsIsDegradedAndUnavailable(
 	for name, broken := range map[string]ports.ArtworkLookup{"soundcloud": newTestSoundCloudAPI(t, failing, nil)} {
 		t.Run(name, func(t *testing.T) {
 			chain := artworkfallback.NewChainedArtworkLookup(broken, &memory.ArtworkLookup{})
-			url, _, err := chain.ResolveTagged(context.Background(), domain.ResultKindArtist, "sombr", "", "")
+			url, _, err := chain.ResolveTagged(t.Context(), domain.ResultKindArtist, "sombr", "", "")
 			if url != "" || !errors.Is(err, domain.ErrArtworkDegraded) || !errors.Is(err, domain.ErrArtworkUnavailable) {
 				t.Errorf("ResolveTagged after %s fails then a miss = (%q, %v), want ErrArtworkDegraded and ErrArtworkUnavailable", name, url, err)
 			}

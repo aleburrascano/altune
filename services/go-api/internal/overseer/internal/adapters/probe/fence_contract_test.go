@@ -2,7 +2,6 @@ package probe_test
 
 import (
 	"altune/go-api/internal/overseer/internal/adapters/probe"
-	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -45,7 +44,7 @@ func TestFenceRefusesOffAllowlistNoRequestSent(t *testing.T) {
 		{Scheme: "https", Host: "localhost", Path: "/"},
 	}
 	for _, tgt := range offTargets {
-		_, err := c.Do(context.Background(), tgt)
+		_, err := c.Do(t.Context(), tgt)
 		if !errors.Is(err, probe.ErrOffAllowlist) {
 			t.Errorf("Do(%s) err = %v, want ErrOffAllowlist", tgt.Host, err)
 		}
@@ -59,7 +58,7 @@ func TestFenceRefusesANilTarget(t *testing.T) {
 	ct := &countingTransport{}
 	c := newTestClient(t, ct)
 
-	if _, err := c.Do(context.Background(), nil); err == nil {
+	if _, err := c.Do(t.Context(), nil); err == nil {
 		t.Fatal("Do(nil) returned no error, want a refusal")
 	}
 	if got := ct.calls.Load(); got != 0 {
@@ -71,7 +70,7 @@ func TestFenceAllowsAllowlistedHost(t *testing.T) {
 	ct := &countingTransport{inner: roundTripStatus(401)}
 	c := newTestClient(t, ct)
 
-	status, err := c.Probe(context.Background(), "/v1/library", "")
+	status, err := c.Probe(t.Context(), "/v1/library", "")
 	if err != nil {
 		t.Fatalf("allowlisted probe errored: %v", err)
 	}
@@ -86,7 +85,7 @@ func TestFenceAllowsAllowlistedHost(t *testing.T) {
 func TestAnUnreachableGoAPIIsReportedAsSourceDown(t *testing.T) {
 	c := newTestClient(t, &countingTransport{})
 
-	_, err := c.Probe(context.Background(), "/v1/library", "")
+	_, err := c.Probe(t.Context(), "/v1/library", "")
 	if err == nil || !strings.HasPrefix(err.Error(), "security: go-api unreachable: ") {
 		t.Fatalf("transport failure err = %v, want the go-api unreachable error", err)
 	}
@@ -138,7 +137,7 @@ func TestProbeIssuesGetOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	status, err := c.Probe(context.Background(), "/v1/discovery/search", "q=overseer-selftest")
+	status, err := c.Probe(t.Context(), "/v1/discovery/search", "q=overseer-selftest")
 	if err != nil || status != http.StatusUnauthorized {
 		t.Fatalf("probe = %d, %v, want 401", status, err)
 	}
@@ -166,7 +165,7 @@ func TestFenceBlocksRedirectOffAllowlist(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	status, err := c.Probe(context.Background(), "/v1/library", "")
+	status, err := c.Probe(t.Context(), "/v1/library", "")
 	if err != nil {
 		t.Fatalf("probe errored: %v", err)
 	}

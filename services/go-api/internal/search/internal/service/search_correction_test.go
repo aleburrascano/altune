@@ -304,7 +304,7 @@ func TestCorrectTokens_DoesNotLogRawTokenText(t *testing.T) {
 	}
 	svc := memory.NewCorrection(t, store)
 
-	result := svc.CorrectAggressive(context.Background(), "kendrick humbel")
+	result := svc.CorrectAggressive(t.Context(), "kendrick humbel")
 	if result == nil || result.Corrected != "kendrick humble" {
 		t.Fatalf("want token correction, got %+v", result)
 	}
@@ -341,7 +341,7 @@ func TestService_Execute_CorrectionRunsUnderADeadline(t *testing.T) {
 		t.Fatalf("NewSearchQuery: %v", err)
 	}
 
-	if _, err := svc.Execute(context.Background(), memory.NewUser(), query); err != nil {
+	if _, err := svc.Execute(t.Context(), memory.NewUser(), query); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 

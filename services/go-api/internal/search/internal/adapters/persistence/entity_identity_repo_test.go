@@ -5,7 +5,6 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/shared/logging"
-	"context"
 	"log/slog"
 	"strings"
 	"testing"
@@ -15,7 +14,7 @@ import (
 
 func TestPostgresIdentityStore_EmptyInputGuards(t *testing.T) {
 	store := persistence.NewPostgresIdentityStore(nil)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	t.Run("LookupByProviderID misses on empty inputs", func(t *testing.T) {
 		if _, _, ok := store.LookupByProviderID(ctx, domain.ResultKindArtist, "", "123"); ok {
@@ -44,13 +43,13 @@ func captureWarnings(t *testing.T) *logging.Capture {
 
 func TestPostgresIdentityStore_LookupByProviderID_DBFailureWarnsAndMisses(t *testing.T) {
 	logs := captureWarnings(t)
-	pool, err := pgxpool.New(context.Background(), "postgres://u:p@127.0.0.1:1/db?connect_timeout=1")
+	pool, err := pgxpool.New(t.Context(), "postgres://u:p@127.0.0.1:1/db?connect_timeout=1")
 	if err != nil {
 		t.Fatalf("pool: %v", err)
 	}
 	defer pool.Close()
 
-	_, _, ok := persistence.NewPostgresIdentityStore(pool).LookupByProviderID(context.Background(), domain.ResultKindArtist, "deezer", "1")
+	_, _, ok := persistence.NewPostgresIdentityStore(pool).LookupByProviderID(t.Context(), domain.ResultKindArtist, "deezer", "1")
 
 	if ok {
 		t.Error("db failure: got hit, want miss")

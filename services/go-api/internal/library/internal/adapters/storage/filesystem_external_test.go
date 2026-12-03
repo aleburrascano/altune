@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"io"
@@ -23,7 +24,7 @@ import (
 func TestFilesystemAudioStore_StoreAndStream(t *testing.T) {
 	dir := t.TempDir()
 	store := storage.NewFilesystemAudioStore(dir, librarytest.DiscardFSCallMetrics())
-	ctx := context.Background()
+	ctx := t.Context()
 
 	content := []byte("fake audio data for store-and-stream test")
 	srcPath := filepath.Join(dir, "source.opus")
@@ -56,7 +57,7 @@ func TestFilesystemAudioStore_StoreAndStream(t *testing.T) {
 func TestFilesystemAudioStore_Exists(t *testing.T) {
 	dir := t.TempDir()
 	store := storage.NewFilesystemAudioStore(dir, librarytest.DiscardFSCallMetrics())
-	ctx := context.Background()
+	ctx := t.Context()
 
 	srcPath := filepath.Join(dir, "source.opus")
 	if err := os.WriteFile(srcPath, []byte("data"), 0o644); err != nil {
@@ -86,7 +87,7 @@ func TestFilesystemAudioStore_Exists(t *testing.T) {
 func TestFilesystemAudioStore_Delete(t *testing.T) {
 	dir := t.TempDir()
 	store := storage.NewFilesystemAudioStore(dir, librarytest.DiscardFSCallMetrics())
-	ctx := context.Background()
+	ctx := t.Context()
 
 	srcPath := filepath.Join(dir, "source.opus")
 	if err := os.WriteFile(srcPath, []byte("to-delete"), 0o644); err != nil {
@@ -112,7 +113,7 @@ func TestFilesystemAudioStore_Delete(t *testing.T) {
 func TestFilesystemDelete_MissingFileIsNoError(t *testing.T) {
 	dir := t.TempDir()
 	store := storage.NewFilesystemAudioStore(dir, librarytest.DiscardFSCallMetrics())
-	ctx := context.Background()
+	ctx := t.Context()
 
 	t.Run("never stored", func(t *testing.T) {
 		if err := store.Delete(ctx, "never-stored.opus"); err != nil {
@@ -141,7 +142,7 @@ func TestFilesystemDelete_MissingFileIsNoError(t *testing.T) {
 func TestFilesystemAudioStore_Stream_NotFound(t *testing.T) {
 	dir := t.TempDir()
 	store := storage.NewFilesystemAudioStore(dir, librarytest.DiscardFSCallMetrics())
-	ctx := context.Background()
+	ctx := t.Context()
 
 	rc, _, err := store.Stream(ctx, "nonexistent.opus")
 	if err == nil {
@@ -156,7 +157,7 @@ func TestFilesystemAudioStore_Stream_NotFound(t *testing.T) {
 func TestFilesystemAudioStore_SafePath(t *testing.T) {
 	dir := t.TempDir()
 	store := storage.NewFilesystemAudioStore(dir, librarytest.DiscardFSCallMetrics())
-	ctx := context.Background()
+	ctx := t.Context()
 
 	traversalRefs := []string{
 		"../etc/passwd",
@@ -198,7 +199,7 @@ func TestFilesystemAudioStore_SafePath(t *testing.T) {
 func TestFilesystemAudioStore_StreamErrorCarriesTheFilesystemsPathError(t *testing.T) {
 	store := storage.NewFilesystemAudioStore(t.TempDir(), librarytest.DiscardFSCallMetrics())
 
-	_, _, err := store.Stream(context.Background(), "missing.opus")
+	_, _, err := store.Stream(t.Context(), "missing.opus")
 
 	var pathErr *fs.PathError
 	if !errors.As(err, &pathErr) || pathErr.Op != "open" || !strings.Contains(err.Error(), "missing.opus") {
@@ -210,7 +211,7 @@ func TestFilesystemAudioStore_Stream_CancelledContextNeverOpensTheFile(t *testin
 	dir := t.TempDir()
 	store := storage.NewFilesystemAudioStore(dir, librarytest.DiscardFSCallMetrics())
 	path := makeFifo(t, dir, "untouched.opus")
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	if _, _, err := store.Stream(ctx, "untouched.opus"); !errors.Is(err, context.Canceled) {
@@ -226,7 +227,7 @@ func TestFilesystemAudioStore_Stream_ClosesAFileThatOpensAfterTheDeadline(t *tes
 	store := storage.NewFilesystemAudioStore(dir, librarytest.DiscardFSCallMetrics())
 	path := makeFifo(t, dir, "late.opus")
 
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
 	if err := streamWithHangGuard(t, ctx, store, "late.opus"); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("expected context.DeadlineExceeded, got %v", err)
@@ -239,7 +240,7 @@ func TestFilesystemAudioStore_Stream_ClosesAFileThatOpensAfterTheDeadline(t *tes
 func TestFilesystemAudioStore_ListWithAge(t *testing.T) {
 	dir := t.TempDir()
 	store := storage.NewFilesystemAudioStore(dir, librarytest.DiscardFSCallMetrics())
-	ctx := context.Background()
+	ctx := t.Context()
 
 	for _, ref := range []string{"staging/u1/a/song1.opus", "staging/u1/a/song2.opus", "u2/other.opus"} {
 		src := filepath.Join(t.TempDir(), "src.opus")
@@ -277,7 +278,7 @@ func TestFilesystemAudioStore_ListWithAge_MissingPrefixIsEmpty(t *testing.T) {
 	dir := t.TempDir()
 	store := storage.NewFilesystemAudioStore(dir, librarytest.DiscardFSCallMetrics())
 
-	objects, err := store.ListWithAge(context.Background(), "staging/")
+	objects, err := store.ListWithAge(t.Context(), "staging/")
 	if err != nil {
 		t.Fatalf("ListWithAge on missing prefix: %v", err)
 	}
@@ -292,7 +293,7 @@ func TestFilesystemAudioStore_CancelledContextDoesNotTouchDisk(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "kept.opus"), []byte("data"), 0o644); err != nil {
 		t.Fatalf("write: %v", err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	if _, err := store.Exists(ctx, "kept.opus"); !errors.Is(err, context.Canceled) {
@@ -338,7 +339,7 @@ func streamWithHangGuard(t *testing.T, ctx context.Context, store ports.AudioSto
 	select {
 	case res := <-done:
 		return res.err
-	case <-time.After(stallHangGuard):
+	case <-timingtest.After(stallHangGuard):
 		t.Fatalf("Stream on a stalled file still blocked after %s: context is ignored", stallHangGuard)
 		return nil
 	}
@@ -349,7 +350,7 @@ func TestFilesystemAudioStore_Stream_StalledOpenHonoursCallerDeadline(t *testing
 	store := storage.NewFilesystemAudioStore(dir, librarytest.DiscardFSCallMetrics())
 	makeStalledAudio(t, dir, "stalled.opus")
 
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
 
 	start := clock.Now()
@@ -412,7 +413,7 @@ func TestFilesystemAudioStore_StoreAcrossFilesystems_RemoveFailureStillSucceedsA
 	t.Cleanup(func() { _ = os.Chmod(sourceDir, 0o755) })
 
 	records := recordSlog(t)
-	ctx := context.WithValue(context.Background(), recordedContextKey{}, "marker")
+	ctx := context.WithValue(t.Context(), recordedContextKey{}, "marker")
 
 	if err := store.Store(ctx, sourcePath, "dest.opus"); err != nil {
 		t.Fatalf("Store across filesystems = %v, want nil", err)

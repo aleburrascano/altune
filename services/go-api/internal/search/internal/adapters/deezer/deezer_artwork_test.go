@@ -19,7 +19,7 @@ func TestDeezerAdapter_Resolve_500IsArtworkUnavailable(t *testing.T) {
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	art, err := adapter.Resolve(context.Background(), domain.ResultKindTrack, "Discovery", "Daft Punk", "")
+	art, err := adapter.Resolve(t.Context(), domain.ResultKindTrack, "Discovery", "Daft Punk", "")
 	if art != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
 		t.Errorf("Resolve on HTTP 500 = (%q, %v), want (\"\", ErrArtworkUnavailable)", art, err)
 	}
@@ -39,7 +39,7 @@ func TestDeezerAdapter_Resolve_Hit(t *testing.T) {
 	defer server.Close()
 
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))
-	art, err := adapter.Resolve(context.Background(), domain.ResultKindTrack, "Discovery", "Daft Punk", "")
+	art, err := adapter.Resolve(t.Context(), domain.ResultKindTrack, "Discovery", "Daft Punk", "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -58,7 +58,7 @@ func TestDeezerAdapter_Resolve_ItsOwnPlaceholderImageIsAMiss(t *testing.T) {
 			_, _ = w.Write([]byte(`{"data":[{"id":1,"picture_xl":"` + placeholder + `"}]}`))
 		}))
 
-		art, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).Resolve(context.Background(), domain.ResultKindArtist, "Che", "", "")
+		art, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).Resolve(t.Context(), domain.ResultKindArtist, "Che", "", "")
 
 		server.Close()
 		if art != "" || err != nil {
@@ -73,7 +73,7 @@ func TestDeezerAdapter_Resolve_RateLimitIsArtworkUnavailable(t *testing.T) {
 	}))
 	defer server.Close()
 
-	art, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).Resolve(context.Background(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
+	art, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).Resolve(t.Context(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
 	if art != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
 		t.Errorf("Resolve on HTTP 429 = (%q, %v), want (\"\", ErrArtworkUnavailable)", art, err)
 	}
@@ -86,7 +86,7 @@ func TestDeezerAdapter_Resolve_QuotaErrorBodyIsArtworkUnavailable(t *testing.T) 
 	}))
 	defer server.Close()
 
-	art, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).Resolve(context.Background(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
+	art, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).Resolve(t.Context(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
 	if art != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
 		t.Errorf("Resolve on a Deezer quota error body = (%q, %v), want (\"\", ErrArtworkUnavailable)", art, err)
 	}
@@ -98,7 +98,7 @@ func TestDeezerAdapter_Resolve_BadRequestIsAVerifiedMiss(t *testing.T) {
 	}))
 	defer server.Close()
 
-	art, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).Resolve(context.Background(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
+	art, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).Resolve(t.Context(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
 	if art != "" || err != nil {
 		t.Errorf("Resolve on HTTP 400 = (%q, %v), want (\"\", nil)", art, err)
 	}
@@ -110,7 +110,7 @@ func TestDeezerAdapter_Resolve_NotFoundIsAVerifiedMiss(t *testing.T) {
 	}))
 	defer server.Close()
 
-	art, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).Resolve(context.Background(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
+	art, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).Resolve(t.Context(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
 	if art != "" || err != nil {
 		t.Errorf("Resolve on HTTP 404 = (%q, %v), want (\"\", nil)", art, err)
 	}
@@ -123,7 +123,7 @@ func TestDeezerAdapter_Resolve_NoMatchIsAVerifiedMiss(t *testing.T) {
 	}))
 	defer server.Close()
 
-	art, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).Resolve(context.Background(), domain.ResultKindAlbum, "Nothing", "Nobody", "")
+	art, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).Resolve(t.Context(), domain.ResultKindAlbum, "Nothing", "Nobody", "")
 	if art != "" || err != nil {
 		t.Errorf("Resolve with no match = (%q, %v), want (\"\", nil)", art, err)
 	}
@@ -136,7 +136,7 @@ func TestDeezerAdapter_Resolve_MalformedBodyIsArtworkUnavailable(t *testing.T) {
 	}))
 	defer server.Close()
 
-	art, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).Resolve(context.Background(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
+	art, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).Resolve(t.Context(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
 	if art != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
 		t.Errorf("Resolve on a truncated body = (%q, %v), want (\"\", ErrArtworkUnavailable)", art, err)
 	}
@@ -147,7 +147,7 @@ func TestDeezerAdapter_Resolve_TransportErrorIsArtworkUnavailable(t *testing.T) 
 	serverURL := server.URL
 	server.Close()
 
-	art, err := deezer.NewDeezerAdapter(contracttest.NewClient(serverURL)).Resolve(context.Background(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
+	art, err := deezer.NewDeezerAdapter(contracttest.NewClient(serverURL)).Resolve(t.Context(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
 	if art != "" || !errors.Is(err, domain.ErrArtworkUnavailable) {
 		t.Errorf("Resolve against an unreachable host = (%q, %v), want (\"\", ErrArtworkUnavailable)", art, err)
 	}
@@ -156,7 +156,7 @@ func TestDeezerAdapter_Resolve_TransportErrorIsArtworkUnavailable(t *testing.T) 
 func TestDeezerAdapter_Resolve_CancelledContextIsUnavailableAndKeepsTheCause(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}))
 	defer server.Close()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	art, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).Resolve(ctx, domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
@@ -171,7 +171,7 @@ func TestDeezerAdapter_Resolve_FailureNamesDeezer(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).Resolve(context.Background(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
+	_, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).Resolve(t.Context(), domain.ResultKindAlbum, "Discovery", "Daft Punk", "")
 	if err == nil || !strings.Contains(err.Error(), "deezer") {
 		t.Errorf("err = %v, want a failure that names deezer", err)
 	}

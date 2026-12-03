@@ -3,9 +3,28 @@ package timingtest_test
 import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/timingtest"
+	"context"
+	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 )
+
+func TestCancelAfter_CancelsTheContextOnceTheDelayHasPassed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx := timingtest.CancelAfter(t.Context(), t, time.Second)
+
+		time.Sleep(time.Second / 2)
+		if ctx.Err() != nil {
+			t.Fatalf("cancelled early: %v", ctx.Err())
+		}
+		time.Sleep(time.Second)
+
+		if !errors.Is(ctx.Err(), context.Canceled) {
+			t.Errorf("err = %v, want context.Canceled", ctx.Err())
+		}
+	})
+}
 
 type recordingTB struct {
 	testing.TB

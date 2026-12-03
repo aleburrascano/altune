@@ -3,6 +3,7 @@ package telemetry_test
 import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
+	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/telemetry"
@@ -12,10 +13,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"regexp"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -31,11 +30,11 @@ import (
 
 func TestSetupWithoutEndpointIsANoOp(t *testing.T) {
 	noEndpoint := func(string) string { return "" }
-	shutdown, err := telemetry.Setup(context.Background(), telemetry.Service{Name: "altune-api", Version: "abc123", Environment: "test"}, noEndpoint)
+	shutdown, err := telemetry.Setup(t.Context(), telemetry.Service{Name: "altune-api", Version: "abc123", Environment: "test"}, noEndpoint)
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	if err := shutdown(context.Background()); err != nil {
+	if err := shutdown(t.Context()); err != nil {
 		t.Fatalf("shutdown: %v", err)
 	}
 	if otlp.Enabled(noEndpoint) {
@@ -50,7 +49,7 @@ func TestADownCollectorNeitherFailsNorSlowsARequest(t *testing.T) {
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://"+closedAddr)
 	previous := otel.GetTracerProvider()
 	t.Cleanup(func() { otel.SetTracerProvider(previous) })
-	shutdown, err := telemetry.Setup(context.Background(), telemetry.Service{Name: "altune-api", Version: "abc123", Environment: "test"}, os.Getenv)
+	shutdown, err := telemetry.Setup(t.Context(), telemetry.Service{Name: "altune-api", Version: "abc123", Environment: "test"}, dbtest.Getenv)
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
@@ -68,13 +67,13 @@ func TestADownCollectorNeitherFailsNorSlowsARequest(t *testing.T) {
 	if elapsed := clock.Now().Sub(start); elapsed > time.Second {
 		t.Fatalf("50 requests took %v with the collector down", elapsed)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
 	done := make(chan struct{})
 	go func() { _ = shutdown(ctx); close(done) }()
 	select {
 	case <-done:
-	case <-time.After(5 * time.Second):
+	case <-timingtest.After(5 * time.Second):
 		t.Fatal("shutdown did not return after its context expired")
 	}
 }
@@ -221,7 +220,7 @@ func attrMap(r log.Record) map[string]attribute.Value {
 func emitOne(t *testing.T, key string, e telemetry.ClientEvent) (log.Record, map[string]attribute.Value) {
 	t.Helper()
 	l := &recordingLogger{}
-	telemetry.NewClientEvents(clock.Now, key, l).Emit(context.Background(), e)
+	telemetry.NewClientEvents(clock.Now, key, l).Emit(t.Context(), e)
 	if len(l.records) != 1 {
 		t.Fatalf("records = %d, want 1", len(l.records))
 	}
@@ -305,12 +304,9 @@ func TestClientEvents_NoKeyNoUserAttribute(t *testing.T) {
 }
 
 func TestNewClientEvents_RefusesAMissingClock(t *testing.T) {
-	defer func() {
-		if msg, _ := recover().(string); !strings.Contains(msg, "NewClientEvents") {
-			t.Errorf("panic = %q, want a refusal naming NewClientEvents", msg)
-		}
-	}()
-	telemetry.NewClientEvents(nil, "k", nil)
+	timingtest.ExpectPanicContaining(t, "NewClientEvents", func() {
+		telemetry.NewClientEvents(nil, "k", nil)
+	})
 }
 
 func TestStartStageRecordsAChildSpanOfTheRequestAndReturnsTheClockElapsed(t *testing.T) {
@@ -350,7 +346,7 @@ func TestStartStageRecordsAChildSpanOfTheRequestAndReturnsTheClockElapsed(t *tes
 
 func TestStageEndMarksTheSpanAsAnErrorWhenTheStageFailed(t *testing.T) {
 	recorder := recordSpans(t)
-	_, stage := telemetry.StartStage(context.Background(), clock.Now, "download.full")
+	_, stage := telemetry.StartStage(t.Context(), clock.Now, "download.full")
 
 	stage.End(errors.New("source refused"))
 
@@ -361,12 +357,9 @@ func TestStageEndMarksTheSpanAsAnErrorWhenTheStageFailed(t *testing.T) {
 }
 
 func TestStartStageRefusesANilClock(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Error("StartStage(nil clock) did not panic")
-		}
-	}()
-	telemetry.StartStage(context.Background(), nil, "x")
+	timingtest.ExpectPanic(t, "StartStage(nil clock) did not panic", func() {
+		telemetry.StartStage(t.Context(), nil, "x")
+	})
 }
 
 func TestRegistryHandsBackTheSameInstrumentForTheSameName(t *testing.T) {
@@ -410,26 +403,21 @@ func TestHistogramBucketsAnObservationAtOrBelowItsBound(t *testing.T) {
 }
 
 func TestNewHistogramRefusesBoundsThatAreNotAscending(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Error("descending bounds did not panic")
-		}
-	}()
-	telemetry.NewHistogram([]int64{100, 10})
+	timingtest.ExpectPanic(t, "descending bounds did not panic", func() {
+		telemetry.NewHistogram([]int64{100, 10})
+	})
 }
 
 func TestRegistryIsSafeUnderConcurrentUse(t *testing.T) {
 	reg := telemetry.NewRegistry()
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	for range 8 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(t.Context(), func() {
 			for range 200 {
 				reg.Counter("c").Add(1)
 				reg.LabeledCounter("l").Add("x", 1)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 

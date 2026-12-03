@@ -16,7 +16,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -30,7 +29,7 @@ func seedHistoryEntry(t *testing.T, repo *persistence.PostgresSearchHistoryRepos
 		QueryNorm:  query,
 		ExecutedAt: at,
 	}
-	if err := repo.Insert(context.Background(), entry); err != nil {
+	if err := repo.Insert(t.Context(), entry); err != nil {
 		t.Fatalf("Insert(%q): %v", query, err)
 	}
 }
@@ -39,9 +38,9 @@ func TestPostgresSearchHistoryRepo_EraseSearchTextForUser(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresSearchHistoryRepository(pool)
-	ctx := context.Background()
-	userA := ids.NewUserId(uuid.New())
-	userB := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userA := ids.NewUserId(ids.Real())
+	userB := ids.NewUserId(ids.Real())
 
 	t.Cleanup(func() {
 		for _, u := range []ids.UserId{userA, userB} {
@@ -50,7 +49,7 @@ func TestPostgresSearchHistoryRepo_EraseSearchTextForUser(t *testing.T) {
 		}
 	})
 
-	suffix := uuid.New().String()[:8]
+	suffix := ids.Real().String()[:8]
 	now := clock.Now().UTC()
 	seedHistoryEntry(t, repo, userA, "hist a1 "+suffix, now.Add(-3*time.Minute))
 	seedHistoryEntry(t, repo, userA, "hist a2 "+suffix, now.Add(-2*time.Minute))
@@ -86,15 +85,15 @@ func TestPostgresSearchHistoryRepo_ListDistinctRecent_LimitBoundary(t *testing.T
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresSearchHistoryRepository(pool)
-	ctx := context.Background()
-	userId := ids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	t.Cleanup(func() {
 		_, _ = pool.Exec(timingtest.CleanupContext(t),
 			`DELETE FROM search_history WHERE user_id = $1`, userId.UUID())
 	})
 
-	suffix := uuid.New().String()[:8]
+	suffix := ids.Real().String()[:8]
 	now := clock.Now().UTC()
 	for i := 0; i < 3; i++ {
 		seedHistoryEntry(t, repo, userId, "limit q"+string(rune('a'+i))+" "+suffix,
@@ -127,7 +126,7 @@ func newClearHistoryTestUser(t *testing.T, pool *pgxpool.Pool) ids.UserId {
 func seedSearchTextOf(t *testing.T, pool *pgxpool.Pool, owner ids.UserId, queryNorm string) string {
 	t.Helper()
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	searchID := uuid.New().String()
+	searchID := ids.Real().String()
 	performSearch(t, store, owner, queryNorm, searchID)
 	appendOrFatal(t.Context(), t, store, domain.InteractionEvent{
 		UserId: owner, Type: domain.InteractionTypeResultClicked, SearchId: domain.SearchID(searchID),
@@ -139,7 +138,7 @@ func seedSearchTextOf(t *testing.T, pool *pgxpool.Pool, owner ids.UserId, queryN
 
 func storedSearchTextsOf(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) []string {
 	t.Helper()
-	rows, err := pool.Query(context.Background(),
+	rows, err := pool.Query(t.Context(),
 		`SELECT query_norm FROM search_events WHERE user_id = $1 AND query_norm IS NOT NULL`,
 		owner.UUID())
 	if err != nil {
@@ -156,7 +155,7 @@ func storedSearchTextsOf(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) []s
 func clearSearchHistoryOf(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) {
 	t.Helper()
 	svc := memory.NewClearHistory(t, persistence.NewPostgresSearchHistoryRepository(pool))
-	if err := svc.Execute(context.Background(), owner); err != nil {
+	if err := svc.Execute(t.Context(), owner); err != nil {
 		t.Fatalf("ClearSearchHistoryService.Execute: %v", err)
 	}
 }
@@ -166,7 +165,7 @@ func TestClearSearchHistory_ErasesTheSearchTextTelemetryKept(t *testing.T) {
 	pool := dbtest.Pool(t)
 	clearing := newClearHistoryTestUser(t, pool)
 	keeping := newClearHistoryTestUser(t, pool)
-	suffix := uuid.New().String()[:8]
+	suffix := ids.Real().String()[:8]
 	seedSearchTextOf(t, pool, clearing, "cleared query "+suffix)
 	seedSearchTextOf(t, pool, keeping, "kept query "+suffix)
 
@@ -192,7 +191,7 @@ func TestClearSearchHistory_ALateEventCannotRestoreTheErasedText(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	owner := newClearHistoryTestUser(t, pool)
-	suffix := uuid.New().String()[:8]
+	suffix := ids.Real().String()[:8]
 	queryNorm := "late flush " + suffix
 	searchID := seedSearchTextOf(t, pool, owner, queryNorm)
 	clearSearchHistoryOf(t, pool, owner)
@@ -215,7 +214,7 @@ func TestClearSearchHistory_ALateInsertOfASearchBegunBeforeTheClearLeavesNoRow(t
 	began := clock.Now().UTC().Add(-time.Second)
 
 	clearSearchHistoryOf(t, pool, owner)
-	seedHistoryEntry(t, persistence.NewPostgresSearchHistoryRepository(pool), owner, "late insert "+uuid.New().String()[:8], began)
+	seedHistoryEntry(t, persistence.NewPostgresSearchHistoryRepository(pool), owner, "late insert "+ids.Real().String()[:8], began)
 
 	if got := countOwnedRows(t, pool,
 		`SELECT COUNT(*) FROM search_history WHERE user_id = $1`, owner); got != 0 {
@@ -232,7 +231,7 @@ func TestClearSearchHistory_ALateSearchPerformedEventKeepsNoSearchText(t *testin
 	clearSearchHistoryOf(t, pool, owner)
 	appendOrFatal(t.Context(), t, persistence.NewPostgresEventStore(pool, clock.Now), domain.InteractionEvent{
 		UserId: owner, Type: domain.InteractionTypeSearchPerformed, OccurredAt: began,
-		QueryNorm: "late event " + uuid.New().String()[:8], SearchId: domain.SearchID(uuid.New().String()),
+		QueryNorm: "late event " + ids.Real().String()[:8], SearchId: domain.SearchID(ids.Real().String()),
 		Payload: memory.Payload(map[string]any{"zero_result": false}),
 	})
 
@@ -255,10 +254,10 @@ func TestClearSearchHistory_ASearchBeginningAfterTheEraseStillRecords(t *testing
 	if err != nil {
 		t.Fatalf("NewRecordSearchHistoryService: %v", err)
 	}
-	recorder.Record(context.Background(), owner, query, "after erase", clock.Now().UTC())
+	recorder.Record(t.Context(), owner, query, "after erase", clock.Now().UTC())
 	appendOrFatal(t.Context(), t, persistence.NewPostgresEventStore(pool, clock.Now), domain.InteractionEvent{
 		UserId: owner, Type: domain.InteractionTypeSearchPerformed, OccurredAt: clock.Now().UTC(),
-		QueryNorm: "after erase", SearchId: domain.SearchID(uuid.New().String()),
+		QueryNorm: "after erase", SearchId: domain.SearchID(ids.Real().String()),
 		Payload: memory.Payload(map[string]any{"zero_result": false}),
 	})
 
@@ -302,9 +301,9 @@ func TestClearSearchHistory_AnInsertRacingAnOpenEraseLeavesNoSearchText(t *testi
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	owner := newClearHistoryTestUser(t, pool)
-	ctx := context.Background()
+	ctx := t.Context()
 	began := clock.Now().UTC().Add(-time.Second)
-	suffix := uuid.New().String()[:8]
+	suffix := ids.Real().String()[:8]
 
 	gate := newCommitGate()
 	eraser := persistence.NewPostgresSearchHistoryRepository(dbtest.TracedPool(t, gate))
@@ -315,7 +314,7 @@ func TestClearSearchHistory_AnInsertRacingAnOpenEraseLeavesNoSearchText(t *testi
 	case <-gate.reached:
 	case err := <-erased:
 		t.Fatalf("erase finished (err %v) without reaching its commit", err)
-	case <-time.After(10 * time.Second):
+	case <-timingtest.After(10 * time.Second):
 		t.Fatal("erase never reached its commit")
 	}
 
@@ -328,7 +327,7 @@ func TestClearSearchHistory_AnInsertRacingAnOpenEraseLeavesNoSearchText(t *testi
 	go func() {
 		written <- persistence.NewPostgresEventStore(pool, clock.Now).Append(ctx, domain.InteractionEvent{
 			UserId: owner, Type: domain.InteractionTypeSearchPerformed, OccurredAt: began,
-			QueryNorm: "racing " + suffix, SearchId: domain.SearchID(uuid.New().String()),
+			QueryNorm: "racing " + suffix, SearchId: domain.SearchID(ids.Real().String()),
 			Payload: memory.Payload(map[string]any{"zero_result": false}),
 		})
 	}()
@@ -370,7 +369,7 @@ const (
 
 func newResendTestUser(t *testing.T, pool *pgxpool.Pool) ids.UserId {
 	t.Helper()
-	owner := ids.NewUserId(uuid.New())
+	owner := ids.NewUserId(ids.Real())
 	t.Cleanup(func() {
 		_, _ = pool.Exec(timingtest.CleanupContext(t),
 			`DELETE FROM search_history WHERE user_id = $1`, owner.UUID())
@@ -381,7 +380,7 @@ func newResendTestUser(t *testing.T, pool *pgxpool.Pool) ids.UserId {
 func historyRowCountOf(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) int {
 	t.Helper()
 	var count int
-	if err := pool.QueryRow(context.Background(),
+	if err := pool.QueryRow(t.Context(),
 		`SELECT count(*) FROM search_history WHERE user_id = $1`, owner.UUID(),
 	).Scan(&count); err != nil {
 		t.Fatalf("count history rows: %v", err)
@@ -442,15 +441,13 @@ func TestPostgresSearchHistoryRepo_Insert_ConcurrentResendsOfOneQueryLeaveOneRow
 	at := clock.Now().UTC()
 
 	errs := make(chan error, concurrentResends)
-	var wg sync.WaitGroup
+	wg := timingtest.NewGroup(t)
 	for range concurrentResends {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			errs <- repo.Insert(context.Background(), &domain.SearchHistoryEntry{
+		wg.Go(t.Context(), func() {
+			errs <- repo.Insert(t.Context(), &domain.SearchHistoryEntry{
 				ID: ids.NewEntityId(), UserId: owner, Query: "race radiohead", QueryNorm: "race radiohead", ExecutedAt: at,
 			})
-		}()
+		})
 	}
 	wg.Wait()
 	close(errs)

@@ -122,7 +122,7 @@ func TestTheGoAPIURLReachesTheLogsStream(t *testing.T) {
 
 func collectErr(t *testing.T, b domain.Bucket) error {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	_, err := b.Collect(ctx)
 	return err
@@ -180,7 +180,7 @@ func started(t *testing.T, b domain.Bucket) {
 	if !ok {
 		t.Fatalf("%s has no poller to start", b.Meta().ID)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(func() {
 		cancel()
 		runner.Wait()
@@ -327,7 +327,7 @@ func startSecurity(t *testing.T, getenv func(string) string) domain.Bucket {
 func startSecurityTicking(t *testing.T, getenv func(string) string, newTicker clock.TickerFunc) domain.Bucket {
 	t.Helper()
 	b := builtTicking(t, getenv, "security", newTicker)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	b.Start(ctx)
 	return b

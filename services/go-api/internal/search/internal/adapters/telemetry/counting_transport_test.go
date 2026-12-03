@@ -4,12 +4,12 @@ import (
 	searchtelemetry "altune/go-api/internal/search/internal/adapters/telemetry"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/shared/telemetry"
+	"altune/go-api/internal/shared/timingtest"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync"
 	"testing"
 )
 
@@ -178,11 +178,9 @@ func TestConcurrentRoundTripsCountExactly(t *testing.T) {
 	const goroutines, perGoroutine = 16, 64
 	before := searchtelemetry.ReadSnapshot(reg)["deezer"]
 
-	var wg sync.WaitGroup
-	wg.Add(goroutines)
-	for g := 0; g < goroutines; g++ {
-		go func() {
-			defer wg.Done()
+	wg := timingtest.NewGroup(t)
+	for range goroutines {
+		wg.Go(t.Context(), func() {
 			ct := searchtelemetry.NewCountingTransport(&stubTransport{status: 200}, reg)
 			for i := 0; i < perGoroutine; i++ {
 				req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "https://api.deezer.com/x", nil)
@@ -193,7 +191,7 @@ func TestConcurrentRoundTripsCountExactly(t *testing.T) {
 				}
 				_ = resp.Body.Close()
 			}
-		}()
+		})
 	}
 	wg.Wait()
 

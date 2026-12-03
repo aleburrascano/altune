@@ -4,7 +4,6 @@ import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/service"
-	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -29,7 +28,7 @@ func trackTerm(term string, score float64) domain.SpellingHintsEntry {
 
 func correctedTo(t *testing.T, store *memory.FakeVocabularyStore, query string) string {
 	t.Helper()
-	result := memory.NewCorrection(t, store).Correct(context.Background(), query)
+	result := memory.NewCorrection(t, store).Correct(t.Context(), query)
 	if result == nil {
 		return ""
 	}
@@ -50,7 +49,7 @@ func TestCorrectTokens_PrefixLookupErrorDegrades(t *testing.T) {
 	}
 	svc := memory.NewCorrection(t, store)
 
-	result := svc.CorrectAggressive(context.Background(), "kendrick humbel")
+	result := svc.CorrectAggressive(t.Context(), "kendrick humbel")
 	if result == nil || result.Corrected != "kendrick humble" {
 		t.Fatalf("want token correction to survive the prefix-lookup error, got %+v", result)
 	}
@@ -135,7 +134,7 @@ func TestCorrectAggressive_ManyTokenQueryIsBounded(t *testing.T) {
 	svc := memory.NewCorrection(t, vocab)
 
 	hostile := strings.TrimSpace(strings.Repeat("zxqv ", 5000))
-	svc.CorrectAggressive(context.Background(), hostile)
+	svc.CorrectAggressive(t.Context(), hostile)
 
 	if limit := 1 + maxCorrectionTokens; vocab.FindClosestCalls > limit {
 		t.Errorf("FindClosest calls = %d, want at most %d", vocab.FindClosestCalls, limit)
@@ -151,7 +150,7 @@ func TestCorrectAggressive_ShortMultiTokenQueryStillCorrectsEveryToken(t *testin
 	vocab := &memory.CtxRecordingVocab{}
 	svc := memory.NewCorrection(t, vocab)
 
-	svc.CorrectAggressive(context.Background(), "kendrik lamar humbel")
+	svc.CorrectAggressive(t.Context(), "kendrik lamar humbel")
 
 	if vocab.FindClosestCalls != 4 {
 		t.Errorf("FindClosest calls = %d, want 4 (whole query + 3 tokens)", vocab.FindClosestCalls)
@@ -163,7 +162,7 @@ func TestCorrect_DoesNotLogRawQueryText(t *testing.T) {
 
 	svc := memory.NewCorrection(t, vocabOffering(trackTerm("humble", 0.8)))
 
-	result := svc.CorrectAggressive(context.Background(), "humbel")
+	result := svc.CorrectAggressive(t.Context(), "humbel")
 	if result == nil || result.Corrected != "humble" {
 		t.Fatalf("want whole-query correction, got %+v", result)
 	}
@@ -202,12 +201,12 @@ func TestCorrection_CorrectWholeQuery(t *testing.T) {
 	store := vocabOffering(domain.SpellingHintsEntry{Term: "Kendrick", TermNorm: "kendrick", Kind: domain.VocabKindArtist, MatchScore: 0.9})
 	s := memory.NewCorrection(t, store)
 
-	got := s.Correct(context.Background(), "kendrik")
+	got := s.Correct(t.Context(), "kendrik")
 	if got == nil || got.Corrected != "Kendrick" {
 		t.Fatalf("Correct = %+v, want the distance-1 vocab term", got)
 	}
 
-	if got := s.Correct(context.Background(), "kendrick"); got != nil {
+	if got := s.Correct(t.Context(), "kendrick"); got != nil {
 		t.Errorf("exact vocab term corrected to %+v, want nil", got)
 	}
 }
@@ -218,18 +217,18 @@ func TestCorrection_WholeQueryErrorOrEmptyIsNil(t *testing.T) {
 			return nil, errors.New("redis down")
 		},
 	}
-	if got := memory.NewCorrection(t, erroring).Correct(context.Background(), "kendrik"); got != nil {
+	if got := memory.NewCorrection(t, erroring).Correct(t.Context(), "kendrik"); got != nil {
 		t.Errorf("store error must degrade to nil, got %+v", got)
 	}
 	empty := &memory.FakeVocabularyStore{}
-	if got := memory.NewCorrection(t, empty).Correct(context.Background(), "kendrik"); got != nil {
+	if got := memory.NewCorrection(t, empty).Correct(t.Context(), "kendrik"); got != nil {
 		t.Errorf("no candidates must yield nil, got %+v", got)
 	}
 }
 
 func TestCorrection_TokenPathSingleTokenIsNil(t *testing.T) {
 	s := memory.NewCorrection(t, &memory.FakeVocabularyStore{})
-	if got := s.CorrectAggressive(context.Background(), "kendrik"); got != nil {
+	if got := s.CorrectAggressive(t.Context(), "kendrik"); got != nil {
 		t.Errorf("single-token aggressive miss = %+v, want nil", got)
 	}
 }
@@ -250,7 +249,7 @@ func TestCorrection_TokenPathPrefixErrorDegrades(t *testing.T) {
 		},
 	}
 	s := memory.NewCorrection(t, store)
-	got := s.CorrectAggressive(context.Background(), "kendrik lamar")
+	got := s.CorrectAggressive(t.Context(), "kendrik lamar")
 	if got == nil || got.Corrected != "kendrick lamar" {
 		t.Fatalf("aggressive = %+v, want token-corrected \"kendrick lamar\"", got)
 	}

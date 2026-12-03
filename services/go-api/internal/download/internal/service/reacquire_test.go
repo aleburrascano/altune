@@ -11,8 +11,6 @@ import (
 	"errors"
 	"sync/atomic"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
 const reacquireRef = "user/artist/album/song.mp3"
@@ -76,7 +74,7 @@ func TestExecute_ReconcilesTheTracksStatusBeforeItSearches(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			track := memory.LedgerTrack{TrackSnapshot: domain.TrackSnapshot{
-				ID: ids.NewTrackId(), UserId: ids.NewUserId(uuid.New()),
+				ID: ids.NewTrackId(), UserId: ids.NewUserId(ids.Real()),
 				Title: "Song", Artist: "Artist", Album: "Album", Status: tt.status, Streamable: tt.streamable, AudioRef: tt.audioRef,
 			}}
 			if tt.status == domain.TrackFailed {
@@ -88,7 +86,7 @@ func TestExecute_ReconcilesTheTracksStatusBeforeItSearches(t *testing.T) {
 			svc := service.MustNewAcquireTrackAudioService(ledger, service.NewSourceRegistry(source), tt.store,
 				scratchfiles.New(), noVerification(), noStages(), service.DefaultAcquireSettings())
 
-			err := svc.Execute(context.Background(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
+			err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 
 			if tt.wantErrIs != nil && !errors.Is(err, tt.wantErrIs) {
 				t.Fatalf("Execute = %v, want %v", err, tt.wantErrIs)

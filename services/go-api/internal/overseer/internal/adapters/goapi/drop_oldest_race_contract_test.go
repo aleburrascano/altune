@@ -3,8 +3,8 @@ package goapi_test
 import (
 	"altune/go-api/internal/overseer/internal/adapters/goapi"
 	"altune/go-api/internal/overseer/internal/domain"
+	"altune/go-api/internal/shared/timingtest"
 	"strconv"
-	"sync"
 	"sync/atomic"
 	"testing"
 )
@@ -30,10 +30,8 @@ func TestDrainRacingAFullBufferNeverCountsADropThatHadRoom(t *testing.T) {
 		dropsBefore := q.Dropped()
 		var ready atomic.Int32
 		var drained []domain.Event
-		var wg sync.WaitGroup
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg := timingtest.NewGroup(t)
+		wg.Go(t.Context(), func() {
 			ready.Add(1)
 			for ready.Load() < 2 {
 			}
@@ -41,7 +39,8 @@ func TestDrainRacingAFullBufferNeverCountsADropThatHadRoom(t *testing.T) {
 				ready.Load()
 			}
 			drained = q.Drain()
-		}()
+		})
+
 		ready.Add(1)
 		for ready.Load() < 2 {
 		}

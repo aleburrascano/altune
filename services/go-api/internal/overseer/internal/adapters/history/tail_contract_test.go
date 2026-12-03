@@ -2,7 +2,6 @@ package history_test
 
 import (
 	"altune/go-api/internal/overseer/internal/domain"
-	"context"
 	"testing"
 	"time"
 )
@@ -10,10 +9,10 @@ import (
 func TestTailReturnsOnlyTheMostRecentPointsOldestFirst(t *testing.T) {
 	d, _ := openTemp(t)
 	for i := 0; i < 40; i++ {
-		d.Record(context.Background(), "reliability", "latency_ms", domain.Point{At: sQLiteBase.Add(time.Duration(i) * time.Second), Value: float64(i)})
+		d.Record(t.Context(), "reliability", "latency_ms", domain.Point{At: sQLiteBase.Add(time.Duration(i) * time.Second), Value: float64(i)})
 	}
 
-	points, err := d.Tail(context.Background(), "reliability", "latency_ms", sQLiteBase.Add(-time.Hour), sQLiteBase.Add(time.Hour), 30)
+	points, err := d.Tail(t.Context(), "reliability", "latency_ms", sQLiteBase.Add(-time.Hour), sQLiteBase.Add(time.Hour), 30)
 	if err != nil {
 		t.Fatalf("Tail: %v", err)
 	}
@@ -30,10 +29,10 @@ func TestTailReturnsOnlyTheMostRecentPointsOldestFirst(t *testing.T) {
 
 func TestTailRespectsTheWindow(t *testing.T) {
 	d, _ := openTemp(t)
-	d.Record(context.Background(), "reliability", "latency_ms", domain.Point{At: sQLiteBase.Add(-2 * time.Hour), Value: 1})
-	d.Record(context.Background(), "reliability", "latency_ms", domain.Point{At: sQLiteBase, Value: 2})
+	d.Record(t.Context(), "reliability", "latency_ms", domain.Point{At: sQLiteBase.Add(-2 * time.Hour), Value: 1})
+	d.Record(t.Context(), "reliability", "latency_ms", domain.Point{At: sQLiteBase, Value: 2})
 
-	points, err := d.Tail(context.Background(), "reliability", "latency_ms", sQLiteBase.Add(-time.Hour), sQLiteBase.Add(time.Hour), 30)
+	points, err := d.Tail(t.Context(), "reliability", "latency_ms", sQLiteBase.Add(-time.Hour), sQLiteBase.Add(time.Hour), 30)
 	if err != nil {
 		t.Fatalf("Tail: %v", err)
 	}

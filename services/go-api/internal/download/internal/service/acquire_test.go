@@ -28,8 +28,6 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 type ctxRecordingPublisher struct {
@@ -58,7 +56,7 @@ func failureCodeOf(err error) music.FailureCode {
 }
 
 func TestAcquireTrackAudioService_Execute_ContextEndsMidSearch_SettlesOnDetachedContext(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	track := newLedgerTrack(userId, "Song", "Artist", "Album")
 	ledger := memory.NewLedger()
 	ledger.Seed(track)
@@ -68,7 +66,7 @@ func TestAcquireTrackAudioService_Execute_ContextEndsMidSearch_SettlesOnDetached
 		liveCtxLedger{ledger}, service.NewSourceRegistry(source), newFakeAudioStore(),
 		withServiceEvents(pub),
 	)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	go func() {
 		<-source.searching
@@ -111,7 +109,7 @@ func TestExecuteReplace_LogsCarryTheUserTheAcquisitionIsFor(t *testing.T) {
 	ledger, store, userId, trackId, _ := seedReadyTrackWith(t)
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(newAudioSource{}), store)
 
-	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
+	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
 
@@ -131,7 +129,7 @@ func TestExecuteReplace_KeepsSupersededAudioATwinTrackStillServes(t *testing.T) 
 	twinId := seedTwinTrack(t, ledger, userId, originalRef)
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(newAudioSource{}), store)
 
-	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
+	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
 
@@ -150,17 +148,17 @@ func TestAcquireTrackAudioService_Execute_TrackNotFound(t *testing.T) {
 	store := newFakeAudioStore()
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), store)
 
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	trackId := ids.NewTrackId()
 
-	err := svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId})
+	err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId})
 	if err != nil {
 		t.Fatalf("expected nil for track-not-found (silent no-op), got %v", err)
 	}
 }
 
 func TestAcquireTrackAudioService_Execute_AlreadyReady_AudioExists(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	track := newLedgerTrack(userId, "Song", "Artist", "Album")
 	audioRef := "user/artist/album/song.mp3"
 	makeReady(&track, audioRef)
@@ -174,7 +172,7 @@ func TestAcquireTrackAudioService_Execute_AlreadyReady_AudioExists(t *testing.T)
 	searcher := &fakeAudioSearcher{}
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), store)
 
-	execErr := svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	execErr := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	if execErr != nil {
 		t.Fatalf("expected nil for already-ready track with existing audio, got %v", execErr)
@@ -187,7 +185,7 @@ func TestAcquireTrackAudioService_Execute_AlreadyReady_AudioExists(t *testing.T)
 }
 
 func TestAcquireTrackAudioService_Execute_AlreadyReady_AudioMissing(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	track := newLedgerTrack(userId, "Song", "Artist", "Album")
 	audioRef := "user/artist/album/song.mp3"
 	makeReady(&track, audioRef)
@@ -200,7 +198,7 @@ func TestAcquireTrackAudioService_Execute_AlreadyReady_AudioMissing(t *testing.T
 	searcher := &fakeAudioSearcher{}
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), store)
 
-	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	updated := storedTrack(t, ledger, track)
 	if updated.Status == domain.TrackReady {
@@ -209,7 +207,7 @@ func TestAcquireTrackAudioService_Execute_AlreadyReady_AudioMissing(t *testing.T
 }
 
 func TestAcquireTrackAudioService_Execute_FailedStatus_RetriesToAcquire(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	track := newLedgerTrack(userId, "Song", "Artist", "Album")
 	makeFailed(&track, "previous failure reason")
 
@@ -220,7 +218,7 @@ func TestAcquireTrackAudioService_Execute_FailedStatus_RetriesToAcquire(t *testi
 	searcher := &fakeAudioSearcher{}
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), store)
 
-	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	updated := storedTrack(t, ledger, track)
 	if updated.FailureReason == "previous failure reason" {
@@ -236,7 +234,7 @@ func queuedTrack(t *testing.T, ledger *memory.Ledger, userId ids.UserId) ledgerT
 }
 
 func TestExecute_AlwaysSearches(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := queuedTrack(t, ledger, userId)
 
@@ -244,7 +242,7 @@ func TestExecute_AlwaysSearches(t *testing.T) {
 	store := newFakeAudioStore()
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), store)
 
-	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	if !searcher.searchCalled {
 		t.Error("expected the search pipeline to run")
@@ -255,7 +253,7 @@ func TestExecute_AlwaysSearches(t *testing.T) {
 }
 
 func TestExecute_PublishesStartedEvent(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	track := newLedgerTrack(userId, "Song", "Artist", "Album")
 
 	ledger := memory.NewLedger()
@@ -269,7 +267,7 @@ func TestExecute_PublishesStartedEvent(t *testing.T) {
 		withServiceEvents(pub),
 	)
 
-	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	started, ok := pub.last[events.TypeTrackAcquisitionStarted]
 	if !ok {
@@ -285,16 +283,16 @@ func TestExecute_WithoutConfiguredEventsDoesNotPanic(t *testing.T) {
 		"no events option": nil,
 	} {
 		t.Run(name, func(t *testing.T) {
-			userId := ids.NewUserId(uuid.New())
+			userId := ids.NewUserId(ids.Real())
 			track := newLedgerTrack(userId, "Song", "Artist", "Album")
 			ledger := memory.NewLedger()
 			ledger.Seed(track)
 			svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore(), opts...)
 
-			if err := svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID}); err == nil {
+			if err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID}); err == nil {
 				t.Fatalf("Execute with no candidates: want error, got nil")
 			}
-			if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID}); err == nil {
+			if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID}); err == nil {
 				t.Fatalf("ExecuteReplace with no candidates: want error, got nil")
 			}
 		})
@@ -315,14 +313,14 @@ func TestExecute_FailureReasonResolvesToSpecificMessage(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			userId := ids.NewUserId(uuid.New())
+			userId := ids.NewUserId(ids.Real())
 			track := newLedgerTrack(userId, "I've Been in Love Before", "Cutting Crew", "Broadcast")
 			ledger := memory.NewLedger()
 			ledger.Seed(track)
 			searcher := &fakeAudioSearcher{searchResults: tt.candidates}
 			svc := newTestAcquireService(ledger, fakeRegistry(searcher), newFakeAudioStore())
 
-			_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+			_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 			updated := committedTrack(t, ledger, track.ID)
 			if updated.Status != domain.TrackFailed {
@@ -366,7 +364,7 @@ func TestResolveIdentity_NeverWritesTheMBLengthIntoTheTrack(t *testing.T) {
 			resolver := &stubResolver{identity: tt.identity}
 			ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "Smaxk Or Die", Artist: "Fatt Smaxk"}}
 
-			service.ResolveIdentity(context.Background(), resolver, ac)
+			service.ResolveIdentity(t.Context(), resolver, ac)
 
 			if ac.Track.CatalogDuration.Known() {
 				t.Errorf("track duration = %v, want the MB length kept off the track", ac.Track.CatalogDuration.Seconds())
@@ -385,7 +383,7 @@ func TestResolveIdentity_NeverOverwritesSavedDuration(t *testing.T) {
 	resolver := &stubResolver{identity: domain.ResolvedRecording{Duration: music.KnownTrackLength(999)}}
 	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "T", Artist: "A", CatalogDuration: music.KnownTrackLength(200)}}
 
-	service.ResolveIdentity(context.Background(), resolver, ac)
+	service.ResolveIdentity(t.Context(), resolver, ac)
 
 	if ac.Track.CatalogDuration != music.KnownTrackLength(200) {
 		t.Errorf("duration = %v, want the saved 200 kept", ac.Track.CatalogDuration)
@@ -396,7 +394,7 @@ func TestResolveIdentity_ResolverErrorIsNonFatal(t *testing.T) {
 	resolver := &stubResolver{err: errors.New("discovery down")}
 	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "T", Artist: "A", CatalogDuration: music.KnownTrackLength(200)}}
 
-	service.ResolveIdentity(context.Background(), resolver, ac)
+	service.ResolveIdentity(t.Context(), resolver, ac)
 
 	if ac.Track.CatalogDuration != music.KnownTrackLength(200) || !ac.Identity.IsZero() {
 		t.Errorf("a resolver failure must leave the track untouched, got %+v", ac.Track)
@@ -409,7 +407,7 @@ func TestResolveIdentity_PassesTrackMetadataToResolver(t *testing.T) {
 		Title: "Circles", Artist: "Post Malone", Album: "Hollywood's Bleeding", ISRC: "X",
 	}}
 
-	service.ResolveIdentity(context.Background(), stub, ac)
+	service.ResolveIdentity(t.Context(), stub, ac)
 
 	if len(stub.queries) != 1 {
 		t.Fatalf("resolver calls = %d, want 1", len(stub.queries))
@@ -422,18 +420,18 @@ func TestResolveIdentity_PassesTrackMetadataToResolver(t *testing.T) {
 }
 
 func TestExecute_WithoutResolverStillRuns(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := newLedgerTrack(userId, "Song", "Artist", "Album")
 	ledger.Seed(track)
 
 	svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
 
-	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 }
 
 func TestExecute_AnExistsCheckErrorOnAReadyTrackPreservesItsAudioRef(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	track := newLedgerTrack(userId, "Song", "Artist", "Album")
 	audioRef := "user/artist/album/song.mp3"
 	makeReady(&track, audioRef)
@@ -446,7 +444,7 @@ func TestExecute_AnExistsCheckErrorOnAReadyTrackPreservesItsAudioRef(t *testing.
 
 	svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), store)
 
-	err := svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	if err == nil {
 		t.Fatal("expected Execute to return the exists-check error, got nil")
@@ -517,7 +515,7 @@ func trackRefOf(track ledgerTrack) service.TrackRef {
 
 func seedReadyTrackWith(t *testing.T) (*memory.Ledger, *bytesAudioStore, ids.UserId, ids.TrackId, string) {
 	t.Helper()
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	track := newLedgerTrack(userId, "Blinding Lights", "The Weeknd", "After Hours")
 	originalRef := service.BuildAudioRef(trackRefOf(track), "audio.mp3")
 	makeReady(&track, originalRef)
@@ -533,7 +531,7 @@ func TestExecuteReplace_FailedCommitKeepsTheOriginalAudioIntact(t *testing.T) {
 	ledger.FailWrites(errors.New("transient db error"))
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(newAudioSource{}), store)
 
-	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err == nil {
+	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err == nil {
 		t.Fatal("expected the replace to fail when the track update cannot commit")
 	}
 
@@ -553,7 +551,7 @@ func TestExecuteReplace_CommittedSwapPointsAtTheNewAudioAndDropsTheOld(t *testin
 	ledger, store, userId, trackId, originalRef := seedReadyTrackWith(t)
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(newAudioSource{}), store)
 
-	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
+	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
 
@@ -577,7 +575,7 @@ func TestExecuteReplace_OldAudioDeleteFailureDoesNotUndoTheSwap(t *testing.T) {
 	store.deleteErr = errors.New("object storage unavailable")
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(newAudioSource{}), store)
 
-	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
+	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
 		t.Fatalf("ExecuteReplace: %v, want the committed swap reported as success", err)
 	}
 
@@ -588,13 +586,13 @@ func TestExecuteReplace_OldAudioDeleteFailureDoesNotUndoTheSwap(t *testing.T) {
 }
 
 func TestExecute_FreshAcquisitionKeepsTheCanonicalRef(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	track := newLedgerTrack(userId, "Blinding Lights", "The Weeknd", "After Hours")
 	ledger := memory.NewLedger(track)
 	store := &bytesAudioStore{objects: map[string]string{}}
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(newAudioSource{}), store)
 
-	if err := svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID}); err != nil {
+	if err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 
@@ -615,7 +613,7 @@ func readyTrackWithSource(t *testing.T, ledger *memory.Ledger, userId ids.UserId
 }
 
 func TestExecuteReplace_ExcludesTheStoredSource(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := readyTrackWithSource(t, ledger, userId, "u/a/b/c.mp3", "https://youtube.com/watch?v=wrongwrong1")
 
@@ -624,7 +622,7 @@ func TestExecuteReplace_ExcludesTheStoredSource(t *testing.T) {
 	searcher := &fakeAudioSearcher{}
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), store)
 
-	_ = svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	_ = svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	if !searcher.searchCalled {
 		t.Error("replace must run the search pipeline rather than skipping a ready track")
@@ -632,7 +630,7 @@ func TestExecuteReplace_ExcludesTheStoredSource(t *testing.T) {
 }
 
 func TestExecuteReplace_FailureLeavesTheTrackReady(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := readyTrackWithSource(t, ledger, userId, "u/a/b/c.mp3", "https://youtube.com/watch?v=wrongwrong1")
 
@@ -640,7 +638,7 @@ func TestExecuteReplace_FailureLeavesTheTrackReady(t *testing.T) {
 	store.stored["u/a/b/c.mp3"] = true
 	svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), store)
 
-	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID}); err == nil {
+	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID}); err == nil {
 		t.Fatal("expected the replace to fail with no candidates")
 	}
 
@@ -657,7 +655,7 @@ func TestExecuteReplace_FailureLeavesTheTrackReady(t *testing.T) {
 }
 
 func TestExecute_NonReplaceStillSkipsAReadyTrack(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := readyTrackWithSource(t, ledger, userId, "u/a/b/c.mp3", "")
 
@@ -666,7 +664,7 @@ func TestExecute_NonReplaceStillSkipsAReadyTrack(t *testing.T) {
 	searcher := &fakeAudioSearcher{}
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), store)
 
-	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	if searcher.searchCalled {
 		t.Error("ordinary acquire must still no-op on a ready track whose audio exists")
@@ -674,7 +672,7 @@ func TestExecute_NonReplaceStillSkipsAReadyTrack(t *testing.T) {
 }
 
 func TestExecuteReplace_LegacyTrackSkipsTopRankedInsteadOfExcluding(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := readyTrackWithSource(t, ledger, userId, "u/a/b/c.mp3", "")
 
@@ -682,7 +680,7 @@ func TestExecuteReplace_LegacyTrackSkipsTopRankedInsteadOfExcluding(t *testing.T
 	store.stored["u/a/b/c.mp3"] = true
 	svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), store)
 
-	_ = svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	_ = svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	updated := storedTrack(t, ledger, track)
 	if updated.Status != domain.TrackReady {
@@ -701,11 +699,11 @@ func (s *cancellingSource) Find(_ context.Context, _ domain.FindRequest) ([]doma
 }
 
 func TestExecute_CancelledMidSearch_PersistsCancellation(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	track := newLedgerTrack(userId, "Song", "Artist", "Album")
 	ledger := memory.NewLedger()
 	ledger.Seed(track)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	source := &cancellingSource{fakeAudioSearcher: &fakeAudioSearcher{}, cancel: cancel}
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(source), newFakeAudioStore())
@@ -733,12 +731,12 @@ func storedTrack(t *testing.T, ledger *memory.Ledger, track ledgerTrack) ledgerT
 }
 
 func TestAcquire_StaleFailureDoesNotOverwriteReadyTrack(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := seedTrackInRepo(t, ledger, userId, readyWith("u/a/b/good.opus"))
 	svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
 
-	svc.RefuseQueued(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	svc.RefuseQueued(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	got := storedTrack(t, ledger, track)
 	if got.Status != domain.TrackReady {
@@ -750,14 +748,14 @@ func TestAcquire_StaleFailureDoesNotOverwriteReadyTrack(t *testing.T) {
 }
 
 func TestAcquire_DuplicateFailureKeepsOriginalReason(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := seedTrackInRepo(t, ledger, userId, func(tr *ledgerTrack) {
 		makeFailed(tr, string(music.FailureAcquisitionInterrupted))
 	})
 	svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
 
-	svc.RefuseQueued(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	svc.RefuseQueued(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	got := storedTrack(t, ledger, track)
 	if got.FailureReason != string(music.FailureAcquisitionInterrupted) {
@@ -766,12 +764,12 @@ func TestAcquire_DuplicateFailureKeepsOriginalReason(t *testing.T) {
 }
 
 func TestAcquire_FailureOnPendingTrackStillMarksFailed(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := seedTrackInRepo(t, ledger, userId, nil)
 	svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
 
-	svc.RefuseQueued(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	svc.RefuseQueued(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	got := storedTrack(t, ledger, track)
 	if got.Status != domain.TrackFailed {
@@ -783,7 +781,7 @@ func TestResolveIdentity_QueryCarriesTheTracksDuration(t *testing.T) {
 	stub := &stubResolver{}
 	ac := &service.AcquisitionContext{Track: service.TrackRef{Title: "Circles", Artist: "Post Malone", CatalogDuration: music.KnownTrackLength(215)}}
 
-	service.ResolveIdentity(context.Background(), stub, ac)
+	service.ResolveIdentity(t.Context(), stub, ac)
 
 	if len(stub.queries) != 1 || stub.queries[0].DurationSeconds != 215 {
 		t.Errorf("queries = %+v, want one carrying a length of 215 seconds", stub.queries)
@@ -799,7 +797,7 @@ func TestResolveIdentity_QueryCarriesEveryFactTheLibraryKnowsOfTheTrack(t *testi
 		CatalogSources: []domain.CatalogSource{{Provider: "deezer", ExternalID: "42", URL: "https://deezer.example/42"}},
 	}}
 
-	service.ResolveIdentity(context.Background(), stub, ac)
+	service.ResolveIdentity(t.Context(), stub, ac)
 
 	want := music.RecordingIdentity{
 		Title: "Circles", Artist: "Post Malone", Album: "Hollywood's Bleeding", ISRC: "USUM71915000",
@@ -838,7 +836,7 @@ func namedCandidate(url string) domain.AudioCandidate {
 
 func retryWith(t *testing.T, prepare func(*memory.RejectionRepo, ids.TrackId), urls ...string) (*fakeAudioSearcher, *memory.Ledger, ids.TrackId, *memory.RejectionRepo) {
 	t.Helper()
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := queuedTrack(t, ledger, userId)
 	rejections := memory.NewRejectionRepo(clock.Now)
@@ -848,7 +846,7 @@ func retryWith(t *testing.T, prepare func(*memory.RejectionRepo, ids.TrackId), u
 		searcher.searchResults = append(searcher.searchResults, namedCandidate(u))
 	}
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), newFakeAudioStore(), withServiceRejections(rejections))
-	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 	return searcher, ledger, track.ID, rejections
 }
 
@@ -872,7 +870,7 @@ func TestExecute_RetryAttemptsAPriorRejectionWhenItIsTheOnlyCandidate(t *testing
 }
 
 func TestExecute_ASearchLengthRejectionIsNotRemembered(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := queuedTrack(t, ledger, userId)
 	track = withCatalogLength(t, ledger, track, 200)
@@ -888,7 +886,7 @@ func TestExecute_ASearchLengthRejectionIsNotRemembered(t *testing.T) {
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), newFakeAudioStore(),
 		withServiceRejections(store), withServiceProber(&queueProber{durations: []float64{30}}))
 
-	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	if slices.Contains(searcher.downloadURLs, short.URL) {
 		t.Fatalf("download attempts = %v, the search-length candidate must never be downloaded", searcher.downloadURLs)
@@ -909,7 +907,7 @@ const (
 
 func retryOnALength(t *testing.T, prior []domain.PriorRejection, urls ...string) (*fakeAudioSearcher, *memory.RejectionRepo) {
 	t.Helper()
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := queuedTrack(t, ledger, userId)
 	track = withCatalogLength(t, ledger, track, recordedLength)
@@ -921,7 +919,7 @@ func retryOnALength(t *testing.T, prior []domain.PriorRejection, urls ...string)
 	store.Seed(track.ID, prior...)
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), newFakeAudioStore(),
 		withServiceRejections(store), withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: runMBID}}))
-	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 	return searcher, store
 }
 
@@ -972,7 +970,7 @@ func TestExecute_RecordsTheBasisWithEachLastingRejection(t *testing.T) {
 	if err := os.WriteFile(audio, []byte("audio"), 0o600); err != nil {
 		t.Fatalf("write audio: %v", err)
 	}
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := queuedTrack(t, ledger, userId)
 	track = withCatalogLength(t, ledger, track, recordedLength)
@@ -981,7 +979,7 @@ func TestExecute_RecordsTheBasisWithEachLastingRejection(t *testing.T) {
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), newFakeAudioStore(),
 		withServiceRejections(store), withServiceProber(&queueProber{durations: []float64{30}}), withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: runMBID}}))
 
-	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	want := domain.RejectionBasis{ExpectedSeconds: recordedLength, ReferenceMBID: runMBID}
 	if recorded := store.Recorded(); len(recorded) != 1 || recorded[0].Basis != want {
@@ -1006,7 +1004,7 @@ func TestExecute_FailingRejectionStoreNeverChangesTheOutcome(t *testing.T) {
 }
 
 func TestExecuteReplace_ExcludesStoredKeysAndRejectedSourceKeys(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := readyTrackWithSource(t, ledger, userId, "u/a/b/c.mp3", "https://youtube.com/watch?v=wrongwrong1")
 	track.RejectedSourceKeys = []string{domain.SourceKey("https://youtube.com/watch?v=earlier0000")}
@@ -1026,7 +1024,7 @@ func TestExecuteReplace_ExcludesStoredKeysAndRejectedSourceKeys(t *testing.T) {
 	rejections.Seed(track.ID, priorRejectionsOnTheRunsBasis(drmURL)...)
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), store, withServiceRejections(rejections))
 
-	_ = svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	_ = svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	if len(searcher.downloadURLs) != 1 || searcher.downloadURLs[0] != otherURL {
 		t.Errorf("download attempts = %v, want only %q", searcher.downloadURLs, otherURL)
@@ -1039,14 +1037,14 @@ func transientSearchFailure() *fakeAudioSearcher {
 
 func executeOnAttempt(t *testing.T, searcher *fakeAudioSearcher, attempt int) (ledgerTrack, *recordingPublisher, error) {
 	t.Helper()
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	track := newLedgerTrack(userId, "Song", "Artist", "Album")
 	ledger := memory.NewLedger()
 	ledger.Seed(track)
 	pub := newRecordingPublisher()
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), newFakeAudioStore(), withServiceEvents(pub))
 
-	execErr := svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID, Attempt: attempt, SchedulerOwned: true})
+	execErr := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID, Attempt: attempt, SchedulerOwned: true})
 
 	return storedTrack(t, ledger, track), pub, execErr
 }
@@ -1126,12 +1124,12 @@ func (unknownTopicSource) Fetch(ctx context.Context, c domain.AudioCandidate, ou
 
 func acquireUnknownTopicWithFloor(t *testing.T, opts ...any) (ledgerTrack, error) {
 	t.Helper()
-	return acquireUnknownTopicIn(t, context.Background(), opts...)
+	return acquireUnknownTopicIn(t, t.Context(), opts...)
 }
 
 func acquireUnknownTopicIn(t *testing.T, ctx context.Context, opts ...any) (ledgerTrack, error) {
 	t.Helper()
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := newLedgerTrack(userId, "Blinding Lights", "The Weeknd", "After Hours")
 	track.StoredDuration = music.KnownTrackLength(200)
@@ -1177,7 +1175,7 @@ func TestExecuteReplace_AnM4AReplacesAnOldMP3AndDropsIt(t *testing.T) {
 	ledger, store, userId, trackId, originalRef := seedReadyTrackWith(t)
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(m4aAudioSource{}), store)
 
-	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
+	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
 	}
 
@@ -1216,7 +1214,7 @@ func TestExecuteReplace_AFailedFirstTierDownloadFallsBackToTheTextSearch(t *test
 	registry := service.NewSourceRegistryWithFallback([]ports.AudioSource{first}, []ports.AudioSource{newAudioSource{}})
 	svc := newTestAcquireService(ledger, registry, store)
 
-	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
+	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
 		t.Fatalf("ExecuteReplace: %v, want the fallback candidate to succeed", err)
 	}
 	row := committedTrack(t, ledger, trackId)
@@ -1234,7 +1232,7 @@ func TestExecuteReplace_NoFallbackRetryWhenTheFallbackAlreadyRan(t *testing.T) {
 	first := &findStubSource{name: "ytmsearch"}
 	svc := newTestAcquireService(ledger, service.NewSourceRegistryWithFallback([]ports.AudioSource{first}, []ports.AudioSource{unresolvedBroken}), store)
 
-	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err == nil {
+	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err == nil {
 		t.Fatal("ExecuteReplace = nil, want the download failure")
 	}
 	if unresolvedBroken.finds != 1 {
@@ -1251,7 +1249,7 @@ func TestExecuteReplace_FailsCleanlyWhenNoFactIdentifiesTheCurrentFile(t *testin
 	source := &findStubSource{name: "ytmsearch", found: []domain.AudioCandidate{titledCandidate("https://www.youtube.com/watch?v=otherAAAAAA")}}
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(source), store)
 
-	err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId})
+	err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId})
 
 	if !errors.Is(err, service.ErrReplaceFactMissing) {
 		t.Fatalf("ExecuteReplace = %v, want ErrReplaceFactMissing", err)
@@ -1289,7 +1287,7 @@ func TestExecuteReplace_TheStoredLengthIsNotTheTarget(t *testing.T) {
 	source := &lengthRecordingSource{}
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(source), store, withServiceResolver(resolver))
 
-	_ = svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId})
+	_ = svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId})
 
 	if len(resolver.queries) != 1 || resolver.queries[0].DurationSeconds != 0 {
 		t.Errorf("resolver queries = %+v, want one with no length: the stored 112 s is not a target", resolver.queries)
@@ -1372,7 +1370,7 @@ func TestExecuteReplace_FingerprintsTheStoredFileOnce(t *testing.T) {
 			svc := newTestAcquireService(ledger, service.NewSourceRegistry(newAudioSource{}), store,
 				withServiceIdentifier(identifier), withServiceStoredAudio(storedBytesReader{store: store}))
 
-			if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
+			if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
 				t.Fatalf("ExecuteReplace: %v", err)
 			}
 
@@ -1396,7 +1394,7 @@ func TestExecuteReplace_AFailedStoredCopyIsLoggedAndTheReplaceStillRuns(t *testi
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(newAudioSource{}), store,
 		withServiceIdentifier(identifier), withServiceStoredAudio(storedBytesReader{store: store, err: errors.New("object storage unavailable")}))
 
-	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
+	if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
 		t.Fatalf("ExecuteReplace: %v, want the replace to carry on without the stored fingerprint", err)
 	}
 
@@ -1426,7 +1424,7 @@ func TestExecuteReplace_TheStoredCopyWorkspaceIsRemovedWhateverTheOutcome(t *tes
 				withServiceIdentifier(&contentRecordingIdentifier{}),
 				withServiceStoredAudio(storedBytesReader{store: store, err: copyErr}))
 
-			if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
+			if err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}); err != nil {
 				t.Fatalf("ExecuteReplace: %v", err)
 			}
 
@@ -1520,7 +1518,7 @@ func replaceOfAnUnknownSource(t *testing.T, source *uploadsByBytesSource, identi
 		options = append(options, withServiceStoredAudio(readerFor(store)))
 	}
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(source), store, options...)
-	return store, svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId})
+	return store, svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId})
 }
 
 func storesBytes(store *bytesAudioStore, want string) bool {
@@ -1624,7 +1622,7 @@ func TestExecuteReplace_AnOutageWithOnlyTheCurrentFileLeftIsSourceUnavailableAnd
 		withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: recordingMBID, Duration: music.KnownTrackLength(112)}}),
 		withServiceIdentifier(identifier), withServiceStoredAudio(storedBytesReader{store: store}), withServiceRejections(rejections))
 
-	err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId})
+	err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId})
 
 	if service.FailureCodeOf(err) != string(music.FailureSourceUnavailable) {
 		t.Errorf("failure code = %q (%v), want source_unavailable: a source was down and the only candidate left was the current file", service.FailureCodeOf(err), err)
@@ -1649,7 +1647,7 @@ func TestExecuteReplace_TheCurrentFileIsFoundWithoutAResolvedRecording(t *testin
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(source), store,
 		withServiceResolver(&stubResolver{}), withServiceIdentifier(identifier), withServiceStoredAudio(storedBytesReader{store: store}))
 
-	err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId})
+	err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId})
 	if err != nil {
 		t.Fatalf("ExecuteReplace: %v, want the other upload stored", err)
 	}
@@ -1704,13 +1702,13 @@ func TestExecute_ExcludesTheUsersRejectedSources(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			userId := ids.NewUserId(uuid.New())
+			userId := ids.NewUserId(ids.Real())
 			ledger := memory.NewLedger()
 			track := prodOverTrack(t, ledger, userId, tt.settle)
 			searcher := &fakeAudioSearcher{searchResults: prodOverCandidates(), downloadErr: errors.New("boom")}
 			svc := newTestAcquireService(ledger, fakeRegistry(searcher), newFakeAudioStore())
 
-			_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+			_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 			if len(searcher.downloadURLs) != 1 || searcher.downloadURLs[0] != prodOverCurrentSource {
 				t.Errorf("download attempts = %v, want only %q", searcher.downloadURLs, prodOverCurrentSource)
@@ -1720,13 +1718,13 @@ func TestExecute_ExcludesTheUsersRejectedSources(t *testing.T) {
 }
 
 func TestExecute_FailsRatherThanDownloadTheOnlyCandidateTheUserRejected(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := prodOverTrack(t, ledger, userId, func(*ledgerTrack) {})
 	searcher := &fakeAudioSearcher{searchResults: prodOverCandidates()[:1], downloadErr: errors.New("boom")}
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), newFakeAudioStore())
 
-	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	if len(searcher.downloadURLs) != 0 {
 		t.Errorf("download attempts = %v, want none: the only candidate is the one the user rejected", searcher.downloadURLs)
@@ -1734,7 +1732,7 @@ func TestExecute_FailsRatherThanDownloadTheOnlyCandidateTheUserRejected(t *testi
 }
 
 func TestExecuteReplace_StillExcludesTheUsersRejectedSourcesAndTheCurrentOne(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := prodOverTrack(t, ledger, userId, func(track *ledgerTrack) {
 		makeReady(track, "lucki/watch-my-back/over.mp3")
@@ -1753,7 +1751,7 @@ func TestExecuteReplace_StillExcludesTheUsersRejectedSourcesAndTheCurrentOne(t *
 	searcher := &fakeAudioSearcher{searchResults: append(prodOverCandidates(), other), downloadErr: errors.New("boom")}
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), store)
 
-	_ = svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	_ = svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	if len(searcher.downloadURLs) != 1 || searcher.downloadURLs[0] != other.URL {
 		t.Errorf("download attempts = %v, want only %q", searcher.downloadURLs, other.URL)
@@ -1785,7 +1783,7 @@ func TestExecute_AMissingFileTriesItsStoredSourceFirst(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			userId := ids.NewUserId(uuid.New())
+			userId := ids.NewUserId(ids.Real())
 			ledger := memory.NewLedger()
 			track := readyTrackWithSource(t, ledger, userId, "u/a/b/c.mp3", storedSource)
 			track.RejectedSourceKeys = tt.rejected
@@ -1805,7 +1803,7 @@ func TestExecute_AMissingFileTriesItsStoredSourceFirst(t *testing.T) {
 			registry := service.NewSourceRegistry(savedlink.MustNewSource(searcherDownloads{searcher}, savedlink.NoPageReader()), searcher)
 			svc := newTestAcquireService(ledger, registry, newFakeAudioStore())
 
-			_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+			_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 			firstWindow := searcher.downloadURLs[:min(2, len(searcher.downloadURLs))]
 			if got := slices.Contains(firstWindow, storedSource); got != tt.inWindow {
@@ -1820,7 +1818,7 @@ func TestExecute_AMissingFileTriesItsStoredSourceFirst(t *testing.T) {
 
 func TestExecuteReplace_NeverOffersTheCurrentSourceAsTheKnownOne(t *testing.T) {
 	const storedSource = "https://music.youtube.com/watch?v=NxTPVbk-FZQ"
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := readyTrackWithSource(t, ledger, userId, "u/a/b/c.mp3", storedSource)
 	store := newFakeAudioStore()
@@ -1836,7 +1834,7 @@ func TestExecuteReplace_NeverOffersTheCurrentSourceAsTheKnownOne(t *testing.T) {
 	registry := service.NewSourceRegistry(savedlink.MustNewSource(searcherDownloads{searcher}, savedlink.NoPageReader()), searcher)
 	svc := newTestAcquireService(ledger, registry, store)
 
-	_ = svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	_ = svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	if len(searcher.downloadURLs) != 1 || searcher.downloadURLs[0] != rival.URL {
 		t.Errorf("download attempts = %v, want only %q", searcher.downloadURLs, rival.URL)
@@ -1844,7 +1842,7 @@ func TestExecuteReplace_NeverOffersTheCurrentSourceAsTheKnownOne(t *testing.T) {
 }
 
 func TestExecuteReplace_NeverFetchesTheCurrentSourceAgainEvenWhenItRanksFirst(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	wrongURL := "https://youtube.com/watch?v=wrongwrong1"
 	track := readyTrackWithSource(t, ledger, userId, "u/a/b/c.mp3", wrongURL)
@@ -1861,7 +1859,7 @@ func TestExecuteReplace_NeverFetchesTheCurrentSourceAgainEvenWhenItRanksFirst(t 
 	searcher := &fakeAudioSearcher{searchResults: results, downloadErr: errors.New("boom")}
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), store)
 
-	_ = svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	_ = svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	if len(searcher.downloadURLs) != 1 || searcher.downloadURLs[0] != otherURL {
 		t.Errorf("download attempts = %v, want only %q, never the current source %q", searcher.downloadURLs, otherURL, wrongURL)
@@ -1883,7 +1881,7 @@ func (lowConfidenceSource) Find(_ context.Context, _ domain.FindRequest) ([]doma
 
 func acquireLowConfidence(t *testing.T, opts ...any) (ledgerTrack, error) {
 	t.Helper()
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := newLedgerTrack(userId, "Blinding Lights", "The Weeknd", "After Hours")
 	track.StoredDuration = music.KnownTrackLength(200)
@@ -1894,7 +1892,7 @@ func acquireLowConfidence(t *testing.T, opts ...any) (ledgerTrack, error) {
 			withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: "mb-blinding"}}),
 			withServiceIdentifier(&stubIdentifier{}),
 		}, opts...)...)
-	err := svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 	return storedTrack(t, ledger, track), err
 }
 
@@ -1915,7 +1913,7 @@ func TestExecute_AConfiguredZeroFloorIsHonoured(t *testing.T) {
 
 func retryWithBasis(t *testing.T, catalogLength float64, identity domain.ResolvedRecording, prior []domain.PriorRejection, urls ...string) *fakeAudioSearcher {
 	t.Helper()
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := queuedTrack(t, ledger, userId)
 	if catalogLength > 0 {
@@ -1929,7 +1927,7 @@ func retryWithBasis(t *testing.T, catalogLength float64, identity domain.Resolve
 	rejections.Seed(track.ID, prior...)
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), newFakeAudioStore(),
 		withServiceRejections(rejections), withServiceResolver(&stubResolver{identity: identity}))
-	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 	return searcher
 }
 
@@ -2021,7 +2019,7 @@ func TestExecute_AStaleRejectionDoesNotReviveASourceRejectedOnTheSameBasis(t *te
 }
 
 func TestExecuteReplace_RetriesAPriorRejectionJudgedOnAnotherLength(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := readyTrackWithSource(t, ledger, userId, "u/a/b/c.mp3", "https://youtube.com/watch?v=wrongwrong1")
 	track = withCatalogLength(t, ledger, track, 200)
@@ -2041,7 +2039,7 @@ func TestExecuteReplace_RetriesAPriorRejectionJudgedOnAnotherLength(t *testing.T
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), store,
 		withServiceRejections(rejections), withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: runMBID}}))
 
-	_ = svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	_ = svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	if !slices.Contains(searcher.downloadURLs, drmURL) {
 		t.Errorf("download attempts = %v, want %q retried: its rejection was judged on 150s, the replace run expects 200s", searcher.downloadURLs, drmURL)
@@ -2064,14 +2062,14 @@ func (stalledSource) Fetch(ctx context.Context, _ domain.AudioCandidate, _ strin
 
 func executeAfterOwnTimeBudget(t *testing.T, attempt int) (ledgerTrack, *recordingPublisher, error) {
 	t.Helper()
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	track := newLedgerTrack(userId, "Song", "Artist", "Album")
 	ledger := memory.NewLedger()
 	ledger.Seed(track)
 	pub := newRecordingPublisher()
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(stalledSource{}), newFakeAudioStore(), withServiceEvents(pub), withTestAcquireTimeout(time.Millisecond))
 
-	execErr := svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID, Attempt: attempt, SchedulerOwned: true})
+	execErr := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID, Attempt: attempt, SchedulerOwned: true})
 
 	return storedTrack(t, ledger, track), pub, execErr
 }
@@ -2128,7 +2126,7 @@ type replaceFixture struct {
 
 func newReplaceFixture(t *testing.T, searcher *fakeAudioSearcher, attempt int) replaceFixture {
 	t.Helper()
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	track := readyTrackWithSource(t, ledger, userId, "u/a/b/c.mp3", "https://youtube.com/watch?v=wrongwrong1")
 	store := newFakeAudioStore()
@@ -2142,7 +2140,7 @@ func newReplaceFixture(t *testing.T, searcher *fakeAudioSearcher, attempt int) r
 func TestExecuteReplace_ATransientOutageBelowTheCapIsRetried(t *testing.T) {
 	for attempt := 1; attempt < service.MaxAcquisitionAttempts; attempt++ {
 		f := newReplaceFixture(t, transientSearchFailure(), attempt)
-		err := f.svc.ExecuteReplace(context.Background(), f.run)
+		err := f.svc.ExecuteReplace(t.Context(), f.run)
 		stored, store, pub := storedTrack(t, f.ledger, f.track), f.store, f.pub
 
 		if !errors.Is(err, service.ErrAcquisitionRetryable) {
@@ -2162,7 +2160,7 @@ func TestExecuteReplace_ATransientOutageBelowTheCapIsRetried(t *testing.T) {
 
 func TestExecuteReplace_ATransientOutageOnTheLastAttemptFails(t *testing.T) {
 	f := newReplaceFixture(t, transientSearchFailure(), service.MaxAcquisitionAttempts)
-	err := f.svc.ExecuteReplace(context.Background(), f.run)
+	err := f.svc.ExecuteReplace(t.Context(), f.run)
 	stored, pub := storedTrack(t, f.ledger, f.track), f.pub
 
 	if err == nil || errors.Is(err, service.ErrAcquisitionRetryable) {
@@ -2178,11 +2176,11 @@ func TestExecuteReplace_ATransientOutageOnTheLastAttemptFails(t *testing.T) {
 
 func TestReplaceGated_ATransientOutageBelowTheCapIsNotRetried(t *testing.T) {
 	f := newReplaceFixture(t, transientSearchFailure(), 1)
-	snapshot, err := f.ledger.Get(context.Background(), f.track.ID, f.userId)
+	snapshot, err := f.ledger.Get(t.Context(), f.track.ID, f.userId)
 	if err != nil || snapshot == nil {
 		t.Fatalf("load track: snapshot = %v, err = %v", snapshot, err)
 	}
-	_, err = f.svc.ReplaceGated(context.Background(), f.run, snapshot, service.ReplacementGate{})
+	_, err = f.svc.ReplaceGated(t.Context(), f.run, snapshot, service.ReplacementGate{})
 
 	if err == nil || errors.Is(err, service.ErrAcquisitionRetryable) {
 		t.Errorf("err = %v, want a terminal failure: the upgrade lane keeps its own retry policy", err)
@@ -2190,14 +2188,14 @@ func TestReplaceGated_ATransientOutageBelowTheCapIsNotRetried(t *testing.T) {
 }
 
 func TestExecute_AWorkerThatLostItsLeaseDoesNotFailTheTrack(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	track := newLedgerTrack(userId, "Song", "Artist", "Album")
 	track.ClaimNumber = 2
 	ledger := memory.NewLedger()
 	ledger.Seed(track)
 	svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
 
-	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID, Claim: 1})
+	_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID, Claim: 1})
 
 	if got := committedTrack(t, ledger, track.ID).Status; got != domain.TrackPending {
 		t.Errorf("status = %v, want pending: the new lease owner is still downloading", got)
@@ -2205,14 +2203,14 @@ func TestExecute_AWorkerThatLostItsLeaseDoesNotFailTheTrack(t *testing.T) {
 }
 
 func TestExecute_AWorkerHoldingTheCurrentLeaseStillFailsTheTrack(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	track := newLedgerTrack(userId, "Song", "Artist", "Album")
 	track.ClaimNumber = 2
 	ledger := memory.NewLedger()
 	ledger.Seed(track)
 	svc := newTestAcquireService(ledger, fakeRegistry(&fakeAudioSearcher{}), newFakeAudioStore())
 
-	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID, Claim: 2})
+	_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID, Claim: 2})
 
 	if got := committedTrack(t, ledger, track.ID).Status; got != domain.TrackFailed {
 		t.Errorf("status = %v, want failed", got)
@@ -2231,14 +2229,14 @@ func TestExecute_AWorkerThatLostItsLeaseCannotLandItsDownload(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			userId := ids.NewUserId(uuid.New())
+			userId := ids.NewUserId(ids.Real())
 			track := newLedgerTrack(userId, "Blinding Lights", "The Weeknd", "After Hours")
 			track.ClaimNumber = 2
 			ledger := memory.NewLedger(track)
 			store := &bytesAudioStore{objects: map[string]string{}}
 			svc := newTestAcquireService(ledger, service.NewSourceRegistry(newAudioSource{}), store)
 
-			_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID, Claim: tc.held})
+			_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID, Claim: tc.held})
 
 			row := committedTrack(t, ledger, track.ID)
 			if row.Status != tc.wantStatus {
@@ -2261,7 +2259,7 @@ func TestExecuteReplace_AWorkerThatLostItsLeaseLeavesTheServingAudioInPlace(t *t
 	ledger.Seed(row)
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(newAudioSource{}), store)
 
-	_ = svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: trackId, Claim: 1})
+	_ = svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId, Claim: 1})
 
 	got := committedTrack(t, ledger, trackId)
 	if got.Status != domain.TrackReady || got.AudioRef == nil || *got.AudioRef != originalRef {
@@ -2273,7 +2271,7 @@ func TestExecuteReplace_AWorkerThatLostItsLeaseLeavesTheServingAudioInPlace(t *t
 }
 
 func TestExecute_TheSourceIsAskedWithTheCatalogFacts(t *testing.T) {
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	ledger := memory.NewLedger()
 	explicit := true
 	sources := []domain.CatalogSource{
@@ -2289,7 +2287,7 @@ func TestExecute_TheSourceIsAskedWithTheCatalogFacts(t *testing.T) {
 	searcher := &fakeAudioSearcher{}
 	svc := newTestAcquireService(ledger, fakeRegistry(searcher), newFakeAudioStore())
 
-	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
+	_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: track.ID})
 
 	if len(searcher.requests) != 1 {
 		t.Fatalf("source asked %d times, want 1", len(searcher.requests))
@@ -2354,7 +2352,7 @@ func TestReplaceGated_AMuxedFallbackIsSwappedForTheAudioOnlyStreamOfTheSameSourc
 		withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: "mb-blinding", MBIDs: []domain.MBID{"mb-blinding"}}}),
 		withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(domain.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}),
 	)
-	track, err := ledger.Get(context.Background(), trackId, userId)
+	track, err := ledger.Get(t.Context(), trackId, userId)
 	if err != nil || track == nil {
 		t.Fatalf("load track: %v %v", track, err)
 	}
@@ -2364,7 +2362,7 @@ func TestReplaceGated_AMuxedFallbackIsSwappedForTheAudioOnlyStreamOfTheSameSourc
 		FloorKbps: 112,
 	}
 
-	if _, err := svc.ReplaceGated(context.Background(), domain.AcquisitionJob{UserID: userId}, track, gate); err != nil {
+	if _, err := svc.ReplaceGated(t.Context(), domain.AcquisitionJob{UserID: userId}, track, gate); err != nil {
 		t.Fatalf("ReplaceGated: %v, want the 140 stream at 130 kbps admitted over the stored format 18 at 96", err)
 	}
 
@@ -2408,14 +2406,14 @@ func TestReplaceGated_AFileThatFitsTheCatalogLengthReplacesAStoredEditAtTheSameG
 		withServiceResolver(&stubResolver{identity: domain.ResolvedRecording{MBID: "mb-blinding", MBIDs: []domain.MBID{"mb-blinding"}}}),
 		withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(domain.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}),
 	)
-	track, err := ledger.Get(context.Background(), trackId, userId)
+	track, err := ledger.Get(t.Context(), trackId, userId)
 	if err != nil || track == nil {
 		t.Fatalf("load track: %v %v", track, err)
 	}
 	track.CatalogDuration = music.KnownTrackLength(285)
 	gate := service.ReplacementGate{Current: domain.GradeB, CatalogLength: music.KnownTrackLength(285), StoredLength: music.KnownTrackLength(231)}
 
-	if _, err := svc.ReplaceGated(context.Background(), domain.AcquisitionJob{UserID: userId}, track, gate); err != nil {
+	if _, err := svc.ReplaceGated(t.Context(), domain.AcquisitionJob{UserID: userId}, track, gate); err != nil {
 		t.Fatalf("ReplaceGated: %v, want the 285 s file admitted over the 231 s edit", err)
 	}
 
@@ -2444,12 +2442,12 @@ func TestReplaceGated_ASameGradeFileIsRefusedWhenTheLengthRescueDoesNotHold(t *t
 				withServiceIdentifier(&stubIdentifier{match: inPlaceMatch(domain.LinkedRecording{MBID: "mb-blinding", Title: "Blinding Lights", Artists: []string{"The Weeknd"}})}),
 				withServiceProber(&queueProber{durations: []float64{285, 285, 285}}),
 			)
-			track, err := ledger.Get(context.Background(), trackId, userId)
+			track, err := ledger.Get(t.Context(), trackId, userId)
 			if err != nil || track == nil {
 				t.Fatalf("load track: %v %v", track, err)
 			}
 
-			if _, err := svc.ReplaceGated(context.Background(), domain.AcquisitionJob{UserID: userId}, track, tc.gate); !errors.Is(err, service.ErrNotAnUpgrade) {
+			if _, err := svc.ReplaceGated(t.Context(), domain.AcquisitionJob{UserID: userId}, track, tc.gate); !errors.Is(err, service.ErrNotAnUpgrade) {
 				t.Fatalf("ReplaceGated = %v, want ErrNotAnUpgrade for the same-grade 285 s file", err)
 			}
 
@@ -2578,7 +2576,7 @@ type itsOnlyLoveTrack struct {
 
 func seedItsOnlyLove(t *testing.T, storedSeconds float64, sources []domain.CatalogSource) itsOnlyLoveTrack {
 	t.Helper()
-	userId := ids.NewUserId(uuid.New())
+	userId := ids.NewUserId(ids.Real())
 	track := newLedgerTrack(userId, "It's Only Love", "Bryan Adams", "Reckless")
 	isrc, mbid := "USAM18490008", domain.MBID(recklessMBID)
 	track.ISRC = &isrc
@@ -2628,7 +2626,7 @@ func TestRerecording_NoConfidentOriginalTakesTheOfficialRerecordingLabelledAsIt(
 			golden := seedItsOnlyLove(t, tc.storedSeconds, nil)
 			finder := findsGoldenRerecording()
 
-			if err := tc.run(golden.service(&itsOnlyLoveSources{}, finder), context.Background(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId}); err != nil {
+			if err := tc.run(golden.service(&itsOnlyLoveSources{}, finder), t.Context(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId}); err != nil {
 				t.Fatalf("run: %v, want the re-recording committed", err)
 			}
 
@@ -2653,7 +2651,7 @@ func TestRerecording_AFoundOriginalNeverAsksForARerecording(t *testing.T) {
 	golden := seedItsOnlyLove(t, 0, nil)
 	finder := findsGoldenRerecording()
 
-	if err := golden.service(&itsOnlyLoveSources{originalOnTopic: true}, finder).Execute(context.Background(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId}); err != nil {
+	if err := golden.service(&itsOnlyLoveSources{originalOnTopic: true}, finder).Execute(t.Context(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 
@@ -2686,7 +2684,7 @@ func TestRerecording_AFailedRerecordingTierKeepsTheOriginalFailure(t *testing.T)
 		t.Run(tc.name, func(t *testing.T) {
 			golden := seedItsOnlyLove(t, 0, nil)
 
-			err := golden.service(tc.sources, tc.finder).Execute(context.Background(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: service.MaxAcquisitionAttempts})
+			err := golden.service(tc.sources, tc.finder).Execute(t.Context(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: service.MaxAcquisitionAttempts})
 
 			if got := failureCodeOf(err); got != tc.wantCode {
 				t.Errorf("failure code = %q (%v), want %q", got, err, tc.wantCode)
@@ -2710,7 +2708,7 @@ func TestRerecording_AReplaceOfAFittingOriginalTakesNoRerecording(t *testing.T) 
 	golden := seedItsOnlyLove(t, 195, nil)
 	finder := findsGoldenRerecording()
 
-	err := golden.service(&itsOnlyLoveSources{}, finder).ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: service.MaxAcquisitionAttempts})
+	err := golden.service(&itsOnlyLoveSources{}, finder).ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: service.MaxAcquisitionAttempts})
 
 	if got := failureCodeOf(err); got != music.FailureNoConfidentMatch {
 		t.Errorf("failure code = %q (%v), want no_confident_match", got, err)
@@ -2741,7 +2739,7 @@ func TestRerecording_AReplaceOfAFileWhoseLengthIsUnknownTakesNoRerecording(t *te
 			golden.book.Seed(row)
 			finder := findsGoldenRerecording()
 
-			err := golden.service(&itsOnlyLoveSources{}, finder).ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: service.MaxAcquisitionAttempts})
+			err := golden.service(&itsOnlyLoveSources{}, finder).ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: service.MaxAcquisitionAttempts})
 
 			if got := failureCodeOf(err); got != music.FailureNoConfidentMatch {
 				t.Errorf("failure code = %q (%v), want no_confident_match from the search, not an earlier failure", got, err)
@@ -2758,12 +2756,12 @@ func TestRerecording_AGatedUpgradeNeverTakesARerecording(t *testing.T) {
 		golden := seedItsOnlyLove(t, storedSeconds, nil)
 		finder := findsGoldenRerecording()
 		sources := &itsOnlyLoveSources{}
-		track, err := golden.ledger.Get(context.Background(), golden.trackId, golden.userId)
+		track, err := golden.ledger.Get(t.Context(), golden.trackId, golden.userId)
 		if err != nil || track == nil {
 			t.Fatalf("load track: %v %v", track, err)
 		}
 
-		_, err = golden.service(sources, finder).ReplaceGated(context.Background(), domain.AcquisitionJob{UserID: golden.userId}, track, service.ReplacementGate{Current: domain.GradeD, CatalogLength: music.KnownTrackLength(195), StoredLength: music.KnownTrackLength(storedSeconds)})
+		_, err = golden.service(sources, finder).ReplaceGated(t.Context(), domain.AcquisitionJob{UserID: golden.userId}, track, service.ReplacementGate{Current: domain.GradeD, CatalogLength: music.KnownTrackLength(195), StoredLength: music.KnownTrackLength(storedSeconds)})
 
 		if err == nil {
 			t.Errorf("stored %v s: ReplaceGated succeeded, want the stored file kept", storedSeconds)
@@ -2784,7 +2782,7 @@ func TestRerecording_TheSecondSearchCarriesNoPinOrKnownURLOfTheOriginal(t *testi
 	}
 	golden := seedItsOnlyLove(t, 0, pins)
 	sources := &itsOnlyLoveSources{}
-	if err := acquireFromAKnownSourceURL(context.Background(), golden, sources); err != nil {
+	if err := acquireFromAKnownSourceURL(t.Context(), golden, sources); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 
@@ -2819,7 +2817,7 @@ func TestRerecording_AReplaceOfAGradeFFileTakesTheRerecording(t *testing.T) {
 	row.Evidence = json.RawMessage(`{"grade":"F"}`)
 	golden.book.Seed(row)
 
-	if err := golden.service(&itsOnlyLoveSources{}, findsGoldenRerecording()).ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId}); err != nil {
+	if err := golden.service(&itsOnlyLoveSources{}, findsGoldenRerecording()).ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId}); err != nil {
 		t.Fatalf("ExecuteReplace: %v, want the grade F file replaced by the re-recording", err)
 	}
 
@@ -2836,7 +2834,7 @@ func TestRerecording_EachPassRemembersItsRejectionsOnItsOwnBasis(t *testing.T) {
 		rejections := memory.NewRejectionRepo(clock.Now)
 		svc := golden.service(sources, findsGoldenRerecording(), withServiceRejections(rejections))
 
-		_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: service.MaxAcquisitionAttempts})
+		_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: service.MaxAcquisitionAttempts})
 
 		var drm []domain.CandidateRejectionRecord
 		for _, rec := range rejections.Recorded() {
@@ -2857,7 +2855,7 @@ func TestRerecording_AFailedSecondPassLeavesTheOriginalsRecordsAsIfNoSecondPassR
 		rejections := memory.NewRejectionRepo(clock.Now)
 		svc := golden.service(&itsOnlyLoveSources{rerecordingBroken: true}, finder, withServiceRejections(rejections))
 
-		_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: service.MaxAcquisitionAttempts})
+		_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: service.MaxAcquisitionAttempts})
 
 		records := rejections.Recorded()
 		for i := range records {
@@ -2902,7 +2900,7 @@ func TestRerecording_AnOutageOnOneSourceWithNoMatchOnTheOthersTakesNoRerecording
 		withServiceIdentifier(&stubIdentifier{}),
 		withServiceRerecordings(finder))
 
-	_ = svc.Execute(context.Background(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: service.MaxAcquisitionAttempts})
+	_ = svc.Execute(t.Context(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: service.MaxAcquisitionAttempts})
 
 	if len(finder.queries) != 0 {
 		t.Errorf("finder queries = %+v, want none after a source outage", finder.queries)
@@ -2924,7 +2922,7 @@ func TestRerecording_AReplaceWhoseRerecordingDownloadFailsLeavesTheTrackAsItWas(
 	svc := golden.service(sources, finder)
 
 	for run := 1; run <= 2; run++ {
-		err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: service.MaxAcquisitionAttempts})
+		err := svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: service.MaxAcquisitionAttempts})
 
 		if got := failureCodeOf(err); got != music.FailureNoConfidentMatch {
 			t.Errorf("run %d: failure code = %q (%v), want no_confident_match", run, got, err)
@@ -2966,7 +2964,7 @@ func TestRerecording_AnOriginalWhoseSoundCloudPinFailsToDownloadNeverAsksForARer
 		withServiceIdentifier(&stubIdentifier{}),
 		withServiceRerecordings(finder))
 
-	err := svc.Execute(context.Background(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: service.MaxAcquisitionAttempts})
+	err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: service.MaxAcquisitionAttempts})
 
 	if got := failureCodeOf(err); got != music.FailureDownloadFailed {
 		t.Errorf("failure code = %q (%v), want the original's download_failed kept", got, err)
@@ -2987,7 +2985,7 @@ func TestRerecording_ALabelNamingTheTrackItselfRunsNoSecondPass(t *testing.T) {
 	golden.book.Seed(row)
 	sources := &itsOnlyLoveSources{}
 
-	err := golden.service(sources, findsGoldenRerecording()).Execute(context.Background(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: service.MaxAcquisitionAttempts})
+	err := golden.service(sources, findsGoldenRerecording()).Execute(t.Context(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: service.MaxAcquisitionAttempts})
 
 	if got := failureCodeOf(err); got != music.FailureNoConfidentMatch {
 		t.Errorf("failure code = %q (%v), want no_confident_match", got, err)
@@ -3016,7 +3014,7 @@ func (s probeCancellingSource) Find(ctx context.Context, req domain.FindRequest)
 func TestRerecording_AJobCancelledDuringTheFirstPassNeverAsksForARerecording(t *testing.T) {
 	golden := seedItsOnlyLove(t, 0, nil)
 	finder := findsGoldenRerecording()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	sources := probeCancellingSource{&itsOnlyLoveSources{}, cancel}
 	svc := newTestAcquireService(golden.ledger, service.NewSourceRegistry(sources), golden.store,
@@ -3039,7 +3037,7 @@ func TestRerecording_TheRerecordingIsTaggedAndStoredUnderItsOwnLabels(t *testing
 	var tags domain.TrackTags
 	svc := golden.service(&itsOnlyLoveSources{}, findsGoldenRerecording(), withServiceTagger(&capturingTagger{tags: &tags}))
 
-	if err := svc.Execute(context.Background(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId}); err != nil {
+	if err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 
@@ -3071,7 +3069,7 @@ func TestRerecording_ASecondPassThatRunsOutOfTimeFailsAsATimeout(t *testing.T) {
 			withServiceResolver(pinnedRecordingResolver{}),
 			withServiceIdentifier(&stubIdentifier{}),
 			withServiceRerecordings(findsGoldenRerecording()))
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 		defer cancel()
 
 		err := svc.ExecuteReplace(ctx, domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId, Attempt: service.MaxAcquisitionAttempts})

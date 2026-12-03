@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/download/internal/adapters/ytdlp"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
@@ -21,7 +22,7 @@ const youTubeWatchURL = "https://youtube.com/watch?v=1"
 
 func cancelOnceFileExists(t *testing.T, path string) context.Context {
 	t.Helper()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	finished := make(chan struct{})
 	go func() {
 		defer close(finished)
@@ -49,7 +50,7 @@ func installYtDlp(t *testing.T, body string) string {
 	if err := os.WriteFile(filepath.Join(dir, "yt-dlp"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	dbtest.PrependPath(t, dir)
 	return calls
 }
 
@@ -174,7 +175,7 @@ func downloadWithScript(t *testing.T, body string) (domain.FetchedAudio, error) 
 	t.Helper()
 	outDir := t.TempDir()
 	installYtDlp(t, strings.ReplaceAll(body, "OUT", outDir))
-	return ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(context.Background(), youTubeWatchURL, outDir)
+	return ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(t.Context(), youTubeWatchURL, outDir)
 }
 
 func stubDownload(outDir string) string {

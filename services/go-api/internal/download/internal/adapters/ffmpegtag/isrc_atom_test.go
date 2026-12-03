@@ -3,7 +3,6 @@ package ffmpegtag_test
 import (
 	"altune/go-api/internal/download/internal/adapters/ffmpegtag"
 	"bytes"
-	"context"
 	"encoding/binary"
 	"os"
 	"path/filepath"
@@ -40,7 +39,7 @@ func TestTagger_WithAnISRCWritesTheFreeformAtomIntoTheTagList(t *testing.T) {
 	tags := fullTags
 	tags.ISRC = "USRC17607839"
 
-	if err := ffmpegtag.NewTagger(ffmpegProducing(t, fixture, ""), nil).Tag(context.Background(), path, tags); err != nil {
+	if err := ffmpegtag.NewTagger(ffmpegProducing(t, fixture, ""), nil).Tag(t.Context(), path, tags); err != nil {
 		t.Fatalf("Tag() = %v", err)
 	}
 
@@ -68,7 +67,7 @@ func TestTagger_AnISRCTheFileCannotTakeKeepsTheOriginalAndReportsIt(t *testing.T
 	tags.ISRC = "USRC17607839"
 	ffmpeg := ffmpegProducing(t, moovWithAnEmptyTagList(), "\nchmod 0400 \"$last\"")
 
-	err := ffmpegtag.NewTagger(ffmpeg, nil).Tag(context.Background(), path, tags)
+	err := ffmpegtag.NewTagger(ffmpeg, nil).Tag(t.Context(), path, tags)
 
 	if err == nil || !strings.Contains(err.Error(), "embed isrc") {
 		t.Errorf("Tag() = %v, want an embed isrc error", err)

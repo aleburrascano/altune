@@ -3,14 +3,13 @@ package background_test
 import (
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/logging"
-	"context"
 	"testing"
 )
 
 func TestGo_RunsFnAndClosesDoneWhenItReturns(t *testing.T) {
 	ran := false
 
-	<-background.Go(context.Background(), "test.go_ran", func() { ran = true })
+	<-background.Go(t.Context(), "test.go_ran", func() { ran = true })
 
 	if !ran {
 		t.Error("fn did not run before done closed")
@@ -19,7 +18,7 @@ func TestGo_RunsFnAndClosesDoneWhenItReturns(t *testing.T) {
 
 func TestGo_APanicInFnIsLoggedWithTheCallersRequestIDAndDoesNotCrash(t *testing.T) {
 	ring := captureDetachedLogs(t)
-	ctx := logging.ContextWithCorrelationID(context.Background(), "corr-go-1")
+	ctx := logging.ContextWithCorrelationID(t.Context(), "corr-go-1")
 
 	<-background.Go(ctx, "test.go_panic", func() { panic("worker exploded") })
 

@@ -10,12 +10,10 @@ import (
 	"errors"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 func TestListSearchHistoryService_Execute(t *testing.T) {
-	userID := ids.NewUserId(uuid.New())
+	userID := ids.NewUserId(ids.Real())
 
 	fixedEntries := []*domain.SearchHistoryEntry{
 		{
@@ -99,7 +97,7 @@ func TestListSearchHistoryService_Execute(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := memory.NewListHistory(t, tt.repo)
 
-			entries, err := svc.Execute(context.Background(), userID, tt.limit)
+			entries, err := svc.Execute(t.Context(), userID, tt.limit)
 
 			if tt.wantErr && err == nil {
 				t.Error("expected error, got nil")

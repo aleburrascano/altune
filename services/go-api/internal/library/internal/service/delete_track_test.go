@@ -8,7 +8,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/music"
-	"context"
+	"altune/go-api/internal/shared/timingtest"
 	"errors"
 	"strings"
 	"testing"
@@ -33,18 +33,13 @@ func TestNewDeleteTrackService_PanicsWithoutACollaborator(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			defer func() {
-				if recover() == nil {
-					t.Fatalf("construction without %s did not panic", tt.name)
-				}
-			}()
-			tt.make()
+			timingtest.ExpectPanic(t, "construction without "+tt.name+" did not panic", tt.make)
 		})
 	}
 }
 
 func TestDeleteTrackService_Execute(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	errRepo := errors.New("db error")
 
@@ -112,7 +107,7 @@ func TestDeleteTrack_KeepsAudioSharedWithAnotherTrack(t *testing.T) {
 	assertCollidesOnOneStorageKey(t, deleted, kept)
 	store.Seed(sharedAudioRef, []byte("audio"))
 
-	if err := service.NewDeleteTrackService(repo, store, events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)).Execute(context.Background(), userId, deleted.ID()); err != nil {
+	if err := service.NewDeleteTrackService(repo, store, events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)).Execute(t.Context(), userId, deleted.ID()); err != nil {
 		t.Fatalf("delete: %v", err)
 	}
 
@@ -128,7 +123,7 @@ func TestDeleteTrack_DeletesAudioOnTheLastReference(t *testing.T) {
 	only := librarytest.SeedReadyTrack(t, repo, userId, "Come Together", "Artist", "Abbey Road", sharedAudioRef)
 	store.Seed(sharedAudioRef, []byte("audio"))
 
-	if err := service.NewDeleteTrackService(repo, store, events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)).Execute(context.Background(), userId, only.ID()); err != nil {
+	if err := service.NewDeleteTrackService(repo, store, events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)).Execute(t.Context(), userId, only.ID()); err != nil {
 		t.Fatalf("delete: %v", err)
 	}
 
@@ -147,7 +142,7 @@ func TestDeleteTrack_QueuesTheOrphanWhenTheUsageCheckFails(t *testing.T) {
 	repo.ErrOnGetBy = errors.New("db error")
 
 	err := service.NewDeleteTrackService(repo, store, events.NoopPublisher(), &memory.Metrics{}, queue).
-		Execute(context.Background(), userId, track.ID())
+		Execute(t.Context(), userId, track.ID())
 
 	if !errors.Is(err, domain.ErrAudioOrphaned) {
 		t.Fatalf("delete err = %v, want ErrAudioOrphaned", err)
@@ -178,7 +173,7 @@ func assertCollidesOnOneStorageKey(t *testing.T, a, b *domain.Track) {
 }
 
 func TestDeleteTrackService_OrphanedDeleteMetric(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 
 	repo := memory.NewTrackRepo()
@@ -201,7 +196,7 @@ func TestDeleteTrackService_OrphanedDeleteMetric(t *testing.T) {
 }
 
 func TestDeleteTrackService_NoOrphanMetricOnCleanDelete(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 
 	repo := memory.NewTrackRepo()
@@ -225,7 +220,7 @@ func TestDeleteTrackService_LogsTheTrack(t *testing.T) {
 	repo := memory.NewTrackRepo()
 	track := librarytest.SeedTrack(t, repo, userId, "Track", "Artist", "Album")
 
-	if err := service.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)).Execute(context.Background(), userId, track.ID()); err != nil {
+	if err := service.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)).Execute(t.Context(), userId, track.ID()); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -242,7 +237,7 @@ func TestDeleteTrackService_OrphanLogNamesTheTrackAndAudio(t *testing.T) {
 	store := memory.NewAudioStore()
 	store.ErrOnDelete = errors.New("s3 down")
 
-	err := service.NewDeleteTrackService(repo, store, events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)).Execute(context.Background(), userId, track.ID())
+	err := service.NewDeleteTrackService(repo, store, events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)).Execute(t.Context(), userId, track.ID())
 	if !errors.Is(err, domain.ErrAudioOrphaned) {
 		t.Fatalf("error = %v, want ErrAudioOrphaned", err)
 	}

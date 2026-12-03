@@ -10,6 +10,7 @@ import (
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"fmt"
@@ -52,7 +53,7 @@ func (f *orphanFixture) orphan(t *testing.T, ref string) {
 	track := librarytest.SeedReadyTrack(t, f.repo, librarytest.UserId(), "Title", "Artist", "Album", ref)
 	f.store.Seed(ref, []byte("audio"))
 	f.store.ErrOnDelete = errors.New("storage unavailable")
-	if err := f.del.Execute(context.Background(), librarytest.UserId(), track.ID()); !errors.Is(err, domain.ErrAudioOrphaned) {
+	if err := f.del.Execute(t.Context(), librarytest.UserId(), track.ID()); !errors.Is(err, domain.ErrAudioOrphaned) {
 		t.Fatalf("delete err = %v, want ErrAudioOrphaned", err)
 	}
 	f.store.ErrOnDelete = nil
@@ -60,7 +61,7 @@ func (f *orphanFixture) orphan(t *testing.T, ref string) {
 
 func (f *orphanFixture) run(t *testing.T) service.OrphanedAudioSweep {
 	t.Helper()
-	sweep, err := f.sweep.Execute(context.Background())
+	sweep, err := f.sweep.Execute(t.Context())
 	if err != nil {
 		t.Fatalf("sweep: %v", err)
 	}
@@ -69,7 +70,7 @@ func (f *orphanFixture) run(t *testing.T) service.OrphanedAudioSweep {
 
 func TestReconcile_SupersededAudioInsideTheGraceIsKeptAndReusedAudioIsReleasedAfter(t *testing.T) {
 	f := newOrphanFixture()
-	ctx := context.Background()
+	ctx := t.Context()
 	userId := librarytest.UserId()
 	f.store.Seed(orphanRef, []byte("audio"))
 	held := ports.OrphanedAudio{AudioRef: orphanRef, UserId: userId, TrackId: librarytest.NewTrackId(), NotBefore: clock.Now().Add(time.Hour)}
@@ -197,7 +198,7 @@ func TestReconcileOrphanedAudio_NeverDeletesReferencedAudio(t *testing.T) {
 				librarytest.SeedReadyTrack(t, f.repo, librarytest.UserId(), "Title", "Artist", "Album", orphanRef)
 				f.store.Seed(orphanRef, []byte("audio"))
 				f.store.Seed(replaceRef, []byte("staged"))
-				if err := f.queue.RecordOrphanedAudio(context.Background(), ports.OrphanedAudio{AudioRef: replaceRef, UserId: librarytest.UserId()}); err != nil {
+				if err := f.queue.RecordOrphanedAudio(t.Context(), ports.OrphanedAudio{AudioRef: replaceRef, UserId: librarytest.UserId()}); err != nil {
 					t.Fatal(err)
 				}
 			},
@@ -236,7 +237,7 @@ func TestReconcileOrphanedAudio_UsageCheckErrorNeverDeletes(t *testing.T) {
 	f.orphan(t, orphanRef)
 	f.queue.ErrOnUsage = errors.New("db down")
 
-	if _, err := f.sweep.Execute(context.Background()); err == nil {
+	if _, err := f.sweep.Execute(t.Context()); err == nil {
 		t.Fatal("sweep err = nil, want the usage-check failure surfaced")
 	}
 	if _, ok := f.store.Files[orphanRef]; !ok {
@@ -268,7 +269,7 @@ func TestOrphanedAudio_DegradesWithoutMigration(t *testing.T) {
 
 	f.orphan(t, orphanRef)
 
-	if got, err := f.sweep.Execute(context.Background()); err != nil || got != (service.OrphanedAudioSweep{}) {
+	if got, err := f.sweep.Execute(t.Context()); err != nil || got != (service.OrphanedAudioSweep{}) {
 		t.Errorf("sweep = %+v, %v; want an idle, successful run", got, err)
 	}
 	if _, ok := f.store.Files[orphanRef]; !ok {
@@ -279,7 +280,7 @@ func TestOrphanedAudio_DegradesWithoutMigration(t *testing.T) {
 func TestReconcileOrphanedAudio_ListErrorFailsRun(t *testing.T) {
 	f := newOrphanFixture()
 	f.queue.ErrOnList = errors.New("db down")
-	if _, err := f.sweep.Execute(context.Background()); err == nil {
+	if _, err := f.sweep.Execute(t.Context()); err == nil {
 		t.Error("sweep err = nil, want the list failure surfaced")
 	}
 }
@@ -356,7 +357,7 @@ func TestReconcileOrphanedAudio_AbortedRunLogsItsPartialCounts(t *testing.T) {
 	f.orphan(t, unanswerableRef)
 	f.sweep = service.NewReconcileOrphanedAudioService(usageUnanswerableFor{f.queue, unanswerableRef}, f.store, &librarytest.Metrics{}, service.AlwaysEnabled)
 
-	if _, err := f.sweep.Execute(context.Background()); err == nil {
+	if _, err := f.sweep.Execute(t.Context()); err == nil {
 		t.Fatal("sweep err = nil, want the usage-check failure surfaced")
 	}
 
@@ -375,12 +376,7 @@ func TestNewReconcileOrphanedAudioService_RefusesAMissingCollaborator(t *testing
 		"no sweep switch": func() { service.NewReconcileOrphanedAudioService(queue, store, &librarytest.Metrics{}, nil) },
 	} {
 		t.Run(name, func(t *testing.T) {
-			defer func() {
-				if recover() == nil {
-					t.Fatal("construction succeeded, want a panic at construction")
-				}
-			}()
-			build()
+			timingtest.ExpectPanic(t, "construction succeeded, want a panic at construction", build)
 		})
 	}
 }

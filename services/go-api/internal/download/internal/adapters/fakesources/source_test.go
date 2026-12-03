@@ -9,6 +9,7 @@ import (
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/shared/childprocess"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/music"
 	"context"
 	"encoding/json"
@@ -33,7 +34,7 @@ var fixtureClip = []byte("one clip of fixture audio")
 func fetchedSize(t *testing.T, seconds float64) int {
 	t.Helper()
 	outDir := t.TempDir()
-	fetched, err := fakesources.NewArtTrackSource(fixtureClip).Fetch(context.Background(), downloadtest.Candidate("", downloadtest.WithDuration(seconds)), outDir)
+	fetched, err := fakesources.NewArtTrackSource(fixtureClip).Fetch(t.Context(), downloadtest.Candidate("", downloadtest.WithDuration(seconds)), outDir)
 	if err != nil {
 		t.Fatalf("Fetch(%v): %v", seconds, err)
 	}
@@ -69,7 +70,7 @@ func TestSource_FetchTilesTheClipToCoverTheDurationWithinBounds(t *testing.T) {
 
 func TestSource_FetchWritesDirectlyInOutDir(t *testing.T) {
 	outDir := t.TempDir()
-	fetched, err := fakesources.NewArtTrackSource(fixtureClip).Fetch(context.Background(), downloadtest.Candidate("", downloadtest.WithDuration(212)), outDir)
+	fetched, err := fakesources.NewArtTrackSource(fixtureClip).Fetch(t.Context(), downloadtest.Candidate("", downloadtest.WithDuration(212)), outDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +93,7 @@ func TestSource_NoBinaryEmbedsAudio(t *testing.T) {
 
 func TestSource_FetchWritesTheClipItWasGiven(t *testing.T) {
 	for _, source := range []ports.AudioSource{fakesources.NewArtTrackSource(fixtureClip), fakesources.NewUploadSource(fixtureClip)} {
-		fetched, err := source.Fetch(context.Background(), downloadtest.Candidate(""), t.TempDir())
+		fetched, err := source.Fetch(t.Context(), downloadtest.Candidate(""), t.TempDir())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -107,7 +108,7 @@ func TestSource_FetchWritesTheClipItWasGiven(t *testing.T) {
 }
 
 func TestSource_FetchRefusesCancelledContext(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	outDir := t.TempDir()
 	if _, err := fakesources.NewArtTrackSource(fixtureClip).Fetch(ctx, downloadtest.Candidate(""), outDir); err == nil {
@@ -144,14 +145,14 @@ func fakeYtDlpPrinting(t *testing.T, entry map[string]any) {
 	if err := os.WriteFile(filepath.Join(dir, "yt-dlp"), []byte(script), 0o755); err != nil {
 		t.Fatalf("write fake yt-dlp: %v", err)
 	}
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	dbtest.PrependPath(t, dir)
 }
 
 func prodUpload(t *testing.T, req domain.FindRequest, entry map[string]any) domain.AudioCandidate {
 	t.Helper()
 	fakeYtDlpPrinting(t, entry)
 	source := ytdlp.NewSource(ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}))
-	found, err := source.Find(context.Background(), req)
+	found, err := source.Find(t.Context(), req)
 	if err != nil || len(found) == 0 {
 		t.Fatalf("yt-dlp source found %v err %v, want a candidate", found, err)
 	}
@@ -197,7 +198,7 @@ func TestFind_UnknownDurationBecomesTheDefaultLength(t *testing.T) {
 
 func findOne(t *testing.T, s ports.AudioSource, req domain.FindRequest) domain.AudioCandidate {
 	t.Helper()
-	found, err := s.Find(context.Background(), req)
+	found, err := s.Find(t.Context(), req)
 	if err != nil || len(found) != 1 {
 		t.Fatalf("found %v err %v, want one candidate", found, err)
 	}

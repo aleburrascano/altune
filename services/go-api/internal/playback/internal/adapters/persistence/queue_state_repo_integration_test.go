@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/shared/clock/clocktest"
 	"altune/go-api/internal/shared/dbtest"
 	sharedids "altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/ids/idstest"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
@@ -15,7 +16,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -73,7 +73,7 @@ func singleConnPool(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("parse config: %v", err)
 	}
 	cfg.MaxConns = 1
-	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
+	pool, err := pgxpool.NewWithConfig(t.Context(), cfg)
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
@@ -104,8 +104,8 @@ func TestDeleteForUser_ErasesPersistedRow(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 
 	dropQueueStateOnCleanup(t, pool, userId)
 
@@ -134,7 +134,7 @@ func TestDeleteForUser_MissingRowIsNotAnError(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
 
-	if err := repo.DeleteForUser(context.Background(), sharedids.NewUserId(uuid.New())); err != nil {
+	if err := repo.DeleteForUser(t.Context(), sharedids.NewUserId(sharedids.Real())); err != nil {
 		t.Fatalf("deleting a user with no stored state must be a no-op, got: %v", err)
 	}
 }
@@ -143,8 +143,8 @@ func TestUpsert_OlderSnapshotDoesNotClobberNewer(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 
 	dropQueueStateOnCleanup(t, pool, userId)
 
@@ -175,8 +175,8 @@ func TestUpsert_NewerSnapshotStillApplies(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 
 	dropQueueStateOnCleanup(t, pool, userId)
 
@@ -204,8 +204,8 @@ func TestUpsert_FastInstanceClockDoesNotRejectLaterSave(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 
 	dropQueueStateOnCleanup(t, pool, userId)
 
@@ -234,8 +234,8 @@ func TestUpsert_SaveDelayedInPoolIsStillStale(t *testing.T) {
 	wide := dbtest.Pool(t)
 	narrow := singleConnPool(t)
 
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 	dropQueueStateOnCleanup(t, wide, userId)
 
 	held, err := narrow.Acquire(ctx)
@@ -279,8 +279,8 @@ func TestUpsert_SaveDelayedPastAnErasureDoesNotResurrectIt(t *testing.T) {
 	wide := dbtest.Pool(t)
 	narrow := singleConnPool(t)
 
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 	dropQueueStateOnCleanup(t, wide, userId)
 
 	if err := persistence.NewPostgresQueueStateRepository(wide, silentQueueStateMetrics{}, clock.Now).Upsert(ctx, stateAt(userId, 60000, clock.Now())); err != nil {
@@ -320,8 +320,8 @@ func TestUpsert_SaveDelayedPastAnErasureDoesNotResurrectIt(t *testing.T) {
 func TestUpsert_SaveBlockedOnTheErasureLockDoesNotResurrectIt(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 	dropQueueStateOnCleanup(t, pool, userId)
 
 	if err := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now).Upsert(ctx, stateAt(userId, 60000, clock.Now())); err != nil {
@@ -360,8 +360,8 @@ func TestUpsert_SaveBlockedOnTheErasureLockDoesNotResurrectIt(t *testing.T) {
 func TestDeleteForUser_ReapsRowsErasedPastTheFenceWindow(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
-	ctx := context.Background()
-	longErased, erasingNow := sharedids.NewUserId(uuid.New()), sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	longErased, erasingNow := sharedids.NewUserId(sharedids.Real()), sharedids.NewUserId(sharedids.Real())
 	dropQueueStateOnCleanup(t, pool, longErased)
 	dropQueueStateOnCleanup(t, pool, erasingNow)
 
@@ -392,8 +392,8 @@ func TestUpsert_SaveHandledAfterAnErasureStillApplies(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 
 	dropQueueStateOnCleanup(t, pool, userId)
 
@@ -423,8 +423,8 @@ func TestUpdatePosition_DelayedPastAnErasureDoesNotRecreateTheRow(t *testing.T) 
 	wide := dbtest.Pool(t)
 	narrow := singleConnPool(t)
 
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 	dropQueueStateOnCleanup(t, wide, userId)
 
 	seeded := stateAt(userId, 60000, clock.Now())
@@ -473,8 +473,8 @@ func TestDeleteForUser_ErasedRowEqualsEmptyQueueState(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 	dropQueueStateOnCleanup(t, pool, userId)
 
 	populated := &domain.QueueState{
@@ -560,15 +560,15 @@ func maxLengthQueue(t *testing.T, userId sharedids.UserId, trackIds []domain.Tra
 }
 
 func trk(name string) domain.TrackID {
-	return domain.TrackID(uuid.NewSHA1(uuid.NameSpaceOID, []byte(name)).String())
+	return domain.TrackID(idstest.Named(name).String())
 }
 
 func uuidTrackIds(n int) []domain.TrackID {
-	ids := make([]domain.TrackID, n)
-	for i := range ids {
-		ids[i] = domain.TrackID(uuid.NewString())
+	trackIds := make([]domain.TrackID, n)
+	for i := range trackIds {
+		trackIds[i] = domain.TrackID(sharedids.Real().String())
 	}
-	return ids
+	return trackIds
 }
 
 func cleanupUser(t *testing.T, q persistence.QueueStateDB, userId sharedids.UserId) {
@@ -580,10 +580,10 @@ func cleanupUser(t *testing.T, q persistence.QueueStateDB, userId sharedids.User
 
 func TestUpsert_UnchangedTrackListsAreNotRewritten(t *testing.T) {
 	dbtest.RequireIntegration(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	tx := dbtest.Tx(t)
 	repo := persistence.NewPostgresQueueStateRepository(tx, silentQueueStateMetrics{}, clock.Now)
-	userId := sharedids.NewUserId(uuid.New())
+	userId := sharedids.NewUserId(sharedids.Real())
 	trackIds := uuidTrackIds(maxQueueLength)
 	stored := storedQueueChunks(t, ctx, tx, repo, maxLengthQueue(t, userId, trackIds, 1000))
 
@@ -611,8 +611,8 @@ func TestUpsert_ChangedTrackListIsStillWritten(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 	cleanupUser(t, pool, userId)
 
 	if err := repo.Upsert(ctx, maxLengthQueue(t, userId, uuidTrackIds(maxQueueLength), 1000)); err != nil {
@@ -646,10 +646,10 @@ func positionAt(t *testing.T, userId sharedids.UserId, idx int, trackId string, 
 
 func TestUpdatePosition_WritesOnlyThePosition(t *testing.T) {
 	dbtest.RequireIntegration(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	tx := dbtest.Tx(t)
 	repo := persistence.NewPostgresQueueStateRepository(tx, silentQueueStateMetrics{}, clock.Now)
-	userId := sharedids.NewUserId(uuid.New())
+	userId := sharedids.NewUserId(sharedids.Real())
 	trackIds := uuidTrackIds(maxQueueLength)
 	stored := storedQueueChunks(t, ctx, tx, repo, maxLengthQueue(t, userId, trackIds, 1000))
 
@@ -680,8 +680,8 @@ func TestUpdatePosition_NeverOverwritesANewerFullQueue(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 	cleanupUser(t, pool, userId)
 	ids := []domain.TrackID{trk("a"), trk("b"), trk("c"), trk("d"), trk("e"), trk("f")}
 
@@ -706,8 +706,8 @@ func TestUpdatePosition_OrdersAgainstFullSavesBothWays(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 	cleanupUser(t, pool, userId)
 	ids := []domain.TrackID{trk("a"), trk("b"), trk("c"), trk("d"), trk("e"), trk("f")}
 
@@ -736,8 +736,8 @@ func TestUpdatePosition_DoesNotLandOnADifferentQueue(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 	cleanupUser(t, pool, userId)
 
 	if err := repo.UpdatePosition(ctx, positionAt(t, userId, 0, string(trk("a")), 1, 0)); !errors.Is(err, domain.ErrQueuePositionMismatch) {
@@ -800,8 +800,8 @@ func TestUpdatePosition_QueueReplacedDuringItsLockWaitTellsTheClientToResync(t *
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 	cleanupUser(t, pool, userId)
 
 	if err := repo.Upsert(ctx, maxLengthQueue(t, userId, []domain.TrackID{trk("a"), trk("b"), trk("c"), trk("d"), trk("e"), trk("f")}, 1000)); err != nil {
@@ -828,8 +828,8 @@ func TestUpdatePosition_AppliesOverAFullSaveItWaitedOut(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 	cleanupUser(t, pool, userId)
 	ids := []domain.TrackID{trk("a"), trk("b"), trk("c"), trk("d"), trk("e"), trk("f")}
 
@@ -861,8 +861,8 @@ func TestUpdatePosition_HandledBeforeTheFullSaveItWaitedOutStaysStale(t *testing
 	)
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 	cleanupUser(t, pool, userId)
 	ids := []domain.TrackID{trk("a"), trk("b"), trk("c"), trk("d"), trk("e"), trk("f")}
 
@@ -890,8 +890,8 @@ func TestUpsert_SaveStampedWithinTheGraceAfterAnErasureIsRefused(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 	dropQueueStateOnCleanup(t, pool, userId)
 
 	if err := repo.Upsert(ctx, stateAt(userId, 60000, clock.Now())); err != nil {
@@ -917,8 +917,8 @@ func TestUpsert_SaveStampedWithinTheGraceAfterAnErasureIsRefused(t *testing.T) {
 func TestReapErasedStates_DropsOnlyTombstonesPastTheFenceWindow(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
-	ctx := context.Background()
-	old, recent := sharedids.NewUserId(uuid.New()), sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	old, recent := sharedids.NewUserId(sharedids.Real()), sharedids.NewUserId(sharedids.Real())
 	dropQueueStateOnCleanup(t, pool, old)
 	dropQueueStateOnCleanup(t, pool, recent)
 	for id, age := range map[sharedids.UserId]int64{old: int64(erasureFenceWindow.Seconds()) + 60, recent: 60} {
@@ -954,8 +954,8 @@ func TestUpdatePosition_MatchesALegacyNonCanonicalStoredId(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
-	ctx := context.Background()
-	userId := sharedids.NewUserId(uuid.New())
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
 	cleanupUser(t, pool, userId)
 	const canonical = "3f2504e0-4f89-11d3-9a0c-0305e82c3301"
 	legacy := []string{

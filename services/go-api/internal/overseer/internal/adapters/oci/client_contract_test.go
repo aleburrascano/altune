@@ -65,7 +65,7 @@ func TestCurrentPeriodSpendSummarizes(t *testing.T) {
 			item("COMPUTE", "USD", 5),
 		}},
 	}}
-	spend, err := newTestClient(f).CurrentPeriodSpend(context.Background())
+	spend, err := newTestClient(f).CurrentPeriodSpend(t.Context())
 	if err != nil {
 		t.Fatalf("CurrentPeriodSpend = %v, want nil", err)
 	}
@@ -88,7 +88,7 @@ func TestCurrentPeriodSpendSummarizes(t *testing.T) {
 
 func TestCurrentPeriodSpendReadsMonthlyCost(t *testing.T) {
 	f := &fakeUsageAPI{}
-	if _, err := newTestClient(f).CurrentPeriodSpend(context.Background()); err != nil {
+	if _, err := newTestClient(f).CurrentPeriodSpend(t.Context()); err != nil {
 		t.Fatalf("CurrentPeriodSpend = %v", err)
 	}
 	d := f.got.RequestSummarizedUsagesDetails
@@ -112,7 +112,7 @@ func TestSpendCarriesNoOCIIdentifier(t *testing.T) {
 			item("COMPUTE", "USD", 10),
 		}},
 	}}
-	spend, err := newTestClient(f).CurrentPeriodSpend(context.Background())
+	spend, err := newTestClient(f).CurrentPeriodSpend(t.Context())
 	if err != nil {
 		t.Fatalf("CurrentPeriodSpend = %v", err)
 	}
@@ -141,7 +141,7 @@ func (fakeServiceError) Error() string           { return "Service error: " + fa
 
 func TestServiceErrorSanitisedBeforeLog(t *testing.T) {
 	f := &fakeUsageAPI{err: fakeServiceError{}}
-	_, err := newTestClient(f).CurrentPeriodSpend(context.Background())
+	_, err := newTestClient(f).CurrentPeriodSpend(t.Context())
 	if !domain.IsSpendSourceDown(err) {
 		t.Fatalf("error = %v, want source-down", err)
 	}
@@ -156,7 +156,7 @@ func TestServiceErrorSanitisedBeforeLog(t *testing.T) {
 
 func TestNotAuthorizedIsNamedAsPolicyGap(t *testing.T) {
 	f := &fakeUsageAPI{err: fakeServiceError{}}
-	_, err := newTestClient(f).CurrentPeriodSpend(context.Background())
+	_, err := newTestClient(f).CurrentPeriodSpend(t.Context())
 	if !domain.IsSpendSourceDown(err) {
 		t.Fatalf("error = %v, want source-down", err)
 	}
@@ -179,7 +179,7 @@ func TestNotAuthorizedIsNamedAsPolicyGap(t *testing.T) {
 
 func TestServiceErrorRetainsStatusForNonAuthFailure(t *testing.T) {
 	f := &fakeUsageAPI{err: serviceErrorAt(503, "InternalServerError")}
-	_, err := newTestClient(f).CurrentPeriodSpend(context.Background())
+	_, err := newTestClient(f).CurrentPeriodSpend(t.Context())
 	if !domain.IsSpendSourceDown(err) {
 		t.Fatalf("error = %v, want source-down", err)
 	}
@@ -219,7 +219,7 @@ func circuitBreakerOpenErr() error {
 
 func TestCircuitBreakerErrorSanitisedBeforeLog(t *testing.T) {
 	f := &fakeUsageAPI{err: circuitBreakerOpenErr()}
-	_, err := newTestClient(f).CurrentPeriodSpend(context.Background())
+	_, err := newTestClient(f).CurrentPeriodSpend(t.Context())
 	if !domain.IsSpendSourceDown(err) {
 		t.Fatalf("error = %v, want source-down", err)
 	}
@@ -236,7 +236,7 @@ func TestCircuitBreakerErrorSanitisedBeforeLog(t *testing.T) {
 
 func TestTransportErrorKeptVerbatim(t *testing.T) {
 	f := &fakeUsageAPI{err: errors.New("dial tcp 169.254.169.254:443: connect: connection refused")}
-	_, err := newTestClient(f).CurrentPeriodSpend(context.Background())
+	_, err := newTestClient(f).CurrentPeriodSpend(t.Context())
 	if !domain.IsSpendSourceDown(err) {
 		t.Fatalf("error = %v, want source-down", err)
 	}
@@ -247,7 +247,7 @@ func TestTransportErrorKeptVerbatim(t *testing.T) {
 
 func TestCurrentPeriodSpendDegradesOnError(t *testing.T) {
 	f := &fakeUsageAPI{err: errors.New("dial 169.254.169.254: connection refused")}
-	_, err := newTestClient(f).CurrentPeriodSpend(context.Background())
+	_, err := newTestClient(f).CurrentPeriodSpend(t.Context())
 	if err == nil {
 		t.Fatal("CurrentPeriodSpend with usage-api down returned nil error")
 	}

@@ -5,7 +5,7 @@ import (
 	"altune/go-api/internal/shared/clock/clocktest"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/logging"
-	"context"
+	"altune/go-api/internal/shared/timingtest"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -90,7 +90,7 @@ func TestRequestLogger_AnUnmatchedRouteIsOneBucketAndAnAnonymousRequestHasNoUser
 }
 
 func TestRecordRequestUser_OutsideARequestLoggerIsANoOp(t *testing.T) {
-	httpserver.RecordRequestUser(context.Background(), "user-7")
+	httpserver.RecordRequestUser(t.Context(), "user-7")
 }
 
 func TestRequestLogger_TracksStatusCode(t *testing.T) {
@@ -216,10 +216,7 @@ func TestRequestLogger_LogsTheDurationTheInjectedClockMeasured(t *testing.T) {
 }
 
 func TestRequestLogger_RefusesANilClock(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Error("RequestLogger(nil) did not panic, want a refusal at construction")
-		}
-	}()
-	httpserver.RequestLogger(nil)
+	timingtest.ExpectPanic(t, "RequestLogger(nil) did not panic, want a refusal at construction", func() {
+		httpserver.RequestLogger(nil)
+	})
 }

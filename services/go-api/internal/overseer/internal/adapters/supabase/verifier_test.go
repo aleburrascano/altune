@@ -3,7 +3,7 @@ package supabase_test
 import (
 	"altune/go-api/internal/overseer/internal/adapters/supabase"
 	"altune/go-api/internal/shared/clock"
-	"context"
+	"altune/go-api/internal/shared/timingtest"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -12,7 +12,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -32,7 +31,7 @@ func TestJWKSThrottlesFetchesDuringOutage(t *testing.T) {
 	key := genKey(t)
 	for i := 0; i < 50; i++ {
 		token := es256Token(t, key, "kid-unknown", validClaims("owner-sub"))
-		if _, err := v.Verify(context.Background(), token); err == nil {
+		if _, err := v.Verify(t.Context(), token); err == nil {
 			t.Fatal("token verified during JWKS outage, want error")
 		}
 	}
@@ -52,16 +51,14 @@ func TestJWKSThrottlesConcurrentFloodDuringOutage(t *testing.T) {
 
 	key := genKey(t)
 	const workers = 32
-	var wg sync.WaitGroup
-	wg.Add(workers)
-	for i := 0; i < workers; i++ {
-		go func() {
-			defer wg.Done()
+	wg := timingtest.NewGroup(t)
+	for range workers {
+		wg.Go(t.Context(), func() {
 			token := es256Token(t, key, "kid-unknown", validClaims("owner-sub"))
-			if _, err := v.Verify(context.Background(), token); err == nil {
+			if _, err := v.Verify(t.Context(), token); err == nil {
 				t.Error("token verified during JWKS outage, want error")
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	if got := atomic.LoadInt32(&hits); got != 1 {
@@ -82,11 +79,11 @@ func TestJWKSRefetchesAfterSuccess(t *testing.T) {
 	v := jwksVerifier(srv)
 
 	valid := es256Token(t, key, "kid-1", validClaims("owner-sub"))
-	if _, err := v.Verify(context.Background(), valid); err != nil {
+	if _, err := v.Verify(t.Context(), valid); err != nil {
 		t.Fatalf("valid token failed to verify: %v", err)
 	}
 	unknown := es256Token(t, key, "kid-unknown", validClaims("owner-sub"))
-	if _, err := v.Verify(context.Background(), unknown); err == nil {
+	if _, err := v.Verify(t.Context(), unknown); err == nil {
 		t.Fatal("unknown-kid token verified, want error")
 	}
 	if got := atomic.LoadInt32(&hits); got != 1 {
@@ -159,7 +156,7 @@ func TestVerifiesValidES256Token(t *testing.T) {
 	v := jwksVerifier(srv)
 
 	token := es256Token(t, key, "kid-1", validClaims("owner-sub"))
-	claims, err := v.Verify(context.Background(), token)
+	claims, err := v.Verify(t.Context(), token)
 	if err != nil {
 		t.Fatalf("Verify: %v", err)
 	}
@@ -177,7 +174,7 @@ func TestRejectsExpiredToken(t *testing.T) {
 	claims := validClaims("owner-sub")
 	claims.ExpiresAt = jwt.NewNumericDate(clock.Now().Add(-time.Hour))
 	token := es256Token(t, key, "kid-1", claims)
-	if _, err := v.Verify(context.Background(), token); err == nil {
+	if _, err := v.Verify(t.Context(), token); err == nil {
 		t.Fatal("expired token verified, want error")
 	}
 }
@@ -203,7 +200,7 @@ func TestRejectsKeyWhosePointIsOffTheCurve(t *testing.T) {
 	v := jwksVerifier(srv)
 
 	token := es256Token(t, key, "kid-1", validClaims("owner-sub"))
-	if _, err := v.Verify(context.Background(), token); err == nil {
+	if _, err := v.Verify(t.Context(), token); err == nil {
 		t.Fatal("token verified against an off-curve key, want error")
 	}
 }
@@ -216,7 +213,7 @@ func TestRejectsWrongSignature(t *testing.T) {
 	v := jwksVerifier(srv)
 
 	token := es256Token(t, attackerKey, "kid-1", validClaims("owner-sub"))
-	if _, err := v.Verify(context.Background(), token); err == nil {
+	if _, err := v.Verify(t.Context(), token); err == nil {
 		t.Fatal("forged-signature token verified, want error")
 	}
 }
@@ -230,7 +227,7 @@ func TestRejectsAlgNone(t *testing.T) {
 	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"none","typ":"JWT"}`))
 	payload := base64.RawURLEncoding.EncodeToString([]byte(`{"sub":"owner-sub","exp":9999999999}`))
 	token := header + "." + payload + "."
-	if _, err := v.Verify(context.Background(), token); err == nil {
+	if _, err := v.Verify(t.Context(), token); err == nil {
 		t.Fatal("alg=none token verified, want error")
 	}
 }
@@ -246,21 +243,21 @@ func TestRejectsHS256WhenNoSecret(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sign hs256: %v", err)
 	}
-	if _, err := v.Verify(context.Background(), signed); err == nil {
+	if _, err := v.Verify(t.Context(), signed); err == nil {
 		t.Fatal("HS256 token verified with no secret configured, want error")
 	}
 }
 
 func TestVerifiesHS256WhenSecretConfigured(t *testing.T) {
 	secret := "legacy-hs256-secret"
-	v := supabase.New("http://unused.invalid/jwks", testIssuer, secret, http.DefaultClient, clock.Now)
+	v := supabase.New("http://unused.invalid/jwks", testIssuer, secret, (&http.Client{}), clock.Now)
 
 	tok := jwt.NewWithClaims(jwt.SigningMethodHS256, validClaims("owner-sub"))
 	signed, err := tok.SignedString([]byte(secret))
 	if err != nil {
 		t.Fatalf("sign hs256: %v", err)
 	}
-	claims, err := v.Verify(context.Background(), signed)
+	claims, err := v.Verify(t.Context(), signed)
 	if err != nil {
 		t.Fatalf("Verify: %v", err)
 	}
@@ -276,7 +273,7 @@ func TestRejectsUnknownKid(t *testing.T) {
 	v := jwksVerifier(srv)
 
 	token := es256Token(t, key, "kid-unknown", validClaims("owner-sub"))
-	if _, err := v.Verify(context.Background(), token); !errors.Is(err, supabase.ErrNoKey) {
+	if _, err := v.Verify(t.Context(), token); !errors.Is(err, supabase.ErrNoKey) {
 		t.Fatalf("unknown-kid token: err = %v, want ErrNoKey", err)
 	}
 }
@@ -289,7 +286,7 @@ func TestRejectsMissingSubject(t *testing.T) {
 
 	claims := validClaims("")
 	token := es256Token(t, key, "kid-1", claims)
-	if _, err := v.Verify(context.Background(), token); !errors.Is(err, supabase.ErrNoSubject) {
+	if _, err := v.Verify(t.Context(), token); !errors.Is(err, supabase.ErrNoSubject) {
 		t.Fatalf("no-subject token: err = %v, want ErrNoSubject", err)
 	}
 }
@@ -312,7 +309,7 @@ func TestVerifiesTokenWithStringEncodedAudience(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sign: %v", err)
 	}
-	claims, err := v.Verify(context.Background(), token)
+	claims, err := v.Verify(t.Context(), token)
 	if err != nil {
 		t.Fatalf("Verify: %v", err)
 	}
@@ -330,7 +327,7 @@ func TestRejectsForeignIssuer(t *testing.T) {
 	claims := validClaims("owner-sub")
 	claims.Issuer = "https://other-project.supabase.co/auth/v1"
 	token := es256Token(t, key, "kid-1", claims)
-	if _, err := v.Verify(context.Background(), token); !errors.Is(err, jwt.ErrTokenInvalidIssuer) {
+	if _, err := v.Verify(t.Context(), token); !errors.Is(err, jwt.ErrTokenInvalidIssuer) {
 		t.Fatalf("Verify error = %v, want ErrTokenInvalidIssuer", err)
 	}
 }
@@ -344,7 +341,7 @@ func TestRejectsForeignAudience(t *testing.T) {
 	claims := validClaims("owner-sub")
 	claims.Audience = jwt.ClaimStrings{"service_role"}
 	token := es256Token(t, key, "kid-1", claims)
-	if _, err := v.Verify(context.Background(), token); !errors.Is(err, jwt.ErrTokenInvalidAudience) {
+	if _, err := v.Verify(t.Context(), token); !errors.Is(err, jwt.ErrTokenInvalidAudience) {
 		t.Fatalf("Verify error = %v, want ErrTokenInvalidAudience", err)
 	}
 }
@@ -358,7 +355,7 @@ func TestRejectsAbsentIssuerClaim(t *testing.T) {
 	claims := validClaims("owner-sub")
 	claims.Issuer = ""
 	token := es256Token(t, key, "kid-1", claims)
-	if _, err := v.Verify(context.Background(), token); !errors.Is(err, jwt.ErrTokenRequiredClaimMissing) {
+	if _, err := v.Verify(t.Context(), token); !errors.Is(err, jwt.ErrTokenRequiredClaimMissing) {
 		t.Fatalf("Verify error = %v, want ErrTokenRequiredClaimMissing for the absent iss", err)
 	}
 }
@@ -372,7 +369,7 @@ func TestRejectsAbsentAudienceClaim(t *testing.T) {
 	claims := validClaims("owner-sub")
 	claims.Audience = nil
 	token := es256Token(t, key, "kid-1", claims)
-	if _, err := v.Verify(context.Background(), token); !errors.Is(err, jwt.ErrTokenRequiredClaimMissing) {
+	if _, err := v.Verify(t.Context(), token); !errors.Is(err, jwt.ErrTokenRequiredClaimMissing) {
 		t.Fatalf("Verify error = %v, want ErrTokenRequiredClaimMissing for the absent aud", err)
 	}
 }
@@ -384,15 +381,15 @@ func TestRejectsEverythingWithNoExpectedIssuer(t *testing.T) {
 	v := supabase.New(srv.URL, "", "", srv.Client(), clock.Now)
 
 	token := es256Token(t, key, "kid-1", validClaims("owner-sub"))
-	if _, err := v.Verify(context.Background(), token); !errors.Is(err, supabase.ErrNoIssuer) {
+	if _, err := v.Verify(t.Context(), token); !errors.Is(err, supabase.ErrNoIssuer) {
 		t.Fatalf("Verify error = %v, want ErrNoIssuer", err)
 	}
 }
 
 func TestRejectsGarbage(t *testing.T) {
-	v := supabase.New("http://unused.invalid/jwks", testIssuer, "", http.DefaultClient, clock.Now)
+	v := supabase.New("http://unused.invalid/jwks", testIssuer, "", (&http.Client{}), clock.Now)
 	for _, bad := range []string{"", "not-a-jwt", "a.b", "a.b.c.d"} {
-		if _, err := v.Verify(context.Background(), bad); err == nil {
+		if _, err := v.Verify(t.Context(), bad); err == nil {
 			t.Errorf("garbage %q verified, want error", bad)
 		}
 	}

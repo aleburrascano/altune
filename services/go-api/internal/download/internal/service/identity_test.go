@@ -13,8 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"testing"
-
-	"github.com/google/uuid"
 )
 
 const (
@@ -103,7 +101,7 @@ func inPlaceChecker(w inPlaceWiring) *service.InPlaceChecker {
 func inPlaceTrack() *domain.TrackSnapshot {
 	ref, isrc := inPlaceRef, "GBAAA8000001"
 	return &domain.TrackSnapshot{
-		ID: ids.TrackIdFromUUID(uuid.New()), Title: "Boys Don't Cry", Artist: "The Cure",
+		ID: ids.TrackIdFromUUID(ids.Real()), Title: "Boys Don't Cry", Artist: "The Cure",
 		AudioRef: &ref, ISRC: &isrc, StoredDuration: music.KnownTrackLength(155),
 		CatalogSources: []domain.CatalogSource{{Provider: "deezer", ExternalID: "913"}},
 	}
@@ -125,7 +123,7 @@ func fromSource(track *domain.TrackSnapshot, evidence string) *domain.TrackSnaps
 
 func checkInPlace(t *testing.T, w inPlaceWiring, track *domain.TrackSnapshot) service.Finding {
 	t.Helper()
-	finding, err := inPlaceChecker(w).CheckInPlace(context.Background(), track)
+	finding, err := inPlaceChecker(w).CheckInPlace(t.Context(), track)
 	if err != nil {
 		t.Fatalf("CheckInPlace: %v", err)
 	}
@@ -360,7 +358,7 @@ func TestCheckInPlace_ATrackWithNoBoundRecordingIsOnlyComparedByPreview(t *testi
 func TestCheckInPlace_AFailedFingerprintIsAnErrorNotAnAnswer(t *testing.T) {
 	outage := errors.New("acoustid unreachable")
 
-	_, err := inPlaceChecker(inPlaceWiring{identifier: &identifier{err: outage}, previews: &previewMatcher{}}).CheckInPlace(context.Background(), inPlaceTrack())
+	_, err := inPlaceChecker(inPlaceWiring{identifier: &identifier{err: outage}, previews: &previewMatcher{}}).CheckInPlace(t.Context(), inPlaceTrack())
 
 	if !errors.Is(err, outage) {
 		t.Errorf("CheckInPlace = %v, want the outage", err)
@@ -370,7 +368,7 @@ func TestCheckInPlace_AFailedFingerprintIsAnErrorNotAnAnswer(t *testing.T) {
 func TestCheckInPlace_WithoutAnIdentifierOrStoredAudioReaderItSaysSo(t *testing.T) {
 	svc := service.MustNewAcquireTrackAudioService(memory.NewLedger(), service.NewSourceRegistry(), storedAudio{}, scratchfiles.New(), noVerification(), noStages(), service.DefaultAcquireSettings())
 
-	finding, err := service.NewInPlaceChecker(svc).CheckInPlace(context.Background(), inPlaceTrack())
+	finding, err := service.NewInPlaceChecker(svc).CheckInPlace(t.Context(), inPlaceTrack())
 
 	if !errors.Is(err, service.ErrInPlaceUnavailable) || finding.Answered() {
 		t.Errorf("CheckInPlace = %+v, %v, want ErrInPlaceUnavailable", finding, err)

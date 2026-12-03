@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/overseer/internal/adapters/history"
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/timingtest"
 	"bufio"
 	"context"
 	"encoding/json"
@@ -115,7 +116,7 @@ func (f *flushSignal) Flush() {
 func TestStreamEmitsFrames(t *testing.T) {
 	srv := newServer(fixedRegistry{buckets: []domain.Bucket{stubBucket{id: "liveactivity", state: domain.StateLive}}})
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	req := withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/stream", nil)).WithContext(ctx)
 	rec := &flushSignal{ResponseRecorder: httptest.NewRecorder(), flushed: make(chan struct{})}
 
@@ -126,7 +127,7 @@ func TestStreamEmitsFrames(t *testing.T) {
 	}()
 	select {
 	case <-rec.flushed:
-	case <-time.After(5 * time.Second):
+	case <-timingtest.After(5 * time.Second):
 		t.Fatal("the stream never flushed its first frame")
 	}
 	cancel()
@@ -405,7 +406,7 @@ func rejectingTokenSource(t *testing.T) *goapi.RefreshingTokenSource {
 		_, _ = io.WriteString(w, `{"error":"refresh_token_already_used"}`)
 	}))
 	t.Cleanup(endpoint.Close)
-	src, err := goapi.NewRefreshingTokenSource(context.Background(), endpoint.URL, healthAnonKey, healthSeedRefresh, clock.Now, goapi.FileRefreshTokenStore{Path: filepath.Join(t.TempDir(), "refresh-token")}, goapi.RefreshSettings{HTTPClient: endpoint.Client(), GrantEmail: "readonly@altune.test", GrantPassword: healthPassword})
+	src, err := goapi.NewRefreshingTokenSource(t.Context(), endpoint.URL, healthAnonKey, healthSeedRefresh, clock.Now, goapi.FileRefreshTokenStore{Path: filepath.Join(t.TempDir(), "refresh-token")}, goapi.RefreshSettings{HTTPClient: endpoint.Client(), GrantEmail: "readonly@altune.test", GrantPassword: healthPassword})
 	if err != nil {
 		t.Fatalf("NewRefreshingTokenSource: %v", err)
 	}
@@ -448,7 +449,7 @@ func TestOwnerHealthForbidsNonOwner(t *testing.T) {
 
 func TestOwnerHealthShowsAFailingCredentialWithoutItsSecrets(t *testing.T) {
 	tokens := rejectingTokenSource(t)
-	_, _ = tokens.Token(context.Background())
+	_, _ = tokens.Token(t.Context())
 	srv := newServer(fixedRegistry{}, withCredentialHealth(tokens.Health))
 
 	code, raw, body := getOwnerHealth(t, srv)
@@ -497,7 +498,7 @@ func TestOwnerHealthOmitsCredentialWhenNoRefreshingSourceIsWired(t *testing.T) {
 
 func TestPublicHealthStaysMinimalWithACredentialWired(t *testing.T) {
 	tokens := rejectingTokenSource(t)
-	_, _ = tokens.Token(context.Background())
+	_, _ = tokens.Token(t.Context())
 	srv := newServer(fixedRegistry{},
 		withCredentialHealth(tokens.Health),
 		fixedCollectStatus(domain.CollectStatus{Healthy: true, LastCycle: clock.Now(), OK: 1, Failed: 2}))
@@ -751,7 +752,7 @@ func TestSevenDaySeriesFromTheHistoryStoreCarriesMinAndMax(t *testing.T) {
 	t.Cleanup(func() { _ = store.Close() })
 	minute := clock.Now().UTC().Add(-time.Hour).Truncate(time.Minute)
 	for i, value := range []float64{20, 60, 40} {
-		store.Record(context.Background(), "reliability", "latency_ms", domain.Point{At: minute.Add(time.Duration(i) * 10 * time.Second), Value: value})
+		store.Record(t.Context(), "reliability", "latency_ms", domain.Point{At: minute.Add(time.Duration(i) * 10 * time.Second), Value: value})
 	}
 	srv := newServer(reliabilityRegistry(), withSeries(store))
 
@@ -931,7 +932,7 @@ func TestStreamSurvivesAPanickingKeySeries(t *testing.T) {
 	}}
 	srv := newServer(reg, withStreamInterval(5*time.Millisecond))
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Millisecond)
 	defer cancel()
 	req := withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/stream", nil)).WithContext(ctx)
 	rec := httptest.NewRecorder()
