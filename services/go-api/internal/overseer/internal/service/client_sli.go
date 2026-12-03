@@ -25,6 +25,9 @@ type clientSLIs struct {
 }
 
 func newClientSLIs(reader clientSLIReader) *clientSLIs {
+	if reader == nil {
+		panic("service.newClientSLIs: a reader is required")
+	}
 	return &clientSLIs{
 		reader: reader,
 		play:   domain.NewSLOWindow(domain.PlayStartsSLO),
@@ -33,9 +36,6 @@ func newClientSLIs(reader clientSLIReader) *clientSLIs {
 }
 
 func (c *clientSLIs) collect(ctx context.Context, now clock.Func) error {
-	if c.reader == nil {
-		return nil
-	}
 	until := now()
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -60,8 +60,5 @@ func (c *clientSLIs) collect(ctx context.Context, now clock.Func) error {
 }
 
 func (c *clientSLIs) statuses(now time.Time) []domain.SLOStatus {
-	if c.reader == nil {
-		return nil
-	}
 	return []domain.SLOStatus{c.play.Status(now), c.signIn.Status(now)}
 }

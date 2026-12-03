@@ -94,8 +94,10 @@ func NewDomainQualityBucket(deps DomainQualityDeps) *DomainQualityBucket {
 		discoTrend: domain.NewRingStore(discoTrendCapacity),
 		series:     domain.DiscardSeries{},
 		acqSLO:     domain.NewSLOWindow(domain.SongAcquiredSLO),
-		clientSLIs: newClientSLIs(deps.ClientSLI),
 		now:        deps.Now,
+	}
+	if deps.ClientSLI != nil {
+		b.clientSLIs = newClientSLIs(deps.ClientSLI)
 	}
 	return b
 }
@@ -199,6 +201,9 @@ func (b *DomainQualityBucket) collectDisco(ctx context.Context) {
 }
 
 func (b *DomainQualityBucket) collectClientSLI(ctx context.Context) {
+	if b.clientSLIs == nil {
+		return
+	}
 	readCtx, cancel := context.WithTimeout(ctx, perReadTimeout(ctx, b.now))
 	defer cancel()
 	perr := background.SafeRun(ctx, "domainquality: source read panicked", func() {
@@ -273,9 +278,17 @@ func (b *DomainQualityBucket) Snapshot() domain.Snapshot {
 			Discography:  disco,
 			DiscoStale:   discoStale,
 			DiscoTrend:   b.discoTrend.Snapshot(),
-			SLOs:         append([]domain.SLOStatus{b.acqSLO.Status(now)}, b.clientSLIs.statuses(now)...),
+			SLOs:         b.sloStatuses(now),
 		},
 	}
+}
+
+func (b *DomainQualityBucket) sloStatuses(now time.Time) []domain.SLOStatus {
+	statuses := []domain.SLOStatus{b.acqSLO.Status(now)}
+	if b.clientSLIs == nil {
+		return statuses
+	}
+	return append(statuses, b.clientSLIs.statuses(now)...)
 }
 
 func (b *DomainQualityBucket) acqWindowRate(now time.Time) *AcqWindow {

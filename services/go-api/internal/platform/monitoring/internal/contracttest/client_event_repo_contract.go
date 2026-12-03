@@ -10,6 +10,8 @@ import (
 	"github.com/google/uuid"
 )
 
+const healthWindow = time.Hour
+
 type ClientEventRepoUnderTest interface {
 	ports.ClientEventStore
 	ports.ClientHealthReader
@@ -99,7 +101,7 @@ func contractPruneKeepsRowsInsideTheRetention(t *testing.T, r ClientEventRepoUnd
 
 func contractHealthTotalsSumTheWindow(t *testing.T, r ClientEventRepoUnderTest) {
 	since := time.Date(2002, 5, 6, 10, 0, 0, 0, time.UTC)
-	until := since.Add(time.Hour)
+	until := since.Add(healthWindow)
 	user := r.NewUser(t)
 	health := func(at time.Time, eventType domain.ClientEventType, payload map[string]any) {
 		appendOrFail(t, r, domain.ClientEvent{UserId: user, Type: eventType, OccurredAt: at, Payload: payload})
@@ -124,7 +126,7 @@ func contractHealthTotalsSumTheWindow(t *testing.T, r ClientEventRepoUnderTest) 
 		}
 	}
 
-	empty, err := r.HealthTotals(t.Context(), domain.ClientEventPlaybackHealth, keys, until.Add(time.Hour), until.Add(2*time.Hour))
+	empty, err := r.HealthTotals(t.Context(), domain.ClientEventPlaybackHealth, keys, until.Add(healthWindow), until.Add(healthWindow+healthWindow))
 	if err != nil {
 		t.Fatalf("HealthTotals over an empty window: %v", err)
 	}

@@ -22,7 +22,6 @@ type (
 	AlertNotifier            = ports.AlertNotifier
 	AuthFailureCounter       = ports.AuthFailureCounter
 	ClientEventStore         = ports.ClientEventStore
-	ClientHealthReader       = ports.ClientHealthReader
 	ClientSLIReader          = ports.ClientSLIReader
 	CoverageEvents           = ports.CoverageEvents
 	DiscographyCase          = ports.DiscographyCase
