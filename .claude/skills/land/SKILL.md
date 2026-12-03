@@ -6,7 +6,7 @@ argument-hint: "[issues the PR closes, e.g. #3716]"
 
 # Land
 
-A branch lands *green*: every check that can fail runs before the review, so the review approves the exact commit CI tests and the PR merges without another round. Run every command from the worktree root.
+A branch lands *green*: every check that can fail runs before the review, so the review approves the exact commit CI tests and the PR merges without another round. Run every command from the worktree root. When the branch already has an open PR, skip steps 3 and 5: review first and push with `update.sh`, as step 6 says.
 
 ## 1. Sync with main
 
@@ -67,7 +67,13 @@ Done when: `bash scripts/ci/pr-reviewed-head.sh <n>` passes.
 
 Run `forge pr checks <n> --watch --fail-fast` in the background and wait for its notification.
 
-- **Red:** read the failing job's log, fix, commit, then steps 3 and 4, rebuild the body with `pr-body.sh` (same title) and update it with `forge pr edit <n> --body-file <body file>`, which reruns the review gate. The push itself starts a run whose review gate fails on the old body; the edit cancels it, so that red run is expected.
+- **Red, or any change to an open PR:** read the failing job's log, fix and commit, then step 1 if main moved, step 2, and step 4 on the local head: the review reads the worktree, so it needs no push. Push only once the report approves `HEAD`, with the body update in the same command:
+
+  ```bash
+  bash ${CLAUDE_SKILL_DIR}/scripts/update.sh <n> <summary file> <report file> <body file> "<type(scope): what>"
+  ```
+
+  It refuses a report that does not approve `HEAD`, so nothing unreviewed reaches the open PR; then it pushes, rebuilds the body with `pr-body.sh` and runs `forge pr edit`. Each push to an open PR starts a run whose review gate fails until the body names the new head, so pushing before the review leaves the PR red for the whole review (#4148 sat red for hours this way). If the pre-push hook refuses, fix, commit and review again.
 - **Green:** auto-merge merges it. When `forge pr view <n> --json state` still says `OPEN` after green, run `forge pr merge <n> --merge`.
 
 Done when: `forge pr view <n> --json state -q .state` prints `MERGED`.

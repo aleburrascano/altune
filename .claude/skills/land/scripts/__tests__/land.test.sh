@@ -27,11 +27,12 @@ body() { (cd "$WORK/dev" && bash "$HERE/pr-body.sh" "$WORK/summary.md" "$1" "$WO
 
 cat >"$WORK/forge" <<'STUB'
 #!/usr/bin/env bash
+if [ "$1 $2" = "pr edit" ]; then printf '%s\n' "$*" >>"$FORGE_LOG"; exit 0; fi
 [ "$1 $2" = "issue view" ] || exit 1
 jq -n --arg b "${ISSUE_BODY:-}" '{body:$b,labels:[]}'
 STUB
 chmod +x "$WORK/forge"
-export FORGE="$WORK/forge" LAND_PR_SHAPE="$HERE/../../../../scripts/ci/pr-shape.sh"
+export FORGE="$WORK/forge" FORGE_LOG="$WORK/forge.log" LAND_PR_SHAPE="$HERE/../../../../scripts/ci/pr-shape.sh"
 
 git init -q --bare -b main "$WORK/remote.git"
 git clone -q "$WORK/remote.git" "$WORK/up" 2>/dev/null
@@ -79,7 +80,7 @@ printf 'Report.\nHEAD: %s\nVERDICT: approve\n' "${head:0:9}" >"$WORK/good.md"
 OUT=$(body "$WORK/good.md"); CODE=$?
 expect 1 "push first" "an unpushed head should refuse"
 
-git -C "$WORK/remote.git" fetch -q "$WORK/dev" feat:feat
+g dev push -q gitea feat
 
 OUT=$(body "$WORK/good.md"); CODE=$?
 expect 0 "covers the pushed head" "a report of the pushed head should pass"
@@ -135,6 +136,32 @@ expect 2 "not found" "a missing pr-shape script should say so, not blame the PR"
 
 OUT=$(cd "$WORK/dev" && bash "$HERE/pr-body.sh" only-one 2>&1); CODE=$?
 expect 2 "usage" "a wrong argument count should exit 2"
+
+update() { (cd "$WORK/dev" && bash "$HERE/update.sh" 7 "$WORK/summary.md" "$1" "$WORK/body.md" "$TITLE" 2>&1); }
+remote_feat() { git -C "$WORK/remote.git" rev-parse feat; }
+printf 'Summary of the change and why.\n\nCloses #1\n' >"$WORK/summary.md"
+commit dev feat.txt two
+head=$(g dev rev-parse HEAD)
+printf 'Report.\nHEAD: %s\nVERDICT: approve\n' "${head:0:9}" >"$WORK/good.md"
+before=$(remote_feat)
+: >"$WORK/forge.log"
+
+OUT=$(update "$WORK/stale.md"); CODE=$?
+expect 1 "review the new head" "update with a report of another head should refuse"
+[ "$(remote_feat)" = "$before" ] || fail "update should not push a head its report does not cover"
+[ ! -s "$WORK/forge.log" ] || fail "update should not edit the PR when it refuses"
+
+OUT=$(update "$WORK/red.md"); CODE=$?
+expect 1 "not 'VERDICT: approve'" "update without approve should refuse before pushing"
+[ "$(remote_feat)" = "$before" ] || fail "update should not push an unapproved head"
+
+OUT=$(update "$WORK/good.md"); CODE=$?
+expect 0 "PR #7 now carries the review" "update with a report of HEAD should push and edit the PR"
+[ "$(remote_feat)" = "$head" ] || fail "update should push HEAD, remote has $(remote_feat)"
+grep -q "^pr edit 7 --title $TITLE --body-file $WORK/body.md$" "$WORK/forge.log" || fail "update should edit PR 7 with the body: $(cat "$WORK/forge.log")"
+
+OUT=$(cd "$WORK/dev" && bash "$HERE/update.sh" x a b c d 2>&1); CODE=$?
+expect 2 "usage" "update with a non-numeric PR should exit 2"
 
 [ "$FAILURES" = 0 ] || { echo "land: $FAILURES failure(s)"; exit 1; }
 echo "land: all checks passed"
