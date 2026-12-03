@@ -13,8 +13,7 @@ import { usePlayerNavigation } from '@features/player/view/PlayerProvider';
 import { shouldRestartOnPrevious } from '@features/player/core/restartOnPrevious';
 import {
   canRetryPlaybackError,
-  FINISHED_LABEL,
-  PREVIEW_ENDED_LABEL,
+  endedLabel,
   isPreviewTrack,
   libraryTrackId,
 } from '@features/player/core/playerStatus';
@@ -48,7 +47,7 @@ function getStatusDisplay(
   const isPreview = isPreviewTrack(track);
   if (status === 'error') return { label: 'Error', tone: 'danger' };
   if (status === 'ended') {
-    return { label: isPreview ? PREVIEW_ENDED_LABEL : FINISHED_LABEL, tone: 'warning' };
+    return { label: endedLabel(track), tone: 'warning' };
   }
   return {
     label: isPreview ? 'Preview' : 'Now Playing',

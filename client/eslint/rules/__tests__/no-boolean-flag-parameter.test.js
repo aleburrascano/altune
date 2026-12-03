@@ -21,6 +21,8 @@ ruleTester.run('no-boolean-flag-parameter', rule, {
     { code: 'function derive(items: boolean[]) { return items.length ? 1 : 0; }' },
     { code: 'function parts({ on }: { on: boolean }) { return on ? 1 : 0; }' },
     { code: 'const toggle = (open: boolean) => !open;' },
+    { code: 'function run(mode: string | undefined) { return mode === "a" ? 1 : 0; }' },
+    { code: 'function same(ok: boolean, other: boolean) { return { same: ok === other }; }' },
     { code: 'function enabled(on: boolean) { return on && ready(); }' },
     { code: 'function both(on: boolean) { return { enabled: ready() || on }; }' },
     { code: 'type Toggle = (on: boolean) => void;' },
@@ -34,6 +36,12 @@ ruleTester.run('no-boolean-flag-parameter', rule, {
     { code: 'function run(ok: boolean) { if (ready() && ok) return 1; return 2; }', errors: flag },
     { code: 'function run(ok: boolean) { return ready() || !ok ? 1 : 2; }', errors: flag },
     { code: 'function run(ok = false) { return ok ? 1 : 0; }', errors: flag },
+    { code: 'function run(ok: boolean | undefined) { return ok === true ? 1 : 0; }', errors: flag },
+    {
+      code: 'function run(ok?: boolean | null) { if (ok !== false) return 1; return 2; }',
+      errors: flag,
+    },
+    { code: 'function run(ok: boolean = DEFAULT) { return ok ? 1 : 0; }', errors: flag },
     { code: 'function run(ok: boolean) { while (ok) step(); }', errors: flag },
     { code: 'class A { run(ok: boolean) { return ok ? 1 : 0; } }', errors: flag },
     {

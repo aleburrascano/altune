@@ -55,7 +55,7 @@ function GridCardBody({ item, cardStyle, testID }: GridCardBodyProps): ReactElem
 type GridContext = { columns: number; onPress: ResultTapHandler };
 
 function restingGridCardStyle() {
-  return [styles.gridCard, null];
+  return [styles.gridCard];
 }
 
 function highlightedGridCardStyle(theme: ReturnType<typeof useTheme>) {

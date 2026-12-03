@@ -136,11 +136,11 @@ function confirmA11y(props: ConfirmButtonProps): PressableA11y {
 }
 
 function disabledConfirmStyle(theme: Theme) {
-  return [confirmStyles.confirm, { backgroundColor: theme.color.surface2 }, null];
+  return [confirmStyles.confirm, { backgroundColor: theme.color.surface2 }];
 }
 
 function readyConfirmStyle(theme: Theme) {
-  return [confirmStyles.confirm, { backgroundColor: theme.color.accent }, null];
+  return [confirmStyles.confirm, { backgroundColor: theme.color.accent }];
 }
 
 function pressedConfirmStyle(theme: Theme) {

@@ -2,13 +2,24 @@ function isBooleanLiteral(node) {
   return node.type === 'Literal' && typeof node.value === 'boolean';
 }
 
+const ABSENT_TYPES = new Set(['TSUndefinedKeyword', 'TSNullKeyword']);
+
+function isBooleanType(typeNode) {
+  if (typeNode === undefined) return false;
+  if (typeNode.type === 'TSBooleanKeyword') return true;
+  if (typeNode.type !== 'TSUnionType') return false;
+  const rest = typeNode.types.filter((member) => member.type !== 'TSBooleanKeyword');
+  return rest.length < typeNode.types.length && rest.every((m) => ABSENT_TYPES.has(m.type));
+}
+
 function isBooleanParameter(param) {
   if (param.type === 'AssignmentPattern') {
-    return param.left.type === 'Identifier' && isBooleanLiteral(param.right);
+    if (param.left.type !== 'Identifier') return false;
+    return (
+      isBooleanLiteral(param.right) || isBooleanType(param.left.typeAnnotation?.typeAnnotation)
+    );
   }
-  return (
-    param.type === 'Identifier' && param.typeAnnotation?.typeAnnotation.type === 'TSBooleanKeyword'
-  );
+  return param.type === 'Identifier' && isBooleanType(param.typeAnnotation?.typeAnnotation);
 }
 
 function parameterName(param) {
@@ -27,9 +38,23 @@ function isNegation(node) {
   return node.type === 'UnaryExpression' && node.operator === '!';
 }
 
+const EQUALITY = new Set(['===', '!==', '==', '!=']);
+
+function isComparisonWithBoolean(node) {
+  return (
+    node.type === 'BinaryExpression' &&
+    EQUALITY.has(node.operator) &&
+    (isBooleanLiteral(node.left) || isBooleanLiteral(node.right))
+  );
+}
+
+function continuesCondition(node) {
+  return isNegation(node) || node.type === 'LogicalExpression' || isComparisonWithBoolean(node);
+}
+
 function conditionAround(identifier) {
   let current = identifier;
-  while (isNegation(current.parent) || current.parent.type === 'LogicalExpression') {
+  while (continuesCondition(current.parent)) {
     current = current.parent;
   }
   return current;

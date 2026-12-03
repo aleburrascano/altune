@@ -287,8 +287,6 @@ function albumCardLabel(
 
 type CardTheme = ReturnType<typeof useTheme>;
 
-const NO_GRID_CARD_STYLES = [null, null, null];
-
 function gridCardStyles(theme: CardTheme, { hovered, focused }: PressableInteractionState) {
   return [
     styles.gridCard,
@@ -301,7 +299,6 @@ function railCardStyle(cardWidth: number) {
   return (interaction: PressableInteractionState) => [
     styles.card,
     { width: cardWidth },
-    ...NO_GRID_CARD_STYLES,
     interaction.pressed ? sharedStyles.pressed : null,
   ];
 }
