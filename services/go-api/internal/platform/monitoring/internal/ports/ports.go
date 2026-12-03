@@ -72,6 +72,10 @@ type ClientSLIReader interface {
 	ClientSLI(ctx context.Context, since, until time.Time) (domain.ClientSLICounts, error)
 }
 
+type PostgresHealthReader interface {
+	PostgresHealth(ctx context.Context) (domain.PostgresHealth, error)
+}
+
 type ClientEventPruner interface {
 	Prune(ctx context.Context, now time.Time) (int64, error)
 }

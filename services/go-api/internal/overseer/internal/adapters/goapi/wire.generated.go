@@ -125,6 +125,21 @@ type LiveMetricsResponse struct {
 	Providers map[string]ProviderOutcomesDTO `json:"providers"`
 }
 
+type PostgresHealthResponse struct {
+	ArchiveReady    int64             `json:"archive_ready"`
+	ArchiverFailing bool              `json:"archiver_failing"`
+	Breaches        []string          `json:"breaches"`
+	CheckedAtMs     int64             `json:"checked_at_ms"`
+	Enabled         bool              `json:"enabled"`
+	Limits          PostgresLimitsDTO `json:"limits"`
+	WalBytes        int64             `json:"wal_bytes"`
+}
+
+type PostgresLimitsDTO struct {
+	ArchiveReady int64 `json:"archive_ready"`
+	WalBytes     int64 `json:"wal_bytes"`
+}
+
 type ProviderOutcomesDTO struct {
 	Error int64 `json:"error"`
 	Ok    int64 `json:"ok"`

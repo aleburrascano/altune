@@ -107,7 +107,11 @@ One database and owner/app role pair per tier: `altune_staging`, `altune_staging
 | `pg-restore-drill.sh staging` | restores the newest dump and the newest base backup plus WAL into throwaway containers (archiving off) and compares row counts; fails by name on a missing dump, base backup or WAL segment |
 | `pg-monitor.sh check staging` | disk free, `pg_wal` size, WAL archive backlog and failure, base backup age, dump age; exit 1 names each |
 
-`pg-backup.yml` (03:30 UTC nightly, plus the base backup and the drill on Sundays) and `pg-monitor.yml` (hourly) run them over ssh. **They only go red: nobody is emailed or paged.** A red `pg-monitor` run is the alert, so look at the Actions tab or follow the follow-up issue for an overseer bucket.
+`pg-backup.yml` (03:30 UTC nightly, plus the base backup and the drill on Sundays) and `pg-monitor.yml` (hourly) run them over ssh. **They only go red: nobody is emailed or paged.** A red `pg-monitor` run is the alert, so look at the Actions tab.
+
+go-api also reads `pg_wal` size, the `.ready` backlog and the archiver's last result itself when `POSTGRES_HEALTH_ENABLED=true` (off by default; set it only where the database is the in-house cluster). Overseer shows them as the `postgres` bucket (`GET /observe/postgres`; with the flag off the route answers `enabled: false` and the bucket reads "monitor off", live and OK), and go-api's alert monitor raises `postgres_wal_size` (over 512 MiB), `postgres_archive_backlog` (over 3 segments), `postgres_archiver_failing` and `postgres_unreadable` (3 failed reads in a row). The alerts use the existing notifier, so with no `RESEND_API_KEY` or `ALERT_WEBHOOK_URL` they are an `alert.signal` log line. Disk free, base backup age and dump age are not readable from SQL and stay on `pg-monitor.yml`.
+
+The app role reads the WAL directory through `altune_pg_health`, a login-less role that `pg-up.sh` creates with `EXECUTE` on `pg_ls_waldir()` and `pg_ls_archive_statusdir()` only; `db-role.sh create` makes the app role a member. A cluster provisioned before this change needs `pg-up.sh staging` and `db-role.sh create staging` run once more, otherwise the health read is refused and `postgres_unreadable` fires.
 
 When `pg-monitor` goes red:
 - `WAL archive lag` or `pg_wal holds`: archiving is stuck, and WAL piles up on the VM disk. `docker logs altune-pg --tail 50` shows the failing `wal-g wal-push`. Fix the cause (bucket key, network), and the backlog drains. Do not delete anything in `pg_wal`.

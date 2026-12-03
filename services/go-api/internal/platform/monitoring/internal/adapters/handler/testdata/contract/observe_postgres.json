@@ -1,0 +1,12 @@
+{
+  "enabled": true,
+  "checked_at_ms": 1796205600000,
+  "wal_bytes": 637534208,
+  "archive_ready": 5,
+  "archiver_failing": true,
+  "limits": {
+    "wal_bytes": 536870912,
+    "archive_ready": 3
+  },
+  "breaches": ["wal_size", "archive_backlog", "archiver_failing"]
+}

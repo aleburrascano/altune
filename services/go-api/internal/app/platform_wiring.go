@@ -99,9 +99,17 @@ func (a *application) clientSLI() (monitoring.ClientSLIReader, error) {
 	return reader, nil
 }
 
+func (a *application) postgresHealth() monitoring.PostgresHealthReader {
+	if !a.cfg.PostgresHealthEnabled {
+		return nil
+	}
+	return monitoring.NewPostgresHealthStore(a.pool)
+}
+
 func (a *application) alertConditions(coverage monitoring.CoverageEvents, clientSLI monitoring.ClientSLIReader) ([]monitoring.Condition, error) {
 	r0, err := monitoring.AlertConditions(monitoring.AlertSources{
 		ClientSLI:        clientSLI,
+		PostgresHealth:   a.postgresHealth(),
 		DependencyHealth: a.dependencyHealth,
 		Coverage:         coverage,
 		Sessions:         monitoringfromdownload.NewSourceSessions(a.download),
@@ -135,6 +143,7 @@ func (a *application) wireObserve(ctx context.Context, r *chi.Mux, verifier auth
 	}
 	deps := monitoring.Deps{
 		ClientSLI:   clientSLI,
+		Postgres:    a.postgresHealth(),
 		Now:         clock.Now,
 		NewTicker:   clock.NewTicker,
 		Health:      a.dependencyHealth,

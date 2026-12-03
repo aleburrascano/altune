@@ -18,6 +18,8 @@ func (LiveActivityData) IsBucketData() {}
 
 func (LogsData) IsBucketData() {}
 
+func (PostgresData) IsBucketData() {}
+
 func (ReliabilityData) IsBucketData() {}
 
 func (SecurityData) IsBucketData() {}

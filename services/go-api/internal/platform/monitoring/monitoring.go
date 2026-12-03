@@ -46,6 +46,7 @@ type (
 	EvalMeterRunner          = service.EvalMeterRunner
 	EventFeed                = service.EventFeed
 	EventTap                 = service.EventTap
+	PostgresHealthReader     = ports.PostgresHealthReader
 	Probes                   = service.Probes
 	RequestLatency           = domain.RequestLatency
 	RequestLatencyReader     = ports.RequestLatencyReader
@@ -73,6 +74,7 @@ var (
 	NewHealthEndpoint                    = handler.NewEndpoint
 	NewLiveMetrics                       = handler.NewLiveMetrics
 	NewPostgresClientEventStore          = persistence.NewPostgresClientEventStore
+	NewPostgresHealthStore               = persistence.NewPostgresHealthStore
 	PruneClientEvents                    = service.PruneClientEvents
 )
 

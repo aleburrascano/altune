@@ -64,14 +64,14 @@ func builtTicking(t *testing.T, getenv func(string) string, id domain.BucketID, 
 	return nil
 }
 
-func TestTheOverseerBuildsExactlyItsNineBuckets(t *testing.T) {
+func TestTheOverseerBuildsExactlyItsTenBuckets(t *testing.T) {
 	var ids []domain.BucketID
 	for _, b := range buildBuckets(t, noEnv) {
 		ids = append(ids, b.Meta().ID)
 	}
 	slices.Sort(ids)
 
-	want := []domain.BucketID{"backendperf", "cost", "domainquality", "heartbeat", "liveactivity", "logs", "reliability", "security", "usage"}
+	want := []domain.BucketID{"backendperf", "cost", "domainquality", "heartbeat", "liveactivity", "logs", "postgres", "reliability", "security", "usage"}
 	if !slices.Equal(ids, want) {
 		t.Fatalf("app.Buckets() = %v, want exactly %v", ids, want)
 	}
@@ -129,7 +129,7 @@ func collectErr(t *testing.T, b domain.Bucket) error {
 }
 
 func TestTheGoAPIURLReachesTheClients(t *testing.T) {
-	for _, id := range []domain.BucketID{"backendperf", "cost", "domainquality", "reliability"} {
+	for _, id := range []domain.BucketID{"backendperf", "cost", "domainquality", "postgres", "reliability"} {
 		t.Run(string(id), func(t *testing.T) {
 			configured := built(t, envWith(map[string]string{"OVERSEER_GOAPI_URL": " http://127.0.0.1:1 "}), id)
 			if err := collectErr(t, configured); err != nil && strings.Contains(err.Error(), "not configured") {

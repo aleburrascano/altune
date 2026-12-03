@@ -23,6 +23,7 @@ type Deps struct {
 	LiveMetrics LiveMetricsSource
 	Discography ports.DiscographyQualityReader
 	ClientSLI   ports.ClientSLIReader
+	Postgres    ports.PostgresHealthReader
 	Shutdown    <-chan struct{}
 	Streams     StreamBounds
 }

@@ -29,6 +29,7 @@ func Buckets(ctx context.Context, cfg *Config, getenv func(string) string, token
 		service.NewUsageBucket(service.UsageDeps{Source: api.eventStream(ctx, "usage"), Now: clk.Now}),
 		backendPerf(ctx, api, clk),
 		domainQuality(ctx, api, clk),
+		postgresBucket(ctx, api, clk),
 		costBucket(ctx, cfg, api, clk),
 		reliabilityBucket(ctx, api, getenv, clk),
 		securityBucket(ctx, api, getenv, clk),
@@ -110,6 +111,14 @@ func domainQuality(ctx context.Context, api goAPI, clk Clock) *service.DomainQua
 		deps.ClientSLI = c
 	}
 	return service.NewDomainQualityBucket(deps)
+}
+
+func postgresBucket(ctx context.Context, api goAPI, clk Clock) *service.PostgresBucket {
+	deps := service.PostgresDeps{Now: clk.Now}
+	if c := api.client(ctx, "postgres: invalid OVERSEER_GOAPI_URL, degrading to source-down"); c != nil {
+		deps.Reader = c
+	}
+	return service.NewPostgresBucket(deps)
 }
 
 func securityBucket(ctx context.Context, api goAPI, getenv func(string) string, clk Clock) *service.SecurityBucket {
