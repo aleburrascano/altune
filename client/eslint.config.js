@@ -686,6 +686,14 @@ const warningsAreErrors = (block) => {
   return { ...block, rules };
 };
 
+const importsResolveFromThisFolder = {
+  settings: {
+    'import/resolver': {
+      typescript: { project: `${__dirname}/tsconfig.json` },
+    },
+  },
+};
+
 const styleRulesConfig = [
   ...expoConfig.map(warningsAreErrors),
   ...typedLinting.map(withoutTypeInfo),
@@ -702,6 +710,7 @@ const styleRulesConfig = [
 
 module.exports = [
   ...styleRulesConfig.map(onlyWithinSrc),
+  importsResolveFromThisFolder,
   noCommentsAnywhere,
   noTypeAssertionsAnywhere,
   noEmptyBlocks,
