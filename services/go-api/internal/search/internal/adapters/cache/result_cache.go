@@ -11,10 +11,10 @@ import (
 )
 
 const (
-	resultCachePrefix = "discovery:results:v3:"
+	resultCachePrefix = "discovery:results:v4:"
 	resultCacheTTL    = 45 * time.Second
 
-	heldSlatePrefix = "discovery:heldslate:v3:"
+	heldSlatePrefix = "discovery:heldslate:v4:"
 	heldSlateTTL    = 30 * time.Minute
 )
 
@@ -61,7 +61,7 @@ func (c *RedisResultCache) Set(ctx context.Context, key string, results []domain
 	}
 }
 
-const providerResultPrefix = "discovery:provider:v2:"
+const providerResultPrefix = "discovery:provider:v3:"
 
 type RedisProviderResultCache struct {
 	redisJSON

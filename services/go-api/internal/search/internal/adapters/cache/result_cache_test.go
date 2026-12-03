@@ -22,8 +22,8 @@ func TestRedisResultCaches_StoreUnderTheirCurrentKeyAndTTL(t *testing.T) {
 		key  string
 		ttl  time.Duration
 	}{
-		{"search results", cache.NewRedisResultCache, "discovery:results:v3:" + humbleTrackHash, 45 * time.Second},
-		{"held slates", cache.NewRedisHeldSlateCache, "discovery:heldslate:v3:" + humbleTrackHash, 30 * time.Minute},
+		{"search results", cache.NewRedisResultCache, "discovery:results:v4:" + humbleTrackHash, 45 * time.Second},
+		{"held slates", cache.NewRedisHeldSlateCache, "discovery:heldslate:v4:" + humbleTrackHash, 30 * time.Minute},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -127,7 +127,7 @@ func TestRedisResultCache_RecordTypeIsStoredAsItsBareString(t *testing.T) {
 	built(cache.NewRedisResultCache(client, testSignal())).Set(context.Background(), "humble|track",
 		[]domain.SearchResult{memory.NewResult(domain.ResultKindAlbum, "Blue", memory.WithRecordType("ep"))})
 
-	raw, err := server.Get("discovery:results:v3:" + humbleTrackHash)
+	raw, err := server.Get("discovery:results:v4:" + humbleTrackHash)
 	if err != nil {
 		t.Fatalf("read stored entry: %v", err)
 	}
@@ -216,7 +216,7 @@ func TestRedisResultCache_KeyIsolationAndMiss(t *testing.T) {
 
 func TestRedisResultCache_CorruptValueIsMiss(t *testing.T) {
 	server, client := newRedis(t)
-	if err := server.Set("discovery:results:v3:"+humbleTrackHash, "{not json["); err != nil {
+	if err := server.Set("discovery:results:v4:"+humbleTrackHash, "{not json["); err != nil {
 		t.Fatalf("seed corrupt value: %v", err)
 	}
 	if got, hit := built(cache.NewRedisResultCache(client, testSignal())).Get(context.Background(), "humble|track"); hit || got != nil {
@@ -256,8 +256,8 @@ func TestRedisProviderResultCache_PerProviderAnswersShareOneTTL(t *testing.T) {
 		t.Fatal("another provider must not see deezer's answer")
 	}
 
-	deezerKey := "discovery:provider:v2:ef8bf687a976a775b2b7201faf4333a1"
-	musicbrainzKey := "discovery:provider:v2:e9c0b4c3d9cdea8ea0b90b4eb10dfe5c"
+	deezerKey := "discovery:provider:v3:ef8bf687a976a775b2b7201faf4333a1"
+	musicbrainzKey := "discovery:provider:v3:e9c0b4c3d9cdea8ea0b90b4eb10dfe5c"
 	assertStored(t, server, deezerKey, 10*time.Minute)
 	assertStored(t, server, musicbrainzKey, 10*time.Minute)
 	if raw, _ := server.Get(musicbrainzKey); raw != "[]" {
