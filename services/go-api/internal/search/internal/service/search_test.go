@@ -50,8 +50,8 @@ func runSearch(t *testing.T, svc *service.SearchService, raw string) *service.Se
 
 func TestService_EndToEnd_MergesAndRanks(t *testing.T) {
 	bg := memory.NewTracker(t)
-	trackP1 := memory.WithPop(memory.WithISRC(memory.Track("HUMBLE.", "Kendrick Lamar", domain.ProviderDeezer), "X"), 90)
-	trackP2 := memory.WithPop(memory.WithISRC(memory.Track("Humble", "Kendrick Lamar", domain.ProviderITunes), "X"), 90)
+	trackP1 := memory.Track("HUMBLE.", "Kendrick Lamar", domain.ProviderDeezer, memory.WithISRCCode("X"), memory.WithPopularity(90))
+	trackP2 := memory.Track("Humble", "Kendrick Lamar", domain.ProviderITunes, memory.WithISRCCode("X"), memory.WithPopularity(90))
 	album := memory.DeezerAlbum("Humble", "Kendrick Lamar", 40)
 
 	p1 := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{trackP1, album}}
@@ -564,7 +564,7 @@ func TestWithTailDemotion_RanksAnUnidentifiedSoundCloudTrackLast(t *testing.T) {
 	providers := func() []ports.SearchProvider {
 		return []ports.SearchProvider{
 			&memory.FakeProvider{Provider: domain.ProviderSoundCloud, Results: []domain.SearchResult{
-				memory.WithPop(memory.Track("Humble", "Tail Artist", domain.ProviderSoundCloud), 90),
+				memory.Track("Humble", "Tail Artist", domain.ProviderSoundCloud, memory.WithPopularity(90)),
 			}},
 			&memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{
 				memory.DeezerTrack("Humble", "Solid Artist", 10),

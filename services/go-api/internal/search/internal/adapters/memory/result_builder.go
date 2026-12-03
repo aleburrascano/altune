@@ -41,6 +41,14 @@ func WithSource(provider domain.ProviderName, id, url string) ResultOption {
 	}
 }
 
+func WithAlsoOn(provider domain.ProviderName) ResultOption {
+	return WithSource(provider, "x", "https://x")
+}
+
+func WithTopPick() ResultOption {
+	return func(r *domain.SearchResult) { r.Extras = domain.Extras{TopPick: true} }
+}
+
 func WithPopularity(p float64) ResultOption {
 	return func(r *domain.SearchResult) { r.Popularity = p }
 }

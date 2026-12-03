@@ -17,13 +17,6 @@ import (
 	"time"
 )
 
-func catalogAlbum(provider domain.ProviderName, id, title string) domain.SearchResult {
-	return memory.NewResult(domain.ResultKindAlbum, title,
-		memory.WithSubtitle("Che"),
-		memory.WithSource(provider, id, ""),
-		memory.WithExtras(domain.Extras{}))
-}
-
 type artistRecordingEventStore struct {
 	events chan domain.InteractionEvent
 }
@@ -82,10 +75,10 @@ func TestNoDiscographyObserver_LeavesTheAlbumsAnswerUnchanged(t *testing.T) {
 func noDiscographyObserverLeavesTheAlbumsAnswerUnchanged(t *testing.T) {
 	albums := map[domain.ProviderName][]domain.SearchResult{
 		domain.ProviderSpotify: {
-			catalogAlbum(domain.ProviderSpotify, "sp-a", "Fully Loaded"),
-			catalogAlbum(domain.ProviderSpotify, "sp-b", "Sundown"),
+			memory.AlbumFrom(domain.ProviderSpotify, "sp-a", "Fully Loaded"),
+			memory.AlbumFrom(domain.ProviderSpotify, "sp-b", "Sundown"),
 		},
-		domain.ProviderMusicBrainz: {catalogAlbum(domain.ProviderMusicBrainz, "mb-a", "Fully Loaded")},
+		domain.ProviderMusicBrainz: {memory.AlbumFrom(domain.ProviderMusicBrainz, "mb-a", "Fully Loaded")},
 	}
 	known := map[domain.ProviderName]string{domain.ProviderSpotify: "sp-che", domain.ProviderMusicBrainz: "mb-che"}
 	fetch := func(svc *service.GetArtistContentService) []string {
@@ -122,11 +115,11 @@ func noDiscographyObserverLeavesTheAlbumsAnswerUnchanged(t *testing.T) {
 func TestDiscographyEmit_PayloadShapeAndNoUserID(t *testing.T) {
 	ev := observeDiscography(t, map[domain.ProviderName][]domain.SearchResult{
 		domain.ProviderSpotify: {
-			catalogAlbum(domain.ProviderSpotify, "sp-a", "Fully Loaded"),
-			catalogAlbum(domain.ProviderSpotify, "sp-b", "Sundown"),
+			memory.AlbumFrom(domain.ProviderSpotify, "sp-a", "Fully Loaded"),
+			memory.AlbumFrom(domain.ProviderSpotify, "sp-b", "Sundown"),
 		},
 		domain.ProviderMusicBrainz: {
-			catalogAlbum(domain.ProviderMusicBrainz, "mb-a", "Fully Loaded"),
+			memory.AlbumFrom(domain.ProviderMusicBrainz, "mb-a", "Fully Loaded"),
 		},
 	})
 
@@ -171,14 +164,14 @@ func TestDiscographyEmit_PayloadShapeAndNoUserID(t *testing.T) {
 func TestDiscographyEmit_ReleasesFromTheIdentityFanOutAreNeverSuspects(t *testing.T) {
 	ev := observeDiscography(t, map[domain.ProviderName][]domain.SearchResult{
 		domain.ProviderSpotify: {
-			catalogAlbum(domain.ProviderSpotify, "sp-a", "Fully Loaded"),
-			catalogAlbum(domain.ProviderSpotify, "sp-c", "Sundown"),
+			memory.AlbumFrom(domain.ProviderSpotify, "sp-a", "Fully Loaded"),
+			memory.AlbumFrom(domain.ProviderSpotify, "sp-c", "Sundown"),
 		},
 		domain.ProviderDeezer: {
-			catalogAlbum(domain.ProviderDeezer, "dz-b", "Closer to God"),
+			memory.AlbumFrom(domain.ProviderDeezer, "dz-b", "Closer to God"),
 		},
 		domain.ProviderMusicBrainz: {
-			catalogAlbum(domain.ProviderMusicBrainz, "mb-c", "Sundown"),
+			memory.AlbumFrom(domain.ProviderMusicBrainz, "mb-c", "Sundown"),
 		},
 	})
 
@@ -194,7 +187,7 @@ func discographyEmitLogs(t *testing.T, appendErr error) string {
 	bg := memory.NewTracker(t)
 	store := &memory.FakeEventStore{Err: appendErr}
 	albums := map[domain.ProviderName][]domain.SearchResult{
-		domain.ProviderSpotify: {catalogAlbum(domain.ProviderSpotify, "sp-a", "Fully Loaded")},
+		domain.ProviderSpotify: {memory.AlbumFrom(domain.ProviderSpotify, "sp-a", "Fully Loaded")},
 	}
 	svc := memory.NewArtistContent(t, albumsFrom(albums), memory.ArtistEvents(store, bg))
 	if _, err := svc.GetAlbums(t.Context(), domain.ProviderSpotify, "abc123", map[domain.ProviderName]string{domain.ProviderSpotify: "sp-che"}, 50); err != nil {

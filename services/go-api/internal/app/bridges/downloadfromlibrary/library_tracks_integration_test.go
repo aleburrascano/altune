@@ -20,11 +20,8 @@ import (
 
 func insertUnqueuedTrack(t *testing.T, pool *pgxpool.Pool) *library.Track {
 	t.Helper()
-	track, err := librarytest.NewTrack(librarytest.NewTrackInput{UserId: ids.NewUserId(ids.Real()), Title: "Blinding Lights", Artist: "The Weeknd", Album: "After Hours"}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatalf("new track: %v", err)
-	}
-	_, err = pool.Exec(t.Context(),
+	track := librarytest.Track(t, librarytest.WithTitle("Blinding Lights"), librarytest.WithArtist("The Weeknd"), librarytest.WithAlbum("After Hours"))
+	_, err := pool.Exec(t.Context(),
 		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status)
 		 VALUES ($1, $2, $3, $4, $5, $6, 'pending')`,
 		track.ID().UUID(), track.UserId().UUID(), track.Title(), track.Artist(), track.Album(), ids.Real().String())
@@ -128,10 +125,7 @@ type postgresLedger struct {
 
 func (l postgresLedger) AddTrack(t *testing.T, snapshot download.TrackSnapshot) {
 	t.Helper()
-	track, err := librarytest.NewTrack(librarytest.NewTrackInput{UserId: snapshot.UserId, Title: snapshot.Title, Artist: snapshot.Artist, Album: snapshot.Album}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatalf("new track: %v", err)
-	}
+	track := librarytest.Track(t, librarytest.WithUser(snapshot.UserId), librarytest.WithTitle(snapshot.Title), librarytest.WithArtist(snapshot.Artist), librarytest.WithAlbum(snapshot.Album))
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
 		s.ID = snapshot.ID
 		s.DownloadStatus = snapshot.Status

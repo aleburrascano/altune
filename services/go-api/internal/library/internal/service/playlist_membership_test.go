@@ -989,7 +989,7 @@ func TestPlaylistMembershipService_PublishesMutationEvents(t *testing.T) {
 	t.Run("remove track", func(t *testing.T) {
 		pub := &memory.RecordingPlaylistPublisher{}
 		plRepo := memory.NewPlaylistRepo()
-		track, _ := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "T", Artist: "A", Album: ""}, clock.Now, sharedids.Real)
+		track := librarytest.Track(t, librarytest.WithUser(userId))
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "PL")
 		_ = pl.AddTrack(track.ID(), clock.Now())
 		plRepo.SeedWithTracks(t, pl, []*domain.Track{track})
@@ -1007,8 +1007,8 @@ func TestPlaylistMembershipService_PublishesMutationEvents(t *testing.T) {
 	t.Run("reorder", func(t *testing.T) {
 		pub := &memory.RecordingPlaylistPublisher{}
 		plRepo := memory.NewPlaylistRepo()
-		t1, _ := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "T1", Artist: "A", Album: ""}, clock.Now, sharedids.Real)
-		t2, _ := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "T2", Artist: "A", Album: ""}, clock.Now, sharedids.Real)
+		t1 := librarytest.Track(t, librarytest.WithUser(userId))
+		t2 := librarytest.Track(t, librarytest.WithUser(userId))
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "PL")
 		_ = pl.AddTrack(t1.ID(), clock.Now())
 		_ = pl.AddTrack(t2.ID(), clock.Now())

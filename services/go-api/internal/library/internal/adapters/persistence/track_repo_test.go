@@ -58,7 +58,7 @@ func TestPostgresTrackRepo_AddAndGetByID(t *testing.T) {
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	track := newTestTrackForDB(t, userId)
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
 
 	_, created, err := repo.Add(ctx, track)
@@ -106,7 +106,7 @@ func TestPostgresTrackRepo_Add_DedupConflict(t *testing.T) {
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	track1 := newTestTrackForDB(t, userId)
+	track1 := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, track1.ID(), userId)
 
 	_, created1, err := repo.Add(ctx, track1)
@@ -117,10 +117,7 @@ func TestPostgresTrackRepo_Add_DedupConflict(t *testing.T) {
 		t.Fatal("first Add() created = false, want true")
 	}
 
-	track2, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: track1.Title(), Artist: track1.Artist(), Album: track1.Album()}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatalf("NewTrack for dedup: %v", err)
-	}
+	track2 := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle(track1.Title()), librarytest.WithArtist(track1.Artist()), librarytest.WithAlbum(track1.Album()))
 	cleanupTrack(t.Context(), t, pool, track2.ID(), userId)
 
 	_, created2, err := repo.Add(ctx, track2)
@@ -141,7 +138,7 @@ func TestPostgresTrackRepo_ListForUser(t *testing.T) {
 
 	tracks := make([]*domain.Track, 3)
 	for i := 0; i < 3; i++ {
-		tracks[i] = newTestTrackForDB(t, userId)
+		tracks[i] = librarytest.Track(t, librarytest.WithUser(userId))
 		librarytest.AmendTrack(tracks[i], func(s *librarytest.TrackSnapshot) { s.AddedAt = clock.Now().UTC().Add(time.Duration(i) * time.Second) })
 		cleanupTrack(t.Context(), t, pool, tracks[i].ID(), userId)
 		if _, _, err := repo.Add(ctx, tracks[i]); err != nil {
@@ -183,7 +180,7 @@ func TestPostgresTrackRepo_Update(t *testing.T) {
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	track := newTestTrackForDB(t, userId)
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
 
 	if _, _, err := repo.Add(ctx, track); err != nil {
@@ -219,7 +216,7 @@ func TestPostgresTrackRepo_UpdateDoesNotClobberConcurrentMetadataEdit(t *testing
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	track := newTestTrackForDB(t, userId)
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
 	if _, _, err := repo.Add(ctx, track); err != nil {
 		t.Fatalf("Add() error = %v", err)
@@ -274,7 +271,7 @@ func TestPostgresTrackRepo_Update_SameColumnCASMiss(t *testing.T) {
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	track := newTestTrackForDB(t, userId)
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
 	if _, _, err := repo.Add(ctx, track); err != nil {
 		t.Fatalf("Add() error = %v", err)
@@ -329,7 +326,7 @@ func TestPostgresTrackRepo_Update_DeletedRowIsNotAConflict(t *testing.T) {
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	track := newTestTrackForDB(t, userId)
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
 	if _, _, err := repo.Add(ctx, track); err != nil {
 		t.Fatalf("Add() error = %v", err)
@@ -365,7 +362,7 @@ func TestPostgresTrackRepo_UpdateFenced_DeletedRowIsNotFound(t *testing.T) {
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	track := newTestTrackForDB(t, userId)
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
 	if _, _, err := repo.Add(ctx, track); err != nil {
 		t.Fatalf("Add() error = %v", err)
@@ -394,7 +391,7 @@ func TestPostgresTrackRepo_Delete(t *testing.T) {
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	track := newTestTrackForDB(t, userId)
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
 
 	if _, _, err := repo.Add(ctx, track); err != nil {
@@ -435,7 +432,7 @@ func TestPostgresTrackRepo_Delete_CrossTenantIDOR(t *testing.T) {
 	userB := ids.NewUserId(ids.Real())
 	userA := ids.NewUserId(ids.Real())
 
-	trackB := newTestTrackForDB(t, userB)
+	trackB := librarytest.Track(t, librarytest.WithUser(userB))
 	cleanupTrack(t.Context(), t, pool, trackB.ID(), userB)
 	if _, _, err := trackRepo.Add(ctx, trackB); err != nil {
 		t.Fatalf("Add track B: %v", err)
@@ -512,9 +509,9 @@ func TestPostgresTrackRepo_Delete_EvictsFromAllPlaylists(t *testing.T) {
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	trackA := newTestTrackForDB(t, userId)
-	trackB := newTestTrackForDB(t, userId)
-	trackC := newTestTrackForDB(t, userId)
+	trackA := librarytest.Track(t, librarytest.WithUser(userId))
+	trackB := librarytest.Track(t, librarytest.WithUser(userId))
+	trackC := librarytest.Track(t, librarytest.WithUser(userId))
 	for _, tr := range []*domain.Track{trackA, trackB, trackC} {
 		cleanupTrack(t.Context(), t, pool, tr.ID(), userId)
 		if _, _, err := trackRepo.Add(ctx, tr); err != nil {
@@ -616,7 +613,7 @@ func TestPostgresTrackRepo_ListForUser_TotalPastTheEnd(t *testing.T) {
 		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
 	})
 	for i := 0; i < 3; i++ {
-		tr := newTestTrackForDB(t, userId)
+		tr := librarytest.Track(t, librarytest.WithUser(userId))
 		if _, _, err := repo.Add(ctx, tr); err != nil {
 			t.Fatalf("Add: %v", err)
 		}
@@ -633,7 +630,7 @@ func TestPostgresTrackRepo_ListForUser_TotalPastTheEnd(t *testing.T) {
 
 func keyed(t *testing.T, userId ids.UserId, key string) *domain.Track {
 	t.Helper()
-	track := newTestTrackForDB(t, userId)
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.IdempotencyKey = &key })
 	return track
 }
@@ -703,7 +700,7 @@ func TestPostgresTrackRepo_ConcurrentAddsNeverPassTheLibraryCap(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	tracks := make([]*domain.Track, concurrent)
 	for i := range tracks {
-		tracks[i] = newTestTrackForDB(t, userId)
+		tracks[i] = librarytest.Track(t, librarytest.WithUser(userId))
 		cleanupTrack(t.Context(), t, pool, tracks[i].ID(), userId)
 	}
 
@@ -780,7 +777,7 @@ func TestPostgresTrackRepo_Update_RoundTripsAcquisitionConfidenceAndEvidence(t *
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	track := newTestTrackForDB(t, userId)
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
 	if _, _, err := repo.Add(ctx, track); err != nil {
 		t.Fatalf("Add() error = %v", err)
@@ -832,7 +829,7 @@ func TestPostgresTrackRepo_Add_LeavesTheJobRowToDownloadsEnqueue(t *testing.T) {
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	track := newTestTrackForDB(t, userId)
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
 	if _, _, err := repo.Add(ctx, track); err != nil {
 		t.Fatalf("Add: %v", err)
@@ -991,7 +988,7 @@ func TestPostgresTrackRepo_UpdateKeepsISRCCatalogLengthAndLengthFlag(t *testing.
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
-	track := newTestTrackForDB(t, userId)
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	track.SetCatalogDuration(music.KnownTrackLength(235))
 	stored, _, err := repo.Add(ctx, track)
 	if err != nil {
@@ -1036,7 +1033,7 @@ func TestPostgresTrackRepo_RoundTripsTheCatalogIdentity(t *testing.T) {
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	pinned := newTestTrackForDB(t, userId)
+	pinned := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, pinned.ID(), userId)
 	mbid := domain.MBID("5b11f4ce-a62d-471e-81fc-a69a8278c7da")
 	explicit := true
@@ -1044,7 +1041,7 @@ func TestPostgresTrackRepo_RoundTripsTheCatalogIdentity(t *testing.T) {
 	if err := pinned.SetCatalogIdentity(&mbid, &explicit, sources); err != nil {
 		t.Fatal(err)
 	}
-	bare := newTestTrackForDB(t, userId)
+	bare := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, bare.ID(), userId)
 
 	for _, track := range []*domain.Track{pinned, bare} {
@@ -1083,7 +1080,7 @@ func TestPostgresTrackRepo_GetByIDCarriesTheAcquisitionLeaseGeneration(t *testin
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	track := newTestTrackForDB(t, userId)
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
 	if _, _, err := repo.Add(ctx, track); err != nil {
 		t.Fatalf("Add: %v", err)
@@ -1125,7 +1122,7 @@ func TestPostgresTrackRepo_UpdateOfARelabelledTrackPersistsTheSixLabelColumns(t 
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	track := newTestTrackForDB(t, userId)
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
 	if _, _, err := repo.Add(ctx, track); err != nil {
 		t.Fatalf("Add() error = %v", err)
@@ -1189,15 +1186,9 @@ func TestPostgresTrackRepo_ARelabelOntoAnotherOfTheUsersTracksFailsAndLandsNothi
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	existing, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It’s Only Love (classic version)", Artist: "Bryan Adams", Album: "It’s Only Love"}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatal(err)
-	}
+	existing := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("It’s Only Love (classic version)"), librarytest.WithArtist("Bryan Adams"), librarytest.WithAlbum("It’s Only Love"))
 	addAndLoadForRelabel(ctx, t, repo, pool, existing)
-	studio, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It's Only Love", Artist: "Bryan Adams", Album: "Reckless"}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatal(err)
-	}
+	studio := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("It's Only Love"), librarytest.WithArtist("Bryan Adams"), librarytest.WithAlbum("Reckless"))
 	loaded := addAndLoadForRelabel(ctx, t, repo, pool, studio)
 
 	if err := loaded.RelabelAsRecording("25d68187-ee71-4f06-9e58-0b49d66bf8a8", "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", music.KnownTrackLength(194), clock.Now); err != nil {
@@ -1228,10 +1219,7 @@ func TestPostgresTrackRepo_AStaleRelabelWritesNoLabelColumns(t *testing.T) {
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	studio, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It's Only Love " + ids.Real().String()[:8], Artist: "Bryan Adams", Album: "Reckless"}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatal(err)
-	}
+	studio := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("It's Only Love "+ids.Real().String()[:8]), librarytest.WithArtist("Bryan Adams"), librarytest.WithAlbum("Reckless"))
 	loaded := addAndLoadForRelabel(ctx, t, repo, pool, studio)
 
 	if err := loaded.RelabelAsRecording("25d68187-ee71-4f06-9e58-0b49d66bf8a8", "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", music.KnownTrackLength(194), clock.Now); err != nil {
@@ -1259,10 +1247,7 @@ func TestPostgresTrackRepo_ARelabelThatClearsYearISRCAndLengthStoresNulls(t *tes
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	studio, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It's Only Love " + ids.Real().String()[:8], Artist: "Bryan Adams", Album: "Reckless"}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatal(err)
-	}
+	studio := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("It's Only Love "+ids.Real().String()[:8]), librarytest.WithArtist("Bryan Adams"), librarytest.WithAlbum("Reckless"))
 	loaded := addAndLoadForRelabel(ctx, t, repo, pool, studio)
 	if err := loaded.RelabelAsRecording("7933a65c-2c66-4ec1-9880-e46b5d2f05de", "Studio", "Reckless", 1984, "USAM18490008", music.KnownTrackLength(195), clock.Now); err != nil {
 		t.Fatal(err)
@@ -1305,10 +1290,7 @@ func TestPostgresTrackRepo_AReloadedRelabelledTrackDoesNotRewriteLabelsOnItsNext
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	studio, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "It's Only Love " + ids.Real().String()[:8], Artist: "Bryan Adams", Album: "Reckless"}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatal(err)
-	}
+	studio := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("It's Only Love "+ids.Real().String()[:8]), librarytest.WithArtist("Bryan Adams"), librarytest.WithAlbum("Reckless"))
 	loaded := addAndLoadForRelabel(ctx, t, repo, pool, studio)
 	if err := loaded.RelabelAsRecording("25d68187-ee71-4f06-9e58-0b49d66bf8a8", "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", music.KnownTrackLength(194), clock.Now); err != nil {
 		t.Fatal(err)

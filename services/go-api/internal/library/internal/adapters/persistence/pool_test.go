@@ -158,7 +158,7 @@ type repoCall struct {
 
 func unansweredCalls(t *testing.T, metrics ports.DBCallMetrics) []repoCall {
 	userId := sharedids.NewUserId(sharedids.Real())
-	track := newTestTrackForDB(t, userId)
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	playlist, err := domain.NewPlaylist(userId, "stuck", clock.Now(), sharedids.Real)
 	if err != nil {
 		t.Fatalf("NewPlaylist: %v", err)
@@ -511,7 +511,7 @@ func everyRepoMethod(t *testing.T) []repoCall {
 	if err != nil {
 		t.Fatalf("NewPlaylist: %v", err)
 	}
-	f := repoFixture{userId: userId, track: newTestTrackForDB(t, userId), playlist: playlist}
+	f := repoFixture{userId: userId, track: librarytest.Track(t, librarytest.WithUser(userId)), playlist: playlist}
 	return slices.Concat(trackRepoMethods(f), catalogTrackRepoMethods(f), playlistRepoMethods(f), orphanedAudioRepoMethods(f))
 }
 

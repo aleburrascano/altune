@@ -11,10 +11,6 @@ import (
 	"testing"
 )
 
-func relatedTrack(title string) domain.SearchResult {
-	return memory.NewResult(domain.ResultKindTrack, title)
-}
-
 func TestNewGetRelatedTracksService_RefusesAMissingCollaborator(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -47,7 +43,7 @@ func TestGetRelatedTracksService_Execute(t *testing.T) {
 		{
 			name:       "unknown provider",
 			provider:   domain.ProviderDeezer,
-			fake:       &memory.FakeRelatedProvider{Results: []domain.SearchResult{relatedTrack("a")}},
+			fake:       &memory.FakeRelatedProvider{Results: []domain.SearchResult{memory.NewResult(domain.ResultKindTrack, "a")}},
 			limit:      20,
 			wantStatus: domain.ProviderStatusError,
 			wantCount:  0,
@@ -64,7 +60,7 @@ func TestGetRelatedTracksService_Execute(t *testing.T) {
 			name:     "ok slices to limit",
 			provider: domain.ProviderSoundCloud,
 			fake: &memory.FakeRelatedProvider{Results: []domain.SearchResult{
-				relatedTrack("a"), relatedTrack("b"), relatedTrack("c"),
+				memory.NewResult(domain.ResultKindTrack, "a"), memory.NewResult(domain.ResultKindTrack, "b"), memory.NewResult(domain.ResultKindTrack, "c"),
 			}},
 			limit:      2,
 			wantStatus: domain.ProviderStatusOK,
@@ -74,7 +70,7 @@ func TestGetRelatedTracksService_Execute(t *testing.T) {
 			name:     "ok no truncation when under limit",
 			provider: domain.ProviderSoundCloud,
 			fake: &memory.FakeRelatedProvider{Results: []domain.SearchResult{
-				relatedTrack("a"),
+				memory.NewResult(domain.ResultKindTrack, "a"),
 			}},
 			limit:      20,
 			wantStatus: domain.ProviderStatusOK,

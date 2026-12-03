@@ -358,7 +358,7 @@ func TestPlaylistLifecycleService_Get(t *testing.T) {
 			name: "found playlist with tracks",
 			setup: func(repo *memory.PlaylistRepo) domain.PlaylistId {
 				pl := librarytest.SeedPlaylist(t, repo, userId, "Rock")
-				track, _ := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Track", Artist: "Artist", Album: "Album"}, clock.Now, ids.Real)
+				track := librarytest.Track(t, librarytest.WithUser(userId))
 				repo.SeedWithTracks(t, pl, []*domain.Track{track})
 				return pl.ID
 			},

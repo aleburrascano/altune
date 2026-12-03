@@ -1,0 +1,17 @@
+package gorules
+
+import "github.com/quasilyte/go-ruleguard/dsl"
+
+func searchResultBuilders(m dsl.Matcher) {
+	m.Import("altune/go-api/internal/search/internal/domain")
+	m.Match(`$t{$*_}`).
+		Where(m.File().Name.Matches(`_test\.go$`) &&
+			m["t"].Type.Is(`domain.SearchResult`) &&
+			!m["$$"].Text.Matches(`\{\s*\}$`)).
+		Report("build a SearchResult in a test with memory.NewResult and its With options (searchtest.NewResult outside search), so a new field reaches every test through one default; a zero value SearchResult{} is allowed")
+	m.Match(`$t{$*_}`).
+		Where(m.File().Name.Matches(`_test\.go$`) &&
+			m["t"].Type.Is(`[]domain.SearchResult`) &&
+			m["$$"].Text.Matches(`^[^{]*\{\s*\{`)).
+		Report("build each SearchResult in a test with memory.NewResult and its With options (searchtest.NewResult outside search), not with an elided literal")
+}

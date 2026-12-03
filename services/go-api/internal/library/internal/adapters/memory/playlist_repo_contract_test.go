@@ -21,10 +21,7 @@ type playlistRepoWithTracks struct {
 
 func (r *playlistRepoWithTracks) SeedTrack(t *testing.T, userId ids.UserId) domain.TrackId {
 	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title-" + ids.Real().String()[:8], Artist: "Artist-" + ids.Real().String()[:8], Album: "Album"}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatalf("NewTrack: %v", err)
-	}
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	if _, _, err := r.tracks.Add(t.Context(), track); err != nil {
 		t.Fatalf("Add track: %v", err)
 	}

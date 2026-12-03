@@ -15,10 +15,7 @@ import (
 
 func seedLibraryTrack(t *testing.T, repo *persistence.PostgresCatalogTrackRepository, userId ids.UserId, spec libraryTrackSpec) *domain.Track {
 	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: spec.title, Artist: spec.artist, Album: spec.album}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatalf("NewTrack(%q): %v", spec.title, err)
-	}
+	track := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle(spec.title), librarytest.WithArtist(spec.artist), librarytest.WithAlbum(spec.album))
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
 		if spec.year != nil {
 			s.Year = spec.year

@@ -11,15 +11,11 @@ func TrackFrom(provider domain.ProviderName, id, title, artist string) domain.Se
 	}
 }
 
-func AlbumFrom(provider domain.ProviderName, id, title string, opts ...func(*domain.SearchResult)) domain.SearchResult {
-	r := domain.SearchResult{
+func AlbumFrom(provider domain.ProviderName, id, title string, opts ...ResultOption) domain.SearchResult {
+	return With(domain.SearchResult{
 		Kind:     domain.ResultKindAlbum,
 		Title:    title,
 		Subtitle: "Che",
 		Sources:  []domain.ProviderLink{{Provider: provider, ExternalID: domain.ProviderExternalID(id)}},
-	}
-	for _, o := range opts {
-		o(&r)
-	}
-	return r
+	}, opts...)
 }

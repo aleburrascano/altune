@@ -14,15 +14,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func newTestTrackForDB(t *testing.T, userId sharedids.UserId) *domain.Track {
-	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title-" + sharedids.Real().String()[:8], Artist: "Artist-" + sharedids.Real().String()[:8], Album: "Album"}, clock.Now, sharedids.Real)
-	if err != nil {
-		t.Fatalf("newTestTrackForDB: %v", err)
-	}
-	return track
-}
-
 func cleanupTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool, id domain.TrackId, userId sharedids.UserId) {
 	t.Helper()
 	t.Cleanup(func() {
@@ -53,7 +44,7 @@ func newTestPlaylistForDB(t *testing.T, userId sharedids.UserId) *domain.Playlis
 
 func seedTrackForDB(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId) domain.TrackId {
 	t.Helper()
-	track := newTestTrackForDB(t, userId)
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(ctx, t, pool, track.ID(), userId)
 	if _, _, err := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()).Add(ctx, track); err != nil {
 		t.Fatalf("seedTrackForDB: %v", err)
@@ -92,7 +83,7 @@ func seedPlaylistWithTracks(ctx context.Context, t *testing.T, pool *pgxpool.Poo
 	}
 	ids := make([]domain.TrackId, n)
 	for i := range ids {
-		tr := newTestTrackForDB(t, userId)
+		tr := librarytest.Track(t, librarytest.WithUser(userId))
 		cleanupTrack(ctx, t, pool, tr.ID(), userId)
 		if _, _, err := trackRepo.Add(ctx, tr); err != nil {
 			t.Fatalf("Add track %d: %v", i, err)

@@ -265,7 +265,7 @@ func TestPostgresPlaylistRepo_AddAndRemoveTrack(t *testing.T) {
 		t.Fatalf("Create playlist: %v", err)
 	}
 
-	track := newTestTrackForDB(t, userId)
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
 	if _, _, err := trackRepo.Add(ctx, track); err != nil {
 		t.Fatalf("Add track: %v", err)
@@ -330,7 +330,7 @@ func TestPostgresPlaylistRepo_ReorderTracks(t *testing.T) {
 
 	trackIDs := make([]domain.TrackId, 3)
 	for i := 0; i < 3; i++ {
-		track := newTestTrackForDB(t, userId)
+		track := librarytest.Track(t, librarytest.WithUser(userId))
 		cleanupTrack(t.Context(), t, pool, track.ID(), userId)
 		if _, _, err := trackRepo.Add(ctx, track); err != nil {
 			t.Fatalf("Add track %d: %v", i, err)
@@ -526,7 +526,7 @@ func TestPostgresPlaylistRepo_MembershipWrites_RefuseForeignOwner(t *testing.T) 
 	const seeded = 3
 	tracks := make([]*domain.Track, 0, seeded)
 	for i := 0; i < seeded; i++ {
-		tr := newTestTrackForDB(t, victim)
+		tr := librarytest.Track(t, librarytest.WithUser(victim))
 		cleanupTrack(t.Context(), t, pool, tr.ID(), victim)
 		if _, _, err := trackRepo.Add(ctx, tr); err != nil {
 			t.Fatalf("Add track %d: %v", i, err)
@@ -608,7 +608,7 @@ func TestPostgresPlaylistRepo_ConcurrentAddTrack_NoDuplicatePositions(t *testing
 		t.Fatalf("Create playlist: %v", err)
 	}
 
-	seed := newTestTrackForDB(t, userId)
+	seed := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, seed.ID(), userId)
 	if _, _, err := trackRepo.Add(ctx, seed); err != nil {
 		t.Fatalf("Add seed track: %v", err)
@@ -620,7 +620,7 @@ func TestPostgresPlaylistRepo_ConcurrentAddTrack_NoDuplicatePositions(t *testing
 	const concurrentAdds = 8
 	trackIDs := make([]domain.TrackId, concurrentAdds)
 	for i := range trackIDs {
-		tr := newTestTrackForDB(t, userId)
+		tr := librarytest.Track(t, librarytest.WithUser(userId))
 		cleanupTrack(t.Context(), t, pool, tr.ID(), userId)
 		if _, _, err := trackRepo.Add(ctx, tr); err != nil {
 			t.Fatalf("Add track %d: %v", i, err)
@@ -947,7 +947,7 @@ func TestPostgresPlaylistRepo_ReorderTracks_AcceptsAPlanForAnOverCapPlaylist(t *
 
 func addTrackToPlaylist(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, playlistId domain.PlaylistId) {
 	t.Helper()
-	tr := newTestTrackForDB(t, userId)
+	tr := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(ctx, t, pool, tr.ID(), userId)
 	if _, _, err := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()).Add(ctx, tr); err != nil {
 		t.Fatalf("Add track: %v", err)
@@ -993,7 +993,7 @@ func TestPostgresPlaylistRepo_AddsRefuseAVanishedTrack(t *testing.T) {
 
 func vanishedTrackId(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId) domain.TrackId {
 	t.Helper()
-	tr := newTestTrackForDB(t, userId)
+	tr := librarytest.Track(t, librarytest.WithUser(userId))
 	if _, _, err := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()).Add(ctx, tr); err != nil {
 		t.Fatalf("Add track: %v", err)
 	}
@@ -1164,7 +1164,7 @@ func TestPlaylistMembership_SingleTrackMutationCost_IsBoundedByTheChange(t *test
 	parent := t
 	newTrack := func(t *testing.T) domain.TrackId {
 		t.Helper()
-		tr := newTestTrackForDB(t, userId)
+		tr := librarytest.Track(t, librarytest.WithUser(userId))
 		cleanupTrack(ctx, parent, pool, tr.ID(), userId)
 		if _, _, err := trackRepo.Add(ctx, tr); err != nil {
 			t.Fatalf("Add track: %v", err)
@@ -1286,7 +1286,7 @@ func TestPostgresPlaylistRepo_ConcurrentDuplicateAddTrack_OneWins(t *testing.T) 
 	userId := sharedids.NewUserId(sharedids.Real())
 
 	pl, ids := seedPlaylistWithTracks(ctx, t, pool, userId, 1)
-	tr := newTestTrackForDB(t, userId)
+	tr := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, tr.ID(), userId)
 	if _, _, err := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()).Add(ctx, tr); err != nil {
 		t.Fatalf("Add track: %v", err)

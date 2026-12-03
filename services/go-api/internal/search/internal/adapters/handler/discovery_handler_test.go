@@ -565,26 +565,24 @@ func artistContentCases(segment string, result domain.SearchResult, provide func
 	}
 }
 
-func artistContentResult(kind domain.ResultKind, title, externalID string) domain.SearchResult {
+func lowConfidenceDeezer(kind domain.ResultKind, title, externalID string) domain.SearchResult {
 	return memory.NewResult(
 		kind,
 		title,
 		memory.WithConfidence(domain.ConfidenceLow),
-		memory.WithSources([]domain.ProviderLink{
-			{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(externalID), URL: "https://deezer.com/" + externalID},
-		}),
+		memory.WithSource(domain.ProviderDeezer, externalID, "https://deezer.com/"+externalID),
 	)
 }
 
 func TestHandleArtistTopTracks(t *testing.T) {
-	runArtistContentCases(t, artistContentCases("top-tracks", artistContentResult(domain.ResultKindTrack, "Top Song", "t1"),
+	runArtistContentCases(t, artistContentCases("top-tracks", lowConfidenceDeezer(domain.ResultKindTrack, "Top Song", "t1"),
 		func(results []domain.SearchResult) *memory.ArtistContentProvider {
 			return &memory.ArtistContentProvider{TopTracks: results}
 		}))
 }
 
 func TestHandleArtistAlbums(t *testing.T) {
-	runArtistContentCases(t, artistContentCases("albums", artistContentResult(domain.ResultKindAlbum, "Greatest Hits", "a1"),
+	runArtistContentCases(t, artistContentCases("albums", lowConfidenceDeezer(domain.ResultKindAlbum, "Greatest Hits", "a1"),
 		func(results []domain.SearchResult) *memory.ArtistContentProvider {
 			return &memory.ArtistContentProvider{Albums: results}
 		}))

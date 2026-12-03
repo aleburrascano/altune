@@ -1763,12 +1763,6 @@ func (s *recordingUnreleasedStore) Record(ctx context.Context, key ports.Unrelea
 	return errtest.Surface(s.UnreleasedStore.Record(ctx, key, name, known))
 }
 
-func searchArtist(name, id string) domain.SearchResult {
-	return memory.NewResult(domain.ResultKindArtist, name,
-		memory.WithConfidence(domain.ConfidenceLow),
-		memory.WithSource(domain.ProviderDeezer, id, "https://deezer.com/artist/"+id))
-}
-
 func searchAsWarmUp(t *testing.T, store ports.UnreleasedStore, results []domain.SearchResult) *httptest.ResponseRecorder {
 	t.Helper()
 	bg := memory.NewTracker(t)
@@ -1788,7 +1782,7 @@ func searchAsWarmUp(t *testing.T, store ports.UnreleasedStore, results []domain.
 func TestSearchWarmsUnreleased_TopThreeArtistsAreRecorded(t *testing.T) {
 	store := &recordingUnreleasedStore{UnreleasedStore: &memory.UnreleasedStore{}}
 	results := []domain.SearchResult{
-		searchArtist("One", "1"), searchArtist("Two", "2"), searchArtist("Three", "3"), searchArtist("Four", "4"),
+		lowConfidenceDeezer(domain.ResultKindArtist, "One", "1"), lowConfidenceDeezer(domain.ResultKindArtist, "Two", "2"), lowConfidenceDeezer(domain.ResultKindArtist, "Three", "3"), lowConfidenceDeezer(domain.ResultKindArtist, "Four", "4"),
 	}
 
 	rec := searchAsWarmUp(t, store, results)
@@ -1805,7 +1799,7 @@ func TestSearchWarmsUnreleased_TopThreeArtistsAreRecorded(t *testing.T) {
 }
 
 func TestSearchWarmsUnreleased_FailingStoreLeavesTheResponseUnchanged(t *testing.T) {
-	results := []domain.SearchResult{searchArtist("One", "1")}
+	results := []domain.SearchResult{lowConfidenceDeezer(domain.ResultKindArtist, "One", "1")}
 	healthy := searchAsWarmUp(t, &memory.UnreleasedStore{}, results)
 	failing := searchAsWarmUp(t, &memory.UnreleasedStore{RecordErr: errors.New("db down")}, results)
 

@@ -92,10 +92,7 @@ func (s *fakeStore) AudioRefInUse(context.Context, string, librarydoor.TrackId) 
 func newTrack(t *testing.T, version int) (*librarydoor.Track, ids.UserId) {
 	t.Helper()
 	userId := ids.NewUserId(ids.Real())
-	track, err := librarytest.NewTrack(librarytest.NewTrackInput{UserId: userId, Title: "Title", Artist: "Artist", Album: "Album"}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatal(err)
-	}
+	track := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("Title"), librarytest.WithArtist("Artist"))
 	track.RecordVersion(version)
 	return track, userId
 }
@@ -906,10 +903,7 @@ func goldenRelabel() *download.TrackLabel {
 func studioLabelledTrack(t *testing.T) (*librarydoor.Track, ids.UserId) {
 	t.Helper()
 	userId := ids.NewUserId(ids.Real())
-	track, err := librarytest.NewTrack(librarytest.NewTrackInput{UserId: userId, Title: "It's Only Love", Artist: "Bryan Adams", Album: "Reckless"}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatal(err)
-	}
+	track := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("It's Only Love"), librarytest.WithArtist("Bryan Adams"), librarytest.WithAlbum("Reckless"))
 	mbid, isrc, year, length := librarydoor.MBID("7933a65c-2c66-4ec1-9880-e46b5d2f05de"), "USAM18490008", 1984, trackLength(t, 195)
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
 		s.CatalogMBID, s.ISRC, s.Year, s.CatalogDuration = &mbid, &isrc, &year, length

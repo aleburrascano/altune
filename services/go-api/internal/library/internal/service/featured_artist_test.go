@@ -35,23 +35,14 @@ func newManualClock() *clocktest.Manual {
 	return clocktest.NewManual(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 }
 
-func newTrackFeat(t *testing.T, userId ids.UserId, title string) *domain.Track {
-	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: title, Artist: "Artist", Album: "Album"}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatalf("NewTrack: %v", err)
-	}
-	return track
-}
-
 func TestBackfillFeaturedService(t *testing.T) {
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
 	t.Run("resolves and persists, idempotent", func(t *testing.T) {
 		repo := memory.NewTrackRepo()
-		t1 := newTrackFeat(t, userId, "Track A")
-		t2 := newTrackFeat(t, userId, "Track B")
+		t1 := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("Track A"))
+		t2 := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("Track B"))
 		repo.Seed(t1)
 		repo.Seed(t2)
 
@@ -84,7 +75,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 
 	t.Run("per-track resolver error is skipped, not fatal", func(t *testing.T) {
 		repo := memory.NewTrackRepo()
-		repo.Seed(newTrackFeat(t, userId, "X"))
+		repo.Seed(librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("X")))
 		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{Err: errors.New("provider down")}, clock.Now, service.BackfillSettings{})
 		res, err := svc.Execute(ctx, userId, 0)
 		if err != nil {
@@ -97,7 +88,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 
 	t.Run("resolver error is counted as failed", func(t *testing.T) {
 		repo := memory.NewTrackRepo()
-		repo.Seed(newTrackFeat(t, userId, "X"))
+		repo.Seed(librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("X")))
 		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{Err: errors.New("provider down")}, clock.Now, service.BackfillSettings{})
 		res, err := svc.Execute(ctx, userId, 0)
 		if err != nil {
@@ -109,9 +100,9 @@ func TestBackfillFeaturedService(t *testing.T) {
 	})
 
 	t.Run("per-track persistence error is isolated, not fatal", func(t *testing.T) {
-		t1 := newTrackFeat(t, userId, "Track 1")
-		t2 := newTrackFeat(t, userId, "Track 2")
-		t3 := newTrackFeat(t, userId, "Track 3")
+		t1 := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("Track 1"))
+		t2 := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("Track 2"))
+		t3 := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("Track 3"))
 		repo := &orderedTrackRepo{
 			TrackRepo:      memory.NewTrackRepo(),
 			order:          []*domain.Track{t1, t2, t3},
@@ -150,7 +141,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 	t.Run("oversized library is bounded by the page cap", func(t *testing.T) {
 		page := make([]*domain.Track, backfillPageSize)
 		for i := range page {
-			page[i] = newTrackFeat(t, userId, "Untagged")
+			page[i] = librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("Untagged"))
 		}
 		repo := &unboundedTrackRepo{TrackRepo: memory.NewTrackRepo(), page: page}
 		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, service.BackfillSettings{})
@@ -174,8 +165,8 @@ func TestBackfillFeaturedService(t *testing.T) {
 
 	t.Run("context cancellation stops the loop between pages", func(t *testing.T) {
 		cctx, cancel := context.WithCancel(ctx)
-		t1 := newTrackFeat(t, userId, "Track 1")
-		t2 := newTrackFeat(t, userId, "Track 2")
+		t1 := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("Track 1"))
+		t2 := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("Track 2"))
 		repo := &orderedTrackRepo{
 			TrackRepo: memory.NewTrackRepo(),
 			order:     []*domain.Track{t1, t2},
@@ -198,9 +189,9 @@ func TestBackfillFeaturedService(t *testing.T) {
 	t.Run("context cancellation stops the loop within a page", func(t *testing.T) {
 		cctx, cancel := context.WithCancel(ctx)
 		tracks := []*domain.Track{
-			newTrackFeat(t, userId, "Track 1"),
-			newTrackFeat(t, userId, "Track 2"),
-			newTrackFeat(t, userId, "Track 3"),
+			librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("Track 1")),
+			librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("Track 2")),
+			librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("Track 3")),
 		}
 		repo := &orderedTrackRepo{TrackRepo: memory.NewTrackRepo(), order: tracks}
 		resolver := &cancelingResolver{cancelOn: "Track 1", cancel: cancel}
@@ -217,8 +208,8 @@ func TestBackfillFeaturedService(t *testing.T) {
 
 	t.Run("hung resolver lookup times out, counts as failed, and the loop continues", func(t *testing.T) {
 		repo := &orderedTrackRepo{TrackRepo: memory.NewTrackRepo(), order: []*domain.Track{
-			newTrackFeat(t, userId, "Hangs"),
-			newTrackFeat(t, userId, "Fine"),
+			librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("Hangs")),
+			librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("Fine")),
 		}}
 		resolver := &hangingResolver{hangOn: "Hangs"}
 		svc := service.MustNewBackfillFeaturedService(repo, repo, resolver, clock.Now, service.BackfillSettings{ItemTimeout: 20 * time.Millisecond})
@@ -242,7 +233,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 	t.Run("second run while one is in flight is rejected", func(t *testing.T) {
 		release := make(chan struct{})
 		entered := make(chan struct{})
-		repo := &orderedTrackRepo{TrackRepo: memory.NewTrackRepo(), order: []*domain.Track{newTrackFeat(t, userId, "T")}}
+		repo := &orderedTrackRepo{TrackRepo: memory.NewTrackRepo(), order: []*domain.Track{librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("T"))}}
 		svc := service.MustNewBackfillFeaturedService(repo, repo, &blockingResolver{entered: entered, release: release}, clock.Now, service.BackfillSettings{})
 
 		done := make(chan error, 1)
@@ -267,7 +258,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 
 	t.Run("run within cooldown is rejected until the window passes", func(t *testing.T) {
 		repo := memory.NewTrackRepo()
-		repo.Seed(newTrackFeat(t, userId, "T"))
+		repo.Seed(librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("T")))
 		manual := newManualClock()
 		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, manual.Now, service.BackfillSettings{})
 
@@ -287,7 +278,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 
 	t.Run("a negative offset is refused without spending the cooldown", func(t *testing.T) {
 		repo := memory.NewTrackRepo()
-		repo.Seed(newTrackFeat(t, userId, "T"))
+		repo.Seed(librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("T")))
 		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, service.BackfillSettings{})
 
 		res, err := svc.Execute(ctx, userId, -1)
@@ -302,7 +293,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 
 	t.Run("canceled run still starts the cooldown", func(t *testing.T) {
 		repo := memory.NewTrackRepo()
-		repo.Seed(newTrackFeat(t, userId, "T"))
+		repo.Seed(librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("T")))
 		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, service.BackfillSettings{})
 		cctx, cancel := context.WithCancel(ctx)
 		cancel()
@@ -445,7 +436,7 @@ func (r *numberedTrackRepo) track(title string) *domain.Track {
 	if existing, ok := r.byTitle[title]; ok {
 		return existing
 	}
-	track := newTrackFeat(r.t, r.userId, title)
+	track := librarytest.Track(r.t, librarytest.WithUser(r.userId), librarytest.WithTitle(title))
 	r.byTitle[title] = track
 	r.Seed(track)
 	return track
@@ -706,7 +697,7 @@ func TestBackfill_BoundsEachLookupAndTheWholeRun(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			userId := librarytest.UserId()
-			repo := &deadlineRecordingRepo{TrackRepo: memory.NewTrackRepo(), track: newTrackFeat(t, userId, "T")}
+			repo := &deadlineRecordingRepo{TrackRepo: memory.NewTrackRepo(), track: librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("T"))}
 			resolver := &deadlineRecordingResolver{}
 			svc := tc.build(repo, resolver)
 
@@ -749,8 +740,8 @@ func TestBackfill_ARunCanceledDuringAWriteStillLandsThatWrite(t *testing.T) {
 	userId := librarytest.UserId()
 	runCtx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	first := newTrackFeat(t, userId, "Track 1")
-	second := newTrackFeat(t, userId, "Track 2")
+	first := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("Track 1"))
+	second := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("Track 2"))
 	repo := &orderedTrackRepo{TrackRepo: memory.NewTrackRepo(), order: []*domain.Track{first, second}}
 	repo.Seed(first)
 	repo.Seed(second)
@@ -793,7 +784,7 @@ func (r *writeRecordingRepo) ReplaceFeaturedArtists(ctx context.Context, id doma
 func TestBackfill_TheDetachedWriteHasItsOwnBudgetAndKeepsTheRunsCorrelationID(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	repo := memory.NewTrackRepo()
-	repo.Seed(newTrackFeat(t, userId, "Track 1"))
+	repo.Seed(librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("Track 1")))
 	writes := &writeRecordingRepo{TrackRepo: repo}
 	resolver := memory.FeaturedResolver{ByTitle: map[string][]domain.FeaturedArtist{
 		"Track 1": {domain.NewFeaturedArtistIdentityOnly("Guest 1", "m1", 0)},

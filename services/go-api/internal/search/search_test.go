@@ -1031,15 +1031,6 @@ func TestNew_RefusesRateLimitsThatAreNotComplete(t *testing.T) {
 	}
 }
 
-func sourced(kind domain.ResultKind, title, credit string, provider domain.ProviderName, id string) domain.SearchResult {
-	return memory.NewResult(
-		kind,
-		title,
-		memory.WithSubtitle(credit),
-		memory.WithSources([]domain.ProviderLink{{Provider: provider, ExternalID: domain.ProviderExternalID(id)}}),
-	)
-}
-
 func merged(groups ...[]domain.SearchResult) []domain.SearchResult {
 	var out []domain.SearchResult
 	for _, entity := range service.Merge(groups) {
@@ -1049,8 +1040,8 @@ func merged(groups ...[]domain.SearchResult) []domain.SearchResult {
 }
 
 func TestMerge_AlbumsWithoutAUPCNeverMergeAtTheUPCTier(t *testing.T) {
-	queen := sourced(domain.ResultKindAlbum, "Greatest Hits", "Queen", domain.ProviderDeezer, "1")
-	abba := sourced(domain.ResultKindAlbum, "Greatest Hits", "ABBA", domain.ProviderSpotify, "2")
+	queen := memory.AlbumResult(domain.ProviderDeezer, "1", "Greatest Hits", "Queen")
+	abba := memory.AlbumResult(domain.ProviderSpotify, "2", "Greatest Hits", "ABBA")
 
 	if got := merged([]domain.SearchResult{queen}, []domain.SearchResult{abba}); len(got) != 2 {
 		t.Fatalf("got %d albums, want Queen's and ABBA's kept apart when neither has a UPC", len(got))
@@ -1058,11 +1049,11 @@ func TestMerge_AlbumsWithoutAUPCNeverMergeAtTheUPCTier(t *testing.T) {
 }
 
 func TestMerge_ASecondSameNameArtistFromOneProviderJoinsNoOtherCard(t *testing.T) {
-	famous := sourced(domain.ResultKindArtist, "Che", "", domain.ProviderDeezer, "1")
+	famous := memory.ArtistResult(domain.ProviderDeezer, "1", "Che")
 	famous.FanCount = 100
-	lesser := sourced(domain.ResultKindArtist, "Che", "", domain.ProviderDeezer, "2")
+	lesser := memory.ArtistResult(domain.ProviderDeezer, "2", "Che")
 	lesser.FanCount = 50
-	spotify := sourced(domain.ResultKindArtist, "Che", "", domain.ProviderSpotify, "s1")
+	spotify := memory.ArtistResult(domain.ProviderSpotify, "s1", "Che")
 
 	got := merged([]domain.SearchResult{famous, lesser}, []domain.SearchResult{spotify})
 
@@ -1075,10 +1066,10 @@ func TestMerge_ASecondSameNameArtistFromOneProviderJoinsNoOtherCard(t *testing.T
 }
 
 func TestMerge_OfTwoSameNameArtistsWithEqualFansTheFirstListedWins(t *testing.T) {
-	first := sourced(domain.ResultKindArtist, "Che", "", domain.ProviderDeezer, "1")
-	second := sourced(domain.ResultKindArtist, "Che", "", domain.ProviderDeezer, "2")
+	first := memory.ArtistResult(domain.ProviderDeezer, "1", "Che")
+	second := memory.ArtistResult(domain.ProviderDeezer, "2", "Che")
 	first.FanCount, second.FanCount = 50, 50
-	spotify := sourced(domain.ResultKindArtist, "Che", "", domain.ProviderSpotify, "s1")
+	spotify := memory.ArtistResult(domain.ProviderSpotify, "s1", "Che")
 
 	got := merged([]domain.SearchResult{first, second}, []domain.SearchResult{spotify})
 
@@ -1091,10 +1082,10 @@ func TestMerge_OfTwoSameNameArtistsWithEqualFansTheFirstListedWins(t *testing.T)
 }
 
 func TestMerge_ATitleWithNoLettersCannotProveTwoTakesAreOneVersion(t *testing.T) {
-	complete := sourced(domain.ResultKindTrack, "÷", "Ed Sheeran", domain.ProviderDeezer, "1")
+	complete := memory.TrackResult(domain.ProviderDeezer, "1", "÷", "Ed Sheeran")
 	complete.Album, complete.ImageURL = "÷", "https://x/art.jpg"
 	memory.WithDuration(200)(&complete)
-	coded := sourced(domain.ResultKindTrack, "÷", "Ed Sheeran", domain.ProviderSpotify, "2")
+	coded := memory.TrackResult(domain.ProviderSpotify, "2", "÷", "Ed Sheeran")
 	coded.ISRC = "GBAHS1700001"
 	memory.WithDuration(200)(&coded)
 
@@ -1109,8 +1100,8 @@ func TestMerge_ATitleWithNoLettersCannotProveTwoTakesAreOneVersion(t *testing.T)
 }
 
 func TestCollapseArtistDuplicates_FoldsCardsWhoseNamesDifferOnlyInCaseAndAccents(t *testing.T) {
-	accented := sourced(domain.ResultKindArtist, "Beyoncé", "", domain.ProviderDeezer, "1")
-	plain := sourced(domain.ResultKindArtist, "BEYONCE", "", domain.ProviderSpotify, "2")
+	accented := memory.ArtistResult(domain.ProviderDeezer, "1", "Beyoncé")
+	plain := memory.ArtistResult(domain.ProviderSpotify, "2", "BEYONCE")
 
 	if got := service.CollapseArtistDuplicates([]domain.SearchResult{accented, plain}); len(got) != 1 {
 		t.Fatalf("got %d artist cards, want one", len(got))

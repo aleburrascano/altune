@@ -50,16 +50,6 @@ func searchAndIngest(t *testing.T, query string, kinds map[domain.ResultKind]boo
 	return ingestedSearch{shown: out.Results, entries: entries}
 }
 
-func deezerResult(kind domain.ResultKind, title, subtitle string, popularity float64) domain.SearchResult {
-	return memory.NewResult(
-		kind,
-		title,
-		memory.WithSubtitle(subtitle),
-		memory.WithPopularity(popularity),
-		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(title), URL: "https://x/" + title}}),
-	)
-}
-
 func allKinds() map[domain.ResultKind]bool {
 	return map[domain.ResultKind]bool{
 		domain.ResultKindArtist: true,
@@ -81,7 +71,7 @@ func entryFor(t *testing.T, entries []domain.SpellingHintsEntry, term string) do
 
 func TestSearchIngest_MapsEachShownResultToVocabularyEntries(t *testing.T) {
 	got := searchAndIngest(t, "drake", allKinds(),
-		deezerResult(domain.ResultKindArtist, "Drake", "", 90),
+		memory.DeezerArtist("Drake", 90),
 		memory.DeezerTrack("Hotline Bling", "Drake", 80),
 		memory.DeezerAlbum("Scorpion", "Drake", 70),
 	)
@@ -109,7 +99,7 @@ func TestSearchIngest_MapsEachShownResultToVocabularyEntries(t *testing.T) {
 
 func TestSearchIngest_AResultOfAnotherKindIsIngestedAsAQuery(t *testing.T) {
 	got := searchAndIngest(t, "chill mix", map[domain.ResultKind]bool{domain.ResultKindPlaylist: true},
-		deezerResult(domain.ResultKindPlaylist, "Chill Mix", "", 0),
+		memory.Res(domain.ResultKindPlaylist, "Chill Mix", "", domain.ProviderDeezer),
 	)
 
 	if e := entryFor(t, got.entries, "Chill Mix"); e.Kind != domain.VocabKindQuery {
@@ -120,7 +110,7 @@ func TestSearchIngest_AResultOfAnotherKindIsIngestedAsAQuery(t *testing.T) {
 func TestSearchIngest_IngestsOnlyTheTopShownResults(t *testing.T) {
 	var results []domain.SearchResult
 	for _, name := range []string{"Drake A", "Drake B", "Drake C", "Drake D", "Drake E", "Drake F", "Drake G"} {
-		results = append(results, deezerResult(domain.ResultKindArtist, name, "", 0))
+		results = append(results, memory.DeezerArtist(name, 0))
 	}
 
 	got := searchAndIngest(t, "drake", allKinds(), results...)
@@ -158,7 +148,7 @@ func TestSearchIngest_AnEmptyTitleIsIngestedAsAnEmptyTerm(t *testing.T) {
 
 func TestSearchIngest_FewerResultsThanTheTopAreAllIngested(t *testing.T) {
 	got := searchAndIngest(t, "drake", allKinds(),
-		deezerResult(domain.ResultKindArtist, "Drake", "", 0),
+		memory.DeezerArtist("Drake", 0),
 	)
 
 	if len(got.entries) != 1 {
@@ -170,7 +160,7 @@ func searchWithVocabularyStore(t *testing.T, store *memory.FakeVocabularyStore) 
 	t.Helper()
 	bg := memory.NewTracker(t)
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{
-		deezerResult(domain.ResultKindArtist, "Drake", "", 90),
+		memory.DeezerArtist("Drake", 90),
 	}}
 	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = store })
 	q, err := domain.NewSearchQuery("drake", allKinds(), everyResultOnOnePage)

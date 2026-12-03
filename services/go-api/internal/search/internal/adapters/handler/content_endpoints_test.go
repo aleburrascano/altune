@@ -18,16 +18,11 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func contentTrack(title string) domain.SearchResult {
-	return memory.NewResult(domain.ResultKindTrack, title,
-		memory.WithConfidence(domain.ConfidenceLow),
-		memory.WithSource(domain.ProviderDeezer, title, "https://deezer.com/"+title))
-}
-
 func seedTracks(n int) []domain.SearchResult {
 	out := make([]domain.SearchResult, n)
 	for i := range out {
-		out[i] = contentTrack(string(rune('a' + i)))
+		id := string(rune('a' + i))
+		out[i] = lowConfidenceDeezer(domain.ResultKindTrack, id, id)
 	}
 	return out
 }
