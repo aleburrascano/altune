@@ -23,13 +23,14 @@ Work that must finish by a deadline goes through `withDeadline(work, ms, { onExp
 
 What a failure means and what the user reads about it live in `@shared/failure`: `failureKindOf(error)` names the kind and `describeError(error, action?)` words it. Code never compares an HTTP status to a bare number (`status >= 500`, `500 <= status`, `case 404:`, a `*_STATUSES` set): it asks for the kind, or uses a named constant from `@shared/failure` (`HTTP_*`). `client/eslint.config.js` fails the bare forms. `apiErrorCodes.generated.ts` is written by `npm run gen:wire` in `client/` from `services/go-api/openapi.json` (the `Problem.code` enum and the `ErrorCodeKinds` schema), next to `wire.generated.ts`; never edit it by hand.
 
-| Rule                                                                                          | Checked by                                         |
-| --------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| Module imports and doors                                                                      | fallow, `client/fallow/modules.json`               |
-| Part imports, every file in a part, no `fetch` outside adapters                               | fallow, `client/fallow/parts.json`                 |
-| No duplicated code                                                                            | `fallow dupes`                                     |
-| Packages and JSX per part, tests through doors, no patching, `process.env`, no `Promise.race` | eslint, `client/eslint.config.js`                  |
-| Each changed line is tested                                                                   | Stryker, `bash scripts/ci/client-mutate.sh <base>` |
+| Rule                                                                                                                                                                      | Checked by                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Module imports and doors                                                                                                                                                  | fallow, `client/fallow/modules.json`               |
+| Part imports, every file in a part, no `fetch` outside adapters                                                                                                           | fallow, `client/fallow/parts.json`                 |
+| No duplicated code                                                                                                                                                        | `fallow dupes`                                     |
+| Packages and JSX per part, tests through doors, no patching, `process.env`, no `Promise.race`                                                                             | eslint, `client/eslint.config.js`                  |
+| Wall clock only through `wallNow()` and `nowIso()` of `@shared/timing`, HTTP only through `@shared/apiClient`, no `catch` that drops its error, every `switch` exhaustive | eslint, `client/eslint.config.js`                  |
+| Each changed line is tested                                                                                                                                               | Stryker, `bash scripts/ci/client-mutate.sh <base>` |
 
 Call a collaborator, not its parts: keep `deps.foreground` in a field and call `this.foreground.isActive()`, never `this.deps.foreground.isActive()`. Reading plain data (`props.theme.color`) is exempt.
 

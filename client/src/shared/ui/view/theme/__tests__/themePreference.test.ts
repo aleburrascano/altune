@@ -62,6 +62,14 @@ describe('theme preference', () => {
     expect(themePreferenceOver(store).getState().scheme).toBe('dark');
   });
 
+  it('starts dark and warns when the saved file is not valid JSON', () => {
+    store.files.set(PREF_URI, '{not json');
+
+    expect(themePreferenceOver(store).getState().scheme).toBe('dark');
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]![0]).toContain('could not read the saved scheme');
+  });
+
   it('saves the chosen scheme through the file store it is built over', () => {
     themePreferenceOver(store).getState().setScheme('light');
 

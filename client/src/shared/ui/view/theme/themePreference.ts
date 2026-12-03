@@ -30,7 +30,8 @@ export function createThemePreference({ files, log }: ThemePreferenceDeps) {
       if (!file.exists) return 'dark';
       const parsed: unknown = JSON.parse(file.textSync());
       return parsed === 'light' ? 'light' : 'dark';
-    } catch {
+    } catch (error) {
+      log.warn('[theme] could not read the saved scheme; using dark', error);
       return 'dark';
     }
   }

@@ -1,4 +1,4 @@
-import { monotonicNow } from '@shared/timing';
+import { monotonicNow, wallNow } from '@shared/timing';
 import type { RecoveryUnlockSource } from '@features/signIn/core/recoveryUnlockSource';
 
 const RECOVERY_UNLOCK_WINDOW_MS = 300_000;
@@ -40,10 +40,10 @@ export function createRecoveryUnlockStore(onSignOut: OnSignOut): RecoveryUnlockS
       clear();
       return;
     }
-    windowTimer = setTimeout(() => closeWindowWhenSpent(Date.now(), monotonicNow()), remaining);
+    windowTimer = setTimeout(() => closeWindowWhenSpent(wallNow(), monotonicNow()), remaining);
   }
 
-  function mark(userId: string, now: number = Date.now(), tick: number = monotonicNow()): void {
+  function mark(userId: string, now: number = wallNow(), tick: number = monotonicNow()): void {
     unlock = { userId, openedAt: now, openedTick: tick };
     closeWindowWhenSpent(now, tick);
     emit();
@@ -58,7 +58,7 @@ export function createRecoveryUnlockStore(onSignOut: OnSignOut): RecoveryUnlockS
 
   function isUnlocked(
     userId: string | null,
-    now: number = Date.now(),
+    now: number = wallNow(),
     tick: number = monotonicNow(),
   ): boolean {
     if (unlock === null) return false;
@@ -67,7 +67,7 @@ export function createRecoveryUnlockStore(onSignOut: OnSignOut): RecoveryUnlockS
 
   function subscribe(listener: () => void): () => void {
     listeners.add(listener);
-    closeWindowWhenSpent(Date.now(), monotonicNow());
+    closeWindowWhenSpent(wallNow(), monotonicNow());
     return () => {
       listeners.delete(listener);
       if (listeners.size === 0) stopWindowTimer();

@@ -84,7 +84,8 @@ export function createPinnedIndex() {
     try {
       const file = offlineFile(OWNER_FILE);
       return file.exists ? file.textSync() : null;
-    } catch {
+    } catch (error) {
+      warn('[offline] could not read the pinned owner', error);
       return null;
     }
   }

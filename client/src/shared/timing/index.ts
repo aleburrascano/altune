@@ -3,3 +3,4 @@ export { startDeadline, withDeadline } from '@shared/timing/core/deadline';
 export type { Deadline, WithDeadlineOptions } from '@shared/timing/core/deadline';
 export type { Clock } from '@shared/timing/core/clock';
 export { monotonicNow } from '@shared/timing/core/monotonicNow';
+export { nowIso, wallNow } from '@shared/timing/core/wallClock';

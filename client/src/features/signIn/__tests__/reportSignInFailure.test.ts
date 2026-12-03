@@ -4,7 +4,6 @@ import { setLogger } from '@shared/log';
 import { flushOutbox } from '@shared/telemetry';
 
 import { httpAuthPort } from '@features/signIn/adapters/http/signInHttp';
-import { thrownErrorDetail } from '@features/signIn/core/errors';
 import { createSupabaseAuthMock } from '@features/signIn/__tests__/authTestUtils';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
@@ -83,8 +82,7 @@ describe('reportSignInFailure', () => {
   });
 
   it('logs a warning with the reason and error detail when the report is not delivered', async () => {
-    const error = new Error('offline');
-    fetchMock.mockRejectedValue(error);
+    fetchMock.mockRejectedValue(new Error('offline'));
     const logs = recordLogs();
 
     reportSignInFailure('network');
@@ -93,7 +91,11 @@ describe('reportSignInFailure', () => {
     expect(logs.warnings).toEqual([
       [
         '[auth] sign-in failure report not delivered',
-        { reason: 'network', ...thrownErrorDetail(error) },
+        {
+          reason: 'network',
+          name: 'NetworkError',
+          message: 'API /v1/public/auth-failures is unreachable',
+        },
       ],
     ]);
   });

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 
+import { wallNow } from '@shared/timing';
 import type { ActionSheetOption } from '@shared/ui';
 import { usePlayerStores } from '@features/player/view/PlayerProvider';
 
@@ -18,10 +19,12 @@ export type SleepOptions = {
 };
 
 function useNow(endsAt: number | null): number {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(wallNow);
   useEffect(() => {
     if (endsAt === null) return undefined;
-    const tick = (): void => setNow(Date.now());
+    function tick(): void {
+      setNow(wallNow());
+    }
     const raf = requestAnimationFrame(tick);
     const id = setInterval(tick, 1000);
     return () => {

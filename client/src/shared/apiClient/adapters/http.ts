@@ -120,7 +120,8 @@ async function readBody(response: Response, path: string, id: CorrelationId): Pr
   if (BODYLESS_STATUSES.has(response.status)) return undefined;
   try {
     return await response.json();
-  } catch {
+  } catch (error) {
+    warn('[api] response body could not be read', { path: routeOf(path) }, error);
     throw truncated(path, id);
   }
 }
@@ -262,6 +263,31 @@ export function apiSend(
   init?: MutationInit,
 ): Promise<unknown> {
   return apiFetch(path, jsonRequest(method, body, init));
+}
+
+export async function apiSendWithoutSession(
+  path: string,
+  body: unknown,
+  timeoutMs: number,
+): Promise<void> {
+  const id = newCorrelationId();
+  const deadline = startDeadline(undefined, timeoutMs);
+  try {
+    await send(
+      `${apiBase()}${path}`,
+      routeOf(path),
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+      deadline,
+      timeoutMs,
+      id,
+    );
+  } finally {
+    deadline.release();
+  }
 }
 
 export function setQueryParam(

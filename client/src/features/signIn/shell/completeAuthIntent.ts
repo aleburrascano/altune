@@ -1,4 +1,5 @@
 import { type authIntentClient, withAuthDeadline } from '@shared/auth';
+import { warn } from '@shared/log';
 import { unhandled } from '@shared/failure';
 import {
   type SupabaseAuthErrorLike,
@@ -190,7 +191,8 @@ async function releaseUnlessSessionEstablished(
 async function establishedSession(outcome: Promise<AuthIntentResult>): Promise<boolean> {
   try {
     return (await outcome).kind === 'success';
-  } catch {
+  } catch (error) {
+    warn('[auth] the intent outcome rejected', error);
     return false;
   }
 }

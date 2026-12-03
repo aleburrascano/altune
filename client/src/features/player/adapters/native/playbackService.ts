@@ -10,6 +10,7 @@ import { parseTrackId, type TrackKey, trackKey, type PlaybackTrack } from '@shar
 import { orderedQueueTracks, type QueueStoreAccess } from '@features/player/core/queueTypes';
 import { primeSignedInUser } from '@shared/auth';
 import { hasSignedInUser } from '@shared/session';
+import { wallNow } from '@shared/timing';
 import {
   discardPrefetchedAudio,
   evictCached,
@@ -141,7 +142,7 @@ async function recoverFailedTrack(
 ): Promise<void> {
   const { port, recoveryBudget, stores, swaps } = session;
   if (!failed || failed.source.kind !== 'library') return;
-  if (!recoveryBudget.claim(trackKey(failed), Date.now())) return;
+  if (!recoveryBudget.claim(trackKey(failed), wallNow())) return;
   if (swaps.has(failed.source.trackId)) {
     await repairActiveToStreaming(session, failed);
     return;

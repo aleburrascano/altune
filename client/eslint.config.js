@@ -57,6 +57,7 @@ const typedLinting = [
       '@typescript-eslint/return-await': 'error',
       '@typescript-eslint/triple-slash-reference': 'error',
       '@typescript-eslint/unified-signatures': 'error',
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
       '@typescript-eslint/adjacent-overload-signatures': 'error',
       '@typescript-eslint/ban-tslint-comment': 'error',
       '@typescript-eslint/class-literal-property-style': 'error',
@@ -338,6 +339,8 @@ const localPlugin = {
     'no-raw-style-numbers': require('./eslint/rules/no-raw-style-numbers'),
     'no-test-code-in-app': require('./eslint/rules/no-test-code-in-app'),
     'test-imports-through-doors': require('./eslint/rules/test-imports-through-doors'),
+    'no-dropped-catch-error': require('./eslint/rules/no-dropped-catch-error'),
+    'one-home-per-effect': require('./eslint/rules/one-home-per-effect'),
   },
 };
 
@@ -395,6 +398,27 @@ const noTestCodeInApp = {
   ignores: [...TEST_FILES, 'src/**/*.test.{ts,tsx}'],
   plugins: { local: localPlugin },
   rules: { 'local/no-test-code-in-app': 'error' },
+};
+
+const noDroppedCatchError = {
+  files: ['src/**/*.{ts,tsx}'],
+  ignores: TEST_FILES,
+  plugins: { local: localPlugin },
+  rules: { 'local/no-dropped-catch-error': 'error' },
+};
+
+const CLOCK_AND_HTTP_HOMES = [
+  'src/shared/timing/core/wallClock.ts',
+  'src/shared/apiClient/adapters/http.ts',
+];
+
+const FETCH_CALLS_PENDING_GOTRUE_REPLACEMENT = ['src/shared/auth/adapters/supabase/authClient.ts'];
+
+const oneHomePerEffect = {
+  files: ['src/**/*.{ts,tsx}'],
+  ignores: [...TEST_FILES, ...CLOCK_AND_HTTP_HOMES, ...FETCH_CALLS_PENDING_GOTRUE_REPLACEMENT],
+  plugins: { local: localPlugin },
+  rules: { 'local/one-home-per-effect': 'error' },
 };
 
 const READ_THE_RULES = 'Read client/src/README.md.';
@@ -673,6 +697,8 @@ module.exports = [
   topLevelFunctionDeclarations,
   noRawStyleNumbers,
   noTestCodeInApp,
+  noDroppedCatchError,
+  oneHomePerEffect,
   plainPartsImportOnlyPurePackages,
   coreNeverImportsView,
   viewImportsOnlyTheUiFramework,

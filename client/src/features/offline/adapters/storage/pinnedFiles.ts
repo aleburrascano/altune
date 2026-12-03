@@ -43,7 +43,8 @@ export function createPinnedFiles() {
   function pinnedFilesOnDisk(): readonly StoredFile[] {
     try {
       return pinnedDir().list();
-    } catch {
+    } catch (error) {
+      warn('[offline] could not list pinned files', error);
       return [];
     }
   }
@@ -52,7 +53,8 @@ export function createPinnedFiles() {
     let files: readonly StoredFile[];
     try {
       files = pinnedDir().list();
-    } catch {
+    } catch (error) {
+      warn('[offline] could not list pinned files', error);
       return null;
     }
     const byTrackId = new Map<string, StoredFile>();
@@ -108,8 +110,10 @@ export function createPinnedFiles() {
     try {
       file.delete();
       return true;
-    } catch {
-      warn(`[offline] failed to delete pinned file ${baseName(file.uri)}`);
+    } catch (error) {
+      warn(
+        `[offline] failed to delete pinned file ${baseName(file.uri)}: ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
       return false;
     }
   }
@@ -153,7 +157,8 @@ export function createPinnedFiles() {
   function freeSpaceBelowReserve(): boolean {
     try {
       return fileStore.get().availableBytes() < MIN_FREE_BYTES;
-    } catch {
+    } catch (error) {
+      warn('[offline] could not read free space', error);
       return false;
     }
   }

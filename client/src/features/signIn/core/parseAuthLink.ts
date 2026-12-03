@@ -1,3 +1,5 @@
+import { warn } from '@shared/log';
+
 import { appLinkHost, type AuthLinkHost, LINK_PATH } from '@features/signIn/core/authRedirect';
 import { isPresent } from '@features/signIn/core/isPresent';
 
@@ -45,7 +47,8 @@ function parseParamSegment(segment: string, into: AuthLinkParams, seen: number):
 function decodeComponent(raw: string): string | null {
   try {
     return decodeURIComponent(raw);
-  } catch {
+  } catch (error) {
+    warn('[auth] link has a malformed component', error);
     return null;
   }
 }

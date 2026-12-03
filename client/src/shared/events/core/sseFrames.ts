@@ -1,4 +1,5 @@
 import type { JsonObject } from '@shared/files';
+import { warn } from '@shared/log';
 
 export interface ServerEvent {
   id: string;
@@ -74,7 +75,8 @@ function objectOrNull(value: unknown): JsonObject | null {
 function parsedObject(payload: string): JsonObject | null {
   try {
     return objectOrNull(JSON.parse(payload));
-  } catch {
+  } catch (error) {
+    warn('[events] dropped a frame with a malformed payload', error);
     return null;
   }
 }

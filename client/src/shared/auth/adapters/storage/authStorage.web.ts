@@ -1,4 +1,5 @@
 import { browserStorage } from '@shared/files';
+import { warn } from '@shared/log';
 
 type AuthStorage = {
   getItem: (key: string) => Promise<string | null>;
@@ -12,7 +13,8 @@ function readWebStorage(fallback: Map<string, string>, key: string): Promise<str
   if (localStorage === undefined) return Promise.resolve(null);
   try {
     return Promise.resolve(localStorage.getItem(key));
-  } catch {
+  } catch (error) {
+    warn('[auth] browser storage read failed', error);
     return Promise.resolve(null);
   }
 }
@@ -21,7 +23,8 @@ function trySetItem(localStorage: Storage, key: string, value: string): boolean 
   try {
     localStorage.setItem(key, value);
     return true;
-  } catch {
+  } catch (error) {
+    warn('[auth] browser storage write failed', error);
     return false;
   }
 }
@@ -39,8 +42,8 @@ function writeWebStorage(fallback: Map<string, string>, key: string, value: stri
 function tryRemoveItem(localStorage: Storage, key: string): void {
   try {
     localStorage.removeItem(key);
-  } catch {
-    return;
+  } catch (error) {
+    warn('[auth] browser storage remove failed', error);
   }
 }
 
