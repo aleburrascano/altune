@@ -7,7 +7,7 @@ import (
 	"altune/go-api/internal/library/internal/ports"
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
-	"altune/go-api/internal/shared/clock"
+	sharedclock "altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
@@ -28,7 +28,7 @@ import (
 )
 
 func streamOnlyRoute(repo *memory.TrackRepo, store ports.AudioStore, scheduler ports.AcquisitionScheduler) chi.Router {
-	h := handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, scheduler, &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now), clock.Now, handler.StreamSettings{})
+	h := handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, scheduler, &librarytest.Metrics{}, service.AlwaysEnabled, sharedclock.Now), sharedclock.Now, handler.StreamSettings{})
 	router := chi.NewRouter()
 	router.Use(asBearer)
 	router.Get("/tracks/{trackId}/stream", h.HandleStreamAudio)
@@ -36,14 +36,14 @@ func streamOnlyRoute(repo *memory.TrackRepo, store ports.AudioStore, scheduler p
 }
 
 func streamRoutes(store ports.AudioStore) (*memory.TrackRepo, chi.Router) {
-	return streamRoutesAt(store, clock.Now)
+	return streamRoutesAt(store, sharedclock.Now)
 }
 
 func streamRoutesAt(store ports.AudioStore, now func() time.Time) (*memory.TrackRepo, chi.Router) {
 	repo := memory.NewTrackRepo()
 	router := chi.NewRouter()
 	router.Use(asBearer)
-	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now), now, handler.StreamSettings{}).Routes(router)
+	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, sharedclock.Now), now, handler.StreamSettings{}).Routes(router)
 	return repo, router
 }
 
@@ -172,8 +172,8 @@ func TestHandleRecover(t *testing.T) {
 	gone := seedReady(t, repo, "Gone", "audio/gone.opus")
 	router := chi.NewRouter()
 	router.Use(asBearer)
-	svc := service.NewStreamTrackService(repo, memory.NewAudioStore(), sched, &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now)
-	handler.MustNewStreamHandler(svc, clock.Now, handler.StreamSettings{}).Routes(router)
+	svc := service.NewStreamTrackService(repo, memory.NewAudioStore(), sched, &librarytest.Metrics{}, service.AlwaysEnabled, sharedclock.Now)
+	handler.MustNewStreamHandler(svc, sharedclock.Now, handler.StreamSettings{}).Routes(router)
 
 	tests := []struct {
 		name       string
@@ -386,15 +386,15 @@ func serveAudioBehindRouteDeadline(t *testing.T, routeDeadline time.Duration, se
 	var startedAt atomic.Int64
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			startedAt.CompareAndSwap(0, clock.Now().UnixNano())
+			startedAt.CompareAndSwap(0, sharedclock.Now().UnixNano())
 			defer finished.Add(1)
 			next.ServeHTTP(w, req)
 		})
 	})
-	r.Use(httpserver.WriteDeadline(clock.Now, routeDeadline))
-	r.Use(httpserver.RequestLogger(clock.Now))
+	r.Use(httpserver.WriteDeadline(sharedclock.Now, routeDeadline))
+	r.Use(httpserver.RequestLogger(sharedclock.Now))
 	r.Use(asBearer)
-	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now), clock.Now, settings).Routes(r)
+	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, sharedclock.Now), sharedclock.Now, settings).Routes(r)
 	srv := timingtest.NewSmallBufferServer(t, r)
 
 	path := "/tracks/" + track.ID().UUID().String() + "/audio"
@@ -412,7 +412,7 @@ func serveAudioBehindRouteDeadline(t *testing.T, routeDeadline time.Duration, se
 		handled: func() bool { return finished.Load() > 0 },
 		runningPastDeadline: func() bool {
 			began := startedAt.Load()
-			return began != 0 && finished.Load() == 0 && clock.Now().Sub(time.Unix(0, began)) > routeDeadline
+			return began != 0 && finished.Load() == 0 && sharedclock.Now().Sub(time.Unix(0, began)) > routeDeadline
 		},
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -44,7 +45,7 @@ func TestPruneAcquisitionRows_BothPrunesAreGivenTheClocksInstantInUTC(t *testing
 		t.Fatalf("run error = %v, want nil", err)
 	}
 
-	seen := append(outcomes.seen, rejections.seen...)
+	seen := slices.Concat(outcomes.seen, rejections.seen)
 	if len(seen) != 2 {
 		t.Fatalf("pruners were called %d times, want 2", len(seen))
 	}

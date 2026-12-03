@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/events"
 	sharedids "altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/timingtest"
@@ -297,7 +298,7 @@ func TestPlaylistMembershipService_AddTracks(t *testing.T) {
 
 		assertBatchCap(t, func(ids []domain.TrackId) error {
 			_, err := svc.AddTracks(ctx, userId, pl.ID, ids)
-			return err
+			return errtest.Surface(err)
 		})
 	})
 
@@ -638,7 +639,7 @@ func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 
 		assertBatchCap(t, func(ids []domain.TrackId) error {
 			_, err := svc.RemoveTracks(ctx, userId, pl.ID, ids)
-			return err
+			return errtest.Surface(err)
 		})
 	})
 
@@ -885,14 +886,14 @@ func TestPlaylistMembershipService_ForeignWriteRefusedBelowLoadCheck(t *testing.
 		}},
 		{"AddTracks", func(s *service.PlaylistMembershipService, pl domain.PlaylistId, _ []domain.TrackId, own domain.TrackId) error {
 			_, err := s.AddTracks(ctx, attacker, pl, []domain.TrackId{own})
-			return err
+			return errtest.Surface(err)
 		}},
 		{"RemoveTrack", func(s *service.PlaylistMembershipService, pl domain.PlaylistId, members []domain.TrackId, _ domain.TrackId) error {
 			return s.RemoveTrack(ctx, attacker, pl, members[0])
 		}},
 		{"RemoveTracks", func(s *service.PlaylistMembershipService, pl domain.PlaylistId, members []domain.TrackId, _ domain.TrackId) error {
 			_, err := s.RemoveTracks(ctx, attacker, pl, members)
-			return err
+			return errtest.Surface(err)
 		}},
 		{"Reorder", func(s *service.PlaylistMembershipService, pl domain.PlaylistId, members []domain.TrackId, _ domain.TrackId) error {
 			return s.Reorder(ctx, attacker, pl, []domain.TrackId{members[1], members[0]})

@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"errors"
@@ -29,7 +30,7 @@ func activeKeys(store *persistence.PostgresRejectionStore, ctx context.Context, 
 	for i, p := range prior {
 		keys[i] = p.SourceKey
 	}
-	return keys, err
+	return keys, errtest.Surface(err)
 }
 
 func TestPostgresRejectionStore_ActiveReturnsTheRecordedBasis(t *testing.T) {

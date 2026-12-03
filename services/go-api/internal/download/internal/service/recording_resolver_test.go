@@ -57,10 +57,10 @@ func TestNewRecordingResolver_RefusesEachMissingPort(t *testing.T) {
 	}
 	for name, drop := range cases {
 		t.Run(name, func(t *testing.T) {
-			ports := full
-			drop(&ports)
+			degraded := full
+			drop(&degraded)
 
-			resolver, err := service.NewMusicBrainzResolver(ports)
+			resolver, err := service.NewMusicBrainzResolver(degraded)
 
 			if !errors.Is(err, service.ErrMissingResolverPort) || !strings.Contains(err.Error(), "Ports."+name) {
 				t.Fatalf("err = %v, want ErrMissingRecordingResolverPort naming Ports.%s", err, name)

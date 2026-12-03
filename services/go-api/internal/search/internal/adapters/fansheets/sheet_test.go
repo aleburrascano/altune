@@ -2,6 +2,7 @@ package fansheets_test
 
 import (
 	"altune/go-api/internal/search/internal/domain"
+	"altune/go-api/internal/shared/errtest"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -27,7 +28,8 @@ func (c cell) MarshalJSON() ([]byte, error) {
 		}
 		out["textFormatRuns"] = runs
 	}
-	return json.Marshal(out)
+	encoded, err := json.Marshal(out)
+	return encoded, errtest.Surface(err)
 }
 
 func gridBody(t *testing.T, header []string, rows ...[]cell) []byte {

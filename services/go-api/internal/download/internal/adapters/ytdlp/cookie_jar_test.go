@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/download/internal/adapters/ytdlp"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/timingtest"
 	"crypto/sha256"
@@ -26,9 +27,9 @@ const botCheck = "ERROR: [youtube] jNQXAC9IVRw: Sign in to confirm you’re not 
 func netscapeJar(cookies ...string) string {
 	jar := "# Netscape HTTP Cookie File\n\n"
 	for _, cookie := range cookies {
-		domain, nameValue, _ := strings.Cut(cookie, " ")
+		host, nameValue, _ := strings.Cut(cookie, " ")
 		name, value, _ := strings.Cut(nameValue, "=")
-		jar += strings.Join([]string{domain, "TRUE", "/", "TRUE", "1999999999", name, value}, "\t") + "\n"
+		jar += strings.Join([]string{host, "TRUE", "/", "TRUE", "1999999999", name, value}, "\t") + "\n"
 	}
 	return jar
 }
@@ -85,7 +86,7 @@ func jarContents(t *testing.T, jar string) string {
 
 const cookieArgLoop = "prev=\"\"\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--cookies\" ]; then jar=\"$arg\"; fi\n  prev=\"$arg\"\ndone\n"
 
-func ytDlpRenewing(t *testing.T, renewed string, after string) {
+func ytDlpRenewing(t *testing.T, renewed, after string) {
 	t.Helper()
 	source := filepath.Join(t.TempDir(), "renewed.txt")
 	if err := os.WriteFile(source, []byte(renewed), 0o600); err != nil {
@@ -115,7 +116,7 @@ func canaryWith(t *testing.T, jar string) error {
 
 func canaryIn(t *testing.T, environment, jar string) error {
 	t.Helper()
-	return ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Environment: environment}).Canary(t.Context(), ytdlp.YouTubeCanary)
+	return errtest.Surface(ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{Environment: environment}).Canary(t.Context(), ytdlp.YouTubeCanary))
 }
 
 type runKind struct {

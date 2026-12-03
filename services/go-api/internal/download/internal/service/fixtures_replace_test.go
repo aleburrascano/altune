@@ -13,7 +13,6 @@ import (
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/random"
 	"context"
-	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -33,11 +32,11 @@ func (s *objectStore) Exists(_ context.Context, audioRef string) (bool, error) {
 	return ok, nil
 }
 
-func (s *objectStore) Store(_ context.Context, sourcePath string, audioRef string) error {
+func (s *objectStore) Store(_ context.Context, sourcePath, audioRef string) error {
 	if s.storeErr != nil {
 		return s.storeErr
 	}
-	data, err := os.ReadFile(sourcePath)
+	data, err := readFixture(sourcePath)
 	if err != nil {
 		return err
 	}
@@ -79,7 +78,7 @@ func (freshAudioSource) Find(context.Context, domain.FindRequest) ([]domain.Audi
 
 func (freshAudioSource) Fetch(_ context.Context, _ domain.AudioCandidate, outDir string) (domain.FetchedAudio, error) {
 	path := filepath.Join(outDir, "audio.mp3")
-	return domain.FetchedAudio{Path: path}, os.WriteFile(path, []byte("new bytes"), 0o600)
+	return domain.FetchedAudio{Path: path}, writeFixture(path, []byte("new bytes"))
 }
 
 type servedTrack struct {

@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/ids/idstest"
 	"altune/go-api/internal/shared/music"
@@ -606,7 +607,8 @@ func TestSetAlbum_BlankFallsBackToTheTitle(t *testing.T) {
 func newTrackWith(mutate func(*domain.NewTrackInput)) (*domain.Track, error) {
 	in := domain.NewTrackInput{UserId: ids.NewUserId(ids.Real()), Title: "Title", Artist: "Artist", Album: "Album"}
 	mutate(&in)
-	return domain.NewTrack(in, clock.Now, ids.Real)
+	track, err := domain.NewTrack(in, clock.Now, ids.Real)
+	return track, errtest.Surface(err)
 }
 
 func TestNewTrack_RefusesWhatTheAddPathUsedToCheckInTheService(t *testing.T) {
@@ -667,7 +669,7 @@ func TestTrackTextLengthMessages(t *testing.T) {
 	newTrackErr := func(in domain.NewTrackInput) error {
 		in.UserId, in.Title, in.Artist, in.Album = ids.NewUserId(ids.Real()), "Title", "Artist", "Album"
 		_, err := domain.NewTrack(in, clock.Now, ids.Real)
-		return err
+		return errtest.Surface(err)
 	}
 	tests := []struct {
 		name string
@@ -693,7 +695,7 @@ func TestNulByteRefusedByEveryTextEntryPoint(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 	newTrackErr := func(title, artist, album string) error {
 		_, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: title, Artist: artist, Album: album}, clock.Now, ids.Real)
-		return err
+		return errtest.Surface(err)
 	}
 	tests := []struct {
 		name     string
@@ -719,7 +721,7 @@ func TestNulByteRefusedByEveryTextEntryPoint(t *testing.T) {
 			"optional track text",
 			func(s string) error {
 				_, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Title", Artist: "Artist", Album: "Album", Genre: &s}, clock.Now, ids.Real)
-				return err
+				return errtest.Surface(err)
 			},
 			"validate optional track text: track genre must not contain a NUL byte",
 		},
@@ -727,7 +729,7 @@ func TestNulByteRefusedByEveryTextEntryPoint(t *testing.T) {
 			"playlist name",
 			func(s string) error {
 				_, err := domain.NewPlaylist(userId, s, time.Unix(0, 0), ids.Real)
-				return err
+				return errtest.Surface(err)
 			},
 			"playlist name must not contain a NUL byte",
 		},

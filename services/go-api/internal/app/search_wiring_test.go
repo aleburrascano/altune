@@ -210,7 +210,7 @@ func eventStreamLines(t *testing.T, srv *httptest.Server, token string) <-chan s
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/observe/events/stream", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/observe/events/stream", http.NoBody)
 	if err != nil {
 		t.Fatalf("stream request: %v", err)
 	}

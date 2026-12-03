@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/playback/internal/domain"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/timingtest"
 	"errors"
@@ -45,7 +46,8 @@ func readStoredRow(t *testing.T, row storedQueueRow) (*domain.QueueState, error)
 		user.UUID(), row.trackIds, row.currentIdx, row.shuffled, row.naturalOrder, row.updatedAt); err != nil {
 		t.Fatalf("store row: %v", err)
 	}
-	return persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now).GetForUser(ctx, user)
+	state, err := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now).GetForUser(ctx, user)
+	return state, errtest.Surface(err)
 }
 
 func TestGetForUser_StoredRowWithCurrentIdxPastEndIsCorrupt(t *testing.T) {

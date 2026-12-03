@@ -30,7 +30,7 @@ type fakeRelationshipQuerier struct {
 	err          error
 }
 
-func (f *fakeRelationshipQuerier) FindRelatedByAlbumArtist(_ context.Context, _ ids.UserId, _ string, _ string, _ int) ([]ports.RelatedTrackMatch, error) {
+func (f *fakeRelationshipQuerier) FindRelatedByAlbumArtist(_ context.Context, _ ids.UserId, _, _ string, _ int) ([]ports.RelatedTrackMatch, error) {
 	return f.albumResults, f.err
 }
 
@@ -279,7 +279,7 @@ type scriptedQuerier struct {
 	sawCtx  func(ctx context.Context)
 }
 
-func (q *scriptedQuerier) FindRelatedByAlbumArtist(ctx context.Context, _ ids.UserId, album string, _ string, _ int) ([]ports.RelatedTrackMatch, error) {
+func (q *scriptedQuerier) FindRelatedByAlbumArtist(ctx context.Context, _ ids.UserId, album, _ string, _ int) ([]ports.RelatedTrackMatch, error) {
 	q.calls.Add(1)
 	if q.sawCtx != nil {
 		q.sawCtx(ctx)
@@ -647,7 +647,7 @@ func TestFindRelated_DeezerFailureRecordsOnSharedBreaker(t *testing.T) {
 
 type libraryByArtist map[string][]ports.RelatedTrackMatch
 
-func (l libraryByArtist) FindRelatedByAlbumArtist(_ context.Context, _ ids.UserId, _ string, artist string, _ int) ([]ports.RelatedTrackMatch, error) {
+func (l libraryByArtist) FindRelatedByAlbumArtist(_ context.Context, _ ids.UserId, _, artist string, _ int) ([]ports.RelatedTrackMatch, error) {
 	return l[artist], nil
 }
 

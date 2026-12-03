@@ -182,14 +182,14 @@ func TestScoreConfidence_ATopicChannelTrackSixSecondsShortClearsTheFloor(t *test
 	if err != nil || len(found) != 1 {
 		t.Fatalf("Find = %+v, %v", found, err)
 	}
-	evidence := domain.AcquisitionEvidence{
+	observed := domain.AcquisitionEvidence{
 		Channel:              channelTopic,
 		Resolved:             found[0].IsResolved(),
 		DurationDeltaSeconds: secs(-6.08),
 		SourceTitle:          found[0].Title,
 	}
 
-	if got := service.ScoreConfidence(evidence, 245); got < confidenceFloor {
+	if got := service.ScoreConfidence(observed, 245); got < confidenceFloor {
 		t.Errorf("confidence = %v, want at least the %v floor", got, confidenceFloor)
 	}
 }
@@ -268,12 +268,12 @@ func TestExecute_WritesBackOnlyAProvenISRCAndStoresWhereItCameFrom(t *testing.T)
 			ledger, err := acquireVerified(t, track, freshAudioSource{}, wiring, stages)
 
 			requireReady(t, ledger, track.ID, err)
-			isrc, evidence := storedISRCAndEvidence(t, ledger, track.ID)
-			if evidence.Verdict != tt.wantVerdict {
-				t.Fatalf("verdict = %q, want %q: the row must reach the path it names", evidence.Verdict, tt.wantVerdict)
+			isrc, stored := storedISRCAndEvidence(t, ledger, track.ID)
+			if stored.Verdict != tt.wantVerdict {
+				t.Fatalf("verdict = %q, want %q: the row must reach the path it names", stored.Verdict, tt.wantVerdict)
 			}
-			if isrc != tt.wantISRC || evidence.ISRCSource != tt.wantSource {
-				t.Errorf("stored ISRC %q with isrc_source %q, want %q with %q", isrc, evidence.ISRCSource, tt.wantISRC, tt.wantSource)
+			if isrc != tt.wantISRC || stored.ISRCSource != tt.wantSource {
+				t.Errorf("stored ISRC %q with isrc_source %q, want %q with %q", isrc, stored.ISRCSource, tt.wantISRC, tt.wantSource)
 			}
 		})
 	}
@@ -306,7 +306,7 @@ func TestExecute_DrinkingInLAWritesNoGuessedISRC(t *testing.T) {
 	if resolved.ISRC != drinkingISRC {
 		t.Fatalf("resolver identity ISRC = %q, want the search hit's guess %q", resolved.ISRC, drinkingISRC)
 	}
-	if isrc, evidence := storedISRCAndEvidence(t, ledger, track.ID); isrc != "" || evidence.ISRCSource != domain.ProofUnproven {
-		t.Errorf("stored ISRC %q with isrc_source %q, want none with %q: the search hit's ISRC was never proven", isrc, evidence.ISRCSource, domain.ProofUnproven)
+	if isrc, stored := storedISRCAndEvidence(t, ledger, track.ID); isrc != "" || stored.ISRCSource != domain.ProofUnproven {
+		t.Errorf("stored ISRC %q with isrc_source %q, want none with %q: the search hit's ISRC was never proven", isrc, stored.ISRCSource, domain.ProofUnproven)
 	}
 }

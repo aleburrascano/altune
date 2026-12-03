@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/background"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/music"
 	"context"
@@ -57,12 +58,30 @@ func TestArtworkFiller_RefusesEveryMissingCollaborator(t *testing.T) {
 		index      ports.MBIDIndex            = service.NoArtworkMBIDIndex{}
 	)
 	for name, build := range map[string]func() error{
-		"resolver":      func() error { _, err := service.NewArtworkFiller(nil, cache, identities, index, bg); return err },
-		"cache":         func() error { _, err := service.NewArtworkFiller(lookup, nil, identities, index, bg); return err },
-		"identityStore": func() error { _, err := service.NewArtworkFiller(lookup, cache, nil, index, bg); return err },
-		"mbidIndex":     func() error { _, err := service.NewArtworkFiller(lookup, cache, identities, nil, bg); return err },
-		"tracker":       func() error { _, err := service.NewArtworkFiller(lookup, cache, identities, index, nil); return err },
-		"pending store": func() error { _, err := service.NewPendingFiller(nil, bg); return err },
+		"resolver": func() error {
+			_, err := service.NewArtworkFiller(nil, cache, identities, index, bg)
+			return errtest.Surface(err)
+		},
+		"cache": func() error {
+			_, err := service.NewArtworkFiller(lookup, nil, identities, index, bg)
+			return errtest.Surface(err)
+		},
+		"identityStore": func() error {
+			_, err := service.NewArtworkFiller(lookup, cache, nil, index, bg)
+			return errtest.Surface(err)
+		},
+		"mbidIndex": func() error {
+			_, err := service.NewArtworkFiller(lookup, cache, identities, nil, bg)
+			return errtest.Surface(err)
+		},
+		"tracker": func() error {
+			_, err := service.NewArtworkFiller(lookup, cache, identities, index, nil)
+			return errtest.Surface(err)
+		},
+		"pending store": func() error {
+			_, err := service.NewPendingFiller(nil, bg)
+			return errtest.Surface(err)
+		},
 	} {
 		if err := build(); !errors.Is(err, domain.ErrArtworkCollaboratorRequired) {
 			t.Errorf("without %s: err = %v, want ErrCollaboratorRequired", name, err)

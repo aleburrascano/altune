@@ -557,9 +557,9 @@ func TestMerge_AnotherProviderJoinsTheMostPopularSameNameArtist(t *testing.T) {
 		{artistWithID("Michael Jackson", domain.ProviderSpotify, "3fMbdgg4jU18AjLCKBhRSm", 0, "https://img/sp.jpg")},
 	})
 
-	real := entityWithSource(t, entities, domain.ProviderDeezer, "259")
-	if len(real.Result.Sources) != 2 {
-		t.Fatalf("the 13M-fan artist has sources %v, want Spotify to join it", real.Result.Sources)
+	realEntity := entityWithSource(t, entities, domain.ProviderDeezer, "259")
+	if len(realEntity.Result.Sources) != 2 {
+		t.Fatalf("the 13M-fan artist has sources %v, want Spotify to join it", realEntity.Result.Sources)
 	}
 	if fan := entityWithSource(t, entities, domain.ProviderDeezer, "373427811"); len(fan.Result.Sources) != 1 {
 		t.Errorf("the 211-fan account took sources %v, want only its own", fan.Result.Sources)
@@ -688,8 +688,8 @@ func TestMerge_AnotherProviderJoinsTheMostPopularSameNameArtistWhicheverComesFir
 		},
 	})
 
-	if real := entityWithSource(t, entities, domain.ProviderDeezer, "259"); len(real.Result.Sources) != 2 {
-		t.Fatalf("the 13M-fan artist has sources %v, want Spotify to join it", real.Result.Sources)
+	if realEntity := entityWithSource(t, entities, domain.ProviderDeezer, "259"); len(realEntity.Result.Sources) != 2 {
+		t.Fatalf("the 13M-fan artist has sources %v, want Spotify to join it", realEntity.Result.Sources)
 	}
 	if fan := entityWithSource(t, entities, domain.ProviderDeezer, "373427811"); len(fan.Result.Sources) != 1 {
 		t.Errorf("the 211-fan account took sources %v, want only its own", fan.Result.Sources)

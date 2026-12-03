@@ -114,7 +114,7 @@ func onlyRecording(rec domain.WorkRecording, detail domain.RecordingDetail) *stu
 	}
 }
 
-func laterClassic(mbid, title, disambiguation string, artist string) (domain.WorkRecording, domain.RecordingDetail) {
+func laterClassic(mbid, title, disambiguation, artist string) (domain.WorkRecording, domain.RecordingDetail) {
 	rec := domain.WorkRecording{MBID: domain.MBID(mbid), Title: title, Disambiguation: disambiguation, ArtistIDs: []domain.MBID{domain.MBID(artist)}}
 	detail := domain.RecordingDetail{
 		MBID: domain.MBID(mbid), Title: title, ArtistIDs: []domain.MBID{domain.MBID(artist)}, ISRCs: []string{"IETLH2500099"},

@@ -449,6 +449,13 @@ func (r *activityRecorder) emitted() []string {
 	return slices.Clone(r.events)
 }
 
+type harness struct {
+	t         *testing.T
+	transport *recordingTransport
+	logs      *bytes.Buffer
+	deps      search.Deps
+}
+
 func (h *harness) searchOptions() []string {
 	h.t.Helper()
 	lines := h.logLines("discovery.search")
@@ -616,6 +623,12 @@ var hostOwners = map[string]string{
 	"theaudiodb.com":          "theaudiodb",
 	"www.theaudiodb.com":      "theaudiodb",
 	"sheets.googleapis.com":   "trackers",
+}
+
+type recordingTransport struct {
+	mu             sync.Mutex
+	calls          []providerCall
+	artistHasLinks bool
 }
 
 func (rt *recordingTransport) owners() []string {
@@ -814,12 +827,6 @@ type providerCall struct {
 	timeout time.Duration
 }
 
-type recordingTransport struct {
-	mu             sync.Mutex
-	calls          []providerCall
-	artistHasLinks bool
-}
-
 func (rt *recordingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	rt.record(req)
 	status, body := http.StatusNotFound, `{}`
@@ -900,13 +907,6 @@ func everyProviderOn() search.ProviderSettings {
 
 func everyProviderOff() search.ProviderSettings {
 	return search.ProviderSettings{TrackerHubSheetID: "hub"}
-}
-
-type harness struct {
-	t         *testing.T
-	transport *recordingTransport
-	logs      *bytes.Buffer
-	deps      search.Deps
 }
 
 func newHarness(t *testing.T, providers search.ProviderSettings) *harness {

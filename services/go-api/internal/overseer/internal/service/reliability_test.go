@@ -3,7 +3,8 @@ package service_test
 import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
-	"altune/go-api/internal/shared/clock"
+	sharedclock "altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
@@ -129,13 +130,13 @@ func (p *probes) answer(h domain.Health, err error) {
 func probedBucket(t *testing.T, reader *reliabilityFakeReader) (*service.ReliabilityBucket, *probes) {
 	t.Helper()
 	p := newProbes(t)
-	b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: clock.Now, NewTicker: clock.NewTicker, Reader: reader, Checker: p, Interval: fastInterval})
+	b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: sharedclock.Now, NewTicker: sharedclock.NewTicker, Reader: reader, Checker: p, Interval: fastInterval})
 	p.start(b)
 	return b, p
 }
 
 func reliabilityNewBucket(reader *reliabilityFakeReader) *service.ReliabilityBucket {
-	return service.NewReliabilityBucket(service.ReliabilityDeps{Now: clock.Now, NewTicker: clock.NewTicker, Reader: reader})
+	return service.NewReliabilityBucket(service.ReliabilityDeps{Now: sharedclock.Now, NewTicker: sharedclock.NewTicker, Reader: reader})
 }
 
 func reliabilityEventually(t *testing.T, what string, cond func() bool) {
@@ -166,7 +167,7 @@ func reliabilityCollectStore(t *testing.T, b *service.ReliabilityBucket) error {
 	t.Helper()
 	signals, err := b.Collect(t.Context())
 	b.Store(t.Context(), signals)
-	return err
+	return errtest.Surface(err)
 }
 
 func reliabilitySnapData(t *testing.T, snap domain.Snapshot) service.ReliabilityData {
@@ -290,7 +291,7 @@ func TestReliabilityConcurrentCollectAndSnapshot(t *testing.T) {
 	checker := &fakeChecker{}
 	reader.set(healthyHealth(), nil)
 	checker.set(up())
-	b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: clock.Now, NewTicker: clock.NewTicker, Reader: reader, Checker: checker, Interval: time.Millisecond})
+	b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: sharedclock.Now, NewTicker: sharedclock.NewTicker, Reader: reader, Checker: checker, Interval: time.Millisecond})
 
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(func() {
@@ -327,7 +328,7 @@ func TestReliabilityConcurrentCollectAndSnapshot(t *testing.T) {
 }
 
 func TestReliabilityUnconfiguredDegradesNotCrashes(t *testing.T) {
-	b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: clock.Now, NewTicker: clock.NewTicker})
+	b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: sharedclock.Now, NewTicker: sharedclock.NewTicker})
 
 	err := reliabilityCollectStore(t, b)
 	var down *domain.SourceDownError
@@ -441,7 +442,7 @@ func TestStartKeepsPollerRunningPastFirstTick(t *testing.T) {
 	reader.set(healthyHealth(), nil)
 	checker := &fakeChecker{}
 	checker.set(up())
-	b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: clock.Now, NewTicker: clock.NewTicker, Reader: reader, Checker: checker, Interval: time.Millisecond})
+	b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: sharedclock.Now, NewTicker: sharedclock.NewTicker, Reader: reader, Checker: checker, Interval: time.Millisecond})
 
 	appCtx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
@@ -470,7 +471,7 @@ func TestANonPositiveIntervalPollsAtTheDefaultCadence(t *testing.T) {
 			checker := &fakeChecker{}
 			checker.set(up())
 			probe := &tickerProbe{}
-			b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: clock.Now, NewTicker: probe.newTicker, Checker: checker, Interval: interval})
+			b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: sharedclock.Now, NewTicker: probe.newTicker, Checker: checker, Interval: interval})
 			ctx, cancel := context.WithCancel(t.Context())
 			t.Cleanup(func() {
 				cancel()
@@ -636,7 +637,7 @@ func ringNamed(t *testing.T, b domain.Bucket, name string) *domain.RingStore {
 }
 
 func TestRestoredHistoryAndPollRingsShowInTheSnapshot(t *testing.T) {
-	b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: clock.Now, NewTicker: clock.NewTicker})
+	b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: sharedclock.Now, NewTicker: sharedclock.NewTicker})
 	at := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 	history := []domain.Signal{{At: at, Kind: "health", Text: "db=up redis=up auth=up (healthy)"}}
 	poll := []domain.Signal{{At: at, Kind: "poll", Text: "up"}, {At: at.Add(time.Minute), Kind: "poll", Text: "down"}}
@@ -704,10 +705,10 @@ func (c *steppingClock) now() time.Time {
 func reliabilityBucketWithSeries(t *testing.T, now func() time.Time) (*service.ReliabilityBucket, *probes, *reliabilityRecordingSeries) {
 	t.Helper()
 	if now == nil {
-		now = clock.Now
+		now = sharedclock.Now
 	}
 	probe := newProbes(t)
-	b := service.NewReliabilityBucket(service.ReliabilityDeps{NewTicker: clock.NewTicker, Reader: &reliabilityFakeReader{}, Checker: probe, Interval: fastInterval, Now: now})
+	b := service.NewReliabilityBucket(service.ReliabilityDeps{NewTicker: sharedclock.NewTicker, Reader: &reliabilityFakeReader{}, Checker: probe, Interval: fastInterval, Now: now})
 	series := &reliabilityRecordingSeries{}
 	b.UseSeries(series)
 	probe.start(b)
@@ -773,7 +774,7 @@ func TestProbeWithoutSeriesStillPolls(t *testing.T) {
 }
 
 func TestWaitReturnsOnceThePollerHasStopped(t *testing.T) {
-	b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: clock.Now, NewTicker: clock.NewTicker, Interval: time.Hour})
+	b := service.NewReliabilityBucket(service.ReliabilityDeps{Now: sharedclock.Now, NewTicker: sharedclock.NewTicker, Interval: time.Hour})
 	ctx, cancel := context.WithCancel(t.Context())
 	b.Start(ctx)
 	cancel()

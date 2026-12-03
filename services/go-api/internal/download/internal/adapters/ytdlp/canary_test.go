@@ -109,7 +109,7 @@ func TestCanary_ErrorRedactsTheCookieJarPath(t *testing.T) {
 }
 
 func TestCanary_UnreadableCookieJarErrorRedactsItsPath(t *testing.T) {
-	jar := filepath.Join("/srv", "private-jar", "cookies.txt")
+	jar := "/srv/private-jar/cookies.txt"
 	s := ytdlp.MustNewYtDlpAudioSearcher("", jar, "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{})
 
 	err := s.Canary(t.Context(), ytdlp.YouTubeCanary)

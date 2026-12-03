@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -472,7 +473,7 @@ func TestStripReportsCountsAndASecondStripChangesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read: %v", err)
 	}
-	if string(again) != string(after) {
+	if !bytes.Equal(again, after) {
 		t.Fatalf("second strip changed a.sh from %q to %q", after, again)
 	}
 }

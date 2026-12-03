@@ -13,7 +13,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -298,7 +297,7 @@ func (s perURLSource) Fetch(_ context.Context, candidate domain.AudioCandidate, 
 		return domain.FetchedAudio{}, errors.New("fetch failed")
 	}
 	path := filepath.Join(outDir, "audio.mp3")
-	return domain.FetchedAudio{Path: path, Format: s.formats[candidate.URL]}, os.WriteFile(path, []byte("audio bytes"), 0o600)
+	return domain.FetchedAudio{Path: path, Format: s.formats[candidate.URL]}, writeFixture(path, []byte("audio bytes"))
 }
 
 func TestExecute_StoresTheSourceURLOfTheFileItKept(t *testing.T) {

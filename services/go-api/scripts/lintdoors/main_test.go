@@ -228,10 +228,10 @@ func TestExportsListsRootNamesNoFileOutsideTheModuleUses(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("exit = %d, want 1:\n%s", code, out)
 	}
-	if !strings.Contains(out, filepath.Join(dir, "internal/lib/lib.go")+":3:7: Door is exported by module lib") {
+	if !strings.Contains(out, filepath.Join(dir, "internal", "lib", "lib.go")+":3:7: Door is exported by module lib") {
 		t.Fatalf("Door is not listed with its position:\n%s", out)
 	}
-	if !strings.Contains(out, filepath.Join(dir, "internal/lib/lib.go")+":9:6: Thing is exported by module lib") {
+	if !strings.Contains(out, filepath.Join(dir, "internal", "lib", "lib.go")+":9:6: Thing is exported by module lib") {
 		t.Fatalf("a name only the module's own tests use is not listed:\n%s", out)
 	}
 	if strings.Contains(out, "Open is exported") {
@@ -262,7 +262,7 @@ func TestExportsKeepsNamesTheModulesOwnSubpackagesAndTestDoorUse(t *testing.T) {
 func flatTree(t *testing.T) string {
 	t.Helper()
 	dir := newTree(t)
-	if err := os.Remove(filepath.Join(dir, "internal/lib/second_door.go")); err != nil {
+	if err := os.Remove(filepath.Join(dir, "internal", "lib", "second_door.go")); err != nil {
 		t.Fatal(err)
 	}
 	return dir

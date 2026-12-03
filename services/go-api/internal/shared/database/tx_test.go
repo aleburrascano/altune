@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/database"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"context"
 	"errors"
 	"testing"
@@ -53,7 +54,7 @@ func storedProbeRows(ctx context.Context, t *testing.T, pool *pgxpool.Pool) int 
 func insertProbeRow(ctx context.Context, id int) func(pgx.Tx) error {
 	return func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, "INSERT INTO intx_probe VALUES ($1)", id)
-		return err
+		return errtest.Surface(err)
 	}
 }
 

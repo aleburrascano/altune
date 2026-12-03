@@ -2,6 +2,7 @@ package egress_test
 
 import (
 	"altune/go-api/internal/platform/outbound/internal/adapters/egress"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/httpserver"
 	"context"
 	"io"
@@ -270,16 +271,16 @@ func requestHelpers() map[string]func(context.Context, *http.Client, string) err
 		},
 		"GetBytes": func(ctx context.Context, c *http.Client, u string) error {
 			_, _, err := egress.GetBytes(ctx, c, u)
-			return err
+			return errtest.Surface(err)
 		},
 		"PostJSON": func(ctx context.Context, c *http.Client, u string) error {
 			var dst map[string]any
 			_, err := egress.PostJSON(ctx, c, u, []byte(`{}`), &dst)
-			return err
+			return errtest.Surface(err)
 		},
 		"PostBytesCapped": func(ctx context.Context, c *http.Client, u string) error {
 			_, _, err := egress.PostBytesCapped(ctx, c, u, strings.NewReader("q"), 1<<20)
-			return err
+			return errtest.Surface(err)
 		},
 	}
 }

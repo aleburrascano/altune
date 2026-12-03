@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
@@ -100,7 +101,7 @@ func (s *claimDuringUpdateStore) UpdateFenced(ctx context.Context, track *librar
 		s.claimed = true
 		reclaimTrack(ctx, s.t, s.pool, track.ID())
 	}
-	return s.PostgresTrackRepository.UpdateFenced(ctx, track, expectedVersion, fence)
+	return errtest.Surface(s.PostgresTrackRepository.UpdateFenced(ctx, track, expectedVersion, fence))
 }
 
 func TestTrackLedger_OnPostgresAClaimBetweenReadAndUpdateFencesOutTheWriter(t *testing.T) {

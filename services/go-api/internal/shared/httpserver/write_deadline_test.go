@@ -2,6 +2,7 @@ package httpserver_test
 
 import (
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/timingtest"
 	"bytes"
@@ -22,7 +23,7 @@ func writeUntilError(w io.Writer, giveUp time.Duration) error {
 	stop := clock.Now().Add(giveUp)
 	for clock.Now().Before(stop) {
 		if _, err := w.Write(chunk); err != nil {
-			return err
+			return errtest.Surface(err)
 		}
 	}
 	return nil

@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
@@ -540,11 +541,14 @@ func TestPostgresUpgradeStore_BookkeepingWritesRacingATrackDeleteNeverDeadlock(t
 	}{
 		{"note attempt", func(id sharedids.TrackId) error {
 			_, err := store.NoteAttempt(ctx, id, domain.UpgradeAttempt{RejectedSourceKey: "yt:a", CountsAsTry: true})
-			return err
+			return errtest.Surface(err)
 		}},
 		{"give up", func(id sharedids.TrackId) error { return store.GiveUp(ctx, id, 1, "nothing better") }},
 		{"record in place", func(id sharedids.TrackId) error { return store.RecordInPlaceState(ctx, id, 1, "acoustid", 0.1) }},
-		{"note in-place failure", func(id sharedids.TrackId) error { _, err := store.NoteInPlaceFailure(ctx, id); return err }},
+		{"note in-place failure", func(id sharedids.TrackId) error {
+			_, err := store.NoteInPlaceFailure(ctx, id)
+			return errtest.Surface(err)
+		}},
 		{"settle acquisition", func(id sharedids.TrackId) error {
 			return store.SettleAcquisition(ctx, id, 0, []string{"yt:b"}, domain.ResetEvidence)
 		}},

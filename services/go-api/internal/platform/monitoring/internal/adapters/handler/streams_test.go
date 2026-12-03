@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/platform/monitoring/internal/adapters/handler"
 	"altune/go-api/internal/platform/monitoring/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/events/eventstest"
 	"altune/go-api/internal/shared/httpserver"
@@ -109,7 +110,7 @@ func (c *sseConn) awaitData(t *testing.T, want string) string {
 func dialStream(t *testing.T, srv *httptest.Server, path string) (int, *sseConn, string) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+path, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+path, http.NoBody)
 	if err != nil {
 		cancel()
 		t.Fatalf("new request: %v", err)
@@ -187,7 +188,7 @@ func serveOnce(t *testing.T, deps handler.Deps, path string) *httptest.ResponseR
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	rec := httptest.NewRecorder()
-	streamRouter(deps).ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, path, nil))
+	streamRouter(deps).ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, path, http.NoBody))
 	return rec
 }
 
@@ -310,7 +311,7 @@ func TestStreams_SendEventStreamNoCacheHeaders(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
 
-			streamRouter(fx.deps).ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, path, nil))
+			streamRouter(fx.deps).ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, path, http.NoBody))
 
 			want := map[string]string{"Content-Type": "text/event-stream", "Cache-Control": "no-cache"}
 			for header, value := range want {
@@ -334,7 +335,7 @@ func TestStreams_OpenWritesOneObserveReadAuditLine(t *testing.T) {
 			ctx, cancel := context.WithCancel(requestuser.ContextWithUserID(withCorrelation(t, "audit-corr-1"), principal))
 			cancel()
 
-			streamRouter(fx.deps).ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, http.MethodGet, path, nil))
+			streamRouter(fx.deps).ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, http.MethodGet, path, http.NoBody))
 
 			if n := strings.Count(logs.String(), `"msg":"observe.read"`); n != 1 {
 				t.Fatalf("observe.read lines = %d, want 1; logs %s", n, logs.String())
@@ -402,7 +403,7 @@ func TestStreams_EndAtMaxLifetime(t *testing.T) {
 	router := boundedRouter(fx.deps, shortBounds(func(b *handler.StreamBounds) { b.MaxLifetime = 50 * time.Millisecond }))
 	for _, path := range observeStreamPaths {
 		t.Run(path, func(t *testing.T) {
-			returned := serveStreamOn(t, router, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
+			returned := serveStreamOn(t, router, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, http.NoBody))
 
 			assertEndsWithin(t, returned, 2*time.Second, "stream outlived its max lifetime")
 		})
@@ -446,7 +447,7 @@ func TestStreams_EndAtTokenExpiry(t *testing.T) {
 	fx := newStreamFixture(t)
 	for _, path := range observeStreamPaths {
 		t.Run(path, func(t *testing.T) {
-			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, http.NoBody)
 			req = req.WithContext(requestuser.ContextWithTokenExpiry(req.Context(), clock.Now().Add(50*time.Millisecond)))
 
 			returned := serveStream(t, fx.deps, req)
@@ -464,7 +465,7 @@ func TestStreams_EndWhenShutdownBeginsWhileIdle(t *testing.T) {
 				shutdown := make(chan struct{})
 				deps := fx.deps
 				deps.Shutdown = shutdown
-				returned := serveStream(t, deps, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
+				returned := serveStream(t, deps, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, http.NoBody))
 				assertStillOpen(t, returned, "stream ended before shutdown began")
 
 				close(shutdown)
@@ -484,7 +485,7 @@ func TestStreams_OpenedAfterShutdownEndPromptly(t *testing.T) {
 			deps := fx.deps
 			deps.Shutdown = shutdown
 
-			returned := serveStream(t, deps, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
+			returned := serveStream(t, deps, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, http.NoBody))
 
 			assertEndsWithin(t, returned, 2*time.Second, "stream opened during shutdown stayed open")
 		})
@@ -497,7 +498,7 @@ func TestStreams_WithoutShutdownRunUntilTheRequestEnds(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				fx := newStreamFixture(t)
 				ctx, endRequest := context.WithCancel(t.Context())
-				returned := serveStream(t, fx.deps, httptest.NewRequestWithContext(ctx, http.MethodGet, path, nil))
+				returned := serveStream(t, fx.deps, httptest.NewRequestWithContext(ctx, http.MethodGet, path, http.NoBody))
 				assertStillOpen(t, returned, "stream with no shutdown channel ended on its own")
 
 				endRequest()
@@ -516,11 +517,11 @@ func fillSubscriberSlots(t *testing.T, fx streamFixture, path string) {
 	}{
 		"/events/stream": {eventFeedCeiling, func() (func(), error) {
 			_, cancel, err := fx.deps.Events.Subscribe()
-			return cancel, err
+			return cancel, errtest.Surface(err)
 		}},
 		"/logs/stream": {logging.MaxSubscribers, func() (func(), error) {
 			_, cancel, err := fx.deps.Logs.Subscribe()
-			return cancel, err
+			return cancel, errtest.Surface(err)
 		}},
 	}
 	limit, subscribe := subscribers[path].limit, subscribers[path].subscribe
@@ -584,9 +585,12 @@ type unflushableWriter struct {
 	body   bytes.Buffer
 }
 
-func (w *unflushableWriter) Header() http.Header         { return w.header }
-func (w *unflushableWriter) WriteHeader(status int)      { w.status = status }
-func (w *unflushableWriter) Write(b []byte) (int, error) { return w.body.Write(b) }
+func (w *unflushableWriter) Header() http.Header    { return w.header }
+func (w *unflushableWriter) WriteHeader(status int) { w.status = status }
+func (w *unflushableWriter) Write(b []byte) (int, error) {
+	n, err := w.body.Write(b)
+	return n, errtest.Surface(err)
+}
 
 func TestStreams_UnflushableWriterIsRefusedWithACodedError(t *testing.T) {
 	fx := newStreamFixture(t)
@@ -594,7 +598,7 @@ func TestStreams_UnflushableWriterIsRefusedWithACodedError(t *testing.T) {
 		t.Run(path, func(t *testing.T) {
 			w := &unflushableWriter{header: make(http.Header)}
 
-			streamRouter(fx.deps).ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
+			streamRouter(fx.deps).ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, http.NoBody))
 
 			if w.status != http.StatusInternalServerError || !strings.Contains(w.body.String(), `"code":"observe.streaming_unsupported"`) {
 				t.Errorf("status %d body %s, want 500 observe.streaming_unsupported", w.status, w.body.String())
@@ -627,7 +631,7 @@ func TestStreams_EndOnAWriteFailure(t *testing.T) {
 	returned := make(chan struct{})
 	go func() {
 		defer close(returned)
-		streamRouter(fx.deps).ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/events/stream", nil))
+		streamRouter(fx.deps).ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/events/stream", http.NoBody))
 	}()
 	<-w.accepted
 
@@ -698,7 +702,7 @@ func TestStreams_ANonPositiveMaxLifetimeKeepsTheStreamOpen(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		fx := newStreamFixture(t)
 		bounds := handler.StreamBounds{WriteIdle: -time.Second, Heartbeat: 0, MaxLifetime: -time.Second}
-		returned := serveStreamOn(t, boundedRouter(fx.deps, bounds), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/events/stream", nil))
+		returned := serveStreamOn(t, boundedRouter(fx.deps, bounds), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/events/stream", http.NoBody))
 
 		time.Sleep(time.Second)
 
@@ -798,7 +802,7 @@ func stoppableEventsDeps(t *testing.T) (handler.Deps, *service.EventTap, func())
 func TestStreamEvents_EndsWhenTheFeedStopsWhileIdle(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		deps, _, stopFeed := stoppableEventsDeps(t)
-		returned := serveStream(t, deps, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/events/stream", nil))
+		returned := serveStream(t, deps, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/events/stream", http.NoBody))
 		assertStillOpen(t, returned, "events stream ended before the feed stopped")
 
 		stopFeed()
@@ -810,7 +814,7 @@ func TestStreamEvents_EndsWhenTheFeedStopsWhileIdle(t *testing.T) {
 func TestStreamEvents_EndsWhenTheFeedStopsMidSend(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		deps, tap, stopFeed := stoppableEventsDeps(t)
-		returned := serveStream(t, deps, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/events/stream", nil))
+		returned := serveStream(t, deps, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/events/stream", http.NoBody))
 		assertStillOpen(t, returned, "events stream ended before the feed stopped")
 		publishing := make(chan struct{})
 		quit := make(chan struct{})
@@ -841,7 +845,7 @@ func TestStreamEvents_OpenedAfterTheFeedStoppedDoesNotHang(t *testing.T) {
 	deps, _, stopFeed := stoppableEventsDeps(t)
 	stopFeed()
 
-	returned := serveStream(t, deps, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/events/stream", nil))
+	returned := serveStream(t, deps, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/events/stream", http.NoBody))
 
 	assertEndsWithin(t, returned, 2*time.Second, "events stream opened on a stopped feed stayed open")
 }
@@ -851,7 +855,7 @@ func TestStreamEvents_EveryOpenStreamEndsWhenTheFeedStops(t *testing.T) {
 		deps, _, stopFeed := stoppableEventsDeps(t)
 		streams := make([]<-chan struct{}, 0, eventFeedCeiling)
 		for i := 0; i < eventFeedCeiling; i++ {
-			streams = append(streams, serveStream(t, deps, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/events/stream", nil)))
+			streams = append(streams, serveStream(t, deps, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/events/stream", http.NoBody)))
 		}
 		assertStillOpen(t, streams[0], "events stream ended before the feed stopped")
 

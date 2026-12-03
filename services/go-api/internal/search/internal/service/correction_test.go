@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/service"
+	"altune/go-api/internal/shared/errtest"
 	"errors"
 	"strings"
 	"testing"
@@ -185,10 +186,10 @@ func TestCorrection_RefusesAMissingVocabulary(t *testing.T) {
 func TestVocabularyIngestor_RefusesAMissingStoreOrTracker(t *testing.T) {
 	bg := memory.NewTracker(t)
 	for name, build := range map[string]func() error{
-		"store": func() error { _, err := service.NewVocabularyIngestor(nil, bg); return err },
+		"store": func() error { _, err := service.NewVocabularyIngestor(nil, bg); return errtest.Surface(err) },
 		"tracker": func() error {
 			_, err := service.NewVocabularyIngestor(&memory.FakeVocabularyStore{}, nil)
-			return err
+			return errtest.Surface(err)
 		},
 	} {
 		if err := build(); !errors.Is(err, domain.ErrVocabularyCollaboratorRequired) {

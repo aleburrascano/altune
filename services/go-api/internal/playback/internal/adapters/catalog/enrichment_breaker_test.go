@@ -3,7 +3,8 @@ package catalog_test
 import (
 	"altune/go-api/internal/playback/internal/domain"
 	"altune/go-api/internal/playback/internal/ports"
-	"altune/go-api/internal/shared/clock"
+	sharedclock "altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/timingtest"
@@ -86,7 +87,7 @@ func newScriptedReader(t *testing.T, clock func() time.Time) *scriptedReader {
 
 func (s *scriptedReader) look(trackId string) error {
 	_, err := s.reader.Lookup(s.t.Context(), s.user, trackId)
-	return err
+	return errtest.Surface(err)
 }
 
 func (s *scriptedReader) failEnoughToTrip() {
@@ -103,9 +104,9 @@ func (s *scriptedReader) degraded() bool {
 
 func (s *scriptedReader) awaitDegraded(t *testing.T) {
 	t.Helper()
-	deadline := clock.Now().Add(time.Second)
+	deadline := sharedclock.Now().Add(time.Second)
 	for !s.degraded() {
-		if clock.Now().After(deadline) {
+		if sharedclock.Now().After(deadline) {
 			t.Error("breaker never tripped on a full run of dependency failures")
 			return
 		}
@@ -124,7 +125,7 @@ func TestBreaker_GaugeMatchesStateWhenASuccessRacesTheTrippingFailure(t *testing
 	captureLogs(t)
 
 	for attempt := 0; attempt < gaugeRaceAttempts; attempt++ {
-		s := newScriptedReader(t, clock.Now)
+		s := newScriptedReader(t, sharedclock.Now)
 
 		wg := timingtest.NewGroup(t)
 		wg.Go(t.Context(), func() {
@@ -258,7 +259,7 @@ func TestEnrichmentBreaker_AFailureRecordedWhileOpenLogsNothing(t *testing.T) {
 			<-release
 		}
 		return nil, domain.ErrTrackSourceUnavailable
-	}), noopEnrichmentMetrics{}, clock.Now, defaultLookupTimeout)
+	}), noopEnrichmentMetrics{}, sharedclock.Now, defaultLookupTimeout)
 	user := testUser()
 	firstDone := make(chan struct{})
 	go func() {

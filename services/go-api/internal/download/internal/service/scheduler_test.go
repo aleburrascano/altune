@@ -11,6 +11,7 @@ import (
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
@@ -21,7 +22,6 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -172,7 +172,7 @@ func (s *fakeAudioSearcher) Search(_ context.Context, _ string) ([]domain.AudioC
 	return s.searchResults, s.searchErr
 }
 
-func (s *fakeAudioSearcher) Download(_ context.Context, url string, _ string) (string, error) {
+func (s *fakeAudioSearcher) Download(_ context.Context, url, _ string) (string, error) {
 	s.mu.Lock()
 	s.downloadURLs = append(s.downloadURLs, url)
 	s.mu.Unlock()
@@ -210,7 +210,7 @@ func (s *fakeAudioStore) Exists(_ context.Context, audioRef string) (bool, error
 	return s.stored[audioRef], nil
 }
 
-func (s *fakeAudioStore) Store(_ context.Context, _ string, audioRef string) error {
+func (s *fakeAudioStore) Store(_ context.Context, _, audioRef string) error {
 	if s.err != nil {
 		return s.err
 	}
@@ -2979,7 +2979,7 @@ func (u *committingUpgrader) ExecuteUpgrade(ctx context.Context, job domain.Acqu
 	<-u.proceed
 	_, err := u.step.Execute(ctx, &service.AcquisitionContext{Job: job, AudioRef: "upgraded.mp3"}, service.AfterStore{Kept: downloadtest.Candidate("https://www.youtube.com/watch?v=upgradedAAA")})
 	u.commitErr <- err
-	return err
+	return errtest.Surface(err)
 }
 
 func TestBackgroundScheduler_AnUpgradeTakenOverByAReplaceDuringItsDownloadNeverCommits(t *testing.T) {
@@ -3299,7 +3299,7 @@ func TestScheduler_OutcomeCarriesTheRunsConfidenceSourceAndLengths(t *testing.T)
 	stored := namedCandidate("https://youtube.com/watch?v=abcdefghijk")
 	stored.Duration = music.KnownTrackLength(214)
 	audio := filepath.Join(t.TempDir(), "song.mp3")
-	if err := os.WriteFile(audio, []byte("audio"), 0o600); err != nil {
+	if err := writeFixture(audio, []byte("audio")); err != nil {
 		t.Fatalf("write audio: %v", err)
 	}
 	cases := []struct {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"altune/go-api/internal/platform/outbound"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -67,7 +68,7 @@ func TestGeniusFailsOnAnErrorStatusWithoutTheToken(t *testing.T) {
 
 func TestGeniusProviderNeedsTheToken(t *testing.T) {
 	t.Setenv("GENIUS_ACCESS_TOKEN", "")
-	if _, err := geniusProvider().source((&http.Client{})); err == nil {
+	if _, err := geniusProvider().source(outbound.MustNewClient(sourceFetchTimeout, nil)); err == nil {
 		t.Fatal("want an error")
 	}
 }

@@ -57,8 +57,8 @@ func TestBackfillFeaturedService(t *testing.T) {
 		resolver := memory.FeaturedResolver{ByTitle: map[string][]domain.FeaturedArtist{
 			"Track A": {domain.NewFeaturedArtistIdentityOnly("Guest", "m1", 0)},
 		}}
-		clock := newManualClock()
-		svc := service.MustNewBackfillFeaturedService(repo, repo, resolver, clock.Now, service.BackfillSettings{})
+		manual := newManualClock()
+		svc := service.MustNewBackfillFeaturedService(repo, repo, resolver, manual.Now, service.BackfillSettings{})
 
 		res, err := svc.Execute(ctx, userId, 0)
 		if err != nil {
@@ -71,7 +71,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 			t.Errorf("t1 featured = %+v", t1.FeaturedArtists())
 		}
 
-		clock.Advance(backfillCooldown)
+		manual.Advance(backfillCooldown)
 		res2, err := svc.Execute(ctx, userId, 0)
 		if err != nil {
 			t.Fatalf("second Execute: %v", err)
@@ -267,18 +267,18 @@ func TestBackfillFeaturedService(t *testing.T) {
 	t.Run("run within cooldown is rejected until the window passes", func(t *testing.T) {
 		repo := memory.NewTrackRepo()
 		repo.Seed(newTrackFeat(t, userId, "T"))
-		clock := newManualClock()
-		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, service.BackfillSettings{})
+		manual := newManualClock()
+		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, manual.Now, service.BackfillSettings{})
 
 		if _, err := svc.Execute(ctx, userId, 0); err != nil {
 			t.Fatalf("first run: %v", err)
 		}
-		clock.Advance(backfillCooldown - time.Second)
+		manual.Advance(backfillCooldown - time.Second)
 		res, err := svc.Execute(ctx, userId, 0)
 		if !errors.Is(err, domain.ErrBackfillCoolingDown) || res != nil {
 			t.Fatalf("run within cooldown: want catalog.ErrBackfillCoolingDown and nil result, got %+v, %v", res, err)
 		}
-		clock.Advance(time.Second)
+		manual.Advance(time.Second)
 		if _, err := svc.Execute(ctx, userId, 0); err != nil {
 			t.Fatalf("run after cooldown: %v", err)
 		}
@@ -326,8 +326,8 @@ func TestBackfill_LibraryOverCap_ReportsTruncated(t *testing.T) {
 	resolver := memory.FeaturedResolver{ByTitle: map[string][]domain.FeaturedArtist{
 		pastTheCap: {domain.NewFeaturedArtistIdentityOnly("Guest", "m1", 0)},
 	}}
-	clock := newManualClock()
-	svc := service.MustNewBackfillFeaturedService(repo, repo, resolver, clock.Now, service.BackfillSettings{})
+	manual := newManualClock()
+	svc := service.MustNewBackfillFeaturedService(repo, repo, resolver, manual.Now, service.BackfillSettings{})
 
 	first, err := svc.Execute(ctx, userId, 0)
 	if err != nil {
@@ -340,7 +340,7 @@ func TestBackfill_LibraryOverCap_ReportsTruncated(t *testing.T) {
 		t.Fatalf("first run = %+v, want scanned and next offset %d", first, capTracks)
 	}
 
-	clock.Advance(backfillCooldown)
+	manual.Advance(backfillCooldown)
 	second, err := svc.Execute(ctx, userId, first.NextOffset)
 	if err != nil {
 		t.Fatalf("follow-up run: %v", err)

@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/download/internal/service"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/music"
 	"context"
@@ -358,7 +359,8 @@ func findAcross(
 		stub := source.(*stubSource)
 		stub.found, stub.findErr = slots[i], errs[i]
 	}
-	return service.NewSourceRegistry(sources...).Find(ctx, domain.FindRequest{})
+	found, err := service.NewSourceRegistry(sources...).Find(ctx, domain.FindRequest{})
+	return found, errtest.Surface(err)
 }
 
 func fetchedAt(path string, err error) (domain.FetchedAudio, error) {
@@ -512,8 +514,9 @@ func isSourceUnavailable(err error) bool {
 
 func findBesideFailure(t *testing.T, failure error) ([]domain.AudioCandidate, error) {
 	t.Helper()
-	return service.NewSourceRegistry(&stubSource{name: "a", findErr: failure}, &stubSource{name: "b"}).
+	found, err := service.NewSourceRegistry(&stubSource{name: "a", findErr: failure}, &stubSource{name: "b"}).
 		Find(t.Context(), domain.FindRequest{Title: "t", Artist: "a"})
+	return found, errtest.Surface(err)
 }
 
 func TestFind_EmptyMergeBesideUnavailableFailureIsUnavailable(t *testing.T) {

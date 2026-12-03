@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"context"
 	"log/slog"
@@ -78,7 +79,8 @@ func TestDownload_MaxFilesizeFlagIsTheDownloadedFileCap(t *testing.T) {
 
 func searchOneQuery(t *testing.T) ([]domain.AudioCandidate, error) {
 	t.Helper()
-	return ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SearchQueries(t.Context(), []string{"q"})
+	found, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).SearchQueries(t.Context(), []string{"q"})
+	return found, errtest.Surface(err)
 }
 
 func TestSearch_OutputThatParsesToNothingIsAnError(t *testing.T) {
@@ -720,8 +722,8 @@ func TestYtDlpAudioSearcher_Download_WithoutAFormatLineStillReturnsTheFile(t *te
 func TestYtDlpAudioSearcher_Download_AsksForTheFormatOnlyOnceTheFileIsFinal(t *testing.T) {
 	argv := downloadArgv(t, ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}), youTubeWatchURL)
 
-	print, separator := slices.Index(argv, "--print"), slices.Index(argv, "--")
-	if print < 0 || print > separator || !strings.HasPrefix(argv[print+1], "after_move:altune-source-format:") {
+	printAt, separator := slices.Index(argv, "--print"), slices.Index(argv, "--")
+	if printAt < 0 || printAt > separator || !strings.HasPrefix(argv[printAt+1], "after_move:altune-source-format:") {
 		t.Fatalf("argv = %q, want --print after_move:altune-source-format:... before --", argv)
 	}
 }
@@ -848,7 +850,8 @@ func previewWithScript(t *testing.T, body string) (string, error) {
 	t.Helper()
 	outDir := t.TempDir()
 	installYtDlp(t, strings.ReplaceAll(body, "OUT", outDir))
-	return ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).DownloadPreview(t.Context(), youTubeWatchURL, outDir, 30)
+	preview, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).DownloadPreview(t.Context(), youTubeWatchURL, outDir, 30)
+	return preview, errtest.Surface(err)
 }
 
 func TestDownload_RejectsAPrintedPathThatClimbsOutOfTheOutputDir(t *testing.T) {

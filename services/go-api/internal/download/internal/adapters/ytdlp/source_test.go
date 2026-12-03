@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/download/internal/adapters/ytdlp"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"errors"
 	"fmt"
@@ -39,7 +40,8 @@ func findRequestSpecs() []string {
 
 func findWithYtDlp(t *testing.T, s *ytdlp.YouTubeAudioSearcher) ([]domain.AudioCandidate, error) {
 	t.Helper()
-	return ytdlp.NewSource(s).Find(t.Context(), findRequest())
+	found, err := ytdlp.NewSource(s).Find(t.Context(), findRequest())
+	return found, errtest.Surface(err)
 }
 
 func find(t *testing.T) ([]domain.AudioCandidate, error) {
@@ -207,7 +209,7 @@ func TestSource_Find_NoQueryFindsAnythingReturnsEmptyNotError(t *testing.T) {
 }
 
 func soundCloudOnlySearch(flatDuration float64, inspect string) string {
-	flat := fmt.Sprintf(`{"title":"Drinking in L.A.","webpage_url":"%s","duration":%g}`, soundCloudTrackURL, flatDuration)
+	flat := fmt.Sprintf(`{"title":"Drinking in L.A.","webpage_url":%q,"duration":%g}`, soundCloudTrackURL, flatDuration)
 	return ytDlpByMode(searchAnswers("true", searchAnswer{"scsearch5:*", "echo '" + flat + "'"}), inspect, "")
 }
 

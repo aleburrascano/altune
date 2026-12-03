@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	sharedids "altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/ids/idstest"
 	"altune/go-api/internal/shared/timingtest"
@@ -35,7 +36,8 @@ func (d *startSignalDB) signal() { d.once.Do(func() { close(d.started) }) }
 
 func (d *startSignalDB) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
 	d.signal()
-	return d.QueueStateDB.Exec(ctx, sql, args...)
+	tag, err := d.QueueStateDB.Exec(ctx, sql, args...)
+	return tag, errtest.Surface(err)
 }
 
 func (d *startSignalDB) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {

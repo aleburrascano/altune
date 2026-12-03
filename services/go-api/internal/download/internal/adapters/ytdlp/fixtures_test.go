@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
@@ -175,7 +176,8 @@ func downloadWithScript(t *testing.T, body string) (domain.FetchedAudio, error) 
 	t.Helper()
 	outDir := t.TempDir()
 	installYtDlp(t, strings.ReplaceAll(body, "OUT", outDir))
-	return ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(t.Context(), youTubeWatchURL, outDir)
+	fetched, err := ytdlp.MustNewYtDlpAudioSearcher("", "", "", clock.Now, clock.Sleep, ytdlp.SearcherSettings{}).Download(t.Context(), youTubeWatchURL, outDir)
+	return fetched, errtest.Surface(err)
 }
 
 func stubDownload(outDir string) string {

@@ -17,7 +17,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -39,8 +38,8 @@ func (s *audioStore) Exists(_ context.Context, audioRef string) (bool, error) {
 	return ok, nil
 }
 
-func (s *audioStore) Store(_ context.Context, sourcePath string, audioRef string) error {
-	data, err := os.ReadFile(sourcePath)
+func (s *audioStore) Store(_ context.Context, sourcePath, audioRef string) error {
+	data, err := readFixture(sourcePath)
 	if err != nil {
 		return err
 	}
@@ -74,7 +73,7 @@ func (s *source) Find(context.Context, domain.FindRequest) ([]domain.AudioCandid
 
 func (s *source) Fetch(_ context.Context, _ domain.AudioCandidate, outDir string) (domain.FetchedAudio, error) {
 	path := filepath.Join(outDir, "audio.mp3")
-	return domain.FetchedAudio{Path: path}, os.WriteFile(path, []byte("new bytes"), 0o600)
+	return domain.FetchedAudio{Path: path}, writeFixture(path, []byte("new bytes"))
 }
 
 type publisher struct {

@@ -286,30 +286,30 @@ func TestQueueService_Save_RejectsAMalformedSourceBeforeTheRepeatMode(t *testing
 
 func TestQueueService_StampsEveryStateWithTheInjectedClock(t *testing.T) {
 	repo := memory.NewQueueStateRepo()
-	clock := time.Date(2026, 11, 25, 9, 30, 0, 0, time.UTC)
-	svc := service.MustNewQueueService(repo, &fakeNowPlaying{}, func() time.Time { return clock })
+	stamp := time.Date(2026, 11, 25, 9, 30, 0, 0, time.UTC)
+	svc := service.MustNewQueueService(repo, &fakeNowPlaying{}, func() time.Time { return stamp })
 	user := testUser()
 	ctx := t.Context()
 
 	empty, err := svc.Resume(ctx, user)
-	if err != nil || !empty.UpdatedAt.Equal(clock) {
-		t.Fatalf("Resume of an unknown user = %v/%v, want an empty state stamped %v", empty, err, clock)
+	if err != nil || !empty.UpdatedAt.Equal(stamp) {
+		t.Fatalf("Resume of an unknown user = %v/%v, want an empty state stamped %v", empty, err, stamp)
 	}
-	clock = clock.Add(time.Minute)
+	stamp = stamp.Add(time.Minute)
 	if err := svc.Save(ctx, user, service.SaveQueueStateInput{TrackIds: []domain.TrackID{trk("a"), trk("b")}, NaturalOrder: []domain.TrackID{trk("a"), trk("b")}, RepeatMode: "off"}); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 	saved, _ := repo.GetForUser(ctx, user)
-	if saved == nil || !saved.UpdatedAt.Equal(clock) {
-		t.Fatalf("saved state = %+v, want UpdatedAt %v", saved, clock)
+	if saved == nil || !saved.UpdatedAt.Equal(stamp) {
+		t.Fatalf("saved state = %+v, want UpdatedAt %v", saved, stamp)
 	}
-	clock = clock.Add(time.Minute)
+	stamp = stamp.Add(time.Minute)
 	if err := svc.SavePosition(ctx, user, service.SaveQueuePositionInput{CurrentIdx: 1, CurrentTrackId: trk("b"), PositionMs: 5}); err != nil {
 		t.Fatalf("SavePosition: %v", err)
 	}
 	moved, _ := repo.GetForUser(ctx, user)
-	if moved == nil || !moved.UpdatedAt.Equal(clock) {
-		t.Fatalf("state after a position save = %+v, want UpdatedAt %v", moved, clock)
+	if moved == nil || !moved.UpdatedAt.Equal(stamp) {
+		t.Fatalf("state after a position save = %+v, want UpdatedAt %v", moved, stamp)
 	}
 }
 

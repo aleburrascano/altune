@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/playback/internal/ports"
 	"altune/go-api/internal/playback/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/timingtest"
 	"bytes"
@@ -333,7 +334,7 @@ func runScans(t *testing.T, sweep *service.ErasureSweeper, identities *identityS
 	t.Helper()
 	identities.scans = nil
 	forgotten, err := sweep.Execute(t.Context())
-	return forgotten, identities.scans, err
+	return forgotten, identities.scans, errtest.Surface(err)
 }
 
 func TestForgetDeletedIdentities_OneRunFinishesAMultiPageTable(t *testing.T) {

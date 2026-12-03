@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/timingtest"
+	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -94,7 +95,7 @@ func TestObjectStorageAudioStore_StoreAndStream(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadAll: %v", err)
 	}
-	if string(got) != string(content) {
+	if !bytes.Equal(got, content) {
 		t.Errorf("streamed content mismatch: got %d bytes, want %d bytes", len(got), len(content))
 	}
 	if size != int64(len(content)) {

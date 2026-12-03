@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -348,7 +349,8 @@ func completeAlbumTracksArgs() albumTracksArgs {
 }
 
 func (a albumTracksArgs) build() (*service.GetAlbumTracksService, error) {
-	return service.NewGetAlbumTracksService(a.providers, a.featured, a.fallback, a.breaker)
+	svc, err := service.NewGetAlbumTracksService(a.providers, a.featured, a.fallback, a.breaker)
+	return svc, errtest.Surface(err)
 }
 
 func TestNewGetAlbumTracksService_RefusesEveryMissingCollaborator(t *testing.T) {

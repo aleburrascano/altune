@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/platform/monitoring/internal/ports"
 	"altune/go-api/internal/platform/outbound"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"encoding/json"
 	"errors"
 	"io"
@@ -57,7 +58,7 @@ func (s *resendStub) RoundTrip(r *http.Request) (*http.Response, error) {
 	s.targets = append(s.targets, r.URL.String())
 	local, err := url.Parse(s.srv.URL)
 	if err != nil {
-		return nil, err
+		return nil, errtest.Surface(err)
 	}
 	routed := r.Clone(r.Context())
 	routed.URL.Scheme, routed.URL.Host = local.Scheme, local.Host

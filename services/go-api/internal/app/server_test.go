@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/config"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/events/eventstest"
 	"altune/go-api/internal/shared/ids"
@@ -854,7 +855,7 @@ func runUntilItReturns(t *testing.T, cfg *config.Config) error {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	return app.New(cfg, nil).Run(ctx)
+	return errtest.Surface(app.New(cfg, nil).Run(ctx))
 }
 
 func TestRun_AnUnreachableDatabaseStopsStartup(t *testing.T) {

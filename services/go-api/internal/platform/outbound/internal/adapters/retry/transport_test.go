@@ -120,7 +120,7 @@ func recordingDelays(t *testing.T, base http.RoundTripper, rec *[]time.Duration)
 
 func getReq(t *testing.T) *http.Request {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://unlisted.example.com/x", nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://unlisted.example.com/x", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +289,7 @@ func TestTransport_NoRetryOnContextDeadlineOrCancel(t *testing.T) {
 
 		resp, err := recordingDelays(t, f, &[]time.Duration{}).RoundTrip(getReq(t))
 		if resp != nil {
-			defer func() { _ = resp.Body.Close() }()
+			t.Cleanup(func() { _ = resp.Body.Close() })
 		}
 
 		if !errors.Is(err, final) {
@@ -305,7 +305,7 @@ func TestTransport_TheRealTimerStopsWaitingWhenTheRequestIsCancelled(t *testing.
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	f := &fakeRT{steps: []fakeStep{{status: 503, before: cancel}, {status: 200}}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://unlisted.example.com/x", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://unlisted.example.com/x", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -516,7 +516,7 @@ const musicBrainzPacingGap = time.Second
 
 func musicBrainzReq(t *testing.T) *http.Request {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://musicbrainz.org/x", nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://musicbrainz.org/x", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -658,8 +658,7 @@ const retrySecretQuery = "q=private+search+text"
 
 func secretReq(t *testing.T) *http.Request {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet,
-		"https://api.deezer.com/search/private-path?"+retrySecretQuery, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://api.deezer.com/search/private-path?"+retrySecretQuery, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}

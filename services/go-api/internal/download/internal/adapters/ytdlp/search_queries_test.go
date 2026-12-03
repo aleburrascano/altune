@@ -40,7 +40,7 @@ func searchedQueries(t *testing.T, req domain.FindRequest) []string {
 	}
 	var queries []string
 	for _, arg := range strings.Split(string(raw), "\n") {
-		if m := searchSpec.FindStringSubmatch(arg); m != nil && !slices.Contains(queries, m[1]) {
+		if m := searchSpec.FindStringSubmatch(arg); len(m) > 1 && !slices.Contains(queries, m[1]) {
 			queries = append(queries, m[1])
 		}
 	}

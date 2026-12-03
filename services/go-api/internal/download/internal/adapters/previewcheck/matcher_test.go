@@ -31,8 +31,8 @@ func randomItems(seed uint64, count int) []uint32 {
 type pathPrinter map[string][]uint32
 
 func (p pathPrinter) Print(_ context.Context, audioPath string) ([]uint32, error) {
-	if print, ok := p[audioPath]; ok {
-		return print, nil
+	if printed, ok := p[audioPath]; ok {
+		return printed, nil
 	}
 	return p["preview"], nil
 }

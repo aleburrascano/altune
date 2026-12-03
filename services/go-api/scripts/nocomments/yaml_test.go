@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"os/exec"
@@ -85,7 +86,7 @@ func TestWorkflowLeftoversAreReportedButNeverEdited(t *testing.T) {
 		t.Fatalf("leftovers = %v, want [3]", lines)
 	}
 	out, n, err := strip(src, workflowKind)
-	if err != nil || n != 0 || string(out) != string(src) {
+	if err != nil || n != 0 || !bytes.Equal(out, src) {
 		t.Fatalf("strip = %q, %d, %v; want untouched source", out, n, err)
 	}
 }

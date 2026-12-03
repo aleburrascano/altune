@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/platform/outbound"
 	"altune/go-api/internal/platform/outbound/outboundtest"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"context"
 	"encoding/json"
 	"errors"
@@ -284,8 +285,14 @@ func TestClient_ACallerDeadlineIsNotAnOutage(t *testing.T) {
 	client := clientFor(srv, time.Minute)
 
 	for name, call := range map[string]func(context.Context) error{
-		"SearchSongs": func(ctx context.Context) error { _, err := client.SearchSongs(ctx, "anything"); return err },
-		"Watch":       func(ctx context.Context) error { _, err := client.Watch(ctx, "XDC3uH1FSgw"); return err },
+		"SearchSongs": func(ctx context.Context) error {
+			_, err := client.SearchSongs(ctx, "anything")
+			return errtest.Surface(err)
+		},
+		"Watch": func(ctx context.Context) error {
+			_, err := client.Watch(ctx, "XDC3uH1FSgw")
+			return errtest.Surface(err)
+		},
 	} {
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Millisecond)
 		err := call(ctx)

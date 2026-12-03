@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
@@ -58,7 +59,7 @@ func backendPerfCollectStore(t *testing.T, b *service.BackendPerfBucket) error {
 	t.Helper()
 	signals, err := b.Collect(t.Context())
 	b.Store(t.Context(), signals)
-	return err
+	return errtest.Surface(err)
 }
 
 func backendPerfSnapData(t *testing.T, snap domain.Snapshot) service.BackendPerfData {

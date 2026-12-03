@@ -53,8 +53,7 @@ func TestBucketsDoNotConstructStaticTokenSource(t *testing.T) {
 				if !ok || pkg.Name != "domain" {
 					return true
 				}
-				switch sel.Sel.Name {
-				case "StaticTokenSource":
+				if sel.Sel.Name == "StaticTokenSource" {
 					usesStatic = append(usesStatic, fset.Position(sel.Pos()).String())
 				}
 				return true

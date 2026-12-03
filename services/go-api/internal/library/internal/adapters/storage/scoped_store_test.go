@@ -21,7 +21,7 @@ func (f *scopedFakeStore) Exists(_ context.Context, audioRef string) (bool, erro
 	return f.stored[audioRef], nil
 }
 
-func (f *scopedFakeStore) Store(_ context.Context, _ string, audioRef string) error {
+func (f *scopedFakeStore) Store(_ context.Context, _, audioRef string) error {
 	f.stored[audioRef] = true
 	return nil
 }

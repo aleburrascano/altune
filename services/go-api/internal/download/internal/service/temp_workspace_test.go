@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/download/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"context"
 	"errors"
 	"os"
@@ -74,15 +75,16 @@ func TestSweepStaleTempDirsRepeatedCallsNeverMoveCutoffBack(t *testing.T) {
 type osWorkspace struct{}
 
 func (osWorkspace) Create(pattern string) (string, error) {
-	return os.MkdirTemp("", domain.TempDirPrefix+pattern)
+	dir, err := os.MkdirTemp("", domain.TempDirPrefix+pattern)
+	return dir, errtest.Surface(err)
 }
 
-func (osWorkspace) Remove(path string) error { return os.RemoveAll(path) }
+func (osWorkspace) Remove(path string) error { return errtest.Surface(os.RemoveAll(path)) }
 
 func (osWorkspace) Size(path string) (int64, error) {
 	info, err := os.Stat(path)
 	if err != nil {
-		return 0, err
+		return 0, errtest.Surface(err)
 	}
 	return info.Size(), nil
 }
@@ -130,7 +132,7 @@ func TestCleanupTemp_RemovesTempDirRootOfNestedLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := filepath.Join(nested, "track.flac")
-	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+	if err := writeFixture(file, []byte("x")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -148,7 +150,7 @@ func TestCleanupTemp_WithoutTempDirRemovesOnlyFileParent(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := filepath.Join(parent, "track.mp3")
-	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+	if err := writeFixture(file, []byte("x")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -168,7 +170,7 @@ func TestCleanupTemp_WithoutTempDirRemovesOnlyFileParent(t *testing.T) {
 func TestCleanupTemp_WithoutTempDirRemovesOnlyTheFile(t *testing.T) {
 	parent := t.TempDir()
 	file := filepath.Join(parent, "track.mp3")
-	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+	if err := writeFixture(file, []byte("x")); err != nil {
 		t.Fatal(err)
 	}
 

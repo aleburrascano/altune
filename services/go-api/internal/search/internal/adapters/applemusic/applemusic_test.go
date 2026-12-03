@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/base64"
@@ -357,19 +358,19 @@ func appleMusicCallSites() []struct {
 	}{
 		{"search", func(ctx context.Context, a *applemusic.AppleMusicAdapter) error {
 			_, err := a.Search(ctx, "q", all)
-			return err
+			return errtest.Surface(err)
 		}, "decode catalog search response: "},
 		{"album tracks", func(ctx context.Context, a *applemusic.AppleMusicAdapter) error {
 			_, err := a.GetAlbumTracks(ctx, domain.ProviderAppleMusic, "al-1")
-			return err
+			return errtest.Surface(err)
 		}, "decode album tracks response: "},
 		{"artist albums", func(ctx context.Context, a *applemusic.AppleMusicAdapter) error {
 			_, err := a.GetArtistAlbums(ctx, domain.ProviderAppleMusic, "ar-1")
-			return err
+			return errtest.Surface(err)
 		}, "decode catalog response: "},
 		{"artist top tracks", func(ctx context.Context, a *applemusic.AppleMusicAdapter) error {
 			_, err := a.GetArtistTopTracks(ctx, domain.ProviderAppleMusic, "ar-1")
-			return err
+			return errtest.Surface(err)
 		}, "decode catalog response: "},
 	}
 }

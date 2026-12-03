@@ -628,7 +628,7 @@ func assertIndexPresence(t *testing.T, client *goredis.Client, norm, term string
 	}
 }
 
-func vocabStoredPopularity(t *testing.T, client *goredis.Client, norm string, member string) (float64, int64) {
+func vocabStoredPopularity(t *testing.T, client *goredis.Client, norm, member string) (float64, int64) {
 	t.Helper()
 	ctx := t.Context()
 	score, err := client.ZScore(ctx, vocabTermsKey, member).Result()

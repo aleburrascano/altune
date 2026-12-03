@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
@@ -1025,8 +1026,14 @@ func TestAdminEvalAttachesOperatorBearer(t *testing.T) {
 		name string
 		call func(*goapi.Client) error
 	}{
-		{"eval", func(c *goapi.Client) error { _, e := c.AdminEval(t.Context()); return e }},
-		{"acquisition", func(c *goapi.Client) error { _, e := c.AdminAcquisition(t.Context()); return e }},
+		{"eval", func(c *goapi.Client) error {
+			_, e := c.AdminEval(t.Context())
+			return errtest.Surface(e)
+		}},
+		{"acquisition", func(c *goapi.Client) error {
+			_, e := c.AdminAcquisition(t.Context())
+			return errtest.Surface(e)
+		}},
 	} {
 		var gotAuth string
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

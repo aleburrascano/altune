@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/download/internal/adapters/id3"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/ports"
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -29,7 +30,7 @@ func TestTagger_SkipsNonMp3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(after) != string(original) {
+	if !bytes.Equal(after, original) {
 		t.Error("m4a file was modified by the tagger; non-MP3 bytes must be left untouched")
 	}
 }
@@ -50,7 +51,7 @@ func TestTagger_AnUnsupportedContainerIsAnError(t *testing.T) {
 	if readErr != nil {
 		t.Fatal(readErr)
 	}
-	if string(after) != string(original) {
+	if !bytes.Equal(after, original) {
 		t.Error("opus file was modified by the tagger; untaggable bytes must be left untouched")
 	}
 }

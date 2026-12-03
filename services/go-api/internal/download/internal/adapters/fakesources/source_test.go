@@ -11,6 +11,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/music"
+	"bytes"
 	"context"
 	"encoding/json"
 	"math"
@@ -101,7 +102,7 @@ func TestSource_FetchWritesTheClipItWasGiven(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if string(written) != string(fixtureClip) {
+		if !bytes.Equal(written, fixtureClip) {
 			t.Errorf("%s wrote %q, want the clip it was given %q", source.Name(), written, fixtureClip)
 		}
 	}

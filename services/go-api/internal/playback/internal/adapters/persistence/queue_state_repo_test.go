@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/playback/internal/ports"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
@@ -101,7 +102,7 @@ func emptyQueueState(user ids.UserId) *domain.QueueState {
 func newQueuePosition(in domain.QueuePosition) (*domain.QueuePosition, error) {
 	in.UpdatedAt = clock.Now()
 	if err := in.Validate(); err != nil {
-		return nil, err
+		return nil, errtest.Surface(err)
 	}
 	return &in, nil
 }
@@ -217,7 +218,7 @@ func TestGetForUser_Timeout_IncrementsMetric(t *testing.T) {
 
 	err := runWithGuard(t, func() error {
 		_, err := repo.GetForUser(t.Context(), testUser())
-		return err
+		return errtest.Surface(err)
 	})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
@@ -766,7 +767,7 @@ func TestGetForUser_DerivesDeadlineWhenPoolBlocks(t *testing.T) {
 
 	err := runWithGuard(t, func() error {
 		_, err := repo.GetForUser(t.Context(), testUser())
-		return err
+		return errtest.Surface(err)
 	})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
@@ -1116,7 +1117,7 @@ func TestListOwnersWithoutIdentity_DerivesDeadlineWhenPoolBlocks(t *testing.T) {
 
 	err := runWithGuard(t, func() error {
 		_, err := repo.ListOwnersWithoutIdentity(t.Context(), ids.UserId{}, 10)
-		return err
+		return errtest.Surface(err)
 	})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want context.DeadlineExceeded", err)

@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/playback/internal/domain"
 	"altune/go-api/internal/playback/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"strings"
 	"testing"
 )
@@ -398,7 +399,7 @@ func rejectedState(in domain.QueueStateInput) func() error {
 	return func() error {
 		in.UserId = testUser()
 		_, err := domain.NewQueueState(in, clock.Now())
-		return err
+		return errtest.Surface(err)
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"context"
 	"testing"
 
@@ -20,7 +21,8 @@ type cleaningLensRepo struct {
 
 func (r *cleaningLensRepo) Add(ctx context.Context, track *domain.Track) (*domain.Track, bool, error) {
 	cleanupTrack(ctx, r.t, r.pool, track.ID(), track.UserId())
-	return r.PostgresCatalogTrackRepository.Add(ctx, track)
+	added, created, err := r.PostgresCatalogTrackRepository.Add(ctx, track)
+	return added, created, errtest.Surface(err)
 }
 
 func TestPostgresLibraryLensRepo_Contract(t *testing.T) {

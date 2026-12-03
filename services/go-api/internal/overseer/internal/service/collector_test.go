@@ -13,6 +13,7 @@ import (
 	"altune/go-api/internal/shared/childprocess"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/timingtest"
 	"bytes"
@@ -77,7 +78,7 @@ func freePort(t *testing.T) (int, error) {
 	t.Helper()
 	l := timingtest.Listen(t)
 	port := l.Addr().(*net.TCPAddr).Port
-	return port, l.Close()
+	return port, errtest.Surface(l.Close())
 }
 
 func launch(t *testing.T, cfg *env.Config, buckets []domain.Bucket) (*running, error) {
@@ -94,7 +95,8 @@ func launch(t *testing.T, cfg *env.Config, buckets []domain.Bucket) (*running, e
 		r.err = a.Run(ctx)
 		close(r.done)
 	}()
-	return r, r.awaitServing(ctx)
+	err = r.awaitServing(ctx)
+	return r, err
 }
 
 func (r *running) awaitServing(ctx context.Context) error {
@@ -115,16 +117,16 @@ func (r *running) awaitServing(ctx context.Context) error {
 }
 
 func (r *running) get(ctx context.Context, path, token string) (int, []byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.base+path, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.base+path, http.NoBody)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, errtest.Surface(err)
 	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, errtest.Surface(err)
 	}
 	body, err := io.ReadAll(resp.Body)
 	return resp.StatusCode, body, errors.Join(err, resp.Body.Close())
@@ -184,7 +186,8 @@ func ownerToken(cfg *env.Config) (string, error) {
 		Audience:  jwt.ClaimStrings{"authenticated"},
 		ExpiresAt: jwt.NewNumericDate(clock.Now().Add(time.Hour)),
 	}
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(cfg.SupabaseJWTSecret))
+	signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(cfg.SupabaseJWTSecret))
+	return signed, errtest.Surface(err)
 }
 
 func (r *running) ownerGet(t *testing.T, path string) []byte {
@@ -225,7 +228,8 @@ type logBuffer struct {
 func (l *logBuffer) Write(p []byte) (int, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.buf.Write(p)
+	n, err := l.buf.Write(p)
+	return n, errtest.Surface(err)
 }
 
 func (l *logBuffer) String() string {
@@ -430,17 +434,17 @@ func TestASustainedOutageLogsOneTransitionNotAFloodPerTick(t *testing.T) {
 	cfg.TickInterval = 5 * time.Millisecond
 	var down atomic.Bool
 	down.Store(true)
-	goapi := &fakeBucket{id: "goapi", collect: func(context.Context, int32) ([]domain.Signal, error) {
+	goapiBucket := &fakeBucket{id: "goapi", collect: func(context.Context, int32) ([]domain.Signal, error) {
 		if down.Load() {
 			return nil, errors.New("source down")
 		}
 		return []domain.Signal{{Text: "ok"}}, nil
 	}}
 
-	r := boot(t, cfg, goapi)
-	collectorEventually(t, goapi.collectedAtLeast(6), "the outage did not last 5 cycles")
+	r := boot(t, cfg, goapiBucket)
+	collectorEventually(t, goapiBucket.collectedAtLeast(6), "the outage did not last 5 cycles")
 	down.Store(false)
-	collectorEventually(t, goapi.collectedAtLeast(goapi.collects.Load()+2), "no cycle completed after the source recovered")
+	collectorEventually(t, goapiBucket.collectedAtLeast(goapiBucket.collects.Load()+2), "no cycle completed after the source recovered")
 	r.halt(t)
 
 	if got := len(logs.named("overseer.collect.source_down")); got != 1 {
@@ -574,13 +578,13 @@ func writeOwnerHealth(t *testing.T, dir string) error {
 		return errors.Join(err, r.stop(stopWait))
 	}
 	code, body, err := r.get(t.Context(), "/api/health", token)
-	if err = errors.Join(err, r.stop(stopWait)); err != nil {
+	if err := errors.Join(err, r.stop(stopWait)); err != nil {
 		return err
 	}
 	if code != http.StatusOK {
 		return fmt.Errorf("GET /api/health as the owner = %d %q; want 200", code, body)
 	}
-	return os.WriteFile(filepath.Join(dir, "owner-health.json"), body, 0o600)
+	return errtest.Surface(os.WriteFile(filepath.Join(dir, "owner-health.json"), body, 0o600))
 }
 
 type ownerHealth struct {
@@ -589,12 +593,12 @@ type ownerHealth struct {
 	} `json:"credential"`
 }
 
-func ownerHealthInAFreshProcess(t *testing.T, mode string, env ...string) ownerHealth {
+func ownerHealthInAFreshProcess(t *testing.T, mode string, vars ...string) ownerHealth {
 	t.Helper()
 	dir := t.TempDir()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	stdout, stderr, err := childprocess.RunWithEnv(ctx, env, os.Args[0], "-test.run=^TestOwnerHealthWriter$", "-owner-health-dir="+dir)
+	stdout, stderr, err := childprocess.RunWithEnv(ctx, vars, os.Args[0], "-test.run=^TestOwnerHealthWriter$", "-owner-health-dir="+dir)
 	out := stdout + stderr
 	if err != nil {
 		t.Fatalf("the app in a fresh process failed: %v\n%s", err, out)
@@ -821,9 +825,9 @@ func TestAnUnsetBudgetWaitsForAWedgedTickLoopInsteadOfGivingUpAtOnce(t *testing.
 
 type testServer struct{ srv *http.Server }
 
-func (s testServer) Serve() error { return s.srv.ListenAndServe() }
+func (s testServer) Serve() error { return errtest.Surface(s.srv.ListenAndServe()) }
 
-func (s testServer) Shutdown(ctx context.Context) error { return s.srv.Shutdown(ctx) }
+func (s testServer) Shutdown(ctx context.Context) error { return errtest.Surface(s.srv.Shutdown(ctx)) }
 
 func newApp(ctx context.Context, cfg *env.Config, buckets []domain.Bucket) *service.Collector {
 	credentials := goapi.SelectTokenSource(ctx, dbtest.Getenv, goapi.Clock{Now: clock.Now, NewTimer: clock.NewTimer})

@@ -2,6 +2,7 @@ package config_test
 
 import (
 	"altune/go-api/internal/shared/config"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/jsoncontract"
 	"fmt"
 	"os"
@@ -1031,7 +1032,8 @@ func loadWithOverseerPrincipal(t *testing.T, raw string) (*config.Config, error)
 	t.Helper()
 	setEnv(t, validConfigEnv(nil))
 	t.Setenv("OVERSEER_PRINCIPAL_ID", raw)
-	return config.Load()
+	cfg, err := config.Load()
+	return cfg, errtest.Surface(err)
 }
 
 func TestLoad_OverseerPrincipalIsCanonical(t *testing.T) {

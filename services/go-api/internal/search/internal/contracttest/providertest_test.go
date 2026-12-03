@@ -61,7 +61,7 @@ func TestCancelMidRequestServer_CancelsContextOnRequest(t *testing.T) {
 	if ctx.Err() != nil {
 		t.Fatal("context cancelled before any request")
 	}
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL, nil)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL, http.NoBody)
 	resp, err := http.DefaultClient.Do(req)
 	if err == nil {
 		_ = resp.Body.Close()

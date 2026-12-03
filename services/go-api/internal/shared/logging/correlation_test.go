@@ -56,7 +56,7 @@ func TestCorrelationHandler_StampsTheJobRunAndKeepsAnExplicitJob(t *testing.T) {
 	ctx := logging.ContextWithJobRun(t.Context(), "reconcile", "run-1")
 
 	logger.InfoContext(ctx, "stamped")
-	logger.InfoContext(ctx, "explicit", "job", "other")
+	logger.InfoContext(ctx, "explicit", logging.KeyJob, "other")
 
 	lines := strings.Split(strings.TrimSpace(out()), "\n")
 	if len(lines) != 2 {
@@ -74,7 +74,7 @@ func TestCorrelationHandler_DoesNotDuplicate(t *testing.T) {
 	logger, _, out := setupLogger(t, "info")
 	ctx := logging.ContextWithCorrelationID(t.Context(), "from-ctx")
 
-	logger.InfoContext(ctx, "msg", "corr_id", "explicit")
+	logger.InfoContext(ctx, "msg", logging.KeyCorrelationID, "explicit")
 
 	line := out()
 	if got := strings.Count(line, `"corr_id"`); got != 1 || !strings.Contains(line, `"corr_id":"explicit"`) {
@@ -129,7 +129,10 @@ func TestCorrelationAttr_KeepsEmptyIDOnTheRecord(t *testing.T) {
 	t.Fatal("expected audit.no_request captured")
 }
 
-const sampleTraceID = "4bf92f3577b34da6a3ce929d0e0e4736"
+const (
+	sampleTraceID  = "4bf92f3577b34da6a3ce929d0e0e4736"
+	wireTraceIDKey = "trace_id"
+)
 
 func contextInSpan(t *testing.T) context.Context {
 	t.Helper()
@@ -185,7 +188,7 @@ func TestCorrelationHandler_StampsTraceAndCorrelationIDsTogether(t *testing.T) {
 func TestCorrelationHandler_KeepsAnExplicitTraceID(t *testing.T) {
 	logger, _, out := setupLogger(t, "info")
 
-	logger.InfoContext(contextInSpan(t), "msg", "trace_id", "explicit")
+	logger.InfoContext(contextInSpan(t), "msg", wireTraceIDKey, "explicit")
 
 	line := out()
 	if got := strings.Count(line, `"trace_id"`); got != 1 || !strings.Contains(line, `"trace_id":"explicit"`) {

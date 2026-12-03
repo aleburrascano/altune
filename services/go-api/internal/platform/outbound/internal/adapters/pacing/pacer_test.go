@@ -3,6 +3,7 @@ package pacing_test
 import (
 	"altune/go-api/internal/platform/outbound/internal/adapters/pacing"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/resilience"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
@@ -53,7 +54,7 @@ func waitsWithin(t *testing.T, p *pacing.Pacer, host string, requests int) []err
 	defer cancel()
 	errs := make([]error, requests)
 	for i := range errs {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+host+"/x", nil)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+host+"/x", http.NoBody)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -102,7 +103,7 @@ func TestPacer_KeepsEachHostsBudgetApart(t *testing.T) {
 func TestPacer_StopsWaitingWhenTheRequestIsCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://musicbrainz.org/x", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://musicbrainz.org/x", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +120,7 @@ type paced struct {
 
 func waitOn(ctx context.Context, t *testing.T, p *pacing.Pacer, host string) paced {
 	t.Helper()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+host+"/x", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+host+"/x", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +211,7 @@ func TestPacer_ARetryWaitIsNeverShedByTheQueueCap(t *testing.T) {
 		errs := make([]error, 8)
 		for i := range errs {
 			wg.Go(t.Context(), func() {
-				req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://musicbrainz.org/x", nil)
+				req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://musicbrainz.org/x", http.NoBody)
 				if err != nil {
 					t.Error(err)
 					return
@@ -262,7 +263,7 @@ type pacedTransport struct{ pacer *pacing.Pacer }
 
 func (p pacedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if err := p.pacer.Wait(req); err != nil {
-		return nil, err
+		return nil, errtest.Surface(err)
 	}
 	return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody, Request: req}, nil
 }
@@ -432,7 +433,7 @@ func adapterHosts(t *testing.T) []string {
 		}
 		src, readErr := os.ReadFile(path)
 		if readErr != nil {
-			return readErr
+			return errtest.Surface(readErr)
 		}
 		for _, m := range adapterURLHost.FindAllSubmatch(src, -1) {
 			if !notFetchedHosts[string(m[1])] {

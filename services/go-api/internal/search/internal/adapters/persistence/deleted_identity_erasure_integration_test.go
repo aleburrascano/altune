@@ -134,7 +134,7 @@ func deleteStoredRowsOf(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) {
 		`DELETE FROM search_favorites WHERE user_id = $1 AND entity_key = $2`,
 		`DELETE FROM search_events WHERE user_id = $1 AND query_norm = $2`,
 	} {
-		if _, err := pool.Exec(t.Context(), deleteSQL, owner.UUID(), seededQuery); err != nil {
+		if _, err := pool.Exec(timingtest.CleanupContext(t), deleteSQL, owner.UUID(), seededQuery); err != nil {
 			t.Fatalf("clean up rows of %s: %v", owner.UUID(), err)
 		}
 	}

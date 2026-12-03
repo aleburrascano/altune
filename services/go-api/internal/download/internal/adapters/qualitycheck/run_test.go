@@ -9,6 +9,7 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids/idstest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/music"
@@ -44,7 +45,7 @@ func validate(t *testing.T, cases []qualitycheck.Case) error {
 		t.Fatal(err)
 	}
 	_, err = qualitycheck.LoadDir(dir)
-	return err
+	return errtest.Surface(err)
 }
 
 func allCandidates(c qualitycheck.Case) []qualitycheck.Candidate {
@@ -1765,6 +1766,9 @@ func TestEmbedded_TheCatalogLengthGoldenIsWhatProdsAdaptersEmit(t *testing.T) {
 
 	var artTracks, uploads int
 	for _, cand := range allCandidates(kase) {
+		unexpected := func() {
+			t.Errorf("candidate %q has kind %q: prod's ytmusic emits nothing for this resolution", cand.URL, cand.Kind)
+		}
 		switch domain.CandidateKind(cand.Kind) {
 		case domain.KindArtTrack:
 			artTracks++
@@ -1777,9 +1781,9 @@ func TestEmbedded_TheCatalogLengthGoldenIsWhatProdsAdaptersEmit(t *testing.T) {
 				t.Errorf("upload %+v is not what ytdlp emits for a SoundCloud result", cand)
 			}
 		case domain.KindPinnedVideo, domain.KindCatalogPin:
-			fallthrough
+			unexpected()
 		default:
-			t.Errorf("candidate %q has kind %q: prod's ytmusic emits nothing for this resolution", cand.URL, cand.Kind)
+			unexpected()
 		}
 	}
 	if artTracks != 1 || uploads < 2 {

@@ -3,6 +3,7 @@ package telemetry_test
 import (
 	searchtelemetry "altune/go-api/internal/search/internal/adapters/telemetry"
 	"altune/go-api/internal/search/internal/domain"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/telemetry"
 	"altune/go-api/internal/shared/timingtest"
 	"errors"
@@ -39,11 +40,12 @@ func (s *stubTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 
 func roundTrip(t *testing.T, reg *telemetry.Registry, base http.RoundTripper, rawURL string) (*http.Response, error) {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, rawURL, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, rawURL, http.NoBody)
 	if err != nil {
 		t.Fatalf("new request: %v", err)
 	}
-	return searchtelemetry.NewCountingTransport(base, reg).RoundTrip(req)
+	resp, err := searchtelemetry.NewCountingTransport(base, reg).RoundTrip(req)
+	return resp, errtest.Surface(err)
 }
 
 func delta(before, after searchtelemetry.Outcomes) searchtelemetry.Outcomes {
@@ -103,7 +105,7 @@ func TestTransparentDelegate(t *testing.T) {
 	reg := telemetry.NewRegistry()
 	t.Run("response and request pass through unchanged", func(t *testing.T) {
 		stub := &stubTransport{status: http.StatusCreated}
-		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://api.deezer.com/x?q=y", nil)
+		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://api.deezer.com/x?q=y", http.NoBody)
 		resp, err := searchtelemetry.NewCountingTransport(stub, reg).RoundTrip(req)
 		if err != nil {
 			t.Fatalf("err = %v, want nil", err)
@@ -123,7 +125,7 @@ func TestTransparentDelegate(t *testing.T) {
 	t.Run("error passes through verbatim", func(t *testing.T) {
 		sentinel := errors.New("boom")
 		resp, err := searchtelemetry.NewCountingTransport(&stubTransport{err: sentinel}, reg).RoundTrip(
-			httptest.NewRequestWithContext(t.Context(), http.MethodGet, "https://api.deezer.com/x", nil))
+			httptest.NewRequestWithContext(t.Context(), http.MethodGet, "https://api.deezer.com/x", http.NoBody))
 		if resp != nil {
 			_ = resp.Body.Close()
 		}
@@ -183,7 +185,7 @@ func TestConcurrentRoundTripsCountExactly(t *testing.T) {
 		wg.Go(t.Context(), func() {
 			ct := searchtelemetry.NewCountingTransport(&stubTransport{status: 200}, reg)
 			for i := 0; i < perGoroutine; i++ {
-				req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "https://api.deezer.com/x", nil)
+				req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "https://api.deezer.com/x", http.NoBody)
 				resp, err := ct.RoundTrip(req)
 				if err != nil {
 					t.Errorf("RoundTrip: %v", err)
@@ -202,7 +204,7 @@ func TestConcurrentRoundTripsCountExactly(t *testing.T) {
 }
 
 func TestNilBaseDoesNotPanic(t *testing.T) {
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "https://127.0.0.1:0/x", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "https://127.0.0.1:0/x", http.NoBody)
 	resp, err := searchtelemetry.NewCountingTransport(nil, telemetry.NewRegistry()).RoundTrip(req)
 	if resp != nil {
 		_ = resp.Body.Close()

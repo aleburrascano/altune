@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/library/internal/ports"
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"context"
 	"testing"
 
@@ -21,7 +22,7 @@ type cleaningOrphanQueue struct {
 
 func (q *cleaningOrphanQueue) RecordOrphanedAudio(ctx context.Context, orphan ports.OrphanedAudio) error {
 	cleanupOrphan(ctx, q.t, q.pool, orphan.AudioRef)
-	return q.PostgresOrphanedAudioRepository.RecordOrphanedAudio(ctx, orphan)
+	return errtest.Surface(q.PostgresOrphanedAudioRepository.RecordOrphanedAudio(ctx, orphan))
 }
 
 func TestPostgresOrphanedAudioRepo_Contract(t *testing.T) {

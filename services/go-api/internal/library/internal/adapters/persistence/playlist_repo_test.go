@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/events"
 	sharedids "altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/timingtest"
@@ -558,15 +559,15 @@ func TestPostgresPlaylistRepo_MembershipWrites_RefuseForeignOwner(t *testing.T) 
 		}},
 		{"AddTracks", func() error {
 			_, err := playlistRepo.AddTracks(ctx, attacker, pl.ID, []domain.TrackId{outsider.ID()})
-			return err
+			return errtest.Surface(err)
 		}},
 		{"RemoveTrack", func() error {
 			_, err := playlistRepo.RemoveTrack(ctx, attacker, pl.ID, tracks[0].ID())
-			return err
+			return errtest.Surface(err)
 		}},
 		{"RemoveTracks", func() error {
 			_, err := playlistRepo.RemoveTracks(ctx, attacker, pl.ID, []domain.TrackId{tracks[0].ID(), tracks[1].ID()})
-			return err
+			return errtest.Surface(err)
 		}},
 		{"ReorderTracks", func() error {
 			return playlistRepo.ReorderTracks(ctx, attacker, pl.ID, []domain.PlaylistTrack{
@@ -976,7 +977,7 @@ func TestPostgresPlaylistRepo_AddsRefuseAVanishedTrack(t *testing.T) {
 		{"AddTrack", func() error { return repo.AddTrack(ctx, userId, pl.ID, vanished) }},
 		{"AddTracks", func() error {
 			_, err := repo.AddTracks(ctx, userId, pl.ID, []domain.TrackId{vanished})
-			return err
+			return errtest.Surface(err)
 		}},
 	}
 	for _, tt := range adds {
@@ -1409,13 +1410,13 @@ func TestPostgresPlaylistRepo_TransientFailuresAreClassified(t *testing.T) {
 		name string
 		call func() error
 	}{
-		{"list", func() error { _, err := repo.ListForUser(ctx, userId, 10, 0); return err }},
-		{"get with tracks", func() error { _, _, err := repo.GetWithTracks(ctx, playlistId, userId); return err }},
+		{"list", func() error { _, err := repo.ListForUser(ctx, userId, 10, 0); return errtest.Surface(err) }},
+		{"get with tracks", func() error { _, _, err := repo.GetWithTracks(ctx, playlistId, userId); return errtest.Surface(err) }},
 		{"add track", func() error { return repo.AddTrack(ctx, userId, playlistId, librarytest.NewTrackId()) }},
 		{"create", func() error { return repo.Create(ctx, newTestPlaylistForDB(t, userId)) }},
-		{"exists", func() error { _, err := repo.Exists(ctx, playlistId, userId); return err }},
-		{"track order", func() error { _, _, err := repo.GetTrackOrder(ctx, playlistId, userId); return err }},
-		{"delete", func() error { _, err := repo.Delete(ctx, playlistId, userId); return err }},
+		{"exists", func() error { _, err := repo.Exists(ctx, playlistId, userId); return errtest.Surface(err) }},
+		{"track order", func() error { _, _, err := repo.GetTrackOrder(ctx, playlistId, userId); return errtest.Surface(err) }},
+		{"delete", func() error { _, err := repo.Delete(ctx, playlistId, userId); return errtest.Surface(err) }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/download/internal/service"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
@@ -55,7 +56,7 @@ func (u contractPgxUnqueued) AddFailedWithoutJob(t *testing.T, userID ids.UserId
 type enqueueingScheduler struct{ queue *persistence.PostgresJobQueue }
 
 func (s enqueueingScheduler) Schedule(ctx context.Context, _ ids.UserId, trackID ids.TrackId, _ string) error {
-	return s.queue.Enqueue(ctx, trackID, domain.JobKindAcquire, 0)
+	return errtest.Surface(s.queue.Enqueue(ctx, trackID, domain.JobKindAcquire, 0))
 }
 
 func TestRequeueUnqueuedTracks_ATrackWhoseAddWasKilledBeforeScheduleIsClaimableOnceTheGraceHasPassed(t *testing.T) {

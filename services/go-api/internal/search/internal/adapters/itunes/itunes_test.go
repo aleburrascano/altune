@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/contracttest"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/resilience"
 	"context"
 	"errors"
@@ -422,7 +423,7 @@ func albumTracksLookup(client *http.Client) func(context.Context) error {
 	adapter := itunes.NewITunesAdapter(client)
 	return func(ctx context.Context) error {
 		_, err := adapter.GetAlbumTracks(ctx, domain.ProviderITunes, "1")
-		return err
+		return errtest.Surface(err)
 	}
 }
 

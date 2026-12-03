@@ -12,7 +12,6 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -63,7 +62,7 @@ func (topicUpload) Find(context.Context, domain.FindRequest) ([]domain.AudioCand
 
 func (topicUpload) Fetch(_ context.Context, _ domain.AudioCandidate, outDir string) (domain.FetchedAudio, error) {
 	path := filepath.Join(outDir, "audio.mp3")
-	return domain.FetchedAudio{Path: path}, os.WriteFile(path, []byte("downloaded bytes"), 0o600)
+	return domain.FetchedAudio{Path: path}, writeFixture(path, []byte("downloaded bytes"))
 }
 
 func acquireIdentifiedAs(t *testing.T, results []domain.AcoustIDResult) {

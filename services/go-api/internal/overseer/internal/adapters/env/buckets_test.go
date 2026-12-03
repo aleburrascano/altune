@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/timingtest"
 	"bytes"
@@ -125,7 +126,7 @@ func collectErr(t *testing.T, b domain.Bucket) error {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	_, err := b.Collect(ctx)
-	return err
+	return errtest.Surface(err)
 }
 
 func TestTheGoAPIURLReachesTheClients(t *testing.T) {

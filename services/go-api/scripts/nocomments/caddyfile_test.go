@@ -141,7 +141,7 @@ func TestCaddyfileMatch(t *testing.T) {
 
 func TestCaddyAdaptImageMatchesComposeProdPin(t *testing.T) {
 	compose := string(repoFile(t, "services/go-api/deploy/compose.prod.yml"))
-	pin := regexp.MustCompile(`(?m)^  caddy:\n\s+image: (\S+)`).FindStringSubmatch(compose)
+	pin := regexp.MustCompile(`(?m)^ {2}caddy:\n\s+image: (\S+)`).FindStringSubmatch(compose)
 	if pin == nil {
 		t.Fatal("caddy service image not found in compose.prod.yml")
 	}

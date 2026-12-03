@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"testing"
 	"time"
 
@@ -151,7 +152,7 @@ func TestPostgresEventStore_SuspectRate_WindowedRealOpens(t *testing.T) {
 
 func clearSystemNonDiscographyEvents(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	_, _ = pool.Exec(t.Context(),
+	_, _ = pool.Exec(timingtest.CleanupContext(t),
 		`DELETE FROM search_events WHERE user_id = $1 AND event_type IN ('search_performed', 'play')`,
 		ids.SystemUserId())
 }

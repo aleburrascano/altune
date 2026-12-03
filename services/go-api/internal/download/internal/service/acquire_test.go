@@ -9,6 +9,7 @@ import (
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/download/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
@@ -468,8 +469,8 @@ func (s *bytesAudioStore) Exists(_ context.Context, audioRef string) (bool, erro
 	return ok, nil
 }
 
-func (s *bytesAudioStore) Store(_ context.Context, sourcePath string, audioRef string) error {
-	data, err := os.ReadFile(sourcePath)
+func (s *bytesAudioStore) Store(_ context.Context, sourcePath, audioRef string) error {
+	data, err := readFixture(sourcePath)
 	if err != nil {
 		return err
 	}
@@ -500,7 +501,7 @@ func (newAudioSource) Find(_ context.Context, _ domain.FindRequest) ([]domain.Au
 
 func (newAudioSource) Fetch(_ context.Context, _ domain.AudioCandidate, outDir string) (domain.FetchedAudio, error) {
 	path := filepath.Join(outDir, "audio.mp3")
-	return fetchedFrom(path, os.WriteFile(path, []byte("new bytes"), 0o600))
+	return fetchedFrom(path, writeFixture(path, []byte("new bytes")))
 }
 
 func trackRefOf(track ledgerTrack) service.TrackRef {
@@ -875,7 +876,7 @@ func TestExecute_ASearchLengthRejectionIsNotRemembered(t *testing.T) {
 	track := queuedTrack(t, ledger, userId)
 	track = withCatalogLength(t, ledger, track, 200)
 	audio := filepath.Join(t.TempDir(), "song.mp3")
-	if err := os.WriteFile(audio, []byte("audio"), 0o600); err != nil {
+	if err := writeFixture(audio, []byte("audio")); err != nil {
 		t.Fatalf("write audio: %v", err)
 	}
 	short := namedCandidate("https://youtube.com/watch?v=shortshort1")
@@ -967,7 +968,7 @@ func TestExecute_APriorRejectionJudgedOnAnotherRecordingIsRetried(t *testing.T) 
 
 func TestExecute_RecordsTheBasisWithEachLastingRejection(t *testing.T) {
 	audio := filepath.Join(t.TempDir(), "song.mp3")
-	if err := os.WriteFile(audio, []byte("audio"), 0o600); err != nil {
+	if err := writeFixture(audio, []byte("audio")); err != nil {
 		t.Fatalf("write audio: %v", err)
 	}
 	userId := ids.NewUserId(ids.Real())
@@ -1168,7 +1169,7 @@ type m4aAudioSource struct{ newAudioSource }
 
 func (m4aAudioSource) Fetch(_ context.Context, _ domain.AudioCandidate, outDir string) (domain.FetchedAudio, error) {
 	path := filepath.Join(outDir, "audio.m4a")
-	return fetchedFrom(path, os.WriteFile(path, []byte("aac bytes"), 0o600))
+	return fetchedFrom(path, writeFixture(path, []byte("aac bytes")))
 }
 
 func TestExecuteReplace_AnM4AReplacesAnOldMP3AndDropsIt(t *testing.T) {
@@ -1307,7 +1308,7 @@ func (r storedBytesReader) CopyStored(_ context.Context, audioRef, dir string) (
 		return "", r.err
 	}
 	path := filepath.Join(dir, "stored"+filepath.Ext(audioRef))
-	return path, os.WriteFile(path, []byte(r.store.objects[audioRef]), 0o600)
+	return path, writeFixture(path, []byte(r.store.objects[audioRef]))
 }
 
 type contentRecordingIdentifier struct {
@@ -1317,7 +1318,7 @@ type contentRecordingIdentifier struct {
 }
 
 func (i *contentRecordingIdentifier) Identify(_ context.Context, path string, _ music.TrackLength) (domain.RecordingMatch, error) {
-	data, err := os.ReadFile(path)
+	data, err := readFixture(path)
 	if err != nil {
 		return domain.RecordingMatch{}, err
 	}
@@ -1463,7 +1464,7 @@ func (s *uploadsByBytesSource) Fetch(_ context.Context, c domain.AudioCandidate,
 	s.fetched = append(s.fetched, c.URL)
 	s.mu.Unlock()
 	path := filepath.Join(outDir, "audio.mp3")
-	return fetchedFrom(path, os.WriteFile(path, []byte(s.uploads[c.URL]), 0o600))
+	return fetchedFrom(path, writeFixture(path, []byte(s.uploads[c.URL])))
 }
 
 type acoustIDByBytesIdentifier struct {
@@ -1471,7 +1472,7 @@ type acoustIDByBytesIdentifier struct {
 }
 
 func (i acoustIDByBytesIdentifier) Identify(_ context.Context, path string, _ music.TrackLength) (domain.RecordingMatch, error) {
-	data, err := os.ReadFile(path)
+	data, err := readFixture(path)
 	if err != nil {
 		return domain.RecordingMatch{}, err
 	}
@@ -1518,7 +1519,7 @@ func replaceOfAnUnknownSource(t *testing.T, source *uploadsByBytesSource, identi
 		options = append(options, withServiceStoredAudio(readerFor(store)))
 	}
 	svc := newTestAcquireService(ledger, service.NewSourceRegistry(source), store, options...)
-	return store, svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId})
+	return store, errtest.Surface(svc.ExecuteReplace(t.Context(), domain.AcquisitionJob{UserID: userId, TrackID: trackId}))
 }
 
 func storesBytes(store *bytesAudioStore, want string) bool {
@@ -2373,15 +2374,15 @@ func TestReplaceGated_AMuxedFallbackIsSwappedForTheAudioOnlyStreamOfTheSameSourc
 		t.Fatalf("completions = %d, want 1", len(ledger.completed))
 	}
 	done := ledger.completed[0]
-	var evidence struct {
+	var stored struct {
 		SourceFormatID string `json:"source_format_id"`
 		SourceKbps     int    `json:"source_kbps"`
 	}
-	if err := json.Unmarshal(done.Evidence, &evidence); err != nil {
+	if err := json.Unmarshal(done.Evidence, &stored); err != nil {
 		t.Fatalf("evidence %s: %v", done.Evidence, err)
 	}
-	if evidence.SourceFormatID != "140" || evidence.SourceKbps != 130 {
-		t.Errorf("evidence = %+v, want the fetched format 140 at 130 kbps", evidence)
+	if stored.SourceFormatID != "140" || stored.SourceKbps != 130 {
+		t.Errorf("evidence = %+v, want the fetched format 140 at 130 kbps", stored)
 	}
 	if slices.Contains(done.RejectedSourceKeys, domain.SourceKey(lowBitrateStoredSource)) {
 		t.Errorf("rejected keys = %v, want the stored source left out: the upgrade refetches it", done.RejectedSourceKeys)
@@ -2560,7 +2561,7 @@ func (s *itsOnlyLoveSources) Fetch(_ context.Context, c domain.AudioCandidate, o
 		return domain.FetchedAudio{}, errors.New("fetch: http error 403")
 	}
 	path := filepath.Join(outDir, "audio.m4a")
-	fetched, err := fetchedFrom(path, os.WriteFile(path, []byte("audio of "+c.URL), 0o600))
+	fetched, err := fetchedFrom(path, writeFixture(path, []byte("audio of "+c.URL)))
 	fetched.Format = domain.SourceFormat{ID: "140", Codec: "mp4a.40.2", Kbps: 128}
 	return fetched, err
 }
@@ -2808,7 +2809,7 @@ func acquireFromAKnownSourceURL(ctx context.Context, golden itsOnlyLoveTrack, so
 	row := golden.row()
 	useSource(&row, "https://soundcloud.com/bryanadams/its-only-love")
 	golden.book.Seed(row)
-	return golden.service(sources, findsGoldenRerecording()).Execute(ctx, domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId})
+	return errtest.Surface(golden.service(sources, findsGoldenRerecording()).Execute(ctx, domain.AcquisitionJob{UserID: golden.userId, TrackID: golden.trackId}))
 }
 
 func TestRerecording_AReplaceOfAGradeFFileTakesTheRerecording(t *testing.T) {

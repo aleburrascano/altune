@@ -243,9 +243,9 @@ func TestChainedArtworkResolver_ResolveWithIdentityTagged(t *testing.T) {
 
 func TestChainedArtworkResolver_ResolveWithIdentityTagged_MovesOnFromAResolverThatFindsNothing(t *testing.T) {
 	empty := &fakeIdentityResolver{source: "spotify"}
-	real := &fakeIdentityResolver{url: "https://img/real.jpg", source: "discogs"}
+	realResolver := &fakeIdentityResolver{url: "https://img/real.jpg", source: "discogs"}
 
-	chain := artworkfallback.NewChainedArtworkLookupWithIdentities([]ports.IdentityArtworkLookup{empty, real})
+	chain := artworkfallback.NewChainedArtworkLookupWithIdentities([]ports.IdentityArtworkLookup{empty, realResolver})
 	url, source, err := chain.ResolveWithIdentityTagged(
 		t.Context(), domain.ResultKindArtist, "Che", "", ports.ArtworkIdentity{})
 	if err != nil || url != "https://img/real.jpg" || source != "discogs" {

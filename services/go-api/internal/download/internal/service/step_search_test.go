@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/download/internal/service"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/music"
 	"context"
 	"errors"
@@ -48,7 +49,7 @@ func (s *searchSource) seen() []domain.FindRequest {
 
 func runPipeline(ctx context.Context, registry *service.SourceRegistry, ac *service.AcquisitionContext) error {
 	steps := coreStepsOver(registry, &objectStore{objects: map[string]string{}}, scratchfiles.New())
-	return service.RunPipeline(ctx, steps, ac)
+	return errtest.Surface(service.RunPipeline(ctx, steps, ac))
 }
 
 func failedStep(t *testing.T, err error) *service.StepError {

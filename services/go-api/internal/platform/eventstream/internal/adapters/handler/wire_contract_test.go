@@ -82,7 +82,7 @@ func readFrame(t *testing.T, r *bufio.Reader) sseFrame {
 
 func openWireStream(t *testing.T, srvURL, lastEventID string) *bufio.Reader {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srvURL, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srvURL, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}

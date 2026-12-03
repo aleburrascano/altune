@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"strings"
@@ -21,11 +22,11 @@ func TestLibraryLensService_RejectsNegativeOffset(t *testing.T) {
 	}{
 		{"albums", func() error {
 			_, err := svc.Albums(t.Context(), librarytest.UserId(), query)
-			return err
+			return errtest.Surface(err)
 		}},
 		{"artists", func() error {
 			_, err := svc.Artists(t.Context(), librarytest.UserId(), query)
-			return err
+			return errtest.Surface(err)
 		}},
 	}
 
@@ -132,5 +133,6 @@ func TestLibraryLensService_ClampsLimit(t *testing.T) {
 }
 
 func svcAlbums(ctx context.Context, repo *memory.TrackRepo, userId ids.UserId) ([]domain.AlbumGroup, error) {
-	return service.NewLibraryLensService(repo).Albums(ctx, userId, domain.LibraryQuery{})
+	albums, err := service.NewLibraryLensService(repo).Albums(ctx, userId, domain.LibraryQuery{})
+	return albums, errtest.Surface(err)
 }

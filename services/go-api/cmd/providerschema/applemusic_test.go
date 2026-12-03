@@ -2,6 +2,7 @@ package main
 
 import (
 	"altune/go-api/cmd/providerschema/internal/providerfields"
+	"altune/go-api/internal/platform/outbound"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -80,7 +81,7 @@ func TestAppleReferenceFailsWhenAPageIsMissing(t *testing.T) {
 }
 
 func TestAppleSourceRejectsAnUnknownEntity(t *testing.T) {
-	s := newAppleMusicSource((&http.Client{}), nil, "")
+	s := newAppleMusicSource(outbound.MustNewClient(sourceFetchTimeout, nil), nil, "")
 	if _, err := s.Reference(context.Background(), "playlist"); err == nil {
 		t.Fatal("want an error from Reference")
 	}
@@ -98,7 +99,7 @@ func (f *fakeCatalog) CatalogResource(_ context.Context, kind, id string) (json.
 
 func TestAppleResourceAsksTheCatalogForThePluralKind(t *testing.T) {
 	catalog := &fakeCatalog{}
-	if _, err := newAppleMusicSource((&http.Client{}), catalog, "").Resource(context.Background(), "album", "9"); err != nil {
+	if _, err := newAppleMusicSource(outbound.MustNewClient(sourceFetchTimeout, nil), catalog, "").Resource(context.Background(), "album", "9"); err != nil {
 		t.Fatal(err)
 	}
 	if catalog.kind != "albums" || catalog.id != "9" {

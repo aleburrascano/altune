@@ -11,7 +11,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -41,7 +40,7 @@ func (s *offeringSource) Fetch(_ context.Context, candidate domain.AudioCandidat
 		return domain.FetchedAudio{}, s.fetchErr
 	}
 	path := filepath.Join(outDir, "audio.mp3")
-	return domain.FetchedAudio{Path: path}, os.WriteFile(path, []byte("audio bytes"), 0o600)
+	return domain.FetchedAudio{Path: path}, writeFixture(path, []byte("audio bytes"))
 }
 
 func (s *offeringSource) fetches() []string {

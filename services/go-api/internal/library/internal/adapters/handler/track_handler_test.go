@@ -6,7 +6,7 @@ import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
-	"altune/go-api/internal/shared/clock"
+	sharedclock "altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
@@ -750,7 +750,7 @@ func TestHandleCreateTrack_AnInsertStalledBehindAnotherWriterAnswersTemporarilyU
 
 func holdUncommittedTrack(t *testing.T, user ids.UserId, title, artist, album string) {
 	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: user, Title: title, Artist: artist, Album: album}, clock.Now, ids.Real)
+	track, err := domain.NewTrack(domain.NewTrackInput{UserId: user, Title: title, Artist: artist, Album: album}, sharedclock.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("NewTrack: %v", err)
 	}

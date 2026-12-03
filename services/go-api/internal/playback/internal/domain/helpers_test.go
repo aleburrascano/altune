@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/playback/internal/domain"
 	"altune/go-api/internal/playback/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"errors"
@@ -64,14 +65,14 @@ func saveQueue(t *testing.T, in service.SaveQueueStateInput) (*domain.QueueState
 	t.Helper()
 	store := &storeSpy{}
 	err := service.MustNewQueueService(store, nil, clock.Now).Save(t.Context(), testUser(), in)
-	return store.saved, err
+	return store.saved, errtest.Surface(err)
 }
 
 func savePosition(t *testing.T, in service.SaveQueuePositionInput) (*domain.QueuePosition, error) {
 	t.Helper()
 	store := &storeSpy{}
 	err := service.MustNewQueueService(store, nil, clock.Now).SavePosition(t.Context(), testUser(), in)
-	return store.position, err
+	return store.position, errtest.Surface(err)
 }
 
 func validationCode(t *testing.T, err error) string {

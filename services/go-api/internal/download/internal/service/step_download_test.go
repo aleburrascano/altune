@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/download/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/random"
@@ -61,7 +62,7 @@ func (s *fileWritingSearcher) Download(_ context.Context, url, outDir string) (s
 	}
 	path := filepath.Join(outDir, "track.mp3")
 	if s.writeFile {
-		if err := os.WriteFile(path, []byte("audio-bytes"), 0o644); err != nil {
+		if err := writeFixture(path, []byte("audio-bytes")); err != nil {
 			return "", err
 		}
 	}
@@ -105,15 +106,15 @@ func TestConstructors_RefuseAMissingTempWorkspace(t *testing.T) {
 	builders := map[string]func() error{
 		"NewDownloadStep": func() error {
 			_, err := service.NewDownloadStep(previewingOrPlain(&fileWritingSearcher{}), nil, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited(), clock.Now, service.DefaultDownloadSettings())
-			return err
+			return errtest.Surface(err)
 		},
 		"NewStoreStep": func() error {
 			_, err := service.NewStoreStep(nil, nil, downloadtest.SilentAudioProber(), service.MustDirectDeleteOrphans(discardingDeleter{}), downloadtest.SilentAudioRefLookup(), clock.Sleep, random.Real, service.StoreSettings{})
-			return err
+			return errtest.Surface(err)
 		},
 		"NewAcquireTrackAudioService": func() error {
 			_, err := service.NewAcquireTrackAudioService(nil, nil, nil, nil, noopVerification(), noopStages(), service.DefaultAcquireSettings())
-			return err
+			return errtest.Surface(err)
 		},
 	}
 	for name, build := range builders {
@@ -131,35 +132,35 @@ func TestConstructors_RefuseAMissingLedgerSourcesFetcherOrAudioStore(t *testing.
 	cases := map[string]func() error{
 		"ledger": func() error {
 			_, err := service.NewAcquireTrackAudioService(nil, service.NewSourceRegistry(), newFakeAudioStore(), osWorkspace{}, noopVerification(), noopStages(), service.DefaultAcquireSettings())
-			return err
+			return errtest.Surface(err)
 		},
 		"source registry": func() error {
 			_, err := service.NewAcquireTrackAudioService(memory.NewLedger(), nil, newFakeAudioStore(), osWorkspace{}, noopVerification(), noopStages(), service.DefaultAcquireSettings())
-			return err
+			return errtest.Surface(err)
 		},
 		"audio store": func() error {
 			_, err := service.NewAcquireTrackAudioService(memory.NewLedger(), service.NewSourceRegistry(), nil, osWorkspace{}, noopVerification(), noopStages(), service.DefaultAcquireSettings())
-			return err
+			return errtest.Surface(err)
 		},
 		"fetcher": func() error {
 			_, err := service.NewDownloadStep(nil, osWorkspace{}, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited(), clock.Now, service.DefaultDownloadSettings())
-			return err
+			return errtest.Surface(err)
 		},
 		"sleeper": func() error {
 			_, err := service.NewStoreStep(newFakeAudioStore(), osWorkspace{}, downloadtest.SilentAudioProber(), service.MustDirectDeleteOrphans(discardingDeleter{}), downloadtest.SilentAudioRefLookup(), nil, random.Real, service.StoreSettings{})
-			return err
+			return errtest.Surface(err)
 		},
 		"jitter source": func() error {
 			_, err := service.NewStoreStep(newFakeAudioStore(), osWorkspace{}, downloadtest.SilentAudioProber(), service.MustDirectDeleteOrphans(discardingDeleter{}), downloadtest.SilentAudioRefLookup(), clock.Sleep, nil, service.StoreSettings{})
-			return err
+			return errtest.Surface(err)
 		},
 		"clock": func() error {
 			_, err := service.NewDownloadStep(previewingOrPlain(&fileWritingSearcher{}), osWorkspace{}, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited(), nil, service.DefaultDownloadSettings())
-			return err
+			return errtest.Surface(err)
 		},
 		"audio store step audio store": func() error {
 			_, err := service.NewStoreStep(nil, osWorkspace{}, downloadtest.SilentAudioProber(), service.MustDirectDeleteOrphans(discardingDeleter{}), downloadtest.SilentAudioRefLookup(), clock.Sleep, random.Real, service.StoreSettings{})
-			return err
+			return errtest.Surface(err)
 		},
 	}
 	for name, build := range cases {
@@ -264,23 +265,23 @@ func TestNewDownloadStep_RefusesAMissingCollaborator(t *testing.T) {
 	builders := map[string]func() error{
 		"identifier": func() error {
 			_, err := service.NewDownloadStep(nil, osWorkspace{}, nil, memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited(), clock.Now, service.DefaultDownloadSettings())
-			return err
+			return errtest.Surface(err)
 		},
 		"recording lookup": func() error {
 			_, err := service.NewDownloadStep(nil, osWorkspace{}, memory.NoopAudioIdentifier(), nil, downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), service.Unlimited(), clock.Now, service.DefaultDownloadSettings())
-			return err
+			return errtest.Surface(err)
 		},
 		"prober": func() error {
 			_, err := service.NewDownloadStep(nil, osWorkspace{}, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), nil, memory.NoopVerifySkipRecorder(), service.Unlimited(), clock.Now, service.DefaultDownloadSettings())
-			return err
+			return errtest.Surface(err)
 		},
 		"skip recorder": func() error {
 			_, err := service.NewDownloadStep(nil, osWorkspace{}, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), nil, service.Unlimited(), clock.Now, service.DefaultDownloadSettings())
-			return err
+			return errtest.Surface(err)
 		},
 		"download limit": func() error {
 			_, err := service.NewDownloadStep(nil, osWorkspace{}, memory.NoopAudioIdentifier(), memory.NoopRecordingLookup(), downloadtest.SilentAudioProber(), memory.NoopVerifySkipRecorder(), nil, clock.Now, service.DefaultDownloadSettings())
-			return err
+			return errtest.Surface(err)
 		},
 	}
 	for port, build := range builders {
@@ -315,7 +316,7 @@ func TestDownloadStep_Execute_DownloadError_CleansTempDir(t *testing.T) {
 func TestDownloadStep_Rollback_RemovesTempFile(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "track.mp3")
-	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+	if err := writeFixture(file, []byte("x")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -919,7 +920,8 @@ func (p scriptedProber) ProbeDuration(context.Context, string) (music.TrackLengt
 	if p.probeErr != nil {
 		return music.TrackLength{}, p.probeErr
 	}
-	return music.TrackLengthOf(p.duration)
+	length, err := music.TrackLengthOf(p.duration)
+	return length, errtest.Surface(err)
 }
 
 func (p scriptedProber) ValidateDecodable(context.Context, string) error { return p.decodeErr }
@@ -1381,7 +1383,7 @@ func (f *previewingFetcher) FetchPreview(_ context.Context, _ domain.AudioCandid
 		return "", f.previewErr
 	}
 	path := filepath.Join(outDir, "preview.mp3")
-	return path, os.WriteFile(path, []byte("preview-bytes"), 0o644)
+	return path, writeFixture(path, []byte("preview-bytes"))
 }
 
 type durationRecordingIdentifier struct {
@@ -1517,7 +1519,7 @@ func (f *gatedFetcher) Fetch(_ context.Context, c domain.AudioCandidate, outDir 
 		<-gate
 	}
 	path := filepath.Join(outDir, "track.mp3")
-	return fetchedFrom(path, os.WriteFile(path, []byte("audio"), 0o644))
+	return fetchedFrom(path, writeFixture(path, []byte("audio")))
 }
 
 func (f *gatedFetcher) dirOf(url string) string {
@@ -1700,7 +1702,7 @@ func (nestedLayoutFetcher) Fetch(_ context.Context, _ domain.AudioCandidate, out
 		return fetchedFrom("", err)
 	}
 	path := filepath.Join(dir, "track.flac")
-	return fetchedFrom(path, os.WriteFile(path, []byte("audio-bytes"), 0o644))
+	return fetchedFrom(path, writeFixture(path, []byte("audio-bytes")))
 }
 
 func TestDownloadStep_Execute_NestedLayout_RollbackLeavesNoTempRoot(t *testing.T) {
@@ -1759,7 +1761,7 @@ func searchThenDownloadRejectingAll(t *testing.T, down findOnlySource) (domain.A
 	if err == nil {
 		t.Fatal("expected a download error")
 	}
-	return job, err
+	return job, errtest.Surface(err)
 }
 
 func TestDownloadStep_SearchOutageWithAllSurvivorsRejected_IsRetryable(t *testing.T) {
@@ -2086,7 +2088,7 @@ func (f *scriptedSourceFetcher) Fetch(ctx context.Context, c domain.AudioCandida
 		return fetchedFrom("", &domain.SourceUnavailableError{Source: c.Source, Err: errors.New("HTTP Error 429")})
 	}
 	path := filepath.Join(outDir, "track.mp3")
-	return fetchedFrom(path, os.WriteFile(path, []byte("audio-bytes"), 0o644))
+	return fetchedFrom(path, writeFixture(path, []byte("audio-bytes")))
 }
 
 func TestDownloadStep_HungFirstCandidateDoesNotStarveFallbackSource(t *testing.T) {
@@ -2236,7 +2238,7 @@ func TestDownloadStep_WorkspacePreviewDirCreatedAndRemovedAfterIdentify(t *testi
 func TestDownloadStep_WorkspaceRollbackWithOnlyTempPathRemovesThatFile(t *testing.T) {
 	ws := newCreationRecordingWorkspace()
 	file := filepath.Join(t.TempDir(), "track.mp3")
-	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+	if err := writeFixture(file, []byte("x")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -2250,7 +2252,7 @@ func TestDownloadStep_WorkspaceRollbackWithOnlyTempPathRemovesThatFile(t *testin
 	}
 }
 
-func assertNoCookiePathInText(t *testing.T, logs string, wantMsg string) {
+func assertNoCookiePathInText(t *testing.T, logs, wantMsg string) {
 	t.Helper()
 	if !strings.Contains(logs, wantMsg) {
 		t.Fatalf("expected log %q, got:\n%s", wantMsg, logs)
@@ -2692,7 +2694,7 @@ func (f windowSiblingFetcher) PreviewFetcherFor(domain.AudioCandidate) (ports.Pr
 
 func (f windowSiblingFetcher) FetchPreview(_ context.Context, c domain.AudioCandidate, outDir string, _ int) (string, error) {
 	path := filepath.Join(outDir, "preview-"+c.URL+".mp3")
-	return path, os.WriteFile(path, []byte("preview-bytes"), 0o644)
+	return path, writeFixture(path, []byte("preview-bytes"))
 }
 
 type cancelledSiblingIdentifier struct {
@@ -2916,7 +2918,7 @@ type formatByURLFetcher struct {
 
 func (f *formatByURLFetcher) Fetch(_ context.Context, c domain.AudioCandidate, outDir string) (domain.FetchedAudio, error) {
 	path := filepath.Join(outDir, "track.mp3")
-	if err := os.WriteFile(path, []byte("audio-bytes"), 0o644); err != nil {
+	if err := writeFixture(path, []byte("audio-bytes")); err != nil {
 		return domain.FetchedAudio{}, err
 	}
 	return domain.FetchedAudio{Path: path, Format: f.formats[c.URL]}, nil

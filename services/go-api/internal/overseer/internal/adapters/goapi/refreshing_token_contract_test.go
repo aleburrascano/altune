@@ -3,7 +3,8 @@ package goapi_test
 import (
 	"altune/go-api/internal/overseer/internal/adapters/goapi"
 	"altune/go-api/internal/overseer/internal/domain"
-	"altune/go-api/internal/shared/clock"
+	sharedclock "altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/timingtest"
 	"bytes"
@@ -59,7 +60,8 @@ func rtsSource(t testing.TB, base, anon, seed string, now func() time.Time, stor
 	if store == nil {
 		store = goapi.FileRefreshTokenStore{Path: filepath.Join(t.TempDir(), "refresh-token")}
 	}
-	return goapi.NewRefreshingTokenSource(t.Context(), base, anon, seed, now, store, settings)
+	source, err := goapi.NewRefreshingTokenSource(t.Context(), base, anon, seed, now, store, settings)
+	return source, errtest.Surface(err)
 }
 
 type rtsFakeClock struct {
@@ -480,7 +482,7 @@ func TestRefreshingNoSecretsInRenderOrLogs(t *testing.T) {
 
 	renders := []string{
 		src.String(),
-		fmt.Sprintf("%v", src),
+		fmt.Sprintf("source=%v", src),
 		fmt.Sprintf("%+v", src),
 		fmt.Sprintf("wired source: %s", src),
 	}
@@ -1224,7 +1226,8 @@ func (s rtsFirstLoadFailingStore) Load() (string, error) {
 	if s.loads.Add(1) == 1 {
 		return "", errors.New("transient read error")
 	}
-	return s.FileRefreshTokenStore.Load()
+	token, err := s.FileRefreshTokenStore.Load()
+	return token, errtest.Surface(err)
 }
 
 func TestFailedSaveSetsPersistFailed(t *testing.T) {
@@ -1573,7 +1576,7 @@ func TestPasswordGrantAloneStartsTheChainWithoutASeed(t *testing.T) {
 }
 
 func TestNoSeedAndNoCredentialsStillFailsConstruction(t *testing.T) {
-	if _, err := rtsSource(t, "https://ref.supabase.co", "anon", "", clock.Now, nil, goapi.RefreshSettings{GrantEmail: pgEmail}); err == nil {
+	if _, err := rtsSource(t, "https://ref.supabase.co", "anon", "", sharedclock.Now, nil, goapi.RefreshSettings{GrantEmail: pgEmail}); err == nil {
 		t.Fatal("a source with neither a refresh token nor a full credential pair must fail construction")
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/timingtest"
 	"bytes"
@@ -673,7 +674,7 @@ func TestSnapshotDoesNotBlockOnInFlightEvalSeriesRecord(t *testing.T) {
 
 	assertSnapshotUnblocked(t, b, series, func() error {
 		_, err := b.Collect(t.Context())
-		return err
+		return errtest.Surface(err)
 	})
 }
 
@@ -695,7 +696,7 @@ func TestSnapshotDoesNotBlockOnInFlightAcquisitionSeriesRecord(t *testing.T) {
 
 	assertSnapshotUnblocked(t, b, series, func() error {
 		_, err := b.Collect(t.Context())
-		return err
+		return errtest.Surface(err)
 	})
 }
 

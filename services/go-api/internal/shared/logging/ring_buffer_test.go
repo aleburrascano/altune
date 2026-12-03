@@ -1,6 +1,7 @@
 package logging_test
 
 import (
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"context"
 	"errors"
@@ -18,7 +19,7 @@ func TestRing_CapturesDebugBelowStdoutLevel(t *testing.T) {
 	logger, ring, stdout := setupLogger(t, "info")
 
 	logger.Debug("provider.debug.line", "provider", "deezer")
-	logger.Info("request.complete", "status", 200)
+	logger.Info("request.complete", logging.KeyStatus, 200)
 
 	snap := ring.Snapshot()
 	if len(snap) != 2 {
@@ -44,8 +45,7 @@ func lastfmURLError(t *testing.T) error {
 	t.Cleanup(srv.Close)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		srv.URL+"/2.0/?method=artist.search&artist=x&api_key="+leakedAPIKey+"&format=json", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/2.0/?method=artist.search&artist=x&api_key="+leakedAPIKey+"&format=json", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func lastfmURLError(t *testing.T) error {
 	if !errors.As(err, &ue) || !strings.Contains(err.Error(), leakedAPIKey) {
 		t.Fatalf("precondition: want *url.Error embedding the api_key, got %T %q", err, err)
 	}
-	return err
+	return errtest.Surface(err)
 }
 
 func assertNoKey(t *testing.T, recs []logging.CapturedRecord) {
@@ -84,7 +84,7 @@ func TestRingHandler_RedactsSecretQueryParamInURLError(t *testing.T) {
 	defer cancel()
 
 	err := lastfmURLError(t)
-	logger.Warn("provider search failed", "provider", "lastfm", "error", err)
+	logger.Warn("provider search failed", "provider", "lastfm", logging.KeyError, err)
 	logger.Error("fetch failed: " + err.Error())
 
 	snap := ring.Snapshot()
@@ -112,7 +112,7 @@ func TestRingHandler_RedactsSecretQueryParamInURLError(t *testing.T) {
 func TestRingHandler_RedactsSecretsInGroupsAndWithAttrs(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 
-	logger.With("lastfm_api_key", leakedAPIKey, "corr_id", "c1").
+	logger.With("lastfm_api_key", leakedAPIKey, logging.KeyCorrelationID, "c1").
 		Info("call",
 			slog.Group("provider", "api_key", leakedAPIKey, "name", "lastfm"),
 			"url", "https://ws.audioscrobbler.com/2.0/?api_key="+leakedAPIKey,

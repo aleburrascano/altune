@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/ids/idstest"
 	"altune/go-api/internal/shared/logging"
@@ -1559,7 +1560,7 @@ func TestContentBreaker_SearchTrippedProviderShortCircuitsContent(t *testing.T) 
 					Provider: domain.ProviderDeezer, ExternalID: "7", Title: "DAMN.", Artist: "Kendrick Lamar",
 				})
 				calls.Add(int32(searcher.Calls))
-				return resp, err
+				return resp, errtest.Surface(err)
 			},
 		},
 		{
@@ -1846,7 +1847,7 @@ type ownershipQuerier struct {
 	rows []ownedTrackRow
 }
 
-func (q *ownershipQuerier) FindRelatedByAlbumArtist(_ context.Context, userId ids.UserId, album string, _ string, _ int) ([]ports.RelatedTrackMatch, error) {
+func (q *ownershipQuerier) FindRelatedByAlbumArtist(_ context.Context, userId ids.UserId, album, _ string, _ int) ([]ports.RelatedTrackMatch, error) {
 	var out []ports.RelatedTrackMatch
 	for _, r := range q.rows {
 		if r.owner == userId && r.match.Album == album {

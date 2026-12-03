@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
 	"context"
@@ -114,14 +115,14 @@ func TestHotPaths_ClassifyTransientDBFailures(t *testing.T) {
 	}{
 		{"stream", func(repo *memory.TrackRepo) error {
 			_, err := service.NewStreamTrackService(repo, memory.NewAudioStore(), ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now).Execute(t.Context(), userId, librarytest.NewTrackId())
-			return err
+			return errtest.Surface(err)
 		}},
 		{"recover", func(repo *memory.TrackRepo) error {
 			return service.NewStreamTrackService(repo, memory.NewAudioStore(), ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now).RecoverIfMissing(t.Context(), userId, librarytest.NewTrackId())
 		}},
 		{"status", func(repo *memory.TrackRepo) error {
 			_, err := service.NewGetTrackStatusService(repo).Execute(t.Context(), userId, librarytest.NewTrackId())
-			return err
+			return errtest.Surface(err)
 		}},
 	}
 	for _, p := range paths {
@@ -177,20 +178,20 @@ func TestPlaylistAndLibraryPaths_ClassifyTransientDBFailures(t *testing.T) {
 			repo := memory.NewPlaylistRepo()
 			repo.ErrOnList = e
 			_, err := service.MustNewPlaylistLifecycleService(repo, events.NoopPublisher(), clock.Now, ids.Real).List(ctx, userId, 10, 0)
-			return err
+			return errtest.Surface(err)
 		}},
 		{"playlist get", func(e error) error {
 			repo := memory.NewPlaylistRepo()
 			repo.ErrOnGetWithTracks = e
 			_, _, err := service.MustNewPlaylistLifecycleService(repo, events.NoopPublisher(), clock.Now, ids.Real).Get(ctx, userId, playlistId)
-			return err
+			return errtest.Surface(err)
 		}},
 		{"playlist rename write", func(e error) error {
 			repo := memory.NewPlaylistRepo()
 			p := librarytest.SeedPlaylist(t, repo, userId, "before")
 			repo.ErrOnUpdate = e
 			_, _, err := service.MustNewPlaylistLifecycleService(repo, events.NoopPublisher(), clock.Now, ids.Real).Rename(ctx, userId, p.ID, "after")
-			return err
+			return errtest.Surface(err)
 		}},
 		{"membership add track", func(e error) error {
 			plRepo := memory.NewPlaylistRepo()
@@ -207,15 +208,15 @@ func TestPlaylistAndLibraryPaths_ClassifyTransientDBFailures(t *testing.T) {
 		}},
 		{"library albums", func(e error) error {
 			_, err := service.NewLibraryLensService(lensErrRepo{err: e}).Albums(ctx, userId, domain.LibraryQuery{})
-			return err
+			return errtest.Surface(err)
 		}},
 		{"library artists", func(e error) error {
 			_, err := service.NewLibraryLensService(lensErrRepo{err: e}).Artists(ctx, userId, domain.LibraryQuery{})
-			return err
+			return errtest.Surface(err)
 		}},
 		{"list featuring", func(e error) error {
 			_, err := service.NewListFeaturingService(featuringErrLister{err: e}).Execute(ctx, userId, fa)
-			return err
+			return errtest.Surface(err)
 		}},
 	}
 	for _, p := range paths {

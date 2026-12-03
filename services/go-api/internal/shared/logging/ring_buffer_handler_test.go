@@ -33,9 +33,9 @@ func logMessages(logger *slog.Logger, n int) {
 func TestRingHandler_CapturesAndGroupsByCorrID(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 
-	logger.Info("request.start", "corr_id", "abc123", "path", "/x")
-	logger.Info("request.complete", "corr_id", "abc123", "status", 200)
-	logger.Info("other", "corr_id", "zzz999")
+	logger.Info("request.start", logging.KeyCorrelationID, "abc123", logging.KeyPath, "/x")
+	logger.Info("request.complete", logging.KeyCorrelationID, "abc123", logging.KeyStatus, 200)
+	logger.Info("other", logging.KeyCorrelationID, "zzz999")
 
 	snap := ring.Snapshot()
 	if len(snap) != 3 {
@@ -57,7 +57,7 @@ func TestRingHandler_RedactsQueryTextAtTheBoundary(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 
 	const secret = "taylorswiftsecretdiary"
-	logger.Info("search.v2.start", "corr_id", "abc123", "query", secret)
+	logger.Info("search.v2.start", logging.KeyCorrelationID, "abc123", "query", secret)
 
 	snap := ring.Snapshot()
 	if len(snap) != 1 {
@@ -79,7 +79,7 @@ func TestRingHandler_RedactsQueryTextAtTheBoundary(t *testing.T) {
 func TestRingHandler_WithAttrsSharesRing(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 
-	child := logger.With("corr_id", "derived")
+	child := logger.With(logging.KeyCorrelationID, "derived")
 	child.Info("from child")
 
 	snap := ring.Snapshot()
@@ -317,7 +317,7 @@ func TestRingHandler_BoundsStoredMessageAndAttrWithMarker(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 	huge := strings.Repeat("é", 512*1024)
 
-	logger.Error(huge, "error", huge)
+	logger.Error(huge, logging.KeyError, huge)
 
 	rec := ring.Snapshot()[0]
 	for name, text := range map[string]string{"msg": rec.Message, "error": rec.Attrs["error"]} {

@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/download/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/timingtest"
@@ -170,7 +171,7 @@ func (s storing) execute(opts ...acquireTweak) error {
 func (s storing) executeStaged(stages service.StagePorts, opts ...acquireTweak) error {
 	s.t.Helper()
 	svc := mustAcquisitionServices(s.ledger, sourceFor(s.track), s.store, scratchfiles.New(), noVerification(), stages, opts...)
-	return svc.Execute(s.t.Context(), domain.AcquisitionJob{UserID: s.track.UserId, TrackID: s.track.ID})
+	return errtest.Surface(svc.Execute(s.t.Context(), domain.AcquisitionJob{UserID: s.track.UserId, TrackID: s.track.ID}))
 }
 
 func pending(title, artist, album string) memory.LedgerTrack {

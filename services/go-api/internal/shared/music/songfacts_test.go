@@ -1,6 +1,7 @@
 package music_test
 
 import (
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/music"
 	"io/fs"
 	"os"
@@ -186,7 +187,7 @@ func TestNoSongFactIsDefinedOutsideThePackage(t *testing.T) {
 		}
 		source, err := os.ReadFile(path)
 		if err != nil {
-			return err
+			return errtest.Surface(err)
 		}
 		if copiedSongFactDefinitionRe.Match(source) {
 			copies = append(copies, path+": defines a song fact function that songfacts owns")

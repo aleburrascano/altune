@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/download/internal/service"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
 	"context"
@@ -58,7 +59,7 @@ func acquireVerified(t *testing.T, track domain.TrackSnapshot, source ports.Audi
 	t.Helper()
 	ledger := memory.NewLedger(memory.LedgerTrack{TrackSnapshot: track})
 	svc := service.MustNewAcquireTrackAudioService(ledger, service.NewSourceRegistry(source), &objectStore{objects: map[string]string{}}, scratchfiles.New(), wiring, stages, tweakedAcquireSettings(opts))
-	return ledger, svc.Execute(t.Context(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
+	return ledger, errtest.Surface(svc.Execute(t.Context(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID}))
 }
 
 func requireReady(t *testing.T, ledger *memory.Ledger, id ids.TrackId, err error) {

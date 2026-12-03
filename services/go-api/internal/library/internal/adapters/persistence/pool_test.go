@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/errtest"
 	sharedids "altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
@@ -46,7 +47,7 @@ func poolWith(t *testing.T, addr, params string) *pgxpool.Pool {
 
 func getMissingTrack(ctx context.Context, pool *pgxpool.Pool, metrics ports.DBCallMetrics) error {
 	_, err := persistence.NewPostgresTrackRepository(pool, metrics).GetByID(ctx, librarytest.NewTrackId(), sharedids.NewUserId(sharedids.Real()))
-	return err
+	return errtest.Surface(err)
 }
 
 func TestPostgresRepos_EachFailureShapeIsClassifiedTransientOrNot(t *testing.T) {
@@ -165,18 +166,18 @@ func unansweredCalls(t *testing.T, metrics ports.DBCallMetrics) []repoCall {
 	return []repoCall{
 		{"track.Query/ListForUser", func(ctx context.Context, pool *pgxpool.Pool) error {
 			_, _, err := persistence.NewPostgresTrackRepository(pool, metrics).ListForUser(ctx, userId, 10, 0)
-			return err
+			return errtest.Surface(err)
 		}},
 		{"track.QueryRow/GetByID", func(ctx context.Context, pool *pgxpool.Pool) error {
 			_, err := persistence.NewPostgresTrackRepository(pool, metrics).GetByID(ctx, track.ID(), userId)
-			return err
+			return errtest.Surface(err)
 		}},
 		{"track.Exec/Update", func(ctx context.Context, pool *pgxpool.Pool) error {
 			return persistence.NewPostgresTrackRepository(pool, metrics).Update(ctx, track, track.Version())
 		}},
 		{"track.Begin/Add", func(ctx context.Context, pool *pgxpool.Pool) error {
 			_, _, err := persistence.NewPostgresTrackRepository(pool, metrics).Add(ctx, track)
-			return err
+			return errtest.Surface(err)
 		}},
 		{"playlist.Exec/Create", func(ctx context.Context, pool *pgxpool.Pool) error {
 			return persistence.NewPostgresPlaylistRepository(pool, metrics).Create(ctx, playlist)
@@ -189,7 +190,7 @@ func unansweredCalls(t *testing.T, metrics ports.DBCallMetrics) []repoCall {
 		}},
 		{"lens.Query/ListFilteredForUser", func(ctx context.Context, pool *pgxpool.Pool) error {
 			_, _, err := persistence.NewPostgresCatalogTrackRepository(pool, metrics).ListFilteredForUser(ctx, userId, domain.LibraryQuery{Limit: 10})
-			return err
+			return errtest.Surface(err)
 		}},
 	}
 }
@@ -377,11 +378,11 @@ func resettingAddr(t *testing.T) string {
 func completeStartup(conn net.Conn) (*pgproto3.Backend, error) {
 	be := pgproto3.NewBackend(conn, conn)
 	if _, err := be.ReceiveStartupMessage(); err != nil {
-		return nil, err
+		return nil, errtest.Surface(err)
 	}
 	be.Send(&pgproto3.AuthenticationOk{})
 	be.Send(&pgproto3.ReadyForQuery{TxStatus: 'I'})
-	return be, be.Flush()
+	return be, errtest.Surface(be.Flush())
 }
 
 func rejectingAddr(code string) func(t *testing.T) string {

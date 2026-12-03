@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/contracttest"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/resilience"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
@@ -202,11 +203,12 @@ func TestMusicBrainzAdapter_SearchStructured_RecordingsRequestISRCs(t *testing.T
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		receivedQuery = r.URL.RawQuery
 		w.Header().Set("Content-Type", "application/json")
-		if strings.HasPrefix(r.URL.Path, "/ws/2/recording") {
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/ws/2/recording"):
 			_, _ = w.Write([]byte(`{"recordings": []}`))
-		} else if strings.HasPrefix(r.URL.Path, "/ws/2/artist") {
+		case strings.HasPrefix(r.URL.Path, "/ws/2/artist"):
 			_, _ = w.Write([]byte(`{"artists": []}`))
-		} else {
+		default:
 			http.NotFound(w, r)
 		}
 	}))
@@ -277,7 +279,7 @@ func TestMusicBrainzAdapter_ReleaseGroupTitles_paginates(t *testing.T) {
 func lookupRecording(a *musicbrainz.MusicBrainzAdapter) func(context.Context) error {
 	return func(ctx context.Context) error {
 		_, _, err := a.RecordingByMBID(ctx, "rec-1")
-		return err
+		return errtest.Surface(err)
 	}
 }
 

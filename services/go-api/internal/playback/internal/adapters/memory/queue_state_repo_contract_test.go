@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"errors"
 	"slices"
 	"testing"
@@ -38,7 +39,7 @@ func queueStateSubjects() map[string]func(t *testing.T) subject {
 				repo: persistence.NewPostgresQueueStateRepository(pool, noMetrics{}, clock.Now),
 				forget: func(t *testing.T, user ids.UserId) {
 					t.Helper()
-					if _, err := pool.Exec(t.Context(), `DELETE FROM playback_queue_state WHERE user_id = $1`, user.UUID()); err != nil {
+					if _, err := pool.Exec(timingtest.CleanupContext(t), `DELETE FROM playback_queue_state WHERE user_id = $1`, user.UUID()); err != nil {
 						t.Errorf("remove the test row: %v", err)
 					}
 				},

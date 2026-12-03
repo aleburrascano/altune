@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"context"
 	"errors"
@@ -28,7 +29,8 @@ func listWith(t *testing.T, genius *memory.GeniusSongCatalog, trackers *memory.T
 		cache = service.NoUnreleasedCache{}
 	}
 	svc := memory.MustUnreleased(service.NewUnreleasedService(geniusPort(genius), &memory.ArtistCatalogTitles{}, cachedConfig, memory.UnreleasedWiring(t, cache, memory.UnreleasedTrackers(trackers))))
-	return svc.List(t.Context(), domain.ProviderDeezer, "1", "Ken Carson", nil)
+	listed, err := svc.List(t.Context(), domain.ProviderDeezer, "1", "Ken Carson", nil)
+	return listed, errtest.Surface(err)
 }
 
 func geniusPort(g *memory.GeniusSongCatalog) ports.GeniusSongCatalog {

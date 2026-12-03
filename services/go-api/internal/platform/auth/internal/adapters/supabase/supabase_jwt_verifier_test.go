@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/platform/auth/internal/domain"
 	"altune/go-api/internal/platform/auth/internal/ports"
 	wallclock "altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/random"
@@ -851,7 +852,7 @@ func verifyWithRevoker(t *testing.T, opts ...verifierOption) error {
 	f := newTestJWTFixture(t)
 	verifier := newVerifier(t, f.jwksServer.URL, wallclock.Now, opts...)
 	_, err := verifier.Verify(t.Context(), f.validToken(t))
-	return err
+	return errtest.Surface(err)
 }
 
 func TestSupabaseJWTVerifier_RevokedTokenRejected(t *testing.T) {

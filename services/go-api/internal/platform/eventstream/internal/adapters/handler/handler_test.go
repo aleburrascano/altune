@@ -3,6 +3,7 @@ package handler_test
 import (
 	handler "altune/go-api/internal/platform/eventstream/internal/adapters/handler"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/events/eventstest"
 	"altune/go-api/internal/shared/ids"
@@ -81,7 +82,7 @@ func TestSSEHandler_CaughtUpReconnectStreamsLiveEvents(t *testing.T) {
 
 	srv := newTestSSEServer(t, bus, uid, 50*time.Millisecond)
 
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +113,7 @@ func requireResyncOnLastEventID(t *testing.T, lastEventID string) {
 
 	srv := newTestSSEServer(t, bus, uid, 50*time.Millisecond)
 
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +165,7 @@ func TestSSEHandler_OutOfRangeLastEventIDResyncsAndStreamsLive(t *testing.T) {
 	}
 
 	srv := newTestSSEServer(t, bus, uid, 50*time.Millisecond)
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +191,7 @@ func TestSSEHandler_LastEventIDAtHighWaterMarkIsCaughtUp(t *testing.T) {
 	lastID := lastEventIDFor(t, bus, uid)
 
 	srv := newTestSSEServer(t, bus, uid, time.Hour)
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +239,7 @@ func TestSSEHandler_ConnectDisconnectLogsCarryCorrelationID(t *testing.T) {
 	defer srv.Close()
 
 	ctx, cancel := context.WithCancel(t.Context())
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +264,7 @@ func TestSSEHandler_ConnectDisconnectLogsCarryCorrelationID(t *testing.T) {
 
 func resumeStream(t *testing.T, srv *httptest.Server, lastEventID string) *bufio.Reader {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,9 +341,9 @@ type busThatHasIssuedNothing struct{ *events.InProcessBus }
 func (busThatHasIssuedNothing) LatestID(ids.UserId) uint64 { return 0 }
 
 func TestSSEHandler_FirstLiveEventFromABusThatHadIssuedNothingIsNotAGap(t *testing.T) {
-	real := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	liveBus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	uid := ids.NewUserId(ids.Real())
-	h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: busThatHasIssuedNothing{real}, MaxConnsTotal: 0, Heartbeat: time.Hour})
+	h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: busThatHasIssuedNothing{liveBus}, MaxConnsTotal: 0, Heartbeat: time.Hour})
 	resp, err := timingtest.Get(t, serveSSE(t, h, uid).URL)
 	if err != nil {
 		t.Fatalf("GET: %v", err)
@@ -351,7 +352,7 @@ func TestSSEHandler_FirstLiveEventFromABusThatHadIssuedNothingIsNotAGap(t *testi
 	br := bufio.NewReader(resp.Body)
 	readUntil(t, br, func(l string) bool { return l == ":ok" })
 
-	real.Publish(t.Context(), uid, eventstest.Fielded("first", map[string]any{"k": "v"}))
+	liveBus.Publish(t.Context(), uid, eventstest.Fielded("first", map[string]any{"k": "v"}))
 
 	if got := firstEventOf(t, br, "first"); got != "event: first" {
 		t.Fatalf("first frame = %q, want the event without a resync when nothing was delivered before it", got)
@@ -408,10 +409,10 @@ func (b *busWithOverflowingSubscriber) Subscribe(userId ids.UserId) (<-chan even
 const burstBufferedByBus = 16
 
 func TestSSEHandler_DroppedLiveEventsEmitResyncBeforeNextEvent(t *testing.T) {
-	real := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	liveBus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	uid := ids.NewUserId(ids.Real())
 
-	overflowing := &busWithOverflowingSubscriber{InProcessBus: real, t: t, uid: uid, burst: burstBufferedByBus + 4}
+	overflowing := &busWithOverflowingSubscriber{InProcessBus: liveBus, t: t, uid: uid, burst: burstBufferedByBus + 4}
 	h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: overflowing, MaxConnsTotal: 0, Heartbeat: time.Hour})
 	srv := serveSSE(t, h, uid)
 
@@ -425,7 +426,7 @@ func TestSSEHandler_DroppedLiveEventsEmitResyncBeforeNextEvent(t *testing.T) {
 	lastBuffered := fmt.Sprintf("event: burst-%d", burstBufferedByBus-1)
 	readUntil(t, br, func(l string) bool { return l == lastBuffered })
 
-	real.Publish(t.Context(), uid, eventstest.Fielded("after", map[string]any{"k": "v"}))
+	liveBus.Publish(t.Context(), uid, eventstest.Fielded("after", map[string]any{"k": "v"}))
 
 	got := readUntil(t, br, func(l string) bool { return l == "event: resync" || l == "event: after" })
 	if strings.TrimRight(got, "\n") != "event: resync" {
@@ -452,14 +453,14 @@ func serveSSE(t *testing.T, h *handler.EventStreamHandler, uid ids.UserId) *http
 }
 
 func TestSSEHandler_EventInReplaySubscribeGapIsDelivered(t *testing.T) {
-	real := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	liveBus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	uid := ids.NewUserId(ids.Real())
-	lastID := lastEventIDFor(t, real, uid)
+	lastID := lastEventIDFor(t, liveBus, uid)
 
-	h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: &busWithGapPublish{InProcessBus: real, uid: uid}, MaxConnsTotal: 0, Heartbeat: 50 * time.Millisecond})
+	h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: &busWithGapPublish{InProcessBus: liveBus, uid: uid}, MaxConnsTotal: 0, Heartbeat: 50 * time.Millisecond})
 	srv := serveSSE(t, h, uid)
 
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -476,14 +477,14 @@ func TestSSEHandler_EventInReplaySubscribeGapIsDelivered(t *testing.T) {
 }
 
 func TestSSEHandler_ReplayLiveOverlapDedupesByID(t *testing.T) {
-	real := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	liveBus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	uid := ids.NewUserId(ids.Real())
-	lastID := lastEventIDFor(t, real, uid)
+	lastID := lastEventIDFor(t, liveBus, uid)
 
-	h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: &busWithDupPublish{InProcessBus: real, t: t, uid: uid}, MaxConnsTotal: 0, Heartbeat: 50 * time.Millisecond})
+	h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: &busWithDupPublish{InProcessBus: liveBus, t: t, uid: uid}, MaxConnsTotal: 0, Heartbeat: 50 * time.Millisecond})
 	srv := serveSSE(t, h, uid)
 
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -495,7 +496,7 @@ func TestSSEHandler_ReplayLiveOverlapDedupesByID(t *testing.T) {
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	real.Publish(t.Context(), uid, eventstest.Fielded("after", map[string]any{"k": "v"}))
+	liveBus.Publish(t.Context(), uid, eventstest.Fielded("after", map[string]any{"k": "v"}))
 
 	br := bufio.NewReader(resp.Body)
 	dupCount := 0
@@ -589,7 +590,7 @@ func TestSSEHandler_WriteDeadlineUnblocksStalledClient(t *testing.T) {
 
 	w := newBlockingFlushWriter(t)
 	defer w.close()
-	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/events", nil)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/events", http.NoBody)
 	r = r.WithContext(requestuser.ContextWithUserID(r.Context(), uid))
 
 	done := make(chan struct{})
@@ -612,7 +613,7 @@ func TestSSEHandler_ContextCancelStopsStream(t *testing.T) {
 		h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: bus, MaxConnsTotal: 0, Heartbeat: time.Hour})
 
 		ctx, cancel := context.WithCancel(requestuser.ContextWithUserID(t.Context(), uid))
-		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/events", nil).WithContext(ctx)
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/events", http.NoBody).WithContext(ctx)
 		w := httptest.NewRecorder()
 
 		done := make(chan struct{})
@@ -645,7 +646,7 @@ func TestSSEHandler_DefaultPerUserCapRejectsNinthStreamWithAProblem(t *testing.T
 		if err != nil {
 			t.Fatalf("open stream %d: %v", i+1, err)
 		}
-		defer func() { _ = resp.Body.Close() }()
+		t.Cleanup(func() { _ = resp.Body.Close() })
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("stream %d status = %d, want 200", i+1, resp.StatusCode)
 		}
@@ -720,7 +721,7 @@ func newMultiUserSSEServer(t *testing.T, h *handler.EventStreamHandler) *httptes
 
 func openUserStream(t *testing.T, url string, uid ids.UserId) (int, io.ReadCloser) {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -828,7 +829,7 @@ func TestShutdown_SSEStreamEndsOnShutdownSignal(t *testing.T) {
 		uid := ids.NewUserId(ids.Real())
 		done := make(chan struct{})
 		h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), MaxConnsTotal: 0, Shutdown: done, Heartbeat: time.Hour})
-		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/events", nil).
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/events", http.NoBody).
 			WithContext(requestuser.ContextWithUserID(t.Context(), uid))
 
 		returned := make(chan struct{})
@@ -848,10 +849,10 @@ func TestShutdown_SSEStreamEndsOnShutdownSignal(t *testing.T) {
 }
 
 func TestSSEHandler_DroppedTailEventResyncsAtNextHeartbeat(t *testing.T) {
-	real := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	liveBus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	uid := ids.NewUserId(ids.Real())
 
-	overflowing := &busWithOverflowingSubscriber{InProcessBus: real, t: t, uid: uid, burst: burstBufferedByBus + 4}
+	overflowing := &busWithOverflowingSubscriber{InProcessBus: liveBus, t: t, uid: uid, burst: burstBufferedByBus + 4}
 	h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: overflowing, MaxConnsTotal: 0, Heartbeat: 50 * time.Millisecond})
 	srv := serveSSE(t, h, uid)
 
@@ -866,9 +867,9 @@ func TestSSEHandler_DroppedTailEventResyncsAtNextHeartbeat(t *testing.T) {
 }
 
 func TestSSEHandler_CaughtUpClientGetsNoResyncAtHeartbeat(t *testing.T) {
-	real := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	liveBus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	uid := ids.NewUserId(ids.Real())
-	srv := newTestSSEServer(t, real, uid, 20*time.Millisecond)
+	srv := newTestSSEServer(t, liveBus, uid, 20*time.Millisecond)
 
 	resp, err := timingtest.Get(t, srv.URL)
 	if err != nil {
@@ -878,7 +879,7 @@ func TestSSEHandler_CaughtUpClientGetsNoResyncAtHeartbeat(t *testing.T) {
 
 	br := bufio.NewReader(resp.Body)
 	readUntil(t, br, func(l string) bool { return l == ":ok" })
-	real.Publish(t.Context(), uid, eventstest.Fielded("one", map[string]any{"k": "v"}))
+	liveBus.Publish(t.Context(), uid, eventstest.Fielded("one", map[string]any{"k": "v"}))
 	readUntil(t, br, func(l string) bool { return l == "event: one" })
 
 	pings := 0
@@ -892,12 +893,12 @@ func TestSSEHandler_CaughtUpClientGetsNoResyncAtHeartbeat(t *testing.T) {
 }
 
 func TestSSEHandler_FreshConnectWithHistoryGetsNoResyncAtHeartbeat(t *testing.T) {
-	real := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
+	liveBus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	uid := ids.NewUserId(ids.Real())
 	for i := 0; i < 5; i++ {
-		real.Publish(t.Context(), uid, eventstest.Fielded("old", map[string]any{"i": i}))
+		liveBus.Publish(t.Context(), uid, eventstest.Fielded("old", map[string]any{"i": i}))
 	}
-	srv := newTestSSEServer(t, real, uid, 20*time.Millisecond)
+	srv := newTestSSEServer(t, liveBus, uid, 20*time.Millisecond)
 
 	resp, err := timingtest.Get(t, srv.URL)
 	if err != nil {
@@ -931,7 +932,7 @@ func TestSSEHandler_WriterWithoutFlushIsRejected(t *testing.T) {
 	h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), MaxConnsTotal: 1, Heartbeat: time.Hour})
 	w := &nonFlushingWriter{header: http.Header{}}
 	uid := ids.NewUserId(ids.Real())
-	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/events", nil)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/events", http.NoBody)
 	r = r.WithContext(requestuser.ContextWithUserID(r.Context(), uid))
 
 	h.ServeHTTP(w, r)
@@ -952,7 +953,7 @@ func TestSSEHandler_WriterWithoutFlushIsRejected(t *testing.T) {
 func TestSSEHandler_WriterWithoutFlushGetsAnInternalProblem(t *testing.T) {
 	h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), MaxConnsTotal: 0})
 	uid := ids.NewUserId(ids.Real())
-	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/events", nil)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/events", http.NoBody)
 	r = r.WithContext(requestuser.ContextWithUserID(r.Context(), uid))
 	rec := httptest.NewRecorder()
 	w := &bodyCapturingWriter{rec: rec}
@@ -972,9 +973,12 @@ func TestSSEHandler_WriterWithoutFlushGetsAnInternalProblem(t *testing.T) {
 
 type bodyCapturingWriter struct{ rec *httptest.ResponseRecorder }
 
-func (w *bodyCapturingWriter) Header() http.Header         { return w.rec.Header() }
-func (w *bodyCapturingWriter) Write(b []byte) (int, error) { return w.rec.Write(b) }
-func (w *bodyCapturingWriter) WriteHeader(status int)      { w.rec.WriteHeader(status) }
+func (w *bodyCapturingWriter) Header() http.Header { return w.rec.Header() }
+func (w *bodyCapturingWriter) Write(b []byte) (int, error) {
+	n, err := w.rec.Write(b)
+	return n, errtest.Surface(err)
+}
+func (w *bodyCapturingWriter) WriteHeader(status int) { w.rec.WriteHeader(status) }
 
 func TestSSEHandler_ResumeAfterUserStateLostResyncsWithNothingPublished(t *testing.T) {
 	floorPath := filepath.Join(t.TempDir(), "event-id-floor")
@@ -984,7 +988,7 @@ func TestSSEHandler_ResumeAfterUserStateLostResyncsWithNothingPublished(t *testi
 	restarted := events.NewInProcessBus(t.Context(), clock.Now, floorPath)
 
 	srv := newTestSSEServer(t, restarted, uid, time.Hour)
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}

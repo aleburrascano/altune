@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/music"
@@ -250,7 +251,7 @@ func (h panicOnMessage) Handle(ctx context.Context, r slog.Record) error {
 	if r.Message == h.message {
 		panic("log handler exploded on " + r.Message)
 	}
-	return h.Handler.Handle(ctx, r)
+	return errtest.Surface(h.Handler.Handle(ctx, r))
 }
 
 func TestScheduler_AJobWhoseCompletionPanicsAfterItIsRecordedIsRecordedOnce(t *testing.T) {

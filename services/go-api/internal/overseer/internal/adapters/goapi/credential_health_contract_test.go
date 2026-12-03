@@ -2,7 +2,7 @@ package goapi_test
 
 import (
 	"altune/go-api/internal/overseer/internal/adapters/goapi"
-	"altune/go-api/internal/shared/clock"
+	sharedclock "altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
@@ -75,7 +75,7 @@ func TestCredentialHealthIsNotOKBeforeAnyRefresh(t *testing.T) {
 
 func TestCredentialHealthReportsPasswordGrantAndPersistFailure(t *testing.T) {
 	store := &unreadableStore{}
-	src, err := rtsSource(t, "https://x.supabase.co", "anon-key-SECRET", rtsSeedRefresh, clock.Now, store, goapi.RefreshSettings{GrantEmail: pgEmail, GrantPassword: pgPassword})
+	src, err := rtsSource(t, "https://x.supabase.co", "anon-key-SECRET", rtsSeedRefresh, sharedclock.Now, store, goapi.RefreshSettings{GrantEmail: pgEmail, GrantPassword: pgPassword})
 	if err != nil {
 		t.Fatalf("NewRefreshingTokenSource: %v", err)
 	}

@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/resilience"
 	"context"
@@ -610,7 +611,7 @@ func inMemoryLookup() func(context.Context) error {
 	id := ports.ArtworkIdentity{ExternalIDs: map[domain.ProviderKey]string{"discogs": "38"}}
 	return func(ctx context.Context) error {
 		_, err := adapter.ResolveByIdentity(ctx, domain.ResultKindArtist, id)
-		return err
+		return errtest.Surface(err)
 	}
 }
 

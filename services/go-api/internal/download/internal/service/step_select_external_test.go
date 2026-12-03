@@ -8,7 +8,6 @@ import (
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/music"
 	"context"
-	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -31,7 +30,7 @@ func (s *artTracks) Fetch(_ context.Context, c domain.AudioCandidate, outDir str
 	s.fetched = append(s.fetched, c.URL)
 	s.mu.Unlock()
 	path := filepath.Join(outDir, "audio.mp3")
-	return domain.FetchedAudio{Path: path}, os.WriteFile(path, []byte("downloaded bytes"), 0o600)
+	return domain.FetchedAudio{Path: path}, writeFixture(path, []byte("downloaded bytes"))
 }
 
 func TestSelect_RanksArtTracksByTheResolvedLengthWhenTheTrackHasNone(t *testing.T) {

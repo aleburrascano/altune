@@ -17,7 +17,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -223,7 +222,7 @@ func (s tierSource) Fetch(_ context.Context, _ domain.AudioCandidate, outDir str
 		return domain.FetchedAudio{}, errors.New("yt-dlp: download failed")
 	}
 	path := filepath.Join(outDir, "track.mp3")
-	return domain.FetchedAudio{Path: path}, os.WriteFile(path, []byte("audio-bytes"), 0o600)
+	return domain.FetchedAudio{Path: path}, writeFixture(path, []byte("audio-bytes"))
 }
 
 func TestRunPipeline_FallbackWindowsContinueTheFirstTiersCount(t *testing.T) {
@@ -488,7 +487,7 @@ func (s finesseSource) Fetch(_ context.Context, c domain.AudioCandidate, outDir 
 		return domain.FetchedAudio{}, errors.New("every candidate failed")
 	}
 	path := filepath.Join(outDir, "track.mp3")
-	return domain.FetchedAudio{Path: path}, os.WriteFile(path, []byte("audio-bytes"), 0o600)
+	return domain.FetchedAudio{Path: path}, writeFixture(path, []byte("audio-bytes"))
 }
 
 const (
