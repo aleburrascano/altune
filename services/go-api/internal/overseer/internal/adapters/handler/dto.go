@@ -163,6 +163,8 @@ func dataDTO(payload domain.BucketData) bucketDataDTO {
 		return toLiveActivityDataDTO(v)
 	case service.LogsData:
 		return toLogsDataDTO(v)
+	case service.PostgresData:
+		return toPostgresDataDTO(v)
 	case service.ReliabilityData:
 		return toReliabilityDataDTO(v)
 	case service.SecurityData:
@@ -536,6 +538,42 @@ func toLogRecordDTO(v domain.LogRecord) logRecordDTO {
 		Level:   v.Level,
 		Message: v.Message,
 		Fields:  v.Fields,
+	}
+}
+
+type postgresLimitsDTO struct {
+	WALBytes     int64 `json:"walBytes"`
+	ArchiveReady int   `json:"archiveReady"`
+}
+
+type postgresHealthDTO struct {
+	CheckedAt       time.Time         `json:"checkedAt"`
+	WALBytes        int64             `json:"walBytes"`
+	ArchiveReady    int               `json:"archiveReady"`
+	ArchiverFailing bool              `json:"archiverFailing"`
+	Limits          postgresLimitsDTO `json:"limits"`
+	Breaches        []string          `json:"breaches"`
+}
+
+type postgresDataDTO struct {
+	Health *postgresHealthDTO `json:"health"`
+	Stale  bool               `json:"stale"`
+}
+
+func (postgresDataDTO) isBucketDataDTO() {}
+
+func toPostgresDataDTO(v service.PostgresData) postgresDataDTO {
+	return postgresDataDTO{Health: mapPtr(v.Health, toPostgresHealthDTO), Stale: v.Stale}
+}
+
+func toPostgresHealthDTO(v domain.PostgresHealth) postgresHealthDTO {
+	return postgresHealthDTO{
+		CheckedAt:       v.CheckedAt,
+		WALBytes:        v.WALBytes,
+		ArchiveReady:    v.ArchiveReady,
+		ArchiverFailing: v.ArchiverFailing,
+		Limits:          postgresLimitsDTO{WALBytes: v.Limits.WALBytes, ArchiveReady: v.Limits.ArchiveReady},
+		Breaches:        append([]string{}, v.Breaches...),
 	}
 }
 

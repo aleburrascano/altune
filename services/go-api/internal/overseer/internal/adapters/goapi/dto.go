@@ -1,6 +1,9 @@
 package goapi
 
-import "altune/go-api/internal/overseer/internal/domain"
+import (
+	"altune/go-api/internal/overseer/internal/domain"
+	"time"
+)
 
 func fromHealthResponse(d HealthResponse) domain.OperatorHealth {
 	return domain.OperatorHealth{
@@ -82,6 +85,17 @@ func fromClientSLI(d ClientSLIResponse) domain.ClientSLICounts {
 		PlayOK:      d.PlayOk,
 		SignInOK:    d.SigninOk,
 		AuthFailed:  d.AuthFailed,
+	}
+}
+
+func fromPostgresHealth(d PostgresHealthResponse) domain.PostgresHealth {
+	return domain.PostgresHealth{
+		CheckedAt:       time.UnixMilli(d.CheckedAtMs).UTC(),
+		WALBytes:        d.WalBytes,
+		ArchiveReady:    int(d.ArchiveReady),
+		ArchiverFailing: d.ArchiverFailing,
+		Limits:          domain.PostgresLimits{WALBytes: d.Limits.WalBytes, ArchiveReady: int(d.Limits.ArchiveReady)},
+		Breaches:        d.Breaches,
 	}
 }
 

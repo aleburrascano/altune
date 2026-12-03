@@ -11,6 +11,10 @@ import (
 const postgresHealthTimeout = 5 * time.Second
 
 func (h *Handler) servePostgresHealth(w http.ResponseWriter, r *http.Request) {
+	if h.deps.Postgres == nil {
+		httpserver.HandleServiceError(w, r, domain.ErrPostgresHealthUnavailable)
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), postgresHealthTimeout)
 	defer cancel()
 	health, err := h.deps.Postgres.PostgresHealth(ctx)

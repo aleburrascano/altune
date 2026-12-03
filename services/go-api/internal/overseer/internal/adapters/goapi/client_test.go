@@ -1798,6 +1798,7 @@ var readOnlyMethods = map[string]bool{
 	"AdminProviderUsage":      true,
 	"AdminDiscographyQuality": true,
 	"AdminClientSLI":          true,
+	"AdminPgHealth":           true,
 }
 
 var mutatingVerbs = []string{

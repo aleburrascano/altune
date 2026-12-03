@@ -69,10 +69,10 @@ func TestPostgresHealth_ReportsAnUnreadableSourceAsAServerError(t *testing.T) {
 	}
 }
 
-func TestPostgresHealth_HasNoRouteWithoutASource(t *testing.T) {
+func TestPostgresHealth_ReportsAServerErrorWhenTheMonitorIsOff(t *testing.T) {
 	rec := servePostgres(t, handler.Deps{})
 
-	if rec.Code != http.StatusNotFound {
-		t.Errorf("status = %d, want 404 when the monitor is off", rec.Code)
+	if rec.Code < http.StatusInternalServerError {
+		t.Errorf("status = %d, want a 5xx when the monitor is off", rec.Code)
 	}
 }

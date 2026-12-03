@@ -41,6 +41,13 @@ check_out() {
     }
 }
 
+check_out_absent() {
+    ! grep -qF -- "$2" "$WORK/out" || {
+        printf 'FAIL: %s\n      output should not mention [%s]\n' "$1" "$2"
+        FAILURES=$((FAILURES + 1))
+    }
+}
+
 app_password() {
     sed -nE 's#^APP_DATABASE_URL=[a-z]+://[^:]+:([^@]+)@.*#\1#p' "$WORK/api/.env.migrate.staging"
 }
@@ -126,6 +133,15 @@ test_create() {
     check_out "a second create re-applies the idempotent grants" "applied migrations/052_app_role_grants.sql"
     after=$(grep '^APP_DATABASE_URL=' "$WORK/api/.env.migrate.staging")
     check "a second create keeps the password" "$before" "$after"
+    check_out_absent "a cluster without the health role gets no health grant" "altune_pg_health"
+
+    as_migrator -c "CREATE ROLE altune_pg_health NOLOGIN" >/dev/null
+    in_vm create staging
+    check "a create with the health role present succeeds" 0 "$?"
+    check_out "the create says what the app role may read" "through altune_pg_health"
+    check "the app role is a member of the health role" t "$(as_migrator -c "SELECT pg_has_role('$APP', 'altune_pg_health', 'MEMBER')")"
+    in_vm create staging
+    check "granting the health role twice succeeds" 0 "$?"
 }
 
 test_grants_then_switch_then_check() {
@@ -152,6 +168,16 @@ test_grants_then_switch_then_check() {
     check "check passes for the app role" 0 "$?"
     check_out "check proves the DDL denial" "cannot CREATE TABLE in public"
     check_out "check ends green" "db role check passed on staging"
+    check "the app role still holds the health role while the check passes" t \
+        "$(as_migrator -c "SELECT pg_has_role('$APP', 'altune_pg_health', 'MEMBER')")"
+
+    as_migrator -c "CREATE ROLE sneaky NOLOGIN" -c "GRANT sneaky TO $APP" >/dev/null
+    in_vm check staging
+    check "check fails when the app role joins any other role" 1 "$?"
+    check_out "the refusal names the membership" "member of no role but altune_pg_health"
+    as_migrator -c "REVOKE sneaky FROM $APP" -c "DROP ROLE sneaky" >/dev/null
+    in_vm check staging
+    check "check passes again once the other membership is gone" 0 "$?"
 }
 
 test_app_rights() {
@@ -235,6 +261,7 @@ test_pooler_suffix_follows_the_migrator_user() {
     in_vm create production
     local rc=$?
     check "create works through a suffixed migrator login" 0 "$rc"
+    check_out "a suffixed migrator still hands the health role to the unsuffixed app role" "altune_app may read the WAL directory"
     check "a hand-made migrator file without a trailing newline keeps both lines intact" 2 \
         "$(grep -cE '^(MIGRATE_DATABASE_URL|APP_DATABASE_URL)=postgresql://' "$WORK/api/.env.migrate.production")"
     check "the stored app login carries the same suffix" 1 \

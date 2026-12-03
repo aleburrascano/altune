@@ -62,6 +62,14 @@ test_first_run_creates_everything() {
     check "the superuser env is mode 600" 600 "$(mode "$WORK/secrets/pg.env")"
     check "the owner role is a login that cannot be superuser" "t|f|t|t" \
         "$(sql -c "SELECT rolcanlogin, rolsuper, rolcreaterole, rolbypassrls FROM pg_roles WHERE rolname = 'altune_staging_owner'")"
+    check "the health role is a login-less role" "f|f" \
+        "$(sql -c "SELECT rolcanlogin, rolsuper FROM pg_roles WHERE rolname = 'altune_pg_health'")"
+    check "the health role runs the two WAL reads" "t|t" \
+        "$(sql -c "SELECT has_function_privilege('altune_pg_health', 'pg_ls_waldir()', 'EXECUTE'), has_function_privilege('altune_pg_health', 'pg_ls_archive_statusdir()', 'EXECUTE')")"
+    check "the health role cannot list arbitrary directories" f \
+        "$(sql -c "SELECT has_function_privilege('altune_pg_health', 'pg_ls_dir(text)', 'EXECUTE')")"
+    check "the owner may hand the health role to the app role" t \
+        "$(sql -c "SELECT admin_option FROM pg_auth_members WHERE roleid = 'altune_pg_health'::regrole AND member = 'altune_staging_owner'::regrole")"
     check "the tier database exists and belongs to the owner" altune_staging_owner \
         "$(sql -c "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'altune_staging'")"
     check "the staged env is mode 600" 600 "$(mode "$WORK/api/.env.migrate.staging.pg")"

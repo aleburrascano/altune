@@ -89,6 +89,7 @@ func TestEveryBucketPayloadKeepsItsWireJSONByteForByte(t *testing.T) {
 		"heartbeat":     &service.HeartbeatData{},
 		"liveactivity":  &service.LiveActivityData{},
 		"logs":          &service.LogsData{},
+		"postgres":      &service.PostgresData{},
 		"reliability":   &service.ReliabilityData{},
 		"security":      &service.SecurityData{},
 		"usage":         &service.UsageData{},

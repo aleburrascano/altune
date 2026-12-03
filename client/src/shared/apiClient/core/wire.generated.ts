@@ -116,6 +116,23 @@ export interface paths {
       };
     };
   };
+  '/observe/postgres': {
+    get: {
+      responses: {
+        '200': {
+          headers: Record<string, unknown>;
+          content: {
+            'application/json': components['schemas']['PostgresHealthResponse'];
+          };
+        };
+        '401': SharedShape1;
+        '403': SharedShape2;
+        '429': SharedShape3;
+        '500': SharedShape4;
+        '503': SharedShape5;
+      };
+    };
+  };
   '/observe/quality/discography': {
     get: {
       parameters: {
@@ -1784,6 +1801,18 @@ export interface components {
       preview_artwork_urls: string[];
       track_count: number;
       updated_at: string;
+    };
+    PostgresHealthResponse: {
+      archive_ready: number;
+      archiver_failing: boolean;
+      breaches: string[];
+      checked_at_ms: number;
+      limits: components['schemas']['PostgresLimitsDTO'];
+      wal_bytes: number;
+    };
+    PostgresLimitsDTO: {
+      archive_ready: number;
+      wal_bytes: number;
     };
     Problem: {
       code: ApiErrorCode;

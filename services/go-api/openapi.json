@@ -917,6 +917,157 @@
         }
       }
     },
+    "/observe/postgres": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostgresHealthResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.token_missing",
+                            "auth.token_malformed",
+                            "auth.token_invalid",
+                            "auth.token_signature_invalid",
+                            "auth.token_expired",
+                            "auth.token_revoked",
+                            "auth.token_claim_missing_exp",
+                            "auth.token_claim_invalid_iss",
+                            "auth.token_claim_invalid_aud",
+                            "auth.token_claim_invalid_sub",
+                            "auth.token_claim_invalid_iat"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "observe.principal_required"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.throttled"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "internal"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.unavailable"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/observe/quality/discography": {
       "get": {
         "parameters": [
@@ -13362,6 +13513,55 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          }
+        },
+        "type": "object"
+      },
+      "PostgresHealthResponse": {
+        "required": [
+          "checked_at_ms",
+          "wal_bytes",
+          "archive_ready",
+          "archiver_failing",
+          "limits",
+          "breaches"
+        ],
+        "properties": {
+          "archive_ready": {
+            "type": "integer"
+          },
+          "archiver_failing": {
+            "type": "boolean"
+          },
+          "breaches": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "checked_at_ms": {
+            "type": "integer"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/PostgresLimitsDTO"
+          },
+          "wal_bytes": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PostgresLimitsDTO": {
+        "required": [
+          "wal_bytes",
+          "archive_ready"
+        ],
+        "properties": {
+          "archive_ready": {
+            "type": "integer"
+          },
+          "wal_bytes": {
+            "type": "integer"
           }
         },
         "type": "object"

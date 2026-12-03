@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -128,6 +129,26 @@ func TestContract_QualityFixtureDecodes(t *testing.T) {
 	}
 	if len(got.Cases[0].ProviderCounts) == 0 {
 		t.Error("ProviderCounts is empty")
+	}
+}
+
+func TestContract_PostgresHealthFixtureDecodes(t *testing.T) {
+	got, err := fixtureClient(t, "observe_postgres.json").AdminPgHealth(context.Background())
+	if err != nil {
+		t.Fatalf("AdminPgHealth: %v", err)
+	}
+
+	want := domain.PostgresHealth{
+		CheckedAt:       time.UnixMilli(1796205600000).UTC(),
+		WALBytes:        637534208,
+		ArchiveReady:    5,
+		ArchiverFailing: true,
+		Limits:          domain.PostgresLimits{WALBytes: 536870912, ArchiveReady: 3},
+		Breaches:        []string{"wal_size", "archive_backlog", "archiver_failing"},
+	}
+	if !got.CheckedAt.Equal(want.CheckedAt) || got.WALBytes != want.WALBytes || got.ArchiveReady != want.ArchiveReady ||
+		got.ArchiverFailing != want.ArchiverFailing || got.Limits != want.Limits || !slices.Equal(got.Breaches, want.Breaches) {
+		t.Errorf("health = %+v, want %+v", got, want)
 	}
 }
 

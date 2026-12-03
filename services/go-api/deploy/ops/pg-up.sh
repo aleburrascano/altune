@@ -13,6 +13,7 @@ require_tier "$TIER"
 
 OWNER_ROLE="altune_${TIER}_owner"
 APP_ROLE_NAME="altune_${TIER}_app"
+HEALTH_ROLE=altune_pg_health
 DATABASE="altune_${TIER}"
 STAGED_ENV=".env.migrate.$TIER.pg"
 LIVE_MIGRATE_ENV=".env.migrate.$TIER"
@@ -97,6 +98,20 @@ ensure_owner_role() {
     log "wrote $STAGED_ENV (mode 600); pg-move.sh puts it in place"
 }
 
+ensure_health_role() {
+    pg_psql >/dev/null <<SQL
+DO \$\$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '$HEALTH_ROLE') THEN
+        CREATE ROLE "$HEALTH_ROLE" NOLOGIN;
+    END IF;
+END \$\$;
+GRANT EXECUTE ON FUNCTION pg_catalog.pg_ls_waldir(), pg_catalog.pg_ls_archive_statusdir() TO "$HEALTH_ROLE";
+GRANT "$HEALTH_ROLE" TO "$OWNER_ROLE" WITH ADMIN OPTION;
+SQL
+    log "$HEALTH_ROLE can run pg_ls_waldir and pg_ls_archive_statusdir and nothing else; $OWNER_ROLE may hand it to the app role"
+}
+
 ensure_database() {
     if database_exists; then
         return 0
@@ -114,5 +129,6 @@ log "building and starting the cluster"
 compose up -d --build
 wait_pg_healthy
 ensure_owner_role
+ensure_health_role
 ensure_database
 log "cluster up; $DATABASE ready"

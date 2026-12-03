@@ -33,10 +33,8 @@ func (h *Handler) registerReads(r chi.Router) {
 	apispec.Get(r, "/slis/client", h.serveClientSLI, apispec.Query[clientSLIQuery](),
 		apispec.Returns[clientSLIResponse](http.StatusOK),
 		observeErrors(apierror.CodeDiscoveryInvalidParam))
-	if h.deps.Postgres != nil {
-		apispec.Get(r, "/postgres", h.servePostgresHealth,
-			apispec.Returns[postgresHealthResponse](http.StatusOK), observeErrors())
-	}
+	apispec.Get(r, "/postgres", h.servePostgresHealth,
+		apispec.Returns[postgresHealthResponse](http.StatusOK), observeErrors())
 }
 
 func (h *Handler) registerStreams(r chi.Router) {

@@ -16,7 +16,16 @@ const (
 	observeEvalPath               = "/observe/eval"
 	observeAcquisitionPath        = "/observe/acquisition"
 	observeDiscographyQualityPath = "/observe/quality/discography"
+	observePostgresPath           = "/observe/postgres"
 )
+
+func (c *Client) AdminPgHealth(ctx context.Context) (domain.PostgresHealth, error) {
+	var out PostgresHealthResponse
+	if err := c.get(ctx, observePostgresPath, &out); err != nil {
+		return domain.PostgresHealth{}, err
+	}
+	return fromPostgresHealth(out), nil
+}
 
 func (c *Client) AdminHealth(ctx context.Context) (domain.OperatorHealth, error) {
 	var out HealthResponse
