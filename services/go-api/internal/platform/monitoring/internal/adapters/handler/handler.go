@@ -22,6 +22,7 @@ type Deps struct {
 	Acquisition ports.AcquisitionReader
 	LiveMetrics LiveMetricsSource
 	Discography ports.DiscographyQualityReader
+	ClientSLI   ports.ClientSLIReader
 	Shutdown    <-chan struct{}
 	Streams     StreamBounds
 }

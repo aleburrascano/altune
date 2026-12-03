@@ -14,7 +14,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var _ ports.ClientEventStore = (*PostgresClientEventStore)(nil)
+var (
+	_ ports.ClientEventStore   = (*PostgresClientEventStore)(nil)
+	_ ports.ClientHealthReader = (*PostgresClientEventStore)(nil)
+)
 
 type PostgresClientEventStore struct {
 	pool *pgxpool.Pool
@@ -66,6 +69,36 @@ func (s *PostgresClientEventStore) Append(ctx context.Context, event domain.Clie
 		return database.WrapUnreadable("append client event", domain.ErrClientEventsUnavailable, err)
 	}
 	return nil
+}
+
+const healthTotalsSQL = `SELECT k.key, COALESCE(SUM(LEAST(GREATEST(FLOOR((e.payload->>k.key)::numeric), 0), $5)), 0)::bigint
+	FROM client_events e
+	CROSS JOIN unnest($1::text[]) AS k(key)
+	WHERE e.event_type = $2
+		AND e.occurred_at >= $3
+		AND e.occurred_at < $4
+		AND jsonb_typeof(e.payload->k.key) = 'number'
+	GROUP BY k.key`
+
+func (s *PostgresClientEventStore) HealthTotals(ctx context.Context, eventType domain.ClientEventType, keys []string, since, until time.Time) (map[string]uint64, error) {
+	rows, err := s.pool.Query(ctx, healthTotalsSQL, keys, string(eventType), since.UTC(), until.UTC(), domain.MaxHealthCountPerEvent)
+	if err != nil {
+		return nil, database.WrapUnreadable("sum client event health", domain.ErrClientEventsUnavailable, err)
+	}
+	defer rows.Close()
+	totals := make(map[string]uint64, len(keys))
+	for rows.Next() {
+		var key string
+		var total int64
+		if err := rows.Scan(&key, &total); err != nil {
+			return nil, database.WrapUnreadable("scan client event health", domain.ErrClientEventsUnavailable, err)
+		}
+		totals[key] = uint64(max(total, 0))
+	}
+	if err := rows.Err(); err != nil {
+		return nil, database.WrapUnreadable("read client event health", domain.ErrClientEventsUnavailable, err)
+	}
+	return totals, nil
 }
 
 const pruneClientEventsSQL = `DELETE FROM client_events WHERE occurred_at < $1`

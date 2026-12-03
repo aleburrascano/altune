@@ -63,7 +63,11 @@ const alertCheckInterval = 30 * time.Second
 
 func (a *application) startAlertMonitor(ctx context.Context) error {
 	notifier := monitoring.NewAlertNotifier(ctx, alertNotifierSettings(a.cfg))
-	conditions, err := a.alertConditions(monitoringfromsearch.NewCoverageEvents(search.NewPostgresEventStore(a.pool, clock.Now)))
+	clientSLI, err := a.clientSLI()
+	if err != nil {
+		return err
+	}
+	conditions, err := a.alertConditions(monitoringfromsearch.NewCoverageEvents(search.NewPostgresEventStore(a.pool, clock.Now)), clientSLI)
 	if err != nil {
 		return err
 	}
@@ -84,8 +88,20 @@ func newAlertMonitor(notifier monitoring.AlertNotifier, interval time.Duration, 
 	return monitor, nil
 }
 
-func (a *application) alertConditions(coverage monitoring.CoverageEvents) ([]monitoring.Condition, error) {
+func (a *application) clientSLI() (monitoring.ClientSLIReader, error) {
+	reader, err := monitoring.NewClientSLI(
+		monitoring.NewPostgresClientEventStore(a.pool),
+		monitoringfromsearch.NewAuthFailures(search.NewPostgresEventStore(a.pool, clock.Now)),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("client SLI: %w", err)
+	}
+	return reader, nil
+}
+
+func (a *application) alertConditions(coverage monitoring.CoverageEvents, clientSLI monitoring.ClientSLIReader) ([]monitoring.Condition, error) {
 	r0, err := monitoring.AlertConditions(monitoring.AlertSources{
+		ClientSLI:        clientSLI,
 		DependencyHealth: a.dependencyHealth,
 		Coverage:         coverage,
 		Sessions:         monitoringfromdownload.NewSourceSessions(a.download),
@@ -113,7 +129,12 @@ func (a *application) wireObserve(ctx context.Context, r *chi.Mux, verifier auth
 	if err := a.startObserveSources(ctx, tap); err != nil {
 		return err
 	}
+	clientSLI, err := a.clientSLI()
+	if err != nil {
+		return err
+	}
 	deps := monitoring.Deps{
+		ClientSLI:   clientSLI,
 		Now:         clock.Now,
 		NewTicker:   clock.NewTicker,
 		Health:      a.dependencyHealth,

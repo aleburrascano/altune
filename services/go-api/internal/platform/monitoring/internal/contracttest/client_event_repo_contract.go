@@ -10,8 +10,11 @@ import (
 	"github.com/google/uuid"
 )
 
+const healthWindow = time.Hour
+
 type ClientEventRepoUnderTest interface {
 	ports.ClientEventStore
+	ports.ClientHealthReader
 	NewUser(t *testing.T) ids.UserId
 	RegisterIdentity(t *testing.T, user ids.UserId)
 	Count(t *testing.T, user ids.UserId) int
@@ -25,6 +28,7 @@ func ClientEventRepoContract(t *testing.T, newRepo func(t *testing.T) ClientEven
 		"the same event id for two users is stored for each": contractEventIDIsScopedToTheUser,
 		"prune removes only rows older than the retention":   contractPruneKeepsRowsInsideTheRetention,
 		"erase removes only the rows of deleted identities":  contractEraseKeepsTheRowsOfLiveIdentities,
+		"health totals sum the window and ignore noise":      contractHealthTotalsSumTheWindow,
 	}
 	for name, contract := range contracts {
 		t.Run(name, func(t *testing.T) { contract(t, newRepo(t)) })
@@ -92,6 +96,44 @@ func contractPruneKeepsRowsInsideTheRetention(t *testing.T, r ClientEventRepoUnd
 	}
 	if pruned < 1 {
 		t.Errorf("pruned = %d, want at least the stale row", pruned)
+	}
+}
+
+func contractHealthTotalsSumTheWindow(t *testing.T, r ClientEventRepoUnderTest) {
+	since := time.Date(2002, 5, 6, 10, 0, 0, 0, time.UTC)
+	until := since.Add(healthWindow)
+	user := r.NewUser(t)
+	health := func(at time.Time, eventType domain.ClientEventType, payload map[string]any) {
+		appendOrFail(t, r, domain.ClientEvent{UserId: user, Type: eventType, OccurredAt: at, Payload: payload})
+	}
+	health(since.Add(-time.Second), domain.ClientEventPlaybackHealth, map[string]any{"play_attempt": 50})
+	health(since, domain.ClientEventPlaybackHealth, map[string]any{"play_attempt": 10, "play_ok": 9})
+	health(since.Add(time.Minute), domain.ClientEventPlaybackHealth, map[string]any{"play_attempt": 5, "play_ok": 5, "signin_ok": 2})
+	health(since.Add(time.Minute), domain.ClientEventScreenView, map[string]any{"play_attempt": 70})
+	health(since.Add(time.Minute), domain.ClientEventPlaybackHealth, map[string]any{"play_attempt": "many", "play_ok": nil})
+	health(since.Add(time.Minute), domain.ClientEventPlaybackHealth, map[string]any{"play_attempt": 1000000})
+	health(until, domain.ClientEventPlaybackHealth, map[string]any{"play_attempt": 50})
+	keys := []string{"play_attempt", "play_ok", "signin_ok"}
+
+	got, err := r.HealthTotals(t.Context(), domain.ClientEventPlaybackHealth, keys, since, until)
+	if err != nil {
+		t.Fatalf("HealthTotals: %v", err)
+	}
+	want := map[string]uint64{"play_attempt": 10 + 5 + domain.MaxHealthCountPerEvent, "play_ok": 14, "signin_ok": 2}
+	for _, key := range keys {
+		if got[key] != want[key] {
+			t.Errorf("total of %s = %d, want %d: the window is [since, until), only this event type counts, non-numbers are skipped and one event is capped", key, got[key], want[key])
+		}
+	}
+
+	empty, err := r.HealthTotals(t.Context(), domain.ClientEventPlaybackHealth, keys, until.Add(healthWindow), until.Add(healthWindow+healthWindow))
+	if err != nil {
+		t.Fatalf("HealthTotals over an empty window: %v", err)
+	}
+	for _, key := range keys {
+		if empty[key] != 0 {
+			t.Errorf("empty window total of %s = %d, want 0", key, empty[key])
+		}
 	}
 }
 

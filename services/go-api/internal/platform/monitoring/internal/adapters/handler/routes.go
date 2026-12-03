@@ -19,6 +19,7 @@ func (h *Handler) registerReads(r chi.Router) {
 	r.Get("/eval", h.serveEval)
 	r.Get("/acquisition", h.serveAcquisition)
 	r.Get("/quality/discography", h.serveDiscographyQuality)
+	r.Get("/slis/client", h.serveClientSLI)
 }
 
 func (h *Handler) registerStreams(r chi.Router) {

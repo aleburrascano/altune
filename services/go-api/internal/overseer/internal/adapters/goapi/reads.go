@@ -4,9 +4,13 @@ import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"context"
 	"net/http"
+	"net/url"
+	"strconv"
+	"time"
 )
 
 const (
+	observeClientSLIPath          = "/observe/slis/client"
 	observeHealthPath             = "/observe/health"
 	observeMetricsLivePath        = "/observe/metrics/live"
 	observeEvalPath               = "/observe/eval"
@@ -56,6 +60,15 @@ func (c *Client) AdminAcquisition(ctx context.Context) (domain.AcquisitionStatus
 		return domain.AcquisitionStatus{}, err
 	}
 	return fromAcquisitionStatusDTO(out), nil
+}
+
+func (c *Client) AdminClientSLI(ctx context.Context, since, until time.Time) (domain.ClientSLICounts, error) {
+	var out clientSLIDTO
+	query := url.Values{"since_ms": {strconv.FormatInt(since.UnixMilli(), 10)}, "until_ms": {strconv.FormatInt(until.UnixMilli(), 10)}}
+	if err := c.get(ctx, observeClientSLIPath+"?"+query.Encode(), &out); err != nil {
+		return domain.ClientSLICounts{}, err
+	}
+	return fromClientSLIDTO(out), nil
 }
 
 func (c *Client) AdminDiscographyQuality(ctx context.Context) (domain.DiscographyQuality, error) {

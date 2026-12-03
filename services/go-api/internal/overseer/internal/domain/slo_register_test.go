@@ -31,7 +31,7 @@ func TestRegisteredSLOsMatchTheRegisterFile(t *testing.T) {
 		t.Fatalf("reading the SLO register: %v", err)
 	}
 	rows := strings.Split(strings.TrimSpace(string(raw)), "\n")
-	registered := []domain.SLO{domain.SearchAvailabilitySLO, domain.SearchLatencySLO, domain.SongAcquiredSLO}
+	registered := []domain.SLO{domain.SearchAvailabilitySLO, domain.SearchLatencySLO, domain.SongAcquiredSLO, domain.PlayStartsSLO, domain.SignInSucceedsSLO}
 	if len(rows) != len(registered) {
 		t.Fatalf("the register has %d rows and the code registers %d SLOs", len(rows), len(registered))
 	}

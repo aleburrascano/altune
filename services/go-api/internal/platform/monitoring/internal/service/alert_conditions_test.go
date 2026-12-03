@@ -140,7 +140,7 @@ func evalTick(ctx context.Context, conds ...domain.Condition) map[string]*domain
 func TestConditions_WatchDependenciesCoverageCookiesAndEveryAlertableJob(t *testing.T) {
 	conditions := mustConditions(sources())
 
-	want := []string{"api_5xx_ratio", "dependency_down", "coverage_zero_result", "coverage_query_failing", "youtube_cookies_signed_out"}
+	want := []string{"api_5xx_ratio", "dependency_down", "coverage_zero_result", "coverage_query_failing", "youtube_cookies_signed_out", "slo_fast_burn:find music/availability"}
 	for _, name := range alertableJobs {
 		want = append(want, "job_failing:"+name)
 	}
