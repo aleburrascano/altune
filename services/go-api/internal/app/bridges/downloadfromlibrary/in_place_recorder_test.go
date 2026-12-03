@@ -87,3 +87,60 @@ func TestInPlaceVerdicts_ALibraryErrorIsReturned(t *testing.T) {
 		t.Errorf("RecordInPlaceVerdict = %v, want the library error", err)
 	}
 }
+
+type gradeCase struct {
+	wire  string
+	grade download.Grade
+}
+
+func knownGradeCases() []gradeCase {
+	grades := append(download.WorstFirst(), download.BestAvailable)
+	cases := make([]gradeCase, 0, len(grades))
+	for _, g := range grades {
+		cases = append(cases, gradeCase{wire: string(g), grade: g})
+	}
+	return cases
+}
+
+func storedGradeCases() []gradeCase {
+	return append([]gradeCase{{wire: "", grade: download.Ungraded}}, knownGradeCases()...)
+}
+
+func proposedGradeCases() []gradeCase {
+	return append([]gradeCase{{wire: ""}}, knownGradeCases()...)
+}
+
+func TestInPlaceVerdicts_LibraryRaisesAGradeExactlyWhenDownloadBeatsIt(t *testing.T) {
+	t.Parallel()
+
+	for _, stored := range storedGradeCases() {
+		for _, proposed := range proposedGradeCases() {
+			got := library.ResolveEvidenceGrade(stored.wire, proposed.wire, false)
+			raised := got != ""
+			wantRaise := proposed.grade.Beats(stored.grade)
+
+			if raised != wantRaise || (raised && got != proposed.wire) {
+				t.Errorf("stored %q, proposed %q: library kept or raised to %q, download raises = %v",
+					stored.wire, proposed.wire, got, wantRaise)
+			}
+		}
+	}
+}
+
+func TestInPlaceVerdicts_MayLowerLetsLibraryTakeAnyProposedGrade(t *testing.T) {
+	t.Parallel()
+
+	for _, stored := range storedGradeCases() {
+		if stored.grade == download.BestAvailable {
+			continue
+		}
+		for _, proposed := range proposedGradeCases() {
+			got := library.ResolveEvidenceGrade(stored.wire, proposed.wire, true)
+
+			if got != proposed.wire {
+				t.Errorf("stored %q, proposed %q with mayLower: library = %q, want the proposal",
+					stored.wire, proposed.wire, got)
+			}
+		}
+	}
+}
