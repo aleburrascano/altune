@@ -31,7 +31,7 @@ if grep -qF "svc/a/unit_extra_test.go" <<<"$OUT"; then fail "a finding outside t
 OUT=$(bash scripts/test-home-tree.sh svc other 2>&1)
 CODE=$?
 [ "$CODE" = 1 ] || fail "findings in two directories given together should exit 1, got $CODE: $OUT"
-grep -qF "svc/a/unit_extra_test.go" <<<"$OUT" && grep -qF "other/b/thing_extra_test.go" <<<"$OUT" || fail "both directories' findings should be named: $OUT"
+if ! { grep -qF "svc/a/unit_extra_test.go" <<<"$OUT" && grep -qF "other/b/thing_extra_test.go" <<<"$OUT"; }; then fail "both directories' findings should be named: $OUT"; fi
 
 git rm -q other/b/thing_extra_test.go
 git commit -qm fixed

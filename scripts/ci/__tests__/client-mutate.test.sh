@@ -102,13 +102,14 @@ expect() {
   local name=$1 want=$2 pattern=$3 rc
   out=$(cd "$repo" && env "${run_env[@]}" bash "$script" "$base" 2>&1); rc=$?
   if [ "$rc" != "$want" ] || ! grep -qE "$pattern" <<<"$out"; then
-    echo "FAIL  $name: exit $rc (want $want), output:"; echo "$out" | sed 's/^/      /'; fail=1
+    echo "FAIL  $name: exit $rc (want $want), output:"; printf '      %s\n' "${out//$'\n'/$'\n'      }"; fail=1
   else
     echo "ok    $name"
   fi
 }
 
-out=$(bash "$script" 2>&1); [ $? = 2 ] && grep -q usage <<<"$out" && echo "ok    no arguments prints usage" || { echo "FAIL  no arguments"; fail=1; }
+out=$(bash "$script" 2>&1); usage_rc=$?
+if [ "$usage_rc" = 2 ] && grep -q usage <<<"$out"; then echo "ok    no arguments prints usage"; else echo "FAIL  no arguments"; fail=1; fi
 
 sed -i 's/expect(adult(18)).toBe(true);/expect(adult(18)).toBe(true);\n  expect(adult(40)).toBe(true);/' "$client/src/shared/clamp/__tests__/adult.test.ts"
 commit tests-only
@@ -127,7 +128,7 @@ sed -i "s/const suffix = '?';/const suffix = n > 3 ? '?' : '!';/" "$client/src/s
 commit later-line-mutable
 expect "a mutant the tests miss fails and names its line" 1 'client/src/shared/label/core/label.ts:4:[0-9]+ Survived'
 if grep -q 'label.ts:3:' <<<"$out"; then
-  echo "FAIL  the unchanged line between them stays unmutated:"; echo "$out" | sed 's/^/      /'; fail=1
+  echo "FAIL  the unchanged line between them stays unmutated:"; printf '      %s\n' "${out//$'\n'/$'\n'      }"; fail=1
 else
   echo "ok    the unchanged line between them stays unmutated"
 fi

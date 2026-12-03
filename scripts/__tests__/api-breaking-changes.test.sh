@@ -11,16 +11,16 @@ spec_with() {
   printf '{"openapi":"3.1.0","info":{"title":"t","version":"v1"},"paths":{"/v1/x":{"get":{"responses":{"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object","required":["k"],"properties":{"k":{"type":"string","enum":[%s]}}}}}}}}%s}}}\n' "$1" "$2"
 }
 delete_op=',"delete":{"responses":{"204":{"description":"No Content"}}}'
-enum_added_line='GET /v1/x added the new `c` enum value to the `k` response property for the response status `200`'
+enum_added_line=$'GET /v1/x added the new `c` enum value to the `k` response property for the response status `200`'
 delete_line='DELETE /v1/x API removed without deprecation'
 
 OUT=""; CODE=0
 run() { OUT=$(cd "$repo" && bash "$script" main 2>&1); CODE=$?; }
 check() {
-  [ "$CODE" = "$1" ] || { echo "FAIL want $1 got $CODE: $2"; sed 's/^/    /' <<<"$OUT"; fail=1; }
+  [ "$CODE" = "$1" ] || { echo "FAIL want $1 got $CODE: $2"; printf '    %s\n' "${OUT//$'\n'/$'\n'    }"; fail=1; }
 }
 expect_out() {
-  grep -qF -- "$1" <<<"$OUT" || { echo "FAIL output should mention '$1'"; sed 's/^/    /' <<<"$OUT"; fail=1; }
+  grep -qF -- "$1" <<<"$OUT" || { echo "FAIL output should mention '$1'"; printf '    %s\n' "${OUT//$'\n'/$'\n'    }"; fail=1; }
 }
 commit_change() {
   git -C "$repo" add -A

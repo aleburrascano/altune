@@ -10,10 +10,10 @@ mig=services/go-api/migrations
 OUT=""; CODE=0
 run() { OUT=$(cd "$repo" && bash "$script" "$@" 2>&1); CODE=$?; }
 check() {
-  [ "$CODE" = "$1" ] || { echo "FAIL want $1 got $CODE: $2"; sed 's/^/    /' <<<"$OUT"; fail=1; }
+  [ "$CODE" = "$1" ] || { echo "FAIL want $1 got $CODE: $2"; printf '    %s\n' "${OUT//$'\n'/$'\n'    }"; fail=1; }
 }
 expect_out() {
-  grep -qF -- "$1" <<<"$OUT" || { echo "FAIL output should mention '$1'"; sed 's/^/    /' <<<"$OUT"; fail=1; }
+  grep -qF -- "$1" <<<"$OUT" || { echo "FAIL output should mention '$1'"; printf '    %s\n' "${OUT//$'\n'/$'\n'    }"; fail=1; }
 }
 
 git init -q "$repo" && git -C "$repo" config user.email t@t && git -C "$repo" config user.name t

@@ -69,13 +69,14 @@ expect() {
   local name=$1 want=$2 pattern=$3 rc
   out=$(cd "$repo" && bash "$script" "$base" svc 2>&1); rc=$?
   if [ "$rc" != "$want" ] || ! grep -qE "$pattern" <<<"$out"; then
-    echo "FAIL  $name: exit $rc (want $want), output:"; echo "$out" | sed 's/^/      /'; fail=1
+    echo "FAIL  $name: exit $rc (want $want), output:"; printf '      %s\n' "${out//$'\n'/$'\n'      }"; fail=1
   else
     echo "ok    $name"
   fi
 }
 
-out=$(bash "$script" 2>&1); [ $? = 2 ] && grep -q usage <<<"$out" && echo "ok    no arguments prints usage" || { echo "FAIL  no arguments"; fail=1; }
+out=$(bash "$script" 2>&1); usage_rc=$?
+if [ "$usage_rc" = 2 ] && grep -q usage <<<"$out"; then echo "ok    no arguments prints usage"; else echo "FAIL  no arguments"; fail=1; fi
 
 real_go=$(command -v go)
 mkdir "$work/fake-gremlins"
@@ -147,7 +148,7 @@ sed -i 's/suffix := "?"/suffix := map[bool]string{true: "?", false: "!"}[n > 3]/
 commit later-line-mutable
 expect "the later of two changed lines in one hunk is mutated" 1 'svc/label/label.go:8:[0-9]+ LIVED CONDITIONALS_BOUNDARY'
 if grep -q 'svc/label/label.go:5:' <<<"$out"; then
-  echo "FAIL  the unchanged line between them stays unmutated:"; echo "$out" | sed 's/^/      /'; fail=1
+  echo "FAIL  the unchanged line between them stays unmutated:"; printf '      %s\n' "${out//$'\n'/$'\n'      }"; fail=1
 else
   echo "ok    the unchanged line between them stays unmutated"
 fi
@@ -292,7 +293,7 @@ sed -i 's/x < 9/x < 8/' "$mod/window/internal/core/bounds/bounds.go"
 commit moved-and-edited
 expect "a line edited in a moved file is still mutated" 1 'svc/window/internal/core/bounds/bounds.go:8:[0-9]+ LIVED CONDITIONALS_BOUNDARY'
 if grep -q 'bounds.go:4:' <<<"$out"; then
-  echo "FAIL  the unchanged line of the moved file stays unmutated:"; echo "$out" | sed 's/^/      /'; fail=1
+  echo "FAIL  the unchanged line of the moved file stays unmutated:"; printf '      %s\n' "${out//$'\n'/$'\n'      }"; fail=1
 else
   echo "ok    the unchanged line of the moved file stays unmutated"
 fi

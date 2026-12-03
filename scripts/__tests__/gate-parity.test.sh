@@ -48,7 +48,7 @@ t() {
   local want=$1 desc=$2 grep_for=${3:-}
   out=$(node "$gp" "$repo" 2>&1); got=$?
   if [ "$got" != "$want" ] || { [ -n "$grep_for" ] && ! grep -qF -- "$grep_for" <<<"$out"; }; then
-    echo "FAIL want $want got $got: $desc"; echo "$out" | sed 's/^/    /'; fail=1
+    echo "FAIL want $want got $got: $desc"; printf '    %s\n' "${out//$'\n'/$'\n'    }"; fail=1
   fi
 }
 

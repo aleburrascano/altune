@@ -97,8 +97,9 @@ mkdir -p "$main/node_modules"
 export STUB_NPM_CI_EXIT=0
 run .
 check 0 "runs npm ci when the main checkout's node_modules is present but stale"
-[ -f "$wt/node_modules/.complete" ] && [ ! -L "$wt/node_modules" ] \
-  || { echo "FAIL a stale main node_modules should trigger npm ci, not a symlink"; fail=1; }
+if ! { [ -f "$wt/node_modules/.complete" ] && [ ! -L "$wt/node_modules" ]; }; then
+  echo "FAIL a stale main node_modules should trigger npm ci, not a symlink"; fail=1
+fi
 unset STUB_NPM_CI_EXIT
 rm -rf "$main/node_modules"
 
@@ -108,16 +109,18 @@ echo '{"added":"dep"}' >"$wt/package-lock.json"
 export STUB_NPM_CI_EXIT=0
 run .
 check 0 "runs npm ci when the worktree's lockfile differs from the main checkout's"
-[ -f "$wt/node_modules/.complete" ] && [ ! -L "$wt/node_modules" ] \
-  || { echo "FAIL a lockfile that differs from main should trigger npm ci, not a symlink"; fail=1; }
+if ! { [ -f "$wt/node_modules/.complete" ] && [ ! -L "$wt/node_modules" ]; }; then
+  echo "FAIL a lockfile that differs from main should trigger npm ci, not a symlink"; fail=1
+fi
 
 rm -rf "$wt/node_modules"
 ln -s "$main/node_modules" "$wt/node_modules"
 rm -f "$main/node_modules/.complete"
 run .
 check 0 "replaces a stale borrowed symlink when the lockfile differs"
-[ -f "$wt/node_modules/.complete" ] && [ ! -L "$wt/node_modules" ] \
-  || { echo "FAIL a stale borrowed symlink should be replaced by a real node_modules"; fail=1; }
+if ! { [ -f "$wt/node_modules/.complete" ] && [ ! -L "$wt/node_modules" ]; }; then
+  echo "FAIL a stale borrowed symlink should be replaced by a real node_modules"; fail=1
+fi
 [ -d "$main/node_modules" ] || { echo "FAIL replacing the symlink must leave the main checkout's node_modules"; fail=1; }
 unset STUB_NPM_CI_EXIT
 git -C "$wt" checkout -q -- package-lock.json
@@ -127,8 +130,9 @@ rm -rf "$wt/node_modules"
 export STUB_NPM_CI_EXIT=0
 run .
 check 0 "falls back to npm ci when neither node_modules is complete"
-[ -f "$wt/node_modules/.complete" ] && [ ! -L "$wt/node_modules" ] \
-  || { echo "FAIL npm ci fallback should leave a real node_modules"; fail=1; }
+if ! { [ -f "$wt/node_modules/.complete" ] && [ ! -L "$wt/node_modules" ]; }; then
+  echo "FAIL npm ci fallback should leave a real node_modules"; fail=1
+fi
 
 rm -rf "$wt/node_modules"
 export STUB_NPM_CI_EXIT=1
@@ -156,14 +160,14 @@ check 3 "exits 3 when no Node >= 22 is found anywhere"
 unset STUB_NODE_MAJOR
 
 later="$scratch/laterbin"; mkdir -p "$later"
-printf '#!/usr/bin/env bash\n[ "$1" = "-e" ] && { echo 22; exit 0; }\necho v22.0.0\n' >"$later/node"
+printf $'#!/usr/bin/env bash\n[ "$1" = "-e" ] && { echo 22; exit 0; }\necho v22.0.0\n' >"$later/node"
 chmod +x "$later/node"
 rm -rf "$wt/node_modules"
 export STUB_NPM_CI_EXIT=0 STUB_NODE_MAJOR=20
 OUT=$(cd "$wt" && PATH="$stubbin:$later:$PATH" bash "$wd" . 2>"$wt/err.log"); CODE=$?
 check 0 "a Node 20 first on PATH and the wanted Node later on PATH uses the later one"
 grep -qx "export PATH=$later:\$PATH" <<<"$OUT" \
-  || { echo "FAIL should export the PATH of the later wanted node"; echo "$OUT" | sed 's/^/    /'; fail=1; }
+  || { echo "FAIL should export the PATH of the later wanted node"; printf '    %s\n' "${OUT//$'\n'/$'\n'    }"; fail=1; }
 unset STUB_NPM_CI_EXIT STUB_NODE_MAJOR
 
 d="$HOME/.nvm/versions/node/v22.9.0/bin"
@@ -174,7 +178,7 @@ export STUB_NODE_MAJOR=20
 run .
 check 0 "no Node >= 22 on PATH, but the newest one under nvm is used"
 grep -qx "export PATH=$d:\$PATH" <<<"$OUT" \
-  || { echo "FAIL should print the nvm bin dir's PATH export line"; echo "$OUT" | sed 's/^/    /'; fail=1; }
+  || { echo "FAIL should print the nvm bin dir's PATH export line"; printf '    %s\n' "${OUT//$'\n'/$'\n'    }"; fail=1; }
 unset STUB_NODE_MAJOR STUB_NPM_CI_EXIT
 rm -rf "$HOME/.nvm"
 
@@ -191,12 +195,12 @@ export STUB_NPM_CI_EXIT=0 STUB_NODE_MAJOR=24
 run .
 check 0 "Node 24 on PATH with Node 22 under nvm"
 grep -qx "export PATH=$d22:\$PATH" <<<"$OUT" \
-  || { echo "FAIL should print the .nvmrc Node 22 PATH, not the Node 24 on PATH"; echo "$OUT" | sed 's/^/    /'; fail=1; }
+  || { echo "FAIL should print the .nvmrc Node 22 PATH, not the Node 24 on PATH"; printf '    %s\n' "${OUT//$'\n'/$'\n'    }"; fail=1; }
 echo 20 >"$wt/.nvmrc"
 mkdir -p "$HOME/.nvm/versions/node/v20.5.0/bin" && cp "$stubbin/node" "$HOME/.nvm/versions/node/v20.5.0/bin/node"
 run .
 grep -qx "export PATH=$HOME/.nvm/versions/node/v20.5.0/bin:\$PATH" <<<"$OUT" \
-  || { echo "FAIL should follow the major version in .nvmrc"; echo "$OUT" | sed 's/^/    /'; fail=1; }
+  || { echo "FAIL should follow the major version in .nvmrc"; printf '    %s\n' "${OUT//$'\n'/$'\n'    }"; fail=1; }
 rm -f "$wt/.nvmrc"
 rm -rf "$HOME/.nvm/versions/node/v20.5.0" "$d22"
 run .
@@ -228,14 +232,16 @@ check 0 "a borrowed link made by a concurrent run between rm and ln is replaced"
 
 OUT=$(cd "$main" && bash "$wd" client 2>"$wt/err.log"); CODE=$?
 check 0 "a run in the main checkout keeps a complete node_modules"
-[ -d "$main/client/node_modules" ] && [ ! -L "$main/client/node_modules" ] \
-  || { echo "FAIL the main checkout must keep its own node_modules, never a link to itself"; fail=1; }
+if ! { [ -d "$main/client/node_modules" ] && [ ! -L "$main/client/node_modules" ]; }; then
+  echo "FAIL the main checkout must keep its own node_modules, never a link to itself"; fail=1
+fi
 rm -f "$main/client/node_modules/.complete"
 export STUB_NPM_CI_EXIT=0
 OUT=$(cd "$main" && bash "$wd" client 2>"$wt/err.log"); CODE=$?
 check 0 "an incomplete node_modules in the main checkout is reinstalled, not borrowed from itself"
-[ ! -L "$main/client/node_modules" ] && [ -f "$main/client/node_modules/.complete" ] \
-  || { echo "FAIL the main checkout should npm ci, not link to itself"; fail=1; }
+if ! { [ ! -L "$main/client/node_modules" ] && [ -f "$main/client/node_modules/.complete" ]; }; then
+  echo "FAIL the main checkout should npm ci, not link to itself"; fail=1
+fi
 unset STUB_NPM_CI_EXIT
 rm -rf "$wt/sub" "$wt/client" "$wt/services" "$main/client" "$main/services"
 
