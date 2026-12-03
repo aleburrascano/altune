@@ -68,35 +68,29 @@ func hashKey(prefix, nameKey string) string {
 	return fmt.Sprintf("%s%x", prefix, h[:16])
 }
 
-func NewRedisNameKeyedCache[T any](client *goredis.Client, posPrefix, negPrefix string, posTTL, negTTL time.Duration, empty func() T, opts ...Option) *RedisNameKeyedCache[T] {
+func NewRedisNameKeyedCache[T any](client *goredis.Client, signal *Signal, posPrefix, negPrefix string, posTTL, negTTL time.Duration, empty func() T) (*RedisNameKeyedCache[T], error) {
+	base, err := newRedisJSON(client, signal)
+	if err != nil {
+		return nil, err
+	}
 	return &RedisNameKeyedCache[T]{
-		redisJSON: newRedisJSON(client, opts),
+		redisJSON: base,
 		posPrefix: posPrefix,
 		negPrefix: negPrefix,
 		posTTL:    posTTL,
 		negTTL:    negTTL,
 		empty:     empty,
-	}
+	}, nil
 }
 
-func NewRedisDeezerEnrichmentCache(client *goredis.Client, opts ...Option) *RedisNameKeyedCache[domain.DeezerEnrichment] {
-	return &RedisNameKeyedCache[domain.DeezerEnrichment]{
-		redisJSON: newRedisJSON(client, opts),
-		posPrefix: "discovery:dzenrich:v3:",
-		negPrefix: "discovery:dzenrich:neg:v3:",
-		posTTL:    nameKeyedPositiveTTL,
-		negTTL:    nameKeyedNegativeTTL,
-		empty:     domain.EmptyDeezerEnrichment,
-	}
+func NewRedisDeezerEnrichmentCache(client *goredis.Client, signal *Signal) (*RedisNameKeyedCache[domain.DeezerEnrichment], error) {
+	return NewRedisNameKeyedCache(client, signal,
+		"discovery:dzenrich:v3:", "discovery:dzenrich:neg:v3:",
+		nameKeyedPositiveTTL, nameKeyedNegativeTTL, domain.EmptyDeezerEnrichment)
 }
 
-func NewRedisDeezerLyricsCache(client *goredis.Client, opts ...Option) *RedisNameKeyedCache[domain.DeezerLyrics] {
-	return &RedisNameKeyedCache[domain.DeezerLyrics]{
-		redisJSON: newRedisJSON(client, opts),
-		posPrefix: "discovery:dzlyrics:v2:",
-		negPrefix: "discovery:dzlyrics:neg:v2:",
-		posTTL:    lyricsPositiveTTL,
-		negTTL:    nameKeyedNegativeTTL,
-		empty:     domain.EmptyDeezerLyrics,
-	}
+func NewRedisDeezerLyricsCache(client *goredis.Client, signal *Signal) (*RedisNameKeyedCache[domain.DeezerLyrics], error) {
+	return NewRedisNameKeyedCache(client, signal,
+		"discovery:dzlyrics:v2:", "discovery:dzlyrics:neg:v2:",
+		lyricsPositiveTTL, nameKeyedNegativeTTL, domain.EmptyDeezerLyrics)
 }

@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/telemetry"
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 	"sync"
@@ -46,15 +47,7 @@ func NewSignal(ops *telemetry.LabeledCounter, now clock.Func) *Signal {
 	return &Signal{ops: ops, now: now, lastLog: map[string]time.Time{}}
 }
 
-func newDefaultSignal() *Signal {
-	return NewSignal(telemetry.NewRegistry().LabeledCounter("discovery_cache_ops"), clock.Now)
-}
-
-type Option func(*redisJSON)
-
-func WithSignal(s *Signal) Option {
-	return func(r *redisJSON) { r.signal = s }
-}
+var ErrSignalRequired = errors.New("cache needs its signal, build one with NewSignal")
 
 func kindOf(key string) CacheKind {
 	parts := strings.SplitN(key, ":", cacheKeyParts)

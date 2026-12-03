@@ -128,9 +128,9 @@ type NewTrackInput struct {
 	Artist          string
 	Album           string
 	ArtworkURL      *string
-	Year            *int
+	Year            *Year
 	Genre           *string
-	TrackNumber     *int
+	TrackNumber     *TrackNumber
 	ISRC            *string
 	FeaturedArtists []FeaturedArtist
 	IdempotencyKey  *string
@@ -155,11 +155,6 @@ func NewTrack(in NewTrackInput, wallClock func() time.Time, source ids.Source) (
 	if err := validateTrackText(resolved, "album"); err != nil {
 		return nil, err
 	}
-	if in.Year != nil {
-		if err := ValidateYear(*in.Year, wallClock()); err != nil {
-			return nil, err
-		}
-	}
 	now := wallClock().UTC()
 	return &Track{
 		id:                   source.NewTrackId(),
@@ -172,9 +167,9 @@ func NewTrack(in NewTrackInput, wallClock func() time.Time, source ids.Source) (
 		acquisitionStartedAt: &now,
 		dedupKey:             computeDedupKey(title, artist, resolved),
 		artworkURL:           in.ArtworkURL,
-		year:                 in.Year,
+		year:                 optionalInt(in.Year),
 		genre:                in.Genre,
-		trackNumber:          in.TrackNumber,
+		trackNumber:          optionalInt(in.TrackNumber),
 		isrc:                 in.ISRC,
 		featuredArtists:      in.FeaturedArtists,
 		idempotencyKey:       in.IdempotencyKey,
@@ -433,7 +428,7 @@ func (t *Track) RelabelAsRecording(mbid MBID, title, album string, year int, isr
 		return err
 	}
 	if year != 0 {
-		if err := ValidateYear(year, wallClock()); err != nil {
+		if _, err := NewYear(year, wallClock()); err != nil {
 			return err
 		}
 	}
@@ -447,17 +442,21 @@ func (t *Track) RelabelAsRecording(mbid MBID, title, album string, year int, isr
 	return nil
 }
 
-const minPlausibleYear = 1860
-
-func PlausibleYear(year int, now time.Time) bool {
-	return year >= minPlausibleYear && year <= now.UTC().Year()+1
+func (t *Track) FillTrackNumber(n TrackNumber) bool {
+	if t.trackNumber != nil {
+		return false
+	}
+	value := n.Int()
+	t.trackNumber = &value
+	return true
 }
 
-func ValidateYear(year int, now time.Time) error {
-	if !PlausibleYear(year, now) {
-		return NewValidationError("year is implausible")
+func optionalInt[T ~int](v *T) *int {
+	if v == nil {
+		return nil
 	}
-	return nil
+	n := int(*v)
+	return &n
 }
 
 func (t *Track) setRelabelOptionals(year int, isrc string, durationSeconds float64) {

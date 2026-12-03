@@ -326,21 +326,24 @@ func provenIdentity(a, b domain.SearchResult) (proven domain.SearchResult, ok bo
 	}
 }
 
-const (
-	versionToleranceFloorSeconds = 5
-	versionToleranceFraction     = 0.03
-)
-
 func sameVersionIdentity(a, b domain.SearchResult) bool {
 	title := music.NormalizeForIdentity(a.Title)
 	if title == "" || title != music.NormalizeForIdentity(b.Title) {
 		return false
 	}
-	if a.Duration == 0 || b.Duration == 0 {
+	first, second := lengthOfResult(a), lengthOfResult(b)
+	if !first.Known() || !second.Known() {
 		return true
 	}
-	tolerance := math.Max(versionToleranceFloorSeconds, versionToleranceFraction*math.Max(float64(a.Duration), float64(b.Duration)))
-	return math.Abs(float64(a.Duration-b.Duration)) <= tolerance
+	return first.SameVersion(second)
+}
+
+func lengthOfResult(r domain.SearchResult) music.TrackLength {
+	length, err := music.TrackLengthOf(float64(r.Duration))
+	if err != nil {
+		return music.TrackLength{}
+	}
+	return length
 }
 
 func completenessOf(r domain.SearchResult) int {

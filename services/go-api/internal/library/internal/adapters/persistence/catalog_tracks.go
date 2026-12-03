@@ -12,7 +12,6 @@ var (
 	_ ports.TrackBatchGetter         = (*PostgresCatalogTrackRepository)(nil)
 	_ ports.TrackLister              = (*PostgresCatalogTrackRepository)(nil)
 	_ ports.TrackUpdater             = (*PostgresCatalogTrackRepository)(nil)
-	_ ports.TrackNumberSetter        = (*PostgresCatalogTrackRepository)(nil)
 	_ ports.TrackDeleter             = (*PostgresCatalogTrackRepository)(nil)
 	_ ports.TrackAudioDeleter        = (*PostgresCatalogTrackRepository)(nil)
 	_ ports.TrackReadWriter          = (*PostgresCatalogTrackRepository)(nil)

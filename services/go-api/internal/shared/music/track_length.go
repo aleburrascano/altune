@@ -30,6 +30,13 @@ func (l TrackLength) allowance() float64 {
 	return math.Max(sameRecordingSlackSeconds, l.seconds*sameRecordingShareOfLength)
 }
 
+func (l TrackLength) SameVersion(other TrackLength) bool {
+	if other.seconds > l.seconds {
+		return other.SameRecording(l)
+	}
+	return l.SameRecording(other)
+}
+
 func (l TrackLength) SameRecording(actual TrackLength) bool {
 	if !l.Known() || !actual.Known() {
 		return false

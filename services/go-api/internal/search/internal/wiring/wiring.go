@@ -144,6 +144,7 @@ type storeSet struct {
 	Pool          persistence.Database
 	Redis         *goredis.Client
 	CacheOps      *telemetry.LabeledCounter
+	Signal        *cache.Signal
 	Events        *persistence.PostgresEventStore
 	History       *persistence.PostgresSearchHistoryRepository
 	SpellingHints ports.SpellingHintsStore
@@ -151,55 +152,41 @@ type storeSet struct {
 }
 
 func newStoreSet(d Deps) (storeSet, error) {
+	signal := cache.NewSignal(d.CacheOps, clock.Now)
 	var vocabulary ports.SpellingHintsStore
 	if d.Redis != nil {
-		store, err := newVocabularyStore(d.Redis, d.CacheOps)
+		store, err := newVocabularyStore(d.Redis, signal)
 		if err != nil {
 			return storeSet{}, err
 		}
 		vocabulary = store
 	}
+	var identities ports.IdentityStore
+	if d.Pool != nil {
+		store, err := cache.NewRedisIdentityStore(persistence.NewPostgresIdentityStore(d.Pool), d.Redis, signal)
+		if err != nil {
+			return storeSet{}, fmt.Errorf("build the identity store: %w", err)
+		}
+		identities = store
+	}
 	return storeSet{
 		Pool:          d.Pool,
 		Redis:         d.Redis,
 		CacheOps:      d.CacheOps,
+		Signal:        signal,
 		Events:        persistence.NewPostgresEventStore(d.Pool, clock.Now),
 		History:       persistence.NewPostgresSearchHistoryRepository(d.Pool),
 		SpellingHints: vocabulary,
-		Identities:    identityStoreOf(d),
+		Identities:    identities,
 	}, nil
 }
 
-func identityStoreOf(d Deps) ports.IdentityStore {
-	if d.Pool == nil {
-		return nil
-	}
-	return cache.NewRedisIdentityStore(persistence.NewPostgresIdentityStore(d.Pool), d.Redis, cacheOption(d.CacheOps))
-}
-
-func newVocabularyStore(redis *goredis.Client, cacheOps *telemetry.LabeledCounter) (ports.SpellingHintsStore, error) {
-	store, err := cache.NewVocabularyStore(
-		redis,
-		music.NormalizeForMatch,
-		domain.MetaphoneKey,
-		cache.WithVocabSignal(cache.NewSignal(cacheOps, clock.Now)),
-	)
+func newVocabularyStore(redis *goredis.Client, signal *cache.Signal) (ports.SpellingHintsStore, error) {
+	store, err := cache.NewVocabularyStore(redis, signal, music.NormalizeForMatch, domain.MetaphoneKey)
 	if err != nil {
 		return nil, fmt.Errorf("build the vocabulary store: %w", err)
 	}
 	return store, nil
-}
-
-func (s storeSet) option() cache.Option {
-	return cacheOption(s.CacheOps)
-}
-
-func cacheOption(cacheOps *telemetry.LabeledCounter) cache.Option {
-	return cache.WithSignal(cache.NewSignal(cacheOps, clock.Now))
-}
-
-func (s storeSet) trackerIndex() *cache.RedisTrackerIndexCache {
-	return cache.NewRedisTrackerIndexCache(s.Redis, s.option())
 }
 
 type recordingAuthority interface {
@@ -809,7 +796,11 @@ func (t *providerTable) addTrackers(apiKey, hubSheetID string, c providerClients
 		t.add(switchedOff(rowTrackers, "GOOGLE_SHEETS_API_KEY is empty"))
 		return nil
 	}
-	client, err := fansheets.NewClient(c.ProviderCalls, apiKey, hubSheetID, st.trackerIndex())
+	index, err := cache.NewRedisTrackerIndexCache(st.Redis, st.Signal)
+	if err != nil {
+		return fmt.Errorf("build the tracker index cache: %w", err)
+	}
+	client, err := fansheets.NewClient(c.ProviderCalls, apiKey, hubSheetID, index)
 	if err != nil {
 		return fmt.Errorf("build the tracker sheet client: %w", err)
 	}
@@ -927,7 +918,10 @@ func newEnrichment(t *providerTable, s storeSet, artwork ports.TaggingArtworkLoo
 	if enricher == nil {
 		return handler.UnconfiguredEnrichment{}, nil
 	}
-	enrichmentCache := cache.NewRedisEnrichmentCache(s.Redis, s.option())
+	enrichmentCache, err := cache.NewRedisEnrichmentCache(s.Redis, s.Signal)
+	if err != nil {
+		return nil, fmt.Errorf("build the enrichment cache: %w", err)
+	}
 	r0, err := service.NewEnrichmentService(enricher, artwork, enrichmentCache, enrichmentCache)
 	if err != nil {
 		return r0, fmt.Errorf("new enrichment service: %w", err)
@@ -937,11 +931,19 @@ func newEnrichment(t *providerTable, s storeSet, artwork ports.TaggingArtworkLoo
 
 func newDetailEnrichers(t *providerTable, s storeSet) (handler.DetailEnrichers, error) {
 	deezerRow := t.named(rowDeezer)
-	deezerEnrichment, err := service.NewDeezerEnrichmentService(deezerRow.deezerDetails, cache.NewRedisDeezerEnrichmentCache(s.Redis, s.option()))
+	deezerCache, err := cache.NewRedisDeezerEnrichmentCache(s.Redis, s.Signal)
+	if err != nil {
+		return handler.DetailEnrichers{}, fmt.Errorf("build the deezer enrichment cache: %w", err)
+	}
+	deezerEnrichment, err := service.NewDeezerEnrichmentService(deezerRow.deezerDetails, deezerCache)
 	if err != nil {
 		return handler.DetailEnrichers{}, fmt.Errorf("build the deezer enrichment service: %w", err)
 	}
-	lyrics, err := service.NewLyricsService(deezerRow.lyrics, cache.NewRedisDeezerLyricsCache(s.Redis, s.option()))
+	lyricsCache, err := cache.NewRedisDeezerLyricsCache(s.Redis, s.Signal)
+	if err != nil {
+		return handler.DetailEnrichers{}, fmt.Errorf("build the lyrics cache: %w", err)
+	}
+	lyrics, err := service.NewLyricsService(deezerRow.lyrics, lyricsCache)
 	if err != nil {
 		return handler.DetailEnrichers{}, fmt.Errorf("build the lyrics service: %w", err)
 	}
@@ -975,7 +977,9 @@ func newSearchService(ctx context.Context, w wiring, breaker *service.CircuitBre
 		return nil, err
 	}
 	planIdentityAndFavorites(p, w.stores)
-	planResultCaches(p, w.deps.Search, w.stores)
+	if err := planResultCaches(p, w.deps.Search, w.stores); err != nil {
+		return nil, err
+	}
 	planEnrichmentCaches(p, w.stores)
 	planVocabulary(p, w.stores)
 	if err := planRecording(p, w); err != nil {
@@ -1072,13 +1076,15 @@ func newArtworkFiller(w wiring) (*service.ArtworkFiller, error) {
 		}
 		return r0, nil
 	}
-	r0, err := service.NewArtworkFiller(
-		w.artwork,
-		cache.NewRedisArtworkCache(s.Redis, s.option()),
-		identities,
-		cache.NewRedisEnrichmentCache(s.Redis, s.option()),
-		w.deps.Tracker,
-	)
+	artworkCache, err := cache.NewRedisArtworkCache(s.Redis, s.Signal)
+	if err != nil {
+		return nil, fmt.Errorf("build the artwork cache: %w", err)
+	}
+	enrichmentCache, err := cache.NewRedisEnrichmentCache(s.Redis, s.Signal)
+	if err != nil {
+		return nil, fmt.Errorf("build the enrichment cache: %w", err)
+	}
+	r0, err := service.NewArtworkFiller(w.artwork, artworkCache, identities, enrichmentCache, w.deps.Tracker)
 	if err != nil {
 		return r0, fmt.Errorf("new artwork filler: %w", err)
 	}
@@ -1095,16 +1101,29 @@ func planIdentityAndFavorites(p *searchPlan, s storeSet) {
 	}
 }
 
-func planResultCaches(p *searchPlan, settings SearchSettings, s storeSet) {
+func planResultCaches(p *searchPlan, settings SearchSettings, s storeSet) error {
 	if s.Redis == nil {
-		return
+		return nil
 	}
-	p.collaborators.ResultCache = cache.NewRedisResultCache(s.Redis, s.option())
+	results, err := cache.NewRedisResultCache(s.Redis, s.Signal)
+	if err != nil {
+		return fmt.Errorf("build the result cache: %w", err)
+	}
+	p.collaborators.ResultCache = results
 	p.choose("result_cache")
-	p.collaborators.ProviderCache = cache.NewRedisProviderResultCache(s.Redis, settings.ProviderCacheTTL, s.option())
+	providers, err := cache.NewRedisProviderResultCache(s.Redis, s.Signal, settings.ProviderCacheTTL)
+	if err != nil {
+		return fmt.Errorf("build the provider result cache: %w", err)
+	}
+	p.collaborators.ProviderCache = providers
 	p.choose("provider_result_cache")
-	p.collaborators.HeldSlates = cache.NewRedisHeldSlateCache(s.Redis, s.option())
+	slates, err := cache.NewRedisHeldSlateCache(s.Redis, s.Signal)
+	if err != nil {
+		return fmt.Errorf("build the held slate cache: %w", err)
+	}
+	p.collaborators.HeldSlates = slates
 	p.choose("held_slate_cache")
+	return nil
 }
 
 func planEnrichmentCaches(p *searchPlan, s storeSet) {
@@ -1187,7 +1206,11 @@ func unreleasedStorage(ctx context.Context, d Deps, s storeSet) (service.Storage
 		}
 		return storage, storage, true, nil
 	}
-	storage, err := service.NewCachedStorage(cache.NewRedisUnreleasedCache(s.Redis, s.option()))
+	unreleasedCache, err := cache.NewRedisUnreleasedCache(s.Redis, s.Signal)
+	if err != nil {
+		return nil, nil, false, fmt.Errorf("build the unreleased cache: %w", err)
+	}
+	storage, err := service.NewCachedStorage(unreleasedCache)
 	if err != nil {
 		return nil, nil, false, fmt.Errorf("build the unreleased cache storage: %w", err)
 	}

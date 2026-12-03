@@ -9,11 +9,13 @@ import (
 	"fmt"
 )
 
+const setTrackNumberAttempts = 3
+
 type SetTrackNumberService struct {
-	trackRepo ports.TrackNumberFiller
+	trackRepo ports.TrackReadWriter
 }
 
-func NewSetTrackNumberService(trackRepo ports.TrackNumberFiller) *SetTrackNumberService {
+func NewSetTrackNumberService(trackRepo ports.TrackReadWriter) *SetTrackNumberService {
 	return &SetTrackNumberService{trackRepo: trackRepo}
 }
 
@@ -23,26 +25,31 @@ func (s *SetTrackNumberService) Execute(
 	trackId domain.TrackId,
 	trackNumber int,
 ) (updated bool, err error) {
-	if err := domain.ValidateTrackNumber(trackNumber); err != nil {
+	number, err := domain.NewTrackNumber(trackNumber)
+	if err != nil {
 		return false, fmt.Errorf("validate track number: %w", err)
 	}
-	updated, err = s.trackRepo.SetTrackNumber(ctx, trackId, userId, trackNumber)
+	for range setTrackNumberAttempts {
+		updated, err = s.fill(ctx, userId, trackId, number)
+		if !errors.Is(err, domain.ErrTrackVersionConflict) {
+			return updated, err
+		}
+	}
+	return false, fmt.Errorf("set track number: exhausted %d attempts: %w", setTrackNumberAttempts,
+		errors.Join(domain.ErrCatalogTemporarilyUnavailable, err))
+}
+
+func (s *SetTrackNumberService) fill(ctx context.Context, userId ids.UserId, trackId domain.TrackId, number domain.TrackNumber) (bool, error) {
+	track, err := s.trackRepo.GetByID(ctx, trackId, userId)
 	if err != nil {
 		return false, wrapRepoError(ctx, "set track number", err)
 	}
-	if updated {
-		return true, nil
+	expectedVersion := track.Version()
+	if !track.FillTrackNumber(number) {
+		return false, nil
 	}
-	return false, s.requireOwnedTrack(ctx, userId, trackId)
-}
-
-func (s *SetTrackNumberService) requireOwnedTrack(ctx context.Context, userId ids.UserId, trackId domain.TrackId) error {
-	_, err := s.trackRepo.GetByID(ctx, trackId, userId)
-	if errors.Is(err, domain.ErrTrackNotFound) {
-		return domain.ErrTrackNotFound
+	if err := s.trackRepo.Update(ctx, track, expectedVersion); err != nil {
+		return false, wrapRepoError(ctx, "set track number", err)
 	}
-	if err != nil {
-		return fmt.Errorf("set track number: lookup: %w", err)
-	}
-	return nil
+	return true, nil
 }

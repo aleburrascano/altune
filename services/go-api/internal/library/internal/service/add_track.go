@@ -72,7 +72,11 @@ func MustNewAddTrackService(trackRepo ports.TrackAddUpdater, publisher ports.Tra
 }
 
 func (s *AddTrackService) Execute(ctx context.Context, userId ids.UserId, input AddTrackInput) (*AddTrackOutput, error) {
-	if err := validateAddTrackInput(input, s.now()); err != nil {
+	values, err := parseTrackValues(input, s.now())
+	if err != nil {
+		return nil, err
+	}
+	if err := validateAddTrackInput(input); err != nil {
 		return nil, err
 	}
 	track, err := domain.NewTrack(domain.NewTrackInput{
@@ -81,9 +85,9 @@ func (s *AddTrackService) Execute(ctx context.Context, userId ids.UserId, input 
 		Artist:          input.Artist,
 		Album:           input.Album,
 		ArtworkURL:      input.ArtworkURL,
-		Year:            input.Year,
+		Year:            values.year,
 		Genre:           input.Genre,
-		TrackNumber:     input.TrackNumber,
+		TrackNumber:     values.trackNumber,
 		ISRC:            input.ISRC,
 		FeaturedArtists: input.FeaturedArtists,
 		IdempotencyKey:  input.IdempotencyKey,
@@ -170,59 +174,41 @@ func whenGiven[T any](value *T, apply func(T) error) error {
 	return apply(*value)
 }
 
-func validateAddTrackNumbers(input AddTrackInput, now time.Time) error {
-	if err := whenGiven(input.TrackNumber, domain.ValidateTrackNumber); err != nil {
-		return err
-	}
-	if err := whenGiven(input.DurationSeconds, func(seconds float64) error {
-		if _, err := domain.TrackLengthOf(seconds); err != nil {
-			return fmt.Errorf("track length of: %w", err)
-		}
-		return nil
-	}); err != nil {
-		return err
-	}
-	if input.Year == nil {
-		return nil
-	}
-	if err := domain.ValidateYear(*input.Year, now); err != nil {
-		return fmt.Errorf("validate year: %w", err)
-	}
-	return nil
+type trackValues struct {
+	year        *domain.Year
+	trackNumber *domain.TrackNumber
 }
 
-func validateAddTrackInput(input AddTrackInput, now time.Time) error {
-	if err := validateAddTrackNumbers(input, now); err != nil {
-		return err
+func parseTrackValues(input AddTrackInput, now time.Time) (trackValues, error) {
+	var values trackValues
+	if input.TrackNumber != nil {
+		n, err := domain.NewTrackNumber(*input.TrackNumber)
+		if err != nil {
+			return trackValues{}, fmt.Errorf("validate track number: %w", err)
+		}
+		values.trackNumber = &n
 	}
+	if input.Year != nil {
+		y, err := domain.NewYear(*input.Year, now)
+		if err != nil {
+			return trackValues{}, fmt.Errorf("validate year: %w", err)
+		}
+		values.year = &y
+	}
+	return values, nil
+}
+
+func validateAddTrackInput(input AddTrackInput) error {
 	if err := validateAddTrackText(input); err != nil {
 		return err
 	}
 	if err := domain.ValidateFeaturedArtists(input.FeaturedArtists); err != nil {
 		return fmt.Errorf("validate featured artists: %w", err)
 	}
-	if err := validateCatalogIdentity(input); err != nil {
-		return err
-	}
 	if err := whenGiven(input.SourceURL, domain.ValidateSourceURL); err != nil {
 		return err
 	}
 	return whenGiven(input.IdempotencyKey, domain.ValidateIdempotencyKey)
-}
-
-func validateCatalogIdentity(input AddTrackInput) error {
-	if err := whenGiven(input.CatalogMBID, func(mbid domain.MBID) error {
-		if _, err := domain.NormalizeCatalogMBID(mbid); err != nil {
-			return fmt.Errorf("normalize catalog mbid: %w", err)
-		}
-		return nil
-	}); err != nil {
-		return err
-	}
-	if _, err := domain.NormalizeCatalogSources(input.CatalogSources); err != nil {
-		return fmt.Errorf("normalize catalog sources: %w", err)
-	}
-	return nil
 }
 
 func validateAddTrackText(input AddTrackInput) error {

@@ -33,28 +33,22 @@ func NoMetaphone(string) string { return "" }
 
 func NewVocabularyStore(
 	client *goredis.Client,
+	signal *Signal,
 	normalize NormalizeFunc,
 	metaphone MetaphoneFunc,
-	opts ...VocabStoreOption,
 ) (*RedisVocabularyStore, error) {
 	if normalize == nil || metaphone == nil {
 		return nil, domain.ErrVocabularyStoreCollaboratorRequired
 	}
-	s := &RedisVocabularyStore{
-		redisJSON: newRedisJSON(client, nil),
+	base, err := newRedisJSON(client, signal)
+	if err != nil {
+		return nil, err
+	}
+	return &RedisVocabularyStore{
+		redisJSON: base,
 		normalize: normalize,
 		metaphone: metaphone,
-	}
-	for _, opt := range opts {
-		opt(s)
-	}
-	return s, nil
-}
-
-type VocabStoreOption func(*RedisVocabularyStore)
-
-func WithVocabSignal(sig *Signal) VocabStoreOption {
-	return func(s *RedisVocabularyStore) { s.signal = sig }
+	}, nil
 }
 
 func (s *RedisVocabularyStore) buildNorm(e domain.SpellingHintsEntry) string {

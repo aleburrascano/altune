@@ -26,24 +26,28 @@ func newRedisResultCache(
 	client *goredis.Client,
 	prefix string,
 	ttl time.Duration,
-	opts []Option,
-) *RedisResultCache {
+	signal *Signal,
+) (*RedisResultCache, error) {
+	base, err := newRedisJSON(client, signal)
+	if err != nil {
+		return nil, err
+	}
 	return &RedisResultCache{
 		base: RedisNameKeyedCache[[]domain.SearchResult]{
-			redisJSON: newRedisJSON(client, opts),
+			redisJSON: base,
 			posPrefix: prefix,
 			posTTL:    ttl,
 			empty:     func() []domain.SearchResult { return nil },
 		},
-	}
+	}, nil
 }
 
-func NewRedisResultCache(client *goredis.Client, opts ...Option) *RedisResultCache {
-	return newRedisResultCache(client, resultCachePrefix, resultCacheTTL, opts)
+func NewRedisResultCache(client *goredis.Client, signal *Signal) (*RedisResultCache, error) {
+	return newRedisResultCache(client, resultCachePrefix, resultCacheTTL, signal)
 }
 
-func NewRedisHeldSlateCache(client *goredis.Client, opts ...Option) *RedisResultCache {
-	return newRedisResultCache(client, heldSlatePrefix, heldSlateTTL, opts)
+func NewRedisHeldSlateCache(client *goredis.Client, signal *Signal) (*RedisResultCache, error) {
+	return newRedisResultCache(client, heldSlatePrefix, heldSlateTTL, signal)
 }
 
 func (c *RedisResultCache) Get(ctx context.Context, key string) ([]domain.SearchResult, bool) {
@@ -64,8 +68,12 @@ type RedisProviderResultCache struct {
 	ttl time.Duration
 }
 
-func NewRedisProviderResultCache(client *goredis.Client, ttl time.Duration, opts ...Option) *RedisProviderResultCache {
-	return &RedisProviderResultCache{redisJSON: newRedisJSON(client, opts), ttl: ttl}
+func NewRedisProviderResultCache(client *goredis.Client, signal *Signal, ttl time.Duration) (*RedisProviderResultCache, error) {
+	base, err := newRedisJSON(client, signal)
+	if err != nil {
+		return nil, err
+	}
+	return &RedisProviderResultCache{redisJSON: base, ttl: ttl}, nil
 }
 
 func (c *RedisProviderResultCache) Get(ctx context.Context, provider domain.ProviderName, key string) ([]domain.SearchResult, bool) {

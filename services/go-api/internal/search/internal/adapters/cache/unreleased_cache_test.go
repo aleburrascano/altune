@@ -10,7 +10,7 @@ import (
 )
 
 func TestRedisUnreleasedCache_DisabledClientNeverHits(t *testing.T) {
-	c := cache.NewRedisUnreleasedCache(nil)
+	c := built(cache.NewRedisUnreleasedCache(nil, testSignal()))
 	ctx := context.Background()
 
 	if err := c.Set(ctx, domain.ProviderDeezer, "1", "artist", []domain.UnreleasedSong{{GeniusID: 1}}, time.Hour); err != nil {
@@ -23,7 +23,7 @@ func TestRedisUnreleasedCache_DisabledClientNeverHits(t *testing.T) {
 
 func TestRedisUnreleasedCache_RoundTripsUnderTheV9KeyWithTheGivenTTL(t *testing.T) {
 	server, client := newRedis(t)
-	c := cache.NewRedisUnreleasedCache(client)
+	c := built(cache.NewRedisUnreleasedCache(client, testSignal()))
 	ctx := context.Background()
 	want := []domain.UnreleasedSong{{GeniusID: 5, Title: "Cancun", GeniusURL: "https://genius.com/c", HasMedia: new(true), AudioLinks: []domain.AudioLink{{Provider: "youtube", URL: "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}}}}
 
@@ -40,7 +40,7 @@ func TestRedisUnreleasedCache_RoundTripsUnderTheV9KeyWithTheGivenTTL(t *testing.
 
 func TestRedisUnreleasedCache_KeyDependsOnProviderIDAndArtistName(t *testing.T) {
 	_, client := newRedis(t)
-	c := cache.NewRedisUnreleasedCache(client)
+	c := built(cache.NewRedisUnreleasedCache(client, testSignal()))
 	ctx := context.Background()
 	if err := c.Set(ctx, domain.ProviderDeezer, "1", "right name", []domain.UnreleasedSong{{GeniusID: 1}}, time.Hour); err != nil {
 		t.Fatalf("Set: %v", err)
@@ -59,7 +59,7 @@ func TestRedisUnreleasedCache_KeyDependsOnProviderIDAndArtistName(t *testing.T) 
 
 func TestRedisUnreleasedCache_IgnoresEntriesWrittenUnderTheUnversionedKey(t *testing.T) {
 	server, client := newRedis(t)
-	c := cache.NewRedisUnreleasedCache(client)
+	c := built(cache.NewRedisUnreleasedCache(client, testSignal()))
 	if err := server.Set("unreleased:songs:deezer:13631667:don toliver", `[{"genius_id":9,"title":"Released Single"}]`); err != nil {
 		t.Fatalf("seed legacy entry: %v", err)
 	}

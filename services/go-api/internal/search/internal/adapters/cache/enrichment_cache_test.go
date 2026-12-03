@@ -15,7 +15,7 @@ const (
 )
 
 func TestRedisEnrichmentCache_NilClientNoOp(t *testing.T) {
-	c := cache.NewRedisEnrichmentCache(nil)
+	c := built(cache.NewRedisEnrichmentCache(nil, testSignal()))
 	ctx := context.Background()
 
 	if _, found, err := c.Get(ctx, domain.ResultKindAlbum, "mbid"); found || err != nil {
@@ -40,7 +40,7 @@ func TestRedisEnrichmentCache_NilClientNoOp(t *testing.T) {
 
 func TestRedisEnrichmentCache_StoresEachFamilyUnderItsKeyAndTTL(t *testing.T) {
 	server, client := newRedis(t)
-	c := cache.NewRedisEnrichmentCache(client)
+	c := built(cache.NewRedisEnrichmentCache(client, testSignal()))
 	ctx := context.Background()
 
 	if err := c.Set(ctx, domain.ResultKindAlbum, "abc", domain.MusicBrainzEnrichment{MBID: "abc"}); err != nil {
@@ -66,7 +66,7 @@ func TestRedisEnrichmentCache_StoresEachFamilyUnderItsKeyAndTTL(t *testing.T) {
 
 func TestRedisEnrichmentCache_PositiveRoundTrip(t *testing.T) {
 	_, client := newRedis(t)
-	c := cache.NewRedisEnrichmentCache(client)
+	c := built(cache.NewRedisEnrichmentCache(client, testSignal()))
 	ctx := context.Background()
 
 	mbid := domain.MusicBrainzID("qa-mbid")
@@ -109,7 +109,7 @@ func TestRedisEnrichmentCache_PositiveRoundTrip(t *testing.T) {
 
 func TestRedisEnrichmentCache_AMissReturnsTheEmptyEnrichment(t *testing.T) {
 	_, client := newRedis(t)
-	c := cache.NewRedisEnrichmentCache(client)
+	c := built(cache.NewRedisEnrichmentCache(client, testSignal()))
 
 	got, hit, err := c.Get(context.Background(), domain.ResultKindAlbum, "never-set")
 	if hit || err != nil {
@@ -122,7 +122,7 @@ func TestRedisEnrichmentCache_AMissReturnsTheEmptyEnrichment(t *testing.T) {
 
 func TestRedisEnrichmentCache_NegativePath(t *testing.T) {
 	_, client := newRedis(t)
-	c := cache.NewRedisEnrichmentCache(client)
+	c := built(cache.NewRedisEnrichmentCache(client, testSignal()))
 	ctx := context.Background()
 	nameKey := "qa-neg|name"
 
@@ -144,7 +144,7 @@ func TestRedisEnrichmentCache_NegativePath(t *testing.T) {
 }
 
 func TestRedisEnrichmentCache_SetNegativeReturnsTheRedisError(t *testing.T) {
-	c := cache.NewRedisEnrichmentCache(unreachableRedisClient(t))
+	c := built(cache.NewRedisEnrichmentCache(unreachableRedisClient(t), testSignal()))
 	if err := c.SetNegative(context.Background(), domain.ResultKindAlbum, "name"); err == nil {
 		t.Error("SetNegative on an unreachable Redis returned nil, want the error")
 	}
@@ -155,7 +155,7 @@ func TestRedisEnrichmentCache_SetNegativeReturnsTheRedisError(t *testing.T) {
 
 func TestRedisEnrichmentCache_MBIDIndexRoundTrip(t *testing.T) {
 	server, client := newRedis(t)
-	c := cache.NewRedisEnrichmentCache(client)
+	c := built(cache.NewRedisEnrichmentCache(client, testSignal()))
 	ctx := context.Background()
 	nameKey := "kendrick lamar"
 
@@ -191,7 +191,7 @@ func TestRedisEnrichmentCache_MBIDIndexRoundTrip(t *testing.T) {
 
 func TestRedisEnrichmentCache_AnEmptyStoredMBIDIsAMiss(t *testing.T) {
 	server, client := newRedis(t)
-	c := cache.NewRedisEnrichmentCache(client)
+	c := built(cache.NewRedisEnrichmentCache(client, testSignal()))
 	if err := server.Set(kendrickLamarArtistMBIDKey, ""); err != nil {
 		t.Fatalf("seed: %v", err)
 	}

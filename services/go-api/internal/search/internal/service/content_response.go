@@ -33,8 +33,8 @@ func UnservedContentResponse(providerName domain.ProviderName) *ContentFetchResp
 }
 
 func contentFailureStatus(err error) domain.ProviderStatus {
-	var status upstreamStatusCoder
-	if errors.As(err, &status) && status.UpstreamStatus() == statusTooManyRequests {
+	var refusal upstreamRefusal
+	if errors.As(err, &refusal) && refusal.RateLimited() {
 		return domain.ProviderStatusRateLimited
 	}
 	if errors.Is(err, context.DeadlineExceeded) {

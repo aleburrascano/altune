@@ -17,12 +17,11 @@ type redisJSON struct {
 	signal *Signal
 }
 
-func newRedisJSON(client *goredis.Client, opts []Option) redisJSON {
-	r := redisJSON{client: client, signal: newDefaultSignal()}
-	for _, opt := range opts {
-		opt(&r)
+func newRedisJSON(client *goredis.Client, signal *Signal) (redisJSON, error) {
+	if signal == nil {
+		return redisJSON{}, ErrSignalRequired
 	}
-	return r
+	return redisJSON{client: client, signal: signal}, nil
 }
 
 func (r redisJSON) disabled() bool { return r.client == nil }

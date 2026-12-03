@@ -11,6 +11,30 @@ import (
 	"testing"
 )
 
+type conflictingRepo struct {
+	*memory.TrackRepo
+	conflicts int
+}
+
+func (r *conflictingRepo) Update(ctx context.Context, track *domain.Track, expectedVersion int) error {
+	if r.conflicts > 0 {
+		r.conflicts--
+		return domain.ErrTrackVersionConflict
+	}
+	return r.TrackRepo.Update(ctx, track, expectedVersion)
+}
+
+type deletingRepo struct {
+	*memory.TrackRepo
+}
+
+func (r *deletingRepo) Update(ctx context.Context, track *domain.Track, expectedVersion int) error {
+	if _, _, err := r.Delete(ctx, track.ID(), track.UserId()); err != nil {
+		return err
+	}
+	return r.TrackRepo.Update(ctx, track, expectedVersion)
+}
+
 func TestSetTrackNumberService(t *testing.T) {
 	userId := librarytest.UserId()
 
@@ -58,6 +82,42 @@ func TestSetTrackNumberService(t *testing.T) {
 
 		if _, err := svc.Execute(context.Background(), userId, librarytest.NewTrackId(), 4); !errors.Is(err, errLookup) {
 			t.Fatalf("error = %v, want wrapping %v", err, errLookup)
+		}
+	})
+
+	t.Run("a lost version race is retried against the fresh track", func(t *testing.T) {
+		repo := &conflictingRepo{TrackRepo: memory.NewTrackRepo(), conflicts: 1}
+		svc := service.NewSetTrackNumberService(repo)
+		track := librarytest.SeedTrack(t, repo.TrackRepo, userId, "Sicko Mode", "Travis Scott", "ASTROWORLD")
+
+		updated, err := svc.Execute(context.Background(), userId, track.ID(), 3)
+		if err != nil || !updated {
+			t.Fatalf("Execute = (%v, %v), want (true, nil)", updated, err)
+		}
+		if got := repo.Tracks[track.ID().String()].TrackNumber(); got == nil || *got != 3 {
+			t.Fatalf("track number = %v, want 3", got)
+		}
+	})
+
+	t.Run("a version race lost every time is a conflict", func(t *testing.T) {
+		repo := &conflictingRepo{TrackRepo: memory.NewTrackRepo(), conflicts: 100}
+		svc := service.NewSetTrackNumberService(repo)
+		track := librarytest.SeedTrack(t, repo.TrackRepo, userId, "Sicko Mode", "Travis Scott", "ASTROWORLD")
+
+		updated, err := svc.Execute(context.Background(), userId, track.ID(), 3)
+		if updated || !errors.Is(err, domain.ErrTrackVersionConflict) || !errors.Is(err, domain.ErrCatalogTemporarilyUnavailable) {
+			t.Fatalf("Execute = (%v, %v), want (false, a conflict that also reads as temporarily unavailable)", updated, err)
+		}
+	})
+
+	t.Run("a track deleted between the load and the save is not found", func(t *testing.T) {
+		repo := &deletingRepo{TrackRepo: memory.NewTrackRepo()}
+		svc := service.NewSetTrackNumberService(repo)
+		track := librarytest.SeedTrack(t, repo.TrackRepo, userId, "Sicko Mode", "Travis Scott", "ASTROWORLD")
+
+		updated, err := svc.Execute(context.Background(), userId, track.ID(), 3)
+		if updated || !errors.Is(err, domain.ErrTrackNotFound) {
+			t.Fatalf("Execute = (%v, %v), want (false, ErrTrackNotFound)", updated, err)
 		}
 	})
 

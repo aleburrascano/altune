@@ -47,8 +47,12 @@ type RedisArtworkCache struct {
 	redisJSON
 }
 
-func NewRedisArtworkCache(client *goredis.Client, opts ...Option) *RedisArtworkCache {
-	return &RedisArtworkCache{newRedisJSON(client, opts)}
+func NewRedisArtworkCache(client *goredis.Client, signal *Signal) (*RedisArtworkCache, error) {
+	base, err := newRedisJSON(client, signal)
+	if err != nil {
+		return nil, err
+	}
+	return &RedisArtworkCache{base}, nil
 }
 
 func (c *RedisArtworkCache) Get(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (string, domain.ProviderKey, bool, error) {

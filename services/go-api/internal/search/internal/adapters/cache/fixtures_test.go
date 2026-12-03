@@ -1,8 +1,11 @@
 package cache_test
 
 import (
+	"altune/go-api/internal/search/internal/adapters/cache"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
+	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/telemetry"
 	"context"
 	"slices"
 	"sync"
@@ -12,6 +15,17 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	goredis "github.com/redis/go-redis/v9"
 )
+
+func built[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
+}
+
+func testSignal() *cache.Signal {
+	return cache.NewSignal(telemetry.NewRegistry().LabeledCounter("discovery_cache_ops"), clock.Now)
+}
 
 func newRedis(t *testing.T) (*miniredis.Miniredis, *goredis.Client) {
 	t.Helper()

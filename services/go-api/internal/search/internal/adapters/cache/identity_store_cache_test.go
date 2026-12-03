@@ -18,7 +18,7 @@ func TestRedisIdentityStore_Lookup_ReadThroughBackfill(t *testing.T) {
 	inner := &recordingIdentityStore{
 		mbid: "qa-mbid-backfill", xref: map[domain.ProviderKey]string{"deezer": "dz-1"}, found: true,
 	}
-	store := cache.NewRedisIdentityStore(inner, client)
+	store := built(cache.NewRedisIdentityStore(inner, client, testSignal()))
 	ctx := context.Background()
 
 	for i := 1; i <= 2; i++ {
@@ -32,7 +32,7 @@ func TestRedisIdentityStore_Lookup_ReadThroughBackfill(t *testing.T) {
 	}
 
 	missInner := &recordingIdentityStore{}
-	missStore := cache.NewRedisIdentityStore(missInner, client)
+	missStore := built(cache.NewRedisIdentityStore(missInner, client, testSignal()))
 	for i := 1; i <= 2; i++ {
 		if _, _, ok := missStore.LookupByProviderID(ctx, domain.ResultKindAlbum, "deezer", "dz-miss"); ok {
 			t.Fatalf("lookup #%d of unknown id hit, want miss", i)
@@ -46,7 +46,7 @@ func TestRedisIdentityStore_Lookup_ReadThroughBackfill(t *testing.T) {
 func TestRedisIdentityStore_BackfillsUnderTheV1KeyForThirtyDays(t *testing.T) {
 	server, client := newRedis(t)
 	inner := &recordingIdentityStore{mbid: "mbid-27", xref: map[domain.ProviderKey]string{"deezer": "27"}, found: true}
-	store := cache.NewRedisIdentityStore(inner, client)
+	store := built(cache.NewRedisIdentityStore(inner, client, testSignal()))
 
 	store.LookupByProviderID(context.Background(), domain.ResultKindArtist, domain.ProviderKeyDeezer, "27")
 
@@ -63,7 +63,7 @@ func TestRedisIdentityStore_ReadsACachedEntryWrittenUnderTheV1Key(t *testing.T) 
 		t.Fatalf("seed: %v", err)
 	}
 	inner := &recordingIdentityStore{}
-	store := cache.NewRedisIdentityStore(inner, client)
+	store := built(cache.NewRedisIdentityStore(inner, client, testSignal()))
 
 	mbid, xref, ok := store.LookupByProviderID(context.Background(), domain.ResultKindAlbum, domain.ProviderKeyITunes, "1440818839")
 	if !ok || mbid != "mbid-itunes" || xref["itunes"] != "1440818839" {
@@ -80,7 +80,7 @@ func TestRedisIdentityStore_ACachedEntryWithoutAnMBIDFallsThroughToTheDurableSto
 		t.Fatalf("seed: %v", err)
 	}
 	inner := &recordingIdentityStore{mbid: "mbid-27", found: true}
-	store := cache.NewRedisIdentityStore(inner, client)
+	store := built(cache.NewRedisIdentityStore(inner, client, testSignal()))
 
 	mbid, _, ok := store.LookupByProviderID(context.Background(), domain.ResultKindArtist, domain.ProviderKeyDeezer, "27")
 	if !ok || mbid != "mbid-27" || inner.calls() != 1 {
@@ -91,7 +91,7 @@ func TestRedisIdentityStore_ACachedEntryWithoutAnMBIDFallsThroughToTheDurableSto
 func TestRedisIdentityStore_AnEmptyProviderOrIDIsAMissWithoutALookup(t *testing.T) {
 	_, client := newRedis(t)
 	inner := &recordingIdentityStore{mbid: "mbid-1", found: true}
-	store := cache.NewRedisIdentityStore(inner, client)
+	store := built(cache.NewRedisIdentityStore(inner, client, testSignal()))
 	ctx := context.Background()
 
 	if _, _, ok := store.LookupByProviderID(ctx, domain.ResultKindArtist, "", "27"); ok {
@@ -109,7 +109,7 @@ func TestRedisIdentityStore_NilClient_DelegatesToInner(t *testing.T) {
 	inner := &recordingIdentityStore{
 		mbid: "mbid-1", xref: map[domain.ProviderKey]string{"deezer": "9"}, found: true,
 	}
-	store := cache.NewRedisIdentityStore(inner, nil)
+	store := built(cache.NewRedisIdentityStore(inner, nil, testSignal()))
 
 	mbid, xref, ok := store.LookupByProviderID(context.Background(), domain.ResultKindArtist, "deezer", "9")
 	if !ok || mbid != "mbid-1" || xref["deezer"] != "9" {
@@ -123,7 +123,7 @@ func TestRedisIdentityStore_NilClient_DelegatesToInner(t *testing.T) {
 func TestRedisIdentityStore_Lookup_AFailedBackfillIsLoggedAndStillAnswers(t *testing.T) {
 	logs := logging.CaptureText(t, slog.LevelDebug)
 	inner := &recordingIdentityStore{mbid: "mbid-1", xref: map[domain.ProviderKey]string{"deezer": "9"}, found: true}
-	store := cache.NewRedisIdentityStore(inner, unreachableRedisClient(t))
+	store := built(cache.NewRedisIdentityStore(inner, unreachableRedisClient(t), testSignal()))
 
 	mbid, _, ok := store.LookupByProviderID(context.Background(), domain.ResultKindArtist, "deezer", "9")
 

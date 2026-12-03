@@ -199,9 +199,11 @@ func relabel(ctx context.Context, track *library.Track, given *download.TrackLab
 		return nil
 	}
 	label := *given
-	if label.Year != 0 && !library.PlausibleYear(label.Year, now()) {
-		slog.WarnContext(ctx, "acquisition.relabel_year_dropped", logging.KeyTrackID, track.ID().String(), "year", label.Year)
-		label.Year = 0
+	if label.Year != 0 {
+		if _, err := library.NewYear(label.Year, now()); err != nil {
+			slog.WarnContext(ctx, "acquisition.relabel_year_dropped", logging.KeyTrackID, track.ID().String(), "year", label.Year)
+			label.Year = 0
+		}
 	}
 	oldMBID, oldTitle := "", track.Title()
 	if track.CatalogMBID() != nil {

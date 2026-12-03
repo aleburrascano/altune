@@ -20,8 +20,12 @@ type RedisIdentityStore struct {
 	redisJSON
 }
 
-func NewRedisIdentityStore(inner ports.IdentityStore, client *goredis.Client, opts ...Option) *RedisIdentityStore {
-	return &RedisIdentityStore{inner: inner, redisJSON: newRedisJSON(client, opts)}
+func NewRedisIdentityStore(inner ports.IdentityStore, client *goredis.Client, signal *Signal) (*RedisIdentityStore, error) {
+	base, err := newRedisJSON(client, signal)
+	if err != nil {
+		return nil, err
+	}
+	return &RedisIdentityStore{inner: inner, redisJSON: base}, nil
 }
 
 type identityEntry struct {
