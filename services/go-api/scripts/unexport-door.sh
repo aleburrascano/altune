@@ -30,7 +30,7 @@ lowered() {
 tool=$(mktemp)
 trap 'rm -f "$tool"' EXIT
 go build -o "$tool" ./scripts/lintdoors || { echo "unexport-door: lintdoors does not build" >&2; exit 2; }
-modules=$("$tool" --summary . | grep -oE '^[a-z0-9/_-]+:' | tr -d ':') || true
+modules=$("$tool" --summary . | grep -oE '^[a-z0-9/_-]+:' | tr -d ':') || { echo "unexport-door: could not list the modules with lintdoors --summary; run go run ./scripts/lintdoors --summary . to see why" >&2; exit 2; }
 if ! grep -qxF "$module" <<<"$modules"; then
   echo "unexport-door: $module is not a module; give one such as search or shared/resilience (modules: $(tr '\n' ' ' <<<"$modules"))" >&2
   exit 2

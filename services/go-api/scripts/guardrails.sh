@@ -32,9 +32,9 @@ default_base_ref() { git rev-parse --verify --quiet gitea/main >/dev/null && ech
 have() { command -v "$1" >/dev/null 2>&1; }
 
 do_strict() {
-  echo "== strict linters (full backlog; CI gates only NEW findings) =="
+  echo "== strict linters (zero findings: any finding fails) =="
   have golangci-lint || go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_VERSION}"
-  golangci-lint run --config .golangci.strict.yml ./... || true
+  golangci-lint run --config .golangci.strict.yml ./... || rc=1
 }
 
 do_fmt() {

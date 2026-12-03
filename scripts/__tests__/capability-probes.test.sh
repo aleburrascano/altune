@@ -39,5 +39,11 @@ printf 'package x\n\nfunc h(q any) bool {\n\t_, ok := q.(ports.UpgradeJobQueue)\
 run
 check 0 "a test file may assert"
 
+outside=$scratch/outside
+mkdir -p "$outside"
+OUT=$(cd "$outside" && bash "$script" 2>&1); CODE=$?
+check 2 "a git grep that cannot run exits 2, not a pass"
+expect_out "git grep failed"
+
 [ "$fail" = 0 ] && echo "capability-probes: ok"
 exit "$fail"

@@ -66,6 +66,21 @@ for dir in "$repo" "$repo/services/go-api" "$work"; do
 done
 
 : >"$log"
+unread_repo=$work/unreadable
+new_repo "$unread_repo"
+add "$unread_repo" scripts/ci/locked-tool '#!/usr/bin/env bash'
+git -C "$unread_repo" add -- .
+chmod 000 "$unread_repo/scripts/ci/locked-tool"
+if head -n 1 "$unread_repo/scripts/ci/locked-tool" >/dev/null 2>&1; then
+  echo "skip: this user reads a chmod 000 file (root?), so the unreadable case cannot run"
+else
+  unread_log=$work/unread.log
+  : >"$unread_log"
+  out=$(cd "$unread_repo" && SHELLCHECK_CACHE="$stub_cache" PATH="$stub_dir:$PATH" STUB_LOG="$unread_log" bash scripts/ci/shellcheck.sh 2>&1) && rc=0 || rc=$?
+  { [ "$rc" = 2 ] && grep -qF "cannot read scripts/ci/locked-tool" <<<"$out" && [ ! -s "$unread_log" ]; } || failed "a tracked extensionless script that cannot be read: exit $rc, output: $out"
+fi
+chmod 600 "$unread_repo/scripts/ci/locked-tool"
+
 out=$(cd "$repo" && CDPATH="$repo" SHELLCHECK_CACHE="$stub_cache" PATH="$stub_dir:$PATH" STUB_LOG="$log" bash scripts/ci/shellcheck.sh 2>&1) || failed "with CDPATH set: $out"
 [ "$(cat "$log")" = "$want" ] || failed "with CDPATH set shellcheck got: $(cat "$log")"
 

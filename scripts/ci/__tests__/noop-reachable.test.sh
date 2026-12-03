@@ -57,6 +57,13 @@ EOF
 git -C "$repo" add -A
 run internal || { echo "FAIL clean tree: exited non-zero"; sed 's/^/    /' "$work/out.log"; fail=1; }
 
+mkdir -p "$repo/:(bogus)internal"
+if run ':(bogus)internal'; then
+  echo "FAIL git grep that cannot run: exited zero"; fail=1
+fi
+grep -q "git grep failed" "$work/out.log" || { echo "FAIL git grep that cannot run: no reason given"; fail=1; }
+rm -rf "$repo/:(bogus)internal"
+
 (cd "$repo" && bash "$script" missing >/dev/null 2>&1); [ $? -eq 2 ] || { echo "FAIL missing directory: want exit 2"; fail=1; }
 (cd "$repo" && bash "$script" a b >/dev/null 2>&1); [ $? -eq 2 ] || { echo "FAIL two arguments: want exit 2"; fail=1; }
 

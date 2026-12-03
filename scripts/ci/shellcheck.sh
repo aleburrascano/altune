@@ -32,7 +32,7 @@ while IFS= read -r -d '' file; do
     *.*) continue ;;
     *)
       first_line=''
-      IFS= read -r first_line <"$file" 2>/dev/null || true
+      first_line=$(head -n 1 "$file") || { echo "shellcheck: cannot read $file, so it was not checked" >&2; exit 2; }
       [[ $first_line =~ $shell_shebang ]] || continue
       ;;
   esac

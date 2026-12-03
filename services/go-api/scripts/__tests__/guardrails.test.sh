@@ -29,6 +29,12 @@ exit "\${VULN_RC:-0}"
 STUB
     chmod +x "$WORK/bin/govulncheck"
 }
+cat >"$WORK/bin/golangci-lint" <<STUB
+#!/usr/bin/env bash
+printf 'golangci-lint %s\n' "\$*" >>"$WORK/calls.log"
+exit "\${LINT_RC:-0}"
+STUB
+chmod +x "$WORK/bin/golangci-lint"
 chmod +x "$WORK/bin/go"
 install_govulncheck_stub
 run() { PATH="$WORK/bin:/usr/bin:/bin" bash "$SCRIPT" "$@" >"$WORK/out.log" 2>&1; RC=$?; }
@@ -81,6 +87,17 @@ fi
 GOTOOLCHAIN=go1.26.11 PATH="$WORK/bin:/usr/bin:/bin" bash "$WORK/repo/services/go-api/scripts/guardrails.sh" vuln >"$WORK/out.log" 2>&1
 RC=$?
 [ "$RC" = 0 ] || fail "a caller-set GOTOOLCHAIN needs no go line (exit $RC): $(cat "$WORK/out.log")"
+
+: >"$WORK/calls.log"
+LINT_RC=1 PATH="$WORK/bin:/usr/bin:/bin" bash "$SCRIPT" strict >"$WORK/out.log" 2>&1
+RC=$?
+grep -qxF "golangci-lint run --config .golangci.strict.yml ./..." "$WORK/calls.log" || fail "strict runs golangci-lint over the go-api module with the strict config: $(cat "$WORK/calls.log")"
+[ "$RC" != 0 ] || fail "a golangci-lint that reports findings (exit 1) fails strict (exit $RC): $(cat "$WORK/out.log")"
+
+: >"$WORK/calls.log"
+LINT_RC=0 PATH="$WORK/bin:/usr/bin:/bin" bash "$SCRIPT" strict >"$WORK/out.log" 2>&1
+RC=$?
+[ "$RC" = 0 ] || fail "a clean golangci-lint (exit 0) passes strict (exit $RC): $(cat "$WORK/out.log")"
 
 if [ "$FAILURES" -gt 0 ]; then
     printf '\n%s check(s) failed\n' "$FAILURES"
