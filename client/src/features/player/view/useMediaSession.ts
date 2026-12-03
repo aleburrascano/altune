@@ -127,16 +127,18 @@ function isStopped(playback: PlaybackContextValue): boolean {
   return playback.status === 'idle' && playback.track === null;
 }
 
-function syncActionHandlers(
+type LatestPlayback = { current: PlaybackContextValue };
+
+function dropActionHandlers(session: MediaSession | undefined, latest: LatestPlayback): undefined {
+  if (session) clearActionHandlers(session, actionEntries(latest));
+  return undefined;
+}
+
+function takeActionHandlers(
   session: MediaSession | undefined,
-  stopped: boolean,
-  latest: { current: PlaybackContextValue },
+  latest: LatestPlayback,
 ): (() => void) | undefined {
   if (!session) return undefined;
-  if (stopped) {
-    clearActionHandlers(session, actionEntries(latest));
-    return undefined;
-  }
   return registerActionHandlers(session, actionEntries(latest));
 }
 
@@ -146,7 +148,10 @@ function useMediaSessionActions(
   latest: { current: PlaybackContextValue },
 ): void {
   const stopped = isStopped(playback);
-  useEffect(() => syncActionHandlers(session, stopped, latest), [session, stopped, latest]);
+  useEffect(
+    () => (stopped ? dropActionHandlers(session, latest) : takeActionHandlers(session, latest)),
+    [session, stopped, latest],
+  );
 }
 
 function useMediaSessionMetadata(

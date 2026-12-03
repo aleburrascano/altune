@@ -27,13 +27,15 @@ export type ButtonProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-function backgroundFor(theme: Theme, variant: ButtonVariant, pressed: boolean): string {
-  if (variant === 'primary') {
-    return pressed ? theme.color.accentPressed : theme.color.accent;
-  }
-  if (variant === 'secondary') {
-    return pressed ? theme.color.surface2 : theme.color.surface1;
-  }
+function restingBackground(theme: Theme, variant: ButtonVariant): string {
+  if (variant === 'primary') return theme.color.accent;
+  if (variant === 'secondary') return theme.color.surface1;
+  return 'transparent';
+}
+
+function pressedBackground(theme: Theme, variant: ButtonVariant): string {
+  if (variant === 'primary') return theme.color.accentPressed;
+  if (variant === 'secondary') return theme.color.surface2;
   return 'transparent';
 }
 
@@ -88,7 +90,9 @@ export function Button({
         style={({ pressed }) => [
           styles.base,
           {
-            backgroundColor: backgroundFor(theme, variant, pressed),
+            backgroundColor: pressed
+              ? pressedBackground(theme, variant)
+              : restingBackground(theme, variant),
             opacity: isDisabled ? 0.5 : 1,
           },
           style,

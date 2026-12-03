@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { StyleSheet, View, type ListRenderItemInfo } from 'react-native';
 import type { PlaylistResponse } from '@shared/catalog';
-import { countLabel, Tappable, Text, pressedStyle, radius, spacing, useTheme } from '@shared/ui';
+import { countLabel, Tappable, Text, PRESSED_STYLE, radius, spacing, useTheme } from '@shared/ui';
 import { LibraryGrid } from '@features/library/view/LibraryGrid';
 import { PlaylistCover } from '@features/library/view/PlaylistCover';
 import { useLibraryGridLayout } from '@features/library/view/useLibraryGridLayout';
@@ -39,7 +39,7 @@ export function PlaylistsGrid({
           action="library.playlist.create"
           testID="library-create-playlist"
           onPress={onCreatePress}
-          style={({ pressed }) => [styles.cell, pressedStyle(pressed)]}
+          style={({ pressed }) => [styles.cell, pressed ? PRESSED_STYLE : null]}
           accessibilityRole="button"
           accessibilityLabel="Create new playlist"
         >
@@ -70,7 +70,7 @@ export function PlaylistsGrid({
         action="library.playlist.open"
         testID={`library-playlist-${playlist.id}`}
         onPress={() => onPlaylistPress(playlist)}
-        style={({ pressed }) => [styles.cell, pressedStyle(pressed)]}
+        style={({ pressed }) => [styles.cell, pressed ? PRESSED_STYLE : null]}
         accessibilityRole="button"
         accessibilityLabel={`${playlist.name}, ${playlist.track_count} tracks`}
       >

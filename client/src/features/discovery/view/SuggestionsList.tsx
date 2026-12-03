@@ -3,7 +3,7 @@ import { Search } from 'lucide-react-native';
 
 import {
   KeepInputFocusArea,
-  pressedStyle,
+  PRESSED_STYLE,
   Text,
   Tappable,
   useTheme,
@@ -39,7 +39,7 @@ export function SuggestionsList({ suggestions, onSelect }: SuggestionsListProps)
             i > 0
               ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.border }
               : null,
-            pressedStyle(pressed),
+            pressed ? PRESSED_STYLE : null,
           ]}
           onPress={() => onSelect(s.text)}
           accessibilityRole="button"

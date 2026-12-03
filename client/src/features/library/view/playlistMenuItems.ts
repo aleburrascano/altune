@@ -20,9 +20,7 @@ export function menuItems(
   props: MenuEditProps,
   onDelete: () => void,
   offlineAction: MenuItems[number] | null,
-  offlineSupported: boolean,
 ): MenuItems {
   const danger: MenuItems[number] = { label: 'Delete Playlist', onPress: onDelete, tone: 'danger' };
-  const offline = offlineSupported ? offlineAction : null;
-  return [...editItems(props), offline, danger].filter((item) => item !== null);
+  return [...editItems(props), offlineAction, danger].filter((item) => item !== null);
 }

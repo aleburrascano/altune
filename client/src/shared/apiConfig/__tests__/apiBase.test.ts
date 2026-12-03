@@ -11,7 +11,7 @@ function apiBaseBeforeAnyInstall(): () => string {
 }
 
 function installedApiBase(value: string | undefined, dev: boolean): string {
-  installApiBase(value, dev);
+  installApiBase(value, dev ? 'dev' : 'release');
   return apiBase();
 }
 

@@ -5,13 +5,6 @@ import type { DiscoveryProviderStatus } from '@shared/catalog';
 
 export const DETAIL_LIST_CAP = 100;
 
-function isContentError(
-  queryFailed: boolean,
-  response: { status: DiscoveryProviderStatus } | null | undefined,
-): boolean {
-  return queryFailed || hasDegradedStatus(response);
-}
-
 export function hasDegradedStatus(
   response: { status: DiscoveryProviderStatus } | null | undefined,
 ): boolean {
@@ -38,7 +31,8 @@ export function contentFailure(
   error: unknown,
   response: { status: DiscoveryProviderStatus } | null | undefined,
 ): ContentFailure | null {
-  if (!isContentError(queryFailed, response)) return null;
+  const failed = queryFailed || hasDegradedStatus(response);
+  if (!failed) return null;
   return isSettledContentFailure(error) ? 'settled' : 'transient';
 }
 

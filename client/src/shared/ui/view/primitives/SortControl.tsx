@@ -3,7 +3,7 @@ import { StyleSheet, View, type PressableStateCallbackType } from 'react-native'
 import { ChevronDown } from 'lucide-react-native';
 import { spacing } from '@shared/ui/core/theme/tokens';
 import { useTheme } from '@shared/ui/view/theme/useTheme';
-import { pressedStyle } from '@shared/ui/view/primitives/pressedStyle';
+import { PRESSED_STYLE } from '@shared/ui/view/primitives/pressedStyle';
 import { Text } from '@shared/ui/view/primitives/Text';
 import { Tappable } from '@shared/ui/view/primitives/Tappable';
 import { ActionSheet, type ActionSheetOption } from '@shared/ui/view/primitives/ActionSheet';
@@ -41,7 +41,7 @@ type SortSheetProps<K extends string> = SortMenuProps<K> & {
 };
 
 function triggerStyle({ pressed }: PressableStateCallbackType) {
-  return [styles.sort, pressedStyle(pressed)];
+  return [styles.sort, pressed ? PRESSED_STYLE : null];
 }
 
 const TRIGGER_BASE: Pick<TappableProps, 'hitSlop' | 'accessibilityRole' | 'style'> = {

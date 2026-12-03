@@ -59,12 +59,12 @@ type ChipProps = Omit<FilterChipsProps, 'groups' | 'activeType'> & {
   on: boolean;
 };
 
-function chipStyle(theme: ReturnType<typeof useTheme>, on: boolean) {
+function chipStyle(theme: ReturnType<typeof useTheme>, chip: ChipProps) {
   return ({ pressed }: { pressed: boolean }) => [
     styles.chip,
     {
-      backgroundColor: on ? theme.color.accent : theme.color.surface2,
-      borderColor: on ? 'transparent' : theme.color.border,
+      backgroundColor: chip.on ? theme.color.accent : theme.color.surface2,
+      borderColor: chip.on ? 'transparent' : theme.color.border,
     },
     pressed ? sharedStyles.pressed : null,
   ];
@@ -78,7 +78,7 @@ function chipPressableProps(props: ChipProps, theme: ReturnType<typeof useTheme>
     accessibilityRole: 'button' as const,
     accessibilityLabel: `${props.group.label}, ${props.group.count}`,
     accessibilityState: { selected: props.on },
-    style: chipStyle(theme, props.on),
+    style: chipStyle(theme, props),
   };
 }
 

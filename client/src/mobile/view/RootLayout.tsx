@@ -82,7 +82,7 @@ import { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
 import { PlaybackShortcuts, SystemNavigationBar } from '@/mobile/view/platformExtras';
 import { ScreenViewsBridge, ServerEventsBridge } from '@/mobile/wiring/serverEvents';
 
-installApiBase(process.env.EXPO_PUBLIC_API_URL, __DEV__);
+installApiBase(process.env.EXPO_PUBLIC_API_URL, __DEV__ ? 'dev' : 'release');
 installBuild({ platform: Platform.OS, commit: process.env.EXPO_PUBLIC_BUILD_COMMIT });
 installAuthClient(
   createAuthClient(
@@ -150,15 +150,13 @@ function AuthDeepLinkBridge() {
   return null;
 }
 
-function playerScreenOptions(isWideWeb: boolean) {
-  return isWideWeb
-    ? { animation: 'none' as const }
-    : {
-        presentation: 'fullScreenModal' as const,
-        animation: 'slide_from_bottom' as const,
-        gestureEnabled: true,
-      };
-}
+const WIDE_PLAYER_SCREEN_OPTIONS = { animation: 'none' as const };
+
+const NARROW_PLAYER_SCREEN_OPTIONS = {
+  presentation: 'fullScreenModal' as const,
+  animation: 'slide_from_bottom' as const,
+  gestureEnabled: true,
+};
 
 interface PlayerProvidersProps {
   children: ReactNode;
@@ -247,7 +245,14 @@ export default function RootLayout() {
                             <Stack.Screen name="(tabs)" />
                             <Stack.Screen name="(auth)" />
                             <Stack.Screen name="reset-password" />
-                            <Stack.Screen name="player" options={playerScreenOptions(isWideWeb)} />
+                            <Stack.Screen
+                              name="player"
+                              options={
+                                isWideWeb
+                                  ? WIDE_PLAYER_SCREEN_OPTIONS
+                                  : NARROW_PLAYER_SCREEN_OPTIONS
+                              }
+                            />
                           </Stack>
                         </AppChrome>
                       </ScreenBoundary>

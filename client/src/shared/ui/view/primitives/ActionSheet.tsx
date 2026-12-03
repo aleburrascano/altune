@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ModalFrame } from '@shared/ui/view/primitives/ModalFrame';
-import { pressedStyle } from '@shared/ui/view/primitives/pressedStyle';
+import { PRESSED_STYLE } from '@shared/ui/view/primitives/pressedStyle';
 import { Text } from '@shared/ui/view/primitives/Text';
 import { useTheme } from '@shared/ui/view/theme/useTheme';
 import { radius, spacing, sheetGrabber, sheetTopRadius } from '@shared/ui/core/theme/tokens';
@@ -67,7 +67,7 @@ export function ActionSheet({
               style={({ pressed }) => [
                 styles.option,
                 { borderBottomColor: theme.color.border },
-                pressedStyle(pressed),
+                pressed ? PRESSED_STYLE : null,
               ]}
             >
               <Text variant="body" {...(opt.tone === 'danger' ? { tone: 'danger' } : {})}>
@@ -83,7 +83,7 @@ export function ActionSheet({
           style={({ pressed }) => [
             styles.cancelBtn,
             { backgroundColor: theme.color.surface2 },
-            pressedStyle(pressed),
+            pressed ? PRESSED_STYLE : null,
           ]}
         >
           <Text variant="bodyStrong">Cancel</Text>

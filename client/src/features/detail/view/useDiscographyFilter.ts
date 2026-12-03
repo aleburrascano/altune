@@ -10,6 +10,8 @@ const RECORD_TYPES: readonly { type: string; label: string }[] = [
   { type: 'ep', label: 'EPs' },
 ];
 
+type SectionView = 'capped' | 'full';
+
 export type RecordTypeGroup = { type: string; label: string; count: number };
 
 export type DiscographyFilter = {
@@ -54,11 +56,11 @@ function activeGroupOf(present: RecordTypeGroup[], selected: string | null): Rec
 function windowOf(
   grouped: Map<string, DiscoveryResult[]>,
   active: RecordTypeGroup,
-  expanded: boolean,
+  view: SectionView,
 ): { items: DiscoveryResult[]; capped: DiscoveryResult[]; hasMore: boolean } {
   const items = grouped.get(active.type) ?? [];
-  const capped = expanded ? items : items.slice(0, SECTION_CAP);
-  const hasMore = !expanded && items.length > SECTION_CAP;
+  const capped = view === 'full' ? items : items.slice(0, SECTION_CAP);
+  const hasMore = view === 'capped' && items.length > SECTION_CAP;
   return { items, capped, hasMore };
 }
 
@@ -68,42 +70,42 @@ function activeAndWindow(
   grouped: Map<string, DiscoveryResult[]>,
   present: RecordTypeGroup[],
   selected: string | null,
-  expanded: boolean,
+  view: SectionView,
 ) {
   const active = activeGroupOf(present, selected);
-  return { active, ...windowOf(grouped, active, expanded) };
+  return { active, ...windowOf(grouped, active, view) };
 }
 
 function deriveFilter(
   albums: DiscoveryResult[],
   selected: string | null,
-  expanded: boolean,
+  view: SectionView,
 ): DerivedFilter | null {
   const grouped = groupByRecordType(albums);
   const present = presentGroups(grouped);
   if (present.length === 0) return null;
-  return { present, ...activeAndWindow(grouped, present, selected, expanded) };
+  return { present, ...activeAndWindow(grouped, present, selected, view) };
 }
 
 function selectHandler(
   setSelected: (type: string) => void,
-  setExpanded: (expanded: boolean) => void,
+  setView: (view: SectionView) => void,
 ): (type: string) => void {
   return (type) => {
     setSelected(type);
-    setExpanded(false);
+    setView('capped');
   };
 }
 
 export function useDiscographyFilter(albums: DiscoveryResult[]): DiscographyFilter | null {
-  const [expanded, setExpanded] = useState(false);
+  const [view, setView] = useState<SectionView>('capped');
   const [selected, setSelected] = useState<string | null>(null);
-  const derived = deriveFilter(albums, selected, expanded);
+  const derived = deriveFilter(albums, selected, view);
   if (derived === null) return null;
   return {
     ...derived,
-    select: selectHandler(setSelected, setExpanded),
-    expand: () => setExpanded(true),
+    select: selectHandler(setSelected, setView),
+    expand: () => setView('full'),
   };
 }
 

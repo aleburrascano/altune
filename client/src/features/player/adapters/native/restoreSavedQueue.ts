@@ -150,8 +150,8 @@ function showPlaceholder(saved: SavedQueue, run: RestoreRun, mark: MarkPlacehold
   mark(generation);
 }
 
-function capLosesSavedTracks(saved: SavedQueue, home: Home, truncated: boolean): boolean {
-  if (!truncated || !savedTracksMissingFrom(saved, home)) return false;
+function capLosesSavedTracks(saved: SavedQueue, home: Home): boolean {
+  if (!savedTracksMissingFrom(saved, home)) return false;
   warn('[playback] library read hit its cap and lacks saved tracks; not restoring');
   return true;
 }
@@ -165,7 +165,7 @@ async function readLibrary(
   run.stage = 'tracks';
   const { items, truncated } = await port.getAllTracks();
   if (!items.length || userTookOver(run.queue, run.owned)) return null;
-  return capLosesSavedTracks(saved, items, truncated) ? null : items;
+  return truncated && capLosesSavedTracks(saved, items) ? null : items;
 }
 
 function applyRebuilt(queue: QueueStoreAccess, saved: SavedQueue, resumeMs: number): void {

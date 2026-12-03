@@ -4,7 +4,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { pressedStyle, spacing, type Theme, borderWidth } from '@shared/ui';
+import { PRESSED_STYLE, spacing, type Theme, borderWidth } from '@shared/ui';
 
 export function rowSurfaceStyle(
   theme: Theme,
@@ -14,7 +14,7 @@ export function rowSurfaceStyle(
     styles.row,
     { borderBottomColor: theme.color.border },
     highlight,
-    pressedStyle(pressed),
+    pressed ? PRESSED_STYLE : null,
   ];
 }
 
@@ -45,7 +45,7 @@ function wideRowHoverStyle({ theme, isPlaying, state }: WideRowArgs) {
   return [
     state.hovered ? { backgroundColor: theme.color.surface2 } : null,
     isPlaying ? { backgroundColor: theme.color.accentTint } : null,
-    pressedStyle(state.pressed),
+    state.pressed ? PRESSED_STYLE : null,
   ];
 }
 

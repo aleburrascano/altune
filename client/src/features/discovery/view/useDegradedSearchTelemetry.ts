@@ -7,10 +7,7 @@ import type {
   DiscoverySearchResponse,
 } from '@shared/catalog';
 
-export function useDegradedSearchTelemetry(
-  searchData: DiscoverySearchResponse | undefined,
-  resultsIncomplete: boolean,
-): void {
+export function useDegradedSearchTelemetry(searchData: DiscoverySearchResponse | undefined): void {
   const recordEvent = useRecordEvent();
   const recordRef = useRef(recordEvent);
   const reportedFor = useRef<string | null>(null);
@@ -19,8 +16,7 @@ export function useDegradedSearchTelemetry(
     recordRef.current = recordEvent;
   });
 
-  const key =
-    resultsIncomplete && searchData ? (searchData.search_id ?? searchData.query_norm) : null;
+  const key = searchData ? (searchData.search_id ?? searchData.query_norm) : null;
 
   useEffect(() => {
     if (key === null || searchData === undefined || reportedFor.current === key) return;

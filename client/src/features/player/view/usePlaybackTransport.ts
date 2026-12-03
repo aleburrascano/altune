@@ -38,9 +38,9 @@ function restart(playback: PlaybackContextValue) {
   playback.resume();
 }
 
-function makeOnPlayPause(playback: PlaybackContextValue, isPlaying: boolean, isEnded: boolean) {
-  if (isEnded) return () => restart(playback);
-  if (isPlaying) return playback.pause;
+function makeOnPlayPause(playback: PlaybackContextValue) {
+  if (playback.status === 'ended') return () => restart(playback);
+  if (playback.status === 'playing') return () => playback.pause();
   return playback.resume;
 }
 
@@ -49,7 +49,7 @@ export function usePlaybackTransport() {
   const queue = useQueueTransportState();
   const { isPlaying, isEnded, isError } = statusFlagsOf(playback.status);
   const onPrevious = makeOnPrevious(playback, queue.skipToPrevious);
-  const onPlayPause = makeOnPlayPause(playback, isPlaying, isEnded);
+  const onPlayPause = makeOnPlayPause(playback);
 
   return { ...playback, ...queue, isPlaying, isEnded, isError, onPrevious, onPlayPause };
 }

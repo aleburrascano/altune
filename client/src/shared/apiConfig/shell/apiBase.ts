@@ -1,11 +1,11 @@
-import { resolveApiBase } from '@shared/apiConfig/core/config';
+import { resolveApiBase, type BuildMode } from '@shared/apiConfig/core/config';
 
-const BASE_BEFORE_THE_APP_INSTALLS_ONE = resolveApiBase(undefined, true);
+const BASE_BEFORE_THE_APP_INSTALLS_ONE = resolveApiBase(undefined, 'dev');
 
 let installed: string | undefined;
 
-export function installApiBase(value: string | undefined, isDev: boolean): void {
-  installed = resolveApiBase(value, isDev);
+export function installApiBase(value: string | undefined, mode: BuildMode): void {
+  installed = resolveApiBase(value, mode);
 }
 
 export function apiBase(): string {

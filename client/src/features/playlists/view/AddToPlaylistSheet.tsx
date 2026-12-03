@@ -11,7 +11,7 @@ import type { PlaylistId, TrackId, PlaylistResponse } from '@shared/catalog';
 import {
   countLabel,
   Text,
-  pressedStyle,
+  PRESSED_STYLE,
   spacing,
   useTheme,
   ModalFrame,
@@ -119,7 +119,7 @@ export function AddToPlaylistSheet({
         style={({ pressed }) => [
           styles.playlistRow,
           { borderBottomColor: theme.color.border },
-          pressedStyle(pressed),
+          pressed ? PRESSED_STYLE : null,
         ]}
       >
         <View style={[styles.playlistIcon, { backgroundColor: theme.color.surface2 }]}>
@@ -181,7 +181,7 @@ export function AddToPlaylistSheet({
             style={({ pressed }) => [
               styles.playlistRow,
               { borderBottomColor: theme.color.border },
-              pressedStyle(pressed),
+              pressed ? PRESSED_STYLE : null,
             ]}
           >
             <View style={[styles.createIcon, { backgroundColor: theme.color.accent }]}>

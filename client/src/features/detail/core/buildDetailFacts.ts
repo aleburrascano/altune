@@ -63,7 +63,7 @@ function lengthFact(durationSeconds: number | null): DetailFact | null {
   return { label: 'Length', value: formatDuration(durationSeconds) };
 }
 
-function sourceFact(source: TrackFactsInput['source'], isPreview: boolean): DetailFact | null {
+function sourceFact({ source, isPreview }: TrackFactsInput): DetailFact | null {
   if (source === null) return null;
   if (isPreview) return { label: 'Source', value: 'Preview', tone: 'warning' };
   return { label: 'Source', value: 'Library' };
@@ -73,6 +73,6 @@ export function buildTrackFacts(input: TrackFactsInput): (DetailFact | null)[] {
   return [
     lengthFact(input.durationSeconds),
     input.year !== null ? { label: 'Released', value: input.year } : null,
-    sourceFact(input.source, input.isPreview),
+    sourceFact(input),
   ];
 }

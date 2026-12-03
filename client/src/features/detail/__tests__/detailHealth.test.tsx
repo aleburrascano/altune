@@ -12,7 +12,6 @@ import { HEALTH_BATCH } from '@shared/telemetry';
 import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
 import {
   fetchTallyingOutcome,
-  outcomeOf,
   recordContentFetchOutcome,
 } from '@features/detail/core/detailHealth';
 import { useAlbumTracks } from '@features/detail/view/useAlbumTracks';
@@ -179,7 +178,7 @@ describe('detail health metric', () => {
 
   it('sends one aggregate event per batch, not one per fetch', async () => {
     for (let i = 0; i < HEALTH_BATCH * BATCHES_SENT + PARTIAL_BATCH; i++) {
-      recordContentFetchOutcome(health, 'related_tracks', outcomeOf(i % FAIL_EVERY !== 0));
+      recordContentFetchOutcome(health, 'related_tracks', i % FAIL_EVERY === 0 ? 'failed' : 'ok');
     }
 
     await waitFor(() => expect(sentPayloads()).toHaveLength(BATCHES_SENT));

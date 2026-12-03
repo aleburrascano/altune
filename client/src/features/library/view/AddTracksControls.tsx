@@ -7,7 +7,7 @@ import {
   minInteractiveHeight,
   useTheme,
   type Theme,
-  pressedStyle,
+  PRESSED_STYLE,
   radius,
   IconButton,
   Tappable,
@@ -97,20 +97,15 @@ function selectAllPressableProps(props: SelectAllButtonProps): Omit<TappableProp
   };
 }
 
-function selectAllColor(theme: Theme, disabled: boolean): string {
-  return disabled ? theme.color.textTertiary : theme.color.accent;
-}
-
-function selectAllLabel(allSelected: boolean): string {
-  return allSelected ? 'Deselect all' : 'Select all';
-}
-
 export function SelectAllButton(props: SelectAllButtonProps): ReactElement {
   const theme = useTheme();
   return (
     <Tappable action="library.add_tracks.select_all" {...selectAllPressableProps(props)}>
-      <Text variant="label" style={{ color: selectAllColor(theme, props.disabled) }}>
-        {selectAllLabel(props.allSelected)}
+      <Text
+        variant="label"
+        style={{ color: props.disabled ? theme.color.textTertiary : theme.color.accent }}
+      >
+        {props.allSelected ? 'Deselect all' : 'Select all'}
       </Text>
     </Tappable>
   );
@@ -140,17 +135,16 @@ function confirmA11y(props: ConfirmButtonProps): PressableA11y {
   };
 }
 
-function confirmBackground(theme: Theme, canConfirm: boolean): string {
-  return canConfirm ? theme.color.accent : theme.color.surface2;
+function disabledConfirmStyle(theme: Theme) {
+  return [confirmStyles.confirm, { backgroundColor: theme.color.surface2 }, null];
 }
 
-function confirmStyle(theme: Theme, canConfirm: boolean, pressed: boolean) {
-  const background = confirmBackground(theme, canConfirm);
-  return [
-    confirmStyles.confirm,
-    { backgroundColor: background },
-    pressedStyle(pressed && canConfirm),
-  ];
+function readyConfirmStyle(theme: Theme) {
+  return [confirmStyles.confirm, { backgroundColor: theme.color.accent }, null];
+}
+
+function pressedConfirmStyle(theme: Theme) {
+  return [confirmStyles.confirm, { backgroundColor: theme.color.accent }, PRESSED_STYLE];
 }
 
 function confirmPressableProps(
@@ -160,7 +154,10 @@ function confirmPressableProps(
   return {
     testID: 'add-tracks-confirm',
     ...confirmA11y(props),
-    style: ({ pressed }) => confirmStyle(theme, props.canConfirm, pressed),
+    style: ({ pressed }) => {
+      if (!props.canConfirm) return disabledConfirmStyle(theme);
+      return pressed ? pressedConfirmStyle(theme) : readyConfirmStyle(theme);
+    },
   };
 }
 

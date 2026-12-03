@@ -234,10 +234,6 @@ function UnreleasedAllBody({ artist, where: initialWhere }: BodyOwnProps): React
   );
 }
 
-function isEmptyAnd(state: UnreleasedTracksState, flag: boolean): boolean {
-  return state.tracks.length === 0 && flag;
-}
-
 function LoadedBody({ artist, state, choice, shown }: BodyProps): ReactElement {
   const controls = { tracks: state.tracks, shownCount: shown.length, choice };
   return (
@@ -250,8 +246,9 @@ function LoadedBody({ artist, state, choice, shown }: BodyProps): ReactElement {
 
 function BodyStates(props: BodyProps): ReactElement {
   const { state } = props;
-  if (isEmptyAnd(state, state.isLoading)) return <AlbumCardsSkeleton />;
-  if (isEmptyAnd(state, state.isFailed)) return <UnreleasedFailed onRetry={state.retry} />;
+  const isEmpty = state.tracks.length === 0;
+  if (isEmpty && state.isLoading) return <AlbumCardsSkeleton />;
+  if (isEmpty && state.isFailed) return <UnreleasedFailed onRetry={state.retry} />;
   return <LoadedBody {...props} />;
 }
 

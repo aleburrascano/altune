@@ -287,25 +287,30 @@ function albumCardLabel(
 
 type CardTheme = ReturnType<typeof useTheme>;
 
-function gridHoverStyle(theme: CardTheme, hovered: boolean) {
-  return hovered ? { backgroundColor: theme.color.surface2 } : null;
+const NO_GRID_CARD_STYLES = [null, null, null];
+
+function gridCardStyles(theme: CardTheme, { hovered, focused }: PressableInteractionState) {
+  return [
+    styles.gridCard,
+    hovered ? { backgroundColor: theme.color.surface2 } : null,
+    { borderColor: focused ? theme.color.accent : 'transparent' },
+  ];
 }
 
-function gridBorderStyle(theme: CardTheme, focused: boolean) {
-  return { borderColor: focused ? theme.color.accent : 'transparent' };
-}
-
-function gridCardStyles(theme: CardTheme, isGrid: boolean, state: PressableInteractionState) {
-  if (!isGrid) return [null, null, null];
-  const { hovered, focused } = state;
-  return [styles.gridCard, gridHoverStyle(theme, hovered), gridBorderStyle(theme, focused)];
-}
-
-function albumCardStyle(theme: ReturnType<typeof useTheme>, cardWidth: number, isGrid: boolean) {
+function railCardStyle(cardWidth: number) {
   return (interaction: PressableInteractionState) => [
     styles.card,
     { width: cardWidth },
-    ...gridCardStyles(theme, isGrid, interaction),
+    ...NO_GRID_CARD_STYLES,
+    interaction.pressed ? sharedStyles.pressed : null,
+  ];
+}
+
+function gridCardStyle(theme: ReturnType<typeof useTheme>, cardWidth: number) {
+  return (interaction: PressableInteractionState) => [
+    styles.card,
+    { width: cardWidth },
+    ...gridCardStyles(theme, interaction),
     interaction.pressed ? sharedStyles.pressed : null,
   ];
 }
@@ -373,7 +378,7 @@ function AlbumCard(props: AlbumCardProps): ReactElement {
   const trackCount = albumExtras(props.album.extras).trackCount;
   const cardWidth = props.cardWidth ?? DISCOGRAPHY_CARD_SIZE;
   const { pressableProps } = usePressableInteraction(
-    albumCardStyle(theme, cardWidth, props.isGrid ?? false),
+    props.isGrid === true ? gridCardStyle(theme, cardWidth) : railCardStyle(cardWidth),
   );
   return (
     <Tappable {...albumCardPressableProps({ props, year, trackCount })} {...pressableProps}>

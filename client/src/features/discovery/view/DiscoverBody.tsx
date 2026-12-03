@@ -174,7 +174,8 @@ function ReadyBody(props: DiscoverBodyProps): ReactElement {
 export function DiscoverBody(props: DiscoverBodyProps): ReactElement {
   const { view, searchData, resultsIncomplete } = props.results;
   const count = searchData?.results.length ?? 0;
-  useAnnounceChange(searchAnnouncement(view, count, resultsIncomplete));
+  const completeness = resultsIncomplete === true ? 'incomplete' : 'complete';
+  useAnnounceChange(searchAnnouncement(view, count, completeness));
   return (
     <AsyncSection view={asyncViewForDiscoverView(view)} {...slotsFor(props)}>
       <ReadyBody {...props} />

@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { pressedStyle, Text, Tappable, spacing } from '@shared/ui';
+import { PRESSED_STYLE, Text, Tappable, spacing } from '@shared/ui';
 
 interface CorrectionBannerProps {
   correctedQuery: string;
@@ -27,7 +27,7 @@ export function CorrectionBanner({
         accessibilityRole="link"
         accessibilityLabel={`Search instead for ${originalQuery}`}
         hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-        style={({ pressed }) => [styles.link, pressedStyle(pressed)]}
+        style={({ pressed }) => [styles.link, pressed ? PRESSED_STYLE : null]}
       >
         <Text variant="caption" tone="accent">
           Search for “{originalQuery}”

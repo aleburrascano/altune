@@ -71,12 +71,14 @@ function resultsAnnouncement(view: DiscoverView, resultCount: number, suffix: st
 
 const INCOMPLETE_SUFFIX = '. Some results may be missing';
 
+export type ResultsCompleteness = 'complete' | 'incomplete';
+
 export function searchAnnouncement(
   view: DiscoverView,
   resultCount: number,
-  resultsIncomplete = false,
+  completeness: ResultsCompleteness = 'complete',
 ): string {
   if (view === 'full-error') return 'Search failed';
-  const suffix = resultsIncomplete ? INCOMPLETE_SUFFIX : '';
+  const suffix = completeness === 'incomplete' ? INCOMPLETE_SUFFIX : '';
   return resultsAnnouncement(view, resultCount, suffix);
 }

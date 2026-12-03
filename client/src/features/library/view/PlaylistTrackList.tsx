@@ -109,32 +109,33 @@ function renderTrack(ctx: RowContext): ListRenderItem<TrackResponse> {
   return renderItem;
 }
 
-function heroHeader(props: TrackListProps, includeHero: boolean) {
-  return includeHero ? { ListHeaderComponent: <PlaylistHeroSection {...props} /> } : {};
-}
-
 type ListPropsResult = Omit<FlatListProps<TrackResponse>, 'data'>;
 
 function refreshProps(props: TrackListProps) {
   return { onRefresh: props.onRefresh, refreshing: props.refreshing };
 }
 
-function listProps(props: TrackListProps, includeHero: boolean): ListPropsResult {
+function listProps(props: TrackListProps): ListPropsResult {
   return {
     ...TRACK_LIST,
     ...refreshProps(props),
-    ...heroHeader(props, includeHero),
     ListEmptyComponent: <EmptyTracks onAdd={props.onAddTracks} />,
     renderItem: renderTrack(props.ctx),
   };
 }
 
-function PlaylistFlatList(props: TrackListProps & { includeHero: boolean }): ReactElement {
-  return <FlatList {...listProps(props, props.includeHero)} data={props.playlist.tracks} />;
+function PlaylistFlatList(props: TrackListProps): ReactElement {
+  return <FlatList {...listProps(props)} data={props.playlist.tracks} />;
 }
 
 function PlaylistCompactLayout(props: TrackListProps): ReactElement {
-  return <PlaylistFlatList {...props} includeHero />;
+  return (
+    <FlatList
+      {...listProps(props)}
+      ListHeaderComponent={<PlaylistHeroSection {...props} />}
+      data={props.playlist.tracks}
+    />
+  );
 }
 
 function PlaylistWideHero(props: TrackListProps): ReactElement {
@@ -148,7 +149,7 @@ function PlaylistWideHero(props: TrackListProps): ReactElement {
 function PlaylistWideTracks(props: TrackListProps): ReactElement {
   return (
     <View testID="playlist-wide-tracks" style={styles.wideTracks}>
-      <PlaylistFlatList {...props} includeHero={false} />
+      <PlaylistFlatList {...props} />
     </View>
   );
 }

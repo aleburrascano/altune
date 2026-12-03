@@ -10,11 +10,10 @@ function activeTabRouteFor(pathname: string): TabRoute {
   return match ?? 'discover';
 }
 
-function useShowWideChrome(isWideWeb: boolean): boolean {
+function useOnChromeRoute(): boolean {
   const segments = useSegments();
   const first: string | undefined = segments[0];
-  const isChromeRoute = first === '(tabs)' || first === 'player';
-  return isWideWeb && isChromeRoute;
+  return first === '(tabs)' || first === 'player';
 }
 
 export type AppChromeProps = { isWideWeb: boolean; children: ReactNode };
@@ -26,7 +25,8 @@ function navigateToTab(router: ReturnType<typeof useRouter>) {
 export function AppChrome({ isWideWeb, children }: AppChromeProps) {
   const pathname = usePathname();
   const router = useRouter();
-  if (!useShowWideChrome(isWideWeb)) return <>{children}</>;
+  const onChromeRoute = useOnChromeRoute();
+  if (!(isWideWeb && onChromeRoute)) return <>{children}</>;
 
   return (
     <WideChrome activeRoute={activeTabRouteFor(pathname)} onNavigate={navigateToTab(router)}>

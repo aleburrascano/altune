@@ -5,7 +5,7 @@ import type { TrackId, TrackResponse } from '@shared/catalog';
 import {
   Tappable,
   Text,
-  pressedStyle,
+  PRESSED_STYLE,
   spacing,
   useWideWebLayout,
   useTheme,
@@ -73,10 +73,12 @@ function shuffleAllProps(onPress: () => void, busy: boolean) {
   return { ...shuffleAllStatic, onPress, disabled: busy, accessibilityState: { busy } };
 }
 
+type PressState = { pressed: boolean };
+
 function useShuffleAllStyle() {
   const theme = useTheme();
   const colors = { backgroundColor: theme.color.surface1, borderColor: theme.color.border };
-  return ({ pressed }: { pressed: boolean }) => [styles.shuffleAll, colors, pressedStyle(pressed)];
+  return ({ pressed }: PressState) => [styles.shuffleAll, colors, pressed ? PRESSED_STYLE : null];
 }
 
 function ShuffleAllButton({ onPress, busy }: { onPress: () => void; busy: boolean }): ReactElement {

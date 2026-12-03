@@ -2,15 +2,16 @@ import type { PlaybackTrack } from '@shared/catalog';
 import { partialOf } from '@testing/typedDoubles';
 import {
   canRetryPlaybackError,
-  endedLabel,
+  FINISHED_LABEL,
+  PREVIEW_ENDED_LABEL,
   libraryTrackId,
   statusFlagsOf,
 } from '@features/player/core/playerStatus';
 
 describe('playerStatus', () => {
   it('labels an ended preview and an ended full track differently', () => {
-    expect(endedLabel(true)).toBe('Preview ended');
-    expect(endedLabel(false)).toBe('Finished');
+    expect(PREVIEW_ENDED_LABEL).toBe('Preview ended');
+    expect(FINISHED_LABEL).toBe('Finished');
   });
 
   it('derives exactly one flag from the status', () => {

@@ -14,7 +14,8 @@ import { shouldRestartOnPrevious } from '@features/player/core/restartOnPrevious
 import { Artwork, Text, IconButton, Tappable, useTheme, radius, spacing } from '@shared/ui';
 import {
   canRetryPlaybackError,
-  endedLabel,
+  FINISHED_LABEL,
+  PREVIEW_ENDED_LABEL,
   isPreviewTrack,
   libraryTrackId,
 } from '@features/player/core/playerStatus';
@@ -37,7 +38,7 @@ function statusLine(
   artistText: string,
 ) {
   if (isError) return errorMessage ?? 'Playback error';
-  if (isEnded) return endedLabel(isPreview);
+  if (isEnded) return isPreview ? PREVIEW_ENDED_LABEL : FINISHED_LABEL;
   return isPreview ? `${artistText} · Preview` : artistText;
 }
 

@@ -11,7 +11,7 @@ import { Pause, Play } from 'lucide-react-native';
 import {
   Row,
   Text,
-  pressedStyle,
+  PRESSED_STYLE,
   radius,
   spacing,
   useTheme,
@@ -148,7 +148,7 @@ function rowTapProps({ item, position, onPress, secondary }: RowTapArgs): RowTap
 function pressedRowStyle(pressedColor: string): PressedRowStyle {
   return ({ pressed }) => [
     styles.row,
-    pressedStyle(pressed),
+    pressed ? PRESSED_STYLE : null,
     pressed ? { backgroundColor: pressedColor } : null,
   ];
 }

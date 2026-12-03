@@ -28,20 +28,25 @@ function ActivityDock() {
   );
 }
 
-function tabsTabBar(isWide: boolean) {
-  return function TabsBar(props: BottomTabBarProps) {
-    return (
-      <>
-        <ActivityDock />
-        {isWide ? null : <TabBar {...props} />}
-      </>
-    );
-  };
+function renderWideTabBar() {
+  return <ActivityDock />;
+}
+
+function renderNarrowTabBar(props: BottomTabBarProps) {
+  return (
+    <>
+      <ActivityDock />
+      <TabBar {...props} />
+    </>
+  );
 }
 
 function TabsContent({ isWide }: { isWide: boolean }) {
   return (
-    <Tabs screenOptions={{ headerShown: false }} tabBar={tabsTabBar(isWide)}>
+    <Tabs
+      screenOptions={{ headerShown: false }}
+      tabBar={isWide ? renderWideTabBar : renderNarrowTabBar}
+    >
       <Tabs.Screen name="discover" options={{ title: 'Discover' }} />
       <Tabs.Screen name="library" options={{ title: 'Library' }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings' }} />

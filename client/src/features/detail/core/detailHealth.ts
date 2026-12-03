@@ -29,10 +29,6 @@ export interface DetailHealth {
 
 export type FetchOutcome = 'ok' | 'failed';
 
-export function outcomeOf(served: boolean): FetchOutcome {
-  return served ? 'ok' : 'failed';
-}
-
 export function recordEnrichmentOutcome(
   health: DetailHealth,
   provider: EnrichmentProvider,
@@ -56,7 +52,8 @@ export async function fetchTallyingOutcome<T extends { status: DiscoveryProvider
 ): Promise<T> {
   try {
     const response = await run();
-    recordContentFetchOutcome(health, fetch, outcomeOf(!hasDegradedStatus(response)));
+    const outcome = hasDegradedStatus(response) ? 'failed' : 'ok';
+    recordContentFetchOutcome(health, fetch, outcome);
     return response;
   } catch (error) {
     if (!isAbort(error)) recordContentFetchOutcome(health, fetch, 'failed');

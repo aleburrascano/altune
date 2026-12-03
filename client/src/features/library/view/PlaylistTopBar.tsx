@@ -52,7 +52,7 @@ function useMenuItems(props: DetailProps): MenuItems {
   const onDelete = usePlaylistDelete(props.playlistId, props.router);
   const { supported } = useLibraryOffline();
   const offlineAction = usePlaylistOfflineAction(props.playlist.tracks);
-  return menuItems(props, onDelete, offlineAction, supported);
+  return menuItems(props, onDelete, supported ? offlineAction : null);
 }
 
 function useAnchorTop(): number {

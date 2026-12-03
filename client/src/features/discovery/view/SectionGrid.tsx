@@ -54,8 +54,12 @@ function GridCardBody({ item, cardStyle, testID }: GridCardBodyProps): ReactElem
 
 type GridContext = { columns: number; onPress: ResultTapHandler };
 
-function gridCardStyle(theme: ReturnType<typeof useTheme>, highlighted: boolean) {
-  return [styles.gridCard, highlighted ? { borderColor: theme.color.accent } : null];
+function restingGridCardStyle() {
+  return [styles.gridCard, null];
+}
+
+function highlightedGridCardStyle(theme: ReturnType<typeof useTheme>) {
+  return [styles.gridCard, { borderColor: theme.color.accent }];
 }
 
 function gridCardPressableProps(item: DiscoveryResult, position: number, grid: GridContext) {
@@ -94,7 +98,7 @@ function GridResultCard({ item, position, grid }: GridResultCardProps): ReactEle
     >
       <GridCardBody
         item={item}
-        cardStyle={gridCardStyle(theme, hovered || focused)}
+        cardStyle={hovered || focused ? highlightedGridCardStyle(theme) : restingGridCardStyle()}
         testID={testID}
       />
     </Tappable>

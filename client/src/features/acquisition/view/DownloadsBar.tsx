@@ -10,7 +10,7 @@ import { usePulseLoop } from '@features/acquisition/view/usePulseLoop';
 import { ACQUISITION_PHASES, phaseLabel } from '@features/acquisition/core/stagePhase';
 import {
   Text,
-  pressedStyle,
+  PRESSED_STYLE,
   spacing,
   useTheme,
   useAnnounceChange,
@@ -60,7 +60,7 @@ export function DownloadsBar({ items, onPress }: DownloadsBarProps): ReactElemen
         style={({ pressed }) => [
           styles.bar,
           { backgroundColor: theme.color.surface1, borderTopColor: theme.color.border },
-          pressedStyle(pressed),
+          pressed ? PRESSED_STYLE : null,
         ]}
       >
         <Artwork

@@ -15,34 +15,44 @@ const SUGGESTION_LIMIT = 5;
 
 const NO_SUGGESTIONS: DiscoverySuggestion[] = [];
 
+export type SuggestionDisplay = 'shown' | 'hidden';
+
 export function visibleSuggestions(
-  canShow: boolean,
+  display: SuggestionDisplay,
   response: DiscoverySuggestResponse | undefined,
 ): DiscoverySuggestion[] {
-  if (!canShow || response === undefined) return NO_SUGGESTIONS;
+  if (display === 'hidden' || response === undefined) return NO_SUGGESTIONS;
   return response.suggestions;
 }
 
-export function useAutocompleteSuggestions(inputValue: string, canShow = true) {
+export function useAutocompleteSuggestions(
+  inputValue: string,
+  display: SuggestionDisplay = 'shown',
+) {
   const typedQuery = normalizeQuery(inputValue).toLowerCase();
   const debouncedQuery = useDebouncedValue(typedQuery, SUGGEST_DEBOUNCE_MS);
   const isSettled = debouncedQuery === typedQuery;
-  const { data: response, error } = useSuggestQuery(debouncedQuery, canShow && isSettled);
+  const { data: response, error } = useSuggestQuery(debouncedQuery, {
+    display,
+    settled: isSettled,
+  });
   useReportQueryFailure(error, 'suggest');
   return { data: response, error };
 }
 
-function useSuggestQuery(query: string, wanted: boolean) {
+type SuggestGate = { display: SuggestionDisplay; settled: boolean };
+
+function useSuggestQuery(query: string, gate: SuggestGate) {
   const port = useDiscoverPort();
-  return useQuery(suggestQueryOptions(port, query, wanted));
+  return useQuery(suggestQueryOptions(port, query, gate));
 }
 
-function suggestQueryOptions(port: DiscoverPort, query: string, wanted: boolean) {
+function suggestQueryOptions(port: DiscoverPort, query: string, gate: SuggestGate) {
   return {
     queryKey: discoveryKeys.suggest(query),
     queryFn: ({ signal }: QueryFunctionContext) =>
       port.suggestDiscovery({ q: query, limit: SUGGESTION_LIMIT }, signal),
-    enabled: wanted && isSearchableQuery(query),
+    enabled: gate.display === 'shown' && gate.settled && isSearchableQuery(query),
     staleTime: STALE.minute,
     retry: false,
   };

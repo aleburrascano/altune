@@ -342,7 +342,16 @@ const localPlugin = {
     'no-dropped-catch-error': require('./eslint/rules/no-dropped-catch-error'),
     'one-home-per-effect': require('./eslint/rules/one-home-per-effect'),
     'no-type-assertions': require('./eslint/rules/no-type-assertions'),
+    'no-boolean-flag-parameter': require('./eslint/rules/no-boolean-flag-parameter'),
   },
+};
+
+const noBooleanFlagParameters = {
+  files: ['src/**/*.{ts,tsx}'],
+  ignores: ['**/__tests__/**'],
+  plugins: { local: localPlugin },
+  languageOptions: { parser: tsParser },
+  rules: { 'local/no-boolean-flag-parameter': 'error' },
 };
 
 const noTypeAssertionsAnywhere = {
@@ -713,6 +722,7 @@ module.exports = [
   importsResolveFromThisFolder,
   noCommentsAnywhere,
   noTypeAssertionsAnywhere,
+  noBooleanFlagParameters,
   noEmptyBlocks,
   theNounIsTrackNeverSong,
   oneAliasPerFolder,

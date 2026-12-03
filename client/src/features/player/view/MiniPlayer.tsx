@@ -16,7 +16,8 @@ import {
 } from '@shared/ui';
 import {
   canRetryPlaybackError,
-  endedLabel,
+  FINISHED_LABEL,
+  PREVIEW_ENDED_LABEL,
   isPreviewTrack,
   libraryTrackId,
   statusFlagsOf,
@@ -101,7 +102,9 @@ export function MiniPlayer() {
             {isError
               ? (errorMessage ?? 'Playback error')
               : isEnded
-                ? endedLabel(isPreview)
+                ? isPreview
+                  ? PREVIEW_ENDED_LABEL
+                  : FINISHED_LABEL
                 : isPreview
                   ? `${artistText} · Preview`
                   : artistText}

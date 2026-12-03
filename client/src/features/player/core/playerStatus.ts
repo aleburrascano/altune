@@ -17,9 +17,9 @@ export function libraryTrackId(track: PlaybackTrack): TrackId | undefined {
   return track.source.kind === 'library' ? track.source.trackId : undefined;
 }
 
-export function endedLabel(isPreview: boolean) {
-  return isPreview ? 'Preview ended' : 'Finished';
-}
+export const PREVIEW_ENDED_LABEL = 'Preview ended';
+
+export const FINISHED_LABEL = 'Finished';
 
 export function statusFlagsOf(status: PlaybackStatus) {
   return {

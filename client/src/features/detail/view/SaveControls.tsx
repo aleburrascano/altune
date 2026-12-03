@@ -53,11 +53,11 @@ type SavePillShellProps = {
   children: ReactNode;
 };
 
-function pillStyle(theme: Theme, interactive: boolean) {
+function pillStyle(theme: Theme, shell: SavePillShellProps) {
   return ({ pressed }: { pressed: boolean }) => [
     savePillShellStyles.savePill,
     { borderColor: theme.color.border, backgroundColor: theme.color.surface1 },
-    pressed && interactive ? sharedStyles.pressed : null,
+    pressed && shell.interactive ? sharedStyles.pressed : null,
   ];
 }
 
@@ -75,7 +75,7 @@ function shellProps(props: SavePillShellProps, theme: Theme) {
     testID: props.testID,
     onPress: props.onPress,
     disabled: props.disabled,
-    style: pillStyle(theme, props.interactive),
+    style: pillStyle(theme, props),
     ...shellA11y(props),
   };
 }
@@ -113,10 +113,12 @@ function useOwnSaveState({ owned, title, artist }: SaveControlTrack): SaveContro
   return saveControlState(useResolvedOwnedTrack(owned, identity));
 }
 
-function trackSaveLook(ownState: SaveControlState, savingInBatch: boolean): TrackSaveLook {
-  const effective: SaveControlState = savingInBatch && ownState === 'add' ? 'saving' : ownState;
-  const interactive = !savingInBatch && saveControlInteractive(effective);
-  return { effective, interactive };
+function batchSaveLook(ownState: SaveControlState): TrackSaveLook {
+  return { effective: ownState === 'add' ? 'saving' : ownState, interactive: false };
+}
+
+function ownSaveLook(ownState: SaveControlState): TrackSaveLook {
+  return { effective: ownState, interactive: saveControlInteractive(ownState) };
 }
 
 function trackSaveStateStyles(theme: Theme, effective: SaveControlState) {
@@ -144,7 +146,9 @@ export function TrackSaveControl({
 }): ReactElement {
   const theme = useTheme();
   const ownState = useOwnSaveState({ owned, title, artist });
-  const { effective, interactive } = trackSaveLook(ownState, savingInBatch);
+  const { effective, interactive } = savingInBatch
+    ? batchSaveLook(ownState)
+    : ownSaveLook(ownState);
 
   return (
     <Tappable

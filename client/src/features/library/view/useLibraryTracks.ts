@@ -142,13 +142,15 @@ function startPoll(scope: PollScope) {
   };
 }
 
-function usePendingPoll(active: boolean, query: string, sort: LibrarySort) {
+type PollState = 'polling' | 'idle';
+
+function usePendingPoll(state: PollState, query: string, sort: LibrarySort) {
   const port = useLibraryPort();
   const queryClient = useQueryClient();
   useEffect(() => {
-    if (!active) return;
+    if (state === 'idle') return;
     return startPoll({ port, queryClient, query, sort });
-  }, [active, query, sort, queryClient, port]);
+  }, [state, query, sort, queryClient, port]);
 }
 
 type LoadedPages = { pages: ListTracksResponse[] };
@@ -193,7 +195,8 @@ export function useLibraryTracks(query: string, sort: LibrarySort, enabled: bool
   });
 
   const { tracks, total, anyPending } = loadedTracks(tracksData);
-  usePendingPoll(enabled && anyPending, query, sort);
+  const isPolling = enabled && anyPending;
+  usePendingPoll(isPolling ? 'polling' : 'idle', query, sort);
 
   useLoggedLibraryQueryFailure(error, { chip: 'tracks', sort, isSearching: query !== '' });
 
