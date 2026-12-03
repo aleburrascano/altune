@@ -171,7 +171,6 @@ func sseFrame(t *testing.T, name string) string {
 }
 
 func TestContract_EventFrameFixtureDecodes(t *testing.T) {
-
 	c, _ := newConsumer(t, frameServer(t, sseFrame(t, "observe_events_frame.json")))
 	ctx, cancel := context.WithCancel(context.Background())
 	done := runConsumer(t, c, ctx)
@@ -207,7 +206,6 @@ func assertLogFields(t *testing.T, rec domain.LogRecord) {
 }
 
 func TestContract_LogFrameFixtureDecodes(t *testing.T) {
-
 	c, _ := newLogsConsumer(t, frameServer(t, sseFrame(t, "observe_logs_frame.json")))
 	ctx, cancel := context.WithCancel(context.Background())
 	done := runLogsConsumer(t, c, ctx)

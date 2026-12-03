@@ -175,13 +175,13 @@ func dataDTO(payload domain.BucketData) bucketDataDTO {
 	return unavailableDataDTO{Error: service.PanelUnavailable}
 }
 
-func (backendPerfDataDTO) isBucketDataDTO() {}
-
 type backendPerfDataDTO struct {
 	Routes     []routeStatDTO `json:"routes"`
 	Throughput []signalDTO    `json:"throughput"`
 	SLOs       []sloStatusDTO `json:"slos"`
 }
+
+func (backendPerfDataDTO) isBucketDataDTO() {}
 
 func toBackendPerfDataDTO(v service.BackendPerfData) backendPerfDataDTO {
 	return backendPerfDataDTO{
@@ -269,8 +269,6 @@ func toSloStatusDTO(v domain.SLOStatus) sloStatusDTO {
 	}
 }
 
-func (costDataDTO) isBucketDataDTO() {}
-
 type costDataDTO struct {
 	Spend          *spendDTO         `json:"spend"`
 	SpendStale     bool              `json:"spendStale"`
@@ -278,6 +276,8 @@ type costDataDTO struct {
 	Usage          *providerUsageDTO `json:"usage"`
 	UsageStale     bool              `json:"usageStale"`
 }
+
+func (costDataDTO) isBucketDataDTO() {}
 
 func toCostDataDTO(v service.CostData) costDataDTO {
 	return costDataDTO{
@@ -335,8 +335,6 @@ func toProviderOutcomesDTO(v domain.ProviderOutcomes) providerOutcomesDTO {
 	}
 }
 
-func (domainQualityDataDTO) isBucketDataDTO() {}
-
 type domainQualityDataDTO struct {
 	Eval         *evalStatusDTO         `json:"eval"`
 	EvalStale    bool                   `json:"evalStale"`
@@ -349,6 +347,8 @@ type domainQualityDataDTO struct {
 	DiscoTrend   []signalDTO            `json:"discoTrend"`
 	SLOs         []sloStatusDTO         `json:"slos"`
 }
+
+func (domainQualityDataDTO) isBucketDataDTO() {}
 
 func toDomainQualityDataDTO(v service.DomainQualityData) domainQualityDataDTO {
 	return domainQualityDataDTO{
@@ -477,11 +477,11 @@ func toDiscographyCaseDTO(v domain.DiscographyCase) discographyCaseDTO {
 	}
 }
 
-func (heartbeatDataDTO) isBucketDataDTO() {}
-
 type heartbeatDataDTO struct {
 	Ticks []signalDTO `json:"ticks"`
 }
+
+func (heartbeatDataDTO) isBucketDataDTO() {}
 
 func toHeartbeatDataDTO(v service.HeartbeatData) heartbeatDataDTO {
 	return heartbeatDataDTO{
@@ -489,14 +489,14 @@ func toHeartbeatDataDTO(v service.HeartbeatData) heartbeatDataDTO {
 	}
 }
 
-func (liveActivityDataDTO) isBucketDataDTO() {}
-
 type liveActivityDataDTO struct {
 	Events            []signalDTO `json:"events"`
 	InFlight          int         `json:"inFlight"`
 	InFlightAvailable bool        `json:"inFlightAvailable"`
 	Dropped           int         `json:"dropped"`
 }
+
+func (liveActivityDataDTO) isBucketDataDTO() {}
 
 func toLiveActivityDataDTO(v service.LiveActivityData) liveActivityDataDTO {
 	return liveActivityDataDTO{
@@ -507,13 +507,13 @@ func toLiveActivityDataDTO(v service.LiveActivityData) liveActivityDataDTO {
 	}
 }
 
-func (logsDataDTO) isBucketDataDTO() {}
-
 type logsDataDTO struct {
 	Records  []logRecordDTO `json:"records"`
 	MinLevel string         `json:"minLevel"`
 	Dropped  int            `json:"dropped"`
 }
+
+func (logsDataDTO) isBucketDataDTO() {}
 
 func toLogsDataDTO(v service.LogsData) logsDataDTO {
 	return logsDataDTO{
@@ -539,8 +539,6 @@ func toLogRecordDTO(v domain.LogRecord) logRecordDTO {
 	}
 }
 
-func (reliabilityDataDTO) isBucketDataDTO() {}
-
 type reliabilityDataDTO struct {
 	Reachability string             `json:"reachability"`
 	Health       *operatorHealthDTO `json:"health"`
@@ -548,6 +546,8 @@ type reliabilityDataDTO struct {
 	History      []signalDTO        `json:"history"`
 	Poll         []signalDTO        `json:"poll"`
 }
+
+func (reliabilityDataDTO) isBucketDataDTO() {}
 
 func toReliabilityDataDTO(v service.ReliabilityData) reliabilityDataDTO {
 	return reliabilityDataDTO{
@@ -601,8 +601,6 @@ func toHealthDetailDTO(v domain.HealthDetail) healthDetailDTO {
 	}
 }
 
-func (securityDataDTO) isBucketDataDTO() {}
-
 type securityDataDTO struct {
 	HasRun  bool           `json:"hasRun"`
 	Passed  int            `json:"passed"`
@@ -611,6 +609,8 @@ type securityDataDTO struct {
 	Checks  []checkViewDTO `json:"checks"`
 	History []signalDTO    `json:"history"`
 }
+
+func (securityDataDTO) isBucketDataDTO() {}
 
 func toSecurityDataDTO(v service.SecurityData) securityDataDTO {
 	return securityDataDTO{
@@ -643,8 +643,6 @@ func toCheckViewDTO(v service.CheckView) checkViewDTO {
 	}
 }
 
-func (usageDataDTO) isBucketDataDTO() {}
-
 type usageDataDTO struct {
 	Searches    []countDTO `json:"searches"`
 	Plays       []countDTO `json:"plays"`
@@ -652,6 +650,8 @@ type usageDataDTO struct {
 	DroppedKeys int        `json:"droppedKeys"`
 	Dropped     int        `json:"dropped"`
 }
+
+func (usageDataDTO) isBucketDataDTO() {}
 
 func toUsageDataDTO(v service.UsageData) usageDataDTO {
 	return usageDataDTO{
