@@ -120,7 +120,7 @@ func (run *pipelineRun) LogValue() slog.Value {
 
 func runStages(ctx context.Context, run *pipelineRun, p Pipeline) error {
 	downloaded, err := searchAndDownloadAnyTier(ctx, run, p)
-	logShadowJudge(ctx, run.ac, err)
+	logCandidateComparison(ctx, run.ac, err)
 	if err != nil {
 		return err
 	}
@@ -135,13 +135,13 @@ func runStages(ctx context.Context, run *pipelineRun, p Pipeline) error {
 	return p.finish(ctx, run, stored)
 }
 
-func logShadowJudge(ctx context.Context, ac *AcquisitionContext, downloadErr error) {
+func logCandidateComparison(ctx context.Context, ac *AcquisitionContext, downloadErr error) {
 	defer background.RecoverContext(ctx, "acquisition.judge_shadow_panic", logging.KeyTrackID, ac.Track.ID)
 	var kept *domain.AudioCandidate
 	if downloadErr == nil {
 		kept = ac.Selected
 	}
-	c := CompareShadow(shadowTarget(ac.Track), kept, ac.ProbedDuration.Seconds(), ac.Candidates)
+	c := CompareCandidates(comparisonTarget(ac.Track), kept, ac.ProbedDuration.Seconds(), ac.Candidates)
 	slog.InfoContext(ctx, "acquisition.judge_shadow",
 		logging.KeyTrackID, ac.Track.ID,
 		"pipeline_url", c.PipelineURL,
@@ -151,7 +151,7 @@ func logShadowJudge(ctx context.Context, ac *AcquisitionContext, downloadErr err
 	)
 }
 
-func shadowTarget(t TrackRef) TitleTarget {
+func comparisonTarget(t TrackRef) TitleTarget {
 	return TitleTarget{Title: t.Title, Artist: t.Artist, Album: t.Album, Length: t.CatalogDuration, Explicit: t.CatalogExplicit}
 }
 
