@@ -31,7 +31,7 @@ func writeFacts(t *testing.T, body string) string {
 }
 
 func TestReader_ReadsEveryFactAndLimit(t *testing.T) {
-	got, err := vmfacts.NewReader(writeFacts(t, fullFacts)).ReadVMStorageFacts(context.Background())
+	got, err := vmfacts.NewReader(writeFacts(t, fullFacts)).ReadVMStorageFacts(t.Context())
 	if err != nil {
 		t.Fatalf("ReadVMStorageFacts: %v", err)
 	}
@@ -59,7 +59,7 @@ func TestReader_NullFactsAreUnknownNotZero(t *testing.T) {
 	body := `{"checked_at":"2026-12-03T10:00:00Z","disk_free_bytes":null,"newest_base_backup":null,"newest_dump":null,
 "limits":{"disk_min_free_bytes":1,"base_backup_max_age_hours":2,"dump_max_age_hours":3}}`
 
-	got, err := vmfacts.NewReader(writeFacts(t, body)).ReadVMStorageFacts(context.Background())
+	got, err := vmfacts.NewReader(writeFacts(t, body)).ReadVMStorageFacts(t.Context())
 	if err != nil {
 		t.Fatalf("ReadVMStorageFacts: %v", err)
 	}
@@ -72,7 +72,7 @@ func TestReader_NullFactsAreUnknownNotZero(t *testing.T) {
 func TestReader_ADiskOfZeroBytesIsKnown(t *testing.T) {
 	body := strings.Replace(fullFacts, "21474836480", "0", 1)
 
-	got, err := vmfacts.NewReader(writeFacts(t, body)).ReadVMStorageFacts(context.Background())
+	got, err := vmfacts.NewReader(writeFacts(t, body)).ReadVMStorageFacts(t.Context())
 	if err != nil {
 		t.Fatalf("ReadVMStorageFacts: %v", err)
 	}
@@ -95,7 +95,7 @@ func TestReader_RefusesAFileItCannotTrust(t *testing.T) {
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := vmfacts.NewReader(writeFacts(t, body)).ReadVMStorageFacts(context.Background())
+			_, err := vmfacts.NewReader(writeFacts(t, body)).ReadVMStorageFacts(t.Context())
 
 			if !domain.IsSourceDown(err) {
 				t.Errorf("err = %v, want a source-down error", err)
@@ -105,7 +105,7 @@ func TestReader_RefusesAFileItCannotTrust(t *testing.T) {
 }
 
 func TestReader_AMissingFileIsSourceDown(t *testing.T) {
-	_, err := vmfacts.NewReader(filepath.Join(t.TempDir(), "absent.json")).ReadVMStorageFacts(context.Background())
+	_, err := vmfacts.NewReader(filepath.Join(t.TempDir(), "absent.json")).ReadVMStorageFacts(t.Context())
 
 	if !domain.IsSourceDown(err) || !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("err = %v, want source-down wrapping not-exist", err)
@@ -113,7 +113,7 @@ func TestReader_AMissingFileIsSourceDown(t *testing.T) {
 }
 
 func TestReader_ADirectoryInPlaceOfTheFileIsSourceDown(t *testing.T) {
-	_, err := vmfacts.NewReader(t.TempDir()).ReadVMStorageFacts(context.Background())
+	_, err := vmfacts.NewReader(t.TempDir()).ReadVMStorageFacts(t.Context())
 
 	if !domain.IsSourceDown(err) {
 		t.Errorf("err = %v, want a source-down error", err)
@@ -123,7 +123,7 @@ func TestReader_ADirectoryInPlaceOfTheFileIsSourceDown(t *testing.T) {
 func TestReader_AnOversizedFileIsRefused(t *testing.T) {
 	body := strings.Replace(fullFacts, `"tier": "staging"`, `"tier": "`+strings.Repeat("x", 70<<10)+`"`, 1)
 
-	_, err := vmfacts.NewReader(writeFacts(t, body)).ReadVMStorageFacts(context.Background())
+	_, err := vmfacts.NewReader(writeFacts(t, body)).ReadVMStorageFacts(t.Context())
 
 	if !domain.IsSourceDown(err) {
 		t.Errorf("err = %v, want a source-down error", err)
@@ -131,7 +131,7 @@ func TestReader_AnOversizedFileIsRefused(t *testing.T) {
 }
 
 func TestReader_ACancelledContextIsNotSourceDown(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	_, err := vmfacts.NewReader(writeFacts(t, fullFacts)).ReadVMStorageFacts(ctx)
@@ -154,7 +154,7 @@ func TestReader_ARenamedInFileIsReadWhole(t *testing.T) {
 			t.Fatalf("rename: %v", err)
 		}
 
-		if _, err := reader.ReadVMStorageFacts(context.Background()); err != nil {
+		if _, err := reader.ReadVMStorageFacts(t.Context()); err != nil {
 			t.Fatalf("ReadVMStorageFacts after a rename: %v", err)
 		}
 	}

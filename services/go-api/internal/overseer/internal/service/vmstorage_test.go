@@ -60,7 +60,7 @@ func vmBucketOver(reader *fakeVMReader) *service.VMStorageBucket {
 
 func vmCollect(t *testing.T, b *service.VMStorageBucket) {
 	t.Helper()
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 }
@@ -238,7 +238,7 @@ func TestVMStorageBucket_AMissingFactsFileIsCriticalAndSourceDown(t *testing.T) 
 	reader.set(domain.VMStorageFacts{}, &domain.SourceDownError{Op: "read vm storage facts", Err: errors.New("no such file")})
 	b := vmBucketOver(reader)
 
-	if _, err := b.Collect(context.Background()); err == nil {
+	if _, err := b.Collect(t.Context()); err == nil {
 		t.Fatal("Collect succeeded without a facts file")
 	}
 
@@ -261,7 +261,7 @@ func TestVMStorageBucket_ALostFileAfterAGoodReadStaysCriticalAndRecovers(t *test
 	vmCollect(t, b)
 
 	reader.set(domain.VMStorageFacts{}, &domain.SourceDownError{Op: "read vm storage facts", Err: errors.New("gone")})
-	if _, err := b.Collect(context.Background()); err == nil {
+	if _, err := b.Collect(t.Context()); err == nil {
 		t.Fatal("Collect succeeded with the file gone")
 	}
 	lost := b.Snapshot()
@@ -292,7 +292,7 @@ func TestVMStorageBucket_NoReadYetIsStaleAndOK(t *testing.T) {
 func TestVMStorageBucket_WithoutAReaderTheMonitorIsOffLiveAndOK(t *testing.T) {
 	b := service.NewVMStorageBucket(service.VMStorageDeps{Now: func() time.Time { return vmNow }})
 
-	if _, err := b.Collect(context.Background()); err != nil {
+	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
 
@@ -393,7 +393,7 @@ func TestVMStorageBucket_AnUnreadableFileDoesNotClearABreachItCannotSee(t *testi
 	vmCollect(t, b)
 
 	reader.set(domain.VMStorageFacts{}, &domain.SourceDownError{Op: "read vm storage facts", Err: errors.New("gone")})
-	if _, err := b.Collect(context.Background()); err == nil {
+	if _, err := b.Collect(t.Context()); err == nil {
 		t.Fatal("Collect succeeded with the file gone")
 	}
 	reader.set(facts, nil)
@@ -412,7 +412,7 @@ func TestVMStorageBucket_ACancelledReadIsNotAnAlert(t *testing.T) {
 	reader := &fakeVMReader{}
 	reader.set(domain.VMStorageFacts{}, context.Canceled)
 	b := vmBucketOver(reader)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	if _, err := b.Collect(ctx); err == nil {
@@ -433,7 +433,7 @@ func TestVMStorageBucket_AMissingFileLogsAnAlert(t *testing.T) {
 	reader.set(domain.VMStorageFacts{}, &domain.SourceDownError{Op: "read vm storage facts", Err: errors.New("no such file")})
 	b := vmBucketOver(reader)
 
-	if _, err := b.Collect(context.Background()); err == nil {
+	if _, err := b.Collect(t.Context()); err == nil {
 		t.Fatal("Collect succeeded without a facts file")
 	}
 
