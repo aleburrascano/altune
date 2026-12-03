@@ -1,0 +1,150 @@
+#!/usr/bin/env bash
+cd "$(dirname "$0")/.." || exit 1
+here=$PWD
+fail=0
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+
+mkdir -p "$work/bin"
+cat >"$work/bin/golangci-lint" <<'SH'
+#!/usr/bin/env bash
+printf 'cache=%s args=%s\n' "$GOLANGCI_LINT_CACHE" "$*" >>"$STUB_LOG"
+[ -z "${STUB_OUT:-}" ] || cat "$STUB_OUT"
+exit "${STUB_RC:-0}"
+SH
+chmod +x "$work/bin/golangci-lint"
+
+new_repo() {
+  repo=$work/repo
+  rm -rf "$repo"
+  mkdir -p "$repo/scripts/ci" "$repo/services/go-api/_rules"
+  cp "$here/ruleguard-selftest.sh" "$here/golangci-cache.sh" "$repo/scripts/ci/"
+  cat >"$repo/services/go-api/_rules/r.rules" <<'RULES'
+package gorules
+
+import "github.com/quasilyte/go-ruleguard/dsl"
+
+func alpha(m dsl.Matcher) {
+	m.Match(`a()`).
+		Report("use alpha")
+}
+
+func beta(m dsl.Matcher) {
+	m.Match(`b()`).
+		Report("use beta")
+}
+RULES
+  for rule in alpha beta; do
+    add_fixture "$rule" probe p.go
+    add_fixture "$rule" nearmiss n.go
+  done
+  git -C "$repo" init -q
+  : >"$work/findings"
+  : >"$work/log"
+}
+
+add_fixture() {
+  local rule=$1 kind=$2 file=$3 base=${4:-services/go-api/_rules}
+  mkdir -p "$repo/$base/testdata/ruleguard/$rule/$kind"
+  printf 'package %s\n' "$kind" >"$repo/$base/testdata/ruleguard/$rule/$kind/$file"
+}
+
+finding() {
+  printf '%s:4:2: ruleguard: %s (gocritic)\n\tsource\n\t^\n' "$1" "$2" >>"$work/findings"
+}
+
+both_flagged() {
+  finding _rules/testdata/ruleguard/alpha/probe/p.go "use alpha"
+  finding _rules/testdata/ruleguard/beta/probe/p.go "use beta"
+}
+
+run() {
+  : >"$work/log"
+  (cd "$repo" && PATH="$work/bin:$PATH" STUB_OUT="$work/findings" STUB_LOG="$work/log" env "$@" bash scripts/ci/ruleguard-selftest.sh 2>&1)
+}
+
+t() {
+  local want=$1 name=$2 contains=$3; shift 3
+  local out rc=0
+  out=$(run "$@") || rc=$?
+  if [ "$rc" != "$want" ] || ! grep -qF -- "$contains" <<<"$out"; then
+    echo "FAIL $name: exit $rc (want $want), output: $out"
+    fail=1
+  fi
+}
+
+new_repo
+both_flagged
+t 0 "every probe flagged and every near miss clean passes" "2 rules, every probe is flagged and every near miss is clean"
+grep -q 'cache=.*/repo/.cache/golangci-lint-[0-9a-f]\{16\} args=run --config .golangci.strict.yml --enable-only gocritic' "$work/log" \
+  || { echo "FAIL the lint ran without the rules-keyed cache and the strict config: $(cat "$work/log")"; fail=1; }
+
+new_repo
+both_flagged
+rm -rf "$repo/services/go-api/_rules/testdata/ruleguard/beta/probe"
+t 1 "a rule with no probe fails" "rule beta: no probe"
+
+new_repo
+both_flagged
+rm -rf "$repo/services/go-api/_rules/testdata/ruleguard/alpha/nearmiss"
+t 1 "a rule with no near miss fails" "rule alpha: no near miss"
+
+new_repo
+finding _rules/testdata/ruleguard/alpha/probe/p.go "use alpha"
+t 1 "a probe the rule does not flag fails and names the missing m.Import" "rule beta: probe _rules/testdata/ruleguard/beta/probe/p.go is not flagged by it"
+
+new_repo
+finding _rules/testdata/ruleguard/alpha/probe/p.go "use alpha"
+finding _rules/testdata/ruleguard/beta/probe/p.go "use alpha"
+t 1 "a probe flagged only by another rule's message fails" "rule beta: probe _rules/testdata/ruleguard/beta/probe/p.go is not flagged by it"
+
+new_repo
+both_flagged
+finding _rules/testdata/ruleguard/alpha/nearmiss/n.go "use alpha"
+t 1 "a near miss that is flagged fails" "rule alpha: near miss _rules/testdata/ruleguard/alpha/nearmiss/n.go is flagged but must pass"
+
+new_repo
+both_flagged
+finding _rules/testdata/ruleguard/beta/nearmiss/n.go "something else"
+t 1 "a near miss flagged by any rule fails" "rule beta: near miss _rules/testdata/ruleguard/beta/nearmiss/n.go is flagged but must pass"
+
+new_repo
+both_flagged
+add_fixture alpha probe second.go
+t 1 "every probe file needs its own finding" "rule alpha: probe _rules/testdata/ruleguard/alpha/probe/second.go is not flagged by it"
+
+new_repo
+rm -rf "$repo/services/go-api/_rules/testdata/ruleguard/alpha/probe"
+add_fixture alpha probe p.go services/go-api/internal/search
+finding internal/search/testdata/ruleguard/alpha/probe/p.go "use alpha"
+finding _rules/testdata/ruleguard/beta/probe/p.go "use beta"
+t 0 "a probe in another package's testdata folder counts, so a rule on a package's internal types keeps its fixtures beside it" "2 rules"
+
+new_repo
+both_flagged
+t 3 "a lint run that cannot start fails loudly and tests nothing" "no rule was tested" STUB_RC=3
+
+new_repo
+printf 'package gorules\n' >"$repo/services/go-api/_rules/r.rules"
+t 3 "a rules file with no rule function is an error, not a pass" "no rule function"
+
+new_repo
+cat >"$repo/services/go-api/_rules/r.rules" <<'RULES'
+package gorules
+
+import "github.com/quasilyte/go-ruleguard/dsl"
+
+func alpha(m dsl.Matcher) {
+	m.Match(`a()`).
+		Report(
+			"use alpha")
+}
+RULES
+rm -rf "$repo/services/go-api/_rules/testdata/ruleguard/beta"
+t 1 "a Report text split across lines is refused, since findings could not be told apart" "rule alpha: no Report"
+
+new_repo
+rm -rf "$repo/services/go-api/_rules"
+t 3 "a checkout with no rules folder is an error" "no .rules files"
+
+[ $fail = 0 ] && echo "ruleguard-selftest.test.sh: all cases pass"
+exit $fail

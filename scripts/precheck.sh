@@ -23,7 +23,7 @@ root=$(git rev-parse --show-toplevel) || exit 3
 cd "$root" || exit 3
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=diff.renameLimit GIT_CONFIG_VALUE_0=20000
 export GOFLAGS=-mod=readonly
-lint_cache="$root/.cache/golangci-lint"
+lint_cache=$(bash "$root/scripts/ci/golangci-cache.sh" "$root") || exit 3
 default_base_ref() { git remote get-url gitea >/dev/null 2>&1 && git rev-parse --verify --quiet gitea/main >/dev/null && echo gitea/main || echo origin/main; }
 base_ref=${1:-$(default_base_ref)}
 base=$(git merge-base "$base_ref" HEAD) || { echo "precheck: no merge base with $base_ref. Fetch it with: git fetch ${base_ref%%/*} ${base_ref#*/}"; exit 3; }
@@ -340,9 +340,11 @@ go_pin() {
   export GOTOOLCHAIN="go$go_version"
 }
 
+go_ignored='(^|/)(testdata|vendor|[._][^/]*)/'
+
 go_pkgs() {
   local m=$1 d
-  printf '%s\n%s\n' "$changed" "$deleted" | grep -E "^$m/.*\.go$" | xargs -r -d '\n' -n1 dirname | sort -u \
+  printf '%s\n%s\n' "$changed" "$deleted" | grep -E "^$m/.*\.go$" | grep -vE "$go_ignored" | xargs -r -d '\n' -n1 dirname | sort -u \
     | sed "s#^$m#.#" | while read -r d; do
       [ -d "$m/$d" ] || continue
       (cd "$m" && go list "$d") >/dev/null 2>&1 && echo "$d"
@@ -407,7 +409,7 @@ if touches '^services/go-api/'; then
   go_pin $m
   if need go "go-api" && need golangci-lint "go-api lint"; then
     if [ $stage = commit ] || [ $full = 0 ]; then
-      mapfile -t staged_go < <(grep -E "^$m/.*\.go\$" <<<"$changed" | sed "s#^$m/##")
+      mapfile -t staged_go < <(grep -E "^$m/.*\.go\$" <<<"$changed" | grep -vE "$go_ignored" | sed "s#^$m/##")
       if [ ${#staged_go[@]} -gt 0 ]; then
         mapfile -t staged_pkgs < <(printf '%s\n' "${staged_go[@]}" | xargs -r -d '\n' -n1 dirname | sort -u | sed 's#^#./#')
         scoped_rev=$base
@@ -494,6 +496,11 @@ if touches '^services/go-api/'; then
       check "go-api every Noop constructor is used by production code" . bash scripts/ci/noop-reachable.sh
     fi
   fi
+fi
+
+if [ $lint_only = 0 ] && [ -d services/go-api/_rules ] && { [ $full = 1 ] || touches '^services/go-api/(_rules/|\.golangci[^/]*$)|^scripts/ci/(ruleguard-selftest|golangci-cache)\.sh$'; } && need go "ruleguard self-test" && need golangci-lint "ruleguard self-test"; then
+  go_pin services/go-api
+  check "go-api every ruleguard rule flags its probe and passes its near miss (ruleguard-selftest)" . "${heavy[@]}" bash scripts/ci/ruleguard-selftest.sh
 fi
 
 if touches '^services/go-api/migrations/|^scripts/migration-prefixes\.sh$'; then
