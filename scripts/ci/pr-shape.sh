@@ -2,6 +2,7 @@
 set -uo pipefail
 usage="usage: pr-shape.sh <pr number> | pr-shape.sh --draft <title> <body file> <base ref>"
 forge=${FORGE:-$(command -v forge || echo /home/ubuntu/.local/bin/forge)}
+here=$(cd "$(dirname "$0")" && pwd)
 if [ "${1:-}" = --draft ]; then
   [ $# = 4 ] || { echo "$usage" >&2; exit 2; }
   title=$2
@@ -51,5 +52,6 @@ else
     require "Issue #$issue has Done-when bullets, so the PR body needs 'DONE-WHEN: <bullet> → <file>::<test>' lines."
   fi
 fi
+bash "$here/close-keywords.sh" "$title" <<<"$body" || errors=$((errors + 1))
 echo "pr-shape: $found note(s) on $label"
 [ "$errors" -eq 0 ]

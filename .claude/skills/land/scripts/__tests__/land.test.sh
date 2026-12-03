@@ -120,9 +120,20 @@ expect 1 "DONE-WHEN" "a draft that closes a Done-when issue without DONE-WHEN li
 [ ! -e "$WORK/body.md" ] || fail "a refused draft should leave no body file"
 
 printf 'Summary of the change and why.\n\nCloses #1\nDONE-WHEN: it works → a::b\n' >"$WORK/summary.md"
+export ISSUE_BODY=$'## Goal\nx\n\n## Done when\n- [x] it works\n'
 OUT=$(body "$WORK/good.md"); CODE=$?
 expect 0 "passes pr-shape" "a draft with DONE-WHEN lines should pass"
 [ -s "$WORK/body.md" ] || fail "a passing draft should write the body file"
+rm -f "$WORK/body.md"
+
+export ISSUE_BODY=$'## Done when\n- [ ] it works\n- [x] tested\n'
+printf 'Summary of the change and why.\n\nNeither closes: #1 has other rows.\nDONE-WHEN: it works → a::b\n' >"$WORK/summary.md"
+OUT=$(body "$WORK/good.md"); CODE=$?
+expect 1 "Refs #1" "a draft that closes an issue with unticked rows should refuse and suggest Refs"
+[ ! -e "$WORK/body.md" ] || fail "a draft closing an issue with open rows should leave no body file"
+printf 'Summary of the change and why.\n\nRefs #1\nDONE-WHEN: it works → a::b\n' >"$WORK/summary.md"
+OUT=$(body "$WORK/good.md"); CODE=$?
+expect 0 "passes pr-shape" "a draft that only refs an issue with unticked rows should pass"
 rm -f "$WORK/body.md"
 
 TITLE='Fix the queue'
