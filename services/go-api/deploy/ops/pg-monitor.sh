@@ -138,8 +138,8 @@ write_facts() {
             newest_dump: (if $dump == "" then null else $dump end),
             limits: {disk_min_free_bytes: $floor, base_backup_max_age_hours: $base_hours, dump_max_age_hours: $dump_hours}
         }' >"$FACTS_TMP" || { log "FAILED: cannot render the facts"; exit 1; }
-    chmod 644 "$FACTS_TMP"
-    mv -f "$FACTS_TMP" "$file"
+    chmod 644 "$FACTS_TMP" || { log "FAILED: cannot make the facts readable"; exit 1; }
+    mv -f "$FACTS_TMP" "$file" || { log "FAILED: cannot replace $file"; exit 1; }
     log "wrote vm storage facts for $TIER to $file (disk ${free:-unknown}, base backup ${base:-unknown}, dump ${dump:-unknown})"
 }
 

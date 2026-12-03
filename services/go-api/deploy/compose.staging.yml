@@ -58,7 +58,7 @@ services:
     volumes:
       - overseer-data:/var/lib/overseer
       - type: bind
-        source: ../../../../altune-vm-facts
+        source: ${HOME}/altune-vm-facts
         target: /var/lib/vm-facts
         read_only: true
         bind:

@@ -138,8 +138,16 @@ require_pg_network() {
     fi
 }
 
+ensure_vm_facts_dir() {
+    if ! mkdir -p "$HOME/altune-vm-facts"; then
+        log "FAILED: cannot create $HOME/altune-vm-facts, the folder the staging overseer mounts for the VM storage facts"
+        exit 1
+    fi
+}
+
 require_staging_env
 require_pg_network
+ensure_vm_facts_dir
 resolve_public_health_url "$ENV_FILE"
 keep_running_build_as_previous_on_first_drill
 

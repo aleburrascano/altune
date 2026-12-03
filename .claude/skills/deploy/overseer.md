@@ -46,9 +46,22 @@ The `vmstorage` bucket shows VM disk free, newest base backup age and newest dum
 
 Alerts are `overseer.vmstorage.alert` log lines (ERROR, once when a breach starts) and `overseer.vmstorage.alert_cleared`, plus the bucket severity: disk under 3 GB and stale or unreadable facts are critical, base backup over 8 days and dump over 26 h are warn. The limits come from the file, so they are `pg-monitor.sh`'s own. An unknown fact (`null`: the bucket listing failed) is a breach, never healthy.
 
+Install the timer once on the VM, as a user with sudo, after the release that carries it is in `~/altune`:
+
+```bash
+cd ~/altune/services/go-api/deploy/ops/systemd
+sudo install -m 0644 altune-vm-facts.service altune-vm-facts.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now altune-vm-facts.timer
+sudo systemctl start altune-vm-facts.service
+cat ~/altune-vm-facts/vm-facts.json
+```
+
+The units run as `ubuntu` from `/home/ubuntu/altune` and write `/home/ubuntu/altune-vm-facts/vm-facts.json`. Uninstall: `sudo systemctl disable --now altune-vm-facts.timer`, then remove the two units and `daemon-reload`. The timer shares `~/.altune-staging.lock` with deploys and the Sunday base backup and drill, waiting up to 10 minutes; a longer hold skips a run, and the 90 minute budget absorbs two skips.
+
 | Reading | Meaning |
 |---|---|
-| `vm storage facts unreadable` (critical, `source_down`) | The file is missing, not valid JSON or has no limits. Check `systemctl status altune-vm-facts.timer` and `journalctl -u altune-vm-facts.service` on the VM, and that the folder exists before overseer starts (compose refuses to start overseer without it). |
+| `vm storage facts unreadable` (critical, `source_down`) | The file is missing, not valid JSON or has no limits. Check `systemctl status altune-vm-facts.timer` and `journalctl -u altune-vm-facts.service` on the VM, and that the timer is installed (below). `staging.sh` creates the folder before it recreates the stack, so an empty folder reads as this critical state until the first timer run. |
 | `facts_stale` | The file is older than `OVERSEER_VM_FACTS_MAX_AGE` (default 90m, three timer runs). The timer stopped or a deploy held `~/.altune-staging.lock` over 10 minutes. |
 | `unknown` age | `walg` could not list the bucket from the VM; run `pg-monitor.sh check staging` by hand. |
 

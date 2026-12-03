@@ -127,8 +127,12 @@ func (b *VMStorageBucket) markUnreadable(ctx context.Context, err error) {
 	b.mu.Lock()
 	b.unreadable = true
 	b.reason = domain.Classify(err)
+	kinds := []string{domain.VMStorageFactsUnreadable}
+	for kind := range b.firing {
+		kinds = append(kinds, kind)
+	}
 	b.mu.Unlock()
-	b.settleAlerts(ctx, []string{domain.VMStorageFactsUnreadable})
+	b.settleAlerts(ctx, kinds)
 }
 
 func (b *VMStorageBucket) settleAlerts(ctx context.Context, breaches []string) {

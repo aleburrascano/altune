@@ -383,6 +383,30 @@ func TestVMStorageBucket_AnAlertLogsOnceWhenItStartsAndOnceWhenItClears(t *testi
 	}
 }
 
+func TestVMStorageBucket_AnUnreadableFileDoesNotClearABreachItCannotSee(t *testing.T) {
+	buf := captureLogs(t)
+	facts := vmHealthyFacts()
+	facts.DiskFreeBytes = 1 << 30
+	reader := &fakeVMReader{}
+	reader.set(facts, nil)
+	b := vmBucketOver(reader)
+	vmCollect(t, b)
+
+	reader.set(domain.VMStorageFacts{}, &domain.SourceDownError{Op: "read vm storage facts", Err: errors.New("gone")})
+	if _, err := b.Collect(context.Background()); err == nil {
+		t.Fatal("Collect succeeded with the file gone")
+	}
+	reader.set(facts, nil)
+	vmCollect(t, b)
+
+	if strings.Contains(buf.String(), `"kind":"disk_free"`) && strings.Count(buf.String(), `"kind":"disk_free"`) != 1 {
+		t.Errorf("disk_free was logged more than once:\n%s", buf.String())
+	}
+	if got := strings.Count(buf.String(), `"msg":"overseer.vmstorage.alert_cleared"`); got != 1 {
+		t.Errorf("cleared lines = %d, want only facts_unreadable cleared:\n%s", got, buf.String())
+	}
+}
+
 func TestVMStorageBucket_ACancelledReadIsNotAnAlert(t *testing.T) {
 	buf := captureLogs(t)
 	reader := &fakeVMReader{}
