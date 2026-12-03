@@ -54,8 +54,15 @@ services:
       - ../.env.staging
     environment:
       - OVERSEER_ENV=staging
+      - OVERSEER_VM_FACTS_FILE=/var/lib/vm-facts/vm-facts.json
     volumes:
       - overseer-data:/var/lib/overseer
+      - type: bind
+        source: ${HOME}/altune-vm-facts
+        target: /var/lib/vm-facts
+        read_only: true
+        bind:
+          create_host_path: false
     expose:
       - "8090"
     mem_limit: 256m

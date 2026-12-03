@@ -93,6 +93,7 @@ func TestEveryBucketPayloadKeepsItsWireJSONByteForByte(t *testing.T) {
 		"reliability":   &service.ReliabilityData{},
 		"security":      &service.SecurityData{},
 		"usage":         &service.UsageData{},
+		"vmstorage":     &service.VMStorageData{},
 	}
 	for id, target := range payloads {
 		t.Run(id, func(t *testing.T) {

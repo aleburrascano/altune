@@ -80,6 +80,9 @@ case "\$1 \$2" in
     "exec altune-staging-go-api-blue") exit $([ "$stub_running_blue_healthy" = yes ] && echo 0 || echo 1) ;;
 esac
 case " \$* " in
+    *" up "*) [ -d "$WORK/home/altune-vm-facts" ] || echo "up-without-vm-facts-dir" >> "$WORK/actions.log" ;;
+esac
+case " \$* " in
     *" stop go-api-green "*) exit $([ "$stub_green_stops" = yes ] && echo 0 || echo 1) ;;
 esac
 exit 0
@@ -95,7 +98,7 @@ EOF
     : >"$WORK/applies.log"
     for tag in ${STUB_IMAGES-}; do printf 'altune-staging-go-api:%s\n' "$tag"; done >"$WORK/images"
 
-    (cd "$WORK/api" && PATH="$WORK/bin:$PATH" SNAPSHOT_DIR="$WORK/snapshots" STAGING_HEALTH_TIMEOUT=1 \
+    (cd "$WORK/api" && HOME="$WORK/home" PATH="$WORK/bin:$PATH" SNAPSHOT_DIR="$WORK/snapshots" STAGING_HEALTH_TIMEOUT=1 \
         env --default-signal=INT bash deploy/staging.sh >"$WORK/out.log" 2>&1)
     RC=$?
     unset STUB_TRACKS STUB_HEALTHY
@@ -183,6 +186,12 @@ expect_out "docker network altune-pg is missing"
 expect_out "pg-up.sh staging"
 grep -q . "$WORK/applies.log" && fail "applied a migration without the Postgres network"
 expect_no_action "up"
+
+CASE="the folder the overseer mounts for the VM facts exists before the stack is recreated"
+STUB_TRACKS=t setup_case "$FULL_ENV"
+expect_rc 0
+expect_no_action "up-without-vm-facts-dir"
+[ -d "$WORK/home/altune-vm-facts" ] || fail "no ~/altune-vm-facts folder after the deploy"
 
 CASE="no staging health URL fails before migrations or any build"
 STUB_TRACKS=f setup_case "$NO_URL_ENV"
@@ -315,7 +324,7 @@ EOF
 : >"$WORK/actions.log"
 : >"$WORK/applied"
 printf 'altune-staging-go-api:blue\n' >"$WORK/images"
-(cd "$WORK/api" && PATH="$WORK/bin:$PATH" SNAPSHOT_DIR="$WORK/snapshots" STAGING_HEALTH_TIMEOUT=1 \
+(cd "$WORK/api" && HOME="$WORK/home" PATH="$WORK/bin:$PATH" SNAPSHOT_DIR="$WORK/snapshots" STAGING_HEALTH_TIMEOUT=1 \
     bash deploy/staging.sh >"$WORK/out.log" 2>&1)
 RC=$?
 expect_rc 0
@@ -394,7 +403,7 @@ EOF
     : >"$WORK/applies.log"
     : >"$WORK/applied"
     rm -rf "$WORK/snapshots"
-    (cd "$WORK/api" && PATH="$WORK/bin:$PATH" SNAPSHOT_DIR="$WORK/snapshots" STAGING_HEALTH_TIMEOUT=1 \
+    (cd "$WORK/api" && HOME="$WORK/home" PATH="$WORK/bin:$PATH" SNAPSHOT_DIR="$WORK/snapshots" STAGING_HEALTH_TIMEOUT=1 \
         bash deploy/staging.sh >"$WORK/out.log" 2>&1)
     RC=$?
 }

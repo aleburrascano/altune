@@ -24,4 +24,6 @@ func (ReliabilityData) IsBucketData() {}
 
 func (SecurityData) IsBucketData() {}
 
+func (VMStorageData) IsBucketData() {}
+
 func (UsageData) IsBucketData() {}

@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/overseer/internal/adapters/goapi"
 	"altune/go-api/internal/overseer/internal/adapters/oci"
 	"altune/go-api/internal/overseer/internal/adapters/probe"
+	"altune/go-api/internal/overseer/internal/adapters/vmfacts"
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
 	"altune/go-api/internal/shared/clock"
@@ -30,6 +31,7 @@ func Buckets(ctx context.Context, cfg *Config, getenv func(string) string, token
 		backendPerf(ctx, api, clk),
 		domainQuality(ctx, api, clk),
 		postgresBucket(ctx, api, clk),
+		vmStorageBucket(ctx, getenv, clk),
 		costBucket(ctx, cfg, api, clk),
 		reliabilityBucket(ctx, api, getenv, clk),
 		securityBucket(ctx, api, getenv, clk),
@@ -119,6 +121,14 @@ func postgresBucket(ctx context.Context, api goAPI, clk Clock) *service.Postgres
 		deps.Reader = c
 	}
 	return service.NewPostgresBucket(deps)
+}
+
+func vmStorageBucket(ctx context.Context, getenv func(string) string, clk Clock) *service.VMStorageBucket {
+	deps := service.VMStorageDeps{Now: clk.Now, MaxFactsAge: intervalEnv(ctx, getenv, "vmstorage", "OVERSEER_VM_FACTS_MAX_AGE")}
+	if path := strings.TrimSpace(getenv("OVERSEER_VM_FACTS_FILE")); path != "" {
+		deps.Reader = vmfacts.NewReader(path)
+	}
+	return service.NewVMStorageBucket(deps)
 }
 
 func securityBucket(ctx context.Context, api goAPI, getenv func(string) string, clk Clock) *service.SecurityBucket {

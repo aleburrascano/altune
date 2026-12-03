@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.." || exit
 . deploy/prod_host.sh
 . deploy/ops/pg-lib.sh
 
-USAGE="usage: pg-monitor.sh check <staging>"
+USAGE="usage: pg-monitor.sh check <staging> | pg-monitor.sh facts <staging> <facts file>"
 MIN_FREE_BYTES="${PG_MIN_FREE_BYTES:-3221225472}"
 DISK_PATH="${PG_DISK_PATH:-/}"
 MAX_WAL_BYTES="${PG_MAX_WAL_BYTES:-536870912}"
@@ -36,9 +36,25 @@ check_container() {
     if [ "$health" = healthy ]; then good "$PG_CONTAINER is healthy"; else bad "$PG_CONTAINER health is '${health:-missing}'"; fi
 }
 
+disk_free_bytes() {
+    df -B1 --output=avail "$DISK_PATH" | tail -1 | tr -d ' '
+}
+
+newest_base_backup() {
+    local listing
+    listing=$(walg backup-list --json 2>/dev/null) || return 1
+    jq -r 'if type == "array" then (map(.time) | max // empty) else empty end' <<<"$listing" 2>/dev/null || true
+}
+
+newest_dump() {
+    local listing
+    listing=$(walg st ls "dumps/$TIER/" 2>/dev/null) || return 1
+    awk '$1 == "obj" && $NF ~ /\.dump$/ { print $3 " " $4 " UTC" }' <<<"$listing" | sort | tail -1
+}
+
 check_disk() {
     local free
-    free=$(df -B1 --output=avail "$DISK_PATH" | tail -1 | tr -d ' ')
+    free=$(disk_free_bytes)
     if [ "$free" -ge "$MIN_FREE_BYTES" ]; then
         good "disk: $((free / 1048576)) MiB free on $DISK_PATH (floor $((MIN_FREE_BYTES / 1048576)) MiB)"
     else
@@ -69,12 +85,11 @@ check_archiver() {
 }
 
 check_base_backup() {
-    local listing newest age
-    if ! listing=$(walg backup-list --json 2>/dev/null); then
+    local newest age
+    if ! newest=$(newest_base_backup); then
         bad "base backup: cannot list backups in the bucket"
         return 0
     fi
-    newest=$(jq -r 'if type == "array" then (map(.time) | max // empty) else empty end' <<<"$listing" 2>/dev/null || true)
     if [ -z "$newest" ]; then
         bad "base backup: none in the bucket"
         return 0
@@ -84,27 +99,65 @@ check_base_backup() {
 }
 
 check_dump() {
-    local listing newest age
-    if ! listing=$(walg st ls "dumps/$TIER/" 2>/dev/null); then
+    local newest age
+    if ! newest=$(newest_dump); then
         bad "dump: cannot list dumps in the bucket"
         return 0
     fi
-    newest=$(awk '$1 == "obj" && $NF ~ /\.dump$/ { print $3 " " $4 }' <<<"$listing" | sort | tail -1)
     if [ -z "$newest" ]; then
         bad "dump: none in the bucket for $TIER"
         return 0
     fi
-    age=$(hours_since "$newest UTC")
+    age=$(hours_since "$newest")
     if [ "$age" -le "$MAX_DUMP_AGE_HOURS" ]; then good "dump: newest is ${age}h old (limit ${MAX_DUMP_AGE_HOURS}h)"; else bad "dump: newest is ${age}h old, limit is ${MAX_DUMP_AGE_HOURS}h"; fi
 }
 
-if [ "${1:-}" != check ] || [ $# -ne 2 ]; then
-    echo "$USAGE" >&2
-    exit 2
-fi
+utc() {
+    date -u -d "$1" +%Y-%m-%dT%H:%M:%SZ
+}
+
+write_facts() {
+    local file=$1 dir free base dump
+    dir=$(dirname "$file")
+    mkdir -p "$dir" || { log "FAILED: cannot create $dir"; exit 1; }
+    free=$(disk_free_bytes) || free=
+    base=$(newest_base_backup) || base=
+    dump=$(newest_dump) || dump=
+    [ -z "$base" ] || base=$(utc "$base") || base=
+    [ -z "$dump" ] || dump=$(utc "$dump") || dump=
+    FACTS_TMP=$(mktemp "$dir/.vm-facts.XXXXXX") || { log "FAILED: cannot write in $dir"; exit 1; }
+    trap 'rm -f "$FACTS_TMP"' EXIT
+    jq -n \
+        --arg checked_at "$(utc now)" --arg tier "$TIER" --arg free "$free" --arg base "$base" --arg dump "$dump" \
+        --argjson floor "$MIN_FREE_BYTES" --argjson base_hours "$MAX_BASE_AGE_HOURS" --argjson dump_hours "$MAX_DUMP_AGE_HOURS" \
+        '{
+            checked_at: $checked_at,
+            tier: $tier,
+            disk_free_bytes: (if $free == "" then null else ($free | tonumber) end),
+            newest_base_backup: (if $base == "" then null else $base end),
+            newest_dump: (if $dump == "" then null else $dump end),
+            limits: {disk_min_free_bytes: $floor, base_backup_max_age_hours: $base_hours, dump_max_age_hours: $dump_hours}
+        }' >"$FACTS_TMP" || { log "FAILED: cannot render the facts"; exit 1; }
+    chmod 644 "$FACTS_TMP" || { log "FAILED: cannot make the facts readable"; exit 1; }
+    mv -f "$FACTS_TMP" "$file" || { log "FAILED: cannot replace $file"; exit 1; }
+    log "wrote vm storage facts for $TIER to $file (disk ${free:-unknown}, base backup ${base:-unknown}, dump ${dump:-unknown})"
+}
+
+case "${1:-}:$#" in
+    check:2 | facts:3) ;;
+    *)
+        echo "$USAGE" >&2
+        exit 2
+        ;;
+esac
+MODE=$1
 TIER=$2
 require_tier "$TIER"
 require_command jq
+if [ "$MODE" = facts ]; then
+    write_facts "$3"
+    exit 0
+fi
 require_pg_running
 check_container
 check_disk
