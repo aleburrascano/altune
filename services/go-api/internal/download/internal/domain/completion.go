@@ -10,7 +10,7 @@ type Completion struct {
 	ReplaceAudio       bool
 	Duration           music.TrackLength
 	ISRC               string
-	Provenance         music.AcquisitionProvenance
+	Provenance         music.DownloadProvenance
 	RejectedSourceKeys []string
 	SourceURL          string
 	Confidence         float64

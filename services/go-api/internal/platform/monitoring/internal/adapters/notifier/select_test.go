@@ -20,7 +20,7 @@ func captureLogs(t *testing.T) *logging.Capture {
 }
 
 func isLogOnly(n ports.AlertNotifier) bool {
-	_, nop := n.(notifier.NopNotifier)
+	_, nop := n.(notifier.SilentNotifier)
 	return nop
 }
 

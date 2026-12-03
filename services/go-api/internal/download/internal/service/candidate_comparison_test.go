@@ -19,7 +19,7 @@ func finesseCandidate(url string, kind domain.CandidateKind, seconds float64) do
 	)
 }
 
-func wantComparison(t *testing.T, got service.ShadowComparison, pipelineURL, judgeURL string, verdict service.ShadowVerdict) {
+func wantComparison(t *testing.T, got service.CandidateComparison, pipelineURL, judgeURL string, verdict service.ComparisonVerdict) {
 	t.Helper()
 	if got.PipelineURL != pipelineURL || got.JudgeURL != judgeURL || got.Verdict != verdict {
 		t.Errorf("comparison = %+v, want pipeline %q, judge %q, verdict %s", got, pipelineURL, judgeURL, verdict)
@@ -30,7 +30,7 @@ func TestCompare_TheCatalogPinIsJudgedAsThePinnedVideo(t *testing.T) {
 	art := finesseCandidate("art", domain.KindArtTrack, 0)
 	pin := finesseCandidate("pin", domain.KindCatalogPin, 0)
 
-	got := service.CompareShadow(finesse, &pin, 0, []domain.AudioCandidate{art, pin})
+	got := service.CompareCandidates(finesse, &pin, 0, []domain.AudioCandidate{art, pin})
 
 	wantComparison(t, got, "pin", "pin", service.VerdictAgree)
 	if got.Reason == "" || got.Reason == "no candidate accepted" {
@@ -41,7 +41,7 @@ func TestCompare_TheCatalogPinIsJudgedAsThePinnedVideo(t *testing.T) {
 func TestCompare_AnAbstainingJudgeIsNotADisagreement(t *testing.T) {
 	upload := finesseCandidate("https://music.youtube.com/watch?v=up", domain.KindUpload, 0)
 
-	got := service.CompareShadow(finesse, &upload, 191, []domain.AudioCandidate{upload})
+	got := service.CompareCandidates(finesse, &upload, 191, []domain.AudioCandidate{upload})
 
 	wantComparison(t, got, upload.URL, "", service.VerdictJudgeAbstained)
 	if got.Reason == "" {
@@ -54,7 +54,7 @@ func TestCompare_OnlyTheKeptCandidateGainsTheProbedLength(t *testing.T) {
 	kept := finesseCandidate("kept", domain.KindArtTrack, 0)
 	other := finesseCandidate("other", domain.KindArtTrack, 0)
 
-	got := service.CompareShadow(target, &kept, 191, []domain.AudioCandidate{kept, other})
+	got := service.CompareCandidates(target, &kept, 191, []domain.AudioCandidate{kept, other})
 
 	wantComparison(t, got, "kept", "other", service.VerdictDisagree)
 }
@@ -62,7 +62,7 @@ func TestCompare_OnlyTheKeptCandidateGainsTheProbedLength(t *testing.T) {
 func TestCompare_APipelineThatKeptNothingFailed(t *testing.T) {
 	art := finesseCandidate("art", domain.KindArtTrack, 0)
 
-	got := service.CompareShadow(finesse, nil, 0, []domain.AudioCandidate{art})
+	got := service.CompareCandidates(finesse, nil, 0, []domain.AudioCandidate{art})
 
 	wantComparison(t, got, "", "art", service.VerdictPipelineFailed)
 }

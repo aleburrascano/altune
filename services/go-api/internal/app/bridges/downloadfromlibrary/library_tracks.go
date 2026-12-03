@@ -204,7 +204,7 @@ func settleAudio(track *library.Track, c download.Completion, source ids.Source)
 }
 
 func recordMetadata(ctx context.Context, track *library.Track, c download.Completion) {
-	track.SetAcquisitionProvenance(c.Provenance)
+	track.SetDownloadProvenance(c.Provenance)
 	if c.SourceURL != "" {
 		track.SetAudioSource(c.SourceURL)
 	}

@@ -65,7 +65,7 @@ var (
 	AlertConditions                      = service.AlertConditions
 	CheckDependencies                    = service.CheckDependencies
 	EraseClientEventsOfDeletedIdentities = service.EraseClientEventsOfDeletedIdentities
-	Gate                                 = handler.Gate
+	OperatorGate                         = handler.OperatorGate
 	NewAlertMonitor                      = service.NewAlertMonitor
 	NewClientSLI                         = service.NewClientSLI
 	NewEvalMeter                         = service.NewEvalMeter

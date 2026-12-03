@@ -105,7 +105,7 @@ func TestAlertMonitor_ALogInsideAPassCarriesTheJobAndARunID(t *testing.T) {
 		}
 		return nil
 	}}
-	monitor, err := app.NewAlertMonitor(monitoringtest.NopNotifier{}, 5*time.Millisecond, []monitoring.Condition{condition})
+	monitor, err := app.NewAlertMonitor(monitoringtest.SilentNotifier{}, 5*time.Millisecond, []monitoring.Condition{condition})
 	if err != nil {
 		t.Fatalf("NewAlertMonitor: %v", err)
 	}
@@ -122,7 +122,7 @@ func TestAlertMonitor_ALogInsideAPassCarriesTheJobAndARunID(t *testing.T) {
 	}
 }
 
-func alertMonitorUsesNopNotifier(t *testing.T, h http.Handler, token string) bool {
+func alertMonitorUsesSilentNotifier(t *testing.T, h http.Handler, token string) bool {
 	t.Helper()
 	code, body := getAs(t, h, "/observe/metrics/live", token)
 	if code != http.StatusOK {
@@ -130,7 +130,7 @@ func alertMonitorUsesNopNotifier(t *testing.T, h http.Handler, token string) boo
 	}
 	var got struct {
 		AlertMonitor *struct {
-			NopNotifier bool `json:"nop_notifier"`
+			SilentNotifier bool `json:"nop_notifier"`
 		} `json:"alert_monitor"`
 	}
 	if err := json.Unmarshal(body, &got); err != nil {
@@ -139,7 +139,7 @@ func alertMonitorUsesNopNotifier(t *testing.T, h http.Handler, token string) boo
 	if got.AlertMonitor == nil {
 		t.Fatalf("live metrics carry no alert_monitor: %s", body)
 	}
-	return got.AlertMonitor.NopNotifier
+	return got.AlertMonitor.SilentNotifier
 }
 
 func TestAlerting_TheMonitorSendsThroughTheConfiguredChannel(t *testing.T) {
@@ -156,7 +156,7 @@ func TestAlerting_TheMonitorSendsThroughTheConfiguredChannel(t *testing.T) {
 			f.cfg.AlertWebhookURL = tc.webhook
 			h := assembledHandler(t, f.cfg)
 
-			if got := alertMonitorUsesNopNotifier(t, h, signedToken(t, f.key, f.operator)); got != tc.nop {
+			if got := alertMonitorUsesSilentNotifier(t, h, signedToken(t, f.key, f.operator)); got != tc.nop {
 				t.Errorf("alert_monitor.nop_notifier = %v, want %v", got, tc.nop)
 			}
 		})
@@ -688,7 +688,7 @@ func TestObserveLiveMetrics_CarriesTheLatencyTheAssembledRouterRecorded(t *testi
 func liveSources(t *testing.T) monitoring.LiveSources {
 	t.Helper()
 	bus := events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor"))
-	alertMonitor, err := monitoring.NewAlertMonitor(monitoringtest.NopNotifier{}, time.Second, time.Now)
+	alertMonitor, err := monitoring.NewAlertMonitor(monitoringtest.SilentNotifier{}, time.Second, time.Now)
 	if err != nil {
 		t.Fatalf("NewAlertMonitor: %v", err)
 	}

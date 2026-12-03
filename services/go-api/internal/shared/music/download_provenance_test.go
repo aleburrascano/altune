@@ -5,15 +5,15 @@ import (
 	"testing"
 )
 
-func TestAcquisitionProvenanceValid(t *testing.T) {
+func TestDownloadProvenanceValid(t *testing.T) {
 	cases := []struct {
-		value music.AcquisitionProvenance
+		value music.DownloadProvenance
 		want  bool
 	}{
 		{music.ProvenanceVerified, true},
 		{music.ProvenanceCorroborated, true},
 		{music.ProvenanceBestEffort, true},
-		{music.AcquisitionProvenance("unknown"), false},
+		{music.DownloadProvenance("unknown"), false},
 	}
 	for _, c := range cases {
 		if got := c.value.Valid(); got != c.want {
@@ -22,7 +22,7 @@ func TestAcquisitionProvenanceValid(t *testing.T) {
 	}
 }
 
-func TestAcquisitionProvenanceWireValues(t *testing.T) {
+func TestDownloadProvenanceWireValues(t *testing.T) {
 	if music.ProvenanceVerified != "verified" || music.ProvenanceCorroborated != "corroborated" || music.ProvenanceBestEffort != "best_effort" {
 		t.Fatal("provenance wire values changed")
 	}

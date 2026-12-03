@@ -194,7 +194,7 @@ func (ev evidence) fingerprint(kind JudgedKind) domain.FingerprintResult {
 	return domain.FingerprintSilent
 }
 
-func (ev evidence) provenance() music.AcquisitionProvenance {
+func (ev evidence) provenance() music.DownloadProvenance {
 	if ev.lengthFits {
 		return music.ProvenanceCorroborated
 	}

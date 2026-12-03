@@ -23,11 +23,11 @@ func gatedAs(principalID string, caller *ids.UserId) (*httptest.ResponseRecorder
 		req = req.WithContext(requestuser.ContextWithUserID(req.Context(), *caller))
 	}
 	rec := httptest.NewRecorder()
-	handler.Gate(principalID)(next).ServeHTTP(rec, req)
+	handler.OperatorGate(principalID)(next).ServeHTTP(rec, req)
 	return rec, reached
 }
 
-func TestGate_AdmitsThePrincipal(t *testing.T) {
+func TestOperatorGate_AdmitsThePrincipal(t *testing.T) {
 	principal := ids.NewUserId(uuid.New())
 
 	rec, reached := gatedAs(principal.String(), &principal)
@@ -37,7 +37,7 @@ func TestGate_AdmitsThePrincipal(t *testing.T) {
 	}
 }
 
-func TestGate_RefusesAnotherSubjectWithACodedError(t *testing.T) {
+func TestOperatorGate_RefusesAnotherSubjectWithACodedError(t *testing.T) {
 	stranger := ids.NewUserId(uuid.New())
 
 	rec, reached := gatedAs(ids.NewUserId(uuid.New()).String(), &stranger)
@@ -56,7 +56,7 @@ func TestGate_RefusesAnotherSubjectWithACodedError(t *testing.T) {
 	}
 }
 
-func TestGate_EmptyPrincipalAdmitsNobody(t *testing.T) {
+func TestOperatorGate_EmptyPrincipalAdmitsNobody(t *testing.T) {
 	caller := ids.UserId{}
 
 	rec, reached := gatedAs("", &caller)
@@ -66,7 +66,7 @@ func TestGate_EmptyPrincipalAdmitsNobody(t *testing.T) {
 	}
 }
 
-func TestGate_DenialLogsActorPathAndCode(t *testing.T) {
+func TestOperatorGate_DenialLogsActorPathAndCode(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelInfo)
 	stranger := ids.NewUserId(uuid.New())
 

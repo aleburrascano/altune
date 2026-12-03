@@ -4,23 +4,23 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 )
 
-type ShadowVerdict string
+type ComparisonVerdict string
 
 const (
-	VerdictAgree          ShadowVerdict = "agree"
-	VerdictDisagree       ShadowVerdict = "disagree"
-	VerdictJudgeAbstained ShadowVerdict = "judge_abstained"
-	VerdictPipelineFailed ShadowVerdict = "pipeline_failed"
+	VerdictAgree          ComparisonVerdict = "agree"
+	VerdictDisagree       ComparisonVerdict = "disagree"
+	VerdictJudgeAbstained ComparisonVerdict = "judge_abstained"
+	VerdictPipelineFailed ComparisonVerdict = "pipeline_failed"
 )
 
-type ShadowComparison struct {
+type CandidateComparison struct {
 	PipelineURL string
 	JudgeURL    string
 	Reason      string
-	Verdict     ShadowVerdict
+	Verdict     ComparisonVerdict
 }
 
-func CompareShadow(target TitleTarget, kept *domain.AudioCandidate, keptProbedSeconds float64, candidates []domain.AudioCandidate) ShadowComparison {
+func CompareCandidates(target TitleTarget, kept *domain.AudioCandidate, keptProbedSeconds float64, candidates []domain.AudioCandidate) CandidateComparison {
 	keptURL := ""
 	if kept != nil {
 		keptURL = kept.URL
@@ -29,7 +29,7 @@ func CompareShadow(target TitleTarget, kept *domain.AudioCandidate, keptProbedSe
 	if best, decision, found := ChooseTitle(target, observed(candidates, keptURL, keptProbedSeconds)); found {
 		judgeURL, reason = best.URL, decision.Reason
 	}
-	return ShadowComparison{
+	return CandidateComparison{
 		PipelineURL: keptURL,
 		JudgeURL:    judgeURL,
 		Reason:      reason,
@@ -37,7 +37,7 @@ func CompareShadow(target TitleTarget, kept *domain.AudioCandidate, keptProbedSe
 	}
 }
 
-func verdictOf(keptAny bool, keptURL, judgeURL string) ShadowVerdict {
+func verdictOf(keptAny bool, keptURL, judgeURL string) ComparisonVerdict {
 	switch {
 	case !keptAny:
 		return VerdictPipelineFailed

@@ -52,7 +52,7 @@ func NewGetArtistContentService(
 
 func (s *GetArtistContentService) GetTopTracks(ctx context.Context, providerName domain.ProviderName, externalID string, known map[domain.ProviderName]string, limit int) (*ContentFetchResponse, error) {
 	if identity, serves := s.identity.Identify(ctx, providerName, externalID, known); serves {
-		tracks, partial := s.v2TopTracks(ctx, identity)
+		tracks, partial := s.identityTopTracks(ctx, identity)
 		return s.identityAnswer(providerName, tracks, partial, limit), nil
 	}
 	return s.seedTopTracks(ctx, providerName, externalID, limit), nil
@@ -187,7 +187,7 @@ func fanOutFailureAttr(callerCtx context.Context, provider domain.ProviderName, 
 
 func (s *GetArtistContentService) GetAlbums(ctx context.Context, providerName domain.ProviderName, externalID string, known map[domain.ProviderName]string, limit int) (*ContentFetchResponse, error) {
 	if identity, serves := s.identity.Identify(ctx, providerName, externalID, known); serves {
-		albums, partial := s.v2Albums(ctx, identity, domain.SourceKey(providerName, externalID))
+		albums, partial := s.identityAlbums(ctx, identity, domain.SourceKey(providerName, externalID))
 		return s.identityAnswer(providerName, albums, partial, limit), nil
 	}
 	return s.seedAlbums(ctx, providerName, externalID, limit), nil

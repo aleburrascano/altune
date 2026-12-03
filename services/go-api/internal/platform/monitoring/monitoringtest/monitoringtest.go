@@ -14,7 +14,7 @@ type (
 	DepStatus        = handler.DepStatus
 	DependencyDetail = handler.DependencyDetail
 	LiveMetrics      = handler.LiveMetrics
-	NopNotifier      = notifier.NopNotifier
+	SilentNotifier   = notifier.SilentNotifier
 )
 
 const (

@@ -36,8 +36,8 @@ func (t *Track) AudioVersion() string              { return t.audioVersion }
 func (t *Track) FailureReason() *string            { return clonePtr(t.failureReason) }
 func (t *Track) FeaturedArtists() []FeaturedArtist { return slices.Clone(t.featuredArtists) }
 
-func (t *Track) AcquisitionProvenance() *string { return clonePtr(t.acquisitionProvenance) }
-func (t *Track) AudioSourceURL() *string        { return clonePtr(t.audioSourceURL) }
+func (t *Track) DownloadProvenance() *string { return clonePtr(t.downloadProvenance) }
+func (t *Track) AudioSourceURL() *string     { return clonePtr(t.audioSourceURL) }
 
 func (t *Track) ConfidenceScore() *float64     { return clonePtr(t.confidenceScore) }
 func (t *Track) EvidenceJSON() json.RawMessage { return slices.Clone(t.evidenceJSON) }

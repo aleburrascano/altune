@@ -40,8 +40,8 @@ type Track struct {
 	failureReason   *string
 	featuredArtists []FeaturedArtist
 
-	acquisitionProvenance *string
-	audioSourceURL        *string
+	downloadProvenance *string
+	audioSourceURL     *string
 
 	confidenceScore *float64
 	evidenceJSON    json.RawMessage
@@ -216,7 +216,7 @@ func (t *Track) SetAlbumArtist(albumArtist string) {
 	t.albumArtist = &canonical
 }
 
-type AcquisitionProvenance = music.AcquisitionProvenance
+type DownloadProvenance = music.DownloadProvenance
 
 const (
 	ProvenanceVerified     = music.ProvenanceVerified
@@ -275,12 +275,12 @@ func (t *Track) SetAudioSource(url string) {
 	t.audioSourceURL = &url
 }
 
-func (t *Track) SetAcquisitionProvenance(p AcquisitionProvenance) {
+func (t *Track) SetDownloadProvenance(p DownloadProvenance) {
 	if !p.Valid() {
 		return
 	}
 	value := string(p)
-	t.acquisitionProvenance = &value
+	t.downloadProvenance = &value
 }
 
 func (t *Track) SetAcquisitionConfidence(confidence float64, evidence json.RawMessage) error {

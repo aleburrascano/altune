@@ -159,7 +159,7 @@ type alertMonitorStats struct {
 	LastNotifyOK        bool      `json:"last_notify_ok"`
 	ConsecutiveFailures int64     `json:"consecutive_failures"`
 	ContainedPanics     uint64    `json:"contained_panics"`
-	NopNotifier         bool      `json:"nop_notifier"`
+	SilentNotifier      bool      `json:"nop_notifier"`
 	LastNotifyOKAt      time.Time `json:"last_notify_ok_at"`
 	LastNotifyErrorAt   time.Time `json:"last_notify_error_at"`
 }

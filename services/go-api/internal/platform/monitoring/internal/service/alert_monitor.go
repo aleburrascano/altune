@@ -41,7 +41,7 @@ type AlertStatus struct {
 	LastNotifyOK        bool
 	ConsecutiveFailures int64
 	ContainedPanics     uint64
-	NopNotifier         bool
+	SilentNotifier      bool
 	LastNotifyOKAt      time.Time
 	LastNotifyErrorAt   time.Time
 }
@@ -52,7 +52,7 @@ func (m *AlertMonitor) Status() AlertStatus {
 		LastNotifyOK:        failures == 0,
 		ConsecutiveFailures: failures,
 		ContainedPanics:     m.panics.Load(),
-		NopNotifier:         m.notifierKind() == notifierKindNop,
+		SilentNotifier:      m.notifierKind() == notifierKindSilent,
 	}
 	if ns := m.lastPass.Load(); ns != 0 {
 		st.LastPass = time.Unix(0, ns).UTC()
@@ -67,13 +67,13 @@ func (m *AlertMonitor) Status() AlertStatus {
 }
 
 const (
-	notifierKindNop    = "nop"
+	notifierKindSilent = "nop"
 	notifierKindCustom = "custom"
 )
 
 func (m *AlertMonitor) notifierKind() string {
 	if m.notifier.Silent() {
-		return notifierKindNop
+		return notifierKindSilent
 	}
 	return notifierKindCustom
 }
@@ -173,7 +173,7 @@ func (m *AlertMonitor) raise(ctx context.Context, key string, fired domain.Alert
 		return
 	}
 	m.notifyFailures.Store(0)
-	if m.notifierKind() != notifierKindNop {
+	if m.notifierKind() != notifierKindSilent {
 		m.notifyOKAt.Store(m.now().UnixNano())
 	}
 	m.logger.InfoContext(ctx, "alert.fired", "key", key, "severity", int(fired.Severity), "notifier", m.notifierKind())

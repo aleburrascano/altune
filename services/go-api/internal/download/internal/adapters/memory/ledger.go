@@ -24,7 +24,7 @@ type LedgerTrack struct {
 	domain.TrackSnapshot
 	ClaimNumber   domain.ClaimNumber
 	FailureReason string
-	Provenance    music.AcquisitionProvenance
+	Provenance    music.DownloadProvenance
 	Confidence    float64
 }
 

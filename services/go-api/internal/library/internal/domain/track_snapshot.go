@@ -28,7 +28,7 @@ type TrackSnapshot struct {
 	AudioVersion           string
 	FailureReason          *string
 	FeaturedArtists        []FeaturedArtist
-	AcquisitionProvenance  *string
+	DownloadProvenance     *string
 	AudioSourceURL         *string
 	ConfidenceScore        *float64
 	EvidenceJSON           json.RawMessage
@@ -64,7 +64,7 @@ func RestoreTrack(s TrackSnapshot) *Track {
 		audioVersion:           s.AudioVersion,
 		failureReason:          clonePtr(s.FailureReason),
 		featuredArtists:        slices.Clone(s.FeaturedArtists),
-		acquisitionProvenance:  clonePtr(s.AcquisitionProvenance),
+		downloadProvenance:     clonePtr(s.DownloadProvenance),
 		audioSourceURL:         clonePtr(s.AudioSourceURL),
 		confidenceScore:        clonePtr(s.ConfidenceScore),
 		evidenceJSON:           slices.Clone(s.EvidenceJSON),
@@ -101,7 +101,7 @@ func (t *Track) Snapshot() TrackSnapshot {
 		AudioVersion:           t.audioVersion,
 		FailureReason:          t.FailureReason(),
 		FeaturedArtists:        t.FeaturedArtists(),
-		AcquisitionProvenance:  t.AcquisitionProvenance(),
+		DownloadProvenance:     t.DownloadProvenance(),
 		AudioSourceURL:         t.AudioSourceURL(),
 		ConfidenceScore:        t.ConfidenceScore(),
 		EvidenceJSON:           t.EvidenceJSON(),
