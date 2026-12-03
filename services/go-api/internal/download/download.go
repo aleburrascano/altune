@@ -62,8 +62,9 @@ type (
 	YouTubeMusicSong         = ytmsearch.Song
 	YouTubeMusicVideoType    = ytmsearch.VideoType
 
-	Deps   = wiring.Deps
-	Module = wiring.Module
+	Settings = wiring.Settings
+	Deps     = wiring.Deps
+	Module   = wiring.Module
 )
 
 const (

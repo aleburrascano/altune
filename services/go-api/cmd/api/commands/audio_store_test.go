@@ -3,7 +3,6 @@ package commands_test
 import (
 	"altune/go-api/internal/library"
 	"altune/go-api/internal/library/librarytest"
-	"altune/go-api/internal/shared/config"
 	"context"
 	"go/ast"
 	"go/parser"
@@ -32,7 +31,7 @@ func TestNewAudioStoreFromConfigKeepsCommandsInsideTheKeyPrefix(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	store, err := library.NewAudioStoreFromConfig(&config.Config{MusicDir: musicDir, AudioKeyPrefix: "staging/"}, slog.Default(), librarytest.DiscardFSCallMetrics())
+	store, err := library.NewAudioStore(library.AudioStoreSettings{MusicDir: musicDir, AudioKeyPrefix: "staging/"}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
 		t.Fatalf("storage.FromConfig: %v", err)
 	}
@@ -58,7 +57,7 @@ func TestNewAudioStoreFromConfigLeavesAnUnprefixedStoreUnscoped(t *testing.T) {
 	if err := os.WriteFile(source, []byte("new audio"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	store, err := library.NewAudioStoreFromConfig(&config.Config{MusicDir: musicDir}, slog.Default(), librarytest.DiscardFSCallMetrics())
+	store, err := library.NewAudioStore(library.AudioStoreSettings{MusicDir: musicDir}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
 		t.Fatalf("storage.FromConfig: %v", err)
 	}
@@ -78,7 +77,7 @@ func TestNewAudioStoreFromConfigForwardsAudioAgeListerForSweep(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	backend, err := library.NewAudioStoreFromConfig(&config.Config{MusicDir: musicDir, AudioKeyPrefix: "staging/"}, slog.Default(), librarytest.DiscardFSCallMetrics())
+	backend, err := library.NewAudioStore(library.AudioStoreSettings{MusicDir: musicDir, AudioKeyPrefix: "staging/"}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
 		t.Fatalf("storage.FromConfig: %v", err)
 	}

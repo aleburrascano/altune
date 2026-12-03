@@ -4,7 +4,6 @@ import (
 	"altune/go-api/internal/library/internal/adapters/storage"
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/librarytest"
-	"altune/go-api/internal/shared/config"
 	"context"
 	"errors"
 	"log/slog"
@@ -18,7 +17,7 @@ import (
 
 func TestFromConfigScopesKeysWhenPrefixSet(t *testing.T) {
 	dir := t.TempDir()
-	store, err := storage.NewAudioStoreFromConfig(&config.Config{MusicDir: dir, AudioKeyPrefix: "staging/"}, slog.Default(), librarytest.DiscardFSCallMetrics())
+	store, err := storage.NewAudioStore(storage.Settings{MusicDir: dir, AudioKeyPrefix: "staging/"}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
 		t.Fatalf("FromConfig: %v", err)
 	}
@@ -41,7 +40,7 @@ func TestFromConfigScopesKeysWhenPrefixSet(t *testing.T) {
 }
 
 func TestFromConfigFailsWhenOCIConfigIsBroken(t *testing.T) {
-	cfg := &config.Config{
+	cfg := storage.Settings{
 		OCIS3Endpoint:  "https://objectstorage.example.com/with/a/path",
 		OCIS3AccessKey: "key",
 		OCIS3SecretKey: "secret",
@@ -49,7 +48,7 @@ func TestFromConfigFailsWhenOCIConfigIsBroken(t *testing.T) {
 		MusicDir:       t.TempDir(),
 	}
 
-	store, err := storage.NewAudioStoreFromConfig(cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
+	store, err := storage.NewAudioStore(cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err == nil {
 		t.Fatalf("broken OCI config must not fall back to a local store, got %v", store)
 	}
@@ -64,15 +63,15 @@ func TestFromConfigFailsWhenOCIConfigIsBroken(t *testing.T) {
 func TestFromConfigRejectsMisconfiguration(t *testing.T) {
 	tests := []struct {
 		name string
-		cfg  *config.Config
+		cfg  storage.Settings
 		want string
 	}{
-		{"no backend", &config.Config{}, "MUSIC_DIR"},
-		{"partial OCI", &config.Config{OCIS3Endpoint: "https://e", OCIS3AccessKey: "k", OCIS3SecretKey: "s"}, "OCI_S3_BUCKET"},
+		{"no backend", storage.Settings{}, "MUSIC_DIR"},
+		{"partial OCI", storage.Settings{OCIS3Endpoint: "https://e", OCIS3AccessKey: "k", OCIS3SecretKey: "s"}, "OCI_S3_BUCKET"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := storage.NewAudioStoreFromConfig(tt.cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
+			_, err := storage.NewAudioStore(tt.cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("want error naming %q, got %v", tt.want, err)
 			}
@@ -82,7 +81,7 @@ func TestFromConfigRejectsMisconfiguration(t *testing.T) {
 
 func TestFromConfig_MusicDirTimeoutCapsAStalledOpenWithoutACallerDeadline(t *testing.T) {
 	dir := t.TempDir()
-	store, err := storage.NewAudioStoreFromConfig(&config.Config{MusicDir: dir, MusicDirTimeout: 100 * time.Millisecond}, slog.Default(), librarytest.DiscardFSCallMetrics())
+	store, err := storage.NewAudioStore(storage.Settings{MusicDir: dir, MusicDirTimeout: 100 * time.Millisecond}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
 		t.Fatalf("FromConfig: %v", err)
 	}
@@ -107,7 +106,7 @@ func (m *countingFSCallMetrics) FSCallAbandoned() { m.abandoned.Add(1) }
 func TestFromConfig_AStalledMountRefusesNewCallsInsteadOfPilingUpGoroutines(t *testing.T) {
 	dir := t.TempDir()
 	metrics := &countingFSCallMetrics{}
-	store, err := storage.NewAudioStoreFromConfig(&config.Config{MusicDir: dir, MusicDirTimeout: 50 * time.Millisecond}, slog.Default(), metrics)
+	store, err := storage.NewAudioStore(storage.Settings{MusicDir: dir, MusicDirTimeout: 50 * time.Millisecond}, slog.Default(), metrics)
 	if err != nil {
 		t.Fatalf("FromConfig: %v", err)
 	}
@@ -167,7 +166,7 @@ func TestFromConfig_AnUnsetMusicDirTimeoutKeepsTheDefaultCap(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "song.opus"), []byte("audio"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	store, err := storage.NewAudioStoreFromConfig(&config.Config{MusicDir: dir}, slog.Default(), librarytest.DiscardFSCallMetrics())
+	store, err := storage.NewAudioStore(storage.Settings{MusicDir: dir}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
 		t.Fatalf("FromConfig: %v", err)
 	}
@@ -182,17 +181,17 @@ func TestFromConfig_AnUnsetMusicDirTimeoutKeepsTheDefaultCap(t *testing.T) {
 func TestFromConfig_AMisconfiguredStoreFailsFastNamingWhatIsMissing(t *testing.T) {
 	tests := []struct {
 		name         string
-		cfg          *config.Config
+		cfg          storage.Settings
 		wantContains []string
 	}{
 		{
 			name:         "no backend configured",
-			cfg:          &config.Config{},
+			cfg:          storage.Settings{},
 			wantContains: []string{"MUSIC_DIR", "OCI_S3_ENDPOINT"},
 		},
 		{
 			name: "incomplete OCI S3 names the missing variable",
-			cfg: &config.Config{
+			cfg: storage.Settings{
 				OCIS3Endpoint:  "https://objectstorage.example.com",
 				OCIS3AccessKey: "key",
 				OCIS3SecretKey: "secret",
@@ -203,7 +202,7 @@ func TestFromConfig_AMisconfiguredStoreFailsFastNamingWhatIsMissing(t *testing.T
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			store, err := storage.NewAudioStoreFromConfig(tt.cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
+			store, err := storage.NewAudioStore(tt.cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
 			if err == nil {
 				t.Fatalf("expected startup error for misconfigured audio store, got store=%v", store)
 			}
@@ -221,7 +220,7 @@ func TestFromConfig_AMisconfiguredStoreFailsFastNamingWhatIsMissing(t *testing.T
 
 func TestFromConfig_AnEmptyKeyPrefixLeavesTheStoreUnscoped(t *testing.T) {
 	dir := t.TempDir()
-	store, err := storage.NewAudioStoreFromConfig(&config.Config{MusicDir: dir}, slog.Default(), librarytest.DiscardFSCallMetrics())
+	store, err := storage.NewAudioStore(storage.Settings{MusicDir: dir}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

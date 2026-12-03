@@ -4,7 +4,6 @@ import (
 	"altune/go-api/internal/library/internal/adapters/storage"
 	"altune/go-api/internal/library/internal/ports"
 	"altune/go-api/internal/library/librarytest"
-	"altune/go-api/internal/shared/config"
 	"context"
 	"errors"
 	"log/slog"
@@ -19,9 +18,9 @@ import (
 
 const maxPresignTTL = time.Hour
 
-func newObjectStore(t *testing.T, cfg *config.Config) ports.AudioLinkSigner {
+func newObjectStore(t *testing.T, cfg storage.Settings) ports.AudioLinkSigner {
 	t.Helper()
-	backend, err := storage.NewAudioStoreFromConfig(cfg, slog.New(slog.DiscardHandler), librarytest.DiscardFSCallMetrics())
+	backend, err := storage.NewAudioStore(cfg, slog.New(slog.DiscardHandler), librarytest.DiscardFSCallMetrics())
 	if err != nil {
 		t.Fatalf("create store: %v", err)
 	}
@@ -33,7 +32,7 @@ func newObjectStore(t *testing.T, cfg *config.Config) ports.AudioLinkSigner {
 
 func newOfflineObjectStore(t *testing.T) ports.AudioLinkSigner {
 	t.Helper()
-	return newObjectStore(t, &config.Config{
+	return newObjectStore(t, storage.Settings{
 		OCIS3Endpoint:  "https://objectstorage.invalid",
 		OCIS3AccessKey: "ak",
 		OCIS3SecretKey: "sk",
@@ -83,7 +82,7 @@ func TestObjectStorageAudioStore_PresignGet_TTLCeiling(t *testing.T) {
 }
 
 func TestNewObjectStorageAudioStore_BindsConfigFieldsByName(t *testing.T) {
-	store := newObjectStore(t, &config.Config{
+	store := newObjectStore(t, storage.Settings{
 		OCIS3Endpoint:  "http://objectstorage.invalid:9000/",
 		OCIS3AccessKey: "test-access-key",
 		OCIS3SecretKey: "test-secret-key",
@@ -123,7 +122,7 @@ func newStoreAgainst(t *testing.T, handler http.HandlerFunc) ports.AudioLinkSign
 	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
-	return newObjectStore(t, &config.Config{
+	return newObjectStore(t, storage.Settings{
 		OCIS3Endpoint:  server.URL,
 		OCIS3AccessKey: "ak",
 		OCIS3SecretKey: "sk",
