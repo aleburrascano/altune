@@ -7,8 +7,8 @@ import (
 	"sort"
 )
 
-func (s *GetArtistContentService) v2Albums(ctx context.Context, identity ResolvedArtistIdentity, artistRef string) (albums []domain.SearchResult, partial bool) {
-	groups, partial := s.v2ReleaseGroups(ctx, identity, func(ctx context.Context, p ports.ArtistContentProvider, provider domain.ProviderName, id string) ([]domain.SearchResult, error) {
+func (s *GetArtistContentService) identityAlbums(ctx context.Context, identity ResolvedArtistIdentity, artistRef string) (albums []domain.SearchResult, partial bool) {
+	groups, partial := s.identityReleaseGroups(ctx, identity, func(ctx context.Context, p ports.ArtistContentProvider, provider domain.ProviderName, id string) ([]domain.SearchResult, error) {
 		return p.GetArtistAlbums(ctx, provider, id)
 	})
 	groups, anchorFailed := s.anchoring.verifyGroups(ctx, identity, groups)
@@ -26,8 +26,8 @@ func (s *GetArtistContentService) v2Albums(ctx context.Context, identity Resolve
 	return out, partial || anchorFailed
 }
 
-func (s *GetArtistContentService) v2TopTracks(ctx context.Context, identity ResolvedArtistIdentity) (tracks []domain.SearchResult, partial bool) {
-	groups, partial := s.v2ReleaseGroups(ctx, identity, func(ctx context.Context, p ports.ArtistContentProvider, provider domain.ProviderName, id string) ([]domain.SearchResult, error) {
+func (s *GetArtistContentService) identityTopTracks(ctx context.Context, identity ResolvedArtistIdentity) (tracks []domain.SearchResult, partial bool) {
+	groups, partial := s.identityReleaseGroups(ctx, identity, func(ctx context.Context, p ports.ArtistContentProvider, provider domain.ProviderName, id string) ([]domain.SearchResult, error) {
 		return p.GetArtistTopTracks(ctx, provider, id)
 	})
 	groups = s.anchoring.dropMixedPageTracks(ctx, identity, groups, s.albumReleaseGroups)
@@ -43,13 +43,13 @@ func (s *GetArtistContentService) v2TopTracks(ctx context.Context, identity Reso
 }
 
 func (s *GetArtistContentService) albumReleaseGroups(ctx context.Context, identity ResolvedArtistIdentity) []domain.ReleaseGroup {
-	groups, _ := s.v2ReleaseGroups(ctx, identity, func(ctx context.Context, p ports.ArtistContentProvider, provider domain.ProviderName, id string) ([]domain.SearchResult, error) {
+	groups, _ := s.identityReleaseGroups(ctx, identity, func(ctx context.Context, p ports.ArtistContentProvider, provider domain.ProviderName, id string) ([]domain.SearchResult, error) {
 		return p.GetArtistAlbums(ctx, provider, id)
 	})
 	return groups
 }
 
-func (s *GetArtistContentService) v2ReleaseGroups(ctx context.Context, identity ResolvedArtistIdentity, fetch identityContentFetch) (releaseGroups []domain.ReleaseGroup, partial bool) {
+func (s *GetArtistContentService) identityReleaseGroups(ctx context.Context, identity ResolvedArtistIdentity, fetch identityContentFetch) (releaseGroups []domain.ReleaseGroup, partial bool) {
 	idGroups, partial := s.fanOutByIdentity(ctx, identity, fetch)
 	groups := make([]domain.ReleaseGroup, 0, len(idGroups))
 	for _, g := range idGroups {

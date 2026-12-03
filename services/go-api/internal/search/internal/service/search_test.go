@@ -1530,7 +1530,7 @@ func TestContentBreaker_SearchTrippedProviderShortCircuitsContent(t *testing.T) 
 			run: func(cb *service.CircuitBreaker, calls *atomic.Int32) (*service.ContentFetchResponse, error) {
 				p := &memory.ArtistContentProvider{GetAlbumsFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
 					calls.Add(1)
-					return []domain.SearchResult{memory.V2Album(domain.ProviderDeezer, "a", "DAMN.")}, nil
+					return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "a", "DAMN.")}, nil
 				}}
 				svc := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, memory.ArtistBreaker(cb))
 				return svc.GetAlbums(context.Background(), domain.ProviderDeezer, "42", nil, 10)
@@ -1542,7 +1542,7 @@ func TestContentBreaker_SearchTrippedProviderShortCircuitsContent(t *testing.T) 
 			run: func(cb *service.CircuitBreaker, calls *atomic.Int32) (*service.ContentFetchResponse, error) {
 				p := &memory.ArtistContentProvider{GetAlbumsFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
 					calls.Add(1)
-					return []domain.SearchResult{memory.V2Album(domain.ProviderDeezer, "a", "DAMN.")}, nil
+					return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "a", "DAMN.")}, nil
 				}}
 				svc := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, memory.ArtistIdentities(&memory.FakeIdentityStore{}), memory.ArtistBreaker(cb))
 				return svc.GetAlbums(context.Background(), domain.ProviderDeezer, "42", nil, 10)
@@ -1693,7 +1693,7 @@ func TestContentBreaker_HalfOpenProbeOutcomes(t *testing.T) {
 				if tc.panics {
 					panic("boom")
 				}
-				return []domain.SearchResult{memory.V2Album(domain.ProviderDeezer, "a", "DAMN.")}, tc.err
+				return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "a", "DAMN.")}, tc.err
 			}}
 			svc := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, memory.ArtistIdentities(&memory.FakeIdentityStore{}), memory.ArtistBreaker(cb))
 

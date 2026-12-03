@@ -11,7 +11,7 @@ func TrackFrom(provider domain.ProviderName, id, title, artist string) domain.Se
 	}
 }
 
-func V2Album(provider domain.ProviderName, id, title string, opts ...func(*domain.SearchResult)) domain.SearchResult {
+func AlbumFrom(provider domain.ProviderName, id, title string, opts ...func(*domain.SearchResult)) domain.SearchResult {
 	r := domain.SearchResult{
 		Kind:     domain.ResultKindAlbum,
 		Title:    title,
