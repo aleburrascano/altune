@@ -119,7 +119,7 @@ func pendingSong() memory.LedgerTrack {
 }
 
 func acquireService(ledger *memory.Ledger, registry *service.SourceRegistry, store ports.AudioWriter) *acquisitionServices {
-	acquire := service.MustNewAcquireTrackAudioService(ledger, registry, store, scratchfiles.New(), noVerification(), noStages(deletingFrom(store)))
+	acquire := service.MustNewAcquireTrackAudioService(ledger, registry, store, scratchfiles.New(), noVerification(), noStages(deletingFrom(store)), service.DefaultAcquireSettings())
 	return &acquisitionServices{AcquireTrackAudioService: acquire, ReplaceService: service.NewReplaceService(acquire)}
 }
 

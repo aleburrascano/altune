@@ -45,17 +45,17 @@ type finishedJob struct {
 	stages []string
 }
 
-func scheduleAndFinish(t *testing.T, source ports.AudioSource, opts ...func(*service.AcquireTrackAudioService)) finishedJob {
+func scheduleAndFinish(t *testing.T, source ports.AudioSource, opts ...acquireTweak) finishedJob {
 	t.Helper()
 	return scheduleAndFinishWith(t, source, noVerification(), opts...)
 }
 
-func scheduleAndFinishWith(t *testing.T, source ports.AudioSource, wiring service.VerificationPorts, opts ...func(*service.AcquireTrackAudioService)) finishedJob {
+func scheduleAndFinishWith(t *testing.T, source ports.AudioSource, wiring service.VerificationPorts, opts ...acquireTweak) finishedJob {
 	t.Helper()
 	return scheduleAndFinishStaged(t, source, wiring, noStages(), opts...)
 }
 
-func scheduleAndFinishStaged(t *testing.T, source ports.AudioSource, wiring service.VerificationPorts, stages service.StagePorts, opts ...func(*service.AcquireTrackAudioService)) finishedJob {
+func scheduleAndFinishStaged(t *testing.T, source ports.AudioSource, wiring service.VerificationPorts, stages service.StagePorts, opts ...acquireTweak) finishedJob {
 	t.Helper()
 	var job finishedJob
 	synctest.Test(t, func(t *testing.T) {

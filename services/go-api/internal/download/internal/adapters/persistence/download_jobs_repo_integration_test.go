@@ -614,7 +614,7 @@ func TestPostgresJobQueue_PanickedJobRowIsNotClaimableAgainImmediately(t *testin
 	track := insertPendingTrack(t, pool, clock.Now().Add(-time.Second))
 	acq := &panickingAcquirer{}
 	scheduler := service.MustNewBackgroundAcquisitionScheduler(context.Background(), acq, 1, clock.Now, integrationSchedulerPorts(queue),
-		service.WithPollInterval(5*time.Millisecond))
+		service.SchedulerSettings{PollInterval: 5 * time.Millisecond})
 	t.Cleanup(func() {
 		scheduler.Shutdown(context.Background())
 	})
@@ -1108,7 +1108,7 @@ func TestPostgresJobQueue_APanickingReplaceAtTheRunCapIsNotClaimedAgain(t *testi
 	}
 	acq := &panickingAcquirer{}
 	scheduler := service.MustNewBackgroundAcquisitionScheduler(context.Background(), acq, 1, clock.Now, integrationSchedulerPorts(queue),
-		service.WithPollInterval(5*time.Millisecond))
+		service.SchedulerSettings{PollInterval: 5 * time.Millisecond})
 	t.Cleanup(func() {
 		scheduler.Shutdown(context.Background())
 	})
@@ -1140,7 +1140,7 @@ func TestPostgresJobQueue_APanickingReplaceBelowTheRunCapIsRetriedAfterItsBackof
 	}
 	acq := &panickingAcquirer{}
 	scheduler := service.MustNewBackgroundAcquisitionScheduler(context.Background(), acq, 1, clock.Now, integrationSchedulerPorts(queue),
-		service.WithPollInterval(5*time.Millisecond))
+		service.SchedulerSettings{PollInterval: 5 * time.Millisecond})
 	t.Cleanup(func() {
 		scheduler.Shutdown(context.Background())
 	})

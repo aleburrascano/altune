@@ -547,7 +547,7 @@ func TestScheduler_TheHeartbeatCarriesTheCorrelationIDAndABudget(t *testing.T) {
 		queue := &callRecordingQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), beatCh: make(chan queueCall, 8)}
 		acquirer := &holdingAcquirer{release: make(chan struct{})}
 		scheduler := newTestScheduler(acquirer, 1, clock.Now,
-			withTestQueue(queue), service.WithHeartbeatInterval(time.Second))
+			withTestQueue(queue), withTestHeartbeatInterval(time.Second))
 		defer scheduler.Shutdown(context.Background())
 		defer close(acquirer.release)
 		ctx := logging.ContextWithCorrelationID(context.Background(), "corr-beat")

@@ -97,7 +97,7 @@ func inPlaceChecker(w inPlaceWiring) *service.InPlaceChecker {
 		wiring.RecordingLookup = w.lookup
 	}
 	return service.NewInPlaceChecker(service.MustNewAcquireTrackAudioService(memory.NewLedger(), service.NewSourceRegistry(), storedAudio{}, scratchfiles.New(), wiring, noStages(readingStoredFrom(storedAudio{})),
-		service.WithProvenMaxBitErrorRate(w.provenCut)))
+		tweakedAcquireSettings([]acquireTweak{withTestProvenMax(w.provenCut)})))
 }
 
 func inPlaceTrack() *domain.TrackSnapshot {
@@ -368,7 +368,7 @@ func TestCheckInPlace_AFailedFingerprintIsAnErrorNotAnAnswer(t *testing.T) {
 }
 
 func TestCheckInPlace_WithoutAnIdentifierOrStoredAudioReaderItSaysSo(t *testing.T) {
-	svc := service.MustNewAcquireTrackAudioService(memory.NewLedger(), service.NewSourceRegistry(), storedAudio{}, scratchfiles.New(), noVerification(), noStages())
+	svc := service.MustNewAcquireTrackAudioService(memory.NewLedger(), service.NewSourceRegistry(), storedAudio{}, scratchfiles.New(), noVerification(), noStages(), service.DefaultAcquireSettings())
 
 	finding, err := service.NewInPlaceChecker(svc).CheckInPlace(context.Background(), inPlaceTrack())
 

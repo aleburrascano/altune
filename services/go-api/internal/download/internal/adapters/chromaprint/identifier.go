@@ -42,11 +42,11 @@ type Identifier struct {
 	client   *http.Client
 }
 
-func WithEndpoint(endpoint string) func(*Identifier) {
-	return func(i *Identifier) { i.endpoint = endpoint }
+type Settings struct {
+	Endpoint string
 }
 
-func NewIdentifier(ctx context.Context, binDir, apiKey string, client *http.Client, opts ...func(*Identifier)) (*Identifier, error) {
+func NewIdentifier(ctx context.Context, binDir, apiKey string, client *http.Client, settings Settings) (*Identifier, error) {
 	if client == nil {
 		return nil, ErrClientRequired
 	}
@@ -63,14 +63,14 @@ func NewIdentifier(ctx context.Context, binDir, apiKey string, client *http.Clie
 		endpoint: defaultEndpoint,
 		client:   &bounded,
 	}
-	for _, opt := range opts {
-		opt(id)
+	if settings.Endpoint != "" {
+		id.endpoint = settings.Endpoint
 	}
 	return id, nil
 }
 
-func MustNewIdentifier(ctx context.Context, binDir, apiKey string, client *http.Client, opts ...func(*Identifier)) *Identifier {
-	i, err := NewIdentifier(ctx, binDir, apiKey, client, opts...)
+func MustNewIdentifier(ctx context.Context, binDir, apiKey string, client *http.Client, settings Settings) *Identifier {
+	i, err := NewIdentifier(ctx, binDir, apiKey, client, settings)
 	if err != nil {
 		panic(err)
 	}

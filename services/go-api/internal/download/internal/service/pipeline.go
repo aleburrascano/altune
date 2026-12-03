@@ -464,12 +464,8 @@ func (t TrackRef) RecordingIdentity() music.RecordingIdentity {
 
 func (s *pipeline) buildSteps(userId ids.UserId, trackId ids.TrackId) Pipeline {
 	return buildCoreSteps(s.sources, s.audioTagger, s.audioStore, s.audioProber, s.identifier, s.recordingLookup, s.verifySkips, s.orphans, s.ledger, s.sleep, s.unit, s.now, s.workspace, s.downloadLimiter,
-		[]func(*DownloadStep){
-			WithConfidenceFloor(s.confidenceFloor),
-			WithJudgeCuts(s.cuts),
-		},
-		WithStoreOwner(userId, trackId),
-		WithStoreKeyPrefix(s.storeKeyPrefix)).
+		DownloadSettings{Cuts: s.cuts, VerifyWidth: ProdVerifyWidth, CandidateTimeout: DefaultCandidateTimeout, ConfidenceFloor: s.confidenceFloor},
+		StoreSettings{OwnerID: userId, OwnTrackID: trackId, KeyPrefix: s.storeKeyPrefix}).
 		withUpdateTrack(NewUpdateTrackStep(s.ledger, s.evidence, userId, trackId))
 }
 
@@ -488,12 +484,12 @@ func CoreSteps(
 	now clock.Func,
 	workspace ports.ScratchFolder,
 	limit *ConcurrencyLimit,
-	downloadOpts []func(*DownloadStep),
-	storeOpts ...func(*StoreStep),
+	downloadSettings DownloadSettings,
+	storeSettings StoreSettings,
 ) (Pipeline, error) {
-	download, downloadErr := NewDownloadStep(sources, workspace, identifier, lookup, prober, skips, limit, now, append([]func(*DownloadStep){WithVerifyWidth(ProdVerifyWidth)}, downloadOpts...)...)
+	download, downloadErr := NewDownloadStep(sources, workspace, identifier, lookup, prober, skips, limit, now, downloadSettings)
 	tag, tagErr := NewTagStep(tagger)
-	stored, storeErr := NewStoreStep(store, workspace, prober, orphans, refs, sleep, unit, storeOpts...)
+	stored, storeErr := NewStoreStep(store, workspace, prober, orphans, refs, sleep, unit, storeSettings)
 	if err := errors.Join(downloadErr, tagErr, storeErr); err != nil {
 		return Pipeline{}, err
 	}
@@ -515,15 +511,15 @@ func buildCoreSteps(
 	now clock.Func,
 	workspace ports.ScratchFolder,
 	limit *ConcurrencyLimit,
-	downloadOpts []func(*DownloadStep),
-	storeOpts ...func(*StoreStep),
+	downloadSettings DownloadSettings,
+	storeSettings StoreSettings,
 ) Pipeline {
 	return Pipeline{
 		search:     NewSearchStep(sources),
 		selectBest: NewSelectStep(),
-		download:   buildDownloadStep(sources, workspace, identifier, lookup, prober, skips, limit, now, append([]func(*DownloadStep){WithVerifyWidth(ProdVerifyWidth)}, downloadOpts...)...),
+		download:   buildDownloadStep(sources, workspace, identifier, lookup, prober, skips, limit, now, downloadSettings),
 		tag:        &TagStep{tagger: tagger},
-		store:      buildStoreStep(store, workspace, prober, orphans, refs, sleep, unit, storeOpts...),
+		store:      buildStoreStep(store, workspace, prober, orphans, refs, sleep, unit, storeSettings),
 		finish:     endsAtStore,
 		now:        now,
 	}

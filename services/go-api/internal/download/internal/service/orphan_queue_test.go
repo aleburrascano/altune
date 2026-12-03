@@ -45,7 +45,7 @@ func TestExecuteReplace_FailedOldAudioDeleteIsQueuedForTheSweep(t *testing.T) {
 	track.store.deleteErr = errors.New("object storage unavailable")
 	queue := &recordingOrphanQueue{}
 	grace := 24 * time.Hour
-	svc := track.serviceStaged(noStages(orphaningInto(queue)), service.WithSupersededAudioGrace(grace))
+	svc := track.serviceStaged(noStages(orphaningInto(queue)), withTestSupersededGrace(grace))
 
 	before := clock.Now()
 	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
@@ -72,7 +72,7 @@ func TestExecuteReplace_SupersededAudioIsQueuedAfterTheGraceAndKept(t *testing.T
 	track := seedReadyTrack(t)
 	queue := &recordingOrphanQueue{}
 	grace := 168 * time.Hour
-	svc := track.serviceStaged(noStages(orphaningInto(queue)), service.WithSupersededAudioGrace(grace))
+	svc := track.serviceStaged(noStages(orphaningInto(queue)), withTestSupersededGrace(grace))
 
 	before := clock.Now()
 	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
@@ -109,7 +109,7 @@ func TestExecuteReplace_QueueFailureDoesNotFailTheJob(t *testing.T) {
 func TestExecuteReplace_NothingIsDeletedAtCommitAndExactlyOneEntryIsQueued(t *testing.T) {
 	track := seedReadyTrack(t)
 	queue := &recordingOrphanQueue{}
-	svc := track.serviceStaged(noStages(orphaningInto(queue)), service.WithSupersededAudioGrace(time.Hour))
+	svc := track.serviceStaged(noStages(orphaningInto(queue)), withTestSupersededGrace(time.Hour))
 
 	if err := svc.ExecuteReplace(context.Background(), domain.AcquisitionJob{UserID: track.userID, TrackID: track.trackID}); err != nil {
 		t.Fatalf("ExecuteReplace: %v", err)
@@ -170,7 +170,7 @@ func TestStoreRollback_ExhaustedDeleteQueuesTheOrphan(t *testing.T) {
 		store := &objectStore{objects: map[string]string{"u/new.mp3": "new bytes"}, deleteErr: errors.New("down")}
 		queue := &recordingOrphanQueue{}
 		step := mustNewStoreStep(store, scratchfiles.New(), downloadtest.SilentAudioProber(), queue, memory.NewLedger(),
-			service.WithStoreOwner(userID, trackID))
+			withTestStoreOwner(userID, trackID))
 
 		if err := step.Rollback(context.Background(), &service.AcquisitionContext{AudioRef: "u/new.mp3"}); err == nil {
 			t.Fatal("want the delete failure surfaced")
@@ -192,7 +192,7 @@ func TestStoreRollback_SharedRefIsNeverQueued(t *testing.T) {
 		}})
 		queue := &recordingOrphanQueue{}
 		store := &objectStore{objects: map[string]string{}, deleteErr: errors.New("down")}
-		step := mustNewStoreStep(store, scratchfiles.New(), downloadtest.SilentAudioProber(), queue, refs, service.WithStoreOwner(userID, own))
+		step := mustNewStoreStep(store, scratchfiles.New(), downloadtest.SilentAudioProber(), queue, refs, withTestStoreOwner(userID, own))
 
 		if err := step.Rollback(context.Background(), &service.AcquisitionContext{AudioRef: sharedRef}); err != nil {
 			t.Fatalf("Rollback: %v", err)

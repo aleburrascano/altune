@@ -190,9 +190,7 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 
 func YtDlpSearcher(cfg Settings) *ytdlp.YouTubeAudioSearcher {
 	return ytdlp.MustNewYtDlpAudioSearcher(cfg.FFmpegLocation, cfg.YtDLPCookieFile, cfg.YtDLPJSRuntime, clock.Now, clock.Sleep,
-		ytdlp.WithRemoteComponents(cfg.YtDLPRemoteComponents),
-		ytdlp.WithPOTokenURL(cfg.YtDLPPOTokenURL),
-		ytdlp.WithEnvironment(cfg.Env))
+		ytdlp.SearcherSettings{RemoteComponents: cfg.YtDLPRemoteComponents, POTokenURL: cfg.YtDLPPOTokenURL, Environment: cfg.Env})
 }
 
 func innerTubeClient(ctx context.Context, cfg Settings, redis *goredis.Client, transport http.RoundTripper, newClient func(time.Duration, http.RoundTripper) *http.Client) *http.Client {
@@ -267,7 +265,14 @@ type acquisitionWorker struct {
 	*service.ReplaceService
 }
 
-type acquireOption = func(*service.AcquireTrackAudioService)
+func acquireSettings(cfg Settings) service.AcquireSettings {
+	settings := service.DefaultAcquireSettings()
+	settings.SupersededAudioGrace = cfg.AcquisitionSupersededAudioGrace
+	settings.StoreKeyPrefix = cfg.AudioKeyPrefix
+	settings.ConfidenceFloor = cfg.AcquisitionConfidenceFloor
+	settings.ProvenMaxBitErrorRate = cfg.AcquisitionUpgradePreviewAMaxBER
+	return settings
+}
 
 func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Verification) (*Module, error) {
 	cfg := d.Settings
@@ -278,7 +283,7 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Veri
 		return nil, fmt.Errorf("build the track ledger: %w", err)
 	}
 	skips := &service.VerifySkipCounter{}
-	prober := ytdlp.MustNewFfprobeProber(cfg.FFmpegLocation, skips)
+	prober := ytdlp.MustNewFfprobeProber(cfg.FFmpegLocation, skips, ytdlp.ProberSettings{})
 	tools.Ffprobe, tools.Ffmpeg = prober.Available()
 	health, identifier, storedAudio := fingerprinting(ctx, d, &tools)
 
@@ -309,12 +314,7 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Veri
 			Now:           clock.Now,
 			Unit:          random.Real,
 		},
-		[]acquireOption{
-			service.WithSupersededAudioGrace(cfg.AcquisitionSupersededAudioGrace),
-			service.WithAcquireStoreKeyPrefix(cfg.AudioKeyPrefix),
-			service.WithAcquireConfidenceFloor(cfg.AcquisitionConfidenceFloor),
-			service.WithProvenMaxBitErrorRate(cfg.AcquisitionUpgradePreviewAMaxBER),
-		}...,
+		acquireSettings(cfg),
 	)
 	replaceSvc := service.NewReplaceService(acquireSvc)
 	lane, err := upgradeLane(d, upgrades, ledger, replaceSvc, service.NewInPlaceChecker(acquireSvc))
@@ -323,8 +323,10 @@ func (m *Module) startAcquisition(ctx context.Context, d Deps, tools domain.Veri
 	}
 	m.scheduler = service.MustNewBackgroundAcquisitionScheduler(ctx, acquisitionWorker{acquireSvc, replaceSvc}, cfg.AcquisitionConcurrency, clock.Now,
 		schedulerPorts(d, ledger, lane, skips, health, tools),
-		service.WithSchedulerPaused(cfg.AcquisitionPaused),
-		service.WithDrainBudget(time.Duration(cfg.AcquisitionDrainBudgetSeconds)*time.Second),
+		service.SchedulerSettings{
+			Paused:      cfg.AcquisitionPaused,
+			DrainBudget: time.Duration(cfg.AcquisitionDrainBudgetSeconds) * time.Second,
+		},
 	)
 	m.routes = handler.NewRoutes(
 		handler.NewRetryHandler(ledger, m.scheduler, service.NewRetryAdmission(d.Database.Cooldowns())),
@@ -342,7 +344,7 @@ func fingerprinting(ctx context.Context, d Deps, tools *domain.Verification) (*s
 		slog.WarnContext(ctx, "acquisition: fingerprint verification disabled", "reason", "ACOUSTID_API_KEY is empty")
 		return service.NewFingerprintHealth(memory.NoopAudioIdentifier()), memory.NoopAudioIdentifier(), memory.NoopStoredAudioReader()
 	}
-	identifier := chromaprint.MustNewIdentifier(ctx, cfg.FFmpegLocation, cfg.AcoustIDAPIKey, d.NewClient(acoustIDTimeout, d.Transport))
+	identifier := chromaprint.MustNewIdentifier(ctx, cfg.FFmpegLocation, cfg.AcoustIDAPIKey, d.NewClient(acoustIDTimeout, d.Transport), chromaprint.Settings{})
 	tools.Fpcalc = identifier.Available()
 	health := service.NewFingerprintHealth(identifier)
 	slog.InfoContext(ctx, "acquisition: fingerprint verification wired", "fpcalc", tools.Fpcalc)

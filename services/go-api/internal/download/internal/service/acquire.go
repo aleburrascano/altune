@@ -20,10 +20,11 @@ func NewAcquireTrackAudioService(
 	workspace ports.ScratchFolder,
 	wiring VerificationPorts,
 	stages StagePorts,
-	opts ...func(*AcquireTrackAudioService),
+	settings AcquireSettings,
 ) (*AcquireTrackAudioService, error) {
 	const owner = "NewAcquireTrackAudioService"
 	if err := errors.Join(
+		settings.validate(owner),
 		missingPort(owner, "ledger", ledger),
 		missingPort(owner, "source registry", sources),
 		missingPort(owner, "audio store", audioStore),
@@ -54,14 +55,13 @@ func NewAcquireTrackAudioService(
 		sleep:           stages.Sleep,
 		now:             stages.Now,
 		unit:            stages.Unit,
-		cuts:            DefaultCuts(),
+		cuts:            CutsWithProvenMax(settings.ProvenMaxBitErrorRate),
 
-		confidenceFloor: defaultConfidenceFloor,
-		acquireTimeout:  AcquireTimeout,
+		confidenceFloor: settings.ConfidenceFloor,
+		acquireTimeout:  settings.Timeout,
+		supersededGrace: settings.SupersededAudioGrace,
+		storeKeyPrefix:  settings.StoreKeyPrefix,
 	}}
-	for _, opt := range opts {
-		opt(s)
-	}
 	return s, nil
 }
 
@@ -72,29 +72,13 @@ func MustNewAcquireTrackAudioService(
 	workspace ports.ScratchFolder,
 	wiring VerificationPorts,
 	stages StagePorts,
-	opts ...func(*AcquireTrackAudioService),
+	settings AcquireSettings,
 ) *AcquireTrackAudioService {
-	s, err := NewAcquireTrackAudioService(ledger, sources, audioStore, workspace, wiring, stages, opts...)
+	s, err := NewAcquireTrackAudioService(ledger, sources, audioStore, workspace, wiring, stages, settings)
 	if err != nil {
 		panic(err)
 	}
 	return s
-}
-
-func WithAcquireConfidenceFloor(floor float64) func(*AcquireTrackAudioService) {
-	return func(s *AcquireTrackAudioService) { s.confidenceFloor = floor }
-}
-
-func WithAcquireTimeout(d time.Duration) func(*AcquireTrackAudioService) {
-	return func(s *AcquireTrackAudioService) { s.acquireTimeout = d }
-}
-
-func WithSupersededAudioGrace(d time.Duration) func(*AcquireTrackAudioService) {
-	return func(s *AcquireTrackAudioService) { s.supersededGrace = d }
-}
-
-func WithAcquireStoreKeyPrefix(prefix string) func(*AcquireTrackAudioService) {
-	return func(s *AcquireTrackAudioService) { s.storeKeyPrefix = prefix }
 }
 
 const AcquireTimeout = 10 * time.Minute
