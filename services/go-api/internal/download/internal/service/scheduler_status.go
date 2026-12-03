@@ -2,40 +2,61 @@ package service
 
 import (
 	"altune/go-api/internal/download/internal/domain"
+	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/shared/logging"
 	"context"
 	"log/slog"
 	"time"
 )
 
-func (s *BackgroundAcquisitionScheduler) workerCount() int {
-	return s.workers
+type statusReporterDeps struct {
+	Gate                *admission
+	Log                 *jobLog
+	Pending             *pendingTracker
+	Runner              *jobRunner
+	Queue               ports.DownloadQueue
+	Intake              *intake
+	Verification        domain.Verification
+	SkipCount           func() uint64
+	FingerprintVerified func() bool
+	Workers             int
 }
 
-func (s *BackgroundAcquisitionScheduler) Status(ctx context.Context) domain.SchedulerStatus {
-	jobs, recent := s.log.snapshot()
-	succeeded, failed := s.log.counts()
-	pending, oldestAge, depthKnown := s.pendingDepth(ctx)
+type statusReporter struct {
+	deps statusReporterDeps
+}
+
+func newStatusReporter(deps statusReporterDeps) *statusReporter {
+	return &statusReporter{deps: deps}
+}
+
+func (r *statusReporter) Status(ctx context.Context) domain.SchedulerStatus {
+	d := r.deps
+	jobs, recent := d.Log.snapshot()
+	succeeded, failed := d.Log.counts()
+	pending, oldestAge, depthKnown := r.pendingDepth(ctx)
+	verification := d.Verification
+	verification.FingerprintVerified = d.FingerprintVerified()
 	return domain.SchedulerStatus{
-		InFlight:         s.runner.inFlight(),
-		Pending:          s.pending.size(),
+		InFlight:         d.Runner.inFlight(),
+		Pending:          d.Pending.size(),
 		Succeeded:        succeeded,
 		Failed:           failed,
-		Rejected:         s.rejected.Load(),
-		VerifySkipped:    s.verifySkipped(),
-		Paused:           s.gate.paused.Load(),
+		Rejected:         d.Intake.rejections(),
+		VerifySkipped:    d.SkipCount(),
+		Paused:           d.Gate.paused.Load(),
 		QueueDepth:       pending,
 		OldestPendingAge: oldestAge,
 		QueueDepthKnown:  depthKnown,
-		Workers:          s.workerCount(),
-		Verification:     s.verificationStatus(),
+		Workers:          d.Workers,
+		Verification:     verification,
 		ActiveJobs:       jobs,
 		Recent:           recent,
 	}
 }
 
-func (s *BackgroundAcquisitionScheduler) pendingDepth(ctx context.Context) (int, time.Duration, bool) {
-	pending, oldestAge, err := s.queue.PendingDepth(ctx)
+func (r *statusReporter) pendingDepth(ctx context.Context) (int, time.Duration, bool) {
+	pending, oldestAge, err := r.deps.Queue.PendingDepth(ctx)
 	if err != nil {
 		slog.ErrorContext(ctx, "acquisition.pending_depth_failed", logging.KeyError, err)
 		return 0, 0, false

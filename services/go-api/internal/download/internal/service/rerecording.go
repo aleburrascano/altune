@@ -17,7 +17,7 @@ type rerecording struct {
 }
 
 func (s *pipeline) rerecording() rerecording {
-	return rerecording{finder: s.rerecordings, resolveIdentity: s.resolveIdentity, recordRejections: s.recordRejections}
+	return rerecording{finder: s.rerecordings, resolveIdentity: s.resolveIdentity, recordRejections: s.rejections.record}
 }
 
 func (r rerecording) take(ctx context.Context, steps Pipeline, ac *AcquisitionContext, originalErr error) error {

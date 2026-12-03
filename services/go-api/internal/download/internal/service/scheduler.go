@@ -10,7 +10,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync/atomic"
 	"time"
 )
 
@@ -33,37 +32,15 @@ type acquirer interface {
 }
 
 type BackgroundAcquisitionScheduler struct {
-	svc      acquirer
-	events   events.Publisher
+	*intake
+	*statusReporter
+	*drainer
+
 	queue    ports.DownloadQueue
-	notifier ports.JobNotifier
-
-	pending *pendingTracker
-	runners background.Tracker
-
-	workers int
-
-	cancel context.CancelFunc
-
-	gate *admission
-	wake chan struct{}
-
-	leaseDuration     time.Duration
-	heartbeatInterval time.Duration
-	pollInterval      time.Duration
-	drainBudget       time.Duration
-
-	rejected atomic.Uint64
-
-	verification        domain.Verification
-	skipCount           func() uint64
-	fingerprintVerified func() bool
-	log                 *jobLog
-	now                 clock.Func
-	finisher            *jobFinisher
-	runner              *jobRunner
-	claimer             *claimer
-
+	gate     *admission
+	wake     chan struct{}
+	runners  *background.Tracker
+	claimer  *claimer
 	upgrades UpgradeLane
 }
 
@@ -151,57 +128,74 @@ func NewBackgroundAcquisitionScheduler(
 		return nil, err
 	}
 	ctx, cancel := background.DetachCancelable(parent)
-	s := &BackgroundAcquisitionScheduler{
-		svc:                 svc,
-		pending:             newPendingTracker(),
-		workers:             max(workers, 1),
-		cancel:              cancel,
-		gate:                newAdmission(),
-		wake:                make(chan struct{}, 1),
-		log:                 newJobLog(now),
-		now:                 now,
-		upgrades:            wiring.Upgrades,
-		events:              wiring.Events,
-		verification:        wiring.Verification,
-		notifier:            wiring.Notifier,
-		skipCount:           wiring.VerifySkips,
-		fingerprintVerified: wiring.FingerprintVerified,
-		leaseDuration:       defaultLeaseDuration,
-		heartbeatInterval:   defaultHeartbeatInterval,
-		pollInterval:        defaultPollInterval,
-		drainBudget:         defaultDrainBudget,
-	}
-	s.applySettings(settings)
-	logVerification(ctx, s.verification)
-	s.queue = wiring.Queue(s.wake, s.now)
-	s.finisher = newJobFinisher(s.queue, s.pending, s.log, s.svc, wiring.Outcomes, wiring.Unit)
-	s.runner = &jobRunner{
-		svc:               s.svc,
-		events:            s.events,
-		queue:             s.queue,
-		log:               s.log,
-		finisher:          s.finisher,
-		upgrades:          s.upgrades,
+	timings := schedulerTimingsOf(settings)
+	workers = max(workers, 1)
+	gate := newAdmission()
+	gate.paused.Store(settings.Paused)
+	wake := make(chan struct{}, 1)
+	log := newJobLog(now)
+	pending := newPendingTracker()
+	logVerification(ctx, wiring.Verification)
+	queue := wiring.Queue(wake, now)
+	finisher := newJobFinisher(queue, pending, log, svc, wiring.Outcomes, wiring.Unit)
+	runner := &jobRunner{
+		svc:               svc,
+		events:            wiring.Events,
+		queue:             queue,
+		log:               log,
+		finisher:          finisher,
+		upgrades:          wiring.Upgrades,
 		ticker:            wiring.Ticker,
-		now:               s.now,
-		heartbeatInterval: s.heartbeatInterval,
-		leaseDuration:     s.leaseDuration,
+		now:               now,
+		heartbeatInterval: timings.heartbeatInterval,
+		leaseDuration:     timings.leaseDuration,
 	}
-	s.runners.Track(func() { s.notifier.Listen(ctx, s.wake) })
-	s.claimer = &claimer{
-		gate:          s.gate,
-		queue:         s.queue,
-		runner:        s.runner,
-		wake:          s.wake,
+	runners := &background.Tracker{}
+	runners.Track(func() { wiring.Notifier.Listen(ctx, wake) })
+	claim := &claimer{
+		gate:          gate,
+		queue:         queue,
+		runner:        runner,
+		wake:          wake,
 		lanes:         newLaneWakes(),
 		timer:         wiring.Timer,
-		pollInterval:  s.pollInterval,
-		leaseDuration: s.leaseDuration,
+		pollInterval:  timings.pollInterval,
+		leaseDuration: timings.leaseDuration,
 	}
-	s.runners.Track(s.claimer.fanOutWakes)
+	runners.Track(claim.fanOutWakes)
 
-	for range s.workers {
-		s.runners.Track(func() { s.claimer.runWorker(ctx, s.claimer.claimJob, s.claimer.lanes.acquire) })
+	in := newIntake(intakeDeps{Queue: queue, Gate: gate, Pending: pending})
+	s := &BackgroundAcquisitionScheduler{
+		intake: in,
+		statusReporter: newStatusReporter(statusReporterDeps{
+			Gate:                gate,
+			Log:                 log,
+			Pending:             pending,
+			Runner:              runner,
+			Queue:               queue,
+			Intake:              in,
+			Verification:        wiring.Verification,
+			SkipCount:           wiring.VerifySkips,
+			FingerprintVerified: wiring.FingerprintVerified,
+			Workers:             workers,
+		}),
+		drainer: newDrainer(drainerDeps{
+			Cancel:      cancel,
+			Gate:        gate,
+			Claimer:     claim,
+			Finisher:    finisher,
+			Runners:     runners,
+			DrainBudget: timings.drainBudget,
+		}),
+		queue:    queue,
+		gate:     gate,
+		wake:     wake,
+		runners:  runners,
+		claimer:  claim,
+		upgrades: wiring.Upgrades,
+	}
+	for range workers {
+		runners.Track(func() { claim.runWorker(ctx, claim.claimJob, claim.lanes.acquire) })
 	}
 	s.startUpgradeWorkers(ctx)
 	return s, nil
@@ -232,16 +226,6 @@ func (s *BackgroundAcquisitionScheduler) startUpgradeWorkers(ctx context.Context
 	for range s.upgrades.workers {
 		s.runners.Track(func() { s.claimer.runWorker(ctx, claim, s.claimer.lanes.upgrade) })
 	}
-}
-
-func (s *BackgroundAcquisitionScheduler) verificationStatus() domain.Verification {
-	v := s.verification
-	v.FingerprintVerified = s.fingerprintVerified()
-	return v
-}
-
-func (s *BackgroundAcquisitionScheduler) verifySkipped() uint64 {
-	return s.skipCount()
 }
 
 func (s *BackgroundAcquisitionScheduler) Pause() { s.gate.paused.Store(true) }

@@ -2,6 +2,8 @@ package service
 
 import (
 	"altune/go-api/internal/download/internal/domain"
+	"altune/go-api/internal/download/internal/ports"
+	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/redact"
@@ -28,21 +30,35 @@ func (ac *AcquisitionContext) rejectionBasis() domain.RejectionBasis {
 	return domain.RejectionBasis{ExpectedSeconds: ac.ExpectedLength().Seconds(), ReferenceMBID: ac.Identity.MBID}
 }
 
-func (s *pipeline) recordRejections(ctx context.Context, ac *AcquisitionContext) {
+type rejectionMemoryDeps struct {
+	Store ports.RejectionStore
+	Now   clock.Func
+}
+
+type rejectionMemory struct {
+	store ports.RejectionStore
+	now   clock.Func
+}
+
+func newRejectionMemory(deps rejectionMemoryDeps) rejectionMemory {
+	return rejectionMemory{store: deps.Store, now: deps.Now}
+}
+
+func (m rejectionMemory) record(ctx context.Context, ac *AcquisitionContext) {
 	recs := LastingRejections(ac.Rejections, domain.TrackID(ac.Track.ID), ac.rejectionBasis())
 	if len(recs) == 0 {
 		return
 	}
 	settleCtx, cancel := settleContext(ctx)
 	defer cancel()
-	if err := s.rejections.Record(settleCtx, recs); err != nil {
+	if err := m.store.Record(settleCtx, recs); err != nil {
 		slog.WarnContext(ctx, "acquisition.rejection_record_failed",
 			logging.KeyTrackID, ac.Track.ID, logging.KeyError, redact.LogError(err))
 	}
 }
 
-func (s *pipeline) loadPriorRejections(ctx context.Context, trackId ids.TrackId, ac *AcquisitionContext) {
-	prior, err := s.rejections.Active(ctx, trackId, s.now().Add(-priorRejectionWindow))
+func (m rejectionMemory) loadPrior(ctx context.Context, trackId ids.TrackId, ac *AcquisitionContext) {
+	prior, err := m.store.Active(ctx, trackId, m.now().Add(-priorRejectionWindow))
 	if err != nil {
 		slog.WarnContext(ctx, "acquisition.rejection_load_failed",
 			logging.KeyTrackID, ac.Track.ID, logging.KeyError, redact.LogError(err))

@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -309,6 +310,22 @@ func TestMissingTrackReturnsNotFound(t *testing.T) {
 	err := ledger.Fail(t.Context(), librarytest.NewTrackId(), userId, 0, "boom")
 	if !errors.Is(err, download.ErrTrackNotFound) {
 		t.Fatalf("want ErrTrackNotFound, got %v", err)
+	}
+}
+
+type deletedBeforeWriteStore struct{ *fakeStore }
+
+func (deletedBeforeWriteStore) UpdateFenced(context.Context, *librarydoor.Track, int, int) error {
+	return fmt.Errorf("update track: %w", librarydoor.ErrTrackNotFound)
+}
+
+func TestTrackDeletedBetweenLoadAndFencedWriteReturnsNotFound(t *testing.T) {
+	track, userId := newTrack(t, 1)
+	ledger := downloadfromlibrary.NewLibraryTracks(deletedBeforeWriteStore{newFakeStore(track)}, clock.Now, ids.Real)
+
+	err := ledger.Fail(t.Context(), track.ID(), userId, 0, "boom")
+	if !errors.Is(err, download.ErrTrackNotFound) {
+		t.Fatalf("want download.ErrTrackNotFound for a track deleted before the fenced write, got %v", err)
 	}
 }
 

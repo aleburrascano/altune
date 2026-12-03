@@ -267,6 +267,8 @@ func (l *LibraryTracks) writeFenced(ctx context.Context, track *library.Track, e
 		return nil
 	case errors.Is(err, library.ErrTrackFenceSuperseded):
 		return fmt.Errorf("%w: %w", download.ErrLeaseLost, err)
+	case errors.Is(err, library.ErrTrackNotFound):
+		return download.ErrTrackNotFound
 	default:
 		return fmt.Errorf("update track: %w", err)
 	}

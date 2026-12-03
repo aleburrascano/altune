@@ -26,18 +26,7 @@ type InPlaceChecker struct {
 }
 
 func NewInPlaceChecker(acquire *AcquireTrackAudioService) *InPlaceChecker {
-	p := acquire.pipeline
-	return &InPlaceChecker{
-		workspace:       p.workspace,
-		storedAudio:     p.storedAudio,
-		recordings:      p.recordings,
-		identifier:      p.identifier,
-		previews:        p.previews,
-		recordingLookup: p.recordingLookup,
-		evidence:        p.evidence,
-		now:             p.now,
-		cuts:            p.cuts,
-	}
+	return acquire.inPlace
 }
 
 func (c *InPlaceChecker) CheckInPlace(ctx context.Context, track *domain.TrackSnapshot) (Finding, error) {
