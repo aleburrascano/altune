@@ -1632,7 +1632,7 @@ CASE="a CI job that runs client mutation itself skips it in precheck"
 CLIENT_MUTATE_RUNS_ELSEWHERE=1 run_script_with_stubs
 expect_out "SKIP  mobile mutation (changed lines): the mobile-mutation CI job runs it"
 
-CASE="--fast runs the client typecheck, lint and format, and leaves jest, react-doctor and the node test suites to CI"
+CASE="--fast runs the client typecheck, lint and format, and leaves jest and the node test suites to CI"
 new_repo
 stage_client_change
 (
@@ -1649,10 +1649,8 @@ expect_no_npx "jest"
 forbid_out "mobile tests (related)"
 forbid_out "doctor config test"
 forbid_out "mobile script and rule tests"
-forbid_out "mobile react-doctor"
 forbid_out "test files live with their unit (whole tree)"
 expect_out "SKIP  mobile mutation (changed lines): the mobile-mutation CI job runs it"
-! grep -qF "react-doctor" "$WORK/tools.log" 2>/dev/null || fail "--fast ran react-doctor"
 
 CASE="--fast still fails on a type error, so CI stays green for what it covers"
 printf '#!/usr/bin/env bash\nprintf "npx types=%%s %%s\\n" "${ESLINT_WITHOUT_TYPES:-unset}" "$*" >>"%s/npx.log"\ncase " $* " in *" tsc "*) echo "src/x.ts(1,14): error TS2322: Type string is not assignable to type number"; exit 2 ;; esac\n' "$WORK" >"$WORK/bin/npx"
@@ -1661,6 +1659,67 @@ expect_rc 1
 expect_out "FAIL  mobile typecheck"
 expect_out "error TS2322"
 expect_out "rerun: bash scripts/precheck.sh --fast "
+PRECHECK_ARGS=(--full)
+
+CASE="--fast runs react-doctor over the whole client when a client source file changed, as CI does"
+new_repo
+stage_client_change
+(
+    cd "$WORK/repo" || exit 1
+    git commit -qm "client change"
+)
+PRECHECK_ARGS=(--fast)
+run_script_with_stubs
+expect_log "npm run --silent react-doctor"
+expect_out "ok    mobile react-doctor"
+PRECHECK_ARGS=(--full)
+
+CASE="--fast skips react-doctor for a Go-only change, since no client file changed"
+new_repo
+add_mobile_stubs
+add_npm_stub
+add_go_fixture
+edit_go_file internal/search/adapters/x/x.go
+PRECHECK_ARGS=(--fast)
+run_with_tools
+forbid_log "react-doctor"
+forbid_out "mobile react-doctor"
+PRECHECK_ARGS=(--full)
+
+CASE="--fast runs react-doctor when a commit only deletes a client file, since removing an importer can fail the unused-file rule"
+new_repo
+add_mobile_stubs
+add_npm_stub
+(
+    cd "$WORK/repo" || exit 1
+    mkdir -p client/src
+    printf 'export const x = 1;\n' >client/src/x.ts
+    git add -A
+    git commit -qm "client file"
+    git update-ref refs/remotes/gitea/main HEAD
+    git rm -q client/src/x.ts
+    git commit -qm "delete client file"
+)
+PRECHECK_ARGS=(--fast)
+run_script_with_stubs
+expect_log "npm run --silent react-doctor"
+expect_out "ok    mobile react-doctor"
+PRECHECK_ARGS=(--full)
+
+CASE="--fast runs react-doctor when only a client config file changed, as CI does for any client change"
+new_repo
+add_mobile_stubs
+add_npm_stub
+(
+    cd "$WORK/repo" || exit 1
+    printf '{}\n' >client/tsconfig.json
+    git add -A
+    git commit -qm "client config"
+)
+PRECHECK_ARGS=(--fast)
+run_script_with_stubs
+expect_log "npm run --silent react-doctor"
+expect_out "ok    mobile react-doctor"
 PRECHECK_ARGS=(--full)
 
 CASE="--fast and --lint are different stages and the script says so"
