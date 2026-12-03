@@ -502,6 +502,10 @@ fi
 if touches '^scripts/(__tests__/(precheck|acq-debug|temp-cleanup)\.test\.sh|ci/deploy-web-smoke\.sh)$'; then
   script_tests=$(printf '%s\n' $script_tests scripts/__tests__/temp-cleanup.test.sh | sort -u)
 fi
+while IFS= read -r skill_scripts; do
+  [ -n "$skill_scripts" ] || continue
+  script_tests=$(printf '%s\n' $script_tests "$skill_scripts"__tests__/*.test.sh | sort -u)
+done < <(grep -oE '^\.claude/skills/[a-z0-9-]+/scripts/' <<<"$changed" | sort -u)
 if [ -n "$script_tests" ] && [ $lint_only = 0 ] && [ $fast = 0 ] && ! link_deps .; then
   echo "SKIP  repo script self-tests: no root node_modules here or in $main_tree"; missing=1
 elif [ -n "$script_tests" ]; then

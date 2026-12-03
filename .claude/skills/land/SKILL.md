@@ -1,0 +1,87 @@
+---
+name: land
+description: "Lands a finished change from a worktree branch as a merged PR that is green on its first push: rebase on main, let the push run the fast checks, review that exact head, open the PR with the report, watch CI to the merge. Use when a change is built and tested and the next step is a PR, or when a PR is red, stale against main, or its review no longer covers its head. Not for building or debugging the change, or for releasing to staging or prod."
+argument-hint: "[issues the PR closes, e.g. #3716]"
+---
+
+# Land
+
+A branch lands *green*: every check that can fail runs before the review, so the review approves the exact commit CI tests and the PR merges without another round. Run every command from the worktree root.
+
+## 1. Sync with main
+
+```bash
+bash ${CLAUDE_SKILL_DIR}/scripts/sync.sh
+```
+
+It refuses a dirty tree or the main branch, fetches `gitea/main` and rebases onto it. On a conflict it names the files: resolve each, `git add` it, `git rebase --continue`, and run it again.
+
+Done when: it prints `land/sync: in sync with gitea/main`.
+
+## 2. Prove the change on the rebased tree
+
+Run the checks for what the branch changed, each through the machine's `heavy.sh` slot limiter when it has one:
+- Go, in `services/go-api/`: `go test` (with `INTEGRATION=1` when a package touches the database) and `golangci-lint run` on the changed packages, plus `go test -run TestWire_OpenAPISpec ./internal/app/` when a handler or DTO changed.
+- Client: `npx tsc --noEmit` and `npx jest --findRelatedTests <changed files>` in `client/`. The full suite runs once, in CI.
+
+Run `go test` with no `-count` or `-shuffle`: either flag turns off Go's test cache, so every package reruns, while a cached package returns at once (`./internal/shared/...`: 16 s cold, 0.4 s cached). CI runs the whole suite uncached and shuffled. When a test fails, rerun only that test while you fix it (`go test -run '^TestName$' ./path/`, `npx jest path/to/file.test.ts`), then run the step's whole set once more.
+
+Done when: every command above exits 0 on the rebased `HEAD`.
+
+## 3. Push
+
+```bash
+git push -u gitea HEAD
+```
+
+When the branch is already on gitea and step 1 rebased it, the plain push is refused: push with `git push --force-with-lease gitea HEAD`, which fails rather than overwrite a commit you have not fetched.
+
+The pre-push hook runs the fast checks on a merge with main. Before the PR exists a branch push starts no CI, so a failure here costs one fix: fix it, commit, push again.
+
+Done when: `git ls-remote gitea "refs/heads/$(git branch --show-current)"` prints `git rev-parse HEAD`.
+
+## 4. Review the pushed head
+
+Call the review agent in the foreground (`Agent`, `subagent_type: "review"`) with the goal (the issues and what the change promised, what is out of scope), the worktree path and the base `gitea/main`. Save its whole reply to a file in the scratch folder.
+
+- Fix every blocker and every note you agree with. Each fix is a commit, then step 3, then this step again with the earlier report in the request.
+- A note you leave gets one line in the PR summary saying why.
+- On `redesign`, or the same blocker back after two fixes, stop and report it with the review: no fix on this branch reaches it.
+
+Done when: the saved report's `HEAD:` line is a prefix of `git rev-parse HEAD` and its last line is `VERDICT: approve`.
+
+## 5. Open the PR
+
+Write the summary to a file in the scratch folder: what changed and why, the evidence from step 2, `Closes #<n>` for each issue it finishes, and any `API-Break:` reason. Then build and check the body, and open the PR with a conventional title that has a scope (`refactor(player): ...`):
+
+```bash
+bash ${CLAUDE_SKILL_DIR}/scripts/pr-body.sh <summary file> <report file> <body file>
+forge pr create --base main --title "<type(scope): what>" --body-file <body file>
+```
+
+`pr-body.sh` fails unless the report covers the pushed `HEAD`, ends `VERDICT: approve` and holds no code fence (CI reads the report as plain lines). `forge pr create` turns on auto-merge with a merge commit, which keeps `API-Break:` trailers.
+
+Done when: `bash scripts/ci/pr-reviewed-head.sh <n>` passes.
+
+## 6. Watch CI to the merge
+
+Run `forge pr checks <n> --watch --fail-fast` in the background and wait for its notification.
+
+- **Red:** read the failing job's log, fix, commit, then steps 3 and 4, rebuild the body with `pr-body.sh` and update it with `forge pr edit <n> --body-file <body file>`, which reruns the review gate. The push itself starts a run whose review gate fails on the old body; the edit cancels it, so that red run is expected.
+- **Green:** auto-merge merges it. When `forge pr view <n> --json state` still says `OPEN` after green, run `forge pr merge <n> --merge`.
+
+Done when: `forge pr view <n> --json state -q .state` prints `MERGED`.
+
+## 7. Clean up
+
+From the main checkout (`git -C "$(git rev-parse --git-common-dir)/.." ...`): `git worktree remove <worktree path>`, then `git branch -D <branch>`.
+
+Done when: `git worktree list` no longer shows the worktree.
+
+## Report
+
+```
+LANDED: #<n> as <merge sha> · closes <issues>
+PUSHES: <count> · REVIEW ROUNDS: <count> · CI RUNS: <count>
+NOTES LEFT: <count, each with why, or none>
+```
