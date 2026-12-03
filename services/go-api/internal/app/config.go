@@ -72,7 +72,7 @@ func searchUnreleasedConfig(cfg *config.Config) search.UnreleasedConfig {
 }
 
 func clientEventSink(cfg *config.Config) search.ClientEventSink {
-	if !cfg.HasTelemetryExport() {
+	if !cfg.Capabilities().HasTelemetryExport() {
 		return search.NoClientEvents{}
 	}
 	return telemetry.NewClientEvents(clock.Now, cfg.TelemetryUserKey, otel.GetLoggerProvider().Logger(telemetry.ScopeName))

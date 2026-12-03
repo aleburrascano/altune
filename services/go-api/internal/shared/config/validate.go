@@ -98,7 +98,7 @@ func (c validator) validateAlerting() error {
 	if c.AlertWebhookURL == "" {
 		return nil
 	}
-	if c.HasAlertEmail() {
+	if c.Capabilities().HasAlertEmail() {
 		return errors.New("ALERT_WEBHOOK_URL and RESEND_API_KEY with ALERT_EMAIL_TO are both set: alerts go to one channel, so unset one")
 	}
 	return validateSecureURL("ALERT_WEBHOOK_URL", c.AlertWebhookURL)
@@ -123,7 +123,7 @@ func (c validator) validateAlertEmail() error {
 }
 
 func (c validator) validateTransportSecurity() error {
-	if c.isKnownNonProductionEnv() {
+	if c.Capabilities().isKnownNonProductionEnv() {
 		return nil
 	}
 	if err := validateDatabaseTLS(c.DatabaseURL); err != nil {
@@ -165,7 +165,7 @@ func (c validator) validateAudioKeyPrefix() error {
 	if c.AudioKeyPrefix == "" {
 		return nil
 	}
-	if !c.isKnownNonProductionEnv() {
+	if !c.Capabilities().isKnownNonProductionEnv() {
 		return fmt.Errorf("AUDIO_KEY_PREFIX may be set only when ENV is development, test or staging, got ENV=%q and prefix %q", c.Env, c.AudioKeyPrefix)
 	}
 	if !audioKeyPrefixPattern.MatchString(c.AudioKeyPrefix) {
@@ -220,7 +220,7 @@ func (c validator) validateRedis() error {
 }
 
 func (c validator) validateTuning() error {
-	if c.MusicBrainzUserAgent == "" && !c.isKnownNonProductionEnv() {
+	if c.MusicBrainzUserAgent == "" && !c.Capabilities().isKnownNonProductionEnv() {
 		return fmt.Errorf("MUSICBRAINZ_USER_AGENT must be set unless ENV is development, test or staging, got ENV=%q", c.Env)
 	}
 	if c.MusicBrainzUserAgent != "" {
@@ -292,7 +292,7 @@ func (c validator) validateTuning() error {
 }
 
 func (c validator) validateTrackers() error {
-	if c.HasTrackers() && strings.TrimSpace(c.TrackerHubSheetID) == "" {
+	if c.Capabilities().HasTrackers() && strings.TrimSpace(c.TrackerHubSheetID) == "" {
 		return errors.New("TRACKER_HUB_SHEET_ID must be set when GOOGLE_SHEETS_API_KEY is set")
 	}
 	return nil
@@ -327,7 +327,7 @@ func (c validator) validateAudioSources() error {
 	if c.YtMusicEnabled || c.YtDLPEnabled {
 		return nil
 	}
-	if c.AcquisitionFixtureEnabled() || c.AcquisitionPaused {
+	if c.Capabilities().AcquisitionFixtureEnabled() || c.AcquisitionPaused {
 		return nil
 	}
 	return errors.New("no audio source enabled: enable YTMUSIC_ENABLED or YTDLP_ENABLED (or set ACQUISITION_PAUSED=true)")
