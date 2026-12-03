@@ -138,6 +138,8 @@ ruleTester.run('one-home-per-effect', rule, {
     { code: 'const x = window.localStorage;', ...inHome('secureStore'), errors: webStorage },
     { code: 'Date();', ...outside, errors: clock },
     { code: 'Date(5);', ...outside, errors: clock },
+    { code: 'export { fetch };', ...outside, errors: http },
+    { code: 'export { localStorage as store };', ...outside, errors: webStorage },
     { code: 'await globalThis.window.fetch("u");', ...outside, errors: http },
     { code: '({ fetch: f } = globalThis);', ...outside, errors: http },
     { code: 'function g({ fetch } = globalThis) { return 1; }', ...outside, errors: http },
