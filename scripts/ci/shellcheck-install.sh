@@ -42,7 +42,8 @@ printf '%s  %s\n' "$expected_sha256" "$tmp/$archive" | sha256sum -c --status \
 
 tar -xJf "$tmp/$archive" -C "$tmp"
 mkdir -p "$(dirname "$bin")"
-install -m 0755 "$tmp/shellcheck-v$shellcheck_version/shellcheck" "$bin"
+install -m 0755 "$tmp/shellcheck-v$shellcheck_version/shellcheck" "$bin.tmp.$$"
+mv -f "$bin.tmp.$$" "$bin"
 
 [ "$(installed_version "$bin")" = "$shellcheck_version" ] \
   || { echo "shellcheck-install: $bin does not report version $shellcheck_version, so it is not usable" >&2; exit 1; }

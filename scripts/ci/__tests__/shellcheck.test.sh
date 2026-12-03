@@ -155,5 +155,23 @@ cp "$script" "$work/loose/scripts/ci/shellcheck.sh"
 out=$(cd "$work/loose" && SHELLCHECK_CACHE="$stub_cache" STUB_LOG="$log" bash scripts/ci/shellcheck.sh 2>&1) && rc=0 || rc=$?
 { [ "$rc" = 2 ] && grep -qF "no git checkout was found" <<<"$out"; } || failed "a folder outside any checkout: exit $rc, output: $out"
 
+xdg_home=$work/xdg-cache
+xdg_bin=$xdg_home/altune/shellcheck/0.11.0/shellcheck
+xdg_repo=$work/xdg-first
+new_repo "$xdg_repo"
+add "$xdg_repo" services/go-api/deploy/x.sh '#!/usr/bin/env bash'
+git -C "$xdg_repo" add -- .
+out=$(cd "$xdg_repo" && env -u SHELLCHECK_CACHE XDG_CACHE_HOME="$xdg_home" bash scripts/ci/shellcheck.sh 2>&1) && rc=0 || rc=$?
+{ [ "$rc" = 3 ] && grep -qF "is not installed at $xdg_bin" <<<"$out"; } || failed "the default cache is not under XDG_CACHE_HOME: exit $rc, output: $out"
+
+mkdir -p "$(dirname "$xdg_bin")"
+cp "$stub_cache/0.11.0/shellcheck" "$xdg_bin"
+second_repo=$work/xdg-second
+new_repo "$second_repo"
+add "$second_repo" services/go-api/deploy/y.sh '#!/usr/bin/env bash'
+git -C "$second_repo" add -- .
+out=$(cd "$second_repo" && env -u SHELLCHECK_CACHE XDG_CACHE_HOME="$xdg_home" STUB_LOG="$log" bash scripts/ci/shellcheck.sh 2>&1) && rc=0 || rc=$?
+{ [ "$rc" = 0 ] && grep -qF "no findings" <<<"$out"; } || failed "a second checkout did not find the binary in the shared cache: exit $rc, output: $out"
+
 [ "$fail" = 0 ] && echo "shellcheck.test.sh: all cases pass"
 exit "$fail"
