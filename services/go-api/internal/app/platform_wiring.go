@@ -183,7 +183,7 @@ func mountObserve(r chi.Router, verifier auth.TokenVerifier, metrics *telemetry.
 	r.Route("/observe", func(or chi.Router) {
 		or.Use(v1ResponseHeaders)
 		or.Use(authMiddleware(verifier, metrics))
-		or.Use(monitoring.Gate(principalID))
+		or.Use(monitoring.OperatorGate(principalID))
 		h.Register(or)
 	})
 }
