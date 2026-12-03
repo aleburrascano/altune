@@ -22,21 +22,18 @@ tool() {
 }
 
 scan_modules() {
-  local module rc bin
+  local module=services/go-api rc=0 bin
   bin=$(tool govulncheck golang.org/x/vuln/cmd/govulncheck "$govulncheck_version") || {
     echo "vuln-scan: could not build govulncheck $govulncheck_version, so the Go modules were not checked" >&2
     broken=1
     return
   }
-  for module in services/go-api; do
-    rc=0
-    (cd "$module" && "$bin" ./...) || rc=$?
-    case $rc in
-      0) ;;
-      3) echo "vuln-scan: govulncheck found a reachable vulnerability in $module" >&2; failed=1 ;;
-      *) echo "vuln-scan: govulncheck could not run in $module (exit $rc), so it was not checked" >&2; broken=1 ;;
-    esac
-  done
+  (cd "$module" && "$bin" ./...) || rc=$?
+  case $rc in
+    0) ;;
+    3) echo "vuln-scan: govulncheck found a reachable vulnerability in $module" >&2; failed=1 ;;
+    *) echo "vuln-scan: govulncheck could not run in $module (exit $rc), so it was not checked" >&2; broken=1 ;;
+  esac
 }
 
 scan_lockfiles() {

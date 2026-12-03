@@ -60,4 +60,4 @@ if [ "$untagged" -gt "$tagged" ]; then
 fi
 } > "$OUT"
 
-[ "$OUT" != "/dev/stdout" ] && cat "$OUT" || true
+if [ "$OUT" != "/dev/stdout" ]; then cat "$OUT" || true; fi

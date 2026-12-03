@@ -8,16 +8,16 @@ scratch=$(mktemp -d); trap 'rm -rf "$scratch"' EXIT
 OUT=""; CODE=0
 run() { OUT=$(bash "$script" "$@" 2>&1); CODE=$?; }
 check() {
-  [ "$CODE" = "$1" ] || { echo "FAIL want $1 got $CODE: $2"; sed 's/^/    /' <<<"$OUT"; fail=1; }
+  [ "$CODE" = "$1" ] || { echo "FAIL want $1 got $CODE: $2"; printf '    %s\n' "${OUT//$'\n'/$'\n'    }"; fail=1; }
 }
 expect_out() {
-  grep -qF -- "$1" <<<"$OUT" || { echo "FAIL output should mention '$1'"; sed 's/^/    /' <<<"$OUT"; fail=1; }
+  grep -qF -- "$1" <<<"$OUT" || { echo "FAIL output should mention '$1'"; printf '    %s\n' "${OUT//$'\n'/$'\n'    }"; fail=1; }
 }
 
-printf '%s\n' '#!/usr/bin/env bash' 'set -euo pipefail' 'printf "%s\n" "$x" | grep -qx HARD && echo hit' >"$scratch/piped.sh"
+printf '%s\n' '#!/usr/bin/env bash' 'set -euo pipefail' $'printf "%s\\n" "$x" | grep -qx HARD && echo hit' >"$scratch/piped.sh"
 printf '%s\n' '#!/usr/bin/env bash' 'set -o pipefail' 'docker ps | grep -qxF name' >"$scratch/piped-o.sh"
-printf '%s\n' '#!/usr/bin/env bash' 'set -euo pipefail' 'grep -qx HARD <<<"$x" && echo hit' 'printf "%s\n" "$x" | grep -x HARD' >"$scratch/herestring.sh"
-printf '%s\n' '#!/usr/bin/env bash' 'set -eu' 'printf "%s\n" "$x" | grep -qx HARD' >"$scratch/no-pipefail.sh"
+printf '%s\n' '#!/usr/bin/env bash' 'set -euo pipefail' $'grep -qx HARD <<<"$x" && echo hit' $'printf "%s\\n" "$x" | grep -x HARD' >"$scratch/herestring.sh"
+printf '%s\n' '#!/usr/bin/env bash' 'set -eu' $'printf "%s\\n" "$x" | grep -qx HARD' >"$scratch/no-pipefail.sh"
 
 run "$scratch/piped.sh"
 check 1 "a pipe into grep -qx under pipefail fails"

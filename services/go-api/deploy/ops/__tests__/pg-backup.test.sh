@@ -64,8 +64,7 @@ test_base_backup_and_wal() {
     check "base backup succeeds" 0 "$?"
     check "a base backup is stored" 1 "$(stored basebackups_005 | grep -c '_backup_stop_sentinel.json')"
     sql -c "SELECT pg_switch_wal()" >/dev/null
-    local attempt
-    for attempt in $(seq 1 20); do
+    for _ in $(seq 1 20); do
         [ -n "$(stored wal_005 | head -1)" ] && break
         sleep 0.5
     done

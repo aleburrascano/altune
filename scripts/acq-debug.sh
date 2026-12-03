@@ -46,8 +46,9 @@ ssh_opts=(-o BatchMode=yes -o ConnectTimeout=10)
 remote_dir=${ALTUNE_REMOTE_DIR:-altune}
 
 run_remote() {
-  ssh "${ssh_opts[@]}" "$host" \
-    "bash -s -- $(printf '%q ' "$remote_dir" "$tier" "$@")" <<'REMOTE'
+  {
+    printf 'set -- %s\n' "$(printf '%q ' "$remote_dir" "$tier" "$@")"
+    cat <<'REMOTE'
 set -uo pipefail
 dir=$1; tier=$2; cmd=$3; shift 3
 cd "$dir/services/go-api" || { echo "acq-debug: no checkout at $dir on the VM" >&2; exit 3; }
@@ -319,6 +320,7 @@ sql)
 *) echo "acq-debug: unknown command '$cmd' (try: help)" >&2; exit 3 ;;
 esac
 REMOTE
+  } | ssh "${ssh_opts[@]}" "$host" 'bash -s'
 }
 
 if [ "${1:-}" = audit-qualifiers ]; then

@@ -359,11 +359,11 @@ expect_rc 1
 expect_line 'password_min_length: "8" → 8'
 
 CASE="a hostile live key name is printed literally, never executed"
-live_with '. + {"$(touch pwned)": 1}'
+live_with ". + {\"\$(touch pwned)\": 1}"
 RC=$(cd "$WORK" && env PATH="$WORK/bin:$PATH" STUB_DIR="$WORK" HOME="$WORK/home" SUPABASE_ACCESS_TOKEN="$DUMMY_TOKEN" \
     bash "$HERE/supabase-auth.sh" diff staging <"$WORK/answer" >"$WORK/out.log" 2>&1; echo $?)
 expect_rc 1
-expect_line 'NEW KEY $(touch pwned)'
+expect_line "NEW KEY \$(touch pwned)"
 [ ! -e "$WORK/pwned" ] || fail "a live key name was executed"
 
 if [ "$FAILURES" -gt 0 ]; then

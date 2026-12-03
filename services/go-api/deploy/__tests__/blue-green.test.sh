@@ -168,13 +168,13 @@ archived=$(zcat "${archives[0]}" 2>/dev/null)
 grep -qF '"msg":"candidate_evaluated"' <<<"$archived" || fail "the archive does not hold the container's log"
 logs_line=$(grep -nF "docker logs altune-go-api-green" "$WORK/actions.log" | head -1 | cut -d: -f1)
 up_line=$(grep -nF "up -d --no-deps go-api-green" "$WORK/actions.log" | head -1 | cut -d: -f1)
-[ -n "$logs_line" ] && [ "$logs_line" -lt "$up_line" ] || fail "the logs were not read before the colour was recreated"
+{ [ -n "$logs_line" ] && [ "$logs_line" -lt "$up_line" ]; } || fail "the logs were not read before the colour was recreated"
 
 CASE="no archive is attempted when the idle colour has no container"
 setup_case blue yes yes no
 expect_rc 0
 expect_no_action "docker logs"
-[ -e "$WORK/home/altune-logs" ] && fail "~/altune-logs was created with nothing to archive"
+[ -e "$WORK/home/altune-logs" ] && fail "the altune-logs directory was created with nothing to archive"
 
 CASE="a failing docker logs only warns, leaves no partial file, and the deploy still succeeds"
 IDLE_CONTAINER=altune-go-api-green LOGS_FAIL=yes setup_case blue yes yes no

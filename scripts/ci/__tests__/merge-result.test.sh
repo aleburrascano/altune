@@ -42,8 +42,12 @@ if run main pr; then
     echo "FAIL stale head: the merge result passed although main's new rule rejects it"; fail=1
   fi
   [ "$(g show "$merged:scripts/check.sh" | md5sum)" = "$(g show main:scripts/check.sh | md5sum)" ] || { echo "FAIL stale head: the merge result does not carry main's script"; fail=1; }
-  [ "$(g rev-parse "$merged^1")" = "$(g rev-parse main)" ] && [ "$(g rev-parse "$merged^2")" = "$(g rev-parse pr)" ] || { echo "FAIL stale head: the result is not main with the pull request merged in"; fail=1; }
-  run main pr && [ "$(cat "$work/out")" = "$merged" ] || { echo "FAIL the same two commits gave a different result commit"; fail=1; }
+  if ! { [ "$(g rev-parse "$merged^1")" = "$(g rev-parse main)" ] && [ "$(g rev-parse "$merged^2")" = "$(g rev-parse pr)" ]; }; then
+    echo "FAIL stale head: the result is not main with the pull request merged in"; fail=1
+  fi
+  if ! { run main pr && [ "$(cat "$work/out")" = "$merged" ]; }; then
+    echo "FAIL the same two commits gave a different result commit"; fail=1
+  fi
 else
   echo "FAIL stale head: exited non-zero"; sed 's/^/    /' "$work/err"; fail=1
 fi

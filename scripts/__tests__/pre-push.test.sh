@@ -109,7 +109,8 @@ git -C "$G" update-ref refs/remotes/gitea/main HEAD
 git -C "$G" checkout -q feature
 git -C "$G" reset -q --hard HEAD~0
 
-cache_dir=$(ls -d "$WORK"/cache/altune/prepush-merge/[0-9]* 2>/dev/null | head -n 1)
+cache_dirs=("$WORK"/cache/altune/prepush-merge/[0-9]*)
+cache_dir=${cache_dirs[0]}
 rm -f "$cache_dir/.git"
 run_git_hook
 [ "$RC" = 0 ] || fail "a half-made merge check directory is made again (exit $RC): $(cat "$WORK/out.log")"
@@ -142,7 +143,7 @@ printf '%s\n' "$WORK/no-such-checkout" >"$stale.src"
 : >"$stale.lock"
 run_git_hook
 [ "$RC" = 0 ] || fail "a push with a stale scratch directory still passes (exit $RC)"
-[ ! -e "$stale" ] && [ ! -e "$stale.src" ] && [ ! -e "$stale.lock" ] || fail "a scratch worktree whose source checkout is gone is removed on the next push"
+if [ -e "$stale" ] || [ -e "$stale.src" ] || [ -e "$stale.lock" ]; then fail "a scratch worktree whose source checkout is gone is removed on the next push"; fi
 [ -e "$cache_dir/.git" ] || fail "the scratch worktree of a checkout that still exists is kept"
 
 L=$WORK/linked

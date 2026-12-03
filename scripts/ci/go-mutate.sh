@@ -27,7 +27,7 @@ declare -A replacement=(
 for operator in "+=" "-=" "*=" "/=" "%=" "&=" "|=" "^=" "&^=" "<<=" ">>="; do replacement["REMOVE_SELF_ASSIGNMENTS $operator"]="="; done
 
 mutant_source() {
-  local LC_ALL=C file=$1 line=$2 column=$3 type=$4 operator= candidate
+  local LC_ALL=C file=$1 line=$2 column=$3 type=$4 operator='' candidate
   local -a lines
   mapfile -t lines <"$file"
   local text=${lines[line - 1]}

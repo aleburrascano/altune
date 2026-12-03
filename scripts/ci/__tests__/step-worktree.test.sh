@@ -17,13 +17,13 @@ git -C "$repo" tag old
 cp "$script" "$repo/scripts/ci/"
 git -C "$repo" add -A
 git -C "$repo" -c user.email=t@example.com -c user.name=t commit -qm base
-printf '#!/usr/bin/env bash\necho "$1" >"%s"\n' "$work/refreshed" >"$work/runner/refresh-deps.sh"
+printf $'#!/usr/bin/env bash\necho "$1" >"%s"\n' "$work/refreshed" >"$work/runner/refresh-deps.sh"
 
 step() {
   local envs=()
   while [ "$1" != -- ]; do envs+=("$1"); shift; done
   shift
-  env ALTUNE_REPO="$repo" TMPDIR="$work/scratch" "${envs[@]}" bash -c '
+  env ALTUNE_REPO="$repo" TMPDIR="$work/scratch" "${envs[@]}" bash -c $'
     set -euo pipefail
     setup=$(git -C "$ALTUNE_REPO" show "$2:scripts/ci/step-worktree.sh")
     . /dev/stdin "$@" <<<"$setup"
@@ -57,7 +57,7 @@ grep -q "npm ci failed" "$work/out" || { echo "FAIL deps that do not install: do
 if step -- main old; then echo "FAIL ref with no setup file: exited zero"; fail=1; fi
 grep -q "^in=" "$work/out" && { echo "FAIL ref with no setup file: the step carried on"; fail=1; }
 
-if env -u ALTUNE_REPO bash -c '. "$1" main main' _ "$script" >"$work/out" 2>&1; then
+if env -u ALTUNE_REPO bash -c $'. "$1" main main' _ "$script" >"$work/out" 2>&1; then
   echo "FAIL no ALTUNE_REPO: exited zero"; fail=1
 fi
 grep -q "ALTUNE_REPO" "$work/out" || { echo "FAIL no ALTUNE_REPO: does not say so"; fail=1; }

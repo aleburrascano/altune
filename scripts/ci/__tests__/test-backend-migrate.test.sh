@@ -8,7 +8,7 @@ mkdir -p "$work/scripts/ci" "$work/services/go-api/migrations" "$work/bin" "$wor
 cp "$script" "$work/scripts/ci/"
 : >"$work/services/go-api/migrations/001_a.sql"
 : >"$work/services/go-api/migrations/002_b.sql"
-printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >>"$STUB_LOG"\n' >"$work/bin/psql"
+printf $'#!/usr/bin/env bash\nprintf "%%s\\\\n" "$*" >>"$STUB_LOG"\n' >"$work/bin/psql"
 chmod +x "$work/bin/psql"
 
 for dir in "$work" "$work/services/go-api" "$work/elsewhere"; do

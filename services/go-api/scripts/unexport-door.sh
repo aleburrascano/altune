@@ -17,13 +17,13 @@ reserved=" break case chan const continue default defer else fallthrough for fun
 lowered() {
   local name=$1
   if [[ $name =~ ^[A-Z][A-Z0-9]*$ ]]; then
-    tr 'A-Z' 'a-z' <<<"$name"
+    tr '[:upper:]' '[:lower:]' <<<"$name"
   elif [[ $name =~ ^([A-Z][A-Z0-9]*)([A-Z][a-z].*)$ ]]; then
-    printf '%s%s' "$(tr 'A-Z' 'a-z' <<<"${BASH_REMATCH[1]}")" "${BASH_REMATCH[2]}"
+    printf '%s%s' "$(tr '[:upper:]' '[:lower:]' <<<"${BASH_REMATCH[1]}")" "${BASH_REMATCH[2]}"
   elif [[ $name =~ ^[A-Z][A-Z0-9]*s$ ]]; then
-    tr 'A-Z' 'a-z' <<<"$name"
+    tr '[:upper:]' '[:lower:]' <<<"$name"
   else
-    printf '%s%s' "$(tr 'A-Z' 'a-z' <<<"${name:0:1}")" "${name:1}"
+    printf '%s%s' "$(tr '[:upper:]' '[:lower:]' <<<"${name:0:1}")" "${name:1}"
   fi
 }
 

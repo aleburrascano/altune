@@ -14,5 +14,7 @@ if [ "${GITHUB_REF:-}" = refs/heads/main ]; then
   fi
 fi
 export CLIENT_MUTATE_RUNS_ELSEWHERE=1
-export PRECHECK_WHOLE_MODULE="$([ "${GITHUB_REF:-}" = refs/heads/main ] && echo 1)"
+PRECHECK_WHOLE_MODULE=''
+if [ "${GITHUB_REF:-}" = refs/heads/main ]; then PRECHECK_WHOLE_MODULE=1; fi
+export PRECHECK_WHOLE_MODULE
 exec bash scripts/precheck.sh --full "$base"

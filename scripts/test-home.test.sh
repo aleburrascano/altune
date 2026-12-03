@@ -16,7 +16,7 @@ t() {
   git checkout -q -B case origin/main && git clean -qfd
   for f in "$@"; do mkdir -p "$(dirname "$f")"; : > "$f"; done
   out=$(node "$th" origin/main 2>&1); got=$?
-  [ "$got" = "$want" ] || { echo "FAIL want $want got $got: $desc"; echo "$out" | sed 's/^/    /'; fail=1; }
+  [ "$got" = "$want" ] || { echo "FAIL want $want got $got: $desc"; while IFS= read -r line; do echo "    $line"; done <<<"$out"; fail=1; }
 }
 t 0 "no test files added"
 t 1 "a per-bug Go test file for a unit with one" svc/sched/scheduler_backpressure_test.go
@@ -73,7 +73,8 @@ git reset -q --hard && git clean -qfd
 git checkout -q -B committed origin/main && git clean -qfd
 : > svc/sched/scheduler_fix_test.go && git add -A && git commit -qm fix
 out=$(node "$th" origin/main 2>&1)
-[ $? = 1 ] && grep -q 'svc/sched/scheduler_test.go' <<<"$out" || { echo "FAIL a committed per-bug file names its home: $out"; fail=1; }
+got=$?
+if [ "$got" != 1 ] || ! grep -q 'svc/sched/scheduler_test.go' <<<"$out"; then echo "FAIL a committed per-bug file names its home: $out"; fail=1; fi
 
 git checkout -q -B moved origin/main && git clean -qfd
 git mv svc server && git commit -qm move

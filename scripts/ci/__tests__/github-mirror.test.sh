@@ -38,8 +38,9 @@ grep -q -- " -C " "$work/git.log" && { echo "FAIL the mirror must not touch a wo
 run 1
 check "a failing push exits non-zero" 1 "$got"
 
-PATH="$work:$PATH" WORK="$work" bash "$script" >"$work/out" 2>&1
-check "a missing MIRROR_KEY exits non-zero" 1 "$([ $? = 0 ] && echo 0 || echo 1)"
+missing_key_exit=0
+PATH="$work:$PATH" WORK="$work" bash "$script" >"$work/out" 2>&1 || missing_key_exit=1
+check "a missing MIRROR_KEY exits non-zero" 1 "$missing_key_exit"
 
 if grep -qE 'projects/altune|git -C' "$workflow"; then
   echo "FAIL the mirror workflow must not push from the main checkout (its pre-push hook queues on the heavy slots)"
