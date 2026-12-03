@@ -17,12 +17,14 @@ withDone=$'## Goal\nx\n\n## Done when\n- [ ] it works\n\n## Verify\ny'
 noDone=$'## Goal\nx\n\n## Done when\nnothing yet\n\n## Verify\n- not a bullet of done-when'
 longBody=$'This PR explains the change thoroughly.\nCloses #7'
 
+show() { printf '    %s\n' "${out//$'\n'/$'\n'    }"; }
+
 t() {
   local want=$1 desc=$2 pat=$3
   out=$(FORGE="$work/forge" bash "$script" 1 2>&1); got=$?
-  [ "$got" = "$want" ] || { echo "FAIL want exit $want got $got: $desc"; echo "$out" | sed 's/^/    /'; fail=1; return; }
+  [ "$got" = "$want" ] || { echo "FAIL want exit $want got $got: $desc"; show; fail=1; return; }
   if [ -n "$pat" ]; then
-    grep -qE "$pat" <<<"$out" || { echo "FAIL output lacks /$pat/: $desc"; echo "$out" | sed 's/^/    /'; fail=1; }
+    grep -qE "$pat" <<<"$out" || { echo "FAIL output lacks /$pat/: $desc"; show; fail=1; }
   fi
 }
 
@@ -69,6 +71,39 @@ t 1 "a title without a scope fails" "::error::.*type\(scope\)"
 PR_TITLE="refactor(sweep): clear MOCK in Banner.test.tsx"
 t 0 "a factory sweep title passes" "pr-shape: 0 note"
 PR_TITLE=""
+
+repo=$work/repo
+git init -q -b main "$repo"
+git -C "$repo" -c user.email=t@t -c user.name=t commit -q --allow-empty -m base
+git -C "$repo" checkout -qb topic
+printf 'x\n' >"$repo/a.txt"
+git -C "$repo" add a.txt
+git -C "$repo" -c user.email=t@t -c user.name=t commit -qm change
+
+td() {
+  local want=$1 desc=$2 pat=$3 title=${4:-fix(app): a fine title}
+  printf '%s\n' "$PR_BODY" >"$work/body.md"
+  out=$(cd "$repo" && FORGE="$work/forge" bash "$script" --draft "$title" "$work/body.md" main 2>&1); got=$?
+  [ "$got" = "$want" ] || { echo "FAIL draft want exit $want got $got: $desc"; show; fail=1; return; }
+  grep -qE "$pat" <<<"$out" || { echo "FAIL draft output lacks /$pat/: $desc"; show; fail=1; }
+}
+
+ISSUE_BODY=$withDone ISSUE_LABELS="" PR_BODY=$longBody
+td 1 "draft: Done-when bullet without DONE-WHEN line" "::error::.*DONE-WHEN"
+PR_BODY=$'This PR explains the change thoroughly.\nCloses #7\nDONE-WHEN: it works → a::b'
+td 0 "draft: DONE-WHEN line present" "pr-shape: 0 note\(s\) on the draft"
+ISSUE_LABELS="risk" PR_BODY=$longBody ISSUE_BODY=$noDone
+td 1 "draft: risk without Coverage" "::error::.*Coverage"
+ISSUE_LABELS="" ISSUE_BODY=$noDone
+td 1 "draft: a bad title fails" "::error::.*type\(scope\)" "Fix the queue"
+td 0 "draft: a clean draft passes" "pr-shape: 0 note"
+
+out=$(cd "$repo" && FORGE="$work/forge" bash "$script" --draft only-one 2>&1); got=$?
+[ "$got" = 2 ] || { echo "FAIL draft with missing arguments should exit 2, got $got"; fail=1; }
+out=$(cd "$repo" && FORGE="$work/forge" bash "$script" --draft t "$work/missing.md" main 2>&1); got=$?
+[ "$got" = 2 ] || { echo "FAIL draft with an unreadable body should exit 2, got $got"; fail=1; }
+out=$(FORGE="$work/forge" bash "$script" 2>&1); got=$?
+[ "$got" = 2 ] || { echo "FAIL no arguments should exit 2, got $got"; fail=1; }
 
 [ "$fail" = 0 ] && echo "pr-shape tests ok"
 exit $fail

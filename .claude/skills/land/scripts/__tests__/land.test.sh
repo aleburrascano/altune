@@ -22,7 +22,16 @@ expect() {
 g() { git -C "$WORK/$1" -c user.email=t@t -c user.name=t "${@:2}"; }
 commit() { printf '%s\n' "$3" >"$WORK/$1/$2"; g "$1" add "$2"; g "$1" commit -qm "$2: $3"; }
 sync() { (cd "$WORK/$1" && bash "$HERE/sync.sh" 2>&1); }
-body() { (cd "$WORK/dev" && bash "$HERE/pr-body.sh" "$WORK/summary.md" "$1" "$WORK/body.md" 2>&1); }
+TITLE='fix(land): a fine title'
+body() { (cd "$WORK/dev" && bash "$HERE/pr-body.sh" "$WORK/summary.md" "$1" "$WORK/body.md" "$TITLE" 2>&1); }
+
+cat >"$WORK/forge" <<'STUB'
+#!/usr/bin/env bash
+[ "$1 $2" = "issue view" ] || exit 1
+jq -n --arg b "${ISSUE_BODY:-}" '{body:$b,labels:[]}'
+STUB
+chmod +x "$WORK/forge"
+export FORGE="$WORK/forge" LAND_PR_SHAPE="$HERE/../../../../scripts/ci/pr-shape.sh"
 
 git init -q --bare -b main "$WORK/remote.git"
 git clone -q "$WORK/remote.git" "$WORK/up" 2>/dev/null
@@ -101,6 +110,25 @@ expect 1 "'## ' heading" "a report with a ## heading should refuse"
 printf 'Summary.\n\n## Review\n\nold\n' >"$WORK/summary.md"
 OUT=$(body "$WORK/good.md"); CODE=$?
 expect 1 "its own ## Review" "a summary with its own ## Review should refuse"
+
+printf 'Summary of the change and why.\n\nCloses #1\n' >"$WORK/summary.md"
+export ISSUE_BODY=$'## Goal\nx\n\n## Done when\n- [ ] it works\n'
+rm -f "$WORK/body.md"
+OUT=$(body "$WORK/good.md"); CODE=$?
+expect 1 "DONE-WHEN" "a draft that closes a Done-when issue without DONE-WHEN lines should refuse"
+[ ! -e "$WORK/body.md" ] || fail "a refused draft should leave no body file"
+
+printf 'Summary of the change and why.\n\nCloses #1\nDONE-WHEN: it works → a::b\n' >"$WORK/summary.md"
+OUT=$(body "$WORK/good.md"); CODE=$?
+expect 0 "passes pr-shape" "a draft with DONE-WHEN lines should pass"
+[ -s "$WORK/body.md" ] || fail "a passing draft should write the body file"
+rm -f "$WORK/body.md"
+
+TITLE='Fix the queue'
+OUT=$(body "$WORK/good.md"); CODE=$?
+expect 1 "type(scope)" "a draft with a bad title should refuse"
+TITLE='fix(land): a fine title'
+unset ISSUE_BODY
 
 OUT=$(cd "$WORK/dev" && bash "$HERE/pr-body.sh" only-one 2>&1); CODE=$?
 expect 2 "usage" "a wrong argument count should exit 2"
