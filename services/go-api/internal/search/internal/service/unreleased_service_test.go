@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
@@ -758,7 +759,7 @@ type startRecordingStore struct {
 
 func (s *startRecordingStore) Write(ctx context.Context, key ports.UnreleasedArtistKey, songs []domain.UnreleasedSong, complete bool, startedAt time.Time, version int) error {
 	s.started = startedAt
-	return s.UnreleasedStore.Write(ctx, key, songs, complete, startedAt, version)
+	return errtest.Surface(s.UnreleasedStore.Write(ctx, key, songs, complete, startedAt, version))
 }
 
 func TestService_Rebuild_StampsTheBuildStartFromTheInjectedClock(t *testing.T) {

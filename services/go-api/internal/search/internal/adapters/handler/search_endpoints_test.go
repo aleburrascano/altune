@@ -9,6 +9,7 @@ import (
 	apierror "altune/go-api/internal/shared/apierror"
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
@@ -1759,7 +1760,7 @@ func (s *recordingUnreleasedStore) Record(ctx context.Context, key ports.Unrelea
 	s.mu.Lock()
 	s.artists = append(s.artists, recordedArtist{key: key, name: name, known: known})
 	s.mu.Unlock()
-	return s.UnreleasedStore.Record(ctx, key, name, known)
+	return errtest.Surface(s.UnreleasedStore.Record(ctx, key, name, known))
 }
 
 func searchArtist(name, id string) domain.SearchResult {

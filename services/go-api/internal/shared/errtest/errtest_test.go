@@ -22,6 +22,24 @@ func TestSurface_KeepsTheCauseReachable(t *testing.T) {
 	}
 }
 
+func TestSurfaceValue_KeepsTheValueAndTheCause(t *testing.T) {
+	cause := errors.New("boom")
+
+	got, err := errtest.SurfaceValue(7, cause)
+
+	if got != 7 || !errors.Is(err, cause) {
+		t.Fatalf("SurfaceValue(7, %v) = (%d, %v), want the value and a wrapped cause", cause, got, err)
+	}
+}
+
+func TestSurfaceValue_PassesNilThrough(t *testing.T) {
+	got, err := errtest.SurfaceValue("ok", nil)
+
+	if got != "ok" || err != nil {
+		t.Fatalf("SurfaceValue(ok, nil) = (%q, %v), want (ok, nil)", got, err)
+	}
+}
+
 func TestSurface_KeepsTheMessageUnchanged(t *testing.T) {
 	cause := errors.New("boom")
 

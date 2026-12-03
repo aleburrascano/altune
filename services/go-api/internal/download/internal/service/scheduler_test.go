@@ -85,7 +85,7 @@ func committedTrack(t *testing.T, ledger *memory.Ledger, id ids.TrackId) ledgerT
 type emptyLedger struct{ contracttest.Rules }
 
 func (emptyLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*domain.TrackSnapshot, error) {
-	return memory.NewLedger().Get(ctx, id, userId)
+	return errtest.SurfaceValue(memory.NewLedger().Get(ctx, id, userId))
 }
 
 func (emptyLedger) Requeue(context.Context, ids.TrackId) error {
@@ -114,28 +114,28 @@ func (l liveCtxLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserI
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return l.Ledger.Get(ctx, id, userId)
+	return errtest.SurfaceValue(l.Ledger.Get(ctx, id, userId))
 }
 
 func (l liveCtxLedger) Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence domain.ClaimNumber, c domain.Completion) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return l.Ledger.Complete(ctx, id, userId, fence, c)
+	return errtest.Surface(l.Ledger.Complete(ctx, id, userId, fence, c))
 }
 
 func (l liveCtxLedger) RevertAt(ctx context.Context, track domain.TrackSnapshot) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return l.Ledger.RevertAt(ctx, track)
+	return errtest.Surface(l.Ledger.RevertAt(ctx, track))
 }
 
 func (l liveCtxLedger) Fail(ctx context.Context, id ids.TrackId, userId ids.UserId, fence domain.ClaimNumber, reason string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return l.Ledger.Fail(ctx, id, userId, fence, reason)
+	return errtest.Surface(l.Ledger.Fail(ctx, id, userId, fence, reason))
 }
 
 type blockingSource struct {
@@ -751,7 +751,7 @@ func (r *corrCapturingLedger) Get(ctx context.Context, id ids.TrackId, userId id
 	r.corrID = logging.CorrelationIDFromContext(ctx)
 	r.seen = true
 	r.mu.Unlock()
-	return r.Ledger.Get(ctx, id, userId)
+	return errtest.SurfaceValue(r.Ledger.Get(ctx, id, userId))
 }
 
 func TestBackgroundScheduler_ThreadsCorrelationIDIntoJobContext(t *testing.T) {
@@ -1023,14 +1023,14 @@ func (q *scriptedClaimQueue) Claim(ctx context.Context, lease time.Duration) (do
 	if q.job.Kind != domain.JobKindUpgrade && q.claimed.CompareAndSwap(false, true) {
 		return q.job, nil
 	}
-	return q.memJobQueue.Claim(ctx, lease)
+	return errtest.SurfaceValue(q.memJobQueue.Claim(ctx, lease))
 }
 
 func (q *scriptedClaimQueue) ClaimUpgrade(ctx context.Context, lease time.Duration) (domain.Job, error) {
 	if q.job.Kind == domain.JobKindUpgrade && q.claimed.CompareAndSwap(false, true) {
 		return q.job, nil
 	}
-	return q.memJobQueue.ClaimUpgrade(ctx, lease)
+	return errtest.SurfaceValue(q.memJobQueue.ClaimUpgrade(ctx, lease))
 }
 
 func (q *scriptedClaimQueue) Heartbeat(context.Context, ids.TrackId, domain.ClaimNumber, time.Duration) error {
@@ -1106,7 +1106,7 @@ func panicOnClaim(t *testing.T, acq jobRunner, job domain.Job) *scriptedClaimQue
 type settleKeepsPendingQueue struct{ *memJobQueue }
 
 func (q settleKeepsPendingQueue) Settle(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber) error {
-	return q.Release(ctx, trackID, fence, 0)
+	return errtest.Surface(q.Release(ctx, trackID, fence, 0))
 }
 
 func TestBackgroundScheduler_Schedule_PanickingJobIsNotReclaimedWithinAPoll(t *testing.T) {
@@ -1452,7 +1452,7 @@ func (r *holdOneLibraryTracks) Get(ctx context.Context, id ids.TrackId, userId i
 		r.holdOnce.Do(func() { close(r.holding) })
 		<-r.release
 	}
-	return r.Ledger.Get(ctx, id, userId)
+	return errtest.SurfaceValue(r.Ledger.Get(ctx, id, userId))
 }
 
 func newPendingTrack(t *testing.T, userId ids.UserId, ledger *memory.Ledger) ledgerTrack {
@@ -2487,7 +2487,7 @@ type releaseRecordingQueue struct {
 
 func (q *releaseRecordingQueue) Release(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber, delay time.Duration) error {
 	q.releases <- releaseRecord{fence: fence, delay: delay}
-	return q.memJobQueue.Release(ctx, trackID, fence, delay)
+	return errtest.Surface(q.memJobQueue.Release(ctx, trackID, fence, delay))
 }
 
 func TestBackgroundScheduler_TransientFailure_ReleasesTheJobWithBackoffAndKeepsTheTrackPending(t *testing.T) {
@@ -2653,13 +2653,13 @@ func (q *conflictingQueue) Enqueue(ctx context.Context, trackID ids.TrackId, kin
 	if n := q.enqueues.Add(1); q.rejectAll || n > 1 {
 		return domain.ErrJobKindConflict
 	}
-	return q.memJobQueue.Enqueue(ctx, trackID, kind, delay)
+	return errtest.Surface(q.memJobQueue.Enqueue(ctx, trackID, kind, delay))
 }
 
 func (q *conflictingQueue) Claim(ctx context.Context, lease time.Duration) (domain.Job, error) {
 	select {
 	case <-q.gate:
-		return q.memJobQueue.Claim(ctx, lease)
+		return errtest.SurfaceValue(q.memJobQueue.Claim(ctx, lease))
 	default:
 		return domain.Job{}, domain.ErrNoJobAvailable
 	}

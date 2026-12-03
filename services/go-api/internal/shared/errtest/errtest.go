@@ -12,3 +12,7 @@ func Surface(err error) error {
 	}
 	return surfaced{cause: err}
 }
+
+func SurfaceValue[T any](value T, err error) (T, error) {
+	return value, Surface(err)
+}

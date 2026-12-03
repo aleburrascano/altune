@@ -435,7 +435,7 @@ type addTracksRecorder struct {
 
 func (r *addTracksRecorder) AddTracks(ctx context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, trackIds []domain.TrackId) ([]domain.TrackId, error) {
 	r.asked = append(r.asked, append([]domain.TrackId(nil), trackIds...))
-	return r.PlaylistRepo.AddTracks(ctx, userId, playlistId, trackIds)
+	return errtest.SurfaceValue(r.PlaylistRepo.AddTracks(ctx, userId, playlistId, trackIds))
 }
 
 func TestPlaylistMembershipService_AddTracks_SendsEachRepeatedTrackOnce(t *testing.T) {
@@ -793,13 +793,13 @@ type playlistEditedAfterRead struct {
 func (r *playlistEditedAfterRead) GetTrackOrder(ctx context.Context, playlistId domain.PlaylistId, userId sharedids.UserId) ([]domain.TrackId, bool, error) {
 	ids, found, err := r.PlaylistRepo.GetTrackOrder(ctx, playlistId, userId)
 	if err != nil || !found {
-		return ids, found, err
+		return ids, found, errtest.Surface(err)
 	}
 	if _, err := r.RemoveTrack(ctx, userId, playlistId, ids[0]); err != nil {
-		return nil, false, err
+		return nil, false, errtest.Surface(err)
 	}
 	if err := r.AddTrack(ctx, userId, playlistId, r.added); err != nil {
-		return nil, false, err
+		return nil, false, errtest.Surface(err)
 	}
 	return ids, true, nil
 }

@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
 	"context"
@@ -486,7 +487,7 @@ func (r *orderedTrackRepo) ReplaceFeaturedArtists(ctx context.Context, id domain
 	if r.failReplaceErr != nil && id == r.failReplaceID {
 		return r.failReplaceErr
 	}
-	return r.TrackRepo.ReplaceFeaturedArtists(ctx, id, userId, feats)
+	return errtest.Surface(r.TrackRepo.ReplaceFeaturedArtists(ctx, id, userId, feats))
 }
 
 type stallsAfterFirstResolver struct {
@@ -741,7 +742,7 @@ func (r *canceledDuringWriteRepo) ReplaceFeaturedArtists(ctx context.Context, id
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return r.TrackRepo.ReplaceFeaturedArtists(ctx, id, userId, feats)
+	return errtest.Surface(r.TrackRepo.ReplaceFeaturedArtists(ctx, id, userId, feats))
 }
 
 func TestBackfill_ARunCanceledDuringAWriteStillLandsThatWrite(t *testing.T) {
@@ -786,7 +787,7 @@ func (r *writeRecordingRepo) ReplaceFeaturedArtists(ctx context.Context, id doma
 	deadline, _ := ctx.Deadline()
 	r.deadlines = append(r.deadlines, deadline)
 	r.corrID = logging.CorrelationIDFromContext(ctx)
-	return r.TrackRepo.ReplaceFeaturedArtists(ctx, id, userId, feats)
+	return errtest.Surface(r.TrackRepo.ReplaceFeaturedArtists(ctx, id, userId, feats))
 }
 
 func TestBackfill_TheDetachedWriteHasItsOwnBudgetAndKeepsTheRunsCorrelationID(t *testing.T) {

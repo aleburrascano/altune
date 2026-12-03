@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/download/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/random"
@@ -35,17 +36,17 @@ func (q *firstOutcomeQueue) Claim(ctx context.Context, lease time.Duration) (dom
 	if err == nil && q.run != nil {
 		job.Run = *q.run
 	}
-	return job, err
+	return job, errtest.Surface(err)
 }
 
 func (q *firstOutcomeQueue) Release(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber, delay time.Duration) error {
 	q.once.Do(func() { q.outcome <- jobOutcome{released: true, delay: delay} })
-	return q.Queue.Release(ctx, trackID, fence, delay)
+	return errtest.Surface(q.Queue.Release(ctx, trackID, fence, delay))
 }
 
 func (q *firstOutcomeQueue) Settle(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber) error {
 	q.once.Do(func() { q.outcome <- jobOutcome{settled: true} })
-	return q.Queue.Settle(ctx, trackID, fence)
+	return errtest.Surface(q.Queue.Settle(ctx, trackID, fence))
 }
 
 type jobRunner interface {

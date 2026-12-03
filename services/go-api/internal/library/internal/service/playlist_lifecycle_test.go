@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/timingtest"
@@ -148,7 +149,7 @@ func (r *heldPlaylistsRepo) CountForUser(ctx context.Context, userId ids.UserId,
 	if userId == r.owner {
 		return min(r.held, atMost), nil
 	}
-	return r.PlaylistRepo.CountForUser(ctx, userId, atMost)
+	return errtest.SurfaceValue(r.PlaylistRepo.CountForUser(ctx, userId, atMost))
 }
 
 func (r *heldPlaylistsRepo) assertAskedForTheCap(t *testing.T) {
@@ -554,10 +555,10 @@ type playlistDeletedAfterRead struct {
 func (r *playlistDeletedAfterRead) GetByID(ctx context.Context, id domain.PlaylistId, userId ids.UserId) (*domain.Playlist, domain.PlaylistSummary, error) {
 	playlist, summary, err := r.PlaylistRepo.GetByID(ctx, id, userId)
 	if playlist == nil || err != nil {
-		return playlist, summary, err
+		return playlist, summary, errtest.Surface(err)
 	}
 	if _, err := r.Delete(ctx, id, userId); err != nil {
-		return nil, domain.PlaylistSummary{}, err
+		return nil, domain.PlaylistSummary{}, errtest.Surface(err)
 	}
 	return playlist, summary, nil
 }

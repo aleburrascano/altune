@@ -9,6 +9,7 @@ import (
 	"altune/go-api/internal/download/internal/ports"
 	"altune/go-api/internal/download/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/music"
@@ -129,7 +130,7 @@ func (l unstreamableLedger) Get(ctx context.Context, id ids.TrackId, userId ids.
 	if track != nil {
 		track.Streamable = false
 	}
-	return track, err
+	return track, errtest.Surface(err)
 }
 
 func TestRunner_TrustsTheLedgersStreamableAndSkipsAFileItCallsUnplayable(t *testing.T) {

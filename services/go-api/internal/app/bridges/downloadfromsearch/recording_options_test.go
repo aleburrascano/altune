@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/search"
 	"altune/go-api/internal/search/searchtest"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/music"
 	"context"
@@ -34,7 +35,7 @@ type countingProvider struct {
 
 func (p *countingProvider) Search(ctx context.Context, query string, kinds map[search.ResultKind]bool) ([]search.SearchResult, error) {
 	p.searches.Add(1)
-	return p.FakeProvider.Search(ctx, query, kinds)
+	return errtest.SurfaceValue(p.FakeProvider.Search(ctx, query, kinds))
 }
 
 func searchFinding(t *testing.T, p *countingProvider) *search.SearchService {

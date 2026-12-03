@@ -46,7 +46,8 @@ func (s *countingAudioStore) Stream(ctx context.Context, ref string) (ports.Audi
 	s.mu.Lock()
 	s.streams++
 	s.mu.Unlock()
-	return s.AudioStore.Stream(ctx, ref)
+	stream, size, err := s.AudioStore.Stream(ctx, ref)
+	return stream, size, errtest.Surface(err)
 }
 
 func (s *countingAudioStore) SignsLinks() bool { return true }

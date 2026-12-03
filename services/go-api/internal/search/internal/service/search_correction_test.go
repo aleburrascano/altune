@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"context"
 	"errors"
 	"strings"
@@ -324,11 +325,11 @@ type deadlineRecordingVocab struct {
 }
 
 func (v *deadlineRecordingVocab) SuggestByPrefix(ctx context.Context, prefix string, limit int) ([]domain.SpellingHintsEntry, error) {
-	return v.rec.SuggestByPrefix(ctx, prefix, limit)
+	return errtest.SurfaceValue(v.rec.SuggestByPrefix(ctx, prefix, limit))
 }
 
 func (v *deadlineRecordingVocab) FindClosest(ctx context.Context, query string, limit int) ([]domain.SpellingHintsEntry, error) {
-	return v.rec.FindClosest(ctx, query, limit)
+	return errtest.SurfaceValue(v.rec.FindClosest(ctx, query, limit))
 }
 
 func TestService_Execute_CorrectionRunsUnderADeadline(t *testing.T) {

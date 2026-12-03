@@ -1008,7 +1008,7 @@ func (p *gatedProvider) Search(ctx context.Context, q string, k map[domain.Resul
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-	return p.FakeProvider.Search(ctx, q, k)
+	return errtest.SurfaceValue(p.FakeProvider.Search(ctx, q, k))
 }
 
 func newCollapseService(t *testing.T, release chan struct{}) (*service.SearchService, *gatedProvider) {

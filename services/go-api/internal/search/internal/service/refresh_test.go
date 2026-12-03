@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"context"
 	"errors"
 	"slices"
@@ -37,7 +38,7 @@ func (f *failingForName) FindArtistID(ctx context.Context, name string, known []
 	if name == f.failName {
 		return 0, false, errors.New("genius down")
 	}
-	return id, found, err
+	return id, found, errtest.Surface(err)
 }
 
 func dueArtist(id, name string) ports.UnreleasedDueArtist {

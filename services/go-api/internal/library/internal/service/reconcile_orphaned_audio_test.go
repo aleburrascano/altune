@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
@@ -346,7 +347,7 @@ func (q usageUnanswerableFor) AudioUsage(ctx context.Context, audioRef string, o
 	if audioRef == q.audioRef {
 		return ports.AudioReferenced, errors.New("db down")
 	}
-	return q.OrphanedAudioQueue.AudioUsage(ctx, audioRef, owner)
+	return errtest.SurfaceValue(q.OrphanedAudioQueue.AudioUsage(ctx, audioRef, owner))
 }
 
 func TestReconcileOrphanedAudio_AbortedRunLogsItsPartialCounts(t *testing.T) {

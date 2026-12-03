@@ -94,7 +94,7 @@ func (l *refUsageLedger) AudioRefInUse(ctx context.Context, audioRef string, exc
 	call := l.calls
 	l.mu.Unlock()
 	if l.usage == nil {
-		return l.Ledger.AudioRefInUse(ctx, audioRef, exclude)
+		return errtest.SurfaceValue(l.Ledger.AudioRefInUse(ctx, audioRef, exclude))
 	}
 	return l.usage(call)
 }

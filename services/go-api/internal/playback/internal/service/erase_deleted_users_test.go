@@ -253,7 +253,7 @@ func (r *failingOwnersQueueRepo) DeleteForUser(ctx context.Context, userId ids.U
 	if err := r.failing[userId]; err != nil {
 		return err
 	}
-	return r.QueueStateRepo.DeleteForUser(ctx, userId)
+	return errtest.Surface(r.QueueStateRepo.DeleteForUser(ctx, userId))
 }
 
 type endlessListing struct {

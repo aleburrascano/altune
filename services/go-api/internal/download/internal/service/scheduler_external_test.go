@@ -421,7 +421,7 @@ func (q *callRecordingQueue) Release(ctx context.Context, trackID ids.TrackId, f
 	q.releases = append(q.releases, call)
 	q.mu.Unlock()
 	signal(q.releasedCh, call)
-	return q.Queue.Release(ctx, trackID, fence, delay)
+	return errtest.Surface(q.Queue.Release(ctx, trackID, fence, delay))
 }
 
 func (q *callRecordingQueue) released() []queueCall {
@@ -505,7 +505,7 @@ func (q *callRecordingQueue) Settle(ctx context.Context, trackID ids.TrackId, fe
 	q.settles = append(q.settles, call)
 	q.mu.Unlock()
 	signal(q.settledCh, call)
-	return q.Queue.Settle(ctx, trackID, fence)
+	return errtest.Surface(q.Queue.Settle(ctx, trackID, fence))
 }
 
 func (q *callRecordingQueue) Heartbeat(ctx context.Context, trackID ids.TrackId, fence domain.ClaimNumber, lease time.Duration) error {
@@ -514,7 +514,7 @@ func (q *callRecordingQueue) Heartbeat(ctx context.Context, trackID ids.TrackId,
 	q.heartbeats = append(q.heartbeats, call)
 	q.mu.Unlock()
 	signal(q.beatCh, call)
-	return q.Queue.Heartbeat(ctx, trackID, fence, lease)
+	return errtest.Surface(q.Queue.Heartbeat(ctx, trackID, fence, lease))
 }
 
 func (q *callRecordingQueue) calls() (settles, heartbeats []queueCall) {

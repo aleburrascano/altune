@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
 	sharedclock "altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
@@ -203,7 +204,7 @@ type probeCountingStore struct {
 
 func (s *probeCountingStore) Exists(ctx context.Context, audioRef string) (bool, error) {
 	s.probes++
-	return s.AudioStore.Exists(ctx, audioRef)
+	return errtest.SurfaceValue(s.AudioStore.Exists(ctx, audioRef))
 }
 
 func TestHandleRecover_FloodFromOnePrincipalIsThrottled(t *testing.T) {
@@ -240,7 +241,7 @@ type truncatingAudioStore struct {
 func (s *truncatingAudioStore) Stream(ctx context.Context, audioRef string) (ports.AudioStream, int64, error) {
 	stream, size, err := s.AudioStore.Stream(ctx, audioRef)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, errtest.Surface(err)
 	}
 	return &truncatingStream{AudioStream: stream, failAfter: s.failAfter}, size, nil
 }

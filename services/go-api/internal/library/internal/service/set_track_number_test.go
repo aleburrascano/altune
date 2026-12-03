@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/errtest"
 	"context"
 	"errors"
 	"strings"
@@ -21,7 +22,7 @@ func (r *conflictingRepo) Update(ctx context.Context, track *domain.Track, expec
 		r.conflicts--
 		return domain.ErrTrackVersionConflict
 	}
-	return r.TrackRepo.Update(ctx, track, expectedVersion)
+	return errtest.Surface(r.TrackRepo.Update(ctx, track, expectedVersion))
 }
 
 type deletingRepo struct {
@@ -30,9 +31,9 @@ type deletingRepo struct {
 
 func (r *deletingRepo) Update(ctx context.Context, track *domain.Track, expectedVersion int) error {
 	if _, _, err := r.Delete(ctx, track.ID(), track.UserId()); err != nil {
-		return err
+		return errtest.Surface(err)
 	}
-	return r.TrackRepo.Update(ctx, track, expectedVersion)
+	return errtest.Surface(r.TrackRepo.Update(ctx, track, expectedVersion))
 }
 
 func TestSetTrackNumberService(t *testing.T) {
