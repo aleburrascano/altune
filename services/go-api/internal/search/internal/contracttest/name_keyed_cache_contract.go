@@ -12,9 +12,23 @@ type NameKeyedCacheUnderTest[T any] interface {
 	SetNegative(ctx context.Context, nameKey string) error
 }
 
+type nameKeyedContracts[T any] map[string]func(*testing.T, NameKeyedCacheUnderTest[T])
+
 func NameKeyedCacheContract[T any](t *testing.T, newCache func(t *testing.T) NameKeyedCacheUnderTest[T], sample, other T, same func(a, b T) bool) {
 	t.Helper()
-	contracts := map[string]func(*testing.T, NameKeyedCacheUnderTest[T]){
+	runNameKeyedContracts(t, newCache, valueContracts(sample, other, same))
+	runNameKeyedContracts(t, newCache, negativeContracts(sample))
+}
+
+func runNameKeyedContracts[T any](t *testing.T, newCache func(t *testing.T) NameKeyedCacheUnderTest[T], contracts nameKeyedContracts[T]) {
+	t.Helper()
+	for name, contract := range contracts {
+		t.Run(name, func(t *testing.T) { contract(t, newCache(t)) })
+	}
+}
+
+func valueContracts[T any](sample, other T, same func(a, b T) bool) nameKeyedContracts[T] {
+	return nameKeyedContracts[T]{
 		"a name never stored is a miss and not negative": func(t *testing.T, c NameKeyedCacheUnderTest[T]) {
 			_, ok, err := c.Get(t.Context(), "nobody")
 			neg, negErr := c.GetNegative(t.Context(), "nobody")
@@ -47,6 +61,11 @@ func NameKeyedCacheContract[T any](t *testing.T, newCache func(t *testing.T) Nam
 				t.Error("Get(justice) hit a value stored for daft punk")
 			}
 		},
+	}
+}
+
+func negativeContracts[T any](sample T) nameKeyedContracts[T] {
+	return nameKeyedContracts[T]{
 		"a negative is remembered for its name only": func(t *testing.T, c NameKeyedCacheUnderTest[T]) {
 			if err := c.SetNegative(t.Context(), "nobody"); err != nil {
 				t.Fatalf("SetNegative: %v", err)
@@ -67,8 +86,5 @@ func NameKeyedCacheContract[T any](t *testing.T, newCache func(t *testing.T) Nam
 				t.Error("a negative name reads as a stored value")
 			}
 		},
-	}
-	for name, contract := range contracts {
-		t.Run(name, func(t *testing.T) { contract(t, newCache(t)) })
 	}
 }

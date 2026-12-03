@@ -107,13 +107,19 @@ func TestPostgresIdentityStore_LookupByProviderIDsIsOneQuery(t *testing.T) {
 	if len(hits) != 25 {
 		t.Errorf("hits = %d, want 25 (only even refs were seeded)", len(hits))
 	}
+	assertOnlyEvenRefsHit(t, refs, hits)
+}
+
+func assertOnlyEvenRefsHit(t *testing.T, refs []ports.IdentityRef, hits map[ports.IdentityRef]ports.IdentityHit) {
+	t.Helper()
 	for i, ref := range refs {
 		want := "d" + ref.ExternalID
 		hit, ok := hits[ref]
-		if i%2 != 0 {
-			if ok {
-				t.Errorf("ref %s: hit %v, want miss", ref.ExternalID, hit)
-			}
+		odd := i%2 != 0
+		if odd && ok {
+			t.Errorf("ref %s: hit %v, want miss", ref.ExternalID, hit)
+		}
+		if odd {
 			continue
 		}
 		if !ok || hit.MBID != "mbid-"+ref.ExternalID || hit.Xref["discogs"] != want {

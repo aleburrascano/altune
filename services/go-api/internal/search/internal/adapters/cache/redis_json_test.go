@@ -16,58 +16,55 @@ func TestCaches_RefuseAMissingSignal(t *testing.T) {
 	}
 }
 
-func TestCaches_UnreachableRedis_ReadsDegrade(t *testing.T) {
-	client := unreachableRedisClient(t)
+func TestCaches_UnreachableRedis_ArtworkGetIsACleanMiss(t *testing.T) {
+	c := built(cache.NewRedisArtworkCache(unreachableRedisClient(t), testSignal()))
+	if _, _, hit, err := c.Get(t.Context(), domain.ResultKindTrack, "t", "s", ""); hit || err != nil {
+		t.Errorf("Get = (hit=%v, err=%v), want clean miss", hit, err)
+	}
+}
+
+func TestCaches_UnreachableRedis_EnrichmentReadsAreCleanMisses(t *testing.T) {
+	c := built(cache.NewRedisEnrichmentCache(unreachableRedisClient(t), testSignal()))
 	ctx := t.Context()
+	if _, hit, err := c.Get(ctx, domain.ResultKindAlbum, "mbid"); hit || err != nil {
+		t.Errorf("Get = (hit=%v, err=%v), want clean miss", hit, err)
+	}
+	if neg, err := c.GetNegative(ctx, domain.ResultKindAlbum, "name"); neg || err == nil {
+		t.Errorf("GetNegative = (%v,%v), want (false, non-nil error)", neg, err)
+	}
+	if _, ok := c.LookupMBID(ctx, domain.ResultKindAlbum, "name"); ok {
+		t.Error("LookupMBID hit on unreachable Redis, want miss")
+	}
+}
 
-	t.Run("artwork Get is a clean miss", func(t *testing.T) {
-		c := built(cache.NewRedisArtworkCache(client, testSignal()))
-		if _, _, hit, err := c.Get(ctx, domain.ResultKindTrack, "t", "s", ""); hit || err != nil {
-			t.Errorf("Get = (hit=%v, err=%v), want clean miss", hit, err)
-		}
-	})
+func TestCaches_UnreachableRedis_ResultCacheGetIsACleanMiss(t *testing.T) {
+	c := built(cache.NewRedisResultCache(unreachableRedisClient(t), testSignal()))
+	if got, hit := c.Get(t.Context(), "key"); hit || got != nil {
+		t.Errorf("Get = (%v,%v), want clean miss", got, hit)
+	}
+}
 
-	t.Run("enrichment Get and GetNegative are clean misses", func(t *testing.T) {
-		c := built(cache.NewRedisEnrichmentCache(client, testSignal()))
-		if _, hit, err := c.Get(ctx, domain.ResultKindAlbum, "mbid"); hit || err != nil {
-			t.Errorf("Get = (hit=%v, err=%v), want clean miss", hit, err)
-		}
-		if neg, err := c.GetNegative(ctx, domain.ResultKindAlbum, "name"); neg || err == nil {
-			t.Errorf("GetNegative = (%v,%v), want (false, non-nil error)", neg, err)
-		}
-		if _, ok := c.LookupMBID(ctx, domain.ResultKindAlbum, "name"); ok {
-			t.Error("LookupMBID hit on unreachable Redis, want miss")
-		}
-	})
+func TestCaches_UnreachableRedis_NameKeyedReadsAreCleanMisses(t *testing.T) {
+	c := built(cache.NewRedisDeezerLyricsCache(unreachableRedisClient(t), testSignal()))
+	ctx := t.Context()
+	if _, hit, err := c.Get(ctx, "name"); hit || err != nil {
+		t.Errorf("Get = (hit=%v, err=%v), want clean miss", hit, err)
+	}
+	if neg, err := c.GetNegative(ctx, "name"); neg || err == nil {
+		t.Errorf("GetNegative = (%v,%v), want (false, non-nil error)", neg, err)
+	}
+}
 
-	t.Run("result cache Get is a clean miss", func(t *testing.T) {
-		c := built(cache.NewRedisResultCache(client, testSignal()))
-		if got, hit := c.Get(ctx, "key"); hit || got != nil {
-			t.Errorf("Get = (%v,%v), want clean miss", got, hit)
-		}
-	})
-
-	t.Run("name-keyed Get and GetNegative are clean misses", func(t *testing.T) {
-		c := built(cache.NewRedisDeezerLyricsCache(client, testSignal()))
-		if _, hit, err := c.Get(ctx, "name"); hit || err != nil {
-			t.Errorf("Get = (hit=%v, err=%v), want clean miss", hit, err)
-		}
-		if neg, err := c.GetNegative(ctx, "name"); neg || err == nil {
-			t.Errorf("GetNegative = (%v,%v), want (false, non-nil error)", neg, err)
-		}
-	})
-
-	t.Run("identity lookup falls through to the durable store", func(t *testing.T) {
-		inner := &recordingIdentityStore{
-			mbid: "mbid-2", xref: map[domain.ProviderKey]string{"spotify": "s1"}, found: true,
-		}
-		store := built(cache.NewRedisIdentityStore(inner, client, testSignal()))
-		mbid, _, ok := store.LookupByProviderID(ctx, domain.ResultKindAlbum, "spotify", "s1")
-		if !ok || mbid != "mbid-2" {
-			t.Errorf("lookup = (%q,%v), want durable-store fallthrough", mbid, ok)
-		}
-		if inner.calls() != 1 {
-			t.Errorf("durable lookup calls = %d, want 1", inner.calls())
-		}
-	})
+func TestCaches_UnreachableRedis_IdentityLookupFallsThroughToTheDurableStore(t *testing.T) {
+	inner := &recordingIdentityStore{
+		mbid: "mbid-2", xref: map[domain.ProviderKey]string{"spotify": "s1"}, found: true,
+	}
+	store := built(cache.NewRedisIdentityStore(inner, unreachableRedisClient(t), testSignal()))
+	mbid, _, ok := store.LookupByProviderID(t.Context(), domain.ResultKindAlbum, "spotify", "s1")
+	if !ok || mbid != "mbid-2" {
+		t.Errorf("lookup = (%q,%v), want durable-store fallthrough", mbid, ok)
+	}
+	if inner.calls() != 1 {
+		t.Errorf("durable lookup calls = %d, want 1", inner.calls())
+	}
 }

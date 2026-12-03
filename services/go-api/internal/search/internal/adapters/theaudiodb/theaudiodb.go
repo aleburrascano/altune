@@ -77,10 +77,8 @@ func (a *Adapter) Resolve(ctx context.Context, kind domain.ResultKind, title, su
 }
 
 func (a *Adapter) resolveArtist(ctx context.Context, title, mbid string) (string, error) {
-	if mbid != "" {
-		if art := a.artistThumbByMBID(ctx, mbid); art != "" {
-			return art, nil
-		}
+	if art := a.artistThumbByMBID(ctx, mbid); art != "" {
+		return art, nil
 	}
 	results, err := a.Search(ctx, title, map[domain.ResultKind]bool{domain.ResultKindArtist: true})
 	if err != nil {
@@ -114,6 +112,9 @@ func (a *Adapter) resolveAlbum(ctx context.Context, title, subtitle string) (str
 }
 
 func (a *Adapter) artistThumbByMBID(ctx context.Context, mbid string) string {
+	if mbid == "" {
+		return ""
+	}
 	u := a.endpoint("artist-mb.php?i=" + url.QueryEscape(mbid))
 	var body struct {
 		Artists []struct {

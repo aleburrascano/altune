@@ -234,25 +234,13 @@ func TestYouTubeMusicAdapter_Search_mapsAllKinds(t *testing.T) {
 		switch r.Kind {
 		case domain.ResultKindTrack:
 			tracks++
-			if len(r.Sources) != 1 || r.Sources[0].Provider != domain.ProviderYouTube {
-				t.Errorf("track source = %+v", r.Sources)
-			}
-			if r.Sources[0].ExternalID == "" {
-				t.Error("track missing videoId external id")
-			}
+			assertYTMTrackSource(t, r)
 		case domain.ResultKindAlbum:
 			albums++
-			if r.Sources[0].URL == "" || r.Sources[0].ExternalID == "" {
-				t.Errorf("album missing browse ref: %+v", r.Sources[0])
-			}
+			assertYTMAlbumRef(t, r)
 		case domain.ResultKindArtist:
 			artists++
-			if r.Title == "sombr" {
-				sawSombr = true
-				if r.Sources[0].ExternalID == "" || r.ImageURL == "" {
-					t.Errorf("artist sombr missing browseId or thumbnail: %+v", r)
-				}
-			}
+			sawSombr = assertYTMArtistIfSombr(t, r) || sawSombr
 		case domain.ResultKindUnknown, domain.ResultKindPlaylist:
 			t.Errorf("unexpected result kind %v: %+v", r.Kind, r)
 		}
@@ -266,6 +254,34 @@ func TestYouTubeMusicAdapter_Search_mapsAllKinds(t *testing.T) {
 	if tracks == 0 || albums == 0 || artists == 0 {
 		t.Errorf("kinds mapped: tracks=%d albums=%d artists=%d, want all non-zero", tracks, albums, artists)
 	}
+}
+
+func assertYTMTrackSource(t *testing.T, r domain.SearchResult) {
+	t.Helper()
+	if len(r.Sources) != 1 || r.Sources[0].Provider != domain.ProviderYouTube {
+		t.Errorf("track source = %+v", r.Sources)
+	}
+	if r.Sources[0].ExternalID == "" {
+		t.Error("track missing videoId external id")
+	}
+}
+
+func assertYTMAlbumRef(t *testing.T, r domain.SearchResult) {
+	t.Helper()
+	if r.Sources[0].URL == "" || r.Sources[0].ExternalID == "" {
+		t.Errorf("album missing browse ref: %+v", r.Sources[0])
+	}
+}
+
+func assertYTMArtistIfSombr(t *testing.T, r domain.SearchResult) bool {
+	t.Helper()
+	if r.Title != "sombr" {
+		return false
+	}
+	if r.Sources[0].ExternalID == "" || r.ImageURL == "" {
+		t.Errorf("artist sombr missing browseId or thumbnail: %+v", r)
+	}
+	return true
 }
 
 func TestYouTubeMusicAdapter_Search_wrongShapeBodyIsEmptyNotError(t *testing.T) {

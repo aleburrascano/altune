@@ -173,16 +173,14 @@ func mapMBArtist(art mbArtistItem) domain.SearchResult {
 	if art.Area != nil {
 		extras.Area = art.Area.Name
 	}
-	if len(art.Tags) > 0 {
-		names := make([]string, 0, len(art.Tags))
-		for _, tag := range art.Tags {
-			if tag.Name != "" {
-				names = append(names, tag.Name)
-			}
+	names := make([]string, 0, len(art.Tags))
+	for _, tag := range art.Tags {
+		if tag.Name != "" {
+			names = append(names, tag.Name)
 		}
-		if len(names) > 0 {
-			extras.MBTags = strings.Join(names, ", ")
-		}
+	}
+	if len(names) > 0 {
+		extras.MBTags = strings.Join(names, ", ")
 	}
 
 	r := domain.NewProviderResult(domain.ResultKindArtist, art.Name, "", "",

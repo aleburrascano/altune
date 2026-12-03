@@ -9,6 +9,7 @@ import (
 	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/music"
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -397,29 +398,32 @@ func sortedXrefKeys(m map[domain.ProviderKey]string) []string {
 	return keys
 }
 
+type stages struct {
+	durable *scriptedIdentityStore
+	index   *scriptedMBIDIndex
+	cache   *scriptedArtworkCache
+	live    scriptedResolver
+}
+
+type fillStageCase struct {
+	name       string
+	in         domain.SearchResult
+	st         stages
+	noDurable  bool
+	noIndex    bool
+	noCache    bool
+	wantPath   string
+	wantURL    string
+	wantSource domain.ProviderKey
+	wantXref   map[domain.ProviderKey]string
+	wantCalls  []string
+}
+
 func TestArtworkFiller_FillStageCascade(t *testing.T) {
 	deezerSrc := []domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: "42"}}
 	key := music.MatchKey("Humble", "Kendrick Lamar")
 
-	type stages struct {
-		durable *scriptedIdentityStore
-		index   *scriptedMBIDIndex
-		cache   *scriptedArtworkCache
-		live    scriptedResolver
-	}
-	cases := []struct {
-		name       string
-		in         domain.SearchResult
-		st         stages
-		noDurable  bool
-		noIndex    bool
-		noCache    bool
-		wantPath   string
-		wantURL    string
-		wantSource domain.ProviderKey
-		wantXref   map[domain.ProviderKey]string
-		wantCalls  []string
-	}{
+	cases := []fillStageCase{
 		{
 			name: "provider art present skips every stage and defaults source",
 			in: memory.NewResult(
@@ -645,59 +649,60 @@ func TestArtworkFiller_FillStageCascade(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			log := &stageLog{}
-			tc.st.live.log = log
-			if tc.st.durable == nil {
-				tc.st.durable = &scriptedIdentityStore{}
-			}
-			if tc.st.index == nil {
-				tc.st.index = &scriptedMBIDIndex{}
-			}
-			if tc.st.cache == nil {
-				tc.st.cache = &scriptedArtworkCache{}
-			}
-			tc.st.durable.log, tc.st.index.log, tc.st.cache.log = log, log, log
-
-			var store ports.IdentityStore = tc.st.durable
-			var index ports.MBIDIndex = tc.st.index
-			if tc.noDurable {
-				store = service.NoIdentities{}
-			}
-			if tc.noIndex {
-				index = service.NoArtworkMBIDIndex{}
-			}
 			bg := memory.NewTracker(t)
-			var f *service.ArtworkFiller
-			if tc.noCache {
-				f = newPendingFiller(t, bg, store)
-			} else {
-				var err error
-				f, err = service.NewArtworkFiller(&tc.st.live, tc.st.cache, store, index, bg)
-				if err != nil {
-					t.Fatalf("NewArtworkFiller: %v", err)
-				}
-			}
-
-			got := fillAndSettle(t, bg, f, tc.in)[0]
-
-			if path := got.ArtworkPath; path != domain.ArtworkPath(tc.wantPath) {
-				t.Errorf("ArtworkPath = %q, want %q", path, tc.wantPath)
-			}
-			wantURL := tc.wantURL
-			if wantURL == "" {
-				wantURL = tc.in.ImageURL
-			}
-			if got.ImageURL != wantURL {
-				t.Errorf("ImageURL = %q, want %q", got.ImageURL, wantURL)
-			}
-			if got.ArtworkSource != tc.wantSource {
-				t.Errorf("ArtworkSource = %q, want %q", got.ArtworkSource, tc.wantSource)
-			}
-			if tc.wantXref != nil && !reflect.DeepEqual(got.Xref, tc.wantXref) {
-				t.Errorf("Xref = %v, want %v", got.Xref, tc.wantXref)
-			}
-			if !reflect.DeepEqual(log.calls, tc.wantCalls) {
-				t.Errorf("stage calls =\n  %q\nwant\n  %q", log.calls, tc.wantCalls)
-			}
+			got := fillAndSettle(t, bg, newCascadeFiller(t, bg, &tc, log), tc.in)[0]
+			assertFillOutcome(t, got, tc, log)
 		})
+	}
+}
+
+func newCascadeFiller(t *testing.T, bg *background.Tracker, tc *fillStageCase, log *stageLog) *service.ArtworkFiller {
+	t.Helper()
+	tc.st.live.log = log
+	if tc.st.durable == nil {
+		tc.st.durable = &scriptedIdentityStore{}
+	}
+	if tc.st.index == nil {
+		tc.st.index = &scriptedMBIDIndex{}
+	}
+	if tc.st.cache == nil {
+		tc.st.cache = &scriptedArtworkCache{}
+	}
+	tc.st.durable.log, tc.st.index.log, tc.st.cache.log = log, log, log
+
+	var store ports.IdentityStore = tc.st.durable
+	var index ports.MBIDIndex = tc.st.index
+	if tc.noDurable {
+		store = service.NoIdentities{}
+	}
+	if tc.noIndex {
+		index = service.NoArtworkMBIDIndex{}
+	}
+	if tc.noCache {
+		return newPendingFiller(t, bg, store)
+	}
+	f, err := service.NewArtworkFiller(&tc.st.live, tc.st.cache, store, index, bg)
+	if err != nil {
+		t.Fatalf("NewArtworkFiller: %v", err)
+	}
+	return f
+}
+
+func assertFillOutcome(t *testing.T, got domain.SearchResult, tc fillStageCase, log *stageLog) {
+	t.Helper()
+	if path := got.ArtworkPath; path != domain.ArtworkPath(tc.wantPath) {
+		t.Errorf("ArtworkPath = %q, want %q", path, tc.wantPath)
+	}
+	if want := cmp.Or(tc.wantURL, tc.in.ImageURL); got.ImageURL != want {
+		t.Errorf("ImageURL = %q, want %q", got.ImageURL, want)
+	}
+	if got.ArtworkSource != tc.wantSource {
+		t.Errorf("ArtworkSource = %q, want %q", got.ArtworkSource, tc.wantSource)
+	}
+	if tc.wantXref != nil && !reflect.DeepEqual(got.Xref, tc.wantXref) {
+		t.Errorf("Xref = %v, want %v", got.Xref, tc.wantXref)
+	}
+	if !reflect.DeepEqual(log.calls, tc.wantCalls) {
+		t.Errorf("stage calls =\n  %q\nwant\n  %q", log.calls, tc.wantCalls)
 	}
 }

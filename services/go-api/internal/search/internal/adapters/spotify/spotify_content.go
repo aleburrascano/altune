@@ -325,13 +325,11 @@ func spotifyFeaturedArtists(t spotifyAlbumTrack) []domain.FeaturedArtist {
 }
 
 func spotifyReleaseURL(shareURL, id string) string {
-	if shareURL != "" {
-		if i := strings.IndexByte(shareURL, '?'); i >= 0 {
-			shareURL = shareURL[:i]
-		}
-		return shareURL
+	if shareURL == "" {
+		return "https://open.spotify.com/album/" + id
 	}
-	return "https://open.spotify.com/album/" + id
+	withoutQuery, _, _ := strings.Cut(shareURL, "?")
+	return withoutQuery
 }
 
 func spotifyReleaseDate(iso string, year int) string {

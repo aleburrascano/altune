@@ -42,10 +42,8 @@ func (s *RedisIdentityStore) LookupByProviderID(
 		return "", nil, false
 	}
 	key := identityKey(kind, provider, externalID)
-	if !s.disabled() {
-		if e, ok := getJSON[identityEntry](ctx, s.redisJSON, key); ok && e.MBID != "" {
-			return e.MBID, e.Xref, true
-		}
+	if e, ok := s.cached(ctx, key); ok {
+		return e.MBID, e.Xref, true
 	}
 	mbid, xref, ok := s.inner.LookupByProviderID(ctx, kind, provider, externalID)
 	if !ok {
@@ -53,6 +51,14 @@ func (s *RedisIdentityStore) LookupByProviderID(
 	}
 	s.backfill(ctx, key, identityEntry{MBID: mbid, Xref: xref})
 	return mbid, xref, true
+}
+
+func (s *RedisIdentityStore) cached(ctx context.Context, key string) (identityEntry, bool) {
+	if s.disabled() {
+		return identityEntry{}, false
+	}
+	e, ok := getJSON[identityEntry](ctx, s.redisJSON, key)
+	return e, ok && e.MBID != ""
 }
 
 func (s *RedisIdentityStore) LookupByProviderIDs(ctx context.Context, refs []ports.IdentityRef) map[ports.IdentityRef]ports.IdentityHit {

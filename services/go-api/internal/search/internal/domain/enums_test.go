@@ -25,10 +25,10 @@ func TestParseResultKind(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			got, err := domain.ParseResultKind(tt.input)
+			if tt.wantErr && err == nil {
+				t.Fatalf("ParseResultKind(%q) expected error, got %v", tt.input, got)
+			}
 			if tt.wantErr {
-				if err == nil {
-					t.Fatalf("ParseResultKind(%q) expected error, got %v", tt.input, got)
-				}
 				return
 			}
 			if err != nil {
@@ -173,10 +173,10 @@ func TestParseProviderName(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			got, err := domain.ParseProviderName(tt.input)
+			if tt.wantErr && err == nil {
+				t.Fatalf("ParseProviderName(%q) expected error, got %v", tt.input, got)
+			}
 			if tt.wantErr {
-				if err == nil {
-					t.Fatalf("ParseProviderName(%q) expected error, got %v", tt.input, got)
-				}
 				return
 			}
 			if err != nil {

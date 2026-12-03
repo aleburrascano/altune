@@ -151,25 +151,30 @@ func TestFanartTvArtworkResolver_EscapesMBIDInRequestURL(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			var got *http.Request
-			r := fanarttv.NewFanartTvArtworkLookup(contracttest.CapturingClient(&got), "key-1")
-			if _, err := r.Resolve(t.Context(), tc.kind, "X", "Y", contracttest.HostileMBID); err != nil {
-				t.Fatalf("Resolve: %v", err)
-			}
-			if got == nil {
-				t.Fatal("no request was made")
-			}
-			if got.URL.Host != "webservice.fanart.tv" {
-				t.Errorf("host = %q, want webservice.fanart.tv", got.URL.Host)
-			}
-			if got.URL.EscapedPath() != tc.wantPath {
-				t.Errorf("escaped path = %q, want %q", got.URL.EscapedPath(), tc.wantPath)
-			}
-			if got.URL.RawQuery != "api_key=key-1" || got.URL.Fragment != "" {
-				t.Errorf("query = %q fragment = %q, want api_key=key-1 and no fragment",
-					got.URL.RawQuery, got.URL.Fragment)
-			}
+			assertHostileMBIDStaysInItsPath(t, tc.kind, tc.wantPath)
 		})
+	}
+}
+
+func assertHostileMBIDStaysInItsPath(t *testing.T, kind domain.ResultKind, wantPath string) {
+	t.Helper()
+	var got *http.Request
+	r := fanarttv.NewFanartTvArtworkLookup(contracttest.CapturingClient(&got), "key-1")
+	if _, err := r.Resolve(t.Context(), kind, "X", "Y", contracttest.HostileMBID); err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if got == nil {
+		t.Fatal("no request was made")
+	}
+	if got.URL.Host != "webservice.fanart.tv" {
+		t.Errorf("host = %q, want webservice.fanart.tv", got.URL.Host)
+	}
+	if got.URL.EscapedPath() != wantPath {
+		t.Errorf("escaped path = %q, want %q", got.URL.EscapedPath(), wantPath)
+	}
+	if got.URL.RawQuery != "api_key=key-1" || got.URL.Fragment != "" {
+		t.Errorf("query = %q fragment = %q, want api_key=key-1 and no fragment",
+			got.URL.RawQuery, got.URL.Fragment)
 	}
 }
 

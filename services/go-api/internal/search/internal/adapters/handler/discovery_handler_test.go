@@ -351,20 +351,25 @@ func TestHandleSearch(t *testing.T) {
 			discAssertStatus(t, rec, tt.wantStatus)
 
 			if tt.wantStatus == http.StatusOK {
-				discAssertJSON(t, rec)
-				var resp handler.DiscoverySearchResponse
-				discDecodeJSON(t, rec, &resp)
-				if resp.Query == "" {
-					t.Error("expected non-empty query in response")
-				}
-				if resp.Results == nil {
-					t.Error("expected non-nil results array in response")
-				}
-				if resp.Providers == nil {
-					t.Error("expected non-nil providers array in response")
-				}
+				assertSearchResponseIsComplete(t, rec)
 			}
 		})
+	}
+}
+
+func assertSearchResponseIsComplete(t *testing.T, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	discAssertJSON(t, rec)
+	var resp handler.DiscoverySearchResponse
+	discDecodeJSON(t, rec, &resp)
+	if resp.Query == "" {
+		t.Error("expected non-empty query in response")
+	}
+	if resp.Results == nil {
+		t.Error("expected non-nil results array in response")
+	}
+	if resp.Providers == nil {
+		t.Error("expected non-nil providers array in response")
 	}
 }
 
@@ -523,19 +528,14 @@ func TestHandleAlbumTracks(t *testing.T) {
 
 			rec := discServe(t, router, http.MethodGet, tt.path, nil)
 
-			discAssertStatus(t, rec, tt.wantStatus)
-			if tt.wantStatus == http.StatusOK {
-				discAssertJSON(t, rec)
-			} else {
-				discAssertProblem(t, rec)
+			assertContentOutcome(t, rec, tt.wantStatus)
+			if tt.wantStatus != http.StatusOK {
+				return
 			}
-
-			if tt.wantStatus == http.StatusOK {
-				var resp handler.ContentFetchResponseDTO
-				discDecodeJSON(t, rec, &resp)
-				if resp.Provider == "" {
-					t.Error("expected non-empty provider_name in response")
-				}
+			var resp handler.ContentFetchResponseDTO
+			discDecodeJSON(t, rec, &resp)
+			if resp.Provider == "" {
+				t.Error("expected non-empty provider_name in response")
 			}
 		})
 	}
@@ -599,14 +599,19 @@ func runArtistContentCases(t *testing.T, tests []artistContentCase) {
 
 			rec := discServe(t, router, http.MethodGet, tt.path, nil)
 
-			discAssertStatus(t, rec, tt.wantStatus)
-			if tt.wantStatus == http.StatusOK {
-				discAssertJSON(t, rec)
-			} else {
-				discAssertProblem(t, rec)
-			}
+			assertContentOutcome(t, rec, tt.wantStatus)
 		})
 	}
+}
+
+func assertContentOutcome(t *testing.T, rec *httptest.ResponseRecorder, wantStatus int) {
+	t.Helper()
+	discAssertStatus(t, rec, wantStatus)
+	if wantStatus != http.StatusOK {
+		discAssertProblem(t, rec)
+		return
+	}
+	discAssertJSON(t, rec)
 }
 
 type fakeMetadataEnricher struct {

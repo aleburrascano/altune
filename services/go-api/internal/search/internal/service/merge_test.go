@@ -492,17 +492,22 @@ func TestMerge_ExplicitTrueWinsThenFalse(t *testing.T) {
 				groups = [][]domain.SearchResult{{tt.second}, {tt.first}}
 			}
 			t.Run(tt.name, func(t *testing.T) {
-				entities := service.Merge(groups)
-				if len(entities) != 1 {
-					t.Fatalf("got %d entities, want the recorded pair merged", len(entities))
-				}
-				got := entities[0].Result.Explicit
+				got := mergedExplicit(t, groups)
 				if (got != nil) != tt.wantKnown || (got != nil && *got != tt.wantExplicit) {
 					t.Errorf("merged Explicit = %v, want known=%v explicit=%v (swapped=%v)", got, tt.wantKnown, tt.wantExplicit, swapped)
 				}
 			})
 		}
 	}
+}
+
+func mergedExplicit(t *testing.T, groups [][]domain.SearchResult) *bool {
+	t.Helper()
+	entities := service.Merge(groups)
+	if len(entities) != 1 {
+		t.Fatalf("got %d entities, want the recorded pair merged", len(entities))
+	}
+	return entities[0].Result.Explicit
 }
 
 func entityWithSource(t *testing.T, entities []service.Entity, provider domain.ProviderName, id string) service.Entity {

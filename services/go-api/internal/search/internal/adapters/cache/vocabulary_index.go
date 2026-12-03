@@ -24,10 +24,11 @@ func (s *RedisVocabularyStore) BulkAdd(ctx context.Context, entries []domain.Spe
 	pipe := s.client.Pipeline()
 	for _, e := range entries {
 		norm := s.buildNorm(e)
-		if domain.IsIndexableVocabularyTerm(e.Term, norm) {
-			if err := overwriteEntryInPipeline(pipe, ctx, norm, e, s.metaphone); err != nil {
-				return err
-			}
+		if !domain.IsIndexableVocabularyTerm(e.Term, norm) {
+			continue
+		}
+		if err := overwriteEntryInPipeline(pipe, ctx, norm, e, s.metaphone); err != nil {
+			return err
 		}
 	}
 	if pipe.Len() == 0 {

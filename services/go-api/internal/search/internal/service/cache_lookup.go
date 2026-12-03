@@ -25,36 +25,46 @@ func CachedLookup[T any](
 	empty T,
 	fetch func(context.Context) (T, bool, error),
 ) (T, error) {
-	cacheable := nameKey != ""
-
-	if cacheable {
-		if cached, found, _ := cache.Get(ctx, nameKey); found {
-			return cached, nil
-		}
-		if negative, _ := cache.GetNegative(ctx, nameKey); negative {
-			return empty, nil
-		}
+	if value, hit := cachedOutcome(ctx, cache, nameKey, empty); hit {
+		return value, nil
 	}
 
 	value, found, err := fetch(ctx)
 	if err != nil {
 		return empty, degraded(err)
 	}
+	remember(ctx, cache, nameKey, value, found)
 	if !found {
-		if cacheable {
-			if err := cache.SetNegative(ctx, nameKey); err != nil {
-				slog.WarnContext(ctx, "enrichment.cache_set_negative_failed", logging.KeyError, err)
-			}
-		}
 		return empty, nil
 	}
+	return value, nil
+}
 
-	if cacheable {
+func cachedOutcome[T any](ctx context.Context, cache ports.NameKeyedCache[T], nameKey string, empty T) (T, bool) {
+	if nameKey == "" {
+		return empty, false
+	}
+	if cached, found, _ := cache.Get(ctx, nameKey); found {
+		return cached, true
+	}
+	if negative, _ := cache.GetNegative(ctx, nameKey); negative {
+		return empty, true
+	}
+	return empty, false
+}
+
+func remember[T any](ctx context.Context, cache ports.NameKeyedCache[T], nameKey string, value T, found bool) {
+	switch {
+	case nameKey == "":
+	case !found:
+		if err := cache.SetNegative(ctx, nameKey); err != nil {
+			slog.WarnContext(ctx, "enrichment.cache_set_negative_failed", logging.KeyError, err)
+		}
+	default:
 		if err := cache.Set(ctx, nameKey, value); err != nil {
 			slog.WarnContext(ctx, "enrichment.cache_set_failed", logging.KeyError, err)
 		}
 	}
-	return value, nil
 }
 
 func kindNameKey(kind domain.ResultKind, artist, title string) string {

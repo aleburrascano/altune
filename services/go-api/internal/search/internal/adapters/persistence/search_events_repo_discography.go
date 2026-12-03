@@ -54,10 +54,8 @@ func (r *PostgresEventStore) DiscographyQuality(ctx context.Context, since time.
 			return ports.DiscographyCase{}, fmt.Errorf("scan discography case: %w", err)
 		}
 		c.ProviderCounts = map[string]int{}
-		if len(providerCounts) > 0 {
-			if err := json.Unmarshal(providerCounts, &c.ProviderCounts); err != nil {
-				c.ProviderCounts = map[string]int{}
-			}
+		if err := json.Unmarshal(providerCounts, &c.ProviderCounts); err != nil {
+			c.ProviderCounts = map[string]int{}
 		}
 		return c, nil
 	})

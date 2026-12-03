@@ -27,11 +27,8 @@ func TestArtworkFailure(t *testing.T) {
 			if got != "" {
 				t.Errorf("url = %q, want empty", got)
 			}
-			if tt.wantMiss {
-				if err != nil {
-					t.Fatalf("err = %v, want nil", err)
-				}
-				return
+			if tt.wantMiss && err != nil {
+				t.Fatalf("err = %v, want nil", err)
 			}
 			for _, want := range tt.wantIs {
 				if !errors.Is(err, want) {

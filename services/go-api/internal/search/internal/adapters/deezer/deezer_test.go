@@ -68,6 +68,11 @@ func TestDeezerAdapter_Search_Tracks(t *testing.T) {
 	if len(r.Sources) != 1 {
 		t.Fatalf("expected 1 source, got %d", len(r.Sources))
 	}
+	assertDeezerTrackProvenance(t, r)
+}
+
+func assertDeezerTrackProvenance(t *testing.T, r domain.SearchResult) {
+	t.Helper()
 	if r.Sources[0].Provider != domain.ProviderDeezer {
 		t.Errorf("source provider: got %v, want %v", r.Sources[0].Provider, domain.ProviderDeezer)
 	}

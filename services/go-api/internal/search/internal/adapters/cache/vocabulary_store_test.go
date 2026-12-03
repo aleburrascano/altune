@@ -621,10 +621,12 @@ func assertIndexPresence(t *testing.T, client *goredis.Client, norm, term string
 			t.Errorf("%s in trigram set %q = %v, want %v", norm, tri, got, want)
 		}
 	}
-	if code := qaTrimMetaphone(norm); code != "" {
-		if got, _ := client.SIsMember(ctx, vocabMetaPrefix+code, norm).Result(); got != want {
-			t.Errorf("%s in metaphone set = %v, want %v", norm, got, want)
-		}
+	code := qaTrimMetaphone(norm)
+	if code == "" {
+		return
+	}
+	if got, _ := client.SIsMember(ctx, vocabMetaPrefix+code, norm).Result(); got != want {
+		t.Errorf("%s in metaphone set = %v, want %v", norm, got, want)
 	}
 }
 

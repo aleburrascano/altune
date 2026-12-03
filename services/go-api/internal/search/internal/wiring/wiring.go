@@ -154,20 +154,19 @@ type storeSet struct {
 func newStoreSet(d Deps) (storeSet, error) {
 	signal := cache.NewSignal(d.CacheOps, clock.Now)
 	var vocabulary ports.SpellingHintsStore
+	var err error
 	if d.Redis != nil {
-		store, err := newVocabularyStore(d.Redis, signal)
-		if err != nil {
-			return storeSet{}, err
-		}
-		vocabulary = store
+		vocabulary, err = newVocabularyStore(d.Redis, signal)
+	}
+	if err != nil {
+		return storeSet{}, err
 	}
 	var identities ports.IdentityStore
 	if d.Pool != nil {
-		store, err := cache.NewRedisIdentityStore(persistence.NewPostgresIdentityStore(d.Pool), d.Redis, signal)
-		if err != nil {
-			return storeSet{}, fmt.Errorf("build the identity store: %w", err)
-		}
-		identities = store
+		identities, err = newIdentityStore(d, signal)
+	}
+	if err != nil {
+		return storeSet{}, err
 	}
 	return storeSet{
 		Pool:          d.Pool,
@@ -179,6 +178,14 @@ func newStoreSet(d Deps) (storeSet, error) {
 		SpellingHints: vocabulary,
 		Identities:    identities,
 	}, nil
+}
+
+func newIdentityStore(d Deps, signal *cache.Signal) (ports.IdentityStore, error) {
+	store, err := cache.NewRedisIdentityStore(persistence.NewPostgresIdentityStore(d.Pool), d.Redis, signal)
+	if err != nil {
+		return nil, fmt.Errorf("build the identity store: %w", err)
+	}
+	return store, nil
 }
 
 func newVocabularyStore(redis *goredis.Client, signal *cache.Signal) (ports.SpellingHintsStore, error) {
@@ -1070,11 +1077,7 @@ func newArtworkFiller(w wiring) (*service.ArtworkFiller, error) {
 		identities = s.Identities
 	}
 	if s.Redis == nil {
-		r0, err := service.NewPendingFiller(identities, w.deps.Tracker)
-		if err != nil {
-			return r0, fmt.Errorf("new pending filler: %w", err)
-		}
-		return r0, nil
+		return newPendingArtworkFiller(identities, w)
 	}
 	artworkCache, err := cache.NewRedisArtworkCache(s.Redis, s.Signal)
 	if err != nil {
@@ -1087,6 +1090,14 @@ func newArtworkFiller(w wiring) (*service.ArtworkFiller, error) {
 	r0, err := service.NewArtworkFiller(w.artwork, artworkCache, identities, enrichmentCache, w.deps.Tracker)
 	if err != nil {
 		return r0, fmt.Errorf("new artwork filler: %w", err)
+	}
+	return r0, nil
+}
+
+func newPendingArtworkFiller(identities ports.IdentityStore, w wiring) (*service.ArtworkFiller, error) {
+	r0, err := service.NewPendingFiller(identities, w.deps.Tracker)
+	if err != nil {
+		return r0, fmt.Errorf("new pending filler: %w", err)
 	}
 	return r0, nil
 }
@@ -1145,16 +1156,24 @@ func planVocabulary(p *searchPlan, s storeSet) {
 func planRecording(p *searchPlan, w wiring) error {
 	p.collaborators.Events = w.stores.Events
 	p.choose("event_store")
-	if w.deps.Search.BehavioralRanking {
-		scoring, err := service.NewBehavioralScoring(service.NewSatisfactionConsumer(w.stores.Events), clock.Now)
-		if err != nil {
-			return fmt.Errorf("build behavioral ranking: %w", err)
-		}
-		p.collaborators.Behavior = scoring
-		p.choose("behavioral_ranking")
+	if err := planBehavioralRanking(p, w); err != nil {
+		return err
 	}
 	p.collaborators.Activity = w.deps.Activity
 	p.choose("activity")
+	return nil
+}
+
+func planBehavioralRanking(p *searchPlan, w wiring) error {
+	if !w.deps.Search.BehavioralRanking {
+		return nil
+	}
+	scoring, err := service.NewBehavioralScoring(service.NewSatisfactionConsumer(w.stores.Events), clock.Now)
+	if err != nil {
+		return fmt.Errorf("build behavioral ranking: %w", err)
+	}
+	p.collaborators.Behavior = scoring
+	p.choose("behavioral_ranking")
 	return nil
 }
 
@@ -1200,11 +1219,7 @@ func newUnreleasedServices(ctx context.Context, d Deps, t *providerTable, s stor
 
 func unreleasedStorage(ctx context.Context, d Deps, s storeSet) (service.Storage, service.Background, bool, error) {
 	if store := unreleasedStore(ctx, d, s); store != nil {
-		storage, err := service.NewStoredStorage(store)
-		if err != nil {
-			return nil, nil, false, fmt.Errorf("build the unreleased store storage: %w", err)
-		}
-		return storage, storage, true, nil
+		return storedUnreleasedStorage(store)
 	}
 	unreleasedCache, err := cache.NewRedisUnreleasedCache(s.Redis, s.Signal)
 	if err != nil {
@@ -1215,6 +1230,14 @@ func unreleasedStorage(ctx context.Context, d Deps, s storeSet) (service.Storage
 		return nil, nil, false, fmt.Errorf("build the unreleased cache storage: %w", err)
 	}
 	return storage, service.NoBackground{}, false, nil
+}
+
+func storedUnreleasedStorage(store ports.UnreleasedStore) (service.Storage, service.Background, bool, error) {
+	storage, err := service.NewStoredStorage(store)
+	if err != nil {
+		return nil, nil, false, fmt.Errorf("build the unreleased store storage: %w", err)
+	}
+	return storage, storage, true, nil
 }
 
 func unreleasedStore(ctx context.Context, d Deps, s storeSet) ports.UnreleasedStore {

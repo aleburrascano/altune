@@ -165,14 +165,14 @@ func (s *DetailsService) mergeArtwork(
 		return idErr
 	}
 	nameURL, _, nameErr := s.artwork.ResolveTagged(ctx, kind, title, subtitle, mbid)
-	if nameURL == "" {
-		if nameErr == nil {
-			return nil
-		}
-		return errors.Join(idErr, nameErr)
+	if nameURL != "" {
+		e.ArtworkURL = nameURL
+		return nil
 	}
-	e.ArtworkURL = nameURL
-	return nil
+	if nameErr == nil {
+		return nil
+	}
+	return errors.Join(idErr, nameErr)
 }
 
 type mbResolutionMemo struct {

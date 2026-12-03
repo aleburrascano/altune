@@ -250,22 +250,7 @@ func TestArtistContentEndpoints_IdentityFanOutReportsPartial(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			router := identityContentRouter(t, tc.down)
-			bodies := map[string]json.RawMessage{}
-			for _, path := range []string{"top-tracks", "albums"} {
-				rec := discServe(t, router, http.MethodGet, "/discovery/artists/deezer/id-deezer/"+path+"?name=Artist", nil)
-				discAssertStatus(t, rec, http.StatusOK)
-				bodies[path] = rec.Body.Bytes()
-			}
-			rec := discServe(t, router, http.MethodGet, "/discovery/artists/deezer/id-deezer/content?name=Artist", nil)
-			discAssertStatus(t, rec, http.StatusOK)
-			var combined map[string]json.RawMessage
-			if err := json.Unmarshal(rec.Body.Bytes(), &combined); err != nil {
-				t.Fatalf("decode combined: %v", err)
-			}
-			bodies["content.top_tracks"] = combined["top_tracks"]
-			bodies["content.albums"] = combined["albums"]
-
-			for label, raw := range bodies {
+			for label, raw := range artistContentBodies(t, router) {
 				status, items, partial := decodeContentWire(t, raw)
 				if status != "ok" || items == 0 {
 					t.Errorf("%s: status = %q, items = %d, want ok with items", label, status, items)
@@ -276,6 +261,25 @@ func TestArtistContentEndpoints_IdentityFanOutReportsPartial(t *testing.T) {
 			}
 		})
 	}
+}
+
+func artistContentBodies(t *testing.T, router chi.Router) map[string]json.RawMessage {
+	t.Helper()
+	bodies := map[string]json.RawMessage{}
+	for _, path := range []string{"top-tracks", "albums"} {
+		rec := discServe(t, router, http.MethodGet, "/discovery/artists/deezer/id-deezer/"+path+"?name=Artist", nil)
+		discAssertStatus(t, rec, http.StatusOK)
+		bodies[path] = rec.Body.Bytes()
+	}
+	rec := discServe(t, router, http.MethodGet, "/discovery/artists/deezer/id-deezer/content?name=Artist", nil)
+	discAssertStatus(t, rec, http.StatusOK)
+	var combined map[string]json.RawMessage
+	if err := json.Unmarshal(rec.Body.Bytes(), &combined); err != nil {
+		t.Fatalf("decode combined: %v", err)
+	}
+	bodies["content.top_tracks"] = combined["top_tracks"]
+	bodies["content.albums"] = combined["albums"]
+	return bodies
 }
 
 type panickingArtistContentProvider struct{}

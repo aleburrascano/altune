@@ -70,17 +70,22 @@ func NewArtworkFill(t TB, bg *background.Tracker, parts ...ArtworkPart) *service
 		part(&p)
 	}
 	if p.cache == nil {
-		pending, err := service.NewPendingFiller(p.identities, bg)
-		if err != nil {
-			t.Fatalf("artwork.NewPendingFiller: %v", err)
-		}
-		return pending
+		return newPendingFiller(t, p.identities, bg)
 	}
 	filler, err := service.NewArtworkFiller(p.lookup, p.cache, p.identities, p.mbidIndex, bg)
 	if err != nil {
 		t.Fatalf("artwork.NewArtworkFiller: %v", err)
 	}
 	return filler
+}
+
+func newPendingFiller(t TB, identities ports.IdentityStore, bg *background.Tracker) *service.ArtworkFiller {
+	t.Helper()
+	pending, err := service.NewPendingFiller(identities, bg)
+	if err != nil {
+		t.Fatalf("artwork.NewPendingFiller: %v", err)
+	}
+	return pending
 }
 
 func NewCorrection(t TB, vocab ports.SpellingHintsReader) *service.CorrectionService {

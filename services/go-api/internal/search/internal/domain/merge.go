@@ -25,41 +25,53 @@ type MergedRelease struct {
 }
 
 func MergeReleases(groups []ReleaseGroup) []MergedRelease {
-	byKey := make(map[string][]*MergedRelease)
-	coverOf := make(map[*MergedRelease]SearchResult)
-	var order []*MergedRelease
+	rm := releaseMerger{
+		byKey:   make(map[string][]*MergedRelease),
+		coverOf: make(map[*MergedRelease]SearchResult),
+	}
 	for _, group := range groups {
 		for _, variant := range group.Releases {
-			key := releaseKey(variant.Title)
-			if key == "" {
-				continue
-			}
-			m := compatibleRelease(byKey[key], variant)
-			if m == nil {
-				m = &MergedRelease{Result: variant, Providers: map[ProviderName]bool{}}
-				byKey[key] = append(byKey[key], m)
-				order = append(order, m)
-				coverOf[m] = variant
-			} else {
-				coverOf[m] = absorbVariant(m, coverOf[m], variant)
-			}
-			for _, s := range variant.Sources {
-				m.Providers[s.Provider] = true
-			}
-			if hasStrongID(variant) {
-				m.HasStrongID = true
-			}
-			if group.IDVerified {
-				m.IDVerified = true
-			}
+			rm.add(group.IDVerified, variant)
 		}
 	}
 
-	out := make([]MergedRelease, 0, len(order))
-	for _, m := range order {
+	out := make([]MergedRelease, 0, len(rm.order))
+	for _, m := range rm.order {
 		out = append(out, *m)
 	}
 	return out
+}
+
+type releaseMerger struct {
+	byKey   map[string][]*MergedRelease
+	coverOf map[*MergedRelease]SearchResult
+	order   []*MergedRelease
+}
+
+func (rm *releaseMerger) add(idVerified bool, variant SearchResult) {
+	key := releaseKey(variant.Title)
+	if key == "" {
+		return
+	}
+	m := rm.place(key, variant)
+	for _, s := range variant.Sources {
+		m.Providers[s.Provider] = true
+	}
+	m.HasStrongID = m.HasStrongID || hasStrongID(variant)
+	m.IDVerified = m.IDVerified || idVerified
+}
+
+func (rm *releaseMerger) place(key string, variant SearchResult) *MergedRelease {
+	m := compatibleRelease(rm.byKey[key], variant)
+	if m != nil {
+		rm.coverOf[m] = absorbVariant(m, rm.coverOf[m], variant)
+		return m
+	}
+	m = &MergedRelease{Result: variant, Providers: map[ProviderName]bool{}}
+	rm.byKey[key] = append(rm.byKey[key], m)
+	rm.order = append(rm.order, m)
+	rm.coverOf[m] = variant
+	return m
 }
 
 func absorbVariant(m *MergedRelease, cover, variant SearchResult) SearchResult {

@@ -85,10 +85,10 @@ func (a *SoundCloudAPIAdapter) doSearch(ctx context.Context, clientID, query str
 
 	for page := 0; ctx.Err() == nil && next != "" && len(results) < scMaxResults && page < scMaxSearchPages; page++ {
 		page, nextHref, status, err := a.fetchSearchPage(ctx, next)
+		if err != nil && len(results) > 0 {
+			return results, status, nil
+		}
 		if err != nil {
-			if len(results) > 0 {
-				return results, status, nil
-			}
 			return nil, status, err
 		}
 		results = append(results, page...)

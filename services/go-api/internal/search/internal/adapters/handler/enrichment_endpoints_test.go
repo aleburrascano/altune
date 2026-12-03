@@ -437,53 +437,62 @@ func namedEnrichmentCases(t *testing.T) []namedEnrichmentCase {
 
 func TestNamedEnrichmentEndpoints_SharedContract(t *testing.T) {
 	for _, tc := range namedEnrichmentCases(t) {
-		t.Run(tc.name+" missing title is 400", func(t *testing.T) {
-			rec := discServe(t, tc.router(nil), http.MethodGet, tc.path+"?kind=artist", nil)
-			discAssertStatus(t, rec, http.StatusBadRequest)
-			var resp httpserver.Problem
-			discDecodeJSON(t, rec, &resp)
-			if resp.Code != "discovery.invalid_param" {
-				t.Errorf("code = %q, want %q", resp.Code, "discovery.invalid_param")
-			}
-			if resp.Detail != "title is required" {
-				t.Errorf("detail = %q, want %q", resp.Detail, "title is required")
-			}
-		})
-
-		t.Run(tc.name+" invalid kind is 400", func(t *testing.T) {
-			rec := discServe(t, tc.router(nil), http.MethodGet, tc.path+"?kind=albumx&title=Nas", nil)
-			assertErrorCode(t, rec, http.StatusBadRequest, "discovery.invalid_kind")
-		})
-
-		t.Run(tc.name+" whitespace-only kind is a missing kind", func(t *testing.T) {
-			rec := discServe(t, tc.router(nil), http.MethodGet, tc.path+"?kind=%20&title=Nas", nil)
-			assertErrorCode(t, rec, http.StatusBadRequest, "discovery.invalid_param")
-		})
-
-		t.Run(tc.name+" an enricher with nothing to say is 200 with the empty DTO", func(t *testing.T) {
-			router := buildEnrichersRouter(t, handler.DetailEnrichers{})
-			rec := discServe(t, router, http.MethodGet, tc.path+"?kind=artist&title=Nas", nil)
-			discAssertStatus(t, rec, http.StatusOK)
-			var raw map[string]json.RawMessage
-			discDecodeJSON(t, rec, &raw)
-			for _, f := range tc.emptyFields {
-				if string(raw[f]) != "[]" {
-					t.Errorf("%s = %s, want []", f, raw[f])
-				}
-			}
-			if string(raw["degraded"]) != "false" {
-				t.Errorf("degraded = %s, want false", raw["degraded"])
-			}
-		})
-
-		t.Run(tc.name+" ErrDegraded is 200 with degraded true", func(t *testing.T) {
-			rec := discServe(t, tc.router(domain.ErrEnrichmentDegraded), http.MethodGet, tc.path+"?kind=album&title=Illmatic&subtitle=Nas", nil)
-			discAssertStatus(t, rec, http.StatusOK)
-			var raw map[string]json.RawMessage
-			discDecodeJSON(t, rec, &raw)
-			if string(raw["degraded"]) != "true" {
-				t.Errorf("degraded = %s, want true", raw["degraded"])
-			}
-		})
+		rejectsBadInput(t, tc)
+		answersWithAnEmptyOrDegradedDTO(t, tc)
 	}
+}
+
+func rejectsBadInput(t *testing.T, tc namedEnrichmentCase) {
+	t.Helper()
+	t.Run(tc.name+" missing title is 400", func(t *testing.T) {
+		rec := discServe(t, tc.router(nil), http.MethodGet, tc.path+"?kind=artist", nil)
+		discAssertStatus(t, rec, http.StatusBadRequest)
+		var resp httpserver.Problem
+		discDecodeJSON(t, rec, &resp)
+		if resp.Code != "discovery.invalid_param" {
+			t.Errorf("code = %q, want %q", resp.Code, "discovery.invalid_param")
+		}
+		if resp.Detail != "title is required" {
+			t.Errorf("detail = %q, want %q", resp.Detail, "title is required")
+		}
+	})
+
+	t.Run(tc.name+" invalid kind is 400", func(t *testing.T) {
+		rec := discServe(t, tc.router(nil), http.MethodGet, tc.path+"?kind=albumx&title=Nas", nil)
+		assertErrorCode(t, rec, http.StatusBadRequest, "discovery.invalid_kind")
+	})
+
+	t.Run(tc.name+" whitespace-only kind is a missing kind", func(t *testing.T) {
+		rec := discServe(t, tc.router(nil), http.MethodGet, tc.path+"?kind=%20&title=Nas", nil)
+		assertErrorCode(t, rec, http.StatusBadRequest, "discovery.invalid_param")
+	})
+}
+
+func answersWithAnEmptyOrDegradedDTO(t *testing.T, tc namedEnrichmentCase) {
+	t.Helper()
+	t.Run(tc.name+" an enricher with nothing to say is 200 with the empty DTO", func(t *testing.T) {
+		router := buildEnrichersRouter(t, handler.DetailEnrichers{})
+		rec := discServe(t, router, http.MethodGet, tc.path+"?kind=artist&title=Nas", nil)
+		discAssertStatus(t, rec, http.StatusOK)
+		var raw map[string]json.RawMessage
+		discDecodeJSON(t, rec, &raw)
+		for _, f := range tc.emptyFields {
+			if string(raw[f]) != "[]" {
+				t.Errorf("%s = %s, want []", f, raw[f])
+			}
+		}
+		if string(raw["degraded"]) != "false" {
+			t.Errorf("degraded = %s, want false", raw["degraded"])
+		}
+	})
+
+	t.Run(tc.name+" ErrDegraded is 200 with degraded true", func(t *testing.T) {
+		rec := discServe(t, tc.router(domain.ErrEnrichmentDegraded), http.MethodGet, tc.path+"?kind=album&title=Illmatic&subtitle=Nas", nil)
+		discAssertStatus(t, rec, http.StatusOK)
+		var raw map[string]json.RawMessage
+		discDecodeJSON(t, rec, &raw)
+		if string(raw["degraded"]) != "true" {
+			t.Errorf("degraded = %s, want true", raw["degraded"])
+		}
+	})
 }

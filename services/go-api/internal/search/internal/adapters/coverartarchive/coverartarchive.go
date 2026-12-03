@@ -40,16 +40,14 @@ func (r *CoverArtArchiveResolver) Resolve(ctx context.Context, kind domain.Resul
 	}
 	_ = resp.Body.Close()
 
-	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusBadRequest {
+	switch resp.StatusCode {
+	case http.StatusNotFound, http.StatusBadRequest:
 		return "", nil
-	}
-	if resp.StatusCode == http.StatusTemporaryRedirect || resp.StatusCode == http.StatusFound || resp.StatusCode == http.StatusMovedPermanently {
-		loc := resp.Header.Get("Location")
-		if loc != "" {
+	case http.StatusTemporaryRedirect, http.StatusFound, http.StatusMovedPermanently:
+		if loc := resp.Header.Get("Location"); loc != "" {
 			return loc, nil
 		}
-	}
-	if resp.StatusCode == http.StatusOK {
+	case http.StatusOK:
 		return u, nil
 	}
 

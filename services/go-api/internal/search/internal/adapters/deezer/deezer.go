@@ -141,7 +141,8 @@ func mapDeezerResult(item deezerItem, kind domain.ResultKind) domain.SearchResul
 	r := domain.NewProviderResult(kind, title, subtitle, imageURL,
 		domain.ProviderLink{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(fmt.Sprintf("%d", item.ID)), URL: item.Link},
 		extras)
-	if kind == domain.ResultKindTrack {
+	switch kind {
+	case domain.ResultKindTrack:
 		r.ISRC = domain.ValidISRC(item.ISRC)
 		r.TrackPosition = domain.TrackPosition{Disc: item.DiskNumber, Track: item.TrackPosition}
 		r.ProviderRank = item.Rank
@@ -150,12 +151,12 @@ func mapDeezerResult(item deezerItem, kind domain.ResultKind) domain.SearchResul
 			r.DeezerAlbumID = domain.DeezerAlbumID(fmt.Sprintf("%d", item.Album.ID))
 		}
 		r.Duration = music.KnownTrackLength(float64(item.Duration))
-	}
-	if kind == domain.ResultKindAlbum {
+	case domain.ResultKindAlbum:
 		r.RecordType = deezerRecordTypes.Parse(item.RecordType)
 		r.UPC = strings.TrimSpace(item.UPC)
 		r.ReleaseDate = item.ReleaseDate
 		r.TrackCount = item.NbTracks
+	case domain.ResultKindUnknown, domain.ResultKindArtist, domain.ResultKindPlaylist:
 	}
 	if kind != domain.ResultKindArtist {
 		r.Explicit = item.ExplicitLyrics
@@ -183,14 +184,14 @@ type contributorList struct {
 }
 
 func (l *contributorList) add(c domain.Contributor) {
-	if i, seen := l.byID[c.ProviderID]; seen {
-		if c.Role == domain.ContributorFeatured {
-			l.entries[i].Role = domain.ContributorFeatured
-		}
-		return
+	i, seen := l.byID[c.ProviderID]
+	switch {
+	case !seen:
+		l.byID[c.ProviderID] = len(l.entries)
+		l.entries = append(l.entries, c)
+	case c.Role == domain.ContributorFeatured:
+		l.entries[i].Role = domain.ContributorFeatured
 	}
-	l.byID[c.ProviderID] = len(l.entries)
-	l.entries = append(l.entries, c)
 }
 
 func deezerContributors(item deezerItem) []domain.Contributor {

@@ -259,17 +259,23 @@ func parseYTMAlbum(mr any) *ytmAlbum {
 	runs := ytmList(ytmGet(mr, ytmPath{"flexColumns", 1, "musicResponsiveListItemFlexColumnRenderer", "text", "runs"}))
 	if len(runs) > 0 {
 		a.Type = ytmStr(runs[0], ytmPath{"text"})
-		a.Artists, _ = parseYTMByline(runs)
-		if len(a.Artists) == 0 && len(runs) > 2 {
-			if name := ytmStr(runs[2], ytmPath{"text"}); name != "" {
-				a.Artists = []ytmArtistRef{{Name: name}}
-			}
-		}
+		a.Artists = ytmAlbumArtists(runs)
 		a.Year = ytmStr(runs[len(runs)-1], ytmPath{"text"})
 	}
 	a.IsExplicit = outbound.YouTubeMusicHasExplicitBadge(ytmGet(mr, ytmPath{"badges"}))
 	a.Thumbnails = parseYTMThumbnails(ytmGet(mr, ytmPath{"thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails"}))
 	return a
+}
+
+func ytmAlbumArtists(runs []any) []ytmArtistRef {
+	artists, _ := parseYTMByline(runs)
+	if len(artists) > 0 || len(runs) <= 2 {
+		return artists
+	}
+	if name := ytmStr(runs[2], ytmPath{"text"}); name != "" {
+		return []ytmArtistRef{{Name: name}}
+	}
+	return artists
 }
 
 func parseYTMArtist(mr any) *ytmArtistItem {

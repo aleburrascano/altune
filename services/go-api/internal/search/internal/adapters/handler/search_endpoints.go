@@ -221,19 +221,12 @@ func (h *DiscoveryHandler) handleRecordEvent(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	var clientOccurredAt time.Time
-	if req.ClientOccurredAt != "" {
-		if t, parseErr := time.Parse(time.RFC3339, req.ClientOccurredAt); parseErr == nil {
-			clientOccurredAt = t
-		}
-	}
-
 	input := service.RecordEventInput{
 		Type:             eventType,
 		SearchId:         req.SearchID,
 		EventId:          req.EventID,
 		CorrelationId:    boundedCorrelationID(req.CorrelationID),
-		ClientOccurredAt: clientOccurredAt,
+		ClientOccurredAt: parseClientTime(req.ClientOccurredAt),
 		Payload:          domain.EventPayload(req.Payload),
 	}
 	if err := h.eventSvc.Execute(r.Context(), userId, input); err != nil {
@@ -316,6 +309,14 @@ func parseKinds(csv string) (domain.ResultKindSet, error) {
 	return kinds, nil
 }
 
+func parseClientTime(raw string) time.Time {
+	t, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return time.Time{}
+	}
+	return t
+}
+
 func parseKindTokens(csv string) (domain.ResultKindSet, []string) {
 	kinds := make(domain.ResultKindSet)
 	var invalid []string
@@ -327,9 +328,9 @@ func parseKindTokens(csv string) (domain.ResultKindSet, []string) {
 		k, err := domain.ParseResultKind(s)
 		if err != nil {
 			invalid = append(invalid, s)
-		} else {
-			kinds[k] = true
+			continue
 		}
+		kinds[k] = true
 	}
 	return kinds, invalid
 }

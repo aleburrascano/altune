@@ -99,13 +99,12 @@ func TestListSearchHistoryService_Execute(t *testing.T) {
 
 			entries, err := svc.Execute(t.Context(), userID, tt.limit)
 
-			if tt.wantErr && err == nil {
+			switch {
+			case tt.wantErr && err == nil:
 				t.Error("expected error, got nil")
-			}
-			if !tt.wantErr && err != nil {
+			case !tt.wantErr && err != nil:
 				t.Errorf("expected no error, got %v", err)
-			}
-			if !tt.wantErr && len(entries) != tt.wantCount {
+			case !tt.wantErr && len(entries) != tt.wantCount:
 				t.Errorf("expected %d entries, got %d", tt.wantCount, len(entries))
 			}
 		})

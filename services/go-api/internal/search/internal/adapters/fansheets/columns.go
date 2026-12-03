@@ -98,9 +98,10 @@ func (s *columnStats) add(cell gridCell) {
 	}
 	s.filled++
 	s.distinct[strings.ToLower(text)] = struct{}{}
-	if hasLink(cell, audioLink) {
+	switch {
+	case hasLink(cell, audioLink):
 		s.links++
-	} else if hasLink(cell, releasedLink) {
+	case hasLink(cell, releasedLink):
 		s.videos++
 	}
 	if isPortionWord(text) {

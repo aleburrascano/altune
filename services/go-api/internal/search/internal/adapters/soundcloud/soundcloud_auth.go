@@ -54,12 +54,14 @@ func (r *clientIDResolver) resolve(ctx context.Context) (string, time.Time, erro
 		if err != nil {
 			continue
 		}
-		if m := scClientIDRe.FindStringSubmatch(body); m != nil {
-			if m[1] == "" {
-				return "", time.Time{}, errors.New("soundcloud: resolved empty client_id")
-			}
-			return m[1], time.Time{}, nil
+		m := scClientIDRe.FindStringSubmatch(body)
+		if m == nil {
+			continue
 		}
+		if m[1] == "" {
+			return "", time.Time{}, errors.New("soundcloud: resolved empty client_id")
+		}
+		return m[1], time.Time{}, nil
 	}
 	return "", time.Time{}, errors.New("client_id not found in any asset bundle")
 }

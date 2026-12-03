@@ -96,12 +96,12 @@ func mapITunesResult(item itunesItem, kind domain.ResultKind) domain.SearchResul
 	r := domain.NewProviderResult(kind, title, subtitle, artworkURL,
 		domain.ProviderLink{Provider: domain.ProviderITunes, ExternalID: domain.ProviderExternalID(externalID), URL: sourceURL},
 		extras)
-	if kind == domain.ResultKindAlbum {
+	switch kind {
+	case domain.ResultKindAlbum:
 		r.RecordType = iTunesRecordType(item.CollectionName)
 		r.TrackCount = item.TrackCount
 		r.ReleaseDate = item.ReleaseDate
-	}
-	if kind == domain.ResultKindTrack {
+	case domain.ResultKindTrack:
 		r.Album = item.CollectionName
 		r.ReleaseDate = item.ReleaseDate
 		r.TrackPosition = domain.TrackPosition{Disc: item.DiscNumber, Track: item.TrackNumber}
@@ -111,6 +111,7 @@ func mapITunesResult(item itunesItem, kind domain.ResultKind) domain.SearchResul
 		if item.TrackTimeMillis > 0 {
 			r.Duration = music.TrackLengthFromMillis(item.TrackTimeMillis)
 		}
+	case domain.ResultKindUnknown, domain.ResultKindArtist, domain.ResultKindPlaylist:
 	}
 	return r
 }

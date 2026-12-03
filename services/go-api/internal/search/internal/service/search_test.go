@@ -329,6 +329,11 @@ func TestEmitSearchEvent_PayloadShape(t *testing.T) {
 	if _, ok := payload["tail_noise_top5"]; !ok {
 		t.Error("payload missing tail_noise_top5")
 	}
+	assertTopEntriesFollowTheShownOrder(t, payload, out)
+}
+
+func assertTopEntriesFollowTheShownOrder(t *testing.T, payload map[string]any, out *service.SearchOutput) {
+	t.Helper()
 	top, ok := payload["top"].([]any)
 	if !ok {
 		t.Fatalf("top has wrong type %T", payload["top"])
@@ -1664,14 +1669,16 @@ func TestContentBreaker_OnlyHealthFailuresCount(t *testing.T) {
 	}
 }
 
+type halfOpenProbeCase struct {
+	name      string
+	cancel    bool
+	err       error
+	panics    bool
+	wantState service.CircuitState
+}
+
 func TestContentBreaker_HalfOpenProbeOutcomes(t *testing.T) {
-	cases := []struct {
-		name      string
-		cancel    bool
-		err       error
-		panics    bool
-		wantState service.CircuitState
-	}{
+	cases := []halfOpenProbeCase{
 		{name: "success closes", wantState: service.CircuitClosed},
 		{name: "failure reopens", err: memory.ErrUpstreamDown, wantState: service.CircuitOpen},
 		{name: "caller cancel releases", cancel: true, err: memory.ErrUpstreamDown, wantState: service.CircuitHalfOpen},
@@ -1680,33 +1687,39 @@ func TestContentBreaker_HalfOpenProbeOutcomes(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			cb := service.NewCircuitBreaker(clock.Now)
-			tripToHalfOpenWindow(t, cb, domain.ProviderDeezer)
-			ctx, cancel := context.WithCancel(t.Context())
-			defer cancel()
-			p := &memory.ArtistContentProvider{GetAlbumsFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
-				if tc.cancel {
-					cancel()
-				}
-				if tc.panics {
-					panic("boom")
-				}
-				return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "a", "DAMN.")}, tc.err
-			}}
-			svc := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, memory.ArtistIdentities(&memory.FakeIdentityStore{}), memory.ArtistBreaker(cb))
-
-			_, _ = svc.GetAlbums(ctx, domain.ProviderDeezer, "42", nil, 10)
-
-			entry := cb.Snapshot(domain.ProviderDeezer)
-			if entry.State != tc.wantState {
-				t.Errorf("state = %v, want %v", entry.State, tc.wantState)
-			}
-			if entry.State == service.CircuitHalfOpen {
-				if _, ok := cb.AllowRequest(t.Context(), domain.ProviderDeezer); !ok {
-					t.Error("probe slot still held: next request not admitted")
-				}
-			}
+			assertHalfOpenProbeOutcome(t, tc)
 		})
+	}
+}
+
+func assertHalfOpenProbeOutcome(t *testing.T, tc halfOpenProbeCase) {
+	t.Helper()
+	cb := service.NewCircuitBreaker(clock.Now)
+	tripToHalfOpenWindow(t, cb, domain.ProviderDeezer)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	p := &memory.ArtistContentProvider{GetAlbumsFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+		if tc.cancel {
+			cancel()
+		}
+		if tc.panics {
+			panic("boom")
+		}
+		return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "a", "DAMN.")}, tc.err
+	}}
+	svc := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, memory.ArtistIdentities(&memory.FakeIdentityStore{}), memory.ArtistBreaker(cb))
+
+	_, _ = svc.GetAlbums(ctx, domain.ProviderDeezer, "42", nil, 10)
+
+	entry := cb.Snapshot(domain.ProviderDeezer)
+	if entry.State != tc.wantState {
+		t.Errorf("state = %v, want %v", entry.State, tc.wantState)
+	}
+	if entry.State != service.CircuitHalfOpen {
+		return
+	}
+	if _, ok := cb.AllowRequest(t.Context(), domain.ProviderDeezer); !ok {
+		t.Error("probe slot still held: next request not admitted")
 	}
 }
 

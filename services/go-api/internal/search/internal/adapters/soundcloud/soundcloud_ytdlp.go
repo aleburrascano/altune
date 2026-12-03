@@ -62,11 +62,11 @@ func (a *SoundCloudAdapter) Search(ctx context.Context, query string, kinds map[
 	}
 
 	lines, stderr, err := a.dumpJSON(ctx, args)
+	detail := strings.TrimSpace(stderr)
+	if err != nil && detail != "" {
+		return nil, fmt.Errorf("yt-dlp soundcloud search: %w: %s", err, detail)
+	}
 	if err != nil {
-		detail := strings.TrimSpace(stderr)
-		if detail != "" {
-			return nil, fmt.Errorf("yt-dlp soundcloud search: %w: %s", err, detail)
-		}
 		return nil, fmt.Errorf("yt-dlp soundcloud search: %w", err)
 	}
 

@@ -12,10 +12,8 @@ func extractMBFeatured(credits []mbArtistRef) []domain.FeaturedArtist {
 	out := make([]domain.FeaturedArtist, 0, len(credits))
 	featured := false
 	for _, c := range credits {
-		if featured {
-			if fa, ok := mbCreditToFeatured(c); ok {
-				out = append(out, fa)
-			}
+		if fa, ok := mbCreditToFeatured(c); featured && ok {
+			out = append(out, fa)
 		}
 		if mbFeatJoinRe.MatchString(c.JoinPhrase) {
 			featured = true
@@ -29,9 +27,9 @@ func mbCreditToFeatured(c mbArtistRef) (domain.FeaturedArtist, bool) {
 	fa := domain.FeaturedArtist{Role: domain.RoleFeatured}
 	if c.Artist != nil {
 		fa.MBID = domain.MusicBrainzID(c.Artist.ID)
-		if name == "" {
-			name = strings.TrimSpace(c.Artist.Name)
-		}
+	}
+	if name == "" && c.Artist != nil {
+		name = strings.TrimSpace(c.Artist.Name)
 	}
 	fa.Name = name
 	return fa, name != ""

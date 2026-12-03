@@ -57,10 +57,10 @@ func (a *MusicBrainzAnchoring) verifyGroups(ctx context.Context, identity Resolv
 		return groups, false
 	}
 	titles, err := a.releaseGroupTitles(ctx, identity.MBID)
+	if err != nil && ctx.Err() != nil {
+		return groups, false
+	}
 	if err != nil {
-		if ctx.Err() != nil {
-			return groups, false
-		}
 		slog.WarnContext(ctx, "artist_albums.mb_anchor_failed", "mbid", identity.MBID, logging.KeyError, redact.Secrets(err.Error()))
 		return groups, true
 	}

@@ -42,17 +42,14 @@ func TestSongDetail_NormalisesEachAudioLink(t *testing.T) {
 			if err != nil {
 				t.Fatalf("SongDetail: %v", err)
 			}
-			if tc.want == "" {
-				if len(detail.AudioLinks) != 0 {
-					t.Errorf("AudioLinks = %+v, want none for %q", detail.AudioLinks, tc.in)
-				}
-				return
-			}
-			if len(detail.AudioLinks) != 1 || detail.AudioLinks[0].URL != tc.want {
+			switch {
+			case tc.want == "" && len(detail.AudioLinks) != 0:
+				t.Errorf("AudioLinks = %+v, want none for %q", detail.AudioLinks, tc.in)
+			case tc.want == "":
+			case len(detail.AudioLinks) != 1 || detail.AudioLinks[0].URL != tc.want:
 				t.Fatalf("AudioLinks = %+v, want one link %q", detail.AudioLinks, tc.want)
-			}
-			if got := string(detail.AudioLinks[0].Provider); got != tc.provider {
-				t.Errorf("provider = %q, want %q", got, tc.provider)
+			case string(detail.AudioLinks[0].Provider) != tc.provider:
+				t.Errorf("provider = %q, want %q", detail.AudioLinks[0].Provider, tc.provider)
 			}
 		})
 	}

@@ -16,14 +16,14 @@ func DedupAlbums(results []SearchResult) []SearchResult {
 
 	for _, r := range results {
 		normTitle := TitleSubtitleKey(r.Title, r.Subtitle)
-		if idx, ok := seen[normTitle]; ok {
-			if r.TrackCount > deduped[idx].TrackCount {
-				deduped[idx] = r
-			}
-			continue
+		idx, ok := seen[normTitle]
+		switch {
+		case !ok:
+			seen[normTitle] = len(deduped)
+			deduped = append(deduped, r)
+		case r.TrackCount > deduped[idx].TrackCount:
+			deduped[idx] = r
 		}
-		seen[normTitle] = len(deduped)
-		deduped = append(deduped, r)
 	}
 	return deduped
 }

@@ -243,16 +243,16 @@ func TestGetArtistContentService_GetAlbums(t *testing.T) {
 	}
 }
 
-func TestGetArtistContentService_GetAlbums_OrderingAndYear(t *testing.T) {
-	album := func(title, releaseDate, extID string) domain.SearchResult {
-		return memory.NewResult(
-			domain.ResultKindAlbum,
-			title,
-			memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(extID)}}),
-			memory.WithReleaseDate(releaseDate),
-		)
-	}
+func album(title, releaseDate, extID string) domain.SearchResult {
+	return memory.NewResult(
+		domain.ResultKindAlbum,
+		title,
+		memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(extID)}}),
+		memory.WithReleaseDate(releaseDate),
+	)
+}
 
+func TestGetArtistContentService_GetAlbums_OrderingAndYear(t *testing.T) {
 	t.Run("sorts newest-first and normalizes year from release_date", func(t *testing.T) {
 		providers := map[domain.ProviderName]ports.ArtistContentProvider{
 			domain.ProviderDeezer: &memory.ArtistContentProvider{
@@ -287,7 +287,9 @@ func TestGetArtistContentService_GetAlbums_OrderingAndYear(t *testing.T) {
 			}
 		}
 	})
+}
 
+func TestGetArtistContentService_GetAlbums_LimitAndMissingDates(t *testing.T) {
 	t.Run("albums with no date sort to the end", func(t *testing.T) {
 		providers := map[domain.ProviderName]ports.ArtistContentProvider{
 			domain.ProviderDeezer: &memory.ArtistContentProvider{
@@ -371,31 +373,36 @@ func TestIdentityFanOut_ProviderFailuresWarnOnceAtProductionLevel(t *testing.T) 
 				t.Fatalf("error = %v", err)
 			}
 
-			recs := fanOutFailureRecords(t, buf)
-			if len(recs) != 1 {
-				t.Fatalf("got %d %s records at Info level, want exactly 1 summary:\n%s", len(recs), fanOutFailedEvent, buf)
-			}
-			rec := recs[0]
-			if rec["level"] != "WARN" {
-				t.Errorf("level = %v, want WARN", rec["level"])
-			}
-			failed, _ := rec["failed"].(map[string]any)
-			if len(failed) != 2 {
-				t.Fatalf("failed = %v, want exactly theaudiodb and spotify", rec["failed"])
-			}
-			for _, pn := range []domain.ProviderName{domain.ProviderTheAudioDB, domain.ProviderSpotify} {
-				entry, _ := failed[pn.String()].(map[string]any)
-				if entry["external_id"] != "id-"+pn.String() {
-					t.Errorf("%s external_id = %v, want %q", pn, entry["external_id"], "id-"+pn.String())
-				}
-				if errText, _ := entry["error"].(string); !strings.Contains(errText, "connection refused") {
-					t.Errorf("%s error = %q, want the provider's failure", pn, errText)
-				}
-			}
-			if strings.Contains(buf.String(), secret) {
-				t.Errorf("provider credential leaked into logs:\n%s", buf)
-			}
+			assertOneRedactedFailureSummary(t, buf, secret)
 		})
+	}
+}
+
+func assertOneRedactedFailureSummary(t *testing.T, buf *bytes.Buffer, secret string) {
+	t.Helper()
+	recs := fanOutFailureRecords(t, buf)
+	if len(recs) != 1 {
+		t.Fatalf("got %d %s records at Info level, want exactly 1 summary:\n%s", len(recs), fanOutFailedEvent, buf)
+	}
+	rec := recs[0]
+	if rec["level"] != "WARN" {
+		t.Errorf("level = %v, want WARN", rec["level"])
+	}
+	failed, _ := rec["failed"].(map[string]any)
+	if len(failed) != 2 {
+		t.Fatalf("failed = %v, want exactly theaudiodb and spotify", rec["failed"])
+	}
+	for _, pn := range []domain.ProviderName{domain.ProviderTheAudioDB, domain.ProviderSpotify} {
+		entry, _ := failed[pn.String()].(map[string]any)
+		if entry["external_id"] != "id-"+pn.String() {
+			t.Errorf("%s external_id = %v, want %q", pn, entry["external_id"], "id-"+pn.String())
+		}
+		if errText, _ := entry["error"].(string); !strings.Contains(errText, "connection refused") {
+			t.Errorf("%s error = %q, want the provider's failure", pn, errText)
+		}
+	}
+	if strings.Contains(buf.String(), secret) {
+		t.Errorf("provider credential leaked into logs:\n%s", buf)
 	}
 }
 
@@ -604,22 +611,7 @@ func TestGetArtistContent_LaterPageFailureReportsPartial(t *testing.T) {
 	truncated := &domain.PartialResultError{Page: 2, Err: memory.ErrUpstreamDown}
 	for name, fetch := range identityContentFetchers {
 		t.Run("identity fan-out "+name, func(t *testing.T) {
-			svc := identityFanOutWithErr(t, func(pn domain.ProviderName) error {
-				if pn == domain.ProviderDeezer {
-					return truncated
-				}
-				return nil
-			})
-			resp, err := fetch(t.Context(), svc)
-			if err != nil {
-				t.Fatalf("error = %v", err)
-			}
-			if resp.Status != domain.ProviderStatusOK || len(resp.Items) == 0 {
-				t.Fatalf("status = %s, items = %d, want ok with the merged items", resp.Status, len(resp.Items))
-			}
-			if !resp.Partial {
-				t.Error("partial = false, want true: a provider's later page failed")
-			}
+			assertLaterPageFailureIsPartial(t, fetch, truncated)
 		})
 	}
 
@@ -639,6 +631,26 @@ func TestGetArtistContent_LaterPageFailureReportsPartial(t *testing.T) {
 			t.Errorf("status = %s, items = %d, partial = %v, want ok, the page-0 item, partial", resp.Status, len(resp.Items), resp.Partial)
 		}
 	})
+}
+
+func assertLaterPageFailureIsPartial(t *testing.T, fetch contentFetcher, truncated error) {
+	t.Helper()
+	svc := identityFanOutWithErr(t, func(pn domain.ProviderName) error {
+		if pn == domain.ProviderDeezer {
+			return truncated
+		}
+		return nil
+	})
+	resp, err := fetch(t.Context(), svc)
+	if err != nil {
+		t.Fatalf("error = %v", err)
+	}
+	if resp.Status != domain.ProviderStatusOK || len(resp.Items) == 0 {
+		t.Fatalf("status = %s, items = %d, want ok with the merged items", resp.Status, len(resp.Items))
+	}
+	if !resp.Partial {
+		t.Error("partial = false, want true: a provider's later page failed")
+	}
 }
 
 const artistBreakerTripsAfter = 5
@@ -1029,22 +1041,27 @@ func TestGetAlbums_v2_anchorErrorShipsUnfilteredAlbumsAsPartialWithOneWarn(t *te
 	}
 	for name, svc := range cases {
 		t.Run(name, func(t *testing.T) {
-			buf := memory.CaptureProductionLogs(t)
-			resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "d1", nil, 50)
-			if err != nil {
-				t.Fatalf("GetAlbums error = %v", err)
-			}
-			if len(resp.Items) != 1 || !resp.Partial {
-				t.Fatalf("items = %d, partial = %v, want 1 unfiltered item and partial = true", len(resp.Items), resp.Partial)
-			}
-			recs := anchorFailedRecords(t, buf)
-			if len(recs) != 1 || recs[0]["level"] != "WARN" || recs[0]["mbid"] != "mbid-che" {
-				t.Fatalf("records = %v, want one WARN carrying mbid-che", recs)
-			}
-			if strings.Contains(buf.String(), secret) {
-				t.Errorf("log leaked the secret: %s", buf.String())
-			}
+			assertUnfilteredPartialWithOneWarn(t, svc, secret)
 		})
+	}
+}
+
+func assertUnfilteredPartialWithOneWarn(t *testing.T, svc *service.GetArtistContentService, secret string) {
+	t.Helper()
+	buf := memory.CaptureProductionLogs(t)
+	resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "d1", nil, 50)
+	if err != nil {
+		t.Fatalf("GetAlbums error = %v", err)
+	}
+	if len(resp.Items) != 1 || !resp.Partial {
+		t.Fatalf("items = %d, partial = %v, want 1 unfiltered item and partial = true", len(resp.Items), resp.Partial)
+	}
+	recs := anchorFailedRecords(t, buf)
+	if len(recs) != 1 || recs[0]["level"] != "WARN" || recs[0]["mbid"] != "mbid-che" {
+		t.Fatalf("records = %v, want one WARN carrying mbid-che", recs)
+	}
+	if strings.Contains(buf.String(), secret) {
+		t.Errorf("log leaked the secret: %s", buf.String())
 	}
 }
 
@@ -1421,35 +1438,43 @@ func TestGetArtistContent_v2_anEmptyAnswerIsNotFoundWithoutAskingAgain(t *testin
 	}
 }
 
-func TestGetTopTracks_v2_mixedDeezerPageTracksAreFilteredAgainstMB(t *testing.T) {
-	mbTitles := make([]string, 0, 30)
+func cheMBTitles() []string {
+	titles := make([]string, 0, 30)
 	for i := 1; i <= 30; i++ {
-		mbTitles = append(mbTitles, "che "+strings.Repeat("i", i))
+		titles = append(titles, "che "+strings.Repeat("i", i))
 	}
-	mixedPage := func() []domain.SearchResult {
-		page := make([]domain.SearchResult, 0, 24)
-		for i := 1; i <= 20; i++ {
-			page = append(page, memory.AlbumFrom(domain.ProviderDeezer, "d-o"+strings.Repeat("i", i), "other "+strings.Repeat("i", i)))
-		}
-		for _, title := range mbTitles[:4] {
-			page = append(page, memory.AlbumFrom(domain.ProviderDeezer, "d-"+title, title))
-		}
-		return page
+	return titles
+}
+
+func mixedDeezerPage(mbTitles []string) []domain.SearchResult {
+	page := make([]domain.SearchResult, 0, 24)
+	for i := 1; i <= 20; i++ {
+		page = append(page, memory.AlbumFrom(domain.ProviderDeezer, "d-o"+strings.Repeat("i", i), "other "+strings.Repeat("i", i)))
 	}
-	cleanPage := func() []domain.SearchResult {
-		page := make([]domain.SearchResult, 0, 10)
-		for _, title := range mbTitles[:10] {
-			page = append(page, memory.AlbumFrom(domain.ProviderDeezer, "d-"+title, title))
-		}
-		return page
+	return append(page, cleanDeezerPage(mbTitles[:4])...)
+}
+
+func cleanDeezerPage(mbTitles []string) []domain.SearchResult {
+	page := make([]domain.SearchResult, 0, len(mbTitles))
+	for _, title := range mbTitles {
+		page = append(page, memory.AlbumFrom(domain.ProviderDeezer, "d-"+title, title))
 	}
-	deezerOnly := func() []domain.SearchResult {
-		wtf := memory.TrackFrom(domain.ProviderDeezer, "d-wtf", "wtf", "Che")
-		wtf.Album = "other i"
-		hugo := memory.TrackFrom(domain.ProviderDeezer, "d-hugo", "hugo", "Che")
-		hugo.Album = "other ii"
-		return []domain.SearchResult{wtf, hugo}
-	}
+	return page
+}
+
+func deezerOnlyTracks() []domain.SearchResult {
+	wtf := memory.TrackFrom(domain.ProviderDeezer, "d-wtf", "wtf", "Che")
+	wtf.Album = "other i"
+	hugo := memory.TrackFrom(domain.ProviderDeezer, "d-hugo", "hugo", "Che")
+	hugo.Album = "other ii"
+	return []domain.SearchResult{wtf, hugo}
+}
+
+func TestGetTopTracks_v2_mixedDeezerPageTracksAreFilteredAgainstMB(t *testing.T) {
+	mbTitles := cheMBTitles()
+	mixedPage := func() []domain.SearchResult { return mixedDeezerPage(mbTitles) }
+	cleanPage := func() []domain.SearchResult { return cleanDeezerPage(mbTitles[:10]) }
+	deezerOnly := deezerOnlyTracks
 	tests := []struct {
 		name   string
 		albums []domain.SearchResult

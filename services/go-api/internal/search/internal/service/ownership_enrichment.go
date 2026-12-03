@@ -96,10 +96,8 @@ func stampOwned(item OwnableItem, owned map[string]ports.OwnedTrack) {
 
 func ownedMatch(item OwnableItem, owned map[string]ports.OwnedTrack) (ports.OwnedTrack, bool) {
 	itemISRC := music.CanonicalISRC(item.ISRC)
-	if itemISRC != "" {
-		if match, ok := owned[domain.OwnershipISRCKey(itemISRC)]; ok {
-			return match, true
-		}
+	if match, ok := owned[domain.OwnershipISRCKey(itemISRC)]; itemISRC != "" && ok {
+		return match, true
 	}
 	match, ok := owned[domain.OwnershipKey(item.Title, item.Artist)]
 	if !ok || (itemISRC != "" && match.ISRC != "" && match.ISRC != itemISRC) {

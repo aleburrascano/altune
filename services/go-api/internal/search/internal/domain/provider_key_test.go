@@ -140,10 +140,10 @@ func TestParseProviderKey_AcceptedKeysRoundTripAndTheRestAreRefused(t *testing.T
 	rapid.Check(t, func(t *rapid.T) {
 		raw := rapid.OneOf(rapid.String(), rapid.SampledFrom(knownRawProviderKeys())).Draw(t, "raw")
 		key, err := domain.ParseProviderKey(raw)
+		if err != nil && key != "" {
+			t.Fatalf("ParseProviderKey(%q) refused but returned key %q", raw, key)
+		}
 		if err != nil {
-			if key != "" {
-				t.Fatalf("ParseProviderKey(%q) refused but returned key %q", raw, key)
-			}
 			return
 		}
 		if key.String() != raw {

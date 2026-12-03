@@ -36,17 +36,27 @@ func (s *RedisVocabularyStore) fuzzySearch(
 		return nil, err
 	}
 
-	var phoneticSet map[string]bool
-	if code := s.metaphone(norm); code != "" {
-		phoneticSet = s.metaphoneCandidatesLogged(ctx, code)
-		for norm := range phoneticSet {
-			if _, exists := candidates[norm]; !exists {
-				candidates[norm] = 0
-			}
-		}
-	}
+	phoneticSet := s.addPhoneticCandidates(ctx, norm, candidates)
 
 	return s.topMatchingEntries(ctx, candidates, q, limit, phoneticSet)
+}
+
+func (s *RedisVocabularyStore) addPhoneticCandidates(
+	ctx context.Context,
+	norm string,
+	candidates map[string]int,
+) map[string]bool {
+	code := s.metaphone(norm)
+	if code == "" {
+		return nil
+	}
+	phoneticSet := s.metaphoneCandidatesLogged(ctx, code)
+	for phonetic := range phoneticSet {
+		if _, exists := candidates[phonetic]; !exists {
+			candidates[phonetic] = 0
+		}
+	}
+	return phoneticSet
 }
 
 func (s *RedisVocabularyStore) metaphoneCandidatesLogged(ctx context.Context, code string) map[string]bool {
@@ -209,17 +219,20 @@ func survivingNorms(
 ) []scoredNorm {
 	survivors := make([]scoredNorm, 0, len(candidates))
 	for norm, shared := range candidates {
-		var score float64
-		if phoneticSet[norm] {
-			score = q.ScorePhonetic(norm, shared)
-		} else if s, matched := q.Score(norm, shared); matched {
-			score = s
-		} else {
+		score, survives := scoreNorm(q, norm, shared, phoneticSet)
+		if !survives {
 			continue
 		}
 		survivors = append(survivors, scoredNorm{norm: norm, score: score})
 	}
 	return survivors
+}
+
+func scoreNorm(q Query, norm string, shared int, phoneticSet map[string]bool) (float64, bool) {
+	if phoneticSet[norm] {
+		return q.ScorePhonetic(norm, shared), true
+	}
+	return q.Score(norm, shared)
 }
 
 func (s *RedisVocabularyStore) loadEntries(

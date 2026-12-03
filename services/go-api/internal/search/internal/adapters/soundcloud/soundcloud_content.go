@@ -48,10 +48,10 @@ func (a *SoundCloudAPIAdapter) fetchPlaylistTracks(ctx context.Context, playlist
 			Tracks []scAPITrack `json:"tracks"`
 		}
 		status, err := a.getJSON(ctx, u, &pl)
+		if err != nil && status == http.StatusNotFound {
+			return status, fmt.Errorf("playlist %s: %w", playlistID, errSCNotFound)
+		}
 		if err != nil {
-			if status == http.StatusNotFound {
-				return status, fmt.Errorf("playlist %s: %w", playlistID, errSCNotFound)
-			}
 			return status, err
 		}
 		out = make([]domain.SearchResult, 0, len(pl.Tracks))
