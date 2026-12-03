@@ -46,7 +46,7 @@ func WithAlsoOn(provider domain.ProviderName) ResultOption {
 }
 
 func WithTopPick() ResultOption {
-	return func(r *domain.SearchResult) { r.Extras = domain.Extras{TopPick: true} }
+	return func(r *domain.SearchResult) { r.Extras.TopPick = true }
 }
 
 func WithPopularity(p float64) ResultOption {

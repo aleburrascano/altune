@@ -139,12 +139,9 @@ func TestMergeReleases_coverAndYearCombine(t *testing.T) {
 }
 
 func TestMergeReleases_adoptedArtworkKeepsItsSourceTag(t *testing.T) {
-	withArtworkSource := func(s domain.ProviderKey) func(*domain.SearchResult) {
-		return func(r *domain.SearchResult) { r.ArtworkSource = s }
-	}
 	groups := []domain.ReleaseGroup{
-		idGroup(memory.AlbumFrom(domain.ProviderDeezer, "d1", "Nafi", withArtworkSource("deezer-stale"))),
-		idGroup(memory.AlbumFrom(domain.ProviderITunes, "i1", "Nafi", memory.WithImageURL("cover-it"), withArtworkSource("itunes"))),
+		idGroup(memory.AlbumFrom(domain.ProviderDeezer, "d1", "Nafi", memory.WithArtworkSource("deezer-stale"))),
+		idGroup(memory.AlbumFrom(domain.ProviderITunes, "i1", "Nafi", memory.WithImageURL("cover-it"), memory.WithArtworkSource("itunes"))),
 	}
 
 	got := findRelease(t, domain.MergeReleases(groups), "Nafi")
@@ -167,11 +164,8 @@ func TestMergeReleases_strongIDDetected(t *testing.T) {
 }
 
 func TestMergeReleases_strongIDDetectedFromTypedUPC(t *testing.T) {
-	withTypedUPC := func(u string) func(*domain.SearchResult) {
-		return func(r *domain.SearchResult) { r.UPC = u }
-	}
 	groups := []domain.ReleaseGroup{
-		idGroup(memory.AlbumFrom(domain.ProviderAppleMusic, "a1", "Sayso Says", withTypedUPC("00888880000"))),
+		idGroup(memory.AlbumFrom(domain.ProviderAppleMusic, "a1", "Sayso Says", memory.WithUPC("00888880000"))),
 	}
 	got := findRelease(t, domain.MergeReleases(groups), "Sayso Says")
 	if !got.HasStrongID {
@@ -180,31 +174,20 @@ func TestMergeReleases_strongIDDetectedFromTypedUPC(t *testing.T) {
 }
 
 func TestMergeReleases_typedUPCFolds(t *testing.T) {
-	withTypedUPC := func(u string) func(*domain.SearchResult) {
-		return func(r *domain.SearchResult) { r.UPC = u }
-	}
 	groups := []domain.ReleaseGroup{
 		idGroup(memory.AlbumFrom(domain.ProviderDeezer, "d1", "Nafi")),
-		idGroup(memory.AlbumFrom(domain.ProviderAppleMusic, "a1", "Nafi", withTypedUPC("00888880000"))),
+		idGroup(memory.AlbumFrom(domain.ProviderAppleMusic, "a1", "Nafi", memory.WithUPC("00888880000"))),
 	}
 	if got := findRelease(t, domain.MergeReleases(groups), "Nafi"); got.Result.UPC != "00888880000" {
 		t.Errorf("merged UPC = %q, want the Apple variant's typed UPC", got.Result.UPC)
 	}
 }
 
-func withMBID(id string) func(*domain.SearchResult) {
-	return func(r *domain.SearchResult) { r.ReleaseGroupMBID = domain.MusicBrainzID(id) }
-}
-
-func withYear(y int) func(*domain.SearchResult) {
-	return func(r *domain.SearchResult) { r.Year = y }
-}
-
 func TestMergeReleases_differentMBIDsStayApart(t *testing.T) {
 	groups := []domain.ReleaseGroup{
 		idGroup(
-			memory.AlbumFrom(domain.ProviderMusicBrainz, "mb-blue", "Weezer", withMBID("blue"), memory.WithReleaseDate("1994-05-10"), memory.WithImageURL("blue.jpg")),
-			memory.AlbumFrom(domain.ProviderMusicBrainz, "mb-green", "Weezer", withMBID("green"), memory.WithReleaseDate("2001-05-15"), memory.WithImageURL("green.jpg")),
+			memory.AlbumFrom(domain.ProviderMusicBrainz, "mb-blue", "Weezer", memory.WithReleaseGroupMBID("blue"), memory.WithReleaseDate("1994-05-10"), memory.WithImageURL("blue.jpg")),
+			memory.AlbumFrom(domain.ProviderMusicBrainz, "mb-green", "Weezer", memory.WithReleaseGroupMBID("green"), memory.WithReleaseDate("2001-05-15"), memory.WithImageURL("green.jpg")),
 		),
 		idGroup(memory.AlbumFrom(domain.ProviderSpotify, "sp-blue", "Weezer", memory.WithReleaseDate("1994"))),
 	}
@@ -248,7 +231,7 @@ func TestMergeReleases_sameTitleWithDifferentIDsFromOneProviderStaysApart(t *tes
 
 func TestMergeReleases_yearFollowsTheMergedDate(t *testing.T) {
 	groups := []domain.ReleaseGroup{
-		idGroup(memory.AlbumFrom(domain.ProviderSpotify, "sp", "Pinkerton", withYear(2011))),
+		idGroup(memory.AlbumFrom(domain.ProviderSpotify, "sp", "Pinkerton", memory.WithYear(2011))),
 		idGroup(memory.AlbumFrom(domain.ProviderMusicBrainz, "mb", "Pinkerton", memory.WithReleaseDate("1996-09-24"))),
 	}
 
@@ -471,15 +454,9 @@ func TestMergeReleases_sameAlbumAcrossProvidersStillMerges(t *testing.T) {
 }
 
 func TestMergeReleases_releaseAndReleaseGroupMBIDsAreNotCompared(t *testing.T) {
-	withReleaseGroup := func(id string) func(*domain.SearchResult) {
-		return func(r *domain.SearchResult) { r.ReleaseGroupMBID = domain.MusicBrainzID(id) }
-	}
-	withRelease := func(id string) func(*domain.SearchResult) {
-		return func(r *domain.SearchResult) { r.ReleaseMBID = domain.MusicBrainzID(id) }
-	}
 	groups := []domain.ReleaseGroup{
-		idGroup(memory.AlbumFrom(domain.ProviderMusicBrainz, "mb", "Pinkerton", withReleaseGroup("rg-uuid"))),
-		idGroup(memory.AlbumFrom(domain.ProviderTheAudioDB, "lf", "Pinkerton", withRelease("release-uuid"))),
+		idGroup(memory.AlbumFrom(domain.ProviderMusicBrainz, "mb", "Pinkerton", memory.WithReleaseGroupMBID("rg-uuid"))),
+		idGroup(memory.AlbumFrom(domain.ProviderTheAudioDB, "lf", "Pinkerton", memory.WithReleaseMBID("release-uuid"))),
 	}
 
 	merged := domain.MergeReleases(groups)
@@ -493,12 +470,9 @@ func TestMergeReleases_releaseAndReleaseGroupMBIDsAreNotCompared(t *testing.T) {
 }
 
 func TestMergeReleases_differentReleaseGroupMBIDsStillStayApart(t *testing.T) {
-	withReleaseGroup := func(id string) func(*domain.SearchResult) {
-		return func(r *domain.SearchResult) { r.ReleaseGroupMBID = domain.MusicBrainzID(id) }
-	}
 	groups := []domain.ReleaseGroup{
-		idGroup(memory.AlbumFrom(domain.ProviderMusicBrainz, "mb-blue", "Weezer", withReleaseGroup("blue"))),
-		idGroup(memory.AlbumFrom(domain.ProviderMusicBrainz, "mb-green", "Weezer", withReleaseGroup("green"))),
+		idGroup(memory.AlbumFrom(domain.ProviderMusicBrainz, "mb-blue", "Weezer", memory.WithReleaseGroupMBID("blue"))),
+		idGroup(memory.AlbumFrom(domain.ProviderMusicBrainz, "mb-green", "Weezer", memory.WithReleaseGroupMBID("green"))),
 	}
 
 	if n := len(domain.MergeReleases(groups)); n != 2 {
