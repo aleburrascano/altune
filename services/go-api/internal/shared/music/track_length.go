@@ -33,6 +33,13 @@ func KnownTrackLength(seconds float64) TrackLength {
 	return length
 }
 
+func TrackLengthFromOptionalSeconds(seconds *float64) TrackLength {
+	if seconds == nil {
+		return TrackLength{}
+	}
+	return KnownTrackLength(*seconds)
+}
+
 func TrackLengthFromMillis(millis int64) TrackLength {
 	return KnownTrackLength(float64(millis) / millisPerSecond)
 }
@@ -59,6 +66,14 @@ func (l *TrackLength) UnmarshalJSON(encoded []byte) error {
 func (l TrackLength) Known() bool { return l.seconds > 0 }
 
 func (l TrackLength) Seconds() float64 { return l.seconds }
+
+func (l TrackLength) OptionalSeconds() *float64 {
+	if !l.Known() {
+		return nil
+	}
+	seconds := l.seconds
+	return &seconds
+}
 
 func (l TrackLength) allowance() float64 {
 	return math.Max(sameRecordingSlackSeconds, l.seconds*sameRecordingShareOfLength)

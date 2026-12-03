@@ -862,7 +862,7 @@ func TestAcquisitionFailureCodes_KeepTheirStoredValues(t *testing.T) {
 	}
 }
 
-func TestTrackSetDuration_RejectsUnstorableValues(t *testing.T) {
+func TestOptionalTrackLength_RejectsUnstorableValues(t *testing.T) {
 	t.Parallel()
 	for name, seconds := range map[string]float64{
 		"+Inf":      math.Inf(1),
@@ -874,30 +874,43 @@ func TestTrackSetDuration_RejectsUnstorableValues(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			track := &domain.Track{}
 
-			err := track.SetDuration(seconds)
+			length, err := domain.OptionalTrackLength(&seconds)
 
 			librarytest.AssertValidationError(t, err)
-			if track.DurationSeconds() != nil {
-				t.Errorf("DurationSeconds = %v, want unset", *track.DurationSeconds())
+			if length.Known() {
+				t.Errorf("length = %v, want unknown", length.Seconds())
 			}
 		})
 	}
 }
 
-func TestTrackSetDuration_StoresPositiveAndIgnoresZero(t *testing.T) {
+func TestOptionalTrackLength_ParsesAbsentAndZeroAsUnknown(t *testing.T) {
+	t.Parallel()
+	zero := 0.0
+	for name, in := range map[string]*float64{"absent": nil, "zero": &zero} {
+		length, err := domain.OptionalTrackLength(in)
+		if err != nil || length.Known() {
+			t.Errorf("%s: OptionalTrackLength = %v, %v; want nil error and unknown", name, length, err)
+		}
+	}
+}
+
+func TestTrackSetDuration_StoresKnownAndIgnoresUnknown(t *testing.T) {
 	t.Parallel()
 	track := &domain.Track{}
 
-	if err := track.SetDuration(0); err != nil || track.DurationSeconds() != nil {
-		t.Fatalf("SetDuration(0) = %v, duration %v; want nil error and unset", err, track.DurationSeconds())
+	track.SetDuration(music.TrackLength{})
+	if track.Duration().Known() {
+		t.Fatalf("SetDuration(unknown) stored %v, want unset", track.Duration().Seconds())
 	}
-	if err := track.SetDuration(maxDurationSeconds); err != nil {
-		t.Fatalf("SetDuration(max) error = %v", err)
+	track.SetDuration(audioLength(t, maxDurationSeconds))
+	if track.Duration().Seconds() != maxDurationSeconds {
+		t.Errorf("Duration = %v, want %d", track.Duration().Seconds(), maxDurationSeconds)
 	}
-	if track.DurationSeconds() == nil || *track.DurationSeconds() != maxDurationSeconds {
-		t.Errorf("DurationSeconds = %v, want %d", track.DurationSeconds(), maxDurationSeconds)
+	track.SetDuration(music.TrackLength{})
+	if track.Duration().Seconds() != maxDurationSeconds {
+		t.Errorf("Duration = %v after setting unknown, want it kept", track.Duration().Seconds())
 	}
 }
 
@@ -906,9 +919,7 @@ func TestTotalDurationSeconds_FiniteAtCap(t *testing.T) {
 	tracks := make([]*domain.Track, 10000)
 	for i := range tracks {
 		tracks[i] = &domain.Track{}
-		if err := tracks[i].SetDuration(maxDurationSeconds); err != nil {
-			t.Fatal(err)
-		}
+		tracks[i].SetDuration(audioLength(t, maxDurationSeconds))
 	}
 
 	if total := domain.TotalDurationSeconds(tracks); math.IsInf(total, 0) || math.IsNaN(total) {
@@ -1050,9 +1061,9 @@ func studioLabelledTrack(t *testing.T) *domain.Track {
 	if err != nil {
 		t.Fatal(err)
 	}
-	studioMBID, studioISRC, studioYear, studioLength := domain.MBID("7933a65c-2c66-4ec1-9880-e46b5d2f05de"), "USAM18490008", 1984, 195.0
+	studioMBID, studioISRC, studioYear := domain.MBID("7933a65c-2c66-4ec1-9880-e46b5d2f05de"), "USAM18490008", 1984
 	return librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
-		s.CatalogMBID, s.ISRC, s.Year, s.CatalogDurationSeconds = &studioMBID, &studioISRC, &studioYear, &studioLength
+		s.CatalogMBID, s.ISRC, s.Year, s.CatalogDuration = &studioMBID, &studioISRC, &studioYear, audioLength(t, 195)
 	})
 }
 
@@ -1063,7 +1074,7 @@ func TestTrack_RelabelAsRecordingNamesTheStoredRecording(t *testing.T) {
 		t.Fatal("Relabelled() = true before any relabel")
 	}
 
-	err := track.RelabelAsRecording(reRecordingMBID, "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", 194, clock.Now)
+	err := track.RelabelAsRecording(reRecordingMBID, "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", music.KnownTrackLength(194), clock.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1080,8 +1091,8 @@ func TestTrack_RelabelAsRecordingNamesTheStoredRecording(t *testing.T) {
 	if track.CatalogMBID() == nil || *track.CatalogMBID() != reRecordingMBID {
 		t.Errorf("CatalogMBID = %v, want %s", track.CatalogMBID(), reRecordingMBID)
 	}
-	if track.CatalogDurationSeconds() == nil || *track.CatalogDurationSeconds() != 194 {
-		t.Errorf("CatalogDurationSeconds = %v, want 194", track.CatalogDurationSeconds())
+	if track.CatalogDuration().Seconds() != 194 {
+		t.Errorf("CatalogDuration = %v, want 194", track.CatalogDuration().Seconds())
 	}
 	if want := domain.TrackDedupKey(track.Title(), "Bryan Adams", track.Album()); track.DedupKey() != want {
 		t.Errorf("DedupKey = %q, want %q", track.DedupKey(), want)
@@ -1095,15 +1106,15 @@ func TestTrack_RelabelAsRecordingClearsWhatTheRecordingDoesNotKnow(t *testing.T)
 	t.Parallel()
 	track := studioLabelledTrack(t)
 
-	if err := track.RelabelAsRecording(reRecordingMBID, "Live Cut", "", 0, "", 0, clock.Now); err != nil {
+	if err := track.RelabelAsRecording(reRecordingMBID, "Live Cut", "", 0, "", music.TrackLength{}, clock.Now); err != nil {
 		t.Fatal(err)
 	}
 
 	if track.Album() != "Live Cut" {
 		t.Errorf("Album = %q, want the title", track.Album())
 	}
-	if track.Year() != nil || track.ISRC() != nil || track.CatalogDurationSeconds() != nil {
-		t.Errorf("year/isrc/length = %v/%v/%v, want all cleared", track.Year(), track.ISRC(), track.CatalogDurationSeconds())
+	if track.Year() != nil || track.ISRC() != nil || track.CatalogDuration().Known() {
+		t.Errorf("year/isrc/length = %v/%v/%v, want all cleared", track.Year(), track.ISRC(), track.CatalogDuration().Seconds())
 	}
 }
 
@@ -1111,13 +1122,11 @@ func TestTrack_RelabelAsRecordingRefusesAndChangesNothing(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name, mbid, title string
-		duration          float64
 	}{
 		{name: "empty mbid", mbid: "", title: "Title"},
 		{name: "malformed mbid", mbid: "nope", title: "Title"},
 		{name: "empty title", mbid: reRecordingMBID, title: ""},
 		{name: "title with NUL", mbid: reRecordingMBID, title: "a\x00b"},
-		{name: "negative length", mbid: reRecordingMBID, title: "Title", duration: -1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1125,7 +1134,7 @@ func TestTrack_RelabelAsRecordingRefusesAndChangesNothing(t *testing.T) {
 			track := studioLabelledTrack(t)
 			before := *track
 
-			if err := track.RelabelAsRecording(domain.MBID(tt.mbid), tt.title, "Album", 2025, "IETLH2500023", tt.duration, clock.Now); err == nil {
+			if err := track.RelabelAsRecording(domain.MBID(tt.mbid), tt.title, "Album", 2025, "IETLH2500023", music.KnownTrackLength(194), clock.Now); err == nil {
 				t.Fatal("expected an error")
 			}
 
@@ -1144,7 +1153,7 @@ func TestTrack_ARelabelledTrackKeepsItsArtistAndDedupsLikeOneAddedUnderTheNewLab
 	track := studioLabelledTrack(t)
 	studioKey := track.DedupKey()
 
-	if err := track.RelabelAsRecording(reRecordingMBID, "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", 194, clock.Now); err != nil {
+	if err := track.RelabelAsRecording(reRecordingMBID, "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", music.KnownTrackLength(194), clock.Now); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1175,7 +1184,7 @@ func TestTrack_RelabelAsRecordingRefusesBadAlbumTextAndChangesNothing(t *testing
 			track := studioLabelledTrack(t)
 			before := *track
 
-			if err := track.RelabelAsRecording(reRecordingMBID, "Title", tt.album, 2025, tt.isrc, 194, clock.Now); err == nil {
+			if err := track.RelabelAsRecording(reRecordingMBID, "Title", tt.album, 2025, tt.isrc, music.KnownTrackLength(194), clock.Now); err == nil {
 				t.Fatal("expected an error")
 			}
 			if !reflect.DeepEqual(*track, before) {
@@ -1193,7 +1202,7 @@ func TestTrack_RelabelAsRecordingAcceptsAnAlbumAtTheTextLimit(t *testing.T) {
 	track := studioLabelledTrack(t)
 	album := strings.Repeat("a", domain.MaxLibrarySearchLength)
 
-	if err := track.RelabelAsRecording(reRecordingMBID, "Title", album, 2025, "IETLH2500023", 194, clock.Now); err != nil {
+	if err := track.RelabelAsRecording(reRecordingMBID, "Title", album, 2025, "IETLH2500023", music.KnownTrackLength(194), clock.Now); err != nil {
 		t.Fatalf("album at the limit refused: %v", err)
 	}
 	if track.Album() != album {
@@ -1227,9 +1236,7 @@ func TestTrack_RecordAudioLengthFlagsAudioThatIsNotTheCatalogRecording(t *testin
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			track := librarytest.RestoreTrack(librarytest.TrackSnapshot{AudioLengthMismatch: !tt.wantFlag})
-			if err := track.SetCatalogDuration(tt.catalog); err != nil {
-				t.Fatal(err)
-			}
+			track.SetCatalogDuration(audioLength(t, tt.catalog))
 
 			if !track.RecordAudioLength(audioLength(t, tt.audio)) {
 				t.Fatalf("RecordAudioLength(%v s) = false, want the audio checked against the %v s catalog length", tt.audio, tt.catalog)
@@ -1243,22 +1250,19 @@ func TestTrack_RecordAudioLengthFlagsAudioThatIsNotTheCatalogRecording(t *testin
 
 func TestTrack_RecordAudioLengthLeavesTheFlagWhileEitherLengthIsUnknown(t *testing.T) {
 	t.Parallel()
-	known, unknown, implausible := 200.0, 0.0, -1.0
 	tests := []struct {
 		name    string
-		catalog *float64
+		catalog music.TrackLength
 		audio   float64
 	}{
-		{"no catalog length", nil, 200},
-		{"a stored catalog length of zero", &unknown, 200},
-		{"a stored catalog length no recording can have", &implausible, 200},
-		{"no measured length", &known, 0},
+		{"no catalog length", music.TrackLength{}, 200},
+		{"no measured length", music.KnownTrackLength(200), 0},
 	}
 	for _, tt := range tests {
 		for name, flagged := range map[string]bool{"flagged": true, "unflagged": false} {
 			t.Run(tt.name+", "+name, func(t *testing.T) {
 				t.Parallel()
-				track := librarytest.RestoreTrack(librarytest.TrackSnapshot{CatalogDurationSeconds: tt.catalog, AudioLengthMismatch: flagged})
+				track := librarytest.RestoreTrack(librarytest.TrackSnapshot{CatalogDuration: tt.catalog, AudioLengthMismatch: flagged})
 
 				if track.RecordAudioLength(audioLength(t, tt.audio)) {
 					t.Error("RecordAudioLength = true, want nothing compared while a length is unknown")
@@ -1374,7 +1378,7 @@ func TestTrack_RelabelAsRecordingRefusesAnImplausibleYearAndChangesNothing(t *te
 			track := studioLabelledTrack(t)
 			before := *track
 
-			err := track.RelabelAsRecording(reRecordingMBID, "Title", "Album", year, "IETLH2500023", 194, frozen)
+			err := track.RelabelAsRecording(reRecordingMBID, "Title", "Album", year, "IETLH2500023", music.KnownTrackLength(194), frozen)
 
 			if !errors.Is(err, domain.NewValidationError("year is implausible")) {
 				t.Fatalf("err = %v, want a validation error", err)
@@ -1391,7 +1395,7 @@ func TestTrack_RelabelAsRecordingAcceptsTheBoundaryYears(t *testing.T) {
 	frozen := func() time.Time { return time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC) }
 	for _, year := range []int{1860, 2027} {
 		track := studioLabelledTrack(t)
-		if err := track.RelabelAsRecording(reRecordingMBID, "Title", "Album", year, "", 0, frozen); err != nil {
+		if err := track.RelabelAsRecording(reRecordingMBID, "Title", "Album", year, "", music.TrackLength{}, frozen); err != nil {
 			t.Errorf("year %d: %v", year, err)
 		}
 	}
@@ -1408,7 +1412,7 @@ func TestTrack_NewYearAndRelabelJudgeTheYearByOneRule(t *testing.T) {
 	}
 	for _, tc := range cases {
 		_, newErr := domain.NewYear(tc.year, frozen())
-		relabelErr := studioLabelledTrack(t).RelabelAsRecording(reRecordingMBID, "Title", "Album", tc.year, "", 0, frozen)
+		relabelErr := studioLabelledTrack(t).RelabelAsRecording(reRecordingMBID, "Title", "Album", tc.year, "", music.TrackLength{}, frozen)
 
 		for name, err := range map[string]error{"NewYear": newErr, "RelabelAsRecording": relabelErr} {
 			if tc.plausible && err != nil {
@@ -1473,9 +1477,9 @@ func TestTrack_SnapshotRoundTripsEveryPersistedField(t *testing.T) {
 	t.Parallel()
 	artwork, genre, albumArtist, audioRef, failure := "https://img/a.jpg", "Rock", "Bryan Adams", "ref-1", "no match"
 	idempotencyKey, provenance, sourceURL, trackNumber := "key-1", "verified", "https://src/1", 3
-	confidence, explicit, started, duration := 0.9, true, time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), 201.5
+	confidence, explicit, started, duration := 0.9, true, time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), music.KnownTrackLength(201.5)
 	track := librarytest.AmendTrack(studioLabelledTrack(t), func(s *librarytest.TrackSnapshot) {
-		s.DurationSeconds = &duration
+		s.Duration = duration
 		s.ArtworkURL, s.Genre, s.AlbumArtist, s.AudioRef, s.FailureReason = &artwork, &genre, &albumArtist, &audioRef, &failure
 		s.IdempotencyKey, s.DownloadProvenance, s.AudioSourceURL, s.TrackNumber = &idempotencyKey, &provenance, &sourceURL, &trackNumber
 		s.ConfidenceScore, s.CatalogExplicit, s.AcquisitionStartedAt = &confidence, &explicit, &started
@@ -1507,7 +1511,7 @@ func TestTrack_RelabelAsRecordingRefusesANilClock(t *testing.T) {
 	t.Parallel()
 	track := studioLabelledTrack(t)
 
-	err := track.RelabelAsRecording(reRecordingMBID, "Title", "Album", 2025, "", 0, nil)
+	err := track.RelabelAsRecording(reRecordingMBID, "Title", "Album", 2025, "", music.TrackLength{}, nil)
 
 	if !errors.Is(err, domain.ErrTrackTimestampClockRequired) {
 		t.Errorf("err = %v, want ErrTrackTimestampClockRequired", err)

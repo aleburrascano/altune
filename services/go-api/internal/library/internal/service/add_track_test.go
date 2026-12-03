@@ -12,7 +12,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"reflect"
 	"strconv"
 	"strings"
@@ -348,33 +347,25 @@ func assertRejectedBeforePersistence(t *testing.T, input service.AddTrackInput, 
 }
 
 func TestAddTrackService_ValidatesRanges(t *testing.T) {
-	negDuration := -100.0
-	posInfDuration := math.Inf(1)
-	nanDuration := math.NaN()
-	hugeDuration := math.MaxFloat64
 	zeroTrackNumber := 0
 	negTrackNumber := -3
 	hugeTrackNumber := 3000000000
 	farFutureYear := time.Now().UTC().Year() + 50
 	ancientYear := 1000
-	plausibleDuration := 215.0
+	plausibleDuration := music.KnownTrackLength(215)
 
 	tests := []struct {
 		name    string
 		mutate  func(*service.AddTrackInput)
 		wantErr string
 	}{
-		{"negative duration is rejected", func(in *service.AddTrackInput) { in.DurationSeconds = &negDuration }, "duration_seconds"},
-		{"+Inf duration is rejected", func(in *service.AddTrackInput) { in.DurationSeconds = &posInfDuration }, "duration_seconds"},
-		{"NaN duration is rejected", func(in *service.AddTrackInput) { in.DurationSeconds = &nanDuration }, "duration_seconds"},
-		{"duration above the cap is rejected", func(in *service.AddTrackInput) { in.DurationSeconds = &hugeDuration }, "duration_seconds"},
 		{"zero track number is rejected", func(in *service.AddTrackInput) { in.TrackNumber = &zeroTrackNumber }, "track_number"},
 		{"negative track number is rejected", func(in *service.AddTrackInput) { in.TrackNumber = &negTrackNumber }, "track_number"},
 		{"out-of-range track number is rejected", func(in *service.AddTrackInput) { in.TrackNumber = &hugeTrackNumber }, "track_number"},
 		{"far-future year is rejected", func(in *service.AddTrackInput) { in.Year = &farFutureYear }, "year"},
 		{"ancient year is rejected", func(in *service.AddTrackInput) { in.Year = &ancientYear }, "year"},
 		{"a plausible duration does not excuse an ancient year", func(in *service.AddTrackInput) {
-			in.DurationSeconds = &plausibleDuration
+			in.Duration = plausibleDuration
 			in.Year = &ancientYear
 		}, "year"},
 	}
@@ -535,7 +526,7 @@ func TestAddTrackService_AcceptsValidFreeFormFields(t *testing.T) {
 }
 
 func TestAddTrackService_AcceptsValidRanges(t *testing.T) {
-	duration := 210.5
+	duration := music.KnownTrackLength(210.5)
 	trackNumber := 7
 	year := time.Now().UTC().Year()
 
@@ -543,15 +534,15 @@ func TestAddTrackService_AcceptsValidRanges(t *testing.T) {
 		Title:           "Track",
 		Artist:          "Artist",
 		Album:           "Album",
-		DurationSeconds: &duration,
+		Duration:        duration,
 		TrackNumber:     &trackNumber,
 		Year:            &year,
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if out.Track.DurationSeconds() == nil || *out.Track.DurationSeconds() != duration {
-		t.Errorf("DurationSeconds = %v, want %v", out.Track.DurationSeconds(), duration)
+	if out.Track.Duration() != duration {
+		t.Errorf("Duration = %v, want %v", out.Track.Duration().Seconds(), duration.Seconds())
 	}
 	if out.Track.TrackNumber() == nil || *out.Track.TrackNumber() != trackNumber {
 		t.Errorf("TrackNumber = %v, want %v", out.Track.TrackNumber(), trackNumber)
@@ -615,20 +606,20 @@ func TestAddTrackService_RefusedScheduleWithFailedPersistLeavesTrackClaimable(t 
 }
 
 func TestAddTrackService_Execute_KeepsTheClientDurationAsCatalogLength(t *testing.T) {
-	duration := 235.0
+	duration := music.KnownTrackLength(235)
 
 	out, err := service.MustNewAddTrackService(memory.NewTrackRepo(), memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, time.Now, ids.Real).Execute(context.Background(), librarytest.UserId(), service.AddTrackInput{
-		Title: "Track", Artist: "Artist", Album: "Album", DurationSeconds: &duration,
+		Title: "Track", Artist: "Artist", Album: "Album", Duration: duration,
 	})
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 
-	if out.Track.CatalogDurationSeconds() == nil || *out.Track.CatalogDurationSeconds() != duration {
-		t.Errorf("CatalogDurationSeconds = %v, want %v", out.Track.CatalogDurationSeconds(), duration)
+	if out.Track.CatalogDuration() != duration {
+		t.Errorf("CatalogDuration = %v, want %v", out.Track.CatalogDuration().Seconds(), duration.Seconds())
 	}
-	if out.Track.DurationSeconds() == nil || *out.Track.DurationSeconds() != duration {
-		t.Errorf("DurationSeconds = %v, want %v", out.Track.DurationSeconds(), duration)
+	if out.Track.Duration() != duration {
+		t.Errorf("Duration = %v, want %v", out.Track.Duration().Seconds(), duration.Seconds())
 	}
 }
 

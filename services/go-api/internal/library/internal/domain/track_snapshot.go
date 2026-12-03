@@ -2,6 +2,7 @@ package domain
 
 import (
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/music"
 	"encoding/json"
 	"slices"
 	"time"
@@ -13,7 +14,7 @@ type TrackSnapshot struct {
 	Title                  string
 	Artist                 string
 	Album                  string
-	DurationSeconds        *float64
+	Duration               music.TrackLength
 	AddedAt                time.Time
 	ArtworkURL             *string
 	DownloadStatus         DownloadStatus
@@ -32,7 +33,7 @@ type TrackSnapshot struct {
 	AudioSourceURL         *string
 	ConfidenceScore        *float64
 	EvidenceJSON           json.RawMessage
-	CatalogDurationSeconds *float64
+	CatalogDuration        music.TrackLength
 	CatalogMBID            *MBID
 	CatalogExplicit        *bool
 	CatalogSources         []CatalogSource
@@ -49,7 +50,7 @@ func RestoreTrack(s TrackSnapshot) *Track {
 		title:                  s.Title,
 		artist:                 s.Artist,
 		album:                  s.Album,
-		durationSeconds:        clonePtr(s.DurationSeconds),
+		duration:               s.Duration,
 		addedAt:                s.AddedAt,
 		artworkURL:             clonePtr(s.ArtworkURL),
 		downloadStatus:         s.DownloadStatus,
@@ -68,7 +69,7 @@ func RestoreTrack(s TrackSnapshot) *Track {
 		audioSourceURL:         clonePtr(s.AudioSourceURL),
 		confidenceScore:        clonePtr(s.ConfidenceScore),
 		evidenceJSON:           slices.Clone(s.EvidenceJSON),
-		catalogDurationSeconds: clonePtr(s.CatalogDurationSeconds),
+		catalogDuration:        s.CatalogDuration,
 		catalogMBID:            clonePtr(s.CatalogMBID),
 		catalogExplicit:        clonePtr(s.CatalogExplicit),
 		catalogSources:         slices.Clone(s.CatalogSources),
@@ -86,7 +87,7 @@ func (t *Track) Snapshot() TrackSnapshot {
 		Title:                  t.title,
 		Artist:                 t.artist,
 		Album:                  t.album,
-		DurationSeconds:        t.DurationSeconds(),
+		Duration:               t.duration,
 		AddedAt:                t.addedAt,
 		ArtworkURL:             t.ArtworkURL(),
 		DownloadStatus:         t.downloadStatus,
@@ -105,7 +106,7 @@ func (t *Track) Snapshot() TrackSnapshot {
 		AudioSourceURL:         t.AudioSourceURL(),
 		ConfidenceScore:        t.ConfidenceScore(),
 		EvidenceJSON:           t.EvidenceJSON(),
-		CatalogDurationSeconds: t.CatalogDurationSeconds(),
+		CatalogDuration:        t.catalogDuration,
 		CatalogMBID:            t.CatalogMBID(),
 		CatalogExplicit:        t.CatalogExplicit(),
 		CatalogSources:         t.CatalogSources(),

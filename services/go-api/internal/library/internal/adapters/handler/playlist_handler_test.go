@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/httpserver"
 	sharedids "altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/music"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -929,11 +930,11 @@ func TestHandleCreatePlaylist_SendsArtworkAsAnEmptyArrayNotNull(t *testing.T) {
 func TestHandleGetPlaylist_SumsTheTrackDurations(t *testing.T) {
 	plRepo := memory.NewPlaylistRepo()
 	pl := librarytest.SeedPlaylist(t, plRepo, librarytest.UserId(), "Timed")
-	first, second := 100.5, 200.0
+	first, second := music.KnownTrackLength(100.5), music.KnownTrackLength(200)
 	one := librarytest.SeedTrack(t, plRepo.Tracks, librarytest.UserId(), "One", "Artist", "Album")
-	librarytest.AmendTrack(one, func(s *librarytest.TrackSnapshot) { s.DurationSeconds = &first })
+	librarytest.AmendTrack(one, func(s *librarytest.TrackSnapshot) { s.Duration = first })
 	two := librarytest.SeedTrack(t, plRepo.Tracks, librarytest.UserId(), "Two", "Artist", "Album")
-	librarytest.AmendTrack(two, func(s *librarytest.TrackSnapshot) { s.DurationSeconds = &second })
+	librarytest.AmendTrack(two, func(s *librarytest.TrackSnapshot) { s.Duration = second })
 	untimed := librarytest.SeedTrack(t, plRepo.Tracks, librarytest.UserId(), "Untimed", "Artist", "Album")
 	plRepo.SeedWithTracks(t, pl, []*domain.Track{one, two, untimed})
 	router := playlistRoutes(plRepo, memory.NewTrackRepo())

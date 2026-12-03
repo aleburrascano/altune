@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"errors"
 	"testing"
@@ -135,7 +136,7 @@ func (l postgresLedger) AddTrack(t *testing.T, snapshot download.TrackSnapshot) 
 		s.ID = snapshot.ID
 		s.DownloadStatus = snapshot.Status
 		s.AudioRef = snapshot.AudioRef
-		s.DurationSeconds = snapshot.StoredDurationSeconds
+		s.Duration = music.TrackLengthFromOptionalSeconds(snapshot.StoredDurationSeconds)
 	})
 	if _, created, err := l.store.Add(context.Background(), track); err != nil || !created {
 		t.Fatalf("Add = created %v, %v; want the track stored", created, err)

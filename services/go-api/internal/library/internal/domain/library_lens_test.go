@@ -3,6 +3,7 @@ package domain_test
 import (
 	"altune/go-api/internal/library/internal/domain"
 	"altune/go-api/internal/library/librarytest"
+	"altune/go-api/internal/shared/music"
 	"strings"
 	"testing"
 )
@@ -66,11 +67,10 @@ func TestFailureMessage(t *testing.T) {
 }
 
 func TestTotalDurationSeconds(t *testing.T) {
-	seconds := func(f float64) *float64 { return &f }
 	tracks := []*domain.Track{
-		librarytest.RestoreTrack(librarytest.TrackSnapshot{DurationSeconds: seconds(90)}),
-		librarytest.RestoreTrack(librarytest.TrackSnapshot{DurationSeconds: nil}),
-		librarytest.RestoreTrack(librarytest.TrackSnapshot{DurationSeconds: seconds(30.5)}),
+		librarytest.RestoreTrack(librarytest.TrackSnapshot{Duration: music.KnownTrackLength(90)}),
+		librarytest.RestoreTrack(librarytest.TrackSnapshot{}),
+		librarytest.RestoreTrack(librarytest.TrackSnapshot{Duration: music.KnownTrackLength(30.5)}),
 	}
 
 	if got := domain.TotalDurationSeconds(tracks); got != 120.5 {

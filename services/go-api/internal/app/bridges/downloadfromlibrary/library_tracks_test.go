@@ -162,7 +162,7 @@ func TestGet_CarriesEveryFactOfTheTrackThatTheSnapshotHolds(t *testing.T) {
 	sources := []librarydoor.CatalogSource{{Provider: "deezer", ExternalID: "42", URL: "https://deezer.example/42"}}
 	track := librarytest.RestoreTrack(librarytest.TrackSnapshot{
 		ID: id, UserId: userId, Title: "Drinking in L.A.", Artist: "Bran Van 3000", Album: "Glee",
-		DurationSeconds: &storedLength, CatalogDurationSeconds: &catalogLength, CatalogMBID: &libraryMBID, CatalogExplicit: &explicit,
+		Duration: music.KnownTrackLength(storedLength), CatalogDuration: music.KnownTrackLength(catalogLength), CatalogMBID: &libraryMBID, CatalogExplicit: &explicit,
 		CatalogSources: sources, ISRC: &isrc, Year: &year, TrackNumber: &number, AlbumArtist: &albumArtist, Genre: &genre,
 		AudioRef: &audioRef, AudioSourceURL: &sourceURL, EvidenceJSON: evidence,
 		DownloadStatus: music.AcquisitionReady, Version: 9,
@@ -230,8 +230,8 @@ func TestCompleteMarksPendingTrackReady(t *testing.T) {
 	if got.DownloadStatus() != music.AcquisitionReady || got.AudioRef() == nil || *got.AudioRef() != "ref-1" {
 		t.Fatalf("track not ready: %+v", got)
 	}
-	if got.DurationSeconds() == nil || *got.DurationSeconds() != 215.5 {
-		t.Fatalf("duration not set: %v", got.DurationSeconds())
+	if got.Duration().Seconds() != 215.5 {
+		t.Fatalf("duration not set: %v", got.Duration().Seconds())
 	}
 	if got.DownloadProvenance() == nil || *got.DownloadProvenance() != string(music.ProvenanceVerified) {
 		t.Fatalf("provenance not set: %v", got.DownloadProvenance())
@@ -406,9 +406,7 @@ func TestRevertAtRevertsAtSnapshotVersion(t *testing.T) {
 func completeWithAudioLength(t *testing.T, catalogSeconds, audioSeconds float64) *librarydoor.Track {
 	t.Helper()
 	track, userId := newTrack(t, 1)
-	if err := track.SetCatalogDuration(catalogSeconds); err != nil {
-		t.Fatal(err)
-	}
+	track.SetCatalogDuration(trackLength(t, catalogSeconds))
 	store := newFakeStore(track)
 	err := downloadfromlibrary.NewLibraryTracks(store, time.Now, ids.Real).Complete(context.Background(), track.ID(), userId, 0, download.Completion{AudioRef: "ref", Duration: trackLength(t, audioSeconds)})
 	if err != nil {
@@ -420,19 +418,17 @@ func completeWithAudioLength(t *testing.T, catalogSeconds, audioSeconds float64)
 func TestCompleteKeepsTheCatalogLengthBesideTheFileLength(t *testing.T) {
 	got := completeWithAudioLength(t, 235, 137)
 
-	if got.CatalogDurationSeconds() == nil || *got.CatalogDurationSeconds() != 235 {
-		t.Errorf("catalog length = %v, want 235", got.CatalogDurationSeconds())
+	if got.CatalogDuration().Seconds() != 235 {
+		t.Errorf("catalog length = %v, want 235", got.CatalogDuration().Seconds())
 	}
-	if got.DurationSeconds() == nil || *got.DurationSeconds() != 137 {
-		t.Errorf("file length = %v, want 137", got.DurationSeconds())
+	if got.Duration().Seconds() != 137 {
+		t.Errorf("file length = %v, want 137", got.Duration().Seconds())
 	}
 }
 
 func TestGetNeverAimsAtTheLastMeasuredFile(t *testing.T) {
 	track, userId := newTrack(t, 1)
-	if err := track.SetDuration(112); err != nil {
-		t.Fatal(err)
-	}
+	track.SetDuration(trackLength(t, 112))
 
 	snap, err := downloadfromlibrary.NewLibraryTracks(newFakeStore(track), time.Now, ids.Real).Get(context.Background(), track.ID(), userId)
 	if err != nil {
@@ -461,12 +457,8 @@ func TestGetAimsADownloadAtTheCatalogLengthNotTheStoredFile(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			track, userId := newTrack(t, 1)
-			if err := track.SetCatalogDuration(tt.catalog); err != nil {
-				t.Fatal(err)
-			}
-			if err := track.SetDuration(137); err != nil {
-				t.Fatal(err)
-			}
+			track.SetCatalogDuration(trackLength(t, tt.catalog))
+			track.SetDuration(trackLength(t, 137))
 			snap, err := downloadfromlibrary.NewLibraryTracks(newFakeStore(track), time.Now, ids.Real).Get(context.Background(), track.ID(), userId)
 			if err != nil {
 				t.Fatal(err)
@@ -539,9 +531,7 @@ func TestCompleteDoesNotFlagATrackWithoutACatalogLength(t *testing.T) {
 
 func TestCompleteClearsTheFlagWhenReplacementAudioMatches(t *testing.T) {
 	track, userId := newTrack(t, 1)
-	if err := track.SetCatalogDuration(235); err != nil {
-		t.Fatal(err)
-	}
+	track.SetCatalogDuration(trackLength(t, 235))
 	if err := track.MarkReady("old", ids.Real); err != nil {
 		t.Fatal(err)
 	}
@@ -603,9 +593,7 @@ func TestGetExposesTheCatalogIdentity(t *testing.T) {
 	if err := track.SetCatalogIdentity(&mbid, &explicit, sources); err != nil {
 		t.Fatal(err)
 	}
-	if err := track.SetCatalogDuration(226); err != nil {
-		t.Fatal(err)
-	}
+	track.SetCatalogDuration(trackLength(t, 226))
 
 	snap, err := downloadfromlibrary.NewLibraryTracks(newFakeStore(track), time.Now, ids.Real).Get(context.Background(), track.ID(), userId)
 	if err != nil || snap == nil {
@@ -627,10 +615,10 @@ func TestGetExposesTheCatalogIdentity(t *testing.T) {
 
 func TestGetKeepsTheMeasuredFileLengthBesideTheCatalogLength(t *testing.T) {
 	track, userId := newTrack(t, 1)
-	measured, catalog := 112.0, 128.0
+	measured, catalog := trackLength(t, 112), trackLength(t, 128)
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
-		s.DurationSeconds = &measured
-		s.CatalogDurationSeconds = &catalog
+		s.Duration = measured
+		s.CatalogDuration = catalog
 	})
 	ledger := downloadfromlibrary.NewLibraryTracks(newFakeStore(track), time.Now, ids.Real)
 
@@ -913,9 +901,9 @@ func studioLabelledTrack(t *testing.T) (*librarydoor.Track, ids.UserId) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mbid, isrc, year, length := librarydoor.MBID("7933a65c-2c66-4ec1-9880-e46b5d2f05de"), "USAM18490008", 1984, 195.0
+	mbid, isrc, year, length := librarydoor.MBID("7933a65c-2c66-4ec1-9880-e46b5d2f05de"), "USAM18490008", 1984, trackLength(t, 195)
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
-		s.CatalogMBID, s.ISRC, s.Year, s.CatalogDurationSeconds = &mbid, &isrc, &year, &length
+		s.CatalogMBID, s.ISRC, s.Year, s.CatalogDuration = &mbid, &isrc, &year, length
 		s.Version = 1
 	})
 	return track, userId
@@ -944,8 +932,8 @@ func TestTrackLedger_CompleteWithARelabelStoresTheRecordingActuallyStored(t *tes
 	if got.CatalogMBID() == nil || *got.CatalogMBID() != "25d68187-ee71-4f06-9e58-0b49d66bf8a8" {
 		t.Errorf("CatalogMBID = %v", got.CatalogMBID())
 	}
-	if got.CatalogDurationSeconds() == nil || *got.CatalogDurationSeconds() != 194 {
-		t.Errorf("CatalogDurationSeconds = %v, want 194", got.CatalogDurationSeconds())
+	if got.CatalogDuration().Seconds() != 194 {
+		t.Errorf("CatalogDuration = %v, want 194", got.CatalogDuration().Seconds())
 	}
 	if got.AudioLengthMismatch() {
 		t.Error("AudioLengthMismatch = true, want the length checked against the new catalog length")
@@ -988,7 +976,7 @@ func TestTrackLedger_CompleteWithoutARelabelKeepsTheTracksLabels(t *testing.T) {
 
 	got := storedTrack(t, store, track.ID())
 	if got.Title() != "It's Only Love" || got.Album() != "Reckless" || *got.Year() != 1984 || *got.ISRC() != "USAM18490008" ||
-		*got.CatalogMBID() != "7933a65c-2c66-4ec1-9880-e46b5d2f05de" || *got.CatalogDurationSeconds() != 195 {
+		*got.CatalogMBID() != "7933a65c-2c66-4ec1-9880-e46b5d2f05de" || got.CatalogDuration().Seconds() != 195 {
 		t.Errorf("labels changed without a relabel: %+v", got)
 	}
 	if got.Relabelled() {
@@ -1069,8 +1057,8 @@ func TestTrackLedger_ARelabelWithNoKnownLengthLeavesNothingToMismatch(t *testing
 	}
 
 	got := storedTrack(t, store, track.ID())
-	if got.CatalogDurationSeconds() != nil {
-		t.Errorf("CatalogDurationSeconds = %v, want cleared", *got.CatalogDurationSeconds())
+	if got.CatalogDuration().Known() {
+		t.Errorf("CatalogDuration = %v, want cleared", got.CatalogDuration().Seconds())
 	}
 	if got.AudioLengthMismatch() {
 		t.Error("AudioLengthMismatch = true against the studio length the relabel cleared")
