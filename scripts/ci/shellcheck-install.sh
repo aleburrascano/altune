@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-usage="usage: shellcheck-install.sh   install the shellcheck version pinned in scripts/ci/shellcheck.pin under \$SHELLCHECK_CACHE (default .cache/shellcheck), after its sha256 matches the pin"
+usage="usage: shellcheck-install.sh   install the shellcheck version pinned in scripts/ci/shellcheck.pin under \$SHELLCHECK_CACHE (default \${XDG_CACHE_HOME:-\$HOME/.cache}/altune/shellcheck, shared by every checkout on the machine), after its sha256 matches the pin"
 [ $# = 0 ] || { echo "$usage" >&2; exit 2; }
 
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." >/dev/null 2>&1 && git rev-parse --show-toplevel 2>/dev/null) \
@@ -10,7 +10,7 @@ root=$(CDPATH='' cd -- "$(dirname "$0")/../.." >/dev/null 2>&1 && git rev-parse 
 cd "$root"
 . "$root/scripts/ci/shellcheck.pin"
 
-cache=${SHELLCHECK_CACHE:-$root/.cache/shellcheck}
+cache=${SHELLCHECK_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/altune/shellcheck}
 bin=$cache/$shellcheck_version/shellcheck
 
 installed_version() {

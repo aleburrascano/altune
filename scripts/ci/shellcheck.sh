@@ -13,7 +13,7 @@ root=$(CDPATH='' cd -- "$(dirname "$0")/../.." >/dev/null 2>&1 && git rev-parse 
 cd "$root"
 
 . "$root/scripts/ci/shellcheck.pin"
-cache=${SHELLCHECK_CACHE:-$root/.cache/shellcheck}
+cache=${SHELLCHECK_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/altune/shellcheck}
 bin=$cache/$shellcheck_version/shellcheck
 install_hint="bash scripts/ci/shellcheck-install.sh"
 
