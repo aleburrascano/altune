@@ -16,7 +16,7 @@ import (
 func TestDecodeJSON(t *testing.T) {
 	t.Run("valid body decodes and returns true", func(t *testing.T) {
 		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(`{"name":"hi"}`))
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/x", strings.NewReader(`{"name":"hi"}`))
 
 		var body struct {
 			Name string `json:"name"`
@@ -34,7 +34,7 @@ func TestDecodeJSON(t *testing.T) {
 
 	t.Run("invalid body answers a 400 problem", func(t *testing.T) {
 		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(`{bad`))
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/x", strings.NewReader(`{bad`))
 
 		var body struct{ Name string }
 		if ok := httpserver.DecodeJSON(rec, req, &body); ok {
@@ -51,7 +51,7 @@ func TestDecodeJSON(t *testing.T) {
 
 func TestDecodeJSONRejectsUnknownFields(t *testing.T) {
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(`{"name":"hi","extra":1}`))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/x", strings.NewReader(`{"name":"hi","extra":1}`))
 
 	var body struct {
 		Name string `json:"name"`
@@ -85,7 +85,7 @@ func TestQueryInt(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			req := httptest.NewRequest(http.MethodGet, "/x?"+tc.query, nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x?"+tc.query, nil)
 
 			got, ok := httpserver.QueryInt(rec, req, "limit", 7, 1, 10, code)
 
@@ -106,7 +106,7 @@ func TestQueryInt(t *testing.T) {
 }
 
 func TestURLParam(t *testing.T) {
-	if got := httpserver.URLParam(newRequestWithURLParam("id", "abc"), "id"); got != "abc" {
+	if got := httpserver.URLParam(newRequestWithURLParam(t, "id", "abc"), "id"); got != "abc" {
 		t.Errorf("URLParam = %q, want abc", got)
 	}
 }
@@ -123,7 +123,7 @@ func TestIdempotencyKey(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodPost, "/", nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", nil)
 			if tt.header != nil {
 				req.Header.Set(httpserver.IdempotencyKeyHeader, *tt.header)
 			}
@@ -137,17 +137,17 @@ func TestIdempotencyKey(t *testing.T) {
 	}
 }
 
-func newRequestWithURLParam(name, value string) *http.Request {
+func newRequestWithURLParam(t *testing.T, name, value string) *http.Request {
 	rctx := chi.NewRouteContext()
 	rctx.URLParams.Add(name, value)
-	req := httptest.NewRequest(http.MethodGet, "/x", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", nil)
 	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
 }
 
 func TestPathID(t *testing.T) {
 	t.Run("valid param parses and returns true", func(t *testing.T) {
 		rec := httptest.NewRecorder()
-		req := newRequestWithURLParam("id", "42")
+		req := newRequestWithURLParam(t, "id", "42")
 
 		id, ok := httpserver.PathID(rec, req, "id", strconv.Atoi, "invalid id")
 		if !ok {
@@ -163,7 +163,7 @@ func TestPathID(t *testing.T) {
 
 	t.Run("invalid param writes a coded 400 with the supplied message", func(t *testing.T) {
 		rec := httptest.NewRecorder()
-		req := newRequestWithURLParam("id", "not-a-number")
+		req := newRequestWithURLParam(t, "id", "not-a-number")
 
 		id, ok := httpserver.PathID(rec, req, "id", strconv.Atoi, "invalid track ID")
 		if ok {
@@ -181,13 +181,13 @@ func TestPathID(t *testing.T) {
 	})
 }
 
-func decodeThroughCap(body string, limit int64) *httptest.ResponseRecorder {
+func decodeThroughCap(t *testing.T, body string, limit int64) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
 	var dst map[string]any
 	h := httpserver.MaxBodySize(limit)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		httpserver.DecodeJSON(w, r, &dst)
 	}))
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(body)))
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/x", strings.NewReader(body)))
 	return rec
 }
 
@@ -202,7 +202,7 @@ func TestDecodeJSONLimits(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			rec := decodeThroughCap(tc.body, 16)
+			rec := decodeThroughCap(t, tc.body, 16)
 			if rec.Code != tc.status {
 				t.Fatalf("status: got %d, want %d", rec.Code, tc.status)
 			}
@@ -215,7 +215,7 @@ func TestDecodeJSONLimits(t *testing.T) {
 
 func TestDecodeJSONRejectsStrayClosingByte(t *testing.T) {
 	for _, body := range []string{`{"a":1}}`, `{"a":1}]`, `{"a":1} {"a":2}`} {
-		req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader(body))
 		rec := httptest.NewRecorder()
 		var dst struct{ A int }
 		if httpserver.DecodeJSON(rec, req, &dst) || rec.Code != http.StatusBadRequest {

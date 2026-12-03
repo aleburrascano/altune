@@ -12,11 +12,11 @@ import (
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/requestuser"
+	"altune/go-api/internal/shared/timingtest"
 	"bytes"
 	"context"
 	"encoding/json"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -106,7 +106,7 @@ func request(t *testing.T, router http.Handler, method, path string, body io.Rea
 
 func requestAs(t *testing.T, router http.Handler, user ids.UserId, method, path string, body io.Reader) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest(method, path, body)
+	req := httptest.NewRequestWithContext(t.Context(), method, path, body)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -292,10 +292,7 @@ func postgresTrackRoutes(pool *pgxpool.Pool) chi.Router {
 
 func refusedPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	ln := timingtest.Listen(t)
 	addr := ln.Addr().String()
 	_ = ln.Close()
 	return poolAt(t, "postgres://altune:secret@"+addr+"/altune?sslmode=disable")

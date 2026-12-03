@@ -7,9 +7,9 @@ import (
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/telemetry"
 	"altune/go-api/internal/shared/telemetry/internal/adapters/otlp"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -44,10 +44,7 @@ func TestSetupWithoutEndpointIsANoOp(t *testing.T) {
 }
 
 func TestADownCollectorNeitherFailsNorSlowsARequest(t *testing.T) {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
+	listener := timingtest.Listen(t)
 	closedAddr := listener.Addr().String()
 	_ = listener.Close()
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://"+closedAddr)
@@ -63,7 +60,7 @@ func TestADownCollectorNeitherFailsNorSlowsARequest(t *testing.T) {
 	start := clock.Now()
 	for range 50 {
 		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+		router.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil))
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d", rec.Code)
 		}
@@ -96,7 +93,7 @@ func TestRequestSpanNamesTheSpanByRouteAndRecordsTheApp(t *testing.T) {
 	router := chi.NewRouter()
 	router.Use(httpserver.ObserveRequests(clock.Now, telemetry.RequestSpan(never)))
 	router.Get("/v1/tracks/{id}", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) })
-	req := httptest.NewRequest(http.MethodGet, "/v1/tracks/42?q=secret+search", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/42?q=secret+search", nil)
 	req.Header.Set(telemetry.AppVersionHeader, "1.4.0+"+strings.Repeat("a", 100))
 	req.Header.Set(telemetry.PlatformHeader, "ios")
 	router.ServeHTTP(httptest.NewRecorder(), req)
@@ -139,7 +136,7 @@ func TestRequestSpanTagsTheSpanWithTheCorrelationIDWhenOneIsSet(t *testing.T) {
 	router.Use(httpserver.ObserveRequests(clock.Now, telemetry.RequestSpan(never)))
 	router.Get("/v1/ping", func(http.ResponseWriter, *http.Request) {})
 
-	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v1/ping", nil))
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/ping", nil))
 
 	spans := recorder.Ended()
 	if len(spans) != 1 {
@@ -160,7 +157,7 @@ func TestRequestSpanLeavesTheCorrelationAttributeOffWhenNoneIsSet(t *testing.T) 
 	router.Use(httpserver.ObserveRequests(clock.Now, telemetry.RequestSpan(never)))
 	router.Get("/v1/ping", func(http.ResponseWriter, *http.Request) {})
 
-	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v1/ping", nil))
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/ping", nil))
 
 	for _, kv := range recorder.Ended()[0].Attributes() {
 		if string(kv.Key) == "corr_id" {
@@ -174,8 +171,8 @@ func TestRequestSpanMarksServerErrorsAndUnmatchedRoutes(t *testing.T) {
 	router := chi.NewRouter()
 	router.Use(httpserver.ObserveRequests(clock.Now, telemetry.RequestSpan(never)))
 	router.Get("/boom", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadGateway) })
-	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/boom", nil))
-	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/nowhere/123", nil))
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/boom", nil))
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/nowhere/123", nil))
 	spans := recorder.Ended()
 	if len(spans) != 2 {
 		t.Fatalf("spans = %d, want 2", len(spans))
@@ -196,7 +193,7 @@ func TestRequestSpanSkipsTheRequestsItIsToldTo(t *testing.T) {
 	router.Use(httpserver.ObserveRequests(clock.Now, telemetry.RequestSpan(func(r *http.Request) bool { return r.URL.Path == "/health" })))
 	router.Get("/health", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+	router.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil))
 	if rec.Code != http.StatusOK || len(recorder.Ended()) != 0 {
 		t.Fatalf("status %d, spans %d; want 200 and no span", rec.Code, len(recorder.Ended()))
 	}
@@ -329,7 +326,7 @@ func TestStartStageRecordsAChildSpanOfTheRequestAndReturnsTheClockElapsed(t *tes
 		elapsed = stage.End(nil)
 	})
 
-	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v1/search", nil))
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/search", nil))
 
 	spans := recorder.Ended()
 	if len(spans) != 2 {

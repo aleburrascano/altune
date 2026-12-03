@@ -18,10 +18,7 @@ import (
 
 func blackHoleDatabase(t *testing.T) string {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	ln := timingtest.Listen(t)
 	var held []net.Conn
 	done := make(chan struct{})
 	go func() {

@@ -28,7 +28,7 @@ func mustPrune(t *testing.T, d *store) {
 func countWhere(t *testing.T, d *store, query string, args ...any) int {
 	t.Helper()
 	var n int
-	if err := d.raw.QueryRow(query, args...).Scan(&n); err != nil {
+	if err := d.raw.QueryRowContext(t.Context(), query, args...).Scan(&n); err != nil {
 		t.Fatalf("%s: %v", query, err)
 	}
 	return n
@@ -45,16 +45,16 @@ func mustMinutes(t *testing.T, d *store, series string, from, to time.Time) []do
 
 func seedPoints(t testing.TB, d *store, series string, points []domain.Point) {
 	t.Helper()
-	tx, err := d.raw.Begin()
+	tx, err := d.raw.BeginTx(t.Context(), nil)
 	if err != nil {
 		t.Fatalf("begin seed: %v", err)
 	}
-	insert, err := tx.Prepare("INSERT INTO points (bucket, series, at, value) VALUES ('reliability', ?, ?, ?)")
+	insert, err := tx.PrepareContext(t.Context(), "INSERT INTO points (bucket, series, at, value) VALUES ('reliability', ?, ?, ?)")
 	if err != nil {
 		t.Fatalf("prepare seed: %v", err)
 	}
 	for _, p := range points {
-		if _, err := insert.Exec(series, p.At.UnixMilli(), p.Value); err != nil {
+		if _, err := insert.ExecContext(t.Context(), series, p.At.UnixMilli(), p.Value); err != nil {
 			t.Fatalf("seed point: %v", err)
 		}
 	}
@@ -244,7 +244,7 @@ func TestAStoreFromBeforeRollupsFoldsItsRawHistoryOnFirstPrune(t *testing.T) {
 		t.Fatalf("open legacy: %v", err)
 	}
 	old := rollupNow.Add(-3 * 24 * time.Hour)
-	if _, err := legacy.Exec(`
+	if _, err := legacy.ExecContext(t.Context(), `
 CREATE TABLE points (bucket TEXT NOT NULL, series TEXT NOT NULL, at INTEGER NOT NULL, value REAL NOT NULL);
 CREATE INDEX points_bucket_series_at ON points (bucket, series, at);
 INSERT INTO points VALUES ('reliability', 'up', ?1, 1), ('reliability', 'up', ?2, 0), ('reliability', 'up', ?3, 1);`,

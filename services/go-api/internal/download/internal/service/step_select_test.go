@@ -136,7 +136,7 @@ func TestSelectStep_HealthyNoCandidates_StaysNoMatchFound(t *testing.T) {
 }
 
 func TestSelectStep_OutageDoesNotLeakIntoTheNextRun(t *testing.T) {
-	searchOutageThenSelect(t, throttled(), healthyButRejected())
+	_ = searchOutageThenSelect(t, throttled(), healthyButRejected())
 
 	err := searchOutageThenSelect(t, &searchSource{name: "quiet"}, healthyButRejected())
 

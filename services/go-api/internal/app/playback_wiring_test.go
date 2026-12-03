@@ -19,8 +19,9 @@ import (
 
 func putQueueState(t *testing.T, h http.Handler, token string) int {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodPut, "/v1/playback/queue-state",
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/v1/playback/queue-state",
 		strings.NewReader(`{"track_ids":[],"repeat_mode":"off","source_id":"library"}`))
+
 	req.RemoteAddr = "192.0.2.1:1234"
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")

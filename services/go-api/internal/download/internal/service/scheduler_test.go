@@ -237,7 +237,7 @@ func TestBackgroundScheduler_Schedule(t *testing.T) {
 		userId := ids.NewUserId(uuid.New())
 		trackId := ids.NewTrackId()
 
-		scheduler.Schedule(context.Background(), userId, trackId, "")
+		mustSchedule(t, scheduler.Schedule(context.Background(), userId, trackId, ""))
 
 		awaitIdle(t, scheduler, time.Sleep)
 		if inFlight := scheduler.Status(t.Context()).InFlight; inFlight != 0 {
@@ -263,7 +263,7 @@ func TestBackgroundScheduler_ScheduleMultiple_RespectsSemaphore(t *testing.T) {
 
 		for i := 0; i < numSchedules; i++ {
 			trackId := ids.NewTrackId()
-			scheduler.Schedule(context.Background(), userId, trackId, "")
+			mustSchedule(t, scheduler.Schedule(context.Background(), userId, trackId, ""))
 		}
 
 		awaitIdle(t, scheduler, time.Sleep)
@@ -691,7 +691,7 @@ func TestBackgroundScheduler_BoundsQueueDepthUnderBurst(t *testing.T) {
 		userId := ids.NewUserId(uuid.New())
 		const burst = 60
 		for i := 0; i < burst; i++ {
-			scheduler.Schedule(context.Background(), userId, ids.NewTrackId(), "")
+			_ = scheduler.Schedule(context.Background(), userId, ids.NewTrackId(), "")
 		}
 
 		<-ledger.started
@@ -765,7 +765,7 @@ func TestBackgroundScheduler_ThreadsCorrelationIDIntoJobContext(t *testing.T) {
 
 		const wantCorrID = "corr-xyz-345"
 		ctx := logging.ContextWithCorrelationID(context.Background(), wantCorrID)
-		scheduler.Schedule(ctx, ids.NewUserId(uuid.New()), ids.NewTrackId(), "")
+		mustSchedule(t, scheduler.Schedule(ctx, ids.NewUserId(uuid.New()), ids.NewTrackId(), ""))
 
 		awaitIdle(t, scheduler, time.Sleep)
 
@@ -807,9 +807,9 @@ func TestBackgroundScheduler_DispatchesToTheMatchingServiceEntryPoint(t *testing
 				scheduler := newTestScheduler(svc, 1, clock.Now)
 				defer scheduler.Shutdown(timingtest.CleanupContext(t))
 				if tc.wantSearch {
-					scheduler.ScheduleReplace(context.Background(), userId, track.ID)
+					mustSchedule(t, scheduler.ScheduleReplace(context.Background(), userId, track.ID))
 				} else {
-					scheduler.Schedule(context.Background(), userId, track.ID, "")
+					mustSchedule(t, scheduler.Schedule(context.Background(), userId, track.ID, ""))
 				}
 				awaitIdle(t, scheduler, time.Sleep)
 
@@ -865,9 +865,9 @@ func TestBackgroundScheduler_Schedule_DedupsConcurrentRun_ButReplaysAfterSettle(
 		userId := ids.NewUserId(uuid.New())
 		trackId := ids.NewTrackId()
 
-		scheduler.Schedule(context.Background(), userId, trackId, "")
+		mustSchedule(t, scheduler.Schedule(context.Background(), userId, trackId, ""))
 		<-ledger.started
-		scheduler.Schedule(context.Background(), userId, trackId, "")
+		_ = scheduler.Schedule(context.Background(), userId, trackId, "")
 
 		if got := ledger.calls.Load(); got != 1 {
 			t.Fatalf("GetByID calls while the first run is still in flight = %d, want 1 (no concurrent second run)", got)
@@ -942,7 +942,7 @@ func TestBackgroundScheduler_Schedule_AfterShutdown_NoOp(t *testing.T) {
 		cancel()
 		scheduler.Shutdown(ctx)
 
-		scheduler.Schedule(context.Background(), ids.NewUserId(uuid.New()), ids.NewTrackId(), "")
+		_ = scheduler.Schedule(context.Background(), ids.NewUserId(uuid.New()), ids.NewTrackId(), "")
 		awaitIdle(t, scheduler, time.Sleep)
 
 		if got := ledger.calls.Load(); got != 0 {
@@ -983,7 +983,7 @@ func TestBackgroundScheduler_Schedule_RecoversFromPanic(t *testing.T) {
 		scheduler := newTestScheduler(svc, 1, clock.Now)
 		defer scheduler.Shutdown(timingtest.CleanupContext(t))
 
-		scheduler.Schedule(context.Background(), ids.NewUserId(uuid.New()), ids.NewTrackId(), "")
+		mustSchedule(t, scheduler.Schedule(context.Background(), ids.NewUserId(uuid.New()), ids.NewTrackId(), ""))
 		awaitIdle(t, scheduler, time.Sleep)
 	})
 }
@@ -3455,6 +3455,13 @@ func TestBackgroundScheduler_APanickedUpgradeAtTheRunCapThatHoldsItsLeaseLeavesA
 
 	if got := storedTrack(t, ledger, track).Status; got != domain.TrackReady {
 		t.Errorf("status = %v, want ready: a failed upgrade never un-readies the playing file", got)
+	}
+}
+
+func mustSchedule(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatalf("schedule: %v", err)
 	}
 }
 

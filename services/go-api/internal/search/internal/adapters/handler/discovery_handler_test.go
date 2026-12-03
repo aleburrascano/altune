@@ -108,7 +108,7 @@ func (r *fakeSearchHistoryRepo) EraseSearchTextForUser(_ context.Context, _ ids.
 
 func discServe(t *testing.T, router chi.Router, method, path string, body io.Reader) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest(method, path, body)
+	req := httptest.NewRequestWithContext(t.Context(), method, path, body)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

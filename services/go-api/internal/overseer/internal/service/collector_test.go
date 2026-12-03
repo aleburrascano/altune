@@ -10,6 +10,7 @@ import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
 	"altune/go-api/internal/shared/background"
+	"altune/go-api/internal/shared/childprocess"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/timingtest"
@@ -25,7 +26,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -72,34 +72,33 @@ type running struct {
 	err    error
 }
 
-func freePort() (int, error) {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return 0, err
-	}
+func freePort(t *testing.T) (int, error) {
+	t.Helper()
+	l := timingtest.Listen(t)
 	port := l.Addr().(*net.TCPAddr).Port
 	return port, l.Close()
 }
 
-func launch(cfg *env.Config, buckets []domain.Bucket) (*running, error) {
-	port, err := freePort()
+func launch(t *testing.T, cfg *env.Config, buckets []domain.Bucket) (*running, error) {
+	t.Helper()
+	port, err := freePort(t)
 	if err != nil {
 		return nil, err
 	}
 	cfg.Host, cfg.Port = "127.0.0.1", port
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	a := newApp(ctx, cfg, buckets)
 	r := &running{cfg: cfg, base: fmt.Sprintf("http://127.0.0.1:%d", port), cancel: cancel, done: make(chan struct{})}
 	go func() {
 		r.err = a.Run(ctx)
 		close(r.done)
 	}()
-	return r, r.awaitServing()
+	return r, r.awaitServing(ctx)
 }
 
-func (r *running) awaitServing() error {
+func (r *running) awaitServing(ctx context.Context) error {
 	served := func() bool {
-		if _, _, err := r.get("/health", ""); err == nil {
+		if _, _, err := r.get(ctx, "/health", ""); err == nil {
 			return true
 		}
 		return isClosed(r.done)
@@ -114,8 +113,8 @@ func (r *running) awaitServing() error {
 	return fmt.Errorf("the app did not answer /health within %v", serveWait)
 }
 
-func (r *running) get(path, token string) (int, []byte, error) {
-	req, err := http.NewRequest(http.MethodGet, r.base+path, nil)
+func (r *running) get(ctx context.Context, path, token string) (int, []byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.base+path, nil)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -142,7 +141,7 @@ func (r *running) stop(within time.Duration) error {
 
 func boot(t *testing.T, cfg *env.Config, buckets ...domain.Bucket) *running {
 	t.Helper()
-	r, err := launch(cfg, buckets)
+	r, err := launch(t, cfg, buckets)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +165,7 @@ type healthBody struct {
 
 func (r *running) health(t *testing.T) (int, healthBody) {
 	t.Helper()
-	code, body, err := r.get("/health", "")
+	code, body, err := r.get(t.Context(), "/health", "")
 	if err != nil {
 		t.Fatalf("GET /health: %v", err)
 	}
@@ -193,7 +192,7 @@ func (r *running) ownerGet(t *testing.T, path string) []byte {
 	if err != nil {
 		t.Fatalf("sign owner token: %v", err)
 	}
-	code, body, err := r.get(path, token)
+	code, body, err := r.get(t.Context(), path, token)
 	if err != nil || code != http.StatusOK {
 		t.Fatalf("GET %s as the owner = %d %q, %v; want 200", path, code, body, err)
 	}
@@ -553,21 +552,19 @@ func (s *startedBucket) Start(ctx context.Context) {
 
 var ownerHealthDir = flag.String("owner-health-dir", "", "serve one app, write its GET /api/health body into this dir and exit")
 
-func TestMain(m *testing.M) {
-	flag.Parse()
+func TestOwnerHealthWriter(t *testing.T) {
 	if *ownerHealthDir == "" {
-		os.Exit(m.Run())
+		t.Skip("runs only as the fresh process of ownerHealthInAFreshProcess")
 	}
-	if err := writeOwnerHealth(*ownerHealthDir); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+	if err := writeOwnerHealth(t, *ownerHealthDir); err != nil {
+		t.Fatal(err)
 	}
-	os.Exit(0)
 }
 
-func writeOwnerHealth(dir string) error {
+func writeOwnerHealth(t *testing.T, dir string) error {
+	t.Helper()
 	cfg := testConfig(filepath.Join(dir, "history.db"))
-	r, err := launch(cfg, nil)
+	r, err := launch(t, cfg, nil)
 	if err != nil {
 		return err
 	}
@@ -575,7 +572,7 @@ func writeOwnerHealth(dir string) error {
 	if err != nil {
 		return errors.Join(err, r.stop(stopWait))
 	}
-	code, body, err := r.get("/api/health", token)
+	code, body, err := r.get(t.Context(), "/api/health", token)
 	if err = errors.Join(err, r.stop(stopWait)); err != nil {
 		return err
 	}
@@ -594,15 +591,14 @@ type ownerHealth struct {
 func ownerHealthInAFreshProcess(t *testing.T, mode string, env ...string) ownerHealth {
 	t.Helper()
 	dir := t.TempDir()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	child := exec.CommandContext(ctx, os.Args[0], "-owner-health-dir="+dir)
-	child.Env = append(withoutOverseerEnv(os.Environ()), env...)
-	out, err := child.CombinedOutput()
+	stdout, stderr, err := childprocess.RunWithEnv(ctx, env, os.Args[0], "-test.run=^TestOwnerHealthWriter$", "-owner-health-dir="+dir)
+	out := stdout + stderr
 	if err != nil {
 		t.Fatalf("the app in a fresh process failed: %v\n%s", err, out)
 	}
-	if !strings.Contains(string(out), "mode="+mode) {
+	if !strings.Contains(out, "mode="+mode) {
 		t.Fatalf("the fresh process did not select the %s token source:\n%s", mode, out)
 	}
 	body, err := os.ReadFile(filepath.Join(dir, "owner-health.json"))
@@ -614,16 +610,6 @@ func ownerHealthInAFreshProcess(t *testing.T, mode string, env ...string) ownerH
 		t.Fatalf("GET /api/health body %q: %v", body, err)
 	}
 	return h
-}
-
-func withoutOverseerEnv(environ []string) []string {
-	var kept []string
-	for _, kv := range environ {
-		if !strings.HasPrefix(kv, "OVERSEER_") {
-			kept = append(kept, kv)
-		}
-	}
-	return kept
 }
 
 func TestOwnerHealthReportsARefreshingCredentialsOwnState(t *testing.T) {

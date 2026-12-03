@@ -24,7 +24,7 @@ func TestHandleCreatePlaylist_IdempotencyKey(t *testing.T) {
 	rig := newWriteRig(clock.Now)
 	user := librarytest.UserId()
 	send := func(key string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodPost, "/playlists/", jsonBody(t, map[string]string{"name": "Road trip"}))
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/playlists/", jsonBody(t, map[string]string{"name": "Road trip"}))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set(httpserver.IdempotencyKeyHeader, key)
 		return sendAs(rig.router, req, user)
@@ -880,7 +880,7 @@ func TestPlaylistWrites_LeaveReadsAndRemovalsUnthrottled(t *testing.T) {
 	}
 	assertWriteThrottled(t, rig.addTrackToPlaylist(t, user, playlistId, trackId), "1")
 
-	req := httptest.NewRequest(http.MethodGet, "/playlists/", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/playlists/", nil)
 	req.Header.Set("Authorization", "Bearer "+user.String())
 	list := httptest.NewRecorder()
 	rig.router.ServeHTTP(list, req)
@@ -888,7 +888,7 @@ func TestPlaylistWrites_LeaveReadsAndRemovalsUnthrottled(t *testing.T) {
 		t.Fatalf("list with a spent write budget = %d, want 200 (%s)", list.Code, list.Body.String())
 	}
 
-	req = httptest.NewRequest(http.MethodDelete, "/playlists/"+playlistId.String()+"/tracks/"+trackId.String(), nil)
+	req = httptest.NewRequestWithContext(t.Context(), http.MethodDelete, "/playlists/"+playlistId.String()+"/tracks/"+trackId.String(), nil)
 	req.Header.Set("Authorization", "Bearer "+user.String())
 	remove := httptest.NewRecorder()
 	rig.router.ServeHTTP(remove, req)

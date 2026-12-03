@@ -20,7 +20,7 @@ import (
 func TestStatusForCode_IsTheStatusTheErrorWriterSends(t *testing.T) {
 	for _, code := range apierror.Catalog() {
 		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 
 		httpserver.HandleServiceError(rec, req, apierror.NewError(code, "x"))
 
@@ -117,8 +117,8 @@ func decodeProblem(t *testing.T, rec *httptest.ResponseRecorder) httpserver.Prob
 	return p
 }
 
-func requestWithCorrelationID(id string) *http.Request {
-	r := httptest.NewRequest(http.MethodPost, "/v1/favorites", nil)
+func requestWithCorrelationID(t *testing.T, id string) *http.Request {
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/favorites", nil)
 	return r.WithContext(logging.ContextWithCorrelationID(r.Context(), id))
 }
 
@@ -126,7 +126,7 @@ func TestHandleServiceError_AnswersACodedErrorWithAProblemCarryingTheCorrelation
 	rec := httptest.NewRecorder()
 	err := fmt.Errorf("add favorite for user 7: %w", apierror.NewError(apierror.CodeDiscoveryFavoritesFull, "favorites are full: at most 50 per account"))
 
-	httpserver.HandleServiceError(rec, requestWithCorrelationID("ab12cd34"), err)
+	httpserver.HandleServiceError(rec, requestWithCorrelationID(t, "ab12cd34"), err)
 
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("status = %d, want 409", rec.Code)
@@ -144,7 +144,7 @@ func TestHandleServiceError_AnswersACodedErrorWithAProblemCarryingTheCorrelation
 func TestHandleServiceError_KeepsTheDetailAndCodeTodaysClientReads(t *testing.T) {
 	rec := httptest.NewRecorder()
 
-	httpserver.HandleServiceError(rec, httptest.NewRequest(http.MethodGet, "/x", nil), apierror.NewError(apierror.CodeCatalogTrackNotFound, "track not found"))
+	httpserver.HandleServiceError(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", nil), apierror.NewError(apierror.CodeCatalogTrackNotFound, "track not found"))
 
 	var legacy struct {
 		Detail string `json:"detail"`
@@ -180,7 +180,7 @@ func TestHandleServiceError_AnswersEveryCatalogCodeWithTheStatusOfItsKind(t *tes
 		}
 		rec := httptest.NewRecorder()
 
-		httpserver.HandleServiceError(rec, httptest.NewRequest(http.MethodGet, "/x", nil), apierror.NewError(code, ""))
+		httpserver.HandleServiceError(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", nil), apierror.NewError(code, ""))
 
 		p := decodeProblem(t, rec)
 		if rec.Code != want || p.Status != want || p.Code != code.String() || p.Title != code.Title() || p.Detail != code.Title() {
@@ -192,7 +192,7 @@ func TestHandleServiceError_AnswersEveryCatalogCodeWithTheStatusOfItsKind(t *tes
 func TestHandleServiceError_HidesAnUntypedErrorBehindInternal(t *testing.T) {
 	rec := httptest.NewRecorder()
 
-	httpserver.HandleServiceError(rec, httptest.NewRequest(http.MethodGet, "/x", nil), errors.New("pq: password authentication failed for user altune"))
+	httpserver.HandleServiceError(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", nil), errors.New("pq: password authentication failed for user altune"))
 
 	p := decodeProblem(t, rec)
 	if rec.Code != http.StatusInternalServerError || p.Code != "internal" || p.Detail != "internal server error" {
@@ -207,7 +207,7 @@ func TestHandleServiceError_ClientThatLeftGetsNoBodyAndNoErrorLine(t *testing.T)
 	ring := captureLogs(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	r := httptest.NewRequest(http.MethodGet, "/v1/library", nil).WithContext(ctx)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/library", nil).WithContext(ctx)
 	rec := httptest.NewRecorder()
 
 	httpserver.HandleServiceError(rec, r, fmt.Errorf("list tracks: %w", context.Canceled))
@@ -228,7 +228,7 @@ func TestHandleServiceError_RequestPastItsDeadlineGets504Timeout(t *testing.T) {
 	ring := captureLogs(t)
 	ctx, cancel := context.WithDeadline(context.Background(), clock.Now().Add(-time.Second))
 	defer cancel()
-	r := httptest.NewRequest(http.MethodGet, "/v1/search", nil).WithContext(ctx)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/search", nil).WithContext(ctx)
 	rec := httptest.NewRecorder()
 
 	httpserver.HandleServiceError(rec, r, fmt.Errorf("query: %w", context.DeadlineExceeded))
@@ -248,7 +248,7 @@ func TestHandleServiceError_RequestPastItsDeadlineGets504Timeout(t *testing.T) {
 func TestHandleServiceError_CodedErrorWinsOverAnExpiredDeadline(t *testing.T) {
 	ctx, cancel := context.WithDeadline(context.Background(), clock.Now().Add(-time.Second))
 	defer cancel()
-	r := httptest.NewRequest(http.MethodGet, "/x", nil).WithContext(ctx)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", nil).WithContext(ctx)
 	rec := httptest.NewRecorder()
 
 	httpserver.HandleServiceError(rec, r, apierror.NewError(apierror.CodeCatalogTemporarilyDown, ""))
@@ -261,7 +261,7 @@ func TestHandleServiceError_CodedErrorWinsOverAnExpiredDeadline(t *testing.T) {
 func TestHandleServiceError_ARefusalStaysARefusalAfterTheClientLeft(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	r := httptest.NewRequest(http.MethodGet, "/x", nil).WithContext(ctx)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", nil).WithContext(ctx)
 	rec := httptest.NewRecorder()
 
 	httpserver.HandleServiceError(rec, r, apierror.NewError(apierror.CodeObservePrincipalRequired, ""))
@@ -277,7 +277,7 @@ func TestHandleServiceError_InternalCancellationOrTimeoutIsAFaultWhileTheRequest
 			ring := captureLogs(t)
 			rec := httptest.NewRecorder()
 
-			httpserver.HandleServiceError(rec, httptest.NewRequest(http.MethodGet, "/x", nil), fmt.Errorf("provider call: %w", cause))
+			httpserver.HandleServiceError(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", nil), fmt.Errorf("provider call: %w", cause))
 
 			if p := decodeProblem(t, rec); rec.Code != http.StatusInternalServerError || p.Code != "internal" {
 				t.Errorf("answered %d %+v, want 500 internal", rec.Code, p)
@@ -294,7 +294,7 @@ func TestHandleServiceError_LogsAServerFaultOnceAtErrorWithItsCause(t *testing.T
 	cause := errors.New("dial tcp 10.0.0.5:5432: connection refused")
 	err := fmt.Errorf("load track 42: %w", cause)
 
-	httpserver.HandleServiceError(httptest.NewRecorder(), requestWithCorrelationID("ff00ff00"), err)
+	httpserver.HandleServiceError(httptest.NewRecorder(), requestWithCorrelationID(t, "ff00ff00"), err)
 
 	errs := recordsAtLevel(ring, slog.LevelError)
 	if len(errs) != 1 || errs[0].Message != "request.failed" {
@@ -314,7 +314,7 @@ func TestHandleServiceError_LogsAServerFaultOnceAtErrorWithItsCause(t *testing.T
 func TestHandleServiceError_LogsAClientFaultAtInfoOnly(t *testing.T) {
 	ring := captureLogs(t)
 
-	httpserver.HandleServiceError(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/v1/favorites", nil), apierror.NewError(apierror.CodeDiscoveryFavoritesFull, ""))
+	httpserver.HandleServiceError(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/favorites", nil), apierror.NewError(apierror.CodeDiscoveryFavoritesFull, ""))
 
 	logged := onlyRecord(t, ring, "request.rejected")
 	if logged.Level != slog.LevelInfo.String() || logged.Attrs["status"] != "409" || logged.Attrs["code"] != "discovery.favorites_full" {
@@ -328,7 +328,7 @@ func TestHandleServiceError_LogsAClientFaultAtInfoOnly(t *testing.T) {
 func TestHandleServiceError_SetsRetryAfterFromTheError(t *testing.T) {
 	rec := httptest.NewRecorder()
 
-	httpserver.HandleServiceError(rec, httptest.NewRequest(http.MethodGet, "/x", nil), apierror.NewError(apierror.CodePlaybackUnavailable, "").WithRetryAfter(1500*time.Millisecond))
+	httpserver.HandleServiceError(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", nil), apierror.NewError(apierror.CodePlaybackUnavailable, "").WithRetryAfter(1500*time.Millisecond))
 
 	if got := rec.Header().Get("Retry-After"); got != "2" {
 		t.Errorf("Retry-After = %q, want 2", got)
@@ -342,7 +342,7 @@ func TestHandleServiceError_KeepsARetryAfterTheCallerAlreadySet(t *testing.T) {
 	rec := httptest.NewRecorder()
 	rec.Header().Set("Retry-After", "30")
 
-	httpserver.HandleServiceError(rec, httptest.NewRequest(http.MethodGet, "/x", nil), apierror.NewError(apierror.CodeDiscoveryRateLimited, "").WithRetryAfter(time.Second))
+	httpserver.HandleServiceError(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", nil), apierror.NewError(apierror.CodeDiscoveryRateLimited, "").WithRetryAfter(time.Second))
 
 	if got := rec.Header().Get("Retry-After"); got != "30" {
 		t.Errorf("Retry-After = %q, want the caller's 30", got)
@@ -352,7 +352,7 @@ func TestHandleServiceError_KeepsARetryAfterTheCallerAlreadySet(t *testing.T) {
 func TestHandleServiceError_SetsNoRetryAfterWithoutAWait(t *testing.T) {
 	rec := httptest.NewRecorder()
 
-	httpserver.HandleServiceError(rec, httptest.NewRequest(http.MethodGet, "/x", nil), apierror.NewError(apierror.CodeDiscoveryRateLimited, ""))
+	httpserver.HandleServiceError(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", nil), apierror.NewError(apierror.CodeDiscoveryRateLimited, ""))
 
 	if got := rec.Header().Get("Retry-After"); got != "" {
 		t.Errorf("Retry-After = %q, want none", got)
@@ -363,7 +363,7 @@ func TestHandleServiceError_AnErrorCarryingItsOwnStatusIsStillInternal(t *testin
 	rec := httptest.NewRecorder()
 	err := fmt.Errorf("create issue: %w", &selfDescribedTestError{cause: errors.New("dial tcp api.github.com: connection refused")})
 
-	httpserver.HandleServiceError(rec, httptest.NewRequest(http.MethodPost, "/v1/feedback", nil), err)
+	httpserver.HandleServiceError(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/feedback", nil), err)
 
 	p := decodeProblem(t, rec)
 	if rec.Code != http.StatusInternalServerError || p.Code != "internal" || p.Detail != "internal server error" {

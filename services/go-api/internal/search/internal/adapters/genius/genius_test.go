@@ -21,7 +21,7 @@ func TestGeniusArtworkResolver_Resolve_Song(t *testing.T) {
 			t.Errorf("Authorization header: got %q, want %q", auth, "Bearer test-token-123")
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"response": {
 				"hits": [{
 					"result": {
@@ -51,7 +51,7 @@ func TestGeniusArtworkResolver_Resolve_Song(t *testing.T) {
 func TestGeniusArtworkResolver_Resolve_Song_FallbackToHeader(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"response": {
 				"hits": [{
 					"result": {
@@ -81,7 +81,7 @@ func TestGeniusArtworkResolver_Resolve_Song_FallbackToHeader(t *testing.T) {
 func TestGeniusArtworkResolver_Resolve_Artist(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"response": {
 				"hits": [{
 					"result": {
@@ -109,7 +109,7 @@ func TestGeniusArtworkResolver_Resolve_Artist(t *testing.T) {
 func TestGeniusArtworkResolver_Resolve_SkipsDefaultImages(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"response": {
 				"hits": [{
 					"result": {
@@ -243,7 +243,7 @@ func songCatalogServer(t *testing.T, routes map[string]string) *httptest.Server 
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(body))
+		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(server.Close)
 	return server
@@ -290,7 +290,7 @@ func TestSongCatalog_ArtistSongs_StopsAtThePageCap(t *testing.T) {
 	pages := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		pages++
-		fmt.Fprintf(w, `{"response":{"next_page":%d,"songs":[]}}`, pages+1)
+		_, _ = fmt.Fprintf(w, `{"response":{"next_page":%d,"songs":[]}}`, pages+1)
 	}))
 	defer server.Close()
 	catalog := genius.NewSongCatalog(contracttest.NewClient(server.URL), "tok")
@@ -311,7 +311,7 @@ func TestSongCatalog_ArtistSongs_AFailedLaterPageIsAFailureWithNoSongs(t *testin
 			http.Error(w, "boom", http.StatusInternalServerError)
 			return
 		}
-		fmt.Fprint(w, `{"response":{"next_page":2,"songs":[{"id":1,"title":"A","primary_artist":{"id":7}}]}}`)
+		_, _ = fmt.Fprint(w, `{"response":{"next_page":2,"songs":[{"id":1,"title":"A","primary_artist":{"id":7}}]}}`)
 	}))
 	defer server.Close()
 	catalog := genius.NewSongCatalog(contracttest.NewClient(server.URL), "tok")
@@ -371,7 +371,7 @@ func TestGeniusArtworkResolver_Resolve_MalformedHitFailsTheResponse(t *testing.T
 	} {
 		t.Run(name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				w.Write([]byte(body))
+				_, _ = w.Write([]byte(body))
 			}))
 			defer server.Close()
 

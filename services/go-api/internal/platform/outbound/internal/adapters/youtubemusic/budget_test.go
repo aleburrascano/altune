@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/platform/outbound/internal/adapters/egress"
 	"altune/go-api/internal/platform/outbound/internal/adapters/youtubemusic"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"net/http"
@@ -72,7 +73,7 @@ func TestBudgetTransport_A403MakesTheNextCallWaitForTheCooldown(t *testing.T) {
 	client := &http.Client{Transport: budget.Transport(http.DefaultTransport)}
 
 	get := func() int {
-		resp, err := client.Get(upstream.URL)
+		resp, err := timingtest.GetVia(t, client, upstream.URL)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -110,7 +111,7 @@ func TestBudgetTransport_FailsClosedWhenRedisIsDown(t *testing.T) {
 	}))
 	t.Cleanup(upstream.Close)
 	client := &http.Client{Transport: budget.Transport(nil)}
-	if resp, err := client.Get(upstream.URL); err == nil {
+	if resp, err := timingtest.GetVia(t, client, upstream.URL); err == nil {
 		_ = resp.Body.Close()
 		t.Fatal("expected an error with redis down")
 	}
@@ -168,7 +169,7 @@ func TestToolClient_PacesThroughTheSharedBucket(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := clock.Now()
-	resp, err := client.Get(upstream.URL)
+	resp, err := timingtest.GetVia(t, client, upstream.URL)
 	if err == nil {
 		_ = resp.Body.Close()
 	}

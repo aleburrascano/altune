@@ -138,7 +138,7 @@ func TestAssemble_ServesHealthStartsTheJobsAndShutsDownCleanly(t *testing.T) {
 	}
 
 	rec := httptest.NewRecorder()
-	assembly.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+	assembly.Handler().ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil))
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"ok"`) {
 		t.Errorf("GET /health = %d %s, want 200 ok with a reachable database", rec.Code, rec.Body)
 	}
@@ -221,7 +221,7 @@ func TestAssemble_AnUnreachableDatabaseDegradesHealth(t *testing.T) {
 	}
 
 	rec := httptest.NewRecorder()
-	assembly.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+	assembly.Handler().ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil))
 	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), `"status":"degraded"`) {
 		t.Errorf("GET /health with an unreachable database = %d %s, want 503 degraded", rec.Code, rec.Body)
 	}

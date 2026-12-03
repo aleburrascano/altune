@@ -32,7 +32,7 @@ func serveObserveHealth(t *testing.T, probe func(context.Context) handler.Depend
 	r := chi.NewRouter()
 	observe(handler.Deps{Health: probe}).Register(r)
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+	r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil))
 	return rec
 }
 

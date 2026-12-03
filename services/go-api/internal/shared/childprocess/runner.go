@@ -20,7 +20,17 @@ func Run(ctx context.Context, name string, args ...string) (stdout, stderr strin
 }
 
 func RunCapture(ctx context.Context, name string, args ...string) (stdout, stderr string, stdoutTruncated bool, err error) {
+	return runCapture(ctx, nil, name, args...)
+}
+
+func RunWithEnv(ctx context.Context, env []string, name string, args ...string) (stdout, stderr string, err error) {
+	stdout, stderr, _, err = runCapture(ctx, env, name, args...)
+	return stdout, stderr, err
+}
+
+func runCapture(ctx context.Context, env []string, name string, args ...string) (stdout, stderr string, stdoutTruncated bool, err error) {
 	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Env = env
 	setProcessGroup(cmd)
 	cmd.WaitDelay = orphanWaitDelay
 	stdoutBuf := &capWriter{limit: MaxCaptureBytes}

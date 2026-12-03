@@ -36,7 +36,7 @@ func TestMusicBrainzAdapter_SearchStructured_Recordings(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"recordings": [{
 				"id": "abc-123-def",
 				"title": "Paranoid Android",
@@ -98,7 +98,7 @@ func TestMusicBrainzAdapter_SearchStructured_Artists(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"artists": [{
 				"id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
 				"name": "Radiohead",
@@ -158,7 +158,7 @@ func TestMusicBrainzAdapter_SearchStructured_ReleaseGroups(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"release-groups": [{
 				"id": "rg-001-abc",
 				"title": "OK Computer",
@@ -203,9 +203,9 @@ func TestMusicBrainzAdapter_SearchStructured_RecordingsRequestISRCs(t *testing.T
 		receivedQuery = r.URL.RawQuery
 		w.Header().Set("Content-Type", "application/json")
 		if strings.HasPrefix(r.URL.Path, "/ws/2/recording") {
-			w.Write([]byte(`{"recordings": []}`))
+			_, _ = w.Write([]byte(`{"recordings": []}`))
 		} else if strings.HasPrefix(r.URL.Path, "/ws/2/artist") {
-			w.Write([]byte(`{"artists": []}`))
+			_, _ = w.Write([]byte(`{"artists": []}`))
 		} else {
 			http.NotFound(w, r)
 		}
@@ -216,7 +216,7 @@ func TestMusicBrainzAdapter_SearchStructured_RecordingsRequestISRCs(t *testing.T
 
 	t.Run("recording search includes inc=isrcs", func(t *testing.T) {
 		receivedQuery = ""
-		adapter.SearchStructured(context.Background(), "test", "", map[domain.ResultKind]bool{
+		_, _ = adapter.SearchStructured(context.Background(), "test", "", map[domain.ResultKind]bool{
 			domain.ResultKindTrack: true,
 		})
 		if !strings.Contains(receivedQuery, "inc=isrcs") {
@@ -226,7 +226,7 @@ func TestMusicBrainzAdapter_SearchStructured_RecordingsRequestISRCs(t *testing.T
 
 	t.Run("artist search omits inc=isrcs", func(t *testing.T) {
 		receivedQuery = ""
-		adapter.SearchStructured(context.Background(), "test", "", map[domain.ResultKind]bool{
+		_, _ = adapter.SearchStructured(context.Background(), "test", "", map[domain.ResultKind]bool{
 			domain.ResultKindArtist: true,
 		})
 		if strings.Contains(receivedQuery, "inc=isrcs") {
@@ -245,7 +245,7 @@ func TestMusicBrainzAdapter_ReleaseGroupTitles_paginates(t *testing.T) {
 		offsets = append(offsets, r.URL.Query().Get("offset"))
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Query().Get("offset") == "0" {
-			w.Write([]byte(`{
+			_, _ = w.Write([]byte(`{
 				"release-group-count": 3,
 				"release-groups": [
 					` + mbReleaseGroupJSON("rg-1", "First", "Che", "mbid-che") + `,
@@ -254,7 +254,7 @@ func TestMusicBrainzAdapter_ReleaseGroupTitles_paginates(t *testing.T) {
 			}`))
 			return
 		}
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"release-group-count": 3,
 			"release-groups": [` + mbReleaseGroupJSON("rg-3", "Third", "Che", "mbid-che") + `]
 		}`))
@@ -662,7 +662,7 @@ func TestMusicBrainzAdapter_SearchStructured_escapesLuceneMetacharacters(t *test
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rawQuery = r.URL.RawQuery
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"artists": []}`))
+		_, _ = w.Write([]byte(`{"artists": []}`))
 	}))
 	defer server.Close()
 
@@ -689,7 +689,7 @@ func TestMusicBrainzAdapter_ResolveArtistIdentity_escapesLuceneMetacharacters(t 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rawQuery = r.URL.RawQuery
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"artists": []}`))
+		_, _ = w.Write([]byte(`{"artists": []}`))
 	}))
 	defer server.Close()
 

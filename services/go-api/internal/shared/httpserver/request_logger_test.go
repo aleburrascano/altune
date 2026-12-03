@@ -20,9 +20,9 @@ import (
 func TestRequestLogger_DoesNotPanic(t *testing.T) {
 	handler := httpserver.RequestLogger(clock.Now)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("ok"))
+		_, _ = w.Write([]byte("ok"))
 	}))
-	req := httptest.NewRequest(http.MethodGet, "/health", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil)
 	rec := httptest.NewRecorder()
 
 	handler.ServeHTTP(rec, req)
@@ -41,7 +41,7 @@ func TestRequestLogger_LogsTheRoutePatternAndTheUserTheHandlerRecorded(t *testin
 		w.WriteHeader(http.StatusNoContent)
 	})
 
-	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/tracks/abc-123", nil))
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/tracks/abc-123", nil))
 
 	complete := onlyRecord(t, ring, "request.complete")
 	if complete.Attrs["route"] != "/tracks/{trackId}" || complete.Attrs["path"] != "/tracks/abc-123" || complete.Attrs["user_id"] != "user-7" {
@@ -60,7 +60,7 @@ func TestRequestLogger_EveryLineOfARequestCarriesTheUserAndRouteOnceRecorded(t *
 		w.WriteHeader(http.StatusNoContent)
 	})
 
-	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/tracks/abc-123", nil))
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/tracks/abc-123", nil))
 
 	before := onlyRecord(t, ring, "before.auth")
 	if _, present := before.Attrs["user_id"]; present || before.Attrs["route"] != "/tracks/{trackId}" {
@@ -78,7 +78,7 @@ func TestRequestLogger_AnUnmatchedRouteIsOneBucketAndAnAnonymousRequestHasNoUser
 	router.Use(httpserver.RequestLogger(clock.Now))
 	router.Get("/health", func(http.ResponseWriter, *http.Request) {})
 
-	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/no/such/route", nil))
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/no/such/route", nil))
 
 	complete := onlyRecord(t, ring, "request.complete")
 	if complete.Attrs["route"] != "unmatched" {
@@ -97,7 +97,7 @@ func TestRequestLogger_TracksStatusCode(t *testing.T) {
 	handler := httpserver.RequestLogger(clock.Now)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 	}))
-	req := httptest.NewRequest(http.MethodGet, "/missing", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/missing", nil)
 	rec := httptest.NewRecorder()
 
 	handler.ServeHTTP(rec, req)
@@ -114,7 +114,7 @@ func TestRequestLogger_RawQueryAbsentFromRing(t *testing.T) {
 	handler := httpserver.RequestLogger(clock.Now)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
-	req := httptest.NewRequest(http.MethodGet, "/v1/discovery/search?q="+secret+"&limit=5", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/discovery/search?q="+secret+"&limit=5", nil)
 
 	handler.ServeHTTP(httptest.NewRecorder(), req)
 
@@ -141,7 +141,7 @@ func completedRequest(t *testing.T, h http.HandlerFunc) map[string]any {
 	t.Helper()
 	out := logging.CaptureJSON(t, slog.LevelDebug)
 
-	httpserver.RequestLogger(clock.Now)(h).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v1/probe", nil))
+	httpserver.RequestLogger(clock.Now)(h).ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/probe", nil))
 
 	dec := json.NewDecoder(strings.NewReader(out.String()))
 	for dec.More() {
@@ -193,7 +193,7 @@ func TestRequestLogger_WritesOneLinePerRequest(t *testing.T) {
 
 	httpserver.RequestLogger(clock.Now)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
-	})).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v1/probe", nil))
+	})).ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/probe", nil))
 
 	if got := ring.Snapshot(); len(got) != 1 || got[0].Message != "request.complete" {
 		t.Errorf("records = %+v, want only request.complete", got)
@@ -207,7 +207,7 @@ func TestRequestLogger_LogsTheDurationTheInjectedClockMeasured(t *testing.T) {
 	httpserver.RequestLogger(manual.Func())(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		manual.Advance(1500 * time.Millisecond)
 		w.WriteHeader(http.StatusOK)
-	})).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v1/probe", nil))
+	})).ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/probe", nil))
 
 	complete := onlyRecord(t, ring, "request.complete")
 	if got := complete.Attrs[logging.KeyDurationMS]; got != "1500" {

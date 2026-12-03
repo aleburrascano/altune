@@ -280,7 +280,7 @@ func TestHandleCreateTrack_NulByteRejected(t *testing.T) {
 func TestHandleCreateTrack_NulByteInIdempotencyKeyRejected(t *testing.T) {
 	router := trackRoutesWith(memory.NewTrackRepo(), trackDeps{scheduler: &memory.Scheduler{}})
 	body := handler.CreateTrackRequest{Title: "Title", Artist: "Artist"}
-	req := httptest.NewRequest(http.MethodPost, "/tracks", jsonBody(t, body))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/tracks", jsonBody(t, body))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+librarytest.UserId().String())
 	req.Header.Set("Idempotency-Key", "a\x00b")

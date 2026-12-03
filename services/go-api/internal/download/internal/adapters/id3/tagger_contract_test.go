@@ -84,7 +84,7 @@ func TestTagger_WritesTags(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reopen tagged file: %v", err)
 	}
-	defer tag.Close()
+	defer func() { _ = tag.Close() }()
 
 	if got := tag.Title(); got != "Blinding Lights" {
 		t.Errorf("title = %q, want %q", got, "Blinding Lights")
@@ -109,7 +109,7 @@ func TestTagger_WritesTheISRCFrame(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reopen tagged file: %v", err)
 	}
-	defer tag.Close()
+	defer func() { _ = tag.Close() }()
 	if got := tag.GetTextFrame("TSRC").Text; got != "USRC17607839" {
 		t.Errorf("TSRC = %q, want USRC17607839", got)
 	}

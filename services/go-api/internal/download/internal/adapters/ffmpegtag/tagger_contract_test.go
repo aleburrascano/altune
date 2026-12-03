@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/download/internal/adapters/ffmpegtag"
 	"altune/go-api/internal/download/internal/adapters/id3"
 	"altune/go-api/internal/download/internal/domain"
+	"altune/go-api/internal/shared/childprocess"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -154,33 +155,9 @@ func TestTagger_EmbedsTheISRCWithoutMovingTheStandardTags(t *testing.T) {
 	}
 	dir := t.TempDir()
 	source := filepath.Join(dir, "source.m4a")
-	if out, err := exec.Command(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "-c:a", "aac", source).CombinedOutput(); err != nil {
-		t.Fatalf("make fixture: %v %s", err, out)
-	}
-	probe := func(path string) map[string]string {
-		out, err := exec.Command(ffprobe, "-v", "error", "-show_entries", "format_tags", "-of", "json", path).Output()
-		if err != nil {
-			t.Fatalf("ffprobe %s: %v", path, err)
-		}
-		var parsed struct {
-			Format struct {
-				Tags map[string]string `json:"tags"`
-			} `json:"format"`
-		}
-		if err := json.Unmarshal(out, &parsed); err != nil {
-			t.Fatal(err)
-		}
-		tags := map[string]string{}
-		for k, v := range parsed.Format.Tags {
-			tags[strings.ToLower(k)] = v
-		}
-		return tags
-	}
-	decodes := func(path string) {
-		if out, err := exec.Command(ffmpeg, "-v", "error", "-i", path, "-f", "null", "-").CombinedOutput(); err != nil || len(out) != 0 {
-			t.Fatalf("decode %s: %v %s", path, err, out)
-		}
-	}
+	probeRun(t, ffmpeg, "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "-c:a", "aac", source)
+	probe := func(path string) map[string]string { return probeFormatTags(t, ffprobe, path) }
+	decodes := func(path string) { probeDecodesCleanly(t, ffmpeg, path) }
 
 	withISRC := filepath.Join(dir, "with.m4a")
 	without := filepath.Join(dir, "without.m4a")
@@ -233,16 +210,16 @@ func probeTools(t *testing.T) (ffmpeg, ffprobe string) {
 
 func probeRun(t *testing.T, name string, args ...string) []byte {
 	t.Helper()
-	out, err := exec.Command(name, args...).CombinedOutput()
+	stdout, stderr, err := childprocess.Run(t.Context(), name, args...)
 	if err != nil {
-		t.Fatalf("%s %q: %v %s", name, args, err, out)
+		t.Fatalf("%s %q: %v %s%s", name, args, err, stdout, stderr)
 	}
-	return out
+	return []byte(stdout + stderr)
 }
 
 func probeFormatTags(t *testing.T, ffprobe, path string) map[string]string {
 	t.Helper()
-	out, err := exec.Command(ffprobe, "-v", "error", "-show_entries", "format_tags", "-of", "json", path).Output()
+	out, _, err := childprocess.Run(t.Context(), ffprobe, "-v", "error", "-show_entries", "format_tags", "-of", "json", path)
 	if err != nil {
 		t.Fatalf("ffprobe %s: %v", path, err)
 	}
@@ -251,7 +228,7 @@ func probeFormatTags(t *testing.T, ffprobe, path string) map[string]string {
 			Tags map[string]string `json:"tags"`
 		} `json:"format"`
 	}
-	if err := json.Unmarshal(out, &parsed); err != nil {
+	if err := json.Unmarshal([]byte(out), &parsed); err != nil {
 		t.Fatal(err)
 	}
 	tags := map[string]string{}
@@ -268,9 +245,9 @@ func probeAudioMD5(t *testing.T, ffmpeg, path string) string {
 
 func probeDecodesCleanly(t *testing.T, ffmpeg, path string) {
 	t.Helper()
-	out, err := exec.Command(ffmpeg, "-v", "error", "-i", path, "-f", "null", "-").CombinedOutput()
-	if err != nil || len(out) != 0 {
-		t.Fatalf("decode %s: %v %s", path, err, out)
+	stdout, stderr, err := childprocess.Run(t.Context(), ffmpeg, "-v", "error", "-i", path, "-f", "null", "-")
+	if err != nil || len(stdout)+len(stderr) != 0 {
+		t.Fatalf("decode %s: %v %s%s", path, err, stdout, stderr)
 	}
 }
 

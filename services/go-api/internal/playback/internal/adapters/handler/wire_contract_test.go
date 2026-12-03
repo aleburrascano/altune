@@ -50,7 +50,7 @@ func wireGet(t *testing.T, sourceId string, nowPlaying nowPlayingReader) []byte 
 		NaturalOrder: []domain.TrackID{wireTrackB, wireTrackA},
 	}}
 	h := handler.MustNewQueueHandler(service.MustNewQueueService(repo, nowPlaying, clock.Now), handler.DefaultQueueSaveLimit(), clock.Now, noopRateLimitMetrics{})
-	req := httptest.NewRequest(http.MethodGet, "/queue-state", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(uuid.New())))
 	rec := httptest.NewRecorder()
 
@@ -146,7 +146,7 @@ func TestWire_SaveQueueStateRequestIsAccepted(t *testing.T) {
 	repo := &recordingRepo{}
 	h := newHandler(repo)
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPut, "/queue-state", strings.NewReader(body))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/queue-state", strings.NewReader(body))
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(uuid.New())))
 
 	h.Routes().ServeHTTP(rec, req)

@@ -30,11 +30,12 @@ func (s stubQualityReader) SuspectRate(context.Context, time.Time) (ports.Discog
 	return ports.DiscographySuspectRate{Rate: 0.5}, s.suspectErr
 }
 
-func query(r stubQualityReader) *httptest.ResponseRecorder {
+func query(t *testing.T, r stubQualityReader) *httptest.ResponseRecorder {
+	t.Helper()
 	router := chi.NewRouter()
 	observe(handler.Deps{Discography: r}).Register(router)
 	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/quality/discography", nil))
+	router.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/quality/discography", nil))
 	return rec
 }
 
@@ -52,7 +53,7 @@ func TestDiscographyQuality_DeadlineExceededMapsToTimeout(t *testing.T) {
 		"cases":   {casesErr: context.DeadlineExceeded},
 		"suspect": {suspectErr: context.DeadlineExceeded},
 	} {
-		rec := query(r)
+		rec := query(t, r)
 		if code := string(decodeBody(t, rec)["code"]); rec.Code != http.StatusGatewayTimeout || code != `"observe.discography_quality_timeout"` {
 			t.Errorf("%s: status %d body %s, want 504 observe.discography_quality_timeout", name, rec.Code, rec.Body.String())
 		}
@@ -62,7 +63,7 @@ func TestDiscographyQuality_DeadlineExceededMapsToTimeout(t *testing.T) {
 func TestDiscographyQuality_ATimeoutLogsItsCauseButAnswersOnlyTheTimeout(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelInfo)
 
-	rec := query(stubQualityReader{casesErr: context.DeadlineExceeded})
+	rec := query(t, stubQualityReader{casesErr: context.DeadlineExceeded})
 
 	line := logs.String()
 	for _, want := range []string{`"code":"observe.discography_quality_timeout"`, "context deadline exceeded"} {
@@ -76,7 +77,7 @@ func TestDiscographyQuality_ATimeoutLogsItsCauseButAnswersOnlyTheTimeout(t *test
 }
 
 func TestDiscographyQuality_OtherErrorsPassThrough(t *testing.T) {
-	rec := query(stubQualityReader{casesErr: context.Canceled})
+	rec := query(t, stubQualityReader{casesErr: context.Canceled})
 
 	if code := string(decodeBody(t, rec)["code"]); rec.Code != http.StatusInternalServerError || code != `"internal"` {
 		t.Fatalf("status %d body %s, want the unmapped error answered as 500 internal", rec.Code, rec.Body.String())
@@ -84,7 +85,7 @@ func TestDiscographyQuality_OtherErrorsPassThrough(t *testing.T) {
 }
 
 func TestDiscographyQuality_ZeroCasesGivesAnEmptyList(t *testing.T) {
-	rec := query(stubQualityReader{})
+	rec := query(t, stubQualityReader{})
 
 	if cases := string(decodeBody(t, rec)["cases"]); rec.Code != http.StatusOK || cases != "[]" {
 		t.Fatalf("status %d cases %s, want 200 with an empty list, never null", rec.Code, cases)

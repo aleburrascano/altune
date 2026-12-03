@@ -15,7 +15,7 @@ import (
 func TestFanartTvArtworkResolver_Resolve_ArtistThumb(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"artistthumb": [
 				{"url": "https://assets.fanart.tv/fanart/music/artist-thumb.jpg"}
 			],
@@ -39,7 +39,7 @@ func TestFanartTvArtworkResolver_Resolve_ArtistThumb(t *testing.T) {
 func TestFanartTvArtworkResolver_Resolve_ArtistBackground_Fallback(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"artistbackground": [
 				{"url": "https://assets.fanart.tv/fanart/music/artist-bg.jpg"}
 			]
@@ -63,7 +63,7 @@ func TestFanartTvArtworkResolver_Resolve_AlbumCover(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotPath = r.URL.Path
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"name": "Higher Power",
 			"mbid_id": "` + rgMbid + `",
 			"albums": {
@@ -224,7 +224,7 @@ func TestFanartTvArtworkResolver_Resolve_AlbumServerErrorIsArtworkUnavailable(t 
 func TestFanartTvArtworkResolver_Resolve_NoImagesIsAVerifiedMiss(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"name":"Radiohead"}`))
+		_, _ = w.Write([]byte(`{"name":"Radiohead"}`))
 	}))
 	defer server.Close()
 
@@ -237,7 +237,7 @@ func TestFanartTvArtworkResolver_Resolve_NoImagesIsAVerifiedMiss(t *testing.T) {
 func TestFanartTvArtworkResolver_Resolve_MalformedBodyIsArtworkUnavailable(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`<html>maintenance</html>`))
+		_, _ = w.Write([]byte(`<html>maintenance</html>`))
 	}))
 	defer server.Close()
 
@@ -298,7 +298,7 @@ func TestArtworkSourceTags(t *testing.T) {
 
 func TestFanartTvArtworkResolver_Resolve_RanksByEnglishThenLikes(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Write([]byte(`{"artistthumb": [
+		_, _ = w.Write([]byte(`{"artistthumb": [
 			{"url": "https://x/fr-popular.jpg", "likes": "900", "lang": "fr"},
 			{"url": "https://x/en-few.jpg", "likes": "2", "lang": "en"},
 			{"url": "https://x/en-many.jpg", "likes": "7", "lang": "en"},
@@ -324,7 +324,7 @@ func TestFanartTvArtworkResolver_Resolve_MalformedImageEntryFailsTheResponse(t *
 	} {
 		t.Run(name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				w.Write([]byte(body))
+				_, _ = w.Write([]byte(body))
 			}))
 			defer server.Close()
 

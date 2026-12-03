@@ -89,7 +89,7 @@ func serveRead(t *testing.T, deps handler.Deps, path string) *httptest.ResponseR
 	r := chi.NewRouter()
 	observe(deps).Register(r)
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+	r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
 	return rec
 }
 
@@ -428,7 +428,7 @@ func TestReadsRoutes_NoPostRoute(t *testing.T) {
 
 	for _, path := range []string{"/metrics/live", "/eval", "/acquisition", "/quality/discography"} {
 		rec := httptest.NewRecorder()
-		r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, nil))
+		r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, nil))
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Errorf("POST %s: status = %d, want 405", path, rec.Code)
 		}

@@ -333,7 +333,7 @@ func TestHandleStreamAudio_ClientAbortIsNotAServerError(t *testing.T) {
 	store.Seed("audio/skipped.opus", bytes.Repeat([]byte{0x5a}, 4096))
 
 	ctx, abort := context.WithCancel(context.Background())
-	req := httptest.NewRequest(http.MethodGet, "/tracks/"+track.ID().UUID().String()+"/audio", nil).WithContext(ctx)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/tracks/"+track.ID().UUID().String()+"/audio", nil).WithContext(ctx)
 	abort()
 	sendAs(router, req, librarytest.UserId())
 
@@ -354,7 +354,7 @@ func TestHandleStreamAudio_FramesPrivateAudio(t *testing.T) {
 	path := "/tracks/" + track.ID().UUID().String() + "/audio"
 
 	whole := request(t, router, http.MethodGet, path, nil)
-	rangeReq := httptest.NewRequest(http.MethodGet, path, nil)
+	rangeReq := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
 	rangeReq.Header.Set("Range", "bytes=1024-2047")
 	ranged := sendAs(router, rangeReq, librarytest.UserId())
 

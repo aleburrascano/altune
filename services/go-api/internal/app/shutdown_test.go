@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"log/slog"
@@ -401,7 +402,7 @@ func TestDrainServer_AHungHandlerIsClosedAfterTheDeadline(t *testing.T) {
 		close(cancelled)
 	}))
 	go func() {
-		if resp, err := http.Get(srv.URL); err == nil {
+		if resp, err := timingtest.Get(t, srv.URL); err == nil {
 			_ = resp.Body.Close()
 		}
 	}()
@@ -432,7 +433,7 @@ func TestDrainServer_AnIdleServerStopsWithoutBeingForced(t *testing.T) {
 	if got := logged.String(); got != "" {
 		t.Errorf("idle drain logged %q, want nothing", got)
 	}
-	if resp, err := http.Get(srv.URL); err == nil {
+	if resp, err := timingtest.Get(t, srv.URL); err == nil {
 		_ = resp.Body.Close()
 		t.Error("server still answers after the drain")
 	}

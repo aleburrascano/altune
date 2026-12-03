@@ -59,10 +59,7 @@ func TestIsTransient_ErrorShapes(t *testing.T) {
 }
 
 func TestIsTransient_RefusedConnectionIsTransient(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	ln := timingtest.Listen(t)
 	addr := ln.Addr().String()
 	_ = ln.Close()
 	pool, err := pgxpool.New(context.Background(), "postgres://u:p@"+addr+"/db?sslmode=disable&connect_timeout=5")
@@ -80,10 +77,7 @@ func TestIsTransient_RefusedConnectionIsTransient(t *testing.T) {
 }
 
 func TestIsTransient_AConnectThatFailsForAnyReasonIsTransient(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	ln := timingtest.Listen(t)
 	t.Cleanup(func() { _ = ln.Close() })
 	go answerEverySSLRequestWithNo(ln)
 	pool, err := pgxpool.New(context.Background(), "postgres://u:p@"+ln.Addr().String()+"/db?sslmode=require&connect_timeout=5")

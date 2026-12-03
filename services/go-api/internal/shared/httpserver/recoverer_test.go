@@ -16,7 +16,7 @@ func TestRecoverer_CatchesPanic_Returns500(t *testing.T) {
 	handler := httpserver.Recoverer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		panic("something went very wrong")
 	}))
-	req := httptest.NewRequest(http.MethodGet, "/boom", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/boom", nil)
 	rec := httptest.NewRecorder()
 
 	handler.ServeHTTP(rec, req)
@@ -37,9 +37,9 @@ func TestRecoverer_CatchesPanic_Returns500(t *testing.T) {
 func TestRecoverer_NoPanic_PassesThrough(t *testing.T) {
 	handler := httpserver.Recoverer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("fine"))
+		_, _ = w.Write([]byte("fine"))
 	}))
-	req := httptest.NewRequest(http.MethodGet, "/ok", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/ok", nil)
 	rec := httptest.NewRecorder()
 
 	handler.ServeHTTP(rec, req)
@@ -77,7 +77,7 @@ func TestRecoverer_RepanicsErrAbortHandler(t *testing.T) {
 			t.Errorf("body = %q, want no error body on abort", rec.Body.String())
 		}
 	}()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/abort", nil))
+	handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/abort", nil))
 }
 
 func TestRecoverer_PanicAfterHeadersSentKeepsTheSentResponse(t *testing.T) {
@@ -96,7 +96,7 @@ func TestRecoverer_PanicAfterHeadersSentKeepsTheSentResponse(t *testing.T) {
 			}))
 			rec := &headerCountingRecorder{ResponseRecorder: httptest.NewRecorder()}
 
-			handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/stream", nil))
+			handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/stream", nil))
 
 			if rec.Code == http.StatusInternalServerError {
 				t.Errorf("status = 500, want the status already sent")
@@ -117,7 +117,7 @@ func TestRequestLogger_OutsideRecovererLogsAPanicOnceAtError(t *testing.T) {
 		panic("boom")
 	})))
 
-	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/boom", nil))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/boom", nil))
 
 	complete := onlyRecord(t, ring, "request.complete")
 	if complete.Attrs["status"] != "500" || complete.Level != "INFO" {
@@ -134,7 +134,7 @@ func TestRecoverer_LogsThePanicInTheSharedFormatWithSecretsRedacted(t *testing.T
 		panic("GET https://api.example.test/v1?token=s3cr3t-value failed")
 	}))
 
-	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/boom", nil))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/boom", nil))
 
 	rec := onlyRecord(t, ring, "panic.recovered")
 	if got := rec.Attrs["panic"]; strings.Contains(got, "s3cr3t-value") || !strings.Contains(got, "REDACTED") {
@@ -152,7 +152,7 @@ func TestRecoverer_PanicAfterFlushKeepsTheImplicit200(t *testing.T) {
 	}))
 	rec := &headerCountingRecorder{ResponseRecorder: httptest.NewRecorder()}
 
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sse", nil))
+	handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/sse", nil))
 
 	if rec.writeHeaderCalls > 1 {
 		t.Errorf("WriteHeader called %d times, want at most once", rec.writeHeaderCalls)
@@ -169,7 +169,7 @@ func TestRecoverer_AnswersAResponseThatCannotBeEncodedWithAnInternalProblem(t *t
 	}))
 	rec := httptest.NewRecorder()
 
-	handler.ServeHTTP(rec, requestWithCorrelationID("0badc0de"))
+	handler.ServeHTTP(rec, requestWithCorrelationID(t, "0badc0de"))
 
 	p := decodeProblem(t, rec)
 	if rec.Code != http.StatusInternalServerError || p.Code != "internal" || p.Instance != "0badc0de" {

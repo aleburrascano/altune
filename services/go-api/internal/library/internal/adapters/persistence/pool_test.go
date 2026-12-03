@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	sharedids "altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"fmt"
@@ -285,10 +286,7 @@ func TestDBCallMetrics_ACallThatEndsBeforeItsOwnDeadlineIsNotCounted(t *testing.
 
 func refusedAddr(t *testing.T) string {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	ln := timingtest.Listen(t)
 	addr := ln.Addr().String()
 	_ = ln.Close()
 	return addr
@@ -395,10 +393,7 @@ func terminatingAddr(code string) func(t *testing.T) string {
 
 func fakePGAddr(t *testing.T, handle func(net.Conn)) string {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	ln := timingtest.Listen(t)
 	t.Cleanup(func() { _ = ln.Close() })
 	go func() {
 		for {
@@ -407,7 +402,7 @@ func fakePGAddr(t *testing.T, handle func(net.Conn)) string {
 				return
 			}
 			go func() {
-				defer conn.Close()
+				defer func() { _ = conn.Close() }()
 				handle(conn)
 			}()
 		}

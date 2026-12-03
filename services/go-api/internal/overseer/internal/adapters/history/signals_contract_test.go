@@ -35,7 +35,7 @@ func loadAll(t *testing.T, d *store, bucket domain.BucketID, ring string) []doma
 func countSignalRows(t *testing.T, d *store, bucket, ring string) int {
 	t.Helper()
 	var n int
-	if err := d.raw.QueryRow("SELECT COUNT(*) FROM signals WHERE bucket = ? AND ring = ?", bucket, ring).Scan(&n); err != nil {
+	if err := d.raw.QueryRowContext(t.Context(), "SELECT COUNT(*) FROM signals WHERE bucket = ? AND ring = ?", bucket, ring).Scan(&n); err != nil {
 		t.Fatalf("count signal rows: %v", err)
 	}
 	return n
@@ -126,7 +126,7 @@ func TestANegativeLimitLoadsNothingRatherThanEverything(t *testing.T) {
 func TestARowWithAnUnreadableTimeFailsTheLoadOfItsRing(t *testing.T) {
 	d, _ := openTemp(t)
 	d.AppendSignals(context.Background(), "heartbeat", "ticks", 10, ticks(0, 2))
-	if _, err := d.raw.Exec("UPDATE signals SET at = 'yesterday-ish' WHERE bucket = 'heartbeat'"); err != nil {
+	if _, err := d.raw.ExecContext(t.Context(), "UPDATE signals SET at = 'yesterday-ish' WHERE bucket = 'heartbeat'"); err != nil {
 		t.Fatalf("corrupt row: %v", err)
 	}
 
@@ -160,7 +160,7 @@ func TestAHistoryFileFromBeforeSignalsGainsTheTableOnOpen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open old file: %v", err)
 	}
-	if _, err := old.Exec(pointsAndRollupsSchema); err != nil {
+	if _, err := old.ExecContext(t.Context(), pointsAndRollupsSchema); err != nil {
 		t.Fatalf("write old schema: %v", err)
 	}
 	if err := old.Close(); err != nil {
@@ -176,7 +176,7 @@ func TestAHistoryFileFromBeforeSignalsGainsTheTableOnOpen(t *testing.T) {
 func TestAFailedSignalWriteIsLoggedOnce(t *testing.T) {
 	d, _ := openTemp(t)
 	logs := sQLiteCaptureLog(t)
-	if _, err := d.raw.Exec("DROP TABLE signals"); err != nil {
+	if _, err := d.raw.ExecContext(t.Context(), "DROP TABLE signals"); err != nil {
 		t.Fatalf("drop signals: %v", err)
 	}
 

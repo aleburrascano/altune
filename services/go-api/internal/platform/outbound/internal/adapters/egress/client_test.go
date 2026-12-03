@@ -2,6 +2,7 @@ package egress_test
 
 import (
 	"altune/go-api/internal/platform/outbound/internal/adapters/egress"
+	"altune/go-api/internal/shared/timingtest"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -35,7 +36,7 @@ func TestNewClient_NilTransportKeepsTheNetHTTPDefault(t *testing.T) {
 		t.Fatalf("NewClient: %v", err)
 	}
 
-	resp, err := client.Get(srv.URL)
+	resp, err := timingtest.GetVia(t, client, srv.URL)
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -54,7 +55,7 @@ func TestNewClient_UsesTheGivenTransport(t *testing.T) {
 		t.Fatalf("NewClient: %v", err)
 	}
 
-	resp, err := client.Get("http://example.invalid/")
+	resp, err := timingtest.GetVia(t, client, "http://example.invalid/")
 	if err == nil {
 		_ = resp.Body.Close()
 	}

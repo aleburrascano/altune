@@ -87,7 +87,7 @@ func openTempAtWith(t *testing.T, now clock.Func, settings history.Settings) (*s
 func countRows(t *testing.T, d *store, bucket, series string) int {
 	t.Helper()
 	var n int
-	if err := d.raw.QueryRow("SELECT COUNT(*) FROM points WHERE bucket = ? AND series = ?", bucket, series).Scan(&n); err != nil {
+	if err := d.raw.QueryRowContext(t.Context(), "SELECT COUNT(*) FROM points WHERE bucket = ? AND series = ?", bucket, series).Scan(&n); err != nil {
 		t.Fatalf("count rows: %v", err)
 	}
 	return n

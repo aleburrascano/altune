@@ -69,8 +69,8 @@ func TestCatalogDomainErrorCodes(t *testing.T) {
 }
 
 func TestMapError_ValidationErrorsAreInvalidRequests(t *testing.T) {
-	dbtest.AssertValidationError(t, handler.MapError(domain.NewValidationError("name required")))
-	dbtest.AssertValidationError(t, handler.MapError(fmt.Errorf("reorder: %w", domain.ErrPlaylistChangedDuringReorder)))
+	_ = dbtest.AssertValidationError(t, handler.MapError(domain.NewValidationError("name required")))
+	_ = dbtest.AssertValidationError(t, handler.MapError(fmt.Errorf("reorder: %w", domain.ErrPlaylistChangedDuringReorder)))
 }
 
 func TestMapError_ThrottleErrorsKeepTheirKind(t *testing.T) {

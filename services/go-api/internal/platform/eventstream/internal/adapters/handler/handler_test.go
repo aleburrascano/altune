@@ -91,7 +91,7 @@ func TestSSEHandler_CaughtUpReconnectStreamsLiveEvents(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d, want 200 (must not 204 on caught-up reconnect)", resp.StatusCode)
@@ -122,7 +122,7 @@ func requireResyncOnLastEventID(t *testing.T, lastEventID string) {
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	br := bufio.NewReader(resp.Body)
 	readUntil(t, br, func(l string) bool { return l == "event: resync" })
@@ -138,11 +138,11 @@ func TestSSEHandler_MarshalFailureEmitsResync(t *testing.T) {
 
 	srv := newTestSSEServer(t, bus, uid, 50*time.Millisecond)
 
-	resp, err := http.Get(srv.URL)
+	resp, err := timingtest.Get(t, srv.URL)
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	br := bufio.NewReader(resp.Body)
 	readUntil(t, br, func(l string) bool { return strings.HasPrefix(l, ":") })
@@ -174,7 +174,7 @@ func TestSSEHandler_OutOfRangeLastEventIDResyncsAndStreamsLive(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	br := bufio.NewReader(resp.Body)
 	readUntil(t, br, func(l string) bool { return l == "event: resync" })
@@ -200,7 +200,7 @@ func TestSSEHandler_LastEventIDAtHighWaterMarkIsCaughtUp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	br := bufio.NewReader(resp.Body)
 	first := readUntil(t, br, func(l string) bool { return l != "" })
@@ -251,7 +251,7 @@ func TestSSEHandler_ConnectDisconnectLogsCarryCorrelationID(t *testing.T) {
 	readUntil(t, br, func(l string) bool { return strings.HasPrefix(l, ":") })
 
 	cancel()
-	resp.Body.Close()
+	_ = resp.Body.Close()
 
 	if got := waitForLog(t, ring, "sse.connected").Attrs["corr_id"]; got != corrID {
 		t.Errorf("sse.connected corr_id = %q, want %q", got, corrID)
@@ -272,7 +272,7 @@ func resumeStream(t *testing.T, srv *httptest.Server, lastEventID string) *bufio
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
-	t.Cleanup(func() { resp.Body.Close() })
+	t.Cleanup(func() { _ = resp.Body.Close() })
 	return bufio.NewReader(resp.Body)
 }
 
@@ -319,11 +319,11 @@ func TestSSEHandler_ConsecutiveLiveEventsArriveWithoutResync(t *testing.T) {
 	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	uid := ids.NewUserId(uuid.New())
 	srv := newTestSSEServer(t, bus, uid, time.Hour)
-	resp, err := http.Get(srv.URL)
+	resp, err := timingtest.Get(t, srv.URL)
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	br := bufio.NewReader(resp.Body)
 	readUntil(t, br, func(l string) bool { return l == ":ok" })
 
@@ -343,11 +343,11 @@ func TestSSEHandler_FirstLiveEventFromABusThatHadIssuedNothingIsNotAGap(t *testi
 	real := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	uid := ids.NewUserId(uuid.New())
 	h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: busThatHasIssuedNothing{real}, MaxConnsTotal: 0, Heartbeat: time.Hour})
-	resp, err := http.Get(serveSSE(t, h, uid).URL)
+	resp, err := timingtest.Get(t, serveSSE(t, h, uid).URL)
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	br := bufio.NewReader(resp.Body)
 	readUntil(t, br, func(l string) bool { return l == ":ok" })
 
@@ -413,11 +413,11 @@ func TestSSEHandler_DroppedLiveEventsEmitResyncBeforeNextEvent(t *testing.T) {
 	h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: overflowing, MaxConnsTotal: 0, Heartbeat: time.Hour})
 	srv := serveSSE(t, h, uid)
 
-	resp, err := http.Get(srv.URL)
+	resp, err := timingtest.Get(t, srv.URL)
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	br := bufio.NewReader(resp.Body)
 	lastBuffered := fmt.Sprintf("event: burst-%d", burstBufferedByBus-1)
@@ -467,7 +467,7 @@ func TestSSEHandler_EventInReplaySubscribeGapIsDelivered(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	br := bufio.NewReader(resp.Body)
 	readUntil(t, br, func(l string) bool { return l == "event: gap" })
@@ -491,7 +491,7 @@ func TestSSEHandler_ReplayLiveOverlapDedupesByID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	real.Publish(context.Background(), uid, eventstest.Fielded("after", map[string]any{"k": "v"}))
 
@@ -517,11 +517,11 @@ func TestSSEHandler_EmitsHeartbeat(t *testing.T) {
 
 	srv := newTestSSEServer(t, bus, uid, 30*time.Millisecond)
 
-	resp, err := http.Get(srv.URL)
+	resp, err := timingtest.Get(t, srv.URL)
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	br := bufio.NewReader(resp.Body)
 	readUntil(t, br, func(l string) bool { return strings.HasPrefix(l, ":") })
@@ -586,7 +586,7 @@ func TestSSEHandler_WriteDeadlineUnblocksStalledClient(t *testing.T) {
 
 	w := newBlockingFlushWriter()
 	defer w.close()
-	r := httptest.NewRequest(http.MethodGet, "/v1/events", nil)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/events", nil)
 	r = r.WithContext(requestuser.ContextWithUserID(r.Context(), uid))
 
 	done := make(chan struct{})
@@ -609,7 +609,7 @@ func TestSSEHandler_ContextCancelStopsStream(t *testing.T) {
 		h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: bus, MaxConnsTotal: 0, Heartbeat: time.Hour})
 
 		ctx, cancel := context.WithCancel(requestuser.ContextWithUserID(context.Background(), uid))
-		r := httptest.NewRequest(http.MethodGet, "/v1/events", nil).WithContext(ctx)
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/events", nil).WithContext(ctx)
 		w := httptest.NewRecorder()
 
 		done := make(chan struct{})
@@ -638,21 +638,21 @@ func TestSSEHandler_DefaultPerUserCapRejectsNinthStreamWithAProblem(t *testing.T
 	defer srv.Close()
 
 	for i := 0; i < 8; i++ {
-		resp, err := http.Get(srv.URL)
+		resp, err := timingtest.Get(t, srv.URL)
 		if err != nil {
 			t.Fatalf("open stream %d: %v", i+1, err)
 		}
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("stream %d status = %d, want 200", i+1, resp.StatusCode)
 		}
 	}
 
-	resp, err := http.Get(srv.URL)
+	resp, err := timingtest.Get(t, srv.URL)
 	if err != nil {
 		t.Fatalf("ninth stream: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusTooManyRequests {
 		t.Fatalf("ninth status = %d, want 429", resp.StatusCode)
 	}
@@ -696,7 +696,7 @@ func TestSSEHandler_GlobalConnectionCapRejectsOverflowAcrossUsers(t *testing.T) 
 
 	assertStreamsStillLive(t, bus, users, readers)
 
-	bodies[0].Close()
+	_ = bodies[0].Close()
 	waitForSlotRelease(t, srv.URL)
 }
 
@@ -727,7 +727,7 @@ func openUserStream(t *testing.T, url string, uid ids.UserId) (int, io.ReadClose
 		t.Fatalf("open stream for %s: %v", uid, err)
 		return 0, http.NoBody
 	}
-	t.Cleanup(func() { resp.Body.Close() })
+	t.Cleanup(func() { _ = resp.Body.Close() })
 	return resp.StatusCode, resp.Body
 }
 
@@ -746,7 +746,7 @@ func waitForSlotRelease(t *testing.T, url string) {
 		if status == http.StatusOK {
 			return true
 		}
-		body.Close()
+		_ = body.Close()
 		return false
 	})
 }
@@ -782,11 +782,11 @@ func TestSSEHandler_StreamEndsAtTokenExpiry(t *testing.T) {
 	h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: bus, MaxConnsTotal: 0, Heartbeat: 20 * time.Millisecond})
 	srv := serveSSEWithTokenExpiry(t, h, uid, clock.Now().Add(300*time.Millisecond))
 
-	resp, err := http.Get(srv.URL)
+	resp, err := timingtest.Get(t, srv.URL)
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	br := bufio.NewReader(resp.Body)
 	readUntil(t, br, func(l string) bool { return strings.HasPrefix(l, ":ok") })
 
@@ -801,20 +801,20 @@ func TestSSEHandler_StreamEndingAtTokenExpiryFreesItsSlot(t *testing.T) {
 	h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: bus, MaxConnsTotal: 1})
 	srv := serveSSEWithTokenExpiry(t, h, uid, clock.Now().Add(200*time.Millisecond))
 
-	first, err := http.Get(srv.URL)
+	first, err := timingtest.Get(t, srv.URL)
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
-	defer first.Body.Close()
+	defer func() { _ = first.Body.Close() }()
 	if err := readToEOF(t, first.Body, 2*time.Second); err != nil {
 		t.Fatalf("first stream: %v", err)
 	}
 
-	second, err := http.Get(srv.URL)
+	second, err := timingtest.Get(t, srv.URL)
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
-	defer second.Body.Close()
+	defer func() { _ = second.Body.Close() }()
 	if second.StatusCode != http.StatusOK {
 		t.Fatalf("reconnect status = %d, want 200: the expired stream kept its slot", second.StatusCode)
 	}
@@ -825,7 +825,7 @@ func TestShutdown_SSEStreamEndsOnShutdownSignal(t *testing.T) {
 		uid := ids.NewUserId(uuid.New())
 		done := make(chan struct{})
 		h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), MaxConnsTotal: 0, Shutdown: done, Heartbeat: time.Hour})
-		r := httptest.NewRequest(http.MethodGet, "/v1/events", nil).
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/events", nil).
 			WithContext(requestuser.ContextWithUserID(context.Background(), uid))
 
 		returned := make(chan struct{})
@@ -852,11 +852,11 @@ func TestSSEHandler_DroppedTailEventResyncsAtNextHeartbeat(t *testing.T) {
 	h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: overflowing, MaxConnsTotal: 0, Heartbeat: 50 * time.Millisecond})
 	srv := serveSSE(t, h, uid)
 
-	resp, err := http.Get(srv.URL)
+	resp, err := timingtest.Get(t, srv.URL)
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	br := bufio.NewReader(resp.Body)
 	readUntil(t, br, func(l string) bool { return l == "event: resync" })
@@ -867,11 +867,11 @@ func TestSSEHandler_CaughtUpClientGetsNoResyncAtHeartbeat(t *testing.T) {
 	uid := ids.NewUserId(uuid.New())
 	srv := newTestSSEServer(t, real, uid, 20*time.Millisecond)
 
-	resp, err := http.Get(srv.URL)
+	resp, err := timingtest.Get(t, srv.URL)
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	br := bufio.NewReader(resp.Body)
 	readUntil(t, br, func(l string) bool { return l == ":ok" })
@@ -896,11 +896,11 @@ func TestSSEHandler_FreshConnectWithHistoryGetsNoResyncAtHeartbeat(t *testing.T)
 	}
 	srv := newTestSSEServer(t, real, uid, 20*time.Millisecond)
 
-	resp, err := http.Get(srv.URL)
+	resp, err := timingtest.Get(t, srv.URL)
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	br := bufio.NewReader(resp.Body)
 	readUntil(t, br, func(l string) bool { return l == ":ok" })
@@ -928,7 +928,7 @@ func TestSSEHandler_WriterWithoutFlushIsRejected(t *testing.T) {
 	h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), MaxConnsTotal: 1, Heartbeat: time.Hour})
 	w := &nonFlushingWriter{header: http.Header{}}
 	uid := ids.NewUserId(uuid.New())
-	r := httptest.NewRequest(http.MethodGet, "/v1/events", nil)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/events", nil)
 	r = r.WithContext(requestuser.ContextWithUserID(r.Context(), uid))
 
 	h.ServeHTTP(w, r)
@@ -936,11 +936,11 @@ func TestSSEHandler_WriterWithoutFlushIsRejected(t *testing.T) {
 	if w.status != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want 500", w.status)
 	}
-	resp, err := http.Get(serveSSE(t, h, uid).URL)
+	resp, err := timingtest.Get(t, serveSSE(t, h, uid).URL)
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("stream after the rejection = %d, want 200: the rejected request held the only slot", resp.StatusCode)
 	}
@@ -949,7 +949,7 @@ func TestSSEHandler_WriterWithoutFlushIsRejected(t *testing.T) {
 func TestSSEHandler_WriterWithoutFlushGetsAnInternalProblem(t *testing.T) {
 	h := handler.NewEventStreamHandler(handler.Config{Now: clock.Now, NewTicker: clock.NewTicker, Bus: events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), MaxConnsTotal: 0})
 	uid := ids.NewUserId(uuid.New())
-	r := httptest.NewRequest(http.MethodGet, "/v1/events", nil)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/events", nil)
 	r = r.WithContext(requestuser.ContextWithUserID(r.Context(), uid))
 	rec := httptest.NewRecorder()
 	w := &bodyCapturingWriter{rec: rec}
@@ -990,7 +990,7 @@ func TestSSEHandler_ResumeAfterUserStateLostResyncsWithNothingPublished(t *testi
 	if err != nil {
 		t.Fatalf("GET: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	readUntil(t, bufio.NewReader(resp.Body), func(l string) bool { return l == "event: resync" })
 }

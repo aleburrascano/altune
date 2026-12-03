@@ -27,7 +27,7 @@ func TestBucketsAPIReturnsSortedSnapshots(t *testing.T) {
 	reg.Register(stubBucket{id: "liveactivity", state: domain.StateLive})
 	srv := newServer(reg)
 
-	rec := do(srv, withOwner(httptest.NewRequest(http.MethodGet, "/api/buckets", nil)))
+	rec := do(srv, withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets", nil)))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
@@ -50,16 +50,16 @@ func TestSourceDownBucketStillServedAndShellUp(t *testing.T) {
 	reg := fixedRegistry{buckets: []domain.Bucket{stubBucket{id: "reliability", state: domain.StateSourceDown}}}
 	srv := newServer(reg)
 
-	rec := do(srv, withOwner(httptest.NewRequest(http.MethodGet, "/api/buckets", nil)))
+	rec := do(srv, withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets", nil)))
 	var resp stateBucketsBody
 	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
 	if len(resp.Buckets) != 1 || domain.State(resp.Buckets[0].State) != domain.StateSourceDown {
 		t.Fatalf("want a single source_down snapshot, got %+v", resp.Buckets)
 	}
-	if h := do(srv, httptest.NewRequest(http.MethodGet, "/health", nil)); h.Code != http.StatusOK {
+	if h := do(srv, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil)); h.Code != http.StatusOK {
 		t.Errorf("/health = %d, want 200 while a source is down", h.Code)
 	}
-	if s := do(srv, httptest.NewRequest(http.MethodGet, "/", nil)); s.Code != http.StatusOK {
+	if s := do(srv, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)); s.Code != http.StatusOK {
 		t.Errorf("SPA / = %d, want 200 while a source is down", s.Code)
 	}
 }
@@ -68,7 +68,7 @@ func TestPanickingBucketContained(t *testing.T) {
 	reg := fixedRegistry{buckets: []domain.Bucket{panicBucket{}, stubBucket{id: "ok", state: domain.StateLive}}}
 	srv := newServer(reg)
 
-	rec := do(srv, withOwner(httptest.NewRequest(http.MethodGet, "/api/buckets", nil)))
+	rec := do(srv, withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets", nil)))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200 despite a panicking bucket", rec.Code)
 	}
@@ -91,10 +91,10 @@ func TestPanickingBucketContained(t *testing.T) {
 func TestStreamIsGuarded(t *testing.T) {
 	srv := newServer(fixedRegistry{buckets: []domain.Bucket{stubBucket{id: "a", state: domain.StateLive}}})
 
-	if rec := do(srv, httptest.NewRequest(http.MethodGet, "/api/stream", nil)); rec.Code != http.StatusUnauthorized {
+	if rec := do(srv, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/stream", nil)); rec.Code != http.StatusUnauthorized {
 		t.Errorf("unauth /api/stream = %d, want 401", rec.Code)
 	}
-	req := httptest.NewRequest(http.MethodGet, "/api/stream", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/stream", nil)
 	req.Header.Set("Authorization", "Bearer "+nonOwnerToken)
 	if rec := do(srv, req); rec.Code != http.StatusForbidden {
 		t.Errorf("non-owner /api/stream = %d, want 403", rec.Code)
@@ -116,7 +116,7 @@ func TestStreamEmitsFrames(t *testing.T) {
 	srv := newServer(fixedRegistry{buckets: []domain.Bucket{stubBucket{id: "liveactivity", state: domain.StateLive}}})
 
 	ctx, cancel := context.WithCancel(context.Background())
-	req := withOwner(httptest.NewRequest(http.MethodGet, "/api/stream", nil)).WithContext(ctx)
+	req := withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/stream", nil)).WithContext(ctx)
 	rec := &flushSignal{ResponseRecorder: httptest.NewRecorder(), flushed: make(chan struct{})}
 
 	done := make(chan struct{})
@@ -157,16 +157,16 @@ func TestStreamEmitsFrames(t *testing.T) {
 func TestOpenRoutes(t *testing.T) {
 	srv := newServer(fixedRegistry{})
 
-	if rec := do(srv, httptest.NewRequest(http.MethodGet, "/health", nil)); rec.Code != http.StatusOK {
+	if rec := do(srv, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil)); rec.Code != http.StatusOK {
 		t.Errorf("/health = %d, want 200", rec.Code)
 	}
-	if rec := do(srv, httptest.NewRequest(http.MethodGet, "/", nil)); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Overseer") {
+	if rec := do(srv, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Overseer") {
 		t.Errorf("/ = %d body=%q, want 200 SPA index", rec.Code, rec.Body.String())
 	}
-	if rec := do(srv, httptest.NewRequest(http.MethodGet, "/assets/app.js", nil)); rec.Code != http.StatusOK {
+	if rec := do(srv, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/assets/app.js", nil)); rec.Code != http.StatusOK {
 		t.Errorf("/assets/app.js = %d, want 200", rec.Code)
 	}
-	cfg := do(srv, httptest.NewRequest(http.MethodGet, "/config.json", nil))
+	cfg := do(srv, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/config.json", nil))
 	if cfg.Code != http.StatusOK {
 		t.Fatalf("/config.json = %d, want 200", cfg.Code)
 	}
@@ -208,7 +208,7 @@ func TestHealthIsNon200WhenTheCollectLoopStalled(t *testing.T) {
 		Failed:    1,
 	}))
 
-	rec := do(srv, httptest.NewRequest(http.MethodGet, "/health", nil))
+	rec := do(srv, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil))
 
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("/health = %d with a stalled collect loop, want 503", rec.Code)
@@ -238,7 +238,7 @@ func TestHealthStaysOKWhenEveryBucketFailedButTheLoopRan(t *testing.T) {
 		Failed:    3,
 	}))
 
-	rec := do(srv, httptest.NewRequest(http.MethodGet, "/health", nil))
+	rec := do(srv, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("/health = %d with a live loop and every source down, want 200", rec.Code)
@@ -250,7 +250,7 @@ func TestHealthStaysOKWhenEveryBucketFailedButTheLoopRan(t *testing.T) {
 
 func TestSPAFallback(t *testing.T) {
 	srv := newServer(fixedRegistry{})
-	rec := do(srv, httptest.NewRequest(http.MethodGet, "/some/deep/link", nil))
+	rec := do(srv, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/some/deep/link", nil))
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Overseer") {
 		t.Errorf("deep link = %d, want 200 SPA index fallback", rec.Code)
 	}
@@ -259,7 +259,7 @@ func TestSPAFallback(t *testing.T) {
 func TestNonOwnerTokenForbidden(t *testing.T) {
 	srv := newServer(fixedRegistry{})
 	for _, path := range []string{"/api/buckets", "/api/stream"} {
-		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
 		req.Header.Set("Authorization", "Bearer "+nonOwnerToken)
 		if rec := do(srv, req); rec.Code != http.StatusForbidden {
 			t.Errorf("%s with non-owner token = %d, want 403", path, rec.Code)
@@ -283,7 +283,7 @@ func TestMissingOrInvalidTokenUnauthorized(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/api/buckets", nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets", nil)
 			tc.mutate(req)
 			if rec := do(srv, req); rec.Code != http.StatusUnauthorized {
 				t.Fatalf("%s: got %d, want 401", tc.name, rec.Code)
@@ -295,12 +295,12 @@ func TestMissingOrInvalidTokenUnauthorized(t *testing.T) {
 func TestNoRouteSetsCookie(t *testing.T) {
 	srv := newServer(fixedRegistry{buckets: []domain.Bucket{stubBucket{id: "a", state: domain.StateLive}}})
 	requests := []*http.Request{
-		httptest.NewRequest(http.MethodGet, "/health", nil),
-		httptest.NewRequest(http.MethodGet, "/config.json", nil),
-		httptest.NewRequest(http.MethodGet, "/", nil),
-		httptest.NewRequest(http.MethodGet, "/assets/app.js", nil),
-		withOwner(httptest.NewRequest(http.MethodGet, "/api/buckets", nil)),
-		httptest.NewRequest(http.MethodGet, "/api/buckets", nil),
+		httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil),
+		httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/config.json", nil),
+		httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil),
+		httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/assets/app.js", nil),
+		withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets", nil)),
+		httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets", nil),
 	}
 	for _, req := range requests {
 		rec := do(srv, req)
@@ -312,7 +312,7 @@ func TestNoRouteSetsCookie(t *testing.T) {
 
 func TestFailsClosedWithoutOwnerID(t *testing.T) {
 	srv := newServer(fixedRegistry{}, withOwnerUserID(""))
-	req := withOwner(httptest.NewRequest(http.MethodGet, "/api/buckets", nil))
+	req := withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets", nil))
 	if rec := do(srv, req); rec.Code != http.StatusForbidden {
 		t.Fatalf("no-owner-id server = %d, want 403 (fail closed)", rec.Code)
 	}
@@ -320,7 +320,7 @@ func TestFailsClosedWithoutOwnerID(t *testing.T) {
 
 func TestOwnerTokenPasses(t *testing.T) {
 	srv := newServer(fixedRegistry{buckets: []domain.Bucket{stubBucket{id: "a", state: domain.StateLive}}})
-	req := withOwner(httptest.NewRequest(http.MethodGet, "/api/buckets", nil))
+	req := withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets", nil))
 	if rec := do(srv, req); rec.Code != http.StatusOK {
 		t.Fatalf("owner GET /api/buckets = %d, want 200", rec.Code)
 	}
@@ -328,7 +328,7 @@ func TestOwnerTokenPasses(t *testing.T) {
 
 func TestOwnerAccessIsAudited(t *testing.T) {
 	srv := newServer(fixedRegistry{buckets: []domain.Bucket{stubBucket{id: "a", state: domain.StateLive}}})
-	req := withOwner(httptest.NewRequest(http.MethodGet, "/api/buckets", nil))
+	req := withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets", nil))
 	buf := captureSlog(t)
 
 	do(srv, req)
@@ -355,7 +355,7 @@ func TestOwnerAccessIsAudited(t *testing.T) {
 
 func TestAccessAuditCarriesNoTokenMaterial(t *testing.T) {
 	srv := newServer(fixedRegistry{buckets: []domain.Bucket{stubBucket{id: "a", state: domain.StateLive}}})
-	req := withOwner(httptest.NewRequest(http.MethodGet, "/api/buckets?token="+ownerToken, nil))
+	req := withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets?token="+ownerToken, nil))
 	buf := captureSlog(t)
 
 	do(srv, req)
@@ -367,7 +367,7 @@ func TestAccessAuditCarriesNoTokenMaterial(t *testing.T) {
 
 func TestDeniedRequestEmitsNoAccessAudit(t *testing.T) {
 	srv := newServer(fixedRegistry{})
-	req := httptest.NewRequest(http.MethodGet, "/api/buckets", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets", nil)
 	req.Header.Set("Authorization", "Bearer "+nonOwnerToken)
 	buf := captureSlog(t)
 
@@ -414,7 +414,7 @@ func rejectingTokenSource(t *testing.T) *goapi.RefreshingTokenSource {
 
 func getOwnerHealth(t *testing.T, srv http.Handler) (int, string, ownerHealthBody) {
 	t.Helper()
-	rec := do(srv, withOwner(httptest.NewRequest(http.MethodGet, "/api/health", nil)))
+	rec := do(srv, withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/health", nil)))
 	var body ownerHealthBody
 	if rec.Code == http.StatusOK {
 		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
@@ -427,7 +427,7 @@ func getOwnerHealth(t *testing.T, srv http.Handler) (int, string, ownerHealthBod
 func TestOwnerHealthRejectsMissingBearer(t *testing.T) {
 	srv := newServer(fixedRegistry{})
 
-	rec := do(srv, httptest.NewRequest(http.MethodGet, "/api/health", nil))
+	rec := do(srv, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/health", nil))
 
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("GET /api/health without bearer = %d, want 401", rec.Code)
@@ -436,7 +436,7 @@ func TestOwnerHealthRejectsMissingBearer(t *testing.T) {
 
 func TestOwnerHealthForbidsNonOwner(t *testing.T) {
 	srv := newServer(fixedRegistry{})
-	req := httptest.NewRequest(http.MethodGet, "/api/health", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/health", nil)
 	req.Header.Set("Authorization", "Bearer "+nonOwnerToken)
 
 	rec := do(srv, req)
@@ -502,7 +502,7 @@ func TestPublicHealthStaysMinimalWithACredentialWired(t *testing.T) {
 		withCredentialHealth(tokens.Health),
 		fixedCollectStatus(domain.CollectStatus{Healthy: true, LastCycle: clock.Now(), OK: 1, Failed: 2}))
 
-	rec := do(srv, httptest.NewRequest(http.MethodGet, "/health", nil))
+	rec := do(srv, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil))
 
 	var fields map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &fields); err != nil {
@@ -553,7 +553,7 @@ type seriesBody struct {
 
 func getSeries(t *testing.T, srv http.Handler, path string) (*httptest.ResponseRecorder, seriesBody) {
 	t.Helper()
-	rec := do(srv, withOwner(httptest.NewRequest(http.MethodGet, path, nil)))
+	rec := do(srv, withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)))
 	var body seriesBody
 	if rec.Code == http.StatusOK {
 		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
@@ -566,7 +566,7 @@ func getSeries(t *testing.T, srv http.Handler, path string) (*httptest.ResponseR
 func TestEveryDataRouteRejectsAMissingBearer(t *testing.T) {
 	srv := newServer(reliabilityRegistry())
 	for _, path := range dataRoutes {
-		if rec := do(srv, httptest.NewRequest(http.MethodGet, path, nil)); rec.Code != http.StatusUnauthorized {
+		if rec := do(srv, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)); rec.Code != http.StatusUnauthorized {
 			t.Errorf("%s without bearer = %d, want 401", path, rec.Code)
 		}
 	}
@@ -575,7 +575,7 @@ func TestEveryDataRouteRejectsAMissingBearer(t *testing.T) {
 func TestEveryDataRouteForbidsANonOwner(t *testing.T) {
 	srv := newServer(reliabilityRegistry())
 	for _, path := range dataRoutes {
-		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
 		req.Header.Set("Authorization", "Bearer "+nonOwnerToken)
 		if rec := do(srv, req); rec.Code != http.StatusForbidden {
 			t.Errorf("%s with non-owner token = %d, want 403", path, rec.Code)
@@ -696,7 +696,7 @@ type wirePoint struct {
 
 func getWireSeries(t *testing.T, srv http.Handler, path string) map[string][]wirePoint {
 	t.Helper()
-	rec := do(srv, withOwner(httptest.NewRequest(http.MethodGet, path, nil)))
+	rec := do(srv, withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("%s = %d, want 200 (%s)", path, rec.Code, rec.Body.String())
 	}
@@ -791,7 +791,7 @@ type bucketsBody struct {
 
 func getBuckets(t *testing.T, srv http.Handler) (*httptest.ResponseRecorder, bucketsBody) {
 	t.Helper()
-	rec := do(srv, withOwner(httptest.NewRequest(http.MethodGet, "/api/buckets", nil)))
+	rec := do(srv, withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets", nil)))
 	var body bucketsBody
 	if rec.Code == http.StatusOK {
 		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
@@ -933,7 +933,7 @@ func TestStreamSurvivesAPanickingKeySeries(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer cancel()
-	req := withOwner(httptest.NewRequest(http.MethodGet, "/api/stream", nil)).WithContext(ctx)
+	req := withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/stream", nil)).WithContext(ctx)
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)
 

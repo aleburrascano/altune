@@ -67,6 +67,11 @@ func (s *fileWritingSearcher) Download(_ context.Context, url, outDir string) (s
 	return path, nil
 }
 
+func removeTempDirAfter(t *testing.T, ac *service.AcquisitionContext) {
+	t.Helper()
+	t.Cleanup(func() { _ = os.RemoveAll(filepath.Dir(ac.TempPath)) })
+}
+
 func TestDownloadStep_Execute_Success(t *testing.T) {
 	searcher := &fileWritingSearcher{writeFile: true}
 	step := newTestDownloadStep(searcher)
@@ -75,7 +80,7 @@ func TestDownloadStep_Execute_Success(t *testing.T) {
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute error: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if ac.TempPath == "" {
 		t.Fatal("expected TempPath to be set")
@@ -456,7 +461,7 @@ func TestDownloadStep_ImplausibleSearchDuration_IsSkippedBeforeFetch(t *testing.
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute error: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if searcher.calls != 1 {
 		t.Errorf("fetched %d candidates, want 1: the mix must never be downloaded", searcher.calls)
@@ -497,7 +502,7 @@ func TestDownloadStep_CandidateSearchDurationCannotDisqualify_IsStillFetched(t *
 			if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 				t.Fatalf("Execute error: %v", err)
 			}
-			defer os.RemoveAll(filepath.Dir(ac.TempPath))
+			removeTempDirAfter(t, ac)
 
 			if searcher.calls != 1 {
 				t.Errorf("fetched %d candidates, want 1", searcher.calls)
@@ -524,7 +529,7 @@ func TestDownloadStep_AResolvedCandidateFarFromTheTargetLength_IsSkippedBeforeFe
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute error: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if searcher.calls != 1 || searcher.gotURL != "https://example.com/track" {
 		t.Errorf("fetched %d candidates, last %q, want only the track: the resolved 10800 s candidate must never be downloaded", searcher.calls, searcher.gotURL)
@@ -551,7 +556,7 @@ func TestDownloadStep_SkippedCandidatesDoNotSpendTheAttemptBudget(t *testing.T) 
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute error: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if searcher.gotURL != "https://example.com/track" {
 		t.Errorf("fetched %q, want the candidate past %d skipped ones", searcher.gotURL, service.MaxDownloadAttempts)
@@ -626,7 +631,7 @@ func TestDownloadStep_WidthOne_ProbeQueueVerifiesAndFallsBack(t *testing.T) {
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute error: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if prober.calls != 2 {
 		t.Errorf("expected both candidates probed, got %d probe calls", prober.calls)
@@ -684,7 +689,7 @@ func TestDownloadStep_AnOfficialTrackIsCheckedAgainstItsOwnLength(t *testing.T) 
 
 			_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
 			if ac.TempPath != "" {
-				defer os.RemoveAll(filepath.Dir(ac.TempPath))
+				removeTempDirAfter(t, ac)
 			}
 			if accepted := err == nil && ac.TempPath != ""; accepted != tc.accepted {
 				t.Fatalf("accepted = %v (err %v), want %v", accepted, err, tc.accepted)
@@ -719,7 +724,7 @@ func TestDownloadStep_AResolvedTrackMustMatchTheTargetLength(t *testing.T) {
 
 			_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
 			if ac.TempPath != "" {
-				defer os.RemoveAll(filepath.Dir(ac.TempPath))
+				removeTempDirAfter(t, ac)
 			}
 			if accepted := err == nil && ac.TempPath != ""; accepted != tc.accepted {
 				t.Fatalf("accepted = %v (err %v), want %v", accepted, err, tc.accepted)
@@ -743,7 +748,7 @@ func TestDownloadStep_AProbedFileOffTheTargetLengthIsRejectedAfterDownload(t *te
 
 	_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
 	if ac.TempPath != "" {
-		defer os.RemoveAll(filepath.Dir(ac.TempPath))
+		removeTempDirAfter(t, ac)
 	}
 
 	if err == nil || ac.TempPath != "" {
@@ -770,7 +775,7 @@ func TestDownloadStep_NoExpectedDuration_SkipsVerification(t *testing.T) {
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute error: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if prober.calls != 0 {
 		t.Errorf("expected no probing when expected duration is unknown, got %d calls", prober.calls)
@@ -799,7 +804,7 @@ func TestDownloadStep_WidthOne_DecodeQueueRejectsUndecodableAudio(t *testing.T) 
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute error: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if ac.Selected == nil || ac.Selected.URL != "https://youtube.com/watch?v=goodAAAAAAA" {
 		t.Fatalf("expected corrupt candidate rejected and decodable one accepted, got %+v", ac.Selected)
@@ -1168,7 +1173,7 @@ func TestDownloadStep_AcceptsAudioFingerprintedAsTheReferenceRecording(t *testin
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("audio linked to the reference recording must be accepted: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if !ac.IdentityVerified {
 		t.Error("a Hard verdict is the strongest claim available and must mark the track verified")
@@ -1191,7 +1196,7 @@ func TestDownloadStep_NeverRejectsAudioTheFingerprintCannotLink(t *testing.T) {
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("an unlinked fingerprint is Unknown, never a rejection; the long tail must stay acquirable: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if ac.IdentityVerified {
 		t.Error("accepting without evidence must not claim verification")
@@ -1215,7 +1220,7 @@ func TestDownloadStep_UnknownAudioIsAccepted(t *testing.T) {
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("AcoustID coverage is crowd-sourced; unknown audio must be accepted: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if ac.Provenance() != music.ProvenanceBestEffort {
 		t.Errorf("provenance = %q, want best_effort", ac.Provenance())
@@ -1230,7 +1235,7 @@ func TestDownloadStep_IdentifierErrorIsFailOpen(t *testing.T) {
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("acquisition must never block on a broken validator: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 }
 
 func TestDownloadStep_NoExpectedMBIDSkipsIdentificationEntirely(t *testing.T) {
@@ -1241,7 +1246,7 @@ func TestDownloadStep_NoExpectedMBIDSkipsIdentificationEntirely(t *testing.T) {
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if identifier.calls != 0 {
 		t.Errorf("identify calls = %d, want 0 with nothing to compare against", identifier.calls)
@@ -1256,7 +1261,7 @@ func TestDownloadStep_WidthOne_RejectionWalksToTheNextCandidate(t *testing.T) {
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("a rejected candidate must not end the walk: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if ac.Selected == nil || ac.Selected.URL != "https://youtube.com/watch?v=second00000" {
 		t.Fatalf("selected = %+v, want the second candidate", ac.Selected)
@@ -1299,7 +1304,7 @@ func TestDownloadStep_WidthOne_LiveOnlyLinksRejectedThenCleanCandidateVerified(t
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if len(ac.Rejections) != 1 || ac.Rejections[0].Stage != service.RejectFingerprint || !strings.HasPrefix(ac.Rejections[0].Reason, "contradicted") {
 		t.Errorf("rejections = %+v, want one fingerprint rejection as contradicted: the live link and the live title agree", ac.Rejections)
@@ -1340,7 +1345,7 @@ func TestDownloadStep_LogsAudioVerdictForEveryDecision(t *testing.T) {
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	rec := findLogRecord(t, logs, "acquisition.audio_verdict")
 	if rec["verdict"] != "hard" || rec["score"] != 0.97 {
@@ -1432,7 +1437,7 @@ func TestDownloadStep_AcceptedPreviewIsFollowedByOneFullFetchAndNoSecondIdentify
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if fetcher.calls != 1 || len(identifier.durations) != 1 {
 		t.Errorf("full fetches = %d, identify calls = %d, want 1 and 1", fetcher.calls, len(identifier.durations))
@@ -1454,7 +1459,7 @@ func TestDownloadStep_FailedPreviewFallsBackToTheFullPath(t *testing.T) {
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if fetcher.calls != 1 || len(identifier.durations) != 1 {
 		t.Errorf("full fetches = %d, identify calls = %d, want the full path to run once", fetcher.calls, len(identifier.durations))
@@ -1470,7 +1475,7 @@ func TestDownloadStep_PreviewIdentifyCarriesTheCandidatesFullDuration(t *testing
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if len(identifier.durations) != 1 || identifier.durations[0] != 250 {
 		t.Errorf("identify duration hints = %v, want [250]", identifier.durations)
@@ -1539,7 +1544,7 @@ func TestDownloadStep_WindowedKeepsBestRankedAcceptedEvenWhenLowerRankFinishesFi
 	if err := <-done; err != nil {
 		t.Fatalf("Execute error: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 	if ac.Selected == nil || ac.Selected.URL != "rank1" {
 		t.Fatalf("selected = %+v, want rank1", ac.Selected)
 	}
@@ -1565,7 +1570,7 @@ func sharedLimiterCapsInFlightFetches(t *testing.T) {
 		}
 		ac := &service.AcquisitionContext{Ranked: ranked}
 		if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err == nil {
-			os.RemoveAll(filepath.Dir(ac.TempPath))
+			_ = os.RemoveAll(filepath.Dir(ac.TempPath))
 		}
 	}
 
@@ -1627,7 +1632,7 @@ func TestDownloadStep_IdentifierErrorRecordsAnIdentifyFailedSkip(t *testing.T) {
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	assertWindowSkips(t, rec.gates, "identify_failed")
 }
@@ -1643,7 +1648,7 @@ func TestDownloadStep_FailedPreviewIdentifyRecordsAPreviewFallbackSkip(t *testin
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if len(rec.gates) != 1 || rec.gates[0] != "preview_fallback" {
 		t.Errorf("recorded gates = %v, want [preview_fallback]", rec.gates)
@@ -1824,7 +1829,7 @@ func TestDownloadStep_WalksPastUnknownFingerprintToALaterHardMatch(t *testing.T)
 			if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 				t.Fatalf("Execute: %v", err)
 			}
-			defer os.RemoveAll(filepath.Dir(ac.TempPath))
+			removeTempDirAfter(t, ac)
 
 			if ac.Selected == nil || ac.Selected.URL != "hard" {
 				t.Fatalf("selected = %+v, want the hard match", ac.Selected)
@@ -1861,7 +1866,7 @@ func TestDownloadStep_CleanHoldBeatsAHigherRankedOtherVersionHold(t *testing.T) 
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if ac.Selected == nil || ac.Selected.URL != "clean" {
 		t.Fatalf("selected = %+v, want the clean hold", ac.Selected)
@@ -1942,7 +1947,7 @@ func TestDownloadStep_WindowedPanickingAttemptIsRejectedAndOthersStillWin(t *tes
 	if err != nil {
 		t.Fatalf("Execute error: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 	if ac.Selected == nil || ac.Selected.URL != "rank2" {
 		t.Fatalf("selected = %+v, want rank2", ac.Selected)
 	}
@@ -1979,7 +1984,7 @@ func TestDownloadStep_ProbeErrorIsAcceptedAndRecordsAProbeFailedSkip(t *testing.
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if ac.TempPath == "" {
 		t.Error("probe error should still accept the candidate")
@@ -1999,7 +2004,7 @@ func TestDownloadStep_AProbeNoRecordingCanHaveIsAProbeFailureAndNothingIsRecorde
 			if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 				t.Fatalf("Execute: %v", err)
 			}
-			defer os.RemoveAll(filepath.Dir(ac.TempPath))
+			removeTempDirAfter(t, ac)
 
 			if ac.TempPath == "" {
 				t.Error("an implausible probe is a probe failure, which still accepts the candidate")
@@ -2020,7 +2025,7 @@ func TestDownloadStep_APlausibleProbeIsRecordedAsTheProbedLength(t *testing.T) {
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if got := ac.ProbedDuration.Seconds(); got != 201.5 {
 		t.Errorf("probed length = %v s, want 201.5", got)
@@ -2037,7 +2042,7 @@ func TestDownloadStep_UnknownDurationIsAcceptedAndRecordsANoDurationSkip(t *test
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if ac.TempPath == "" {
 		t.Error("unknown duration should still accept the candidate")
@@ -2055,7 +2060,7 @@ func TestDownloadStep_SuccessfulProbeRecordsNoSkip(t *testing.T) {
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if len(rec.gates) != 0 {
 		t.Errorf("recorded gates = %v, want none", rec.gates)
@@ -2348,7 +2353,7 @@ func TestDownloadStep_SoftNeedsTheSameVersionLabels(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Execute: %v", err)
 			}
-			defer os.RemoveAll(filepath.Dir(ac.TempPath))
+			removeTempDirAfter(t, ac)
 			if ac.Verdict.Kind != tt.wantVerdict {
 				t.Errorf("verdict = %q, want %q", ac.Verdict.Kind, tt.wantVerdict)
 			}
@@ -2386,7 +2391,7 @@ func TestDownloadStep_ASoftVerdictIsAcceptedButNotIdentityVerified(t *testing.T)
 			if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 				t.Fatalf("Execute: %v", err)
 			}
-			defer os.RemoveAll(filepath.Dir(ac.TempPath))
+			removeTempDirAfter(t, ac)
 			if ac.Verdict.Kind != service.VerdictSoft {
 				t.Errorf("verdict = %q, want soft", ac.Verdict.Kind)
 			}
@@ -2560,7 +2565,7 @@ func TestDownloadStep_TheGradeOfAVerifiedFileIsTheJudgesAndFollowsTheSource(t *t
 			if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 				t.Fatalf("Execute: %v", err)
 			}
-			defer os.RemoveAll(filepath.Dir(ac.TempPath))
+			removeTempDirAfter(t, ac)
 
 			if got := string(ac.CollectEvidence().Grade); got != tc.want {
 				t.Errorf("grade = %q, want %q", got, tc.want)
@@ -2583,7 +2588,7 @@ func TestDownloadStep_ATrackWithNoCatalogIdentityIsGradedBestAvailable(t *testin
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if got := string(ac.CollectEvidence().Grade); got != "best_available" {
 		t.Errorf("grade = %q, want best_available: nothing in the catalog to judge the audio against", got)
@@ -2742,7 +2747,7 @@ func TestDownloadStep_ACancelledWindowSiblingRecordsNoVerifySkip(t *testing.T) {
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	if ac.Selected == nil || ac.Selected.URL != "rank1" {
 		t.Fatalf("selected = %+v, want rank1", ac.Selected)
@@ -2769,7 +2774,7 @@ func TestDownloadStep_AProbeFailureOnALiveAttemptIsStillASkip(t *testing.T) {
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	assertWindowSkips(t, rec.gates, domain.SkipProbeFailed)
 }
@@ -2795,7 +2800,7 @@ func TestDownloadStep_ConcurrentCandidatesShareOneVersionLookup(t *testing.T) {
 		if err := <-done; err != nil {
 			t.Fatalf("Execute: %v", err)
 		}
-		defer os.RemoveAll(filepath.Dir(ac.TempPath))
+		removeTempDirAfter(t, ac)
 
 		if got := lookup.calls.Load(); got != 1 {
 			t.Errorf("lookups = %d, want 1: both candidates share one MusicBrainz call", got)
@@ -2875,7 +2880,7 @@ func TestDownloadStep_APanickingVersionLookupFailsOnlyThatLookup(t *testing.T) {
 	ac := downloadContext("mb-master")
 	ac.Ranked = ac.Ranked[:1]
 	ac.Ranked[0].Title = ""
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	_, err := step.Execute(context.Background(), ac, service.AfterSelect{})
 
@@ -2896,7 +2901,7 @@ func TestDownloadStep_AnEmptyFingerprintIsAVerifySkip(t *testing.T) {
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 
 	assertWindowSkips(t, rec.gates, "identify_failed")
 	findLogRecord(t, logs, "acquisition.identify_failed")
@@ -2930,7 +2935,7 @@ func selectedAmongMuxedAndAudioOnly(t *testing.T, width int, muxedKind domain.Ca
 	if _, err := step.Execute(context.Background(), ac, service.AfterSelect{}); err != nil {
 		t.Fatalf("Execute error: %v", err)
 	}
-	defer os.RemoveAll(filepath.Dir(ac.TempPath))
+	removeTempDirAfter(t, ac)
 	return ac.Selected.URL
 }
 
@@ -2969,7 +2974,7 @@ func TestDownloadStep_WhenEveryCandidateIsMuxedTheFirstAcceptedFileIsStored(t *t
 		if _, err := os.Stat(ac.TempPath); err != nil {
 			t.Errorf("width %d: stored file missing: %v", width, err)
 		}
-		os.RemoveAll(filepath.Dir(ac.TempPath))
+		_ = os.RemoveAll(filepath.Dir(ac.TempPath))
 	}
 }
 

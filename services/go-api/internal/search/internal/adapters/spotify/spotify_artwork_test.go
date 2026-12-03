@@ -132,7 +132,7 @@ func TestSpotifyArtworkResolver_ResolveByIdentity_BadRequestIsAVerifiedMiss(t *t
 func TestSpotifyArtworkResolver_ResolveByIdentity_MalformedBodyIsArtworkUnavailable(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"thumbnail_url":`))
+		_, _ = w.Write([]byte(`{"thumbnail_url":`))
 	}))
 	defer server.Close()
 
@@ -145,7 +145,7 @@ func TestSpotifyArtworkResolver_ResolveByIdentity_MalformedBodyIsArtworkUnavaila
 func TestSpotifyArtworkResolver_ResolveByIdentity_EmptyThumbnailIsAVerifiedMiss(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"title":"Che"}`))
+		_, _ = w.Write([]byte(`{"title":"Che"}`))
 	}))
 	defer server.Close()
 

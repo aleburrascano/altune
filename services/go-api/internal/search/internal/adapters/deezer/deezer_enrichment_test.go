@@ -16,13 +16,13 @@ func deezerEnrichmentServer() *httptest.Server {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/search/track"):
-			w.Write([]byte(`{"data":[{"id":1109731,"title":"Lose Yourself","link":"https://www.deezer.com/track/1109731","artist":{"id":13,"name":"Eminem"}}]}`))
+			_, _ = w.Write([]byte(`{"data":[{"id":1109731,"title":"Lose Yourself","link":"https://www.deezer.com/track/1109731","artist":{"id":13,"name":"Eminem"}}]}`))
 		case strings.HasPrefix(r.URL.Path, "/search/album"):
-			w.Write([]byte(`{"data":[{"id":302127,"title":"Discovery","link":"https://www.deezer.com/album/302127","artist":{"id":27,"name":"Daft Punk"}}]}`))
+			_, _ = w.Write([]byte(`{"data":[{"id":302127,"title":"Discovery","link":"https://www.deezer.com/album/302127","artist":{"id":27,"name":"Daft Punk"}}]}`))
 		case r.URL.Path == "/track/1109731":
-			w.Write([]byte(`{"id":1109731,"title":"Lose Yourself","bpm":171.6,"gain":-8.3,"explicit_lyrics":true,"isrc":"USIR10211570"}`))
+			_, _ = w.Write([]byte(`{"id":1109731,"title":"Lose Yourself","bpm":171.6,"gain":-8.3,"explicit_lyrics":true,"isrc":"USIR10211570"}`))
 		case r.URL.Path == "/album/302127":
-			w.Write([]byte(`{"id":302127,"title":"Discovery","upc":"724384960650","label":"Daft Life Ltd./ADA France","record_type":"album","genres":{"data":[{"id":106,"name":"Electro"},{"id":106,"name":"Electro"}]}}`))
+			_, _ = w.Write([]byte(`{"id":302127,"title":"Discovery","upc":"724384960650","label":"Daft Life Ltd./ADA France","record_type":"album","genres":{"data":[{"id":106,"name":"Electro"},{"id":106,"name":"Electro"}]}}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -105,7 +105,7 @@ func TestDeezerAdapter_ArtistKindResolvesToEmpty(t *testing.T) {
 func TestDeezerAdapter_Resolve_PrefersXLArtwork(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"data":[{"id":302127,"title":"Discovery","cover_big":"https://cdn.deezer.com/500x500.jpg","cover_xl":"https://cdn.deezer.com/1000x1000.jpg","artist":{"id":27,"name":"Daft Punk"}}]}`))
+		_, _ = w.Write([]byte(`{"data":[{"id":302127,"title":"Discovery","cover_big":"https://cdn.deezer.com/500x500.jpg","cover_xl":"https://cdn.deezer.com/1000x1000.jpg","artist":{"id":27,"name":"Daft Punk"}}]}`))
 	}))
 	defer server.Close()
 	adapter := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL))

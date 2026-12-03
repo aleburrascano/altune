@@ -24,7 +24,7 @@ func TestDeezerAdapter_Search_Tracks(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"data": [{
 				"id": 123456,
 				"title": "Bohemian Rhapsody",
@@ -96,7 +96,7 @@ func TestDeezerAdapter_Search_Artists(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"data": [{
 				"id": 42,
 				"name": "Radiohead",
@@ -141,7 +141,7 @@ func TestDeezerAdapter_Search_Albums(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"data": [{
 				"id": 99,
 				"title": "OK Computer",
@@ -220,7 +220,7 @@ func TestDeezerAdapter_Search_HTTPError(t *testing.T) {
 func TestDeezerAdapter_Search_Track_MissingPopularity(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"data": [{
 				"id": 999,
 				"title": "Unknown Track",
@@ -259,7 +259,7 @@ func TestDeezerAdapter_GetAlbumTracks(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"data": [
 				{
 					"id": 201,
@@ -306,7 +306,7 @@ func TestDeezerAdapter_GetArtistTopTracks(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"data": [{
 				"id": 301,
 				"title": "Creep",
@@ -347,7 +347,7 @@ func TestDeezerAdapter_GetArtistAlbums_paginates(t *testing.T) {
 		indexes = append(indexes, r.URL.Query().Get("index"))
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Query().Get("index") == "0" {
-			w.Write([]byte(`{
+			_, _ = w.Write([]byte(`{
 				"data": [
 					{"id": 1, "title": "First", "artist": {"id": 42, "name": "Radiohead"}},
 					{"id": 2, "title": "Second", "artist": {"id": 42, "name": "Radiohead"}}
@@ -357,7 +357,7 @@ func TestDeezerAdapter_GetArtistAlbums_paginates(t *testing.T) {
 			}`))
 			return
 		}
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"data": [{"id": 3, "title": "Third", "artist": {"id": 42, "name": "Radiohead"}}],
 			"total": 3
 		}`))
@@ -712,7 +712,7 @@ func TestDeezerAdapter_GetAlbumTracks_readsEveryPage(t *testing.T) {
 		if index+limit < total {
 			next = fmt.Sprintf(`, "next": "%s/album/99/tracks?index=%d"`, "http://deezer.test", index+limit)
 		}
-		fmt.Fprintf(w, `{"data": [%s], "total": %d%s}`, strings.Join(items, ","), total, next)
+		_, _ = fmt.Fprintf(w, `{"data": [%s], "total": %d%s}`, strings.Join(items, ","), total, next)
 	}))
 	defer server.Close()
 
@@ -745,7 +745,7 @@ func searchRecordedPayload(t *testing.T, kind domain.ResultKind, fixture string)
 func searchItem(t *testing.T, kind domain.ResultKind, item string) domain.SearchResult {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprintf(w, `{"data": [%s], "total": 1}`, item)
+		_, _ = fmt.Fprintf(w, `{"data": [%s], "total": 1}`, item)
 	}))
 	defer server.Close()
 	results, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).Search(t.Context(), "recorded", map[domain.ResultKind]bool{kind: true})

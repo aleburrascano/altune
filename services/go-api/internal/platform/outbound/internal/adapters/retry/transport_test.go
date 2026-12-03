@@ -192,7 +192,7 @@ func TestTransport_GivesUpAfterThreeTransportErrors(t *testing.T) {
 
 	resp, err := recordingDelays(t, f, &delays).RoundTrip(getReq(t))
 	if resp != nil {
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 	}
 
 	if !errors.Is(err, refused) {
@@ -288,7 +288,7 @@ func TestTransport_NoRetryOnContextDeadlineOrCancel(t *testing.T) {
 
 		resp, err := recordingDelays(t, f, &[]time.Duration{}).RoundTrip(getReq(t))
 		if resp != nil {
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 		}
 
 		if !errors.Is(err, final) {
@@ -311,7 +311,7 @@ func TestTransport_TheRealTimerStopsWaitingWhenTheRequestIsCancelled(t *testing.
 
 	resp, err := newTransport(t, f, retry.Options{Now: clock.Now}).RoundTrip(req)
 	if resp != nil {
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 	}
 
 	if !errors.Is(err, context.Canceled) || f.calls != 1 {
@@ -326,7 +326,7 @@ func TestTransport_AFailedWaitEndsTheRoundTrip(t *testing.T) {
 
 	resp, err := rt.RoundTrip(getReq(t))
 	if resp != nil {
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 	}
 
 	if !errors.Is(err, waitFailed) || f.calls != 1 {
@@ -454,7 +454,7 @@ func TestTransport_APostUnmarkedIsSentOnceAfterATransportError(t *testing.T) {
 
 	resp, err := recordingDelays(t, f, &[]time.Duration{}).RoundTrip(postReq(t, context.Background(), http.MethodPost))
 	if err == nil {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		t.Fatal("expected the transport error to be returned")
 	}
 	if f.calls != 1 {
@@ -503,7 +503,7 @@ func TestTransport_RetryRefusesUnreplayableBody(t *testing.T) {
 
 	resp, err := recordingDelays(t, f, &[]time.Duration{}).RoundTrip(req)
 	if err == nil {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		t.Fatal("expected an error for a body that cannot be replayed")
 	}
 	if f.calls != 1 {
@@ -547,7 +547,7 @@ func TestTransport_APacingFailureIsFinal(t *testing.T) {
 
 		resp, err := rt.RoundTrip(musicBrainzReq(t).WithContext(ctx))
 		if resp != nil {
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 		}
 
 		if err == nil || f.calls != 1 || retried != 0 {
@@ -591,7 +591,7 @@ func TestTransport_ARetryOnABoundedQueueHostWaitsInsteadOfBeingShed(t *testing.T
 				resp, err := rt.RoundTrip(musicBrainzReq(t))
 				if err == nil {
 					statuses[i] = resp.StatusCode
-					resp.Body.Close()
+					_ = resp.Body.Close()
 				}
 				errs[i] = err
 			})

@@ -31,13 +31,13 @@ func openFullStore(t testing.TB) *store {
 
 func seedRollups(t testing.TB, d *store, series string, from time.Time, minutes int) {
 	t.Helper()
-	tx, err := d.raw.Begin()
+	tx, err := d.raw.BeginTx(t.Context(), nil)
 	if err != nil {
 		t.Fatalf("begin seed: %v", err)
 	}
 	for minute := range minutes {
 		at := from.Add(time.Duration(minute) * time.Minute).UnixMilli()
-		if _, err := tx.Exec("INSERT INTO rollups (bucket, series, minute, lowest, highest, total, samples) VALUES ('reliability', ?, ?, 1, 3, 6, 3)", series, at); err != nil {
+		if _, err := tx.ExecContext(t.Context(), "INSERT INTO rollups (bucket, series, minute, lowest, highest, total, samples) VALUES ('reliability', ?, ?, 1, 3, 6, 3)", series, at); err != nil {
 			t.Fatalf("seed rollup: %v", err)
 		}
 	}

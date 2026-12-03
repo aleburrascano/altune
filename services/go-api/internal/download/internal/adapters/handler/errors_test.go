@@ -12,9 +12,10 @@ import (
 	"testing"
 )
 
-func answer(err error) *httptest.ResponseRecorder {
+func answer(t *testing.T, err error) *httptest.ResponseRecorder {
+	t.Helper()
 	rec := httptest.NewRecorder()
-	httpserver.HandleServiceError(rec, httptest.NewRequest(http.MethodPost, "/acquisition/retry", nil), handler.MapError(err))
+	httpserver.HandleServiceError(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/acquisition/retry", nil), handler.MapError(err))
 	return rec
 }
 
@@ -35,7 +36,7 @@ func TestAdmissionSentinels(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			rec := answer(tc.err)
+			rec := answer(t, tc.err)
 			var body struct {
 				Detail string `json:"detail"`
 				Code   string `json:"code"`

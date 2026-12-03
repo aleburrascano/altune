@@ -263,9 +263,9 @@ func TestPlaylistLifecycleService_Create_PublishesPlaylistCreatedOnlyWhenCreated
 	svc := service.MustNewPlaylistLifecycleService(memory.NewPlaylistRepo(), pub, clock.Now, ids.Real)
 	first, second := "a", "b"
 
-	svc.Create(ctx, userId, "One", &first)
-	svc.Create(ctx, userId, "One", &first)
-	svc.Create(ctx, userId, "Two", &second)
+	_, _, _ = svc.Create(ctx, userId, "One", &first)
+	_, _, _ = svc.Create(ctx, userId, "One", &first)
+	_, _, _ = svc.Create(ctx, userId, "Two", &second)
 
 	if got := len(pub.Events); got != 2 {
 		t.Fatalf("published %d events, want 2: one per created playlist and none for the repeat", got)

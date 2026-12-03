@@ -7,13 +7,13 @@ import (
 	"altune/go-api/internal/download/internal/adapters/ytmsearch"
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/download/internal/ports"
+	"altune/go-api/internal/shared/childprocess"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/music"
 	"context"
 	"encoding/json"
 	"math"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"reflect"
@@ -79,11 +79,11 @@ func TestSource_FetchWritesDirectlyInOutDir(t *testing.T) {
 }
 
 func TestSource_NoBinaryEmbedsAudio(t *testing.T) {
-	out, err := exec.Command("go", "list", "-deps", "-f", `{{range .EmbedFiles}}{{$.ImportPath}} {{.}}{{"\n"}}{{end}}`, "altune/go-api/cmd/...").Output()
+	out, _, err := childprocess.Run(t.Context(), "go", "list", "-deps", "-f", `{{range .EmbedFiles}}{{$.ImportPath}} {{.}}{{"\n"}}{{end}}`, "altune/go-api/cmd/...")
 	if err != nil {
 		t.Fatalf("go list -deps: %v", err)
 	}
-	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
 		if ext := strings.ToLower(path.Ext(line)); ext == ".mp3" || ext == ".m4a" || ext == ".opus" || ext == ".wav" {
 			t.Errorf("a binary embeds audio: %s, want the fixture clip passed in by tests", line)
 		}

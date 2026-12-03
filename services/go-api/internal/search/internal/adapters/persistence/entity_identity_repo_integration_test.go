@@ -156,7 +156,9 @@ func TestPostgresIdentityStore_LookupByProviderID_CorruptXrefWarnsAndKeepsHit(t 
 		`INSERT INTO entity_identity (provider, external_id, kind, mbid, xref) VALUES ('deezer', 'corrupt-xref-595', 'artist', 'mbid-c', '[1]')`); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	defer pool.Exec(ctx, `DELETE FROM entity_identity WHERE external_id = 'corrupt-xref-595'`)
+	t.Cleanup(func() {
+		_, _ = pool.Exec(timingtest.CleanupContextOf(ctx, t), `DELETE FROM entity_identity WHERE external_id = 'corrupt-xref-595'`)
+	})
 	logs := captureWarnings(t)
 
 	mbid, xref, ok := persistence.NewPostgresIdentityStore(pool).LookupByProviderID(ctx, domain.ResultKindArtist, "deezer", "corrupt-xref-595")

@@ -17,12 +17,12 @@ func deezerLyricsServer(jwtHits, pipeHits *int32) *httptest.Server {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/search/track"):
-			w.Write([]byte(`{"data":[{"id":3135556,"title":"Hello","link":"https://www.deezer.com/track/3135556","artist":{"id":75491,"name":"Adele"}}]}`))
+			_, _ = w.Write([]byte(`{"data":[{"id":3135556,"title":"Hello","link":"https://www.deezer.com/track/3135556","artist":{"id":75491,"name":"Adele"}}]}`))
 		case r.URL.Path == "/login/anonymous":
 			if jwtHits != nil {
 				atomic.AddInt32(jwtHits, 1)
 			}
-			w.Write([]byte(`{"jwt":"anon-test-jwt"}`))
+			_, _ = w.Write([]byte(`{"jwt":"anon-test-jwt"}`))
 		case r.URL.Path == "/api":
 			if pipeHits != nil {
 				atomic.AddInt32(pipeHits, 1)
@@ -31,7 +31,7 @@ func deezerLyricsServer(jwtHits, pipeHits *int32) *httptest.Server {
 				http.Error(w, "missing bearer", http.StatusUnauthorized)
 				return
 			}
-			w.Write([]byte(`{"data":{"track":{"id":"3135556","lyrics":{"id":"2","copyright":"Universal","text":"Hello, it's me\nI was wondering","writers":"Adele Laurie Blue Adkins, Gregory Allen Kurstin","synchronizedLines":[{"lrcTimestamp":"[00:12.34]","line":"Hello, it's me","milliseconds":12340,"duration":2000},{"lrcTimestamp":"[00:15.00]","line":"I was wondering","milliseconds":15000,"duration":2500},{"lrcTimestamp":"","line":"","milliseconds":0,"duration":0}]}}}}`))
+			_, _ = w.Write([]byte(`{"data":{"track":{"id":"3135556","lyrics":{"id":"2","copyright":"Universal","text":"Hello, it's me\nI was wondering","writers":"Adele Laurie Blue Adkins, Gregory Allen Kurstin","synchronizedLines":[{"lrcTimestamp":"[00:12.34]","line":"Hello, it's me","milliseconds":12340,"duration":2000},{"lrcTimestamp":"[00:15.00]","line":"I was wondering","milliseconds":15000,"duration":2500},{"lrcTimestamp":"","line":"","milliseconds":0,"duration":0}]}}}}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -102,14 +102,14 @@ func TestDeezerLyricsAdapter_SelfHealsOn401(t *testing.T) {
 		switch r.URL.Path {
 		case "/login/anonymous":
 			i := atomic.AddInt32(&jwtIdx, 1) - 1
-			w.Write([]byte(`{"jwt":"` + tokens[i] + `"}`))
+			_, _ = w.Write([]byte(`{"jwt":"` + tokens[i] + `"}`))
 		case "/api":
 			atomic.AddInt32(&pipeHits, 1)
 			if r.Header.Get("Authorization") != "Bearer fresh-jwt" {
 				http.Error(w, "expired", http.StatusUnauthorized)
 				return
 			}
-			w.Write([]byte(`{"data":{"track":{"id":"1","lyrics":{"text":"ok","writers":"","synchronizedLines":[]}}}}`))
+			_, _ = w.Write([]byte(`{"data":{"track":{"id":"1","lyrics":{"text":"ok","writers":"","synchronizedLines":[]}}}}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -134,9 +134,9 @@ func TestDeezerLyricsAdapter_NoLyricsIsEmptyNotError(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/login/anonymous":
-			w.Write([]byte(`{"jwt":"anon-test-jwt"}`))
+			_, _ = w.Write([]byte(`{"jwt":"anon-test-jwt"}`))
 		case "/api":
-			w.Write([]byte(`{"data":{"track":{"id":"1","lyrics":null}},"errors":[{"message":"LyricsNotFoundError"}]}`))
+			_, _ = w.Write([]byte(`{"data":{"track":{"id":"1","lyrics":null}},"errors":[{"message":"LyricsNotFoundError"}]}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -161,10 +161,10 @@ func TestDeezerLyricsAdapter_OversizedJWTBodyIsRejected(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/login/anonymous":
-			w.Write([]byte(oversized))
+			_, _ = w.Write([]byte(oversized))
 		case "/api":
 			atomic.AddInt32(&pipeHits, 1)
-			w.Write([]byte(`{"data":{"track":{"id":"1","lyrics":{"text":"ok","writers":"","synchronizedLines":[]}}}}`))
+			_, _ = w.Write([]byte(`{"data":{"track":{"id":"1","lyrics":{"text":"ok","writers":"","synchronizedLines":[]}}}}`))
 		default:
 			http.NotFound(w, r)
 		}

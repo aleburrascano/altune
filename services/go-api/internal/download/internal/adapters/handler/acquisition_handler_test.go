@@ -397,7 +397,7 @@ func (s *retryFakeScheduler) Schedule(_ context.Context, _ ids.UserId, trackId i
 
 func retryServe(t *testing.T, router chi.Router, method, path string) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest(method, path, nil)
+	req := httptest.NewRequestWithContext(t.Context(), method, path, nil)
 	req.Header.Set("Authorization", "Bearer fake-token")
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)

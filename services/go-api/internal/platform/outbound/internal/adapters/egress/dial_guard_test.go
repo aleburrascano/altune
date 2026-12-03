@@ -2,6 +2,7 @@ package egress_test
 
 import (
 	"altune/go-api/internal/platform/outbound/internal/adapters/egress"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"net/http"
@@ -165,7 +166,7 @@ func TestRefuseNonPublicDial_RefusesARedirectToTheMetadataAddress(t *testing.T) 
 	defer upstream.Close()
 	client := &http.Client{Transport: loopbackThenGuard{guarded: liveTransport(t)}}
 
-	resp, err := client.Get(upstream.URL)
+	resp, err := timingtest.GetVia(t, client, upstream.URL)
 	if err == nil {
 		_ = resp.Body.Close()
 		t.Fatal("the redirect to the metadata address was followed")

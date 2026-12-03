@@ -34,7 +34,7 @@ func sourceRead(t *testing.T, storedSourceId string) *sourceDTO {
 	user := testUser()
 	store := &storeSpy{stored: &domain.QueueState{UserId: user, TrackIds: []domain.TrackID{}, NaturalOrder: []domain.TrackID{}, SourceId: domain.SourceID(storedSourceId)}}
 	routes := handler.MustNewQueueHandler(service.MustNewQueueService(store, nil, clock.Now), handler.DefaultQueueSaveLimit(), clock.Now, noopRateLimitMetrics{}).Routes()
-	req := httptest.NewRequest(http.MethodGet, "/queue-state", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/queue-state", nil)
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), user))
 	rec := httptest.NewRecorder()
 

@@ -26,7 +26,7 @@ func TestErrorCodes_NameEveryCodeTheMiddlewareCanAnswer(t *testing.T) {
 	for i, reason := range everyRejectReason {
 		mw := handler.MustMiddleware(stubVerifier(ids.UserId{}, &domain.InvalidTokenError{Reason: reason}), clock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
 
-		rec := serveBearer(mw, fmt.Sprintf("203.0.113.%d:1", i+10), "token")
+		rec := serveBearer(t, mw, fmt.Sprintf("203.0.113.%d:1", i+10), "token")
 
 		if code, _ := decodeRejectBody(t, rec)["code"].(string); !slices.Contains(listed, code) {
 			t.Errorf("a token rejected as %q answers %q, which ErrorCodes does not list", reason, code)
@@ -34,7 +34,7 @@ func TestErrorCodes_NameEveryCodeTheMiddlewareCanAnswer(t *testing.T) {
 	}
 
 	unavailable := handler.MustMiddleware(stubVerifier(ids.UserId{}, errors.New("jwks fetch failed")), clock.Now, silentAuthMetrics{}, handler.DefaultFailureLimits)(next)
-	if code, _ := decodeRejectBody(t, serveBearer(unavailable, "203.0.113.8:1", "token"))["code"].(string); !slices.Contains(listed, code) {
+	if code, _ := decodeRejectBody(t, serveBearer(t, unavailable, "203.0.113.8:1", "token"))["code"].(string); !slices.Contains(listed, code) {
 		t.Errorf("an unreachable verifier answers %q, which ErrorCodes does not list", code)
 	}
 }

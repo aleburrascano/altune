@@ -72,8 +72,8 @@ func (m *countingRateLimitMetrics) count() int {
 	return m.refusals
 }
 
-func requestAs(method string, user ids.UserId, body string) *http.Request {
-	req := httptest.NewRequest(method, "/queue-state", strings.NewReader(body))
+func requestAs(t *testing.T, method string, user ids.UserId, body string) *http.Request {
+	req := httptest.NewRequestWithContext(t.Context(), method, "/queue-state", strings.NewReader(body))
 	return req.WithContext(requestuser.ContextWithUserID(req.Context(), user))
 }
 
@@ -91,14 +91,14 @@ func TestQueueStateRateLimit_RapidPutsFromOnePrincipalAreThrottled(t *testing.T)
 	user := ids.NewUserId(uuid.New())
 
 	for i := range limit.Burst {
-		if rec := serve(h, requestAs(http.MethodPut, user, validSaveBody)); rec.Code != http.StatusNoContent {
+		if rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody)); rec.Code != http.StatusNoContent {
 			t.Fatalf("request %d inside the burst must succeed, got %d body %q", i, rec.Code, rec.Body.String())
 		}
 	}
 
 	const flood = 50
 	for i := range flood {
-		rec := serve(h, requestAs(http.MethodPut, user, validSaveBody))
+		rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody))
 		if rec.Code != http.StatusTooManyRequests {
 			t.Fatalf("flood request %d must be throttled with 429, got %d", i, rec.Code)
 		}
@@ -114,7 +114,7 @@ func TestQueueStateRateLimit_RapidPutsFromOnePrincipalAreThrottled(t *testing.T)
 	}
 
 	clock.advance(limit.Every)
-	if rec := serve(h, requestAs(http.MethodPut, user, validSaveBody)); rec.Code != http.StatusNoContent {
+	if rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody)); rec.Code != http.StatusNoContent {
 		t.Fatalf("a refilled token must admit the next save, got %d", rec.Code)
 	}
 }
@@ -127,7 +127,7 @@ func TestQueueStateRateLimit_CountsEveryRefusal(t *testing.T) {
 	user := ids.NewUserId(uuid.New())
 
 	for range limit.Burst {
-		serve(h, requestAs(http.MethodPut, user, validSaveBody))
+		serve(h, requestAs(t, http.MethodPut, user, validSaveBody))
 	}
 	if got := metrics.count(); got != 0 {
 		t.Fatalf("admitted requests must not count as refusals, got %d", got)
@@ -135,7 +135,7 @@ func TestQueueStateRateLimit_CountsEveryRefusal(t *testing.T) {
 
 	const flood = 7
 	for i := range flood {
-		if rec := serve(h, requestAs(http.MethodPut, user, validSaveBody)); rec.Code != http.StatusTooManyRequests {
+		if rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody)); rec.Code != http.StatusTooManyRequests {
 			t.Fatalf("flood request %d must be refused, got %d", i, rec.Code)
 		}
 	}
@@ -150,11 +150,11 @@ func TestQueueStateRateLimit_IsPerPrincipal(t *testing.T) {
 	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, wallclock.Now), handler.QueueSaveLimit{Every: time.Minute, Burst: 1}, clock.now, noopRateLimitMetrics{})
 	noisy, quiet := ids.NewUserId(uuid.New()), ids.NewUserId(uuid.New())
 
-	serve(h, requestAs(http.MethodPut, noisy, validSaveBody))
-	if rec := serve(h, requestAs(http.MethodPut, noisy, validSaveBody)); rec.Code != http.StatusTooManyRequests {
+	serve(h, requestAs(t, http.MethodPut, noisy, validSaveBody))
+	if rec := serve(h, requestAs(t, http.MethodPut, noisy, validSaveBody)); rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("noisy user must be throttled, got %d", rec.Code)
 	}
-	if rec := serve(h, requestAs(http.MethodPut, quiet, validSaveBody)); rec.Code != http.StatusNoContent {
+	if rec := serve(h, requestAs(t, http.MethodPut, quiet, validSaveBody)); rec.Code != http.StatusNoContent {
 		t.Fatalf("another user's budget must be untouched, got %d", rec.Code)
 	}
 }
@@ -165,7 +165,7 @@ func TestQueueStateRateLimit_DefaultAdmitsAutosaveCadence(t *testing.T) {
 	user := ids.NewUserId(uuid.New())
 
 	for range 3 {
-		if rec := serve(h, requestAs(http.MethodGet, user, "")); rec.Code != http.StatusOK {
+		if rec := serve(h, requestAs(t, http.MethodGet, user, "")); rec.Code != http.StatusOK {
 			t.Fatalf("resume GET must succeed, got %d", rec.Code)
 		}
 	}
@@ -175,7 +175,7 @@ func TestQueueStateRateLimit_DefaultAdmitsAutosaveCadence(t *testing.T) {
 			saves += 3
 		}
 		for range saves {
-			if rec := serve(h, requestAs(http.MethodPut, user, validSaveBody)); rec.Code != http.StatusNoContent {
+			if rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody)); rec.Code != http.StatusNoContent {
 				t.Fatalf("legitimate autosave at tick %d throttled: %d", tick, rec.Code)
 			}
 		}
@@ -188,11 +188,11 @@ func TestQueueStateRateLimit_ForgetIsNeverThrottled(t *testing.T) {
 	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, wallclock.Now), handler.QueueSaveLimit{Every: time.Hour, Burst: 1}, clock.now, noopRateLimitMetrics{})
 	user := ids.NewUserId(uuid.New())
 
-	serve(h, requestAs(http.MethodPut, user, validSaveBody))
-	if rec := serve(h, requestAs(http.MethodGet, user, "")); rec.Code != http.StatusTooManyRequests {
+	serve(h, requestAs(t, http.MethodPut, user, validSaveBody))
+	if rec := serve(h, requestAs(t, http.MethodGet, user, "")); rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("GET shares the PUT bucket and must be throttled, got %d", rec.Code)
 	}
-	if rec := serve(h, requestAs(http.MethodDelete, user, "")); rec.Code != http.StatusNoContent {
+	if rec := serve(h, requestAs(t, http.MethodDelete, user, "")); rec.Code != http.StatusNoContent {
 		t.Fatalf("GDPR erasure must never be throttled, got %d", rec.Code)
 	}
 }
@@ -203,11 +203,11 @@ func TestQueueStateRateLimit_RefusalWireFormat(t *testing.T) {
 	h := handler.MustNewQueueHandler(service.MustNewQueueService(&recordingRepo{}, absentNowPlaying{}, wallclock.Now), limit, clock.now, noopRateLimitMetrics{})
 	user := ids.NewUserId(uuid.New())
 
-	if rec := serve(h, requestAs(http.MethodPut, user, validSaveBody)); rec.Code != http.StatusNoContent {
+	if rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody)); rec.Code != http.StatusNoContent {
 		t.Fatalf("the request using the last token of the burst must get through, got %d", rec.Code)
 	}
 
-	rec := serve(h, requestAs(http.MethodPut, user, validSaveBody))
+	rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody))
 	if rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("status = %d, want 429", rec.Code)
 	}
@@ -220,7 +220,7 @@ func TestQueueStateRateLimit_RefusalWireFormat(t *testing.T) {
 	}
 
 	clock.advance(limit.Every)
-	if rec := serve(h, requestAs(http.MethodPut, user, validSaveBody)); rec.Code != http.StatusNoContent {
+	if rec := serve(h, requestAs(t, http.MethodPut, user, validSaveBody)); rec.Code != http.StatusNoContent {
 		t.Fatalf("after Every the same user must be allowed again, got %d", rec.Code)
 	}
 }

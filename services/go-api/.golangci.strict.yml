@@ -239,8 +239,6 @@ linters:
     rules:
       - path: _test\.go
         linters:
-          - errcheck
-          - noctx
           - wrapcheck
       - path: _test\.go
         linters:

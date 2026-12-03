@@ -99,7 +99,7 @@ func TestEveryBucketPayloadKeepsItsWireJSONByteForByte(t *testing.T) {
 			(&filler{}).fill(reflect.ValueOf(target).Elem())
 			value := reflect.ValueOf(target).Elem().Interface().(domain.BucketData)
 			srv := newServer(fixedRegistry{buckets: []domain.Bucket{payloadBucket{id: domain.BucketID(id), data: value}}})
-			rec := do(srv, withOwner(httptest.NewRequest(http.MethodGet, "/api/buckets", nil)))
+			rec := do(srv, withOwner(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/buckets", nil)))
 			if rec.Code != http.StatusOK {
 				t.Fatalf("GET /api/buckets = %d", rec.Code)
 			}

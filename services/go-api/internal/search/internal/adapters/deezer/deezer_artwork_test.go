@@ -28,7 +28,7 @@ func TestDeezerAdapter_Resolve_500IsArtworkUnavailable(t *testing.T) {
 func TestDeezerAdapter_Resolve_Hit(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"data": [{
 				"id": 123456,
 				"title": "Discovery",
@@ -55,7 +55,7 @@ func TestDeezerAdapter_Resolve_ItsOwnPlaceholderImageIsAMiss(t *testing.T) {
 	} {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
-			w.Write([]byte(`{"data":[{"id":1,"picture_xl":"` + placeholder + `"}]}`))
+			_, _ = w.Write([]byte(`{"data":[{"id":1,"picture_xl":"` + placeholder + `"}]}`))
 		}))
 
 		art, err := deezer.NewDeezerAdapter(contracttest.NewClient(server.URL)).Resolve(context.Background(), domain.ResultKindArtist, "Che", "", "")
@@ -82,7 +82,7 @@ func TestDeezerAdapter_Resolve_RateLimitIsArtworkUnavailable(t *testing.T) {
 func TestDeezerAdapter_Resolve_QuotaErrorBodyIsArtworkUnavailable(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"error":{"type":"Exception","message":"Quota limit exceeded","code":4}}`))
+		_, _ = w.Write([]byte(`{"error":{"type":"Exception","message":"Quota limit exceeded","code":4}}`))
 	}))
 	defer server.Close()
 
@@ -119,7 +119,7 @@ func TestDeezerAdapter_Resolve_NotFoundIsAVerifiedMiss(t *testing.T) {
 func TestDeezerAdapter_Resolve_NoMatchIsAVerifiedMiss(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"data":[],"total":0}`))
+		_, _ = w.Write([]byte(`{"data":[],"total":0}`))
 	}))
 	defer server.Close()
 
@@ -132,7 +132,7 @@ func TestDeezerAdapter_Resolve_NoMatchIsAVerifiedMiss(t *testing.T) {
 func TestDeezerAdapter_Resolve_MalformedBodyIsArtworkUnavailable(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"data":[{`))
+		_, _ = w.Write([]byte(`{"data":[{`))
 	}))
 	defer server.Close()
 

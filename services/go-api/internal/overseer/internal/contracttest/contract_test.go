@@ -109,7 +109,7 @@ func contractServer() http.Handler {
 
 func contractGet(t *testing.T, srv http.Handler, path string) []byte {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
 	req.Header.Set("Authorization", "Bearer "+contractToken)
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)

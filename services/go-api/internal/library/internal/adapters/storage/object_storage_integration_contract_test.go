@@ -88,7 +88,7 @@ func TestObjectStorageAudioStore_StoreAndStream(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Stream: %v", err)
 	}
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	got, err := io.ReadAll(rc)
 	if err != nil {
@@ -207,7 +207,7 @@ func TestObjectStorageAudioStore_Stream_NotFound(t *testing.T) {
 
 	rc, _, err := store.Stream(ctx, "integration-test/nonexistent-stream-test.opus")
 	if err == nil {
-		rc.Close()
+		_ = rc.Close()
 		t.Fatal("expected error streaming non-existent object, got nil")
 	}
 }

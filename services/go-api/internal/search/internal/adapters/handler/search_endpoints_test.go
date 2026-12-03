@@ -1699,7 +1699,7 @@ func buildClientEventRouter(t *testing.T, logger *recordingLogger) chi.Router {
 func serveClientEvent(t *testing.T, router chi.Router, analytics string) *httptest.ResponseRecorder {
 	t.Helper()
 	body := discJsonBody(t, map[string]any{"type": "play", "payload": map[string]any{"surface": "search"}})
-	req := httptest.NewRequest(http.MethodPost, "/discovery/events", body)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/discovery/events", body)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer fake-token")
 	if analytics != "" {

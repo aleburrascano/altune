@@ -34,7 +34,7 @@ func servePostgres(t *testing.T, deps handler.Deps) *httptest.ResponseRecorder {
 	r := chi.NewRouter()
 	handler.NewObserveHandler(deps).Register(r)
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/postgres", nil))
+	r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/postgres", nil))
 	return rec
 }
 

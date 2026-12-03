@@ -15,10 +15,10 @@ import (
 	"github.com/google/uuid"
 )
 
-func gatedAs(principalID string, caller *ids.UserId) (*httptest.ResponseRecorder, bool) {
+func gatedAs(t *testing.T, principalID string, caller *ids.UserId) (*httptest.ResponseRecorder, bool) {
 	reached := false
 	next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true })
-	req := httptest.NewRequest(http.MethodGet, "/observe/health", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/observe/health", nil)
 	if caller != nil {
 		req = req.WithContext(requestuser.ContextWithUserID(req.Context(), *caller))
 	}
@@ -30,7 +30,7 @@ func gatedAs(principalID string, caller *ids.UserId) (*httptest.ResponseRecorder
 func TestOperatorGate_AdmitsThePrincipal(t *testing.T) {
 	principal := ids.NewUserId(uuid.New())
 
-	rec, reached := gatedAs(principal.String(), &principal)
+	rec, reached := gatedAs(t, principal.String(), &principal)
 
 	if !reached || rec.Code != http.StatusOK {
 		t.Errorf("principal: reached=%v status=%d, want admitted", reached, rec.Code)
@@ -40,7 +40,7 @@ func TestOperatorGate_AdmitsThePrincipal(t *testing.T) {
 func TestOperatorGate_RefusesAnotherSubjectWithACodedError(t *testing.T) {
 	stranger := ids.NewUserId(uuid.New())
 
-	rec, reached := gatedAs(ids.NewUserId(uuid.New()).String(), &stranger)
+	rec, reached := gatedAs(t, ids.NewUserId(uuid.New()).String(), &stranger)
 
 	if reached || rec.Code != http.StatusForbidden {
 		t.Fatalf("stranger: reached=%v status=%d, want 403 before the route", reached, rec.Code)
@@ -59,7 +59,7 @@ func TestOperatorGate_RefusesAnotherSubjectWithACodedError(t *testing.T) {
 func TestOperatorGate_EmptyPrincipalAdmitsNobody(t *testing.T) {
 	caller := ids.UserId{}
 
-	rec, reached := gatedAs("", &caller)
+	rec, reached := gatedAs(t, "", &caller)
 
 	if reached || rec.Code != http.StatusForbidden {
 		t.Errorf("empty principal: reached=%v status=%d, want 403", reached, rec.Code)
@@ -70,7 +70,7 @@ func TestOperatorGate_DenialLogsActorPathAndCode(t *testing.T) {
 	logs := logging.CaptureJSON(t, slog.LevelInfo)
 	stranger := ids.NewUserId(uuid.New())
 
-	gatedAs(ids.NewUserId(uuid.New()).String(), &stranger)
+	gatedAs(t, ids.NewUserId(uuid.New()).String(), &stranger)
 
 	line := logs.String()
 	for _, want := range []string{`"msg":"observe.access_denied"`, stranger.String(), `"path":"/observe/health"`, `"code":"observe.principal_required"`} {

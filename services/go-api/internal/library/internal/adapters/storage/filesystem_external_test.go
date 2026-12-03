@@ -39,7 +39,7 @@ func TestFilesystemAudioStore_StoreAndStream(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Stream: %v", err)
 	}
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	got, err := io.ReadAll(rc)
 	if err != nil {
@@ -145,7 +145,7 @@ func TestFilesystemAudioStore_Stream_NotFound(t *testing.T) {
 
 	rc, _, err := store.Stream(ctx, "nonexistent.opus")
 	if err == nil {
-		rc.Close()
+		_ = rc.Close()
 		t.Fatal("expected error streaming non-existent file, got nil")
 	}
 	if !errors.Is(err, fs.ErrNotExist) {
@@ -331,7 +331,7 @@ func streamWithHangGuard(t *testing.T, ctx context.Context, store ports.AudioSto
 	go func() {
 		rc, _, err := store.Stream(ctx, ref)
 		if err == nil {
-			rc.Close()
+			_ = rc.Close()
 		}
 		done <- streamResult{err: err}
 	}()

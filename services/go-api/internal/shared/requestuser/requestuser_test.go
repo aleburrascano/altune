@@ -150,7 +150,7 @@ func TestErrTokenExpired_LookAlikeIsNotTheSentinel(t *testing.T) {
 func TestUserID(t *testing.T) {
 	t.Run("returns the signed-in user", func(t *testing.T) {
 		uid := ids.NewUserId(uuid.New())
-		req := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(requestuser.ContextWithUserID(context.Background(), uid))
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil).WithContext(requestuser.ContextWithUserID(context.Background(), uid))
 
 		if got := requestuser.UserID(req); got.UUID() != uid.UUID() {
 			t.Errorf("UserID = %v, want %v", got.UUID(), uid.UUID())
@@ -164,7 +164,7 @@ func TestUserID(t *testing.T) {
 			}
 		}()
 
-		requestuser.UserID(httptest.NewRequest(http.MethodGet, "/", nil))
+		requestuser.UserID(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
 
 		t.Error("UserID returned for a request with no user")
 	})
@@ -189,7 +189,7 @@ func TestClientKey(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 			req.RemoteAddr = tt.remoteAddr
 			for _, v := range tt.forwarded {
 				req.Header.Add("X-Forwarded-For", v)
@@ -208,7 +208,7 @@ func TestLimitPerUser_GivesEachUserTheirOwnBucketAndSkipsTheAnonymous(t *testing
 		errors.New("refused"), func() { refusals++ })
 	handler := limit(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
 	call := func(user *ids.UserId) int {
-		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 		if user != nil {
 			req = req.WithContext(requestuser.ContextWithUserID(req.Context(), *user))
 		}

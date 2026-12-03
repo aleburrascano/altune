@@ -158,7 +158,7 @@ type healthBody struct {
 func serve(t *testing.T, endpoint http.Handler) (int, healthBody) {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	endpoint.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+	endpoint.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil))
 	var body healthBody
 	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
 		t.Fatalf("decode: %v", err)
@@ -212,7 +212,7 @@ func TestEndpoint_ConcurrentRequestsShareOneCheck(t *testing.T) {
 	for range 50 {
 		wg.Go(func() {
 			rec := httptest.NewRecorder()
-			endpoint.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+			endpoint.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil))
 			if rec.Code != http.StatusOK {
 				t.Errorf("status = %d, want 200", rec.Code)
 			}
@@ -256,7 +256,7 @@ func TestEndpoint_TheCheckOutlivesACanceledRequest(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	endpoint.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/health", nil).WithContext(ctx))
+	endpoint.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil).WithContext(ctx))
 
 	if checkErr != nil {
 		t.Errorf("check ran with a canceled context (%v), want one that outlives the request", checkErr)
@@ -275,7 +275,7 @@ func TestEndpoint_TheDetachedCheckIsBoundedAtThreeProbeTimeouts(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	endpoint.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/health", nil).WithContext(ctx))
+	endpoint.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil).WithContext(ctx))
 
 	budget := 3 * monitoring.DefaultProbeTimeout
 	if !hasDeadline {
@@ -295,7 +295,7 @@ func TestEndpoint_TheDetachedCheckKeepsTheRequestsCorrelationID(t *testing.T) {
 	ctx, cancel := context.WithCancel(logging.ContextWithCorrelationID(context.Background(), "corr-health-1"))
 	cancel()
 
-	endpoint.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/health", nil).WithContext(ctx))
+	endpoint.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil).WithContext(ctx))
 
 	if seen != "corr-health-1" {
 		t.Errorf("correlation id seen by the check = %q, want %q so its probes log under the request that ran them", seen, "corr-health-1")

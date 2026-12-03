@@ -90,7 +90,7 @@ func TestProviderCalls_UseTheProviderTimeoutAndChartsTheChartTimeout(t *testing.
 	h := newHarness(t, prodLikeProviders())
 	disc := h.start()
 
-	serve(disc, "/albums/deezer/1/tracks")
+	serve(t, disc, "/albums/deezer/1/tracks")
 	if got := h.transport.timeoutsByHost()["api.deezer.com"]; got != 10*time.Second {
 		t.Errorf("album call timeout = %v, want the 10s provider timeout", got)
 	}
@@ -119,7 +119,7 @@ func TestEnrichment_AsksArtworkProvidersInChainOrder(t *testing.T) {
 	h := newHarness(t, everyProviderOn())
 	disc := h.start()
 
-	serve(disc, "/enrichment?kind=artist&title=Probe+Artist")
+	serve(t, disc, "/enrichment?kind=artist&title=Probe+Artist")
 
 	var asked []string
 	for _, call := range h.transport.recorded() {
@@ -159,7 +159,7 @@ func TestContent_EachSwitchedOnProviderServesItsJobs(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.target, func(t *testing.T) {
 			on := newHarness(t, everyProviderOn())
-			serve(on.start(), tt.target)
+			serve(t, on.start(), tt.target)
 			if !slices.Contains(on.transport.hosts(), tt.host) {
 				t.Errorf("%s never reached %s with every provider on; asked %v", tt.target, tt.host, on.transport.hosts())
 			}
@@ -170,7 +170,7 @@ func TestContent_EachSwitchedOnProviderServesItsJobs(t *testing.T) {
 func TestEnrichment_WithoutAMusicBrainzUserAgentAsksNoProvider(t *testing.T) {
 	off := newHarness(t, everyProviderOff())
 
-	serve(off.start(), "/enrichment?kind=artist&title=Probe+Artist")
+	serve(t, off.start(), "/enrichment?kind=artist&title=Probe+Artist")
 	if hosts := off.transport.hosts(); len(hosts) != 0 {
 		t.Errorf("enrichment reached %v without a MusicBrainz user agent", hosts)
 	}
@@ -224,7 +224,7 @@ func TestUnreleased_AsksOnlyTheSourcesThatAreOn(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			h := newHarness(t, tt.providers)
-			serve(h.start(), "/artists/deezer/1/unreleased?name=Probe+Artist")
+			serve(t, h.start(), "/artists/deezer/1/unreleased?name=Probe+Artist")
 			hosts := h.transport.hosts()
 			slices.Sort(hosts)
 			assertLines(t, slices.Compact(hosts), tt.want)
@@ -292,14 +292,14 @@ func TestVocabulary_IsAbsentWithoutRedis(t *testing.T) {
 	}
 }
 
-func searchPage(disc *search.Module) int {
-	return serve(disc, "/search?q=probe+album&kinds=album&save_history=false")
+func searchPage(t *testing.T, disc *search.Module) int {
+	return serve(t, disc, "/search?q=probe+album&kinds=album&save_history=false")
 }
 
 func TestSearch_WithoutADatabaseOrRedisStillAnswers(t *testing.T) {
 	h := newHarness(t, everyProviderOn())
 
-	if code := searchPage(h.start()); code != http.StatusOK {
+	if code := searchPage(t, h.start()); code != http.StatusOK {
 		t.Errorf("search without a database or redis answered %d, want 200", code)
 	}
 }
@@ -309,10 +309,10 @@ func TestSearch_WithRedisARepeatedSearchDoesNotAskAProviderThatAnswered(t *testi
 	h.deps.Redis = goredis.NewClient(&goredis.Options{Addr: miniredis.RunT(t).Addr()})
 	disc := h.start()
 
-	searchPage(disc)
+	searchPage(t, disc)
 	h.deps.Tracker.Wait()
 	asked := len(h.transport.recorded())
-	if code := searchPage(disc); code != http.StatusOK {
+	if code := searchPage(t, disc); code != http.StatusOK {
 		t.Fatalf("repeated search answered %d, want 200", code)
 	}
 	for _, call := range h.transport.recorded()[asked:] {
@@ -336,7 +336,7 @@ func TestSearch_WithRedisFillsMissingArtworkThroughTheChain(t *testing.T) {
 	h.deps.Redis = goredis.NewClient(&goredis.Options{Addr: miniredis.RunT(t).Addr()})
 	disc := h.start()
 
-	searchPage(disc)
+	searchPage(t, disc)
 	h.deps.Tracker.Wait()
 
 	if !slices.Contains(h.transport.hosts(), "itunes.apple.com") {
@@ -551,7 +551,7 @@ func providerCacheTTLs(t *testing.T, providers search.ProviderSettings, target s
 	h.deps.Redis = goredis.NewClient(&goredis.Options{Addr: redis.Addr()})
 	h.deps.Search.ProviderCacheTTL = 7 * time.Minute
 	disc := h.start()
-	serve(disc, target)
+	serve(t, disc, target)
 	h.deps.Tracker.Wait()
 	var ttls []time.Duration
 	for _, key := range redis.Keys() {
@@ -590,7 +590,7 @@ func TestSearch_ActivityHearsOfEachStoredSearch(t *testing.T) {
 	h.deps.Activity = feed
 	disc := h.start()
 
-	serve(disc, "/search?q=probe+album&kinds=album&save_history=false")
+	serve(t, disc, "/search?q=probe+album&kinds=album&save_history=false")
 	h.deps.Tracker.Wait()
 
 	if !slices.Contains(feed.emitted(), "search_performed") {
@@ -633,7 +633,7 @@ func servedBy(t *testing.T, targets ...string) []string {
 	h := newHarness(t, everyProviderOn())
 	disc := h.start()
 	for _, target := range targets {
-		serve(disc, target)
+		serve(t, disc, target)
 	}
 	h.deps.Tracker.Wait()
 	return h.transport.owners()
@@ -660,8 +660,8 @@ var jobProbes = map[string]func(t *testing.T, provider string) []string{
 		h := newHarness(t, everyProviderOn())
 		h.transport.artistHasLinks = true
 		disc := h.start()
-		serve(disc, "/enrichment?kind=artist&title=Probe+Artist")
-		serve(disc, "/enrichment?kind=album&title=Probe+Album&subtitle=Probe+Artist")
+		serve(t, disc, "/enrichment?kind=artist&title=Probe+Artist")
+		serve(t, disc, "/enrichment?kind=album&title=Probe+Album&subtitle=Probe+Artist")
 		return h.transport.owners()
 	},
 	"charts": func(t *testing.T, _ string) []string {
@@ -688,7 +688,7 @@ var jobProbes = map[string]func(t *testing.T, provider string) []string{
 	"similar": func(t *testing.T, _ string) []string {
 		h := newHarness(t, everyProviderOff())
 		disc := h.start()
-		serve(disc, "/search?q="+strings.ReplaceAll(similarArtistQuery, " ", "+")+"&kinds=artist&save_history=false")
+		serve(t, disc, "/search?q="+strings.ReplaceAll(similarArtistQuery, " ", "+")+"&kinds=artist&save_history=false")
 		h.deps.Tracker.Wait()
 		for _, call := range h.transport.recorded() {
 			if call.host == "api.deezer.com" && strings.HasSuffix(call.path, "/albums") {
@@ -753,7 +753,7 @@ func TestEveryJobAProviderLogsIsWiredToThatProvider(t *testing.T) {
 func anchoredArtistContent(t *testing.T) []string {
 	t.Helper()
 	h := storedIdentityHarness(t, everyProviderOn())
-	serve(h.start(), "/artists/deezer/1/content")
+	serve(t, h.start(), "/artists/deezer/1/content")
 	if h.transport.askedReleaseGroups() {
 		return []string{"musicbrainz"}
 	}
@@ -789,7 +789,7 @@ func (rt *recordingTransport) askedReleaseGroups() bool {
 func TestArtistContent_WithoutMusicBrainzAStoredIdentityIsNotAnchored(t *testing.T) {
 	h := storedIdentityHarness(t, everyProviderOff())
 
-	if code := serve(h.start(), "/artists/deezer/1/content"); code >= 500 {
+	if code := serve(t, h.start(), "/artists/deezer/1/content"); code >= 500 {
 		t.Errorf("artist content answered %d without MusicBrainz", code)
 	}
 	if h.transport.askedReleaseGroups() {
@@ -960,8 +960,9 @@ func (h *harness) logLines(message string) []string {
 	return lines
 }
 
-func serve(disc *search.Module, target string) int {
-	req := httptest.NewRequest(http.MethodGet, "/discovery"+target, nil)
+func serve(t *testing.T, disc *search.Module, target string) int {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/discovery"+target, nil)
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(uuid.New())))
 	rec := httptest.NewRecorder()
 	router := chi.NewRouter()

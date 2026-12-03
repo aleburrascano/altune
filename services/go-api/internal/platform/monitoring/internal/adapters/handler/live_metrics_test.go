@@ -74,7 +74,7 @@ func servedLive(t *testing.T, s handler.LiveSources) []byte {
 	r := chi.NewRouter()
 	observe(handler.Deps{LiveMetrics: handler.NewLiveMetrics(s)}).Register(r)
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics/live", nil))
+	r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/metrics/live", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /metrics/live = %d, want 200; body %s", rec.Code, rec.Body)
 	}

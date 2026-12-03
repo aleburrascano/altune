@@ -275,7 +275,7 @@ func getAs(t *testing.T, h http.Handler, path, token string) (int, []byte) {
 
 func getFrom(t *testing.T, h http.Handler, client, path, token string) (int, []byte) {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
 	req.RemoteAddr = client
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
@@ -715,7 +715,7 @@ func servedLive(t *testing.T, s monitoring.LiveSources) []byte {
 	r := chi.NewRouter()
 	monitoring.New(monitoring.Deps{Now: clock.Now, NewTicker: clock.NewTicker, LiveMetrics: monitoring.NewLiveMetrics(s)}).Register(r)
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics/live", nil))
+	r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/metrics/live", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /metrics/live = %d, want 200; body %s", rec.Code, rec.Body)
 	}
@@ -851,7 +851,7 @@ func TestLive_CarriesProviderBreakerAndLatency(t *testing.T) {
 		"https://api.deezer.com/search?q=" + secret:     http.StatusOK,
 		"https://api.spotify.com/v1/search?q=" + secret: http.StatusTooManyRequests,
 	} {
-		resp, err := search.NewCountingTransport(statusTransport{status}, metrics).RoundTrip(httptest.NewRequest(http.MethodGet, url, nil))
+		resp, err := search.NewCountingTransport(statusTransport{status}, metrics).RoundTrip(httptest.NewRequestWithContext(t.Context(), http.MethodGet, url, nil))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -868,7 +868,7 @@ func TestLive_CarriesProviderBreakerAndLatency(t *testing.T) {
 		w.WriteHeader(status)
 	})
 	for _, status := range []int{http.StatusOK, http.StatusNotFound, http.StatusBadGateway} {
-		router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v1/live-snapshot-probe/"+strconv.Itoa(status), nil))
+		router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/live-snapshot-probe/"+strconv.Itoa(status), nil))
 	}
 
 	raw := servedLive(t, s)

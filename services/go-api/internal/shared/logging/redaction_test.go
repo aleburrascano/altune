@@ -86,7 +86,7 @@ func TestSetup_dropsAuthorizationAndJWTAttrsFromRingAndStdout(t *testing.T) {
 
 	ring := logging.Setup("info")
 	slog.Info("outbound", "authorization", "Bearer abc123secret", "jwt", "eyJjwtvalue", "path", "/x")
-	w.Close()
+	_ = w.Close()
 	out, _ := io.ReadAll(r)
 
 	if strings.Contains(string(out), "abc123secret") || strings.Contains(string(out), "eyJjwtvalue") {

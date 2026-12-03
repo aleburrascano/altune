@@ -2,6 +2,7 @@ package egress_test
 
 import (
 	"altune/go-api/internal/platform/outbound/internal/adapters/egress"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"io"
@@ -28,7 +29,7 @@ func chunkedServer(t *testing.T, size int) *httptest.Server {
 
 func readAll(t *testing.T, client *http.Client, target string) ([]byte, error) {
 	t.Helper()
-	resp, err := client.Get(target)
+	resp, err := timingtest.GetVia(t, client, target)
 	if err != nil {
 		return nil, err
 	}

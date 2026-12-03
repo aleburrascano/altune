@@ -422,7 +422,7 @@ func TestChainedArtworkResolver_DeezerOutageThenITunesMissIsDegraded(t *testing.
 	defer deezerSrv.Close()
 	itunesSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"resultCount":0,"results":[]}`))
+		_, _ = w.Write([]byte(`{"resultCount":0,"results":[]}`))
 	}))
 	defer itunesSrv.Close()
 

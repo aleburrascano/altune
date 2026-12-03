@@ -128,9 +128,10 @@ func (q rowQuerier) QueryRow(_ context.Context, _ string, _ ...any) pgx.Row {
 	return q.row
 }
 
-func answeredStatus(err error) int {
+func answeredStatus(t *testing.T, err error) int {
+	t.Helper()
 	rec := httptest.NewRecorder()
-	httpserver.HandleServiceError(rec, httptest.NewRequest(http.MethodPut, "/queue-state", nil), err)
+	httpserver.HandleServiceError(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/queue-state", nil), err)
 	return rec.Code
 }
 
@@ -142,7 +143,7 @@ func assertServerFault(t *testing.T, err error) {
 	if !errors.Is(err, domain.ErrCorruptStoredState) {
 		t.Fatalf("corrupt stored row must satisfy domain.ErrCorruptStoredState so the service can degrade, got %v", err)
 	}
-	if got := answeredStatus(err); got != http.StatusInternalServerError {
+	if got := answeredStatus(t, err); got != http.StatusInternalServerError {
 		t.Fatalf("a corrupt stored row answered %d, want 500: a server-side data fault is not a client error", got)
 	}
 }

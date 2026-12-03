@@ -1,13 +1,13 @@
 package dbtest_test
 
 import (
+	"altune/go-api/internal/shared/childprocess"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"testing"
 	"time"
 
@@ -151,9 +151,8 @@ func TestPool_ANewPackageDropsTestSchemasOlderThanSixHoursAndKeepsRecentOnes(t *
 		}
 	})
 
-	probe := exec.Command(os.Args[0], "-test.run=^TestPool_ReachesTheIntegrationDatabase$")
-	if out, err := probe.CombinedOutput(); err != nil {
-		t.Fatalf("a fresh test process failed: %v\n%s", err, out)
+	if stdout, stderr, err := childprocess.Run(t.Context(), os.Args[0], "-test.run=^TestPool_ReachesTheIntegrationDatabase$"); err != nil {
+		t.Fatalf("a fresh test process failed: %v\n%s%s", err, stdout, stderr)
 	}
 
 	if schemaExists(t, shared, stale) {

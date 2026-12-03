@@ -8,6 +8,16 @@ import (
 	"time"
 )
 
+func TestRunWithEnv_GivesTheChildExactlyTheEnvironmentItWasHanded(t *testing.T) {
+	t.Setenv("CHILDPROCESS_INHERITED", "leaked")
+
+	stdout, _, err := childprocess.RunWithEnv(t.Context(), []string{"CHILDPROCESS_GIVEN=yes"}, "sh", "-c", `printf '%s|%s' "$CHILDPROCESS_GIVEN" "$CHILDPROCESS_INHERITED"`)
+
+	if err != nil || stdout != "yes|" {
+		t.Fatalf("got %q err %v, want the given variable and none of the parent's", stdout, err)
+	}
+}
+
 func TestRunWithTimeout_CapsCapturedOutput(t *testing.T) {
 	over := childprocess.MaxCaptureBytes + 4096
 	stdout, _, err := childprocess.RunWithTimeout(

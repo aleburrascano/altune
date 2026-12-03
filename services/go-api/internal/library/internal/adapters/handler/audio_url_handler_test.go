@@ -124,7 +124,7 @@ func TestCorrelationID_ReachesCatalogServiceLogs(t *testing.T) {
 	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, failingSigner{memory.NewAudioStore()}, clock.Now, &librarytest.Metrics{}), clock.Now, handler.AudioURLSettings{}).Routes(router)
 
 	const inbound = "trace-abc12345"
-	req := httptest.NewRequest(http.MethodPost, "/audio-urls", jsonBody(t, resolveRequest{TrackIDs: []string{track.ID().UUID().String()}}))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/audio-urls", jsonBody(t, resolveRequest{TrackIDs: []string{track.ID().UUID().String()}}))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Correlation-ID", inbound)
 	rec := sendAs(router, req, librarytest.UserId())

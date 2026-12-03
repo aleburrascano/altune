@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/platform/outbound/internal/adapters/pacing"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/resilience"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"io/fs"
@@ -272,14 +273,14 @@ func TestPacer_AWaitPastTheQueueCapThroughAClientWithATimeoutIsAQueueTimeoutNotA
 		client := &http.Client{Transport: pacedTransport{pacer: newPacer(t)}, Timeout: 10 * time.Second}
 		get := func() (time.Duration, error) {
 			start := clock.Now()
-			resp, err := client.Get("https://itunes.apple.com/search")
+			resp, err := timingtest.GetVia(t, client, "https://itunes.apple.com/search")
 			if err == nil {
 				_ = resp.Body.Close()
 			}
 			return clock.Now().Sub(start), err
 		}
 		for range 4 {
-			get()
+			_, _ = get()
 		}
 		queued := make(chan error, 2)
 		for range 2 {

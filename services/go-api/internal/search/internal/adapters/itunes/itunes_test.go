@@ -25,7 +25,7 @@ func TestITunesAdapter_Search_Tracks(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"results": [{
 				"trackId": 456789,
 				"trackName": "Stairway to Heaven",
@@ -93,7 +93,7 @@ func TestITunesAdapter_Search_Tracks(t *testing.T) {
 func TestITunesAdapter_Search_Artists(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"results": [{
 				"trackId": 0,
 				"trackName": "",
@@ -130,7 +130,7 @@ func TestITunesAdapter_Search_Artists(t *testing.T) {
 func TestITunesAdapter_Resolve_HighRes(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"results": [{
 				"collectionName": "Discovery",
 				"artistName": "Daft Punk",
@@ -153,7 +153,7 @@ func TestITunesAdapter_Resolve_HighRes(t *testing.T) {
 func TestITunesAdapter_GetArtistAlbums(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"results": [
 				{"wrapperType": "artist", "artistId": 368183298, "artistName": "Kendrick Lamar"},
 				{"wrapperType": "collection", "collectionId": 1440881047, "collectionName": "DAMN.", "artistName": "Kendrick Lamar", "trackCount": 15, "releaseDate": "2017-04-14T07:00:00Z", "collectionViewUrl": "https://music.apple.com/album/1440881047", "artworkUrl100": "https://is1-ssl.mzstatic.com/image/100x100bb.jpg"},
@@ -189,7 +189,7 @@ func TestITunesAdapter_GetArtistAlbums(t *testing.T) {
 func TestITunesAdapter_GetAlbumTracks(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"results": [
 				{"wrapperType": "collection", "collectionId": 1440881722, "collectionName": "DAMN.", "artistName": "Kendrick Lamar"},
 				{"wrapperType": "track", "trackId": 1440881736, "trackName": "BLOOD.", "artistName": "Kendrick Lamar", "collectionName": "DAMN.", "trackViewUrl": "https://music.apple.com/track/1440881736"},
@@ -318,7 +318,7 @@ func TestITunesAdapter_Resolve_BadRequestIsAVerifiedMiss(t *testing.T) {
 func TestITunesAdapter_Resolve_NoResultsIsAVerifiedMiss(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"resultCount":0,"results":[]}`))
+		_, _ = w.Write([]byte(`{"resultCount":0,"results":[]}`))
 	}))
 	defer server.Close()
 
@@ -331,7 +331,7 @@ func TestITunesAdapter_Resolve_NoResultsIsAVerifiedMiss(t *testing.T) {
 func TestITunesAdapter_Resolve_MalformedBodyIsArtworkUnavailable(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"results":[{"artworkUrl100":`))
+		_, _ = w.Write([]byte(`{"results":[{"artworkUrl100":`))
 	}))
 	defer server.Close()
 

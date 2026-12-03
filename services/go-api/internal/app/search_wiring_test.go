@@ -254,7 +254,7 @@ func postScreenView(t *testing.T, srv *httptest.Server, token, eventID string) {
 	if err != nil {
 		t.Fatalf("post the event: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("POST /v1/discovery/events = %d, want 204", resp.StatusCode)
 	}
@@ -324,7 +324,7 @@ func TestLive_RefusesALoopbackUpstreamAndCountsTheCall(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	resp, err := (&http.Client{Transport: transport}).Get(upstream.URL)
+	resp, err := timingtest.GetVia(t, &http.Client{Transport: transport}, upstream.URL)
 	if err == nil {
 		_ = resp.Body.Close()
 		t.Fatal("a loopback upstream was fetched through the live provider transport")

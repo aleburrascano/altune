@@ -43,7 +43,7 @@ func clientEventsRouter(t *testing.T, rec *stubRecorder, sink *stubSink, limit h
 
 func postClientEvent(t *testing.T, h http.Handler, owner ids.UserId, body string) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodPost, "/events", strings.NewReader(body))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/events", strings.NewReader(body))
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), owner))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set(telemetry.AppVersionHeader, "1.2.3")

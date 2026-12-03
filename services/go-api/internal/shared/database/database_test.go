@@ -3,11 +3,11 @@ package database_test
 import (
 	"altune/go-api/internal/shared/database"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"fmt"
 	"math"
-	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -49,10 +49,7 @@ const connectBound = 10 * time.Second
 
 func TestNewPool_UnresponsiveHostFailsWithinTheBoundWithNamedError(t *testing.T) {
 	t.Parallel()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	ln := timingtest.Listen(t)
 	t.Cleanup(func() { _ = ln.Close() })
 	dsn := fmt.Sprintf("postgres://u:p@%s/db?sslmode=disable", ln.Addr().String())
 
@@ -80,10 +77,7 @@ func TestNewPool_UnresponsiveHostFailsWithinTheBoundWithNamedError(t *testing.T)
 
 func TestNewPool_CallerCancellingTheConnectIsNotReportedAsUnreachable(t *testing.T) {
 	t.Parallel()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	ln := timingtest.Listen(t)
 	t.Cleanup(func() { _ = ln.Close() })
 	dsn := fmt.Sprintf("postgres://u:p@%s/db?sslmode=disable", ln.Addr().String())
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)

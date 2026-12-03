@@ -23,7 +23,7 @@ func TestRequestTimeout_CancelsRequestContextAfterBudget(t *testing.T) {
 			}
 		}))
 
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
 
 		if !errors.Is(cause, context.DeadlineExceeded) {
 			t.Fatalf("context error = %v, want deadline exceeded", cause)

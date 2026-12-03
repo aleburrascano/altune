@@ -169,14 +169,14 @@ func openSQLite(t *testing.T, path string) *sql.DB {
 
 func corruptSignalTimes(t *testing.T, path string) {
 	t.Helper()
-	if _, err := openSQLite(t, path).Exec("UPDATE signals SET at = 'not a time'"); err != nil {
+	if _, err := openSQLite(t, path).ExecContext(t.Context(), "UPDATE signals SET at = 'not a time'"); err != nil {
 		t.Fatalf("corrupt signals: %v", err)
 	}
 }
 
 func signalRows(t *testing.T, db *sql.DB) (rows, appended int) {
 	t.Helper()
-	err := db.QueryRow("SELECT COUNT(*), COALESCE(MAX(seq), 0) FROM signals WHERE bucket = 'ringed'").Scan(&rows, &appended)
+	err := db.QueryRowContext(t.Context(), "SELECT COUNT(*), COALESCE(MAX(seq), 0) FROM signals WHERE bucket = 'ringed'").Scan(&rows, &appended)
 	if err != nil {
 		t.Fatalf("read signals rows: %v", err)
 	}

@@ -19,7 +19,7 @@ func TestTheAudioDBAdapter_Search(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"artists": [{
 				"idArtist": "111239",
 				"strArtist": "Coldplay",
@@ -67,7 +67,7 @@ func TestTheAudioDBAdapter_Search(t *testing.T) {
 func TestTheAudioDBAdapter_Search_Empty(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"artists": null}`))
+		_, _ = w.Write([]byte(`{"artists": null}`))
 	}))
 	defer server.Close()
 
@@ -104,7 +104,7 @@ func TestTheAudioDBAdapter_Search_UnsupportedKind(t *testing.T) {
 func TestTheAudioDBAdapter_Resolve_Artist(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"artists": [{
 				"idArtist": "111239",
 				"strArtist": "Coldplay",
@@ -131,7 +131,7 @@ func TestTheAudioDBAdapter_Resolve_Album(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+		_, _ = w.Write([]byte(`{
 			"album": [{
 				"strAlbumThumb": "https://www.theaudiodb.com/images/media/album/thumb/okcomputer.jpg"
 			}]
@@ -152,7 +152,7 @@ func TestTheAudioDBAdapter_Resolve_Album(t *testing.T) {
 func TestTheAudioDBAdapter_Resolve_ArtistSearchNoResultsIsEmptyMiss(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"artists": null}`))
+		_, _ = w.Write([]byte(`{"artists": null}`))
 	}))
 	defer server.Close()
 
@@ -381,7 +381,7 @@ func TestTheAudioDBAdapter_DisabledWithoutAPIKey(t *testing.T) {
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
-		w.Write([]byte(`{}`))
+		_, _ = w.Write([]byte(`{}`))
 	}))
 	defer server.Close()
 
@@ -403,7 +403,7 @@ func TestTheAudioDBAdapter_KeyGoesInRequestPath(t *testing.T) {
 	var path string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path = r.URL.Path
-		w.Write([]byte(`{}`))
+		_, _ = w.Write([]byte(`{}`))
 	}))
 	defer server.Close()
 

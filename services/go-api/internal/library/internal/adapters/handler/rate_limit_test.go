@@ -123,20 +123,20 @@ func (rig *audioRig) seedTracks(t *testing.T, user sharedids.UserId, n int) []*d
 	return tracks
 }
 
-func (rig *audioRig) stream(user sharedids.UserId, track *domain.Track, rangeHdr string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodGet, "/tracks/"+track.ID().UUID().String()+"/audio", nil)
+func (rig *audioRig) stream(t *testing.T, user sharedids.UserId, track *domain.Track, rangeHdr string) *httptest.ResponseRecorder {
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/tracks/"+track.ID().UUID().String()+"/audio", nil)
 	if rangeHdr != "" {
 		req.Header.Set("Range", rangeHdr)
 	}
 	return sendAs(rig.router, req, user)
 }
 
-func (rig *audioRig) resolve(user sharedids.UserId, tracks ...*domain.Track) *httptest.ResponseRecorder {
+func (rig *audioRig) resolve(t *testing.T, user sharedids.UserId, tracks ...*domain.Track) *httptest.ResponseRecorder {
 	ids := make([]string, 0, len(tracks))
 	for _, t := range tracks {
 		ids = append(ids, `"`+t.ID().UUID().String()+`"`)
 	}
-	req := httptest.NewRequest(http.MethodPost, "/audio-urls", strings.NewReader(`{"track_ids":[`+strings.Join(ids, ",")+`]}`))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/audio-urls", strings.NewReader(`{"track_ids":[`+strings.Join(ids, ",")+`]}`))
 	req.Header.Set("Content-Type", "application/json")
 	return sendAs(rig.router, req, user)
 }
@@ -154,14 +154,14 @@ func TestAudioRateLimit_IsPerPrincipalAndPerEndpoint(t *testing.T) {
 	quietTrack := rig.seedTracks(t, quiet, 1)[0]
 
 	for range streamBurst {
-		rig.stream(noisy, noisyTrack, "bytes=0-1")
+		rig.stream(t, noisy, noisyTrack, "bytes=0-1")
 	}
-	assertAudioThrottled(t, rig.stream(noisy, noisyTrack, ""), "1")
+	assertAudioThrottled(t, rig.stream(t, noisy, noisyTrack, ""), "1")
 
-	if rec := rig.resolve(noisy, noisyTrack); rec.Code != http.StatusOK {
+	if rec := rig.resolve(t, noisy, noisyTrack); rec.Code != http.StatusOK {
 		t.Fatalf("a spent stream budget must not throttle audio-urls, got %d", rec.Code)
 	}
-	if rec := rig.stream(quiet, quietTrack, ""); rec.Code != http.StatusOK {
+	if rec := rig.stream(t, quiet, quietTrack, ""); rec.Code != http.StatusOK {
 		t.Fatalf("another user's stream budget must be untouched, got %d", rec.Code)
 	}
 }
@@ -174,13 +174,13 @@ func TestAudioRateLimit_DefaultsAdmitRealClientTraffic(t *testing.T) {
 
 	mustResolve := func(what string, batch ...*domain.Track) {
 		t.Helper()
-		if rec := rig.resolve(user, batch...); rec.Code != http.StatusOK {
+		if rec := rig.resolve(t, user, batch...); rec.Code != http.StatusOK {
 			t.Fatalf("%s throttled: %d %q", what, rec.Code, rec.Body.String())
 		}
 	}
 	mustStream := func(what string, track *domain.Track, rangeHdr string) {
 		t.Helper()
-		rec := rig.stream(user, track, rangeHdr)
+		rec := rig.stream(t, user, track, rangeHdr)
 		if rec.Code != http.StatusOK && rec.Code != http.StatusPartialContent {
 			t.Fatalf("%s throttled: %d %q", what, rec.Code, rec.Body.String())
 		}
@@ -259,7 +259,7 @@ func openStream(t *testing.T, clocks ...func() time.Time) endpointProbe {
 	rig := newAudioRig(firstClock(clocks))
 	track := rig.seedTracks(t, librarytest.UserId(), 1)[0]
 	return endpointProbe{
-		hit:     func(int) *httptest.ResponseRecorder { return rig.stream(librarytest.UserId(), track, "bytes=0-1") },
+		hit:     func(int) *httptest.ResponseRecorder { return rig.stream(t, librarytest.UserId(), track, "bytes=0-1") },
 		reached: func() int { return rig.store.streams },
 	}
 }
@@ -268,7 +268,7 @@ func openAudioURLs(t *testing.T, clocks ...func() time.Time) endpointProbe {
 	rig := newAudioRig(firstClock(clocks))
 	track := rig.seedTracks(t, librarytest.UserId(), 1)[0]
 	return endpointProbe{
-		hit:     func(int) *httptest.ResponseRecorder { return rig.resolve(librarytest.UserId(), track) },
+		hit:     func(int) *httptest.ResponseRecorder { return rig.resolve(t, librarytest.UserId(), track) },
 		reached: func() int { return rig.store.presigns },
 	}
 }

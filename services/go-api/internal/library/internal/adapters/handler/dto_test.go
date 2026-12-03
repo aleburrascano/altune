@@ -26,8 +26,8 @@ func dtoTrackRoutes(addTrack *service.AddTrackService, repo *memory.TrackRepo) h
 		handler.NewFeaturedArtistHandler(nil, nil), clock.Now).Routes()
 }
 
-func serveAs(routes http.Handler, userId ids.UserId, method, body string) (int, []byte) {
-	req := httptest.NewRequest(method, "/", strings.NewReader(body))
+func serveAs(t *testing.T, routes http.Handler, userId ids.UserId, method, body string) (int, []byte) {
+	req := httptest.NewRequestWithContext(t.Context(), method, "/", strings.NewReader(body))
 	req = req.WithContext(requestuser.ContextWithUserID(req.Context(), userId))
 	rec := httptest.NewRecorder()
 	routes.ServeHTTP(rec, req)
@@ -36,12 +36,12 @@ func serveAs(routes http.Handler, userId ids.UserId, method, body string) (int, 
 
 func postTrack(t *testing.T, addTrack *service.AddTrackService, userId ids.UserId, body string) (int, []byte) {
 	t.Helper()
-	return serveAs(dtoTrackRoutes(addTrack, memory.NewTrackRepo()), userId, http.MethodPost, body)
+	return serveAs(t, dtoTrackRoutes(addTrack, memory.NewTrackRepo()), userId, http.MethodPost, body)
 }
 
 func listTracksBody(t *testing.T, repo *memory.TrackRepo, userId ids.UserId) string {
 	t.Helper()
-	status, body := serveAs(dtoTrackRoutes(service.MustNewAddTrackService(repo, handler.NewWireEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real), repo), userId, http.MethodGet, "")
+	status, body := serveAs(t, dtoTrackRoutes(service.MustNewAddTrackService(repo, handler.NewWireEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real), repo), userId, http.MethodGet, "")
 	if status != http.StatusOK {
 		t.Fatalf("GET /tracks status = %d, body %s", status, body)
 	}

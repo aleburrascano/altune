@@ -119,7 +119,7 @@ func TestNewAudioStore_AStalledMountRefusesNewCallsInsteadOfPilingUpGoroutines(t
 		go func() {
 			rc, _, err := store.Stream(context.Background(), "stalled.opus")
 			if err == nil {
-				rc.Close()
+				_ = rc.Close()
 			}
 			errs <- err
 		}()

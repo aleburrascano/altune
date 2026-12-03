@@ -54,7 +54,7 @@ func TestGetJSON_anUpstreamStatusIsNeverAnsweredAsOurs(t *testing.T) {
 		srv.Close()
 
 		rec := httptest.NewRecorder()
-		httpserver.HandleServiceError(rec, httptest.NewRequest(http.MethodGet, "/discovery/search", nil), err)
+		httpserver.HandleServiceError(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/discovery/search", nil), err)
 
 		if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), `"code":"internal"`) {
 			t.Errorf("upstream %d answered %d %s, want our own 500 internal", upstream, rec.Code, rec.Body.String())

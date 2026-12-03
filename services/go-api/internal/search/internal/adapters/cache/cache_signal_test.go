@@ -43,7 +43,7 @@ func scriptedClient(t *testing.T, hook scriptedRedis) *goredis.Client {
 	t.Helper()
 	client := goredis.NewClient(&goredis.Options{Addr: "127.0.0.1:1"})
 	client.AddHook(hook)
-	t.Cleanup(func() { client.Close() })
+	t.Cleanup(func() { _ = client.Close() })
 	return client
 }
 
@@ -175,23 +175,23 @@ func TestCacheSignal_ErrorLogRateLimitedPerCacheAndOpThenResumes(t *testing.T) {
 	logged := func() int { return strings.Count(probe.logs.String(), "discovery.cache_error") }
 
 	for range 3 {
-		enrichment.Get(ctx, "q")
+		_, _, _ = enrichment.Get(ctx, "q")
 	}
 	if n := logged(); n != 1 {
 		t.Fatalf("logged %d lines for repeated get failures inside the interval, want 1", n)
 	}
 	_ = enrichment.SetNegative(ctx, "q")
-	lyrics.Get(ctx, "q")
+	_, _, _ = lyrics.Get(ctx, "q")
 	if n := logged(); n != 3 {
 		t.Fatalf("logged %d lines, want 3: a new op and a new cache each log once", n)
 	}
 	probe.clock = start.Add(30*time.Second - time.Millisecond)
-	enrichment.Get(ctx, "q")
+	_, _, _ = enrichment.Get(ctx, "q")
 	if n := logged(); n != 3 {
 		t.Fatalf("logged %d lines just inside the 30s interval, want 3", n)
 	}
 	probe.clock = start.Add(30 * time.Second)
-	enrichment.Get(ctx, "q")
+	_, _, _ = enrichment.Get(ctx, "q")
 	if n := logged(); n != 4 {
 		t.Errorf("logged %d lines once the 30s interval passed, want 4", n)
 	}
