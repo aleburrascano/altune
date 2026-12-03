@@ -46,8 +46,14 @@ linters:
     - containedctx
     - mnd
     - wrapcheck
+    - gocognit
+    - nestif
 
   settings:
+    gocognit:
+      min-complexity: 15
+    nestif:
+      min-complexity: 1
     mnd:
       checks: [argument, case, condition, operation, return]
       ignored-numbers: ["0", "1", "2", "10", "100", "1000"]
@@ -216,6 +222,7 @@ linters:
           msg: count through the telemetry.Registry that internal/app creates and passes in (internal/shared/telemetry), the one metrics home
     revive:
       rules:
+        - name: early-return
         - name: indent-error-flow
         - name: superfluous-else
         - name: deep-exit
