@@ -761,7 +761,10 @@ describe('wire parsing', () => {
   describe('a symbol-only artist, whose normalized favorite_key is empty', () => {
     it('is kept without a favorite_key instead of failing the whole search', async () => {
       const parsed = await parsedSearch(
-        bareSearchResponse({ results: [fullResult({ title: '!!!', favorite_key: '' })] }),
+        bareSearchResponse({
+          results: [fullResult({ title: '!!!', favorite_key: '' })],
+          total: 1,
+        }),
       );
 
       expect(parsed.results).toHaveLength(1);
@@ -779,6 +782,7 @@ describe('wire parsing', () => {
             fullResult({ title: 'Kept', favorite_key: 'kept' }),
             fullResult({ title: 'Hidden Title Two', favorite_key: '' }),
           ],
+          total: 3,
         }),
       );
 

@@ -1,5 +1,5 @@
 import { asTrackId } from '@shared/catalog';
-import { listTracksResponseFactory } from '@testing/factories';
+import { listTracksResponseFactory, trackResponseFactory } from '@testing/factories';
 import { installFetch, parseJson } from '@testing/typedDoubles';
 import type { CreateTrackRequest, ListTracksResponse, TrackResponse } from '@shared/catalog';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
@@ -34,12 +34,14 @@ function newTrack(title: string): CreateTrackRequest {
 }
 
 function storedTrack(body: CreateTrackRequest, id: string): TrackResponse {
-  return Object.assign({}, body, {
-    id: asTrackId(id),
-    added_at: '2024-01-01T00:00:00Z',
-    acquisition_status: 'pending' as const,
-    failure_reason: null,
-  });
+  return trackResponseFactory.build(
+    Object.assign({}, body, {
+      id: asTrackId(id),
+      added_at: '2024-01-01T00:00:00Z',
+      acquisition_status: 'pending' as const,
+      failure_reason: null,
+    }),
+  );
 }
 
 function wirePage(tracks: readonly TrackResponse[], query: URLSearchParams): ListTracksResponse {
