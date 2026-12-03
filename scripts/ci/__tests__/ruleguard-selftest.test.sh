@@ -198,6 +198,19 @@ t 3 "a Matcher function the reader cannot parse is an error, not a rule that goe
 
 new_repo
 both_flagged
+cat >>"$repo/services/go-api/_rules/r.rules" <<'RULES'
+
+func gamma(
+	m dsl.Matcher,
+) {
+	m.Match(`c()`).
+		Report("use gamma")
+}
+RULES
+t 3 "a rule whose signature spans lines is counted, so it cannot go untested" "so a rule would go untested"
+
+new_repo
+both_flagged
 add_fixture removed probe p.go
 t 1 "fixtures of a rule that no longer exists are reported" "belong to no rule"
 
