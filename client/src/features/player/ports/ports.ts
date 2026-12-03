@@ -1,5 +1,5 @@
 import type { ContractError, Result } from '@shared/failure';
-import type { PlaybackState, PlaybackTrack, TrackId } from '@shared/catalog';
+import type { PlaybackState, PlaybackTrack, QueueTransport, TrackId } from '@shared/catalog';
 
 import type { Lyrics, LyricsQuery, ResolvedAudio } from '@features/player/core/media';
 import type {
@@ -33,24 +33,7 @@ export interface PlaybackPort extends PinnedAudio {
   getAllTracks(): Promise<AllTracks>;
 }
 
-export interface StartQueueOptions {
-  autoplay?: boolean;
-  startPositionMs?: number;
-}
-
-export interface PlaybackControls {
-  startQueue: (
-    orderedTracks: readonly PlaybackTrack[],
-    startIndex: number,
-    options?: StartQueueOptions,
-  ) => Promise<void>;
-  skipToQueueIndex: (index: number) => Promise<void>;
-  reorderUpcoming: (upcomingTracks: readonly PlaybackTrack[]) => Promise<void>;
-  appendToQueue: (track: PlaybackTrack) => Promise<void>;
-  insertNext: (track: PlaybackTrack, position: number) => Promise<void>;
-  skipNext: () => Promise<void>;
-  skipPrevious: () => Promise<void>;
-  removeQueueIndex: (index: number) => Promise<void>;
+export interface PlaybackControls extends QueueTransport {
   play(track: PlaybackTrack): Promise<void>;
   pause(): void;
   resume(): void;
@@ -59,18 +42,6 @@ export interface PlaybackControls {
   stop(): void;
   retry(): void;
 }
-
-export type QueueTransportControls = Pick<
-  PlaybackControls,
-  | 'startQueue'
-  | 'skipToQueueIndex'
-  | 'reorderUpcoming'
-  | 'appendToQueue'
-  | 'insertNext'
-  | 'skipNext'
-  | 'skipPrevious'
-  | 'removeQueueIndex'
->;
 
 export type PlaybackContextValue = PlaybackState & PlaybackControls;
 
@@ -87,7 +58,7 @@ export interface PlayerQueueControls {
 
 export interface PlayerQueue {
   store: QueueStoreAccess;
-  controlsOn(transport: QueueTransportControls): PlayerQueueControls;
+  controlsOn(transport: QueueTransport): PlayerQueueControls;
 }
 
 export interface NativePlaybackActions {
