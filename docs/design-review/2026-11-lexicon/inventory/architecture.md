@@ -37,7 +37,7 @@ Already known (not repeated as findings): features are bounded contexts; ga/app/
 2. **Value objects for repeated rules.** Move `LengthTolerance` to the kernel (and delete discovery's copy), add `Seconds`/`Year`/`TrackNumber` types, and build the SQL grade order from `grade.worstToBest` (the library SQL no longer holds a grade order; `library/internal/domain/evidence_grade.go` does). Each is a small change, and each removes a copy that drifts on its own. Cost: low.
 3. **Move acquisition's two bridges to ga/app and turn depguard on for old code.** That gives ACLs one home and makes the feature boundary checked by tooling, not by memory. Cost: low, since it moves 6 files and adds no new logic.
 
-## Shared-table design: who writes `tracks` (the writer and download-coupling facts checked on gitea/main 13b7d40f0; the grade and playlist paragraphs describe the PR that adds this section)
+## Shared-table design: who writes `tracks` (the writer and download-coupling facts checked on gitea/main 13b7d40f0 and unchanged on e4adca60c; the grade and playlist paragraphs describe the PR that adds this section)
 
 Only `internal/library` writes `tracks`. A `git grep` for `INSERT INTO`, `UPDATE` and `DELETE FROM tracks` in `internal` and `cmd`, outside tests and outside `internal/library`, returns nothing. The writers, all in `library/internal/adapters/persistence/track_repo.go`, and the rule each one applies:
 

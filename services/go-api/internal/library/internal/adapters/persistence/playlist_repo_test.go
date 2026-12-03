@@ -725,17 +725,19 @@ func TestPlaylistMembershipService_TwoAddsFromTheSameSnapshotAtCapMinusOne_Leave
 	}
 	svc := service.MustNewPlaylistMembershipService(repo, persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), events.NoopPublisher(), clock.Now)
 	errs := make([]error, 2)
+	raceCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
 	wg := timingtest.NewGroup(t)
 	for i, id := range []domain.TrackId{first, second} {
-		wg.Go(ctx, func() {
-			errs[i] = svc.AddTrack(ctx, userId, pl.ID, id)
+		wg.Go(raceCtx, func() {
+			errs[i] = svc.AddTrack(raceCtx, userId, pl.ID, id)
 		})
 	}
 	for range 2 {
 		select {
 		case <-repo.loaded:
-		case <-ctx.Done():
-			t.Fatalf("an add never reached the playlist read: %v", ctx.Err())
+		case <-raceCtx.Done():
+			t.Fatalf("an add never reached the playlist read: %v", raceCtx.Err())
 		}
 	}
 	close(repo.release)
