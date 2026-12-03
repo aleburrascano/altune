@@ -10,6 +10,8 @@ trap 'rm -rf "$scratch"' EXIT
 clone=$scratch/repo
 git clone -q --shared "$root" "$clone" || exit 1
 cp "$root/scripts/check-file.sh" "$root/scripts/check-file.mjs" "$clone/scripts/"
+mkdir -p "$clone/scripts/ci"
+cp "$root/scripts/ci/golangci-cache.sh" "$clone/scripts/ci/"
 ln -s "$root/client/node_modules" "$clone/client/node_modules"
 script=$clone/scripts/check-file.sh
 
@@ -45,6 +47,9 @@ expect_out "gofumpt" "the Go failure names the linter"
 printf 'package zzcheckfileprobe\n\nimport "os"\n\nfunc Before() {\n\n\tprintln("before")\n}\n\nfunc Clean() int { return 1 }\n\nfunc AfterType() { os.Remove("after") }\n' >"$go_file"
 run "$go_file"; check 1 "a new finding that needs type information fails at the edit"
 expect_out "errcheck" "the type-aware failure names the linter"
+cache_dirs=$(find "$clone/.cache" -maxdepth 1 -name 'golangci-lint*' -exec basename {} \;)
+grep -qE '^golangci-lint-[0-9a-f]{16}$' <<<"$cache_dirs" || { echo "FAIL the Go lint did not use a cache folder keyed by the rules hash: $cache_dirs"; fail=1; }
+! grep -qx golangci-lint <<<"$cache_dirs" || { echo "FAIL the Go lint used the cache folder shared by every rules version"; fail=1; }
 printf 'package zzcheckfileprobe\n\nfunc Broken() { undefinedCheckfileThing() }\n' >"$go_dir/broken.go"
 run "$go_dir/broken.go"; check 0 "Go that does not compile is left to the push stage"
 cp "$go_file" "$scratch/probe.go.before"

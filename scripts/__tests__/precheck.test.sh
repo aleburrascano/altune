@@ -40,6 +40,7 @@ new_repo() {
     mkdir -p "$WORK/repo/scripts/__tests__"
     cp "$HERE/precheck.sh" "$WORK/repo/scripts/"
     mkdir -p "$WORK/repo/scripts/ci"
+    cp "$HERE/ci/golangci-cache.sh" "$WORK/repo/scripts/ci/"
     printf '#!/usr/bin/env bash\nprintf "secret-scan %%s\\n" "\x24*" >>"%s/tools.log"\nexit "\x24{SECRET_SCAN_STUB_RC:-0}"\n' "$WORK" >"$WORK/repo/scripts/ci/secret-scan.sh"
     printf '#!/usr/bin/env bash\nprintf "vuln-scan %%s\\n" "\x24*" >>"%s/tools.log"\nexit "\x24{VULN_SCAN_STUB_RC:-0}"\n' "$WORK" >"$WORK/repo/scripts/ci/vuln-scan.sh"
     printf '#!/usr/bin/env bash\nexit 0\n' >"$WORK/repo/scripts/ci/noop-reachable.sh"
@@ -2134,6 +2135,112 @@ CASE="a different CLIENT_MUTATE_RUNS_ELSEWHERE value is not served from the cach
 cached_green_repo
 CLIENT_MUTATE_RUNS_ELSEWHERE=1 run_with_tools
 expect_not_cached "CLIENT_MUTATE_RUNS_ELSEWHERE changes which checks run"
+
+add_rules_fixture() {
+    (
+        cd "$WORK/repo" || exit 1
+        mkdir -p services/go-api/_rules
+        printf 'package gorules\n' >services/go-api/_rules/a.rules
+        printf '#!/usr/bin/env bash\nprintf "ruleguard-selftest\\n" >>"%s/tools.log"\nexit "\x24{RULEGUARD_STUB_RC:-0}"\n' "$WORK" >scripts/ci/ruleguard-selftest.sh
+        git add -A
+        git commit -qm "add rules"
+        git update-ref refs/remotes/gitea/main HEAD
+    )
+}
+
+lint_cache_of_last_run() {
+    grep "^golangci-lint-cache run " "$WORK/tools.log" | head -n 1 | cut -d' ' -f3
+}
+
+CASE="the golangci-lint cache folder changes when a ruleguard rule changes, and stays when it does not"
+new_repo
+add_go_fixture
+add_rules_fixture
+stage_go_file internal/search/adapters/x/x.go
+run_with_tools --lint
+before=$(lint_cache_of_last_run)
+rm -f "$WORK/tools.log"
+run_with_tools --lint
+[ "$(lint_cache_of_last_run)" = "$before" ] || fail "the same rules should reuse the cache folder $before"
+rm -f "$WORK/tools.log"
+printf 'func rule() {}\n' >>"$WORK/repo/services/go-api/_rules/a.rules"
+run_with_tools --lint
+after=$(lint_cache_of_last_run)
+[ -n "$after" ] && [ "$after" != "$before" ] || fail "a changed rule must not reuse the cache folder $before (got '$after')"
+case $after in "$WORK/repo/.cache/golangci-lint"*) ;; *) fail "the cache folder must stay inside the checkout: $after" ;; esac
+[ "${before##*/}" != golangci-lint ] || fail "the cache folder must carry the rules hash: $before"
+
+CASE="a Go file under testdata is not handed to golangci-lint or go test, as go ./... skips it"
+new_repo
+add_go_fixture
+add_rules_fixture
+(
+    cd "$WORK/repo" || exit 1
+    mkdir -p services/go-api/_rules/testdata/ruleguard/a/probe
+    printf 'package probe\n\nvar Magic = 7\n' >services/go-api/_rules/testdata/ruleguard/a/probe/p.go
+    git add -A
+)
+run_with_tools --lint
+forbid_log "golangci-lint run"
+forbid_log "testdata"
+(
+    cd "$WORK/repo" || exit 1
+    git commit -qm "add a probe"
+)
+run_push_scoped
+forbid_log "golangci-lint run"
+forbid_log "testdata"
+
+CASE="a push that changes only a fixture in a package's own testdata runs the ruleguard self-test"
+new_repo
+add_go_fixture
+add_rules_fixture
+(
+    cd "$WORK/repo" || exit 1
+    mkdir -p services/go-api/internal/shared/s/testdata/ruleguard/a/probe
+    printf 'package probe\n\nvar Fixture = 1\n' >services/go-api/internal/shared/s/testdata/ruleguard/a/probe/p.go
+    git add -A
+    git commit -qm "add a fixture"
+)
+run_push_scoped
+expect_log "ruleguard-selftest"
+
+CASE="--full runs the ruleguard self-test and a failing one fails precheck"
+new_repo
+add_go_fixture
+add_rules_fixture
+run_with_tools
+expect_rc 0
+expect_out "ok    go-api every ruleguard rule flags its probe and passes its near miss"
+expect_log "ruleguard-selftest"
+rm -f "$WORK/tools.log"
+RULEGUARD_STUB_RC=1 run_with_tools
+expect_rc 1
+expect_out "FAIL  go-api every ruleguard rule flags its probe and passes its near miss"
+
+CASE="--lint leaves the ruleguard self-test to the push stage"
+new_repo
+add_go_fixture
+add_rules_fixture
+stage_go_file internal/search/adapters/x/x.go
+run_with_tools --lint
+forbid_log "ruleguard-selftest"
+
+CASE="a push that changes a rule runs the ruleguard self-test, and one that does not leaves it to --full"
+new_repo
+add_go_fixture
+add_rules_fixture
+edit_go_file internal/shared/s/s.go
+run_push_scoped
+forbid_log "ruleguard-selftest"
+(
+    cd "$WORK/repo" || exit 1
+    printf 'func rule() {}\n' >>services/go-api/_rules/a.rules
+    git add -A
+    git commit -qm "change a rule"
+)
+run_push_scoped
+expect_log "ruleguard-selftest"
 
 if [ "$FAILURES" -gt 0 ]; then
     printf '\n%s check(s) failed\n' "$FAILURES"

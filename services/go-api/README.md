@@ -44,7 +44,7 @@ No package-level `var` that non-test code changes, and none holding a `sync` or 
 Lowercase, no underscore, never `util`, `common`, `helper` or `misc`. Enforced by `lintdoors --shape`.
 
 ### One home
-Time, randomness, UUIDs, logs, metrics, child processes, panics, goroutines, detached contexts and outbound HTTP each have one home, and the lint message names it. Enforced by `forbidigo`, ruleguard (`_rules/`) and `depguard` in `.golangci.strict.yml`.
+Time, randomness, UUIDs, logs, metrics, child processes, panics, goroutines, detached contexts and outbound HTTP each have one home, and the lint message names it. Enforced by `forbidigo`, ruleguard (`_rules/`) and `depguard` in `.golangci.strict.yml`. Each ruleguard rule keeps a probe it must flag and a near miss it must not under `testdata/ruleguard/<rule>/probe` and `nearmiss` (`_rules/testdata`, or a package's own `testdata` when the rule names its internal types); `scripts/ci/ruleguard-selftest.sh` runs them in precheck and CI, so a rule that never loads fails. Give each `Match` branch its own probe file, since a file counts as flagged when any branch of its rule flags it.
 
 ### Collaborators and tests
 A required collaborator is a constructor parameter the constructor refuses nil for; an optional one defaults to its `Noop`, and a `Noop*` exists only while production code uses it. Tests live in `package <name>_test`. Enforced by `cmd/collabcheck`, `scripts/ci/noop-reachable.sh` and `testpackage`.

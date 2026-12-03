@@ -232,7 +232,7 @@ linters:
       settings:
         ruleguard:
           rules: ${base-path}/_rules/*.rules
-
+          failOn: all
   exclusions:
     generated: lax
     paths:
