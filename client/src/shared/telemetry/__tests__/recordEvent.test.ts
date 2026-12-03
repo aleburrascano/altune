@@ -11,6 +11,7 @@ import {
   getSessionId,
 } from '@shared/telemetry';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
+import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
 const { __http } = require('@testing/doubles/fetch.js');
 
 function sentBody(): DiscoveryEvent {
@@ -182,6 +183,7 @@ describe('recordEvent(): failure injection — the one I/O call site, apiFetch',
 describe('recordEvent(): a failure while stamping the session never throws into the caller', () => {
   it('rejects instead of throwing when the app state cannot be read', async () => {
     const telemetry = createAppTelemetry({
+      store: memoryOutboxStore(),
       appState: {
         isActive: () => {
           throw new Error('app state is gone');

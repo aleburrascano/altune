@@ -20,6 +20,7 @@ import {
   createPinnedIndex,
   type PinnedIndex,
 } from '@features/offline/adapters/storage/pinnedIndex';
+import type { FileStore } from '@shared/files';
 import type { Random } from '@shared/id';
 import { warn } from '@shared/log';
 import type { Clock } from '@shared/timing';
@@ -179,6 +180,7 @@ export type OfflineDeps = {
   random: Random;
   onSignOut: SubscribeSignOut;
   onIdentityChange: SubscribeIdentity;
+  fileStore: FileStore;
   files?: PinnedFiles;
   index?: PinnedIndex;
 };
@@ -194,8 +196,9 @@ export function createOffline({
   random,
   onSignOut,
   onIdentityChange,
-  files = createPinnedFiles(),
-  index = createPinnedIndex(),
+  fileStore,
+  files = createPinnedFiles(fileStore),
+  index = createPinnedIndex(fileStore),
 }: OfflineDeps): Offline {
   const storage: PinnedStorage = { files, index };
   let previousUserSurvivors: ReadonlySet<string> = new Set();

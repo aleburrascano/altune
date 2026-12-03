@@ -23,7 +23,6 @@ import { notifyIdentityChange, runSignOutCleanups } from '@shared/session';
 import type { PinnedEntry } from '@features/offline/core/pinnedEntry';
 import { createTestOffline } from '@features/offline/__tests__/fakes';
 import { captureWarnings } from '@testing/fakes/log/inMemoryLogger';
-import { setDeviceFileStoreIn } from '@testing/deviceFileStore';
 import { flushPromises } from '@testing/flushPromises';
 
 type PinnedStatus = PinnedEntry['status'];
@@ -34,9 +33,8 @@ type UnpinBatchResult = Awaited<
 type TestOffline = ReturnType<typeof createTestOffline>['offline'];
 
 function freshOffline(store: FileStore = deviceFileStore): TestOffline {
-  setDeviceFileStoreIn(require('@shared/files'), store);
   const { createTestOffline: createFresh } = require('@features/offline/__tests__/fakes');
-  return createFresh().offline;
+  return createFresh({}, store).offline;
 }
 
 const { offline: appOffline, files, index } = createTestOffline();

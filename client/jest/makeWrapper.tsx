@@ -5,6 +5,7 @@ import { testOffline } from '@testing/fakes/offline/testOffline';
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { testQueue } from '@testing/fakes/queue/testQueue';
+import { MemoryThemePreference } from '@testing/fakes/ui/MemoryThemePreference';
 import { FeaturePorts, httpFeaturePorts } from '@testing/fakes/mobile/featurePorts';
 
 export function makeWrapper(queryClient: QueryClient) {
@@ -19,7 +20,9 @@ export function makeWrapper(queryClient: QueryClient) {
           acquisition={testAcquisition}
           queueStore={testQueue}
         >
-          <TestPlaybackPorts>{children}</TestPlaybackPorts>
+          <MemoryThemePreference>
+            <TestPlaybackPorts>{children}</TestPlaybackPorts>
+          </MemoryThemePreference>
         </FeaturePorts>
       </QueryClientProvider>
     );

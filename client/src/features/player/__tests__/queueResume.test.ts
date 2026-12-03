@@ -1,7 +1,7 @@
 import { testQueue } from '@testing/fakes/queue/testQueue';
 import { waitFor } from '@testing-library/react-native';
 import { asTrackId, isReady } from '@shared/catalog';
-import { orderedQueueTracks } from '@features/player/core/queueTypes';
+import { orderedQueueTracks, type QueueStoreAccess } from '@features/player/core/queueTypes';
 import type { LibraryTrack, SavedQueue } from '@features/player/core/savedQueue';
 import type { AcquisitionStatus } from '@shared/catalog';
 
@@ -21,15 +21,29 @@ import {
   resolveResumeStartIndex,
 } from '@features/player/core/queueOrder';
 import {
-  rebuildOnFirstWorkingRungReportingCurrent as rebuildOnFirstWorkingRungReportingCurrentOn,
-  showSavedTrackWhileRehydrating,
+  planFirstWorkingRungReportingCurrent,
+  planSavedTrackWhileRehydrating,
 } from '@features/player/core/queueResume';
+import { applyQueuePlan, queueGeneration } from '@features/player/adapters/native/queuePlan';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 
 function rebuildOnFirstWorkingRungReportingCurrent(
-  ...args: DropFirst<Parameters<typeof rebuildOnFirstWorkingRungReportingCurrentOn>>
+  queue: QueueStoreAccess,
+  ...args: DropFirst<Parameters<typeof planFirstWorkingRungReportingCurrent>>
 ) {
-  return rebuildOnFirstWorkingRungReportingCurrentOn(testStores().health, ...args);
+  const { rung, currentFound, plan } = planFirstWorkingRungReportingCurrent(
+    testStores().health,
+    ...args,
+  );
+  applyQueuePlan(queue, plan);
+  return { rung, currentFound };
+}
+
+function showSavedTrackWhileRehydrating(queue: QueueStoreAccess, saved: SavedQueue): number | null {
+  const plan = planSavedTrackWhileRehydrating(saved);
+  if (plan === null) return null;
+  applyQueuePlan(queue, plan);
+  return queueGeneration(queue);
 }
 
 type DropFirst<T extends unknown[]> = T extends [unknown, ...infer Rest] ? Rest : never;
@@ -273,6 +287,27 @@ beforeEach(async () => {
   testQueue.setState(INITIAL_STATE, true);
   resetPlaybackHealth();
   __http.reply(HEALTH_ROUTE, { status: HTTP_ACCEPTED });
+});
+
+describe('planSavedTrackWhileRehydrating', () => {
+  it('returns the steps as data and leaves the queue untouched', () => {
+    const plan = planSavedTrackWhileRehydrating(
+      saved({
+        positionMs: 900,
+        currentTrack: {
+          id: asTrackId('a'),
+          title: 'A',
+          artist: 'X',
+          artworkUrl: null,
+          durationSeconds: 10,
+          acquisitionStatus: 'ready',
+        },
+      }),
+    );
+
+    expect(plan?.map((step) => step.kind)).toEqual(['load', 'resumePosition']);
+    expect(testQueue.getState().tracks).toHaveLength(0);
+  });
 });
 
 describe('showSavedTrackWhileRehydrating', () => {

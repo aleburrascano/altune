@@ -1,6 +1,6 @@
-import { defaultFileStore } from '@shared/files';
+import { deviceFileStore } from '@shared/files';
 
 export function readPinnedOwner(): string | null {
-  const file = defaultFileStore.openDirectory('offline').openFile('pinned-owner');
+  const file = deviceFileStore.openDirectory('offline').openFile('pinned-owner');
   return file.exists ? file.textSync() : null;
 }

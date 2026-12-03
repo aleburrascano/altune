@@ -1,20 +1,28 @@
 import React from 'react';
-import { act, render, screen, fireEvent } from '@testing-library/react-native';
+import { render, screen, fireEvent } from '@testing-library/react-native';
 
-import { useThemePreference } from '@shared/ui';
+import { ThemePreferenceProvider, createThemePreference } from '@shared/ui';
+import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
 import { stateOf } from '@testing/nodeProps';
 import { AppearanceCard } from '@features/settings/view/AppearanceCard';
 
-describe('AppearanceCard', () => {
-  afterEach(() => {
-    act(() => {
-      useThemePreference.setState({ scheme: 'dark' });
-    });
-  });
+function ignoreWarning(): void {}
 
+function renderCard() {
+  const store = createThemePreference({
+    files: createMemoryFileStore(),
+    log: { warn: ignoreWarning },
+  });
+  render(
+    <ThemePreferenceProvider store={store}>
+      <AppearanceCard />
+    </ThemePreferenceProvider>,
+  );
+}
+
+describe('AppearanceCard', () => {
   it('shows the dark segment selected with no ADR-0008 caveat', () => {
-    useThemePreference.setState({ scheme: 'dark' });
-    render(<AppearanceCard />);
+    renderCard();
 
     expect(stateOf(screen.getByTestId('settings-theme-dark')).selected).toBe(true);
     expect(stateOf(screen.getByTestId('settings-theme-light')).selected).toBe(false);
@@ -22,7 +30,7 @@ describe('AppearanceCard', () => {
   });
 
   it('shows the light-mode caveat and selects the light segment on press', () => {
-    render(<AppearanceCard />);
+    renderCard();
 
     fireEvent.press(screen.getByTestId('settings-theme-light'));
 

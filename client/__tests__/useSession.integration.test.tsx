@@ -24,8 +24,11 @@ import { detailHref, readDetailHandoff } from '@shared/navigation';
 import type * as AuthDoor from '@shared/auth';
 import type * as SessionDoor from '@shared/session';
 import { onSignOut, runSignOutCleanups } from '@shared/session';
+import { deviceFileStore } from '@shared/files';
+import { warn } from '@shared/log';
 import {
   createAppTelemetry,
+  createOutboxStore,
   enqueueCritical,
   flushOutbox,
   followSignedInUser,
@@ -71,7 +74,7 @@ function bootSignedIn(initial: Session | null, signOut?: SignOutOutcome): Script
 }
 
 function startOutboxOverDevice(): void {
-  installTelemetry(createAppTelemetry());
+  installTelemetry(createAppTelemetry({ store: createOutboxStore(deviceFileStore, { warn }) }));
   followSignedInUser();
 }
 

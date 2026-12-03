@@ -1,4 +1,4 @@
-import '@/mobile/wiring/installDeviceFileStore';
+import { deviceFileStore } from '@shared/files';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import {
   PlusJakartaSans_600SemiBold,
@@ -40,6 +40,7 @@ import {
 import { createSearchStateStore } from '@features/discovery';
 import {
   createAppTelemetry,
+  createOutboxStore,
   followSignedInUser,
   installAppErrorReporting,
   installTelemetry,
@@ -68,7 +69,9 @@ import {
   useWideWebLayout,
   ScreenBoundary,
   TapFeedbackProvider,
+  ThemePreferenceProvider,
   ThemeProvider,
+  createThemePreference,
   tapFeedback,
   themes,
   useThemePreference,
@@ -103,7 +106,9 @@ const offline = createOffline({
   random: systemRandom,
   onSignOut,
   onIdentityChange,
+  fileStore: deviceFileStore,
 });
+const themePreference = createThemePreference({ files: deviceFileStore, log: { warn } });
 const attemptLockout = createAttemptLockoutStore();
 const recoveryUnlock = createRecoveryUnlockStore(onSignOut);
 const searchState = createSearchStateStore(onSignOut);
@@ -133,7 +138,7 @@ startPlaybackService(nativeSession, playerAudioReplacements(acquisition), queueF
 
 void SplashScreen.preventAutoHideAsync();
 
-installTelemetry(createAppTelemetry());
+installTelemetry(createAppTelemetry({ store: createOutboxStore(deviceFileStore, { warn }) }));
 followSignedInUser();
 installAppErrorReporting();
 reportOtaLaunchFailures().catch((error: unknown) => {
@@ -181,6 +186,14 @@ function PlayerProviders({ children }: PlayerProvidersProps) {
 }
 
 export default function RootLayout() {
+  return (
+    <ThemePreferenceProvider store={themePreference}>
+      <ThemedRoot />
+    </ThemePreferenceProvider>
+  );
+}
+
+function ThemedRoot() {
   const isWideWeb = useWideWebLayout();
   const [queryClient] = useState(createQueryClient);
 

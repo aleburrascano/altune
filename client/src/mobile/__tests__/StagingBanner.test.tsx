@@ -3,8 +3,9 @@ import { Text } from 'react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
 
 import { installAuthClient } from '@shared/auth';
-import { ThemeProvider } from '@shared/ui';
+import { ThemePreferenceProvider, ThemeProvider, createThemePreference } from '@shared/ui';
 import { authClientOver } from '@testing/fakeAuthClient';
+import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
 
 import { RootLayout } from '@/mobile';
 import { StagingBanner } from '@/mobile/view/StagingBanner';
@@ -14,11 +15,19 @@ const STAGING_URL = 'https://ijyjoyxhwmbmriwzazbx.supabase.co';
 const PROD_URL = 'https://ellvexundmgvbbfqbzau.supabase.co';
 const BANNER_TEXT = 'Staging. Everything here is wiped every night. Use altune.duckdns.org.';
 
+function ignoreWarning(): void {}
+
 function renderBannerBuiltFor(supabaseUrl: string | undefined) {
+  const preference = createThemePreference({
+    files: createMemoryFileStore(),
+    log: { warn: ignoreWarning },
+  });
   return render(
-    <ThemeProvider>
-      <StagingBanner supabaseUrl={supabaseUrl} />
-    </ThemeProvider>,
+    <ThemePreferenceProvider store={preference}>
+      <ThemeProvider>
+        <StagingBanner supabaseUrl={supabaseUrl} />
+      </ThemeProvider>
+    </ThemePreferenceProvider>,
   );
 }
 

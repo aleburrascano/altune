@@ -1,6 +1,5 @@
 export { browserStorage } from '@shared/files/adapters/storage/browserStorage';
 export { deviceFileStore } from '@shared/files/adapters/storage/deviceFileStore';
-export { defaultFileStore, setDeviceFileStore } from '@shared/files/shell/defaultFileStore';
 export {
   deleteDocument,
   readDocument,

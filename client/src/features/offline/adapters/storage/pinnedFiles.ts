@@ -1,5 +1,4 @@
 import {
-  defaultFileStore,
   extFromUrl,
   createFileStoreSlot,
   type FileStore,
@@ -23,8 +22,8 @@ const PIN_DOWNLOAD_TIMEOUT_MS = 120_000;
 const MAX_PINNED_BYTES = 8_589_934_592;
 const MIN_FREE_BYTES = 536_870_912;
 
-export function createPinnedFiles() {
-  const fileStore = createFileStoreSlot(defaultFileStore);
+export function createPinnedFiles(files: FileStore) {
+  const fileStore = createFileStoreSlot(files);
   let cachedBytes: number | null = null;
 
   function forgetRunningTotal(): void {
