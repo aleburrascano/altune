@@ -121,7 +121,7 @@ func TestPlaylistMembershipService_AddTrack(t *testing.T) {
 		{
 			name: "repo error propagates",
 			setup: func(plRepo *memory.PlaylistRepo, trRepo *memory.TrackRepo) (domain.PlaylistId, domain.TrackId) {
-				plRepo.ErrOnExists = errRepo
+				plRepo.ErrOnHolding = errRepo
 				return librarytest.NewPlaylistId(), librarytest.NewTrackId()
 			},
 			wantErr: errRepo,
@@ -384,6 +384,73 @@ func TestPlaylistMembershipService_AddTrack_SurfacesTheDuplicateRefusalWhole(t *
 	if !errors.Is(err, domain.ErrTrackAlreadyInPlaylist) || err.Error() != domain.ErrTrackAlreadyInPlaylist.Error() {
 		t.Fatalf("error = %v, want the bare ErrTrackAlreadyInPlaylist", err)
 	}
+}
+
+func fillPlaylist(pl *domain.Playlist, n int) {
+	for i := range n {
+		pl.Tracks = append(pl.Tracks, domain.PlaylistTrack{TrackId: librarytest.NewTrackId(), Position: i})
+	}
+}
+
+func TestPlaylistMembershipService_TheAggregateRefusesBeforeAnythingIsWritten(t *testing.T) {
+	ctx := t.Context()
+	userId := librarytest.UserId()
+	errWritten := errors.New("the repository was asked to write")
+
+	t.Run("AddTrack at the cap", func(t *testing.T) {
+		plRepo := memory.NewPlaylistRepo()
+		trRepo := memory.NewTrackRepo()
+		pl := librarytest.SeedPlaylist(t, plRepo, userId, "Full")
+		fillPlaylist(pl, domain.MaxPlaylistTracks)
+		track := librarytest.SeedTrack(t, trRepo, userId, "Track", "Artist", "Album")
+		plRepo.ErrOnAddTrack = errWritten
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
+
+		assertPlaylistFull(t, svc.AddTrack(ctx, userId, pl.ID, track.ID()))
+	})
+
+	t.Run("AddTrack of a member", func(t *testing.T) {
+		plRepo := memory.NewPlaylistRepo()
+		trRepo := memory.NewTrackRepo()
+		pl := librarytest.SeedPlaylist(t, plRepo, userId, "Mine")
+		track := librarytest.SeedTrack(t, trRepo, userId, "Track", "Artist", "Album")
+		if err := pl.AddTrack(track.ID(), clock.Now()); err != nil {
+			t.Fatalf("seed AddTrack: %v", err)
+		}
+		plRepo.ErrOnAddTrack = errWritten
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
+
+		requireErrorIs(t, svc.AddTrack(ctx, userId, pl.ID, track.ID()), domain.ErrTrackAlreadyInPlaylist)
+	})
+
+	t.Run("AddTracks of a batch that would pass the cap", func(t *testing.T) {
+		plRepo := memory.NewPlaylistRepo()
+		trRepo := memory.NewTrackRepo()
+		pl := librarytest.SeedPlaylist(t, plRepo, userId, "Nearly full")
+		fillPlaylist(pl, domain.MaxPlaylistTracks-1)
+		first := librarytest.SeedTrack(t, trRepo, userId, "First", "Artist", "Album")
+		second := librarytest.SeedTrack(t, trRepo, userId, "Second", "Artist", "Album")
+		plRepo.ErrOnAddTracks = errWritten
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
+
+		_, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{first.ID(), second.ID()})
+
+		assertPlaylistFull(t, err)
+	})
+
+	t.Run("AddTracks of only members writes nothing", func(t *testing.T) {
+		plRepo := memory.NewPlaylistRepo()
+		trRepo := memory.NewTrackRepo()
+		pl := librarytest.SeedPlaylist(t, plRepo, userId, "Mine")
+		track := librarytest.SeedTrack(t, trRepo, userId, "Track", "Artist", "Album")
+		if err := pl.AddTrack(track.ID(), clock.Now()); err != nil {
+			t.Fatalf("seed AddTrack: %v", err)
+		}
+		plRepo.ErrOnAddTracks = errWritten
+		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
+
+		requireAdded(ctx, t, svc, userId, pl.ID, []domain.TrackId{track.ID()}, 0)
+	})
 }
 
 type addTracksRecorder struct {

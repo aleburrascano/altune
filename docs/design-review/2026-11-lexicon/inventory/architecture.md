@@ -36,3 +36,21 @@ Already known (not repeated as findings): features are bounded contexts; ga/app/
 1. **One home for Track's invariants.** Make Track's fields unexported and route every write through its methods, including acquisition's SQL writers and the relabel path. That closes the relabel path that skips the year check and the fake copy of the transitions, and the shared-table design gets its full list of writers. Cost: medium, because the shared-table design is already planned.
 2. **Value objects for repeated rules.** Move `LengthTolerance` to the kernel (and delete discovery's copy), add `Seconds`/`Year`/`TrackNumber` types, and build the SQL grade order from `grade.worstToBest`. Each is a small change, and each removes a copy that drifts on its own. Cost: low.
 3. **Move acquisition's two bridges to ga/app and turn depguard on for old code.** That gives ACLs one home and makes the feature boundary checked by tooling, not by memory. Cost: low, since it moves 6 files and adds no new logic.
+
+## Shared-table design: who writes `tracks` (checked on gitea/main 13b7d40f0)
+
+Only `internal/library` writes `tracks`. A `git grep` for `INSERT INTO`, `UPDATE` and `DELETE FROM tracks` in `internal` and `cmd`, outside tests and outside `internal/library`, returns nothing. The writers, all in `library/internal/adapters/persistence/track_repo.go`, and the rule each one applies:
+
+| Writer | Caller | Rule applied before the SQL |
+|---|---|---|
+| `Add` | add-track service | `domain.NewTrack`, then the per-user library cap under an advisory lock |
+| `Update`, `UpdateFenced` | catalog services, and download through the bridge in `internal/app/bridges/downloadfromlibrary` | Track aggregate methods and `domain.Transition`; the SQL checks only the version (and the fence) |
+| `Requeue` | download, through the bridge | `domain.Transition` over `RetryableStatuses`, passed as parameters |
+| `RecordInPlaceVerdict` | download's in-place check, through the bridge | `domain.ResolveEvidenceGrade` decides the grade; the SQL writes what it returns |
+| `Delete` | delete-track service | none; the orphaned-audio queue removes the file afterwards |
+
+Download is the one other context that touches the table. It writes only its own `download_jobs` table, and it takes `FOR UPDATE` row locks on `tracks` and reads and joins it (`download/internal/adapters/persistence/download_jobs_repo.go`). That is the extra coupling to keep in view when `tracks` is split.
+
+Playlist membership follows the same shape. `Playlist.AddTrack` and the service's add path both decide through `PlaylistHolding.Admit`. The service loads only the count and the candidates already in the playlist (one row), and the SQL cap stays as the backstop for two adds that read the same snapshot, because the check and the insert are not one transaction.
+
+One rule is still copied across modules on purpose: the grade order (`F, D, C, B, A, A_user`) lives in `download/internal/domain/rank.go` and in `library/internal/domain/evidence_grade.go`, because library cannot import download. The in-place recorder integration tests run the rule end to end, so a drift fails them.

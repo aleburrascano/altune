@@ -361,6 +361,33 @@ func (r *PostgresPlaylistRepository) GetTrackOrder(ctx context.Context, playlist
 	return ids, len(members) > 0, nil
 }
 
+const holdingSQL = `SELECT
+	(SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = p.id),
+	COALESCE((SELECT array_agg(track_id) FROM playlist_tracks WHERE playlist_id = p.id AND track_id = ANY($3)), '{}')
+FROM playlists p WHERE p.id = $1 AND p.user_id = $2`
+
+func (r *PostgresPlaylistRepository) Holding(ctx context.Context, playlistId domain.PlaylistId, userId sharedids.UserId, candidates []domain.TrackId) (domain.PlaylistHolding, bool, error) {
+	ctx, cancel := withDBTimeout(ctx, r.metrics)
+	defer cancel()
+
+	var (
+		count   int
+		members []uuid.UUID
+	)
+	err := r.pool.QueryRow(ctx, holdingSQL, playlistId.UUID(), userId.UUID(), trackIdUUIDs(candidates)).Scan(&count, &members)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.PlaylistHolding{}, false, nil
+	}
+	if err != nil {
+		return domain.PlaylistHolding{}, false, classifyDBError(err)
+	}
+	held := make([]domain.TrackId, len(members))
+	for i, m := range members {
+		held[i] = domain.TrackIdFromUUID(m)
+	}
+	return domain.NewPlaylistHolding(count, held), true, nil
+}
+
 func (r *PostgresPlaylistRepository) AddTrack(ctx context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, trackId domain.TrackId) error {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()

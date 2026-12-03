@@ -44,15 +44,15 @@ func MustNewPlaylistMembershipService(playlistRepo ports.PlaylistMembershipRepos
 	return s
 }
 
-func (s *PlaylistMembershipService) requirePlaylist(ctx context.Context, playlistId domain.PlaylistId, userId sharedids.UserId, op string) error {
-	exists, err := s.playlistRepo.Exists(ctx, playlistId, userId)
+func (s *PlaylistMembershipService) loadHolding(ctx context.Context, playlistId domain.PlaylistId, userId sharedids.UserId, candidates []domain.TrackId, op string) (domain.PlaylistHolding, error) {
+	holding, found, err := s.playlistRepo.Holding(ctx, playlistId, userId, candidates)
 	if err != nil {
-		return wrapRepoError(ctx, op, err)
+		return domain.PlaylistHolding{}, wrapRepoError(ctx, op, err)
 	}
-	if !exists {
-		return domain.ErrPlaylistNotFound
+	if !found {
+		return domain.PlaylistHolding{}, domain.ErrPlaylistNotFound
 	}
-	return nil
+	return holding, nil
 }
 
 func membershipWriteError(ctx context.Context, op string, err error) error {
@@ -77,12 +77,15 @@ func trackIdStrings(ids []domain.TrackId) []string {
 }
 
 func (s *PlaylistMembershipService) AddTrack(ctx context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, trackId domain.TrackId) error {
-	if err := s.requirePlaylist(ctx, playlistId, userId, "add track to playlist"); err != nil {
+	holding, err := s.loadHolding(ctx, playlistId, userId, []domain.TrackId{trackId}, "add track to playlist")
+	if err != nil {
 		return err
 	}
-
 	if _, err := s.trackRepo.GetByID(ctx, trackId, userId); err != nil {
 		return wrapRepoError(ctx, "add track to playlist", err)
+	}
+	if err := holding.Admit(trackId); err != nil {
+		return membershipWriteError(ctx, "add track to playlist", err)
 	}
 	if err := s.playlistRepo.AddTrack(ctx, userId, playlistId, trackId); err != nil {
 		return membershipWriteError(ctx, "add track to playlist", err)
@@ -102,13 +105,18 @@ func (s *PlaylistMembershipService) AddTracks(ctx context.Context, userId shared
 		return 0, domain.NewValidationError("too many tracks in one request")
 	}
 
-	if err := s.requirePlaylist(ctx, playlistId, userId, "add tracks to playlist"); err != nil {
+	holding, err := s.loadHolding(ctx, playlistId, userId, trackIds, "add tracks to playlist")
+	if err != nil {
 		return 0, err
 	}
 
-	candidates, err := s.ownedDistinct(ctx, userId, trackIds)
+	owned, err := s.ownedDistinct(ctx, userId, trackIds)
 	if err != nil {
 		return 0, wrapRepoError(ctx, "add tracks to playlist", err)
+	}
+	candidates, err := admitted(ctx, &holding, owned)
+	if err != nil {
+		return 0, err
 	}
 	if len(candidates) == 0 {
 		return 0, nil
@@ -129,6 +137,21 @@ func (s *PlaylistMembershipService) AddTracks(ctx context.Context, userId shared
 		TrackIDs:   trackIdStrings(added),
 	})
 	return len(added), nil
+}
+
+func admitted(ctx context.Context, holding *domain.PlaylistHolding, candidates []domain.TrackId) ([]domain.TrackId, error) {
+	out := make([]domain.TrackId, 0, len(candidates))
+	for _, id := range candidates {
+		err := holding.Admit(id)
+		if errors.Is(err, domain.ErrTrackAlreadyInPlaylist) {
+			continue
+		}
+		if err != nil {
+			return nil, membershipWriteError(ctx, "add tracks to playlist", err)
+		}
+		out = append(out, id)
+	}
+	return out, nil
 }
 
 func (s *PlaylistMembershipService) ownedDistinct(ctx context.Context, userId sharedids.UserId, trackIds []domain.TrackId) ([]domain.TrackId, error) {

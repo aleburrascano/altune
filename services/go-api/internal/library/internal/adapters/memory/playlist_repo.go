@@ -22,6 +22,7 @@ type PlaylistRepo struct {
 	ErrOnGetWithTracks error
 	ErrOnExists        error
 	ErrOnGetTrackOrder error
+	ErrOnHolding       error
 	ErrOnList          error
 	ErrOnDelete        error
 	ErrOnUpdate        error
@@ -173,6 +174,27 @@ func (r *PlaylistRepo) Exists(_ context.Context, id domain.PlaylistId, userId sh
 	}
 	_, err := r.ownedBy(id, userId)
 	return err == nil, nil
+}
+
+func (r *PlaylistRepo) Holding(_ context.Context, id domain.PlaylistId, userId sharedids.UserId, candidates []domain.TrackId) (domain.PlaylistHolding, bool, error) {
+	if r.ErrOnHolding != nil {
+		return domain.PlaylistHolding{}, false, r.ErrOnHolding
+	}
+	p, ok := r.Playlists[id.String()]
+	if !ok || p == nil || p.UserId != userId {
+		return domain.PlaylistHolding{}, false, nil
+	}
+	held := make(map[domain.TrackId]bool, len(p.Tracks))
+	for _, t := range p.Tracks {
+		held[t.TrackId] = true
+	}
+	var members []domain.TrackId
+	for _, c := range candidates {
+		if held[c] {
+			members = append(members, c)
+		}
+	}
+	return domain.NewPlaylistHolding(len(p.Tracks), members), true, nil
 }
 
 func (r *PlaylistRepo) GetTrackOrder(_ context.Context, id domain.PlaylistId, userId sharedids.UserId) ([]domain.TrackId, bool, error) {

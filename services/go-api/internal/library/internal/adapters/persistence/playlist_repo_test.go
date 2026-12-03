@@ -13,6 +13,7 @@ import (
 	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"sort"
@@ -687,6 +688,68 @@ func TestPostgresPlaylistRepo_ConcurrentAddsRaceTheLastSlot_OneWins(t *testing.T
 	}
 	if got := fetchOrder(ctx, t, pool, pl.ID); len(got) != playlistTrackCap {
 		t.Fatalf("playlist holds %d tracks, want %d (seeded %d)", len(got), playlistTrackCap, len(ids))
+	}
+}
+
+type rendezvousRepo struct {
+	*persistence.PostgresPlaylistRepository
+	loaded  chan struct{}
+	release chan struct{}
+}
+
+func (r *rendezvousRepo) Holding(ctx context.Context, playlistId domain.PlaylistId, userId sharedids.UserId, candidates []domain.TrackId) (domain.PlaylistHolding, bool, error) {
+	holding, found, err := r.PostgresPlaylistRepository.Holding(ctx, playlistId, userId, candidates)
+	if err != nil {
+		return holding, found, fmt.Errorf("holding: %w", err)
+	}
+	r.loaded <- struct{}{}
+	select {
+	case <-r.release:
+	case <-ctx.Done():
+		return holding, found, fmt.Errorf("holding: %w", ctx.Err())
+	}
+	return holding, found, nil
+}
+
+func TestPlaylistMembershipService_TwoAddsFromTheSameSnapshotAtCapMinusOne_LeaveExactlyTheCap(t *testing.T) {
+	pool := dbtest.Pool(t)
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
+	pl, _ := seedFilledPlaylist(ctx, t, pool, userId, playlistTrackCap-1)
+	first, second := seedTrackForDB(ctx, t, pool, userId), seedTrackForDB(ctx, t, pool, userId)
+
+	repo := &rendezvousRepo{
+		PostgresPlaylistRepository: persistence.NewPostgresPlaylistRepository(pool, librarytest.DiscardDBCallMetrics()),
+		loaded:                     make(chan struct{}, 2),
+		release:                    make(chan struct{}),
+	}
+	svc := service.MustNewPlaylistMembershipService(repo, persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), events.NoopPublisher(), clock.Now)
+	errs := make([]error, 2)
+	wg := timingtest.NewGroup(t)
+	for i, id := range []domain.TrackId{first, second} {
+		wg.Go(ctx, func() {
+			errs[i] = svc.AddTrack(ctx, userId, pl.ID, id)
+		})
+	}
+	<-repo.loaded
+	<-repo.loaded
+	close(repo.release)
+	wg.Wait()
+
+	wins := 0
+	for i, err := range errs {
+		switch {
+		case err == nil:
+			wins++
+		case !errors.Is(err, domain.ErrPlaylistFull):
+			t.Fatalf("add %d: err = %v, want nil or ErrPlaylistFull", i, err)
+		}
+	}
+	if wins != 1 {
+		t.Fatalf("%d adds succeeded after both saw room for one more, want exactly 1", wins)
+	}
+	if got := fetchOrder(ctx, t, pool, pl.ID); len(got) != playlistTrackCap {
+		t.Fatalf("playlist holds %d tracks, want exactly %d", len(got), playlistTrackCap)
 	}
 }
 

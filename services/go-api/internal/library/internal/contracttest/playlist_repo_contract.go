@@ -19,6 +19,7 @@ type PlaylistRepositoryUnderTest interface {
 	CountForUser(ctx context.Context, userId sharedids.UserId, atMost int) (int, error)
 	Update(ctx context.Context, playlist *domain.Playlist) error
 	Delete(ctx context.Context, id domain.PlaylistId, userId sharedids.UserId) (bool, error)
+	Holding(ctx context.Context, playlistId domain.PlaylistId, userId sharedids.UserId, candidates []domain.TrackId) (domain.PlaylistHolding, bool, error)
 	AddTracks(ctx context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, trackIds []domain.TrackId) ([]domain.TrackId, error)
 	RemoveTracks(ctx context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, trackIds []domain.TrackId) ([]domain.TrackId, error)
 	ReorderTracks(ctx context.Context, userId sharedids.UserId, playlistId domain.PlaylistId, tracks []domain.PlaylistTrack) error
@@ -93,6 +94,8 @@ func PlaylistRepositoryContract(t *testing.T, newRepo func(t *testing.T) Playlis
 	t.Run("update refuses a playlist that does not exist", suite.updateRefusesMissingPlaylist)
 	t.Run("add tracks keeps request order and appends after existing members", suite.addTracksKeepsRequestOrderAndAppends)
 	t.Run("add tracks skips members and repeats within the batch", suite.addTracksSkipsMembersAndRepeats)
+	t.Run("holding counts the members and flags the candidates already in", suite.holdingReportsCountAndMembers)
+	t.Run("holding of another user's playlist is not found", suite.holdingIsOwnerScoped)
 	t.Run("remove tracks closes the gap and reports what it removed", suite.removeTracksClosesGapAndReportsRemoved)
 	t.Run("reorder with a permutation succeeds", suite.reorderWithPermutationSucceeds)
 	t.Run("reorder refuses a plan that is not exactly the members", suite.reorderRefusesPlanThatIsNotTheMembers)
@@ -270,6 +273,41 @@ func (s *playlistContractSuite) addTracksKeepsRequestOrderAndAppends(t *testing.
 	_, summary, err := repo.GetByID(t.Context(), pl.ID, userId)
 	if err != nil || summary.TrackCount != 4 {
 		t.Errorf("TrackCount = %d, %v, want 4", summary.TrackCount, err)
+	}
+}
+
+func (s *playlistContractSuite) holdingReportsCountAndMembers(t *testing.T) {
+	repo := s.newRepo(t)
+	userId := randomIDs.NewUserId()
+	pl := contractPlaylist(t, repo, userId, s.now)
+	ids := contractSeedTracks(t, repo, userId, 3)
+	if _, err := repo.AddTracks(t.Context(), userId, pl.ID, ids[:2]); err != nil {
+		t.Fatalf("AddTracks: %v", err)
+	}
+
+	holding, found, err := repo.Holding(t.Context(), pl.ID, userId, []domain.TrackId{ids[1], ids[2]})
+	if err != nil || !found {
+		t.Fatalf("Holding = %v, %v, want it found", found, err)
+	}
+	if holding.Count() != 2 {
+		t.Errorf("Count = %d, want 2", holding.Count())
+	}
+	if err := holding.Admit(ids[1]); !errors.Is(err, domain.ErrTrackAlreadyInPlaylist) {
+		t.Errorf("Admit(member) = %v, want ErrTrackAlreadyInPlaylist", err)
+	}
+	if err := holding.Admit(ids[2]); err != nil {
+		t.Errorf("Admit(non-member) = %v, want it admitted", err)
+	}
+}
+
+func (s *playlistContractSuite) holdingIsOwnerScoped(t *testing.T) {
+	repo := s.newRepo(t)
+	owner := randomIDs.NewUserId()
+	pl := contractPlaylist(t, repo, owner, s.now)
+
+	_, found, err := repo.Holding(t.Context(), pl.ID, randomIDs.NewUserId(), nil)
+	if err != nil || found {
+		t.Fatalf("Holding by a stranger = found %v, err %v, want not found", found, err)
 	}
 }
 

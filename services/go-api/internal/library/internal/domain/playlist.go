@@ -85,13 +85,48 @@ func (p *Playlist) Rename(name string, now time.Time) error {
 	return nil
 }
 
-func (p *Playlist) AddTrack(trackId TrackId, now time.Time) error {
+type PlaylistHolding struct {
+	count   int
+	members map[TrackId]bool
+}
+
+func NewPlaylistHolding(count int, members []TrackId) PlaylistHolding {
+	held := make(map[TrackId]bool, len(members))
+	for _, id := range members {
+		held[id] = true
+	}
+	return PlaylistHolding{count: count, members: held}
+}
+
+func (h *PlaylistHolding) Count() int { return h.count }
+
+func (h *PlaylistHolding) Admit(trackId TrackId) error {
+	if h.members[trackId] {
+		return ErrTrackAlreadyInPlaylist
+	}
+	if err := RequirePlaylistWithinCap(h.count + 1); err != nil {
+		return err
+	}
+	if h.members == nil {
+		h.members = make(map[TrackId]bool)
+	}
+	h.members[trackId] = true
+	h.count++
+	return nil
+}
+
+func (p *Playlist) holdingFor(trackId TrackId) PlaylistHolding {
 	for _, t := range p.Tracks {
 		if t.TrackId == trackId {
-			return ErrTrackAlreadyInPlaylist
+			return NewPlaylistHolding(len(p.Tracks), []TrackId{trackId})
 		}
 	}
-	if err := RequirePlaylistWithinCap(len(p.Tracks) + 1); err != nil {
+	return NewPlaylistHolding(len(p.Tracks), nil)
+}
+
+func (p *Playlist) AddTrack(trackId TrackId, now time.Time) error {
+	holding := p.holdingFor(trackId)
+	if err := holding.Admit(trackId); err != nil {
 		return err
 	}
 	p.Tracks = append(p.Tracks, PlaylistTrack{
