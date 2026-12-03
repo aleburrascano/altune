@@ -32,6 +32,26 @@ async function noCommentsErrors(filePath, code) {
   return result.messages.filter((m) => m.ruleId === 'local/no-comments' && m.severity === 2);
 }
 
+describe('mobile eslint resolves path aliases whatever folder runs it', () => {
+  it('finds @shared and @testing imports when the linting process starts at the repo root, as the edit hook does', () => {
+    const { execFileSync } = require('node:child_process');
+    const probe = `
+      const { ESLint } = require(${JSON.stringify(require.resolve('eslint'))});
+      const eslint = new ESLint({ cwd: ${JSON.stringify(__dirname)} });
+      eslint
+        .lintText("import { Pressable } from '@shared/ui';\\nimport '@testing/delays';\\nexport { Pressable };\\n", {
+          filePath: ${JSON.stringify(join(__dirname, 'src/features/detail/__tests__/aliasProbe.test.tsx'))},
+        })
+        .then(([r]) => process.stdout.write(JSON.stringify(r.messages.filter((m) => m.ruleId === 'import/no-unresolved').map((m) => m.message))));
+    `;
+    const out = execFileSync(process.execPath, ['-e', probe], {
+      cwd: join(__dirname, '..'),
+      encoding: 'utf8',
+    });
+    assert.deepStrictEqual(JSON.parse(out), []);
+  });
+});
+
 describe('mobile eslint config bans comments in every file', () => {
   for (const file of [
     '__tests__/rootLayout.integration.test.tsx',
