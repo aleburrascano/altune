@@ -1,6 +1,4 @@
-import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
-import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
-import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
+import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -26,7 +24,7 @@ import {
   type SortKey,
 } from '@features/library/core/libraryView';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
-import { useLibraryNavigation } from '@features/library/view/useLibraryNavigation';
+import { libraryNavigation } from '@features/library/view/libraryNavigation';
 import {
   createMemoryLibraryPort,
   type MemoryLibrarySeed,
@@ -143,18 +141,16 @@ function renderActive(
   render(
     <QueryClientProvider client={client}>
       <TestAcquisitionProvider>
-        <TestQueueProvider>
+        <TestPlaybackPorts>
           <LibraryProvider
-            player={testLibraryPlayer()}
-            queue={testLibraryQueue()}
             acquisition={testLibraryAcquisition}
-            playlists={libraryPlaylists}
+            playlists={libraryPlaylists()}
             offline={libraryPinned}
             port={port}
           >
             <Library />
           </LibraryProvider>
-        </TestQueueProvider>
+        </TestPlaybackPorts>
       </TestAcquisitionProvider>
     </QueryClientProvider>,
   );
@@ -351,7 +347,7 @@ describe('useActiveLibraryView — playlist press', () => {
 
   function NavigatedLibrary({ push }: NavigatedLibraryProps): ReactElement {
     const router: Navigator = { push, replace: jest.fn(), back: jest.fn(), canGoBack: () => false };
-    const navigation = useLibraryNavigation(router);
+    const navigation = libraryNavigation(router);
     const selection = useSelection();
     const deps = makeDeps({ pl: { ...makeDeps().pl, playlists: [onlyPlaylist, second] } });
     const { active } = useActiveLibraryView('playlists', SORTS, '', {
@@ -367,18 +363,16 @@ describe('useActiveLibraryView — playlist press', () => {
       return (
         <QueryClientProvider client={client}>
           <TestAcquisitionProvider>
-            <TestQueueProvider>
+            <TestPlaybackPorts>
               <LibraryProvider
-                player={testLibraryPlayer()}
-                queue={testLibraryQueue()}
                 acquisition={testLibraryAcquisition}
-                playlists={libraryPlaylists}
+                playlists={libraryPlaylists()}
                 offline={libraryPinned}
                 port={createMemoryLibraryPort()}
               >
                 {children}
               </LibraryProvider>
-            </TestQueueProvider>
+            </TestPlaybackPorts>
           </TestAcquisitionProvider>
         </QueryClientProvider>
       );

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Navigator } from '@shared/navigation';
 import { useRecordEvent } from '@shared/telemetry';
 import type { DiscoverEnv } from '@features/discovery/view/screenEnv';
+import { useOnFocus } from '@features/discovery/view/useOnFocus';
 import { stashHandoffForDetail } from '@features/discovery/core/stashHandoffForDetail';
 import type { DiscoveryResult, DiscoverySearchResponse } from '@shared/catalog';
 
@@ -104,11 +105,14 @@ function handleResultTap(deps: TapDeps, tapped: DiscoveryResult, position: numbe
 
 export function useResultTap(
   searchData: DiscoverySearchResponse | undefined,
-  { navigator: router, useFocus, dismissKeyboard }: DiscoverEnv,
+  { navigator: router, focus, dismissKeyboard }: DiscoverEnv,
 ): ResultTapHandler {
   const recordEvent = useRecordEvent();
   const [gate] = useState(createTapGate);
-  useFocus(gate.release);
+  useOnFocus(focus, () => {
+    gate.release();
+    return undefined;
+  });
   return (tapped, position) =>
     handleResultTap({ dismissKeyboard, gate, recordEvent, router, searchData }, tapped, position);
 }

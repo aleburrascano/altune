@@ -1,5 +1,5 @@
 import type { PlayerQueueStore } from '@features/player/core/queueTypes';
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { useAppStateChange } from '@shared/lifecycle';
 
@@ -7,23 +7,33 @@ import { useNativePlayback } from '@features/player/view/PlayerProvider';
 
 const SAVE_INTERVAL_MS = 15_000;
 
+type NativePlaybackPort = ReturnType<typeof useNativePlayback>;
+
+type SaverRef = { current: (() => Promise<void>) | null };
+type GenerationRef = { current: number | null };
+
+function saveQueue(
+  playback: NativePlaybackPort,
+  saverRef: SaverRef,
+  placeholderGenerationRef: GenerationRef,
+): Promise<void> {
+  function isSkippable(state: PlayerQueueStore): boolean {
+    return (
+      state.tracks.length === 0 ||
+      placeholderGenerationRef.current === state.generation ||
+      state.currentTrack()?.source.kind !== 'library'
+    );
+  }
+  saverRef.current ??= playback.createQueueSaver(isSkippable);
+  return saverRef.current();
+}
+
 export function useQueueResume() {
   const playback = useNativePlayback();
   const saveTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const restoredRef = useRef(false);
   const placeholderGenerationRef = useRef<number | null>(null);
   const saverRef = useRef<(() => Promise<void>) | null>(null);
-  const save = useCallback((): Promise<void> => {
-    function isSkippable(state: PlayerQueueStore): boolean {
-      return (
-        state.tracks.length === 0 ||
-        placeholderGenerationRef.current === state.generation ||
-        state.currentTrack()?.source.kind !== 'library'
-      );
-    }
-    saverRef.current ??= playback.createQueueSaver(isSkippable);
-    return saverRef.current();
-  }, [playback]);
 
   useEffect(() => {
     if (restoredRef.current) return;
@@ -36,14 +46,16 @@ export function useQueueResume() {
 
   useEffect(() => {
     saveTimerRef.current = setInterval(() => {
-      void save();
+      void saveQueue(playback, saverRef, placeholderGenerationRef);
     }, SAVE_INTERVAL_MS);
     return () => {
       if (saveTimerRef.current) clearInterval(saveTimerRef.current);
     };
-  }, [save]);
+  }, [playback]);
 
   useAppStateChange((state) => {
-    if (state === 'background' || state === 'inactive') void save();
+    if (state === 'background' || state === 'inactive') {
+      void saveQueue(playback, saverRef, placeholderGenerationRef);
+    }
   });
 }

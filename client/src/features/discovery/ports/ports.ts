@@ -4,6 +4,8 @@ import type {
   DiscoverySearchResponse,
   DiscoverySuggestResponse,
 } from '@shared/catalog';
+import type { AppMutationOptions } from '@shared/query';
+import type { SessionFenced } from '@shared/session';
 import type { Favorite, FavoriteRef, FavoritesResponse } from '@features/discovery/core/favorites';
 import type { UnreleasedSearchResponse } from '@features/discovery/core/unreleased';
 
@@ -46,12 +48,11 @@ interface ClearHistoryRetry {
   retry: (failureCount: number, error: Error) => boolean;
 }
 
-interface ClearHistoryState {
-  mutate: () => void;
-  error: Error | null;
-}
+type ClearHistoryContext = SessionFenced<{ previous: DiscoverySearchHistoryResponse | undefined }>;
 
-export type UseClearHistory = (options: ClearHistoryRetry) => ClearHistoryState;
+export type ClearHistoryMutation = (
+  options: ClearHistoryRetry,
+) => AppMutationOptions<void, Error, void, ClearHistoryContext>;
 
 export interface FavoritesPort {
   listFavorites: (signal?: AbortSignal) => Promise<FavoritesResponse>;

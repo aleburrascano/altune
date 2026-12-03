@@ -12,8 +12,6 @@ import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/mobile/playl
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
-import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
-import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 
 const { __http } = require('@testing/doubles/fetch.js');
@@ -56,11 +54,9 @@ const libraryPort = createMemoryLibraryPort();
 function wrapper({ children }: WrapperProps) {
   const libraryProps = {
     port: libraryPort,
-    playlists: libraryPlaylists,
+    playlists: libraryPlaylists(apiClientPlaylistsPort),
     offline: libraryPinned,
     acquisition: testLibraryAcquisition,
-    player: testLibraryPlayer(),
-    queue: testLibraryQueue(),
     children,
   };
   const portProps = {

@@ -6,7 +6,7 @@ const TRACK = asTrackId('t1');
 const PINNED_URI = 'file:///document/offline-audio/t1.mp3';
 
 beforeEach(() => {
-  testOffline.usePinnedStore.setState({
+  testOffline.pinnedStore.setState({
     entries: { t1: { trackId: TRACK, status: 'ready', uri: PINNED_URI, version: 'v1' } },
     queue: [],
     isWorking: false,

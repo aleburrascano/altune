@@ -1,4 +1,4 @@
-import { useCallback, useRef, type ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
 import {
@@ -11,6 +11,7 @@ import {
   registerSearchFocus,
 } from '@shared/ui';
 import type { DiscoverEnv } from '@features/discovery/view/screenEnv';
+import { useOnFocus } from '@features/discovery/view/useOnFocus';
 import { DiscoverBody } from '@features/discovery/view/DiscoverBody';
 import { SuggestionsList } from '@features/discovery/view/SuggestionsList';
 import { useDiscoverLogic } from '@features/discovery/view/useDiscoverLogic';
@@ -21,7 +22,7 @@ export function DiscoverScreen(env: DiscoverEnv): ReactElement {
   const d = useDiscoverLogic(env);
   const searchInputRef = useRef<TextInput>(null);
 
-  env.useFocus(useCallback(() => registerSearchFocus(() => searchInputRef.current?.focus()), []));
+  useOnFocus(env.focus, () => registerSearchFocus(() => searchInputRef.current?.focus()));
 
   return (
     <Screen>

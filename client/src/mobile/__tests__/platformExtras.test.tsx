@@ -1,6 +1,5 @@
 import { render } from '@testing-library/react-native';
 
-import { makeIdlePlayback } from '@testing/factories';
 import { PlaybackShortcuts, SystemNavigationBar, TabsTitle } from '@/mobile/view/platformExtras';
 
 describe('platformExtras on native', () => {
@@ -8,7 +7,7 @@ describe('platformExtras on native', () => {
     const { toJSON } = render(
       <>
         <SystemNavigationBar scheme="dark" />
-        <PlaybackShortcuts usePlayback={makeIdlePlayback} />
+        <PlaybackShortcuts />
         <TabsTitle pathname="/library" />
       </>,
     );

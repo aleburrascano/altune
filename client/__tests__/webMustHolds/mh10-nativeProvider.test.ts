@@ -1,5 +1,3 @@
-import type { ReactElement } from 'react';
-
 function onPlatform<T>(os: string, load: () => T): T {
   const loaded: T[] = [];
   jest.isolateModules(() => {
@@ -15,8 +13,7 @@ function selectedProviderName(
 ): string {
   return onPlatform(os, () => {
     const { PlaybackProvider } = require(module);
-    const element: ReactElement<unknown, { name: string }> = PlaybackProvider({ children: null });
-    return element.type.name;
+    return PlaybackProvider.name;
   });
 }
 
@@ -53,9 +50,7 @@ describe('mh10: the playback provider and session store each platform selects', 
         value: 'storeClient',
         configurable: true,
       });
-      const { PlaybackProvider } = require('@features/player/view/PlaybackProvider');
-      const element: ReactElement<unknown, { name: string }> = PlaybackProvider({ children: null });
-      return element.type.name;
+      return require('@features/player/view/PlaybackProvider').PlaybackProvider.name;
     });
 
     expect(selected).toBe('ExpoGoPlaybackProvider');

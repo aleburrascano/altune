@@ -1,5 +1,5 @@
 import { useQueueStore } from '@features/player/view/usePlayerQueue';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ListMusic, Mic2, MoreHorizontal, Pause, Play, RotateCcw } from 'lucide-react-native';
 import {
@@ -125,10 +125,7 @@ export function FullPlayer() {
   const navigation = usePlayerNavigation();
   const { width: screenWidth } = useWindowDimensions();
   const artworkSize = screenWidth - spacing['3xl'] * 2;
-  const shadowStyle = useMemo(
-    () => ({ boxShadow: `0 8px 24px ${theme.color.accent}59` }),
-    [theme.color.accent],
-  );
+  const shadowStyle = { boxShadow: `0 8px 24px ${theme.color.accent}59` };
 
   if (!track) {
     return null;

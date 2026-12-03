@@ -99,9 +99,9 @@ describe('pinned downloads across a killed sign-out', () => {
         urls: [{ track_id: trackId, url: `https://cdn.example.com/${trackId}.mp3`, version: 'v1' }],
       },
     });
-    app.pinned.usePinnedStore.getState().pin(asTrackId(trackId));
+    app.pinned.pinnedStore.getState().pin(asTrackId(trackId));
     await app.testing.waitFor(() =>
-      expect(app.pinned.usePinnedStore.getState().entries[trackId]?.status).toBe('ready'),
+      expect(app.pinned.pinnedStore.getState().entries[trackId]?.status).toBe('ready'),
     );
   }
 
@@ -118,11 +118,11 @@ describe('pinned downloads across a killed sign-out', () => {
       expect(currentFs().readFile(AUDIO_URI)).toBeDefined();
 
       const second = killAndRelaunch();
-      expect(second.pinned.usePinnedStore.getState().entries['t1']).toBeDefined();
+      expect(second.pinned.pinnedStore.getState().entries['t1']).toBeDefined();
 
       const unmountB = await signIn(second, USER_B);
 
-      expect(second.pinned.usePinnedStore.getState().entries).toEqual({});
+      expect(second.pinned.pinnedStore.getState().entries).toEqual({});
       expect(second.pinned.resolvePinnedUri(asTrackId('t1'))).toBeUndefined();
       expect(second.pinned.pinnedBytes()).toBe(0);
       expect(currentFs().allFiles()[AUDIO_URI]).toBeUndefined();
@@ -133,7 +133,7 @@ describe('pinned downloads across a killed sign-out', () => {
       unmountB();
 
       const third = killAndRelaunch();
-      expect(third.pinned.usePinnedStore.getState().entries).toEqual({});
+      expect(third.pinned.pinnedStore.getState().entries).toEqual({});
     });
 
     it('A relaunching into their own session keeps their downloads', async () => {

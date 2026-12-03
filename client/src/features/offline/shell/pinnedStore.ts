@@ -214,7 +214,7 @@ export function createOffline({
     }
   }
 
-  const usePinnedStore: PinnedStore = create<PinnedState>((set, get) => ({
+  const pinnedStore: PinnedStore = create<PinnedState>((set, get) => ({
     entries: offlineDownloadsSupported ? index.loadIndex() : noEntries(),
     lastChange: undefined,
     queue: [],
@@ -260,7 +260,7 @@ export function createOffline({
           lastUnpinAll: undefined,
         };
       });
-      const settled = awaitBatchSettled(usePinnedStore, [...new Set(fresh)]);
+      const settled = awaitBatchSettled(pinnedStore, [...new Set(fresh)]);
       startQueue(set, get);
       return settled;
     },
@@ -327,16 +327,16 @@ export function createOffline({
   }));
 
   const unsubscribeSignOut = onSignOut(() => {
-    usePinnedStore.getState().unpinAll();
+    pinnedStore.getState().unpinAll();
     previousUserSurvivors = new Set();
-    usePinnedStore.setState({ lastUnpinAll: undefined });
+    pinnedStore.setState({ lastUnpinAll: undefined });
   });
 
   function unpinPreviousOwnersDownloads(): 'survivors' | 'cleared' {
-    const outcome = usePinnedStore.getState().unpinAll();
-    usePinnedStore.setState({ lastUnpinAll: undefined });
+    const outcome = pinnedStore.getState().unpinAll();
+    pinnedStore.setState({ lastUnpinAll: undefined });
     if (outcome !== 'partial') return 'cleared';
-    previousUserSurvivors = new Set(Object.keys(usePinnedStore.getState().entries));
+    previousUserSurvivors = new Set(Object.keys(pinnedStore.getState().entries));
     return 'survivors';
   }
 
@@ -359,7 +359,7 @@ export function createOffline({
 
   function resolvePinnedUri(trackId: TrackId, expectedVersion?: string): string | undefined {
     if (previousUserSurvivors.has(trackId)) return undefined;
-    const entry = usePinnedStore.getState().entries[trackId];
+    const entry = pinnedStore.getState().entries[trackId];
     if (entry?.status !== 'ready') return undefined;
     if (versionDisagrees(entry.version, expectedVersion)) {
       repinIfPinned(trackId);
@@ -369,7 +369,7 @@ export function createOffline({
   }
 
   function repinIfPinned(trackId: TrackId): void {
-    const store = usePinnedStore.getState();
+    const store = pinnedStore.getState();
     if (store.entries[trackId] === undefined) return;
     store.unpin(trackId);
     store.pin(trackId);
@@ -382,7 +382,7 @@ export function createOffline({
   }
 
   return {
-    usePinnedStore,
+    pinnedStore,
     supported: offlineDownloadsSupported,
     pinnedBytes: files.pinnedBytes,
     resolvePinnedUri,

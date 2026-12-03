@@ -16,7 +16,7 @@ afterAll(() => {
   testOffline.dispose();
 });
 
-type PinnedState = ReturnType<typeof testOffline.usePinnedStore.getState>;
+type PinnedState = ReturnType<typeof testOffline.pinnedStore.getState>;
 
 export type PinnedEntry = PinnedState['entries'][string];
 
@@ -28,11 +28,11 @@ export function readyEntry(trackId: TrackId, uri: string): PinnedEntry {
 
 export const libraryPinned = {
   supported: testOffline.supported,
-  store: testOffline.usePinnedStore,
+  store: testOffline.pinnedStore,
 };
 
 export const settingsPinned = {
   supported: testOffline.supported,
-  store: testOffline.usePinnedStore,
+  store: testOffline.pinnedStore,
   bytes: testOffline.pinnedBytes,
 };

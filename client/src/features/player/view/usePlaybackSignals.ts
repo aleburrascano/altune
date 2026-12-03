@@ -6,7 +6,8 @@ import { useRecordEvent } from '@shared/telemetry';
 
 import { buildTrackPayload, hasCrossedListenThreshold } from '@features/player/core/signals';
 import { progressSecondsToMs, progressSecondsToRoundedMs } from '@features/player/core/time';
-import { useNativePlayback, usePlayerQueue } from '@features/player/view/PlayerProvider';
+import { useTransitions } from '@shared/trackPlayer';
+import { usePlayerQueue } from '@features/player/view/PlayerProvider';
 
 const COMPLETION_EPSILON_MS = 2000;
 
@@ -64,7 +65,7 @@ export function usePlaybackSignals(args: {
   }, [track, key, positionMs, durationMs]);
 
   const handledKeyRef = useRef<TrackKey | null>(null);
-  useNativePlayback().useTransitions((event) => {
+  useTransitions((event) => {
     const s = queue.getState();
     if (event.kind === 'trackChanged') {
       if (event.lastIndex == null) return;

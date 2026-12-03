@@ -1,4 +1,5 @@
 import type { WireComponents } from '@shared/apiClient';
+import type { LifecyclePhase } from '@features/acquisition/core/acquisitionLifecycle';
 
 export type AcquisitionPhase =
   'finding' | 'downloading' | 'finishing' | 'done' | 'failed' | 'working';
@@ -34,4 +35,8 @@ export function stageToPhase(stage: string | null | undefined): AcquisitionPhase
 
 export function phaseLabel(phase: AcquisitionPhase): string {
   return PHASE_LABEL[phase];
+}
+
+export function downloadPhaseLabelOf(phase: LifecyclePhase | undefined): string | undefined {
+  return phase === undefined || phase === 'failed' ? undefined : phaseLabel(phase);
 }

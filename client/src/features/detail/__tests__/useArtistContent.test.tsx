@@ -1,6 +1,4 @@
-import { testDetailPlayer } from '@testing/fakes/player/testPlayers';
-import { testDetailQueue } from '@testing/fakes/queue/testQueues';
-import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
+import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import type { QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
@@ -32,17 +30,15 @@ function createPortWrapper(port: DetailPort) {
   return function PortWrapper({ children }: { children: React.ReactNode }) {
     return (
       <Base>
-        <TestQueueProvider>
+        <TestPlaybackPorts>
           <DetailProvider
-            player={testDetailPlayer()}
-            queue={testDetailQueue()}
             acquisition={testDetailAcquisition}
             playlistSheet={detailPlaylistSheet}
             port={port}
           >
             {children}
           </DetailProvider>
-        </TestQueueProvider>
+        </TestPlaybackPorts>
       </Base>
     );
   };

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { apiFailureClassOf } from '@shared/failure';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useAppMutation, libraryKeys, refetchWithoutEvent } from '@shared/query';
@@ -178,7 +178,7 @@ function useUnmountStop(): () => RunHandle {
   useEffect(() => {
     return () => stops.forEach((stop) => stop());
   }, [stops]);
-  return useCallback(() => createRunHandle(stops), [stops]);
+  return () => createRunHandle(stops);
 }
 
 function logBulkFailure(warn: LibraryWarn) {

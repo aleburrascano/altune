@@ -1,5 +1,5 @@
-import { useCallback, type ReactElement } from 'react';
-import { StyleSheet, View } from 'react-native';
+import type { ReactElement } from 'react';
+import { StyleSheet, View, type ListRenderItemInfo } from 'react-native';
 import type { PlaylistResponse } from '@shared/catalog';
 import { countLabel, Tappable, Text, pressedStyle, radius, spacing, useTheme } from '@shared/ui';
 import { LibraryGrid } from '@features/library/view/LibraryGrid';
@@ -32,61 +32,58 @@ export function PlaylistsGrid({
     ...playlists.map((playlist) => ({ kind: 'playlist' as const, playlist })),
   ];
 
-  const renderItem = useCallback(
-    ({ item }: { item: Cell }) => {
-      if (item.kind === 'create') {
-        return (
-          <Tappable
-            action="library.playlist.create"
-            testID="library-create-playlist"
-            onPress={onCreatePress}
-            style={({ pressed }) => [styles.cell, pressedStyle(pressed)]}
-            accessibilityRole="button"
-            accessibilityLabel="Create new playlist"
-          >
-            <View
-              style={[
-                styles.createCover,
-                {
-                  width: coverSize,
-                  height: coverSize,
-                  backgroundColor: theme.color.surface2,
-                  borderColor: theme.color.border,
-                },
-              ]}
-            >
-              <Text variant="displayL" tone="tertiary">
-                +
-              </Text>
-            </View>
-            <Text variant="label" tone="secondary" numberOfLines={1}>
-              New Playlist
-            </Text>
-          </Tappable>
-        );
-      }
-      const { playlist } = item;
+  function renderItem({ item }: ListRenderItemInfo<Cell>): ReactElement {
+    if (item.kind === 'create') {
       return (
         <Tappable
-          action="library.playlist.open"
-          testID={`library-playlist-${playlist.id}`}
-          onPress={() => onPlaylistPress(playlist)}
+          action="library.playlist.create"
+          testID="library-create-playlist"
+          onPress={onCreatePress}
           style={({ pressed }) => [styles.cell, pressedStyle(pressed)]}
           accessibilityRole="button"
-          accessibilityLabel={`${playlist.name}, ${playlist.track_count} tracks`}
+          accessibilityLabel="Create new playlist"
         >
-          <PlaylistCover artworkUrls={playlist.preview_artwork_urls} size={coverSize} />
-          <Text variant="label" numberOfLines={1} style={styles.name}>
-            {playlist.name}
-          </Text>
-          <Text variant="caption" tone="secondary" numberOfLines={1}>
-            {playlist.track_count} {countLabel(playlist.track_count, 'track')}
+          <View
+            style={[
+              styles.createCover,
+              {
+                width: coverSize,
+                height: coverSize,
+                backgroundColor: theme.color.surface2,
+                borderColor: theme.color.border,
+              },
+            ]}
+          >
+            <Text variant="displayL" tone="tertiary">
+              +
+            </Text>
+          </View>
+          <Text variant="label" tone="secondary" numberOfLines={1}>
+            New Playlist
           </Text>
         </Tappable>
       );
-    },
-    [coverSize, onCreatePress, onPlaylistPress, theme.color.border, theme.color.surface2],
-  );
+    }
+    const { playlist } = item;
+    return (
+      <Tappable
+        action="library.playlist.open"
+        testID={`library-playlist-${playlist.id}`}
+        onPress={() => onPlaylistPress(playlist)}
+        style={({ pressed }) => [styles.cell, pressedStyle(pressed)]}
+        accessibilityRole="button"
+        accessibilityLabel={`${playlist.name}, ${playlist.track_count} tracks`}
+      >
+        <PlaylistCover artworkUrls={playlist.preview_artwork_urls} size={coverSize} />
+        <Text variant="label" numberOfLines={1} style={styles.name}>
+          {playlist.name}
+        </Text>
+        <Text variant="caption" tone="secondary" numberOfLines={1}>
+          {playlist.track_count} {countLabel(playlist.track_count, 'track')}
+        </Text>
+      </Tappable>
+    );
+  }
 
   return (
     <LibraryGrid

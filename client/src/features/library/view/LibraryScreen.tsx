@@ -31,7 +31,7 @@ import {
   LibrarySkeletonScreen,
 } from '@features/library/view/LibraryStateScreens';
 import { TrackSelectionOverlay } from '@features/library/view/TrackSelectionOverlay';
-import { useLibraryNavigation } from '@features/library/view/useLibraryNavigation';
+import { libraryNavigation } from '@features/library/view/libraryNavigation';
 
 const DEFAULT_SORTS: Record<LibraryChip, SortKey> = {
   playlists: 'recent',
@@ -47,7 +47,7 @@ export function LibraryScreen({ navigator }: LibraryScreenProps): ReactElement {
   const pl = usePlaylistActions();
   const { AddToPlaylistSheet, CreatePlaylistModal } = useLibraryPlaylists();
   const search = useLibrarySearch();
-  const navigation = useLibraryNavigation(navigator);
+  const navigation = libraryNavigation(navigator);
   const retryMutation = useRetryAcquisition('library_row');
   const playback = useLibraryPlayback();
   const queue = useLibraryQueuePlayback();

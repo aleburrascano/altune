@@ -1,4 +1,5 @@
 import type { TrackId, TrackStatus } from '@shared/catalog';
+import type { AppMutationOptions } from '@shared/query';
 
 export type RetryEntryPoint = 'detail' | 'album_row' | 'artist_row';
 
@@ -13,6 +14,10 @@ export interface RetryOptions {
   onMutate: (trackId: TrackId) => Record<string, never>;
   onError: (failure: RetryFailure, trackId: TrackId) => void;
 }
+
+type EpochStamp = { epoch: number };
+
+export type RetryEpochContext = Record<string, never> & EpochStamp;
 
 export interface RetryMutateOptions {
   onSettled?: () => void;
@@ -30,9 +35,10 @@ export interface DownloadMeta {
 }
 
 export interface DetailAcquisition {
-  useTrackStatus: (trackId: TrackId | null) => TrackStatus | undefined;
-  useTrackIdForIdentity: (identity: string | null) => TrackId | undefined;
-  useRetry: (options: RetryOptions) => RetryRun;
+  subscribeStatuses: (listener: () => void) => () => void;
+  retryMutation: (
+    options: RetryOptions,
+  ) => AppMutationOptions<void, Error, TrackId, RetryEpochContext>;
   statusAtCallTime: (trackId: TrackId | null) => TrackStatus | undefined;
   trackIdAtCallTime: (identity: string | null) => TrackId | undefined;
   patchStatus: (trackId: TrackId, status: TrackStatus, source?: 'optimistic' | 'response') => void;

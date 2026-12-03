@@ -28,7 +28,7 @@ function renderHook<Result, Props>(
   return baseRenderHook(callback, { wrapper: settingsWrapper, ...options });
 }
 
-const { pinnedBytes, usePinnedStore } = testOffline;
+const { pinnedBytes, pinnedStore } = testOffline;
 
 const __fs = fileSystemDouble;
 
@@ -40,11 +40,11 @@ function seedReady(...trackIds: string[]): void {
     __fs.seedFile(audioUri(trackId), 'audio-bytes');
     entries[trackId] = { trackId: asTrackId(trackId), status: 'ready', uri: audioUri(trackId) };
   }
-  usePinnedStore.setState({ entries, queue: [], isWorking: false });
+  pinnedStore.setState({ entries, queue: [], isWorking: false });
 }
 
 function currentStats(): ReturnType<typeof downloadStats> {
-  return downloadStats(usePinnedStore.getState().entries, pinnedBytes());
+  return downloadStats(pinnedStore.getState().entries, pinnedBytes());
 }
 
 const clearHistory: ClearHistoryState = {
@@ -69,7 +69,7 @@ function removeDownloadsRowHidden(): boolean | undefined {
 let logs: RecordedLogs;
 
 beforeEach(() => {
-  usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+  pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
   logs = recordLogs();
 });
 
@@ -78,7 +78,7 @@ describe('download count and size stay in agreement when a file delete fails', (
     seedReady('t1', 't2');
     __fs.failNext('delete', new Error('file is locked'));
 
-    usePinnedStore.getState().unpinAll();
+    pinnedStore.getState().unpinAll();
 
     const stats = currentStats();
     expect(pinnedBytes()).toBeGreaterThan(0);
@@ -91,11 +91,11 @@ describe('download count and size stay in agreement when a file delete fails', (
   it('a retried unpinAll removes the survivor once the delete succeeds', () => {
     seedReady('t1');
     __fs.failNext('delete', new Error('file is locked'));
-    usePinnedStore.getState().unpinAll();
+    pinnedStore.getState().unpinAll();
 
-    usePinnedStore.getState().unpinAll();
+    pinnedStore.getState().unpinAll();
 
-    expect(usePinnedStore.getState().entries).toEqual({});
+    expect(pinnedStore.getState().entries).toEqual({});
     expect(pinnedBytes()).toBe(0);
     expect(removeDownloadsRowHidden()).toBe(true);
   });
@@ -104,9 +104,9 @@ describe('download count and size stay in agreement when a file delete fails', (
     seedReady('t1');
     __fs.failNext('delete', new Error('file is locked'));
 
-    usePinnedStore.getState().unpin(asTrackId('t1'));
+    pinnedStore.getState().unpin(asTrackId('t1'));
 
-    expect(usePinnedStore.getState().entries['t1']?.status).toBe('ready');
+    expect(pinnedStore.getState().entries['t1']?.status).toBe('ready');
     expect(currentStats().downloadCount).toBe(1);
   });
 
@@ -120,7 +120,7 @@ describe('download count and size stay in agreement when a file delete fails', (
     expect(stats.usageDetail).toBe(stats.downloadSize);
     expect(removeDownloadsRowHidden()).toBe(false);
 
-    usePinnedStore.getState().unpinAll();
+    pinnedStore.getState().unpinAll();
     expect(__fs.readFile(audioUri('orphan'))).toBeUndefined();
   });
 });
@@ -144,7 +144,7 @@ describe('useDownloadStats measures the pinned directory only when entries chang
     const { result } = renderHook(() => useDownloadStats());
     __fs.seedFile(audioUri('written-later'), 'bytes the mount never saw');
 
-    act(() => usePinnedStore.setState({ entries: { ...usePinnedStore.getState().entries } }));
+    act(() => pinnedStore.setState({ entries: { ...pinnedStore.getState().entries } }));
 
     expect(result.current).toEqual(currentStats());
   });
@@ -183,7 +183,7 @@ describe('downloadStats — counts only ready entries', () => {
 });
 
 beforeEach(() => {
-  usePinnedStore.setState({ entries: {}, queue: [], isWorking: false, lastUnpinAll: undefined });
+  pinnedStore.setState({ entries: {}, queue: [], isWorking: false, lastUnpinAll: undefined });
 });
 
 describe('useRemoveDownloads', () => {
@@ -197,7 +197,7 @@ describe('useRemoveDownloads', () => {
   });
 
   it('carries the store outcome once a removal has run', () => {
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false, lastUnpinAll: 'partial' });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false, lastUnpinAll: 'partial' });
     const stats = downloadStats({}, 0);
 
     const { result } = renderHook(() => useRemoveDownloads(stats));
@@ -213,7 +213,7 @@ describe('useRemoveDownloads', () => {
       result.current.unpinAll();
     });
 
-    expect(usePinnedStore.getState().lastUnpinAll).toBe('all-removed');
+    expect(pinnedStore.getState().lastUnpinAll).toBe('all-removed');
   });
 });
 
@@ -221,7 +221,7 @@ describe('useRemoveDownloads probe: outcomes a caller sees', () => {
   it('reports a partial outcome when a file survives removal through the hook', () => {
     const uri = 'file:///document/offline-audio/t1.mp3';
     __fs.seedFile(uri, 'audio-bytes');
-    usePinnedStore.setState({
+    pinnedStore.setState({
       entries: { t1: { trackId: asTrackId('t1'), status: 'ready', uri } },
       queue: [],
       isWorking: false,
@@ -244,12 +244,12 @@ describe('useRemoveDownloads probe: outcomes a caller sees', () => {
     expect(result.current.lastUnpinAll).toBeUndefined();
 
     act(() => {
-      usePinnedStore.setState({ lastUnpinAll: 'partial' });
+      pinnedStore.setState({ lastUnpinAll: 'partial' });
     });
     expect(result.current.lastUnpinAll).toBe('partial');
 
     act(() => {
-      usePinnedStore.setState({ lastUnpinAll: 'all-removed' });
+      pinnedStore.setState({ lastUnpinAll: 'all-removed' });
     });
     expect(result.current.lastUnpinAll).toBe('all-removed');
   });

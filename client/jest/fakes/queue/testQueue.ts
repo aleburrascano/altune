@@ -1,9 +1,12 @@
 import type { PlayerQueue } from '@features/player';
-import { createQueueStore, useQueuePlayback } from '@features/queue';
+import { createQueueStore, queuePlaybackOn } from '@features/queue';
 import { systemRandom } from '@shared/id';
+
+export { useQueuePlayback } from '@features/queue';
 
 export const testQueue = createQueueStore({ random: systemRandom });
 
-export const testPlayerQueue: PlayerQueue = { store: testQueue, useQueuePlayback };
-
-export { useQueuePlayback };
+export const testPlayerQueue: PlayerQueue = {
+  store: testQueue,
+  controlsOn: (transport) => queuePlaybackOn(transport, testQueue),
+};

@@ -4,7 +4,7 @@ import type { SettingsDownloads } from '@features/settings';
 export function settingsDownloads(offline: Offline): SettingsDownloads {
   return {
     supported: offline.supported,
-    store: offline.usePinnedStore,
+    store: offline.pinnedStore,
     bytes: offline.pinnedBytes,
   };
 }

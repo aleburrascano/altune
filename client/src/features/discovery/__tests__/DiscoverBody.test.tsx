@@ -1,4 +1,3 @@
-import { testDiscoveryPlayer } from '@testing/fakes/player/testPlayers';
 import { TestDiscovery } from '@features/discovery/__tests__/fakes';
 import React from 'react';
 import { isRecord } from '@shared/apiClient';
@@ -26,9 +25,7 @@ function useWebPlatform() {
 
 function render(ui: React.ReactElement): ReturnType<typeof renderBare> {
   return renderBare(ui, {
-    wrapper: ({ children }) => (
-      <TestDiscovery player={testDiscoveryPlayer(idlePlayback)}>{children}</TestDiscovery>
-    ),
+    wrapper: ({ children }) => <TestDiscovery playback={idlePlayback}>{children}</TestDiscovery>,
   });
 }
 

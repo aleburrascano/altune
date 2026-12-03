@@ -17,7 +17,7 @@ import {
 } from '@features/settings/core/dangerZoneActions';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 
-const { usePinnedStore } = testOffline;
+const { pinnedStore } = testOffline;
 type Opts = Parameters<typeof buildDangerZoneActions>[0];
 
 const IDLE_SIGN_OUT: SignOutResult = { status: 'idle' };
@@ -85,7 +85,7 @@ const __fs = fileSystemDouble;
 function seedReadyDownload(trackId: string): void {
   const uri = `file:///document/offline-audio/${trackId}.mp3`;
   __fs.seedFile(uri, 'audio-bytes');
-  usePinnedStore.setState({
+  pinnedStore.setState({
     entries: { [trackId]: { trackId: asTrackId(trackId), status: 'ready', uri } },
     queue: [],
     isWorking: false,
@@ -96,7 +96,7 @@ function seedReadyDownload(trackId: string): void {
 type DangerZoneRow = ReturnType<typeof buildDangerZoneActions>[number]['row'];
 
 function removeDownloadsRow(): DangerZoneRow | undefined {
-  const { lastUnpinAll } = usePinnedStore.getState();
+  const { lastUnpinAll } = pinnedStore.getState();
   return buildDangerZoneActions(makeOpts({ downloads: { lastUnpinAll } }))[0]?.row;
 }
 
@@ -181,7 +181,7 @@ describe('the danger-zone action key union', () => {
 
 describe('the remove-downloads row after a remove-all pass (#1754)', () => {
   beforeEach(() => {
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false, lastUnpinAll: undefined });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false, lastUnpinAll: undefined });
     recordLogs();
   });
 
@@ -189,7 +189,7 @@ describe('the remove-downloads row after a remove-all pass (#1754)', () => {
     seedReadyDownload('t1');
     __fs.failNext('delete', new Error('file is locked'));
 
-    const outcome = usePinnedStore.getState().unpinAll();
+    const outcome = pinnedStore.getState().unpinAll();
 
     expect(outcome).toBe('partial');
     expect(removeDownloadsRow()).toMatchObject({
@@ -201,7 +201,7 @@ describe('the remove-downloads row after a remove-all pass (#1754)', () => {
   it('keeps its plain detail when every file is deleted', () => {
     seedReadyDownload('t1');
 
-    const outcome = usePinnedStore.getState().unpinAll();
+    const outcome = pinnedStore.getState().unpinAll();
 
     expect(outcome).toBe('all-removed');
     expect(removeDownloadsRow()?.status).toBeUndefined();

@@ -1,21 +1,23 @@
-import { testDiscoveryPlayer } from '@testing/fakes/player/testPlayers';
-import { useMemo, type ComponentProps, type ReactElement, type ReactNode } from 'react';
+import { use, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
+import { QueryClient, QueryClientContext } from '@tanstack/react-query';
 
+import type { TrackPlayback } from '@shared/catalog';
+import { makeIdlePlayback } from '@testing/factories';
 import { createMemoryDiscoverPort } from '@testing/fakes/discovery/inMemoryDiscoverPort';
 import { createMemoryFavoritesPort } from '@testing/fakes/discovery/inMemoryFavoritesPort';
-import {
-  SearchHistoryOverHttp,
-  useDiscoverClearHistoryOverHttp,
-} from '@testing/fakes/searchHistory/overHttp';
+import { discoverClearHistoryOverHttp } from '@testing/fakes/searchHistory/overHttp';
 import {
   createSearchStateStore,
   type SearchStateStore,
 } from '@features/discovery/core/searchStateStore';
-import { DiscoveryProvider } from '@features/discovery/view/DiscoveryProvider';
+import {
+  DiscoveryPlaybackProvider,
+  DiscoveryProvider,
+} from '@features/discovery/view/DiscoveryProvider';
 
 type Deps = Omit<ComponentProps<typeof DiscoveryProvider>, 'children'>;
 
-type TestDiscoveryProps = Partial<Deps> & { children?: ReactNode };
+type TestDiscoveryProps = Partial<Deps> & { playback?: TrackPlayback; children?: ReactNode };
 
 export function memorySearchState(): SearchStateStore {
   return createSearchStateStore(() => () => undefined);
@@ -31,23 +33,22 @@ export function TestDiscovery({
   searchState,
   unreleasedHits,
   clearHistory,
-  player,
+  playback,
   children,
 }: TestDiscoveryProps): ReactElement {
-  const deps = useMemo<Deps>(
-    () => ({
-      discover: discover ?? createMemoryDiscoverPort(),
-      favorites: favorites ?? createMemoryFavoritesPort(),
-      searchState: searchState ?? memorySearchState(),
-      unreleasedHits: unreleasedHits ?? rendersNothing,
-      clearHistory: clearHistory ?? useDiscoverClearHistoryOverHttp,
-      player: player ?? testDiscoveryPlayer(),
-    }),
-    [discover, favorites, searchState, unreleasedHits, clearHistory, player],
-  );
+  const [fallbackClient] = useState(() => new QueryClient());
+  const queryClient = use(QueryClientContext) ?? fallbackClient;
   return (
-    <SearchHistoryOverHttp>
-      <DiscoveryProvider {...deps}>{children}</DiscoveryProvider>
-    </SearchHistoryOverHttp>
+    <DiscoveryProvider
+      discover={discover ?? createMemoryDiscoverPort()}
+      favorites={favorites ?? createMemoryFavoritesPort()}
+      searchState={searchState ?? memorySearchState()}
+      unreleasedHits={unreleasedHits ?? rendersNothing}
+      clearHistory={clearHistory ?? discoverClearHistoryOverHttp(queryClient)}
+    >
+      <DiscoveryPlaybackProvider playback={playback ?? makeIdlePlayback()}>
+        {children}
+      </DiscoveryPlaybackProvider>
+    </DiscoveryProvider>
   );
 }

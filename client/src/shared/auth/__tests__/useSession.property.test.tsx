@@ -10,7 +10,7 @@ import { testOffline } from '@testing/fakes/offline/testOffline';
 import { installAuthClient, useSession } from '@shared/auth';
 import { authClientOver } from '@testing/fakeAuthClient';
 
-const { usePinnedStore } = testOffline;
+const { pinnedStore } = testOffline;
 
 type Listener = (event: AuthChangeEvent, session: Session | null) => void;
 
@@ -79,7 +79,7 @@ function driveSequenceAndAssertLaw(sequence: (string | null)[]): void {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+  pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
 });
 
 describe('law: the local-data wipe runs exactly once per adjacent distinct pair, never on the first, never on a repeat', () => {

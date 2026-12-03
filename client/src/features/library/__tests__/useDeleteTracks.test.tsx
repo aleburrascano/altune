@@ -1,7 +1,5 @@
-import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
 import { fieldOf, partialOf, recordedRequests } from '@testing/typedDoubles';
-import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
-import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
+import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import {
   testLibraryAcquisition,
   testAcquisition,
@@ -43,16 +41,16 @@ import { rejectAfter } from '@testing/delays';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 
-const { usePinnedStore } = testOffline;
+const { pinnedStore } = testOffline;
 
-const realUnpin = usePinnedStore.getState().unpin;
+const realUnpin = pinnedStore.getState().unpin;
 
 function failCleanupFor(failing: (trackId: TrackId) => boolean): void {
   function unpin(trackId: TrackId): ReturnType<typeof realUnpin> {
     if (failing(trackId)) throw new Error('download cleanup failed');
     return realUnpin(trackId);
   }
-  usePinnedStore.setState({ unpin });
+  pinnedStore.setState({ unpin });
 }
 
 function failEveryCleanup(): boolean {
@@ -103,7 +101,7 @@ describe('useDeleteTracks', () => {
     mockRetryAcquisition.mockReset();
     mockReacquireTrack.mockReset();
     testAcquisition.trackStatus.getState().reset();
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false, unpin: realUnpin });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false, unpin: realUnpin });
     warn.mockReset();
   });
 
@@ -330,14 +328,14 @@ describe('useDeleteTracks', () => {
 
   describe('deleting a pinned track removes its download entry', () => {
     const seedPinned = (id: string) =>
-      usePinnedStore.setState({
+      pinnedStore.setState({
         entries: { [id]: { trackId: asTrackId(id), status: 'ready', uri: `file:///${id}.m4a` } },
       });
 
     it('drops the entries of bulk-deleted tracks only', async () => {
       const { wrapper } = setup(ports);
       seedPinned('a');
-      usePinnedStore.setState((s) => ({
+      pinnedStore.setState((s) => ({
         entries: {
           ...s.entries,
           b: { trackId: asTrackId('b'), status: 'ready', uri: 'file:///b.m4a' },
@@ -349,7 +347,7 @@ describe('useDeleteTracks', () => {
       const { result } = renderHook(() => useDeleteTracks(), { wrapper });
       act(() => result.current.mutate([asTrackId('a'), asTrackId('b')]));
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
-      expect(Object.keys(usePinnedStore.getState().entries)).toEqual(['b']);
+      expect(Object.keys(pinnedStore.getState().entries)).toEqual(['b']);
     });
   });
 
@@ -403,7 +401,7 @@ describe('useDeleteTracks', () => {
 
   describe('useDeleteTracks — local cleanup failure never loses a deleted track (#218)', () => {
     const seedPinned = (id: string) =>
-      usePinnedStore.setState((s) => ({
+      pinnedStore.setState((s) => ({
         entries: {
           ...s.entries,
           [id]: { trackId: asTrackId(id), status: 'ready', uri: `file:///${id}.m4a` },
@@ -427,7 +425,7 @@ describe('useDeleteTracks', () => {
       expect(result.current.data).toMatchObject({ deleted: 3, failures: [] });
       expect(dialogs.alerts).toEqual([]);
       expect(pagedIds(queryClient)).toEqual([]);
-      expect(Object.keys(usePinnedStore.getState().entries)).toEqual([]);
+      expect(Object.keys(pinnedStore.getState().entries)).toEqual([]);
       expect(queryClient.invalidated).toEqual(
         expect.arrayContaining(Object.values(TRACK_CACHE_FAMILIES).map((f) => f.prefix)),
       );
@@ -565,18 +563,16 @@ describe('useDeleteTracks', () => {
       return function Wrapper({ children }: { children: ReactNode }) {
         return (
           <QueryClientProvider client={queryClient}>
-            <TestQueueProvider>
+            <TestPlaybackPorts>
               <LibraryProvider
-                player={testLibraryPlayer()}
-                queue={testLibraryQueue()}
                 acquisition={testLibraryAcquisition}
-                playlists={libraryPlaylists}
+                playlists={libraryPlaylists()}
                 offline={libraryPinned}
                 port={port}
               >
                 {children}
               </LibraryProvider>
-            </TestQueueProvider>
+            </TestPlaybackPorts>
           </QueryClientProvider>
         );
       };
@@ -709,7 +705,7 @@ describe('useDeleteTrack', () => {
     mockRetryAcquisition.mockReset();
     mockReacquireTrack.mockReset();
     testAcquisition.trackStatus.getState().reset();
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false, unpin: realUnpin });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false, unpin: realUnpin });
     warn.mockReset();
   });
 
@@ -892,7 +888,7 @@ describe('useDeleteTrack', () => {
 
   describe('deleting a pinned track removes its download entry', () => {
     const seedPinned = (id: string) =>
-      usePinnedStore.setState({
+      pinnedStore.setState({
         entries: { [id]: { trackId: asTrackId(id), status: 'ready', uri: `file:///${id}.m4a` } },
       });
 
@@ -903,7 +899,7 @@ describe('useDeleteTrack', () => {
       const { result } = renderHook(() => useDeleteTrack(), { wrapper });
       act(() => result.current.mutate(asTrackId('t1')));
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
-      expect(usePinnedStore.getState().entries['t1']).toBeUndefined();
+      expect(pinnedStore.getState().entries['t1']).toBeUndefined();
     });
 
     it('drops the entry when the server says the track is already gone', async () => {
@@ -913,7 +909,7 @@ describe('useDeleteTrack', () => {
       const { result } = renderHook(() => useDeleteTrack(), { wrapper });
       act(() => result.current.mutate(asTrackId('t1')));
       await waitFor(() => expect(result.current.isError).toBe(true));
-      expect(usePinnedStore.getState().entries['t1']).toBeUndefined();
+      expect(pinnedStore.getState().entries['t1']).toBeUndefined();
     });
 
     it('leaves the entry as it was when the delete fails', async () => {
@@ -923,7 +919,7 @@ describe('useDeleteTrack', () => {
       const { result } = renderHook(() => useDeleteTrack(), { wrapper });
       act(() => result.current.mutate(asTrackId('t1')));
       await waitFor(() => expect(result.current.isError).toBe(true));
-      expect(usePinnedStore.getState().entries['t1']?.status).toBe('ready');
+      expect(pinnedStore.getState().entries['t1']?.status).toBe('ready');
     });
   });
 
@@ -953,18 +949,16 @@ describe('useDeleteTrack', () => {
       return function Wrapper({ children }: { children: ReactNode }) {
         return (
           <QueryClientProvider client={queryClient}>
-            <TestQueueProvider>
+            <TestPlaybackPorts>
               <LibraryProvider
-                player={testLibraryPlayer()}
-                queue={testLibraryQueue()}
                 acquisition={testLibraryAcquisition}
-                playlists={libraryPlaylists}
+                playlists={libraryPlaylists()}
                 offline={libraryPinned}
                 port={port}
               >
                 {children}
               </LibraryProvider>
-            </TestQueueProvider>
+            </TestPlaybackPorts>
           </QueryClientProvider>
         );
       };

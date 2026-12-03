@@ -17,7 +17,7 @@ import type { ClearHistoryState } from '@features/settings/core/dangerZoneAction
 import { scriptedAuth, type SignOutOutcome } from '@testing/scriptedAuth';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 
-const { usePinnedStore } = testOffline;
+const { pinnedStore } = testOffline;
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -514,12 +514,12 @@ describe('DangerZoneCard downloads row after a stale partial removal', () => {
       const downloads = useRemoveDownloads(props.downloads.stats);
       return <DangerZoneCard {...props} downloads={downloads} />;
     }
-    usePinnedStore.setState({ lastUnpinAll: 'partial' });
+    pinnedStore.setState({ lastUnpinAll: 'partial' });
     render(<Connected />, { wrapper: makeWrapper(new QueryClient()) });
     expect(screen.getByText('Failed')).toBeTruthy();
 
     act(() => {
-      usePinnedStore.getState().pin(asTrackId('fresh-track'));
+      pinnedStore.getState().pin(asTrackId('fresh-track'));
     });
 
     expect(screen.queryByText('Failed')).toBeNull();

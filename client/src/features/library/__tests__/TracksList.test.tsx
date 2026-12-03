@@ -1,6 +1,9 @@
 import { fireEvent, render as baseRender, screen } from '@testing-library/react-native';
 import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
 import { trackResponseFactory } from '@testing/factories';
+import { testOffline } from '@testing/fakes/offline/testOffline';
+import type { LibraryOfflineSlot } from '@features/library/core/offlineTypes';
+import { useSelection } from '@features/library/view/useSelection';
 import type { ListRefresh } from '@features/library/core/libraryView';
 import type { TrackResponse } from '@shared/catalog';
 import { TracksList } from '@features/library/view/TracksList';
@@ -370,5 +373,71 @@ describe('TracksList — wide web table, from the outside (#2842)', () => {
     renderProbeTracksList([probeTrack('a')]);
 
     expect(screen.getByText('Artist a · Album a')).toBeTruthy();
+  });
+});
+
+const SELECTABLE_TRACKS = ['a', 'b', 'c'].map((id) =>
+  trackResponseFactory.build({ id: asTrackId(id), acquisition_status: 'ready' }),
+);
+
+function countingOffline(reads: Map<string, number>): LibraryOfflineSlot {
+  const entries = new Proxy(
+    {},
+    {
+      get: (_target, key) => {
+        if (typeof key === 'string') reads.set(key, rendersOf(reads, key) + 1);
+        return undefined;
+      },
+    },
+  );
+  const base = testOffline.pinnedStore;
+  const state = { ...base.getState(), entries };
+  return {
+    supported: true,
+    store: {
+      getState: () => state,
+      getInitialState: () => state,
+      subscribe: base.subscribe,
+    },
+  };
+}
+
+function SelectableList() {
+  const selection = useSelection();
+  return (
+    <TracksList
+      tracks={SELECTABLE_TRACKS}
+      emptyLabel="none"
+      refresh={idleRefresh()}
+      onPlay={jest.fn()}
+      onPress={jest.fn()}
+      onMore={jest.fn()}
+      onRetry={jest.fn()}
+      isRetrying={() => false}
+      isPlaying={() => false}
+      selection={selection}
+    />
+  );
+}
+
+function rendersOf(reads: Map<string, number>, id: string): number {
+  return reads.get(id) ?? 0;
+}
+
+describe('TracksList row renders', () => {
+  it('re-renders only the row whose selection changed', () => {
+    const reads = new Map<string, number>();
+    const offline = countingOffline(reads);
+    baseRender(<SelectableList />, {
+      wrapper: ({ children }) => <HttpLibraryPorts offline={offline}>{children}</HttpLibraryPorts>,
+    });
+    fireEvent(screen.getByTestId('library-row-a'), 'longPress');
+    const before = new Map(reads);
+
+    fireEvent.press(screen.getByTestId('library-row-b'));
+
+    expect(rendersOf(reads, 'b')).toBeGreaterThan(rendersOf(before, 'b'));
+    expect(rendersOf(reads, 'a')).toBe(rendersOf(before, 'a'));
+    expect(rendersOf(reads, 'c')).toBe(rendersOf(before, 'c'));
   });
 });

@@ -2,7 +2,6 @@ import {
   createContext,
   createElement,
   use,
-  useMemo,
   type ComponentType,
   type ReactElement,
   type ReactNode,
@@ -10,7 +9,7 @@ import {
 
 import type { TrackId, TrackPlayback } from '@shared/catalog';
 import type { DetailAcquisition } from '@features/detail/core/acquisitionSlot';
-import type { DetailQueue, DetailQueueControls } from '@features/detail/core/queueTypes';
+import type { DetailQueueControls } from '@features/detail/core/queueTypes';
 import type { DetailPort } from '@features/detail/ports/ports';
 
 export interface PlaylistSheetViewProps {
@@ -22,19 +21,15 @@ export interface PlaylistSheetViewProps {
 
 type PlaylistSheetView = ComponentType<PlaylistSheetViewProps>;
 
-export interface DetailPlayer {
-  usePlayback: () => TrackPlayback;
-}
-
 type DetailDeps = {
   port: DetailPort;
   playlistSheet: PlaylistSheetView;
   acquisition: DetailAcquisition;
-  player: DetailPlayer;
-  queue: DetailQueue;
 };
 
 const DetailContext = createContext<DetailDeps | null>(null);
+const DetailPlaybackContext = createContext<TrackPlayback | null>(null);
+const DetailQueueContext = createContext<DetailQueueControls | null>(null);
 
 interface DetailProviderProps extends DetailDeps {
   children: ReactNode;
@@ -44,15 +39,28 @@ export function DetailProvider({
   port,
   playlistSheet,
   acquisition,
-  player,
-  queue,
   children,
 }: DetailProviderProps): ReactElement {
-  const deps = useMemo(
-    () => ({ port, playlistSheet, acquisition, player, queue }),
-    [port, playlistSheet, acquisition, player, queue],
-  );
+  const deps = { port, playlistSheet, acquisition };
   return <DetailContext.Provider value={deps}>{children}</DetailContext.Provider>;
+}
+
+interface DetailPlaybackProviderProps {
+  playback: TrackPlayback;
+  queue: DetailQueueControls;
+  children: ReactNode;
+}
+
+export function DetailPlaybackProvider({
+  playback,
+  queue,
+  children,
+}: DetailPlaybackProviderProps): ReactElement {
+  return (
+    <DetailPlaybackContext.Provider value={playback}>
+      <DetailQueueContext.Provider value={queue}>{children}</DetailQueueContext.Provider>
+    </DetailPlaybackContext.Provider>
+  );
 }
 
 function useDetailDeps(): DetailDeps {
@@ -70,11 +78,15 @@ export function useDetailAcquisition(): DetailAcquisition {
 }
 
 export function useDetailPlayback(): TrackPlayback {
-  return useDetailDeps().player.usePlayback();
+  const playback = use(DetailPlaybackContext);
+  if (playback === null) throw new Error('no detail playback provided: mount DetailProvider');
+  return playback;
 }
 
 export function useDetailQueuePlayback(): DetailQueueControls {
-  return useDetailDeps().queue.useQueuePlayback();
+  const queue = use(DetailQueueContext);
+  if (queue === null) throw new Error('no detail queue provided: mount DetailProvider');
+  return queue;
 }
 
 export function PlaylistSheetSlot(props: PlaylistSheetViewProps): ReactElement {

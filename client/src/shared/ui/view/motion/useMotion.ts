@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated } from 'react-native';
 
 import { useMotionPreference } from '@shared/ui/view/motion/MotionPreferenceProvider';
@@ -30,15 +30,15 @@ export function usePressScale(pressedScale = 0.97) {
   const reduceMotion = useReduceMotion();
   const [scale] = useState(() => new Animated.Value(1));
 
-  const onPressIn = useCallback(() => {
+  function onPressIn() {
     if (reduceMotion) return;
     Animated.spring(scale, { toValue: pressedScale, ...SPRING }).start();
-  }, [scale, pressedScale, reduceMotion]);
+  }
 
-  const onPressOut = useCallback(() => {
+  function onPressOut() {
     if (reduceMotion) return;
     Animated.spring(scale, { toValue: 1, ...SPRING }).start();
-  }, [scale, reduceMotion]);
+  }
 
   const animatedStyle = { transform: [{ scale }] };
 

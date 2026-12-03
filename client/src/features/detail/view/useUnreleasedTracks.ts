@@ -4,6 +4,8 @@ import {
   useQueryClient,
   type NotifyOnChangeProps,
   type Query,
+  type QueryClient,
+  type QueryKey,
   type QueryFunctionContext,
 } from '@tanstack/react-query';
 
@@ -84,15 +86,14 @@ export type UnreleasedTracksState = {
   retry: () => void;
 };
 
-function useUpdateCount(options: UnreleasedOptions): number {
-  const queryClient = useQueryClient();
-  return queryClient.getQueryState(options.queryKey)?.dataUpdateCount ?? 0;
+function queryStateAsOf(queryClient: QueryClient, queryKey: QueryKey, dataUpdatedAt: number) {
+  const state = queryClient.getQueryState<UnreleasedTracksResponse>(queryKey);
+  return state?.dataUpdatedAt === dataUpdatedAt ? state : undefined;
 }
 
 type FailureState = Pick<UnreleasedTracksState, 'isFailed' | 'retry'>;
 
-function useBudgetSpent(options: UnreleasedOptions): boolean {
-  const state = useQueryClient().getQueryState<UnreleasedTracksResponse>(options.queryKey);
+function isBudgetSpent(state: ReturnType<typeof queryStateAsOf>): boolean {
   return state?.data?.pending === true && !isStillComputing(state.data, state.dataUpdateCount);
 }
 
@@ -103,17 +104,22 @@ function useRetry({ queryKey }: UnreleasedOptions): () => void {
   };
 }
 
-function useFailure(options: UnreleasedOptions, isError: boolean): FailureState {
-  const isSpent = useBudgetSpent(options);
-  return { isFailed: isError || isSpent, retry: useRetry(options) };
+function useFailure(
+  options: UnreleasedOptions,
+  isError: boolean,
+  state: ReturnType<typeof queryStateAsOf>,
+): FailureState {
+  return { isFailed: isError || isBudgetSpent(state), retry: useRetry(options) };
 }
 
 export function useUnreleasedTracks(artist: DiscoveryResult): UnreleasedTracksState {
   const port = useDetailPort();
   const options = unreleasedQueryOptions(artist, port);
-  const { data: unreleased, isLoading, isError } = useQuery(options);
-  const isComputing = isStillComputing(unreleased, useUpdateCount(options));
-  const failure = useFailure(options, isError);
+  const { data: unreleased, isLoading, isError, dataUpdatedAt } = useQuery(options);
+  const queryClient = useQueryClient();
+  const state = queryStateAsOf(queryClient, options.queryKey, dataUpdatedAt);
+  const isComputing = isStillComputing(unreleased, state?.dataUpdateCount ?? 0);
+  const failure = useFailure(options, isError, state);
   return {
     tracks: unreleased?.items ?? NO_TRACKS,
     isLoading: isLoading || isComputing,

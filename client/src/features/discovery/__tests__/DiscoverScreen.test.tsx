@@ -3,7 +3,6 @@ import type { ReactElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { asTrackId } from '@shared/catalog';
 import { makeIdlePlayback } from '@testing/factories';
-import { testDiscoveryPlayer } from '@testing/fakes/player/testPlayers';
 import { TestDiscovery } from '@features/discovery/__tests__/fakes';
 import { DiscoverScreen } from '@features/discovery/view/DiscoverScreen';
 import type { DiscoverPort } from '@features/discovery/ports/ports';
@@ -34,7 +33,7 @@ function renderDiscover(env: ReturnType<typeof discoverEnv>['env']): ReactElemen
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={queryClient}>
-      <TestDiscovery discover={port} player={testDiscoveryPlayer(playbackFixture())}>
+      <TestDiscovery discover={port} playback={playbackFixture()}>
         <DiscoverScreen {...env} />
       </TestDiscovery>
     </QueryClientProvider>

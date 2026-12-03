@@ -1,6 +1,4 @@
-import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
-import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
-import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
+import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -73,18 +71,16 @@ function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <TestAcquisitionProvider>
-        <TestQueueProvider>
+        <TestPlaybackPorts playback={idlePlayback}>
           <LibraryProvider
-            player={testLibraryPlayer(idlePlayback)}
-            queue={testLibraryQueue(idlePlayback)}
             acquisition={testLibraryAcquisition}
-            playlists={libraryPlaylists}
+            playlists={libraryPlaylists()}
             offline={libraryPinned}
             port={port}
           >
             {children}
           </LibraryProvider>
-        </TestQueueProvider>
+        </TestPlaybackPorts>
       </TestAcquisitionProvider>
     </QueryClientProvider>
   );

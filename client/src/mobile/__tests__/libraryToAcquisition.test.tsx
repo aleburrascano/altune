@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { asTrackId } from '@shared/catalog';
+import { useAppMutation } from '@shared/query';
+import { libraryAcquisition } from '@/mobile/bridges/libraryToAcquisition';
 import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
 import {
   testAcquisition,
@@ -31,21 +33,23 @@ describe('the library bridge to acquisition', () => {
   });
 
   it('words a running download and says nothing for a failed one', () => {
-    const { result, rerender } = renderHook(
-      () => testLibraryAcquisition.useDownloadPhaseLabel(TRACK),
-      { wrapper: TestAcquisitionProvider },
-    );
-    expect(result.current).toBeUndefined();
+    expect(testLibraryAcquisition.downloadLabelOf(TRACK)).toBeUndefined();
 
-    act(() => testAcquisition.downloads.getState().start(TRACK));
-    rerender({});
-    expect(result.current).toBe('Finding source…');
+    testAcquisition.downloads.getState().start(TRACK);
+    expect(testLibraryAcquisition.downloadLabelOf(TRACK)).toBe('Finding source…');
 
-    act(() => {
-      testAcquisition.downloads.getState().progress(TRACK, 'failed');
-    });
-    rerender({});
-    expect(result.current).toBeUndefined();
+    testAcquisition.downloads.getState().progress(TRACK, 'failed');
+    expect(testLibraryAcquisition.downloadLabelOf(TRACK)).toBeUndefined();
+  });
+
+  it('tells a subscriber when a download changes', () => {
+    const listener = jest.fn();
+    const unsubscribe = testLibraryAcquisition.subscribeDownloads(listener);
+
+    testAcquisition.downloads.getState().start(TRACK);
+    expect(listener).toHaveBeenCalled();
+
+    unsubscribe();
   });
 
   it('hands onError the classified failure of a retry the server refused', async () => {
@@ -55,19 +59,22 @@ describe('the library bridge to acquisition', () => {
     function Wrapper({ children }: PropsWithChildren) {
       return (
         <QueryClientProvider client={client}>
-          <TestAcquisitionProvider port={memory.port}>{children}</TestAcquisitionProvider>
+          <TestAcquisitionProvider>{children}</TestAcquisitionProvider>
         </QueryClientProvider>
       );
     }
+    const slot = libraryAcquisition(testAcquisition, memory.port);
     const { result } = renderHook(
       () =>
-        testLibraryAcquisition.useRetry({
-          action: 'library.retry',
-          entryPoint: 'library_row',
-          mutationKey: ['retry-test'],
-          onMutate: () => ({}),
-          onError,
-        }),
+        useAppMutation(
+          slot.retryMutation({
+            action: 'library.retry',
+            entryPoint: 'library_row',
+            mutationKey: ['retry-test'],
+            onMutate: () => ({}),
+            onError,
+          }),
+        ),
       { wrapper: Wrapper },
     );
 

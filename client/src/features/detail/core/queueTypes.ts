@@ -12,7 +12,3 @@ export interface DetailQueueControls {
     source: DetailQueueSource | null,
   ) => void;
 }
-
-export interface DetailQueue {
-  useQueuePlayback: () => DetailQueueControls;
-}

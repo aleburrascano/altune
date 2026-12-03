@@ -1,4 +1,4 @@
-import { useMemo, type ReactElement, type ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { useNavigator, type Navigator } from '@shared/navigation';
 import {
@@ -44,8 +44,8 @@ export function PlayerNavigationBridge({
   children,
 }: PlayerNavigationBridgeProps): ReactElement {
   const router = useNavigator();
-  const navigation = useMemo(() => playerNavigationOver(router), [router]);
-  const native = useMemo(() => createTrackPlayerPlayback(session, queue.store), [session, queue]);
+  const navigation = playerNavigationOver(router);
+  const native = createTrackPlayerPlayback(session, queue.store);
   return (
     <PlayerProvider
       port={port}

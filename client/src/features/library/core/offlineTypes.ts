@@ -1,3 +1,5 @@
+import type { StoreApi } from 'zustand';
+
 import type { TrackId } from '@shared/catalog';
 
 export type PinnedStatus = 'queued' | 'downloading' | 'ready' | 'failed';
@@ -16,10 +18,7 @@ export interface PinnedState {
   unpinMany: (trackIds: TrackId[]) => Promise<UnpinBatchResult>;
 }
 
-export interface PinnedStore {
-  <Selected>(select: (state: PinnedState) => Selected): Selected;
-  getState: () => PinnedState;
-}
+export type PinnedStore = Pick<StoreApi<PinnedState>, 'getState' | 'getInitialState' | 'subscribe'>;
 
 export interface LibraryOfflineSlot {
   supported: boolean;

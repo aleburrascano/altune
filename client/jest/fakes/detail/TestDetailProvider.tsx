@@ -4,9 +4,7 @@ import { DetailProvider, type DetailPort } from '@features/detail';
 import { testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
-import { testDetailPlayer } from '@testing/fakes/player/testPlayers';
-import { testDetailQueue } from '@testing/fakes/queue/testQueues';
-import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
+import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { detailPlaylistSheet } from '@testing/fakes/mobile/playlistBridges';
 
 interface TestDetailProviderProps {
@@ -17,17 +15,13 @@ interface TestDetailProviderProps {
 export function TestDetailProvider({ port, children }: TestDetailProviderProps): ReactElement {
   return (
     <TestAcquisitionProvider>
-      <TestQueueProvider>
-        <DetailProvider
-          acquisition={testDetailAcquisition}
-          playlistSheet={detailPlaylistSheet}
-          player={testDetailPlayer()}
-          queue={testDetailQueue()}
-          port={port ?? createMemoryDetailPort()}
-        >
-          {children}
-        </DetailProvider>
-      </TestQueueProvider>
+      <DetailProvider
+        acquisition={testDetailAcquisition}
+        playlistSheet={detailPlaylistSheet}
+        port={port ?? createMemoryDetailPort()}
+      >
+        <TestPlaybackPorts>{children}</TestPlaybackPorts>
+      </DetailProvider>
     </TestAcquisitionProvider>
   );
 }

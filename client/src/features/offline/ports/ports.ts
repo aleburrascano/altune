@@ -13,7 +13,7 @@ export interface OfflinePort {
 }
 
 export interface Offline {
-  usePinnedStore: PinnedStore;
+  pinnedStore: PinnedStore;
   supported: boolean;
   pinnedBytes: () => number;
   resolvePinnedUri: (trackId: TrackId, expectedVersion?: string) => string | undefined;

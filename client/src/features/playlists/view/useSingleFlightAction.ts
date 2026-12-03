@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 type SingleFlightActionOptions<T> = {
   open: boolean;
@@ -15,6 +15,23 @@ type SingleFlightAction<T> = {
   cancelScheduledClose: () => void;
 };
 
+type TimerRef = { current: ReturnType<typeof setTimeout> | null };
+
+function cancelTimer(timer: TimerRef): void {
+  if (timer.current) {
+    clearTimeout(timer.current);
+    timer.current = null;
+  }
+}
+
+async function finishAfter(work: () => Promise<void>, finish: () => void): Promise<void> {
+  try {
+    await work();
+  } finally {
+    finish();
+  }
+}
+
 export function useSingleFlightAction<T>({
   open,
   resolve,
@@ -24,20 +41,17 @@ export function useSingleFlightAction<T>({
   const [resolving, setResolving] = useState(false);
   const dispatchedRef = useRef(false);
   const closedRef = useRef(false);
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeTimer: TimerRef = useRef(null);
 
-  const cancelScheduledClose = useCallback(() => {
-    if (closeTimer.current) {
-      clearTimeout(closeTimer.current);
-      closeTimer.current = null;
-    }
-  }, []);
-  const close = useCallback(() => {
+  function cancelScheduledClose() {
+    cancelTimer(closeTimer);
+  }
+  function close() {
     if (closedRef.current) return;
     closedRef.current = true;
     onClose();
-  }, [onClose]);
-  useEffect(() => cancelScheduledClose, [cancelScheduledClose]);
+  }
+  useEffect(() => () => cancelTimer(closeTimer), []);
   useEffect(() => {
     if (!open) {
       dispatchedRef.current = false;
@@ -45,38 +59,35 @@ export function useSingleFlightAction<T>({
     }
   }, [open]);
 
-  const closeAfter = useCallback(
-    (delayMs: number, beforeClose: () => void) => {
-      cancelScheduledClose();
-      closeTimer.current = setTimeout(() => {
-        closeTimer.current = null;
-        beforeClose();
-        close();
-      }, delayMs);
-    },
-    [cancelScheduledClose, close],
-  );
+  function closeAfter(delayMs: number, beforeClose: () => void) {
+    cancelScheduledClose();
+    closeTimer.current = setTimeout(() => {
+      closeTimer.current = null;
+      beforeClose();
+      close();
+    }, delayMs);
+  }
 
-  const run = useCallback(
-    async (dispatch: (items: T[]) => void): Promise<void> => {
-      if (dispatchedRef.current) return;
-      dispatchedRef.current = true;
-      setResolving(true);
-      try {
-        const items = await resolve();
-        if (items.length > 0) {
-          dispatchedRef.current = false;
-          dispatch(items);
+  function run(dispatch: (items: T[]) => void): Promise<void> {
+    if (dispatchedRef.current) return Promise.resolve();
+    dispatchedRef.current = true;
+    setResolving(true);
+    return finishAfter(
+      async () => {
+        try {
+          const items = await resolve();
+          if (items.length > 0) {
+            dispatchedRef.current = false;
+            dispatch(items);
+          }
+        } catch (error) {
+          onResolveError?.(error);
+          close();
         }
-      } catch (error) {
-        onResolveError?.(error);
-        close();
-      } finally {
-        setResolving(false);
-      }
-    },
-    [close, onResolveError, resolve],
-  );
+      },
+      () => setResolving(false),
+    );
+  }
 
   return { resolving, run, close, closeAfter, cancelScheduledClose };
 }

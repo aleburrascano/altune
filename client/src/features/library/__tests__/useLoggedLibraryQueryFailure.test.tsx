@@ -1,6 +1,4 @@
-import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
-import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
-import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
+import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
@@ -31,18 +29,16 @@ function wrapperFor(port: LibraryPort) {
     return (
       <QueryClientProvider client={client}>
         <PlaylistsProvider port={playlistsPort}>
-          <TestQueueProvider>
+          <TestPlaybackPorts>
             <LibraryProvider
-              player={testLibraryPlayer()}
-              queue={testLibraryQueue()}
               acquisition={testLibraryAcquisition}
-              playlists={libraryPlaylists}
+              playlists={libraryPlaylists(playlistsPort)}
               offline={libraryPinned}
               port={port}
             >
               {children}
             </LibraryProvider>
-          </TestQueueProvider>
+          </TestPlaybackPorts>
         </PlaylistsProvider>
       </QueryClientProvider>
     );

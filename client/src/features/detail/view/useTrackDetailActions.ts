@@ -1,5 +1,5 @@
 import { useDetailPlayback } from '@features/detail/view/DetailProvider';
-import { useCallback, useState, type Dispatch, type SetStateAction } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import type { DiscoveryResult, TrackId, FeaturedArtist, PlaybackSource } from '@shared/catalog';
 
 import { resolveFeatured, trackExtras } from '@features/detail/core/trackExtras';
@@ -106,13 +106,13 @@ export function useTrackDetailActions({
     void playback.play(playRequest({ source, track, durationSeconds, searchId }));
   };
 
-  const resolveTrackIds = useCallback(async (): Promise<TrackId[]> => {
+  async function resolveTrackIds(): Promise<TrackId[]> {
     if (owned !== null && !isOptimisticTrackId(owned.trackId)) {
       return [owned.trackId];
     }
     const saved = await save.mutateAsync(toCreateTrackRequest(track));
     return [saved.id];
-  }, [owned, track, save]);
+  }
 
   const onAlbumPress = (): void => {
     if (track.subtitle !== null && albumName !== null) {

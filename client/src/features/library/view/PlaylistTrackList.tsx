@@ -2,7 +2,7 @@ import {
   useLibraryPlayback,
   useLibraryQueuePlayback,
 } from '@features/library/view/LibraryProvider';
-import type { TrackResponse, PlaybackState } from '@shared/catalog';
+import { playingLibraryTrackId, type TrackId, type TrackResponse } from '@shared/catalog';
 import type { ComponentProps, ReactElement } from 'react';
 import { FlatList, StyleSheet, View, type FlatListProps, type ListRenderItem } from 'react-native';
 import { Button, Text, spacing, useWideWebLayout } from '@shared/ui';
@@ -10,7 +10,7 @@ import { usePlaylistPlayback } from '@features/library/view/usePlaylistPlayback'
 import { useRetryAcquisition } from '@features/library/view/useRetryAcquisition';
 import { usePlaylistTrackRemoval } from '@features/library/view/usePlaylistTrackRemoval';
 import type { TrackSelectionController } from '@features/library/view/useTrackSelection';
-import { useLibraryNavigation } from '@features/library/view/useLibraryNavigation';
+import { libraryNavigation } from '@features/library/view/libraryNavigation';
 import { listContent } from '@features/library/view/listContentStyles';
 import type { DetailActions, DetailProps } from '@features/library/view/playlistDetailTypes';
 import { PlaylistHero } from '@features/library/view/PlaylistHero';
@@ -26,14 +26,14 @@ type RenameHeroProps = Pick<
   'isEditing' | 'editName' | 'onEditNameChange' | 'onStartEditing' | 'onConfirmRename'
 >;
 type ActionHeroProps = Pick<HeroProps, 'onPlay' | 'onShuffle' | 'onAddTracks'>;
-type RowStateProps = Pick<PlaylistTrackRowProps, 'track' | 'selection' | 'playback' | 'retry'>;
+type RowStateProps = Pick<PlaylistTrackRowProps, 'track' | 'selection' | 'isPlaying' | 'retry'>;
 type RowHandlerProps = Pick<PlaylistTrackRowProps, 'onPlay' | 'onOpen' | 'onMore'>;
 
 type RowContext = {
   trackSelection: TrackSelectionController;
   playlistPlayback: ReturnType<typeof usePlaylistPlayback>;
-  navigateToTrack: ReturnType<typeof useLibraryNavigation>['navigateToTrack'];
-  playback: PlaybackState;
+  navigateToTrack: ReturnType<typeof libraryNavigation>['navigateToTrack'];
+  playingTrackId: TrackId | null;
   retry: ReturnType<typeof useRetryAcquisition>;
 };
 
@@ -82,7 +82,7 @@ function PlaylistHeroSection(props: TrackListProps): ReactElement {
 
 function trackRowState(ctx: RowContext, track: TrackResponse): RowStateProps {
   const { selection } = ctx.trackSelection;
-  return { track, selection, playback: ctx.playback, retry: ctx.retry };
+  return { track, selection, isPlaying: ctx.playingTrackId === track.id, retry: ctx.retry };
 }
 
 function trackRowHandlers(ctx: RowContext, track: TrackResponse): RowHandlerProps {
@@ -162,13 +162,16 @@ function PlaylistWideLayout(props: TrackListProps): ReactElement {
   );
 }
 
-function useRowServices(): Pick<RowContext, 'playback' | 'retry'> {
-  return { playback: useLibraryPlayback(), retry: useRetryAcquisition('playlist') };
+function useRowServices(): Pick<RowContext, 'playingTrackId' | 'retry'> {
+  return {
+    playingTrackId: playingLibraryTrackId(useLibraryPlayback()),
+    retry: useRetryAcquisition('playlist'),
+  };
 }
 
 function useRowContext(props: DetailProps): RowContext {
   const queue = useLibraryQueuePlayback();
-  const { navigateToTrack } = useLibraryNavigation(props.router);
+  const { navigateToTrack } = libraryNavigation(props.router);
   const trackSelection = usePlaylistTrackRemoval({ ...props, queue, navigateToTrack });
   const playlistPlayback = usePlaylistPlayback(props.playlistId, props.playlist, queue);
   return { trackSelection, playlistPlayback, navigateToTrack, ...useRowServices() };

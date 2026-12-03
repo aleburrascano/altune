@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { useInfiniteQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import type { DiscoveryProviderInfo, DiscoverySearchResponse } from '@shared/catalog';
 import { isRetryable } from '@shared/failure';
@@ -106,7 +105,7 @@ export function useDiscoverSearch(query: string) {
   const port = useDiscoverPort();
   const queryClient = useQueryClient();
 
-  const queryKey = useMemo(() => discoveryKeys.search(trimmed), [trimmed]);
+  const queryKey = discoveryKeys.search(trimmed);
   const {
     data: infiniteData,
     isLoading,
@@ -129,9 +128,8 @@ export function useDiscoverSearch(query: string) {
 
   const { refresh, held, refreshFailed } = useRefreshFromFirstPage(queryKey, refetch);
   const pages = useRestartOnExpiredSlate(held ?? infiniteData, refresh);
-  const data = useMemo(() => mergePages(pages), [pages]);
   return {
-    data,
+    data: mergePages(pages),
     isLoading,
     isRefreshing: isRefetching && !isFetchingNextPage,
     error,

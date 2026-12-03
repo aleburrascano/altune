@@ -1,11 +1,12 @@
 import { useQueueStore } from '@features/player/view/usePlayerQueue';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { onSignOut } from '@shared/session';
 import type { PlaybackContextValue } from '@features/player/ports/ports';
 import { type PlaybackState, trackKey, type PlaybackTrack } from '@shared/catalog';
 import { PlaybackContext } from '@features/player/view/usePlayback';
 import { derivePlaybackState } from '@features/player/core/derivePlaybackState';
+import { usePhase } from '@shared/trackPlayer';
 import { useNativePlayback, usePlayerQueue } from '@features/player/view/PlayerProvider';
 import { usePlaybackErrorFor } from '@features/player/view/usePlaybackErrorFor';
 import { usePlaybackPosition } from '@features/player/view/usePlaybackPosition';
@@ -17,6 +18,10 @@ interface DisplayedTrack {
   syncedQueueTrack: PlaybackTrack | null;
 }
 
+function withTrack(next: PlaybackTrack | null) {
+  return (prev: DisplayedTrack): DisplayedTrack => ({ ...prev, track: next });
+}
+
 export function TrackPlayerPlaybackProvider({ children }: { children: ReactNode }) {
   const playback = useNativePlayback();
   const queue = usePlayerQueue().store;
@@ -25,13 +30,12 @@ export function TrackPlayerPlaybackProvider({ children }: { children: ReactNode 
     syncedQueueTrack: queue.getState().currentTrack(),
   }));
   const { track, syncedQueueTrack } = displayed;
-  const setTrack = useCallback(
-    (next: PlaybackTrack | null) => setDisplayed((prev) => ({ ...prev, track: next })),
-    [],
-  );
+  function setTrack(next: PlaybackTrack | null) {
+    setDisplayed(withTrack(next));
+  }
   const failure = usePlaybackErrorFor(track ? trackKey(track) : null);
 
-  const phase = playback.usePhase();
+  const phase = usePhase();
 
   useEffect(() => {
     void playback.ensureSetup();
@@ -46,17 +50,13 @@ export function TrackPlayerPlaybackProvider({ children }: { children: ReactNode 
     native.syncIsPlaying(isPlaying);
   });
 
-  const state: PlaybackState = useMemo(
-    () =>
-      derivePlaybackState({
-        track,
-        failure,
-        phase,
-        positionMs,
-        durationMs,
-      }),
-    [track, failure, phase, positionMs, durationMs],
-  );
+  const state: PlaybackState = derivePlaybackState({
+    track,
+    failure,
+    phase,
+    positionMs,
+    durationMs,
+  });
 
   usePlaybackSignals({
     track,
@@ -76,14 +76,11 @@ export function TrackPlayerPlaybackProvider({ children }: { children: ReactNode 
     setDisplayed({ track: currentQueueTrack, syncedQueueTrack: currentQueueTrack });
   }
 
-  useEffect(() => onSignOut(() => setTrack(null)), [setTrack]);
+  useEffect(() => onSignOut(() => setDisplayed(withTrack(null))), []);
 
   useQueueResume();
 
-  const value = useMemo<PlaybackContextValue>(
-    () => ({ ...state, ...native.controls }),
-    [state, native],
-  );
+  const value: PlaybackContextValue = { ...state, ...native.controls };
 
   return <PlaybackContext.Provider value={value}>{children}</PlaybackContext.Provider>;
 }

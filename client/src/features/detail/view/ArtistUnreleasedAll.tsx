@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 
 import { SortControl, type SortOption, Text, spacing } from '@shared/ui';
@@ -225,10 +225,7 @@ function UnreleasedAllBody({ artist, where: initialWhere }: BodyOwnProps): React
   const choice = useViewChoice(state.tracks, initialWhere);
   const { tracks } = state;
   const { sort, where, what } = choice;
-  const shown = useMemo(
-    () => unreleasedView(tracks, sort, where, what),
-    [tracks, sort, where, what],
-  );
+  const shown = unreleasedView(tracks, sort, where, what);
   return (
     <View style={styles.screen} testID="detail-unreleased-all">
       <ScreenTitle />

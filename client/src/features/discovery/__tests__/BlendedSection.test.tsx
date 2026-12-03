@@ -1,4 +1,3 @@
-import { testDiscoveryPlayer } from '@testing/fakes/player/testPlayers';
 import { TestDiscovery } from '@features/discovery/__tests__/fakes';
 import React from 'react';
 import { fireEvent, render as renderBare, screen } from '@testing-library/react-native';
@@ -13,9 +12,7 @@ const SECTION_ITEM_CAP = 20;
 
 function render(ui: React.ReactElement): ReturnType<typeof renderBare> {
   return renderBare(ui, {
-    wrapper: ({ children }) => (
-      <TestDiscovery player={testDiscoveryPlayer(idlePlayback)}>{children}</TestDiscovery>
-    ),
+    wrapper: ({ children }) => <TestDiscovery playback={idlePlayback}>{children}</TestDiscovery>,
   });
 }
 

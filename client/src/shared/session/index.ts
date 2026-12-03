@@ -1,6 +1,7 @@
 export {
   SessionEndedError,
   guardedMutationOptions,
+  type SessionFenced,
   onlyWhileTheStartingSessionLasts,
   pinStartingSession,
 } from '@shared/session/shell/guardedMutation';

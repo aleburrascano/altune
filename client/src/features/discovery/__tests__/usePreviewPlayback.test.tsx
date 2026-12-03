@@ -1,4 +1,3 @@
-import { testDiscoveryPlayer } from '@testing/fakes/player/testPlayers';
 import { TestDiscovery } from '@features/discovery/__tests__/fakes';
 import type { ReactNode } from 'react';
 
@@ -40,7 +39,7 @@ let feedback: jest.Mock;
 
 function setup(result: DiscoveryResult, playback: PlaybackContextValue) {
   function Wrapper({ children }: { children: ReactNode }) {
-    return <TestDiscovery player={testDiscoveryPlayer(playback)}>{children}</TestDiscovery>;
+    return <TestDiscovery playback={playback}>{children}</TestDiscovery>;
   }
   return renderHook(() => usePreviewPlayback(result, feedback), { wrapper: Wrapper });
 }

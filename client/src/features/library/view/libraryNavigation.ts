@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { detailHref } from '@shared/navigation';
 import type { Navigator } from '@shared/navigation';
 import { trackToDiscoveryResult } from '@shared/catalog';
@@ -22,6 +21,6 @@ function buildNavigation(navigator: Navigator) {
   };
 }
 
-export function useLibraryNavigation(navigator: Navigator) {
-  return useMemo(() => buildNavigation(navigator), [navigator]);
+export function libraryNavigation(navigator: Navigator) {
+  return buildNavigation(navigator);
 }

@@ -87,11 +87,12 @@ export {
   trackKey,
 } from '@shared/catalog/core/playbackTrack';
 export type { PlaybackSource, PlaybackTrack, TrackKey } from '@shared/catalog/core/playbackTrack';
-export { isCurrentlyPlaying } from '@shared/catalog/core/playbackState';
+export { isCurrentlyPlaying, playingLibraryTrackId } from '@shared/catalog/core/playbackState';
 export type {
   PlaybackErrorKind,
   PlaybackState,
   PlaybackStatus,
+  QueueTransport,
   TrackPlayback,
 } from '@shared/catalog/core/playbackState';
 export { getPreviewUrl, isPlayablePreviewUrl } from '@shared/catalog/core/previewUrl';

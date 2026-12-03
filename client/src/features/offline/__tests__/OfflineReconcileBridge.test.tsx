@@ -8,12 +8,12 @@ import { asTrackId, type TrackId } from '@shared/catalog';
 import { signInTestUser } from '@testing/signInTestUser';
 
 const { offline } = createTestOffline();
-const { usePinnedStore } = offline;
+const { pinnedStore } = offline;
 
 afterAll(() => offline.dispose());
 
 function ConnectedBridge() {
-  const reconcile = usePinnedStore((s) => s.reconcile);
+  const reconcile = pinnedStore((s) => s.reconcile);
   return <OfflineReconcileBridge reconcile={reconcile} />;
 }
 
@@ -34,7 +34,7 @@ function resetStore(
     isWorking: boolean;
   }> = {},
 ): void {
-  usePinnedStore.setState({ entries: {}, queue: [], isWorking: false, ...overrides });
+  pinnedStore.setState({ entries: {}, queue: [], isWorking: false, ...overrides });
 }
 
 beforeEach(async () => {
@@ -55,7 +55,7 @@ describe('OfflineReconcileBridge', () => {
       entries: { stale: { trackId: asTrackId('stale'), status: 'ready', uri: 'gone' } },
       isWorking: true,
     });
-    expect(usePinnedStore.getState().entries['stale']).toEqual({
+    expect(pinnedStore.getState().entries['stale']).toEqual({
       trackId: 'stale',
       status: 'ready',
       uri: 'gone',
@@ -63,7 +63,7 @@ describe('OfflineReconcileBridge', () => {
 
     render(<ConnectedBridge />);
 
-    expect(usePinnedStore.getState().entries['stale']).toBeUndefined();
+    expect(pinnedStore.getState().entries['stale']).toBeUndefined();
   });
 
   it('reconciles once on mount and does not pick up a later disk change without a remount', () => {
@@ -73,26 +73,26 @@ describe('OfflineReconcileBridge', () => {
     });
 
     render(<ConnectedBridge />);
-    expect(usePinnedStore.getState().entries['flaky']).toEqual({
+    expect(pinnedStore.getState().entries['flaky']).toEqual({
       trackId: 'flaky',
       status: 'queued',
     });
 
     __fs.seedFile(audioUri('flaky'), 'audio-bytes');
     act(() => {
-      usePinnedStore.setState({ isWorking: false });
+      pinnedStore.setState({ isWorking: false });
     });
 
-    expect(usePinnedStore.getState().entries['flaky']).toEqual({
+    expect(pinnedStore.getState().entries['flaky']).toEqual({
       trackId: 'flaky',
       status: 'queued',
     });
   });
 
   it('reconciles exactly once per launch: a forced re-render of the mounted bridge does not call it again', () => {
-    const realReconcile = usePinnedStore.getState().reconcile;
+    const realReconcile = pinnedStore.getState().reconcile;
     const reconcileSpy = jest.fn(realReconcile);
-    usePinnedStore.setState({ reconcile: reconcileSpy });
+    pinnedStore.setState({ reconcile: reconcileSpy });
 
     const { rerender } = render(<ConnectedBridge />);
     rerender(<ConnectedBridge />);
@@ -100,7 +100,7 @@ describe('OfflineReconcileBridge', () => {
 
     expect(reconcileSpy).toHaveBeenCalledTimes(1);
 
-    usePinnedStore.setState({ reconcile: realReconcile });
+    pinnedStore.setState({ reconcile: realReconcile });
   });
 
   it('remounting reconciles again without corrupting a still-healthy entry', () => {
@@ -113,11 +113,11 @@ describe('OfflineReconcileBridge', () => {
     });
 
     const { unmount } = render(<ConnectedBridge />);
-    const afterFirst = usePinnedStore.getState().entries['healthy'];
+    const afterFirst = pinnedStore.getState().entries['healthy'];
     unmount();
 
     render(<ConnectedBridge />);
-    const afterSecond = usePinnedStore.getState().entries['healthy'];
+    const afterSecond = pinnedStore.getState().entries['healthy'];
 
     expect(afterSecond).toEqual(afterFirst);
     expect(afterSecond).toEqual({ trackId: 'healthy', status: 'ready', uri: audioUri('healthy') });

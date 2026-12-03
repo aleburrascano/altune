@@ -1,5 +1,6 @@
 import type { PlaylistId, TrackResponse } from '@shared/catalog';
 import type { Navigator } from '@shared/navigation';
+import { useAppMutation } from '@shared/query';
 import { goBackOrToLibrary } from '@features/library/core/libraryRoutes';
 import type { ContextMenuItem } from '@shared/ui';
 import {
@@ -17,8 +18,7 @@ const DELETE_PROMPT = {
 };
 
 export function usePlaylistDelete(playlistId: PlaylistId, navigator: Navigator): () => void {
-  const { useDeletePlaylist } = useLibraryPlaylists();
-  const deleteMut = useDeletePlaylist(playlistId);
+  const deleteMut = useAppMutation(useLibraryPlaylists().deleteMutation(playlistId));
   const { confirmDestructive } = useLibraryPort();
   const onSuccess = () => goBackOrToLibrary(navigator);
   const onConfirm = () => deleteMut.mutate(undefined, { onSuccess });

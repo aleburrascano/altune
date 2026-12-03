@@ -1,7 +1,5 @@
-import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
 import { fakeOf } from '@testing/typedDoubles';
-import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
-import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
+import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -83,18 +81,16 @@ function renderTracks(port: LibraryPort, queue: object = {}) {
     return (
       <QueryClientProvider client={client}>
         <TestAcquisitionProvider>
-          <TestQueueProvider>
+          <TestPlaybackPorts>
             <LibraryProvider
-              player={testLibraryPlayer()}
-              queue={testLibraryQueue()}
               acquisition={testLibraryAcquisition}
-              playlists={libraryPlaylists}
+              playlists={libraryPlaylists()}
               offline={libraryPinned}
               port={port}
             >
               {children}
             </LibraryProvider>
-          </TestQueueProvider>
+          </TestPlaybackPorts>
         </TestAcquisitionProvider>
       </QueryClientProvider>
     );

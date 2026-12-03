@@ -1,4 +1,4 @@
-import { createContext, use, useMemo } from 'react';
+import { createContext, use } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
 import type { SignInHealth } from '@features/signIn/core/signInHealth';
@@ -34,10 +34,7 @@ export function SignInProvider({
   health,
   children,
 }: SignInProviderProps): ReactElement {
-  const ports = useMemo(
-    () => ({ port, browser, lockout, recovery, intents, health }),
-    [port, browser, lockout, recovery, intents, health],
-  );
+  const ports = { port, browser, lockout, recovery, intents, health };
   return <AuthPortContext.Provider value={ports}>{children}</AuthPortContext.Provider>;
 }
 

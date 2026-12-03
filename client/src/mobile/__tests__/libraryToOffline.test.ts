@@ -5,7 +5,7 @@ import { libraryOffline } from '@/mobile/bridges/libraryToOffline';
 const TRACK = asTrackId('t1');
 
 beforeEach(() => {
-  testOffline.usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+  testOffline.pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
 });
 
 describe('the library bridge to offline', () => {
@@ -15,7 +15,7 @@ describe('the library bridge to offline', () => {
   });
 
   it('hands library the pinned entries of the offline store', () => {
-    testOffline.usePinnedStore.setState({
+    testOffline.pinnedStore.setState({
       entries: { t1: { trackId: TRACK, status: 'ready', uri: 'file:///t1.mp3' } },
     });
 
@@ -25,12 +25,12 @@ describe('the library bridge to offline', () => {
   });
 
   it('lets library unpin a track through the offline store', () => {
-    testOffline.usePinnedStore.setState({
+    testOffline.pinnedStore.setState({
       entries: { t1: { trackId: TRACK, status: 'failed' } },
     });
 
     libraryOffline(testOffline).store.getState().unpin(TRACK);
 
-    expect(testOffline.usePinnedStore.getState().entries['t1']).toBeUndefined();
+    expect(testOffline.pinnedStore.getState().entries['t1']).toBeUndefined();
   });
 });

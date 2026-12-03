@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import type { TrackId, TrackResponse } from '@shared/catalog';
 import { useSelection, type Selection } from '@features/library/view/useSelection';
 import { useLibraryOffline } from '@features/library/view/useLibraryOffline';
@@ -78,11 +78,13 @@ function selectionQueries(
 
 function useBulkSheet(selection: Selection) {
   const [bulkSheetVisible, setBulkSheetVisible] = useState(false);
-  const openBulkSheet = useCallback(() => setBulkSheetVisible(true), []);
-  const closeBulkSheet = useCallback(() => {
+  function openBulkSheet() {
+    setBulkSheetVisible(true);
+  }
+  function closeBulkSheet() {
     setBulkSheetVisible(false);
     selection.clear();
-  }, [selection]);
+  }
   return { bulkSheetVisible, openBulkSheet, closeBulkSheet };
 }
 

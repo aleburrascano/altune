@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { apiFailureClassOf } from '@shared/failure';
 import {
   useMutationState,
@@ -81,7 +80,7 @@ function useIsInFlight(mutationKey: TrackMutationKey): (trackId: TrackId) => boo
     filters: pendingRunsOf(mutationKey),
     select: runTrackId,
   });
-  const inFlight = useMemo(() => new Set<TrackId | null>(pendingIds), [pendingIds]);
+  const inFlight = new Set<TrackId | null>(pendingIds);
   return (trackId) => inFlight.has(trackId);
 }
 
@@ -274,13 +273,15 @@ function useRetryRun(entryPoint: EntryPoint) {
   const queryClient = useQueryClient();
   const port = useLibraryPort();
   const acquisition = useLibraryAcquisition();
-  const mutation = acquisition.useRetry({
-    action: 'library.retry',
-    entryPoint,
-    mutationKey: trackMutationKeys.retryAcquisition,
-    onMutate: markPending(queryClient),
-    onError: recoverFailedRetry(queryClient, acquisition, port),
-  });
+  const mutation = useAppMutation(
+    acquisition.retryMutation({
+      action: 'library.retry',
+      entryPoint,
+      mutationKey: trackMutationKeys.retryAcquisition,
+      onMutate: markPending(queryClient),
+      onError: recoverFailedRetry(queryClient, acquisition, port),
+    }),
+  );
   return useOneRunPerTrack(mutation, trackMutationKeys.retryAcquisition);
 }
 

@@ -1,14 +1,13 @@
 import React from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
-import { discoveryKeys } from '@shared/query';
+import { discoveryKeys, useAppMutation } from '@shared/query';
 import { runSignOutCleanups } from '@shared/session';
 import { signInTestUser } from '@testing/signInTestUser';
 
 import { httpSearchHistoryPort } from '@features/searchHistory/adapters/http/searchHistoryHttp';
-import { SearchHistoryProvider } from '@features/searchHistory/view/SearchHistoryProvider';
-import { useClearSearchHistory } from '@features/searchHistory/view/useClearSearchHistory';
+import { clearSearchHistoryMutation } from '@features/searchHistory/core/clearHistory';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 
@@ -40,17 +39,20 @@ afterEach(() => {
 type WrapperProps = { children: React.ReactNode };
 
 function WithQueryClient({ children }: WrapperProps) {
-  return (
-    <QueryClientProvider client={queryClient}>
-      <SearchHistoryProvider port={httpSearchHistoryPort}>{children}</SearchHistoryProvider>
-    </QueryClientProvider>
-  );
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }
 
 function renderClear(retryOptions: Retry = { retry: false, retryDelay: 0 }) {
-  return renderHook(() => useClearSearchHistory({ action: 'history.clear', retryOptions }), {
-    wrapper: WithQueryClient,
-  }).result;
+  return renderHook(
+    () =>
+      useAppMutation(
+        clearSearchHistoryMutation(useQueryClient(), httpSearchHistoryPort, {
+          action: 'history.clear',
+          retryOptions,
+        }),
+      ),
+    { wrapper: WithQueryClient },
+  ).result;
 }
 
 function history(): unknown {

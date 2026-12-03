@@ -32,7 +32,7 @@ export function onlyWhileTheStartingSessionLasts<TData, TVariables>(
   };
 }
 
-type SessionFenced<TContext> = TContext & { epoch: number };
+export type SessionFenced<TContext> = TContext & { epoch: number };
 
 type SettleResult = ReturnType<NonNullable<UseMutationOptions['onSuccess']>>;
 

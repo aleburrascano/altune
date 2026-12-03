@@ -5,23 +5,23 @@ import { eventEffects } from '@/mobile/bridges/eventsToOffline';
 const TRACK = asTrackId('t1');
 
 beforeEach(() => {
-  testOffline.usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+  testOffline.pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
 });
 
 describe('the events bridge to offline', () => {
   it('downloads again a pinned track whose audio the server replaced', () => {
-    testOffline.usePinnedStore.setState({
+    testOffline.pinnedStore.setState({
       entries: { t1: { trackId: TRACK, status: 'ready', uri: 'file:///stale.mp3' } },
     });
 
     eventEffects(testOffline).audioReplaced(TRACK);
 
-    expect(testOffline.usePinnedStore.getState().entries['t1']?.status).toBe('downloading');
+    expect(testOffline.pinnedStore.getState().entries['t1']?.status).toBe('downloading');
   });
 
   it('does not start downloading a track the user never pinned', () => {
     eventEffects(testOffline).audioReplaced(TRACK);
 
-    expect(testOffline.usePinnedStore.getState().entries).toEqual({});
+    expect(testOffline.pinnedStore.getState().entries).toEqual({});
   });
 });

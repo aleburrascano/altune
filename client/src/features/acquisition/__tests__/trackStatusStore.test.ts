@@ -1,11 +1,7 @@
 import { expectType, type IsAssignable, type Not } from '@testing/typeAssertions';
 import { parseJson, recordedRequests } from '@testing/typedDoubles';
 
-import {
-  useTrackIdForIdentity,
-  useTrackStatus,
-} from '@features/acquisition/view/useAcquisitionState';
-import { freshAcquisition, renderWithAcquisition } from '@features/acquisition/__tests__/fakes';
+import { freshAcquisition } from '@features/acquisition/__tests__/fakes';
 import {
   type AcquisitionStatus,
   type TrackStatus,
@@ -354,40 +350,6 @@ describe('linkTrackIdentity', () => {
     linkTrackIdentity(null, asTrackId('t-1'));
 
     expect(useTrackStatusStore.getState().identities).toEqual({});
-  });
-});
-
-describe('useTrackIdForIdentity', () => {
-  it('resolves the trackId linked to an identity', () => {
-    useTrackStatusStore.getState().link('song title the artist', asTrackId('t-1'));
-
-    const { result } = renderWithAcquisition(acquisition, () =>
-      useTrackIdForIdentity('song title the artist'),
-    );
-
-    expect(result.current).toBe('t-1');
-  });
-
-  it('returns undefined when identity is null', () => {
-    const { result } = renderWithAcquisition(acquisition, () => useTrackIdForIdentity(null));
-
-    expect(result.current).toBeUndefined();
-  });
-});
-
-describe('useTrackStatus', () => {
-  it('resolves the status for a trackId', () => {
-    useTrackStatusStore.getState().patch(asTrackId('t-1'), status({ acquisitionStatus: 'ready' }));
-
-    const { result } = renderWithAcquisition(acquisition, () => useTrackStatus(asTrackId('t-1')));
-
-    expect(result.current).toEqual(status({ acquisitionStatus: 'ready' }));
-  });
-
-  it('returns undefined when trackId is null', () => {
-    const { result } = renderWithAcquisition(acquisition, () => useTrackStatus(null));
-
-    expect(result.current).toBeUndefined();
   });
 });
 

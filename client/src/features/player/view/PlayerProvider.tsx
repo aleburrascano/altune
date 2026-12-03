@@ -1,4 +1,4 @@
-import { createContext, use, useMemo } from 'react';
+import { createContext, use } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
 import type { PlayerStores } from '@features/player/core/playerStores';
@@ -36,10 +36,7 @@ export function PlayerProvider({
   queue,
   children,
 }: PlayerProviderProps): ReactElement {
-  const value = useMemo(
-    () => ({ port, native, navigation, stores, queue }),
-    [port, native, navigation, stores, queue],
-  );
+  const value = { port, native, navigation, stores, queue };
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
 }
 

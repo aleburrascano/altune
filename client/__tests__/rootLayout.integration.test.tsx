@@ -1,6 +1,5 @@
-import { testPlayers } from '@testing/fakes/player/testPlayers';
+import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { testPlayerQueue, testQueue } from '@testing/fakes/queue/testQueue';
-import { testQueues } from '@testing/fakes/queue/testQueues';
 import { TestPlaybackProvider } from '@testing/fakes/player/TestPlaybackProvider';
 import {
   type usePlayback as usePlaybackHook,
@@ -106,11 +105,11 @@ function wrapper({ children }: { children: ReactNode }) {
         ports={httpFeaturePorts}
         offline={testOffline}
         acquisition={testAcquisition}
-        players={testPlayers(PLAYING)}
-        queues={testQueues(PLAYING)}
         queueStore={testQueue}
       >
-        <TestPlaybackProvider value={PLAYING}>{children}</TestPlaybackProvider>
+        <TestPlaybackProvider value={PLAYING}>
+          <TestPlaybackPorts playback={PLAYING}>{children}</TestPlaybackPorts>
+        </TestPlaybackProvider>
       </FeaturePorts>
     </QueryClientProvider>
   );
@@ -123,11 +122,11 @@ function idleWrapper({ children }: { children: ReactNode }) {
         ports={httpFeaturePorts}
         offline={testOffline}
         acquisition={testAcquisition}
-        players={testPlayers(IDLE)}
-        queues={testQueues(IDLE)}
         queueStore={testQueue}
       >
-        <TestPlaybackProvider value={IDLE}>{children}</TestPlaybackProvider>
+        <TestPlaybackProvider value={IDLE}>
+          <TestPlaybackPorts playback={IDLE}>{children}</TestPlaybackPorts>
+        </TestPlaybackProvider>
       </FeaturePorts>
     </QueryClientProvider>
   );
@@ -466,11 +465,11 @@ describe('app chrome: the web keyboard shortcuts bridge mounts once at the root'
             ports={httpFeaturePorts}
             offline={testOffline}
             acquisition={testAcquisition}
-            players={testPlayers(playback)}
-            queues={testQueues(playback)}
             queueStore={testQueue}
           >
-            <TestPlaybackProvider value={playback}>{children}</TestPlaybackProvider>
+            <TestPlaybackProvider value={playback}>
+              <TestPlaybackPorts playback={playback}>{children}</TestPlaybackPorts>
+            </TestPlaybackProvider>
           </FeaturePorts>
         </QueryClientProvider>
       ),

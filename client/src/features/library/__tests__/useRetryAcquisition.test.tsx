@@ -1,7 +1,5 @@
-import { testLibraryPlayer } from '@testing/fakes/player/testPlayers';
 import { parseJson, recordedRequests, unvalidatedTrackId } from '@testing/typedDoubles';
-import { testLibraryQueue } from '@testing/fakes/queue/testQueues';
-import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
+import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { failureFromWire } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
 import {
   testLibraryAcquisition,
@@ -51,7 +49,7 @@ import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 import { libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 
-const { usePinnedStore } = testOffline;
+const { pinnedStore } = testOffline;
 
 const NOT_FOUND_STATUS = 404;
 
@@ -236,7 +234,7 @@ describe('useReacquireTrack', () => {
     mockRetryAcquisition.mockReset();
     mockReacquireTrack.mockReset();
     testAcquisition.trackStatus.getState().reset();
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
     warn.mockReset();
   });
 
@@ -391,18 +389,16 @@ describe('useReacquireTrack', () => {
         return (
           <QueryClientProvider client={queryClient}>
             <TestAcquisitionProvider>
-              <TestQueueProvider>
+              <TestPlaybackPorts>
                 <LibraryProvider
-                  player={testLibraryPlayer()}
-                  queue={testLibraryQueue()}
                   acquisition={testLibraryAcquisition}
-                  playlists={libraryPlaylists}
+                  playlists={libraryPlaylists()}
                   offline={libraryPinned}
                   port={port}
                 >
                   {children}
                 </LibraryProvider>
-              </TestQueueProvider>
+              </TestPlaybackPorts>
             </TestAcquisitionProvider>
           </QueryClientProvider>
         );
@@ -502,7 +498,7 @@ describe('useRetryAcquisition', () => {
     mockRetryAcquisition.mockReset();
     mockReacquireTrack.mockReset();
     testAcquisition.trackStatus.getState().reset();
-    usePinnedStore.setState({ entries: {}, queue: [], isWorking: false });
+    pinnedStore.setState({ entries: {}, queue: [], isWorking: false });
     warn.mockReset();
   });
 

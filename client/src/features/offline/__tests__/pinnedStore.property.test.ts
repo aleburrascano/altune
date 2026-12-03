@@ -6,7 +6,7 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 
 const { offline } = createTestOffline();
-const { usePinnedStore } = offline;
+const { pinnedStore } = offline;
 
 afterAll(() => offline.dispose());
 
@@ -18,7 +18,7 @@ beforeEach(async () => {
   __http.reply('POST /v1/audio-urls', { json: { urls: [] } });
 });
 
-const INITIAL_STATE = usePinnedStore.getState();
+const INITIAL_STATE = pinnedStore.getState();
 
 async function flushAsync(): Promise<void> {
   for (let i = 0; i < 20; i += 1) {
@@ -43,7 +43,7 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
 );
 
 function runAction(action: Action): void {
-  const s = usePinnedStore.getState();
+  const s = pinnedStore.getState();
   switch (action.type) {
     case 'pin':
       s.pin(asTrackId(action.id));
@@ -61,7 +61,7 @@ function runAction(action: Action): void {
 }
 
 function assertQueueEntriesConsistent(): void {
-  const { entries, queue } = usePinnedStore.getState();
+  const { entries, queue } = pinnedStore.getState();
   for (const id of queue) {
     expect(Object.keys(entries)).toContain(id);
   }
@@ -71,7 +71,7 @@ describe('law: every id present in queue also has an entry in entries', () => {
   it('holds after every action in a random sequence, checked after each step', async () => {
     await fc.assert(
       fc.asyncProperty(fc.array(actionArb, { maxLength: 25 }), async (actions) => {
-        usePinnedStore.setState(INITIAL_STATE, true);
+        pinnedStore.setState(INITIAL_STATE, true);
 
         for (const action of actions) {
           runAction(action);
@@ -109,7 +109,7 @@ describe('law: every id present in queue also has an entry in entries', () => {
       ],
     ],
   ])('worked example: %s', async (_label, actions) => {
-    usePinnedStore.setState(INITIAL_STATE, true);
+    pinnedStore.setState(INITIAL_STATE, true);
 
     for (const action of actions) {
       runAction(action);

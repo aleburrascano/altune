@@ -1,7 +1,5 @@
-import { testDetailPlayer } from '@testing/fakes/player/testPlayers';
 import { recordedRequests } from '@testing/typedDoubles';
-import { testDetailQueue } from '@testing/fakes/queue/testQueues';
-import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
+import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
@@ -92,10 +90,8 @@ function renderScreen(where?: string) {
   const Base = createPlaybackWrapper(createTestQueryClient({ mutations: true }), idlePlayback);
   return render(
     <Base>
-      <TestQueueProvider>
+      <TestPlaybackPorts playback={idlePlayback}>
         <DetailProvider
-          player={testDetailPlayer(idlePlayback)}
-          queue={testDetailQueue(idlePlayback)}
           acquisition={testDetailAcquisition}
           playlistSheet={detailPlaylistSheet}
           port={httpDetailPort}
@@ -106,7 +102,7 @@ function renderScreen(where?: string) {
             where={where}
           />
         </DetailProvider>
-      </TestQueueProvider>
+      </TestPlaybackPorts>
     </Base>,
   );
 }

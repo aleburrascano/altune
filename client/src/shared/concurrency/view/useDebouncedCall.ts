@@ -1,30 +1,33 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 type DebouncedCall = {
   schedule: (run: () => void) => void;
   cancel: () => void;
 };
 
+type TimerRef = { current: ReturnType<typeof setTimeout> | null };
+
+function clearPending(timer: TimerRef): void {
+  if (timer.current !== null) clearTimeout(timer.current);
+  timer.current = null;
+}
+
 export function useDebouncedCall(delayMs: number): DebouncedCall {
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timer: TimerRef = useRef(null);
 
-  const cancel = useCallback((): void => {
-    if (timer.current !== null) clearTimeout(timer.current);
-    timer.current = null;
-  }, []);
+  function cancel(): void {
+    clearPending(timer);
+  }
 
-  const schedule = useCallback(
-    (run: () => void): void => {
-      cancel();
-      timer.current = setTimeout(() => {
-        timer.current = null;
-        run();
-      }, delayMs);
-    },
-    [cancel, delayMs],
-  );
+  function schedule(run: () => void): void {
+    cancel();
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      run();
+    }, delayMs);
+  }
 
-  useEffect(() => cancel, [cancel]);
+  useEffect(() => () => clearPending(timer), []);
 
   return { schedule, cancel };
 }

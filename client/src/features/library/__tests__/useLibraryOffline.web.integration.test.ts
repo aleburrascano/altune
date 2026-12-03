@@ -16,7 +16,7 @@ function renderHook<Result, Props>(
   return baseRenderHook(callback, { wrapper: HttpLibraryPorts, ...options });
 }
 
-const { usePinnedStore } = testOffline;
+const { pinnedStore } = testOffline;
 
 describe('useLibraryOffline on web — offline downloads do not exist here', () => {
   it('reports offline downloads unsupported on web', () => {
@@ -30,16 +30,16 @@ describe('useLibraryOffline on web — statusOf and usePinnedStatus stay silent'
     'track-1': { trackId: asTrackId('track-1'), status: 'ready' as const, uri: 'file:///a' },
   };
 
-  afterEach(() => usePinnedStore.setState({ entries: {} }));
+  afterEach(() => pinnedStore.setState({ entries: {} }));
 
   it('statusOf reports no status on web even with a ready pinned entry in the store', () => {
-    usePinnedStore.setState({ entries: readyEntries });
+    pinnedStore.setState({ entries: readyEntries });
     const { result } = renderHook(() => useLibraryOffline());
     expect(result.current.statusOf(asTrackId('track-1'))).toBeUndefined();
   });
 
   it('usePinnedStatus reports no status on web even with a ready pinned entry in the store', () => {
-    usePinnedStore.setState({ entries: readyEntries });
+    pinnedStore.setState({ entries: readyEntries });
     const { result } = renderHook(() => usePinnedStatus(asTrackId('track-1')));
     expect(result.current).toBeUndefined();
   });

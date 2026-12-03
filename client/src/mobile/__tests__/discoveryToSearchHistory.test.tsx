@@ -1,9 +1,11 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, useQueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
+import { useAppMutation } from '@shared/query';
+import { httpSearchHistoryPort } from '@features/searchHistory';
 import { makeWrapper } from '@testing/makeWrapper';
 import { signInTestUser } from '@testing/signInTestUser';
-import { useDiscoveryClearHistory } from '@/mobile/bridges/discoveryToSearchHistory';
+import { discoveryClearHistory } from '@/mobile/bridges/discoveryToSearchHistory';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -18,9 +20,13 @@ beforeEach(async () => {
 describe('the discovery bridge to search history', () => {
   it('clears the history on the server', async () => {
     const wrapper = makeWrapper(new QueryClient());
-    const { result } = renderHook(() => useDiscoveryClearHistory({ retry: () => false }), {
-      wrapper,
-    });
+    const { result } = renderHook(
+      () =>
+        useAppMutation(
+          discoveryClearHistory(useQueryClient(), httpSearchHistoryPort)({ retry: () => false }),
+        ),
+      { wrapper },
+    );
 
     act(() => result.current.mutate());
 

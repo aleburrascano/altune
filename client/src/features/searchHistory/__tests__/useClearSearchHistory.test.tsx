@@ -1,21 +1,27 @@
 import type { Session } from '@supabase/supabase-js';
 import { installFetch, instanceOrFail, rawSession, rawUser } from '@testing/typedDoubles';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, useQueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { ApiError } from '@shared/apiClient';
 import { installAuthClient, useSession, useSignOut } from '@shared/auth';
-import { discoveryKeys } from '@shared/query';
+import { discoveryKeys, useAppMutation } from '@shared/query';
 
 import { makeWrapper } from '@testing/makeWrapper';
 import { ObservedQueryClient } from '@testing/observedQueryClient';
 import { scriptedAuth, type ScriptedAuth } from '@testing/scriptedAuth';
 import { retryOptionsWithJitter } from '@testing/retryOptions';
-import { useClearSearchHistory } from '@features/searchHistory/view/useClearSearchHistory';
+import { clearSearchHistoryMutation } from '@features/searchHistory/core/clearHistory';
+import { httpSearchHistoryPort } from '@features/searchHistory/adapters/http/searchHistoryHttp';
 import { flushPromises } from '@testing/flushPromises';
 
-function useClear(retryOptions: Parameters<typeof useClearSearchHistory>[0]['retryOptions']) {
-  return useClearSearchHistory({ action: 'settings.clear_search_history', retryOptions });
+function useClear(retryOptions: Parameters<typeof clearSearchHistoryMutation>[2]['retryOptions']) {
+  return useAppMutation(
+    clearSearchHistoryMutation(useQueryClient(), httpSearchHistoryPort, {
+      action: 'settings.clear_search_history',
+      retryOptions,
+    }),
+  );
 }
 const RETRY_BACKOFF_BASE_MS = 1_000;
 

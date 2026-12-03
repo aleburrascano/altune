@@ -6,7 +6,8 @@ import type { PlaybackTrack } from '@shared/catalog';
 import { useIsForeground } from '@shared/lifecycle';
 
 import { progressSecondsToMs } from '@features/player/core/time';
-import { useNativePlayback, usePlayerQueue } from '@features/player/view/PlayerProvider';
+import { useProgress } from '@shared/trackPlayer';
+import { usePlayerQueue } from '@features/player/view/PlayerProvider';
 
 const PROGRESS_INTERVAL_MS = 500;
 
@@ -17,7 +18,7 @@ export interface PlaybackPosition {
 }
 
 export function usePlaybackPosition(track: PlaybackTrack | null): PlaybackPosition {
-  const progress = useNativePlayback().useProgress(PROGRESS_INTERVAL_MS);
+  const progress = useProgress(PROGRESS_INTERVAL_MS);
   const isForeground = useIsForeground();
 
   const livePositionMs = progressSecondsToMs(progress.position);

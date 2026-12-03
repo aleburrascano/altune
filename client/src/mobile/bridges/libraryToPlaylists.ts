@@ -2,19 +2,24 @@ import type { LibraryPlaylists } from '@features/library';
 import {
   AddToPlaylistSheet,
   CreatePlaylistModal,
-  useAddTracksToPlaylist,
-  useCreatePlaylist,
-  useDeletePlaylist,
-  useRemoveTracksFromPlaylist,
-  useRenamePlaylist,
+  addTracksMutation,
+  createAttemptKeys,
+  createPlaylistMutation,
+  deletePlaylistMutation,
+  removeTracksMutation,
+  renamePlaylistMutation,
+  type PlaylistsPort,
 } from '@features/playlists';
 
-export const libraryPlaylists: LibraryPlaylists = {
-  useCreatePlaylist,
-  useRenamePlaylist,
-  useDeletePlaylist,
-  useAddTracksToPlaylist,
-  useRemoveTracksFromPlaylist,
-  CreatePlaylistModal,
-  AddToPlaylistSheet,
-};
+export function libraryPlaylists(port: PlaylistsPort): LibraryPlaylists {
+  return {
+    createAttemptKeys,
+    createMutation: (keys) => createPlaylistMutation(port, keys),
+    renameMutation: (playlistId) => renamePlaylistMutation(port, playlistId),
+    deleteMutation: (playlistId) => deletePlaylistMutation(port, playlistId),
+    addTracksMutation: (queryClient) => addTracksMutation(port, queryClient),
+    removeTracksMutation: (playlistId) => removeTracksMutation(port, playlistId),
+    CreatePlaylistModal,
+    AddToPlaylistSheet,
+  };
+}

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useStore } from 'zustand';
 
 import type { DownloadEntry } from '@features/settings/core/downloadsStore';
 import { useSettingsDownloads } from '@features/settings/view/SettingsProvider';
@@ -10,15 +10,14 @@ function measureAfter(bytes: () => number, _entries: Record<string, DownloadEntr
 }
 
 export function useDownloadStats(): DownloadStats {
-  const { store: usePinnedStore, bytes: pinnedBytes } = useSettingsDownloads();
-  const entries = usePinnedStore((s) => s.entries);
-  const bytes = useMemo(() => measureAfter(pinnedBytes, entries), [pinnedBytes, entries]);
-  return downloadStats(entries, bytes);
+  const { store, bytes: pinnedBytes } = useSettingsDownloads();
+  const entries = useStore(store, (s) => s.entries);
+  return downloadStats(entries, measureAfter(pinnedBytes, entries));
 }
 
 export function useRemoveDownloads(stats: DownloadStats): RemoveDownloads {
-  const { store: usePinnedStore } = useSettingsDownloads();
-  const unpinAll = usePinnedStore((s) => s.unpinAll);
-  const lastUnpinAll = usePinnedStore((s) => s.lastUnpinAll);
+  const { store } = useSettingsDownloads();
+  const unpinAll = useStore(store, (s) => s.unpinAll);
+  const lastUnpinAll = useStore(store, (s) => s.lastUnpinAll);
   return lastUnpinAll === undefined ? { stats, unpinAll } : { stats, lastUnpinAll, unpinAll };
 }

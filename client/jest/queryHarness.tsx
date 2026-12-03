@@ -3,13 +3,12 @@ import { QueryClient, QueryClientProvider, notifyManager } from '@tanstack/react
 import { act } from '@testing-library/react-native';
 
 import type { AcquisitionPort } from '@features/acquisition';
-import { testAcquisition, testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { makeIdlePlayback } from '@testing/factories';
-import { testDetailPlayer, testPlayers } from '@testing/fakes/player/testPlayers';
-import { testDetailQueue, testQueues } from '@testing/fakes/queue/testQueues';
+import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { testQueue } from '@testing/fakes/queue/testQueue';
-import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
+import { detailAcquisition } from '@/mobile/bridges/detailToAcquisition';
 
 import { DetailProvider, type DetailPort } from '@features/detail';
 import { recordWarnings, type RecordingDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
@@ -51,8 +50,6 @@ export function createWrapper(
   playback: typeof idlePlayback = idlePlayback,
 ) {
   const searchState = createSearchStateStore(() => () => undefined);
-  const players = testPlayers(playback);
-  const queues = testQueues(playback);
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return (
       <QueryClientProvider client={client}>
@@ -61,11 +58,9 @@ export function createWrapper(
           searchState={searchState}
           offline={testOffline}
           acquisition={testAcquisition}
-          players={players}
-          queues={queues}
           queueStore={testQueue}
         >
-          {children}
+          <TestPlaybackPorts playback={playback}>{children}</TestPlaybackPorts>
         </FeaturePorts>
       </QueryClientProvider>
     );
@@ -85,23 +80,17 @@ export function createPortWrapper(
   ports: { detail: DetailPort; acquisition?: AcquisitionPort },
 ) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
-    const detail = (
-      <TestQueueProvider>
-        <DetailProvider
-          playlistSheet={detailPlaylistSheet}
-          port={ports.detail}
-          acquisition={testDetailAcquisition}
-          player={testDetailPlayer(idlePlayback)}
-          queue={testDetailQueue(idlePlayback)}
-        >
-          {children}
-        </DetailProvider>
-      </TestQueueProvider>
-    );
+    const acquisitionPort = ports.acquisition ?? httpFeaturePorts.acquisition;
     return (
       <QueryClientProvider client={client}>
-        <TestAcquisitionProvider port={ports.acquisition ?? httpFeaturePorts.acquisition}>
-          {detail}
+        <TestAcquisitionProvider>
+          <DetailProvider
+            playlistSheet={detailPlaylistSheet}
+            port={ports.detail}
+            acquisition={detailAcquisition(testAcquisition, acquisitionPort)}
+          >
+            <TestPlaybackPorts playback={idlePlayback}>{children}</TestPlaybackPorts>
+          </DetailProvider>
         </TestAcquisitionProvider>
       </QueryClientProvider>
     );

@@ -5,7 +5,7 @@ import { trackResponseFactory } from '@testing/factories';
 
 import { buildTrackMenuItems } from '@features/library/view/trackMenuItems';
 
-const { usePinnedStore } = testOffline;
+const { pinnedStore } = testOffline;
 
 function readyPin(trackId: string): PinnedEntry {
   return {
@@ -72,7 +72,7 @@ function makeOpts(over: Partial<Opts> = {}): Opts {
 }
 
 beforeEach(() => {
-  usePinnedStore.setState({ entries: {} });
+  pinnedStore.setState({ entries: {} });
   setPinned({});
   showFailure.mockReset();
 });
@@ -311,7 +311,7 @@ describe('buildTrackMenuItems — the offline item reads live pinned status for 
   });
 
   it('follows the pinned entries it was given when the global store disagrees', () => {
-    usePinnedStore.setState({ entries: { 'track-1': readyPin('track-1') } });
+    pinnedStore.setState({ entries: { 'track-1': readyPin('track-1') } });
     const items = buildTrackMenuItems(makeTrack({ id: asTrackId('track-1') }), makeOpts());
     expect(labels(items)).toContain('Download');
     expect(labels(items)).not.toContain('Remove download');

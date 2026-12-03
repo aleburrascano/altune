@@ -133,7 +133,10 @@ type BaseOptions<TData, TVariables> = {
   onSuccess?: (data: TData, variables: TVariables) => void;
 };
 
-type OptimisticMutationOptions<TData, TVariables, TCache> = BaseOptions<TData, TVariables> & {
+export type OptimisticMutationOptions<TData, TVariables, TCache> = BaseOptions<
+  TData,
+  TVariables
+> & {
   applyOptimistic: (previous: TCache, variables: TVariables) => TCache;
   revertOptimistic: (current: TCache, variables: TVariables, previous: TCache) => TCache;
 };

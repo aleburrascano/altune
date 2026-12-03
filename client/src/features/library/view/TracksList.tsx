@@ -1,5 +1,5 @@
-import { memo, useCallback, useMemo, type ReactElement } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, type ListRenderItem } from 'react-native';
+import type { ReactElement } from 'react';
+import { ActivityIndicator, FlatList, StyleSheet, type ListRenderItemInfo } from 'react-native';
 import { Shuffle } from 'lucide-react-native';
 import type { TrackId, TrackResponse } from '@shared/catalog';
 import {
@@ -100,23 +100,24 @@ type TrackRowProps = {
   selection: Selection | undefined;
 };
 
-function useTrackCallbacks(track: TrackResponse, handlers: TrackRowHandlers) {
+function trackCallbacks(track: TrackResponse, handlers: TrackRowHandlers) {
   const { onPlay, onPress, onMore, onRetry } = handlers;
-  const play = useCallback(() => onPlay(track), [onPlay, track]);
-  const retry = useCallback(() => onRetry(track), [onRetry, track]);
-  const press = useCallback(() => onPress(track), [onPress, track]);
-  const more = useCallback((anchor: MenuAnchor) => onMore(track, anchor), [onMore, track]);
+  function play() {
+    onPlay(track);
+  }
+  function retry() {
+    onRetry(track);
+  }
+  function press() {
+    onPress(track);
+  }
+  function more(anchor: MenuAnchor) {
+    onMore(track, anchor);
+  }
   return { play, retry, press, more };
 }
 
-function useSelectionCallbacks(track: TrackResponse, selection: Selection | undefined) {
-  const begin = useCallback(() => selection?.begin(track.id), [selection, track.id]);
-  const toggle = useCallback(() => selection?.toggle(track.id), [selection, track.id]);
-  return { begin, toggle };
-}
-
-type TrackCallbacks = ReturnType<typeof useTrackCallbacks>;
-type SelectionCallbacks = ReturnType<typeof useSelectionCallbacks>;
+type TrackCallbacks = ReturnType<typeof trackCallbacks>;
 
 function rowCallbackProps(track: TrackResponse, calls: TrackCallbacks) {
   return {
@@ -127,43 +128,67 @@ function rowCallbackProps(track: TrackResponse, calls: TrackCallbacks) {
   };
 }
 
-function selectableProps(track: TrackResponse, selection: Selection, onToggle: () => void) {
-  if (!selection.active) return undefined;
-  return { selected: selection.has(track.id), onToggle };
-}
-
 function rowSelectionProps(
-  track: TrackResponse,
-  selection: Selection | undefined,
-  calls: SelectionCallbacks,
+  trackId: TrackId,
+  begin: Selection['begin'] | undefined,
+  toggle: Selection['toggle'] | undefined,
+  selecting: boolean | undefined,
+  selected: boolean | undefined,
 ) {
-  if (selection == null) return null;
-  const selectable = selectableProps(track, selection, calls.toggle);
-  return { onLongPress: calls.begin, selectable };
+  if (begin == null || toggle == null) return null;
+  return {
+    onLongPress: () => begin(trackId),
+    selectable:
+      selecting === true
+        ? { selected: selected === true, onToggle: () => toggle(trackId) }
+        : undefined,
+  };
 }
 
-function useRowSelectionProps(track: TrackResponse, selection: Selection | undefined) {
-  const calls = useSelectionCallbacks(track, selection);
-  return rowSelectionProps(track, selection, calls);
-}
-
-function useRowActionProps(track: TrackResponse, handlers: TrackRowHandlers) {
-  return rowCallbackProps(track, useTrackCallbacks(track, handlers));
+function rowActionProps(track: TrackResponse, handlers: TrackRowHandlers) {
+  return rowCallbackProps(track, trackCallbacks(track, handlers));
 }
 
 function rowStatusProps(track: TrackResponse, handlers: TrackRowHandlers) {
   return { retrying: handlers.isRetrying(track.id), isPlaying: handlers.isPlaying(track.id) };
 }
 
-function TrackRowImpl({ track, handlers, selection }: TrackRowProps): ReactElement {
-  const actions = useRowActionProps(track, handlers);
-  const selecting = useRowSelectionProps(track, selection);
+type SelectableTrackRowProps = {
+  track: TrackResponse;
+  handlers: TrackRowHandlers;
+  begin: Selection['begin'] | undefined;
+  toggle: Selection['toggle'] | undefined;
+  selecting: boolean | undefined;
+  selected: boolean | undefined;
+};
+
+function SelectableTrackRow({
+  track,
+  handlers,
+  begin,
+  toggle,
+  selecting,
+  selected,
+}: SelectableTrackRowProps): ReactElement {
+  const actions = rowActionProps(track, handlers);
+  const selection = rowSelectionProps(track.id, begin, toggle, selecting, selected);
   return (
-    <LibraryRow track={track} {...actions} {...selecting} {...rowStatusProps(track, handlers)} />
+    <LibraryRow track={track} {...actions} {...selection} {...rowStatusProps(track, handlers)} />
   );
 }
 
-const TrackRow = memo(TrackRowImpl);
+function TrackRow({ track, handlers, selection }: TrackRowProps): ReactElement {
+  return (
+    <SelectableTrackRow
+      track={track}
+      handlers={handlers}
+      begin={selection?.begin}
+      toggle={selection?.toggle}
+      selecting={selection?.active}
+      selected={selection?.has(track.id)}
+    />
+  );
+}
 
 export function TracksList({
   tracks,
@@ -181,14 +206,10 @@ export function TracksList({
   selection,
 }: TracksListProps): ReactElement {
   const isWide = useWideWebLayout();
-  const handlers = useMemo<TrackRowHandlers>(
-    () => ({ onPlay, onPress, onMore, onRetry, isRetrying, isPlaying }),
-    [onPlay, onPress, onMore, onRetry, isRetrying, isPlaying],
-  );
-  const renderItem = useCallback<ListRenderItem<TrackResponse>>(
-    ({ item }) => <TrackRow track={item} handlers={handlers} selection={selection} />,
-    [handlers, selection],
-  );
+  const handlers: TrackRowHandlers = { onPlay, onPress, onMore, onRetry, isRetrying, isPlaying };
+  function renderItem({ item }: ListRenderItemInfo<TrackResponse>): ReactElement {
+    return <TrackRow track={item} handlers={handlers} selection={selection} />;
+  }
   return (
     <FlatList
       testID="library-tracks-list"

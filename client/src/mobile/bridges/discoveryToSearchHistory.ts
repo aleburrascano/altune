@@ -1,8 +1,15 @@
-import type { UseClearHistory } from '@features/discovery';
-import { useClearSearchHistory } from '@features/searchHistory';
+import type { QueryClient } from '@tanstack/react-query';
 
-export function useDiscoveryClearHistory(
-  retryOptions: Parameters<UseClearHistory>[0],
-): ReturnType<UseClearHistory> {
-  return useClearSearchHistory({ action: 'discover.clear_search_history', retryOptions });
+import type { ClearHistoryMutation } from '@features/discovery';
+import { clearSearchHistoryMutation, type SearchHistoryPort } from '@features/searchHistory';
+
+export function discoveryClearHistory(
+  queryClient: QueryClient,
+  port: SearchHistoryPort,
+): ClearHistoryMutation {
+  return (retryOptions) =>
+    clearSearchHistoryMutation(queryClient, port, {
+      action: 'discover.clear_search_history',
+      retryOptions,
+    });
 }

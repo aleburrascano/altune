@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { PlaylistResponse, TrackResponse } from '@shared/catalog';
-import { playlistKeys, STALE } from '@shared/query';
+import { playlistKeys, STALE, useAppMutation } from '@shared/query';
 import { useLibraryPlaylists, useLibraryPort } from '@features/library/view/LibraryProvider';
 import {
   pagedListControls,
@@ -56,8 +56,9 @@ export function usePlaylistActions(): PlaylistActionsState {
 
   useLoggedLibraryQueryFailure(error, { chip: 'playlists', isSearching: false });
 
-  const { useCreatePlaylist } = useLibraryPlaylists();
-  const createMutation = useCreatePlaylist();
+  const playlistPort = useLibraryPlaylists();
+  const [attemptKeys] = useState(playlistPort.createAttemptKeys);
+  const createMutation = useAppMutation(playlistPort.createMutation(attemptKeys));
 
   const controls = pagedListControls({
     hasNextPage,
