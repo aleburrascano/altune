@@ -638,6 +638,9 @@ func playlistRepoMethods(f repoFixture) []repoCall {
 		{"PostgresPlaylistRepository.GetTrackOrder", func(ctx context.Context, p *pgxpool.Pool) error {
 			return errOf3(repo(p).GetTrackOrder(ctx, pl.ID, u))
 		}},
+		{"PostgresPlaylistRepository.Holding", func(ctx context.Context, p *pgxpool.Pool) error {
+			return errOf3(repo(p).Holding(ctx, pl.ID, u, nil))
+		}},
 		{"PostgresPlaylistRepository.GetWithTracks", func(ctx context.Context, p *pgxpool.Pool) error {
 			return errOf3(repo(p).GetWithTracks(ctx, pl.ID, u))
 		}},

@@ -2,5 +2,5 @@
 
 ## Must not
 
-- Decide a track rule in SQL or in a service: status, year and track number are checked once in `domain` (`Transition`, `NewYear`, `NewTrackNumber`), and SQL takes their values as parameters, so Postgres and the memory fake cannot disagree.
+- Decide a track rule in SQL or in a service: status, year, track number, evidence grade and playlist membership are decided once in `domain` (`Transition`, `NewYear`, `NewTrackNumber`, `ResolveEvidenceGrade`, `PlaylistHolding.Admit`, which `Playlist.AddTrack` also calls), and SQL takes their values as parameters, so Postgres and the memory fake cannot disagree. The playlist cap in SQL stays only as the backstop for adds that raced from the same snapshot.
 - Bump `version` outside the ledger port and the in-place verdict, or optimistic locking misses writes.

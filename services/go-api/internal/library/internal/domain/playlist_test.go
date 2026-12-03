@@ -229,6 +229,43 @@ func TestPlaylist_AddTrack(t *testing.T) {
 	})
 }
 
+func TestPlaylistHolding_Admit(t *testing.T) {
+	member, fresh, another := librarytest.NewTrackId(), librarytest.NewTrackId(), librarytest.NewTrackId()
+
+	t.Run("refuses a member", func(t *testing.T) {
+		h := domain.NewPlaylistHolding(1, []domain.TrackId{member})
+
+		if err := h.Admit(member); !errors.Is(err, domain.ErrTrackAlreadyInPlaylist) {
+			t.Fatalf("Admit(member) = %v, want ErrTrackAlreadyInPlaylist", err)
+		}
+	})
+
+	t.Run("takes the last slot then refuses", func(t *testing.T) {
+		h := domain.NewPlaylistHolding(domain.MaxPlaylistTracks-1, nil)
+
+		if err := h.Admit(fresh); err != nil {
+			t.Fatalf("Admit into the last slot = %v, want it admitted", err)
+		}
+		if err := h.Admit(another); !errors.Is(err, domain.ErrPlaylistFull) {
+			t.Fatalf("Admit past the cap = %v, want ErrPlaylistFull", err)
+		}
+		if h.Count() != domain.MaxPlaylistTracks {
+			t.Errorf("Count = %d, want %d", h.Count(), domain.MaxPlaylistTracks)
+		}
+	})
+
+	t.Run("refuses a repeat inside one batch", func(t *testing.T) {
+		var h domain.PlaylistHolding
+
+		if err := h.Admit(fresh); err != nil {
+			t.Fatalf("first Admit = %v", err)
+		}
+		if err := h.Admit(fresh); !errors.Is(err, domain.ErrTrackAlreadyInPlaylist) {
+			t.Fatalf("second Admit = %v, want ErrTrackAlreadyInPlaylist", err)
+		}
+	})
+}
+
 func mustAddTrack(t *testing.T, pl *domain.Playlist, id domain.TrackId, at time.Time) {
 	t.Helper()
 	if err := pl.AddTrack(id, at); err != nil {

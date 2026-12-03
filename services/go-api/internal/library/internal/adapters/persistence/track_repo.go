@@ -365,31 +365,50 @@ func classifyFailedCAS(ctx context.Context, q rowQuerier, track *domain.Track, e
 		domain.ErrTrackVersionConflict, track.ID().String(), expectedVersion, currentVersion)
 }
 
-const gradeRankSQL = `array_position(ARRAY['F', 'D', 'C', 'B', 'A', 'A_user'], %s)`
+const storedGradeForVerdictSQL = `
+SELECT COALESCE(acquisition_evidence->>'grade', '') FROM tracks
+WHERE id = $1 AND audio_ref = $2 AND acquisition_status = $3
+FOR NO KEY UPDATE`
 
-var recordInPlaceVerdictSQL = fmt.Sprintf(`
+const recordInPlaceVerdictSQL = `
 UPDATE tracks
 SET acquisition_evidence = (COALESCE(acquisition_evidence, '{}'::jsonb) - CASE WHEN $6::boolean
 			THEN ARRAY['acoustid_score'] ELSE '{}'::text[] END) || jsonb_strip_nulls(jsonb_build_object(
 		'verdict', NULLIF($3::text, ''),
 		'acoustid_score', NULLIF($4::float8, 0),
-		'grade', CASE WHEN NULLIF($5::text, '') IS NOT NULL AND COALESCE(acquisition_evidence->>'grade', 'D') <> 'best_available' AND ($8::boolean OR %s > %s) THEN $5::text END,
+		'grade', NULLIF($5::text, ''),
 		'user_upload_mismatch', CASE WHEN $7::boolean THEN true END)),
 	version = version + 1
-WHERE id = $1 AND audio_ref = $2 AND acquisition_status = $9`,
-	fmt.Sprintf(gradeRankSQL, "NULLIF($5::text, '')"),
-	fmt.Sprintf(gradeRankSQL, "COALESCE(acquisition_evidence->>'grade', 'D')"))
+WHERE id = $1 AND audio_ref = $2 AND acquisition_status = $8`
 
 func (r *PostgresTrackRepository) RecordInPlaceVerdict(ctx context.Context, id domain.TrackId, audioRef string, v ports.InPlaceVerdict) (bool, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
-	tag, err := r.pool.Exec(ctx, recordInPlaceVerdictSQL, id.UUID(), audioRef,
-		v.Verdict, v.Score, v.Grade, v.DropScore, v.UserUploadMismatch, v.MayLower, domain.AcquisitionReady.String())
+	ready := domain.AcquisitionReady.String()
+	recorded := false
+	err := database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
+		var stored string
+		err := tx.QueryRow(ctx, storedGradeForVerdictSQL, id.UUID(), audioRef, ready).Scan(&stored)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("read the stored grade: %w", err)
+		}
+		grade := domain.ResolveEvidenceGrade(stored, v.Grade, v.MayLower)
+		tag, err := tx.Exec(ctx, recordInPlaceVerdictSQL, id.UUID(), audioRef,
+			v.Verdict, v.Score, grade, v.DropScore, v.UserUploadMismatch, ready)
+		if err != nil {
+			return fmt.Errorf("write the verdict: %w", err)
+		}
+		recorded = tag.RowsAffected() == 1
+		return nil
+	})
 	if err != nil {
 		return false, classifyDBError(fmt.Errorf("record in-place verdict %s: %w", id.String(), err))
 	}
-	return tag.RowsAffected() == 1, nil
+	return recorded, nil
 }
 
 func (r *PostgresTrackRepository) Requeue(ctx context.Context, id domain.TrackId) error {

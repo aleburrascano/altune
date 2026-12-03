@@ -157,6 +157,7 @@ type PlaylistLifecycleRepository interface {
 type PlaylistMembershipRepository interface {
 	Exists(ctx context.Context, playlistId domain.PlaylistId, userId ids.UserId) (bool, error)
 	GetTrackOrder(ctx context.Context, playlistId domain.PlaylistId, userId ids.UserId) (trackIds []domain.TrackId, found bool, err error)
+	Holding(ctx context.Context, playlistId domain.PlaylistId, userId ids.UserId, candidates []domain.TrackId) (holding domain.PlaylistHolding, found bool, err error)
 	AddTrack(ctx context.Context, userId ids.UserId, playlistId domain.PlaylistId, trackId domain.TrackId) error
 	AddTracks(ctx context.Context, userId ids.UserId, playlistId domain.PlaylistId, trackIds []domain.TrackId) (added []domain.TrackId, err error)
 	RemoveTrack(ctx context.Context, userId ids.UserId, playlistId domain.PlaylistId, trackId domain.TrackId) (removed bool, err error)
