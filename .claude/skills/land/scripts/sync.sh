@@ -23,6 +23,10 @@ fi
 conflicts=$(git diff --name-only --diff-filter=U | tr '\n' ' ')
 if [ -z "$conflicts" ]; then
   git rebase --abort >/dev/null 2>&1 || true
+  if [ -d "$(git rev-parse --git-path rebase-merge)" ] || [ -d "$(git rev-parse --git-path rebase-apply)" ]; then
+    echo "land/sync: the rebase onto $target failed without a conflict, and git rebase --abort failed too: run it by hand. git said: $out" >&2
+    exit 1
+  fi
   echo "land/sync: the rebase onto $target failed without a conflict and was aborted; git said: $out" >&2
   exit 1
 fi
