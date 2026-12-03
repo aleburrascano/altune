@@ -3,9 +3,4 @@ export {
   useProgress,
   useTransitions,
 } from '@shared/trackPlayer/adapters/trackPlayerHooks';
-export type {
-  PlaybackPhase,
-  PlaybackTransition,
-  QueueEnded,
-  TrackChanged,
-} from '@shared/trackPlayer/core/types';
+export type { PlaybackPhase } from '@shared/trackPlayer/core/types';

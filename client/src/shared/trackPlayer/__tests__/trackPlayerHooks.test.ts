@@ -1,12 +1,9 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { Event, State } from 'react-native-track-player';
 
-import {
-  usePhase,
-  useTransitions,
-  type PlaybackPhase,
-  type PlaybackTransition,
-} from '@shared/trackPlayer';
+import { usePhase, useTransitions, type PlaybackPhase } from '@shared/trackPlayer';
+
+type PlaybackTransition = Parameters<Parameters<typeof useTransitions>[0]>[0];
 
 const { __player } = jest.requireMock('react-native-track-player');
 
