@@ -421,10 +421,9 @@ const EFFECT_HOMES = {
   clock: ['src/shared/timing/core/wallClock.ts'],
   http: ['src/shared/apiClient/adapters/http.ts', ...FETCH_CALLS_PENDING_GOTRUE_REPLACEMENT],
   console: ['src/shared/log/shell/log.ts'],
-  storage: [
-    'src/shared/auth/adapters/storage/authStorage.ts',
-    'src/shared/files/adapters/storage/browserStorage.ts',
-  ],
+  secureStore: ['src/shared/auth/adapters/storage/authStorage.ts'],
+  webStorage: ['src/shared/files/adapters/storage/browserStorage.ts'],
+  asyncStorage: [],
 };
 
 const oneHomePerEffect = {
@@ -432,6 +431,12 @@ const oneHomePerEffect = {
   ignores: TEST_FILES,
   plugins: { local: localPlugin },
   rules: { 'local/one-home-per-effect': ['error', { homes: EFFECT_HOMES }] },
+};
+
+const consoleNeverInTests = {
+  name: 'consoleNeverInTests',
+  files: ['src/**/__tests__/**/*.{ts,tsx}'],
+  rules: { 'no-console': 'error' },
 };
 
 const READ_THE_RULES = 'Read client/src/README.md.';
@@ -708,6 +713,7 @@ module.exports = [
   noTestCodeInApp,
   noDroppedCatchError,
   oneHomePerEffect,
+  consoleNeverInTests,
   plainPartsImportOnlyPurePackages,
   coreNeverImportsView,
   viewImportsOnlyTheUiFramework,

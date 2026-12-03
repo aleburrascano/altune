@@ -4,16 +4,20 @@ const MESSAGES = {
   http: 'Send HTTP through the API client in @shared/apiClient, which owns the timeout, the headers and the failure mapping.',
   console:
     'Log through the logger in @shared/log (warn or error), so one place owns where warnings go and tests can record them.',
-  storage:
-    'Use storage through its adapter: the keychain through createAuthStorage in @shared/auth, web storage through browserStorage in @shared/files. Never reach for a storage package or localStorage or sessionStorage directly.',
+  secureStore:
+    'Use the keychain through createAuthStorage in @shared/auth, the only module that imports expo-secure-store.',
+  webStorage:
+    'Use web storage through browserStorage in @shared/files, the only module that reads localStorage or sessionStorage.',
+  asyncStorage:
+    'This app does not use AsyncStorage: store through createAuthStorage (keychain) or browserStorage (web) instead.',
 };
 
 const GLOBAL_HOSTS = new Set(['globalThis', 'window', 'self']);
-const STORAGE_PACKAGES = new Set([
-  'expo-secure-store',
-  '@react-native-async-storage/async-storage',
-]);
 const WEB_STORAGE_NAMES = new Set(['localStorage', 'sessionStorage']);
+const PACKAGE_EFFECTS = new Map([
+  ['expo-secure-store', 'secureStore'],
+  ['@react-native-async-storage/async-storage', 'asyncStorage'],
+]);
 
 function isGlobalReference(context, node) {
   const scope = context.sourceCode.getScope(node);
@@ -26,9 +30,20 @@ function isGlobalReference(context, node) {
   return true;
 }
 
+function keyName(key, computed) {
+  if (!computed && key.type === 'Identifier') return key.name;
+  if (key.type === 'Literal') return String(key.value);
+  if (key.type === 'TemplateLiteral' && key.expressions.length === 0)
+    return key.quasis[0].value.cooked;
+  return undefined;
+}
+
 function propertyName(member) {
-  if (!member.computed) return member.property.name;
-  return member.property.type === 'Literal' ? String(member.property.value) : undefined;
+  return keyName(member.property, member.computed);
+}
+
+function packageEffect(source) {
+  return typeof source === 'string' ? PACKAGE_EFFECTS.get(source) : undefined;
 }
 
 function isGlobalHost(context, node) {
@@ -37,50 +52,57 @@ function isGlobalHost(context, node) {
   );
 }
 
-function isDateNow(context, callee) {
-  return (
-    callee.type === 'MemberExpression' &&
-    callee.object.type === 'Identifier' &&
-    callee.object.name === 'Date' &&
-    propertyName(callee) === 'now' &&
-    isGlobalReference(context, callee.object)
-  );
+function isGlobalConsole(context, node) {
+  return node.type === 'Identifier' && node.name === 'console' && isGlobalReference(context, node);
 }
 
-function isGlobalFetchMember(context, node) {
+function isGlobalDate(context, node) {
+  if (node.type === 'Identifier') return node.name === 'Date' && isGlobalReference(context, node);
+  return propertyName(node) === 'Date' && isGlobalHost(context, node.object);
+}
+
+function isDateNow(context, node) {
   return (
     node.type === 'MemberExpression' &&
-    propertyName(node) === 'fetch' &&
-    isGlobalHost(context, node.object)
+    propertyName(node) === 'now' &&
+    isGlobalDate(context, node.object)
   );
 }
 
-function isGlobalConsoleMember(context, node) {
-  if (node.object.type === 'Identifier' && node.object.name === 'console') {
-    return isGlobalReference(context, node.object);
-  }
-  return propertyName(node) === 'console' && isGlobalHost(context, node.object);
+const KEYED_NODES = new Set([
+  'Property',
+  'PropertyDefinition',
+  'MethodDefinition',
+  'TSPropertySignature',
+  'TSMethodSignature',
+]);
+
+function isPropertyKey(node) {
+  const parent = node.parent;
+  if (parent.type === 'MemberExpression') return parent.property === node && !parent.computed;
+  return KEYED_NODES.has(parent.type) && parent.key === node && !parent.computed;
 }
 
-function isWebStorageMember(node) {
-  return node.type === 'MemberExpression' && WEB_STORAGE_NAMES.has(propertyName(node));
+function isTypeLevel(node) {
+  return node.parent.type === 'TSTypeQuery';
 }
 
-function isStorageRequire(node) {
+function isCallee(node) {
+  return node.parent.type === 'CallExpression' && node.parent.callee === node;
+}
+
+function effectOfGlobalName(name) {
+  if (name === 'fetch') return 'http';
+  if (WEB_STORAGE_NAMES.has(name)) return 'webStorage';
+  return undefined;
+}
+
+function requireSource(node) {
   return (
     node.type === 'CallExpression' &&
     node.callee.type === 'Identifier' &&
     node.callee.name === 'require' &&
-    node.arguments[0]?.type === 'Literal' &&
-    STORAGE_PACKAGES.has(node.arguments[0].value)
-  );
-}
-
-function isPropertyKey(node) {
-  const parent = node.parent;
-  return (
-    (parent.type === 'MemberExpression' && parent.property === node && !parent.computed) ||
-    (parent.type === 'Property' && parent.key === node && !parent.computed)
+    node.arguments[0]?.type === 'Literal'
   );
 }
 
@@ -108,9 +130,12 @@ module.exports = {
   create(context) {
     const homes = context.options[0]?.homes ?? {};
     const filename = context.filename.replace(/\\/g, '/');
-    const outside = (effect) => !homeOf(filename, homes[effect] ?? []);
     const report = (node, effect) => {
-      if (outside(effect)) context.report({ node, messageId: effect });
+      if (!homeOf(filename, homes[effect] ?? [])) context.report({ node, messageId: effect });
+    };
+    const reportSource = (node, source) => {
+      const effect = packageEffect(source);
+      if (effect !== undefined) report(node, effect);
     };
 
     return {
@@ -123,31 +148,57 @@ module.exports = {
         ) {
           report(node, 'http');
         }
-        if (isStorageRequire(node)) report(node, 'storage');
+        if (requireSource(node)) reportSource(node, node.arguments[0].value);
       },
       MemberExpression(node) {
         if (isDateNow(context, node)) report(node, 'clock');
-        if (isGlobalFetchMember(context, node)) report(node, 'http');
-        if (isGlobalConsoleMember(context, node)) report(node, 'console');
-        if (isWebStorageMember(node)) report(node, 'storage');
+        const name = propertyName(node);
+        if (name === 'fetch' && isGlobalHost(context, node.object)) report(node, 'http');
+        if (WEB_STORAGE_NAMES.has(name) && isGlobalHost(context, node.object)) {
+          report(node, 'webStorage');
+        }
+        if (
+          isGlobalConsole(context, node.object) ||
+          (name === 'console' && isGlobalHost(context, node.object))
+        ) {
+          report(node, 'console');
+        }
       },
       Identifier(node) {
-        if (!WEB_STORAGE_NAMES.has(node.name) || isPropertyKey(node)) return;
-        if (isGlobalReference(context, node)) report(node, 'storage');
+        if (isPropertyKey(node) || isCallee(node) || isTypeLevel(node)) return;
+        const effect = effectOfGlobalName(node.name);
+        if (effect !== undefined && isGlobalReference(context, node)) report(node, effect);
+      },
+      VariableDeclarator(node) {
+        const { id, init } = node;
+        if (id.type !== 'ObjectPattern' || init == null) return;
+        if (isGlobalConsole(context, init)) {
+          for (const property of id.properties) report(property, 'console');
+          return;
+        }
+        if (!isGlobalHost(context, init)) return;
+        for (const property of id.properties) {
+          const effect = effectOfGlobalName(keyName(property.key, property.computed));
+          if (effect !== undefined) report(property, effect);
+        }
       },
       ImportDeclaration(node) {
-        if (STORAGE_PACKAGES.has(node.source.value)) report(node, 'storage');
+        if (node.importKind !== 'type') reportSource(node, node.source.value);
+      },
+      ExportNamedDeclaration(node) {
+        if (node.source != null && node.exportKind !== 'type') {
+          reportSource(node, node.source.value);
+        }
+      },
+      ExportAllDeclaration(node) {
+        if (node.exportKind !== 'type') reportSource(node, node.source.value);
+      },
+      ImportExpression(node) {
+        if (node.source.type === 'Literal') reportSource(node, node.source.value);
       },
       NewExpression(node) {
         const { callee } = node;
-        if (
-          callee.type === 'Identifier' &&
-          callee.name === 'Date' &&
-          node.arguments.length === 0 &&
-          isGlobalReference(context, callee)
-        ) {
-          report(node, 'clock');
-        }
+        if (node.arguments.length === 0 && isGlobalDate(context, callee)) report(node, 'clock');
       },
     };
   },

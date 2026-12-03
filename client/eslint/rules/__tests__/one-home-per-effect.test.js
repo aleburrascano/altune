@@ -13,7 +13,9 @@ const HOMES = {
   clock: ['src/shared/timing/core/wallClock.ts'],
   http: ['src/shared/apiClient/adapters/http.ts'],
   console: ['src/shared/log/shell/log.ts'],
-  storage: ['src/shared/auth/adapters/storage/authStorage.ts'],
+  secureStore: ['src/shared/auth/adapters/storage/authStorage.ts'],
+  webStorage: ['src/shared/files/adapters/storage/browserStorage.ts'],
+  asyncStorage: [],
 };
 const elsewhere = 'client/src/features/library/view/Screen.tsx';
 const inHome = (effect) => ({
@@ -25,7 +27,9 @@ const outside = { filename: elsewhere, options: [{ homes: HOMES }] };
 const clock = [{ messageId: 'clock' }];
 const http = [{ messageId: 'http' }];
 const consoleUse = [{ messageId: 'console' }];
-const storage = [{ messageId: 'storage' }];
+const secureStore = [{ messageId: 'secureStore' }];
+const webStorage = [{ messageId: 'webStorage' }];
+const asyncStorage = [{ messageId: 'asyncStorage' }];
 
 ruleTester.run('one-home-per-effect', rule, {
   valid: [
@@ -38,18 +42,31 @@ ruleTester.run('one-home-per-effect', rule, {
     { code: 'const t = performance.now();', ...outside },
     { code: 'const at = Date.now();', ...inHome('clock') },
     { code: 'const d = new Date();', ...inHome('clock') },
+    { code: 'const at = globalThis.Date.now();', ...inHome('clock') },
     { code: 'await fetch("/x");', ...inHome('http') },
     { code: 'const f = window.fetch;', ...inHome('http') },
     { code: 'const sink = console;', ...outside },
     { code: 'function f(sink = console) { return sink; }', ...outside },
     { code: 'console.warn("x");', ...inHome('console') },
+    {
+      code: 'console.warn("x");',
+      filename: `/repo/client/${HOMES.console[0]}`,
+      options: [{ homes: HOMES }],
+    },
     { code: 'const local = { localStorageKey: 1 };', ...outside },
+    { code: 'const o = { localStorage: 1 }; void o.localStorage;', ...outside },
     { code: 'function f(localStorage) { return localStorage.getItem("k"); }', ...outside },
     { code: 'const store = createAuthStorage();', ...outside },
-    { code: 'import * as SecureStore from "expo-secure-store";', ...inHome('storage') },
-    { code: 'localStorage.clear();', ...inHome('storage') },
-    { code: 'const x = window.localStorage;', ...inHome('storage') },
+    { code: 'import * as SecureStore from "expo-secure-store";', ...inHome('secureStore') },
+    { code: 'localStorage.clear();', ...inHome('webStorage') },
+    { code: 'const x = window.localStorage;', ...inHome('webStorage') },
     { code: 'import { x } from "expo-secure-store-like";', ...outside },
+    { code: 'import type { SecureStoreOptions } from "expo-secure-store";', ...outside },
+    { code: 'export type { SecureStoreOptions } from "expo-secure-store";', ...outside },
+    { code: 'const { log } = logger;', ...outside },
+    { code: 'type Config = { fetch: (x: number) => Promise<number> };', ...outside },
+    { code: 'interface Port { fetch(x: number): number; }', ...outside },
+    { code: 'type Args = Parameters<typeof fetch>[0];', ...outside },
   ],
   invalid: [
     { code: 'const at = Date.now();', ...outside, errors: clock },
@@ -57,27 +74,53 @@ ruleTester.run('one-home-per-effect', rule, {
     { code: 'const stamp = new Date().toISOString();', ...outside, errors: clock },
     { code: 'const read = { now: Date.now };', ...outside, errors: clock },
     { code: 'function f(now = Date.now()) { return now; }', ...outside, errors: clock },
+    { code: 'const at = globalThis.Date.now();', ...outside, errors: clock },
+    { code: 'const at = new globalThis.Date();', ...outside, errors: clock },
     { code: 'await fetch("/x");', ...outside, errors: http },
     { code: 'const send = () => fetch(url, init);', ...outside, errors: http },
     { code: 'await globalThis.fetch("/x");', ...outside, errors: http },
     { code: 'await window.fetch("/x");', ...outside, errors: http },
     { code: 'const f = self.fetch;', ...outside, errors: http },
     { code: 'await window["fetch"]("/x");', ...outside, errors: http },
+    { code: 'await window[`fetch`]("/x");', ...outside, errors: http },
+    { code: 'const f = fetch;', ...outside, errors: http },
+    { code: 'const { fetch: f } = globalThis;', ...outside, errors: http },
     { code: 'console.log("x");', ...outside, errors: consoleUse },
     { code: 'console.error("x", err);', ...outside, errors: consoleUse },
     { code: 'globalThis.console.warn("x");', ...outside, errors: consoleUse },
-    { code: 'import * as SecureStore from "expo-secure-store";', ...outside, errors: storage },
-    { code: 'const SecureStore = require("expo-secure-store");', ...outside, errors: storage },
+    { code: 'const { log } = console;', ...outside, errors: consoleUse },
+    {
+      code: 'console.log("x");',
+      filename: 'client/src/x/log.ts',
+      options: [{ homes: HOMES }],
+      errors: consoleUse,
+    },
+    { code: 'import * as SecureStore from "expo-secure-store";', ...outside, errors: secureStore },
+    {
+      code: 'import type { X } from "x"; import * as S from "expo-secure-store";',
+      ...outside,
+      errors: secureStore,
+    },
+    { code: 'const SecureStore = require("expo-secure-store");', ...outside, errors: secureStore },
+    { code: 'export * from "expo-secure-store";', ...outside, errors: secureStore },
+    { code: 'export { getItemAsync } from "expo-secure-store";', ...outside, errors: secureStore },
+    {
+      code: 'const SecureStore = await import("expo-secure-store");',
+      ...outside,
+      errors: secureStore,
+    },
     {
       code: 'import AsyncStorage from "@react-native-async-storage/async-storage";',
       ...outside,
-      errors: storage,
+      errors: asyncStorage,
     },
-    { code: 'localStorage.getItem("k");', ...outside, errors: storage },
-    { code: 'sessionStorage.clear();', ...outside, errors: storage },
-    { code: 'const x = window.localStorage.getItem("k");', ...outside, errors: storage },
-    { code: 'const x = globalThis.sessionStorage;', ...outside, errors: storage },
-    { code: 'localStorage.getItem("k");', filename: 'src/a.web.ts', errors: storage },
-    { code: 'const x = window.localStorage;', ...inHome('clock'), errors: storage },
+    { code: 'localStorage.getItem("k");', ...outside, errors: webStorage },
+    { code: 'sessionStorage.clear();', ...outside, errors: webStorage },
+    { code: 'const x = window.localStorage.getItem("k");', ...outside, errors: webStorage },
+    { code: 'const x = globalThis.sessionStorage;', ...outside, errors: webStorage },
+    { code: 'const { localStorage } = window;', ...outside, errors: webStorage },
+    { code: 'localStorage.getItem("k");', filename: 'src/a.web.ts', errors: webStorage },
+    { code: 'const x = window.localStorage;', ...inHome('clock'), errors: webStorage },
+    { code: 'const x = window.localStorage;', ...inHome('secureStore'), errors: webStorage },
   ],
 });
