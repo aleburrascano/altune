@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+FAILURES=0
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+
+fail() {
+    printf 'FAIL: %s\n' "$1"
+    FAILURES=$((FAILURES + 1))
+}
+
+expect() {
+    if [ "$CODE" = "$1" ] && grep -q -- "$2" <<<"$OUT"; then
+        return
+    fi
+    fail "$3, got $CODE: $OUT"
+}
+
+g() { git -C "$WORK/$1" -c user.email=t@t -c user.name=t "${@:2}"; }
+commit() { printf '%s\n' "$3" >"$WORK/$1/$2"; g "$1" add "$2"; g "$1" commit -qm "$2: $3"; }
+sync() { (cd "$WORK/$1" && bash "$HERE/sync.sh" 2>&1); }
+body() { (cd "$WORK/dev" && bash "$HERE/pr-body.sh" "$WORK/summary.md" "$1" "$WORK/body.md" 2>&1); }
+
+git init -q --bare -b main "$WORK/remote.git"
+git clone -q "$WORK/remote.git" "$WORK/up" 2>/dev/null
+commit up shared.txt base
+g up push -q origin HEAD:main
+git clone -q -o gitea "$WORK/remote.git" "$WORK/dev"
+
+OUT=$(sync dev); CODE=$?
+expect 1 "on main" "sync on main should refuse"
+
+g dev checkout -qb feat
+commit dev feat.txt one
+OUT=$(sync dev); CODE=$?
+expect 0 "in sync with gitea/main" "a branch on top of main should be in sync"
+
+printf 'dirty\n' >"$WORK/dev/feat.txt"
+OUT=$(sync dev); CODE=$?
+expect 1 "uncommitted" "a dirty tree should refuse"
+g dev checkout -q -- feat.txt
+
+commit up other.txt moved
+g up push -q origin HEAD:main
+OUT=$(sync dev); CODE=$?
+expect 0 "rebased onto gitea/main" "a branch behind main should rebase"
+g dev merge-base --is-ancestor gitea/main HEAD || fail "after sync the branch should contain gitea/main"
+
+commit up shared.txt upstream
+g up push -q origin HEAD:main
+commit dev shared.txt mine
+OUT=$(sync dev); CODE=$?
+expect 1 "conflicts in: shared.txt" "a conflicting rebase should name the file"
+g dev rebase --abort
+g dev reset -q --hard HEAD~1
+
+head=$(g dev rev-parse HEAD)
+fence='```'
+printf 'Summary.\n\nCloses #1\n' >"$WORK/summary.md"
+printf 'Report.\nHEAD: %s\nVERDICT: approve\n' "${head:0:9}" >"$WORK/good.md"
+
+OUT=$(body "$WORK/good.md"); CODE=$?
+expect 1 "push first" "an unpushed head should refuse"
+
+git -C "$WORK/remote.git" fetch -q "$WORK/dev" feat:feat
+
+OUT=$(body "$WORK/good.md"); CODE=$?
+expect 0 "covers the pushed head" "a report of the pushed head should pass"
+[ "$(awk 'NF{v=$0} END{print v}' "$WORK/body.md")" = "VERDICT: approve" ] || fail "the body should end on the verdict: $(cat "$WORK/body.md")"
+grep -q '^## Review$' "$WORK/body.md" || fail "the body should have a ## Review heading"
+grep -q '^Closes #1$' "$WORK/body.md" || fail "the body should keep the summary"
+
+printf 'Report.\nHEAD: 0000000\nVERDICT: approve\n' >"$WORK/stale.md"
+OUT=$(body "$WORK/stale.md"); CODE=$?
+expect 1 "review the new head" "a report of another head should refuse"
+
+printf 'Report.\nHEAD: %s\nVERDICT: request changes\n' "$head" >"$WORK/red.md"
+OUT=$(body "$WORK/red.md"); CODE=$?
+expect 1 "not 'VERDICT: approve'" "a report without approve should refuse"
+
+printf '%s\nHEAD: %s\nVERDICT: approve\n%s\n' "$fence" "$head" "$fence" >"$WORK/fenced.md"
+OUT=$(body "$WORK/fenced.md"); CODE=$?
+expect 1 "code fence" "a fenced report should refuse"
+
+printf 'Report with no head line.\nVERDICT: approve\n' >"$WORK/nohead.md"
+OUT=$(body "$WORK/nohead.md"); CODE=$?
+expect 1 "no HEAD:" "a report with no HEAD: line should refuse"
+
+OUT=$(cd "$WORK/dev" && bash "$HERE/pr-body.sh" only-one 2>&1); CODE=$?
+expect 2 "usage" "a wrong argument count should exit 2"
+
+[ "$FAILURES" = 0 ] || { echo "land: $FAILURES failure(s)"; exit 1; }
+echo "land: all checks passed"
