@@ -106,12 +106,8 @@ js_check() {
 
 pids=()
 names=()
-start() {
-  local name=$1; shift
-  names+=("$name")
-  "$@" >"$work/${#names[@]}.out" &
-  pids+=($!)
-}
+begin_check() { names+=("$1"); }
+latest_check_output() { echo "$work/${#names[@]}.out"; }
 
 needs_go() { command -v go >/dev/null || { missing go "Install the Go version in $go_api/go.mod." >"$work/go.out"; return 1; }; }
 
@@ -120,19 +116,36 @@ case $rel in
     if ! go_tool_ignores "$rel" && module=$(nearest_dir_with go.mod) && needs_go; then
       pkg=$(dirname "${rel#"$module"/}")
       if [ -f "$module/.golangci.strict.yml" ]; then
-        start "golangci-lint (every strict linter, lines changed since HEAD)" go_lint "$module" "$pkg"
-        case $rel in *_test.go) ;; "$go_api"/*) start "no new vague names" name_check ;; esac
+        begin_check "golangci-lint (every strict linter, lines changed since HEAD)"
+        go_lint "$module" "$pkg" >"$(latest_check_output)" &
+        pids+=($!)
+        case $rel in
+          *_test.go) ;;
+          "$go_api"/*)
+            begin_check "no new vague names"
+            name_check >"$(latest_check_output)" &
+            pids+=($!)
+            ;;
+        esac
       else
-        start "go vet" go_vet "$module" "$pkg"
+        begin_check "go vet"
+        go_vet "$module" "$pkg" >"$(latest_check_output)" &
+        pids+=($!)
       fi
-      start "no comments" comment_check ./scripts/lintcomments --all "$abs"
+      begin_check "no comments"
+      comment_check ./scripts/lintcomments --all "$abs" >"$(latest_check_output)" &
+      pids+=($!)
     fi
     ;;
   *)
     if project=$(nearest_dir_with eslint.config.js eslint.config.mjs eslint.config.cjs eslint.config.ts) \
       && grep -qE '\.(ts|tsx|js|jsx|mjs|cjs)$' <<<"$rel"; then
-      start "eslint" js_check eslint "$project"
-      start "prettier" js_check prettier "$project"
+      begin_check "eslint"
+      js_check eslint "$project" >"$(latest_check_output)" &
+      pids+=($!)
+      begin_check "prettier"
+      js_check prettier "$project" >"$(latest_check_output)" &
+      pids+=($!)
     fi
     ;;
 esac
