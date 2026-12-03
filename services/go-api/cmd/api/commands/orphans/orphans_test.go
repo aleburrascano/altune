@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/library"
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"os"
 	"path/filepath"
@@ -35,7 +36,7 @@ func readyFixture(t *testing.T, ref string) (library.ReadyAudioTrack, *fakeTrack
 	t.Helper()
 	id := librarytest.NewTrackId()
 	userId := ids.NewUserId(uuid.New())
-	track := librarytest.RestoreTrack(librarytest.TrackSnapshot{ID: id, UserId: userId, DownloadStatus: library.AcquisitionReady, AudioRef: &ref})
+	track := librarytest.RestoreTrack(librarytest.TrackSnapshot{ID: id, UserId: userId, DownloadStatus: music.AcquisitionReady, AudioRef: &ref})
 	repo := &fakeTrackRepo{tracks: map[library.TrackId]*library.Track{id: track}}
 	return library.ReadyAudioTrack{Id: id, UserId: userId, Title: "T", Artist: "A", AudioRef: ref}, repo
 }
@@ -110,7 +111,7 @@ func TestFixMarksMissingFileFailed(t *testing.T) {
 		t.Fatalf("fixed = %d, updates=%d; want 1 and one update", fixed, len(repo.updates))
 	}
 	got := repo.updates[0]
-	if got.DownloadStatus() != library.AcquisitionFailed {
+	if got.DownloadStatus() != music.AcquisitionFailed {
 		t.Errorf("status = %v, want failed", got.DownloadStatus())
 	}
 	if got.FailureReason() == nil || *got.FailureReason() != "Audio file missing from storage (health-check)" {
