@@ -217,6 +217,19 @@ test_check() {
   [ $lint_only = 1 ] || check "$@"
 }
 
+run_check_or_skip() {
+  local name=$1 dir=$2; shift 2
+  current_step=$name
+  (cd "$dir" && "$@") >"$log" 2>&1
+  last_rc=$?
+  case $last_rc in
+    0) echo "ok    $name" ;;
+    3) echo "SKIP  $name: could not run"; log_tail | sed 's/^/      /'; missing=1 ;;
+    *) echo "FAIL  $name   ($dir: $*)"; log_tail | sed 's/^/      /'; record_fail "$name" "$last_rc" "$(log_tail)"; failed=1 ;;
+  esac
+  current_step="between steps, after $name"
+}
+
 go_test_failures() {
   local failures others
   failures=$(awk '
@@ -532,15 +545,7 @@ elif [ ${#script_tests[@]} -gt 0 ]; then
 fi
 
 if touches '\.sh$|^scripts/duckdns$|^\.husky/'; then
-  current_step="shellcheck on every tracked shell script"
-  bash "$root/scripts/ci/shellcheck.sh" >"$log" 2>&1
-  last_rc=$?
-  case $last_rc in
-    0) echo "ok    shellcheck on every tracked shell script" ;;
-    3) echo "SKIP  shellcheck: could not run"; tail -n 5 "$log" | sed 's/^/      /'; missing=1 ;;
-    *) echo "FAIL  shellcheck on every tracked shell script"; tail -n 40 "$log" | sed 's/^/      /'; record_fail "shellcheck on every tracked shell script" "$last_rc" "$(cat "$log")"; failed=1 ;;
-  esac
-  current_step="between steps, after shellcheck"
+  run_check_or_skip "shellcheck on every tracked shell script" . bash scripts/ci/shellcheck.sh
 fi
 
 if touches '^services/go-api/(deploy|migrations)/' && need docker "go-api deploy self-tests"; then
@@ -627,13 +632,7 @@ if touches '^client/'; then
 fi
 
 if touches '(_test\.go|\.(test|spec)\.[cm]?[jt]sx?)$|^scripts/test-home' && need node "test-home"; then
-  current_step="test files live with their unit"
-  node scripts/test-home.mjs "$base" >"$log" 2>&1
-  case $? in
-    0) echo "ok    test files live with their unit" ;;
-    3) echo "SKIP  test-home: could not run"; tail -n 5 "$log" | sed 's/^/      /'; missing=1 ;;
-    *) rc=$?; echo "FAIL  test files live with their unit"; tail -n 40 "$log" | sed 's/^/      /'; record_fail "test files live with their unit" "$rc" "$(cat "$log")"; failed=1 ;;
-  esac
+  run_check_or_skip "test files live with their unit" . node scripts/test-home.mjs "$base"
   if touches '^scripts/test-home'; then
     test_check "test-home regression suite" . bash scripts/test-home.test.sh
   fi

@@ -603,7 +603,7 @@ new_repo
 )
 run_script
 expect_rc 1
-expect_out "FAIL  shellcheck on every tracked shell script"
+expect_out "FAIL  shellcheck on every tracked shell script   (.: bash scripts/ci/shellcheck.sh)"
 expect_out "SC2086"
 
 CASE="a change with no shell script does not run the shellcheck check"
@@ -1429,6 +1429,22 @@ add_test_home_stub 0
 run_push_scoped
 expect_rc 0
 expect_out "ok    test files live with their unit"
+
+CASE="a test-home stub that exits 1 fails with its real exit code, and the FAIL line names the command as every other check does"
+new_repo
+add_test_home_stub 1
+run_push_scoped
+expect_rc 1
+expect_out "FAIL  test files live with their unit   (.: node scripts/test-home.mjs"
+expect_out "FAIL test files live with their unit (exit 1):"
+
+CASE="a test-home stub that exits 3 says it could not run, skips the step, and precheck exits 3"
+new_repo
+add_test_home_stub 3
+run_push_scoped
+expect_rc 3
+expect_out "SKIP  test files live with their unit: could not run"
+forbid_out "FAIL  test files live with their unit"
 
 CASE="--full checks every go-api test file against its unit, even when the change touches no test file, and a push does not"
 new_repo
