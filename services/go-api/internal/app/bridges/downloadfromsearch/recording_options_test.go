@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/search/searchtest"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"slices"
 	"sync"
@@ -93,7 +94,7 @@ func acquireUnfoundTrack(t *testing.T, disc *search.Module, catalogMBID *downloa
 	isrc := unfoundISRC
 	track := download.TrackSnapshot{
 		ID: ids.NewTrackId(), UserId: ids.NewUserId(uuid.New()),
-		Title: unfoundTitle, Artist: unfoundArtist, ISRC: &isrc, CatalogMBID: catalogMBID, Status: download.TrackPending,
+		Title: unfoundTitle, Artist: unfoundArtist, ISRC: &isrc, CatalogMBID: catalogMBID, Status: music.AcquisitionPending,
 	}
 	ledger := downloadtest.NewLedger(downloadtest.LedgerTrack{TrackSnapshot: track})
 	recording, err := downloadfromsearch.RecordingOptions(disc)
@@ -105,7 +106,7 @@ func acquireUnfoundTrack(t *testing.T, disc *search.Module, catalogMBID *downloa
 		track.UserId, track.ID)
 
 	got, err := ledger.Get(context.Background(), track.ID, track.UserId)
-	if err != nil || got == nil || got.Status != download.TrackFailed {
+	if err != nil || got == nil || got.Status != music.AcquisitionFailed {
 		t.Fatalf("after a run with no audio source the track is %+v, %v; want it failed", got, err)
 	}
 }

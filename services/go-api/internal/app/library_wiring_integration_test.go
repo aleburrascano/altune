@@ -15,6 +15,7 @@ import (
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
@@ -122,14 +123,14 @@ func awaitReady(t *testing.T, repo *library.PostgresTrackRepository, track *libr
 		if err != nil {
 			t.Fatalf("read track: %v", err)
 		}
-		return got.DownloadStatus() == library.AcquisitionReady
+		return got.DownloadStatus() == music.AcquisitionReady
 	})
 	return *got
 }
 
 func assertReadyWithAudio(t *testing.T, track library.Track, musicDir string) {
 	t.Helper()
-	if track.DownloadStatus() != library.AcquisitionReady || track.AudioRef() == nil {
+	if track.DownloadStatus() != music.AcquisitionReady || track.AudioRef() == nil {
 		t.Fatalf("status = %v audioRef = %v, want ready with a ref", track.DownloadStatus(), track.AudioRef())
 	}
 	stored, err := os.Stat(filepath.Join(musicDir, *track.AudioRef()))

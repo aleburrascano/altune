@@ -289,7 +289,10 @@ func carryFields(merged *domain.SearchResult, canonical, other domain.SearchResu
 	merged.ProviderRank = max(canonical.ProviderRank, other.ProviderRank)
 	merged.FanCount = max(canonical.FanCount, other.FanCount)
 	merged.Album = domain.FirstNonEmpty(canonical.Album, other.Album)
-	merged.Duration = domain.FirstNonZero(canonical.Duration, other.Duration)
+	merged.Duration = canonical.Duration
+	if !merged.Duration.Known() {
+		merged.Duration = other.Duration
+	}
 	merged.DeezerAlbumID = domain.FirstNonEmpty(canonical.DeezerAlbumID, other.DeezerAlbumID)
 }
 
@@ -331,19 +334,11 @@ func sameVersionIdentity(a, b domain.SearchResult) bool {
 	if title == "" || title != music.NormalizeForIdentity(b.Title) {
 		return false
 	}
-	first, second := lengthOfResult(a), lengthOfResult(b)
+	first, second := a.Duration, b.Duration
 	if !first.Known() || !second.Known() {
 		return true
 	}
 	return first.SameVersion(second)
-}
-
-func lengthOfResult(r domain.SearchResult) music.TrackLength {
-	length, err := music.TrackLengthOf(float64(r.Duration))
-	if err != nil {
-		return music.TrackLength{}
-	}
-	return length
 }
 
 func completenessOf(r domain.SearchResult) int {
@@ -357,7 +352,7 @@ func completenessOf(r domain.SearchResult) int {
 	if r.UPC != "" {
 		n++
 	}
-	if r.Duration != 0 {
+	if r.Duration.Known() {
 		n++
 	}
 	if r.Album != "" {

@@ -2,6 +2,7 @@ package music_test
 
 import (
 	"altune/go-api/internal/shared/music"
+	"encoding/json"
 	"errors"
 	"math"
 	"testing"
@@ -258,6 +259,51 @@ func TestTrackLength_AnUnknownLengthIsNeverTheSameRecordingAsAnyLength(t *testin
 			t.Fatalf("the unknown length matched %v s", other.Seconds())
 		}
 	})
+}
+
+func TestKnownTrackLength_TurnsAnImplausibleLengthIntoTheUnknownOne(t *testing.T) {
+	t.Parallel()
+
+	for _, seconds := range []float64{-1, math.NaN(), math.Inf(1), 8 * 24 * 60 * 60} {
+		if music.KnownTrackLength(seconds).Known() {
+			t.Errorf("KnownTrackLength(%v) is known, want unknown", seconds)
+		}
+	}
+	if got := music.KnownTrackLength(200.5); got.Seconds() != 200.5 || got.WholeSeconds() != 200 {
+		t.Errorf("KnownTrackLength(200.5) = %v s, %d whole, want 200.5 and 200", got.Seconds(), got.WholeSeconds())
+	}
+}
+
+func TestTrackLengthFromMillis_KeepsTheFractionAndTruncatesOnTheWire(t *testing.T) {
+	t.Parallel()
+
+	got := music.TrackLengthFromMillis(312_820)
+
+	if got.Seconds() != 312.82 || got.WholeSeconds() != 312 {
+		t.Errorf("TrackLengthFromMillis(312820) = %v s, %d whole, want 312.82 and 312", got.Seconds(), got.WholeSeconds())
+	}
+	if music.TrackLengthFromMillis(-5).Known() || music.TrackLengthFromMillis(0).Known() {
+		t.Error("a zero or negative millisecond count must be the unknown length")
+	}
+}
+
+func TestTrackLength_JSONRoundTripsAsPlainSecondsAndReadsAnOldIntegerEntry(t *testing.T) {
+	t.Parallel()
+
+	body, err := json.Marshal(lengthOf(t, 200.5))
+	if err != nil || string(body) != `200.5` {
+		t.Fatalf("Marshal = %s, %v, want 200.5", body, err)
+	}
+	var back music.TrackLength
+	if err := json.Unmarshal([]byte(`200`), &back); err != nil || back.WholeSeconds() != 200 {
+		t.Fatalf("Unmarshal of an integer entry = %v, %v, want 200 s", back, err)
+	}
+	if err := json.Unmarshal([]byte(`-3`), &back); err != nil || back.Known() {
+		t.Fatalf("Unmarshal of a negative entry = %v, %v, want the unknown length", back, err)
+	}
+	if err := json.Unmarshal([]byte(`"x"`), &back); err == nil {
+		t.Fatal("Unmarshal accepted a string")
+	}
 }
 
 func lengthOf(t *testing.T, seconds float64) music.TrackLength {

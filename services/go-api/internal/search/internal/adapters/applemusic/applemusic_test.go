@@ -150,8 +150,8 @@ func TestAppleMusicAdapter_Search_mapsAllKinds(t *testing.T) {
 	if track.Album != "After Hours" {
 		t.Errorf("track.Album = %q, want After Hours", track.Album)
 	}
-	if track.Duration != 201 {
-		t.Errorf("track.Duration = %d, want 201", track.Duration)
+	if track.Duration.WholeSeconds() != 201 {
+		t.Errorf("track.Duration = %d, want 201", track.Duration.WholeSeconds())
 	}
 	if track.Extras.Composer != "Max Martin, Oscar Holter, Abel Tesfaye" {
 		t.Errorf("track composer extra = %v", track.Extras.Composer)
@@ -335,7 +335,7 @@ func TestAppleMusicAdapter_GetAlbumTracks(t *testing.T) {
 	if len(tracks) != 2 {
 		t.Fatalf("tracks = %d, want 2 (album order preserved)", len(tracks))
 	}
-	if tracks[0].Title != "Tell U Sum" || tracks[0].Subtitle != "Che" || tracks[0].Duration != 159 {
+	if tracks[0].Title != "Tell U Sum" || tracks[0].Subtitle != "Che" || tracks[0].Duration.WholeSeconds() != 159 {
 		t.Errorf("track[0] = %+v", tracks[0])
 	}
 	if tracks[0].ISRC != "QZJ842604812" {

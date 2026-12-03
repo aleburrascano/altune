@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"altune/go-api/internal/shared/music"
 	"errors"
 	"fmt"
 )
@@ -23,7 +24,7 @@ var (
 
 	ErrIdentifyThrottled = errors.New("acoustid: throttled")
 
-	ErrIllegalTransition = errors.New("illegal acquisition status transition")
+	ErrIllegalTransition = music.ErrIllegalAcquisitionTransition
 	ErrTrackNotFound     = errors.New("track not found")
 
 	ErrNoAudioIdentifier   = errors.New("no audio identifier is wired")

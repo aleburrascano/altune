@@ -3,6 +3,7 @@ package musicbrainz_test
 import (
 	"altune/go-api/internal/search/internal/adapters/musicbrainz"
 	"altune/go-api/internal/search/internal/ports"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"net/http"
 	"reflect"
@@ -57,7 +58,7 @@ func TestMusicBrainzAdapter_WorkRecordings(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []ports.MusicBrainzWorkRecording{
-		{MBID: classicVersionMBID, Title: "It’s Only Love (classic version)", ArtistIDs: []string{bryanAdamsID, tinaTurnerID}, Duration: 194},
+		{MBID: classicVersionMBID, Title: "It’s Only Love (classic version)", ArtistIDs: []string{bryanAdamsID, tinaTurnerID}, Duration: music.KnownTrackLength(194)},
 		{MBID: hammersmithLiveMBID, Title: "It’s Only Love", Disambiguation: "live, 1985-04: Hammersmith Odeon, London, England, UK", ArtistIDs: []string{bryanAdamsID}, Live: true},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -90,7 +91,7 @@ func TestMusicBrainzAdapter_RecordingDetail(t *testing.T) {
 	want := ports.MusicBrainzRecordingDetail{
 		MBID: classicVersionMBID, Title: "It’s Only Love (classic version)",
 		ArtistIDs: []string{bryanAdamsID, tinaTurnerID}, ISRCs: []string{"IETLH2500023"},
-		Duration: 194, FirstReleaseDate: "2025-04-25",
+		Duration: music.KnownTrackLength(194), FirstReleaseDate: "2025-04-25",
 		Releases: []ports.MusicBrainzRelease{{Title: "It’s Only Love", Date: "2025-04-25", Status: "Official"}},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -223,7 +224,7 @@ func TestMusicBrainzAdapter_RecordingDetail_recordingWithoutISRCOrLength(t *test
 	if err != nil || !ok {
 		t.Fatalf("ok=%v err=%v", ok, err)
 	}
-	if len(got.ISRCs) != 0 || got.Duration != 0 || got.FirstReleaseDate != "" {
+	if len(got.ISRCs) != 0 || got.Duration.Known() || got.FirstReleaseDate != "" {
 		t.Fatalf("got ISRCs=%v Duration=%v FirstReleaseDate=%q; want none, 0, \"\"", got.ISRCs, got.Duration, got.FirstReleaseDate)
 	}
 	if want := []ports.MusicBrainzRelease{{Title: "Bryan Adams: Classic", Date: "2025-05-09", Status: "Official"}}; !reflect.DeepEqual(got.Releases, want) {

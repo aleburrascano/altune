@@ -3,6 +3,7 @@ package musicbrainz
 import (
 	"altune/go-api/internal/platform/outbound"
 	"altune/go-api/internal/search/internal/ports"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -10,8 +11,6 @@ import (
 	"net/url"
 	"strings"
 )
-
-const msPerSecond = 1000.0
 
 func (a *MusicBrainzAdapter) RecordingByMBID(ctx context.Context, mbid string) (ports.MusicBrainzRecording, bool, error) {
 	mbid = strings.ToLower(strings.TrimSpace(mbid))
@@ -44,7 +43,7 @@ func parseRecordingFacts(rawBody []byte) (ports.MusicBrainzRecording, bool, erro
 		Title:          rec.Title,
 		Disambiguation: strings.TrimSpace(rec.Disambiguation),
 		ISRCs:          rec.ISRCs,
-		Duration:       float64(rec.LengthMs) / msPerSecond,
+		Duration:       music.TrackLengthFromMillis(int64(rec.LengthMs)),
 	}
 	for _, credit := range rec.ArtistCredit {
 		facts.Artists = append(facts.Artists, credit.Name)

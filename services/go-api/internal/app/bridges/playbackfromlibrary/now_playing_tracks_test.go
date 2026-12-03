@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/playback"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"errors"
 	"fmt"
@@ -30,7 +31,7 @@ func TestNowPlayingTracks_MapsTheUsersCatalogTrack(t *testing.T) {
 		askedFor, askedBy = trackId, userId
 		return librarytest.RestoreTrack(librarytest.TrackSnapshot{
 			ID: id, Title: "Track Y", Artist: "Artist", ArtworkURL: &artwork, DurationSeconds: &duration,
-			DownloadStatus: library.AcquisitionReady,
+			DownloadStatus: music.AcquisitionReady,
 		}), nil
 	}))
 

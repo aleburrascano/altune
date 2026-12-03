@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/expiringcache"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -155,7 +156,7 @@ func mapMBRecording(rec mbRecording) domain.SearchResult {
 		r.ISRC = rec.ISRCs[0]
 	}
 	if rec.LengthMs > 0 {
-		r.Duration = rec.LengthMs / 1000
+		r.Duration = music.TrackLengthFromMillis(int64(rec.LengthMs))
 	}
 	return r
 }

@@ -1,6 +1,9 @@
 package memory
 
-import "altune/go-api/internal/search/internal/domain"
+import (
+	"altune/go-api/internal/search/internal/domain"
+	"altune/go-api/internal/shared/music"
+)
 
 type ResultOption func(*domain.SearchResult)
 
@@ -95,7 +98,7 @@ func WithAlbum(album string) ResultOption {
 }
 
 func WithDuration(seconds int) ResultOption {
-	return func(r *domain.SearchResult) { r.Duration = seconds }
+	return func(r *domain.SearchResult) { r.Duration = music.KnownTrackLength(float64(seconds)) }
 }
 
 func WithSignature(signature string) ResultOption {

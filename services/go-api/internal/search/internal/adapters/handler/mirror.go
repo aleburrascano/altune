@@ -1,6 +1,9 @@
 package handler
 
-import "reflect"
+import (
+	"altune/go-api/internal/shared/music"
+	"reflect"
+)
 
 func mirror[Dst, Src any](src Src) Dst {
 	var dst Dst
@@ -8,7 +11,13 @@ func mirror[Dst, Src any](src Src) Dst {
 	return dst
 }
 
+var trackLengthType = reflect.TypeFor[music.TrackLength]()
+
 func copyValue(dst, src reflect.Value) {
+	if src.Type() == trackLengthType {
+		dst.SetInt(src.MethodByName("WholeSeconds").Call(nil)[0].Int())
+		return
+	}
 	kind := src.Kind()
 	if kind == reflect.Struct {
 		for i := range dst.NumField() {

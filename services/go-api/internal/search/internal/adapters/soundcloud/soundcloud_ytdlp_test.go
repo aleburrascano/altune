@@ -136,10 +136,10 @@ func TestSoundCloudAdapter_Search_YtdlpEntryFillsTheTypedDuration(t *testing.T) 
 		t.Fatalf("Search = %d results, err %v, want one", len(results), err)
 	}
 
-	if results[0].Duration != 226 {
-		t.Errorf("Duration = %d, want 226", results[0].Duration)
+	if results[0].Duration.WholeSeconds() != 226 {
+		t.Errorf("Duration = %d, want 226", results[0].Duration.WholeSeconds())
 	}
-	if results[0].Extras.Duration != 0 {
+	if results[0].Extras.Duration.Known() {
 		t.Errorf("extras = %v, want no duration key", results[0].Extras)
 	}
 }

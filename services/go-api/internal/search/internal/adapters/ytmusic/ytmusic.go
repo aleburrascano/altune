@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/adapters/providers"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/random"
 	"altune/go-api/internal/shared/resilience"
 	"context"
@@ -183,7 +184,7 @@ func mapYTMusicTrack(t *ytmTrack) domain.SearchResult {
 		domain.ProviderLink{Provider: domain.ProviderYouTube, ExternalID: domain.ProviderExternalID(t.VideoID), URL: "https://music.youtube.com/watch?v=" + t.VideoID},
 		extras)
 	r.Album = t.Album.Name
-	r.Duration = t.Duration
+	r.Duration = music.KnownTrackLength(float64(t.Duration))
 	if t.IsExplicit {
 		r.Explicit = domain.BoolPtr(true)
 	}
@@ -202,7 +203,7 @@ func mapYTMusicVideo(v *ytmVideo) domain.SearchResult {
 	r := domain.NewProviderResult(domain.ResultKindTrack, v.Title, subtitle, imageURL,
 		domain.ProviderLink{Provider: domain.ProviderYouTube, ExternalID: domain.ProviderExternalID(v.VideoID), URL: "https://music.youtube.com/watch?v=" + v.VideoID},
 		domain.Extras{})
-	r.Duration = v.Duration
+	r.Duration = music.KnownTrackLength(float64(v.Duration))
 	return r
 }
 

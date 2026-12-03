@@ -2,6 +2,7 @@ package soundcloud
 
 import (
 	"altune/go-api/internal/search/internal/domain"
+	"altune/go-api/internal/shared/music"
 	"strconv"
 	"strings"
 )
@@ -57,7 +58,7 @@ func mapSoundCloudAPITrack(t scAPITrack) (domain.SearchResult, bool) {
 	r.Album = strings.TrimSpace(t.PublisherMetadata.AlbumTitle)
 	r.ReleaseDate = scBestReleaseDate(t.ReleaseDate, t.DisplayDate, t.CreatedAt)
 	if t.DurationMs > 0 {
-		r.Duration = int(t.DurationMs / 1000)
+		r.Duration = music.TrackLengthFromMillis(t.DurationMs)
 	}
 	return r, true
 }

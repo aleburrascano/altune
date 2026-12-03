@@ -3,6 +3,7 @@ package domain_test
 import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
+	"altune/go-api/internal/shared/music"
 	"reflect"
 	"testing"
 )
@@ -72,7 +73,7 @@ func TestPutTypedExtras_ProjectsTheTypedFieldsOntoTheirWireKeys(t *testing.T) {
 	want := domain.Extras{
 		ArtworkPath: domain.ArtworkPathIdentity,
 		DiscNumber:  2,
-		Duration:    222,
+		Duration:    music.KnownTrackLength(222),
 		Explicit:    domain.BoolPtr(true),
 		ISRC:        "GBARL1600460",
 		RecordType:  domain.RecordTypeEP,

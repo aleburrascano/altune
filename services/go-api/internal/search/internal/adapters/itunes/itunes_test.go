@@ -81,8 +81,8 @@ func TestITunesAdapter_Search_Tracks(t *testing.T) {
 	if r.Extras.Album != "Led Zeppelin IV" {
 		t.Errorf("extras.album: got %v, want %q", r.Extras.Album, "Led Zeppelin IV")
 	}
-	if r.Duration != 482 {
-		t.Errorf("Duration: got %d, want 482", r.Duration)
+	if r.Duration.WholeSeconds() != 482 {
+		t.Errorf("Duration: got %d, want 482", r.Duration.WholeSeconds())
 	}
 	if r.Extras.Genre != "Rock" {
 		t.Errorf("extras.genre: got %v, want %q", r.Extras.Genre, "Rock")

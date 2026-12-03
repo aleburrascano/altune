@@ -91,7 +91,7 @@ func TestSpotifyAdapter_GetArtistTopTracks(t *testing.T) {
 		t.Fatalf("tracks = %d, want 1", len(tracks))
 	}
 	tr := tracks[0]
-	if tr.Title != "Blinding Lights" || tr.Subtitle != "The Weeknd" || tr.Duration != 200 {
+	if tr.Title != "Blinding Lights" || tr.Subtitle != "The Weeknd" || tr.Duration.WholeSeconds() != 200 {
 		t.Errorf("track = %+v", tr)
 	}
 	if tr.Explicit == nil || !*tr.Explicit {
@@ -120,7 +120,7 @@ func TestSpotifyAdapter_GetAlbumTracks(t *testing.T) {
 	if len(tracks) != 2 {
 		t.Fatalf("tracks = %d, want 2 (album order preserved)", len(tracks))
 	}
-	if tracks[0].Title != "Like Lil Mexico" || tracks[0].Subtitle != "Che" || tracks[0].Duration != 176 {
+	if tracks[0].Title != "Like Lil Mexico" || tracks[0].Subtitle != "Che" || tracks[0].Duration.WholeSeconds() != 176 {
 		t.Errorf("track[0] = %+v", tracks[0])
 	}
 	if tracks[0].Sources[0].ExternalID != "tr1" {
@@ -396,7 +396,7 @@ func TestGetAlbumTracks_PayloadFillsPositionExplicitAndContributors(t *testing.T
 	}{
 		{"sicko position", sicko.TrackPosition, domain.TrackPosition{Disc: 1, Track: 3}},
 		{"sicko explicit", sicko.Explicit != nil && *sicko.Explicit, true},
-		{"sicko duration", sicko.Duration, 312},
+		{"sicko duration", sicko.Duration.WholeSeconds(), 312},
 		{"sicko contributors", sicko.Contributors, []domain.Contributor{
 			{ProviderID: "0Y5tJX1MQlPlqiwlOH1tJY", Name: "Travis Scott", Role: domain.ContributorMain},
 			{ProviderID: "3TVXtAsR1Inumwj472S9r4", Name: "Drake", Role: domain.ContributorFeatured},

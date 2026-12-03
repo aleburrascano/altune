@@ -24,11 +24,11 @@ func TestMusicBrainzAdapter_RecordingsByISRC(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("got %d recordings, want 2: %+v", len(got), got)
 	}
-	if got[0].MBID != "5d6efd30-23c6-4a9b-85af-706ea2df9022" || got[0].Duration != 236 {
+	if got[0].MBID != "5d6efd30-23c6-4a9b-85af-706ea2df9022" || got[0].Duration.WholeSeconds() != 236 {
 		t.Errorf("first = %+v, want the album recording at 236s", got[0])
 	}
-	if got[1].Duration != 0 {
-		t.Errorf("a recording without a length must carry zero, got %d", got[1].Duration)
+	if got[1].Duration.Known() {
+		t.Errorf("a recording without a length must carry zero, got %v", got[1].Duration.Seconds())
 	}
 }
 

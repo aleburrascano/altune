@@ -29,7 +29,6 @@ type LedgerTrack struct {
 }
 
 type Ledger struct {
-	rules    ports.StatusRules
 	mu       sync.Mutex
 	tracks   map[ids.TrackId]LedgerTrack
 	writeErr error
@@ -38,27 +37,26 @@ type Ledger struct {
 var _ ports.LibraryTracks = (*Ledger)(nil)
 
 func NewLedger(tracks ...LedgerTrack) *Ledger {
-	l := &Ledger{tracks: make(map[ids.TrackId]LedgerTrack), rules: Rules{}}
+	l := &Ledger{tracks: make(map[ids.TrackId]LedgerTrack)}
 	for _, track := range tracks {
 		l.Seed(track)
 	}
 	return l
 }
 
-func (l *Ledger) UsingRules(rules ports.StatusRules) *Ledger {
-	l.rules = rules
-	return l
-}
-
 func (l *Ledger) Next(from domain.TrackStatus, event domain.TrackEvent) (domain.TrackStatus, error) {
-	return l.rules.Next(from, event)
+	next, err := music.Transition(from, event)
+	if err != nil {
+		return from, fmt.Errorf("next status: %w", err)
+	}
+	return next, nil
 }
 
-func (l *Ledger) Claimable() []domain.TrackStatus { return l.rules.Claimable() }
+func (l *Ledger) Claimable() []domain.TrackStatus { return music.ClaimableStatuses() }
 
-func (l *Ledger) Retryable() []domain.TrackStatus { return l.rules.Retryable() }
+func (l *Ledger) Retryable() []domain.TrackStatus { return music.RetryableStatuses() }
 
-func (l *Ledger) Upgradable() []domain.TrackStatus { return l.rules.Upgradable() }
+func (l *Ledger) Upgradable() []domain.TrackStatus { return music.UpgradableStatuses() }
 
 func (l *Ledger) Seed(track LedgerTrack) {
 	l.mu.Lock()
@@ -106,7 +104,7 @@ func (l *Ledger) AudioRefInUse(_ context.Context, audioRef string, excludeTrackI
 
 func (l *Ledger) Complete(_ context.Context, id ids.TrackId, userId ids.UserId, fence domain.ClaimNumber, c domain.Completion) error {
 	return l.update(id, userId, fence, func(track *LedgerTrack) error {
-		if err := settleAudio(l.rules, track, c); err != nil {
+		if err := settleAudio(track, c); err != nil {
 			return err
 		}
 		recordCompletion(track, c)
@@ -120,7 +118,7 @@ func (l *Ledger) Complete(_ context.Context, id ids.TrackId, userId ids.UserId, 
 
 func (l *Ledger) Fail(_ context.Context, id ids.TrackId, userId ids.UserId, fence domain.ClaimNumber, reason string) error {
 	return l.update(id, userId, fence, func(track *LedgerTrack) error {
-		next, err := l.rules.Next(track.Status, domain.EventFailPending)
+		next, err := music.Transition(track.Status, domain.EventFailPending)
 		if err != nil {
 			return illegalTransition("fail acquisition", track.Status)
 		}
@@ -142,7 +140,7 @@ func (l *Ledger) RevertAt(_ context.Context, snapshot domain.TrackSnapshot) erro
 	if track.Version != snapshot.Version {
 		return fmt.Errorf("revert to pending at version %d, track is at %d: %w", snapshot.Version, track.Version, ErrVersionConflict)
 	}
-	next, err := l.rules.Next(track.Status, domain.EventRevertToPending)
+	next, err := music.Transition(track.Status, domain.EventRevertToPending)
 	if err != nil {
 		return illegalTransition("revert to pending", track.Status)
 	}
@@ -154,12 +152,12 @@ func (l *Ledger) Requeue(_ context.Context, id ids.TrackId) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	track, ok := l.tracks[id]
-	retryable := ok && slices.Contains(l.rules.Retryable(), track.Status)
+	retryable := ok && slices.Contains(music.RetryableStatuses(), track.Status)
 	if !ok || (!retryable && track.FailureReason == "") {
 		return nil
 	}
 	if retryable {
-		next, err := l.rules.Next(track.Status, domain.EventRevertToPending)
+		next, err := music.Transition(track.Status, domain.EventRevertToPending)
 		if err != nil {
 			return illegalTransition("revert to pending", track.Status)
 		}
@@ -195,7 +193,7 @@ func (l *Ledger) write(track LedgerTrack) error {
 	return nil
 }
 
-func settleAudio(rules ports.StatusRules, track *LedgerTrack, c domain.Completion) error {
+func settleAudio(track *LedgerTrack, c domain.Completion) error {
 	if c.AudioRef == "" {
 		return errors.New("audio_ref required for ready status")
 	}
@@ -203,7 +201,7 @@ func settleAudio(rules ports.StatusRules, track *LedgerTrack, c domain.Completio
 	if c.ReplaceAudio {
 		event, op = domain.EventReplaceAudio, "replace audio"
 	}
-	next, err := rules.Next(track.Status, event)
+	next, err := music.Transition(track.Status, event)
 	if err != nil || (c.ReplaceAudio && !track.Streamable) || (!c.ReplaceAudio && track.Streamable && *track.AudioRef != c.AudioRef) {
 		return illegalTransition(op, track.Status)
 	}

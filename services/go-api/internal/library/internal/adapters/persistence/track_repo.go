@@ -401,14 +401,24 @@ func (r *PostgresTrackRepository) Requeue(ctx context.Context, id domain.TrackId
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
+	retryable := make([]string, 0, len(domain.RetryableStatuses()))
+	requeued := domain.AcquisitionPending
+	for _, status := range domain.RetryableStatuses() {
+		next, err := domain.Transition(status, domain.EventRevertToPending)
+		if err != nil {
+			return fmt.Errorf("requeue track %s: %w", id.String(), err)
+		}
+		requeued = next
+		retryable = append(retryable, status.String())
+	}
 	if _, err := r.pool.Exec(ctx,
 		`UPDATE tracks SET
-			acquisition_status = CASE WHEN acquisition_status = $2 THEN $3 ELSE acquisition_status END,
-			acquisition_started_at = CASE WHEN acquisition_status = $2 THEN now() ELSE acquisition_started_at END,
+			acquisition_status = CASE WHEN acquisition_status = ANY($2) THEN $3 ELSE acquisition_status END,
+			acquisition_started_at = CASE WHEN acquisition_status = ANY($2) THEN now() ELSE acquisition_started_at END,
 			failure_reason = '',
 			version = version + 1
-		 WHERE id = $1 AND (acquisition_status = $2 OR COALESCE(failure_reason, '') <> '')`,
-		id.UUID(), domain.AcquisitionFailed.String(), domain.AcquisitionPending.String(),
+		 WHERE id = $1 AND (acquisition_status = ANY($2) OR COALESCE(failure_reason, '') <> '')`,
+		id.UUID(), retryable, requeued.String(),
 	); err != nil {
 		return classifyDBError(fmt.Errorf("requeue track %s: %w", id.String(), err))
 	}

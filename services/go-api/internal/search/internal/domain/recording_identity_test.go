@@ -124,6 +124,10 @@ func filled[T any]() T {
 }
 
 func fill(v reflect.Value, name string, filling map[reflect.Type]bool) {
+	if v.Type() == reflect.TypeFor[music.TrackLength]() {
+		v.Set(reflect.ValueOf(music.KnownTrackLength(1.5)))
+		return
+	}
 	switch v.Kind() {
 	case reflect.String:
 		v.SetString(name)

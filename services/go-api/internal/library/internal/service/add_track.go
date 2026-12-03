@@ -76,7 +76,7 @@ func (s *AddTrackService) Execute(ctx context.Context, userId ids.UserId, input 
 	if err != nil {
 		return nil, err
 	}
-	if err := validateAddTrackInput(input); err != nil {
+	if err := whenGiven(input.SourceURL, domain.ValidateSourceURL); err != nil {
 		return nil, err
 	}
 	track, err := domain.NewTrack(domain.NewTrackInput{
@@ -91,6 +91,7 @@ func (s *AddTrackService) Execute(ctx context.Context, userId ids.UserId, input 
 		ISRC:            input.ISRC,
 		FeaturedArtists: input.FeaturedArtists,
 		IdempotencyKey:  input.IdempotencyKey,
+		AlbumArtist:     input.AlbumArtist,
 	}, s.now, s.source)
 	if err != nil {
 		return nil, fmt.Errorf("new track: %w", err)
@@ -104,9 +105,6 @@ func (s *AddTrackService) Execute(ctx context.Context, userId ids.UserId, input 
 	}
 	if err := track.SetCatalogIdentity(input.CatalogMBID, input.CatalogExplicit, sources); err != nil {
 		return nil, fmt.Errorf("set catalog identity: %w", err)
-	}
-	if input.AlbumArtist != nil {
-		track.SetAlbumArtist(*input.AlbumArtist)
 	}
 
 	stored, created, err := s.trackRepo.Add(ctx, track)
@@ -196,35 +194,4 @@ func parseTrackValues(input AddTrackInput, now time.Time) (trackValues, error) {
 		values.year = &y
 	}
 	return values, nil
-}
-
-func validateAddTrackInput(input AddTrackInput) error {
-	if err := validateAddTrackText(input); err != nil {
-		return err
-	}
-	if err := domain.ValidateFeaturedArtists(input.FeaturedArtists); err != nil {
-		return fmt.Errorf("validate featured artists: %w", err)
-	}
-	if err := whenGiven(input.SourceURL, domain.ValidateSourceURL); err != nil {
-		return err
-	}
-	return whenGiven(input.IdempotencyKey, domain.ValidateIdempotencyKey)
-}
-
-func validateAddTrackText(input AddTrackInput) error {
-	fields := []struct {
-		value *string
-		name  string
-	}{
-		{input.ArtworkURL, "artwork_url"},
-		{input.Genre, "genre"},
-		{input.AlbumArtist, "album_artist"},
-		{input.ISRC, "isrc"},
-	}
-	for _, f := range fields {
-		if err := domain.ValidateOptionalTrackText(f.value, f.name); err != nil {
-			return fmt.Errorf("validate optional track text: %w", err)
-		}
-	}
-	return nil
 }

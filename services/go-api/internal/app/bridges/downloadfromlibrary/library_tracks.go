@@ -42,25 +42,6 @@ func NewLibraryTracks(store TrackStore, now clock.Func, source ids.Source) *Libr
 	return &LibraryTracks{store: store, now: now, source: source}
 }
 
-type illegalTransitionError struct {
-	err error
-}
-
-func (e illegalTransitionError) Error() string { return e.err.Error() }
-
-func (e illegalTransitionError) Unwrap() error { return e.err }
-
-func (e illegalTransitionError) Is(target error) bool {
-	return target == download.ErrIllegalTransition
-}
-
-func translate(err error) error {
-	if errors.Is(err, library.ErrIllegalAcquisitionTransition) {
-		return illegalTransitionError{err: err}
-	}
-	return err
-}
-
 func (l *LibraryTracks) AudioRefInUse(ctx context.Context, audioRef string, excludeTrackID ids.TrackId) (bool, error) {
 	r0, err := l.store.AudioRefInUse(ctx, audioRef, excludeTrackID)
 	if err != nil {
@@ -87,23 +68,19 @@ func (l *LibraryTracks) Get(ctx context.Context, id ids.TrackId, userId ids.User
 	if track == nil {
 		return nil, download.ErrTrackNotFound
 	}
-	return snapshotOf(track)
+	return snapshotOf(track), nil
 }
 
-func snapshotOf(track *library.Track) (*download.TrackSnapshot, error) {
-	status, err := mapStatus(track.DownloadStatus())
-	if err != nil {
-		return nil, err
-	}
+func snapshotOf(track *library.Track) *download.TrackSnapshot {
 	snapshot := catalogFactsOf(track)
 	snapshot.AudioRef = track.AudioRef()
 	snapshot.AudioSourceURL = track.AudioSourceURL()
 	snapshot.StoredDurationSeconds = track.DurationSeconds()
 	snapshot.Evidence = track.AcquisitionEvidence()
-	snapshot.Status = status
+	snapshot.Status = track.DownloadStatus()
 	snapshot.Streamable = track.IsStreamable()
 	snapshot.Version = track.Version()
-	return snapshot, nil
+	return snapshot
 }
 
 func catalogFactsOf(track *library.Track) *download.TrackSnapshot {
@@ -142,20 +119,6 @@ func snapshotSources(sources []library.CatalogSource) []download.CatalogSource {
 		out[i] = download.CatalogSource{Provider: s.Provider, ExternalID: download.ExternalID(s.ExternalID), URL: s.URL}
 	}
 	return out
-}
-
-var errUnmappedStatus = errors.New("library download status has no acquisition status")
-
-func mapStatus(s library.DownloadStatus) (download.TrackStatus, error) {
-	switch s {
-	case library.AcquisitionPending:
-		return download.TrackPending, nil
-	case library.AcquisitionReady:
-		return download.TrackReady, nil
-	case library.AcquisitionFailed:
-		return download.TrackFailed, nil
-	}
-	return 0, fmt.Errorf("%w: %d", errUnmappedStatus, int(s))
 }
 
 func (l *LibraryTracks) Complete(ctx context.Context, id ids.TrackId, userId ids.UserId, fence download.ClaimNumber, c download.Completion) error {
@@ -272,7 +235,7 @@ func (l *LibraryTracks) RevertAt(ctx context.Context, snapshot download.TrackSna
 		return fmt.Errorf("revert to pending: %w", library.ErrTrackVersionConflict)
 	}
 	if err := track.RevertToPending(l.now); err != nil {
-		return fmt.Errorf("revert to pending: %w", translate(err))
+		return fmt.Errorf("revert to pending: %w", err)
 	}
 	if err := l.store.Update(ctx, track, snapshot.Version); err != nil {
 		return fmt.Errorf("revert to pending: %w", err)
@@ -304,7 +267,7 @@ func (l *LibraryTracks) attempt(ctx context.Context, id ids.TrackId, userId ids.
 	}
 	expectedVersion := track.Version()
 	if err := mutate(track); err != nil {
-		return translate(err)
+		return err
 	}
 	return l.writeFenced(ctx, track, expectedVersion, fence)
 }

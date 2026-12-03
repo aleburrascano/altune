@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/adapters/providers"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/redact"
 	"bytes"
 	"context"
@@ -286,7 +287,7 @@ func mapSpotifyOverviewTrack(t spotifyPFTrack) (domain.SearchResult, bool) {
 	r.Explicit = spotifyExplicit(t.ContentRating.Label)
 	r.Contributors = spotifyContributors(t.Artists.Items)
 	if t.Duration.TotalMilliseconds > 0 {
-		r.Duration = int(t.Duration.TotalMilliseconds / 1000)
+		r.Duration = music.TrackLengthFromMillis(t.Duration.TotalMilliseconds)
 	}
 	return r, true
 }
@@ -308,7 +309,7 @@ func mapSpotifyAlbumTrack(t spotifyAlbumTrack) (domain.SearchResult, bool) {
 	r.Explicit = spotifyExplicit(t.ContentRating.Label)
 	r.Contributors = spotifyContributors(t.Artists.Items)
 	if t.Duration.TotalMilliseconds > 0 {
-		r.Duration = int(t.Duration.TotalMilliseconds / 1000)
+		r.Duration = music.TrackLengthFromMillis(t.Duration.TotalMilliseconds)
 	}
 	return r, true
 }

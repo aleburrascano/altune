@@ -3,6 +3,7 @@ package musicbrainz
 import (
 	"altune/go-api/internal/platform/outbound"
 	"altune/go-api/internal/search/internal/ports"
+	"altune/go-api/internal/shared/music"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -40,7 +41,7 @@ func parseISRCRecordings(rawBody []byte) ([]ports.ISRCRecording, error) {
 		if rec.ID == "" {
 			continue
 		}
-		out = append(out, ports.ISRCRecording{MBID: rec.ID, Duration: rec.LengthMs / 1000})
+		out = append(out, ports.ISRCRecording{MBID: rec.ID, Duration: music.TrackLengthFromMillis(int64(rec.LengthMs))})
 	}
 	return out, nil
 }

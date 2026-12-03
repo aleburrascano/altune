@@ -20,7 +20,7 @@ func TestProviderContracts(t *testing.T) {
 				if r.ISRC == "" {
 					t.Error("ISRC empty — merge's identifier tier consumes it")
 				}
-				if r.Duration == 0 {
+				if !r.Duration.Known() {
 					t.Error("Duration zero — track detail consumes it")
 				}
 				if r.Album == "" {

@@ -29,7 +29,6 @@ var (
 	ErrTrackMissing                  = errors.New("track no longer exists")
 	ErrTrackVersionConflict          = errors.New("track version conflict")
 	ErrTrackFenceSuperseded          = errors.New("track claimed by a newer acquisition attempt")
-	ErrIllegalAcquisitionTransition  = errors.New("illegal acquisition status transition")
 
 	ErrTrackTimestampClockRequired = errors.New("domain: a track needs a clock")
 	ErrIDSourceRequired            = errors.New("domain: an id source is required")
