@@ -53,6 +53,8 @@ g up push -q origin HEAD:main
 commit dev shared.txt mine
 OUT=$(sync dev); CODE=$?
 expect 1 "conflicts in: shared.txt" "a conflicting rebase should name the file"
+OUT=$(sync dev); CODE=$?
+expect 1 "rebase is in progress" "sync during a stopped rebase should say to finish or abort it"
 g dev rebase --abort
 g dev reset -q --hard HEAD~1
 
@@ -87,6 +89,14 @@ expect 1 "code fence" "a fenced report should refuse"
 printf 'Report with no head line.\nVERDICT: approve\n' >"$WORK/nohead.md"
 OUT=$(body "$WORK/nohead.md"); CODE=$?
 expect 1 "no HEAD:" "a report with no HEAD: line should refuse"
+
+printf 'Report.\n## Findings\nHEAD: %s\nVERDICT: approve\n' "$head" >"$WORK/heading.md"
+OUT=$(body "$WORK/heading.md"); CODE=$?
+expect 1 "'## ' heading" "a report with a ## heading should refuse"
+
+printf 'Summary.\n\n## Review\n\nold\n' >"$WORK/summary.md"
+OUT=$(body "$WORK/good.md"); CODE=$?
+expect 1 "its own ## Review" "a summary with its own ## Review should refuse"
 
 OUT=$(cd "$WORK/dev" && bash "$HERE/pr-body.sh" only-one 2>&1); CODE=$?
 expect 2 "usage" "a wrong argument count should exit 2"

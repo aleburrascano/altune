@@ -592,6 +592,23 @@ expect_rc 1
 expect_out "FAIL  repo script self-tests"
 [ -f "$WORK/selftest.log" ] || fail "worktree-deps.test.sh should have run"
 
+CASE="a change to a skill's scripts runs that skill's self-tests"
+new_repo
+(
+    cd "$WORK/repo" || exit 1
+    git update-ref refs/remotes/gitea/main HEAD
+    mkdir -p .claude/skills/x/scripts/__tests__
+    printf 'exit 0\n' >scripts/worktree-deps.sh
+    printf 'exit 0\n' >.claude/skills/x/scripts/y.sh
+    printf 'echo ran >"%s/skill-selftest.log"; exit 1\n' "$WORK" >.claude/skills/x/scripts/__tests__/y.test.sh
+    git add -A
+    git commit -qm "skill script change"
+)
+run_script
+expect_rc 1
+expect_out "FAIL  repo script self-tests"
+[ -f "$WORK/skill-selftest.log" ] || fail "the skill's y.test.sh should have run"
+
 CASE="a change under services/go-api/scripts runs every self-test in its __tests__"
 new_repo
 (

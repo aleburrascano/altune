@@ -34,7 +34,9 @@ Done when: every command above exits 0 on the rebased `HEAD`.
 git push -u gitea HEAD
 ```
 
-The pre-push hook runs the fast checks on a merge with main. A branch push starts no CI, so a failure here costs one fix: fix it, commit, push again.
+When the branch is already on gitea and step 1 rebased it, the plain push is refused: push with `git push --force-with-lease gitea HEAD`, which fails rather than overwrite a commit you have not fetched.
+
+The pre-push hook runs the fast checks on a merge with main. Before the PR exists a branch push starts no CI, so a failure here costs one fix: fix it, commit, push again.
 
 Done when: `git ls-remote gitea "refs/heads/$(git branch --show-current)"` prints `git rev-parse HEAD`.
 
@@ -65,7 +67,7 @@ Done when: `bash scripts/ci/pr-reviewed-head.sh <n>` passes.
 
 Run `forge pr checks <n> --watch --fail-fast` in the background and wait for its notification.
 
-- **Red:** read the failing job's log, fix, commit, then steps 3 and 4, rebuild the body with `pr-body.sh` and update it with `forge pr edit <n> --body-file <body file>`, which reruns the review gate.
+- **Red:** read the failing job's log, fix, commit, then steps 3 and 4, rebuild the body with `pr-body.sh` and update it with `forge pr edit <n> --body-file <body file>`, which reruns the review gate. The push itself starts a run whose review gate fails on the old body; the edit cancels it, so that red run is expected.
 - **Green:** auto-merge merges it. When `forge pr view <n> --json state` still says `OPEN` after green, run `forge pr merge <n> --merge`.
 
 Done when: `forge pr view <n> --json state -q .state` prints `MERGED`.

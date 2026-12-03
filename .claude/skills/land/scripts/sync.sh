@@ -3,6 +3,9 @@ set -euo pipefail
 remote=${LAND_REMOTE:-gitea}
 base=${LAND_BASE:-main}
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "land/sync: not inside a git checkout" >&2; exit 2; }
+for state in rebase-merge rebase-apply; do
+  [ ! -d "$(git rev-parse --git-path "$state")" ] || { echo "land/sync: a rebase is in progress: resolve and git rebase --continue, or git rebase --abort, then run this again" >&2; exit 1; }
+done
 branch=$(git branch --show-current)
 [ -n "$branch" ] || { echo "land/sync: HEAD is detached: check out the change's branch first" >&2; exit 1; }
 [ "$branch" != "$base" ] || { echo "land/sync: on $base: land a change from its own worktree branch" >&2; exit 1; }
