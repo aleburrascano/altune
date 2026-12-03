@@ -139,7 +139,7 @@ func TestGetMapsFieldsAndReportsAMissingTrackAsErrTrackNotFound(t *testing.T) {
 	if snap.ISRC == nil || *snap.ISRC != isrc || snap.AudioRef == nil || *snap.AudioRef != "ref-1" {
 		t.Fatalf("optional fields not mapped: %+v", snap)
 	}
-	if snap.Status != download.TrackReady || !snap.Streamable || snap.Version != 3 {
+	if snap.Status != music.AcquisitionReady || !snap.Streamable || snap.Version != 3 {
 		t.Fatalf("status/streamable/version not mapped: %+v", snap)
 	}
 
@@ -165,7 +165,7 @@ func TestGet_CarriesEveryFactOfTheTrackThatTheSnapshotHolds(t *testing.T) {
 		DurationSeconds: &storedLength, CatalogDurationSeconds: &catalogLength, CatalogMBID: &libraryMBID, CatalogExplicit: &explicit,
 		CatalogSources: sources, ISRC: &isrc, Year: &year, TrackNumber: &number, AlbumArtist: &albumArtist, Genre: &genre,
 		AudioRef: &audioRef, AudioSourceURL: &sourceURL, EvidenceJSON: evidence,
-		DownloadStatus: librarydoor.AcquisitionReady, Version: 9,
+		DownloadStatus: music.AcquisitionReady, Version: 9,
 	})
 
 	got, err := downloadfromlibrary.NewLibraryTracks(newFakeStore(track), time.Now, ids.Real).Get(context.Background(), id, userId)
@@ -179,7 +179,7 @@ func TestGet_CarriesEveryFactOfTheTrackThatTheSnapshotHolds(t *testing.T) {
 		CatalogSources: []download.CatalogSource{{Provider: "deezer", ExternalID: "42", URL: "https://deezer.example/42"}},
 		ISRC:           &isrc, Year: &year, TrackNumber: &number, AlbumArtist: &albumArtist, Genre: &genre,
 		AudioRef: &audioRef, AudioSourceURL: &sourceURL, StoredDurationSeconds: &storedLength, Evidence: evidence,
-		Status: download.TrackReady, Streamable: true, Version: 9,
+		Status: music.AcquisitionReady, Streamable: true, Version: 9,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("snapshot =\n  %+v\nwant\n  %+v", got, want)
@@ -192,14 +192,7 @@ func TestGet_CarriesEveryFactOfTheTrackThatTheSnapshotHolds(t *testing.T) {
 }
 
 func TestGetMapsEveryLibraryDownloadStatus(t *testing.T) {
-	want := map[librarydoor.DownloadStatus]download.TrackStatus{
-		librarydoor.AcquisitionPending: download.TrackPending,
-		librarydoor.AcquisitionReady:   download.TrackReady,
-		librarydoor.AcquisitionFailed:  download.TrackFailed,
-	}
-	known := 0
-	for status := librarydoor.DownloadStatus(0); status.String() != "unknown"; status++ {
-		known++
+	for _, status := range music.AcquisitionStatuses() {
 		track, userId := newTrack(t, 1)
 		librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.DownloadStatus = status })
 		ledger := downloadfromlibrary.NewLibraryTracks(newFakeStore(track), time.Now, ids.Real)
@@ -208,12 +201,9 @@ func TestGetMapsEveryLibraryDownloadStatus(t *testing.T) {
 		if err != nil {
 			t.Fatalf("library status %q has no acquisition status: %v", status, err)
 		}
-		if snap.Status != want[status] {
-			t.Errorf("library status %q maps to %v, want %v", status, snap.Status, want[status])
+		if snap.Status != status {
+			t.Errorf("library status %q arrives as %v, want it unchanged", status, snap.Status)
 		}
-	}
-	if known != len(want) {
-		t.Errorf("walked %d library statuses, the expectations cover %d", known, len(want))
 	}
 }
 
@@ -237,7 +227,7 @@ func TestCompleteMarksPendingTrackReady(t *testing.T) {
 		t.Fatalf("want one update at version 4, got %v", store.updates)
 	}
 	got := storedTrack(t, store, track.ID())
-	if got.DownloadStatus() != librarydoor.AcquisitionReady || got.AudioRef() == nil || *got.AudioRef() != "ref-1" {
+	if got.DownloadStatus() != music.AcquisitionReady || got.AudioRef() == nil || *got.AudioRef() != "ref-1" {
 		t.Fatalf("track not ready: %+v", got)
 	}
 	if got.DurationSeconds() == nil || *got.DurationSeconds() != 215.5 {
@@ -266,7 +256,7 @@ func TestCompleteWithReplaceAudioReplacesReadyTrack(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := storedTrack(t, store, track.ID())
-	if got.AudioRef() == nil || *got.AudioRef() != "new-ref" || got.DownloadStatus() != librarydoor.AcquisitionReady {
+	if got.AudioRef() == nil || *got.AudioRef() != "new-ref" || got.DownloadStatus() != music.AcquisitionReady {
 		t.Fatalf("audio not replaced: %+v", got)
 	}
 }
@@ -280,10 +270,10 @@ func TestCompleteOnFailedTrackIsIllegalTransition(t *testing.T) {
 	ledger := downloadfromlibrary.NewLibraryTracks(store, time.Now, ids.Real)
 
 	err := ledger.Complete(context.Background(), track.ID(), userId, 0, download.Completion{AudioRef: "ref", ReplaceAudio: true})
-	if !errors.Is(err, download.ErrIllegalTransition) {
+	if !errors.Is(err, music.ErrIllegalAcquisitionTransition) {
 		t.Fatalf("want ErrIllegalTransition, got %v", err)
 	}
-	if !errors.Is(err, librarydoor.ErrIllegalAcquisitionTransition) {
+	if !errors.Is(err, music.ErrIllegalAcquisitionTransition) {
 		t.Fatalf("want domain cause preserved, got %v", err)
 	}
 	if len(store.updates) != 0 {
@@ -340,7 +330,7 @@ func TestFailTransition(t *testing.T) {
 	if err := ledger.Fail(context.Background(), track.ID(), userId, 0, "boom"); err != nil {
 		t.Fatal(err)
 	}
-	if got := storedTrack(t, store, track.ID()); got.DownloadStatus() != librarydoor.AcquisitionFailed {
+	if got := storedTrack(t, store, track.ID()); got.DownloadStatus() != music.AcquisitionFailed {
 		t.Fatalf("want failed, got %v", got.DownloadStatus())
 	}
 }
@@ -357,7 +347,7 @@ func TestVersionConflictIsRetried(t *testing.T) {
 	if len(store.updates) != 2 {
 		t.Fatalf("want 2 update attempts, got %v", store.updates)
 	}
-	if got := storedTrack(t, store, track.ID()); got.DownloadStatus() != librarydoor.AcquisitionFailed {
+	if got := storedTrack(t, store, track.ID()); got.DownloadStatus() != music.AcquisitionFailed {
 		t.Fatalf("want failed, got %v", got.DownloadStatus())
 	}
 }
@@ -408,7 +398,7 @@ func TestRevertAtRevertsAtSnapshotVersion(t *testing.T) {
 	if len(store.updates) != 1 || store.updates[0] != 5 {
 		t.Fatalf("want one update at version 5, got %v", store.updates)
 	}
-	if got := storedTrack(t, store, track.ID()); got.DownloadStatus() != librarydoor.AcquisitionPending {
+	if got := storedTrack(t, store, track.ID()); got.DownloadStatus() != music.AcquisitionPending {
 		t.Fatalf("want pending, got %v", got.DownloadStatus())
 	}
 }
@@ -687,7 +677,7 @@ func TestTrackLedger_CompleteWithAStaleFenceIsLeaseLost(t *testing.T) {
 	if !errors.Is(err, download.ErrLeaseLost) {
 		t.Fatalf("err = %v, want ErrLeaseLost", err)
 	}
-	if got := storedTrack(t, store, track.ID()); got.DownloadStatus() != librarydoor.AcquisitionPending || len(store.updates) != 0 {
+	if got := storedTrack(t, store, track.ID()); got.DownloadStatus() != music.AcquisitionPending || len(store.updates) != 0 {
 		t.Errorf("status = %v, updates = %v, want the track untouched", got.DownloadStatus(), store.updates)
 	}
 }
@@ -703,7 +693,7 @@ func TestTrackLedger_FailWithAStaleFenceIsLeaseLost(t *testing.T) {
 	if !errors.Is(failErr, download.ErrLeaseLost) {
 		t.Fatalf("Fail = %v, want ErrLeaseLost", failErr)
 	}
-	if got := storedTrack(t, store, track.ID()); got.DownloadStatus() != librarydoor.AcquisitionPending || len(store.updates) != 0 {
+	if got := storedTrack(t, store, track.ID()); got.DownloadStatus() != music.AcquisitionPending || len(store.updates) != 0 {
 		t.Errorf("status = %v, updates = %v, want the track untouched", got.DownloadStatus(), store.updates)
 	}
 }
@@ -728,7 +718,7 @@ func TestTrackLedger_WritesThatOwnTheLeaseOrCarryNoFenceGoThrough(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := storedTrack(t, store, track.ID()); got.DownloadStatus() != librarydoor.AcquisitionFailed {
+			if got := storedTrack(t, store, track.ID()); got.DownloadStatus() != music.AcquisitionFailed {
 				t.Errorf("status = %v, want failed", got.DownloadStatus())
 			}
 		})
@@ -745,7 +735,7 @@ func TestTrackLedger_AClaimBetweenReadAndUpdateFencesOutTheWriter(t *testing.T) 
 	if !errors.Is(err, download.ErrLeaseLost) {
 		t.Fatalf("err = %v, want ErrLeaseLost from the fenced write", err)
 	}
-	if got := storedTrack(t, store.fakeStore, track.ID()); got.DownloadStatus() != librarydoor.AcquisitionPending {
+	if got := storedTrack(t, store.fakeStore, track.ID()); got.DownloadStatus() != music.AcquisitionPending {
 		t.Errorf("status = %v, want pending", got.DownloadStatus())
 	}
 }
@@ -779,7 +769,7 @@ func TestTrackLedger_AFenceAheadOfTheTracksIsAlsoLeaseLost(t *testing.T) {
 	if !errors.Is(err, download.ErrLeaseLost) {
 		t.Fatalf("err = %v, want ErrLeaseLost: a fence that differs either way is not the owner", err)
 	}
-	if got := storedTrack(t, store, track.ID()); got.DownloadStatus() != librarydoor.AcquisitionPending || got.AudioRef() != nil {
+	if got := storedTrack(t, store, track.ID()); got.DownloadStatus() != music.AcquisitionPending || got.AudioRef() != nil {
 		t.Errorf("status = %v, audio_ref = %v, want the track pending with no audio", got.DownloadStatus(), got.AudioRef())
 	}
 }
@@ -798,7 +788,7 @@ func TestTrackLedger_AStaleReplaceKeepsTheTrackOnItsServingAudio(t *testing.T) {
 		t.Fatalf("err = %v, want ErrLeaseLost", err)
 	}
 	got := storedTrack(t, store, track.ID())
-	if got.DownloadStatus() != librarydoor.AcquisitionReady || got.AudioRef() == nil || *got.AudioRef() != "old-ref" {
+	if got.DownloadStatus() != music.AcquisitionReady || got.AudioRef() == nil || *got.AudioRef() != "old-ref" {
 		t.Errorf("status = %v, audio_ref = %v, want ready on old-ref", got.DownloadStatus(), got.AudioRef())
 	}
 	if len(store.updates) != 0 {
@@ -825,7 +815,7 @@ func TestTrackLedger_CompleteWithoutAFenceOnEitherSideGoesThrough(t *testing.T) 
 				t.Fatal(err)
 			}
 			got := storedTrack(t, store, track.ID())
-			if got.DownloadStatus() != librarydoor.AcquisitionReady || got.AudioRef() == nil || *got.AudioRef() != "ref-1" {
+			if got.DownloadStatus() != music.AcquisitionReady || got.AudioRef() == nil || *got.AudioRef() != "ref-1" {
 				t.Errorf("status = %v, audio_ref = %v, want ready on ref-1", got.DownloadStatus(), got.AudioRef())
 			}
 		})
@@ -843,7 +833,7 @@ func TestTrackLedger_AClaimBetweenReadAndUpdateStopsTheOldOwnerFailingTheTrack(t
 		t.Fatalf("err = %v, want ErrLeaseLost", err)
 	}
 	got := storedTrack(t, store.fakeStore, track.ID())
-	if got.DownloadStatus() != librarydoor.AcquisitionPending || got.FailureReason() != nil {
+	if got.DownloadStatus() != music.AcquisitionPending || got.FailureReason() != nil {
 		t.Errorf("status = %v, reason = %v, want pending with no failure", got.DownloadStatus(), got.FailureReason())
 	}
 	if got.AcquisitionFence() != 3 {
@@ -862,7 +852,7 @@ func TestTrackLedger_RevertAtIgnoresTheLease(t *testing.T) {
 	if err := downloadfromlibrary.NewLibraryTracks(store, time.Now, ids.Real).RevertAt(context.Background(), download.TrackSnapshot{ID: track.ID(), UserId: userId, Version: 5}); err != nil {
 		t.Fatal(err)
 	}
-	if got := storedTrack(t, store, track.ID()); got.DownloadStatus() != librarydoor.AcquisitionPending {
+	if got := storedTrack(t, store, track.ID()); got.DownloadStatus() != music.AcquisitionPending {
 		t.Errorf("status = %v, want pending", got.DownloadStatus())
 	}
 }
@@ -1044,7 +1034,7 @@ func TestTrackLedger_ARelabelSurvivesAVersionConflictRetry(t *testing.T) {
 	if got.CatalogMBID() == nil || *got.CatalogMBID() != "25d68187-ee71-4f06-9e58-0b49d66bf8a8" {
 		t.Errorf("CatalogMBID = %v, want the re-recording after the retry", got.CatalogMBID())
 	}
-	if got.DownloadStatus() != librarydoor.AcquisitionReady || got.AudioRef() == nil || *got.AudioRef() != "ref" {
+	if got.DownloadStatus() != music.AcquisitionReady || got.AudioRef() == nil || *got.AudioRef() != "ref" {
 		t.Errorf("audio did not land with the relabel: status=%v ref=%v", got.DownloadStatus(), got.AudioRef())
 	}
 }
@@ -1150,7 +1140,7 @@ func TestTrackLedger_AnIllegalReplaceWithARelabelWritesNoLabels(t *testing.T) {
 
 	err := downloadfromlibrary.NewLibraryTracks(store, time.Now, ids.Real).Complete(context.Background(), track.ID(), userId, 0,
 		download.Completion{AudioRef: "ref", ReplaceAudio: true, Duration: trackLength(t, 194), Relabel: goldenRelabel()})
-	if !errors.Is(err, download.ErrIllegalTransition) {
+	if !errors.Is(err, music.ErrIllegalAcquisitionTransition) {
 		t.Fatalf("want ErrIllegalTransition, got %v", err)
 	}
 

@@ -68,24 +68,13 @@ type (
 )
 
 const (
-	TrackPending = domain.TrackPending
-	TrackReady   = domain.TrackReady
-	TrackFailed  = domain.TrackFailed
-
-	EventFailPending     = domain.EventFailPending
-	EventMarkFailed      = domain.EventMarkFailed
-	EventMarkReady       = domain.EventMarkReady
-	EventReplaceAudio    = domain.EventReplaceAudio
-	EventRevertToPending = domain.EventRevertToPending
-
 	VideoTypeOfficialVideo = ytmsearch.VideoTypeOfficialVideo
 	VideoTypeUserUpload    = ytmsearch.VideoTypeUserUpload
 )
 
 var (
-	ErrTrackNotFound     = domain.ErrTrackNotFound
-	ErrIllegalTransition = domain.ErrIllegalTransition
-	ErrLeaseLost         = domain.ErrLeaseLost
+	ErrTrackNotFound = domain.ErrTrackNotFound
+	ErrLeaseLost     = domain.ErrLeaseLost
 
 	NewDatabase = persistence.NewDatabase
 

@@ -2,7 +2,6 @@ package app_test
 
 import (
 	"altune/go-api/internal/app"
-	"altune/go-api/internal/library"
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/platform/leader"
 	"altune/go-api/internal/platform/leader/leadertest"
@@ -15,6 +14,7 @@ import (
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
+	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
@@ -695,7 +695,7 @@ func TestSwitch_TheStreamRecoveryKillSwitchSuppressesReschedule(t *testing.T) {
 	if len(sched.TrackIds) != 0 {
 		t.Fatalf("disabled stream recovery scheduled %d re-acquisitions", len(sched.TrackIds))
 	}
-	if got, _ := repo.GetByID(ctx, track.ID(), user); got == nil || got.DownloadStatus() != library.AcquisitionReady {
+	if got, _ := repo.GetByID(ctx, track.ID(), user); got == nil || got.DownloadStatus() != music.AcquisitionReady {
 		t.Fatalf("disabled stream recovery changed the track: %+v", got)
 	}
 	if h := findHealth(t, &r, string(app.JobStreamRecovery)); h.Enabled || h.Skipped != 2 {

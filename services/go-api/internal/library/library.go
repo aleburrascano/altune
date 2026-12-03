@@ -16,8 +16,6 @@ type (
 	AudioStoreSettings              = storage.Settings
 	Track                           = domain.Track
 	TrackId                         = domain.TrackId
-	DownloadStatus                  = domain.DownloadStatus
-	AcquisitionEvent                = domain.AcquisitionEvent
 	CatalogSource                   = domain.CatalogSource
 	MBID                            = domain.MBID
 	OwnedTrackRef                   = domain.OwnedTrackRef
@@ -45,24 +43,11 @@ type (
 	Module                          = wiring.Module
 )
 
-const (
-	AcquisitionPending   = domain.AcquisitionPending
-	AcquisitionReady     = domain.AcquisitionReady
-	AcquisitionFailed    = domain.AcquisitionFailed
-	EventFailPending     = domain.EventFailPending
-	EventMarkFailed      = domain.EventMarkFailed
-	EventMarkReady       = domain.EventMarkReady
-	EventReplaceAudio    = domain.EventReplaceAudio
-	EventRevertToPending = domain.EventRevertToPending
-)
-
 var (
 	ErrTrackNotFound                   = domain.ErrTrackNotFound
-	ErrIllegalAcquisitionTransition    = domain.ErrIllegalAcquisitionTransition
 	ErrDBTransient                     = domain.ErrDBTransient
 	ErrTrackVersionConflict            = domain.ErrTrackVersionConflict
 	ErrTrackFenceSuperseded            = domain.ErrTrackFenceSuperseded
-	AcquisitionStatuses                = domain.AcquisitionStatuses
 	ClaimableStatuses                  = domain.ClaimableStatuses
 	RetryableStatuses                  = domain.RetryableStatuses
 	UpgradableStatuses                 = domain.UpgradableStatuses

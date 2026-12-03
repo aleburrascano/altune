@@ -125,25 +125,15 @@ type postgresLedger struct {
 	store *library.PostgresTrackRepository
 }
 
-var downloadStatusOf = map[download.TrackStatus]library.DownloadStatus{
-	download.TrackPending: library.AcquisitionPending,
-	download.TrackReady:   library.AcquisitionReady,
-	download.TrackFailed:  library.AcquisitionFailed,
-}
-
 func (l postgresLedger) AddTrack(t *testing.T, snapshot download.TrackSnapshot) {
 	t.Helper()
 	track, err := librarytest.NewTrack(librarytest.NewTrackInput{UserId: snapshot.UserId, Title: snapshot.Title, Artist: snapshot.Artist, Album: snapshot.Album}, time.Now, ids.Real)
 	if err != nil {
 		t.Fatalf("new track: %v", err)
 	}
-	status, known := downloadStatusOf[snapshot.Status]
-	if !known {
-		t.Fatalf("no library status is mapped for download status %v", snapshot.Status)
-	}
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
 		s.ID = snapshot.ID
-		s.DownloadStatus = status
+		s.DownloadStatus = snapshot.Status
 		s.AudioRef = snapshot.AudioRef
 		s.DurationSeconds = snapshot.StoredDurationSeconds
 	})
