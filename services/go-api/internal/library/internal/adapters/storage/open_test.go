@@ -140,14 +140,55 @@ func TestNewAudioStore_AStalledMountRefusesNewCallsInsteadOfPilingUpGoroutines(t
 		}
 	}
 
-	if timedOut != storage.MaxInFlightFilesystemCalls || refused != callers-storage.MaxInFlightFilesystemCalls {
-		t.Fatalf("timed out %d and refused %d, want %d timed out and %d refused", timedOut, refused, storage.MaxInFlightFilesystemCalls, callers-storage.MaxInFlightFilesystemCalls)
+	if got := metrics.abandoned.Load(); got != storage.MaxInFlightFilesystemCalls {
+		t.Errorf("calls that held a slot = %d, want exactly %d", got, storage.MaxInFlightFilesystemCalls)
 	}
 	if got := metrics.refused.Load(); got != int64(refused) {
 		t.Errorf("refused-call metric = %d, want %d", got, refused)
 	}
-	if got := metrics.abandoned.Load(); got != int64(timedOut) {
-		t.Errorf("abandoned-call metric = %d, want %d", got, timedOut)
+	if timedOut+refused != callers {
+		t.Errorf("timed out %d and refused %d, want %d callers in all", timedOut, refused, callers)
+	}
+	if timedOut < storage.MaxInFlightFilesystemCalls {
+		t.Errorf("timed out %d, want at least the %d that held a slot", timedOut, storage.MaxInFlightFilesystemCalls)
+	}
+}
+
+func TestNewAudioStore_ACallWhoseDeadlinePassedBeforeItReachesAFullGateTimesOutWithoutHoldingASlot(t *testing.T) {
+	dir := t.TempDir()
+	metrics := &countingFSCallMetrics{}
+	store, err := storage.NewAudioStore(storage.Settings{MusicDir: dir, MusicDirTimeout: 50 * time.Millisecond}, slog.Default(), metrics)
+	if err != nil {
+		t.Fatalf("NewAudioStore: %v", err)
+	}
+	makeStalledAudio(t, dir, "stalled.opus")
+	errs := make(chan error, storage.MaxInFlightFilesystemCalls)
+	for range storage.MaxInFlightFilesystemCalls {
+		go func() {
+			_, _, err := store.Stream(context.Background(), "stalled.opus")
+			errs <- err
+		}()
+	}
+	for range storage.MaxInFlightFilesystemCalls {
+		select {
+		case <-errs:
+		case <-time.After(stallHangGuard):
+			t.Fatal("a Stream call on a stalled mount never returned")
+		}
+	}
+	expired, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancel()
+
+	_, _, err = store.Stream(expired, "stalled.opus")
+
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Stream with an expired deadline on a full gate = %v, want context.DeadlineExceeded", err)
+	}
+	if got := metrics.abandoned.Load(); got != storage.MaxInFlightFilesystemCalls {
+		t.Errorf("abandoned-call metric = %d, want %d: the expired call held no slot", got, storage.MaxInFlightFilesystemCalls)
+	}
+	if got := metrics.refused.Load(); got != 0 {
+		t.Errorf("refused-call metric = %d, want 0", got)
 	}
 }
 
