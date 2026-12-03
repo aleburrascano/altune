@@ -44,12 +44,15 @@ ruleTester.run('no-handwritten-wire-literals', rule, {
     { code: 'const playlist = { id: 1, name: "p" };', options },
     {
       code: `const trackResponseFactory = Factory.define(() => (${TRACK}));`,
+      filename: 'jest/factories.ts',
       options,
     },
     {
       code: `const factory = Factory.define(({ params }) => { return { tracks: [${TRACK}] }; });`,
+      filename: 'jest/factories.ts',
       options,
     },
+    { code: "const partial = { id: 't1', title: 'A', artist: 'B' };", options },
     { code: `const track = ${TRACK};`, options: [{ types: {} }] },
     { code: `expect(result).toEqual(${TRACK});`, options },
     { code: `expect(result).toEqual([${TRACK}]);`, options },
@@ -107,6 +110,17 @@ ruleTester.run('no-handwritten-wire-literals', rule, {
     },
     {
       code: `const track = make(${TRACK});`,
+      options,
+      errors: [{ messageId: 'literal' }],
+    },
+    {
+      code: `cache.create(${TRACK});`,
+      options,
+      errors: [{ messageId: 'literal' }],
+    },
+    {
+      code: `const trackResponseFactory = Factory.define(() => (${TRACK}));`,
+      filename: '__tests__/x.test.ts',
       options,
       errors: [{ messageId: 'literal' }],
     },

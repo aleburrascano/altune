@@ -1,7 +1,6 @@
 import { expectType, type IsAssignable, type Not } from '@testing/typeAssertions';
 import { QueryClient, type InfiniteData } from '@tanstack/react-query';
-import { partialOf } from '@testing/typedDoubles';
-import { trackResponseFactory } from '@testing/factories';
+import { listTracksResponseFactory, trackResponseFactory } from '@testing/factories';
 import { asPlaylistId, asTrackId } from '@shared/catalog';
 import type { PlaylistDetailResponse, ListTracksResponse, TrackResponse } from '@shared/catalog';
 import { libraryKeys, playlistKeys } from '@shared/query';
@@ -680,12 +679,10 @@ describe('removeTrackFromCaches', () => {
   it('clears the track from every query cache', () => {
     const client = new QueryClient();
     const id = asTrackId('target');
-    client.setQueryData<ListTracksResponse>(
-      libraryKeys.lookup('q'),
-      partialOf<ListTracksResponse>({ items: [{ id }], total: 1 }),
-    );
+    const page = listTracksResponseFactory.build({ items: [trackResponseFactory.build({ id })] });
+    client.setQueryData<ListTracksResponse>(libraryKeys.lookup('q'), page);
     client.setQueryData<InfiniteData<ListTracksResponse>>(libraryKeys.tracks('q', 'sort'), {
-      pages: [partialOf<ListTracksResponse>({ items: [{ id }], total: 1 })],
+      pages: [page],
       pageParams: [0],
     });
     removeTrackFromCaches(client, id);

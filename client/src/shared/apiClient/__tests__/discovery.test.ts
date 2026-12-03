@@ -760,14 +760,9 @@ describe('wire parsing', () => {
 
   describe('a symbol-only artist, whose normalized favorite_key is empty', () => {
     it('is kept without a favorite_key instead of failing the whole search', async () => {
-      const parsed = await parsedSearch({
-        query: 'q',
-        query_norm: 'q',
-        providers: [],
-        partial: false,
-        cache: { hit: false, fetched_at: null },
-        results: [fullResult({ title: '!!!', favorite_key: '' })],
-      });
+      const parsed = await parsedSearch(
+        bareSearchResponse({ results: [fullResult({ title: '!!!', favorite_key: '' })] }),
+      );
 
       expect(parsed.results).toHaveLength(1);
       expect(parsed.results[0]!.title).toBe('!!!');
@@ -777,18 +772,15 @@ describe('wire parsing', () => {
     it('is logged once per such result, naming the field and the running count and not the title', async () => {
       const logs = recordLogs();
 
-      await parsedSearch({
-        query: 'q',
-        query_norm: 'q',
-        providers: [],
-        partial: false,
-        cache: { hit: false, fetched_at: null },
-        results: [
-          fullResult({ title: 'Hidden Title One', favorite_key: '' }),
-          fullResult({ title: 'Kept', favorite_key: 'kept' }),
-          fullResult({ title: 'Hidden Title Two', favorite_key: '' }),
-        ],
-      });
+      await parsedSearch(
+        bareSearchResponse({
+          results: [
+            fullResult({ title: 'Hidden Title One', favorite_key: '' }),
+            fullResult({ title: 'Kept', favorite_key: 'kept' }),
+            fullResult({ title: 'Hidden Title Two', favorite_key: '' }),
+          ],
+        }),
+      );
 
       expect(logs.warnings).toEqual([
         [
@@ -809,13 +801,9 @@ describe('wire parsing', () => {
     let parsed: DiscoverySearchResponse;
 
     beforeEach(async () => {
-      parsed = await parsedSearch({
-        query: 'q',
-        query_norm: 'q',
-        providers: [],
-        partial: false,
-        cache: { hit: false, fetched_at: null },
-      });
+      parsed = await parsedSearch(
+        without(bareSearchResponse(), 'results', 'sections', 'offset', 'has_more', 'total'),
+      );
     });
 
     it('defaults results, sections, offset, has_more, and total (to results.length) rather than throwing', () => {

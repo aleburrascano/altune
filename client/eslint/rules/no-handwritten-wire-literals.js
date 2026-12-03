@@ -7,10 +7,12 @@ function keyName(property) {
   return null;
 }
 
-function isBuilderCall(call) {
+function isBuilderCall(call, builderNames) {
   return (
     call.type === 'CallExpression' &&
     call.callee.type === 'MemberExpression' &&
+    call.callee.object.type === 'Identifier' &&
+    builderNames.has(call.callee.object.name) &&
     call.callee.property.type === 'Identifier' &&
     BUILD_METHODS.has(call.callee.property.name)
   );
@@ -52,9 +54,11 @@ function isInsideExpectation(node) {
   return false;
 }
 
-function isOverrideOfBuilder(node) {
-  return isBuilderCall(node.parent) && node.parent.arguments.includes(node);
+function isOverrideOfBuilder(node, builderNames) {
+  return isBuilderCall(node.parent, builderNames) && node.parent.arguments.includes(node);
 }
+
+const FACTORY_HOME = /(^|[\\/])jest[\\/]factories\.ts$/;
 
 module.exports = {
   meta: {
@@ -91,9 +95,12 @@ module.exports = {
       builder: spec.builder,
       keys: spec.keys,
     }));
+    const builderNames = new Set(wireTypes.map((wireType) => wireType.builder));
+    const inFactoryHome = FACTORY_HOME.test(context.filename);
     return {
       ObjectExpression(node) {
-        if (isOverrideOfBuilder(node) || isInsideFactoryDefinition(node)) return;
+        if (isOverrideOfBuilder(node, builderNames)) return;
+        if (inFactoryHome && isInsideFactoryDefinition(node)) return;
         if (isInsideExpectation(node)) return;
         const written = new Set(node.properties.map(keyName));
         const matching = wireTypes.filter((wireType) =>
