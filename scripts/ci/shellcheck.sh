@@ -12,8 +12,16 @@ root=$(CDPATH='' cd -- "$(dirname "$0")/../.." >/dev/null 2>&1 && git rev-parse 
   || { echo "shellcheck: no git checkout was found above $(dirname "$0"), so nothing was checked" >&2; exit 2; }
 cd "$root"
 
-command -v shellcheck >/dev/null 2>&1 \
-  || { echo "shellcheck: shellcheck is not installed or not on PATH (apt install shellcheck), so nothing was checked" >&2; exit 3; }
+. "$root/scripts/ci/shellcheck.pin"
+cache=${SHELLCHECK_CACHE:-$root/.cache/shellcheck}
+bin=$cache/$shellcheck_version/shellcheck
+install_hint="bash scripts/ci/shellcheck-install.sh"
+
+[ -x "$bin" ] \
+  || { echo "shellcheck: shellcheck $shellcheck_version is not installed at $bin, so nothing was checked; install it with: $install_hint" >&2; exit 3; }
+found=$("$bin" --version 2>/dev/null | awk '/^version:/{print $2}') || found=''
+[ "$found" = "$shellcheck_version" ] \
+  || { echo "shellcheck: $bin reports version ${found:-none}, but $shellcheck_version is pinned, so nothing was checked; install the pinned version with: $install_hint" >&2; exit 3; }
 
 scripts=()
 while IFS= read -r -d '' file; do
@@ -33,5 +41,5 @@ done < <(git ls-files -z)
 
 [ ${#scripts[@]} -gt 0 ] || { echo "shellcheck: found no tracked shell scripts in $root, so nothing was checked" >&2; exit 2; }
 
-shellcheck -x -P SCRIPTDIR -P "$deploy_source_root" "${scripts[@]}"
+"$bin" -x -P SCRIPTDIR -P "$deploy_source_root" "${scripts[@]}"
 echo "shellcheck: ${#scripts[@]} shell scripts, no findings"
