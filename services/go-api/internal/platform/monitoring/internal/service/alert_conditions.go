@@ -19,6 +19,7 @@ type AlertSources struct {
 	Jobs             ports.JobHealthReader
 	Requests         ports.RequestLatencyReader
 	ClientSLI        ports.ClientSLIReader
+	PostgresHealth   ports.PostgresHealthReader
 	Clock            clock.Func
 }
 
@@ -40,6 +41,7 @@ func AlertConditions(s AlertSources) ([]domain.Condition, error) {
 		youTubeCookiesCondition(s.Sessions),
 	}
 	conditions = append(conditions, sloBurnConditions(s.Requests, s.ClientSLI, s.Clock)...)
+	conditions = append(conditions, postgresConditions(s.PostgresHealth, s.Clock)...)
 	for _, name := range s.Jobs.Alertable() {
 		conditions = append(conditions, jobCondition(name, s.Jobs))
 	}

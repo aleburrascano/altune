@@ -1386,6 +1386,26 @@ func TestLoad_AlertWebhookURLOptionalAndTrimmed(t *testing.T) {
 	}
 }
 
+func TestLoad_PostgresHealthIsOffUnlessAskedFor(t *testing.T) {
+	setEnv(t, validConfigEnv(nil))
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatalf("Load = %v", err)
+	}
+	if cfg.PostgresHealthEnabled {
+		t.Error("PostgresHealthEnabled defaults to true, want false so a Supabase-hosted tier never reads pg_ls_waldir")
+	}
+
+	setEnv(t, validConfigEnv(map[string]string{"POSTGRES_HEALTH_ENABLED": "true"}))
+	cfg, err = config.Load()
+	if err != nil {
+		t.Fatalf("Load = %v", err)
+	}
+	if !cfg.PostgresHealthEnabled {
+		t.Error("POSTGRES_HEALTH_ENABLED=true did not turn the monitor on")
+	}
+}
+
 const testResendKey = "re_TESTKEY_never_in_output"
 
 func TestLoad_AlertEmailSettingsAreTrimmedAndTurnEmailOn(t *testing.T) {

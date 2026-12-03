@@ -28,6 +28,20 @@ type clientSLIQuery struct {
 	UntilMs int64 `query:"until_ms" minimum:"1" maximum:"9007199254740992"`
 }
 
+type postgresLimitsDTO struct {
+	WALBytes     int64 `json:"wal_bytes"`
+	ArchiveReady int   `json:"archive_ready"`
+}
+
+type postgresHealthResponse struct {
+	CheckedAtMs     int64             `json:"checked_at_ms"`
+	WALBytes        int64             `json:"wal_bytes"`
+	ArchiveReady    int               `json:"archive_ready"`
+	ArchiverFailing bool              `json:"archiver_failing"`
+	Limits          postgresLimitsDTO `json:"limits"`
+	Breaches        []string          `json:"breaches"`
+}
+
 type tapEventDTO struct {
 	Type      string           `json:"type"`
 	Timestamp time.Time        `json:"timestamp"`

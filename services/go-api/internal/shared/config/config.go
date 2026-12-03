@@ -129,6 +129,7 @@ type Config struct {
 
 	OverseerPrincipalID string `env:"OVERSEER_PRINCIPAL_ID"`
 
+	PostgresHealthEnabled      bool    `env:"POSTGRES_HEALTH_ENABLED" envDefault:"false"`
 	EvalMeterEnabled           bool    `env:"EVAL_METER_ENABLED" envDefault:"false"`
 	TailDemotionEnabled        bool    `env:"TAIL_DEMOTION_ENABLED" envDefault:"false"`
 	CrossKindProminenceEnabled bool    `env:"CROSS_KIND_PROMINENCE_ENABLED" envDefault:"true"`
