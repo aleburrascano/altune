@@ -534,13 +534,18 @@ func TestPostgresTrackRepo_ListAlbumsForUser_PagesCoverEveryTiedGroupOnce(t *tes
 				seen[g.Key]++
 			}
 		}
-		if len(seen) != tiedGroupCount {
-			t.Errorf("sort=%s: pages covered %d groups, want %d", sort, len(seen), tiedGroupCount)
-		}
-		for key, n := range seen {
-			if n != 1 {
-				t.Errorf("sort=%s: group %q returned %d times, want 1", sort, key, n)
-			}
+		requireEveryTiedGroupOnce(t, sort, seen)
+	}
+}
+
+func requireEveryTiedGroupOnce(t *testing.T, sort domain.LibrarySort, seen map[string]int) {
+	t.Helper()
+	if len(seen) != tiedGroupCount {
+		t.Errorf("sort=%s: pages covered %d groups, want %d", sort, len(seen), tiedGroupCount)
+	}
+	for key, n := range seen {
+		if n != 1 {
+			t.Errorf("sort=%s: group %q returned %d times, want 1", sort, key, n)
 		}
 	}
 }

@@ -389,6 +389,14 @@ func validateRecordingLabel(mbid MBID, title, album string) (recordingLabel, err
 	return recordingLabel{mbid: normalizedMBID, title: title, album: resolved}, nil
 }
 
+func validateOptionalYear(year int, wallClock clock.Func) error {
+	if year == 0 {
+		return nil
+	}
+	_, err := NewYear(year, wallClock())
+	return err
+}
+
 func (t *Track) RelabelAsRecording(mbid MBID, title, album string, year int, isrc string, duration music.TrackLength, wallClock clock.Func) error {
 	if wallClock == nil {
 		return ErrTrackTimestampClockRequired
@@ -397,10 +405,8 @@ func (t *Track) RelabelAsRecording(mbid MBID, title, album string, year int, isr
 	if err != nil {
 		return err
 	}
-	if year != 0 {
-		if _, err := NewYear(year, wallClock()); err != nil {
-			return err
-		}
+	if err := validateOptionalYear(year, wallClock); err != nil {
+		return err
 	}
 	t.title = label.title
 	t.album = label.album

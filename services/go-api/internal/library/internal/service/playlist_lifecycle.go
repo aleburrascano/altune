@@ -44,17 +44,12 @@ func MustNewPlaylistLifecycleService(playlistRepo ports.PlaylistLifecycleReposit
 }
 
 func (s *PlaylistLifecycleService) Create(ctx context.Context, userId ids.UserId, name string, idempotencyKey *string) (*domain.Playlist, bool, error) {
-	if idempotencyKey != nil {
-		if err := domain.ValidateIdempotencyKey(*idempotencyKey); err != nil {
-			return nil, false, fmt.Errorf("validate idempotency key: %w", err)
-		}
-		existing, found, err := s.playlistRepo.GetByIdempotencyKey(ctx, userId, *idempotencyKey)
-		if err != nil {
-			return nil, false, wrapRepoError(ctx, "find playlist by idempotency key", err)
-		}
-		if found {
-			return existing, false, nil
-		}
+	existing, found, err := s.replayKeyed(ctx, userId, idempotencyKey)
+	if err != nil {
+		return nil, false, err
+	}
+	if found {
+		return existing, false, nil
 	}
 	playlist, err := domain.NewPlaylist(userId, name, s.now(), s.source)
 	if err != nil {
@@ -77,6 +72,20 @@ func (s *PlaylistLifecycleService) Create(ctx context.Context, userId ids.UserId
 		Name:       stored.Name,
 	})
 	return stored, true, nil
+}
+
+func (s *PlaylistLifecycleService) replayKeyed(ctx context.Context, userId ids.UserId, idempotencyKey *string) (*domain.Playlist, bool, error) {
+	if idempotencyKey == nil {
+		return nil, false, nil
+	}
+	if err := domain.ValidateIdempotencyKey(*idempotencyKey); err != nil {
+		return nil, false, fmt.Errorf("validate idempotency key: %w", err)
+	}
+	existing, found, err := s.playlistRepo.GetByIdempotencyKey(ctx, userId, *idempotencyKey)
+	if err != nil {
+		return nil, false, wrapRepoError(ctx, "find playlist by idempotency key", err)
+	}
+	return existing, found, nil
 }
 
 func (s *PlaylistLifecycleService) store(ctx context.Context, playlist *domain.Playlist, idempotencyKey *string) (*domain.Playlist, bool, error) {

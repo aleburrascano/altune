@@ -10,7 +10,6 @@ import (
 	"altune/go-api/internal/shared/music"
 	"altune/go-api/internal/shared/timingtest"
 	"errors"
-	"strings"
 	"testing"
 )
 
@@ -82,18 +81,7 @@ func TestDeleteTrackService_Execute(t *testing.T) {
 
 			err := svc.Execute(ctx, userId, trackId)
 
-			if tt.wantErr != nil {
-				if err == nil {
-					t.Fatalf("expected error %v, got nil", tt.wantErr)
-				}
-				if !errors.Is(err, tt.wantErr) && !strings.Contains(err.Error(), tt.wantErr.Error()) {
-					t.Fatalf("error = %v, want %v", err, tt.wantErr)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			librarytest.RefusedWith(t, err, tt.wantErr)
 		})
 	}
 }

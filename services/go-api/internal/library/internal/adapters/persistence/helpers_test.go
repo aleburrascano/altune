@@ -52,6 +52,15 @@ func seedTrackForDB(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userI
 	return track.ID()
 }
 
+func seedTracksForDB(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, n int) []domain.TrackId {
+	t.Helper()
+	trackIds := make([]domain.TrackId, n)
+	for i := range trackIds {
+		trackIds[i] = seedTrackForDB(ctx, t, pool, userId)
+	}
+	return trackIds
+}
+
 func cleanupPlaylist(ctx context.Context, t *testing.T, pool *pgxpool.Pool, id domain.PlaylistId, userId sharedids.UserId) {
 	t.Helper()
 	t.Cleanup(func() {

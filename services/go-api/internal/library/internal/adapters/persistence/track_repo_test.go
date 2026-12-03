@@ -13,6 +13,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"strings"
 	"sync"
 	"testing"
@@ -265,53 +266,43 @@ func TestPostgresTrackRepo_UpdateDoesNotClobberConcurrentMetadataEdit(t *testing
 	}
 }
 
+func requireLoadedTrack(ctx context.Context, t *testing.T, repo *persistence.PostgresTrackRepository, id domain.TrackId, userId ids.UserId, who string) *domain.Track {
+	t.Helper()
+	got, err := repo.GetByID(ctx, id, userId)
+	if err != nil || got == nil {
+		t.Fatalf("GetByID (%s) got=%v err=%v", who, got, err)
+	}
+	return got
+}
+
 func TestPostgresTrackRepo_Update_SameColumnCASMiss(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	track := librarytest.Track(t, librarytest.WithUser(userId))
-	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
-	if _, _, err := repo.Add(ctx, track); err != nil {
-		t.Fatalf("Add() error = %v", err)
-	}
+	trackId := seedTrackForDB(ctx, t, pool, userId)
 
-	writerA, err := repo.GetByID(ctx, track.ID(), userId)
-	if err != nil || writerA == nil {
-		t.Fatalf("GetByID (writer A) got=%v err=%v", writerA, err)
-	}
-	writerB, err := repo.GetByID(ctx, track.ID(), userId)
-	if err != nil || writerB == nil {
-		t.Fatalf("GetByID (writer B) got=%v err=%v", writerB, err)
-	}
+	writerA := requireLoadedTrack(ctx, t, repo, trackId, userId, "writer A")
+	writerB := requireLoadedTrack(ctx, t, repo, trackId, userId, "writer B")
 	if writerA.Version() != writerB.Version() {
 		t.Fatalf("writers read different versions: A=%d B=%d", writerA.Version(), writerB.Version())
 	}
 
 	refA := "s3://bucket/winner-" + ids.Real().String() + ".opus"
-	if err := writerA.MarkReady(refA, ids.Real); err != nil {
-		t.Fatalf("writer A MarkReady: %v", err)
-	}
-	if err := repo.Update(ctx, writerA, writerA.Version()); err != nil {
-		t.Fatalf("writer A Update() error = %v, want success", err)
-	}
+	requireNoError(t, "writer A MarkReady", writerA.MarkReady(refA, ids.Real))
+	requireNoError(t, "writer A Update", repo.Update(ctx, writerA, writerA.Version()))
 	if writerA.Version() == writerB.Version() {
 		t.Errorf("winning Update did not advance the row version (still %d)", writerA.Version())
 	}
 
-	if err := writerB.MarkFailed("stale settle from a racing writer"); err != nil {
-		t.Fatalf("writer B MarkFailed: %v", err)
-	}
-	err = repo.Update(ctx, writerB, writerB.Version())
+	requireNoError(t, "writer B MarkFailed", writerB.MarkFailed("stale settle from a racing writer"))
+	err := repo.Update(ctx, writerB, writerB.Version())
 	if !errors.Is(err, domain.ErrTrackVersionConflict) {
 		t.Fatalf("writer B Update() error = %v, want catalog.ErrTrackVersionConflict", err)
 	}
 
-	got, err := repo.GetByID(ctx, track.ID(), userId)
-	if err != nil || got == nil {
-		t.Fatalf("GetByID after race: got=%v err=%v", got, err)
-	}
+	got := requireLoadedTrack(ctx, t, repo, trackId, userId, "after race")
 	if got.DownloadStatus() != domain.AcquisitionReady {
 		t.Errorf("AcquisitionStatus = %v, want ready: writer B's stale settle clobbered the winner", got.DownloadStatus())
 	}
@@ -509,39 +500,12 @@ func TestPostgresTrackRepo_Delete_EvictsFromAllPlaylists(t *testing.T) {
 	ctx := t.Context()
 	userId := ids.NewUserId(ids.Real())
 
-	trackA := librarytest.Track(t, librarytest.WithUser(userId))
-	trackB := librarytest.Track(t, librarytest.WithUser(userId))
-	trackC := librarytest.Track(t, librarytest.WithUser(userId))
-	for _, tr := range []*domain.Track{trackA, trackB, trackC} {
-		cleanupTrack(t.Context(), t, pool, tr.ID(), userId)
-		if _, _, err := trackRepo.Add(ctx, tr); err != nil {
-			t.Fatalf("Add track: %v", err)
-		}
-	}
+	tracks := seedTracksForDB(ctx, t, pool, userId, 3)
+	trackA, trackB, trackC := tracks[0], tracks[1], tracks[2]
+	p1 := seedPlaylistHolding(ctx, t, pool, playlistRepo, userId, trackA, trackB, trackC)
+	p2 := seedPlaylistHolding(ctx, t, pool, playlistRepo, userId, trackB, trackC)
 
-	p1 := newTestPlaylistForDB(t, userId)
-	cleanupPlaylist(t.Context(), t, pool, p1.ID, userId)
-	if err := playlistRepo.Create(ctx, p1); err != nil {
-		t.Fatalf("Create p1: %v", err)
-	}
-	for _, tr := range []*domain.Track{trackA, trackB, trackC} {
-		if err := playlistRepo.AddTrack(ctx, userId, p1.ID, tr.ID()); err != nil {
-			t.Fatalf("AddTrack p1: %v", err)
-		}
-	}
-
-	p2 := newTestPlaylistForDB(t, userId)
-	cleanupPlaylist(t.Context(), t, pool, p2.ID, userId)
-	if err := playlistRepo.Create(ctx, p2); err != nil {
-		t.Fatalf("Create p2: %v", err)
-	}
-	for _, tr := range []*domain.Track{trackB, trackC} {
-		if err := playlistRepo.AddTrack(ctx, userId, p2.ID, tr.ID()); err != nil {
-			t.Fatalf("AddTrack p2: %v", err)
-		}
-	}
-
-	deleted, _, err := trackRepo.Delete(ctx, trackB.ID(), userId)
+	deleted, _, err := trackRepo.Delete(ctx, trackB, userId)
 	if err != nil {
 		t.Fatalf("Delete(trackB) error = %v", err)
 	}
@@ -549,30 +513,29 @@ func TestPostgresTrackRepo_Delete_EvictsFromAllPlaylists(t *testing.T) {
 		t.Fatal("Delete(trackB) deleted = false, want true")
 	}
 
-	p1Pos := rawPlaylistPositions(t, pool, p1.ID)
-	wantP1 := map[uuid.UUID]int{trackA.ID().UUID(): 0, trackC.ID().UUID(): 2}
-	if _, present := p1Pos[trackB.ID().UUID()]; present {
-		t.Error("trackB still present in p1 after delete")
+	wantP1 := map[uuid.UUID]int{trackA.UUID(): 0, trackC.UUID(): 2}
+	if got := rawPlaylistPositions(t, pool, p1.ID); !maps.Equal(got, wantP1) {
+		t.Errorf("p1 positions = %v, want %v (trackB evicted, the rest keep their slots)", got, wantP1)
 	}
-	for id, want := range wantP1 {
-		if got, ok := p1Pos[id]; !ok || got != want {
-			t.Errorf("p1 position for %v = %d (present=%v), want %d", id, got, ok, want)
+	wantP2 := map[uuid.UUID]int{trackC.UUID(): 1}
+	if got := rawPlaylistPositions(t, pool, p2.ID); !maps.Equal(got, wantP2) {
+		t.Errorf("p2 positions = %v, want %v (trackB evicted)", got, wantP2)
+	}
+}
+
+func seedPlaylistHolding(ctx context.Context, t *testing.T, pool *pgxpool.Pool, repo *persistence.PostgresPlaylistRepository, userId ids.UserId, trackIds ...domain.TrackId) *domain.Playlist {
+	t.Helper()
+	pl := newTestPlaylistForDB(t, userId)
+	cleanupPlaylist(ctx, t, pool, pl.ID, userId)
+	if err := repo.Create(ctx, pl); err != nil {
+		t.Fatalf("Create playlist: %v", err)
+	}
+	for _, id := range trackIds {
+		if err := repo.AddTrack(ctx, userId, pl.ID, id); err != nil {
+			t.Fatalf("AddTrack: %v", err)
 		}
 	}
-	if len(p1Pos) != 2 {
-		t.Errorf("p1 membership count = %d, want 2", len(p1Pos))
-	}
-
-	p2Pos := rawPlaylistPositions(t, pool, p2.ID)
-	if _, present := p2Pos[trackB.ID().UUID()]; present {
-		t.Error("trackB still present in p2 after delete")
-	}
-	if got, ok := p2Pos[trackC.ID().UUID()]; !ok || got != 1 {
-		t.Errorf("p2 position for trackC = %d (present=%v), want 1", got, ok)
-	}
-	if len(p2Pos) != 1 {
-		t.Errorf("p2 membership count = %d, want 1", len(p2Pos))
-	}
+	return pl
 }
 
 func TestPostgresTrackRepo_GetByID_NotFound(t *testing.T) {
@@ -1050,10 +1013,7 @@ func TestPostgresTrackRepo_RoundTripsTheCatalogIdentity(t *testing.T) {
 		}
 	}
 
-	got, err := repo.GetByID(ctx, pinned.ID(), userId)
-	if err != nil || got == nil {
-		t.Fatalf("GetByID() = %v, %v", got, err)
-	}
+	got := requireLoadedTrack(ctx, t, repo, pinned.ID(), userId, "pinned")
 	if got.CatalogMBID() == nil || *got.CatalogMBID() != mbid {
 		t.Errorf("CatalogMBID = %v, want %q", got.CatalogMBID(), mbid)
 	}
@@ -1064,10 +1024,7 @@ func TestPostgresTrackRepo_RoundTripsTheCatalogIdentity(t *testing.T) {
 		t.Errorf("CatalogSources = %+v, want %+v", got.CatalogSources(), sources)
 	}
 
-	unpinned, err := repo.GetByID(ctx, bare.ID(), userId)
-	if err != nil || unpinned == nil {
-		t.Fatalf("GetByID(bare) = %v, %v", unpinned, err)
-	}
+	unpinned := requireLoadedTrack(ctx, t, repo, bare.ID(), userId, "bare")
 	if unpinned.CatalogMBID() != nil || unpinned.CatalogExplicit() != nil || len(unpinned.CatalogSources()) != 0 {
 		t.Errorf("a track added without identity must read back empty, got %+v %+v %+v",
 			unpinned.CatalogMBID(), unpinned.CatalogExplicit(), unpinned.CatalogSources())
@@ -1127,26 +1084,14 @@ func TestPostgresTrackRepo_UpdateOfARelabelledTrackPersistsTheSixLabelColumns(t 
 	if _, _, err := repo.Add(ctx, track); err != nil {
 		t.Fatalf("Add() error = %v", err)
 	}
-	loaded, err := repo.GetByID(ctx, track.ID(), userId)
-	if err != nil || loaded == nil {
-		t.Fatalf("GetByID: got=%v err=%v", loaded, err)
-	}
+	loaded := requireLoadedTrack(ctx, t, repo, track.ID(), userId, "before update")
 
 	const mbid = "25d68187-ee71-4f06-9e58-0b49d66bf8a8"
-	if err := loaded.RelabelAsRecording(mbid, "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", music.KnownTrackLength(194), clock.Now); err != nil {
-		t.Fatal(err)
-	}
-	if err := loaded.MarkReady("s3://bucket/test-"+ids.Real().String()+".opus", ids.Real); err != nil {
-		t.Fatal(err)
-	}
-	if err := repo.Update(ctx, loaded, loaded.Version()); err != nil {
-		t.Fatalf("Update() error = %v", err)
-	}
+	requireNoError(t, "RelabelAsRecording", loaded.RelabelAsRecording(mbid, "It’s Only Love (classic version)", "It’s Only Love", 2025, "IETLH2500023", music.KnownTrackLength(194), clock.Now))
+	requireNoError(t, "MarkReady", loaded.MarkReady("s3://bucket/test-"+ids.Real().String()+".opus", ids.Real))
+	requireNoError(t, "Update", repo.Update(ctx, loaded, loaded.Version()))
 
-	got, err := repo.GetByID(ctx, track.ID(), userId)
-	if err != nil || got == nil {
-		t.Fatalf("GetByID after update: got=%v err=%v", got, err)
-	}
+	got := requireLoadedTrack(ctx, t, repo, track.ID(), userId, "after update")
 	if got.Title() != "It’s Only Love (classic version)" || got.Album() != "It’s Only Love" {
 		t.Errorf("title/album = %q / %q", got.Title(), got.Album())
 	}

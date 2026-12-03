@@ -14,6 +14,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -52,10 +53,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 		manual := newManualClock()
 		svc := service.MustNewBackfillFeaturedService(repo, repo, resolver, manual.Now, service.BackfillSettings{})
 
-		res, err := svc.Execute(ctx, userId, 0)
-		if err != nil {
-			t.Fatalf("Execute: %v", err)
-		}
+		res := requireBackfilled(ctx, t, svc, userId)
 		if res.Scanned != 2 || res.Updated != 1 {
 			t.Fatalf("result = %+v, want scanned 2 updated 1", res)
 		}
@@ -64,10 +62,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 		}
 
 		manual.Advance(backfillCooldown)
-		res2, err := svc.Execute(ctx, userId, 0)
-		if err != nil {
-			t.Fatalf("second Execute: %v", err)
-		}
+		res2 := requireBackfilled(ctx, t, svc, userId)
 		if res2.Updated != 1 || len(t1.FeaturedArtists()) != 1 {
 			t.Errorf("re-run not idempotent: %+v / %+v", res2, t1.FeaturedArtists())
 		}
@@ -77,10 +72,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 		repo := memory.NewTrackRepo()
 		repo.Seed(librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("X")))
 		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{Err: errors.New("provider down")}, clock.Now, service.BackfillSettings{})
-		res, err := svc.Execute(ctx, userId, 0)
-		if err != nil {
-			t.Fatalf("expected nil error, got %v", err)
-		}
+		res := requireBackfilled(ctx, t, svc, userId)
 		if res.Scanned != 1 || res.Updated != 0 {
 			t.Fatalf("result = %+v", res)
 		}
@@ -90,14 +82,17 @@ func TestBackfillFeaturedService(t *testing.T) {
 		repo := memory.NewTrackRepo()
 		repo.Seed(librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("X")))
 		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{Err: errors.New("provider down")}, clock.Now, service.BackfillSettings{})
-		res, err := svc.Execute(ctx, userId, 0)
-		if err != nil {
-			t.Fatalf("expected nil error, got %v", err)
-		}
+		res := requireBackfilled(ctx, t, svc, userId)
 		if res.Failed != 1 {
 			t.Fatalf("result = %+v, want failed 1", res)
 		}
 	})
+
+}
+
+func TestBackfillFeaturedService_IsolatesPersistenceFailures(t *testing.T) {
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	t.Run("per-track persistence error is isolated, not fatal", func(t *testing.T) {
 		t1 := librarytest.Track(t, librarytest.WithUser(userId), librarytest.WithTitle("Track 1"))
@@ -120,23 +115,20 @@ func TestBackfillFeaturedService(t *testing.T) {
 		}}
 		svc := service.MustNewBackfillFeaturedService(repo, repo, resolver, clock.Now, service.BackfillSettings{})
 
-		res, err := svc.Execute(ctx, userId, 0)
-		if err != nil {
-			t.Fatalf("a single persistence failure must not abort the job, got %v", err)
-		}
-		if res.Scanned != 3 {
-			t.Fatalf("result = %+v, want scanned 3 (all tracks visited)", res)
-		}
-		if res.Updated != 2 {
-			t.Fatalf("result = %+v, want updated 2 (t1 and t3 persisted around t2's failure)", res)
-		}
-		if res.Failed != 1 {
-			t.Fatalf("result = %+v, want failed 1 (only t2)", res)
+		res := requireBackfilled(ctx, t, svc, userId)
+		if res.Scanned != 3 || res.Updated != 2 || res.Failed != 1 {
+			t.Fatalf("result = %+v, want scanned 3 (all visited), updated 2 (t1 and t3 around t2's failure), failed 1 (only t2)", res)
 		}
 		if len(t3.FeaturedArtists()) != 1 || t3.FeaturedArtists()[0].Name != "Guest 3" {
 			t.Errorf("t3 featured = %+v, want it persisted after t2's failure", t3.FeaturedArtists())
 		}
 	})
+
+}
+
+func TestBackfillFeaturedService_Bounds(t *testing.T) {
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	t.Run("oversized library is bounded by the page cap", func(t *testing.T) {
 		page := make([]*domain.Track, backfillPageSize)
@@ -146,20 +138,13 @@ func TestBackfillFeaturedService(t *testing.T) {
 		repo := &unboundedTrackRepo{TrackRepo: memory.NewTrackRepo(), page: page}
 		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, clock.Now, service.BackfillSettings{})
 
-		res, err := svc.Execute(ctx, userId, 0)
-		if err != nil {
-			t.Fatalf("Execute: %v", err)
-		}
+		res := requireBackfilled(ctx, t, svc, userId)
 		if want := backfillMaxPages * backfillPageSize; res.Scanned != want {
 			t.Fatalf("result = %+v, want scanned %d (capped at %d pages)", res, want, backfillMaxPages)
 		}
-		if len(repo.limits) != backfillMaxPages {
-			t.Fatalf("listed %d pages, want %d", len(repo.limits), backfillMaxPages)
-		}
-		for i, limit := range repo.limits {
-			if limit != backfillPageSize {
-				t.Fatalf("page %d asked for %d tracks, want %d", i, limit, backfillPageSize)
-			}
+		wantLimits := slices.Repeat([]int{backfillPageSize}, backfillMaxPages)
+		if !slices.Equal(repo.limits, wantLimits) {
+			t.Fatalf("page limits = %v, want %d pages of %d", repo.limits, backfillMaxPages, backfillPageSize)
 		}
 	})
 
@@ -185,6 +170,12 @@ func TestBackfillFeaturedService(t *testing.T) {
 			t.Fatalf("result = %+v, want scanned 1 (stopped before the second page)", res)
 		}
 	})
+
+}
+
+func TestBackfillFeaturedService_StopsOnCancellation(t *testing.T) {
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	t.Run("context cancellation stops the loop within a page", func(t *testing.T) {
 		cctx, cancel := context.WithCancel(ctx)
@@ -215,10 +206,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 		svc := service.MustNewBackfillFeaturedService(repo, repo, resolver, clock.Now, service.BackfillSettings{ItemTimeout: 20 * time.Millisecond})
 
 		start := clock.Now()
-		res, err := svc.Execute(ctx, userId, 0)
-		if err != nil {
-			t.Fatalf("a hung lookup must not abort the job, got %v", err)
-		}
+		res := requireBackfilled(ctx, t, svc, userId)
 		if elapsed := clock.Now().Sub(start); elapsed > 2*time.Second {
 			t.Fatalf("Execute took %v; the per-item timeout did not bound the hung lookup", elapsed)
 		}
@@ -229,6 +217,12 @@ func TestBackfillFeaturedService(t *testing.T) {
 			t.Fatalf("resolver calls = %d, want 2 (the track after the hung one was still resolved)", resolver.calls)
 		}
 	})
+
+}
+
+func TestBackfillFeaturedService_RunAdmission(t *testing.T) {
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
 
 	t.Run("second run while one is in flight is rejected", func(t *testing.T) {
 		release := make(chan struct{})
@@ -243,17 +237,11 @@ func TestBackfillFeaturedService(t *testing.T) {
 		}()
 		<-entered
 
-		if _, err := svc.Execute(ctx, userId, 0); !errors.Is(err, domain.ErrBackfillInProgress) {
-			t.Fatalf("concurrent run: want catalog.ErrBackfillInProgress, got %v", err)
-		}
-		otherUser := ids.NewUserId(ids.Real())
-		if _, err := svc.Execute(ctx, otherUser, 0); err != nil {
-			t.Fatalf("another user's run must not be blocked, got %v", err)
-		}
+		_, err := svc.Execute(ctx, userId, 0)
+		requireErrorIs(t, err, domain.ErrBackfillInProgress)
+		requireBackfilled(ctx, t, svc, ids.NewUserId(ids.Real()))
 		close(release)
-		if err := <-done; err != nil {
-			t.Fatalf("first run: %v", err)
-		}
+		requireNoError(t, <-done)
 	})
 
 	t.Run("run within cooldown is rejected until the window passes", func(t *testing.T) {
@@ -262,18 +250,14 @@ func TestBackfillFeaturedService(t *testing.T) {
 		manual := newManualClock()
 		svc := service.MustNewBackfillFeaturedService(repo, repo, memory.FeaturedResolver{}, manual.Now, service.BackfillSettings{})
 
-		if _, err := svc.Execute(ctx, userId, 0); err != nil {
-			t.Fatalf("first run: %v", err)
-		}
+		requireBackfilled(ctx, t, svc, userId)
 		manual.Advance(backfillCooldown - time.Second)
 		res, err := svc.Execute(ctx, userId, 0)
 		if !errors.Is(err, domain.ErrBackfillCoolingDown) || res != nil {
 			t.Fatalf("run within cooldown: want catalog.ErrBackfillCoolingDown and nil result, got %+v, %v", res, err)
 		}
 		manual.Advance(time.Second)
-		if _, err := svc.Execute(ctx, userId, 0); err != nil {
-			t.Fatalf("run after cooldown: %v", err)
-		}
+		requireBackfilled(ctx, t, svc, userId)
 	})
 
 	t.Run("a negative offset is refused without spending the cooldown", func(t *testing.T) {
@@ -286,9 +270,7 @@ func TestBackfillFeaturedService(t *testing.T) {
 			t.Fatalf("result = %+v, want nil for a rejected offset", res)
 		}
 		librarytest.AssertValidationError(t, err)
-		if _, err := svc.Execute(ctx, userId, 0); err != nil {
-			t.Fatalf("a run refused before it started must leave the cooldown unspent, got %v", err)
-		}
+		requireBackfilled(ctx, t, svc, userId)
 	})
 
 	t.Run("canceled run still starts the cooldown", func(t *testing.T) {
@@ -298,13 +280,20 @@ func TestBackfillFeaturedService(t *testing.T) {
 		cctx, cancel := context.WithCancel(ctx)
 		cancel()
 
-		if _, err := svc.Execute(cctx, userId, 0); !errors.Is(err, context.Canceled) {
-			t.Fatalf("want context.Canceled, got %v", err)
-		}
-		if _, err := svc.Execute(ctx, userId, 0); !errors.Is(err, domain.ErrBackfillCoolingDown) {
-			t.Fatalf("aborting a run must not skip the cooldown, got %v", err)
-		}
+		_, err := svc.Execute(cctx, userId, 0)
+		requireErrorIs(t, err, context.Canceled)
+		_, err = svc.Execute(ctx, userId, 0)
+		requireErrorIs(t, err, domain.ErrBackfillCoolingDown)
 	})
+}
+
+func requireBackfilled(ctx context.Context, t *testing.T, svc *service.FillFeaturedArtistsService, userId ids.UserId) *service.BackfillFeaturedResult {
+	t.Helper()
+	res, err := svc.Execute(ctx, userId, 0)
+	if err != nil {
+		t.Fatalf("Execute must succeed, got %v", err)
+	}
+	return res
 }
 
 func TestBackfill_LibraryOverCap_ReportsTruncated(t *testing.T) {
@@ -573,14 +562,9 @@ func TestListFeaturingService_Execute(t *testing.T) {
 		svc := service.NewListFeaturingService(repo)
 
 		got, err := svc.Execute(ctx, userId, sza)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if len(got) != 1 {
-			t.Fatalf("len = %d, want 1", len(got))
-		}
-		if got[0].ID() != withSza.ID() {
-			t.Errorf("track = %v, want %v", got[0].ID(), withSza.ID())
+		requireNoError(t, err)
+		if len(got) != 1 || got[0].ID() != withSza.ID() {
+			t.Fatalf("got %d tracks, want only %v", len(got), withSza.ID())
 		}
 	})
 
@@ -591,9 +575,7 @@ func TestListFeaturingService_Execute(t *testing.T) {
 		svc := service.NewListFeaturingService(repo)
 
 		got, err := svc.Execute(ctx, userId, sza)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		requireNoError(t, err)
 		if len(got) != 0 {
 			t.Fatalf("len = %d, want 0", len(got))
 		}
@@ -607,9 +589,7 @@ func TestListFeaturingService_Execute(t *testing.T) {
 		svc := service.NewListFeaturingService(repo)
 
 		got, err := svc.Execute(ctx, userId, sza)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		requireNoError(t, err)
 		if len(got) != 0 {
 			t.Fatalf("len = %d, want 0", len(got))
 		}
@@ -624,9 +604,7 @@ func TestListFeaturingService_Execute(t *testing.T) {
 
 		query := domain.NewFeaturedArtistIdentityOnly("Solana", "mbid-1", 0)
 		got, err := svc.Execute(ctx, userId, query)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		requireNoError(t, err)
 		if len(got) != 1 || got[0].ID() != track.ID() {
 			t.Fatalf("got %d tracks, want the mbid-1 match", len(got))
 		}
@@ -638,9 +616,7 @@ func TestListFeaturingService_Execute(t *testing.T) {
 
 		_, err := svc.Execute(ctx, userId, sza)
 
-		if !errors.Is(err, errRepo) {
-			t.Fatalf("error = %v, want %v", err, errRepo)
-		}
+		requireErrorIs(t, err, errRepo)
 		if !strings.Contains(err.Error(), "list featuring") {
 			t.Errorf("error = %q, want it to wrap with 'list featuring'", err.Error())
 		}

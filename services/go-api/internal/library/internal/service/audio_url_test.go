@@ -57,25 +57,19 @@ func TestAudioURLService_Resolve(t *testing.T) {
 		svc := service.MustNewAudioURLService(repo, newRecordingSigner(), clock.Now, &librarytest.Metrics{})
 
 		out, err := svc.Resolve(ctx, userId, []domain.TrackId{ready.ID(), pending.ID(), librarytest.NewTrackId()})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		requireNoError(t, err)
 		if len(out) != 1 {
 			t.Fatalf("expected 1 url (pending and unknown skipped), got %d", len(out))
 		}
-		if out[0].TrackID != ready.ID() {
-			t.Errorf("url track = %v, want %v", out[0].TrackID, ready.ID())
+		got := out[0]
+		if got.TrackID != ready.ID() || got.URL != "https://signed.example/audio/ok.opus" || got.Version != ready.AudioVersion() {
+			t.Errorf("url = {track %v, %q, version %q}, want {track %v, the signed ok.opus url, version %q}",
+				got.TrackID, got.URL, got.Version, ready.ID(), ready.AudioVersion())
 		}
-		if out[0].URL != "https://signed.example/audio/ok.opus" {
-			t.Errorf("url = %q, unexpected", out[0].URL)
-		}
-		if !out[0].ExpiresAt.After(clock.Now()) {
+		if !got.ExpiresAt.After(clock.Now()) {
 			t.Error("expires_at should be in the future")
 		}
-		if out[0].Version != ready.AudioVersion() {
-			t.Errorf("version = %q, want %q", out[0].Version, ready.AudioVersion())
-		}
-		if out[0].Version == "" {
+		if got.Version == "" {
 			t.Error("a ready track must carry a non-empty audio version")
 		}
 	})
@@ -86,21 +80,13 @@ func TestAudioURLService_Resolve(t *testing.T) {
 		svc := service.MustNewAudioURLService(repo, newRecordingSigner(), clock.Now, &librarytest.Metrics{})
 
 		before, err := svc.Resolve(ctx, userId, []domain.TrackId{ready.ID()})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		requireNoError(t, err)
 
-		if err := ready.MarkReady("audio/ok.opus", ids.Real); err != nil {
-			t.Fatalf("re-acquire: %v", err)
-		}
-		if err := repo.Update(ctx, ready, ready.Version()); err != nil {
-			t.Fatalf("update: %v", err)
-		}
+		requireNoError(t, ready.MarkReady("audio/ok.opus", ids.Real))
+		requireNoError(t, repo.Update(ctx, ready, ready.Version()))
 
 		after, err := svc.Resolve(ctx, userId, []domain.TrackId{ready.ID()})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		requireNoError(t, err)
 		if after[0].URL != before[0].URL {
 			t.Fatalf("this case is only meaningful while the object key is stable: %q vs %q", before[0].URL, after[0].URL)
 		}
@@ -109,19 +95,21 @@ func TestAudioURLService_Resolve(t *testing.T) {
 		}
 	})
 
+}
+
+func TestAudioURLService_Resolve_LegacyAndFailedLookups(t *testing.T) {
+	ctx := t.Context()
+	userId := librarytest.UserId()
+
 	t.Run("a track acquired before the column existed resolves with an empty version", func(t *testing.T) {
 		repo := memory.NewTrackRepo()
 		ready := librarytest.SeedReadyTrack(t, repo, userId, "Track", "Artist", "Album", "audio/ok.opus")
 		librarytest.AmendTrack(ready, func(s *librarytest.TrackSnapshot) { s.AudioVersion = "" })
-		if err := repo.Update(ctx, ready, ready.Version()); err != nil {
-			t.Fatalf("update: %v", err)
-		}
+		requireNoError(t, repo.Update(ctx, ready, ready.Version()))
 		svc := service.MustNewAudioURLService(repo, newRecordingSigner(), clock.Now, &librarytest.Metrics{})
 
 		out, err := svc.Resolve(ctx, userId, []domain.TrackId{ready.ID()})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		requireNoError(t, err)
 		if len(out) != 1 {
 			t.Fatalf("expected the track to still resolve, got %d urls", len(out))
 		}
@@ -137,13 +125,17 @@ func TestAudioURLService_Resolve(t *testing.T) {
 
 		out, err := svc.Resolve(ctx, userId, []domain.TrackId{librarytest.NewTrackId()})
 
-		if !errors.Is(err, errLookup) {
-			t.Fatalf("error = %v, want %v", err, errLookup)
-		}
+		requireErrorIs(t, err, errLookup)
 		if out != nil {
 			t.Fatalf("resolved = %+v, want nil alongside the error", out)
 		}
 	})
+
+}
+
+func TestAudioURLService_Resolve_Signing(t *testing.T) {
+	ctx := t.Context()
+	userId := librarytest.UserId()
 
 	t.Run("no signer returns nothing (client proxies)", func(t *testing.T) {
 		repo := memory.NewTrackRepo()
@@ -151,9 +143,7 @@ func TestAudioURLService_Resolve(t *testing.T) {
 		svc := service.MustNewAudioURLService(repo, storage.NoAudioLinks{}, clock.Now, &librarytest.Metrics{})
 
 		out, err := svc.Resolve(ctx, userId, []domain.TrackId{ready.ID()})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		requireNoError(t, err)
 		if len(out) != 0 {
 			t.Fatalf("expected no urls without a signer, got %d", len(out))
 		}
@@ -168,9 +158,7 @@ func TestAudioURLService_Resolve(t *testing.T) {
 		svc := service.MustNewAudioURLService(repo, signer, clock.Now, metrics)
 
 		out, err := svc.Resolve(ctx, userId, []domain.TrackId{ready.ID()})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		requireNoError(t, err)
 		if len(out) != 0 {
 			t.Fatalf("expected the failed track skipped, got %d", len(out))
 		}
@@ -187,9 +175,7 @@ func TestAudioURLService_Resolve(t *testing.T) {
 		svc := service.MustNewAudioURLService(repo, signer, func() time.Time { return pinned }, &librarytest.Metrics{})
 
 		out, err := svc.Resolve(ctx, userId, []domain.TrackId{ready.ID()})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		requireNoError(t, err)
 		if len(signer.ttls) != 1 || signer.ttls[0] != audioURLLifetime {
 			t.Fatalf("signer ttls = %v, want [%s]", signer.ttls, audioURLLifetime)
 		}

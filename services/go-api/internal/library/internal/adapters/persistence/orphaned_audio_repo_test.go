@@ -27,13 +27,18 @@ func cleanupOrphan(ctx context.Context, t *testing.T, pool *pgxpool.Pool, audioR
 	})
 }
 
+func markStoredAt(t *testing.T, track *domain.Track, audioRef string) {
+	t.Helper()
+	if err := track.MarkReady(audioRef, ids.Real); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func addTrackAt(t *testing.T, pool *pgxpool.Pool, userId ids.UserId, audioRef string) {
 	t.Helper()
 	track := librarytest.Track(t, librarytest.WithUser(userId))
 	if audioRef != "" {
-		if err := track.MarkReady(audioRef, ids.Real); err != nil {
-			t.Fatal(err)
-		}
+		markStoredAt(t, track, audioRef)
 	}
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
 	if _, _, err := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()).Add(t.Context(), track); err != nil {

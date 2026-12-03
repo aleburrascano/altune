@@ -191,11 +191,9 @@ func (r *TrackRepo) ListArtistsForUser(_ context.Context, userId sharedids.UserI
 
 func artistGroupOrder(sort domain.LibrarySort) func(a, b *lensGroup) int {
 	return func(a, b *lensGroup) int {
-		var primary int
+		primary := b.latest.Compare(a.latest)
 		if sort == domain.SortAlphabetical {
 			primary = cmp.Compare(a.artist, b.artist)
-		} else {
-			primary = b.latest.Compare(a.latest)
 		}
 		return cmp.Or(primary, cmp.Compare(a.key, b.key))
 	}

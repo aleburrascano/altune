@@ -179,19 +179,27 @@ type trackValues struct {
 
 func parseTrackValues(input AddTrackInput, now time.Time) (trackValues, error) {
 	var values trackValues
-	if input.TrackNumber != nil {
-		n, err := domain.NewTrackNumber(*input.TrackNumber)
+	err := whenGiven(input.TrackNumber, func(raw int) error {
+		n, err := domain.NewTrackNumber(raw)
 		if err != nil {
-			return trackValues{}, fmt.Errorf("validate track number: %w", err)
+			return fmt.Errorf("validate track number: %w", err)
 		}
 		values.trackNumber = &n
+		return nil
+	})
+	if err != nil {
+		return trackValues{}, err
 	}
-	if input.Year != nil {
-		y, err := domain.NewYear(*input.Year, now)
+	err = whenGiven(input.Year, func(raw int) error {
+		y, err := domain.NewYear(raw, now)
 		if err != nil {
-			return trackValues{}, fmt.Errorf("validate year: %w", err)
+			return fmt.Errorf("validate year: %w", err)
 		}
 		values.year = &y
+		return nil
+	})
+	if err != nil {
+		return trackValues{}, err
 	}
 	return values, nil
 }

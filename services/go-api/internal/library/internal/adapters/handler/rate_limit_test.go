@@ -167,25 +167,36 @@ func TestAudioRateLimit_IsPerPrincipalAndPerEndpoint(t *testing.T) {
 	}
 }
 
+type audioListener struct {
+	t    *testing.T
+	rig  *audioRig
+	user sharedids.UserId
+}
+
+func (l audioListener) mustResolve(what string, batch ...*domain.Track) {
+	l.t.Helper()
+	if rec := l.rig.resolve(l.t, l.user, batch...); rec.Code != http.StatusOK {
+		l.t.Fatalf("%s throttled: %d %q", what, rec.Code, rec.Body.String())
+	}
+}
+
+func (l audioListener) mustStream(what string, track *domain.Track, rangeHdr string) {
+	l.t.Helper()
+	rec := l.rig.stream(l.t, l.user, track, rangeHdr)
+	if rec.Code != http.StatusOK && rec.Code != http.StatusPartialContent {
+		l.t.Fatalf("%s throttled: %d %q", what, rec.Code, rec.Body.String())
+	}
+}
+
 func TestAudioRateLimit_DefaultsAdmitRealClientTraffic(t *testing.T) {
 	clock := newFakeClock()
 	rig := newAudioRig(clock.now)
 	user := sharedids.NewUserId(sharedids.Real())
 	tracks := rig.seedTracks(t, user, 200)
 
-	mustResolve := func(what string, batch ...*domain.Track) {
-		t.Helper()
-		if rec := rig.resolve(t, user, batch...); rec.Code != http.StatusOK {
-			t.Fatalf("%s throttled: %d %q", what, rec.Code, rec.Body.String())
-		}
-	}
-	mustStream := func(what string, track *domain.Track, rangeHdr string) {
-		t.Helper()
-		rec := rig.stream(t, user, track, rangeHdr)
-		if rec.Code != http.StatusOK && rec.Code != http.StatusPartialContent {
-			t.Fatalf("%s throttled: %d %q", what, rec.Code, rec.Body.String())
-		}
-	}
+	listener := audioListener{t: t, rig: rig, user: user}
+	mustResolve := listener.mustResolve
+	mustStream := listener.mustStream
 
 	mustResolve("queue-start presign window", tracks[:25]...)
 	for i, track := range tracks {

@@ -42,11 +42,7 @@ func unscoped(s Settings, logger *slog.Logger, metrics ports.FSCallMetrics) (por
 		return ports.AudioBackend{}, missingAudioStoreError(missing)
 	}
 	if s.hasOCIS3() {
-		store, err := newOCI(s, logger)
-		if err != nil {
-			return ports.AudioBackend{}, err
-		}
-		return ports.AudioBackend{AudioStore: store, Links: store, Ages: store}, nil
+		return newOCIBackend(s, logger)
 	}
 	if s.MusicDir != "" {
 		logger.Info("audio store: filesystem", "dir", s.MusicDir)
@@ -56,7 +52,7 @@ func unscoped(s Settings, logger *slog.Logger, metrics ports.FSCallMetrics) (por
 	return ports.AudioBackend{}, missingAudioStoreError(nil)
 }
 
-func newOCI(s Settings, logger *slog.Logger) (*ObjectStorageAudioStore, error) {
+func newOCIBackend(s Settings, logger *slog.Logger) (ports.AudioBackend, error) {
 	store, err := NewObjectStorageAudioStore(ObjectStorageConfig{
 		Endpoint:  s.OCIS3Endpoint,
 		AccessKey: s.OCIS3AccessKey,
@@ -65,10 +61,10 @@ func newOCI(s Settings, logger *slog.Logger) (*ObjectStorageAudioStore, error) {
 		Region:    s.OCIS3Region,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("audio store: OCI S3 is configured but failed to initialize: %w", err)
+		return ports.AudioBackend{}, fmt.Errorf("audio store: OCI S3 is configured but failed to initialize: %w", err)
 	}
 	logger.Info("audio store: OCI Object Storage")
-	return store, nil
+	return ports.AudioBackend{AudioStore: store, Links: store, Ages: store}, nil
 }
 
 func missingOCIS3Keys(s Settings) []string {

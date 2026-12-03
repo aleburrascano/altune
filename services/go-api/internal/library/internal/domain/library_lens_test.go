@@ -78,6 +78,14 @@ func TestTotalDurationSeconds(t *testing.T) {
 	}
 }
 
+func requireOffsetValidationError(t *testing.T, err error) {
+	t.Helper()
+	librarytest.AssertValidationError(t, err)
+	if !strings.Contains(err.Error(), "offset") {
+		t.Fatalf("error = %q, want it to mention %q", err.Error(), "offset")
+	}
+}
+
 func TestNormalizePage(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -99,17 +107,13 @@ func TestNormalizePage(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			limit, err := domain.NormalizePage(c.limit, c.offset)
 
-			if c.wantErr {
-				if err == nil {
-					t.Fatalf("expected a validation error, got limit = %d", limit)
-				}
-				librarytest.AssertValidationError(t, err)
-				if !strings.Contains(err.Error(), "offset") {
-					t.Fatalf("error = %q, want it to mention %q", err.Error(), "offset")
-				}
+			switch {
+			case c.wantErr && err == nil:
+				t.Fatalf("expected a validation error, got limit = %d", limit)
+			case c.wantErr:
+				requireOffsetValidationError(t, err)
 				return
-			}
-			if err != nil {
+			case err != nil:
 				t.Fatalf("unexpected error: %v", err)
 			}
 			if limit != c.wantLimit {

@@ -66,17 +66,8 @@ func TestGetTrackStatusService_Execute(t *testing.T) {
 
 			track, err := svc.Execute(ctx, userId, trackId)
 
-			if tt.wantErr != nil {
-				if err == nil {
-					t.Fatalf("expected error %v, got nil", tt.wantErr)
-				}
-				if !errors.Is(err, tt.wantErr) && !strings.Contains(err.Error(), tt.wantErr.Error()) {
-					t.Fatalf("error = %v, want %v", err, tt.wantErr)
-				}
+			if librarytest.RefusedWith(t, err, tt.wantErr) {
 				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
 			}
 			if track == nil {
 				t.Fatal("expected non-nil track")
@@ -103,6 +94,12 @@ func TestListTracksService_RejectsNegativeOffset(t *testing.T) {
 	if !strings.Contains(err.Error(), "offset") {
 		t.Fatalf("error = %q, want it to mention %q", err.Error(), "offset")
 	}
+}
+
+type listShape struct {
+	Len     int
+	Total   int
+	HasMore bool
 }
 
 func TestListTracksService_Execute(t *testing.T) {
@@ -191,26 +188,12 @@ func TestListTracksService_Execute(t *testing.T) {
 
 			out, err := svc.Execute(ctx, userId, domain.LibraryQuery{Limit: tt.limit, Offset: tt.offset})
 
-			if tt.wantErr != "" {
-				if err == nil {
-					t.Fatalf("expected error containing %q, got nil", tt.wantErr)
-				}
-				if !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("error = %q, want it to contain %q", err.Error(), tt.wantErr)
-				}
+			if librarytest.RefusedWithText(t, err, tt.wantErr) {
 				return
 			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if len(out.Tracks) != tt.wantLen {
-				t.Errorf("len(Tracks) = %d, want %d", len(out.Tracks), tt.wantLen)
-			}
-			if out.Total != tt.wantTotal {
-				t.Errorf("Total = %d, want %d", out.Total, tt.wantTotal)
-			}
-			if out.HasMore != tt.wantHasMore {
-				t.Errorf("HasMore = %v, want %v", out.HasMore, tt.wantHasMore)
+			got := listShape{Len: len(out.Tracks), Total: out.Total, HasMore: out.HasMore}
+			if want := (listShape{Len: tt.wantLen, Total: tt.wantTotal, HasMore: tt.wantHasMore}); got != want {
+				t.Errorf("page = %+v, want %+v", got, want)
 			}
 		})
 	}

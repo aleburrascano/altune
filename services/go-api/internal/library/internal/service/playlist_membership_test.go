@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -146,18 +147,7 @@ func TestPlaylistMembershipService_AddTrack(t *testing.T) {
 
 			err := svc.AddTrack(ctx, userId, playlistId, trackId)
 
-			if tt.wantErr != nil {
-				if err == nil {
-					t.Fatalf("expected error %v, got nil", tt.wantErr)
-				}
-				if !errors.Is(err, tt.wantErr) && !strings.Contains(err.Error(), tt.wantErr.Error()) {
-					t.Fatalf("error = %v, want %v", err, tt.wantErr)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			librarytest.RefusedWith(t, err, tt.wantErr)
 		})
 	}
 }
@@ -175,20 +165,8 @@ func TestPlaylistMembershipService_AddTracks(t *testing.T) {
 		second := librarytest.SeedTrack(t, trRepo, userId, "Second", "Artist", "Album")
 		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
-		added, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{first.ID(), second.ID()})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if added != 2 {
-			t.Fatalf("added = %d, want 2", added)
-		}
-		want := []domain.PlaylistTrack{
-			{TrackId: first.ID(), Position: 0},
-			{TrackId: second.ID(), Position: 1},
-		}
-		if !reflect.DeepEqual(plRepo.Added, want) {
-			t.Fatalf("persisted = %v, want %v", plRepo.Added, want)
-		}
+		requireAdded(ctx, t, svc, userId, pl.ID, []domain.TrackId{first.ID(), second.ID()}, 2)
+		requirePersisted(t, plRepo, domain.PlaylistTrack{TrackId: first.ID(), Position: 0}, domain.PlaylistTrack{TrackId: second.ID(), Position: 1})
 	})
 
 	t.Run("appends after the tracks already in the playlist", func(t *testing.T) {
@@ -202,17 +180,8 @@ func TestPlaylistMembershipService_AddTracks(t *testing.T) {
 		}
 		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
-		added, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{fresh.ID()})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if added != 1 {
-			t.Fatalf("added = %d, want 1", added)
-		}
-		want := []domain.PlaylistTrack{{TrackId: fresh.ID(), Position: 1}}
-		if !reflect.DeepEqual(plRepo.Added, want) {
-			t.Fatalf("persisted = %v, want %v", plRepo.Added, want)
-		}
+		requireAdded(ctx, t, svc, userId, pl.ID, []domain.TrackId{fresh.ID()}, 1)
+		requirePersisted(t, plRepo, domain.PlaylistTrack{TrackId: fresh.ID(), Position: 1})
 	})
 
 	t.Run("skips tracks already in the playlist instead of failing the batch", func(t *testing.T) {
@@ -226,17 +195,8 @@ func TestPlaylistMembershipService_AddTracks(t *testing.T) {
 		}
 		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
-		added, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{existing.ID(), fresh.ID()})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if added != 1 {
-			t.Fatalf("added = %d, want 1", added)
-		}
-		want := []domain.PlaylistTrack{{TrackId: fresh.ID(), Position: 1}}
-		if !reflect.DeepEqual(plRepo.Added, want) {
-			t.Fatalf("persisted = %v, want %v", plRepo.Added, want)
-		}
+		requireAdded(ctx, t, svc, userId, pl.ID, []domain.TrackId{existing.ID(), fresh.ID()}, 1)
+		requirePersisted(t, plRepo, domain.PlaylistTrack{TrackId: fresh.ID(), Position: 1})
 	})
 
 	t.Run("skips a duplicate inside one request", func(t *testing.T) {
@@ -246,13 +206,7 @@ func TestPlaylistMembershipService_AddTracks(t *testing.T) {
 		track := librarytest.SeedTrack(t, trRepo, userId, "Repeated", "Artist", "Album")
 		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
-		added, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{track.ID(), track.ID()})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if added != 1 {
-			t.Fatalf("added = %d, want 1", added)
-		}
+		requireAdded(ctx, t, svc, userId, pl.ID, []domain.TrackId{track.ID(), track.ID()}, 1)
 	})
 
 	t.Run("skips a track the user does not own", func(t *testing.T) {
@@ -262,17 +216,8 @@ func TestPlaylistMembershipService_AddTracks(t *testing.T) {
 		owned := librarytest.SeedTrack(t, trRepo, userId, "Owned", "Artist", "Album")
 		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
-		added, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{owned.ID(), librarytest.NewTrackId()})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if added != 1 {
-			t.Fatalf("added = %d, want 1", added)
-		}
-		want := []domain.PlaylistTrack{{TrackId: owned.ID(), Position: 0}}
-		if !reflect.DeepEqual(plRepo.Added, want) {
-			t.Fatalf("persisted = %v, want %v", plRepo.Added, want)
-		}
+		requireAdded(ctx, t, svc, userId, pl.ID, []domain.TrackId{owned.ID(), librarytest.NewTrackId()}, 1)
+		requirePersisted(t, plRepo, domain.PlaylistTrack{TrackId: owned.ID(), Position: 0})
 	})
 
 	t.Run("does not touch the repository when nothing is addable", func(t *testing.T) {
@@ -282,13 +227,7 @@ func TestPlaylistMembershipService_AddTracks(t *testing.T) {
 		plRepo.ErrOnAddTracks = errRepo
 		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
-		added, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{librarytest.NewTrackId()})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if added != 0 {
-			t.Fatalf("added = %d, want 0", added)
-		}
+		requireAdded(ctx, t, svc, userId, pl.ID, []domain.TrackId{librarytest.NewTrackId()}, 0)
 	})
 
 	t.Run("takes a batch at the cap and rejects one past it", func(t *testing.T) {
@@ -309,9 +248,7 @@ func TestPlaylistMembershipService_AddTracks(t *testing.T) {
 
 		_, err := svc.AddTracks(ctx, userId, librarytest.NewPlaylistId(), []domain.TrackId{librarytest.NewTrackId()})
 
-		if !errors.Is(err, domain.ErrPlaylistNotFound) {
-			t.Fatalf("error = %v, want %v", err, domain.ErrPlaylistNotFound)
-		}
+		requireErrorIs(t, err, domain.ErrPlaylistNotFound)
 	})
 
 	t.Run("repo error propagates", func(t *testing.T) {
@@ -324,9 +261,7 @@ func TestPlaylistMembershipService_AddTracks(t *testing.T) {
 
 		_, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{track.ID()})
 
-		if !errors.Is(err, errRepo) {
-			t.Fatalf("error = %v, want %v", err, errRepo)
-		}
+		requireErrorIs(t, err, errRepo)
 	})
 
 	t.Run("a track deleted before the insert returns ErrTrackNotFound", func(t *testing.T) {
@@ -339,10 +274,33 @@ func TestPlaylistMembershipService_AddTracks(t *testing.T) {
 
 		_, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{track.ID()})
 
-		if !errors.Is(err, domain.ErrTrackNotFound) {
-			t.Fatalf("error = %v, want %v", err, domain.ErrTrackNotFound)
-		}
+		requireErrorIs(t, err, domain.ErrTrackNotFound)
 	})
+}
+
+func requireAdded(ctx context.Context, t *testing.T, svc *service.PlaylistMembershipService, userId sharedids.UserId, playlistId domain.PlaylistId, tracks []domain.TrackId, want int) {
+	t.Helper()
+	added, err := svc.AddTracks(ctx, userId, playlistId, tracks)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if added != want {
+		t.Fatalf("added = %d, want %d", added, want)
+	}
+}
+
+func requirePersisted(t *testing.T, plRepo *memory.PlaylistRepo, want ...domain.PlaylistTrack) {
+	t.Helper()
+	if !reflect.DeepEqual(plRepo.Added, want) {
+		t.Fatalf("persisted = %v, want %v", plRepo.Added, want)
+	}
+}
+
+func requireErrorIs(t *testing.T, err, want error) {
+	t.Helper()
+	if !errors.Is(err, want) {
+		t.Fatalf("error = %v, want %v", err, want)
+	}
 }
 
 func freshTrackIds(n int) []domain.TrackId {
@@ -506,18 +464,7 @@ func TestPlaylistMembershipService_RemoveTrack(t *testing.T) {
 
 			err := svc.RemoveTrack(ctx, userId, playlistId, trackId)
 
-			if tt.wantErr != nil {
-				if err == nil {
-					t.Fatalf("expected error %v, got nil", tt.wantErr)
-				}
-				if !errors.Is(err, tt.wantErr) && !strings.Contains(err.Error(), tt.wantErr.Error()) {
-					t.Fatalf("error = %v, want %v", err, tt.wantErr)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			librarytest.RefusedWith(t, err, tt.wantErr)
 		})
 	}
 }
@@ -530,11 +477,7 @@ func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 	seedPlaylistWithTracks := func(t *testing.T, plRepo *memory.PlaylistRepo, trackIds ...domain.TrackId) *domain.Playlist {
 		t.Helper()
 		pl := librarytest.SeedPlaylist(t, plRepo, userId, "My Playlist")
-		for _, id := range trackIds {
-			if err := pl.AddTrack(id, clock.Now()); err != nil {
-				t.Fatalf("seed AddTrack: %v", err)
-			}
-		}
+		addMembers(t, pl, trackIds...)
 		return pl
 	}
 
@@ -545,13 +488,7 @@ func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 		pl := seedPlaylistWithTracks(t, plRepo, first, second, third)
 		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
-		removed, err := svc.RemoveTracks(ctx, userId, pl.ID, []domain.TrackId{first, third})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if removed != 2 {
-			t.Fatalf("removed = %d, want 2", removed)
-		}
+		requireRemoved(ctx, t, svc, userId, pl.ID, []domain.TrackId{first, third}, 2)
 		if !reflect.DeepEqual(plRepo.Removed, []domain.TrackId{first, third}) {
 			t.Fatalf("persisted = %v, want %v", plRepo.Removed, []domain.TrackId{first, third})
 		}
@@ -564,9 +501,7 @@ func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 		pl := seedPlaylistWithTracks(t, plRepo, first, second, third)
 		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
-		if _, err := svc.RemoveTracks(ctx, userId, pl.ID, []domain.TrackId{first}); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		requireRemoved(ctx, t, svc, userId, pl.ID, []domain.TrackId{first}, 1)
 
 		want := []domain.PlaylistTrack{
 			{TrackId: second, Position: 0},
@@ -584,13 +519,7 @@ func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 		pl := seedPlaylistWithTracks(t, plRepo, member)
 		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
-		removed, err := svc.RemoveTracks(ctx, userId, pl.ID, []domain.TrackId{member, librarytest.NewTrackId()})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if removed != 1 {
-			t.Fatalf("removed = %d, want 1", removed)
-		}
+		requireRemoved(ctx, t, svc, userId, pl.ID, []domain.TrackId{member, librarytest.NewTrackId()}, 1)
 	})
 
 	t.Run("removes nothing and reports zero when nothing was a member", func(t *testing.T) {
@@ -600,12 +529,9 @@ func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 		pl := seedPlaylistWithTracks(t, plRepo, member)
 		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
-		removed, err := svc.RemoveTracks(ctx, userId, pl.ID, []domain.TrackId{librarytest.NewTrackId()})
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if removed != 0 || len(plRepo.Removed) != 0 {
-			t.Fatalf("removed = %d (persisted %v), want 0", removed, plRepo.Removed)
+		requireRemoved(ctx, t, svc, userId, pl.ID, []domain.TrackId{librarytest.NewTrackId()}, 0)
+		if len(plRepo.Removed) != 0 {
+			t.Fatalf("persisted %v, want nothing removed", plRepo.Removed)
 		}
 		if want := []domain.PlaylistTrack{{TrackId: member, Position: 0}}; !reflect.DeepEqual(pl.Tracks, want) {
 			t.Fatalf("tracks = %v, want %v", pl.Tracks, want)
@@ -621,12 +547,8 @@ func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 		plRepo.ErrOnGetTrackOrder = errRepo
 		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, events.NoopPublisher(), clock.Now)
 
-		if _, err := svc.RemoveTracks(ctx, userId, pl.ID, []domain.TrackId{first}); err != nil {
-			t.Fatalf("RemoveTracks: %v", err)
-		}
-		if err := svc.RemoveTrack(ctx, userId, pl.ID, second); err != nil {
-			t.Fatalf("RemoveTrack: %v", err)
-		}
+		requireRemoved(ctx, t, svc, userId, pl.ID, []domain.TrackId{first}, 1)
+		requireNoError(t, svc.RemoveTrack(ctx, userId, pl.ID, second))
 		if len(pl.Tracks) != 0 {
 			t.Fatalf("tracks = %v, want none", pl.Tracks)
 		}
@@ -650,9 +572,7 @@ func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 
 		_, err := svc.RemoveTracks(ctx, userId, librarytest.NewPlaylistId(), []domain.TrackId{librarytest.NewTrackId()})
 
-		if !errors.Is(err, domain.ErrPlaylistNotFound) {
-			t.Fatalf("error = %v, want %v", err, domain.ErrPlaylistNotFound)
-		}
+		requireErrorIs(t, err, domain.ErrPlaylistNotFound)
 	})
 
 	t.Run("repo error propagates", func(t *testing.T) {
@@ -665,10 +585,19 @@ func TestPlaylistMembershipService_RemoveTracks(t *testing.T) {
 
 		_, err := svc.RemoveTracks(ctx, userId, pl.ID, []domain.TrackId{member})
 
-		if !errors.Is(err, errRepo) {
-			t.Fatalf("error = %v, want %v", err, errRepo)
-		}
+		requireErrorIs(t, err, errRepo)
 	})
+}
+
+func requireRemoved(ctx context.Context, t *testing.T, svc *service.PlaylistMembershipService, userId sharedids.UserId, playlistId domain.PlaylistId, tracks []domain.TrackId, want int) {
+	t.Helper()
+	removed, err := svc.RemoveTracks(ctx, userId, playlistId, tracks)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if removed != want {
+		t.Fatalf("removed = %d, want %d", removed, want)
+	}
 }
 
 func TestPlaylistMembershipService_Reorder(t *testing.T) {
@@ -722,18 +651,7 @@ func TestPlaylistMembershipService_Reorder(t *testing.T) {
 
 			err := svc.Reorder(ctx, userId, playlistId, trackIds)
 
-			if tt.wantErr != nil {
-				if err == nil {
-					t.Fatalf("expected error %v, got nil", tt.wantErr)
-				}
-				if !errors.Is(err, tt.wantErr) && !strings.Contains(err.Error(), tt.wantErr.Error()) {
-					t.Fatalf("error = %v, want %v", err, tt.wantErr)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			librarytest.RefusedWith(t, err, tt.wantErr)
 		})
 	}
 }
@@ -906,11 +824,7 @@ func TestPlaylistMembershipService_ForeignWriteRefusedBelowLoadCheck(t *testing.
 			trRepo := memory.NewTrackRepo()
 			pl := librarytest.SeedPlaylist(t, plRepo, victim, "Victim's Playlist")
 			members := []domain.TrackId{librarytest.NewTrackId(), librarytest.NewTrackId()}
-			for _, id := range members {
-				if err := pl.AddTrack(id, clock.Now()); err != nil {
-					t.Fatalf("seed AddTrack: %v", err)
-				}
-			}
+			addMembers(t, pl, members...)
 			own := librarytest.SeedTrack(t, trRepo, attacker, "Attacker Track", "Artist", "Album")
 			pub := &recordingPublisher{}
 			svc := service.MustNewPlaylistMembershipService(ownerBlindReadRepo{plRepo}, trRepo, pub, clock.Now)
@@ -982,6 +896,30 @@ func TestPlaylistMembershipService_RemoveTracks_LogsThePlaylistAndTrack(t *testi
 	}
 }
 
+func addMembers(t *testing.T, pl *domain.Playlist, trackIds ...domain.TrackId) {
+	t.Helper()
+	for _, id := range trackIds {
+		if err := pl.AddTrack(id, clock.Now()); err != nil {
+			t.Fatalf("seed AddTrack: %v", err)
+		}
+	}
+}
+
+func requireNoError(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func requirePublishedTrackIds(t *testing.T, payload map[string]any, want ...string) {
+	t.Helper()
+	ids, ok := wireStrings(payload["track_ids"])
+	if !ok || !slices.Equal(ids, want) {
+		t.Fatalf("track_ids = %v, want %v", payload["track_ids"], want)
+	}
+}
+
 func TestPlaylistMembershipService_PublishesMutationEvents(t *testing.T) {
 	ctx := t.Context()
 	userId := sharedids.NewUserId(sharedids.Real())
@@ -995,9 +933,7 @@ func TestPlaylistMembershipService_PublishesMutationEvents(t *testing.T) {
 		plRepo.SeedWithTracks(t, pl, []*domain.Track{track})
 		svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), pub, clock.Now)
 
-		if err := svc.RemoveTrack(ctx, userId, pl.ID, track.ID()); err != nil {
-			t.Fatalf("remove track: %v", err)
-		}
+		requireNoError(t, svc.RemoveTrack(ctx, userId, pl.ID, track.ID()))
 		p := pub.LastFields("track_removed_from_playlist")
 		if p == nil || p["playlist_id"] != pl.ID.String() || p["track_id"] != track.ID().String() {
 			t.Fatalf("track_removed_from_playlist payload = %v", p)
@@ -1015,17 +951,12 @@ func TestPlaylistMembershipService_PublishesMutationEvents(t *testing.T) {
 		plRepo.SeedWithTracks(t, pl, []*domain.Track{t1, t2})
 		svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), pub, clock.Now)
 
-		if err := svc.Reorder(ctx, userId, pl.ID, []domain.TrackId{t2.ID(), t1.ID()}); err != nil {
-			t.Fatalf("reorder: %v", err)
-		}
+		requireNoError(t, svc.Reorder(ctx, userId, pl.ID, []domain.TrackId{t2.ID(), t1.ID()}))
 		p := pub.LastFields("playlist_reordered")
 		if p == nil || p["playlist_id"] != pl.ID.String() {
 			t.Fatalf("playlist_reordered payload = %v", p)
 		}
-		ids, ok := wireStrings(p["track_ids"])
-		if !ok || len(ids) != 2 || ids[0] != t2.ID().String() || ids[1] != t1.ID().String() {
-			t.Fatalf("track_ids = %v, want [%s %s]", p["track_ids"], t2.ID().String(), t1.ID().String())
-		}
+		requirePublishedTrackIds(t, p, t2.ID().String(), t1.ID().String())
 	})
 
 	t.Run("add tracks names only the inserted tracks in request order", func(t *testing.T) {
@@ -1039,14 +970,8 @@ func TestPlaylistMembershipService_PublishesMutationEvents(t *testing.T) {
 		_ = pl.AddTrack(member.ID(), clock.Now())
 		svc := service.MustNewPlaylistMembershipService(plRepo, trRepo, pub, clock.Now)
 
-		if _, err := svc.AddTracks(ctx, userId, pl.ID, []domain.TrackId{b.ID(), member.ID(), a.ID(), b.ID()}); err != nil {
-			t.Fatalf("add tracks: %v", err)
-		}
-		p := pub.LastFields("tracks_added_to_playlist")
-		ids, ok := wireStrings(p["track_ids"])
-		if !ok || len(ids) != 2 || ids[0] != b.ID().String() || ids[1] != a.ID().String() {
-			t.Fatalf("track_ids = %v, want [%s %s]", p["track_ids"], b.ID().String(), a.ID().String())
-		}
+		requireAdded(ctx, t, svc, userId, pl.ID, []domain.TrackId{b.ID(), member.ID(), a.ID(), b.ID()}, 2)
+		requirePublishedTrackIds(t, pub.LastFields("tracks_added_to_playlist"), b.ID().String(), a.ID().String())
 	})
 
 	t.Run("remove tracks names only the removed tracks in request order", func(t *testing.T) {
@@ -1059,14 +984,8 @@ func TestPlaylistMembershipService_PublishesMutationEvents(t *testing.T) {
 		}
 		svc := service.MustNewPlaylistMembershipService(plRepo, memory.NewTrackRepo(), pub, clock.Now)
 
-		if _, err := svc.RemoveTracks(ctx, userId, pl.ID, []domain.TrackId{third, librarytest.NewTrackId(), first, third}); err != nil {
-			t.Fatalf("remove tracks: %v", err)
-		}
-		p := pub.LastFields("tracks_removed_from_playlist")
-		ids, ok := wireStrings(p["track_ids"])
-		if !ok || len(ids) != 2 || ids[0] != third.String() || ids[1] != first.String() {
-			t.Fatalf("track_ids = %v, want [%s %s]", p["track_ids"], third.String(), first.String())
-		}
+		requireRemoved(ctx, t, svc, userId, pl.ID, []domain.TrackId{third, librarytest.NewTrackId(), first, third}, 2)
+		requirePublishedTrackIds(t, pub.LastFields("tracks_removed_from_playlist"), third.String(), first.String())
 	})
 
 	t.Run("no-op membership writes publish nothing", func(t *testing.T) {

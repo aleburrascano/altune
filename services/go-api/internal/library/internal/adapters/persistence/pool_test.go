@@ -341,14 +341,18 @@ func silentAfterStartupAddr(t *testing.T) string {
 	t.Helper()
 	return fakePGAddr(t, func(conn net.Conn) {
 		be, err := completeStartup(conn)
-		for err == nil {
-			var msg pgproto3.FrontendMessage
-			if msg, err = be.Receive(); err == nil {
-				if _, quit := msg.(*pgproto3.Terminate); quit {
-					return
-				}
-				markEngaged(conn)
+		if err != nil {
+			return
+		}
+		for {
+			msg, err := be.Receive()
+			if err != nil {
+				return
 			}
+			if _, quit := msg.(*pgproto3.Terminate); quit {
+				return
+			}
+			markEngaged(conn)
 		}
 	})
 }

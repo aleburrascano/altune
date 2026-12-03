@@ -31,12 +31,17 @@ import (
 
 func asBearer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
-			if id, err := uuid.Parse(token); err == nil {
-				r = r.WithContext(requestuser.ContextWithUserID(r.Context(), ids.NewUserId(id)))
-			}
+		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !ok {
+			next.ServeHTTP(w, r)
+			return
 		}
-		next.ServeHTTP(w, r)
+		id, err := uuid.Parse(token)
+		if err != nil {
+			next.ServeHTTP(w, r)
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(requestuser.ContextWithUserID(r.Context(), ids.NewUserId(id))))
 	})
 }
 

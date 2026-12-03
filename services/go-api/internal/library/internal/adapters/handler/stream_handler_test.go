@@ -136,10 +136,8 @@ func TestHandleStreamAudio(t *testing.T) {
 			rec := request(t, router, http.MethodGet, "/tracks/"+trackId+"/stream", nil)
 
 			assertStatus(t, rec, tt.wantStatus)
-			if tt.wantContentType != "" {
-				if ct := rec.Header().Get("Content-Type"); ct != tt.wantContentType {
-					t.Errorf("Content-Type = %q, want %q", ct, tt.wantContentType)
-				}
+			if ct := rec.Header().Get("Content-Type"); tt.wantContentType != "" && ct != tt.wantContentType {
+				t.Errorf("Content-Type = %q, want %q", ct, tt.wantContentType)
 			}
 			if tt.wantBodyLen > 0 && rec.Body.Len() != tt.wantBodyLen {
 				t.Errorf("body length = %d, want %d", rec.Body.Len(), tt.wantBodyLen)

@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/ids/idstest"
+	"cmp"
 	"errors"
 	"strings"
 	"testing"
@@ -43,13 +44,12 @@ func TestParsePlaylistId(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			id, err := domain.ParsePlaylistId(tt.input)
-			if tt.wantErr {
-				if err == nil {
-					t.Fatalf("expected error for input %q, got nil", tt.input)
-				}
+			switch {
+			case tt.wantErr && err == nil:
+				t.Fatalf("expected error for input %q, got nil", tt.input)
+			case tt.wantErr:
 				return
-			}
-			if err != nil {
+			case err != nil:
 				t.Fatalf("unexpected error: %v", err)
 			}
 			if got := id.String(); got != tt.wantStr {
@@ -102,44 +102,37 @@ func TestNewPlaylist(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			pl, err := domain.NewPlaylist(userId, tt.plName, testPlaylistCreatedAt, ids.Real)
-			if tt.wantErr != "" {
-				if err == nil {
-					t.Fatalf("expected error %q, got nil", tt.wantErr)
-				}
-				if err.Error() != tt.wantErr {
-					t.Errorf("error = %q, want %q", err.Error(), tt.wantErr)
-				}
-				if pl != nil {
-					t.Error("expected nil playlist on error")
-				}
+			refused := refusedAsExpected(t, err, tt.wantErr)
+			if refused && pl != nil {
+				t.Error("expected nil playlist on error")
+			}
+			if refused {
 				return
 			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if pl.ID.IsZero() {
-				t.Error("expected non-zero ID")
-			}
-			if pl.UserId != userId {
-				t.Errorf("UserId = %v, want %v", pl.UserId, userId)
-			}
-			wantName := tt.plName
-			if tt.wantName != "" {
-				wantName = tt.wantName
-			}
-			if pl.Name != wantName {
-				t.Errorf("Name = %q, want %q", pl.Name, wantName)
-			}
-			if !pl.CreatedAt.Equal(testPlaylistCreatedAt) {
-				t.Errorf("CreatedAt = %v, want %v", pl.CreatedAt, testPlaylistCreatedAt)
-			}
-			if !pl.UpdatedAt.Equal(testPlaylistCreatedAt) {
-				t.Errorf("UpdatedAt = %v, want %v", pl.UpdatedAt, testPlaylistCreatedAt)
-			}
-			if len(pl.Tracks) != 0 {
-				t.Errorf("expected empty Tracks, got %d", len(pl.Tracks))
-			}
+			requireNewPlaylistFields(t, pl, userId, cmp.Or(tt.wantName, tt.plName))
 		})
+	}
+}
+
+func requireNewPlaylistFields(t *testing.T, pl *domain.Playlist, userId ids.UserId, wantName string) {
+	t.Helper()
+	if pl.ID.IsZero() {
+		t.Error("expected non-zero ID")
+	}
+	if pl.UserId != userId {
+		t.Errorf("UserId = %v, want %v", pl.UserId, userId)
+	}
+	if pl.Name != wantName {
+		t.Errorf("Name = %q, want %q", pl.Name, wantName)
+	}
+	if !pl.CreatedAt.Equal(testPlaylistCreatedAt) {
+		t.Errorf("CreatedAt = %v, want %v", pl.CreatedAt, testPlaylistCreatedAt)
+	}
+	if !pl.UpdatedAt.Equal(testPlaylistCreatedAt) {
+		t.Errorf("UpdatedAt = %v, want %v", pl.UpdatedAt, testPlaylistCreatedAt)
+	}
+	if len(pl.Tracks) != 0 {
+		t.Errorf("expected empty Tracks, got %d", len(pl.Tracks))
 	}
 }
 
@@ -177,17 +170,8 @@ func TestPlaylist_Rename(t *testing.T) {
 			renamedAt := testPlaylistCreatedAt.Add(time.Minute)
 
 			err := pl.Rename(tt.newName, renamedAt)
-			if tt.wantErr != "" {
-				if err == nil {
-					t.Fatalf("expected error %q, got nil", tt.wantErr)
-				}
-				if err.Error() != tt.wantErr {
-					t.Errorf("error = %q, want %q", err.Error(), tt.wantErr)
-				}
+			if refusedAsExpected(t, err, tt.wantErr) {
 				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
 			}
 			if pl.Name != tt.newName {
 				t.Errorf("Name = %q, want %q", pl.Name, tt.newName)
@@ -209,39 +193,18 @@ func TestPlaylist_AddTrack(t *testing.T) {
 		trackA := librarytest.NewTrackId()
 		trackB := librarytest.NewTrackId()
 
-		if err := pl.AddTrack(trackA, addedAAt); err != nil {
-			t.Fatalf("AddTrack(A) unexpected error: %v", err)
-		}
-		if !pl.UpdatedAt.Equal(addedAAt) {
-			t.Errorf("UpdatedAt = %v, want %v after AddTrack(A)", pl.UpdatedAt, addedAAt)
-		}
-		if err := pl.AddTrack(trackB, addedBAt); err != nil {
-			t.Fatalf("AddTrack(B) unexpected error: %v", err)
-		}
+		mustAddTrack(t, pl, trackA, addedAAt)
+		requireUpdatedAt(t, pl, addedAAt)
+		mustAddTrack(t, pl, trackB, addedBAt)
 
-		if len(pl.Tracks) != 2 {
-			t.Fatalf("expected 2 tracks, got %d", len(pl.Tracks))
-		}
-		if pl.Tracks[0].TrackId != trackA || pl.Tracks[0].Position != 0 {
-			t.Errorf("Tracks[0] = {%v, %d}, want {%v, 0}", pl.Tracks[0].TrackId, pl.Tracks[0].Position, trackA)
-		}
-		if pl.Tracks[1].TrackId != trackB || pl.Tracks[1].Position != 1 {
-			t.Errorf("Tracks[1] = {%v, %d}, want {%v, 1}", pl.Tracks[1].TrackId, pl.Tracks[1].Position, trackB)
-		}
-		if !pl.UpdatedAt.Equal(addedBAt) {
-			t.Errorf("UpdatedAt = %v, want %v after AddTrack(B)", pl.UpdatedAt, addedBAt)
-		}
+		requireTrackOrder(t, pl, trackA, trackB)
+		requireUpdatedAt(t, pl, addedBAt)
 	})
 
 	t.Run("takes the last slot then refuses with ErrPlaylistFull", func(t *testing.T) {
 		pl := newTestPlaylist(t)
-		for range domain.MaxPlaylistTracks - 1 {
-			if err := pl.AddTrack(librarytest.NewTrackId(), testPlaylistCreatedAt); err != nil {
-				t.Fatalf("AddTrack below the cap: %v", err)
-			}
-		}
-		if err := pl.AddTrack(librarytest.NewTrackId(), testPlaylistCreatedAt); err != nil {
-			t.Fatalf("AddTrack into the last slot: %v", err)
+		for range domain.MaxPlaylistTracks {
+			mustAddTrack(t, pl, librarytest.NewTrackId(), testPlaylistCreatedAt)
 		}
 
 		err := pl.AddTrack(librarytest.NewTrackId(), testPlaylistCreatedAt)
@@ -258,18 +221,38 @@ func TestPlaylist_AddTrack(t *testing.T) {
 		pl := newTestPlaylist(t)
 		trackA := librarytest.NewTrackId()
 
-		if err := pl.AddTrack(trackA, testPlaylistCreatedAt); err != nil {
-			t.Fatalf("first AddTrack unexpected error: %v", err)
-		}
+		mustAddTrack(t, pl, trackA, testPlaylistCreatedAt)
 
 		err := pl.AddTrack(trackA, testPlaylistCreatedAt)
-		if err == nil {
-			t.Fatal("expected error for duplicate track, got nil")
-		}
-		if err.Error() != "track already in playlist" {
-			t.Errorf("error = %q, want %q", err.Error(), "track already in playlist")
-		}
+
+		requireErrorText(t, err, "track already in playlist")
 	})
+}
+
+func mustAddTrack(t *testing.T, pl *domain.Playlist, id domain.TrackId, at time.Time) {
+	t.Helper()
+	if err := pl.AddTrack(id, at); err != nil {
+		t.Fatalf("AddTrack setup failed: %v", err)
+	}
+}
+
+func requireUpdatedAt(t *testing.T, pl *domain.Playlist, want time.Time) {
+	t.Helper()
+	if !pl.UpdatedAt.Equal(want) {
+		t.Errorf("UpdatedAt = %v, want %v", pl.UpdatedAt, want)
+	}
+}
+
+func requireTrackOrder(t *testing.T, pl *domain.Playlist, want ...domain.TrackId) {
+	t.Helper()
+	if len(pl.Tracks) != len(want) {
+		t.Fatalf("expected %d tracks, got %d", len(want), len(pl.Tracks))
+	}
+	for i, id := range want {
+		if pl.Tracks[i].TrackId != id || pl.Tracks[i].Position != i {
+			t.Errorf("Tracks[%d] = {%v, %d}, want {%v, %d}", i, pl.Tracks[i].TrackId, pl.Tracks[i].Position, id, i)
+		}
+	}
 }
 
 func TestPlaylist_RemoveTrack(t *testing.T) {
@@ -280,11 +263,7 @@ func TestPlaylist_RemoveTrack(t *testing.T) {
 		trackB := librarytest.NewTrackId()
 		trackC := librarytest.NewTrackId()
 
-		for _, id := range []domain.TrackId{trackA, trackB, trackC} {
-			if err := pl.AddTrack(id, testPlaylistCreatedAt); err != nil {
-				t.Fatalf("AddTrack setup failed: %v", err)
-			}
-		}
+		mustAddTracks(t, pl, trackA, trackB, trackC)
 
 		removedAt := testPlaylistCreatedAt.Add(time.Hour)
 
@@ -293,18 +272,8 @@ func TestPlaylist_RemoveTrack(t *testing.T) {
 			t.Fatal("expected RemoveTrack to return true")
 		}
 
-		if len(pl.Tracks) != 2 {
-			t.Fatalf("expected 2 tracks after removal, got %d", len(pl.Tracks))
-		}
-		if pl.Tracks[0].TrackId != trackA || pl.Tracks[0].Position != 0 {
-			t.Errorf("Tracks[0] = {%v, %d}, want {%v, 0}", pl.Tracks[0].TrackId, pl.Tracks[0].Position, trackA)
-		}
-		if pl.Tracks[1].TrackId != trackC || pl.Tracks[1].Position != 1 {
-			t.Errorf("Tracks[1] = {%v, %d}, want {%v, 1}", pl.Tracks[1].TrackId, pl.Tracks[1].Position, trackC)
-		}
-		if !pl.UpdatedAt.Equal(removedAt) {
-			t.Errorf("UpdatedAt = %v, want %v after RemoveTrack", pl.UpdatedAt, removedAt)
-		}
+		requireTrackOrder(t, pl, trackA, trackC)
+		requireUpdatedAt(t, pl, removedAt)
 	})
 
 	t.Run("absent track returns false", func(t *testing.T) {
@@ -326,11 +295,7 @@ func TestPlaylist_Reorder(t *testing.T) {
 		trackB := librarytest.NewTrackId()
 		trackC := librarytest.NewTrackId()
 
-		for _, id := range []domain.TrackId{trackA, trackB, trackC} {
-			if err := pl.AddTrack(id, testPlaylistCreatedAt); err != nil {
-				t.Fatalf("AddTrack setup failed: %v", err)
-			}
-		}
+		mustAddTracks(t, pl, trackA, trackB, trackC)
 
 		reorderedAt := testPlaylistCreatedAt.Add(time.Hour)
 
@@ -339,74 +304,49 @@ func TestPlaylist_Reorder(t *testing.T) {
 			t.Fatalf("unexpected error: %v", err)
 		}
 
-		if len(pl.Tracks) != 3 {
-			t.Fatalf("expected 3 tracks, got %d", len(pl.Tracks))
-		}
-		wantOrder := []domain.TrackId{trackC, trackB, trackA}
-		for i, want := range wantOrder {
-			if pl.Tracks[i].TrackId != want {
-				t.Errorf("Tracks[%d].TrackId = %v, want %v", i, pl.Tracks[i].TrackId, want)
-			}
-			if pl.Tracks[i].Position != i {
-				t.Errorf("Tracks[%d].Position = %d, want %d", i, pl.Tracks[i].Position, i)
-			}
-		}
-		if !pl.UpdatedAt.Equal(reorderedAt) {
-			t.Errorf("UpdatedAt = %v, want %v after Reorder", pl.UpdatedAt, reorderedAt)
-		}
+		requireTrackOrder(t, pl, trackC, trackB, trackA)
+		requireUpdatedAt(t, pl, reorderedAt)
 	})
 
 	t.Run("length mismatch returns error", func(t *testing.T) {
 		pl := newTestPlaylist(t)
 		trackA := librarytest.NewTrackId()
-		if err := pl.AddTrack(trackA, testPlaylistCreatedAt); err != nil {
-			t.Fatalf("AddTrack setup failed: %v", err)
-		}
+		mustAddTrack(t, pl, trackA, testPlaylistCreatedAt)
 
 		err := pl.Reorder([]domain.TrackId{trackA, librarytest.NewTrackId()}, testPlaylistCreatedAt)
-		if err == nil {
-			t.Fatal("expected error for length mismatch, got nil")
-		}
-		if err.Error() != "track list length mismatch" {
-			t.Errorf("error = %q, want %q", err.Error(), "track list length mismatch")
-		}
+
+		requireErrorText(t, err, "track list length mismatch")
 	})
 
 	t.Run("unknown track returns error", func(t *testing.T) {
 		pl := newTestPlaylist(t)
-		trackA := librarytest.NewTrackId()
-		if err := pl.AddTrack(trackA, testPlaylistCreatedAt); err != nil {
-			t.Fatalf("AddTrack setup failed: %v", err)
-		}
+		mustAddTrack(t, pl, librarytest.NewTrackId(), testPlaylistCreatedAt)
 
 		err := pl.Reorder([]domain.TrackId{librarytest.NewTrackId()}, testPlaylistCreatedAt)
-		if err == nil {
-			t.Fatal("expected error for unknown track, got nil")
-		}
-		if err.Error() != "unknown track in reorder list" {
-			t.Errorf("error = %q, want %q", err.Error(), "unknown track in reorder list")
-		}
+
+		requireErrorText(t, err, "unknown track in reorder list")
 	})
 
 	t.Run("duplicate track returns validation error", func(t *testing.T) {
 		pl := newTestPlaylist(t)
 		trackA := librarytest.NewTrackId()
 		trackB := librarytest.NewTrackId()
-		for _, id := range []domain.TrackId{trackA, trackB} {
-			if err := pl.AddTrack(id, testPlaylistCreatedAt); err != nil {
-				t.Fatalf("AddTrack setup failed: %v", err)
-			}
-		}
+		mustAddTracks(t, pl, trackA, trackB)
 
 		err := pl.Reorder([]domain.TrackId{trackA, trackA}, testPlaylistCreatedAt)
 		if err == nil {
 			t.Fatal("expected error for duplicate track, got nil")
 		}
 		librarytest.AssertValidationError(t, err)
-		if len(pl.Tracks) != 2 {
-			t.Fatalf("expected tracks unchanged (2), got %d", len(pl.Tracks))
-		}
+		requireTrackOrder(t, pl, trackA, trackB)
 	})
+}
+
+func mustAddTracks(t *testing.T, pl *domain.Playlist, tracks ...domain.TrackId) {
+	t.Helper()
+	for _, id := range tracks {
+		mustAddTrack(t, pl, id, testPlaylistCreatedAt)
+	}
 }
 
 func TestPlaylist_StampsInjectedTimeAsUTC(t *testing.T) {

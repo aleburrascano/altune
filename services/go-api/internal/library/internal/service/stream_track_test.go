@@ -7,10 +7,10 @@ import (
 	"altune/go-api/internal/library/internal/service"
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
+	sharedids "altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
-	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -125,39 +125,15 @@ func TestStreamTrackService_Execute(t *testing.T) {
 
 			out, err := svc.Execute(ctx, userId, trackId)
 
-			if tt.wantErr != nil {
-				if err == nil {
-					t.Fatalf("expected error %v, got nil", tt.wantErr)
-				}
-				if !errors.Is(err, tt.wantErr) && !strings.Contains(err.Error(), tt.wantErr.Error()) {
-					t.Fatalf("error = %v, want %v", err, tt.wantErr)
-				}
-			} else if err != nil {
-				t.Fatalf("unexpected error: %v", err)
+			librarytest.RefusedWith(t, err, tt.wantErr)
+			if (out != nil) != tt.wantOutput {
+				t.Errorf("stream output present = %v, want %v", out != nil, tt.wantOutput)
 			}
-
-			if tt.wantOutput && out == nil {
-				t.Error("expected stream output, got nil")
-			}
-			if !tt.wantOutput && out != nil {
-				t.Error("expected nil output")
-			}
-
 			if tt.wantStatus != nil {
-				track, _ := trRepo.GetByID(ctx, trackId, userId)
-				if track == nil {
-					t.Fatal("expected track to still exist in repo")
-				}
-				if track.DownloadStatus() != *tt.wantStatus {
-					t.Errorf("AcquisitionStatus = %v, want %v", track.DownloadStatus(), *tt.wantStatus)
-				}
+				requireStatus(ctx, t, trRepo, userId, trackId, *tt.wantStatus)
 			}
-
-			if tt.wantScheduled && len(sched.TrackIds) == 0 {
-				t.Error("expected re-acquisition to be scheduled")
-			}
-			if !tt.wantScheduled && len(sched.TrackIds) > 0 {
-				t.Errorf("expected no scheduling, got %d", len(sched.TrackIds))
+			if (len(sched.TrackIds) > 0) != tt.wantScheduled {
+				t.Errorf("scheduled %d re-acquisitions, want scheduled = %v", len(sched.TrackIds), tt.wantScheduled)
 			}
 		})
 	}
@@ -213,16 +189,9 @@ func TestStreamTrackService_RecoverIfMissing(t *testing.T) {
 		track := librarytest.SeedReadyTrack(t, repo, userId, "Track", "Artist", "Album", "audio/gone.opus")
 		svc := service.NewStreamTrackService(repo, store, sched, &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now)
 
-		if err := svc.RecoverIfMissing(ctx, userId, track.ID()); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		got, _ := repo.GetByID(ctx, track.ID(), userId)
-		if got.DownloadStatus() != domain.AcquisitionFailed {
-			t.Errorf("status = %v, want failed", got.DownloadStatus())
-		}
-		if len(sched.TrackIds) != 1 {
-			t.Errorf("expected 1 scheduled re-acquisition, got %d", len(sched.TrackIds))
-		}
+		requireNoError(t, svc.RecoverIfMissing(ctx, userId, track.ID()))
+		requireStatus(ctx, t, repo, userId, track.ID(), domain.AcquisitionFailed)
+		requireScheduled(t, sched, 1)
 	})
 
 	t.Run("present file is a no-op", func(t *testing.T) {
@@ -233,16 +202,9 @@ func TestStreamTrackService_RecoverIfMissing(t *testing.T) {
 		track := librarytest.SeedReadyTrack(t, repo, userId, "Track", "Artist", "Album", "audio/here.opus")
 		svc := service.NewStreamTrackService(repo, store, sched, &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now)
 
-		if err := svc.RecoverIfMissing(ctx, userId, track.ID()); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		got, _ := repo.GetByID(ctx, track.ID(), userId)
-		if got.DownloadStatus() != domain.AcquisitionReady {
-			t.Errorf("status = %v, want ready (unchanged)", got.DownloadStatus())
-		}
-		if len(sched.TrackIds) != 0 {
-			t.Errorf("expected no scheduling for a present file, got %d", len(sched.TrackIds))
-		}
+		requireNoError(t, svc.RecoverIfMissing(ctx, userId, track.ID()))
+		requireStatus(ctx, t, repo, userId, track.ID(), domain.AcquisitionReady)
+		requireScheduled(t, sched, 0)
 	})
 
 	t.Run("missing or foreign track is not found", func(t *testing.T) {
@@ -254,13 +216,9 @@ func TestStreamTrackService_RecoverIfMissing(t *testing.T) {
 		svc := service.NewStreamTrackService(repo, store, sched, &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now)
 
 		for _, id := range []domain.TrackId{librarytest.NewTrackId(), foreign.ID()} {
-			if err := svc.RecoverIfMissing(ctx, userId, id); !errors.Is(err, domain.ErrTrackNotFound) {
-				t.Fatalf("error = %v, want ErrTrackNotFound", err)
-			}
+			requireErrorIs(t, svc.RecoverIfMissing(ctx, userId, id), domain.ErrTrackNotFound)
 		}
-		if len(sched.TrackIds) != 0 {
-			t.Errorf("expected no scheduling for a not-found track, got %d", len(sched.TrackIds))
-		}
+		requireScheduled(t, sched, 0)
 	})
 
 	t.Run("non-streamable track is a no-op", func(t *testing.T) {
@@ -270,12 +228,8 @@ func TestStreamTrackService_RecoverIfMissing(t *testing.T) {
 		track := librarytest.SeedTrack(t, repo, userId, "Pending", "Artist", "Album")
 		svc := service.NewStreamTrackService(repo, store, sched, &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now)
 
-		if err := svc.RecoverIfMissing(ctx, userId, track.ID()); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if len(sched.TrackIds) != 0 {
-			t.Errorf("expected no scheduling for a non-streamable track, got %d", len(sched.TrackIds))
-		}
+		requireNoError(t, svc.RecoverIfMissing(ctx, userId, track.ID()))
+		requireScheduled(t, sched, 0)
 	})
 
 	t.Run("exists-check error propagates", func(t *testing.T) {
@@ -289,9 +243,7 @@ func TestStreamTrackService_RecoverIfMissing(t *testing.T) {
 		if err := svc.RecoverIfMissing(ctx, userId, track.ID()); err == nil {
 			t.Fatal("expected an error")
 		}
-		if len(sched.TrackIds) != 0 {
-			t.Errorf("expected no scheduling on exists error, got %d", len(sched.TrackIds))
-		}
+		requireScheduled(t, sched, 0)
 	})
 
 	t.Run("persist failure is returned and does not schedule", func(t *testing.T) {
@@ -303,13 +255,8 @@ func TestStreamTrackService_RecoverIfMissing(t *testing.T) {
 		repo.ErrOnUpdate = errUpdate
 		svc := service.NewStreamTrackService(repo, store, sched, &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now)
 
-		err := svc.RecoverIfMissing(ctx, userId, track.ID())
-		if !errors.Is(err, errUpdate) {
-			t.Fatalf("error = %v, want wrapping %v", err, errUpdate)
-		}
-		if len(sched.TrackIds) != 0 {
-			t.Errorf("expected no scheduling when the persist failed, got %d", len(sched.TrackIds))
-		}
+		requireErrorIs(t, svc.RecoverIfMissing(ctx, userId, track.ID()), errUpdate)
+		requireScheduled(t, sched, 0)
 	})
 
 	t.Run("scheduler refusal is logged, not returned", func(t *testing.T) {
@@ -319,17 +266,28 @@ func TestStreamTrackService_RecoverIfMissing(t *testing.T) {
 		track := librarytest.SeedReadyTrack(t, repo, userId, "Track", "Artist", "Album", "audio/gone.opus")
 		svc := service.NewStreamTrackService(repo, store, sched, &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now)
 
-		if err := svc.RecoverIfMissing(ctx, userId, track.ID()); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		got, _ := repo.GetByID(ctx, track.ID(), userId)
-		if got.DownloadStatus() != domain.AcquisitionFailed {
-			t.Errorf("status = %v, want failed", got.DownloadStatus())
-		}
-		if len(sched.TrackIds) != 1 {
-			t.Errorf("expected 1 schedule attempt, got %d", len(sched.TrackIds))
-		}
+		requireNoError(t, svc.RecoverIfMissing(ctx, userId, track.ID()))
+		requireStatus(ctx, t, repo, userId, track.ID(), domain.AcquisitionFailed)
+		requireScheduled(t, sched, 1)
 	})
+}
+
+func requireStatus(ctx context.Context, t *testing.T, repo *memory.TrackRepo, userId sharedids.UserId, id domain.TrackId, want domain.DownloadStatus) {
+	t.Helper()
+	got, _ := repo.GetByID(ctx, id, userId)
+	if got == nil {
+		t.Fatal("expected track to still exist in repo")
+	}
+	if got.DownloadStatus() != want {
+		t.Errorf("AcquisitionStatus = %v, want %v", got.DownloadStatus(), want)
+	}
+}
+
+func requireScheduled(t *testing.T, sched *memory.Scheduler, want int) {
+	t.Helper()
+	if len(sched.TrackIds) != want {
+		t.Errorf("scheduled %d re-acquisitions, want %d", len(sched.TrackIds), want)
+	}
 }
 
 func TestStreamTrackService_ReacquireBoundedByTimeout(t *testing.T) {
