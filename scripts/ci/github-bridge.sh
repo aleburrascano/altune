@@ -64,7 +64,8 @@ latest_state() {
 }
 
 post_status() {
-  local sha=$1 state=$2 url=$3 note=${4:-$state} payload
+  local sha=$1 state=$2 url=$3
+  local note=${4:-$state} payload
   payload=$(jq -nc --arg s "$state" --arg c "$CONTEXT" --arg u "$url" --arg d "$(describe "$note")" \
     '{state: $s, context: $c, description: $d} + (if $u == "" then {} else {target_url: $u} end)')
   gitea -X POST -H 'Content-Type: application/json' -d "$payload" "$GITEA_API/repos/$REPO/statuses/$sha" >/dev/null
