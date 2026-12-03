@@ -181,6 +181,8 @@ jobs:
             apps/dashboard/package-lock.json
       - name: go tools
         run: bash scripts/ci/go-tools.sh
+      - name: shellcheck, pinned
+        run: bash scripts/ci/shellcheck-install.sh
       - name: node dependencies
         run: |
           corepack enable

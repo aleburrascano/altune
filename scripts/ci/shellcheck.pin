@@ -1,0 +1,3 @@
+shellcheck_version=0.11.0
+shellcheck_sha256_x86_64=8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
+shellcheck_sha256_aarch64=12b331c1d2db6b9eb13cfca64306b1b157a86eb69db83023e261eaa7e7c14588

@@ -3,14 +3,11 @@
   "extends": ["./knip.json"],
   "ignorePatterns": ["**/*.test.{ts,tsx}", "**/__tests__/**", "**/__mocks__/**", "jest/**"],
   "ignoreDependencies": [
-    "react-doctor",
     "shaka-player",
-    "expo-audio",
     "react-native-web",
     "fast-check",
     "@faker-js/faker",
-    "fishery",
-    "@bacons/apple-targets"
+    "fishery"
   ],
   "ignoreUnresolvedImports": ["@react-navigation/bottom-tabs"],
   "framework": [
