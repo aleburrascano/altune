@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/shared/music"
 	"reflect"
@@ -92,7 +93,7 @@ func TestSearchResult_RecordingIdentityFillsEveryIdentityField(t *testing.T) {
 
 func TestSearchResult_RecordingIdentityDoesNotShareItsExplicitFlagWithTheResult(t *testing.T) {
 	flag := true
-	result := domain.SearchResult{Explicit: &flag}
+	result := memory.NewResult(domain.ResultKindTrack, "Song", memory.WithExplicit(&flag))
 
 	identity := result.RecordingIdentity()
 	*identity.Explicit = false

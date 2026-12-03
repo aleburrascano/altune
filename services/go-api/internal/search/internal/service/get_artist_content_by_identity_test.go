@@ -15,7 +15,7 @@ func TestFanOutByIdentity_SlowProviderIsCutOffAtTheTenSecondDeadline(t *testing.
 	synctest.Test(t, func(t *testing.T) {
 		fast := &memory.ArtistContentProvider{
 			GetAlbumsFn: func(_ context.Context, _ domain.ProviderName, _ string) ([]domain.SearchResult, error) {
-				return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "d-fl", "Fully Loaded", withDate("2026-04-01"))}, nil
+				return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "d-fl", "Fully Loaded", memory.WithReleaseDate("2026-04-01"))}, nil
 			},
 		}
 		slow := &memory.ArtistContentProvider{

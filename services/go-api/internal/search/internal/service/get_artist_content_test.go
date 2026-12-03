@@ -461,7 +461,7 @@ func identityFanOutWithErr(t testing.TB, errFor func(domain.ProviderName) error,
 				if err := errFor(pn); err != nil {
 					return nil, err
 				}
-				return []domain.SearchResult{memory.AlbumFrom(pn, id, "Fully Loaded", withDate("2026-04-01"))}, nil
+				return []domain.SearchResult{memory.AlbumFrom(pn, id, "Fully Loaded", memory.WithReleaseDate("2026-04-01"))}, nil
 			},
 		}
 	}
@@ -627,7 +627,7 @@ func TestGetArtistContent_LaterPageFailureReportsPartial(t *testing.T) {
 		svc := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{
 			domain.ProviderDeezer: &memory.ArtistContentProvider{
 				GetAlbumsFn: func(_ context.Context, pn domain.ProviderName, id string) ([]domain.SearchResult, error) {
-					return []domain.SearchResult{memory.AlbumFrom(pn, id, "Fully Loaded", withDate("2026-04-01"))}, truncated
+					return []domain.SearchResult{memory.AlbumFrom(pn, id, "Fully Loaded", memory.WithReleaseDate("2026-04-01"))}, truncated
 				},
 			},
 		})
@@ -653,35 +653,19 @@ func tripCircuit(t *testing.T, cb *service.CircuitBreaker, provider domain.Provi
 	}
 }
 
-func withDate(d string) func(*domain.SearchResult) {
-	return func(r *domain.SearchResult) { r.ReleaseDate = d }
-}
-
-func withTracks(n int) func(*domain.SearchResult) {
-	return func(r *domain.SearchResult) { r.TrackCount = n }
-}
-
-func withCover(u string) func(*domain.SearchResult) {
-	return func(r *domain.SearchResult) { r.ImageURL = u }
-}
-
-func withType(t domain.RecordType) func(*domain.SearchResult) {
-	return func(r *domain.SearchResult) { r.RecordType = t }
-}
-
 func TestGetAlbums_v2_bestOfMerge(t *testing.T) {
 	deezer := &memory.ArtistContentProvider{
 		GetAlbumsFn: func(_ context.Context, _ domain.ProviderName, _ string) ([]domain.SearchResult, error) {
 			return []domain.SearchResult{
 				memory.AlbumFrom(domain.ProviderDeezer, "d-fl", "Fully Loaded",
-					withDate("2026-04-01"), withCover("cover-dz"), withType("ep")),
+					memory.WithReleaseDate("2026-04-01"), memory.WithImageURL("cover-dz"), memory.WithRecordType("ep")),
 			}, nil
 		},
 	}
 	itunes := &memory.ArtistContentProvider{
 		GetAlbumsFn: func(_ context.Context, _ domain.ProviderName, _ string) ([]domain.SearchResult, error) {
 			return []domain.SearchResult{
-				memory.AlbumFrom(domain.ProviderITunes, "i-fl", "Fully Loaded", withTracks(5)),
+				memory.AlbumFrom(domain.ProviderITunes, "i-fl", "Fully Loaded", memory.WithTrackCount(5)),
 			}, nil
 		},
 	}
@@ -726,7 +710,7 @@ func TestGetAlbums_v2_runsOnSeedWhenStoreHasNoBridge(t *testing.T) {
 				t.Errorf("deezer queried id %q, want the seed 399574001", id)
 			}
 			return []domain.SearchResult{
-				memory.AlbumFrom(domain.ProviderDeezer, "d-rib", "REST IN BASS: ENCORE", withDate("2025-12-25"), withCover("c")),
+				memory.AlbumFrom(domain.ProviderDeezer, "d-rib", "REST IN BASS: ENCORE", memory.WithReleaseDate("2025-12-25"), memory.WithImageURL("c")),
 			}, nil
 		},
 	}
@@ -745,14 +729,14 @@ func TestGetAlbums_v2_deterministicAcrossRuns(t *testing.T) {
 	deezer := &memory.ArtistContentProvider{
 		GetAlbumsFn: func(_ context.Context, _ domain.ProviderName, _ string) ([]domain.SearchResult, error) {
 			return []domain.SearchResult{
-				memory.AlbumFrom(domain.ProviderDeezer, "d-fl", "Fully Loaded", withDate("2026-04-01")),
+				memory.AlbumFrom(domain.ProviderDeezer, "d-fl", "Fully Loaded", memory.WithReleaseDate("2026-04-01")),
 			}, nil
 		},
 	}
 	itunes := &memory.ArtistContentProvider{
 		GetAlbumsFn: func(_ context.Context, _ domain.ProviderName, _ string) ([]domain.SearchResult, error) {
 			return []domain.SearchResult{
-				memory.AlbumFrom(domain.ProviderITunes, "i-fl", "FULLY LOADED", withTracks(5)),
+				memory.AlbumFrom(domain.ProviderITunes, "i-fl", "FULLY LOADED", memory.WithTrackCount(5)),
 			}, nil
 		},
 	}
@@ -956,7 +940,7 @@ func TestNewDiscographyTelemetry_RefusesEveryMissingCollaborator(t *testing.T) {
 func TestNoAnchoring_LeavesTheAnswerAndTheBreakerUntouched(t *testing.T) {
 	deezer := &memory.ArtistContentProvider{
 		GetAlbumsFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
-			return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "d-fl", "Fully Loaded", withDate("2026-04-01"))}, nil
+			return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "d-fl", "Fully Loaded", memory.WithReleaseDate("2026-04-01"))}, nil
 		},
 		GetTopTracksFn: func(_ context.Context, pn domain.ProviderName, id string) ([]domain.SearchResult, error) {
 			return []domain.SearchResult{memory.TrackFrom(pn, id, "Real Song", "Che")}, nil
@@ -1004,7 +988,7 @@ func (a stubMBAnchor) ReleaseGroupTitles(context.Context, string) ([]string, err
 func anchoredAlbumsService(t testing.TB, anchor stubMBAnchor, extra ...memory.ArtistContentPart) *service.GetArtistContentService {
 	deezer := &memory.ArtistContentProvider{
 		GetAlbumsFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
-			return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "d-fl", "Fully Loaded", withDate("2026-04-01"))}, nil
+			return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "d-fl", "Fully Loaded", memory.WithReleaseDate("2026-04-01"))}, nil
 		},
 	}
 	opts := append([]memory.ArtistContentPart{
@@ -1104,7 +1088,7 @@ func (f funcMBAnchor) ReleaseGroupTitles(ctx context.Context, mbid string) ([]st
 func anchoredAlbumsServiceWith(t testing.TB, anchor ports.MusicBrainzDiscographyAnchor, extra ...memory.ArtistContentPart) *service.GetArtistContentService {
 	deezer := &memory.ArtistContentProvider{
 		GetAlbumsFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
-			return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "d-fl", "Fully Loaded", withDate("2026-04-01"))}, nil
+			return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "d-fl", "Fully Loaded", memory.WithReleaseDate("2026-04-01"))}, nil
 		},
 	}
 	opts := append([]memory.ArtistContentPart{
@@ -1230,7 +1214,7 @@ func TestGetAlbums_v2_openBreakerAfterCallerLeftIsSilent(t *testing.T) {
 	deezer := &memory.ArtistContentProvider{
 		GetAlbumsFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
 			cancel()
-			return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "d-fl", "Fully Loaded", withDate("2026-04-01"))}, nil
+			return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "d-fl", "Fully Loaded", memory.WithReleaseDate("2026-04-01"))}, nil
 		},
 	}
 	svc := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: deezer}, memory.ArtistIdentities(&memory.FakeIdentityStore{Mbid: "mbid-che", Xref: map[domain.ProviderKey]string{"deezer": "d1"}}), memory.ArtistAnchor(stubMBAnchor{titles: []string{"Fully Loaded"}}), memory.ArtistBreaker(openBreaker))

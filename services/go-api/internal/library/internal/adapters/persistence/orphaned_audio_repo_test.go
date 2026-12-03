@@ -29,7 +29,7 @@ func cleanupOrphan(ctx context.Context, t *testing.T, pool *pgxpool.Pool, audioR
 
 func addTrackAt(t *testing.T, pool *pgxpool.Pool, userId ids.UserId, audioRef string) {
 	t.Helper()
-	track := newTestTrackForDB(t, userId)
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	if audioRef != "" {
 		if err := track.MarkReady(audioRef, ids.Real); err != nil {
 			t.Fatal(err)

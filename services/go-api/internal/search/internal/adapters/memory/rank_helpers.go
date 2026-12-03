@@ -2,17 +2,16 @@ package memory
 
 import "altune/go-api/internal/search/internal/domain"
 
-func WithPop(r domain.SearchResult, pop float64) domain.SearchResult {
-	r.Popularity = pop
-	return r
+func DeezerTrack(title, artist string, pop float64) domain.SearchResult {
+	return Track(title, artist, domain.ProviderDeezer, WithPopularity(pop))
 }
 
-func DeezerTrack(title, artist string, pop float64) domain.SearchResult {
-	return WithPop(Track(title, artist, domain.ProviderDeezer), pop)
+func DeezerArtist(name string, pop float64) domain.SearchResult {
+	return Res(domain.ResultKindArtist, name, "", domain.ProviderDeezer, WithPopularity(pop))
 }
 
 func DeezerAlbum(title, artist string, pop float64) domain.SearchResult {
-	return WithPop(Res(domain.ResultKindAlbum, title, artist, domain.ProviderDeezer), pop)
+	return Res(domain.ResultKindAlbum, title, artist, domain.ProviderDeezer, WithPopularity(pop))
 }
 
 func Titles(results []domain.SearchResult) []string {
@@ -21,9 +20,4 @@ func Titles(results []domain.SearchResult) []string {
 		out[i] = r.Title
 	}
 	return out
-}
-
-func WithISRC(r domain.SearchResult, isrc string) domain.SearchResult {
-	r.ISRC = isrc
-	return r
 }

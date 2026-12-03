@@ -268,11 +268,7 @@ func TestNewTrack_CanonicalizesAlbumAndArtistForGrouping(t *testing.T) {
 
 func TestSetAlbumArtist_Canonicalizes(t *testing.T) {
 	t.Parallel()
-	userId := ids.NewUserId(ids.Real())
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Song", Artist: "Artist", Album: "Album"}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatalf("NewTrack: %v", err)
-	}
+	track := librarytest.Track(t)
 
 	track.SetAlbumArtist("  Various   Artists  ")
 	if track.AlbumArtist() == nil || *track.AlbumArtist() != "Various Artists" {
@@ -306,7 +302,7 @@ func TestTrack_MarkReady(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			track := newTestTrack(t)
+			track := librarytest.Track(t)
 			reason := "old failure"
 			librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.FailureReason = &reason })
 
@@ -344,7 +340,7 @@ func TestTrack_AudioVersion(t *testing.T) {
 
 	t.Run("is empty until audio has been written", func(t *testing.T) {
 		t.Parallel()
-		track := newTestTrack(t)
+		track := librarytest.Track(t)
 
 		if track.AudioVersion() != "" {
 			t.Errorf("AudioVersion = %q, want empty for a track with no audio", track.AudioVersion())
@@ -353,7 +349,7 @@ func TestTrack_AudioVersion(t *testing.T) {
 
 	t.Run("changes on every re-acquisition, even when the audio ref is byte-identical", func(t *testing.T) {
 		t.Parallel()
-		track := newTestTrack(t)
+		track := librarytest.Track(t)
 		const sameRef = "s3://bucket/track.opus"
 
 		seen := make(map[string]bool)
@@ -370,7 +366,7 @@ func TestTrack_AudioVersion(t *testing.T) {
 
 	t.Run("survives a round trip through MarkFailed and back", func(t *testing.T) {
 		t.Parallel()
-		track := newTestTrack(t)
+		track := librarytest.Track(t)
 
 		if err := track.MarkReady("s3://bucket/track.opus", ids.Real); err != nil {
 			t.Fatalf("first acquisition: %v", err)
@@ -411,7 +407,7 @@ func TestTrack_MarkFailed(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			track := newTestTrack(t)
+			track := librarytest.Track(t)
 			ref := "s3://bucket/track.opus"
 			librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) { s.AudioRef = &ref })
 
@@ -443,7 +439,7 @@ func TestTrack_MarkFailed(t *testing.T) {
 
 func TestTrack_RevertToPending(t *testing.T) {
 	t.Parallel()
-	track := newTestTrack(t)
+	track := librarytest.Track(t)
 
 	if err := track.MarkReady("s3://bucket/track.opus", ids.Real); err != nil {
 		t.Fatalf("setup: MarkReady failed: %v", err)
@@ -481,11 +477,8 @@ func TestTrack_SetAcquisitionConfidence(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(ids.Real()), Title: "Song", Artist: "Artist", Album: "Album"}, clock.Now, ids.Real)
-			if err != nil {
-				t.Fatalf("NewTrack: %v", err)
-			}
-			err = track.SetAcquisitionConfidence(tt.confidence, json.RawMessage(tt.evidence))
+			track := librarytest.Track(t)
+			err := track.SetAcquisitionConfidence(tt.confidence, json.RawMessage(tt.evidence))
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
 			}
@@ -553,7 +546,7 @@ func TestTrack_IsStreamable(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			track := newTestTrack(t)
+			track := librarytest.Track(t)
 			tt.setup(track)
 			if got := track.IsStreamable(); got != tt.want {
 				t.Errorf("IsStreamable() = %v, want %v", got, tt.want)
@@ -562,23 +555,9 @@ func TestTrack_IsStreamable(t *testing.T) {
 	}
 }
 
-func newTestTrack(t *testing.T) *domain.Track {
-	t.Helper()
-	userId := ids.NewUserId(ids.Real())
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Test Title", Artist: "Test Artist", Album: "Test Album"}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatalf("newTestTrack: unexpected error: %v", err)
-	}
-	return track
-}
-
 func TestSetAlbum_KeepsTheDedupKeyInStep(t *testing.T) {
 	t.Parallel()
-	userId := ids.NewUserId(ids.Real())
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: userId, Title: "Crook", Artist: "Raf Saperra", Album: "Some Album"}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatalf("new track: %v", err)
-	}
+	track := librarytest.Track(t, librarytest.WithTitle("Crook"), librarytest.WithArtist("Raf Saperra"), librarytest.WithAlbum("Some Album"))
 
 	track.SetAlbum("Other Album")
 
@@ -933,12 +912,12 @@ type trackState func(t *testing.T) *domain.Track
 
 func pendingTrack(t *testing.T) *domain.Track {
 	t.Helper()
-	return newTestTrack(t)
+	return librarytest.Track(t)
 }
 
 func readyTrack(t *testing.T) *domain.Track {
 	t.Helper()
-	track := newTestTrack(t)
+	track := librarytest.Track(t)
 	if err := track.MarkReady(transitionRef, ids.Real); err != nil {
 		t.Fatalf("setup MarkReady: %v", err)
 	}
@@ -947,7 +926,7 @@ func readyTrack(t *testing.T) *domain.Track {
 
 func failedTrack(t *testing.T) *domain.Track {
 	t.Helper()
-	track := newTestTrack(t)
+	track := librarytest.Track(t)
 	if err := track.MarkFailed("download_failed"); err != nil {
 		t.Fatalf("setup MarkFailed: %v", err)
 	}
@@ -956,7 +935,7 @@ func failedTrack(t *testing.T) *domain.Track {
 
 func readyWithoutAudioTrack(t *testing.T) *domain.Track {
 	t.Helper()
-	track := newTestTrack(t)
+	track := librarytest.Track(t)
 	return librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
 		s.DownloadStatus = domain.AcquisitionReady
 		s.AcquisitionStartedAt = nil
@@ -1057,10 +1036,7 @@ const reRecordingMBID = "25d68187-ee71-4f06-9e58-0b49d66bf8a8"
 
 func studioLabelledTrack(t *testing.T) *domain.Track {
 	t.Helper()
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(ids.Real()), Title: "It's Only Love", Artist: "Bryan Adams", Album: "Reckless"}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatal(err)
-	}
+	track := librarytest.Track(t, librarytest.WithTitle("It's Only Love"), librarytest.WithArtist("Bryan Adams"), librarytest.WithAlbum("Reckless"))
 	studioMBID, studioISRC, studioYear := domain.MBID("7933a65c-2c66-4ec1-9880-e46b5d2f05de"), "USAM18490008", 1984
 	return librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
 		s.CatalogMBID, s.ISRC, s.Year, s.CatalogDuration = &studioMBID, &studioISRC, &studioYear, audioLength(t, 195)
@@ -1292,10 +1268,7 @@ func TestNewTrack_RefusesANilIDSource(t *testing.T) {
 }
 
 func TestMarkReadyAndReplaceAudio_RefuseANilIDSource(t *testing.T) {
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(ids.Real()), Title: "Title", Artist: "Artist", Album: "Album"}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatalf("NewTrack: %v", err)
-	}
+	track := librarytest.Track(t)
 
 	if err := track.MarkReady("s3://bucket/a.opus", nil); !errors.Is(err, domain.ErrIDSourceRequired) {
 		t.Errorf("MarkReady(nil id source) = %v, want ErrIDSourceRequired", err)
@@ -1326,10 +1299,7 @@ func TestMarkReady_MintsTheAudioVersionFromTheInjectedSource(t *testing.T) {
 }
 
 func TestRevertToPending_RefusesANilClock(t *testing.T) {
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(ids.Real()), Title: "Title", Artist: "Artist", Album: "Album"}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatalf("NewTrack: %v", err)
-	}
+	track := librarytest.Track(t)
 	if err := track.MarkFailed("boom"); err != nil {
 		t.Fatalf("MarkFailed: %v", err)
 	}
@@ -1353,10 +1323,7 @@ func TestNewTrack_StampsAddedAtFromTheInjectedClock(t *testing.T) {
 
 func TestRevertToPending_StampsTheStartFromTheInjectedClock(t *testing.T) {
 	pinned := time.Date(2026, 11, 26, 11, 0, 0, 0, time.UTC)
-	track, err := domain.NewTrack(domain.NewTrackInput{UserId: ids.NewUserId(ids.Real()), Title: "Title", Artist: "Artist", Album: "Album"}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatalf("NewTrack: %v", err)
-	}
+	track := librarytest.Track(t)
 	if err := track.MarkFailed("boom"); err != nil {
 		t.Fatalf("MarkFailed: %v", err)
 	}

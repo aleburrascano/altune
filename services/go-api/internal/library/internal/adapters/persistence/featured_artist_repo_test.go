@@ -25,7 +25,7 @@ func TestPostgresTrackRepo_FeaturedArtistsRoundTrip(t *testing.T) {
 	ctx := t.Context()
 	userId := sharedids.NewUserId(sharedids.Real())
 
-	track := newTestTrackForDB(t, userId)
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
 		s.FeaturedArtists = []domain.FeaturedArtist{
 			{Name: "Guest One", MBID: "mb-guest-1", Role: domain.RoleFeatured},
@@ -63,7 +63,7 @@ func TestPostgresFeaturedArtistRepo_ReplaceFeaturedArtists_RefusesAnotherUsersTr
 	owner, intruder := sharedids.NewUserId(sharedids.Real()), sharedids.NewUserId(sharedids.Real())
 	cleanupFeaturedArtists(t, pool, owner)
 	cleanupFeaturedArtists(t, pool, intruder)
-	track := newTestTrackForDB(t, owner)
+	track := librarytest.Track(t, librarytest.WithUser(owner))
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
 		s.FeaturedArtists = []domain.FeaturedArtist{{Name: "Guest", Role: domain.RoleFeatured}}
 	})
@@ -91,7 +91,7 @@ func TestPostgresFeaturedArtistRepo_ReplaceFeaturedArtists_RefusesAnotherUsersTr
 
 func addTrackForFeaturing(t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId) *domain.Track {
 	t.Helper()
-	track := newTestTrackForDB(t, userId)
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
 	if _, _, err := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()).Add(t.Context(), track); err != nil {
 		t.Fatalf("Add() error = %v", err)
@@ -241,7 +241,7 @@ func TestPostgresFeaturedArtistRepo_ListTracksFeaturing_StopsAtTheLibraryPageCap
 
 func addFeaturedTrackAt(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, id domain.TrackId, addedAt time.Time, fa domain.FeaturedArtist) {
 	t.Helper()
-	track := newTestTrackForDB(t, userId)
+	track := librarytest.Track(t, librarytest.WithUser(userId))
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
 		s.ID = id
 		s.AddedAt = addedAt

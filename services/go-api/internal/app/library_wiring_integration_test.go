@@ -81,10 +81,7 @@ func downloadOnPostgres(t *testing.T, cfg *config.Config, pool *pgxpool.Pool, re
 func insertPendingTrack(t *testing.T, pool *pgxpool.Pool, repo *library.PostgresTrackRepository, title string, duration float64) (ids.UserId, *library.Track) {
 	t.Helper()
 	userID := ids.NewUserId(ids.Real())
-	track, err := librarytest.NewTrack(librarytest.NewTrackInput{UserId: userID, Title: title, Artist: "Fixture Artist", Album: ""}, clock.Now, ids.Real)
-	if err != nil {
-		t.Fatalf("new track: %v", err)
-	}
+	track := librarytest.Track(t, librarytest.WithUser(userID), librarytest.WithTitle(title), librarytest.WithArtist("Fixture Artist"), librarytest.WithAlbum(""))
 	track.SetDuration(music.KnownTrackLength(duration))
 	if _, _, err := repo.Add(t.Context(), track); err != nil {
 		t.Fatalf("insert track: %v", err)

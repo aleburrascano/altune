@@ -8,7 +8,6 @@ import (
 )
 
 type (
-	NewTrackInput   = domain.NewTrackInput
 	FeaturedArtist  = domain.FeaturedArtist
 	MetricsSnapshot = telemetry.Snapshot
 )
@@ -18,7 +17,6 @@ var (
 	ErrAudioTemporarilyUnavailable = domain.ErrAudioTemporarilyUnavailable
 	ErrTrackMissing                = domain.ErrTrackMissing
 	KnownCatalogProviders          = domain.KnownCatalogProviders
-	NewTrack                       = domain.NewTrack
 	NewStreamTrackService          = service.NewStreamTrackService
 	NewFilesystemAudioStore        = storage.NewFilesystemAudioStore
 )

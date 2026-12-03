@@ -104,15 +104,10 @@ func TestCollapseArtistDuplicates(t *testing.T) {
 	})
 }
 
-func withFans(r domain.SearchResult, fans int64) domain.SearchResult {
-	r.FanCount = fans
-	return r
-}
-
 func TestDropCollabArtistCards(t *testing.T) {
-	yachty := withFans(memory.ArtistResult(domain.ProviderDeezer, "1", "Lil Yachty"), 5_000_000)
-	cochise := withFans(memory.ArtistResult(domain.ProviderDeezer, "2", "Cochise"), 400_000)
-	simon := withFans(memory.ArtistResult(domain.ProviderDeezer, "3", "Simon"), 100)
+	yachty := memory.ArtistResult(domain.ProviderDeezer, "1", "Lil Yachty", memory.WithFanCount(5_000_000))
+	cochise := memory.ArtistResult(domain.ProviderDeezer, "2", "Cochise", memory.WithFanCount(400_000))
+	simon := memory.ArtistResult(domain.ProviderDeezer, "3", "Simon", memory.WithFanCount(100))
 
 	tests := []struct {
 		name  string
@@ -120,13 +115,13 @@ func TestDropCollabArtistCards(t *testing.T) {
 		with  []domain.SearchResult
 		keeps bool
 	}{
-		{"comma collab", withFans(memory.ArtistResult(domain.ProviderDeezer, "10", "DDG, Lil Yachty"), 0), []domain.SearchResult{yachty}, false},
-		{"x collab", withFans(memory.ArtistResult(domain.ProviderDeezer, "11", "BIA x Lil Yachty"), 11), []domain.SearchResult{yachty}, false},
-		{"ampersand collab", withFans(memory.ArtistResult(domain.ProviderDeezer, "12", "Cochise & $NOT"), 1233), []domain.SearchResult{cochise}, false},
-		{"feat collab", withFans(memory.ArtistResult(domain.ProviderDeezer, "13", "Lil Yachty Feat. ian"), 0), []domain.SearchResult{yachty}, false},
-		{"a real duo bigger than its namesake", withFans(memory.ArtistResult(domain.ProviderDeezer, "14", "Simon & Garfunkel"), 2_000_000), []domain.SearchResult{simon}, true},
-		{"a collab with none of its artists in the results", withFans(memory.ArtistResult(domain.ProviderDeezer, "15", "DDG, Lil Yachty"), 0), nil, true},
-		{"a name with a comma in it", withFans(memory.ArtistResult(domain.ProviderDeezer, "16", "Tyler, The Creator"), 9_000_000), nil, true},
+		{"comma collab", memory.ArtistResult(domain.ProviderDeezer, "10", "DDG, Lil Yachty"), []domain.SearchResult{yachty}, false},
+		{"x collab", memory.ArtistResult(domain.ProviderDeezer, "11", "BIA x Lil Yachty", memory.WithFanCount(11)), []domain.SearchResult{yachty}, false},
+		{"ampersand collab", memory.ArtistResult(domain.ProviderDeezer, "12", "Cochise & $NOT", memory.WithFanCount(1233)), []domain.SearchResult{cochise}, false},
+		{"feat collab", memory.ArtistResult(domain.ProviderDeezer, "13", "Lil Yachty Feat. ian"), []domain.SearchResult{yachty}, false},
+		{"a real duo bigger than its namesake", memory.ArtistResult(domain.ProviderDeezer, "14", "Simon & Garfunkel", memory.WithFanCount(2_000_000)), []domain.SearchResult{simon}, true},
+		{"a collab with none of its artists in the results", memory.ArtistResult(domain.ProviderDeezer, "15", "DDG, Lil Yachty"), nil, true},
+		{"a name with a comma in it", memory.ArtistResult(domain.ProviderDeezer, "16", "Tyler, The Creator", memory.WithFanCount(9_000_000)), nil, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -148,7 +143,7 @@ func TestDropCollabArtistCards(t *testing.T) {
 }
 
 func TestDropCollabArtistCards_LeavesSongsWithCollabCreditsAlone(t *testing.T) {
-	yachty := withFans(memory.ArtistResult(domain.ProviderDeezer, "1", "Lil Yachty"), 5_000_000)
+	yachty := memory.ArtistResult(domain.ProviderDeezer, "1", "Lil Yachty", memory.WithFanCount(5_000_000))
 	song := memory.TrackResult(domain.ProviderDeezer, "20", "POP IT", "DDG, Lil Yachty")
 
 	if got := service.DropCollabArtistCards([]domain.SearchResult{yachty, song}); len(got) != 2 {
@@ -157,7 +152,7 @@ func TestDropCollabArtistCards_LeavesSongsWithCollabCreditsAlone(t *testing.T) {
 }
 
 func TestReshape_DropsCollabArtistCards(t *testing.T) {
-	yachty := withFans(memory.ArtistResult(domain.ProviderDeezer, "1", "Lil Yachty"), 5_000_000)
+	yachty := memory.ArtistResult(domain.ProviderDeezer, "1", "Lil Yachty", memory.WithFanCount(5_000_000))
 	collab := memory.ArtistResult(domain.ProviderDeezer, "10", "DDG, Lil Yachty")
 
 	if got := service.Reshape([]domain.SearchResult{yachty, collab}); len(got) != 1 {
@@ -166,8 +161,8 @@ func TestReshape_DropsCollabArtistCards(t *testing.T) {
 }
 
 func TestDropCollabArtistCards_KeepsArtistsAnotherProviderConfirms(t *testing.T) {
-	fire := withFans(memory.ArtistResult(domain.ProviderDeezer, "1", "Fire"), 9_000_000)
-	band := withFans(memory.ArtistResult(domain.ProviderDeezer, "2", "Earth, Wind & Fire"), 3_000_000)
+	fire := memory.ArtistResult(domain.ProviderDeezer, "1", "Fire", memory.WithFanCount(9_000_000))
+	band := memory.ArtistResult(domain.ProviderDeezer, "2", "Earth, Wind & Fire", memory.WithFanCount(3_000_000))
 	band.Sources = append(band.Sources, domain.ProviderLink{Provider: domain.ProviderSpotify, ExternalID: "sp"})
 
 	got := service.DropCollabArtistCards([]domain.SearchResult{fire, band})
@@ -178,9 +173,9 @@ func TestDropCollabArtistCards_KeepsArtistsAnotherProviderConfirms(t *testing.T)
 }
 
 func TestDropCollabArtistCards_KeepsTheTopPick(t *testing.T) {
-	yachty := withFans(memory.ArtistResult(domain.ProviderDeezer, "1", "Lil Yachty"), 5_000_000)
+	yachty := memory.ArtistResult(domain.ProviderDeezer, "1", "Lil Yachty", memory.WithFanCount(5_000_000))
 	picked := memory.ArtistResult(domain.ProviderDeezer, "2", "Simon & Garfunkel", memory.WithExtras(domain.Extras{TopPick: true}))
-	simon := withFans(memory.ArtistResult(domain.ProviderDeezer, "3", "Simon"), 9_000_000)
+	simon := memory.ArtistResult(domain.ProviderDeezer, "3", "Simon", memory.WithFanCount(9_000_000))
 
 	got := service.DropCollabArtistCards([]domain.SearchResult{yachty, simon, picked})
 
