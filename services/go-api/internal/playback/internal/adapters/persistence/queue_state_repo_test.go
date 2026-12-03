@@ -172,6 +172,27 @@ func TestGetForUser_CorruptRow_IncrementsMetric(t *testing.T) {
 	}
 }
 
+func TestGetForUser_NullSourceReadsAsNoSource(t *testing.T) {
+	store := newFakeStore()
+	user := testUser()
+	store.rows[user.UUID()] = storedRow{
+		trackIds:     []string{"a"},
+		repeatMode:   domain.RepeatOff.String(),
+		sourceId:     nil,
+		naturalOrder: []string{"a"},
+		updatedAt:    time.Now(),
+	}
+	repo := persistence.NewPostgresQueueStateRepository(store, silentQueueStateMetrics{}, time.Now)
+
+	got, err := repo.GetForUser(context.Background(), user)
+	if err != nil {
+		t.Fatalf("a NULL source_id must read back, got %v", err)
+	}
+	if got.SourceId != "" {
+		t.Errorf("SourceId = %q, want empty for a NULL source", got.SourceId)
+	}
+}
+
 func TestGetForUser_HealthyRow_RecordsNoCorruption(t *testing.T) {
 	m := &recordingMetrics{}
 	repo := persistence.NewPostgresQueueStateRepository(newFakeStore(), m, time.Now)
@@ -453,7 +474,7 @@ type storedRow struct {
 	positionMs   int64
 	shuffled     bool
 	repeatMode   string
-	sourceId     string
+	sourceId     *string
 	naturalOrder []string
 	updatedAt    time.Time
 }
@@ -473,13 +494,14 @@ func (f *fakeStore) Exec(_ context.Context, sql string, args ...any) (pgconn.Com
 	case strings.Contains(normalized, "INSERT INTO playback_queue_state (user_id, updated_at, erased_at)"):
 		delete(f.rows, id)
 	case strings.HasPrefix(normalized, "INSERT INTO playback_queue_state (user_id, track_ids"):
+		source := args[6].(string)
 		f.rows[id] = storedRow{
 			trackIds:     args[1].([]string),
 			currentIdx:   args[2].(int),
 			positionMs:   args[3].(int64),
 			shuffled:     args[4].(bool),
 			repeatMode:   args[5].(string),
-			sourceId:     args[6].(string),
+			sourceId:     &source,
 			naturalOrder: args[7].([]string),
 			updatedAt:    time.Now(),
 		}
@@ -508,7 +530,7 @@ func (r storeRow) Scan(dest ...any) error {
 	*dest[2].(*int64) = r.row.positionMs
 	*dest[3].(*bool) = r.row.shuffled
 	*dest[4].(*string) = r.row.repeatMode
-	*dest[5].(*string) = r.row.sourceId
+	*dest[5].(**string) = r.row.sourceId
 	*dest[6].(*[]string) = r.row.naturalOrder
 	*dest[7].(*time.Time) = r.row.updatedAt
 	return nil

@@ -46,6 +46,19 @@ func TestUpgradeState_SettleKeepsTheRejectedKeysAndResetsEvidenceOnlyWhenAsked(t
 	}
 }
 
+func TestUpgradeState_ACorruptTryCountPanicsInsteadOfCountingZero(t *testing.T) {
+	state := memory.NewUpgradeState(time.Now)
+	id := ids.NewTrackId()
+	state.Seed(id, domain.UpgradeStateSnapshot{Evidence: json.RawMessage(`{"upgrade_tries":"many"}`)})
+
+	defer func() {
+		if recover() == nil {
+			t.Error("NoteAttempt on a corrupt try count returned instead of failing loudly")
+		}
+	}()
+	_, _ = state.NoteAttempt(context.Background(), id, domain.UpgradeAttempt{CountsAsTry: true})
+}
+
 func TestUpgradeState_AnUnknownTrackHasNoState(t *testing.T) {
 	got, err := memory.NewUpgradeState(time.Now).State(context.Background(), ids.NewTrackId())
 

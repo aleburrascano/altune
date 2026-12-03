@@ -351,13 +351,20 @@ func ownerPage(owners []queueStateOwner, after ids.UserId, window int) ports.Own
 	return page
 }
 
+func sourceIdFromStored(stored *string) string {
+	if stored == nil {
+		return ""
+	}
+	return *stored
+}
+
 type scannedRow struct {
 	trackIds     []string
 	currentIdx   int
 	positionMs   int64
 	shuffled     bool
 	repeatMode   string
-	sourceId     string
+	sourceId     *string
 	naturalOrder []string
 	updatedAt    time.Time
 }
@@ -375,7 +382,7 @@ func hydrate(userId ids.UserId, row scannedRow) (*domain.QueueState, error) {
 		PositionMs:   row.positionMs,
 		Shuffled:     row.shuffled,
 		RepeatMode:   rm,
-		SourceId:     domain.SourceID(row.sourceId),
+		SourceId:     domain.SourceID(sourceIdFromStored(row.sourceId)),
 		NaturalOrder: trackIDsOf(row.naturalOrder),
 	}, row.updatedAt)
 	if err != nil {

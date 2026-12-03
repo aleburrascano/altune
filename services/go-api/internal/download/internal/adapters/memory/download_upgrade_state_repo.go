@@ -126,7 +126,9 @@ func (r *upgradeRow) set(key string, value any) {
 func (r *upgradeRow) count(key string) int {
 	var n int
 	if raw, ok := r.evidence[key]; ok {
-		_ = json.Unmarshal(raw, &n)
+		if err := json.Unmarshal(raw, &n); err != nil {
+			panic(fmt.Sprintf("memory.UpgradeState: unmarshal %s: %v", key, err))
+		}
 	}
 	return n
 }

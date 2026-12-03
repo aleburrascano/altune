@@ -2,8 +2,18 @@ package config
 
 import "strings"
 
-func (c *Config) normalizedEnv() string {
-	return strings.ToLower(strings.TrimSpace(c.Env))
+type capabilities struct{ cfg *Config }
+
+func (c *Config) Capabilities() capabilities {
+	return capabilities{cfg: c}
+}
+
+func (c *Config) HasOCIS3() bool {
+	return c.Capabilities().HasOCIS3()
+}
+
+func (k capabilities) normalizedEnv() string {
+	return strings.ToLower(strings.TrimSpace(k.cfg.Env))
 }
 
 var knownNonProductionEnvs = map[string]bool{
@@ -12,12 +22,12 @@ var knownNonProductionEnvs = map[string]bool{
 	"staging":     true,
 }
 
-func (c *Config) isKnownNonProductionEnv() bool {
-	return knownNonProductionEnvs[c.normalizedEnv()]
+func (k capabilities) isKnownNonProductionEnv() bool {
+	return knownNonProductionEnvs[k.normalizedEnv()]
 }
 
-func (c *Config) IsDevelopment() bool {
-	return c.normalizedEnv() == "development"
+func (k capabilities) IsDevelopment() bool {
+	return k.normalizedEnv() == "development"
 }
 
 var nonProdHookEnvs = map[string]bool{
@@ -25,91 +35,92 @@ var nonProdHookEnvs = map[string]bool{
 	"test":        true,
 }
 
-func (c *Config) TestAuthEnabled() bool {
-	if !c.TestAuthOptIn || c.envDefaulted {
+func (k capabilities) TestAuthEnabled() bool {
+	if !k.cfg.TestAuthOptIn || k.cfg.envDefaulted {
 		return false
 	}
-	return nonProdHookEnvs[c.normalizedEnv()]
+	return nonProdHookEnvs[k.normalizedEnv()]
 }
 
-func (c *Config) ProviderReplayEnabled() bool {
-	if !c.ProviderReplayOptIn || c.ProviderReplayDir == "" {
+func (k capabilities) ProviderReplayEnabled() bool {
+	if !k.cfg.ProviderReplayOptIn || k.cfg.ProviderReplayDir == "" {
 		return false
 	}
-	return nonProdHookEnvs[c.normalizedEnv()]
+	return nonProdHookEnvs[k.normalizedEnv()]
 }
 
-func (c *Config) AcquisitionFixtureEnabled() bool {
-	if !c.AcquisitionFixtureOptIn && !c.ProviderReplayEnabled() {
+func (k capabilities) AcquisitionFixtureEnabled() bool {
+	if !k.cfg.AcquisitionFixtureOptIn && !k.ProviderReplayEnabled() {
 		return false
 	}
-	return nonProdHookEnvs[c.normalizedEnv()]
+	return nonProdHookEnvs[k.normalizedEnv()]
 }
 
-func (c *Config) HasOCIS3() bool {
+func (k capabilities) HasOCIS3() bool {
+	c := k.cfg
 	return c.OCIS3Endpoint != "" && c.OCIS3AccessKey != "" && c.OCIS3SecretKey != "" && c.OCIS3Bucket != ""
 }
 
-func (c *Config) HasRedis() bool {
-	return c.RedisURL != ""
+func (k capabilities) HasRedis() bool {
+	return k.cfg.RedisURL != ""
 }
 
-func (c *Config) HasLastFM() bool {
-	return c.LastFMAPIKey != ""
+func (k capabilities) HasLastFM() bool {
+	return k.cfg.LastFMAPIKey != ""
 }
 
-func (c *Config) HasFanartTV() bool {
-	return c.FanartTVAPIKey != ""
+func (k capabilities) HasFanartTV() bool {
+	return k.cfg.FanartTVAPIKey != ""
 }
 
-func (c *Config) HasTheAudioDB() bool {
-	return c.TheAudioDBAPIKey != ""
+func (k capabilities) HasTheAudioDB() bool {
+	return k.cfg.TheAudioDBAPIKey != ""
 }
 
-func (c *Config) HasGenius() bool {
-	return c.GeniusAccessToken != ""
+func (k capabilities) HasGenius() bool {
+	return k.cfg.GeniusAccessToken != ""
 }
 
-func (c *Config) HasTrackers() bool {
-	return c.GoogleSheetsAPIKey != ""
+func (k capabilities) HasTrackers() bool {
+	return k.cfg.GoogleSheetsAPIKey != ""
 }
 
-func (c *Config) HasMusicBrainz() bool {
-	return c.MusicBrainzUserAgent != ""
+func (k capabilities) HasMusicBrainz() bool {
+	return k.cfg.MusicBrainzUserAgent != ""
 }
 
-func (c *Config) HasDiscogs() bool {
-	return c.DiscogsToken != ""
+func (k capabilities) HasDiscogs() bool {
+	return k.cfg.DiscogsToken != ""
 }
 
-func (c *Config) HasSpotify() bool {
-	return c.SpotifyEnabled
+func (k capabilities) HasSpotify() bool {
+	return k.cfg.SpotifyEnabled
 }
 
-func (c *Config) HasSoundCloud() bool {
-	return c.SoundCloudEnabled
+func (k capabilities) HasSoundCloud() bool {
+	return k.cfg.SoundCloudEnabled
 }
 
-func (c *Config) HasAppleMusic() bool {
-	return c.AppleMusicEnabled
+func (k capabilities) HasAppleMusic() bool {
+	return k.cfg.AppleMusicEnabled
 }
 
-func (c *Config) HasAmazonMusic() bool {
-	return c.AmazonMusicEnabled
+func (k capabilities) HasAmazonMusic() bool {
+	return k.cfg.AmazonMusicEnabled
 }
 
-func (c *Config) HasYouTubeMusic() bool {
-	return c.YtMusicEnabled
+func (k capabilities) HasYouTubeMusic() bool {
+	return k.cfg.YtMusicEnabled
 }
 
-func (c *Config) HasAlertEmail() bool {
-	return c.ResendAPIKey != "" && c.AlertEmailTo != ""
+func (k capabilities) HasAlertEmail() bool {
+	return k.cfg.ResendAPIKey != "" && k.cfg.AlertEmailTo != ""
 }
 
-func (c *Config) HasNowPlayingEnrichment() bool {
-	return c.NowPlayingEnrichmentEnabled
+func (k capabilities) HasNowPlayingEnrichment() bool {
+	return k.cfg.NowPlayingEnrichmentEnabled
 }
 
-func (c *Config) HasTelemetryExport() bool {
-	return c.OTLPEndpoint != ""
+func (k capabilities) HasTelemetryExport() bool {
+	return k.cfg.OTLPEndpoint != ""
 }

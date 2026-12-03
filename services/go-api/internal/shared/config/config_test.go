@@ -351,7 +351,7 @@ func TestLoad_MusicBrainzUAWithEmail(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if !cfg.HasMusicBrainz() {
+	if !cfg.Capabilities().HasMusicBrainz() {
 		t.Error("expected HasMusicBrainz=true")
 	}
 }
@@ -618,7 +618,7 @@ func TestConfig_HasRedis(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := &config.Config{RedisURL: tt.redisURL}
-			if got := cfg.HasRedis(); got != tt.want {
+			if got := cfg.Capabilities().HasRedis(); got != tt.want {
 				t.Errorf("HasRedis() = %v, want %v", got, tt.want)
 			}
 		})
@@ -637,7 +637,7 @@ func TestConfig_HasLastFM(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := &config.Config{LastFMAPIKey: tt.key}
-			if got := cfg.HasLastFM(); got != tt.want {
+			if got := cfg.Capabilities().HasLastFM(); got != tt.want {
 				t.Errorf("HasLastFM() = %v, want %v", got, tt.want)
 			}
 		})
@@ -656,7 +656,7 @@ func TestConfig_HasFanartTV(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := &config.Config{FanartTVAPIKey: tt.key}
-			if got := cfg.HasFanartTV(); got != tt.want {
+			if got := cfg.Capabilities().HasFanartTV(); got != tt.want {
 				t.Errorf("HasFanartTV() = %v, want %v", got, tt.want)
 			}
 		})
@@ -675,7 +675,7 @@ func TestConfig_HasGenius(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := &config.Config{GeniusAccessToken: tt.token}
-			if got := cfg.HasGenius(); got != tt.want {
+			if got := cfg.Capabilities().HasGenius(); got != tt.want {
 				t.Errorf("HasGenius() = %v, want %v", got, tt.want)
 			}
 		})
@@ -694,7 +694,7 @@ func TestConfig_HasMusicBrainz(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := &config.Config{MusicBrainzUserAgent: tt.ua}
-			if got := cfg.HasMusicBrainz(); got != tt.want {
+			if got := cfg.Capabilities().HasMusicBrainz(); got != tt.want {
 				t.Errorf("HasMusicBrainz() = %v, want %v", got, tt.want)
 			}
 		})
@@ -715,7 +715,7 @@ func TestConfig_IsDevelopment(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := &config.Config{Env: tt.env}
-			if got := cfg.IsDevelopment(); got != tt.want {
+			if got := cfg.Capabilities().IsDevelopment(); got != tt.want {
 				t.Errorf("IsDevelopment() = %v, want %v", got, tt.want)
 			}
 		})
@@ -856,8 +856,8 @@ func TestLoad_OTLPEndpointTurnsOnTelemetryExport(t *testing.T) {
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
-			if cfg.OTLPEndpoint != tc.endpoint || cfg.HasTelemetryExport() != tc.want {
-				t.Fatalf("endpoint %q export %v, want %q and %v", cfg.OTLPEndpoint, cfg.HasTelemetryExport(), tc.endpoint, tc.want)
+			if cfg.OTLPEndpoint != tc.endpoint || cfg.Capabilities().HasTelemetryExport() != tc.want {
+				t.Fatalf("endpoint %q export %v, want %q and %v", cfg.OTLPEndpoint, cfg.Capabilities().HasTelemetryExport(), tc.endpoint, tc.want)
 			}
 			if got := cfg.LogValue().String(); !strings.Contains(got, fmt.Sprintf("has_telemetry_export=%v", tc.want)) {
 				t.Fatalf("LogValue = %s, want has_telemetry_export=%v", got, tc.want)
@@ -976,7 +976,7 @@ func TestTestAuthEnabled_RequiresOptInAndNonProdEnv(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := &config.Config{Env: tt.env, TestAuthOptIn: tt.optIn}
-			if got := cfg.TestAuthEnabled(); got != tt.want {
+			if got := cfg.Capabilities().TestAuthEnabled(); got != tt.want {
 				t.Errorf("TestAuthEnabled() with Env=%q optIn=%v = %v, want %v",
 					tt.env, tt.optIn, got, tt.want)
 			}
@@ -1004,10 +1004,10 @@ func TestNonProdHooks_NormalizeEnv(t *testing.T) {
 				ProviderReplayDir:       "/tmp/replay",
 				AcquisitionFixtureOptIn: true,
 			}
-			if got := cfg.ProviderReplayEnabled(); got != tt.want {
+			if got := cfg.Capabilities().ProviderReplayEnabled(); got != tt.want {
 				t.Errorf("ProviderReplayEnabled() with Env=%q = %v, want %v", tt.env, got, tt.want)
 			}
-			if got := cfg.AcquisitionFixtureEnabled(); got != tt.want {
+			if got := cfg.Capabilities().AcquisitionFixtureEnabled(); got != tt.want {
 				t.Errorf("AcquisitionFixtureEnabled() with Env=%q = %v, want %v", tt.env, got, tt.want)
 			}
 		})
@@ -1015,7 +1015,7 @@ func TestNonProdHooks_NormalizeEnv(t *testing.T) {
 }
 
 func TestTestAuthEnabled_ZeroValueFailsClosed(t *testing.T) {
-	if (&config.Config{}).TestAuthEnabled() {
+	if (&config.Config{}).Capabilities().TestAuthEnabled() {
 		t.Fatal("zero-value Config enabled test auth; must fail closed to DISABLED")
 	}
 }
@@ -1098,11 +1098,11 @@ func TestLoad_ScrapedProviderKillSwitches(t *testing.T) {
 		env string
 		has func(*config.Config) bool
 	}{
-		{"SPOTIFY_ENABLED", (*config.Config).HasSpotify},
-		{"SOUNDCLOUD_ENABLED", (*config.Config).HasSoundCloud},
-		{"APPLEMUSIC_ENABLED", (*config.Config).HasAppleMusic},
-		{"AMAZONMUSIC_ENABLED", (*config.Config).HasAmazonMusic},
-		{"YTMUSIC_ENABLED", (*config.Config).HasYouTubeMusic},
+		{"SPOTIFY_ENABLED", func(c *config.Config) bool { return c.Capabilities().HasSpotify() }},
+		{"SOUNDCLOUD_ENABLED", func(c *config.Config) bool { return c.Capabilities().HasSoundCloud() }},
+		{"APPLEMUSIC_ENABLED", func(c *config.Config) bool { return c.Capabilities().HasAppleMusic() }},
+		{"AMAZONMUSIC_ENABLED", func(c *config.Config) bool { return c.Capabilities().HasAmazonMusic() }},
+		{"YTMUSIC_ENABLED", func(c *config.Config) bool { return c.Capabilities().HasYouTubeMusic() }},
 	}
 
 	for _, sw := range switches {
@@ -1162,7 +1162,7 @@ func TestLoad_NowPlayingEnrichmentKillSwitch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if !cfg.HasNowPlayingEnrichment() {
+	if !cfg.Capabilities().HasNowPlayingEnrichment() {
 		t.Error("expected PLAYBACK_NOW_PLAYING_ENRICHMENT_ENABLED to default to true (preserve current behavior)")
 	}
 
@@ -1171,7 +1171,7 @@ func TestLoad_NowPlayingEnrichmentKillSwitch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if cfg.HasNowPlayingEnrichment() {
+	if cfg.Capabilities().HasNowPlayingEnrichment() {
 		t.Error("expected PLAYBACK_NOW_PLAYING_ENRICHMENT_ENABLED=false to disable now-playing enrichment")
 	}
 }
@@ -1360,7 +1360,7 @@ func TestValidate_AudioKeyPrefixRequiresKnownNonProdEnv(t *testing.T) {
 func TestConfig_IsDevelopmentNormalizesEnv(t *testing.T) {
 	for _, env := range []string{"Development", " development "} {
 		cfg := &config.Config{Env: env}
-		if !cfg.IsDevelopment() {
+		if !cfg.Capabilities().IsDevelopment() {
 			t.Errorf("IsDevelopment() = false for ENV=%q", env)
 		}
 	}
@@ -1401,7 +1401,7 @@ func TestLoad_AlertEmailSettingsAreTrimmedAndTurnEmailOn(t *testing.T) {
 	if cfg.ResendAPIKey != testResendKey || cfg.AlertEmailTo != "ops@example.com" {
 		t.Errorf("ResendAPIKey trimmed = %t, AlertEmailTo = %q", cfg.ResendAPIKey == testResendKey, cfg.AlertEmailTo)
 	}
-	if !cfg.HasAlertEmail() {
+	if !cfg.Capabilities().HasAlertEmail() {
 		t.Error("HasAlertEmail = false with both RESEND_API_KEY and ALERT_EMAIL_TO set")
 	}
 }
@@ -1413,7 +1413,7 @@ func TestLoad_AlertEmailIsOffWhenNeitherSettingIsSet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load = %v, want nil", err)
 	}
-	if cfg.HasAlertEmail() {
+	if cfg.Capabilities().HasAlertEmail() {
 		t.Error("HasAlertEmail = true with neither setting set")
 	}
 }
@@ -1464,7 +1464,7 @@ func TestConfig_HasAlertEmailNeedsBothTheKeyAndTheRecipient(t *testing.T) {
 		{cfg: config.Config{AlertEmailTo: "ops@example.com"}, want: false},
 	}
 	for i, tc := range cases {
-		if got := tc.cfg.HasAlertEmail(); got != tc.want {
+		if got := tc.cfg.Capabilities().HasAlertEmail(); got != tc.want {
 			t.Errorf("case %d: HasAlertEmail = %v, want %v", i, got, tc.want)
 		}
 	}
@@ -1680,7 +1680,7 @@ func TestLoad_TestAuthClosedWhenEnvNotSetExplicitly(t *testing.T) {
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
-			if got := cfg.TestAuthEnabled(); got != tc.want {
+			if got := cfg.Capabilities().TestAuthEnabled(); got != tc.want {
 				t.Errorf("TestAuthEnabled() = %v, want %v", got, tc.want)
 			}
 		})
@@ -1783,7 +1783,7 @@ func TestAcquisitionFixtureEnabled_ProviderReplayImpliesFixture(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.cfg.AcquisitionFixtureEnabled(); got != tt.want {
+			if got := tt.cfg.Capabilities().AcquisitionFixtureEnabled(); got != tt.want {
 				t.Errorf("AcquisitionFixtureEnabled() = %v, want %v", got, tt.want)
 			}
 		})
@@ -2140,13 +2140,13 @@ func TestConfig_TheAudioDBAPIKeyFromEnv(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if cfg.TheAudioDBAPIKey != "audiodb-key" || !cfg.HasTheAudioDB() {
-		t.Errorf("key = %q, HasTheAudioDB = %v; want the env value and true", cfg.TheAudioDBAPIKey, cfg.HasTheAudioDB())
+	if cfg.TheAudioDBAPIKey != "audiodb-key" || !cfg.Capabilities().HasTheAudioDB() {
+		t.Errorf("key = %q, HasTheAudioDB = %v; want the env value and true", cfg.TheAudioDBAPIKey, cfg.Capabilities().HasTheAudioDB())
 	}
 }
 
 func TestConfig_HasTheAudioDB(t *testing.T) {
-	if (&config.Config{}).HasTheAudioDB() {
+	if (&config.Config{}).Capabilities().HasTheAudioDB() {
 		t.Error("HasTheAudioDB() = true with no key, want false")
 	}
 }
@@ -2244,10 +2244,10 @@ func TestLoad_RejectsAnOutOfRangeUpgradeKnob(t *testing.T) {
 }
 
 func TestConfig_HasTrackers(t *testing.T) {
-	if (&config.Config{}).HasTrackers() {
+	if (&config.Config{}).Capabilities().HasTrackers() {
 		t.Error("HasTrackers() = true with no key")
 	}
-	if !(&config.Config{GoogleSheetsAPIKey: "k"}).HasTrackers() {
+	if !(&config.Config{GoogleSheetsAPIKey: "k"}).Capabilities().HasTrackers() {
 		t.Error("HasTrackers() = false with a key")
 	}
 }

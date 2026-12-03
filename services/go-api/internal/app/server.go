@@ -206,7 +206,7 @@ func (a *application) newRouter(writeTimeout time.Duration) *chi.Mux {
 	return buildRouter(routerSettings{
 		WriteTimeout: writeTimeout,
 		CORSOrigins:  a.cfg.CORSOrigins,
-		Development:  a.cfg.IsDevelopment(),
+		Development:  a.cfg.Capabilities().IsDevelopment(),
 		Latency:      a.latency,
 	})
 }
