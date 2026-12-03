@@ -20,7 +20,7 @@ type cleaningPlaylistRepo struct {
 }
 
 func (r *cleaningPlaylistRepo) Create(ctx context.Context, playlist *domain.Playlist) error {
-	cleanupPlaylist(r.t, r.pool, playlist.ID, playlist.UserId)
+	cleanupPlaylist(ctx, r.t, r.pool, playlist.ID, playlist.UserId)
 	return r.PostgresPlaylistRepository.Create(ctx, playlist)
 }
 

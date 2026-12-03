@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/app"
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
 	"net"
@@ -93,7 +94,7 @@ func TestCatalog_ADBCallTimeoutReachesOperatorLiveMetrics(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		cancel()
-		assembly.Shutdown(context.Background())
+		assembly.Shutdown(timingtest.CleanupContext(t))
 	})
 	h, token := assembly.Handler(), signedToken(t, fixture.key, fixture.operator)
 

@@ -160,7 +160,8 @@ func TestPostgresRejectionStore_RecordUpsertsOnTrackAndSourceKey(t *testing.T) {
 	}
 }
 
-func TestPostgresRejectionStore_ActiveKeysExcludesKeysRejectedBeforeSince(t *testing.T) {
+func activeKeysAfterStaleThenRecord(t *testing.T, staleKey, recordedKey, recordedReason string) []string {
+	t.Helper()
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
@@ -170,11 +171,11 @@ func TestPostgresRejectionStore_ActiveKeysExcludesKeysRejectedBeforeSince(t *tes
 
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO download_rejections (track_id, source_key, reason, rejected_at) VALUES ($1, $2, $3, now() - interval '31 days')`,
-		trackID, "stale-source", "no_match"); err != nil {
+		trackID, staleKey, "no_match"); err != nil {
 		t.Fatalf("seed stale rejection: %v", err)
 	}
 	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: domain.TrackID(trackID), SourceKey: "fresh-source", Reason: "no_match"},
+		{TrackID: domain.TrackID(trackID), SourceKey: recordedKey, Reason: recordedReason},
 	}); err != nil {
 		t.Fatalf("Record(...) = %v, want nil", err)
 	}
@@ -183,6 +184,11 @@ func TestPostgresRejectionStore_ActiveKeysExcludesKeysRejectedBeforeSince(t *tes
 	if err != nil {
 		t.Fatalf("ActiveKeys(...) = %v, want nil", err)
 	}
+	return keys
+}
+
+func TestPostgresRejectionStore_ActiveKeysExcludesKeysRejectedBeforeSince(t *testing.T) {
+	keys := activeKeysAfterStaleThenRecord(t, "stale-source", "fresh-source", "no_match")
 	if len(keys) != 1 || keys[0] != "fresh-source" {
 		t.Errorf("ActiveKeys(...) = %v, want [fresh-source]", keys)
 	}
@@ -249,28 +255,7 @@ func TestPostgresRejectionStore_RecordOnClosedPoolReturnsError(t *testing.T) {
 }
 
 func TestPostgresRejectionStore_ReRecordingAStaleKeyMakesItActiveAgain(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	store := persistence.NewPostgresRejectionStore(pool)
-	ctx := context.Background()
-	trackID := uuid.NewString()
-
-	if _, err := pool.Exec(ctx,
-		`INSERT INTO download_rejections (track_id, source_key, reason, rejected_at) VALUES ($1, $2, $3, now() - interval '31 days')`,
-		trackID, "soundcloud.com/bran-van-3000/drinking-in-l-a-3", "no_match"); err != nil {
-		t.Fatalf("seed stale rejection: %v", err)
-	}
-	if err := store.Record(ctx, []domain.CandidateRejectionRecord{
-		{TrackID: domain.TrackID(trackID), SourceKey: "soundcloud.com/bran-van-3000/drinking-in-l-a-3", Reason: "drm"},
-	}); err != nil {
-		t.Fatalf("Record(...) = %v, want nil", err)
-	}
-
-	keys, err := activeKeys(store, ctx, trackID, clock.Now().Add(-30*24*time.Hour))
-	if err != nil {
-		t.Fatalf("ActiveKeys(...) = %v, want nil", err)
-	}
+	keys := activeKeysAfterStaleThenRecord(t, "soundcloud.com/bran-van-3000/drinking-in-l-a-3", "soundcloud.com/bran-van-3000/drinking-in-l-a-3", "drm")
 	if len(keys) != 1 || keys[0] != "soundcloud.com/bran-van-3000/drinking-in-l-a-3" {
 		t.Errorf("ActiveKeys(...) = %v, want [soundcloud.com/bran-van-3000/drinking-in-l-a-3] after re-recording refreshed rejected_at", keys)
 	}

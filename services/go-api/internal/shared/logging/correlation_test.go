@@ -52,7 +52,7 @@ func TestCorrelationHandler_NoIDLeavesRecordUntagged(t *testing.T) {
 }
 
 func TestCorrelationHandler_StampsTheJobRunAndKeepsAnExplicitJob(t *testing.T) {
-	logger, _, out := setupLogger(t, "info", false)
+	logger, _, out := setupLogger(t, "info")
 	ctx := logging.ContextWithJobRun(context.Background(), "reconcile", "run-1")
 
 	logger.InfoContext(ctx, "stamped")
@@ -71,7 +71,7 @@ func TestCorrelationHandler_StampsTheJobRunAndKeepsAnExplicitJob(t *testing.T) {
 }
 
 func TestCorrelationHandler_DoesNotDuplicate(t *testing.T) {
-	logger, _, out := setupLogger(t, "info", false)
+	logger, _, out := setupLogger(t, "info")
 	ctx := logging.ContextWithCorrelationID(context.Background(), "from-ctx")
 
 	logger.InfoContext(ctx, "msg", "corr_id", "explicit")
@@ -183,7 +183,7 @@ func TestCorrelationHandler_StampsTraceAndCorrelationIDsTogether(t *testing.T) {
 }
 
 func TestCorrelationHandler_KeepsAnExplicitTraceID(t *testing.T) {
-	logger, _, out := setupLogger(t, "info", false)
+	logger, _, out := setupLogger(t, "info")
 
 	logger.InfoContext(contextInSpan(t), "msg", "trace_id", "explicit")
 

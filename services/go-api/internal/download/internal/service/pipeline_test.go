@@ -283,7 +283,14 @@ type storedAndOrphaned struct {
 	track  memory.LedgerTrack
 }
 
-func runJobWaitingOnItsCommit(t *testing.T, leaseLost bool) storedAndOrphaned {
+type leaseOutcome int
+
+const (
+	leaseKept leaseOutcome = iota
+	leaseLostMidCommit
+)
+
+func runJobWaitingOnItsCommit(t *testing.T, lease leaseOutcome) storedAndOrphaned {
 	t.Helper()
 	var got storedAndOrphaned
 	synctest.Test(t, func(t *testing.T) {
@@ -293,7 +300,7 @@ func runJobWaitingOnItsCommit(t *testing.T, leaseLost bool) storedAndOrphaned {
 			scratchfiles.New(), noVerification(), noStages(orphaningInto(orphans)))
 		opts := []any{}
 		queue := &firstOutcomeQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), outcome: make(chan jobOutcome, 1)}
-		if leaseLost {
+		if lease == leaseLostMidCommit {
 			opts = append(opts, withTestQueue(lostLeaseQueue{queue}), withTestHeartbeatInterval(time.Second))
 		} else {
 			opts = append(opts, withTestQueue(queue))
@@ -310,7 +317,7 @@ func runJobWaitingOnItsCommit(t *testing.T, leaseLost bool) storedAndOrphaned {
 }
 
 func TestRunPipeline_LeaseLossKeepsTheStoredAudioAndQueuesItForTheSweep(t *testing.T) {
-	run := runJobWaitingOnItsCommit(t, true)
+	run := runJobWaitingOnItsCommit(t, leaseLostMidCommit)
 
 	if len(run.store.objects) != 1 {
 		t.Fatalf("objects = %v, want the stored audio kept: the new lease owner may be serving it", run.store.objects)
@@ -322,7 +329,7 @@ func TestRunPipeline_LeaseLossKeepsTheStoredAudioAndQueuesItForTheSweep(t *testi
 }
 
 func TestRunPipeline_ElapsedAcquireDeadlineStillDeletesTheStoredAudio(t *testing.T) {
-	run := runJobWaitingOnItsCommit(t, false)
+	run := runJobWaitingOnItsCommit(t, leaseKept)
 
 	if len(run.store.objects) != 0 {
 		t.Errorf("objects = %v, want the audio deleted after the acquire deadline fired", run.store.objects)

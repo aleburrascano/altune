@@ -111,7 +111,7 @@ func TestPostgresPlaylistRepo_CreateAndGetByID(t *testing.T) {
 	userId := sharedids.NewUserId(uuid.New())
 
 	pl := newTestPlaylistForDB(t, userId)
-	cleanupPlaylist(t, pool, pl.ID, userId)
+	cleanupPlaylist(t.Context(), t, pool, pl.ID, userId)
 
 	if err := repo.Create(ctx, pl); err != nil {
 		t.Fatalf("Create() error = %v", err)
@@ -152,7 +152,7 @@ func TestPostgresPlaylistRepo_ListForUser(t *testing.T) {
 		pl := newTestPlaylistForDB(t, userId)
 		pl.CreatedAt = clock.Now().UTC().Add(time.Duration(i) * time.Second)
 		pl.UpdatedAt = pl.CreatedAt
-		cleanupPlaylist(t, pool, pl.ID, userId)
+		cleanupPlaylist(t.Context(), t, pool, pl.ID, userId)
 		if err := repo.Create(ctx, pl); err != nil {
 			t.Fatalf("Create playlist %d: %v", i, err)
 		}
@@ -185,7 +185,7 @@ func TestPostgresPlaylistRepo_ListForUserPagesWithoutRepeatingARow(t *testing.T)
 		pl := newTestPlaylistForDB(t, userId)
 		pl.CreatedAt = createdAt
 		pl.UpdatedAt = createdAt
-		cleanupPlaylist(t, pool, pl.ID, userId)
+		cleanupPlaylist(t.Context(), t, pool, pl.ID, userId)
 		if err := repo.Create(ctx, pl); err != nil {
 			t.Fatalf("Create playlist %d: %v", i, err)
 		}
@@ -222,7 +222,7 @@ func TestPostgresPlaylistRepo_Delete(t *testing.T) {
 	userId := sharedids.NewUserId(uuid.New())
 
 	pl := newTestPlaylistForDB(t, userId)
-	cleanupPlaylist(t, pool, pl.ID, userId)
+	cleanupPlaylist(t.Context(), t, pool, pl.ID, userId)
 
 	if err := repo.Create(ctx, pl); err != nil {
 		t.Fatalf("Create() error = %v", err)
@@ -261,13 +261,13 @@ func TestPostgresPlaylistRepo_AddAndRemoveTrack(t *testing.T) {
 	userId := sharedids.NewUserId(uuid.New())
 
 	pl := newTestPlaylistForDB(t, userId)
-	cleanupPlaylist(t, pool, pl.ID, userId)
+	cleanupPlaylist(t.Context(), t, pool, pl.ID, userId)
 	if err := playlistRepo.Create(ctx, pl); err != nil {
 		t.Fatalf("Create playlist: %v", err)
 	}
 
 	track := newTestTrackForDB(t, userId)
-	cleanupTrack(t, pool, track.ID(), userId)
+	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
 	if _, _, err := trackRepo.Add(ctx, track); err != nil {
 		t.Fatalf("Add track: %v", err)
 	}
@@ -324,7 +324,7 @@ func TestPostgresPlaylistRepo_ReorderTracks(t *testing.T) {
 	userId := sharedids.NewUserId(uuid.New())
 
 	pl := newTestPlaylistForDB(t, userId)
-	cleanupPlaylist(t, pool, pl.ID, userId)
+	cleanupPlaylist(t.Context(), t, pool, pl.ID, userId)
 	if err := playlistRepo.Create(ctx, pl); err != nil {
 		t.Fatalf("Create playlist: %v", err)
 	}
@@ -332,7 +332,7 @@ func TestPostgresPlaylistRepo_ReorderTracks(t *testing.T) {
 	trackIDs := make([]domain.TrackId, 3)
 	for i := 0; i < 3; i++ {
 		track := newTestTrackForDB(t, userId)
-		cleanupTrack(t, pool, track.ID(), userId)
+		cleanupTrack(t.Context(), t, pool, track.ID(), userId)
 		if _, _, err := trackRepo.Add(ctx, track); err != nil {
 			t.Fatalf("Add track %d: %v", i, err)
 		}
@@ -394,7 +394,7 @@ const bulkMembershipSQL = `INSERT INTO playlist_tracks (playlist_id, track_id, p
 func seedFilledPlaylist(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, n int) (*domain.Playlist, []domain.TrackId) {
 	t.Helper()
 	pl := newTestPlaylistForDB(t, userId)
-	cleanupPlaylist(t, pool, pl.ID, userId)
+	cleanupPlaylist(ctx, t, pool, pl.ID, userId)
 	if err := persistence.NewPostgresPlaylistRepository(pool, librarytest.DiscardDBCallMetrics()).Create(ctx, pl); err != nil {
 		t.Fatalf("Create playlist: %v", err)
 	}
@@ -520,7 +520,7 @@ func TestPostgresPlaylistRepo_MembershipWrites_RefuseForeignOwner(t *testing.T) 
 	attacker := sharedids.NewUserId(uuid.New())
 
 	pl := newTestPlaylistForDB(t, victim)
-	cleanupPlaylist(t, pool, pl.ID, victim)
+	cleanupPlaylist(t.Context(), t, pool, pl.ID, victim)
 	if err := playlistRepo.Create(ctx, pl); err != nil {
 		t.Fatalf("Create playlist: %v", err)
 	}
@@ -528,7 +528,7 @@ func TestPostgresPlaylistRepo_MembershipWrites_RefuseForeignOwner(t *testing.T) 
 	tracks := make([]*domain.Track, 0, seeded)
 	for i := 0; i < seeded; i++ {
 		tr := newTestTrackForDB(t, victim)
-		cleanupTrack(t, pool, tr.ID(), victim)
+		cleanupTrack(t.Context(), t, pool, tr.ID(), victim)
 		if _, _, err := trackRepo.Add(ctx, tr); err != nil {
 			t.Fatalf("Add track %d: %v", i, err)
 		}
@@ -604,13 +604,13 @@ func TestPostgresPlaylistRepo_ConcurrentAddTrack_NoDuplicatePositions(t *testing
 	userId := sharedids.NewUserId(uuid.New())
 
 	pl := newTestPlaylistForDB(t, userId)
-	cleanupPlaylist(t, pool, pl.ID, userId)
+	cleanupPlaylist(t.Context(), t, pool, pl.ID, userId)
 	if err := playlistRepo.Create(ctx, pl); err != nil {
 		t.Fatalf("Create playlist: %v", err)
 	}
 
 	seed := newTestTrackForDB(t, userId)
-	cleanupTrack(t, pool, seed.ID(), userId)
+	cleanupTrack(t.Context(), t, pool, seed.ID(), userId)
 	if _, _, err := trackRepo.Add(ctx, seed); err != nil {
 		t.Fatalf("Add seed track: %v", err)
 	}
@@ -622,7 +622,7 @@ func TestPostgresPlaylistRepo_ConcurrentAddTrack_NoDuplicatePositions(t *testing
 	trackIDs := make([]domain.TrackId, concurrentAdds)
 	for i := range trackIDs {
 		tr := newTestTrackForDB(t, userId)
-		cleanupTrack(t, pool, tr.ID(), userId)
+		cleanupTrack(t.Context(), t, pool, tr.ID(), userId)
 		if _, _, err := trackRepo.Add(ctx, tr); err != nil {
 			t.Fatalf("Add track %d: %v", i, err)
 		}
@@ -753,7 +753,7 @@ func TestPostgresPlaylistRepo_ReorderTracks_WaitsForPlaylistLock(t *testing.T) {
 
 	pl, ids := seedPlaylistWithTracks(ctx, t, pool, userId, 3)
 
-	holder := dbtest.TxOn(t, pool)
+	holder := dbtest.TxOn(t.Context(), t, pool)
 	if _, err := holder.Exec(ctx, `SELECT 1 FROM playlists WHERE id = $1 FOR UPDATE`, pl.ID.UUID()); err != nil {
 		t.Fatalf("take playlist lock: %v", err)
 	}
@@ -955,7 +955,7 @@ func TestPostgresPlaylistRepo_ReorderTracks_AcceptsAPlanForAnOverCapPlaylist(t *
 func addTrackToPlaylist(ctx context.Context, t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId, playlistId domain.PlaylistId) {
 	t.Helper()
 	tr := newTestTrackForDB(t, userId)
-	cleanupTrack(t, pool, tr.ID(), userId)
+	cleanupTrack(ctx, t, pool, tr.ID(), userId)
 	if _, _, err := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()).Add(ctx, tr); err != nil {
 		t.Fatalf("Add track: %v", err)
 	}
@@ -971,7 +971,7 @@ func TestPostgresPlaylistRepo_AddsRefuseAVanishedTrack(t *testing.T) {
 	userId := sharedids.NewUserId(uuid.New())
 
 	pl := newTestPlaylistForDB(t, userId)
-	cleanupPlaylist(t, pool, pl.ID, userId)
+	cleanupPlaylist(t.Context(), t, pool, pl.ID, userId)
 	if err := repo.Create(ctx, pl); err != nil {
 		t.Fatalf("Create playlist: %v", err)
 	}
@@ -1017,7 +1017,7 @@ func TestPostgresPlaylistRepo_Update_RefusesAVanishedPlaylist(t *testing.T) {
 	userId := sharedids.NewUserId(uuid.New())
 
 	pl := newTestPlaylistForDB(t, userId)
-	cleanupPlaylist(t, pool, pl.ID, userId)
+	cleanupPlaylist(t.Context(), t, pool, pl.ID, userId)
 	if err := repo.Create(ctx, pl); err != nil {
 		t.Fatalf("Create playlist: %v", err)
 	}
@@ -1049,7 +1049,7 @@ func TestPostgresPlaylistRepo_Update_RefusesAnotherUsersPlaylist(t *testing.T) {
 	stranger := sharedids.NewUserId(uuid.New())
 
 	pl := newTestPlaylistForDB(t, owner)
-	cleanupPlaylist(t, pool, pl.ID, owner)
+	cleanupPlaylist(t.Context(), t, pool, pl.ID, owner)
 	if err := repo.Create(ctx, pl); err != nil {
 		t.Fatalf("Create playlist: %v", err)
 	}
@@ -1172,7 +1172,7 @@ func TestPlaylistMembership_SingleTrackMutationCost_IsBoundedByTheChange(t *test
 	newTrack := func(t *testing.T) domain.TrackId {
 		t.Helper()
 		tr := newTestTrackForDB(t, userId)
-		cleanupTrack(parent, pool, tr.ID(), userId)
+		cleanupTrack(ctx, parent, pool, tr.ID(), userId)
 		if _, _, err := trackRepo.Add(ctx, tr); err != nil {
 			t.Fatalf("Add track: %v", err)
 		}
@@ -1294,7 +1294,7 @@ func TestPostgresPlaylistRepo_ConcurrentDuplicateAddTrack_OneWins(t *testing.T) 
 
 	pl, ids := seedPlaylistWithTracks(ctx, t, pool, userId, 1)
 	tr := newTestTrackForDB(t, userId)
-	cleanupTrack(t, pool, tr.ID(), userId)
+	cleanupTrack(t.Context(), t, pool, tr.ID(), userId)
 	if _, _, err := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()).Add(ctx, tr); err != nil {
 		t.Fatalf("Add track: %v", err)
 	}
@@ -1374,7 +1374,7 @@ func TestPostgresPlaylistRepo_MembershipReads_AreOwnerScoped(t *testing.T) {
 
 	pl, ids := seedPlaylistWithTracks(ctx, t, pool, owner, 3)
 	empty := newTestPlaylistForDB(t, owner)
-	cleanupPlaylist(t, pool, empty.ID, owner)
+	cleanupPlaylist(t.Context(), t, pool, empty.ID, owner)
 	if err := playlistRepo.Create(ctx, empty); err != nil {
 		t.Fatalf("Create empty playlist: %v", err)
 	}

@@ -32,7 +32,7 @@ func TestSweepDeletesAnUnreferencedObjectOnceItIsAnHourOld(t *testing.T) {
 			mtime := clock.Now().Truncate(time.Second)
 			cfg, path := newSweepFixture(t, mtime, ref)
 
-			got := runSweepFixture(t, cfg, &fakeRefLister{}, true, mtime.Add(tc.age))
+			got := runSweepFixture(t, cfg, &fakeRefLister{}, executeSweep, mtime.Add(tc.age))
 
 			want := stagingsweep.Tally{KeptFresh: 1}
 			if tc.wantDeleted {
@@ -72,7 +72,14 @@ func newSweepFixture(t *testing.T, mtime time.Time, refs ...string) (library.Aud
 	return library.AudioStoreSettings{MusicDir: dir, AudioKeyPrefix: "staging/"}, func(ref string) string { return filepath.Join(dir, ref) }
 }
 
-func runSweepFixture(t *testing.T, cfg library.AudioStoreSettings, refs *fakeRefLister, execute bool, now time.Time) stagingsweep.Tally {
+type sweepMode int
+
+const (
+	previewSweep sweepMode = iota
+	executeSweep
+)
+
+func runSweepFixture(t *testing.T, cfg library.AudioStoreSettings, refs *fakeRefLister, mode sweepMode, now time.Time) stagingsweep.Tally {
 	t.Helper()
 	store, err := library.NewAudioStore(cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
@@ -82,7 +89,7 @@ func runSweepFixture(t *testing.T, cfg library.AudioStoreSettings, refs *fakeRef
 	run := func() (stagingsweep.Tally, error) {
 		return stagingsweep.Preview(context.Background(), lister, refs, now)
 	}
-	if execute {
+	if mode == executeSweep {
 		run = func() (stagingsweep.Tally, error) {
 			return stagingsweep.Sweep(context.Background(), store, lister, refs, now)
 		}
@@ -101,7 +108,7 @@ func fileExists(path string) bool {
 
 func TestSweepStagingNoObjects(t *testing.T) {
 	cfg, _ := newSweepFixture(t, clock.Now())
-	got := runSweepFixture(t, cfg, &fakeRefLister{}, true, clock.Now())
+	got := runSweepFixture(t, cfg, &fakeRefLister{}, executeSweep, clock.Now())
 	if want := (stagingsweep.Tally{}); got != want {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
@@ -111,7 +118,7 @@ func TestSweepStagingKeepsReferencedOldObject(t *testing.T) {
 	const ref = "staging/a.mp3"
 	mtime := clock.Now()
 	cfg, path := newSweepFixture(t, mtime, ref)
-	got := runSweepFixture(t, cfg, &fakeRefLister{refs: map[string]bool{ref: true}}, true, mtime.Add(2*time.Hour))
+	got := runSweepFixture(t, cfg, &fakeRefLister{refs: map[string]bool{ref: true}}, executeSweep, mtime.Add(2*time.Hour))
 	if want := (stagingsweep.Tally{KeptReferenced: 1}); got != want {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
@@ -127,7 +134,7 @@ func TestSweepStagingUnreferencedOldObject(t *testing.T) {
 
 	t.Run("execute deletes", func(t *testing.T) {
 		cfg, path := newSweepFixture(t, mtime, ref)
-		got := runSweepFixture(t, cfg, &fakeRefLister{}, true, now)
+		got := runSweepFixture(t, cfg, &fakeRefLister{}, executeSweep, now)
 		if want := (stagingsweep.Tally{Deleted: 1}); got != want {
 			t.Errorf("got %+v, want %+v", got, want)
 		}
@@ -137,7 +144,7 @@ func TestSweepStagingUnreferencedOldObject(t *testing.T) {
 	})
 	t.Run("dry run keeps the file", func(t *testing.T) {
 		cfg, path := newSweepFixture(t, mtime, ref)
-		got := runSweepFixture(t, cfg, &fakeRefLister{}, false, now)
+		got := runSweepFixture(t, cfg, &fakeRefLister{}, previewSweep, now)
 		if want := (stagingsweep.Tally{Deleted: 1}); got != want {
 			t.Errorf("got %+v, want %+v", got, want)
 		}
@@ -151,7 +158,7 @@ func TestSweepStagingKeepsFreshUnreferencedObject(t *testing.T) {
 	const ref = "staging/a.mp3"
 	mtime := clock.Now()
 	cfg, path := newSweepFixture(t, mtime, ref)
-	got := runSweepFixture(t, cfg, &fakeRefLister{}, true, mtime.Add(59*time.Minute))
+	got := runSweepFixture(t, cfg, &fakeRefLister{}, executeSweep, mtime.Add(59*time.Minute))
 	if want := (stagingsweep.Tally{KeptFresh: 1}); got != want {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
@@ -165,7 +172,7 @@ func TestSweepStagingLookAlikeRefDoesNotProtectObject(t *testing.T) {
 	mtime := clock.Now()
 	cfg, path := newSweepFixture(t, mtime, ref)
 	refs := &fakeRefLister{refs: map[string]bool{"staging/a.mp3.part": true}}
-	got := runSweepFixture(t, cfg, refs, true, mtime.Add(2*time.Hour))
+	got := runSweepFixture(t, cfg, refs, executeSweep, mtime.Add(2*time.Hour))
 	if got.Deleted != 1 || got.KeptReferenced != 0 {
 		t.Errorf("got deleted=%d keptReferenced=%d, want 1/0", got.Deleted, got.KeptReferenced)
 	}
@@ -181,13 +188,13 @@ func TestSweepStagingFollowsRefChangesBetweenCalls(t *testing.T) {
 	cfg, path := newSweepFixture(t, mtime, ref)
 	refs := &fakeRefLister{refs: map[string]bool{ref: true}}
 
-	got := runSweepFixture(t, cfg, refs, true, now)
+	got := runSweepFixture(t, cfg, refs, executeSweep, now)
 	if got.Deleted != 0 || got.KeptReferenced != 1 || !fileExists(path(ref)) {
 		t.Fatalf("first call: deleted=%d keptReferenced=%d exists=%v, want 0/1/true", got.Deleted, got.KeptReferenced, fileExists(path(ref)))
 	}
 
 	refs.refs = map[string]bool{}
-	got = runSweepFixture(t, cfg, refs, true, now)
+	got = runSweepFixture(t, cfg, refs, executeSweep, now)
 	if got.Deleted != 1 || got.KeptReferenced != 0 || fileExists(path(ref)) {
 		t.Errorf("second call: deleted=%d keptReferenced=%d exists=%v, want 1/0/false", got.Deleted, got.KeptReferenced, fileExists(path(ref)))
 	}

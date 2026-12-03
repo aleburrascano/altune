@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/library/internal/adapters/storage"
 	"altune/go-api/internal/library/internal/ports"
 	"altune/go-api/internal/shared/clock"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"fmt"
 	"io"
@@ -69,7 +70,7 @@ func TestObjectStorageAudioStore_StoreAndStream(t *testing.T) {
 	audioRef := testAudioRef(t)
 
 	t.Cleanup(func() {
-		_ = store.Delete(context.Background(), audioRef)
+		_ = store.Delete(timingtest.CleanupContext(t), audioRef)
 	})
 
 	content := []byte("fake audio data for object-storage store-and-stream test")
@@ -107,7 +108,7 @@ func TestObjectStorageAudioStore_Exists(t *testing.T) {
 	audioRef := testAudioRef(t)
 
 	t.Cleanup(func() {
-		_ = store.Delete(context.Background(), audioRef)
+		_ = store.Delete(timingtest.CleanupContext(t), audioRef)
 	})
 
 	dir := t.TempDir()
@@ -169,7 +170,7 @@ func TestObjectStorageAudioStore_ListWithAge(t *testing.T) {
 	audioRef := testAudioRef(t)
 
 	t.Cleanup(func() {
-		_ = store.Delete(context.Background(), audioRef)
+		_ = store.Delete(timingtest.CleanupContext(t), audioRef)
 	})
 
 	dir := t.TempDir()

@@ -88,7 +88,7 @@ func startElection(t *testing.T, locks ports.LockStore, interval time.Duration) 
 	t.Helper()
 	e := newElection(t, locks, testKey, interval)
 	e.Start(context.Background())
-	t.Cleanup(func() { e.Shutdown(context.Background()) })
+	t.Cleanup(func() { e.Shutdown(timingtest.CleanupContext(t)) })
 	return e
 }
 

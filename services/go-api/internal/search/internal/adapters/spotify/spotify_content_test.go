@@ -201,14 +201,8 @@ func offsetOf(t *testing.T, raw []byte) int {
 	return req.Variables.Offset
 }
 
-func TestSpotifyAdapter_GetArtistAlbums_paginates(t *testing.T) {
-	const page1 = `{"data":{"artistUnion":{"discography":{"all":{"totalCount":3,"items":[
-		{"releases":{"items":[{"id":"al1","name":"First","type":"ALBUM"}]}},
-		{"releases":{"items":[{"id":"al2","name":"Second","type":"ALBUM"}]}}
-	]}}}}}`
-	const page2 = `{"data":{"artistUnion":{"discography":{"all":{"totalCount":3,"items":[
-		{"releases":{"items":[{"id":"al3","name":"Third","type":"SINGLE"}]}}
-	]}}}}}`
+func twoPageServer(t *testing.T, page1, page2 string) (*httptest.Server, *[]int) {
+	t.Helper()
 	var offsets []int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
@@ -220,15 +214,41 @@ func TestSpotifyAdapter_GetArtistAlbums_paginates(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(page2))
 	}))
-	defer srv.Close()
+	t.Cleanup(srv.Close)
+	return srv, &offsets
+}
+
+func firstPageThenFailingServer(t *testing.T, page1 string) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		if offsetOf(t, raw) != 0 {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		_, _ = w.Write([]byte(page1))
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestSpotifyAdapter_GetArtistAlbums_paginates(t *testing.T) {
+	const page1 = `{"data":{"artistUnion":{"discography":{"all":{"totalCount":3,"items":[
+		{"releases":{"items":[{"id":"al1","name":"First","type":"ALBUM"}]}},
+		{"releases":{"items":[{"id":"al2","name":"Second","type":"ALBUM"}]}}
+	]}}}}}`
+	const page2 = `{"data":{"artistUnion":{"discography":{"all":{"totalCount":3,"items":[
+		{"releases":{"items":[{"id":"al3","name":"Third","type":"SINGLE"}]}}
+	]}}}}}`
+	srv, offsets := twoPageServer(t, page1, page2)
 
 	a := newTestSpotifyAdapter(t, srv)
 	albums, err := a.GetArtistAlbums(t.Context(), domain.ProviderSpotify, "artist-1")
 	if err != nil {
 		t.Fatalf("GetArtistAlbums error = %v", err)
 	}
-	if len(offsets) != 2 || offsets[0] != 0 || offsets[1] != 50 {
-		t.Errorf("offsets = %v, want [0 50]", offsets)
+	if got := *offsets; len(got) != 2 || got[0] != 0 || got[1] != 50 {
+		t.Errorf("offsets = %v, want [0 50]", got)
 	}
 	if len(albums) != 3 {
 		t.Fatalf("albums = %d, want 3 across pages", len(albums))
@@ -248,26 +268,15 @@ func TestSpotifyAdapter_GetAlbumTracks_paginates(t *testing.T) {
 	const page2 = `{"data":{"albumUnion":{"tracksV2":{"totalCount":3,"items":[
 		{"track":{"uri":"spotify:track:tr3","name":"Three","trackNumber":3}}
 	]}}}}`
-	var offsets []int
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		raw, _ := io.ReadAll(r.Body)
-		offset := offsetOf(t, raw)
-		offsets = append(offsets, offset)
-		if offset == 0 {
-			_, _ = w.Write([]byte(page1))
-			return
-		}
-		_, _ = w.Write([]byte(page2))
-	}))
-	defer srv.Close()
+	srv, offsets := twoPageServer(t, page1, page2)
 
 	a := newTestSpotifyAdapter(t, srv)
 	tracks, err := a.GetAlbumTracks(t.Context(), domain.ProviderSpotify, "album-1")
 	if err != nil {
 		t.Fatalf("GetAlbumTracks error = %v", err)
 	}
-	if len(offsets) != 2 || offsets[0] != 0 || offsets[1] != 50 {
-		t.Errorf("offsets = %v, want [0 50]", offsets)
+	if got := *offsets; len(got) != 2 || got[0] != 0 || got[1] != 50 {
+		t.Errorf("offsets = %v, want [0 50]", got)
 	}
 	if len(tracks) != 3 {
 		t.Fatalf("tracks = %d, want 3 across pages", len(tracks))
@@ -284,15 +293,7 @@ func TestSpotifyAdapter_GetArtistAlbums_laterPageErrorKeepsEarlierPages(t *testi
 		{"releases":{"items":[{"id":"al1","name":"First","type":"ALBUM"}]}},
 		{"releases":{"items":[{"id":"al2","name":"Second","type":"ALBUM"}]}}
 	]}}}}}`
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		raw, _ := io.ReadAll(r.Body)
-		if offsetOf(t, raw) != 0 {
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-		_, _ = w.Write([]byte(page1))
-	}))
-	defer srv.Close()
+	srv := firstPageThenFailingServer(t, page1)
 
 	a := newTestSpotifyAdapter(t, srv)
 	albums, err := a.GetArtistAlbums(t.Context(), domain.ProviderSpotify, "artist-1")
@@ -310,15 +311,7 @@ func TestSpotifyAdapter_GetAlbumTracks_laterPageErrorKeepsEarlierPages(t *testin
 		{"track":{"uri":"spotify:track:tr1","name":"One","trackNumber":1}},
 		{"track":{"uri":"spotify:track:tr2","name":"Two","trackNumber":2}}
 	]}}}}`
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		raw, _ := io.ReadAll(r.Body)
-		if offsetOf(t, raw) != 0 {
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-		_, _ = w.Write([]byte(page1))
-	}))
-	defer srv.Close()
+	srv := firstPageThenFailingServer(t, page1)
 
 	a := newTestSpotifyAdapter(t, srv)
 	tracks, err := a.GetAlbumTracks(t.Context(), domain.ProviderSpotify, "album-1")

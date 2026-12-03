@@ -15,7 +15,7 @@ import (
 )
 
 func TestRing_CapturesDebugBelowStdoutLevel(t *testing.T) {
-	logger, ring, stdout := setupLogger(t, "info", false)
+	logger, ring, stdout := setupLogger(t, "info")
 
 	logger.Debug("provider.debug.line", "provider", "deezer")
 	logger.Info("request.complete", "status", 200)
@@ -135,7 +135,7 @@ func TestRingHandler_RedactsSecretsInGroupsAndWithAttrs(t *testing.T) {
 
 func newStreamCaptureLogger(t *testing.T) (*slog.Logger, *logging.RingBuffer, func() string) {
 	t.Helper()
-	return setupLogger(t, "debug", false)
+	return setupLogger(t, "debug")
 }
 
 func assertStreamHasNoKey(t *testing.T, stream string) {

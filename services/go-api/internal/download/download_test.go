@@ -14,6 +14,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
 	"errors"
@@ -82,7 +83,7 @@ func newOfflineModule(t *testing.T, cfg download.Settings, sources downloadtest.
 	if !module.On() {
 		t.Fatal("New with sources and an audio store left acquisition off")
 	}
-	t.Cleanup(func() { module.Scheduler().Shutdown(context.Background()) })
+	t.Cleanup(func() { module.Scheduler().Shutdown(timingtest.CleanupContext(t)) })
 	return module
 }
 
@@ -534,14 +535,22 @@ func (failingTransport) RoundTrip(*http.Request) (*http.Response, error) {
 
 var darkSourceName = regexp.MustCompile(`(\w+) \("`)
 
-func checkedSources(t *testing.T, cfg download.Settings, ytDlpInstalled bool) string {
+func checkedSources(t *testing.T, cfg download.Settings) string {
 	t.Helper()
 	bin := t.TempDir()
-	if ytDlpInstalled {
-		if err := os.WriteFile(filepath.Join(bin, "yt-dlp"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
-			t.Fatalf("write the stub yt-dlp: %v", err)
-		}
+	if err := os.WriteFile(filepath.Join(bin, "yt-dlp"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatalf("write the stub yt-dlp: %v", err)
 	}
+	return checkedSourcesOnPath(t, cfg, bin)
+}
+
+func checkedSourcesWithoutYtDlp(t *testing.T, cfg download.Settings) string {
+	t.Helper()
+	return checkedSourcesOnPath(t, cfg, t.TempDir())
+}
+
+func checkedSourcesOnPath(t *testing.T, cfg download.Settings, bin string) string {
+	t.Helper()
 	t.Setenv("PATH", bin)
 	deps := offlineDeps(cfg, downloadtest.SourceOrder{})
 	deps.AudioStore = nil
@@ -572,7 +581,7 @@ func TestChecks_OnlyProbeEnabledSources(t *testing.T) {
 		{false, false, ""},
 	}
 	for _, tt := range tests {
-		got := checkedSources(t, download.Settings{Env: "test", YtMusicEnabled: tt.ytMusic, YtDLPEnabled: tt.ytDlp}, true)
+		got := checkedSources(t, download.Settings{Env: "test", YtMusicEnabled: tt.ytMusic, YtDLPEnabled: tt.ytDlp})
 		if got != tt.want {
 			t.Errorf("checks(ytMusic=%v, ytDlp=%v) = %q, want %q", tt.ytMusic, tt.ytDlp, got, tt.want)
 		}
@@ -580,10 +589,10 @@ func TestChecks_OnlyProbeEnabledSources(t *testing.T) {
 }
 
 func TestChecks_ProbeInnerTubeWithoutYtDlp(t *testing.T) {
-	if got := checkedSources(t, download.Settings{Env: "test", YtMusicEnabled: true, YtDLPEnabled: true}, false); got != "ytmsearch" {
+	if got := checkedSourcesWithoutYtDlp(t, download.Settings{Env: "test", YtMusicEnabled: true, YtDLPEnabled: true}); got != "ytmsearch" {
 		t.Errorf("checks with yt-dlp not installed = %q, want only ytmsearch", got)
 	}
-	if got := checkedSources(t, download.Settings{Env: "test", YtDLPEnabled: true}, false); got != "" {
+	if got := checkedSourcesWithoutYtDlp(t, download.Settings{Env: "test", YtDLPEnabled: true}); got != "" {
 		t.Errorf("checks with ytmusic disabled and yt-dlp not installed = %q, want none", got)
 	}
 }

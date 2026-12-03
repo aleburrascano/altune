@@ -214,7 +214,7 @@ func TestLiveActivityConcurrentCollectAndSnapshot(t *testing.T) {
 			default:
 			}
 			signals, _ := b.Collect(ctx)
-			b.Store(context.Background(), signals)
+			b.Store(ctx, signals)
 		}
 	}()
 	go func() {
@@ -255,38 +255,49 @@ func (p *liveActivityPumpSource) Run(ctx context.Context) error {
 func (p *liveActivityPumpSource) Events() <-chan domain.Event { return p.events }
 func (p *liveActivityPumpSource) Status() domain.Status       { return domain.StatusUp }
 
-func TestLiveActivityStartKeepsPumpFeedingPastFirstTick(t *testing.T) {
-	src := liveActivityNewPumpSource()
-	b := service.NewLiveActivityBucket(service.LiveActivityDeps{Source: src})
-	appCtx, cancel := context.WithCancel(context.Background())
+type pumpedBucket interface {
+	Start(ctx context.Context)
+	Collect(ctx context.Context) ([]domain.Signal, error)
+	Store(ctx context.Context, signals []domain.Signal)
+}
+
+func requirePumpKeepsFeedingPastFirstTick(t *testing.T, b pumpedBucket, stopped <-chan struct{}, capacity int, noun string) {
+	t.Helper()
+	appCtx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 
 	b.Start(appCtx)
 
-	firstCtx, firstCancel := context.WithCancel(context.Background())
+	firstCtx, firstCancel := context.WithCancel(t.Context())
 	first, _ := b.Collect(firstCtx)
-	b.Store(context.Background(), first)
+	b.Store(t.Context(), first)
 	firstCancel()
 
 	seen := len(first)
 	deadline := time.After(2 * time.Second)
-	for seen < len(first)+eventCapacity {
+	for seen < len(first)+capacity {
 		select {
 		case <-deadline:
-			t.Fatalf("pump delivered %d events then froze after the first tick's ctx was cancelled — the #1812 regression", seen)
+			t.Fatalf("pump delivered %d %s then froze after the first tick's ctx was cancelled — the #1812 regression", seen, noun)
 		default:
 		}
-		s, _ := b.Collect(context.Background())
-		b.Store(context.Background(), s)
+		s, _ := b.Collect(t.Context())
+		b.Store(t.Context(), s)
 		seen += len(s)
 	}
 
 	cancel()
 	select {
-	case <-src.stopped:
+	case <-stopped:
 	case <-time.After(2 * time.Second):
 		t.Fatal("pump goroutine did not exit after app ctx cancel — leaked past shutdown")
 	}
+}
+
+func TestLiveActivityStartKeepsPumpFeedingPastFirstTick(t *testing.T) {
+	src := liveActivityNewPumpSource()
+	b := service.NewLiveActivityBucket(service.LiveActivityDeps{Source: src})
+	requirePumpKeepsFeedingPastFirstTick(t, b, src.stopped, eventCapacity, "events")
 }
 
 func TestLiveActivityUnconfiguredDegradesNotCrashes(t *testing.T) {

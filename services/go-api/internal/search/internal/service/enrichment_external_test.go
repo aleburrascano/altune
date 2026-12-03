@@ -24,11 +24,13 @@ func (t toServer) RoundTrip(req *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(req)
 }
 
-func serverClient(serverURL string, followRedirects bool) *http.Client {
-	client := &http.Client{Transport: toServer{host: strings.TrimPrefix(serverURL, "http://")}}
-	if !followRedirects {
-		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	}
+func serverClient(serverURL string) *http.Client {
+	return &http.Client{Transport: toServer{host: strings.TrimPrefix(serverURL, "http://")}}
+}
+
+func serverClientWithoutRedirects(serverURL string) *http.Client {
+	client := serverClient(serverURL)
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	return client
 }
 
@@ -80,7 +82,7 @@ func TestEnrichmentService_CallerSuppliedMBID_RealChainReachesCoverArtArchive(t 
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer srv.Close()
-	caa := coverartarchive.NewCoverArtArchiveResolver(serverClient(srv.URL, false))
+	caa := coverartarchive.NewCoverArtArchiveResolver(serverClientWithoutRedirects(srv.URL))
 	chain := artworkfallback.NewChainedArtworkLookupWithIdentities([]ports.IdentityArtworkLookup{coverartarchive.NewCoverArtArchiveIdentityResolver(caa)}, caa)
 	enrichment := domain.EmptyEnrichment()
 	enrichment.MBID, enrichment.Genres, enrichment.Year = "mbid-1", []string{"hip hop"}, 2017
@@ -104,7 +106,7 @@ func TestEnrichmentService_CallerSuppliedMBID_RealChainForwardsBridgedExternalID
 		_, _ = w.Write([]byte(`{"id": 38, "images": [{"type": "primary", "uri": "https://img/real-cover.jpg"}]}`))
 	}))
 	defer srv.Close()
-	discogsLookup := discogs.NewDiscogsAdapter(serverClient(srv.URL, true), "test-token", "altune-test/1.0")
+	discogsLookup := discogs.NewDiscogsAdapter(serverClient(srv.URL), "test-token", "altune-test/1.0")
 	chain := artworkfallback.NewChainedArtworkLookupWithIdentities([]ports.IdentityArtworkLookup{discogsLookup})
 	enrichment := domain.EmptyEnrichment()
 	enrichment.MBID = "mbid-artist-1"

@@ -305,7 +305,7 @@ func TestReliabilityConcurrentCollectAndSnapshot(t *testing.T) {
 		defer wg.Done()
 		for i := 0; i < 500; i++ {
 			signals, _ := b.Collect(ctx)
-			b.Store(context.Background(), signals)
+			b.Store(ctx, signals)
 		}
 	}()
 	go func() {

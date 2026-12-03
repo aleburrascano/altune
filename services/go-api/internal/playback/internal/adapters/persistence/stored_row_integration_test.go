@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"slices"
@@ -36,7 +37,7 @@ func readStoredRow(t *testing.T, row storedQueueRow) (*domain.QueueState, error)
 	t.Cleanup(pool.Close)
 	user := ids.NewUserId(uuid.New())
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM playback_queue_state WHERE user_id = $1`, user.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM playback_queue_state WHERE user_id = $1`, user.UUID())
 	})
 	if row.naturalOrder == nil {
 		row.naturalOrder = []string{}

@@ -496,12 +496,29 @@ func TestConsumerReportsSourceDownAndRecovers(t *testing.T) {
 	}
 }
 
-func TestConsumerNon200IsAPIErrorNotSourceDown(t *testing.T) {
+func serverAnswering(t *testing.T, status int, body string) *httptest.Server {
+	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusBadGateway)
-		_, _ = w.Write([]byte("upstream down"))
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
 	}))
-	defer srv.Close()
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func requireAPIErrorNotSourceDown(t *testing.T, err error, status int) {
+	t.Helper()
+	if domain.IsSourceDown(err) {
+		t.Fatalf("%d misclassified as source-down: %v", status, err)
+	}
+	var apiErr *domain.APIError
+	if !errors.As(err, &apiErr) || apiErr.StatusCode != status {
+		t.Fatalf("LastError = %v (%T), want APIError %d", err, err, status)
+	}
+}
+
+func TestConsumerNon200IsAPIErrorNotSourceDown(t *testing.T) {
+	srv := serverAnswering(t, http.StatusBadGateway, "upstream down")
 
 	c, _ := newConsumer(t, srv.URL)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -509,14 +526,7 @@ func TestConsumerNon200IsAPIErrorNotSourceDown(t *testing.T) {
 	defer func() { cancel(); <-done }()
 
 	eventually(t, "status down on 502", func() bool { return c.Status() == domain.StatusDown })
-	err := c.LastError()
-	if domain.IsSourceDown(err) {
-		t.Fatalf("502 misclassified as source-down: %v", err)
-	}
-	var apiErr *domain.APIError
-	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusBadGateway {
-		t.Fatalf("LastError = %v (%T), want APIError 502", err, err)
-	}
+	requireAPIErrorNotSourceDown(t, c.LastError(), http.StatusBadGateway)
 }
 
 func TestConsumerHungConnectIsSourceDown(t *testing.T) {
@@ -1523,11 +1533,7 @@ func TestLogsConsumerReportsSourceDownAndRecovers(t *testing.T) {
 }
 
 func TestLogsConsumerNon200IsAPIErrorNotSourceDown(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusUnauthorized)
-		_, _ = w.Write([]byte("nope"))
-	}))
-	defer srv.Close()
+	srv := serverAnswering(t, http.StatusUnauthorized, "nope")
 
 	c, _ := newLogsConsumer(t, srv.URL)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -1535,14 +1541,7 @@ func TestLogsConsumerNon200IsAPIErrorNotSourceDown(t *testing.T) {
 	defer func() { cancel(); <-done }()
 
 	eventually(t, "status down on 401", func() bool { return c.Status() == domain.StatusDown })
-	err := c.LastError()
-	if domain.IsSourceDown(err) {
-		t.Fatalf("401 misclassified as source-down: %v", err)
-	}
-	var apiErr *domain.APIError
-	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("LastError = %v (%T), want APIError 401", err, err)
-	}
+	requireAPIErrorNotSourceDown(t, c.LastError(), http.StatusUnauthorized)
 }
 
 func TestLogsConsumerSkipsMalformedFrameKeepsStream(t *testing.T) {

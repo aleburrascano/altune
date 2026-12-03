@@ -19,7 +19,7 @@ type cleaningLensRepo struct {
 }
 
 func (r *cleaningLensRepo) Add(ctx context.Context, track *domain.Track) (*domain.Track, bool, error) {
-	cleanupTrack(r.t, r.pool, track.ID(), track.UserId())
+	cleanupTrack(ctx, r.t, r.pool, track.ID(), track.UserId())
 	return r.PostgresCatalogTrackRepository.Add(ctx, track)
 }
 

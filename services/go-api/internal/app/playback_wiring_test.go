@@ -110,7 +110,7 @@ func livePlaybackMetrics(t *testing.T, h http.Handler, token string) playbacktes
 
 func holdTracksLocked(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	tx := dbtest.TxOn(t, pool)
+	tx := dbtest.TxOn(t.Context(), t, pool)
 	if _, err := tx.Exec(t.Context(), "LOCK TABLE tracks IN ACCESS EXCLUSIVE MODE"); err != nil {
 		t.Fatalf("lock tracks: %v", err)
 	}

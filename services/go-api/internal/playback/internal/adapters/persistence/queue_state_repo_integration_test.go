@@ -84,7 +84,7 @@ func singleConnPool(t *testing.T) *pgxpool.Pool {
 func dropQueueStateOnCleanup(t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId) {
 	t.Helper()
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(),
+		_, _ = pool.Exec(timingtest.CleanupContext(t),
 			`DELETE FROM playback_queue_state WHERE user_id = $1`, userId.UUID())
 	})
 }
@@ -329,7 +329,7 @@ func TestUpsert_SaveBlockedOnTheErasureLockDoesNotResurrectIt(t *testing.T) {
 	}
 	inFlight := stateAt(userId, 65000, clock.Now())
 
-	erasure := dbtest.TxOn(t, pool)
+	erasure := dbtest.TxOn(t.Context(), t, pool)
 	erasingRepo := persistence.NewPostgresQueueStateRepository(erasure, silentQueueStateMetrics{}, clock.Now)
 	if err := erasingRepo.DeleteForUser(ctx, userId); err != nil {
 		t.Fatalf("DeleteForUser(holding the row): %v", err)
@@ -573,7 +573,7 @@ func uuidTrackIds(n int) []domain.TrackID {
 
 func cleanupUser(t *testing.T, q persistence.QueueStateDB, userId sharedids.UserId) {
 	t.Cleanup(func() {
-		_, _ = q.Exec(context.Background(),
+		_, _ = q.Exec(timingtest.CleanupContext(t),
 			`DELETE FROM playback_queue_state WHERE user_id = $1`, userId.UUID())
 	})
 }
@@ -767,7 +767,7 @@ func TestUpdatePosition_DoesNotLandOnADifferentQueue(t *testing.T) {
 
 func uncommittedFullSave(t *testing.T, ctx context.Context, pool *pgxpool.Pool, state *domain.QueueState) (commit func()) {
 	t.Helper()
-	tx := dbtest.TxOn(t, pool)
+	tx := dbtest.TxOn(ctx, t, pool)
 	if err := persistence.NewPostgresQueueStateRepository(tx, silentQueueStateMetrics{}, clock.Now).Upsert(ctx, state); err != nil {
 		t.Fatalf("Upsert(concurrent full save): %v", err)
 	}

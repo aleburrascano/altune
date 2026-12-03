@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/download/internal/domain"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
 	"errors"
@@ -28,7 +29,7 @@ type readyTrackSpec struct {
 	sourceURL *string
 }
 
-func insertUpgradableTrack(t *testing.T, pool *pgxpool.Pool, spec readyTrackSpec) sharedids.TrackId {
+func insertUpgradableTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool, spec readyTrackSpec) sharedids.TrackId {
 	t.Helper()
 	id := sharedids.TrackIdFromUUID(uuid.New())
 	var evidence, state any
@@ -36,7 +37,7 @@ func insertUpgradableTrack(t *testing.T, pool *pgxpool.Pool, spec readyTrackSpec
 		trackKeys, stateKeys := splitEvidence(t, spec.evidence)
 		evidence, state = trackKeys, stateKeys
 	}
-	_, err := pool.Exec(context.Background(),
+	_, err := pool.Exec(ctx,
 		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status, audio_ref, audio_source_url, acquisition_evidence)
 		 VALUES ($1, $2, 'Blinding Lights', 'The Weeknd', 'After Hours', $3, 'ready', $4, $5, $6::jsonb)`,
 		id.UUID(), uuid.New(), uuid.NewString(), "u/"+id.String()+".mp3", spec.sourceURL, evidence)
@@ -44,14 +45,14 @@ func insertUpgradableTrack(t *testing.T, pool *pgxpool.Pool, spec readyTrackSpec
 		t.Fatalf("insert ready track: %v", err)
 	}
 	if state != nil {
-		if _, err := pool.Exec(context.Background(),
+		if _, err := pool.Exec(ctx,
 			`INSERT INTO download_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)
 			 ON CONFLICT (track_id) DO UPDATE SET evidence = EXCLUDED.evidence`, id.UUID(), state); err != nil {
 			t.Fatalf("insert upgrade state: %v", err)
 		}
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE id = $1`, id.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContextOf(ctx, t), `DELETE FROM tracks WHERE id = $1`, id.UUID())
 	})
 	return id
 }
@@ -114,11 +115,11 @@ func TestPostgresUpgradeStore_CandidatesAreWorstGradeFirstAndNeverTheGradeA(t *t
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 
-	b := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("B"), sourceURL: sourceURL("bbbb")})
-	f := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: sourceURL("ffff")})
-	c := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("C"), sourceURL: sourceURL("cccc")})
-	d := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("dddd")})
-	a := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("A"), sourceURL: sourceURL("aaaa")})
+	b := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("B"), sourceURL: sourceURL("bbbb")})
+	f := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: sourceURL("ffff")})
+	c := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("C"), sourceURL: sourceURL("cccc")})
+	d := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("dddd")})
+	a := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("A"), sourceURL: sourceURL("aaaa")})
 
 	got := candidatesAmong(t, store, selectionOf(10), a, b, c, d, f)
 
@@ -134,7 +135,7 @@ func TestPostgresUpgradeStore_ATrackWithNoGradeIsPickedAsGradeD(t *testing.T) {
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 
-	ungraded := insertUpgradableTrack(t, pool, readyTrackSpec{sourceURL: sourceURL("none")})
+	ungraded := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{sourceURL: sourceURL("none")})
 
 	got := candidatesAmong(t, store, selectionOf(10), ungraded)
 
@@ -149,10 +150,10 @@ func TestPostgresUpgradeStore_AUserUploadIsNeverACandidate(t *testing.T) {
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 
-	noSource := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: nil})
+	noSource := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: nil})
 	empty := ""
-	emptySource := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: &empty})
-	fromSource := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: sourceURL("real")})
+	emptySource := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: &empty})
+	fromSource := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: sourceURL("real")})
 
 	got := candidatesAmong(t, store, selectionOf(10), noSource, emptySource, fromSource)
 
@@ -173,9 +174,9 @@ func TestPostgresUpgradeStore_UnverifiedUserUploadsAreCandidatesOnlyWhenAsked(t 
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 
-	unverified := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("D")})
-	verified := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: fmt.Sprintf(`{"grade":"D","in_place_generation":%d}`, domain.PipelineGeneration)})
-	graded := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("A_user")})
+	unverified := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D")})
+	verified := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: fmt.Sprintf(`{"grade":"D","in_place_generation":%d}`, domain.PipelineGeneration)})
+	graded := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("A_user")})
 
 	if got := candidatesAmong(t, store, selectionOf(10), unverified, verified, graded); len(got) != 0 {
 		t.Errorf("candidates = %v, want no user upload unless uploads are asked for", got)
@@ -192,7 +193,7 @@ func TestPostgresUpgradeStore_AGradeAUserTrackIsNeverACandidate(t *testing.T) {
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 
-	aUser := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("A_user"), sourceURL: sourceURL("mine")})
+	aUser := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("A_user"), sourceURL: sourceURL("mine")})
 
 	if got := candidatesAmong(t, store, uploadsIncluded(), aUser); len(got) != 0 {
 		t.Errorf("candidates = %v, want none: A_user is the top grade", got)
@@ -204,7 +205,7 @@ func TestPostgresUpgradeStore_NoteInPlaceFailureCountsAndMakesTheTrackWaitItsTur
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
-	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("C"), sourceURL: sourceURL("art")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("C"), sourceURL: sourceURL("art")})
 
 	first, err := store.NoteInPlaceFailure(context.Background(), id)
 	if err != nil {
@@ -229,7 +230,7 @@ func TestPostgresUpgradeStore_AFileThatIsNotReadyIsNeverACandidate(t *testing.T)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 
-	failed := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: sourceURL("gone")})
+	failed := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: sourceURL("gone")})
 	if _, err := pool.Exec(context.Background(), `UPDATE tracks SET acquisition_status = 'failed' WHERE id = $1`, failed.UUID()); err != nil {
 		t.Fatalf("fail track: %v", err)
 	}
@@ -244,7 +245,7 @@ func TestPostgresUpgradeStore_ATrackGivenUpOnWaitsForTheNextGeneration(t *testin
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
-	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("stuck")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("stuck")})
 
 	if err := store.GiveUp(context.Background(), id, domain.PipelineGeneration, "the extended mix exists only on a promo channel"); err != nil {
 		t.Fatalf("GiveUp: %v", err)
@@ -273,8 +274,8 @@ func TestPostgresUpgradeStore_ATrackTriedRecentlyWaitsBeforeItsNextTry(t *testin
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
-	tried := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: sourceURL("tried")})
-	fresh := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("fresh")})
+	tried := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: sourceURL("tried")})
+	fresh := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("fresh")})
 
 	if _, err := store.NoteAttempt(context.Background(), tried, domain.UpgradeAttempt{}); err != nil {
 		t.Fatalf("NoteAttempt: %v", err)
@@ -290,8 +291,8 @@ func TestPostgresUpgradeStore_NoCandidatesWhileTheUpgradeQueueIsFull(t *testing.
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
-	queued := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: sourceURL("queued")})
-	waiting := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("waiting")})
+	queued := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: sourceURL("queued")})
+	waiting := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("waiting")})
 	if err := persistence.MustNewPostgresJobQueue(pool, tracksRequeuer{pool: pool}).Enqueue(context.Background(), queued, domain.JobKindUpgrade, 0); err != nil {
 		t.Fatalf("Enqueue: %v", err)
 	}
@@ -308,7 +309,7 @@ func TestPostgresUpgradeStore_NoteAttemptCountsTriesAndRemembersTheRejectedSourc
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
-	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("current")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("current")})
 	ctx := context.Background()
 
 	first, err := store.NoteAttempt(ctx, id, domain.UpgradeAttempt{RejectedSourceKey: "youtube:aaa", CountsAsTry: true})
@@ -345,7 +346,7 @@ func TestPostgresUpgradeStore_RejectedSourceKeysKeepTheNewestTwentyFive(t *testi
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
-	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("current")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("D"), sourceURL: sourceURL("current")})
 
 	for i := range 27 {
 		attempt := domain.UpgradeAttempt{RejectedSourceKey: fmt.Sprintf("youtube:%02d", i)}
@@ -373,9 +374,9 @@ func TestPostgresUpgradeStore_ATrackGradedBestAvailableIsNeverACandidate(t *test
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 
-	bestAvailable := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("best_available"), sourceURL: sourceURL("leak")})
-	unchecked := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: judgedEvidenceOf("best_available", 0), sourceURL: sourceURL("leak2")})
-	worst := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: sourceURL("ffff")})
+	bestAvailable := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("best_available"), sourceURL: sourceURL("leak")})
+	unchecked := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: judgedEvidenceOf("best_available", 0), sourceURL: sourceURL("leak2")})
+	worst := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf("F"), sourceURL: sourceURL("ffff")})
 
 	for name, selection := range map[string]domain.UpgradeSelection{"plain": selectionOf(10), "with unverified": uploadsIncluded()} {
 		got := candidatesAmong(t, store, selection, bestAvailable, unchecked, worst)
@@ -391,9 +392,9 @@ func TestPostgresUpgradeStore_AGradeATrackIsACandidateOnlyWhenNotYetJudgedThisGe
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 
-	unjudged := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: judgedEvidenceOf("A", 0), sourceURL: sourceURL("old")})
-	staleJudgement := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: judgedEvidenceOf("A", domain.PipelineGeneration-1), sourceURL: sourceURL("stale")})
-	judged := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: judgedEvidenceOf("A", domain.PipelineGeneration), sourceURL: sourceURL("fresh")})
+	unjudged := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: judgedEvidenceOf("A", 0), sourceURL: sourceURL("old")})
+	staleJudgement := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: judgedEvidenceOf("A", domain.PipelineGeneration-1), sourceURL: sourceURL("stale")})
+	judged := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: judgedEvidenceOf("A", domain.PipelineGeneration), sourceURL: sourceURL("fresh")})
 
 	if got := candidatesAmong(t, store, selectionOf(10), unjudged, staleJudgement, judged); len(got) != 0 {
 		t.Errorf("candidates = %v, want no grade A unless the in-place check is asked for", got)
@@ -410,10 +411,11 @@ func TestUpgradeStore_Candidates_LowBitrateRescue(t *testing.T) {
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 
-	muxed := insertUpgradableTrack(t, pool, readyTrackSpec{
+	muxed := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{
 		evidence: `{"grade":"A","source_format_id":"18","source_kbps":96}`, sourceURL: sourceURL("muxd"),
 	})
-	audioOnly := insertUpgradableTrack(t, pool, readyTrackSpec{
+
+	audioOnly := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{
 		evidence: `{"grade":"A","source_format_id":"140","source_kbps":130}`, sourceURL: sourceURL("audio"),
 	})
 
@@ -432,7 +434,7 @@ func TestPostgresUpgradeStore_StateOfATrackWithNoBookkeepingIsEmpty(t *testing.T
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
-	id := insertUpgradableTrack(t, pool, readyTrackSpec{sourceURL: sourceURL("fresh")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{sourceURL: sourceURL("fresh")})
 
 	state, err := store.State(context.Background(), id)
 
@@ -447,7 +449,7 @@ func TestPostgresUpgradeStore_SettleAcquisitionAppendsRejectedKeysOnceAndResetsO
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 	ctx := context.Background()
-	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: `{"grade":"C","upgrade_tries":3}`, sourceURL: sourceURL("settle")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: `{"grade":"C","upgrade_tries":3}`, sourceURL: sourceURL("settle")})
 
 	if err := store.SettleAcquisition(ctx, id, 0, []string{"yt:a", "yt:a", "", "yt:b"}, domain.KeepEvidence); err != nil {
 		t.Fatalf("SettleAcquisition: %v", err)
@@ -478,7 +480,7 @@ func TestPostgresUpgradeStore_SettleAcquisitionWithNoRejectedKeysStillResetsTheE
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
 	ctx := context.Background()
-	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: `{"grade":"C","upgrade_tries":3}`, sourceURL: sourceURL("nokeys")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: `{"grade":"C","upgrade_tries":3}`, sourceURL: sourceURL("nokeys")})
 
 	if err := store.SettleAcquisition(ctx, id, 0, nil, domain.ResetEvidence); err != nil {
 		t.Fatalf("SettleAcquisition with no keys: %v", err)
@@ -495,7 +497,7 @@ func TestPostgresUpgradeStore_SettleAcquisitionKeepsTheNewestTwentyFive(t *testi
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
-	id := insertUpgradableTrack(t, pool, readyTrackSpec{sourceURL: sourceURL("cap")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{sourceURL: sourceURL("cap")})
 
 	var keys []string
 	for i := range 30 {
@@ -552,7 +554,7 @@ func TestPostgresUpgradeStore_BookkeepingWritesRacingATrackDeleteNeverDeadlock(t
 	for _, op := range ops {
 		t.Run(op.name, func(t *testing.T) {
 			for i := 0; i < 30; i++ {
-				id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: evidenceOf("C"), sourceURL: sourceURL("race")})
+				id := insertUpgradableTrack(ctx, t, pool, readyTrackSpec{evidence: evidenceOf("C"), sourceURL: sourceURL("race")})
 				if _, err := store.NoteInPlaceFailure(ctx, id); err != nil {
 					t.Fatalf("seed the state row: %v", err)
 				}
@@ -591,7 +593,7 @@ func TestPostgresUpgradeStore_SettleAcquisitionRefusesAStaleFenceAndWritesNothin
 	store := persistence.NewPostgresUpgradeStore(pool)
 	ctx := context.Background()
 
-	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: `{"grade":"C"}`, sourceURL: sourceURL("fence")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: `{"grade":"C"}`, sourceURL: sourceURL("fence")})
 	if _, err := pool.Exec(ctx, `INSERT INTO download_jobs (track_id, attempts) VALUES ($1, 5) ON CONFLICT (track_id) DO UPDATE SET attempts = EXCLUDED.attempts`, id.UUID()); err != nil {
 		t.Fatalf("hold the job at attempt 5: %v", err)
 	}
@@ -660,7 +662,7 @@ func insertRow(t *testing.T, pool *pgxpool.Pool, row domain.UpgradeRow) sharedid
 		id.UUID(), uuid.New(), uuid.NewString(), status, audioRef, url, string(trackJSON)); err != nil {
 		t.Fatalf("insert track: %v", err)
 	}
-	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE id = $1`, id.UUID()) })
+	t.Cleanup(func() { _, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE id = $1`, id.UUID()) })
 	if _, err := pool.Exec(ctx,
 		`INSERT INTO download_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)`, id.UUID(), string(stateJSON)); err != nil {
 		t.Fatalf("insert upgrade state: %v", err)

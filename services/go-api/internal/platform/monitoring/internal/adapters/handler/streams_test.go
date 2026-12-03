@@ -55,7 +55,7 @@ func newStreamFixture(t *testing.T) streamFixture {
 	feed.Start(ctx, tap)
 	t.Cleanup(func() {
 		stopFeed()
-		feed.Shutdown(context.Background())
+		feed.Shutdown(timingtest.CleanupContext(t))
 	})
 	return streamFixture{tap: tap, ring: ring, deps: handler.Deps{Events: feed, Logs: ring}}
 }
@@ -549,9 +549,9 @@ func TestStreams_SubscribeFailureOtherThanTheCeilingIs503(t *testing.T) {
 	tap := service.MustNewEventTap(events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 	feed := service.NewEventFeed()
 	feed.Start(context.Background(), tap)
-	feed.Shutdown(context.Background())
+	feed.Shutdown(timingtest.CleanupContext(t))
 	feed.Start(context.Background(), tap)
-	t.Cleanup(func() { feed.Shutdown(context.Background()) })
+	t.Cleanup(func() { feed.Shutdown(timingtest.CleanupContext(t)) })
 
 	rec := serveOnce(handler.Deps{Events: feed}, "/events/stream")
 
@@ -787,7 +787,7 @@ func stoppableEventsDeps(t *testing.T) (handler.Deps, *service.EventTap, func())
 	feed.Start(ctx, tap)
 	stop := func() {
 		cancel()
-		feed.Shutdown(context.Background())
+		feed.Shutdown(timingtest.CleanupContext(t))
 	}
 	t.Cleanup(stop)
 	return handler.Deps{Events: feed}, tap, stop

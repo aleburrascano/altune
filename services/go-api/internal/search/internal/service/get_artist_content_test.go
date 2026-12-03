@@ -11,109 +11,79 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 )
 
 func TestGetArtistContentService_GetTopTracks(t *testing.T) {
-	sampleTracks := []domain.SearchResult{
-		memory.NewResult(
-			domain.ResultKindTrack,
-			"Blinding Lights",
-			memory.WithSubtitle("The Weeknd"),
-			memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: "t1"}}),
-		),
-		memory.NewResult(
-			domain.ResultKindTrack,
-			"Save Your Tears",
-			memory.WithSubtitle("The Weeknd"),
-			memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: "t2"}}),
-		),
-		memory.NewResult(
-			domain.ResultKindTrack,
-			"Starboy",
-			memory.WithSubtitle("The Weeknd"),
-			memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: "t3"}}),
-		),
-	}
+	sampleTracks := sampleTrackResults("The Weeknd", "Blinding Lights", "Save Your Tears", "Starboy")
+	cases := contentCases(t, sampleTracks, "artist-42", "artist-err", func(fetch fetchContent) map[domain.ProviderName]ports.ArtistContentProvider {
+		return map[domain.ProviderName]ports.ArtistContentProvider{
+			domain.ProviderDeezer: &memory.ArtistContentProvider{GetTopTracksFn: fetch},
+		}
+	})
 
-	tests := []struct {
-		name          string
-		providerName  domain.ProviderName
-		externalID    string
-		limit         int
-		providers     map[domain.ProviderName]ports.ArtistContentProvider
-		wantStatus    domain.ProviderStatus
-		wantItemCount int
-	}{
-		{
-			name:         "valid provider returns top tracks",
-			providerName: domain.ProviderDeezer,
-			externalID:   "artist-42",
-			limit:        0,
-			providers: map[domain.ProviderName]ports.ArtistContentProvider{
-				domain.ProviderDeezer: &memory.ArtistContentProvider{
-					GetTopTracksFn: func(_ context.Context, pn domain.ProviderName, extID string) ([]domain.SearchResult, error) {
-						if pn != domain.ProviderDeezer {
-							t.Errorf("expected provider deezer, got %s", pn.String())
-						}
-						if extID != "artist-42" {
-							t.Errorf("expected externalID artist-42, got %s", extID)
-						}
-						return sampleTracks, nil
-					},
-				},
-			},
-			wantStatus:    domain.ProviderStatusOK,
-			wantItemCount: 3,
-		},
-		{
-			name:          "unknown provider returns error status",
-			providerName:  domain.ProviderSoundCloud,
-			externalID:    "artist-42",
-			limit:         0,
-			providers:     map[domain.ProviderName]ports.ArtistContentProvider{},
-			wantStatus:    domain.ProviderStatusError,
-			wantItemCount: 0,
-		},
-		{
-			name:         "provider error returns error status",
-			providerName: domain.ProviderDeezer,
-			externalID:   "artist-err",
-			limit:        0,
-			providers: map[domain.ProviderName]ports.ArtistContentProvider{
-				domain.ProviderDeezer: &memory.ArtistContentProvider{
-					GetTopTracksFn: func(_ context.Context, _ domain.ProviderName, _ string) ([]domain.SearchResult, error) {
-						return nil, errors.New("network error")
-					},
-				},
-			},
-			wantStatus:    domain.ProviderStatusError,
-			wantItemCount: 0,
-		},
-		{
-			name:         "limit truncates results",
-			providerName: domain.ProviderDeezer,
-			externalID:   "artist-42",
-			limit:        2,
-			providers: map[domain.ProviderName]ports.ArtistContentProvider{
-				domain.ProviderDeezer: &memory.ArtistContentProvider{
-					GetTopTracksFn: func(_ context.Context, _ domain.ProviderName, _ string) ([]domain.SearchResult, error) {
-						return sampleTracks, nil
-					},
-				},
-			},
-			wantStatus:    domain.ProviderStatusOK,
-			wantItemCount: 2,
-		},
-	}
+	runContentCases(t, cases, func(t *testing.T, c contentCase[ports.ArtistContentProvider]) (*service.ContentFetchResponse, error) {
+		svc := memory.NewArtistContent(t, c.providers)
+		return svc.GetTopTracks(t.Context(), c.providerName, c.externalID, nil, c.limit)
+	})
+}
 
-	for _, tt := range tests {
+type fetchContent = func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error)
+
+type contentCase[P any] struct {
+	name          string
+	providerName  domain.ProviderName
+	externalID    string
+	limit         int
+	providers     map[domain.ProviderName]P
+	wantStatus    domain.ProviderStatus
+	wantItemCount int
+}
+
+func sampleTrackResults(subtitle string, titles ...string) []domain.SearchResult {
+	results := make([]domain.SearchResult, 0, len(titles))
+	for i, title := range titles {
+		opts := []memory.ResultOption{memory.WithSources([]domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID("t" + strconv.Itoa(i+1))}})}
+		if subtitle != "" {
+			opts = append(opts, memory.WithSubtitle(subtitle))
+		}
+		results = append(results, memory.NewResult(domain.ResultKindTrack, title, opts...))
+	}
+	return results
+}
+
+func contentCases[P any](t *testing.T, sample []domain.SearchResult, externalID, failingID string, providersFor func(fetchContent) map[domain.ProviderName]P) []contentCase[P] {
+	checked := func(_ context.Context, pn domain.ProviderName, extID string) ([]domain.SearchResult, error) {
+		if pn != domain.ProviderDeezer {
+			t.Errorf("expected provider deezer, got %s", pn.String())
+		}
+		if extID != externalID {
+			t.Errorf("expected externalID %s, got %s", externalID, extID)
+		}
+		return sample, nil
+	}
+	unchecked := func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+		return sample, nil
+	}
+	failing := func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+		return nil, errors.New("upstream failure")
+	}
+	return []contentCase[P]{
+		{"valid provider returns results", domain.ProviderDeezer, externalID, 0, providersFor(checked), domain.ProviderStatusOK, len(sample)},
+		{"unknown provider returns error status", domain.ProviderSoundCloud, externalID, 0, map[domain.ProviderName]P{}, domain.ProviderStatusError, 0},
+		{"provider error returns error status without propagating", domain.ProviderDeezer, failingID, 0, providersFor(failing), domain.ProviderStatusError, 0},
+		{"limit truncates results", domain.ProviderDeezer, externalID, 2, providersFor(unchecked), domain.ProviderStatusOK, 2},
+	}
+}
+
+func runContentCases[P any](t *testing.T, cases []contentCase[P], fetch func(t *testing.T, c contentCase[P]) (*service.ContentFetchResponse, error)) {
+	t.Helper()
+	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
-			svc := memory.NewArtistContent(t, tt.providers)
-
-			resp, err := svc.GetTopTracks(context.Background(), tt.providerName, tt.externalID, nil, tt.limit)
+			resp, err := fetch(t, tt)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}

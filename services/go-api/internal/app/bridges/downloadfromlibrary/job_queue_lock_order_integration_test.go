@@ -42,7 +42,7 @@ func TestPostgresJobQueue_QueueWritesRacingACatalogWriteNeverDeadlock(t *testing
 	for _, op := range ops {
 		t.Run(op.name, func(t *testing.T) {
 			for i := 0; i < 30; i++ {
-				track := insertPendingTrack(t, pool, clock.Now().Add(-time.Minute))
+				track := insertPendingTrack(ctx, t, pool, clock.Now().Add(-time.Minute))
 				if op.name != "claim" && op.name != "enqueue" {
 					if _, err := queue.Claim(ctx, time.Minute); err != nil {
 						t.Fatalf("round %d: Claim = %v", i, err)

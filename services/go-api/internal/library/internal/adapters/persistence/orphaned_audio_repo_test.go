@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"strings"
@@ -20,10 +21,10 @@ func orphanRefFor(userId ids.UserId) string {
 	return userId.String() + "/artist/album/title-" + uuid.NewString()[:8] + ".mp3"
 }
 
-func cleanupOrphan(t *testing.T, pool *pgxpool.Pool, audioRef string) {
+func cleanupOrphan(ctx context.Context, t *testing.T, pool *pgxpool.Pool, audioRef string) {
 	t.Helper()
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM orphaned_audio WHERE audio_ref = $1`, audioRef)
+		_, _ = pool.Exec(timingtest.CleanupContextOf(ctx, t), `DELETE FROM orphaned_audio WHERE audio_ref = $1`, audioRef)
 	})
 }
 
@@ -35,7 +36,7 @@ func addTrackAt(t *testing.T, pool *pgxpool.Pool, userId ids.UserId, audioRef st
 			t.Fatal(err)
 		}
 	}
-	cleanupTrack(t, pool, track.ID(), userId)
+	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
 	if _, _, err := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()).Add(context.Background(), track); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
@@ -62,7 +63,7 @@ func TestPostgresOrphanedAudioRepo_RecordMarkResolve(t *testing.T) {
 	userId := ids.NewUserId(uuid.New())
 	trackId := librarytest.NewTrackId()
 	ref := orphanRefFor(userId)
-	cleanupOrphan(t, pool, ref)
+	cleanupOrphan(t.Context(), t, pool, ref)
 
 	orphan := ports.OrphanedAudio{AudioRef: ref, UserId: userId, TrackId: trackId}
 	if err := repo.RecordOrphanedAudio(ctx, orphan); err != nil {
@@ -102,7 +103,7 @@ func TestPostgresOrphanedAudioRepo_ListPutsAttemptedLast(t *testing.T) {
 	userId := ids.NewUserId(uuid.New())
 	stuck, fresh := orphanRefFor(userId), orphanRefFor(userId)
 	for _, ref := range []string{stuck, fresh} {
-		cleanupOrphan(t, pool, ref)
+		cleanupOrphan(t.Context(), t, pool, ref)
 		if err := repo.RecordOrphanedAudio(ctx, ports.OrphanedAudio{AudioRef: ref, UserId: userId, TrackId: librarytest.NewTrackId()}); err != nil {
 			t.Fatal(err)
 		}
@@ -172,7 +173,7 @@ func TestPostgresOrphanedAudioRepo_MissingTableIsUnavailable(t *testing.T) {
 	if _, err := admin.Exec(ctx, `CREATE SCHEMA `+schema); err != nil {
 		t.Fatalf("create schema: %v", err)
 	}
-	t.Cleanup(func() { _, _ = admin.Exec(context.Background(), `DROP SCHEMA `+schema+` CASCADE`) })
+	t.Cleanup(func() { _, _ = admin.Exec(timingtest.CleanupContext(t), `DROP SCHEMA `+schema+` CASCADE`) })
 
 	cfg, err := pgxpool.ParseConfig(dbtest.DatabaseURL(t))
 	if err != nil {

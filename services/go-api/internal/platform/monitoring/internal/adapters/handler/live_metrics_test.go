@@ -11,6 +11,7 @@ import (
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/events/eventstest"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -262,7 +263,7 @@ func TestLive_ReportsEventTapAndFeedDrops(t *testing.T) {
 	s.EventFeed.Start(ctx, s.EventTap)
 	t.Cleanup(func() {
 		stop()
-		s.EventFeed.Shutdown(context.Background())
+		s.EventFeed.Shutdown(timingtest.CleanupContext(t))
 	})
 	_, cancel, err := s.EventFeed.Subscribe()
 	if err != nil {

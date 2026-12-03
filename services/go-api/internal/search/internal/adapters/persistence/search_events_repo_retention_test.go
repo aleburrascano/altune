@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"testing"
 	"time"
@@ -49,7 +50,7 @@ func newEventOwner(t *testing.T, pool *pgxpool.Pool) ids.UserId {
 	t.Helper()
 	owner := ids.NewUserId(uuid.New())
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM search_events WHERE user_id = $1`, owner.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM search_events WHERE user_id = $1`, owner.UUID())
 	})
 	return owner
 }

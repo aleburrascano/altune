@@ -7,6 +7,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	sharedids "altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"bytes"
 	"context"
 	"slices"
@@ -31,7 +32,7 @@ func TestPostgresTrackRepo_FeaturedArtistsRoundTrip(t *testing.T) {
 			{Name: "Guest Two", DeezerID: 555, Role: domain.RoleFeatured},
 		}
 	})
-	cleanupTrack(t, pool, track.ID(), userId)
+	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
 	t.Cleanup(func() {
 		_, _ = pool.Exec(ctx, `DELETE FROM featured_artists WHERE user_id = $1`, userId.UUID())
 	})
@@ -66,7 +67,7 @@ func TestPostgresFeaturedArtistRepo_ReplaceFeaturedArtists_RefusesAnotherUsersTr
 	librarytest.AmendTrack(track, func(s *librarytest.TrackSnapshot) {
 		s.FeaturedArtists = []domain.FeaturedArtist{{Name: "Guest", Role: domain.RoleFeatured}}
 	})
-	cleanupTrack(t, pool, track.ID(), owner)
+	cleanupTrack(t.Context(), t, pool, track.ID(), owner)
 	if _, _, err := repo.Add(ctx, track); err != nil {
 		t.Fatalf("Add() error = %v", err)
 	}
@@ -91,7 +92,7 @@ func TestPostgresFeaturedArtistRepo_ReplaceFeaturedArtists_RefusesAnotherUsersTr
 func addTrackForFeaturing(t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId) *domain.Track {
 	t.Helper()
 	track := newTestTrackForDB(t, userId)
-	cleanupTrack(t, pool, track.ID(), userId)
+	cleanupTrack(t.Context(), t, pool, track.ID(), userId)
 	if _, _, err := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()).Add(context.Background(), track); err != nil {
 		t.Fatalf("Add() error = %v", err)
 	}
@@ -111,7 +112,7 @@ func featuredRowCount(t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId)
 func cleanupFeaturedArtists(t *testing.T, pool *pgxpool.Pool, userId sharedids.UserId) {
 	t.Helper()
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM featured_artists WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM featured_artists WHERE user_id = $1`, userId.UUID())
 	})
 }
 
@@ -245,7 +246,7 @@ func addFeaturedTrackAt(ctx context.Context, t *testing.T, pool *pgxpool.Pool, u
 		s.ID = id
 		s.AddedAt = addedAt
 	})
-	cleanupTrack(t, pool, id, userId)
+	cleanupTrack(ctx, t, pool, id, userId)
 	repo := persistence.NewPostgresCatalogTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	if _, _, err := repo.Add(ctx, track); err != nil {
 		t.Fatalf("Add() error = %v", err)

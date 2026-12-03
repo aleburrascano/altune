@@ -45,7 +45,7 @@ func TestPostgresSearchHistoryRepo_EraseSearchTextForUser(t *testing.T) {
 
 	t.Cleanup(func() {
 		for _, u := range []ids.UserId{userA, userB} {
-			_, _ = pool.Exec(context.Background(),
+			_, _ = pool.Exec(timingtest.CleanupContext(t),
 				`DELETE FROM search_history WHERE user_id = $1`, u.UUID())
 		}
 	})
@@ -90,7 +90,7 @@ func TestPostgresSearchHistoryRepo_ListDistinctRecent_LimitBoundary(t *testing.T
 	userId := ids.NewUserId(uuid.New())
 
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(),
+		_, _ = pool.Exec(timingtest.CleanupContext(t),
 			`DELETE FROM search_history WHERE user_id = $1`, userId.UUID())
 	})
 
@@ -118,7 +118,7 @@ func newClearHistoryTestUser(t *testing.T, pool *pgxpool.Pool) ids.UserId {
 	t.Helper()
 	owner := newEventTestUser(t.Context(), t, pool)
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(),
+		_, _ = pool.Exec(timingtest.CleanupContext(t),
 			`DELETE FROM search_history WHERE user_id = $1`, owner.UUID())
 	})
 	return owner
@@ -372,7 +372,7 @@ func newResendTestUser(t *testing.T, pool *pgxpool.Pool) ids.UserId {
 	t.Helper()
 	owner := ids.NewUserId(uuid.New())
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(),
+		_, _ = pool.Exec(timingtest.CleanupContext(t),
 			`DELETE FROM search_history WHERE user_id = $1`, owner.UUID())
 	})
 	return owner

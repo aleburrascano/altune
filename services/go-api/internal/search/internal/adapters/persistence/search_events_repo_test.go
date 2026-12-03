@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/shared/clock/clocktest"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
 	"testing"
@@ -23,7 +24,7 @@ func TestPostgresEventStore_AppendAndRead(t *testing.T) {
 	userId := ids.NewUserId(uuid.New())
 
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(),
+		_, _ = pool.Exec(timingtest.CleanupContext(t),
 			`DELETE FROM search_events WHERE user_id = $1`, userId.UUID())
 	})
 
@@ -76,7 +77,7 @@ func TestPostgresEventStore_Append_StoresTheCorrelationIdOnlyWhenGiven(t *testin
 	ctx := context.Background()
 	userId := ids.NewUserId(uuid.New())
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM search_events WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM search_events WHERE user_id = $1`, userId.UUID())
 	})
 
 	for _, event := range []domain.InteractionEvent{
@@ -110,7 +111,7 @@ func TestPostgresEventStore_NilPayloadAndQuery(t *testing.T) {
 	userId := ids.NewUserId(uuid.New())
 
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(),
+		_, _ = pool.Exec(timingtest.CleanupContext(t),
 			`DELETE FROM search_events WHERE user_id = $1`, userId.UUID())
 	})
 

@@ -60,7 +60,7 @@ func TestPostgresUpgradeStore_TheStateOwnsTheBookkeepingKeysAndLeavesTheLedgerAl
 	store := persistence.NewPostgresUpgradeStore(pool)
 	ctx := context.Background()
 
-	id := insertUpgradableTrack(t, pool, readyTrackSpec{evidence: `{"grade":"C","source_kbps":96}`, sourceURL: sourceURL("state")})
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: `{"grade":"C","source_kbps":96}`, sourceURL: sourceURL("state")})
 
 	if _, err := store.NoteAttempt(ctx, id, domain.UpgradeAttempt{RejectedSourceKey: "yt:bad", CountsAsTry: true}); err != nil {
 		t.Fatalf("NoteAttempt = %v", err)

@@ -355,9 +355,9 @@ func TestVocabularyStore_Trim_EvictsAcrossAllKeyFamilies(t *testing.T) {
 		t.Fatalf("Trim: %v", err)
 	}
 
-	assertIndexed(t, client, victimA, "QATrimVictimA", false)
-	assertIndexed(t, client, victimB, "QATrimVictimB", false)
-	assertIndexed(t, client, keeper, "QATrimKeeper", true)
+	assertNotIndexed(t, client, victimA, "QATrimVictimA")
+	assertNotIndexed(t, client, victimB, "QATrimVictimB")
+	assertIndexed(t, client, keeper, "QATrimKeeper")
 
 	results, err := store.SuggestByPrefix(ctx, "qatrimkeep", 10)
 	if err != nil {
@@ -370,7 +370,7 @@ func TestVocabularyStore_Trim_EvictsAcrossAllKeyFamilies(t *testing.T) {
 	if err := store.Trim(ctx, 10); err != nil {
 		t.Fatalf("Trim (within budget): %v", err)
 	}
-	assertIndexed(t, client, keeper, "QATrimKeeper", true)
+	assertIndexed(t, client, keeper, "QATrimKeeper")
 }
 
 func TestVocabularyStore_Trim_NonPositiveBudgetKeepsEverything(t *testing.T) {
@@ -386,7 +386,7 @@ func TestVocabularyStore_Trim_NonPositiveBudgetKeepsEverything(t *testing.T) {
 			t.Fatalf("Trim(%d): %v", budget, err)
 		}
 	}
-	assertIndexed(t, client, "keeper", "Keeper", true)
+	assertIndexed(t, client, "keeper", "Keeper")
 }
 
 func TestVocabularyStore_Trim_SkipsMalformedMembers(t *testing.T) {
@@ -406,7 +406,7 @@ func TestVocabularyStore_Trim_SkipsMalformedMembers(t *testing.T) {
 	if _, err := server.ZScore(vocabTermsKey, "malformed"); err != nil {
 		t.Errorf("malformed member was evicted (%v), want it left alone", err)
 	}
-	assertIndexed(t, client, "keeper", "Keeper", true)
+	assertIndexed(t, client, "keeper", "Keeper")
 }
 
 func TestVocabularyStore_WithMetaphone_PhoneticOnlyMatch(t *testing.T) {
@@ -516,9 +516,9 @@ func testTrimConcurrentReAdd(
 		t.Fatal("hook never fired: the test no longer interleaves a write with Trim's read")
 	}
 
-	assertIndexed(t, writerClient, bumped, "QATrimRaceBumped", true)
-	assertIndexed(t, writerClient, victim, "QATrimRaceVictim", false)
-	assertIndexed(t, writerClient, keeper, "QATrimRaceKeeper", false)
+	assertIndexed(t, writerClient, bumped, "QATrimRaceBumped")
+	assertNotIndexed(t, writerClient, victim, "QATrimRaceVictim")
+	assertNotIndexed(t, writerClient, keeper, "QATrimRaceKeeper")
 
 	if score, err := writerClient.ZScore(ctx, vocabTermsKey, vocabMember(bumped, "QATrimRaceBumped", "artist")).Result(); err != nil || score != -500_000_000 {
 		t.Errorf("bumped score = %v (err=%v), want the re-added popularity", score, err)
@@ -581,8 +581,26 @@ func TestNewVocabularyStore_RefusesAMissingSignal(t *testing.T) {
 	}
 }
 
-func assertIndexed(t *testing.T, client *goredis.Client, norm, term string, want bool) {
+func assertIndexed(t *testing.T, client *goredis.Client, norm, term string) {
 	t.Helper()
+	assertIndexPresence(t, client, norm, term, indexPresent)
+}
+
+func assertNotIndexed(t *testing.T, client *goredis.Client, norm, term string) {
+	t.Helper()
+	assertIndexPresence(t, client, norm, term, indexAbsent)
+}
+
+type presence int
+
+const (
+	indexAbsent presence = iota
+	indexPresent
+)
+
+func assertIndexPresence(t *testing.T, client *goredis.Client, norm, term string, expected presence) {
+	t.Helper()
+	want := expected == indexPresent
 	ctx := context.Background()
 	member := vocabMember(norm, term, "artist")
 

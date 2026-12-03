@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"testing"
@@ -28,7 +29,7 @@ func insertTrackWithNoJobRow(t *testing.T, pool *pgxpool.Pool, userID ids.UserId
 		t.Fatalf("insert track: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE id = $1`, track.ID.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE id = $1`, track.ID.UUID())
 	})
 	if _, err := pool.Exec(ctx, `DELETE FROM download_jobs WHERE track_id = $1`, track.ID.UUID()); err != nil {
 		t.Fatalf("remove the job row: %v", err)

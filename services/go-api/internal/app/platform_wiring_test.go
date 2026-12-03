@@ -263,7 +263,7 @@ func assembledHandler(t *testing.T, cfg *config.Config) http.Handler {
 	}
 	t.Cleanup(func() {
 		cancel()
-		assembly.Shutdown(context.Background())
+		assembly.Shutdown(timingtest.CleanupContext(t))
 	})
 	return assembly.Handler()
 }
@@ -381,12 +381,20 @@ type observeFixture struct {
 	stranger  string
 }
 
-func newObserveFixture(t *testing.T, principalConfigured bool) observeFixture {
+func newObserveFixture(t *testing.T) observeFixture {
+	t.Helper()
+	return observeFixtureOver(t, newJWKSFixture(t))
+}
+
+func newObserveFixtureWithoutPrincipal(t *testing.T) observeFixture {
 	t.Helper()
 	f := newJWKSFixture(t)
-	if !principalConfigured {
-		f.cfg.OverseerPrincipalID = ""
-	}
+	f.cfg.OverseerPrincipalID = ""
+	return observeFixtureOver(t, f)
+}
+
+func observeFixtureOver(t *testing.T, f jwksFixture) observeFixture {
+	t.Helper()
 	return observeFixture{
 		tree:      productionRouterFor(t, f.cfg),
 		principal: signedToken(t, f.key, f.operator),
@@ -435,7 +443,7 @@ func assertObserveStatus(t *testing.T, rec *httptest.ResponseRecorder, want int,
 }
 
 func TestObserveRoutes_EveryRouteHoldsTheGate(t *testing.T) {
-	f := newObserveFixture(t, true)
+	f := newObserveFixture(t)
 
 	for _, route := range observeRoutes(t, f.tree) {
 		label := route.method + " " + route.path
@@ -446,7 +454,7 @@ func TestObserveRoutes_EveryRouteHoldsTheGate(t *testing.T) {
 }
 
 func TestObserveRoutes_EveryRouteOnlyRegistersGet(t *testing.T) {
-	f := newObserveFixture(t, true)
+	f := newObserveFixture(t)
 
 	for _, route := range observeRoutes(t, f.tree) {
 		if route.method != http.MethodGet {
@@ -456,7 +464,7 @@ func TestObserveRoutes_EveryRouteOnlyRegistersGet(t *testing.T) {
 }
 
 func TestObserveRoutes_EveryJSONRouteSendsNoStoreAndNosniff(t *testing.T) {
-	f := newObserveFixture(t, true)
+	f := newObserveFixture(t)
 
 	for _, route := range observeRoutes(t, f.tree) {
 		if strings.HasSuffix(route.path, "/stream") {
@@ -476,7 +484,7 @@ func TestObserveRoutes_EveryJSONRouteSendsNoStoreAndNosniff(t *testing.T) {
 }
 
 func TestObserveRoutes_EveryStreamSendsNosniff(t *testing.T) {
-	f := newObserveFixture(t, true)
+	f := newObserveFixture(t)
 
 	streams := 0
 	for _, route := range observeRoutes(t, f.tree) {
@@ -495,7 +503,7 @@ func TestObserveRoutes_EveryStreamSendsNosniff(t *testing.T) {
 }
 
 func TestObserveRoutes_DenialStillSendsNosniff(t *testing.T) {
-	f := newObserveFixture(t, true)
+	f := newObserveFixture(t)
 
 	for _, route := range observeRoutes(t, f.tree) {
 		rec := callObserve(t, f.tree, route.method, route.path, f.stranger)
@@ -506,20 +514,20 @@ func TestObserveRoutes_DenialStillSendsNosniff(t *testing.T) {
 }
 
 func TestObserveRoutes_TheEventStreamServesThePrincipal(t *testing.T) {
-	f := newObserveFixture(t, true)
+	f := newObserveFixture(t)
 
 	assertObserveStatus(t, callObserve(t, f.tree, http.MethodGet, "/observe/events/stream", f.principal), http.StatusOK, "the event stream over the assembled feed")
 }
 
 func TestObservePrincipal_TheConfiguredPrincipalIsAdmittedAndNoOneElse(t *testing.T) {
-	f := newObserveFixture(t, true)
+	f := newObserveFixture(t)
 
 	assertObserveStatus(t, callObserve(t, f.tree, http.MethodGet, "/observe/metrics/live", f.principal), http.StatusOK, "the overseer principal")
 	assertObserveStatus(t, callObserve(t, f.tree, http.MethodGet, "/observe/metrics/live", f.stranger), http.StatusForbidden, "another subject")
 }
 
 func TestObservePrincipal_NoneConfiguredFailsClosed(t *testing.T) {
-	f := newObserveFixture(t, false)
+	f := newObserveFixtureWithoutPrincipal(t)
 
 	for name, token := range map[string]string{"the would-be principal": f.principal, "another subject": f.stranger} {
 		assertObserveStatus(t, callObserve(t, f.tree, http.MethodGet, "/observe/metrics/live", token), http.StatusForbidden, name+" with no principal configured")
@@ -588,7 +596,7 @@ func readObservedHealth(t *testing.T, handles app.Handles, wantCode int) observe
 	}
 	t.Cleanup(func() {
 		cancel()
-		assembly.Shutdown(context.Background())
+		assembly.Shutdown(timingtest.CleanupContext(t))
 	})
 	code, body := getAs(t, assembly.Handler(), "/observe/health", signedToken(t, f.key, f.operator))
 	if code != wantCode {

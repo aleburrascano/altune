@@ -744,7 +744,7 @@ func TestNewElection_WinsTheBackgroundLockAndAnnouncesATwentyFiveSecondSettle(t 
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(func() {
 		cancel()
-		election.Shutdown(context.Background())
+		election.Shutdown(timingtest.CleanupContext(t))
 		r.Wait()
 	})
 	r.Lead(ctx, election)
@@ -936,7 +936,7 @@ func assembleOn(t *testing.T, cfg *config.Config, pool *pgxpool.Pool, transport 
 	}
 	t.Cleanup(func() {
 		cancel()
-		assembly.Shutdown(context.Background())
+		assembly.Shutdown(timingtest.CleanupContext(t))
 	})
 	return assembledRun{assembly: assembly, logs: logs}
 }
@@ -964,7 +964,7 @@ func emptyDatabasePool(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("create an empty database: %v", err)
 	}
 	t.Cleanup(func() {
-		if _, err := admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)"); err != nil {
+		if _, err := admin.Exec(timingtest.CleanupContext(t), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)"); err != nil {
 			t.Errorf("drop the empty database: %v", err)
 		}
 	})

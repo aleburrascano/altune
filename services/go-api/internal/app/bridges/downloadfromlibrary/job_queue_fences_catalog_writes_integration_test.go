@@ -9,6 +9,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"sync"
@@ -25,40 +26,40 @@ type trackRow struct {
 	UserId ids.UserId
 }
 
-func insertTrack(t *testing.T, pool *pgxpool.Pool, status, audioRef string, availableAt *time.Time) trackRow {
+func insertTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool, status, audioRef string, availableAt *time.Time) trackRow {
 	t.Helper()
 	track := trackRow{ID: ids.NewTrackId(), UserId: ids.NewUserId(uuid.New())}
-	_, err := pool.Exec(context.Background(),
+	_, err := pool.Exec(ctx,
 		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status, audio_ref)
 		 VALUES ($1, $2, 'Blinding Lights', 'The Weeknd', 'After Hours', $3, $4, NULLIF($5, ''))`,
 		track.ID.UUID(), track.UserId.UUID(), uuid.NewString(), status, audioRef)
 	if err != nil {
 		t.Fatalf("insert %s track: %v", status, err)
 	}
-	if _, err := pool.Exec(context.Background(),
+	if _, err := pool.Exec(ctx,
 		`INSERT INTO download_jobs (track_id, available_at) VALUES ($1, $2)
 		 ON CONFLICT (track_id) DO UPDATE SET available_at = EXCLUDED.available_at`, track.ID.UUID(), availableAt); err != nil {
 		t.Fatalf("schedule job: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE id = $1`, track.ID.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContextOf(ctx, t), `DELETE FROM tracks WHERE id = $1`, track.ID.UUID())
 	})
 	return track
 }
 
-func insertPendingTrack(t *testing.T, pool *pgxpool.Pool, availableAt time.Time) trackRow {
+func insertPendingTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool, availableAt time.Time) trackRow {
 	t.Helper()
-	return insertTrack(t, pool, "pending", "", &availableAt)
+	return insertTrack(ctx, t, pool, "pending", "", &availableAt)
 }
 
-func insertFailedTrack(t *testing.T, pool *pgxpool.Pool) trackRow {
+func insertFailedTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool) trackRow {
 	t.Helper()
-	return insertTrack(t, pool, "failed", "", nil)
+	return insertTrack(ctx, t, pool, "failed", "", nil)
 }
 
-func insertReadyTrack(t *testing.T, pool *pgxpool.Pool) trackRow {
+func insertReadyTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool) trackRow {
 	t.Helper()
-	return insertTrack(t, pool, "ready", "audio/old.mp3", nil)
+	return insertTrack(ctx, t, pool, "ready", "audio/old.mp3", nil)
 }
 
 func expireLease(t *testing.T, pool *pgxpool.Pool, trackID ids.TrackId) {
@@ -96,7 +97,7 @@ func TestPostgresJobQueue_EnqueueMakesAStaleCatalogWriteConflict(t *testing.T) {
 	repo := library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	ctx := context.Background()
 
-	snap := insertFailedTrack(t, pool)
+	snap := insertFailedTrack(ctx, t, pool)
 	loaded, err := repo.GetByID(ctx, snap.ID, snap.UserId)
 	if err != nil {
 		t.Fatalf("GetByID = %v", err)
@@ -123,7 +124,7 @@ func TestPostgresJobQueue_ClaimDoesNotMakeACatalogWriteStale(t *testing.T) {
 	repo := library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	ctx := context.Background()
 
-	pending := insertPendingTrack(t, pool, clock.Now().Add(-time.Minute))
+	pending := insertPendingTrack(ctx, t, pool, clock.Now().Add(-time.Minute))
 	loaded, err := repo.GetByID(ctx, pending.ID, pending.UserId)
 	if err != nil {
 		t.Fatalf("GetByID = %v", err)
@@ -146,7 +147,7 @@ func TestPostgresJobQueue_RetryBetweenAudioMissingLoadAndWriteLeavesTheTrackPend
 	repo := library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	ctx := context.Background()
 
-	track := insertReadyTrack(t, pool)
+	track := insertReadyTrack(ctx, t, pool)
 	loaded, err := repo.GetByID(ctx, track.ID, track.UserId)
 	if err != nil {
 		t.Fatalf("GetByID = %v", err)
@@ -183,7 +184,7 @@ func TestPostgresJobQueue_ReplaceEnqueueDoesNotMakeACatalogWriteStale(t *testing
 	repo := library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	ctx := context.Background()
 
-	track := insertReadyTrack(t, pool)
+	track := insertReadyTrack(ctx, t, pool)
 	loaded, err := repo.GetByID(ctx, track.ID, track.UserId)
 	if err != nil {
 		t.Fatalf("GetByID = %v", err)
@@ -212,7 +213,7 @@ func TestPostgresJobQueue_SecondEnqueueDoesNotMakeAWriterLoadedBetweenTheTwoStal
 	repo := library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	ctx := context.Background()
 
-	snap := insertFailedTrack(t, pool)
+	snap := insertFailedTrack(ctx, t, pool)
 	if err := queue.Enqueue(ctx, snap.ID, downloadtest.JobKindAcquire, time.Hour); err != nil {
 		t.Fatalf("first Enqueue = %v", err)
 	}
@@ -237,7 +238,7 @@ func TestPostgresJobQueue_ReclaimOfALapsedLeaseDoesNotMakeACatalogWriteStale(t *
 	repo := library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	ctx := context.Background()
 
-	track := insertPendingTrack(t, pool, clock.Now().Add(-time.Minute))
+	track := insertPendingTrack(ctx, t, pool, clock.Now().Add(-time.Minute))
 	if _, err := queue.Claim(ctx, time.Minute); err != nil {
 		t.Fatalf("first Claim = %v", err)
 	}
@@ -264,7 +265,7 @@ func TestPostgresJobQueue_ClaimOfAReplaceJobDoesNotMakeACatalogWriteStale(t *tes
 	repo := library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	ctx := context.Background()
 
-	track := insertReadyTrack(t, pool)
+	track := insertReadyTrack(ctx, t, pool)
 	if err := queue.Enqueue(ctx, track.ID, downloadtest.JobKindReplace, 0); err != nil {
 		t.Fatalf("Enqueue replace = %v", err)
 	}
@@ -290,7 +291,7 @@ func TestPostgresJobQueue_CatalogWriteThatRereadsAfterEnqueueAndClaimLands(t *te
 	repo := library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	ctx := context.Background()
 
-	snap := insertFailedTrack(t, pool)
+	snap := insertFailedTrack(ctx, t, pool)
 	stale, err := repo.GetByID(ctx, snap.ID, snap.UserId)
 	if err != nil {
 		t.Fatalf("GetByID = %v", err)
@@ -329,7 +330,7 @@ func TestPostgresJobQueue_EnqueueRacingAStaleCatalogWriteAlwaysEndsPending(t *te
 	ctx := context.Background()
 
 	for i := 0; i < 40; i++ {
-		track := insertReadyTrack(t, pool)
+		track := insertReadyTrack(ctx, t, pool)
 		loaded, err := repo.GetByID(ctx, track.ID, track.UserId)
 		if err != nil {
 			t.Fatalf("GetByID = %v", err)
@@ -373,7 +374,7 @@ func TestPostgresJobQueue_ClaimRacingACatalogWriteCannotTouchTheStartTime(t *tes
 	ctx := context.Background()
 
 	for i := 0; i < 40; i++ {
-		track := insertPendingTrack(t, pool, clock.Now().Add(-time.Minute))
+		track := insertPendingTrack(ctx, t, pool, clock.Now().Add(-time.Minute))
 		if _, err := pool.Exec(ctx, `UPDATE tracks SET acquisition_started_at = now() - interval '2 minutes' WHERE id = $1`, track.ID.UUID()); err != nil {
 			t.Fatalf("set start time: %v", err)
 		}
@@ -433,7 +434,7 @@ func TestPostgresJobQueue_ARefusedTrackMarkedFailedByTheCatalogIsNotClaimed(t *t
 	repo := library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	ctx := context.Background()
 
-	track := insertPendingTrack(t, pool, clock.Now().Add(-time.Minute))
+	track := insertPendingTrack(ctx, t, pool, clock.Now().Add(-time.Minute))
 	loaded, err := repo.GetByID(ctx, track.ID, track.UserId)
 	if err != nil {
 		t.Fatalf("GetByID = %v", err)
@@ -471,7 +472,7 @@ func TestPostgresJobQueue_EnqueueWhoseStatusFlipFailsStillQueuesTheJobAndTheClai
 	queue := downloadtest.NewPostgresJobQueue(download.NewDatabase(pool), requeuer)
 	ctx := context.Background()
 
-	snap := insertFailedTrack(t, pool)
+	snap := insertFailedTrack(ctx, t, pool)
 	requeuer.fail.Store(true)
 	if err := queue.Enqueue(ctx, snap.ID, downloadtest.JobKindAcquire, 0); err != nil {
 		t.Fatalf("Enqueue with a failing status flip = %v, want nil (the job is durable)", err)
@@ -501,7 +502,7 @@ func TestPostgresJobQueue_ClaimWhoseStatusFlipFailsReleasesTheJob(t *testing.T) 
 	queue := downloadtest.NewPostgresJobQueue(download.NewDatabase(pool), requeuer)
 	ctx := context.Background()
 
-	snap := insertFailedTrack(t, pool)
+	snap := insertFailedTrack(ctx, t, pool)
 	requeuer.fail.Store(true)
 	if err := queue.Enqueue(ctx, snap.ID, downloadtest.JobKindAcquire, 0); err != nil {
 		t.Fatalf("Enqueue = %v", err)
@@ -542,8 +543,8 @@ func TestPostgresJobQueue_EnqueueClearsALeftoverFailureReasonThroughTheLedger(t 
 		track func() ids.TrackId
 		run   func(ids.TrackId) error
 	}{
-		{"replace on a ready track", func() ids.TrackId { return insertReadyTrack(t, pool).ID }, func(id ids.TrackId) error { return queue.Enqueue(ctx, id, downloadtest.JobKindReplace, 0) }},
-		{"acquire on a failed track", func() ids.TrackId { return insertFailedTrack(t, pool).ID }, func(id ids.TrackId) error { return queue.Enqueue(ctx, id, downloadtest.JobKindAcquire, 0) }},
+		{"replace on a ready track", func() ids.TrackId { return insertReadyTrack(ctx, t, pool).ID }, func(id ids.TrackId) error { return queue.Enqueue(ctx, id, downloadtest.JobKindReplace, 0) }},
+		{"acquire on a failed track", func() ids.TrackId { return insertFailedTrack(ctx, t, pool).ID }, func(id ids.TrackId) error { return queue.Enqueue(ctx, id, downloadtest.JobKindAcquire, 0) }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -583,7 +584,7 @@ func TestPostgresJobQueue_HeartbeatReleaseAndSettleLeaveACatalogWriteLoadedDurin
 	}
 	for _, tc := range cases {
 		t.Run(tc.op, func(t *testing.T) {
-			track := insertPendingTrack(t, pool, clock.Now().Add(-time.Minute))
+			track := insertPendingTrack(ctx, t, pool, clock.Now().Add(-time.Minute))
 			job, err := queue.Claim(ctx, time.Minute)
 			if err != nil {
 				t.Fatalf("Claim = %v", err)

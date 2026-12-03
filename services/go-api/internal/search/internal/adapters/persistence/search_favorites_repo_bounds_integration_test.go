@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"testing"
@@ -19,7 +20,7 @@ func favoritesRepoForUser(t *testing.T) (*pgxpool.Pool, *persistence.PostgresFav
 	pool := dbtest.Pool(t)
 	userId := ids.NewUserId(uuid.New())
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM search_favorites WHERE user_id = $1`, userId.UUID())
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM search_favorites WHERE user_id = $1`, userId.UUID())
 	})
 	return pool, persistence.NewPostgresFavoritesRepository(pool), userId
 }

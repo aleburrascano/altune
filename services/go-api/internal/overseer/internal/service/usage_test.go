@@ -202,7 +202,7 @@ func TestUsageConcurrentCollectAndSnapshot(t *testing.T) {
 			default:
 			}
 			signals, _ := b.Collect(ctx)
-			b.Store(context.Background(), signals)
+			b.Store(ctx, signals)
 		}
 	}()
 	go func() {

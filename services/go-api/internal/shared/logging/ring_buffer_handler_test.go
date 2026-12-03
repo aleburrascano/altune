@@ -20,7 +20,7 @@ const (
 
 func newCaptureLogger(t *testing.T) (*slog.Logger, *logging.RingBuffer) {
 	t.Helper()
-	logger, ring, _ := setupLogger(t, "debug", false)
+	logger, ring, _ := setupLogger(t, "debug")
 	return logger, ring
 }
 
@@ -273,7 +273,7 @@ func TestSetup_RingBufferStartsEmptyAndAcceptsSubscribers(t *testing.T) {
 }
 
 func TestRingHandler_ShortRecordStoredUnchangedAndStdoutGetsFullText(t *testing.T) {
-	logger, ring, stdout := setupLogger(t, "debug", false)
+	logger, ring, stdout := setupLogger(t, "debug")
 	long := strings.Repeat("x", 1<<20)
 
 	logger.Info("short message", "k", "short value")

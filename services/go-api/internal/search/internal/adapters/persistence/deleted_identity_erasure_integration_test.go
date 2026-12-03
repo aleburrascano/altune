@@ -8,6 +8,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
 	"testing"
@@ -32,7 +33,7 @@ func standUpIdentityStore(t *testing.T, pool *pgxpool.Pool) {
 		t.Fatalf("create the identity store: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DROP SCHEMA IF EXISTS auth CASCADE`)
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DROP SCHEMA IF EXISTS auth CASCADE`)
 	})
 }
 

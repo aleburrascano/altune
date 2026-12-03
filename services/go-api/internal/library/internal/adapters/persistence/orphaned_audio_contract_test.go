@@ -20,7 +20,7 @@ type cleaningOrphanQueue struct {
 }
 
 func (q *cleaningOrphanQueue) RecordOrphanedAudio(ctx context.Context, orphan ports.OrphanedAudio) error {
-	cleanupOrphan(q.t, q.pool, orphan.AudioRef)
+	cleanupOrphan(ctx, q.t, q.pool, orphan.AudioRef)
 	return q.PostgresOrphanedAudioRepository.RecordOrphanedAudio(ctx, orphan)
 }
 
@@ -29,7 +29,7 @@ func TestPostgresOrphanedAudioRepo_Contract(t *testing.T) {
 	contracttest.OrphanedAudioQueueContract(t, func(t *testing.T) (ports.OrphanedAudioQueue, func(*domain.Track)) {
 		seed := func(track *domain.Track) {
 			t.Helper()
-			cleanupTrack(t, pool, track.ID(), track.UserId())
+			cleanupTrack(t.Context(), t, pool, track.ID(), track.UserId())
 			if _, _, err := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()).Add(context.Background(), track); err != nil {
 				t.Fatalf("Add: %v", err)
 			}

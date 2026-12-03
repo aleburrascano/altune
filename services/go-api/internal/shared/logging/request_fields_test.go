@@ -8,7 +8,7 @@ import (
 )
 
 func TestRequestFields_StampEveryLineOfTheContext(t *testing.T) {
-	logger, _, out := setupLogger(t, "info", false)
+	logger, _, out := setupLogger(t, "info")
 	fields := logging.RequestFields{UserID: "user-1", Route: "/v1/tracks/{id}"}
 	ctx := logging.ContextWithRequestFields(context.Background(), func() logging.RequestFields { return fields })
 
@@ -29,7 +29,7 @@ func TestRequestFields_StampEveryLineOfTheContext(t *testing.T) {
 }
 
 func TestContextWithSubjectUser_StampsBackgroundWorkWithTheUserItIsFor(t *testing.T) {
-	logger, _, out := setupLogger(t, "info", false)
+	logger, _, out := setupLogger(t, "info")
 	ctx := logging.ContextWithSubjectUser(context.Background(), "subject-1")
 
 	logger.InfoContext(ctx, "background line")
@@ -40,7 +40,7 @@ func TestContextWithSubjectUser_StampsBackgroundWorkWithTheUserItIsFor(t *testin
 }
 
 func TestContextWithSubjectUser_KeepsTheRouteAndReplacesTheRequestUser(t *testing.T) {
-	logger, _, out := setupLogger(t, "info", false)
+	logger, _, out := setupLogger(t, "info")
 	request := logging.ContextWithRequestFields(context.Background(), func() logging.RequestFields {
 		return logging.RequestFields{UserID: "caller", Route: "/v1/tracks/{id}/retry"}
 	})
@@ -58,7 +58,7 @@ func TestContextWithSubjectUser_KeepsTheRouteAndReplacesTheRequestUser(t *testin
 }
 
 func TestContextWithSubjectUser_AnEmptyUserKeepsTheRequestUser(t *testing.T) {
-	logger, _, out := setupLogger(t, "info", false)
+	logger, _, out := setupLogger(t, "info")
 	request := logging.ContextWithRequestFields(context.Background(), func() logging.RequestFields {
 		return logging.RequestFields{UserID: "caller"}
 	})
@@ -72,7 +72,7 @@ func TestContextWithSubjectUser_AnEmptyUserKeepsTheRequestUser(t *testing.T) {
 }
 
 func TestContextWithSubjectUser_AnExplicitKeyStillWins(t *testing.T) {
-	logger, _, out := setupLogger(t, "info", false)
+	logger, _, out := setupLogger(t, "info")
 	ctx := logging.ContextWithSubjectUser(context.Background(), "subject")
 
 	logger.InfoContext(ctx, "explicit", logging.KeyUserID, "explicit")
@@ -84,7 +84,7 @@ func TestContextWithSubjectUser_AnExplicitKeyStillWins(t *testing.T) {
 }
 
 func TestRequestFields_KeepAnExplicitKeyAndSkipEmptyFields(t *testing.T) {
-	logger, _, out := setupLogger(t, "info", false)
+	logger, _, out := setupLogger(t, "info")
 	ctx := logging.ContextWithRequestFields(context.Background(), func() logging.RequestFields {
 		return logging.RequestFields{UserID: "bound"}
 	})

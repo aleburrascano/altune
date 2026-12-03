@@ -9,6 +9,7 @@ import (
 	"altune/go-api/internal/overseer/internal/adapters/webui"
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
+	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/timingtest"
@@ -731,7 +732,9 @@ func (b *lateWriterBucket) Start(ctx context.Context) {
 	b.running.Go(func() {
 		<-ctx.Done()
 		yield()
-		b.series.Record(context.Background(), string(b.id), "late", domain.Point{At: clock.Now(), Value: 1})
+		late, cancel := background.Detach(ctx, time.Second)
+		defer cancel()
+		b.series.Record(late, string(b.id), "late", domain.Point{At: clock.Now(), Value: 1})
 	})
 }
 

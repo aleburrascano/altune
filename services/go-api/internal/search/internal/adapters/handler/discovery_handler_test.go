@@ -541,89 +541,57 @@ func TestHandleAlbumTracks(t *testing.T) {
 	}
 }
 
-func TestHandleArtistTopTracks(t *testing.T) {
-	tests := []struct {
-		name       string
-		path       string
-		artistProv *memory.ArtistContentProvider
-		wantStatus int
-	}{
+type artistContentCase struct {
+	name       string
+	path       string
+	artistProv *memory.ArtistContentProvider
+	wantStatus int
+}
+
+func artistContentCases(segment string, result domain.SearchResult, provide func([]domain.SearchResult) *memory.ArtistContentProvider) []artistContentCase {
+	return []artistContentCase{
 		{
-			name: "valid request returns OK",
-			path: "/discovery/artists/deezer/789/top-tracks",
-			artistProv: &memory.ArtistContentProvider{
-				TopTracks: []domain.SearchResult{
-					memory.NewResult(
-						domain.ResultKindTrack,
-						"Top Song",
-						memory.WithConfidence(domain.ConfidenceLow),
-						memory.WithSources([]domain.ProviderLink{
-							{Provider: domain.ProviderDeezer, ExternalID: "t1", URL: "https://deezer.com/t1"},
-						}),
-					),
-				},
-			},
+			name:       "valid request returns OK",
+			path:       "/discovery/artists/deezer/789/" + segment,
+			artistProv: provide([]domain.SearchResult{result}),
 			wantStatus: http.StatusOK,
 		},
 		{
 			name:       "unknown provider returns 400",
-			path:       "/discovery/artists/unknown/789/top-tracks",
+			path:       "/discovery/artists/unknown/789/" + segment,
 			artistProv: &memory.ArtistContentProvider{},
 			wantStatus: http.StatusBadRequest,
 		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			artistProviders := map[domain.ProviderName]ports.ArtistContentProvider{
-				domain.ProviderDeezer: tt.artistProv,
-			}
-			router := buildDiscoveryRouter(t, nil, &fakeSearchHistoryRepo{}, nil, artistProviders)
-
-			rec := discServe(t, router, http.MethodGet, tt.path, nil)
-
-			discAssertStatus(t, rec, tt.wantStatus)
-			if tt.wantStatus == http.StatusOK {
-				discAssertJSON(t, rec)
-			} else {
-				discAssertProblem(t, rec)
-			}
-		})
 	}
 }
 
-func TestHandleArtistAlbums(t *testing.T) {
-	tests := []struct {
-		name       string
-		path       string
-		artistProv *memory.ArtistContentProvider
-		wantStatus int
-	}{
-		{
-			name: "valid request returns OK",
-			path: "/discovery/artists/deezer/789/albums",
-			artistProv: &memory.ArtistContentProvider{
-				Albums: []domain.SearchResult{
-					memory.NewResult(
-						domain.ResultKindAlbum,
-						"Greatest Hits",
-						memory.WithConfidence(domain.ConfidenceLow),
-						memory.WithSources([]domain.ProviderLink{
-							{Provider: domain.ProviderDeezer, ExternalID: "a1", URL: "https://deezer.com/a1"},
-						}),
-					),
-				},
-			},
-			wantStatus: http.StatusOK,
-		},
-		{
-			name:       "unknown provider returns 400",
-			path:       "/discovery/artists/unknown/789/albums",
-			artistProv: &memory.ArtistContentProvider{},
-			wantStatus: http.StatusBadRequest,
-		},
-	}
+func artistContentResult(kind domain.ResultKind, title, externalID string) domain.SearchResult {
+	return memory.NewResult(
+		kind,
+		title,
+		memory.WithConfidence(domain.ConfidenceLow),
+		memory.WithSources([]domain.ProviderLink{
+			{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(externalID), URL: "https://deezer.com/" + externalID},
+		}),
+	)
+}
 
+func TestHandleArtistTopTracks(t *testing.T) {
+	runArtistContentCases(t, artistContentCases("top-tracks", artistContentResult(domain.ResultKindTrack, "Top Song", "t1"),
+		func(results []domain.SearchResult) *memory.ArtistContentProvider {
+			return &memory.ArtistContentProvider{TopTracks: results}
+		}))
+}
+
+func TestHandleArtistAlbums(t *testing.T) {
+	runArtistContentCases(t, artistContentCases("albums", artistContentResult(domain.ResultKindAlbum, "Greatest Hits", "a1"),
+		func(results []domain.SearchResult) *memory.ArtistContentProvider {
+			return &memory.ArtistContentProvider{Albums: results}
+		}))
+}
+
+func runArtistContentCases(t *testing.T, tests []artistContentCase) {
+	t.Helper()
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			artistProviders := map[domain.ProviderName]ports.ArtistContentProvider{

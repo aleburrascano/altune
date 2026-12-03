@@ -556,7 +556,7 @@ func assembledRouter(t *testing.T, cfg *config.Config, pool *pgxpool.Pool) *chi.
 	}
 	t.Cleanup(func() {
 		cancel()
-		assembly.Shutdown(context.Background())
+		assembly.Shutdown(timingtest.CleanupContext(t))
 	})
 	mux, ok := assembly.Handler().(*chi.Mux)
 	if !ok {

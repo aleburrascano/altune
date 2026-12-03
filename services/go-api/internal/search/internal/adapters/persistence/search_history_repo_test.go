@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/dbtest"
 	sharedids "altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"testing"
 	"time"
@@ -45,7 +46,7 @@ func TestPostgresSearchHistoryRepo_InsertAndListDistinctRecent(t *testing.T) {
 
 	for i, e := range entries {
 		t.Cleanup(func() {
-			_, _ = pool.Exec(context.Background(),
+			_, _ = pool.Exec(timingtest.CleanupContext(t),
 				`DELETE FROM search_history WHERE id = $1`, e.ID.UUID())
 		})
 		if err := repo.Insert(ctx, e); err != nil {
@@ -97,7 +98,7 @@ func TestPostgresSearchHistoryRepo_TrimToN(t *testing.T) {
 			ExecutedAt: clock.Now().UTC().Add(time.Duration(i) * time.Second),
 		}
 		t.Cleanup(func() {
-			_, _ = pool.Exec(context.Background(),
+			_, _ = pool.Exec(timingtest.CleanupContext(t),
 				`DELETE FROM search_history WHERE id = $1`, entry.ID.UUID())
 		})
 		if err := repo.Insert(ctx, entry); err != nil {

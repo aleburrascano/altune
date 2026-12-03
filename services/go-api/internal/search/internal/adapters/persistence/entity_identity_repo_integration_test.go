@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/shared/dbtest"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
 	"strconv"
@@ -178,7 +179,7 @@ func TestPostgresIdentityStore_LookupByProviderIDs_CorruptXrefWarnsAndKeepsHit(t
 		t.Fatalf("seed: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM entity_identity WHERE external_id = 'corrupt-xref-batch'`)
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM entity_identity WHERE external_id = 'corrupt-xref-batch'`)
 	})
 	logs := captureWarnings(t)
 	ref := ports.IdentityRef{Kind: domain.ResultKindArtist, Provider: "deezer", ExternalID: "corrupt-xref-batch"}

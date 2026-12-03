@@ -76,35 +76,7 @@ func (p *logsPumpSource) Status() domain.Status            { return domain.Statu
 func TestLogsStartKeepsPumpFeedingPastFirstTick(t *testing.T) {
 	src := logsNewPumpSource()
 	b := service.NewLogsBucket(service.LogsDeps{Source: src})
-	appCtx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-
-	b.Start(appCtx)
-
-	firstCtx, firstCancel := context.WithCancel(context.Background())
-	first, _ := b.Collect(firstCtx)
-	b.Store(context.Background(), first)
-	firstCancel()
-
-	seen := len(first)
-	deadline := time.After(2 * time.Second)
-	for seen < len(first)+logCapacity {
-		select {
-		case <-deadline:
-			t.Fatalf("pump delivered %d records then froze after the first tick's ctx was cancelled — the #1812 regression", seen)
-		default:
-		}
-		s, _ := b.Collect(context.Background())
-		b.Store(context.Background(), s)
-		seen += len(s)
-	}
-
-	cancel()
-	select {
-	case <-src.stopped:
-	case <-time.After(2 * time.Second):
-		t.Fatal("pump goroutine did not exit after app ctx cancel — leaked past shutdown")
-	}
+	requirePumpKeepsFeedingPastFirstTick(t, b, src.stopped, logCapacity, "records")
 }
 
 func TestCollectStoreSnapshotRoundTrip(t *testing.T) {

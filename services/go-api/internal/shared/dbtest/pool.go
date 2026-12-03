@@ -2,6 +2,7 @@ package dbtest
 
 import (
 	"altune/go-api/internal/shared/database"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"os"
 	"testing"
@@ -52,15 +53,15 @@ func TracedPool(t testing.TB, tracer pgx.QueryTracer) *pgxpool.Pool {
 
 func Tx(t testing.TB) pgx.Tx {
 	t.Helper()
-	return TxOn(t, Pool(t))
+	return TxOn(t.Context(), t, Pool(t))
 }
 
-func TxOn(t testing.TB, pool *pgxpool.Pool) pgx.Tx {
+func TxOn(ctx context.Context, t testing.TB, pool *pgxpool.Pool) pgx.Tx {
 	t.Helper()
-	tx, err := pool.Begin(context.Background())
+	tx, err := pool.Begin(ctx)
 	if err != nil {
 		t.Fatalf("begin test transaction: %v", err)
 	}
-	t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
+	t.Cleanup(func() { _ = tx.Rollback(timingtest.CleanupContextOf(ctx, t)) })
 	return tx
 }

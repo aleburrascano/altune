@@ -104,7 +104,8 @@ func TestSSEHandler_CaughtUpReconnectStreamsLiveEvents(t *testing.T) {
 	readUntil(t, br, func(l string) bool { return l == "event: live" })
 }
 
-func TestSSEHandler_ReplayGapEmitsResync(t *testing.T) {
+func requireResyncOnLastEventID(t *testing.T, lastEventID string) {
+	t.Helper()
 	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	uid := ids.NewUserId(uuid.New())
 	bus.Publish(context.Background(), uid, eventstest.Fielded("seed", map[string]any{"k": "v"}))
@@ -115,7 +116,7 @@ func TestSSEHandler_ReplayGapEmitsResync(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Set("Last-Event-ID", "1")
+	req.Header.Set("Last-Event-ID", lastEventID)
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -125,6 +126,10 @@ func TestSSEHandler_ReplayGapEmitsResync(t *testing.T) {
 
 	br := bufio.NewReader(resp.Body)
 	readUntil(t, br, func(l string) bool { return l == "event: resync" })
+}
+
+func TestSSEHandler_ReplayGapEmitsResync(t *testing.T) {
+	requireResyncOnLastEventID(t, "1")
 }
 
 func TestSSEHandler_MarshalFailureEmitsResync(t *testing.T) {
@@ -147,26 +152,7 @@ func TestSSEHandler_MarshalFailureEmitsResync(t *testing.T) {
 }
 
 func TestSSEHandler_MalformedLastEventIDEmitsResync(t *testing.T) {
-	bus := events.NewInProcessBus(context.Background(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
-	uid := ids.NewUserId(uuid.New())
-	bus.Publish(context.Background(), uid, eventstest.Fielded("seed", map[string]any{"k": "v"}))
-
-	srv := newTestSSEServer(t, bus, uid, 50*time.Millisecond)
-
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.Header.Set("Last-Event-ID", "not-a-number")
-
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatalf("GET: %v", err)
-	}
-	defer resp.Body.Close()
-
-	br := bufio.NewReader(resp.Body)
-	readUntil(t, br, func(l string) bool { return l == "event: resync" })
+	requireResyncOnLastEventID(t, "not-a-number")
 }
 
 func TestSSEHandler_OutOfRangeLastEventIDResyncsAndStreamsLive(t *testing.T) {
@@ -378,10 +364,10 @@ type busWithGapPublish struct {
 	once sync.Once
 }
 
-func (b *busWithGapPublish) Replay(_ context.Context, userId ids.UserId, afterID uint64) []events.Event {
-	snapshot := b.InProcessBus.Replay(context.Background(), userId, afterID)
+func (b *busWithGapPublish) Replay(ctx context.Context, userId ids.UserId, afterID uint64) []events.Event {
+	snapshot := b.InProcessBus.Replay(ctx, userId, afterID)
 	b.once.Do(func() {
-		b.Publish(context.Background(), b.uid, eventstest.Fielded("gap", map[string]any{"in": "window"}))
+		b.Publish(ctx, b.uid, eventstest.Fielded("gap", map[string]any{"in": "window"}))
 	})
 	return snapshot
 }

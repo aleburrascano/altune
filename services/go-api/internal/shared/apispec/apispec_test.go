@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/shared/apispec"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -147,7 +148,7 @@ func TestBuild_RecordsMethodPathStatusAndParameters(t *testing.T) {
 	var got []string
 	for _, p := range params {
 		m := p.(map[string]any)
-		got = append(got, m["in"].(string)+":"+m["name"].(string)+":"+boolString(m["required"].(bool)))
+		got = append(got, m["in"].(string)+":"+m["name"].(string)+":"+strconv.FormatBool(m["required"].(bool)))
 	}
 	want := "path:paintId:true,query:limit:false,query:q:true,query:skip:false"
 	if strings.Join(got, ",") != want {
@@ -166,13 +167,6 @@ func TestBuild_RecordsMethodPathStatusAndParameters(t *testing.T) {
 	if got := toStrings(at(t, doc, "components", "schemas", "PaintInput", "required")); strings.Join(got, ",") != "name" {
 		t.Errorf("request required = %v, want only the field tagged required", got)
 	}
-}
-
-func boolString(b bool) string {
-	if b {
-		return "true"
-	}
-	return "false"
 }
 
 func TestBuild_DescribesTheShapeTheDTOSends(t *testing.T) {

@@ -90,7 +90,9 @@ func insertPendingTrack(t *testing.T, pool *pgxpool.Pool, repo *library.Postgres
 	if _, _, err := repo.Add(context.Background(), track); err != nil {
 		t.Fatalf("insert track: %v", err)
 	}
-	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM tracks WHERE id = $1`, track.ID().UUID()) })
+	t.Cleanup(func() {
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE id = $1`, track.ID().UUID())
+	})
 	return userID, track
 }
 
@@ -103,7 +105,7 @@ func acquireThroughPostgres(t *testing.T) (library.Track, string, download.Verif
 	userID, track := insertPendingTrack(t, pool, repo, "Fixture Song", 212)
 	cfg := &config.Config{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionUpgradeConcurrency: 1, MusicDir: musicDir}
 	scheduler := downloadOnPostgres(t, cfg, pool, repo, fixtureTiers()).Scheduler()
-	t.Cleanup(func() { scheduler.Shutdown(context.Background()) })
+	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 
 	if err := scheduler.Schedule(context.Background(), userID, track.ID(), ""); err != nil {
 		t.Fatalf("schedule: %v", err)
@@ -142,7 +144,7 @@ func TestCatalogAcquisition_ZeroUpgradeWorkersBuildsNoUpgradeLaneInsteadOfPanick
 
 	module := downloadOnPostgres(t, &config.Config{Env: "test", AcquisitionDownloadConcurrency: 1, MusicDir: musicDir},
 		pool, library.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics()), fixtureTiers())
-	t.Cleanup(func() { module.Scheduler().Shutdown(context.Background()) })
+	t.Cleanup(func() { module.Scheduler().Shutdown(timingtest.CleanupContext(t)) })
 
 	if module.Scheduler() == nil {
 		t.Fatal("download.New returned no scheduler")
@@ -189,7 +191,7 @@ func TestCatalogAcquisition_RecordsTheOutcomeThroughThePostgresStore(t *testing.
 	userID, track := insertPendingTrack(t, pool, repo, "Song", 0)
 	cfg := &config.Config{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionUpgradeConcurrency: 1, MusicDir: t.TempDir()}
 	scheduler := downloadOnPostgres(t, cfg, pool, repo, fixtureTiers()).Scheduler()
-	t.Cleanup(func() { scheduler.Shutdown(context.Background()) })
+	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 
 	if err := scheduler.Schedule(context.Background(), userID, track.ID(), ""); err != nil {
 		t.Fatalf("schedule: %v", err)
@@ -263,7 +265,7 @@ func TestCatalogAcquisition_AnUpgradeWorkerClaimsAndSettlesAnEnqueuedUpgrade(t *
 	userID, trackID := insertReadyTrackGradedC(t, pool, repo)
 	cfg := &config.Config{Env: "test", AcquisitionDownloadConcurrency: 1, MusicDir: t.TempDir(), AcquisitionUpgradeConcurrency: 1, AcquisitionUpgradeMaxTries: 3}
 	scheduler := downloadOnPostgres(t, cfg, pool, repo, downloadtest.SourceOrder{First: []downloadtest.AudioSource{sourceWithNothing{}}}).Scheduler()
-	t.Cleanup(func() { scheduler.Shutdown(context.Background()) })
+	t.Cleanup(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) })
 
 	if err := scheduler.ScheduleUpgrade(context.Background(), userID, trackID); err != nil {
 		t.Fatalf("schedule upgrade: %v", err)
@@ -306,7 +308,7 @@ func TestCatalogAcquisition_ShutdownCancelsAJobThatOutlivesTheConfiguredDrainBud
 	cfg := &config.Config{Env: "test", AcquisitionDownloadConcurrency: 1, AcquisitionUpgradeConcurrency: 1, MusicDir: t.TempDir(), AcquisitionDrainBudgetSeconds: 1}
 	scheduler := downloadOnPostgres(t, cfg, pool, repo, downloadtest.SourceOrder{First: []downloadtest.AudioSource{hang}}).Scheduler()
 	var shutdown sync.Once
-	t.Cleanup(func() { shutdown.Do(func() { scheduler.Shutdown(context.Background()) }) })
+	t.Cleanup(func() { shutdown.Do(func() { scheduler.Shutdown(timingtest.CleanupContext(t)) }) })
 	if err := scheduler.Schedule(context.Background(), userID, track.ID(), ""); err != nil {
 		t.Fatalf("schedule: %v", err)
 	}

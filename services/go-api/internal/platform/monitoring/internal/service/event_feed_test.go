@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/shared/events"
 	"altune/go-api/internal/shared/events/eventstest"
 	"altune/go-api/internal/shared/ids"
+	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"encoding/json"
 	"errors"
@@ -29,7 +30,7 @@ func startFeed(t *testing.T) (*service.EventFeed, *service.EventTap, context.Can
 	f.Start(ctx, tp)
 	t.Cleanup(func() {
 		stop()
-		f.Shutdown(context.Background())
+		f.Shutdown(timingtest.CleanupContext(t))
 	})
 	return f, tp, stop
 }
@@ -191,7 +192,7 @@ func TestFeed_ClosesSubscriberChannelsWhenLoopStops(t *testing.T) {
 	defer cancel()
 
 	stop()
-	f.Shutdown(context.Background())
+	f.Shutdown(timingtest.CleanupContext(t))
 
 	select {
 	case _, open := <-ch:
@@ -222,7 +223,7 @@ func TestFeed_StopClosesEverySubscriberNotJustOne(t *testing.T) {
 	}
 
 	stop()
-	f.Shutdown(context.Background())
+	f.Shutdown(timingtest.CleanupContext(t))
 
 	for i, closesInTime := range closed {
 		if !closesInTime() {
@@ -271,7 +272,7 @@ func TestFeed_StopWhileEventsAreInFlightNeverPanicsAndClosesSubscribers(t *testi
 		}()
 
 		stop()
-		f.Shutdown(context.Background())
+		f.Shutdown(timingtest.CleanupContext(t))
 		<-publishing
 
 		if !closesWithin(ch, 2*time.Second) {
@@ -289,7 +290,7 @@ func TestFeed_CancellingAfterStopAndTwiceIsHarmless(t *testing.T) {
 	}
 
 	stop()
-	f.Shutdown(context.Background())
+	f.Shutdown(timingtest.CleanupContext(t))
 	if !closesWithin(ch, 2*time.Second) {
 		t.Fatal("subscriber still open after the feed stopped")
 	}
@@ -307,8 +308,8 @@ func TestFeed_ShutdownTwiceIsHarmless(t *testing.T) {
 	defer cancel()
 
 	stop()
-	f.Shutdown(context.Background())
-	f.Shutdown(context.Background())
+	f.Shutdown(timingtest.CleanupContext(t))
+	f.Shutdown(timingtest.CleanupContext(t))
 
 	if !closesWithin(ch, 2*time.Second) {
 		t.Fatal("subscriber still open after a double shutdown")
@@ -328,7 +329,7 @@ func TestFeed_CancelRacingStopNeverPanics(t *testing.T) {
 		}()
 
 		stop()
-		f.Shutdown(context.Background())
+		f.Shutdown(timingtest.CleanupContext(t))
 		<-done
 	}
 }
@@ -351,7 +352,7 @@ func TestFeed_SubscribeRacingStopEitherRefusesOrLaterCloses(t *testing.T) {
 		}()
 
 		stop()
-		f.Shutdown(context.Background())
+		f.Shutdown(timingtest.CleanupContext(t))
 
 		for r := range results {
 			if r.err != nil {
