@@ -7,6 +7,7 @@ import type { ClientEventType } from '@shared/telemetry';
 import { signInTestUser } from '@testing/signInTestUser';
 import { schemaEnum, schemaPropertyTypes } from '@testing/wireSpec';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
+import { fieldOf, parseJson } from '@testing/typedDoubles';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -95,7 +96,7 @@ describe('request envelope: the keys the client sends against the generated Disc
       client_occurred_at: '2026-07-31T00:00:00.000Z',
     });
 
-    expect(Object.keys(JSON.parse(__http.last().body)).sort()).toEqual(fixtureKeys);
+    expect(Object.keys(parseJson<object>(__http.last().body)).sort()).toEqual(fixtureKeys);
   });
 });
 
@@ -109,7 +110,7 @@ describe('payload value types: what the server fixture says each key accepts', (
 
     await recordEvent({ type: 'play' });
 
-    const stamped = JSON.parse(__http.last().body).payload.session_id;
+    const stamped = fieldOf(fieldOf(parseJson(__http.last().body), 'payload'), 'session_id');
     expect(payloadTypes['session_id']).toContain(typeof stamped);
     expect(stamped).toBe(getSessionId());
   });

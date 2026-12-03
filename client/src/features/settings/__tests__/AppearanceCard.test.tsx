@@ -2,6 +2,7 @@ import React from 'react';
 import { act, render, screen, fireEvent } from '@testing-library/react-native';
 
 import { useThemePreference } from '@shared/ui';
+import { stateOf } from '@testing/nodeProps';
 import { AppearanceCard } from '@features/settings/view/AppearanceCard';
 
 describe('AppearanceCard', () => {
@@ -15,10 +16,8 @@ describe('AppearanceCard', () => {
     useThemePreference.setState({ scheme: 'dark' });
     render(<AppearanceCard />);
 
-    expect(screen.getByTestId('settings-theme-dark').props.accessibilityState.selected).toBe(true);
-    expect(screen.getByTestId('settings-theme-light').props.accessibilityState.selected).toBe(
-      false,
-    );
+    expect(stateOf(screen.getByTestId('settings-theme-dark')).selected).toBe(true);
+    expect(stateOf(screen.getByTestId('settings-theme-light')).selected).toBe(false);
     expect(screen.queryByText('Light mode has no design pass yet (ADR-0008)')).toBeNull();
   });
 
@@ -28,6 +27,6 @@ describe('AppearanceCard', () => {
     fireEvent.press(screen.getByTestId('settings-theme-light'));
 
     expect(screen.getByText('Light mode has no design pass yet (ADR-0008)')).toBeTruthy();
-    expect(screen.getByTestId('settings-theme-light').props.accessibilityState.selected).toBe(true);
+    expect(stateOf(screen.getByTestId('settings-theme-light')).selected).toBe(true);
   });
 });

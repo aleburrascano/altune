@@ -2,7 +2,7 @@ import { testQueue as useQueueStore } from '@testing/fakes/queue/testQueue';
 import { posix } from 'path';
 import { act, waitFor } from '@testing-library/react-native';
 import { addedTracks, trackPlayerDouble, trackPlayerMocks } from '@testing/fakes/trackPlayerDouble';
-import { unvalidatedTrackId } from '@testing/typedDoubles';
+import { parseJson, unvalidatedTrackId } from '@testing/typedDoubles';
 
 import {
   asTrackId,
@@ -838,7 +838,7 @@ describe('prefetch health tally', () => {
   async function tally(): Promise<Record<string, number>> {
     flushPlaybackHealth();
     await waitFor(() => expect(__http.countFor(HEALTH_ROUTE)).toBe(1));
-    const { payload }: { payload: Record<string, number> } = JSON.parse(__http.last().body);
+    const { payload } = parseJson<{ payload: Record<string, number> }>(__http.last().body);
     return payload;
   }
 

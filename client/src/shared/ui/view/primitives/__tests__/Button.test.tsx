@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { signInTestUser } from '@testing/signInTestUser';
 import { Button, Chip, IconButton } from '@shared/ui';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
+import { parseJson } from '@testing/typedDoubles';
 const { __http } = require('@testing/doubles/fetch.js');
 
 type Sent = { type: string; payload: Record<string, unknown> };
@@ -20,7 +21,7 @@ interface SentRequest {
 }
 
 function sent(): Sent[] {
-  return __http.requests.map((request: SentRequest) => JSON.parse(request.body));
+  return __http.requests.map((request: SentRequest) => parseJson<Sent>(request.body));
 }
 
 function Icon() {

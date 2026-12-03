@@ -2,27 +2,20 @@ import { createAppTelemetry, type DiscoveryEvent, type OutboxEntry } from '@shar
 import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { driveAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { signInTestUser } from '@testing/signInTestUser';
+import {
+  fileSystemDoubleOf,
+  type FileSystemDouble,
+} from '@testing/fakes/files/expoFileSystemDouble';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
-type FailureKind = 'write' | 'read' | 'delete' | 'download' | 'createDirectory' | 'list';
-
-interface FakeFsDouble {
-  reset(): void;
-  seedFile(uri: string, contents: string): void;
-  readFile(uri: string): string | undefined;
-  allFiles(): Record<string, string>;
-  failNext(kind: FailureKind, error?: Error): void;
-}
-
 const OUTBOX_URI = 'file:///document/telemetry/critical-outbox.json';
 const EVENTS_PATH = EVENT_ROUTES;
 
-function currentFs(): FakeFsDouble {
-  const { __fs }: { __fs: FakeFsDouble } = require('expo-file-system');
-  return __fs;
+function currentFs(): FileSystemDouble {
+  return fileSystemDoubleOf(require('expo-file-system'));
 }
 
 const booted: ReturnType<typeof createAppTelemetry>[] = [];
@@ -39,7 +32,7 @@ afterEach(() => {
   booted.splice(0).forEach((app) => app.dispose());
 });
 
-function coldDisk(): FakeFsDouble {
+function coldDisk(): FileSystemDouble {
   return currentFs();
 }
 

@@ -24,7 +24,7 @@ import { toVolume } from '@features/player/core/playbackVolume';
 import { libraryTrack, previewTrack } from '@features/player/__tests__/fixtures';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
-import { fakeOf, setGlobal } from '@testing/typedDoubles';
+import { fakeOf, parseJson, setGlobal } from '@testing/typedDoubles';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -40,7 +40,7 @@ async function recordedFailures(): Promise<string[]> {
   return requests
     .filter((request) => isEventPath(request.path))
     .flatMap((request) => {
-      const { payload }: { payload: Record<string, number> } = JSON.parse(request.body);
+      const { payload } = parseJson<{ payload: Record<string, number> }>(request.body);
       return Object.entries(payload)
         .filter(([key, n]) => key.startsWith('playback_failed_') && n > 0)
         .flatMap(([key, n]) => Array<string>(n).fill(key.slice('playback_failed_'.length)));

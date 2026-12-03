@@ -1,5 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
+import { styleOf } from '@testing/nodeProps';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -50,7 +51,7 @@ describe('SheetScreen / SheetHeader', () => {
 
   it('pads the container below the top safe-area inset', () => {
     renderSheet();
-    const style = StyleSheet.flatten(screen.getByTestId('sheet').props.style);
+    const style = styleOf(screen.getByTestId('sheet'));
     expect(style.paddingTop).toBe(37);
     expect(style.flex).toBe(1);
   });

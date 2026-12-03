@@ -1,6 +1,7 @@
 import { testQueue as useQueueStore } from '@testing/fakes/queue/testQueue';
 import { act, renderHook as renderHookBare } from '@testing-library/react-native';
 import TrackPlayer from 'react-native-track-player';
+import { trackPlayerDoubleOf } from '@testing/fakes/trackPlayerDoubleOf';
 
 import { signInTestUser } from '@testing/signInTestUser';
 import {
@@ -57,7 +58,7 @@ import {
 } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { flushPromises } from '@testing/flushPromises';
 import { trackResponseFactory } from '@testing/factories';
-import { mocksOf } from '@testing/typedDoubles';
+import { mocksOf, parseJson } from '@testing/typedDoubles';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
 let currentPort: PlaybackPort;
@@ -95,12 +96,12 @@ async function sentEvents(): Promise<SentEvent[]> {
   const requests: { path: string; body: string }[] = __http.requests;
   return requests
     .filter((request) => isEventPath(request.path))
-    .map((request) => JSON.parse(request.body));
+    .map((request) => parseJson(request.body));
 }
 
 const getQueueState = jest.fn();
 const saveQueueState = jest.fn(async (_body: SaveQueueStateRequest): Promise<void> => undefined);
-const getAllTracks = jest.fn();
+const getAllTracks = jest.fn<Promise<{ items: TrackResponse[]; truncated: boolean }>, []>();
 const getTracks = jest.fn();
 const fetchAudioUrls = jest.fn(async (): Promise<ResolvedAudioUrl[]> => []);
 
@@ -153,7 +154,7 @@ beforeEach(() => {
   session = createTestSession(currentPort);
 });
 
-const { __player } = jest.requireMock('react-native-track-player');
+const __player = trackPlayerDoubleOf(jest.requireMock('react-native-track-player'));
 
 const STUBBED_PLAYER_METHODS = [
   'add',

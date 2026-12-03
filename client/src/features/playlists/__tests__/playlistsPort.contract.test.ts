@@ -1,6 +1,6 @@
 import { asPlaylistId, asTrackId } from '@shared/catalog';
 import { asStringArray } from '@shared/apiClient';
-import { installFetch } from '@testing/typedDoubles';
+import { installFetch, parseJson } from '@testing/typedDoubles';
 import type { PlaylistResponse } from '@shared/catalog';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
 import { signInTestUser } from '@testing/signInTestUser';
@@ -22,8 +22,7 @@ const t2 = asTrackId('t2');
 type FakeRow = { summary: PlaylistResponse; trackIds: string[] };
 
 function bodyOf(init: RequestInit | undefined): Record<string, unknown> {
-  const body: Record<string, unknown> = JSON.parse(String(init?.body ?? '{}'));
-  return body;
+  return parseJson<Record<string, unknown>>(String(init?.body ?? '{}'));
 }
 
 function wireTrack(id: string): Record<string, unknown> {

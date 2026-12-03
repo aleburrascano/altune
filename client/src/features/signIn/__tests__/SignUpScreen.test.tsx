@@ -5,6 +5,7 @@ import { SignUpScreen } from '@features/signIn/view/SignUpScreen';
 import { PASSWORD_REQUIREMENTS_HINT } from '@features/signIn/core/validation';
 import { authPortWrapper, createSupabaseAuthMock } from '@features/signIn/__tests__/authTestUtils';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
+import { stateOf } from '@testing/nodeProps';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 
 const { signUp } = createSupabaseAuthMock('signUp');
@@ -34,7 +35,7 @@ function type(testID: string, text: string): void {
 }
 
 function submitIsEnabled(): boolean {
-  return screen.getByTestId('submit-button').props.accessibilityState.disabled === false;
+  return stateOf(screen.getByTestId('submit-button')).disabled === false;
 }
 
 describe('the sign-up screen', () => {

@@ -4,18 +4,11 @@ import * as SecureStore from 'expo-secure-store';
 
 import { createAuthClient } from '@shared/auth';
 import { createAuthStorage } from '@shared/auth/adapters/storage/authStorage';
+import { secureStoreDouble } from '@testing/fakes/secureStoreDouble';
 
 type AuthClientParts = Parameters<typeof createAuthClient>[1];
 
-type SecureStoreDouble = {
-  seed(key: string, value: string): void;
-  read(key: string): string | undefined;
-  keys(): string[];
-  failNext(operation: 'get' | 'set' | 'delete', error?: Error): void;
-  optionsOf(operation: 'get' | 'set' | 'delete'): unknown[];
-};
-
-const { __secureStore }: { __secureStore: SecureStoreDouble } = require('expo-secure-store');
+const __secureStore = secureStoreDouble;
 
 const AUTH_FETCH_TIMEOUT_MS = 10_000;
 const MICROTASKS_BEFORE_THE_REQUEST = 10;
@@ -300,10 +293,11 @@ describe('clearPersistedSession() — the sign-out guarantee independent of the 
 });
 
 describe('required configuration', () => {
-  const ORIGINAL_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
+  const ORIGINAL_URL: unknown = process.env.EXPO_PUBLIC_SUPABASE_URL;
 
   afterEach(() => {
-    process.env.EXPO_PUBLIC_SUPABASE_URL = ORIGINAL_URL;
+    if (typeof ORIGINAL_URL === 'string') process.env.EXPO_PUBLIC_SUPABASE_URL = ORIGINAL_URL;
+    else delete process.env.EXPO_PUBLIC_SUPABASE_URL;
   });
 
   describe('createAuthClient — required configuration fails fast at app startup', () => {

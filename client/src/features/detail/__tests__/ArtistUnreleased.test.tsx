@@ -1,7 +1,7 @@
 import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { Linking } from 'react-native';
-import { mockOf } from '@testing/typedDoubles';
+import { mockOf, parseJson, pushedHref, requestWhere } from '@testing/typedDoubles';
 import { MotionPreferenceProvider } from '@shared/ui';
 import { fixedMotion } from '@testing/fixedMotionPreference';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -67,8 +67,6 @@ const SECOND_REQUEST = 2;
 const POLLS_AFTER_RETRY = 3;
 
 const SILENT = { ...CANCUN, genius_id: 456, title: 'Silent Demo', has_media: false };
-
-type RecordedRequest = { method: string; path: string; body: unknown };
 
 const startQueue = jest.fn<Promise<void>, unknown[]>(() => Promise.resolve());
 const PLAYBACK = { ...idlePlayback, startQueue };
@@ -300,7 +298,7 @@ describe('ArtistUnreleased', () => {
 
     fireEvent.press(await screen.findByText('See all (25)'));
     expect(screen.getByTestId('detail-unreleased-rail').props.data).toHaveLength(RAIL_CAP);
-    const [href] = navigator.push.mock.calls[0];
+    const href = pushedHref(navigator.push);
     expect(href.pathname).toBe('/discover/unreleased');
     expect(href.params.where).toBe('unreleased');
     expect(readDetailHandoff(href.params.handoff)?.result).toBe(ARTIST);
@@ -412,10 +410,8 @@ describe('ArtistUnreleased', () => {
     fireEvent.press(screen.getByTestId('detail-unreleased-789'));
 
     await waitFor(() => expect(__http.countFor('POST /v1/tracks')).toBe(1));
-    const save = __http.requests.find(
-      (request: RecordedRequest) => request.method === 'POST' && request.path === '/v1/tracks',
-    );
-    const sent = JSON.parse(String(save.body));
+    const save = requestWhere((r) => r.method === 'POST' && r.path === '/v1/tracks');
+    const sent = parseJson(save.body);
     expect(sent).toMatchObject({
       title: 'Dream',
       artist: 'Juice WRLD',
@@ -472,10 +468,8 @@ describe('ArtistUnreleased', () => {
     fireEvent.press(screen.getByTestId('detail-unreleased-ken-carson:dream-v2'));
 
     await waitFor(() => expect(__http.countFor('POST /v1/tracks')).toBe(1));
-    const save = __http.requests.find(
-      (request: RecordedRequest) => request.method === 'POST' && request.path === '/v1/tracks',
-    );
-    expect(JSON.parse(String(save.body))).toMatchObject({
+    const save = requestWhere((r) => r.method === 'POST' && r.path === '/v1/tracks');
+    expect(parseJson(save.body)).toMatchObject({
       title: 'Dream [V2]',
       album: 'UNRELEASED',
       sources: [{ provider: 'pixeldrain', external_id: 'ozSpSjn7' }],
@@ -514,7 +508,8 @@ describe('ArtistUnreleased', () => {
       __http.reply(UNRELEASED, { status: 200, json: { items: [CANCUN] } });
       const bare = renderSectionFor({ ...ARTIST, image_url });
       const cover = await bare.findByLabelText('Cancun');
-      expect(JSON.stringify(cover.props.source)).not.toContain('uri');
+      expect(JSON.stringify(cover.props.source)).toContain('__packager_asset');
+      expect(JSON.stringify(cover.props.source)).not.toContain('http');
       bare.unmount();
     }
   });
@@ -543,10 +538,8 @@ describe('ArtistUnreleased', () => {
     fireEvent.press(screen.getByTestId('detail-unreleased-801'));
 
     await waitFor(() => expect(__http.countFor('POST /v1/tracks')).toBe(1));
-    const save = __http.requests.find(
-      (request: RecordedRequest) => request.method === 'POST' && request.path === '/v1/tracks',
-    );
-    expect(JSON.parse(String(save.body))).toMatchObject({ title: 'Sports Car [V10]' });
+    const save = requestWhere((r) => r.method === 'POST' && r.path === '/v1/tracks');
+    expect(parseJson(save.body)).toMatchObject({ title: 'Sports Car [V10]' });
   });
 
   it('opens a sheet listing each version with its quality on a long-press', async () => {

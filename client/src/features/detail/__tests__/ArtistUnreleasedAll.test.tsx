@@ -1,4 +1,4 @@
-import { recordedRequests } from '@testing/typedDoubles';
+import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -77,7 +77,7 @@ function shownTitles(): string[] {
 function recordedActions(): unknown[] {
   return recordedRequests<{ path: string; body: string }>()
     .filter((request) => isEventPath(request.path))
-    .map((request) => JSON.parse(request.body))
+    .map((request) => parseJson<{ type: string; payload: { action: unknown } }>(request.body))
     .filter((event) => event.type === 'user_action')
     .map((event) => event.payload.action);
 }

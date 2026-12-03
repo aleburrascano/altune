@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
+import { propOf } from '@testing/nodeProps';
 
 import { PlaylistHero } from '@features/library/view/PlaylistHero';
 
@@ -26,7 +27,8 @@ function renderedMeta(totalDurationSeconds?: number): string {
       onAddTracks={jest.fn()}
     />,
   );
-  const text: string = screen.getByText(TWELVE_TRACKS_PATTERN).props.children;
+  const text = propOf(screen.getByText(TWELVE_TRACKS_PATTERN), 'children');
+  if (typeof text !== 'string') throw new Error('the track count is not one text child');
   return text;
 }
 

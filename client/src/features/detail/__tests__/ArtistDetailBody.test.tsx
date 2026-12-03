@@ -1,5 +1,6 @@
 import React from 'react';
-import { fieldOf } from '@testing/typedDoubles';
+import { styleOf as flatStyle } from '@testing/nodeProps';
+import { fieldOf, pushedHref, requestWhere } from '@testing/typedDoubles';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react-native';
 
 import type { DiscoveryResult } from '@shared/catalog';
@@ -241,11 +242,6 @@ function libraryAlbumGroup(index: number) {
   };
 }
 
-function flatStyle(node: { props: { style?: unknown } }) {
-  const { StyleSheet } = require('react-native');
-  return StyleSheet.flatten(node.props.style) ?? {};
-}
-
 describe('ArtistDetailBody probe: section order when a section is empty or missing', () => {
   beforeEach(() => {
     __http.reset();
@@ -436,7 +432,7 @@ describe('ArtistDetailBody: top track and album taps pin the exact router push',
     fireEvent.press(await screen.findByTestId('detail-top-track-0'));
 
     expect(push).toHaveBeenCalledTimes(1);
-    const [href] = push.mock.calls[0]!;
+    const href = pushedHref(push);
     expect(href.pathname).toBe('/library/detail');
     expect(readDetailHandoff(href.params.handoff)?.result.title).toBe('Song 0');
   });
@@ -448,7 +444,7 @@ describe('ArtistDetailBody: top track and album taps pin the exact router push',
     fireEvent.press(await screen.findByTestId('detail-album-0'));
 
     expect(push).toHaveBeenCalledTimes(1);
-    const [href] = push.mock.calls[0]!;
+    const href = pushedHref(push);
     expect(href.pathname).toBe('/library/detail');
     expect(readDetailHandoff(href.params.handoff)?.result.title).toBe('Album 0');
   });
@@ -483,8 +479,6 @@ describe('ArtistDetailBody: incomplete library track lookup', () => {
   });
 });
 
-type RecordedRequest = { path: string; query: string };
-
 describe('ArtistDetailBody: the artist content request', () => {
   const CONTENT = 'GET /v1/discovery/artists/deezer/art-1/content';
 
@@ -511,7 +505,7 @@ describe('ArtistDetailBody: the artist content request', () => {
     );
 
     await waitFor(() => expect(__http.countFor(CONTENT)).toBe(1));
-    const request = __http.requests.find((r: RecordedRequest) => r.path.endsWith('/art-1/content'));
+    const request = requestWhere((r) => r.path.endsWith('/art-1/content'));
     expect(new URLSearchParams(request.query).has('name')).toBe(false);
     expect(new URLSearchParams(request.query).get('ids')).toBe('deezer:art-1');
   });

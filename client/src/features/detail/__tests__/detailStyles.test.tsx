@@ -1,4 +1,5 @@
-import { StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
+import { flatStyle, propOf } from '@testing/nodeProps';
 import { render, screen } from '@testing-library/react-native';
 import type { ReactTestRendererJSON } from 'react-test-renderer';
 import type { DiscoveryResult } from '@shared/catalog';
@@ -43,15 +44,11 @@ function album(
 }
 
 function styleOf(testID: string): Record<string, unknown> {
-  const style: Record<string, unknown> | undefined = StyleSheet.flatten(
-    screen.getByTestId(testID).props.style,
-  );
-  return Object.assign({}, style);
+  return flatStyle(propOf(screen.getByTestId(testID), 'style'));
 }
 
 function widthsInSubtree(node: ReactTestRendererJSON): number[] {
-  const style: Record<string, unknown> | undefined = StyleSheet.flatten(node.props?.style);
-  const width = style?.width;
+  const width = flatStyle(node.props.style).width;
   const widths: number[] = [];
   if (typeof width === 'number') widths.push(width);
   node.children?.forEach((child) => {

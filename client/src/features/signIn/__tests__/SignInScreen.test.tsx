@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { SignInScreen } from '@features/signIn/view/SignInScreen';
+import { propOf, stateOf } from '@testing/nodeProps';
 import {
   authPortWrapper,
   createAuthPortMock,
@@ -36,15 +37,18 @@ function type(testID: string, text: string): void {
 }
 
 function submitIsEnabled(): boolean {
-  return screen.getByTestId('submit-button').props.accessibilityState.disabled === false;
+  return stateOf(screen.getByTestId('submit-button')).disabled === false;
 }
 
 describe('the sign-in screen', () => {
   it('asks the OS for the saved password rather than a generated one', () => {
     renderSignIn();
 
-    const { textContentType, autoComplete } = screen.getByTestId('password-input').props;
-    expect({ textContentType, autoComplete }).toEqual({
+    const input = screen.getByTestId('password-input');
+    expect({
+      textContentType: propOf(input, 'textContentType'),
+      autoComplete: propOf(input, 'autoComplete'),
+    }).toEqual({
       textContentType: 'password',
       autoComplete: 'password',
     });

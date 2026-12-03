@@ -1,5 +1,5 @@
 import { httpOfflinePort } from '@features/offline/adapters/http/offlineHttp';
-import { installFetch } from '@testing/typedDoubles';
+import { installFetch, parseJson } from '@testing/typedDoubles';
 import { signInTestUser } from '@testing/signInTestUser';
 import { asTrackId } from '@shared/catalog';
 
@@ -14,10 +14,8 @@ const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 const AUDIO_URLS_PATH = '/v1/audio-urls';
 const T1_URL = 'https://cdn.example.com/t1.mp3?sig=a';
 
-type RecordedRequest = { path: string; method: string; body: string };
-
 function wireUrls(urls: SeededAudioUrls, body: unknown): unknown {
-  const parsed: { track_ids: string[] } = JSON.parse(String(body));
+  const parsed = parseJson<{ track_ids: string[] }>(String(body));
   const requested = parsed.track_ids;
   return {
     urls: requested
@@ -91,8 +89,8 @@ describe('apiClient offline port', () => {
 
     await port.fetchAudioUrls([asTrackId('t1')]);
 
-    const sent: RecordedRequest = __http.last();
-    expect({ method: sent.method, path: sent.path, body: JSON.parse(sent.body) }).toEqual({
+    const sent = __http.last();
+    expect({ method: sent.method, path: sent.path, body: parseJson(sent.body) }).toEqual({
       method: 'POST',
       path: AUDIO_URLS_PATH,
       body: { track_ids: ['t1'] },

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
-import { StyleSheet } from 'react-native';
+import { styleOf } from '@testing/nodeProps';
 
 import { darkTheme, spacing } from '@shared/ui';
 import { AuthGate } from '@features/signIn/view/AuthGate';
@@ -57,7 +57,7 @@ const centered = {
 const Ports = authPortWrapper();
 
 function noticeStyle(testID: string) {
-  return StyleSheet.flatten(screen.getByTestId(testID).props.style);
+  return styleOf(screen.getByTestId(testID));
 }
 
 describe('the auth notice screens share one full-screen centered layout', () => {

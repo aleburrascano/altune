@@ -2,6 +2,7 @@ import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import type { QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { parseJson } from '@testing/typedDoubles';
 
 import type { ArtistContentResponse } from '@features/detail/core/content';
 import type { DiscoverySource } from '@shared/catalog';
@@ -113,7 +114,7 @@ type SentEvent = { type: string; payload: Record<string, unknown> };
 
 describe('logging degraded content', () => {
   function contentResponse(overrides: ContentOverrides): ArtistContentResponse {
-    const response: ArtistContentResponse = JSON.parse(
+    return parseJson<ArtistContentResponse>(
       JSON.stringify({
         top_tracks: {
           items: [],
@@ -129,7 +130,6 @@ describe('logging degraded content', () => {
         },
       }),
     );
-    return response;
   }
 
   describe('useArtistContent logs degraded per-provider content statuses', () => {
@@ -345,7 +345,7 @@ describe('useArtistContent tallies each fetch for the detail health metric', () 
     const requests: { method: string; path: string; body: string }[] = __http.requests;
     return requests
       .filter((request) => request.method === 'POST' && isEventPath(request.path))
-      .map((request): SentEvent => JSON.parse(request.body))
+      .map((request) => parseJson<SentEvent>(request.body))
       .filter((event) => event.type === 'detail_health')
       .map((event) => event.payload);
   }

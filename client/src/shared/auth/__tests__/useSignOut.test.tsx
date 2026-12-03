@@ -11,7 +11,7 @@ import { onSignOut } from '@shared/session';
 import { authClientOver } from '@testing/fakeAuthClient';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 
-const mockSignOut = jest.fn();
+const mockSignOut = jest.fn<Promise<unknown>, unknown[]>();
 const SESSION_KEY = 'sb-fixture-auth-token';
 
 function installSignOutClient(): void {

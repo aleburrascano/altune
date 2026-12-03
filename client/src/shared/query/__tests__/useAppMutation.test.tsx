@@ -6,6 +6,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { ApiError, NetworkError } from '@shared/failure';
 import { runSignOutCleanups, guardedMutationOptions } from '@shared/session';
 import { signInTestUser } from '@testing/signInTestUser';
+import { parseJson } from '@testing/typedDoubles';
 
 import {
   appMutationCache,
@@ -35,7 +36,7 @@ async function sentEvents(type: string): Promise<SentEvent[]> {
   const requests: SentRequest[] = __http.requests;
   return requests
     .filter((request) => isEventPath(request.path))
-    .map((request): SentEvent => JSON.parse(request.body))
+    .map((request): SentEvent => parseJson<SentEvent>(request.body))
     .filter((event) => event.type === type);
 }
 
@@ -243,7 +244,7 @@ describe('appMutationCache() and appQueryCache()', () => {
             signal.addEventListener('abort', () => reject(new Error('aborted')));
           }),
       })
-      .catch((error) => error);
+      .catch((error: unknown) => error);
     await queryClient.cancelQueries({ queryKey: ['slow'] });
     expect(isCancelledError(await pending)).toBe(true);
     expect(await clientErrors()).toEqual([]);
@@ -259,7 +260,7 @@ describe('appMutationCache() and appQueryCache()', () => {
             signal.addEventListener('abort', () => reject(new Error('aborted')));
           }),
       })
-      .catch((error) => error);
+      .catch((error: unknown) => error);
     await queryClient.cancelQueries({ queryKey: ['slow'] }, { revert: false });
     expect(isCancelledError(await pending)).toBe(true);
     expect(await clientErrors()).toEqual([]);

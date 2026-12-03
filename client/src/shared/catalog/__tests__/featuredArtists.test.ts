@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { featuredArtistsFromExtras, withFeaturing } from '@shared/catalog';
 import type { FeaturedArtist } from '@shared/catalog';
+import { parseJson } from '@testing/typedDoubles';
 
 describe('featuredArtistsFromExtras — Array.isArray guard', () => {
   it.each<unknown>(['not-an-array', 42, true, {}, null, undefined])(
@@ -144,7 +145,7 @@ describe('featuredArtistsFromExtras — adversarial: malformed, tampered and thi
   });
 
   it('does not throw and does not pollute Object.prototype on an entry carrying a __proto__ own key', () => {
-    const raw: unknown[] = JSON.parse('[{"name":"safe","__proto__":{"polluted":true}}]');
+    const raw = parseJson<unknown[]>('[{"name":"safe","__proto__":{"polluted":true}}]');
     expect(() => featuredArtistsFromExtras(raw)).not.toThrow();
     const out = featuredArtistsFromExtras(raw);
     expect(out).toEqual([{ name: 'safe', mbid: null, deezer_id: null }]);
@@ -154,21 +155,25 @@ describe('featuredArtistsFromExtras — adversarial: malformed, tampered and thi
 
 describe('featuredArtistsFromExtras — legacy/compat: historical shapes still in the wild', () => {
   it('an entry missing mbid entirely (Go omits rather than nulling) nulls mbid', () => {
-    const raw = JSON.parse('[{"name":"Destroy Lonely","role":"featured","deezer_id":99}]');
+    const raw = parseJson<unknown[]>(
+      '[{"name":"Destroy Lonely","role":"featured","deezer_id":99}]',
+    );
     expect(featuredArtistsFromExtras(raw)).toEqual([
       { name: 'Destroy Lonely', mbid: null, deezer_id: 99 },
     ]);
   });
 
   it('an entry missing deezer_id entirely nulls deezer_id', () => {
-    const raw = JSON.parse('[{"name":"SZA","role":"featured","mbid":"mb-1"}]');
+    const raw = parseJson<unknown[]>('[{"name":"SZA","role":"featured","mbid":"mb-1"}]');
     expect(featuredArtistsFromExtras(raw)).toEqual([
       { name: 'SZA', mbid: 'mb-1', deezer_id: null },
     ]);
   });
 
   it('an entry carrying the "role" key the TS FeaturedArtist type has no field for is parsed without it', () => {
-    const raw = JSON.parse('[{"name":"SZA","role":"featured","mbid":"mb-1","deezer_id":7}]');
+    const raw = parseJson<unknown[]>(
+      '[{"name":"SZA","role":"featured","mbid":"mb-1","deezer_id":7}]',
+    );
     const out = featuredArtistsFromExtras(raw);
     expect(out).toEqual([{ name: 'SZA', mbid: 'mb-1', deezer_id: 7 }]);
     expect(Object.keys(out[0]!).sort()).toEqual(['deezer_id', 'mbid', 'name']);

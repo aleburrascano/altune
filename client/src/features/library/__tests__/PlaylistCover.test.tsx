@@ -1,4 +1,4 @@
-import { StyleSheet, type ViewStyle } from 'react-native';
+import { flatStyle } from '@testing/nodeProps';
 import { render } from '@testing-library/react-native';
 
 import { radius } from '@shared/ui';
@@ -15,8 +15,7 @@ const ARTWORK = [
 function renderedCornerRadius(artworkUrls: string[]): number | undefined {
   const tree = render(<PlaylistCover artworkUrls={artworkUrls} size={120} />).toJSON();
   const root = Array.isArray(tree) ? tree[0] : tree;
-  const style: ViewStyle | undefined = StyleSheet.flatten(root?.props.style);
-  const borderRadius = style?.borderRadius;
+  const borderRadius = flatStyle(root?.props.style).borderRadius;
   return typeof borderRadius === 'number' ? borderRadius : undefined;
 }
 

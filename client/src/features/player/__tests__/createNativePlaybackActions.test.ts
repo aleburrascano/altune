@@ -1,5 +1,6 @@
 import { testQueue as useQueueStore } from '@testing/fakes/queue/testQueue';
 import { lastAddCall, trackPlayerMocks } from '@testing/fakes/trackPlayerDouble';
+import { trackPlayerDoubleOf } from '@testing/fakes/trackPlayerDoubleOf';
 import { fieldOf } from '@testing/typedDoubles';
 
 import { audioStreamUrl } from '@shared/apiClient';
@@ -42,7 +43,7 @@ const PRESIGN_MS = 900;
 const AUDIO_URLS_DEADLINE_MS = 2500;
 const SETTLE_MS = 30_000;
 
-const { __player } = jest.requireMock('react-native-track-player');
+const __player = trackPlayerDoubleOf(jest.requireMock('react-native-track-player'));
 const { __http } = require('@testing/doubles/fetch.js');
 
 function numberedPreviewTrack(n: number): PlaybackTrack {

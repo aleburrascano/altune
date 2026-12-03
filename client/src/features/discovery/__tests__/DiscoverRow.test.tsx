@@ -1,6 +1,6 @@
 import { TestDiscovery } from '@features/discovery/__tests__/fakes';
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { styleOf as styleOfNode } from '@testing/nodeProps';
 import { fireEvent, render as renderBare, screen } from '@testing-library/react-native';
 
 import { darkTheme } from '@shared/ui';
@@ -33,8 +33,8 @@ function holdDown(element: Parameters<typeof fireEvent>[0]): void {
   });
 }
 
-function styleOf(testID: string): { opacity?: number; backgroundColor?: string } {
-  return StyleSheet.flatten(screen.getByTestId(testID).props.style) ?? {};
+function styleOf(testID: string): Record<string, unknown> {
+  return styleOfNode(screen.getByTestId(testID));
 }
 
 describe('discover Pressables share one press feedback', () => {
@@ -50,7 +50,8 @@ describe('discover Pressables share one press feedback', () => {
 
     holdDown(link);
 
-    expect(StyleSheet.flatten(link.props.style).opacity).toBe(0.7);
+    const PRESSED_OPACITY = 0.7;
+    expect(styleOfNode(link).opacity).toBe(PRESSED_OPACITY);
   });
 
   it('leaves a plain discover Pressable at full opacity when it is not held down', () => {
@@ -64,7 +65,7 @@ describe('discover Pressables share one press feedback', () => {
 
     const link = screen.getByLabelText('Search instead for radiohed');
 
-    expect(StyleSheet.flatten(link.props.style).opacity).toBeUndefined();
+    expect(styleOfNode(link).opacity).toBeUndefined();
   });
 
   it('tints a held-down result row on top of the shared dim', () => {

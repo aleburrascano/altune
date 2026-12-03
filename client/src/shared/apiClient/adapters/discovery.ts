@@ -16,6 +16,10 @@ import {
   type SearchHistoryItem,
 } from '@shared/catalog';
 import { clampLimit } from '@shared/apiClient/core/endpointLimits';
+import {
+  emptyKeyReporter,
+  type EmptyKeyReporter,
+} from '@shared/apiClient/adapters/emptyFavoriteKey';
 import { apiFetch, apiSend, signalInit, withQuery } from '@shared/apiClient/adapters/http';
 import {
   parseArray,
@@ -56,8 +60,13 @@ function isMember<T extends string>(text: string, allowed: readonly T[]): text i
   return allowed.some((candidate) => candidate === text);
 }
 
-export function parseDiscoveryResult(value: unknown, at: string): DiscoveryResult {
+export function parseDiscoveryResult(
+  value: unknown,
+  at: string,
+  reportEmptyKey: EmptyKeyReporter,
+): DiscoveryResult {
   const r = asRecord(value, at);
+  if (r.favorite_key === '') reportEmptyKey(`${at}.favorite_key`);
   return {
     ...asWireResult({
       kind: member(r.kind, DISCOVERY_KINDS, `${at}.kind`),
@@ -77,16 +86,23 @@ export function parseDiscoveryResult(value: unknown, at: string): DiscoveryResul
   };
 }
 
-function parseSearchResult(value: unknown, at: string): DiscoveryResult | null {
+function parseSearchResult(
+  value: unknown,
+  at: string,
+  reportEmptyKey: EmptyKeyReporter,
+): DiscoveryResult | null {
   const r = asRecord(value, at);
   if (!isMember(asString(r.kind, `${at}.kind`), DISCOVERY_KINDS)) return null;
   const confidence = asString(r.confidence, `${at}.confidence`);
   const known = isMember(confidence, DISCOVERY_CONFIDENCES) ? confidence : 'low';
-  return parseDiscoveryResult({ ...r, confidence: known }, at);
+  return parseDiscoveryResult({ ...r, confidence: known }, at, reportEmptyKey);
 }
 
 function parseResultArray(value: unknown, at: string): DiscoveryResult[] {
-  return parseArray(value, at, parseSearchResult).filter((item) => item !== null);
+  const reportEmptyKey = emptyKeyReporter();
+  return parseArray(value, at, (item, itemAt) =>
+    parseSearchResult(item, itemAt, reportEmptyKey),
+  ).filter((item) => item !== null);
 }
 
 function parseProvider(value: unknown, at: string): DiscoveryProviderInfo {
@@ -185,7 +201,7 @@ function optionalText(
 
 function optionalTopResult(r: WireRecord): OptionalTopResult {
   if (r.top_result == null) return {};
-  return topResult(parseSearchResult(r.top_result, `${SEARCH_AT}.top_result`));
+  return topResult(parseSearchResult(r.top_result, `${SEARCH_AT}.top_result`, emptyKeyReporter()));
 }
 
 function optionalRelated(r: WireRecord): OptionalRelated {

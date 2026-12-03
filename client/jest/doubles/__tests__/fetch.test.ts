@@ -12,7 +12,14 @@ const {
     hang(spec: string): void;
     hold(spec: string, response?: { status?: number; json?: unknown }): () => void;
     fail(spec: string, error?: Error): void;
-    last(): { method: string; path: string; query: string; headers: Record<string, string> };
+    last(): {
+      method: string;
+      path: string;
+      query: string;
+      headers: Record<string, string>;
+      body: string;
+      signal: AbortSignal;
+    };
     requests: unknown[];
   };
 } = require('../fetch.js');
@@ -122,6 +129,19 @@ describe('http double', () => {
     await fetch('http://api.test/v1/tracks');
 
     await expect(fetch('http://api.test/v1/tracks')).rejects.toThrow('no rule registered');
+  });
+
+  it('records a request without a body or signal with an empty body and a live signal', async () => {
+    __http.reply('GET /v1/tracks', { status: 200, json: {} });
+
+    await fetch('http://api.test/v1/tracks');
+
+    expect(__http.last().body).toBe('');
+    expect(__http.last().signal.aborted).toBe(false);
+  });
+
+  it('throws from last() when no request was made, instead of returning undefined', () => {
+    expect(() => __http.last()).toThrow('no request was made');
   });
 
   it('resets rules and recorded requests between tests', () => {

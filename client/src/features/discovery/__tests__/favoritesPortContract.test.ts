@@ -1,5 +1,5 @@
 import type { Favorite, FavoriteRef } from '@features/discovery/core/favorites';
-import { installFetch } from '@testing/typedDoubles';
+import { installFetch, parseJson, presentOrFail } from '@testing/typedDoubles';
 import { asFavoriteKey } from '@shared/catalog';
 import { signInTestUser } from '@testing/signInTestUser';
 import { httpFavoritesPort } from '@features/discovery/adapters/http/discoveryHttp';
@@ -29,19 +29,19 @@ function serveFavoritesOverHttp(): FavoritesPort {
     const method = String(init?.method ?? 'GET').toUpperCase();
     const path = String(url).replace(/^[a-z]+:\/\/[^/]+/, '');
     if (path === FAVORITES_PATH) {
-      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body));
+      const body = init?.body === undefined ? undefined : parseJson<FavoriteRef>(String(init.body));
       if (method === 'GET') {
         __http.replyOnce(`GET ${FAVORITES_PATH}`, {
           json: { items: stored, total: stored.length },
         });
       } else if (method === 'PUT') {
-        const added = wireFavorite(body);
+        const added = wireFavorite(presentOrFail(body));
         if (!stored.some((f) => f.kind === added.kind && f.key === added.key)) {
           stored = [added, ...stored];
         }
         __http.replyOnce(`PUT ${FAVORITES_PATH}`, { json: added });
       } else if (method === 'DELETE') {
-        const removed = wireFavorite(body);
+        const removed = wireFavorite(presentOrFail(body));
         stored = stored.filter((f) => !(f.kind === removed.kind && f.key === removed.key));
         __http.replyOnce(`DELETE ${FAVORITES_PATH}`, { status: NO_CONTENT_STATUS });
       }

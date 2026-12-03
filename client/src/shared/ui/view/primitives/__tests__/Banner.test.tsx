@@ -3,6 +3,7 @@ import { render, waitFor } from '@testing-library/react-native';
 import { signInTestUser } from '@testing/signInTestUser';
 import { Banner } from '@shared/ui';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
+import { parseJson } from '@testing/typedDoubles';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -20,7 +21,7 @@ interface SentRequest {
 }
 
 function sent(): Sent[] {
-  return __http.requests.map((request: SentRequest) => JSON.parse(request.body));
+  return __http.requests.map((request: SentRequest) => parseJson<Sent>(request.body));
 }
 
 beforeEach(async () => {

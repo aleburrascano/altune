@@ -5,6 +5,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
 import { useAppMutation } from '@shared/query';
 import { libraryAcquisition } from '@/mobile/bridges/libraryToAcquisition';
+import { callArg } from '@testing/typedDoubles';
 import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
 import {
   testAcquisition,
@@ -81,6 +82,6 @@ describe('the library bridge to acquisition', () => {
     act(() => result.current.mutate(TRACK));
 
     await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
-    expect(onError.mock.calls[0]?.[0]).toMatchObject({ kind: 'not-found', status: 404 });
+    expect(callArg(onError, 0, 0)).toMatchObject({ kind: 'not-found', status: 404 });
   });
 });

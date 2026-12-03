@@ -13,6 +13,7 @@ import {
 } from '@shared/catalog';
 import type { AlbumGroup, ArtistGroup } from '@features/library/core/libraryGroups';
 import type { LibraryPort } from '@features/library/ports/ports';
+import type { LibraryQueueControls } from '@features/library/core/queueTypes';
 import { useActiveLibraryView } from '@features/library/view/useActiveLibraryView';
 import { useSelection } from '@features/library/view/useSelection';
 import {
@@ -308,7 +309,7 @@ describe('useActiveLibraryView — shuffleWholeLibrary', () => {
   );
 
   it('seeds the shuffle from the full library, not the loaded pages', async () => {
-    const shuffleFromList = jest.fn();
+    const shuffleFromList = jest.fn<void, Parameters<LibraryQueueControls['shuffleFromList']>>();
     const deps = makeDeps({ queue: { shuffleFromList, playFromList: jest.fn() } });
     const view = renderActive('tracks', createMemoryLibraryPort({ tracks: fullLibrary }), deps);
     await waitFor(() => expect(view().tracks).toHaveLength(TRACKS_PAGE_SIZE));
@@ -321,7 +322,7 @@ describe('useActiveLibraryView — shuffleWholeLibrary', () => {
     const [playable, source] = shuffleFromList.mock.calls[0]!;
     expect(playable).toHaveLength(fullLibrary.length);
     expect(source).toEqual({ kind: 'library' });
-    const seededIds = playable.map((t: unknown) => fieldOf(fieldOf(t, 'source'), 'trackId'));
+    const seededIds = playable.map((t) => fieldOf(t.source, 'trackId'));
     expect(seededIds).toContain(fullLibrary[fullLibrary.length - 1]!.id);
   });
 

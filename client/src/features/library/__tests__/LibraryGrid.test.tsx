@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { styleOf } from '@testing/nodeProps';
 import type { ReactTestInstance } from 'react-test-renderer';
 import type { AlbumGroup } from '@features/library/core/libraryGroups';
 import type { ListRefresh } from '@features/library/core/libraryView';
@@ -202,7 +202,8 @@ function playlistCover(): ReactTestInstance {
 }
 
 function playlistCoverSize(): number {
-  const { width }: { width: number } = StyleSheet.flatten(playlistCover().props.style);
+  const { width } = styleOf(playlistCover());
+  if (typeof width !== 'number') throw new Error('the playlist cover has no numeric width');
   return width;
 }
 

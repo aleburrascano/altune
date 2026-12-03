@@ -47,7 +47,7 @@ function railWheelHandler(node: WheelTarget): WheelListener {
 }
 
 function scrollNodeOf<T>(listRef: RefObject<FlatList<T> | null>): WheelTarget | null {
-  const node = listRef.current?.getScrollableNode();
+  const node: unknown = listRef.current?.getScrollableNode();
   return isWheelTarget(node) ? node : null;
 }
 

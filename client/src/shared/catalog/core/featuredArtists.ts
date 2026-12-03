@@ -3,7 +3,8 @@ import type { FeaturedArtist } from '@shared/catalog/core/trackResponse';
 export function featuredArtistsFromExtras(raw: unknown): FeaturedArtist[] {
   if (!Array.isArray(raw)) return [];
   const out: FeaturedArtist[] = [];
-  for (const item of raw) {
+  const items: readonly unknown[] = raw;
+  for (const item of items) {
     if (typeof item === 'string') {
       if (item.length > 0) out.push({ name: item, mbid: null, deezer_id: null });
       continue;

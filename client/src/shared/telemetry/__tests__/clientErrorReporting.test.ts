@@ -5,14 +5,17 @@ import { createAppTelemetry, type Telemetry } from '@shared/telemetry';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
 import { isEventPath } from '@testing/eventRoutes';
-import { readGlobal, setGlobal } from '@testing/typedDoubles';
+import { parseJson, presentOrFail, readGlobal, setGlobal } from '@testing/typedDoubles';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
 const chainUncaughtErrors = jest.fn<void, [(error: unknown) => void]>();
 const chainUnhandledRejections = jest.fn<void, [(reason: unknown) => void]>();
 
-const mockEnableRejectionTracking = jest.fn();
+const mockEnableRejectionTracking = jest.fn<
+  void,
+  [{ onUnhandled: (id: number, error: unknown) => void; onHandled: (id: number) => void }]
+>();
 const devMode = readGlobal('__DEV__');
 
 const START = 1_000_000;
@@ -42,7 +45,7 @@ function delivered(): DeliveredEvent[] {
   const requests: { method: string; path: string; body: string }[] = __http.requests;
   return requests
     .filter((request) => request.method === 'POST' && isEventPath(request.path))
-    .map((request): DeliveredEvent => JSON.parse(request.body))
+    .map((request): DeliveredEvent => parseJson<DeliveredEvent>(request.body))
     .filter((event) => event.type === 'client_error');
 }
 
@@ -342,8 +345,7 @@ describe('installGlobalErrorReporting', () => {
 
   it('reports an unhandled rejection', async () => {
     installGlobalErrorReporting(chainUncaughtErrors, chainUnhandledRejections);
-    const onUnhandled: (id: number, error: unknown) => void =
-      mockEnableRejectionTracking.mock.calls[0]?.[0]?.onUnhandled;
+    const { onUnhandled } = presentOrFail(mockEnableRejectionTracking.mock.calls[0]?.[0]);
 
     onUnhandled(1, new Error('dropped promise'));
 
@@ -365,8 +367,7 @@ describe('installGlobalErrorReporting', () => {
 
   it('reports nothing when a rejection is handled late', async () => {
     installGlobalErrorReporting(chainUncaughtErrors, chainUnhandledRejections);
-    const onHandled: (id: number) => void =
-      mockEnableRejectionTracking.mock.calls[0]?.[0]?.onHandled;
+    const { onHandled } = presentOrFail(mockEnableRejectionTracking.mock.calls[0]?.[0]);
 
     onHandled(1);
 

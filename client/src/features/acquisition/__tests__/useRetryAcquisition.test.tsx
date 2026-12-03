@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { recordedRequests } from '@testing/typedDoubles';
+import { presentOrFail, recordedRequests } from '@testing/typedDoubles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
@@ -10,14 +10,13 @@ import { acquisitionWrapper, freshAcquisition } from '@features/acquisition/__te
 import type { AcquisitionFailure } from '@features/acquisition/core/errors';
 import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
 import { signInTestUser } from '@testing/signInTestUser';
-
 const { __http } = require('@testing/doubles/fetch.js');
 
 const NOT_FOUND_STATUS = 404;
 
 function renderRetry(trackIds: readonly string[]) {
   const memory = createMemoryAcquisitionPort({ trackIds });
-  const onError = jest.fn();
+  const onError = jest.fn<void, [AcquisitionFailure]>();
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -72,7 +71,7 @@ describe('useRetryAcquisition over the AcquisitionPort', () => {
     });
 
     await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
-    const [failure]: [AcquisitionFailure] = onError.mock.calls[0];
+    const failure = presentOrFail(onError.mock.calls[0]?.[0]);
     expect(failure.kind).toBe('not-found');
     expect(failure.status).toBe(NOT_FOUND_STATUS);
     expect(memory.retried).toEqual([]);

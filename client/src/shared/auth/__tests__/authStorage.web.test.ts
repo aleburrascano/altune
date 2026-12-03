@@ -1,13 +1,14 @@
-import { createElement } from 'react';
+import { createElement, type PropsWithChildren } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 
 import { createAuthClient, installAuthClient, useSession } from '@shared/auth';
 import { createAuthStorage as createWebAuthStorage } from '@shared/auth/adapters/storage/authStorage.web';
+import { secureStoreDouble } from '@testing/fakes/secureStoreDouble';
 
 type AuthClientParts = Parameters<typeof createAuthClient>[1];
 
-const { __secureStore }: { __secureStore: { keys(): string[] } } = require('expo-secure-store');
+const __secureStore = secureStoreDouble;
 
 const FIXTURE = { url: 'https://fixture.supabase.co', anonKey: 'fixture-anon-key' };
 
@@ -312,7 +313,7 @@ describe('the wired real client — a session written by sign-in is readable aft
     installAuthClient(client);
     const queryClient = new QueryClient();
     const { result } = renderHook(() => useSession(), {
-      wrapper: ({ children }) =>
+      wrapper: ({ children }: PropsWithChildren) =>
         createElement(QueryClientProvider, { client: queryClient }, children),
     });
 

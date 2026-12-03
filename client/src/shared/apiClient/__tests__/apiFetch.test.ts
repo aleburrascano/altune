@@ -90,7 +90,6 @@ describe('authorization()', () => {
     getSession.mockResolvedValue({ data: { session: null }, error: null });
 
     await expect(apiFetch('/v1/library/tracks')).rejects.toBeInstanceOf(ApiError);
-    expect(() => __http.last()).not.toThrow();
     expect(__http.requests.length).toBe(0);
   });
 

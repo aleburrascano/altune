@@ -1,8 +1,6 @@
+import { type DocumentValue, documentValueOf } from '@shared/files/core/documentValue';
 import type { StoredDirectory, StoredFile } from '@shared/files/ports/fileStore';
 import { warn } from '@shared/log';
-
-type DocumentValue =
-  string | number | boolean | null | DocumentValue[] | { [key: string]: DocumentValue };
 
 type OpenDir = () => StoredDirectory;
 
@@ -54,7 +52,7 @@ function parseFile(tag: string, file: StoredFile, next: string): ReadDocumentRes
   try {
     const text = file.textSync();
     failure = 'is corrupt';
-    return { status: 'read', document: JSON.parse(text) };
+    return { status: 'read', document: documentValueOf(JSON.parse(text)) };
   } catch (error) {
     warn(`${tag} ${fileName(file)} ${failure} (${errorName(error)}); ${next}`);
     return UNREADABLE;

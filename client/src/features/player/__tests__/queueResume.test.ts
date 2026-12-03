@@ -6,6 +6,7 @@ import type { LibraryTrack, SavedQueue } from '@features/player/core/savedQueue'
 import type { AcquisitionStatus } from '@shared/catalog';
 
 import { signInTestUser } from '@testing/signInTestUser';
+import { parseJson } from '@testing/typedDoubles';
 
 import {
   resetPlaybackHealth,
@@ -402,7 +403,7 @@ describe('rebuildOnFirstWorkingRungReportingCurrent', () => {
   async function reportedTally(): Promise<Record<string, unknown>> {
     flushPlaybackHealth();
     await waitFor(() => expect(__http.countFor(HEALTH_ROUTE)).toBe(1));
-    const event = JSON.parse(__http.last().body);
+    const event = parseJson<{ type: string; payload: Record<string, unknown> }>(__http.last().body);
     expect(event.type).toBe('playback_health');
     return event.payload;
   }

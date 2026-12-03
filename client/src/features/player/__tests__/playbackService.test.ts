@@ -1,8 +1,9 @@
 import { testQueue as useQueueStore } from '@testing/fakes/queue/testQueue';
 import { fileSystemDouble as __fs } from '@testing/fakes/files/expoFileSystemDouble';
 import { Event, type RemoteDuckEvent } from 'react-native-track-player';
-import { trackPlayerMocks } from '@testing/fakes/trackPlayerDouble';
-import { fieldOf, unvalidatedTrackId } from '@testing/typedDoubles';
+import { listenerFor, trackPlayerMocks } from '@testing/fakes/trackPlayerDouble';
+import { trackPlayerDoubleOf } from '@testing/fakes/trackPlayerDoubleOf';
+import { fieldOf, parseJson, unvalidatedTrackId } from '@testing/typedDoubles';
 
 import { asTrackId, asUserId, type TrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
 import { notifyIdentityChange } from '@shared/session';
@@ -65,7 +66,7 @@ function wasSwappedToLocal(trackId: TrackId): boolean {
   return session.swaps.has(trackId);
 }
 
-const { __player } = jest.requireMock('react-native-track-player');
+const __player = trackPlayerDoubleOf(jest.requireMock('react-native-track-player'));
 const { __http } = require('@testing/doubles/fetch.js');
 
 describe('the audio cache invalidator the service registers', () => {
@@ -107,11 +108,7 @@ describe('native PlaybackError handling', () => {
 
   async function playbackErrorHandler(): Promise<PlaybackErrorHandler> {
     await playbackService();
-    const registration = __player
-      .calls('addEventListener')
-      .find(([event]: [unknown]) => event === Event.PlaybackError);
-    if (!registration) throw new Error('no PlaybackError listener was registered');
-    return registration[1];
+    return listenerFor(Event.PlaybackError);
   }
 
   afterEach(() => {
@@ -149,7 +146,7 @@ describe('native PlaybackError handling', () => {
       useQueueStore.getState().loadQueue([track], 0, null);
       const handler = await playbackErrorHandler();
 
-      const nativeEvent: Parameters<typeof handler>[0] = JSON.parse(
+      const nativeEvent = parseJson<Parameters<typeof handler>[0]>(
         JSON.stringify({ code, message }),
       );
       handler(nativeEvent);
@@ -191,7 +188,7 @@ describe('native PlaybackError handling', () => {
       const track = previewTrack();
       useQueueStore.getState().loadQueue([track], 0, null);
       const handler = await playbackErrorHandler();
-      const nativeEvent: Parameters<typeof handler>[0] = JSON.parse(
+      const nativeEvent = parseJson<Parameters<typeof handler>[0]>(
         JSON.stringify({ code, message }),
       );
       handler(nativeEvent);
@@ -341,11 +338,7 @@ describe('native PlaybackError handling', () => {
 describe('RemoteDuck interruption handling', () => {
   async function remoteDuckHandler(): Promise<(data: RemoteDuckEvent) => void> {
     await playbackService();
-    const registration = __player
-      .calls('addEventListener')
-      .find(([event]: [unknown]) => event === Event.RemoteDuck);
-    if (!registration) throw new Error('no RemoteDuck listener was registered');
-    return registration[1];
+    return listenerFor(Event.RemoteDuck);
   }
 
   describe('playbackService — RemoteDuck resumes playback after an interruption', () => {
@@ -423,11 +416,7 @@ describe('remote skip commands', () => {
 
   async function remoteHandler(event: unknown): Promise<() => void> {
     await playbackService();
-    const registration = __player
-      .calls('addEventListener')
-      .find(([registered]: [unknown]) => registered === event);
-    if (!registration) throw new Error(`no ${String(event)} listener was registered`);
-    return registration[1];
+    return listenerFor(String(event));
   }
 
   function settled(): Promise<void> {
@@ -544,11 +533,7 @@ describe('playbackService — handler rejections are reported, not left unhandle
 
   async function handlerFor(event: unknown): Promise<(data?: unknown) => void> {
     await playbackService();
-    const registration = __player
-      .calls('addEventListener')
-      .find(([registered]: [unknown]) => registered === event);
-    if (!registration) throw new Error(`no ${String(event)} listener was registered`);
-    return registration[1];
+    return listenerFor(String(event));
   }
 
   async function settle(): Promise<void> {
@@ -640,7 +625,7 @@ describe('playbackService — handler rejections are reported, not left unhandle
   });
 
   it('logs a redacted warning and counts a failed audio recovery', async () => {
-    __http.replyAll({ status: 500, body: 'https://cdn.example/a.mp3?X-Amz-Signature=deadbeef' });
+    __http.replyAll({ status: 500, json: 'https://cdn.example/a.mp3?X-Amz-Signature=deadbeef' });
     const onError = await handlerFor(Event.PlaybackError);
 
     onError({ code: 'android-io-bad-http-status', message: 'Response code: 403' });
@@ -682,7 +667,7 @@ describe('the widget snapshot publisher the service starts at boot', () => {
       );
     await flushPromises();
 
-    const published = snapshots.map((json) => JSON.parse(json));
+    const published = snapshots.map((json) => parseJson(json));
     expect(published).toContainEqual(
       expect.objectContaining({
         signedIn: true,

@@ -67,7 +67,9 @@ describe('what an operational event carries to the telemetry route', () => {
       },
     });
 
-    const sent = JSON.parse(__http.last().body);
+    const sent = parseJson<{ correlation_id: string; payload: Record<string, unknown> }>(
+      __http.last().body,
+    );
     expect(__http.last().path).toBe(TELEMETRY_PATH);
     expect(sent.correlation_id).toBe('c-1');
     expect(sent.payload).toEqual({

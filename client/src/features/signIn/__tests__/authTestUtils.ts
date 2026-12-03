@@ -20,7 +20,13 @@ import { supabaseAuthReasons } from '@features/signIn/adapters/supabase/authErro
 import type { AuthLinkIntent } from '@features/signIn/core/parseAuthLink';
 import { partialOf } from '@testing/typedDoubles';
 
-const ensureAppAuthClient: () => void = require('@testing/appAuthClient.js').ensureAppAuthClient;
+const appAuthClientModule: unknown = require('@testing/appAuthClient.js');
+
+function ensureAppAuthClient(): void {
+  const ensure: unknown = Reflect.get(Object(appAuthClientModule), 'ensureAppAuthClient');
+  if (typeof ensure !== 'function') throw new Error('appAuthClient.js has no ensureAppAuthClient');
+  Reflect.apply(ensure, undefined, []);
+}
 
 type SupabaseAuthClient = typeof supabase.auth;
 type AuthClient = ReturnType<typeof authIntentClient>;
@@ -88,7 +94,7 @@ export type AuthPortMock = AuthReasons & {
 export function createAuthPortMock(): AuthPortMock {
   return {
     ...supabaseAuthReasons,
-    reportSignInFailure: jest.fn(),
+    reportSignInFailure: jest.fn<void, Parameters<AuthPort['reportSignInFailure']>>(),
   };
 }
 
@@ -98,8 +104,14 @@ export type AuthBrowserMock = {
 
 export function createAuthBrowserMock(): AuthBrowserMock {
   return {
-    openAuthSession: jest.fn(),
-    dismissAuthSession: jest.fn(),
+    openAuthSession: jest.fn<
+      ReturnType<AuthBrowser['openAuthSession']>,
+      Parameters<AuthBrowser['openAuthSession']>
+    >(),
+    dismissAuthSession: jest.fn<
+      ReturnType<AuthBrowser['dismissAuthSession']>,
+      Parameters<AuthBrowser['dismissAuthSession']>
+    >(),
   };
 }
 

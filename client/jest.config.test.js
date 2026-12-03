@@ -20,6 +20,20 @@ describe('jest worker memory', () => {
   });
 });
 
+describe('jest image assets', () => {
+  it('maps a required png to a number in both projects, as Metro does, ahead of the path aliases', () => {
+    for (const project of config.projects) {
+      const patterns = Object.keys(project.moduleNameMapper);
+      const png = patterns.find((pattern) => new RegExp(pattern).test('@assets/artwork.png'));
+      assert.strictEqual(png, '\\.png$');
+      assert.strictEqual(
+        typeof require(project.moduleNameMapper[png].replace('<rootDir>', __dirname)),
+        'number',
+      );
+    }
+  });
+});
+
 describe('jest transform', () => {
   it('runs the React Compiler in both projects, so tests exercise the code the app ships', () => {
     for (const project of config.projects) {

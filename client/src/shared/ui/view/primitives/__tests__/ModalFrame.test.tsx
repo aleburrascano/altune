@@ -1,6 +1,7 @@
 import { StyleSheet, Text } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ModalFrame, type KeyboardAvoiding } from '@shared/ui';
+import { propOf } from '@testing/nodeProps';
 
 function renderFrame(
   variant: 'center' | 'sheet' | 'popover' = 'center',
@@ -49,7 +50,9 @@ describe('ModalFrame', () => {
 
   it('closes on the Android back button', () => {
     const onClose = renderFrame();
-    screen.getByTestId('frame').props.onRequestClose();
+    const requestClose = propOf(screen.getByTestId('frame'), 'onRequestClose');
+    if (typeof requestClose !== 'function') throw new Error('the frame has no onRequestClose');
+    Reflect.apply(requestClose, undefined, []);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

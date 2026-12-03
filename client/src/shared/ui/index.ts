@@ -36,6 +36,7 @@ export { Sidebar } from '@shared/ui/view/navigation/Sidebar';
 export { darkTheme } from '@shared/ui/core/theme/theme';
 export { HorizontalRail } from '@shared/ui/view/primitives/HorizontalRail';
 export { Artwork } from '@shared/ui/view/primitives/Artwork';
+export { ARTWORK_PLACEHOLDER } from '@shared/ui/view/primitives/artworkPlaceholder';
 export { Tappable } from '@shared/ui/view/primitives/Tappable';
 export { usePressableInteraction } from '@shared/ui/view/primitives/usePressableInteraction';
 export type { PressableInteractionState } from '@shared/ui/view/primitives/usePressableInteraction';

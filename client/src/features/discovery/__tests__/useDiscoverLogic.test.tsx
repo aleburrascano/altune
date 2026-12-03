@@ -12,7 +12,7 @@ import { resultFixture } from '@features/discovery/__tests__/fixtures';
 import { signInTestUser } from '@testing/signInTestUser';
 import type { DiscoverPort } from '@features/discovery/ports/ports';
 import type { DiscoverySearchResponse, SearchHistoryItem } from '@shared/catalog';
-import { fieldOf } from '@testing/typedDoubles';
+import { fieldOf, parseJson } from '@testing/typedDoubles';
 import { discoverEnv, type TestEnv } from '@features/discovery/__tests__/discoverEnv';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
@@ -275,7 +275,7 @@ describe('useDiscoverLogic recovers from failures', () => {
     const requests: { path: string; body: string }[] = __http.requests;
     return requests
       .filter((request) => isEventPath(request.path))
-      .map((request): ClearHistoryEvent => JSON.parse(request.body))
+      .map((request) => parseJson<ClearHistoryEvent>(request.body))
       .filter((event) => event.payload?.source === 'clear_history');
   }
 
@@ -698,7 +698,7 @@ describe('useDiscoverLogic submit and history', () => {
       await settle();
     }
 
-    expect(portRecordHistory.mock.calls.map(([q]) => q)).toEqual([
+    expect(portRecordHistory.mock.calls.map(([q]: unknown[]) => q)).toEqual([
       'radiohead',
       'portishead',
       'radiohead',
@@ -891,8 +891,8 @@ describe('useDiscoverLogic keeps the previous results while the next search load
 
 describe('useDiscoverLogic asks for suggestions only while they can be shown', () => {
   const SUGGEST_SETTLED_MS = 250;
-  function suggestedQueries(): string[] {
-    return portSuggest.mock.calls.map(([p]) => p.q);
+  function suggestedQueries(): unknown[] {
+    return portSuggest.mock.calls.map(([p]: unknown[]) => fieldOf(p, 'q'));
   }
 
   beforeEach(() => {

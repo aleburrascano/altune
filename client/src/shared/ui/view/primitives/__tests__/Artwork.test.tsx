@@ -1,18 +1,18 @@
 import { render, screen } from '@testing-library/react-native';
 
 import { Artwork } from '@shared/ui';
+import { propOf } from '@testing/nodeProps';
+import { fieldOf } from '@testing/typedDoubles';
 
 const COVER = 'https://cdn.altune.test/cover.jpg';
 
 function sourceUris(source: unknown): unknown[] {
-  const entries = Array.isArray(source) ? source : [source];
-  return entries.map((entry) =>
-    entry != null && typeof entry === 'object' && 'uri' in entry ? entry.uri : undefined,
-  );
+  const entries: unknown[] = Array.isArray(source) ? source : [source];
+  return entries.map((entry) => fieldOf(entry, 'uri'));
 }
 
-function artworkSource() {
-  return screen.getByTestId('artwork').props.source;
+function artworkSource(): unknown {
+  return propOf(screen.getByTestId('artwork'), 'source');
 }
 
 describe('Artwork(): a null uri never retains the previously shown cover', () => {
@@ -33,7 +33,7 @@ describe('Artwork(): a null uri never retains the previously shown cover', () =>
 
   it('remounts on uri change so a recycled instance cannot keep the old bitmap', () => {
     const { rerender } = render(<Artwork uri={COVER} />);
-    const coveredKey = screen.getByTestId('artwork').props.source;
+    const coveredKey = artworkSource();
 
     rerender(<Artwork uri={null} />);
 

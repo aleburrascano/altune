@@ -1,6 +1,6 @@
 import { ApiError, NetworkError } from '@shared/apiClient';
 import * as SecureStore from 'expo-secure-store';
-import { partialOf } from '@testing/typedDoubles';
+import { parseJson, partialOf } from '@testing/typedDoubles';
 
 import { signInTestUser } from '@testing/signInTestUser';
 
@@ -14,7 +14,7 @@ import { EVENT_ROUTES } from '@testing/eventRoutes';
 const { __http } = require('@testing/doubles/fetch.js');
 
 function sentBody(): DiscoveryEvent {
-  return JSON.parse(__http.last().body);
+  return parseJson<DiscoveryEvent>(__http.last().body);
 }
 
 beforeEach(async () => {

@@ -91,8 +91,8 @@ async function fakeFetch(url, init = {}) {
     query: String(url).includes('?') ? String(url).slice(String(url).indexOf('?') + 1) : '',
     method,
     headers: headersOf(init),
-    body: init.body,
-    signal,
+    body: typeof init.body === 'string' ? init.body : '',
+    signal: signal ?? new AbortController().signal,
   });
 
   const rule = takeRule(method, path) ?? fallback;
@@ -175,7 +175,9 @@ const __http = {
   requests,
 
   last() {
-    return requests[requests.length - 1];
+    const request = requests.at(-1);
+    if (request === undefined) throw new Error('http double: no request was made');
+    return request;
   },
 
   countFor(spec) {

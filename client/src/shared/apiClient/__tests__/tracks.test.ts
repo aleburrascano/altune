@@ -10,7 +10,8 @@ import {
   parseTrackResponse,
   parseTrackResponseLenient,
 } from '@shared/apiClient';
-import { instanceOrFail, partialOf, unvalidatedTrackId } from '@testing/typedDoubles';
+import { cryptoDouble } from '@testing/fakes/cryptoDouble';
+import { instanceOrFail, parseJson, partialOf, unvalidatedTrackId } from '@testing/typedDoubles';
 import {
   type CreateTrackRequest,
   type FeaturedArtist,
@@ -25,7 +26,7 @@ import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
 import { flushPromises } from '@testing/flushPromises';
 
 const { __http } = require('@testing/doubles/fetch.js');
-const { __crypto } = require('expo-crypto');
+const __crypto = cryptoDouble;
 
 const MAX_ALL_TRACKS = 10_000;
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -183,7 +184,7 @@ describe('createTrack', () => {
     expect(request.method).toBe('POST');
     expect(request.path).toBe('/v1/tracks');
     expect(request.headers['Content-Type']).toBe('application/json');
-    const sent = JSON.parse(request.body);
+    const sent = parseJson<Record<string, unknown>>(request.body);
     expect(sent.featured_artists).toBeUndefined();
     expect(sent.source_url).toBeUndefined();
     expect(sent.title).toBe('Kid A');
@@ -229,7 +230,7 @@ describe('createTrack', () => {
       source_url: 'https://example.com/track',
     });
 
-    const sent = JSON.parse(__http.last().body);
+    const sent = parseJson<Record<string, unknown>>(__http.last().body);
     expect(sent.featured_artists).toEqual(featured);
     expect(sent.source_url).toBe('https://example.com/track');
   });
@@ -476,7 +477,7 @@ describe('getAllTracks', () => {
 
     expect(all.items.map((t) => t.id)).toEqual(['a', 'b', 'c']);
     expect(__http.countFor('GET /v1/tracks')).toBe(2);
-    expect(new URLSearchParams(__http.requests[1].query).get('offset')).toBe('2');
+    expect(new URLSearchParams(__http.requests[1]?.query).get('offset')).toBe('2');
   });
 
   it('requests the server cap as the page size, so a whole library is at most a few calls', async () => {
@@ -733,7 +734,18 @@ describe('getAllTracks truncation and cancellation', () => {
   describe('with the React Native AbortController polyfill', () => {
     function polyfillController(): AbortController {
       const { AbortController: Polyfill } = require('abort-controller/dist/abort-controller');
-      return new Polyfill();
+      const controller: unknown = new Polyfill();
+      if (!isAbortController(controller)) throw new Error('the polyfill is not an AbortController');
+      return controller;
+    }
+
+    function isAbortController(value: unknown): value is AbortController {
+      return (
+        typeof value === 'object' &&
+        value !== null &&
+        typeof Reflect.get(value, 'abort') === 'function' &&
+        typeof Reflect.get(value, 'signal') === 'object'
+      );
     }
 
     it('returns every item across pages', async () => {

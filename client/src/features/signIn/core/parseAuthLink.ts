@@ -17,14 +17,14 @@ export type AuthLinkIntent =
 
 type SpendableLinkKind = Exclude<AuthLinkIntent['kind'], 'ignored'>;
 
-const PATH_TO_KIND: Record<string, SpendableLinkKind> = Object.assign(Object.create(null), {
-  [LINK_PATH.recovery]: 'recovery',
-  [LINK_PATH.confirm]: 'confirm',
-  [LINK_PATH.oauth]: 'oauth',
-});
+const PATH_TO_KIND = new Map<string, SpendableLinkKind>([
+  [LINK_PATH.recovery, 'recovery'],
+  [LINK_PATH.confirm, 'confirm'],
+  [LINK_PATH.oauth, 'oauth'],
+]);
 
 function lookupKind(path: string): SpendableLinkKind | undefined {
-  return PATH_TO_KIND[path];
+  return PATH_TO_KIND.get(path);
 }
 
 function parseParamSegment(segment: string, into: AuthLinkParams, seen: number): number | false {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { parseJson, recordedRequests } from '@testing/typedDoubles';
+import { parseJson, recordedRequests, requestWhere } from '@testing/typedDoubles';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import fc from 'fast-check';
@@ -1784,10 +1784,8 @@ describe('create', () => {
         await result.current.mutateAsync('Road Trip Mix');
       });
 
-      const request = __http.requests.find(
-        (r: { method: string; path: string }) => r.method === 'POST' && r.path === '/v1/playlists',
-      );
-      expect(JSON.parse(request.body)).toEqual({ name: 'Road Trip Mix' });
+      const request = requestWhere((r) => r.method === 'POST' && r.path === '/v1/playlists');
+      expect(parseJson(request.body)).toEqual({ name: 'Road Trip Mix' });
     });
 
     it('useCreatePlaylistWithTracks POSTs the exact { name } create body and the exact { track_ids } add body, neither an empty one', async () => {
@@ -1808,15 +1806,12 @@ describe('create', () => {
         });
       });
 
-      const createRequest = __http.requests.find(
-        (r: { method: string; path: string }) => r.method === 'POST' && r.path === '/v1/playlists',
+      const createRequest = requestWhere((r) => r.method === 'POST' && r.path === '/v1/playlists');
+      const addRequest = requestWhere(
+        (r) => r.method === 'POST' && r.path === '/v1/playlists/p1/tracks/batch',
       );
-      const addRequest = __http.requests.find(
-        (r: { method: string; path: string }) =>
-          r.method === 'POST' && r.path === '/v1/playlists/p1/tracks/batch',
-      );
-      expect(JSON.parse(createRequest.body)).toEqual({ name: 'Road Trip Mix' });
-      expect(JSON.parse(addRequest.body)).toEqual({ track_ids: ['t1', 't2'] });
+      expect(parseJson(createRequest.body)).toEqual({ name: 'Road Trip Mix' });
+      expect(parseJson(addRequest.body)).toEqual({ track_ids: ['t1', 't2'] });
     });
   });
 });

@@ -7,17 +7,17 @@ import { httpAuthPort } from '@features/signIn/adapters/http/signInHttp';
 import { createSupabaseAuthMock } from '@features/signIn/__tests__/authTestUtils';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
-import { installFetch } from '@testing/typedDoubles';
+import { installFetch, parseJson, partialOf, presentOrFail } from '@testing/typedDoubles';
 
 const { reportSignInFailure } = httpAuthPort;
 const { getSession } = createSupabaseAuthMock('getSession');
 
 const realFetch = global.fetch;
-const fetchMock = jest.fn();
+const fetchMock = jest.fn<Promise<unknown>, [string, RequestInit | undefined]>();
 
 beforeEach(() => {
   fetchMock.mockReset().mockResolvedValue({ status: 204 });
-  installFetch((url, init) => fetchMock(url, init));
+  installFetch((url, init) => partialOf<Promise<Response>>(fetchMock(url, init)));
   getSession.mockResolvedValue({ data: { session: { access_token: 'tok' } }, error: null });
 });
 
@@ -30,14 +30,14 @@ describe('reportSignInFailure: the anonymous pre-session report', () => {
     reportSignInFailure('invalid_credentials');
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0];
+    const [url, init] = presentOrFail(fetchMock.mock.calls[0]);
     expect(url).toBe(`${apiBase()}/v1/public/auth-failures`);
-    expect(init.method).toBe('POST');
-    expect(JSON.parse(init.body)).toEqual({
+    expect(init?.method).toBe('POST');
+    expect(parseJson(String(init?.body))).toEqual({
       reason: 'invalid_credentials',
       app_version: appVersion(),
     });
-    expect(Object.keys(init.headers).map((h) => h.toLowerCase())).toEqual(['content-type']);
+    expect([...new Headers(init?.headers).keys()]).toEqual(['content-type']);
   });
 
   it.each([
@@ -68,7 +68,7 @@ describe('reportSignInFailure: the anonymous pre-session report', () => {
     fetchMock.mockReturnValue(new Promise(() => undefined));
 
     reportSignInFailure('network');
-    const signal: AbortSignal = fetchMock.mock.calls[0][1].signal;
+    const signal = presentOrFail(fetchMock.mock.calls[0]?.[1]?.signal);
     expect(signal.aborted).toBe(false);
     jest.advanceTimersByTime(5_000);
 
