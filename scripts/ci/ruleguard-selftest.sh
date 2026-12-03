@@ -80,6 +80,10 @@ flagged_by() {
   return 1
 }
 
+package_clause_only() {
+  ! grep -qvE '^(package [A-Za-z0-9_]+)?[[:space:]]*$' "$1"
+}
+
 flagged_at_all() {
   local file=$1 path
   while IFS=$'\t' read -r path _; do
@@ -89,10 +93,14 @@ flagged_at_all() {
 }
 
 for rule in "${rules[@]}"; do
+  real_probes=0
   while IFS= read -r file; do
     [ -n "$file" ] || continue
+    ! package_clause_only "$file" || continue
+    real_probes=$((real_probes + 1))
     flagged_by "$file" "$rule" || problems+=("rule $rule: probe $file is not flagged by it. The rule stopped matching, or it never loads its types (a missing m.Import)")
   done <<<"${probe_files[$rule]}"
+  [ -z "${probe_files[$rule]}" ] || [ "$real_probes" -gt 0 ] || problems+=("rule $rule: its probe folder holds only package clauses, so nothing is a probe")
   while IFS= read -r file; do
     [ -n "$file" ] || continue
     ! flagged_at_all "$file" || problems+=("rule $rule: near miss $file is flagged but must pass")

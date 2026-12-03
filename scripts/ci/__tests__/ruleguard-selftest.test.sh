@@ -45,7 +45,7 @@ RULES
 add_fixture() {
   local rule=$1 kind=$2 file=$3 base=${4:-services/go-api/_rules}
   mkdir -p "$repo/$base/testdata/ruleguard/$rule/$kind"
-  printf 'package %s\n' "$kind" >"$repo/$base/testdata/ruleguard/$rule/$kind/$file"
+  printf 'package %s\n\nvar x = 1\n' "$kind" >"$repo/$base/testdata/ruleguard/$rule/$kind/$file"
 }
 
 finding() {
@@ -118,6 +118,21 @@ add_fixture alpha probe p.go services/go-api/internal/search
 finding internal/search/testdata/ruleguard/alpha/probe/p.go "use alpha"
 finding _rules/testdata/ruleguard/beta/probe/p.go "use beta"
 t 0 "a probe in another package's testdata folder counts, so a rule on a package's internal types keeps its fixtures beside it" "2 rules"
+
+new_repo
+both_flagged
+printf 'package probe\n' >"$repo/services/go-api/_rules/testdata/ruleguard/alpha/probe/unit.go"
+t 0 "a probe folder file that holds only a package clause is the unit the test files are named after, not a probe" "2 rules"
+
+new_repo
+both_flagged
+printf 'package probe\n' >"$repo/services/go-api/_rules/testdata/ruleguard/beta/probe/p.go"
+t 1 "a probe folder with only package clauses has no probe" "rule beta: its probe folder holds only package clauses"
+
+new_repo
+both_flagged
+printf 'package probe\n\nvar x = 1\n' >"$repo/services/go-api/_rules/testdata/ruleguard/alpha/probe/unit.go"
+t 1 "a probe folder file with code in it must be flagged" "rule alpha: probe _rules/testdata/ruleguard/alpha/probe/unit.go is not flagged by it"
 
 new_repo
 both_flagged
