@@ -62,8 +62,12 @@ func LibraryLensContract(t *testing.T, newRepo func(t *testing.T) LibraryLensUnd
 	t.Run("artists never include another user's", suite.artistsAreIsolatedPerUser)
 }
 
-func (s *libraryLensSuite) at(offset time.Duration) time.Time {
-	return s.base.Add(offset)
+func (s *libraryLensSuite) hoursAgo(n int) time.Time {
+	return s.base.Add(-time.Duration(n) * time.Hour)
+}
+
+func (s *libraryLensSuite) minutesAgo(n int) time.Time {
+	return s.base.Add(-time.Duration(n) * time.Minute)
 }
 
 func lensAdd(t *testing.T, repo LibraryLensUnderTest, userId sharedids.UserId, spec lensTrack) *domain.Track {
@@ -220,9 +224,9 @@ func (s *libraryLensSuite) tracksSortByEachOrder(t *testing.T) {
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
 	lensAddAll(t, repo, userId, []lensTrack{
-		{title: "Alpha", artist: "Artist A", album: "Alpha Album", year: new(2000), addedAt: s.at(-3 * time.Hour)},
-		{title: "bravo", artist: "Artist B", album: "Bravo Album", year: new(2020), addedAt: s.at(-2 * time.Hour)},
-		{title: "Charlie", artist: "Artist C", album: "Charlie Album", addedAt: s.at(-time.Hour)},
+		{title: "Alpha", artist: "Artist A", album: "Alpha Album", year: new(2000), addedAt: s.hoursAgo(3)},
+		{title: "bravo", artist: "Artist B", album: "Bravo Album", year: new(2020), addedAt: s.hoursAgo(2)},
+		{title: "Charlie", artist: "Artist C", album: "Charlie Album", addedAt: s.hoursAgo(1)},
 	})
 
 	cases := []struct {
@@ -246,10 +250,10 @@ func (s *libraryLensSuite) tracksTiedOnSortKeyOrderByIdDescending(t *testing.T) 
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
 	tracks := lensAddAll(t, repo, userId, []lensTrack{
-		{title: "Same", artist: "Artist 1", album: "One", year: new(2000), addedAt: s.at(-time.Hour)},
-		{title: "SAME", artist: "Artist 2", album: "Two", year: new(2000), addedAt: s.at(-time.Hour)},
-		{title: "same", artist: "Artist 3", album: "Three", year: new(2000), addedAt: s.at(-time.Hour)},
-		{title: "Same", artist: "Artist 4", album: "Four", year: new(2000), addedAt: s.at(-time.Hour)},
+		{title: "Same", artist: "Artist 1", album: "One", year: new(2000), addedAt: s.hoursAgo(1)},
+		{title: "SAME", artist: "Artist 2", album: "Two", year: new(2000), addedAt: s.hoursAgo(1)},
+		{title: "same", artist: "Artist 3", album: "Three", year: new(2000), addedAt: s.hoursAgo(1)},
+		{title: "Same", artist: "Artist 4", album: "Four", year: new(2000), addedAt: s.hoursAgo(1)},
 	})
 	want := idsDescending(tracks)
 
@@ -267,7 +271,7 @@ func (s *libraryLensSuite) tracksPageWithExactTotal(t *testing.T) {
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
 	for i, title := range []string{"Moon One", "Sun Two", "Moon Three", "Sun Four", "Moon Five"} {
-		lensAdd(t, repo, userId, lensTrack{title: title, artist: "Artist", album: "Album", addedAt: s.at(time.Duration(-i) * time.Minute)})
+		lensAdd(t, repo, userId, lensTrack{title: title, artist: "Artist", album: "Album", addedAt: s.minutesAgo(i)})
 	}
 
 	cases := []struct {
@@ -304,7 +308,7 @@ func (s *libraryLensSuite) trackPagesWalkTheLibraryOnce(t *testing.T) {
 	var tracks []*domain.Track
 	for i := range 9 {
 		tracks = append(tracks, lensAdd(t, repo, userId, lensTrack{
-			title: "Song " + string(rune('A'+i)), artist: "Artist", album: "Album", addedAt: s.at(time.Duration(i) * time.Minute),
+			title: "Song " + string(rune('A'+i)), artist: "Artist", album: "Album", addedAt: s.minutesAgo(-i),
 		}))
 	}
 
@@ -329,12 +333,12 @@ func (s *libraryLensSuite) tracksSearchIsCaseInsensitiveAndLiteral(t *testing.T)
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
 	lensAddAll(t, repo, userId, []lensTrack{
-		{title: "Concert 50% Discount", artist: "Promo", album: "Deals", addedAt: s.at(-4 * time.Hour)},
-		{title: "Concert 5000 Seats", artist: "Venue", album: "Deals", addedAt: s.at(-3 * time.Hour)},
-		{title: "Nightfall", artist: "The BEATLES", album: "Revolver", addedAt: s.at(-2 * time.Hour)},
-		{title: "Under_score", artist: "Marks", album: "Symbols", addedAt: s.at(-time.Hour)},
-		{title: "UnderXscore", artist: "Marks", album: "Symbols", addedAt: s.at(-30 * time.Minute)},
-		{title: `Back\slash`, artist: "Marks", album: "Symbols", addedAt: s.at(-20 * time.Minute)},
+		{title: "Concert 50% Discount", artist: "Promo", album: "Deals", addedAt: s.hoursAgo(4)},
+		{title: "Concert 5000 Seats", artist: "Venue", album: "Deals", addedAt: s.hoursAgo(3)},
+		{title: "Nightfall", artist: "The BEATLES", album: "Revolver", addedAt: s.hoursAgo(2)},
+		{title: "Under_score", artist: "Marks", album: "Symbols", addedAt: s.hoursAgo(1)},
+		{title: "UnderXscore", artist: "Marks", album: "Symbols", addedAt: s.minutesAgo(30)},
+		{title: `Back\slash`, artist: "Marks", album: "Symbols", addedAt: s.minutesAgo(20)},
 	})
 
 	cases := []struct {
@@ -375,9 +379,9 @@ func (s *libraryLensSuite) tracksOfEmptyLibraryAreEmpty(t *testing.T) {
 func (s *libraryLensSuite) tracksAreIsolatedPerUser(t *testing.T) {
 	repo := s.newRepo(t)
 	mine, theirs := randomIDs.NewUserId(), randomIDs.NewUserId()
-	lensAdd(t, repo, mine, lensTrack{title: "Mine Shared", artist: "Artist", album: "Album", addedAt: s.at(-time.Hour)})
-	lensAdd(t, repo, theirs, lensTrack{title: "Theirs Shared", artist: "Artist", album: "Album", addedAt: s.at(-time.Minute)})
-	lensAdd(t, repo, theirs, lensTrack{title: "Theirs Only", artist: "Other", album: "Other", addedAt: s.at(-2 * time.Minute)})
+	lensAdd(t, repo, mine, lensTrack{title: "Mine Shared", artist: "Artist", album: "Album", addedAt: s.hoursAgo(1)})
+	lensAdd(t, repo, theirs, lensTrack{title: "Theirs Shared", artist: "Artist", album: "Album", addedAt: s.minutesAgo(1)})
+	lensAdd(t, repo, theirs, lensTrack{title: "Theirs Only", artist: "Other", album: "Other", addedAt: s.minutesAgo(2)})
 
 	got, total := s.listTracks(t, repo, mine, domain.LibraryQuery{Sort: domain.SortRecent, Limit: 100})
 	expectStrings(t, "my tracks", trackTitles(got), []string{"Mine Shared"})
@@ -394,9 +398,9 @@ func (s *libraryLensSuite) albumsSortByEachOrder(t *testing.T) {
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
 	lensAddAll(t, repo, userId, []lensTrack{
-		{title: "t1", artist: "Zed", album: "Avenue", year: new(1990), addedAt: s.at(-3 * time.Hour)},
-		{title: "t2", artist: "Amy", album: "Zephyr", year: new(2010), addedAt: s.at(-time.Hour)},
-		{title: "t3", artist: "Bob", album: "Melody", addedAt: s.at(-2 * time.Hour)},
+		{title: "t1", artist: "Zed", album: "Avenue", year: new(1990), addedAt: s.hoursAgo(3)},
+		{title: "t2", artist: "Amy", album: "Zephyr", year: new(2010), addedAt: s.hoursAgo(1)},
+		{title: "t3", artist: "Bob", album: "Melody", addedAt: s.hoursAgo(2)},
 	})
 
 	cases := []struct {
@@ -418,7 +422,7 @@ func (s *libraryLensSuite) tiedAlbumFixture(t *testing.T) (LibraryLensUnderTest,
 	var keys []string
 	for i := range 26 {
 		artist := "Artist " + string(rune('A'+i))
-		lensAdd(t, repo, userId, lensTrack{title: "t" + strconv.Itoa(i), artist: artist, album: "Greatest Hits", year: new(2000), addedAt: s.at(-time.Hour)})
+		lensAdd(t, repo, userId, lensTrack{title: "t" + strconv.Itoa(i), artist: artist, album: "Greatest Hits", year: new(2000), addedAt: s.hoursAgo(1)})
 		keys = append(keys, "greatest hits|||"+strings.ToLower(artist))
 	}
 	return repo, userId, keys
@@ -438,9 +442,9 @@ func (s *libraryLensSuite) albumsPageByLimitAndOffset(t *testing.T) {
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
 	lensAddAll(t, repo, userId, []lensTrack{
-		{title: "l1", artist: "Ann", album: "Album One", addedAt: s.at(-3 * time.Hour)},
-		{title: "l2", artist: "Ben", album: "Album Two", addedAt: s.at(-2 * time.Hour)},
-		{title: "l3", artist: "Cal", album: "Album Three", addedAt: s.at(-time.Hour)},
+		{title: "l1", artist: "Ann", album: "Album One", addedAt: s.hoursAgo(3)},
+		{title: "l2", artist: "Ben", album: "Album Two", addedAt: s.hoursAgo(2)},
+		{title: "l3", artist: "Cal", album: "Album Three", addedAt: s.hoursAgo(1)},
 	})
 
 	expectThreeGroupPages(t, []string{"Album Three", "Album Two", "Album One"}, func(limit, offset int) []string {
@@ -458,10 +462,10 @@ func (s *libraryLensSuite) albumsCoalesceVariants(t *testing.T) {
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
 	lensAddAll(t, repo, userId, []lensTrack{
-		{title: "one", artist: "The Beatles", album: "Revolver", addedAt: s.at(-3 * time.Hour)},
-		{title: "two", artist: "THE BEATLES", album: "REVOLVER", year: new(1965), artwork: new("art-old"), addedAt: s.at(-2 * time.Hour)},
-		{title: "three", artist: "the  beatles", album: "revolver ", year: new(1966), artwork: new("art-new"), addedAt: s.at(-90 * time.Minute)},
-		{title: "four", artist: "the beatles", album: "Revolver", addedAt: s.at(-time.Hour)},
+		{title: "one", artist: "The Beatles", album: "Revolver", addedAt: s.hoursAgo(3)},
+		{title: "two", artist: "THE BEATLES", album: "REVOLVER", year: new(1965), artwork: new("art-old"), addedAt: s.hoursAgo(2)},
+		{title: "three", artist: "the  beatles", album: "revolver ", year: new(1966), artwork: new("art-new"), addedAt: s.minutesAgo(90)},
+		{title: "four", artist: "the beatles", album: "Revolver", addedAt: s.hoursAgo(1)},
 	})
 
 	groups := s.listAlbums(t, repo, userId, domain.LibraryQuery{Sort: domain.SortRecent})
@@ -478,8 +482,8 @@ func (s *libraryLensSuite) albumsCoalesceVariants(t *testing.T) {
 	if g.TrackCount != 4 {
 		t.Errorf("TrackCount = %d, want 4", g.TrackCount)
 	}
-	if !g.MostRecentAddedAt.Equal(s.at(-time.Hour)) {
-		t.Errorf("MostRecentAddedAt = %v, want %v", g.MostRecentAddedAt, s.at(-time.Hour))
+	if !g.MostRecentAddedAt.Equal(s.hoursAgo(1)) {
+		t.Errorf("MostRecentAddedAt = %v, want %v", g.MostRecentAddedAt, s.hoursAgo(1))
 	}
 	if g.ArtworkURL == nil || *g.ArtworkURL != "art-new" {
 		t.Errorf("ArtworkURL = %v, want art-new, the latest known", g.ArtworkURL)
@@ -493,10 +497,10 @@ func (s *libraryLensSuite) albumsGroupByAlbumArtist(t *testing.T) {
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
 	lensAddAll(t, repo, userId, []lensTrack{
-		{title: "c1", artist: "Adele", album: "Now 100", albumArtist: new("Various Artists"), addedAt: s.at(-4 * time.Hour)},
-		{title: "c2", artist: "Drake", album: "Now 100", albumArtist: new("Various Artists"), addedAt: s.at(-3 * time.Hour)},
-		{title: "h1", artist: "Queen", album: "Greatest Hits", addedAt: s.at(-2 * time.Hour)},
-		{title: "h2", artist: "ABBA", album: "Greatest Hits", addedAt: s.at(-time.Hour)},
+		{title: "c1", artist: "Adele", album: "Now 100", albumArtist: new("Various Artists"), addedAt: s.hoursAgo(4)},
+		{title: "c2", artist: "Drake", album: "Now 100", albumArtist: new("Various Artists"), addedAt: s.hoursAgo(3)},
+		{title: "h1", artist: "Queen", album: "Greatest Hits", addedAt: s.hoursAgo(2)},
+		{title: "h2", artist: "ABBA", album: "Greatest Hits", addedAt: s.hoursAgo(1)},
 	})
 
 	groups := s.listAlbums(t, repo, userId, domain.LibraryQuery{Sort: domain.SortAlphabetical})
@@ -518,12 +522,12 @@ func (s *libraryLensSuite) albumsSearch(t *testing.T) {
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
 	lensAddAll(t, repo, userId, []lensTrack{
-		{title: "s1", artist: "Solo Artist", album: "Blue Skies", addedAt: s.at(-5 * time.Hour)},
-		{title: "Hidden Gem", artist: "Session Player", album: "Compiled", albumArtist: new("Various Composers"), addedAt: s.at(-4 * time.Hour)},
-		{title: "c1", artist: "Adele", album: "Now 100", albumArtist: new("Various Artists"), addedAt: s.at(-3 * time.Hour)},
-		{title: "c2", artist: "Drake", album: "Now 100", albumArtist: new("Various Artists"), addedAt: s.at(-2 * time.Hour)},
-		{title: "p1", artist: "Promo", album: "100% Hits", addedAt: s.at(-time.Hour)},
-		{title: "p2", artist: "Promo", album: "100 Hits", addedAt: s.at(-30 * time.Minute)},
+		{title: "s1", artist: "Solo Artist", album: "Blue Skies", addedAt: s.hoursAgo(5)},
+		{title: "Hidden Gem", artist: "Session Player", album: "Compiled", albumArtist: new("Various Composers"), addedAt: s.hoursAgo(4)},
+		{title: "c1", artist: "Adele", album: "Now 100", albumArtist: new("Various Artists"), addedAt: s.hoursAgo(3)},
+		{title: "c2", artist: "Drake", album: "Now 100", albumArtist: new("Various Artists"), addedAt: s.hoursAgo(2)},
+		{title: "p1", artist: "Promo", album: "100% Hits", addedAt: s.hoursAgo(1)},
+		{title: "p2", artist: "Promo", album: "100 Hits", addedAt: s.minutesAgo(30)},
 	})
 
 	cases := []struct {
@@ -567,17 +571,17 @@ func (s *libraryLensSuite) albumsOfEmptyLibraryAreEmpty(t *testing.T) {
 func (s *libraryLensSuite) albumsAreIsolatedPerUser(t *testing.T) {
 	repo := s.newRepo(t)
 	mine, theirs := randomIDs.NewUserId(), randomIDs.NewUserId()
-	lensAdd(t, repo, mine, lensTrack{title: "m1", artist: "Artist", album: "Shared", addedAt: s.at(-time.Hour)})
-	lensAdd(t, repo, theirs, lensTrack{title: "t1", artist: "Artist", album: "Shared", addedAt: s.at(-time.Minute)})
-	lensAdd(t, repo, theirs, lensTrack{title: "t2", artist: "Artist", album: "Shared", addedAt: s.at(-2 * time.Minute)})
-	lensAdd(t, repo, theirs, lensTrack{title: "t3", artist: "Other", album: "Theirs", addedAt: s.at(-3 * time.Minute)})
+	lensAdd(t, repo, mine, lensTrack{title: "m1", artist: "Artist", album: "Shared", addedAt: s.hoursAgo(1)})
+	lensAdd(t, repo, theirs, lensTrack{title: "t1", artist: "Artist", album: "Shared", addedAt: s.minutesAgo(1)})
+	lensAdd(t, repo, theirs, lensTrack{title: "t2", artist: "Artist", album: "Shared", addedAt: s.minutesAgo(2)})
+	lensAdd(t, repo, theirs, lensTrack{title: "t3", artist: "Other", album: "Theirs", addedAt: s.minutesAgo(3)})
 
 	got := s.listAlbums(t, repo, mine, domain.LibraryQuery{Sort: domain.SortRecent})
 	if len(got) != 1 || got[0].Album != "Shared" || got[0].TrackCount != 1 {
 		t.Fatalf("my albums = %+v, want Shared with 1 track", got)
 	}
-	if !got[0].MostRecentAddedAt.Equal(s.at(-time.Hour)) {
-		t.Errorf("MostRecentAddedAt = %v, want %v", got[0].MostRecentAddedAt, s.at(-time.Hour))
+	if !got[0].MostRecentAddedAt.Equal(s.hoursAgo(1)) {
+		t.Errorf("MostRecentAddedAt = %v, want %v", got[0].MostRecentAddedAt, s.hoursAgo(1))
 	}
 	if found := s.listAlbums(t, repo, mine, domain.LibraryQuery{Search: "Theirs"}); len(found) != 0 {
 		t.Errorf("searching for their album = %q, want none", albumKeys(found))
@@ -588,9 +592,9 @@ func (s *libraryLensSuite) artistsSortByEachOrder(t *testing.T) {
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
 	lensAddAll(t, repo, userId, []lensTrack{
-		{title: "a1", artist: "Alpha Artist", album: "x1", year: new(1999), addedAt: s.at(-3 * time.Hour)},
-		{title: "a2", artist: "Zeta Artist", album: "x2", year: new(1980), addedAt: s.at(-time.Hour)},
-		{title: "a3", artist: "Mid Artist", album: "x3", year: new(2020), addedAt: s.at(-2 * time.Hour)},
+		{title: "a1", artist: "Alpha Artist", album: "x1", year: new(1999), addedAt: s.hoursAgo(3)},
+		{title: "a2", artist: "Zeta Artist", album: "x2", year: new(1980), addedAt: s.hoursAgo(1)},
+		{title: "a3", artist: "Mid Artist", album: "x3", year: new(2020), addedAt: s.hoursAgo(2)},
 	})
 
 	cases := []struct {
@@ -612,7 +616,7 @@ func (s *libraryLensSuite) tiedArtistFixture(t *testing.T) (LibraryLensUnderTest
 	var keys []string
 	for i := range 26 {
 		artist := "Artist " + string(rune('A'+i))
-		lensAdd(t, repo, userId, lensTrack{title: "t" + strconv.Itoa(i), artist: artist, album: "x" + strconv.Itoa(i), addedAt: s.at(-time.Hour)})
+		lensAdd(t, repo, userId, lensTrack{title: "t" + strconv.Itoa(i), artist: artist, album: "x" + strconv.Itoa(i), addedAt: s.hoursAgo(1)})
 		keys = append(keys, strings.ToLower(artist))
 	}
 	return repo, userId, keys
@@ -632,9 +636,9 @@ func (s *libraryLensSuite) artistsPageByLimitAndOffset(t *testing.T) {
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
 	lensAddAll(t, repo, userId, []lensTrack{
-		{title: "r1", artist: "Ann", album: "a1", addedAt: s.at(-3 * time.Hour)},
-		{title: "r2", artist: "Ben", album: "a2", addedAt: s.at(-2 * time.Hour)},
-		{title: "r3", artist: "Cal", album: "a3", addedAt: s.at(-time.Hour)},
+		{title: "r1", artist: "Ann", album: "a1", addedAt: s.hoursAgo(3)},
+		{title: "r2", artist: "Ben", album: "a2", addedAt: s.hoursAgo(2)},
+		{title: "r3", artist: "Cal", album: "a3", addedAt: s.hoursAgo(1)},
 	})
 
 	expectThreeGroupPages(t, []string{"Cal", "Ben", "Ann"}, func(limit, offset int) []string {
@@ -652,10 +656,10 @@ func (s *libraryLensSuite) artistsCoalesceVariants(t *testing.T) {
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
 	lensAddAll(t, repo, userId, []lensTrack{
-		{title: "one", artist: "Prince", album: "Purple", addedAt: s.at(-3 * time.Hour)},
-		{title: "two", artist: "PRINCE", album: "Purple", artwork: new("art-old"), addedAt: s.at(-2 * time.Hour)},
-		{title: "three", artist: "prince", album: "Purple", artwork: new("art-new"), addedAt: s.at(-90 * time.Minute)},
-		{title: "four", artist: "Prince", album: "Purple", addedAt: s.at(-time.Hour)},
+		{title: "one", artist: "Prince", album: "Purple", addedAt: s.hoursAgo(3)},
+		{title: "two", artist: "PRINCE", album: "Purple", artwork: new("art-old"), addedAt: s.hoursAgo(2)},
+		{title: "three", artist: "prince", album: "Purple", artwork: new("art-new"), addedAt: s.minutesAgo(90)},
+		{title: "four", artist: "Prince", album: "Purple", addedAt: s.hoursAgo(1)},
 	})
 
 	groups := s.listArtists(t, repo, userId, domain.LibraryQuery{Sort: domain.SortRecent})
@@ -669,8 +673,8 @@ func (s *libraryLensSuite) artistsCoalesceVariants(t *testing.T) {
 	if g.TrackCount != 4 {
 		t.Errorf("TrackCount = %d, want 4", g.TrackCount)
 	}
-	if !g.MostRecentAddedAt.Equal(s.at(-time.Hour)) {
-		t.Errorf("MostRecentAddedAt = %v, want %v", g.MostRecentAddedAt, s.at(-time.Hour))
+	if !g.MostRecentAddedAt.Equal(s.hoursAgo(1)) {
+		t.Errorf("MostRecentAddedAt = %v, want %v", g.MostRecentAddedAt, s.hoursAgo(1))
 	}
 	if g.ArtworkURL == nil || *g.ArtworkURL != "art-new" {
 		t.Errorf("ArtworkURL = %v, want art-new, the latest known", g.ArtworkURL)
@@ -681,12 +685,12 @@ func (s *libraryLensSuite) artistsSearch(t *testing.T) {
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
 	lensAddAll(t, repo, userId, []lensTrack{
-		{title: "n1", artist: "The BEATLES", album: "y1", addedAt: s.at(-5 * time.Hour)},
-		{title: "n2", artist: "Rolling Stones", album: "y2", addedAt: s.at(-4 * time.Hour)},
-		{title: "Beatles Cover", artist: "Tribute Band", album: "Beatles Songs", albumArtist: new("Beatles Fans"), addedAt: s.at(-3 * time.Hour)},
-		{title: "n3", artist: "Under_Score", album: "y3", addedAt: s.at(-2 * time.Hour)},
-		{title: "n4", artist: "UnderXScore", album: "y4", addedAt: s.at(-time.Hour)},
-		{title: "n5", artist: "The BEATLES", album: "y5", addedAt: s.at(-30 * time.Minute)},
+		{title: "n1", artist: "The BEATLES", album: "y1", addedAt: s.hoursAgo(5)},
+		{title: "n2", artist: "Rolling Stones", album: "y2", addedAt: s.hoursAgo(4)},
+		{title: "Beatles Cover", artist: "Tribute Band", album: "Beatles Songs", albumArtist: new("Beatles Fans"), addedAt: s.hoursAgo(3)},
+		{title: "n3", artist: "Under_Score", album: "y3", addedAt: s.hoursAgo(2)},
+		{title: "n4", artist: "UnderXScore", album: "y4", addedAt: s.hoursAgo(1)},
+		{title: "n5", artist: "The BEATLES", album: "y5", addedAt: s.minutesAgo(30)},
 	})
 
 	cases := []struct {
@@ -725,16 +729,16 @@ func (s *libraryLensSuite) artistsOfEmptyLibraryAreEmpty(t *testing.T) {
 func (s *libraryLensSuite) artistsAreIsolatedPerUser(t *testing.T) {
 	repo := s.newRepo(t)
 	mine, theirs := randomIDs.NewUserId(), randomIDs.NewUserId()
-	lensAdd(t, repo, mine, lensTrack{title: "m1", artist: "Shared Artist", album: "a", addedAt: s.at(-time.Hour)})
-	lensAdd(t, repo, theirs, lensTrack{title: "t1", artist: "Shared Artist", album: "b", addedAt: s.at(-time.Minute)})
-	lensAdd(t, repo, theirs, lensTrack{title: "t2", artist: "Their Artist", album: "c", addedAt: s.at(-2 * time.Minute)})
+	lensAdd(t, repo, mine, lensTrack{title: "m1", artist: "Shared Artist", album: "a", addedAt: s.hoursAgo(1)})
+	lensAdd(t, repo, theirs, lensTrack{title: "t1", artist: "Shared Artist", album: "b", addedAt: s.minutesAgo(1)})
+	lensAdd(t, repo, theirs, lensTrack{title: "t2", artist: "Their Artist", album: "c", addedAt: s.minutesAgo(2)})
 
 	got := s.listArtists(t, repo, mine, domain.LibraryQuery{Sort: domain.SortRecent})
 	if len(got) != 1 || got[0].Artist != "Shared Artist" || got[0].TrackCount != 1 {
 		t.Fatalf("my artists = %+v, want Shared Artist with 1 track", got)
 	}
-	if !got[0].MostRecentAddedAt.Equal(s.at(-time.Hour)) {
-		t.Errorf("MostRecentAddedAt = %v, want %v", got[0].MostRecentAddedAt, s.at(-time.Hour))
+	if !got[0].MostRecentAddedAt.Equal(s.hoursAgo(1)) {
+		t.Errorf("MostRecentAddedAt = %v, want %v", got[0].MostRecentAddedAt, s.hoursAgo(1))
 	}
 	if found := s.listArtists(t, repo, mine, domain.LibraryQuery{Search: "Their"}); len(found) != 0 {
 		t.Errorf("searching for their artist = %q, want none", artistKeys(found))
