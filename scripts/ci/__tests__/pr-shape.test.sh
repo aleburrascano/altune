@@ -13,7 +13,8 @@ esac
 STUB
 chmod +x "$work/forge"
 
-withDone=$'## Goal\nx\n\n## Done when\n- [ ] it works\n\n## Verify\ny'
+withDone=$'## Goal\nx\n\n## Done when\n- [x] it works\n\n## Verify\ny'
+openRows=$'## Goal\nx\n\n## Done when\n- [ ] it works\n- [x] tested\n\n## Verify\ny'
 noDone=$'## Goal\nx\n\n## Done when\nnothing yet\n\n## Verify\n- not a bullet of done-when'
 longBody=$'This PR explains the change thoroughly.\nCloses #7'
 
@@ -53,8 +54,15 @@ t 1 "both missing reports an error" "pr-shape: 0 note"
 PR_BODY=$'A body long enough to pass the length check.'
 t 0 "no Closes link warns and passes" "::warning::.*Closes"
 PR_BODY=$longBody ISSUE_FAIL=1
-t 0 "issue read failure warns and passes" "::warning::.*could not read issue"
+t 1 "issue read failure fails closed for a closing reference" "::error::.*could not read issue #7"
 ISSUE_FAIL=""
+
+ISSUE_BODY=$openRows
+PR_BODY=$'This PR explains the change thoroughly.\nNeither closes: #7 has other rows.'
+t 1 "a mid-sentence closes: #7 fails on open rows" "::error::.*#7.*1 unticked"
+PR_BODY=$'This PR explains the change thoroughly.\nRefs #7 and nothing else.'
+t 0 "Refs #7 passes on open rows" "::warning::.*No Closes #N"
+ISSUE_BODY=$noDone
 
 PR_BODY=$'short\nCloses #7' ISSUE_LABELS="" ISSUE_BODY=$noDone
 t 0 "existing short-body warning still passes" "::warning::.*little or no description"

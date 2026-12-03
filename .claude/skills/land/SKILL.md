@@ -52,7 +52,7 @@ Done when: the saved report's `HEAD:` line is a prefix of `git rev-parse HEAD` a
 
 ## 5. Open the PR
 
-Write the summary to a file in the scratch folder: what changed and why, the evidence from step 2, `Closes #<n>` for each issue it finishes, and any `API-Break:` reason. For each `## Done when` bullet in a closed issue add a line `DONE-WHEN: <bullet> → <file>::<test>`; when an issue is `risk` or `complexity:deep` add a `## Coverage` section. Then build and check the body, and open the PR with a conventional title that has a scope (`refactor(player): ...`), the same title for both commands:
+Write the summary to a file in the scratch folder: what changed and why, the evidence from step 2, `Closes #<n>` for each issue it finishes, and any `API-Break:` reason. Gitea closes an issue on any closing word before `#n`, mid-sentence too (`closes: #n`), so write `Refs #<n>` for an issue that still has unticked `- [ ]` rows: `pr-shape` refuses a closing word that names one. For each `## Done when` bullet in a closed issue add a line `DONE-WHEN: <bullet> → <file>::<test>`; when an issue is `risk` or `complexity:deep` add a `## Coverage` section. Then build and check the body, and open the PR with a conventional title that has a scope (`refactor(player): ...`), the same title for both commands:
 
 ```bash
 bash ${CLAUDE_SKILL_DIR}/scripts/pr-body.sh <summary file> <report file> <body file> "<type(scope): what>"
