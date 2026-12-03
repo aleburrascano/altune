@@ -498,7 +498,7 @@ if touches '^services/go-api/'; then
   fi
 fi
 
-if [ $lint_only = 0 ] && [ -d services/go-api/_rules ] && { [ $full = 1 ] || touches '^services/go-api/(_rules/|\.golangci[^/]*$)|^scripts/ci/(ruleguard-selftest|golangci-cache)\.sh$'; } && need go "ruleguard self-test" && need golangci-lint "ruleguard self-test"; then
+if [ $lint_only = 0 ] && [ -d services/go-api/_rules ] && { [ $full = 1 ] || touches '^services/go-api/(_rules/|.*/testdata/ruleguard/|\.golangci[^/]*$)|^scripts/ci/(ruleguard-selftest|golangci-cache)\.sh$'; } && need go "ruleguard self-test" && need golangci-lint "ruleguard self-test"; then
   go_pin services/go-api
   check "go-api every ruleguard rule flags its probe and passes its near miss (ruleguard-selftest)" . "${heavy[@]}" bash scripts/ci/ruleguard-selftest.sh
 fi

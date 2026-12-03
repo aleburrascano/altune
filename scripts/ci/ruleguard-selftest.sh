@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: ruleguard-selftest.sh   prove every ruleguard rule in services/go-api/_rules still fires: each rule function needs testdata/ruleguard/<rule>/probe/ (Go files the rule must flag) and testdata/ruleguard/<rule>/nearmiss/ (Go files it must not) in a testdata folder anywhere under services/go-api, and the strict config runs gocritic over them. Exit 0: every probe is flagged and every near miss is clean. Exit 1: a rule has no fixtures, a probe is not flagged (the rule never fires, for example its m.Import is missing) or a near miss is flagged. Exit 3: golangci-lint could not run (a rules file that does not load fails here too)"
+usage="usage: ruleguard-selftest.sh   prove every ruleguard rule in services/go-api/_rules still fires: each rule function needs testdata/ruleguard/<rule>/probe/ (Go files the rule must flag) and testdata/ruleguard/<rule>/nearmiss/ (Go files it must not) in a testdata folder anywhere under services/go-api, and the strict config runs gocritic over them. Exit 0: every probe is flagged and every near miss is clean. Exit 1: a rule has no fixtures, a probe is not flagged (the rule never fires, for example its m.Import is missing) or a near miss is flagged. Exit 3: golangci-lint could not run (a rules file that does not load fails here too). A file is a probe per Match branch only if each branch has its own probe file; a Report text must be one literal string on one line, with no escaped quote or interpolation. A probe folder file holding only a package clause names the unit its test file is named after and is not a probe"
 [ $# = 0 ] || { echo "$usage" >&2; exit 2; }
 
 root=$(git rev-parse --show-toplevel)
@@ -14,7 +14,9 @@ rule_files=(_rules/*.rules)
 [ ${#rule_files[@]} -gt 0 ] || { echo "ruleguard-selftest: no .rules files in $module/_rules, so there is nothing to test" >&2; exit 3; }
 
 rule_reports=$(awk '
-  /^func [A-Za-z0-9_]+\(m dsl\.Matcher\)/ { name = $2; sub(/\(.*/, "", name); print name "\t"; next }
+  FNR == 1 { name = "" }
+  /^func [A-Za-z0-9_]+\([A-Za-z_][A-Za-z0-9_]* [A-Za-z_][A-Za-z0-9_]*\.Matcher\)/ { name = $2; sub(/\(.*/, "", name); print name "\t"; next }
+  /^func / { name = ""; next }
   name != "" {
     line = $0
     while (match(line, /Report\("[^"]*"\)/)) {
@@ -25,6 +27,9 @@ rule_reports=$(awk '
 ' "${rule_files[@]}")
 mapfile -t rules < <(awk -F'\t' '$1 != "" { print $1 }' <<<"$rule_reports" | sort -u)
 [ ${#rules[@]} -gt 0 ] || { echo "ruleguard-selftest: no rule function (func name(m dsl.Matcher)) in ${rule_files[*]}" >&2; exit 3; }
+mapfile -t signatures < <(grep -hE '^func .*Matcher\)' "${rule_files[@]}")
+declared=${#signatures[@]}
+[ "$declared" = "${#rules[@]}" ] || { echo "ruleguard-selftest: ${rule_files[*]} declare $declared functions taking a Matcher but ${#rules[@]} distinct rules were read from them, so a rule would go untested (a duplicate name or an unusual signature)" >&2; exit 3; }
 
 problems=()
 fixture_dirs=()
@@ -40,6 +45,11 @@ fixture_files() {
     find "$dir" -maxdepth 1 -type f -name '*.go' | sed 's#^\./##'
   done < <(find . -type d -path "*/testdata/ruleguard/$rule/$kind" -not -path '*/node_modules/*' | sed 's#^\./##' | sort)
 }
+
+while IFS= read -r fixture_rule_dir; do
+  [ -n "$fixture_rule_dir" ] || continue
+  [[ " ${rules[*]} " == *" ${fixture_rule_dir##*/} "* ]] || problems+=("fixtures in $fixture_rule_dir belong to no rule in ${rule_files[*]}: remove them or rename the folder to its rule")
+done < <(find . -type d -path '*/testdata/ruleguard/*' -not -path '*/node_modules/*' | sed 's#^\./##' | grep -E '/testdata/ruleguard/[^/]+$' || true)
 
 for rule in "${rules[@]}"; do
   [ -n "${messages[$rule]:-}" ] || problems+=("rule $rule: no Report(\"...\") text on one line, so the self-test cannot tell its findings from another rule's")
@@ -108,6 +118,7 @@ for rule in "${rules[@]}"; do
 done
 
 if [ ${#problems[@]} -gt 0 ]; then
+  grep -E 'typecheck|level=(error|warning)' <<<"${lint_out:-}" >&2 || true
   printf 'ruleguard-selftest: %s\n' "${problems[@]}" >&2
   exit 1
 fi

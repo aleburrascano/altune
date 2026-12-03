@@ -158,6 +158,38 @@ rm -rf "$repo/services/go-api/_rules/testdata/ruleguard/beta"
 t 1 "a Report text split across lines is refused, since findings could not be told apart" "rule alpha: no Report"
 
 new_repo
+both_flagged
+cat >>"$repo/services/go-api/_rules/r.rules" <<'RULES'
+
+func gamma(mm dsl.Matcher) {
+	mm.Match(`c()`).
+		Report("use gamma")
+}
+RULES
+t 1 "a rule whose Matcher parameter is not named m is still found, and still needs fixtures" "rule gamma: no probe"
+
+new_repo
+both_flagged
+cat >>"$repo/services/go-api/_rules/r.rules" <<'RULES'
+
+func gamma(m *dsl.Matcher) {
+	m.Match(`c()`).
+		Report("use gamma")
+}
+RULES
+t 3 "a Matcher function the reader cannot parse is an error, not a rule that goes untested" "so a rule would go untested"
+
+new_repo
+both_flagged
+add_fixture removed probe p.go
+t 1 "fixtures of a rule that no longer exists are reported" "belong to no rule"
+
+new_repo
+finding _rules/testdata/ruleguard/alpha/probe/p.go "use alpha"
+printf 'level=warning msg="typecheck: broken fixture"\n' >>"$work/findings"
+t 1 "a lint warning is shown next to the failure it explains" "broken fixture"
+
+new_repo
 rm -rf "$repo/services/go-api/_rules"
 t 3 "a checkout with no rules folder is an error" "no .rules files"
 
