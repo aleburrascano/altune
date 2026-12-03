@@ -421,6 +421,19 @@ func TestHandleSetTrackNumber_NotFound(t *testing.T) {
 	}
 }
 
+func TestHandleSetTrackNumber_ALostVersionRaceEveryTimeAnswersTemporarilyUnavailable(t *testing.T) {
+	repo := memory.NewTrackRepo()
+	track := librarytest.SeedTrack(t, repo, librarytest.UserId(), "Dreams", "Fleetwood Mac", "Rumours")
+	repo.ErrOnUpdate = domain.ErrTrackVersionConflict
+	router := trackRoutes(repo)
+
+	rec := request(t, router, http.MethodPatch, "/tracks/"+track.ID().UUID().String()+"/track-number",
+		jsonBody(t, handler.SetTrackNumberRequest{TrackNumber: 3}))
+
+	assertStatus(t, rec, http.StatusServiceUnavailable)
+	assertErrorCode(t, rec, "catalog.temporarily_unavailable")
+}
+
 func featuredDTOs(n int) []handler.FeaturedArtistRequest {
 	out := make([]handler.FeaturedArtistRequest, n)
 	for i := range out {

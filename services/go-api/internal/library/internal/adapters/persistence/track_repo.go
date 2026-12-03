@@ -318,7 +318,7 @@ func checkFence(ctx context.Context, q rowQuerier, track *domain.Track, fence in
 	var locked int
 	err := q.QueryRow(ctx, lockTrackForFenceSQL, track.ID().UUID(), track.UserId().UUID()).Scan(&locked)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("track %s not found or was deleted", track.ID().String())
+		return fmt.Errorf("%w: track %s was deleted", domain.ErrTrackNotFound, track.ID().String())
 	}
 	if err != nil {
 		return classifyDBError(err)

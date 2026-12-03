@@ -353,6 +353,38 @@ func TestPostgresTrackRepo_Update_DeletedRowIsNotAConflict(t *testing.T) {
 	if errors.Is(err, domain.ErrTrackVersionConflict) {
 		t.Errorf("Update() on a deleted row = %v, want not-found (not a version conflict)", err)
 	}
+	if !errors.Is(err, domain.ErrTrackNotFound) {
+		t.Errorf("Update() on a deleted row = %v, want it to wrap ErrTrackNotFound", err)
+	}
+}
+
+func TestPostgresTrackRepo_UpdateFenced_DeletedRowIsNotFound(t *testing.T) {
+	pool := dbtest.Pool(t)
+	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
+	ctx := context.Background()
+	userId := ids.NewUserId(uuid.New())
+
+	track := newTestTrackForDB(t, userId)
+	cleanupTrack(t, pool, track.ID(), userId)
+	if _, _, err := repo.Add(ctx, track); err != nil {
+		t.Fatalf("Add() error = %v", err)
+	}
+	loaded, err := repo.GetByID(ctx, track.ID(), userId)
+	if err != nil || loaded == nil {
+		t.Fatalf("GetByID got=%v err=%v", loaded, err)
+	}
+	if _, _, err := repo.Delete(ctx, track.ID(), userId); err != nil {
+		t.Fatalf("Delete() error = %v", err)
+	}
+	if err := loaded.MarkReady("s3://bucket/gone-"+uuid.New().String()+".opus", ids.Real); err != nil {
+		t.Fatalf("MarkReady: %v", err)
+	}
+
+	err = repo.UpdateFenced(ctx, loaded, loaded.Version(), 1)
+
+	if !errors.Is(err, domain.ErrTrackNotFound) {
+		t.Errorf("UpdateFenced() on a deleted row = %v, want it to wrap ErrTrackNotFound", err)
+	}
 }
 
 func TestPostgresTrackRepo_Delete(t *testing.T) {
