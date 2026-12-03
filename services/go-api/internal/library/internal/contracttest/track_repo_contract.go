@@ -351,6 +351,9 @@ func (s *trackRepositorySuite) updateOfDeletedRowIsNotConflict(t *testing.T) {
 	if errors.Is(err, domain.ErrTrackVersionConflict) {
 		t.Errorf("Update of a deleted row = %v, want not-found rather than a version conflict", err)
 	}
+	if !errors.Is(err, domain.ErrTrackNotFound) {
+		t.Errorf("Update of a deleted row = %v, want it to wrap ErrTrackNotFound", err)
+	}
 }
 
 func (s *trackRepositorySuite) deleteReturnsAudioRefAndRemovesTrack(t *testing.T) {

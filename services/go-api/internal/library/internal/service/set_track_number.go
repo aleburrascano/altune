@@ -35,7 +35,8 @@ func (s *SetTrackNumberService) Execute(
 			return updated, err
 		}
 	}
-	return false, fmt.Errorf("set track number: exhausted %d attempts: %w", setTrackNumberAttempts, err)
+	return false, fmt.Errorf("set track number: exhausted %d attempts: %w", setTrackNumberAttempts,
+		errors.Join(domain.ErrCatalogTemporarilyUnavailable, err))
 }
 
 func (s *SetTrackNumberService) fill(ctx context.Context, userId ids.UserId, trackId domain.TrackId, number domain.TrackNumber) (bool, error) {

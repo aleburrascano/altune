@@ -100,8 +100,7 @@ func (r *TrackRepo) GetByID(_ context.Context, id domain.TrackId, userId sharedi
 	}
 	for _, t := range r.Tracks {
 		if t.ID() == id && t.UserId() == userId {
-			loaded := *t
-			return &loaded, nil
+			return domain.RestoreTrack(t.Snapshot()), nil
 		}
 	}
 	return nil, domain.ErrTrackNotFound
@@ -187,7 +186,7 @@ func (r *TrackRepo) Update(_ context.Context, track *domain.Track, expectedVersi
 	}
 	existing, ok := r.Tracks[track.ID().String()]
 	if !ok || existing.UserId() != track.UserId() {
-		return fmt.Errorf("track %s not found or was deleted", track.ID().String())
+		return fmt.Errorf("%w: track %s was deleted", domain.ErrTrackNotFound, track.ID().String())
 	}
 	if existing.Version() != expectedVersion {
 		return fmt.Errorf("%w: track %s expected version %d, found %d",
