@@ -189,14 +189,12 @@ func TestRank_PicksTheBestCandidate(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got := best(tt.track, tt.candidates...)
 
-			if tt.wantNil {
-				if got != nil {
-					t.Fatalf("expected nil, got candidate with title %q — %s", got.Title, tt.wantReason)
-				}
+			switch {
+			case tt.wantNil && got != nil:
+				t.Fatalf("expected nil, got candidate with title %q — %s", got.Title, tt.wantReason)
+			case tt.wantNil:
 				return
-			}
-
-			if got == nil {
+			case got == nil:
 				t.Fatalf("expected candidate with title %q, got nil — %s", tt.wantTitle, tt.wantReason)
 			}
 			if got.Title != tt.wantTitle {
@@ -471,13 +469,12 @@ func TestAcquisitionMatchingRegression(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got := best(tt.track, tt.candidates...)
 
-			if tt.wantNil {
-				if got != nil {
-					t.Fatalf("expected nil, got %q by %q — %s", got.Title, got.Channel, tt.description)
-				}
+			switch {
+			case tt.wantNil && got != nil:
+				t.Fatalf("expected nil, got %q by %q — %s", got.Title, got.Channel, tt.description)
+			case tt.wantNil:
 				return
-			}
-			if got == nil {
+			case got == nil:
 				t.Fatalf("expected a candidate, got nil — %s", tt.description)
 			}
 

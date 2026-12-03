@@ -475,6 +475,13 @@ func (g *replaceGateRecorder) ReplaceGated(_ context.Context, job domain.Acquisi
 	return service.ReplaceAttempt{}, nil
 }
 
+func requireOneGateCarryingFormat18(t *testing.T, gates []service.ReplacementGate) {
+	t.Helper()
+	if len(gates) != 1 || gates[0].Stored.ID != "18" {
+		t.Errorf("gates = %+v, want one ReplaceGated carrying the stored format 18", gates)
+	}
+}
+
 func TestRunner_ALowBitrateFileAtAIsNotSettled(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -495,14 +502,12 @@ func TestRunner_ALowBitrateFileAtAIsNotSettled(t *testing.T) {
 				t.Fatalf("ExecuteUpgrade: %v", err)
 			}
 
-			if !tc.reached {
-				if len(replacer.gates) != 0 {
-					t.Errorf("gates = %+v, want the file skipped", replacer.gates)
-				}
+			if tc.reached {
+				requireOneGateCarryingFormat18(t, replacer.gates)
 				return
 			}
-			if len(replacer.gates) != 1 || replacer.gates[0].Stored.ID != "18" {
-				t.Errorf("gates = %+v, want one ReplaceGated carrying the stored format 18", replacer.gates)
+			if len(replacer.gates) != 0 {
+				t.Errorf("gates = %+v, want the file skipped", replacer.gates)
 			}
 		})
 	}

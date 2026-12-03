@@ -105,10 +105,9 @@ func (r *OutcomeRepo) signal(ctx context.Context) {
 func (r *OutcomeRepo) keep(o domain.AcquisitionOutcome) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	o.StageMs = maps.Clone(o.StageMs)
 	if len(o.StageMs) == 0 {
 		o.StageMs = nil
-	} else {
-		o.StageMs = maps.Clone(o.StageMs)
 	}
 	r.recorded = append(r.recorded, o)
 }

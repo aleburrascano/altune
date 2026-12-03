@@ -300,14 +300,17 @@ func TestMain(m *testing.M) {
 		fmt.Fprintf(os.Stderr, "create fake fpcalc root: %v\n", err)
 		os.Exit(1)
 	}
-	code := 1
-	if err := writeFakeFpcalcs(root); err != nil {
-		fmt.Fprintf(os.Stderr, "write fake fpcalc: %v\n", err)
-	} else {
-		code = m.Run()
-	}
+	code := runWithFakeFpcalcs(m, root)
 	_ = os.RemoveAll(root)
 	os.Exit(code)
+}
+
+func runWithFakeFpcalcs(m *testing.M, root string) int {
+	if err := writeFakeFpcalcs(root); err != nil {
+		fmt.Fprintf(os.Stderr, "write fake fpcalc: %v\n", err)
+		return 1
+	}
+	return m.Run()
 }
 
 func writeFakeFpcalcs(root string) error {

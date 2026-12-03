@@ -297,12 +297,10 @@ func runJobWaitingOnItsCommit(t *testing.T, lease leaseOutcome) storedAndOrphane
 		store, orphans := newRecordingStore(), &recordingOrphanQueue{}
 		svc := mustAcquisitionServices(waitingCommitLedger{memory.NewLedger(track)}, sourceFor(track), store,
 			scratchfiles.New(), noVerification(), noStages(orphaningInto(orphans)))
-		opts := []any{}
 		queue := &firstOutcomeQueue{Queue: memory.New(make(chan struct{}, 1), clock.Now), outcome: make(chan jobOutcome, 1)}
+		opts := []any{withTestQueue(queue)}
 		if lease == leaseLostMidCommit {
-			opts = append(opts, withTestQueue(lostLeaseQueue{queue}), withTestHeartbeatInterval(time.Second))
-		} else {
-			opts = append(opts, withTestQueue(queue))
+			opts = []any{withTestQueue(lostLeaseQueue{queue}), withTestHeartbeatInterval(time.Second)}
 		}
 		scheduler := newTestScheduler(t, svc, 1, clock.Now, opts...)
 		defer scheduler.Shutdown(t.Context())

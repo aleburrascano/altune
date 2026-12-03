@@ -160,19 +160,19 @@ func (s *evalSource) Find(ctx context.Context, req domain.FindRequest) ([]domain
 }
 
 func (s *evalSource) recordedFind(ctx context.Context, req domain.FindRequest) ([]domain.AudioCandidate, error) {
-	fetcher := evalFetcher{shared: s.shared}
-	if s.Name() == ytmsearch.SourceName {
-		r0, err := ytmsearch.NewSource(recordedSongs(s.spec.ObservedSongs), fetcher).Find(ctx, req)
-		if err != nil {
-			return r0, fmt.Errorf("find replayed candidates: %w", err)
-		}
-		return r0, nil
-	}
-	r0, err := youtubemusic.NewSource(fetcher, recordedWatches(s.spec.ObservedWatches)).Find(ctx, req)
+	r0, err := s.replayedSource().Find(ctx, req)
 	if err != nil {
 		return r0, fmt.Errorf("find replayed candidates: %w", err)
 	}
 	return r0, nil
+}
+
+func (s *evalSource) replayedSource() ports.AudioSource {
+	fetcher := evalFetcher{shared: s.shared}
+	if s.Name() == ytmsearch.SourceName {
+		return ytmsearch.NewSource(recordedSongs(s.spec.ObservedSongs), fetcher)
+	}
+	return youtubemusic.NewSource(fetcher, recordedWatches(s.spec.ObservedWatches))
 }
 
 type recordedSongs []ObservedSong

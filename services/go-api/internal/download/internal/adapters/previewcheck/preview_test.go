@@ -56,9 +56,10 @@ func (s *deezerStub) RoundTrip(r *http.Request) (*http.Response, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	body := "mp3 bytes"
-	if r.URL.Path == "/preview.mp3" {
+	switch r.URL.Path {
+	case "/preview.mp3":
 		s.previews++
-	} else {
+	default:
 		s.tracks = append(s.tracks, trackRequest{path: r.URL.Path, at: clock.Now()})
 		body = s.trackBody(len(s.tracks))
 	}

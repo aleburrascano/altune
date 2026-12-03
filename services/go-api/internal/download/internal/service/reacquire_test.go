@@ -88,20 +88,25 @@ func TestExecute_ReconcilesTheTracksStatusBeforeItSearches(t *testing.T) {
 
 			err := svc.Execute(t.Context(), domain.AcquisitionJob{UserID: track.UserId, TrackID: track.ID})
 
-			if tt.wantErrIs != nil && !errors.Is(err, tt.wantErrIs) {
+			switch {
+			case tt.wantErrIs != nil && !errors.Is(err, tt.wantErrIs):
 				t.Fatalf("Execute = %v, want %v", err, tt.wantErrIs)
-			}
-			if tt.wantErrIs == nil && !tt.wantSearch && err != nil {
+			case tt.wantErrIs == nil && !tt.wantSearch && err != nil:
 				t.Fatalf("Execute = %v, want a track with its file kept to settle quietly", err)
 			}
 			if searched := source.finds.Load() > 0; searched != tt.wantSearch {
 				t.Errorf("searched = %v, want %v", searched, tt.wantSearch)
 			}
 			got, _ := ledger.Track(track.ID)
-			if got.Status != tt.wantStatus || got.FailureReason != tt.wantReason || got.Version != tt.wantVersion {
-				t.Errorf("track = status %v reason %q version %d, want status %v reason %q version %d",
-					got.Status, got.FailureReason, got.Version, tt.wantStatus, tt.wantReason, tt.wantVersion)
-			}
+			requireReconciledTrack(t, got, tt.wantStatus, tt.wantReason, tt.wantVersion)
 		})
+	}
+}
+
+func requireReconciledTrack(t *testing.T, got memory.LedgerTrack, wantStatus domain.TrackStatus, wantReason string, wantVersion int) {
+	t.Helper()
+	if got.Status != wantStatus || got.FailureReason != wantReason || got.Version != wantVersion {
+		t.Errorf("track = status %v reason %q version %d, want status %v reason %q version %d",
+			got.Status, got.FailureReason, got.Version, wantStatus, wantReason, wantVersion)
 	}
 }

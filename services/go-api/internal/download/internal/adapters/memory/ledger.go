@@ -156,14 +156,15 @@ func (l *Ledger) Requeue(_ context.Context, id ids.TrackId) error {
 	if !ok || (!retryable && track.FailureReason == "") {
 		return nil
 	}
-	if retryable {
-		next, err := music.Transition(track.Status, domain.EventRevertToPending)
-		if err != nil {
-			return illegalTransition("revert to pending", track.Status)
-		}
-		track.Status = next
-	}
 	track.FailureReason = ""
+	if !retryable {
+		return l.write(track)
+	}
+	next, err := music.Transition(track.Status, domain.EventRevertToPending)
+	if err != nil {
+		return illegalTransition("revert to pending", track.Status)
+	}
+	track.Status = next
 	return l.write(track)
 }
 

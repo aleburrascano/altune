@@ -307,9 +307,7 @@ func TestTagger_LeavesAFragmentedM4AEitherUntouchedOrPlayable(t *testing.T) {
 
 	t.Logf("Tag() on a fragmented m4a = %v", err)
 	if err != nil {
-		if got, _ := os.ReadFile(path); !bytes.Equal(got, original) {
-			t.Fatalf("Tag() = %v and the file changed, want the original untouched on refusal", err)
-		}
+		requireFileUnchanged(t, path, original, err)
 		return
 	}
 	probeDecodesCleanly(t, ffmpeg, path)
@@ -318,6 +316,13 @@ func TestTagger_LeavesAFragmentedM4AEitherUntouchedOrPlayable(t *testing.T) {
 	}
 	if got := probeFormatTags(t, ffprobe, path); got["isrc"] != "USRC17607839" || got["title"] != "Remember Them Days" {
 		t.Errorf("tags = %v, want isrc and title read back", got)
+	}
+}
+
+func requireFileUnchanged(t *testing.T, path string, original []byte, refusal error) {
+	t.Helper()
+	if got, _ := os.ReadFile(path); !bytes.Equal(got, original) {
+		t.Fatalf("Tag() = %v and the file changed, want the original untouched on refusal", refusal)
 	}
 }
 

@@ -1429,21 +1429,26 @@ func TestExecuteReplace_TheStoredCopyWorkspaceIsRemovedWhateverTheOutcome(t *tes
 				t.Fatalf("ExecuteReplace: %v", err)
 			}
 
-			storedDirs := 0
-			for _, dir := range ws.createdDirs() {
-				if !strings.Contains(dir, "stored-") {
-					continue
-				}
-				storedDirs++
-				if _, err := os.Stat(dir); !os.IsNotExist(err) {
-					t.Errorf("stored copy dir %s still exists (stat err = %v)", dir, err)
-				}
-			}
-			if storedDirs != 1 {
+			if storedDirs := removedStoredCopyDirs(t, ws.createdDirs()); storedDirs != 1 {
 				t.Errorf("stored copy dirs created = %d, want 1", storedDirs)
 			}
 		})
 	}
+}
+
+func removedStoredCopyDirs(t *testing.T, createdDirs []string) int {
+	t.Helper()
+	storedDirs := 0
+	for _, dir := range createdDirs {
+		if !strings.Contains(dir, "stored-") {
+			continue
+		}
+		storedDirs++
+		if _, err := os.Stat(dir); !os.IsNotExist(err) {
+			t.Errorf("stored copy dir %s still exists (stat err = %v)", dir, err)
+		}
+	}
+	return storedDirs
 }
 
 type uploadsByBytesSource struct {
@@ -2634,17 +2639,22 @@ func TestRerecording_NoConfidentOriginalTakesTheOfficialRerecordingLabelledAsIt(
 			if len(finder.queries) != 1 || finder.queries[0].OriginalMBID != recklessMBID {
 				t.Errorf("finder queries = %+v, want one for the Reckless recording", finder.queries)
 			}
-			row := golden.row()
-			if row.AudioRef == nil || golden.store.objects[*row.AudioRef] != "audio of "+classicVersionURL {
-				t.Fatalf("serving audio = %v, want the classic version's audio", row.AudioRef)
-			}
-			if len(golden.ledger.completed) != 1 || golden.ledger.completed[0].Relabel == nil || *golden.ledger.completed[0].Relabel != goldenRerecording() {
-				t.Fatalf("completions = %+v, want one relabelled as the golden re-recording", golden.ledger.completed)
-			}
-			if row.Title != goldenRerecording().Title || row.CatalogMBID == nil || *row.CatalogMBID != goldenRerecording().MBID {
-				t.Errorf("track = %q %v, want it labelled as the classic version", row.Title, row.CatalogMBID)
-			}
+			requireClassicVersionCommitted(t, golden)
 		})
+	}
+}
+
+func requireClassicVersionCommitted(t *testing.T, golden itsOnlyLoveTrack) {
+	t.Helper()
+	row := golden.row()
+	if row.AudioRef == nil || golden.store.objects[*row.AudioRef] != "audio of "+classicVersionURL {
+		t.Fatalf("serving audio = %v, want the classic version's audio", row.AudioRef)
+	}
+	if len(golden.ledger.completed) != 1 || golden.ledger.completed[0].Relabel == nil || *golden.ledger.completed[0].Relabel != goldenRerecording() {
+		t.Fatalf("completions = %+v, want one relabelled as the golden re-recording", golden.ledger.completed)
+	}
+	if row.Title != goldenRerecording().Title || row.CatalogMBID == nil || *row.CatalogMBID != goldenRerecording().MBID {
+		t.Errorf("track = %q %v, want it labelled as the classic version", row.Title, row.CatalogMBID)
 	}
 }
 
@@ -2696,13 +2706,17 @@ func TestRerecording_AFailedRerecordingTierKeepsTheOriginalFailure(t *testing.T)
 			if len(golden.ledger.completed) != 0 {
 				t.Errorf("completions = %+v, want none", golden.ledger.completed)
 			}
-			for _, req := range tc.sources.requests {
-				if tc.wantAsked == 0 && req.Title == goldenRerecording().Title {
-					t.Errorf("searched %q after an outage, want no re-recording pass", req.Title)
-				}
+			if tc.wantAsked == 0 && searchedForTheRerecording(tc.sources) {
+				t.Errorf("searched %q after an outage, want no re-recording pass", goldenRerecording().Title)
 			}
 		})
 	}
+}
+
+func searchedForTheRerecording(sources *itsOnlyLoveSources) bool {
+	return slices.ContainsFunc(sources.requests, func(req domain.FindRequest) bool {
+		return req.Title == goldenRerecording().Title
+	})
 }
 
 func TestRerecording_AReplaceOfAFittingOriginalTakesNoRerecording(t *testing.T) {
@@ -2790,9 +2804,7 @@ func TestRerecording_TheSecondSearchCarriesNoPinOrKnownURLOfTheOriginal(t *testi
 	var rerecordingSearches int
 	for _, req := range sources.requests {
 		if req.Title != goldenRerecording().Title {
-			if len(req.CatalogSources) != 2 || req.KnownSourceURL == "" {
-				t.Errorf("original request = %+v, want it to carry the original's pins and known URL", req)
-			}
+			requireCarriesThePinsAndKnownURL(t, req)
 			continue
 		}
 		rerecordingSearches++
@@ -2802,6 +2814,13 @@ func TestRerecording_TheSecondSearchCarriesNoPinOrKnownURLOfTheOriginal(t *testi
 	}
 	if rerecordingSearches == 0 {
 		t.Fatalf("requests = %+v, want a search for the re-recording", sources.requests)
+	}
+}
+
+func requireCarriesThePinsAndKnownURL(t *testing.T, req domain.FindRequest) {
+	t.Helper()
+	if len(req.CatalogSources) != 2 || req.KnownSourceURL == "" {
+		t.Errorf("original request = %+v, want it to carry the original's pins and known URL", req)
 	}
 }
 
@@ -2928,22 +2947,27 @@ func TestRerecording_AReplaceWhoseRerecordingDownloadFailsLeavesTheTrackAsItWas(
 		if got := failureCodeOf(err); got != music.FailureNoConfidentMatch {
 			t.Errorf("run %d: failure code = %q (%v), want no_confident_match", run, got, err)
 		}
-		row := golden.row()
-		if row.Title != "It's Only Love" || row.Album != "Reckless" {
-			t.Errorf("run %d: track = %q / %q, want the original's labels kept", run, row.Title, row.Album)
-		}
-		if row.ISRC == nil || *row.ISRC != "USAM18490008" || row.CatalogMBID == nil || *row.CatalogMBID != recklessMBID {
-			t.Errorf("run %d: ISRC %v MBID %v, want the Reckless recording's", run, row.ISRC, row.CatalogMBID)
-		}
-		if row.AudioRef == nil || *row.AudioRef != golden.ref || golden.store.objects[golden.ref] != "stored bytes" {
-			t.Errorf("run %d: audio_ref = %v, want the stored %q kept", run, row.AudioRef, golden.ref)
-		}
-		if len(finder.queries) != run || finder.queries[run-1].OriginalMBID != recklessMBID {
-			t.Errorf("run %d: finder queries = %+v, want each run to ask for the Reckless recording", run, finder.queries)
-		}
+		requireTheOriginalKept(t, golden, finder, run)
 	}
 	if len(golden.ledger.completed) != 0 {
 		t.Errorf("completions = %+v, want none", golden.ledger.completed)
+	}
+}
+
+func requireTheOriginalKept(t *testing.T, golden itsOnlyLoveTrack, finder *stubRerecordingFinder, run int) {
+	t.Helper()
+	row := golden.row()
+	if row.Title != "It's Only Love" || row.Album != "Reckless" {
+		t.Errorf("run %d: track = %q / %q, want the original's labels kept", run, row.Title, row.Album)
+	}
+	if row.ISRC == nil || *row.ISRC != "USAM18490008" || row.CatalogMBID == nil || *row.CatalogMBID != recklessMBID {
+		t.Errorf("run %d: ISRC %v MBID %v, want the Reckless recording's", run, row.ISRC, row.CatalogMBID)
+	}
+	if row.AudioRef == nil || *row.AudioRef != golden.ref || golden.store.objects[golden.ref] != "stored bytes" {
+		t.Errorf("run %d: audio_ref = %v, want the stored %q kept", run, row.AudioRef, golden.ref)
+	}
+	if len(finder.queries) != run || finder.queries[run-1].OriginalMBID != recklessMBID {
+		t.Errorf("run %d: finder queries = %+v, want each run to ask for the Reckless recording", run, finder.queries)
 	}
 }
 
