@@ -35,7 +35,7 @@ url=https://github.com/koalaman/shellcheck/releases/download/v$shellcheck_versio
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-curl -fsSL --retry 4 --retry-delay 5 --retry-all-errors --connect-timeout 20 --max-time 300 -o "$tmp/$archive" "$url" \
+curl -fsSL --retry 4 --retry-delay 5 --retry-connrefused --connect-timeout 20 --max-time 300 -o "$tmp/$archive" "$url" \
   || { echo "shellcheck-install: could not download $url after retries, so nothing was installed" >&2; exit 1; }
 printf '%s  %s\n' "$expected_sha256" "$tmp/$archive" | sha256sum -c --status \
   || { echo "shellcheck-install: $archive does not match the sha256 pinned in scripts/ci/shellcheck.pin, so nothing was installed" >&2; exit 1; }
