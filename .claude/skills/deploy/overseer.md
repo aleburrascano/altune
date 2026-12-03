@@ -40,6 +40,18 @@ docker compose -f deploy/compose.staging.yml up -d --force-recreate overseer
 
 Recreate Caddy when a listener refuses (a short 80/443 blip), and staging overseer after a `.env.staging` change. If a listener stays down, set `OVERSEER_GOAPI_URL` to the tier's public URL and recreate overseer.
 
+## VM storage bucket
+
+The `vmstorage` bucket shows VM disk free, newest base backup age and newest dump age. Overseer cannot see the VM disk or the WAL-G bucket, so a timer on the VM writes them with `pg-monitor.sh facts staging ~/altune-vm-facts/vm-facts.json` and the staging overseer reads that file through a read-only bind mount of `~/altune-vm-facts` (the folder, not the file: the writer replaces the file by rename). `OVERSEER_VM_FACTS_FILE` set means the monitor is on; unset (prod overseer) it reads "monitor off", live and OK.
+
+Alerts are `overseer.vmstorage.alert` log lines (ERROR, once when a breach starts) and `overseer.vmstorage.alert_cleared`, plus the bucket severity: disk under 3 GB and stale or unreadable facts are critical, base backup over 8 days and dump over 26 h are warn. The limits come from the file, so they are `pg-monitor.sh`'s own. An unknown fact (`null`: the bucket listing failed) is a breach, never healthy.
+
+| Reading | Meaning |
+|---|---|
+| `vm storage facts unreadable` (critical, `source_down`) | The file is missing, not valid JSON or has no limits. Check `systemctl status altune-vm-facts.timer` and `journalctl -u altune-vm-facts.service` on the VM, and that the folder exists before overseer starts (compose refuses to start overseer without it). |
+| `facts_stale` | The file is older than `OVERSEER_VM_FACTS_MAX_AGE` (default 90m, three timer runs). The timer stopped or a deploy held `~/.altune-staging.lock` over 10 minutes. |
+| `unknown` age | `walg` could not list the bucket from the VM; run `pg-monitor.sh check staging` by hand. |
+
 ## `STALE` cost
 
 The spend figure reads OCI's usage API as the instance principal. Without a grant, overseer logs `usage-api denied access (HTTP 404 NotAuthorizedOrNotFound)` hourly. The operator grants it once in the OCI console:

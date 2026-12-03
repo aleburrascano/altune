@@ -17,6 +17,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -65,16 +67,82 @@ func builtTicking(t *testing.T, getenv func(string) string, id domain.BucketID, 
 	return nil
 }
 
-func TestTheOverseerBuildsExactlyItsTenBuckets(t *testing.T) {
+func TestTheOverseerBuildsExactlyItsElevenBuckets(t *testing.T) {
 	var ids []domain.BucketID
 	for _, b := range buildBuckets(t, noEnv) {
 		ids = append(ids, b.Meta().ID)
 	}
 	slices.Sort(ids)
 
-	want := []domain.BucketID{"backendperf", "cost", "domainquality", "heartbeat", "liveactivity", "logs", "postgres", "reliability", "security", "usage"}
+	want := []domain.BucketID{"backendperf", "cost", "domainquality", "heartbeat", "liveactivity", "logs", "postgres", "reliability", "security", "usage", "vmstorage"}
 	if !slices.Equal(ids, want) {
 		t.Fatalf("app.Buckets() = %v, want exactly %v", ids, want)
+	}
+}
+
+func TestTheVMFactsFileReachesTheVMStorageBucket(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vm-facts.json")
+	now := clock.Now().UTC()
+	body := fmt.Sprintf(`{"checked_at":%q,"disk_free_bytes":%d,"newest_base_backup":%q,"newest_dump":%q,`+
+		`"limits":{"disk_min_free_bytes":3221225472,"base_backup_max_age_hours":192,"dump_max_age_hours":26}}`,
+		now.Format(time.RFC3339), int64(20)<<30, now.Add(-time.Hour).Format(time.RFC3339), now.Add(-time.Hour).Format(time.RFC3339))
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatalf("write facts: %v", err)
+	}
+
+	b := built(t, envWith(map[string]string{"OVERSEER_VM_FACTS_FILE": " " + path + " "}), "vmstorage")
+	if err := collectErr(t, b); err != nil {
+		t.Fatalf("Collect with the facts file set: %v", err)
+	}
+
+	snap := b.Snapshot()
+	if snap.State != domain.StateLive || snap.Severity != domain.SeverityOK {
+		t.Errorf("state = %q severity = %q, want live and ok from the facts file", snap.State, snap.Severity)
+	}
+}
+
+func TestAMissingVMFactsFileIsCriticalNotOff(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "absent.json")
+
+	b := built(t, envWith(map[string]string{"OVERSEER_VM_FACTS_FILE": missing}), "vmstorage")
+	if err := collectErr(t, b); err == nil {
+		t.Fatal("Collect succeeded without a facts file")
+	}
+
+	if got := b.Snapshot().Severity; got != domain.SeverityCritical {
+		t.Errorf("severity = %q, want critical for a configured but missing file", got)
+	}
+}
+
+func TestWithoutAVMFactsFileTheVMStorageMonitorIsOff(t *testing.T) {
+	b := built(t, noEnv, "vmstorage")
+	if err := collectErr(t, b); err != nil {
+		t.Fatalf("Collect with no facts file: %v", err)
+	}
+
+	snap := b.Snapshot()
+	if snap.State != domain.StateLive || snap.Severity != domain.SeverityOK || !strings.Contains(snap.Headline, "monitor off") {
+		t.Errorf("state = %q severity = %q headline = %q, want live, ok and monitor off", snap.State, snap.Severity, snap.Headline)
+	}
+}
+
+func TestTheVMFactsMaxAgeReachesTheVMStorageBucket(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vm-facts.json")
+	checked := clock.Now().UTC().Add(-10 * time.Minute)
+	body := fmt.Sprintf(`{"checked_at":%q,"disk_free_bytes":%d,"newest_base_backup":%q,"newest_dump":%q,`+
+		`"limits":{"disk_min_free_bytes":1,"base_backup_max_age_hours":192,"dump_max_age_hours":26}}`,
+		checked.Format(time.RFC3339), int64(20)<<30, checked.Format(time.RFC3339), checked.Format(time.RFC3339))
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatalf("write facts: %v", err)
+	}
+
+	b := built(t, envWith(map[string]string{"OVERSEER_VM_FACTS_FILE": path, "OVERSEER_VM_FACTS_MAX_AGE": "5m"}), "vmstorage")
+	if err := collectErr(t, b); err != nil {
+		t.Fatalf("Collect: %v", err)
+	}
+
+	if got := b.Snapshot().Severity; got != domain.SeverityCritical {
+		t.Errorf("severity = %q, want critical: 10 minute old facts against a 5 minute budget", got)
 	}
 }
 

@@ -171,6 +171,8 @@ func dataDTO(payload domain.BucketData) bucketDataDTO {
 		return toSecurityDataDTO(v)
 	case service.UsageData:
 		return toUsageDataDTO(v)
+	case service.VMStorageData:
+		return toVMStorageDataDTO(v)
 	case service.UnavailableData:
 		return unavailableDataDTO{Error: service.PanelUnavailable}
 	}
@@ -576,6 +578,54 @@ func toPostgresHealthDTO(v domain.PostgresHealth) postgresHealthDTO {
 		ArchiverFailing: v.ArchiverFailing,
 		Limits:          postgresLimitsDTO{WALBytes: v.Limits.WALBytes, ArchiveReady: v.Limits.ArchiveReady},
 		Breaches:        append([]string{}, v.Breaches...),
+	}
+}
+
+type vmStorageLimitsDTO struct {
+	DiskMinFreeBytes int64 `json:"diskMinFreeBytes"`
+	BaseBackupHours  int64 `json:"baseBackupMaxAgeHours"`
+	DumpHours        int64 `json:"dumpMaxAgeHours"`
+}
+
+type vmStorageReadingDTO struct {
+	CheckedAt       time.Time          `json:"checkedAt"`
+	DiskFreeBytes   int64              `json:"diskFreeBytes"`
+	DiskKnown       bool               `json:"diskKnown"`
+	BaseBackupHours int64              `json:"baseBackupAgeHours"`
+	BaseBackupKnown bool               `json:"baseBackupKnown"`
+	DumpHours       int64              `json:"dumpAgeHours"`
+	DumpKnown       bool               `json:"dumpKnown"`
+	Limits          vmStorageLimitsDTO `json:"limits"`
+	Breaches        []string           `json:"breaches"`
+}
+
+type vmStorageDataDTO struct {
+	Reading *vmStorageReadingDTO `json:"reading"`
+	Stale   bool                 `json:"stale"`
+	Off     bool                 `json:"off"`
+}
+
+func (vmStorageDataDTO) isBucketDataDTO() {}
+
+func toVMStorageDataDTO(v service.VMStorageData) vmStorageDataDTO {
+	return vmStorageDataDTO{Reading: mapPtr(v.Reading, toVMStorageReadingDTO), Stale: v.Stale, Off: v.Off}
+}
+
+func toVMStorageReadingDTO(v domain.VMStorageReading) vmStorageReadingDTO {
+	return vmStorageReadingDTO{
+		CheckedAt:       v.CheckedAt,
+		DiskFreeBytes:   v.DiskFreeBytes,
+		DiskKnown:       v.DiskKnown,
+		BaseBackupHours: int64(v.BaseBackupAge / time.Hour),
+		BaseBackupKnown: v.BaseBackupKnown,
+		DumpHours:       int64(v.DumpAge / time.Hour),
+		DumpKnown:       v.DumpKnown,
+		Limits: vmStorageLimitsDTO{
+			DiskMinFreeBytes: v.Limits.DiskMinFreeBytes,
+			BaseBackupHours:  int64(v.Limits.BaseBackupMaxAge / time.Hour),
+			DumpHours:        int64(v.Limits.DumpMaxAge / time.Hour),
+		},
+		Breaches: append([]string{}, v.Breaches...),
 	}
 }
 

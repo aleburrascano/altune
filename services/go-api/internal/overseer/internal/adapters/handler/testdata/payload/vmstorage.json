@@ -1,0 +1,1 @@
+{"reading":{"checkedAt":"2026-01-01T00:00:01Z","diskFreeBytes":2,"diskKnown":true,"baseBackupAgeHours":0,"baseBackupKnown":true,"dumpAgeHours":0,"dumpKnown":true,"limits":{"diskMinFreeBytes":5,"baseBackupMaxAgeHours":0,"dumpMaxAgeHours":0},"breaches":["s8","s9"]},"stale":true,"off":true}
