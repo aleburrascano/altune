@@ -21,5 +21,5 @@ func Select(ctx context.Context, s Settings) ports.AlertNotifier {
 		return NewWebhookNotifier(s.WebhookURL)
 	}
 	slog.WarnContext(ctx, "alerts are log-only: neither ALERT_WEBHOOK_URL nor RESEND_API_KEY with ALERT_EMAIL_TO is set")
-	return NopNotifier{}
+	return SilentNotifier{}
 }

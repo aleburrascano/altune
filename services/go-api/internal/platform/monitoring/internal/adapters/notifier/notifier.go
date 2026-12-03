@@ -14,11 +14,11 @@ import (
 	"time"
 )
 
-type NopNotifier struct{}
+type SilentNotifier struct{}
 
-func (NopNotifier) Silent() bool { return true }
+func (SilentNotifier) Silent() bool { return true }
 
-func (NopNotifier) Notify(ctx context.Context, a domain.Alert) error {
+func (SilentNotifier) Notify(ctx context.Context, a domain.Alert) error {
 	slog.ErrorContext(ctx, "alert.signal", "title", a.Title, "message", a.Message)
 	return nil
 }

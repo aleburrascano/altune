@@ -295,13 +295,13 @@ func TestMonitorStatus_NotifyTimesFollowOutcome(t *testing.T) {
 	}
 }
 
-func TestMonitorStatus_NopNotifierNeverRecordsSuccess(t *testing.T) {
+func TestMonitorStatus_SilentNotifierNeverRecordsSuccess(t *testing.T) {
 	firing := true
-	m, p := steppedMonitor(t, notifier.NopNotifier{}, signalCond("k", &firing))
+	m, p := steppedMonitor(t, notifier.SilentNotifier{}, signalCond("k", &firing))
 
 	p.step(t)
 
-	if st := m.Status(); !st.LastNotifyOKAt.IsZero() || !st.NopNotifier {
+	if st := m.Status(); !st.LastNotifyOKAt.IsZero() || !st.SilentNotifier {
 		t.Fatalf("status = %+v, nop must not claim a delivered page", st)
 	}
 }
@@ -342,20 +342,20 @@ func TestMonitorStatus_SuccessResetsFailures(t *testing.T) {
 	}
 }
 
-func TestMonitorStatus_NopNotifierIsReported(t *testing.T) {
-	nop, _ := steppedMonitor(t, notifier.NopNotifier{})
-	if !nop.Status().NopNotifier {
+func TestMonitorStatus_SilentNotifierIsReported(t *testing.T) {
+	nop, _ := steppedMonitor(t, notifier.SilentNotifier{})
+	if !nop.Status().SilentNotifier {
 		t.Fatal("Nop notifier not reported")
 	}
 	real, _ := steppedMonitor(t, &stubNotifier{})
-	if real.Status().NopNotifier {
+	if real.Status().SilentNotifier {
 		t.Fatal("real notifier reported as Nop")
 	}
 }
 
 func TestNewAlertMonitor_RefusesAnIntervalThatIsNotPositive(t *testing.T) {
 	for _, interval := range []time.Duration{0, -time.Second} {
-		m, err := service.NewAlertMonitor(notifier.NopNotifier{}, interval, time.Now)
+		m, err := service.NewAlertMonitor(notifier.SilentNotifier{}, interval, time.Now)
 		if !errors.Is(err, service.ErrInvalidInterval) {
 			t.Errorf("NewAlertMonitor(interval %v) error = %v, want ErrInvalidInterval", interval, err)
 		}
@@ -366,7 +366,7 @@ func TestNewAlertMonitor_RefusesAnIntervalThatIsNotPositive(t *testing.T) {
 }
 
 func TestNewMonitor_RefusesANilClock(t *testing.T) {
-	m, err := service.NewAlertMonitor(notifier.NopNotifier{}, time.Second, nil)
+	m, err := service.NewAlertMonitor(notifier.SilentNotifier{}, time.Second, nil)
 
 	if !errors.Is(err, service.ErrAlertClockRequired) {
 		t.Fatalf("NewAlertMonitor(nil clock) error = %v, want ErrAlertClockRequired", err)
@@ -378,7 +378,7 @@ func TestNewMonitor_RefusesANilClock(t *testing.T) {
 
 func TestMonitorStatus_PanicIsCounted(t *testing.T) {
 	boom := domain.Condition{Key: "p", Eval: func(context.Context) *domain.Alert { panic("boom") }}
-	m, p := steppedMonitor(t, notifier.NopNotifier{}, boom)
+	m, p := steppedMonitor(t, notifier.SilentNotifier{}, boom)
 
 	p.step(t)
 

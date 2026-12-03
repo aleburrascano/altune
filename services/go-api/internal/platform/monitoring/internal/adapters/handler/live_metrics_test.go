@@ -43,7 +43,7 @@ func newLiveSources(t *testing.T) liveSources {
 	t.Helper()
 	bus := events.NewInProcessBus(context.Background(), time.Now, filepath.Join(t.TempDir(), "event-id-floor"))
 	tap := service.MustNewEventTap(bus, time.Now)
-	alertMonitor, err := service.NewAlertMonitor(notifier.NopNotifier{}, time.Second, time.Now)
+	alertMonitor, err := service.NewAlertMonitor(notifier.SilentNotifier{}, time.Second, time.Now)
 	if err != nil {
 		t.Fatalf("NewAlertMonitor: %v", err)
 	}

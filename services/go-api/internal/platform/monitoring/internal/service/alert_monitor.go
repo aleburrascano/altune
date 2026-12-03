@@ -41,7 +41,7 @@ type AlertStatus struct {
 	LastNotifyOK        bool
 	ConsecutiveFailures int64
 	ContainedPanics     uint64
-	NopNotifier         bool
+	SilentNotifier      bool
 	LastNotifyOKAt      time.Time
 	LastNotifyErrorAt   time.Time
 }
@@ -52,7 +52,7 @@ func (m *AlertMonitor) Status() AlertStatus {
 		LastNotifyOK:        failures == 0,
 		ConsecutiveFailures: failures,
 		ContainedPanics:     m.panics.Load(),
-		NopNotifier:         m.notifierKind() == notifierKindNop,
+		SilentNotifier:      m.notifierKind() == notifierKindNop,
 	}
 	if ns := m.lastPass.Load(); ns != 0 {
 		st.LastPass = time.Unix(0, ns).UTC()

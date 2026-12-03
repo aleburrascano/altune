@@ -13,17 +13,17 @@ import (
 	"testing"
 )
 
-func TestNopNotifier(t *testing.T) {
-	if err := (notifier.NopNotifier{}).Notify(context.Background(), domain.Alert{}); err != nil {
-		t.Fatalf("NopNotifier.Notify returned %v, want nil", err)
+func TestSilentNotifier(t *testing.T) {
+	if err := (notifier.SilentNotifier{}).Notify(context.Background(), domain.Alert{}); err != nil {
+		t.Fatalf("SilentNotifier.Notify returned %v, want nil", err)
 	}
 }
 
-func TestNopNotifier_LogsFiringAlertAtError(t *testing.T) {
+func TestSilentNotifier_LogsFiringAlertAtError(t *testing.T) {
 	buf := logging.CaptureText(t, slog.LevelInfo)
 
-	if err := (notifier.NopNotifier{}).Notify(context.Background(), domain.Alert{Title: "dep down", Message: "state down"}); err != nil {
-		t.Fatalf("NopNotifier.Notify returned %v, want nil", err)
+	if err := (notifier.SilentNotifier{}).Notify(context.Background(), domain.Alert{Title: "dep down", Message: "state down"}); err != nil {
+		t.Fatalf("SilentNotifier.Notify returned %v, want nil", err)
 	}
 
 	out := buf.String()

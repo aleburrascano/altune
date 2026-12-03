@@ -66,7 +66,7 @@ func alertMonitorWire(st service.AlertStatus) alertMonitorStats {
 	return alertMonitorStats{
 		LastPass: st.LastPass, LastNotifyOK: st.LastNotifyOK,
 		ConsecutiveFailures: st.ConsecutiveFailures, ContainedPanics: st.ContainedPanics,
-		NopNotifier: st.NopNotifier, LastNotifyOKAt: st.LastNotifyOKAt, LastNotifyErrorAt: st.LastNotifyErrorAt,
+		SilentNotifier: st.SilentNotifier, LastNotifyOKAt: st.LastNotifyOKAt, LastNotifyErrorAt: st.LastNotifyErrorAt,
 	}
 }
 

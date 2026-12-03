@@ -598,7 +598,7 @@ func TestTicker_TheAlertMonitorEvaluatesOnlyDuringItsTerm(t *testing.T) {
 		r := app.JobRunner{Now: clock.Now, NewTicker: clock.NewTicker}
 
 		var evaluations atomic.Int32
-		monitor, err := monitoring.NewAlertMonitor(monitoringtest.NopNotifier{}, leaderLoopTick, time.Now, monitoring.Condition{
+		monitor, err := monitoring.NewAlertMonitor(monitoringtest.SilentNotifier{}, leaderLoopTick, time.Now, monitoring.Condition{
 			Key: "dependency_down",
 			Eval: func(context.Context) *monitoringtest.Alert {
 				evaluations.Add(1)
