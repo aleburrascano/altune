@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/shared/clock"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -21,6 +22,8 @@ const (
 	vmStorageClearLogMessage = "overseer.vmstorage.alert_cleared"
 )
 
+var errVMStorageOff = errors.New("vmstorage: monitor off")
+
 type vmStorageReader interface {
 	ReadVMStorageFacts(ctx context.Context) (domain.VMStorageFacts, error)
 }
@@ -28,6 +31,7 @@ type vmStorageReader interface {
 type VMStorageBucket struct {
 	domain.Inert
 	reader     vmStorageReader
+	off        bool
 	series     domain.Series
 	now        clock.Func
 	maxAge     time.Duration
@@ -50,13 +54,24 @@ func NewVMStorageBucket(deps VMStorageDeps) *VMStorageBucket {
 	if maxAge <= 0 {
 		maxAge = defaultVMFactsMaxAge
 	}
+	reader, off := deps.Reader, false
+	if reader == nil {
+		reader, off = vmStorageOffReader{}, true
+	}
 	return &VMStorageBucket{
-		reader: deps.Reader,
+		reader: reader,
+		off:    off,
 		series: domain.DiscardSeries{},
 		now:    deps.Now,
 		maxAge: maxAge,
 		firing: map[string]bool{},
 	}
+}
+
+type vmStorageOffReader struct{}
+
+func (vmStorageOffReader) ReadVMStorageFacts(context.Context) (domain.VMStorageFacts, error) {
+	return domain.VMStorageFacts{}, &domain.SourceDownError{Op: "read vm storage facts", Err: errVMStorageOff}
 }
 
 func (b *VMStorageBucket) Meta() domain.Meta {
@@ -66,14 +81,14 @@ func (b *VMStorageBucket) Meta() domain.Meta {
 func (b *VMStorageBucket) UseSeries(s domain.Series) { b.series = s }
 
 func (b *VMStorageBucket) KeySeries() string {
-	if b.reader == nil {
+	if b.off {
 		return ""
 	}
 	return seriesVMDiskFree
 }
 
 func (b *VMStorageBucket) Collect(ctx context.Context) ([]domain.Signal, error) {
-	if b.reader == nil {
+	if b.off {
 		return nil, nil
 	}
 	facts, err := b.reader.ReadVMStorageFacts(ctx)
@@ -188,9 +203,9 @@ func (b *VMStorageBucket) Snapshot() domain.Snapshot {
 	b.mu.RLock()
 	last, unreadable, reason, updated := b.last, b.unreadable, b.reason, b.updated
 	b.mu.RUnlock()
-	severity, headline := vmStorageGrade(b.reader == nil, unreadable, last)
+	severity, headline := vmStorageGrade(b.off, unreadable, last)
 	state := domain.StaleState(unreadable, last != nil)
-	if b.reader == nil {
+	if b.off {
 		state = domain.StateLive
 	}
 	return domain.Snapshot{
@@ -201,7 +216,7 @@ func (b *VMStorageBucket) Snapshot() domain.Snapshot {
 		Severity:  severity,
 		Headline:  headline,
 		UpdatedAt: updated,
-		Data:      VMStorageData{Reading: last, Stale: unreadable, Off: b.reader == nil},
+		Data:      VMStorageData{Reading: last, Stale: unreadable, Off: b.off},
 	}
 }
 
