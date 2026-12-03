@@ -28,7 +28,7 @@ const (
 	jobRetrySpread = 0.2
 )
 
-var jobRetryBackoff = resilience.MustUncappedBackoff(jobRetryBase, resilience.WithBackoffFactor(jobRetryFactor), resilience.WithBackoffSpread(jobRetrySpread))
+var jobRetryBackoff = resilience.MustUncappedBackoff(jobRetryBase, resilience.BackoffSettings{Factor: jobRetryFactor, Spread: jobRetrySpread})
 
 func retryBackoff(attempts int, unit random.Unit) time.Duration {
 	return jobRetryBackoff.DelayAt(min(attempts, MaxAcquisitionAttempts), unit())

@@ -152,4 +152,4 @@ func (r *jwksRefresher) checkFresh() error {
 	return err
 }
 
-var jwksRefreshBackoff = resilience.MustCappedBackoff(jwksRefreshBackoffBase, jwksRefreshBackoffCap)
+var jwksRefreshBackoff = resilience.MustCappedBackoff(jwksRefreshBackoffBase, jwksRefreshBackoffCap, resilience.BackoffSettings{})

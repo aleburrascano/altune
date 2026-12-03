@@ -28,7 +28,7 @@ import (
 )
 
 func streamOnlyRoute(repo *memory.TrackRepo, store ports.AudioStore, scheduler ports.AcquisitionScheduler) chi.Router {
-	h := handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, scheduler, &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now), clock.Now)
+	h := handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, scheduler, &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now), clock.Now, handler.StreamSettings{})
 	router := chi.NewRouter()
 	router.Use(asBearer)
 	router.Get("/tracks/{trackId}/stream", h.HandleStreamAudio)
@@ -43,7 +43,7 @@ func streamRoutesAt(store ports.AudioStore, now func() time.Time) (*memory.Track
 	repo := memory.NewTrackRepo()
 	router := chi.NewRouter()
 	router.Use(asBearer)
-	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now), now).Routes(router)
+	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now), now, handler.StreamSettings{}).Routes(router)
 	return repo, router
 }
 
@@ -173,7 +173,7 @@ func TestHandleRecover(t *testing.T) {
 	router := chi.NewRouter()
 	router.Use(asBearer)
 	svc := service.NewStreamTrackService(repo, memory.NewAudioStore(), sched, &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now)
-	handler.MustNewStreamHandler(svc, clock.Now).Routes(router)
+	handler.MustNewStreamHandler(svc, clock.Now, handler.StreamSettings{}).Routes(router)
 
 	tests := []struct {
 		name       string
@@ -374,7 +374,7 @@ const (
 	audioSize          = 2 << 20
 )
 
-func serveAudioBehindRouteDeadline(t *testing.T, routeDeadline time.Duration, opts ...func(*handler.StreamHandler)) audioServer {
+func serveAudioBehindRouteDeadline(t *testing.T, routeDeadline time.Duration, settings handler.StreamSettings) audioServer {
 	t.Helper()
 	repo := memory.NewTrackRepo()
 	store := memory.NewAudioStore()
@@ -394,7 +394,7 @@ func serveAudioBehindRouteDeadline(t *testing.T, routeDeadline time.Duration, op
 	r.Use(httpserver.WriteDeadline(clock.Now, routeDeadline))
 	r.Use(httpserver.RequestLogger(clock.Now))
 	r.Use(asBearer)
-	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now), clock.Now, opts...).Routes(r)
+	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now), clock.Now, settings).Routes(r)
 	srv := timingtest.NewSmallBufferServer(t, r)
 
 	path := "/tracks/" + track.ID().UUID().String() + "/audio"
@@ -424,7 +424,7 @@ type audioServer struct {
 }
 
 func TestHandleStreamAudio_SlowNetworkIsNotCutOffByRouteDeadline(t *testing.T) {
-	srv := serveAudioBehindRouteDeadline(t, audioRouteDeadline, handler.WithStreamWriteIdleTimeout(time.Second))
+	srv := serveAudioBehindRouteDeadline(t, audioRouteDeadline, handler.StreamSettings{WriteIdleTimeout: time.Second})
 	resp := srv.get()
 	defer func() { _ = resp.Body.Close() }()
 
@@ -446,7 +446,7 @@ func TestHandleStreamAudio_SlowNetworkIsNotCutOffByRouteDeadline(t *testing.T) {
 
 func TestHandleStreamAudio_StalledClientIsCutOff(t *testing.T) {
 	const idle = 150 * time.Millisecond
-	srv := serveAudioBehindRouteDeadline(t, audioRouteDeadline, handler.WithStreamWriteIdleTimeout(idle))
+	srv := serveAudioBehindRouteDeadline(t, audioRouteDeadline, handler.StreamSettings{WriteIdleTimeout: idle})
 	resp := srv.get()
 	defer func() { _ = resp.Body.Close() }()
 
@@ -460,7 +460,7 @@ func TestHandleStreamAudio_StalledClientIsCutOff(t *testing.T) {
 func TestHandleStreamAudio_ANonPositiveIdleTimeoutKeepsTheDefault(t *testing.T) {
 	for _, idle := range []time.Duration{0, -time.Second} {
 		t.Run(idle.String(), func(t *testing.T) {
-			srv := serveAudioBehindRouteDeadline(t, audioRouteDeadline, handler.WithStreamWriteIdleTimeout(idle))
+			srv := serveAudioBehindRouteDeadline(t, audioRouteDeadline, handler.StreamSettings{WriteIdleTimeout: idle})
 			resp := srv.get()
 			defer func() { _ = resp.Body.Close() }()
 

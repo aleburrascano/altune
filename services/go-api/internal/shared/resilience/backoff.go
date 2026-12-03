@@ -24,67 +24,62 @@ type BackoffPolicy struct {
 	spread float64
 }
 
-type option func(*BackoffPolicy) error
-
-func WithBackoffFactor(factor int) option {
-	return func(p *BackoffPolicy) error {
-		if factor < defaultFactor {
-			return fmt.Errorf("%w, got %d", errFactorBelowTwo, factor)
-		}
-		p.factor = int64(factor)
-		return nil
-	}
+type BackoffSettings struct {
+	Factor int
+	Spread float64
 }
 
-func WithBackoffSpread(spread float64) option {
-	return func(p *BackoffPolicy) error {
-		if spread < 0 || spread > 1 || math.IsNaN(spread) {
-			return fmt.Errorf("%w, got %v", errSpreadOutside, spread)
+func (s BackoffSettings) apply(p *BackoffPolicy) error {
+	if s.Factor != 0 {
+		if s.Factor < defaultFactor {
+			return fmt.Errorf("%w, got %d", errFactorBelowTwo, s.Factor)
 		}
-		p.spread = spread
-		return nil
+		p.factor = int64(s.Factor)
 	}
+	if s.Spread < 0 || s.Spread > 1 || math.IsNaN(s.Spread) {
+		return fmt.Errorf("%w, got %v", errSpreadOutside, s.Spread)
+	}
+	p.spread = s.Spread
+	return nil
 }
 
-func capped(base, limit time.Duration, opts ...option) (BackoffPolicy, error) {
+func capped(base, limit time.Duration, settings BackoffSettings) (BackoffPolicy, error) {
 	if limit <= 0 {
 		return BackoffPolicy{}, fmt.Errorf("%w, got %v", errCapNotPositive, limit)
 	}
 	if limit < base {
 		return BackoffPolicy{}, fmt.Errorf("%w: base %v, cap %v", errCapBelowBase, base, limit)
 	}
-	return build(base, limit, opts)
+	return build(base, limit, settings)
 }
 
-func uncapped(base time.Duration, opts ...option) (BackoffPolicy, error) {
-	return build(base, time.Duration(math.MaxInt64), opts)
+func uncapped(base time.Duration, settings BackoffSettings) (BackoffPolicy, error) {
+	return build(base, time.Duration(math.MaxInt64), settings)
 }
 
-func MustCappedBackoff(base, limit time.Duration, opts ...option) BackoffPolicy {
-	p, err := capped(base, limit, opts...)
+func MustCappedBackoff(base, limit time.Duration, settings BackoffSettings) BackoffPolicy {
+	p, err := capped(base, limit, settings)
 	if err != nil {
 		panic(err)
 	}
 	return p
 }
 
-func MustUncappedBackoff(base time.Duration, opts ...option) BackoffPolicy {
-	p, err := uncapped(base, opts...)
+func MustUncappedBackoff(base time.Duration, settings BackoffSettings) BackoffPolicy {
+	p, err := uncapped(base, settings)
 	if err != nil {
 		panic(err)
 	}
 	return p
 }
 
-func build(base, limit time.Duration, opts []option) (BackoffPolicy, error) {
+func build(base, limit time.Duration, settings BackoffSettings) (BackoffPolicy, error) {
 	if base <= 0 {
 		return BackoffPolicy{}, fmt.Errorf("%w, got %v", errBaseNotPositive, base)
 	}
 	p := BackoffPolicy{base: base, limit: limit, factor: defaultFactor}
-	for _, opt := range opts {
-		if err := opt(&p); err != nil {
-			return BackoffPolicy{}, err
-		}
+	if err := settings.apply(&p); err != nil {
+		return BackoffPolicy{}, err
 	}
 	return p, nil
 }

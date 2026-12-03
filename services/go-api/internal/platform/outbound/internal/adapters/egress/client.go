@@ -9,24 +9,33 @@ import (
 
 var ErrClientTimeoutRequired = errors.New("outbound client needs a positive timeout")
 
-func NewClient(timeout time.Duration, transport http.RoundTripper, opts ...clientOption) (*http.Client, error) {
+func NewClient(timeout time.Duration, transport http.RoundTripper) (*http.Client, error) {
 	if timeout <= 0 {
 		return nil, ErrClientTimeoutRequired
-	}
-	var cfg clientConfig
-	for _, opt := range opts {
-		if err := opt(&cfg); err != nil {
-			return nil, err
-		}
-	}
-	if cfg.bodyCap > 0 {
-		transport = newBodyCapTransport(transport, cfg.bodyCap)
 	}
 	return &http.Client{Timeout: timeout, Transport: transport}, nil
 }
 
-func MustNewClient(timeout time.Duration, transport http.RoundTripper, opts ...clientOption) *http.Client {
-	client, err := NewClient(timeout, transport, opts...)
+func NewCappedClient(timeout time.Duration, transport http.RoundTripper, bodyCap int64) (*http.Client, error) {
+	if bodyCap <= 0 {
+		return nil, errBodyCapNotPositive
+	}
+	if timeout <= 0 {
+		return nil, ErrClientTimeoutRequired
+	}
+	return &http.Client{Timeout: timeout, Transport: newBodyCapTransport(transport, bodyCap)}, nil
+}
+
+func MustNewClient(timeout time.Duration, transport http.RoundTripper) *http.Client {
+	client, err := NewClient(timeout, transport)
+	if err != nil {
+		panic(err)
+	}
+	return client
+}
+
+func MustNewCappedClient(timeout time.Duration, transport http.RoundTripper, bodyCap int64) *http.Client {
+	client, err := NewCappedClient(timeout, transport, bodyCap)
 	if err != nil {
 		panic(err)
 	}

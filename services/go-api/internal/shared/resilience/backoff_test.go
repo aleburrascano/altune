@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-var policy = resilience.MustCappedBackoff(100*time.Millisecond, time.Second)
+var policy = resilience.MustCappedBackoff(100*time.Millisecond, time.Second, resilience.BackoffSettings{})
 
 func panicError(build func()) (err error) {
 	defer func() {
@@ -25,16 +25,17 @@ func TestMustCapped_RefusesAnythingThatCannotBeAWait(t *testing.T) {
 		build func()
 		want  string
 	}{
-		"zero cap":         {func() { resilience.MustCappedBackoff(time.Second, 0) }, "backoff: cap must be positive"},
-		"negative cap":     {func() { resilience.MustCappedBackoff(time.Second, -time.Second) }, "backoff: cap must be positive"},
-		"cap below base":   {func() { resilience.MustCappedBackoff(time.Minute, time.Second) }, "backoff: cap must not be below the base"},
-		"zero base":        {func() { resilience.MustCappedBackoff(0, time.Second) }, "backoff: base must be positive"},
-		"negative base":    {func() { resilience.MustUncappedBackoff(-time.Second) }, "backoff: base must be positive"},
-		"factor of one":    {func() { resilience.MustUncappedBackoff(time.Second, resilience.WithBackoffFactor(1)) }, "backoff: factor must be at least 2"},
-		"negative spread":  {func() { resilience.MustUncappedBackoff(time.Second, resilience.WithBackoffSpread(-0.1)) }, "backoff: spread must be within [0, 1]"},
-		"spread above one": {func() { resilience.MustUncappedBackoff(time.Second, resilience.WithBackoffSpread(1.5)) }, "backoff: spread must be within [0, 1]"},
+		"zero cap":         {func() { resilience.MustCappedBackoff(time.Second, 0, resilience.BackoffSettings{}) }, "backoff: cap must be positive"},
+		"negative cap":     {func() { resilience.MustCappedBackoff(time.Second, -time.Second, resilience.BackoffSettings{}) }, "backoff: cap must be positive"},
+		"cap below base":   {func() { resilience.MustCappedBackoff(time.Minute, time.Second, resilience.BackoffSettings{}) }, "backoff: cap must not be below the base"},
+		"zero base":        {func() { resilience.MustCappedBackoff(0, time.Second, resilience.BackoffSettings{}) }, "backoff: base must be positive"},
+		"negative base":    {func() { resilience.MustUncappedBackoff(-time.Second, resilience.BackoffSettings{}) }, "backoff: base must be positive"},
+		"factor of one":    {func() { resilience.MustUncappedBackoff(time.Second, resilience.BackoffSettings{Factor: 1}) }, "backoff: factor must be at least 2"},
+		"negative factor":  {func() { resilience.MustUncappedBackoff(time.Second, resilience.BackoffSettings{Factor: -3}) }, "backoff: factor must be at least 2"},
+		"negative spread":  {func() { resilience.MustUncappedBackoff(time.Second, resilience.BackoffSettings{Spread: -0.1}) }, "backoff: spread must be within [0, 1]"},
+		"spread above one": {func() { resilience.MustUncappedBackoff(time.Second, resilience.BackoffSettings{Spread: 1.5}) }, "backoff: spread must be within [0, 1]"},
 		"spread not a number": {func() {
-			resilience.MustUncappedBackoff(time.Second, resilience.WithBackoffSpread(math.NaN()))
+			resilience.MustUncappedBackoff(time.Second, resilience.BackoffSettings{Spread: math.NaN()})
 		}, "backoff: spread must be within [0, 1]"},
 	}
 	for name, tc := range cases {
@@ -54,7 +55,7 @@ func TestMustCapped_PanicsOnABadPolicyAtStartup(t *testing.T) {
 		}
 	}()
 
-	resilience.MustCappedBackoff(time.Second, 0)
+	resilience.MustCappedBackoff(time.Second, 0, resilience.BackoffSettings{})
 }
 
 func TestPolicy_CeilingDoublesFromTheBaseAndStopsAtTheCap(t *testing.T) {
@@ -70,7 +71,7 @@ func TestPolicy_CeilingDoublesFromTheBaseAndStopsAtTheCap(t *testing.T) {
 }
 
 func TestPolicy_CeilingGrowsByTheFactorWhenOneIsSet(t *testing.T) {
-	quadrupling := resilience.MustCappedBackoff(30*time.Second, 8*time.Minute, resilience.WithBackoffFactor(4))
+	quadrupling := resilience.MustCappedBackoff(30*time.Second, 8*time.Minute, resilience.BackoffSettings{Factor: 4})
 	want := []time.Duration{30 * time.Second, 2 * time.Minute, 8 * time.Minute, 8 * time.Minute}
 	for i, w := range want {
 		if got := quadrupling.Ceiling(i + 1); got != w {
@@ -80,7 +81,7 @@ func TestPolicy_CeilingGrowsByTheFactorWhenOneIsSet(t *testing.T) {
 }
 
 func TestPolicy_DelayAtWithASpreadIsSymmetricAroundTheCeiling(t *testing.T) {
-	spread := resilience.MustCappedBackoff(250*time.Millisecond, time.Second, resilience.WithBackoffSpread(0.2))
+	spread := resilience.MustCappedBackoff(250*time.Millisecond, time.Second, resilience.BackoffSettings{Spread: 0.2})
 	cases := []struct {
 		attempt int
 		unit    float64
@@ -99,7 +100,7 @@ func TestPolicy_DelayAtWithASpreadIsSymmetricAroundTheCeiling(t *testing.T) {
 }
 
 func TestPolicy_ASpreadOnAnUncappedCeilingSaturatesInsteadOfWrappingNegative(t *testing.T) {
-	wide := resilience.MustUncappedBackoff(time.Second, resilience.WithBackoffSpread(0.5))
+	wide := resilience.MustUncappedBackoff(time.Second, resilience.BackoffSettings{Spread: 0.5})
 
 	for _, unit := range []float64{0, 0.5, 0.99, 1} {
 		if got := wide.DelayAt(1000, unit); got <= 0 {
@@ -109,7 +110,7 @@ func TestPolicy_ASpreadOnAnUncappedCeilingSaturatesInsteadOfWrappingNegative(t *
 }
 
 func TestUncapped_GrowsWithoutALimitAndSaturatesInsteadOfOverflowing(t *testing.T) {
-	uncapped := resilience.MustUncappedBackoff(time.Second)
+	uncapped := resilience.MustUncappedBackoff(time.Second, resilience.BackoffSettings{})
 
 	if got := uncapped.Ceiling(4); got != 8*time.Second {
 		t.Errorf("Ceiling(4) = %v, want 8s", got)
@@ -134,7 +135,7 @@ func TestPolicy_CeilingSurvivesAnAttemptCountThatWouldOverflowAShift(t *testing.
 }
 
 func TestPolicy_CeilingNeverOverflowsPastACapNearTheLargestDuration(t *testing.T) {
-	huge := resilience.MustCappedBackoff(time.Hour, time.Duration(math.MaxInt64))
+	huge := resilience.MustCappedBackoff(time.Hour, time.Duration(math.MaxInt64), resilience.BackoffSettings{})
 
 	for attempt := 1; attempt <= 100; attempt++ {
 		if got := huge.Ceiling(attempt); got < time.Hour || got > time.Duration(math.MaxInt64) {

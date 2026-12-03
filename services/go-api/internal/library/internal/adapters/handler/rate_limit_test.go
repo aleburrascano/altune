@@ -69,11 +69,11 @@ type audioRig struct {
 func TestHandlers_RefuseANilClock(t *testing.T) {
 	constructors := map[string]func() error{
 		"NewStreamHandler": func() error {
-			_, err := handler.NewStreamHandler(nil, nil)
+			_, err := handler.NewStreamHandler(nil, nil, handler.StreamSettings{})
 			return err
 		},
 		"NewAudioURLHandler": func() error {
-			_, err := handler.NewAudioURLHandler(nil, nil)
+			_, err := handler.NewAudioURLHandler(nil, nil, handler.AudioURLSettings{})
 			return err
 		},
 		"NewPlaylistHandler": func() error {
@@ -107,8 +107,8 @@ func newAudioRig(now func() time.Time) *audioRig {
 	store := &countingAudioStore{AudioStore: memory.NewAudioStore()}
 	r := chi.NewRouter()
 	r.Use(asBearer)
-	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now), now).Routes(r)
-	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, store, now, &librarytest.Metrics{}), now).Routes(r)
+	handler.MustNewStreamHandler(service.NewStreamTrackService(repo, store, ports.NoopAcquisitionScheduler(), &librarytest.Metrics{}, service.AlwaysEnabled, clock.Now), now, handler.StreamSettings{}).Routes(r)
+	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, store, now, &librarytest.Metrics{}), now, handler.AudioURLSettings{}).Routes(r)
 	return &audioRig{router: r, store: store, repo: repo}
 }
 

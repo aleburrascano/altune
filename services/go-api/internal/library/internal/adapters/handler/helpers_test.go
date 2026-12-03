@@ -65,39 +65,37 @@ func newRouter() chi.Router {
 	return router
 }
 
-func trackRoutes(repo *memory.TrackRepo, opts ...func(*handler.TrackHandler)) chi.Router {
-	return trackRoutesWith(repo, trackDeps{}, opts...)
+func trackRoutes(repo *memory.TrackRepo) chi.Router {
+	return trackRoutesWith(repo, trackDeps{})
 }
 
-func trackRoutesWith(repo *memory.TrackRepo, deps trackDeps, opts ...func(*handler.TrackHandler)) chi.Router {
+func trackRoutesWith(repo *memory.TrackRepo, deps trackDeps) chi.Router {
 	router := newRouter()
-	mountTracks(router, repo, deps, clock.Now, opts...)
+	mountTracks(router, repo, deps, clock.Now)
 	return router
 }
 
-func mountTracks(router chi.Router, repo *memory.TrackRepo, deps trackDeps, now func() time.Time, opts ...func(*handler.TrackHandler)) {
+func mountTracks(router chi.Router, repo *memory.TrackRepo, deps trackDeps, now func() time.Time) {
 	tracks := handler.MustNewTrackHandler(
 		service.MustNewAddTrackService(repo, handler.NewWireEvents(events.NoopPublisher()), deps.addScheduler(), clock.Now, ids.Real),
 		service.NewListTracksService(repo),
 		service.NewGetTrackStatusService(repo),
 		service.NewDeleteTrackService(repo, memory.NewAudioStore(), events.NoopPublisher(), &memory.Metrics{}, memory.NewOrphanedAudioQueue(memory.NewTrackRepo(), clock.Now)),
 		service.NewSetTrackNumberService(repo),
-		handler.NewFeaturedArtistHandler(deps.backfillFor(repo), service.NewListFeaturingService(repo)), now,
-		opts...)
+		handler.NewFeaturedArtistHandler(deps.backfillFor(repo), service.NewListFeaturingService(repo)), now)
 	router.Route("/tracks", func(r chi.Router) { r.Mount("/", tracks.Routes()) })
 }
 
-func playlistRoutes(playlists *memory.PlaylistRepo, tracks *memory.TrackRepo, opts ...func(*handler.PlaylistHandler)) chi.Router {
+func playlistRoutes(playlists *memory.PlaylistRepo, tracks *memory.TrackRepo) chi.Router {
 	router := newRouter()
-	mountPlaylists(router, playlists, tracks, clock.Now, opts...)
+	mountPlaylists(router, playlists, tracks, clock.Now)
 	return router
 }
 
-func mountPlaylists(router chi.Router, playlists *memory.PlaylistRepo, tracks *memory.TrackRepo, now func() time.Time, opts ...func(*handler.PlaylistHandler)) {
+func mountPlaylists(router chi.Router, playlists *memory.PlaylistRepo, tracks *memory.TrackRepo, now func() time.Time) {
 	h := handler.MustNewPlaylistHandler(
 		service.MustNewPlaylistLifecycleService(playlists, events.NoopPublisher(), clock.Now, ids.Real),
-		service.MustNewPlaylistMembershipService(playlists, tracks, events.NoopPublisher(), clock.Now), now,
-		opts...)
+		service.MustNewPlaylistMembershipService(playlists, tracks, events.NoopPublisher(), clock.Now), now)
 	router.Mount("/playlists", h.Routes())
 }
 
@@ -359,6 +357,6 @@ func failingRepoRoutes(err error) chi.Router {
 	router := newRouter()
 	router.Route("/tracks", func(r chi.Router) { r.Mount("/", tracks.Routes()) })
 	signer := &countingAudioStore{AudioStore: memory.NewAudioStore()}
-	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, signer, clock.Now, &librarytest.Metrics{}), clock.Now).Routes(router)
+	handler.MustNewAudioURLHandler(service.MustNewAudioURLService(repo, signer, clock.Now, &librarytest.Metrics{}), clock.Now, handler.AudioURLSettings{}).Routes(router)
 	return router
 }

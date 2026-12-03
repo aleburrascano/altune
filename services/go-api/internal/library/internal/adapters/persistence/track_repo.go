@@ -48,22 +48,16 @@ type PostgresTrackRepository struct {
 	libraryCap int
 }
 
-func NewPostgresTrackRepository(pool *pgxpool.Pool, metrics ports.DBCallMetrics, opts ...func(*PostgresTrackRepository)) *PostgresTrackRepository {
-	requireDBCallMetrics("NewPostgresTrackRepository", metrics)
-	r := &PostgresTrackRepository{pool: pool, metrics: metrics, libraryCap: domain.MaxTracksPerUser}
-	for _, opt := range opts {
-		opt(r)
-	}
-	return r
+func NewPostgresTrackRepository(pool *pgxpool.Pool, metrics ports.DBCallMetrics) *PostgresTrackRepository {
+	return NewCappedPostgresTrackRepository(pool, metrics, domain.MaxTracksPerUser)
 }
 
-func WithLibraryCap(libraryCap int) func(*PostgresTrackRepository) {
-	return func(r *PostgresTrackRepository) {
-		if libraryCap < 1 {
-			panic("persistence: WithLibraryCap requires a positive cap")
-		}
-		r.libraryCap = libraryCap
+func NewCappedPostgresTrackRepository(pool *pgxpool.Pool, metrics ports.DBCallMetrics, libraryCap int) *PostgresTrackRepository {
+	requireDBCallMetrics("NewCappedPostgresTrackRepository", metrics)
+	if libraryCap < 1 {
+		panic("persistence: NewCappedPostgresTrackRepository requires a positive cap")
 	}
+	return &PostgresTrackRepository{pool: pool, metrics: metrics, libraryCap: libraryCap}
 }
 
 func (r *PostgresTrackRepository) Add(ctx context.Context, track *domain.Track) (*domain.Track, bool, error) {

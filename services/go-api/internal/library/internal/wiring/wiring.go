@@ -80,8 +80,8 @@ func New(d Deps) (*Module, error) {
 			handler.MustNewTrackHandler(addTrack, listTracks, trackStatus, deleteTrack, setTrackNumber, featuredHandler, clock.Now),
 			handler.NewLibraryHandler(service.NewLibraryLensService(catalogTracks)),
 			handler.MustNewPlaylistHandler(playlistLifecycle, playlistMembership, clock.Now),
-			handler.MustNewStreamHandler(streamTrack, clock.Now),
-			handler.MustNewAudioURLHandler(audioLink, clock.Now, handler.WithPrefetchEnabled(d.PrefetchEnabled)),
+			handler.MustNewStreamHandler(streamTrack, clock.Now, handler.StreamSettings{}),
+			handler.MustNewAudioURLHandler(audioLink, clock.Now, handler.AudioURLSettings{PrefetchDisabled: !d.PrefetchEnabled}),
 		),
 	}, nil
 }

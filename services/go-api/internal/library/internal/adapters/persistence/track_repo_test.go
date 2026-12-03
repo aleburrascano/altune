@@ -699,7 +699,7 @@ func TestPostgresTrackRepo_ConcurrentAddSameKey(t *testing.T) {
 func TestPostgresTrackRepo_ConcurrentAddsNeverPassTheLibraryCap(t *testing.T) {
 	const libraryCap, concurrent = 3, 12
 	pool := dbtest.Pool(t)
-	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics(), persistence.WithLibraryCap(libraryCap))
+	repo := persistence.NewCappedPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics(), libraryCap)
 	ctx := context.Background()
 	userId := ids.NewUserId(uuid.New())
 	tracks := make([]*domain.Track, concurrent)

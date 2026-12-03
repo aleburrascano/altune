@@ -27,7 +27,7 @@ const (
 	rollbackDeleteBackoffLimit = time.Second
 )
 
-var rollbackDeleteBackoff = resilience.MustCappedBackoff(rollbackDeleteBackoffBase, rollbackDeleteBackoffLimit)
+var rollbackDeleteBackoff = resilience.MustCappedBackoff(rollbackDeleteBackoffBase, rollbackDeleteBackoffLimit, resilience.BackoffSettings{})
 
 type StoreStep struct {
 	audioStore  ports.AudioWriter

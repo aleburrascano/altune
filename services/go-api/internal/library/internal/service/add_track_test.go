@@ -32,7 +32,7 @@ func capInput(title string, key *string) service.AddTrackInput {
 }
 
 func newCappedService() (*service.AddTrackService, *memory.TrackRepo) {
-	repo := memory.NewTrackRepo(memory.WithLibraryCap(smallLibraryCap))
+	repo := memory.NewCappedTrackRepo(smallLibraryCap)
 	return service.MustNewAddTrackService(repo, memory.NewTrackEvents(events.NoopPublisher()), &memory.Scheduler{}, clock.Now, ids.Real), repo
 }
 
