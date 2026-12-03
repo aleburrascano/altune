@@ -130,6 +130,9 @@ expect 1 "type(scope)" "a draft with a bad title should refuse"
 TITLE='fix(land): a fine title'
 unset ISSUE_BODY
 
+OUT=$(LAND_PR_SHAPE="$WORK/missing.sh" body "$WORK/good.md"); CODE=$?
+expect 2 "not found" "a missing pr-shape script should say so, not blame the PR"
+
 OUT=$(cd "$WORK/dev" && bash "$HERE/pr-body.sh" only-one 2>&1); CODE=$?
 expect 2 "usage" "a wrong argument count should exit 2"
 

@@ -4,7 +4,8 @@ usage="usage: pr-body.sh <summary file> <review report file> <body file to write
 [ $# = 4 ] || { echo "$usage" >&2; exit 2; }
 summary=$1 report=$2 out=$3 title=$4
 remote=${LAND_REMOTE:-gitea}
-shape=${LAND_PR_SHAPE:-scripts/ci/pr-shape.sh}
+shape=${LAND_PR_SHAPE:-$(git rev-parse --show-toplevel)/scripts/ci/pr-shape.sh}
+[ -f "$shape" ] || { echo "land/pr-body: $shape not found; run from the repo's worktree" >&2; exit 2; }
 [ -s "$summary" ] || { echo "land/pr-body: $summary is missing or empty" >&2; exit 2; }
 [ -s "$report" ] || { echo "land/pr-body: $report is missing or empty" >&2; exit 2; }
 clean=$(tr -d '\r' <"$report")
