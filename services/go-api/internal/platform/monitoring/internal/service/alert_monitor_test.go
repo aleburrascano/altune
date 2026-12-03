@@ -345,11 +345,11 @@ func TestMonitorStatus_SuccessResetsFailures(t *testing.T) {
 func TestMonitorStatus_SilentNotifierIsReported(t *testing.T) {
 	nop, _ := steppedMonitor(t, notifier.SilentNotifier{})
 	if !nop.Status().SilentNotifier {
-		t.Fatal("Nop notifier not reported")
+		t.Fatal("silent notifier not reported")
 	}
 	real, _ := steppedMonitor(t, &stubNotifier{})
 	if real.Status().SilentNotifier {
-		t.Fatal("real notifier reported as Nop")
+		t.Fatal("real notifier reported as silent")
 	}
 }
 
