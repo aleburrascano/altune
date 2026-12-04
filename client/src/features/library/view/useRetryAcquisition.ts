@@ -18,7 +18,7 @@ import {
   toPending,
 } from '@shared/catalog';
 import { useAppMutation } from '@shared/query';
-import { getTrackFromCaches, patchTrackInCaches, removeTrackFromCaches } from '@shared/events';
+import { useTrackCache, type TrackCache } from '@shared/events';
 import type { FailureAlert } from '@shared/ui';
 import {
   guardedMutationOptions,
@@ -108,19 +108,24 @@ function reacquireEndpoint(trackId: TrackId) {
 
 const REACQUIRE_FAILED = 'Could not start a re-acquisition. Your current audio is unchanged.';
 
-function markReacquirePending(queryClient: QueryClient) {
+interface Caches {
+  queryClient: QueryClient;
+  trackCache: TrackCache;
+}
+
+function markReacquirePending({ queryClient, trackCache }: Caches) {
   return (_started: unknown, trackId: TrackId): void => {
-    patchTrackInCaches(queryClient, trackId, toPending());
+    trackCache.patchTrackInCaches(queryClient, trackId, toPending());
   };
 }
 
 function forgetMissingTrack(
-  queryClient: QueryClient,
+  { queryClient, trackCache }: Caches,
   acquisition: LibraryAcquisition,
   port: LibraryPort,
   trackId: TrackId,
 ): void {
-  removeTrackFromCaches(queryClient, trackId);
+  trackCache.removeTrackFromCaches(queryClient, trackId);
   acquisition.removeStatus(trackId);
   port.showFailure(trackNotFoundAlert(trackId));
 }
@@ -129,14 +134,10 @@ function reacquireFailedAlert(failure: LibraryFailure): FailureAlert {
   return libraryFailureAlert('library.reacquire', 'Re-acquire failed', REACQUIRE_FAILED, failure);
 }
 
-function reportFailedReacquire(
-  queryClient: QueryClient,
-  acquisition: LibraryAcquisition,
-  port: LibraryPort,
-) {
+function reportFailedReacquire(caches: Caches, acquisition: LibraryAcquisition, port: LibraryPort) {
   return (error: Error, trackId: TrackId): void => {
     const failure = apiFailureClassOf(error);
-    if (failure === 'not-found') return forgetMissingTrack(queryClient, acquisition, port, trackId);
+    if (failure === 'not-found') return forgetMissingTrack(caches, acquisition, port, trackId);
     logTrackMutationFailure(port.warn, 're-acquire track', reacquireEndpoint, trackId, error);
     port.showFailure(reacquireFailedAlert(failure));
   };
@@ -144,19 +145,20 @@ function reportFailedReacquire(
 
 function reacquireOptions(
   session: SessionLifecycle,
-  queryClient: QueryClient,
+  caches: Caches,
   acquisition: LibraryAcquisition,
   port: LibraryPort,
 ) {
   return guardedMutationOptions(session, {
     mutationFn: (trackId: TrackId) => port.reacquireTrack(trackId),
-    onSuccess: markReacquirePending(queryClient),
-    onError: reportFailedReacquire(queryClient, acquisition, port),
+    onSuccess: markReacquirePending(caches),
+    onError: reportFailedReacquire(caches, acquisition, port),
   });
 }
 
 function useReacquireMutation() {
   const queryClient = useQueryClient();
+  const trackCache = useTrackCache();
   const port = useLibraryPort();
   const acquisition = useLibraryAcquisition();
   const session = useSessionLifecycle();
@@ -164,7 +166,7 @@ function useReacquireMutation() {
     action: 'library.reacquire',
     trackIdOf: (trackId: TrackId) => trackId,
     mutationKey: trackMutationKeys.reacquire,
-    ...reacquireOptions(session, queryClient, acquisition, port),
+    ...reacquireOptions(session, { queryClient, trackCache }, acquisition, port),
   });
 }
 
@@ -184,21 +186,21 @@ function retryEndpoint(trackId: TrackId) {
   return `POST /v1/tracks/${trackId}/retry`;
 }
 
-function markPending(queryClient: QueryClient) {
+function markPending({ queryClient, trackCache }: Caches) {
   return (trackId: TrackId): PriorAcquisition => {
-    const track = getTrackFromCaches(queryClient, trackId);
-    patchTrackInCaches(queryClient, trackId, toPending());
+    const track = trackCache.getTrackFromCaches(queryClient, trackId);
+    trackCache.patchTrackInCaches(queryClient, trackId, toPending());
     return { prior: track ? acquisitionOf(track) : undefined };
   };
 }
 
-function isStillPending(queryClient: QueryClient, trackId: TrackId): boolean {
-  return isPending(getTrackFromCaches(queryClient, trackId)?.acquisition_status);
+function isStillPending({ queryClient, trackCache }: Caches, trackId: TrackId): boolean {
+  return isPending(trackCache.getTrackFromCaches(queryClient, trackId)?.acquisition_status);
 }
 
-function restorePrior(queryClient: QueryClient, trackId: TrackId, { prior }: PriorAcquisition) {
-  if (prior && isStillPending(queryClient, trackId)) {
-    patchTrackInCaches(queryClient, trackId, prior);
+function restorePrior(caches: Caches, trackId: TrackId, { prior }: PriorAcquisition) {
+  if (prior && isStillPending(caches, trackId)) {
+    caches.trackCache.patchTrackInCaches(caches.queryClient, trackId, prior);
   }
 }
 
@@ -214,16 +216,11 @@ function logRetryFailure(warn: LibraryWarn, trackId: TrackId, failure: RetryFail
   warn('[library] retry acquisition failed', fields);
 }
 
-function recoverFailedRetry(
-  queryClient: QueryClient,
-  acquisition: LibraryAcquisition,
-  port: LibraryPort,
-) {
+function recoverFailedRetry(caches: Caches, acquisition: LibraryAcquisition, port: LibraryPort) {
   return (failure: RetryFailure, trackId: TrackId, context: PriorAcquisition): void => {
-    if (failure.kind === 'not-found')
-      return forgetMissingTrack(queryClient, acquisition, port, trackId);
+    if (failure.kind === 'not-found') return forgetMissingTrack(caches, acquisition, port, trackId);
     logRetryFailure(port.warn, trackId, failure);
-    restorePrior(queryClient, trackId, context);
+    restorePrior(caches, trackId, context);
     port.showFailure(retryFailedAlert(failure.kind));
   };
 }
@@ -280,7 +277,7 @@ function guardedMutate(
 }
 
 function useRetryRun(entryPoint: EntryPoint) {
-  const queryClient = useQueryClient();
+  const caches: Caches = { queryClient: useQueryClient(), trackCache: useTrackCache() };
   const port = useLibraryPort();
   const acquisition = useLibraryAcquisition();
   const mutation = useAppMutation(
@@ -288,8 +285,8 @@ function useRetryRun(entryPoint: EntryPoint) {
       action: 'library.retry',
       entryPoint,
       mutationKey: trackMutationKeys.retryAcquisition,
-      onMutate: markPending(queryClient),
-      onError: recoverFailedRetry(queryClient, acquisition, port),
+      onMutate: markPending(caches),
+      onError: recoverFailedRetry(caches, acquisition, port),
     }),
   );
   return useOneRunPerTrack(mutation, trackMutationKeys.retryAcquisition);

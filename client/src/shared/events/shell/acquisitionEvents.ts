@@ -19,12 +19,7 @@ import type {
 import type { ServerEvent } from '@shared/events/core/sseFrames';
 import { asTrackIdOrNull } from '@shared/events/shell/eventIds';
 import { invalidateForEvent } from '@shared/events/shell/invalidateOnEvent';
-import {
-  getTrackFromCaches,
-  removeTrackFromCaches,
-  upsertTrackInCaches,
-} from '@shared/events/shell/trackCachePatch';
-import { scheduleTrackPatch, type TrackPatch } from '@shared/events/shell/trackPatchBatch';
+import type { TrackCache, TrackPatch } from '@shared/events/core/trackCacheApi';
 
 type AcquisitionEventType =
   | 'track_added_to_library'
@@ -34,6 +29,11 @@ type AcquisitionEventType =
   | 'track_acquisition_completed'
   | 'track_acquisition_failed'
   | 'track_replace_failed';
+
+interface AcquisitionContext {
+  readonly effects: EventEffects;
+  readonly tracks: TrackCache;
+}
 
 function parseAddedTrack(eventData: Record<string, unknown>) {
   const payload =
@@ -57,11 +57,12 @@ function eventMeta(payload: Record<string, unknown>): DownloadEventMeta {
 }
 
 function downloadMeta(
+  { tracks }: AcquisitionContext,
   cache: EventCache,
   trackId: TrackId,
   payload: Record<string, unknown>,
 ): DownloadEventMeta {
-  const cached = getTrackFromCaches(cache, trackId);
+  const cached = tracks.getTrackFromCaches(cache, trackId);
   return cached ? trackMeta(cached) : eventMeta(payload);
 }
 
@@ -70,58 +71,64 @@ function refetchTrackLists(cache: EventCache): void {
   void cache.invalidateQueries({ queryKey: libraryKeys.featuringPrefix });
 }
 
-function addTrack(cache: EventCache, track: TrackResponse, effects: EventEffects): void {
-  upsertTrackInCaches(cache, track);
+function addTrack(ctx: AcquisitionContext, cache: EventCache, track: TrackResponse): void {
+  const { effects, tracks } = ctx;
+  tracks.upsertTrackInCaches(cache, track);
   effects.statusReported(track.id, toTrackStatus(acquisitionOf(track)));
   effects.trackIdentified(track.id, trackIdentityKey(track.title, track.artist));
   effects.downloadMetaKnown(track.id, trackMeta(track));
 }
 
 function handleTrackAddedToLibrary(
+  ctx: AcquisitionContext,
   cache: EventCache,
   event: ServerEvent,
-  effects: EventEffects,
 ): void {
   const parsed = parseAddedTrack(event.data);
   invalidateForEvent(cache, 'track_added_to_library');
-  if (parsed.ok) addTrack(cache, parsed.value, effects);
+  if (parsed.ok) addTrack(ctx, cache, parsed.value);
   else refetchTrackLists(cache);
 }
 
-function handleTrackDeleted(cache: EventCache, event: ServerEvent, effects: EventEffects): void {
+function handleTrackDeleted(
+  { effects, tracks }: AcquisitionContext,
+  cache: EventCache,
+  event: ServerEvent,
+): void {
   const trackId = asTrackIdOrNull(event.data.track_id);
   if (trackId) {
-    removeTrackFromCaches(cache, trackId);
+    tracks.removeTrackFromCaches(cache, trackId);
     effects.trackForgotten(trackId);
   }
   invalidateForEvent(cache, 'track_deleted');
 }
 
 function handleTrackAcquisitionStarted(
+  ctx: AcquisitionContext,
   cache: EventCache,
   event: ServerEvent,
-  effects: EventEffects,
 ): void {
+  const { effects, tracks } = ctx;
   const trackId = asTrackIdOrNull(event.data.track_id);
   if (!trackId) return;
   if (effects.isStaleStart(trackId)) return;
   const pending = toPending();
-  effects.downloadStarted(trackId, downloadMeta(cache, trackId, event.data));
-  scheduleTrackPatch(cache, trackId, pending);
+  effects.downloadStarted(trackId, downloadMeta(ctx, cache, trackId, event.data));
+  tracks.scheduleTrackPatch(cache, trackId, pending);
   effects.statusReported(trackId, toTrackStatus(pending));
 }
 
 function handleTrackAcquisitionProgress(
+  ctx: AcquisitionContext,
   cache: EventCache,
   event: ServerEvent,
-  effects: EventEffects,
 ): void {
   const trackId = asTrackIdOrNull(event.data.track_id);
   if (trackId) {
-    effects.downloadProgressed(
+    ctx.effects.downloadProgressed(
       trackId,
       textOrNull(event.data.stage),
-      downloadMeta(cache, trackId, event.data),
+      downloadMeta(ctx, cache, trackId, event.data),
     );
   }
 }
@@ -132,13 +139,13 @@ function readyPatch(audioRef: string | null): TrackPatch {
 }
 
 function handleTrackAcquisitionCompleted(
+  { effects, tracks }: AcquisitionContext,
   cache: EventCache,
   event: ServerEvent,
-  effects: EventEffects,
 ): void {
   const trackId = asTrackIdOrNull(event.data.track_id);
   if (!trackId) return;
-  scheduleTrackPatch(cache, trackId, readyPatch(textOrNull(event.data.audio_ref)));
+  tracks.scheduleTrackPatch(cache, trackId, readyPatch(textOrNull(event.data.audio_ref)));
   effects.statusReported(trackId, toTrackStatus(toReady()));
   effects.downloadCompleted(trackId);
   effects.audioInvalidated(trackId);
@@ -146,14 +153,14 @@ function handleTrackAcquisitionCompleted(
 }
 
 function handleTrackReplaceFailed(
+  { effects, tracks }: AcquisitionContext,
   cache: EventCache,
   event: ServerEvent,
-  effects: EventEffects,
 ): void {
   const trackId = asTrackIdOrNull(event.data.track_id);
   if (!trackId) return;
   const ready = toReady();
-  scheduleTrackPatch(cache, trackId, ready);
+  tracks.scheduleTrackPatch(cache, trackId, ready);
   effects.statusReported(trackId, toTrackStatus(ready));
   effects.downloadFailed(trackId);
 }
@@ -169,32 +176,32 @@ function failedPatch(
 }
 
 function handleTrackAcquisitionFailed(
+  { effects, tracks }: AcquisitionContext,
   cache: EventCache,
   event: ServerEvent,
-  effects: EventEffects,
 ): void {
   const trackId = asTrackIdOrNull(event.data.track_id);
   if (!trackId) return;
   const failure = toFailed(textOrNull(event.data.reason), textOrNull(event.data.failure_message));
-  const cachedMessage = getTrackFromCaches(cache, trackId)?.failure_message ?? null;
-  scheduleTrackPatch(cache, trackId, failedPatch(failure, cachedMessage));
+  const cachedMessage = tracks.getTrackFromCaches(cache, trackId)?.failure_message ?? null;
+  tracks.scheduleTrackPatch(cache, trackId, failedPatch(failure, cachedMessage));
   effects.statusReported(trackId, toTrackStatus(failure));
   effects.downloadFailed(trackId);
 }
 
 export function acquisitionHandlers(
   effects: EventEffects,
+  tracks: TrackCache,
 ): ServerEventHandlers<AcquisitionEventType> {
+  const ctx: AcquisitionContext = { effects, tracks };
   return {
-    track_added_to_library: (cache, event) => handleTrackAddedToLibrary(cache, event, effects),
-    track_deleted: (cache, event) => handleTrackDeleted(cache, event, effects),
-    track_acquisition_started: (cache, event) =>
-      handleTrackAcquisitionStarted(cache, event, effects),
-    track_acquisition_progress: (cache, event) =>
-      handleTrackAcquisitionProgress(cache, event, effects),
+    track_added_to_library: (cache, event) => handleTrackAddedToLibrary(ctx, cache, event),
+    track_deleted: (cache, event) => handleTrackDeleted(ctx, cache, event),
+    track_acquisition_started: (cache, event) => handleTrackAcquisitionStarted(ctx, cache, event),
+    track_acquisition_progress: (cache, event) => handleTrackAcquisitionProgress(ctx, cache, event),
     track_acquisition_completed: (cache, event) =>
-      handleTrackAcquisitionCompleted(cache, event, effects),
-    track_acquisition_failed: (cache, event) => handleTrackAcquisitionFailed(cache, event, effects),
-    track_replace_failed: (cache, event) => handleTrackReplaceFailed(cache, event, effects),
+      handleTrackAcquisitionCompleted(ctx, cache, event),
+    track_acquisition_failed: (cache, event) => handleTrackAcquisitionFailed(ctx, cache, event),
+    track_replace_failed: (cache, event) => handleTrackReplaceFailed(ctx, cache, event),
   };
 }

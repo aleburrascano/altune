@@ -10,7 +10,7 @@ import {
   asTrackId,
 } from '@shared/catalog';
 import { libraryKeys } from '@shared/query';
-import { readDetailHandoff } from '@shared/navigation';
+import { readDetailHandoff } from '@testing/testServices';
 
 import { DetailNavigatorProvider } from '@features/detail/view/DetailNavigatorProvider';
 import type { DetailPort } from '@features/detail/ports/ports';

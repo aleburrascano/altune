@@ -18,7 +18,7 @@ import {
   toTrackStatus,
   trackIdentityKey,
 } from '@shared/catalog';
-import { removeTrackFromCaches, replaceTrackInCaches, upsertTrackInCaches } from '@shared/events';
+import { useTrackCache, type TrackCache } from '@shared/events';
 import { useAppMutation } from '@shared/query';
 import { guardedMutationOptions, useSessionLifecycle } from '@shared/session';
 import { useTelemetry, type Telemetry } from '@shared/telemetry';
@@ -101,11 +101,12 @@ function markOptimistic(
 
 function placeOptimistic(
   queryClient: QueryClient,
+  trackCache: TrackCache,
   acquisition: DetailAcquisition,
   body: CreateTrackRequest,
 ): SaveContext {
   const placeholder = optimisticTrack(body, nowIso());
-  upsertTrackInCaches(queryClient, placeholder);
+  trackCache.upsertTrackInCaches(queryClient, placeholder);
   const identity = trackIdentityKey(body.title, body.artist);
   markOptimistic(acquisition, placeholder, identity);
   return { optimisticId: placeholder.id, identity };
@@ -142,12 +143,13 @@ function withStatus(saved: TrackResponse, status: WireTrackStatus): TrackRespons
 
 function adoptSaved(
   queryClient: QueryClient,
+  trackCache: TrackCache,
   acquisition: DetailAcquisition,
   saved: TrackResponse,
   context: SaveContext,
 ): void {
   const status = acquisition.adoptResponseStatus(saved.id, toTrackStatus(acquisitionOf(saved)));
-  replaceTrackInCaches(queryClient, context.optimisticId, withStatus(saved, status));
+  trackCache.replaceTrackInCaches(queryClient, context.optimisticId, withStatus(saved, status));
   acquisition.removeStatus(context.optimisticId);
   acquisition.linkIdentity(context.identity, saved.id);
 }
@@ -166,21 +168,27 @@ function markFailed(acquisition: DetailAcquisition, trackId: TrackId, error: Err
   acquisition.patchStatus(trackId, failedTrackStatus(error), 'response');
 }
 
+interface TrackCaches {
+  queryClient: QueryClient;
+  trackCache: TrackCache;
+}
+
 function settleFailed(
   port: DetailPort,
   acquisition: DetailAcquisition,
-  queryClient: QueryClient,
+  caches: TrackCaches,
   error: Error,
   body: CreateTrackRequest,
   context: SaveContext,
 ): void {
   warnSaveFailed(port, error, body);
-  removeTrackFromCaches(queryClient, context.optimisticId);
+  caches.trackCache.removeTrackFromCaches(caches.queryClient, context.optimisticId);
   markFailed(acquisition, context.optimisticId, error);
 }
 
 export function useSaveTrack(): SaveTrack {
   const queryClient = useQueryClient();
+  const trackCache = useTrackCache();
   const handoff = useDetailHandoff();
   const port = useDetailPort();
   const acquisition = useDetailAcquisition();
@@ -190,13 +198,13 @@ export function useSaveTrack(): SaveTrack {
   const mutation = useAppMutation({
     ...guardedMutationOptions<TrackResponse, CreateTrackRequest, SaveContext>(session, {
       mutationFn: (body) => sendSave(port, acquisition, body),
-      onMutate: (body) => placeOptimistic(queryClient, acquisition, body),
+      onMutate: (body) => placeOptimistic(queryClient, trackCache, acquisition, body),
       onSuccess: (saved, body, context) => {
-        adoptSaved(queryClient, acquisition, saved, context);
+        adoptSaved(queryClient, trackCache, acquisition, saved, context);
         recordLibraryAdd(telemetry, body, handoff);
       },
       onError: (error, body, context) =>
-        settleFailed(port, acquisition, queryClient, error, body, context),
+        settleFailed(port, acquisition, { queryClient, trackCache }, error, body, context),
     }),
     action: 'detail.save_track',
     trackIdOf: optimisticTrackId,

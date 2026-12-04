@@ -1,11 +1,10 @@
-import { subscribeAppState } from '@shared/lifecycle';
 import type { OperationalEventType } from '@shared/telemetry/core/operationalEvent';
 import type { Telemetry } from '@shared/telemetry/shell/telemetry';
 
 export const HEALTH_BATCH = 25;
 
 interface HealthTallyOptions<K extends string> {
-  telemetry: Pick<Telemetry, 'recordEvent'>;
+  telemetry: Pick<Telemetry, 'recordEvent' | 'onBackground'>;
   eventType: OperationalEventType;
   keys: readonly K[];
   onFlushFailure: (error: unknown) => void;
@@ -48,8 +47,8 @@ function flushOnBackground<K extends string>(
 ): void {
   if (state.listening) return;
   state.listening = true;
-  subscribeAppState((status) => {
-    if (status === 'background') flushState(state, options);
+  options.telemetry.onBackground(() => {
+    flushState(state, options);
   });
 }
 

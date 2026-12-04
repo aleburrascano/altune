@@ -1,11 +1,10 @@
 import { getConfig } from '@testing-library/react-native/build/config';
 import { warn } from '@shared/log';
-import { subscribeAppState, type AppLifecycleState } from '@shared/lifecycle';
 import { createAppTelemetry, createOutboxStore } from '@shared/telemetry';
 import { __http } from '@testing/doubles/fetch.js';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
-import { driveAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
+import { driveAppState, testAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { signInTestUser } from '@testing/signInTestUser';
 import { sendTestTelemetry } from '@testing/testApi';
@@ -41,6 +40,7 @@ describe('setup-after-env', () => {
           store: createOutboxStore(createMemoryFileStore(), { warn }),
           send: sendTestTelemetry,
           session: testLifecycle,
+          appState: testAppState,
           appVersion: testDevice.appVersion,
         }),
       );
@@ -72,17 +72,12 @@ describe('setup-after-env', () => {
   });
 
   describe('app state reset between tests', () => {
-    const heard: AppLifecycleState[] = [];
-    let earlier: { change(state: AppLifecycleState): void };
-
     beforeAll(() => {
-      earlier = driveAppState();
-      subscribeAppState((state) => heard.push(state));
+      driveAppState('background');
     });
 
-    it('starts the next test on the native app state, not on a driver an earlier one installed', () => {
-      earlier.change('background');
-      expect(heard).toEqual([]);
+    it('starts the next test in the foreground, not in the state an earlier one left', () => {
+      expect(testAppState.isActive()).toBe(true);
     });
   });
 });

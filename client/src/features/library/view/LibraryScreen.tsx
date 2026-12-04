@@ -9,7 +9,7 @@ import {
   SearchBar,
   SortControl,
 } from '@shared/ui';
-import type { Navigator } from '@shared/navigation';
+import { useDetailHandoffs, type Navigator } from '@shared/navigation';
 import {
   useLibraryPlaylists,
   useLibraryPlayback,
@@ -49,7 +49,7 @@ export function LibraryScreen({ navigator }: LibraryScreenProps): ReactElement {
   const pl = usePlaylistActions();
   const { AddToPlaylistSheet, CreatePlaylistModal } = useLibraryPlaylists();
   const search = useLibrarySearch();
-  const navigation = libraryNavigation(navigator);
+  const navigation = libraryNavigation(navigator, useDetailHandoffs());
   const retryMutation = useRetryAcquisition('library_row');
   const playback = useLibraryPlayback();
   const queue = useLibraryQueuePlayback();

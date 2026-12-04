@@ -369,6 +369,24 @@ describe('AuthCallbackScreen: what a caller can hand the page beyond the happy p
 
     await eventually(() => expect(lastPath(router)).toBe('/library'));
     expect(exchangeCodeForSession).toHaveBeenCalledTimes(1);
+    expect(shows("didn't work")).toBe(false);
+  });
+
+  it('completes a refused link once, and says so once, when the screen re-renders afterwards', async () => {
+    exchangeCodeForSession.mockResolvedValue(rejectedBy('flow_state_expired', BAD_REQUEST));
+    window.history.pushState({}, '', '/auth/callback?code=code-rerender-8');
+    renderRouter(
+      { ...ROUTES, 'auth/callback': RerenderingCallback },
+      { initialUrl: '/auth/callback?code=code-rerender-8', wrapper: Ports },
+    );
+    await eventually(() => expect(shows("didn't work")).toBe(true));
+
+    act(() => rerenders.bump());
+    act(() => rerenders.bump());
+    await advance(TURN_MS);
+
+    expect(exchangeCodeForSession).toHaveBeenCalledTimes(1);
+    expect(logs.warnings).toHaveLength(1);
   });
 });
 

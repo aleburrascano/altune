@@ -5,6 +5,7 @@ import type { ServerEvent } from '@shared/events/core/sseFrames';
 import type { EventEffects } from '@shared/events/core/serverEventTypes';
 import { applyServerEvent } from '@shared/events/shell/applyServerEvent';
 import type { SSEClient } from '@shared/events/shell/sseClient';
+import type { TrackCache } from '@shared/events/core/trackCacheApi';
 
 export type ServerEventsClient = Pick<SSEClient, 'connect' | 'disconnect' | 'dispose'>;
 
@@ -29,10 +30,11 @@ export interface ServerEventsDeps {
   readonly onSignOut: SessionLifecycle['onSignOut'];
   readonly warn: (message: string, detail: unknown) => void;
   readonly effects: EventEffects;
+  readonly trackCache: TrackCache;
 }
 
 function warnUnhandled(deps: ServerEventsDeps, event: ServerEvent): void {
-  if (!applyServerEvent(deps.cache, event, deps.effects)) {
+  if (!applyServerEvent(deps.cache, event, deps.effects, deps.trackCache)) {
     deps.warn('[sse] unrecognized event type', { type: event.type });
   }
 }

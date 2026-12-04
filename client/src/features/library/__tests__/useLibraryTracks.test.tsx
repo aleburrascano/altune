@@ -12,7 +12,7 @@ import {
   removeTrackFromCaches,
   captureTrackPlacements,
   restoreTrackPlacements,
-} from '@shared/events';
+} from '@testing/testServices';
 
 import { useLibraryTracks } from '@features/library/view/useLibraryTracks';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';

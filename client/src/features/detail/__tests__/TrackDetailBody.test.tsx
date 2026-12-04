@@ -15,7 +15,7 @@ import { optimisticTrackId, toCreateTrackRequest } from '@features/detail/core/s
 import { RelatedTracksSection } from '@features/detail/view/RelatedTracksSection';
 import { TrackDetailBody } from '@features/detail/view/TrackDetailBody';
 import type { LateralNavHandle } from '@features/detail/view/useTrackDetailActions';
-import { readDetailHandoff } from '@shared/navigation';
+import { readDetailHandoff } from '@testing/testServices';
 import {
   createRecordingPorts,
   createTestQueryClient,

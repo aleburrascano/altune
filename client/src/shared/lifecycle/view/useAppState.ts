@@ -1,23 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 
-import {
-  type AppLifecycleState,
-  isAppActive,
-  subscribeAppState,
-} from '@shared/lifecycle/view/appState';
+import type { AppLifecycleState } from '@shared/lifecycle/view/appState';
+import { useAppStateHub } from '@shared/lifecycle/view/AppStateProvider';
 
 export function useAppStateChange(listener: (state: AppLifecycleState) => void): void {
+  const hub = useAppStateHub();
   const handlerRef = useRef(listener);
 
   useEffect(() => {
     handlerRef.current = listener;
   }, [listener]);
 
-  useEffect(() => subscribeAppState((state) => handlerRef.current(state)), []);
+  useEffect(() => hub.subscribe((state) => handlerRef.current(state)), [hub]);
 }
 
 export function useIsForeground(): boolean {
-  const [isForeground, setIsForeground] = useState(isAppActive);
+  const hub = useAppStateHub();
+  const [isForeground, setIsForeground] = useState(() => hub.isActive());
 
   useAppStateChange((state) => {
     setIsForeground(state === 'active');

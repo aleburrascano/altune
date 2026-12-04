@@ -1,3 +1,8 @@
 export { useAppStateChange, useIsForeground } from '@shared/lifecycle/view/useAppState';
-export { isAppActive, setAppStateSource, subscribeAppState } from '@shared/lifecycle/view/appState';
-export type { AppLifecycleState } from '@shared/lifecycle/view/appState';
+export { AppStateProvider, useAppStateHub } from '@shared/lifecycle/view/AppStateProvider';
+export { createAppStateHub, nativeAppStateSource } from '@shared/lifecycle/view/appState';
+export type {
+  AppLifecycleState,
+  AppStateHub,
+  AppStateSource,
+} from '@shared/lifecycle/view/appState';

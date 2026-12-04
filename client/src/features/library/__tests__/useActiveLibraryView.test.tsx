@@ -27,6 +27,7 @@ import {
 } from '@features/library/core/libraryView';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { libraryNavigation } from '@features/library/view/libraryNavigation';
+import { testDetailHandoffs } from '@testing/testServices';
 import {
   createMemoryLibraryPort,
   type MemoryLibrarySeed,
@@ -358,7 +359,7 @@ describe('useActiveLibraryView — playlist press', () => {
 
   function NavigatedLibrary({ push }: NavigatedLibraryProps): ReactElement {
     const router: Navigator = { push, replace: jest.fn(), back: jest.fn(), canGoBack: () => false };
-    const navigation = libraryNavigation(router);
+    const navigation = libraryNavigation(router, testDetailHandoffs);
     const selection = useSelection();
     const deps = makeDeps({ pl: { ...makeDeps().pl, playlists: [onlyPlaylist, second] } });
     const { active } = useActiveLibraryView('playlists', SORTS, '', {

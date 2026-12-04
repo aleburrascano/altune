@@ -1,4 +1,5 @@
-import type { TrackId, AcquisitionTransition, TrackFields, TrackResponse } from '@shared/catalog';
+import type { TrackId, TrackResponse } from '@shared/catalog';
+import type { TrackPatch } from '@shared/events/core/trackCacheApi';
 import type {
   CacheChange,
   CachedQueries,
@@ -16,12 +17,6 @@ import {
 } from '@shared/events/core/trackCacheShapes';
 import { writeFamily } from '@shared/events/shell/writeFamily';
 
-export type TrackPatch = Partial<TrackFields> &
-  (
-    | AcquisitionTransition
-    | { acquisition_status?: never; failure_reason?: never; failure_message?: never }
-  );
-
 export function withPatch(track: TrackResponse, patch: TrackPatch | undefined): TrackResponse {
   return patch ? { ...track, ...patch } : track;
 }
@@ -31,38 +26,54 @@ interface PendingTrackPatches {
   readonly byTrackId: Map<TrackId, TrackPatch>;
 }
 
-let pendingPatches: PendingTrackPatches | null = null;
+export interface TrackPatcher {
+  schedule(cache: EventCache, trackId: TrackId, patch: TrackPatch): void;
+  pendingFor(cache: EventCache, trackId: TrackId): TrackPatch | undefined;
+  flush(): void;
+  patchNow(cache: EventCache, trackId: TrackId, patch: TrackPatch): void;
+}
 
-function openBatch(cache: EventCache): PendingTrackPatches {
-  if (pendingPatches && pendingPatches.cache !== cache) flushTrackCachePatches();
-  if (pendingPatches === null) {
-    pendingPatches = { cache, byTrackId: new Map() };
-    void Promise.resolve().then(flushTrackCachePatches);
+export function createTrackPatcher(): TrackPatcher {
+  let pendingPatches: PendingTrackPatches | null = null;
+
+  function flush(): void {
+    const batch = pendingPatches;
+    if (batch === null) return;
+    pendingPatches = null;
+    for (const family of TRACK_CACHE_FAMILY_LIST) {
+      flushFamily(batch, family);
+    }
   }
-  return pendingPatches;
-}
 
-export function scheduleTrackPatch(cache: EventCache, trackId: TrackId, patch: TrackPatch): void {
-  const { byTrackId } = openBatch(cache);
-  const prior = byTrackId.get(trackId);
-  byTrackId.set(trackId, prior ? { ...prior, ...patch } : patch);
-}
+  function openBatch(cache: EventCache): PendingTrackPatches {
+    if (pendingPatches && pendingPatches.cache !== cache) flush();
+    if (pendingPatches === null) {
+      pendingPatches = { cache, byTrackId: new Map() };
+      void Promise.resolve().then(flush);
+    }
+    return pendingPatches;
+  }
 
-export function pendingPatchFor(cache: EventCache, trackId: TrackId): TrackPatch | undefined {
-  return pendingPatches?.cache === cache ? pendingPatches.byTrackId.get(trackId) : undefined;
+  function schedule(cache: EventCache, trackId: TrackId, patch: TrackPatch): void {
+    const { byTrackId } = openBatch(cache);
+    const prior = byTrackId.get(trackId);
+    byTrackId.set(trackId, prior ? { ...prior, ...patch } : patch);
+  }
+
+  return {
+    schedule,
+    pendingFor: (cache, trackId) =>
+      pendingPatches?.cache === cache ? pendingPatches.byTrackId.get(trackId) : undefined,
+    flush,
+    patchNow: (cache, trackId, patch) => {
+      schedule(cache, trackId, patch);
+      flush();
+    },
+  };
 }
 
 function patchesOf(batch: PendingTrackPatches): MapItems {
   return (items) => items.map((t) => withPatch(t, batch.byTrackId.get(t.id)));
-}
-
-export function flushTrackCachePatches(): void {
-  const batch = pendingPatches;
-  if (batch === null) return;
-  pendingPatches = null;
-  for (const family of TRACK_CACHE_FAMILY_LIST) {
-    flushFamily(batch, family);
-  }
 }
 
 function flushFamily(batch: PendingTrackPatches, family: TrackCacheFamily): void {
@@ -71,11 +82,6 @@ function flushFamily(batch: PendingTrackPatches, family: TrackCacheFamily): void
   writeFamily(cache, family, { queryKey: family.prefix }, mapItems, PATCH_POLICY);
   const replay = exactWriter(cache, family, mapItems);
   replayOverInFlightFetches(cache.getQueryCache(), family.prefix, replay);
-}
-
-export function patchTrackInCaches(cache: EventCache, trackId: TrackId, patch: TrackPatch): void {
-  scheduleTrackPatch(cache, trackId, patch);
-  flushTrackCachePatches();
 }
 
 function exactWriter(

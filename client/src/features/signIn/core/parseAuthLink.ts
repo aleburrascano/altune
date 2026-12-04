@@ -17,7 +17,7 @@ export type AuthLinkIntent =
 
 type SpendableLinkKind = Exclude<AuthLinkIntent['kind'], 'ignored'>;
 
-const PATH_TO_KIND = new Map<string, SpendableLinkKind>([
+const PATH_TO_KIND: ReadonlyMap<string, SpendableLinkKind> = new Map([
   [LINK_PATH.recovery, 'recovery'],
   [LINK_PATH.confirm, 'confirm'],
   [LINK_PATH.oauth, 'oauth'],

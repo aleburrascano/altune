@@ -8,7 +8,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { asTrackId, type DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory, trackResponseFactory } from '@testing/factories';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
-import { readDetailHandoff } from '@shared/navigation';
+import { readDetailHandoff } from '@testing/testServices';
 
 import { httpDetailPort } from '@testing/testApi';
 import { DetailNavigatorProvider } from '@features/detail/view/DetailNavigatorProvider';

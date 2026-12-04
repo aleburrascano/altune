@@ -4,6 +4,7 @@ import type { PlaylistResponse } from '@shared/catalog';
 import { createMemoryNavigator } from '@testing/fakes/navigation/inMemoryNavigator';
 import { libraryNavigation } from '@features/library/view/libraryNavigation';
 import { playlistResponseFactory } from '@testing/factories';
+import { testDetailHandoffs } from '@testing/testServices';
 
 function playlist(id: string): PlaylistResponse {
   return playlistResponseFactory.build({
@@ -19,7 +20,7 @@ function playlist(id: string): PlaylistResponse {
 describe('libraryNavigation — navigateToPlaylist', () => {
   it('pushes /library/playlist/<id>', () => {
     const router = createMemoryNavigator();
-    const { result } = renderHook(() => libraryNavigation(router));
+    const { result } = renderHook(() => libraryNavigation(router, testDetailHandoffs));
 
     result.current.navigateToPlaylist(playlist('p1'));
 

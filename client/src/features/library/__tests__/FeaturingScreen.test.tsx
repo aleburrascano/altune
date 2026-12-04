@@ -1,11 +1,11 @@
 import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
-import { TestServices } from '@testing/testServices';
+import { readDetailHandoff, TestServices } from '@testing/testServices';
 import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ComponentProps, ReactNode } from 'react';
 
-import { type Navigator, readDetailHandoff } from '@shared/navigation';
+import type { Navigator } from '@shared/navigation';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { asTrackId } from '@shared/catalog';

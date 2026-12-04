@@ -6,7 +6,7 @@ import {
 } from '@shared/telemetry';
 import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
 import { flushPromises } from '@testing/flushPromises';
-import { testDevice, testLifecycle } from '@testing/testServices';
+import { testAppState, testDevice, testLifecycle } from '@testing/testServices';
 
 interface Gate {
   promise: Promise<void>;
@@ -38,6 +38,7 @@ function bootWith(send: (event: ClientEvent) => Promise<void>) {
     store,
     send,
     session: testLifecycle,
+    appState: testAppState,
     appVersion: testDevice.appVersion,
     log: { warn },
   });

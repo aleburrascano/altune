@@ -3,6 +3,7 @@ import * as ReactNative from 'react-native';
 import { __http } from '@testing/doubles/fetch.js';
 import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
 import { sendTestTelemetry } from '@testing/testApi';
+import { testAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { replaceTestTelemetry, stopTestTelemetry, testLifecycle } from '@testing/testServices';
 import { createAppTelemetry } from '@shared/telemetry';
 import { testDevice } from '@testing/testDevice';
@@ -37,6 +38,7 @@ export function warmUpFirstRender(warmUp: () => Promise<void>): void {
         store: memoryOutboxStore(),
         send: sendTestTelemetry,
         session: testLifecycle,
+        appState: testAppState,
         appVersion: testDevice.appVersion,
       }),
     );

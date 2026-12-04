@@ -9,7 +9,7 @@ import { testDevice, testLifecycle } from '@testing/testServices';
 import { deviceFileStore } from '@shared/files';
 import { warn } from '@shared/log';
 import { parseJson, recordedRequests } from '@testing/typedDoubles';
-import { driveAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
+import { driveAppState, testAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { signInTestUser } from '@testing/signInTestUser';
 import {
   fileSystemDoubleOf,
@@ -36,6 +36,7 @@ function bootApp() {
     store: createOutboxStore(deviceFileStore, { warn }),
     send: sendTestTelemetry,
     session: testLifecycle,
+    appState: testAppState,
     appVersion: testDevice.appVersion,
   });
   booted.push(app);

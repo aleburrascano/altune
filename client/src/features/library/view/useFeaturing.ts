@@ -6,7 +6,7 @@ import { libraryKeys, STALE } from '@shared/query';
 import { useLibraryPort } from '@features/library/view/LibraryProvider';
 import { failureLogFields, libraryFailureAlert } from '@features/library/core/errors';
 import type { FailureAlert } from '@shared/ui';
-import { detailHref, type Navigator } from '@shared/navigation';
+import { useDetailHandoffs, type DetailHandoffs, type Navigator } from '@shared/navigation';
 import type { LibraryPort } from '@features/library/ports/ports';
 import type { FeaturingDetailRoute } from '@features/library/core/libraryRoutes';
 
@@ -101,12 +101,19 @@ interface OpenTopMatch {
   artist: string;
   detailPath: DetailPath;
   navigator: Navigator;
+  handoffs: DetailHandoffs;
 }
 
-async function openTopMatch({ port, artist, detailPath, navigator }: OpenTopMatch): Promise<void> {
+async function openTopMatch({
+  port,
+  artist,
+  detailPath,
+  navigator,
+  handoffs,
+}: OpenTopMatch): Promise<void> {
   try {
     const topMatch = await searchTopMatch(port, artist);
-    if (topMatch !== undefined) navigator.push(detailHref(detailPath, topMatch));
+    if (topMatch !== undefined) navigator.push(handoffs.href(detailPath, topMatch));
   } catch (error) {
     reportExploreFailure(port, artist, error);
   }
@@ -123,10 +130,13 @@ async function whileBusy(setBusy: SetBusy, work: () => Promise<void>): Promise<v
 
 export function useExploreArtist(navigator: Navigator): ExploreArtist {
   const port = useLibraryPort();
+  const handoffs = useDetailHandoffs();
   const [exploring, setExploring] = useState(false);
   const explore = async (artist: string, detailPath: DetailPath): Promise<void> => {
     if (exploring) return;
-    await whileBusy(setExploring, () => openTopMatch({ port, artist, detailPath, navigator }));
+    await whileBusy(setExploring, () =>
+      openTopMatch({ port, artist, detailPath, navigator, handoffs }),
+    );
   };
   return { explore, exploring };
 }

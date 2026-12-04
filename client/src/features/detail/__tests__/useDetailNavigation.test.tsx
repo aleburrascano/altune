@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
-import { readDetailHandoff } from '@shared/navigation';
+import { readDetailHandoff } from '@testing/testServices';
 
 import { useLateralNav } from '@features/detail/view/useDetailNavigation';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';

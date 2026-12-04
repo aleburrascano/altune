@@ -1,12 +1,6 @@
-export {
-  captureTrackPlacements,
-  getTrackFromCaches,
-  removeTrackFromCaches,
-  replaceTrackInCaches,
-  restoreTrackPlacements,
-  upsertTrackInCaches,
-} from '@shared/events/shell/trackCachePatch';
-export type { TrackCachePlacement } from '@shared/events/shell/trackCachePatch';
+export { createTrackCache } from '@shared/events/shell/trackCachePatch';
+export type { TrackCache, TrackCachePlacement } from '@shared/events/core/trackCacheApi';
+export { TrackCacheProvider, useTrackCache } from '@shared/events/view/TrackCacheProvider';
 export {
   TRACK_CACHE_FAMILIES,
   PATCH_POLICY,
@@ -16,7 +10,6 @@ export {
 } from '@shared/events/core/trackCacheShapes';
 export type { TrackCacheShape } from '@shared/events/core/trackCacheShapes';
 export { writeFamily } from '@shared/events/shell/writeFamily';
-export { patchTrackInCaches, scheduleTrackPatch } from '@shared/events/shell/trackPatchBatch';
 export { sendScreenView, startAppServerEvents } from '@shared/events/shell/appServerEvents';
 export { useScreenViews } from '@shared/events/view/useScreenViews';
 export { applyServerEvent } from '@shared/events/shell/applyServerEvent';

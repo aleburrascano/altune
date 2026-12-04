@@ -1,6 +1,6 @@
 import { createAppAuth, createSessionExpiry, type AppAuth } from '@shared/auth';
 import { warn } from '@shared/log';
-import { clearDetailHandoffs } from '@shared/navigation';
+import { createDetailHandoffs } from '@shared/navigation';
 import { createSessionLifecycle } from '@shared/session';
 import type { ApiAuth } from '@shared/apiClient';
 import { appLikeAuthClient } from '@testing/appAuthClient.js';
@@ -8,7 +8,11 @@ import { authClientOver, type LooseAuth } from '@testing/fakeAuthClient';
 
 export const testLifecycle = createSessionLifecycle({ warn });
 
-testLifecycle.onSignOut(clearDetailHandoffs);
+export const testDetailHandoffs = createDetailHandoffs({ onSignOut: testLifecycle.onSignOut });
+
+export const readDetailHandoff = testDetailHandoffs.read;
+
+export const detailHref = testDetailHandoffs.href;
 
 export const testExpiry = createSessionExpiry(testLifecycle);
 

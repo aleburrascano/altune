@@ -3,7 +3,7 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 
 import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
-import { detailHref } from '@shared/navigation';
+import { detailHref } from '@testing/testServices';
 import { DetailRoute, UnreleasedRoute } from '@/mobile';
 import {
   createPlaybackWrapper,
