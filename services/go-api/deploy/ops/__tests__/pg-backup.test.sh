@@ -19,9 +19,25 @@ stored() {
 test_rejects_bad_usage() {
     run_tool pg-backup.sh
     check "no action exits 2" 2 "$?"
-    run_tool pg-backup.sh dump prod
+    run_tool pg-backup.sh dump bogus
     check "an unknown tier exits 2" 2 "$?"
-    check_out "the refusal names the tier" "unknown tier 'prod'"
+    check_out "the refusal names the tier" "unknown tier 'bogus'"
+}
+
+test_dump_covers_prod() {
+    run_tool pg-backup.sh dump prod
+    check "a prod dump succeeds" 0 "$?"
+    check "the prod dump lands under its own prefix" 1 "$(stored dumps/prod | grep -c '\.dump$')"
+    local counts
+    counts=$(docker exec "$CLUSTER" sh -c 'cat /store/dumps/prod/*.counts')
+    check "the prod manifest counts the tracks" 1 "$(grep -c '^public.tracks|40$' <<<"$counts")"
+    check "the prod manifest counts the auth users" 1 "$(grep -c '^auth.users|1$' <<<"$counts")"
+    check "the staging dumps are untouched by a prod dump" 0 "$(stored dumps/staging | grep -c prod || true)"
+    sql -c "DROP DATABASE altune_prod"
+    run_tool pg-backup.sh dump prod
+    check "a missing prod database fails" 1 "$?"
+    check_out "the failure says why" "could not export a snapshot of altune_prod"
+    seed_prod_database
 }
 
 test_dump_uploads_dump_and_counts() {
@@ -74,7 +90,9 @@ test_base_backup_and_wal() {
 build_image
 start_cluster "$CLUSTER" "$WORK/store"
 seed_tier_database
+seed_prod_database
 test_rejects_bad_usage
+test_dump_covers_prod
 test_dump_uploads_dump_and_counts
 test_dump_keeps_two
 test_dump_fails_loudly_without_database

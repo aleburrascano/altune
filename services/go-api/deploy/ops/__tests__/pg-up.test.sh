@@ -16,10 +16,16 @@ trap cleanup EXIT
 setup_tree() {
     mkdir -p "$WORK/api/deploy/ops" "$WORK/bin" "$WORK/secrets"
     cp "$HERE/deploy/prod_host.sh" "$HERE/deploy/compose.postgres.yml" "$WORK/api/deploy/"
-    cp "$HERE/deploy/ops/pg-up.sh" "$HERE/deploy/ops/pg-lib.sh" "$WORK/api/deploy/ops/"
+    cp "$HERE/deploy/ops/pg-up.sh" "$HERE/deploy/ops/pg-lib.sh" "$HERE/deploy/ops/pg-backup.sh" "$WORK/api/deploy/ops/"
     cat >"$WORK/bin/docker" <<STUB
 #!/usr/bin/env bash
 [ "\$1" = compose ] && { echo "docker \$*" >>"$WORK/compose.log"; exit 0; }
+if [ -f "$WORK/recreate" ] && [ "\$1" = inspect ] && [ "\$3" = '{{.Id}}' ]; then
+    n=\$(cat "$WORK/id-calls" 2>/dev/null || echo 0)
+    echo \$((n + 1)) >"$WORK/id-calls"
+    [ "\$n" -lt 1 ] && echo id-before || echo id-after
+    exit 0
+fi
 exec "$REAL_DOCKER" "\$@"
 STUB
     chmod +x "$WORK/bin/docker"
@@ -39,7 +45,7 @@ mode() {
 }
 
 test_refusals() {
-    pg_up prod
+    pg_up bogus
     check "an unknown tier exits 2" 2 "$?"
     chmod 755 "$WORK/secrets"
     pg_up staging
@@ -114,6 +120,57 @@ test_a_moved_tier_needs_no_staged_env() {
     check "no staged env is written once the tier is moved" 0 "$([ -f "$WORK/api/.env.migrate.staging.pg" ] && echo 1 || echo 0)"
 }
 
+base_backups() {
+    docker exec "$CLUSTER" find /store/basebackups_005 -name '*_backup_stop_sentinel.json' 2>/dev/null | wc -l | tr -d ' '
+}
+
+simulate_recreate() {
+    touch "$WORK/recreate"
+    rm -f "$WORK/id-calls"
+}
+
+test_prod_gets_its_own_role_database_and_env() {
+    pg_up prod
+    check "a prod run succeeds" 0 "$?"
+    check "the prod owner role is a login that cannot be superuser" "t|f|t|t" \
+        "$(sql -c "SELECT rolcanlogin, rolsuper, rolcreaterole, rolbypassrls FROM pg_roles WHERE rolname = 'altune_prod_owner'")"
+    check "the prod database exists and belongs to the prod owner" altune_prod_owner \
+        "$(sql -c "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'altune_prod'")"
+    check "the owner may hand the health role to the prod app role" t \
+        "$(sql -c "SELECT admin_option FROM pg_auth_members WHERE roleid = 'altune_pg_health'::regrole AND member = 'altune_prod_owner'::regrole")"
+    check "the staged env carries the production env name and is mode 600" 600 "$(mode "$WORK/api/.env.migrate.production.pg")"
+    check "no staged env is named after the short tier" 0 "$([ -f "$WORK/api/.env.migrate.prod.pg" ] && echo 1 || echo 0)"
+    check "the staged env names the prod database, owner and app role" 1 \
+        "$(grep -c '^MIGRATE_DATABASE_URL=postgresql://altune_prod_owner:[0-9a-f]\{48\}@172.30.0.2:5432/altune_prod?sslmode=disable$' "$WORK/api/.env.migrate.production.pg")"
+    check "the staged env names the prod app role" 1 "$(grep -c '^APP_ROLE=altune_prod_app$' "$WORK/api/.env.migrate.production.pg")"
+    check "staging's database and staged env are untouched" "altune_staging_owner" "$(sql -c "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'altune_staging'")"
+}
+
+test_a_recreate_takes_a_fresh_base_backup() {
+    local before
+    before=$(base_backups)
+    pg_up staging
+    check "a run that leaves the container alone succeeds" 0 "$?"
+    check "no base backup is taken when nothing was recreated" "$before" "$(base_backups)"
+    simulate_recreate
+    pg_up staging
+    check "a run that recreates the container succeeds" 0 "$?"
+    check_out "the recreate is reported" "the cluster container was recreated; taking a fresh base backup"
+    check "a fresh base backup is in the bucket" $((before + 1)) "$(base_backups)"
+    rm -f "$WORK/recreate"
+}
+
+test_a_failed_base_backup_fails_the_run() {
+    cp "$WORK/api/deploy/ops/pg-backup.sh" "$WORK/pg-backup.real"
+    printf '#!/usr/bin/env bash\nexit 1\n' >"$WORK/api/deploy/ops/pg-backup.sh"
+    simulate_recreate
+    pg_up staging
+    check "a recreate whose base backup fails fails the run" 1 "$?"
+    check_out "the failure says what to run" "bash deploy/ops/pg-backup.sh base"
+    cp "$WORK/pg-backup.real" "$WORK/api/deploy/ops/pg-backup.sh"
+    rm -f "$WORK/recreate"
+}
+
 build_image
 start_cluster "$CLUSTER" "$WORK/store"
 setup_tree
@@ -122,6 +179,9 @@ test_first_run_creates_everything
 test_second_run_changes_nothing
 test_lost_staged_env_resets_the_password
 test_a_moved_tier_needs_no_staged_env
+test_prod_gets_its_own_role_database_and_env
+test_a_recreate_takes_a_fresh_base_backup
+test_a_failed_base_backup_fails_the_run
 
 if [ "$FAILURES" -gt 0 ]; then
     printf '%s failure(s)\n' "$FAILURES"

@@ -6,21 +6,26 @@ cd "$(dirname "$0")/../.." || exit
 . deploy/prod_host.sh
 . deploy/ops/pg-lib.sh
 
-USAGE="usage: gotrue-up.sh <staging|keygen>"
+USAGE="usage: gotrue-up.sh <staging|prod|keygen>"
 [ $# -eq 1 ] || { echo "$USAGE" >&2; exit 2; }
 TIER=$1
 [ "$TIER" = keygen ] || require_tier "$TIER"
 
 GOTRUE_SECRETS_DIR="${GOTRUE_SECRETS_DIR:-$HOME/altune-gotrue}"
-GOTRUE_CONTAINER="${GOTRUE_CONTAINER:-altune-staging-gotrue}"
+GOTRUE_CONTAINER="${GOTRUE_CONTAINER:-altune-$TIER-gotrue}"
 HEALTH_TIMEOUT="${GOTRUE_HEALTH_TIMEOUT:-120}"
 ENV_FILE_PATH="$GOTRUE_SECRETS_DIR/$TIER.env"
-TEMPLATE=deploy/gotrue/staging.env.example
+TEMPLATE=deploy/gotrue/$TIER.env.example
 ROLE_SQL=deploy/gotrue/auth-role.sql
 AUTH_ROLE="altune_${TIER}_auth"
 OWNER_ROLE="altune_${TIER}_owner"
 DATABASE="altune_${TIER}"
-export GOTRUE_SECRETS_DIR
+case "$TIER" in
+    staging) COMPOSE_PROJECT_NAME=auth ;;
+    *) COMPOSE_PROJECT_NAME="auth-$TIER" ;;
+esac
+GOTRUE_TIER=$TIER
+export GOTRUE_SECRETS_DIR GOTRUE_CONTAINER GOTRUE_TIER COMPOSE_PROJECT_NAME
 
 mode_of() {
     stat -c %a "$1"

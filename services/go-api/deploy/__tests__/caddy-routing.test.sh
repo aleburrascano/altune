@@ -20,7 +20,7 @@ caddy_image() {
 }
 
 cleanup() {
-    docker rm -fv "$RUN_ID-edge" "$RUN_ID-stub" "$RUN_ID-client" >/dev/null 2>&1
+    docker rm -fv "$RUN_ID-edge" "$RUN_ID-stub" "$RUN_ID-gotrue-prod" "$RUN_ID-client" >/dev/null 2>&1
     docker network rm "$RUN_ID" >/dev/null 2>&1
     rm -rf "$WORK"
 }
@@ -47,6 +47,14 @@ write_stub_config() {
 	respond "gotrue {method} {uri}" 200
 }
 EOF
+    cat >"$WORK/gotrue-prod.Caddyfile" <<'EOF'
+{
+	admin off
+}
+:9999 {
+	respond "gotrue-prod {method} {uri}" 200
+}
+EOF
     cat >"$WORK/edge.Caddyfile" <<'EOF'
 {
 	local_certs
@@ -69,6 +77,9 @@ start_containers() {
         --network-alias sidestore-anisette --network-alias sidestore-web \
         --network-alias altune-staging-gotrue \
         -v "$WORK/stub.Caddyfile:/etc/caddy/Caddyfile:ro" "$image" >/dev/null || exit 1
+    docker run -d --rm --label altune-ci=1 --name "$RUN_ID-gotrue-prod" --network "$RUN_ID" \
+        --network-alias altune-prod-gotrue \
+        -v "$WORK/gotrue-prod.Caddyfile:/etc/caddy/Caddyfile:ro" "$image" >/dev/null || exit 1
     docker run -d --rm --label altune-ci=1 --name "$RUN_ID-edge" --network "$RUN_ID" \
         -v "$WORK/edge.Caddyfile:/etc/caddy/Caddyfile:ro" \
         -v "$HERE/Caddyfile:/etc/caddy/Caddyfile.sites:ro" \
@@ -476,9 +487,49 @@ CASE="gotrue: the web app's own /auth pages are not routed to GoTrue"
 publish_export
 expect_body "$STAGING" /auth/callback "go-api GET /auth/callback"
 
-CASE="gotrue: prod does not route /auth/v1 to GoTrue"
+CASE="gotrue: /auth/v1 on each prod name reaches the prod GoTrue, not staging's, with the prefix stripped"
 publish_export_prod
-expect_body "$PROD" /auth/v1/health "go-api GET /auth/v1/health"
+for HOST in $PROD $PROD_NAMES; do
+    expect_body "$HOST" /auth/v1/health "gotrue-prod GET /health"
+    expect_body "$HOST" /auth/v1/.well-known/jwks.json "gotrue-prod GET /.well-known/jwks.json"
+    expect_body "$HOST" /auth/v1/token "gotrue-prod POST /token" POST
+    expect_body "$HOST" "/auth/v1/authorize?provider=google" "gotrue-prod GET /authorize?provider=google"
+    expect_body "$HOST" "/auth/v1/verify?token=abc&type=recovery" "gotrue-prod GET /verify?token=abc&type=recovery"
+    expect_body "$HOST" "/auth/v1/callback?code=abc&state=xyz" "gotrue-prod GET /callback?code=abc&state=xyz"
+done
+
+CASE="gotrue: the admin API answers 404 on every prod name, whatever the spelling"
+publish_export_prod
+for HOST in $PROD $PROD_NAMES; do
+    for ADMIN_PATH in /auth/v1/admin /auth/v1/admin/ /auth/v1/admin/users /auth/v1/ADMIN/users /auth/v1/%61dmin/users /auth/v1//admin/users; do
+        [ "$(fetch_status "$HOST" "$ADMIN_PATH")" = 404 ] || fail "$HOST$ADMIN_PATH answered $(fetch_status "$HOST" "$ADMIN_PATH"), expected 404"
+    done
+done
+
+CASE="gotrue: the prod auth route is served with or without the web export, and never reaches go-api"
+web_dir_missing_prod
+expect_body "$PROD" /auth/v1/health "gotrue-prod GET /health"
+publish_export_prod
+expect_body "$PROD" /auth/v1/health "gotrue-prod GET /health"
+
+CASE="gotrue: the prod web CSP lets the bundle call altune.app from every prod name and keeps self"
+publish_export_prod
+for HOST in $PROD $PROD_NAMES; do
+    fetch "$HOST" / >/dev/null
+    CONNECT_SRC=$(header_of Content-Security-Policy | tr ';' '\n' | sed -n 's/^ *connect-src//p')
+    grep -qxF "'self'" < <(tr ' ' '\n' <<<"$CONNECT_SRC") || fail "$HOST: connect-src '$CONNECT_SRC' lacks 'self'"
+    grep -qxF "https://altune.app" < <(tr ' ' '\n' <<<"$CONNECT_SRC") ||
+        fail "$HOST: connect-src '$CONNECT_SRC' lacks https://altune.app, so sign-in is blocked on this name (self covers only altune.app itself)"
+done
+
+CASE="gotrue: the web app's own /auth pages on prod are not routed to GoTrue"
+publish_export_prod
+expect_body "$PROD" /auth/callback "go-api GET /auth/callback"
+
+CASE="gotrue: www redirects /auth/v1 paths to the apex, keeping path and query, and routes nothing itself"
+[ "$(fetch_status "$WWW" "/auth/v1/health?x=1")" = 301 ] || fail "$WWW/auth/v1/health answered $(fetch_status "$WWW" "/auth/v1/health?x=1"), expected 301"
+fetch "$WWW" "/auth/v1/health?x=1" >/dev/null
+[ "$(header_of Location)" = "https://altune.app/auth/v1/health?x=1" ] || fail "$WWW/auth/v1/health redirected to '$(header_of Location)'"
 
 CASE="altune.app: with the web dir missing, the new names route exactly as before the web tier"
 web_dir_missing_prod

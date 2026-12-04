@@ -52,6 +52,22 @@ test_passes_on_real_backups() {
         "$([ "$segments_after" -le $((segments_before + 1)) ] && echo yes || echo no)"
 }
 
+test_drills_prod() {
+    PG_DRILL_RUN_ARGS="-v $WORK/store:/store" PG_DRILL_TIMEOUT=45 PG_DRILL_ARCHIVE_TIMEOUT=30 run_tool pg-restore-drill.sh prod
+    check "a prod drill with no prod dump fails" 1 "$?"
+    check_out "it names the prod prefix" "no dump in the bucket under dumps/prod/"
+    run_tool pg-backup.sh dump prod
+    sql -d altune_prod -c "INSERT INTO auth.refresh_tokens (token) VALUES ('rt-after-the-base-backup')"
+    sql -c "SELECT pg_switch_wal()" >/dev/null
+    PG_DRILL_RUN_ARGS="-v $WORK/store:/store" PG_DRILL_TIMEOUT=45 PG_DRILL_ARCHIVE_TIMEOUT=30 run_tool pg-restore-drill.sh prod
+    check "the prod drill passes on real backups" 0 "$?"
+    check_out "the prod dump restore is reported" "tables match their manifest"
+    check_out "the prod WAL restore is reported" "base backup plus WAL restored"
+    check_out "the run names prod" "restore drill passed on prod"
+    PG_DRILL_RUN_ARGS="-v $WORK/store:/store" PG_DRILL_TIMEOUT=45 PG_DRILL_ARCHIVE_TIMEOUT=30 run_tool pg-restore-drill.sh bogus
+    check "an unknown tier exits 2" 2 "$?"
+}
+
 test_fails_on_a_wrong_manifest() {
     in_store 'sed -i "s/^public.tracks|.*/public.tracks|9999/" /store/dumps/staging/*.counts'
     drill
@@ -85,9 +101,11 @@ test_fails_when_every_dump_is_gone() {
 build_image
 start_cluster "$CLUSTER" "$WORK/store"
 seed_tier_database
+seed_prod_database
 test_refuses_before_any_backup_exists
 take_backups
 test_passes_on_real_backups
+test_drills_prod
 test_fails_on_a_wrong_manifest
 test_fails_when_wal_is_missing
 test_fails_when_the_base_backup_is_gone

@@ -11,7 +11,7 @@ start_cluster() {
     local name=$1 store=$2
     mkdir -p "$store"
     chmod 777 "$store"
-    docker run -d --label altune-ci=1 --name "$name" -m 512m -e POSTGRES_PASSWORD=pw \
+    docker run -d --label altune-ci=1 --name "$name" -m 512m -e POSTGRES_PASSWORD=pw ${PG_TEST_PUBLISH:+-p "127.0.0.1:$PG_TEST_PUBLISH:5432"} \
         -e WALG_FILE_PREFIX=/store -e WALG_COMPRESSION_METHOD=zstd \
         --health-cmd 'pg_isready -q -h 127.0.0.1 -U postgres' --health-interval 1s \
         -v "$store:/store" "$IMAGE" >/dev/null || exit 1
@@ -43,6 +43,19 @@ CREATE TABLE public.playlists (id serial PRIMARY KEY, name text);
 INSERT INTO auth.users VALUES ('11111111-1111-1111-1111-111111111111', 'a@example.com');
 INSERT INTO public.tracks (title) SELECT 'track ' || g FROM generate_series(1, 250) g;
 INSERT INTO public.playlists (name) SELECT 'list ' || g FROM generate_series(1, 7) g;
+SQL
+}
+
+seed_prod_database() {
+    sql -c "CREATE DATABASE altune_prod"
+    sql -d altune_prod <<'SQL'
+CREATE SCHEMA auth;
+CREATE TABLE auth.users (id uuid PRIMARY KEY, email text);
+CREATE TABLE auth.refresh_tokens (id bigserial PRIMARY KEY, token text);
+CREATE TABLE public.tracks (id serial PRIMARY KEY, title text);
+INSERT INTO auth.users VALUES ('22222222-2222-2222-2222-222222222222', 'p@example.com');
+INSERT INTO auth.refresh_tokens (token) VALUES ('rt-prod-1');
+INSERT INTO public.tracks (title) SELECT 'prod track ' || g FROM generate_series(1, 40) g;
 SQL
 }
 

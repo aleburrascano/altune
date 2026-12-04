@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.." || exit
 . deploy/prod_host.sh
 . deploy/ops/pg-lib.sh
 
-USAGE="usage: pg-up.sh <staging>"
+USAGE="usage: pg-up.sh <staging|prod>"
 [ $# -eq 1 ] || { echo "$USAGE" >&2; exit 2; }
 TIER=$1
 require_tier "$TIER"
@@ -15,8 +15,9 @@ OWNER_ROLE="altune_${TIER}_owner"
 APP_ROLE_NAME="altune_${TIER}_app"
 HEALTH_ROLE=altune_pg_health
 DATABASE="altune_${TIER}"
-STAGED_ENV=".env.migrate.$TIER.pg"
-LIVE_MIGRATE_ENV=".env.migrate.$TIER"
+ENV_NAME=$(env_name_of "$TIER")
+STAGED_ENV=".env.migrate.$ENV_NAME.pg"
+LIVE_MIGRATE_ENV=".env.migrate.$ENV_NAME"
 HEALTH_TIMEOUT="${PG_HEALTH_TIMEOUT:-180}"
 
 mode_of() {
@@ -120,15 +121,30 @@ ensure_database() {
     log "created database $DATABASE"
 }
 
+container_id() {
+    docker inspect -f '{{.Id}}' "$PG_CONTAINER" 2>/dev/null || true
+}
+
+take_base_after_recreate() {
+    [ "$(container_id)" != "$CONTAINER_BEFORE" ] || return 0
+    log "the cluster container was recreated; taking a fresh base backup"
+    if ! bash deploy/ops/pg-backup.sh base; then
+        log "FAILED: the base backup after the recreate failed; run 'bash deploy/ops/pg-backup.sh base' before anything relies on the restore drill"
+        exit 1
+    fi
+}
+
 require_command docker
 require_command openssl
 require_secrets
 ensure_superuser_env
 use_compose_file deploy/compose.postgres.yml
 log "building and starting the cluster"
+CONTAINER_BEFORE=$(container_id)
 compose up -d --build
 wait_pg_healthy
 ensure_owner_role
 ensure_health_role
 ensure_database
+take_base_after_recreate
 log "cluster up; $DATABASE ready"

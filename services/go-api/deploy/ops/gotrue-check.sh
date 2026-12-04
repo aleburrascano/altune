@@ -5,22 +5,22 @@ set -euo pipefail
 cd "$(dirname "$0")/../.." || exit
 . deploy/prod_host.sh
 
-USAGE="usage: gotrue-check.sh <staging> [base-url]"
+USAGE="usage: gotrue-check.sh <staging|prod> [base-url]"
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then
     echo "$USAGE" >&2
     exit 2
 fi
 TIER=$1
 case "$TIER" in
-    staging) DEFAULT_URL=https://staging.altune.app ;;
+    staging) DEFAULT_URL=https://staging.altune.app CORS_ORIGIN=https://altune-staging.duckdns.org ;;
+    prod) DEFAULT_URL=https://altune.app CORS_ORIGIN=https://altune.duckdns.org ;;
     *) echo "$USAGE" >&2; exit 2 ;;
 esac
 BASE_URL=${2:-${GOTRUE_CHECK_URL:-$DEFAULT_URL}}
 BASE_URL=${BASE_URL%/}
 AUTH_URL="$BASE_URL/auth/v1"
-GOTRUE_CONTAINER="${GOTRUE_CONTAINER:-altune-staging-gotrue}"
+GOTRUE_CONTAINER="${GOTRUE_CONTAINER:-altune-$TIER-gotrue}"
 WANT_INACTIVITY_TIMEOUT=2160h
-CORS_ORIGIN=https://altune-staging.duckdns.org
 FAILED=0
 
 command -v curl >/dev/null || { log "FAILED: curl not found on PATH"; exit 1; }
@@ -90,6 +90,12 @@ check_cors() {
         "$(printf '%s' "$headers" | tr -d '\r' | grep -i '^access-control-allow-headers:' | grep -ic apikey)"
 }
 
+check_admin_hidden() {
+    local status
+    status=$(curl -sS --max-time 15 --retry 3 --retry-delay 2 -o /dev/null -w '%{http_code}' "$AUTH_URL/admin/users") || status=unreachable
+    expect_value "the admin API answers 404 at the edge" 404 "$status"
+}
+
 check_sessions() {
     local state inactivity timebox
     state=$(docker inspect -f '{{.State.Status}}' "$GOTRUE_CONTAINER" 2>/dev/null || true)
@@ -107,6 +113,7 @@ check_health
 check_settings
 check_jwks
 check_cors
+check_admin_hidden
 check_sessions
 [ "$FAILED" = 0 ] || { log "FAILED: gotrue check on $TIER ($AUTH_URL)"; exit 1; }
 log "gotrue check passed on $TIER ($AUTH_URL)"

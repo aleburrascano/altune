@@ -16,19 +16,31 @@ env:
 jobs:
   backup:
     runs-on: host
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
-      - name: nightly dump, keeping 2
+      - name: nightly dump of staging, keeping 2
         run: |
           ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 "$VM" \
             "flock -w 600 ~/.altune-staging.lock bash ~/altune/services/go-api/deploy/ops/pg-backup.sh dump staging"
+      - name: nightly dump of prod, keeping 2
+        if: always()
+        run: |
+          ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 "$VM" \
+            "flock -w 600 ~/.altune-staging.lock bash ~/altune/services/go-api/deploy/ops/pg-backup.sh dump prod"
       - name: Sunday base backup
         run: |
           [ "$(date -u +%u)" = 7 ] || [ "${{ github.event_name }}" = workflow_dispatch ] || { echo "not Sunday, skipping"; exit 0; }
           ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 "$VM" \
             "flock -w 600 ~/.altune-staging.lock bash ~/altune/services/go-api/deploy/ops/pg-backup.sh base"
-      - name: Sunday restore drill
+      - name: Sunday restore drill of staging
+        if: always()
         run: |
           [ "$(date -u +%u)" = 7 ] || [ "${{ github.event_name }}" = workflow_dispatch ] || { echo "not Sunday, skipping"; exit 0; }
           ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 "$VM" \
             "flock -w 600 ~/.altune-staging.lock bash ~/altune/services/go-api/deploy/ops/pg-restore-drill.sh staging"
+      - name: Sunday restore drill of prod
+        if: always()
+        run: |
+          [ "$(date -u +%u)" = 7 ] || [ "${{ github.event_name }}" = workflow_dispatch ] || { echo "not Sunday, skipping"; exit 0; }
+          ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 "$VM" \
+            "flock -w 600 ~/.altune-staging.lock bash ~/altune/services/go-api/deploy/ops/pg-restore-drill.sh prod"
