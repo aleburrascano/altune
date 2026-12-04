@@ -66,3 +66,37 @@ describe('apiClient config', () => {
     );
   });
 });
+
+const CONFIGURED = 'https://altune.duckdns.org';
+
+function installedFor(mode: 'dev' | 'release', pageOrigin: string | null): string {
+  return config.resolveApiBase(config.apiBaseSource(CONFIGURED, mode, pageOrigin), mode);
+}
+
+describe('the API base a build installs', () => {
+  it('is the origin that served the page in a release web build', () => {
+    expect(installedFor('release', 'https://altune.app')).toBe('https://altune.app');
+  });
+
+  it('is the configured value in a development web build, where Metro serves the page', () => {
+    expect(installedFor('dev', 'http://localhost:8081')).toBe(CONFIGURED);
+  });
+
+  it('is the configured value on native, which has no page origin', () => {
+    expect(installedFor('release', null)).toBe(CONFIGURED);
+  });
+
+  it('is the configured value when the page origin is empty', () => {
+    expect(installedFor('release', '')).toBe(CONFIGURED);
+  });
+
+  it('still fails at startup for a plaintext page origin on a remote host', () => {
+    expect(() => installedFor('release', 'http://altune.app')).toThrow(
+      'Insecure EXPO_PUBLIC_API_URL "http://altune.app"',
+    );
+  });
+
+  it('still fails at startup for a malformed page origin', () => {
+    expect(() => installedFor('release', 'null')).toThrow('Invalid EXPO_PUBLIC_API_URL "null"');
+  });
+});
