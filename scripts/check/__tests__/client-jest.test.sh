@@ -40,4 +40,8 @@ STUB_JEST=crash t 7 "a jest that wrote no report fails with its own code" "wrote
 STUB_JEST=silent t 1 "a jest that exits 0 with no report is still a failure" "wrote no report" "$work/out4"
 t 2 "no argument prints usage" "usage:"
 
+JEST_SHARD=2/4 t 0 "a shard run lists its tests" "1 tests listed" "$work/out5"
+grep -qF -- "--ci --testTimeout=30000 --shard=2/4 --json" "$work/args.txt" || { echo "FAIL jest got its shard: $(cat "$work/args.txt")"; fail=1; }
+JEST_SHARD=two t 2 "a shard that is not I/N is refused" "is not I/N" "$work/out6"
+
 exit $fail

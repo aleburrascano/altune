@@ -21,7 +21,7 @@ Done when: it prints `land/sync: in sync with gitea/main`.
 ## 2. Prove the change on the rebased tree
 
 Run the checks for what the branch changed, each through the machine's `heavy.sh` slot limiter when it has one:
-- Go, in `services/go-api/`: `go test` (with `INTEGRATION=1` when a package touches the database) and `golangci-lint run` on the changed packages, plus `go test -run TestWire_OpenAPISpec ./internal/app/internal/wiring/` when a handler or DTO changed.
+- Go, in `services/go-api/`: `go test` (with `INTEGRATION=1` when a package touches the database) and `golangci-lint run` on the changed packages, plus `go test -run TestWire_OpenAPISpec ./internal/app/internal/wiring/` when a handler or DTO changed, and `INTEGRATION=1 bash scripts/check/go-mutate.sh <base> services/go-api` (mutation on the changed lines, which needs the test database) when a package has integration tests.
 - Client: `npx tsc --noEmit` and `npx jest --findRelatedTests <changed files>` in `client/`. The full suite runs once, in CI.
 
 Run `go test` with no `-count` or `-shuffle`: either flag turns off Go's test cache, so every package reruns, while a cached package returns at once (`./internal/shared/...`: 16 s cold, 0.4 s cached). CI runs the whole suite uncached and shuffled. When a test fails, rerun only that test while you fix it (`go test -run '^TestName$' ./path/`, `npx jest path/to/file.test.ts`), then run the step's whole set once more.
@@ -36,7 +36,7 @@ git push -u gitea HEAD
 
 When the branch is already on gitea and step 1 rebased it, the plain push is refused: push with `git push --force-with-lease gitea HEAD`, which fails rather than overwrite a commit you have not fetched.
 
-The pre-push hook runs the fast checks on a merge with main. Before the PR exists a branch push starts no CI, so a failure here costs one fix: fix it, commit, push again.
+The pre-push hook runs the push tier (`scripts/check/run.sh push`) on a merge with main. Before the PR exists a branch push starts no CI, so a failure here costs one fix: fix it, commit, push again.
 
 Done when: `git ls-remote gitea "refs/heads/$(git branch --show-current)"` prints `git rev-parse HEAD`.
 
@@ -67,7 +67,7 @@ Done when: `bash scripts/check/pr-reviewed-head.sh <n>` passes.
 
 Run `forge pr checks <n> --watch --fail-fast` in the background and wait for its notification.
 
-- **Red, or any change to an open PR:** read the failing job's log, fix and commit, then step 1 (it fetches, and prints "in sync" when main has not moved), step 2, then the pre-push hook's own check by hand, `CLIENT_MUTATE_RUNS_ELSEWHERE=1 bash scripts/check/precheck.sh --fast gitea/main` through the machine's `heavy.sh` when it has one, and step 4 on the local head: the review reads the worktree, so it needs no push. Run the hook's whole check before the review, not single linters or tests: a push it refuses after the review costs another review round (#4148 lost six rounds that way). Push only once the report approves `HEAD`, with the body update in the same command:
+- **Red, or any change to an open PR:** read the failing job's log, fix and commit, then step 1 (it fetches, and prints "in sync" when main has not moved), step 2 for what the fix touched, and step 4 on the local head: the review reads the worktree, so it needs no push. Do not run the checks by hand before pushing: CI is the gate and the push runs the push tier itself (`scripts/check/run.sh push`, which serves unchanged checks from its cache), so push once and let CI answer. Push only once the report approves `HEAD`, with the body update in the same command:
 
   ```bash
   bash ${CLAUDE_SKILL_DIR}/scripts/update.sh <n> <summary file> <report file> <body file> "<type(scope): what>"

@@ -30,7 +30,7 @@ cd client && npm start
 ├── services/go-api/     # Go API; hexagonal, deploy/ holds everything Docker; internal/overseer is the read-only ops dashboard over /observe/*, cmd/overseer its binary
 ├── services/supabase/   # Supabase auth config per tier and the script that checks it for drift
 ├── docs/                # durable docs: conventions, features, providers, diagrams, glossary (see docs/README.md)
-├── scripts/             # repo tooling by job: check (precheck and its checks), release/{ios,ota,web}, runner (CI machine setup), ops
+├── scripts/             # repo tooling by job: check (the runner and its checks), release/{ios,ota,web}, runner (CI machine setup), ops
 ├── .gitea/workflows/    # all CI and deploys, on the self-hosted Gitea
 └── .github/workflows/   # the iOS release only (needs a macOS runner); GitHub is otherwise a read mirror of main
 ```

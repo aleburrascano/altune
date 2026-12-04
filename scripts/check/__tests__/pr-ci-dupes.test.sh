@@ -90,5 +90,88 @@ jobs:
 YML
 t 1 "jest in a PR workflow and pr-checks is named" "pr-ci-dupes: jest runs in precheck.yml#precheck and pr-checks.yml#js"
 
+rm "$repo/.gitea/workflows/precheck.yml" "$repo/.gitea/workflows/main-only.yml"
+mkdir -p "$repo/scripts/check/checks"
+cat >"$repo/.github/workflows/pr-checks.yml" <<'YML'
+on:
+  pull_request:
+jobs:
+  mobile-tests:
+    steps:
+      - name: jest
+        run: bash scripts/check/client-jest.sh out
+  precheck:
+    steps:
+      - name: checks
+        run: bash scripts/check/ci-precheck.sh
+YML
+printf '#!/usr/bin/env bash\nexport name="lint"\nexport tiers="push ci"\nnpx eslint .\n' >"$repo/scripts/check/checks/lint.sh"
+t 0 "a ci-tier check that runs no owned suite is fine"
+
+printf '#!/usr/bin/env bash\nexport name="jest again"\nexport tiers="push ci"\ncd client\nnpx jest --ci\n' >"$repo/scripts/check/checks/again.sh"
+t 1 "a ci-tier check that runs jest while mobile-tests runs it is named" "pr-ci-dupes: jest runs in pr-checks.yml#mobile-tests and pr-checks.yml#precheck"
+
+printf '#!/usr/bin/env bash\nexport name="jest locally"\nexport tiers="push"\ncd client\nnpx jest --ci\n' >"$repo/scripts/check/checks/again.sh"
+t 0 "a push-tier check may run what CI runs in another job"
+
+printf '#!/usr/bin/env bash\nexport name="boundaries"\nexport tiers="ci"\nnpm run --silent fallow:rules\n' >"$repo/scripts/check/checks/again.sh"
+cat >"$repo/.github/workflows/pr-checks.yml" <<'YML'
+on:
+  pull_request:
+jobs:
+  quality:
+    steps:
+      - name: fallow
+        run: npm run fallow
+  precheck:
+    steps:
+      - name: checks
+        run: bash scripts/check/ci-precheck.sh
+YML
+t 0 "fallow:rules is not the dead-code suite another job owns"
+
+cat >"$repo/.github/workflows/pr-checks.yml" <<'YML'
+on:
+  pull_request:
+jobs:
+  backend-tests-shard:
+    strategy:
+      matrix:
+        shard: [1, 2]
+    steps:
+      - name: go test
+        run: bash scripts/check/go-test-shard.sh "$GO_TEST_SHARD"
+  backend-tests:
+    needs: backend-tests-shard
+    steps:
+      - name: green
+        run: '[ "$RESULT" = success ]'
+  mobile-tests-shard:
+    steps:
+      - name: jest
+        run: bash scripts/check/client-jest.sh out
+  mobile-tests:
+    needs: mobile-tests-shard
+    steps:
+      - name: merge
+        run: bash scripts/check/jest-test-names-merge.sh in out.txt
+YML
+t 0 "a sharded suite is one job group, and its summary job runs none of it"
+
+cat >"$repo/.github/workflows/pr-checks.yml" <<'YML'
+on:
+  pull_request:
+jobs:
+  backend-tests-shard:
+    steps:
+      - name: go test
+        run: bash scripts/check/go-test-shard.sh "$GO_TEST_SHARD"
+  other:
+    steps:
+      - name: go test again
+        run: go test -race ./...
+YML
+t 1 "the shard script and a whole go test run in two jobs is named" "pr-ci-dupes: go test ./... runs in pr-checks.yml#backend-tests-shard and pr-checks.yml#other"
+
 [ $fail = 0 ] && echo "pr-ci-dupes.test.sh: all cases pass"
 exit $fail

@@ -47,11 +47,15 @@ jobs:
           if [ "$GITHUB_REF" = refs/heads/main ]; then base=$BEFORE; fi
           bash scripts/check/changes.sh "$base"
 
-  backend-tests:
+  backend-tests-shard:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
     services:
       postgres:
         image: postgres:16-alpine
@@ -82,23 +86,34 @@ jobs:
       - name: apply migrations
         working-directory: services/go-api
         run: bash ../../scripts/check/test-backend-migrate.sh
-      - name: go test with integration tests, under the race detector
-        working-directory: services/go-api
+      - name: go test with integration tests, under the race detector, this shard's packages
         env:
           INTEGRATION: "1"
-        run: go test -race -shuffle=on -count=1 ./...
-      - name: integration tests really ran
-        working-directory: services/go-api
-        env:
-          INTEGRATION: "1"
-        run: |
-          go test -count=1 -v -run 'TestPostgresSearchHistoryRepo' ./internal/search/internal/adapters/persistence/ | grep -E '^--- PASS: TestPostgresSearchHistoryRepo'
+          GO_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: bash scripts/check/go-test-shard.sh "$GO_TEST_SHARD"
 
-  mobile-tests:
+  backend-tests:
+    needs: [changes, backend-tests-shard]
+    if: always() && needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: every go test shard is green
+        env:
+          RESULT: ${{ needs.backend-tests-shard.result }}
+        run: |
+          echo "backend-tests-shard: $RESULT"
+          [ "$RESULT" = success ]
+
+  mobile-tests-shard:
     needs: changes
     if: needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -109,18 +124,51 @@ jobs:
       - name: dependencies
         working-directory: client
         run: npm ci
-      - name: jest
+      - name: jest, this shard's test files
         env:
           NODE_OPTIONS: --max-old-space-size=3072
+          JEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: bash scripts/check/client-jest.sh "$RUNNER_TEMP/jest"
-      - name: keep the test names
+      - name: keep this shard's test names
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4.6.2
         with:
-          name: jest-test-names
+          name: jest-test-names-${{ matrix.shard }}
           path: ${{ runner.temp }}/jest/jest-test-names.txt
           if-no-files-found: warn
+          retention-days: 1
+
+  mobile-tests:
+    needs: [changes, mobile-tests-shard]
+    if: always() && needs.changes.outputs.mobile == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: fetch the shards' test names (actions/download-artifact 4.3.0, pinned)
+        if: contains(fromJSON('["success","failure"]'), needs.mobile-tests-shard.result)
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: jest-test-names-*
+          path: ${{ runner.temp }}/shards
+      - name: merge them into one whole-suite list
+        if: contains(fromJSON('["success","failure"]'), needs.mobile-tests-shard.result)
+        run: bash scripts/check/jest-test-names-merge.sh "$RUNNER_TEMP/shards" "$RUNNER_TEMP/jest-test-names.txt"
+      - name: keep the test names
+        if: contains(fromJSON('["success","failure"]'), needs.mobile-tests-shard.result)
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: jest-test-names
+          path: ${{ runner.temp }}/jest-test-names.txt
+          if-no-files-found: error
           retention-days: 30
+      - name: every jest shard is green
+        if: always()
+        env:
+          RESULT: ${{ needs.mobile-tests-shard.result }}
+        run: |
+          echo "mobile-tests-shard: $RESULT"
+          [ "$RESULT" = success ]
 
   mobile-quality:
     needs: changes
@@ -159,7 +207,11 @@ jobs:
 
   precheck:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -171,6 +223,7 @@ jobs:
           go-version-file: services/go-api/go.mod
           cache-dependency-path: |
             services/go-api/go.sum
+            scripts/runner/go-tools.sh
       - uses: actions/setup-node@v4
         with:
           node-version-file: client/.nvmrc
@@ -179,20 +232,28 @@ jobs:
             pnpm-lock.yaml
             client/package-lock.json
             apps/dashboard/package-lock.json
-      - name: go tools
-        run: bash scripts/runner/go-tools.sh
-      - name: shellcheck, pinned
-        run: bash scripts/check/shellcheck-install.sh
-      - name: node dependencies
-        run: |
-          corepack enable
-          pnpm install --frozen-lockfile
-          npm ci --prefix client
-          npm ci --prefix apps/dashboard
-      - name: precheck, as push runs it
+      - name: tools and dependencies
+        run: bash scripts/runner/check-setup.sh
+      - name: passes of unchanged checks (actions/cache 4.2.3, pinned)
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ${{ runner.temp }}/altune-check
+          key: check-passes-${{ matrix.shard }}of${{ strategy.job-total }}-${{ github.sha }}
+          restore-keys: check-passes-${{ matrix.shard }}of${{ strategy.job-total }}-
+      - name: checks, the ci tier
         env:
           BEFORE: ${{ github.event.before }}
+          CHECK_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+          CHECK_CACHE_DIR: ${{ runner.temp }}/altune-check
+          CHECK_BUDGET: enforce
+          VULN_SCAN_TOOLS: ${{ runner.temp }}/altune-check/vuln-tools
         run: bash scripts/check/ci-precheck.sh
+      - name: keep the passes (actions/cache 4.2.3, pinned)
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ${{ runner.temp }}/altune-check
+          key: check-passes-${{ matrix.shard }}of${{ strategy.job-total }}-${{ github.sha }}
 
   pr-checks:
     needs: [changes, backend-tests, mobile-tests, mobile-quality, workflow-lint, precheck]

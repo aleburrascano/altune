@@ -36,11 +36,10 @@ jobs:
       - name: precheck
         run: bash scripts/check/integration.sh "gitea/main"
 YML
-cat >"$repo/scripts/check/precheck.sh" <<'SH'
-check "unit tests" . true
-test_check "slow tests" . true
-jest_check "jest tests" . true
-SH
+mkdir -p "$repo/scripts/check/checks"
+printf '#!/usr/bin/env bash\nexport name="unit tests"\n' >"$repo/scripts/check/checks/unit.sh"
+printf '#!/usr/bin/env bash\nexport name="slow tests"\n' >"$repo/scripts/check/checks/slow.sh"
+printf '#!/usr/bin/env bash\nexport name="jest tests"\n' >"$repo/scripts/check/checks/jest.sh"
 
 manifest() { printf '%s\n' "$1" >"$repo/scripts/check/gate-parity.json"; }
 

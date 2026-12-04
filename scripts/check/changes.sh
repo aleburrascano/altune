@@ -10,6 +10,6 @@ flag() {
 }
 {
   flag backend '^(services/go-api/|scripts/ops/uptime/|services/supabase/|\.github/workflows/pr-checks\.yml|scripts/check/changes\.sh|scripts/runner/(checkout|cleanup|node-deps|postgres)\.sh|scripts/check/test-backend)'
-  flag mobile '^(client/|\.github/workflows/pr-checks\.yml|scripts/check/(changes|client-mutate)\.sh|scripts/runner/(checkout|cleanup|node-deps|postgres)\.sh|scripts/check/test-mobile)'
+  flag mobile '^(client/|services/go-api/(openapi\.json|internal/(shared/events/|search/internal/domain/events\.go))|\.github/workflows/pr-checks\.yml|scripts/check/(changes|client-mutate)\.sh|scripts/runner/(checkout|cleanup|node-deps|postgres)\.sh|scripts/check/test-mobile)'
   flag overseer '^(apps/dashboard/|services/go-api/internal/overseer/|services/go-api/cmd/overseer/|\.github/workflows/pr-checks\.yml|scripts/check/changes\.sh|scripts/runner/(checkout|cleanup|node-deps|postgres)\.sh)'
 } | tee -a "${GITHUB_OUTPUT:-/dev/null}"

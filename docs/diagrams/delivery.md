@@ -15,8 +15,8 @@ flowchart TD
     end
 
     subgraph ghgate [PR gate · GitHub pr-checks]
-        ghtests["pr-checks · backend-tests<br/>migrations · INTEGRATION=1 go test -race · mutation on changed lines"]
-        ghprecheck["pr-checks · precheck<br/>scripts/check/ci-precheck.sh · what push runs, plus the whole module linted on main"]
+        ghtests["pr-checks · backend-tests (5 shards)<br/>migrations · INTEGRATION=1 go test -race per shard"]
+        ghprecheck["pr-checks · precheck<br/>scripts/check/ci-precheck.sh · the ci tier of scripts/check/run.sh, unchanged checks served from cache"]
     end
 
     precheck --> shape

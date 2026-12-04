@@ -71,7 +71,9 @@ for file in "${scripts[@]}"; do
   [ $tested = 1 ] || fail 3 "$file has no test: add $folder/__tests__/$name.test.sh, or name it in a test there that runs it"
 
   called=0
+  [ "$folder" != scripts/check/checks ] || called=1
   for needle in "$file" "$base"; do
+    [ $called = 0 ] || break
     if git grep -qP -e "$(named "$needle")" -- . ":!$file" ":!$folder/README.md" ':!*/__tests__/*' ':!docs/design-review'; then
       called=1
       break

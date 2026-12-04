@@ -6,6 +6,7 @@ install=$PWD/shellcheck-install.sh
 pin=$PWD/shellcheck.pin
 fail=0
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+export SHELLCHECK_JOBS=1
 
 failed() { echo "FAIL $1"; fail=1; }
 
@@ -146,6 +147,9 @@ BAD
   git -C "$real_repo" add -- .
   out=$(cd "$real_repo" && SHELLCHECK_CACHE="$real_cache" bash scripts/check/shellcheck.sh 2>&1) && rc=0 || rc=$?
   { [ "$rc" != 0 ] && grep -qF "SC2086" <<<"$out" && grep -qF "bad.sh" <<<"$out"; } || failed "a script with an unquoted variable: exit $rc, output: $out"
+
+  out=$(cd "$real_repo" && SHELLCHECK_JOBS=3 SHELLCHECK_CACHE="$real_cache" bash scripts/check/shellcheck.sh 2>&1) && rc=0 || rc=$?
+  { [ "$rc" != 0 ] && grep -qF "SC2086" <<<"$out" && grep -qF "bad.sh" <<<"$out"; } || failed "a bad script split across three processes must still fail with its finding: exit $rc, output: $out"
 
   rm "$real_repo/services/go-api/deploy/bad.sh"
   cat >"$real_repo/scripts/note-only" <<'BAD'
