@@ -45,22 +45,17 @@ var sharedKind = regexp.MustCompile(`^(Infrastructure|Shared kernel|Contracts)( 
 
 var (
 	bridgeName       = regexp.MustCompile("`([a-z]+from[a-z]+)`")
-	bridgePath       = regexp.MustCompile(`\bapp/bridges/([a-z][a-z0-9]*)`)
+	bridgePath       = regexp.MustCompile(`\bapp/adapters/([a-z][a-z0-9]*)`)
 	internalPath     = regexp.MustCompile(`(?:services/go-api/)?\binternal/([a-z][a-z0-9_]*)`)
 	moduleBeforeWord = regexp.MustCompile("`([a-z][a-z0-9]*)` (?:modules?|features?)\\b")
 	moduleAfterWord  = regexp.MustCompile("\\b(?:modules?|features?) `([a-z][a-z0-9]*)`")
 )
 
-var appFiles = map[string]bool{
-	"app.go": true, "config.go": true, "jobs.go": true, "shutdown.go": true, "server.go": true,
-	"library_wiring.go": true, "search_wiring.go": true, "download_wiring.go": true,
-	"playback_wiring.go": true, "platform_wiring.go": true,
-	"README.md": true, "CLAUDE.md": true,
-}
-
-var appDirs = map[string]bool{"bridges": true, "testdata": true}
-
 var layerDirs = map[string]bool{"domain": true, "service": true, "ports": true, "contracttest": true, "adapters": true, "wiring": true}
+
+var appLayerDirs = map[string]bool{"adapters": true, "wiring": true, "jobs": true, "server": true, "shutdown": true}
+
+var bridgeFolder = regexp.MustCompile(`^[a-z]+from[a-z]+$`)
 
 var bannedPackageNames = map[string]bool{"util": true, "utils": true, "common": true, "helpers": true, "helper": true, "misc": true}
 
@@ -112,7 +107,7 @@ func checkShape(root string) ([]shapeViolation, error) {
 		switch {
 		case strings.HasPrefix(m, sharedGroup+"/"):
 			shared = append(shared, m)
-		case m != appModule:
+		default:
 			names = append(names, m)
 		}
 	}
@@ -126,9 +121,6 @@ func checkShape(root string) ([]shapeViolation, error) {
 	}
 	for _, m := range shared {
 		s.checkSharedKind(m)
-	}
-	if err := s.checkApp(); err != nil {
-		return nil, err
 	}
 	if err := s.checkReadmes(); err != nil {
 		return nil, err
@@ -182,32 +174,13 @@ func isFile(path string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
-func (s *shapeScan) checkApp() error {
-	dir := filepath.Join(s.root, "internal", appModule)
-	entries, err := listDir(dir)
-	if err != nil {
-		return err
-	}
-	for _, e := range entries {
-		name := e.Name()
-		path := filepath.ToSlash(filepath.Join("internal", appModule, name))
-		switch {
-		case e.IsDir() && !appDirs[name]:
-			s.add(path, 0, sectionApp, "app holds only its wiring files and bridges/; move the folder %s to the module that owns the decision", name)
-		case !e.IsDir() && !appFiles[name] && !strings.HasSuffix(name, "_test.go"):
-			s.add(path, 0, sectionApp, "app holds only app.go, config.go, jobs.go, shutdown.go, server.go and one <module>_wiring.go per module; move %s to the module that owns what it decides", name)
-		}
-	}
-	return nil
-}
-
 func (s *shapeScan) checkModule(module string) error {
 	dir := filepath.Join(s.root, "internal", filepath.FromSlash(module))
 	name := lastSegment(module)
 	if err := s.checkRootShape(dir, name); err != nil {
 		return err
 	}
-	if err := s.checkLayers(filepath.Join(dir, "internal")); err != nil {
+	if err := s.checkLayers(filepath.Join(dir, "internal"), module); err != nil {
 		return err
 	}
 	s.checkFileMap(filepath.Join(dir, "internal"))
@@ -303,7 +276,11 @@ func takesDeps(params *ast.FieldList) bool {
 	return false
 }
 
-func (s *shapeScan) checkLayers(internal string) error {
+func (s *shapeScan) checkLayers(internal, module string) error {
+	layers, section, layerText := layerDirs, sectionLayers, "domain, service, ports, contracttest, wiring or adapters/<outside system>"
+	if module == appModule {
+		layers, section, layerText = appLayerDirs, sectionApp, "wiring, jobs, server, shutdown or adapters/<to>from<from>"
+	}
 	entries, err := listDir(internal)
 	if err != nil {
 		return err
@@ -312,11 +289,11 @@ func (s *shapeScan) checkLayers(internal string) error {
 		path := filepath.Join(internal, e.Name())
 		switch {
 		case !e.IsDir():
-			s.add(path, 0, sectionLayers, "file %s directly in internal/; code lives in a layer package: domain, service, ports, contracttest, wiring or adapters/<outside system>", e.Name())
-		case !layerDirs[e.Name()]:
-			s.add(path, 0, sectionLayers, "package folder %s under internal/; the layers are domain, service, ports, contracttest, wiring and adapters, so a new concept is a new file in one of them", e.Name())
+			s.add(path, 0, section, "file %s directly in internal/; code lives in a layer package: %s", e.Name(), layerText)
+		case !layers[e.Name()]:
+			s.add(path, 0, section, "package folder %s under internal/; the layers are %s, so a new concept is a new file in one of them", e.Name(), layerText)
 		case e.Name() == "adapters":
-			if err := s.checkAdapterDirs(path); err != nil {
+			if err := s.checkAdapterDirs(path, module); err != nil {
 				return err
 			}
 		default:
@@ -328,7 +305,7 @@ func (s *shapeScan) checkLayers(internal string) error {
 	return nil
 }
 
-func (s *shapeScan) checkAdapterDirs(adapters string) error {
+func (s *shapeScan) checkAdapterDirs(adapters, module string) error {
 	entries, err := listDir(adapters)
 	if err != nil {
 		return err
@@ -338,6 +315,9 @@ func (s *shapeScan) checkAdapterDirs(adapters string) error {
 		if !e.IsDir() {
 			s.add(path, 0, sectionLayers, "file %s directly in adapters/; each outside system has its own folder adapters/<system>", e.Name())
 			continue
+		}
+		if module == appModule && !bridgeFolder.MatchString(e.Name()) {
+			s.add(path, 0, sectionApp, "adapters folder %s is not a bridge; each folder under app's adapters/ serves the ports of one module from another and is named <to>from<from>", e.Name())
 		}
 		if err := s.checkNoNesting(path); err != nil {
 			return err
@@ -563,8 +543,8 @@ func (s *shapeScan) missingBridges(line string) []string {
 	var missing []string
 	for _, re := range []*regexp.Regexp{bridgePath, bridgeName} {
 		for _, m := range re.FindAllStringSubmatch(line, -1) {
-			if !isDir(filepath.Join(s.root, "internal", appModule, "bridges", m[1])) {
-				missing = append(missing, "app/bridges/"+m[1])
+			if !isDir(filepath.Join(s.root, "internal", appModule, "internal", "adapters", m[1])) {
+				missing = append(missing, "app/adapters/"+m[1])
 			}
 		}
 	}

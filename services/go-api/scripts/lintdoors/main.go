@@ -134,7 +134,7 @@ func describe(v violation) string {
 		}
 		return fmt.Sprintf("%s:%d:%d: %s is exported by module %s but no file outside it uses it; unexport it and let the module's own tests go through the real door", v.file, v.line, v.col, v.pkg, v.module)
 	case kindCrossModule:
-		return fmt.Sprintf("%s:%d: %s imports module %s (%s); a module imports only itself and shared, so adapt its door in internal/app/bridges", v.file, v.line, v.importer, v.module, v.pkg)
+		return fmt.Sprintf("%s:%d: %s imports module %s (%s); a module imports only itself and shared, so adapt its door in internal/app/internal/adapters", v.file, v.line, v.importer, v.module, v.pkg)
 	case kindSharedImport:
 		return fmt.Sprintf("%s:%d: shared package %s imports module %s (%s); a shared package imports no module, so move the code that needs it out of shared", v.file, v.line, v.importer, v.module, v.pkg)
 	case kindInner:

@@ -579,9 +579,9 @@ if touches '^services/supabase/'; then
   test_check "supabase auth config self-tests" . bash services/supabase/__tests__/supabase-auth.test.sh
 fi
 
-if touches '^(docs/features/[^/]+/notes\.md|services/go-api/internal/app/)' && need go "capability notes" && ! { [ $lint_only = 0 ] && [[ " ${pkgs[*]:-} " == *" ./internal/app "* ]]; }; then
+if touches '^(docs/features/[^/]+/notes\.md|services/go-api/internal/app/)' && need go "capability notes" && ! { [ $lint_only = 0 ] && [[ " ${pkgs[*]:-} " == *" ./internal/app/internal/wiring "* ]]; }; then
   go_pin services/go-api
-  par go_test_check "capability notes name mounted routes" services/go-api "${heavy[@]}" go test -count=1 ./internal/app -run TestCapabilityNotes_NameMountedRoutes
+  par go_test_check "capability notes name mounted routes" services/go-api "${heavy[@]}" go test -count=1 ./internal/app/internal/wiring -run TestCapabilityNotes_NameMountedRoutes
 fi
 
 if touches '^apps/dashboard/'; then
