@@ -9,7 +9,11 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = auth_role) THEN
         EXECUTE format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION', auth_role);
     END IF;
-    EXECUTE format('ALTER ROLE %I PASSWORD %L', auth_role, current_setting('altune.auth_password'));
+    BEGIN
+        EXECUTE format('ALTER ROLE %I PASSWORD %L', auth_role, current_setting('altune.auth_password'));
+    EXCEPTION WHEN OTHERS THEN
+        RAISE EXCEPTION 'setting the password of % failed (SQLSTATE %)', auth_role, SQLSTATE;
+    END;
     EXECUTE format('ALTER ROLE %I SET search_path = auth', auth_role);
     EXECUTE format('CREATE SCHEMA IF NOT EXISTS auth AUTHORIZATION %I', auth_role);
     EXECUTE format('ALTER SCHEMA auth OWNER TO %I', auth_role);
