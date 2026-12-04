@@ -37,6 +37,11 @@ ruleTester.run('readonly-properties', rule, {
       errors: readonlyProperty,
     },
     {
+      code: 'interface Lookup { [key: string]: Row; }',
+      output: 'interface Lookup { readonly [key: string]: Row; }',
+      errors: [{ messageId: 'readonlyIndex' }],
+    },
+    {
       code: "interface Paths { '/tracks': Row; }",
       output: "interface Paths { readonly '/tracks': Row; }",
       errors: readonlyProperty,
