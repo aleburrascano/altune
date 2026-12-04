@@ -94,9 +94,32 @@ ensure_owner_role() {
         password=$(openssl rand -hex 24)
     fi
     set_owner_password "$password"
-    (umask 077 && printf 'MIGRATE_DATABASE_URL=postgresql://%s:%s@%s:5432/%s?sslmode=disable\nAPP_ROLE=%s\n' \
+    (umask 077 && printf 'MIGRATE_DATABASE_URL=postgresql://%s:%s@%s:5432/%s?sslmode=require\nAPP_ROLE=%s\n' \
         "$OWNER_ROLE" "$password" "$PG_HOST" "$DATABASE" "$APP_ROLE_NAME" >"$STAGED_ENV")
     log "wrote $STAGED_ENV (mode 600); pg-move.sh puts it in place"
+}
+
+require_tls_on() {
+    if [ "$(pg_psql -c 'SHOW ssl')" != on ]; then
+        log "FAILED: $PG_CONTAINER runs with ssl off; the volume $PG_TLS_VOLUME must hold ssl.conf, server.crt and server.key"
+        exit 1
+    fi
+    if [ "$PG_TLS_STATE" = renewed ]; then
+        pg_psql -c 'SELECT pg_reload_conf()' >/dev/null
+        log "the server certificate was renewed and the running server reloaded it"
+    fi
+    log "TLS is on (certificate in volume $PG_TLS_VOLUME, valid ${PG_TLS_VALID_DAYS} days, renewed by this script within ${PG_TLS_RENEW_BEFORE_DAYS} days of its end)"
+}
+
+require_tls_in_staged_env() {
+    [ -f "$STAGED_ENV" ] || return 0
+    grep -q '^MIGRATE_DATABASE_URL=.*sslmode=disable' "$STAGED_ENV" || return 0
+    local tmp
+    tmp=$(umask 077 && mktemp "$STAGED_ENV.XXXXXX")
+    sed -E '/^MIGRATE_DATABASE_URL=/ s/sslmode=disable/sslmode=require/' "$STAGED_ENV" >"$tmp"
+    chmod --reference="$STAGED_ENV" "$tmp"
+    mv "$tmp" "$STAGED_ENV"
+    log "$STAGED_ENV now says sslmode=require (it said disable, which the prod roles refuse)"
 }
 
 ensure_health_role() {
@@ -139,11 +162,16 @@ require_command openssl
 require_secrets
 ensure_superuser_env
 use_compose_file deploy/compose.postgres.yml
-log "building and starting the cluster"
+log "building the cluster image"
+compose build
+ensure_pg_tls
+log "starting the cluster"
 CONTAINER_BEFORE=$(container_id)
 compose up -d --build
 wait_pg_healthy
+require_tls_on
 ensure_owner_role
+require_tls_in_staged_env
 ensure_health_role
 ensure_database
 take_base_after_recreate

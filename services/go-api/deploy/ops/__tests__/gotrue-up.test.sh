@@ -105,10 +105,10 @@ count_foreign_owners() {
 test_prod_hba_lines() {
     local hba="$HERE/deploy/postgres/pg_hba.conf" role
     for role in owner app auth; do
-        check "pg_hba opens altune_prod_$role to altune_prod and nothing else" 1 \
-            "$(grep -cE "^host +altune_prod +altune_prod_$role +172\.30\.0\.0/24 +scram-sha-256$" "$hba")"
+        check "pg_hba opens altune_prod_$role to altune_prod over TLS only, and nothing else" 1 \
+            "$(grep -cE "^hostssl +altune_prod +altune_prod_$role +172\.30\.0\.0/24 +scram-sha-256$" "$hba")"
     done
-    check "pg_hba never names a prod role for another database" 0 "$(grep -E 'altune_prod_' "$hba" | grep -vcE '^host +altune_prod +')"
+    check "pg_hba never names a prod role for another database or without TLS" 0 "$(grep -E 'altune_prod_' "$hba" | grep -vcE '^hostssl +altune_prod +')"
     check "every prod line comes before the first reject" yes \
         "$([ "$(grep -n 'altune_prod_' "$hba" | tail -1 | cut -d: -f1)" -lt "$(grep -n ' reject$' "$hba" | head -1 | cut -d: -f1)" ] && echo yes || echo no)"
 }
@@ -157,7 +157,7 @@ test_first_run_stops_at_placeholders() {
     check_out "the failure names the unset secret" "GOTRUE_EXTERNAL_GOOGLE_SECRET in $(env_file) still holds a placeholder"
     check "the env file is mode 600" 600 "$(mode "$(env_file)")"
     check "the database URL names the auth role and the docker-network address" 1 \
-        "$(grep -c "^DATABASE_URL=postgresql://$AUTH_ROLE:[0-9a-f]\{48\}@172.30.0.2:5432/altune_staging?sslmode=disable$" "$(env_file)")"
+        "$(grep -c "^DATABASE_URL=postgresql://$AUTH_ROLE:[0-9a-f]\{48\}@172.30.0.2:5432/altune_staging?sslmode=require$" "$(env_file)")"
     check "the signing key is one private ES256 JWK" "1 EC P-256 ES256 true true true" \
         "$(sed -n 's/^GOTRUE_JWT_KEYS=//p' "$(env_file)" | jq -r '"\(length) \(.[0].kty) \(.[0].crv) \(.[0].alg) \(.[0] | has("d")) \(.[0] | has("x")) \(.[0] | has("kid"))"')"
     check "the key parts decode to 32 bytes each" "32 32 32" \
@@ -249,7 +249,7 @@ test_prod_has_its_own_container_env_key_and_role() {
     check_out "the failure names the unset prod secret" "GOTRUE_EXTERNAL_GOOGLE_SECRET in $(env_file) still holds a placeholder"
     check "prod has its own env file, mode 600" 600 "$(mode "$(env_file)")"
     check "prod's database URL names its own role and database" 1 \
-        "$(grep -c "^DATABASE_URL=postgresql://altune_prod_auth:[0-9a-f]\{48\}@172.30.0.2:5432/altune_prod?sslmode=disable$" "$(env_file)")"
+        "$(grep -c "^DATABASE_URL=postgresql://altune_prod_auth:[0-9a-f]\{48\}@172.30.0.2:5432/altune_prod?sslmode=require$" "$(env_file)")"
     prod_key=$(sed -n 's/^GOTRUE_JWT_KEYS=//p' "$(env_file)" | jq -r '.[0].kid')
     check "prod's signing key is its own" yes "$([ -n "$prod_key" ] && [ "$prod_key" != "$staging_key" ] && echo yes || echo no)"
     check "the external URL is the app's own host" "https://altune.app" "$(sed -n 's/^API_EXTERNAL_URL=//p' "$(env_file)")"
@@ -268,6 +268,12 @@ test_prod_has_its_own_container_env_key_and_role() {
     check "a prod run with every secret set succeeds" 0 "$?"
     check "compose ran with prod's project, container and tier" 1 \
         "$(grep -c "up -d --force-recreate secrets=$WORK/secrets project=auth-prod container=altune-prod-gotrue tier=prod$" "$WORK/compose.log")"
+    sed -i '/^DATABASE_URL=/ s/sslmode=require/sslmode=disable/' "$(env_file)"
+    gotrue_up prod
+    check "a prod run over a plaintext env file succeeds" 0 "$?"
+    check_out "the upgrade is reported" "now says sslmode=require"
+    check "the prod database URL says require again" 1 "$(grep -c '^DATABASE_URL=.*sslmode=require$' "$(env_file)")"
+    check "the prod env file keeps mode 600" 600 "$(mode "$(env_file)")"
     check "the prod auth role owns the prod auth schema" altune_prod_auth "$(sql -d altune_prod -c "SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'auth'")"
     check "the prod owner role can read auth.users" t "$(sql -d altune_prod -c "SELECT has_table_privilege('altune_prod_owner', 'auth.users', 'SELECT')")"
     check "staging's env file was not touched" "$staging_env_before" "$(cksum <"$WORK/secrets/staging.env")"
@@ -299,7 +305,7 @@ STUB
 }
 
 build_image
-start_cluster "$CLUSTER" "$WORK/store"
+PG_TEST_TLS=1 start_cluster "$CLUSTER" "$WORK/store"
 setup_tree
 seed_restored_tier
 test_hba_line

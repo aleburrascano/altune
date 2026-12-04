@@ -7,14 +7,40 @@ build_image() {
         { printf 'FAIL: the cluster image did not build\n'; exit 1; }
 }
 
+tls_volume_of() {
+    printf '%s-tls' "$1"
+}
+
+network_of() {
+    printf '%s-net' "$1"
+}
+
+make_tls_volume() {
+    local volume=$1
+    (
+        . "$HERE/deploy/prod_host.sh"
+        . "$HERE/deploy/ops/pg-lib.sh"
+        PG_IMAGE=$IMAGE PG_TLS_VOLUME=$volume ensure_pg_tls
+    ) >/dev/null || { printf 'FAIL: the test certificate was not created\n'; exit 1; }
+}
+
 start_cluster() {
-    local name=$1 store=$2
+    local name=$1 store=$2 extra=()
     mkdir -p "$store"
     chmod 777 "$store"
+    if [ -n "${PG_TEST_TLS:-}" ]; then
+        make_tls_volume "$(tls_volume_of "$name")"
+        extra+=(-v "$(tls_volume_of "$name"):/etc/altune-pg/tls:ro")
+    fi
+    if [ -n "${PG_TEST_ALTUNE_NET:-}" ]; then
+        docker network create --label altune-ci=1 --subnet 172.30.0.0/24 "$(network_of "$name")" >/dev/null ||
+            { printf 'FAIL: the network 172.30.0.0/24 is taken; stop the other altune-pg first\n'; exit 1; }
+        extra+=(--network "$(network_of "$name")" --ip 172.30.0.2)
+    fi
     docker run -d --label altune-ci=1 --name "$name" -m 512m -e POSTGRES_PASSWORD=pw ${PG_TEST_PUBLISH:+-p "127.0.0.1:$PG_TEST_PUBLISH:5432"} \
         -e WALG_FILE_PREFIX=/store -e WALG_COMPRESSION_METHOD=zstd \
         --health-cmd 'pg_isready -q -h 127.0.0.1 -U postgres' --health-interval 1s \
-        -v "$store:/store" "$IMAGE" >/dev/null || exit 1
+        "${extra[@]}" -v "$store:/store" "$IMAGE" >/dev/null || exit 1
     for _ in $(seq 1 120); do
         [ "$(docker inspect -f '{{.State.Health.Status}}' "$name")" = healthy ] && return 0
         sleep 0.5
@@ -25,6 +51,8 @@ start_cluster() {
 
 remove_cluster() {
     docker rm -fv "$1" >/dev/null 2>&1
+    docker volume rm "$(tls_volume_of "$1")" >/dev/null 2>&1
+    docker network rm "$(network_of "$1")" >/dev/null 2>&1
     [ ! -d "$2/store" ] || docker run --rm -v "$2/store:/store" "$IMAGE" sh -c 'rm -rf /store/*' >/dev/null 2>&1
     rm -rf "$2"
 }

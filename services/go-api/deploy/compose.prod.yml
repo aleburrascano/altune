@@ -21,6 +21,9 @@ x-go-api: &go-api
         create_host_path: false
   tmpfs:
     - /tmp:size=1G
+  networks:
+    - default
+    - pg
   depends_on:
     redis:
       condition: service_healthy
@@ -95,6 +98,11 @@ services:
       - ../../../../altune-web:/srv/web:ro
       - caddy-data:/data
       - caddy-config:/config
+
+networks:
+  pg:
+    external: true
+    name: altune-pg
 
 volumes:
   caddy-data:

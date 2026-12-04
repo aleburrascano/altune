@@ -20,6 +20,7 @@ services:
       - WALG_COMPRESSION_METHOD=zstd
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - pgtls:/etc/altune-pg/tls:ro
     mem_limit: 512m
     cpus: 0.5
     networks:
@@ -41,3 +42,6 @@ networks:
 
 volumes:
   pgdata:
+  pgtls:
+    external: true
+    name: altune-pg-tls

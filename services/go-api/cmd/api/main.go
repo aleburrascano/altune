@@ -44,12 +44,14 @@ func dispatch(cfg *config.Config, logRing *logging.RingBuffer, argv []string) er
 		return runServer(cfg, logRing)
 	case "health-check":
 		return reportCommand(commands.RunHealthCheck(cfg, runMode(cmd, args, "fix")))
+	case "check-config":
+		return reportCommand(commands.RunCheckConfig(cfg, os.Stdout))
 	case "journey-check":
 		return reportCommand(commands.RunJourneyCheck(cfg))
 	case "sweep-staging-audio":
 		return reportCommand(commands.RunSweepStagingAudio(cfg, runMode(cmd, args, "execute")))
 	default:
-		return fmt.Errorf("unknown command: %s\nUsage: api [serve|health-check|journey-check|sweep-staging-audio]", cmd)
+		return fmt.Errorf("unknown command: %s\nUsage: api [serve|health-check|check-config|journey-check|sweep-staging-audio]", cmd)
 	}
 }
 
