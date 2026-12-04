@@ -22,6 +22,7 @@ func TestCollapsedArtistSources_KeepTheirIntegerProviderOnTheWire(t *testing.T) 
 		{domain.ProviderSpotify, 11},
 		{domain.ProviderWikidata, 0},
 		{domain.ProviderUnknown, 0},
+		{"", 0},
 	}
 	sources := make([]domain.ProviderLink, len(wantNumbers))
 	for i, tt := range wantNumbers {

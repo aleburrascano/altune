@@ -102,6 +102,13 @@ func TestProvider_EveryPersistedProviderIsClassified(t *testing.T) {
 	}
 }
 
+func TestProvider_ZeroValueIsNoProviderAndIsNeverSearchable(t *testing.T) {
+	var zero domain.Provider
+	if zero.String() != "" || zero.Searchable() || zero == domain.ProviderUnknown {
+		t.Errorf("zero provider = %q, searchable %v, want empty, not searchable and distinct from unknown", zero, zero.Searchable())
+	}
+}
+
 func TestProvider_UnmarshalJSON(t *testing.T) {
 	tests := []struct {
 		name string
