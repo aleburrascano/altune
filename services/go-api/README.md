@@ -28,8 +28,8 @@ The owner of a table is the module whose `adapters/persistence/*_repo.go` writes
 ### Rule 13: complete at construction
 `New(Deps)` takes every dependency and setting, and a module reads no environment (`forbidigo`). Rule 19: a module takes its own part of the settings as a `Settings` in `Deps` and imports no `shared/config`; `app/internal/wiring/config.go` fills each part (`depguard` `module-config`). A pointer-receiver `With...` method fails, and so does a door `New` with inputs that takes anything but one `Deps` value after an optional context. Platform modules are held to the same rule. Enforced by `lintdoors --shape`.
 
-### Rule 14: modules meet only in app/adapters
-A module imports only itself and `shared` (`platform/outbound` is open to all). `app` and `cmd` import any door, a shared package imports no module, and outside a module only its door and `<module>test` are importable. A bridge `app/adapters/<to>from<from>` serves the ports of `<to>` from `<from>`, translates types only, and passes a shared type whole. Enforced by `lintdoors`.
+### Rule 14: modules meet only in app's adapters
+A module imports only itself and `shared` (`platform/outbound` is open to all). `app` and `cmd` import any door, a shared package imports no module, and outside a module only its door and `<module>test` are importable. A bridge `app/internal/adapters/<to>from<from>` serves the ports of `<to>` from `<from>`, translates types only, and passes a shared type whole. Enforced by `lintdoors`.
 
 ### Rule 15: context is never stored in a struct
 Enforced by `containedctx` in `.golangci.strict.yml`.
@@ -50,7 +50,7 @@ Time, randomness, UUIDs, logs, metrics, child processes, panics, goroutines, det
 A required collaborator is a constructor parameter the constructor refuses nil for; an optional one defaults to its `Noop`, and a `Noop*` exists only while production code uses it. Tests live in `package <name>_test`. Enforced by `cmd/collabcheck`, `scripts/ci/noop-reachable.sh` and `testpackage`. Both constructor idioms stay, each for its own job. A collaborator (a port, repo, client, clock, logger: anything with behaviour) comes in through `Deps` or a required constructor parameter, never an option func. An option func (`type XOption func(*x)`, `WithY(...)`) carries only an optional plain-value setting with a default (a number, duration, string or flag), or builds test data (`librarytest.Track`, `memory.NewResult`, `downloadtest`). `cmd/collabcheck` fails any func that returns an option func (`func(*x)`, or an `XOption`), or a `With*` builder, and has an interface or func parameter, variadic included, outside `_test.go` files and packages named `*test`; test builders that take a collaborator therefore live in a `<module>test` package. A collaborator passed as a concrete pointer is not seen by it.
 
 ### Rule 21: every module README opens with its one job
-Line 1 says the job. A module README ends at 15 lines with a `## Must not` list of only that module's rules, each with its reason; this page ends at 60. Name a folder as `platform/<m>`, `shared/<m>` or `app/adapters/<b>`: it must exist. Enforced by `lintdoors --shape`.
+Line 1 says the job. A module README ends at 15 lines with a `## Must not` list of only that module's rules, each with its reason; this page ends at 60. Name a folder as `platform/<m>`, `shared/<m>` or `app/internal/adapters/<b>`: it must exist. Enforced by `lintdoors --shape`.
 
 ### Rule 23: app is the composition root and nothing else
 `internal/app` has the shape of every module (Rules 1, 2, 7, 13 and 21): the door `app.go` with `New(Deps)`, which `cmd` calls, and `internal/`. Its layers are `wiring` (builds every module in order), `jobs`, `server`, `shutdown` and `adapters/<to>from<from>` (the bridges), with no domain, service or ports since app decides nothing. Enforced by `lintdoors --shape`: any other file or folder fails.

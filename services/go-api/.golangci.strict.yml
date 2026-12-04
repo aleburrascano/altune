@@ -148,6 +148,14 @@ linters:
           deny:
             - pkg: github.com/jackc/pgx
               desc: the database driver is imported only in its home, an adapters package, shared/database, shared/dbtest or the composition root, so reach the database through one of them
+        bridges:
+          list-mode: lax
+          files:
+            - "**/internal/app/internal/adapters/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/jackc/pgx
+              desc: a bridge translates types between two modules and never opens the database, so reach it through the module that owns the table
         composition:
           list-mode: lax
           files:

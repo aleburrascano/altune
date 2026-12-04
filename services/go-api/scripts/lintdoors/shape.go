@@ -45,7 +45,7 @@ var sharedKind = regexp.MustCompile(`^(Infrastructure|Shared kernel|Contracts)( 
 
 var (
 	bridgeName       = regexp.MustCompile("`([a-z]+from[a-z]+)`")
-	bridgePath       = regexp.MustCompile(`\bapp/adapters/([a-z][a-z0-9]*)`)
+	bridgePath       = regexp.MustCompile(`\bapp/internal/adapters/([a-z][a-z0-9]*)`)
 	internalPath     = regexp.MustCompile(`(?:services/go-api/)?\binternal/([a-z][a-z0-9_]*)`)
 	moduleBeforeWord = regexp.MustCompile("`([a-z][a-z0-9]*)` (?:modules?|features?)\\b")
 	moduleAfterWord  = regexp.MustCompile("\\b(?:modules?|features?) `([a-z][a-z0-9]*)`")
@@ -544,7 +544,7 @@ func (s *shapeScan) missingBridges(line string) []string {
 	for _, re := range []*regexp.Regexp{bridgePath, bridgeName} {
 		for _, m := range re.FindAllStringSubmatch(line, -1) {
 			if !isDir(filepath.Join(s.root, "internal", appModule, "internal", "adapters", m[1])) {
-				missing = append(missing, "app/adapters/"+m[1])
+				missing = append(missing, "app/internal/adapters/"+m[1])
 			}
 		}
 	}

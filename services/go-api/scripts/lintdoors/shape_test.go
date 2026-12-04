@@ -377,7 +377,7 @@ func TestShapeRefusesWhatTheTemplateForbids(t *testing.T) {
 			sectionReadme, func(t *testing.T, dir string) {
 				writeFile(t, dir, "internal/lib/README.md", "`lib` owns the one thing it does for its callers.\n\nIt is served by `libfromgone`.\n")
 			},
-			`names "app/adapters/libfromgone" as a module folder`,
+			`names "app/internal/adapters/libfromgone" as a module folder`,
 		},
 		"rule 24: a shared package with no README": {
 			sectionShared, func(t *testing.T, dir string) { removeAll(t, dir, "internal/shared/clock/README.md") },
