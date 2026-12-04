@@ -65,13 +65,27 @@ describe('RootLayout — the app reads its auth configuration from the environme
 
 describe('createAppApiClient — the app builds its API client from EXPO_PUBLIC_API_URL', () => {
   it('sends requests to the base the build was given', () => {
-    expect(createAppApiClient('https://altune.example.org', 'release').url('/v1/tracks')).toBe(
-      'https://altune.example.org/v1/tracks',
-    );
+    expect(
+      createAppApiClient('https://altune.example.org', 'release', null).url('/v1/tracks'),
+    ).toBe('https://altune.example.org/v1/tracks');
   });
 
   it('stops a release build that has no base, naming the variable', () => {
-    expect(() => createAppApiClient(undefined, 'release')).toThrow('EXPO_PUBLIC_API_URL');
+    expect(() => createAppApiClient(undefined, 'release', null)).toThrow('EXPO_PUBLIC_API_URL');
+  });
+
+  it('sends a release web build to the origin that served the page', () => {
+    expect(
+      createAppApiClient('https://altune.duckdns.org', 'release', 'https://altune.app').url(
+        '/v1/tracks',
+      ),
+    ).toBe('https://altune.app/v1/tracks');
+  });
+
+  it('keeps the configured base in a development web build', () => {
+    expect(
+      createAppApiClient('http://127.0.0.1:8000', 'dev', 'http://localhost:8081').url('/v1/tracks'),
+    ).toBe('http://127.0.0.1:8000/v1/tracks');
   });
 });
 

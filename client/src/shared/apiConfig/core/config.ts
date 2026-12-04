@@ -42,3 +42,11 @@ export function resolveApiBase(value: string | undefined, mode: BuildMode): stri
   assertSecure(value, mode);
   return value;
 }
+
+export function apiBaseSource(
+  configured: string | undefined,
+  mode: BuildMode,
+  pageOrigin: string | null,
+): string | undefined {
+  return mode === 'release' && pageOrigin != null && pageOrigin !== '' ? pageOrigin : configured;
+}

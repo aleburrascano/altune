@@ -19,7 +19,7 @@ import { useStore } from 'zustand';
 import { publicEnv } from '@/mobile/wiring/publicEnv';
 import { appAuthParts, authIntentClient, createAuthClient, installAuthClient } from '@shared/auth';
 import { onIdentityChange, onSignOut } from '@shared/session';
-import { installBuild } from '@shared/device';
+import { installBuild, webOrigin } from '@shared/device';
 import { warn } from '@shared/log';
 import { createQueryClient } from '@shared/query';
 import { StagingBanner } from '@/mobile/view/StagingBanner';
@@ -92,6 +92,7 @@ import { ScreenViewsBridge, ServerEventsBridge } from '@/mobile/wiring/serverEve
 const apiClient = createAppApiClient(
   publicEnv(process.env.EXPO_PUBLIC_API_URL),
   __DEV__ ? 'dev' : 'release',
+  webOrigin(),
 );
 const apis = createApis(apiClient);
 const featurePorts = createHttpFeaturePorts(apis);
