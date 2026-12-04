@@ -6,7 +6,7 @@ export {
   libraryKeys,
   playlistKeys,
 } from '@shared/query/core/queryKeys';
-export { createTransientRetryOptions, transientRetryOptions } from '@shared/query/core/retryDelay';
+export { createTransientRetryOptions } from '@shared/query/core/retryDelay';
 export {
   useAppMutation,
   type AppMutationOptions,

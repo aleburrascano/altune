@@ -1,32 +1,43 @@
-import {
-  searchDiscovery,
-  getLibraryAlbums,
-  getLibraryArtists,
-  getPlaylist,
-  getPlaylists,
-  deleteTrack,
-  getAllTracks,
-  getTracks,
-  listTracksFeaturing,
-  reacquireTrack,
-} from '@shared/apiClient';
+import type { DiscoveryApi, LibraryApi, PlaylistsApi, TracksApi } from '@shared/apiClient';
 import { warn } from '@shared/log';
 import { confirmDestructive, showFailureAlert } from '@shared/ui';
 import { toAlbumsPage, toArtistsPage } from '@features/library/adapters/http/mapping';
 import type { LibraryPort } from '@features/library/ports/ports';
 
-export const httpLibraryPort: LibraryPort = {
-  warn: (message, fields) => warn(message, fields),
-  showFailure: (alert) => showFailureAlert(alert),
-  confirmDestructive: (options) => confirmDestructive(options),
-  getTracks: (...args) => getTracks(...args),
-  getAllTracks: (...args) => getAllTracks(...args),
-  listTracksFeaturing: (...args) => listTracksFeaturing(...args),
-  deleteTrack: (...args) => deleteTrack(...args),
-  reacquireTrack: (...args) => reacquireTrack(...args),
-  getLibraryAlbums: async (query, signal) => toAlbumsPage(await getLibraryAlbums(query, signal)),
-  getLibraryArtists: async (query, signal) => toArtistsPage(await getLibraryArtists(query, signal)),
-  getPlaylists: (...args) => getPlaylists(...args),
-  getPlaylist: (...args) => getPlaylist(...args),
-  searchDiscovery: (...args) => searchDiscovery(...args),
-};
+interface LibraryHttpDeps {
+  discovery: Pick<DiscoveryApi, 'searchDiscovery'>;
+  library: LibraryApi;
+  playlists: Pick<PlaylistsApi, 'getPlaylist' | 'getPlaylists'>;
+  tracks: Pick<
+    TracksApi,
+    'deleteTrack' | 'getAllTracks' | 'getTracks' | 'listTracksFeaturing' | 'reacquireTrack'
+  >;
+}
+
+export function createHttpLibraryPort({
+  discovery,
+  library,
+  playlists,
+  tracks,
+}: LibraryHttpDeps): LibraryPort {
+  const { searchDiscovery } = discovery;
+  const { getLibraryAlbums, getLibraryArtists } = library;
+  const { getPlaylist, getPlaylists } = playlists;
+  const { deleteTrack, getAllTracks, getTracks, listTracksFeaturing, reacquireTrack } = tracks;
+  return {
+    warn: (message, fields) => warn(message, fields),
+    showFailure: (alert) => showFailureAlert(alert),
+    confirmDestructive: (options) => confirmDestructive(options),
+    getTracks: (...args) => getTracks(...args),
+    getAllTracks: (...args) => getAllTracks(...args),
+    listTracksFeaturing: (...args) => listTracksFeaturing(...args),
+    deleteTrack: (...args) => deleteTrack(...args),
+    reacquireTrack: (...args) => reacquireTrack(...args),
+    getLibraryAlbums: async (query, signal) => toAlbumsPage(await getLibraryAlbums(query, signal)),
+    getLibraryArtists: async (query, signal) =>
+      toArtistsPage(await getLibraryArtists(query, signal)),
+    getPlaylists: (...args) => getPlaylists(...args),
+    getPlaylist: (...args) => getPlaylist(...args),
+    searchDiscovery: (...args) => searchDiscovery(...args),
+  };
+}

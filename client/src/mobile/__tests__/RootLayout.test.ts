@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 
 import { supabase } from '@shared/auth';
 import { RootLayout } from '@/mobile';
+import { createAppApiClient } from '@/mobile/wiring/appApiClient';
 import { publicEnv } from '@/mobile/wiring/publicEnv';
 
 const { __http } = require('@testing/doubles/fetch.js');
@@ -62,12 +63,15 @@ describe('RootLayout — the app reads its auth configuration from the environme
   });
 });
 
-describe('RootLayout — the app installs the API base from EXPO_PUBLIC_API_URL at startup', () => {
+describe('createAppApiClient — the app builds its API client from EXPO_PUBLIC_API_URL', () => {
   it('sends requests to the base the build was given', () => {
-    const base = afterStartupWith({ EXPO_PUBLIC_API_URL: 'https://altune.example.org' }, () =>
-      require('@shared/apiConfig').apiBase(),
+    expect(createAppApiClient('https://altune.example.org', 'release').url('/v1/tracks')).toBe(
+      'https://altune.example.org/v1/tracks',
     );
-    expect(base).toBe('https://altune.example.org');
+  });
+
+  it('stops a release build that has no base, naming the variable', () => {
+    expect(() => createAppApiClient(undefined, 'release')).toThrow('EXPO_PUBLIC_API_URL');
   });
 });
 

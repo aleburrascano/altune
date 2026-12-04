@@ -29,7 +29,7 @@ import {
   createTestSession,
   type MemoryPlaybackSeed,
 } from '@features/player/__tests__/fakes';
-import { createPlaybackHttp } from '@features/player/adapters/http/playbackHttp';
+import { createTestPlaybackHttp } from '@testing/testApi';
 import {
   libraryTrack,
   libraryTrackWithId,
@@ -59,7 +59,7 @@ function prefetchNext(activeIndex: number): Promise<void> {
 
 beforeEach(async () => {
   await signInTestUser();
-  session = createTestSession(createPlaybackHttp({ pinnedUri: () => undefined }));
+  session = createTestSession(createTestPlaybackHttp({ pinnedUri: () => undefined }));
 });
 
 const UPCOMING_IDS = ['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7'];

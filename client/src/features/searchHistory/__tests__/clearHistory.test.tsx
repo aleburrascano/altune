@@ -6,7 +6,7 @@ import { discoveryKeys, useAppMutation } from '@shared/query';
 import { runSignOutCleanups } from '@shared/session';
 import { signInTestUser } from '@testing/signInTestUser';
 
-import { httpSearchHistoryPort } from '@features/searchHistory/adapters/http/searchHistoryHttp';
+import { httpSearchHistoryPort } from '@testing/testApi';
 import { clearSearchHistoryMutation } from '@features/searchHistory/core/clearHistory';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES } from '@testing/eventRoutes';

@@ -1,4 +1,5 @@
 import type { DiscoveryResult } from '@shared/catalog';
+import { randomBase36, systemRandom } from '@shared/id';
 import { onSignOut } from '@shared/session';
 
 export type DetailHandoff = {
@@ -13,7 +14,9 @@ export type DetailHref<P extends string> = {
 
 const MAX_HANDOFFS = 100;
 
-const SESSION_PREFIX = Math.random().toString(36).slice(2, 10);
+const PREFIX_LENGTH = 8;
+
+const SESSION_PREFIX = randomBase36(systemRandom, PREFIX_LENGTH);
 
 const handoffs = new Map<string, DetailHandoff>();
 let nextSeq = 0;

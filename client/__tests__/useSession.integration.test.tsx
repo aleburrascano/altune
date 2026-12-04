@@ -36,6 +36,7 @@ import {
   getSessionId,
   installTelemetry,
 } from '@shared/telemetry';
+import { sendTestTelemetry, testApiClient } from '@testing/testApi';
 import { createSearchStateStore } from '@features/discovery';
 import { appAuthConfig } from '@testing/appAuthConfig';
 import { scriptedAuth, type ScriptedAuth, type SignOutOutcome } from '@testing/scriptedAuth';
@@ -75,7 +76,12 @@ function bootSignedIn(initial: Session | null, signOut?: SignOutOutcome): Script
 }
 
 function startOutboxOverDevice(): void {
-  installTelemetry(createAppTelemetry({ store: createOutboxStore(deviceFileStore, { warn }) }));
+  installTelemetry(
+    createAppTelemetry({
+      store: createOutboxStore(deviceFileStore, { warn }),
+      send: sendTestTelemetry,
+    }),
+  );
   followSignedInUser();
 }
 
@@ -240,7 +246,12 @@ describe('server event stream across an account switch', () => {
   function useServerEvents(): void {
     const cache = useQueryClient();
     useEffect(
-      () => startAppServerEvents(cache, { ...noEventEffects, ...testAcquisitionEffects }),
+      () =>
+        startAppServerEvents(
+          cache,
+          { ...noEventEffects, ...testAcquisitionEffects },
+          testApiClient,
+        ),
       [cache],
     );
   }

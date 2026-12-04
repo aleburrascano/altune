@@ -21,7 +21,7 @@ import {
   createMemoryPlaybackPort,
   testStores,
 } from '@features/player/__tests__/fakes';
-import { createPlaybackHttp } from '@features/player/adapters/http/playbackHttp';
+import { createTestPlaybackHttp } from '@testing/testApi';
 import { prefetchNext as prefetchNextOn } from '@features/player/adapters/native/audioPrefetch';
 import type { NativeSession } from '@features/player/adapters/native/nativeSession';
 import type { QueueStoreAccess } from '@features/player/core/queueTypes';
@@ -47,7 +47,7 @@ let session: NativeSession;
 
 beforeEach(async () => {
   await signInTestUser();
-  session = createTestSession(createPlaybackHttp({ pinnedUri: () => undefined }));
+  session = createTestSession(createTestPlaybackHttp({ pinnedUri: () => undefined }));
 });
 
 function playbackService(): Promise<void> {

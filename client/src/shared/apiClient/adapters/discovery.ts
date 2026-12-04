@@ -20,7 +20,7 @@ import {
   emptyKeyReporter,
   type EmptyKeyReporter,
 } from '@shared/apiClient/adapters/emptyFavoriteKey';
-import { apiFetch, apiSend, signalInit, withQuery } from '@shared/apiClient/adapters/http';
+import { signalInit, withQuery, type ApiClient } from '@shared/apiClient/adapters/http';
 import {
   parseArray,
   parseListEnvelope,
@@ -256,70 +256,80 @@ function parseDiscoverySearchHistoryResponse(value: unknown): DiscoverySearchHis
   return parseListEnvelope(r, at, parseSearchHistoryItem);
 }
 
-export async function searchDiscovery(
-  params: {
-    q: string;
-    kinds?: DiscoveryKind[];
-    limit?: number;
-    offset?: number;
-    saveHistory?: boolean;
-    searchId?: string;
-  },
-  signal?: AbortSignal,
-): Promise<DiscoverySearchResponse> {
-  const qs = new URLSearchParams({ q: params.q });
-  if (params.kinds && params.kinds.length > 0) {
-    qs.set('kinds', params.kinds.join(','));
-  }
-  if (params.limit !== undefined) {
-    qs.set('limit', String(clampLimit('search', params.limit)));
-  }
-  if (params.offset !== undefined && params.offset > 0) {
-    qs.set('offset', String(params.offset));
-  }
-  if (params.saveHistory === false) {
-    qs.set('save_history', 'false');
-  }
-  if (params.searchId !== undefined) {
-    qs.set('search_id', params.searchId);
-  }
-  const body = await apiFetch(withQuery('/v1/discovery/search', qs), signalInit(signal));
-  return parseDiscoverySearchResponse(body);
-}
-
-export async function suggestDiscovery(
-  params: {
-    q: string;
-    limit?: number;
-  },
-  signal?: AbortSignal,
-): Promise<DiscoverySuggestResponse> {
-  const qs = new URLSearchParams({ q: params.q });
-  if (params.limit !== undefined) {
-    qs.set('limit', String(clampLimit('suggest', params.limit)));
-  }
-  const body = await apiFetch(withQuery('/v1/discovery/suggest', qs), signalInit(signal));
-  return parseDiscoverySuggestResponse(body);
-}
-
 type SearchHistoryParams = { limit?: number };
 
-export async function listSearchHistory(
-  params?: SearchHistoryParams,
-  signal?: AbortSignal,
-): Promise<DiscoverySearchHistoryResponse> {
-  const qs = new URLSearchParams();
-  if (params?.limit !== undefined) {
-    qs.set('limit', String(clampLimit('search_history', params.limit)));
+export function createDiscoveryApi({ apiFetch, apiSend }: Pick<ApiClient, 'apiFetch' | 'apiSend'>) {
+  async function searchDiscovery(
+    params: {
+      q: string;
+      kinds?: DiscoveryKind[];
+      limit?: number;
+      offset?: number;
+      saveHistory?: boolean;
+      searchId?: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<DiscoverySearchResponse> {
+    const qs = new URLSearchParams({ q: params.q });
+    if (params.kinds && params.kinds.length > 0) {
+      qs.set('kinds', params.kinds.join(','));
+    }
+    if (params.limit !== undefined) {
+      qs.set('limit', String(clampLimit('search', params.limit)));
+    }
+    if (params.offset !== undefined && params.offset > 0) {
+      qs.set('offset', String(params.offset));
+    }
+    if (params.saveHistory === false) {
+      qs.set('save_history', 'false');
+    }
+    if (params.searchId !== undefined) {
+      qs.set('search_id', params.searchId);
+    }
+    const body = await apiFetch(withQuery('/v1/discovery/search', qs), signalInit(signal));
+    return parseDiscoverySearchResponse(body);
   }
-  const body = await apiFetch(withQuery('/v1/discovery/search-history', qs), signalInit(signal));
-  return parseDiscoverySearchHistoryResponse(body);
-}
 
-export async function recordSearchHistory(query: string): Promise<void> {
-  await apiSend('/v1/discovery/search-history', 'POST', asWireHistoryRequest({ query }));
-}
+  async function suggestDiscovery(
+    params: {
+      q: string;
+      limit?: number;
+    },
+    signal?: AbortSignal,
+  ): Promise<DiscoverySuggestResponse> {
+    const qs = new URLSearchParams({ q: params.q });
+    if (params.limit !== undefined) {
+      qs.set('limit', String(clampLimit('suggest', params.limit)));
+    }
+    const body = await apiFetch(withQuery('/v1/discovery/suggest', qs), signalInit(signal));
+    return parseDiscoverySuggestResponse(body);
+  }
 
-export async function clearSearchHistory(): Promise<void> {
-  await apiFetch('/v1/discovery/search-history', { method: 'DELETE' });
+  async function listSearchHistory(
+    params?: SearchHistoryParams,
+    signal?: AbortSignal,
+  ): Promise<DiscoverySearchHistoryResponse> {
+    const qs = new URLSearchParams();
+    if (params?.limit !== undefined) {
+      qs.set('limit', String(clampLimit('search_history', params.limit)));
+    }
+    const body = await apiFetch(withQuery('/v1/discovery/search-history', qs), signalInit(signal));
+    return parseDiscoverySearchHistoryResponse(body);
+  }
+
+  async function recordSearchHistory(query: string): Promise<void> {
+    await apiSend('/v1/discovery/search-history', 'POST', asWireHistoryRequest({ query }));
+  }
+
+  async function clearSearchHistory(): Promise<void> {
+    await apiFetch('/v1/discovery/search-history', { method: 'DELETE' });
+  }
+
+  return {
+    searchDiscovery,
+    suggestDiscovery,
+    listSearchHistory,
+    recordSearchHistory,
+    clearSearchHistory,
+  };
 }

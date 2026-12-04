@@ -3,7 +3,7 @@ import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisiti
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import type { ReactElement, ReactNode } from 'react';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
-import { httpLibraryPort } from '@features/library/adapters/http/libraryHttp';
+import { httpLibraryPort } from '@testing/testApi';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 import type { LibraryAcquisition, LibraryOfflineSlot } from '@features/library';

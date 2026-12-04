@@ -1,4 +1,9 @@
-import { apiFetch, setQueryParam, signalInit, withQuery } from '@shared/apiClient/adapters/http';
+import {
+  setQueryParam,
+  signalInit,
+  withQuery,
+  type ApiClient,
+} from '@shared/apiClient/adapters/http';
 import { clampLimit } from '@shared/apiClient/core/endpointLimits';
 import type { components } from '@shared/apiClient/core/wire.generated';
 import {
@@ -73,20 +78,24 @@ function libraryParams(query: LibraryQuery): URLSearchParams {
   return params;
 }
 
-export async function getLibraryAlbums(
-  query: LibraryQuery = {},
-  signal?: AbortSignal,
-): Promise<ListAlbumsResponse> {
-  return parseListAlbumsResponse(
-    await apiFetch(withQuery('/v1/library/albums', libraryParams(query)), signalInit(signal)),
-  );
-}
+export function createLibraryApi({ apiFetch }: Pick<ApiClient, 'apiFetch'>) {
+  async function getLibraryAlbums(
+    query: LibraryQuery = {},
+    signal?: AbortSignal,
+  ): Promise<ListAlbumsResponse> {
+    return parseListAlbumsResponse(
+      await apiFetch(withQuery('/v1/library/albums', libraryParams(query)), signalInit(signal)),
+    );
+  }
 
-export async function getLibraryArtists(
-  query: LibraryQuery = {},
-  signal?: AbortSignal,
-): Promise<ListArtistsResponse> {
-  return parseListArtistsResponse(
-    await apiFetch(withQuery('/v1/library/artists', libraryParams(query)), signalInit(signal)),
-  );
+  async function getLibraryArtists(
+    query: LibraryQuery = {},
+    signal?: AbortSignal,
+  ): Promise<ListArtistsResponse> {
+    return parseListArtistsResponse(
+      await apiFetch(withQuery('/v1/library/artists', libraryParams(query)), signalInit(signal)),
+    );
+  }
+
+  return { getLibraryAlbums, getLibraryArtists };
 }

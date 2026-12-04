@@ -4,7 +4,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { isRetryable } from '@shared/failure';
 import type { DiscoverySource } from '@shared/catalog';
 
-import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
+import { httpDetailPort } from '@testing/testApi';
 import { useAlbumTracks } from '@features/detail/view/useAlbumTracks';
 import { useArtistContent } from '@features/detail/view/useArtistContent';
 import { useRelatedTracks } from '@features/detail/view/useRelatedTracks';

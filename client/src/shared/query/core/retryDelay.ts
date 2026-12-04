@@ -29,5 +29,3 @@ export function createTransientRetryOptions({ random }: RetryClock) {
       serverAskedDelayMs(error, random()) ?? retryDelayMs(failureCount, random()),
   };
 }
-
-export const transientRetryOptions = createTransientRetryOptions({ random: () => Math.random() });

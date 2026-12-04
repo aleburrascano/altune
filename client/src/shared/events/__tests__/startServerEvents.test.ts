@@ -9,6 +9,7 @@ import {
 } from '@shared/events/shell/startServerEvents';
 import { runSignOutCleanups } from '@shared/session';
 import { playlistKeys } from '@shared/query';
+import { testApiClient } from '@testing/testApi';
 
 const EVENTS_ENDPOINT = /\/v1\/events$/;
 const TWICE = 2;
@@ -80,6 +81,7 @@ function start({
   }
   const stop = startServerEvents({
     cache,
+    eventsUrl: testApiClient.url('/v1/events'),
     createClient,
     getToken,
     foreground,

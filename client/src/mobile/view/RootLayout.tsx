@@ -17,7 +17,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
 
 import { publicEnv } from '@/mobile/wiring/publicEnv';
-import { installApiBase } from '@shared/apiConfig';
 import { appAuthParts, authIntentClient, createAuthClient, installAuthClient } from '@shared/auth';
 import { onIdentityChange, onSignOut } from '@shared/session';
 import { installBuild } from '@shared/device';
@@ -32,7 +31,7 @@ import {
   createRecoveryUnlockStore,
   createSignInHealth,
   SignInProvider,
-  httpAuthPort,
+  createHttpAuthPort,
   nativeAuthBrowser,
   nativeLinkEvents,
   startAppAuthDeepLinks,
@@ -41,6 +40,7 @@ import { createSearchStateStore } from '@features/discovery';
 import {
   createAppTelemetry,
   createOutboxStore,
+  createTelemetrySender,
   followSignedInUser,
   installAppErrorReporting,
   installTelemetry,
@@ -61,7 +61,7 @@ import { monotonicNow } from '@shared/timing';
 import {
   OfflineReconcileBridge,
   createOffline,
-  httpOfflinePort,
+  createHttpOfflinePort,
   useOffline,
 } from '@features/offline';
 import {
@@ -83,11 +83,19 @@ import { PlayerNavigationBridge } from '@/mobile/wiring/PlayerNavigationBridge';
 import { playerAudioReplacements } from '@/mobile/bridges/playerToAcquisition';
 import { playerPinnedAudio } from '@/mobile/bridges/playerToOffline';
 import { playerQueue } from '@/mobile/bridges/playerToQueue';
-import { httpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
+import { createApis } from '@/mobile/wiring/apis';
+import { createAppApiClient } from '@/mobile/wiring/appApiClient';
+import { createHttpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
 import { PlaybackShortcuts, SystemNavigationBar } from '@/mobile/view/platformExtras';
 import { ScreenViewsBridge, ServerEventsBridge } from '@/mobile/wiring/serverEvents';
 
-installApiBase(publicEnv(process.env.EXPO_PUBLIC_API_URL), __DEV__ ? 'dev' : 'release');
+const apiClient = createAppApiClient(
+  publicEnv(process.env.EXPO_PUBLIC_API_URL),
+  __DEV__ ? 'dev' : 'release',
+);
+const apis = createApis(apiClient);
+const featurePorts = createHttpFeaturePorts(apis);
+const authPort = createHttpAuthPort({ client: apiClient });
 installBuild({ platform: Platform.OS, commit: publicEnv(process.env.EXPO_PUBLIC_BUILD_COMMIT) });
 installAuthClient(
   createAuthClient(
@@ -101,7 +109,7 @@ installAuthClient(
 
 const acquisition = createAcquisition({ onSignOut });
 const offline = createOffline({
-  port: httpOfflinePort,
+  port: createHttpOfflinePort(apis),
   now: monotonicNow,
   random: systemRandom,
   onSignOut,
@@ -128,7 +136,7 @@ function artworkPlaceholderUri(): string {
   return asset.localUri ?? asset.uri;
 }
 
-const playbackPort = createPlaybackHttp(playerPinnedAudio(offline));
+const playbackPort = createPlaybackHttp(playerPinnedAudio(offline), apis);
 const nativeSession = createNativeSession({
   port: playbackPort,
   stores: playerStores,
@@ -138,7 +146,12 @@ startPlaybackService(nativeSession, playerAudioReplacements(acquisition), queueF
 
 void SplashScreen.preventAutoHideAsync();
 
-installTelemetry(createAppTelemetry({ store: createOutboxStore(deviceFileStore, { warn }) }));
+installTelemetry(
+  createAppTelemetry({
+    store: createOutboxStore(deviceFileStore, { warn }),
+    send: createTelemetrySender(apiClient),
+  }),
+);
 followSignedInUser();
 installAppErrorReporting();
 reportOtaLaunchFailures().catch((error: unknown) => {
@@ -195,7 +208,7 @@ export default function RootLayout() {
 
 function ThemedRoot() {
   const isWideWeb = useWideWebLayout();
-  const [queryClient] = useState(createQueryClient);
+  const [queryClient] = useState(() => createQueryClient({ random: systemRandom }));
 
   const scheme = useThemePreference((s) => s.scheme);
   const activeTheme = themes[scheme];
@@ -222,7 +235,7 @@ function ThemedRoot() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <QueryClientProvider client={queryClient}>
         <SignInProvider
-          port={httpAuthPort}
+          port={authPort}
           browser={nativeAuthBrowser}
           lockout={attemptLockout}
           recovery={recoveryUnlock}
@@ -230,7 +243,7 @@ function ThemedRoot() {
           health={signInHealth}
         >
           <FeaturePorts
-            ports={httpFeaturePorts}
+            ports={featurePorts}
             searchState={searchState}
             offline={offline}
             acquisition={acquisition}
@@ -244,7 +257,7 @@ function ThemedRoot() {
                   <AuthDeepLinkBridge />
                   <StagingBanner supabaseUrl={publicEnv(process.env.EXPO_PUBLIC_SUPABASE_URL)} />
                   <AuthGate>
-                    <ServerEventsBridge />
+                    <ServerEventsBridge api={apiClient} />
                     <ScreenViewsBridge />
                     <PlayerProviders>
                       <SleepTimerBridge />

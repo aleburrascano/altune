@@ -2,12 +2,13 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as config from '@shared/apiConfig';
 
+const MIN_CONFIG_USERS = 2;
 const SRC_ROOT = path.resolve(__dirname, '../../..');
 const API_CONFIG_DIR = path.resolve(SRC_ROOT, 'shared/apiConfig');
-const CONFIG_NAMES = ['apiBase', 'REQUEST_TIMEOUT_MS', 'LONG_REQUEST_TIMEOUT_MS'];
+const CONFIG_NAMES = ['resolveApiBase', 'REQUEST_TIMEOUT_MS', 'LONG_REQUEST_TIMEOUT_MS'];
 const BARREL_SPECIFIER = /^(@shared\/apiClient|(\.{1,2}\/)+(.*\/)?apiClient)$/;
 const CONFIG_IMPORT =
-  /import\s*\{[^}]*\b(apiBase|REQUEST_TIMEOUT_MS)\b[^}]*\}\s*from\s*'@shared\/apiConfig'/;
+  /import\s*\{[^}]*\b(resolveApiBase|REQUEST_TIMEOUT_MS)\b[^}]*\}\s*from\s*'@shared\/apiConfig'/;
 const IMPORT_STATEMENT = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*'([^']+)'/g;
 
 function importsConfigFromBarrel(source: string): boolean {
@@ -36,8 +37,8 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe('apiClient config', () => {
-  it('exposes the api base and the 15s timeout', () => {
-    expect(typeof config.apiBase()).toBe('string');
+  it('exposes the api base check and the 15s timeout', () => {
+    expect(config.resolveApiBase(undefined, 'dev')).toBe('http://127.0.0.1:8000');
     expect(config.REQUEST_TIMEOUT_MS).toBe(15000);
   });
 
@@ -46,16 +47,22 @@ describe('apiClient config', () => {
     const offenders = files.filter((f) => importsConfigFromBarrel(fs.readFileSync(f, 'utf8')));
     const users = files.filter((f) => CONFIG_IMPORT.test(fs.readFileSync(f, 'utf8')));
     expect(offenders).toEqual([]);
-    expect(users.length).toBeGreaterThanOrEqual(3);
+    expect(users.length).toBeGreaterThanOrEqual(MIN_CONFIG_USERS);
   });
 
   it('flags barrel imports of config constants', () => {
-    expect(importsConfigFromBarrel(`import { apiBase } from '@shared/apiClient';`)).toBe(true);
-    expect(importsConfigFromBarrel(`import { apiBase } from '../apiClient';`)).toBe(true);
+    expect(importsConfigFromBarrel(`import { resolveApiBase } from '@shared/apiClient';`)).toBe(
+      true,
+    );
+    expect(importsConfigFromBarrel(`import { resolveApiBase } from '../apiClient';`)).toBe(true);
   });
 
   it('allows apiConfig and non-config barrel imports', () => {
-    expect(importsConfigFromBarrel(`import { apiBase } from '@shared/apiConfig';`)).toBe(false);
-    expect(importsConfigFromBarrel(`import { apiFetch } from '@shared/apiClient';`)).toBe(false);
+    expect(importsConfigFromBarrel(`import { resolveApiBase } from '@shared/apiConfig';`)).toBe(
+      false,
+    );
+    expect(importsConfigFromBarrel(`import { createApiClient } from '@shared/apiClient';`)).toBe(
+      false,
+    );
   });
 });

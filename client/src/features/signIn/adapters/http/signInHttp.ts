@@ -1,4 +1,4 @@
-import { apiSendWithoutSession } from '@shared/apiClient';
+import type { ApiClient } from '@shared/apiClient';
 import { appVersion } from '@shared/device';
 import { warn } from '@shared/log';
 
@@ -9,24 +9,32 @@ import type { AuthPort } from '@features/signIn/ports/ports';
 
 const REPORT_TIMEOUT_MS = 5_000;
 
-function postFailure(reason: SignInFailureReason): Promise<void> {
-  return apiSendWithoutSession(
-    '/v1/public/auth-failures',
-    toFailureReportWire(reason, appVersion()),
-    REPORT_TIMEOUT_MS,
-  );
+interface AuthPortDeps {
+  client: Pick<ApiClient, 'apiSendWithoutSession'>;
 }
 
-function reportSignInFailure(reason: SignInFailureReason): void {
-  postFailure(reason).catch((error: unknown) => {
-    warn('[auth] sign-in failure report not delivered', {
-      reason,
-      ...thrownErrorDetail(error),
+export function createHttpAuthPort({ client }: AuthPortDeps): AuthPort {
+  const { apiSendWithoutSession } = client;
+
+  function postFailure(reason: SignInFailureReason): Promise<void> {
+    return apiSendWithoutSession(
+      '/v1/public/auth-failures',
+      toFailureReportWire(reason, appVersion()),
+      REPORT_TIMEOUT_MS,
+    );
+  }
+
+  function reportSignInFailure(reason: SignInFailureReason): void {
+    postFailure(reason).catch((error: unknown) => {
+      warn('[auth] sign-in failure report not delivered', {
+        reason,
+        ...thrownErrorDetail(error),
+      });
     });
-  });
-}
+  }
 
-export const httpAuthPort: AuthPort = {
-  ...supabaseAuthReasons,
-  reportSignInFailure: (reason) => reportSignInFailure(reason),
-};
+  return {
+    ...supabaseAuthReasons,
+    reportSignInFailure: (reason) => reportSignInFailure(reason),
+  };
+}

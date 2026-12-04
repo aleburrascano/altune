@@ -14,7 +14,7 @@ export {
 } from '@shared/telemetry/shell/currentTelemetry';
 export { createTelemetry } from '@shared/telemetry/shell/telemetry';
 export type { Telemetry } from '@shared/telemetry/shell/telemetry';
-export { createAppTelemetry } from '@shared/telemetry/shell/appTelemetry';
+export { createAppTelemetry, createTelemetrySender } from '@shared/telemetry/shell/appTelemetry';
 export { createOutboxStore } from '@shared/telemetry/adapters/outboxStore';
 export { HEALTH_BATCH, createHealthTally } from '@shared/telemetry/shell/healthTally';
 export type {

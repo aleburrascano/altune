@@ -1,7 +1,7 @@
 import 'react-native-gesture-handler/jestSetup';
 import { act, renderRouter, screen } from 'expo-router/testing-library';
 
-import { transientRetryOptions } from '@shared/query';
+import { transientRetryOptions } from '@testing/transientRetryOptions';
 import { SettingsScreen } from '@features/settings';
 
 import RootLayout from '@/app/_layout';

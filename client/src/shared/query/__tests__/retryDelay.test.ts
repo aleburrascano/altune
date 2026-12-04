@@ -1,7 +1,8 @@
 import fc from 'fast-check';
 
 import { ApiError, NetworkError } from '@shared/failure';
-import { createTransientRetryOptions, transientRetryOptions } from '@shared/query';
+import { createTransientRetryOptions } from '@shared/query';
+import { transientRetryOptions } from '@testing/transientRetryOptions';
 
 const RETRY_BACKOFF_BASE_MS = 1_000;
 const RETRY_BACKOFF_CAP_MS = 30_000;

@@ -3,7 +3,7 @@ import { listTracksResponseFactory, trackResponseFactory } from '@testing/factor
 import { installFetch, parseJson } from '@testing/typedDoubles';
 import type { CreateTrackRequest, ListTracksResponse, TrackResponse } from '@shared/catalog';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
-import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
+import { httpDetailPort } from '@testing/testApi';
 import type { DetailPort } from '@features/detail/ports/ports';
 import { signInTestUser } from '@testing/queryHarness';
 

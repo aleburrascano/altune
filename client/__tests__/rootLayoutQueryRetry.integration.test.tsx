@@ -3,6 +3,7 @@ import { act, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
 import { ApiError, NetworkError } from '@shared/failure/core/errors';
+import { systemRandom } from '@shared/id';
 import { createQueryClient } from '@shared/query/shell/createQueryClient';
 
 const FIRST_TRY_PLUS_FIVE_RETRIES = 6;
@@ -41,7 +42,7 @@ async function requestsMadeForAProbeAnswering(failure: Error): Promise<number> {
   requestsMade = 0;
 
   const { unmount } = render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={createQueryClient({ random: systemRandom })}>
       <RetryProbe />
     </QueryClientProvider>,
   );

@@ -2,7 +2,7 @@ import { QueryClient, useQueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { useAppMutation } from '@shared/query';
-import { httpSearchHistoryPort } from '@features/searchHistory';
+import { httpSearchHistoryPort } from '@testing/testApi';
 import { makeWrapper } from '@testing/makeWrapper';
 import { signInTestUser } from '@testing/signInTestUser';
 import { settingsClearHistory } from '@/mobile/bridges/settingsToSearchHistory';

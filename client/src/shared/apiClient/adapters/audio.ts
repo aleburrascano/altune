@@ -1,9 +1,8 @@
 import { markSessionExpired, stampCredentials } from '@shared/auth';
-import { CORRELATION_HEADER, newCorrelationId } from '@shared/apiClient/adapters/correlationId';
+import { CORRELATION_HEADER } from '@shared/apiClient/adapters/correlationId';
 import { ContractError, isSessionRefusal } from '@shared/failure';
 import { idPathSegment, parseTrackId, type TrackId } from '@shared/catalog';
-import { apiFetch, apiSend, authorization, logFailure } from '@shared/apiClient/adapters/http';
-import { apiBase } from '@shared/apiConfig';
+import { authorization, logFailure, type ApiClient } from '@shared/apiClient/adapters/http';
 import type { components } from '@shared/apiClient/core/wire.generated';
 import {
   asArray,
@@ -15,18 +14,6 @@ import {
 import { startDeadline } from '@shared/timing';
 
 const AUDIO_STREAM_ROUTE = '/v1/tracks/{id}/audio';
-
-export function audioStreamUrl(trackId: TrackId): string {
-  return `${apiBase()}/v1/tracks/${idPathSegment(trackId)}/audio`;
-}
-
-export async function audioRequestHeaders(): Promise<Record<string, string>> {
-  const correlationId = newCorrelationId();
-  return {
-    ...(correlationId === undefined ? {} : { [CORRELATION_HEADER]: correlationId }),
-    ...(await authorizationHeaderOrNone(correlationId)),
-  };
-}
 
 async function authorizationHeaderOrNone(
   correlationId: string | undefined,
@@ -45,12 +32,6 @@ export interface ResolvedAudioUrl {
   trackId: TrackId;
   url: string;
   version: string;
-}
-
-export async function recoverAudio(trackId: TrackId): Promise<void> {
-  await apiFetch(`/v1/tracks/${idPathSegment(trackId)}/audio/recover`, {
-    method: 'POST',
-  });
 }
 
 const AUDIO_URLS_TIMEOUT_MS = 2500;
@@ -77,19 +58,46 @@ function decodeAudioUrls(value: unknown, at: string): ResolvedAudioUrl[] {
   );
 }
 
-function postAudioUrls(trackIds: readonly TrackId[], signal: AbortSignal): Promise<unknown> {
-  const body = {
-    track_ids: [...trackIds],
-  } satisfies components['schemas']['ResolveAudioURLsRequest'];
-  return apiSend('/v1/audio-urls', 'POST', body, { signal });
-}
-
-export async function fetchAudioUrls(trackIds: readonly TrackId[]): Promise<ResolvedAudioUrl[]> {
-  if (trackIds.length === 0) return [];
-  const deadline = startDeadline(undefined, AUDIO_URLS_TIMEOUT_MS);
-  try {
-    return decodeAudioUrls(await postAudioUrls(trackIds, deadline.signal), 'audio-urls');
-  } finally {
-    deadline.release();
+export function createAudioApi({
+  apiFetch,
+  apiSend,
+  newCorrelationId,
+  url,
+}: Pick<ApiClient, 'apiFetch' | 'apiSend' | 'newCorrelationId' | 'url'>) {
+  function audioStreamUrl(trackId: TrackId): string {
+    return url(`/v1/tracks/${idPathSegment(trackId)}/audio`);
   }
+
+  async function audioRequestHeaders(): Promise<Record<string, string>> {
+    const correlationId = newCorrelationId();
+    return {
+      [CORRELATION_HEADER]: correlationId,
+      ...(await authorizationHeaderOrNone(correlationId)),
+    };
+  }
+
+  async function recoverAudio(trackId: TrackId): Promise<void> {
+    await apiFetch(`/v1/tracks/${idPathSegment(trackId)}/audio/recover`, {
+      method: 'POST',
+    });
+  }
+
+  function postAudioUrls(trackIds: readonly TrackId[], signal: AbortSignal): Promise<unknown> {
+    const body = {
+      track_ids: [...trackIds],
+    } satisfies components['schemas']['ResolveAudioURLsRequest'];
+    return apiSend('/v1/audio-urls', 'POST', body, { signal });
+  }
+
+  async function fetchAudioUrls(trackIds: readonly TrackId[]): Promise<ResolvedAudioUrl[]> {
+    if (trackIds.length === 0) return [];
+    const deadline = startDeadline(undefined, AUDIO_URLS_TIMEOUT_MS);
+    try {
+      return decodeAudioUrls(await postAudioUrls(trackIds, deadline.signal), 'audio-urls');
+    } finally {
+      deadline.release();
+    }
+  }
+
+  return { audioStreamUrl, audioRequestHeaders, recoverAudio, fetchAudioUrls };
 }

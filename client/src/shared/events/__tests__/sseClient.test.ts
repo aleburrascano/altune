@@ -4,6 +4,7 @@ import { SSEClient, type StreamIO, type StreamRequest } from '@shared/events/she
 import { clearSessionExpired, getSessionExpired, renewSessionCredentials } from '@shared/auth';
 
 import { signInTestUser } from '@testing/signInTestUser';
+import { testApiClient } from '@testing/testApi';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
 const { __http } = require('@testing/doubles/fetch.js');
@@ -33,6 +34,7 @@ function streamIO(openRequest: () => StreamRequest): StreamIO {
   return {
     openRequest,
     random: () => jitter,
+    newCorrelationId: testApiClient.newCorrelationId,
     warn: (message, error) => warnings.push([message, error]),
   };
 }

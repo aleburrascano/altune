@@ -1,4 +1,4 @@
-import { getLibraryAlbums, getLibraryArtists } from '@shared/apiClient';
+import { TEST_API_BASE, testApis } from '@testing/testApi';
 import { partialOf } from '@testing/typedDoubles';
 import type {
   LibraryQuery,
@@ -6,11 +6,11 @@ import type {
   ListAlbumsResponse,
   ListArtistsResponse,
 } from '@shared/apiClient';
-import { apiBase } from '@shared/apiConfig';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
 import { flushPromises } from '@testing/flushPromises';
 
 const { __http } = require('@testing/doubles/fetch.js');
+const { getLibraryAlbums, getLibraryArtists } = testApis.library;
 
 beforeEach(() => {
   signedInWith();
@@ -76,7 +76,7 @@ describe('Table: libraryQueryString branches, reached through getLibraryAlbums',
 
     await getLibraryAlbums(query);
 
-    expect(__http.last().url).toBe(`${apiBase()}/v1/library/albums${expectedSuffix}`);
+    expect(__http.last().url).toBe(`${TEST_API_BASE}/v1/library/albums${expectedSuffix}`);
   });
 });
 
@@ -93,7 +93,7 @@ describe('Table: libraryQueryString branches, reached through getLibraryArtists'
 
     await getLibraryArtists(query);
 
-    expect(__http.last().url).toBe(`${apiBase()}/v1/library/artists${expectedSuffix}`);
+    expect(__http.last().url).toBe(`${TEST_API_BASE}/v1/library/artists${expectedSuffix}`);
   });
 });
 
@@ -104,7 +104,7 @@ describe('getLibraryAlbums / getLibraryArtists default argument', () => {
 
     const result = await getLibraryAlbums();
 
-    expect(__http.last().url).toBe(`${apiBase()}/v1/library/albums`);
+    expect(__http.last().url).toBe(`${TEST_API_BASE}/v1/library/albums`);
     expect(result).toEqual(payload);
   });
 
@@ -114,7 +114,7 @@ describe('getLibraryAlbums / getLibraryArtists default argument', () => {
 
     const result = await getLibraryArtists();
 
-    expect(__http.last().url).toBe(`${apiBase()}/v1/library/artists`);
+    expect(__http.last().url).toBe(`${TEST_API_BASE}/v1/library/artists`);
     expect(result).toEqual(payload);
   });
 });

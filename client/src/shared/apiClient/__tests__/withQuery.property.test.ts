@@ -1,18 +1,14 @@
 import fc from 'fast-check';
 
-import {
-  ENDPOINT_LIMITS,
-  getLibraryAlbums,
-  type LibrarySort,
-  searchDiscovery,
-  suggestDiscovery,
-  listSearchHistory,
-} from '@shared/apiClient';
+import { ENDPOINT_LIMITS, type LibrarySort } from '@shared/apiClient';
+import { testApis } from '@testing/testApi';
 import type { DiscoveryKind, DiscoverySearchResponse } from '@shared/catalog';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
 import { discoverySearchResponseFactory } from '@testing/factories';
 
 const { __http } = require('@testing/doubles/fetch.js');
+const { getLibraryAlbums } = testApis.library;
+const { searchDiscovery, suggestDiscovery, listSearchHistory } = testApis.discovery;
 
 beforeEach(() => {
   signedInWith();

@@ -3,7 +3,7 @@ import { fieldOf, installFetch, unvalidatedTrackId } from '@testing/typedDoubles
 import { signInTestUser } from '@testing/signInTestUser';
 
 import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
-import { httpAcquisitionPort } from '@features/acquisition/adapters/http/acquisitionHttp';
+import { httpAcquisitionPort } from '@testing/testApi';
 import type { AcquisitionPort } from '@features/acquisition/ports/ports';
 
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');

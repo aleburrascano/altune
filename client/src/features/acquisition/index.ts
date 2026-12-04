@@ -4,7 +4,7 @@ export {
   AcquisitionProvider,
   useAcquisition,
 } from '@features/acquisition/view/AcquisitionProvider';
-export { httpAcquisitionPort } from '@features/acquisition/adapters/http/acquisitionHttp';
+export { createHttpAcquisitionPort } from '@features/acquisition/adapters/http/acquisitionHttp';
 export type { AcquisitionPort } from '@features/acquisition/ports/ports';
 export { useActiveDownloadItems } from '@features/acquisition/view/useAcquisitionState';
 export { retryAcquisitionMutation } from '@features/acquisition/core/retryMutation';

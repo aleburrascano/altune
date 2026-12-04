@@ -1,18 +1,32 @@
-import { createQueryClient, transientRetryOptions } from '@shared/query';
+import { createQueryClient, createTransientRetryOptions } from '@shared/query';
+
+const A_MIDDLE_RANDOM = 0.5;
+const SECOND_RETRY = 2;
+
+function random(): number {
+  return A_MIDDLE_RANDOM;
+}
 
 describe('createQueryClient()', () => {
-  it('gives every query the app-wide retry policy and backoff', () => {
-    const queries = createQueryClient().getDefaultOptions().queries;
+  it('gives every query the app-wide retry policy and backoff, drawn from the random it is given', () => {
+    const queries = createQueryClient({ random }).getDefaultOptions().queries;
+    const expected = createTransientRetryOptions({ random });
+    const failure = new Error('x');
+    const retry = queries?.retry;
+    const retryDelay = queries?.retryDelay;
 
-    expect(queries?.retry).toBe(transientRetryOptions.retry);
-    expect(queries?.retryDelay).toBe(transientRetryOptions.retryDelay);
+    if (typeof retry !== 'function' || typeof retryDelay !== 'function') {
+      throw new Error('the app client sets retry and retryDelay as functions');
+    }
+    expect(retry(0, failure)).toBe(expected.retry(0, failure));
+    expect(retryDelay(SECOND_RETRY, failure)).toBe(expected.retryDelay(SECOND_RETRY, failure));
   });
 
   it('serves a read from the cache for 30 seconds, then fetches again', async () => {
     const FRESH_FOR_MS = 30_000;
     jest.useFakeTimers({ now: 0 });
     try {
-      const client = createQueryClient();
+      const client = createQueryClient({ random });
       let fetches = 0;
       async function fetchAlbums(): Promise<string> {
         fetches += 1;

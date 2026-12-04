@@ -9,5 +9,5 @@ export {
   renamePlaylistMutation,
 } from '@features/playlists/view/playlistMutations';
 export { PlaylistsProvider } from '@features/playlists/view/PlaylistsProvider';
-export { httpPlaylistsPort } from '@features/playlists/adapters/http/playlistsHttp';
+export { createHttpPlaylistsPort } from '@features/playlists/adapters/http/playlistsHttp';
 export type { PlaylistsPort } from '@features/playlists/ports/ports';

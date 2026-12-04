@@ -1,9 +1,6 @@
 import { onSignOut } from '@shared/session';
-import {
-  createAcquisition,
-  httpAcquisitionPort,
-  type AcquisitionPort,
-} from '@features/acquisition';
+import { createAcquisition, type AcquisitionPort } from '@features/acquisition';
+import { httpAcquisitionPort } from '@testing/testApi';
 import { detailAcquisition } from '@/mobile/bridges/detailToAcquisition';
 import { acquisitionEffects } from '@/mobile/bridges/eventsToAcquisition';
 import { libraryAcquisition } from '@/mobile/bridges/libraryToAcquisition';

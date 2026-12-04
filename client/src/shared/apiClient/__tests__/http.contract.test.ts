@@ -1,10 +1,12 @@
-import { apiFetch, type WireComponents } from '@shared/apiClient';
+import type { WireComponents } from '@shared/apiClient';
+import { testApiClient } from '@testing/testApi';
 import { clearSessionExpired, getSessionExpired } from '@shared/auth';
 import {
   installSessionLookup,
   type SessionLookup,
 } from '@shared/apiClient/__tests__/sessionLookup';
 const { __http } = require('@testing/doubles/fetch.js');
+const { apiFetch } = testApiClient;
 
 type Problem = WireComponents['schemas']['Problem'];
 

@@ -1,4 +1,3 @@
-import { apiBase } from '@shared/apiConfig';
 import { onSignOut } from '@shared/session';
 
 import type { EventCache } from '@shared/events/core/eventCache';
@@ -23,6 +22,7 @@ export interface AppForeground {
 
 export interface ServerEventsDeps {
   readonly cache: EventCache;
+  readonly eventsUrl: string;
   readonly createClient: ServerEventsClientFactory;
   readonly getToken: () => Promise<string | null>;
   readonly foreground: AppForeground;
@@ -38,7 +38,7 @@ function warnUnhandled(deps: ServerEventsDeps, event: ServerEvent): void {
 
 function openClient(deps: ServerEventsDeps): ServerEventsClient {
   return deps.createClient(
-    `${apiBase()}/v1/events`,
+    deps.eventsUrl,
     () => deps.getToken().catch(() => null),
     (event) => warnUnhandled(deps, event),
     (error) => deps.warn('[sse]', error),

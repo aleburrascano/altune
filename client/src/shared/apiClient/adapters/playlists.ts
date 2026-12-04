@@ -1,4 +1,4 @@
-import { apiFetch, apiSend, signalInit, withQuery } from '@shared/apiClient/adapters/http';
+import { signalInit, withQuery, type ApiClient } from '@shared/apiClient/adapters/http';
 import { clampLimit } from '@shared/apiClient/core/endpointLimits';
 import type { components } from '@shared/apiClient/core/wire.generated';
 import {
@@ -98,71 +98,83 @@ function playlistPageParams(page: PlaylistPage): URLSearchParams {
   return params;
 }
 
-export async function getPlaylists(
-  page: PlaylistPage = {},
-  signal?: AbortSignal,
-): Promise<ListPlaylistsResponse> {
-  return parseListPlaylistsResponse(
-    await apiFetch(withQuery('/v1/playlists', playlistPageParams(page)), signalInit(signal)),
-  );
-}
-
-export async function getPlaylist(
-  id: PlaylistId,
-  signal?: AbortSignal,
-): Promise<PlaylistDetailResponse> {
-  return parsePlaylistDetailResponse(
-    await apiFetch(`/v1/playlists/${idPathSegment(id)}`, signalInit(signal)),
-  );
-}
-
 const IDEMPOTENCY_HEADER = 'Idempotency-Key';
 
-export async function createPlaylist(
-  body: CreatePlaylistRequest,
-  idempotencyKey: string,
-): Promise<PlaylistResponse> {
-  return parsePlaylistResponse(
-    await apiSend('/v1/playlists', 'POST', body satisfies Schemas['CreatePlaylistRequest'], {
-      headers: { [IDEMPOTENCY_HEADER]: idempotencyKey },
-    }),
-  );
-}
+export function createPlaylistsApi({ apiFetch, apiSend }: Pick<ApiClient, 'apiFetch' | 'apiSend'>) {
+  async function getPlaylists(
+    page: PlaylistPage = {},
+    signal?: AbortSignal,
+  ): Promise<ListPlaylistsResponse> {
+    return parseListPlaylistsResponse(
+      await apiFetch(withQuery('/v1/playlists', playlistPageParams(page)), signalInit(signal)),
+    );
+  }
 
-export async function renamePlaylist(id: PlaylistId, name: string): Promise<PlaylistResponse> {
-  return parsePlaylistResponse(
-    await apiSend(`/v1/playlists/${idPathSegment(id)}`, 'PATCH', {
-      name,
-    } satisfies Schemas['RenamePlaylistRequest']),
-  );
-}
+  async function getPlaylist(
+    id: PlaylistId,
+    signal?: AbortSignal,
+  ): Promise<PlaylistDetailResponse> {
+    return parsePlaylistDetailResponse(
+      await apiFetch(`/v1/playlists/${idPathSegment(id)}`, signalInit(signal)),
+    );
+  }
 
-export async function deletePlaylist(id: PlaylistId): Promise<void> {
-  await apiFetch(`/v1/playlists/${idPathSegment(id)}`, { method: 'DELETE' });
-}
+  async function createPlaylist(
+    body: CreatePlaylistRequest,
+    idempotencyKey: string,
+  ): Promise<PlaylistResponse> {
+    return parsePlaylistResponse(
+      await apiSend('/v1/playlists', 'POST', body satisfies Schemas['CreatePlaylistRequest'], {
+        headers: { [IDEMPOTENCY_HEADER]: idempotencyKey },
+      }),
+    );
+  }
 
-export async function addTracksToPlaylist(
-  playlistId: PlaylistId,
-  body: AddTracksToPlaylistRequest,
-): Promise<AddTracksToPlaylistResponse> {
-  return parseAddTracksToPlaylistResponse(
-    await apiSend(
-      `/v1/playlists/${idPathSegment(playlistId)}/tracks/batch`,
-      'POST',
-      body satisfies Schemas['AddTracksToPlaylistRequest'],
-    ),
-  );
-}
+  async function renamePlaylist(id: PlaylistId, name: string): Promise<PlaylistResponse> {
+    return parsePlaylistResponse(
+      await apiSend(`/v1/playlists/${idPathSegment(id)}`, 'PATCH', {
+        name,
+      } satisfies Schemas['RenamePlaylistRequest']),
+    );
+  }
 
-export async function removeTracksFromPlaylist(
-  playlistId: PlaylistId,
-  body: RemoveTracksFromPlaylistRequest,
-): Promise<RemoveTracksFromPlaylistResponse> {
-  return parseRemoveTracksFromPlaylistResponse(
-    await apiSend(
-      `/v1/playlists/${idPathSegment(playlistId)}/tracks`,
-      'DELETE',
-      body satisfies Schemas['RemoveTracksFromPlaylistRequest'],
-    ),
-  );
+  async function deletePlaylist(id: PlaylistId): Promise<void> {
+    await apiFetch(`/v1/playlists/${idPathSegment(id)}`, { method: 'DELETE' });
+  }
+
+  async function addTracksToPlaylist(
+    playlistId: PlaylistId,
+    body: AddTracksToPlaylistRequest,
+  ): Promise<AddTracksToPlaylistResponse> {
+    return parseAddTracksToPlaylistResponse(
+      await apiSend(
+        `/v1/playlists/${idPathSegment(playlistId)}/tracks/batch`,
+        'POST',
+        body satisfies Schemas['AddTracksToPlaylistRequest'],
+      ),
+    );
+  }
+
+  async function removeTracksFromPlaylist(
+    playlistId: PlaylistId,
+    body: RemoveTracksFromPlaylistRequest,
+  ): Promise<RemoveTracksFromPlaylistResponse> {
+    return parseRemoveTracksFromPlaylistResponse(
+      await apiSend(
+        `/v1/playlists/${idPathSegment(playlistId)}/tracks`,
+        'DELETE',
+        body satisfies Schemas['RemoveTracksFromPlaylistRequest'],
+      ),
+    );
+  }
+
+  return {
+    getPlaylists,
+    getPlaylist,
+    createPlaylist,
+    renamePlaylist,
+    deletePlaylist,
+    addTracksToPlaylist,
+    removeTracksFromPlaylist,
+  };
 }

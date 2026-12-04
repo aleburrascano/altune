@@ -3,7 +3,6 @@ import { lastAddCall, trackPlayerMocks } from '@testing/fakes/trackPlayerDouble'
 import { trackPlayerDoubleOf } from '@testing/fakes/trackPlayerDoubleOf';
 import { fieldOf } from '@testing/typedDoubles';
 
-import { audioStreamUrl } from '@shared/apiClient';
 import {
   asTrackId,
   type TrackId,
@@ -12,7 +11,7 @@ import {
   type PlaybackTrack,
 } from '@shared/catalog';
 import { createNativePlaybackActions as createNativePlaybackActionsOn } from '@features/player/adapters/native/createNativePlaybackActions';
-import { createPlaybackHttp } from '@features/player/adapters/http/playbackHttp';
+import { createTestPlaybackHttp, testApis } from '@testing/testApi';
 import { swapUpcomingToLocal as swapUpcomingToLocalOn } from '@features/player/adapters/native/nativeTrackSwap';
 import {
   NativeQueueTimeoutError,
@@ -604,13 +603,13 @@ describe('time from tapping play to TrackPlayer.play, with simulated network lat
   });
 
   it('a stalled presign on a weak signal holds play only until the audio-urls deadline, then streams', async () => {
-    session = createTestSession(createPlaybackHttp({ pinnedUri: () => undefined }));
+    session = createTestSession(createTestPlaybackHttp({ pinnedUri: () => undefined }));
     __http.hang('POST /v1/audio-urls');
     const track = libraryTrack({ source: { kind: 'library', trackId: asTrackId('trk-1') } });
 
     const elapsed = await msUntilNativePlay(playThroughControls(track));
 
     expect(elapsed).toBe(AUDIO_URLS_DEADLINE_MS);
-    expect(lastAddCall()[0]?.url).toBe(audioStreamUrl(asTrackId('trk-1')));
+    expect(lastAddCall()[0]?.url).toBe(testApis.audio.audioStreamUrl(asTrackId('trk-1')));
   });
 });

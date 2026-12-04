@@ -12,7 +12,7 @@ import { ObservedQueryClient } from '@testing/observedQueryClient';
 import { scriptedAuth, type ScriptedAuth } from '@testing/scriptedAuth';
 import { retryOptionsWithJitter } from '@testing/retryOptions';
 import { clearSearchHistoryMutation } from '@features/searchHistory/core/clearHistory';
-import { httpSearchHistoryPort } from '@features/searchHistory/adapters/http/searchHistoryHttp';
+import { httpSearchHistoryPort } from '@testing/testApi';
 import { flushPromises } from '@testing/flushPromises';
 
 function useClear(retryOptions: Parameters<typeof clearSearchHistoryMutation>[2]['retryOptions']) {

@@ -2,7 +2,7 @@ import type { Favorite, FavoriteRef } from '@features/discovery/core/favorites';
 import { installFetch, parseJson, presentOrFail } from '@testing/typedDoubles';
 import { asFavoriteKey } from '@shared/catalog';
 import { signInTestUser } from '@testing/signInTestUser';
-import { httpFavoritesPort } from '@features/discovery/adapters/http/discoveryHttp';
+import { httpFavoritesPort } from '@testing/testApi';
 import { createMemoryFavoritesPort } from '@testing/fakes/discovery/inMemoryFavoritesPort';
 import type { FavoritesPort } from '@features/discovery/ports/ports';
 

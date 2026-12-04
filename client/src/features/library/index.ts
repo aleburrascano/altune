@@ -4,7 +4,7 @@ export { PlaylistDetailScreen } from '@features/library/view/PlaylistDetailScree
 export { usePlaylistActions } from '@features/library/view/usePlaylistActions';
 export { SidebarPlaylists } from '@features/library/view/SidebarPlaylists';
 export { LibraryPlaybackProvider, LibraryProvider } from '@features/library/view/LibraryProvider';
-export { httpLibraryPort } from '@features/library/adapters/http/libraryHttp';
+export { createHttpLibraryPort } from '@features/library/adapters/http/libraryHttp';
 export type { LibraryPlaylists } from '@features/library/view/LibraryProvider';
 export type {
   LibraryAcquisition,

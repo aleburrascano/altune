@@ -1,4 +1,12 @@
-import {
+import type { ContentFetchResponse } from '@shared/apiClient';
+import { testApis } from '@testing/testApi';
+import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
+import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
+import { discoveryResultFactory } from '@testing/factories';
+import { without } from '@testing/typedDoubles';
+
+const { __http } = require('@testing/doubles/fetch.js');
+const {
   getAlbumTracks,
   getRelatedTracks,
   getArtistContent,
@@ -6,14 +14,7 @@ import {
   getDeezerEnrichment,
   getUnreleasedTracks,
   searchUnreleasedTracks,
-  type ContentFetchResponse,
-} from '@shared/apiClient';
-import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
-import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
-import { discoveryResultFactory } from '@testing/factories';
-import { without } from '@testing/typedDoubles';
-
-const { __http } = require('@testing/doubles/fetch.js');
+} = testApis.enrichment;
 
 const emptyContent: ContentFetchResponse = {
   items: [],

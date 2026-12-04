@@ -1,6 +1,26 @@
-import { systemRandom, type Random } from '@shared/id';
+import { randomBase36, systemRandom, type Random } from '@shared/id';
 
 const SAMPLES = 200;
+const LOWEST = 0;
+const HIGHEST = 0.999999;
+const MIDDLE = 0.5;
+const BASE = 36;
+const LENGTH = 8;
+
+describe('randomBase36', () => {
+  it('is that many base-36 characters whatever the random source returns', () => {
+    expect(randomBase36(() => LOWEST, LENGTH)).toBe('00000000');
+    expect(randomBase36(() => HIGHEST, LENGTH)).toBe('zzzzzzzz');
+  });
+
+  it('follows the random source one character at a time', () => {
+    const draws = Array.from('037aeilp', (digit) => (parseInt(digit, BASE) + MIDDLE) / BASE);
+    let next = 0;
+    const text = randomBase36(() => draws[next++] ?? LOWEST, LENGTH);
+    expect(text).toBe('037aeilp');
+    expect(next).toBe(draws.length);
+  });
+});
 
 describe('systemRandom', () => {
   it('is usable as a Random', () => {

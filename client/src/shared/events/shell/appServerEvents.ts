@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 
-import { openStreamRequest } from '@shared/apiClient';
+import { openStreamRequest, type ApiClient } from '@shared/apiClient';
 import { supabase, withinAuthDeadline } from '@shared/auth';
 import { systemRandom } from '@shared/id';
 import { isAppActive, subscribeAppState } from '@shared/lifecycle';
@@ -8,7 +8,6 @@ import { warn } from '@shared/log';
 import { recordEvent } from '@shared/telemetry';
 
 import type { EventEffects } from '@shared/events/core/serverEventTypes';
-import type { ServerEvent } from '@shared/events/core/sseFrames';
 import { SSEClient } from '@shared/events/shell/sseClient';
 import type { StreamIO } from '@shared/events/shell/sseClient';
 import { startServerEvents } from '@shared/events/shell/startServerEvents';
@@ -22,27 +21,28 @@ async function getAccessToken(): Promise<string | null> {
   return stored.session?.access_token ?? null;
 }
 
-const streamIO: StreamIO = {
-  openRequest: openStreamRequest,
-  random: systemRandom,
-  warn,
-};
-
-function createSSEClient(
-  url: string,
-  getToken: () => Promise<string | null>,
-  onEvent: (event: ServerEvent) => void,
-  onError: (error: unknown) => void,
-): SSEClient {
-  return new SSEClient(url, getToken, onEvent, onError, streamIO);
+function createStreamIO(api: Pick<ApiClient, 'newCorrelationId'>): StreamIO {
+  return {
+    openRequest: openStreamRequest,
+    random: systemRandom,
+    newCorrelationId: () => api.newCorrelationId(),
+    warn,
+  };
 }
 
 const foreground: AppForeground = { isActive: isAppActive, subscribe: subscribeAppState };
 
-export function startAppServerEvents(cache: QueryClient, effects: EventEffects): () => void {
+export function startAppServerEvents(
+  cache: QueryClient,
+  effects: EventEffects,
+  api: Pick<ApiClient, 'newCorrelationId' | 'url'>,
+): () => void {
+  const streamIO = createStreamIO(api);
   return startServerEvents({
     cache,
-    createClient: createSSEClient,
+    eventsUrl: api.url('/v1/events'),
+    createClient: (url, getToken, onEvent, onError) =>
+      new SSEClient(url, getToken, onEvent, onError, streamIO),
     getToken: getAccessToken,
     foreground,
     warn,

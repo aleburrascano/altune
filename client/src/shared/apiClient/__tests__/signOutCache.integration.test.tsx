@@ -3,10 +3,11 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
 
-import { apiFetch } from '@shared/apiClient';
+import { testApiClient } from '@testing/testApi';
 import { useSignOut } from '@shared/auth';
 import { STALE } from '@shared/query';
 const { __http } = require('@testing/doubles/fetch.js');
+const { apiFetch } = testApiClient;
 
 function makeWrapper(queryClient: QueryClient) {
   return function Wrapper({ children }: { children: React.ReactNode }) {

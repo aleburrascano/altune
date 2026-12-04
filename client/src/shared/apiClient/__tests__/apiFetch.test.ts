@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
-import { apiFetch, ApiError, NetworkError } from '@shared/apiClient';
+import { createApiClient, ApiError, NetworkError } from '@shared/apiClient';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
-import { apiBase } from '@shared/apiConfig';
+import { TEST_API_BASE, steppingRandom } from '@testing/testApi';
 import { clearSessionExpired, getSessionExpired, renewSessionCredentials } from '@shared/auth';
 import {
   installSessionLookup,
@@ -12,7 +12,19 @@ import { ContractError, describeError, isNetworkError } from '@shared/failure';
 import { runSignOutCleanups } from '@shared/session';
 import { instanceOrFail } from '@testing/typedDoubles';
 
-const { __http } = require('@testing/doubles/fetch.js');
+const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
+
+let duringRequest: (() => void) | undefined;
+
+const { apiFetch } = createApiClient({
+  baseUrl: TEST_API_BASE,
+  random: steppingRandom(),
+  fetch: async (url, init) => {
+    const response = await fakeFetch(url, init);
+    duringRequest?.();
+    return response;
+  },
+});
 
 let getSession: SessionLookup;
 
@@ -419,15 +431,28 @@ describe('deadline release on every path', () => {
   });
 });
 
-describe('apiBase', () => {
+describe('baseUrl', () => {
   it('is used to build the request URL', async () => {
     withSession();
     __http.reply('GET /v1/library/tracks', { status: 200, json: {} });
 
     await apiFetch('/v1/library/tracks');
 
-    expect(__http.last().url).toBe(`${apiBase()}/v1/library/tracks`);
-    expect(__http.last().url.startsWith('http://127.0.0.1:8000')).toBe(true);
+    expect(__http.last().url).toBe(`${TEST_API_BASE}/v1/library/tracks`);
+  });
+
+  it('is whatever the client was built with', async () => {
+    withSession();
+    __http.reply('GET /api/v1/library/tracks', { status: 200, json: {} });
+    const other = createApiClient({
+      baseUrl: 'https://altune.example.org/api',
+      random: steppingRandom(),
+      fetch: fakeFetch,
+    });
+
+    await other.apiFetch('/v1/library/tracks');
+
+    expect(__http.last().url).toBe('https://altune.example.org/api/v1/library/tracks');
   });
 });
 
@@ -515,6 +540,21 @@ describe('correlation id', () => {
       expect(first).toMatch(SERVER_ACCEPTED_ID);
       expect(second).toMatch(SERVER_ACCEPTED_ID);
       expect(second).not.toBe(first);
+    });
+
+    it('draws the id from the Random the client was built with, for a request and for a bare id', async () => {
+      const ZERO_ID = '0000000000000000';
+      const fromZero = createApiClient({
+        baseUrl: TEST_API_BASE,
+        fetch: fakeFetch,
+        random: () => 0,
+      });
+      __http.reply('GET /v1/playlists', { status: 200, json: { items: [] } });
+
+      await fromZero.apiFetch('/v1/playlists');
+
+      expect(sentCorrelationId()).toBe(ZERO_ID);
+      expect(fromZero.newCorrelationId()).toBe(ZERO_ID);
     });
 
     it('pairs a failed request with the id it sent, in the failure log line', async () => {
@@ -770,8 +810,6 @@ describe('failure logging', () => {
 });
 
 describe('stale session', () => {
-  const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
-
   function withSession(accessToken = 'tok-a') {
     getSession.mockResolvedValue({
       data: { session: { access_token: accessToken } },
@@ -780,11 +818,7 @@ describe('stale session', () => {
   }
 
   function whileTheRequestIsInFlight(sessionChange: () => void): void {
-    global.fetch = async (url: RequestInfo | URL, init?: RequestInit) => {
-      const response = await fakeFetch(url, init);
-      sessionChange();
-      return response;
-    };
+    duringRequest = sessionChange;
   }
 
   function switchAccounts(): void {
@@ -799,7 +833,7 @@ describe('stale session', () => {
   });
 
   afterEach(() => {
-    global.fetch = fakeFetch;
+    duringRequest = undefined;
   });
 
   describe('a 401 only expires the session whose credentials it was sent with', () => {
@@ -837,7 +871,7 @@ describe('stale session', () => {
       __http.reply('GET /v1/library/tracks', { status: 401, json: { message: 'revoked' } });
       whileTheRequestIsInFlight(switchAccounts);
       await expect(apiFetch('/v1/library/tracks')).rejects.toMatchObject({ status: 401 });
-      global.fetch = fakeFetch;
+      duringRequest = undefined;
 
       await expect(apiFetch('/v1/library/tracks')).rejects.toMatchObject({ status: 401 });
 

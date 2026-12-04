@@ -22,29 +22,7 @@ export type ArtistContentOptions = {
   knownIds?: readonly DiscoverySource[];
 };
 
-export type AlbumTracksRequest = {
-  provider: string;
-  externalId: string;
-  limit?: number | undefined;
-  albumTitle?: string | undefined;
-  albumArtist?: string | undefined;
-  mbExternalId?: string | undefined;
-  knownIds?: readonly DiscoverySource[] | undefined;
-  signal?: AbortSignal | undefined;
-};
-
-export type EnrichmentResponse = {
-  has_content: boolean;
-  mbid: string;
-  genres: string[];
-  year: number;
-  rating: number;
-  rating_votes: number;
-  primary_type: string;
-  secondary_types: string[];
-  external_ids: Record<string, string>;
-  artwork_url: string;
-};
+export type { AlbumTracksRequest, EnrichmentResponse } from '@shared/apiClient';
 
 export type DeezerEnrichmentResponse = {
   has_content: boolean;

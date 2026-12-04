@@ -36,7 +36,8 @@ import { retryOptionsWithJitter } from '@testing/retryOptions';
 import { createPlaybackWrapper, idlePlayback } from '@testing/queryHarness';
 import { testQueue } from '@testing/fakes/queue/testQueue';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
-import { httpFeaturePorts, type FeaturePortSet } from '@/mobile/wiring/httpFeaturePorts';
+import type { FeaturePortSet } from '@/mobile/wiring/httpFeaturePorts';
+import { httpFeaturePorts } from '@testing/testApi';
 
 const navigator: Navigator = {
   push: jest.fn(),

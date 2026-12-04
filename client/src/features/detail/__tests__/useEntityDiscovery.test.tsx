@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
-import { httpDetailPort } from '@features/detail/adapters/http/detailHttp';
+import { httpDetailPort } from '@testing/testApi';
 import { useAlbumDiscovery, useArtistDiscovery } from '@features/detail/view/useEntityDiscovery';
 import type { DetailPort } from '@features/detail/ports/ports';
 import type { DetailWarning } from '@testing/fakes/detail/inMemoryDetailPort';

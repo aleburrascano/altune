@@ -1,9 +1,10 @@
-import { addFavorite, listFavorites, removeFavorite } from '@shared/apiClient';
+import { testApis } from '@testing/testApi';
 import { expectAbortsInFlight } from '@shared/apiClient/__tests__/abortInFlight';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 
 const { __http } = require('@testing/doubles/fetch.js');
+const { addFavorite, listFavorites, removeFavorite } = testApis.favorites;
 
 beforeEach(() => {
   signedInWith();
