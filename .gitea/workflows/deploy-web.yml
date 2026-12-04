@@ -35,7 +35,6 @@ jobs:
         id: staging_build
         env:
           EXPO_PUBLIC_BUILD_COMMIT: ${{ github.sha }}
-          EXPO_PUBLIC_API_URL: https://altune-staging.duckdns.org
           EXPO_PUBLIC_SUPABASE_URL: https://ijyjoyxhwmbmriwzazbx.supabase.co
           EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_Gy-pQWa3S9wIkmwqOitl_A_KwFCR6TL
         run: bash "$WT/scripts/ci/web-build.sh"
@@ -54,7 +53,6 @@ jobs:
         id: prod_build
         env:
           EXPO_PUBLIC_BUILD_COMMIT: ${{ github.sha }}
-          EXPO_PUBLIC_API_URL: https://altune.duckdns.org
           EXPO_PUBLIC_SUPABASE_URL: https://ellvexundmgvbbfqbzau.supabase.co
           EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_aAtjkl3gujVDjTRKWp4q0A_Y17qqnaN
         run: bash "$WT/scripts/ci/web-build.sh"

@@ -38,7 +38,9 @@ function sourceFiles(dir: string): string[] {
 
 describe('apiClient config', () => {
   it('exposes the api base check and the 15s timeout', () => {
-    expect(config.resolveApiBase(undefined, 'dev')).toBe('http://127.0.0.1:8000');
+    expect(config.resolveApiBase({ kind: 'configured', mode: 'dev', value: undefined })).toBe(
+      'http://127.0.0.1:8000',
+    );
     expect(config.REQUEST_TIMEOUT_MS).toBe(15000);
   });
 
@@ -69,34 +71,104 @@ describe('apiClient config', () => {
 
 const CONFIGURED = 'https://altune.duckdns.org';
 
-function installedFor(mode: 'dev' | 'release', pageOrigin: string | null): string {
-  return config.resolveApiBase(config.apiBaseSource(CONFIGURED, mode, pageOrigin), mode);
+type Build = {
+  configured: string | undefined;
+  mode: 'dev' | 'release';
+  surface: config.AppSurface;
+  pageOrigin: string | null;
+};
+
+function installedFor(build: Build): string {
+  return config.resolveApiBase(
+    config.apiBaseSource(build.configured, build.mode, build.surface, build.pageOrigin),
+  );
 }
 
 describe('the API base a build installs', () => {
   it('is the origin that served the page in a release web build', () => {
-    expect(installedFor('release', 'https://altune.app')).toBe('https://altune.app');
+    expect(
+      installedFor({
+        configured: undefined,
+        mode: 'release',
+        surface: 'web',
+        pageOrigin: 'https://altune.app',
+      }),
+    ).toBe('https://altune.app');
+  });
+
+  it('ignores a configured value in a release web build', () => {
+    expect(
+      installedFor({
+        configured: CONFIGURED,
+        mode: 'release',
+        surface: 'web',
+        pageOrigin: 'https://altune.app',
+      }),
+    ).toBe('https://altune.app');
+  });
+
+  it.each([[null], ['']])(
+    'fails at startup in a release web build whose page origin is %p, even with a configured value',
+    (pageOrigin) => {
+      expect(() =>
+        installedFor({ configured: CONFIGURED, mode: 'release', surface: 'web', pageOrigin }),
+      ).toThrow('takes its API base from the page origin');
+    },
+  );
+
+  it('is the loopback default in the static export, which renders with no window and calls nothing', () => {
+    expect(
+      installedFor({
+        configured: CONFIGURED,
+        mode: 'release',
+        surface: 'prerender',
+        pageOrigin: null,
+      }),
+    ).toBe('http://127.0.0.1:8000');
   });
 
   it('is the configured value in a development web build, where Metro serves the page', () => {
-    expect(installedFor('dev', 'http://localhost:8081')).toBe(CONFIGURED);
+    expect(
+      installedFor({
+        configured: CONFIGURED,
+        mode: 'dev',
+        surface: 'web',
+        pageOrigin: 'http://localhost:8081',
+      }),
+    ).toBe(CONFIGURED);
   });
 
-  it('is the configured value on native, which has no page origin', () => {
-    expect(installedFor('release', null)).toBe(CONFIGURED);
+  it('is the configured value on native release, which has no page origin', () => {
+    expect(
+      installedFor({
+        configured: CONFIGURED,
+        mode: 'release',
+        surface: 'native',
+        pageOrigin: null,
+      }),
+    ).toBe(CONFIGURED);
   });
 
-  it('is the configured value when the page origin is empty', () => {
-    expect(installedFor('release', '')).toBe(CONFIGURED);
+  it('still requires the configured value on native release', () => {
+    expect(() =>
+      installedFor({ configured: undefined, mode: 'release', surface: 'native', pageOrigin: null }),
+    ).toThrow('Missing required environment variable EXPO_PUBLIC_API_URL');
   });
 
-  it('still fails at startup for a plaintext page origin on a remote host', () => {
-    expect(() => installedFor('release', 'http://altune.app')).toThrow(
-      'Insecure EXPO_PUBLIC_API_URL "http://altune.app"',
-    );
+  it('fails at startup for a plaintext page origin on a remote host, naming the page origin', () => {
+    expect(() =>
+      installedFor({
+        configured: undefined,
+        mode: 'release',
+        surface: 'web',
+        pageOrigin: 'http://altune.app',
+      }),
+    ).toThrow('Insecure page origin "http://altune.app"');
   });
 
-  it('still fails at startup for a malformed page origin', () => {
-    expect(() => installedFor('release', 'null')).toThrow('Invalid EXPO_PUBLIC_API_URL "null"');
+  it('fails at startup for a malformed page origin, naming the page origin', () => {
+    expect(() =>
+      installedFor({ configured: undefined, mode: 'release', surface: 'web', pageOrigin: 'null' }),
+    ).toThrow('Invalid page origin "null"');
   });
 });

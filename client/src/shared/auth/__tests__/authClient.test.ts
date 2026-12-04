@@ -325,11 +325,7 @@ describe('required configuration', () => {
         .filter((line) => line.length > 0)
         .map((line) => line.split('=')[0]);
 
-      expect(keys).toEqual([
-        'EXPO_PUBLIC_SUPABASE_URL',
-        'EXPO_PUBLIC_SUPABASE_ANON_KEY',
-        'EXPO_PUBLIC_API_URL',
-      ]);
+      expect(keys).toEqual(['EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_ANON_KEY']);
     });
   });
 });

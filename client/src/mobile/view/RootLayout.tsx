@@ -19,7 +19,8 @@ import { useStore } from 'zustand';
 import { publicEnv } from '@/mobile/wiring/publicEnv';
 import { appAuthParts, authIntentClient, createAuthClient, installAuthClient } from '@shared/auth';
 import { onIdentityChange, onSignOut } from '@shared/session';
-import { installBuild, webOrigin } from '@shared/device';
+import { installBuild, isPrerender, isWebPlatform, webOrigin } from '@shared/device';
+import type { AppSurface } from '@shared/apiConfig';
 import { warn } from '@shared/log';
 import { createQueryClient } from '@shared/query';
 import { StagingBanner } from '@/mobile/view/StagingBanner';
@@ -89,11 +90,17 @@ import { createHttpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
 import { PlaybackShortcuts, SystemNavigationBar } from '@/mobile/view/platformExtras';
 import { ScreenViewsBridge, ServerEventsBridge } from '@/mobile/wiring/serverEvents';
 
-const apiClient = createAppApiClient(
-  publicEnv(process.env.EXPO_PUBLIC_API_URL),
-  __DEV__ ? 'dev' : 'release',
-  webOrigin(),
-);
+function appSurface(): AppSurface {
+  if (isPrerender()) return 'prerender';
+  return isWebPlatform() ? 'web' : 'native';
+}
+
+const apiClient = createAppApiClient({
+  apiUrl: publicEnv(process.env.EXPO_PUBLIC_API_URL),
+  mode: __DEV__ ? 'dev' : 'release',
+  surface: appSurface(),
+  pageOrigin: webOrigin(),
+});
 const apis = createApis(apiClient);
 const featurePorts = createHttpFeaturePorts(apis);
 const authPort = createHttpAuthPort({ client: apiClient });
