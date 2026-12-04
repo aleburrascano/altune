@@ -8,6 +8,9 @@ SKIPS=0
 RUN_ID="caddy-routing-$$"
 STAGING=altune-staging.duckdns.org
 PROD=altune.duckdns.org
+PROD_NAMES="altune.app api.altune.app"
+STAGING_NAMES="staging.altune.app api-staging.altune.app"
+WWW=www.altune.app
 API_PATHS="/v1/library /v1/ /health /test/reset /observe/health"
 WORK=$(mktemp -d)
 CURL_IMAGE=curlimages/curl:8.17.0
@@ -171,10 +174,14 @@ inline_script_digest() {
     printf '%s' "$1" | openssl dgst -sha256 -binary | base64
 }
 
+expect_today_routing_on() {
+    expect_api_paths_reach_go_api "$1"
+    expect_body "$1" / "go-api GET /"
+    expect_body "$1" /sign-in "go-api GET /sign-in"
+}
+
 expect_today_routing_on_prod() {
-    expect_api_paths_reach_go_api "$PROD"
-    expect_body "$PROD" / "go-api GET /"
-    expect_body "$PROD" /sign-in "go-api GET /sign-in"
+    expect_today_routing_on "$PROD"
 }
 
 fail() {
@@ -395,6 +402,49 @@ expect_body "$PROD" /updates/assets/abc_-123.js 'bundle bytes'
 [ "$(header_of Cache-Control)" = "public, max-age=31536000, immutable" ] ||
     fail "asset Cache-Control was '$(header_of Cache-Control)'"
 [ "$(fetch_status "$PROD" /updates/assets/missing.js)" = 404 ] || fail "a missing asset did not answer 404"
+
+CASE="altune.app: each prod name routes like its duckdns twin"
+publish_export_prod
+publish_update 1.0.0 ios 'signed manifest'
+printf 'bundle bytes' >"$WORK/web/updates/prod/assets/abc_-123.js"
+for HOST in $PROD_NAMES; do
+    expect_api_paths_reach_go_api "$HOST"
+    expect_body "$HOST" / "<html>prod web index</html>"
+    expect_body "$HOST" /sign-in "<html>prod web sign-in</html>"
+    expect_body "$HOST" /no-such-page "go-api GET /no-such-page"
+    expect_body "$HOST" /updates/assets/abc_-123.js 'bundle bytes'
+    [ "$(fetch_status "$HOST" /updates/manifest)" = 400 ] || fail "$HOST: /updates/manifest without headers did not answer 400"
+    fetch "$HOST" / >/dev/null
+    [ "$(header_of Content-Security-Policy)" = "$(fetch "$PROD" / >/dev/null; header_of Content-Security-Policy)" ] ||
+        fail "$HOST: the web CSP differs from $PROD's"
+done
+
+CASE="altune.app: each staging name routes like its duckdns twin"
+publish_export
+for HOST in $STAGING_NAMES; do
+    expect_api_paths_reach_go_api "$HOST"
+    expect_body "$HOST" / "<html>web index</html>"
+    expect_body "$HOST" /sign-in "<html>web sign-in</html>"
+    expect_body "$HOST" /no-such-page "go-api GET /no-such-page"
+    fetch "$HOST" / >/dev/null
+    [ "$(header_of Content-Security-Policy)" = "$(fetch "$STAGING" / >/dev/null; header_of Content-Security-Policy)" ] ||
+        fail "$HOST: the web CSP differs from $STAGING's"
+done
+
+CASE="altune.app: with the web dir missing, the new names route exactly as before the web tier"
+web_dir_missing_prod
+web_dir_missing
+for HOST in $PROD_NAMES; do
+    expect_today_routing_on "$HOST"
+done
+for HOST in $STAGING_NAMES; do
+    expect_today_routing_on "$HOST"
+done
+
+CASE="altune.app: www permanently redirects to the apex, keeping path and query"
+[ "$(fetch_status "$WWW" "/library?x=1")" = 301 ] || fail "$WWW answered $(fetch_status "$WWW" "/library?x=1"), expected 301"
+fetch "$WWW" "/library?x=1" >/dev/null
+[ "$(header_of Location)" = "https://altune.app/library?x=1" ] || fail "$WWW redirected to '$(header_of Location)'"
 
 skip "mh11: the Supabase redirect allow-list after the change is a superset of before" \
     "web sign-in redirects"

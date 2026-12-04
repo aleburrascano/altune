@@ -1,4 +1,8 @@
-altune.duckdns.org {
+www.altune.app {
+	redir https://altune.app{uri} permanent
+}
+
+altune.duckdns.org, altune.app, api.altune.app {
 	log
 	@notOta not path /updates/*
 	log_skip @notOta
@@ -71,7 +75,7 @@ altune.duckdns.org {
 	}
 }
 
-altune-staging.duckdns.org {
+altune-staging.duckdns.org, staging.altune.app, api-staging.altune.app {
 	redir /overseer /overseer/
 	handle_path /overseer/* {
 		reverse_proxy altune-staging-overseer:8090

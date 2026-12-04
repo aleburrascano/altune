@@ -201,7 +201,7 @@ expect_rc 0
 
 site_imports() {
     awk -v site="$1" '
-        $0 == site " {" { inside = 1; next }
+        ($1 == site || $1 == site ",") && $NF == "{" { inside = 1; next }
         inside && /^}/ { inside = 0 }
         inside && $1 == "import" { print $2 }
     ' "$HERE/Caddyfile"
