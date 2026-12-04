@@ -10,6 +10,7 @@ import {
   isWebPlatform,
   platformName,
   telemetryVersion,
+  isPrerender,
   webOrigin,
 } from '@shared/device';
 
@@ -142,6 +143,12 @@ describe('webOrigin', () => {
       configurable: true,
     });
     expect(webOrigin()).toBeNull();
+  });
+});
+
+describe('isPrerender', () => {
+  it('is false on native, where there is no window either', () => {
+    expect(isPrerender()).toBe(false);
   });
 });
 

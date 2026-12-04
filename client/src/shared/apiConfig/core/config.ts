@@ -17,36 +17,65 @@ function sendsPlaintextOffDevice(value: string): boolean {
   return !ON_DEVICE_AUTHORITY.test(value.slice(INSECURE_SCHEME.length));
 }
 
+const PAGE_ORIGIN_NAME = 'page origin';
+
 export type BuildMode = 'dev' | 'release';
 
-function missingApiBase(mode: BuildMode): string {
-  if (mode === 'dev') return DEFAULT_BASE;
+export type AppSurface = 'web' | 'native' | 'prerender';
+
+export type ApiBaseSource =
+  | { kind: 'configured'; mode: BuildMode; value: string | undefined }
+  | { kind: 'page-origin'; origin: string | null };
+
+function nameOf(source: ApiBaseSource): string {
+  return source.kind === 'configured' ? API_URL_VAR : PAGE_ORIGIN_NAME;
+}
+
+function modeOf(source: ApiBaseSource): BuildMode {
+  return source.kind === 'configured' ? source.mode : 'release';
+}
+
+function valueOf(source: ApiBaseSource): string | null | undefined {
+  return source.kind === 'configured' ? source.value : source.origin;
+}
+
+function missingApiBase(source: ApiBaseSource): string {
+  if (source.kind === 'page-origin') {
+    throw new Error(
+      'A release web build takes its API base from the page origin, and there is none',
+    );
+  }
+  if (source.mode === 'dev') return DEFAULT_BASE;
   throw new Error(`Missing required environment variable ${API_URL_VAR}`);
 }
 
-function assertWellFormed(value: string): void {
+function assertWellFormed(value: string, source: ApiBaseSource): void {
   if (API_BASE_SHAPE.test(value)) return;
-  throw new Error(`Invalid ${API_URL_VAR} "${value}": expected http(s)://host[:port][/path]`);
+  throw new Error(`Invalid ${nameOf(source)} "${value}": expected http(s)://host[:port][/path]`);
 }
 
-function assertSecure(value: string, mode: BuildMode): void {
-  if (mode === 'dev' || !sendsPlaintextOffDevice(value)) return;
+function assertSecure(value: string, source: ApiBaseSource): void {
+  if (modeOf(source) === 'dev' || !sendsPlaintextOffDevice(value)) return;
   throw new Error(
-    `Insecure ${API_URL_VAR} "${value}": a release build requires https:// for a remote host`,
+    `Insecure ${nameOf(source)} "${value}": a release build requires https:// for a remote host`,
   );
 }
 
-export function resolveApiBase(value: string | undefined, mode: BuildMode): string {
-  if (value == null || value === '') return missingApiBase(mode);
-  assertWellFormed(value);
-  assertSecure(value, mode);
+export function resolveApiBase(source: ApiBaseSource): string {
+  const value = valueOf(source);
+  if (value == null || value === '') return missingApiBase(source);
+  assertWellFormed(value, source);
+  assertSecure(value, source);
   return value;
 }
 
 export function apiBaseSource(
   configured: string | undefined,
   mode: BuildMode,
+  surface: AppSurface,
   pageOrigin: string | null,
-): string | undefined {
-  return mode === 'release' && pageOrigin != null && pageOrigin !== '' ? pageOrigin : configured;
+): ApiBaseSource {
+  if (surface === 'prerender') return { kind: 'configured', mode: 'dev', value: undefined };
+  if (mode === 'release' && surface === 'web') return { kind: 'page-origin', origin: pageOrigin };
+  return { kind: 'configured', mode, value: configured };
 }

@@ -4,4 +4,4 @@ export {
   apiBaseSource,
   resolveApiBase,
 } from '@shared/apiConfig/core/config';
-export type { BuildMode } from '@shared/apiConfig/core/config';
+export type { ApiBaseSource, AppSurface, BuildMode } from '@shared/apiConfig/core/config';
