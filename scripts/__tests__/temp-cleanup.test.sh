@@ -34,7 +34,7 @@ run_in_clean_tmp acq-debug-test bash "$HERE/__tests__/acq-debug.test.sh"
 mkdir -p "$SCRATCH/bin"
 printf '#!/bin/sh\nexit 22\n' >"$SCRATCH/bin/curl"
 chmod +x "$SCRATCH/bin/curl"
-run_in_clean_tmp deploy-web-smoke env PATH="$SCRATCH/bin:$PATH" BASE_URL=http://127.0.0.1:1 SHA=0 ENTRY=x bash "$HERE/ci/deploy-web-smoke.sh"
+run_in_clean_tmp deploy-web-smoke env PATH="$SCRATCH/bin:$PATH" HOSTS=127.0.0.1:1 SHA=0 ENTRY=x bash "$HERE/ci/deploy-web-smoke.sh"
 [ "$CODE" != 0 ] || fail "deploy-web-smoke.sh must fail when the site does not answer"
 
 if [ "$FAILURES" -gt 0 ]; then
