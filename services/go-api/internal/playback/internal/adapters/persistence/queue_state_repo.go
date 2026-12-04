@@ -295,12 +295,8 @@ type PostgresDeletedIdentityRepository struct {
 	pool DeletedUserDataDB
 }
 
-func NewPostgresDeletedIdentityRepository(pool DeletedUserDataDB, opts ...func(*PostgresDeletedIdentityRepository)) *PostgresDeletedIdentityRepository {
-	r := &PostgresDeletedIdentityRepository{pool: pool}
-	for _, opt := range opts {
-		opt(r)
-	}
-	return r
+func NewPostgresDeletedIdentityRepository(pool DeletedUserDataDB) *PostgresDeletedIdentityRepository {
+	return &PostgresDeletedIdentityRepository{pool: pool}
 }
 
 const listOwnersWithoutIdentityOp = "list owners without identity"

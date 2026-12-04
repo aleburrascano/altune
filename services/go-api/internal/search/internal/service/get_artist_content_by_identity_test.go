@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
+	"altune/go-api/internal/search/searchtest"
 	"altune/go-api/internal/shared/clock"
 	"context"
 	"testing"
@@ -25,10 +26,10 @@ func TestFanOutByIdentity_SlowProviderIsCutOffAtTheTenSecondDeadline(t *testing.
 			},
 		}
 		store := &memory.FakeIdentityStore{Mbid: "mbid-che", Xref: map[domain.ProviderKey]string{"deezer": "d1", "itunes": "i1"}}
-		svc := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{
+		svc := searchtest.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{
 			domain.ProviderDeezer: fast,
 			domain.ProviderITunes: slow,
-		}, memory.ArtistIdentities(store))
+		}, searchtest.ArtistIdentities(store))
 
 		start := clock.Now()
 		resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "d1", nil, 50)

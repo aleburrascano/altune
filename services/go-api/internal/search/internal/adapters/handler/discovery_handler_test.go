@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
+	"altune/go-api/internal/search/searchtest"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/ids"
@@ -173,24 +174,24 @@ func buildDiscoveryRouter(t *testing.T,
 	if historyRepo != nil {
 		withHistory = func(c *service.Collaborators) { c.History = historyRepo }
 	}
-	searchSvc := memory.NewSearchServiceWith(t, bg, providers, cb, withHistory)
+	searchSvc := searchtest.NewSearchServiceWith(t, bg, providers, cb, withHistory)
 	historySvc := memory.NewListHistory(t, historyRepo)
 	clearHistorySvc := memory.NewClearHistory(t, historyRepo)
 
 	var albumSvc *service.GetAlbumTracksService
 	if albumProviders != nil {
-		albumSvc = memory.NewAlbumTracks(t, albumProviders)
+		albumSvc = searchtest.NewAlbumTracks(t, albumProviders)
 	}
 
 	var artistSvc *service.GetArtistContentService
 	if artistProviders != nil {
-		artistSvc = memory.NewArtistContent(t, artistProviders)
+		artistSvc = searchtest.NewArtistContent(t, artistProviders)
 	}
 
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
 		Search:        searchSvc,
 		History:       historySvc,
-		RecordHistory: memory.NewHistoryRecorder(t, historyRepo),
+		RecordHistory: searchtest.NewHistoryRecorder(t, historyRepo),
 		ClearHistory:  clearHistorySvc,
 		Album:         albumSvc,
 		Artist:        artistSvc,
@@ -229,8 +230,8 @@ func (nopEventStore) Append(context.Context, domain.InteractionEvent) error { re
 
 func TestHandleRecordEvent_ServiceValidation(t *testing.T) {
 	bg := memory.NewTracker(t)
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{
-		Search: memory.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
+		Search: searchtest.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
 		Event:  memory.NewRecordEvent(t, nopEventStore{}),
 	}), clock.Now)
 	router := chi.NewRouter()
@@ -259,8 +260,8 @@ func TestHandleRecordEvent_ServiceValidation(t *testing.T) {
 func TestHandleRecordEvent_StoresTheCorrelationId(t *testing.T) {
 	store := &recordingEventStore{}
 	bg := memory.NewTracker(t)
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{
-		Search: memory.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
+		Search: searchtest.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
 		Event:  memory.NewRecordEvent(t, store),
 	}), clock.Now)
 	router := chi.NewRouter()
@@ -279,8 +280,8 @@ func TestHandleRecordEvent_StoresTheCorrelationId(t *testing.T) {
 func TestHandleRecordEvent_DropsAnOversizedCorrelationId(t *testing.T) {
 	store := &recordingEventStore{}
 	bg := memory.NewTracker(t)
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{
-		Search: memory.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
+		Search: searchtest.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
 		Event:  memory.NewRecordEvent(t, store),
 	}), clock.Now)
 	router := chi.NewRouter()
@@ -634,7 +635,7 @@ func mustEnrichment(svc *service.DetailsService, err error) *service.DetailsServ
 }
 
 func buildEnrichmentRouter(t *testing.T, svc handler.Enricher) chi.Router {
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Enrich: svc}), clock.Now)
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Enrich: svc}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
 	r.Mount("/discovery", h.Routes())
@@ -715,7 +716,7 @@ func buildRelatedRouter(t testing.TB, provider *fakeRelatedTracksProvider) chi.R
 	svc := memory.NewRelatedTracks(t, map[string]ports.RelatedTracksProvider{
 		"soundcloud": provider,
 	})
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Related: svc}), clock.Now)
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Related: svc}), clock.Now)
 
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)

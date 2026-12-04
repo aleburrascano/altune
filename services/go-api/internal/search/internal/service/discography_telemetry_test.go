@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
+	"altune/go-api/internal/search/searchtest"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
@@ -61,7 +62,7 @@ func observeDiscography(t *testing.T, albums map[domain.ProviderName][]domain.Se
 		known[name] = name.String() + "-che"
 	}
 	store := newRecordingEventStore()
-	svc := memory.NewArtistContent(t, albumsFrom(albums), memory.ArtistEvents(store, bg))
+	svc := searchtest.NewArtistContent(t, albumsFrom(albums), searchtest.ArtistEvents(store, bg))
 	if _, err := svc.GetAlbums(t.Context(), domain.ProviderSpotify, "abc123", known, 50); err != nil {
 		t.Fatalf("GetAlbums: %v", err)
 	}
@@ -94,7 +95,7 @@ func noDiscographyObserverLeavesTheAlbumsAnswerUnchanged(t *testing.T) {
 	}
 	store := newRecordingEventStore()
 
-	observed := fetch(memory.NewArtistContent(t, albumsFrom(albums), memory.ArtistEvents(store, memory.NewTracker(t))))
+	observed := fetch(searchtest.NewArtistContent(t, albumsFrom(albums), searchtest.ArtistEvents(store, memory.NewTracker(t))))
 	store.next(t)
 	silent, err := service.NewGetArtistContentService(albumsFrom(albums), map[domain.ProviderName]ports.AlbumContentProvider{}, service.SeedPathIdentity{}, service.NoAnchoring{}, service.NoDiscographyObserver{}, service.NewCircuitBreaker(clock.Now))
 	if err != nil {
@@ -189,7 +190,7 @@ func discographyEmitLogs(t *testing.T, appendErr error) string {
 	albums := map[domain.ProviderName][]domain.SearchResult{
 		domain.ProviderSpotify: {memory.AlbumFrom(domain.ProviderSpotify, "sp-a", "Fully Loaded")},
 	}
-	svc := memory.NewArtistContent(t, albumsFrom(albums), memory.ArtistEvents(store, bg))
+	svc := searchtest.NewArtistContent(t, albumsFrom(albums), searchtest.ArtistEvents(store, bg))
 	if _, err := svc.GetAlbums(t.Context(), domain.ProviderSpotify, "abc123", map[domain.ProviderName]string{domain.ProviderSpotify: "sp-che"}, 50); err != nil {
 		t.Fatalf("GetAlbums: %v", err)
 	}
@@ -218,7 +219,7 @@ func (s panickingEventStore) Append(context.Context, domain.InteractionEvent) er
 func TestDiscographyEmit_BestEffortContainsPanic(t *testing.T) {
 	bg := memory.NewTracker(t)
 	store := panickingEventStore{asked: make(chan struct{})}
-	svc := identityFanOut(t, func(domain.ProviderName) bool { return false }, memory.ArtistEvents(store, bg))
+	svc := identityFanOut(t, func(domain.ProviderName) bool { return false }, searchtest.ArtistEvents(store, bg))
 
 	resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "id-deezer", nil, 50)
 	if err != nil {

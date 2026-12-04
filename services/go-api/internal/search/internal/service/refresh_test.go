@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
+	"altune/go-api/internal/search/searchtest"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/errtest"
 	"context"
@@ -56,7 +57,7 @@ func recordedDueStore(due ...ports.UnreleasedDueArtist) *dueStore {
 
 func refreshService(t *testing.T, genius ports.GeniusSongCatalog, store *dueStore) *service.UnreleasedService {
 	cfg := service.UnreleasedConfig{MaxPages: 1, MaxDetails: 10, DetailConcurrency: 2, Wait: time.Second}
-	return memory.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, cfg, memory.UnreleasedWiring(t, service.NoUnreleasedCache{}, memory.UnreleasedStored(store))))
+	return searchtest.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, cfg, searchtest.UnreleasedWiring(t, service.NoUnreleasedCache{}, searchtest.UnreleasedStored(store))))
 }
 
 func TestService_RefreshDue_RebuildsExactlyTheArtistsDueReturns(t *testing.T) {

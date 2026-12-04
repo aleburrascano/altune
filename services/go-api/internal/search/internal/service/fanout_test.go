@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
+	"altune/go-api/internal/search/searchtest"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
@@ -40,7 +41,7 @@ func TestFanOut_PerProviderTimeoutOverride(t *testing.T) {
 		Provider: domain.ProviderDeezer, Delay: 80 * time.Millisecond,
 		Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)},
 	}
-	svc := memory.NewSearchServiceSettings(t, bg, []ports.SearchProvider{slow, normal}, service.NewCircuitBreaker(clock.Now), slow.timeouts())
+	svc := searchtest.NewSearchServiceSettings(t, bg, []ports.SearchProvider{slow, normal}, service.NewCircuitBreaker(clock.Now), slow.timeouts())
 
 	results, statuses := inspect(t, svc, t.Context())
 
@@ -62,7 +63,7 @@ func TestFanOut_TimeoutRecordsBreakerFailure(t *testing.T) {
 		timeout:      10 * time.Millisecond,
 	}
 	cb := service.NewCircuitBreaker(clock.Now)
-	svc := memory.NewSearchServiceSettings(t, bg, []ports.SearchProvider{slow}, cb, slow.timeouts())
+	svc := searchtest.NewSearchServiceSettings(t, bg, []ports.SearchProvider{slow}, cb, slow.timeouts())
 
 	inspect(t, svc, t.Context())
 
@@ -84,7 +85,7 @@ func TestFanOut_OpenBreakerSkipsProviderEntirely(t *testing.T) {
 	}
 	cb := service.NewCircuitBreaker(clock.Now)
 	openBreaker(t, cb, domain.ProviderITunes)
-	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{skipped, good}, cb)
+	svc := searchtest.NewSearchService(t, bg, []ports.SearchProvider{skipped, good}, cb)
 
 	results, statuses := inspect(t, svc, t.Context())
 
@@ -119,7 +120,7 @@ func TestFanOut_ManyProvidersDeterministicSlotOrder(t *testing.T) {
 			},
 		}
 	}
-	svc := memory.NewSearchService(t, bg, providers, service.NewCircuitBreaker(clock.Now))
+	svc := searchtest.NewSearchService(t, bg, providers, service.NewCircuitBreaker(clock.Now))
 
 	results, statuses := inspect(t, svc, t.Context())
 
@@ -178,7 +179,7 @@ func TestFanOut_BreakerCountsOnlyHealthFailures(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			cb := service.NewCircuitBreaker(clock.Now)
-			svc := memory.NewSearchService(t, bg, []ports.SearchProvider{&memory.FakeProvider{Provider: domain.ProviderITunes, Err: tc.err}}, cb)
+			svc := searchtest.NewSearchService(t, bg, []ports.SearchProvider{&memory.FakeProvider{Provider: domain.ProviderITunes, Err: tc.err}}, cb)
 
 			_, statuses := inspect(t, svc, t.Context())
 
@@ -194,7 +195,7 @@ func TestFanOut_BreakerCountsOnlyHealthFailures(t *testing.T) {
 
 func TestFanOut_QueueShedReportsTimeout(t *testing.T) {
 	bg := memory.NewTracker(t)
-	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{&memory.FakeProvider{Provider: domain.ProviderITunes, Err: errQueueShed}}, service.NewCircuitBreaker(clock.Now))
+	svc := searchtest.NewSearchService(t, bg, []ports.SearchProvider{&memory.FakeProvider{Provider: domain.ProviderITunes, Err: errQueueShed}}, service.NewCircuitBreaker(clock.Now))
 
 	_, statuses := inspect(t, svc, t.Context())
 
@@ -207,7 +208,7 @@ func TestFanOut_QueueShedProbeReleasesSlot(t *testing.T) {
 	bg := memory.NewTracker(t)
 	cb := service.NewCircuitBreaker(clock.Now)
 	tripToHalfOpenWindow(t, cb, domain.ProviderITunes)
-	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{&memory.FakeProvider{Provider: domain.ProviderITunes, Err: errQueueShed}}, cb)
+	svc := searchtest.NewSearchService(t, bg, []ports.SearchProvider{&memory.FakeProvider{Provider: domain.ProviderITunes, Err: errQueueShed}}, cb)
 
 	_, statuses := inspect(t, svc, t.Context())
 
@@ -229,7 +230,7 @@ func (p *ignoresCtxProvider) Search(ctx context.Context, _ string, _ map[domain.
 func TestFanOut_BudgetCutOffUnclassifiedErrorStillCounts(t *testing.T) {
 	bg := memory.NewTracker(t)
 	cb := service.NewCircuitBreaker(clock.Now)
-	svc := memory.NewSearchServiceSettings(t, bg, []ports.SearchProvider{&ignoresCtxProvider{memory.FakeProvider{Provider: domain.ProviderITunes}}}, cb, service.SearchSettings{ProviderTimeouts: map[domain.ProviderName]time.Duration{domain.ProviderITunes: 5 * time.Millisecond}})
+	svc := searchtest.NewSearchServiceSettings(t, bg, []ports.SearchProvider{&ignoresCtxProvider{memory.FakeProvider{Provider: domain.ProviderITunes}}}, cb, service.SearchSettings{ProviderTimeouts: map[domain.ProviderName]time.Duration{domain.ProviderITunes: 5 * time.Millisecond}})
 
 	inspect(t, svc, t.Context())
 
@@ -252,7 +253,7 @@ func TestFanOut_PartialKindsKeepResultsButAreNeverCached(t *testing.T) {
 	p := &partialKindsProvider{memory.CountingProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}}
 	breaker := service.NewCircuitBreaker(clock.Now)
 	slates := memory.NewFakeResultCache()
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, breaker, func(c *service.Collaborators) { c.ResultCache = slates; c.ProviderCache = newFakeProviderCache() })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, breaker, func(c *service.Collaborators) { c.ResultCache = slates; c.ProviderCache = newFakeProviderCache() })
 
 	out := runSearch(t, svc, "humble")
 	runSearch(t, svc, "humble")
@@ -323,7 +324,7 @@ func TestDeadline_AnswersWithoutTheSlowProvider(t *testing.T) {
 	fast := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
 	slow := newLateProvider(domain.ProviderSpotify, memory.DeezerTrack("Humble", "Skrillex", 70))
 	slates := memory.NewFakeResultCache()
-	svc := memory.NewSearchServiceConfigured(t, bg, []ports.SearchProvider{fast, slow}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ResultCache = slates }, service.SearchSettings{Deadline: 20 * time.Millisecond, ProviderTimeouts: lateProviderTimeouts})
+	svc := searchtest.NewSearchServiceConfigured(t, bg, []ports.SearchProvider{fast, slow}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ResultCache = slates }, service.SearchSettings{Deadline: 20 * time.Millisecond, ProviderTimeouts: lateProviderTimeouts})
 	t.Cleanup(func() { close(slow.release); bg.Wait() })
 
 	out := runSearch(t, svc, "humble")
@@ -347,7 +348,7 @@ func TestDeadline_LateAnswerServesTheNextSearch(t *testing.T) {
 	fast := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
 	slow := newLateProvider(domain.ProviderSpotify, memory.DeezerTrack("Humble", "Skrillex", 70))
 	slates := memory.NewFakeResultCache()
-	svc := memory.NewSearchServiceConfigured(t, bg, []ports.SearchProvider{fast, slow}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ResultCache = slates; c.ProviderCache = newFakeProviderCache() }, service.SearchSettings{Deadline: 20 * time.Millisecond, ProviderTimeouts: lateProviderTimeouts})
+	svc := searchtest.NewSearchServiceConfigured(t, bg, []ports.SearchProvider{fast, slow}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ResultCache = slates; c.ProviderCache = newFakeProviderCache() }, service.SearchSettings{Deadline: 20 * time.Millisecond, ProviderTimeouts: lateProviderTimeouts})
 
 	runSearch(t, svc, "humble")
 	close(slow.release)
@@ -369,7 +370,7 @@ func TestDeadline_WaitsPastItUntilSomethingArrives(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		bg := memory.NewTracker(t)
 		slow := newLateProvider(domain.ProviderSpotify, memory.DeezerTrack("Humble", "Skrillex", 70))
-		svc := memory.NewSearchServiceSettings(t, bg, []ports.SearchProvider{slow}, service.NewCircuitBreaker(clock.Now), service.SearchSettings{Deadline: time.Millisecond, ProviderTimeouts: lateProviderTimeouts})
+		svc := searchtest.NewSearchServiceSettings(t, bg, []ports.SearchProvider{slow}, service.NewCircuitBreaker(clock.Now), service.SearchSettings{Deadline: time.Millisecond, ProviderTimeouts: lateProviderTimeouts})
 		done := make(chan *service.SearchOutput, 1)
 		go func() { done <- runSearch(t, svc, "humble") }()
 		waitFor(t, slow.started, "the provider call to start")
@@ -397,7 +398,7 @@ func TestDeadline_WaitsPastItUntilSomethingArrives(t *testing.T) {
 func TestDeadline_CallerGoneBeforeTheAnswerStopsTheProviders(t *testing.T) {
 	bg := memory.NewTracker(t)
 	slow := newLateProvider(domain.ProviderSpotify)
-	svc := memory.NewSearchServiceSettings(t, bg, []ports.SearchProvider{slow}, service.NewCircuitBreaker(clock.Now), service.SearchSettings{Deadline: time.Second, ProviderTimeouts: lateProviderTimeouts})
+	svc := searchtest.NewSearchServiceSettings(t, bg, []ports.SearchProvider{slow}, service.NewCircuitBreaker(clock.Now), service.SearchSettings{Deadline: time.Second, ProviderTimeouts: lateProviderTimeouts})
 	ctx, cancel := context.WithCancel(t.Context())
 	returned := make(chan struct{})
 	go func() {
@@ -429,7 +430,7 @@ func TestFanOut_CanceledHalfOpenProbeDoesNotBlackholeProvider(t *testing.T) {
 		Delay:    time.Minute,
 		Results:  []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)},
 	}
-	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{p}, cb)
+	svc := searchtest.NewSearchService(t, bg, []ports.SearchProvider{p}, cb)
 
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})

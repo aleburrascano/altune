@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
+	"altune/go-api/internal/search/searchtest"
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/clock/clocktest"
@@ -57,7 +58,7 @@ func TestService_EndToEnd_MergesAndRanks(t *testing.T) {
 	p1 := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{trackP1, album}}
 	p2 := &memory.FakeProvider{Provider: domain.ProviderITunes, Results: []domain.SearchResult{trackP2}}
 
-	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{p1, p2}, service.NewCircuitBreaker(clock.Now))
+	svc := searchtest.NewSearchService(t, bg, []ports.SearchProvider{p1, p2}, service.NewCircuitBreaker(clock.Now))
 	out := runSearch(t, svc, "humble")
 
 	if len(out.Results) != 2 {
@@ -79,7 +80,7 @@ func TestService_PartialOnProviderError(t *testing.T) {
 	good := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
 	bad := &memory.FakeProvider{Provider: domain.ProviderITunes, Err: errors.New("boom")}
 
-	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{good, bad}, service.NewCircuitBreaker(clock.Now))
+	svc := searchtest.NewSearchService(t, bg, []ports.SearchProvider{good, bad}, service.NewCircuitBreaker(clock.Now))
 	out := runSearch(t, svc, "humble")
 
 	if !out.Partial {
@@ -96,7 +97,7 @@ func TestService_RanksExactTitleFirst(t *testing.T) {
 	partial := memory.DeezerTrack("Humble Beginnings", "Someone Else", 99)
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{partial, exact}}
 
-	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
+	svc := searchtest.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
 	out := runSearch(t, svc, "humble")
 
 	if len(out.Results) == 0 || out.Results[0].Title != "HUMBLE." {
@@ -108,7 +109,7 @@ func TestFanOut_CanceledParentDoesNotRecordBreakerFailure(t *testing.T) {
 	bg := memory.NewTracker(t)
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Delay: 50 * time.Millisecond}
 	cb := service.NewCircuitBreaker(clock.Now)
-	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{p}, cb)
+	svc := searchtest.NewSearchService(t, bg, []ports.SearchProvider{p}, cb)
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -140,7 +141,7 @@ func TestService_PanickingProviderDoesNotKillSearch(t *testing.T) {
 	good := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
 	bad := &panickingProvider{name: domain.ProviderITunes}
 	cb := service.NewCircuitBreaker(clock.Now)
-	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{good, bad}, cb)
+	svc := searchtest.NewSearchService(t, bg, []ports.SearchProvider{good, bad}, cb)
 
 	out := runSearch(t, svc, "humble")
 
@@ -172,7 +173,7 @@ func TestService_LimitTruncates(t *testing.T) {
 		results = append(results, memory.DeezerTrack("Song", "Artist "+string(rune('A'+i)), float64(50-i)))
 	}
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: results}
-	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
+	svc := searchtest.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
 
 	q, err := domain.NewSearchQuery("song", map[domain.ResultKind]bool{domain.ResultKindTrack: true}, 3)
 	if err != nil {
@@ -202,7 +203,7 @@ func TestPersistHistory_SavesEntryAndTrimsToRing(t *testing.T) {
 		},
 	}
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.History = repo })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.History = repo })
 
 	user := memory.NewUser()
 	if _, err := svc.ExecuteRecorded(t.Context(), user, memory.NewQuery(t, "  Humble  ")); err != nil {
@@ -228,7 +229,7 @@ func TestPersistHistory_SkippedWhenNotRequested(t *testing.T) {
 		},
 	}
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.History = repo })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.History = repo })
 	runSearch(t, svc, "humble")
 }
 
@@ -245,7 +246,7 @@ func TestPersistHistory_InsertFailureToleratedAndSkipsTrim(t *testing.T) {
 		},
 	}
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.History = repo })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.History = repo })
 
 	out, err := svc.ExecuteRecorded(t.Context(), memory.NewUser(), memory.NewQuery(t, "humble"))
 	if err != nil {
@@ -267,7 +268,7 @@ func TestPersistHistory_TrimFailureTolerated(t *testing.T) {
 		},
 	}
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.History = repo })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.History = repo })
 
 	if _, err := svc.ExecuteRecorded(t.Context(), memory.NewUser(), memory.NewQuery(t, "humble")); err != nil {
 		t.Fatalf("a trim failure must never fail the search: %v", err)
@@ -278,7 +279,7 @@ func TestLaunchBackground_PanicRecovered(t *testing.T) {
 	bg := memory.NewTracker(t)
 	store := &memory.PanickingEventStore{}
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Events = store })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Events = store })
 
 	out := runSearch(t, svc, "humble")
 	bg.Wait()
@@ -299,7 +300,7 @@ func TestEmitSearchEvent_PayloadShape(t *testing.T) {
 		results = append(results, memory.DeezerTrack("Humble Take "+string(rune('A'+i)), "Artist", float64(100-i)))
 	}
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: results}
-	svc := memory.NewSearchServiceConfigured(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Events = store }, service.SearchSettings{ExplorationRate: 1.0})
+	svc := searchtest.NewSearchServiceConfigured(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Events = store }, service.SearchSettings{ExplorationRate: 1.0})
 
 	user := memory.NewUser()
 	out, err := svc.Execute(t.Context(), user, memory.NewQuery(t, "humble"))
@@ -359,7 +360,7 @@ func TestEmitSearchEvent_ZeroResultPayload(t *testing.T) {
 	bg := memory.NewTracker(t)
 	store := &memory.FakeEventStore{}
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: nil}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Events = store })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Events = store })
 
 	runSearch(t, svc, "zxqv")
 	bg.Wait()
@@ -391,7 +392,7 @@ func TestRankVariantsForEval_WithAndWithoutReshape(t *testing.T) {
 		memory.DeezerTrack("Humble Five", "Other Artist", 50),
 	}
 	p := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: results}
-	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
+	svc := searchtest.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
 
 	with, without := svc.RankVariantsForEval(t.Context(), memory.NewQuery(t, "humble"))
 
@@ -423,7 +424,7 @@ func TestInspectSearch_BypassesResultCacheAndTruncates(t *testing.T) {
 	}
 	p := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: results}
 	cache := memory.NewFakeResultCache()
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ResultCache = cache })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ResultCache = cache })
 
 	runSearch(t, svc, "humble")
 	if p.Calls != 1 || cache.Sets != 1 {
@@ -446,7 +447,7 @@ func TestInspectSearch_BypassesResultCacheAndTruncates(t *testing.T) {
 
 func TestMaybeExplore_FewerThanTwoResultsNeverExplores(t *testing.T) {
 	bg := memory.NewTracker(t)
-	svc := memory.NewSearchServiceSettings(t, bg, nil, service.NewCircuitBreaker(clock.Now), service.SearchSettings{ExplorationRate: 1.0})
+	svc := searchtest.NewSearchServiceSettings(t, bg, nil, service.NewCircuitBreaker(clock.Now), service.SearchSettings{ExplorationRate: 1.0})
 	one := []domain.SearchResult{memory.NewResult(0, "solo")}
 	if _, explored := svc.MaybeExplore(one); explored {
 		t.Error("a single result cannot be reordered — must not count as explored")
@@ -476,7 +477,7 @@ func TestMaybeExplore_ShufflesByTheGivenDrawsAndStaysPutWhenTheDrawMissesTheRate
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			svc := memory.NewSearchServiceConfigured(t, bg, nil, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ExplorationDraw = tc.draws }, service.SearchSettings{ExplorationRate: 0.5})
+			svc := searchtest.NewSearchServiceConfigured(t, bg, nil, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ExplorationDraw = tc.draws }, service.SearchSettings{ExplorationRate: 0.5})
 
 			got, explored := svc.MaybeExplore(three)
 
@@ -562,7 +563,7 @@ func TestNewService_AllAbsentCollaboratorsServeASearchUnchanged(t *testing.T) {
 func rankedArtists(t *testing.T, providers []ports.SearchProvider, settings service.SearchSettings) []string {
 	t.Helper()
 	bg := memory.NewTracker(t)
-	return memory.Subtitles(runSearch(t, memory.NewSearchServiceSettings(t, bg, providers, service.NewCircuitBreaker(clock.Now), settings), "humble").Results)
+	return memory.Subtitles(runSearch(t, searchtest.NewSearchServiceSettings(t, bg, providers, service.NewCircuitBreaker(clock.Now), settings), "humble").Results)
 }
 
 func TestWithTailDemotion_RanksAnUnidentifiedSoundCloudTrackLast(t *testing.T) {
@@ -631,7 +632,7 @@ func pagingService(t *testing.T, slates ...[]domain.SearchResult) (*service.Sear
 	bg := memory.NewTracker(t)
 	drifting := &driftingProvider{name: domain.ProviderDeezer, slates: slates}
 	down := &memory.CountingProvider{Provider: domain.ProviderITunes, Err: errors.New("upstream down")}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{drifting, down}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{drifting, down}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
 		cache := memory.NewFakeResultCache()
 		c.ResultCache, c.HeldSlates = cache, cache
 	})
@@ -741,7 +742,7 @@ func TestService_Execute_DoesNotLogQueryText(t *testing.T) {
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{
 		memory.Track("Clinic", "Someone", domain.ProviderDeezer),
 	}}
-	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
+	svc := searchtest.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
 	runSearch(t, svc, raw)
 
 	logged := buf.String()
@@ -807,7 +808,7 @@ func runExecuteAs(
 		},
 	}
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: results}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Events = store; c.Favorites = favs; c.History = history })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Events = store; c.Favorites = favs; c.History = history })
 	if _, err := svc.ExecuteRecorded(t.Context(), user, memory.NewQuery(t, "humble")); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -817,7 +818,7 @@ func runExecuteAs(
 
 func TestMaybeExplore_DisabledIsInert(t *testing.T) {
 	bg := memory.NewTracker(t)
-	svc := memory.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now))
+	svc := searchtest.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now))
 	in := []domain.SearchResult{memory.NewResult(0, "a"), memory.NewResult(0, "b"), memory.NewResult(0, "c")}
 	out, explored := svc.MaybeExplore(in)
 	if explored {
@@ -836,7 +837,7 @@ func TestIngestVocabulary_UsesOrganicOrderNotExploredShuffle(t *testing.T) {
 	}
 	newSvc := func(store *memory.FakeVocabularyStore, settings service.SearchSettings) *service.SearchService {
 		p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: results}
-		return memory.NewSearchServiceConfigured(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = store }, settings)
+		return searchtest.NewSearchServiceConfigured(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = store }, settings)
 	}
 	capture := func(store *memory.FakeVocabularyStore) *[]string {
 		var mu sync.Mutex
@@ -883,7 +884,7 @@ func TestIngestVocabulary_UsesOrganicOrderNotExploredShuffle(t *testing.T) {
 
 func TestMaybeExplore_AlwaysExploresClonesAndKeepsMembers(t *testing.T) {
 	bg := memory.NewTracker(t)
-	svc := memory.NewSearchServiceSettings(t, bg, nil, service.NewCircuitBreaker(clock.Now), service.SearchSettings{ExplorationRate: 1.0})
+	svc := searchtest.NewSearchServiceSettings(t, bg, nil, service.NewCircuitBreaker(clock.Now), service.SearchSettings{ExplorationRate: 1.0})
 	in := []domain.SearchResult{memory.NewResult(0, "a"), memory.NewResult(0, "b"), memory.NewResult(0, "c")}
 	out, explored := svc.MaybeExplore(in)
 
@@ -908,7 +909,7 @@ func expiringSlateService(t *testing.T, slates ...[]domain.SearchResult) (*servi
 	drifting := &driftingProvider{name: domain.ProviderDeezer, slates: slates}
 	down := &memory.CountingProvider{Provider: domain.ProviderITunes, Err: errors.New("upstream down")}
 	heldCache := memory.NewFakeResultCache()
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{drifting, down}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ResultCache = memory.NewFakeResultCache(); c.HeldSlates = heldCache })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{drifting, down}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ResultCache = memory.NewFakeResultCache(); c.HeldSlates = heldCache })
 	return svc, drifting, heldCache
 }
 
@@ -960,7 +961,7 @@ func TestService_SearchEmitsActivityWithoutQueryText(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	feed := &memory.RecordingActivityFeed{}
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Alright", "Kendrick Lamar", 80)}}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Events = store; c.Activity = feed })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Events = store; c.Activity = feed })
 
 	runSearch(t, svc, "alright")
 	bg.Wait()
@@ -973,7 +974,7 @@ func TestService_SearchEmitsActivityWithoutQueryText(t *testing.T) {
 func TestService_ExecutePageReportsWhetherTheSlateCameFromCache(t *testing.T) {
 	bg := memory.NewTracker(t)
 	p := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ResultCache = memory.NewFakeResultCache() })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ResultCache = memory.NewFakeResultCache() })
 	userId := memory.NewUser()
 
 	fresh := searchPage(t, svc, userId, "humble", 0, 5, ids.EntityId{})
@@ -1022,7 +1023,7 @@ func newCollapseService(t *testing.T, release chan struct{}) (*service.SearchSer
 		FakeProvider: memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}},
 		release:      release,
 	}
-	return memory.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now)), p
+	return searchtest.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now)), p
 }
 
 func TestService_Search_ColdStampedeSharesOneFanOut(t *testing.T) {
@@ -1103,9 +1104,9 @@ func TestService_PanicBelowResolveColdDegradesToPartial(t *testing.T) {
 		Delay:    150 * time.Millisecond,
 	}
 	cache := memory.NewFakeResultCache()
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
 		c.ResultCache = cache
-		c.Artwork = memory.NewArtworkFill(t, bg, memory.UseArtworkLookup(&memory.ArtworkLookup{}), memory.UseIdentityStore(panickingIdentityStore{}))
+		c.Artwork = searchtest.NewArtworkFill(t, bg, searchtest.UseArtworkLookup(&memory.ArtworkLookup{}), searchtest.UseIdentityStore(panickingIdentityStore{}))
 	})
 
 	const callers = 2
@@ -1191,7 +1192,7 @@ func waitFor(t *testing.T, ch <-chan struct{}, what string) {
 func TestService_Search_LastCallerCancelStopsProviderCalls(t *testing.T) {
 	bg := memory.NewTracker(t)
 	p := newStopObservingProvider()
-	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
+	svc := searchtest.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() {
@@ -1238,7 +1239,7 @@ func TestService_Search_LogsHowLongEachStageTook(t *testing.T) {
 	bg := memory.NewTracker(t)
 	buf := memory.CaptureLogs(t)
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}, Delay: 30 * time.Millisecond}
-	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
+	svc := searchtest.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
 
 	runSearch(t, svc, "humble")
 
@@ -1265,8 +1266,8 @@ func TestService_SkipsEnrichWhenArtworkPresent(t *testing.T) {
 	withArt := memory.DeezerTrack("Humble", "Kendrick Lamar", 80)
 	withArt.ImageURL = "https://existing/art.jpg"
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{withArt}}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
-		c.Artwork = memory.NewArtworkFill(t, bg, memory.UseArtworkLookup(resolver))
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
+		c.Artwork = searchtest.NewArtworkFill(t, bg, searchtest.UseArtworkLookup(resolver))
 	})
 
 	out := runSearch(t, svc, "humble")
@@ -1284,8 +1285,8 @@ func TestService_MBIDIndexAttachesMBIDForArtwork(t *testing.T) {
 	resolver := &capturingArtworkLookup{url: "https://caa/hd.jpg"}
 	idx := &fakeMBIDIndex{mbid: "warm-mbid"}
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
-		c.Artwork = memory.NewArtworkFill(t, bg, memory.UseArtworkLookup(resolver), memory.UseArtworkCache(&memory.FakeArtworkCache{Store: map[string]string{}}), memory.UseMBIDIndex(idx))
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
+		c.Artwork = searchtest.NewArtworkFill(t, bg, searchtest.UseArtworkLookup(resolver), searchtest.UseArtworkCache(&memory.FakeArtworkCache{Store: map[string]string{}}), searchtest.UseMBIDIndex(idx))
 	})
 
 	runSearch(t, svc, "humble")
@@ -1308,8 +1309,8 @@ func TestService_IdentityStoreResolvesArtworkWhenMBAbsent(t *testing.T) {
 	resolver := &capturingArtworkLookup{url: "https://caa/right-face.jpg"}
 	store := &memory.FakeIdentityStore{Mbid: "durable-mbid", Xref: map[domain.ProviderKey]string{"discogs": "123"}}
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
-		c.Artwork = memory.NewArtworkFill(t, bg, memory.UseArtworkLookup(resolver), memory.UseArtworkCache(&memory.FakeArtworkCache{Store: map[string]string{}}), memory.UseIdentityStore(store))
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
+		c.Artwork = searchtest.NewArtworkFill(t, bg, searchtest.UseArtworkLookup(resolver), searchtest.UseArtworkCache(&memory.FakeArtworkCache{Store: map[string]string{}}), searchtest.UseIdentityStore(store))
 	})
 
 	out := runSearch(t, svc, "humble")
@@ -1332,8 +1333,8 @@ func TestService_BackgroundArtworkUsesTheDurableIdentity(t *testing.T) {
 	cache := &memory.FakeArtworkCache{Store: map[string]string{}}
 	store := &memory.FakeIdentityStore{Mbid: "durable-mbid", Xref: map[domain.ProviderKey]string{"discogs": "123"}}
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
-		c.Artwork = memory.NewArtworkFill(t, bg, memory.UseArtworkLookup(resolver), memory.UseArtworkCache(cache), memory.UseIdentityStore(store))
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
+		c.Artwork = searchtest.NewArtworkFill(t, bg, searchtest.UseArtworkLookup(resolver), searchtest.UseArtworkCache(cache), searchtest.UseIdentityStore(store))
 	})
 
 	runSearch(t, svc, "humble")
@@ -1349,8 +1350,8 @@ func TestService_ArtworkCacheShortCircuits(t *testing.T) {
 	resolver := &memory.ArtworkLookup{URL: "https://art/resolved.jpg"}
 	cache := &memory.FakeArtworkCache{Store: map[string]string{"Humble": "https://art/cached.jpg"}}
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
-		c.Artwork = memory.NewArtworkFill(t, bg, memory.UseArtworkLookup(resolver), memory.UseArtworkCache(cache))
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
+		c.Artwork = searchtest.NewArtworkFill(t, bg, searchtest.UseArtworkLookup(resolver), searchtest.UseArtworkCache(cache))
 	})
 
 	out := runSearch(t, svc, "humble")
@@ -1366,8 +1367,8 @@ func TestService_ArtworkCacheShortCircuits(t *testing.T) {
 func TestFillArtwork_PanickingResolverIsContained(t *testing.T) {
 	bg := memory.NewTracker(t)
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
-		c.Artwork = memory.NewArtworkFill(t, bg, memory.UseArtworkLookup(&panickingArtworkLookup{}))
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
+		c.Artwork = searchtest.NewArtworkFill(t, bg, searchtest.UseArtworkLookup(&panickingArtworkLookup{}))
 	})
 
 	out := runSearch(t, svc, "humble")
@@ -1382,8 +1383,8 @@ func TestService_MissingArtworkIsFetchedAfterTheAnswer(t *testing.T) {
 	resolver := &gatedArtworkLookup{url: "https://caa/cover.jpg", release: make(chan struct{})}
 	cache := &memory.FakeArtworkCache{Store: map[string]string{}}
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
-		c.Artwork = memory.NewArtworkFill(t, bg, memory.UseArtworkLookup(resolver), memory.UseArtworkCache(cache))
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
+		c.Artwork = searchtest.NewArtworkFill(t, bg, searchtest.UseArtworkLookup(resolver), searchtest.UseArtworkCache(cache))
 	})
 
 	first := runSearch(t, svc, "humble")
@@ -1408,8 +1409,8 @@ func TestService_WithoutAnArtworkCacheNoLiveLookupRuns(t *testing.T) {
 	bg := memory.NewTracker(t)
 	resolver := &memory.ArtworkLookup{URL: "https://art/cover.jpg"}
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
-		c.Artwork = memory.NewArtworkFill(t, bg, memory.UseArtworkLookup(resolver))
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
+		c.Artwork = searchtest.NewArtworkFill(t, bg, searchtest.UseArtworkLookup(resolver))
 	})
 
 	runSearch(t, svc, "humble")
@@ -1496,7 +1497,7 @@ func (r *gatedArtworkLookup) ResolveWithIdentityTagged(_ context.Context, _ doma
 func tripViaSearch(t *testing.T, cb *service.CircuitBreaker, provider domain.ProviderName) {
 	t.Helper()
 	bg := memory.NewTracker(t)
-	svc := memory.NewSearchService(t, bg, []ports.SearchProvider{&memory.FakeProvider{Provider: provider, Err: memory.ErrUpstreamDown}}, cb)
+	svc := searchtest.NewSearchService(t, bg, []ports.SearchProvider{&memory.FakeProvider{Provider: provider, Err: memory.ErrUpstreamDown}}, cb)
 	for range breakerTripsAfter {
 		inspect(t, svc, t.Context())
 	}
@@ -1523,7 +1524,7 @@ func TestContentBreaker_SearchTrippedProviderShortCircuitsContent(t *testing.T) 
 					calls.Add(1)
 					return []domain.SearchResult{breakerTrack(domain.ProviderDeezer, "1")}, nil
 				}}
-				svc := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, memory.ArtistBreaker(cb))
+				svc := searchtest.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, searchtest.ArtistBreaker(cb))
 				return svc.GetTopTracks(t.Context(), domain.ProviderDeezer, "42", nil, 10)
 			},
 		},
@@ -1535,7 +1536,7 @@ func TestContentBreaker_SearchTrippedProviderShortCircuitsContent(t *testing.T) 
 					calls.Add(1)
 					return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "a", "DAMN.")}, nil
 				}}
-				svc := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, memory.ArtistBreaker(cb))
+				svc := searchtest.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, searchtest.ArtistBreaker(cb))
 				return svc.GetAlbums(t.Context(), domain.ProviderDeezer, "42", nil, 10)
 			},
 		},
@@ -1547,7 +1548,7 @@ func TestContentBreaker_SearchTrippedProviderShortCircuitsContent(t *testing.T) 
 					calls.Add(1)
 					return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "a", "DAMN.")}, nil
 				}}
-				svc := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, memory.ArtistIdentities(&memory.FakeIdentityStore{}), memory.ArtistBreaker(cb))
+				svc := searchtest.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, searchtest.ArtistIdentities(&memory.FakeIdentityStore{}), searchtest.ArtistBreaker(cb))
 				return svc.GetAlbums(t.Context(), domain.ProviderDeezer, "42", nil, 10)
 			},
 		},
@@ -1560,7 +1561,7 @@ func TestContentBreaker_SearchTrippedProviderShortCircuitsContent(t *testing.T) 
 					return []domain.SearchResult{breakerTrack(domain.ProviderDeezer, "1")}, nil
 				}}
 				searcher := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.AlbumSearchResult("Kendrick Lamar", "9")}}
-				svc := memory.NewAlbumTracks(t, map[domain.ProviderName]ports.AlbumContentProvider{domain.ProviderDeezer: p}, memory.AlbumFallbackSearcher(searcher), memory.AlbumBreaker(cb))
+				svc := searchtest.NewAlbumTracks(t, map[domain.ProviderName]ports.AlbumContentProvider{domain.ProviderDeezer: p}, searchtest.AlbumFallbackSearcher(searcher), searchtest.AlbumBreaker(cb))
 				resp, err := svc.ExecuteRequest(t.Context(), service.AlbumTracksRequest{
 					Provider: domain.ProviderDeezer, ExternalID: "7", Title: "DAMN.", Artist: "Kendrick Lamar",
 				})
@@ -1601,9 +1602,9 @@ func TestContentBreaker_SearchTrippedProviderShortCircuitsContent(t *testing.T) 
 func TestContentBreaker_SingleProviderOpenCircuitReportsCircuitOpen(t *testing.T) {
 	cb := service.NewCircuitBreaker(clock.Now)
 	tripViaSearch(t, cb, domain.ProviderDeezer)
-	svc := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{
+	svc := searchtest.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{
 		domain.ProviderDeezer: &memory.ArtistContentProvider{},
-	}, memory.ArtistBreaker(cb))
+	}, searchtest.ArtistBreaker(cb))
 
 	resp, err := svc.GetTopTracks(t.Context(), domain.ProviderDeezer, "42", nil, 10)
 	if err != nil {
@@ -1622,7 +1623,7 @@ func TestContentBreaker_ContentFailuresTripSearch(t *testing.T) {
 		contentCalls.Add(1)
 		return nil, memory.ErrUpstreamDown
 	}}
-	content := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, memory.ArtistBreaker(cb))
+	content := searchtest.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, searchtest.ArtistBreaker(cb))
 	for range breakerTripsAfter + 2 {
 		if _, err := content.GetTopTracks(t.Context(), domain.ProviderDeezer, "42", nil, 10); err != nil {
 			t.Fatalf("error = %v", err)
@@ -1633,7 +1634,7 @@ func TestContentBreaker_ContentFailuresTripSearch(t *testing.T) {
 	}
 
 	searcher := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{breakerTrack(domain.ProviderDeezer, "1")}}
-	_, statuses := inspect(t, memory.NewSearchService(t, bg, []ports.SearchProvider{searcher}, cb), t.Context())
+	_, statuses := inspect(t, searchtest.NewSearchService(t, bg, []ports.SearchProvider{searcher}, cb), t.Context())
 	if searcher.Calls != 0 || statuses[0].Status != domain.ProviderStatusCircuitOpen {
 		t.Errorf("search calls = %d status = %v, want 0 calls and circuit_open after content failures",
 			searcher.Calls, statuses[0].Status)
@@ -1707,7 +1708,7 @@ func assertHalfOpenProbeOutcome(t *testing.T, tc halfOpenProbeCase) {
 		}
 		return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "a", "DAMN.")}, tc.err
 	}}
-	svc := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, memory.ArtistIdentities(&memory.FakeIdentityStore{}), memory.ArtistBreaker(cb))
+	svc := searchtest.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, searchtest.ArtistIdentities(&memory.FakeIdentityStore{}), searchtest.ArtistBreaker(cb))
 
 	_, _ = svc.GetAlbums(ctx, domain.ProviderDeezer, "42", nil, 10)
 
@@ -1757,7 +1758,7 @@ func TestContentBreaker_PersistentAuthAndBadPayloadTripBreaker(t *testing.T) {
 			p := &memory.ArtistContentProvider{GetTopTracksFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
 				return nil, tc.err
 			}}
-			content := memory.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, memory.ArtistBreaker(cb))
+			content := searchtest.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: p}, searchtest.ArtistBreaker(cb))
 			for range breakerTripsAfter {
 				_, _ = content.GetTopTracks(t.Context(), domain.ProviderDeezer, "42", nil, 10)
 			}
@@ -1795,9 +1796,9 @@ func TestService_RepeatedSearch_ServesRelatedGroupsWithoutRefetching(t *testing.
 	organic, tracksByAlbum := relatedSearchFixture()
 	querier := &memory.CountingRelationshipQuerier{}
 	albumProvider := &memory.CountingAlbumTracksProvider{TracksByAlbum: tracksByAlbum}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{&memory.FakeProvider{Provider: domain.ProviderDeezer, Results: organic}}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{&memory.FakeProvider{Provider: domain.ProviderDeezer, Results: organic}}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
 		c.ResultCache = memory.NewFakeResultCache()
-		c.Related = memory.NewFindRelated(t, memory.RelatedLibrary(querier), memory.RelatedAlbumTracks(albumProvider))
+		c.Related = searchtest.NewFindRelated(t, searchtest.RelatedLibrary(querier), searchtest.RelatedAlbumTracks(albumProvider))
 	})
 	user := memory.NewUser()
 
@@ -1832,9 +1833,9 @@ func TestService_RepeatedSearch_KeepsRelatedLibraryMatchesPerUser(t *testing.T) 
 			other: {{Title: "Other Library Track", Artist: "Artist 0", Album: "Album 0"}},
 		},
 	}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{&memory.FakeProvider{Provider: domain.ProviderDeezer, Results: organic}}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{&memory.FakeProvider{Provider: domain.ProviderDeezer, Results: organic}}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
 		c.ResultCache = memory.NewFakeResultCache()
-		c.Related = memory.NewFindRelated(t, memory.RelatedLibrary(querier), memory.RelatedAlbumTracks(&memory.CountingAlbumTracksProvider{TracksByAlbum: tracksByAlbum}))
+		c.Related = searchtest.NewFindRelated(t, searchtest.RelatedLibrary(querier), searchtest.RelatedAlbumTracks(&memory.CountingAlbumTracksProvider{TracksByAlbum: tracksByAlbum}))
 	})
 
 	searchAs(t, svc, owner, "humble")
@@ -1884,8 +1885,8 @@ func TestSearch_RelatedLibraryMatches_NeverLeakAnotherUsersLibrary(t *testing.T)
 	organic := memory.DeezerTrack("Hit Single", "Band", 80)
 	organic.Album = album
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{organic}}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
-		c.Related = memory.NewFindRelated(t, memory.RelatedLibrary(querier))
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
+		c.Related = searchtest.NewFindRelated(t, searchtest.RelatedLibrary(querier))
 	})
 
 	out, err := svc.Execute(t.Context(), userB, memory.NewQuery(t, "hit single"))
@@ -1941,7 +1942,7 @@ func TestSearch_RawQueryIsNeverSuggestedToAnotherUser(t *testing.T) {
 			private: {memory.DeezerTrack("Elm Street", "Jane Band", 60)},
 		},
 	}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = store })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = store })
 
 	runSearch(t, svc, private)
 	bg.Wait()
@@ -2016,7 +2017,7 @@ func (p *clockAdvancingProvider) Search(context.Context, string, map[domain.Resu
 func TestService_MeasuresProviderLatencyOnTheInjectedClock(t *testing.T) {
 	manual := clocktest.NewManual(time.Date(2026, time.March, 4, 10, 0, 0, 0, time.UTC))
 	provider := &clockAdvancingProvider{manual: manual, took: 40 * time.Millisecond}
-	svc := memory.NewSearchServiceWith(t, memory.NewTracker(t), []ports.SearchProvider{provider}, service.NewCircuitBreaker(manual.Func()),
+	svc := searchtest.NewSearchServiceWith(t, memory.NewTracker(t), []ports.SearchProvider{provider}, service.NewCircuitBreaker(manual.Func()),
 		func(c *service.Collaborators) { c.Now = manual.Func() })
 
 	out := runSearch(t, svc, "humble")
@@ -2042,7 +2043,7 @@ func TestSearchService_TheSearchIdComesFromTheInjectedIDSource(t *testing.T) {
 		drawn = append(drawn, id.String())
 		return id
 	})
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.IDs = source })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.IDs = source })
 
 	out, err := svc.Execute(t.Context(), memory.NewUser(), memory.NewQuery(t, "humble"))
 	bg.Wait()

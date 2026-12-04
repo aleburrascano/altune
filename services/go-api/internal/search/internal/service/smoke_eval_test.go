@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
+	"altune/go-api/internal/search/searchtest"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"context"
@@ -104,7 +105,7 @@ func runSmokeEvalRecording(t *testing.T, user ids.UserId) int {
 	t.Helper()
 	bg := memory.NewTracker(t)
 	store := &recordingEventStore{}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{stubSearchProvider{}}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Events = store })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{stubSearchProvider{}}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Events = store })
 	if _, err := service.RunSmokeEval(t.Context(), svc, user); err != nil {
 		t.Fatalf("Run: %v", err)
 	}

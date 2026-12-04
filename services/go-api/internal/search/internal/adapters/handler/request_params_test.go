@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
+	"altune/go-api/internal/search/searchtest"
 	"altune/go-api/internal/shared/clock"
 	"net/http"
 	"net/url"
@@ -29,12 +30,12 @@ func paramValidationRouter(t *testing.T) chi.Router {
 		domain.ProviderDeezer: &memory.ArtistContentProvider{Albums: seedTracks(3)},
 	}
 	historyRepo := &fakeSearchHistoryRepo{}
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{
-		Search:       memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{&fakeSearchProvider{name: domain.ProviderDeezer}}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.History = historyRepo }),
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
+		Search:       searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{&fakeSearchProvider{name: domain.ProviderDeezer}}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.History = historyRepo }),
 		History:      memory.NewListHistory(t, historyRepo),
 		ClearHistory: memory.NewClearHistory(t, historyRepo),
-		Album:        memory.NewAlbumTracks(t, albumProviders),
-		Artist:       memory.NewArtistContent(t, artistProviders),
+		Album:        searchtest.NewAlbumTracks(t, albumProviders),
+		Artist:       searchtest.NewArtistContent(t, artistProviders),
 		Enrich:       mustEnrichment(service.NewEnrichmentService(&fakeMetadataEnricher{}, service.NoArtwork{}, service.NoEnrichmentCache{}, service.NoDetailsMBIDIndex{})),
 	}), clock.Now)
 	r := chi.NewRouter()

@@ -1132,10 +1132,10 @@ func (q *deadlineRowsQuerier) Query(ctx context.Context, _ string, _ ...any) (pg
 	return nil, errors.New("no rows here")
 }
 
-func ownerScanDeadline(t *testing.T, opts ...func(*persistence.PostgresDeletedIdentityRepository)) time.Duration {
+func ownerScanDeadline(t *testing.T) time.Duration {
 	t.Helper()
 	q := &deadlineRowsQuerier{}
-	_, _ = persistence.NewPostgresDeletedIdentityRepository(q, opts...).ListOwnersWithoutIdentity(t.Context(), ids.UserId{}, 10)
+	_, _ = persistence.NewPostgresDeletedIdentityRepository(q).ListOwnersWithoutIdentity(t.Context(), ids.UserId{}, 10)
 	return q.left
 }
 

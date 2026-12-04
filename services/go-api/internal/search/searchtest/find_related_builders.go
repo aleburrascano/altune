@@ -1,6 +1,7 @@
-package memory
+package searchtest
 
 import (
+	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/clock"
@@ -9,13 +10,13 @@ import (
 type FindRelatedPart func(*findRelatedParts)
 
 type findRelatedParts struct {
-	sources []func(TB, *service.CircuitBreaker) service.LookupSource
+	sources []func(memory.TB, *service.CircuitBreaker) service.LookupSource
 	breaker *service.CircuitBreaker
 }
 
 func RelatedLibrary(querier ports.RelationshipQuerier) FindRelatedPart {
 	return func(p *findRelatedParts) {
-		p.sources = append(p.sources, func(t TB, _ *service.CircuitBreaker) service.LookupSource {
+		p.sources = append(p.sources, func(t memory.TB, _ *service.CircuitBreaker) service.LookupSource {
 			t.Helper()
 			source, err := service.LibraryMatches(querier)
 			if err != nil {
@@ -28,7 +29,7 @@ func RelatedLibrary(querier ports.RelationshipQuerier) FindRelatedPart {
 
 func RelatedAlbumTracks(provider ports.AlbumContentProvider) FindRelatedPart {
 	return func(p *findRelatedParts) {
-		p.sources = append(p.sources, func(t TB, breaker *service.CircuitBreaker) service.LookupSource {
+		p.sources = append(p.sources, func(t memory.TB, breaker *service.CircuitBreaker) service.LookupSource {
 			t.Helper()
 			source, err := service.AlbumTracksSource(provider, breaker)
 			if err != nil {
@@ -41,7 +42,7 @@ func RelatedAlbumTracks(provider ports.AlbumContentProvider) FindRelatedPart {
 
 func RelatedArtistAlbums(provider ports.ArtistContentProvider) FindRelatedPart {
 	return func(p *findRelatedParts) {
-		p.sources = append(p.sources, func(t TB, breaker *service.CircuitBreaker) service.LookupSource {
+		p.sources = append(p.sources, func(t memory.TB, breaker *service.CircuitBreaker) service.LookupSource {
 			t.Helper()
 			source, err := service.ArtistAlbumsSource(provider, breaker)
 			if err != nil {
@@ -56,7 +57,7 @@ func RelatedBreaker(breaker *service.CircuitBreaker) FindRelatedPart {
 	return func(p *findRelatedParts) { p.breaker = breaker }
 }
 
-func NewFindRelated(t TB, parts ...FindRelatedPart) *service.FindRelatedService {
+func NewFindRelated(t memory.TB, parts ...FindRelatedPart) *service.FindRelatedService {
 	t.Helper()
 	p := findRelatedParts{breaker: service.NewCircuitBreaker(clock.Now)}
 	for _, part := range parts {

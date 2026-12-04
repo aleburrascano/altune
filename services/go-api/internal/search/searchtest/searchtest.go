@@ -40,17 +40,11 @@ const (
 
 var (
 	AllKinds             = domain.AllKinds
-	MustUnreleased       = memory.MustUnreleased
 	NewCircuitBreaker    = service.NewCircuitBreaker
-	NewFeaturedResolver  = memory.NewFeaturedResolver
 	NewResult            = memory.NewResult
-	NewSearchService     = memory.NewSearchService
-	NewSearchServiceWith = memory.NewSearchServiceWith
 	NewTracker           = memory.NewTracker
 	NewUnreleasedService = service.NewUnreleasedService
 	ParseProviderName    = domain.ParseProviderName
-	UnreleasedStored     = memory.UnreleasedStored
-	UnreleasedWiring     = memory.UnreleasedWiring
 	WithAlbum            = memory.WithAlbum
 	WithDuration         = memory.WithDuration
 	WithExplicit         = memory.WithExplicit
