@@ -15,6 +15,14 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "2.2.6",
+          "date": "2026-12-04",
+          "localizedDescription": "Altune v2.2.6",
+          "downloadURL": "https://github.com/aleburrascano/altune/releases/download/v2.2.6/Altune.ipa",
+          "size": 19751662,
+          "minOSVersion": "15.1"
+        },
+        {
           "version": "2.2.5",
           "date": "2026-10-25",
           "localizedDescription": "Altune v2.2.5",
@@ -271,11 +279,11 @@
           "minOSVersion": "15.1"
         }
       ],
-      "version": "2.2.5",
-      "versionDate": "2026-10-25",
-      "versionDescription": "Altune v2.2.5",
-      "downloadURL": "https://github.com/aleburrascano/altune/releases/download/v2.2.5/Altune.ipa",
-      "size": 19582558,
+      "version": "2.2.6",
+      "versionDate": "2026-12-04",
+      "versionDescription": "Altune v2.2.6",
+      "downloadURL": "https://github.com/aleburrascano/altune/releases/download/v2.2.6/Altune.ipa",
+      "size": 19751662,
       "minOSVersion": "15.1"
     }
   ]
