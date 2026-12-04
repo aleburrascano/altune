@@ -121,5 +121,67 @@ YML
 
 t 1 "a github workflow that runs only on main needs an entry" "main-only.yml#ship#deploy has no gate counterpart or allow reason"
 
+rm "$repo/.github/workflows/main-only.yml"
+manifest '{"ci.yml#build#checkout":{"allow":"plumbing"},"ci.yml#build#unit tests":{"gate":"unit tests"}}'
+t 0 "the baseline is clean before the jest rule cases"
+
+cat >"$repo/scripts/ci/ci-precheck.sh" <<'SH'
+export PRECHECK_JEST_IN_CI_JOB=1
+SH
+cat >"$repo/scripts/ci/changes.sh" <<'SH'
+  flag backend '^(services/go-api/)'
+  flag mobile '^(client/|scripts/ci/changes\.sh)'
+SH
+cat >"$repo/scripts/ci/client-jest.sh" <<'SH'
+npx jest --ci --json --outputFile="$out/jest.json"
+SH
+cat >>"$repo/scripts/precheck.sh" <<'SH'
+[ "${PRECHECK_JEST_IN_CI_JOB:-}" = 1 ]
+SH
+mobile_job() {
+  cat >"$repo/.github/workflows/pr-checks.yml" <<YML
+on:
+  push:
+    branches: ["pr/**", main]
+jobs:
+  backend-tests:
+    steps:
+      - name: tests
+        run: true
+  mobile-tests:
+    if: $1
+    steps:
+      - name: jest
+        run: $2
+YML
+}
+jest_step="bash scripts/ci/client-jest.sh \"\$RUNNER_TEMP/jest\""
+manifest '{"ci.yml#build#checkout":{"allow":"plumbing"},"ci.yml#build#unit tests":{"gate":"pr-checks/backend-tests"}}'
+mobile_job "needs.changes.outputs.mobile == 'true'" "$jest_step"
+t 0 "CI precheck skips jest while mobile-tests runs the whole suite on every client change"
+
+mobile_job "needs.changes.outputs.mobile == 'true'" "$jest_step"
+printf '#!/usr/bin/env bash\ntrue\n' >"$repo/scripts/ci/ci-precheck.sh"
+t 1 "a duplicate jest in CI precheck is named" "must export PRECHECK_JEST_IN_CI_JOB=1"
+
+printf 'export PRECHECK_JEST_IN_CI_JOB=1\n' >"$repo/scripts/ci/ci-precheck.sh"
+mobile_job "needs.changes.outputs.mobile == 'true'" 'true'
+t 1 "skipping jest while mobile-tests does not run it is named" "does not run the whole jest suite"
+
+mobile_job "needs.changes.outputs.backend == 'true'" "$jest_step"
+t 1 "a mobile-tests job that does not run on every client change is named" "does not run the whole jest suite"
+
+mobile_job "needs.changes.outputs.mobile == 'true'" "$jest_step"
+printf 'npx jest --ci --findRelatedTests a.ts\n' >"$repo/scripts/ci/client-jest.sh"
+t 1 "a narrowed jest run in mobile-tests is named" "does not run the whole jest suite"
+
+printf 'npx jest --ci\n' >"$repo/scripts/ci/client-jest.sh"
+printf '  flag mobile %s\n' "'^(apps/)'" >"$repo/scripts/ci/changes.sh"
+t 1 "a mobile filter that leaves out client/ is named" "does not run the whole jest suite"
+
+printf '  flag mobile %s\n' "'^(client/)'" >"$repo/scripts/ci/changes.sh"
+printf 'check "unit tests" . true\ntest_check "slow tests" . true\njest_check "jest tests" . true\n' >"$repo/scripts/precheck.sh"
+t 1 "a precheck that ignores the variable is named" "does not read it"
+
 [ $fail = 0 ] && echo "gate-parity.test.sh: all cases pass"
 exit $fail

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-unset INTEGRATION CLIENT_MUTATE_RUNS_ELSEWHERE PRECHECK_NO_CACHE PRECHECK_WHOLE_MODULE HEAVY_HELD
+unset INTEGRATION CLIENT_MUTATE_RUNS_ELSEWHERE PRECHECK_NO_CACHE PRECHECK_WHOLE_MODULE HEAVY_HELD PRECHECK_CACHE_DIR PRECHECK_JOBS PRECHECK_JEST_IN_CI_JOB
+export PRECHECK_NO_CACHE=1
 
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 FAILURES=0
@@ -853,7 +854,7 @@ STUB
 edit_go_file() {
     (
         cd "$WORK/repo" || exit 1
-        printf '\nvar edited = 1\n' >>"services/go-api/$1"
+        printf '\nvar edited%s = 1\n' "$RANDOM" >>"services/go-api/$1"
         git add -A
         git commit -qm "edit $1"
     )
@@ -885,7 +886,7 @@ forbid_log "vet ./..."
 stage_go_file() {
     (
         cd "$WORK/repo" || exit 1
-        printf '\nvar edited = 1\n' >>"services/go-api/$1"
+        printf '\nvar edited%s = 1\n' "$RANDOM" >>"services/go-api/$1"
         git add -A
     )
 }
@@ -1067,14 +1068,23 @@ expect_rc 0
 expect_out "ok    go-api vet"
 expect_out "ok    go-api tests (race, changed packages)"
 
-CASE="inside a held heavy slot the steps run one at a time, not all at once"
+CASE="PRECHECK_JOBS=1 runs the steps one at a time, not all at once"
 new_repo
 add_go_fixture
 edit_go_file internal/shared/s/s.go
 : >"$WORK/order.log"
-HEAVY_HELD=1 GO_ORDER_LOG="$WORK/order.log" run_push_scoped
+PRECHECK_JOBS=1 GO_ORDER_LOG="$WORK/order.log" run_push_scoped
 expect_rc 0
-[ "$(tr '\n' ' ' <"$WORK/order.log")" = "start vet end vet start test end test " ] || fail "a held slot should run vet then the tests, one after the other: $(tr '\n' ' ' <"$WORK/order.log")"
+[ "$(tr '\n' ' ' <"$WORK/order.log")" = "start vet end vet start test end test " ] || fail "one job at a time should run vet then the tests, one after the other: $(tr '\n' ' ' <"$WORK/order.log")"
+
+CASE="inside a held heavy slot the steps still run side by side, up to the CPU count"
+new_repo
+add_go_fixture
+edit_go_file internal/shared/s/s.go
+mkdir -p "$WORK/rendezvous"
+HEAVY_HELD=1 GO_RENDEZVOUS="$WORK/rendezvous" run_push_scoped
+expect_rc 0
+expect_out "ok    go-api vet"
 
 blocked_steps() {
     if [ -f "$WORK/block/pids" ]; then wc -l <"$WORK/block/pids"; else echo 0; fi
@@ -2024,6 +2034,8 @@ run_with_tools --lint
 [ "$(tail -n 1 "$WORK/out.log")" = "FAIL precheck itself (exit $RC): died during secret scan (pending changes)" ] \
     || fail "the last line does not name the step it died in: $(tail -n 12 "$WORK/out.log" | tr '\n' '|')"
 
+unset PRECHECK_NO_CACHE
+
 CASE="a green full precheck is remembered for the same tree, so a second run does not run the tools"
 new_repo
 printf '.cache/\n' >"$WORK/repo/.gitignore"
@@ -2242,6 +2254,150 @@ forbid_log "ruleguard-selftest"
 )
 run_push_scoped
 expect_log "ruleguard-selftest"
+
+CASE="CI leaves a client change's jest to the mobile-tests job, and says so"
+new_repo
+add_mobile_stubs
+(
+    cd "$WORK/repo" || exit 1
+    mkdir -p client/src
+    printf 'export const x = 1;\n' >client/src/x.ts
+    git add -A
+    git commit -qm "mobile change"
+)
+PRECHECK_JEST_IN_CI_JOB=1 run_script_with_stubs
+expect_out "SKIP  mobile tests (related): the mobile-tests CI job runs the whole jest suite"
+expect_out "SKIP  mobile doctor config test"
+! grep -qF -- "jest" "$WORK/npx.log" 2>/dev/null || fail "CI's precheck must not run jest for a client change: $(cat "$WORK/npx.log")"
+
+CASE="CI still runs the contract tests when only go-api changed, since mobile-tests does not run then"
+new_repo
+add_mobile_stubs
+(
+    cd "$WORK/repo" || exit 1
+    mkdir -p services/go-api/internal/shared/events
+    printf 'package events\n' >services/go-api/internal/shared/events/e.go
+    git add -A
+    git commit -qm "events change"
+)
+PRECHECK_JEST_IN_CI_JOB=1 run_script_with_stubs
+expect_npx "(\\.contract|Contract)\\.test\\.tsx?\$"
+
+CASE="a local run keeps the related jest"
+new_repo
+add_mobile_stubs
+(
+    cd "$WORK/repo" || exit 1
+    mkdir -p client/src
+    printf 'export const x = 1;\n' >client/src/x.ts
+    git add -A
+    git commit -qm "mobile change"
+)
+run_script_with_stubs
+expect_npx "--findRelatedTests"
+
+cached_go_repo() {
+    new_repo
+    add_go_fixture
+    edit_go_file internal/shared/s/s.go
+    PASSES="$WORK/passes"
+    : >"$WORK/tools.log"
+}
+
+add_unrelated_commit() {
+    (
+        cd "$WORK/repo" || exit 1
+        printf '%s\n' "$RANDOM" >>unrelated.txt
+        git add -A
+        git commit -qm "unrelated change"
+    )
+}
+
+CASE="a check whose inputs are unchanged since it last passed is skipped, and reruns when an input changes"
+cached_go_repo
+PRECHECK_CACHE_DIR="$PASSES" run_with_tools
+expect_rc 0
+expect_log "go run ./scripts/lintsleeps ."
+[ -n "$(ls -A "$PASSES" 2>/dev/null)" ] || fail "a pass should be recorded in $PASSES"
+: >"$WORK/tools.log"
+add_unrelated_commit
+PRECHECK_CACHE_DIR="$PASSES" run_with_tools
+expect_rc 0
+expect_out "ok    go-api no sleeping to wait in a test: wait on the event, a condition or a synctest bubble (lintsleeps, whole tree) (cached"
+forbid_log "go run ./scripts/lintsleeps ."
+edit_go_file internal/shared/s/s.go
+PRECHECK_CACHE_DIR="$PASSES" run_with_tools
+expect_rc 0
+expect_log "go run ./scripts/lintsleeps ."
+forbid_out "lintsleeps, whole tree) (cached"
+
+CASE="a check is not served from the cache while its input has uncommitted changes"
+cached_go_repo
+PRECHECK_CACHE_DIR="$PASSES" run_with_tools
+: >"$WORK/tools.log"
+printf '\nvar dirty = 1\n' >>"$WORK/repo/services/go-api/internal/shared/s/s.go"
+PRECHECK_CACHE_DIR="$PASSES" run_with_tools
+expect_log "go run ./scripts/lintsleeps ."
+forbid_out "(cached"
+
+CASE="PRECHECK_NO_CACHE=1 reruns every check and records nothing"
+cached_go_repo
+PRECHECK_NO_CACHE=1 PRECHECK_CACHE_DIR="$PASSES" run_with_tools
+expect_rc 0
+[ -z "$(ls -A "$PASSES" 2>/dev/null)" ] || fail "PRECHECK_NO_CACHE=1 should record nothing"
+PRECHECK_CACHE_DIR="$PASSES" run_with_tools
+: >"$WORK/tools.log"
+add_unrelated_commit
+PRECHECK_NO_CACHE=1 PRECHECK_CACHE_DIR="$PASSES" run_with_tools
+expect_log "go run ./scripts/lintsleeps ."
+forbid_out "(cached"
+
+CASE="--full with no cache folder named reads and writes no cache"
+cached_go_repo
+run_with_tools
+expect_rc 0
+[ ! -e "$WORK/home/.cache/altune-precheck" ] || fail "--full alone should not touch the default cache folder"
+
+CASE="a fast run reads the default cache folder under HOME"
+cached_go_repo
+PRECHECK_ARGS=(--fast)
+run_with_tools
+expect_rc 0
+[ -n "$(ls -A "$WORK/home/.cache/altune-precheck" 2>/dev/null)" ] || fail "a --fast run should record passes in ~/.cache/altune-precheck"
+PRECHECK_ARGS=(--full)
+
+CASE="a failing check is shown whole, fails the run, and is never cached"
+cached_go_repo
+GO_LINTSLEEPS_STUB_RC=1 PRECHECK_CACHE_DIR="$PASSES" run_with_tools
+expect_rc 1
+expect_out "FAIL  go-api no sleeping to wait in a test"
+expect_out "ok    go-api no inline duration literals"
+: >"$WORK/tools.log"
+add_unrelated_commit
+PRECHECK_CACHE_DIR="$PASSES" run_with_tools
+expect_rc 0
+expect_log "go run ./scripts/lintsleeps ."
+forbid_out "lintsleeps, whole tree) (cached"
+
+CASE="two checks that take the test database never run beside each other"
+new_repo
+add_go_fixture
+(
+    cd "$WORK/repo" || exit 1
+    mkdir -p services/go-api/internal/app/internal/wiring docs/features/f
+    printf 'package wiring\n' >services/go-api/internal/app/internal/wiring/wiring.go
+    printf 'notes\n' >docs/features/f/notes.md
+    git add -A
+    git commit -qm "app package"
+    git update-ref refs/remotes/gitea/main HEAD
+)
+edit_go_file internal/shared/s/s.go
+(cd "$WORK/repo" && printf 'more notes\n' >>docs/features/f/notes.md && git add -A && git commit -qm "notes")
+: >"$WORK/order.log"
+GO_ORDER_LOG="$WORK/order.log" run_push_scoped
+expect_rc 0
+[ "$(grep -c '^start test' "$WORK/order.log")" = 2 ] || fail "both go test steps should run: $(tr '\n' ' ' <"$WORK/order.log")"
+[ "$(grep '\(start\|end\) test' "$WORK/order.log" | tr '\n' ' ')" = "start test end test start test end test " ] || fail "the two go test steps overlapped: $(tr '\n' ' ' <"$WORK/order.log")"
 
 if [ "$FAILURES" -gt 0 ]; then
     printf '\n%s check(s) failed\n' "$FAILURES"

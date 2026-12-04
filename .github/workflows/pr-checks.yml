@@ -179,20 +179,25 @@ jobs:
             pnpm-lock.yaml
             client/package-lock.json
             apps/dashboard/package-lock.json
-      - name: go tools
-        run: bash scripts/ci/go-tools.sh
-      - name: shellcheck, pinned
-        run: bash scripts/ci/shellcheck-install.sh
-      - name: node dependencies
-        run: |
-          corepack enable
-          pnpm install --frozen-lockfile
-          npm ci --prefix client
-          npm ci --prefix apps/dashboard
+      - name: tools and dependencies
+        run: bash scripts/ci/precheck-setup.sh
+      - name: passes of unchanged checks (actions/cache 4.2.3, pinned)
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ${{ runner.temp }}/altune-precheck
+          key: precheck-passes-${{ github.sha }}
+          restore-keys: precheck-passes-
       - name: precheck, as push runs it
         env:
           BEFORE: ${{ github.event.before }}
+          PRECHECK_CACHE_DIR: ${{ runner.temp }}/altune-precheck
         run: bash scripts/ci/ci-precheck.sh
+      - name: keep the passes (actions/cache 4.2.3, pinned)
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ${{ runner.temp }}/altune-precheck
+          key: precheck-passes-${{ github.sha }}
 
   pr-checks:
     needs: [changes, backend-tests, mobile-tests, mobile-quality, workflow-lint, precheck]

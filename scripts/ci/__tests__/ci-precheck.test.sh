@@ -11,7 +11,7 @@ git init -qb main "$repo"
 g() { git -C "$repo" -c user.email=t@example.com -c user.name=t -c commit.gpgsign=false "$@"; }
 cat >"$repo/scripts/precheck.sh" <<STUB
 #!/usr/bin/env bash
-printf 'args=%s mutate_elsewhere=%s whole=%s\n' "\$*" "\${CLIENT_MUTATE_RUNS_ELSEWHERE:-}" "\${PRECHECK_WHOLE_MODULE:-}" >"$work/call.log"
+printf 'args=%s mutate_elsewhere=%s whole=%s jest_elsewhere=%s\n' "\$*" "\${CLIENT_MUTATE_RUNS_ELSEWHERE:-}" "\${PRECHECK_WHOLE_MODULE:-}" "\${PRECHECK_JEST_IN_CI_JOB:-}" >"$work/call.log"
 exit "\${STUB_RC:-0}"
 STUB
 printf 'one\n' >"$repo/a.txt"
@@ -40,6 +40,7 @@ t() {
 }
 
 t 0 "a pull request is checked against origin/main at full scope" "args=--full origin/main mutate_elsewhere=1 whole=" GITHUB_REF=refs/pull/1/merge
+t 0 "CI leaves the client jest suite to the mobile-tests job" "jest_elsewhere=1" GITHUB_REF=refs/pull/1/merge
 t 0 "a push to main is checked against the commit before the push" "args=--full $first mutate_elsewhere=1 whole=1" GITHUB_REF=refs/heads/main BEFORE="$first"
 t 0 "a push to main with an all-zero before falls back to the parent commit" "args=--full $second" GITHUB_REF=refs/heads/main BEFORE=0000000000000000000000000000000000000000
 t 0 "a push to main with an unknown before falls back to the parent commit" "args=--full $second" GITHUB_REF=refs/heads/main BEFORE=1111111111111111111111111111111111111111

@@ -4,11 +4,12 @@ set -uo pipefail
 stage=push
 full=0
 fast=0
-usage="usage: precheck.sh [--lint] [--full] [--fast] [BASE_REF]"
+explicit_full=0
+usage="usage: precheck.sh [--lint] [--full] [--fast] [BASE_REF]   env: PRECHECK_NO_CACHE=1 reruns every check (--full does too, unless PRECHECK_CACHE_DIR names a cache on purpose), PRECHECK_JOBS=N runs at most N checks at once (never more than the CPUs)"
 while [ $# -gt 0 ]; do
   case "$1" in
     --lint) stage=commit; shift ;;
-    --full) full=1; shift ;;
+    --full) full=1; explicit_full=1; shift ;;
     --fast) full=1; fast=1; shift ;;
     -*) echo "$usage" >&2; exit 2 ;;
     *) break ;;
@@ -104,56 +105,167 @@ announce_abort() {
   [ ${#fail_summaries[@]} -eq 0 ] || printf '%s\n' "${fail_summaries[@]}"
   echo "FAIL precheck itself (exit $rc): died during $current_step"
 }
-par_dir=
-par_ids=()
-par_pids=()
+cpus=$(nproc 2>/dev/null || echo 1)
+jobs_max=${PRECHECK_JOBS:-$cpus}
+case $jobs_max in ''|*[!0-9]*|0) jobs_max=$cpus ;; esac
+[ "$jobs_max" -le "$cpus" ] || jobs_max=$cpus
+command -v flock >/dev/null 2>&1 || jobs_max=1
 
-par() {
-  if [ -n "${HEAVY_HELD:-}" ]; then
-    "$@"
-    return
-  fi
-  local id=${#par_ids[@]}
-  [ -n "$par_dir" ] || par_dir=$(mktemp -d)
-  par_ids+=("$id")
-  printf '%s' "$2" >"$par_dir/$id.name"
-  par_job "$id" "$@" >"$par_dir/$id.out" 2>&1 &
-  par_pids+=($!)
+par_dir=$(mktemp -d)
+job_name=()
+job_pid=()
+job_done=()
+next_flush=0
+running=0
+pending_reads=()
+pending_locks=()
+pending_alone=0
+
+reads() { pending_reads=("$@"); }
+locks() { pending_locks=("$@"); }
+alone() { pending_alone=1; }
+
+cache_dir=${PRECHECK_CACHE_DIR:-${HOME:-/nonexistent}/.cache/altune-precheck}
+cache_days=14
+cache_on=1
+[ "${PRECHECK_NO_CACHE:-}" != 1 ] || cache_on=0
+[ $stage = push ] || cache_on=0
+{ [ $explicit_full = 0 ] || [ -n "${PRECHECK_CACHE_DIR:-}" ]; } || cache_on=0
+cache_toolchain=
+if [ $cache_on = 1 ]; then
+  mkdir -p "$cache_dir" 2>/dev/null || cache_on=0
+fi
+if [ $cache_on = 1 ]; then
+  git status --porcelain=v1 --no-renames -uall -z >"$par_dir/dirty"
+  cache_toolchain=$( { go version; golangci-lint --version; node --version; jq --version; } 2>/dev/null)
+fi
+
+cache_dirty() {
+  local p=$1 entry
+  while IFS= read -r -d '' entry; do
+    entry=${entry:3}
+    if [ "$p" = . ] || [ "$entry" = "$p" ] || [[ $entry == "$p"/* ]]; then return 0; fi
+  done <"$par_dir/dirty"
+  return 1
 }
 
-par_job() {
-  local id=$1
+cache_key() {
+  local name=$1 p fp parts=()
+  shift
+  [ $cache_on = 1 ] && [ ${#pending_reads[@]} -gt 0 ] || return 1
+  for p in "${pending_reads[@]}"; do
+    if [ "$p" = @daily ]; then parts+=("day=$(date -u +%F)"); continue; fi
+    if cache_dirty "$p"; then return 1; fi
+    if [ "$p" = . ]; then fp=$(git rev-parse --verify --quiet 'HEAD^{tree}') || return 1; else fp=$(git rev-parse --verify --quiet "HEAD:$p") || return 1; fi
+    parts+=("$p=$fp")
+  done
+  { printf '%s\n' "v1" "$name" "${parts[@]}" "$cache_toolchain" "${GOTOOLCHAIN:-}"; printf '%s\0' "${@//"$root"/@root}"; } | sha256sum | cut -d' ' -f1
+}
+
+cache_hit() {
+  [ -f "$cache_dir/$1" ] && [ -z "$(find "$cache_dir/$1" -mtime +"$cache_days" 2>/dev/null)" ]
+}
+
+cache_store() {
+  local tmp="$cache_dir/.$1.$$"
+  { mkdir -p "$cache_dir" && date -u +"passed at %Y-%m-%dT%H:%M:%SZ" >"$tmp" && mv -f "$tmp" "$cache_dir/$1"; } 2>/dev/null \
+    || { rm -f "$tmp"; echo "precheck: could not record the pass in $cache_dir, so this check reruns next time"; }
+}
+
+job_run() {
+  local id=$1 res lockfd
   shift
   log=$(mktemp)
   trap 'rm -f "$log"' EXIT
   failed=0
+  missing=0
   fail_summaries=()
+  for res in $job_locks; do
+    exec {lockfd}>"$par_dir/lock.$res"
+    flock "$lockfd"
+  done
+  cur_key=$job_key
   "$@"
   [ ${#fail_summaries[@]} -eq 0 ] || printf '%s\0' "${fail_summaries[@]}" >"$par_dir/$id.summaries"
+  [ "$missing" = 0 ] || : >"$par_dir/$id.missing"
   printf '%s' "$failed" >"$par_dir/$id.failed"
 }
 
-par_wait() {
-  local i id summary
-  for i in "${!par_ids[@]}"; do
-    id=${par_ids[$i]}
-    current_step="waiting for the steps running side by side"
-    wait "${par_pids[$i]}" || true
+flush_ready() {
+  local id summary
+  while [ "$next_flush" -lt "${#job_pid[@]}" ] && [ -n "${job_done[$next_flush]:-}" ]; do
+    id=$next_flush
     cat "$par_dir/$id.out"
-    : >"$par_dir/$id.shown"
     if [ ! -f "$par_dir/$id.failed" ]; then
       failed=1
-      echo "FAIL  $(cat "$par_dir/$id.name") ended before it finished"
-      record_fail "$(cat "$par_dir/$id.name")" 1 "it ended before it finished"
-      continue
+      echo "FAIL  ${job_name[$id]} ended before it finished"
+      record_fail "${job_name[$id]}" 1 "it ended before it finished"
+    else
+      [ "$(cat "$par_dir/$id.failed")" = 1 ] && failed=1
+      [ ! -f "$par_dir/$id.missing" ] || missing=1
+      if [ -f "$par_dir/$id.summaries" ]; then
+        while IFS= read -r -d '' summary; do fail_summaries+=("$summary"); done <"$par_dir/$id.summaries"
+      fi
     fi
-    [ "$(cat "$par_dir/$id.failed")" = 1 ] && failed=1
-    if [ -f "$par_dir/$id.summaries" ]; then
-      while IFS= read -r -d '' summary; do fail_summaries+=("$summary"); done <"$par_dir/$id.summaries"
-    fi
+    next_flush=$((next_flush + 1))
   done
-  par_ids=()
-  par_pids=()
+}
+
+name_unfinished() {
+  local i names=()
+  for ((i = next_flush; i < ${#job_pid[@]}; i++)); do
+    [ -n "${job_done[$i]:-}" ] || names+=("${job_name[$i]}")
+  done
+  [ ${#names[@]} -gt 0 ] || { current_step="between steps"; return; }
+  current_step=$(IFS=,; printf '%s' "${names[*]}")
+}
+
+reap_one() {
+  local pid='' i
+  name_unfinished
+  wait -n -p pid || true
+  if [ -z "$pid" ]; then
+    running=0
+    for i in "${!job_pid[@]}"; do job_done[i]=1; done
+  else
+    for i in "${!job_pid[@]}"; do
+      if [ "${job_pid[$i]}" = "$pid" ] && [ -z "${job_done[$i]:-}" ]; then job_done[i]=1; running=$((running - 1)); fi
+    done
+  fi
+  flush_ready
+  name_unfinished
+}
+
+drain() {
+  while [ $running -gt 0 ]; do reap_one; done
+  flush_ready
+}
+
+enqueue() {
+  local name=$1 id
+  shift
+  job_key=$(cache_key "$name" "$@") || job_key=
+  job_locks=$(printf '%s\n' "${pending_locks[@]}" | sort -u | tr '\n' ' ')
+  pending_reads=()
+  pending_locks=()
+  if [ $pending_alone = 1 ]; then drain; fi
+  while [ $running -ge "$jobs_max" ]; do reap_one; done
+  id=${#job_pid[@]}
+  job_name[id]=$name
+  job_run "$id" "$@" >"$par_dir/$id.out" 2>&1 &
+  job_pid[id]=$!
+  running=$((running + 1))
+  if [ $pending_alone = 1 ]; then pending_alone=0; drain; fi
+}
+
+say() {
+  local id=${#job_pid[@]}
+  job_name[id]=note
+  job_pid[id]=0
+  job_done[id]=1
+  printf '%s\n' "$*" >"$par_dir/$id.out"
+  printf '0' >"$par_dir/$id.failed"
+  flush_ready
 }
 
 stop_tree() {
@@ -163,20 +275,17 @@ stop_tree() {
 }
 
 par_stop() {
-  local i id running=()
-  for i in "${!par_ids[@]}"; do
-    id=${par_ids[$i]}
-    if [ -f "$par_dir/$id.failed" ]; then
-      [ -f "$par_dir/$id.shown" ] || cat "$par_dir/$id.out"
-    elif [ -f "$par_dir/$id.shown" ]; then
-      :
+  local i unfinished=()
+  for ((i = next_flush; i < ${#job_pid[@]}; i++)); do
+    if [ -n "${job_done[$i]:-}" ]; then
+      cat "$par_dir/$i.out"
     else
-      running+=("$(cat "$par_dir/$id.name")")
-      ! kill -0 "${par_pids[$i]}" 2>/dev/null || stop_tree "${par_pids[$i]}"
+      unfinished+=("${job_name[$i]}")
+      ! kill -0 "${job_pid[$i]}" 2>/dev/null || stop_tree "${job_pid[$i]}"
     fi
   done
-  [ ${#running[@]} -eq 0 ] || printf 'still running when stopped: %s\n' "${running[@]}"
-  [ -z "$par_dir" ] || rm -rf "$par_dir"
+  [ ${#unfinished[@]} -eq 0 ] || printf 'still running when stopped: %s\n' "${unfinished[@]}"
+  rm -rf "$par_dir"
 }
 
 stop_everything() {
@@ -193,13 +302,20 @@ trap 'abort_rc=130; exit 130' INT
 trap 'abort_rc=143; exit 143' TERM
 
 last_rc=0
+cur_key=
 run_check() {
   local show=$1 name=$2 dir=$3; shift 3
   current_step=$name
+  if [ -n "$cur_key" ] && cache_hit "$cur_key"; then
+    last_rc=0
+    echo "ok    $name (cached: its inputs are unchanged since it last passed)"
+    return
+  fi
   (cd "$dir" && "$@") >"$log" 2>&1
   last_rc=$?
   if [ $last_rc = 0 ]; then
     echo "ok    $name"
+    [ -z "$cur_key" ] || cache_store "$cur_key"
   else
     echo "FAIL  $name   ($dir: $*)"
     "$show" | sed 's/^/      /'
@@ -211,13 +327,17 @@ run_check() {
 
 log_tail() { tail -n 40 "$log"; }
 
-check() { run_check log_tail "$@"; }
+check() { enqueue "$1" run_check log_tail "$@"; }
+
+drop_pending() { pending_reads=(); pending_locks=(); pending_alone=0; }
 
 test_check() {
-  [ $lint_only = 1 ] || check "$@"
+  if [ $lint_only = 1 ]; then drop_pending; else check "$@"; fi
 }
 
-run_check_or_skip() {
+run_check_or_skip() { enqueue "$1" run_check_or_skip_now "$@"; }
+
+run_check_or_skip_now() {
   local name=$1 dir=$2; shift 2
   current_step=$name
   (cd "$dir" && "$@") >"$log" 2>&1
@@ -258,11 +378,11 @@ go_test_failures() {
 }
 
 ci_test_check() {
-  [ $fast = 1 ] || test_check "$@"
+  if [ $fast = 1 ]; then drop_pending; else test_check "$@"; fi
 }
 
 go_test_check() {
-  [ $lint_only = 1 ] || run_check go_test_failures "$@"
+  if [ $lint_only = 1 ]; then drop_pending; else enqueue "$1" run_check go_test_failures "$@"; fi
 }
 
 jest_limit=${PRECHECK_JEST_TIMEOUT:-1800}
@@ -327,12 +447,17 @@ jest_failures() {
 }
 
 jest_check() {
-  [ $lint_only = 1 ] || [ $fast = 1 ] && return 0
+  if [ $lint_only = 1 ] || [ $fast = 1 ]; then drop_pending; return 0; fi
   local name=$1 dir=$2; shift 2
-  run_check jest_failures "$name" "$dir" "${heavy[@]}" timeout --kill-after=30 "$jest_limit" "$@"
+  if [ "${PRECHECK_JEST_IN_CI_JOB:-}" = 1 ] && touches '^client/'; then
+    drop_pending
+    say "SKIP  $name: the mobile-tests CI job runs the whole jest suite on every change under client/"
+    return 0
+  fi
+  enqueue "$name" run_check jest_failures "$name" "$dir" "${heavy[@]}" timeout --kill-after=30 "$jest_limit" "$@"
 }
 
-need() { command -v "$1" >/dev/null 2>&1 || { echo "SKIP  $2: $1 not installed"; missing=1; return 1; }; }
+need() { command -v "$1" >/dev/null 2>&1 || { drop_pending; say "SKIP  $2: $1 not installed"; missing=1; return 1; }; }
 
 go_pin() {
   local go_version
@@ -383,6 +508,7 @@ go_affected() {
 if touches '^services/go-api/openapi\.json$|^services/go-api/scripts/genoverseertypes/|^services/go-api/internal/overseer/internal/adapters/goapi/wire\.generated\.go$' || [ $full = 1 ]; then
   go_pin services/go-api
   if [ -d services/go-api/scripts/genoverseertypes ] && need go "overseer wire types"; then
+    reads services/go-api
     check "overseer wire types match the go-api spec (genoverseertypes --check)" services/go-api go run ./scripts/genoverseertypes --check openapi.json internal/overseer/internal/adapters/goapi/wire.generated.go
   fi
 fi
@@ -390,9 +516,10 @@ fi
 if [ -f client/scripts/genWireTypes.ts ] && { touches '^services/go-api/openapi\.json$|^client/scripts/genWireTypes\.ts$|^client/src/shared/apiClient/core/wire\.generated\.ts$|^client/src/shared/failure/core/apiErrorCodes\.generated\.ts$|^client/package(-lock)?\.json$' || [ $full = 1 ]; }; then
   if need node "client wire types"; then
     if link_deps client; then
+      reads client services/go-api/openapi.json
       check "client wire types match the go-api spec (genWireTypes --check)" client npm run --silent gen:wire:check
     else
-      echo "SKIP  client wire types: no node_modules here or in $main_tree"; missing=1
+      say "SKIP  client wire types: no node_modules here or in $main_tree"; missing=1
     fi
   fi
 fi
@@ -419,30 +546,30 @@ if touches '^services/go-api/'; then
       fi
       if [ $stage = push ]; then
         if touches "^$m/.*\.go\$"; then
-          check "go-api module doors and imports: a module imports only itself and shared, nothing outside a module imports its inner packages, test support only from tests, no unused root export (lintdoors --exports)" $m go run ./scripts/lintdoors --exports .
-          check "go-api no inline duration literals: name each as a const or take it from config (lintdurations)" $m go run ./scripts/lintdurations internal
-          check "go-api no sleeping to wait in a test: wait on the event, a condition or a synctest bubble (lintsleeps)" $m go run ./scripts/lintsleeps .
+          reads $m; check "go-api module doors and imports: a module imports only itself and shared, nothing outside a module imports its inner packages, test support only from tests, no unused root export (lintdoors --exports)" $m go run ./scripts/lintdoors --exports .
+          reads $m; check "go-api no inline duration literals: name each as a const or take it from config (lintdurations)" $m go run ./scripts/lintdurations internal
+          reads $m; check "go-api no sleeping to wait in a test: wait on the event, a condition or a synctest bubble (lintsleeps)" $m go run ./scripts/lintsleeps .
         fi
         if touches "^$m/(.*\.go|migrations/.*\.sql)\$"; then
-          check "go-api table owners: only the module whose adapters/persistence repo files write a table writes it, every written table has one owner (lintarch)" $m go run ./scripts/lintarch .
+          reads $m; check "go-api table owners: only the module whose adapters/persistence repo files write a table writes it, every written table has one owner (lintarch)" $m go run ./scripts/lintarch .
         fi
         if touches "^$m/(.*\.go\$|README\.md\$|internal/)"; then
-          check "go-api module shape: root, door, layers, file map, setters, globals, names, README line 1, README size and names (lintdoors --shape)" $m go run ./scripts/lintdoors --shape .
+          reads $m; check "go-api module shape: root, door, layers, file map, setters, globals, names, README line 1, README size and names (lintdoors --shape)" $m go run ./scripts/lintdoors --shape .
         fi
         if touches "^$m/go\.(mod|sum)\$"; then
-          check "go-api go.mod and go.sum are tidy" $m go mod tidy -diff
+          reads $m; check "go-api go.mod and go.sum are tidy" $m go mod tidy -diff
         fi
         if touches "^$m/.*\.go\$|^$m/go\.(mod|sum)\$"; then
-          par check "go-api vet (whole module, so an importer a change broke fails here)" $m "${heavy[@]}" go vet ./...
+          reads $m; check "go-api vet (whole module, so an importer a change broke fails here)" $m "${heavy[@]}" go vet ./...
         fi
         if [ ${#staged_go[@]} -gt 0 ]; then
-          par check "go-api strict linters (changed packages, every linter, as CI runs them)" $m "${heavy[@]}" env GOLANGCI_LINT_CACHE="$lint_cache" golangci-lint run --config .golangci.strict.yml --new-from-rev="$base" --allow-parallel-runners "${staged_pkgs[@]}"
+          reads $m; check "go-api strict linters (changed packages, every linter, as CI runs them)" $m "${heavy[@]}" env GOLANGCI_LINT_CACHE="$lint_cache" golangci-lint run --config .golangci.strict.yml --new-from-rev="$base" --allow-parallel-runners "${staged_pkgs[@]}"
         fi
         mapfile -t pkgs < <(go_pkgs $m)
-        [ ${#pkgs[@]} -gt 0 ] && par go_test_check "go-api tests (race, changed packages)" $m "${heavy[@]}" go test -race -shuffle=on -count=1 "${pkgs[@]}"
+        if [ ${#pkgs[@]} -gt 0 ]; then locks db; go_test_check "go-api tests (race, changed packages)" $m "${heavy[@]}" go test -race -shuffle=on -count=1 "${pkgs[@]}"; fi
         if touches "^$m/.*\.go\$"; then
-          check "go-api collaborators: no nil guard on a required one, no collaborator option (collabcheck)" $m go run ./cmd/collabcheck ./...
-          check "go-api every Noop constructor is used by production code" . bash scripts/ci/noop-reachable.sh
+          reads $m; check "go-api collaborators: no nil guard on a required one, no collaborator option (collabcheck)" $m go run ./cmd/collabcheck ./...
+          reads $m scripts/ci/noop-reachable.sh; check "go-api every Noop constructor is used by production code" . bash scripts/ci/noop-reachable.sh
         fi
       fi
     else
@@ -454,52 +581,53 @@ if touches '^services/go-api/'; then
         [ -n "$affected_out" ] && mapfile -t affected <<<"$affected_out"
       fi
       if touches "^$m/go\.(mod|sum)\$"; then
-        check "go-api go.mod and go.sum are tidy" $m go mod tidy -diff
+        reads $m; check "go-api go.mod and go.sum are tidy" $m go mod tidy -diff
       fi
       if [ $whole_module = 1 ]; then
-        par check "go-api vet" $m "${heavy[@]}" go vet ./...
+        reads $m; check "go-api vet" $m "${heavy[@]}" go vet ./...
       elif [ ${#affected[@]} -gt 0 ]; then
-        par check "go-api vet" $m "${heavy[@]}" go vet "${affected[@]}"
+        reads $m; check "go-api vet" $m "${heavy[@]}" go vet "${affected[@]}"
       fi
       if [ $whole_module = 1 ]; then
-        par check "go-api strict linters (whole module)" $m "${heavy[@]}" env GOLANGCI_LINT_CACHE="$lint_cache" golangci-lint run --config .golangci.strict.yml --allow-serial-runners ./...
+        reads $m; check "go-api strict linters (whole module)" $m "${heavy[@]}" env GOLANGCI_LINT_CACHE="$lint_cache" golangci-lint run --config .golangci.strict.yml --allow-serial-runners ./...
       elif [ ${#affected[@]} -gt 0 ]; then
         module_path=$(cd "$m" && go list -m)
         lint_dirs=()
         for pkg in "${affected[@]}"; do
           if [ "$pkg" = "$module_path" ]; then lint_dirs+=(.); else lint_dirs+=("./${pkg#"$module_path"/}"); fi
         done
-        par check "go-api strict linters (changed packages and their importers)" $m "${heavy[@]}" env GOLANGCI_LINT_CACHE="$lint_cache" golangci-lint run --config .golangci.strict.yml --allow-serial-runners "${lint_dirs[@]}"
+        reads $m; check "go-api strict linters (changed packages and their importers)" $m "${heavy[@]}" env GOLANGCI_LINT_CACHE="$lint_cache" golangci-lint run --config .golangci.strict.yml --allow-serial-runners "${lint_dirs[@]}"
       fi
-      check "go-api no comments (whole tree)" $m go run ./scripts/lintcomments --all .
+      reads $m; check "go-api no comments (whole tree)" $m go run ./scripts/lintcomments --all .
       check "history is whole, so the whole-tree checks see every file" . bash scripts/history-complete.sh
       check "go-api no vague names (whole tree)" $m go run ./scripts/lintnames "$(git rev-list --max-parents=0 HEAD | tail -n 1)"
-      check "go-api module doors and imports: a module imports only itself and shared, nothing outside a module imports its inner packages, test support only from tests, no unused root export (lintdoors --exports, whole tree)" $m go run ./scripts/lintdoors --exports .
-      check "go-api module shape: root, door, layers, file map, setters, globals, names, README line 1, README size and names (lintdoors --shape, whole tree)" $m go run ./scripts/lintdoors --shape .
-      check "go-api no inline duration literals: name each as a const or take it from config (lintdurations, whole tree)" $m go run ./scripts/lintdurations internal
-      check "go-api no sleeping to wait in a test: wait on the event, a condition or a synctest bubble (lintsleeps, whole tree)" $m go run ./scripts/lintsleeps .
-      check "go-api table owners: only the module whose adapters/persistence repo files write a table writes it, every written table has one owner (lintarch, whole tree)" $m go run ./scripts/lintarch .
+      reads $m; check "go-api module doors and imports: a module imports only itself and shared, nothing outside a module imports its inner packages, test support only from tests, no unused root export (lintdoors --exports, whole tree)" $m go run ./scripts/lintdoors --exports .
+      reads $m; check "go-api module shape: root, door, layers, file map, setters, globals, names, README line 1, README size and names (lintdoors --shape, whole tree)" $m go run ./scripts/lintdoors --shape .
+      reads $m; check "go-api no inline duration literals: name each as a const or take it from config (lintdurations, whole tree)" $m go run ./scripts/lintdurations internal
+      reads $m; check "go-api no sleeping to wait in a test: wait on the event, a condition or a synctest bubble (lintsleeps, whole tree)" $m go run ./scripts/lintsleeps .
+      reads $m; check "go-api table owners: only the module whose adapters/persistence repo files write a table writes it, every written table has one owner (lintarch, whole tree)" $m go run ./scripts/lintarch .
       mapfile -t pkgs < <(go_pkgs $m)
       if [ $whole_module = 1 ]; then test_pkgs=(./...); else test_pkgs=("${affected[@]}"); fi
-      [ ${#pkgs[@]} -gt 0 ] && [ ${#test_pkgs[@]} -gt 0 ] && par go_test_check "go-api tests (race, changed packages and their importers)" $m "${heavy[@]}" "${db_env[@]}" go test -race -shuffle=on -count=1 "${test_pkgs[@]}"
+      if [ ${#pkgs[@]} -gt 0 ] && [ ${#test_pkgs[@]} -gt 0 ]; then locks db; go_test_check "go-api tests (race, changed packages and their importers)" $m "${heavy[@]}" "${db_env[@]}" go test -race -shuffle=on -count=1 "${test_pkgs[@]}"; fi
       if [ ${#pkgs[@]} -gt 0 ] && [ "${INTEGRATION:-}" != 1 ]; then
-        echo "SKIP  go-api mutation (changed lines): integration tests cover lines here, so it needs INTEGRATION=1 and a database; the backend-tests CI job runs it"
+        say "SKIP  go-api mutation (changed lines): integration tests cover lines here, so it needs INTEGRATION=1 and a database; the backend-tests CI job runs it"
       elif [ ${#pkgs[@]} -gt 0 ] && need jq "go-api mutation"; then
-        test_check "go-api mutation (changed lines)" . "${heavy[@]}" bash scripts/ci/go-mutate.sh "$base" $m
+        alone; locks db; test_check "go-api mutation (changed lines)" . "${heavy[@]}" bash scripts/ci/go-mutate.sh "$base" $m
       fi
       if [ $whole_module = 1 ] || grep -qE '(^| )[^ ]*/cmd/acquisitioneval( |$)' <<<"${affected[*]}"; then
         test_check "go-api acquisition selection gate" $m "${heavy[@]}" go run ./cmd/acquisitioneval -baseline ./cmd/acquisitioneval/baselines.json
       fi
-      need govulncheck "go-api govulncheck" && check "go-api govulncheck" $m "${heavy[@]}" govulncheck ./...
-      check "go-api deadcode" $m "${heavy[@]}" bash "$root/scripts/ci/go-deadcode.sh"
-      check "go-api collaborators: no nil guard on a required one, no collaborator option (collabcheck)" $m go run ./cmd/collabcheck ./...
-      check "go-api every Noop constructor is used by production code" . bash scripts/ci/noop-reachable.sh
+      if need govulncheck "go-api govulncheck"; then reads @daily $m; check "go-api govulncheck" $m "${heavy[@]}" govulncheck ./...; fi
+      reads $m scripts/ci/go-deadcode.sh; check "go-api deadcode" $m "${heavy[@]}" bash "$root/scripts/ci/go-deadcode.sh"
+      reads $m; check "go-api collaborators: no nil guard on a required one, no collaborator option (collabcheck)" $m go run ./cmd/collabcheck ./...
+      reads $m scripts/ci/noop-reachable.sh; check "go-api every Noop constructor is used by production code" . bash scripts/ci/noop-reachable.sh
     fi
   fi
 fi
 
 if [ $lint_only = 0 ] && [ -d services/go-api/_rules ] && { [ $full = 1 ] || touches '^services/go-api/(_rules/|.*/testdata/ruleguard/|\.golangci[^/]*$)|^scripts/ci/(ruleguard-selftest|golangci-cache)\.sh$'; } && need go "ruleguard self-test" && need golangci-lint "ruleguard self-test"; then
   go_pin services/go-api
+  reads services/go-api scripts/ci/ruleguard-selftest.sh scripts/ci/golangci-cache.sh
   check "go-api every ruleguard rule flags its probe and passes its near miss (ruleguard-selftest)" . "${heavy[@]}" bash scripts/ci/ruleguard-selftest.sh
 fi
 
@@ -553,7 +681,7 @@ while IFS= read -r skill_scripts; do
   mapfile -t script_tests < <(printf '%s\n' "${script_tests[@]}" "$skill_scripts"__tests__/*.test.sh | sort -u)
 done < <(grep -oE '^\.claude/skills/[a-z0-9-]+/scripts/' <<<"$changed" | sort -u)
 if [ ${#script_tests[@]} -gt 0 ] && [ $lint_only = 0 ] && [ $fast = 0 ] && ! link_deps .; then
-  echo "SKIP  repo script self-tests: no root node_modules here or in $main_tree"; missing=1
+  say "SKIP  repo script self-tests: no root node_modules here or in $main_tree"; missing=1
 elif [ ${#script_tests[@]} -gt 0 ]; then
   ci_test_check "repo script self-tests" . bash -c "$run_each_listed_test" _ "${script_tests[@]}"
 fi
@@ -563,7 +691,7 @@ if touches '\.sh$|^scripts/duckdns$|^\.husky/'; then
 fi
 
 if touches '^services/go-api/(deploy|migrations)/' && need docker "go-api deploy self-tests"; then
-  test_check "go-api deploy self-tests" services/go-api bash -c "$run_each_deploy_test"
+  locks docker; test_check "go-api deploy self-tests" services/go-api bash -c "$run_each_deploy_test"
 fi
 
 if touches '^services/go-api/(migrations/|scripts/migration-safety\.sh$)'; then
@@ -588,7 +716,7 @@ fi
 
 if touches '^(docs/features/[^/]+/notes\.md|services/go-api/internal/app/)' && need go "capability notes" && ! { [ $lint_only = 0 ] && [[ " ${pkgs[*]:-} " == *" ./internal/app/internal/wiring "* ]]; }; then
   go_pin services/go-api
-  par go_test_check "capability notes name mounted routes" services/go-api "${heavy[@]}" go test -count=1 ./internal/app/internal/wiring -run TestCapabilityNotes_NameMountedRoutes
+  locks db; go_test_check "capability notes name mounted routes" services/go-api "${heavy[@]}" go test -count=1 ./internal/app/internal/wiring -run TestCapabilityNotes_NameMountedRoutes
 fi
 
 if touches '^apps/dashboard/'; then
@@ -600,16 +728,16 @@ if touches '^apps/dashboard/'; then
       ci_test_check "dashboard test" $m "${heavy[@]}" npm run --silent test
       check "dashboard build and bundle budget" $m "${heavy[@]}" sh -c "$build_dashboard_within_budget"
     else
-      echo "SKIP  dashboard: no node_modules here or in $main_tree"; missing=1
+      say "SKIP  dashboard: no node_modules here or in $main_tree"; missing=1
     fi
   fi
 fi
 
 if [ $lint_only = 0 ] && { touches '^(services/go-api/internal/(shared/events/|search/internal/domain/events\.go))' || { touches '^services/go-api/' && [ -d client/src ]; }; } && need npx "mobile contract tests"; then
   if link_deps client; then
-    par jest_check "mobile contract tests (go-api changed)" client npx jest --ci --forceExit --watchman=false --testTimeout=30000 --cacheDirectory "$jest_cache" '(\.contract|Contract)\.test\.tsx?$'
+    jest_check "mobile contract tests (go-api changed)" client npx jest --ci --forceExit --watchman=false --testTimeout=30000 --cacheDirectory "$jest_cache" '(\.contract|Contract)\.test\.tsx?$'
   else
-    echo "SKIP  mobile contract tests: no node_modules here or in $main_tree"; missing=1
+    say "SKIP  mobile contract tests: no node_modules here or in $main_tree"; missing=1
   fi
 fi
 
@@ -622,26 +750,26 @@ if touches '^client/'; then
       [ ${#linted[@]} -gt 0 ] && check "mobile lint (pending files, no type info)" $m env ESLINT_WITHOUT_TYPES=1 npx eslint "${linted[@]}"
       check "mobile mechanical style (pending lines, no type info)" $m env ESLINT_WITHOUT_TYPES=1 node scripts/lint-changed-lines.mjs "$base"
     else
-      par check "mobile typecheck" $m "${heavy[@]}" npx tsc --noEmit
-      [ ${#linted[@]} -gt 0 ] && par check "mobile lint (changed files)" $m "${heavy[@]}" npx eslint "${linted[@]}"
-      check "mobile mechanical style (changed lines)" $m node scripts/lint-changed-lines.mjs "$base"
+      reads client; check "mobile typecheck" $m "${heavy[@]}" npx tsc --noEmit
+      if [ ${#linted[@]} -gt 0 ]; then reads client; check "mobile lint (changed files)" $m "${heavy[@]}" npx eslint "${linted[@]}"; fi
+      reads client; check "mobile mechanical style (changed lines)" $m node scripts/lint-changed-lines.mjs "$base"
     fi
-    check "mobile prettier (changed files)" $m node scripts/prettier-changed.mjs "$base"
-    ci_test_check "mobile script and rule tests" $m bash -c "$run_mobile_script_tests"
-    touches '^client/eslint' && ci_test_check "mobile eslint config tests" $m "${heavy[@]}" node --test eslint.config.test.js
-    touches '^client/jest\.config' && ci_test_check "mobile jest config tests" $m "${heavy[@]}" node --test jest.config.test.js
+    reads client; check "mobile prettier (changed files)" $m node scripts/prettier-changed.mjs "$base"
+    reads client; ci_test_check "mobile script and rule tests" $m bash -c "$run_mobile_script_tests"
+    if touches '^client/eslint'; then reads client; ci_test_check "mobile eslint config tests" $m "${heavy[@]}" node --test eslint.config.test.js; fi
+    if touches '^client/jest\.config'; then reads client; ci_test_check "mobile jest config tests" $m "${heavy[@]}" node --test jest.config.test.js; fi
     jest_check "mobile doctor config test (reads the whole client tree)" $m npx jest --ci --forceExit --watchman=false --testTimeout=30000 --cacheDirectory "$jest_cache" __tests__/doctor.config.test.ts
-    [ ${#src[@]} -gt 0 ] && jest_check "mobile tests (related)" $m npx jest --ci --passWithNoTests --forceExit --watchman=false --testTimeout=30000 --cacheDirectory "$jest_cache" --findRelatedTests "${src[@]}"
-    test_check "mobile fallow" $m npm run --silent fallow
-    test_check "mobile boundaries and duplication (changed files)" $m "${heavy[@]}" node scripts/fallow-changed.mjs "$base"
+    if [ ${#src[@]} -gt 0 ]; then jest_check "mobile tests (related)" $m npx jest --ci --passWithNoTests --forceExit --watchman=false --testTimeout=30000 --cacheDirectory "$jest_cache" --findRelatedTests "${src[@]}"; fi
+    reads client; test_check "mobile fallow" $m npm run --silent fallow
+    reads client; test_check "mobile boundaries and duplication (changed files)" $m "${heavy[@]}" node scripts/fallow-changed.mjs "$base"
     if [ ${#src[@]} -gt 0 ] && { [ "${CLIENT_MUTATE_RUNS_ELSEWHERE:-}" = 1 ] || [ $fast = 1 ]; }; then
-      echo "SKIP  mobile mutation (changed lines): the mobile-mutation CI job runs it"
+      say "SKIP  mobile mutation (changed lines): the mobile-mutation CI job runs it"
     elif [ ${#src[@]} -gt 0 ] && need jq "mobile mutation"; then
-      test_check "mobile mutation (changed lines)" . "${heavy[@]}" bash scripts/ci/client-mutate.sh "$base"
+      alone; test_check "mobile mutation (changed lines)" . "${heavy[@]}" bash scripts/ci/client-mutate.sh "$base"
     fi
-    test_check "mobile react-doctor" $m "${heavy[@]}" npm run --silent react-doctor
+    reads client; test_check "mobile react-doctor" $m "${heavy[@]}" npm run --silent react-doctor
   elif [ -n "$(command -v npx)" ]; then
-    echo "SKIP  mobile: no node_modules here or in $main_tree"; missing=1
+    say "SKIP  mobile: no node_modules here or in $main_tree"; missing=1
   fi
 fi
 
@@ -656,11 +784,11 @@ if touches '(_test\.go|\.(test|spec)\.[cm]?[jt]sx?)$|^scripts/test-home' && need
 fi
 
 if [ "$full" = 1 ] && [ $fast = 0 ] && [ $stage != commit ] && need node "test-home whole tree"; then
-  check "go-api test files live with their unit (whole tree)" . bash scripts/test-home-tree.sh services/go-api
+  reads .; check "go-api test files live with their unit (whole tree)" . bash scripts/test-home-tree.sh services/go-api
 fi
 
 if touches '^scripts/(__tests__/)?precheck(\.test)?\.sh$'; then
-  ci_test_check "precheck self-tests" . bash scripts/__tests__/precheck.test.sh
+  reads scripts; ci_test_check "precheck self-tests" . bash scripts/__tests__/precheck.test.sh
 fi
 
 workflow_files='^(\.github|\.gitea)/|^scripts/(ci/|gate-parity\.mjs|precheck\.sh$)'
@@ -678,12 +806,13 @@ if [ -d services/go-api/scripts/nocomments ] && need go "nocomments"; then
   if [ $stage = commit ]; then
     check "no comments (pending changes)" services/go-api go run ./scripts/nocomments diff "$base"
   else
-    check "no comments (whole tree)" services/go-api go run ./scripts/nocomments check ../..
+    reads .; check "no comments (whole tree)" services/go-api go run ./scripts/nocomments check ../..
   fi
 fi
 
-par_wait
+drain
 finished=1
+[ $cache_on = 0 ] || find "$cache_dir" -maxdepth 1 -type f -mtime +"$cache_days" -delete 2>/dev/null
 if [ $failed = 1 ]; then
   rerun_flag=
   if [ $fast = 1 ]; then
