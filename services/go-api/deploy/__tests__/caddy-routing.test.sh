@@ -37,6 +37,12 @@ write_stub_config() {
 :8090 {
 	respond "overseer {method} {uri}" 200
 }
+:6969 {
+	respond "anisette {method} {uri}" 200
+}
+:8080 {
+	respond "sidestore {method} {uri}" 200
+}
 EOF
     cat >"$WORK/edge.Caddyfile" <<'EOF'
 {
@@ -57,6 +63,7 @@ start_containers() {
     docker run -d --rm --label altune-ci=1 --name "$RUN_ID-stub" --network "$RUN_ID" \
         --network-alias altune-go-api-blue --network-alias altune-staging-go-api-blue \
         --network-alias altune-overseer --network-alias altune-staging-overseer \
+        --network-alias sidestore-anisette --network-alias sidestore-web \
         -v "$WORK/stub.Caddyfile:/etc/caddy/Caddyfile:ro" "$image" >/dev/null || exit 1
     docker run -d --rm --label altune-ci=1 --name "$RUN_ID-edge" --network "$RUN_ID" \
         -v "$WORK/edge.Caddyfile:/etc/caddy/Caddyfile:ro" \
@@ -445,6 +452,22 @@ CASE="altune.app: www permanently redirects to the apex, keeping path and query"
 [ "$(fetch_status "$WWW" "/library?x=1")" = 301 ] || fail "$WWW answered $(fetch_status "$WWW" "/library?x=1"), expected 301"
 fetch "$WWW" "/library?x=1" >/dev/null
 [ "$(header_of Location)" = "https://altune.app/library?x=1" ] || fail "$WWW redirected to '$(header_of Location)'"
+
+CASE="anisette.altune.app: every path reaches the SideStore anisette server and nothing else"
+expect_body anisette.altune.app /v3/client_info "anisette GET /v3/client_info"
+expect_body anisette.altune.app /v3/get_headers "anisette POST /v3/get_headers" POST
+expect_body anisette.altune.app /health "anisette GET /health"
+
+CASE="sidestore.altune.app: every path reaches the SideStore web service and nothing else"
+expect_body sidestore.altune.app /servers.json "sidestore GET /servers.json"
+expect_body sidestore.altune.app /api/refresh "sidestore POST /api/refresh" POST
+expect_body sidestore.altune.app /status "sidestore GET /status"
+
+CASE="sidestore.altune.app: a report body over 64KB is refused at the edge"
+head -c 70000 /dev/zero | tr '\0' 'a' >"$WORK/oversize-body"
+oversize_status=$(edge_curl -sk --max-time 10 -o /dev/null -w '%{http_code}' \
+    --data-binary "@$WORK/oversize-body" https://sidestore.altune.app/api/refresh)
+[ "$oversize_status" = 413 ] || fail "a 70000-byte POST answered $oversize_status, expected 413"
 
 skip "mh11: the Supabase redirect allow-list after the change is a superset of before" \
     "web sign-in redirects"

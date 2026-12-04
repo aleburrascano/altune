@@ -5,7 +5,8 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 caddyfile=${CADDYFILE:-$root/services/go-api/deploy/Caddyfile}
 workflow=${WORKFLOW:-$root/.gitea/workflows/deploy-web.yml}
-non_web_hosts=${NON_WEB_HOSTS:-}
+proxy_only_hosts="anisette.altune.app sidestore.altune.app"
+non_web_hosts="$proxy_only_hosts ${NON_WEB_HOSTS:-}"
 
 errors=0
 err() { echo "::error::$1"; errors=$((errors + 1)); }
@@ -59,7 +60,7 @@ done
 for host in "${!caddy_tier[@]}"; do
   want=${caddy_tier[$host]}
   got=${listed_in[$host]:-}
-  [ -n "$got" ] || { err "$host is served by $caddyfile but is in no smoke host list: add it to STAGING_HOSTS or PROD_HOSTS in $workflow, or to NON_WEB_HOSTS in $0 if it is not a web host"; continue; }
+  [ -n "$got" ] || { err "$host is served by $caddyfile but is in no smoke host list: add it to STAGING_HOSTS or PROD_HOSTS in $workflow, or to proxy_only_hosts in $0 if it is not a web host"; continue; }
   case "$want" in
     staging) [ "$got" = STAGING ] || err "$host is a staging site in $caddyfile but is listed in $got""_HOSTS" ;;
     prod) [ "$got" = PROD ] || err "$host is a prod site in $caddyfile but is listed in $got""_HOSTS" ;;
