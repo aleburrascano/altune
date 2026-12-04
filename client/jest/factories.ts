@@ -10,7 +10,7 @@ import {
   type PlaylistResponse,
   type TrackResponse,
 } from '@shared/catalog';
-import type { usePlayback } from '@features/player';
+import type { usePlayback } from '@features/playback';
 
 type PlaybackContextValue = ReturnType<typeof usePlayback>;
 

@@ -14,7 +14,7 @@ declare global {
       (
         id: '@features/offline/core/offlineSupport',
       ): typeof import('@features/offline/core/offlineSupport');
-      (id: '@features/player/core/isExpoGo'): typeof import('@features/player/core/isExpoGo');
+      (id: '@features/playback/core/isExpoGo'): typeof import('@features/playback/core/isExpoGo');
       (id: '@features/offline/__tests__/fakes'): typeof import('@features/offline/__tests__/fakes');
       (
         id: 'abort-controller/dist/abort-controller',
@@ -28,17 +28,17 @@ declare global {
     function requireActual(id: '@shared/log'): typeof import('@shared/log');
     function requireActual(id: '@shared/files'): typeof import('@shared/files');
     function requireActual(
-      id: '@testing/fakes/queue/testQueue',
-    ): typeof import('@testing/fakes/queue/testQueue');
+      id: '@testing/fakes/playback/testQueue',
+    ): typeof import('@testing/fakes/playback/testQueue');
     function requireActual(
-      id: '@features/player/core/playerStores',
-    ): typeof import('@features/player/core/playerStores');
+      id: '@features/playback/core/playerStores',
+    ): typeof import('@features/playback/core/playerStores');
     function requireActual(
-      id: '@features/player/adapters/native/widgetCommands',
-    ): typeof import('@features/player/adapters/native/widgetCommands');
+      id: '@features/playback/adapters/native/widgetCommands',
+    ): typeof import('@features/playback/adapters/native/widgetCommands');
     function requireActual(
-      id: '@features/player/adapters/native/nativeSession',
-    ): typeof import('@features/player/adapters/native/nativeSession');
+      id: '@features/playback/adapters/native/nativeSession',
+    ): typeof import('@features/playback/adapters/native/nativeSession');
     function requireActual(
       id: '@testing/doubles/fetch.js',
     ): typeof import('@testing/doubles/fetch.js');

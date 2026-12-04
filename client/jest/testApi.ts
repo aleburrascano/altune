@@ -9,17 +9,17 @@ import {
   testApis,
 } from '@testing/testApiClient';
 import { testTelemetry } from '@testing/testTelemetry';
-import { createHttpAcquisitionPort } from '@features/acquisition';
-import { createHttpDetailPort } from '@features/detail';
-import { createHttpDiscoverPort, createHttpFavoritesPort } from '@features/discovery';
+import { createHttpAcquisitionPort } from '@features/download';
+import { createHttpDetailPort } from '@features/search';
+import { createHttpDiscoverPort, createHttpFavoritesPort } from '@features/search';
 import { createHttpLibraryPort } from '@features/library';
 import { createHttpOfflinePort } from '@features/offline';
-import { createPlaybackHttp } from '@features/player';
-import { createHttpPlaylistsPort } from '@features/playlists';
-import { createHttpSearchHistoryPort } from '@features/searchHistory';
+import { createPlaybackHttp } from '@features/playback';
+import { createHttpPlaylistsPort } from '@features/library';
+import { createHttpSearchHistoryPort } from '@features/search';
 import { createHttpSettingsPort } from '@features/settings';
-import { createHttpAuthPort } from '@features/signIn';
-import type { PinnedAudio } from '@features/player';
+import { createHttpAuthPort } from '@features/account';
+import type { PinnedAudio } from '@features/playback';
 import type { FeaturePortSet } from '@/mobile/wiring/httpFeaturePorts';
 
 export {

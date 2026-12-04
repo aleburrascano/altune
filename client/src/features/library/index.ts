@@ -13,3 +13,16 @@ export type {
 } from '@features/library/core/acquisitionSlot';
 export type { LibraryOfflineSlot } from '@features/library/core/offlineTypes';
 export type { LibraryPort } from '@features/library/ports/ports';
+export { AddToPlaylistSheet } from '@features/library/view/AddToPlaylistSheet';
+export { CreatePlaylistModal } from '@features/library/view/CreatePlaylistModal';
+export {
+  addTracksMutation,
+  createAttemptKeys,
+  createPlaylistMutation,
+  deletePlaylistMutation,
+  removeTracksMutation,
+  renamePlaylistMutation,
+} from '@features/library/view/playlistMutations';
+export { PlaylistsProvider } from '@features/library/view/PlaylistsProvider';
+export { createHttpPlaylistsPort } from '@features/library/adapters/http/playlistsHttp';
+export type { PlaylistsPort } from '@features/library/ports/playlistsPorts';

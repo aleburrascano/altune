@@ -59,9 +59,7 @@ function removeDownloadsRowHidden(): boolean | undefined {
   const stats = currentStats();
   const [downloads] = buildDangerZoneActions({
     downloads: { stats, unpinAll: jest.fn() },
-    signOutState: { status: 'idle' },
     clearHistory,
-    signOut: jest.fn(),
   });
   return downloads?.row.hidden;
 }

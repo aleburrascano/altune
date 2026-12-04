@@ -46,6 +46,7 @@ new_repo() {
     printf '#!/usr/bin/env bash\nexit 0\n' >"$WORK/repo/scripts/ci/noop-reachable.sh"
     printf '#!/usr/bin/env bash\nexit 0\n' >"$WORK/repo/scripts/capability-probes.sh"
     printf '#!/usr/bin/env bash\nexit 0\n' >"$WORK/repo/scripts/pipefail-grep-q.sh"
+    printf '#!/usr/bin/env bash\nexit 0\n' >"$WORK/repo/scripts/feature-names.sh"
     printf '#!/usr/bin/env bash\nexit 0\n' >"$WORK/repo/scripts/ci/shellcheck.sh"
     mkdir -p "$WORK/repo/services/go-api/cmd/collabcheck"
     printf 'package main\n\nfunc main() {}\n' >"$WORK/repo/services/go-api/cmd/collabcheck/main.go"

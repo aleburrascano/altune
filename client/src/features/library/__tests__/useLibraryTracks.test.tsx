@@ -1,6 +1,6 @@
 import { partialOf } from '@testing/typedDoubles';
-import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
-import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { testLibraryAcquisition } from '@testing/fakes/download/testAcquisition';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';

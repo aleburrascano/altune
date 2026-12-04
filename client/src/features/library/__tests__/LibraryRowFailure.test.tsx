@@ -2,7 +2,7 @@ import React from 'react';
 import { parseJson, partialOf, recordedRequests } from '@testing/typedDoubles';
 import { act, render, waitFor } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
-import { freshLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import { freshLibraryAcquisition } from '@testing/fakes/download/testAcquisition';
 import type { LibraryAcquisition } from '@features/library';
 import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
 import type { FailedAcquisition, TrackFields } from '@shared/catalog';

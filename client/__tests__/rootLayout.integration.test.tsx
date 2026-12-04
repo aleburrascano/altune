@@ -1,12 +1,12 @@
-import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
-import { testPlayerQueue, testQueue } from '@testing/fakes/queue/testQueue';
-import { TestPlaybackProvider } from '@testing/fakes/player/TestPlaybackProvider';
+import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { testPlayerQueue, testQueue } from '@testing/fakes/playback/testQueue';
+import { TestPlaybackProvider } from '@testing/fakes/playback/TestPlaybackProvider';
 import {
   type usePlayback as usePlaybackHook,
   usePlayback,
   createNativeSession,
   createPlayerStores,
-} from '@features/player';
+} from '@features/playback';
 import { createTestPlaybackHttp } from '@testing/testApi';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
@@ -36,7 +36,7 @@ import LibraryLayout from '@/app/(tabs)/library/_layout';
 import SettingsLayout from '@/app/(tabs)/settings/_layout';
 import PlayerLayout from '@/app/player/_layout';
 import { setPlatformOS } from '@testing/setPlatformOS';
-import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import { testAcquisition } from '@testing/fakes/download/testAcquisition';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 
 const { __http } = require('@testing/doubles/fetch.js');

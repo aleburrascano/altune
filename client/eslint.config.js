@@ -128,11 +128,11 @@ const withoutTypeInfo = (block) => {
 const TEST_FILES = ['**/__tests__/**'];
 
 const FILES_WHERE_EXPO_GO_FORCES_CONDITIONAL_REQUIRE = [
-  'src/features/player/adapters/startPlaybackService.ts',
-  'src/features/player/view/PlaybackProvider.tsx',
+  'src/features/playback/adapters/startPlaybackService.ts',
+  'src/features/playback/view/PlaybackProvider.tsx',
 ];
 
-const PLATFORM_HOOKS_THAT_READ_BROWSER_GLOBALS = ['src/features/player/view/useMediaSession.ts'];
+const PLATFORM_HOOKS_THAT_READ_BROWSER_GLOBALS = ['src/features/playback/view/useMediaSession.ts'];
 
 const typeScriptPluginRegisteredDirectlyRatherThanViaExpoConfig = {
   files: ['**/*.{ts,tsx}'],
@@ -188,7 +188,7 @@ const syntaxBannedEverywhere = [
     selector:
       'BinaryExpression:matches([operator="==="], [operator="!=="]):has(MemberExpression[property.name=/^acquisition(_s|S)tatus$/]) > Literal[value=/^(ready|pending|failed)$/]',
     message:
-      'Ask the acquisition predicate, not the raw status: isReady, isPending, isFailed or canRetry from @shared/catalog; whether an acquisition event is stale is nextLifecycle in @features/acquisition (see client/src/features/acquisition/README.md).',
+      'Ask the acquisition predicate, not the raw status: isReady, isPending, isFailed or canRetry from @shared/catalog; whether an acquisition event is stale is nextLifecycle in @features/download (see client/src/features/download/README.md).',
   },
   {
     selector:

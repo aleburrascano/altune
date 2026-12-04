@@ -1,10 +1,9 @@
-import type { SignOutResult } from '@shared/auth';
 import type { TextTone } from '@shared/ui';
 import { tracksLabel, LEFTOVER_FILES_LABEL } from '@features/settings/core/downloadStatsModel';
 import { describeError } from '@shared/failure';
 import type { RemoveDownloads } from '@features/settings/core/removeDownloads';
 
-export type DangerZoneActionKey = 'downloads' | 'history' | 'sign-out';
+export type DangerZoneActionKey = 'downloads' | 'history';
 
 export interface ClearHistoryState {
   isPending: boolean;
@@ -14,7 +13,7 @@ export interface ClearHistoryState {
   mutate: () => void;
 }
 
-interface DangerZoneAction {
+export interface DangerZoneAction {
   key: DangerZoneActionKey;
   row: {
     testID: string;
@@ -115,53 +114,9 @@ function clearSearchHistoryAction(clearHistory: ClearHistoryState): DangerZoneAc
   };
 }
 
-function signOutOutcome(
-  signOutState: SignOutResult,
-): Pick<DangerZoneAction['row'], 'detail' | 'status'> {
-  return signOutState.status === 'error'
-    ? failedOutcome(describeError(signOutState.error).body)
-    : {};
-}
-
-function signOutRow(signOutState: SignOutResult): DangerZoneAction['row'] {
-  return {
-    testID: 'settings-sign-out',
-    label: 'Sign out',
-    disabled: signOutState.status === 'loading',
-    ...signOutOutcome(signOutState),
-  };
-}
-
-function signOutConfirm(signOut: () => Promise<void>): DangerZoneAction['confirm'] {
-  return {
-    testID: 'settings-confirm-sign-out',
-    title: 'Sign out?',
-    body: 'Your library stays on the server. Downloads on this device are removed.',
-    confirmLabel: 'Sign out',
-    onConfirm: () => void signOut(),
-  };
-}
-
-function signOutAction(opts: {
-  signOutState: SignOutResult;
-  signOut: () => Promise<void>;
-}): DangerZoneAction {
-  return {
-    key: 'sign-out',
-    row: signOutRow(opts.signOutState),
-    confirm: signOutConfirm(opts.signOut),
-  };
-}
-
 export function buildDangerZoneActions(opts: {
   downloads: RemoveDownloads;
   clearHistory: ClearHistoryState;
-  signOutState: SignOutResult;
-  signOut: () => Promise<void>;
 }): DangerZoneAction[] {
-  return [
-    removeDownloadsAction(opts.downloads),
-    clearSearchHistoryAction(opts.clearHistory),
-    signOutAction(opts),
-  ];
+  return [removeDownloadsAction(opts.downloads), clearSearchHistoryAction(opts.clearHistory)];
 }

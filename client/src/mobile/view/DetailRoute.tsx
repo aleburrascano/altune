@@ -2,7 +2,7 @@ import { Redirect, useLocalSearchParams, useSegments } from 'expo-router';
 import type { ReactElement } from 'react';
 
 import { tabRootFromSegments, useDetailHandoffs, useNavigator } from '@shared/navigation';
-import { DetailScreen } from '@features/detail';
+import { DetailScreen } from '@features/search';
 
 export function DetailRoute(): ReactElement {
   const params = useLocalSearchParams<{ handoff?: string }>();

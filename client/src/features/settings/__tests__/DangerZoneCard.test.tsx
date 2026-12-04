@@ -1,22 +1,18 @@
-import React from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { makeWrapper } from '@testing/makeWrapper';
-import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react-native';
+import { act, render, screen, fireEvent, within } from '@testing-library/react-native';
+import { View } from 'react-native';
 import { signInTestUser } from '@testing/signInTestUser';
 
 import { ApiError } from '@shared/apiClient';
 import { asTrackId } from '@shared/catalog';
-import { useSignOut, type SignOutResult } from '@shared/auth';
-import { TestServices } from '@testing/testServices';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 
 import { useRemoveDownloads } from '@features/settings/view/useDownloads';
 import { downloadStats } from '@features/settings/core/downloadStatsModel';
-import { DangerZoneCard } from '@features/settings/view/DangerZoneCard';
-import { partialOf, rawSession } from '@testing/typedDoubles';
+import { DangerZoneCard, type AccountDangerAction } from '@features/settings/view/DangerZoneCard';
+import { partialOf } from '@testing/typedDoubles';
 import type { ClearHistoryState } from '@features/settings/core/dangerZoneActions';
-import { scriptedAuth, type ScriptedAuth, type SignOutOutcome } from '@testing/scriptedAuth';
-import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 
 const { pinnedStore } = testOffline;
 
@@ -36,11 +32,19 @@ function usageOf(count: number, bytes: number) {
   return downloadStats(ready, bytes).usage;
 }
 
+const ACCOUNT_ROW = 'account-action-row';
+const ACCOUNT_CONFIRM = 'account-action-confirm';
+const ACCOUNT_ICON = 'account-action-icon';
+
+function AccountIcon() {
+  return <View testID={ACCOUNT_ICON} />;
+}
+
 function makeProps(
   over: {
     downloadCount?: number;
     downloadBytes?: number;
-    signOutState?: SignOutResult;
+    accountRow?: Partial<AccountDangerAction['row']>;
     clearHistory?: Partial<ClearHistoryState>;
   } = {},
 ) {
@@ -58,7 +62,6 @@ function makeProps(
       },
       unpinAll: jest.fn(),
     },
-    signOutState: over.signOutState ?? { status: 'idle' },
     clearHistory: {
       mutate: jest.fn(),
       isPending: false,
@@ -67,7 +70,18 @@ function makeProps(
       error: undefined,
       ...over.clearHistory,
     } satisfies ClearHistoryState,
-    signOut: jest.fn().mockResolvedValue(undefined),
+    accountAction: {
+      key: 'account',
+      row: { testID: ACCOUNT_ROW, label: 'Account action', ...over.accountRow },
+      confirm: {
+        testID: ACCOUNT_CONFIRM,
+        title: 'Account action?',
+        body: 'Runs the account action.',
+        confirmLabel: 'Go',
+        onConfirm: jest.fn(),
+      },
+      icon: AccountIcon,
+    } satisfies AccountDangerAction,
   };
 }
 
@@ -76,7 +90,7 @@ const isVisible = (testID: string): boolean => screen.queryByTestId(testID) !== 
 const CONFIRMS = [
   'settings-confirm-remove-downloads',
   'settings-confirm-clear-history',
-  'settings-confirm-sign-out',
+  ACCOUNT_CONFIRM,
 ];
 
 describe('DangerZoneCard', () => {
@@ -94,7 +108,7 @@ describe('DangerZoneCard', () => {
 
     expect(isVisible('settings-confirm-remove-downloads')).toBe(true);
     expect(isVisible('settings-confirm-clear-history')).toBe(false);
-    expect(isVisible('settings-confirm-sign-out')).toBe(false);
+    expect(isVisible(ACCOUNT_CONFIRM)).toBe(false);
     expect(screen.getByText('Remove all downloads?')).toBeTruthy();
     expect(
       screen.getByText(
@@ -106,7 +120,7 @@ describe('DangerZoneCard', () => {
 
     expect(props.downloads.unpinAll).toHaveBeenCalledTimes(1);
     expect(props.clearHistory.mutate).not.toHaveBeenCalled();
-    expect(props.signOut).not.toHaveBeenCalled();
+    expect(props.accountAction.confirm.onConfirm).not.toHaveBeenCalled();
     expect(isVisible('settings-confirm-remove-downloads')).toBe(false);
   });
 
@@ -126,28 +140,26 @@ describe('DangerZoneCard', () => {
 
     expect(props.clearHistory.mutate).toHaveBeenCalledTimes(1);
     expect(props.downloads.unpinAll).not.toHaveBeenCalled();
-    expect(props.signOut).not.toHaveBeenCalled();
+    expect(props.accountAction.confirm.onConfirm).not.toHaveBeenCalled();
     expect(isVisible('settings-confirm-clear-history')).toBe(false);
   });
 
-  it('sign out: opens its own confirm and calls signOut', () => {
+  it('account action: opens its own confirm after the settings rows and calls its onConfirm', () => {
     const props = makeProps();
     render(<DangerZoneCard {...props} />);
 
-    fireEvent.press(screen.getByTestId('settings-sign-out'));
+    fireEvent.press(screen.getByTestId(ACCOUNT_ROW));
 
-    expect(isVisible('settings-confirm-sign-out')).toBe(true);
-    expect(screen.getByText('Sign out?')).toBeTruthy();
-    expect(
-      screen.getByText('Your library stays on the server. Downloads on this device are removed.'),
-    ).toBeTruthy();
+    expect(isVisible(ACCOUNT_CONFIRM)).toBe(true);
+    expect(screen.getByText('Account action?')).toBeTruthy();
+    expect(screen.getByText('Runs the account action.')).toBeTruthy();
 
-    fireEvent.press(screen.getByTestId('settings-confirm-sign-out-confirm'));
+    fireEvent.press(screen.getByTestId(`${ACCOUNT_CONFIRM}-confirm`));
 
-    expect(props.signOut).toHaveBeenCalledTimes(1);
+    expect(props.accountAction.confirm.onConfirm).toHaveBeenCalledTimes(1);
     expect(props.downloads.unpinAll).not.toHaveBeenCalled();
     expect(props.clearHistory.mutate).not.toHaveBeenCalled();
-    expect(isVisible('settings-confirm-sign-out')).toBe(false);
+    expect(isVisible(ACCOUNT_CONFIRM)).toBe(false);
   });
 
   it('hides the remove-downloads row when nothing is downloaded', () => {
@@ -184,173 +196,17 @@ describe('DangerZoneCard', () => {
 
   it('disables rows while their mutation is pending and shows Cleared on success', () => {
     const props = makeProps({
-      signOutState: { status: 'loading' },
+      accountRow: { disabled: true },
       clearHistory: { isPending: true, isSuccess: true },
     });
     render(<DangerZoneCard {...props} />);
 
     fireEvent.press(screen.getByTestId('settings-clear-search-history'));
-    fireEvent.press(screen.getByTestId('settings-sign-out'));
+    fireEvent.press(screen.getByTestId(ACCOUNT_ROW));
 
     expect(isVisible('settings-confirm-clear-history')).toBe(false);
-    expect(isVisible('settings-confirm-sign-out')).toBe(false);
+    expect(isVisible(ACCOUNT_CONFIRM)).toBe(false);
     expect(screen.getByText('Cleared')).toBeTruthy();
-  });
-});
-
-describe('DangerZoneCard sign-out failure', () => {
-  const unreachableAuthServer = {
-    name: 'AuthRetryableFetchError',
-    message: 'Network request failed',
-    status: 0,
-  };
-  const refusedSession = { name: 'AuthApiError', message: 'invalid_grant', status: 401 };
-  const brokenAuthServer = { name: 'AuthApiError', message: 'unexpected_failure', status: 503 };
-
-  const clearHistory: ClearHistoryState = {
-    mutate: jest.fn(),
-    isPending: false,
-    isSuccess: false,
-    isError: false,
-    error: undefined,
-  };
-
-  function Harness(): React.ReactElement {
-    const { state, signOut } = useSignOut();
-    return (
-      <DangerZoneCard
-        downloads={{
-          stats: {
-            downloadCount: 0,
-            downloadBytes: 0,
-            downloadSize: '0 B',
-            usage: 'none',
-            usageLabel: 'No downloads on this device',
-            usageDetail: undefined,
-          },
-          unpinAll: jest.fn(),
-        }}
-        signOutState={state}
-        clearHistory={clearHistory}
-        signOut={signOut}
-      />
-    );
-  }
-
-  function renderCard(): void {
-    render(
-      <TestServices auth={auth.appAuth}>
-        <QueryClientProvider client={new QueryClient()}>
-          <Harness />
-        </QueryClientProvider>
-      </TestServices>,
-    );
-  }
-
-  function confirmSignOut(): void {
-    fireEvent.press(screen.getByTestId('settings-sign-out'));
-    fireEvent.press(screen.getByTestId('settings-confirm-sign-out-confirm'));
-  }
-
-  let logs: RecordedLogs;
-  let outcome: SignOutOutcome;
-  let signOutCalls: number;
-  let auth: ScriptedAuth;
-
-  beforeEach(async () => {
-    signOutCalls = 0;
-    outcome = () => ({ error: null });
-    auth = scriptedAuth(rawSession({ access_token: 'tok' }), () => {
-      signOutCalls += 1;
-      return outcome();
-    });
-    logs = recordLogs();
-  });
-
-  it.each([
-    [
-      'the auth server cannot be reached',
-      () => {
-        outcome = () => ({ error: unreachableAuthServer });
-      },
-      'Check your connection and try again.',
-      { failure: 'transport' },
-    ],
-    [
-      'the session is already refused',
-      () => {
-        outcome = () => ({ error: refusedSession });
-      },
-      'Your session has expired. Sign in again, then retry.',
-      { status: 401 },
-    ],
-    [
-      'the auth server is broken',
-      () => {
-        outcome = () => ({ error: brokenAuthServer });
-      },
-      'Something went wrong on our end. Please try again.',
-      { status: 503 },
-    ],
-    [
-      'signOut() throws something unrecognised',
-      () => {
-        outcome = () => {
-          throw new Error('boom');
-        };
-      },
-      'Something went wrong. Please try again.',
-      { failure: 'unknown' },
-    ],
-  ] as const)(
-    'shows Failed with copy for the cause and logs it when %s',
-    async (_label, arrange, expectedDetail, expectedLogFields) => {
-      arrange();
-      renderCard();
-      expect(screen.queryByText('Failed')).toBeNull();
-
-      confirmSignOut();
-
-      expect(await screen.findByText('Failed')).toBeTruthy();
-      expect(screen.getByText(expectedDetail)).toBeTruthy();
-      expect(logs.warnings).toContainEqual(['[auth] sign out failed', expectedLogFields]);
-    },
-  );
-
-  it('keeps the auth server message out of the logged line', async () => {
-    outcome = () => ({ error: refusedSession });
-    renderCard();
-
-    confirmSignOut();
-
-    expect(await screen.findByText('Failed')).toBeTruthy();
-    expect(logs.warnings).toHaveLength(1);
-    expect(JSON.stringify(logs.warnings)).not.toContain('invalid_grant');
-  });
-
-  it('leaves the row usable so the user can retry after a failure', async () => {
-    outcome = () => {
-      throw new Error('network request failed');
-    };
-    renderCard();
-
-    confirmSignOut();
-
-    expect(await screen.findByText('Failed')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('settings-sign-out'));
-    expect(screen.queryByTestId('settings-confirm-sign-out')).not.toBeNull();
-  });
-
-  it('shows no failure state and logs nothing when sign-out succeeds', async () => {
-    outcome = () => ({ error: null });
-    renderCard();
-
-    confirmSignOut();
-
-    await waitFor(() => expect(signOutCalls).toBe(1));
-    await waitFor(() => expect(screen.getByTestId('settings-sign-out')).toBeTruthy());
-    expect(screen.queryByText('Failed')).toBeNull();
-    expect(logs.warnings).toEqual([]);
   });
 });
 
@@ -370,7 +226,7 @@ describe('DangerZoneCard probe: rows across download usage, outcomes and mutatio
       ),
     ).toBeTruthy();
     expect(rowOf('settings-clear-search-history').queryByText('Failed')).toBeNull();
-    expect(rowOf('settings-sign-out').queryByText('Failed')).toBeNull();
+    expect(rowOf(ACCOUNT_ROW).queryByText('Failed')).toBeNull();
   });
 
   it('keeps a partially failed downloads row pressable so the user can retry', () => {
@@ -430,7 +286,7 @@ describe('DangerZoneCard probe: rows across download usage, outcomes and mutatio
     for (const [row, confirm] of [
       ['settings-remove-downloads', 'settings-confirm-remove-downloads'],
       ['settings-clear-search-history', 'settings-confirm-clear-history'],
-      ['settings-sign-out', 'settings-confirm-sign-out'],
+      [ACCOUNT_ROW, ACCOUNT_CONFIRM],
     ] as const) {
       fireEvent.press(screen.getByTestId(row));
       expect(isVisible(confirm)).toBe(true);
@@ -440,7 +296,7 @@ describe('DangerZoneCard probe: rows across download usage, outcomes and mutatio
 
     expect(props.downloads.unpinAll).not.toHaveBeenCalled();
     expect(props.clearHistory.mutate).not.toHaveBeenCalled();
-    expect(props.signOut).not.toHaveBeenCalled();
+    expect(props.accountAction.confirm.onConfirm).not.toHaveBeenCalled();
   });
 
   it('disables only the clear-history row while its clear is pending', () => {
@@ -451,15 +307,15 @@ describe('DangerZoneCard probe: rows across download usage, outcomes and mutatio
     expect(screen.queryByText('Cleared')).toBeNull();
     expect(screen.queryByText('Failed')).toBeNull();
 
-    fireEvent.press(screen.getByTestId('settings-sign-out'));
-    expect(isVisible('settings-confirm-sign-out')).toBe(true);
+    fireEvent.press(screen.getByTestId(ACCOUNT_ROW));
+    expect(isVisible(ACCOUNT_CONFIRM)).toBe(true);
   });
 
-  it('disables only the sign-out row while sign-out is in flight', () => {
-    render(<DangerZoneCard {...makeProps({ signOutState: { status: 'loading' } })} />);
+  it('disables only the account row when the account action says it is in flight', () => {
+    render(<DangerZoneCard {...makeProps({ accountRow: { disabled: true } })} />);
 
-    fireEvent.press(screen.getByTestId('settings-sign-out'));
-    expect(isVisible('settings-confirm-sign-out')).toBe(false);
+    fireEvent.press(screen.getByTestId(ACCOUNT_ROW));
+    expect(isVisible(ACCOUNT_CONFIRM)).toBe(false);
 
     fireEvent.press(screen.getByTestId('settings-clear-search-history'));
     expect(isVisible('settings-confirm-clear-history')).toBe(true);
@@ -481,7 +337,7 @@ describe('DangerZoneCard probe: rows across download usage, outcomes and mutatio
       expect(rowOf('settings-clear-search-history').getByText('Failed')).toBeTruthy();
       expect(rowOf('settings-clear-search-history').getByText(copy)).toBeTruthy();
       expect(rowOf('settings-clear-search-history').queryByText('Cleared')).toBeNull();
-      expect(rowOf('settings-sign-out').queryByText('Failed')).toBeNull();
+      expect(rowOf(ACCOUNT_ROW).queryByText('Failed')).toBeNull();
 
       fireEvent.press(screen.getByTestId('settings-clear-search-history'));
       fireEvent.press(screen.getByTestId('settings-confirm-clear-history-confirm'));
@@ -496,16 +352,14 @@ describe('DangerZoneCard probe: rows across download usage, outcomes and mutatio
     expect(screen.queryByText('Failed')).toBeNull();
   });
 
-  it('marks only the sign-out row Failed when handed a failed sign-out state', () => {
+  it('shows the status the account action hands in on its row only', () => {
     const props = makeProps({
-      signOutState: { status: 'error', error: new ApiError(503, 'unavailable') },
+      accountRow: { detail: 'It broke', status: { label: 'Failed', tone: 'danger' } },
     });
     render(<DangerZoneCard {...props} />);
 
-    expect(rowOf('settings-sign-out').getByText('Failed')).toBeTruthy();
-    expect(
-      rowOf('settings-sign-out').getByText('Something went wrong on our end. Please try again.'),
-    ).toBeTruthy();
+    expect(rowOf(ACCOUNT_ROW).getByText('Failed')).toBeTruthy();
+    expect(rowOf(ACCOUNT_ROW).getByText('It broke')).toBeTruthy();
     expect(rowOf('settings-clear-search-history').queryByText('Failed')).toBeNull();
     expect(rowOf('settings-remove-downloads').queryByText('Failed')).toBeNull();
   });
@@ -531,7 +385,7 @@ describe('DangerZoneCard downloads row after a stale partial removal', () => {
 });
 
 describe('DangerZoneCard icons', () => {
-  const ICONS = ['settings-icon-trash', 'settings-icon-eraser', 'settings-icon-log-out'];
+  const ICONS = ['settings-icon-trash', 'settings-icon-eraser', ACCOUNT_ICON];
   function iconsIn(testID: string): string[] {
     return ICONS.filter(
       (icon) => within(screen.getByTestId(testID)).queryAllByTestId(icon).length > 0,
@@ -551,7 +405,7 @@ describe('DangerZoneCard icons', () => {
       'settings-confirm-clear-history',
       'settings-icon-eraser',
     ],
-    ['sign-out', 'settings-sign-out', 'settings-confirm-sign-out', 'settings-icon-log-out'],
+    ['account', ACCOUNT_ROW, ACCOUNT_CONFIRM, ACCOUNT_ICON],
   ] as const)('%s row and its confirm modal render their own icon', (_key, row, confirm, icon) => {
     render(<DangerZoneCard {...makeProps()} />);
     expect(iconsIn(row)).toEqual([icon]);

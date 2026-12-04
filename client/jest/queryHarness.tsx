@@ -2,17 +2,17 @@ import React from 'react';
 import { QueryClient, QueryClientProvider, notifyManager } from '@tanstack/react-query';
 import { act } from '@testing-library/react-native';
 
-import type { AcquisitionPort } from '@features/acquisition';
-import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
-import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
+import type { AcquisitionPort } from '@features/download';
+import { testAcquisition } from '@testing/fakes/download/testAcquisition';
+import { TestAcquisitionProvider } from '@testing/fakes/download/TestAcquisitionProvider';
 import { makeIdlePlayback } from '@testing/factories';
-import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
-import { testQueue } from '@testing/fakes/queue/testQueue';
-import { detailAcquisition } from '@/mobile/bridges/detailToAcquisition';
+import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { testQueue } from '@testing/fakes/playback/testQueue';
+import { detailAcquisition } from '@/mobile/bridges/searchToDownload';
 
-import { DetailProvider, type DetailPort } from '@features/detail';
-import { recordWarnings, type RecordingDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
-import { createSearchStateStore } from '@features/discovery';
+import { DetailProvider, type DetailPort } from '@features/search';
+import { recordWarnings, type RecordingDetailPort } from '@testing/fakes/search/inMemoryDetailPort';
+import { createSearchStateStore } from '@features/search';
 import {
   FeaturePorts,
   httpFeaturePorts,

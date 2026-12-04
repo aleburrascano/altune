@@ -1,5 +1,5 @@
-import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
-import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { testLibraryAcquisition } from '@testing/fakes/download/testAcquisition';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
@@ -13,7 +13,7 @@ import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryP
 import type { LibraryPort } from '@features/library/ports/ports';
 import { SortControl } from '@shared/ui';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
-import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
+import { createMemoryPlaylistsPort } from '@testing/fakes/library/inMemoryPlaylistsPort';
 import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
 

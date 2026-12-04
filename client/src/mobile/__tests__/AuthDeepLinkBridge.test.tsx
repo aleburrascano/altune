@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react-native';
 
-import type { AuthIntents, LinkEvents } from '@features/signIn';
+import type { AuthIntents, LinkEvents } from '@features/account';
 import { AuthDeepLinkBridge } from '@/mobile/wiring/AuthDeepLinkBridge';
 import { flushPromises } from '@testing/flushPromises';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';

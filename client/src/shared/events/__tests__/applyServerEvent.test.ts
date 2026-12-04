@@ -6,10 +6,7 @@ import {
   playlistResponseFactory,
   trackResponseFactory,
 } from '@testing/factories';
-import {
-  testAcquisition,
-  testAcquisitionEffects,
-} from '@testing/fakes/acquisition/testAcquisition';
+import { testAcquisition, testAcquisitionEffects } from '@testing/fakes/download/testAcquisition';
 import { QueryClient, type InfiniteData } from '@tanstack/react-query';
 
 import { noEventEffects } from '@testing/fakes/events/noEventEffects';

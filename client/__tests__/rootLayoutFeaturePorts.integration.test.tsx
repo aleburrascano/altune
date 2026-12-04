@@ -2,12 +2,12 @@ import 'react-native-gesture-handler/jestSetup';
 import { act, renderRouter, screen } from 'expo-router/testing-library';
 
 import { transientRetryOptions } from '@testing/transientRetryOptions';
-import { SettingsScreen } from '@features/settings';
+import { SettingsScreenWithAccount } from '@testing/fakes/mobile/SettingsScreenWithAccount';
 
 import RootLayout from '@/app/_layout';
 
 function RouteChild() {
-  return <SettingsScreen retryOptions={transientRetryOptions} />;
+  return <SettingsScreenWithAccount retryOptions={transientRetryOptions} />;
 }
 
 describe('the root layout provides the feature ports to its routes', () => {

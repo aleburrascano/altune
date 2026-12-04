@@ -2,7 +2,7 @@ import Head from 'expo-router/head';
 import type { ReactElement } from 'react';
 
 import { usePlaylistActions } from '@features/library';
-import { usePlayback } from '@features/player';
+import { usePlayback } from '@features/playback';
 import { useKeyboardShortcuts, pageTitleFor } from '@shared/ui';
 import { tabsTitleFor } from '@/mobile/view/tabsTitle';
 

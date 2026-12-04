@@ -1,25 +1,24 @@
 import type { ReactElement, ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { AcquisitionProvider, type Acquisition } from '@features/acquisition';
-import { DetailProvider, UnreleasedSearchHits } from '@features/detail';
-import { DiscoveryProvider, type SearchStateStore } from '@features/discovery';
-import { LibraryProvider } from '@features/library';
+import { AcquisitionProvider, type Acquisition } from '@features/download';
+import { DetailProvider, UnreleasedSearchHits } from '@features/search';
+import { DiscoveryProvider, type SearchStateStore } from '@features/search';
+import { LibraryProvider, PlaylistsProvider } from '@features/library';
 import { OfflineProvider, type Offline } from '@features/offline';
-import { PlaylistsProvider } from '@features/playlists';
-import { QueueProvider, type QueueStore } from '@features/queue';
+import { QueueProvider, type QueueStore } from '@features/playback';
 import { SettingsProvider } from '@features/settings';
 import { useSessionLifecycle } from '@shared/session';
 import { useShowFailure } from '@shared/ui';
 
-import { detailPlaylistSheet } from '@/mobile/bridges/detailToPlaylists';
-import { discoveryClearHistory } from '@/mobile/bridges/discoveryToSearchHistory';
-import { detailAcquisition } from '@/mobile/bridges/detailToAcquisition';
-import { libraryAcquisition } from '@/mobile/bridges/libraryToAcquisition';
+import { detailPlaylistSheet } from '@/mobile/bridges/searchToLibrary';
+import { discoveryClearHistory } from '@/mobile/bridges/searchClearHistory';
+import { detailAcquisition } from '@/mobile/bridges/searchToDownload';
+import { libraryAcquisition } from '@/mobile/bridges/libraryToDownload';
 import { libraryOffline } from '@/mobile/bridges/libraryToOffline';
-import { libraryPlaylists } from '@/mobile/bridges/libraryToPlaylists';
+import { libraryPlaylists } from '@/mobile/bridges/libraryPlaylists';
 import { settingsDownloads } from '@/mobile/bridges/settingsToOffline';
-import { settingsClearHistory } from '@/mobile/bridges/settingsToSearchHistory';
+import { settingsClearHistory } from '@/mobile/bridges/settingsToSearch';
 import type { FeaturePortSet } from '@/mobile/wiring/httpFeaturePorts';
 
 interface PortsProps {

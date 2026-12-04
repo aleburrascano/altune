@@ -9,7 +9,7 @@ import {
   type PlayerNavigation,
   type PlayerQueue,
   type PlayerStores,
-} from '@features/player';
+} from '@features/playback';
 
 function playerNavigationOver(router: Navigator): PlayerNavigation {
   return {

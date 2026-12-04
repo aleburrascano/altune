@@ -41,9 +41,7 @@ function removeDownloadsRow(count: number, bytes: number, size: string) {
       },
       unpinAll: jest.fn(),
     },
-    signOutState: { status: 'idle' },
     clearHistory,
-    signOut: jest.fn(),
   });
   return downloads;
 }

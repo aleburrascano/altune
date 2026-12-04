@@ -1,3 +1,3 @@
-import { ForgotPasswordScreen } from '@features/signIn';
+import { ForgotPasswordScreen } from '@features/account';
 
 export default ForgotPasswordScreen;

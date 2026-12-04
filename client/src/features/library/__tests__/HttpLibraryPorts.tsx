@@ -1,6 +1,6 @@
-import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
-import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
-import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
+import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { testLibraryAcquisition } from '@testing/fakes/download/testAcquisition';
+import { TestAcquisitionProvider } from '@testing/fakes/download/TestAcquisitionProvider';
 import type { ReactElement, ReactNode } from 'react';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
 import { httpLibraryPort } from '@testing/testApi';

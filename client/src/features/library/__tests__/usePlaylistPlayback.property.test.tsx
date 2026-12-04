@@ -13,8 +13,8 @@ import {
   playlistDetailResponseFactory,
   trackResponseFactory,
 } from '@testing/factories';
-import { useQueuePlayback, testQueue } from '@testing/fakes/queue/testQueue';
-import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
+import { useQueuePlayback, testQueue } from '@testing/fakes/playback/testQueue';
+import { TestQueueProvider } from '@testing/fakes/playback/TestQueueProvider';
 
 import { usePlaylistPlayback } from '@features/library/view/usePlaylistPlayback';
 

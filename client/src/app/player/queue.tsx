@@ -1,1 +1,1 @@
-export { QueueSheet as default } from '@features/player';
+export { QueueSheet as default } from '@features/playback';

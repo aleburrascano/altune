@@ -1,4 +1,5 @@
 import type { ClearHistoryMutation } from '@features/settings/ports/ports';
+import type { SettingsAccount } from '@features/settings/view/SettingsScreen';
 
 export function idleClearHistory(): ReturnType<ClearHistoryMutation> {
   return {
@@ -6,3 +7,19 @@ export function idleClearHistory(): ReturnType<ClearHistoryMutation> {
     mutationFn: () => Promise.resolve(),
   };
 }
+
+export const idleAccount: SettingsAccount = {
+  email: 'me@example.com',
+  signOut: {
+    key: 'sign-out',
+    row: { testID: 'settings-sign-out', label: 'Sign out' },
+    confirm: {
+      testID: 'settings-confirm-sign-out',
+      title: 'Sign out?',
+      body: 'Ends the session.',
+      confirmLabel: 'Sign out',
+      onConfirm: () => undefined,
+    },
+    icon: () => null,
+  },
+};

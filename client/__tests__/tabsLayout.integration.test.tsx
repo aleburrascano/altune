@@ -1,7 +1,7 @@
-import { TestPlaybackProvider } from '@testing/fakes/player/TestPlaybackProvider';
-import { QueueProvider } from '@features/queue';
-import { testQueue } from '@testing/fakes/queue/testQueue';
-import type { usePlayback as usePlaybackHook } from '@features/player';
+import { TestPlaybackProvider } from '@testing/fakes/playback/TestPlaybackProvider';
+import { QueueProvider } from '@features/playback';
+import { testQueue } from '@testing/fakes/playback/testQueue';
+import type { usePlayback as usePlaybackHook } from '@features/playback';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Text } from 'react-native';
 import type { ReactNode } from 'react';
@@ -16,8 +16,8 @@ import DiscoverLayout from '@/app/(tabs)/discover/_layout';
 import LibraryLayout from '@/app/(tabs)/library/_layout';
 import SettingsLayout from '@/app/(tabs)/settings/_layout';
 import { setPlatformOS } from '@testing/setPlatformOS';
-import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
-import { createRecordingPlayerNavigation } from '@testing/fakes/player/recordingPlayerNavigation';
+import { TestAcquisitionProvider } from '@testing/fakes/download/TestAcquisitionProvider';
+import { createRecordingPlayerNavigation } from '@testing/fakes/playback/recordingPlayerNavigation';
 import { partialOf } from '@testing/typedDoubles';
 
 const { wrapper: PlayerNavigation } = createRecordingPlayerNavigation();

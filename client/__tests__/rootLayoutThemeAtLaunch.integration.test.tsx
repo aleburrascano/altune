@@ -2,13 +2,13 @@ import 'react-native-gesture-handler/jestSetup';
 import { act, renderRouter, screen } from 'expo-router/testing-library';
 
 import { transientRetryOptions } from '@testing/transientRetryOptions';
-import { SettingsScreen } from '@features/settings';
+import { SettingsScreenWithAccount } from '@testing/fakes/mobile/SettingsScreenWithAccount';
 import { stateOf } from '@testing/nodeProps';
 
 const THEME_URI = 'file:///document/preferences/theme.json';
 
 function RouteChild() {
-  return <SettingsScreen retryOptions={transientRetryOptions} />;
+  return <SettingsScreenWithAccount retryOptions={transientRetryOptions} />;
 }
 
 describe('the root layout reads the saved theme from the device file store at launch', () => {

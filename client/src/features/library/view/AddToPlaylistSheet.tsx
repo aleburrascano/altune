@@ -1,0 +1,272 @@
+import { useState, type ReactElement } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  type ListRenderItemInfo,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import type { PlaylistId, TrackId, PlaylistResponse } from '@shared/catalog';
+import {
+  countLabel,
+  Text,
+  PRESSED_STYLE,
+  spacing,
+  useTheme,
+  ModalFrame,
+  Tappable,
+  radius,
+  sheetGrabber,
+  sheetTopRadius,
+} from '@shared/ui';
+import { playlistKeys, STALE } from '@shared/query';
+import { CreatePlaylistModal } from '@features/library/view/CreatePlaylistModal';
+import { usePlaylistsPort } from '@features/library/view/PlaylistsProvider';
+import {
+  useAddTracksToPlaylist,
+  useCreatePlaylistWithTracks,
+} from '@features/library/view/usePlaylistMutations';
+import { useSingleFlightAction } from '@features/library/view/useSingleFlightAction';
+import { warn } from '@shared/log';
+const SHEET_PLAYLIST_CAP = 2000;
+
+function reportUnresolvedTracks(error: unknown): void {
+  warn('[playlists] could not resolve the tracks to add; closing the sheet', error);
+}
+
+interface AddToPlaylistSheetProps {
+  visible: boolean;
+  label: string;
+  resolveTrackIds: () => Promise<TrackId[]>;
+  onClose: () => void;
+}
+
+export function AddToPlaylistSheet({
+  visible,
+  label,
+  resolveTrackIds,
+  onClose,
+}: AddToPlaylistSheetProps): ReactElement {
+  const theme = useTheme();
+  const [createVisible, setCreateVisible] = useState(false);
+  const [addedTo, setAddedTo] = useState<string | null>(null);
+  const {
+    resolving,
+    run: withTrackIds,
+    close,
+    closeAfter,
+    cancelScheduledClose,
+  } = useSingleFlightAction({
+    open: visible,
+    resolve: resolveTrackIds,
+    onResolveError: reportUnresolvedTracks,
+    onClose,
+  });
+
+  const port = usePlaylistsPort();
+  const { data: playlistsData, isLoading: playlistsLoading } = useQuery({
+    queryKey: playlistKeys.list,
+    queryFn: ({ signal }) => port.getPlaylists({ limit: SHEET_PLAYLIST_CAP }, signal),
+    enabled: visible,
+    staleTime: STALE.untilEvent,
+  });
+
+  const addMut = useAddTracksToPlaylist();
+  const createMut = useCreatePlaylistWithTracks();
+  const busy = resolving || addMut.isPending || createMut.isPending;
+
+  function addToPlaylist(playlistId: PlaylistId): void {
+    void withTrackIds((trackIds) =>
+      addMut.mutate(
+        { playlistId, trackIds },
+        {
+          onSuccess: () => {
+            setAddedTo(playlistId);
+            closeAfter(ADDED_CONFIRMATION_MS, () => setAddedTo(null));
+          },
+        },
+      ),
+    );
+  }
+
+  const createAndAdd = (name: string): void => {
+    void withTrackIds((trackIds) =>
+      createMut.mutate(
+        { name, trackIds },
+        {
+          onSuccess: () => {
+            setCreateVisible(false);
+            close();
+          },
+        },
+      ),
+    );
+  };
+
+  const playlists = playlistsData?.items ?? [];
+
+  function renderPlaylistItem({ item }: ListRenderItemInfo<PlaylistResponse>): ReactElement {
+    return (
+      <Tappable
+        action="playlists.add_to_playlist.pick"
+        testID={`add-to-playlist-${item.id}`}
+        onPress={() => addToPlaylist(item.id)}
+        disabled={busy}
+        accessibilityRole="button"
+        accessibilityLabel={`Add to ${item.name}, ${item.track_count} ${countLabel(item.track_count, 'track')}`}
+        accessibilityState={{ disabled: busy }}
+        style={({ pressed }) => [
+          styles.playlistRow,
+          { borderBottomColor: theme.color.border },
+          pressed ? PRESSED_STYLE : null,
+        ]}
+      >
+        <View style={[styles.playlistIcon, { backgroundColor: theme.color.surface2 }]}>
+          <Text variant="caption" tone="tertiary">
+            ♫
+          </Text>
+        </View>
+        <View style={styles.playlistInfo}>
+          <Text variant="body" numberOfLines={1}>
+            {item.name}
+          </Text>
+          <Text variant="caption" tone="secondary">
+            {item.track_count} {countLabel(item.track_count, 'track')}
+          </Text>
+        </View>
+        {addedTo === item.id ? (
+          <Text variant="caption" style={{ color: theme.color.success }}>
+            Added ✓
+          </Text>
+        ) : null}
+      </Tappable>
+    );
+  }
+
+  const handleClose = () => {
+    cancelScheduledClose();
+    setAddedTo(null);
+    close();
+  };
+
+  return (
+    <>
+      <ModalFrame
+        testID="add-to-playlist-sheet"
+        visible={visible && !createVisible}
+        variant="sheet"
+        onClose={handleClose}
+        closeAction="playlists.add_to_playlist.close"
+      >
+        <View style={[styles.sheet, { backgroundColor: theme.color.surface1 }]}>
+          <View style={[styles.handle, { backgroundColor: theme.color.border }]} />
+          <Text variant="title" style={styles.sheetTitle}>
+            Add to Playlist
+          </Text>
+          <View style={styles.subtitle}>
+            <Text variant="caption" tone="secondary" numberOfLines={1} style={styles.trackLabel}>
+              {label}
+            </Text>
+            {busy ? <ActivityIndicator size="small" testID="add-to-playlist-busy" /> : null}
+          </View>
+
+          <Tappable
+            action="playlists.add_to_playlist.create_new"
+            testID="add-to-playlist-create-new"
+            onPress={() => setCreateVisible(true)}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityLabel="Create new playlist"
+            style={({ pressed }) => [
+              styles.playlistRow,
+              { borderBottomColor: theme.color.border },
+              pressed ? PRESSED_STYLE : null,
+            ]}
+          >
+            <View style={[styles.createIcon, { backgroundColor: theme.color.accent }]}>
+              <Text variant="bodyStrong" tone="onAccent">
+                +
+              </Text>
+            </View>
+            <Text variant="bodyStrong">Create New Playlist</Text>
+          </Tappable>
+
+          <FlatList
+            data={playlists}
+            keyExtractor={(item) => item.id}
+            style={styles.list}
+            renderItem={renderPlaylistItem}
+            ListEmptyComponent={
+              playlists.length === 0 && !playlistsLoading ? (
+                <View style={styles.empty}>
+                  <Text variant="label" tone="secondary">
+                    No playlists yet
+                  </Text>
+                </View>
+              ) : null
+            }
+          />
+        </View>
+      </ModalFrame>
+
+      <CreatePlaylistModal
+        visible={createVisible}
+        onClose={() => setCreateVisible(false)}
+        onCreate={createAndAdd}
+        loading={busy}
+      />
+    </>
+  );
+}
+
+const ADDED_CONFIRMATION_MS = 700;
+const PLAYLIST_ICON_SIZE = 40;
+
+const styles = StyleSheet.create({
+  sheet: {
+    borderTopLeftRadius: sheetTopRadius,
+    borderTopRightRadius: sheetTopRadius,
+    paddingHorizontal: spacing.xl,
+    paddingBottom: spacing['3xl'],
+    paddingTop: spacing.md,
+    maxHeight: '70%',
+  },
+  handle: {
+    ...sheetGrabber,
+    alignSelf: 'center',
+    marginBottom: spacing.lg,
+  },
+  sheetTitle: { marginBottom: spacing.xs },
+  subtitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  trackLabel: { flex: 1 },
+  list: { flexGrow: 0 },
+  playlistRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  createIcon: {
+    width: PLAYLIST_ICON_SIZE,
+    height: PLAYLIST_ICON_SIZE,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playlistIcon: {
+    width: PLAYLIST_ICON_SIZE,
+    height: PLAYLIST_ICON_SIZE,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playlistInfo: { flex: 1 },
+  empty: { paddingTop: spacing.xl, alignItems: 'center' },
+});

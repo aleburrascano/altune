@@ -15,7 +15,7 @@ import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/mobile/playl
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
-import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import { testLibraryAcquisition } from '@testing/fakes/download/testAcquisition';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
