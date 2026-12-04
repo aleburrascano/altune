@@ -12,7 +12,7 @@ import type { EventEffects } from '@shared/events/core/serverEventTypes';
 import { SSEClient } from '@shared/events/shell/sseClient';
 import type { StreamIO } from '@shared/events/shell/sseClient';
 import { startServerEvents } from '@shared/events/shell/startServerEvents';
-import type { TrackCache } from '@shared/events/shell/trackCachePatch';
+import type { TrackCache } from '@shared/events/core/trackCacheApi';
 
 export interface AppServerEventsServices {
   readonly appState: AppStateHub;

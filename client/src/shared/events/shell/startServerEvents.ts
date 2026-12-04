@@ -5,7 +5,7 @@ import type { ServerEvent } from '@shared/events/core/sseFrames';
 import type { EventEffects } from '@shared/events/core/serverEventTypes';
 import { applyServerEvent } from '@shared/events/shell/applyServerEvent';
 import type { SSEClient } from '@shared/events/shell/sseClient';
-import type { TrackCache } from '@shared/events/shell/trackCachePatch';
+import type { TrackCache } from '@shared/events/core/trackCacheApi';
 
 export type ServerEventsClient = Pick<SSEClient, 'connect' | 'disconnect' | 'dispose'>;
 

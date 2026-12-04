@@ -9,7 +9,7 @@ import type { ServerEvent } from '@shared/events/core/sseFrames';
 import { acquisitionHandlers } from '@shared/events/shell/acquisitionEvents';
 import { PLAYLIST_HANDLERS } from '@shared/events/shell/playlistEvents';
 import { RESYNC_HANDLERS } from '@shared/events/shell/resyncEvents';
-import type { TrackCache } from '@shared/events/shell/trackCachePatch';
+import type { TrackCache } from '@shared/events/core/trackCacheApi';
 
 export function applyServerEvent(
   cache: EventCache,

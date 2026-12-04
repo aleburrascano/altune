@@ -16,7 +16,7 @@ export function useAppStateChange(listener: (state: AppLifecycleState) => void):
 
 export function useIsForeground(): boolean {
   const hub = useAppStateHub();
-  const [isForeground, setIsForeground] = useState(hub.isActive);
+  const [isForeground, setIsForeground] = useState(() => hub.isActive());
 
   useAppStateChange((state) => {
     setIsForeground(state === 'active');

@@ -14,10 +14,10 @@ import {
   type TrackPages,
 } from '@shared/events/core/trackCacheShapes';
 import { upsertIntoPages } from '@shared/events/core/trackUpsert';
+import type { TrackCache, TrackCachePlacement } from '@shared/events/core/trackCacheApi';
 import {
   createTrackPatcher,
   withPatch,
-  type TrackPatch,
   type TrackPatcher,
 } from '@shared/events/shell/trackPatchBatch';
 import { writeFamily } from '@shared/events/shell/writeFamily';
@@ -70,14 +70,6 @@ function removeTrackFromCaches(patcher: TrackPatcher, cache: EventCache, trackId
   for (const family of TRACK_CACHE_FAMILY_LIST) {
     writeFamily(cache, family, { queryKey: family.prefix }, drop, RESIZE_POLICY);
   }
-}
-
-export interface TrackCachePlacement {
-  readonly queryKey: CacheKey;
-  readonly shape: TrackCacheShape;
-  readonly pageIndex: number;
-  readonly indices: readonly number[];
-  readonly track: TrackResponse;
 }
 
 function indicesOf(items: readonly TrackResponse[], trackId: TrackId): number[] {
@@ -183,17 +175,6 @@ function restoreTrackPlacements(
   for (const placement of placements) restoreOne(cache, placement);
 }
 
-export interface TrackCache {
-  getTrackFromCaches(cache: EventCache, trackId: TrackId): TrackResponse | undefined;
-  upsertTrackInCaches(cache: EventCache, track: TrackResponse): void;
-  replaceTrackInCaches(cache: EventCache, optimisticId: TrackId, real: TrackResponse): void;
-  removeTrackFromCaches(cache: EventCache, trackId: TrackId): void;
-  captureTrackPlacements(cache: EventCache, trackId: TrackId): TrackCachePlacement[];
-  restoreTrackPlacements(cache: EventCache, placements: readonly TrackCachePlacement[]): void;
-  patchTrackInCaches(cache: EventCache, trackId: TrackId, patch: TrackPatch): void;
-  scheduleTrackPatch(cache: EventCache, trackId: TrackId, patch: TrackPatch): void;
-}
-
 export function createTrackCache(): TrackCache {
   const patcher = createTrackPatcher();
   return {
@@ -205,7 +186,11 @@ export function createTrackCache(): TrackCache {
     captureTrackPlacements: (cache, trackId) => captureTrackPlacements(patcher, cache, trackId),
     restoreTrackPlacements: (cache, placements) =>
       restoreTrackPlacements(patcher, cache, placements),
-    patchTrackInCaches: patcher.patchNow,
-    scheduleTrackPatch: patcher.schedule,
+    patchTrackInCaches: (cache, trackId, patch) => {
+      patcher.patchNow(cache, trackId, patch);
+    },
+    scheduleTrackPatch: (cache, trackId, patch) => {
+      patcher.schedule(cache, trackId, patch);
+    },
   };
 }

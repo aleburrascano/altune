@@ -19,8 +19,7 @@ import type {
 import type { ServerEvent } from '@shared/events/core/sseFrames';
 import { asTrackIdOrNull } from '@shared/events/shell/eventIds';
 import { invalidateForEvent } from '@shared/events/shell/invalidateOnEvent';
-import type { TrackCache } from '@shared/events/shell/trackCachePatch';
-import type { TrackPatch } from '@shared/events/shell/trackPatchBatch';
+import type { TrackCache, TrackPatch } from '@shared/events/core/trackCacheApi';
 
 type AcquisitionEventType =
   | 'track_added_to_library'

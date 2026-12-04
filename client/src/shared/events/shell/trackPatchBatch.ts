@@ -1,4 +1,5 @@
-import type { TrackId, AcquisitionTransition, TrackFields, TrackResponse } from '@shared/catalog';
+import type { TrackId, TrackResponse } from '@shared/catalog';
+import type { TrackPatch } from '@shared/events/core/trackCacheApi';
 import type {
   CacheChange,
   CachedQueries,
@@ -15,12 +16,6 @@ import {
   type TrackCacheValue,
 } from '@shared/events/core/trackCacheShapes';
 import { writeFamily } from '@shared/events/shell/writeFamily';
-
-export type TrackPatch = Partial<TrackFields> &
-  (
-    | AcquisitionTransition
-    | { acquisition_status?: never; failure_reason?: never; failure_message?: never }
-  );
 
 export function withPatch(track: TrackResponse, patch: TrackPatch | undefined): TrackResponse {
   return patch ? { ...track, ...patch } : track;

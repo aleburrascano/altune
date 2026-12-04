@@ -1,5 +1,5 @@
 export { createTrackCache } from '@shared/events/shell/trackCachePatch';
-export type { TrackCache, TrackCachePlacement } from '@shared/events/shell/trackCachePatch';
+export type { TrackCache, TrackCachePlacement } from '@shared/events/core/trackCacheApi';
 export { TrackCacheProvider, useTrackCache } from '@shared/events/view/TrackCacheProvider';
 export {
   TRACK_CACHE_FAMILIES,
