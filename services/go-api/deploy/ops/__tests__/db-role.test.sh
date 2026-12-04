@@ -13,6 +13,7 @@ APP=altune_app
 
 cleanup() {
     docker rm -fv "$RUN_ID" >/dev/null 2>&1
+    docker volume rm "$RUN_ID-tls" >/dev/null 2>&1
     rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -68,8 +69,12 @@ start_postgres() {
     cp "$HERE/prod_host.sh" "$WORK/api/deploy/"
     cp "$HERE/ops/db-role.sh" "$WORK/api/deploy/ops/"
     cp -r "$HERE/../migrations" "$WORK/api/migrations"
+    docker volume create "$RUN_ID-tls" >/dev/null
+    docker run --rm -i --user root --entrypoint sh -v "$RUN_ID-tls:/tls" -e RENEW_DAYS=60 -e VALID_DAYS=2 -e PG_HOST=127.0.0.1 "$IMAGE" -s \
+        <"$HERE/postgres/tls-setup.sh" >/dev/null || { printf 'FAIL: the test certificate was not created\n'; exit 1; }
     docker run -d --label altune-ci=1 --name "$RUN_ID" -e POSTGRES_PASSWORD=pw \
-        -v "$WORK/api:/api" "$IMAGE" >/dev/null || exit 1
+        -v "$WORK/api:/api" -v "$RUN_ID-tls:/tls:ro" "$IMAGE" \
+        postgres -c ssl=on -c ssl_cert_file=/tls/server.crt -c ssl_key_file=/tls/server.key >/dev/null || exit 1
     for _ in $(seq 1 60); do
         docker exec "$RUN_ID" pg_isready -q -U postgres -h 127.0.0.1 && return 0
         sleep 0.5
@@ -260,9 +265,9 @@ test_unswitch_and_drop() {
 
 test_pooler_suffix_follows_the_migrator_user() {
     docker exec -i "$RUN_ID" psql -X -q -At -v ON_ERROR_STOP=1 -U postgres -d app -c "CREATE ROLE \"mig.$REF\" LOGIN CREATEROLE BYPASSRLS PASSWORD 'pw' IN ROLE \"$MIGRATOR\""
-    printf 'DATABASE_URL=postgresql://mig.%s:pw@127.0.0.1:5432/app\n' "$REF" >"$WORK/api/.env.production"
+    printf 'DATABASE_URL=postgresql://mig.%s:pw@127.0.0.1:5432/app?sslmode=require\n' "$REF" >"$WORK/api/.env.production"
     chmod 600 "$WORK/api/.env.production"
-    printf 'MIGRATE_DATABASE_URL=postgresql://mig.%s:pw@127.0.0.1:5432/app' "$REF" >"$WORK/api/.env.migrate.production"
+    printf 'MIGRATE_DATABASE_URL=postgresql://mig.%s:pw@127.0.0.1:5432/app?sslmode=require' "$REF" >"$WORK/api/.env.migrate.production"
     chmod 600 "$WORK/api/.env.migrate.production"
     in_vm create production
     local rc=$?
@@ -277,8 +282,8 @@ test_pooler_suffix_follows_the_migrator_user() {
 
 test_a_tier_can_name_its_own_app_role() {
     local role=altune_prod_app
-    printf 'DATABASE_URL=postgresql://%s:pw@127.0.0.1:5432/app\n' "$MIGRATOR" >"$WORK/api/.env.production"
-    printf 'MIGRATE_DATABASE_URL=postgresql://%s:pw@127.0.0.1:5432/app\nAPP_ROLE=%s\n' "$MIGRATOR" "$role" >"$WORK/api/.env.migrate.production"
+    printf 'DATABASE_URL=postgresql://%s:pw@127.0.0.1:5432/app?sslmode=require\n' "$MIGRATOR" >"$WORK/api/.env.production"
+    printf 'MIGRATE_DATABASE_URL=postgresql://%s:pw@127.0.0.1:5432/app?sslmode=require\nAPP_ROLE=%s\n' "$MIGRATOR" "$role" >"$WORK/api/.env.migrate.production"
     chmod 600 "$WORK/api/.env.production" "$WORK/api/.env.migrate.production"
     in_vm create production
     check "create with a named app role succeeds" 0 "$?"
@@ -291,6 +296,14 @@ test_a_tier_can_name_its_own_app_role() {
     in_vm check production
     check "check passes for the named role" 0 "$?"
     check_out "check names the named role" "the connection runs as the app role"
+    check_out "check proves the prod app connection is encrypted" "ok: the app connection is encrypted (prod must use TLS)"
+    local stored_url
+    stored_url=$(sed -n 's/^APP_DATABASE_URL=//p' "$WORK/api/.env.migrate.production")
+    printf 'DATABASE_URL=%s\n' "${stored_url/sslmode=require/sslmode=disable}" >"$WORK/api/.env.production"
+    in_vm check production
+    check "check fails when the prod app URL connects without TLS" 1 "$?"
+    check_out "the failure names the TLS rule" "FAILED: the app connection is encrypted (prod must use TLS) (got 'f', want 't')"
+    printf 'DATABASE_URL=%s\n' "$stored_url" >"$WORK/api/.env.production"
 
     printf 'MIGRATE_DATABASE_URL=postgresql://%s:pw@127.0.0.1:5432/app\nAPP_ROLE=bad-role;drop\n' "$MIGRATOR" >"$WORK/api/.env.migrate.production"
     in_vm check production

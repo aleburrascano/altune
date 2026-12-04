@@ -320,6 +320,11 @@ test_prod_rerun_refuses_when_env_points_at_the_copy() {
     check "a prod app env alone pointing at the copy is refused as well" 1 "$?"
     check_out "that refusal is the same" "env already points at the in-house cluster"
     check "still nothing dropped" 1 "$(sql -d altune_prod -c "SELECT count(*) FROM pg_tables WHERE tablename = 'written_by_prod'")"
+    printf 'PORT=8000\nENV=production\nDATABASE_URL=postgresql://altune_prod_app:x@altune-pg:5432/altune_prod?sslmode=require\n' >"$WORK/api/.env.production"
+    pg_move move prod
+    check "an app env that reaches the cluster by its container name is refused too" 1 "$?"
+    check_out "that refusal is the same" "env already points at the in-house cluster"
+    check "the copy is still there after the hostname refusal" 1 "$(sql -d altune_prod -c "SELECT count(*) FROM pg_tables WHERE tablename = 'written_by_prod'")"
 }
 
 test_prod_rerun_refuses_while_something_uses_the_copy() {

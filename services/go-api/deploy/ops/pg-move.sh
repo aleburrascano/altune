@@ -280,7 +280,7 @@ load_urls() {
 }
 
 env_points_at_cluster() {
-    grep -q "@$PG_HOST:" "$MIGRATE_ENV" || grep -qE "^[[:space:]]*DATABASE_URL=.*@$PG_HOST:" "$APP_ENV"
+    grep -qE "@($PG_HOST|altune-pg):" "$MIGRATE_ENV" || grep -qE "^[[:space:]]*(export[[:space:]]+)?DATABASE_URL=.*@($PG_HOST|altune-pg):" "$APP_ENV"
 }
 
 refuse_env_points_at_copy() {
@@ -314,8 +314,10 @@ recreate_target() {
     log "dropping the earlier copy $DATABASE and its app role $app_role (the role's stored password is lost with the rollback; db-role.sh create makes a new one)"
     pg_psql -c "DROP DATABASE \"$DATABASE\"" >/dev/null ||
         { log "FAILED: could not drop $DATABASE (something is connected to it?); nothing else changed"; exit 1; }
-    pg_psql -c "DROP ROLE IF EXISTS \"$app_role\"" >/dev/null
-    pg_psql -c "CREATE DATABASE \"$DATABASE\" OWNER \"altune_${TIER}_owner\"" >/dev/null
+    if ! pg_psql -c "DROP ROLE IF EXISTS \"$app_role\"" >/dev/null || ! pg_psql -c "CREATE DATABASE \"$DATABASE\" OWNER \"altune_${TIER}_owner\"" >/dev/null; then
+        log "FAILED: $DATABASE was dropped but not recreated; no env points at it, so nothing is lost. Run bash deploy/ops/pg-up.sh $TIER, then this again"
+        exit 1
+    fi
     tmp=$(umask 077 && mktemp "$STAGED_ENV.XXXXXX")
     grep -v '^APP_DATABASE_URL=' "$STAGED_ENV" >"$tmp" || true
     mv -- "$tmp" "$STAGED_ENV"

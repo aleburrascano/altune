@@ -119,7 +119,7 @@ require_tls_in_staged_env() {
     sed -E '/^MIGRATE_DATABASE_URL=/ s/sslmode=disable/sslmode=require/' "$STAGED_ENV" >"$tmp"
     chmod --reference="$STAGED_ENV" "$tmp"
     mv "$tmp" "$STAGED_ENV"
-    log "$STAGED_ENV now says sslmode=require (it said disable, which the prod roles refuse)"
+    log "$STAGED_ENV now says sslmode=require (it said disable; the prod roles refuse plaintext)"
 }
 
 ensure_health_role() {
