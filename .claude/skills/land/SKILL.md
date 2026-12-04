@@ -59,15 +59,15 @@ bash ${CLAUDE_SKILL_DIR}/scripts/pr-body.sh <summary file> <report file> <body f
 forge pr create --base main --title "<type(scope): what>" --body-file <body file>
 ```
 
-`pr-body.sh` fails unless the report covers the pushed `HEAD`, ends `VERDICT: approve` and holds no code fence (CI reads the report as plain lines). It then runs CI's `scripts/ci/pr-shape.sh --draft` on the title, the body and the branch diff, so a missing `DONE-WHEN:` line, a missing `## Coverage` or a bad title fails here, writes no body file and costs no CI run. `forge pr create` turns on auto-merge with a merge commit, which keeps `API-Break:` trailers.
+`pr-body.sh` fails unless the report covers the pushed `HEAD`, ends `VERDICT: approve` and holds no code fence (CI reads the report as plain lines). It then runs CI's `scripts/check/pr-shape.sh --draft` on the title, the body and the branch diff, so a missing `DONE-WHEN:` line, a missing `## Coverage` or a bad title fails here, writes no body file and costs no CI run. `forge pr create` turns on auto-merge with a merge commit, which keeps `API-Break:` trailers.
 
-Done when: `bash scripts/ci/pr-reviewed-head.sh <n>` passes.
+Done when: `bash scripts/check/pr-reviewed-head.sh <n>` passes.
 
 ## 6. Watch CI to the merge
 
 Run `forge pr checks <n> --watch --fail-fast` in the background and wait for its notification.
 
-- **Red, or any change to an open PR:** read the failing job's log, fix and commit, then step 1 (it fetches, and prints "in sync" when main has not moved), step 2, then the pre-push hook's own check by hand, `CLIENT_MUTATE_RUNS_ELSEWHERE=1 bash scripts/precheck.sh --fast gitea/main` through the machine's `heavy.sh` when it has one, and step 4 on the local head: the review reads the worktree, so it needs no push. Run the hook's whole check before the review, not single linters or tests: a push it refuses after the review costs another review round (#4148 lost six rounds that way). Push only once the report approves `HEAD`, with the body update in the same command:
+- **Red, or any change to an open PR:** read the failing job's log, fix and commit, then step 1 (it fetches, and prints "in sync" when main has not moved), step 2, then the pre-push hook's own check by hand, `CLIENT_MUTATE_RUNS_ELSEWHERE=1 bash scripts/check/precheck.sh --fast gitea/main` through the machine's `heavy.sh` when it has one, and step 4 on the local head: the review reads the worktree, so it needs no push. Run the hook's whole check before the review, not single linters or tests: a push it refuses after the review costs another review round (#4148 lost six rounds that way). Push only once the report approves `HEAD`, with the body update in the same command:
 
   ```bash
   bash ${CLAUDE_SKILL_DIR}/scripts/update.sh <n> <summary file> <report file> <body file> "<type(scope): what>"

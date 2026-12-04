@@ -3,7 +3,7 @@ function assertSupportedNode(version) {
   if (major < 22) {
     throw new Error(
       `Mobile tests need Node 22 (running ${version}) per .nvmrc. ` +
-        'Run `bash scripts/worktree-deps.sh` and export the PATH line it prints, then retry.',
+        'Run `bash scripts/runner/worktree-deps.sh` and export the PATH line it prints, then retry.',
     );
   }
 }

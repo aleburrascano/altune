@@ -16,7 +16,7 @@ func databaseURLWithoutSchema(t testing.TB) string {
 	RequireIntegration(t)
 	url := os.Getenv("DATABASE_URL")
 	if url == "" {
-		t.Fatal("INTEGRATION=1 needs DATABASE_URL pointing at a migrated Postgres (scripts/ci/postgres.sh starts one)")
+		t.Fatal("INTEGRATION=1 needs DATABASE_URL pointing at a migrated Postgres (scripts/runner/postgres.sh starts one)")
 	}
 	return url
 }

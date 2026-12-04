@@ -8,7 +8,7 @@
     "dev:up": "docker compose -f services/go-api/deploy/compose.dev.yml up -d",
     "dev:down": "docker compose -f services/go-api/deploy/compose.dev.yml down",
     "dev:reset": "docker compose -f services/go-api/deploy/compose.dev.yml down -v",
-    "precheck": "bash scripts/precheck.sh"
+    "precheck": "bash scripts/check/precheck.sh"
   },
   "devDependencies": {
     "husky": "^9.1.6",

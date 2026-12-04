@@ -4,14 +4,14 @@ set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 SCRIPT=$HERE/../guardrails.sh
 GOMOD=$HERE/../../go.mod
-TOOLS=$HERE/../../../../scripts/ci/go-tools.sh
+TOOLS=$HERE/../../../../scripts/runner/go-tools.sh
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 FAILURES=0
 fail() { printf 'FAIL: %s\n' "$1"; FAILURES=$((FAILURES + 1)); }
 
 PINNED=$(sed -n 's/^govulncheck_version=//p' "$TOOLS" | head -n 1)
-[ -n "$PINNED" ] || { echo "FAIL: scripts/ci/go-tools.sh sets no govulncheck_version"; exit 1; }
+[ -n "$PINNED" ] || { echo "FAIL: scripts/runner/go-tools.sh sets no govulncheck_version"; exit 1; }
 WANT_TOOLCHAIN="go$(awk '/^go /{print $2; exit}' "$GOMOD")"
 
 mkdir -p "$WORK/bin" "$WORK/gopath/bin"
@@ -50,21 +50,21 @@ grep -qxF "govulncheck ./... toolchain=go1.99.0" "$WORK/calls.log" || fail "a GO
 
 : >"$WORK/calls.log"
 STUB_VERSION=v0.0.1 env -u GOTOOLCHAIN PATH="$WORK/bin:/usr/bin:/bin" bash "$SCRIPT" vuln >"$WORK/out.log" 2>&1
-grep -qxF "go install golang.org/x/vuln/cmd/govulncheck@$PINNED toolchain=$WANT_TOOLCHAIN" "$WORK/calls.log" || fail "an installed govulncheck at another version is replaced by the one scripts/ci/go-tools.sh pins ($PINNED): $(cat "$WORK/calls.log")"
+grep -qxF "go install golang.org/x/vuln/cmd/govulncheck@$PINNED toolchain=$WANT_TOOLCHAIN" "$WORK/calls.log" || fail "an installed govulncheck at another version is replaced by the one scripts/runner/go-tools.sh pins ($PINNED): $(cat "$WORK/calls.log")"
 
 rm "$WORK/bin/govulncheck"
 : >"$WORK/calls.log"
 env -u GOTOOLCHAIN PATH="$WORK/bin:/usr/bin:/bin" bash "$SCRIPT" vuln >"$WORK/out.log" 2>&1
-grep -qxF "go install golang.org/x/vuln/cmd/govulncheck@$PINNED toolchain=$WANT_TOOLCHAIN" "$WORK/calls.log" || fail "a missing govulncheck is installed at the version scripts/ci/go-tools.sh pins ($PINNED): $(cat "$WORK/calls.log")"
+grep -qxF "go install golang.org/x/vuln/cmd/govulncheck@$PINNED toolchain=$WANT_TOOLCHAIN" "$WORK/calls.log" || fail "a missing govulncheck is installed at the version scripts/runner/go-tools.sh pins ($PINNED): $(cat "$WORK/calls.log")"
 install_govulncheck_stub
 
 if grep -qE '^(GOVULNCHECK|GOLANGCI)_VERSION="?v[0-9]' "$SCRIPT"; then
-    fail "guardrails.sh must read tool versions from scripts/ci/go-tools.sh, not state them"
+    fail "guardrails.sh must read tool versions from scripts/runner/go-tools.sh, not state them"
 fi
 
-mkdir -p "$WORK/repo/services/go-api/scripts" "$WORK/repo/scripts/ci"
+mkdir -p "$WORK/repo/services/go-api/scripts" "$WORK/repo/scripts/runner"
 cp "$SCRIPT" "$WORK/repo/services/go-api/scripts/guardrails.sh"
-printf 'golangci_version=v9.9.9\n' >"$WORK/repo/scripts/ci/go-tools.sh"
+printf 'golangci_version=v9.9.9\n' >"$WORK/repo/scripts/runner/go-tools.sh"
 printf 'module x\n\ngo 1.26.11\n' >"$WORK/repo/services/go-api/go.mod"
 : >"$WORK/calls.log"
 env -u GOTOOLCHAIN PATH="$WORK/bin:/usr/bin:/bin" bash "$WORK/repo/services/go-api/scripts/guardrails.sh" vuln >"$WORK/out.log" 2>&1
@@ -73,7 +73,7 @@ if [ "$RC" != 2 ] || ! grep -qF "govulncheck_version are not set" "$WORK/out.log
   fail "a go-tools.sh with no pinned version fails with a clear message and exit 2 (exit $RC): $(cat "$WORK/out.log")"
 fi
 
-printf 'golangci_version=v9.9.9\ngovulncheck_version=v9.9.9\n' >"$WORK/repo/scripts/ci/go-tools.sh"
+printf 'golangci_version=v9.9.9\ngovulncheck_version=v9.9.9\n' >"$WORK/repo/scripts/runner/go-tools.sh"
 printf 'module x\n' >"$WORK/repo/services/go-api/go.mod"
 : >"$WORK/calls.log"
 env -u GOTOOLCHAIN PATH="$WORK/bin:/usr/bin:/bin" bash "$WORK/repo/services/go-api/scripts/guardrails.sh" vuln >"$WORK/out.log" 2>&1

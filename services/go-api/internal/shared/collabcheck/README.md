@@ -1,4 +1,4 @@
-Infrastructure (repo tooling): `collabcheck` owns the type-aware check that fails a nil-checked collaborator and an option func (one returning `func(*T)`, or a `With*` builder) with an interface or func parameter, run by `cmd/collabcheck` from `scripts/precheck.sh`.
+Infrastructure (repo tooling): `collabcheck` owns the type-aware check that fails a nil-checked collaborator and an option func (one returning `func(*T)`, or a `With*` builder) with an interface or func parameter, run by `cmd/collabcheck` from `scripts/check/precheck.sh`.
 
 ## Must not
 

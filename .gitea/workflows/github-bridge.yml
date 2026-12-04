@@ -36,4 +36,4 @@ jobs:
           GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader \
             GIT_CONFIG_VALUE_0="Authorization: token $GITEA_TOKEN" \
             git --git-dir "$BRIDGE_GIT" fetch -q "$GITEA_GIT" '+refs/heads/main:refs/heads/main'
-          git --git-dir "$BRIDGE_GIT" show main:scripts/ci/github-bridge.sh | bash
+          git --git-dir "$BRIDGE_GIT" show main:scripts/ops/github-bridge.sh | bash

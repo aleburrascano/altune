@@ -15,6 +15,7 @@
     "lint:areas": "node scripts/lint-by-area.mjs",
     "test": "jest",
     "fallow": "fallow dead-code --fail-on-issues",
+    "fallow:rules": "fallow dead-code -c fallow/modules.json --boundary-violations && fallow dead-code -c fallow/parts.json --boundary-violations && fallow dupes --threshold 0.0001",
     "react-doctor": "react-doctor --scope full --yes --no-score --blocking warning --verbose"
   },
   "prettier": {
