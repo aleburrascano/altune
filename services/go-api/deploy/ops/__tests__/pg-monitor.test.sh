@@ -23,7 +23,7 @@ ready_files() {
 test_usage() {
     run_tool pg-monitor.sh
     check "no arguments exit 2" 2 "$?"
-    run_tool pg-monitor.sh check prod
+    run_tool pg-monitor.sh check bogus
     check "an unknown tier exits 2" 2 "$?"
 }
 
@@ -89,7 +89,7 @@ fact() {
 test_facts_usage() {
     run_tool pg-monitor.sh facts staging
     check "facts without a file exits 2" 2 "$?"
-    run_tool pg-monitor.sh facts prod "$FACTS"
+    run_tool pg-monitor.sh facts bogus "$FACTS"
     check "facts for an unknown tier exits 2" 2 "$?"
 }
 

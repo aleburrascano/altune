@@ -87,7 +87,7 @@ url() {
 }
 
 test_refusals() {
-    run_check prod
+    run_check bogus
     check "an unknown tier exits 2" 2 "$?"
     run_check
     check "no tier exits 2" 2 "$?"
@@ -164,6 +164,34 @@ test_cors_must_allow_the_apikey_header() {
     check_out "the failure names the apikey header" "FAILED: a preflight from https://altune-staging.duckdns.org may send the apikey header (got '0', want '1')"
 }
 
+test_prod_is_checked_like_staging_with_its_own_names() {
+    run_check prod "$(url)"
+    check "a correctly set prod GoTrue passes" 0 "$?"
+    check_out "the run names prod" "gotrue check passed on prod"
+    check_out "the CORS origin is prod's own web host" "ok: a preflight from https://altune.duckdns.org may send the apikey header"
+    printf 'exited\n' >"$WORK/state"
+    run_check prod "$(url)"
+    check_out "the container looked up is prod's" "skipped: altune-prod-gotrue is not running on this host"
+    printf 'running\n' >"$WORK/state"
+    write_settings false true false
+    run_check prod "$(url)"
+    check "open sign-up fails on prod" 1 "$?"
+    check_out "the failure names prod" "FAILED: gotrue check on prod"
+    write_settings true true false
+}
+
+test_an_exposed_admin_api_fails() {
+    mkdir -p "$WORK/site/auth/v1/admin"
+    printf '{"users":[]}' >"$WORK/site/auth/v1/admin/users"
+    run_check prod "$(url)"
+    check "an admin API that answers fails" 1 "$?"
+    check_out "the failure names the admin API" "FAILED: the admin API answers 404 at the edge (got '200', want '404')"
+    rm -rf "$WORK/site/auth/v1/admin"
+    run_check prod "$(url)"
+    check "a hidden admin API passes" 0 "$?"
+    check_out "the hidden admin API is reported" "ok: the admin API answers 404 at the edge"
+}
+
 test_an_unreachable_gotrue_fails() {
     run_check staging "http://127.0.0.1:1"
     check "an unreachable GoTrue fails" 1 "$?"
@@ -181,6 +209,8 @@ test_each_wrong_setting_fails_by_name
 test_a_private_key_in_the_jwks_fails
 test_session_settings_are_read_where_readable
 test_cors_must_allow_the_apikey_header
+test_prod_is_checked_like_staging_with_its_own_names
+test_an_exposed_admin_api_fails
 test_an_unreachable_gotrue_fails
 
 if [ "$FAILURES" -gt 0 ]; then

@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.." || exit
 . deploy/prod_host.sh
 . deploy/ops/pg-lib.sh
 
-USAGE="usage: pg-restore-drill.sh <staging>"
+USAGE="usage: pg-restore-drill.sh <staging|prod>"
 RECOVERY_TIMEOUT="${PG_DRILL_TIMEOUT:-180}"
 ARCHIVE_TIMEOUT="${PG_DRILL_ARCHIVE_TIMEOUT:-90}"
 read -r -a EXTRA_RUN_ARGS <<<"${PG_DRILL_RUN_ARGS:-}"

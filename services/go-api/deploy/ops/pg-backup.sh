@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.." || exit
 . deploy/prod_host.sh
 . deploy/ops/pg-lib.sh
 
-USAGE="usage: pg-backup.sh dump <staging> | pg-backup.sh base"
+USAGE="usage: pg-backup.sh dump <staging|prod> | pg-backup.sh base"
 KEEP_DUMPS="${PG_KEEP_DUMPS:-2}"
 KEEP_BASE="${PG_KEEP_BASE_BACKUPS:-2}"
 STAMP_RE='^[0-9]{8}T[0-9]{6}Z$'

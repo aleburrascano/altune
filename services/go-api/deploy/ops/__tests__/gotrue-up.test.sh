@@ -19,14 +19,14 @@ setup_tree() {
     mkdir -p "$WORK/api/deploy/ops" "$WORK/api/deploy/gotrue" "$WORK/bin"
     cp "$HERE/deploy/prod_host.sh" "$HERE/deploy/compose.gotrue.yml" "$WORK/api/deploy/"
     cp "$HERE/deploy/ops/gotrue-up.sh" "$HERE/deploy/ops/pg-lib.sh" "$WORK/api/deploy/ops/"
-    cp "$HERE/deploy/gotrue/staging.env.example" "$HERE/deploy/gotrue/auth-role.sql" "$WORK/api/deploy/gotrue/"
+    cp "$HERE/deploy/gotrue/staging.env.example" "$HERE/deploy/gotrue/prod.env.example" "$HERE/deploy/gotrue/auth-role.sql" "$WORK/api/deploy/gotrue/"
     cat >"$WORK/bin/docker" <<STUB
 #!/usr/bin/env bash
 if [ "\$1" = compose ]; then
-    echo "docker \$* secrets=\$GOTRUE_SECRETS_DIR" >>"$WORK/compose.log"
+    echo "docker \$* secrets=\$GOTRUE_SECRETS_DIR project=\$COMPOSE_PROJECT_NAME container=\$GOTRUE_CONTAINER tier=\$GOTRUE_TIER" >>"$WORK/compose.log"
     exit 0
 fi
-if [ "\$1" = inspect ] && [ "\${@: -1}" = altune-staging-gotrue ]; then
+if [ "\$1" = inspect ] && [[ "\${@: -1}" == altune-*-gotrue ]]; then
     echo healthy
     exit 0
 fi
@@ -70,7 +70,7 @@ mode() {
 }
 
 env_file() {
-    printf '%s' "$WORK/secrets/staging.env"
+    printf '%s' "$WORK/secrets/${ENV_TIER:-staging}.env"
 }
 
 fill_google_secret() {
@@ -102,6 +102,17 @@ count_foreign_owners() {
       + (SELECT count(*) FROM pg_namespace n WHERE n.nspname = 'auth' AND pg_get_userbyid(n.nspowner) <> '$AUTH_ROLE')"
 }
 
+test_prod_hba_lines() {
+    local hba="$HERE/deploy/postgres/pg_hba.conf" role
+    for role in owner app auth; do
+        check "pg_hba opens altune_prod_$role to altune_prod and nothing else" 1 \
+            "$(grep -cE "^host +altune_prod +altune_prod_$role +172\.30\.0\.0/24 +scram-sha-256$" "$hba")"
+    done
+    check "pg_hba never names a prod role for another database" 0 "$(grep -E 'altune_prod_' "$hba" | grep -vcE '^host +altune_prod +')"
+    check "every prod line comes before the first reject" yes \
+        "$([ "$(grep -n 'altune_prod_' "$hba" | tail -1 | cut -d: -f1)" -lt "$(grep -n ' reject$' "$hba" | head -1 | cut -d: -f1)" ] && echo yes || echo no)"
+}
+
 test_hba_line() {
     local hba="$HERE/deploy/postgres/pg_hba.conf" line_auth line_reject
     check "pg_hba opens the auth role to the tier database and nothing else" 1 \
@@ -114,7 +125,7 @@ test_hba_line() {
 }
 
 test_refusals() {
-    gotrue_up prod
+    gotrue_up bogus
     check "an unknown tier exits 2" 2 "$?"
     mkdir -p "$WORK/secrets"
     chmod 755 "$WORK/secrets"
@@ -226,6 +237,53 @@ test_a_failing_sql_step_starts_nothing() {
     check "the container is not recreated after a failed role step" "$calls" "$(grep -c . "$WORK/compose.log")"
 }
 
+test_prod_has_its_own_container_env_key_and_role() {
+    local staging_env_before staging_key prod_key
+    staging_env_before=$(cksum <"$WORK/secrets/staging.env")
+    staging_key=$(sed -n 's/^GOTRUE_JWT_KEYS=//p' "$WORK/secrets/staging.env" | jq -r '.[0].kid')
+    sql -c "CREATE ROLE altune_prod_owner LOGIN CREATEROLE NOSUPERUSER" -c "CREATE DATABASE altune_prod OWNER altune_prod_owner"
+    sql -d altune_prod -c "CREATE SCHEMA auth AUTHORIZATION altune_prod_owner; CREATE TABLE auth.users (id uuid PRIMARY KEY); ALTER TABLE auth.users OWNER TO altune_prod_owner"
+    ENV_TIER=prod
+    gotrue_up prod
+    check "a first prod run with the secrets unset fails" 1 "$?"
+    check_out "the failure names the unset prod secret" "GOTRUE_EXTERNAL_GOOGLE_SECRET in $(env_file) still holds a placeholder"
+    check "prod has its own env file, mode 600" 600 "$(mode "$(env_file)")"
+    check "prod's database URL names its own role and database" 1 \
+        "$(grep -c "^DATABASE_URL=postgresql://altune_prod_auth:[0-9a-f]\{48\}@172.30.0.2:5432/altune_prod?sslmode=disable$" "$(env_file)")"
+    prod_key=$(sed -n 's/^GOTRUE_JWT_KEYS=//p' "$(env_file)" | jq -r '.[0].kid')
+    check "prod's signing key is its own" yes "$([ -n "$prod_key" ] && [ "$prod_key" != "$staging_key" ] && echo yes || echo no)"
+    check "the external URL is the app's own host" "https://altune.app" "$(sed -n 's/^API_EXTERNAL_URL=//p' "$(env_file)")"
+    check "the issuer is the app's auth path" "https://altune.app/auth/v1" "$(sed -n 's/^GOTRUE_JWT_ISSUER=//p' "$(env_file)")"
+    check "the Google redirect is the app's callback" "https://altune.app/auth/v1/callback" "$(sed -n 's/^GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI=//p' "$(env_file)")"
+    check "the redirect allow-list holds the app scheme, apex and www" "altune://**,https://altune.duckdns.org/auth/**,https://altune.app/auth/**,https://www.altune.app/auth/**" \
+        "$(sed -n 's/^GOTRUE_URI_ALLOW_LIST=//p' "$(env_file)")"
+    check "the session policy is the staging one" "2160h" "$(sed -n 's/^GOTRUE_SESSIONS_INACTIVITY_TIMEOUT=//p' "$(env_file)")"
+    check "there is no total session cap" 0 "$(grep -c '^GOTRUE_SESSIONS_TIMEBOX=' "$(env_file)")"
+    check "sign-up is locked" true "$(sed -n 's/^GOTRUE_DISABLE_SIGNUP=//p' "$(env_file)")"
+    check "no prod setting names staging" 0 "$(grep -v '^#' "$(env_file)" | grep -c 'staging')"
+    check "the prod auth role was not created by a refused run" f "$(sql -c "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'altune_prod_auth')")"
+    fill_google_secret
+    fill_smtp_password
+    gotrue_up prod
+    check "a prod run with every secret set succeeds" 0 "$?"
+    check "compose ran with prod's project, container and tier" 1 \
+        "$(grep -c "up -d --force-recreate secrets=$WORK/secrets project=auth-prod container=altune-prod-gotrue tier=prod$" "$WORK/compose.log")"
+    check "the prod auth role owns the prod auth schema" altune_prod_auth "$(sql -d altune_prod -c "SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'auth'")"
+    check "the prod owner role can read auth.users" t "$(sql -d altune_prod -c "SELECT has_table_privilege('altune_prod_owner', 'auth.users', 'SELECT')")"
+    check "staging's env file was not touched" "$staging_env_before" "$(cksum <"$WORK/secrets/staging.env")"
+    check "staging's auth role does not own anything in prod" 0 "$(sql -d altune_prod -c "SELECT count(*) FROM pg_class WHERE pg_get_userbyid(relowner) = 'altune_staging_auth'")"
+    ENV_TIER=staging gotrue_up staging
+    check "a staging run after prod still uses staging's project and container" 1 \
+        "$(tail -1 "$WORK/compose.log" | grep -c "project=auth container=altune-staging-gotrue tier=staging$")"
+    check "compose resolves prod's container and project" "altune-prod-gotrue|auth-prod" \
+        "$(cd "$WORK/api" && GOTRUE_SECRETS_DIR="$WORK/secrets" GOTRUE_CONTAINER=altune-prod-gotrue GOTRUE_TIER=prod COMPOSE_PROJECT_NAME=auth-prod \
+            "$REAL_DOCKER" compose -f deploy/compose.gotrue.yml config --format json | jq -r '[.services.gotrue.container_name, .name] | join("|")')"
+    (cd "$WORK/api" && GOTRUE_SECRETS_DIR="$WORK/secrets" GOTRUE_CONTAINER=altune-prod-gotrue GOTRUE_TIER=nosuch \
+        "$REAL_DOCKER" compose -f deploy/compose.gotrue.yml config) >/dev/null 2>&1
+    check "compose reads the tier's own env file, so a tier with none fails" 1 "$?"
+    ENV_TIER=staging
+}
+
 test_an_unhealthy_container_fails() {
     cat >"$WORK/bin/docker" <<STUB
 #!/usr/bin/env bash
@@ -245,6 +303,7 @@ start_cluster "$CLUSTER" "$WORK/store"
 setup_tree
 seed_restored_tier
 test_hba_line
+test_prod_hba_lines
 test_refusals
 test_keygen_prints_a_key_and_changes_nothing
 test_first_run_stops_at_placeholders
@@ -253,6 +312,7 @@ test_smtp_is_optional
 test_rerun_changes_nothing
 test_rerun_repairs_ownership_after_a_restore
 test_a_failing_sql_step_starts_nothing
+test_prod_has_its_own_container_env_key_and_role
 test_an_unhealthy_container_fails
 
 if [ "$FAILURES" -gt 0 ]; then

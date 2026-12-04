@@ -3,11 +3,11 @@ name: auth
 services:
   gotrue:
     image: supabase/auth:v2.199.0@sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f
-    container_name: altune-staging-gotrue
+    container_name: ${GOTRUE_CONTAINER:?set by deploy/ops/gotrue-up.sh}
     restart: unless-stopped
     stop_grace_period: 20s
     env_file:
-      - ${GOTRUE_SECRETS_DIR:?set by deploy/ops/gotrue-up.sh}/staging.env
+      - ${GOTRUE_SECRETS_DIR:?set by deploy/ops/gotrue-up.sh}/${GOTRUE_TIER:?set by deploy/ops/gotrue-up.sh}.env
     mem_limit: 128m
     cpus: 0.25
     networks:

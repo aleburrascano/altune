@@ -25,6 +25,14 @@ altune.duckdns.org, altune.app, api.altune.app {
 		reverse_proxy altune-overseer:8090
 	}
 
+	@gotrueAdmin path /auth/v1/admin /auth/v1/admin/*
+	handle @gotrueAdmin {
+		respond 404
+	}
+	handle_path /auth/v1/* {
+		reverse_proxy altune-prod-gotrue:9999
+	}
+
 	@playlistDetail {
 		path_regexp ^/library/playlist/[^/]+$
 		file {
@@ -74,7 +82,7 @@ altune.duckdns.org, altune.app, api.altune.app {
 		root * /srv/web/prod/current
 		rewrite * {file_match.relative}
 		header {
-			Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-67fhrP0+BkBqmgGGXTtgiVO/9EQs3QruYNU/7fnRkI8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src 'self' https: blob:; connect-src 'self' https://ellvexundmgvbbfqbzau.supabase.co wss://ellvexundmgvbbfqbzau.supabase.co; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+			Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-67fhrP0+BkBqmgGGXTtgiVO/9EQs3QruYNU/7fnRkI8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src 'self' https: blob:; connect-src 'self' https://altune.app https://ellvexundmgvbbfqbzau.supabase.co wss://ellvexundmgvbbfqbzau.supabase.co; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
 			X-Content-Type-Options nosniff
 			Referrer-Policy strict-origin-when-cross-origin
 		}

@@ -36,8 +36,8 @@ jobs:
         env:
           EXPO_PUBLIC_BUILD_COMMIT: ${{ github.sha }}
           EXPO_PUBLIC_API_URL: https://altune.duckdns.org
-          EXPO_PUBLIC_SUPABASE_URL: https://ellvexundmgvbbfqbzau.supabase.co
-          EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_aAtjkl3gujVDjTRKWp4q0A_Y17qqnaN
+          EXPO_PUBLIC_SUPABASE_URL: https://altune.app
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: gotrue-ignores-the-apikey
         run: bash "$WT/scripts/ci/ota-build.sh"
 
       - name: release to prod
