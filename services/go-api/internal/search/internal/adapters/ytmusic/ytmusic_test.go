@@ -647,7 +647,7 @@ func TestYouTubeMusicArtworkResolver_Resolve_CancelledMidRequestIsUnavailable(t 
 
 func TestArtworkSourceTags(t *testing.T) {
 	tests := []struct {
-		got  domain.ProviderKey
+		got  domain.Provider
 		want string
 	}{
 		{ytmusic.MustNewYouTubeMusicArtworkLookup(nil, clock.Sleep, random.Real).ArtworkSource(), "ytmusic"},

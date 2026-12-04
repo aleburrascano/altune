@@ -2,7 +2,7 @@ package memory
 
 import "altune/go-api/internal/search/internal/domain"
 
-func TrackFrom(provider domain.ProviderName, id, title, artist string) domain.SearchResult {
+func TrackFrom(provider domain.Provider, id, title, artist string) domain.SearchResult {
 	return domain.SearchResult{
 		Kind:     domain.ResultKindTrack,
 		Title:    title,
@@ -11,7 +11,7 @@ func TrackFrom(provider domain.ProviderName, id, title, artist string) domain.Se
 	}
 }
 
-func AlbumFrom(provider domain.ProviderName, id, title string, opts ...ResultOption) domain.SearchResult {
+func AlbumFrom(provider domain.Provider, id, title string, opts ...ResultOption) domain.SearchResult {
 	return With(domain.SearchResult{
 		Kind:     domain.ResultKindAlbum,
 		Title:    title,

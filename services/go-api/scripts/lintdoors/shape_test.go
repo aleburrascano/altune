@@ -44,6 +44,26 @@ func shape(t *testing.T, dir string) (int, string) {
 	return code, out
 }
 
+const providerHomeSource = "package domain\n\ntype Provider string\n\nconst (\n\tProviderUnknown Provider = \"unknown\"\n\tProviderDeezer  Provider = \"deezer\"\n\tProviderSpotify Provider = \"spotify\"\n)\n"
+
+func writeProviderHome(t *testing.T, dir string) {
+	t.Helper()
+	writeFile(t, dir, "internal/lib/internal/domain/provider.go", providerHomeSource)
+}
+
+func TestShapeAcceptsProviderTextOnlyInItsHome(t *testing.T) {
+	dir := shapeTree(t)
+	writeProviderHome(t, dir)
+	writeFile(t, dir, "internal/lib/internal/domain/other.go", "package domain\n\nconst neutral = \"unknown\"\n\nvar label = ProviderDeezer\n")
+	writeFile(t, dir, "internal/lib/internal/domain/other_test.go", "package domain_test\n\nconst pinned = \"deezer\"\n")
+
+	code, out := shape(t, dir)
+
+	if code != 0 || !strings.Contains(out, "module shape violations: 0") {
+		t.Fatalf("exit = %d, output:\n%s", code, out)
+	}
+}
+
 func TestShapeAcceptsACleanTree(t *testing.T) {
 	code, out := shape(t, shapeTree(t))
 
@@ -199,6 +219,20 @@ func TestShapeRefusesWhatTheTemplateForbids(t *testing.T) {
 				writeFile(t, dir, "internal/lib/internal/adapters/handler/other.go", "package handler\n\ntype x struct {\n\tID string `json:\"id\"`\n}\n")
 			},
 			"json tag outside a wire or stored shape",
+		},
+		"rule 10: a provider text spelled in an adapter": {
+			sectionFileMap, func(t *testing.T, dir string) {
+				writeProviderHome(t, dir)
+				writeFile(t, dir, "internal/lib/internal/adapters/memory/label.go", "package memory\n\nconst label = \"deezer\"\n")
+			},
+			`the provider text "deezer" is spelled here by hand`,
+		},
+		"rule 10: a second provider type with its own text": {
+			sectionFileMap, func(t *testing.T, dir string) {
+				writeProviderHome(t, dir)
+				writeFile(t, dir, "internal/lib/internal/domain/source.go", "package domain\n\ntype Source string\n\nconst SourceSpotify Source = \"spotify\"\n")
+			},
+			`the provider text "spotify" is spelled here by hand`,
 		},
 		"rule 10: apierror imported by the service": {
 			sectionFileMap, func(t *testing.T, dir string) {

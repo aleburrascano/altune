@@ -40,7 +40,7 @@ type fakeAlbumProvider struct {
 	err    error
 }
 
-func (f *fakeAlbumProvider) GetAlbumTracks(_ context.Context, _ domain.ProviderName, _ string) ([]domain.SearchResult, error) {
+func (f *fakeAlbumProvider) GetAlbumTracks(_ context.Context, _ domain.Provider, _ string) ([]domain.SearchResult, error) {
 	return f.tracks, f.err
 }
 
@@ -49,11 +49,11 @@ type fakeArtistProvider struct {
 	err    error
 }
 
-func (f *fakeArtistProvider) GetArtistTopTracks(_ context.Context, _ domain.ProviderName, _ string) ([]domain.SearchResult, error) {
+func (f *fakeArtistProvider) GetArtistTopTracks(_ context.Context, _ domain.Provider, _ string) ([]domain.SearchResult, error) {
 	return nil, nil
 }
 
-func (f *fakeArtistProvider) GetArtistAlbums(_ context.Context, _ domain.ProviderName, _ string) ([]domain.SearchResult, error) {
+func (f *fakeArtistProvider) GetArtistAlbums(_ context.Context, _ domain.Provider, _ string) ([]domain.SearchResult, error) {
 	return f.albums, f.err
 }
 
@@ -230,7 +230,7 @@ type countingAlbumProvider struct {
 	count *atomic.Int64
 }
 
-func (c *countingAlbumProvider) GetAlbumTracks(ctx context.Context, p domain.ProviderName, id string) ([]domain.SearchResult, error) {
+func (c *countingAlbumProvider) GetAlbumTracks(ctx context.Context, p domain.Provider, id string) ([]domain.SearchResult, error) {
 	c.count.Add(1)
 	return c.inner.GetAlbumTracks(ctx, p, id)
 }
@@ -273,7 +273,7 @@ type scriptedAlbumProvider struct {
 	tracks func(albumID string) ([]domain.SearchResult, error)
 }
 
-func (p *scriptedAlbumProvider) GetAlbumTracks(_ context.Context, _ domain.ProviderName, albumID string) ([]domain.SearchResult, error) {
+func (p *scriptedAlbumProvider) GetAlbumTracks(_ context.Context, _ domain.Provider, albumID string) ([]domain.SearchResult, error) {
 	p.calls.Add(1)
 	return p.tracks(albumID)
 }
@@ -283,11 +283,11 @@ type scriptedArtistProvider struct {
 	albums func(artistID string) ([]domain.SearchResult, error)
 }
 
-func (p *scriptedArtistProvider) GetArtistTopTracks(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+func (p *scriptedArtistProvider) GetArtistTopTracks(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 	return nil, nil
 }
 
-func (p *scriptedArtistProvider) GetArtistAlbums(_ context.Context, _ domain.ProviderName, artistID string) ([]domain.SearchResult, error) {
+func (p *scriptedArtistProvider) GetArtistAlbums(_ context.Context, _ domain.Provider, artistID string) ([]domain.SearchResult, error) {
 	p.calls.Add(1)
 	return p.albums(artistID)
 }
@@ -494,17 +494,17 @@ func (panickingQuerier) FindRelatedByAlbumArtist(context.Context, ids.UserId, st
 
 type panickingAlbumProvider struct{}
 
-func (panickingAlbumProvider) GetAlbumTracks(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+func (panickingAlbumProvider) GetAlbumTracks(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 	panic("album provider exploded")
 }
 
 type panickingArtistProvider struct{}
 
-func (panickingArtistProvider) GetArtistTopTracks(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+func (panickingArtistProvider) GetArtistTopTracks(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 	panic("artist provider exploded")
 }
 
-func (panickingArtistProvider) GetArtistAlbums(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+func (panickingArtistProvider) GetArtistAlbums(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 	panic("artist provider exploded")
 }
 
@@ -585,7 +585,7 @@ type breakerProbeAlbumProvider struct {
 	err   error
 }
 
-func (c *breakerProbeAlbumProvider) GetAlbumTracks(_ context.Context, _ domain.ProviderName, _ string) ([]domain.SearchResult, error) {
+func (c *breakerProbeAlbumProvider) GetAlbumTracks(_ context.Context, _ domain.Provider, _ string) ([]domain.SearchResult, error) {
 	c.calls.Add(1)
 	return nil, c.err
 }

@@ -57,7 +57,7 @@ func TestCaches_UnreachableRedis_NameKeyedReadsAreCleanMisses(t *testing.T) {
 
 func TestCaches_UnreachableRedis_IdentityLookupFallsThroughToTheDurableStore(t *testing.T) {
 	inner := &recordingIdentityStore{
-		mbid: "mbid-2", xref: map[domain.ProviderKey]string{"spotify": "s1"}, found: true,
+		mbid: "mbid-2", xref: map[domain.Provider]string{"spotify": "s1"}, found: true,
 	}
 	store := built(cache.NewRedisIdentityStore(inner, unreachableRedisClient(t), testSignal()))
 	mbid, _, ok := store.LookupByProviderID(t.Context(), domain.ResultKindAlbum, "spotify", "s1")

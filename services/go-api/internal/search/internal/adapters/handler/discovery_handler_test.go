@@ -49,12 +49,12 @@ func signedInAs(userFor func(token string) ids.UserId) func(http.Handler) http.H
 var discAsTestUser = signedInAs(func(string) ids.UserId { return discTestUserId })
 
 type fakeSearchProvider struct {
-	name    domain.ProviderName
+	name    domain.Provider
 	results []domain.SearchResult
 	err     error
 }
 
-func (p *fakeSearchProvider) Name() domain.ProviderName { return p.name }
+func (p *fakeSearchProvider) Name() domain.Provider { return p.name }
 func (p *fakeSearchProvider) Search(_ context.Context, _ string, _ map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
 	if p.err != nil {
 		return nil, p.err
@@ -160,8 +160,8 @@ func discAssertProblem(t *testing.T, rec *httptest.ResponseRecorder) {
 func buildDiscoveryRouter(t *testing.T,
 	searchProvider *fakeSearchProvider,
 	historyRepo *fakeSearchHistoryRepo,
-	albumProviders map[domain.ProviderName]ports.AlbumContentProvider,
-	artistProviders map[domain.ProviderName]ports.ArtistContentProvider,
+	albumProviders map[domain.Provider]ports.AlbumContentProvider,
+	artistProviders map[domain.Provider]ports.ArtistContentProvider,
 ) chi.Router {
 	bg := memory.NewTracker(t)
 	var providers []ports.SearchProvider
@@ -522,7 +522,7 @@ func TestHandleAlbumTracks(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			albumProviders := map[domain.ProviderName]ports.AlbumContentProvider{
+			albumProviders := map[domain.Provider]ports.AlbumContentProvider{
 				domain.ProviderDeezer: tt.albumProv,
 			}
 			router := buildDiscoveryRouter(t, nil, &fakeSearchHistoryRepo{}, albumProviders, nil)
@@ -593,7 +593,7 @@ func runArtistContentCases(t *testing.T, tests []artistContentCase) {
 	t.Helper()
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			artistProviders := map[domain.ProviderName]ports.ArtistContentProvider{
+			artistProviders := map[domain.Provider]ports.ArtistContentProvider{
 				domain.ProviderDeezer: tt.artistProv,
 			}
 			router := buildDiscoveryRouter(t, nil, &fakeSearchHistoryRepo{}, nil, artistProviders)
@@ -705,7 +705,7 @@ type fakeRelatedTracksProvider struct {
 	err     error
 }
 
-func (p *fakeRelatedTracksProvider) GetRelatedTracks(_ context.Context, _ domain.ProviderName, _ string) ([]domain.SearchResult, error) {
+func (p *fakeRelatedTracksProvider) GetRelatedTracks(_ context.Context, _ domain.Provider, _ string) ([]domain.SearchResult, error) {
 	if p.err != nil {
 		return nil, p.err
 	}

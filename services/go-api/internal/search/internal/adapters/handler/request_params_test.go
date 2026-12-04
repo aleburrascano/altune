@@ -23,10 +23,10 @@ const radioheadMBID = "a74b1b7f-71a5-4011-9441-d0b5e4122711"
 func paramValidationRouter(t *testing.T) chi.Router {
 	t.Helper()
 	bg := memory.NewTracker(t)
-	albumProviders := map[domain.ProviderName]ports.AlbumContentProvider{
+	albumProviders := map[domain.Provider]ports.AlbumContentProvider{
 		domain.ProviderDeezer: &memory.AlbumContentProvider{Results: seedTracks(3)},
 	}
-	artistProviders := map[domain.ProviderName]ports.ArtistContentProvider{
+	artistProviders := map[domain.Provider]ports.ArtistContentProvider{
 		domain.ProviderDeezer: &memory.ArtistContentProvider{Albums: seedTracks(3)},
 	}
 	historyRepo := &fakeSearchHistoryRepo{}
@@ -119,7 +119,7 @@ func TestEnrichment_CanonicalMBIDAndBoundedNamesStillServe(t *testing.T) {
 
 var realProviderIDs = []struct {
 	name       string
-	provider   domain.ProviderName
+	provider   domain.Provider
 	externalID string
 }{
 	{"deezer artist id", domain.ProviderDeezer, "27"},
@@ -137,7 +137,7 @@ var realProviderIDs = []struct {
 
 func allProvidersArtistRouter(t *testing.T) chi.Router {
 	t.Helper()
-	artistProviders := make(map[domain.ProviderName]ports.ArtistContentProvider, len(realProviderIDs))
+	artistProviders := make(map[domain.Provider]ports.ArtistContentProvider, len(realProviderIDs))
 	for _, c := range realProviderIDs {
 		artistProviders[c.provider] = &memory.ArtistContentProvider{Albums: seedTracks(1)}
 	}

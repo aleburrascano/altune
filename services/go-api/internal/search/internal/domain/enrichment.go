@@ -8,7 +8,7 @@ type MusicBrainzEnrichment struct {
 	RatingVotes    int
 	PrimaryType    string
 	SecondaryTypes []string
-	ExternalIDs    map[ProviderKey]string
+	ExternalIDs    map[Provider]string
 	ArtworkURL     string
 }
 
@@ -16,7 +16,7 @@ func EmptyEnrichment() MusicBrainzEnrichment {
 	return MusicBrainzEnrichment{
 		Genres:         []string{},
 		SecondaryTypes: []string{},
-		ExternalIDs:    map[ProviderKey]string{},
+		ExternalIDs:    map[Provider]string{},
 	}
 }
 

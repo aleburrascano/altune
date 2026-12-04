@@ -10,7 +10,7 @@ import (
 
 const appleMusicContentLimit = 25
 
-func (a *AppleMusicAdapter) GetArtistAlbums(ctx context.Context, _ domain.ProviderName, externalID string) ([]domain.SearchResult, error) {
+func (a *AppleMusicAdapter) GetArtistAlbums(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
 	u := fmt.Sprintf("%s/artists/%s/albums?limit=%d", a.catalogBase, url.PathEscape(externalID), appleMusicContentLimit)
 	var body appleMusicResultGroup[appleMusicAlbum]
 	if err := a.fetchCatalog(ctx, u, &body); err != nil {
@@ -23,7 +23,7 @@ func (a *AppleMusicAdapter) GetArtistAlbums(ctx context.Context, _ domain.Provid
 	return out, nil
 }
 
-func (a *AppleMusicAdapter) GetArtistTopTracks(ctx context.Context, _ domain.ProviderName, externalID string) ([]domain.SearchResult, error) {
+func (a *AppleMusicAdapter) GetArtistTopTracks(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
 	u := fmt.Sprintf("%s/artists/%s/view/top-songs?limit=%d", a.catalogBase, url.PathEscape(externalID), appleMusicContentLimit)
 	var body appleMusicResultGroup[appleMusicSong]
 	if err := a.fetchCatalog(ctx, u, &body); err != nil {

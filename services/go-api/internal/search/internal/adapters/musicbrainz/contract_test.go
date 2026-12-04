@@ -43,7 +43,7 @@ func TestProviderContracts(t *testing.T) {
 
 func TestAdapterNames(t *testing.T) {
 	tests := []struct {
-		got, want domain.ProviderName
+		got, want domain.Provider
 	}{
 		{(&musicbrainz.MusicBrainzAdapter{}).Name(), domain.ProviderMusicBrainz},
 	}

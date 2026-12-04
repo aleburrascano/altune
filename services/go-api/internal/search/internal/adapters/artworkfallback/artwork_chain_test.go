@@ -28,7 +28,7 @@ type slowArtworkLookup struct {
 	perCallDelay time.Duration
 }
 
-func (s *slowArtworkLookup) ArtworkSource() domain.ProviderKey { return "" }
+func (s *slowArtworkLookup) ArtworkSource() domain.Provider { return "" }
 
 func (s *slowArtworkLookup) Resolve(ctx context.Context, _ domain.ResultKind, _, _, _ string) (string, error) {
 	select {
@@ -210,8 +210,8 @@ func (f *fakeIdentityResolver) ResolveByIdentity(context.Context, domain.ResultK
 	return f.url, f.err
 }
 
-func (f *fakeIdentityResolver) ArtworkSource() domain.ProviderKey {
-	return domain.ProviderKey(f.source)
+func (f *fakeIdentityResolver) ArtworkSource() domain.Provider {
+	return domain.Provider(f.source)
 }
 
 func TestChainedArtworkResolver_ResolveWithIdentityTagged(t *testing.T) {
@@ -222,7 +222,7 @@ func TestChainedArtworkResolver_ResolveWithIdentityTagged(t *testing.T) {
 	chain := artworkfallback.NewChainedArtworkLookupWithIdentities([]ports.IdentityArtworkLookup{failing, identity}, nameOnly)
 	url, source, err := chain.ResolveWithIdentityTagged(
 		t.Context(), domain.ResultKindArtist, "Che", "",
-		ports.ArtworkIdentity{ExternalIDs: map[domain.ProviderKey]string{"discogs": "38"}},
+		ports.ArtworkIdentity{ExternalIDs: map[domain.Provider]string{"discogs": "38"}},
 	)
 	if err != nil {
 		t.Fatalf("ResolveWithIdentityTagged: %v", err)
@@ -337,8 +337,8 @@ func TestChainedArtworkResolver_CoverArtArchiveAnswersIdentityWalkOnMBIDAlone(t 
 	if url != "https://coverartarchive.org/release-group/rg-1/front-1200" {
 		t.Errorf("url = %q, want CoverArtArchive's mbid-native answer reached from the identity walk", url)
 	}
-	if source != domain.ProviderKeyCoverArtArchive {
-		t.Errorf("source = %q, want %q", source, domain.ProviderKeyCoverArtArchive)
+	if source != domain.ProviderCoverArtArchive {
+		t.Errorf("source = %q, want %q", source, domain.ProviderCoverArtArchive)
 	}
 }
 
@@ -357,8 +357,8 @@ func TestChainedArtworkResolver_CoverArtArchiveStillAnswersResolveTaggedAlongsid
 	if url != "https://coverartarchive.org/release-group/rg-1/front-1200" {
 		t.Errorf("url = %q, want CoverArtArchive still reachable from the name walk", url)
 	}
-	if source != domain.ProviderKeyCoverArtArchive {
-		t.Errorf("source = %q, want %q", source, domain.ProviderKeyCoverArtArchive)
+	if source != domain.ProviderCoverArtArchive {
+		t.Errorf("source = %q, want %q", source, domain.ProviderCoverArtArchive)
 	}
 }
 

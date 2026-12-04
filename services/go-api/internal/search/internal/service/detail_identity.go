@@ -8,23 +8,23 @@ import (
 
 type ResolvedArtistIdentity struct {
 	MBID        string
-	ProviderIDs map[domain.ProviderName]string
+	ProviderIDs map[domain.Provider]string
 }
 
 func resolveArtistIdentity(
 	ctx context.Context,
 	store ports.IdentityStore,
-	provider domain.ProviderName,
+	provider domain.Provider,
 	externalID string,
 ) (ResolvedArtistIdentity, bool) {
 	identity := ResolvedArtistIdentity{
-		ProviderIDs: map[domain.ProviderName]string{provider: externalID},
+		ProviderIDs: map[domain.Provider]string{provider: externalID},
 	}
 	if externalID == "" {
 		return identity, false
 	}
 
-	mbid, xref, ok := store.LookupByProviderID(ctx, domain.ResultKindArtist, provider.Key(), externalID)
+	mbid, xref, ok := store.LookupByProviderID(ctx, domain.ResultKindArtist, provider, externalID)
 	if !ok {
 		return identity, false
 	}
@@ -34,15 +34,15 @@ func resolveArtistIdentity(
 		if id == "" {
 			continue
 		}
-		if pn, ok := name.ProviderName(); ok {
-			identity.ProviderIDs[pn] = id
+		if name.Searchable() {
+			identity.ProviderIDs[name] = id
 		}
 	}
 	return identity, true
 }
 
 type ArtistIdentity interface {
-	Identify(ctx context.Context, provider domain.ProviderName, externalID string, known map[domain.ProviderName]string) (identity ResolvedArtistIdentity, servesIdentityPath bool)
+	Identify(ctx context.Context, provider domain.Provider, externalID string, known map[domain.Provider]string) (identity ResolvedArtistIdentity, servesIdentityPath bool)
 }
 
 type StoreIdentity struct {
@@ -56,7 +56,7 @@ func NewStoreIdentity(store ports.IdentityStore) (*StoreIdentity, error) {
 	return &StoreIdentity{store: store}, nil
 }
 
-func (i *StoreIdentity) Identify(ctx context.Context, provider domain.ProviderName, externalID string, known map[domain.ProviderName]string) (ResolvedArtistIdentity, bool) {
+func (i *StoreIdentity) Identify(ctx context.Context, provider domain.Provider, externalID string, known map[domain.Provider]string) (ResolvedArtistIdentity, bool) {
 	identity, _ := resolveArtistIdentity(ctx, i.store, provider, externalID)
 	mergeKnownIDs(identity, known)
 	return identity, true
@@ -64,13 +64,13 @@ func (i *StoreIdentity) Identify(ctx context.Context, provider domain.ProviderNa
 
 type SeedPathIdentity struct{}
 
-func (SeedPathIdentity) Identify(_ context.Context, provider domain.ProviderName, externalID string, known map[domain.ProviderName]string) (ResolvedArtistIdentity, bool) {
-	identity := ResolvedArtistIdentity{ProviderIDs: map[domain.ProviderName]string{provider: externalID}}
+func (SeedPathIdentity) Identify(_ context.Context, provider domain.Provider, externalID string, known map[domain.Provider]string) (ResolvedArtistIdentity, bool) {
+	identity := ResolvedArtistIdentity{ProviderIDs: map[domain.Provider]string{provider: externalID}}
 	mergeKnownIDs(identity, known)
 	return identity, len(known) > 0
 }
 
-func mergeKnownIDs(identity ResolvedArtistIdentity, known map[domain.ProviderName]string) {
+func mergeKnownIDs(identity ResolvedArtistIdentity, known map[domain.Provider]string) {
 	for name, id := range known {
 		if identity.ProviderIDs[name] == "" && id != "" {
 			identity.ProviderIDs[name] = id
@@ -78,7 +78,7 @@ func mergeKnownIDs(identity ResolvedArtistIdentity, known map[domain.ProviderNam
 	}
 }
 
-var catalogProviders = []domain.ProviderName{
+var catalogProviders = []domain.Provider{
 	domain.ProviderDeezer, domain.ProviderAppleMusic, domain.ProviderITunes, domain.ProviderSpotify,
 }
 
@@ -91,7 +91,7 @@ func (id ResolvedArtistIdentity) knownToACatalog() bool {
 	return false
 }
 
-func providerContentID(identity ResolvedArtistIdentity, name domain.ProviderName) string {
+func providerContentID(identity ResolvedArtistIdentity, name domain.Provider) string {
 	if id := identity.ProviderIDs[name]; id != "" {
 		return id
 	}

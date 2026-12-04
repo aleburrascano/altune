@@ -26,7 +26,7 @@ func TestMBEnrichment_IsZero(t *testing.T) {
 		want bool
 	}{
 		{"empty", domain.EmptyEnrichment(), true},
-		{"mbid only", domain.MusicBrainzEnrichment{MBID: "abc", Genres: []string{}, SecondaryTypes: []string{}, ExternalIDs: map[domain.ProviderKey]string{}}, false},
+		{"mbid only", domain.MusicBrainzEnrichment{MBID: "abc", Genres: []string{}, SecondaryTypes: []string{}, ExternalIDs: map[domain.Provider]string{}}, false},
 		{"genres only", domain.MusicBrainzEnrichment{Genres: []string{"hip hop"}}, false},
 		{"artwork only", domain.MusicBrainzEnrichment{ArtworkURL: "https://x/y.jpg"}, false},
 		{"year only", domain.MusicBrainzEnrichment{Year: 2017}, false},

@@ -12,14 +12,14 @@ type FakeArtworkCache struct {
 	Store map[string]string
 }
 
-func (c *FakeArtworkCache) Get(_ context.Context, _ domain.ResultKind, title, _, _ string) (string, domain.ProviderKey, bool, error) {
+func (c *FakeArtworkCache) Get(_ context.Context, _ domain.ResultKind, title, _, _ string) (string, domain.Provider, bool, error) {
 	c.Mu.Lock()
 	defer c.Mu.Unlock()
 	url, ok := c.Store[title]
 	return url, "", ok, nil
 }
 
-func (c *FakeArtworkCache) Set(_ context.Context, _ domain.ResultKind, title, _, _, url string, _ domain.ProviderKey, _ ports.ArtworkConfidence) error {
+func (c *FakeArtworkCache) Set(_ context.Context, _ domain.ResultKind, title, _, _, url string, _ domain.Provider, _ ports.ArtworkConfidence) error {
 	c.Mu.Lock()
 	defer c.Mu.Unlock()
 	c.Store[title] = url

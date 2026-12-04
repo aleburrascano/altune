@@ -6,7 +6,7 @@ import (
 )
 
 type ProviderLink struct {
-	Provider   ProviderName
+	Provider   Provider
 	ExternalID ProviderExternalID
 	URL        string
 }
@@ -16,7 +16,7 @@ type SearchResult struct {
 	Title            string
 	Subtitle         string
 	ImageURL         string
-	ArtworkSource    ProviderKey
+	ArtworkSource    Provider
 	Confidence       Confidence
 	Sources          []ProviderLink
 	Popularity       float64
@@ -26,7 +26,7 @@ type SearchResult struct {
 	ReleaseGroupMBID MusicBrainzID
 	ArtistMBID       MusicBrainzID
 	UPC              string
-	Xref             map[ProviderKey]string
+	Xref             map[Provider]string
 	Year             int
 	ReleaseDate      string
 	TrackCount       int

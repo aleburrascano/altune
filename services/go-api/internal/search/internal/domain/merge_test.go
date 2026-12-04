@@ -389,8 +389,8 @@ func TestNormalizeRecordType(t *testing.T) {
 }
 
 func keepCase(providers int, idVerified, strongID bool) domain.MergedRelease {
-	ps := map[domain.ProviderName]bool{}
-	names := []domain.ProviderName{domain.ProviderDeezer, domain.ProviderTheAudioDB, domain.ProviderITunes}
+	ps := map[domain.Provider]bool{}
+	names := []domain.Provider{domain.ProviderDeezer, domain.ProviderTheAudioDB, domain.ProviderITunes}
 	for i := 0; i < providers && i < len(names); i++ {
 		ps[names[i]] = true
 	}
@@ -418,9 +418,9 @@ func TestKeepRelease(t *testing.T) {
 
 func TestFilterKept_dropsOnlyTheNamesake(t *testing.T) {
 	releases := []domain.MergedRelease{
-		{Result: memory.NewResult(0, "Empty Clip"), IDVerified: true, Providers: map[domain.ProviderName]bool{domain.ProviderDeezer: true}},
-		{Result: memory.NewResult(0, "Wrong Che Single"), Providers: map[domain.ProviderName]bool{domain.ProviderTheAudioDB: true}},
-		{Result: memory.NewResult(0, "REST IN BASS: ENCORE"), IDVerified: true, Providers: map[domain.ProviderName]bool{domain.ProviderDeezer: true}},
+		{Result: memory.NewResult(0, "Empty Clip"), IDVerified: true, Providers: map[domain.Provider]bool{domain.ProviderDeezer: true}},
+		{Result: memory.NewResult(0, "Wrong Che Single"), Providers: map[domain.Provider]bool{domain.ProviderTheAudioDB: true}},
+		{Result: memory.NewResult(0, "REST IN BASS: ENCORE"), IDVerified: true, Providers: map[domain.Provider]bool{domain.ProviderDeezer: true}},
 	}
 	kept := domain.FilterKept(releases)
 	if len(kept) != 2 {

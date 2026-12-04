@@ -27,19 +27,19 @@ func (timingOutContentProvider) fail() ([]domain.SearchResult, error) {
 	return nil, &url.Error{Op: "Get", URL: "https://upstream.example/x", Err: context.DeadlineExceeded}
 }
 
-func (p timingOutContentProvider) GetAlbumTracks(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+func (p timingOutContentProvider) GetAlbumTracks(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 	return p.fail()
 }
 
-func (p timingOutContentProvider) GetArtistTopTracks(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+func (p timingOutContentProvider) GetArtistTopTracks(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 	return p.fail()
 }
 
-func (p timingOutContentProvider) GetArtistAlbums(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+func (p timingOutContentProvider) GetArtistAlbums(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 	return p.fail()
 }
 
-func (p timingOutContentProvider) GetRelatedTracks(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+func (p timingOutContentProvider) GetRelatedTracks(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 	return p.fail()
 }
 
@@ -59,10 +59,10 @@ func errorContractRouter(t *testing.T) chi.Router {
 	timingOut := timingOutContentProvider{}
 	healthy := stubContentProvider{provider: domain.ProviderSoundCloud}
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
-		Album: searchtest.NewAlbumTracks(t, map[domain.ProviderName]ports.AlbumContentProvider{
+		Album: searchtest.NewAlbumTracks(t, map[domain.Provider]ports.AlbumContentProvider{
 			domain.ProviderITunes: timingOut, domain.ProviderSoundCloud: healthy,
 		}, searchtest.AlbumBreaker(breaker)),
-		Artist: searchtest.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{
+		Artist: searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
 			domain.ProviderITunes: timingOut, domain.ProviderSoundCloud: healthy,
 		}, searchtest.ArtistBreaker(breaker)),
 		Related: memory.NewRelatedTracksWithBreaker(t, map[string]ports.RelatedTracksProvider{
@@ -157,11 +157,11 @@ func (p scriptedArtistProvider) answer(kind domain.ResultKind, id string, err er
 	)}, err
 }
 
-func (p scriptedArtistProvider) GetArtistTopTracks(_ context.Context, _ domain.ProviderName, id string) ([]domain.SearchResult, error) {
+func (p scriptedArtistProvider) GetArtistTopTracks(_ context.Context, _ domain.Provider, id string) ([]domain.SearchResult, error) {
 	return p.answer(domain.ResultKindTrack, id, p.tracksErr)
 }
 
-func (p scriptedArtistProvider) GetArtistAlbums(_ context.Context, _ domain.ProviderName, id string) ([]domain.SearchResult, error) {
+func (p scriptedArtistProvider) GetArtistAlbums(_ context.Context, _ domain.Provider, id string) ([]domain.SearchResult, error) {
 	return p.answer(domain.ResultKindAlbum, id, p.albumsErr)
 }
 
@@ -193,7 +193,7 @@ func TestArtistContent_OutcomeFollowsBothHalves(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
-				Artist: searchtest.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{
+				Artist: searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
 					domain.ProviderDeezer: scriptedArtistProvider{tracksErr: tc.tracksErr, albumsErr: tc.albumsErr},
 				}),
 			}), clock.Now)

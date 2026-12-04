@@ -24,7 +24,7 @@ func NewRedisUnreleasedCache(client *goredis.Client, signal *Signal) (*RedisUnre
 	return &RedisUnreleasedCache{base}, nil
 }
 
-func (c *RedisUnreleasedCache) Get(ctx context.Context, provider domain.ProviderName, externalID, nameKey string) ([]domain.UnreleasedSong, bool) {
+func (c *RedisUnreleasedCache) Get(ctx context.Context, provider domain.Provider, externalID, nameKey string) ([]domain.UnreleasedSong, bool) {
 	if c.disabled() {
 		return nil, false
 	}
@@ -42,7 +42,7 @@ func (c *RedisUnreleasedCache) Get(ctx context.Context, provider domain.Provider
 	return songs, true
 }
 
-func (c *RedisUnreleasedCache) Set(ctx context.Context, provider domain.ProviderName, externalID, nameKey string, songs []domain.UnreleasedSong, ttl time.Duration) error {
+func (c *RedisUnreleasedCache) Set(ctx context.Context, provider domain.Provider, externalID, nameKey string, songs []domain.UnreleasedSong, ttl time.Duration) error {
 	if c.disabled() {
 		return nil
 	}
@@ -58,8 +58,8 @@ func (c *RedisUnreleasedCache) Set(ctx context.Context, provider domain.Provider
 
 const unreleasedKeyVersion = "v9"
 
-func unreleasedKey(provider domain.ProviderName, externalID, nameKey string) string {
-	return fmt.Sprintf("unreleased:songs:%s:%s:%s:%s", unreleasedKeyVersion, provider.Key(), externalID, nameKey)
+func unreleasedKey(provider domain.Provider, externalID, nameKey string) string {
+	return fmt.Sprintf("unreleased:songs:%s:%s:%s:%s", unreleasedKeyVersion, provider, externalID, nameKey)
 }
 
 type cachedLink struct {

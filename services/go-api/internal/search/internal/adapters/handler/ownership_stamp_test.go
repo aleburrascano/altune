@@ -156,7 +156,7 @@ func TestOwnershipGolden_Search(t *testing.T) {
 }
 
 func TestOwnershipGolden_AlbumTracksStampsAndFills(t *testing.T) {
-	albumSvc := searchtest.NewAlbumTracks(t, map[domain.ProviderName]ports.AlbumContentProvider{
+	albumSvc := searchtest.NewAlbumTracks(t, map[domain.Provider]ports.AlbumContentProvider{
 		domain.ProviderDeezer: &memory.AlbumContentProvider{Results: goldenAlbumPageTracks()},
 	})
 	filler := &recordingTrackNumberFiller{done: make(chan struct{}), want: 1}
@@ -181,7 +181,7 @@ func TestOwnershipGolden_AlbumTracksStampsAndFills(t *testing.T) {
 }
 
 func goldenArtistSvc(t testing.TB) *service.GetArtistContentService {
-	return searchtest.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{
+	return searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
 		domain.ProviderDeezer: &memory.ArtistContentProvider{TopTracks: goldenTracks(), Albums: goldenTracks()},
 	})
 }

@@ -8,7 +8,7 @@ import (
 
 type CircuitSnapshot = resilience.CircuitSnapshot
 
-func (cb *CircuitBreaker) Snapshot(provider domain.ProviderName) CircuitSnapshot {
+func (cb *CircuitBreaker) Snapshot(provider domain.Provider) CircuitSnapshot {
 	return cb.circuit(provider).Snapshot()
 }
 

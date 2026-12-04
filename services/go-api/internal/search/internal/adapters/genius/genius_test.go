@@ -352,7 +352,7 @@ func TestSongCatalog_FindArtistID_NoMatchIsNotFound(t *testing.T) {
 
 func TestArtworkSourceTags(t *testing.T) {
 	tests := []struct {
-		got  domain.ProviderKey
+		got  domain.Provider
 		want string
 	}{
 		{(&genius.GeniusArtworkLookup{}).ArtworkSource(), "genius"},

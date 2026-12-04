@@ -117,12 +117,12 @@ func newMemoryCache() *memoryCache {
 	return &memoryCache{stored: map[string][]domain.UnreleasedSong{}, ttls: map[string]time.Duration{}}
 }
 
-func (c *memoryCache) Get(_ context.Context, _ domain.ProviderName, id, nameKey string) ([]domain.UnreleasedSong, bool) {
+func (c *memoryCache) Get(_ context.Context, _ domain.Provider, id, nameKey string) ([]domain.UnreleasedSong, bool) {
 	s, ok := c.stored[id+"|"+nameKey]
 	return s, ok
 }
 
-func (c *memoryCache) Set(_ context.Context, _ domain.ProviderName, id, nameKey string, s []domain.UnreleasedSong, ttl time.Duration) error {
+func (c *memoryCache) Set(_ context.Context, _ domain.Provider, id, nameKey string, s []domain.UnreleasedSong, ttl time.Duration) error {
 	c.stored[id+"|"+nameKey] = s
 	c.ttls[id+"|"+nameKey] = ttl
 	return nil
@@ -323,13 +323,13 @@ type lockedCache struct {
 
 func newLockedCache() *lockedCache { return &lockedCache{inner: newMemoryCache()} }
 
-func (c *lockedCache) Get(ctx context.Context, p domain.ProviderName, id, nameKey string) ([]domain.UnreleasedSong, bool) {
+func (c *lockedCache) Get(ctx context.Context, p domain.Provider, id, nameKey string) ([]domain.UnreleasedSong, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.inner.Get(ctx, p, id, nameKey)
 }
 
-func (c *lockedCache) Set(ctx context.Context, p domain.ProviderName, id, nameKey string, s []domain.UnreleasedSong, ttl time.Duration) error {
+func (c *lockedCache) Set(ctx context.Context, p domain.Provider, id, nameKey string, s []domain.UnreleasedSong, ttl time.Duration) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.inner.Set(ctx, p, id, nameKey, s, ttl)

@@ -92,7 +92,7 @@ func TestSearchRecordings_KeepsOnlyTrackHits(t *testing.T) {
 
 func TestSearchRecordings_KeepsEveryDiscoveryProviderNameByteForByte(t *testing.T) {
 	var sources []searchtest.ProviderLink
-	for p := searchtest.ProviderUnknown; p <= searchtest.ProviderSpotify; p++ {
+	for _, p := range append([]searchtest.Provider{searchtest.ProviderUnknown}, searchtest.SearchProviders()...) {
 		sources = append(sources, searchtest.ProviderLink{Provider: p, ExternalID: searchtest.ProviderExternalID("id-" + p.String())})
 	}
 	searcher := searching(searchtest.NewResult(search.ResultKindTrack, "Song", searchtest.WithSources(sources)))

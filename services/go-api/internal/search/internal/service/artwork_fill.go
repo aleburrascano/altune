@@ -182,12 +182,12 @@ func needsDurableIdentity(r domain.SearchResult) bool {
 
 func durableIdentityRef(r domain.SearchResult) ports.IdentityRef {
 	src := r.Sources[0]
-	return ports.IdentityRef{Kind: r.Kind, Provider: src.Provider.Key(), ExternalID: string(src.ExternalID)}
+	return ports.IdentityRef{Kind: r.Kind, Provider: src.Provider, ExternalID: string(src.ExternalID)}
 }
 
 type prefetchedIdentities map[ports.IdentityRef]ports.IdentityHit
 
-func (p prefetchedIdentities) LookupByProviderID(_ context.Context, kind domain.ResultKind, provider domain.ProviderKey, externalID string) (string, map[domain.ProviderKey]string, bool) {
+func (p prefetchedIdentities) LookupByProviderID(_ context.Context, kind domain.ResultKind, provider domain.Provider, externalID string) (string, map[domain.Provider]string, bool) {
 	hit, ok := p[ports.IdentityRef{Kind: kind, Provider: provider, ExternalID: externalID}]
 	return hit.MBID, maps.Clone(hit.Xref), ok
 }
@@ -227,7 +227,7 @@ func defaultArtworkSource(result *domain.SearchResult) {
 	if result.ArtworkSource != "" || len(result.Sources) == 0 {
 		return
 	}
-	result.ArtworkSource = result.Sources[0].Provider.Key()
+	result.ArtworkSource = result.Sources[0].Provider
 }
 
 func (a *ArtworkFiller) lookupMBID(ctx context.Context, result *domain.SearchResult) string {
@@ -298,7 +298,7 @@ func setArtworkPath(r *domain.SearchResult, path domain.ArtworkPath) {
 	r.ArtworkPath = path
 }
 
-func (a *ArtworkFiller) resolve(ctx context.Context, result domain.SearchResult, mbid string) (string, domain.ProviderKey, ports.ArtworkConfidence, error) {
+func (a *ArtworkFiller) resolve(ctx context.Context, result domain.SearchResult, mbid string) (string, domain.Provider, ports.ArtworkConfidence, error) {
 	idURL, idSource, idErr := a.resolveByIdentity(ctx, result, mbid)
 	if idURL != "" {
 		return idURL, idSource, ports.ArtworkConfidenceIdentity, nil
@@ -310,7 +310,7 @@ func (a *ArtworkFiller) resolve(ctx context.Context, result domain.SearchResult,
 	return "", "", ports.ArtworkConfidenceNone, errors.Join(idErr, nameErr)
 }
 
-func (a *ArtworkFiller) resolveByIdentity(ctx context.Context, result domain.SearchResult, mbid string) (string, domain.ProviderKey, error) {
+func (a *ArtworkFiller) resolveByIdentity(ctx context.Context, result domain.SearchResult, mbid string) (string, domain.Provider, error) {
 	identity := artworkIdentity(result, mbid)
 	if !identity.HasLinks() {
 		return "", "", nil

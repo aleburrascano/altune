@@ -27,7 +27,7 @@ func (r SearchResult) HasArtworkIdentity() bool {
 	return r.EntityMBID() != "" || r.ISRC != "" || r.UPC != "" || len(r.Xref) > 0
 }
 
-func FirstNonEmptyArtwork(a, b SearchResult) (url string, source ProviderKey) {
+func FirstNonEmptyArtwork(a, b SearchResult) (url string, source Provider) {
 	if a.ImageURL != "" {
 		return a.ImageURL, a.ArtworkSource
 	}

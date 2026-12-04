@@ -32,13 +32,13 @@ func FilterCohesive(releases []MergedRelease) []MergedRelease {
 	return out
 }
 
-type providerPair struct{ a, b ProviderName }
+type providerPair struct{ a, b Provider }
 
-func providerCooccurrence(releases []MergedRelease) (map[providerPair]int, map[ProviderName]bool) {
+func providerCooccurrence(releases []MergedRelease) (map[providerPair]int, map[Provider]bool) {
 	shared := make(map[providerPair]int)
-	providers := make(map[ProviderName]bool)
+	providers := make(map[Provider]bool)
 	for _, m := range releases {
-		ps := make([]ProviderName, 0, len(m.Providers))
+		ps := make([]Provider, 0, len(m.Providers))
 		for p := range m.Providers {
 			providers[p] = true
 			ps = append(ps, p)
@@ -52,7 +52,7 @@ func providerCooccurrence(releases []MergedRelease) (map[providerPair]int, map[P
 	return shared, providers
 }
 
-func orderedPair(a, b ProviderName) providerPair {
+func orderedPair(a, b Provider) providerPair {
 	if a.String() > b.String() {
 		a, b = b, a
 	}
@@ -60,18 +60,18 @@ func orderedPair(a, b ProviderName) providerPair {
 }
 
 type providerUnionFind struct {
-	parent map[ProviderName]ProviderName
+	parent map[Provider]Provider
 }
 
-func newProviderUnionFind(providers map[ProviderName]bool) *providerUnionFind {
-	parent := make(map[ProviderName]ProviderName, len(providers))
+func newProviderUnionFind(providers map[Provider]bool) *providerUnionFind {
+	parent := make(map[Provider]Provider, len(providers))
 	for p := range providers {
 		parent[p] = p
 	}
 	return &providerUnionFind{parent: parent}
 }
 
-func (u *providerUnionFind) find(p ProviderName) ProviderName {
+func (u *providerUnionFind) find(p Provider) Provider {
 	for u.parent[p] != p {
 		u.parent[p] = u.parent[u.parent[p]]
 		p = u.parent[p]
@@ -79,13 +79,13 @@ func (u *providerUnionFind) find(p ProviderName) ProviderName {
 	return p
 }
 
-func (u *providerUnionFind) union(a, b ProviderName) {
+func (u *providerUnionFind) union(a, b Provider) {
 	u.parent[u.find(a)] = u.find(b)
 }
 
-func (u *providerUnionFind) largestComponent() (ProviderName, int) {
-	counts := make(map[ProviderName]int)
-	minMember := make(map[ProviderName]string)
+func (u *providerUnionFind) largestComponent() (Provider, int) {
+	counts := make(map[Provider]int)
+	minMember := make(map[Provider]string)
 	for p := range u.parent {
 		root := u.find(p)
 		counts[root]++
@@ -93,7 +93,7 @@ func (u *providerUnionFind) largestComponent() (ProviderName, int) {
 			minMember[root] = s
 		}
 	}
-	var best ProviderName
+	var best Provider
 	bestCount := 0
 	for root, n := range counts {
 		if n > bestCount || (n == bestCount && n > 0 && minMember[root] < minMember[best]) {

@@ -30,11 +30,11 @@ type DetailsService struct {
 
 type NoArtwork struct{}
 
-func (NoArtwork) ResolveTagged(context.Context, domain.ResultKind, string, string, string) (string, domain.ProviderKey, error) {
+func (NoArtwork) ResolveTagged(context.Context, domain.ResultKind, string, string, string) (string, domain.Provider, error) {
 	return "", "", nil
 }
 
-func (NoArtwork) ResolveWithIdentityTagged(context.Context, domain.ResultKind, string, string, ports.ArtworkIdentity) (string, domain.ProviderKey, error) {
+func (NoArtwork) ResolveWithIdentityTagged(context.Context, domain.ResultKind, string, string, ports.ArtworkIdentity) (string, domain.Provider, error) {
 	return "", "", nil
 }
 

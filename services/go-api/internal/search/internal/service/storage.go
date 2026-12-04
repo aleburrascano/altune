@@ -12,8 +12,8 @@ import (
 )
 
 type Storage interface {
-	list(ctx context.Context, s *UnreleasedService, provider domain.ProviderName, externalID, artistName string, known map[domain.ProviderName]string) ([]domain.UnreleasedSong, error)
-	lookup(ctx context.Context, s *UnreleasedService, provider domain.ProviderName, externalID, artistName string, known map[domain.ProviderName]string) (Lookup, error)
+	list(ctx context.Context, s *UnreleasedService, provider domain.Provider, externalID, artistName string, known map[domain.Provider]string) ([]domain.UnreleasedSong, error)
+	lookup(ctx context.Context, s *UnreleasedService, provider domain.Provider, externalID, artistName string, known map[domain.Provider]string) (Lookup, error)
 }
 
 type Background interface {
@@ -47,7 +47,7 @@ func NewCachedStorage(cache ports.UnreleasedCache) (Storage, error) {
 	return cachedStorage{cache: cache}, nil
 }
 
-func (c cachedStorage) list(ctx context.Context, s *UnreleasedService, provider domain.ProviderName, externalID, artistName string, known map[domain.ProviderName]string) ([]domain.UnreleasedSong, error) {
+func (c cachedStorage) list(ctx context.Context, s *UnreleasedService, provider domain.Provider, externalID, artistName string, known map[domain.Provider]string) ([]domain.UnreleasedSong, error) {
 	nameKey := music.NormalizeForIdentity(artistName)
 	if songs, ok := c.cache.Get(ctx, provider, externalID, nameKey); ok {
 		return songs, nil
@@ -66,12 +66,12 @@ func (c cachedStorage) list(ctx context.Context, s *UnreleasedService, provider 
 	return songs, nil
 }
 
-func (c cachedStorage) lookup(ctx context.Context, s *UnreleasedService, provider domain.ProviderName, externalID, artistName string, known map[domain.ProviderName]string) (Lookup, error) {
+func (c cachedStorage) lookup(ctx context.Context, s *UnreleasedService, provider domain.Provider, externalID, artistName string, known map[domain.Provider]string) (Lookup, error) {
 	nameKey := music.NormalizeForIdentity(artistName)
 	if songs, ok := c.cache.Get(ctx, provider, externalID, nameKey); ok {
 		return Lookup{Songs: songs}, nil
 	}
-	j := s.joinJob(ctx, fmt.Sprintf("%s:%s:%s", provider.Key(), externalID, nameKey), func(jobCtx context.Context) ([]domain.UnreleasedSong, error) {
+	j := s.joinJob(ctx, fmt.Sprintf("%s:%s:%s", provider, externalID, nameKey), func(jobCtx context.Context) ([]domain.UnreleasedSong, error) {
 		return s.List(jobCtx, provider, externalID, artistName, known)
 	})
 	return s.awaitJob(ctx, j)
@@ -92,14 +92,14 @@ func (st StoredStorage) persist(ctx context.Context, key ports.UnreleasedArtistK
 	}
 }
 
-func (StoredStorage) list(ctx context.Context, s *UnreleasedService, provider domain.ProviderName, externalID, artistName string, known map[domain.ProviderName]string) ([]domain.UnreleasedSong, error) {
+func (StoredStorage) list(ctx context.Context, s *UnreleasedService, provider domain.Provider, externalID, artistName string, known map[domain.Provider]string) ([]domain.UnreleasedSong, error) {
 	return s.Rebuild(ctx, ports.UnreleasedArtistKey{Provider: provider, ExternalID: externalID}, artistName, known)
 }
 
-func (st StoredStorage) lookup(ctx context.Context, s *UnreleasedService, provider domain.ProviderName, externalID, artistName string, known map[domain.ProviderName]string) (Lookup, error) {
+func (st StoredStorage) lookup(ctx context.Context, s *UnreleasedService, provider domain.Provider, externalID, artistName string, known map[domain.Provider]string) (Lookup, error) {
 	key := ports.UnreleasedArtistKey{Provider: provider, ExternalID: externalID}
 	songs, version, built := st.storedSongsOrNotBuilt(ctx, key, artistName, known)
-	jobKey := fmt.Sprintf("%s:%s:%s", provider.Key(), externalID, music.NormalizeForIdentity(artistName))
+	jobKey := fmt.Sprintf("%s:%s:%s", provider, externalID, music.NormalizeForIdentity(artistName))
 	if built && version >= CurrentBuildVersion {
 		return Lookup{Songs: nonNil(songs)}, nil
 	}
@@ -112,7 +112,7 @@ func (st StoredStorage) lookup(ctx context.Context, s *UnreleasedService, provid
 	return s.awaitJob(ctx, j)
 }
 
-func (st StoredStorage) storedSongsOrNotBuilt(ctx context.Context, key ports.UnreleasedArtistKey, artistName string, known map[domain.ProviderName]string) ([]domain.UnreleasedSong, int, bool) {
+func (st StoredStorage) storedSongsOrNotBuilt(ctx context.Context, key ports.UnreleasedArtistKey, artistName string, known map[domain.Provider]string) ([]domain.UnreleasedSong, int, bool) {
 	if err := st.store.Record(ctx, key, artistName, known); err != nil {
 		slog.WarnContext(ctx, "unreleased.store_record_failed", logging.KeyError, err)
 	}

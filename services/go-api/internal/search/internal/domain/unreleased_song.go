@@ -3,8 +3,8 @@ package domain
 type AudioProvider string
 
 const (
-	AudioProviderSoundCloud AudioProvider = "soundcloud"
-	AudioProviderYouTube    AudioProvider = "youtube"
+	AudioProviderSoundCloud = AudioProvider(ProviderSoundCloud)
+	AudioProviderYouTube    = AudioProvider(ProviderYouTube)
 )
 
 type GeniusSongDetail struct {

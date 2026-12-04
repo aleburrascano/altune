@@ -32,7 +32,7 @@ func NewSpotifyAdapter(client *http.Client, now clock.Func) *SpotifyAdapter {
 	return &SpotifyAdapter{client: client, resolver: newSpotifyTokenResolver(client, now)}
 }
 
-func (a *SpotifyAdapter) Name() domain.ProviderName { return domain.ProviderSpotify }
+func (a *SpotifyAdapter) Name() domain.Provider { return domain.ProviderSpotify }
 
 func (a *SpotifyAdapter) SupportedKinds() map[domain.ResultKind]bool {
 	return providers.AllSearchKinds()
@@ -404,4 +404,4 @@ func mapSpotifyArtist(ar spotifyArtistData) (domain.SearchResult, bool) {
 		domain.Extras{}), true
 }
 
-func (*SpotifyAdapter) ArtworkSource() domain.ProviderKey { return domain.ProviderKeySpotify }
+func (*SpotifyAdapter) ArtworkSource() domain.Provider { return domain.ProviderSpotify }

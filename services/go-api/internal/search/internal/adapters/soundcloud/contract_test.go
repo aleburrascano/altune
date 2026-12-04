@@ -43,7 +43,7 @@ func TestProviderContracts(t *testing.T) {
 
 func TestArtworkSourceTags(t *testing.T) {
 	tests := []struct {
-		got  domain.ProviderKey
+		got  domain.Provider
 		want string
 	}{
 		{(&soundcloud.SoundCloudAPIAdapter{}).ArtworkSource(), "soundcloud"},

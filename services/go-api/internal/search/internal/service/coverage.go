@@ -37,7 +37,7 @@ func countCoverage(songs []domain.UnreleasedSong) coverage {
 	return c
 }
 
-func logCoverage(ctx context.Context, provider domain.ProviderName, externalID, artistName string, songs []domain.UnreleasedSong, complete bool, nonSongDropped int) {
+func logCoverage(ctx context.Context, provider domain.Provider, externalID, artistName string, songs []domain.UnreleasedSong, complete bool, nonSongDropped int) {
 	c := countCoverage(songs)
 	c.NonSongDropped = nonSongDropped
 	slog.InfoContext(ctx, "unreleased.coverage",

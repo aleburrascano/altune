@@ -123,7 +123,7 @@ func contractRecordAgainKeepsTheBuild(t *testing.T, s UnreleasedStoreUnderTest) 
 	key := s.NewRecordedArtist(t)
 	writeOrFail(t, s, key, []string{"A"}, true, contractBuildStart(), 1)
 
-	if err := s.Record(t.Context(), key, "Renamed", map[domain.ProviderName]string{domain.ProviderMusicBrainz: "mb2"}); err != nil {
+	if err := s.Record(t.Context(), key, "Renamed", map[domain.Provider]string{domain.ProviderMusicBrainz: "mb2"}); err != nil {
 		t.Fatalf("Record again: %v", err)
 	}
 

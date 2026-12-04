@@ -10,6 +10,6 @@ type FakeRelatedProvider struct {
 	Err     error
 }
 
-func (f *FakeRelatedProvider) GetRelatedTracks(_ context.Context, _ domain.ProviderName, _ string) ([]domain.SearchResult, error) {
+func (f *FakeRelatedProvider) GetRelatedTracks(_ context.Context, _ domain.Provider, _ string) ([]domain.SearchResult, error) {
 	return f.Results, f.Err
 }

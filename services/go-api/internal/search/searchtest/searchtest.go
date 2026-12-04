@@ -19,6 +19,7 @@ type (
 	NoMBFeatured            = service.NoMBFeatured
 	NoUnreleasedCache       = service.NoUnreleasedCache
 	NoUnreleasedGenius      = service.NoGenius
+	Provider                = domain.Provider
 	ProviderLink            = domain.ProviderLink
 	ProviderExternalID      = domain.ProviderExternalID
 	MusicBrainzID           = domain.MusicBrainzID
@@ -44,7 +45,7 @@ var (
 	NewResult            = memory.NewResult
 	NewTracker           = memory.NewTracker
 	NewUnreleasedService = service.NewUnreleasedService
-	ParseProviderName    = domain.ParseProviderName
+	SearchProviders      = domain.SearchProviders
 	WithAlbum            = memory.WithAlbum
 	WithDuration         = memory.WithDuration
 	WithExplicit         = memory.WithExplicit

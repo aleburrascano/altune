@@ -42,7 +42,7 @@ func decodeUnreleasedSong(raw []byte) (domain.UnreleasedSong, error) {
 	return song.song(), nil
 }
 
-func encodeKnownIDs(ids map[domain.ProviderName]string) ([]byte, error) {
+func encodeKnownIDs(ids map[domain.Provider]string) ([]byte, error) {
 	byKey := make(map[string]string, len(ids))
 	for p, id := range ids {
 		byKey[p.String()] = id
@@ -54,14 +54,14 @@ func encodeKnownIDs(ids map[domain.ProviderName]string) ([]byte, error) {
 	return b, nil
 }
 
-func decodeKnownIDs(raw []byte) (map[domain.ProviderName]string, error) {
+func decodeKnownIDs(raw []byte) (map[domain.Provider]string, error) {
 	var byKey map[string]string
 	if err := json.Unmarshal(raw, &byKey); err != nil {
 		return nil, fmt.Errorf("decode known ids: %w", err)
 	}
-	ids := make(map[domain.ProviderName]string, len(byKey))
+	ids := make(map[domain.Provider]string, len(byKey))
 	for key, id := range byKey {
-		p, err := domain.ParseProviderName(key)
+		p, err := domain.ParseSearchProvider(key)
 		if err != nil {
 			return nil, fmt.Errorf("decode known ids: %w", err)
 		}
@@ -81,7 +81,7 @@ const recordUnreleasedArtistSQL = `
 	        ELSE unreleased_artists.last_requested_at
 	    END`
 
-func (s *PostgresUnreleasedStore) Record(ctx context.Context, key ports.UnreleasedArtistKey, name string, knownIDs map[domain.ProviderName]string) error {
+func (s *PostgresUnreleasedStore) Record(ctx context.Context, key ports.UnreleasedArtistKey, name string, knownIDs map[domain.Provider]string) error {
 	known, err := encodeKnownIDs(knownIDs)
 	if err != nil {
 		return err
@@ -259,7 +259,7 @@ func scanHit(row pgx.CollectableRow) (scoredHit, error) {
 	if err := row.Scan(&providerKey, &externalID, &name, &raw, &sim); err != nil {
 		return scoredHit{}, fmt.Errorf("scan unreleased hit: %w", err)
 	}
-	provider, err := domain.ParseProviderName(providerKey)
+	provider, err := domain.ParseSearchProvider(providerKey)
 	if err != nil {
 		return scoredHit{}, fmt.Errorf("unreleased hit: %w", err)
 	}
@@ -315,7 +315,7 @@ func scanDueArtist(row pgx.CollectableRow) (ports.UnreleasedDueArtist, error) {
 	if err := row.Scan(&providerKey, &externalID, &name, &knownRaw); err != nil {
 		return ports.UnreleasedDueArtist{}, fmt.Errorf("scan due unreleased artist: %w", err)
 	}
-	provider, err := domain.ParseProviderName(providerKey)
+	provider, err := domain.ParseSearchProvider(providerKey)
 	if err != nil {
 		return ports.UnreleasedDueArtist{}, fmt.Errorf("due unreleased artist: %w", err)
 	}

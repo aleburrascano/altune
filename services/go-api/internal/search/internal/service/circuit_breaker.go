@@ -32,7 +32,7 @@ type CircuitBreaker struct {
 	mu       sync.Mutex
 	now      clock.Func
 	skew     atomic.Int64
-	circuits map[domain.ProviderName]*resilience.CircuitBreaker
+	circuits map[domain.Provider]*resilience.CircuitBreaker
 }
 
 func NewCircuitBreaker(now clock.Func) *CircuitBreaker {
@@ -41,34 +41,34 @@ func NewCircuitBreaker(now clock.Func) *CircuitBreaker {
 	}
 	return &CircuitBreaker{
 		now:      now,
-		circuits: make(map[domain.ProviderName]*resilience.CircuitBreaker),
+		circuits: make(map[domain.Provider]*resilience.CircuitBreaker),
 	}
 }
 
-func (cb *CircuitBreaker) AllowRequest(ctx context.Context, provider domain.ProviderName) (Admission, bool) {
+func (cb *CircuitBreaker) AllowRequest(ctx context.Context, provider domain.Provider) (Admission, bool) {
 	return cb.circuit(provider).Allow(ctx)
 }
 
-func (cb *CircuitBreaker) RecordSuccess(ctx context.Context, provider domain.ProviderName, adm Admission) {
+func (cb *CircuitBreaker) RecordSuccess(ctx context.Context, provider domain.Provider, adm Admission) {
 	cb.circuit(provider).Success(ctx, adm)
 }
 
-func (cb *CircuitBreaker) RecordFailure(ctx context.Context, provider domain.ProviderName, adm Admission) {
+func (cb *CircuitBreaker) RecordFailure(ctx context.Context, provider domain.Provider, adm Admission) {
 	cb.circuit(provider).Failure(ctx, adm)
 }
 
-func (cb *CircuitBreaker) ReleaseProbe(provider domain.ProviderName, adm Admission) {
+func (cb *CircuitBreaker) ReleaseProbe(provider domain.Provider, adm Admission) {
 	cb.circuit(provider).Release(adm)
 }
 
-func (cb *CircuitBreaker) GetStatus(provider domain.ProviderName) domain.ProviderStatus {
+func (cb *CircuitBreaker) GetStatus(provider domain.Provider) domain.ProviderStatus {
 	if cb.circuit(provider).State() == resilience.CircuitOpen {
 		return domain.ProviderStatusCircuitOpen
 	}
 	return domain.ProviderStatusOK
 }
 
-func (cb *CircuitBreaker) circuit(provider domain.ProviderName) *resilience.CircuitBreaker {
+func (cb *CircuitBreaker) circuit(provider domain.Provider) *resilience.CircuitBreaker {
 	cb.mu.Lock()
 	defer cb.mu.Unlock()
 
@@ -90,7 +90,7 @@ func (cb *CircuitBreaker) clock() time.Time {
 	return cb.now().Add(time.Duration(cb.skew.Load()))
 }
 
-func logChange(provider domain.ProviderName) func(context.Context, resilience.CircuitChange) {
+func logChange(provider domain.Provider) func(context.Context, resilience.CircuitChange) {
 	return func(ctx context.Context, c resilience.CircuitChange) {
 		switch c.Kind {
 		case resilience.CircuitTripped:

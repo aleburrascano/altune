@@ -55,7 +55,7 @@ func NewRedisArtworkCache(client *goredis.Client, signal *Signal) (*RedisArtwork
 	return &RedisArtworkCache{base}, nil
 }
 
-func (c *RedisArtworkCache) Get(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (string, domain.ProviderKey, bool, error) {
+func (c *RedisArtworkCache) Get(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (string, domain.Provider, bool, error) {
 	if c.disabled() {
 		return "", "", false, nil
 	}
@@ -64,10 +64,10 @@ func (c *RedisArtworkCache) Get(ctx context.Context, kind domain.ResultKind, tit
 	if !ok {
 		return "", "", false, nil
 	}
-	return entry.URL, domain.ProviderKey(entry.Source), true, nil
+	return entry.URL, domain.Provider(entry.Source), true, nil
 }
 
-func (c *RedisArtworkCache) Set(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid, url string, source domain.ProviderKey, confidence ports.ArtworkConfidence) error {
+func (c *RedisArtworkCache) Set(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid, url string, source domain.Provider, confidence ports.ArtworkConfidence) error {
 	if c.disabled() {
 		return nil
 	}

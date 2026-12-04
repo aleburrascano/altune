@@ -11,13 +11,13 @@ import (
 )
 
 type FakeProvider struct {
-	Provider domain.ProviderName
+	Provider domain.Provider
 	Results  []domain.SearchResult
 	Err      error
 	Delay    time.Duration
 }
 
-func (p *FakeProvider) Name() domain.ProviderName { return p.Provider }
+func (p *FakeProvider) Name() domain.Provider { return p.Provider }
 
 func (p *FakeProvider) Search(ctx context.Context, _ string, _ map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
 	if p.Delay <= 0 {

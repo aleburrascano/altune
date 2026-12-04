@@ -384,7 +384,7 @@ func TestITunesAdapter_Resolve_FailureNamesITunes(t *testing.T) {
 
 func TestAdapterNames(t *testing.T) {
 	tests := []struct {
-		got, want domain.ProviderName
+		got, want domain.Provider
 	}{
 		{(&itunes.ITunesAdapter{}).Name(), domain.ProviderITunes},
 	}
@@ -412,7 +412,7 @@ func TestAdapterSearchTimeouts(t *testing.T) {
 
 func TestArtworkSourceTags(t *testing.T) {
 	tests := []struct {
-		got  domain.ProviderKey
+		got  domain.Provider
 		want string
 	}{
 		{(&itunes.ITunesAdapter{}).ArtworkSource(), "itunes"},

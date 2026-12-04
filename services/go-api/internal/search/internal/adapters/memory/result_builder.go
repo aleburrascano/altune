@@ -23,7 +23,7 @@ func WithImageURL(url string) ResultOption {
 	return func(r *domain.SearchResult) { r.ImageURL = url }
 }
 
-func WithArtworkSource(source domain.ProviderKey) ResultOption {
+func WithArtworkSource(source domain.Provider) ResultOption {
 	return func(r *domain.SearchResult) { r.ArtworkSource = source }
 }
 
@@ -35,13 +35,13 @@ func WithSources(sources []domain.ProviderLink) ResultOption {
 	return func(r *domain.SearchResult) { r.Sources = sources }
 }
 
-func WithSource(provider domain.ProviderName, id, url string) ResultOption {
+func WithSource(provider domain.Provider, id, url string) ResultOption {
 	return func(r *domain.SearchResult) {
 		r.Sources = append(r.Sources, domain.ProviderLink{Provider: provider, ExternalID: domain.ProviderExternalID(id), URL: url})
 	}
 }
 
-func WithAlsoOn(provider domain.ProviderName) ResultOption {
+func WithAlsoOn(provider domain.Provider) ResultOption {
 	return WithSource(provider, "x", "https://x")
 }
 
@@ -81,7 +81,7 @@ func WithUPC(upc string) ResultOption {
 	return func(r *domain.SearchResult) { r.UPC = upc }
 }
 
-func WithXref(xref map[domain.ProviderKey]string) ResultOption {
+func WithXref(xref map[domain.Provider]string) ResultOption {
 	return func(r *domain.SearchResult) { r.Xref = xref }
 }
 

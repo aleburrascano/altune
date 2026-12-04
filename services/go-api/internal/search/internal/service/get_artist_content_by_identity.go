@@ -8,7 +8,7 @@ import (
 )
 
 func (s *GetArtistContentService) identityAlbums(ctx context.Context, identity ResolvedArtistIdentity, artistRef string) (albums []domain.SearchResult, partial bool) {
-	groups, partial := s.identityReleaseGroups(ctx, identity, func(ctx context.Context, p ports.ArtistContentProvider, provider domain.ProviderName, id string) ([]domain.SearchResult, error) {
+	groups, partial := s.identityReleaseGroups(ctx, identity, func(ctx context.Context, p ports.ArtistContentProvider, provider domain.Provider, id string) ([]domain.SearchResult, error) {
 		return p.GetArtistAlbums(ctx, provider, id)
 	})
 	groups, anchorFailed := s.anchoring.verifyGroups(ctx, identity, groups)
@@ -27,7 +27,7 @@ func (s *GetArtistContentService) identityAlbums(ctx context.Context, identity R
 }
 
 func (s *GetArtistContentService) identityTopTracks(ctx context.Context, identity ResolvedArtistIdentity) (tracks []domain.SearchResult, partial bool) {
-	groups, partial := s.identityReleaseGroups(ctx, identity, func(ctx context.Context, p ports.ArtistContentProvider, provider domain.ProviderName, id string) ([]domain.SearchResult, error) {
+	groups, partial := s.identityReleaseGroups(ctx, identity, func(ctx context.Context, p ports.ArtistContentProvider, provider domain.Provider, id string) ([]domain.SearchResult, error) {
 		return p.GetArtistTopTracks(ctx, provider, id)
 	})
 	groups = s.anchoring.dropMixedPageTracks(ctx, identity, groups, s.albumReleaseGroups)
@@ -43,7 +43,7 @@ func (s *GetArtistContentService) identityTopTracks(ctx context.Context, identit
 }
 
 func (s *GetArtistContentService) albumReleaseGroups(ctx context.Context, identity ResolvedArtistIdentity) []domain.ReleaseGroup {
-	groups, _ := s.identityReleaseGroups(ctx, identity, func(ctx context.Context, p ports.ArtistContentProvider, provider domain.ProviderName, id string) ([]domain.SearchResult, error) {
+	groups, _ := s.identityReleaseGroups(ctx, identity, func(ctx context.Context, p ports.ArtistContentProvider, provider domain.Provider, id string) ([]domain.SearchResult, error) {
 		return p.GetArtistAlbums(ctx, provider, id)
 	})
 	return groups

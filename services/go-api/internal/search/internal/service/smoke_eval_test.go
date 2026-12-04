@@ -87,7 +87,7 @@ func (r *recordingEventStore) count() int {
 
 type stubSearchProvider struct{}
 
-func (stubSearchProvider) Name() domain.ProviderName { return domain.ProviderDeezer }
+func (stubSearchProvider) Name() domain.Provider { return domain.ProviderDeezer }
 
 func (stubSearchProvider) Search(_ context.Context, _ string, _ map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
 	return nil, nil

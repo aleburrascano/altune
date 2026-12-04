@@ -15,12 +15,12 @@ type artistContentParts struct {
 	events     ports.EventStore
 	tracker    *background.Tracker
 	breaker    *service.CircuitBreaker
-	tracklists map[domain.ProviderName]ports.AlbumContentProvider
+	tracklists map[domain.Provider]ports.AlbumContentProvider
 }
 
 type ArtistContentPart func(*artistContentParts)
 
-func ArtistTracklists(tracklists map[domain.ProviderName]ports.AlbumContentProvider) ArtistContentPart {
+func ArtistTracklists(tracklists map[domain.Provider]ports.AlbumContentProvider) ArtistContentPart {
 	return func(p *artistContentParts) { p.tracklists = tracklists }
 }
 
@@ -40,9 +40,9 @@ func ArtistBreaker(breaker *service.CircuitBreaker) ArtistContentPart {
 	return func(p *artistContentParts) { p.breaker = breaker }
 }
 
-func NewArtistContent(t memory.TB, providers map[domain.ProviderName]ports.ArtistContentProvider, parts ...ArtistContentPart) *service.GetArtistContentService {
+func NewArtistContent(t memory.TB, providers map[domain.Provider]ports.ArtistContentProvider, parts ...ArtistContentPart) *service.GetArtistContentService {
 	t.Helper()
-	p := artistContentParts{breaker: service.NewCircuitBreaker(clock.Now), tracklists: map[domain.ProviderName]ports.AlbumContentProvider{}}
+	p := artistContentParts{breaker: service.NewCircuitBreaker(clock.Now), tracklists: map[domain.Provider]ports.AlbumContentProvider{}}
 	for _, part := range parts {
 		part(&p)
 	}
@@ -109,7 +109,7 @@ func AlbumBreaker(breaker *service.CircuitBreaker) AlbumTracksPart {
 	return func(p *albumTracksParts) { p.breaker = breaker }
 }
 
-func NewAlbumTracks(t memory.TB, providers map[domain.ProviderName]ports.AlbumContentProvider, parts ...AlbumTracksPart) *service.GetAlbumTracksService {
+func NewAlbumTracks(t memory.TB, providers map[domain.Provider]ports.AlbumContentProvider, parts ...AlbumTracksPart) *service.GetAlbumTracksService {
 	t.Helper()
 	p := albumTracksParts{breaker: service.NewCircuitBreaker(clock.Now)}
 	for _, part := range parts {

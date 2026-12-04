@@ -8,21 +8,21 @@ import (
 
 type NoLookup struct{}
 
-func (NoLookup) ResolveTagged(context.Context, domain.ResultKind, string, string, string) (string, domain.ProviderKey, error) {
+func (NoLookup) ResolveTagged(context.Context, domain.ResultKind, string, string, string) (string, domain.Provider, error) {
 	return "", "", nil
 }
 
-func (NoLookup) ResolveWithIdentityTagged(context.Context, domain.ResultKind, string, string, ports.ArtworkIdentity) (string, domain.ProviderKey, error) {
+func (NoLookup) ResolveWithIdentityTagged(context.Context, domain.ResultKind, string, string, ports.ArtworkIdentity) (string, domain.Provider, error) {
 	return "", "", nil
 }
 
 type NoArtworkCache struct{}
 
-func (NoArtworkCache) Get(context.Context, domain.ResultKind, string, string, string) (string, domain.ProviderKey, bool, error) {
+func (NoArtworkCache) Get(context.Context, domain.ResultKind, string, string, string) (string, domain.Provider, bool, error) {
 	return "", "", false, nil
 }
 
-func (NoArtworkCache) Set(context.Context, domain.ResultKind, string, string, string, string, domain.ProviderKey, ports.ArtworkConfidence) error {
+func (NoArtworkCache) Set(context.Context, domain.ResultKind, string, string, string, string, domain.Provider, ports.ArtworkConfidence) error {
 	return nil
 }
 
@@ -38,7 +38,7 @@ func (NoArtworkMBIDIndex) RememberMBID(context.Context, domain.ResultKind, strin
 
 type NoIdentities struct{}
 
-func (NoIdentities) LookupByProviderID(context.Context, domain.ResultKind, domain.ProviderKey, string) (string, map[domain.ProviderKey]string, bool) {
+func (NoIdentities) LookupByProviderID(context.Context, domain.ResultKind, domain.Provider, string) (string, map[domain.Provider]string, bool) {
 	return "", nil, false
 }
 

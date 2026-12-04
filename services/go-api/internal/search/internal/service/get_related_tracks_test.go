@@ -34,7 +34,7 @@ func TestNewGetRelatedTracksService_RefusesAMissingCollaborator(t *testing.T) {
 func TestGetRelatedTracksService_Execute(t *testing.T) {
 	tests := []struct {
 		name       string
-		provider   domain.ProviderName
+		provider   domain.Provider
 		fake       *memory.FakeRelatedProvider
 		limit      int
 		wantStatus domain.ProviderStatus

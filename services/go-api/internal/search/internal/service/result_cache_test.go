@@ -92,7 +92,7 @@ func newFakeProviderCache() *fakeProviderCache {
 	return &fakeProviderCache{store: map[string][]domain.SearchResult{}}
 }
 
-func (c *fakeProviderCache) Get(_ context.Context, provider domain.ProviderName, key string) ([]domain.SearchResult, bool) {
+func (c *fakeProviderCache) Get(_ context.Context, provider domain.Provider, key string) ([]domain.SearchResult, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.gets++
@@ -100,7 +100,7 @@ func (c *fakeProviderCache) Get(_ context.Context, provider domain.ProviderName,
 	return slices.Clone(r), ok
 }
 
-func (c *fakeProviderCache) Set(_ context.Context, provider domain.ProviderName, key string, results []domain.SearchResult) {
+func (c *fakeProviderCache) Set(_ context.Context, provider domain.Provider, key string, results []domain.SearchResult) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.store[provider.String()+"|"+key] = slices.Clone(results)

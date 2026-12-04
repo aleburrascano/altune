@@ -67,13 +67,13 @@ func FilterMixedPageTracks(mbTitles map[string]bool, albumGroups, trackGroups []
 	return out
 }
 
-func keepsMixedPageTrack(r SearchResult, mbTitles map[string]bool, mixed map[ProviderName]bool, listedBy map[string]map[ProviderName]bool) bool {
+func keepsMixedPageTrack(r SearchResult, mbTitles map[string]bool, mixed map[Provider]bool, listedBy map[string]map[Provider]bool) bool {
 	p := resultProvider(r)
 	return !mixed[p] || mbTitles[music.NormalizeForMatch(r.Album)] || listedElsewhere(listedBy[music.NormalizeForMatch(r.Title)], p)
 }
 
-func mixedProviders(mbTitles map[string]bool, albumGroups []ReleaseGroup) map[ProviderName]bool {
-	mixed := make(map[ProviderName]bool)
+func mixedProviders(mbTitles map[string]bool, albumGroups []ReleaseGroup) map[Provider]bool {
+	mixed := make(map[Provider]bool)
 	for _, g := range albumGroups {
 		if MatchesAnchor(g, mbTitles) && IsMixedPage(g, mbTitles) {
 			for _, r := range g.Releases {
@@ -84,13 +84,13 @@ func mixedProviders(mbTitles map[string]bool, albumGroups []ReleaseGroup) map[Pr
 	return mixed
 }
 
-func providersByTrackTitle(trackGroups []ReleaseGroup) map[string]map[ProviderName]bool {
-	listedBy := make(map[string]map[ProviderName]bool)
+func providersByTrackTitle(trackGroups []ReleaseGroup) map[string]map[Provider]bool {
+	listedBy := make(map[string]map[Provider]bool)
 	for _, g := range trackGroups {
 		for _, r := range g.Releases {
 			k := music.NormalizeForMatch(r.Title)
 			if listedBy[k] == nil {
-				listedBy[k] = make(map[ProviderName]bool)
+				listedBy[k] = make(map[Provider]bool)
 			}
 			listedBy[k][resultProvider(r)] = true
 		}
@@ -98,14 +98,14 @@ func providersByTrackTitle(trackGroups []ReleaseGroup) map[string]map[ProviderNa
 	return listedBy
 }
 
-func resultProvider(r SearchResult) ProviderName {
+func resultProvider(r SearchResult) Provider {
 	if len(r.Sources) == 0 {
 		return ProviderUnknown
 	}
 	return r.Sources[0].Provider
 }
 
-func listedElsewhere(providers map[ProviderName]bool, self ProviderName) bool {
+func listedElsewhere(providers map[Provider]bool, self Provider) bool {
 	for p := range providers {
 		if p != self {
 			return true

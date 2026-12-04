@@ -81,12 +81,12 @@ type fakeArtwork struct {
 	err   error
 }
 
-func (f *fakeArtwork) ResolveTagged(_ context.Context, _ domain.ResultKind, _, _, _ string) (string, domain.ProviderKey, error) {
+func (f *fakeArtwork) ResolveTagged(_ context.Context, _ domain.ResultKind, _, _, _ string) (string, domain.Provider, error) {
 	f.calls++
 	return f.url, "", f.err
 }
 
-func (f *fakeArtwork) ResolveWithIdentityTagged(_ context.Context, _ domain.ResultKind, _, _ string, _ ports.ArtworkIdentity) (string, domain.ProviderKey, error) {
+func (f *fakeArtwork) ResolveWithIdentityTagged(_ context.Context, _ domain.ResultKind, _, _ string, _ ports.ArtworkIdentity) (string, domain.Provider, error) {
 	f.calls++
 	if f.url != "" || f.err != nil {
 		return f.url, "", f.err
@@ -248,12 +248,12 @@ type nameVsIdentityArtwork struct {
 	identityErr   error
 }
 
-func (f *nameVsIdentityArtwork) ResolveTagged(_ context.Context, _ domain.ResultKind, _, _, _ string) (string, domain.ProviderKey, error) {
+func (f *nameVsIdentityArtwork) ResolveTagged(_ context.Context, _ domain.ResultKind, _, _, _ string) (string, domain.Provider, error) {
 	f.nameCalls++
 	return f.nameURL, "", nil
 }
 
-func (f *nameVsIdentityArtwork) ResolveWithIdentityTagged(_ context.Context, _ domain.ResultKind, _, _ string, id ports.ArtworkIdentity) (string, domain.ProviderKey, error) {
+func (f *nameVsIdentityArtwork) ResolveWithIdentityTagged(_ context.Context, _ domain.ResultKind, _, _ string, id ports.ArtworkIdentity) (string, domain.Provider, error) {
 	f.identityCalls++
 	if id.MBID == "" {
 		return "", "", nil
@@ -361,12 +361,12 @@ type deadlineCapturingArtwork struct {
 	nameDeadline     time.Time
 }
 
-func (f *deadlineCapturingArtwork) ResolveWithIdentityTagged(ctx context.Context, _ domain.ResultKind, _, _ string, _ ports.ArtworkIdentity) (string, domain.ProviderKey, error) {
+func (f *deadlineCapturingArtwork) ResolveWithIdentityTagged(ctx context.Context, _ domain.ResultKind, _, _ string, _ ports.ArtworkIdentity) (string, domain.Provider, error) {
 	f.identityDeadline, _ = ctx.Deadline()
 	return "", "", nil
 }
 
-func (f *deadlineCapturingArtwork) ResolveTagged(ctx context.Context, _ domain.ResultKind, _, _, _ string) (string, domain.ProviderKey, error) {
+func (f *deadlineCapturingArtwork) ResolveTagged(ctx context.Context, _ domain.ResultKind, _, _, _ string) (string, domain.Provider, error) {
 	f.nameDeadline, _ = ctx.Deadline()
 	return "", "", nil
 }

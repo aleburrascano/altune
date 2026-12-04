@@ -21,13 +21,13 @@ func NewGetRelatedTracksService(providers map[string]ports.RelatedTracksProvider
 	return &GetRelatedTracksService{providers: providers, breaker: breaker}, nil
 }
 
-func (s *GetRelatedTracksService) Execute(ctx context.Context, providerName domain.ProviderName, externalID string, limit int) (*ContentFetchResponse, error) {
+func (s *GetRelatedTracksService) Execute(ctx context.Context, providerName domain.Provider, externalID string, limit int) (*ContentFetchResponse, error) {
 	provider, ok := s.providers[providerName.String()]
 	if !ok {
 		return UnservedContentResponse(providerName), nil
 	}
 	results, degraded := FetchProviderResults(ctx, s.breaker, providerName, externalID, "related_tracks.provider_failed",
-		func(ctx context.Context, pn domain.ProviderName, id string) ([]domain.SearchResult, error) {
+		func(ctx context.Context, pn domain.Provider, id string) ([]domain.SearchResult, error) {
 			return provider.GetRelatedTracks(ctx, pn, id)
 		})
 	if degraded != nil {

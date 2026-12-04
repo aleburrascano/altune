@@ -21,21 +21,21 @@ func newProviderAnswers(cache ports.ProviderResultCache, searchQuery string, kin
 	return providerAnswers{cache: cache, key: queryNorm + "|" + kinds.Key(), keyed: true}
 }
 
-func (a providerAnswers) get(ctx context.Context, provider domain.ProviderName) ([]domain.SearchResult, bool) {
+func (a providerAnswers) get(ctx context.Context, provider domain.Provider) ([]domain.SearchResult, bool) {
 	if !a.keyed {
 		return nil, false
 	}
 	return a.cache.Get(ctx, provider, a.key)
 }
 
-func (a providerAnswers) set(ctx context.Context, provider domain.ProviderName, results []domain.SearchResult) {
+func (a providerAnswers) set(ctx context.Context, provider domain.Provider, results []domain.SearchResult) {
 	if !a.keyed {
 		return
 	}
 	a.cache.Set(ctx, provider, a.key, results)
 }
 
-func cachedStatus(provider domain.ProviderName, results []domain.SearchResult) domain.ProviderSearchResponse {
+func cachedStatus(provider domain.Provider, results []domain.SearchResult) domain.ProviderSearchResponse {
 	return domain.ProviderSearchResponse{
 		Provider:    provider,
 		Results:     results,

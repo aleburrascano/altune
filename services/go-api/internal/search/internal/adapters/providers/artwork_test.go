@@ -23,7 +23,7 @@ func TestArtworkFailure(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := providers.ArtworkFailure(domain.ProviderKeyCoverArtArchive, tt.err)
+			got, err := providers.ArtworkFailure(domain.ProviderCoverArtArchive, tt.err)
 			if got != "" {
 				t.Errorf("url = %q, want empty", got)
 			}

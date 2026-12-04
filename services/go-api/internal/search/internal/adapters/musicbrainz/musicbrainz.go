@@ -51,7 +51,7 @@ func newMBMemo[V any](now clock.Func) *expiringcache.Memo[string, V] {
 	return expiringcache.New[string, V](mbMemoTTL, mbMemoCapacity, now)
 }
 
-func (a *MusicBrainzAdapter) Name() domain.ProviderName { return domain.ProviderMusicBrainz }
+func (a *MusicBrainzAdapter) Name() domain.Provider { return domain.ProviderMusicBrainz }
 
 func (a *MusicBrainzAdapter) SearchStructured(ctx context.Context, artist, track string, kinds map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
 	var results []domain.SearchResult

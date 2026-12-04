@@ -509,12 +509,12 @@ func TestArtistUnreleased_KnownIDsKeepValidEntriesAndSkipTheRest(t *testing.T) {
 	tooMany := strings.Repeat("deezer:1,", maxKnownIDs) + "spotify:late"
 	cases := []struct {
 		ids  string
-		want map[domain.ProviderName]string
+		want map[domain.Provider]string
 	}{
 		{ids: "", want: nil},
-		{ids: "spotify:sp1, applemusic:123", want: map[domain.ProviderName]string{domain.ProviderSpotify: "sp1", domain.ProviderAppleMusic: "123"}},
-		{ids: "spotify:..,spotify,notaprovider:x,applemusic:a/b,deezer:9", want: map[domain.ProviderName]string{domain.ProviderDeezer: "9"}},
-		{ids: tooMany, want: map[domain.ProviderName]string{domain.ProviderDeezer: "1"}},
+		{ids: "spotify:sp1, applemusic:123", want: map[domain.Provider]string{domain.ProviderSpotify: "sp1", domain.ProviderAppleMusic: "123"}},
+		{ids: "spotify:..,spotify,notaprovider:x,applemusic:a/b,deezer:9", want: map[domain.Provider]string{domain.ProviderDeezer: "9"}},
+		{ids: tooMany, want: map[domain.Provider]string{domain.ProviderDeezer: "1"}},
 	}
 	key := ports.UnreleasedArtistKey{Provider: domain.ProviderDeezer, ExternalID: "27"}
 	for _, tc := range cases {

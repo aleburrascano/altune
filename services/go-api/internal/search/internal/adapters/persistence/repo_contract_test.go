@@ -82,7 +82,7 @@ type identityUnderContract struct {
 	pool *pgxpool.Pool
 }
 
-func (i identityUnderContract) SeedIdentity(t *testing.T, kind domain.ResultKind, mbid string, xref map[domain.ProviderKey]string) {
+func (i identityUnderContract) SeedIdentity(t *testing.T, kind domain.ResultKind, mbid string, xref map[domain.Provider]string) {
 	t.Helper()
 	seedIdentity(t, i.pool, kind, mbid, xref)
 	t.Cleanup(func() {

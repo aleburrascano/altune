@@ -61,10 +61,10 @@ func failContentFetch(w http.ResponseWriter, r *http.Request, err error, operati
 func withProvider(
 	w http.ResponseWriter,
 	r *http.Request,
-	call func(ctx context.Context, pn domain.ProviderName, provider, externalID string),
+	call func(ctx context.Context, pn domain.Provider, provider, externalID string),
 ) {
 	provider := httpserver.URLParam(r, "provider")
-	pn, parseErr := domain.ParseProviderName(provider)
+	pn, parseErr := domain.ParseSearchProvider(provider)
 	if parseErr != nil {
 		httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeDiscoveryInvalidProvider, "unknown provider"))
 		return
@@ -93,7 +93,7 @@ const (
 
 func (h *DiscoveryHandler) handleAlbumTracks(w http.ResponseWriter, r *http.Request) {
 	withProvider(w, r,
-		func(ctx context.Context, pn domain.ProviderName, provider, externalID string) {
+		func(ctx context.Context, pn domain.Provider, provider, externalID string) {
 			limit, ok := parseLimit(w, r, "limit", maxAlbumTracks, maxAlbumTracks)
 			if !ok {
 				return
@@ -137,7 +137,7 @@ func (h *DiscoveryHandler) handleAlbumTracks(w http.ResponseWriter, r *http.Requ
 
 func (h *DiscoveryHandler) handleArtistTopTracks(w http.ResponseWriter, r *http.Request) {
 	withProvider(w, r,
-		func(ctx context.Context, pn domain.ProviderName, provider, externalID string) {
+		func(ctx context.Context, pn domain.Provider, provider, externalID string) {
 			limit, ok := parseLimit(w, r, "limit", topTracksDefaultLimit, topTracksMaxLimit)
 			if !ok {
 				return
@@ -156,7 +156,7 @@ func (h *DiscoveryHandler) handleArtistTopTracks(w http.ResponseWriter, r *http.
 
 func (h *DiscoveryHandler) handleArtistAlbums(w http.ResponseWriter, r *http.Request) {
 	withProvider(w, r,
-		func(ctx context.Context, pn domain.ProviderName, provider, externalID string) {
+		func(ctx context.Context, pn domain.Provider, provider, externalID string) {
 			limit, ok := parseLimit(w, r, "limit", artistAlbumsDefaultLimit, artistAlbumsMaxLimit)
 			if !ok {
 				return
@@ -175,7 +175,7 @@ func (h *DiscoveryHandler) handleArtistAlbums(w http.ResponseWriter, r *http.Req
 
 func (h *DiscoveryHandler) handleRelatedTracks(w http.ResponseWriter, r *http.Request) {
 	withProvider(w, r,
-		func(ctx context.Context, pn domain.ProviderName, provider, externalID string) {
+		func(ctx context.Context, pn domain.Provider, provider, externalID string) {
 			limit, ok := parseLimit(w, r, "limit", relatedTracksDefaultLimit, relatedTracksMaxLimit)
 			if !ok {
 				return
@@ -203,7 +203,7 @@ func artistContentFailure(tracks, albums *service.ContentFetchResponse) *apierro
 }
 
 func (h *DiscoveryHandler) fetchTopTracksAndAlbums(
-	ctx context.Context, pn domain.ProviderName, externalID string, known map[domain.ProviderName]string, tracksLimit, albumsLimit int,
+	ctx context.Context, pn domain.Provider, externalID string, known map[domain.Provider]string, tracksLimit, albumsLimit int,
 ) (tracksResp, albumsResp *service.ContentFetchResponse, tracksErr, albumsErr error) {
 	g := parallel.New("artist_content.fetch", 2)
 	g.Go(ctx, func() {
@@ -231,7 +231,7 @@ func fetchContentPart(
 
 func (h *DiscoveryHandler) handleArtistContent(w http.ResponseWriter, r *http.Request) {
 	withProvider(w, r,
-		func(ctx context.Context, pn domain.ProviderName, provider, externalID string) {
+		func(ctx context.Context, pn domain.Provider, provider, externalID string) {
 			known := knownIDsParam(r)
 			tracksLimit, ok := parseLimit(w, r, "tracks_limit", artistContentTracksDefault, artistContentTracksMax)
 			if !ok {

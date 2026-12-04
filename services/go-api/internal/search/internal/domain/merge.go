@@ -19,7 +19,7 @@ type ReleaseGroup struct {
 
 type MergedRelease struct {
 	Result      SearchResult
-	Providers   map[ProviderName]bool
+	Providers   map[Provider]bool
 	HasStrongID bool
 	IDVerified  bool
 }
@@ -67,7 +67,7 @@ func (rm *releaseMerger) place(key string, variant SearchResult) *MergedRelease 
 		rm.coverOf[m] = absorbVariant(m, rm.coverOf[m], variant)
 		return m
 	}
-	m = &MergedRelease{Result: variant, Providers: map[ProviderName]bool{}}
+	m = &MergedRelease{Result: variant, Providers: map[Provider]bool{}}
 	rm.byKey[key] = append(rm.byKey[key], m)
 	rm.order = append(rm.order, m)
 	rm.coverOf[m] = variant
@@ -234,7 +234,7 @@ func UnionSources(a, b []ProviderLink) []ProviderLink {
 	return out
 }
 
-func SourceKey[T ~string](provider ProviderName, id T) string {
+func SourceKey[T ~string](provider Provider, id T) string {
 	return provider.String() + ":" + string(id)
 }
 

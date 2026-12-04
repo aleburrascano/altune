@@ -14,8 +14,8 @@ import (
 )
 
 type GetArtistContentService struct {
-	providers   map[domain.ProviderName]ports.ArtistContentProvider
-	tracklists  map[domain.ProviderName]ports.AlbumContentProvider
+	providers   map[domain.Provider]ports.ArtistContentProvider
+	tracklists  map[domain.Provider]ports.AlbumContentProvider
 	identity    ArtistIdentity
 	anchoring   Anchoring
 	discography DiscographyObserver
@@ -23,8 +23,8 @@ type GetArtistContentService struct {
 }
 
 func NewGetArtistContentService(
-	providers map[domain.ProviderName]ports.ArtistContentProvider,
-	tracklists map[domain.ProviderName]ports.AlbumContentProvider,
+	providers map[domain.Provider]ports.ArtistContentProvider,
+	tracklists map[domain.Provider]ports.AlbumContentProvider,
 	identity ArtistIdentity,
 	anchoring Anchoring,
 	discography DiscographyObserver,
@@ -50,7 +50,7 @@ func NewGetArtistContentService(
 	}, nil
 }
 
-func (s *GetArtistContentService) GetTopTracks(ctx context.Context, providerName domain.ProviderName, externalID string, known map[domain.ProviderName]string, limit int) (*ContentFetchResponse, error) {
+func (s *GetArtistContentService) GetTopTracks(ctx context.Context, providerName domain.Provider, externalID string, known map[domain.Provider]string, limit int) (*ContentFetchResponse, error) {
 	if identity, serves := s.identity.Identify(ctx, providerName, externalID, known); serves {
 		tracks, partial := s.identityTopTracks(ctx, identity)
 		return s.identityAnswer(providerName, tracks, partial, limit), nil
@@ -58,7 +58,7 @@ func (s *GetArtistContentService) GetTopTracks(ctx context.Context, providerName
 	return s.seedTopTracks(ctx, providerName, externalID, limit), nil
 }
 
-func (s *GetArtistContentService) identityAnswer(providerName domain.ProviderName, items []domain.SearchResult, partial bool, limit int) *ContentFetchResponse {
+func (s *GetArtistContentService) identityAnswer(providerName domain.Provider, items []domain.SearchResult, partial bool, limit int) *ContentFetchResponse {
 	if _, served := s.providers[providerName]; !served && len(items) == 0 {
 		return UnservedContentResponse(providerName)
 	}
@@ -70,13 +70,13 @@ func withPartial(resp *ContentFetchResponse, partial bool) *ContentFetchResponse
 	return resp
 }
 
-func (s *GetArtistContentService) seedTopTracks(ctx context.Context, providerName domain.ProviderName, externalID string, limit int) *ContentFetchResponse {
+func (s *GetArtistContentService) seedTopTracks(ctx context.Context, providerName domain.Provider, externalID string, limit int) *ContentFetchResponse {
 	provider, ok := s.providers[providerName]
 	if !ok {
 		return UnservedContentResponse(providerName)
 	}
 	results, partial, degraded := FetchProviderContent(ctx, s.breaker, providerName, externalID, "artist_top_tracks.provider_failed",
-		func(ctx context.Context, pn domain.ProviderName, id string) ([]domain.SearchResult, error) {
+		func(ctx context.Context, pn domain.Provider, id string) ([]domain.SearchResult, error) {
 			return provider.GetArtistTopTracks(ctx, pn, id)
 		})
 	if degraded != nil {
@@ -85,12 +85,12 @@ func (s *GetArtistContentService) seedTopTracks(ctx context.Context, providerNam
 	return withPartial(OkContentResponse(providerName, results, limit), partial)
 }
 
-type identityContentFetch func(ctx context.Context, p ports.ArtistContentProvider, provider domain.ProviderName, externalID string) ([]domain.SearchResult, error)
+type identityContentFetch func(ctx context.Context, p ports.ArtistContentProvider, provider domain.Provider, externalID string) ([]domain.SearchResult, error)
 
 const detailFanOutTimeout = 10 * time.Second
 
 type identityJob struct {
-	provider domain.ProviderName
+	provider domain.Provider
 	p        ports.ArtistContentProvider
 	id       string
 	call     BreakerCall
@@ -176,14 +176,14 @@ func collectIdentityOutcomes(callerCtx context.Context, jobs []identityJob, outc
 	return groups, partial
 }
 
-func fanOutFailureAttr(callerCtx context.Context, provider domain.ProviderName, externalID string, err error) (slog.Attr, bool) {
+func fanOutFailureAttr(callerCtx context.Context, provider domain.Provider, externalID string, err error) (slog.Attr, bool) {
 	if err == nil || callerCtx.Err() != nil || errors.Is(err, context.Canceled) {
 		return slog.Attr{}, false
 	}
 	return slog.Group(provider.String(), "external_id", externalID, logging.KeyError, redact.Secrets(err.Error())), true
 }
 
-func (s *GetArtistContentService) GetAlbums(ctx context.Context, providerName domain.ProviderName, externalID string, known map[domain.ProviderName]string, limit int) (*ContentFetchResponse, error) {
+func (s *GetArtistContentService) GetAlbums(ctx context.Context, providerName domain.Provider, externalID string, known map[domain.Provider]string, limit int) (*ContentFetchResponse, error) {
 	if identity, serves := s.identity.Identify(ctx, providerName, externalID, known); serves {
 		albums, partial := s.identityAlbums(ctx, identity, domain.SourceKey(providerName, externalID))
 		return s.identityAnswer(providerName, albums, partial, limit), nil
@@ -191,13 +191,13 @@ func (s *GetArtistContentService) GetAlbums(ctx context.Context, providerName do
 	return s.seedAlbums(ctx, providerName, externalID, limit), nil
 }
 
-func (s *GetArtistContentService) seedAlbums(ctx context.Context, providerName domain.ProviderName, externalID string, limit int) *ContentFetchResponse {
+func (s *GetArtistContentService) seedAlbums(ctx context.Context, providerName domain.Provider, externalID string, limit int) *ContentFetchResponse {
 	provider, ok := s.providers[providerName]
 	if !ok {
 		return UnservedContentResponse(providerName)
 	}
 	results, partial, degraded := FetchProviderContent(ctx, s.breaker, providerName, externalID, "artist_albums.provider_failed",
-		func(ctx context.Context, pn domain.ProviderName, id string) ([]domain.SearchResult, error) {
+		func(ctx context.Context, pn domain.Provider, id string) ([]domain.SearchResult, error) {
 			return provider.GetArtistAlbums(ctx, pn, id)
 		})
 	if degraded != nil {
@@ -209,7 +209,7 @@ func (s *GetArtistContentService) seedAlbums(ctx context.Context, providerName d
 	return withPartial(OkContentResponse(providerName, results, limit), partial)
 }
 
-var providerFanOutPriority = []domain.ProviderName{
+var providerFanOutPriority = []domain.Provider{
 	domain.CanonicalContentProvider,
 	domain.ProviderAppleMusic,
 	domain.ProviderSpotify,
@@ -217,16 +217,16 @@ var providerFanOutPriority = []domain.ProviderName{
 	domain.ProviderSoundCloud,
 }
 
-func orderedProviderNames(providers map[domain.ProviderName]ports.ArtistContentProvider) []domain.ProviderName {
-	out := make([]domain.ProviderName, 0, len(providers))
-	seen := make(map[domain.ProviderName]bool, len(providers))
+func orderedProviderNames(providers map[domain.Provider]ports.ArtistContentProvider) []domain.Provider {
+	out := make([]domain.Provider, 0, len(providers))
+	seen := make(map[domain.Provider]bool, len(providers))
 	for _, name := range providerFanOutPriority {
 		if _, ok := providers[name]; ok {
 			out = append(out, name)
 			seen[name] = true
 		}
 	}
-	var rest []domain.ProviderName
+	var rest []domain.Provider
 	for name := range providers {
 		if !seen[name] {
 			rest = append(rest, name)

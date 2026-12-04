@@ -76,7 +76,7 @@ func TestAdapterSupportedKinds_allThree(t *testing.T) {
 
 func TestArtworkSourceTags(t *testing.T) {
 	tests := []struct {
-		got  domain.ProviderKey
+		got  domain.Provider
 		want string
 	}{
 		{spotify.NewSpotifyAdapter((&http.Client{}), clock.Now).ArtworkSource(), "spotify"},

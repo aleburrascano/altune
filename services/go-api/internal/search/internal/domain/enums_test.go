@@ -113,79 +113,12 @@ func TestIsCanonicalContentProvider(t *testing.T) {
 	if domain.CanonicalContentProvider != domain.ProviderDeezer {
 		t.Fatalf("CanonicalContentProvider = %v, want %v", domain.CanonicalContentProvider, domain.ProviderDeezer)
 	}
-	for p := domain.ProviderUnknown; p <= domain.ProviderSpotify; p++ {
+	for _, tt := range persistedProviders {
+		p := tt.provider
 		want := p == domain.ProviderDeezer
 		if got := domain.IsCanonicalContentProvider(p); got != want {
 			t.Errorf("IsCanonicalContentProvider(%v) = %v, want %v", p, got, want)
 		}
-	}
-}
-
-func TestProviderName_String(t *testing.T) {
-	tests := []struct {
-		provider domain.ProviderName
-		want     string
-	}{
-		{domain.ProviderUnknown, "unknown"},
-		{domain.ProviderDeezer, "deezer"},
-		{domain.ProviderMusicBrainz, "musicbrainz"},
-		{domain.ProviderSoundCloud, "soundcloud"},
-		{domain.ProviderITunes, "itunes"},
-		{domain.ProviderTheAudioDB, "theaudiodb"},
-		{domain.ProviderDiscogs, "discogs"},
-		{domain.ProviderYouTube, "youtube"},
-		{domain.ProviderAppleMusic, "applemusic"},
-		{domain.ProviderSpotify, "spotify"},
-		{domain.ProviderName(999), "unknown"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.want, func(t *testing.T) {
-			got := tt.provider.String()
-			if got != tt.want {
-				t.Errorf("ProviderName(%d).String() = %q, want %q", tt.provider, got, tt.want)
-			}
-		})
-	}
-}
-
-func TestParseProviderName(t *testing.T) {
-	tests := []struct {
-		name    string
-		input   string
-		want    domain.ProviderName
-		wantErr bool
-	}{
-		{name: "deezer", input: "deezer", want: domain.ProviderDeezer},
-		{name: "musicbrainz", input: "musicbrainz", want: domain.ProviderMusicBrainz},
-		{name: "soundcloud", input: "soundcloud", want: domain.ProviderSoundCloud},
-		{name: "itunes", input: "itunes", want: domain.ProviderITunes},
-		{name: "theaudiodb", input: "theaudiodb", want: domain.ProviderTheAudioDB},
-		{name: "discogs", input: "discogs", want: domain.ProviderDiscogs},
-		{name: "youtube", input: "youtube", want: domain.ProviderYouTube},
-		{name: "applemusic", input: "applemusic", want: domain.ProviderAppleMusic},
-		{name: "spotify", input: "spotify", want: domain.ProviderSpotify},
-		{name: "invalid", input: "napster", wantErr: true},
-		{name: "empty", input: "", wantErr: true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			got, err := domain.ParseProviderName(tt.input)
-			if tt.wantErr && err == nil {
-				t.Fatalf("ParseProviderName(%q) expected error, got %v", tt.input, got)
-			}
-			if tt.wantErr {
-				return
-			}
-			if err != nil {
-				t.Fatalf("ParseProviderName(%q) unexpected error: %v", tt.input, err)
-			}
-			if got != tt.want {
-				t.Errorf("ParseProviderName(%q) = %v, want %v", tt.input, got, tt.want)
-			}
-		})
 	}
 }
 
@@ -222,25 +155,6 @@ func TestParseResultKind_RoundTrip(t *testing.T) {
 			}
 			if parsed != k {
 				t.Errorf("round-trip: got %v, want %v", parsed, k)
-			}
-		})
-	}
-}
-
-func TestParseProviderName_RoundTrip(t *testing.T) {
-	providers := []domain.ProviderName{
-		domain.ProviderDeezer, domain.ProviderMusicBrainz, domain.ProviderSoundCloud,
-		domain.ProviderITunes, domain.ProviderTheAudioDB,
-		domain.ProviderDiscogs, domain.ProviderYouTube,
-	}
-	for _, p := range providers {
-		t.Run(p.String(), func(t *testing.T) {
-			parsed, err := domain.ParseProviderName(p.String())
-			if err != nil {
-				t.Fatalf("round-trip failed for %v: %v", p, err)
-			}
-			if parsed != p {
-				t.Errorf("round-trip: got %v, want %v", parsed, p)
 			}
 		})
 	}

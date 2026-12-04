@@ -28,7 +28,7 @@ func TestFetchProviderResults_ClassifiesFailureStatus(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			results, degraded := service.FetchProviderResults(t.Context(), service.NewCircuitBreaker(clock.Now), domain.ProviderITunes, "id-1", "test.provider_failed",
-				func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+				func(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 					return nil, tc.err
 				})
 			if results != nil || degraded == nil {

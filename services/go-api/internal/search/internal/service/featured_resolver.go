@@ -45,8 +45,8 @@ func (r *FeaturedArtistResolver) Resolve(ctx context.Context, artist, title stri
 	var attempted int
 	var errs []error
 	sources := []featuredSource{
-		{"musicbrainz", r.mbFeatured},
-		{"deezer", r.deezerFeatured},
+		{domain.ProviderMusicBrainz.String(), r.mbFeatured},
+		{domain.ProviderDeezer.String(), r.deezerFeatured},
 	}
 	found := make([][]domain.FeaturedArtist, len(sources))
 	for i, src := range sources {

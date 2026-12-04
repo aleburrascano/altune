@@ -23,7 +23,7 @@ type SearchService struct {
 	circuitBreaker *CircuitBreaker
 	providerCache  ports.ProviderResultCache
 	awaitDeadline  deadlineTimer
-	timeouts       map[domain.ProviderName]time.Duration
+	timeouts       map[domain.Provider]time.Duration
 
 	artwork       ArtworkFill
 	ranking       *RankingExperiments
@@ -120,7 +120,7 @@ type serviceConfig struct {
 	awaitDeadline deadlineTimer
 	deadline      time.Duration
 	ranking       RankingConfig
-	timeouts      map[domain.ProviderName]time.Duration
+	timeouts      map[domain.Provider]time.Duration
 }
 
 type SearchSettings struct {
@@ -128,7 +128,7 @@ type SearchSettings struct {
 	CrossKindProminence bool
 	ExplorationRate     float64
 	Deadline            time.Duration
-	ProviderTimeouts    map[domain.ProviderName]time.Duration
+	ProviderTimeouts    map[domain.Provider]time.Duration
 }
 
 func (s SearchSettings) apply(cfg *serviceConfig) error {

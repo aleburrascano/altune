@@ -11,7 +11,7 @@ type CountingAlbumTracksProvider struct {
 	Calls         atomic.Int64
 }
 
-func (p *CountingAlbumTracksProvider) GetAlbumTracks(_ context.Context, _ domain.ProviderName, albumID string) ([]domain.SearchResult, error) {
+func (p *CountingAlbumTracksProvider) GetAlbumTracks(_ context.Context, _ domain.Provider, albumID string) ([]domain.SearchResult, error) {
 	p.Calls.Add(1)
 	return p.TracksByAlbum[albumID], nil
 }

@@ -76,14 +76,14 @@ func unreachableRedisClient(t *testing.T) *goredis.Client {
 
 type recordingIdentityStore struct {
 	mbid  string
-	xref  map[domain.ProviderKey]string
+	xref  map[domain.Provider]string
 	found bool
 
 	mu          sync.Mutex
 	lookupCalls int
 }
 
-func (f *recordingIdentityStore) LookupByProviderID(context.Context, domain.ResultKind, domain.ProviderKey, string) (string, map[domain.ProviderKey]string, bool) {
+func (f *recordingIdentityStore) LookupByProviderID(context.Context, domain.ResultKind, domain.Provider, string) (string, map[domain.Provider]string, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.lookupCalls++

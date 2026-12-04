@@ -95,7 +95,7 @@ func TestMusicBrainzAdapter_Lookup_Artist(t *testing.T) {
 
 func assertKendrickExternalIDs(t *testing.T, e domain.MusicBrainzEnrichment) {
 	t.Helper()
-	wantIDs := map[domain.ProviderKey]string{
+	wantIDs := map[domain.Provider]string{
 		"discogs":    "1539549",
 		"wikidata":   "Q130798",
 		"spotify":    "2YZyLoL8N0Wb9xBt1NhZWg",
