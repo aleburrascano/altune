@@ -10,9 +10,18 @@ func optionCollaborators(m dsl.Matcher) {
 		`func($_ $t, $_ $_, $_ $_) $r`,
 		`func($_ $_, $_ $t, $_ $_) $r`,
 		`func($_ $_, $_ $_, $_ $t) $r`,
+		`func($_ $_, $_ $_, $_ $_, $_ $t) $r`,
+		`func($_, $_ $t) $r`,
+		`func($_, $_ $t, $_ $_) $r`,
+		`func($_ $_, $_, $_ $t) $r`,
+		`func($_ ...$t) $r`,
+		`func($_ $_, $_ ...$t) $r`,
+		`func($t) $r`,
+		`func($t, $_) $r`,
+		`func($_, $t) $r`,
 	).
 		Where(!m.File().Name.Matches(`_test\.go$`) &&
-			!m.File().PkgPath.Matches(`test$`) &&
+			!m.File().PkgPath.Matches(`/[a-z]+test$`) &&
 			m["r"].Type.Underlying().Is(`func(*$_)`) &&
 			(m["r"].Type.Is(`func(*$_)`) || m["r"].Text.Matches(`Option$`)) &&
 			(m["t"].Type.Underlying().Is(`interface{$*_}`) ||
