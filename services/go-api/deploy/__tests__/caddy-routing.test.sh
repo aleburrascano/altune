@@ -463,6 +463,12 @@ expect_body sidestore.altune.app /servers.json "sidestore GET /servers.json"
 expect_body sidestore.altune.app /api/refresh "sidestore POST /api/refresh" POST
 expect_body sidestore.altune.app /status "sidestore GET /status"
 
+CASE="sidestore.altune.app: a report body over 64KB is refused at the edge"
+head -c 70000 /dev/zero | tr '\0' 'a' >"$WORK/oversize-body"
+oversize_status=$(edge_curl -sk --max-time 10 -o /dev/null -w '%{http_code}' \
+    --data-binary "@$WORK/oversize-body" https://sidestore.altune.app/api/refresh)
+[ "$oversize_status" = 413 ] || fail "a 70000-byte POST answered $oversize_status, expected 413"
+
 skip "mh11: the Supabase redirect allow-list after the change is a superset of before" \
     "web sign-in redirects"
 
