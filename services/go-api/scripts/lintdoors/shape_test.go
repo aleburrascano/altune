@@ -11,7 +11,10 @@ func shapeTree(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	writeFile(t, dir, "go.mod", "module example/api\n\ngo 1.26\n")
-	writeFile(t, dir, "internal/app/app.go", "package app\n")
+	writeFile(t, dir, "internal/app/app.go", "package app\n\ntype Deps struct{}\n\nfunc New(d Deps) {}\n")
+	writeFile(t, dir, "internal/app/README.md", "`app` builds every module and runs the server.\n\n## Must not\n")
+	writeFile(t, dir, "internal/app/CLAUDE.md", "@README.md\n")
+	writeFile(t, dir, "internal/app/internal/wiring/wiring.go", "package wiring\n")
 	writeFile(t, dir, "internal/shared/clock/clock.go", "package clock\n")
 	writeFile(t, dir, "internal/shared/clock/README.md", "Infrastructure: `clock` owns how code reads the time.\n")
 	writeFile(t, dir, "internal/lib/lib.go", "package lib\n\nfunc New() {}\n")
@@ -90,13 +93,42 @@ func TestShapeRefusesWhatTheTemplateForbids(t *testing.T) {
 			sectionRoot, func(t *testing.T, dir string) { removeAll(t, dir, "internal/platform/small/internal") },
 			"has no internal/ folder",
 		},
-		"rule 23: a package folder in app": {
-			sectionApp, func(t *testing.T, dir string) { writeFile(t, dir, "internal/app/jobs/jobs.go", "package jobs\n") },
-			"move the folder jobs",
+		"rule 2: a stray go file at app's root": {
+			sectionDoor, func(t *testing.T, dir string) { writeFile(t, dir, "internal/app/alerting.go", "package app\n") },
+			"second door file alerting.go",
 		},
-		"rule 23: an unlisted file in app": {
-			sectionApp, func(t *testing.T, dir string) { writeFile(t, dir, "internal/app/alerting.go", "package app\n") },
-			"move alerting.go",
+		"rule 1: a folder at app's root": {
+			sectionRoot, func(t *testing.T, dir string) { writeFile(t, dir, "internal/app/jobs/jobs.go", "package jobs\n") },
+			"folder jobs at the module root",
+		},
+		"rule 1: app has no internal folder": {
+			sectionRoot, func(t *testing.T, dir string) { removeAll(t, dir, "internal/app/internal") },
+			"module app has no internal/ folder",
+		},
+		"rule 23: a layer app does not have": {
+			sectionApp, func(t *testing.T, dir string) {
+				writeFile(t, dir, "internal/app/internal/service/s.go", "package service\n")
+			},
+			"package folder service under internal/",
+		},
+		"rule 23: a file directly in app's internal": {
+			sectionApp, func(t *testing.T, dir string) {
+				writeFile(t, dir, "internal/app/internal/alerting.go", "package internal\n")
+			},
+			"file alerting.go directly in internal/",
+		},
+		"rule 23: an adapters folder that is not a bridge": {
+			sectionApp, func(t *testing.T, dir string) {
+				writeFile(t, dir, "internal/app/internal/adapters/alerting/a.go", "package alerting\n")
+			},
+			"adapters folder alerting is not a bridge",
+		},
+		"rule 7: a package nested below a layer of app": {
+			sectionLayers, func(t *testing.T, dir string) {
+				writeFile(t, dir, "internal/app/internal/jobs/jobs.go", "package jobs\n")
+				writeFile(t, dir, "internal/app/internal/jobs/sub/sub.go", "package sub\n")
+			},
+			"package folder nested below jobs",
 		},
 		"rule 2: a second door file": {
 			sectionDoor, func(t *testing.T, dir string) { writeFile(t, dir, "internal/lib/lib_door.go", "package lib\n") },
@@ -379,7 +411,7 @@ func TestShapeRefusesWhatTheTemplateForbids(t *testing.T) {
 			sectionReadme, func(t *testing.T, dir string) {
 				writeFile(t, dir, "internal/lib/README.md", "`lib` owns the one thing it does for its callers.\n\nIt is served by `libfromgone`.\n")
 			},
-			`names "app/bridges/libfromgone" as a module folder`,
+			`names "app/internal/adapters/libfromgone" as a module folder`,
 		},
 		"rule 24: a shared package with no README": {
 			sectionShared, func(t *testing.T, dir string) { removeAll(t, dir, "internal/shared/clock/README.md") },
@@ -465,15 +497,16 @@ func TestShapeAcceptsWhatTheTemplateAllows(t *testing.T) {
 	}
 }
 
-func TestShapeLetsAppHoldItsListedFilesTestsAndBridges(t *testing.T) {
+func TestShapeLetsAppHoldItsLayersAndBridges(t *testing.T) {
 	dir := shapeTree(t)
-	for _, f := range []string{"config.go", "jobs.go", "shutdown.go", "server.go", "library_wiring.go", "search_wiring.go", "download_wiring.go", "playback_wiring.go", "platform_wiring.go", "export_test.go", "jobs_test.go"} {
-		writeFile(t, dir, "internal/app/"+f, "package app\n")
+	for _, layer := range []string{"jobs", "server", "shutdown"} {
+		writeFile(t, dir, "internal/app/internal/"+layer+"/"+layer+".go", "package "+layer+"\n")
 	}
-	writeFile(t, dir, "internal/app/README.md", "`app` wires the server.\n")
-	writeFile(t, dir, "internal/app/CLAUDE.md", "@README.md\n")
-	writeFile(t, dir, "internal/app/testdata/contract/x.json", "{}")
-	writeFile(t, dir, "internal/app/bridges/libfromlib/b.go", "package libfromlib\n")
+	writeFile(t, dir, "internal/app/app_test.go", "package app_test\n")
+	writeFile(t, dir, "internal/app/internal/wiring/export_test.go", "package wiring\n")
+	writeFile(t, dir, "internal/app/internal/wiring/testdata/contract/x.json", "{}")
+	writeFile(t, dir, "internal/app/internal/adapters/libfromlib/b.go", "package libfromlib\n")
+	writeFile(t, dir, "internal/lib/README.md", "`lib` owns the one thing it does for its callers and is served by `libfromlib`.\n\n## Must not\n")
 
 	code, out := shape(t, dir)
 

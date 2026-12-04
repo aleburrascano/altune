@@ -143,15 +143,25 @@ linters:
             - "!**/internal/shared/database/**"
             - "!**/internal/shared/dbtest/**"
             - "!**/cmd/**"
-            - "!**/internal/app/*.go"
+            - "!**/internal/app/internal/wiring/*.go"
+            - "!**/internal/app/internal/shutdown/*.go"
           deny:
             - pkg: github.com/jackc/pgx
               desc: the database driver is imported only in its home, an adapters package, shared/database, shared/dbtest or the composition root, so reach the database through one of them
+        bridges:
+          list-mode: lax
+          files:
+            - "**/internal/app/internal/adapters/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/jackc/pgx
+              desc: a bridge translates types between two modules and never opens the database, so reach it through the module that owns the table
         composition:
           list-mode: lax
           files:
             - "**/cmd/**"
-            - "**/internal/app/*.go"
+            - "**/internal/app/internal/wiring/*.go"
+            - "**/internal/app/internal/shutdown/*.go"
             - "!$test"
           allow:
             - github.com/jackc/pgx/v5/pgxpool
@@ -170,7 +180,7 @@ linters:
             - "!$test"
           deny:
             - pkg: altune/go-api/internal/shared/config
-              desc: a module takes its own part of the settings through Deps and never imports shared/config, so add a Settings type to the module and fill it in app/config.go
+              desc: a module takes its own part of the settings through Deps and never imports shared/config, so add a Settings type to the module and fill it in app/internal/wiring/config.go
         random:
           list-mode: lax
           files:

@@ -132,7 +132,7 @@ func TestModulesImportOnlyThemselvesAndShared(t *testing.T) {
 		"a module imports its own inner package":          {"internal/lib/l2.go", pre + "lib/internal/core", ""},
 		"app imports a feature":                           {"internal/app/a2.go", pre + "lib", ""},
 		"app imports a platform module":                   {"internal/app/a2.go", pre + "platform/auth", ""},
-		"a bridge imports two features":                   {"internal/app/bridges/libfromsearch/b.go", pre + "search", ""},
+		"a bridge imports two features":                   {"internal/app/internal/adapters/libfromsearch/b.go", pre + "search", ""},
 		"cmd imports a door":                              {"cmd/api/m2.go", pre + "lib", ""},
 		"a shared package imports a feature":              {"internal/shared/ids/i2.go", pre + "lib", "shared package internal/shared/ids imports module lib"},
 		"a shared package imports a platform module":      {"internal/shared/ids/i2.go", pre + "platform/auth", "shared package internal/shared/ids imports module platform/auth"},

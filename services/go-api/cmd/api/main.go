@@ -65,7 +65,7 @@ func runServer(cfg *config.Config, logRing *logging.RingBuffer) error {
 	if err != nil {
 		return fmt.Errorf("telemetry setup: %w", err)
 	}
-	a := app.New(cfg, logRing)
+	a := app.New(app.Deps{Config: cfg, LogRing: logRing})
 	runErr := a.Run(context.Background())
 	flushCtx, cancel := context.WithTimeout(context.Background(), telemetryFlushTimeout)
 	flushErr := shutdown(flushCtx)

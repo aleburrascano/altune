@@ -1123,14 +1123,14 @@ new_repo
 add_go_fixture
 (
     cd "$WORK/repo" || exit 1
-    mkdir -p services/go-api/internal/app docs/features/f
-    printf 'package app\n' >services/go-api/internal/app/app.go
+    mkdir -p services/go-api/internal/app/internal/wiring docs/features/f
+    printf 'package wiring\n' >services/go-api/internal/app/internal/wiring/wiring.go
     printf 'notes\n' >docs/features/f/notes.md
     git add -A
     git commit -qm "app package"
     git update-ref refs/remotes/gitea/main HEAD
 )
-edit_go_file internal/app/app.go
+edit_go_file internal/app/internal/wiring/wiring.go
 run_push_scoped
 expect_rc 0
 expect_out "ok    go-api tests (race, changed packages)"
