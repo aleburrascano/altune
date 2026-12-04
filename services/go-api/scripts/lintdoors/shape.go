@@ -125,6 +125,9 @@ func checkShape(root string) ([]shapeViolation, error) {
 	if err := s.checkReadmes(); err != nil {
 		return nil, err
 	}
+	if err := s.checkGlobals(root); err != nil {
+		return nil, err
+	}
 	if err := s.checkPackageNames(); err != nil {
 		return nil, err
 	}
@@ -185,9 +188,6 @@ func (s *shapeScan) checkModule(module string) error {
 	}
 	s.checkFileMap(filepath.Join(dir, "internal"))
 	s.checkReadme(dir, name)
-	if err := s.checkGlobals(dir); err != nil {
-		return err
-	}
 	if err := s.checkProviderHome(dir); err != nil {
 		return err
 	}

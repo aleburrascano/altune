@@ -323,6 +323,18 @@ func TestShapeRefusesWhatTheTemplateForbids(t *testing.T) {
 			},
 			"package-level var hits is assigned or written to in code",
 		},
+		"rule 18: a package-level slice appended to in a shared package": {
+			sectionGlobals, func(t *testing.T, dir string) {
+				writeFile(t, dir, "internal/shared/registry/registry.go", "package registry\n\nvar names []string\n\nfunc Add(n string) { names = append(names, n) }\n")
+			},
+			"package-level var names is assigned or written to in code",
+		},
+		"rule 18: a package-level sync.Once in a command": {
+			sectionGlobals, func(t *testing.T, dir string) {
+				writeFile(t, dir, "cmd/tool/once.go", "package main\n\nimport \"sync\"\n\nvar once sync.Once\n")
+			},
+			"package-level once holds runtime state",
+		},
 		"rule 20: a util package": {
 			sectionNames, func(t *testing.T, dir string) { writeFile(t, dir, "internal/shared/util/u.go", "package util\n") },
 			`"util" says nothing`,

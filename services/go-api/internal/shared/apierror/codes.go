@@ -1,15 +1,35 @@
 package apierror
 
-var catalog []Code
-
 func code(name string, kind Kind, title string) Code {
-	c := Code{name: name, kind: kind, title: title}
-	catalog = append(catalog, c)
-	return c
+	return Code{name: name, kind: kind, title: title}
 }
 
 func Catalog() []Code {
-	return append([]Code(nil), catalog...)
+	return []Code{
+		CodeInternal, CodeRequestInvalidID, CodeRequestInvalid, CodeRequestTooLarge, CodeRequestTimeout,
+		CodeAuthThrottled, CodeAuthUnavailable, CodeAuthTokenInvalid, CodeAuthTokenMissing, CodeAuthTokenMalformed,
+		CodeAuthTokenSignatureInvalid, CodeAuthTokenExpired, CodeAuthTokenRevoked, CodeAuthTokenClaimMissingEXP,
+		CodeAuthTokenClaimInvalidISS, CodeAuthTokenClaimInvalidAUD, CodeAuthTokenClaimInvalidSUB, CodeAuthTokenClaimInvalidIAT,
+		CodeAuthFailureInvalidBody, CodeEventStreamUnsupported, CodeEventStreamTooManyStreams,
+		CodeObservePrincipalRequired, CodeObserveInvalidGroupBy, CodeObserveInvalidWindowDays, CodeObserveQualityTimeout,
+		CodeObserveEventFeedDown, CodeObserveStreamLimit, CodeObserveStreamingUnsupported, CodeObserveStreamUnavailable,
+		CodeCatalogTrackNotFound, CodeCatalogPlaylistNotFound, CodeCatalogAudioNotAvailable, CodeCatalogAudioTemporarilyDown,
+		CodeCatalogTemporarilyDown, CodeCatalogAudioOrphaned, CodeCatalogTrackAlreadyInPlaylist, CodeCatalogTrackIDsRequired,
+		CodeCatalogBatchTooLarge, CodeCatalogInvalidTrackID, CodeCatalogFeaturedArtistKeyRequired, CodeCatalogInvalidDeezerID,
+		CodeCatalogPlaylistFull, CodeCatalogTooManyPlaylists, CodeCatalogLibraryFull, CodeCatalogBackfillCoolingDown,
+		CodeCatalogBackfillInProgress, CodeCatalogAudioRateLimited, CodeCatalogWriteRateLimited, CodeCatalogValidation,
+		CodeDiscoveryRateLimited, CodeDiscoveryInvalidFavorite, CodeDiscoveryFavoritesFull, CodeDiscoveryInvalidEvent,
+		CodeDiscoveryInvalidBody, CodeDiscoveryInvalidEventType, CodeDiscoveryInvalidKind, CodeDiscoveryInvalidParam,
+		CodeDiscoveryInvalidProvider, CodeDiscoveryQueryRequired, CodeDiscoveryAllProvidersFailed, CodeDiscoveryContentUnserved,
+		CodeDiscoveryProviderTimeout, CodeDiscoveryProviderRateLimited, CodeDiscoveryProviderCircuitOpen,
+		CodeEnrichmentUnavailable, CodeDiscoveryProviderError,
+		CodePlaybackRateLimited, CodePlaybackUnavailable, CodePlaybackStaleQueueWrite, CodePlaybackQueuePositionMismatch,
+		CodePlaybackPositionMsNegative, CodePlaybackQueueTooLong, CodePlaybackStringTooLong, CodePlaybackStringContainsNul,
+		CodePlaybackCurrentIdxOutOfRange, CodePlaybackCurrentTrackIDMissing, CodePlaybackUnknownRepeatMode,
+		CodePlaybackUnknownSourceKind, CodePlaybackUnrecognizedSourceID, CodePlaybackMalformedTrackID, CodePlaybackNaturalOrderMismatch,
+		CodeAcquisitionRetryNotFailed, CodeAcquisitionCooldownActive, CodeAcquisitionReacquireNotReady,
+		CodeAcquisitionJobInFlight, CodeAcquisitionShuttingDown, CodeAcquisitionPaused,
+	}
 }
 
 var (
