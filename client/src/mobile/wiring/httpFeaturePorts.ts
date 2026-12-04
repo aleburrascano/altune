@@ -1,15 +1,22 @@
-import { createHttpAcquisitionPort, type AcquisitionPort } from '@features/acquisition';
-import { createHttpDetailPort, type DetailPort } from '@features/detail';
+import { createHttpAcquisitionPort, type AcquisitionPort } from '@features/download';
 import {
+  createHttpDetailPort,
   createHttpDiscoverPort,
   createHttpFavoritesPort,
+  createHttpSearchHistoryPort,
+  type DetailPort,
   type DiscoverPort,
   type FavoritesPort,
-} from '@features/discovery';
+  type SearchHistoryPort,
+} from '@features/search';
 import type { Telemetry } from '@shared/telemetry';
-import { createHttpLibraryPort, type LibraryAlerts, type LibraryPort } from '@features/library';
-import { createHttpPlaylistsPort, type PlaylistsPort } from '@features/playlists';
-import { createHttpSearchHistoryPort, type SearchHistoryPort } from '@features/searchHistory';
+import {
+  createHttpLibraryPort,
+  createHttpPlaylistsPort,
+  type LibraryAlerts,
+  type LibraryPort,
+  type PlaylistsPort,
+} from '@features/library';
 import { createHttpSettingsPort, type SettingsPort } from '@features/settings';
 import type { Apis } from '@/mobile/wiring/apis';
 

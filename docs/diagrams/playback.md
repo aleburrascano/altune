@@ -2,7 +2,7 @@
 
 ## Modules
 
-How the mobile playback modules depend on each other (`client/src/features/player`).
+How the mobile playback modules depend on each other (`client/src/features/playback`).
 
 ```mermaid
 flowchart TD

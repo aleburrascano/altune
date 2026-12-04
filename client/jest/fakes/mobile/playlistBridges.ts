@@ -4,12 +4,12 @@ import { createShowFailure, platformDialogs } from '@shared/ui';
 import {
   PlaylistsProvider as BridgedPlaylistsProvider,
   type PlaylistsPort,
-} from '@features/playlists';
+} from '@features/library';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
 import { testLifecycle, testTelemetry, TestServices } from '@testing/testServices';
-import { libraryPlaylists as bridgeLibraryPlaylists } from '@/mobile/bridges/libraryToPlaylists';
+import { libraryPlaylists as bridgeLibraryPlaylists } from '@/mobile/bridges/libraryPlaylists';
 
-export { detailPlaylistSheet } from '@/mobile/bridges/detailToPlaylists';
+export { detailPlaylistSheet } from '@/mobile/bridges/searchToLibrary';
 
 export function PlaylistsProvider(props: ComponentProps<typeof BridgedPlaylistsProvider>) {
   return createElement(TestServices, null, createElement(BridgedPlaylistsProvider, props));

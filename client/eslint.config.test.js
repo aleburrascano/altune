@@ -40,7 +40,7 @@ describe('mobile eslint resolves path aliases whatever folder runs it', () => {
       const eslint = new ESLint({ cwd: ${JSON.stringify(__dirname)} });
       eslint
         .lintText("import { Pressable } from '@shared/ui';\\nimport '@testing/delays';\\nexport { Pressable };\\n", {
-          filePath: ${JSON.stringify(join(__dirname, 'src/features/detail/__tests__/aliasProbe.test.tsx'))},
+          filePath: ${JSON.stringify(join(__dirname, 'src/features/search/__tests__/aliasProbe.test.tsx'))},
         })
         .then(([r]) => process.stdout.write(JSON.stringify(r.messages.filter((m) => m.ruleId === 'import/no-unresolved').map((m) => m.message))));
     `;
@@ -331,7 +331,7 @@ describe('browser globals', () => {
   for (const file of [
     'src/shared/x.web.ts',
     'src/shared/x.web.tsx',
-    'src/features/player/web/y.ts',
+    'src/features/playback/web/y.ts',
   ]) {
     it(`allows window in ${file}`, async () => {
       assert.strictEqual((await globalErrors(file, alertCode)).length, 0);
@@ -527,55 +527,55 @@ describe('module rules point at client/src/README.md', () => {
     ],
     [
       'no-restricted-imports',
-      'src/features/player/shell/x.ts',
+      'src/features/playback/shell/x.ts',
       "import * as fs from 'expo-file-system';\nexport const f = fs;\n",
       1,
     ],
     [
       'no-restricted-imports',
-      'src/features/player/ports/x.ts',
+      'src/features/playback/ports/x.ts',
       "import { Platform } from 'react-native';\nexport const p = Platform;\n",
       1,
     ],
     [
       'no-restricted-imports',
-      'src/features/player/view/X.tsx',
+      'src/features/playback/view/X.tsx',
       "import { useRouter } from 'expo-router';\nexport const r = useRouter;\n",
       1,
     ],
     [
       'no-restricted-imports',
-      'src/features/player/view/X.tsx',
+      'src/features/playback/view/X.tsx',
       "import { View } from 'react-native';\nimport { Play } from 'lucide-react-native';\nimport art from '@assets/artwork-placeholder.png';\nexport const v = [View, Play, art];\n",
       0,
     ],
     [
       'no-restricted-imports',
-      'src/features/player/adapters/x.ts',
+      'src/features/playback/adapters/x.ts',
       "import { AppState } from 'react-native';\nexport const a = AppState;\n",
       1,
     ],
     [
       'no-restricted-imports',
-      'src/features/player/adapters/x.ts',
+      'src/features/playback/adapters/x.ts',
       "import * as fs from 'expo-file-system';\nexport const f = fs;\n",
       0,
     ],
     [
       'no-restricted-syntax',
-      'src/features/player/shell/X.tsx',
+      'src/features/playback/shell/X.tsx',
       'export function X() {\n  return <></>;\n}\n',
       1,
     ],
     [
       'no-restricted-syntax',
-      'src/features/player/core/x.ts',
+      'src/features/playback/core/x.ts',
       'export function f(s: AbortSignal) {\n  s.throwIfAborted();\n}\n',
       1,
     ],
     [
       'no-restricted-syntax',
-      'src/features/player/core/x.ts',
+      'src/features/playback/core/x.ts',
       'export const f = (a: Promise<void>, b: Promise<void>) => Promise.race([a, b]);\n',
       1,
     ],
@@ -587,31 +587,31 @@ describe('module rules point at client/src/README.md', () => {
     ],
     [
       'no-restricted-syntax',
-      'src/features/player/view/x.ts',
+      'src/features/playback/view/x.ts',
       'export const f = (a: Promise<void>, b: Promise<void>) => Promise.race([a, b]);\n',
       1,
     ],
     [
       'no-restricted-syntax',
-      'src/features/player/core/x.ts',
+      'src/features/playback/core/x.ts',
       'export const f = (a: Promise<void>, b: Promise<void>) => Promise.all([a, b]);\n',
       0,
     ],
     [
       'no-restricted-properties',
-      'src/features/player/__tests__/x.test.ts',
+      'src/features/playback/__tests__/x.test.ts',
       "jest.mock('expo-file-system');\n",
       1,
     ],
     [
       'no-restricted-properties',
-      'src/features/player/__tests__/x.test.ts',
+      'src/features/playback/__tests__/x.test.ts',
       "export const s = jest.spyOn(Math, 'random');\n",
       1,
     ],
     [
       'no-restricted-properties',
-      'src/features/player/__tests__/x.test.ts',
+      'src/features/playback/__tests__/x.test.ts',
       'export const f = jest.fn();\n',
       0,
     ],
@@ -666,20 +666,20 @@ describe('module rules point at client/src/README.md', () => {
     ],
     [
       'local/test-imports-through-doors',
-      'src/features/player/__tests__/x.test.ts',
-      "import { q } from '@features/detail/core/queue';\nexport const a = q;\n",
+      'src/features/playback/__tests__/x.test.ts',
+      "import { q } from '@features/search/core/queue';\nexport const a = q;\n",
       1,
     ],
     [
       'local/test-imports-through-doors',
-      'src/features/player/__tests__/x.test.ts',
-      "import { q } from '@features/player/core/queue';\nexport const a = q;\n",
+      'src/features/playback/__tests__/x.test.ts',
+      "import { q } from '@features/playback/core/queue';\nexport const a = q;\n",
       0,
     ],
     [
       'local/test-imports-through-doors',
-      'src/features/player/__tests__/x.test.ts',
-      "import { createPlayer } from '@features/player';\nexport const a = createPlayer;\n",
+      'src/features/playback/__tests__/x.test.ts',
+      "import { createPlayer } from '@features/playback';\nexport const a = createPlayer;\n",
       0,
     ],
   ];
@@ -700,7 +700,7 @@ describe('module rules point at client/src/README.md', () => {
 describe('mobile eslint config has no warnings', () => {
   for (const file of [
     'src/mobile/index.ts',
-    'src/features/player/view/useMediaSession.ts',
+    'src/features/playback/view/useMediaSession.ts',
     'src/shared/apiClient/index.ts',
     'src/shared/ui/view/primitives/Banner.tsx',
     'src/shared/apiClient/__tests__/tracks.test.ts',
@@ -788,7 +788,7 @@ async function clockWaitErrors(code, filePath) {
 }
 
 describe('mobile eslint config requires a locale when case folding', () => {
-  const PATH = 'src/features/acquisition/core/trackStatusStore.ts';
+  const PATH = 'src/features/download/core/trackStatusStore.ts';
   const foldErrors = async (code) => {
     const [result] = await lintExisting(eslint, code, { filePath: PATH });
     return result.messages.filter(

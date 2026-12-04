@@ -22,8 +22,8 @@ ruleTester.run('no-test-code-in-app', rule, {
   ],
   invalid: [
     {
-      code: "export { authPortWrapper } from '@features/signIn/__tests__/authTestUtils';",
-      errors: flagged('@features/signIn/__tests__/authTestUtils'),
+      code: "export { authPortWrapper } from '@features/account/__tests__/authTestUtils';",
+      errors: flagged('@features/account/__tests__/authTestUtils'),
     },
     {
       code: "export * from '@shared/log/__tests__/recordLogs';",
@@ -43,8 +43,8 @@ ruleTester.run('no-test-code-in-app', rule, {
       errors: flagged('@testing/fakes/lifecycle/inMemoryAppStateSource'),
     },
     {
-      code: "const fixtures = import('@features/player/__tests__/fixtures');",
-      errors: flagged('@features/player/__tests__/fixtures'),
+      code: "const fixtures = import('@features/playback/__tests__/fixtures');",
+      errors: flagged('@features/playback/__tests__/fixtures'),
     },
   ],
 });

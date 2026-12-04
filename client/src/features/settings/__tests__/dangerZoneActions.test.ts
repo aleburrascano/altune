@@ -2,7 +2,6 @@ import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
 
 import { NetworkError } from '@shared/apiClient';
 import { asTrackId } from '@shared/catalog';
-import type { SignOutResult } from '@shared/auth';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import { partialOf } from '@testing/typedDoubles';
 
@@ -19,8 +18,6 @@ import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 
 const { pinnedStore } = testOffline;
 type Opts = Parameters<typeof buildDangerZoneActions>[0];
-
-const IDLE_SIGN_OUT: SignOutResult = { status: 'idle' };
 
 function usageOf(count: number, bytes: number) {
   const ready = partialOf<Parameters<typeof downloadStats>[0]>(
@@ -51,9 +48,7 @@ function makeOpts(
       size?: string;
       lastUnpinAll?: RemoveDownloads['lastUnpinAll'];
     };
-    signOutState?: SignOutResult;
     clearHistory?: Partial<ClearHistoryState>;
-    signOut?: () => Promise<void>;
   } = {},
 ): Opts {
   const lastUnpinAll = over.downloads?.lastUnpinAll;
@@ -67,7 +62,6 @@ function makeOpts(
       ...(lastUnpinAll === undefined ? {} : { lastUnpinAll }),
       unpinAll: jest.fn(),
     },
-    signOutState: over.signOutState ?? IDLE_SIGN_OUT,
     clearHistory: {
       mutate: jest.fn(),
       isPending: false,
@@ -76,7 +70,6 @@ function makeOpts(
       error: undefined,
       ...over.clearHistory,
     } satisfies ClearHistoryState,
-    signOut: over.signOut ?? jest.fn().mockResolvedValue(undefined),
   };
 }
 
@@ -101,10 +94,10 @@ function removeDownloadsRow(): DangerZoneRow | undefined {
 }
 
 describe('buildDangerZoneActions', () => {
-  it('lists downloads, history, sign-out in that order with distinct confirm testIDs', () => {
+  it('lists downloads, history in that order with distinct confirm testIDs', () => {
     const actions = buildDangerZoneActions(makeOpts());
-    expect(actions.map((a) => a.key)).toEqual(['downloads', 'history', 'sign-out']);
-    expect(new Set(actions.map((a) => a.confirm.testID)).size).toBe(3);
+    expect(actions.map((a) => a.key)).toEqual(['downloads', 'history']);
+    expect(new Set(actions.map((a) => a.confirm.testID)).size).toBe(actions.length);
   });
 
   it('carries no icon on any action, so the domain stays free of UI', () => {
@@ -115,7 +108,7 @@ describe('buildDangerZoneActions', () => {
 
   it('hides only the downloads row when nothing is downloaded', () => {
     const actions = buildDangerZoneActions(makeOpts({ downloads: { count: 0, bytes: 0 } }));
-    expect(actions.map((a) => a.key)).toEqual(['downloads', 'history', 'sign-out']);
+    expect(actions.map((a) => a.key)).toEqual(['downloads', 'history']);
     expect(actions.filter((a) => a.row.hidden).map((a) => a.key)).toEqual(['downloads']);
   });
 
@@ -154,22 +147,6 @@ describe('buildDangerZoneActions', () => {
     const [downloads] = buildDangerZoneActions(makeOpts());
     expect(downloads?.row.status).toBeUndefined();
     expect(downloads?.row.detail).toBe('Frees 4 MB · tracks stay in your library');
-  });
-
-  it('marks only a failed sign-out row with danger copy', () => {
-    const signOutRow = (signOutState: SignOutResult) =>
-      buildDangerZoneActions(makeOpts({ signOutState }))[2]?.row;
-    for (const status of ['idle', 'loading', 'ok'] as const) {
-      expect(signOutRow({ status })?.status).toBeUndefined();
-      expect(signOutRow({ status })?.detail).toBeUndefined();
-    }
-    expect(
-      signOutRow({ status: 'error', error: new NetworkError('transport', 'offline') }),
-    ).toMatchObject({
-      disabled: false,
-      status: { label: 'Failed', tone: 'danger' },
-      detail: 'Check your connection and try again.',
-    });
   });
 });
 

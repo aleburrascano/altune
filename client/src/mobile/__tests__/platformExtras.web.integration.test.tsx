@@ -1,7 +1,7 @@
 import { act, render } from '@testing-library/react-native';
 
 import { makeIdlePlayback } from '@testing/factories';
-import { TestPlaybackProvider } from '@testing/fakes/player/TestPlaybackProvider';
+import { TestPlaybackProvider } from '@testing/fakes/playback/TestPlaybackProvider';
 import { PlaybackShortcuts, SystemNavigationBar } from '@/mobile/view/platformExtras';
 
 describe('platformExtras on web', () => {

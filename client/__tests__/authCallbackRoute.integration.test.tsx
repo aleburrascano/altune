@@ -18,7 +18,7 @@ import {
   SignInProvider,
   startAppAuthDeepLinks,
   useAuthLinkHost,
-} from '@features/signIn';
+} from '@features/account';
 import { useShowFailure } from '@shared/ui';
 import { httpAuthPort } from '@testing/testApi';
 import IndexScreen from '@/app/index';
@@ -153,7 +153,6 @@ function RootTestLayout() {
           <Stack.Screen name="auth/callback" />
           <Stack.Screen name="auth/confirm" />
           <Stack.Screen name="auth/recovery" />
-          <Stack.Screen name="reset-password" />
         </Stack>
       </AuthGate>
     </>
@@ -166,7 +165,7 @@ const ROUTES = {
   'auth/callback': AuthCallbackRoute,
   'auth/confirm': AuthConfirmRoute,
   'auth/recovery': AuthRecoveryRoute,
-  'reset-password': () => <Text>reset-password-screen</Text>,
+  '(auth)/reset-password': () => <Text>reset-password-screen</Text>,
   '(auth)/sign-in': () => <Text>sign-in-screen</Text>,
   discover: () => <Text>discover-screen</Text>,
   library: () => <Text>library-screen</Text>,

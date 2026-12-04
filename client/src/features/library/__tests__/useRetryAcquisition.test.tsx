@@ -1,12 +1,9 @@
 import { TestServices } from '@testing/testServices';
 import { parseJson, recordedRequests, unvalidatedTrackId } from '@testing/typedDoubles';
-import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
-import { failureFromWire } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
-import {
-  testLibraryAcquisition,
-  testAcquisition,
-} from '@testing/fakes/acquisition/testAcquisition';
-import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
+import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { failureFromWire } from '@testing/fakes/download/inMemoryAcquisitionPort';
+import { testLibraryAcquisition, testAcquisition } from '@testing/fakes/download/testAcquisition';
+import { TestAcquisitionProvider } from '@testing/fakes/download/TestAcquisitionProvider';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import {
   type TrackResponse,

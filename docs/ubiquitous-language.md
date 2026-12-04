@@ -28,13 +28,29 @@ When `/feature-spec` or domain modeling introduces a new term:
 
 ---
 
+## Client to backend names
+
+Each folder under `client/src/features/` carries the name of the backend module that owns its data. `scripts/feature-names.sh` runs in precheck and fails when a feature folder is neither a module under `services/go-api/internal/` nor on its short device-only list. A new screen goes in the module that owns the data it shows, and never creates a new module.
+
+| Client module | Backend module | What it owns |
+| --- | --- | --- |
+| `search` | `services/go-api/internal/search` | searching, search history, and the track, album and artist detail screens |
+| `download` | `services/go-api/internal/download` | how a track's download progress and retry are tracked and shown |
+| `library` | `services/go-api/internal/library` | the saved library and its playlists |
+| `playback` | `services/go-api/internal/playback` | how the current track plays, the player screens, and the play queue |
+| `offline` | device-only | which tracks are pinned for offline play on the device |
+| `account` | auth (GoTrue, #4103) | signing in, signing up, resetting a password, the account email and sign-out |
+| `settings` | device-only | app preferences only |
+
+---
+
 ## Glossary
 
 ### Canonical (terms with corresponding code)
 
 - **Acquisition** — the bounded context that turns a saved Track into a playable audio file: search, select, download, verify, tag, store. A customer of **catalog**, not an aggregate owner. Code location: `services/go-api/internal/download/`.
 - **Discovery** — the bounded context for finding music across providers: search, browse, enrichment and behavioural signals. It owns no saved tracks; it hands results to **catalog**. Defined in `services/go-api/internal/search/`.
-- **Unreleased** — a track an artist has made but not released on streaming, found through Genius and shown on the artist page as a rail of cards; a card that groups several versions of one track opens a sheet listing them. Client code: `client/src/features/detail/view/unreleased/`.
+- **Unreleased** — a track an artist has made but not released on streaming, found through Genius and shown on the artist page as a rail of cards; a card that groups several versions of one track opens a sheet listing them. Client code: `client/src/features/search/view/unreleased/`.
 - **Event stream** — the per-user SSE feed of bus events served at `/v1/events`, with `Last-Event-ID` replay and a `resync` frame when the client cannot be caught up. Capped per user and globally. Defined in `services/go-api/internal/platform/eventstream/internal/adapters/handler/event_stream_handler.go`.
 - **Track** — a single audio recording with metadata (title, artist, optional album/year/genre/track_number/album_artist/isrc/duration/artwork_url, `audio_ref`) plus an `AcquisitionStatus`. Aggregate root of the **catalog** bounded context; identity is `TrackId` (UUID); owned by a `UserId`. Defined in `services/go-api/internal/library/internal/domain/track.go`.
 - **Playlist** — a user-created, named, ordered collection of tracks. Aggregate root of the **catalog** bounded context; identity is `PlaylistId` (UUID); owned by a `UserId`. Carries `name` (non-empty, ≤100 chars), timestamps, and an ordered tuple of `PlaylistTrack` entries — invariants: non-empty name, contiguous 0..N-1 positions, no duplicate track_ids. Defined in `services/go-api/internal/library/internal/domain/playlist.go`.
@@ -92,9 +108,9 @@ When `/feature-spec` or domain modeling introduces a new term:
 - **Playback** — the bounded context that persists a user's Queue snapshot for resume-on-reopen and enriches its current track. Code in services/go-api/internal/playback/.
 - **QueuePosition** — a position-only save of the persisted queue snapshot: `(CurrentIdx, CurrentTrackId, PositionMs)`, no track lists. Applies only when the stored queue holds `CurrentTrackId` at `CurrentIdx`; ordered against full saves by the same stale-write guard. Sent via `PUT /v1/playback/queue-state/position`. Defined in `services/go-api/internal/playback/internal/domain/queue_position.go`.
 - **RepeatMode** — three-state enum: `off` (stop at end), `all` (loop queue), `one` (loop current track). Defined in `client/src/features/queue/core/queueState.ts`.
-- **Detail** — the client screen for one artist, album or track: its header, tracks or albums, and the MusicBrainz and lyrics enrichments read live on open. Code in `client/src/features/detail/`.
+- **Detail** — the client screen for one artist, album or track: its header, tracks or albums, and the MusicBrainz and lyrics enrichments read live on open. Code in `client/src/features/search/` (the detail screens).
 - **Settings** — the client screen for a user's preferences (appearance, library, offline downloads) and sign-out. Code in `client/src/features/settings/`.
-- **Player** — the client feature that plays the current track, through react-native-track-player on native and the browser's audio on the web, and draws the mini player, full player, lyrics and queue screens. Code in `client/src/features/player/`.
+- **Player** — the client feature that plays the current track, through react-native-track-player on native and the browser's audio on the web, and draws the mini player, full player, lyrics and queue screens. Code in `client/src/features/playback/`.
 - **SignIn** — the client screens for signing in, signing up, resetting a password and returning from an email link, and the gate that keeps a signed-out user on them. Code in `client/src/features/signIn/`.
 - **Offline** — playback with no network, from tracks the user pinned and the app downloaded to the device. Native only; web has no offline downloads. Code in `client/src/features/offline/`.
 

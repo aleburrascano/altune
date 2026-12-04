@@ -13,7 +13,7 @@ import { SettingsProvider, useSettingsPort } from '@features/settings/view/Setti
 import { settingsPinned } from '@testing/fakes/offline/testOffline';
 import { createMemorySettingsPort } from '@testing/fakes/settings/inMemorySettingsPort';
 import type { SettingsPort } from '@features/settings/ports/ports';
-import { idleClearHistory } from '@features/settings/__tests__/fakes';
+import { idleAccount, idleClearHistory } from '@features/settings/__tests__/fakes';
 import { ApiError, NetworkError } from '@shared/apiClient';
 import { LONG_REQUEST_TIMEOUT_MS, REQUEST_TIMEOUT_MS } from '@shared/apiConfig';
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
@@ -101,6 +101,7 @@ describe('useBackfillFeatured on the memory fake', () => {
           port,
           clearHistory: idleClearHistory,
           downloads: settingsPinned,
+          account: idleAccount,
           children,
         }),
       );
@@ -213,6 +214,7 @@ describe('useSettingsPort', () => {
         port,
         clearHistory: idleClearHistory,
         downloads: settingsPinned,
+        account: idleAccount,
         children,
       });
     };
@@ -238,10 +240,12 @@ describe('useSettingsPort', () => {
         port: outer,
         clearHistory: idleClearHistory,
         downloads: settingsPinned,
+        account: idleAccount,
         children: SettingsProvider({
           port: inner,
           clearHistory: idleClearHistory,
           downloads: settingsPinned,
+          account: idleAccount,
           children,
         }),
       });

@@ -1,7 +1,7 @@
-import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
+import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
 import { readDetailHandoff, TestServices } from '@testing/testServices';
-import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
-import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
+import { testLibraryAcquisition } from '@testing/fakes/download/testAcquisition';
+import { TestAcquisitionProvider } from '@testing/fakes/download/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ComponentProps, ReactNode } from 'react';
 

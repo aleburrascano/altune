@@ -1,4 +1,4 @@
-import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
+import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
 import {
   type ListTracksResponse,
   type TrackResponse,
@@ -7,8 +7,8 @@ import {
   asPlaylistId,
   asTrackId,
 } from '@shared/catalog';
-import { libraryAcquisitionOn, testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
-import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
+import { libraryAcquisitionOn, testAcquisition } from '@testing/fakes/download/testAcquisition';
+import { TestAcquisitionProvider } from '@testing/fakes/download/TestAcquisitionProvider';
 import React from 'react';
 import {
   QueryClient,
@@ -21,7 +21,7 @@ import {
 import {
   createMemoryAcquisitionPort,
   type MemoryAcquisitionPort,
-} from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
+} from '@testing/fakes/download/inMemoryAcquisitionPort';
 import { libraryKeys, playlistKeys } from '@shared/query';
 import { runSignOutCleanups, TestServices } from '@testing/testServices';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';

@@ -1,10 +1,8 @@
 import type { ReactElement, ReactNode } from 'react';
 
-import { DetailPlaybackProvider } from '@features/detail';
-import { DiscoveryPlaybackProvider } from '@features/discovery';
+import { DetailPlaybackProvider, DiscoveryPlaybackProvider } from '@features/search';
 import { LibraryPlaybackProvider } from '@features/library';
-import { usePlayback } from '@features/player';
-import { useQueuePlayback } from '@features/queue';
+import { usePlayback, useQueuePlayback } from '@features/playback';
 
 interface PlaybackPortsProps {
   children: ReactNode;

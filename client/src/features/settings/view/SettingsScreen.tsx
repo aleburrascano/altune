@@ -4,12 +4,11 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { useDevice } from '@shared/device';
 import { Screen, Text, spacing, useTheme } from '@shared/ui';
-import { useSignOut } from '@shared/auth';
 import { useAppMutation } from '@shared/query';
 import type { RetryOptions } from '@features/settings/core/retryOptions';
-import { useAccountEmail } from '@features/settings/view/useAccountEmail';
 import {
   useClearHistoryPort,
+  useSettingsAccount,
   useSettingsDownloads,
 } from '@features/settings/view/SettingsProvider';
 import { useDownloadStats, useRemoveDownloads } from '@features/settings/view/useDownloads';
@@ -26,8 +25,7 @@ interface SettingsScreenProps {
 export function SettingsScreen({ retryOptions }: SettingsScreenProps): ReactElement {
   const theme = useTheme();
   const { appVersionLabel } = useDevice();
-  const email = useAccountEmail();
-  const { state: signOutState, signOut } = useSignOut();
+  const { email, signOut: signOutAction } = useSettingsAccount();
   const clearHistoryMutation = useClearHistoryPort();
   const clearHistory = useAppMutation(clearHistoryMutation(retryOptions));
   const { supported } = useSettingsDownloads();
@@ -61,9 +59,8 @@ export function SettingsScreen({ retryOptions }: SettingsScreenProps): ReactElem
 
         <DangerZoneCard
           downloads={downloads}
-          signOutState={signOutState}
           clearHistory={clearHistory}
-          signOut={signOut}
+          accountAction={signOutAction}
         />
 
         <View style={styles.footer}>

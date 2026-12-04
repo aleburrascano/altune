@@ -9,7 +9,7 @@ function onPlatform<T>(os: string, load: () => T): T {
 
 function selectedProviderName(
   os: string,
-  module = '@features/player/view/PlaybackProvider',
+  module = '@features/playback/view/PlaybackProvider',
 ): string {
   return onPlatform(os, () => {
     const { selectPlaybackProvider } = require(module);
@@ -35,7 +35,7 @@ describe('mh10: the playback provider and session store each platform selects', 
   });
 
   it('selects the web audio provider on web', () => {
-    expect(selectedProviderName('web', '@features/player/view/PlaybackProvider.web')).toBe(
+    expect(selectedProviderName('web', '@features/playback/view/PlaybackProvider.web')).toBe(
       'WebPlaybackProvider',
     );
   });
@@ -58,8 +58,9 @@ describe('mh10: the playback provider and session store each platform selects', 
         value: 'storeClient',
         configurable: true,
       });
-      return require('@features/player/view/PlaybackProvider').selectPlaybackProvider(hostDevice())
-        .name;
+      return require('@features/playback/view/PlaybackProvider').selectPlaybackProvider(
+        hostDevice(),
+      ).name;
     });
 
     expect(selected).toBe('ExpoGoPlaybackProvider');

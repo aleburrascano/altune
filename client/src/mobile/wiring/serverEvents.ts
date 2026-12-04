@@ -13,9 +13,9 @@ import {
 import { useAppStateHub } from '@shared/lifecycle';
 import { useRouteSegments } from '@shared/navigation';
 import { useTelemetry } from '@shared/telemetry';
-import { useAcquisition } from '@features/acquisition';
+import { useAcquisition } from '@features/download';
 import { useOffline } from '@features/offline';
-import { acquisitionEffects } from '@/mobile/bridges/eventsToAcquisition';
+import { acquisitionEffects } from '@/mobile/bridges/eventsToDownload';
 import { eventEffects } from '@/mobile/bridges/eventsToOffline';
 
 interface ServerEventsBridgeProps {

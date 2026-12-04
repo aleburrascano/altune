@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useNavigator } from '@shared/navigation';
 import { SidebarPlaylists } from '@features/library';
-import { PlayerBar } from '@features/player';
+import { PlayerBar } from '@features/playback';
 import { Sidebar } from '@shared/ui';
 import type { TabRoute } from '@shared/ui';
 

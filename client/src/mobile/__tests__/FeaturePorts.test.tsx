@@ -3,34 +3,37 @@ import { detailHref, readDetailHandoff, TestServices } from '@testing/testServic
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 
-import { useAcquisition } from '@features/acquisition';
-import { AddToPlaylistSheet } from '@features/playlists';
+import { useAcquisition } from '@features/download';
+import {
+  AddToPlaylistSheet,
+  LibraryScreen,
+  SidebarPlaylists,
+  usePlaylistActions,
+} from '@features/library';
 import {
   discoveryResultFactory,
   playlistDetailResponseFactory,
   trackResponseFactory,
 } from '@testing/factories';
-import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
-import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
-import { DetailScreen } from '@features/detail';
-import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
-import { DiscoverScreen, createSearchStateStore } from '@features/discovery';
-import { createMemoryDiscoverPort } from '@testing/fakes/discovery/inMemoryDiscoverPort';
-import { createMemoryFavoritesPort } from '@testing/fakes/discovery/inMemoryFavoritesPort';
-import { LibraryScreen, SidebarPlaylists, usePlaylistActions } from '@features/library';
+import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { createMemoryAcquisitionPort } from '@testing/fakes/download/inMemoryAcquisitionPort';
+import { DetailScreen, DiscoverScreen, createSearchStateStore } from '@features/search';
+import { createMemoryDetailPort } from '@testing/fakes/search/inMemoryDetailPort';
+import { createMemoryDiscoverPort } from '@testing/fakes/search/inMemoryDiscoverPort';
+import { createMemoryFavoritesPort } from '@testing/fakes/search/inMemoryFavoritesPort';
 import { asPlaylistId, asTrackId, type DiscoveryResult } from '@shared/catalog';
 import { createFocusControl, type Navigator } from '@shared/navigation';
-import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
+import { createMemoryPlaylistsPort } from '@testing/fakes/library/inMemoryPlaylistsPort';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { SettingsScreen } from '@features/settings';
 import { MemoryThemePreference } from '@testing/fakes/ui/MemoryThemePreference';
 import { createMemorySettingsPort } from '@testing/fakes/settings/inMemorySettingsPort';
 import { signInTestUser } from '@testing/signInTestUser';
 import { testOffline } from '@testing/fakes/offline/testOffline';
-import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
+import { testAcquisition } from '@testing/fakes/download/testAcquisition';
 import { retryOptionsWithJitter } from '@testing/retryOptions';
 import { createPlaybackWrapper, idlePlayback } from '@testing/queryHarness';
-import { testQueue } from '@testing/fakes/queue/testQueue';
+import { testQueue } from '@testing/fakes/playback/testQueue';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
 import type { FeaturePortSet } from '@/mobile/wiring/httpFeaturePorts';
 import { httpFeaturePorts } from '@testing/testApi';

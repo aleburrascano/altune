@@ -2,8 +2,8 @@ import { useEffect } from 'react';
 
 import { useNavigator } from '@shared/navigation';
 import { useShowFailure } from '@shared/ui';
-import { startAppAuthDeepLinks, useAuthLinkHost } from '@features/signIn';
-import type { AuthIntents, LinkEvents } from '@features/signIn';
+import { startAppAuthDeepLinks, useAuthLinkHost } from '@features/account';
+import type { AuthIntents, LinkEvents } from '@features/account';
 
 interface AuthDeepLinkBridgeProps {
   links: LinkEvents;

@@ -1,10 +1,7 @@
 import { TestServices } from '@testing/testServices';
 import { fieldOf, parseJson, partialOf, recordedRequests } from '@testing/typedDoubles';
-import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
-import {
-  testLibraryAcquisition,
-  testAcquisition,
-} from '@testing/fakes/acquisition/testAcquisition';
+import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { testLibraryAcquisition, testAcquisition } from '@testing/fakes/download/testAcquisition';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider, type InfiniteData } from '@tanstack/react-query';
 import { ApiError, RETRY_TAIL } from '@shared/failure';

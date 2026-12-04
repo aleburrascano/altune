@@ -1,6 +1,6 @@
-import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
-import { testLibraryAcquisition } from '@testing/fakes/acquisition/testAcquisition';
-import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
+import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { testLibraryAcquisition } from '@testing/fakes/download/testAcquisition';
+import { TestAcquisitionProvider } from '@testing/fakes/download/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';

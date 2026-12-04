@@ -3,8 +3,8 @@ import { useEffect } from 'react';
 import { act, renderRouter, screen } from 'expo-router/testing-library';
 
 import { asTrackId, type PlaybackTrack } from '@shared/catalog';
-import { QueueSheet } from '@features/player';
-import { useQueuePlayback } from '@features/queue';
+import { QueueSheet } from '@features/playback';
+import { useQueuePlayback } from '@features/playback';
 import { makeIdlePlayback } from '@testing/factories';
 
 import RootLayout from '@/app/_layout';

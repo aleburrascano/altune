@@ -1,4 +1,4 @@
-import { Eraser, LogOut, Trash2, type LucideIcon, type LucideProps } from 'lucide-react-native';
+import { Eraser, Trash2, type LucideIcon, type LucideProps } from 'lucide-react-native';
 import { useState, type ComponentType, type ReactElement } from 'react';
 import { View } from 'react-native';
 
@@ -6,6 +6,7 @@ import { Text } from '@shared/ui';
 import { ConfirmModal } from '@features/settings/view/ConfirmModal';
 import {
   buildDangerZoneActions,
+  type DangerZoneAction,
   type DangerZoneActionKey,
 } from '@features/settings/core/dangerZoneActions';
 import { SettingsCard, SettingsRow } from '@features/settings/view/SettingsCard';
@@ -25,11 +26,17 @@ function taggedIcon(Icon: LucideIcon, testID: string): ComponentType<LucideProps
 const DANGER_ZONE_ICONS: Record<DangerZoneActionKey, ComponentType<LucideProps>> = {
   downloads: taggedIcon(Trash2, 'settings-icon-trash'),
   history: taggedIcon(Eraser, 'settings-icon-eraser'),
-  'sign-out': taggedIcon(LogOut, 'settings-icon-log-out'),
 };
 
-type DangerZoneCardProps = Parameters<typeof buildDangerZoneActions>[0];
-type Action = ReturnType<typeof buildDangerZoneActions>[number];
+export interface AccountDangerAction extends Omit<DangerZoneAction, 'key'> {
+  key: string;
+  icon: ComponentType<LucideProps>;
+}
+
+type DangerZoneCardProps = Parameters<typeof buildDangerZoneActions>[0] & {
+  accountAction: AccountDangerAction;
+};
+type Action = AccountDangerAction;
 
 interface DangerZoneRowProps {
   action: Action;
@@ -63,18 +70,24 @@ function rowProps(row: Action['row']) {
 }
 
 function DangerZoneRow({ action, first, onPress }: DangerZoneRowProps): ReactElement {
-  const icon = DANGER_ZONE_ICONS[action.key];
-  return <SettingsRow {...rowProps(action.row)} first={first} icon={icon} onPress={onPress} />;
+  return (
+    <SettingsRow {...rowProps(action.row)} first={first} icon={action.icon} onPress={onPress} />
+  );
 }
 
 function DangerZoneConfirm({ action, visible, onClose }: DangerZoneConfirmProps): ReactElement {
-  const icon = DANGER_ZONE_ICONS[action.key];
-  return <ConfirmModal {...action.confirm} visible={visible} icon={icon} onClose={onClose} />;
+  return (
+    <ConfirmModal {...action.confirm} visible={visible} icon={action.icon} onClose={onClose} />
+  );
 }
 
-export function DangerZoneCard(props: DangerZoneCardProps): ReactElement {
-  const [confirming, setConfirming] = useState<DangerZoneActionKey | null>(null);
-  const actions = buildDangerZoneActions(props);
+function withIcon(action: DangerZoneAction): Action {
+  return { ...action, icon: DANGER_ZONE_ICONS[action.key] };
+}
+
+export function DangerZoneCard({ accountAction, ...own }: DangerZoneCardProps): ReactElement {
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const actions = [...buildDangerZoneActions(own).map(withIcon), accountAction];
   const visibleRows = actions.filter(({ row }) => row.hidden !== true);
   const close = (): void => setConfirming(null);
 

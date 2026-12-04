@@ -1,9 +1,6 @@
 import { trackIdentityKey } from '@shared/catalog';
 import { noEventEffects } from '@testing/fakes/events/noEventEffects';
-import {
-  testAcquisition,
-  testAcquisitionEffects,
-} from '@testing/fakes/acquisition/testAcquisition';
+import { testAcquisition, testAcquisitionEffects } from '@testing/fakes/download/testAcquisition';
 import React, { useEffect } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
@@ -42,7 +39,7 @@ import { deviceFileStore } from '@shared/files';
 import { warn } from '@shared/log';
 import { createAppTelemetry, createOutboxStore } from '@shared/telemetry';
 import { sendTestTelemetry, testApiClient } from '@testing/testApi';
-import { createSearchStateStore } from '@features/discovery';
+import { createSearchStateStore } from '@features/search';
 import { appAuthConfig } from '@testing/appAuthConfig';
 import { scriptedAuth, type ScriptedAuth, type SignOutOutcome } from '@testing/scriptedAuth';
 import { EVENT_ROUTES } from '@testing/eventRoutes';

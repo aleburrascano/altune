@@ -1,13 +1,20 @@
 import { createContext, use } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
+import type { AccountDangerAction } from '@features/settings/view/DangerZoneCard';
 import type { SettingsDownloads } from '@features/settings/core/downloadsStore';
 import type { ClearHistoryMutation, SettingsPort } from '@features/settings/ports/ports';
+
+export interface SettingsAccount {
+  email: string;
+  signOut: AccountDangerAction;
+}
 
 interface SettingsDeps {
   port: SettingsPort;
   clearHistory: ClearHistoryMutation;
   downloads: SettingsDownloads;
+  account: SettingsAccount;
 }
 
 const SettingsContext = createContext<SettingsDeps | null>(null);
@@ -20,9 +27,10 @@ export function SettingsProvider({
   port,
   clearHistory,
   downloads,
+  account,
   children,
 }: SettingsProviderProps): ReactElement {
-  const deps = { port, clearHistory, downloads };
+  const deps = { port, clearHistory, downloads, account };
   return <SettingsContext.Provider value={deps}>{children}</SettingsContext.Provider>;
 }
 
@@ -42,4 +50,8 @@ export function useClearHistoryPort(): ClearHistoryMutation {
 
 export function useSettingsDownloads(): SettingsDownloads {
   return useSettingsDeps().downloads;
+}
+
+export function useSettingsAccount(): SettingsAccount {
+  return useSettingsDeps().account;
 }

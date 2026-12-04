@@ -30,9 +30,9 @@ ruleTester.run('one-alias-per-folder', rule, {
       errors: flagged('@/shared/apiClient/y', 'shared'),
     },
     {
-      code: "jest.mock('@/features/signIn/store');",
-      output: "jest.mock('@features/signIn/store');",
-      errors: flagged('@/features/signIn/store', 'features'),
+      code: "jest.mock('@/features/account/store');",
+      output: "jest.mock('@features/account/store');",
+      errors: flagged('@/features/account/store', 'features'),
     },
   ],
 });

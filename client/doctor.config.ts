@@ -1,6 +1,6 @@
 const pagingLoopsAwaitInOrder = {
   files: [
-    'src/features/detail/view/useLibraryMatches.ts',
+    'src/features/search/view/useLibraryMatches.ts',
     'src/features/library/view/useLibraryTracks.ts',
     'src/shared/apiClient/adapters/tracks.ts',
   ],
@@ -22,12 +22,12 @@ const downloadAwaitedBeforeCancelCheck = {
 };
 
 const nativeTailDrainRebuildsInOrder = {
-  files: ['src/features/player/adapters/native/rebuildNativeTail.ts'],
+  files: ['src/features/playback/adapters/native/rebuildNativeTail.ts'],
   rules: ['react-doctor/async-await-in-loop'],
 };
 
 const resetNativeRunsEvenWhenEmpty = {
-  files: ['src/features/player/adapters/native/loadNativeTrack.ts'],
+  files: ['src/features/playback/adapters/native/loadNativeTrack.ts'],
   rules: ['react-doctor/async-defer-await'],
 };
 
@@ -38,10 +38,10 @@ const moduleDoorsWaitForCallersToMoveOffInternals = {
 
 const failureShownIsAnImpressionLogSyncedInEffect = {
   files: [
-    'src/features/detail/view/TrackStatusBanners.tsx',
+    'src/features/search/view/TrackStatusBanners.tsx',
     'src/features/library/view/LibraryRowFailure.tsx',
     'src/shared/ui/view/primitives/Banner.tsx',
-    'src/features/discovery/view/useReportQueryFailure.ts',
+    'src/features/search/view/useReportQueryFailure.ts',
   ],
   rules: ['react-doctor/no-event-handler'],
 };
@@ -57,17 +57,17 @@ const recordEventIsFireAndForgetAndReadsNoQueryCache = {
 };
 
 const mediaSessionEffectsSyncTheBrowserMediaSession = {
-  files: ['src/features/player/view/useMediaSession.ts'],
+  files: ['src/features/playback/view/useMediaSession.ts'],
   rules: ['react-doctor/no-event-handler'],
 };
 
 const progressValueFollowsPlaybackPosition = {
-  files: ['src/features/player/view/useScrubberGesture.ts'],
+  files: ['src/features/playback/view/useScrubberGesture.ts'],
   rules: ['react-doctor/no-pass-data-to-parent'],
 };
 
 const closeGuardsClearOnlyOnceTheParentHasClosedTheSurface = {
-  files: ['src/features/playlists/view/useSingleFlightAction.ts'],
+  files: ['src/features/library/view/useSingleFlightAction.ts'],
   rules: ['react-doctor/no-event-handler'],
 };
 
@@ -77,7 +77,7 @@ const remainingPlaylistsLoadFollowsLoadedPages = {
 };
 
 const slateExpiryArrivesAsServerData = {
-  files: ['src/features/discovery/view/useSearchRefresh.ts'],
+  files: ['src/features/search/view/useSearchRefresh.ts'],
   rules: ['react-doctor/no-event-handler'],
 };
 
@@ -87,7 +87,7 @@ const screenReaderAnnouncementSyncsAnExternalSystem = {
 };
 
 const relatedRailIsCappedAtTwentyTracks = {
-  files: ['src/features/detail/view/RelatedTracksSection.tsx'],
+  files: ['src/features/search/view/RelatedTracksSection.tsx'],
   rules: ['react-doctor/rn-no-scrollview-mapped-list'],
 };
 
@@ -97,12 +97,12 @@ const libraryChipsRailIsTheFixedChipsConstant = {
 };
 
 const passwordHintIsFormTextNotACredential = {
-  files: ['src/features/signIn/core/validation.ts'],
+  files: ['src/features/account/core/validation.ts'],
   rules: ['react-doctor/no-secrets-in-client-code'],
 };
 
 const resultSignatureIsASearchResultIdentityNotACryptoSignature = {
-  files: ['src/features/discovery/view/useResultTap.ts'],
+  files: ['src/features/search/view/useResultTap.ts'],
   rules: ['react-doctor/insecure-crypto-risk'],
 };
 

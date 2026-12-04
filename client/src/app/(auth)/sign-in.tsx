@@ -1,3 +1,3 @@
-import { SignInScreen } from '@features/signIn';
+import { SignInScreen } from '@features/account';
 
 export default SignInScreen;

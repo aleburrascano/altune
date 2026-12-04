@@ -1,7 +1,7 @@
-import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
+import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
 import { TestServices } from '@testing/testServices';
-import { libraryAcquisitionOn } from '@testing/fakes/acquisition/testAcquisition';
-import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
+import { libraryAcquisitionOn } from '@testing/fakes/download/testAcquisition';
+import { TestAcquisitionProvider } from '@testing/fakes/download/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -18,8 +18,8 @@ import { playlist, track } from '@features/library/__tests__/trackMutationFixtur
 import { idlePlayback } from '@testing/queryHarness';
 import type { LibraryPort } from '@features/library/ports/ports';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
-import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
-import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
+import { createMemoryPlaylistsPort } from '@testing/fakes/library/inMemoryPlaylistsPort';
+import { createMemoryAcquisitionPort } from '@testing/fakes/download/inMemoryAcquisitionPort';
 import { testOffline, libraryPinned } from '@testing/fakes/offline/testOffline';
 import { signInTestUser } from '@testing/signInTestUser';
 import {

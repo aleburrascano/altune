@@ -39,8 +39,8 @@ import {
   createHttpAuthPort,
   nativeAuthBrowser,
   nativeLinkEvents,
-} from '@features/signIn';
-import { createSearchStateStore } from '@features/discovery';
+} from '@features/account';
+import { createSearchStateStore } from '@features/search';
 import {
   createAppTelemetry,
   createOutboxStore,
@@ -57,9 +57,9 @@ import {
   selectPlaybackProvider,
   SleepTimerBridge,
   startPlaybackService,
-} from '@features/player';
-import { createAcquisition } from '@features/acquisition';
-import { createQueueStore } from '@features/queue';
+  createQueueStore,
+} from '@features/playback';
+import { createAcquisition } from '@features/download';
 import { systemRandom } from '@shared/id';
 import { monotonicNow } from '@shared/timing';
 import {
@@ -87,9 +87,9 @@ import { AppChrome } from '@/mobile/view/AppChrome';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
 import { PlaybackPorts } from '@/mobile/wiring/PlaybackPorts';
 import { PlayerNavigationBridge } from '@/mobile/wiring/PlayerNavigationBridge';
-import { playerAudioReplacements } from '@/mobile/bridges/playerToAcquisition';
-import { playerPinnedAudio } from '@/mobile/bridges/playerToOffline';
-import { playerQueue } from '@/mobile/bridges/playerToQueue';
+import { playerAudioReplacements } from '@/mobile/bridges/playbackToDownload';
+import { playerPinnedAudio } from '@/mobile/bridges/playbackToOffline';
+import { playerQueue } from '@/mobile/bridges/playbackQueue';
 import { createApis } from '@/mobile/wiring/apis';
 import { createRootAuth } from '@/mobile/wiring/rootAuth';
 import { createAppApiClient } from '@/mobile/wiring/appApiClient';
@@ -318,7 +318,6 @@ function ThemedRoot() {
                           >
                             <Stack.Screen name="(tabs)" />
                             <Stack.Screen name="(auth)" />
-                            <Stack.Screen name="reset-password" />
                             <Stack.Screen
                               name="player"
                               options={

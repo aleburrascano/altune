@@ -11,12 +11,12 @@ import {
   createNativeSession,
   createPlayerStores,
   createTrackPlayerPlayback,
-} from '@features/player';
+} from '@features/playback';
 import { createTestPlaybackHttp } from '@testing/testApi';
-import { testPlayerQueue, testQueue } from '@testing/fakes/queue/testQueue';
+import { testPlayerQueue, testQueue } from '@testing/fakes/playback/testQueue';
 
-import { libraryTrack } from '@features/player/__tests__/fixtures';
-import { WebPlaybackProvider } from '@features/player/view/WebPlaybackProvider';
+import { libraryTrack } from '@features/playback/__tests__/fixtures';
+import { WebPlaybackProvider } from '@features/playback/view/WebPlaybackProvider';
 
 const stores = createPlayerStores();
 const port = createTestPlaybackHttp({ pinnedUri: () => undefined });

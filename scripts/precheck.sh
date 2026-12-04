@@ -507,6 +507,10 @@ if touches '^services/go-api/migrations/|^scripts/migration-prefixes\.sh$'; then
   check "go-api migration numbers are unique" . bash scripts/migration-prefixes.sh services/go-api/migrations "$base_ref"
 fi
 
+if touches '^client/src/features/|^services/go-api/internal/[^/]+/[^/]+\.go$|^scripts/feature-names\.sh$' || [ $full = 1 ]; then
+  check "client feature folders are backend module names or device-only (feature-names)" . bash scripts/feature-names.sh
+fi
+
 if touches '^services/go-api/.*\.go$|^scripts/capability-probes\.sh$'; then
   check "go-api no type assertion probes for an optional capability" . bash scripts/capability-probes.sh
 fi

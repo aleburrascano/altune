@@ -1,12 +1,12 @@
 import React from 'react';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { createSearchStateStore } from '@features/discovery';
+import { createSearchStateStore } from '@features/search';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import { TestServices } from '@testing/testServices';
 import type { AppAuth } from '@shared/auth';
-import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
-import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
-import { testQueue } from '@testing/fakes/queue/testQueue';
+import { testAcquisition } from '@testing/fakes/download/testAcquisition';
+import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { testQueue } from '@testing/fakes/playback/testQueue';
 import { MemoryThemePreference } from '@testing/fakes/ui/MemoryThemePreference';
 import { FeaturePorts, httpFeaturePorts } from '@testing/fakes/mobile/featurePorts';
 
