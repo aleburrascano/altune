@@ -60,7 +60,7 @@ done
 for host in "${!caddy_tier[@]}"; do
   want=${caddy_tier[$host]}
   got=${listed_in[$host]:-}
-  [ -n "$got" ] || { err "$host is served by $caddyfile but is in no smoke host list: add it to STAGING_HOSTS or PROD_HOSTS in $workflow, or to NON_WEB_HOSTS in $0 if it is not a web host"; continue; }
+  [ -n "$got" ] || { err "$host is served by $caddyfile but is in no smoke host list: add it to STAGING_HOSTS or PROD_HOSTS in $workflow, or to proxy_only_hosts in $0 if it is not a web host"; continue; }
   case "$want" in
     staging) [ "$got" = STAGING ] || err "$host is a staging site in $caddyfile but is listed in $got""_HOSTS" ;;
     prod) [ "$got" = PROD ] || err "$host is a prod site in $caddyfile but is listed in $got""_HOSTS" ;;
