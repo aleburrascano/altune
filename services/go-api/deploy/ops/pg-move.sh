@@ -28,7 +28,12 @@ LOCK_TIMEOUT="${LOCK_TIMEOUT:-60}"
 TIMINGS=""
 LAP_START=$SECONDS
 
-PRELUDE_SQL="SET TIME ZONE 'UTC'; SET DateStyle = 'ISO, MDY'; SET IntervalStyle = 'postgres'; SET extra_float_digits = 1; SET bytea_output = 'hex';"
+PRELUDE_SQL="SET LOCAL TIME ZONE 'UTC'; SET LOCAL DateStyle = 'ISO, MDY'; SET LOCAL IntervalStyle = 'postgres'; SET LOCAL extra_float_digits = 1; SET LOCAL bytea_output = 'hex';"
+GO_API_CHECK_IMAGE="${GO_API_CHECK_IMAGE:-}"
+GOTRUE_SECRETS_DIR="${GOTRUE_SECRETS_DIR:-$HOME/altune-gotrue}"
+CANDIDATE_ENV=""
+REPLACE_TARGET=""
+RESUMING=""
 MOVE_COUNTS_SQL="SELECT schemaname || '.' || tablename || '|' || (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', schemaname, tablename), false, true, '')))[1]::text FROM pg_tables WHERE schemaname IN ('public', 'auth');"
 MOVE_DIGEST_SQL="SELECT t || '|digest|' || coalesce((xpath('/row/d/text()', query_to_xml(format('SELECT md5(string_agg(x::text, chr(10) ORDER BY x::text COLLATE \"C\")) AS d FROM %s x', t), false, true, '')))[1]::text, 'empty') FROM unnest(ARRAY['auth.users', 'auth.identities', 'auth.sessions', 'auth.refresh_tokens']) t WHERE to_regclass(t) IS NOT NULL;"
 COUNT_LINE_RE='^[a-z_]+\.[a-z_]+\|[0-9]+$'
@@ -44,6 +49,7 @@ close_snapshot() {
 
 cleanup() {
     [ -z "$DUMP_FILE" ] || rm -f -- "$DUMP_FILE" "$DUMP_FILE.err"
+    [ -z "$CANDIDATE_ENV" ] || rm -f -- "$CANDIDATE_ENV"
     close_snapshot
 }
 trap cleanup EXIT
@@ -76,7 +82,7 @@ psql_url() {
 
 fingerprint_of() {
     local out
-    out=$(printf '%s\n%s\n%s\n' "$PRELUDE_SQL" "$MOVE_COUNTS_SQL" "$MOVE_DIGEST_SQL" | psql_url "$1") ||
+    out=$(printf 'BEGIN READ ONLY;\n%s\n%s\n%s\nROLLBACK;\n' "$PRELUDE_SQL" "$MOVE_COUNTS_SQL" "$MOVE_DIGEST_SQL" | psql_url "$1") ||
         { log "FAILED: could not read the row counts of a database"; exit 1; }
     LC_ALL=C sort <<<"$out"
 }
@@ -96,11 +102,30 @@ is_marked_restored() {
     [ "$(pg_psql -c "SELECT coalesce(shobj_description(oid, 'pg_database'), '') FROM pg_database WHERE datname = '$DATABASE'")" = "$RESTORED_MARK" ]
 }
 
-refuse_unfinished_restore() {
+log_set_aside_steps() {
     local aside="${DATABASE}_unfinished_$STAMP"
+    log "set the copy aside and move again: docker exec $PG_CONTAINER psql -U postgres -c 'ALTER DATABASE $DATABASE RENAME TO $aside', then bash deploy/ops/pg-up.sh $TIER, then bash deploy/ops/pg-move.sh move $TIER"
+}
+
+refuse_unfinished_restore() {
     log "FAILED: $DATABASE holds tables, but no restore into it finished cleanly (indexes, triggers or constraints may be missing, and a count match would not show it)"
-    log "keep it aside and start over: docker exec $PG_CONTAINER psql -U postgres -c 'ALTER DATABASE $DATABASE RENAME TO $aside', then bash deploy/ops/pg-up.sh $TIER, then run this again"
+    log_set_aside_steps
     exit 1
+}
+
+verify_failed() {
+    if [ -n "$RESUMING" ]; then
+        log "the copy in $DATABASE no longer matches the live old database; writes there since the restore (a phone refreshing its token) change rows, so a resume cannot succeed"
+        log_set_aside_steps
+    fi
+    exit 1
+}
+
+state_is_quiet() {
+    case $1 in
+        "" | exited | created) return 0 ;;
+        *) return 1 ;;
+    esac
 }
 
 container_state() {
@@ -111,10 +136,7 @@ require_prod_quiet() {
     local name state running=""
     for name in $GO_API_CONTAINERS; do
         state=$(container_state "$name")
-        case $state in
-            "" | exited | created) ;;
-            *) running+=" $name($state)" ;;
-        esac
+        state_is_quiet "$state" || running+=" $name($state)"
     done
     if [ -n "$running" ]; then
         log "FAILED: prod go-api is not stopped:$running"
@@ -197,17 +219,17 @@ verify_fingerprints() {
     local want=$1 got=$2
     if ! grep -qE '^public\.' <<<"$want"; then
         log "FAILED: the old $TIER database has no public tables to copy; refusing to call an empty move a success"
-        exit 1
+        verify_failed
     fi
     if [ "$(counts_part "$want")" != "$(counts_part "$got")" ]; then
         log "FAILED: row counts differ after the restore:"
         diff <(counts_part "$want") <(counts_part "$got") >&2 || true
-        exit 1
+        verify_failed
     fi
     if [ "$want" != "$got" ]; then
         log "FAILED: the counts match but auth row contents differ after the restore (sessions and refresh tokens must be identical):"
         diff <(printf '%s\n' "$want") <(printf '%s\n' "$got") >&2 || true
-        exit 1
+        verify_failed
     fi
     log "row counts match across $(counts_part "$got" | grep -c .) tables, and users, identities, sessions and refresh tokens are identical row for row"
 }
@@ -232,8 +254,8 @@ is_dark_run_residue() {
 clear_dark_run_residue() {
     local state
     state=$(container_state "$GOTRUE_CONTAINER")
-    if [ "$state" = running ]; then
-        log "FAILED: $DATABASE holds only an empty auth schema from a dark GoTrue run, but $GOTRUE_CONTAINER is running; stop it first: docker stop $GOTRUE_CONTAINER"
+    if ! state_is_quiet "$state"; then
+        log "FAILED: $DATABASE holds only an empty auth schema from a dark GoTrue run, but $GOTRUE_CONTAINER is $state; stop it first: docker stop $GOTRUE_CONTAINER"
         exit 1
     fi
     pg_psql -d "$DATABASE" -c "DROP SCHEMA auth CASCADE" >/dev/null
@@ -257,20 +279,171 @@ load_urls() {
     fi
 }
 
+env_points_at_cluster() {
+    grep -qE "@($PG_HOST|altune-pg):" "$MIGRATE_ENV" || grep -qE "^[[:space:]]*(export[[:space:]]+)?DATABASE_URL=.*@($PG_HOST|altune-pg):" "$APP_ENV"
+}
+
+refuse_env_points_at_copy() {
+    log "FAILED: $TIER's env already points at the in-house cluster ($MIGRATE_ENV or $APP_ENV names $PG_HOST), so $DATABASE may hold rows $TIER wrote; refusing to touch it"
+    log "to start over: bash deploy/ops/pg-move.sh rollback $TIER, release the old sha so nothing uses $DATABASE, then run move again"
+    exit 1
+}
+
+plan_replacing_the_copy() {
+    local state
+    state=$(container_state "$GOTRUE_CONTAINER")
+    if ! state_is_quiet "$state"; then
+        log "FAILED: $DATABASE holds a copy from an earlier attempt, but $GOTRUE_CONTAINER is $state and holds it open; stop it first: docker stop $GOTRUE_CONTAINER"
+        exit 1
+    fi
+    REPLACE_TARGET=1
+    log "$DATABASE holds a copy from an earlier attempt; $TIER's env points at the old database, no go-api runs and $GOTRUE_CONTAINER is stopped, so the copy is replaced from a fresh snapshot (after the new dump succeeds)"
+}
+
+app_role_name() {
+    local role
+    role=$(ENV_FILE=$STAGED_ENV read_env_var APP_ROLE || true)
+    role=${role:-altune_${TIER}_app}
+    [[ $role =~ ^[a-z_][a-z0-9_]*$ ]] || { log "FAILED: bad APP_ROLE '$role' in $STAGED_ENV"; exit 1; }
+    printf '%s' "$role"
+}
+
+recreate_target() {
+    local app_role tmp
+    app_role=$(app_role_name)
+    log "dropping the earlier copy $DATABASE and its app role $app_role (the role's stored password is lost with the rollback; db-role.sh create makes a new one)"
+    pg_psql -c "DROP DATABASE \"$DATABASE\"" >/dev/null ||
+        { log "FAILED: could not drop $DATABASE (something is connected to it?); nothing else changed"; exit 1; }
+    if ! pg_psql -c "DROP ROLE IF EXISTS \"$app_role\"" >/dev/null || ! pg_psql -c "CREATE DATABASE \"$DATABASE\" OWNER \"altune_${TIER}_owner\"" >/dev/null; then
+        log "FAILED: $DATABASE was dropped but not recreated; no env points at it, so nothing is lost. Run bash deploy/ops/pg-up.sh $TIER, then this again"
+        exit 1
+    fi
+    tmp=$(umask 077 && mktemp "$STAGED_ENV.XXXXXX")
+    grep -v '^APP_DATABASE_URL=' "$STAGED_ENV" >"$tmp" || true
+    mv -- "$tmp" "$STAGED_ENV"
+    log "recreated $DATABASE empty, owned by altune_${TIER}_owner"
+}
+
+drop_orphan_app_role() {
+    local role
+    role=$(app_role_name)
+    [ "$(pg_psql -c "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '$role')")" = t ] || return 0
+    [ -z "$(ENV_FILE=$STAGED_ENV read_env_var APP_DATABASE_URL || true)" ] || return 0
+    pg_psql -c "DROP ROLE \"$role\"" >/dev/null ||
+        { log "FAILED: $role exists, its URL is stored nowhere, and it cannot be dropped; drop it by hand, then run this again"; exit 1; }
+    log "dropped the app role $role: it existed with no stored URL (an earlier attempt, rolled back), and db-role.sh create makes a new one"
+}
+
+candidate_app_url() {
+    local stored
+    stored=$(ENV_FILE=$STAGED_ENV read_env_var APP_DATABASE_URL || true)
+    if [ -n "$stored" ] && [[ $stored == *"@$PG_HOST:"* ]]; then
+        printf '%s' "$stored"
+        return 0
+    fi
+    printf 'postgresql://%s:preflight@%s' "$(app_role_name)" "${NEW_URL#*@}"
+}
+
+auth_base_url() {
+    local file=$GOTRUE_SECRETS_DIR/$TIER.env base
+    if [ ! -f "$file" ]; then
+        log "FAILED: $file not found; run deploy/ops/gotrue-up.sh $TIER first (the auth URLs to check come from its API_EXTERNAL_URL)"
+        exit 1
+    fi
+    base=$(ENV_FILE=$file read_env_var API_EXTERNAL_URL || true)
+    [ -n "$base" ] || { log "FAILED: API_EXTERNAL_URL is empty in $file"; exit 1; }
+    printf '%s' "${base%/}"
+}
+
+redact_urls() {
+    sed -E 's#(://[^:/@ ]*):[^@ ]*@#\1:***@#g'
+}
+
+run_config_check() {
+    local file=$1 image=$GO_API_CHECK_IMAGE out
+    if [ -z "$image" ]; then
+        image=altune-go-api:preflight
+        docker build -q -f deploy/Dockerfile -t "$image" --build-arg "GIT_SHA=$(git rev-parse HEAD 2>/dev/null || echo unknown)" . >/dev/null ||
+            { log "FAILED: could not build the go-api image to check the config with"; return 1; }
+    fi
+    if out=$(docker run --rm --env-file "$file" "$image" check-config 2>&1); then
+        log "go-api's own config check passed: $out"
+        return 0
+    fi
+    log "FAILED: go-api would refuse to start with this env:"
+    redact_urls <<<"$out" >&2
+    return 1
+}
+
+preflight_config() {
+    [ "$TIER" = prod ] || return 0
+    local base
+    if ! grep -qE '^[[:space:]]*ENV=production[[:space:]]*$' "$APP_ENV"; then
+        log "FAILED: $APP_ENV must say ENV=production; any other value skips the production-only rules this check exists for"
+        exit 1
+    fi
+    base=$(auth_base_url)
+    CANDIDATE_ENV=$(umask 077 && mktemp "$PG_SECRETS_DIR/candidate-env.XXXXXX")
+    grep -vE '^[[:space:]]*(DATABASE_URL|SUPABASE_PROJECT_URL|SUPABASE_JWT_JWKS_URL)=' "$APP_ENV" >"$CANDIDATE_ENV" || true
+    printf 'DATABASE_URL=%s\nSUPABASE_PROJECT_URL=%s\nSUPABASE_JWT_JWKS_URL=%s/auth/v1/.well-known/jwks.json\n' \
+        "$(candidate_app_url)" "$base" "$base" >>"$CANDIDATE_ENV"
+    log "checking the would-be $TIER env: $APP_ENV with DATABASE_URL for the app role on the in-house cluster and the auth URLs of $base"
+    run_config_check "$CANDIDATE_ENV" || exit 1
+    rm -f -- "$CANDIDATE_ENV"
+    CANDIDATE_ENV=""
+}
+
+plaintext_url_of() {
+    printf '%s?sslmode=disable' "${1%%\?*}"
+}
+
+preflight_tls() {
+    [ "$TIER" = prod ] || return 0
+    local url=$NEW_URL who="the owner role" stored got
+    stored=$(ENV_FILE=$STAGED_ENV read_env_var APP_DATABASE_URL || true)
+    if [ -n "$stored" ] && [[ $stored == *"@$PG_HOST:"* ]]; then
+        url=$stored
+        who="the app role"
+    fi
+    got=$(psql_url "$url" -c "SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()") ||
+        { log "FAILED: cannot connect to $DATABASE as $who with the URL in $STAGED_ENV; is TLS on and the URL's sslmode require? run deploy/ops/pg-up.sh $TIER"; exit 1; }
+    [ "$got" = t ] || { log "FAILED: the connection to $DATABASE as $who is not encrypted; run deploy/ops/pg-up.sh $TIER"; exit 1; }
+    if psql_url "$(plaintext_url_of "$url")" -c 'SELECT 1' >/dev/null 2>&1; then
+        log "FAILED: $DATABASE accepts a plaintext connection as $who; the prod roles must be hostssl only"
+        exit 1
+    fi
+    log "TLS: connected to $DATABASE as $who encrypted, and a plaintext attempt is refused"
+    if [ "$who" = "the owner role" ]; then
+        if [ "$(pg_psql -c "SELECT count(*) FROM pg_hba_file_rules WHERE type = 'hostssl' AND 'altune_prod' = ANY(database) AND '$(app_role_name)' = ANY(user_name)")" = 0 ]; then
+            log "FAILED: pg_hba.conf has no hostssl rule for $(app_role_name); run deploy/ops/pg-up.sh $TIER"
+            exit 1
+        fi
+        log "the app role does not exist yet, so it is not connected as; pg_hba.conf has its hostssl rule, and db-role.sh check proves its connection is encrypted inside the move"
+    fi
+}
+
 do_move() {
     require_pg_running
     require_env_files
-    if grep -q "@$PG_HOST:" "$MIGRATE_ENV"; then
+    if [ "$TIER" = prod ]; then
+        ! env_points_at_cluster || refuse_env_points_at_copy
+    elif grep -q "@$PG_HOST:" "$MIGRATE_ENV"; then
         log "$TIER already uses the in-house cluster; nothing to do"
         return 0
     fi
     load_urls
+    preflight_config
     [ "$TIER" != prod ] || require_prod_quiet
     read_target_tables "$NEW_URL"
     if [ "$TARGET_TABLES" != 0 ]; then
-        if is_marked_restored; then
+        if [ "$TIER" = prod ]; then
+            plan_replacing_the_copy
+            restore_fresh
+        elif is_marked_restored; then
             log "$DATABASE already holds a verified restore (an earlier move stopped after it); checking the counts against the old database instead of restoring again"
+            RESUMING=1
             verify_fingerprints "$(fingerprint_of "$OLD_URL")" "$(fingerprint_of "$NEW_URL")"
+            RESUMING=""
             lap "verify"
         elif is_dark_run_residue; then
             clear_dark_run_residue
@@ -281,6 +454,7 @@ do_move() {
     else
         restore_fresh
     fi
+    drop_orphan_app_role
     install_new_env
     if ! switch_app_role; then
         (umask 077 && cp -- "$MIGRATE_ENV" "$STAGED_ENV")
@@ -288,14 +462,21 @@ do_move() {
         log "FAILED: the app role could not be set up; the old env files are back in place (the new database keeps its data)"
         exit 1
     fi
+    if [ "$TIER" = prod ] && ! run_config_check "$APP_ENV"; then
+        (umask 077 && cp -- "$MIGRATE_ENV" "$STAGED_ENV")
+        restore_env_files "$STAMP"
+        log "FAILED: the installed $APP_ENV does not pass go-api's config check; the old env files are back in place"
+        exit 1
+    fi
     lap "env and roles"
     log "timing: $TIMINGS, total ${SECONDS}s"
-    log "$TIER now points at the in-house cluster; release the running sha to pick it up"
+    log "$TIER now points at the in-house cluster. Next: bash deploy/ops/gotrue-up.sh $TIER (the restored auth schema belongs to altune_${TIER}_owner until auth-role.sql hands it to GoTrue's role), then release the running sha to pick it up"
 }
 
 restore_fresh() {
     dump_source "$OLD_URL"
     lap "dump"
+    [ -z "$REPLACE_TARGET" ] || recreate_target
     install_extensions "$OLD_URL"
     restore_into_target "$NEW_URL"
     lap "restore"
@@ -306,19 +487,42 @@ restore_fresh() {
     lap "verify"
 }
 
+check_source_snapshot() {
+    local tables fingerprint
+    open_source_snapshot "$OLD_URL"
+    fingerprint=$(snapshot_fingerprint)
+    tables=$(grep -cE "$COUNT_LINE_RE" <<<"$fingerprint" || true)
+    in_pg_url "$OLD_URL" pg_dump --schema-only --no-owner --no-privileges --schema=public --schema=auth --snapshot="$SNAPSHOT" >/dev/null ||
+        { log "FAILED: pg_dump could not read the exported snapshot of the old $TIER database"; exit 1; }
+    close_snapshot
+    log "old database: exported a read-only snapshot, counted $tables tables through it, pg_dump read it, rolled it back"
+}
+
 do_check() {
     local state name
     require_pg_running
     require_env_files
-    if grep -q "@$PG_HOST:" "$MIGRATE_ENV"; then
+    if [ "$TIER" = prod ]; then
+        ! env_points_at_cluster || refuse_env_points_at_copy
+    elif grep -q "@$PG_HOST:" "$MIGRATE_ENV"; then
         log "$TIER already uses the in-house cluster; nothing to move"
         return 0
     fi
     load_urls
-    log "old database: $(fingerprint_of "$OLD_URL" | grep -cE "$COUNT_LINE_RE") tables counted in $((SECONDS - LAP_START))s"
+    preflight_config
+    preflight_tls
+    check_source_snapshot
     read_target_tables "$NEW_URL"
     if [ "$TARGET_TABLES" = 0 ]; then
         log "target $DATABASE: empty, ready for the move"
+    elif [ "$TIER" = prod ]; then
+        state=$(container_state "$GOTRUE_CONTAINER")
+        if state_is_quiet "$state"; then
+            log "target $DATABASE: holds a copy from an earlier attempt; the move would drop it and its app role and restore a fresh snapshot"
+        else
+            log "FAILED: target $DATABASE holds a copy from an earlier attempt, but $GOTRUE_CONTAINER is $state; the move would refuse (docker stop $GOTRUE_CONTAINER)"
+            exit 1
+        fi
     elif is_marked_restored; then
         log "target $DATABASE: holds a verified restore; the move would verify it and resume"
     elif is_dark_run_residue; then
@@ -329,10 +533,11 @@ do_check() {
     if [ "$TIER" = prod ]; then
         for name in $GO_API_CONTAINERS; do
             state=$(container_state "$name")
-            case $state in
-                "" | exited | created) log "go-api container $name: ${state:-absent} (quiet)" ;;
-                *) log "go-api container $name: $state (must be stopped before the move)" ;;
-            esac
+            if state_is_quiet "$state"; then
+                log "go-api container $name: ${state:-absent} (quiet)"
+            else
+                log "go-api container $name: $state (must be stopped before the move)"
+            fi
         done
     fi
     log "check passed on $TIER"

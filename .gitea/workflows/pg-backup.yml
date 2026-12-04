@@ -28,6 +28,7 @@ jobs:
           ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 "$VM" \
             "flock -w 600 ~/.altune-staging.lock bash ~/altune/services/go-api/deploy/ops/pg-backup.sh dump prod"
       - name: Sunday base backup
+        if: always()
         run: |
           [ "$(date -u +%u)" = 7 ] || [ "${{ github.event_name }}" = workflow_dispatch ] || { echo "not Sunday, skipping"; exit 0; }
           ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 "$VM" \

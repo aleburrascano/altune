@@ -15,6 +15,8 @@ trap cleanup EXIT
 
 setup_tree() {
     mkdir -p "$WORK/api/deploy/ops" "$WORK/bin" "$WORK/secrets"
+    mkdir -p "$WORK/api/deploy/postgres"
+    cp "$HERE/deploy/postgres/tls-setup.sh" "$WORK/api/deploy/postgres/"
     cp "$HERE/deploy/prod_host.sh" "$HERE/deploy/compose.postgres.yml" "$WORK/api/deploy/"
     cp "$HERE/deploy/ops/pg-up.sh" "$HERE/deploy/ops/pg-lib.sh" "$HERE/deploy/ops/pg-backup.sh" "$WORK/api/deploy/ops/"
     cat >"$WORK/bin/docker" <<STUB
@@ -37,7 +39,7 @@ STUB
 
 pg_up() {
     (cd "$WORK/api" && PATH="$WORK/bin:$PATH" PG_CONTAINER="$CLUSTER" PG_SECRETS_DIR="$WORK/secrets" PG_HEALTH_TIMEOUT=30 \
-        bash deploy/ops/pg-up.sh "$@") >"$WORK/out" 2>&1
+        PG_IMAGE="$IMAGE" PG_TLS_VOLUME="$(tls_volume_of "$CLUSTER")" bash deploy/ops/pg-up.sh "$@") >"$WORK/out" 2>&1
 }
 
 mode() {
@@ -85,7 +87,7 @@ test_first_run_creates_everything() {
         "$(sql -c "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'altune_staging'")"
     check "the staged env is mode 600" 600 "$(mode "$WORK/api/.env.migrate.staging.pg")"
     check "the staged env names the docker-network address" 1 \
-        "$(grep -c '^MIGRATE_DATABASE_URL=postgresql://altune_staging_owner:[0-9a-f]\{48\}@172.30.0.2:5432/altune_staging?sslmode=disable$' "$WORK/api/.env.migrate.staging.pg")"
+        "$(grep -c '^MIGRATE_DATABASE_URL=postgresql://altune_staging_owner:[0-9a-f]\{48\}@172.30.0.2:5432/altune_staging?sslmode=require$' "$WORK/api/.env.migrate.staging.pg")"
     check "the staged env names the tier's app role" 1 "$(grep -c '^APP_ROLE=altune_staging_app$' "$WORK/api/.env.migrate.staging.pg")"
     local password
     password=$(sed -nE 's#^MIGRATE_DATABASE_URL=[a-z]+://[^:]+:([^@]+)@.*#\1#p' "$WORK/api/.env.migrate.staging.pg")
@@ -141,7 +143,7 @@ test_prod_gets_its_own_role_database_and_env() {
     check "the staged env carries the production env name and is mode 600" 600 "$(mode "$WORK/api/.env.migrate.production.pg")"
     check "no staged env is named after the short tier" 0 "$([ -f "$WORK/api/.env.migrate.prod.pg" ] && echo 1 || echo 0)"
     check "the staged env names the prod database, owner and app role" 1 \
-        "$(grep -c '^MIGRATE_DATABASE_URL=postgresql://altune_prod_owner:[0-9a-f]\{48\}@172.30.0.2:5432/altune_prod?sslmode=disable$' "$WORK/api/.env.migrate.production.pg")"
+        "$(grep -c '^MIGRATE_DATABASE_URL=postgresql://altune_prod_owner:[0-9a-f]\{48\}@172.30.0.2:5432/altune_prod?sslmode=require$' "$WORK/api/.env.migrate.production.pg")"
     check "the staged env names the prod app role" 1 "$(grep -c '^APP_ROLE=altune_prod_app$' "$WORK/api/.env.migrate.production.pg")"
     check "staging's database and staged env are untouched" "altune_staging_owner" "$(sql -c "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'altune_staging'")"
 }
@@ -171,8 +173,44 @@ test_a_failed_base_backup_fails_the_run() {
     rm -f "$WORK/recreate"
 }
 
+tls_serial() {
+    docker run --rm -v "$(tls_volume_of "$CLUSTER"):/tls:ro" --entrypoint openssl "$IMAGE" x509 -noout -serial -in /tls/server.crt
+}
+
+test_tls_is_on_and_kept() {
+    pg_up staging
+    check "a run on a TLS cluster succeeds" 0 "$?"
+    check_out "TLS is reported on" "TLS is on"
+    check "the server says ssl is on" on "$(sql -c 'SHOW ssl')"
+    check "the key is mode 600 and owned by postgres" "600 postgres" \
+        "$(docker run --rm -v "$(tls_volume_of "$CLUSTER"):/tls:ro" --entrypoint stat "$IMAGE" -c '%a %U' /tls/server.key)"
+    local before
+    before=$(tls_serial)
+    pg_up staging
+    check "a second run keeps the certificate" "$before" "$(tls_serial)"
+}
+
+test_a_nearly_expired_certificate_is_renewed() {
+    local before
+    before=$(tls_serial)
+    PG_TLS_RENEW_BEFORE_DAYS=5000 pg_up staging
+    check "a run with a short-lived certificate succeeds" 0 "$?"
+    check_out "the renewal is reported" "the server certificate was renewed and the running server reloaded it"
+    check "the certificate changed" 1 "$([ "$before" != "$(tls_serial)" ] && echo 1 || echo 0)"
+    check "the running server still has TLS on" on "$(sql -c 'SHOW ssl')"
+}
+
+test_a_plaintext_staged_env_is_upgraded() {
+    printf 'MIGRATE_DATABASE_URL=postgresql://altune_prod_owner:abc@172.30.0.2:5432/altune_prod?sslmode=disable\nAPP_ROLE=altune_prod_app\n' >"$WORK/api/.env.migrate.production.pg"
+    pg_up prod
+    check "a run over a plaintext staged env succeeds" 0 "$?"
+    check "the staged URL now says require and keeps its password" 1 \
+        "$(grep -c '^MIGRATE_DATABASE_URL=postgresql://altune_prod_owner:abc@172.30.0.2:5432/altune_prod?sslmode=require$' "$WORK/api/.env.migrate.production.pg")"
+    check "the staged env keeps mode 600" 600 "$(mode "$WORK/api/.env.migrate.production.pg")"
+}
+
 build_image
-start_cluster "$CLUSTER" "$WORK/store"
+PG_TEST_TLS=1 start_cluster "$CLUSTER" "$WORK/store"
 setup_tree
 test_refusals
 test_first_run_creates_everything
@@ -180,6 +218,9 @@ test_second_run_changes_nothing
 test_lost_staged_env_resets_the_password
 test_a_moved_tier_needs_no_staged_env
 test_prod_gets_its_own_role_database_and_env
+test_tls_is_on_and_kept
+test_a_nearly_expired_certificate_is_renewed
+test_a_plaintext_staged_env_is_upgraded
 test_a_recreate_takes_a_fresh_base_backup
 test_a_failed_base_backup_fails_the_run
 

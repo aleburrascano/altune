@@ -79,7 +79,7 @@ ensure_env_file() {
     [ -f "$TEMPLATE" ] || { log "FAILED: $TEMPLATE not found"; exit 1; }
     (umask 077 && cp "$TEMPLATE" "$ENV_FILE_PATH")
     fill_generated "$ENV_FILE_PATH" DATABASE_URL \
-        "postgresql://$AUTH_ROLE:$(openssl rand -hex 24)@$PG_HOST:5432/$DATABASE?sslmode=disable"
+        "postgresql://$AUTH_ROLE:$(openssl rand -hex 24)@$PG_HOST:5432/$DATABASE?sslmode=require"
     fill_generated "$ENV_FILE_PATH" GOTRUE_JWT_SECRET "$(openssl rand -hex 32)"
     fill_generated "$ENV_FILE_PATH" GOTRUE_JWT_KEYS "$(new_signing_jwk)"
     log "created $ENV_FILE_PATH (mode 600) from $TEMPLATE with a new signing key; fill each __SET_ON_VM__ value in it"
@@ -87,6 +87,17 @@ ensure_env_file() {
 
 env_value() {
     sed -n "s/^$1=//p" "$ENV_FILE_PATH" | head -1
+}
+
+require_tls_for_prod() {
+    [ "$TIER" = prod ] || return 0
+    grep -q '^DATABASE_URL=.*sslmode=disable' "$ENV_FILE_PATH" || return 0
+    local tmp
+    tmp=$(umask 077 && mktemp "$ENV_FILE_PATH.XXXXXX")
+    sed -E '/^DATABASE_URL=/ s/sslmode=disable/sslmode=require/' "$ENV_FILE_PATH" >"$tmp"
+    chmod --reference="$ENV_FILE_PATH" "$tmp"
+    mv "$tmp" "$ENV_FILE_PATH"
+    log "DATABASE_URL in $ENV_FILE_PATH now says sslmode=require (it said disable, which the prod roles refuse)"
 }
 
 check_env_file() {
@@ -155,6 +166,7 @@ require_command docker
 ensure_secrets_dir
 require_pg_running
 ensure_env_file
+require_tls_for_prod
 check_env_file
 apply_database_role
 use_compose_file deploy/compose.gotrue.yml

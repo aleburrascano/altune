@@ -211,6 +211,10 @@ do_check() {
     FAILED=0
     APP_USER=$(app_user_for "$MIGRATE_DATABASE_URL")
     expect_value "$APP_ENV_FILE DATABASE_URL user is the app role" "$APP_USER" "$(url_user "$APP_URL")"
+    if [ "$TIER" = production ]; then
+        expect_value "the app connection is encrypted (prod must use TLS)" t \
+            "$(app_psql -c 'SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()')"
+    fi
     expect_value "the app URL and the migrator URL differ" yes "$([ "$APP_URL" != "$MIGRATE_DATABASE_URL" ] && echo yes || echo no)"
     expect_value "the connection runs as the app role" "$APP_ROLE" "$(app_psql -c 'SELECT current_user')"
     expect_value "the app role can read tracks" t "$(app_psql -c 'SELECT count(*) >= 0 FROM public.tracks')"
