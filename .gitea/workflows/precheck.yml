@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   precheck:
-    runs-on: precheck
+    runs-on: host
     timeout-minutes: 45
     steps:
       - name: precheck
