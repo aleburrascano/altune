@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 
 describe('audioStreamUrl', () => {
-  it('builds the fallback stream URL from apiBase and the trackId', () => {
+  it('builds the fallback stream URL from the client base and the trackId', () => {
     expect(audioStreamUrl(asTrackId('t1'))).toBe(`${TEST_API_BASE}/v1/tracks/t1/audio`);
   });
 

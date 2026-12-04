@@ -3,6 +3,7 @@ import * as ReactNative from 'react-native';
 import { createAppTelemetry, installTelemetry, stopTelemetry } from '@shared/telemetry';
 import { __http } from '@testing/doubles/fetch.js';
 import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
+import { sendTestTelemetry } from '@testing/testApi';
 
 const WARM_UP_TIMEOUT_MS = 30000;
 
@@ -29,7 +30,7 @@ export function warmUpFirstRender(warmUp: () => Promise<void>): void {
   requireLazyExportsWhileTheTestFileImportsNotInsideTheTimedHook();
 
   beforeAll(async () => {
-    installTelemetry(createAppTelemetry({ store: memoryOutboxStore() }));
+    installTelemetry(createAppTelemetry({ store: memoryOutboxStore(), send: sendTestTelemetry }));
     try {
       await warmUp();
     } finally {
