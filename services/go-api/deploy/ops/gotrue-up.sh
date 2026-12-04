@@ -120,9 +120,9 @@ apply_database_role() {
         exit 1
     fi
     {
-        printf "\\\\set auth_role '%s'\n" "$AUTH_ROLE"
-        printf "\\\\set owner_role '%s'\n" "$OWNER_ROLE"
-        printf "\\\\set pw '%s'\n" "$password"
+        printf 'SET standard_conforming_strings = on;\n'
+        printf "SELECT set_config('altune.auth_role', '%s', false), set_config('altune.owner_role', '%s', false), set_config('altune.auth_password', '%s', false);\n" \
+            "${AUTH_ROLE//\'/\'\'}" "${OWNER_ROLE//\'/\'\'}" "${password//\'/\'\'}"
         cat "$ROLE_SQL"
     } | pg_psql -d "$DATABASE" >/dev/null
     log "$AUTH_ROLE owns the auth schema in $DATABASE and $OWNER_ROLE can read it"
