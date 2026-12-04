@@ -37,11 +37,19 @@ describe('RootLayout — the app builds its own auth client at startup', () => {
   });
 });
 
+function keepGlobalFetch(): () => void {
+  const fetchBefore = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
+  return () => {
+    if (fetchBefore !== undefined) Object.defineProperty(globalThis, 'fetch', fetchBefore);
+  };
+}
+
 function afterStartupWith<T>(env: Record<string, string>, read: () => T): T {
   const previous = Object.fromEntries(
     Object.keys(env).map((name) => [name, publicEnv(process.env[name])]),
   );
   Object.assign(process.env, env);
+  const restoreFetchTheAppReplaces = keepGlobalFetch();
   let value!: T;
   try {
     jest.isolateModules(() => {
@@ -49,6 +57,7 @@ function afterStartupWith<T>(env: Record<string, string>, read: () => T): T {
       value = read();
     });
   } finally {
+    restoreFetchTheAppReplaces();
     for (const [name, before] of Object.entries(previous)) {
       if (before === undefined) delete process.env[name];
       else process.env[name] = before;

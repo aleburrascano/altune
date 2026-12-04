@@ -37,6 +37,8 @@ if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
   });
 }
 
+require('./testServices');
+
 function resetLogger() {
   require('./fakes/log/inMemoryLogger').restoreConsole();
 }
