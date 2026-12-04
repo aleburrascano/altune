@@ -1,0 +1,1 @@
+The in-house Postgres image `altune-pg`: its Dockerfile, `postgresql.conf`, `pg_hba.conf`, and `tls-setup.sh`, which makes the server's TLS key and certificate in the `altune-pg-tls` volume. `deploy/ops/pg-up.sh` builds and starts it.
