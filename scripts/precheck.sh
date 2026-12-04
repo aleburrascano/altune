@@ -541,6 +541,9 @@ fi
 if touches '^scripts/(__tests__/(precheck|acq-debug|temp-cleanup)\.test\.sh|ci/deploy-web-smoke\.sh)$'; then
   mapfile -t script_tests < <(printf '%s\n' "${script_tests[@]}" scripts/__tests__/temp-cleanup.test.sh | sort -u)
 fi
+if touches '^(services/go-api/deploy/Caddyfile|\.gitea/workflows/deploy-web\.yml)$'; then
+  mapfile -t script_tests < <(printf '%s\n' "${script_tests[@]}" scripts/ci/__tests__/deploy-web-hosts-check.test.sh | sort -u)
+fi
 while IFS= read -r skill_scripts; do
   [ -n "$skill_scripts" ] || continue
   mapfile -t script_tests < <(printf '%s\n' "${script_tests[@]}" "$skill_scripts"__tests__/*.test.sh | sort -u)

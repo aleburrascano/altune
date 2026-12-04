@@ -15,8 +15,8 @@ env:
   REPO: /home/ubuntu/projects/altune
   VM: ubuntu@altune.duckdns.org
   VM_KEY: /home/ubuntu/.ssh/altune-prod.key
-  STAGING_URL: https://altune-staging.duckdns.org
-  PROD_URL: https://altune.duckdns.org
+  STAGING_HOSTS: altune-staging.duckdns.org staging.altune.app api-staging.altune.app
+  PROD_HOSTS: altune.duckdns.org altune.app api.altune.app www.altune.app
 
 jobs:
   deploy:
@@ -45,7 +45,7 @@ jobs:
 
       - name: smoke staging
         env:
-          BASE_URL: ${{ env.STAGING_URL }}
+          HOSTS: ${{ env.STAGING_HOSTS }}
           ENTRY: ${{ steps.staging_build.outputs.entry }}
           SHA: ${{ github.sha }}
         run: bash "$WT/scripts/ci/deploy-web-smoke.sh"
@@ -72,7 +72,7 @@ jobs:
       - name: smoke prod
         id: smoke_prod
         env:
-          BASE_URL: ${{ env.PROD_URL }}
+          HOSTS: ${{ env.PROD_HOSTS }}
           ENTRY: ${{ steps.prod_build.outputs.entry }}
           SHA: ${{ github.sha }}
         run: bash "$WT/scripts/ci/deploy-web-smoke.sh"
@@ -92,7 +92,7 @@ jobs:
           entry=$(ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$VM" \
             "grep -oE '_expo/static/js/web/entry-[0-9a-f]+\\.js' ~/altune-web/prod/current/index.html | head -1")
           [ -n "$entry" ] || { echo "::error::rolled-back release $prev has no entry bundle in index.html"; exit 1; }
-          BASE_URL=$PROD_URL ENTRY=$entry SHA=$prev bash "$WT/scripts/ci/deploy-web-smoke.sh"
+          HOSTS=$PROD_HOSTS ENTRY=$entry SHA=$prev bash "$WT/scripts/ci/deploy-web-smoke.sh"
           echo "::warning::prod smoke failed for ${{ github.sha }}; prod is rolled back to $prev and its smoke passed"
 
       - name: clean up
