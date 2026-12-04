@@ -1,5 +1,4 @@
 import { appVersion } from '@shared/device';
-import { setLogger } from '@shared/log';
 import { flushOutbox } from '@shared/telemetry';
 
 import { TEST_API_BASE, httpAuthPort } from '@testing/testApi';
@@ -77,10 +76,6 @@ describe('reportSignInFailure: the anonymous pre-session report', () => {
 });
 
 describe('reportSignInFailure', () => {
-  afterEach(() => {
-    setLogger();
-  });
-
   it('logs a warning with the reason and error detail when the report is not delivered', async () => {
     fetchMock.mockRejectedValue(new Error('offline'));
     const logs = recordLogs();

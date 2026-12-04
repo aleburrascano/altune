@@ -6,7 +6,7 @@ import {
   writeDocumentAtomically,
   type SchemaSpec,
 } from '@shared/files';
-import { setLogger } from '@shared/log';
+import { captureWarnings } from '@testing/fakes/log/inMemoryLogger';
 import { partialOf } from '@testing/typedDoubles';
 import {
   createMemoryFileStore,
@@ -24,12 +24,7 @@ beforeEach(() => {
   store = createMemoryFileStore();
   dir = store.openDirectory('docs');
   dir.create();
-  warn = jest.fn();
-  setLogger({ warn, error: jest.fn() });
-});
-
-afterEach(() => {
-  setLogger();
+  warn = captureWarnings();
 });
 
 function read() {

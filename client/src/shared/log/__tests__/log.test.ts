@@ -1,4 +1,4 @@
-import { consoleLogger, entryOf, error, setLogger, warn } from '@shared/log';
+import { consoleLogger, entryOf, error, warn } from '@shared/log';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import type { LoggedLine } from '@testing/fakes/log/inMemoryLogger';
 
@@ -15,40 +15,28 @@ function sinkRecording(lines: LoggedLine[]): Pick<Console, 'warn' | 'error'> {
 
 describe('warn', () => {
   it('hands the message and every detail, unchanged, to the logger the app set', () => {
-    const lines: LoggedLine[] = [];
+    const logs = recordLogs();
     const cause = new Error('boom');
-    setLogger(consoleLogger(sinkRecording(lines)));
 
     warn('[area] something failed', { status: 503 }, cause);
 
-    expect(lines).toEqual([['[area] something failed', { status: 503 }, cause]]);
+    expect(logs.warnings).toEqual([['[area] something failed', { status: 503 }, cause]]);
   });
 
   it('passes no detail the caller did not give', () => {
-    const lines: LoggedLine[] = [];
-    setLogger(consoleLogger(sinkRecording(lines)));
+    const logs = recordLogs();
 
     warn('[area] bare message');
 
-    expect(lines).toEqual([['[area] bare message']]);
+    expect(logs.warnings).toEqual([['[area] bare message']]);
   });
 
-  it('stops reaching a logger once another is set', () => {
-    const first = recordLogs();
-    const second = recordLogs();
+  it('writes to the sink a console logger was given', () => {
+    const lines: LoggedLine[] = [];
 
-    warn('[area] after the swap');
+    consoleLogger(sinkRecording(lines)).warn('[area] to the sink');
 
-    expect(first.warnings).toEqual([]);
-    expect(second.warnings).toEqual([['[area] after the swap']]);
-  });
-
-  it('goes back to the console when set with no logger', () => {
-    const logs = recordLogs();
-    setLogger();
-
-    expect(() => warn('[log] the console logger is back (expected in this test)')).not.toThrow();
-    expect(logs.warnings).toEqual([]);
+    expect(lines).toEqual([['[area] to the sink']]);
   });
 });
 
@@ -78,12 +66,11 @@ describe('error', () => {
   });
 
   it('goes to the console error sink by default', () => {
-    const lines: LoggedLine[] = [];
-    setLogger(consoleLogger(sinkRecording(lines)));
+    const logs = recordLogs();
 
     error('[area] render failed');
 
-    expect(lines).toEqual([['[area] render failed']]);
+    expect(logs.errors).toEqual([['[area] render failed']]);
   });
 });
 

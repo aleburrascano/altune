@@ -57,7 +57,7 @@ function installStoppedTelemetry() {
 }
 
 function resetLogger() {
-  require('../src/shared/log').setLogger();
+  require('./fakes/log/inMemoryLogger').restoreConsole();
 }
 
 function resetAppStateSource() {

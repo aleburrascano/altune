@@ -1,7 +1,7 @@
 import type * as signOutCleanup from '@shared/session';
 import { asUserId } from '@shared/catalog';
-import type { Logger } from '@shared/log';
-import { partialOf, presentOrFail } from '@testing/typedDoubles';
+import { captureWarnings } from '@testing/fakes/log/inMemoryLogger';
+import { presentOrFail } from '@testing/typedDoubles';
 import type * as authDoor from '@shared/auth';
 import { authClientOver } from '@testing/fakeAuthClient';
 
@@ -14,8 +14,7 @@ interface Modules {
 function freshModules(getSession: () => Promise<unknown>): Modules {
   let modules!: Modules;
   jest.isolateModules(() => {
-    const warn = jest.fn();
-    jest.requireActual('@shared/log').setLogger(partialOf<Logger>({ warn }));
+    const warn = captureWarnings();
     const auth: typeof authDoor = jest.requireActual('@shared/auth');
     auth.installAuthClient(authClientOver({ getSession }));
     modules = {
