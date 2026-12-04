@@ -17,13 +17,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
 
 import { publicEnv } from '@/mobile/wiring/publicEnv';
-import {
-  appAuthParts,
-  AuthProvider,
-  createAppAuth,
-  createAuthClient,
-  createSessionExpiry,
-} from '@shared/auth';
+import { AuthProvider, createSessionExpiry } from '@shared/auth';
 import { createSessionLifecycle, SessionLifecycleProvider } from '@shared/session';
 import { installBuild, isPrerender, isWebPlatform, webOrigin } from '@shared/device';
 import type { AppSurface } from '@shared/apiConfig';
@@ -91,6 +85,7 @@ import { playerAudioReplacements } from '@/mobile/bridges/playerToAcquisition';
 import { playerPinnedAudio } from '@/mobile/bridges/playerToOffline';
 import { playerQueue } from '@/mobile/bridges/playerToQueue';
 import { createApis } from '@/mobile/wiring/apis';
+import { createRootAuth } from '@/mobile/wiring/rootAuth';
 import { createAppApiClient } from '@/mobile/wiring/appApiClient';
 import { createHttpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
 import { PlaybackShortcuts, SystemNavigationBar } from '@/mobile/view/platformExtras';
@@ -105,15 +100,10 @@ const sessionLifecycle = createSessionLifecycle({ warn });
 const { onIdentityChange, onSignOut } = sessionLifecycle;
 onSignOut(clearDetailHandoffs);
 const sessionExpiry = createSessionExpiry(sessionLifecycle);
-const appAuth = createAppAuth(
-  createAuthClient(
-    {
-      url: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_URL),
-      anonKey: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY),
-    },
-    appAuthParts(),
-  ),
-);
+const appAuth = createRootAuth({
+  url: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_URL),
+  anonKey: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY),
+});
 const apiClient = createAppApiClient(
   {
     apiUrl: publicEnv(process.env.EXPO_PUBLIC_API_URL),

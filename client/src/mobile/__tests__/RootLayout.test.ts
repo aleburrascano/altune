@@ -1,8 +1,7 @@
 import { Platform } from 'react-native';
 
-import { appAuthParts, createAuthClient } from '@shared/auth';
 import { testApiAuth, testExpiry } from '@testing/testServices';
-import { RootLayout } from '@/mobile';
+import { createRootAuth } from '@/mobile/wiring/rootAuth';
 import { createAppApiClient } from '@/mobile/wiring/appApiClient';
 import { publicEnv } from '@/mobile/wiring/publicEnv';
 
@@ -17,15 +16,11 @@ afterEach(() => {
 });
 
 describe('RootLayout — the app builds its own auth client at startup', () => {
-  it('builds the client with the app auth parts, whose requests give up at the fetch deadline', async () => {
-    expect(RootLayout).toEqual(expect.any(Function));
-    const { auth } = createAuthClient(
-      {
-        url: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_URL),
-        anonKey: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY),
-      },
-      appAuthParts(),
-    );
+  it('builds the root auth with the app auth parts, whose requests give up at the fetch deadline', async () => {
+    const { auth } = createRootAuth({
+      url: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_URL),
+      anonKey: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY),
+    });
     await auth.getSession();
     jest.useFakeTimers();
     __http.hang('POST /auth/v1/token');
