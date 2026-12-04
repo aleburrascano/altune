@@ -71,14 +71,104 @@ func NewBag(store Store) Bag { return Bag{Store: store} }
 func (b Bag) Valid() bool { return b.Store != nil }
 `
 
-func TestAnalyzer_FlagsOnlyConstructorSetCollaboratorsAndCollaboratorOptions(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "src", "collab")
+const optionsFixture = `package collab
+
+type XOption func(*Service)
+
+func UseStore(store Store) XOption { // want "option UseStore takes a collaborator"
+	return func(*Service) {}
+}
+
+func UseFetch(fetch func() ([]byte, error)) XOption { // want "option UseFetch takes a collaborator"
+	return func(*Service) {}
+}
+
+func UseNamedResult(store Store) (option XOption) { // want "option UseNamedResult takes a collaborator"
+	return func(*Service) {}
+}
+
+func UseMany(n int, stores ...Store) XOption { // want "option UseMany takes a collaborator"
+	return func(*Service) {}
+}
+
+func UseAll(stores ...Store) func(*Service) { // want "option UseAll takes a collaborator"
+	return func(*Service) {}
+}
+
+func UseUnnamed(Store) XOption { // want "option UseUnnamed takes a collaborator"
+	return func(*Service) {}
+}
+
+func UsePair(a, b Store) XOption { // want "option UsePair takes a collaborator" "option UsePair takes a collaborator"
+	return func(*Service) {}
+}
+
+func UseFifth(a int, b string, c bool, d float64, store Store) XOption { // want "option UseFifth takes a collaborator"
+	return func(*Service) {}
+}
+
+func UsePlain(n int, name string, rest ...string) XOption {
+	return func(*Service) {}
+}
+
+func UseTolerant(err error, v any) XOption {
+	return func(*Service) {}
+}
+
+type Maker struct{ Make func(Store) XOption }
+
+var Build func(Store) XOption
+
+func Describe(store Store) string { return store.Get() }
+
+func Wrap(store Store) func(int) { return func(int) {} }
+
+func Mutate(store Store) func(*Service, int) { return func(*Service, int) {} }
+
+func Each(do func()) {}
+
+func Twice(store Store) (XOption, error) { return nil, nil }
+`
+
+const skippedTestFileFixture = `package collab
+
+func withTestStore(store Store) func(*Service) { return func(*Service) {} }
+`
+
+const supportPackageFixture = `package optionstest
+
+type Store interface{ Get() string }
+
+type Service struct{}
+
+type Option func(*Service)
+
+func WithStore(store Store) Option { return func(*Service) {} }
+
+func UseStore(store Store) Option { return func(*Service) {} }
+`
+
+func writePackage(t *testing.T, root, name string, files map[string]string) {
+	t.Helper()
+	dir := filepath.Join(root, "src", name)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "collab.go"), []byte(fixture), 0o600); err != nil {
-		t.Fatal(err)
+	for file, source := range files {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(source), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
+}
 
-	analysistest.Run(t, filepath.Dir(filepath.Dir(dir)), collabcheck.Analyzer, "collab")
+func TestAnalyzer_FlagsOnlyConstructorSetCollaboratorsAndCollaboratorOptions(t *testing.T) {
+	root := t.TempDir()
+	writePackage(t, root, "collab", map[string]string{
+		"collab.go":       fixture,
+		"options.go":      optionsFixture,
+		"skipped_test.go": skippedTestFileFixture,
+	})
+	writePackage(t, root, "optionstest", map[string]string{"options.go": supportPackageFixture})
+
+	analysistest.Run(t, root, collabcheck.Analyzer, "collab", "optionstest")
 }

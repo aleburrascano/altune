@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
+	"altune/go-api/internal/search/searchtest"
 	apierror "altune/go-api/internal/shared/apierror"
 	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/clock"
@@ -320,7 +321,7 @@ func (s *recordingEventStore) Append(_ context.Context, e domain.InteractionEven
 }
 
 func buildSuggestRouter(t *testing.T, vocab *fakeVocabStore) chi.Router {
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Suggest: service.NewSuggestService(vocab)}), clock.Now)
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Suggest: service.NewSuggestService(vocab)}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
 	r.Mount("/discovery", h.Routes())
@@ -328,7 +329,7 @@ func buildSuggestRouter(t *testing.T, vocab *fakeVocabStore) chi.Router {
 }
 
 func buildEventRouter(t *testing.T, store *recordingEventStore) chi.Router {
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Event: memory.NewRecordEvent(t, store)}), clock.Now)
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Event: memory.NewRecordEvent(t, store)}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
 	r.Use(httpserver.MaxBodySize(1 << 20))
@@ -861,7 +862,7 @@ func TestSearchResultDTO_JSONNeverNullCollections(t *testing.T) {
 }
 
 func searchOnlyRouter(t *testing.T, svc *service.SearchService) chi.Router {
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Search: svc}), clock.Now)
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Search: svc}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
 	r.Mount("/discovery", h.Routes())
@@ -878,7 +879,7 @@ func TestSearch_RelatedGroupsReachTheWire(t *testing.T) {
 	provider := &fakeSearchProvider{name: domain.ProviderDeezer, results: []domain.SearchResult{artist}}
 
 	t.Run("no related groups leaves the key absent", func(t *testing.T) {
-		router := searchOnlyRouter(t, memory.NewSearchService(t, bg, []ports.SearchProvider{provider}, service.NewCircuitBreaker(clock.Now)))
+		router := searchOnlyRouter(t, searchtest.NewSearchService(t, bg, []ports.SearchProvider{provider}, service.NewCircuitBreaker(clock.Now)))
 
 		rec := discServe(t, router, http.MethodGet, "/discovery/search?q=nas&save_history=false", nil)
 
@@ -891,8 +892,8 @@ func TestSearch_RelatedGroupsReachTheWire(t *testing.T) {
 	})
 
 	t.Run("an artist's albums come back as a group with its items", func(t *testing.T) {
-		findRelated := memory.NewFindRelated(t, memory.RelatedArtistAlbums(stubContentProvider{provider: domain.ProviderDeezer}))
-		router := searchOnlyRouter(t, memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{provider}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Related = findRelated }))
+		findRelated := searchtest.NewFindRelated(t, searchtest.RelatedArtistAlbums(stubContentProvider{provider: domain.ProviderDeezer}))
+		router := searchOnlyRouter(t, searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{provider}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Related = findRelated }))
 
 		rec := discServe(t, router, http.MethodGet, "/discovery/search?q=nas&save_history=false", nil)
 
@@ -933,7 +934,7 @@ func TestSearch_OutcomeFollowsTheProviders(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			router := searchOnlyRouter(t, memory.NewSearchService(t, bg, c.providers, service.NewCircuitBreaker(clock.Now)))
+			router := searchOnlyRouter(t, searchtest.NewSearchService(t, bg, c.providers, service.NewCircuitBreaker(clock.Now)))
 
 			rec := discServe(t, router, http.MethodGet, "/discovery/search?q=hello&save_history=false", nil)
 
@@ -1018,8 +1019,8 @@ func (s *recordingVocabStore) written() []string {
 
 func buildQueryCapRouter(t *testing.T, p ports.SearchProvider, vocab ports.SpellingHintsStore) (chi.Router, *background.Tracker) {
 	bg := memory.NewTracker(t)
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = vocab })
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Search: svc}), clock.Now)
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = vocab })
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Search: svc}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
 	r.Mount("/discovery", h.Routes())
@@ -1110,8 +1111,8 @@ func buildQueryNormRouter(t *testing.T, history *fakeSearchHistoryRepo) chi.Rout
 			}),
 		)},
 	}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.History = history })
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Search: svc}), clock.Now)
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.History = history })
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Search: svc}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
 	r.Mount("/discovery", h.Routes())
@@ -1505,11 +1506,11 @@ func searchSlate(prefix string, n int) []domain.SearchResult {
 func pagingRouter(t *testing.T, provider ports.SearchProvider) chi.Router {
 	bg := memory.NewTracker(t)
 	down := &fakeSearchProvider{name: domain.ProviderITunes, err: context.DeadlineExceeded}
-	searchSvc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{provider, down}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
+	searchSvc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{provider, down}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
 		cache := &mapResultCache{entries: map[string][]domain.SearchResult{}}
 		c.ResultCache, c.HeldSlates = cache, cache
 	})
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Search: searchSvc}), clock.Now)
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Search: searchSvc}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
 	r.Mount("/discovery", h.Routes())
@@ -1659,10 +1660,10 @@ func TestHandleRecordEvent_NearMissUserTelemetryTypesAreRejected(t *testing.T) {
 func TestHandleSearch_CacheHitReflectsTheResultCache(t *testing.T) {
 	bg := memory.NewTracker(t)
 	provider := &fakeSearchProvider{name: domain.ProviderDeezer, results: searchSlate("c-", 3)}
-	searchSvc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{provider}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
+	searchSvc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{provider}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
 		c.ResultCache = &mapResultCache{entries: map[string][]domain.SearchResult{}}
 	})
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Search: searchSvc}), clock.Now)
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Search: searchSvc}), clock.Now)
 	router := chi.NewRouter()
 	router.Use(discAsTestUser)
 	router.Mount("/discovery", h.Routes())
@@ -1688,7 +1689,7 @@ func (l *recordingLogger) Enabled(context.Context, log.EnabledParameters) bool {
 }
 
 func buildClientEventRouter(t *testing.T, logger *recordingLogger) chi.Router {
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
 		Event:        memory.NewRecordEvent(t, &recordingEventStore{}),
 		ClientEvents: telemetry.NewClientEvents(clock.Now, "k", logger),
 	}), clock.Now)
@@ -1732,7 +1733,7 @@ func TestHandleRecordEvent_AnOldBuildThatSendsAnalyticsOffIsStillRecorded(t *tes
 
 func TestHandleRecordEvent_ClientEventSkippedWhenStoreFails(t *testing.T) {
 	logger := &recordingLogger{}
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
 		Event:        memory.NewRecordEvent(t, &recordingEventStore{err: context.DeadlineExceeded}),
 		ClientEvents: telemetry.NewClientEvents(clock.Now, "k", logger),
 	}), clock.Now)
@@ -1769,10 +1770,10 @@ func searchAsWarmUp(t *testing.T, store ports.UnreleasedStore, results []domain.
 	t.Helper()
 	bg := memory.NewTracker(t)
 	var jobs background.Tracker
-	svc := memory.MustUnreleased(service.NewUnreleasedService(service.NoGenius{}, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{}, memory.UnreleasedWiring(t, service.NoUnreleasedCache{}, memory.UnreleasedStored(store), memory.UnreleasedLifecycle(t.Context(), &jobs))))
+	svc := searchtest.MustUnreleased(service.NewUnreleasedService(service.NoGenius{}, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{}, searchtest.UnreleasedWiring(t, service.NoUnreleasedCache{}, searchtest.UnreleasedStored(store), searchtest.UnreleasedLifecycle(t.Context(), &jobs))))
 	p := &fakeSearchProvider{name: domain.ProviderDeezer, results: results}
-	searchSvc := memory.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{Search: searchSvc, Unreleased: svc}), clock.Now)
+	searchSvc := searchtest.NewSearchService(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now))
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Search: searchSvc, Unreleased: svc}), clock.Now)
 	r := chi.NewRouter()
 	r.Use(discAsTestUser)
 	r.Mount("/discovery", h.Routes())

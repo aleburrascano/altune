@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
+	"altune/go-api/internal/search/searchtest"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/ids"
 	"errors"
@@ -51,7 +52,7 @@ func rankedWithFavorites(t *testing.T, repo *memory.FakeFavoritesRepo, results [
 	t.Helper()
 	bg := memory.NewTracker(t)
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: results}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Favorites = repo })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Favorites = repo })
 	return searchFor(t, svc, memory.NewUser())
 }
 
@@ -138,7 +139,7 @@ func TestSearchLift_OneUsersFavoritesDoNotReorderTheCachedRankingOthersSee(t *te
 	bg := memory.NewTracker(t)
 	repo := favoritesRepoOf(memory.FavoriteOf(domain.ResultKindArtist, "Don Toliver", ""))
 	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: threeNoIdeaTracks()}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Favorites = repo; c.ResultCache = memory.NewFakeResultCache() })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Favorites = repo; c.ResultCache = memory.NewFakeResultCache() })
 
 	unlifted := []string{"Cover Band", "Some DJ", "Don Toliver"}
 	assertOrder(t, searchFor(t, svc, ids.SystemUserId()), unlifted)

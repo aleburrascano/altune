@@ -6,6 +6,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
+	"altune/go-api/internal/search/searchtest"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/ids"
@@ -21,7 +22,7 @@ import (
 )
 
 func TestNewDiscoveryHandler_RefusesANilClock(t *testing.T) {
-	h, err := handler.NewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{}), nil)
+	h, err := handler.NewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{}), nil)
 
 	if !errors.Is(err, domain.ErrHandlerClockRequired) || h != nil {
 		t.Fatalf("NewDiscoveryHandler(nil clock) = (%v, %v), want handler.ErrClockRequired and no handler", h, err)
@@ -42,7 +43,7 @@ func TestNewDiscoveryHandler_NamesEveryMissingService(t *testing.T) {
 }
 
 func TestNewDiscoveryHandler_RefusesOneMissingService(t *testing.T) {
-	services := memory.CompleteServices(t, handler.DiscoveryServices{})
+	services := searchtest.CompleteServices(t, handler.DiscoveryServices{})
 	services.ClientEvents = nil
 
 	_, err := handler.NewDiscoveryHandler(services, clock.Now)
@@ -53,7 +54,7 @@ func TestNewDiscoveryHandler_RefusesOneMissingService(t *testing.T) {
 }
 
 func TestDiscoveryHandler_AttachOwnershipRefusesNil(t *testing.T) {
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{}), clock.Now)
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{}), clock.Now)
 
 	if err := h.AttachOwnership(nil); !errors.Is(err, domain.ErrOwnershipRequired) {
 		t.Fatalf("AttachOwnership(nil) = %v, want handler.ErrOwnershipRequired", err)
@@ -73,7 +74,7 @@ func buildFrozenDefaultLimitsRouter(services handler.DiscoveryServices, middlewa
 func deezerSearchServices(t *testing.T) handler.DiscoveryServices {
 	bg := memory.NewTracker(t)
 	providers := []ports.SearchProvider{&fakeSearchProvider{name: domain.ProviderDeezer}}
-	return memory.CompleteServices(t, handler.DiscoveryServices{Search: memory.NewSearchService(t, bg, providers, service.NewCircuitBreaker(clock.Now))})
+	return searchtest.CompleteServices(t, handler.DiscoveryServices{Search: searchtest.NewSearchService(t, bg, providers, service.NewCircuitBreaker(clock.Now))})
 }
 
 func TestSearchRateLimit_RapidSearchesAreThrottled(t *testing.T) {
@@ -106,7 +107,7 @@ func TestSearchRateLimit_DefaultBudgetsThenRejects(t *testing.T) {
 		},
 		{
 			name:   "suggest",
-			router: buildFrozenDefaultLimitsRouter(memory.CompleteServices(t, handler.DiscoveryServices{Suggest: service.NewSuggestService(&fakeVocabStore{})})),
+			router: buildFrozenDefaultLimitsRouter(searchtest.CompleteServices(t, handler.DiscoveryServices{Suggest: service.NewSuggestService(&fakeVocabStore{})})),
 			path:   "/discovery/suggest?q=radio",
 			max:    handler.DefaultDiscoveryRateLimits.Suggest.Max,
 		},
@@ -127,7 +128,7 @@ func TestSearchRateLimit_DefaultBudgetsThenRejects(t *testing.T) {
 }
 
 func TestContentRateLimit_RapidLyricsRequestsAreThrottled(t *testing.T) {
-	router := buildFrozenDefaultLimitsRouter(memory.CompleteServices(t, handler.DiscoveryServices{}))
+	router := buildFrozenDefaultLimitsRouter(searchtest.CompleteServices(t, handler.DiscoveryServices{}))
 
 	var throttled *httptest.ResponseRecorder
 	count := 0
@@ -161,7 +162,7 @@ func TestContentRateLimit_OneBudgetSpansEveryContentRoute(t *testing.T) {
 
 func TestEventRateLimit_DefaultBudgetThenRejects(t *testing.T) {
 	router := buildFrozenDefaultLimitsRouter(
-		memory.CompleteServices(t, handler.DiscoveryServices{Event: memory.NewRecordEvent(t, &recordingEventStore{})}),
+		searchtest.CompleteServices(t, handler.DiscoveryServices{Event: memory.NewRecordEvent(t, &recordingEventStore{})}),
 		httpserver.MaxBodySize(1<<20),
 	)
 	body := discJsonBody(t, map[string]any{"type": "play"}).String()
@@ -178,8 +179,8 @@ func TestEventRateLimit_DefaultBudgetThenRejects(t *testing.T) {
 
 func TestSearchRateLimit_BudgetsArePerUserAndPerRoute(t *testing.T) {
 	bg := memory.NewTracker(t)
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{
-		Search:  memory.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
+		Search:  searchtest.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
 		Suggest: service.NewSuggestService(&fakeVocabStore{}),
 		RateLimits: handler.DiscoveryRateLimits{
 			Search:  handler.RequestLimit{Max: 2, Window: time.Hour},
@@ -204,8 +205,8 @@ func TestSearchRateLimit_BudgetsArePerUserAndPerRoute(t *testing.T) {
 func TestRequestLimit_BucketAdmitsBurstThenRefillsAtTheWindowRate(t *testing.T) {
 	bg := memory.NewTracker(t)
 	now := time.Unix(1_700_000_000, 0)
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{
-		Search:     memory.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
+		Search:     searchtest.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
 		RateLimits: handler.DiscoveryRateLimits{Search: handler.RequestLimit{Max: 2, Window: time.Minute}},
 	}), func() time.Time { return now })
 	r := chi.NewRouter()
@@ -256,8 +257,8 @@ var discAsTokenUser = signedInAs(func(token string) ids.UserId {
 
 func buildRateLimitedRouter(t *testing.T, limits handler.DiscoveryRateLimits) chi.Router {
 	bg := memory.NewTracker(t)
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{
-		Search:     memory.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
+		Search:     searchtest.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
 		RateLimits: limits,
 	}), clock.Now)
 	r := chi.NewRouter()
@@ -301,7 +302,7 @@ func TestUnmeteredUserRoutes_AreThrottledPerUser(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			historyRepo := &fakeSearchHistoryRepo{}
-			h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{
+			h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
 				History:      memory.NewListHistory(t, historyRepo),
 				ClearHistory: memory.NewClearHistory(t, historyRepo),
 				Favorites:    memory.NewFavorites(t, erroringFavoritesRepo{}),
@@ -336,8 +337,8 @@ func TestUnmeteredUserRoutes_AreThrottledPerUser(t *testing.T) {
 func TestSearchRateLimit_AdmitsAgainAfterWindowResets(t *testing.T) {
 	bg := memory.NewTracker(t)
 	now := time.Unix(1_700_000_000, 0)
-	h := handler.MustNewDiscoveryHandler(memory.CompleteServices(t, handler.DiscoveryServices{
-		Search:     memory.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
+		Search:     searchtest.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
 		RateLimits: handler.DiscoveryRateLimits{Search: handler.RequestLimit{Max: 1, Window: time.Minute}},
 	}), func() time.Time { return now })
 	r := chi.NewRouter()

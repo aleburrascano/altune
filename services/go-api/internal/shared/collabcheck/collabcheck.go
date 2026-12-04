@@ -14,7 +14,7 @@ import (
 
 var Analyzer = &analysis.Analyzer{
 	Name: "collabcheck",
-	Doc:  "reports a nil check on an interface or func field a constructor sets, and a With* option whose argument is an interface or func collaborator",
+	Doc:  "reports a nil check on an interface or func field a constructor sets, and an option func (one returning func(*T), or a With* builder) with an interface or func parameter",
 	Run:  run,
 
 	ResultType: reflect.TypeFor[struct{}](),
@@ -29,7 +29,9 @@ func run(pass *analysis.Pass) (any, error) {
 			case *ast.BinaryExpr:
 				reportNilCheck(pass, constructed, n)
 			case *ast.FuncDecl:
-				reportOption(pass, n)
+				if !isSupportPackage(pass) {
+					reportOption(pass, n)
+				}
 			}
 			return true
 		})
@@ -160,14 +162,57 @@ func isNil(pass *analysis.Pass, e ast.Expr) bool {
 }
 
 func reportOption(pass *analysis.Pass, fn *ast.FuncDecl) {
-	if !isOptionName(fn.Name.Name) || fn.Type.Params == nil || !returnsOption(pass, fn) {
+	obj, ok := pass.TypesInfo.Defs[fn.Name].(*types.Func)
+	if !ok {
 		return
 	}
-	for _, param := range fn.Type.Params.List {
-		if isCollaborator(pass.TypesInfo.TypeOf(param.Type)) {
-			pass.Reportf(param.Pos(), "option %s takes a collaborator: make it a required constructor parameter", fn.Name.Name)
+	sig, ok := obj.Type().(*types.Signature)
+	if !ok || !isOption(pass, fn, sig) {
+		return
+	}
+	params := sig.Params()
+	for i := range params.Len() {
+		param := params.At(i)
+		if isCollaborator(parameterType(sig, i)) {
+			pass.Reportf(reportPos(param, fn), "option %s takes a collaborator: make it a required constructor parameter", fn.Name.Name)
 		}
 	}
+}
+
+func isOption(pass *analysis.Pass, fn *ast.FuncDecl, sig *types.Signature) bool {
+	return returnsOptionFunc(sig) || isOptionName(fn.Name.Name) && returnsOption(pass, fn)
+}
+
+func parameterType(sig *types.Signature, i int) types.Type {
+	t := sig.Params().At(i).Type()
+	slice, isSlice := t.(*types.Slice)
+	if !sig.Variadic() || i != sig.Params().Len()-1 || !isSlice {
+		return t
+	}
+	return slice.Elem()
+}
+
+func reportPos(param *types.Var, fn *ast.FuncDecl) token.Pos {
+	if param.Pos().IsValid() {
+		return param.Pos()
+	}
+	return fn.Name.Pos()
+}
+
+func returnsOptionFunc(sig *types.Signature) bool {
+	if sig.Results().Len() != 1 {
+		return false
+	}
+	result, ok := sig.Results().At(0).Type().Underlying().(*types.Signature)
+	if !ok || result.Params().Len() != 1 || result.Results().Len() != 0 {
+		return false
+	}
+	_, isPointer := result.Params().At(0).Type().(*types.Pointer)
+	return isPointer
+}
+
+func isSupportPackage(pass *analysis.Pass) bool {
+	return strings.HasSuffix(pass.Pkg.Name(), "test")
 }
 
 func returnsOption(pass *analysis.Pass, fn *ast.FuncDecl) bool {

@@ -4,6 +4,7 @@ import (
 	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/service"
+	"altune/go-api/internal/search/searchtest"
 	"altune/go-api/internal/shared/errtest"
 	"errors"
 	"strings"
@@ -29,7 +30,7 @@ func trackTerm(term string, score float64) domain.SpellingHintsEntry {
 
 func correctedTo(t *testing.T, store *memory.FakeVocabularyStore, query string) string {
 	t.Helper()
-	result := memory.NewCorrection(t, store).Correct(t.Context(), query)
+	result := searchtest.NewCorrection(t, store).Correct(t.Context(), query)
 	if result == nil {
 		return ""
 	}
@@ -48,7 +49,7 @@ func TestCorrectTokens_PrefixLookupErrorDegrades(t *testing.T) {
 			return nil, nil
 		},
 	}
-	svc := memory.NewCorrection(t, store)
+	svc := searchtest.NewCorrection(t, store)
 
 	result := svc.CorrectAggressive(t.Context(), "kendrick humbel")
 	if result == nil || result.Corrected != "kendrick humble" {
@@ -132,7 +133,7 @@ func TestCorrect_MaxEditDistanceGrowsWithQueryLength(t *testing.T) {
 
 func TestCorrectAggressive_ManyTokenQueryIsBounded(t *testing.T) {
 	vocab := &memory.CtxRecordingVocab{}
-	svc := memory.NewCorrection(t, vocab)
+	svc := searchtest.NewCorrection(t, vocab)
 
 	hostile := strings.TrimSpace(strings.Repeat("zxqv ", 5000))
 	svc.CorrectAggressive(t.Context(), hostile)
@@ -149,7 +150,7 @@ func TestCorrectAggressive_ManyTokenQueryIsBounded(t *testing.T) {
 
 func TestCorrectAggressive_ShortMultiTokenQueryStillCorrectsEveryToken(t *testing.T) {
 	vocab := &memory.CtxRecordingVocab{}
-	svc := memory.NewCorrection(t, vocab)
+	svc := searchtest.NewCorrection(t, vocab)
 
 	svc.CorrectAggressive(t.Context(), "kendrik lamar humbel")
 
@@ -161,7 +162,7 @@ func TestCorrectAggressive_ShortMultiTokenQueryStillCorrectsEveryToken(t *testin
 func TestCorrect_DoesNotLogRawQueryText(t *testing.T) {
 	buf := memory.CaptureLogs(t)
 
-	svc := memory.NewCorrection(t, vocabOffering(trackTerm("humble", 0.8)))
+	svc := searchtest.NewCorrection(t, vocabOffering(trackTerm("humble", 0.8)))
 
 	result := svc.CorrectAggressive(t.Context(), "humbel")
 	if result == nil || result.Corrected != "humble" {
@@ -200,7 +201,7 @@ func TestVocabularyIngestor_RefusesAMissingStoreOrTracker(t *testing.T) {
 
 func TestCorrection_CorrectWholeQuery(t *testing.T) {
 	store := vocabOffering(domain.SpellingHintsEntry{Term: "Kendrick", TermNorm: "kendrick", Kind: domain.VocabKindArtist, MatchScore: 0.9})
-	s := memory.NewCorrection(t, store)
+	s := searchtest.NewCorrection(t, store)
 
 	got := s.Correct(t.Context(), "kendrik")
 	if got == nil || got.Corrected != "Kendrick" {
@@ -218,17 +219,17 @@ func TestCorrection_WholeQueryErrorOrEmptyIsNil(t *testing.T) {
 			return nil, errors.New("redis down")
 		},
 	}
-	if got := memory.NewCorrection(t, erroring).Correct(t.Context(), "kendrik"); got != nil {
+	if got := searchtest.NewCorrection(t, erroring).Correct(t.Context(), "kendrik"); got != nil {
 		t.Errorf("store error must degrade to nil, got %+v", got)
 	}
 	empty := &memory.FakeVocabularyStore{}
-	if got := memory.NewCorrection(t, empty).Correct(t.Context(), "kendrik"); got != nil {
+	if got := searchtest.NewCorrection(t, empty).Correct(t.Context(), "kendrik"); got != nil {
 		t.Errorf("no candidates must yield nil, got %+v", got)
 	}
 }
 
 func TestCorrection_TokenPathSingleTokenIsNil(t *testing.T) {
-	s := memory.NewCorrection(t, &memory.FakeVocabularyStore{})
+	s := searchtest.NewCorrection(t, &memory.FakeVocabularyStore{})
 	if got := s.CorrectAggressive(t.Context(), "kendrik"); got != nil {
 		t.Errorf("single-token aggressive miss = %+v, want nil", got)
 	}
@@ -249,7 +250,7 @@ func TestCorrection_TokenPathPrefixErrorDegrades(t *testing.T) {
 			return []domain.SpellingHintsEntry{{Term: "Lamar", TermNorm: "lamar", Kind: domain.VocabKindArtist, MatchScore: 1}}, nil
 		},
 	}
-	s := memory.NewCorrection(t, store)
+	s := searchtest.NewCorrection(t, store)
 	got := s.CorrectAggressive(t.Context(), "kendrik lamar")
 	if got == nil || got.Corrected != "kendrick lamar" {
 		t.Fatalf("aggressive = %+v, want token-corrected \"kendrick lamar\"", got)

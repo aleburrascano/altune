@@ -1,6 +1,7 @@
-package memory
+package searchtest
 
 import (
+	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/background"
@@ -8,22 +9,22 @@ import (
 	"altune/go-api/internal/shared/ids"
 )
 
-func NewSearchService(t TB, bg *background.Tracker, providers []ports.SearchProvider, breaker *service.CircuitBreaker) *service.SearchService {
+func NewSearchService(t memory.TB, bg *background.Tracker, providers []ports.SearchProvider, breaker *service.CircuitBreaker) *service.SearchService {
 	t.Helper()
 	return NewSearchServiceConfigured(t, bg, providers, breaker, func(*service.Collaborators) {}, service.SearchSettings{})
 }
 
-func NewSearchServiceSettings(t TB, bg *background.Tracker, providers []ports.SearchProvider, breaker *service.CircuitBreaker, settings service.SearchSettings) *service.SearchService {
+func NewSearchServiceSettings(t memory.TB, bg *background.Tracker, providers []ports.SearchProvider, breaker *service.CircuitBreaker, settings service.SearchSettings) *service.SearchService {
 	t.Helper()
 	return NewSearchServiceConfigured(t, bg, providers, breaker, func(*service.Collaborators) {}, settings)
 }
 
-func NewSearchServiceWith(t TB, bg *background.Tracker, providers []ports.SearchProvider, breaker *service.CircuitBreaker, with func(*service.Collaborators)) *service.SearchService {
+func NewSearchServiceWith(t memory.TB, bg *background.Tracker, providers []ports.SearchProvider, breaker *service.CircuitBreaker, with func(*service.Collaborators)) *service.SearchService {
 	t.Helper()
 	return NewSearchServiceConfigured(t, bg, providers, breaker, with, service.SearchSettings{})
 }
 
-func NewSearchServiceConfigured(t TB, bg *background.Tracker, providers []ports.SearchProvider, breaker *service.CircuitBreaker, with func(*service.Collaborators), settings service.SearchSettings) *service.SearchService {
+func NewSearchServiceConfigured(t memory.TB, bg *background.Tracker, providers []ports.SearchProvider, breaker *service.CircuitBreaker, with func(*service.Collaborators), settings service.SearchSettings) *service.SearchService {
 	t.Helper()
 	collaborators := service.AbsentCollaborators()
 	with(&collaborators)
@@ -59,7 +60,7 @@ func UseMBIDIndex(i ports.MBIDIndex) ArtworkPart {
 	return func(p *artworkParts) { p.mbidIndex = i }
 }
 
-func NewArtworkFill(t TB, bg *background.Tracker, parts ...ArtworkPart) *service.ArtworkFiller {
+func NewArtworkFill(t memory.TB, bg *background.Tracker, parts ...ArtworkPart) *service.ArtworkFiller {
 	t.Helper()
 	p := artworkParts{
 		lookup:     service.NoLookup{},
@@ -79,7 +80,7 @@ func NewArtworkFill(t TB, bg *background.Tracker, parts ...ArtworkPart) *service
 	return filler
 }
 
-func newPendingFiller(t TB, identities ports.IdentityStore, bg *background.Tracker) *service.ArtworkFiller {
+func newPendingFiller(t memory.TB, identities ports.IdentityStore, bg *background.Tracker) *service.ArtworkFiller {
 	t.Helper()
 	pending, err := service.NewPendingFiller(identities, bg)
 	if err != nil {
@@ -88,7 +89,7 @@ func newPendingFiller(t TB, identities ports.IdentityStore, bg *background.Track
 	return pending
 }
 
-func NewCorrection(t TB, vocab ports.SpellingHintsReader) *service.CorrectionService {
+func NewCorrection(t memory.TB, vocab ports.SpellingHintsReader) *service.CorrectionService {
 	t.Helper()
 	svc, err := service.NewCorrectionService(vocab)
 	if err != nil {
@@ -97,7 +98,7 @@ func NewCorrection(t TB, vocab ports.SpellingHintsReader) *service.CorrectionSer
 	return svc
 }
 
-func NewHistoryRecorder(t TB, repo ports.HistoryWriter) *service.RecordSearchHistoryService {
+func NewHistoryRecorder(t memory.TB, repo ports.HistoryWriter) *service.RecordSearchHistoryService {
 	t.Helper()
 	svc, err := service.NewRecordSearchHistoryService(repo, clock.Now, ids.Real)
 	if err != nil {

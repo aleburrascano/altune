@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
+	"altune/go-api/internal/search/searchtest"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/errtest"
 	"context"
@@ -31,7 +32,7 @@ func TestService_Execute_ZeroResultsTriggersCorrection(t *testing.T) {
 			"humble": {memory.DeezerTrack("HUMBLE.", "Kendrick Lamar", 80)},
 		},
 	}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = humbleVocab() })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = humbleVocab() })
 
 	out := runSearch(t, svc, "humbel")
 	bg.Wait()
@@ -56,7 +57,7 @@ func TestService_Execute_CorrectedResultsNeverCached(t *testing.T) {
 		},
 	}
 	cache := memory.NewFakeResultCache()
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = humbleVocab(); c.ResultCache = cache })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = humbleVocab(); c.ResultCache = cache })
 
 	out := runSearch(t, svc, "humbel")
 	bg.Wait()
@@ -118,7 +119,7 @@ func TestService_Execute_CorrectionKeepsFirstPassProviderFailure(t *testing.T) {
 			"humble": {memory.Track("HUMBLE.", "Kendrick Lamar", domain.ProviderITunes)},
 		},
 	}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{failsOriginal, healthy}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = humbleVocab() })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{failsOriginal, healthy}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = humbleVocab() })
 
 	out := runSearch(t, svc, "humbel")
 	bg.Wait()
@@ -144,7 +145,7 @@ func TestService_Execute_TotalOutageSkipsCorrection(t *testing.T) {
 	deezer := &memory.CountingProvider{Provider: domain.ProviderDeezer, Err: outage}
 	itunes := &memory.CountingProvider{Provider: domain.ProviderITunes, Err: outage}
 	vocab := humbleVocab()
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{deezer, itunes}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = vocab })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{deezer, itunes}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = vocab })
 
 	out := runSearch(t, svc, "humbel")
 	bg.Wait()
@@ -168,7 +169,7 @@ func TestService_Execute_NoCorrectionKeepsFanOutStatuses(t *testing.T) {
 	bg := memory.NewTracker(t)
 	failing := &memory.FakeProvider{Provider: domain.ProviderDeezer, Err: errors.New("boom")}
 	empty := &memory.QueryFakeProvider{Provider: domain.ProviderITunes}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{failing, empty}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = &memory.FakeVocabularyStore{} })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{failing, empty}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = &memory.FakeVocabularyStore{} })
 
 	out := runSearch(t, svc, "humbel")
 	bg.Wait()
@@ -193,7 +194,7 @@ func TestService_Execute_ResultsDoNotTriggerCorrection(t *testing.T) {
 			"humble": {memory.DeezerTrack("HUMBLE.", "Kendrick Lamar", 80)},
 		},
 	}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = store })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = store })
 
 	out := runSearch(t, svc, "humble")
 	bg.Wait()
@@ -213,7 +214,7 @@ func TestService_Execute_NoCorrectionCandidateReturnsEmpty(t *testing.T) {
 	bg := memory.NewTracker(t)
 	store := &memory.FakeVocabularyStore{}
 	p := &memory.QueryFakeProvider{Provider: domain.ProviderDeezer}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = store })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = store })
 
 	out := runSearch(t, svc, "humbel")
 	bg.Wait()
@@ -229,7 +230,7 @@ func TestService_Execute_NoCorrectionCandidateReturnsEmpty(t *testing.T) {
 func TestService_Execute_CorrectedSearchAlsoEmptyReturnsEmpty(t *testing.T) {
 	bg := memory.NewTracker(t)
 	p := &memory.QueryFakeProvider{Provider: domain.ProviderDeezer}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = humbleVocab() })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = humbleVocab() })
 
 	out := runSearch(t, svc, "humbel")
 	bg.Wait()
@@ -253,7 +254,7 @@ func TestService_Execute_ExactVocabMatchNotCorrected(t *testing.T) {
 		},
 	}
 	p := &memory.QueryFakeProvider{Provider: domain.ProviderDeezer}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = store })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = store })
 
 	out := runSearch(t, svc, "humble")
 	bg.Wait()
@@ -277,7 +278,7 @@ func TestService_Correcting_DoesNotLogRawQueryText(t *testing.T) {
 			"humble": {memory.DeezerTrack("HUMBLE.", "Kendrick Lamar", 80)},
 		},
 	}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = humbleVocab() })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = humbleVocab() })
 	runSearch(t, svc, raw)
 	bg.Wait()
 
@@ -303,7 +304,7 @@ func TestCorrectTokens_DoesNotLogRawTokenText(t *testing.T) {
 			return nil, nil
 		},
 	}
-	svc := memory.NewCorrection(t, store)
+	svc := searchtest.NewCorrection(t, store)
 
 	result := svc.CorrectAggressive(t.Context(), "kendrick humbel")
 	if result == nil || result.Corrected != "kendrick humble" {
@@ -336,7 +337,7 @@ func TestService_Execute_CorrectionRunsUnderADeadline(t *testing.T) {
 	bg := memory.NewTracker(t)
 	vocab := &memory.CtxRecordingVocab{}
 	empty := &memory.FakeProvider{Provider: domain.ProviderDeezer}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{empty}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = &deadlineRecordingVocab{rec: vocab} })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{empty}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.Vocabulary = &deadlineRecordingVocab{rec: vocab} })
 	query, err := domain.NewSearchQuery("kendrik lamar", map[domain.ResultKind]bool{domain.ResultKindArtist: true}, 10)
 	if err != nil {
 		t.Fatalf("NewSearchQuery: %v", err)

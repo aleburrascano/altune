@@ -5,6 +5,7 @@ import (
 	"altune/go-api/internal/search/internal/domain"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
+	"altune/go-api/internal/search/searchtest"
 	"altune/go-api/internal/shared/clock"
 	"context"
 	"errors"
@@ -17,7 +18,7 @@ func TestService_ResultCache_HitSkipsProvidersAndIsCrossUser(t *testing.T) {
 	bg := memory.NewTracker(t)
 	p := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
 	cache := memory.NewFakeResultCache()
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ResultCache = cache })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ResultCache = cache })
 
 	out1 := runSearch(t, svc, "humble")
 	if p.Calls != 1 {
@@ -49,7 +50,7 @@ func TestService_ResultCache_SymbolOnlyQueriesBypassCache(t *testing.T) {
 		},
 	}
 	cache := memory.NewFakeResultCache()
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ResultCache = cache })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ResultCache = cache })
 
 	out1 := runSearch(t, svc, "!!!")
 	out2 := runSearch(t, svc, "†††")
@@ -70,7 +71,7 @@ func TestService_ResultCache_PartialNotCached(t *testing.T) {
 	good := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
 	bad := &memory.CountingProvider{Provider: domain.ProviderITunes, Err: errors.New("boom")}
 	cache := memory.NewFakeResultCache()
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{good, bad}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ResultCache = cache })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{good, bad}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ResultCache = cache })
 
 	out := runSearch(t, svc, "humble")
 	if !out.Partial {
@@ -108,7 +109,7 @@ func (c *fakeProviderCache) Set(_ context.Context, provider domain.ProviderName,
 func TestService_ProviderCache_ReusesEachProvidersAnswer(t *testing.T) {
 	bg := memory.NewTracker(t)
 	p := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ProviderCache = newFakeProviderCache() })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ProviderCache = newFakeProviderCache() })
 
 	runSearch(t, svc, "humble")
 	out := runSearch(t, svc, "humble")
@@ -128,7 +129,7 @@ func TestService_ProviderCache_OnlyTheFailedProviderIsAskedAgain(t *testing.T) {
 	bg := memory.NewTracker(t)
 	good := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
 	bad := &memory.CountingProvider{Provider: domain.ProviderITunes, Err: errors.New("boom")}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{good, bad}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ProviderCache = newFakeProviderCache() })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{good, bad}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ProviderCache = newFakeProviderCache() })
 
 	runSearch(t, svc, "humble")
 	runSearch(t, svc, "humble")
@@ -144,7 +145,7 @@ func TestService_ProviderCache_OnlyTheFailedProviderIsAskedAgain(t *testing.T) {
 func TestService_ProviderCache_EmptyAnswerIsCached(t *testing.T) {
 	bg := memory.NewTracker(t)
 	p := &memory.CountingProvider{Provider: domain.ProviderDeezer}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ProviderCache = newFakeProviderCache() })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ProviderCache = newFakeProviderCache() })
 
 	runSearch(t, svc, "qwzxv")
 	runSearch(t, svc, "qwzxv")
@@ -158,7 +159,7 @@ func TestService_ProviderCache_ServesWhileBreakerIsOpen(t *testing.T) {
 	bg := memory.NewTracker(t)
 	p := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
 	breaker := service.NewCircuitBreaker(clock.Now)
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, breaker, func(c *service.Collaborators) { c.ProviderCache = newFakeProviderCache() })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, breaker, func(c *service.Collaborators) { c.ProviderCache = newFakeProviderCache() })
 
 	runSearch(t, svc, "humble")
 	openBreaker(t, breaker, domain.ProviderDeezer)
@@ -173,7 +174,7 @@ func TestService_ProviderCache_ServesWhileBreakerIsOpen(t *testing.T) {
 func TestService_ProviderCache_KeyedByQueryAndKinds(t *testing.T) {
 	bg := memory.NewTracker(t)
 	p := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ProviderCache = newFakeProviderCache() })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ProviderCache = newFakeProviderCache() })
 
 	runSearch(t, svc, "humble")
 	runSearch(t, svc, "  HUMBLE ")
@@ -195,7 +196,7 @@ func TestService_ProviderCache_SymbolOnlyQueriesBypassIt(t *testing.T) {
 	bg := memory.NewTracker(t)
 	p := &memory.CountingProvider{Provider: domain.ProviderDeezer}
 	cache := newFakeProviderCache()
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ProviderCache = cache })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ProviderCache = cache })
 
 	runSearch(t, svc, "!!!")
 	runSearch(t, svc, "†††")
@@ -208,7 +209,7 @@ func TestService_ProviderCache_SymbolOnlyQueriesBypassIt(t *testing.T) {
 func TestInspectSearch_BypassesProviderCache(t *testing.T) {
 	bg := memory.NewTracker(t)
 	p := &memory.CountingProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
-	svc := memory.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ProviderCache = newFakeProviderCache() })
+	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) { c.ProviderCache = newFakeProviderCache() })
 
 	runSearch(t, svc, "humble")
 	q, err := domain.NewSearchQuery("humble", domain.AllKinds(), 10)

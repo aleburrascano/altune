@@ -1,6 +1,7 @@
-package memory
+package searchtest
 
 import (
+	"altune/go-api/internal/search/internal/adapters/memory"
 	"altune/go-api/internal/search/internal/ports"
 	"altune/go-api/internal/search/internal/service"
 	"altune/go-api/internal/shared/background"
@@ -10,7 +11,7 @@ import (
 
 type UnreleasedPart func(*service.Wiring)
 
-func UnreleasedWiring(t TB, cache ports.UnreleasedCache, parts ...UnreleasedPart) service.Wiring {
+func UnreleasedWiring(t memory.TB, cache ports.UnreleasedCache, parts ...UnreleasedPart) service.Wiring {
 	t.Helper()
 	storage, err := service.NewCachedStorage(cache)
 	if err != nil {
