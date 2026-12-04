@@ -94,6 +94,14 @@ altune-staging.duckdns.org, staging.altune.app, api-staging.altune.app {
 		reverse_proxy altune-staging-overseer:8090
 	}
 
+	@gotrueAdmin path /auth/v1/admin /auth/v1/admin/*
+	handle @gotrueAdmin {
+		respond 404
+	}
+	handle_path /auth/v1/* {
+		reverse_proxy altune-staging-gotrue:9999
+	}
+
 	@playlistDetail {
 		path_regexp ^/library/playlist/[^/]+$
 		file {

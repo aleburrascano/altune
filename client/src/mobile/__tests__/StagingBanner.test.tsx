@@ -10,7 +10,8 @@ import { RootLayout } from '@/mobile';
 import { StagingBanner } from '@/mobile/view/StagingBanner';
 import { publicEnv } from '@/mobile/wiring/publicEnv';
 
-const STAGING_URL = 'https://ijyjoyxhwmbmriwzazbx.supabase.co';
+const STAGING_URL = 'https://staging.altune.app';
+const LEGACY_STAGING_URL = 'https://ijyjoyxhwmbmriwzazbx.supabase.co';
 const PROD_URL = 'https://ellvexundmgvbbfqbzau.supabase.co';
 const STORED_SESSION_KEY = 'sb-fixture-auth-token';
 const EXPIRED_SESSION = {
@@ -48,8 +49,28 @@ describe('StagingBanner', () => {
     expect(getByText(BANNER_TEXT)).toBeTruthy();
   });
 
+  it('still marks a build that signs in through the old Supabase staging project', () => {
+    const { getByText } = renderBannerBuiltFor(LEGACY_STAGING_URL);
+
+    expect(getByText(BANNER_TEXT)).toBeTruthy();
+  });
+
   it('renders nothing on the prod build', () => {
     const { queryByText } = renderBannerBuiltFor(PROD_URL);
+
+    expect(queryByText(BANNER_TEXT)).toBeNull();
+  });
+
+  it('renders nothing on the prod web host or a lookalike of the staging host', () => {
+    const prod = renderBannerBuiltFor('https://altune.app');
+    const lookalike = renderBannerBuiltFor('https://staging.altune.app.example.com');
+
+    expect(prod.queryByText(BANNER_TEXT)).toBeNull();
+    expect(lookalike.queryByText(BANNER_TEXT)).toBeNull();
+  });
+
+  it('renders nothing on a Supabase URL that is not a URL', () => {
+    const { queryByText } = renderBannerBuiltFor('not a url');
 
     expect(queryByText(BANNER_TEXT)).toBeNull();
   });

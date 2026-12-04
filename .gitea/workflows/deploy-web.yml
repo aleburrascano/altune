@@ -35,8 +35,8 @@ jobs:
         id: staging_build
         env:
           EXPO_PUBLIC_BUILD_COMMIT: ${{ github.sha }}
-          EXPO_PUBLIC_SUPABASE_URL: https://ijyjoyxhwmbmriwzazbx.supabase.co
-          EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_Gy-pQWa3S9wIkmwqOitl_A_KwFCR6TL
+          EXPO_PUBLIC_SUPABASE_URL: https://staging.altune.app
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: gotrue-ignores-the-apikey
         run: bash "$WT/scripts/ci/web-build.sh"
 
       - name: release staging

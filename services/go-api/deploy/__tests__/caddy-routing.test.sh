@@ -43,6 +43,9 @@ write_stub_config() {
 :8080 {
 	respond "sidestore {method} {uri}" 200
 }
+:9999 {
+	respond "gotrue {method} {uri}" 200
+}
 EOF
     cat >"$WORK/edge.Caddyfile" <<'EOF'
 {
@@ -64,6 +67,7 @@ start_containers() {
         --network-alias altune-go-api-blue --network-alias altune-staging-go-api-blue \
         --network-alias altune-overseer --network-alias altune-staging-overseer \
         --network-alias sidestore-anisette --network-alias sidestore-web \
+        --network-alias altune-staging-gotrue \
         -v "$WORK/stub.Caddyfile:/etc/caddy/Caddyfile:ro" "$image" >/dev/null || exit 1
     docker run -d --rm --label altune-ci=1 --name "$RUN_ID-edge" --network "$RUN_ID" \
         -v "$WORK/edge.Caddyfile:/etc/caddy/Caddyfile:ro" \
@@ -437,6 +441,32 @@ for HOST in $STAGING_NAMES; do
     [ "$(header_of Content-Security-Policy)" = "$(fetch "$STAGING" / >/dev/null; header_of Content-Security-Policy)" ] ||
         fail "$HOST: the web CSP differs from $STAGING's"
 done
+
+CASE="gotrue: /auth/v1 on each staging name reaches GoTrue with the prefix stripped"
+publish_export
+for HOST in $STAGING $STAGING_NAMES; do
+    expect_body "$HOST" /auth/v1/health "gotrue GET /health"
+    expect_body "$HOST" /auth/v1/.well-known/jwks.json "gotrue GET /.well-known/jwks.json"
+    expect_body "$HOST" /auth/v1/token "gotrue POST /token" POST
+    expect_body "$HOST" "/auth/v1/authorize?provider=google" "gotrue GET /authorize?provider=google"
+    expect_body "$HOST" "/auth/v1/verify?token=abc&type=recovery" "gotrue GET /verify?token=abc&type=recovery"
+done
+
+CASE="gotrue: the admin API answers 404 on every staging name, whatever the spelling"
+publish_export
+for HOST in $STAGING $STAGING_NAMES; do
+    for ADMIN_PATH in /auth/v1/admin /auth/v1/admin/ /auth/v1/admin/users /auth/v1/ADMIN/users /auth/v1/%61dmin/users /auth/v1//admin/users; do
+        [ "$(fetch_status "$HOST" "$ADMIN_PATH")" = 404 ] || fail "$HOST$ADMIN_PATH answered $(fetch_status "$HOST" "$ADMIN_PATH"), expected 404"
+    done
+done
+
+CASE="gotrue: the web app's own /auth pages are not routed to GoTrue"
+publish_export
+expect_body "$STAGING" /auth/callback "go-api GET /auth/callback"
+
+CASE="gotrue: prod does not route /auth/v1 to GoTrue"
+publish_export_prod
+expect_body "$PROD" /auth/v1/health "go-api GET /auth/v1/health"
 
 CASE="altune.app: with the web dir missing, the new names route exactly as before the web tier"
 web_dir_missing_prod
