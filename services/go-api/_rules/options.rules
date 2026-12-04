@@ -5,20 +5,9 @@ import "github.com/quasilyte/go-ruleguard/dsl"
 func optionCollaborators(m dsl.Matcher) {
 	m.Match(
 		`func($_ $t) $r`,
-		`func($_ $t, $_ $_) $r`,
-		`func($_ $_, $_ $t) $r`,
-		`func($_ $t, $_ $_, $_ $_) $r`,
-		`func($_ $_, $_ $t, $_ $_) $r`,
-		`func($_ $_, $_ $_, $_ $t) $r`,
-		`func($_ $_, $_ $_, $_ $_, $_ $t) $r`,
-		`func($_, $_ $t) $r`,
-		`func($_, $_ $t, $_ $_) $r`,
-		`func($_ $_, $_, $_ $t) $r`,
-		`func($_ ...$t) $r`,
-		`func($_ $_, $_ ...$t) $r`,
 		`func($t) $r`,
-		`func($t, $_) $r`,
-		`func($_, $t) $r`,
+		`func($_ ...$t) $r`,
+		`func(...$t) $r`,
 	).
 		Where(!m.File().Name.Matches(`_test\.go$`) &&
 			!m.File().PkgPath.Matches(`/[a-z]+test$`) &&
