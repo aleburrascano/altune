@@ -55,7 +55,7 @@ Start or restart, after any change to the env file:
 bash deploy/ops/gotrue-up.sh staging
 ```
 
-It refuses to start while the env file holds a `__SET_ON_VM__` value (the Google secret, the Resend key). Check:
+It refuses to start while the env file holds a `__SET_ON_VM__` value (the Google secret, the Resend key). It recreates the container every time, so a rerun (including after a restore) is a few seconds without sign-in. Check:
 
 ```bash
 bash deploy/ops/gotrue-check.sh staging
@@ -76,9 +76,11 @@ After a restore of `altune_staging` from a dump (`--no-owner` hands every object
 
 ## Sign-up lock
 
-Staging has `disable_signup: true`, so nobody can register on their own. To add a tester, create the user by hand in the staging Supabase dashboard (as for the owner above), with the same email as their prod account so the sync matches it.
+Staging has `GOTRUE_DISABLE_SIGNUP=true`, so nobody can register on their own, and Caddy answers 404 on `/auth/v1/admin`, so there is no public way to add a user. No tester tool exists yet (#4103, owner decision 2026-12-04): all testers already exist in the copied `auth` schema. Before the first new tester is needed, add a `gotrue-admin.sh create-user` tool; the new user's email must match their prod account so the sync matches it. The Supabase dashboard no longer creates staging users.
 
 ## Auth settings as code
+
+After the GoTrue cut-over the nightly `supabase-auth.sh diff staging` still reads the retired Supabase staging project: it stays green and checks nothing until the retire step drops it. Staging's own settings are `deploy/gotrue/staging.env.example` and `gotrue-check.sh staging`.
 
 `services/supabase/auth/base.json` holds the settings both tiers share. `prod.json` and `staging.json` hold the per-tier keys (the sign-up lock, `uri_allow_list`). To change a setting, edit the JSON, then run both:
 

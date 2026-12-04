@@ -452,6 +452,18 @@ for HOST in $STAGING $STAGING_NAMES; do
     expect_body "$HOST" "/auth/v1/verify?token=abc&type=recovery" "gotrue GET /verify?token=abc&type=recovery"
 done
 
+CASE="gotrue: the staging web bundle may call GoTrue from every staging name, and prod's CSP never opens it"
+publish_export
+publish_export_prod
+for HOST in $STAGING $STAGING_NAMES; do
+    fetch "$HOST" / >/dev/null
+    CONNECT_SRC=$(header_of Content-Security-Policy | tr ';' '\n' | sed -n 's/^ *connect-src//p')
+    grep -qxF "https://staging.altune.app" < <(tr ' ' '\n' <<<"$CONNECT_SRC") ||
+        fail "$HOST: connect-src '$CONNECT_SRC' lacks https://staging.altune.app, so sign-in is blocked on this name"
+done
+fetch "$PROD" / >/dev/null
+grep -qF "staging.altune.app" < <(header_of Content-Security-Policy) && fail "prod CSP opens the staging auth host"
+
 CASE="gotrue: the admin API answers 404 on every staging name, whatever the spelling"
 publish_export
 for HOST in $STAGING $STAGING_NAMES; do
