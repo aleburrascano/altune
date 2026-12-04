@@ -1,6 +1,6 @@
 import { appUpdateLog } from '@shared/telemetry/adapters/runtime/updateLog';
 import type { UpdateLog, UpdateLogEntry } from '@shared/telemetry/ports/updateLog';
-import { recordUserAction } from '@shared/telemetry/shell/currentTelemetry';
+import type { Telemetry } from '@shared/telemetry/shell/telemetry';
 
 const DAY_MS = 86_400_000;
 const LOG_WINDOW_DAYS = 7;
@@ -10,8 +10,12 @@ const FAILED_LEVELS: ReadonlySet<string> = new Set(['error', 'fatal']);
 
 type ReportLine = (line: string) => void;
 
-function recordLaunchFailure(line: string): void {
-  recordUserAction({ action: 'ota.launch', outcome: 'failed', error: line });
+export function launchFailureReporter({
+  recordUserAction,
+}: Pick<Telemetry, 'recordUserAction'>): ReportLine {
+  return (line) => {
+    recordUserAction({ action: 'ota.launch', outcome: 'failed', error: line });
+  };
 }
 
 async function failedEntries(updates: UpdateLog) {
@@ -29,8 +33,8 @@ function entryLine(e: UpdateLogEntry): string {
 }
 
 export async function reportOtaLaunchFailures(
+  report: ReportLine,
   updates: UpdateLog = appUpdateLog,
-  report: ReportLine = recordLaunchFailure,
 ): Promise<void> {
   if (!updates.isEnabled) return;
   const failures = await failedEntries(updates);

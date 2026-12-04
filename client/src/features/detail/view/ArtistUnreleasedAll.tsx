@@ -2,7 +2,7 @@ import { useState, type ReactElement } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 
 import { SortControl, type SortOption, Text, spacing } from '@shared/ui';
-import { recordUserAction } from '@shared/telemetry';
+import { useTelemetry, type Telemetry } from '@shared/telemetry';
 import type { DiscoveryResult, UnreleasedTrack } from '@shared/catalog';
 import type { DetailHandoff, Navigator } from '@shared/navigation';
 
@@ -176,33 +176,36 @@ function whatGroups(tracks: readonly UnreleasedTrack[], where: UnreleasedWhere):
   ];
 }
 
-function recordSortPick(key: UnreleasedSort): void {
+type RecordUserAction = Telemetry['recordUserAction'];
+
+function recordSortPick(recordUserAction: RecordUserAction, key: UnreleasedSort): void {
   recordUserAction({ action: `detail.unreleased.sort.${key}`, outcome: 'tapped' });
 }
 
-function sortPicker(choice: ViewChoice) {
+function sortPicker(recordUserAction: RecordUserAction, choice: ViewChoice) {
   return (key: UnreleasedSort): void => {
-    recordSortPick(key);
+    recordSortPick(recordUserAction, key);
     choice.setSort(key);
   };
 }
 
-function sortProps({ shownCount, choice }: ControlsProps) {
+function sortProps(recordUserAction: RecordUserAction, { shownCount, choice }: ControlsProps) {
   return {
     count: shownCount,
     noun: 'track',
     sortKey: choice.sort,
     options: SORT_OPTIONS,
-    onSortChange: sortPicker(choice),
+    onSortChange: sortPicker(recordUserAction, choice),
     ...SORT_IDS,
   };
 }
 
 function ViewControls(props: ControlsProps): ReactElement {
   const { tracks, choice } = props;
+  const { recordUserAction } = useTelemetry();
   return (
     <View style={styles.controls}>
-      <SortControl {...sortProps(props)} />
+      <SortControl {...sortProps(recordUserAction, props)} />
       <FilterChips {...whereChips(tracks, choice)} />
       <FilterChips {...whatChips(tracks, choice)} />
     </View>

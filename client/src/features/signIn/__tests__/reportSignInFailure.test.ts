@@ -1,7 +1,5 @@
-import { appVersion } from '@shared/device';
-import { flushOutbox } from '@shared/telemetry';
-
 import { TEST_API_BASE, httpAuthPort } from '@testing/testApi';
+import { testDevice, testTelemetry } from '@testing/testServices';
 import { createSupabaseAuthMock } from '@features/signIn/__tests__/authTestUtils';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
@@ -33,7 +31,7 @@ describe('reportSignInFailure: the anonymous pre-session report', () => {
     expect(init?.method).toBe('POST');
     expect(parseJson(String(init?.body))).toEqual({
       reason: 'invalid_credentials',
-      app_version: appVersion(),
+      app_version: testDevice.appVersion(),
     });
     expect([...new Headers(init?.headers).keys()]).toEqual(['content-type']);
   });
@@ -48,7 +46,7 @@ describe('reportSignInFailure: the anonymous pre-session report', () => {
     expect(() => reportSignInFailure('network')).not.toThrow();
     await flushPromises();
 
-    await flushOutbox();
+    await testTelemetry.flushOutbox();
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });

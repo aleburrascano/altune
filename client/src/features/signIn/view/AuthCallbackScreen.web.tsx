@@ -8,6 +8,8 @@ import { Text } from '@shared/ui';
 import type { AuthIntentResult } from '@features/signIn/core/authIntent';
 import type { AuthIntents, AuthRouter } from '@features/signIn/ports/ports';
 import { useAuthIntents } from '@features/signIn/view/SignInProvider';
+import { useAuthLinkHost } from '@features/signIn/view/useAuthLinkHost';
+import type { AuthLinkHost } from '@features/signIn/core/authRedirect';
 import { thrownErrorDetail } from '@features/signIn/core/errors';
 import { type AuthLinkIntent, parseAuthLink } from '@features/signIn/core/parseAuthLink';
 
@@ -49,8 +51,9 @@ async function exchangeUrl(
   intents: AuthIntents,
   url: string,
   router: AuthRouter,
+  host: AuthLinkHost,
 ): Promise<'ok' | 'refused'> {
-  const intent = parseAuthLink(url);
+  const intent = parseAuthLink(url, host);
   const outcome = await intents.complete(intent, router);
   if (landed(outcome)) return navigateToLanding(intent, router);
   reportRefusal(intent.kind, outcome);
@@ -60,10 +63,11 @@ async function exchangeUrl(
 async function completeCallback(
   intents: AuthIntents,
   router: AuthRouter,
+  host: AuthLinkHost,
 ): Promise<'ok' | 'refused'> {
   const url = window.location.href;
   stripCredentialsFromUrl();
-  return exchangeUrl(intents, url, router);
+  return exchangeUrl(intents, url, router, host);
 }
 
 function failureStateFor(err: unknown): FailureState {
@@ -77,11 +81,12 @@ function reportThrown(err: unknown): void {
 function onMountCompleteCallback(
   intents: AuthIntents,
   router: AuthRouter,
+  host: AuthLinkHost,
   onFailure: Failure,
 ): () => void {
   let active = true;
   const fail = (state: FailureState): void => (active ? onFailure(state) : undefined);
-  completeCallback(intents, router)
+  completeCallback(intents, router, host)
     .then((outcome) => (outcome === 'refused' ? fail('refused') : undefined))
     .catch((err: unknown) => (reportThrown(err), fail(failureStateFor(err))));
   return () => {
@@ -91,8 +96,12 @@ function onMountCompleteCallback(
 
 function useAuthCallbackState(router: AuthRouter): ScreenState {
   const intents = useAuthIntents();
+  const host = useAuthLinkHost();
   const [state, setState] = useState<ScreenState>('pending');
-  useEffect(() => onMountCompleteCallback(intents, router, setState), [intents, router]);
+  useEffect(
+    () => onMountCompleteCallback(intents, router, host, setState),
+    [intents, router, host],
+  );
   return state;
 }
 

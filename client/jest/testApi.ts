@@ -1,6 +1,14 @@
-import { createApiClient, systemFetch } from '@shared/apiClient';
-import { createTelemetrySender } from '@shared/telemetry';
-import { testApiAuth, testExpiry } from '@testing/testServices';
+import { createShowFailure, platformDialogs } from '@shared/ui';
+import { testDevice } from '@testing/testDevice';
+import {
+  TEST_API_BASE,
+  createTestApiClient,
+  sendTestTelemetry,
+  steppingRandom,
+  testApiClient,
+  testApis,
+} from '@testing/testApiClient';
+import { testTelemetry } from '@testing/testTelemetry';
 import { createHttpAcquisitionPort } from '@features/acquisition';
 import { createHttpDetailPort } from '@features/detail';
 import { createHttpDiscoverPort, createHttpFavoritesPort } from '@features/discovery';
@@ -12,40 +20,25 @@ import { createHttpSearchHistoryPort } from '@features/searchHistory';
 import { createHttpSettingsPort } from '@features/settings';
 import { createHttpAuthPort } from '@features/signIn';
 import type { PinnedAudio } from '@features/player';
-import { createApis } from '@/mobile/wiring/apis';
 import type { FeaturePortSet } from '@/mobile/wiring/httpFeaturePorts';
 
-export const TEST_API_BASE = 'http://127.0.0.1:8000';
-
-const STEP = 0.137;
-
-export function steppingRandom(): () => number {
-  let draws = 0;
-  return () => {
-    draws += 1;
-    return (draws * STEP) % 1;
-  };
-}
-
-export function createTestApiClient() {
-  return createApiClient({
-    baseUrl: TEST_API_BASE,
-    fetch: systemFetch,
-    random: steppingRandom(),
-    auth: testApiAuth,
-    expiry: testExpiry,
-  });
-}
-
-export const testApiClient = createTestApiClient();
-
-export const testApis = createApis(testApiClient);
+export {
+  TEST_API_BASE,
+  createTestApiClient,
+  sendTestTelemetry,
+  steppingRandom,
+  testApiClient,
+  testApis,
+};
 
 export const httpAcquisitionPort = createHttpAcquisitionPort(testApis);
-export const httpDetailPort = createHttpDetailPort(testApis);
+export const httpDetailPort = createHttpDetailPort(testApis, testTelemetry);
 export const httpDiscoverPort = createHttpDiscoverPort(testApis);
 export const httpFavoritesPort = createHttpFavoritesPort(testApis);
-export const httpLibraryPort = createHttpLibraryPort(testApis);
+export const httpLibraryPort = createHttpLibraryPort(testApis, {
+  showFailure: createShowFailure({ telemetry: testTelemetry, dialogs: platformDialogs }),
+  dialogs: platformDialogs,
+});
 export const httpOfflinePort = createHttpOfflinePort(testApis);
 export const httpPlaylistsPort = createHttpPlaylistsPort(testApis);
 export const httpSearchHistoryPort = createHttpSearchHistoryPort(testApis);
@@ -60,8 +53,10 @@ export const httpFeaturePorts: FeaturePortSet = {
   searchHistory: httpSearchHistoryPort,
   settings: httpSettingsPort,
 };
-export const httpAuthPort = createHttpAuthPort({ client: testApiClient });
-export const sendTestTelemetry = createTelemetrySender(testApiClient);
+export const httpAuthPort = createHttpAuthPort({
+  client: testApiClient,
+  appVersion: testDevice.appVersion,
+});
 
 export function createTestPlaybackHttp(pinned: PinnedAudio) {
   return createPlaybackHttp(pinned, testApis);

@@ -16,10 +16,11 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
 
+import { createAppDevice } from '@/mobile/wiring/appDevice';
 import { publicEnv } from '@/mobile/wiring/publicEnv';
 import { AuthProvider, createSessionExpiry } from '@shared/auth';
 import { createSessionLifecycle, SessionLifecycleProvider } from '@shared/session';
-import { installBuild, isPrerender, isWebPlatform, webOrigin } from '@shared/device';
+import { DeviceProvider, isPrerender, isWebPlatform, webOrigin } from '@shared/device';
 import type { AppSurface } from '@shared/apiConfig';
 import { warn } from '@shared/log';
 import { createQueryClient } from '@shared/query';
@@ -36,22 +37,23 @@ import {
   nativeAuthBrowser,
   nativeLinkEvents,
   startAppAuthDeepLinks,
+  useAuthLinkHost,
 } from '@features/signIn';
 import { createSearchStateStore } from '@features/discovery';
 import {
   createAppTelemetry,
   createOutboxStore,
   createTelemetrySender,
-  followSignedInUser,
   installAppErrorReporting,
-  installTelemetry,
+  launchFailureReporter,
   reportOtaLaunchFailures,
+  TelemetryProvider,
 } from '@shared/telemetry';
 import {
   createNativeSession,
   createPlaybackHttp,
   createPlayerStores,
-  PlaybackProvider,
+  selectPlaybackProvider,
   SleepTimerBridge,
   startPlaybackService,
 } from '@features/player';
@@ -72,9 +74,13 @@ import {
   TapFeedbackProvider,
   ThemePreferenceProvider,
   ThemeProvider,
+  createShowFailure,
   createThemePreference,
+  DialogsProvider,
+  platformDialogs,
   tapFeedback,
   themes,
+  useShowFailure,
   useThemePreference,
 } from '@shared/ui';
 import { AppChrome } from '@/mobile/view/AppChrome';
@@ -104,6 +110,10 @@ const appAuth = createRootAuth({
   url: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_URL),
   anonKey: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY),
 });
+const device = createAppDevice({
+  platform: Platform.OS,
+  commit: publicEnv(process.env.EXPO_PUBLIC_BUILD_COMMIT),
+});
 const apiClient = createAppApiClient(
   {
     apiUrl: publicEnv(process.env.EXPO_PUBLIC_API_URL),
@@ -111,14 +121,25 @@ const apiClient = createAppApiClient(
     surface: appSurface(),
     pageOrigin: webOrigin(),
   },
-  { auth: appAuth.auth, expiry: sessionExpiry },
+  { auth: appAuth.auth, expiry: sessionExpiry, device },
 );
+const telemetry = createAppTelemetry({
+  store: createOutboxStore(deviceFileStore, { warn }),
+  send: createTelemetrySender(apiClient),
+  session: sessionLifecycle,
+  appVersion: device.appVersion,
+});
+const dialogs = platformDialogs;
+const showFailure = createShowFailure({ telemetry, dialogs });
 const apis = createApis(apiClient);
-const featurePorts = createHttpFeaturePorts(apis);
-const authPort = createHttpAuthPort({ client: apiClient });
-installBuild({ platform: Platform.OS, commit: publicEnv(process.env.EXPO_PUBLIC_BUILD_COMMIT) });
+const featurePorts = createHttpFeaturePorts(apis, {
+  telemetry,
+  alerts: { showFailure, dialogs },
+});
+const authPort = createHttpAuthPort({ client: apiClient, appVersion: device.appVersion });
+const PlaybackProvider = selectPlaybackProvider(device);
 
-const acquisition = createAcquisition({ onSignOut });
+const acquisition = createAcquisition({ onSignOut, telemetry });
 const offline = createOffline({
   port: createHttpOfflinePort(apis),
   now: monotonicNow,
@@ -126,15 +147,16 @@ const offline = createOffline({
   onSignOut,
   onIdentityChange,
   fileStore: deviceFileStore,
+  telemetry,
 });
 const themePreference = createThemePreference({ files: deviceFileStore, log: { warn } });
 const attemptLockout = createAttemptLockoutStore();
 const recoveryUnlock = createRecoveryUnlockStore(onSignOut);
 const searchState = createSearchStateStore(onSignOut);
-const playerStores = createPlayerStores();
+const playerStores = createPlayerStores(telemetry);
 const queueStore = createQueueStore({ random: systemRandom });
 const queueForPlayer = playerQueue(queueStore);
-const signInHealth = createSignInHealth();
+const signInHealth = createSignInHealth(telemetry);
 const authIntents = createAuthIntents({
   recovery: recoveryUnlock,
   health: signInHealth,
@@ -151,24 +173,23 @@ const playbackPort = createPlaybackHttp(playerPinnedAudio(offline), apis);
 const nativeSession = createNativeSession({
   port: playbackPort,
   lifecycle: sessionLifecycle,
+  telemetry,
   authSource: appAuth.source,
   stores: playerStores,
   artworkPlaceholderUri,
 });
-startPlaybackService(nativeSession, playerAudioReplacements(acquisition), queueForPlayer.store);
+startPlaybackService(
+  nativeSession,
+  playerAudioReplacements(acquisition),
+  queueForPlayer.store,
+  device,
+);
 
 void SplashScreen.preventAutoHideAsync();
 
-installTelemetry(
-  createAppTelemetry({
-    store: createOutboxStore(deviceFileStore, { warn }),
-    send: createTelemetrySender(apiClient),
-    session: sessionLifecycle,
-  }),
-);
-followSignedInUser();
-installAppErrorReporting();
-reportOtaLaunchFailures().catch((error: unknown) => {
+telemetry.followSignedInUser();
+installAppErrorReporting(telemetry);
+reportOtaLaunchFailures(launchFailureReporter(telemetry)).catch((error: unknown) => {
   warn('[telemetry] reading update logs failed', error);
 });
 
@@ -180,8 +201,17 @@ function ConnectedOfflineReconcile() {
 
 function AuthDeepLinkBridge() {
   const router = useNavigator();
+  const host = useAuthLinkHost();
+  const showFailureAlert = useShowFailure();
 
-  useEffect(() => startAppAuthDeepLinks(nativeLinkEvents, router, authIntents), [router]);
+  useEffect(
+    () =>
+      startAppAuthDeepLinks(nativeLinkEvents, router, authIntents, {
+        host,
+        showFailure: showFailureAlert,
+      }),
+    [router, host, showFailureAlert],
+  );
   return null;
 }
 
@@ -215,18 +245,24 @@ function PlayerProviders({ children }: PlayerProvidersProps) {
 export default function RootLayout() {
   return (
     <SessionLifecycleProvider lifecycle={sessionLifecycle}>
-      <AuthProvider source={appAuth.source} expiry={sessionExpiry}>
-        <ThemePreferenceProvider store={themePreference}>
-          <ThemedRoot />
-        </ThemePreferenceProvider>
-      </AuthProvider>
+      <DeviceProvider device={device}>
+        <TelemetryProvider telemetry={telemetry}>
+          <DialogsProvider dialogs={dialogs}>
+            <AuthProvider source={appAuth.source} expiry={sessionExpiry}>
+              <ThemePreferenceProvider store={themePreference}>
+                <ThemedRoot />
+              </ThemePreferenceProvider>
+            </AuthProvider>
+          </DialogsProvider>
+        </TelemetryProvider>
+      </DeviceProvider>
     </SessionLifecycleProvider>
   );
 }
 
 function ThemedRoot() {
   const isWideWeb = useWideWebLayout();
-  const [queryClient] = useState(() => createQueryClient({ random: systemRandom }));
+  const [queryClient] = useState(() => createQueryClient({ random: systemRandom }, telemetry));
 
   const scheme = useThemePreference((s) => s.scheme);
   const activeTheme = themes[scheme];

@@ -37,26 +37,6 @@ if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
   });
 }
 
-function freshTelemetry() {
-  const telemetry = require('../src/shared/telemetry');
-  const { createMemoryFileStore } = require('./fakes/files/inMemoryFileStore');
-  const { warn } = require('../src/shared/log');
-  const store = telemetry.createOutboxStore(createMemoryFileStore(), { warn });
-  const { sendTestTelemetry } = require('./testApi');
-  const { testLifecycle } = require('./testServices');
-  return telemetry.createAppTelemetry({ store, send: sendTestTelemetry, session: testLifecycle });
-}
-
-function installFreshTelemetry() {
-  require('../src/shared/telemetry').installTelemetry(freshTelemetry());
-}
-
-function installStoppedTelemetry() {
-  const StoppedTelemetry = freshTelemetry();
-  StoppedTelemetry.dispose();
-  require('../src/shared/telemetry').installTelemetry(StoppedTelemetry);
-}
-
 function resetLogger() {
   require('./fakes/log/inMemoryLogger').restoreConsole();
 }
@@ -72,8 +52,7 @@ function fireFakeTimersBeforeStopping() {
 async function stopTelemetryWork() {
   fireFakeTimersBeforeStopping();
   __http.abortHanging();
-  await require('../src/shared/telemetry').stopTelemetry();
-  installStoppedTelemetry();
+  await require('./testServices').stopTestTelemetry();
 }
 
 afterEach(stopTelemetryWork);
@@ -89,5 +68,5 @@ beforeEach(() => {
   require('expo-crypto').__crypto.reset();
   require('react-native-track-player').__player.reset();
   __http.reset();
-  installFreshTelemetry();
+  require('./testServices').resetTestTelemetry();
 });

@@ -1,5 +1,6 @@
 import { installAppErrorReporting } from '@shared/telemetry';
 import { partialOf } from '@testing/typedDoubles';
+import { testTelemetry } from '@testing/testServices';
 
 type Handler = (error: unknown, isFatal?: boolean) => void;
 
@@ -28,7 +29,7 @@ describe('installAppErrorReporting', () => {
     };
     host.window = undefined;
 
-    installAppErrorReporting();
+    installAppErrorReporting(testTelemetry);
     const error = new Error('native crash');
     current(error, true);
 
@@ -41,7 +42,7 @@ describe('installAppErrorReporting', () => {
     host.ErrorUtils = undefined;
     host.window = { addEventListener: (type: string) => types.push(type) };
 
-    installAppErrorReporting();
+    installAppErrorReporting(testTelemetry);
 
     expect(types).toEqual(['error']);
   });

@@ -1,5 +1,4 @@
 import type { ApiClient } from '@shared/apiClient';
-import { appVersion } from '@shared/device';
 import { warn } from '@shared/log';
 
 import { supabaseAuthReasons } from '@features/signIn/adapters/supabase/authErrors';
@@ -11,9 +10,10 @@ const REPORT_TIMEOUT_MS = 5_000;
 
 interface AuthPortDeps {
   client: Pick<ApiClient, 'apiSendWithoutSession'>;
+  appVersion: () => string;
 }
 
-export function createHttpAuthPort({ client }: AuthPortDeps): AuthPort {
+export function createHttpAuthPort({ client, appVersion }: AuthPortDeps): AuthPort {
   const { apiSendWithoutSession } = client;
 
   function postFailure(reason: SignInFailureReason): Promise<void> {

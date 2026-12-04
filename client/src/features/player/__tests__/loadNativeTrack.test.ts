@@ -37,6 +37,7 @@ import {
   testStores,
 } from '@features/player/__tests__/fakes';
 import { createTestPlaybackHttp } from '@testing/testApi';
+import { testTelemetry } from '@testing/testServices';
 import {
   libraryTrack,
   previewTrack,
@@ -58,7 +59,7 @@ const FIRST_TRACK_BUILD_LOADS_IMAGE_AND_ARTWORK_TIMEOUT_MS = 30_000;
 function loadImageAndArtworkBeforeAnyTestStartsItsClock(): void {
   const warmup = createTestSession(
     createTestPlaybackHttp({ pinnedUri: testOffline.resolvePinnedUri }),
-    createPlayerStores(),
+    createPlayerStores(testTelemetry),
   );
   toNativeTrack(warmup, previewTrack());
 }

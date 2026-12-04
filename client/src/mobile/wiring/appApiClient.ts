@@ -3,6 +3,7 @@ import {
   systemFetch,
   type ApiAuth,
   type ApiClient,
+  type ApiDevice,
   type ApiSessionExpiry,
 } from '@shared/apiClient';
 import { apiBaseSource, resolveApiBase, type AppSurface, type BuildMode } from '@shared/apiConfig';
@@ -18,6 +19,7 @@ export interface AppApiTarget {
 export interface AppApiSession {
   auth: ApiAuth;
   expiry: ApiSessionExpiry;
+  device: ApiDevice;
 }
 
 export function createAppApiClient(target: AppApiTarget, session: AppApiSession): ApiClient {
@@ -28,5 +30,6 @@ export function createAppApiClient(target: AppApiTarget, session: AppApiSession)
     random: systemRandom,
     auth: session.auth,
     expiry: session.expiry,
+    device: session.device,
   });
 }

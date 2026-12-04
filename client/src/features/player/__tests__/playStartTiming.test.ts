@@ -1,6 +1,7 @@
 import { State } from 'react-native-track-player';
 
 import { signInTestUser } from '@testing/signInTestUser';
+import { testTelemetry } from '@testing/testServices';
 import { parseJson } from '@testing/typedDoubles';
 
 import {
@@ -69,7 +70,7 @@ async function waitMs(ms: number): Promise<void> {
 beforeEach(async () => {
   await signInTestUser();
   __http.reply(EVENTS, { status: 202 });
-  timing = createPlayStartTiming(testStores().health);
+  timing = createPlayStartTiming(testStores().health, testTelemetry);
   resetPlaybackHealth();
   jest.useFakeTimers();
 });

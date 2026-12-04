@@ -1,6 +1,11 @@
 import fc from 'fast-check';
 
-import { runSignOutCleanups, testLifecycle } from '@testing/testServices';
+import {
+  runSignOutCleanups,
+  testDevice,
+  testLifecycle,
+  testTelemetry,
+} from '@testing/testServices';
 import * as telemetryDoor from '@shared/telemetry';
 import { createAppTelemetry } from '@shared/telemetry';
 import { sendTestTelemetry } from '@testing/testApi';
@@ -35,6 +40,7 @@ function loadFreshSession(initialNow: number) {
     store: memoryOutboxStore(),
     send: sendTestTelemetry,
     session: testLifecycle,
+    appVersion: testDevice.appVersion,
     clock: { now: clock.now, tick: clock.monotonic },
   });
   const session = { getSessionId: () => telemetry.getSessionId() };
@@ -326,9 +332,10 @@ describe('a wall-clock jump neither triggers nor suppresses a rotation', () => {
 const PRIVATE_SESSION_NAMES = /INACTIVITY|resetSession|makeSessionId/;
 
 describe('telemetry door surface for the session id', () => {
-  it('exposes getSessionId, keeping the inactivity window and rotation private', () => {
+  it('exposes the session id through the instance, keeping the inactivity window and rotation private', () => {
     const exposed = Object.keys(telemetryDoor);
-    expect(exposed).toContain('getSessionId');
+    expect(Object.keys(testTelemetry)).toContain('getSessionId');
+    expect(exposed).not.toContain('getSessionId');
     expect(exposed.filter((name) => PRIVATE_SESSION_NAMES.test(name))).toEqual([]);
   });
 });

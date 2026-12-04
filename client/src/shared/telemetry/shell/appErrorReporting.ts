@@ -7,9 +7,11 @@ import {
   chainWindowUnhandledRejections,
   runtimeWindow,
 } from '@shared/telemetry/adapters/runtime/windowErrors';
-import { installGlobalErrorReporting } from '@shared/telemetry/shell/currentTelemetry';
+import type { Telemetry } from '@shared/telemetry/shell/telemetry';
 
-export function installAppErrorReporting(): void {
+export function installAppErrorReporting({
+  installGlobalErrorReporting,
+}: Pick<Telemetry, 'installGlobalErrorReporting'>): void {
   const globalWindow = runtimeWindow();
   const chainRuntimeErrors = chainUncaughtErrorHandler(runtimeErrorHandlers());
   const chainWindowErrors = chainWindowUncaughtErrors(globalWindow);

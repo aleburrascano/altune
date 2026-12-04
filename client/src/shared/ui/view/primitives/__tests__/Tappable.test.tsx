@@ -2,13 +2,15 @@ import { Text } from 'react-native';
 import { asTrackId } from '@shared/catalog';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import { createAppTelemetry, installTelemetry, type ClientEvent } from '@shared/telemetry';
+import { createAppTelemetry, type ClientEvent, type Telemetry } from '@shared/telemetry';
 import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
-import { testLifecycle } from '@testing/testServices';
+import { testDevice, testLifecycle, TestServices } from '@testing/testServices';
 import { Tappable } from '@shared/ui';
+import type { ReactElement } from 'react';
 
 let sent: ClientEvent[];
 let order: string[];
+let telemetry: Telemetry;
 
 function recordSent(event: ClientEvent): Promise<void> {
   sent.push(event);
@@ -16,18 +18,29 @@ function recordSent(event: ClientEvent): Promise<void> {
   return Promise.resolve();
 }
 
+function renderWithTelemetry(ui: ReactElement) {
+  return render(<TestServices telemetry={telemetry}>{ui}</TestServices>);
+}
+
 beforeEach(() => {
   sent = [];
   order = [];
-  installTelemetry(
-    createAppTelemetry({ store: memoryOutboxStore(), send: recordSent, session: testLifecycle }),
-  );
+  telemetry = createAppTelemetry({
+    store: memoryOutboxStore(),
+    send: recordSent,
+    session: testLifecycle,
+    appVersion: testDevice.appVersion,
+  });
+});
+
+afterEach(() => {
+  telemetry.dispose();
 });
 
 describe('Tappable', () => {
   it('records one tapped action with the track id, then calls onPress', () => {
     const onPress = jest.fn(() => order.push('press'));
-    render(
+    renderWithTelemetry(
       <Tappable action="a.b" trackId={asTrackId('t1')} onPress={onPress} testID="t">
         <Text>x</Text>
       </Tappable>,
@@ -43,7 +56,7 @@ describe('Tappable', () => {
 
   it('passes the press event to onPress', () => {
     const onPress = jest.fn();
-    render(
+    renderWithTelemetry(
       <Tappable action="a.b" onPress={onPress} testID="t">
         <Text>x</Text>
       </Tappable>,
@@ -55,7 +68,7 @@ describe('Tappable', () => {
 
   it('records nothing and does not press when disabled', () => {
     const onPress = jest.fn();
-    render(
+    renderWithTelemetry(
       <Tappable action="a.b" onPress={onPress} disabled testID="t">
         <Text>x</Text>
       </Tappable>,
@@ -63,5 +76,17 @@ describe('Tappable', () => {
     fireEvent.press(screen.getByTestId('t'));
     expect(sent).toEqual([]);
     expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('still presses with no telemetry provider above it, recording nothing', () => {
+    const onPress = jest.fn();
+    render(
+      <Tappable action="a.b" onPress={onPress} testID="t">
+        <Text>x</Text>
+      </Tappable>,
+    );
+    fireEvent.press(screen.getByTestId('t'));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(sent).toEqual([]);
   });
 });

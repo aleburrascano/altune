@@ -40,16 +40,6 @@ function loadFresh<T>(load: () => T): T {
   jest.isolateModules(() => {
     lifecycle = require('@shared/session').createSessionLifecycle({ warn: () => undefined });
     loaded = load();
-    const { createAppTelemetry, installTelemetry } = require('@shared/telemetry');
-    const { memoryOutboxStore } = require('@testing/fakes/telemetry/memoryOutbox');
-    const { sendTestTelemetry } = require('@testing/testApi');
-    const StoppedTelemetry = createAppTelemetry({
-      store: memoryOutboxStore(),
-      send: sendTestTelemetry,
-      session: lifecycle,
-    });
-    StoppedTelemetry.dispose();
-    installTelemetry(StoppedTelemetry);
   });
   return loaded;
 }

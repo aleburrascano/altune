@@ -9,7 +9,7 @@ import { PRESSED_STYLE } from '@shared/ui/view/primitives/pressedStyle';
 import { Text } from '@shared/ui/view/primitives/Text';
 import type { TextTone } from '@shared/ui/view/primitives/Text';
 import type { TrackId } from '@shared/catalog';
-import { recordUserAction } from '@shared/telemetry';
+import { useUiTelemetry, type UiTelemetry } from '@shared/telemetry';
 import { tapAction } from '@shared/ui/core/telemetry/tapAction';
 
 interface ChipBase {
@@ -67,6 +67,7 @@ function ChipBody({ label, selected = false, icon }: ChipBase) {
 function handleChipPress(
   { onPress, action, trackId }: PressableChipProps,
   tapFeedback: TapFeedback,
+  { recordUserAction }: UiTelemetry,
 ) {
   tapFeedback();
   recordUserAction(tapAction(action, trackId));
@@ -83,11 +84,15 @@ const pressableBase = {
   style: ({ pressed }: PressState) => (pressed ? PRESSED_STYLE : null),
 } as const;
 
-function chipPressProps(props: PressableChipProps, tapFeedback: TapFeedback) {
+function chipPressProps(
+  props: PressableChipProps,
+  tapFeedback: TapFeedback,
+  telemetry: UiTelemetry,
+) {
   return {
     ...pressableBase,
     testID: props.testID,
-    onPress: () => handleChipPress(props, tapFeedback),
+    onPress: () => handleChipPress(props, tapFeedback, telemetry),
     accessibilityLabel: props.label,
     accessibilityState: { selected: props.selected ?? false },
   };
@@ -95,8 +100,9 @@ function chipPressProps(props: PressableChipProps, tapFeedback: TapFeedback) {
 
 function PressableChip(props: PressableChipProps) {
   const tapFeedback = useTapFeedback();
+  const telemetry = useUiTelemetry();
   return (
-    <Pressable {...chipPressProps(props, tapFeedback)}>
+    <Pressable {...chipPressProps(props, tapFeedback, telemetry)}>
       <ChipBody {...props} />
     </Pressable>
   );

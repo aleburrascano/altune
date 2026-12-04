@@ -1,5 +1,6 @@
 import {
   useLibraryPlayback,
+  useLibraryPort,
   useLibraryQueuePlayback,
 } from '@features/library/view/LibraryProvider';
 import { apiFailureClassOf } from '@shared/failure';
@@ -24,7 +25,6 @@ import {
   AsyncSection,
   ContextMenu,
   IconButton,
-  showFailureAlert,
 } from '@shared/ui';
 import { featuringDetailRoute, goBackOrToLibrary } from '@features/library/core/libraryRoutes';
 import { useDeleteTrack } from '@features/library/view/useDeleteTracks';
@@ -74,6 +74,7 @@ export function FeaturingScreen({
     refetch,
   } = useTracksFeaturing(fa);
   const deleteMutation = useDeleteTrack();
+  const { showFailure } = useLibraryPort();
   const retryMutation = useRetryAcquisition('featuring');
   const playingId = playingLibraryTrackId(useLibraryPlayback());
   const queue = useLibraryQueuePlayback();
@@ -100,7 +101,7 @@ export function FeaturingScreen({
       label: 'Remove from Library',
       onPress: () => deleteMutation.mutate(track.id),
     }),
-    showFailure: showFailureAlert,
+    showFailure,
   });
 
   if (linkIsIncomplete) {

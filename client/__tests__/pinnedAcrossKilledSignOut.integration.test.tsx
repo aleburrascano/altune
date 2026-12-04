@@ -66,14 +66,26 @@ describe('pinned downloads across a killed sign-out', () => {
     const { createSessionExpiry } = require('@shared/auth');
     const { systemRandom } = require('@shared/id');
     const { monotonicNow } = require('@shared/timing');
+    const { testDevice } = require('@testing/testDevice');
     const client = createApiClient({
       baseUrl: 'http://127.0.0.1:8000',
       fetch: fakeFetch,
       random: systemRandom,
       auth: apiAuth,
       expiry: createSessionExpiry(lifecycle),
+      device: testDevice,
+    });
+    const { createAppTelemetry } = require('@shared/telemetry');
+    const { memoryOutboxStore } = require('@testing/fakes/telemetry/memoryOutbox');
+    const { sendTestTelemetry } = require('@testing/testApi');
+    const telemetry = createAppTelemetry({
+      store: memoryOutboxStore(),
+      send: sendTestTelemetry,
+      session: lifecycle,
+      appVersion: testDevice.appVersion,
     });
     return createOffline({
+      telemetry,
       port: createHttpOfflinePort({ audio: createAudioApi(client) }),
       now: monotonicNow,
       random: systemRandom,

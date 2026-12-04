@@ -2,7 +2,7 @@ import { ChevronRight, User } from 'lucide-react-native';
 import type { ReactElement } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { appVersionLabel } from '@shared/device';
+import { useDevice } from '@shared/device';
 import { Screen, Text, spacing, useTheme } from '@shared/ui';
 import { useSignOut } from '@shared/auth';
 import { useAppMutation } from '@shared/query';
@@ -25,6 +25,7 @@ interface SettingsScreenProps {
 
 export function SettingsScreen({ retryOptions }: SettingsScreenProps): ReactElement {
   const theme = useTheme();
+  const { appVersionLabel } = useDevice();
   const email = useAccountEmail();
   const { state: signOutState, signOut } = useSignOut();
   const clearHistoryMutation = useClearHistoryPort();

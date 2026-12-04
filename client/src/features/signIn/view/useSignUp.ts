@@ -3,6 +3,7 @@ import { type AppAuth } from '@shared/auth';
 
 import { supabaseErrorDetail, type SignUpFailureReason } from '@features/signIn/core/errors';
 import { authRedirectUrl } from '@features/signIn/core/authRedirect';
+import { useAuthLinkHost } from '@features/signIn/view/useAuthLinkHost';
 import { useAuthPort, useSignInAuth } from '@features/signIn/view/SignInProvider';
 
 import { useAsyncAuthAction } from '@features/signIn/view/useAsyncAuthAction';
@@ -35,12 +36,13 @@ function signUpOutcome(data: SignUpResponseData): SettledSignUp {
 export function useSignUp() {
   const authPort = useAuthPort();
   const auth = useSignInAuth();
+  const host = useAuthLinkHost();
   const { state, run } = useAsyncAuthAction<SignUpResult, [string, string]>(
     async (email, password) => {
       const { data: response, error } = await auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: authRedirectUrl('confirm') },
+        options: { emailRedirectTo: authRedirectUrl('confirm', host) },
       });
       if (error) {
         warn('[auth] sign-up failed', supabaseErrorDetail(error));

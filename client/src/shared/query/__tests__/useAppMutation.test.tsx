@@ -5,7 +5,12 @@ import { act, renderHook } from '@testing-library/react-native';
 
 import { ApiError, NetworkError } from '@shared/failure';
 import { guardedMutationOptions } from '@shared/session';
-import { runSignOutCleanups, testLifecycle, TestServices } from '@testing/testServices';
+import {
+  runSignOutCleanups,
+  testLifecycle,
+  testTelemetry,
+  TestServices,
+} from '@testing/testServices';
 import { signInTestUser } from '@testing/signInTestUser';
 import { parseJson } from '@testing/typedDoubles';
 
@@ -67,8 +72,8 @@ async function clientErrors(): Promise<ClientErrorSummary[]> {
 
 function newClient(): QueryClient {
   return new QueryClient({
-    queryCache: appQueryCache(),
-    mutationCache: appMutationCache(),
+    queryCache: appQueryCache(testTelemetry.reportClientError),
+    mutationCache: appMutationCache(testTelemetry.reportClientError),
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
 }

@@ -1,3 +1,4 @@
+import type { Telemetry } from '@shared/telemetry';
 import {
   createPlaybackErrorStore,
   type PlaybackErrorStore,
@@ -21,12 +22,12 @@ export interface PlayerStores {
   health: PlaybackHealth;
 }
 
-export function createPlayerStores(): PlayerStores {
+export function createPlayerStores(telemetry: Pick<Telemetry, 'recordEvent'>): PlayerStores {
   return {
     error: createPlaybackErrorStore(),
     rate: createPlaybackRateStore(),
     sleep: createSleepTimerStore(),
     volume: createPlaybackVolumeStore(),
-    health: createPlaybackHealth(),
+    health: createPlaybackHealth(telemetry),
   };
 }

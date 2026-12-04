@@ -3,7 +3,7 @@ import { Pressable } from 'react-native';
 import type { GestureResponderEvent, PressableProps, View } from 'react-native';
 
 import type { TrackId } from '@shared/catalog';
-import { recordUserAction } from '@shared/telemetry';
+import { useUiTelemetry } from '@shared/telemetry';
 import { tapAction } from '@shared/ui/core/telemetry/tapAction';
 
 export type TappableProps = Omit<PressableProps, 'onPress'> & {
@@ -14,6 +14,7 @@ export type TappableProps = Omit<PressableProps, 'onPress'> & {
 };
 
 export function Tappable({ action, trackId, onPress, disabled, ...rest }: TappableProps) {
+  const { recordUserAction } = useUiTelemetry();
   function handlePress(event: GestureResponderEvent) {
     if (disabled) {
       return;

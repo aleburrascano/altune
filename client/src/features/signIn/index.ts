@@ -9,6 +9,7 @@ export { createAttemptLockoutStore } from '@features/signIn/core/attemptLockoutS
 export { createRecoveryUnlockStore } from '@features/signIn/core/recoveryUnlockStore';
 export { createSignInHealth } from '@features/signIn/core/signInHealth';
 export { createAuthIntents } from '@features/signIn/shell/completeAuthIntent';
+export { useAuthLinkHost } from '@features/signIn/view/useAuthLinkHost';
 export { startAppAuthDeepLinks } from '@features/signIn/shell/authDeepLinks';
 export { createHttpAuthPort } from '@features/signIn/adapters/http/signInHttp';
 export { nativeAuthBrowser } from '@features/signIn/adapters/native/authBrowser';

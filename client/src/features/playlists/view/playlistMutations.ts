@@ -18,7 +18,7 @@ import type {
   PlaylistResponse,
 } from '@shared/catalog';
 import { randomUuid } from '@shared/id';
-import { countLabel, showFailureAlert } from '@shared/ui';
+import { countLabel, type ShowFailureAlert } from '@shared/ui';
 import { playlistKeys, refetchWithoutEvent, type OptimisticMutationOptions } from '@shared/query';
 import { guardedMutationOptions, type SessionLifecycle } from '@shared/session';
 import type { PlaylistsPort } from '@features/playlists/ports/ports';
@@ -197,20 +197,21 @@ function failureAlert(error: Error, action: string) {
   return { title: copy.title, message: copy.body };
 }
 
-function alertCreateFailed(): void {
-  showFailureAlert({
-    surface: 'playlist.create',
-    title: 'Error',
-    message: `Could not create the playlist. ${RETRY_TAIL}`,
-  });
+function alertCreateFailed(showFailure: ShowFailureAlert): () => void {
+  return () => {
+    showFailure({
+      surface: 'playlist.create',
+      title: 'Error',
+      message: `Could not create the playlist. ${RETRY_TAIL}`,
+    });
+  };
 }
 
-function alertCreatedWithTracks(
-  created: CreateWithTracksResult,
-  { trackIds }: CreateWithTracksVariables,
-) {
-  const alert = createWithTracksAlert(created, trackIds.length);
-  if (alert !== null) showFailureAlert({ surface: 'playlist.create_with_tracks', ...alert });
+function alertCreatedWithTracks(showFailure: ShowFailureAlert) {
+  return (created: CreateWithTracksResult, { trackIds }: CreateWithTracksVariables) => {
+    const alert = createWithTracksAlert(created, trackIds.length);
+    if (alert !== null) showFailure({ surface: 'playlist.create_with_tracks', ...alert });
+  };
 }
 
 function createWithTracksAlert(
@@ -244,6 +245,7 @@ export function createPlaylistMutation(
   session: SessionLifecycle,
   port: PlaylistsPort,
   createKey: CreateKey,
+  showFailure: ShowFailureAlert,
 ) {
   return {
     action: 'playlist.create',
@@ -253,7 +255,7 @@ export function createPlaylistMutation(
         createKey.settle();
         return playlist;
       },
-      onError: alertCreateFailed,
+      onError: alertCreateFailed(showFailure),
     }),
   };
 }
@@ -262,14 +264,15 @@ export function createPlaylistWithTracksMutation(
   session: SessionLifecycle,
   port: PlaylistsPort,
   createKey: CreateKey,
+  showFailure: ShowFailureAlert,
 ) {
   return {
     action: 'playlist.create_with_tracks',
     ...guardedMutationOptions(session, {
       mutationFn: (variables: CreateWithTracksVariables) =>
         createWithTracks(session, port, variables, createKey),
-      onSuccess: alertCreatedWithTracks,
-      onError: alertCreateFailed,
+      onSuccess: alertCreatedWithTracks(showFailure),
+      onError: alertCreateFailed(showFailure),
     }),
   };
 }
@@ -277,6 +280,7 @@ export function createPlaylistWithTracksMutation(
 export function addTracksMutation(
   port: PlaylistsPort,
   queryClient: QueryClient,
+  showFailure: ShowFailureAlert,
 ): OptimisticMutationOptions<AddTracksToPlaylistResponse, AddTracksVariables, PlaylistList> {
   return {
     action: 'playlist.add_tracks',
@@ -306,7 +310,7 @@ export function addTracksMutation(
         const name = queryClient
           .getQueryData<PlaylistList>(playlistKeys.list)
           ?.items.find((p) => p.id === playlistId)?.name;
-        showFailureAlert({
+        showFailure({
           surface: 'playlist.add_tracks.already_there',
           title: 'Note',
           message: alreadyThereMessage(trackIds.length - outcome.added, name),
@@ -333,24 +337,27 @@ export function renamePlaylistMutation(
   };
 }
 
-function alertDeleteFailed(): void {
-  showFailureAlert({
-    surface: 'playlist.delete',
-    title: 'Delete failed',
-    message: `Could not delete the playlist. ${RETRY_TAIL}`,
-  });
+function alertDeleteFailed(showFailure: ShowFailureAlert): () => void {
+  return () => {
+    showFailure({
+      surface: 'playlist.delete',
+      title: 'Delete failed',
+      message: `Could not delete the playlist. ${RETRY_TAIL}`,
+    });
+  };
 }
 
 export function deletePlaylistMutation(
   session: SessionLifecycle,
   port: PlaylistsPort,
   playlistId: PlaylistId,
+  showFailure: ShowFailureAlert,
 ) {
   return {
     action: 'playlist.delete',
     ...guardedMutationOptions(session, {
       mutationFn: () => port.deletePlaylist(playlistId),
-      onError: alertDeleteFailed,
+      onError: alertDeleteFailed(showFailure),
     }),
   };
 }

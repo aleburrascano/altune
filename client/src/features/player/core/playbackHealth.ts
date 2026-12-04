@@ -1,5 +1,5 @@
 import type { PlaybackErrorKind } from '@shared/catalog';
-import { createHealthTally } from '@shared/telemetry';
+import { createHealthTally, type Telemetry } from '@shared/telemetry';
 
 import { playStartSpeed } from '@features/player/core/playStartSpeed';
 import { warnPlayback } from '@features/player/core/errors';
@@ -43,8 +43,9 @@ const HEALTH_KEYS = [
 
 type HealthKey = (typeof HEALTH_KEYS)[number];
 
-export function createPlaybackHealth() {
+export function createPlaybackHealth(telemetry: Pick<Telemetry, 'recordEvent'>) {
   return createHealthTally<HealthKey>({
+    telemetry,
     eventType: 'playback_health',
     keys: HEALTH_KEYS,
     onFlushFailure: (err: unknown) => {

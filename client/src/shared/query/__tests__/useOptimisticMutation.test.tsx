@@ -34,9 +34,6 @@ let dialogs: RecordedDialogs;
 beforeEach(() => {
   dialogs = recordDialogs();
 });
-afterEach(() => {
-  dialogs.restore();
-});
 
 function newClient(): ObservedQueryClient {
   return new ObservedQueryClient();
@@ -45,7 +42,7 @@ function newClient(): ObservedQueryClient {
 function wrapperFor(queryClient: QueryClient) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return (
-      <TestServices>
+      <TestServices dialogs={dialogs}>
         <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
       </TestServices>
     );

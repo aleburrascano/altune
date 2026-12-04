@@ -1,6 +1,7 @@
 import { waitFor } from '@testing-library/react-native';
 import { parseJson, recordedRequests } from '@testing/typedDoubles';
-import { showFailureAlert } from '@shared/ui';
+import { createShowFailure, platformDialogs } from '@shared/ui';
+import { testTelemetry } from '@testing/testServices';
 
 import { signInTestUser } from '@testing/signInTestUser';
 
@@ -70,6 +71,10 @@ describe('pin batch summaries show the user an alert', () => {
 
 describe('pin batch summaries record failure_shown', () => {
   it('records one surface per summary', async () => {
+    const showFailureAlert = createShowFailure({
+      telemetry: testTelemetry,
+      dialogs: platformDialogs,
+    });
     reportPinBatch(showFailureAlert, { requested: 3, failed: 2 });
     reportUnpinBatch(showFailureAlert, { requested: 4, failed: 1 });
     reportStorageFull(showFailureAlert);

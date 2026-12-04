@@ -1,12 +1,12 @@
 import type { PropsWithChildren, ReactElement } from 'react';
 import { renderHook } from '@testing-library/react-native';
 
-import { onSignOut } from '@testing/testServices';
+import { onSignOut, testTelemetry } from '@testing/testServices';
 import { createAcquisition, type Acquisition } from '@features/acquisition/core/acquisition';
 import { AcquisitionProvider } from '@features/acquisition/view/AcquisitionProvider';
 
 export function freshAcquisition(): Acquisition {
-  return createAcquisition({ onSignOut });
+  return createAcquisition({ onSignOut, telemetry: testTelemetry });
 }
 
 export function acquisitionWrapper(acquisition: Acquisition) {

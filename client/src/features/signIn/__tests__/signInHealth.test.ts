@@ -8,6 +8,7 @@ import {
   resetConsumedCredential,
   createSupabaseAuthMock,
   runAsyncAuthHook,
+  testLinkHost,
 } from '@features/signIn/__tests__/authTestUtils';
 import { signInTestUser } from '@testing/signInTestUser';
 import { flushPromises } from '@testing/flushPromises';
@@ -94,7 +95,7 @@ describe('signin_ok through the OAuth exchange', () => {
     const auth = authWith(jest.fn().mockResolvedValue({ data: {}, error: null }));
 
     const health = await healthAfter(() =>
-      completeAuthIntent(parseAuthLink(OAUTH_LINK), router, auth),
+      completeAuthIntent(parseAuthLink(OAUTH_LINK, testLinkHost), router, auth),
     );
 
     expect(health).toEqual([expect.objectContaining({ signin_ok: 1 })]);
@@ -106,7 +107,7 @@ describe('signin_ok through the OAuth exchange', () => {
     );
 
     const health = await healthAfter(() =>
-      completeAuthIntent(parseAuthLink(OAUTH_LINK), router, auth),
+      completeAuthIntent(parseAuthLink(OAUTH_LINK, testLinkHost), router, auth),
     );
 
     expect(health).toEqual([]);
@@ -117,8 +118,8 @@ describe('signin_ok through the OAuth exchange', () => {
 
     const health = await healthAfter(() =>
       Promise.all([
-        completeAuthIntent(parseAuthLink(OAUTH_LINK), router, auth),
-        completeAuthIntent(parseAuthLink(OAUTH_LINK), router, auth),
+        completeAuthIntent(parseAuthLink(OAUTH_LINK, testLinkHost), router, auth),
+        completeAuthIntent(parseAuthLink(OAUTH_LINK, testLinkHost), router, auth),
       ]),
     );
 
@@ -131,7 +132,7 @@ describe('signin_ok through the OAuth exchange', () => {
 
     const health = await healthAfter(() =>
       completeAuthIntent(
-        parseAuthLink('altune://auth/recovery?token_hash=h&type=recovery'),
+        parseAuthLink('altune://auth/recovery?token_hash=h&type=recovery', testLinkHost),
         router,
         auth,
       ),

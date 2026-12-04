@@ -14,8 +14,7 @@ import {
   toReady,
   toTrackStatus,
 } from '@shared/catalog';
-import { runSignOutCleanups } from '@testing/testServices';
-import { flushOutbox } from '@shared/telemetry';
+import { runSignOutCleanups, testTelemetry } from '@testing/testServices';
 import { signInTestUser } from '@testing/signInTestUser';
 import { flushPromises } from '@testing/flushPromises';
 import { isEventPath } from '@testing/eventRoutes';
@@ -57,7 +56,7 @@ interface HttpRequest {
 }
 
 async function delivered(): Promise<SentEvent[]> {
-  await flushOutbox();
+  await testTelemetry.flushOutbox();
   await flushPromises();
   return recordedRequests<HttpRequest>()
     .filter((request) => isEventPath(request.path))

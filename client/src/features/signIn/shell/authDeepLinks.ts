@@ -1,6 +1,7 @@
 import { warn } from '@shared/log';
-import { showFailureAlert } from '@shared/ui';
+import type { ShowFailureAlert } from '@shared/ui';
 import type { AuthIntentResult } from '@features/signIn/core/authIntent';
+import type { AuthLinkHost } from '@features/signIn/core/authRedirect';
 import { thrownErrorDetail } from '@features/signIn/core/errors';
 import { type AuthLinkIntent, parseAuthLink } from '@features/signIn/core/parseAuthLink';
 import type { AuthIntents, AuthRouter, LinkEvents } from '@features/signIn/ports/ports';
@@ -8,7 +9,16 @@ import { isPresent } from '@features/signIn/core/isPresent';
 
 type LinkKind = AuthLinkIntent['kind'];
 
-function reportRefusedLink(kind: LinkKind, outcome: AuthIntentResult): void {
+export interface DeepLinkDeps {
+  host: AuthLinkHost;
+  showFailure: ShowFailureAlert;
+}
+
+function reportRefusedLink(
+  kind: LinkKind,
+  outcome: AuthIntentResult,
+  showFailure: ShowFailureAlert,
+): void {
   if (outcome.kind !== 'failure') {
     return;
   }
@@ -17,7 +27,7 @@ function reportRefusedLink(kind: LinkKind, outcome: AuthIntentResult): void {
     cause: outcome.cause,
     error: outcome.error,
   });
-  showFailureAlert({
+  showFailure({
     surface: 'auth.deep_link.refused',
     title: "This link didn't work",
     message: 'It may have expired or already been used. Request a new one from the sign-in screen.',
@@ -27,12 +37,13 @@ function reportRefusedLink(kind: LinkKind, outcome: AuthIntentResult): void {
 async function reportFailedExchange(
   kind: LinkKind,
   exchange: Promise<AuthIntentResult>,
+  showFailure: ShowFailureAlert,
 ): Promise<void> {
   try {
-    reportRefusedLink(kind, await exchange);
+    reportRefusedLink(kind, await exchange, showFailure);
   } catch (err) {
     warn('[auth] deep link exchange threw', { intent: kind, ...thrownErrorDetail(err) });
-    showFailureAlert({
+    showFailure({
       surface: 'auth.deep_link.threw',
       title: "Couldn't open that link",
       message: 'Check your connection and try opening the link again.',
@@ -44,6 +55,7 @@ export function startAppAuthDeepLinks(
   links: LinkEvents,
   router: AuthRouter,
   intents: AuthIntents,
+  { host, showFailure }: DeepLinkDeps,
 ): () => void {
   let active = true;
 
@@ -51,8 +63,8 @@ export function startAppAuthDeepLinks(
     if (!isPresent(url) || !active) {
       return;
     }
-    const intent = parseAuthLink(url);
-    void reportFailedExchange(intent.kind, intents.complete(intent, router));
+    const intent = parseAuthLink(url, host);
+    void reportFailedExchange(intent.kind, intents.complete(intent, router), showFailure);
   };
 
   links

@@ -2,7 +2,13 @@ import { createMemoryNavigator } from '@testing/fakes/navigation/inMemoryNavigat
 
 import { nativeLinkEvents } from '@features/signIn/adapters/native/nativeLinkEvents';
 import { startAppAuthDeepLinks } from '@features/signIn/shell/authDeepLinks';
-import { createSupabaseAuthMock, intents } from '@features/signIn/__tests__/authTestUtils';
+import { createShowFailure, platformDialogs } from '@shared/ui';
+import {
+  createSupabaseAuthMock,
+  intents,
+  testLinkHost,
+} from '@features/signIn/__tests__/authTestUtils';
+import { testTelemetry } from '@testing/testServices';
 import { flushPromises } from '@testing/flushPromises';
 
 const WEB_CALLBACK_PATH = '/auth/callback?code=web-code';
@@ -20,7 +26,10 @@ describe('auth deep links on web leave the page URL to the route (#2924)', () =>
   it('spends no credential on the page URL when the app starts its deep links', async () => {
     window.history.pushState({}, '', WEB_CALLBACK_PATH);
 
-    const stop = startAppAuthDeepLinks(nativeLinkEvents, createMemoryNavigator(), intents);
+    const stop = startAppAuthDeepLinks(nativeLinkEvents, createMemoryNavigator(), intents, {
+      host: testLinkHost,
+      showFailure: createShowFailure({ telemetry: testTelemetry, dialogs: platformDialogs }),
+    });
     await flushMacrotask();
     stop();
 

@@ -3,7 +3,7 @@ import { Pressable } from 'react-native';
 
 import { useTheme } from '@shared/ui/view/theme/useTheme';
 import type { TrackId } from '@shared/catalog';
-import { recordUserAction } from '@shared/telemetry';
+import { useUiTelemetry } from '@shared/telemetry';
 import { tapAction } from '@shared/ui/core/telemetry/tapAction';
 
 export interface IconButtonProps {
@@ -30,6 +30,7 @@ export function IconButton({
   testID,
 }: IconButtonProps) {
   const theme = useTheme();
+  const { recordUserAction } = useUiTelemetry();
   const handlePress = () => {
     if (disabled) {
       return;

@@ -28,9 +28,6 @@ beforeEach(() => {
   port = { addFavorite: mockedAdd, listFavorites: mockedList, removeFavorite: mockedRemove };
   dialogs = recordDialogs();
 });
-afterEach(() => {
-  dialogs.restore();
-});
 
 const target: FavoriteTarget = {
   kind: 'artist',
@@ -55,7 +52,7 @@ function newClient(): ObservedQueryClient {
 function wrapperFor(queryClient: QueryClient) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return (
-      <TestServices>
+      <TestServices dialogs={dialogs}>
         <QueryClientProvider client={queryClient}>
           <TestDiscovery favorites={port}>{children}</TestDiscovery>
         </QueryClientProvider>

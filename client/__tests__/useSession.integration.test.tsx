@@ -30,20 +30,15 @@ import {
   testApiAuth,
   testAppAuth,
   testExpiry,
+  replaceTestTelemetry,
+  testDevice,
   testLifecycle,
+  testTelemetry,
   TestServices,
 } from '@testing/testServices';
 import { deviceFileStore } from '@shared/files';
 import { warn } from '@shared/log';
-import {
-  createAppTelemetry,
-  createOutboxStore,
-  enqueueCritical,
-  flushOutbox,
-  followSignedInUser,
-  getSessionId,
-  installTelemetry,
-} from '@shared/telemetry';
+import { createAppTelemetry, createOutboxStore } from '@shared/telemetry';
 import { sendTestTelemetry, testApiClient } from '@testing/testApi';
 import { createSearchStateStore } from '@features/discovery';
 import { appAuthConfig } from '@testing/appAuthConfig';
@@ -96,15 +91,18 @@ function bootSignedIn(initial: Session | null, signOut?: SignOutOutcome): Script
   return scripted;
 }
 
+const { enqueueCritical, flushOutbox, getSessionId } = testTelemetry;
+
 function startOutboxOverDevice(): void {
-  installTelemetry(
+  replaceTestTelemetry(
     createAppTelemetry({
       store: createOutboxStore(deviceFileStore, { warn }),
       send: sendTestTelemetry,
       session: testLifecycle,
+      appVersion: testDevice.appVersion,
     }),
   );
-  followSignedInUser();
+  testTelemetry.followSignedInUser();
 }
 
 beforeEach(() => {

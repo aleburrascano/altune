@@ -21,7 +21,7 @@ import {
 import { removeTrackFromCaches, replaceTrackInCaches, upsertTrackInCaches } from '@shared/events';
 import { useAppMutation } from '@shared/query';
 import { guardedMutationOptions, useSessionLifecycle } from '@shared/session';
-import { enqueueCritical } from '@shared/telemetry';
+import { useTelemetry, type Telemetry } from '@shared/telemetry';
 import {
   type SaveFailure,
   optimisticTrack,
@@ -122,7 +122,11 @@ function libraryAddPayload(body: CreateTrackRequest, handoff: Handoff) {
   };
 }
 
-function recordLibraryAdd(body: CreateTrackRequest, handoff: Handoff): void {
+function recordLibraryAdd(
+  { enqueueCritical }: Pick<Telemetry, 'enqueueCritical'>,
+  body: CreateTrackRequest,
+  handoff: Handoff,
+): void {
   void enqueueCritical({
     type: 'library_add',
     search_id: handoff?.searchId ?? undefined,
@@ -181,6 +185,7 @@ export function useSaveTrack(): SaveTrack {
   const port = useDetailPort();
   const acquisition = useDetailAcquisition();
   const session = useSessionLifecycle();
+  const telemetry = useTelemetry();
 
   const mutation = useAppMutation({
     ...guardedMutationOptions<TrackResponse, CreateTrackRequest, SaveContext>(session, {
@@ -188,7 +193,7 @@ export function useSaveTrack(): SaveTrack {
       onMutate: (body) => placeOptimistic(queryClient, acquisition, body),
       onSuccess: (saved, body, context) => {
         adoptSaved(queryClient, acquisition, saved, context);
-        recordLibraryAdd(body, handoff);
+        recordLibraryAdd(telemetry, body, handoff);
       },
       onError: (error, body, context) =>
         settleFailed(port, acquisition, queryClient, error, body, context),

@@ -1,10 +1,10 @@
-import { getSessionId } from '@shared/telemetry';
+import { testTelemetry } from '@testing/testServices';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 
 let sessionIdDuringWarmUp = '';
 
 warmUpFirstRender(async () => {
-  sessionIdDuringWarmUp = getSessionId();
+  sessionIdDuringWarmUp = testTelemetry.getSessionId();
 });
 
 describe('warmUpFirstRender', () => {

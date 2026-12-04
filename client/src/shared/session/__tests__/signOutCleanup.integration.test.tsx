@@ -11,15 +11,16 @@ import {
   markSessionExpired,
   onIdentityChange,
   onSignOut,
+  replaceTestTelemetry,
+  testDevice,
   testLifecycle,
   TestServices,
 } from '@testing/testServices';
 import {
   createAppTelemetry,
   createOutboxStore,
-  enqueueCritical,
-  installTelemetry,
   type OutboxStore,
+  type Telemetry,
 } from '@shared/telemetry';
 import { authClientOver } from '@testing/fakeAuthClient';
 import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
@@ -80,20 +81,30 @@ async function signIn(auth: ReturnType<typeof signedOutAtBoot>) {
   return result;
 }
 
-function followingTelemetry(): OutboxStore {
+interface FollowingTelemetry {
+  store: OutboxStore;
+  telemetry: Telemetry;
+}
+
+function followingTelemetry(): FollowingTelemetry {
   const store = createOutboxStore(createMemoryFileStore(), { warn });
   function send(): Promise<void> {
     return Promise.reject(OUTBOX_UNREACHABLE);
   }
-  const telemetry = createAppTelemetry({ store, send, session: testLifecycle });
-  installTelemetry(telemetry);
+  const telemetry = createAppTelemetry({
+    store,
+    send,
+    session: testLifecycle,
+    appVersion: testDevice.appVersion,
+  });
+  replaceTestTelemetry(telemetry);
   telemetry.followSignedInUser();
-  return store;
+  return { store, telemetry };
 }
 
 describe('identity change wiring on the real modules', () => {
   it('tells identity listeners before it flags signed-in, and downloads and the outbox follow the user', async () => {
-    const outbox = followingTelemetry();
+    const { store: outbox, telemetry } = followingTelemetry();
     const events: string[] = [];
     onSignOut(() => {
       events.push('forget');
@@ -105,7 +116,7 @@ describe('identity change wiring on the real modules', () => {
     expect(events).toEqual(['identity:null:false', 'forget', `identity:${USER_ID}:false`]);
     expect(hasSignedInUser()).toBe(true);
     expect(readPinnedOwner()).toBe(USER_ID);
-    await enqueueCritical({ type: 'library_add' });
+    await telemetry.enqueueCritical({ type: 'library_add' });
     expect(outbox.load().map((entry) => entry.owner_user_id)).toEqual([USER_ID]);
   });
 

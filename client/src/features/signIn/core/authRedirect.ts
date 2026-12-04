@@ -1,4 +1,4 @@
-import { declaredAppScheme, webOrigin } from '@shared/device';
+import { webOrigin, type Device } from '@shared/device';
 import { schemePrefix } from '@features/signIn/core/appScheme';
 import { isPresent } from '@features/signIn/core/isPresent';
 
@@ -7,10 +7,10 @@ export interface AuthLinkHost {
   origin: string | null;
 }
 
-const APP_SCHEME = schemePrefix(declaredAppScheme());
-
-export function appLinkHost(): AuthLinkHost {
-  return { scheme: APP_SCHEME, origin: webOrigin() };
+export function appLinkHost({
+  declaredAppScheme,
+}: Pick<Device, 'declaredAppScheme'>): AuthLinkHost {
+  return { scheme: schemePrefix(declaredAppScheme()), origin: webOrigin() };
 }
 
 export const LINK_PATH = {
@@ -27,10 +27,7 @@ const REDIRECT_PATH_FOR_INTENT: Record<AuthRedirectIntent, string> = {
   recovery: LINK_PATH.recovery,
 };
 
-export function authRedirectUrl(
-  intent: AuthRedirectIntent,
-  host: AuthLinkHost = appLinkHost(),
-): string {
+export function authRedirectUrl(intent: AuthRedirectIntent, host: AuthLinkHost): string {
   const path = REDIRECT_PATH_FOR_INTENT[intent];
   return isPresent(host.origin) ? `${host.origin}/${path}` : `${host.scheme}${path}`;
 }

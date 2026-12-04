@@ -6,6 +6,7 @@ import { useAuthServices, useSession } from '@shared/auth';
 import { useSessionLifecycle } from '@shared/session';
 import { sendScreenView, startAppServerEvents, useScreenViews } from '@shared/events';
 import { useRouteSegments } from '@shared/navigation';
+import { useTelemetry } from '@shared/telemetry';
 import { useAcquisition } from '@features/acquisition';
 import { useOffline } from '@features/offline';
 import { acquisitionEffects } from '@/mobile/bridges/eventsToAcquisition';
@@ -22,6 +23,7 @@ export function ServerEventsBridge({ api, auth }: ServerEventsBridgeProps): null
   const acquisition = useAcquisition();
   const session = useSessionLifecycle();
   const { expiry } = useAuthServices();
+  const telemetry = useTelemetry();
   useEffect(
     () =>
       startAppServerEvents(
@@ -31,9 +33,9 @@ export function ServerEventsBridge({ api, auth }: ServerEventsBridgeProps): null
           ...eventEffects(offline),
         },
         api,
-        { auth, expiry, session },
+        { auth, expiry, session, telemetry },
       ),
-    [queryClient, offline, acquisition, api, auth, expiry, session],
+    [queryClient, offline, acquisition, api, auth, expiry, session, telemetry],
   );
   return null;
 }
@@ -41,6 +43,9 @@ export function ServerEventsBridge({ api, auth }: ServerEventsBridgeProps): null
 export function ScreenViewsBridge(): null {
   const route = '/' + useRouteSegments().join('/');
   const { status } = useSession();
-  useScreenViews(route, status === 'signed-in' ? 'signed-in' : 'signed-out', sendScreenView);
+  const telemetry = useTelemetry();
+  useScreenViews(route, status === 'signed-in' ? 'signed-in' : 'signed-out', (viewedRoute) =>
+    sendScreenView(telemetry, viewedRoute),
+  );
   return null;
 }

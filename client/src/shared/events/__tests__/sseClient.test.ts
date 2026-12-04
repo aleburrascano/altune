@@ -6,6 +6,7 @@ import {
   getSessionExpired,
   renewSessionCredentials,
   testExpiry,
+  testTelemetry,
 } from '@testing/testServices';
 
 import { signInTestUser } from '@testing/signInTestUser';
@@ -44,6 +45,7 @@ function streamIO(openRequest: () => StreamRequest): StreamIO {
     newCorrelationId: testApiClient.newCorrelationId,
     expiry: testExpiry,
     warn: (message, error) => warnings.push([message, error]),
+    recordEvent: (event) => testTelemetry.recordEvent(event),
   };
 }
 

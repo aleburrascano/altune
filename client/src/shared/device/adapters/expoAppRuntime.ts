@@ -27,7 +27,6 @@ export function createExpoAppRuntime({ constants, updates }: ExpoSources): AppRu
   };
 }
 
-export const expoAppRuntime: AppRuntime = createExpoAppRuntime({
-  constants: Constants,
-  updates: Updates,
-});
+export function deviceExpoRuntime(): AppRuntime {
+  return createExpoAppRuntime({ constants: Constants, updates: Updates });
+}

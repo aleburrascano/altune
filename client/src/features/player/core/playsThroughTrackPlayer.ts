@@ -1,3 +1,7 @@
-import { isExpoGo } from '@features/player/core/isExpoGo';
+import type { Device } from '@shared/device';
 
-export const playsThroughTrackPlayer = !isExpoGo;
+export function playsThroughTrackPlayer({
+  isExpoGoRuntime,
+}: Pick<Device, 'isExpoGoRuntime'>): boolean {
+  return !isExpoGoRuntime();
+}

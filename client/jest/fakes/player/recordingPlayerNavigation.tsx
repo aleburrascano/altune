@@ -8,7 +8,7 @@ import {
   type PlayerNavigation,
 } from '@features/player';
 import { createTestPlaybackHttp } from '@testing/testApi';
-import { testAppAuth, testLifecycle, TestServices } from '@testing/testServices';
+import { testAppAuth, testLifecycle, testTelemetry, TestServices } from '@testing/testServices';
 import { testPlayerQueue, testQueue } from '@testing/fakes/queue/testQueue';
 
 type NavigationStep = 'player' | 'lyrics' | 'queue' | 'close';
@@ -21,11 +21,12 @@ export interface RecordingPlayerNavigation {
 
 export function createRecordingPlayerNavigation(): RecordingPlayerNavigation {
   const steps: NavigationStep[] = [];
-  const stores = createPlayerStores();
+  const stores = createPlayerStores(testTelemetry);
   const port = createTestPlaybackHttp({ pinnedUri: () => undefined });
   const session = createNativeSession({
     port,
     lifecycle: testLifecycle,
+    telemetry: testTelemetry,
     authSource: testAppAuth.source,
     stores,
     artworkPlaceholderUri: () => '',

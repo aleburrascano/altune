@@ -34,7 +34,11 @@ import {
 import { track } from '@features/library/__tests__/trackMutationFixtures';
 import type { Navigator } from '@shared/navigation';
 import { signInTestUser } from '@testing/signInTestUser';
-import { acceptTelemetry, shownFailureSurfaces } from '@features/library/__tests__/failureShown';
+import {
+  acceptTelemetry,
+  reportedFailure,
+  shownFailureSurfaces,
+} from '@features/library/__tests__/failureShown';
 import { libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
@@ -330,7 +334,10 @@ describe('useActiveLibraryView — shuffleWholeLibrary', () => {
   it('shows the app failure alert when the whole library cannot load', async () => {
     await signInTestUser();
     acceptTelemetry();
-    const port = { ...seededPort(), getAllTracks: () => Promise.reject(new Error('offline')) };
+    const port = {
+      ...seededPort({ showFailure: reportedFailure }),
+      getAllTracks: () => Promise.reject(new Error('offline')),
+    };
     const view = renderActive('tracks', port);
     await waitFor(() => expect(view().tracks).toHaveLength(SEEDED_TRACKS));
 

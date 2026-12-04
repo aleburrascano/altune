@@ -1,14 +1,11 @@
 import { ApiError, HTTP_SERVER_ERROR_STATUS } from '@shared/failure';
 import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { asTrackId } from '@shared/catalog';
-import { flushOutbox } from '@shared/telemetry';
 import { signInTestUser } from '@testing/signInTestUser';
+import { testTelemetry } from '@testing/testServices';
 
 import {
-  createFailureShownOnce,
-  recordRetryRequest,
-  recordRetryTapped,
-  recordStatusChanged,
+  createAcquisitionTelemetry,
   retryFailureOutcome,
 } from '@features/acquisition/core/acquisitionTelemetry';
 import { toAcquisitionFailure } from '@features/acquisition/adapters/http/mapping';
@@ -40,7 +37,7 @@ function sentEvents(): SentEvent[] {
 }
 
 async function delivered(): Promise<SentEvent[]> {
-  await flushOutbox();
+  await testTelemetry.flushOutbox();
   await flushPromises();
   return sentEvents();
 }
@@ -55,12 +52,28 @@ async function lastPayload(): Promise<Record<string, unknown>> {
     : { ...payload, correlation_id: last.correlation_id };
 }
 
-let recordFailureShownOnce = createFailureShownOnce();
+let recorder = createAcquisitionTelemetry(testTelemetry);
+
+function recordRetryTapped(...args: Parameters<typeof recorder.recordRetryTapped>): void {
+  recorder.recordRetryTapped(...args);
+}
+
+function recordRetryRequest(...args: Parameters<typeof recorder.recordRetryRequest>): void {
+  recorder.recordRetryRequest(...args);
+}
+
+function recordFailureShownOnce(...args: Parameters<typeof recorder.recordFailureShownOnce>): void {
+  recorder.recordFailureShownOnce(...args);
+}
+
+function recordStatusChanged(...args: Parameters<typeof recorder.recordStatusChanged>): void {
+  recorder.recordStatusChanged(...args);
+}
 
 beforeEach(async () => {
   await signInTestUser();
   __http.replyAll({ status: 202 });
-  recordFailureShownOnce = createFailureShownOnce();
+  recorder = createAcquisitionTelemetry(testTelemetry);
 });
 
 describe('recordRetryTapped', () => {

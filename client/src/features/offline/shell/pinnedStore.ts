@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { parseTrackId, type TrackId, type UserId } from '@shared/catalog';
+import type { Telemetry } from '@shared/telemetry';
 
 import { offlineDownloadsSupported } from '@features/offline/core/offlineSupport';
 import type { Offline, OfflinePort } from '@features/offline/ports/ports';
@@ -184,6 +185,7 @@ export interface OfflineDeps {
   onSignOut: SubscribeSignOut;
   onIdentityChange: SubscribeIdentity;
   fileStore: FileStore;
+  telemetry: Pick<Telemetry, 'recordEvent'>;
   files?: PinnedFiles;
   index?: PinnedIndex;
 }
@@ -200,6 +202,7 @@ export function createOffline({
   onSignOut,
   onIdentityChange,
   fileStore,
+  telemetry,
   files = createPinnedFiles(fileStore),
   index = createPinnedIndex(fileStore),
 }: OfflineDeps): Offline {
@@ -213,7 +216,7 @@ export function createOffline({
 
   function startQueue(...[set, get]: Parameters<StartQueue>): void {
     if (offlineDownloadsSupported) {
-      void runDownloadQueue(set, get, port, random, isDisposed, storage);
+      void runDownloadQueue(set, get, port, random, isDisposed, storage, telemetry);
     }
   }
 

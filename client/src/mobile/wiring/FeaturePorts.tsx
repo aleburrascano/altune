@@ -10,6 +10,7 @@ import { PlaylistsProvider } from '@features/playlists';
 import { QueueProvider, type QueueStore } from '@features/queue';
 import { SettingsProvider } from '@features/settings';
 import { useSessionLifecycle } from '@shared/session';
+import { useShowFailure } from '@shared/ui';
 
 import { detailPlaylistSheet } from '@/mobile/bridges/detailToPlaylists';
 import { discoveryClearHistory } from '@/mobile/bridges/discoveryToSearchHistory';
@@ -60,6 +61,7 @@ function DiscoveryPorts({ ports, searchState, children }: DiscoveryPortsProps): 
 
 function CatalogPorts({ ports, offline, acquisition, children }: CatalogPortsProps): ReactElement {
   const session = useSessionLifecycle();
+  const showFailure = useShowFailure();
   return (
     <DetailProvider
       port={ports.detail}
@@ -68,7 +70,7 @@ function CatalogPorts({ ports, offline, acquisition, children }: CatalogPortsPro
     >
       <LibraryProvider
         port={ports.library}
-        playlists={libraryPlaylists(ports.playlists, session)}
+        playlists={libraryPlaylists(ports.playlists, session, showFailure)}
         offline={libraryOffline(offline)}
         acquisition={libraryAcquisition(acquisition, ports.acquisition, session)}
       >

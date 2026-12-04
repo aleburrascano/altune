@@ -1,13 +1,15 @@
 import { signInTestUser } from '@testing/signInTestUser';
 import { asTrackId } from '@shared/catalog';
 
-import { recordFailureShown, recordUserAction } from '@shared/telemetry';
+import { testTelemetry } from '@testing/testServices';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { secureStoreDouble } from '@testing/fakes/secureStoreDouble';
 import { parseJson } from '@testing/typedDoubles';
 
 const { __http } = require('@testing/doubles/fetch.js');
+
+const { recordFailureShown, recordUserAction } = testTelemetry;
 
 interface SentBody {
   type: string;

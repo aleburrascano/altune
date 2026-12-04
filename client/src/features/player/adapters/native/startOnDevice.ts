@@ -1,3 +1,4 @@
+import type { Device } from '@shared/device';
 import { registerPlaybackService } from '@features/player/adapters/native/registerPlaybackService';
 import type { NativeSession } from '@features/player/adapters/native/nativeSession';
 import { createStartPlaybackService } from '@features/player/adapters/native/startPlaybackService';
@@ -9,9 +10,10 @@ export function startPlaybackService(
   session: NativeSession,
   audioReplaced: AudioReplacements,
   queue: QueueStoreAccess,
+  device: Pick<Device, 'isExpoGoRuntime'>,
 ): void {
   createStartPlaybackService({
-    playsThroughTrackPlayer,
+    playsThroughTrackPlayer: playsThroughTrackPlayer(device),
     registerPlaybackService: () => registerPlaybackService(session, audioReplaced, queue),
   })();
 }

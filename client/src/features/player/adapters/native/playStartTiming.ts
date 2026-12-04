@@ -1,7 +1,7 @@
 import { State } from 'react-native-track-player';
 
 import type { JsonObject } from '@shared/files';
-import { recordEvent } from '@shared/telemetry';
+import type { Telemetry } from '@shared/telemetry';
 import { wallNow } from '@shared/timing';
 
 import {
@@ -41,12 +41,19 @@ function warnRecordFailed(err: unknown): void {
   warnPlayback('failed to record play start', {}, err);
 }
 
-function sendPlayStart(start: PendingStart, outcome: PlayStartOutcome): void {
+function sendPlayStart(
+  { recordEvent }: Pick<Telemetry, 'recordEvent'>,
+  start: PendingStart,
+  outcome: PlayStartOutcome,
+): void {
   const payload = playStartPayload(start, outcome);
   recordEvent({ type: 'play_start', payload }).catch(warnRecordFailed);
 }
 
-export function createPlayStartTiming(health: PlaybackHealth): PlayStartTiming {
+export function createPlayStartTiming(
+  health: PlaybackHealth,
+  telemetry: Pick<Telemetry, 'recordEvent'>,
+): PlayStartTiming {
   let pending: PendingStart | null = null;
   let isAudible = false;
   let hasBeenAudible = false;
@@ -64,7 +71,7 @@ export function createPlayStartTiming(health: PlaybackHealth): PlayStartTiming {
       hasBeenAudible = true;
       recordPlayStarted(health, wallNow() - start.requestedAt);
     }
-    sendPlayStart(start, outcome);
+    sendPlayStart(telemetry, start, outcome);
   }
 
   function markPlayRequested(trigger: PlayTrigger): void {
