@@ -50,10 +50,12 @@ start_server() {
     local image
     image=$(caddy_image)
     [ -n "$image" ] || { printf 'FAIL: no caddy image in compose.prod.yml\n'; exit 1; }
-    printf ':8080 {\n\troot * /srv\n\tfile_server\n}\n' >"$WORK/Caddyfile"
-    docker run -d --rm --label altune-ci=1 --name "$SERVER" -p 127.0.0.1::8080 \
+    printf ':8080 {\n\t@pre method OPTIONS\n\thandle @pre {\n\t\theader Access-Control-Allow-Headers "{http.request.header.Access-Control-Request-Headers}"\n\t\trespond 204\n\t}\n\troot * /srv\n\tfile_server\n}\n' >"$WORK/Caddyfile"
+    printf ':8081 {\n\t@pre method OPTIONS\n\thandle @pre {\n\t\theader Access-Control-Allow-Headers "authorization,content-type"\n\t\trespond 204\n\t}\n\troot * /srv\n\tfile_server\n}\n' >>"$WORK/Caddyfile"
+    docker run -d --rm --label altune-ci=1 --name "$SERVER" -p 127.0.0.1::8080 -p 127.0.0.1::8081 \
         -v "$WORK/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$WORK/site:/srv:ro" "$image" >/dev/null || exit 1
     PORT=$(docker port "$SERVER" 8080/tcp | head -1 | sed 's/.*://')
+    PORT_NO_APIKEY=$(docker port "$SERVER" 8081/tcp | head -1 | sed 's/.*://')
     for _ in $(seq 1 40); do
         curl -fs -o /dev/null "http://127.0.0.1:$PORT/auth/v1/health" && return 0
         sleep 0.5
@@ -154,6 +156,14 @@ test_session_settings_are_read_where_readable() {
     printf 'running\n' >"$WORK/state"
 }
 
+test_cors_must_allow_the_apikey_header() {
+    run_check staging "$(url)"
+    check_out "a GoTrue that allows apikey is reported ok" "ok: a preflight from https://altune-staging.duckdns.org may send the apikey header"
+    run_check staging "http://127.0.0.1:$PORT_NO_APIKEY"
+    check "a GoTrue whose CORS list lacks apikey fails" 1 "$?"
+    check_out "the failure names the apikey header" "FAILED: a preflight from https://altune-staging.duckdns.org may send the apikey header (got '0', want '1')"
+}
+
 test_an_unreachable_gotrue_fails() {
     run_check staging "http://127.0.0.1:1"
     check "an unreachable GoTrue fails" 1 "$?"
@@ -170,6 +180,7 @@ test_the_base_url_can_come_from_the_environment
 test_each_wrong_setting_fails_by_name
 test_a_private_key_in_the_jwks_fails
 test_session_settings_are_read_where_readable
+test_cors_must_allow_the_apikey_header
 test_an_unreachable_gotrue_fails
 
 if [ "$FAILURES" -gt 0 ]; then

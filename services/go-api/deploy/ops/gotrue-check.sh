@@ -20,6 +20,7 @@ BASE_URL=${BASE_URL%/}
 AUTH_URL="$BASE_URL/auth/v1"
 GOTRUE_CONTAINER="${GOTRUE_CONTAINER:-altune-staging-gotrue}"
 WANT_INACTIVITY_TIMEOUT=2160h
+CORS_ORIGIN=https://altune-staging.duckdns.org
 FAILED=0
 
 command -v curl >/dev/null || { log "FAILED: curl not found on PATH"; exit 1; }
@@ -76,6 +77,19 @@ check_jwks() {
     expect_value "JWKS carries no private key material" 0 "$(jq -r '[.keys[] | select(has("d"))] | length' <<<"$body")"
 }
 
+check_cors() {
+    local headers
+    if ! headers=$(curl -sS --max-time 15 --retry 3 --retry-delay 2 -o /dev/null -D - -X OPTIONS "$AUTH_URL/token" \
+        -H "Origin: $CORS_ORIGIN" -H 'Access-Control-Request-Method: POST' \
+        -H 'Access-Control-Request-Headers: apikey,authorization,content-type,x-client-info'); then
+        log "FAILED: the CORS preflight to $AUTH_URL/token did not complete"
+        FAILED=1
+        return
+    fi
+    expect_value "a preflight from $CORS_ORIGIN may send the apikey header" 1 \
+        "$(printf '%s' "$headers" | tr -d '\r' | grep -i '^access-control-allow-headers:' | grep -ic apikey)"
+}
+
 check_sessions() {
     local state inactivity timebox
     state=$(docker inspect -f '{{.State.Status}}' "$GOTRUE_CONTAINER" 2>/dev/null || true)
@@ -92,6 +106,7 @@ check_sessions() {
 check_health
 check_settings
 check_jwks
+check_cors
 check_sessions
 [ "$FAILED" = 0 ] || { log "FAILED: gotrue check on $TIER ($AUTH_URL)"; exit 1; }
 log "gotrue check passed on $TIER ($AUTH_URL)"
