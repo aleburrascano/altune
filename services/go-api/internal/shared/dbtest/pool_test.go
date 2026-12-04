@@ -60,6 +60,29 @@ func TestTx_RollsBackWhatTheTestWroteWhenItEnds(t *testing.T) {
 	}
 }
 
+func TestDatabaseURL_ConcurrentCallersShareOneSchema(t *testing.T) {
+	const callers = 24
+	urls := make(chan string, callers)
+	for range callers {
+		t.Run("caller", func(t *testing.T) {
+			t.Parallel()
+			urls <- dbtest.DatabaseURL(t)
+		})
+	}
+	t.Cleanup(func() {
+		close(urls)
+		first := ""
+		for u := range urls {
+			if first == "" {
+				first = u
+			}
+			if u != first {
+				t.Errorf("DatabaseURL = %s, want the one schema %s every caller shares", u, first)
+			}
+		}
+	})
+}
+
 func TestDatabaseURL_IsTheURLPoolConnectsTo(t *testing.T) {
 	url := dbtest.DatabaseURL(t)
 

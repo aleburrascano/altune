@@ -1,8 +1,12 @@
 package dbtest
 
 import (
+	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/clock"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -11,7 +15,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -22,23 +25,18 @@ const (
 	schemaPrefix       = "testdb_"
 	staleSchemaAge     = 6 * time.Hour
 	schemaSetupTimeout = 2 * time.Minute
+	schemaDropTimeout  = 10 * time.Second
+	buildingSuffix     = "_building"
 	grantsMigration    = "052_app_role_grants.sql"
 )
 
-var (
-	schemaOnce sync.Once
-	schemaURL  string
-	errSchema  error
-)
-
-func packageSchemaURL(base string) (string, error) {
-	schemaOnce.Do(func() {
-		schemaURL, errSchema = createPackageSchema(base)
-	})
-	return schemaURL, errSchema
+func packageSchemaID() string {
+	sum := sha256.Sum256([]byte(strconv.Itoa(os.Getpid()) + "\x00" + os.Args[0]))
+	return hex.EncodeToString(sum[:8])
 }
 
-func createPackageSchema(base string) (string, error) {
+func packageSchemaURL(base string) (string, error) {
+	id := packageSchemaID()
 	ctx, cancel := context.WithTimeout(context.Background(), schemaSetupTimeout)
 	defer cancel()
 
@@ -48,21 +46,54 @@ func createPackageSchema(base string) (string, error) {
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
 
+	if _, err := conn.Exec(ctx, "SELECT pg_advisory_lock(hashtext($1))", id); err != nil {
+		return "", fmt.Errorf("lock the test schema %s: %w", id, err)
+	}
+	name, err := findOrCreateSchema(ctx, conn, id)
+	if err != nil {
+		return "", err
+	}
+	return withSearchPath(base, name)
+}
+
+func findOrCreateSchema(ctx context.Context, conn *pgx.Conn, id string) (string, error) {
+	var name string
+	err := conn.QueryRow(ctx, `SELECT nspname FROM pg_namespace WHERE nspname LIKE $1`, schemaPrefix+"%\\_"+id).Scan(&name)
+	if err == nil {
+		return name, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("look up the test schema %s: %w", id, err)
+	}
 	if err := dropStaleSchemas(ctx, conn); err != nil {
 		return "", err
 	}
-	name := fmt.Sprintf("%s%d_%d", schemaPrefix, clock.Now().Unix(), os.Getpid())
+	name = fmt.Sprintf("%s%d_%s", schemaPrefix, clock.Now().Unix(), id)
 	quoted := pgx.Identifier{name}.Sanitize()
-	if _, err := conn.Exec(ctx, "CREATE SCHEMA "+quoted); err != nil {
+	building := pgx.Identifier{name + buildingSuffix}.Sanitize()
+	if _, err := conn.Exec(ctx, "CREATE SCHEMA "+building); err != nil {
 		return "", fmt.Errorf("create schema %s: %w", name, err)
 	}
+	if err := migrateSchema(ctx, conn, building); err != nil {
+		dropCtx, cancel := background.Detach(ctx, schemaDropTimeout)
+		defer cancel()
+		_, _ = conn.Exec(dropCtx, "DROP SCHEMA IF EXISTS "+building+" CASCADE")
+		return "", fmt.Errorf("prepare schema %s: %w", name, err)
+	}
+	if _, err := conn.Exec(ctx, "ALTER SCHEMA "+building+" RENAME TO "+quoted); err != nil {
+		return "", fmt.Errorf("publish schema %s: %w", name, err)
+	}
+	return name, nil
+}
+
+func migrateSchema(ctx context.Context, conn *pgx.Conn, quoted string) error {
 	if _, err := conn.Exec(ctx, "SET search_path TO "+quoted+", public"); err != nil {
-		return "", fmt.Errorf("select schema %s: %w", name, err)
+		return fmt.Errorf("select it: %w", err)
 	}
 	if err := applyMigrations(ctx, conn); err != nil {
-		return "", fmt.Errorf("migrate schema %s: %w", name, err)
+		return fmt.Errorf("migrate it: %w", err)
 	}
-	return withSearchPath(base, name)
+	return nil
 }
 
 func withSearchPath(base, schema string) (string, error) {

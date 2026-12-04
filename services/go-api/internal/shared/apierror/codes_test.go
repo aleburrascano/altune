@@ -2,8 +2,47 @@ package apierror_test
 
 import (
 	"altune/go-api/internal/shared/apierror"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"strings"
 	"testing"
 )
+
+func declaredCodeNames(d ast.Decl) []string {
+	gd, ok := d.(*ast.GenDecl)
+	if !ok || gd.Tok != token.VAR {
+		return nil
+	}
+	var names []string
+	for _, spec := range gd.Specs {
+		for _, id := range spec.(*ast.ValueSpec).Names {
+			if strings.HasPrefix(id.Name, "Code") {
+				names = append(names, id.Name)
+			}
+		}
+	}
+	return names
+}
+
+func TestCatalog_ListsEveryDeclaredCode(t *testing.T) {
+	f, err := parser.ParseFile(token.NewFileSet(), "codes.go", nil, 0)
+	if err != nil {
+		t.Fatalf("parse codes.go: %v", err)
+	}
+	declared := map[string]bool{}
+	for _, decl := range f.Decls {
+		for _, n := range declaredCodeNames(decl) {
+			declared[n] = true
+		}
+	}
+	if len(declared) == 0 {
+		t.Fatal("found no declared codes; the guard would pass vacuously")
+	}
+	if got := len(apierror.Catalog()); got != len(declared) {
+		t.Errorf("Catalog lists %d codes but codes.go declares %d; add the new code to Catalog", got, len(declared))
+	}
+}
 
 type catalogEntry struct {
 	name string
