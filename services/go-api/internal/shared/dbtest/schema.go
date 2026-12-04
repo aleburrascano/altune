@@ -26,6 +26,7 @@ const (
 	staleSchemaAge     = 6 * time.Hour
 	schemaSetupTimeout = 2 * time.Minute
 	schemaDropTimeout  = 10 * time.Second
+	buildingSuffix     = "_building"
 	grantsMigration    = "052_app_role_grants.sql"
 )
 
@@ -69,14 +70,18 @@ func findOrCreateSchema(ctx context.Context, conn *pgx.Conn, id string) (string,
 	}
 	name = fmt.Sprintf("%s%d_%s", schemaPrefix, clock.Now().Unix(), id)
 	quoted := pgx.Identifier{name}.Sanitize()
-	if _, err := conn.Exec(ctx, "CREATE SCHEMA "+quoted); err != nil {
+	building := pgx.Identifier{name + buildingSuffix}.Sanitize()
+	if _, err := conn.Exec(ctx, "CREATE SCHEMA "+building); err != nil {
 		return "", fmt.Errorf("create schema %s: %w", name, err)
 	}
-	if err := migrateSchema(ctx, conn, quoted); err != nil {
+	if err := migrateSchema(ctx, conn, building); err != nil {
 		dropCtx, cancel := background.Detach(ctx, schemaDropTimeout)
 		defer cancel()
-		_, _ = conn.Exec(dropCtx, "DROP SCHEMA IF EXISTS "+quoted+" CASCADE")
+		_, _ = conn.Exec(dropCtx, "DROP SCHEMA IF EXISTS "+building+" CASCADE")
 		return "", fmt.Errorf("prepare schema %s: %w", name, err)
+	}
+	if _, err := conn.Exec(ctx, "ALTER SCHEMA "+building+" RENAME TO "+quoted); err != nil {
+		return "", fmt.Errorf("publish schema %s: %w", name, err)
 	}
 	return name, nil
 }
