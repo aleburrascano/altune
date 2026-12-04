@@ -3,7 +3,9 @@ package downloadfromlibrary_test
 import (
 	"altune/go-api/internal/app/bridges/downloadfromlibrary"
 	"altune/go-api/internal/download"
+	"altune/go-api/internal/download/downloadtest"
 	"altune/go-api/internal/library"
+	"altune/go-api/internal/library/librarytest"
 	"altune/go-api/internal/shared/ids"
 	"context"
 	"errors"
@@ -85,5 +87,66 @@ func TestInPlaceVerdicts_ALibraryErrorIsReturned(t *testing.T) {
 
 	if !errors.Is(err, verdicts.err) {
 		t.Errorf("RecordInPlaceVerdict = %v, want the library error", err)
+	}
+}
+
+type gradeCase struct {
+	wire  string
+	grade downloadtest.Grade
+}
+
+func knownGradeCases() []gradeCase {
+	grades := append(downloadtest.WorstFirst(), downloadtest.BestAvailable)
+	cases := make([]gradeCase, 0, len(grades))
+	for _, g := range grades {
+		cases = append(cases, gradeCase{wire: string(g), grade: g})
+	}
+	return cases
+}
+
+func storedGradeCases() []gradeCase {
+	return append([]gradeCase{{wire: "", grade: downloadtest.Ungraded}}, knownGradeCases()...)
+}
+
+func proposedGradeCases() []gradeCase {
+	return append([]gradeCase{{wire: ""}}, knownGradeCases()...)
+}
+
+func TestInPlaceVerdicts_LibraryRaisesAGradeExactlyWhenDownloadBeatsIt(t *testing.T) {
+	t.Parallel()
+
+	for _, stored := range storedGradeCases() {
+		for _, proposed := range proposedGradeCases() {
+			got := librarytest.ResolveEvidenceGrade(stored.wire, proposed.wire, false)
+			raised := got != ""
+			wantRaise := proposed.grade.Beats(stored.grade)
+
+			if raised != wantRaise || (raised && got != proposed.wire) {
+				t.Errorf("stored %q, proposed %q: library kept or raised to %q, download raises = %v",
+					stored.wire, proposed.wire, got, wantRaise)
+			}
+		}
+	}
+}
+
+func TestInPlaceVerdicts_TheStoredGradeIsTheGradeDownloadKeeps(t *testing.T) {
+	t.Parallel()
+
+	for _, mayLower := range []bool{false, true} {
+		for _, stored := range storedGradeCases() {
+			for _, proposed := range proposedGradeCases() {
+				got := librarytest.ResolveEvidenceGrade(stored.wire, proposed.wire, mayLower)
+				libraryAfter := stored.grade
+				if got != "" {
+					libraryAfter = downloadtest.Grade(got)
+				}
+				downloadAfter := downloadtest.GradeAfterInPlace(stored.grade, download.InPlaceRecord{Grade: proposed.wire, MayLower: mayLower})
+
+				if libraryAfter != downloadAfter {
+					t.Errorf("stored %q, proposed %q, mayLower %v: library stores %q, download keeps %q",
+						stored.wire, proposed.wire, mayLower, libraryAfter, downloadAfter)
+				}
+			}
+		}
 	}
 }

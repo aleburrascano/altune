@@ -14,6 +14,28 @@ func TestBeats_AUserIsTheTopOfTheScale(t *testing.T) {
 	}
 }
 
+func TestGradeAfterInPlace(t *testing.T) {
+	cases := []struct {
+		name   string
+		stored domain.Grade
+		record domain.InPlaceRecord
+		want   domain.Grade
+	}{
+		{"a best-available track stays best available when lowering is allowed", domain.BestAvailable, domain.InPlaceRecord{Grade: "F", MayLower: true}, domain.BestAvailable},
+		{"a best-available track stays best available without lowering", domain.BestAvailable, domain.InPlaceRecord{Grade: "B"}, domain.BestAvailable},
+		{"a lowering verdict lowers a graded track", domain.GradeB, domain.InPlaceRecord{Grade: "F", MayLower: true}, domain.GradeF},
+		{"a weaker verdict without permission keeps the grade", domain.GradeB, domain.InPlaceRecord{Grade: "C"}, domain.GradeB},
+		{"no recorded grade keeps the grade", domain.GradeB, domain.InPlaceRecord{}, domain.GradeB},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := domain.GradeAfterInPlace(tc.stored, tc.record); got != tc.want {
+				t.Errorf("GradeAfterInPlace(%q, %+v) = %q, want %q", tc.stored, tc.record, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestBeats(t *testing.T) {
 	cases := []struct {
 		name      string
