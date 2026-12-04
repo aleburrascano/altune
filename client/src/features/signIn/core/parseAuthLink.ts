@@ -1,6 +1,6 @@
 import { warn } from '@shared/log';
 
-import { appLinkHost, type AuthLinkHost, LINK_PATH } from '@features/signIn/core/authRedirect';
+import { type AuthLinkHost, LINK_PATH } from '@features/signIn/core/authRedirect';
 import { isPresent } from '@features/signIn/core/isPresent';
 
 const MAX_URL_LENGTH = 4096;
@@ -120,7 +120,7 @@ function intentFor(rest: string): AuthLinkIntent {
   return params ? { kind, params } : { kind: 'ignored' };
 }
 
-export function parseAuthLink(url: string, host: AuthLinkHost = appLinkHost()): AuthLinkIntent {
+export function parseAuthLink(url: string, host: AuthLinkHost): AuthLinkIntent {
   const rest = linkRest(url, host);
   return rest === null ? { kind: 'ignored' } : intentFor(rest);
 }

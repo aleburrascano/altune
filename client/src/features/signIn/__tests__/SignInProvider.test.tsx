@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react-native';
-import { testAppAuth } from '@testing/testServices';
+import { testAppAuth, testTelemetry } from '@testing/testServices';
 import type { ReactNode } from 'react';
 
 import { SignInProvider, useAuthPort } from '@features/signIn/view/SignInProvider';
@@ -34,7 +34,7 @@ describe('SignInProvider', () => {
           lockout={createAttemptLockoutStore()}
           recovery={recovery}
           intents={intents}
-          health={createSignInHealth()}
+          health={createSignInHealth(testTelemetry)}
         >
           {children}
         </SignInProvider>

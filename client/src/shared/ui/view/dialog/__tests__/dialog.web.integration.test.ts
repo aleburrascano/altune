@@ -1,4 +1,6 @@
-import { confirmDestructive, showAlert } from '@shared/ui';
+import { platformDialogs } from '@shared/ui';
+
+const { alert: showAlert, confirmDestructive } = platformDialogs;
 
 const PROMPTS_ASKED = 2;
 

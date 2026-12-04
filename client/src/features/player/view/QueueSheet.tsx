@@ -5,7 +5,7 @@ import { Play } from 'lucide-react-native';
 
 import {
   countLabel,
-  confirmDestructive,
+  useDialogs,
   ActionSheet,
   Artwork,
   Tappable,
@@ -39,6 +39,7 @@ const SECTION_LABEL_LETTER_SPACING = 0.5;
 
 export function QueueSheet(): ReactElement {
   const theme = useTheme();
+  const { confirmDestructive } = useDialogs();
   const navigation = usePlayerNavigation();
   const tracks = useQueueStore((s) => s.tracks);
   const playOrder = useQueueStore((s) => s.playOrder);

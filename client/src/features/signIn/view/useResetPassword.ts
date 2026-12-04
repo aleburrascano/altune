@@ -12,7 +12,8 @@ import {
   type TransientAuthReason,
 } from '@features/signIn/core/errors';
 import type { AuthPort } from '@features/signIn/ports/ports';
-import { authRedirectUrl } from '@features/signIn/core/authRedirect';
+import { authRedirectUrl, type AuthLinkHost } from '@features/signIn/core/authRedirect';
+import { useAuthLinkHost } from '@features/signIn/view/useAuthLinkHost';
 
 import { useAsyncAuthAction } from '@features/signIn/view/useAsyncAuthAction';
 
@@ -25,9 +26,9 @@ type ResetRequestResult =
       reason: TransientAuthReason;
     };
 
-async function requestReset(auth: AppAuth, authPort: AuthPort, email: string) {
+async function requestReset(auth: AppAuth, authPort: AuthPort, host: AuthLinkHost, email: string) {
   const { error } = await auth.requestPasswordReset(email.trim(), {
-    redirectTo: authRedirectUrl('recovery'),
+    redirectTo: authRedirectUrl('recovery', host),
   });
   if (error) return failure(authPort, error);
   return { kind: 'sent' } as const;
@@ -42,10 +43,11 @@ export function useResetPassword() {
   const authPort = useAuthPort();
   const auth = useSignInAuth();
   const lockout = useAttemptLockout();
+  const host = useAuthLinkHost();
   const { state, run } = useAsyncAuthAction<ResetRequestResult, [string]>(
     lockout.guard(
       'reset-request',
-      (email: string) => requestReset(auth, authPort, email),
+      (email: string) => requestReset(auth, authPort, host, email),
       (outcome) => outcome.kind === 'error' && outcome.reason === 'unknown',
     ),
   );

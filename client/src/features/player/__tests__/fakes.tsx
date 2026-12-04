@@ -5,7 +5,7 @@ import { ApiError } from '@shared/failure';
 import type { TrackId, TrackResponse } from '@shared/catalog';
 import { testPlayerQueue, testQueue } from '@testing/fakes/queue/testQueue';
 import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
-import { testAppAuth, testLifecycle, TestServices } from '@testing/testServices';
+import { testAppAuth, testLifecycle, testTelemetry, TestServices } from '@testing/testServices';
 
 import { toLibraryTrack } from '@features/player/adapters/http/mapping';
 import type { Lyrics, ResolvedAudio } from '@features/player/core/media';
@@ -30,7 +30,7 @@ let current: PlayerStores | null = null;
 
 beforeEach(() => {
   current?.health.reset();
-  current = createPlayerStores();
+  current = createPlayerStores(testTelemetry);
 });
 
 export function testStores(): PlayerStores {
@@ -64,6 +64,7 @@ export function createTestSession(
   return createNativeSession({
     port,
     lifecycle: testLifecycle,
+    telemetry: testTelemetry,
     authSource: testAppAuth.source,
     stores,
     artworkPlaceholderUri: () => TEST_ARTWORK_PLACEHOLDER,

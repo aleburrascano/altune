@@ -22,7 +22,11 @@ import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlay
 import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
 import { testOffline, libraryPinned } from '@testing/fakes/offline/testOffline';
 import { signInTestUser } from '@testing/signInTestUser';
-import { acceptTelemetry, shownFailureSurfaces } from '@features/library/__tests__/failureShown';
+import {
+  acceptTelemetry,
+  reportedFailure,
+  shownFailureSurfaces,
+} from '@features/library/__tests__/failureShown';
 import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 
 const { pinnedStore } = testOffline;
@@ -168,7 +172,7 @@ describe('LibraryScreen selection downloads', () => {
     pinnedStore.setState({
       pinMany: jest.fn().mockResolvedValue({ requested: 1, failed: 1, refused: null }),
     });
-    port = createMemoryLibraryPort({ tracks: [track('t1')] });
+    port = createMemoryLibraryPort({ tracks: [track('t1')], showFailure: reportedFailure });
     render(<LibraryScreen navigator={navigator} />, { wrapper });
     fireEvent.press(screen.getByTestId('library-chip-tracks'));
     await waitFor(() => expect(screen.getByTestId('library-row-t1')).toBeTruthy());

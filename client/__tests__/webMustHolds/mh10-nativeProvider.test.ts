@@ -12,8 +12,16 @@ function selectedProviderName(
   module = '@features/player/view/PlaybackProvider',
 ): string {
   return onPlatform(os, () => {
-    const { PlaybackProvider } = require(module);
-    return PlaybackProvider.name;
+    const { selectPlaybackProvider } = require(module);
+    return selectPlaybackProvider(hostDevice()).name;
+  });
+}
+
+function hostDevice() {
+  const { createDevice, deviceExpoRuntime } = require('@shared/device');
+  return createDevice({
+    runtime: deviceExpoRuntime(),
+    build: { platform: require('react-native').Platform.OS, commit: undefined },
   });
 }
 
@@ -50,7 +58,8 @@ describe('mh10: the playback provider and session store each platform selects', 
         value: 'storeClient',
         configurable: true,
       });
-      return require('@features/player/view/PlaybackProvider').PlaybackProvider.name;
+      return require('@features/player/view/PlaybackProvider').selectPlaybackProvider(hostDevice())
+        .name;
     });
 
     expect(selected).toBe('ExpoGoPlaybackProvider');

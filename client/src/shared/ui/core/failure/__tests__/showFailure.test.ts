@@ -2,8 +2,9 @@ import { recordDialogs, type RecordedDialogs } from '@testing/recordDialogs';
 import { signInTestUser } from '@testing/signInTestUser';
 import { asTrackId } from '@shared/catalog';
 
-import { showFailureAlert, showFailureAlert as showFailureAlertFromUi } from '@shared/ui';
+import { createShowFailure, type ShowFailureAlert } from '@shared/ui';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
+import { testTelemetry } from '@testing/testServices';
 import { parseJson } from '@testing/typedDoubles';
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -20,6 +21,7 @@ interface RecordedRequest {
 }
 
 let dialogs: RecordedDialogs;
+let showFailureAlert: ShowFailureAlert;
 
 async function settle(): Promise<void> {
   for (let i = 0; i < SETTLE_TICKS; i += 1) await Promise.resolve();
@@ -33,10 +35,7 @@ beforeEach(async () => {
   __http.reply(EVENT_ROUTES, { status: 202 });
   await signInTestUser();
   dialogs = recordDialogs();
-});
-
-afterEach(() => {
-  dialogs.restore();
+  showFailureAlert = createShowFailure({ telemetry: testTelemetry, dialogs });
 });
 
 describe('showFailureAlert', () => {
@@ -70,7 +69,10 @@ describe('showFailureAlert', () => {
     expect(dialogs.alerts).toEqual([['T', message]]);
   });
 
-  it('is exported from @shared/ui', () => {
-    expect(showFailureAlertFromUi).toBe(showFailureAlert);
+  it('omits the track id from the recorded event when the failure has none', async () => {
+    showFailureAlert({ surface: 's', title: 'T', message: 'M' });
+    await settle();
+
+    expect(recordedEvents()[0]?.payload).not.toHaveProperty('track_id');
   });
 });

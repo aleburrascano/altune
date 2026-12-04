@@ -1,8 +1,8 @@
 import TrackPlayer from 'react-native-track-player';
 
 import { trackKey } from '@shared/catalog';
+import type { Telemetry } from '@shared/telemetry';
 import type { PlayerQueueStore, QueueStoreAccess } from '@features/player/core/queueTypes';
-import { reportClientError } from '@shared/telemetry';
 
 import type { NativeSession } from '@features/player/adapters/native/nativeSession';
 import { activeNativeTrackId } from '@features/player/adapters/native/nativeTrack';
@@ -107,6 +107,7 @@ function isNewSighting(seen: FingerprintRef, queue: SaveFingerprint): boolean {
 }
 
 function reportRejectedQueueOnce(
+  { reportClientError }: Pick<Telemetry, 'reportClientError'>,
   err: unknown,
   state: PlayerQueueStore,
   reported: FingerprintRef,
@@ -125,7 +126,7 @@ function handleSaveFailure(
   const { stores } = session;
   warnPlayback('failed to save queue state', {}, err);
   recordQueueSaveFailure(stores.health);
-  reportRejectedQueueOnce(err, state, reported);
+  reportRejectedQueueOnce(session.telemetry, err, state, reported);
   return false;
 }
 

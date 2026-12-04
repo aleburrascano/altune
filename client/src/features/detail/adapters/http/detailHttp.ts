@@ -1,6 +1,6 @@
 import type { DiscoveryApi, EnrichmentApi, LibraryApi, TracksApi } from '@shared/apiClient';
 import { warn } from '@shared/log';
-import { createHealthTally } from '@shared/telemetry';
+import { createHealthTally, type Telemetry } from '@shared/telemetry';
 import { HEALTH_KEYS } from '@features/detail/core/detailHealth';
 import {
   toAlbumsPage,
@@ -19,12 +19,10 @@ interface DetailHttpDeps {
   tracks: Pick<TracksApi, 'createTrack' | 'getTracks'>;
 }
 
-export function createHttpDetailPort({
-  discovery,
-  enrichment,
-  library,
-  tracks,
-}: DetailHttpDeps): DetailPort {
+export function createHttpDetailPort(
+  { discovery, enrichment, library, tracks }: DetailHttpDeps,
+  telemetry: Pick<Telemetry, 'recordEvent'>,
+): DetailPort {
   const { searchDiscovery } = discovery;
   const {
     getAlbumTracks,
@@ -37,6 +35,7 @@ export function createHttpDetailPort({
   const { getLibraryAlbums } = library;
   const { createTrack, getTracks } = tracks;
   const health = createHealthTally({
+    telemetry,
     eventType: 'detail_health',
     keys: HEALTH_KEYS,
     onFlushFailure: (error: unknown) => {

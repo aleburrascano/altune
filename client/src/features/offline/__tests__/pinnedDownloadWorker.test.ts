@@ -16,6 +16,7 @@ import type { OfflinePort } from '@features/offline/ports/ports';
 import { signInTestUser } from '@testing/signInTestUser';
 import { asTrackId, type TrackId } from '@shared/catalog';
 import { deviceFileStore } from '@shared/files';
+import { testTelemetry } from '@testing/testServices';
 import { captureWarnings } from '@testing/fakes/log/inMemoryLogger';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
@@ -78,7 +79,7 @@ describe('runDownloadQueue', () => {
       state = { ...state, ...update(state) };
     };
 
-    await runDownloadQueue(set, get, port, Math.random, running, storage);
+    await runDownloadQueue(set, get, port, Math.random, running, storage, testTelemetry);
 
     expect(state.entries).toEqual({});
     expect(state.queue).toEqual([]);
@@ -138,7 +139,15 @@ describe('a transient pinned-download failure is retried before the track is fai
     const track = queuedTrack(asTrackId('t1'));
     let stopped = false;
 
-    const drained = runDownloadQueue(track.set, track.get, port, noJitter, () => stopped, storage);
+    const drained = runDownloadQueue(
+      track.set,
+      track.get,
+      port,
+      noJitter,
+      () => stopped,
+      storage,
+      testTelemetry,
+    );
     await settleMicrotasks();
     await jest.advanceTimersByTimeAsync(0);
     warn.mockClear();
@@ -161,7 +170,15 @@ describe('a transient pinned-download failure is retried before the track is fai
     const track = queuedTrack(asTrackId('t1'));
     let stopped = false;
 
-    const drained = runDownloadQueue(track.set, track.get, port, noJitter, () => stopped, storage);
+    const drained = runDownloadQueue(
+      track.set,
+      track.get,
+      port,
+      noJitter,
+      () => stopped,
+      storage,
+      testTelemetry,
+    );
     await settleMicrotasks();
     stopped = true;
     failTheFetch(new NetworkError('transport', 'the API is unreachable'));
@@ -175,7 +192,15 @@ describe('a transient pinned-download failure is retried before the track is fai
     fetchAudioUrlsMock.mockRejectedValue(new NetworkError('transport', 'the API is unreachable'));
     const track = queuedTrack(asTrackId('t1'));
 
-    const drained = runDownloadQueue(track.set, track.get, port, noJitter, running, storage);
+    const drained = runDownloadQueue(
+      track.set,
+      track.get,
+      port,
+      noJitter,
+      running,
+      storage,
+      testTelemetry,
+    );
     await settleMicrotasks();
     expect(fetchAudioUrlsMock).toHaveBeenCalledTimes(1);
 
@@ -204,7 +229,15 @@ describe('a transient pinned-download failure is retried before the track is fai
     fetchAudioUrlsMock.mockRejectedValueOnce(new ApiError(503, 'audio urls unavailable'));
     const track = queuedTrack(asTrackId('t1'));
 
-    const drained = runDownloadQueue(track.set, track.get, port, noJitter, running, storage);
+    const drained = runDownloadQueue(
+      track.set,
+      track.get,
+      port,
+      noJitter,
+      running,
+      storage,
+      testTelemetry,
+    );
     await jest.advanceTimersByTimeAsync(DOWNLOAD_RETRY_BASE_MS);
     await drained;
 
@@ -221,7 +254,15 @@ describe('a transient pinned-download failure is retried before the track is fai
     store.freeBytes = MIN_FREE_BYTES - 1;
     const track = queuedTrack(asTrackId('t1'));
 
-    const drained = runDownloadQueue(track.set, track.get, port, noJitter, running, storage);
+    const drained = runDownloadQueue(
+      track.set,
+      track.get,
+      port,
+      noJitter,
+      running,
+      storage,
+      testTelemetry,
+    );
     await settleMicrotasks();
 
     expect(track.entry?.status).toBe('failed');
@@ -233,7 +274,15 @@ describe('a transient pinned-download failure is retried before the track is fai
     fetchAudioUrlsMock.mockRejectedValue(new NetworkError('transport', 'the API is unreachable'));
     const track = queuedTrack(asTrackId('t1'));
 
-    const drained = runDownloadQueue(track.set, track.get, port, noJitter, running, storage);
+    const drained = runDownloadQueue(
+      track.set,
+      track.get,
+      port,
+      noJitter,
+      running,
+      storage,
+      testTelemetry,
+    );
     await settleMicrotasks();
     track.unpin();
     await jest.advanceTimersByTimeAsync(DOWNLOAD_RETRY_BASE_MS * 4);
@@ -270,7 +319,15 @@ describe('a failed byte transfer is retried like any other transient failure', (
     };
     const track = queuedTrack(asTrackId('t1'));
 
-    const drained = runDownloadQueue(track.set, track.get, port, noJitter, running, storage);
+    const drained = runDownloadQueue(
+      track.set,
+      track.get,
+      port,
+      noJitter,
+      running,
+      storage,
+      testTelemetry,
+    );
     await jest.advanceTimersByTimeAsync(10_000);
     await drained;
 
@@ -282,7 +339,15 @@ describe('a failed byte transfer is retried like any other transient failure', (
     store.download = () => new Promise(() => {});
     const track = queuedTrack(asTrackId('t1'));
 
-    const drained = runDownloadQueue(track.set, track.get, port, noJitter, running, storage);
+    const drained = runDownloadQueue(
+      track.set,
+      track.get,
+      port,
+      noJitter,
+      running,
+      storage,
+      testTelemetry,
+    );
     await jest.advanceTimersByTimeAsync(PIN_DOWNLOAD_TIMEOUT_MS * 3 + 30_000);
     await drained;
 
@@ -294,7 +359,15 @@ describe('a failed byte transfer is retried like any other transient failure', (
     store.freeBytes = MIN_FREE_BYTES - 1;
     const track = queuedTrack(asTrackId('t1'));
 
-    const drained = runDownloadQueue(track.set, track.get, port, noJitter, running, storage);
+    const drained = runDownloadQueue(
+      track.set,
+      track.get,
+      port,
+      noJitter,
+      running,
+      storage,
+      testTelemetry,
+    );
     await jest.advanceTimersByTimeAsync(10_000);
     await drained;
 
@@ -351,7 +424,15 @@ describe('download_failed telemetry', () => {
     seededUrls['tel-1'] = { url: signedUrl('tel-1'), version: 'v1' };
     const track = queuedTrack(asTrackId('tel-1'));
 
-    const drained = runDownloadQueue(track.set, track.get, port, noJitter, running, storage);
+    const drained = runDownloadQueue(
+      track.set,
+      track.get,
+      port,
+      noJitter,
+      running,
+      storage,
+      testTelemetry,
+    );
     await jest.advanceTimersByTimeAsync(DOWNLOAD_RETRY_BASE_MS * 10);
     await drained;
 
@@ -369,7 +450,7 @@ describe('download_failed telemetry', () => {
     fetchAudioUrlsMock.mockRejectedValue(new ApiError(404, 'gone'));
     const track = queuedTrack(asTrackId('tel-2'));
 
-    await runDownloadQueue(track.set, track.get, port, noJitter, running, storage);
+    await runDownloadQueue(track.set, track.get, port, noJitter, running, storage, testTelemetry);
     await jest.advanceTimersByTimeAsync(DOWNLOAD_RETRY_BASE_MS);
 
     expect(track.entry?.status).toBe('failed');

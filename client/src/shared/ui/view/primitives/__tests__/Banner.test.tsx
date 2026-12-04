@@ -1,4 +1,7 @@
-import { render, waitFor } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
+import { render as renderPlain, waitFor } from '@testing-library/react-native';
+
+import { TestServices } from '@testing/testServices';
 
 import { signInTestUser } from '@testing/signInTestUser';
 import { Banner } from '@shared/ui';
@@ -10,6 +13,10 @@ const { __http } = require('@testing/doubles/fetch.js');
 interface Sent {
   type: string;
   payload: Record<string, unknown>;
+}
+
+function render(ui: ReactElement) {
+  return renderPlain(ui, { wrapper: TestServices });
 }
 
 const SETTLE_TICKS = 10;

@@ -3,11 +3,11 @@ import {
   nextLifecycle,
   type LifecyclePhase,
 } from '@features/acquisition/core/acquisitionLifecycle';
+import type { Telemetry } from '@shared/telemetry';
 import {
-  createFailureShownOnce,
-  recordRetryRequest,
-  recordRetryTapped,
+  createAcquisitionTelemetry,
   type RetryEntryPoint,
+  type RetryRequestOutcome,
   type RetrySkipReason,
 } from '@features/acquisition/core/acquisitionTelemetry';
 import { createAudioReplaced, type AudioReplaced } from '@features/acquisition/core/audioReplaced';
@@ -37,6 +37,11 @@ export interface AcquisitionTelemetry {
     entryPoint: RetryEntryPoint | undefined,
     reason: RetrySkipReason,
   ) => void;
+  retryRequest: (
+    trackId: TrackId,
+    entryPoint: RetryEntryPoint | undefined,
+    outcome: RetryRequestOutcome,
+  ) => void;
 }
 
 export interface Acquisition {
@@ -50,20 +55,23 @@ export interface Acquisition {
 
 export interface AcquisitionDeps {
   onSignOut: OnSignOut;
+  telemetry: Pick<Telemetry, 'enqueueCritical'>;
 }
 
-export function createAcquisition({ onSignOut }: AcquisitionDeps): Acquisition {
-  const trackStatus = createTrackStatusStore(onSignOut);
+export function createAcquisition({ onSignOut, telemetry }: AcquisitionDeps): Acquisition {
+  const recorder = createAcquisitionTelemetry(telemetry);
+  const trackStatus = createTrackStatusStore(onSignOut, recorder.recordStatusChanged);
   const downloads = createDownloadStore(onSignOut);
   return {
     trackStatus,
     downloads,
     audioReplaced: createAudioReplaced(),
     telemetry: {
-      failureShownOnce: createFailureShownOnce(),
-      retryTapped: recordRetryTapped,
+      failureShownOnce: recorder.recordFailureShownOnce,
+      retryTapped: recorder.recordRetryTapped,
       retrySkipped: (trackId, entryPoint, reason) =>
-        recordRetryRequest(trackId, entryPoint, { kind: 'skipped', reason }),
+        recorder.recordRetryRequest(trackId, entryPoint, { kind: 'skipped', reason }),
+      retryRequest: recorder.recordRetryRequest,
     },
     isStaleStart: (trackId) => {
       const status = trackStatus.getState().statusOf(trackId)?.acquisitionStatus;

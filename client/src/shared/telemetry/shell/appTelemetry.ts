@@ -1,5 +1,4 @@
 import type { ApiClient } from '@shared/apiClient';
-import { appVersion } from '@shared/device';
 import { randomUuid, systemRandom } from '@shared/id';
 import { wallNow } from '@shared/timing';
 import { isAppActive, subscribeAppState } from '@shared/lifecycle';
@@ -9,7 +8,7 @@ import { eventPath } from '@shared/telemetry/core/eventRoute';
 import type { SendEvent, TelemetryClock, TelemetryDeps } from '@shared/telemetry/ports/telemetry';
 import { createTelemetry } from '@shared/telemetry/shell/telemetry';
 
-const systemDeps: Omit<TelemetryDeps, 'store' | 'send' | 'session'> = {
+const systemDeps: Omit<TelemetryDeps, 'store' | 'send' | 'session' | 'appVersion'> = {
   clock: {
     now: wallNow,
     tick: () => performance.now(),
@@ -18,7 +17,6 @@ const systemDeps: Omit<TelemetryDeps, 'store' | 'send' | 'session'> = {
   },
   appState: { isActive: isAppActive, subscribe: subscribeAppState },
   log: { warn },
-  appVersion,
 };
 
 export function createTelemetrySender({ apiFetch }: Pick<ApiClient, 'apiFetch'>): SendEvent {
@@ -35,6 +33,7 @@ type AppTelemetryOverrides = Partial<Omit<TelemetryDeps, 'clock' | 'store' | 'se
   store: TelemetryDeps['store'];
   send: TelemetryDeps['send'];
   session: TelemetryDeps['session'];
+  appVersion: TelemetryDeps['appVersion'];
   clock?: Partial<TelemetryClock>;
 };
 

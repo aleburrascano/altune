@@ -2,7 +2,7 @@ import type { TrackId } from '@shared/catalog';
 import type { Random } from '@shared/id';
 import { equalJitterMs } from '@shared/timing';
 import { fail, isRetryable, ok, type Result } from '@shared/failure';
-import { recordEvent } from '@shared/telemetry';
+import type { Telemetry } from '@shared/telemetry';
 
 import type { PinnedFiles } from '@features/offline/adapters/storage/pinnedFiles';
 import type { PinnedIndex } from '@features/offline/adapters/storage/pinnedIndex';
@@ -35,6 +35,8 @@ export interface PinnedStorage {
 
 type Stopped = () => boolean;
 
+type DownloadTelemetry = Pick<Telemetry, 'recordEvent'>;
+
 export async function runDownloadQueue(
   set: Setter,
   get: Getter,
@@ -42,12 +44,13 @@ export async function runDownloadQueue(
   random: Random,
   stopped: Stopped,
   storage: PinnedStorage,
+  telemetry: DownloadTelemetry,
 ): Promise<void> {
   if (get().isWorking) return;
   set({ isWorking: true });
   try {
     await storage.files.withPinnedBytesCached(() =>
-      drainQueue(set, get, port, random, stopped, storage),
+      drainQueue(set, get, port, random, stopped, storage, telemetry),
     );
   } finally {
     set({ isWorking: false });
@@ -62,12 +65,13 @@ async function drainQueue(
   random: Random,
   stopped: Stopped,
   storage: PinnedStorage,
+  telemetry: DownloadTelemetry,
 ): Promise<void> {
   for (;;) {
     const trackId = get().queue[0];
     if (trackId === undefined || stopped()) break;
     set((s) => ({ queue: s.queue.slice(1) }));
-    await downloadOne(trackId, set, get, port, random, stopped, storage);
+    await downloadOne(trackId, set, get, port, random, stopped, storage, telemetry);
   }
 }
 
@@ -87,11 +91,12 @@ function jobFor(
   random: Random,
   stopped: Stopped,
   storage: PinnedStorage,
+  telemetry: DownloadTelemetry,
 ): DownloadJob {
   function isStillDownloading(): boolean {
     return !stopped() && get().entries[trackId]?.status === 'downloading';
   }
-  return { trackId, isStillDownloading, port, random, stopped, storage };
+  return { trackId, isStillDownloading, port, random, stopped, storage, telemetry };
 }
 
 function settledEntry(trackId: TrackId, outcome: Attempt): PinnedEntry {
@@ -118,10 +123,11 @@ async function downloadOne(
   random: Random,
   stopped: Stopped,
   storage: PinnedStorage,
+  telemetry: DownloadTelemetry,
 ): Promise<void> {
   if (get().entries[trackId] === undefined) return;
   markEntry(set, storage.index, trackId, downloadingEntry(trackId));
-  await settleDownload(set, jobFor(trackId, get, port, random, stopped, storage));
+  await settleDownload(set, jobFor(trackId, get, port, random, stopped, storage, telemetry));
 }
 
 const MAX_DOWNLOAD_ATTEMPTS = 3;
@@ -150,18 +156,29 @@ interface FailedAttempt {
 }
 type Attempt = Result<DownloadedFile, FailedAttempt>;
 
-function recordDownloadFailed(trackId: TrackId, willRetry: boolean): void {
-  recordEvent({
-    type: 'download_failed',
-    payload: { track_id: trackId, will_retry: willRetry },
-  }).catch((error: unknown) => {
-    warn('[offline] recording download_failed event failed', error);
-  });
+function recordDownloadFailed(
+  telemetry: DownloadTelemetry,
+  trackId: TrackId,
+  willRetry: boolean,
+): void {
+  telemetry
+    .recordEvent({
+      type: 'download_failed',
+      payload: { track_id: trackId, will_retry: willRetry },
+    })
+    .catch((error: unknown) => {
+      warn('[offline] recording download_failed event failed', error);
+    });
 }
 
-function warnAttemptFailed(trackId: TrackId, attempt: FailedAttempt, retryIn: number | null): void {
+function warnAttemptFailed(
+  telemetry: DownloadTelemetry,
+  trackId: TrackId,
+  attempt: FailedAttempt,
+  retryIn: number | null,
+): void {
   const retry = retryIn === null ? '' : `, retrying in ${retryIn}ms`;
-  recordDownloadFailed(trackId, retryIn !== null);
+  recordDownloadFailed(telemetry, trackId, retryIn !== null);
   warn(`[offline] pinned download failed for track ${trackId}${retry}`, {
     url: unsignedUrl(attempt.url),
     error: attempt.error,
@@ -175,13 +192,14 @@ interface DownloadJob {
   random: Random;
   stopped: Stopped;
   storage: PinnedStorage;
+  telemetry: DownloadTelemetry;
 }
 
 async function downloadWithRetries(job: DownloadJob, attemptNumber = 1): Promise<Attempt> {
   const outcome = await attemptDownload(job);
   if (outcome.ok || job.stopped()) return outcome;
   const retryIn = retryDelayMs(outcome.error.error, attemptNumber, job.random);
-  warnAttemptFailed(job.trackId, outcome.error, retryIn);
+  warnAttemptFailed(job.telemetry, job.trackId, outcome.error, retryIn);
   if (retryIn === null) return outcome;
   if (!(await stillDownloadingAfter(retryIn, job.isStillDownloading))) return outcome;
   return downloadWithRetries(job, attemptNumber + 1);

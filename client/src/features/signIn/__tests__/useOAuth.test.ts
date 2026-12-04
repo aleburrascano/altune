@@ -13,6 +13,7 @@ import {
   createAuthPortMock,
   type AuthBrowserMock,
   createSupabaseAuthMock,
+  testLinkHost,
 } from '@features/signIn/__tests__/authTestUtils';
 import { flushPromises } from '@testing/flushPromises';
 const AUTH_ACTION_TIMEOUT_MS = 20_000;
@@ -38,7 +39,11 @@ function exchangeFailsWith(error: unknown): void {
 }
 
 function listenerSpendsTheRedirect(): Promise<unknown> {
-  return completeAuthIntent(parseAuthLink(REDIRECT_URL), { replace: jest.fn() }, testAppAuth.auth);
+  return completeAuthIntent(
+    parseAuthLink(REDIRECT_URL, testLinkHost),
+    { replace: jest.fn() },
+    testAppAuth.auth,
+  );
 }
 
 beforeEach(() => {

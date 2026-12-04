@@ -1,11 +1,24 @@
-import type { PlaylistsPort } from '@features/playlists';
+import { createElement, type ComponentProps } from 'react';
+
+import { createShowFailure, platformDialogs } from '@shared/ui';
+import {
+  PlaylistsProvider as BridgedPlaylistsProvider,
+  type PlaylistsPort,
+} from '@features/playlists';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
-import { testLifecycle } from '@testing/testServices';
+import { testLifecycle, testTelemetry, TestServices } from '@testing/testServices';
 import { libraryPlaylists as bridgeLibraryPlaylists } from '@/mobile/bridges/libraryToPlaylists';
 
-export { PlaylistsProvider } from '@features/playlists';
 export { detailPlaylistSheet } from '@/mobile/bridges/detailToPlaylists';
 
+export function PlaylistsProvider(props: ComponentProps<typeof BridgedPlaylistsProvider>) {
+  return createElement(TestServices, null, createElement(BridgedPlaylistsProvider, props));
+}
+
 export function libraryPlaylists(port: PlaylistsPort = apiClientPlaylistsPort) {
-  return bridgeLibraryPlaylists(port, testLifecycle);
+  return bridgeLibraryPlaylists(
+    port,
+    testLifecycle,
+    createShowFailure({ telemetry: testTelemetry, dialogs: platformDialogs }),
+  );
 }

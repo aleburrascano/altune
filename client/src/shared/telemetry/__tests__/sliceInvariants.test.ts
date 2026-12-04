@@ -6,7 +6,7 @@ import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
 import { createAppTelemetry, createOutboxStore, withEnvelope } from '@shared/telemetry';
 import type { DiscoveryEvent } from '@shared/telemetry';
 import { sendTestTelemetry } from '@testing/testApi';
-import { testLifecycle } from '@testing/testServices';
+import { testDevice, testLifecycle } from '@testing/testServices';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -51,8 +51,7 @@ interface CallSite {
   types: string[];
 }
 
-const IMPORTS_ENQUEUE_CRITICAL =
-  /import\s*\{[^}]*\benqueueCritical\b[^}]*\}\s*from\s+['"]@shared\/telemetry(\/outbox)?['"]/;
+const CALLS_ENQUEUE_CRITICAL = /\benqueueCritical\(/;
 const IMPORTS_USE_RECORD_EVENT =
   /import\s*\{[^}]*\buseRecordEvent\b[^}]*\}\s*from\s+['"]@shared\/telemetry(\/useRecordEvent)?['"]/;
 
@@ -60,7 +59,7 @@ function scanEnqueueCriticalCallSites(files: string[]): CallSite[] {
   const sites: CallSite[] = [];
   for (const file of files) {
     const source = fs.readFileSync(file, 'utf8');
-    if (!IMPORTS_ENQUEUE_CRITICAL.test(source)) continue;
+    if (!CALLS_ENQUEUE_CRITICAL.test(source)) continue;
     for (const m of source.matchAll(/\benqueueCritical\(/g)) {
       const parenIndex = m.index + m[0].length - 1;
       const arg = extractParenArg(source, parenIndex);
@@ -195,6 +194,7 @@ describe('security: no auth material reaches this slice or the disk it writes to
       store,
       send: sendTestTelemetry,
       session: testLifecycle,
+      appVersion: testDevice.appVersion,
       clock: { random: () => PREDICTABLE_RANDOM },
     });
     __http.fail(EVENT_ROUTES);

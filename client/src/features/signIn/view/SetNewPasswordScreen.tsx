@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useNavigator } from '@shared/navigation';
-import { Button, showFailureAlert, Text, spacing, AuthHeroLayout } from '@shared/ui';
+import { Button, useShowFailure, Text, spacing, AuthHeroLayout } from '@shared/ui';
 import { useUpdatePassword } from '@features/signIn/view/useUpdatePassword';
 import { useRecoveryUnlock } from '@features/signIn/view/SignInProvider';
 import { PASSWORD_REQUIREMENTS_HINT, newPasswordFormState } from '@features/signIn/core/validation';
@@ -17,6 +17,7 @@ const GENERIC_ERROR = "Couldn't update your password. Please try again.";
 export function SetNewPasswordScreen(): ReactElement {
   const router = useNavigator();
   const recovery = useRecoveryUnlock();
+  const showFailure = useShowFailure();
   const { state, updatePassword } = useUpdatePassword();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -26,7 +27,7 @@ export function SetNewPasswordScreen(): ReactElement {
   useEffect(() => {
     if (state.kind === 'ok') {
       if (!state.othersRevoked) {
-        showFailureAlert({
+        showFailure({
           surface: 'auth.password.others_not_revoked',
           title: OTHERS_NOT_REVOKED_TITLE,
           message: OTHERS_NOT_REVOKED_MESSAGE,
@@ -35,7 +36,7 @@ export function SetNewPasswordScreen(): ReactElement {
       recovery.clear();
       router.replace('/library');
     }
-  }, [state, router, recovery]);
+  }, [state, router, recovery, showFailure]);
 
   return (
     <AuthHeroLayout testID="set-new-password-screen">

@@ -22,7 +22,7 @@ import type {
 } from '@shared/catalog';
 import { libraryKeys, playlistKeys } from '@shared/query';
 import { testOffline } from '@testing/fakes/offline/testOffline';
-import { flushOutbox } from '@shared/telemetry';
+import { testTelemetry } from '@testing/testServices';
 import { signInTestUser } from '@testing/signInTestUser';
 
 import { applyServerEvent } from '@shared/events';
@@ -1650,7 +1650,7 @@ describe('status_changed telemetry', () => {
   }
 
   async function sourcesSent(): Promise<unknown[]> {
-    await flushOutbox();
+    await testTelemetry.flushOutbox();
     await flushPromises();
     return recordedRequests<{ path: string; body: string }>()
       .filter((request) => isEventPath(request.path))

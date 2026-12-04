@@ -2,7 +2,11 @@ import { authRedirectUrl } from '@features/signIn/core/authRedirect';
 import { parseAuthLink } from '@features/signIn/core/parseAuthLink';
 import { useResetPassword } from '@features/signIn/view/useResetPassword';
 import { useSignUp } from '@features/signIn/view/useSignUp';
-import { createSupabaseAuthMock, runAsyncAuthHook } from '@features/signIn/__tests__/authTestUtils';
+import {
+  createSupabaseAuthMock,
+  runAsyncAuthHook,
+  testLinkHost,
+} from '@features/signIn/__tests__/authTestUtils';
 
 const { signUp, resetPasswordForEmail } = createSupabaseAuthMock('signUp', 'resetPasswordForEmail');
 
@@ -12,17 +16,17 @@ function pageOrigin(): string {
 
 describe('auth redirects on web come back to the page origin (#2837)', () => {
   it('builds every redirect from the page origin instead of the altune scheme', () => {
-    expect(authRedirectUrl('callback')).toBe(`${pageOrigin()}/auth/callback`);
-    expect(authRedirectUrl('confirm')).toBe(`${pageOrigin()}/auth/confirm`);
-    expect(authRedirectUrl('recovery')).toBe(`${pageOrigin()}/auth/recovery`);
+    expect(authRedirectUrl('callback', testLinkHost)).toBe(`${pageOrigin()}/auth/callback`);
+    expect(authRedirectUrl('confirm', testLinkHost)).toBe(`${pageOrigin()}/auth/confirm`);
+    expect(authRedirectUrl('recovery', testLinkHost)).toBe(`${pageOrigin()}/auth/recovery`);
   });
 
   it('accepts a link at the page origin and ignores the same path elsewhere', () => {
-    expect(parseAuthLink(`${pageOrigin()}/auth/callback?code=xyz`)).toEqual({
+    expect(parseAuthLink(`${pageOrigin()}/auth/callback?code=xyz`, testLinkHost)).toEqual({
       kind: 'oauth',
       params: { code: 'xyz' },
     });
-    expect(parseAuthLink('https://evil.example/auth/callback?code=xyz')).toEqual({
+    expect(parseAuthLink('https://evil.example/auth/callback?code=xyz', testLinkHost)).toEqual({
       kind: 'ignored',
     });
   });

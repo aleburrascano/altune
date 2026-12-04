@@ -9,6 +9,7 @@ import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/queryHarness';
 import { flushPromises } from '@testing/flushPromises';
+import { TestServices } from '@testing/testServices';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
 const { __http } = require('@testing/doubles/fetch.js');
@@ -24,9 +25,13 @@ function postedEvents(): Record<string, unknown>[] {
 function withHandoff(searchId: string | null) {
   return function Wrapper({ children }: { children: ReactNode }): ReactElement {
     return createElement(
-      DetailHandoffProvider,
-      { value: { result: resultFixture(), searchId } },
-      children,
+      TestServices,
+      null,
+      createElement(
+        DetailHandoffProvider,
+        { value: { result: resultFixture(), searchId } },
+        children,
+      ),
     );
   };
 }

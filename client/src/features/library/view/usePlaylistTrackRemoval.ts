@@ -1,8 +1,13 @@
 import type { LibraryQueueControls } from '@features/library/core/queueTypes';
 import type { PlaylistId, TrackId, TrackResponse } from '@shared/catalog';
-import { countLabel, confirmDestructive, showFailureAlert } from '@shared/ui';
+import { countLabel } from '@shared/ui';
 import { useOptimisticMutation } from '@shared/query';
-import { useLibraryPlaylists, type PlaylistMutation } from '@features/library/view/LibraryProvider';
+import {
+  useLibraryPlaylists,
+  useLibraryPort,
+  type PlaylistMutation,
+} from '@features/library/view/LibraryProvider';
+import type { LibraryPort } from '@features/library/ports/ports';
 import type { libraryNavigation } from '@features/library/view/libraryNavigation';
 import {
   useTrackSelection,
@@ -23,7 +28,13 @@ function removalMessage(count: number, playlistName: string): string {
   return `Remove ${count} ${countLabel(count, 'track')} from ${playlistName}?`;
 }
 
-function confirmRemoval(message: string, onConfirm: () => void): void {
+type ConfirmDestructive = LibraryPort['confirmDestructive'];
+
+function confirmRemoval(
+  confirmDestructive: ConfirmDestructive,
+  message: string,
+  onConfirm: () => void,
+): void {
   confirmDestructive({ title: 'Remove from Playlist', message, confirmLabel: 'Remove', onConfirm });
 }
 
@@ -46,20 +57,26 @@ function removeSelected(
 }
 
 function confirmSelected(
+  confirmDestructive: ConfirmDestructive,
   playlistName: string,
   removeMut: RemoveMutation,
   ids: readonly TrackId[],
   clear: () => void,
 ): void {
-  confirmRemoval(removalMessage(ids.length, playlistName), removeSelected(removeMut, ids, clear));
+  confirmRemoval(
+    confirmDestructive,
+    removalMessage(ids.length, playlistName),
+    removeSelected(removeMut, ids, clear),
+  );
 }
 
 function selectionDanger(
+  confirmDestructive: ConfirmDestructive,
   playlistName: string,
   removeMut: RemoveMutation,
 ): TrackSelectionOptions['selectionDanger'] {
   function onRemove(ids: readonly TrackId[], clear: () => void): void {
-    confirmSelected(playlistName, removeMut, ids, clear);
+    confirmSelected(confirmDestructive, playlistName, removeMut, ids, clear);
   }
   return { label: 'Remove', onRemove };
 }
@@ -68,11 +85,12 @@ export function usePlaylistTrackRemoval(args: PlaylistTrackRemovalArgs): TrackSe
   const removeMut = useOptimisticMutation(
     useLibraryPlaylists().removeTracksMutation(args.playlistId),
   );
+  const { showFailure, confirmDestructive } = useLibraryPort();
   return useTrackSelection({
     queue: args.queue,
     onViewDetails: args.navigateToTrack,
     trackDanger: trackDanger(removeMut),
-    selectionDanger: selectionDanger(args.playlist.name, removeMut),
-    showFailure: showFailureAlert,
+    selectionDanger: selectionDanger(confirmDestructive, args.playlist.name, removeMut),
+    showFailure,
   });
 }

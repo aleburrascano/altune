@@ -4,6 +4,7 @@ import { renderHook, act, waitFor } from '@testing-library/react-native';
 
 import { useRecordEvent } from '@shared/telemetry';
 import { signInTestUser } from '@testing/signInTestUser';
+import { TestServices } from '@testing/testServices';
 
 import type { DiscoveryEvent } from '@shared/telemetry';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
@@ -15,7 +16,11 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 function wrapper({ children }: { children: React.ReactNode }) {
   const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return (
+    <TestServices>
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    </TestServices>
+  );
 }
 
 let logs: RecordedLogs;

@@ -6,7 +6,7 @@ import type { SessionLifecycle } from '@shared/session';
 import { systemRandom } from '@shared/id';
 import { isAppActive, subscribeAppState } from '@shared/lifecycle';
 import { warn } from '@shared/log';
-import { recordEvent } from '@shared/telemetry';
+import type { Telemetry } from '@shared/telemetry';
 
 import type { EventEffects } from '@shared/events/core/serverEventTypes';
 import { SSEClient } from '@shared/events/shell/sseClient';
@@ -18,6 +18,7 @@ export interface AppServerEventsServices {
   readonly auth: ApiAuth;
   readonly expiry: SessionExpiry;
   readonly session: Pick<SessionLifecycle, 'onSignOut'>;
+  readonly telemetry: Pick<Telemetry, 'recordEvent'>;
 }
 
 async function getAccessToken(auth: ApiAuth): Promise<string | null> {
@@ -25,13 +26,18 @@ async function getAccessToken(auth: ApiAuth): Promise<string | null> {
   return stored.session?.access_token ?? null;
 }
 
-function createStreamIO(api: Pick<ApiClient, 'newCorrelationId'>, expiry: SessionExpiry): StreamIO {
+function createStreamIO(
+  api: Pick<ApiClient, 'newCorrelationId'>,
+  expiry: SessionExpiry,
+  telemetry: Pick<Telemetry, 'recordEvent'>,
+): StreamIO {
   return {
     openRequest: openStreamRequest,
     random: systemRandom,
     newCorrelationId: () => api.newCorrelationId(),
     expiry,
     warn,
+    recordEvent: (event) => telemetry.recordEvent(event),
   };
 }
 
@@ -41,9 +47,9 @@ export function startAppServerEvents(
   cache: QueryClient,
   effects: EventEffects,
   api: Pick<ApiClient, 'newCorrelationId' | 'url'>,
-  { auth, expiry, session }: AppServerEventsServices,
+  { auth, expiry, session, telemetry }: AppServerEventsServices,
 ): () => void {
-  const streamIO = createStreamIO(api, expiry);
+  const streamIO = createStreamIO(api, expiry, telemetry);
   return startServerEvents({
     cache,
     eventsUrl: api.url('/v1/events'),
@@ -57,7 +63,10 @@ export function startAppServerEvents(
   });
 }
 
-export function sendScreenView(route: string): void {
+export function sendScreenView(
+  { recordEvent }: Pick<Telemetry, 'recordEvent'>,
+  route: string,
+): void {
   recordEvent({ type: 'screen_view', payload: { route } }).catch((error: unknown) => {
     warn('[telemetry] recording event failed', error);
   });

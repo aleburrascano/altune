@@ -1,7 +1,10 @@
 import { UpdatesLogEntryCode, UpdatesLogEntryLevel, type UpdatesLogEntry } from 'expo-updates';
 
 import type { UpdateLog } from '@shared/telemetry/ports/updateLog';
-import { reportOtaLaunchFailures } from '@shared/telemetry/shell/otaLaunchReport';
+import {
+  launchFailureReporter,
+  reportOtaLaunchFailures,
+} from '@shared/telemetry/shell/otaLaunchReport';
 
 const crashOfNoUpdate: UpdatesLogEntry = {
   timestamp: 0,
@@ -48,7 +51,7 @@ describe('reportOtaLaunchFailures', () => {
       crash,
       { ...crashOfNoUpdate, level: UpdatesLogEntryLevel.FATAL },
     ]);
-    await reportOtaLaunchFailures(updates, report);
+    await reportOtaLaunchFailures(report, updates);
     expect(report.mock.calls).toEqual([
       ['UpdateFailedToLoad 703a1adf: JS bundle threw'],
       ['UpdateFailedToLoad -: JS bundle threw'],
@@ -62,8 +65,8 @@ describe('reportOtaLaunchFailures', () => {
       emergencyLaunchReason: 'update crashed on launch',
     });
     const withoutReason = fakeUpdateLog([], { isEmergencyLaunch: true });
-    await reportOtaLaunchFailures(withReason, report);
-    await reportOtaLaunchFailures(withoutReason, report);
+    await reportOtaLaunchFailures(report, withReason);
+    await reportOtaLaunchFailures(report, withoutReason);
     expect(report.mock.calls).toEqual([
       ['emergency launch: update crashed on launch'],
       ['emergency launch: no reason'],
@@ -75,8 +78,8 @@ describe('reportOtaLaunchFailures', () => {
   it('stays quiet on a clean launch and when updates are off', async () => {
     const clean = fakeUpdateLog([{ ...crash, level: UpdatesLogEntryLevel.INFO }]);
     const off = fakeUpdateLog([crash], { isEnabled: false });
-    await reportOtaLaunchFailures(clean, report);
-    await reportOtaLaunchFailures(off, report);
+    await reportOtaLaunchFailures(report, clean);
+    await reportOtaLaunchFailures(report, off);
     expect(report).not.toHaveBeenCalled();
     expect(clean.readLogEntriesAsync).toHaveBeenCalledTimes(1);
     expect(clean.clearLogEntriesAsync).not.toHaveBeenCalled();
@@ -86,16 +89,18 @@ describe('reportOtaLaunchFailures', () => {
   it('reads only the last week of the log and reports at most the five latest errors', async () => {
     const errors = ['1', '2', '3', '4', '5', '6'].map((n) => ({ ...crash, message: `crash ${n}` }));
     const updates = fakeUpdateLog(errors);
-    await reportOtaLaunchFailures(updates, report);
+    await reportOtaLaunchFailures(report, updates);
     expect(updates.readLogEntriesAsync).toHaveBeenCalledWith(LOG_WINDOW_DAYS * DAY_MS);
     expect(report.mock.calls.map(([line]) => line)).toEqual(
       ['2', '3', '4', '5', '6'].map((n) => `UpdateFailedToLoad 703a1adf: crash ${n}`),
     );
   });
 
-  it('records a failure as a telemetry event by default', async () => {
+  it('records a failure as a telemetry user action through the launch reporter', async () => {
+    const recordUserAction = jest.fn();
     const updates = fakeUpdateLog([crash]);
-    await expect(reportOtaLaunchFailures(updates)).resolves.toBeUndefined();
+    await reportOtaLaunchFailures(launchFailureReporter({ recordUserAction }), updates);
+    expect(recordUserAction).toHaveBeenCalledTimes(1);
     expect(updates.clearLogEntriesAsync).toHaveBeenCalled();
   });
 });

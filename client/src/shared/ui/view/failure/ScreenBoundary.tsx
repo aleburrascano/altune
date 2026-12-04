@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { correlationIdOf } from '@shared/failure';
 import { error as logError } from '@shared/log';
-import { reportClientError } from '@shared/telemetry';
+import { useUiTelemetry, type UiTelemetry } from '@shared/telemetry';
 
 import { Button } from '@shared/ui/view/primitives/Button';
 import { Text } from '@shared/ui/view/primitives/Text';
@@ -12,6 +12,9 @@ import { useTheme } from '@shared/ui/view/theme/useTheme';
 
 interface ScreenBoundaryProps {
   children: ReactNode;
+}
+interface ErrorCatcherProps extends ScreenBoundaryProps {
+  reportClientError: UiTelemetry['reportClientError'];
 }
 interface ScreenBoundaryState {
   error: Error | null;
@@ -64,7 +67,12 @@ function ScreenErrorFallback({
   );
 }
 
-export class ScreenBoundary extends Component<ScreenBoundaryProps, ScreenBoundaryState> {
+export function ScreenBoundary({ children }: ScreenBoundaryProps) {
+  const { reportClientError } = useUiTelemetry();
+  return <ErrorCatcher reportClientError={reportClientError}>{children}</ErrorCatcher>;
+}
+
+class ErrorCatcher extends Component<ErrorCatcherProps, ScreenBoundaryState> {
   override state: ScreenBoundaryState = { error: null, componentStack: null };
 
   static getDerivedStateFromError(error: Error): Partial<ScreenBoundaryState> {
@@ -73,7 +81,7 @@ export class ScreenBoundary extends Component<ScreenBoundaryProps, ScreenBoundar
 
   override componentDidCatch(error: Error, info: ErrorInfo): void {
     logError('[ScreenBoundary] render error', error, info.componentStack);
-    reportClientError(error, 'boundary');
+    this.props.reportClientError(error, 'boundary');
     this.setState({ componentStack: info.componentStack ?? null });
   }
 

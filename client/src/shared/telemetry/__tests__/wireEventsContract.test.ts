@@ -2,14 +2,16 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import type { WireComponents } from '@shared/apiClient';
-import { getSessionId, recordEvent } from '@shared/telemetry';
 import type { ClientEventType } from '@shared/telemetry';
+import { testTelemetry } from '@testing/testServices';
 import { signInTestUser } from '@testing/signInTestUser';
 import { schemaEnum, schemaPropertyTypes } from '@testing/wireSpec';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { fieldOf, parseJson } from '@testing/typedDoubles';
 
 const { __http } = require('@testing/doubles/fetch.js');
+
+const { getSessionId, recordEvent } = testTelemetry;
 
 const CLIENT_EVENT_TYPES: Record<ClientEventType, true> = {
   results_shown: true,

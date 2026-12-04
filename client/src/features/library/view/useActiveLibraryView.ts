@@ -1,6 +1,7 @@
 import type { LibraryQueueControls } from '@features/library/core/queueTypes';
 import type { TrackResponse, PlaylistResponse, PlaybackState } from '@shared/catalog';
-import { showFailureAlert, type MenuAnchor } from '@shared/ui';
+import type { MenuAnchor } from '@shared/ui';
+import { useLibraryPort } from '@features/library/view/LibraryProvider';
 import { useAlbumsView, useArtistsView } from '@features/library/view/useGroupViews';
 import type { libraryNavigation } from '@features/library/view/libraryNavigation';
 import type { PlaylistActionsState } from '@features/library/view/usePlaylistActions';
@@ -35,6 +36,7 @@ export function useActiveLibraryView(
   deps: ActiveLibraryViewDeps,
 ): ActiveLibraryView {
   const { pl, navigation, selection, queue, playback, retryMutation, onTrackMore } = deps;
+  const { showFailure } = useLibraryPort();
 
   const tracksView = useTracksView({
     query,
@@ -46,7 +48,7 @@ export function useActiveLibraryView(
     retryMutation,
     onTrackPress: navigation.navigateToTrack,
     onTrackMore,
-    showFailure: showFailureAlert,
+    showFailure,
   });
 
   const albumsView = useAlbumsView({

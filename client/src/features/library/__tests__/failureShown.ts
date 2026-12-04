@@ -1,4 +1,6 @@
+import { createShowFailure, platformDialogs } from '@shared/ui';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
+import { testTelemetry } from '@testing/testServices';
 import { parseJson, recordedRequests } from '@testing/typedDoubles';
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -13,6 +15,11 @@ interface RecordedEvent {
   type: string;
   payload: { surface?: string };
 }
+
+export const reportedFailure = createShowFailure({
+  telemetry: testTelemetry,
+  dialogs: platformDialogs,
+});
 
 export function acceptTelemetry(): void {
   __http.reply(EVENT_ROUTES, { status: NO_CONTENT });

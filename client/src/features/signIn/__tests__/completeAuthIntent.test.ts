@@ -5,6 +5,7 @@ import {
   completeAuthIntent,
   recovery,
   resetConsumedCredential,
+  testLinkHost,
 } from '@features/signIn/__tests__/authTestUtils';
 
 const AUTH_ACTION_TIMEOUT_MS = 20_000;
@@ -35,7 +36,7 @@ describe('the outcome it reports', () => {
     it('navigates to /reset-password and reports success when verifyOtp resolves cleanly', async () => {
       const url = 'altune://auth/recovery?token_hash=ok-1&type=recovery';
 
-      const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+      const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(result).toEqual({ kind: 'success' });
       expect(router.replace).toHaveBeenCalledWith('/reset-password');
@@ -45,7 +46,7 @@ describe('the outcome it reports', () => {
       auth.verifyOtp.mockResolvedValue({ data: {}, error: { name: 'AuthApiError', status: 401 } });
       const url = 'altune://auth/recovery?token_hash=bad-1&type=recovery';
 
-      const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+      const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(result).toEqual({
         kind: 'failure',
@@ -58,7 +59,7 @@ describe('the outcome it reports', () => {
     it('does NOT navigate and reports failure when a recovery link carries no usable params', async () => {
       const url = 'altune://auth/recovery';
 
-      const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+      const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(result).toEqual({ kind: 'failure', cause: 'no_spendable_credential' });
       expect(router.replace).not.toHaveBeenCalled();
@@ -71,7 +72,7 @@ describe('the outcome it reports', () => {
       });
       const url = 'altune://auth/callback?code=bad-code';
 
-      const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+      const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(result).toEqual({
         kind: 'failure',
@@ -83,7 +84,7 @@ describe('the outcome it reports', () => {
     it('reports success for a clean OAuth code exchange without navigating', async () => {
       const url = 'altune://auth/callback?code=good-code';
 
-      const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+      const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(result).toEqual({ kind: 'success' });
       expect(router.replace).not.toHaveBeenCalled();
@@ -98,8 +99,8 @@ describe('the outcome it reports', () => {
       );
       const url = 'altune://auth/callback?code=one-time-doomed';
 
-      const winner = completeAuthIntent(parseAuthLink(url), router, auth);
-      const loser = completeAuthIntent(parseAuthLink(url), router, auth);
+      const winner = completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
+      const loser = completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
       settleExchange({ data: {}, error: { name: 'AuthApiError', status: 400 } });
 
       const rejection = {
@@ -124,7 +125,11 @@ describe('the outcome it reports', () => {
     });
 
     it('reports ignored for a link that is not an auth link', async () => {
-      const result = await completeAuthIntent(parseAuthLink('altune://library'), router, auth);
+      const result = await completeAuthIntent(
+        parseAuthLink('altune://library', testLinkHost),
+        router,
+        auth,
+      );
 
       expect(result).toEqual({ kind: 'ignored' });
     });
@@ -174,7 +179,7 @@ describe('the outcome it reports', () => {
       async (_case, answer, url, expected) => {
         auth.verifyOtp.mockResolvedValue(answer);
 
-        const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+        const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
         expect(result).toEqual(expected);
       },
@@ -187,7 +192,7 @@ describe('the outcome it reports', () => {
       });
       const url = 'altune://auth/recovery?token_hash=super-secret-hash&type=recovery';
 
-      const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+      const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(result).toEqual({
         kind: 'failure',
@@ -231,7 +236,7 @@ describe('PKCE-only credential exchange', () => {
     it('exchanges the single-use code for a session on a PKCE callback', async () => {
       const url = 'altune://auth/callback?code=pkce-code-123';
 
-      const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+      const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(result).toEqual({ kind: 'success' });
       expect(auth.exchangeCodeForSession).toHaveBeenCalledWith('pkce-code-123');
@@ -242,7 +247,7 @@ describe('PKCE-only credential exchange', () => {
       const url =
         'altune://auth/callback#access_token=stolen-access&refresh_token=stolen-refresh&token_type=bearer';
 
-      const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+      const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(result).toEqual({ kind: 'failure', cause: 'no_spendable_credential' });
       expect(auth.setSession).not.toHaveBeenCalled();
@@ -264,7 +269,7 @@ describe('PKCE-only credential exchange', () => {
     ])(
       'refuses an implicit-grant-shaped %s link rather than sessioning its bare tokens',
       async (_kind, url) => {
-        const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+        const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
         expect(result).toEqual({ kind: 'failure', cause: 'no_spendable_credential' });
         expect(auth.setSession).not.toHaveBeenCalled();
@@ -275,9 +280,13 @@ describe('PKCE-only credential exchange', () => {
     );
 
     it('refuses a redelivered bare-token recovery link again, never laundering it as deduped', async () => {
-      await completeAuthIntent(parseAuthLink(RECOVERY_IMPLICIT_LINK), router, auth);
+      await completeAuthIntent(parseAuthLink(RECOVERY_IMPLICIT_LINK, testLinkHost), router, auth);
 
-      const result = await completeAuthIntent(parseAuthLink(RECOVERY_IMPLICIT_LINK), router, auth);
+      const result = await completeAuthIntent(
+        parseAuthLink(RECOVERY_IMPLICIT_LINK, testLinkHost),
+        router,
+        auth,
+      );
 
       expect(result).toEqual({ kind: 'failure', cause: 'no_spendable_credential' });
       expect(auth.setSession).not.toHaveBeenCalled();
@@ -286,7 +295,7 @@ describe('PKCE-only credential exchange', () => {
     it('still verifies a recovery link whose token_hash arrives beside a stray token pair', async () => {
       const url = `altune://auth/recovery?token_hash=genuine-hash&type=recovery#${IMPLICIT_TOKEN_PAIR}`;
 
-      const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+      const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(result).toEqual({ kind: 'success' });
       expect(auth.verifyOtp).toHaveBeenCalledWith({ type: 'recovery', token_hash: 'genuine-hash' });
@@ -329,7 +338,7 @@ describe('binding the OTP type to the link path', () => {
       async (type) => {
         const url = `altune://auth/recovery?token_hash=genuine-hash&type=${type}`;
 
-        const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+        const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
         expect(result).toEqual({ kind: 'failure', cause: 'otp_type_not_allowed_for_path' });
         expect(recovery.isUnlocked(VERIFIED_USER)).toBe(false);
@@ -340,7 +349,7 @@ describe('binding the OTP type to the link path', () => {
     it('refuses a recovery-path link whose type differs from recovery only in case', async () => {
       const url = 'altune://auth/recovery?token_hash=genuine-hash&type=Recovery';
 
-      const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+      const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(result).toEqual({ kind: 'failure', cause: 'otp_type_not_allowed_for_path' });
       expect(recovery.isUnlocked(VERIFIED_USER)).toBe(false);
@@ -350,7 +359,7 @@ describe('binding the OTP type to the link path', () => {
       const url =
         'altune://auth/recovery?token_hash=genuine-hash&type=email_change&access_token=a&refresh_token=r';
 
-      const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+      const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(result).toEqual({ kind: 'failure', cause: 'otp_type_not_allowed_for_path' });
       expect(recovery.isUnlocked(VERIFIED_USER)).toBe(false);
@@ -359,7 +368,7 @@ describe('binding the OTP type to the link path', () => {
     it('refuses a recovery token presented on the confirm path, leaving it unspent', async () => {
       const url = 'altune://auth/confirm?token_hash=genuine-hash&type=recovery';
 
-      const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+      const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(result).toEqual({ kind: 'failure', cause: 'otp_type_not_allowed_for_path' });
       expect(auth.verifyOtp).not.toHaveBeenCalled();
@@ -368,7 +377,7 @@ describe('binding the OTP type to the link path', () => {
     it('spends a recovery link as a recovery token and nothing else', async () => {
       const url = 'altune://auth/recovery?token_hash=genuine-hash&type=recovery';
 
-      const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+      const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(result).toEqual({ kind: 'success' });
       expect(auth.verifyOtp).toHaveBeenCalledWith({
@@ -383,7 +392,7 @@ describe('binding the OTP type to the link path', () => {
       async (type) => {
         const url = `altune://auth/confirm?token_hash=genuine-hash&type=${type}`;
 
-        const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+        const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
         expect(result).toEqual({ kind: 'success' });
         expect(auth.verifyOtp).toHaveBeenCalledWith({ type, token_hash: 'genuine-hash' });
@@ -429,7 +438,7 @@ describe('unlocking the reset-password screen', () => {
     it('unlocks after a clean recovery verifyOtp', async () => {
       const url = 'altune://auth/recovery?token_hash=ok&type=recovery';
 
-      const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+      const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(result).toEqual({ kind: 'success' });
       expect(recovery.isUnlocked(VERIFIED_USER)).toBe(true);
@@ -439,7 +448,7 @@ describe('unlocking the reset-password screen', () => {
       auth.verifyOtp.mockResolvedValue({ data: {}, error: { name: 'AuthApiError', status: 401 } });
       const url = 'altune://auth/recovery?token_hash=bad&type=recovery';
 
-      const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+      const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(result).toEqual({
         kind: 'failure',
@@ -452,13 +461,13 @@ describe('unlocking the reset-password screen', () => {
     it('does NOT unlock for a successful OAuth callback', async () => {
       const url = 'altune://auth/callback?code=good';
 
-      await completeAuthIntent(parseAuthLink(url), router, auth);
+      await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(recovery.isUnlocked(VERIFIED_USER)).toBe(false);
     });
 
     it('does NOT unlock for a non-auth link', async () => {
-      await completeAuthIntent(parseAuthLink('altune://library'), router, auth);
+      await completeAuthIntent(parseAuthLink('altune://library', testLinkHost), router, auth);
 
       expect(recovery.isUnlocked(VERIFIED_USER)).toBe(false);
     });
@@ -468,7 +477,7 @@ describe('unlocking the reset-password screen', () => {
     it('unlocks for the verified user and for no other account', async () => {
       const url = 'altune://auth/recovery?token_hash=ok&type=recovery';
 
-      await completeAuthIntent(parseAuthLink(url), router, auth);
+      await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(recovery.isUnlocked(VERIFIED_USER)).toBe(true);
       expect(recovery.isUnlocked(OTHER_USER)).toBe(false);
@@ -478,7 +487,7 @@ describe('unlocking the reset-password screen', () => {
       auth.verifyOtp.mockResolvedValue(verified(OTHER_USER));
       const url = 'altune://auth/recovery?token_hash=ok&type=recovery';
 
-      await completeAuthIntent(parseAuthLink(url), router, auth);
+      await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(recovery.isUnlocked(OTHER_USER)).toBe(true);
       expect(recovery.isUnlocked(VERIFIED_USER)).toBe(false);
@@ -488,7 +497,7 @@ describe('unlocking the reset-password screen', () => {
       auth.verifyOtp.mockResolvedValue(verified(null));
       const url = 'altune://auth/recovery?token_hash=ok&type=recovery';
 
-      const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+      const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(result).toEqual({ kind: 'failure', cause: 'verification_named_no_user' });
       expect(recovery.isUnlocked(VERIFIED_USER)).toBe(false);
@@ -521,8 +530,8 @@ describe('spending a one-time credential once', () => {
       const url = 'altune://auth/callback?code=one-time-abc';
 
       await Promise.all([
-        completeAuthIntent(parseAuthLink(url), router, auth),
-        completeAuthIntent(parseAuthLink(url), router, auth),
+        completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth),
+        completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth),
       ]);
 
       expect(auth.exchangeCodeForSession).toHaveBeenCalledTimes(1);
@@ -532,20 +541,20 @@ describe('spending a one-time credential once', () => {
     it('exchanges the one-time code exactly once when the listeners fire sequentially', async () => {
       const url = 'altune://auth/callback?code=one-time-xyz';
 
-      await completeAuthIntent(parseAuthLink(url), router, auth);
-      await completeAuthIntent(parseAuthLink(url), router, auth);
+      await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
+      await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(auth.exchangeCodeForSession).toHaveBeenCalledTimes(1);
     });
 
     it('still exchanges a genuinely different code from a later sign-in', async () => {
       await completeAuthIntent(
-        parseAuthLink('altune://auth/callback?code=first-code'),
+        parseAuthLink('altune://auth/callback?code=first-code', testLinkHost),
         router,
         auth,
       );
       await completeAuthIntent(
-        parseAuthLink('altune://auth/callback?code=second-code'),
+        parseAuthLink('altune://auth/callback?code=second-code', testLinkHost),
         router,
         auth,
       );
@@ -559,8 +568,8 @@ describe('spending a one-time credential once', () => {
       const url = 'altune://auth/callback?code=one-time-won';
 
       const [winner, loser] = await Promise.all([
-        completeAuthIntent(parseAuthLink(url), router, auth),
-        completeAuthIntent(parseAuthLink(url), router, auth),
+        completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth),
+        completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth),
       ]);
 
       expect(winner).toEqual({ kind: 'success' });
@@ -573,8 +582,8 @@ describe('spending a one-time credential once', () => {
         .mockResolvedValueOnce({ data: {}, error: null });
       const url = 'altune://auth/callback?code=transiently-rejected';
 
-      const first = await completeAuthIntent(parseAuthLink(url), router, auth);
-      const second = await completeAuthIntent(parseAuthLink(url), router, auth);
+      const first = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
+      const second = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(first).toEqual({
         kind: 'failure',
@@ -591,8 +600,8 @@ describe('spending a one-time credential once', () => {
         .mockResolvedValueOnce({ data: { user: { id: 'user-a' }, session: {} }, error: null });
       const url = 'altune://auth/recovery?token_hash=still-valid&type=recovery';
 
-      const first = await completeAuthIntent(parseAuthLink(url), router, auth);
-      const second = await completeAuthIntent(parseAuthLink(url), router, auth);
+      const first = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
+      const second = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(first).toEqual({
         kind: 'failure',
@@ -605,10 +614,10 @@ describe('spending a one-time credential once', () => {
 
     it('treats a code as unseen again once the claim is reset between tests', async () => {
       const url = 'altune://auth/callback?code=reused-across-tests';
-      await completeAuthIntent(parseAuthLink(url), router, auth);
+      await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       resetConsumedCredential();
-      await completeAuthIntent(parseAuthLink(url), router, auth);
+      await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(auth.exchangeCodeForSession).toHaveBeenCalledTimes(2);
     });
@@ -631,7 +640,9 @@ describe('a verification that outlives the auth deadline', () => {
   }
 
   async function pastDeadline() {
-    const timedOut = completeAuthIntent(parseAuthLink(url), router, auth).catch(() => undefined);
+    const timedOut = completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth).catch(
+      () => undefined,
+    );
     await jest.advanceTimersByTimeAsync(AUTH_ACTION_TIMEOUT_MS);
     await timedOut;
   }
@@ -653,7 +664,7 @@ describe('a verification that outlives the auth deadline', () => {
       slowVerification();
       await pastDeadline();
 
-      const redelivered = completeAuthIntent(parseAuthLink(url), router, auth);
+      const redelivered = completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
       const outcome = expect(redelivered).rejects.toMatchObject({ failure: 'timeout' });
       await jest.advanceTimersByTimeAsync(AUTH_ACTION_TIMEOUT_MS);
       await outcome;
@@ -667,7 +678,7 @@ describe('a verification that outlives the auth deadline', () => {
 
       settle({ data: { user: { id: 'user-a' }, session: {} }, error: null });
       await jest.advanceTimersByTimeAsync(0);
-      const redelivered = await completeAuthIntent(parseAuthLink(url), router, auth);
+      const redelivered = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(redelivered).toEqual({ kind: 'deduped' });
       expect(auth.verifyOtp).toHaveBeenCalledTimes(1);
@@ -676,7 +687,9 @@ describe('a verification that outlives the auth deadline', () => {
     it('releases the credential for a retry when the slow verification later fails', async () => {
       const settle = slowVerification();
       await pastDeadline();
-      void completeAuthIntent(parseAuthLink(url), router, auth).catch(() => undefined);
+      void completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth).catch(
+        () => undefined,
+      );
       expect(auth.verifyOtp).toHaveBeenCalledTimes(1);
 
       settle({ data: {}, error: { name: 'AuthApiError', status: 500 } });
@@ -685,7 +698,7 @@ describe('a verification that outlives the auth deadline', () => {
         data: { user: { id: 'user-a' }, session: {} },
         error: null,
       });
-      const retry = await completeAuthIntent(parseAuthLink(url), router, auth);
+      const retry = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(retry).toEqual({ kind: 'success' });
       expect(auth.verifyOtp).toHaveBeenCalledTimes(2);
@@ -724,9 +737,13 @@ describe('an exchange that never settles', () => {
       auth.exchangeCodeForSession.mockReturnValueOnce(neverSettles());
       const url = 'altune://auth/callback?code=stalled-before-deadline';
 
-      void completeAuthIntent(parseAuthLink(url), router, auth).catch(() => undefined);
+      void completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth).catch(
+        () => undefined,
+      );
       await jest.advanceTimersByTimeAsync(AUTH_ACTION_TIMEOUT_MS - 1);
-      void completeAuthIntent(parseAuthLink(url), router, auth).catch(() => undefined);
+      void completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth).catch(
+        () => undefined,
+      );
 
       expect(auth.exchangeCodeForSession).toHaveBeenCalledTimes(1);
     });
@@ -736,12 +753,12 @@ describe('an exchange that never settles', () => {
       const url = 'altune://auth/callback?code=stalled-then-retapped';
 
       const stalledRejection = expect(
-        completeAuthIntent(parseAuthLink(url), router, auth),
+        completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth),
       ).rejects.toMatchObject({ name: 'NetworkError', failure: 'timeout' });
       await jest.advanceTimersByTimeAsync(AUTH_ACTION_TIMEOUT_MS);
       await stalledRejection;
       const retry = expect(
-        completeAuthIntent(parseAuthLink(url), router, auth),
+        completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth),
       ).rejects.toMatchObject({
         name: 'NetworkError',
         failure: 'timeout',
@@ -756,10 +773,12 @@ describe('an exchange that never settles', () => {
       auth.verifyOtp.mockReturnValueOnce(neverSettles());
       const url = 'altune://auth/recovery?token_hash=stalled-recovery&type=recovery';
 
-      void completeAuthIntent(parseAuthLink(url), router, auth).catch(() => undefined);
+      void completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth).catch(
+        () => undefined,
+      );
       await jest.advanceTimersByTimeAsync(AUTH_ACTION_TIMEOUT_MS);
       const retry = expect(
-        completeAuthIntent(parseAuthLink(url), router, auth),
+        completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth),
       ).rejects.toMatchObject({
         name: 'NetworkError',
         failure: 'timeout',
@@ -800,7 +819,7 @@ describe('refusing to swap a signed-in session', () => {
   ])('refuses a %s link while a session exists', async (_kind, url) => {
     auth.getSession.mockResolvedValue(SIGNED_IN);
 
-    const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+    const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
     expect(result).toEqual({ kind: 'failure', cause: 'session_already_active' });
     expect(auth.verifyOtp).not.toHaveBeenCalled();
@@ -811,7 +830,7 @@ describe('refusing to swap a signed-in session', () => {
   it('spends a recovery link as before when no session exists', async () => {
     const url = 'altune://auth/recovery?token_hash=t-3&type=recovery';
 
-    const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+    const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
     expect(result).toEqual({ kind: 'success' });
     expect(auth.verifyOtp).toHaveBeenCalledTimes(1);
@@ -821,7 +840,7 @@ describe('refusing to swap a signed-in session', () => {
   it('spends a confirm link as before when no session exists', async () => {
     const url = 'altune://auth/confirm?token_hash=t-4&type=signup';
 
-    const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+    const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
     expect(result).toEqual({ kind: 'success' });
     expect(auth.verifyOtp).toHaveBeenCalledTimes(1);
@@ -831,7 +850,7 @@ describe('refusing to swap a signed-in session', () => {
     auth.getSession.mockResolvedValue(SIGNED_IN);
 
     const result = await completeAuthIntent(
-      parseAuthLink('altune://auth/callback?code=c-1'),
+      parseAuthLink('altune://auth/callback?code=c-1', testLinkHost),
       router,
       auth,
     );
@@ -844,7 +863,7 @@ describe('refusing to swap a signed-in session', () => {
     auth.getSession.mockRejectedValue(new Error('storage offline'));
     const url = 'altune://auth/recovery?token_hash=t-5&type=recovery';
 
-    const result = await completeAuthIntent(parseAuthLink(url), router, auth);
+    const result = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
     expect(result).toEqual({
       kind: 'failure',

@@ -1,5 +1,5 @@
 export { PlayerProvider } from '@features/player/view/PlayerProvider';
-export { PlaybackProvider } from '@features/player/view/PlaybackProvider';
+export { selectPlaybackProvider } from '@features/player/view/PlaybackProvider';
 export { usePlayback } from '@features/player/view/usePlayback';
 export { SleepTimerBridge } from '@features/player/view/SleepTimerBridge';
 export { MiniPlayer } from '@features/player/view/MiniPlayer';

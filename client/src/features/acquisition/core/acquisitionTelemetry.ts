@@ -1,8 +1,7 @@
 import type { TrackId } from '@shared/catalog';
 import type { AcquisitionFailure } from '@features/acquisition/core/errors';
 import { unhandled } from '@shared/failure';
-import { enqueueCritical } from '@shared/telemetry';
-import type { EventPayload } from '@shared/telemetry';
+import type { EventPayload, Telemetry } from '@shared/telemetry';
 
 const MAX_MESSAGE_LENGTH = 500;
 
@@ -29,19 +28,8 @@ export type RetryRequestOutcome =
 
 export type StatusChangeSource = 'optimistic' | 'response' | 'sse' | 'poll';
 
-function recordAcquisitionUi(trackId: TrackId, action: string, payload: EventPayload): void {
-  void enqueueCritical({
-    type: 'acquisition_ui',
-    payload: { track_id: trackId, action, ...payload },
-  });
-}
-
 function entryPointPayload(entryPoint: RetryEntryPoint | undefined): EventPayload {
   return entryPoint === undefined ? {} : { entry_point: entryPoint };
-}
-
-export function recordRetryTapped(trackId: TrackId, entryPoint: RetryEntryPoint | undefined): void {
-  recordAcquisitionUi(trackId, 'retry_tapped', entryPointPayload(entryPoint));
 }
 
 function failedPayload(status?: number, correlationId?: string): EventPayload {
@@ -66,17 +54,6 @@ function outcomePayload(outcome: RetryRequestOutcome): EventPayload {
   }
 }
 
-export function recordRetryRequest(
-  trackId: TrackId,
-  entryPoint: RetryEntryPoint | undefined,
-  outcome: RetryRequestOutcome,
-): void {
-  recordAcquisitionUi(trackId, 'retry_request', {
-    ...entryPointPayload(entryPoint),
-    ...outcomePayload(outcome),
-  });
-}
-
 export function retryFailureOutcome(failure: AcquisitionFailure): RetryRequestOutcome {
   const outcome: FailedOutcome = { kind: 'failed' };
   if (failure.status !== undefined) outcome.status = failure.status;
@@ -84,20 +61,46 @@ export function retryFailureOutcome(failure: AcquisitionFailure): RetryRequestOu
   return outcome;
 }
 
-export function createFailureShownOnce(): (trackId: TrackId, message: string) => void {
+export function createAcquisitionTelemetry({
+  enqueueCritical,
+}: Pick<Telemetry, 'enqueueCritical'>) {
+  function recordAcquisitionUi(trackId: TrackId, action: string, payload: EventPayload): void {
+    void enqueueCritical({
+      type: 'acquisition_ui',
+      payload: { track_id: trackId, action, ...payload },
+    });
+  }
+
   const lastShownFailure = new Map<TrackId, string>();
-  return (trackId, message) => {
-    if (lastShownFailure.get(trackId) === message) return;
-    lastShownFailure.set(trackId, message);
-    recordAcquisitionUi(trackId, 'failure_shown', { message: trimmedMessage(message) });
+
+  return {
+    recordRetryTapped: (trackId: TrackId, entryPoint: RetryEntryPoint | undefined): void => {
+      recordAcquisitionUi(trackId, 'retry_tapped', entryPointPayload(entryPoint));
+    },
+    recordRetryRequest: (
+      trackId: TrackId,
+      entryPoint: RetryEntryPoint | undefined,
+      outcome: RetryRequestOutcome,
+    ): void => {
+      recordAcquisitionUi(trackId, 'retry_request', {
+        ...entryPointPayload(entryPoint),
+        ...outcomePayload(outcome),
+      });
+    },
+    recordFailureShownOnce: (trackId: TrackId, message: string): void => {
+      if (lastShownFailure.get(trackId) === message) return;
+      lastShownFailure.set(trackId, message);
+      recordAcquisitionUi(trackId, 'failure_shown', { message: trimmedMessage(message) });
+    },
+    recordStatusChanged: (
+      trackId: TrackId,
+      from: string | null,
+      to: string,
+      source: StatusChangeSource,
+    ): void => {
+      recordAcquisitionUi(trackId, 'status_changed', { from, to, source });
+    },
   };
 }
 
-export function recordStatusChanged(
-  trackId: TrackId,
-  from: string | null,
-  to: string,
-  source: StatusChangeSource,
-): void {
-  recordAcquisitionUi(trackId, 'status_changed', { from, to, source });
-}
+export type AcquisitionTelemetryRecorder = ReturnType<typeof createAcquisitionTelemetry>;

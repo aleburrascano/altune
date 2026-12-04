@@ -1,17 +1,14 @@
 export { installAppErrorReporting } from '@shared/telemetry/shell/appErrorReporting';
-export { reportOtaLaunchFailures } from '@shared/telemetry/shell/otaLaunchReport';
 export {
-  reportClientError,
-  enqueueCritical,
-  flushOutbox,
-  followSignedInUser,
-  getSessionId,
-  installTelemetry,
-  recordEvent,
-  recordFailureShown,
-  recordUserAction,
-  stopTelemetry,
-} from '@shared/telemetry/shell/currentTelemetry';
+  launchFailureReporter,
+  reportOtaLaunchFailures,
+} from '@shared/telemetry/shell/otaLaunchReport';
+export {
+  TelemetryProvider,
+  useTelemetry,
+  useUiTelemetry,
+} from '@shared/telemetry/view/TelemetryProvider';
+export type { UiTelemetry } from '@shared/telemetry/view/TelemetryProvider';
 export { createTelemetry } from '@shared/telemetry/shell/telemetry';
 export type { Telemetry } from '@shared/telemetry/shell/telemetry';
 export { createAppTelemetry, createTelemetrySender } from '@shared/telemetry/shell/appTelemetry';
@@ -31,5 +28,5 @@ export type {
 export type { UserActionPayload } from '@shared/telemetry/shell/userTelemetry';
 export type { OutboxEntry } from '@shared/telemetry/core/outboxEntries';
 export { capOutbox, dedupeById, withEnvelope } from '@shared/telemetry/core/outboxEntries';
-export { useRecordEvent } from '@shared/telemetry/shell/useRecordEvent';
+export { useRecordEvent } from '@shared/telemetry/view/useRecordEvent';
 export type { OutboxStore, TelemetryClock, TelemetryDeps } from '@shared/telemetry/ports/telemetry';

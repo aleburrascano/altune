@@ -1,6 +1,6 @@
 import { deviceFileStore, type FileStore } from '@shared/files';
 import { systemRandom } from '@shared/id';
-import { onIdentityChange, onSignOut } from '@testing/testServices';
+import { onIdentityChange, onSignOut, testTelemetry } from '@testing/testServices';
 import { monotonicNow } from '@shared/timing';
 import { httpOfflinePort } from '@testing/testApi';
 import { createPinnedFiles } from '@features/offline/adapters/storage/pinnedFiles';
@@ -20,6 +20,7 @@ export function createTestOffline(
     onSignOut,
     onIdentityChange,
     fileStore,
+    telemetry: testTelemetry,
     files,
     index,
     ...overrides,

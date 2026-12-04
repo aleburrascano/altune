@@ -1,6 +1,11 @@
 import { warn } from '@shared/log';
 import { asUserId } from '@shared/catalog';
-import { notifyIdentityChange, runSignOutCleanups, testLifecycle } from '@testing/testServices';
+import {
+  notifyIdentityChange,
+  runSignOutCleanups,
+  testDevice,
+  testLifecycle,
+} from '@testing/testServices';
 import { signInTestUser } from '@testing/signInTestUser';
 import { parseJson } from '@testing/typedDoubles';
 
@@ -33,7 +38,13 @@ let telemetry: Telemetry;
 const booted: Telemetry[] = [];
 
 function boot(clock: Partial<TelemetryClock> = {}): Telemetry {
-  telemetry = createAppTelemetry({ store, clock, send: sendTestTelemetry, session: testLifecycle });
+  telemetry = createAppTelemetry({
+    store,
+    clock,
+    send: sendTestTelemetry,
+    session: testLifecycle,
+    appVersion: testDevice.appVersion,
+  });
   booted.push(telemetry);
   return telemetry;
 }
@@ -843,12 +854,18 @@ describe('Backoff: the flush loop retries on its own capped, jittered schedule',
   });
 });
 
-describe('Replacing the installed telemetry stops the instance it replaces', () => {
+describe('Disposing a telemetry instance stops it while the one built next carries on', () => {
+  let current: Telemetry | undefined;
+
   function installBooted(): Telemetry {
-    const instance = boot();
-    telemetryDoor.installTelemetry(instance);
-    return instance;
+    current?.dispose();
+    current = boot();
+    return current;
   }
+
+  beforeEach(() => {
+    current = undefined;
+  });
 
   it('cancels the old instance retry timer, so it sends nothing once the new one is installed', async () => {
     installBooted();
@@ -893,11 +910,15 @@ describe('Replacing the installed telemetry stops the instance it replaces', () 
 
   it('stops answering sign-out, so the old instance leaves its own outbox file alone', async () => {
     const oldStore = createOutboxStore(createMemoryFileStore(), { warn });
-    telemetryDoor.installTelemetry(
-      createAppTelemetry({ store: oldStore, send: sendTestTelemetry, session: testLifecycle }),
-    );
+    const old = createAppTelemetry({
+      store: oldStore,
+      send: sendTestTelemetry,
+      session: testLifecycle,
+      appVersion: testDevice.appVersion,
+    });
     serverReplies(HTTP_UNAVAILABLE);
-    await telemetryDoor.enqueueCritical(event({ search_id: 'a' }));
+    await old.enqueueCritical(event({ search_id: 'a' }));
+    old.dispose();
     installBooted();
 
     runSignOutCleanups();
@@ -1128,9 +1149,16 @@ describe('outbox_flush_failed telemetry', () => {
 });
 
 describe('telemetry door surface', () => {
-  it('exposes the queue API and no reset, patch or private helpers', () => {
+  it('exposes the builders and the provider, no process-wide slot, reset, patch or private helpers', () => {
     const exposed = Object.keys(telemetryDoor);
-    expect(exposed).toEqual(expect.arrayContaining(['enqueueCritical', 'flushOutbox']));
+    expect(exposed).toEqual(
+      expect.arrayContaining(['createAppTelemetry', 'TelemetryProvider', 'useTelemetry']),
+    );
+    expect(
+      exposed.filter((name) =>
+        ['installTelemetry', 'enqueueCritical', 'recordEvent'].includes(name),
+      ),
+    ).toEqual([]);
     const privateNames =
       /^_|BACKOFF|MAX_ENTRIES|flushBackoffMs|withOwner|setOutboxFileStore|installTelemetryClock/;
     expect(exposed.filter((name) => privateNames.test(name))).toEqual([]);

@@ -8,13 +8,14 @@ import {
   renewSessionCredentials,
   runSignOutCleanups,
   testApiAuth,
+  testDevice,
   testExpiry,
 } from '@testing/testServices';
 import {
   installSessionLookup,
   type SessionLookup,
 } from '@shared/apiClient/__tests__/sessionLookup';
-import { installBuild } from '@shared/device';
+import { createDevice, deviceExpoRuntime, type Build } from '@shared/device';
 import { ContractError, describeError, isNetworkError } from '@shared/failure';
 import { instanceOrFail } from '@testing/typedDoubles';
 
@@ -27,6 +28,7 @@ const { apiFetch } = createApiClient({
   random: steppingRandom(),
   auth: testApiAuth,
   expiry: testExpiry,
+  device: testDevice,
   fetch: async (url, init) => {
     const response = await fakeFetch(url, init);
     duringRequest?.();
@@ -458,6 +460,7 @@ describe('baseUrl', () => {
       fetch: fakeFetch,
       auth: testApiAuth,
       expiry: testExpiry,
+      device: testDevice,
     });
 
     await other.apiFetch('/v1/library/tracks');
@@ -559,6 +562,7 @@ describe('correlation id', () => {
         fetch: fakeFetch,
         auth: testApiAuth,
         expiry: testExpiry,
+        device: testDevice,
         random: () => 0,
       });
       __http.reply('GET /v1/playlists', { status: 200, json: { items: [] } });
@@ -1208,7 +1212,16 @@ const DEV_VERSION_PATTERN = /^dev\//;
 
 const SHORT_COMMIT_VERSION_PATTERN = /^0123456789ab\//;
 
-const BUILD_BEFORE_ANY_INSTALL = { platform: 'unknown', commit: undefined };
+function apiFetchBuiltFor(build: Build) {
+  return createApiClient({
+    baseUrl: TEST_API_BASE,
+    random: steppingRandom(),
+    auth: testApiAuth,
+    expiry: testExpiry,
+    fetch: fakeFetch,
+    device: createDevice({ runtime: deviceExpoRuntime(), build }),
+  }).apiFetch;
+}
 
 describe('telemetry headers', () => {
   beforeEach(() => {
@@ -1216,14 +1229,10 @@ describe('telemetry headers', () => {
     __http.reply('GET /v1/library/tracks', { status: 200, json: [] });
   });
 
-  afterEach(() => {
-    installBuild(BUILD_BEFORE_ANY_INSTALL);
-  });
-
-  it('sends the platform and the build commit the app installed', async () => {
-    installBuild({ platform: 'android', commit: '0123456789abcdef' });
-
-    await apiFetch('/v1/library/tracks');
+  it('sends the platform and the build commit the app was built with', async () => {
+    await apiFetchBuiltFor({ platform: 'android', commit: '0123456789abcdef' })(
+      '/v1/library/tracks',
+    );
 
     const { headers } = __http.last();
     expect(headers['X-Altune-Platform']).toBe('android');
@@ -1231,9 +1240,7 @@ describe('telemetry headers', () => {
   });
 
   it('sends a dev-prefixed app version from a build with no commit', async () => {
-    installBuild({ platform: 'android', commit: undefined });
-
-    await apiFetch('/v1/library/tracks');
+    await apiFetchBuiltFor({ platform: 'android', commit: undefined })('/v1/library/tracks');
 
     expect(__http.last().headers['X-Altune-App-Version']).toMatch(DEV_VERSION_PATTERN);
   });

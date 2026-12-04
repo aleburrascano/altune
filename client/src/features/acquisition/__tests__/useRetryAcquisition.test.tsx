@@ -10,7 +10,7 @@ import { acquisitionWrapper, freshAcquisition } from '@features/acquisition/__te
 import type { AcquisitionFailure } from '@features/acquisition/core/errors';
 import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
 import { signInTestUser } from '@testing/signInTestUser';
-import { testLifecycle } from '@testing/testServices';
+import { testLifecycle, TestServices } from '@testing/testServices';
 const { __http } = require('@testing/doubles/fetch.js');
 
 const NOT_FOUND_STATUS = 404;
@@ -21,16 +21,19 @@ function renderRetry(trackIds: readonly string[]) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  const AcquisitionWrapper = acquisitionWrapper(freshAcquisition());
+  const acquisition = freshAcquisition();
+  const AcquisitionWrapper = acquisitionWrapper(acquisition);
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>
-      <AcquisitionWrapper>{children}</AcquisitionWrapper>
-    </QueryClientProvider>
+    <TestServices>
+      <QueryClientProvider client={queryClient}>
+        <AcquisitionWrapper>{children}</AcquisitionWrapper>
+      </QueryClientProvider>
+    </TestServices>
   );
   const hook = renderHook(
     () =>
       useAppMutation(
-        retryAcquisitionMutation(testLifecycle, memory.port, {
+        retryAcquisitionMutation(testLifecycle, memory.port, acquisition.telemetry, {
           action: 'retry',
           entryPoint: undefined,
           onMutate: () => ({}),

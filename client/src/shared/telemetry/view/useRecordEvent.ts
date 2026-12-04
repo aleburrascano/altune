@@ -1,9 +1,10 @@
 import { useMutation } from '@tanstack/react-query';
 
-import { recordEvent } from '@shared/telemetry/shell/currentTelemetry';
 import { warn } from '@shared/log';
+import { useTelemetry } from '@shared/telemetry/view/TelemetryProvider';
 
 export function useRecordEvent() {
+  const { recordEvent } = useTelemetry();
   return useMutation({
     mutationFn: recordEvent,
     onError: (error) => {

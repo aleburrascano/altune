@@ -6,6 +6,6 @@ export interface ConfirmOptions {
 }
 
 export interface Dialogs {
-  alert(title: string, message: string): void;
-  confirmDestructive(options: ConfirmOptions): void;
+  alert: (title: string, message: string) => void;
+  confirmDestructive: (options: ConfirmOptions) => void;
 }

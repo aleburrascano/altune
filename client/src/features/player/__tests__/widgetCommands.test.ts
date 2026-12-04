@@ -11,7 +11,7 @@ import type { NativeSession } from '@features/player/adapters/native/nativeSessi
 import { createMemoryPlaybackPort, createTestSession } from '@features/player/__tests__/fakes';
 import { asTrackId, asUserId, trackKey, type PlaybackTrack } from '@shared/catalog';
 import { orderedQueueTracks, type QueueStoreAccess } from '@features/player/core/queueTypes';
-import { notifyIdentityChange } from '@testing/testServices';
+import { notifyIdentityChange, testTelemetry } from '@testing/testServices';
 import { authClientOver } from '@testing/fakeAuthClient';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
@@ -212,8 +212,11 @@ function bootHeadless(
       .createNativeSession({
         port: createMemoryPlaybackPort(),
         lifecycle,
+        telemetry: testTelemetry,
         authSource: appAuth.source,
-        stores: jest.requireActual('@features/player/core/playerStores').createPlayerStores(),
+        stores: jest
+          .requireActual('@features/player/core/playerStores')
+          .createPlayerStores(testTelemetry),
         artworkPlaceholderUri: () => '',
       });
     jest

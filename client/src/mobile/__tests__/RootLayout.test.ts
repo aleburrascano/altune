@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 
-import { testApiAuth, testExpiry } from '@testing/testServices';
+import { testApiAuth, testDevice, testExpiry } from '@testing/testServices';
+import { createAppDevice } from '@/mobile/wiring/appDevice';
 import { createRootAuth } from '@/mobile/wiring/rootAuth';
 import { createAppApiClient } from '@/mobile/wiring/appApiClient';
 import { publicEnv } from '@/mobile/wiring/publicEnv';
@@ -9,7 +10,7 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 const AUTH_FETCH_TIMEOUT_MS = 10_000;
 
-const SESSION = { auth: testApiAuth, expiry: testExpiry };
+const SESSION = { auth: testApiAuth, expiry: testExpiry, device: testDevice };
 
 afterEach(() => {
   jest.useRealTimers();
@@ -142,16 +143,19 @@ describe('createAppApiClient — the app builds its API client from its build ta
   });
 });
 
-describe('RootLayout — the app installs its build from EXPO_PUBLIC_BUILD_COMMIT at startup', () => {
+describe('createAppDevice — the app builds its device from the build it was given', () => {
   it('names the build commit in the telemetry version', () => {
-    const version = afterStartupWith({ EXPO_PUBLIC_BUILD_COMMIT: '0123456789abcdef' }, () =>
-      require('@shared/device').telemetryVersion(),
-    );
-    expect(version).toMatch(STARTS_WITH_THE_SHORT_COMMIT);
+    const device = createAppDevice({ platform: 'android', commit: '0123456789abcdef' });
+    expect(device.telemetryVersion()).toMatch(STARTS_WITH_THE_SHORT_COMMIT);
   });
 
   it('names the platform the app runs on', () => {
-    const platform = afterStartupWith({}, () => require('@shared/device').platformName());
-    expect(platform).toBe(Platform.OS);
+    expect(createAppDevice({ platform: Platform.OS, commit: undefined }).platformName()).toBe(
+      Platform.OS,
+    );
+  });
+
+  it('reads the version from the expo runtime', () => {
+    expect(createAppDevice({ platform: 'ios', commit: undefined }).appVersion()).not.toBe('dev');
   });
 });

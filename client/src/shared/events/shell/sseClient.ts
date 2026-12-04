@@ -1,7 +1,7 @@
 import { CORRELATION_HEADER } from '@shared/apiClient';
 import type { CredentialStamp, SessionExpiry } from '@shared/auth';
 import { HTTP_UNAUTHORIZED } from '@shared/failure';
-import { recordEvent } from '@shared/telemetry';
+import type { Telemetry } from '@shared/telemetry';
 import { wallNow } from '@shared/timing';
 
 import { isRefusal, reconnectDelayMs, retryAfterMs } from '@shared/events/core/reconnect';
@@ -38,6 +38,7 @@ export interface StreamIO {
   newCorrelationId(): string;
   expiry: Pick<SessionExpiry, 'stampCredentials' | 'markSessionExpired'>;
   warn(message: string, error: unknown): void;
+  recordEvent: Telemetry['recordEvent'];
 }
 
 interface OpenedRequest {
@@ -256,7 +257,7 @@ export class SSEClient {
   private reportEpisode(): void {
     if (this.episodeReported) return;
     this.episodeReported = true;
-    recordEvent({ type: 'sse_reconnect', payload: {} }).catch((error: unknown) => {
+    this.io.recordEvent({ type: 'sse_reconnect', payload: {} }).catch((error: unknown) => {
       this.io.warn('[sse] recording reconnect event failed', error);
     });
   }

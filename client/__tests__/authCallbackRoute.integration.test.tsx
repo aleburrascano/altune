@@ -17,7 +17,9 @@ import {
   createSignInHealth,
   SignInProvider,
   startAppAuthDeepLinks,
+  useAuthLinkHost,
 } from '@features/signIn';
+import { useShowFailure } from '@shared/ui';
 import { httpAuthPort } from '@testing/testApi';
 import IndexScreen from '@/app/index';
 import AuthCallbackRoute from '@/app/auth/callback';
@@ -131,7 +133,13 @@ function wrapper({ children }: { children: ReactNode }) {
 function AuthDeepLinkBridge() {
   const router = useNavigator();
 
-  useEffect(() => startAppAuthDeepLinks(links, router, intents), [router]);
+  const host = useAuthLinkHost();
+  const showFailure = useShowFailure();
+
+  useEffect(
+    () => startAppAuthDeepLinks(links, router, intents, { host, showFailure }),
+    [router, host, showFailure],
+  );
   return null;
 }
 

@@ -9,7 +9,7 @@ import type {
   TrackId,
   TrackResponse,
 } from '@shared/catalog';
-import type { confirmDestructive } from '@shared/ui';
+import type { Dialogs } from '@shared/ui';
 import type { LibraryWarn, ShowFailure } from '@features/library/core/errors';
 import type {
   AlbumsPage,
@@ -53,7 +53,7 @@ interface DiscoverySearchParams {
 export interface LibraryPort {
   warn: LibraryWarn;
   showFailure: ShowFailure;
-  confirmDestructive: typeof confirmDestructive;
+  confirmDestructive: Dialogs['confirmDestructive'];
   getTracks: (params: TracksPageParams, signal?: AbortSignal) => Promise<ListTracksResponse>;
   getAllTracks: (params: AllTracksParams) => Promise<AllTracks>;
   listTracksFeaturing: (

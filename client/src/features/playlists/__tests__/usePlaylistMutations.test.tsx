@@ -30,6 +30,7 @@ import {
   type PlaylistId,
 } from '@shared/catalog';
 import { playlistKeys, useAppMutation, useOptimisticMutation } from '@shared/query';
+import { useShowFailure } from '@shared/ui';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
 import { ObservedQueryClient } from '@testing/observedQueryClient';
 import { recordDialogs, type RecordedDialogs } from '@testing/recordDialogs';
@@ -62,7 +63,6 @@ beforeEach(() => {
   dialogs = recordDialogs();
 });
 afterEach(() => {
-  dialogs.restore();
   jest.useRealTimers();
 });
 
@@ -132,8 +132,9 @@ function newClient(): ObservedQueryClient {
 
 function useCreatePlaylist() {
   const port = usePlaylistsPort();
+  const showFailure = useShowFailure();
   const [createKey] = React.useState(createAttemptKeys);
-  return useAppMutation(createPlaylistMutation(testLifecycle, port, createKey));
+  return useAppMutation(createPlaylistMutation(testLifecycle, port, createKey, showFailure));
 }
 
 function useRenamePlaylist(playlistId: PlaylistId) {
@@ -141,7 +142,10 @@ function useRenamePlaylist(playlistId: PlaylistId) {
 }
 
 function useDeletePlaylist(playlistId: PlaylistId) {
-  return useAppMutation(deletePlaylistMutation(testLifecycle, usePlaylistsPort(), playlistId));
+  const showFailure = useShowFailure();
+  return useAppMutation(
+    deletePlaylistMutation(testLifecycle, usePlaylistsPort(), playlistId, showFailure),
+  );
 }
 
 function useRemoveTracksFromPlaylist(playlistId: PlaylistId) {
@@ -151,7 +155,7 @@ function useRemoveTracksFromPlaylist(playlistId: PlaylistId) {
 function createWrapper(queryClient: QueryClient) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return (
-      <TestServices>
+      <TestServices dialogs={dialogs}>
         <QueryClientProvider client={queryClient}>
           <PlaylistsProvider port={apiClientPlaylistsPort}>{children}</PlaylistsProvider>
         </QueryClientProvider>
@@ -1278,16 +1282,6 @@ describe('create', () => {
     return new ObservedQueryClient();
   }
 
-  let dialogs: RecordedDialogs;
-
-  beforeEach(() => {
-    dialogs = recordDialogs();
-  });
-
-  afterEach(() => {
-    dialogs.restore();
-  });
-
   describe('useCreatePlaylistWithTracks: addTracksToPlaylist fails after createPlaylist already landed (:36-43)', () => {
     it('a definite refusal of the add deletes the playlist the create already landed, leaving no empty orphan behind', async () => {
       __http.reply('POST /v1/playlists', { status: 201, json: created('p1', 'Focus') });
@@ -1870,7 +1864,7 @@ describe('after sign-out', () => {
     const queryClient = new ObservedQueryClient();
     function Wrapper({ children }: { children: React.ReactNode }) {
       return (
-        <TestServices>
+        <TestServices dialogs={dialogs}>
           <QueryClientProvider client={queryClient}>
             <PlaylistsProvider port={port}>{children}</PlaylistsProvider>
           </QueryClientProvider>
@@ -1893,10 +1887,6 @@ describe('after sign-out', () => {
     mockAddTracks.mockReset();
     mockDeletePlaylist.mockReset();
     dialogs = recordDialogs();
-  });
-
-  afterEach(() => {
-    dialogs.restore();
   });
 
   describe('playlist mutations that settle after sign-out leave the next user untouched', () => {
@@ -2112,7 +2102,7 @@ describe('useCreatePlaylistWithTracks: an add that failed without a definite ref
     const queryClient = newClient();
     function Wrapper({ children }: WrapperProps) {
       return (
-        <TestServices>
+        <TestServices dialogs={dialogs}>
           <QueryClientProvider client={queryClient}>
             <PlaylistsProvider port={port}>{children}</PlaylistsProvider>
           </QueryClientProvider>

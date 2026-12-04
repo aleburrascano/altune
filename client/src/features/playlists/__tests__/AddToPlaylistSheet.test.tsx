@@ -45,7 +45,7 @@ function renderSheet(options: RenderOptions = {}) {
   const onClose = jest.fn();
   const resolveTrackIds = options.resolveTrackIds ?? (() => Promise.resolve([asTrackId('t1')]));
   const utils = render(
-    <TestServices>
+    <TestServices dialogs={dialogs}>
       <QueryClientProvider client={queryClient}>
         <PlaylistsProvider port={apiClientPlaylistsPort}>
           <AddToPlaylistSheet
@@ -68,10 +68,6 @@ beforeEach(async () => {
   await signInTestUser();
   dialogs = recordDialogs();
   logs = recordLogs();
-});
-
-afterEach(() => {
-  dialogs.restore();
 });
 
 describe('AddToPlaylistSheet(): withTrackIds rejecting closes the sheet and never reaches the add endpoint (:57-70)', () => {
@@ -364,7 +360,7 @@ describe('AddToPlaylistSheet(): the playlist query is enabled only while visible
       __http.reply('GET /v1/playlists', { status: 200, json: { items: [], total: 0 } });
       const queryClient = freshClient();
       const { rerender } = render(
-        <TestServices>
+        <TestServices dialogs={dialogs}>
           <QueryClientProvider client={queryClient}>
             <PlaylistsProvider port={apiClientPlaylistsPort}>
               <AddToPlaylistSheet
@@ -389,7 +385,7 @@ describe('AddToPlaylistSheet(): the playlist query is enabled only while visible
       expect(__http.countFor('POST /v1/playlists/p1/tracks/batch')).toBe(0);
 
       rerender(
-        <TestServices>
+        <TestServices dialogs={dialogs}>
           <QueryClientProvider client={queryClient}>
             <PlaylistsProvider port={apiClientPlaylistsPort}>
               <AddToPlaylistSheet

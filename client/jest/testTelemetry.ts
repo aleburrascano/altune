@@ -1,0 +1,53 @@
+import { warn } from '@shared/log';
+import { createAppTelemetry, createOutboxStore, type Telemetry } from '@shared/telemetry';
+import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
+import { sendTestTelemetry } from '@testing/testApiClient';
+import { testDevice } from '@testing/testDevice';
+import { testLifecycle } from '@testing/testSession';
+
+export function createTestTelemetry(): Telemetry {
+  return createAppTelemetry({
+    store: createOutboxStore(createMemoryFileStore(), { warn }),
+    send: (event) => sendTestTelemetry(event),
+    session: testLifecycle,
+    appVersion: testDevice.appVersion,
+  });
+}
+
+let current: Telemetry | null = null;
+
+function live(): Telemetry {
+  current ??= createTestTelemetry();
+  return current;
+}
+
+export function replaceTestTelemetry(next: Telemetry): void {
+  current?.dispose();
+  current = next;
+}
+
+export function resetTestTelemetry(): void {
+  replaceTestTelemetry(createTestTelemetry());
+}
+
+export async function stopTestTelemetry(): Promise<void> {
+  await current?.stop();
+  const stopped = createTestTelemetry();
+  stopped.dispose();
+  current = stopped;
+}
+
+export const testTelemetry: Telemetry = {
+  recordEvent: (...args) => live().recordEvent(...args),
+  getSessionId: () => live().getSessionId(),
+  enqueueCritical: (...args) => live().enqueueCritical(...args),
+  flushOutbox: () => live().flushOutbox(),
+  reportClientError: (...args) => live().reportClientError(...args),
+  installGlobalErrorReporting: (...args) => live().installGlobalErrorReporting(...args),
+  recordUserAction: (...args) => live().recordUserAction(...args),
+  recordFailureShown: (...args) => live().recordFailureShown(...args),
+  setOutboxOwner: (...args) => live().setOutboxOwner(...args),
+  dispose: () => live().dispose(),
+  stop: () => live().stop(),
+  followSignedInUser: () => live().followSignedInUser(),
+};

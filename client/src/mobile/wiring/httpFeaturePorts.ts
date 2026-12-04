@@ -6,7 +6,8 @@ import {
   type DiscoverPort,
   type FavoritesPort,
 } from '@features/discovery';
-import { createHttpLibraryPort, type LibraryPort } from '@features/library';
+import type { Telemetry } from '@shared/telemetry';
+import { createHttpLibraryPort, type LibraryAlerts, type LibraryPort } from '@features/library';
 import { createHttpPlaylistsPort, type PlaylistsPort } from '@features/playlists';
 import { createHttpSearchHistoryPort, type SearchHistoryPort } from '@features/searchHistory';
 import { createHttpSettingsPort, type SettingsPort } from '@features/settings';
@@ -23,13 +24,21 @@ export interface FeaturePortSet {
   settings: SettingsPort;
 }
 
-export function createHttpFeaturePorts(apis: Apis): FeaturePortSet {
+interface FeaturePortServices {
+  telemetry: Pick<Telemetry, 'recordEvent'>;
+  alerts: LibraryAlerts;
+}
+
+export function createHttpFeaturePorts(
+  apis: Apis,
+  { telemetry, alerts }: FeaturePortServices,
+): FeaturePortSet {
   return {
     acquisition: createHttpAcquisitionPort(apis),
-    detail: createHttpDetailPort(apis),
+    detail: createHttpDetailPort(apis, telemetry),
     discover: createHttpDiscoverPort(apis),
     favorites: createHttpFavoritesPort(apis),
-    library: createHttpLibraryPort(apis),
+    library: createHttpLibraryPort(apis, alerts),
     playlists: createHttpPlaylistsPort(apis),
     searchHistory: createHttpSearchHistoryPort(apis),
     settings: createHttpSettingsPort(apis),

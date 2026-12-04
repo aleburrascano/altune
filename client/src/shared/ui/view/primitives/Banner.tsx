@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 
-import { recordFailureShown } from '@shared/telemetry';
+import { useUiTelemetry } from '@shared/telemetry';
 import type { Theme } from '@shared/ui/core/theme/theme';
 import { radius, spacing } from '@shared/ui/core/theme/tokens';
 import { useTheme } from '@shared/ui/view/theme/useTheme';
@@ -32,12 +32,13 @@ function edgeColor(theme: Theme, tone: BannerTone): string {
 }
 
 function useRecordDangerFailure(props: BannerProps): void {
+  const { recordFailureShown } = useUiTelemetry();
   const surface = props.tone === 'danger' ? props.surface : null;
   const { children } = props;
   const message = typeof children === 'string' ? children.slice(0, MAX_FAILURE_MESSAGE) : '';
   useEffect(() => {
     if (surface !== null) recordFailureShown({ surface, message });
-  }, [surface, message]);
+  }, [recordFailureShown, surface, message]);
 }
 
 function bannerBoxStyle(theme: Theme, tone: BannerTone): ViewStyle {

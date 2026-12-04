@@ -1,6 +1,6 @@
 import { SSEClient, type StreamRequest } from '@shared/events/shell/sseClient';
 import { testApiClient } from '@testing/testApi';
-import { testExpiry } from '@testing/testServices';
+import { testExpiry, testTelemetry } from '@testing/testServices';
 
 const BAD_GATEWAY = 502;
 
@@ -41,6 +41,7 @@ async function connectedClient(request: StreamRequest, onError: (error: unknown)
       newCorrelationId: testApiClient.newCorrelationId,
       expiry: testExpiry,
       warn: () => undefined,
+      recordEvent: (event) => testTelemetry.recordEvent(event),
     },
   );
   await client.connect();

@@ -7,6 +7,7 @@ import {
 } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { HEALTH_BATCH, createHealthTally } from '@shared/telemetry';
 import { flushPromises } from '@testing/flushPromises';
+import { testTelemetry } from '@testing/testServices';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
 const { __http } = require('@testing/doubles/fetch.js');
@@ -24,7 +25,12 @@ type Tally = ReturnType<typeof createHealthTally<Key>>;
 const built: Tally[] = [];
 
 function buildTally(onFlushFailure: (error: unknown) => void = () => undefined): Tally {
-  const tally = createHealthTally<Key>({ eventType: 'detail_health', keys: KEYS, onFlushFailure });
+  const tally = createHealthTally<Key>({
+    eventType: 'detail_health',
+    keys: KEYS,
+    onFlushFailure,
+    telemetry: testTelemetry,
+  });
   built.push(tally);
   return tally;
 }

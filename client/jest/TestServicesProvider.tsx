@@ -1,27 +1,57 @@
-import type { ReactNode } from 'react';
+import { createContext, use, type ReactNode } from 'react';
 
 import { AuthProvider, type AppAuth, type SessionExpiry } from '@shared/auth';
+import { DeviceProvider, type Device } from '@shared/device';
 import { SessionLifecycleProvider, type SessionLifecycle } from '@shared/session';
+import { TelemetryProvider, type Telemetry } from '@shared/telemetry';
+import { DialogsProvider, platformDialogs, type Dialogs } from '@shared/ui';
 import { testAppAuth, testExpiry, testLifecycle } from '@testing/testSession';
+import { testDevice } from '@testing/testDevice';
+import { testTelemetry } from '@testing/testTelemetry';
 
-interface TestServicesProps {
+interface RootInstances {
+  telemetry?: Telemetry | undefined;
+  dialogs?: Dialogs | undefined;
+  device?: Device | undefined;
+}
+
+interface TestServicesProps extends RootInstances {
   lifecycle?: SessionLifecycle | undefined;
   auth?: AppAuth | undefined;
   expiry?: SessionExpiry | undefined;
   children?: ReactNode;
 }
 
+const OuterInstancesContext = createContext<RootInstances>({});
+
 export function TestServices({
   lifecycle = testLifecycle,
   auth = testAppAuth,
   expiry = testExpiry,
+  telemetry,
+  dialogs,
+  device,
   children,
 }: TestServicesProps) {
+  const outer = use(OuterInstancesContext);
+  const chosen: RootInstances = {
+    telemetry: telemetry ?? outer.telemetry,
+    dialogs: dialogs ?? outer.dialogs,
+    device: device ?? outer.device,
+  };
   return (
-    <SessionLifecycleProvider lifecycle={lifecycle}>
-      <AuthProvider source={auth.source} expiry={expiry}>
-        {children}
-      </AuthProvider>
-    </SessionLifecycleProvider>
+    <OuterInstancesContext.Provider value={chosen}>
+      <SessionLifecycleProvider lifecycle={lifecycle}>
+        <DeviceProvider device={chosen.device ?? testDevice}>
+          <TelemetryProvider telemetry={chosen.telemetry ?? testTelemetry}>
+            <DialogsProvider dialogs={chosen.dialogs ?? platformDialogs}>
+              <AuthProvider source={auth.source} expiry={expiry}>
+                {children}
+              </AuthProvider>
+            </DialogsProvider>
+          </TelemetryProvider>
+        </DeviceProvider>
+      </SessionLifecycleProvider>
+    </OuterInstancesContext.Provider>
   );
 }

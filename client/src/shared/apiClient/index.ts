@@ -12,6 +12,7 @@ export { ApiError, NetworkError } from '@shared/failure';
 export { createApiClient, openStreamRequest, systemFetch } from '@shared/apiClient/adapters/http';
 export type {
   ApiAuth,
+  ApiDevice,
   ApiClient,
   ApiClientConfig,
   ApiSessionExpiry,

@@ -1,9 +1,14 @@
 import appJson from '@/../app.json';
 import { schemePrefix } from '@features/signIn/core/appScheme';
-import { authRedirectUrl } from '@features/signIn/core/authRedirect';
-import { parseAuthLink } from '@features/signIn/core/parseAuthLink';
-import { completeAuthIntent } from '@features/signIn/__tests__/authTestUtils';
+import { appLinkHost, authRedirectUrl } from '@features/signIn/core/authRedirect';
+import { testDevice } from '@testing/testServices';
+import { parseAuthLink as parseOnHost } from '@features/signIn/core/parseAuthLink';
+import { completeAuthIntent, testLinkHost } from '@features/signIn/__tests__/authTestUtils';
 import type { AuthLinkHost } from '@features/signIn/core/authRedirect';
+
+function parseAuthLink(url: string, host: AuthLinkHost = testLinkHost) {
+  return parseOnHost(url, host);
+}
 
 const ORIGIN = 'https://app.altune.example';
 const WEB: AuthLinkHost = { scheme: 'altune://', origin: ORIGIN };
@@ -33,8 +38,8 @@ describe('parseAuthLink — the scheme comes from the expo config', () => {
       kind: 'recovery',
       params: { type: 'recovery' },
     });
-    expect(authRedirectUrl('callback')).toBe(`${configured}://auth/callback`);
-    expect(authRedirectUrl('confirm')).toBe(`${configured}://auth/confirm`);
+    expect(authRedirectUrl('callback', testLinkHost)).toBe(`${configured}://auth/callback`);
+    expect(authRedirectUrl('confirm', testLinkHost)).toBe(`${configured}://auth/confirm`);
   });
 
   it('follows a rebranded scheme instead of the previous one', () => {
@@ -233,8 +238,11 @@ describe('authRedirectUrl and parseAuthLink with a web origin (#2837)', () => {
   it('keeps the altune scheme on native even with a global window present', () => {
     Object.assign(globalThis, { window: { location: { origin: ORIGIN } } });
     try {
-      expect(authRedirectUrl('recovery')).toBe('altune://auth/recovery');
-      expect(parseAuthLink(`${ORIGIN}/auth/recovery?type=recovery`)).toEqual({ kind: 'ignored' });
+      const host = appLinkHost(testDevice);
+      expect(authRedirectUrl('recovery', host)).toBe('altune://auth/recovery');
+      expect(parseAuthLink(`${ORIGIN}/auth/recovery?type=recovery`, host)).toEqual({
+        kind: 'ignored',
+      });
     } finally {
       Reflect.deleteProperty(globalThis, 'window');
     }
@@ -358,9 +366,9 @@ describe('parseAuthLink with a web origin: only this exact origin and the three 
 
 describe('authRedirectUrl on native (#2837)', () => {
   it('returns the altune scheme url for every intent', () => {
-    expect(authRedirectUrl('callback')).toBe('altune://auth/callback');
-    expect(authRedirectUrl('confirm')).toBe('altune://auth/confirm');
-    expect(authRedirectUrl('recovery')).toBe('altune://auth/recovery');
+    expect(authRedirectUrl('callback', testLinkHost)).toBe('altune://auth/callback');
+    expect(authRedirectUrl('confirm', testLinkHost)).toBe('altune://auth/confirm');
+    expect(authRedirectUrl('recovery', testLinkHost)).toBe('altune://auth/recovery');
   });
 });
 

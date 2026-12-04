@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { DiscoveryResult } from '@shared/catalog';
-import { enqueueCritical } from '@shared/telemetry';
+import { useTelemetry, type Telemetry } from '@shared/telemetry';
 
 import { trackExtras } from '@features/detail/core/trackExtras';
 import { useDetailHandoff } from '@features/detail/view/useDetailHandoff';
@@ -15,7 +15,11 @@ function wrongAlbumPayload(track: DiscoveryResult) {
   };
 }
 
-function reportWrongAlbum(track: DiscoveryResult, searchId: string | null | undefined): void {
+function reportWrongAlbum(
+  { enqueueCritical }: Pick<Telemetry, 'enqueueCritical'>,
+  track: DiscoveryResult,
+  searchId: string | null | undefined,
+): void {
   void enqueueCritical({
     type: 'wrong_album',
     search_id: searchId ?? undefined,
@@ -28,23 +32,33 @@ interface UseReportWrongAlbumReturn {
   reported: boolean;
 }
 interface ReportOnceArgs {
+  telemetry: Pick<Telemetry, 'enqueueCritical'>;
   track: DiscoveryResult;
   searchId: string | null | undefined;
   setReported: (v: boolean) => void;
   reportedRef: { current: boolean };
 }
 
-function reportOnce({ track, searchId, setReported, reportedRef }: ReportOnceArgs): void {
+function reportOnce({
+  telemetry,
+  track,
+  searchId,
+  setReported,
+  reportedRef,
+}: ReportOnceArgs): void {
   if (reportedRef.current) return;
   reportedRef.current = true;
   setReported(true);
-  reportWrongAlbum(track, searchId);
+  reportWrongAlbum(telemetry, track, searchId);
 }
 
 export function useReportWrongAlbum(track: DiscoveryResult): UseReportWrongAlbumReturn {
   const [reported, setReported] = useState(false);
   const reportedRef = useRef(false);
   const searchId = useDetailHandoff()?.searchId;
-  const report = () => reportOnce({ track, searchId, setReported, reportedRef });
+  const telemetry = useTelemetry();
+  function report(): void {
+    reportOnce({ telemetry, track, searchId, setReported, reportedRef });
+  }
   return { report, reported };
 }

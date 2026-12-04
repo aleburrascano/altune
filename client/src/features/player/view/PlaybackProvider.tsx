@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
 
+import type { Device } from '@shared/device';
 import { playsThroughTrackPlayer } from '@features/player/core/playsThroughTrackPlayer';
 
 type ProviderComponent = ComponentType<{ children: ReactNode }>;
@@ -15,13 +16,11 @@ function providerExport(loaded: unknown, name: string): ProviderComponent {
   throw new Error(`${name} is not a component`);
 }
 
-function selectPlaybackProvider(): ProviderComponent {
-  if (playsThroughTrackPlayer) {
+export function selectPlaybackProvider(device: Pick<Device, 'isExpoGoRuntime'>): ProviderComponent {
+  if (playsThroughTrackPlayer(device)) {
     const loaded: unknown = require('@features/player/view/TrackPlayerPlaybackProvider');
     return providerExport(loaded, 'TrackPlayerPlaybackProvider');
   }
   const loaded: unknown = require('@features/player/view/ExpoGoPlaybackProvider');
   return providerExport(loaded, 'ExpoGoPlaybackProvider');
 }
-
-export const PlaybackProvider = selectPlaybackProvider();

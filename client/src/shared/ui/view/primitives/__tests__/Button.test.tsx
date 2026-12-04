@@ -1,6 +1,9 @@
 import { Text } from 'react-native';
 import { asTrackId } from '@shared/catalog';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
+import { fireEvent, render as renderPlain, screen, waitFor } from '@testing-library/react-native';
+
+import { TestServices } from '@testing/testServices';
 
 import { signInTestUser } from '@testing/signInTestUser';
 import { Button, Chip, IconButton } from '@shared/ui';
@@ -11,6 +14,10 @@ const { __http } = require('@testing/doubles/fetch.js');
 interface Sent {
   type: string;
   payload: Record<string, unknown>;
+}
+
+function render(ui: ReactElement) {
+  return renderPlain(ui, { wrapper: TestServices });
 }
 
 const SETTLE_TICKS = 10;

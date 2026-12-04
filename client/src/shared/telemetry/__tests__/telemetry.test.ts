@@ -6,7 +6,7 @@ import {
 } from '@shared/telemetry';
 import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
 import { flushPromises } from '@testing/flushPromises';
-import { testLifecycle } from '@testing/testServices';
+import { testDevice, testLifecycle } from '@testing/testServices';
 
 interface Gate {
   promise: Promise<void>;
@@ -34,7 +34,13 @@ const LIBRARY_ADD: DiscoveryEvent = { type: 'library_add' };
 function bootWith(send: (event: ClientEvent) => Promise<void>) {
   const warn = jest.fn();
   const store = createOutboxStore(createMemoryFileStore(), { warn });
-  const telemetry = createAppTelemetry({ store, send, session: testLifecycle, log: { warn } });
+  const telemetry = createAppTelemetry({
+    store,
+    send,
+    session: testLifecycle,
+    appVersion: testDevice.appVersion,
+    log: { warn },
+  });
   return { telemetry, warn };
 }
 

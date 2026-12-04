@@ -1,10 +1,11 @@
 import { subscribeAppState } from '@shared/lifecycle';
 import type { OperationalEventType } from '@shared/telemetry/core/operationalEvent';
-import { recordEvent } from '@shared/telemetry/shell/currentTelemetry';
+import type { Telemetry } from '@shared/telemetry/shell/telemetry';
 
 export const HEALTH_BATCH = 25;
 
 interface HealthTallyOptions<K extends string> {
+  telemetry: Pick<Telemetry, 'recordEvent'>;
   eventType: OperationalEventType;
   keys: readonly K[];
   onFlushFailure: (error: unknown) => void;
@@ -33,12 +34,12 @@ function resetState(state: TallyState, keys: readonly string[]): void {
 
 function flushState<K extends string>(
   state: TallyState,
-  { eventType, keys, onFlushFailure }: HealthTallyOptions<K>,
+  { telemetry, eventType, keys, onFlushFailure }: HealthTallyOptions<K>,
 ): void {
   if (state.outcomes === 0) return;
   const payload = state.tally;
   resetState(state, keys);
-  recordEvent({ type: eventType, payload }).catch(onFlushFailure);
+  telemetry.recordEvent({ type: eventType, payload }).catch(onFlushFailure);
 }
 
 function flushOnBackground<K extends string>(

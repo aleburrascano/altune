@@ -7,7 +7,7 @@ import type { Theme } from '@shared/ui/core/theme/theme';
 import { minInteractiveHeight, radius, spacing } from '@shared/ui/core/theme/tokens';
 import { useTheme } from '@shared/ui/view/theme/useTheme';
 import type { TrackId } from '@shared/catalog';
-import { recordUserAction } from '@shared/telemetry';
+import { useUiTelemetry } from '@shared/telemetry';
 import { tapAction } from '@shared/ui/core/telemetry/tapAction';
 import { Text } from '@shared/ui/view/primitives/Text';
 import type { TextTone } from '@shared/ui/view/primitives/Text';
@@ -63,6 +63,7 @@ export function Button({
 }: ButtonProps) {
   const theme = useTheme();
   const tapFeedback = useTapFeedback();
+  const { recordUserAction } = useUiTelemetry();
   const { onPressIn, onPressOut, animatedStyle } = usePressScale();
   const isDisabled = disabled || loading;
 

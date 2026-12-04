@@ -32,7 +32,9 @@ describe('SetNewPasswordScreen', () => {
   it('warns that other devices may still be signed in, then routes to the library', async () => {
     recordLogs();
     signOut.mockResolvedValue({ error: { name: 'AuthApiError', status: 500, message: 'down' } });
-    const router = renderRouter(ROUTES, { wrapper: authPortWrapper() });
+    const router = renderRouter(ROUTES, {
+      wrapper: authPortWrapper(undefined, undefined, dialogs),
+    });
 
     submitNewPassword();
 

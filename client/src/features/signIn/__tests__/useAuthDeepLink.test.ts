@@ -1,4 +1,7 @@
+import { createShowFailure } from '@shared/ui';
+import { appLinkHost } from '@features/signIn/core/authRedirect';
 import { startAppAuthDeepLinks } from '@features/signIn/shell/authDeepLinks';
+import { testDevice, testTelemetry } from '@testing/testServices';
 import { createSignInHealth } from '@features/signIn/core/signInHealth';
 import { createAuthIntents } from '@features/signIn/shell/completeAuthIntent';
 import { type LinkEvents } from '@features/signIn/ports/ports';
@@ -32,9 +35,14 @@ let linkCounter = 0;
 
 const intents = createAuthIntents({
   recovery,
-  health: createSignInHealth(),
+  health: createSignInHealth(testTelemetry),
   authClient: () => fakeOf<AuthStub>(auth),
 });
+const host = appLinkHost(testDevice);
+
+function deepLinkDeps() {
+  return { host, showFailure: createShowFailure({ telemetry: testTelemetry, dialogs }) };
+}
 
 beforeEach(() => {
   logs = recordLogs();
@@ -47,10 +55,6 @@ beforeEach(() => {
     }),
     getSession: jest.fn().mockResolvedValue({ data: { session: null }, error: null }),
   };
-});
-
-afterEach(() => {
-  dialogs.restore();
 });
 
 function recoveryLink(): string {
@@ -99,7 +103,7 @@ interface Started {
 async function startWith(initial: string | Error | null): Promise<Started> {
   const source = linksStarting(initial);
   const navigator = createMemoryNavigator();
-  startAppAuthDeepLinks(source.links, navigator, intents);
+  startAppAuthDeepLinks(source.links, navigator, intents, deepLinkDeps());
   await flushMacrotask();
   await flushMacrotask();
   return { source, navigator };
@@ -190,7 +194,12 @@ describe('native completes a delivered url event (#2924 probe)', () => {
 
   it('stops listening once the hook is torn down', async () => {
     const source = linksStarting(null);
-    const stop = startAppAuthDeepLinks(source.links, createMemoryNavigator(), intents);
+    const stop = startAppAuthDeepLinks(
+      source.links,
+      createMemoryNavigator(),
+      intents,
+      deepLinkDeps(),
+    );
 
     stop();
     source.emit('altune://auth/callback?code=late');

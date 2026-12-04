@@ -1,9 +1,9 @@
 import { create } from 'zustand';
 import { isReady, type TrackId, type TrackStatus } from '@shared/catalog';
 import { nextLifecycle } from '@features/acquisition/core/acquisitionLifecycle';
-import {
-  recordStatusChanged,
-  type StatusChangeSource,
+import type {
+  AcquisitionTelemetryRecorder,
+  StatusChangeSource,
 } from '@features/acquisition/core/acquisitionTelemetry';
 
 export type OnSignOut = (listener: () => void) => () => void;
@@ -51,7 +51,10 @@ function prunedToReadyLimit(entries: TrackStatusEntries): TrackStatusEntries {
   };
 }
 
-export function createTrackStatusStore(onSignOut: OnSignOut) {
+export function createTrackStatusStore(
+  onSignOut: OnSignOut,
+  recordStatusChanged: AcquisitionTelemetryRecorder['recordStatusChanged'],
+) {
   const store = create<TrackStatusState>((set, get) => ({
     statuses: {},
     identities: {},

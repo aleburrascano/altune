@@ -1,10 +1,11 @@
 import { cleanupAsync } from '@testing-library/react-native';
 import * as ReactNative from 'react-native';
-import { createAppTelemetry, installTelemetry, stopTelemetry } from '@shared/telemetry';
 import { __http } from '@testing/doubles/fetch.js';
 import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
 import { sendTestTelemetry } from '@testing/testApi';
-import { testLifecycle } from '@testing/testServices';
+import { replaceTestTelemetry, stopTestTelemetry, testLifecycle } from '@testing/testServices';
+import { createAppTelemetry } from '@shared/telemetry';
+import { testDevice } from '@testing/testDevice';
 
 const WARM_UP_TIMEOUT_MS = 30000;
 
@@ -31,11 +32,12 @@ export function warmUpFirstRender(warmUp: () => Promise<void>): void {
   requireLazyExportsWhileTheTestFileImportsNotInsideTheTimedHook();
 
   beforeAll(async () => {
-    installTelemetry(
+    replaceTestTelemetry(
       createAppTelemetry({
         store: memoryOutboxStore(),
         send: sendTestTelemetry,
         session: testLifecycle,
+        appVersion: testDevice.appVersion,
       }),
     );
     try {
@@ -43,7 +45,7 @@ export function warmUpFirstRender(warmUp: () => Promise<void>): void {
     } finally {
       await cleanupAsync();
       __http.reset();
-      await stopTelemetry();
+      await stopTestTelemetry();
     }
   }, WARM_UP_TIMEOUT_MS);
 }

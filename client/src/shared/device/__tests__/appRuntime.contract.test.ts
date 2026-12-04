@@ -4,12 +4,9 @@ import appJson from '@/../app.json';
 import {
   type AppRuntime,
   type ExpoSources,
+  createDevice,
   createExpoAppRuntime,
-  appVersion,
-  appVersionLabel,
-  declaredAppScheme,
-  installAppRuntime,
-  isExpoGoRuntime,
+  deviceExpoRuntime,
 } from '@shared/device';
 
 const appConfig = appJson.expo;
@@ -23,46 +20,40 @@ const runtimeOverTheAppConfig: AppRuntime = {
   updates: () => ({ isEnabled: true, isEmbeddedLaunch: false, updateId: JEST_EXPO_UPDATE_ID }),
 };
 
-afterEach(() => {
-  installAppRuntime();
-});
+function deviceOver(runtime: AppRuntime) {
+  return createDevice({ runtime, build: { platform: 'ios', commit: undefined } });
+}
 
 describe.each([
-  ['the expo runtime', undefined],
-  ['the fake runtime tests install', runtimeOverTheAppConfig],
+  ['the expo runtime', deviceExpoRuntime()],
+  ['the fake runtime tests build', runtimeOverTheAppConfig],
 ])('AppRuntime contract: %s, in a development build of this app', (_name, runtime) => {
-  beforeEach(() => {
-    installAppRuntime(runtime);
-  });
+  const device = deviceOver(runtime);
 
   it('reports the version app.json declares', () => {
-    expect(appVersion()).toBe(appConfig.version);
+    expect(device.appVersion()).toBe(appConfig.version);
   });
 
   it('labels the version with the update jest-expo reports running', () => {
-    expect(appVersionLabel()).toBe(`${appConfig.version} · update ${JEST_EXPO_UPDATE_ID}`);
+    expect(device.appVersionLabel()).toBe(`${appConfig.version} · update ${JEST_EXPO_UPDATE_ID}`);
   });
 
   it('reports the scheme app.json declares', () => {
-    expect(declaredAppScheme()).toEqual(appConfig.scheme);
+    expect(device.declaredAppScheme()).toEqual(appConfig.scheme);
   });
 
   it('is not Expo Go', () => {
-    expect(isExpoGoRuntime()).toBe(false);
+    expect(device.isExpoGoRuntime()).toBe(false);
   });
 });
 
 describe('AppRuntime contract: Expo Go', () => {
-  afterEach(() => {
-    installAppRuntime();
-  });
-
   it('is the store client environment expo-constants names', () => {
-    installAppRuntime({
+    const device = deviceOver({
       ...runtimeOverTheAppConfig,
       executionEnvironment: () => ExecutionEnvironment.StoreClient,
     });
-    expect(isExpoGoRuntime()).toBe(true);
+    expect(device.isExpoGoRuntime()).toBe(true);
   });
 });
 

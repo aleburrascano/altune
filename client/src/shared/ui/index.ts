@@ -1,12 +1,9 @@
 import type { ShortcutPlayback } from '@shared/ui/core/keyboard/shortcuts';
 import { useNavigator } from '@shared/navigation';
 import { appSearchFocus } from '@shared/ui/shell/appSearchFocus';
-import { installDialogs } from '@shared/ui/shell/dialogs';
 import { platformDialogs } from '@shared/ui/view/dialog/dialog';
 import type { ShortcutTarget } from '@shared/ui/ports/shortcutTarget';
 import { useShortcutBindings } from '@shared/ui/view/keyboard/useShortcutBindings';
-
-installDialogs(platformDialogs);
 
 export function registerSearchFocus(focus: () => void): () => void {
   return appSearchFocus.register(focus);
@@ -20,7 +17,8 @@ export function useKeyboardShortcuts(playback: ShortcutPlayback, target: Shortcu
 export * from '@shared/ui/view/theme';
 export * from '@shared/ui/view/primitives';
 export * from '@shared/ui/view/layout';
-export * from '@shared/ui/shell/failure/showFailure';
+export { createShowFailure } from '@shared/ui/core/failure/showFailure';
+export type { FailureAlert, ShowFailureAlert } from '@shared/ui/core/failure/showFailure';
 export { ScreenBoundary } from '@shared/ui/view/failure/ScreenBoundary';
 export {
   ThemePreferenceProvider,
@@ -60,7 +58,8 @@ export type { AsyncInputs, AsyncView } from '@shared/ui/core/async/asyncView';
 export { SortControl } from '@shared/ui/view/primitives/SortControl';
 export { TABLET_LAYOUT_MIN_WIDTH, WIDE_LAYOUT_MIN_WIDTH } from '@shared/ui/core/layout/breakpoints';
 export type { MenuAnchor } from '@shared/ui/core/primitives/menuPlacement';
-export { confirmDestructive, installDialogs, showAlert } from '@shared/ui/shell/dialogs';
+export { DialogsProvider, useDialogs } from '@shared/ui/view/dialog/DialogsProvider';
+export { useShowFailure } from '@shared/ui/view/failure/useShowFailure';
 export { platformDialogs };
 export { MotionPreferenceProvider } from '@shared/ui/view/motion/MotionPreferenceProvider';
 export type { MotionPreference } from '@shared/ui/ports/motionPreference';

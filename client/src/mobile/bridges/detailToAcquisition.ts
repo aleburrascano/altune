@@ -17,7 +17,7 @@ export function detailAcquisition(
   return {
     subscribeStatuses: (listener) => acquisition.trackStatus.subscribe(() => listener()),
     retryMutation: (options) =>
-      retryAcquisitionMutation(session, port, {
+      retryAcquisitionMutation(session, port, acquisition.telemetry, {
         action: options.action,
         entryPoint: options.entryPoint,
         onMutate: options.onMutate,

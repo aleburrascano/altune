@@ -1,8 +1,15 @@
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 
-import { onSignOut, testAppAuth, TestServices } from '@testing/testServices';
+import {
+  onSignOut,
+  testAppAuth,
+  testDevice,
+  testTelemetry,
+  TestServices,
+} from '@testing/testServices';
 
+import { appLinkHost } from '@features/signIn/core/authRedirect';
 import { createAttemptLockoutStore } from '@features/signIn/core/attemptLockoutStore';
 import { createRecoveryUnlockStore } from '@features/signIn/core/recoveryUnlockStore';
 import { createSignInHealth } from '@features/signIn/core/signInHealth';
@@ -18,11 +25,14 @@ import type {
 import { supabaseAuthReasons } from '@features/signIn/adapters/supabase/authErrors';
 import type { AuthLinkIntent } from '@features/signIn/core/parseAuthLink';
 import { partialOf } from '@testing/typedDoubles';
+import type { Dialogs } from '@shared/ui';
 
 type SupabaseAuthClient = typeof testAppAuth.auth;
 type AuthClient = ReturnType<typeof testAppAuth.authIntentClient>;
 
 export const recovery = createRecoveryUnlockStore(onSignOut);
+
+export const testLinkHost = appLinkHost(testDevice);
 
 let lockout = createAttemptLockoutStore();
 
@@ -31,7 +41,7 @@ function resetLockouts(): void {
 }
 
 let authOverride: AuthClient | undefined;
-let health = createSignInHealth();
+let health = createSignInHealth(testTelemetry);
 let currentIntents = newIntents();
 
 function newIntents(): AuthIntents {
@@ -43,7 +53,7 @@ function newIntents(): AuthIntents {
 }
 
 export function resetConsumedCredential(): void {
-  health = createSignInHealth();
+  health = createSignInHealth(testTelemetry);
   currentIntents = newIntents();
 }
 
@@ -112,6 +122,7 @@ interface AuthPortWrapperProps {
 export function authPortWrapper(
   port: AuthPort = createAuthPortMock(),
   browser: AuthBrowser = createAuthBrowserMock(),
+  dialogs?: Dialogs,
 ) {
   return function AuthPortWrapper({ children }: AuthPortWrapperProps): ReactElement {
     const props = {
@@ -124,7 +135,7 @@ export function authPortWrapper(
       health,
       children,
     };
-    return createElement(TestServices, null, createElement(SignInProvider, props));
+    return createElement(TestServices, { dialogs }, createElement(SignInProvider, props));
   };
 }
 

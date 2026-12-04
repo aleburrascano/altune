@@ -4,7 +4,7 @@ import { systemRandom } from '@shared/id';
 import { monotonicNow } from '@shared/timing';
 import { createOffline } from '@features/offline';
 import { httpOfflinePort } from '@testing/testApi';
-import { testLifecycle } from '@testing/testServices';
+import { testLifecycle, testTelemetry } from '@testing/testServices';
 
 export const testOffline = createOffline({
   port: httpOfflinePort,
@@ -13,6 +13,7 @@ export const testOffline = createOffline({
   onSignOut: testLifecycle.onSignOut,
   onIdentityChange: testLifecycle.onIdentityChange,
   fileStore: deviceFileStore,
+  telemetry: testTelemetry,
 });
 
 afterAll(() => {

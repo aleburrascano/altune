@@ -1,4 +1,5 @@
 import { createQueryClient, createTransientRetryOptions } from '@shared/query';
+import { testTelemetry } from '@testing/testServices';
 
 const A_MIDDLE_RANDOM = 0.5;
 const SECOND_RETRY = 2;
@@ -9,7 +10,7 @@ function random(): number {
 
 describe('createQueryClient()', () => {
   it('gives every query the app-wide retry policy and backoff, drawn from the random it is given', () => {
-    const queries = createQueryClient({ random }).getDefaultOptions().queries;
+    const queries = createQueryClient({ random }, testTelemetry).getDefaultOptions().queries;
     const expected = createTransientRetryOptions({ random });
     const failure = new Error('x');
     const retry = queries?.retry;
@@ -26,7 +27,7 @@ describe('createQueryClient()', () => {
     const FRESH_FOR_MS = 30_000;
     jest.useFakeTimers({ now: 0 });
     try {
-      const client = createQueryClient({ random });
+      const client = createQueryClient({ random }, testTelemetry);
       let fetches = 0;
       async function fetchAlbums(): Promise<string> {
         fetches += 1;

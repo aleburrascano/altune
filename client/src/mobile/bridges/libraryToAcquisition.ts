@@ -17,7 +17,7 @@ export function libraryAcquisition(
   }
   return {
     retryMutation: (options) =>
-      retryAcquisitionMutation(session, port, {
+      retryAcquisitionMutation(session, port, acquisition.telemetry, {
         action: options.action,
         entryPoint: options.entryPoint,
         mutationKey: options.mutationKey,

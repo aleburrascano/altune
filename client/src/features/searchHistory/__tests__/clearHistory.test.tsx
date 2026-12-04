@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/reac
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { discoveryKeys, useAppMutation } from '@shared/query';
-import { runSignOutCleanups, testLifecycle } from '@testing/testServices';
+import { runSignOutCleanups, testLifecycle, TestServices } from '@testing/testServices';
 import { signInTestUser } from '@testing/signInTestUser';
 
 import { httpSearchHistoryPort } from '@testing/testApi';
@@ -44,7 +44,11 @@ interface WrapperProps {
 }
 
 function WithQueryClient({ children }: WrapperProps) {
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return (
+    <TestServices>
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    </TestServices>
+  );
 }
 
 function renderClear(retryOptions: Retry = { retry: false, retryDelay: 0 }) {

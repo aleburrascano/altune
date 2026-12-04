@@ -1,4 +1,4 @@
-import { isWebPlatform, platformName, telemetryVersion } from '@shared/device';
+import { isWebPlatform, type Device } from '@shared/device';
 import { withinAuthDeadline, type CredentialStamp, type SessionExpiry } from '@shared/auth';
 import { CORRELATION_HEADER, newCorrelationId } from '@shared/apiClient/adapters/correlationId';
 import type { Random } from '@shared/id';
@@ -39,7 +39,10 @@ export interface ApiAuth {
 
 export type ApiSessionExpiry = Pick<SessionExpiry, 'stampCredentials' | 'markSessionExpired'>;
 
+export type ApiDevice = Pick<Device, 'platformName' | 'telemetryVersion'>;
+
 interface Transport {
+  readonly device: ApiDevice;
   readonly baseUrl: string;
   readonly fetch: FetchFn;
   readonly newCorrelationId: () => string;
@@ -186,7 +189,7 @@ function headerRecord(headers: HeadersInit | undefined): Record<string, string> 
 }
 
 async function requestHeaders(
-  auth: ApiAuth,
+  { auth, device }: Transport,
   path: string,
   correlationId: string | undefined,
   init?: RequestInit,
@@ -194,8 +197,8 @@ async function requestHeaders(
   return {
     ...tunnelWarningHeader(),
     ...(correlationId === undefined ? {} : { [CORRELATION_HEADER]: correlationId }),
-    'X-Altune-App-Version': telemetryVersion(),
-    'X-Altune-Platform': platformName(),
+    'X-Altune-App-Version': device.telemetryVersion(),
+    'X-Altune-Platform': device.platformName(),
     ...headerRecord(init?.headers),
     Authorization: await authorization(auth, path, correlationId),
   };
@@ -243,7 +246,7 @@ async function transmit(
   deadline: Deadline,
 ): Promise<Response> {
   const route = routeOf(path);
-  const headers = await requestHeaders(transport.auth, route, id, init);
+  const headers = await requestHeaders(transport, route, id, init);
   return send(
     transport,
     `${transport.baseUrl}${path}`,
@@ -334,6 +337,7 @@ export interface ApiClientConfig {
   readonly random: Random;
   readonly auth: ApiAuth;
   readonly expiry: ApiSessionExpiry;
+  readonly device: ApiDevice;
 }
 
 export interface ApiClient {
@@ -357,8 +361,10 @@ export function createApiClient({
   random,
   auth,
   expiry,
+  device,
 }: ApiClientConfig): ApiClient {
   const transport: Transport = {
+    device,
     baseUrl,
     fetch: fetchFn,
     newCorrelationId: () => newCorrelationId(random),

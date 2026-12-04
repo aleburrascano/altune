@@ -1,10 +1,12 @@
-import { enqueueCritical, flushOutbox, recordEvent } from '@shared/telemetry';
 import { lastRequest, parseJson, partialOf } from '@testing/typedDoubles';
+import { testTelemetry } from '@testing/testServices';
 import type { DiscoveryEventType } from '@shared/telemetry';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { flushPromises } from '@testing/flushPromises';
 import { signInTestUser } from '@testing/signInTestUser';
 import { schemaEnum } from '@testing/wireSpec';
+
+const { enqueueCritical, flushOutbox, recordEvent } = testTelemetry;
 
 const { __http } = require('@testing/doubles/fetch.js');
 

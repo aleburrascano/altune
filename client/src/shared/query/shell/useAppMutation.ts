@@ -19,8 +19,8 @@ import {
   type SessionLifecycle,
 } from '@shared/session';
 import type { TrackId } from '@shared/catalog';
-import { reportClientError, recordUserAction, type UserActionPayload } from '@shared/telemetry';
-import { showFailureAlert } from '@shared/ui';
+import { useTelemetry, type Telemetry, type UserActionPayload } from '@shared/telemetry';
+import { useShowFailure, type ShowFailureAlert } from '@shared/ui';
 
 export type AppMutationOptions<TData, TError extends Error, TVars, TCtx> = UseMutationOptions<
   TData,
@@ -46,7 +46,14 @@ function failureFields(failure: Error): Partial<UserActionPayload> {
   );
 }
 
-function recordOutcome(action: string, trackId: TrackId | undefined, failure?: Error): void {
+type RecordUserAction = Telemetry['recordUserAction'];
+
+function recordOutcome(
+  recordUserAction: RecordUserAction,
+  action: string,
+  trackId: TrackId | undefined,
+  failure?: Error,
+): void {
   if (failure instanceof SessionEndedError) return;
   recordUserAction(
     Object.assign(
@@ -60,35 +67,38 @@ function recordOutcome(action: string, trackId: TrackId | undefined, failure?: E
 type TrackIdOf<TVars> = ((vars: TVars) => TrackId | undefined) | undefined;
 
 function recordingOnSuccess<TData, TError extends Error, TVars, TCtx>(
+  recordUserAction: RecordUserAction,
   action: string,
   trackIdOf: TrackIdOf<TVars>,
   inner: UseMutationOptions<TData, TError, TVars, TCtx>['onSuccess'],
 ): NonNullable<UseMutationOptions<TData, TError, TVars, TCtx>['onSuccess']> {
   return (data, vars, ctx, run) => {
-    recordOutcome(action, trackIdOf?.(vars));
+    recordOutcome(recordUserAction, action, trackIdOf?.(vars));
     return inner?.(data, vars, ctx, run);
   };
 }
 
 function recordingOnError<TData, TError extends Error, TVars, TCtx>(
+  recordUserAction: RecordUserAction,
   action: string,
   trackIdOf: TrackIdOf<TVars>,
   inner: UseMutationOptions<TData, TError, TVars, TCtx>['onError'],
 ): NonNullable<UseMutationOptions<TData, TError, TVars, TCtx>['onError']> {
   return (error, vars, ctx, run) => {
-    recordOutcome(action, trackIdOf?.(vars), error);
+    recordOutcome(recordUserAction, action, trackIdOf?.(vars), error);
     return inner?.(error, vars, ctx, run);
   };
 }
 
 function recordingHandlers<TData, TError extends Error, TVars, TCtx>(
+  recordUserAction: RecordUserAction,
   action: string,
   trackIdOf: TrackIdOf<TVars>,
   options: UseMutationOptions<TData, TError, TVars, TCtx>,
 ): UseMutationOptions<TData, TError, TVars, TCtx> {
   return {
-    onSuccess: recordingOnSuccess(action, trackIdOf, options.onSuccess),
-    onError: recordingOnError(action, trackIdOf, options.onError),
+    onSuccess: recordingOnSuccess(recordUserAction, action, trackIdOf, options.onSuccess),
+    onError: recordingOnError(recordUserAction, action, trackIdOf, options.onError),
   };
 }
 
@@ -96,13 +106,16 @@ export function useAppMutation<TData, TError extends Error, TVars, TCtx>(
   options: AppMutationOptions<TData, TError, TVars, TCtx>,
 ): UseMutationResult<TData, TError, TVars, TCtx> {
   const { action, trackIdOf, ...rest } = options;
+  const { recordUserAction } = useTelemetry();
   return useMutation<TData, TError, TVars, TCtx>({
     ...rest,
-    ...recordingHandlers(action, trackIdOf, rest),
+    ...recordingHandlers(recordUserAction, action, trackIdOf, rest),
   });
 }
 
-export function appQueryCache(): QueryCache {
+type ReportClientError = Telemetry['reportClientError'];
+
+export function appQueryCache(reportClientError: ReportClientError): QueryCache {
   return new QueryCache({
     onError: (error) => {
       if (isExpectedFailure(error)) return;
@@ -111,7 +124,7 @@ export function appQueryCache(): QueryCache {
   });
 }
 
-export function appMutationCache(): MutationCache {
+export function appMutationCache(reportClientError: ReportClientError): MutationCache {
   return new MutationCache({
     onError: (error) => {
       if (isExpectedFailure(error)) return;
@@ -173,6 +186,7 @@ function onlyInTheStartingSession<TData, TVariables, TCache>(
 }
 
 function alertAfterRollback<TVariables>(
+  showFailure: ShowFailureAlert,
   action: string,
   alertOnError: ((variables: TVariables, error: Error) => ErrorAlert) | undefined,
   variables: TVariables,
@@ -180,7 +194,7 @@ function alertAfterRollback<TVariables>(
 ): void {
   if (!alertOnError) return;
   const { title, message } = alertOnError(variables, error);
-  showFailureAlert({ surface: action, title, message });
+  showFailure({ surface: action, title, message });
 }
 
 export function refetchWithoutEvent(queryClient: QueryClient, keys: readonly QueryKey[]): void {
@@ -192,6 +206,7 @@ export function useOptimisticMutation<TData, TVariables, TCache>(
 ) {
   const queryClient = useQueryClient();
   const session = useSessionLifecycle();
+  const showFailure = useShowFailure();
   const { queryKey, alertOnError } = options;
   function keysNoEventCovers(variables: TVariables): readonly QueryKey[] {
     return options.invalidate?.(variables) ?? NO_KEYS;
@@ -230,7 +245,7 @@ export function useOptimisticMutation<TData, TVariables, TCache>(
     onError: (error, variables, context) => {
       if (!takenInThisSession(session, context)) return;
       rollback(variables, context);
-      alertAfterRollback(options.action, alertOnError, variables, error);
+      alertAfterRollback(showFailure, options.action, alertOnError, variables, error);
     },
     onSettled: (_data, _error, variables, context) => {
       if (!takenInThisSession(session, context)) return undefined;

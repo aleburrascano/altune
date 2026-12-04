@@ -1,5 +1,5 @@
 import { warn } from '@shared/log';
-import { createHealthTally } from '@shared/telemetry';
+import { createHealthTally, type Telemetry } from '@shared/telemetry';
 
 const HEALTH_KEYS = ['signin_ok'] as const;
 
@@ -10,8 +10,9 @@ export interface SignInHealth {
   flush(): void;
 }
 
-export function createSignInHealth(): SignInHealth {
+export function createSignInHealth(telemetry: Pick<Telemetry, 'recordEvent'>): SignInHealth {
   const health = createHealthTally<HealthKey>({
+    telemetry,
     eventType: 'playback_health',
     keys: HEALTH_KEYS,
     onFlushFailure: (error: unknown) => {

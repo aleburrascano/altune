@@ -4,17 +4,14 @@ import { parseJson, partialOf } from '@testing/typedDoubles';
 
 import { signInTestUser } from '@testing/signInTestUser';
 
-import {
-  createAppTelemetry,
-  recordEvent,
-  type DiscoveryEvent,
-  getSessionId,
-} from '@shared/telemetry';
+import { createAppTelemetry, type DiscoveryEvent } from '@shared/telemetry';
 import { sendTestTelemetry } from '@testing/testApi';
-import { testLifecycle } from '@testing/testServices';
+import { testDevice, testLifecycle, testTelemetry } from '@testing/testServices';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
 const { __http } = require('@testing/doubles/fetch.js');
+
+const { recordEvent, getSessionId } = testTelemetry;
 
 function sentBody(): DiscoveryEvent {
   return parseJson<DiscoveryEvent>(__http.last().body);
@@ -188,6 +185,7 @@ describe('recordEvent(): a failure while stamping the session never throws into 
       store: memoryOutboxStore(),
       send: sendTestTelemetry,
       session: testLifecycle,
+      appVersion: testDevice.appVersion,
       appState: {
         isActive: () => {
           throw new Error('app state is gone');

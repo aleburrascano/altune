@@ -17,7 +17,7 @@ import {
   useSessionLifecycle,
   type SessionLifecycle,
 } from '@shared/session';
-import { showFailureAlert } from '@shared/ui';
+import { useShowFailure, type ShowFailureAlert } from '@shared/ui';
 
 const ACTION = 'favorites.toggle';
 const FAILURE_MESSAGE = `Could not update your favorites. ${RETRY_TAIL}`;
@@ -39,6 +39,7 @@ interface LaneRun {
   target: FavoriteTarget;
   lane: FavoriteLane;
   send: (request: SendRequest) => Promise<void>;
+  showFailure: ShowFailureAlert;
 }
 
 function entryKey(kind: string, key: string): string {
@@ -58,6 +59,7 @@ export function useFavorites(): FavoritesApi {
   const lanes = useFavoriteLanes();
   const port = useFavoritesPort();
   const session = useSessionLifecycle();
+  const showFailure = useShowFailure();
   const { data } = useQuery({
     queryKey: discoveryKeys.favorites,
     queryFn: ({ signal }) => port.listFavorites(signal),
@@ -82,7 +84,9 @@ export function useFavorites(): FavoritesApi {
     const favorite = !isCached(cached, target);
     showFavorite(queryClient, target, favorite ? 'add' : 'remove');
     const lane = joinLane(session, lanes, target, favorite);
-    if (lane) void drainLane({ session, queryClient, lanes, target, lane, send: mutateAsync });
+    if (lane) {
+      void drainLane({ session, queryClient, lanes, target, lane, send: mutateAsync, showFailure });
+    }
   }
 
   return { isFavorite, toggle };
@@ -137,14 +141,14 @@ function afterFailure(run: LaneRun, sent: FavoriteLane): void {
 }
 
 function rollBack(
-  { session, queryClient, target, lane }: LaneRun,
+  { session, queryClient, target, lane, showFailure }: LaneRun,
   lastKnown: FavoriteChange,
 ): void {
   lane.confirmed = lastKnown === 'add';
   lane.desired = lastKnown === 'add';
   if (!session.isSameSession(lane.epoch)) return;
   showFavorite(queryClient, target, lastKnown);
-  showFailureAlert({ surface: ACTION, title: 'Update failed', message: FAILURE_MESSAGE });
+  showFailure({ surface: ACTION, title: 'Update failed', message: FAILURE_MESSAGE });
 }
 
 function settleLane({ session, queryClient, lanes, target, lane }: LaneRun): void {
