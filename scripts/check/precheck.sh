@@ -664,7 +664,7 @@ if touches '^scripts/check/(__tests__/)?precheck(\.test)?\.sh$'; then
   ci_test_check "precheck self-tests" . bash scripts/check/__tests__/precheck.test.sh
 fi
 
-workflow_files='^(\.github|\.gitea)/|^scripts/check/'
+workflow_files='^(\.github|\.gitea)/|^scripts/(check|runner|release|ops)/'
 
 if [ -f scripts/check/gate-parity.mjs ] && { [ $stage = push ] || touches "$workflow_files"; } && need node "gate parity" && link_deps .; then
   check "gate parity with main" . node scripts/check/gate-parity.mjs

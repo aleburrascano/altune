@@ -67,6 +67,18 @@ printf '%s\n' 'bash scripts/check/second.sh' >>"$repo/Makefile"
 printf '%s\n' '#!/usr/bin/env bash' 'bash second.sh' >"$repo/scripts/check/__tests__/good.test.sh"
 expect_pass "rule 3: a test that names the script counts" "$repo"
 
+repo=$(new_repo near-miss-test)
+printf '%s\n' '#!/usr/bin/env bash' >"$repo/scripts/check/changes.sh"
+printf '%s\n' 'bash scripts/check/changes.sh' >>"$repo/Makefile"
+printf '%s\n' '#!/usr/bin/env bash' 'bash api-breaking-changes.sh' >"$repo/scripts/check/__tests__/good.test.sh"
+expect_fail "rule 3: a test naming x-changes.sh is not a test of changes.sh" "$repo" 'rule 3: scripts/check/changes.sh has no test'
+
+repo=$(new_repo near-miss-caller)
+printf '%s\n' '#!/usr/bin/env bash' >"$repo/scripts/check/check.sh"
+printf '%s\n' '#!/usr/bin/env bash' >"$repo/scripts/check/__tests__/check.test.sh"
+printf '%s\n' 'bash gotrue-check.sh' >>"$repo/Makefile"
+expect_fail "rule 4: a mention of gotrue-check.sh is not a caller of check.sh" "$repo" 'rule 4: scripts/check/check.sh has no caller'
+
 repo=$(new_repo no-caller)
 printf '%s\n' '#!/usr/bin/env bash' >"$repo/scripts/check/orphan.sh"
 printf '%s\n' '#!/usr/bin/env bash' >"$repo/scripts/check/__tests__/orphan.test.sh"

@@ -57,7 +57,7 @@ flowchart LR
     end
 
     docker[("Docker json-file logs<br/>on the VM, not shipped")]
-    uptime["Host cron<br/>uptime check every 5 min"]
+    uptime["Host cron<br/>scripts/ops/uptime/check.sh every 5 min"]
 
     subgraph overseer [Overseer]
         buckets["buckets<br/>logs · liveactivity · usage · backendperf<br/>cost · domainquality · reliability"]

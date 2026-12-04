@@ -101,7 +101,7 @@ async function prettierFindings() {
 const { lines = [], missing } = await CHECKS[checkName]();
 
 if (missing) {
-  console.error(`${missing}. Run: bash scripts/runner/worktree-deps.sh${relative(process.cwd(), projectDir)}`);
+  console.error(`${missing}. Run: bash scripts/runner/worktree-deps.sh ${relative(process.cwd(), projectDir)}`);
   process.exit(3);
 }
 if (lines.length > 0) {

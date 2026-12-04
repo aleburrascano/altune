@@ -24,7 +24,12 @@ is_script() {
   [ "$(head -c 2 "$1")" = '#!' ]
 }
 
-mapfile -t candidates < <(git ls-files | grep -E "$script_paths" | grep -vE "$not_scripts" || true)
+named() {
+  local literal=${1//./\\.}
+  printf '(?<![A-Za-z0-9_.-])%s(?![A-Za-z0-9_-])' "$literal"
+}
+
+mapfile -t candidates< <(git ls-files | grep -E "$script_paths" | grep -vE "$not_scripts" || true)
 scripts=()
 for file in "${candidates[@]}"; do
   [ -f "$file" ] && is_script "$file" && scripts+=("$file")
@@ -60,14 +65,14 @@ for file in "${scripts[@]}"; do
   if [ $tested = 0 ] && [[ " $test_required_folders " != *" $folder "* ]]; then
     tested=1
   fi
-  if [ $tested = 0 ] && [ -d "$folder/__tests__" ] && grep -qwF -e "$base" -r "$folder/__tests__"; then
+  if [ $tested = 0 ] && [ -d "$folder/__tests__" ] && grep -qrP -e "$(named "$base")" "$folder/__tests__"; then
     tested=1
   fi
   [ $tested = 1 ] || fail 3 "$file has no test: add $folder/__tests__/$name.test.sh, or name it in a test there that runs it"
 
   called=0
   for needle in "$file" "$base"; do
-    if git grep -qwF -e "$needle" -- . ":!$file" ":!$folder/README.md" ':!*/__tests__/*' ':!docs/design-review'; then
+    if git grep -qP -e "$(named "$needle")" -- . ":!$file" ":!$folder/README.md" ':!*/__tests__/*' ':!docs/design-review'; then
       called=1
       break
     fi
