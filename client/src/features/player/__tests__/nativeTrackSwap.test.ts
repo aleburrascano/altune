@@ -40,7 +40,10 @@ const NATIVE_QUEUE_OP_TIMEOUT_MS = 15_000;
 let session: NativeSession;
 let stopReconciling: (() => void) | null = null;
 
-type NativeEntry = { id: string; url: string };
+interface NativeEntry {
+  id: string;
+  url: string;
+}
 
 function startSessionOver(port: PlaybackPort): PlaybackPort {
   stopReconciling?.();

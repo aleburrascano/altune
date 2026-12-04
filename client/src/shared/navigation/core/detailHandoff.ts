@@ -2,15 +2,15 @@ import type { DiscoveryResult } from '@shared/catalog';
 import { randomBase36, systemRandom } from '@shared/id';
 import { onSignOut } from '@shared/session';
 
-export type DetailHandoff = {
+export interface DetailHandoff {
   readonly result: DiscoveryResult;
   readonly searchId: string | null;
-};
+}
 
-export type DetailHref<P extends string> = {
+export interface DetailHref<P extends string> {
   pathname: P;
   params: { handoff: string };
-};
+}
 
 const MAX_HANDOFFS = 100;
 
@@ -42,7 +42,9 @@ export function detailHref<P extends string>(
 
 const handoffsByAnyRouteParam: ReadonlyMap<unknown, DetailHandoff> = handoffs;
 
-export function readDetailHandoff(id: string | string[] | undefined): DetailHandoff | null {
+export function readDetailHandoff(
+  id: string | readonly string[] | undefined,
+): DetailHandoff | null {
   return handoffsByAnyRouteParam.get(id) ?? null;
 }
 

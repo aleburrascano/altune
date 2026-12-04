@@ -7,11 +7,11 @@ import { PlayerBar } from '@features/player';
 import { Sidebar } from '@shared/ui';
 import type { TabRoute } from '@shared/ui';
 
-export type WideChromeProps = {
+export interface WideChromeProps {
   activeRoute: string;
   onNavigate: (route: TabRoute) => void;
   children: ReactNode;
-};
+}
 
 function WideChromeRow({ activeRoute, onNavigate, children }: WideChromeProps) {
   const navigator = useNavigator();

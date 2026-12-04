@@ -4,12 +4,12 @@ import { radius as radiusTokens } from '@shared/ui/core/theme/tokens';
 import { ARTWORK_PLACEHOLDER } from '@shared/ui/view/primitives/artworkPlaceholder';
 import { useTheme } from '@shared/ui/view/theme/useTheme';
 
-export type ArtworkProps = {
+export interface ArtworkProps {
   uri: string | null;
   size?: number;
   radius?: number;
   accessibilityLabel?: string;
-};
+}
 
 function artworkSource(uri: string | null) {
   return uri != null ? { uri } : ARTWORK_PLACEHOLDER;

@@ -39,17 +39,17 @@ import { useTrackMenu } from '@features/library/view/useTrackMenu';
 import { failureTail } from '@features/library/core/errors';
 import { TracksList } from '@features/library/view/TracksList';
 
-type FeaturingParams = {
-  name?: string | string[] | undefined;
-  mbid?: string | string[] | undefined;
+interface FeaturingParams {
+  name?: string | readonly string[] | undefined;
+  mbid?: string | readonly string[] | undefined;
   deezer_id?: string | undefined;
-};
+}
 
-type FeaturingScreenProps = {
+interface FeaturingScreenProps {
   params: FeaturingParams;
   segments: readonly string[];
   navigator: Navigator;
-};
+}
 
 export function FeaturingScreen({
   params,

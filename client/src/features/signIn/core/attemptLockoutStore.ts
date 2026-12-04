@@ -9,7 +9,11 @@ const FAILURE_RUN_MEMORY_MS = 300_000;
 
 const MAX_TRACKED_ACCOUNTS = 64;
 
-type FailureRun = { count: number; lastFailureAt: number; lastFailureTick: number };
+interface FailureRun {
+  count: number;
+  lastFailureAt: number;
+  lastFailureTick: number;
+}
 
 type FailureRuns = Map<string, FailureRun>;
 

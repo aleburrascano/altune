@@ -9,7 +9,9 @@ const CLIENT_WIDTH = 200;
 const WHEEL_DELTA = 100;
 const RIGHT_END = 300;
 
-type RailItem = { item: string };
+interface RailItem {
+  item: string;
+}
 
 function renderItem({ item }: RailItem) {
   return <Text>{item}</Text>;

@@ -1,7 +1,11 @@
 import { createAnnounce, type ScreenReader } from '@shared/ui';
 import { flushPromises } from '@testing/flushPromises';
 
-type SpeakingReader = { reader: ScreenReader; spoken: string[]; asked: () => number };
+interface SpeakingReader {
+  reader: ScreenReader;
+  spoken: string[];
+  asked: () => number;
+}
 
 function readerSaying(...enabled: boolean[]): SpeakingReader {
   const answers = [...enabled];

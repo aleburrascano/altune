@@ -23,13 +23,16 @@ function reportWrongAlbum(track: DiscoveryResult, searchId: string | null | unde
   });
 }
 
-type UseReportWrongAlbumReturn = { report: () => void; reported: boolean };
-type ReportOnceArgs = {
+interface UseReportWrongAlbumReturn {
+  report: () => void;
+  reported: boolean;
+}
+interface ReportOnceArgs {
   track: DiscoveryResult;
   searchId: string | null | undefined;
   setReported: (v: boolean) => void;
   reportedRef: { current: boolean };
-};
+}
 
 function reportOnce({ track, searchId, setReported, reportedRef }: ReportOnceArgs): void {
   if (reportedRef.current) return;

@@ -32,16 +32,16 @@ export function ownedFromTrackInfo(te: TrackExtras): OwnedTrack | null {
   return ownedTrack(te.trackId, te.acquisitionStatus, null);
 }
 
-export type PlayableTrack = {
+export interface PlayableTrack {
   owned: OwnedTrack;
   discovery: DiscoveryResult;
-};
+}
 
-export type OwnedSplit = {
-  playable: PlayableTrack[];
+export interface OwnedSplit {
+  playable: readonly PlayableTrack[];
   unownedCount: number;
   acquiringCount: number;
-};
+}
 
 export function splitOwned(tracks: readonly DiscoveryResult[]): OwnedSplit {
   const playable: PlayableTrack[] = [];

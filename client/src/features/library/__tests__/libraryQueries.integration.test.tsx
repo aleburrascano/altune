@@ -24,7 +24,10 @@ beforeEach(async () => {
 
 afterEach(() => client.clear());
 
-type RecordedRequest = { query: string; signal: AbortSignal };
+interface RecordedRequest {
+  query: string;
+  signal: AbortSignal;
+}
 
 const requestFor = (q: string): RecordedRequest | undefined =>
   recordedRequests<RecordedRequest>().find((r) => new URLSearchParams(r.query).get('q') === q);

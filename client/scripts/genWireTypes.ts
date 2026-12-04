@@ -33,6 +33,18 @@ function quoteStatusKey(node: ts.PropertySignature): ts.PropertySignature {
   );
 }
 
+function asReadonly(node: ts.PropertySignature): ts.PropertySignature {
+  const modifiers = node.modifiers ?? [];
+  if (modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.ReadonlyKeyword)) return node;
+  return ts.factory.updatePropertySignature(
+    node,
+    [ts.factory.createModifier(ts.SyntaxKind.ReadonlyKeyword), ...modifiers],
+    node.name,
+    node.questionToken,
+    node.type,
+  );
+}
+
 function isAbsentMember(member: ts.TypeElement): boolean {
   return (
     ts.isPropertySignature(member) &&
@@ -102,7 +114,7 @@ function lintClean(node: ts.Node, context: ts.TransformationContext): ts.Node | 
   if (ts.isPropertySignature(visited) && isProblemCodeList(visited)) {
     return problemCodeAsApiErrorCode(visited);
   }
-  if (ts.isPropertySignature(visited)) return quoteStatusKey(visited);
+  if (ts.isPropertySignature(visited)) return quoteStatusKey(asReadonly(visited));
   if (ts.isInterfaceDeclaration(visited)) return withoutAbsentMembers(visited);
   if (ts.isTypeLiteralNode(visited)) {
     const present = withoutAbsentMembers(visited);
@@ -152,7 +164,17 @@ function hoistRepeatedShapes(nodes: ts.Node[]): ts.Node[] {
       const name = `${SHARED_SHAPE}${aliases.size + 1}`;
       aliases.set(text, name);
       const body = ts.visitEachChild(node, (child) => hoist(child, context), context);
-      declarations.push(ts.factory.createTypeAliasDeclaration(undefined, name, undefined, body));
+      declarations.push(
+        ts.isTypeLiteralNode(body)
+          ? ts.factory.createInterfaceDeclaration(
+              undefined,
+              name,
+              undefined,
+              undefined,
+              body.members,
+            )
+          : ts.factory.createTypeAliasDeclaration(undefined, name, undefined, body),
+      );
       return ts.factory.createTypeReferenceNode(name);
     }
     return ts.visitEachChild(node, (child) => hoist(child, context), context);
@@ -292,7 +314,9 @@ function renderErrorCodes(spec: OpenAPI3): string {
 }
 
 async function generate(spec: OpenAPI3): Promise<string> {
-  const generated = (await openapiTS(spec)).filter((node) => !isEmptyTable(node));
+  const generated = (await openapiTS(spec, { immutable: true })).filter(
+    (node) => !isEmptyTable(node),
+  );
   const ast = hoistRepeatedShapes(composeSupersets(lintCleanNodes(generated)));
   const printed = astToString(ast, { formatOptions: { removeComments: true } });
   const source = usesApiErrorCode(printed) ? `${API_ERROR_CODE_IMPORT}\n${printed}` : printed;

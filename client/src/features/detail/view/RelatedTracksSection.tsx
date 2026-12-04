@@ -12,24 +12,28 @@ function relatedKey(track: DiscoveryResult, index: number): string {
   return track.sources[0]?.external_id ?? String(index);
 }
 
-type RelatedCardProps = {
+interface RelatedCardProps {
   track: DiscoveryResult;
   index: number;
   onPress: (track: DiscoveryResult) => void;
-};
+}
 
-type TrackProps = { track: DiscoveryResult };
+interface TrackProps {
+  track: DiscoveryResult;
+}
 type A11yProps = Pick<
   TappableProps,
   'accessibilityLabel' | 'accessibilityHint' | 'accessibilityRole'
 >;
-type PressState = { pressed: boolean };
+interface PressState {
+  pressed: boolean;
+}
 type TappableProps = ComponentProps<typeof Tappable>;
 
-type RelatedTracksSectionProps = {
+interface RelatedTracksSectionProps {
   result: DiscoveryResult;
   detailRoute: DetailRoute;
-};
+}
 
 function RelatedCardSubtitle({ track }: TrackProps): ReactElement | null {
   return track.subtitle ? (

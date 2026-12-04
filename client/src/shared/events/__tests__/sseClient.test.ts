@@ -25,7 +25,9 @@ const CORRELATION_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const MIDDLE_JITTER = 0.5;
 const NEAR_FULL_JITTER = 0.99;
 
-type SentRequest = { path: string };
+interface SentRequest {
+  path: string;
+}
 
 let jitter = MIDDLE_JITTER;
 let warnings: [string, unknown][] = [];

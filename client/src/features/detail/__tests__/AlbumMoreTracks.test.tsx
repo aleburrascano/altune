@@ -18,12 +18,12 @@ function track(title: string): DiscoveryResult {
   });
 }
 
-type RowActionOverrides = {
+interface RowActionOverrides {
   ownedFor?: React.ComponentProps<typeof AlbumMoreTracks>['rowActions']['ownedFor'];
   isSavingInBatch?: React.ComponentProps<typeof AlbumMoreTracks>['rowActions']['isSavingInBatch'];
   onTrackPress?: React.ComponentProps<typeof AlbumMoreTracks>['rowActions']['onTrackPress'];
   onQuickSave?: React.ComponentProps<typeof AlbumMoreTracks>['rowActions']['onQuickSave'];
-};
+}
 
 function renderMore(
   overrides: Partial<Omit<React.ComponentProps<typeof AlbumMoreTracks>, 'rowActions'>> &

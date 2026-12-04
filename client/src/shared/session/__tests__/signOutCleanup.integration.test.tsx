@@ -28,7 +28,9 @@ function sessionFor(userId: string): Session {
   return rawSession({ access_token: 't', refresh_token: 'r', user: { id: userId } });
 }
 
-type WrapperProps = { children: ReactNode };
+interface WrapperProps {
+  children: ReactNode;
+}
 
 function wrapper({ children }: WrapperProps) {
   const client = new QueryClient();

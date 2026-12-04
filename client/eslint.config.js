@@ -363,6 +363,8 @@ const localPlugin = {
     'no-type-assertions': require('./eslint/rules/no-type-assertions'),
     'no-boolean-flag-parameter': require('./eslint/rules/no-boolean-flag-parameter'),
     'no-handwritten-wire-literals': require('./eslint/rules/no-handwritten-wire-literals'),
+    'readonly-array-inputs': require('./eslint/rules/readonly-array-inputs'),
+    'readonly-properties': require('./eslint/rules/readonly-properties'),
   },
 };
 
@@ -428,6 +430,32 @@ const noTypeAssertionsAnywhere = {
   plugins: { local: localPlugin },
   languageOptions: { parser: tsParser },
   rules: { 'local/no-type-assertions': 'error' },
+};
+
+const oneFormForObjectShapes = {
+  files: ['**/*.{ts,tsx}'],
+  plugins: { '@typescript-eslint': tsPlugin },
+  languageOptions: { parser: tsParser },
+  rules: {
+    '@typescript-eslint/consistent-type-definitions': ['error', 'interface'],
+    '@typescript-eslint/array-type': ['error', { default: 'array', readonly: 'array' }],
+  },
+};
+
+const arraysThatComeInAreReadonly = {
+  files: ['src/**/*.{ts,tsx}'],
+  ignores: TEST_FILES,
+  plugins: { local: localPlugin },
+  languageOptions: { parser: tsParser },
+  rules: { 'local/readonly-array-inputs': 'error' },
+};
+
+const wireDataIsReadonly = {
+  files: ['src/shared/catalog/core/**/*.ts', 'src/shared/apiClient/core/wire.generated.ts'],
+  ignores: TEST_FILES,
+  plugins: { local: localPlugin },
+  languageOptions: { parser: tsParser },
+  rules: { 'local/readonly-properties': 'error' },
 };
 
 const noCommentsAnywhere = {
@@ -794,6 +822,9 @@ module.exports = [
   importsResolveFromThisFolder,
   noCommentsAnywhere,
   noTypeAssertionsAnywhere,
+  oneFormForObjectShapes,
+  arraysThatComeInAreReadonly,
+  wireDataIsReadonly,
   noBooleanFlagParameters,
   noEmptyBlocks,
   theNounIsTrackNeverSong,

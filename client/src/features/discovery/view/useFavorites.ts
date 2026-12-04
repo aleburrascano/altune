@@ -18,20 +18,23 @@ import { showFailureAlert } from '@shared/ui';
 const ACTION = 'favorites.toggle';
 const FAILURE_MESSAGE = `Could not update your favorites. ${RETRY_TAIL}`;
 
-type FavoritesApi = {
+interface FavoritesApi {
   isFavorite: (target: FavoriteTarget) => boolean;
   toggle: (target: FavoriteTarget) => void;
-};
+}
 
-type SendRequest = { target: FavoriteTarget; favorite: boolean };
+interface SendRequest {
+  target: FavoriteTarget;
+  favorite: boolean;
+}
 
-type LaneRun = {
+interface LaneRun {
   queryClient: QueryClient;
   lanes: FavoriteLanes;
   target: FavoriteTarget;
   lane: FavoriteLane;
   send: (request: SendRequest) => Promise<void>;
-};
+}
 
 function entryKey(kind: string, key: string): string {
   return `${kind}|${key}`;

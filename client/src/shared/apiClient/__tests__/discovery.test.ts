@@ -457,7 +457,7 @@ describe('Off-contract union values fail at the boundary rather than flowing on 
   }
 
   function baseResult(): Record<string, unknown> {
-    return discoveryResultFactory.build({
+    const result = discoveryResultFactory.build({
       kind: 'track',
       title: 'Weird Fishes',
       subtitle: null,
@@ -465,6 +465,7 @@ describe('Off-contract union values fail at the boundary rather than flowing on 
       confidence: 'high',
       sources: [],
     });
+    return { ...result };
   }
 
   it("a confidence outside 'high'|'medium'|'low' is coerced to 'low'", async () => {

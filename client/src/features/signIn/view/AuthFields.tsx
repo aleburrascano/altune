@@ -3,10 +3,10 @@ import type { ReactElement, ReactNode } from 'react';
 import { Text, TextField } from '@shared/ui';
 import { PASSWORD_REQUIREMENTS_HINT } from '@features/signIn/core/validation';
 
-type FieldErrorProps = {
+interface FieldErrorProps {
   testID: string;
   children: ReactNode;
-};
+}
 
 export function FieldError({ testID, children }: FieldErrorProps): ReactElement {
   return (
@@ -16,13 +16,13 @@ export function FieldError({ testID, children }: FieldErrorProps): ReactElement 
   );
 }
 
-type NewPasswordFieldProps = {
+interface NewPasswordFieldProps {
   testID: string;
   placeholder: string;
   value: string;
   onChangeText: (text: string) => void;
   error: boolean;
-};
+}
 
 export function NewPasswordField({
   testID,
@@ -46,7 +46,7 @@ export function NewPasswordField({
   );
 }
 
-type EmailPasswordFieldsProps = {
+interface EmailPasswordFieldsProps {
   email: string;
   onChangeEmail: (text: string) => void;
   showEmailError: boolean;
@@ -54,7 +54,7 @@ type EmailPasswordFieldsProps = {
   onChangePassword: (text: string) => void;
   passwordKind: 'existing' | 'new';
   showPasswordError: boolean;
-};
+}
 
 export function EmailPasswordFields({
   email,

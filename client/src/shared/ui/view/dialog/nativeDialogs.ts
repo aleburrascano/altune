@@ -3,7 +3,7 @@ import type { AlertButton } from 'react-native';
 import type { ConfirmOptions, Dialogs } from '@shared/ui/ports/dialogs';
 
 export interface NativeAlert {
-  alert(title: string, message: string, buttons?: AlertButton[]): void;
+  alert(title: string, message: string, buttons?: readonly AlertButton[]): void;
 }
 
 export function createNativeDialogs(native: NativeAlert): Dialogs {

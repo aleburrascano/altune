@@ -132,7 +132,10 @@ function neverSettles<T>(): Promise<T> {
   return new Promise<T>(() => {});
 }
 
-type BrowserSession = { type: string; url: string };
+interface BrowserSession {
+  type: string;
+  url: string;
+}
 
 function deferredBrowserSession(): {
   promise: Promise<BrowserSession>;

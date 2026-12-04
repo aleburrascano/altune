@@ -130,7 +130,11 @@ export function pagedIds(queryClient: QueryClient): string[] {
   return data.pages.flatMap((p) => p.items.map((t) => t.id));
 }
 
-type Deferred = { promise: Promise<void>; resolve: () => void; reject: (e: Error) => void };
+interface Deferred {
+  promise: Promise<void>;
+  resolve: () => void;
+  reject: (e: Error) => void;
+}
 
 export function deferred(): Deferred {
   let resolve!: () => void;

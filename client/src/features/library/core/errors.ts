@@ -19,12 +19,12 @@ export function failureTail(failure: LibraryFailure): string {
   return failure === 'auth' ? 'Sign in again, then retry.' : RETRY_TAIL;
 }
 
-type FailureLogFields = {
+interface FailureLogFields {
   status?: number;
   code?: string;
   failure: LibraryFailure;
   corr_id?: string;
-};
+}
 
 const AUDIO_ORPHANED_CODE: ApiErrorCode = 'catalog.audio_orphaned';
 

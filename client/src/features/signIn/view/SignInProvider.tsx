@@ -10,14 +10,14 @@ import type {
   AuthPort,
 } from '@features/signIn/ports/ports';
 
-type AuthPorts = {
+interface AuthPorts {
   port: AuthPort;
   browser: AuthBrowser;
   lockout: AttemptLockout;
   recovery: RecoveryUnlockSource;
   intents: AuthIntents;
   health: SignInHealth;
-};
+}
 
 const AuthPortContext = createContext<AuthPorts | null>(null);
 

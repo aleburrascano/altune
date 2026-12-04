@@ -34,7 +34,10 @@ function playlistLabel(track: DiscoveryResult): string {
   return `${track.title}${track.subtitle != null ? ` — ${track.subtitle}` : ''}`;
 }
 
-type TrackActionsProps = { actions: TrackDetailActions; title: string };
+interface TrackActionsProps {
+  actions: TrackDetailActions;
+  title: string;
+}
 
 const ADD_TO_PLAYLIST = { testID: 'detail-add-to-playlist', icon: ListPlus } as const;
 
@@ -78,18 +81,21 @@ function TrackPrimary(props: TrackActionsProps): ReactElement {
   return <DetailActions primary={primaryAction(props.actions)} secondary={secondary} />;
 }
 
-type TrackDetailBodyProps = {
+interface TrackDetailBodyProps {
   chrome: DetailChrome;
   result: DiscoveryResult;
   lateralNav: LateralNavHandle;
   detailRoute: DetailRoute;
-  deezerFeatured?: FeaturedArtist[];
+  deezerFeatured?: readonly FeaturedArtist[];
   mbYear?: number;
-};
+}
 
 type ScaffoldSlots = Pick<ComponentProps<typeof DetailScaffold>, 'facts' | 'menuItems' | 'actions'>;
 
-type ContentProps = { props: TrackDetailBodyProps; actions: TrackDetailActions };
+interface ContentProps {
+  props: TrackDetailBodyProps;
+  actions: TrackDetailActions;
+}
 
 function TrackInfoBlock({ props, actions }: ContentProps): ReactElement {
   return (

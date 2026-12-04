@@ -9,8 +9,12 @@ const SAVE_INTERVAL_MS = 15_000;
 
 type NativePlaybackPort = ReturnType<typeof useNativePlayback>;
 
-type SaverRef = { current: (() => Promise<void>) | null };
-type GenerationRef = { current: number | null };
+interface SaverRef {
+  current: (() => Promise<void>) | null;
+}
+interface GenerationRef {
+  current: number | null;
+}
 
 function saveQueue(
   playback: NativePlaybackPort,

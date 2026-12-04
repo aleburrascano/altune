@@ -59,7 +59,11 @@ function parseFile(tag: string, file: StoredFile, next: string): ReadDocumentRes
   }
 }
 
-function firstReadable(tag: string, name: string, files: StoredFile[]): ReadDocumentResult {
+function firstReadable(
+  tag: string,
+  name: string,
+  files: readonly StoredFile[],
+): ReadDocumentResult {
   for (const [i, file] of files.entries()) {
     const next = i + 1 < files.length ? `trying ${tempName(name)}` : 'treating it as empty';
     const result = parseFile(tag, file, next);
@@ -77,10 +81,10 @@ export function readDocument(tag: string, name: string, openDir: OpenDir): ReadD
 
 export type Migration = (document: DocumentValue) => DocumentValue;
 
-export type SchemaSpec = {
+export interface SchemaSpec {
   current: number;
   migrations: readonly Migration[];
-};
+}
 
 function entriesOf(document: DocumentValue): DocumentValue | undefined {
   if (typeof document !== 'object' || document === null || Array.isArray(document)) {

@@ -10,23 +10,26 @@ import {
 import { type ActiveView } from '@features/library/view/LibraryListParts';
 import { PlaylistsGrid } from '@features/library/view/PlaylistsGrid';
 
-type PlaylistsViewDeps = {
+interface PlaylistsViewDeps {
   pl: PlaylistActionsState;
   sort: SortKey;
   onPlaylistPress: (playlist: PlaylistResponse) => void;
-};
+}
 
-type PlaylistsView = {
+interface PlaylistsView {
   view: ActiveView;
-  playlists: PlaylistResponse[];
-};
+  playlists: readonly PlaylistResponse[];
+}
 
 function createdAtMillis(playlist: PlaylistResponse): number {
   const millis = Date.parse(playlist.created_at);
   return Number.isNaN(millis) ? Number.NEGATIVE_INFINITY : millis;
 }
 
-function sortPlaylistsByKey(playlists: PlaylistResponse[], key: SortKey): PlaylistResponse[] {
+function sortPlaylistsByKey(
+  playlists: readonly PlaylistResponse[],
+  key: SortKey,
+): PlaylistResponse[] {
   const sorted = [...playlists];
   if (key === 'az') {
     return sorted.sort((a, b) => a.name.localeCompare(b.name));

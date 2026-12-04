@@ -16,22 +16,25 @@ function trimmed(value: string): string {
 
 export type UserActionOutcome = 'tapped' | 'succeeded' | 'failed';
 
-export type UserActionPayload = {
+export interface UserActionPayload {
   action: string;
   outcome: UserActionOutcome;
   track_id?: TrackId;
   status?: number;
   correlation_id?: string;
   error?: string;
-};
+}
 
-type FailureShownPayload = {
+interface FailureShownPayload {
   surface: string;
   message: string;
   track_id?: TrackId;
-};
+}
 
-type UserTelemetryDeps = { recordEvent: RecordEvent; log: TelemetryLog };
+interface UserTelemetryDeps {
+  recordEvent: RecordEvent;
+  log: TelemetryLog;
+}
 
 export function createUserTelemetry({ recordEvent, log }: UserTelemetryDeps) {
   function logFailure(error: unknown): void {

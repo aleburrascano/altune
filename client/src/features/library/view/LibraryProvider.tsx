@@ -29,11 +29,16 @@ export interface PlaylistMutation<Variables> {
 
 interface AddTracksVariables {
   playlistId: PlaylistId;
-  trackIds: TrackId[];
+  trackIds: readonly TrackId[];
 }
 
-type PlaylistList = { items: PlaylistResponse[] };
-type PlaylistDetail = { name: string; tracks: { id: TrackId }[] };
+interface PlaylistList {
+  items: readonly PlaylistResponse[];
+}
+interface PlaylistDetail {
+  name: string;
+  tracks: readonly { id: TrackId }[];
+}
 type Fenced = SessionFenced<Record<string, never>>;
 
 export interface CreateKey {
@@ -67,17 +72,21 @@ export interface LibraryPlaylists {
   ) => OptimisticMutationOptions<AddTracksToPlaylistResponse, AddTracksVariables, PlaylistList>;
   removeTracksMutation: (
     playlistId: PlaylistId,
-  ) => OptimisticMutationOptions<RemoveTracksFromPlaylistResponse, TrackId[], PlaylistDetail>;
+  ) => OptimisticMutationOptions<
+    RemoveTracksFromPlaylistResponse,
+    readonly TrackId[],
+    PlaylistDetail
+  >;
   CreatePlaylistModal: ComponentType<CreatePlaylistModalProps>;
   AddToPlaylistSheet: ComponentType<AddToPlaylistSheetProps>;
 }
 
-type LibraryDeps = {
+interface LibraryDeps {
   port: LibraryPort;
   playlists: LibraryPlaylists;
   offline: LibraryOfflineSlot;
   acquisition: LibraryAcquisition;
-};
+}
 
 const LibraryContext = createContext<LibraryDeps | null>(null);
 const LibraryPlaybackContext = createContext<PlaybackState | null>(null);

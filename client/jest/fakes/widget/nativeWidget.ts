@@ -6,7 +6,7 @@ type CoverWriter = (url: string) => Promise<void>;
 
 const NATIVE_MODULE_NAME = 'AltuneWidget';
 
-export type NativeWidget = {
+export interface NativeWidget {
   reset(): void;
   forgetWrites(): void;
   send(command: string): void;
@@ -17,7 +17,7 @@ export type NativeWidget = {
   operations(): Operation[];
   snapshots(): unknown[];
   coverWrites(): [url: string, fileName: string][];
-};
+}
 
 const writeCoverAtOnce: CoverWriter = () => Promise.resolve();
 

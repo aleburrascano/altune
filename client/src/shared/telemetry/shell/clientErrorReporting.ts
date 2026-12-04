@@ -17,32 +17,36 @@ export type ChainUncaughtErrors = (onError: (error: unknown) => void) => void;
 
 export type ChainUnhandledRejections = (onRejection: (reason: unknown) => void) => void;
 
-type ClientErrorReporterDeps = {
+interface ClientErrorReporterDeps {
   clock: TelemetryClock;
   appVersion: () => string;
   enqueueCritical: (event: ClientEvent) => Promise<void>;
-};
+}
 
 type ClientErrorPayload = EventPayload;
 
-type SeenError = {
+interface SeenError {
   windowStart: number;
   suppressed: number;
   payload: ClientErrorPayload;
   flushTimer: ReturnType<typeof setTimeout> | undefined;
-};
+}
 
-type Occurrence = { key: string; now: number; payload: ClientErrorPayload };
+interface Occurrence {
+  key: string;
+  now: number;
+  payload: ClientErrorPayload;
+}
 
-type RejectionTrackingOptions = {
+interface RejectionTrackingOptions {
   allRejections: boolean;
   onUnhandled: (id: number, error: unknown) => void;
   onHandled: (id: number) => void;
-};
+}
 
-type HermesRuntime = {
+interface HermesRuntime {
   enablePromiseRejectionTracker?: (options: RejectionTrackingOptions) => void;
-};
+}
 
 function trimmed(value: string, maxLength: number): string {
   return value.length > maxLength ? `${value.slice(0, maxLength)}…` : value;

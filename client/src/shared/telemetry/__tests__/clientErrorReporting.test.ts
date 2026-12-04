@@ -36,11 +36,11 @@ function installGlobalErrorReporting(
   telemetry.installGlobalErrorReporting(chain, rejections);
 }
 
-type DeliveredEvent = {
+interface DeliveredEvent {
   type: string;
   correlation_id?: string;
   payload: Record<string, unknown>;
-};
+}
 
 function delivered(): DeliveredEvent[] {
   const requests: { method: string; path: string; body: string }[] = __http.requests;

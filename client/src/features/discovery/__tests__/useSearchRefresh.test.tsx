@@ -19,7 +19,10 @@ const { __http } = require('@testing/doubles/fetch.js');
 const SEARCH = 'GET /v1/discovery/search';
 const EVENTS = EVENT_ROUTES;
 
-type SentRequest = { path: string; query: string };
+interface SentRequest {
+  path: string;
+  query: string;
+}
 
 const SECOND_PAGE_OFFSET = 3;
 const TWO_PAGES_AND_A_RESTART = 3;

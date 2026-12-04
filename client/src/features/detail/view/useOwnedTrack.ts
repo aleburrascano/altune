@@ -7,20 +7,20 @@ import { useDetailAcquisition } from '@features/detail/view/DetailProvider';
 import { ownedFromTrackInfo, ownedTrack, type OwnedTrack } from '@features/detail/core/ownedTrack';
 import type { TrackExtras } from '@features/detail/core/trackExtras';
 
-export type TrackIdentity = {
+export interface TrackIdentity {
   title: string;
   artist: string | null;
-};
+}
 
 export function useOwnedTrack(te: TrackExtras, identity?: TrackIdentity): OwnedTrack | null {
   return useResolvedOwnedTrack(ownedFromTrackInfo(te), identity);
 }
 
-type LiveStatusFields = {
+interface LiveStatusFields {
   acquisitionStatus: TrackStatus['acquisitionStatus'];
   failureMessage: TrackStatus['failureMessage'];
   retryable?: boolean;
-};
+}
 
 function ownedFromLiveStatus(
   stamped: OwnedTrack | null,

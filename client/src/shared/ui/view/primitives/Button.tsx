@@ -14,7 +14,7 @@ import type { TextTone } from '@shared/ui/view/primitives/Text';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 
-export type ButtonProps = {
+export interface ButtonProps {
   action: string;
   trackId?: TrackId;
   label: string;
@@ -25,7 +25,7 @@ export type ButtonProps = {
   haptic?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
-};
+}
 
 function restingBackground(theme: Theme, variant: ButtonVariant): string {
   if (variant === 'primary') return theme.color.accent;

@@ -38,27 +38,41 @@ function deleteEndpoint(trackId: TrackId) {
 const BULK_DELETE_CONCURRENCY = 4;
 const BULK_DELETE_DEADLINE_MS = 60_000;
 
-type DeleteTrackFailure = { trackId: TrackId; error: unknown };
+interface DeleteTrackFailure {
+  trackId: TrackId;
+  error: unknown;
+}
 
-type DeleteTracksResult = {
+interface DeleteTracksResult {
   deleted: number;
   requested: number;
-  failures: DeleteTrackFailure[];
+  failures: readonly DeleteTrackFailure[];
   skipped: number;
   cancelled: boolean;
-};
+}
 
 type OnDeleted = (trackId: TrackId) => void;
+type OnFailed = (index: number, failure: DeleteTrackFailure) => void;
 type BatchRun = () => boolean;
-type Outcome = { sent: number; failures: DeleteTrackFailure[] };
-type RunHandle = { stopped: () => boolean; inStartingSession: () => boolean; finish: () => void };
+interface Outcome {
+  sent: number;
+  failures: readonly DeleteTrackFailure[];
+}
+interface RunHandle {
+  stopped: () => boolean;
+  inStartingSession: () => boolean;
+  finish: () => void;
+}
 type RemoveTrack = (trackId: TrackId) => Promise<void>;
 
 function deleteOne(port: LibraryPort, trackId: TrackId): Promise<void> {
   return port.deleteTrack(trackId);
 }
 
-type BulkItem = { trackId: TrackId; index: number };
+interface BulkItem {
+  trackId: TrackId;
+  index: number;
+}
 type BulkWorker = (item: BulkItem) => Promise<void>;
 
 async function attemptDelete(remove: RemoveTrack, item: BulkItem) {
@@ -70,20 +84,23 @@ async function attemptDelete(remove: RemoveTrack, item: BulkItem) {
   return undefined;
 }
 
-function bulkWorker(remove: RemoveTrack, onDeleted: OnDeleted, failed: DeleteTrackFailure[]) {
+function bulkWorker(remove: RemoveTrack, onDeleted: OnDeleted, onFailed: OnFailed) {
   return async (item: BulkItem): Promise<void> => {
     const failure = await attemptDelete(remove, item);
-    if (failure) failed[item.index] = failure;
+    if (failure) onFailed(item.index, failure);
     else onDeleted(item.trackId);
   };
 }
 
-async function deleteInBatches(items: BulkItem[], proceed: BatchRun, worker: BulkWorker) {
+async function deleteInBatches(items: readonly BulkItem[], proceed: BatchRun, worker: BulkWorker) {
   const { succeeded, failed } = await runBounded(items, BULK_DELETE_CONCURRENCY, worker, proceed);
   return succeeded.length + failed.length;
 }
 
-type CleanupState = { failed: boolean; warn: LibraryWarn };
+interface CleanupState {
+  failed: boolean;
+  warn: LibraryWarn;
+}
 function guardCleanup(state: CleanupState, trackId: TrackId, step: () => void): void {
   try {
     step();
@@ -124,7 +141,11 @@ function resyncTrackCaches(queryClient: QueryClient): void {
   );
 }
 
-function summarizeRun(ids: TrackId[], outcome: Outcome, cancelled: boolean): DeleteTracksResult {
+function summarizeRun(
+  ids: readonly TrackId[],
+  outcome: Outcome,
+  cancelled: boolean,
+): DeleteTracksResult {
   return {
     deleted: outcome.sent - outcome.failures.length,
     requested: ids.length,
@@ -150,7 +171,7 @@ async function runBulkDelete(
   acquisition: LibraryAcquisition,
   pinned: PinnedStore,
   handle: RunHandle,
-  trackIds: TrackId[],
+  trackIds: readonly TrackId[],
   port: LibraryPort,
 ): Promise<DeleteTracksResult> {
   const { run, done } = openTimedRun(handle);
@@ -158,7 +179,10 @@ async function runBulkDelete(
   const onDeleted = removeTrackEverywhere(queryClient, acquisition, pinned, handle, cleanup);
   const failures: DeleteTrackFailure[] = [];
   const items = trackIds.map((trackId, index) => ({ trackId, index }));
-  const worker = bulkWorker((id) => deleteOne(port, id), onDeleted, failures);
+  function onFailed(index: number, failure: DeleteTrackFailure): void {
+    failures[index] = failure;
+  }
+  const worker = bulkWorker((id) => deleteOne(port, id), onDeleted, onFailed);
   const sent = await deleteInBatches(items, run, worker).finally(done);
   if (cleanup.failed && handle.inStartingSession()) resyncTrackCaches(queryClient);
   return summarizeRun(trackIds, { sent, failures: failures.filter(Boolean) }, handle.stopped());
@@ -186,12 +210,16 @@ function logBulkFailure(warn: LibraryWarn) {
     logTrackMutationFailure(warn, 'delete track', deleteEndpoint, trackId, error);
 }
 
-function dominantFailure(failures: DeleteTrackFailure[]): LibraryFailure {
+function dominantFailure(failures: readonly DeleteTrackFailure[]): LibraryFailure {
   const kinds = failures.map(({ error }) => apiFailureClassOf(error));
   return kinds.includes('auth') ? 'auth' : (kinds[0] ?? 'unknown');
 }
 
-function bulkFailureMessage(requested: number, deleted: number, failures: DeleteTrackFailure[]) {
+function bulkFailureMessage(
+  requested: number,
+  deleted: number,
+  failures: readonly DeleteTrackFailure[],
+) {
   const tail = failureTail(dominantFailure(failures));
   return `${requested - deleted} of ${requested} tracks could not be removed. ${tail}`;
 }
@@ -220,7 +248,7 @@ const KEYS_A_FAILED_RUN_LEAVES_UNKNOWN = [
 ];
 
 const LOGGED_TRACK_IDS = 20;
-function logBulkRunFailure(warn: LibraryWarn, error: unknown, trackIds: TrackId[]): void {
+function logBulkRunFailure(warn: LibraryWarn, error: unknown, trackIds: readonly TrackId[]): void {
   warn('[library] bulk delete failed', {
     requested: trackIds.length,
     trackIds: trackIds.slice(0, LOGGED_TRACK_IDS),
@@ -229,7 +257,7 @@ function logBulkRunFailure(warn: LibraryWarn, error: unknown, trackIds: TrackId[
 }
 
 function recoverFailedBulkRun(queryClient: QueryClient, port: LibraryPort) {
-  return (error: Error, trackIds: TrackId[]): void => {
+  return (error: Error, trackIds: readonly TrackId[]): void => {
     refetchWithoutEvent(queryClient, KEYS_A_FAILED_RUN_LEAVES_UNKNOWN);
     logBulkRunFailure(port.warn, error, trackIds);
     port.showFailure(deleteFailedAlert('library.delete_tracks', BULK_RUN_FAILED, error));
@@ -251,7 +279,7 @@ export function useDeleteTracks() {
   const acquisition = useLibraryAcquisition();
   return useAppMutation({
     ...guardedMutationOptions({
-      mutationFn: (trackIds: TrackId[]) =>
+      mutationFn: (trackIds: readonly TrackId[]) =>
         runBulkDelete(queryClient, acquisition, pinned, startRun(), trackIds, port),
       onSuccess: (summary: DeleteTracksResult) => reportBulkOutcome(port, summary),
       onError: recoverFailedBulkRun(queryClient, port),
@@ -260,7 +288,10 @@ export function useDeleteTracks() {
   });
 }
 
-type RemovedTrack = { placements: TrackCachePlacement[]; status: TrackStatus | undefined };
+interface RemovedTrack {
+  placements: readonly TrackCachePlacement[];
+  status: TrackStatus | undefined;
+}
 
 function forgetTrack(
   queryClient: QueryClient,

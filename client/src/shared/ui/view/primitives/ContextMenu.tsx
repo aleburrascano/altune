@@ -8,21 +8,21 @@ import { resolveMenuPlacement, type MenuAnchor } from '@shared/ui/core/primitive
 import { useTheme } from '@shared/ui/view/theme/useTheme';
 import { radius, spacing } from '@shared/ui/core/theme/tokens';
 
-export type ContextMenuItem = {
+export interface ContextMenuItem {
   label: string;
   onPress: () => void;
   tone?: 'default' | 'danger';
   disabled?: boolean;
-};
+}
 
-type ContextMenuProps = {
+interface ContextMenuProps {
   visible: boolean;
-  items: ContextMenuItem[];
+  items: readonly ContextMenuItem[];
   onClose: () => void;
   anchorRight?: number;
   anchorTop?: number;
   anchor?: MenuAnchor | undefined;
-};
+}
 
 export function ContextMenu({
   visible,

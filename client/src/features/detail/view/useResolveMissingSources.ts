@@ -46,7 +46,10 @@ function sameArtist(entity: DiscoveryResult, other: DiscoveryResult): boolean {
   );
 }
 
-function findMatch(entity: DiscoveryResult, candidates: DiscoveryResult[]): DiscoveryResult | null {
+function findMatch(
+  entity: DiscoveryResult,
+  candidates: readonly DiscoveryResult[],
+): DiscoveryResult | null {
   const titleNorm = normalizeForCompare(entity.title);
   const matches = (r: DiscoveryResult) =>
     r.kind === entity.kind && normalizeForCompare(r.title) === titleNorm && sameArtist(entity, r);
@@ -63,7 +66,10 @@ function withSourcesFrom(entity: DiscoveryResult, match: DiscoveryResult | null)
   };
 }
 
-type Resolution = { resolved: DiscoveryResult; isResolving: boolean };
+interface Resolution {
+  resolved: DiscoveryResult;
+  isResolving: boolean;
+}
 
 export function useResolveMissingSources(entity: DiscoveryResult): Resolution {
   const needsSources = entity.sources.length === 0;

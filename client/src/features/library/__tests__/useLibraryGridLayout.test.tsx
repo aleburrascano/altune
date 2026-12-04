@@ -85,7 +85,9 @@ function renderPlaylists() {
   );
 }
 
-type MeasuredLayout = { width: number };
+interface MeasuredLayout {
+  width: number;
+}
 
 function measure(gridTestId: string, { width }: MeasuredLayout) {
   fireEvent(screen.getByTestId(gridTestId), 'layout', {

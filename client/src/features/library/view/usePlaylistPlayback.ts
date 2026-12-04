@@ -7,11 +7,11 @@ import {
 } from '@shared/catalog';
 type QueueControls = Pick<LibraryQueueControls, 'playFromList' | 'shuffleFromList'>;
 
-type PlaylistPlayback = {
+interface PlaylistPlayback {
   play: () => void;
   shuffle: () => void;
   playFrom: (trackId: TrackId) => void;
-};
+}
 
 export function usePlaylistPlayback(
   playlistId: PlaylistId,

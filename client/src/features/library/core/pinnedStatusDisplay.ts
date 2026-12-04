@@ -1,6 +1,6 @@
 import type { PinnedStatus } from '@features/library/core/offlineTypes';
 
-type PinnedStatusDisplay = {
+interface PinnedStatusDisplay {
   a11ySuffix: string;
   icon: {
     kind: 'downloaded' | 'downloading' | 'failed';
@@ -8,7 +8,7 @@ type PinnedStatusDisplay = {
     testIdPrefix: string;
   } | null;
   menu: { label: string; action: 'pin' | 'unpin' };
-};
+}
 
 const NEVER_DOWNLOADED: PinnedStatusDisplay = {
   a11ySuffix: '',

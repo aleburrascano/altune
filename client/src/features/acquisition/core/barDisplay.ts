@@ -13,7 +13,7 @@ export interface BarDisplay {
   heading: string;
 }
 
-export function deriveBarDisplay(items: DownloadEntry[]): BarDisplay {
+export function deriveBarDisplay(items: readonly DownloadEntry[]): BarDisplay {
   const phase = aggregatePhase(items) ?? 'finding';
   const inFlight = items.filter(isInFlight);
   const failed = items.filter((i) => i.phase === 'failed').length;

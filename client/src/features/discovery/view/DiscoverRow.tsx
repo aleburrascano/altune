@@ -29,15 +29,23 @@ import {
   usePreviewPlayback,
   type PreviewPlayback,
 } from '@features/discovery/view/usePreviewPlayback';
-type DiscoverRowProps = {
+interface DiscoverRowProps {
   result: DiscoveryResult;
   position: number;
   onPress: ResultTapHandler;
-};
+}
 
-type RowItemProps = { item: DiscoveryResult; position: number };
-type RowArtworkProps = { item: DiscoveryResult };
-type RowTextProps = { title: string; secondary: string };
+interface RowItemProps {
+  item: DiscoveryResult;
+  position: number;
+}
+interface RowArtworkProps {
+  item: DiscoveryResult;
+}
+interface RowTextProps {
+  title: string;
+  secondary: string;
+}
 type RowBodyProps = RowItemProps & { secondary: string };
 type RowTapArgs = RowBodyProps & { onPress: ResultTapHandler };
 type RowTappableProps = RowTapArgs & { children: ReactNode };
@@ -45,7 +53,10 @@ type RowTapProps = Pick<
   ComponentProps<typeof Tappable>,
   'action' | 'testID' | 'onPress' | 'accessibilityRole' | 'accessibilityLabel'
 >;
-type RowPreviewProps = { preview: PreviewPlayback; position: number };
+interface RowPreviewProps {
+  preview: PreviewPlayback;
+  position: number;
+}
 type ShownPreview = Extract<PreviewPlayback, { hasPreview: true }>;
 type FavoriteTarget = FavoriteButtonProps['target'];
 type IconButtonProps = ComponentProps<typeof IconButton>;

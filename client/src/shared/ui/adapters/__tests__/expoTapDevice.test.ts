@@ -1,6 +1,9 @@
 import { createExpoTapDevice, type HapticsLib } from '@shared/ui';
 
-type FakeHaptics = { haptics: HapticsLib; calls: string[] };
+interface FakeHaptics {
+  haptics: HapticsLib;
+  calls: string[];
+}
 
 function fakeHaptics(): FakeHaptics {
   const calls: string[] = [];

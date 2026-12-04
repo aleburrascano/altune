@@ -17,7 +17,7 @@ import { libraryKeys, STALE } from '@shared/query';
 import { useLibraryPort } from '@features/library/view/LibraryProvider';
 
 interface GroupPage<T> {
-  items: T[];
+  items: readonly T[];
 }
 
 interface PagedGroupQueryOptions<T> {
@@ -34,7 +34,11 @@ interface PagedGroupQueryOptions<T> {
 
 type PagedQuery<T> = UseInfiniteQueryResult<InfiniteData<GroupPage<T>>>;
 
-function nextPageOffset<T>(lastPage: GroupPage<T>, _pages: GroupPage<T>[], lastOffset: number) {
+function nextPageOffset<T>(
+  lastPage: GroupPage<T>,
+  _pages: readonly GroupPage<T>[],
+  lastOffset: number,
+) {
   return nextGroupPageOffset(lastPage.items.length, lastOffset);
 }
 

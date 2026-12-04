@@ -11,13 +11,13 @@ import {
 import { asAcquisitionFailure, type AcquisitionFailure } from '@features/acquisition/core/errors';
 import type { AcquisitionPort } from '@features/acquisition/ports/ports';
 
-export type RetryOptions<TContext extends object> = {
+export interface RetryOptions<TContext extends object> {
   action: string;
   entryPoint: RetryEntryPoint | undefined;
   mutationKey?: MutationKey;
   onMutate: (trackId: TrackId) => TContext;
   onError: (failure: AcquisitionFailure, trackId: TrackId, context: TContext) => void;
-};
+}
 
 async function sendRetry(
   port: AcquisitionPort,

@@ -122,16 +122,19 @@ export function appMutationCache(): MutationCache {
 
 const NO_KEYS: readonly QueryKey[] = [];
 
-type ErrorAlert = { title: string; message: string };
+interface ErrorAlert {
+  title: string;
+  message: string;
+}
 
-type BaseOptions<TData, TVariables> = {
+interface BaseOptions<TData, TVariables> {
   action: string;
   queryKey: QueryKey;
   mutationFn: (variables: TVariables) => Promise<TData>;
   invalidate?: (variables: TVariables) => readonly QueryKey[];
   alertOnError?: (variables: TVariables, error: Error) => ErrorAlert;
   onSuccess?: (data: TData, variables: TVariables) => void;
-};
+}
 
 export type OptimisticMutationOptions<TData, TVariables, TCache> = BaseOptions<
   TData,
@@ -141,7 +144,10 @@ export type OptimisticMutationOptions<TData, TVariables, TCache> = BaseOptions<
   revertOptimistic: (current: TCache, variables: TVariables, previous: TCache) => TCache;
 };
 
-type Snapshot<TCache> = { previous: TCache | undefined; epoch: number };
+interface Snapshot<TCache> {
+  previous: TCache | undefined;
+  epoch: number;
+}
 
 type SuccessCallback<TData, TVariables, TCache> = (
   settled: TData,

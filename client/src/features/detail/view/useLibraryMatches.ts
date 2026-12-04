@@ -11,8 +11,11 @@ import { DETAIL_LIST_CAP } from '@features/detail/core/contentStatus';
 const LOOKUP_LIMIT = 200;
 const LOOKUP_MAX_PAGES = 5;
 
-type Lookup = { items: TrackResponse[]; complete: boolean };
-export type LibraryMatches = TrackResponse[] & { complete?: boolean };
+interface Lookup {
+  items: readonly TrackResponse[];
+  complete: boolean;
+}
+export type LibraryMatches = readonly TrackResponse[] & { complete?: boolean };
 
 async function fetchLookup(port: DetailPort, q: string, signal?: AbortSignal): Promise<Lookup> {
   const items: TrackResponse[] = [];
@@ -36,8 +39,8 @@ function useLibraryLookup(search: string): Lookup {
   return lookup ?? { items: [], complete: !isError };
 }
 
-function withCompleteness(matches: TrackResponse[], complete: boolean): LibraryMatches {
-  return Object.assign(matches, { complete });
+function withCompleteness(matches: readonly TrackResponse[], complete: boolean): LibraryMatches {
+  return Object.assign([...matches], { complete });
 }
 
 export function useLibraryTracksForAlbum(

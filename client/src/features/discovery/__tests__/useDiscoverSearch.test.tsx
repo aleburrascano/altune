@@ -29,7 +29,11 @@ const EVENTS = EVENT_ROUTES;
 const TWO_REQUESTS = 2;
 const THIRD_PAGE_OFFSET = SEARCH_PAGE_SIZE + SEARCH_PAGE_SIZE;
 
-type SentRequest = { path: string; query: string; headers: Record<string, string> };
+interface SentRequest {
+  path: string;
+  query: string;
+  headers: Record<string, string>;
+}
 
 function searchRequests(): SentRequest[] {
   return recordedRequests<SentRequest>().filter(

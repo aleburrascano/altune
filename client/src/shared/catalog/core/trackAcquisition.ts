@@ -20,8 +20,12 @@ export function isFailed<S extends MaybeStatus>(status: S): status is S & 'faile
   return status === 'failed';
 }
 
-type CarriesStatus = { acquisition_status: AcquisitionStatus };
-type CarriesFailedStatus = { acquisition_status: 'failed' };
+interface CarriesStatus {
+  readonly acquisition_status: AcquisitionStatus;
+}
+interface CarriesFailedStatus {
+  readonly acquisition_status: 'failed';
+}
 
 export function isFailedTrack<T extends CarriesStatus>(
   track: T,
@@ -37,14 +41,19 @@ export type AcquisitionTransition =
   Required<PendingAcquisition> | Required<ReadyAcquisition> | Required<FailedAcquisition>;
 
 type TrackStatusOf<T extends AcquisitionTransition> = T extends unknown
-  ? { acquisitionStatus: T['acquisition_status']; failureMessage: T['failure_message'] }
+  ? {
+      readonly acquisitionStatus: T['acquisition_status'];
+      readonly failureMessage: T['failure_message'];
+    }
   : never;
 
 export type WireTrackStatus = TrackStatusOf<AcquisitionTransition>;
 
 export type TrackStatus =
-  | Exclude<WireTrackStatus, { acquisitionStatus: 'failed' }>
-  | (Extract<WireTrackStatus, { acquisitionStatus: 'failed' }> & { retryable?: boolean });
+  | Exclude<WireTrackStatus, { readonly acquisitionStatus: 'failed' }>
+  | (Extract<WireTrackStatus, { readonly acquisitionStatus: 'failed' }> & {
+      readonly retryable?: boolean;
+    });
 
 export function toPending(): Required<PendingAcquisition> {
   return { acquisition_status: 'pending', failure_reason: null, failure_message: null };

@@ -13,10 +13,10 @@ export type DiscoveryEventType =
 
 export type EventPayload = JsonObject;
 
-export type DiscoveryEvent = {
+export interface DiscoveryEvent {
   type: DiscoveryEventType;
   search_id?: string | undefined;
   event_id?: string | undefined;
   client_occurred_at?: string | undefined;
   payload?: EventPayload;
-};
+}

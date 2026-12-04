@@ -22,19 +22,19 @@ import type {
 } from '@features/discovery/ports/ports';
 
 export interface UnreleasedHitsViewProps {
-  hits: UnreleasedSearchHit[];
+  hits: readonly UnreleasedSearchHit[];
   limit?: number;
 }
 
 type UnreleasedHitsView = ComponentType<UnreleasedHitsViewProps>;
 
-type DiscoveryDeps = {
+interface DiscoveryDeps {
   discover: DiscoverPort;
   favorites: FavoritesPort;
   searchState: SearchStateStore;
   unreleasedHits: UnreleasedHitsView;
   clearHistory: ClearHistoryMutation;
-};
+}
 
 type DiscoveryContextValue = DiscoveryDeps & {
   favoriteLanes: FavoriteLanes;

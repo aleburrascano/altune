@@ -2,12 +2,12 @@ import { act, renderHook } from '@testing-library/react-native';
 
 import { useSingleFlightAction } from '@features/playlists/view/useSingleFlightAction';
 
-type Props = {
+interface Props {
   open: boolean;
   resolve: () => Promise<string[]>;
   onResolveError?: (error: unknown) => void;
   onClose: () => void;
-};
+}
 
 function setup(
   resolve: () => Promise<string[]>,

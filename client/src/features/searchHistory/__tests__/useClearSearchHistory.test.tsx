@@ -36,7 +36,11 @@ const BAD_GATEWAY = {
 };
 const BAD_REQUEST = { status: 400, json: { error: { code: 'bad_request', message: 'boom' } } };
 
-type WireRequest = { method: string; path: string; headers: Record<string, string> };
+interface WireRequest {
+  method: string;
+  path: string;
+  headers: Record<string, string>;
+}
 
 function clearRequests(): WireRequest[] {
   return __http.requests.filter((r: WireRequest) => `${r.method} ${r.path}` === CLEAR);

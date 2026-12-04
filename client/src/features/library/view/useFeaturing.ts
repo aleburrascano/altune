@@ -18,8 +18,8 @@ export function parseDeezerIdParam(raw: string | undefined): number | null {
   return Number.isSafeInteger(id) ? id : null;
 }
 
-export function parseStringParam(raw: string | string[] | undefined): string | null {
-  const first = Array.isArray(raw) ? raw[0] : raw;
+export function parseStringParam(raw: string | readonly string[] | undefined): string | null {
+  const first = typeof raw === 'object' ? raw[0] : raw;
   return first === undefined || first.length === 0 ? null : first;
 }
 
@@ -57,10 +57,10 @@ type DetailPath = FeaturingDetailRoute;
 
 type SetBusy = (busy: boolean) => void;
 
-type ExploreArtist = {
+interface ExploreArtist {
   explore: (artist: string, detailPath: DetailPath) => Promise<void>;
   exploring: boolean;
-};
+}
 
 function exploreFailureAlert(artist: string, error: unknown): FailureAlert {
   const lead = `Could not search for ${artist}.`;
@@ -96,12 +96,12 @@ async function searchTopMatch(
   return res.results[0];
 }
 
-type OpenTopMatch = {
+interface OpenTopMatch {
   port: LibraryPort;
   artist: string;
   detailPath: DetailPath;
   navigator: Navigator;
-};
+}
 
 async function openTopMatch({ port, artist, detailPath, navigator }: OpenTopMatch): Promise<void> {
   try {

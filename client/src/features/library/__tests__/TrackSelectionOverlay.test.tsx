@@ -169,7 +169,7 @@ describe('track selection reconciles against the live track list (#791)', () => 
     rerenderWith(next);
 
     fireEvent.press(screen.getByTestId('selection-select-all'));
-    expect(controller.selection.ids.sort()).toEqual(['a', 'd']);
+    expect([...controller.selection.ids].sort()).toEqual(['a', 'd']);
     expect(screen.getByTestId('selection-count')).toHaveTextContent('2 selected');
     expect(controller.allSelected(next)).toBe(true);
 

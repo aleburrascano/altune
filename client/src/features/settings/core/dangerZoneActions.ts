@@ -6,15 +6,15 @@ import type { RemoveDownloads } from '@features/settings/core/removeDownloads';
 
 export type DangerZoneActionKey = 'downloads' | 'history' | 'sign-out';
 
-export type ClearHistoryState = {
+export interface ClearHistoryState {
   isPending: boolean;
   isError: boolean;
   isSuccess: boolean;
   error: unknown;
   mutate: () => void;
-};
+}
 
-type DangerZoneAction = {
+interface DangerZoneAction {
   key: DangerZoneActionKey;
   row: {
     testID: string;
@@ -31,7 +31,7 @@ type DangerZoneAction = {
     confirmLabel: string;
     onConfirm: () => void;
   };
-};
+}
 
 function removeDownloadsBody(downloadCount: number, downloadSize: string): string {
   if (downloadCount === 0) {

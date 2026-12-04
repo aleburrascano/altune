@@ -20,7 +20,10 @@ const BAD_GATEWAY = 502;
 const OLD_HISTORY = { items: [{ query: 'old' }] };
 const OTHER_KEY = ['unrelated'];
 
-type Retry = { retry: number | false; retryDelay: number };
+interface Retry {
+  retry: number | false;
+  retryDelay: number;
+}
 
 let queryClient: QueryClient;
 
@@ -36,7 +39,9 @@ afterEach(() => {
   queryClient.clear();
 });
 
-type WrapperProps = { children: React.ReactNode };
+interface WrapperProps {
+  children: React.ReactNode;
+}
 
 function WithQueryClient({ children }: WrapperProps) {
   return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;

@@ -36,10 +36,10 @@ import type {
 type SlotBuilders = Pick<AsyncSectionProps, 'skeleton' | 'error' | 'empty'>;
 
 interface SearchData {
-  results: DiscoveryResult[];
+  results: readonly DiscoveryResult[];
   query_norm?: string;
   top_result?: DiscoveryResult | undefined;
-  sections?: ResultSection[];
+  sections?: readonly ResultSection[];
 }
 
 type ResultsProps = Omit<
@@ -47,7 +47,7 @@ type ResultsProps = Omit<
   'searchData' | 'unreleased' | 'resultsIncomplete' | 'searchError' | 'refreshFailed'
 > & {
   searchData: SearchData | undefined;
-  unreleased?: UnreleasedSearchHit[] | undefined;
+  unreleased?: readonly UnreleasedSearchHit[] | undefined;
   resultsIncomplete?: boolean | undefined;
   searchError?: unknown;
   refreshFailed?: boolean | undefined;
@@ -107,10 +107,10 @@ function slotsFor(props: DiscoverBodyProps): SlotBuilders {
   };
 }
 
-const NO_HITS: UnreleasedSearchHit[] = [];
-const NO_RESULTS: DiscoveryResult[] = [];
+const NO_HITS: readonly UnreleasedSearchHit[] = [];
+const NO_RESULTS: readonly DiscoveryResult[] = [];
 
-function hitsOf(props: DiscoverBodyProps): UnreleasedSearchHit[] {
+function hitsOf(props: DiscoverBodyProps): readonly UnreleasedSearchHit[] {
   return props.results.unreleased ?? NO_HITS;
 }
 

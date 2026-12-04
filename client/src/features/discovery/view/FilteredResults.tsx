@@ -15,7 +15,7 @@ export function FilteredResults({
   common,
 }: {
   kind: DiscoveryKind;
-  results: DiscoveryResult[];
+  results: readonly DiscoveryResult[];
   common: ResultsCommonProps;
 }): ReactElement {
   const items = results.filter((r) => r.kind === kind);

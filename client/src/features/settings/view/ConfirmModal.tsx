@@ -3,7 +3,7 @@ import type { ComponentType, ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, IconBadge, Text, radius, spacing, useTheme, ModalFrame } from '@shared/ui';
-type ConfirmModalProps = {
+interface ConfirmModalProps {
   visible: boolean;
   title: string;
   body: string;
@@ -12,7 +12,7 @@ type ConfirmModalProps = {
   onConfirm: () => void;
   onClose: () => void;
   testID: string;
-};
+}
 
 export function ConfirmModal({
   visible,

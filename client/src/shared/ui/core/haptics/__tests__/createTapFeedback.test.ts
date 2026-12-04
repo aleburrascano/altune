@@ -1,6 +1,9 @@
 import { createTapFeedback, tapFeedback, type TapDevice } from '@shared/ui';
 
-type RecordingDevice = { device: TapDevice; calls: string[] };
+interface RecordingDevice {
+  device: TapDevice;
+  calls: string[];
+}
 
 function recordingDevice(): RecordingDevice {
   const calls: string[] = [];

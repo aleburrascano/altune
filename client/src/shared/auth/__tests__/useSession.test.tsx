@@ -25,7 +25,11 @@ const { pinnedStore } = testOffline;
 const __fs = fileSystemDouble;
 
 type Listener = (event: AuthChangeEvent, session: Session | null) => void;
-type Subscription = { listener: Listener; unsubscribe: jest.Mock; active: boolean };
+interface Subscription {
+  listener: Listener;
+  unsubscribe: jest.Mock;
+  active: boolean;
+}
 
 function installAuth() {
   const getSession = jest.fn();

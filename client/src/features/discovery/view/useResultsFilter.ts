@@ -3,10 +3,10 @@ import type { DiscoveryKind } from '@shared/catalog';
 
 export type ResultsFilter = 'all' | 'unreleased' | DiscoveryKind;
 
-type ResultsFilterState = {
+interface ResultsFilterState {
   filter: ResultsFilter;
   setFilter: Dispatch<SetStateAction<ResultsFilter>>;
-};
+}
 
 export function useResultsFilter(committedQuery: string): ResultsFilterState {
   const [filter, setFilter] = useState<ResultsFilter>('all');

@@ -6,12 +6,12 @@ import { useReduceMotion } from '@shared/ui/view/motion/useMotion';
 import { radius as radiusTokens } from '@shared/ui/core/theme/tokens';
 import { useTheme } from '@shared/ui/view/theme/useTheme';
 
-export type SkeletonProps = {
+export interface SkeletonProps {
   width?: DimensionValue;
   height?: number;
   radius?: number;
   style?: StyleProp<ViewStyle>;
-};
+}
 
 export function Skeleton({
   width = '100%',

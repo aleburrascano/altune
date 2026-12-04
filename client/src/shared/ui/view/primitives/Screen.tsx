@@ -10,12 +10,12 @@ import { spacing } from '@shared/ui/core/theme/tokens';
 
 export const SCREEN_HORIZONTAL_PADDING = spacing.lg;
 
-export type ScreenProps = {
+export interface ScreenProps {
   children: ReactNode;
   padded?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
-};
+}
 
 export function Screen({ children, padded = true, style, testID }: ScreenProps) {
   const theme = useTheme();

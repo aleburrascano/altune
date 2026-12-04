@@ -2,7 +2,7 @@ import type { FeaturedArtist, PlaybackTrack } from '@shared/catalog';
 import type { QueueSource } from '@features/player/core/queueTypes';
 import type { ActionSheetOption } from '@shared/ui';
 
-export type QueueItem = {
+export interface QueueItem {
   trackIndex: number;
   queueIndex: number;
   title: string;
@@ -10,7 +10,7 @@ export type QueueItem = {
   artworkUrl: string | null;
   durationSeconds: number | undefined;
   featuredArtists: readonly FeaturedArtist[] | undefined;
-};
+}
 
 export function formatSeconds(sec: number | undefined): string {
   if (sec == null || sec === 0) return '';
@@ -42,12 +42,12 @@ export function buildUpNextItems(
   });
 }
 
-export type QueueMenuContext = {
+export interface QueueMenuContext {
   currentIndex: number;
   queueLength: number;
   moveQueueItem: (from: number, to: number) => void;
   removeFromQueue: (queueIndex: number) => void;
-};
+}
 
 function moveOptions(queueIndex: number, ctx: QueueMenuContext): ActionSheetOption[] {
   const firstUpNext = ctx.currentIndex + 1;

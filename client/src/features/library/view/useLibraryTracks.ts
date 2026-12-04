@@ -43,14 +43,14 @@ function logPollFailure(warn: LibraryWarn, offset: number, cause: unknown) {
 
 type FallbackHandler = (failure: LibraryFailure, loaded: number) => void;
 
-type LoadedPagesFallback = {
+interface LoadedPagesFallback {
   warn: LibraryWarn;
-  tracks: TrackResponse[];
+  tracks: readonly TrackResponse[];
   onFallback: FallbackHandler | undefined;
-};
+}
 
 function loadedPagesOnFailure({ warn, tracks, onFallback }: LoadedPagesFallback) {
-  return (error: unknown): TrackResponse[] => {
+  return (error: unknown): readonly TrackResponse[] => {
     warn('[library] whole-library fetch failed; using loaded pages', {
       loaded: tracks.length,
       ...failureLogFields(error),
@@ -153,9 +153,15 @@ function usePendingPoll(state: PollState, query: string, sort: LibrarySort) {
   }, [state, query, sort, queryClient, port]);
 }
 
-type LoadedPages = { pages: ListTracksResponse[] };
+interface LoadedPages {
+  pages: readonly ListTracksResponse[];
+}
 
-type LoadedTracks = { tracks: TrackResponse[]; total: number; anyPending: boolean };
+interface LoadedTracks {
+  tracks: readonly TrackResponse[];
+  total: number;
+  anyPending: boolean;
+}
 
 function loadedTracks(loaded: LoadedPages | undefined): LoadedTracks {
   if (loaded === undefined) return { tracks: [], total: 0, anyPending: false };
@@ -218,7 +224,7 @@ export function useLibraryTracks(query: string, sort: LibrarySort, enabled: bool
       fetchNextPage,
       refetch,
     }),
-    loadAll: (onFallback?: FallbackHandler): Promise<TrackResponse[]> =>
+    loadAll: (onFallback?: FallbackHandler): Promise<readonly TrackResponse[]> =>
       queryClient
         .fetchQuery({
           queryKey: libraryKeys.tracksAll(query, sort),

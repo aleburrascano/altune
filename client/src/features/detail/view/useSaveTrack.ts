@@ -41,16 +41,19 @@ import { failedTrackStatus } from '@features/detail/core/failedStatus';
 import type { OwnedTrack } from '@features/detail/core/ownedTrack';
 import { useRetryTrack, type RetryTrack } from '@features/detail/view/useRetryTrack';
 
-type SaveContext = { optimisticId: TrackId; identity: string | null };
+interface SaveContext {
+  optimisticId: TrackId;
+  identity: string | null;
+}
 
 type SaveMutation = UseMutationResult<TrackResponse, Error, CreateTrackRequest, SaveContext>;
 
-export type SaveTrack = {
+export interface SaveTrack {
   mutate: SaveMutation['mutate'];
   mutateAsync: SaveMutation['mutateAsync'];
   isPending: boolean;
   failure: SaveFailure | null;
-};
+}
 
 const SAVE_ACTION = 'save this track';
 const REMEMBERED_FAILURE_TITLE = "Couldn't save this track";
@@ -201,11 +204,11 @@ export function useSaveTrack(): SaveTrack {
   };
 }
 
-export type TrackSave = {
+export interface TrackSave {
   state: SaveState;
   failure: SaveFailure | null;
   onSave: () => void;
-};
+}
 
 function failureState(failure: SaveFailure): Exclude<SaveState, 'disabled'> {
   return failure.isRetryable ? 'failed' : 'rejected';
@@ -232,14 +235,16 @@ function deriveState(
   return saveControlState(owned);
 }
 
-type SaveDeps = {
+interface SaveDeps {
   owned: OwnedTrack | null;
   track: DiscoveryResult;
   save: SaveTrack;
   retry: RetryTrack;
-};
+}
 
-type Release = { onSettled: () => void };
+interface Release {
+  onSettled: () => void;
+}
 type Guarded = (action: (release: Release) => void) => void;
 
 function useLatch(): Guarded {

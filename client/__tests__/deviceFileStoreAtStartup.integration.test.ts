@@ -1,9 +1,9 @@
 const THEME_URI = 'file:///document/preferences/theme.json';
 
-type FsDouble = {
+interface FsDouble {
   seedFile(uri: string, contents: string): void;
   readFile(uri: string): string | undefined;
-};
+}
 
 function freshApp<T>(start: (fs: FsDouble) => T): T {
   let result!: T;

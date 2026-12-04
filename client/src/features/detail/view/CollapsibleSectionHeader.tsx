@@ -6,13 +6,13 @@ import { ChevronDown, ChevronRight } from 'lucide-react-native';
 import { Tappable, Text, minInteractiveHeight, spacing, useTheme } from '@shared/ui';
 import { sharedStyles } from '@features/detail/view/detailStyles';
 
-export type CollapsibleSectionHeaderProps = {
+export interface CollapsibleSectionHeaderProps {
   label: string;
   expanded: boolean;
   onToggle?: () => void;
   testID?: string;
   accessibilityLabel?: string;
-};
+}
 
 function HeaderLabel({ label }: { label: string }): ReactElement {
   return (

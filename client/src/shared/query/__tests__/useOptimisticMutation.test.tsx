@@ -14,14 +14,19 @@ import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
-type SentRequest = { path: string; body: string };
+interface SentRequest {
+  path: string;
+  body: string;
+}
 
 beforeEach(async () => {
   await signInTestUser();
   __http.reply(EVENT_ROUTES, { status: 202 });
 });
 
-type Counter = { count: number };
+interface Counter {
+  count: number;
+}
 const KEY = ['counter'] as const;
 const OTHER_KEY = ['other'] as const;
 
@@ -322,7 +327,9 @@ describe('useOptimisticMutation(): session fencing', () => {
 });
 
 describe('session fencing of the request and its callbacks', () => {
-  type Counter = { count: number };
+  interface Counter {
+    count: number;
+  }
   const USER_B_COUNTER: Counter = { count: 99 };
 
   function newClient(): ObservedQueryClient {

@@ -242,19 +242,19 @@ describe('useFavorites(): optimistic toggle', () => {
   });
 });
 
-type HeldRequest = {
+interface HeldRequest {
   method: 'PUT' | 'DELETE';
   arrive: () => Promise<void>;
   fail: () => void;
   timeOutAfterApplying: () => Promise<void>;
-};
+}
 
-type ServerDouble = {
+interface ServerDouble {
   port: FavoritesPort;
   held: HeldRequest[];
   maxInFlight: () => number;
   isSaved: () => Promise<boolean>;
-};
+}
 
 const tapped: FavoriteTarget = {
   kind: 'track',

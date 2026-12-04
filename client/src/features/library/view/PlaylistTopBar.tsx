@@ -37,7 +37,10 @@ function OptionsButton(props: { onPress: () => void }): ReactElement {
   );
 }
 
-type BackHeaderProps = { router: DetailProps['router']; onOptions: () => void };
+interface BackHeaderProps {
+  router: DetailProps['router'];
+  onOptions: () => void;
+}
 
 function PlaylistBackHeader(props: BackHeaderProps): ReactElement {
   const onBack = (): void => goBackOrToLibrary(props.router);

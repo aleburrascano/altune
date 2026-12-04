@@ -29,7 +29,11 @@ import type { PlayerNavigation } from '@features/player/ports/ports';
 type Transport = ReturnType<typeof usePlaybackTransport>;
 type Theme = ReturnType<typeof useTheme>;
 
-type Flags = { isError: boolean; isEnded: boolean; isPreview: boolean };
+interface Flags {
+  isError: boolean;
+  isEnded: boolean;
+  isPreview: boolean;
+}
 
 function statusLine(
   { isError, isEnded, isPreview }: Flags,
@@ -65,12 +69,12 @@ function RetryOrSkip({ hasNext, onSkip }: { hasNext: boolean; onSkip: () => void
   );
 }
 
-type ErrorControlProps = {
+interface ErrorControlProps {
   errorKind: Transport['errorKind'];
   hasNext: boolean;
   onRetry: () => void;
   onSkip: () => void;
-};
+}
 
 function ErrorControl({ errorKind, hasNext, onRetry, onSkip }: ErrorControlProps) {
   if (canRetryPlaybackError(errorKind))
@@ -85,7 +89,9 @@ function ErrorControl({ errorKind, hasNext, onRetry, onSkip }: ErrorControlProps
   return <RetryOrSkip hasNext={hasNext} onSkip={onSkip} />;
 }
 
-type EmptyBarProps = { barStyle: StyleProp<ViewStyle> };
+interface EmptyBarProps {
+  barStyle: StyleProp<ViewStyle>;
+}
 
 function EmptyBar({ barStyle }: EmptyBarProps) {
   return (
@@ -116,7 +122,11 @@ function BarInfo({ title, line }: { title: string; line: string }) {
   );
 }
 
-type BarHeaderProps = { track: PlaybackTrack; line: string; onOpenPlayer: () => void };
+interface BarHeaderProps {
+  track: PlaybackTrack;
+  line: string;
+  onOpenPlayer: () => void;
+}
 
 function openPlayerLabel(track: PlaybackTrack) {
   return `Open player: ${track.title} by ${track.artist}`;
@@ -149,12 +159,12 @@ function BarHeader({ track, line, onOpenPlayer }: BarHeaderProps) {
   );
 }
 
-type PlayPauseProps = {
+interface PlayPauseProps {
   isPlaying: boolean;
   isEnded: boolean;
   onPlayPause: () => void;
   trackId?: TrackId | undefined;
-};
+}
 
 function playPausePress(p: PlayPauseProps) {
   return {
@@ -236,7 +246,11 @@ function BarMiddle({ transport, theme }: { transport: Transport; theme: Theme })
   );
 }
 
-type ActionsProps = { onLyrics: () => void; onQueue: () => void; onOptions: () => void };
+interface ActionsProps {
+  onLyrics: () => void;
+  onQueue: () => void;
+  onOptions: () => void;
+}
 
 function BarActions({ onLyrics, onQueue, onOptions }: ActionsProps) {
   return (
@@ -266,12 +280,12 @@ function BarActions({ onLyrics, onQueue, onOptions }: ActionsProps) {
   );
 }
 
-type FooterProps = {
+interface FooterProps {
   transport: Transport;
   navigation: PlayerNavigation;
   optionsOpen: boolean;
   setOptionsOpen: (open: boolean) => void;
-};
+}
 
 function BarFooter({ transport, navigation, optionsOpen, setOptionsOpen }: FooterProps) {
   return (

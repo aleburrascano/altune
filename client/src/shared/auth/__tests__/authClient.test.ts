@@ -20,9 +20,15 @@ const TOKEN_SHAPED_SESSION = JSON.stringify({
   refresh_token: 'refresh-token-abc',
 });
 
-type Warning = { message: string; error: unknown };
+interface Warning {
+  message: string;
+  error: unknown;
+}
 
-type RecordingStorage = { storage: AuthClientParts['storage']; warnings: Warning[] };
+interface RecordingStorage {
+  storage: AuthClientParts['storage'];
+  warnings: Warning[];
+}
 
 type MemoryParts = AuthClientParts & { removed: string[] };
 

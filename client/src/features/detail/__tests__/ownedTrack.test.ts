@@ -4,12 +4,12 @@ import { discoveryResultFactory } from '@testing/factories';
 import { playButtonState, splitOwned, toPlaybackQueue } from '@features/detail/core/ownedTrack';
 
 describe('owned playback', () => {
-  type ResultOverrides = {
+  interface ResultOverrides {
     title?: string;
     subtitle?: string | null;
     image_url?: string | null;
     extras?: Record<string, unknown>;
-  };
+  }
 
   function trackResult(overrides: ResultOverrides = {}): DiscoveryResult {
     return discoveryResultFactory.build({

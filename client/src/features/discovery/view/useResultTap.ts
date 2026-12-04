@@ -53,7 +53,10 @@ function resultClickedPayload(
   return { ...resultClickedIdentity(tapped), position: globalIndex >= 0 ? globalIndex : position };
 }
 
-type TapGate = { tryLock: () => boolean; release: () => void };
+interface TapGate {
+  tryLock: () => boolean;
+  release: () => void;
+}
 
 function createTapGate(): TapGate {
   let locked = false;
@@ -69,12 +72,12 @@ function createTapGate(): TapGate {
   };
 }
 
-type ResultClickArgs = {
+interface ResultClickArgs {
   recordEvent: ReturnType<typeof useRecordEvent>;
   searchData: DiscoverySearchResponse | undefined;
   tapped: DiscoveryResult;
   position: number;
-};
+}
 
 function recordResultClicked({ recordEvent, searchData, tapped, position }: ResultClickArgs): void {
   recordEvent.mutate({
@@ -84,13 +87,13 @@ function recordResultClicked({ recordEvent, searchData, tapped, position }: Resu
   });
 }
 
-type TapDeps = {
+interface TapDeps {
   dismissKeyboard: () => void;
   gate: TapGate;
   recordEvent: ReturnType<typeof useRecordEvent>;
   router: Navigator;
   searchData: DiscoverySearchResponse | undefined;
-};
+}
 
 function tapArgs(deps: TapDeps, tapped: DiscoveryResult, position: number): ResultClickArgs {
   return { recordEvent: deps.recordEvent, searchData: deps.searchData, tapped, position };

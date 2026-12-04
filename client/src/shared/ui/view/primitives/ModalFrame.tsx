@@ -13,7 +13,7 @@ export type KeyboardAvoiding = 'padding' | 'none';
 const PLATFORM_KEYBOARD_AVOIDING: KeyboardAvoiding =
   keyboardAvoidingBehavior === 'padding' ? 'padding' : 'none';
 
-type ModalFrameProps = {
+interface ModalFrameProps {
   visible: boolean;
   onClose: () => void;
   closeAction: string;
@@ -22,7 +22,7 @@ type ModalFrameProps = {
   keyboardAvoiding?: KeyboardAvoiding | undefined;
   testID?: string | undefined;
   children: ReactNode;
-};
+}
 
 export function ModalFrame(props: ModalFrameProps): ReactElement {
   const variant = props.variant ?? 'center';
@@ -44,7 +44,12 @@ function modalProps(props: ModalFrameProps, variant: ModalVariant): ComponentPro
   };
 }
 
-type ModalBackdropProps = { onClose: () => void; action: string; label: string; isDimmed: boolean };
+interface ModalBackdropProps {
+  onClose: () => void;
+  action: string;
+  label: string;
+  isDimmed: boolean;
+}
 
 function backdropProps(props: ModalFrameProps, variant: ModalVariant): ModalBackdropProps {
   return {
@@ -62,12 +67,12 @@ function ModalBackdrop({ onClose, action, label, isDimmed }: ModalBackdropProps)
   return <Tappable action={action} style={style} onPress={onClose} {...a11y} />;
 }
 
-type ModalBodyProps = {
+interface ModalBodyProps {
   variant: ModalVariant;
   keyboardAvoiding?: KeyboardAvoiding | undefined;
   testID?: string | undefined;
   children: ReactNode;
-};
+}
 
 type KeyboardProps = ComponentProps<typeof KeyboardAvoidingView>;
 
@@ -98,7 +103,9 @@ function ModalBody({
   );
 }
 
-type CenteredCardProps = { children: ReactNode };
+interface CenteredCardProps {
+  children: ReactNode;
+}
 
 function CenteredCard({ children }: CenteredCardProps): ReactElement {
   const theme = useTheme();

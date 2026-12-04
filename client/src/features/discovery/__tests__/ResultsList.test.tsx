@@ -75,7 +75,9 @@ const WIDE_WIDTH = 1440;
 const FIRST_ITEM = 1;
 const SECOND_ITEM = 2;
 
-type CounterProps = { item: number };
+interface CounterProps {
+  item: number;
+}
 
 function Counter({ item }: CounterProps) {
   const [taps, setTaps] = useState(0);

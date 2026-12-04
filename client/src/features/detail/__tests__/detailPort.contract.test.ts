@@ -12,11 +12,11 @@ const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 const TRACKS_PATH = '/v1/tracks';
 const PAGE_LIMIT = 10;
 
-type RecordedRequest = {
+interface RecordedRequest {
   path: string;
   method: string;
   headers: Record<string, string>;
-};
+}
 
 function newTrack(title: string): CreateTrackRequest {
   return {

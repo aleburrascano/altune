@@ -1,9 +1,9 @@
 type ErrorHandler = (error: unknown, isFatal?: boolean) => void;
 
-type GlobalErrorHandlers = {
+interface GlobalErrorHandlers {
   getGlobalHandler: () => ErrorHandler;
   setGlobalHandler: (onUncaught: ErrorHandler) => void;
-};
+}
 
 const noGlobalErrorHandlers: GlobalErrorHandlers = {
   getGlobalHandler: () => () => undefined,

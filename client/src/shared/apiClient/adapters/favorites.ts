@@ -22,25 +22,25 @@ const asWireFavoriteRequest = conformsTo<{
   [K in keyof FavoriteRequestWire]: FavoriteRequestWire[K] | undefined;
 }>();
 
-export type Favorite = {
+export interface Favorite {
   kind: DiscoveryKind;
   key: FavoriteKey;
   title: string;
   subtitle?: string | undefined;
   image_url?: string | undefined;
-};
+}
 
-export type FavoritesResponse = {
-  items: Favorite[];
+export interface FavoritesResponse {
+  items: readonly Favorite[];
   total: number;
-};
+}
 
-export type FavoriteRef = {
+export interface FavoriteRef {
   kind: DiscoveryKind;
   title: string;
   subtitle: string;
   image_url?: string | undefined;
-};
+}
 
 export type FavoriteTarget = FavoriteRef & { favorite_key: FavoriteKey };
 

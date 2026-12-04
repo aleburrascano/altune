@@ -6,11 +6,11 @@ import type { LibraryChip } from '@features/library/core/libraryView';
 
 type LibraryQueryChip = LibraryChip;
 
-type LibraryQueryContext = {
+interface LibraryQueryContext {
   chip: LibraryQueryChip;
   sort?: LibrarySort;
   isSearching: boolean;
-};
+}
 
 export function useLoggedLibraryQueryFailure(
   error: Error | null,

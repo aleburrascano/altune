@@ -5,11 +5,11 @@ import type { FavoriteTarget } from '@features/discovery/core/favorites';
 import { tapFeedback, IconButton, useTheme } from '@shared/ui';
 import { useFavorites } from '@features/discovery/view/useFavorites';
 
-export type FavoriteButtonProps = {
+export interface FavoriteButtonProps {
   target: FavoriteTarget;
   testID?: string;
   size?: number;
-};
+}
 
 export function FavoriteButton({ target, testID, size = 18 }: FavoriteButtonProps): ReactElement {
   const theme = useTheme();

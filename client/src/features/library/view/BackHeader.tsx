@@ -3,10 +3,10 @@ import { StyleSheet, View } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
 
 import { spacing, IconButton } from '@shared/ui';
-type BackHeaderProps = {
+interface BackHeaderProps {
   onBack: () => void;
   children?: ReactNode;
-};
+}
 
 export function BackHeader({ onBack, children }: BackHeaderProps): ReactElement {
   return (

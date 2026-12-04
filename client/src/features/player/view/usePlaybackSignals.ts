@@ -11,7 +11,11 @@ import { usePlayerQueue } from '@features/player/view/PlayerProvider';
 
 const COMPLETION_EPSILON_MS = 2000;
 
-type PlayProgress = { key: TrackKey | null; emitted: boolean; stalePositionMs: number };
+interface PlayProgress {
+  key: TrackKey | null;
+  emitted: boolean;
+  stalePositionMs: number;
+}
 
 function durationMsOf(
   reportedSeconds: number | null | undefined,

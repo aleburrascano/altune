@@ -14,14 +14,14 @@ import {
 } from '@shared/ui';
 import { sharedStyles } from '@features/detail/view/detailStyles';
 
-type GlassButtonProps = {
+interface GlassButtonProps {
   action: string;
   testID: string;
   onPress: () => void;
   accessibilityLabel: string;
   icon: LucideIcon;
   iconSize: number;
-};
+}
 
 function glassStyle(canvas: string) {
   return ({ pressed }: { pressed: boolean }) => [
@@ -68,7 +68,10 @@ const MENU_GLASS = {
   iconSize: 20,
 } as const;
 
-type FadingTitleProps = { title: string; opacity: Animated.AnimatedInterpolation<number> };
+interface FadingTitleProps {
+  title: string;
+  opacity: Animated.AnimatedInterpolation<number>;
+}
 
 function fadingTitleProps() {
   return {
@@ -88,14 +91,17 @@ function FadingTitle({ title, opacity }: FadingTitleProps): ReactElement {
   );
 }
 
-type MenuButtonProps = { hasMenu: boolean; onOpenMenu: () => void };
+interface MenuButtonProps {
+  hasMenu: boolean;
+  onOpenMenu: () => void;
+}
 
 function MenuButton(props: MenuButtonProps): ReactElement {
   if (!props.hasMenu) return <View style={styles.glassSpacer} />;
   return <GlassButton {...MENU_GLASS} onPress={props.onOpenMenu} />;
 }
 
-type TopBarRowProps = {
+interface TopBarRowProps {
   title: string;
   onBack: () => void;
   top: number;
@@ -103,7 +109,7 @@ type TopBarRowProps = {
   chromeOpacity: Animated.AnimatedInterpolation<number>;
   hasMenu: boolean;
   onOpenMenu: () => void;
-};
+}
 
 function TopBarRow(props: TopBarRowProps): ReactElement {
   return (
@@ -115,23 +121,23 @@ function TopBarRow(props: TopBarRowProps): ReactElement {
   );
 }
 
-export type DetailTopBarProps = {
+export interface DetailTopBarProps {
   title: string;
   onBack: () => void;
-  menuItems?: ContextMenuItem[] | undefined;
+  menuItems?: readonly ContextMenuItem[] | undefined;
   top: number;
   height: number;
   chromeOpacity: Animated.AnimatedInterpolation<number>;
-};
+}
 
-type DetailMenuState = {
+interface DetailMenuState {
   hasMenu: boolean;
   menuOpen: boolean;
   onOpenMenu: () => void;
   onClose: () => void;
-};
+}
 
-function useDetailMenu(menuItems: ContextMenuItem[] | undefined): DetailMenuState {
+function useDetailMenu(menuItems: readonly ContextMenuItem[] | undefined): DetailMenuState {
   const [menuOpen, setMenuOpen] = useState(false);
   return {
     hasMenu: menuItems != null && menuItems.length > 0,
@@ -145,7 +151,10 @@ function topBarRowProps(props: DetailTopBarProps, menu: DetailMenuState): TopBar
   return { ...props, hasMenu: menu.hasMenu, onOpenMenu: menu.onOpenMenu };
 }
 
-type DetailMenuOverlayProps = { props: DetailTopBarProps; menu: DetailMenuState };
+interface DetailMenuOverlayProps {
+  props: DetailTopBarProps;
+  menu: DetailMenuState;
+}
 
 function contextMenuProps({ props, menu }: DetailMenuOverlayProps) {
   return {

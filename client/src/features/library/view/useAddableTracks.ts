@@ -6,33 +6,33 @@ import { useSelection, type Selection } from '@features/library/view/useSelectio
 export type SearchApi = ReturnType<typeof useLibrarySearch>;
 type TracksQuery = ReturnType<typeof useLibraryTracks>;
 
-export type AddableTracksProps = {
+export interface AddableTracksProps {
   visible: boolean;
-  existingTrackIds: TrackId[];
+  existingTrackIds: readonly TrackId[];
   adding: boolean;
-  onAdd: (trackIds: TrackId[]) => void;
+  onAdd: (trackIds: readonly TrackId[]) => void;
   onClose: () => void;
-};
+}
 
-type TracksState = {
+interface TracksState {
   search: SearchApi;
   selection: Selection;
   query: TracksQuery;
   existing: Set<TrackId>;
-  addable: TrackResponse[];
-};
+  addable: readonly TrackResponse[];
+}
 
-type TracksActions = {
+interface TracksActions {
   allSelected: boolean;
   isEmpty: boolean;
   canConfirm: boolean;
   close: () => void;
   confirm: () => void;
-};
+}
 
 export type AddableTracksState = TracksState & TracksActions;
 
-function addableOf(tracks: TrackResponse[], existing: Set<TrackId>): TrackResponse[] {
+function addableOf(tracks: readonly TrackResponse[], existing: Set<TrackId>): TrackResponse[] {
   return tracks.filter((t) => !existing.has(t.id));
 }
 

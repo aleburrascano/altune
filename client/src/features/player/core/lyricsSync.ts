@@ -1,6 +1,6 @@
 import type { SyncedLine } from '@features/player/core/media';
 
-export function activeLineIndex(lines: SyncedLine[], positionMs: number): number {
+export function activeLineIndex(lines: readonly SyncedLine[], positionMs: number): number {
   let active = -1;
   if (Number.isNaN(positionMs)) return active;
   for (let i = 0; i < lines.length; i += 1) {

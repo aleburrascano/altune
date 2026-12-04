@@ -12,14 +12,14 @@ import {
 } from '@shared/ui';
 type Glyph = ComponentType<{ size?: number; color?: string; fill?: string }>;
 
-export type PrimaryAction = {
+export interface PrimaryAction {
   label: string;
   icon: Glyph;
   onPress: () => void;
   disabled?: boolean;
   testID?: string;
   accessibilityLabel: string;
-};
+}
 
 export function DetailActions({
   primary,

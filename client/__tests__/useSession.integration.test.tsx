@@ -353,7 +353,10 @@ describe('acquisition and telemetry state across an account switch', () => {
     return renderHook(() => useSession(), { wrapper: makeWrapper(new QueryClient()) });
   }
 
-  type SentEvent = { token: string | undefined; body: Record<string, unknown> };
+  interface SentEvent {
+    token: string | undefined;
+    body: Record<string, unknown>;
+  }
 
   function sentEvents(): SentEvent[] {
     const requests: {

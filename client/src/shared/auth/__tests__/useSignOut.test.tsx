@@ -21,13 +21,13 @@ function installSignOutClient(): void {
   });
 }
 
-type SecureStoreDouble = {
+interface SecureStoreDouble {
   __secureStore: {
     seed(key: string, value: string): void;
     read(key: string): string | undefined;
     failNext(operation: 'delete', error?: Error): void;
   };
-};
+}
 
 const { __secureStore: secureStore } = jest.requireMock<SecureStoreDouble>('expo-secure-store');
 const STORED_SESSION = '{"access_token":"stored"}';

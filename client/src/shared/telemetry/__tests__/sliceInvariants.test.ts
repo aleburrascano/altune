@@ -45,7 +45,10 @@ function extractParenArg(source: string, callParenIndex: number): string {
   throw new Error(`unbalanced parens starting at ${callParenIndex}`);
 }
 
-type CallSite = { file: string; types: string[] };
+interface CallSite {
+  file: string;
+  types: string[];
+}
 
 const IMPORTS_ENQUEUE_CRITICAL =
   /import\s*\{[^}]*\benqueueCritical\b[^}]*\}\s*from\s+['"]@shared\/telemetry(\/outbox)?['"]/;

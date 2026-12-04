@@ -5,11 +5,11 @@ export type TabRoute = 'discover' | 'library' | 'settings';
 
 export type TabIcon = ComponentType<{ size?: number; color?: string }>;
 
-export type TabRouteInfo = {
+export interface TabRouteInfo {
   route: TabRoute;
   label: string;
   Icon: TabIcon;
-};
+}
 
 export const TAB_ROUTE_INFO_BY_ROUTE: Record<TabRoute, TabRouteInfo> = {
   discover: { route: 'discover', label: 'Discover', Icon: Compass },

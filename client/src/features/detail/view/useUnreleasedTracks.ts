@@ -78,13 +78,13 @@ function unreleasedQueryOptions(artist: DiscoveryResult, port: DetailPort) {
 
 type UnreleasedOptions = ReturnType<typeof unreleasedQueryOptions>;
 
-export type UnreleasedTracksState = {
-  tracks: UnreleasedTrack[];
+export interface UnreleasedTracksState {
+  tracks: readonly UnreleasedTrack[];
   isLoading: boolean;
   isPending: boolean;
   isFailed: boolean;
   retry: () => void;
-};
+}
 
 function queryStateAsOf(queryClient: QueryClient, queryKey: QueryKey, dataUpdatedAt: number) {
   const state = queryClient.getQueryState<UnreleasedTracksResponse>(queryKey);
@@ -130,14 +130,17 @@ export function useUnreleasedTracks(artist: DiscoveryResult): UnreleasedTracksSt
 
 export type UnreleasedCardState = SaveState | 'genius' | 'play' | 'open';
 
-export type UnreleasedCard = { state: UnreleasedCardState; onPress: () => void };
+export interface UnreleasedCard {
+  state: UnreleasedCardState;
+  onPress: () => void;
+}
 
-type CardTarget = {
+interface CardTarget {
   track: UnreleasedTrack;
   artist: DiscoveryResult;
   openGenius: () => void;
   openLink: () => void;
-};
+}
 
 const LIBRARY_QUEUE = { kind: 'library' } as const;
 
@@ -169,12 +172,12 @@ function cardState(
   return isAcquirable(track) ? save : fallbackState(track);
 }
 
-type CardActions = {
+interface CardActions {
   genius: () => void;
   open: () => void;
   play: () => void;
   save: () => void;
-};
+}
 
 function noAction(): void {}
 

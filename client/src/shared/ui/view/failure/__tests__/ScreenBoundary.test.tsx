@@ -8,7 +8,9 @@ import { ScreenBoundary } from '@shared/ui';
 const SERVER_FAULT = 500;
 const CORRELATION_ID = 'abc123def4567890';
 
-type BrokenProps = { error: Error };
+interface BrokenProps {
+  error: Error;
+}
 
 function Broken({ error }: BrokenProps): ReactElement {
   throw error;

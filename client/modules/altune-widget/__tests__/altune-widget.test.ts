@@ -1,20 +1,20 @@
 import type * as AltuneWidget from '@modules/altune-widget';
 
-type WidgetCommandEmitter = {
+interface WidgetCommandEmitter {
   emit(eventName: 'onWidgetCommand', payload: { command: string }): void;
-};
+}
 
-type FakeAppGroup = {
+interface FakeAppGroup {
   snapshotJson: string | null;
   coversByFileName: Map<string, string>;
   widgetReloadCount: number;
-};
+}
 
-type FakeNativeWidget = {
+interface FakeNativeWidget {
   appGroup: FakeAppGroup;
   commandsHeldByNative: string[];
   coverUrlsThatFailToDownload: Set<string>;
-};
+}
 
 const NATIVE_MODULE_NAME = 'AltuneWidget';
 const COVER_URL = 'https://covers.example.test/nocturne.jpg';
@@ -112,9 +112,7 @@ describe('altune-widget JS surface', () => {
     const altuneWidget = loadAltuneWidget();
     fake.coverUrlsThatFailToDownload.add(COVER_URL);
 
-    await expect(altuneWidget.writeCoverFromUrl(COVER_URL, 'cover.jpg')).rejects.toThrow(
-      COVER_URL,
-    );
+    await expect(altuneWidget.writeCoverFromUrl(COVER_URL, 'cover.jpg')).rejects.toThrow(COVER_URL);
   });
 
   it('asks WidgetKit to reload each time reloadWidget is called', () => {
@@ -126,7 +124,6 @@ describe('altune-widget JS surface', () => {
 
     expect(fake.appGroup.widgetReloadCount).toBe(2);
   });
-
 });
 
 describe('altune-widget where the native module is not compiled in (Android, web)', () => {

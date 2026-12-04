@@ -23,12 +23,12 @@ const MIN_QUERY_LENGTH = 2;
 const SUGGEST_DEBOUNCE_MS = 150;
 const EVENTS = EVENT_ROUTES;
 
-type SentRequest = {
+interface SentRequest {
   path: string;
   query: string;
   headers: Record<string, string>;
   signal?: AbortSignal;
-};
+}
 
 function suggestRequests(): SentRequest[] {
   return recordedRequests<SentRequest>().filter(

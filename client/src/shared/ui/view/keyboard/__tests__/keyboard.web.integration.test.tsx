@@ -35,7 +35,10 @@ function byTestId(container: HTMLElement, testID: string): HTMLElement {
   return node;
 }
 
-type FieldAndArea = { field: HTMLElement; area: HTMLElement };
+interface FieldAndArea {
+  field: HTMLElement;
+  area: HTMLElement;
+}
 
 function focusedFieldBesideDismissArea(): FieldAndArea {
   const container = mount(

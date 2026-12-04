@@ -18,11 +18,11 @@ import { useReconcileSelection } from '@features/library/view/useSelection';
 import type { TrackSelectionController } from '@features/library/view/useTrackSelection';
 import type { SelectionAction } from '@features/library/view/selectionActions';
 import { StyleSheet, View, type ListRenderItemInfo } from 'react-native';
-type TrackSelectionOverlayProps = {
+interface TrackSelectionOverlayProps {
   controller: TrackSelectionController;
-  tracks: TrackResponse[];
+  tracks: readonly TrackResponse[];
   barVisible: boolean;
-};
+}
 
 export function TrackSelectionOverlay({
   controller,
@@ -63,13 +63,13 @@ export function TrackSelectionOverlay({
   );
 }
 
-type SelectionBarProps = {
+interface SelectionBarProps {
   count: number;
   allSelected: boolean;
   onSelectAll: () => void;
   onCancel: () => void;
-  actions: SelectionAction[];
-};
+  actions: readonly SelectionAction[];
+}
 
 const HIT_SLOP = 8;
 const ACTION_ICON_SIZE = 16;
@@ -79,9 +79,14 @@ type HeaderProps = Pick<SelectionBarProps, 'count' | 'allSelected' | 'onSelectAl
 type SelectAllProps = Pick<HeaderProps, 'allSelected' | 'onSelectAll'>;
 type HeaderActionsProps = Omit<HeaderProps, 'count'>;
 type ColoredActionProps = ActionButtonProps & { color: string };
-type BarColors = { backgroundColor: string; borderTopColor: string };
+interface BarColors {
+  backgroundColor: string;
+  borderTopColor: string;
+}
 type CancelProps = Pick<HeaderProps, 'onCancel'>;
-type ActionButtonProps = { action: SelectionAction };
+interface ActionButtonProps {
+  action: SelectionAction;
+}
 
 type TapProps = Omit<TappableProps, 'action'>;
 

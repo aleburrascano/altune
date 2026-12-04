@@ -11,7 +11,7 @@ export type OnSignOut = (listener: () => void) => () => void;
 interface TrackStatusState {
   statuses: Record<string, TrackStatus>;
   identities: Record<string, TrackId>;
-  readyTrackIds: TrackId[];
+  readyTrackIds: readonly TrackId[];
   patch: (trackId: TrackId, status: TrackStatus, source?: StatusChangeSource) => void;
   adopt: (trackId: TrackId, status: TrackStatus) => TrackStatus;
   remove: (trackId: TrackId) => void;

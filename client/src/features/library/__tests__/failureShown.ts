@@ -4,8 +4,15 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 const NO_CONTENT = 204;
 
-type LoggedRequest = { method: string; path: string; body: string };
-type RecordedEvent = { type: string; payload: { surface?: string } };
+interface LoggedRequest {
+  method: string;
+  path: string;
+  body: string;
+}
+interface RecordedEvent {
+  type: string;
+  payload: { surface?: string };
+}
 
 export function acceptTelemetry(): void {
   __http.reply(EVENT_ROUTES, { status: NO_CONTENT });

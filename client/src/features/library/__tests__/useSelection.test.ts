@@ -97,7 +97,7 @@ describe('useSelection', () => {
     const { result } = renderHook(() => useSelection());
 
     act(() => result.current.begin(asTrackId('t1')));
-    result.current.ids.push(asTrackId('t2'));
+    Array.prototype.push.call(result.current.ids, asTrackId('t2'));
 
     expect(result.current.has(asTrackId('t2'))).toBe(false);
     act(() => result.current.toggle(asTrackId('t3')));

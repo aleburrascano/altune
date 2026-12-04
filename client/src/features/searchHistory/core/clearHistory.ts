@@ -38,10 +38,10 @@ function clearMutationOptions(queryClient: QueryClient, port: SearchHistoryPort)
   });
 }
 
-type ClearSearchHistoryOptions = {
+interface ClearSearchHistoryOptions {
   action: string;
   retryOptions: Pick<UseMutationOptions<void>, 'retry' | 'retryDelay'>;
-};
+}
 
 export function clearSearchHistoryMutation(
   queryClient: QueryClient,

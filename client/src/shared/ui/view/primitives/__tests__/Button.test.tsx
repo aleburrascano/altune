@@ -8,7 +8,10 @@ import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { parseJson } from '@testing/typedDoubles';
 const { __http } = require('@testing/doubles/fetch.js');
 
-type Sent = { type: string; payload: Record<string, unknown> };
+interface Sent {
+  type: string;
+  payload: Record<string, unknown>;
+}
 
 const SETTLE_TICKS = 10;
 

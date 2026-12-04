@@ -4,11 +4,11 @@ import type { ReactElement, ReactNode } from 'react';
 import type { SettingsDownloads } from '@features/settings/core/downloadsStore';
 import type { ClearHistoryMutation, SettingsPort } from '@features/settings/ports/ports';
 
-type SettingsDeps = {
+interface SettingsDeps {
   port: SettingsPort;
   clearHistory: ClearHistoryMutation;
   downloads: SettingsDownloads;
-};
+}
 
 const SettingsContext = createContext<SettingsDeps | null>(null);
 

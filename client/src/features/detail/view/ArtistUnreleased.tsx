@@ -16,11 +16,22 @@ import { Section, SectionError } from '@features/detail/view/Section';
 import { UnreleasedCard } from '@features/detail/view/UnreleasedCard';
 import { UnreleasedVersionsSheet } from '@features/detail/view/UnreleasedVersionsSheet';
 
-type UnreleasedArtistRowProps = { artist: DiscoveryResult; track: UnreleasedTrack };
-type UnreleasedListProps = { artist: DiscoveryResult; tracks: UnreleasedTrack[] };
-type ArtistUnreleasedProps = { artist: DiscoveryResult; detailRoute: DetailRoute };
+interface UnreleasedArtistRowProps {
+  artist: DiscoveryResult;
+  track: UnreleasedTrack;
+}
+interface UnreleasedListProps {
+  artist: DiscoveryResult;
+  tracks: readonly UnreleasedTrack[];
+}
+interface ArtistUnreleasedProps {
+  artist: DiscoveryResult;
+  detailRoute: DetailRoute;
+}
 type RailSectionProps = UnreleasedListProps & { detailRoute: DetailRoute };
-type RetryProps = { onRetry: () => void };
+interface RetryProps {
+  onRetry: () => void;
+}
 
 function openGenius(track: UnreleasedTrack): void {
   if (track.genius_url === null) return;
@@ -76,7 +87,9 @@ function unreleasedKey(track: UnreleasedTrack): string {
   return track.key;
 }
 
-type UnreleasedItemInfo = { item: UnreleasedTrack };
+interface UnreleasedItemInfo {
+  item: UnreleasedTrack;
+}
 
 function rowRenderer(artist: DiscoveryResult) {
   return function renderUnreleasedRow({ item }: UnreleasedItemInfo): ReactElement {
@@ -99,7 +112,7 @@ const SECTION_LABEL = 'Not on streaming';
 const RELEASED: UnreleasedWhere = 'released';
 const UNRELEASED: UnreleasedWhere = 'unreleased';
 
-function trackGroups(tracks: UnreleasedTrack[]): ChipGroup[] {
+function trackGroups(tracks: readonly UnreleasedTrack[]): ChipGroup[] {
   const released = tracks.filter((t) => t.off_streaming).length;
   const groups = [
     { type: RELEASED, label: 'Released', count: released },
@@ -108,11 +121,11 @@ function trackGroups(tracks: UnreleasedTrack[]): ChipGroup[] {
   return groups.filter((g) => g.count > 0);
 }
 
-function inGroup(tracks: UnreleasedTrack[], type: string): UnreleasedTrack[] {
+function inGroup(tracks: readonly UnreleasedTrack[], type: string): UnreleasedTrack[] {
   return tracks.filter((t) => t.off_streaming === (type === RELEASED));
 }
 
-function useTrackFilter(tracks: UnreleasedTrack[]) {
+function useTrackFilter(tracks: readonly UnreleasedTrack[]) {
   const groups = trackGroups(tracks);
   const [picked, setPicked] = useState<string | null>(null);
   const activeType = groups.some((g) => g.type === picked) ? picked : groups[0]?.type;
@@ -124,7 +137,10 @@ const CHIP_IDS = { action: 'detail.unreleased.select', testIDPrefix: 'detail-unr
 const RAIL_CAP = 20;
 const SEE_ALL_HIT_SLOP = 8;
 
-type SeeAllProps = { total: number; onPress: () => void };
+interface SeeAllProps {
+  total: number;
+  onPress: () => void;
+}
 type SeeAllWhereProps = RailSectionProps & { where: UnreleasedWhere; total: number };
 
 const SEE_ALL_STATIC = {
@@ -152,7 +168,7 @@ function SeeAll(props: SeeAllWhereProps): ReactElement | null {
   return <SeeAllButton total={props.total} onPress={() => open(props.artist, props.where)} />;
 }
 
-function useRailView(tracks: UnreleasedTrack[]) {
+function useRailView(tracks: readonly UnreleasedTrack[]) {
   const filter = useTrackFilter(tracks);
   const where = filter.activeType === RELEASED ? RELEASED : UNRELEASED;
   return { filter, where, shown: inGroup(tracks, filter.activeType) };

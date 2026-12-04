@@ -33,7 +33,9 @@ const GOOGLE_PATHS = [
   },
 ];
 
-type GoogleLogoProps = { size?: number };
+interface GoogleLogoProps {
+  size?: number;
+}
 
 function GoogleLogo({ size = DEFAULT_LOGO_SIZE }: GoogleLogoProps): ReactElement {
   return (

@@ -43,7 +43,7 @@ function makePlaylist(tracks: TrackResponse[]): PlaylistDetailResponse {
 function dropAll(): TrackResponse[] {
   return [];
 }
-function retitle(items: TrackResponse[]): TrackResponse[] {
+function retitle(items: readonly TrackResponse[]): TrackResponse[] {
   return items.map((t) => ({ ...t, title: 'patched' }));
 }
 

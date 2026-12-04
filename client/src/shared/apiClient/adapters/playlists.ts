@@ -86,10 +86,10 @@ function parseRemoveTracksFromPlaylistResponse(
   } satisfies Schemas['RemoveTracksFromPlaylistResponse'];
 }
 
-export type PlaylistPage = {
+export interface PlaylistPage {
   limit?: number;
   offset?: number;
-};
+}
 
 function playlistPageParams(page: PlaylistPage): URLSearchParams {
   const params = new URLSearchParams();

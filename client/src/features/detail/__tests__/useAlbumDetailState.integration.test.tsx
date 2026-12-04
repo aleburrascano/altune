@@ -71,7 +71,10 @@ async function renderAlbum(tracks: readonly DiscoveryResult[]) {
   return rendered;
 }
 
-type SaveWrite = { title: string; key: string };
+interface SaveWrite {
+  title: string;
+  key: string;
+}
 
 function saveWrites(): SaveWrite[] {
   return __http.requests

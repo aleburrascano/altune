@@ -13,13 +13,13 @@ export type OperationalEventType =
   | 'screen_view'
   | 'play_start';
 
-export type OperationalEvent = {
+export interface OperationalEvent {
   type: OperationalEventType;
   event_id?: string | undefined;
   client_occurred_at?: string | undefined;
   correlation_id?: string | undefined;
   payload?: EventPayload;
-};
+}
 
 export type ClientEvent = DiscoveryEvent | OperationalEvent;
 

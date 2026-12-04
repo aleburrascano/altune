@@ -55,12 +55,12 @@ const styles = StyleSheet.create({
 
 const RETRY_HIT_SLOP = 8;
 
-type RetryActionProps = {
+interface RetryActionProps {
   trackId: TrackId;
   title: string;
   retrying: boolean;
   onRetry: () => void;
-};
+}
 
 type RetryButtonProps = Omit<RetryActionProps, 'retrying'>;
 

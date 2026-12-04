@@ -292,7 +292,10 @@ describe('useSaveTrack', () => {
   });
 
   describe('two same-title saves on different albums in flight together', () => {
-    type Settle = { resolve: (track: TrackResponse) => void; reject: (error: Error) => void };
+    interface Settle {
+      resolve: (track: TrackResponse) => void;
+      reject: (error: Error) => void;
+    }
 
     async function startBoth() {
       const settles: Record<string, Settle> = {};
@@ -789,11 +792,13 @@ describe('useTrackSave', () => {
     it('dispatches a create again after building the create request throws', async () => {
       mockCreateTrack.mockReturnValue(new Promise(() => undefined));
       let reads = 0;
-      const unreadable = track();
-      unreadable.extras = {
-        get duration(): number {
-          if (reads++ === 0) throw new Error('bad request build');
-          return 0;
+      const unreadable = {
+        ...track(),
+        extras: {
+          get duration(): number {
+            if (reads++ === 0) throw new Error('bad request build');
+            return 0;
+          },
         },
       };
       const { result } = renderHook(() => useTrackSave(unreadable, null), { wrapper });

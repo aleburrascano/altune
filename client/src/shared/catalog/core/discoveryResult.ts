@@ -15,78 +15,78 @@ export type DiscoveryKind = (typeof DISCOVERY_KINDS)[number];
 export type DiscoveryConfidence = (typeof DISCOVERY_CONFIDENCES)[number];
 export type DiscoveryProviderStatus = (typeof PROVIDER_STATUSES)[number];
 
-export type DiscoverySource = {
-  provider: string;
-  external_id: string;
-  url: string;
-};
+export interface DiscoverySource {
+  readonly provider: string;
+  readonly external_id: string;
+  readonly url: string;
+}
 
-export type DiscoveryResult = {
-  kind: DiscoveryKind;
-  title: string;
-  subtitle: string | null;
-  image_url: string | null;
-  confidence: DiscoveryConfidence;
-  result_signature?: string | undefined;
-  favorite_key?: FavoriteKey | undefined;
-  sources: DiscoverySource[];
-  extras: Record<string, unknown>;
-};
+export interface DiscoveryResult {
+  readonly kind: DiscoveryKind;
+  readonly title: string;
+  readonly subtitle: string | null;
+  readonly image_url: string | null;
+  readonly confidence: DiscoveryConfidence;
+  readonly result_signature?: string | undefined;
+  readonly favorite_key?: FavoriteKey | undefined;
+  readonly sources: readonly DiscoverySource[];
+  readonly extras: Record<string, unknown>;
+}
 
-export type DiscoveryProviderInfo = {
-  provider: string;
-  status: DiscoveryProviderStatus;
-  result_count: number;
-  latency_ms: number;
-};
+export interface DiscoveryProviderInfo {
+  readonly provider: string;
+  readonly status: DiscoveryProviderStatus;
+  readonly result_count: number;
+  readonly latency_ms: number;
+}
 
-export type RelatedGroup = {
-  relationship: string;
-  related_to: string;
-  items: DiscoveryResult[];
-};
+export interface RelatedGroup {
+  readonly relationship: string;
+  readonly related_to: string;
+  readonly items: readonly DiscoveryResult[];
+}
 
-export type ResultSection = {
-  kind: DiscoveryKind;
-  items: DiscoveryResult[];
-  has_more: boolean;
-};
+export interface ResultSection {
+  readonly kind: DiscoveryKind;
+  readonly items: readonly DiscoveryResult[];
+  readonly has_more: boolean;
+}
 
-export type DiscoverySearchResponse = {
-  query: string;
-  query_norm: string;
-  search_id?: string | undefined;
-  results: DiscoveryResult[];
-  top_result?: DiscoveryResult | undefined;
-  sections: ResultSection[];
-  providers: DiscoveryProviderInfo[];
-  partial: boolean;
-  cache: { hit: boolean; fetched_at: string | null };
-  corrected_query?: string;
-  original_query?: string;
-  related?: RelatedGroup[];
-  total: number;
-  offset: number;
-  has_more: boolean;
-};
+export interface DiscoverySearchResponse {
+  readonly query: string;
+  readonly query_norm: string;
+  readonly search_id?: string | undefined;
+  readonly results: readonly DiscoveryResult[];
+  readonly top_result?: DiscoveryResult | undefined;
+  readonly sections: readonly ResultSection[];
+  readonly providers: readonly DiscoveryProviderInfo[];
+  readonly partial: boolean;
+  readonly cache: { readonly hit: boolean; readonly fetched_at: string | null };
+  readonly corrected_query?: string;
+  readonly original_query?: string;
+  readonly related?: readonly RelatedGroup[];
+  readonly total: number;
+  readonly offset: number;
+  readonly has_more: boolean;
+}
 
-export type DiscoverySuggestion = {
-  text: string;
-  kind: string;
-  popularity: number;
-};
+export interface DiscoverySuggestion {
+  readonly text: string;
+  readonly kind: string;
+  readonly popularity: number;
+}
 
-export type DiscoverySuggestResponse = {
-  suggestions: DiscoverySuggestion[];
-};
+export interface DiscoverySuggestResponse {
+  readonly suggestions: readonly DiscoverySuggestion[];
+}
 
-export type SearchHistoryItem = {
-  query: string;
-  query_norm: string;
-  executed_at: string;
-};
+export interface SearchHistoryItem {
+  readonly query: string;
+  readonly query_norm: string;
+  readonly executed_at: string;
+}
 
-export type DiscoverySearchHistoryResponse = {
-  items: SearchHistoryItem[];
-  total: number;
-};
+export interface DiscoverySearchHistoryResponse {
+  readonly items: readonly SearchHistoryItem[];
+  readonly total: number;
+}

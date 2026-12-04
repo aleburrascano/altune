@@ -6,7 +6,7 @@ import type { Selection } from '@features/library/view/useSelection';
 import type { useRetryAcquisition } from '@features/library/view/useRetryAcquisition';
 import { LibraryRow } from '@features/library/view/LibraryRow';
 
-export type PlaylistTrackRowProps = {
+export interface PlaylistTrackRowProps {
   track: TrackResponse;
   selection: Selection;
   isPlaying: boolean;
@@ -14,7 +14,7 @@ export type PlaylistTrackRowProps = {
   onPlay: () => void;
   onOpen: () => void;
   onMore: (anchor: MenuAnchor) => void;
-};
+}
 
 type LibraryRowProps = ComponentProps<typeof LibraryRow>;
 

@@ -18,7 +18,11 @@ const styles = StyleSheet.create({
   duration: { width: WIDE_TRACK_COLUMNS.duration, textAlign: 'right' },
 });
 
-type Column = { key: string; label: string; style: StyleProp<TextStyle> };
+interface Column {
+  key: string;
+  label: string;
+  style: StyleProp<TextStyle>;
+}
 
 const COLUMNS: Column[] = [
   { key: 'title', label: 'Title', style: styles.title },

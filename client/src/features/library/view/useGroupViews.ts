@@ -11,12 +11,12 @@ import {
 import { type ActiveView } from '@features/library/view/LibraryListParts';
 import { AlbumsGrid, ArtistsGrid } from '@features/library/view/GroupGrids';
 
-type AlbumsViewDeps = {
+interface AlbumsViewDeps {
   query: string;
   sort: SortKey;
   isActive: boolean;
   onAlbumPress: (album: AlbumGroup) => void;
-};
+}
 
 export function useAlbumsView({ query, sort, isActive, onAlbumPress }: AlbumsViewDeps): ActiveView {
   const albumsState = useLibraryAlbums(query, sort, isActive);
@@ -50,12 +50,12 @@ export function useAlbumsView({ query, sort, isActive, onAlbumPress }: AlbumsVie
   };
 }
 
-type ArtistsViewDeps = {
+interface ArtistsViewDeps {
   query: string;
   sort: SortKey;
   isActive: boolean;
   onArtistPress: (artist: ArtistGroup) => void;
-};
+}
 
 export function useArtistsView({
   query,

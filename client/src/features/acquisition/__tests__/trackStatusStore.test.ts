@@ -64,7 +64,10 @@ async function delivered(): Promise<SentEvent[]> {
     .map((request) => parseJson<SentEvent>(request.body));
 }
 
-type StatusFields = { acquisitionStatus: AcquisitionStatus; failureMessage: string | null };
+interface StatusFields {
+  acquisitionStatus: AcquisitionStatus;
+  failureMessage: string | null;
+}
 
 function status({
   acquisitionStatus = 'pending',
@@ -226,7 +229,10 @@ describe('reset', () => {
   });
 });
 
-type SavedTrack = { trackId: TrackId; identity: string };
+interface SavedTrack {
+  trackId: TrackId;
+  identity: string;
+}
 
 function completeSavedTrack(n: number): SavedTrack {
   const trackId = asTrackId(`t-${n}`);

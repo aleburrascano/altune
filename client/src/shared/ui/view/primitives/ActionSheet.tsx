@@ -7,21 +7,21 @@ import { Text } from '@shared/ui/view/primitives/Text';
 import { useTheme } from '@shared/ui/view/theme/useTheme';
 import { radius, spacing, sheetGrabber, sheetTopRadius } from '@shared/ui/core/theme/tokens';
 
-export type ActionSheetOption = {
+export interface ActionSheetOption {
   label: string;
   onPress: () => void;
   tone?: 'default' | 'danger';
   testID?: string;
-};
+}
 
-type ActionSheetProps = {
+interface ActionSheetProps {
   visible: boolean;
   title?: string | undefined;
   subtitle?: string | undefined;
-  options: ActionSheetOption[];
+  options: readonly ActionSheetOption[];
   onClose: () => void;
   testID?: string | undefined;
-};
+}
 
 export function ActionSheet({
   visible,

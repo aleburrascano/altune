@@ -7,22 +7,25 @@ import type { ShowFailure } from '@features/library/core/errors';
 import { useReacquireTrack } from '@features/library/view/useRetryAcquisition';
 import { buildTrackMenuItems, type DangerAction } from '@features/library/view/trackMenuItems';
 
-type TrackAction = { track: TrackResponse; anchor: MenuAnchor };
+interface TrackAction {
+  track: TrackResponse;
+  anchor: MenuAnchor;
+}
 
-export type TrackMenuOptions = {
+export interface TrackMenuOptions {
   queue: LibraryQueueControls;
   onViewDetails: (track: TrackResponse) => void;
   onAddTrackToPlaylist?: (track: TrackResponse) => void;
   trackDanger: (track: TrackResponse) => DangerAction;
   showFailure: ShowFailure;
-};
+}
 
-export type TrackMenuController = {
+export interface TrackMenuController {
   onTrackMore: (track: TrackResponse, anchor: MenuAnchor) => void;
   trackAction: TrackAction | null;
   closeTrackMenu: () => void;
   trackMenuItems: (track: TrackResponse) => ContextMenuItem[];
-};
+}
 
 function useTrackActionState(): Omit<TrackMenuController, 'trackMenuItems'> {
   const [trackAction, setTrackAction] = useState<TrackAction | null>(null);

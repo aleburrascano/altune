@@ -1,4 +1,4 @@
-export type StoredFile = {
+export interface StoredFile {
   readonly uri: string;
   readonly exists: boolean;
   readonly size: number | null;
@@ -6,17 +6,17 @@ export type StoredFile = {
   write(contents: string): void;
   delete(): void;
   moveTo(dest: StoredFile): void;
-};
+}
 
-export type StoredDirectory = {
+export interface StoredDirectory {
   readonly uri: string;
   readonly exists: boolean;
   create(): void;
   list(): readonly StoredFile[];
   openFile(name: string): StoredFile;
-};
+}
 
-export type FileStore = {
+export interface FileStore {
   openDirectory(name: string): StoredDirectory;
   download(
     url: string,
@@ -25,4 +25,4 @@ export type FileStore = {
     onProgress?: (progress: { bytesWritten: number; totalBytes: number }) => void,
   ): Promise<string>;
   availableBytes(): number;
-};
+}

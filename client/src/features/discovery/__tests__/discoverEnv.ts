@@ -3,12 +3,12 @@ import type { DiscoverEnv } from '@features/discovery/view/screenEnv';
 
 export type RecordingNavigator = Navigator & { push: jest.Mock };
 
-export type TestEnv = {
+export interface TestEnv {
   env: DiscoverEnv;
   navigator: RecordingNavigator;
   dismissKeyboard: jest.Mock;
   focus: () => void;
-};
+}
 
 function recordingNavigator(): RecordingNavigator {
   return { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false };

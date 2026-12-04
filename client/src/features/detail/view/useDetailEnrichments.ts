@@ -12,48 +12,57 @@ import type { DetailPort } from '@features/detail/ports/ports';
 import { useDetailPort } from '@features/detail/view/DetailProvider';
 import { trackExtras } from '@features/detail/core/trackExtras';
 
-type EnrichmentParams = {
+interface EnrichmentParams {
   kind: DiscoveryKind;
   title: string;
   subtitle?: string | null | undefined;
   mbid?: string | undefined;
   enabled: boolean;
-};
+}
 
-type EnrichmentReturn<T> = {
+interface EnrichmentReturn<T> {
   enrichment: T | null;
   isError: boolean;
-};
+}
 
-type HasContent = { has_content: boolean };
+interface HasContent {
+  has_content: boolean;
+}
 
-type EnrichmentSignal = { signal: AbortSignal };
+interface EnrichmentSignal {
+  signal: AbortSignal;
+}
 
-type EnrichmentFetchContext = {
+interface EnrichmentFetchContext {
   provider: EnrichmentProvider;
   kind: DiscoveryKind;
   title: string;
   subtitle: string | null;
-};
+}
 
 type EnrichmentFetchParams = Required<Pick<EnrichmentParams, 'kind' | 'title'>> &
   Pick<EnrichmentParams, 'subtitle' | 'mbid'> &
   EnrichmentSignal;
 
-type MbidAwareness = { mbidAware: boolean };
+interface MbidAwareness {
+  mbidAware: boolean;
+}
 
 type EnrichmentHookConfig<T> = MbidAwareness & {
   provider: EnrichmentProvider;
   fetch: (port: DetailPort, params: EnrichmentFetchParams) => Promise<T>;
 };
 
-type EnrichmentRequest<T> = {
+interface EnrichmentRequest<T> {
   config: EnrichmentHookConfig<T>;
   port: DetailPort;
   params: EnrichmentParams;
-};
+}
 
-type EnrichmentReporter = { port: DetailPort; ctx: EnrichmentFetchContext };
+interface EnrichmentReporter {
+  port: DetailPort;
+  ctx: EnrichmentFetchContext;
+}
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -156,11 +165,11 @@ function useDeezerEnrichment(params: EnrichmentParams) {
 
 export type EnrichmentErrors = Record<EnrichmentProvider, boolean>;
 
-export type DetailEnrichments = {
+export interface DetailEnrichments {
   musicbrainz: EnrichmentResponse | null;
   deezer: DeezerEnrichmentResponse | null;
   errors: EnrichmentErrors;
-};
+}
 
 export function useDetailEnrichments(result: DiscoveryResult): DetailEnrichments {
   const { kind, title, subtitle } = result;

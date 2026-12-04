@@ -100,11 +100,14 @@ function trySetHandler(session: MediaSession, action: MediaSessionAction, h: Act
   }
 }
 
-function clearActionHandlers(session: MediaSession, entries: ActionEntry[]): void {
+function clearActionHandlers(session: MediaSession, entries: readonly ActionEntry[]): void {
   for (const [action] of entries) trySetHandler(session, action, null);
 }
 
-function registerActionHandlers(session: MediaSession, entries: ActionEntry[]): () => void {
+function registerActionHandlers(
+  session: MediaSession,
+  entries: readonly ActionEntry[],
+): () => void {
   for (const [action, onAction] of entries) trySetHandler(session, action, onAction);
   return () => clearActionHandlers(session, entries);
 }
@@ -127,7 +130,9 @@ function isStopped(playback: PlaybackContextValue): boolean {
   return playback.status === 'idle' && playback.track === null;
 }
 
-type LatestPlayback = { current: PlaybackContextValue };
+interface LatestPlayback {
+  current: PlaybackContextValue;
+}
 
 function dropActionHandlers(session: MediaSession | undefined, latest: LatestPlayback): undefined {
   if (session) clearActionHandlers(session, actionEntries(latest));

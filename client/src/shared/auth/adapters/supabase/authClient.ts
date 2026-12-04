@@ -6,9 +6,15 @@ import type { AuthFetch } from '@shared/auth/adapters/supabase/authFetch';
 import { createAuthStorage } from '@shared/auth/adapters/storage/authStorage';
 import type { AuthStorage } from '@shared/auth/adapters/storage/authStorage';
 
-type AuthClientConfig = { url: string | undefined; anonKey: string | undefined };
+interface AuthClientConfig {
+  url: string | undefined;
+  anonKey: string | undefined;
+}
 
-type AuthClientParts = { storage: AuthStorage; fetch: AuthFetch };
+interface AuthClientParts {
+  storage: AuthStorage;
+  fetch: AuthFetch;
+}
 
 function requiredEnv(value: string | undefined, name: string): string {
   if (value == null || value === '') {

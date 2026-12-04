@@ -29,7 +29,11 @@ export function buildPartialCacheFileName(trackId: TrackId, version: string, ext
   return `${buildCacheFileName(trackId, version, ext)}.part`;
 }
 
-type ParsedCacheFileName = { trackId: TrackId | null; version: string; finished: boolean };
+interface ParsedCacheFileName {
+  trackId: TrackId | null;
+  version: string;
+  finished: boolean;
+}
 
 function parseCacheFileName(name: string): ParsedCacheFileName {
   const [rawTrackId = '', version = '', ...extension] = name.split('.');

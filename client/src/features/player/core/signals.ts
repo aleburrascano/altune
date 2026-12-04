@@ -1,4 +1,5 @@
 import type { PlaybackTrack } from '@shared/catalog';
+import type { JsonObject } from '@shared/files';
 import type { QueueSource } from '@features/player/core/queueTypes';
 import { libraryTrackId } from '@features/player/core/playerStatus';
 
@@ -13,7 +14,7 @@ export function hasCrossedListenThreshold(positionMs: number, durationMs: number
   return positionMs >= listenThresholdMs(durationMs);
 }
 
-export type TrackEventPayload = {
+export interface TrackEventPayload extends JsonObject {
   title: string;
   artist: string;
   source_kind: string;
@@ -21,7 +22,7 @@ export type TrackEventPayload = {
   surface: string | null;
   result_signature?: string;
   dwell_ms?: number;
-};
+}
 
 export function buildTrackPayload(
   track: PlaybackTrack,

@@ -21,7 +21,7 @@ import {
 } from '@shared/ui';
 
 interface DownloadsBarProps {
-  items: DownloadEntry[];
+  items: readonly DownloadEntry[];
   onPress: () => void;
 }
 

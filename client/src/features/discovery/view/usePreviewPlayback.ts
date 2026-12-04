@@ -17,13 +17,13 @@ export type PreviewPlayback =
 
 type Playback = TrackPlayback;
 
-type PreviewToggle = {
+interface PreviewToggle {
   playback: Pick<Playback, 'play' | 'pause'>;
   isPlaying: boolean;
   feedback: typeof tapFeedback;
   item: DiscoveryResult;
   previewUrl: string;
-};
+}
 
 function isPreviewPlaying(
   { track, status }: Pick<PlaybackState, 'track' | 'status'>,

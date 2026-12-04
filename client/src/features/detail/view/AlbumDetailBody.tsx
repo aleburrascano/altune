@@ -20,12 +20,12 @@ import { DetailActions } from '@features/detail/view/DetailActions';
 import { DetailScaffold, type DetailChrome } from '@features/detail/view/DetailScaffold';
 import { SaveAllPill } from '@features/detail/view/SaveControls';
 
-type AlbumDetailBodyProps = {
+interface AlbumDetailBodyProps {
   chrome: DetailChrome;
   result: DiscoveryResult;
   detailRoute: DetailRoute;
   mbYear?: number;
-};
+}
 
 function albumYearFor(discoveryResult: DiscoveryResult, mbYear?: number): string | null {
   return mbYear != null && mbYear > 0 ? String(mbYear) : albumYear(discoveryResult);
@@ -80,11 +80,11 @@ function albumFacts(album: AlbumDetailState, discoveryResult: DiscoveryResult, m
   );
 }
 
-type ScaffoldArgs = {
+interface ScaffoldArgs {
   album: AlbumDetailState;
   discoveryResult: DiscoveryResult;
   mbYear?: number | undefined;
-};
+}
 
 function scaffoldContentProps({ album, discoveryResult, mbYear }: ScaffoldArgs) {
   return {

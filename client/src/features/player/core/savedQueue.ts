@@ -18,19 +18,19 @@ export interface LibraryTrack {
 }
 
 export interface SavedQueue {
-  trackIds: TrackId[];
+  trackIds: readonly TrackId[];
   currentIndex: number;
   positionMs: number;
   shuffled: boolean;
   repeatMode: string;
   source: QueueSource | null;
-  naturalOrder: TrackId[];
+  naturalOrder: readonly TrackId[];
   currentTrack?: SavedQueueTrack;
 }
 
 export interface QueueToSave {
-  trackIds: TrackId[];
-  naturalOrder: TrackId[];
+  trackIds: readonly TrackId[];
+  naturalOrder: readonly TrackId[];
   currentIndex: number;
   positionMs: number;
   shuffled: boolean;

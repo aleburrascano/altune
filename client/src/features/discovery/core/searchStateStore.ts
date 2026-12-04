@@ -1,4 +1,7 @@
-export type SearchState = { query: string; inputValue: string };
+export interface SearchState {
+  query: string;
+  inputValue: string;
+}
 
 export interface SearchStateStore {
   get(): SearchState;

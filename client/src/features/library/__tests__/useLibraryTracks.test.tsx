@@ -151,7 +151,7 @@ describe('useLibraryTracks loadAll', () => {
     port = createMemoryLibraryPort({ tracks: whole });
     const { result } = await loadFirstPage();
 
-    let resolved: TrackResponse[] = [];
+    let resolved: readonly TrackResponse[] = [];
     await act(async () => {
       resolved = await result.current.loadAll();
     });
@@ -166,7 +166,7 @@ describe('useLibraryTracks loadAll', () => {
     port = { ...spied, warn };
     const { result } = await loadFirstPage();
 
-    let resolved: TrackResponse[] = [];
+    let resolved: readonly TrackResponse[] = [];
     await act(async () => {
       resolved = await result.current.loadAll();
     });
@@ -207,8 +207,8 @@ describe('useLibraryTracks loadAll', () => {
     const { result } = renderHook(() => useLibraryTracks('', 'recent', true), { wrapper });
     await waitFor(() => expect(result.current.tracks).toHaveLength(2));
 
-    let first: TrackResponse[] = [];
-    let second: TrackResponse[] = [];
+    let first: readonly TrackResponse[] = [];
+    let second: readonly TrackResponse[] = [];
     await act(async () => {
       first = await result.current.loadAll();
       await port.deleteTrack(asTrackId('b'));
@@ -225,7 +225,7 @@ describe('useLibraryTracks loadAll', () => {
     const { result } = renderHook(() => useLibraryTracks('q', 'recent', true), { wrapper });
     await waitFor(() => expect(result.current.tracks).toHaveLength(1));
 
-    let resolved: TrackResponse[] = [];
+    let resolved: readonly TrackResponse[] = [];
     await act(async () => {
       resolved = await result.current.loadAll();
     });

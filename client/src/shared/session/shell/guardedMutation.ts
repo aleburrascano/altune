@@ -36,7 +36,7 @@ export type SessionFenced<TContext> = TContext & { epoch: number };
 
 type SettleResult = ReturnType<NonNullable<UseMutationOptions['onSuccess']>>;
 
-type GuardedMutation<TData, TVariables, TContext extends object> = {
+interface GuardedMutation<TData, TVariables, TContext extends object> {
   mutationFn: (variables: TVariables) => Promise<TData>;
   onMutate?: (variables: TVariables) => TContext;
   onSuccess?: (
@@ -49,7 +49,7 @@ type GuardedMutation<TData, TVariables, TContext extends object> = {
     variables: TVariables,
     context: SessionFenced<TContext>,
   ) => SettleResult;
-};
+}
 
 export function guardedMutationOptions<
   TData,

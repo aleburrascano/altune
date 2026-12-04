@@ -53,7 +53,9 @@ function library(ids: string[]): TrackResponse[] {
 
 type TracksViewDeps = Parameters<typeof useTracksView>[0];
 
-type TracksScreenProps = { queue?: object };
+interface TracksScreenProps {
+  queue?: object;
+}
 
 function TracksScreen({ queue = {} }: TracksScreenProps): ReactElement {
   const selection = useSelection();

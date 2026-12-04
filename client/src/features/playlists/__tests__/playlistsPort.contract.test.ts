@@ -20,14 +20,17 @@ const TRACKS_PATH_PATTERN = /^\/v1\/playlists\/([^/]+)\/tracks(\/batch)?$/;
 const t1 = asTrackId('t1');
 const t2 = asTrackId('t2');
 
-type FakeRow = { summary: PlaylistResponse; trackIds: string[] };
+interface FakeRow {
+  summary: PlaylistResponse;
+  trackIds: string[];
+}
 
 function bodyOf(init: RequestInit | undefined): Record<string, unknown> {
   return parseJson<Record<string, unknown>>(String(init?.body ?? '{}'));
 }
 
 function wireTrack(id: string): Record<string, unknown> {
-  return trackResponseFactory.build({
+  const track = trackResponseFactory.build({
     id: asTrackId(id),
     title: id,
     artist: 'Artist',
@@ -43,6 +46,7 @@ function wireTrack(id: string): Record<string, unknown> {
     acquisition_status: 'ready',
     failure_reason: null,
   });
+  return { ...track };
 }
 
 function serveFakeServer(): PlaylistsPort {

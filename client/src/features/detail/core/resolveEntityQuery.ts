@@ -5,7 +5,7 @@ import { detailKeys, STALE } from '@shared/query';
 
 export interface DiscoverySearchParams {
   q: string;
-  kinds?: DiscoveryKind[];
+  kinds?: readonly DiscoveryKind[];
   limit?: number;
   offset?: number;
   saveHistory?: boolean;
@@ -24,7 +24,7 @@ export function resolveEntityQuery(
   q: string,
   limit: number,
   port: DiscoverySearchPort,
-): UseQueryOptions<DiscoveryResult[]> {
+): UseQueryOptions<readonly DiscoveryResult[]> {
   return {
     queryKey: detailKeys.resolveEntity(kind, q, limit),
     queryFn: async ({ signal }) => {

@@ -33,7 +33,10 @@ async function settle(): Promise<void> {
   for (let i = 0; i < SETTLE_TICKS; i++) await flushPromises();
 }
 
-type SentEvent = { type: string; payload: Record<string, unknown> };
+interface SentEvent {
+  type: string;
+  payload: Record<string, unknown>;
+}
 
 async function sentEvents(): Promise<SentEvent[]> {
   await settle();

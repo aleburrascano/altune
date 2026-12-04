@@ -77,8 +77,7 @@ function buildQueueStore(set: Setter, get: () => QueueStoreState, random: Random
     },
 
     loadShuffled: (tracks, source) => {
-      const playOrder = identityOrder(tracks.length);
-      shuffle(playOrder);
+      const playOrder = shuffle(identityOrder(tracks.length));
       set(
         freshQueue({
           tracks,

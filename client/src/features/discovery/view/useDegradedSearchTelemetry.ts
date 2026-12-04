@@ -33,7 +33,7 @@ export function useDegradedSearchTelemetry(searchData: DiscoverySearchResponse |
 }
 
 function degradedProviders(
-  providers: DiscoveryProviderInfo[],
+  providers: readonly DiscoveryProviderInfo[],
 ): { provider: string; status: DiscoveryProviderStatus }[] {
   const degraded: { provider: string; status: DiscoveryProviderStatus }[] = [];
   for (const { provider, status } of providers) {

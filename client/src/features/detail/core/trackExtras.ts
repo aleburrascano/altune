@@ -7,20 +7,20 @@ import {
   featuredArtistsFromExtras,
 } from '@shared/catalog';
 
-export type TrackExtras = {
+export interface TrackExtras {
   durationSeconds: number | null;
   album: string | null;
   isrc: string | null;
   year: number | null;
   genre: string | null;
   albumArtist: string | null;
-  featuredArtists: FeaturedArtist[];
+  featuredArtists: readonly FeaturedArtist[];
   trackId: TrackId | null;
   acquisitionStatus: AcquisitionStatus | null;
   previewUrl: string | null;
   mbid: string | null;
   trackPosition: number | null;
-};
+}
 
 type DiscoveryExtras = DiscoveryResult['extras'];
 
@@ -84,12 +84,12 @@ export function trackExtras(extras: DiscoveryExtras): TrackExtras {
   return { ...trackFacts(extras), ...trackOwnership(extras) };
 }
 
-export type AlbumExtrasResult = {
+export interface AlbumExtrasResult {
   releaseDate: string | null;
   year: string | null;
   trackCount: number | null;
   recordType: string | null;
-};
+}
 
 function asYearText(value: unknown): string | null {
   return typeof value === 'number' ? String(value) : asText(value);
@@ -120,10 +120,10 @@ export function extractFeaturedFromText(title: string, subtitle: string | null):
 
 export function resolveFeatured(
   extras: DiscoveryExtras,
-  deezerFeatured: FeaturedArtist[] | undefined,
+  deezerFeatured: readonly FeaturedArtist[] | undefined,
   title: string,
   subtitle: string | null,
-): FeaturedArtist[] {
+): readonly FeaturedArtist[] {
   const structured = trackExtras(extras).featuredArtists;
   if (structured.length > 0) {
     return structured;

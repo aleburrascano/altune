@@ -11,7 +11,10 @@ import { formatSeconds, type QueueItem } from '@features/player/core/upNextQueue
 
 const REMOVE_ACTION_WIDTH = 80;
 
-type RemoveActionProps = { drag: SharedValue<number>; theme: Theme };
+interface RemoveActionProps {
+  drag: SharedValue<number>;
+  theme: Theme;
+}
 
 function useRemoveActionStyle(drag: SharedValue<number>) {
   return useAnimatedStyle(() => ({
@@ -19,7 +22,9 @@ function useRemoveActionStyle(drag: SharedValue<number>) {
   }));
 }
 
-type RemoveLabelProps = { color: string };
+interface RemoveLabelProps {
+  color: string;
+}
 
 function RemoveLabel({ color }: RemoveLabelProps): ReactElement {
   return (
@@ -39,12 +44,12 @@ function RemoveAction({ drag, theme }: RemoveActionProps): ReactElement {
   );
 }
 
-type QueueRowProps = {
+interface QueueRowProps {
   item: QueueItem;
   onSkip: (queueIndex: number) => void;
   onRemove: (queueIndex: number) => void;
   onOpenMenu: (item: QueueItem) => void;
-};
+}
 
 export function QueueRow({ item, onSkip, onRemove, onOpenMenu }: QueueRowProps): ReactElement {
   const theme = useTheme();

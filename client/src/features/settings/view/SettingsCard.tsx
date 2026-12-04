@@ -12,11 +12,11 @@ import {
   Tappable,
   opacity,
 } from '@shared/ui';
-type SettingsCardProps = {
+interface SettingsCardProps {
   label?: string;
   danger?: boolean;
   children: ReactNode;
-};
+}
 
 function SettingsCardLabel({ label, danger }: { label: string; danger: boolean }): ReactElement {
   return (
@@ -50,7 +50,7 @@ const cardStyles = StyleSheet.create({
 
 type SettingsRowTone = 'neutral' | 'accent' | 'danger' | 'success' | 'warning';
 
-type SettingsRowProps = {
+interface SettingsRowProps {
   icon: ComponentType<LucideProps>;
   label: string;
   detail?: string | undefined;
@@ -60,7 +60,7 @@ type SettingsRowProps = {
   disabled?: boolean;
   first?: boolean;
   testID?: string;
-};
+}
 
 export function SettingsRow({
   icon: Icon,
@@ -142,13 +142,13 @@ function accessibilityLabel(label: string, detail?: string): string {
   return detail == null ? label : `${label}, ${detail}`;
 }
 
-type RowColors = {
+interface RowColors {
   textSecondary: string;
   accentText: string;
   danger: string;
   success: string;
   warning: string;
-};
+}
 
 const TONE_COLOR: Record<SettingsRowTone, keyof RowColors> = {
   neutral: 'textSecondary',
@@ -176,19 +176,19 @@ const rowStyles = StyleSheet.create({
   disabled: { opacity: opacity.disabled },
 });
 
-export type SettingsSegmentOption<T> = {
+export interface SettingsSegmentOption<T> {
   value: T;
   label: string;
   testID: string;
   accessibilityLabel: string;
-};
+}
 
-type SettingsSegmentProps<T> = {
+interface SettingsSegmentProps<T> {
   action: string;
   options: readonly SettingsSegmentOption<T>[];
   value: T;
   onSelect: (value: T) => void;
-};
+}
 
 type SegmentOptionProps<T> = Omit<SettingsSegmentProps<T>, 'options'> & {
   option: SettingsSegmentOption<T>;

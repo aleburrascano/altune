@@ -14,10 +14,10 @@ import {
   type TappableProps,
   countLabel,
 } from '@shared/ui';
-type AddTracksHeaderProps = {
+interface AddTracksHeaderProps {
   playlistName: string;
   onBack: () => void;
-};
+}
 
 export function AddTracksHeader({ playlistName, onBack }: AddTracksHeaderProps): ReactElement {
   return (
@@ -47,9 +47,9 @@ const styles = StyleSheet.create({
   headerTitle: { flex: 1 },
 });
 
-type AlreadyAddedRowProps = {
+interface AlreadyAddedRowProps {
   title: string;
-};
+}
 
 const alreadyAddedStyles = StyleSheet.create({
   row: {
@@ -80,11 +80,11 @@ export function AlreadyAddedRow({ title }: AlreadyAddedRowProps): ReactElement {
   );
 }
 
-type SelectAllButtonProps = {
+interface SelectAllButtonProps {
   allSelected: boolean;
   disabled: boolean;
   onPress: () => void;
-};
+}
 
 function selectAllPressableProps(props: SelectAllButtonProps): Omit<TappableProps, 'action'> {
   return {
@@ -111,14 +111,14 @@ export function SelectAllButton(props: SelectAllButtonProps): ReactElement {
   );
 }
 
-type ConfirmButtonProps = {
+interface ConfirmButtonProps {
   playlistName: string;
   count: number;
   canConfirm: boolean;
   isEmpty: boolean;
   adding: boolean;
   onPress: () => void;
-};
+}
 
 type PressableA11y = Pick<
   TappableProps,

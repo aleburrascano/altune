@@ -403,7 +403,10 @@ describe('app chrome: the idle player bar stays on every screen in wide web layo
   });
 });
 
-type KeyListener = { type: string; listener: (event: unknown) => void };
+interface KeyListener {
+  type: string;
+  listener: (event: unknown) => void;
+}
 
 let keyListeners: KeyListener[] = [];
 setGlobal('addEventListener', (type: string, listener: (event: unknown) => void) => {

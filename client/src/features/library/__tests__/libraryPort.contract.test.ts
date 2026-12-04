@@ -19,7 +19,11 @@ const WHOLE_LIBRARY_TRACK_COUNT = 450;
 const PAGE_LIMIT = 2;
 const PAGE_OFFSET = 2;
 
-type RecordedRequest = { path: string; method: string; query: string };
+interface RecordedRequest {
+  path: string;
+  method: string;
+  query: string;
+}
 
 function tracksNumbered(count: number): TrackResponse[] {
   return Array.from({ length: count }, (_unused, index) => track(`t${index}`));

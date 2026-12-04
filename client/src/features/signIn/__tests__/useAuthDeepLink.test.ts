@@ -11,7 +11,11 @@ import { fakeOf } from '@testing/typedDoubles';
 
 type AuthStub = ReturnType<Parameters<typeof createAuthIntents>[0]['authClient']>;
 type UrlListener = (url: string) => void;
-type AuthSetup = { exchangeCodeForSession: jest.Mock; verifyOtp: jest.Mock; getSession: jest.Mock };
+interface AuthSetup {
+  exchangeCodeForSession: jest.Mock;
+  verifyOtp: jest.Mock;
+  getSession: jest.Mock;
+}
 
 const RECOVERING_USER_ID = 'user-recovering';
 const EXPIRED_OTP = {
@@ -62,7 +66,11 @@ function flushMacrotask(): Promise<void> {
   return flushPromises();
 }
 
-type LinkSource = { links: LinkEvents; emit(url: string): void; subscribers(): number };
+interface LinkSource {
+  links: LinkEvents;
+  emit(url: string): void;
+  subscribers(): number;
+}
 
 function linksStarting(initial: string | Error | null): LinkSource {
   const listeners = new Set<UrlListener>();
@@ -83,7 +91,10 @@ function linksStarting(initial: string | Error | null): LinkSource {
   };
 }
 
-type Started = { source: LinkSource; navigator: ReturnType<typeof createMemoryNavigator> };
+interface Started {
+  source: LinkSource;
+  navigator: ReturnType<typeof createMemoryNavigator>;
+}
 
 async function startWith(initial: string | Error | null): Promise<Started> {
   const source = linksStarting(initial);

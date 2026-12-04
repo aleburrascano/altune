@@ -118,7 +118,11 @@ function makeDetail(
   return { ...defaults, ...overrides };
 }
 
-type PlaylistCreateRequest = { method: string; path: string; headers: Record<string, string> };
+interface PlaylistCreateRequest {
+  method: string;
+  path: string;
+  headers: Record<string, string>;
+}
 
 const KEY_PATTERN = /^[0-9a-f-]{36}$/;
 
@@ -1824,7 +1828,11 @@ describe('after sign-out', () => {
   >();
   const mockDeletePlaylist = jest.fn<Promise<void>, [PlaylistId]>();
 
-  type Deferred<T> = { promise: Promise<T>; resolve: (v: T) => void; reject: (e: Error) => void };
+  interface Deferred<T> {
+    promise: Promise<T>;
+    resolve: (v: T) => void;
+    reject: (e: Error) => void;
+  }
 
   function deferred<T>(): Deferred<T> {
     let resolve!: (v: T) => void;
@@ -1991,7 +1999,10 @@ describe('after sign-out', () => {
 });
 
 describe('failure_shown surfaces recorded by the playlist mutations', () => {
-  type SentRequest = { path: string; body: string };
+  interface SentRequest {
+    path: string;
+    body: string;
+  }
   function surfacesOf(): string[] {
     return recordedRequests<SentRequest>()
       .filter((request) => isEventPath(request.path))
@@ -2077,7 +2088,9 @@ describe('useCreatePlaylistWithTracks: an add that failed without a definite ref
   const BAD_GATEWAY_STATUS = 502;
 
   type AddOutcome = 'lands-then-times-out' | 'times-out-unsent' | Error;
-  type WrapperProps = { children: React.ReactNode };
+  interface WrapperProps {
+    children: React.ReactNode;
+  }
 
   function portWhoseAdd(outcome: AddOutcome): PlaylistsPort {
     const port = createMemoryPlaylistsPort();

@@ -1,6 +1,6 @@
 export type ColorScheme = 'dark' | 'light';
 
-export type ThemeColors = {
+export interface ThemeColors {
   canvas: string;
   surface1: string;
   surface2: string;
@@ -18,12 +18,12 @@ export type ThemeColors = {
   danger: string;
   success: string;
   heroGradient: readonly [string, string];
-};
+}
 
-export type Theme = {
+export interface Theme {
   scheme: ColorScheme;
   color: ThemeColors;
-};
+}
 
 const palette = {
   black: '#121214',

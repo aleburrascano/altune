@@ -33,13 +33,13 @@ function railKey(album: DiscoveryResult, index: number): string {
   return `${album.title}-${album.sources[0]?.external_id ?? index}`;
 }
 
-type SeeAllProps = {
+interface SeeAllProps {
   typeKey: string;
   typeLabel: string;
   total: number;
   onPress: () => void;
   size: number;
-};
+}
 
 function seeAllStyle(theme: ReturnType<typeof useTheme>, size: number) {
   return ({ pressed }: { pressed: boolean }) => [
@@ -81,15 +81,15 @@ function SeeAllButton(props: SeeAllProps): ReactElement {
   );
 }
 
-type AlbumRailProps = {
-  items: DiscoveryResult[];
+interface AlbumRailProps {
+  items: readonly DiscoveryResult[];
   total: number;
   hasMore: boolean;
   typeKey: string;
   typeLabel: string;
   onAlbumPress: (album: DiscoveryResult) => void;
   onSeeAll: () => void;
-};
+}
 
 function seeAllPropsFor(props: AlbumRailProps, size: number): SeeAllProps {
   return {
@@ -108,13 +108,13 @@ function railFooter(
   return props.hasMore ? <SeeAllButton {...seeAllPropsFor(props, size)} /> : null;
 }
 
-type RailCardProps = {
+interface RailCardProps {
   item: DiscoveryResult;
   index: number;
   typeKey: string;
   typeLabel: string;
   onAlbumPress: (album: DiscoveryResult) => void;
-};
+}
 
 function RailCard(props: RailCardProps): ReactElement {
   const onPress = () => props.onAlbumPress(props.item);
@@ -255,7 +255,10 @@ function TrackCountCaption({ trackCount }: { trackCount: number | null }): React
   );
 }
 
-type CardMetaProps = { year: string | null; trackCount: number | null };
+interface CardMetaProps {
+  year: string | null;
+  trackCount: number | null;
+}
 
 function CardMeta({ year, trackCount }: CardMetaProps): ReactElement {
   return (
@@ -266,14 +269,14 @@ function CardMeta({ year, trackCount }: CardMetaProps): ReactElement {
   );
 }
 
-type AlbumCardProps = {
+interface AlbumCardProps {
   album: DiscoveryResult;
   testID: string;
   typeLabel: string;
   onPress: () => void;
   cardWidth?: number;
   isGrid?: boolean;
-};
+}
 
 function albumCardLabel(
   props: AlbumCardProps,
@@ -312,11 +315,11 @@ function gridCardStyle(theme: ReturnType<typeof useTheme>, cardWidth: number) {
   ];
 }
 
-type AlbumCardPressableArgs = {
+interface AlbumCardPressableArgs {
   props: AlbumCardProps;
   year: string | null;
   trackCount: number | null;
-};
+}
 
 function albumCardPressableProps({ props, year, trackCount }: AlbumCardPressableArgs) {
   return {
@@ -336,17 +339,17 @@ function CardTitle({ title }: { title: string }): ReactElement {
   );
 }
 
-type CardBodyProps = {
+interface CardBodyProps {
   album: DiscoveryResult;
   year: string | null;
   trackCount: number | null;
   cardWidth: number;
-};
+}
 
-type CardArtworkProps = {
+interface CardArtworkProps {
   album: DiscoveryResult;
   cardWidth: number;
-};
+}
 
 function CardArtwork(props: CardArtworkProps): ReactElement {
   return (

@@ -53,7 +53,10 @@ function LateralErrorBanner({ error }: { error: string }): ReactElement {
   );
 }
 
-type TrackStatusBannersProps = { saveFailure: SaveFailure | null; lateralNav: LateralNavHandle };
+interface TrackStatusBannersProps {
+  saveFailure: SaveFailure | null;
+  lateralNav: LateralNavHandle;
+}
 
 export function TrackStatusBanners(props: TrackStatusBannersProps): ReactElement {
   const { saveFailure, lateralNav } = props;

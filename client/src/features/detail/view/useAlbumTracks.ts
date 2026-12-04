@@ -12,22 +12,22 @@ import { fetchTallyingOutcome } from '@features/detail/core/detailHealth';
 import { useDetailPort } from '@features/detail/view/DetailProvider';
 import { useContentFetchRetry } from '@features/detail/view/useContentFetchRetry';
 
-type UseAlbumTracksParams = {
+interface UseAlbumTracksParams {
   provider: string;
   externalId: string;
   albumTitle?: string;
   albumArtist?: string | undefined;
-  allSources?: DiscoverySource[];
+  allSources?: readonly DiscoverySource[];
   enabled?: boolean;
-};
+}
 
-type UseAlbumTracksReturn = {
-  tracks: DiscoveryResult[];
+interface UseAlbumTracksReturn {
+  tracks: readonly DiscoveryResult[];
   isLoading: boolean;
   isError: boolean;
   failure: ContentFailure | null;
   refetch: () => void;
-};
+}
 
 export function useAlbumTracks({
   provider,

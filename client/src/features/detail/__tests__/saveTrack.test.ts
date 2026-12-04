@@ -20,13 +20,13 @@ import { ownedTrack, type OwnedTrack } from '@features/detail/core/ownedTrack';
 const MAX_PINNED_SOURCES = 16;
 
 describe('save cache', () => {
-  type ResultOverrides = {
+  interface ResultOverrides {
     title?: string;
     subtitle?: string | null;
     image_url?: string | null;
     sources?: DiscoveryResult['sources'];
     extras?: Record<string, unknown>;
-  };
+  }
 
   function result(overrides: ResultOverrides = {}): DiscoveryResult {
     return discoveryResultFactory.build({

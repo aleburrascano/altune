@@ -15,11 +15,11 @@ import {
   type TabRouteInfo,
 } from '@shared/ui/view/navigation/tabRoutes';
 
-export type SidebarProps = {
+export interface SidebarProps {
   activeRoute: string;
   onNavigate: (route: TabRoute) => void;
   playlists?: ReactNode;
-};
+}
 
 function sidebarStyle(theme: Theme): StyleProp<ViewStyle> {
   return [
@@ -28,13 +28,13 @@ function sidebarStyle(theme: Theme): StyleProp<ViewStyle> {
   ];
 }
 
-type SidebarItemPropsInput = {
+interface SidebarItemPropsInput {
   theme: Theme;
   route: TabRoute;
   label: string;
   active: boolean;
   onPress: () => void;
-};
+}
 
 function sidebarItemProps({ theme, route, label, active, onPress }: SidebarItemPropsInput) {
   return {
@@ -58,13 +58,13 @@ function SidebarItemLabel({ Icon, label, color }: { Icon: TabIcon; label: string
   );
 }
 
-type SidebarItemProps = {
+interface SidebarItemProps {
   route: TabRoute;
   label: string;
   Icon: TabIcon;
   active: boolean;
   onPress: () => void;
-};
+}
 
 function SidebarItem({ route, label, Icon, active, onPress }: SidebarItemProps) {
   const theme = useTheme();
@@ -76,12 +76,12 @@ function SidebarItem({ route, label, Icon, active, onPress }: SidebarItemProps) 
   );
 }
 
-type SidebarRouteProps = {
+interface SidebarRouteProps {
   info: TabRouteInfo;
   active: boolean;
   onPress: () => void;
   playlists?: ReactNode;
-};
+}
 
 function SidebarPlaylistsSlot({ show, children }: { show: boolean; children?: ReactNode }) {
   if (!show) return null;
@@ -105,12 +105,12 @@ function SidebarRoute({ info, active, onPress, playlists }: SidebarRouteProps) {
   );
 }
 
-type RenderSidebarRouteArgs = {
+interface RenderSidebarRouteArgs {
   route: TabRoute;
   activeRoute: string;
   onNavigate: (route: TabRoute) => void;
   playlists?: ReactNode;
-};
+}
 
 function renderSidebarRoute({ route, activeRoute, onNavigate, playlists }: RenderSidebarRouteArgs) {
   const onPress = () => onNavigate(route);

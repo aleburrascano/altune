@@ -3,13 +3,13 @@ import type { PlaylistId } from '@shared/catalog';
 import { useOptimisticMutation } from '@shared/query';
 import { useLibraryPlaylists } from '@features/library/view/LibraryProvider';
 
-type PlaylistRenameState = {
+interface PlaylistRenameState {
   isEditing: boolean;
   editName: string;
   setEditName: (name: string) => void;
   startEditing: () => void;
   confirmRename: () => void;
-};
+}
 
 export function usePlaylistRename(
   playlistId: PlaylistId,

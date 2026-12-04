@@ -2,7 +2,10 @@ import { createContext, use, type ReactNode } from 'react';
 
 import type { TapFeedback } from '@shared/ui/ports/tapFeedback';
 
-type TapFeedbackProviderProps = { feedback: TapFeedback; children: ReactNode };
+interface TapFeedbackProviderProps {
+  feedback: TapFeedback;
+  children: ReactNode;
+}
 
 function silentTapFeedback(): void {}
 

@@ -111,7 +111,7 @@ function attemptNaturalOrder(
 }
 
 type NaturalRebuild = ReturnType<typeof reconstructPlayOrder> & {
-  naturalIds: string[];
+  naturalIds: readonly string[];
   shuffled: boolean;
 };
 
@@ -165,17 +165,17 @@ function playableTracks(saved: SavedQueue, trackMap: Map<string, LibraryTrack>):
     .filter((t): t is LibraryTrack => t != null && canPlay(t.acquisitionStatus));
 }
 
-function validIds(tracks: LibraryTrack[]): string[] {
+function validIds(tracks: readonly LibraryTrack[]): string[] {
   return tracks.map((t) => t.id);
 }
 
-function savedIdsAt(saved: SavedQueue): [string[], number] {
+function savedIdsAt(saved: SavedQueue): [readonly string[], number] {
   return [saved.trackIds, saved.currentIndex];
 }
 
 function playOrderPlan(
   saved: SavedQueue,
-  validTracks: LibraryTrack[],
+  validTracks: readonly LibraryTrack[],
   source: QueueSource | null,
 ): QueuePlan {
   const startIndex = resolveResumeStartIndex(...savedIdsAt(saved), validIds(validTracks));

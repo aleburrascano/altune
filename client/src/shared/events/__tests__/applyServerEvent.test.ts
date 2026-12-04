@@ -49,7 +49,7 @@ function makeClient(): QueryClient {
   });
 }
 
-function serverEvent(type: string, data: JsonObject = {}): ServerEvent {
+function serverEvent(type: string, data: ServerEvent['data'] = {}): ServerEvent {
   return { id: '1', type, data };
 }
 
@@ -1358,7 +1358,9 @@ describe('acquisition event bursts at scale', () => {
   const LIBRARY_KEY = libraryKeys.tracks('', 'recent');
 
   type TrackPages = InfiniteData<ListTracksResponse>;
-  type RowReads = { count: number };
+  interface RowReads {
+    count: number;
+  }
 
   function trackFixture(id: string, overrides: Partial<TrackResponse> = {}): TrackResponse {
     const defaults = trackResponseFactory.build({
@@ -1528,7 +1530,7 @@ describe('acquisition event bursts at scale', () => {
           type: 'track_acquisition_completed',
           data: { track_id: 'row9000', audio_ref: 'ref-9000' },
         },
-        { id: 'k', type: 'track_added_to_library', data: trackFixture('row9000') },
+        { id: 'k', type: 'track_added_to_library', data: { ...trackFixture('row9000') } },
         { id: 'i', type: 'track_acquisition_started', data: { track_id: 'row3' } },
         { id: 'j', type: 'track_deleted', data: { track_id: 'row3' } },
       ];

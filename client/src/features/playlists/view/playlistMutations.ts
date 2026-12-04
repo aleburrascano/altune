@@ -23,12 +23,30 @@ import { playlistKeys, refetchWithoutEvent, type OptimisticMutationOptions } fro
 import { currentSessionEpoch, isSameSession, guardedMutationOptions } from '@shared/session';
 import type { PlaylistsPort } from '@features/playlists/ports/ports';
 
-type AddTracksVariables = { playlistId: PlaylistId; trackIds: TrackId[] };
-type CreateWithTracksVariables = { name: string; trackIds: TrackId[] };
-type PlaylistList = { items: PlaylistResponse[] };
-type PlaylistDetail = { name: string; tracks: { id: TrackId }[] };
-type AlertContent = { title: string; message: string };
-type CreatedInSession = { playlist: PlaylistResponse; trackIds: TrackId[]; epoch: number };
+interface AddTracksVariables {
+  playlistId: PlaylistId;
+  trackIds: readonly TrackId[];
+}
+interface CreateWithTracksVariables {
+  name: string;
+  trackIds: readonly TrackId[];
+}
+interface PlaylistList {
+  items: readonly PlaylistResponse[];
+}
+interface PlaylistDetail {
+  name: string;
+  tracks: readonly { id: TrackId }[];
+}
+interface AlertContent {
+  title: string;
+  message: string;
+}
+interface CreatedInSession {
+  playlist: PlaylistResponse;
+  trackIds: readonly TrackId[];
+  epoch: number;
+}
 
 type CreateWithTracksResult =
   | { playlist: PlaylistResponse; added: number; addFailed: false }
@@ -75,7 +93,10 @@ function isDefiniteRefusal(error: unknown): boolean {
   return error instanceof ApiError && REFUSAL_KINDS.has(failureKindOf(error));
 }
 
-function requestedTracksPresent(detail: PlaylistDetailResponse, trackIds: TrackId[]): number {
+function requestedTracksPresent(
+  detail: PlaylistDetailResponse,
+  trackIds: readonly TrackId[],
+): number {
   const present = new Set(detail.tracks.map((track) => track.id));
   return new Set(trackIds.filter((id) => present.has(id))).size;
 }
@@ -119,7 +140,10 @@ async function fillCreatedPlaylist(
   );
 }
 
-type CreateAttempt = { identity: string; key: string };
+interface CreateAttempt {
+  identity: string;
+  key: string;
+}
 
 export interface CreateKey {
   keyFor: (identity: string) => string;
@@ -197,8 +221,8 @@ function createWithTracksAlert(
 }
 
 function reinsertTracks<T extends { id: TrackId }>(
-  current: T[],
-  previous: T[],
+  current: readonly T[],
+  previous: readonly T[],
   removed: ReadonlySet<TrackId>,
 ): T[] {
   const present = new Set(current.map((t) => t.id));
@@ -315,11 +339,11 @@ export function deletePlaylistMutation(port: PlaylistsPort, playlistId: Playlist
 export function removeTracksMutation(
   port: PlaylistsPort,
   playlistId: PlaylistId,
-): OptimisticMutationOptions<RemoveTracksFromPlaylistResponse, TrackId[], PlaylistDetail> {
+): OptimisticMutationOptions<RemoveTracksFromPlaylistResponse, readonly TrackId[], PlaylistDetail> {
   return {
     action: 'playlist.remove_tracks',
     queryKey: playlistKeys.detail(playlistId),
-    mutationFn: (trackIds: TrackId[]) =>
+    mutationFn: (trackIds: readonly TrackId[]) =>
       port.removeTracksFromPlaylist(playlistId, { track_ids: trackIds }),
     applyOptimistic: (previous, trackIds) => {
       const removing = new Set(trackIds);

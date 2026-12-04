@@ -77,12 +77,18 @@ function naturalPositions(naturalIds: readonly string[]): (id: string) => number
   };
 }
 
+interface ReconstructedPlayOrder {
+  playOrder: readonly number[];
+  currentIndex: number;
+  found: boolean;
+}
+
 export function reconstructPlayOrder(
   naturalIds: readonly string[],
   playIds: readonly string[],
   currentId: string,
   currentOccurrenceRank: number,
-): { playOrder: number[]; currentIndex: number; found: boolean } {
+): ReconstructedPlayOrder {
   const nextNatural = naturalPositions(naturalIds);
   const playOrder: number[] = [];
   let currentIndex = 0;

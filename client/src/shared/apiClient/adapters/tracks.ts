@@ -152,12 +152,12 @@ function makeIdempotencyKey(): string {
 
 type FeaturingTracksResponse = Pick<ListTracksResponse, 'items' | 'total'>;
 
-export type BackfillFeaturedResult = {
+export interface BackfillFeaturedResult {
   scanned: number;
   updated: number;
   truncated: boolean;
   nextOffset: number;
-};
+}
 
 function parseBackfillFeaturedResult(
   value: unknown,
@@ -179,7 +179,7 @@ interface AllTracksParams {
 }
 
 interface AllTracksResult {
-  items: TrackResponse[];
+  items: readonly TrackResponse[];
   truncated: boolean;
 }
 

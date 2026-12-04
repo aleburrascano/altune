@@ -10,12 +10,12 @@ import type { TrackDetailActions } from '@features/detail/view/useTrackDetailAct
 import { Section } from '@features/detail/view/Section';
 import { sharedStyles } from '@features/detail/view/detailStyles';
 
-type AlbumRowProps = {
+interface AlbumRowProps {
   albumName: string;
   imageUri: string | null;
   searching: boolean;
   onPress: () => void;
-};
+}
 
 function albumInteraction({ albumName, searching, onPress }: AlbumRowProps) {
   return {
@@ -33,7 +33,10 @@ function AlbumRow(props: AlbumRowProps): ReactElement {
   return <TrackNavRow nav={nav} interaction={albumInteraction(props)} />;
 }
 
-type FeaturedRowProps = { featuredArtist: FeaturedArtist; onPress: () => void };
+interface FeaturedRowProps {
+  featuredArtist: FeaturedArtist;
+  onPress: () => void;
+}
 
 function FeaturedRow({ featuredArtist, onPress }: FeaturedRowProps): ReactElement {
   const { name } = featuredArtist;
@@ -42,10 +45,10 @@ function FeaturedRow({ featuredArtist, onPress }: FeaturedRowProps): ReactElemen
   return <TrackNavRow nav={nav} interaction={interaction} />;
 }
 
-type FeaturedRowsProps = {
-  featured: FeaturedArtist[];
+interface FeaturedRowsProps {
+  featured: readonly FeaturedArtist[];
   onFeaturedPress: (featuredArtist: FeaturedArtist) => void;
-};
+}
 
 function FeaturedRows({ featured, onFeaturedPress }: FeaturedRowsProps): ReactElement {
   return (
@@ -57,11 +60,11 @@ function FeaturedRows({ featured, onFeaturedPress }: FeaturedRowsProps): ReactEl
   );
 }
 
-type TrackInfoSectionProps = {
+interface TrackInfoSectionProps {
   track: DiscoveryResult;
   actions: Pick<TrackDetailActions, 'albumName' | 'featured' | 'onAlbumPress' | 'onFeaturedPress'>;
   lateralNav: LateralNavHandle;
-};
+}
 
 function albumSlot(props: AlbumRowProps | null): ReactElement | null {
   return props === null ? null : <AlbumRow {...props} />;
@@ -95,25 +98,25 @@ export function TrackInfoSection(props: TrackInfoSectionProps): ReactElement | n
   );
 }
 
-type TrackNavRowNav = {
+interface TrackNavRowNav {
   overline: string;
   title: string;
   imageUri: string | null;
   imageRadius: number;
-};
+}
 
-type TrackNavRowInteraction = {
+interface TrackNavRowInteraction {
   onPress: () => void;
   disabled?: boolean;
   testID?: string;
   accessibilityLabel: string;
   accessibilityHint?: string;
-};
+}
 
-type TrackNavRowProps = {
+interface TrackNavRowProps {
   nav: TrackNavRowNav;
   interaction: TrackNavRowInteraction;
-};
+}
 
 function pressableStyle(borderColor: string) {
   return ({ pressed }: { pressed: boolean }) => [

@@ -8,19 +8,22 @@ import { Text } from '@shared/ui/view/primitives/Text';
 import { Tappable } from '@shared/ui/view/primitives/Tappable';
 import { ActionSheet, type ActionSheetOption } from '@shared/ui/view/primitives/ActionSheet';
 
-export type SortOption<K extends string> = { key: K; label: string };
+export interface SortOption<K extends string> {
+  key: K;
+  label: string;
+}
 
-export type SortControlProps<K extends string> = {
+export interface SortControlProps<K extends string> {
   count: number;
   noun: string;
   sortKey: K;
-  options: SortOption<K>[];
+  options: readonly SortOption<K>[];
   onSortChange: (key: K) => void;
   action: string;
   testID: string;
-};
+}
 
-function activeLabelOf<K extends string>(options: SortOption<K>[], sortKey: K): string {
+function activeLabelOf<K extends string>(options: readonly SortOption<K>[], sortKey: K): string {
   const active = options.find((o) => o.key === sortKey) ?? options[0];
   return active?.label ?? '';
 }
@@ -58,7 +61,9 @@ function toSheetOptions<K extends string>(props: SortMenuProps<K>): ActionSheetO
   }));
 }
 
-type SortLabelProps = { label: string };
+interface SortLabelProps {
+  label: string;
+}
 
 function SortLabel({ label }: SortLabelProps): ReactElement {
   const theme = useTheme();

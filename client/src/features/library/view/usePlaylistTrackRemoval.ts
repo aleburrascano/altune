@@ -10,14 +10,14 @@ import {
   type TrackSelectionOptions,
 } from '@features/library/view/useTrackSelection';
 
-type PlaylistTrackRemovalArgs = {
+interface PlaylistTrackRemovalArgs {
   playlistId: PlaylistId;
   playlist: { name: string };
   queue: LibraryQueueControls;
   navigateToTrack: ReturnType<typeof libraryNavigation>['navigateToTrack'];
-};
+}
 
-type RemoveMutation = PlaylistMutation<TrackId[]>;
+type RemoveMutation = PlaylistMutation<readonly TrackId[]>;
 
 function removalMessage(count: number, playlistName: string): string {
   return `Remove ${count} ${countLabel(count, 'track')} from ${playlistName}?`;
@@ -34,7 +34,11 @@ function trackDanger(removeMut: RemoveMutation): TrackSelectionOptions['trackDan
   });
 }
 
-function removeSelected(removeMut: RemoveMutation, ids: TrackId[], clear: () => void): () => void {
+function removeSelected(
+  removeMut: RemoveMutation,
+  ids: readonly TrackId[],
+  clear: () => void,
+): () => void {
   return () => {
     removeMut.mutate(ids);
     clear();
@@ -44,7 +48,7 @@ function removeSelected(removeMut: RemoveMutation, ids: TrackId[], clear: () => 
 function confirmSelected(
   playlistName: string,
   removeMut: RemoveMutation,
-  ids: TrackId[],
+  ids: readonly TrackId[],
   clear: () => void,
 ): void {
   confirmRemoval(removalMessage(ids.length, playlistName), removeSelected(removeMut, ids, clear));
@@ -54,8 +58,9 @@ function selectionDanger(
   playlistName: string,
   removeMut: RemoveMutation,
 ): TrackSelectionOptions['selectionDanger'] {
-  const onRemove = (ids: TrackId[], clear: () => void): void =>
+  function onRemove(ids: readonly TrackId[], clear: () => void): void {
     confirmSelected(playlistName, removeMut, ids, clear);
+  }
   return { label: 'Remove', onRemove };
 }
 

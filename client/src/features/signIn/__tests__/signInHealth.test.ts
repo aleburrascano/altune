@@ -20,7 +20,11 @@ const EVENTS = EVENT_ROUTES;
 const HTTP_ACCEPTED = 202;
 const authPort = createAuthPortMock();
 
-type SentRequest = { method: string; path: string; body?: string };
+interface SentRequest {
+  method: string;
+  path: string;
+  body?: string;
+}
 
 function sentHealth(): Record<string, unknown>[] {
   return recordedRequests<SentRequest>()

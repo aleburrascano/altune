@@ -6,7 +6,7 @@ export interface UpdatesState {
 
 export interface AppRuntime {
   manifestVersion(): string | undefined;
-  declaredScheme(): string | string[] | undefined;
+  declaredScheme(): string | readonly string[] | undefined;
   executionEnvironment(): string;
   updates(): UpdatesState;
 }

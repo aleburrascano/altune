@@ -3,11 +3,11 @@ import * as Haptics from 'expo-haptics';
 import { isWebPlatform } from '@shared/device';
 import type { TapDevice } from '@shared/ui/ports/tapFeedback';
 
-export type HapticsLib<Style = unknown> = {
+export interface HapticsLib<Style = unknown> {
   impactAsync: (style: Style) => Promise<void>;
   selectionAsync: () => Promise<void>;
   ImpactFeedbackStyle: { Light: Style; Medium: Style };
-};
+}
 
 export function createExpoTapDevice<Style>(
   haptics: HapticsLib<Style>,

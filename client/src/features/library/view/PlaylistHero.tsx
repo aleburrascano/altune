@@ -19,7 +19,7 @@ import { PlaylistCover } from '@features/library/view/PlaylistCover';
 interface PlaylistData {
   name: string;
   track_count: number;
-  preview_artwork_urls: string[];
+  preview_artwork_urls: readonly string[];
   total_duration_seconds?: number;
 }
 

@@ -10,9 +10,16 @@ import type { WidgetBridge } from '@features/player/ports/ports';
 
 const COVER_FILE_NAME = 'cover.jpg';
 
-type CoverState = { artworkUrl: string; written: boolean };
+interface CoverState {
+  artworkUrl: string;
+  written: boolean;
+}
 
-type PlayerStatus = { isPlaying: boolean; positionSec: number; durationSec: number };
+interface PlayerStatus {
+  isPlaying: boolean;
+  positionSec: number;
+  durationSec: number;
+}
 
 const IDLE_PLAYER: PlayerStatus = { isPlaying: false, positionSec: 0, durationSec: 0 };
 
