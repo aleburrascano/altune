@@ -5,7 +5,8 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 caddyfile=${CADDYFILE:-$root/services/go-api/deploy/Caddyfile}
 workflow=${WORKFLOW:-$root/.gitea/workflows/deploy-web.yml}
-non_web_hosts=${NON_WEB_HOSTS:-}
+proxy_only_hosts="anisette.altune.app sidestore.altune.app"
+non_web_hosts="$proxy_only_hosts ${NON_WEB_HOSTS:-}"
 
 errors=0
 err() { echo "::error::$1"; errors=$((errors + 1)); }
