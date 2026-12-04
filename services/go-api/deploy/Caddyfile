@@ -3,7 +3,16 @@ www.altune.app {
 }
 
 anisette.altune.app {
+	log
 	reverse_proxy sidestore-anisette:6969
+}
+
+sidestore.altune.app {
+	log
+	request_body {
+		max_size 64KB
+	}
+	reverse_proxy sidestore-web:8080
 }
 
 altune.duckdns.org, altune.app, api.altune.app {

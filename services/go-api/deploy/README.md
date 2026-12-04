@@ -1,4 +1,4 @@
-Builds, releases, rolls back and smoke-tests go-api and overseer, the two programs of the go-api module, on the shared VM.
+Builds, releases, rolls back and smoke-tests go-api and overseer, the two programs of the go-api module, on the shared VM. Its Caddyfile is the VM's only TLS edge, so it also names the sites of apps released from elsewhere (the web tier, and the SideStore anisette and web services from the sidestore repo).
 
 ## Must not
 

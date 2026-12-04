@@ -40,6 +40,9 @@ write_stub_config() {
 :6969 {
 	respond "anisette {method} {uri}" 200
 }
+:8080 {
+	respond "sidestore {method} {uri}" 200
+}
 EOF
     cat >"$WORK/edge.Caddyfile" <<'EOF'
 {
@@ -60,7 +63,7 @@ start_containers() {
     docker run -d --rm --label altune-ci=1 --name "$RUN_ID-stub" --network "$RUN_ID" \
         --network-alias altune-go-api-blue --network-alias altune-staging-go-api-blue \
         --network-alias altune-overseer --network-alias altune-staging-overseer \
-        --network-alias sidestore-anisette \
+        --network-alias sidestore-anisette --network-alias sidestore-web \
         -v "$WORK/stub.Caddyfile:/etc/caddy/Caddyfile:ro" "$image" >/dev/null || exit 1
     docker run -d --rm --label altune-ci=1 --name "$RUN_ID-edge" --network "$RUN_ID" \
         -v "$WORK/edge.Caddyfile:/etc/caddy/Caddyfile:ro" \
@@ -454,6 +457,11 @@ CASE="anisette.altune.app: every path reaches the SideStore anisette server and 
 expect_body anisette.altune.app /v3/client_info "anisette GET /v3/client_info"
 expect_body anisette.altune.app /v3/get_headers "anisette POST /v3/get_headers" POST
 expect_body anisette.altune.app /health "anisette GET /health"
+
+CASE="sidestore.altune.app: every path reaches the SideStore web service and nothing else"
+expect_body sidestore.altune.app /servers.json "sidestore GET /servers.json"
+expect_body sidestore.altune.app /api/refresh "sidestore POST /api/refresh" POST
+expect_body sidestore.altune.app /status "sidestore GET /status"
 
 skip "mh11: the Supabase redirect allow-list after the change is a superset of before" \
     "web sign-in redirects"
