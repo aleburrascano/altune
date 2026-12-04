@@ -3,7 +3,8 @@ set -uo pipefail
 
 unset INTEGRATION CLIENT_MUTATE_RUNS_ELSEWHERE PRECHECK_NO_CACHE PRECHECK_WHOLE_MODULE HEAVY_HELD
 
-HERE=$(cd "$(dirname "$0")/.." && pwd)FAILURES=0
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+FAILURES=0
 FIXTURES=()
 REPOS=0
 PRECHECK_ARGS=(--full)
@@ -539,7 +540,7 @@ grep -qF -- "--coverage" "$WORK/npx.log" && fail "no coverage flag expected: mut
 add_migrations() {
     (
         cd "$WORK/repo" || exit 1
-        cp "$HERE/migration-prefixes.sh" scripts/
+        cp "$HERE/migration-prefixes.sh" scripts/check/
         mkdir -p services/go-api/migrations
         : >services/go-api/migrations/001_base.sql
         git add -A
