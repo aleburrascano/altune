@@ -5,6 +5,7 @@ import { ApiError } from '@shared/failure';
 import type { TrackId, TrackResponse } from '@shared/catalog';
 import { testPlayerQueue, testQueue } from '@testing/fakes/queue/testQueue';
 import { TestQueueProvider } from '@testing/fakes/queue/TestQueueProvider';
+import { testAppAuth, testLifecycle, TestServices } from '@testing/testServices';
 
 import { toLibraryTrack } from '@features/player/adapters/http/mapping';
 import type { Lyrics, ResolvedAudio } from '@features/player/core/media';
@@ -62,6 +63,8 @@ export function createTestSession(
 ): NativeSession {
   return createNativeSession({
     port,
+    lifecycle: testLifecycle,
+    authSource: testAppAuth.source,
     stores,
     artworkPlaceholderUri: () => TEST_ARTWORK_PLACEHOLDER,
   });
@@ -77,17 +80,19 @@ export function playerContext(
       () => native ?? createTrackPlayerPlayback(createTestSession(port), testQueue),
     );
     return (
-      <TestQueueProvider>
-        <PlayerProvider
-          port={port}
-          native={playback}
-          navigation={navigation}
-          stores={testStores()}
-          queue={testPlayerQueue}
-        >
-          {children}
-        </PlayerProvider>
-      </TestQueueProvider>
+      <TestServices>
+        <TestQueueProvider>
+          <PlayerProvider
+            port={port}
+            native={playback}
+            navigation={navigation}
+            stores={testStores()}
+            queue={testPlayerQueue}
+          >
+            {children}
+          </PlayerProvider>
+        </TestQueueProvider>
+      </TestServices>
     );
   };
 }

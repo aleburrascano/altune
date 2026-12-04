@@ -1,6 +1,6 @@
 import { renderHook, act } from '@testing-library/react-native';
 
-import { supabase } from '@shared/auth';
+import { testAppAuth } from '@testing/testServices';
 
 import { parseAuthLink } from '@features/signIn/core/parseAuthLink';
 import { OAUTH_BROWSER_TIMEOUT_MS } from '@features/signIn/core/oauthResult';
@@ -38,7 +38,7 @@ function exchangeFailsWith(error: unknown): void {
 }
 
 function listenerSpendsTheRedirect(): Promise<unknown> {
-  return completeAuthIntent(parseAuthLink(REDIRECT_URL), { replace: jest.fn() }, supabase.auth);
+  return completeAuthIntent(parseAuthLink(REDIRECT_URL), { replace: jest.fn() }, testAppAuth.auth);
 }
 
 beforeEach(() => {

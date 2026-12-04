@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { TestServices } from '@testing/testServices';
 import { setPlatformOS } from '@testing/setPlatformOS';
 import { setWindowWidth } from '@testing/setWindowWidth';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -34,9 +35,11 @@ function wrapper({ children }: { children: ReactNode }) {
     },
   });
   return (
-    <QueryClientProvider client={client}>
-      <HttpLibraryPorts>{children}</HttpLibraryPorts>
-    </QueryClientProvider>
+    <TestServices>
+      <QueryClientProvider client={client}>
+        <HttpLibraryPorts>{children}</HttpLibraryPorts>
+      </QueryClientProvider>
+    </TestServices>
   );
 }
 

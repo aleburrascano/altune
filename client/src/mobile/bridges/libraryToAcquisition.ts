@@ -5,17 +5,19 @@ import {
   type AcquisitionPort,
 } from '@features/acquisition';
 import type { LibraryAcquisition } from '@features/library';
+import type { SessionLifecycle } from '@shared/session';
 
 export function libraryAcquisition(
   acquisition: Acquisition,
   port: AcquisitionPort,
+  session: SessionLifecycle,
 ): LibraryAcquisition {
   function statuses() {
     return acquisition.trackStatus.getState();
   }
   return {
     retryMutation: (options) =>
-      retryAcquisitionMutation(port, {
+      retryAcquisitionMutation(session, port, {
         action: options.action,
         entryPoint: options.entryPoint,
         mutationKey: options.mutationKey,

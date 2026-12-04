@@ -20,7 +20,7 @@ import type {
 import { randomUuid } from '@shared/id';
 import { countLabel, showFailureAlert } from '@shared/ui';
 import { playlistKeys, refetchWithoutEvent, type OptimisticMutationOptions } from '@shared/query';
-import { currentSessionEpoch, isSameSession, guardedMutationOptions } from '@shared/session';
+import { guardedMutationOptions, type SessionLifecycle } from '@shared/session';
 import type { PlaylistsPort } from '@features/playlists/ports/ports';
 
 interface AddTracksVariables {
@@ -115,8 +115,13 @@ function rereadAfterUnclearAdd(
     .catch(() => leftInPlace(playlist));
 }
 
-function settleFailedAdd(port: PlaylistsPort, created: CreatedInSession, error: unknown) {
-  if (!isSameSession(created.epoch)) return leftInPlace(created.playlist);
+function settleFailedAdd(
+  session: SessionLifecycle,
+  port: PlaylistsPort,
+  created: CreatedInSession,
+  error: unknown,
+) {
+  if (!session.isSameSession(created.epoch)) return leftInPlace(created.playlist);
   return isDefiniteRefusal(error)
     ? rollBackCreatedPlaylist(port, created.playlist)
     : rereadAfterUnclearAdd(port, created);
@@ -131,12 +136,13 @@ async function addCreatedTracks(
 }
 
 async function fillCreatedPlaylist(
+  session: SessionLifecycle,
   port: PlaylistsPort,
   created: CreatedInSession,
 ): Promise<CreateWithTracksResult> {
-  if (!isSameSession(created.epoch)) return leftInPlace(created.playlist);
+  if (!session.isSameSession(created.epoch)) return leftInPlace(created.playlist);
   return addCreatedTracks(port, created).catch((error: unknown) =>
-    settleFailedAdd(port, created, error),
+    settleFailedAdd(session, port, created, error),
   );
 }
 
@@ -174,15 +180,16 @@ function createIdentity({ name, trackIds }: CreateWithTracksVariables): string {
 }
 
 async function createWithTracks(
+  session: SessionLifecycle,
   port: PlaylistsPort,
   variables: CreateWithTracksVariables,
   createKey: CreateKey,
 ): Promise<CreateWithTracksResult> {
   const { name, trackIds } = variables;
-  const epoch = currentSessionEpoch();
+  const epoch = session.currentSessionEpoch();
   const playlist = await port.createPlaylist({ name }, createKey.keyFor(createIdentity(variables)));
   createKey.settle();
-  return fillCreatedPlaylist(port, { playlist, trackIds, epoch });
+  return fillCreatedPlaylist(session, port, { playlist, trackIds, epoch });
 }
 
 function failureAlert(error: Error, action: string) {
@@ -233,10 +240,14 @@ function reinsertTracks<T extends { id: TrackId }>(
   return tracks;
 }
 
-export function createPlaylistMutation(port: PlaylistsPort, createKey: CreateKey) {
+export function createPlaylistMutation(
+  session: SessionLifecycle,
+  port: PlaylistsPort,
+  createKey: CreateKey,
+) {
   return {
     action: 'playlist.create',
-    ...guardedMutationOptions({
+    ...guardedMutationOptions(session, {
       mutationFn: async (name: string) => {
         const playlist = await port.createPlaylist({ name }, createKey.keyFor(name));
         createKey.settle();
@@ -247,12 +258,16 @@ export function createPlaylistMutation(port: PlaylistsPort, createKey: CreateKey
   };
 }
 
-export function createPlaylistWithTracksMutation(port: PlaylistsPort, createKey: CreateKey) {
+export function createPlaylistWithTracksMutation(
+  session: SessionLifecycle,
+  port: PlaylistsPort,
+  createKey: CreateKey,
+) {
   return {
     action: 'playlist.create_with_tracks',
-    ...guardedMutationOptions({
+    ...guardedMutationOptions(session, {
       mutationFn: (variables: CreateWithTracksVariables) =>
-        createWithTracks(port, variables, createKey),
+        createWithTracks(session, port, variables, createKey),
       onSuccess: alertCreatedWithTracks,
       onError: alertCreateFailed,
     }),
@@ -326,10 +341,14 @@ function alertDeleteFailed(): void {
   });
 }
 
-export function deletePlaylistMutation(port: PlaylistsPort, playlistId: PlaylistId) {
+export function deletePlaylistMutation(
+  session: SessionLifecycle,
+  port: PlaylistsPort,
+  playlistId: PlaylistId,
+) {
   return {
     action: 'playlist.delete',
-    ...guardedMutationOptions({
+    ...guardedMutationOptions(session, {
       mutationFn: () => port.deletePlaylist(playlistId),
       onError: alertDeleteFailed,
     }),

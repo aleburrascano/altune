@@ -1,8 +1,7 @@
-import { markSessionExpired, stampCredentials } from '@shared/auth';
 import { CORRELATION_HEADER } from '@shared/apiClient/adapters/correlationId';
 import { ContractError, isSessionRefusal } from '@shared/failure';
 import { idPathSegment, parseTrackId, type TrackId } from '@shared/catalog';
-import { authorization, logFailure, type ApiClient } from '@shared/apiClient/adapters/http';
+import { logFailure, type ApiClient } from '@shared/apiClient/adapters/http';
 import type { components } from '@shared/apiClient/core/wire.generated';
 import {
   asArray,
@@ -15,14 +14,17 @@ import { startDeadline } from '@shared/timing';
 
 const AUDIO_STREAM_ROUTE = '/v1/tracks/{id}/audio';
 
+type AudioAuth = Pick<ApiClient, 'authorization' | 'expiry'>;
+
 async function authorizationHeaderOrNone(
+  { authorization, expiry }: AudioAuth,
   correlationId: string | undefined,
 ): Promise<Record<string, string>> {
-  const sentWith = stampCredentials();
+  const sentWith = expiry.stampCredentials();
   try {
     return { Authorization: await authorization(AUDIO_STREAM_ROUTE, correlationId) };
   } catch (error) {
-    if (isSessionRefusal(error)) markSessionExpired(sentWith);
+    if (isSessionRefusal(error)) expiry.markSessionExpired(sentWith);
     logFailure('GET', AUDIO_STREAM_ROUTE, correlationId, error);
     return {};
   }
@@ -63,7 +65,12 @@ export function createAudioApi({
   apiSend,
   newCorrelationId,
   url,
-}: Pick<ApiClient, 'apiFetch' | 'apiSend' | 'newCorrelationId' | 'url'>) {
+  authorization,
+  expiry,
+}: Pick<
+  ApiClient,
+  'apiFetch' | 'apiSend' | 'newCorrelationId' | 'url' | 'authorization' | 'expiry'
+>) {
   function audioStreamUrl(trackId: TrackId): string {
     return url(`/v1/tracks/${idPathSegment(trackId)}/audio`);
   }
@@ -72,7 +79,7 @@ export function createAudioApi({
     const correlationId = newCorrelationId();
     return {
       [CORRELATION_HEADER]: correlationId,
-      ...(await authorizationHeaderOrNone(correlationId)),
+      ...(await authorizationHeaderOrNone({ authorization, expiry }, correlationId)),
     };
   }
 

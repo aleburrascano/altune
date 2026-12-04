@@ -5,6 +5,7 @@ import { useAppMutation } from '@shared/query';
 import { httpSearchHistoryPort } from '@testing/testApi';
 import { makeWrapper } from '@testing/makeWrapper';
 import { signInTestUser } from '@testing/signInTestUser';
+import { testLifecycle } from '@testing/testServices';
 import { discoveryClearHistory } from '@/mobile/bridges/discoveryToSearchHistory';
 
 const { __http } = require('@testing/doubles/fetch.js');
@@ -23,7 +24,11 @@ describe('the discovery bridge to search history', () => {
     const { result } = renderHook(
       () =>
         useAppMutation(
-          discoveryClearHistory(useQueryClient(), httpSearchHistoryPort)({ retry: () => false }),
+          discoveryClearHistory(
+            useQueryClient(),
+            httpSearchHistoryPort,
+            testLifecycle,
+          )({ retry: () => false }),
         ),
       { wrapper },
     );

@@ -4,10 +4,12 @@ import {
   type AcquisitionPort,
 } from '@features/acquisition';
 import type { DetailAcquisition } from '@features/detail';
+import type { SessionLifecycle } from '@shared/session';
 
 export function detailAcquisition(
   acquisition: Acquisition,
   port: AcquisitionPort,
+  session: SessionLifecycle,
 ): DetailAcquisition {
   function statuses() {
     return acquisition.trackStatus.getState();
@@ -15,7 +17,7 @@ export function detailAcquisition(
   return {
     subscribeStatuses: (listener) => acquisition.trackStatus.subscribe(() => listener()),
     retryMutation: (options) =>
-      retryAcquisitionMutation(port, {
+      retryAcquisitionMutation(session, port, {
         action: options.action,
         entryPoint: options.entryPoint,
         onMutate: options.onMutate,

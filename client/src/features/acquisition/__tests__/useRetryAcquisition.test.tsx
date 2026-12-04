@@ -10,6 +10,7 @@ import { acquisitionWrapper, freshAcquisition } from '@features/acquisition/__te
 import type { AcquisitionFailure } from '@features/acquisition/core/errors';
 import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
 import { signInTestUser } from '@testing/signInTestUser';
+import { testLifecycle } from '@testing/testServices';
 const { __http } = require('@testing/doubles/fetch.js');
 
 const NOT_FOUND_STATUS = 404;
@@ -29,7 +30,7 @@ function renderRetry(trackIds: readonly string[]) {
   const hook = renderHook(
     () =>
       useAppMutation(
-        retryAcquisitionMutation(memory.port, {
+        retryAcquisitionMutation(testLifecycle, memory.port, {
           action: 'retry',
           entryPoint: undefined,
           onMutate: () => ({}),

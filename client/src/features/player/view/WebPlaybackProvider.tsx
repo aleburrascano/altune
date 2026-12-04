@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { PlaybackContext } from '@features/player/view/usePlayback';
 import type { PlaybackContextValue } from '@features/player/ports/ports';
 import type { PlaybackState } from '@shared/catalog';
-import { onSignOut } from '@shared/session';
+import { useSessionLifecycle, type SessionLifecycle } from '@shared/session';
 import { wallNow } from '@shared/timing';
 
 import { derivePlaybackState } from '@features/player/core/derivePlaybackState';
@@ -61,10 +61,14 @@ function stateOf(playback: WebPlayback): PlaybackState {
   return derivePlaybackState(playback);
 }
 
-function attachPlayer(player: WebAudioPlayer, volume: PlaybackVolumeStore): () => void {
+function attachPlayer(
+  player: WebAudioPlayer,
+  volume: PlaybackVolumeStore,
+  session: SessionLifecycle,
+): () => void {
   const stopListening = listenToAudio(player);
   const stopVolume = bindAudioVolume(player.audio, volume);
-  const unregisterSignOut = onSignOut(() => endForSignOut(player));
+  const unregisterSignOut = session.onSignOut(() => endForSignOut(player));
   return () => {
     unregisterSignOut();
     stopListening();
@@ -85,7 +89,8 @@ function useWebPlayback(
     createWebAudioPlayer(createAudio(), setPlayback, now, queue, port, health),
   );
   const [controls] = useState(() => createWebControls(player));
-  useEffect(() => attachPlayer(player, volume), [player, volume]);
+  const session = useSessionLifecycle();
+  useEffect(() => attachPlayer(player, volume, session), [player, volume, session]);
   return { ...stateOf(playback), ...controls };
 }
 

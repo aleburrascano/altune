@@ -1,7 +1,12 @@
 import type { ServerEvent } from '@shared/events';
 import { instanceOrFail } from '@testing/typedDoubles';
 import { SSEClient, type StreamIO, type StreamRequest } from '@shared/events/shell/sseClient';
-import { clearSessionExpired, getSessionExpired, renewSessionCredentials } from '@shared/auth';
+import {
+  clearSessionExpired,
+  getSessionExpired,
+  renewSessionCredentials,
+  testExpiry,
+} from '@testing/testServices';
 
 import { signInTestUser } from '@testing/signInTestUser';
 import { testApiClient } from '@testing/testApi';
@@ -37,6 +42,7 @@ function streamIO(openRequest: () => StreamRequest): StreamIO {
     openRequest,
     random: () => jitter,
     newCorrelationId: testApiClient.newCorrelationId,
+    expiry: testExpiry,
     warn: (message, error) => warnings.push([message, error]),
   };
 }

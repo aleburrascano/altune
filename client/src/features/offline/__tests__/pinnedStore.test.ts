@@ -19,7 +19,7 @@ import {
   createMemoryFileStore,
   type MemoryFileStore,
 } from '@testing/fakes/files/inMemoryFileStore';
-import { notifyIdentityChange, runSignOutCleanups } from '@shared/session';
+import { notifyIdentityChange, runSignOutCleanups } from '@testing/testServices';
 import type { PinnedEntry } from '@features/offline/core/pinnedEntry';
 import { createTestOffline } from '@features/offline/__tests__/fakes';
 import { captureWarnings } from '@testing/fakes/log/inMemoryLogger';

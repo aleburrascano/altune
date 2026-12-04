@@ -7,7 +7,7 @@ import { resultFixture } from '@features/discovery/__tests__/fixtures';
 import { discoverySearchResponseFactory } from '@testing/factories';
 import { discoverEnv, type TestEnv } from '@features/discovery/__tests__/discoverEnv';
 import { readDetailHandoff } from '@shared/navigation';
-import { runSignOutCleanups } from '@shared/session';
+import { runSignOutCleanups } from '@testing/testServices';
 import { makeWrapper } from '@testing/makeWrapper';
 import { signInTestUser } from '@testing/signInTestUser';
 import type { DiscoveryResult, DiscoverySearchResponse } from '@shared/catalog';

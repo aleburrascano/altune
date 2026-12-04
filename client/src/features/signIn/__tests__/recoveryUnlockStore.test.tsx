@@ -4,6 +4,7 @@ import React from 'react';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
+import { TestServices } from '@testing/testServices';
 import { useSession, useSignOut } from '@shared/auth';
 import { asUserId, type UserId } from '@shared/catalog';
 import { useRecoveryUnlocked } from '@features/signIn/view/useRecoveryUnlocked';
@@ -352,7 +353,11 @@ describe('closing the window on sign-out', () => {
   }
 
   function Wrapper({ children }: { children: React.ReactNode }) {
-    return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
+    return (
+      <TestServices>
+        <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+      </TestServices>
+    );
   }
 
   const pendingUnmounts: (() => void)[] = [];

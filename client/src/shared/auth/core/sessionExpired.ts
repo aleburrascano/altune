@@ -1,50 +1,62 @@
-import { currentSessionEpoch, isSameSession } from '@shared/session';
+import type { SessionLifecycle } from '@shared/session';
 
 export interface CredentialStamp {
   readonly epoch: number;
   readonly renewal: number;
 }
 
-let expired = false;
-let renewal = 0;
-const listeners = new Set<() => void>();
-
-function emit(): void {
-  for (const listener of listeners) listener();
+export interface SessionExpiry {
+  stampCredentials: () => CredentialStamp;
+  markSessionExpired: (sentWith?: CredentialStamp) => void;
+  clearSessionExpired: () => void;
+  renewSessionCredentials: () => void;
+  getSessionExpired: () => boolean;
+  subscribeSessionExpired: (listener: () => void) => () => void;
 }
 
-export function stampCredentials(): CredentialStamp {
-  return { epoch: currentSessionEpoch(), renewal };
-}
+export function createSessionExpiry(
+  session: Pick<SessionLifecycle, 'currentSessionEpoch' | 'isSameSession'>,
+): SessionExpiry {
+  let expired = false;
+  let renewal = 0;
+  const listeners = new Set<() => void>();
 
-function holdsCurrentCredentials(stamp: CredentialStamp): boolean {
-  return isSameSession(stamp.epoch) && stamp.renewal === renewal;
-}
+  function emit(): void {
+    for (const listener of listeners) listener();
+  }
 
-export function markSessionExpired(sentWith: CredentialStamp = stampCredentials()): void {
-  if (expired || !holdsCurrentCredentials(sentWith)) return;
-  expired = true;
-  emit();
-}
+  function stampCredentials(): CredentialStamp {
+    return { epoch: session.currentSessionEpoch(), renewal };
+  }
 
-export function clearSessionExpired(): void {
-  if (!expired) return;
-  expired = false;
-  emit();
-}
+  function holdsCurrentCredentials(stamp: CredentialStamp): boolean {
+    return session.isSameSession(stamp.epoch) && stamp.renewal === renewal;
+  }
 
-export function renewSessionCredentials(): void {
-  renewal += 1;
-  clearSessionExpired();
-}
+  function clearSessionExpired(): void {
+    if (!expired) return;
+    expired = false;
+    emit();
+  }
 
-export function getSessionExpired(): boolean {
-  return expired;
-}
-
-export function subscribeSessionExpired(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
+  return {
+    stampCredentials,
+    markSessionExpired(sentWith = stampCredentials()) {
+      if (expired || !holdsCurrentCredentials(sentWith)) return;
+      expired = true;
+      emit();
+    },
+    clearSessionExpired,
+    renewSessionCredentials() {
+      renewal += 1;
+      clearSessionExpired();
+    },
+    getSessionExpired: () => expired,
+    subscribeSessionExpired(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
   };
 }

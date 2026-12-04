@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { useDebouncedCall } from '@shared/concurrency';
-import { onSignOut } from '@shared/session';
+import { useSessionLifecycle } from '@shared/session';
 
 import { useSearchState } from '@features/discovery/view/DiscoveryProvider';
 import {
@@ -43,6 +43,7 @@ export function useDebouncedSearch({
   onExplicitCommit,
 }: UseDebouncedSearchOptions): UseDebouncedSearchReturn {
   const searchState = useSearchState();
+  const { onSignOut } = useSessionLifecycle();
   const savedState = searchState.get();
   const [commit, setCommit] = useState<Commit>({ query: savedState.query, isExplicit: false });
   const [inputValue, setInputValue] = useState(savedState.inputValue);
@@ -61,7 +62,7 @@ export function useDebouncedSearch({
         setInputValue('');
         setCommit(NO_COMMIT);
       }),
-    [cancelDebounce],
+    [onSignOut, cancelDebounce],
   );
 
   function dropCommittedQuery(): void {

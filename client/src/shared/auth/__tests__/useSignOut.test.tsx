@@ -6,20 +6,18 @@ import * as SecureStore from 'expo-secure-store';
 
 import { ApiError, NetworkError } from '@shared/failure';
 
-import { installAuthClient, useSignOut } from '@shared/auth';
-import { onSignOut } from '@shared/session';
+import { createAppAuth, useSignOut } from '@shared/auth';
+import { onSignOut, TestServices } from '@testing/testServices';
 import { authClientOver } from '@testing/fakeAuthClient';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 
 const mockSignOut = jest.fn<Promise<unknown>, unknown[]>();
 const SESSION_KEY = 'sb-fixture-auth-token';
 
-function installSignOutClient(): void {
-  installAuthClient({
-    ...authClientOver({ signOut: (...args: unknown[]) => mockSignOut(...args) }),
-    clearPersistedSession: () => SecureStore.deleteItemAsync(SESSION_KEY),
-  });
-}
+const signOutAuth = createAppAuth({
+  ...authClientOver({ signOut: (...args: unknown[]) => mockSignOut(...args) }),
+  clearPersistedSession: () => SecureStore.deleteItemAsync(SESSION_KEY),
+});
 
 interface SecureStoreDouble {
   __secureStore: {
@@ -34,7 +32,11 @@ const STORED_SESSION = '{"access_token":"stored"}';
 
 function createWrapper(queryClient: QueryClient) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
-    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+    return (
+      <TestServices auth={signOutAuth}>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      </TestServices>
+    );
   };
 }
 
@@ -48,7 +50,6 @@ function deferred<T>() {
 
 beforeEach(() => {
   mockSignOut.mockReset();
-  installSignOutClient();
   secureStore.seed(SESSION_KEY, STORED_SESSION);
   recordLogs();
 });

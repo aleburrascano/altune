@@ -7,6 +7,7 @@ import {
   toNativeTrack as toNativeTrackIn,
 } from '@features/player/adapters/native/nativeTrack';
 import { createTestPlaybackHttp, TEST_API_BASE } from '@testing/testApi';
+import { testAppAuth, testLifecycle } from '@testing/testServices';
 import {
   createNativeSession,
   type NativeSession,
@@ -21,6 +22,8 @@ let session: NativeSession;
 beforeEach(() => {
   session = createNativeSession({
     port: createTestPlaybackHttp({ pinnedUri: () => undefined }),
+    lifecycle: testLifecycle,
+    authSource: testAppAuth.source,
     stores: testStores(),
     artworkPlaceholderUri: () => PLACEHOLDER_URI,
   });

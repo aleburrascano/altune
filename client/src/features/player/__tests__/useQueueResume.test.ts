@@ -27,7 +27,7 @@ import {
   toSavedQueue,
   toWireQueue,
 } from '@features/player/adapters/http/mapping';
-import { runSignOutCleanups } from '@shared/session';
+import { runSignOutCleanups } from '@testing/testServices';
 import { ApiError, NetworkError } from '@shared/failure';
 
 import { useQueueResume } from '@features/player/view/useQueueResume';

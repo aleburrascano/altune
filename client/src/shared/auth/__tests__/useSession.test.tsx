@@ -11,14 +11,18 @@ import { testOffline, readyEntry } from '@testing/fakes/offline/testOffline';
 import { authClientOver } from '@testing/fakeAuthClient';
 import { captureWarnings } from '@testing/fakes/log/inMemoryLogger';
 
+import { useSession, createAppAuth, type AppAuth } from '@shared/auth';
 import {
-  useSession,
-  installAuthClient,
   clearSessionExpired,
   getSessionExpired,
   markSessionExpired,
-  stampCredentials,
-} from '@shared/auth';
+  testExpiry,
+  TestServices,
+} from '@testing/testServices';
+
+const { stampCredentials } = testExpiry;
+
+let appAuth: AppAuth;
 
 const { pinnedStore } = testOffline;
 
@@ -34,7 +38,7 @@ interface Subscription {
 function installAuth() {
   const getSession = jest.fn();
   const onAuthStateChange = jest.fn();
-  installAuthClient(authClientOver({ getSession, onAuthStateChange }));
+  appAuth = createAppAuth(authClientOver({ getSession, onAuthStateChange }));
   const subscriptions: Subscription[] = [];
 
   onAuthStateChange.mockImplementation((cb: Listener) => {
@@ -77,7 +81,11 @@ function transientAuthFetchError(): Error {
 
 function makeWrapper(queryClient: QueryClient) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
-    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+    return (
+      <TestServices auth={appAuth}>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      </TestServices>
+    );
   };
 }
 
@@ -647,7 +655,7 @@ describe('token refresh', () => {
 
   function installAuth(): (event: AuthChangeEvent, session: Session | null) => void {
     let listener: Listener | null = null;
-    installAuthClient(
+    appAuth = createAppAuth(
       authClientOver({
         onAuthStateChange: (cb: Listener) => {
           listener = cb;
@@ -676,9 +684,7 @@ describe('token refresh', () => {
     const emit = installAuth();
     const queryClient = new QueryClient();
     const rendered = renderHook(() => useSession(), {
-      wrapper: ({ children }: { children: React.ReactNode }) => (
-        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-      ),
+      wrapper: makeWrapper(queryClient),
     });
     act(() => emit('SIGNED_IN', sessionFor(userId)));
     return { emit, unmount: rendered.unmount };

@@ -1,4 +1,4 @@
-import { onSignOut } from '@shared/session';
+import type { SessionLifecycle } from '@shared/session';
 
 import type { EventCache } from '@shared/events/core/eventCache';
 import type { ServerEvent } from '@shared/events/core/sseFrames';
@@ -26,6 +26,7 @@ export interface ServerEventsDeps {
   readonly createClient: ServerEventsClientFactory;
   readonly getToken: () => Promise<string | null>;
   readonly foreground: AppForeground;
+  readonly onSignOut: SessionLifecycle['onSignOut'];
   readonly warn: (message: string, detail: unknown) => void;
   readonly effects: EventEffects;
 }
@@ -80,17 +81,17 @@ class ServerEventStream {
   }
 }
 
-function follow(stream: ServerEventStream, foreground: AppForeground): (() => void)[] {
+function follow(stream: ServerEventStream, deps: ServerEventsDeps): (() => void)[] {
   return [
-    foreground.subscribe((state) => stream.followForeground(state)),
-    onSignOut(() => stream.reopen()),
+    deps.foreground.subscribe((state) => stream.followForeground(state)),
+    deps.onSignOut(() => stream.reopen()),
   ];
 }
 
 export function startServerEvents(deps: ServerEventsDeps): () => void {
   const stream = new ServerEventStream(deps);
   stream.connect();
-  const unsubscribes = follow(stream, deps.foreground);
+  const unsubscribes = follow(stream, deps);
   return () => {
     for (const unsubscribe of unsubscribes) unsubscribe();
     stream.dispose();

@@ -11,7 +11,7 @@ import type { NativeSession } from '@features/player/adapters/native/nativeSessi
 import { createMemoryPlaybackPort, createTestSession } from '@features/player/__tests__/fakes';
 import { asTrackId, asUserId, trackKey, type PlaybackTrack } from '@shared/catalog';
 import { orderedQueueTracks, type QueueStoreAccess } from '@features/player/core/queueTypes';
-import { notifyIdentityChange } from '@shared/session';
+import { notifyIdentityChange } from '@testing/testServices';
 import { authClientOver } from '@testing/fakeAuthClient';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
@@ -198,8 +198,12 @@ function bootHeadless(
 ): HeadlessBoot {
   let boot!: HeadlessBoot;
   jest.isolateModules(() => {
-    jest.requireActual('@shared/auth').installAuthClient(authClientOver({ getSession }));
-    const session = jest.requireActual('@shared/session');
+    const lifecycle = jest
+      .requireActual('@shared/session')
+      .createSessionLifecycle({ warn: () => undefined });
+    const appAuth = jest
+      .requireActual('@shared/auth')
+      .createAppAuth(authClientOver({ getSession }));
     const playback = jest.requireActual('@testing/fakes/queue/testQueue');
     const isolatedPlayer = trackPlayerDoubleOf(jest.requireMock('react-native-track-player'));
     nativeWidget.hold(...bufferedAtBoot);
@@ -207,6 +211,8 @@ function bootHeadless(
       .requireActual('@features/player/adapters/native/nativeSession')
       .createNativeSession({
         port: createMemoryPlaybackPort(),
+        lifecycle,
+        authSource: appAuth.source,
         stores: jest.requireActual('@features/player/core/playerStores').createPlayerStores(),
         artworkPlaceholderUri: () => '',
       });
@@ -217,7 +223,7 @@ function bootHeadless(
       send: (command) => nativeWidget.send(command),
       calls: (method) => isolatedPlayer.calls(method),
       reloads: () => nativeWidget.reloads(),
-      signOut: () => session.notifyIdentityChange(null),
+      signOut: () => lifecycle.notifyIdentityChange(null),
       repeatMode: () => playback.testQueue.getState().repeatMode,
     };
   });

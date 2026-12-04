@@ -9,7 +9,7 @@ import {
 import { useActiveDownloadItems } from '@features/acquisition/view/useAcquisitionState';
 import { freshAcquisition, renderWithAcquisition } from '@features/acquisition/__tests__/fakes';
 import { asTrackId } from '@shared/catalog';
-import { runSignOutCleanups } from '@shared/session';
+import { runSignOutCleanups } from '@testing/testServices';
 
 const acquisition = freshAcquisition();
 const useDownloadStore = acquisition.downloads;

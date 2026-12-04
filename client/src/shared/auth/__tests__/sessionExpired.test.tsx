@@ -1,14 +1,32 @@
 import { Text } from 'react-native';
-import { act, render, screen, renderHook } from '@testing-library/react-native';
+import {
+  act,
+  render as renderUnder,
+  screen,
+  renderHook as renderHookUnder,
+} from '@testing-library/react-native';
+import type { ReactElement } from 'react';
 
+import { createSessionExpiry, useSessionExpired } from '@shared/auth';
+import { warn } from '@shared/log';
+import { createSessionLifecycle } from '@shared/session';
 import {
   clearSessionExpired,
-  markSessionExpired,
-  useSessionExpired,
   getSessionExpired,
-  subscribeSessionExpired,
-} from '@shared/auth';
-import type * as SessionExpiredModule from '@shared/auth';
+  markSessionExpired,
+  testExpiry,
+  TestServices,
+} from '@testing/testServices';
+
+const { subscribeSessionExpired } = testExpiry;
+
+function render(ui: ReactElement) {
+  return renderUnder(ui, { wrapper: TestServices });
+}
+
+function renderHook<T>(callback: () => T) {
+  return renderHookUnder(callback, { wrapper: TestServices });
+}
 
 function SessionGate() {
   const expired = useSessionExpired();
@@ -185,13 +203,7 @@ describe('module state', () => {
 
   describe('module initial state', () => {
     it('a freshly launched app is not in the session-expired state', () => {
-      let freshModule!: typeof SessionExpiredModule;
-
-      jest.isolateModules(() => {
-        freshModule = require('@shared/auth');
-      });
-
-      expect(freshModule.getSessionExpired()).toBe(false);
+      expect(createSessionExpiry(createSessionLifecycle({ warn })).getSessionExpired()).toBe(false);
     });
   });
 

@@ -1,7 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
 
-import { openStreamRequest, type ApiClient } from '@shared/apiClient';
-import { supabase, withinAuthDeadline } from '@shared/auth';
+import { openStreamRequest, type ApiAuth, type ApiClient } from '@shared/apiClient';
+import { withinAuthDeadline, type SessionExpiry } from '@shared/auth';
+import type { SessionLifecycle } from '@shared/session';
 import { systemRandom } from '@shared/id';
 import { isAppActive, subscribeAppState } from '@shared/lifecycle';
 import { warn } from '@shared/log';
@@ -13,19 +14,23 @@ import type { StreamIO } from '@shared/events/shell/sseClient';
 import { startServerEvents } from '@shared/events/shell/startServerEvents';
 import type { AppForeground } from '@shared/events/shell/startServerEvents';
 
-async function getAccessToken(): Promise<string | null> {
-  const { data: stored } = await withinAuthDeadline(
-    supabase.auth.getSession(),
-    'event stream auth lookup',
-  );
+export interface AppServerEventsServices {
+  readonly auth: ApiAuth;
+  readonly expiry: SessionExpiry;
+  readonly session: Pick<SessionLifecycle, 'onSignOut'>;
+}
+
+async function getAccessToken(auth: ApiAuth): Promise<string | null> {
+  const { data: stored } = await withinAuthDeadline(auth.getSession(), 'event stream auth lookup');
   return stored.session?.access_token ?? null;
 }
 
-function createStreamIO(api: Pick<ApiClient, 'newCorrelationId'>): StreamIO {
+function createStreamIO(api: Pick<ApiClient, 'newCorrelationId'>, expiry: SessionExpiry): StreamIO {
   return {
     openRequest: openStreamRequest,
     random: systemRandom,
     newCorrelationId: () => api.newCorrelationId(),
+    expiry,
     warn,
   };
 }
@@ -36,15 +41,17 @@ export function startAppServerEvents(
   cache: QueryClient,
   effects: EventEffects,
   api: Pick<ApiClient, 'newCorrelationId' | 'url'>,
+  { auth, expiry, session }: AppServerEventsServices,
 ): () => void {
-  const streamIO = createStreamIO(api);
+  const streamIO = createStreamIO(api, expiry);
   return startServerEvents({
     cache,
     eventsUrl: api.url('/v1/events'),
     createClient: (url, getToken, onEvent, onError) =>
       new SSEClient(url, getToken, onEvent, onError, streamIO),
-    getToken: getAccessToken,
+    getToken: () => getAccessToken(auth),
     foreground,
+    onSignOut: session.onSignOut,
     warn,
     effects,
   });

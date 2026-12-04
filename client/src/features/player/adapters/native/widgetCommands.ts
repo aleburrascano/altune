@@ -15,7 +15,6 @@ import type {
   QueueStoreAccess,
   RepeatMode as QueueRepeatMode,
 } from '@features/player/core/queueTypes';
-import { hasSignedInUser } from '@shared/session';
 
 const NATIVE_REPEAT: Record<QueueRepeatMode, RepeatMode> = {
   off: RepeatMode.Off,
@@ -69,20 +68,20 @@ function runWidgetCommand(
     stores,
     () => currentQueueTrackKey(queue),
     `widget:${command}`,
-    () => runSignedInAction(action),
+    () => runSignedInAction(session, action),
   );
 }
 
-async function runSignedInAction(action: WidgetAction): Promise<void> {
-  if (!(await isSignedIn())) return;
+async function runSignedInAction(session: NativeSession, action: WidgetAction): Promise<void> {
+  if (!(await isSignedIn(session))) return;
   await action();
   reloadWidget();
 }
 
-async function isSignedIn(): Promise<boolean> {
-  if (hasSignedInUser()) return true;
-  await primeSignedInUser();
-  return hasSignedInUser();
+async function isSignedIn({ lifecycle, authSource }: NativeSession): Promise<boolean> {
+  if (lifecycle.hasSignedInUser()) return true;
+  await primeSignedInUser(authSource, lifecycle);
+  return lifecycle.hasSignedInUser();
 }
 
 function currentQueueTrackKey(queue: QueueStoreAccess): TrackKey | null {

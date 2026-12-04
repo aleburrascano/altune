@@ -4,15 +4,7 @@ import type {
   UseMutationOptions,
 } from '@tanstack/react-query';
 
-import { currentSessionEpoch, isSameSession } from '@shared/session/shell/signOutCleanup';
-
-const startingSession = new WeakMap<MutationFunctionContext, number>();
-
-export function pinStartingSession(run: MutationFunctionContext): number {
-  const epoch = currentSessionEpoch();
-  startingSession.set(run, epoch);
-  return epoch;
-}
+import type { SessionLifecycle } from '@shared/session/ports/sessionLifecycle';
 
 export class SessionEndedError extends Error {
   constructor() {
@@ -22,10 +14,11 @@ export class SessionEndedError extends Error {
 }
 
 export function onlyWhileTheStartingSessionLasts<TData, TVariables>(
+  session: SessionLifecycle,
   mutationFn: (variables: TVariables) => Promise<TData>,
 ) {
   return (variables: TVariables, run: MutationFunctionContext): Promise<TData> => {
-    if (!isSameSession(startingSession.get(run))) {
+    if (!session.isSameSession(session.startingSessionOf(run))) {
       return Promise.reject(new SessionEndedError());
     }
     return mutationFn(variables);
@@ -55,29 +48,23 @@ export function guardedMutationOptions<
   TData,
   TVariables = void,
   TContext extends object = Record<string, never>,
->({
-  mutationFn,
-  onMutate,
-  onSuccess,
-  onError,
-}: GuardedMutation<TData, TVariables, TContext>): UseMutationOptions<
-  TData,
-  DefaultError,
-  TVariables,
-  SessionFenced<TContext>
-> {
+>(
+  session: SessionLifecycle,
+  { mutationFn, onMutate, onSuccess, onError }: GuardedMutation<TData, TVariables, TContext>,
+): UseMutationOptions<TData, DefaultError, TVariables, SessionFenced<TContext>> {
   return {
-    mutationFn: onlyWhileTheStartingSessionLasts(mutationFn),
+    mutationFn: onlyWhileTheStartingSessionLasts(session, mutationFn),
     onMutate: (variables, run) => {
-      const epoch = pinStartingSession(run);
+      const epoch = session.pinStartingSession(run);
       return Object.assign({}, onMutate?.(variables), { epoch });
     },
-    ...(onSuccess ? { onSuccess: onlyInTheSameSession(onSuccess) } : {}),
-    ...(onError ? { onError: onlyInTheSameSession(onError) } : {}),
+    ...(onSuccess ? { onSuccess: onlyInTheSameSession(session, onSuccess) } : undefined),
+    ...(onError ? { onError: onlyInTheSameSession(session, onError) } : undefined),
   };
 }
 
 function onlyInTheSameSession<TSettleArg, TVariables, TContext>(
+  session: SessionLifecycle,
   settle: (
     settleArg: TSettleArg,
     variables: TVariables,
@@ -89,7 +76,7 @@ function onlyInTheSameSession<TSettleArg, TVariables, TContext>(
     variables: TVariables,
     context: SessionFenced<TContext> | undefined,
   ) => {
-    if (!context || !isSameSession(context.epoch)) return undefined;
+    if (!context || !session.isSameSession(context.epoch)) return undefined;
     return settle(settleArg, variables, context);
   };
 }

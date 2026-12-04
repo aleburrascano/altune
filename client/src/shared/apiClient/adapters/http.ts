@@ -1,11 +1,5 @@
 import { isWebPlatform, platformName, telemetryVersion } from '@shared/device';
-import {
-  supabase,
-  withinAuthDeadline,
-  markSessionExpired,
-  stampCredentials,
-  type CredentialStamp,
-} from '@shared/auth';
+import { withinAuthDeadline, type CredentialStamp, type SessionExpiry } from '@shared/auth';
 import { CORRELATION_HEADER, newCorrelationId } from '@shared/apiClient/adapters/correlationId';
 import type { Random } from '@shared/id';
 import { warn } from '@shared/log';
@@ -34,10 +28,23 @@ type CorrelationId = string | undefined;
 
 type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
+interface StoredSession {
+  readonly data: { readonly session: { readonly access_token: string } | null };
+  readonly error: { readonly message: string } | null;
+}
+
+export interface ApiAuth {
+  getSession(): Promise<StoredSession>;
+}
+
+export type ApiSessionExpiry = Pick<SessionExpiry, 'stampCredentials' | 'markSessionExpired'>;
+
 interface Transport {
   readonly baseUrl: string;
   readonly fetch: FetchFn;
   readonly newCorrelationId: () => string;
+  readonly auth: ApiAuth;
+  readonly expiry: ApiSessionExpiry;
 }
 
 export function systemFetch(input: string, init?: RequestInit): Promise<Response> {
@@ -50,12 +57,13 @@ declare global {
   }
 }
 
-export async function authorization(
+async function authorization(
+  auth: ApiAuth,
   path: string,
   correlationId: string | undefined,
 ): Promise<string> {
   const { data: stored, error } = await withinAuthDeadline(
-    supabase.auth.getSession(),
+    auth.getSession(),
     `API ${path} auth lookup`,
     correlationId,
   );
@@ -178,6 +186,7 @@ function headerRecord(headers: HeadersInit | undefined): Record<string, string> 
 }
 
 async function requestHeaders(
+  auth: ApiAuth,
   path: string,
   correlationId: string | undefined,
   init?: RequestInit,
@@ -188,7 +197,7 @@ async function requestHeaders(
     'X-Altune-App-Version': telemetryVersion(),
     'X-Altune-Platform': platformName(),
     ...headerRecord(init?.headers),
-    Authorization: await authorization(path, correlationId),
+    Authorization: await authorization(auth, path, correlationId),
   };
 }
 
@@ -205,12 +214,13 @@ async function apiError(response: Response, path: string, id: CorrelationId): Pr
 }
 
 async function receive(
+  expiry: ApiSessionExpiry,
   response: Response,
   path: string,
   id: CorrelationId,
   sentWith: CredentialStamp,
 ): Promise<unknown> {
-  if (response.status === HTTP_UNAUTHORIZED) markSessionExpired(sentWith);
+  if (response.status === HTTP_UNAUTHORIZED) expiry.markSessionExpired(sentWith);
   if (!response.ok) throw await apiError(response, path, id);
   return readBody(response, path, id);
 }
@@ -233,7 +243,7 @@ async function transmit(
   deadline: Deadline,
 ): Promise<Response> {
   const route = routeOf(path);
-  const headers = await requestHeaders(route, id, init);
+  const headers = await requestHeaders(transport.auth, route, id, init);
   return send(
     transport,
     `${transport.baseUrl}${path}`,
@@ -251,11 +261,11 @@ async function dispatch(
   id: CorrelationId,
   init?: RequestInit,
 ): Promise<unknown> {
-  const sentWith = stampCredentials();
+  const sentWith = transport.expiry.stampCredentials();
   const deadline = startDeadline(init?.signal ?? undefined, timeoutOf(init));
   try {
     const response = await transmit(transport, path, id, init, deadline);
-    return await receive(response, routeOf(path), id, sentWith);
+    return await receive(transport.expiry, response, routeOf(path), id, sentWith);
   } finally {
     deadline.release();
   }
@@ -322,9 +332,13 @@ export interface ApiClientConfig {
   readonly baseUrl: string;
   readonly fetch: FetchFn;
   readonly random: Random;
+  readonly auth: ApiAuth;
+  readonly expiry: ApiSessionExpiry;
 }
 
 export interface ApiClient {
+  readonly expiry: ApiSessionExpiry;
+  authorization(route: string, correlationId: string | undefined): Promise<string>;
   apiFetch(path: string, init?: RequestInit): Promise<unknown>;
   apiSend(
     path: string,
@@ -337,16 +351,26 @@ export interface ApiClient {
   url(path: string): string;
 }
 
-export function createApiClient({ baseUrl, fetch: fetchFn, random }: ApiClientConfig): ApiClient {
+export function createApiClient({
+  baseUrl,
+  fetch: fetchFn,
+  random,
+  auth,
+  expiry,
+}: ApiClientConfig): ApiClient {
   const transport: Transport = {
     baseUrl,
     fetch: fetchFn,
     newCorrelationId: () => newCorrelationId(random),
+    auth,
+    expiry,
   };
   function apiFetch(path: string, init?: RequestInit): Promise<unknown> {
     return fetchJson(transport, path, init);
   }
   return {
+    expiry,
+    authorization: (route, correlationId) => authorization(auth, route, correlationId),
     apiFetch,
     apiSend: (path, method, body, init) => apiFetch(path, jsonRequest(method, body, init)),
     apiSendWithoutSession: (path, body, timeoutMs) =>

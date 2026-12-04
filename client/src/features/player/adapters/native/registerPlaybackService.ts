@@ -1,7 +1,5 @@
 import TrackPlayer from 'react-native-track-player';
 
-import { onSignOut } from '@shared/session';
-
 import type { QueueStoreAccess } from '@features/player/core/queueTypes';
 import type { AudioReplacements } from '@features/player/ports/ports';
 import type { NativeSession } from '@features/player/adapters/native/nativeSession';
@@ -25,7 +23,7 @@ export function registerPlaybackService(
   });
   TrackPlayer.registerPlaybackService(() => playbackService);
   const stopReconciling = reconcileAfterQueueTimeouts(session, queue);
-  const stopResetting = onSignOut(() => resetPlaybackForSignOut(session, queue));
+  const stopResetting = session.lifecycle.onSignOut(() => resetPlaybackForSignOut(session, queue));
   return () => {
     stopReconciling();
     stopResetting();

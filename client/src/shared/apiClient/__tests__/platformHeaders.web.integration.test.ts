@@ -1,5 +1,5 @@
 import { testApiClient, testApis } from '@testing/testApi';
-import { clearSessionExpired } from '@shared/auth';
+import { clearSessionExpired } from '@testing/testServices';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
 const { __http } = require('@testing/doubles/fetch.js');

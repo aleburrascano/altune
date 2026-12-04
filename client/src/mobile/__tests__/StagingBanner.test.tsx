@@ -2,9 +2,8 @@ import { render } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
 
-import { installAuthClient } from '@shared/auth';
 import { ThemePreferenceProvider, ThemeProvider, createThemePreference } from '@shared/ui';
-import { authClientOver } from '@testing/fakeAuthClient';
+import { secureStoreDouble } from '@testing/fakes/secureStoreDouble';
 import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
 
 import { RootLayout } from '@/mobile';
@@ -13,7 +12,18 @@ import { publicEnv } from '@/mobile/wiring/publicEnv';
 
 const STAGING_URL = 'https://ijyjoyxhwmbmriwzazbx.supabase.co';
 const PROD_URL = 'https://ellvexundmgvbbfqbzau.supabase.co';
+const STORED_SESSION_KEY = 'sb-fixture-auth-token';
+const EXPIRED_SESSION = {
+  access_token: 'old',
+  refresh_token: 'old-refresh',
+  token_type: 'bearer',
+  expires_in: 3600,
+  expires_at: 1,
+  user: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', aud: 'authenticated' },
+};
 const BANNER_TEXT = 'Staging. Everything here is wiped every night. Use altune.duckdns.org.';
+
+const { __http } = require('@testing/doubles/fetch.js');
 
 function ignoreWarning(): void {}
 
@@ -61,17 +71,12 @@ describe('the root layout on the staging build', () => {
 
   it('shows the banner above the auth gate even while the gate shows a screen of its own', async () => {
     process.env.EXPO_PUBLIC_SUPABASE_URL = STAGING_URL;
-    installAuthClient(
-      authClientOver({
-        getSession: () => new Promise(() => undefined),
-        onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => undefined } } }),
-      }),
-    );
-
+    secureStoreDouble.seed(STORED_SESSION_KEY, JSON.stringify(EXPIRED_SESSION));
+    __http.hang('POST /auth/v1/token');
     renderRouter({ _layout: RootLayout, index: () => <Text>home</Text> }, { initialUrl: '/' });
 
-    expect(await screen.findByText(BANNER_TEXT)).toBeTruthy();
-    expect(screen.getByTestId('auth-splash')).toBeTruthy();
+    expect(await screen.findByTestId('auth-splash')).toBeTruthy();
+    expect(screen.getByText(BANNER_TEXT)).toBeTruthy();
     const tree = JSON.stringify(screen.toJSON());
     expect(tree.indexOf(BANNER_TEXT)).toBeLessThan(tree.indexOf('auth-splash'));
   });

@@ -39,7 +39,7 @@ import {
   playlistResponseFactory,
   trackResponseFactory,
 } from '@testing/factories';
-import { runSignOutCleanups } from '@shared/session';
+import { runSignOutCleanups, testLifecycle, TestServices } from '@testing/testServices';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
 const { __http } = require('@testing/doubles/fetch.js');
@@ -133,7 +133,7 @@ function newClient(): ObservedQueryClient {
 function useCreatePlaylist() {
   const port = usePlaylistsPort();
   const [createKey] = React.useState(createAttemptKeys);
-  return useAppMutation(createPlaylistMutation(port, createKey));
+  return useAppMutation(createPlaylistMutation(testLifecycle, port, createKey));
 }
 
 function useRenamePlaylist(playlistId: PlaylistId) {
@@ -141,7 +141,7 @@ function useRenamePlaylist(playlistId: PlaylistId) {
 }
 
 function useDeletePlaylist(playlistId: PlaylistId) {
-  return useAppMutation(deletePlaylistMutation(usePlaylistsPort(), playlistId));
+  return useAppMutation(deletePlaylistMutation(testLifecycle, usePlaylistsPort(), playlistId));
 }
 
 function useRemoveTracksFromPlaylist(playlistId: PlaylistId) {
@@ -151,9 +151,11 @@ function useRemoveTracksFromPlaylist(playlistId: PlaylistId) {
 function createWrapper(queryClient: QueryClient) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return (
-      <QueryClientProvider client={queryClient}>
-        <PlaylistsProvider port={apiClientPlaylistsPort}>{children}</PlaylistsProvider>
-      </QueryClientProvider>
+      <TestServices>
+        <QueryClientProvider client={queryClient}>
+          <PlaylistsProvider port={apiClientPlaylistsPort}>{children}</PlaylistsProvider>
+        </QueryClientProvider>
+      </TestServices>
     );
   };
 }
@@ -1868,9 +1870,11 @@ describe('after sign-out', () => {
     const queryClient = new ObservedQueryClient();
     function Wrapper({ children }: { children: React.ReactNode }) {
       return (
-        <QueryClientProvider client={queryClient}>
-          <PlaylistsProvider port={port}>{children}</PlaylistsProvider>
-        </QueryClientProvider>
+        <TestServices>
+          <QueryClientProvider client={queryClient}>
+            <PlaylistsProvider port={port}>{children}</PlaylistsProvider>
+          </QueryClientProvider>
+        </TestServices>
       );
     }
     return { queryClient, wrapper: Wrapper };
@@ -2108,9 +2112,11 @@ describe('useCreatePlaylistWithTracks: an add that failed without a definite ref
     const queryClient = newClient();
     function Wrapper({ children }: WrapperProps) {
       return (
-        <QueryClientProvider client={queryClient}>
-          <PlaylistsProvider port={port}>{children}</PlaylistsProvider>
-        </QueryClientProvider>
+        <TestServices>
+          <QueryClientProvider client={queryClient}>
+            <PlaylistsProvider port={port}>{children}</PlaylistsProvider>
+          </QueryClientProvider>
+        </TestServices>
       );
     }
     return renderHook(() => useCreatePlaylistWithTracks(), { wrapper: Wrapper });

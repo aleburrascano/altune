@@ -2,14 +2,20 @@ import { Platform } from 'react-native';
 import { createApiClient, ApiError, NetworkError } from '@shared/apiClient';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { TEST_API_BASE, steppingRandom } from '@testing/testApi';
-import { clearSessionExpired, getSessionExpired, renewSessionCredentials } from '@shared/auth';
+import {
+  clearSessionExpired,
+  getSessionExpired,
+  renewSessionCredentials,
+  runSignOutCleanups,
+  testApiAuth,
+  testExpiry,
+} from '@testing/testServices';
 import {
   installSessionLookup,
   type SessionLookup,
 } from '@shared/apiClient/__tests__/sessionLookup';
 import { installBuild } from '@shared/device';
 import { ContractError, describeError, isNetworkError } from '@shared/failure';
-import { runSignOutCleanups } from '@shared/session';
 import { instanceOrFail } from '@testing/typedDoubles';
 
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
@@ -19,6 +25,8 @@ let duringRequest: (() => void) | undefined;
 const { apiFetch } = createApiClient({
   baseUrl: TEST_API_BASE,
   random: steppingRandom(),
+  auth: testApiAuth,
+  expiry: testExpiry,
   fetch: async (url, init) => {
     const response = await fakeFetch(url, init);
     duringRequest?.();
@@ -448,6 +456,8 @@ describe('baseUrl', () => {
       baseUrl: 'https://altune.example.org/api',
       random: steppingRandom(),
       fetch: fakeFetch,
+      auth: testApiAuth,
+      expiry: testExpiry,
     });
 
     await other.apiFetch('/v1/library/tracks');
@@ -547,6 +557,8 @@ describe('correlation id', () => {
       const fromZero = createApiClient({
         baseUrl: TEST_API_BASE,
         fetch: fakeFetch,
+        auth: testApiAuth,
+        expiry: testExpiry,
         random: () => 0,
       });
       __http.reply('GET /v1/playlists', { status: 200, json: { items: [] } });

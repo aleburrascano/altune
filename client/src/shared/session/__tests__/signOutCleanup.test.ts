@@ -1,21 +1,44 @@
 import { QueryClient } from '@tanstack/react-query';
 
-import type * as signOutCleanup from '@shared/session';
 import { asUserId } from '@shared/catalog';
+import { warn } from '@shared/log';
 import {
-  currentSessionEpoch,
-  hasSignedInUser,
-  isSameSession,
-  onSignOut,
-  runSignOutCleanups,
-  notifyIdentityChange,
-  onIdentityChange,
+  createSessionLifecycle,
   guardedMutationOptions,
   SessionEndedError,
+  type SessionLifecycle,
 } from '@shared/session';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 
 const USER_1 = asUserId('user-1');
+
+let lifecycle: SessionLifecycle;
+
+beforeEach(() => {
+  lifecycle = createSessionLifecycle({ warn });
+});
+
+function currentSessionEpoch() {
+  return lifecycle.currentSessionEpoch();
+}
+function hasSignedInUser() {
+  return lifecycle.hasSignedInUser();
+}
+function isSameSession(epoch: number | undefined) {
+  return lifecycle.isSameSession(epoch);
+}
+function onSignOut(cleanup: Parameters<SessionLifecycle['onSignOut']>[0]) {
+  return lifecycle.onSignOut(cleanup);
+}
+function runSignOutCleanups() {
+  return lifecycle.runSignOutCleanups();
+}
+function notifyIdentityChange(userId: Parameters<SessionLifecycle['notifyIdentityChange']>[0]) {
+  return lifecycle.notifyIdentityChange(userId);
+}
+function onIdentityChange(listener: Parameters<SessionLifecycle['onIdentityChange']>[0]) {
+  return lifecycle.onIdentityChange(listener);
+}
 
 describe('signOutCleanup registry', () => {
   it('runs every registered cleanup, once per registration', () => {
@@ -108,7 +131,7 @@ describe('guardedMutationOptions', () => {
 
   it('settles a mutation of the current session, with the context its onMutate returned', async () => {
     const cache: string[] = [];
-    const options = guardedMutationOptions({
+    const options = guardedMutationOptions(lifecycle, {
       mutationFn: () => Promise.reject(new Error('clear failed')),
       onMutate: () => ({ previous: 'the history before the clear' }),
       onError: (_error, _variables, context) => cache.push(context.previous),
@@ -122,7 +145,7 @@ describe('guardedMutationOptions', () => {
 
   it('sends an attempt of the session the mutation started in', async () => {
     const send = jest.fn(() => Promise.resolve('cleared'));
-    const options = guardedMutationOptions({ mutationFn: send });
+    const options = guardedMutationOptions(lifecycle, { mutationFn: send });
     const run = runContext();
     await options.onMutate!(undefined, run);
 
@@ -131,7 +154,7 @@ describe('guardedMutationOptions', () => {
 
   it('refuses a reattempt of a mutation whose session has since ended', async () => {
     const send = jest.fn(() => Promise.resolve('cleared'));
-    const options = guardedMutationOptions({ mutationFn: send });
+    const options = guardedMutationOptions(lifecycle, { mutationFn: send });
     const run = runContext();
     await options.onMutate!(undefined, run);
     await options.mutationFn!(undefined, run);
@@ -143,7 +166,9 @@ describe('guardedMutationOptions', () => {
   });
 
   it('rejects a fenced reattempt as the exported SessionEndedError', async () => {
-    const options = guardedMutationOptions({ mutationFn: () => Promise.resolve('cleared') });
+    const options = guardedMutationOptions(lifecycle, {
+      mutationFn: () => Promise.resolve('cleared'),
+    });
     const run = runContext();
     await options.onMutate!(undefined, run);
     runSignOutCleanups();
@@ -153,7 +178,7 @@ describe('guardedMutationOptions', () => {
 
   it('refuses an attempt of a run that never captured a session', async () => {
     const send = jest.fn(() => Promise.resolve('cleared'));
-    const options = guardedMutationOptions({ mutationFn: send });
+    const options = guardedMutationOptions(lifecycle, { mutationFn: send });
 
     await expect(options.mutationFn!(undefined, runContext())).rejects.toThrow(
       /session .* has ended/,
@@ -163,7 +188,7 @@ describe('guardedMutationOptions', () => {
 
   it('skips the settle callback of a mutation whose session has since ended', async () => {
     const cache: string[] = [];
-    const options = guardedMutationOptions({
+    const options = guardedMutationOptions(lifecycle, {
       mutationFn: () => Promise.resolve('cleared'),
       onSuccess: (data) => cache.push(data),
     });
@@ -195,15 +220,9 @@ describe('identity change', () => {
 });
 
 describe('primeSignedInState', () => {
-  function freshRegistry(): Registry {
-    let registry!: Registry;
-    jest.isolateModules(() => {
-      registry = jest.requireActual('@shared/session');
-    });
-    return registry;
+  function freshRegistry(): SessionLifecycle {
+    return createSessionLifecycle({ warn });
   }
-
-  type Registry = typeof signOutCleanup;
 
   it('reads as signed-in when primed signed-in while unknown', () => {
     const registry = freshRegistry();
@@ -242,12 +261,8 @@ describe('primeSignedInState', () => {
 });
 
 describe('primeSignedInState, after the first answer', () => {
-  function freshRegistry(): typeof signOutCleanup {
-    let registry!: typeof signOutCleanup;
-    jest.isolateModules(() => {
-      registry = jest.requireActual('@shared/session');
-    });
-    return registry;
+  function freshRegistry(): SessionLifecycle {
+    return createSessionLifecycle({ warn });
   }
 
   it('ignores a second prime once a first prime has answered signed-in', () => {

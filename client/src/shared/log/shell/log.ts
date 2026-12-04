@@ -38,16 +38,10 @@ export function consoleLogger(sink: ConsoleSink = console): Logger {
   };
 }
 
-let current: Logger = consoleLogger();
-
-export function setLogger(next: Logger = consoleLogger()): void {
-  current = next;
-}
-
 export function warn(message: string, ...details: readonly unknown[]): void {
-  current.warn(message, ...details);
+  consoleLogger().warn(message, ...details);
 }
 
 export function error(message: string, ...details: readonly unknown[]): void {
-  current.error(message, ...details);
+  consoleLogger().error(message, ...details);
 }

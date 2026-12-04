@@ -2,7 +2,7 @@ import type { QueryClient, UseMutationOptions } from '@tanstack/react-query';
 
 import { discoveryKeys, refetchWithoutEvent } from '@shared/query';
 import type { DiscoverySearchHistoryResponse } from '@shared/catalog';
-import { guardedMutationOptions } from '@shared/session';
+import { guardedMutationOptions, type SessionLifecycle } from '@shared/session';
 import type { SearchHistoryPort } from '@features/searchHistory/ports/ports';
 
 function emptyHistory(queryClient: QueryClient) {
@@ -29,8 +29,12 @@ function rollbackClear(
   refetchWithoutEvent(queryClient, [discoveryKeys.history]);
 }
 
-function clearMutationOptions(queryClient: QueryClient, port: SearchHistoryPort) {
-  return guardedMutationOptions({
+function clearMutationOptions(
+  session: SessionLifecycle,
+  queryClient: QueryClient,
+  port: SearchHistoryPort,
+) {
+  return guardedMutationOptions(session, {
     mutationFn: () => port.clear(),
     onMutate: () => optimisticClear(queryClient),
     onSuccess: () => confirmClear(queryClient),
@@ -41,12 +45,13 @@ function clearMutationOptions(queryClient: QueryClient, port: SearchHistoryPort)
 interface ClearSearchHistoryOptions {
   action: string;
   retryOptions: Pick<UseMutationOptions<void>, 'retry' | 'retryDelay'>;
+  session: SessionLifecycle;
 }
 
 export function clearSearchHistoryMutation(
   queryClient: QueryClient,
   port: SearchHistoryPort,
-  { action, retryOptions }: ClearSearchHistoryOptions,
+  { action, retryOptions, session }: ClearSearchHistoryOptions,
 ) {
-  return { action, ...clearMutationOptions(queryClient, port), ...retryOptions };
+  return { action, ...clearMutationOptions(session, queryClient, port), ...retryOptions };
 }

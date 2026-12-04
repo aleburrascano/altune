@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { useAppMutation, useOptimisticMutation } from '@shared/query';
+import { useSessionLifecycle } from '@shared/session';
 import {
   addTracksMutation,
   createAttemptKeys,
@@ -11,8 +12,9 @@ import { usePlaylistsPort } from '@features/playlists/view/PlaylistsProvider';
 
 export function useCreatePlaylistWithTracks() {
   const port = usePlaylistsPort();
+  const session = useSessionLifecycle();
   const [createKey] = useState(createAttemptKeys);
-  return useAppMutation(createPlaylistWithTracksMutation(port, createKey));
+  return useAppMutation(createPlaylistWithTracksMutation(session, port, createKey));
 }
 
 export function useAddTracksToPlaylist() {

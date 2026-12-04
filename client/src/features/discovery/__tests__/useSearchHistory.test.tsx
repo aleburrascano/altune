@@ -5,7 +5,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { DiscoverySearchHistoryResponse } from '@shared/catalog';
 import { ApiError, NetworkError } from '@shared/failure';
 import { discoveryKeys } from '@shared/query';
-import { runSignOutCleanups } from '@shared/session';
+import { runSignOutCleanups } from '@testing/testServices';
 import {
   useDiscoverClearSearchHistory,
   useSearchHistory,

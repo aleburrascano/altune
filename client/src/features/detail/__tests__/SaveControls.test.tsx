@@ -12,6 +12,7 @@ import type { OwnedTrack } from '@features/detail/core/ownedTrack';
 import { SaveAllPill, TrackSaveControl, TrackSavePill } from '@features/detail/view/SaveControls';
 import { createAppTelemetry, followSignedInUser, installTelemetry } from '@shared/telemetry';
 import { sendTestTelemetry } from '@testing/testApi';
+import { testLifecycle } from '@testing/testServices';
 import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
 import { signInAsA } from '@features/detail/__tests__/switchableSession';
 import {
@@ -636,7 +637,13 @@ describe('TrackSavePill', () => {
 
 describe('cross-account acquisition-status leak on a shared device', () => {
   beforeEach(() => {
-    installTelemetry(createAppTelemetry({ store: memoryOutboxStore(), send: sendTestTelemetry }));
+    installTelemetry(
+      createAppTelemetry({
+        store: memoryOutboxStore(),
+        send: sendTestTelemetry,
+        session: testLifecycle,
+      }),
+    );
     followSignedInUser();
     act(() => {
       testAcquisition.trackStatus.getState().reset();

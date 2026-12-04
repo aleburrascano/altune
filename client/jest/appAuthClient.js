@@ -1,11 +1,3 @@
-function hasAuthClient(auth) {
-  try {
-    return auth.supabase.auth !== undefined;
-  } catch {
-    return false;
-  }
-}
-
 function keychainStorage() {
   const SecureStore = require('expo-secure-store');
   return {
@@ -32,10 +24,4 @@ function appLikeAuthClient() {
   return { auth: client.auth, clearPersistedSession: () => storage.removeItem(storageKey) };
 }
 
-function ensureAppAuthClient() {
-  const auth = require('../src/shared/auth');
-  if (typeof auth.installAuthClient !== 'function' || hasAuthClient(auth)) return;
-  auth.installAuthClient(appLikeAuthClient());
-}
-
-module.exports = { ensureAppAuthClient };
+module.exports = { appLikeAuthClient };

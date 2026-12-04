@@ -1,30 +1,15 @@
-import type * as signOutCleanup from '@shared/session';
 import { asUserId } from '@shared/catalog';
-import type { Logger } from '@shared/log';
+import { primeSignedInUser as primeWith } from '@shared/auth';
+import { createSessionLifecycle } from '@shared/session';
+import { captureWarnings } from '@testing/fakes/log/inMemoryLogger';
 import { partialOf, presentOrFail } from '@testing/typedDoubles';
-import type * as authDoor from '@shared/auth';
-import { authClientOver } from '@testing/fakeAuthClient';
+import type { AuthSource } from '@shared/auth';
 
-interface Modules {
-  registry: typeof signOutCleanup;
-  primeSignedInUser: typeof authDoor.primeSignedInUser;
-  warn: jest.Mock;
-}
-
-function freshModules(getSession: () => Promise<unknown>): Modules {
-  let modules!: Modules;
-  jest.isolateModules(() => {
-    const warn = jest.fn();
-    jest.requireActual('@shared/log').setLogger(partialOf<Logger>({ warn }));
-    const auth: typeof authDoor = jest.requireActual('@shared/auth');
-    auth.installAuthClient(authClientOver({ getSession }));
-    modules = {
-      registry: jest.requireActual('@shared/session'),
-      primeSignedInUser: auth.primeSignedInUser,
-      warn,
-    };
-  });
-  return modules;
+function freshModules(getSession: () => Promise<unknown>) {
+  const warn = captureWarnings();
+  const registry = createSessionLifecycle({ warn: () => undefined });
+  const source = partialOf<Pick<AuthSource, 'getSession'>>({ getSession });
+  return { registry, primeSignedInUser: () => primeWith(source, registry), warn };
 }
 
 function sessionOf(hasSession: boolean) {

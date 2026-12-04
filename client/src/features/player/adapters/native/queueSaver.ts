@@ -3,7 +3,6 @@ import TrackPlayer from 'react-native-track-player';
 import { trackKey } from '@shared/catalog';
 import type { PlayerQueueStore, QueueStoreAccess } from '@features/player/core/queueTypes';
 import { reportClientError } from '@shared/telemetry';
-import { currentSessionEpoch, isSameSession } from '@shared/session';
 
 import type { NativeSession } from '@features/player/adapters/native/nativeSession';
 import { activeNativeTrackId } from '@features/player/adapters/native/nativeTrack';
@@ -89,9 +88,11 @@ async function readSaveSnapshot(
   isSkippable: IsSkippable,
 ): Promise<ConsistentSnapshot | null> {
   if (isSkippable(queue.getState())) return null;
-  const epoch = currentSessionEpoch();
+  const epoch = session.lifecycle.currentSessionEpoch();
   const snapshot = await readConsistentSnapshot(session, queue);
-  if (!snapshot || isSkippable(snapshot.state) || !isSameSession(epoch)) return null;
+  if (!snapshot || isSkippable(snapshot.state) || !session.lifecycle.isSameSession(epoch)) {
+    return null;
+  }
   return snapshot;
 }
 

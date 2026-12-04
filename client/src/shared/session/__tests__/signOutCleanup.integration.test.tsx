@@ -4,9 +4,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { Session } from '@supabase/supabase-js';
 
-import { getSessionExpired, installAuthClient, markSessionExpired, useSession } from '@shared/auth';
+import { createAppAuth, useSession, type AppAuth } from '@shared/auth';
 import { warn } from '@shared/log';
-import { hasSignedInUser, onIdentityChange, onSignOut } from '@shared/session';
+import {
+  getSessionExpired,
+  markSessionExpired,
+  onIdentityChange,
+  onSignOut,
+  testLifecycle,
+  TestServices,
+} from '@testing/testServices';
 import {
   createAppTelemetry,
   createOutboxStore,
@@ -32,16 +39,26 @@ interface WrapperProps {
   children: ReactNode;
 }
 
+function hasSignedInUser() {
+  return testLifecycle.hasSignedInUser();
+}
+
+let appAuth: AppAuth;
+
 function wrapper({ children }: WrapperProps) {
   const client = new QueryClient();
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return (
+    <TestServices auth={appAuth}>
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    </TestServices>
+  );
 }
 
 function ignoreAuthEvent(): void {}
 
 function signedOutAtBoot() {
   let emit: AuthListener = ignoreAuthEvent;
-  installAuthClient(
+  appAuth = createAppAuth(
     authClientOver({
       getSession: jest.fn().mockResolvedValue({ data: { session: null } }),
       onAuthStateChange: jest.fn((listener: AuthListener) => {
@@ -68,7 +85,7 @@ function followingTelemetry(): OutboxStore {
   function send(): Promise<void> {
     return Promise.reject(OUTBOX_UNREACHABLE);
   }
-  const telemetry = createAppTelemetry({ store, send });
+  const telemetry = createAppTelemetry({ store, send, session: testLifecycle });
   installTelemetry(telemetry);
   telemetry.followSignedInUser();
   return store;

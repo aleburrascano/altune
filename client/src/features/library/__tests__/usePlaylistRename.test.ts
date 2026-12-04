@@ -5,6 +5,7 @@ import { asPlaylistId, type PlaylistResponse } from '@shared/catalog';
 import { playlistResponseFactory } from '@testing/factories';
 import { parseJson } from '@testing/typedDoubles';
 import { playlistKeys } from '@shared/query';
+import { TestServices } from '@testing/testServices';
 import { signInTestUser } from '@testing/signInTestUser';
 
 import { usePlaylistRename } from '@features/library/view/usePlaylistRename';
@@ -66,9 +67,13 @@ function wrapper({ children }: WrapperProps) {
     children: createElement(LibraryProvider, libraryProps),
   };
   return createElement(
-    QueryClientProvider,
-    { client: queryClient },
-    createElement(PlaylistsProvider, portProps),
+    TestServices,
+    null,
+    createElement(
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(PlaylistsProvider, portProps),
+    ),
   );
 }
 

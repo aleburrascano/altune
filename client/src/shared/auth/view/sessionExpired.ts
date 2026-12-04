@@ -1,9 +1,12 @@
 import { useSyncExternalStore } from 'react';
 
-import { getSessionExpired, subscribeSessionExpired } from '@shared/auth/core/sessionExpired';
-
-export { renewSessionCredentials } from '@shared/auth/core/sessionExpired';
+import { useAuthServices } from '@shared/auth/view/AuthProvider';
 
 export function useSessionExpired(): boolean {
-  return useSyncExternalStore(subscribeSessionExpired, getSessionExpired, getSessionExpired);
+  const { expiry } = useAuthServices();
+  return useSyncExternalStore(
+    expiry.subscribeSessionExpired,
+    expiry.getSessionExpired,
+    expiry.getSessionExpired,
+  );
 }

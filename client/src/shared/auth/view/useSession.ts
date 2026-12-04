@@ -4,10 +4,10 @@ import { userIdOrNull, type UserId } from '@shared/catalog';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { isSessionFetchFailure } from '@shared/failure';
-import { notifyIdentityChange } from '@shared/session';
+import { useSessionLifecycle } from '@shared/session';
 
-import { authSource, type AuthSession } from '@shared/auth/ports/authSource';
-import { renewSessionCredentials } from '@shared/auth/view/sessionExpired';
+import type { AuthSession } from '@shared/auth/ports/authSource';
+import { useAuthServices } from '@shared/auth/view/AuthProvider';
 import { forgetPreviousUsersLocalData } from '@shared/auth/view/userLocalData';
 import { warn } from '@shared/log';
 
@@ -27,6 +27,8 @@ function renewsTheSignedInUser(
 export function useSession(): SessionState {
   const [state, setState] = useState<SessionState>({ status: 'loading' });
   const queryClient = useQueryClient();
+  const lifecycle = useSessionLifecycle();
+  const { source, expiry } = useAuthServices();
   const seededRef = useRef(false);
   const userIdRef = useRef<UserId | null>(null);
 
@@ -38,15 +40,15 @@ export function useSession(): SessionState {
       const session = incoming?.user != null ? incoming : null;
       const userId = userIdOrNull(session?.user.id);
       if (seededRef.current && userIdRef.current !== userId) {
-        forgetPreviousUsersLocalData(queryClient);
+        forgetPreviousUsersLocalData(queryClient, lifecycle, expiry);
       }
-      notifyIdentityChange(userId);
+      lifecycle.notifyIdentityChange(userId);
       seededRef.current = true;
       userIdRef.current = userId;
       setState(session ? { status: 'signed-in', session } : { status: 'signed-out' });
     }
 
-    void authSource()
+    void source
       .getSession()
       .then(({ data }) => {
         apply(data.session);
@@ -59,9 +61,9 @@ export function useSession(): SessionState {
 
     const {
       data: { subscription },
-    } = authSource().onAuthStateChange((event, session) => {
+    } = source.onAuthStateChange((event, session) => {
       if (active && renewsTheSignedInUser(event, session, userIdRef.current)) {
-        renewSessionCredentials();
+        expiry.renewSessionCredentials();
       }
       apply(session);
     });
@@ -70,7 +72,7 @@ export function useSession(): SessionState {
       active = false;
       subscription.unsubscribe();
     };
-  }, [queryClient]);
+  }, [queryClient, lifecycle, source, expiry]);
 
   return state;
 }

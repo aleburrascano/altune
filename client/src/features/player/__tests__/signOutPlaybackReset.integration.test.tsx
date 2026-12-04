@@ -7,7 +7,8 @@ import { Event } from 'react-native-track-player';
 import { listenerFor, trackPlayerMocks } from '@testing/fakes/trackPlayerDouble';
 import { trackPlayerDoubleOf } from '@testing/fakes/trackPlayerDoubleOf';
 import { asTrackId } from '@shared/catalog';
-import { installAuthClient, useSession } from '@shared/auth';
+import { useSession } from '@shared/auth';
+import { TestServices } from '@testing/testServices';
 import { usePlayback } from '@features/player/view/usePlayback';
 import { prefetchNext as prefetchNextOn } from '@features/player/adapters/native/audioPrefetch';
 import { TrackPlayerPlaybackProvider } from '@features/player/view/TrackPlayerPlaybackProvider';
@@ -50,11 +51,13 @@ function sessionFor(user: Session['user']): Session {
 let auth: ScriptedAuth;
 
 async function bootSession(initial: Session | null) {
-  auth = scriptedAuth(installAuthClient, initial);
+  auth = scriptedAuth(initial);
   const queryClient = new QueryClient();
   const hook = renderHook(() => useSession(), {
     wrapper: ({ children }: { children: React.ReactNode }) => (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      <TestServices auth={auth.appAuth}>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      </TestServices>
     ),
   });
   await waitFor(() => expect(hook.result.current.status).not.toBe('loading'));
@@ -162,11 +165,13 @@ describe('sign-out resets the previous user playback (#827)', () => {
     const session = await bootSession(sessionFor(USER_A));
     const player = renderHook(() => usePlayback().track, {
       wrapper: ({ children }: { children: React.ReactNode }) => (
-        <QueryClientProvider client={new QueryClient()}>
-          <Player>
-            <TrackPlayerPlaybackProvider>{children}</TrackPlayerPlaybackProvider>
-          </Player>
-        </QueryClientProvider>
+        <TestServices auth={auth.appAuth}>
+          <QueryClientProvider client={new QueryClient()}>
+            <Player>
+              <TrackPlayerPlaybackProvider>{children}</TrackPlayerPlaybackProvider>
+            </Player>
+          </QueryClientProvider>
+        </TestServices>
       ),
     });
     act(() => {

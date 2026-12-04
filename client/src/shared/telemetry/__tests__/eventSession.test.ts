@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 
-import { runSignOutCleanups } from '@shared/session';
+import { runSignOutCleanups, testLifecycle } from '@testing/testServices';
 import * as telemetryDoor from '@shared/telemetry';
 import { createAppTelemetry } from '@shared/telemetry';
 import { sendTestTelemetry } from '@testing/testApi';
@@ -34,6 +34,7 @@ function loadFreshSession(initialNow: number) {
   const telemetry = createAppTelemetry({
     store: memoryOutboxStore(),
     send: sendTestTelemetry,
+    session: testLifecycle,
     clock: { now: clock.now, tick: clock.monotonic },
   });
   const session = { getSessionId: () => telemetry.getSessionId() };

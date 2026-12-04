@@ -23,7 +23,7 @@ import {
   type MemoryAcquisitionPort,
 } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
 import { libraryKeys, playlistKeys } from '@shared/query';
-import { runSignOutCleanups } from '@shared/session';
+import { runSignOutCleanups, TestServices } from '@testing/testServices';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { recordingDialogs } from '@features/library/__tests__/recordingDialogs';
@@ -108,18 +108,20 @@ export function setup({ library, acquisition }: PortOverrides = {}) {
   };
   function Wrapper({ children }: { children: React.ReactNode }) {
     return (
-      <QueryClientProvider client={queryClient}>
-        <TestPlaybackPorts>
-          <LibraryProvider
-            acquisition={libraryAcquisitionOn(acquisitionPort)}
-            playlists={libraryPlaylists()}
-            offline={libraryPinned}
-            port={libraryPort}
-          >
-            <TestAcquisitionProvider>{children}</TestAcquisitionProvider>
-          </LibraryProvider>
-        </TestPlaybackPorts>
-      </QueryClientProvider>
+      <TestServices>
+        <QueryClientProvider client={queryClient}>
+          <TestPlaybackPorts>
+            <LibraryProvider
+              acquisition={libraryAcquisitionOn(acquisitionPort)}
+              playlists={libraryPlaylists()}
+              offline={libraryPinned}
+              port={libraryPort}
+            >
+              <TestAcquisitionProvider>{children}</TestAcquisitionProvider>
+            </LibraryProvider>
+          </TestPlaybackPorts>
+        </QueryClientProvider>
+      </TestServices>
     );
   }
   return { queryClient, wrapper: Wrapper, dialogs };

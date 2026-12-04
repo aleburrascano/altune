@@ -11,10 +11,11 @@ import { renderHook, render, act, waitFor, screen } from '@testing-library/react
 
 import {
   appAuthParts,
+  createAppAuth,
   createAuthClient,
-  installAuthClient,
   useSession,
   useSignOut,
+  type AppAuth,
 } from '@shared/auth';
 import type { DiscoveryResult } from '@shared/catalog';
 import { asTrackId } from '@shared/catalog';
@@ -22,9 +23,16 @@ import { discoveryResultFactory } from '@testing/factories';
 import { startAppServerEvents } from '@shared/events';
 import { driveAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { detailHref, readDetailHandoff } from '@shared/navigation';
-import type * as AuthDoor from '@shared/auth';
-import type * as SessionDoor from '@shared/session';
-import { onSignOut, runSignOutCleanups } from '@shared/session';
+import {
+  onSignOut,
+  routeTestApiThrough,
+  runSignOutCleanups,
+  testApiAuth,
+  testAppAuth,
+  testExpiry,
+  testLifecycle,
+  TestServices,
+} from '@testing/testServices';
 import { deviceFileStore } from '@shared/files';
 import { warn } from '@shared/log';
 import {
@@ -65,14 +73,27 @@ function sessionFor(user: Session['user'], token: string = `token-${user.id}`): 
   };
 }
 
+let currentAuth: AppAuth = testAppAuth;
+
 function makeWrapper(queryClient: QueryClient) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
-    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+    return (
+      <TestServices auth={currentAuth}>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      </TestServices>
+    );
   };
 }
 
+function useAuth(appAuth: AppAuth): void {
+  currentAuth = appAuth;
+  routeTestApiThrough(appAuth.auth);
+}
+
 function bootSignedIn(initial: Session | null, signOut?: SignOutOutcome): ScriptedAuth {
-  return scriptedAuth(installAuthClient, initial, signOut);
+  const scripted = scriptedAuth(initial, signOut);
+  currentAuth = scripted.appAuth;
+  return scripted;
 }
 
 function startOutboxOverDevice(): void {
@@ -80,12 +101,14 @@ function startOutboxOverDevice(): void {
     createAppTelemetry({
       store: createOutboxStore(deviceFileStore, { warn }),
       send: sendTestTelemetry,
+      session: testLifecycle,
     }),
   );
   followSignedInUser();
 }
 
 beforeEach(() => {
+  currentAuth = testAppAuth;
   startOutboxOverDevice();
   act(() => {
     testAcquisition.trackStatus.getState().reset();
@@ -165,7 +188,7 @@ describe('session restore across process death', () => {
       await secureStore.setItemAsync('sb-fixture-auth-token', JSON.stringify(seedSession()));
 
       const restarted = createAuthClient(appAuthConfig(), appAuthParts());
-      installAuthClient(restarted);
+      useAuth(createAppAuth(restarted));
 
       const queryClient = new QueryClient();
       const { result, unmount } = renderHook(() => useSession(), {
@@ -188,7 +211,7 @@ describe('session restore across process death', () => {
 
     it('a device with no previously written session comes back signed-out, not stuck loading', async () => {
       const fresh = createAuthClient(appAuthConfig(), appAuthParts());
-      installAuthClient(fresh);
+      useAuth(createAppAuth(fresh));
       const queryClient = new QueryClient();
       const { result, unmount } = renderHook(() => useSession(), {
         wrapper: makeWrapper(queryClient),
@@ -251,6 +274,7 @@ describe('server event stream across an account switch', () => {
           cache,
           { ...noEventEffects, ...testAcquisitionEffects },
           testApiClient,
+          { auth: testApiAuth, expiry: testExpiry, session: testLifecycle },
         ),
       [cache],
     );

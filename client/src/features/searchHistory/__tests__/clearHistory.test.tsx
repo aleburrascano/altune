@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/reac
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { discoveryKeys, useAppMutation } from '@shared/query';
-import { runSignOutCleanups } from '@shared/session';
+import { runSignOutCleanups, testLifecycle } from '@testing/testServices';
 import { signInTestUser } from '@testing/signInTestUser';
 
 import { httpSearchHistoryPort } from '@testing/testApi';
@@ -54,6 +54,7 @@ function renderClear(retryOptions: Retry = { retry: false, retryDelay: 0 }) {
         clearSearchHistoryMutation(useQueryClient(), httpSearchHistoryPort, {
           action: 'history.clear',
           retryOptions,
+          session: testLifecycle,
         }),
       ),
     { wrapper: WithQueryClient },

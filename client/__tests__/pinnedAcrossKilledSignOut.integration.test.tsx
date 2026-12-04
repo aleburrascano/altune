@@ -6,6 +6,7 @@ import type * as ReactQuery from '@tanstack/react-query';
 import type * as RenderTesting from '@testing-library/react-native/pure';
 
 import type * as AuthDoor from '@shared/auth';
+import type * as SessionDoor from '@shared/session';
 import { asTrackId } from '@shared/catalog';
 import type { Offline } from '@features/offline';
 import { scriptedAuth } from '@testing/scriptedAuth';
@@ -24,8 +25,19 @@ describe('pinned downloads across a killed sign-out', () => {
     query: typeof ReactQuery;
     testing: typeof RenderTesting;
     auth: typeof AuthDoor;
+    session: typeof SessionDoor;
+    lifecycle: SessionDoor.SessionLifecycle;
     pinned: Offline;
   }
+
+  let signedInAuth: AuthDoor.AppAuth['auth'] | null = null;
+
+  const apiAuth = {
+    getSession() {
+      if (signedInAuth === null) throw new Error('no user signed in yet');
+      return signedInAuth.getSession();
+    },
+  };
 
   const USER_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   const USER_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -47,35 +59,41 @@ describe('pinned downloads across a killed sign-out', () => {
     });
   }
 
-  function createOfflineOver(): Offline {
+  function createOfflineOver(lifecycle: SessionDoor.SessionLifecycle): Offline {
     const { deviceFileStore } = require('@shared/files');
     const { createOffline, createHttpOfflinePort } = require('@features/offline');
     const { createApiClient, createAudioApi } = require('@shared/apiClient');
-    const { onIdentityChange, onSignOut } = require('@shared/session');
+    const { createSessionExpiry } = require('@shared/auth');
     const { systemRandom } = require('@shared/id');
     const { monotonicNow } = require('@shared/timing');
     const client = createApiClient({
       baseUrl: 'http://127.0.0.1:8000',
       fetch: fakeFetch,
       random: systemRandom,
+      auth: apiAuth,
+      expiry: createSessionExpiry(lifecycle),
     });
     return createOffline({
       port: createHttpOfflinePort({ audio: createAudioApi(client) }),
       now: monotonicNow,
       random: systemRandom,
-      onSignOut,
-      onIdentityChange,
+      onSignOut: lifecycle.onSignOut,
+      onIdentityChange: lifecycle.onIdentityChange,
       fileStore: deviceFileStore,
     });
   }
 
   function bootApp(): App {
+    const session: typeof SessionDoor = require('@shared/session');
+    const lifecycle = session.createSessionLifecycle({ warn: () => undefined });
     const app: App = {
       react: require('react'),
       query: require('@tanstack/react-query'),
       testing: require('@testing-library/react-native/pure'),
       auth: require('@shared/auth'),
-      pinned: createOfflineOver(),
+      session,
+      lifecycle,
+      pinned: createOfflineOver(lifecycle),
     };
     return app;
   }
@@ -89,10 +107,20 @@ describe('pinned downloads across a killed sign-out', () => {
   }
 
   async function signIn(app: App, userId: string): Promise<() => void> {
-    scriptedAuth(app.auth.installAuthClient, sessionFor(userId));
+    const scripted = scriptedAuth(sessionFor(userId));
+    signedInAuth = scripted.appAuth.auth;
     const client = new app.query.QueryClient();
+    const expiry = app.auth.createSessionExpiry(app.lifecycle);
     const wrapper = ({ children }: { children: ReactNode }) =>
-      app.react.createElement(app.query.QueryClientProvider, { client }, children);
+      app.react.createElement(
+        app.session.SessionLifecycleProvider,
+        { lifecycle: app.lifecycle },
+        app.react.createElement(
+          app.auth.AuthProvider,
+          { source: scripted.appAuth.source, expiry },
+          app.react.createElement(app.query.QueryClientProvider, { client }, children),
+        ),
+      );
     const hook = app.testing.renderHook(() => app.auth.useSession(), { wrapper });
     await app.testing.waitFor(() => expect(hook.result.current.status).toBe('signed-in'));
     return hook.unmount;

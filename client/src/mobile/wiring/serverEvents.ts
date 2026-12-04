@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
-import type { ApiClient } from '@shared/apiClient';
-import { useSession } from '@shared/auth';
+import type { ApiAuth, ApiClient } from '@shared/apiClient';
+import { useAuthServices, useSession } from '@shared/auth';
+import { useSessionLifecycle } from '@shared/session';
 import { sendScreenView, startAppServerEvents, useScreenViews } from '@shared/events';
 import { useRouteSegments } from '@shared/navigation';
 import { useAcquisition } from '@features/acquisition';
@@ -12,12 +13,15 @@ import { eventEffects } from '@/mobile/bridges/eventsToOffline';
 
 interface ServerEventsBridgeProps {
   api: Pick<ApiClient, 'newCorrelationId' | 'url'>;
+  auth: ApiAuth;
 }
 
-export function ServerEventsBridge({ api }: ServerEventsBridgeProps): null {
+export function ServerEventsBridge({ api, auth }: ServerEventsBridgeProps): null {
   const queryClient = useQueryClient();
   const offline = useOffline();
   const acquisition = useAcquisition();
+  const session = useSessionLifecycle();
+  const { expiry } = useAuthServices();
   useEffect(
     () =>
       startAppServerEvents(
@@ -27,8 +31,9 @@ export function ServerEventsBridge({ api }: ServerEventsBridgeProps): null {
           ...eventEffects(offline),
         },
         api,
+        { auth, expiry, session },
       ),
-    [queryClient, offline, acquisition, api],
+    [queryClient, offline, acquisition, api, auth, expiry, session],
   );
   return null;
 }

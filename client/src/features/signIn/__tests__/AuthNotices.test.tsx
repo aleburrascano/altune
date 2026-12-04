@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { TestServices } from '@testing/testServices';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { styleOf } from '@testing/nodeProps';
@@ -41,7 +42,9 @@ function renderSessionExpired(): QueryClient {
     { index: SessionExpiredNotice },
     {
       wrapper: ({ children }) => (
-        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+        <TestServices>
+          <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+        </TestServices>
       ),
     },
   );
@@ -74,9 +77,11 @@ describe('the auth notice screens share one full-screen centered layout', () => 
       },
       {
         wrapper: ({ children }) => (
-          <QueryClientProvider client={new QueryClient()}>
-            <Ports>{children}</Ports>
-          </QueryClientProvider>
+          <TestServices>
+            <QueryClientProvider client={new QueryClient()}>
+              <Ports>{children}</Ports>
+            </QueryClientProvider>
+          </TestServices>
         ),
       },
     );
@@ -95,9 +100,11 @@ describe('the auth notice screens share one full-screen centered layout', () => 
       { index: SessionExpiredNotice },
       {
         wrapper: ({ children }) => (
-          <QueryClientProvider client={new QueryClient()}>
-            <Ports>{children}</Ports>
-          </QueryClientProvider>
+          <TestServices>
+            <QueryClientProvider client={new QueryClient()}>
+              <Ports>{children}</Ports>
+            </QueryClientProvider>
+          </TestServices>
         ),
       },
     );

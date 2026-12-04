@@ -1,4 +1,5 @@
 import React from 'react';
+import { TestServices } from '@testing/testServices';
 import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
@@ -26,11 +27,13 @@ let queryClient: QueryClient;
 
 function wrapper({ children }: { children: React.ReactNode }) {
   return (
-    <QueryClientProvider client={queryClient}>
-      <TestDiscovery discover={httpDiscoverPort} searchState={searchState}>
-        {children}
-      </TestDiscovery>
-    </QueryClientProvider>
+    <TestServices>
+      <QueryClientProvider client={queryClient}>
+        <TestDiscovery discover={httpDiscoverPort} searchState={searchState}>
+          {children}
+        </TestDiscovery>
+      </QueryClientProvider>
+    </TestServices>
   );
 }
 

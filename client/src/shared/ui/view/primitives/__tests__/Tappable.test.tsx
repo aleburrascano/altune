@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { createAppTelemetry, installTelemetry, type ClientEvent } from '@shared/telemetry';
 import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
+import { testLifecycle } from '@testing/testServices';
 import { Tappable } from '@shared/ui';
 
 let sent: ClientEvent[];
@@ -18,7 +19,9 @@ function recordSent(event: ClientEvent): Promise<void> {
 beforeEach(() => {
   sent = [];
   order = [];
-  installTelemetry(createAppTelemetry({ store: memoryOutboxStore(), send: recordSent }));
+  installTelemetry(
+    createAppTelemetry({ store: memoryOutboxStore(), send: recordSent, session: testLifecycle }),
+  );
 });
 
 describe('Tappable', () => {

@@ -7,7 +7,7 @@ import {
   type AppForeground,
   type ServerEventsClientFactory,
 } from '@shared/events/shell/startServerEvents';
-import { runSignOutCleanups } from '@shared/session';
+import { onSignOut, runSignOutCleanups } from '@testing/testServices';
 import { playlistKeys } from '@shared/query';
 import { testApiClient } from '@testing/testApi';
 
@@ -85,6 +85,7 @@ function start({
     createClient,
     getToken,
     foreground,
+    onSignOut,
     warn: (message, detail) => warnings.push([message, detail]),
     effects,
   });

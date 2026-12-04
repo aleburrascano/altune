@@ -1,11 +1,10 @@
-import { installAuthClient } from '@shared/auth';
-import { authClientOver } from '@testing/fakeAuthClient';
+import { replaceTestSessionLookup } from '@testing/testServices';
 
 export type SessionLookup = jest.Mock<Promise<unknown>, []>;
 
 export function installSessionLookup(): SessionLookup {
   const getSession: SessionLookup = jest.fn<Promise<unknown>, []>();
-  installAuthClient(authClientOver({ getSession }));
+  replaceTestSessionLookup({ getSession });
   return getSession;
 }
 

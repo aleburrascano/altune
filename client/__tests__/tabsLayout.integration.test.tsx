@@ -9,13 +9,12 @@ import { act, renderRouter, screen, within } from 'expo-router/testing-library';
 
 import { makeIdlePlayback } from '@testing/factories';
 import { setWindowWidth } from '@testing/setWindowWidth';
-import { installAuthClient } from '@shared/auth';
+import { replaceTestSessionLookup, TestServices } from '@testing/testServices';
 import { asTrackId } from '@shared/catalog';
 import TabsLayout from '@/app/(tabs)/_layout';
 import DiscoverLayout from '@/app/(tabs)/discover/_layout';
 import LibraryLayout from '@/app/(tabs)/library/_layout';
 import SettingsLayout from '@/app/(tabs)/settings/_layout';
-import { authClientOver } from '@testing/fakeAuthClient';
 import { setPlatformOS } from '@testing/setPlatformOS';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { createRecordingPlayerNavigation } from '@testing/fakes/player/recordingPlayerNavigation';
@@ -33,12 +32,9 @@ const IDLE = makeIdlePlayback();
 let client: QueryClient;
 
 beforeEach(() => {
-  installAuthClient(
-    authClientOver({
-      getSession: async () => ({ data: { session: { access_token: 'tok' } }, error: null }),
-      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => undefined } } }),
-    }),
-  );
+  replaceTestSessionLookup({
+    getSession: async () => ({ data: { session: { access_token: 'tok' } }, error: null }),
+  });
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 });
 
@@ -49,15 +45,17 @@ afterEach(() => {
 
 function wrapper({ children }: { children: ReactNode }) {
   return (
-    <QueryClientProvider client={client}>
-      <TestAcquisitionProvider>
-        <QueueProvider store={testQueue}>
-          <TestPlaybackProvider value={IDLE}>
-            <PlayerNavigation>{children}</PlayerNavigation>
-          </TestPlaybackProvider>
-        </QueueProvider>
-      </TestAcquisitionProvider>
-    </QueryClientProvider>
+    <TestServices>
+      <QueryClientProvider client={client}>
+        <TestAcquisitionProvider>
+          <QueueProvider store={testQueue}>
+            <TestPlaybackProvider value={IDLE}>
+              <PlayerNavigation>{children}</PlayerNavigation>
+            </TestPlaybackProvider>
+          </QueueProvider>
+        </TestAcquisitionProvider>
+      </QueryClientProvider>
+    </TestServices>
   );
 }
 
@@ -197,15 +195,17 @@ async function openTabsPlaying(
   const result = renderRouter(ROUTES, {
     initialUrl,
     wrapper: ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={client}>
-        <TestAcquisitionProvider>
-          <QueueProvider store={testQueue}>
-            <TestPlaybackProvider value={playback}>
-              <PlayerNavigation>{children}</PlayerNavigation>
-            </TestPlaybackProvider>
-          </QueueProvider>
-        </TestAcquisitionProvider>
-      </QueryClientProvider>
+      <TestServices>
+        <QueryClientProvider client={client}>
+          <TestAcquisitionProvider>
+            <QueueProvider store={testQueue}>
+              <TestPlaybackProvider value={playback}>
+                <PlayerNavigation>{children}</PlayerNavigation>
+              </TestPlaybackProvider>
+            </QueueProvider>
+          </TestAcquisitionProvider>
+        </QueryClientProvider>
+      </TestServices>
     ),
   });
   await act(async () => {});

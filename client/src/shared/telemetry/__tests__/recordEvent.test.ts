@@ -11,6 +11,7 @@ import {
   getSessionId,
 } from '@shared/telemetry';
 import { sendTestTelemetry } from '@testing/testApi';
+import { testLifecycle } from '@testing/testServices';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
 const { __http } = require('@testing/doubles/fetch.js');
@@ -186,6 +187,7 @@ describe('recordEvent(): a failure while stamping the session never throws into 
     const telemetry = createAppTelemetry({
       store: memoryOutboxStore(),
       send: sendTestTelemetry,
+      session: testLifecycle,
       appState: {
         isActive: () => {
           throw new Error('app state is gone');

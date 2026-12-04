@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { TestServices } from '@testing/testServices';
 import type { ReactElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { asTrackId } from '@shared/catalog';
@@ -32,11 +33,13 @@ function playbackFixture(): ReturnType<typeof makeIdlePlayback> {
 function renderDiscover(env: ReturnType<typeof discoverEnv>['env']): ReactElement {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
-    <QueryClientProvider client={queryClient}>
-      <TestDiscovery discover={port} playback={playbackFixture()}>
-        <DiscoverScreen {...env} />
-      </TestDiscovery>
-    </QueryClientProvider>
+    <TestServices>
+      <QueryClientProvider client={queryClient}>
+        <TestDiscovery discover={port} playback={playbackFixture()}>
+          <DiscoverScreen {...env} />
+        </TestDiscovery>
+      </QueryClientProvider>
+    </TestServices>
   );
 }
 

@@ -9,6 +9,7 @@ import { OfflineProvider, type Offline } from '@features/offline';
 import { PlaylistsProvider } from '@features/playlists';
 import { QueueProvider, type QueueStore } from '@features/queue';
 import { SettingsProvider } from '@features/settings';
+import { useSessionLifecycle } from '@shared/session';
 
 import { detailPlaylistSheet } from '@/mobile/bridges/detailToPlaylists';
 import { discoveryClearHistory } from '@/mobile/bridges/discoveryToSearchHistory';
@@ -43,13 +44,14 @@ interface DiscoveryPortsProps extends PortsProps {
 
 function DiscoveryPorts({ ports, searchState, children }: DiscoveryPortsProps): ReactElement {
   const queryClient = useQueryClient();
+  const session = useSessionLifecycle();
   return (
     <DiscoveryProvider
       discover={ports.discover}
       favorites={ports.favorites}
       searchState={searchState}
       unreleasedHits={UnreleasedSearchHits}
-      clearHistory={discoveryClearHistory(queryClient, ports.searchHistory)}
+      clearHistory={discoveryClearHistory(queryClient, ports.searchHistory, session)}
     >
       {children}
     </DiscoveryProvider>
@@ -57,17 +59,18 @@ function DiscoveryPorts({ ports, searchState, children }: DiscoveryPortsProps): 
 }
 
 function CatalogPorts({ ports, offline, acquisition, children }: CatalogPortsProps): ReactElement {
+  const session = useSessionLifecycle();
   return (
     <DetailProvider
       port={ports.detail}
       playlistSheet={detailPlaylistSheet}
-      acquisition={detailAcquisition(acquisition, ports.acquisition)}
+      acquisition={detailAcquisition(acquisition, ports.acquisition, session)}
     >
       <LibraryProvider
         port={ports.library}
-        playlists={libraryPlaylists(ports.playlists)}
+        playlists={libraryPlaylists(ports.playlists, session)}
         offline={libraryOffline(offline)}
-        acquisition={libraryAcquisition(acquisition, ports.acquisition)}
+        acquisition={libraryAcquisition(acquisition, ports.acquisition, session)}
       >
         {children}
       </LibraryProvider>
@@ -88,6 +91,7 @@ export function FeaturePorts({
   children,
 }: FeaturePortsProps): ReactElement {
   const queryClient = useQueryClient();
+  const session = useSessionLifecycle();
   return (
     <QueueProvider store={queueStore}>
       <OfflineProvider offline={offline}>
@@ -95,7 +99,7 @@ export function FeaturePorts({
           <SharedPorts ports={ports}>
             <SettingsProvider
               port={ports.settings}
-              clearHistory={settingsClearHistory(queryClient, ports.searchHistory)}
+              clearHistory={settingsClearHistory(queryClient, ports.searchHistory, session)}
               downloads={settingsDownloads(offline)}
             >
               <CatalogPorts ports={ports} offline={offline} acquisition={acquisition}>

@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { fakeOf } from '@testing/typedDoubles';
 import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
-import { runSignOutCleanups } from '@shared/session';
+import { runSignOutCleanups, TestServices } from '@testing/testServices';
 
 import { useAlbumSaveAll } from '@features/detail/view/useAlbumSaveAll';
 import { SAVE_ALL_CONCURRENCY } from '@features/detail/core/saveTrack';
@@ -81,8 +81,9 @@ describe('useAlbumSaveAll', () => {
   it('bounds concurrent saves to SAVE_ALL_CONCURRENCY', async () => {
     const dbl = saveDouble();
     const candidates = Array.from({ length: 12 }, (_, i) => track(i));
-    const { result } = renderHook(() =>
-      useAlbumSaveAll({ album, candidates, libraryComplete: true, save: dbl.save }),
+    const { result } = renderHook(
+      () => useAlbumSaveAll({ album, candidates, libraryComplete: true, save: dbl.save }),
+      { wrapper: TestServices },
     );
 
     await act(async () => {
@@ -97,8 +98,9 @@ describe('useAlbumSaveAll', () => {
   it('ignores a second onSaveAll while a batch is in flight', async () => {
     const dbl = saveDouble();
     const candidates = [track(0), track(1)];
-    const { result } = renderHook(() =>
-      useAlbumSaveAll({ album, candidates, libraryComplete: true, save: dbl.save }),
+    const { result } = renderHook(
+      () => useAlbumSaveAll({ album, candidates, libraryComplete: true, save: dbl.save }),
+      { wrapper: TestServices },
     );
 
     await act(async () => {
@@ -121,13 +123,15 @@ describe('useAlbumSaveAll', () => {
 
   it('does nothing until the library is complete', async () => {
     const dbl = saveDouble();
-    const { result } = renderHook(() =>
-      useAlbumSaveAll({
-        album,
-        candidates: [track(0)],
-        libraryComplete: false,
-        save: dbl.save,
-      }),
+    const { result } = renderHook(
+      () =>
+        useAlbumSaveAll({
+          album,
+          candidates: [track(0)],
+          libraryComplete: false,
+          save: dbl.save,
+        }),
+      { wrapper: TestServices },
     );
 
     await act(async () => {
@@ -147,8 +151,9 @@ describe('useAlbumSaveAll batch outcome', () => {
     );
     const save = fakeSave(mutateAsync);
     const candidates = [track(0), track(1), track(2)];
-    const { result } = renderHook(() =>
-      useAlbumSaveAll({ album, candidates, libraryComplete: true, save }),
+    const { result } = renderHook(
+      () => useAlbumSaveAll({ album, candidates, libraryComplete: true, save }),
+      { wrapper: TestServices },
     );
     expect(result.current.lastBatch).toBeNull();
 
@@ -173,13 +178,15 @@ describe('useAlbumSaveAll batch outcome', () => {
 describe('useAlbumSaveAll across sign-out', () => {
   it('stops issuing saves for queued tracks once the session ends', async () => {
     const dbl = saveDouble();
-    const { result } = renderHook(() =>
-      useAlbumSaveAll({
-        album,
-        candidates: Array.from({ length: 8 }, (_, i) => track(i)),
-        libraryComplete: true,
-        save: dbl.save,
-      }),
+    const { result } = renderHook(
+      () =>
+        useAlbumSaveAll({
+          album,
+          candidates: Array.from({ length: 8 }, (_, i) => track(i)),
+          libraryComplete: true,
+          save: dbl.save,
+        }),
+      { wrapper: TestServices },
     );
 
     await act(async () => {
@@ -227,7 +234,7 @@ describe('useAlbumSaveAll after the library catches up', () => {
     return renderHook(
       ({ candidates }: SaveAllProps) =>
         useAlbumSaveAll({ album, candidates, libraryComplete: true, save }),
-      { initialProps: { candidates: [track(0)] } },
+      { initialProps: { candidates: [track(0)] }, wrapper: TestServices },
     );
   }
 

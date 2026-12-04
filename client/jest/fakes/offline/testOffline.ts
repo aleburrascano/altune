@@ -1,17 +1,17 @@
 import type { TrackId } from '@shared/catalog';
 import { deviceFileStore } from '@shared/files';
 import { systemRandom } from '@shared/id';
-import { onIdentityChange, onSignOut } from '@shared/session';
 import { monotonicNow } from '@shared/timing';
 import { createOffline } from '@features/offline';
 import { httpOfflinePort } from '@testing/testApi';
+import { testLifecycle } from '@testing/testServices';
 
 export const testOffline = createOffline({
   port: httpOfflinePort,
   now: monotonicNow,
   random: systemRandom,
-  onSignOut,
-  onIdentityChange,
+  onSignOut: testLifecycle.onSignOut,
+  onIdentityChange: testLifecycle.onIdentityChange,
   fileStore: deviceFileStore,
 });
 

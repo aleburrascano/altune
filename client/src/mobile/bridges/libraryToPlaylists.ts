@@ -1,3 +1,4 @@
+import type { SessionLifecycle } from '@shared/session';
 import type { LibraryPlaylists } from '@features/library';
 import {
   AddToPlaylistSheet,
@@ -11,12 +12,12 @@ import {
   type PlaylistsPort,
 } from '@features/playlists';
 
-export function libraryPlaylists(port: PlaylistsPort): LibraryPlaylists {
+export function libraryPlaylists(port: PlaylistsPort, session: SessionLifecycle): LibraryPlaylists {
   return {
     createAttemptKeys,
-    createMutation: (keys) => createPlaylistMutation(port, keys),
+    createMutation: (keys) => createPlaylistMutation(session, port, keys),
     renameMutation: (playlistId) => renamePlaylistMutation(port, playlistId),
-    deleteMutation: (playlistId) => deletePlaylistMutation(port, playlistId),
+    deleteMutation: (playlistId) => deletePlaylistMutation(session, port, playlistId),
     addTracksMutation: (queryClient) => addTracksMutation(port, queryClient),
     removeTracksMutation: (playlistId) => removeTracksMutation(port, playlistId),
     CreatePlaylistModal,

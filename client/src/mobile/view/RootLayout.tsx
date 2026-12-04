@@ -17,14 +17,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
 
 import { publicEnv } from '@/mobile/wiring/publicEnv';
-import { appAuthParts, authIntentClient, createAuthClient, installAuthClient } from '@shared/auth';
-import { onIdentityChange, onSignOut } from '@shared/session';
+import { AuthProvider, createSessionExpiry } from '@shared/auth';
+import { createSessionLifecycle, SessionLifecycleProvider } from '@shared/session';
 import { installBuild, isPrerender, isWebPlatform, webOrigin } from '@shared/device';
 import type { AppSurface } from '@shared/apiConfig';
 import { warn } from '@shared/log';
 import { createQueryClient } from '@shared/query';
 import { StagingBanner } from '@/mobile/view/StagingBanner';
-import { useNavigator } from '@shared/navigation';
+import { clearDetailHandoffs, useNavigator } from '@shared/navigation';
 import {
   AuthGate,
   createAttemptLockoutStore,
@@ -85,6 +85,7 @@ import { playerAudioReplacements } from '@/mobile/bridges/playerToAcquisition';
 import { playerPinnedAudio } from '@/mobile/bridges/playerToOffline';
 import { playerQueue } from '@/mobile/bridges/playerToQueue';
 import { createApis } from '@/mobile/wiring/apis';
+import { createRootAuth } from '@/mobile/wiring/rootAuth';
 import { createAppApiClient } from '@/mobile/wiring/appApiClient';
 import { createHttpFeaturePorts } from '@/mobile/wiring/httpFeaturePorts';
 import { PlaybackShortcuts, SystemNavigationBar } from '@/mobile/view/platformExtras';
@@ -95,25 +96,27 @@ function appSurface(): AppSurface {
   return isWebPlatform() ? 'web' : 'native';
 }
 
-const apiClient = createAppApiClient({
-  apiUrl: publicEnv(process.env.EXPO_PUBLIC_API_URL),
-  mode: __DEV__ ? 'dev' : 'release',
-  surface: appSurface(),
-  pageOrigin: webOrigin(),
+const sessionLifecycle = createSessionLifecycle({ warn });
+const { onIdentityChange, onSignOut } = sessionLifecycle;
+onSignOut(clearDetailHandoffs);
+const sessionExpiry = createSessionExpiry(sessionLifecycle);
+const appAuth = createRootAuth({
+  url: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_URL),
+  anonKey: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY),
 });
+const apiClient = createAppApiClient(
+  {
+    apiUrl: publicEnv(process.env.EXPO_PUBLIC_API_URL),
+    mode: __DEV__ ? 'dev' : 'release',
+    surface: appSurface(),
+    pageOrigin: webOrigin(),
+  },
+  { auth: appAuth.auth, expiry: sessionExpiry },
+);
 const apis = createApis(apiClient);
 const featurePorts = createHttpFeaturePorts(apis);
 const authPort = createHttpAuthPort({ client: apiClient });
 installBuild({ platform: Platform.OS, commit: publicEnv(process.env.EXPO_PUBLIC_BUILD_COMMIT) });
-installAuthClient(
-  createAuthClient(
-    {
-      url: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_URL),
-      anonKey: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY),
-    },
-    appAuthParts(),
-  ),
-);
 
 const acquisition = createAcquisition({ onSignOut });
 const offline = createOffline({
@@ -135,7 +138,7 @@ const signInHealth = createSignInHealth();
 const authIntents = createAuthIntents({
   recovery: recoveryUnlock,
   health: signInHealth,
-  authClient: authIntentClient,
+  authClient: () => appAuth.authIntentClient(),
 });
 
 function artworkPlaceholderUri(): string {
@@ -147,6 +150,8 @@ function artworkPlaceholderUri(): string {
 const playbackPort = createPlaybackHttp(playerPinnedAudio(offline), apis);
 const nativeSession = createNativeSession({
   port: playbackPort,
+  lifecycle: sessionLifecycle,
+  authSource: appAuth.source,
   stores: playerStores,
   artworkPlaceholderUri,
 });
@@ -158,6 +163,7 @@ installTelemetry(
   createAppTelemetry({
     store: createOutboxStore(deviceFileStore, { warn }),
     send: createTelemetrySender(apiClient),
+    session: sessionLifecycle,
   }),
 );
 followSignedInUser();
@@ -208,9 +214,13 @@ function PlayerProviders({ children }: PlayerProvidersProps) {
 
 export default function RootLayout() {
   return (
-    <ThemePreferenceProvider store={themePreference}>
-      <ThemedRoot />
-    </ThemePreferenceProvider>
+    <SessionLifecycleProvider lifecycle={sessionLifecycle}>
+      <AuthProvider source={appAuth.source} expiry={sessionExpiry}>
+        <ThemePreferenceProvider store={themePreference}>
+          <ThemedRoot />
+        </ThemePreferenceProvider>
+      </AuthProvider>
+    </SessionLifecycleProvider>
   );
 }
 
@@ -243,6 +253,7 @@ function ThemedRoot() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <QueryClientProvider client={queryClient}>
         <SignInProvider
+          auth={appAuth}
           port={authPort}
           browser={nativeAuthBrowser}
           lockout={attemptLockout}
@@ -265,7 +276,7 @@ function ThemedRoot() {
                   <AuthDeepLinkBridge />
                   <StagingBanner supabaseUrl={publicEnv(process.env.EXPO_PUBLIC_SUPABASE_URL)} />
                   <AuthGate>
-                    <ServerEventsBridge api={apiClient} />
+                    <ServerEventsBridge api={apiClient} auth={appAuth.auth} />
                     <ScreenViewsBridge />
                     <PlayerProviders>
                       <SleepTimerBridge />

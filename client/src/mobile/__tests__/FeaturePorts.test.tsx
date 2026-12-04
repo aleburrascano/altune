@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { TestServices } from '@testing/testServices';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 
@@ -51,17 +52,19 @@ function providing(ports: FeaturePortSet) {
   const queryClient = new QueryClient();
   return function Wrapper({ children }: PropsWithChildren) {
     return (
-      <QueryClientProvider client={queryClient}>
-        <FeaturePorts
-          ports={ports}
-          searchState={searchState}
-          offline={testOffline}
-          acquisition={testAcquisition}
-          queueStore={testQueue}
-        >
-          {children}
-        </FeaturePorts>
-      </QueryClientProvider>
+      <TestServices>
+        <QueryClientProvider client={queryClient}>
+          <FeaturePorts
+            ports={ports}
+            searchState={searchState}
+            offline={testOffline}
+            acquisition={testAcquisition}
+            queueStore={testQueue}
+          >
+            {children}
+          </FeaturePorts>
+        </QueryClientProvider>
+      </TestServices>
     );
   };
 }
@@ -150,11 +153,13 @@ describe('FeaturePorts', () => {
     const Ports = providing(memory);
     render(<SettingsScreen retryOptions={retryOptionsWithJitter()} />, {
       wrapper: ({ children }: PropsWithChildren) => (
-        <QueryClientProvider client={new QueryClient()}>
-          <MemoryThemePreference>
-            <Ports>{children}</Ports>
-          </MemoryThemePreference>
-        </QueryClientProvider>
+        <TestServices>
+          <QueryClientProvider client={new QueryClient()}>
+            <MemoryThemePreference>
+              <Ports>{children}</Ports>
+            </MemoryThemePreference>
+          </QueryClientProvider>
+        </TestServices>
       ),
     });
     fireEvent.press(screen.getByTestId('settings-backfill-featured'));
@@ -179,9 +184,11 @@ describe('FeaturePorts', () => {
       />,
       {
         wrapper: ({ children }: PropsWithChildren) => (
-          <QueryClientProvider client={new QueryClient()}>
-            <Ports>{children}</Ports>
-          </QueryClientProvider>
+          <TestServices>
+            <QueryClientProvider client={new QueryClient()}>
+              <Ports>{children}</Ports>
+            </QueryClientProvider>
+          </TestServices>
         ),
       },
     );
@@ -199,7 +206,9 @@ describe('FeaturePorts', () => {
         />,
         {
           wrapper: ({ children }: PropsWithChildren) => (
-            <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+            <TestServices>
+              <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+            </TestServices>
           ),
         },
       ),
@@ -222,9 +231,11 @@ describe('FeaturePorts', () => {
     const Ports = providing(memory);
     render(<SidebarPlaylists navigator={navigator} />, {
       wrapper: ({ children }: PropsWithChildren) => (
-        <QueryClientProvider client={new QueryClient()}>
-          <Ports>{children}</Ports>
-        </QueryClientProvider>
+        <TestServices>
+          <QueryClientProvider client={new QueryClient()}>
+            <Ports>{children}</Ports>
+          </QueryClientProvider>
+        </TestServices>
       ),
     });
 
@@ -276,7 +287,9 @@ describe('FeaturePorts', () => {
     expect(() =>
       render(<DetailScreen handoff={handoff} tabRoot="discover" navigator={navigator} />, {
         wrapper: ({ children }: PropsWithChildren) => (
-          <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+          <TestServices>
+            <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+          </TestServices>
         ),
       }),
     ).toThrow('no detail port provided');
@@ -286,7 +299,9 @@ describe('FeaturePorts', () => {
     expect(() =>
       render(<SidebarPlaylists navigator={navigator} />, {
         wrapper: ({ children }: PropsWithChildren) => (
-          <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+          <TestServices>
+            <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+          </TestServices>
         ),
       }),
     ).toThrow('no library port provided');
@@ -300,7 +315,9 @@ describe('FeaturePorts', () => {
     expect(() =>
       render(<SettingsScreen retryOptions={retryOptionsWithJitter()} />, {
         wrapper: ({ children }: PropsWithChildren) => (
-          <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+          <TestServices>
+            <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+          </TestServices>
         ),
       }),
     ).toThrow('no settings port provided');

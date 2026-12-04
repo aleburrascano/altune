@@ -4,7 +4,7 @@ import type { ImperativeRouter } from 'expo-router';
 import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
 import { readDetailHandoff } from '@shared/navigation';
-import { runSignOutCleanups } from '@shared/session';
+import { runSignOutCleanups } from '@testing/testServices';
 
 import { detailRouteFor, featuringHref, openDetail } from '@features/detail/core/detailNavigation';
 import { useOpenDetail, useOpenFeaturing } from '@features/detail/view/useDetailNavigation';

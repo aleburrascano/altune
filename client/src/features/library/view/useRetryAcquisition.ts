@@ -20,7 +20,11 @@ import {
 import { useAppMutation } from '@shared/query';
 import { getTrackFromCaches, patchTrackInCaches, removeTrackFromCaches } from '@shared/events';
 import type { FailureAlert } from '@shared/ui';
-import { guardedMutationOptions } from '@shared/session';
+import {
+  guardedMutationOptions,
+  useSessionLifecycle,
+  type SessionLifecycle,
+} from '@shared/session';
 import { useLibraryAcquisition, useLibraryPort } from '@features/library/view/LibraryProvider';
 import type { LibraryPort } from '@features/library/ports/ports';
 import {
@@ -139,11 +143,12 @@ function reportFailedReacquire(
 }
 
 function reacquireOptions(
+  session: SessionLifecycle,
   queryClient: QueryClient,
   acquisition: LibraryAcquisition,
   port: LibraryPort,
 ) {
-  return guardedMutationOptions({
+  return guardedMutationOptions(session, {
     mutationFn: (trackId: TrackId) => port.reacquireTrack(trackId),
     onSuccess: markReacquirePending(queryClient),
     onError: reportFailedReacquire(queryClient, acquisition, port),
@@ -154,11 +159,12 @@ function useReacquireMutation() {
   const queryClient = useQueryClient();
   const port = useLibraryPort();
   const acquisition = useLibraryAcquisition();
+  const session = useSessionLifecycle();
   return useAppMutation({
     action: 'library.reacquire',
     trackIdOf: (trackId: TrackId) => trackId,
     mutationKey: trackMutationKeys.reacquire,
-    ...reacquireOptions(queryClient, acquisition, port),
+    ...reacquireOptions(session, queryClient, acquisition, port),
   });
 }
 

@@ -10,6 +10,7 @@ import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemory
 import { testAcquisition, testDetailAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { signInTestUser } from '@testing/signInTestUser';
+import { testLifecycle } from '@testing/testServices';
 
 const TRACK = asTrackId('t1');
 const PENDING = { acquisitionStatus: 'pending', failureMessage: null } as const;
@@ -73,7 +74,7 @@ describe('the detail bridge to acquisition', () => {
 
   it('retries through the acquisition port', async () => {
     const memory = createMemoryAcquisitionPort({ trackIds: ['t1'] });
-    const slot = detailAcquisition(testAcquisition, memory.port);
+    const slot = detailAcquisition(testAcquisition, memory.port, testLifecycle);
     const { result } = renderHook(
       () =>
         useAppMutation(
@@ -95,7 +96,7 @@ describe('the detail bridge to acquisition', () => {
   it('hands onError the message and whether the failure is worth retrying', async () => {
     const memory = createMemoryAcquisitionPort({ trackIds: [] });
     const onError = jest.fn();
-    const slot = detailAcquisition(testAcquisition, memory.port);
+    const slot = detailAcquisition(testAcquisition, memory.port, testLifecycle);
     const { result } = renderHook(
       () =>
         useAppMutation(

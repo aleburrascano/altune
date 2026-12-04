@@ -14,9 +14,13 @@ import { Text } from 'react-native';
 import type { ReactNode } from 'react';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 
-import { installAuthClient } from '@shared/auth';
 import { useKeyboardShortcuts, useWideWebLayout } from '@shared/ui';
-import { authClientOver } from '@testing/fakeAuthClient';
+import {
+  replaceTestSessionLookup,
+  testAppAuth,
+  testLifecycle,
+  TestServices,
+} from '@testing/testServices';
 import { makeIdlePlayback, playlistResponseFactory } from '@testing/factories';
 import { asPlaylistId, asTrackId } from '@shared/catalog';
 import { fieldOf, partialOf, setGlobal } from '@testing/typedDoubles';
@@ -75,6 +79,8 @@ const playerStores = createPlayerStores();
 const playerPort = createTestPlaybackHttp({ pinnedUri: () => undefined });
 const nativeSession = createNativeSession({
   port: playerPort,
+  lifecycle: testLifecycle,
+  authSource: testAppAuth.source,
   stores: playerStores,
   artworkPlaceholderUri: () => '',
 });
@@ -82,12 +88,9 @@ const nativeSession = createNativeSession({
 let client: QueryClient;
 
 beforeEach(() => {
-  installAuthClient(
-    authClientOver({
-      getSession: async () => ({ data: { session: { access_token: 'tok' } }, error: null }),
-      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => undefined } } }),
-    }),
-  );
+  replaceTestSessionLookup({
+    getSession: async () => ({ data: { session: { access_token: 'tok' } }, error: null }),
+  });
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   __http.reply('GET /v1/playlists', { status: 200, json: { items: [], total: 0 } });
 });
@@ -100,35 +103,39 @@ afterEach(() => {
 
 function wrapper({ children }: { children: ReactNode }) {
   return (
-    <QueryClientProvider client={client}>
-      <FeaturePorts
-        ports={httpFeaturePorts}
-        offline={testOffline}
-        acquisition={testAcquisition}
-        queueStore={testQueue}
-      >
-        <TestPlaybackProvider value={PLAYING}>
-          <TestPlaybackPorts playback={PLAYING}>{children}</TestPlaybackPorts>
-        </TestPlaybackProvider>
-      </FeaturePorts>
-    </QueryClientProvider>
+    <TestServices>
+      <QueryClientProvider client={client}>
+        <FeaturePorts
+          ports={httpFeaturePorts}
+          offline={testOffline}
+          acquisition={testAcquisition}
+          queueStore={testQueue}
+        >
+          <TestPlaybackProvider value={PLAYING}>
+            <TestPlaybackPorts playback={PLAYING}>{children}</TestPlaybackPorts>
+          </TestPlaybackProvider>
+        </FeaturePorts>
+      </QueryClientProvider>
+    </TestServices>
   );
 }
 
 function idleWrapper({ children }: { children: ReactNode }) {
   return (
-    <QueryClientProvider client={client}>
-      <FeaturePorts
-        ports={httpFeaturePorts}
-        offline={testOffline}
-        acquisition={testAcquisition}
-        queueStore={testQueue}
-      >
-        <TestPlaybackProvider value={IDLE}>
-          <TestPlaybackPorts playback={IDLE}>{children}</TestPlaybackPorts>
-        </TestPlaybackProvider>
-      </FeaturePorts>
-    </QueryClientProvider>
+    <TestServices>
+      <QueryClientProvider client={client}>
+        <FeaturePorts
+          ports={httpFeaturePorts}
+          offline={testOffline}
+          acquisition={testAcquisition}
+          queueStore={testQueue}
+        >
+          <TestPlaybackProvider value={IDLE}>
+            <TestPlaybackPorts playback={IDLE}>{children}</TestPlaybackPorts>
+          </TestPlaybackProvider>
+        </FeaturePorts>
+      </QueryClientProvider>
+    </TestServices>
   );
 }
 
@@ -463,18 +470,20 @@ describe('app chrome: the web keyboard shortcuts bridge mounts once at the root'
     const rendered = renderRouter(ROUTES, {
       initialUrl,
       wrapper: ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={client}>
-          <FeaturePorts
-            ports={httpFeaturePorts}
-            offline={testOffline}
-            acquisition={testAcquisition}
-            queueStore={testQueue}
-          >
-            <TestPlaybackProvider value={playback}>
-              <TestPlaybackPorts playback={playback}>{children}</TestPlaybackPorts>
-            </TestPlaybackProvider>
-          </FeaturePorts>
-        </QueryClientProvider>
+        <TestServices>
+          <QueryClientProvider client={client}>
+            <FeaturePorts
+              ports={httpFeaturePorts}
+              offline={testOffline}
+              acquisition={testAcquisition}
+              queueStore={testQueue}
+            >
+              <TestPlaybackProvider value={playback}>
+                <TestPlaybackPorts playback={playback}>{children}</TestPlaybackPorts>
+              </TestPlaybackProvider>
+            </FeaturePorts>
+          </QueryClientProvider>
+        </TestServices>
       ),
     });
     await act(async () => {});

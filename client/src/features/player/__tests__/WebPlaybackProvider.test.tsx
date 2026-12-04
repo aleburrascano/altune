@@ -6,7 +6,7 @@ import { type ResolvedAudioUrl, ApiError } from '@shared/apiClient';
 import { asTrackId, type PlaybackTrack, type TrackId } from '@shared/catalog';
 import { orderedQueueTracks } from '@features/player/core/queueTypes';
 import { usePlayback } from '@features/player/view/usePlayback';
-import { runSignOutCleanups } from '@shared/session';
+import { runSignOutCleanups } from '@testing/testServices';
 
 import { signInTestUser } from '@testing/signInTestUser';
 

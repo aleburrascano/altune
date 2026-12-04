@@ -1,7 +1,7 @@
 import type { PropsWithChildren, ReactElement } from 'react';
 import { renderHook } from '@testing-library/react-native';
 
-import { onSignOut } from '@shared/session';
+import { onSignOut } from '@testing/testServices';
 import { createAcquisition, type Acquisition } from '@features/acquisition/core/acquisition';
 import { AcquisitionProvider } from '@features/acquisition/view/AcquisitionProvider';
 

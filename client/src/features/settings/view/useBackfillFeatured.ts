@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 
-import { guardedMutationOptions } from '@shared/session';
+import { guardedMutationOptions, useSessionLifecycle } from '@shared/session';
 import { detailKeys, libraryKeys, refetchWithoutEvent, useAppMutation } from '@shared/query';
 import type { RetryOptions } from '@features/settings/core/retryOptions';
 import { ContractError, NetworkError } from '@shared/failure';
@@ -41,9 +41,10 @@ function retryTransientExceptTimeout(
 export function useBackfillFeatured(retryOptions: RetryOptions) {
   const queryClient = useQueryClient();
   const port = useSettingsPort();
+  const session = useSessionLifecycle();
   return useAppMutation({
     action: 'settings.backfill_featured',
-    ...guardedMutationOptions({
+    ...guardedMutationOptions(session, {
       mutationFn: () => backfillWholeLibrary(port),
       onSuccess: () => {
         refetchWithoutEvent(queryClient, [

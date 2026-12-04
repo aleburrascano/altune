@@ -1,7 +1,11 @@
 import { warn } from '@shared/log';
-import { requestPasswordReset } from '@shared/auth';
+import { type AppAuth } from '@shared/auth';
 
-import { useAttemptLockout, useAuthPort } from '@features/signIn/view/SignInProvider';
+import {
+  useAttemptLockout,
+  useAuthPort,
+  useSignInAuth,
+} from '@features/signIn/view/SignInProvider';
 import {
   type SupabaseAuthErrorLike,
   supabaseErrorDetail,
@@ -21,8 +25,8 @@ type ResetRequestResult =
       reason: TransientAuthReason;
     };
 
-async function requestReset(authPort: AuthPort, email: string) {
-  const { error } = await requestPasswordReset(email.trim(), {
+async function requestReset(auth: AppAuth, authPort: AuthPort, email: string) {
+  const { error } = await auth.requestPasswordReset(email.trim(), {
     redirectTo: authRedirectUrl('recovery'),
   });
   if (error) return failure(authPort, error);
@@ -36,11 +40,12 @@ function failure(authPort: AuthPort, error: SupabaseAuthErrorLike) {
 
 export function useResetPassword() {
   const authPort = useAuthPort();
+  const auth = useSignInAuth();
   const lockout = useAttemptLockout();
   const { state, run } = useAsyncAuthAction<ResetRequestResult, [string]>(
     lockout.guard(
       'reset-request',
-      (email: string) => requestReset(authPort, email),
+      (email: string) => requestReset(auth, authPort, email),
       (outcome) => outcome.kind === 'error' && outcome.reason === 'unknown',
     ),
   );
